@@ -135,6 +135,14 @@ func _test_run_state_ingots_and_overrides() -> void:
 	bad_doc["scrap_ingots"] = {"1": -1}
 	_check(RunState.validate_entrance_doc(bad_doc) != "",
 		"Negative scrap_ingots in entrance doc rejected")
+	for key in ["4", "0", "01"]:
+		bad_doc["scrap_ingots"] = {key: 1}
+		_t.eq("scrap_ingots tier %s in entrance doc rejected" % key, RunState.validate_entrance_doc(bad_doc), "invalid scrap_ingots tier: %s" % key)
+	_t.eq("a retry restores every ingot tier", restored_ingots, {1: 2, 2: 1, 3: 0})
+	run.add_ingots(3, 4)
+	run.begin(def)
+	_t.eq("begin() resets every ingot tier", run.scrap_ingots(), {1: 0, 2: 0, 3: 0})
+	_t.eq("begin() leaves no ingots in the save", run.ingots_to_doc(), {"1": 0, "2": 0, "3": 0})
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777

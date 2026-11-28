@@ -59,11 +59,11 @@ export function parsePushStdin(text) {
     const line = raw.trim();
     if (!line) continue;
     const fields = line.split(/\s+/);
-    const [, localSha, , remoteSha] = fields;
+    const [, localSha, remoteRef, remoteSha] = fields;
     if (fields.length !== 4 || !SHA.test(localSha) || !SHA.test(remoteSha))
       throw new Error(`cannot read the push line "${line}"`);
     if (ZERO_SHA.test(localSha)) continue;
-    ranges.push({ localSha, remoteSha: ZERO_SHA.test(remoteSha) ? null : remoteSha });
+    ranges.push({ localSha, remoteRef, remoteSha: ZERO_SHA.test(remoteSha) ? null : remoteSha });
   }
   return ranges;
 }
@@ -89,7 +89,46 @@ export function changedFilesForRange(
   return [...new Set(nulSeparated(git(args, { cwd, spawn, trim: false })))];
 }
 
-export function rangeBase({ localSha, remoteSha }, { cwd = root, spawn = spawnSync } = {}) {
+const LANDING_LINE = /^(?:stage\/.+|entropy\/gate)$/;
+
+function landingBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } = {}) {
+  const branch = /^refs\/heads\/(.+)$/.exec(remoteRef ?? "")?.[1];
+  if (branch === undefined || LANDING_LINE.test(branch)) return null;
+  const refs = git(
+    [
+      "for-each-ref",
+      "--format=%(refname)%00%(refname:lstrip=3)%00%(symref:lstrip=3)",
+      "refs/remotes/",
+    ],
+    { cwd, spawn },
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.split("\0"));
+  const defaults = new Set(
+    refs.filter(([, name, target]) => name === "HEAD" && target).map(([, , target]) => target),
+  );
+  if (defaults.size === 0 || defaults.has(branch)) return null;
+  const lines = refs
+    .filter(([, name]) => defaults.has(name) || LANDING_LINE.test(name))
+    .map(([ref]) => ref);
+  if (lines.length === 0) return null;
+  let bases;
+  try {
+    bases = git(["merge-base", "--all", localSha, ...lines], { cwd, spawn }).split("\n");
+  } catch (error) {
+    if (error.status === 1 && !error.stderr.trim()) return null;
+    throw error;
+  }
+  if (!bases.every((sha) => SHA.test(sha)))
+    throw new Error(`git merge-base gave no commit id for ${localSha}: ${JSON.stringify(bases)}`);
+  return bases.length === 1 ? bases[0] : null;
+}
+
+export function rangeBase(range, { cwd = root, spawn = spawnSync } = {}) {
+  const landed = landingBase(range, { cwd, spawn });
+  if (landed) return landed;
+  const { localSha, remoteSha } = range;
   if (remoteSha) return remoteSha;
   const oldest = git(["rev-list", "--first-parent", localSha, "--not", "--remotes"], {
     cwd,

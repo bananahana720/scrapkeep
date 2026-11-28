@@ -728,7 +728,7 @@ export function baselineGrowth(before, after, renamed = new Map()) {
     const exact = Array.isArray(now);
     if (!exact && size(now) <= size(was)) continue;
     let added;
-    let moved;
+    let moved = [];
     if (exact) {
       const unmatched = [...(Array.isArray(was) ? was : [])];
       const take = (key) => {
@@ -742,11 +742,14 @@ export function baselineGrowth(before, after, renamed = new Map()) {
       added = added.filter((key) => !excused.has(named(key)));
       moved = added.filter((key) => entryFiles(rule, key).some((file) => renamed.has(file)));
     } else {
-      const rises = Object.entries(now)
-        .map(([file, count]) => ({ file, before: was?.[renamed.get(file) ?? file] ?? 0, count }))
-        .filter(({ before, count }) => count > before);
-      added = rises.map(({ file, before, count }) => `${file} (${before} to ${count})`);
-      moved = rises.filter(({ file }) => renamed.has(file));
+      const baseName = (file) => {
+        const old = renamed.get(file);
+        return old === undefined || Object.hasOwn(now, old) ? file : old;
+      };
+      added = Object.entries(now)
+        .map(([file, count]) => ({ file, before: was?.[baseName(file)] ?? 0, count }))
+        .filter(({ before, count }) => count > before)
+        .map(({ file, before, count }) => `${file} (${before} to ${count})`);
     }
     if (added.length === 0) continue;
     const fix =

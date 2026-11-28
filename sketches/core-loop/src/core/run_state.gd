@@ -51,7 +51,7 @@ var consumables: Array[String] = []
 var consumable_slots := CONSUMABLE_SLOTS_DEFAULT
 var consumable_grace_left := 0.0
 var relics := {}
-var _scrap_ingots := {1: 0, 2: 0, 3: 0}
+var _scrap_ingots := {}
 var specials = null
 var kills := 0
 var events_won: Array[String] = []
@@ -596,7 +596,10 @@ func hold_relic(relic_id: String, slot: String, part_id: String, source: String)
 
 
 func scrap_ingots() -> Dictionary:
-	return {1: int(_scrap_ingots.get(1, 0)), 2: int(_scrap_ingots.get(2, 0)), 3: int(_scrap_ingots.get(3, 0))}
+	var counts := {}
+	for t in INGOT_TIERS:
+		counts[t] = int(_scrap_ingots.get(t, 0))
+	return counts
 
 
 func ingot_count(tier: int) -> int:
@@ -610,12 +613,14 @@ func add_ingots(tier: int, count: int) -> void:
 
 
 func reset_ingots() -> void:
-	_scrap_ingots = {1: 0, 2: 0, 3: 0}
+	_scrap_ingots = {}
 
 
 func ingots_to_doc() -> Dictionary:
-	var counts := scrap_ingots()
-	return {"1": int(counts[1]), "2": int(counts[2]), "3": int(counts[3])}
+	var doc := {}
+	for t in INGOT_TIERS:
+		doc[str(t)] = int(_scrap_ingots.get(t, 0))
+	return doc
 
 
 func ingots_from_doc(doc) -> bool:
@@ -1118,7 +1123,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
 		doc["consumable_slots"] = consumable_slots
 	var ingot_doc := ingots_to_doc()
-	if int(ingot_doc.get("1", 0)) > 0 or int(ingot_doc.get("2", 0)) > 0 or int(ingot_doc.get("3", 0)) > 0:
+	if ingot_doc.values().any(func(n: int) -> bool: return n > 0):
 		doc["scrap_ingots"] = ingot_doc
 	if arrived_core > 0:
 		doc["arrived_core"] = arrived_core
@@ -1227,7 +1232,7 @@ static func validate_entrance_doc(doc) -> String:
 		var ingots: Dictionary = doc["scrap_ingots"]
 		for k in ingots:
 			var ks := str(k)
-			if not ks in ["1", "2", "3"]:
+			if not ks in INGOT_TIERS.map(func(t: int) -> String: return str(t)):
 				return "invalid scrap_ingots tier: %s" % ks
 			if not _entrance_kind_ok(ingots[k], "int") or int(ingots[k]) < 0:
 				return "invalid scrap_ingots[%s]" % ks

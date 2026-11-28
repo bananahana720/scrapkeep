@@ -123,6 +123,7 @@ class DummyCacheCtx extends RefCounted:
 	var player := DummyTarget.new()
 	var run := DummyRun.new()
 	var stages := DummyStages.new()
+	var spawner = null
 	func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
 		return FxLibrary.burst(parent, id, at, count, tint, toward, isolate)
 
@@ -494,7 +495,7 @@ func _capture_asset(stage: Node3D, vp: SubViewport, cam: Camera3D, asset_id: Str
 		var holder := Node3D.new()
 		holder.name = "Subject_" + asset_id
 		stage.add_child(holder)
-		var ctx: Dictionary = await _setup_subject(cat, asset_id, holder)
+		var ctx: Dictionary = await setup_subject(self, cat, asset_id, holder)
 		var base_box: AABB = ctx.get("box", box_of(holder))
 		var foot_min_y := base_box.position.y
 		var margin := float(ctx.get("margin", CAMERA_MARGIN))
@@ -508,7 +509,7 @@ func _capture_asset(stage: Node3D, vp: SubViewport, cam: Camera3D, asset_id: Str
 		var view_res := {"pass": true, "foot_min_y": snappedf(foot_min_y, 0.001), "frames": {}}
 		for beat_raw in beats:
 			var beat := String(beat_raw)
-			var beat_info: Dictionary = await _pose_subject(cat, asset_id, beat, ctx, holder)
+			var beat_info: Dictionary = await pose_subject(self, cat, asset_id, beat, ctx, holder, bool(_opts["with_vfx"]))
 			if bool(_opts["with_vfx"]):
 				freeze_particles(holder)
 			var img: Image = await _grab(vp)
@@ -536,19 +537,19 @@ func _capture_asset(stage: Node3D, vp: SubViewport, cam: Camera3D, asset_id: Str
 	return result
 
 
-func _setup_subject(cat: String, asset_id: String, holder: Node3D) -> Dictionary:
+static func setup_subject(tree: SceneTree, cat: String, asset_id: String, holder: Node3D) -> Dictionary:
 	match cat:
 		"enemy":
 			var path: String = ENEMY_SCRIPTS.get(asset_id, "")
 			if path == "" or not ResourceLoader.exists(path):
 				return {"error": "unknown enemy " + asset_id}
 			var enemy := enemy_subject(load(path) as GDScript, asset_id, holder)
-			await physics_frame
-			await process_frame
+			await tree.physics_frame
+			await tree.process_frame
 			var raw_box := box_of(enemy)
 			if absf(raw_box.position.y) > 0.02:
 				enemy.global_position.y -= raw_box.position.y
-				await process_frame
+				await tree.process_frame
 				raw_box = box_of(enemy)
 			return {"enemy": enemy, "box": raw_box, "margin": 1.38}
 		"warden":
@@ -556,7 +557,7 @@ func _setup_subject(cat: String, asset_id: String, holder: Node3D) -> Dictionary
 			var w: DummyWarden = subject[0]
 			var driver: WardenReactor = subject[1]
 			driver._show_sheet(w, WardenReactor.LANE_TELL_ALPHA)
-			await process_frame
+			await tree.process_frame
 			var box := AABB(Vector3(-12.0, 0.0, 10.0), Vector3(24.0, 4.0, 22.0))
 			return {"warden": w, "driver": driver, "box": box, "margin": 1.25}
 		"boss":
@@ -564,11 +565,11 @@ func _setup_subject(cat: String, asset_id: String, holder: Node3D) -> Dictionary
 			scooter.name = "BrindleScooter"
 			holder.add_child(scooter)
 			var anim: AnimationPlayer = Requisition.dress_scooter(scooter)
-			await process_frame
+			await tree.process_frame
 			var raw_box := box_of(scooter)
 			var base_y := -raw_box.position.y
 			scooter.position.y = base_y
-			await process_frame
+			await tree.process_frame
 			var box := box_of(scooter)
 			return {"scooter": scooter, "anim": anim, "base_y": base_y, "box": box, "margin": 1.65}
 		"setpiece":
@@ -579,12 +580,12 @@ func _setup_subject(cat: String, asset_id: String, holder: Node3D) -> Dictionary
 				if fx != null:
 					fx.position = Vector3(-1.8, 0.65, -1.1)
 					holder.add_child(fx)
-				await process_frame
+				await tree.process_frame
 				var box := AABB(Vector3(-3.0, 0.0, -2.2), Vector3(4.8, 2.4, 3.6))
 				return {"pet": pet, "pit": pit, "fx": fx, "box": box, "margin": 1.22}
 			elif asset_id == "cracked_cache":
 				var cache := cache_subject(holder)
-				await process_frame
+				await tree.process_frame
 				var box := box_of(cache)
 				return {"cache": cache, "box": box, "margin": 1.32}
 	return {"box": AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 3.0, 3.0))}
@@ -623,7 +624,7 @@ static func cache_subject(holder: Node3D) -> CrackedCache:
 	return cache
 
 
-func _place_glb(parent: Node3D, path: String, at: Vector3) -> Node3D:
+static func _place_glb(parent: Node3D, path: String, at: Vector3) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	parent.add_child(holder)
@@ -636,22 +637,29 @@ func _place_glb(parent: Node3D, path: String, at: Vector3) -> Node3D:
 	return holder
 
 
-func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary, holder: Node3D) -> Dictionary:
-	var vfx_on := bool(_opts["with_vfx"])
+static func pose_subject(tree: SceneTree, cat: String, asset_id: String, beat: String, ctx: Dictionary, holder: Node3D, vfx_on: bool) -> Dictionary:
 	match cat:
 		"enemy":
 			var enemy = ctx.get("enemy")
 			if enemy == null or not is_instance_valid(enemy):
 				return {"death_ok": false}
 			if beat == "idle":
-				enemy.phase = enemy.Phase.IDLE
-				enemy._t = 0.0
+				if asset_id == "chaser":
+					enemy.state = enemy.State.CHASE
+					enemy._clock = 0.0
+				else:
+					enemy.phase = enemy.Phase.ROAM
+					enemy._t = 0.0
 				enemy._pose()
-				await physics_frame
+				await tree.physics_frame
 				return {"death_ok": true}
 			elif beat == "windup":
-				enemy.phase = enemy.Phase.WARN
-				enemy._t = enemy.warn_seconds * 0.85
+				if asset_id == "chaser":
+					enemy._begin_windup(Vector3(0.0, 0.0, 4.0))
+					enemy._clock = enemy.WINDUP * 0.85
+				else:
+					enemy.phase = enemy.Phase.WARN
+					enemy._t = enemy.warn_seconds * 0.85
 				if asset_id == "ramp_flipper":
 					enemy._commit(Vector3(0.0, 0.0, 4.0))
 					enemy.phase = enemy.Phase.WARN
@@ -659,15 +667,19 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 				elif asset_id == "netcaster" and vfx_on:
 					FxLibrary.burst(holder, "brass_spark", enemy.global_position + Vector3(0.0, 2.8, -0.3), 10)
 				enemy._pose()
-				await physics_frame
+				await tree.physics_frame
 				return {"death_ok": true}
 			elif beat == "attack":
-				enemy.phase = enemy.Phase.LIVE
-				enemy._t = 0.08
+				if asset_id == "chaser":
+					enemy.state = enemy.State.LUNGE
+					enemy._clock = 0.08
+				else:
+					enemy.phase = enemy.Phase.LIVE
+					enemy._t = 0.08
 				if asset_id == "plated_brute":
 					enemy.on_struck("ram", "front", {"full": true})
 					for _i in 6:
-						await physics_frame
+						await tree.physics_frame
 				elif asset_id == "swatter":
 					enemy._go_live()
 				elif asset_id == "jolt_layer":
@@ -684,7 +696,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 						FxLibrary.burst(holder, "brass_spark", enemy.global_position + Vector3(0.0, 0.9, -3.0), 12)
 						FxLibrary.burst(holder, "steam_puff", enemy.global_position + Vector3(0.0, 0.8, -3.0), 6)
 				enemy._pose()
-				await physics_frame
+				await tree.physics_frame
 				return {"death_ok": true}
 			elif beat == "death":
 				if asset_id == "catch_trap" and enemy.get("_cup") != null:
@@ -695,7 +707,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 					FxLibrary.burst(holder, "plate_chunks", Vector3(0.0, 1.0, 0.0), 10)
 					FxLibrary.burst(holder, "steam_puff", Vector3(0.0, 1.2, 0.0), 6)
 				for _i in 12:
-					await physics_frame
+					await tree.physics_frame
 				var expect_clip := asset_id in ["catch_trap", "chaser", "swatter", "ramp_flipper", "jolt_layer", "netcaster", "boom_tender"]
 				return {"death_ok": has_clip or not expect_clip}
 		"warden":
@@ -722,7 +734,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 					if vfx_on:
 						FxLibrary.burst(holder, "steam_puff", Vector3(0.0, 1.4, 22.0), 16, Color("e8efe9"))
 						FxLibrary.burst(holder, "brass_spark", Vector3(0.0, 1.6, 16.0), 12)
-			await process_frame
+			await tree.process_frame
 			return {"death_ok": true}
 		"boss":
 			var sc: Node3D = ctx["scooter"]
@@ -751,7 +763,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 					if vfx_on:
 						FxLibrary.burst(holder, "brass_spark", Vector3(0.25, 1.1, 0.15), 16)
 						FxLibrary.burst(holder, "steam_puff", Vector3(-0.3, 0.9, -1.0), 10)
-			await process_frame
+			await tree.process_frame
 			return {"death_ok": true}
 		"setpiece":
 			if asset_id == "camp_pet":
@@ -778,7 +790,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 						pet.rotation = Vector3(0.0, -0.55, 0.0)
 						if vfx_on:
 							FxLibrary.burst(holder, "steam_puff", Vector3(1.25, 0.2, 0.95), 8)
-				await process_frame
+				await tree.process_frame
 				return {"death_ok": true}
 			elif asset_id == "cracked_cache":
 				var cache: CrackedCache = ctx["cache"]
@@ -799,7 +811,7 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 					"death":
 						if cache.offers.size() > 0:
 							cache.take(0)
-						await process_frame
-				await process_frame
+						await tree.process_frame
+				await tree.process_frame
 				return {"death_ok": true}
 	return {"death_ok": true}

@@ -327,10 +327,15 @@ func _check_reset_hygiene() -> void:
 	_set_parts(["long_spool", "loose_trigger", "dash_vane", "boost_coil"])
 	_game.ctx.events.grapple_released.emit()
 	_game.ctx.events.dashed.emit(Vector3.RIGHT)
+	_game.ctx.events.boosted.emit(Vector3.FORWARD)
 	_combat.micro_mutations.step_cadence_micro(_combat.active_weapon(), _combat._patterns[_combat.active_weapon()],
 		[{"kind": WeaponDriver.SHOT_BEAT_3}])
 	_combat._start_attempt()
 	_t.check("reset_clears_surge", is_equal_approx(_combat.micro_mutations.air_steer_surge_left(), 0.0), "surge=0")
 	_t.check("reset_clears_cadence", not _combat.micro_mutations.cadence_window_extended(), "cadence=false")
 	_t.check("reset_clears_dash_bat", is_equal_approx(_combat.micro_mutations.air_dash_bat_left, 0.0), "dash_bat=0")
-	_t.check("reset_clears_boost_window", is_equal_approx(_combat.micro_mutations._boost_active_left, 0.0), "boost_win=0")
+	var full_cd: float = _player.tuning.boost_cooldown()
+	_player.state.boost_cooldown = full_cd
+	_game.ctx.events.world_fact.emit("piece_shattered", _player.ball_position())
+	_t.check("reset_clears_boost_window", is_equal_approx(_player.state.boost_cooldown, full_cd),
+		"cd=%.3f full=%.3f" % [_player.state.boost_cooldown, full_cd])

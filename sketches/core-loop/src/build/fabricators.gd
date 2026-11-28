@@ -26,7 +26,6 @@ const SPACING := 40.0
 const ALONG_LINE := 0.55
 const PROMPT_REACH := 45.0
 
-const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
 const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic Scrap Ingot"}
 
@@ -104,8 +103,8 @@ func clear() -> void:
 	_presses.clear()
 
 
-static func tier_of(part_id: String) -> int:
-	return clampi(_tier(part_id), INGOT_TIERS[0], INGOT_TIERS[-1])
+static func tier_of(part_id: String, run) -> int:
+	return clampi(_tier(part_id), run.INGOT_TIERS[0], run.INGOT_TIERS[-1])
 
 
 static func can_scrap(part_id: String, run) -> bool:
@@ -122,7 +121,7 @@ static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 		return {"ok": false, "reason": "not_held", "part_id": part_id}
 	if not can_scrap(part_id, run):
 		return {"ok": false, "reason": "welded", "part_id": part_id}
-	var tier := tier_of(part_id)
+	var tier := tier_of(part_id, run)
 	if not run.remove_part(part_id):
 		return {"ok": false, "reason": "not_held", "part_id": part_id}
 	run.add_ingots(tier, 1)
@@ -147,7 +146,7 @@ static func press_part(run, target_part_id: String, rng: RandomNumberGenerator =
 		return {"ok": false, "reason": "invalid_target", "part_id": target_part_id}
 	if Parts.stacked_out(target_part_id, run.parts) or Parts.maxed(target_part_id, run.parts):
 		return {"ok": false, "reason": "capped", "part_id": target_part_id}
-	var tier := tier_of(target_part_id)
+	var tier := tier_of(target_part_id, run)
 	if run.ingot_count(tier) > 0:
 		run.add_ingots(tier, -1)
 		run.add_part(target_part_id, "part_press")
@@ -165,7 +164,7 @@ static func press_part(run, target_part_id: String, rng: RandomNumberGenerator =
 	var fuel: Array[String] = []
 	for held_id in run.parts:
 		var sid := String(held_id)
-		if sid != target_part_id and tier_of(sid) == tier and can_scrap(sid, run):
+		if sid != target_part_id and tier_of(sid, run) == tier and can_scrap(sid, run):
 			fuel.append(sid)
 	if fuel.is_empty():
 		return {"ok": false, "reason": "no_fuel", "part_id": target_part_id, "tier": tier}
@@ -199,14 +198,14 @@ func add_scrapper_at(at: Vector3, facing := Vector3.FORWARD) -> Dictionary:
 	return rec
 
 
-func add_press_at(at: Vector3, facing: Vector3, part_id: String) -> Dictionary:
+func add_press_at(at: Vector3, facing: Vector3, part_id: String, run) -> Dictionary:
 	var node := Node3D.new()
 	node.name = "WorldPartPress"
 	add_child(node)
 	node.global_position = at
 	if facing.length_squared() > 0.001:
 		node.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
-	var rec := {"kind": "part_press", "part_id": part_id, "tier": tier_of(part_id), "at": at, "facing": facing, "node": node, "uses": 0}
+	var rec := {"kind": "part_press", "part_id": part_id, "tier": tier_of(part_id, run), "at": at, "facing": facing, "node": node, "uses": 0}
 	_presses.append(rec)
 	return rec
 
