@@ -2411,6 +2411,45 @@ test("renamesSince maps each renamed file to its old name between two commits an
   }
 });
 
+test("a counted file put back on disk at the path git calls renamed does not hide the copy's count", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-put-back-"));
+  try {
+    const run = (...args) => git(args, { cwd: tmp });
+    run("init", "-q");
+    mkdirSync(path.join(tmp, "src", "moved"), { recursive: true });
+    const body = Array.from({ length: 20 }, (_, index) => `var line_${index} := ${index}`).join(
+      "\n",
+    );
+    writeFileSync(path.join(tmp, "src", "c.gd"), `${body}\n`);
+    run("add", "src");
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    run("mv", "src/c.gd", "src/moved/c.gd");
+    writeFileSync(path.join(tmp, "src", "c.gd"), `${body}\n`);
+    const renamed = renamesSince(base, null, { cwd: tmp });
+    assert.deepEqual(renamed, new Map([["src/moved/c.gd", "src/c.gd"]]));
+    const was = { L15: { "src/c.gd": 2 } };
+    assert.deepEqual(
+      baselineGrowth(was, { L15: { "src/c.gd": 2, "src/moved/c.gd": 2 } }, renamed).map(
+        (item) => item.message,
+      ),
+      [
+        "L15 list grew from 2 to 4 entries (new: src/moved/c.gd (0 to 2)): fix the offence instead of listing it",
+      ],
+    );
+    assert.deepEqual(baselineGrowth(was, { L15: { "src/moved/c.gd": 2 } }, renamed), []);
+    assert.deepEqual(
+      baselineGrowth(was, { L15: { "src/moved/c.gd": 3 } }, renamed).map((item) => item.message),
+      [
+        "L15 list grew from 2 to 3 entries (new: src/moved/c.gd (2 to 3)): fix the offence instead of listing it",
+      ],
+      "a count list reports a rise as growth and never names a rename",
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("readBaselineAt reads the committed baseline at a commit and refuses a ref that is not one", () => {
   assert.ok(Array.isArray(readBaselineAt("HEAD").L1));
   assert.throws(() => readBaselineAt("no-such-ref-g1"), /rev-parse/);
