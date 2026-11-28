@@ -450,12 +450,12 @@ func _run() -> void:
 	driver._reset()
 	t.check("WorldLook.reset_for_tests clears cached park fog", WorldLook._park_fog.is_empty())
 
-	BossModel._scenes["__probe__"] = PackedScene.new()
+	ModelFile._held["#__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
 	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
-	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())
+	t.check("BossModel holds cached scenes before reset", ModelFile._held.has("#__probe__") and not BossModel._coloured.is_empty())
 	driver._reset()
-	t.check("BossModel.reset_for_tests clears _scenes and _coloured", BossModel._scenes.is_empty() and BossModel._coloured.is_empty())
+	t.check("BossModel's held scenes in ModelFile and its _coloured clear on reset", not ModelFile._held.has("#__probe__") and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
 
 	BotProfile.enabled = true
