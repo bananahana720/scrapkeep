@@ -621,7 +621,7 @@ static func warm() -> bool:
 			if not ResourceLoader.exists(path):
 				_ahead_reads[path] = null
 			elif AppShell.headless():
-				_ahead_reads[path] = load(path)
+				_ahead_reads[path] = ModelFile.scene(path)
 			else:
 				var status := ResourceLoader.load_threaded_get_status(path)
 				if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:

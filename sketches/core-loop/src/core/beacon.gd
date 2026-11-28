@@ -168,7 +168,7 @@ func _lantern() -> bool:
 			var path := String(MaterialSlots.row(slot).get("path", ""))
 			if not path.is_empty():
 				if not _slot_materials.has(path):
-					_slot_materials[path] = load(path) if ResourceLoader.exists(path) else null
+					_slot_materials[path] = load(path) as Material if ResourceLoader.exists(path) else null
 				if _slot_materials[path] != null:
 					view.material_override = _slot_materials[path]
 			if slot == "steel":
