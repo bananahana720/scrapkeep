@@ -2,6 +2,7 @@ extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Groups := preload("res://src/core/groups.gd")
+const MathUtil := preload("res://src/core/math_util.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
@@ -584,11 +585,9 @@ func _facing_basis(silhouette: String, facing: Vector3) -> Basis:
 		if camera != null and camera.cam != null:
 			return camera.cam.global_basis
 		return Basis.IDENTITY
-	var dir := facing.normalized()
 	if silhouette in ["ring", "wave"]:
-		var right := Vector3.RIGHT if absf(dir.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-		right = (right - dir * right.dot(dir)).normalized()
-		return Basis(right, dir, right.cross(dir))
+		return MathUtil.basis_up(facing)
+	var dir := facing.normalized()
 	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	return Basis.looking_at(dir, up)
 
