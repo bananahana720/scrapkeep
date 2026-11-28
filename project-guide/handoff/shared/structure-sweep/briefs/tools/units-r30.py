@@ -5,8 +5,6 @@ RECORD = "the layer order, `git show " + BASE + ":adr/TADR-014-source-layer-orde
 FLIGHT = (
     "Other units are in flight: one works in `src/core/flow.gd` and the files that hand things to it; "
     "one replaces raw group and layer strings and two constants on single lines of about twenty scripts under `src/boss`, `src/build`, `src/movement`, `src/presentation`, `src/combat`, `src/world` and `src/ui`; "
-    "one works only in `scripts/hooks/` and in `baselineGrowth` of `scripts/sketch-lint.mjs`; "
-    "one deletes dead members in `src/combat/combat.gd`, `grapple_mutations.gd` and `micro_mutations.gd` and gives the scrap ingot tiers one home; "
     "and the other unit of this round. {own} The integration branch will move while you work. Before your last check, merge `origin/entropy/gate` into your branch (never rebase or force-push). "
     "`scripts/sketch-lint.baseline.json` holds the lint lists. After every merge, and before your last check, rewrite the lists with `node scripts/sketch-lint.mjs --sketch core-loop --write-baseline`, then confirm with `git diff origin/entropy/gate -- scripts/sketch-lint.baseline.json` that against the integration branch your branch only removes entries; never edit that file by hand, and if a merge conflicts in it, take either side and run the command."
 )
@@ -54,7 +52,7 @@ UNITS = {
             "One commit for each part."
         ),
         done="no lock is on the L14 list and a reset that replaces a lock is a lint finding; `ModelFile` keeps one lock and clears under it, with a test that holds it; the model-read guard counts the typed and threaded forms and lists the two files it could not see; and every reset function under `src/` is either called or deleted.",
-        flight=FLIGHT.format(own="You change two rules of `scripts/sketch-lint.mjs`; the hook unit changes `baselineGrowth` in the same file, so expect to merge it."),
+        flight=FLIGHT.format(own="You change two rules of `scripts/sketch-lint.mjs` and one reset in `src/core/model_file.gd`; no other unit in flight edits those."),
         checks=GODOT_CHECKS.format(base=BASE) + " The tests nearest this unit are `unit_suite_test`, `test_batch_reset_test`, `mesh_census_test`, the Node tests of the lint, and a shuffled run: `npm run sketch:fast -- --base " + BASE + " --shuffle` once at the end, because this unit changes what is reset between test files.",
     ),
 }
