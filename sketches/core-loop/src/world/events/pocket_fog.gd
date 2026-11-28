@@ -69,7 +69,7 @@ func begin(round_number: int) -> void:
 	director.register_family("natural", _event)
 	_material.set_shader_parameter("safe_at", Vector2(safe.x, safe.z))
 	_material.set_shader_parameter("safe_radius", committed.safe_radius)
-	_safe_view = ActivityView._ring(committed.safe_radius, Rows.color("event_ended"))
+	_safe_view = ActivityView.dashed_ring(committed.safe_radius, Rows.color("event_ended"))
 	add_child(_safe_view)
 	_safe_view.global_position = safe
 	_safe_view.visible = false

@@ -1586,7 +1586,7 @@ func _cue(s: Site, phase: String) -> void:
 			presentation.audio.activity_cue(s.id, phase)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
+	s.phase_view = ActivityView.shape_glyph(String(row.shape), row.color)
 	s.add_child(s.phase_view)
 	s.phase_view.position = Vector3.UP * 2.0
 	if s.view.word != null:
