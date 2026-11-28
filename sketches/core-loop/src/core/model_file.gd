@@ -10,8 +10,10 @@ static var _lock := Mutex.new()
 
 
 static func reset_for_tests() -> void:
+	_lock.lock()
 	_held.clear()
 	_warned.clear()
+	_lock.unlock()
 
 
 static func scene(path: String, tag := "") -> PackedScene:
