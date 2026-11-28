@@ -58,17 +58,26 @@ func run(t) -> void:
 	t.check("reset_for_tests keeps the one lock", ModelFile._lock == lock)
 
 	var held := Semaphore.new()
-	var worker := Thread.new()
-	worker.start(func() -> void:
+	var release := Semaphore.new()
+	var holder := Thread.new()
+	holder.start(func() -> void:
 		ModelFile._lock.lock()
 		held.post()
-		OS.delay_msec(100)
+		release.wait()
 		ModelFile._held["#late"] = true
 		ModelFile._lock.unlock())
 	held.wait()
-	ModelFile.reset_for_tests()
-	worker.wait_to_finish()
-	t.check("reset_for_tests waits for a thread that holds the lock, then clears what it wrote", ModelFile._held.is_empty(), str(ModelFile._held.keys()))
+	var resetter := Thread.new()
+	resetter.start(ModelFile.reset_for_tests)
+	var spins := 0
+	while resetter.is_alive() and spins < 200000:
+		spins += 1
+	var waited := resetter.is_alive()
+	release.post()
+	holder.wait_to_finish()
+	resetter.wait_to_finish()
+	t.check("reset_for_tests waits while another thread holds the lock", waited, "%d spins" % spins)
+	t.check("reset_for_tests clears what that thread wrote once it lets go", ModelFile._held.is_empty(), str(ModelFile._held.keys()))
 
 
 static func _named(name: String) -> Material:
