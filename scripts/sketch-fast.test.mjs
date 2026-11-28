@@ -258,6 +258,29 @@ test("the folder-guard selection fails when no top-level test scans folders thro
   assert.equal(selectTests(index, ["assets/x.bin"]).picked.size, 0);
 });
 
+test("the folder-guard search reads the index the same number of times however many files it reaches", () => {
+  const reads = (hops) => {
+    const entries = { ...GUARD };
+    for (let at = 0; at < hops; at++)
+      entries[`tests/support/hop_${at}.gd`] =
+        `const N := preload("res://${at === 0 ? "tests/folder_guard_test.gd" : `tests/support/hop_${at - 1}.gd`}")`;
+    entries["tests/chain_test.gd"] = `const N := preload("res://tests/support/hop_${hops - 1}.gd")`;
+    const counted = new Map(Object.entries(entries));
+    let walks = 0;
+    for (const name of ["entries", "keys", "values", Symbol.iterator]) {
+      const own = counted[name].bind(counted);
+      counted[name] = () => {
+        walks++;
+        return own();
+      };
+    }
+    const guards = selectTests(indexFromFiles(counted), ["src/world/a.gd"]).picked;
+    assert.ok(guards.has("tests/chain_test.gd"), `chain of ${hops}`);
+    return walks;
+  };
+  assert.equal(reads(40), reads(2));
+});
+
 test("unit_suite always runs, park data pulls every park test, and movement changes name shard proofs", () => {
   const index = files({
     ...GUARD,
