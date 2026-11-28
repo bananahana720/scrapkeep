@@ -7,7 +7,7 @@ const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const Workshop := preload("res://src/ui/workshop.gd")
 
 
-class MouseGame extends "res://src/game.gd":
+class CaptureFlagGame extends "res://src/game.gd":
 	var captured := true
 
 	func capture_mouse(capture: bool) -> void:
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	game = MouseGame.new()
+	game = CaptureFlagGame.new()
 	game.test_mode = true
 	root.add_child(game)
 	await process_frame
