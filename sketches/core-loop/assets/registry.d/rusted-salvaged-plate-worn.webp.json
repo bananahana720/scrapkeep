@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/textures/rusted-salvaged-plate-worn.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_hooker.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/hooker.gd (load of this path)"
+  }
+ ]
+}

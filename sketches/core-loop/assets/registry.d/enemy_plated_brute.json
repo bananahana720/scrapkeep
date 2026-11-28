@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_plated_brute.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/plated_brute.gd (load of this path)"
+  }
+ ]
+}

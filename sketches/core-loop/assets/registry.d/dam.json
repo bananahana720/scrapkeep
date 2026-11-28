@@ -1,0 +1,16 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/dam.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd:218",
+   "exception": {
+    "tris": 2400,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
+  }
+ ]
+}

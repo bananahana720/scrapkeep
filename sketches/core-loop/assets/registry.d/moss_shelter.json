@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/moss_shelter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:1257"
+  }
+ ]
+}

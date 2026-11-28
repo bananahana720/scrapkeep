@@ -1,0 +1,14 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_mag_trapper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/mag_trapper.gd (load of this path)",
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces)"
+  }
+ ]
+}

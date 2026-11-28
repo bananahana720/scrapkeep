@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/pilot_rivet_anim.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:15"
+  }
+ ]
+}

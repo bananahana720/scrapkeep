@@ -1,0 +1,14 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_chaser.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/chaser.gd (load of this path)",
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "chaser test ceiling 5 draws"
+  }
+ ]
+}

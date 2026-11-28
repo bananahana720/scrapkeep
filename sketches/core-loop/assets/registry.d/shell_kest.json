@@ -1,0 +1,25 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/shell_kest.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+  },
+  {
+   "path": "res://assets/models/world_one/shell_kest.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd SHELLS",
+   "exception": {
+    "draws": 15
+   },
+   "exception_why": "PD-KEST Hoberman mecha: the 10-draw base (Core 3, Pod 3, Gyro 1, GyroInner 1, WeaponRing 2) plus the Mortar under WeaponRing (two flanking mortar pods with flared bells, brass canisters and hazard stripes in paint, the fuse caps and bell throats in class_accent, 2), two hinged vents (VaneL, VaneR) and the placeholder Pilot (hidden in play by fit_pilot_into), 15 surfaces, 14 drawn in play. hero_assets mounts kest_clacker.glb (2 draws) on Pod beside the cockpit, so Kest's mecha draws 16 in play, exactly the 16-draw cap for Hoberman pilot mechas (docs/decisions.tsv w13-PD, 2026-10-10: PD-0 base 10 plus up to 6 for machinery and the Pilot placeholder; E2-03, wave 46, ruling en)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/shell_kest.py",
+    "helper": "tools/blender/shell_base.py hoberman()",
+    "concept": "artifacts/local/alpha/push/w13/concepts/codex/kest/hero.png, chase.png and sheet.png"
+   }
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_winch_drone.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/winch_drone.gd (load of this path)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "winch drone test ceiling 4 draws"
+  }
+ ]
+}

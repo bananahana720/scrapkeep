@@ -1,0 +1,25 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/shell_sable.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+  },
+  {
+   "path": "res://assets/models/world_one/shell_sable.glb",
+   "class": "shell",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:38-40",
+   "exception": {
+    "draws": 16
+   },
+   "exception_why": "baked-bracket bank split (wave 19, MOTION-SPEC row 208): the winch spool is its own SpoolKit mesh (copper, paint; its rubber folds into paint in charcoal vertex colour) so the carrier bank tilts it off a wall, two more draws than PD-SABLE's 14, 16 in all and within the 16-draw cap for Hoberman pilot mechas (docs/decisions.tsv w13-PD, 2026-10-10T21:29). PD-SABLE Hoberman mecha, 14 draws before the bank split (base 10 plus machinery and the Pilot placeholder); PD-0's base takes 10 (Core 3, Pod 3, Gyro, GyroInner, WeaponRing 2), the hidden placeholder Pilot, the CoilMast tip and the WrenchRack each need their own node and the emitter coils add copper on the ring. Baked-bracket card (MOTION-SPEC row 208, wave 19), coordinator rulings 6348145961, 6348389397 and 6348497831 on #241; recorded in docs/decisions.tsv beside w13-PD (2026-10-22T18:42).",
+   "provenance": {
+    "recipe": "tools/blender/world_one/shell_sable.py",
+    "helper": "tools/blender/shell_base.py hoberman()",
+    "concept": "artifacts/local/alpha/push/w13/concepts/codex/sable/hero.png, chase.png and sheet.png; concepts/codex/base/base-hero.png and mechanism.png"
+   }
+  }
+ ]
+}

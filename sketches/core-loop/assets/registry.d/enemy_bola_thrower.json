@@ -1,0 +1,10 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/bola_thrower.gd (load of this path)"
+  }
+ ]
+}
