@@ -433,7 +433,7 @@ func _exit_tree() -> void:
 
 
 static func raise_flag(parent: Node3D, at: Vector3, still := false) -> Node3D:
-	var packed: PackedScene = load(FLAG_MODEL) as PackedScene if ResourceLoader.exists(FLAG_MODEL) else null
+	var packed := ModelFile.scene(FLAG_MODEL)
 	var raised: Node3D = packed.instantiate() as Node3D if packed != null else null
 	if raised == null:
 		return null

@@ -286,7 +286,7 @@ func _instantiate_glb(path: String, label: String, slot_name: String, fallback_c
 	var root: Node3D = null
 	if ResourceLoader.exists(path):
 		if not _scene_cache.has(path):
-			_scene_cache[path] = load(path)
+			_scene_cache[path] = ModelFile.scene(path)
 		var packed := _scene_cache[path] as PackedScene
 		if packed != null:
 			root = packed.instantiate() as Node3D

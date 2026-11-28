@@ -660,7 +660,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			return out
 	var ranges := ParkRecipes.ranges(String(row["budget"]))
 	for entry: Array in files:
-		var packed := load(SKIN_DIR + String(entry[0]) + ".glb") as PackedScene
+		var packed := ModelFile.scene(SKIN_DIR + String(entry[0]) + ".glb")
 		if packed == null:
 			continue
 		var scene := packed.instantiate()
@@ -679,7 +679,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
 			parent.add_child(view)
-			view.transform = xform * _node_in(source, scene)
+			view.transform = xform * ModelFile.relative(source, scene)
 			var shell_index: int = int(entry[1])
 			if shell_index == 0:
 				view.visibility_range_end = float(ranges.get("base_end", 0.0))
@@ -695,16 +695,6 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			out.append(view)
 		scene.free()
 	return out
-
-
-static func _node_in(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 static func _aim_basis(aim: Vector3) -> Basis:

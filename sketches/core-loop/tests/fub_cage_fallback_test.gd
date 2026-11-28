@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Site := preload("res://src/world/rescue_site.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
 const T := preload("res://tests/support/t.gd")
 
 func _initialize() -> void:
@@ -14,5 +15,5 @@ func _initialize() -> void:
 		t.check("missing cage uses boxes " + str(i), cage._bars.get_child(0).mesh is ArrayMesh and cage._bars.get_child(0).mesh.get_surface_count() > 0)
 		t.check("missing cage adds no collision " + str(i), cage.find_children("*", "CollisionObject3D", true, false).is_empty())
 		cage.free()
-	t.check("missing cage warning recorded", Site._warned.has(Site.model_path))
+	t.check("missing cage warning recorded", ModelFile._warned.has(Site.model_path))
 	quit(t.verdict())

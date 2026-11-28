@@ -6,7 +6,7 @@ const Game := preload("res://src/game.gd")
 const Cache := preload("res://src/world/cracked_cache.gd")
 const Bet := preload("res://src/world/bet_crate.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
-const ModelKit := preload("res://src/world/model_kit.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ASSETS := [
 	[Cache, "cracked_cache", ["CacheShell", "CacheRoof", "CacheWall", "CacheChest", "CacheLid", "CachePedestal"], 6],
@@ -160,13 +160,13 @@ func _check_cache(device) -> void:
 	for i in mini(before.size(), expected.size()):
 		_check(before[i][0] == expected[i][0] and before[i][1].is_equal_approx(Transform3D(Basis.IDENTITY, expected[i][1]))
 			and before[i][2] == 1 and before[i][3] == 1, "cache collider dimensions, transform and order %d" % i)
-	var saved: Array = ModelKit._device_kits[Cache.MODEL]
-	ModelKit._device_kits[Cache.MODEL] = []
+	var saved: Dictionary = ModelFile._held["cracked_cache#" + Cache.MODEL]
+	ModelFile._held["cracked_cache#" + Cache.MODEL] = {"parts": []}
 	var fallback := _device(Cache, "fallback")
 	_check(_collisions(fallback) == before, "cache fallback and dressed collisions identical")
 	_check(fallback._lid is MeshInstance3D and fallback._lid.mesh is BoxMesh, "cache greybox fallback retained")
 	_dispose(fallback)
-	ModelKit._device_kits[Cache.MODEL] = saved
+	ModelFile._held["cracked_cache#" + Cache.MODEL] = saved
 	_check(device.state == Cache.SEALED and device._wall.visible, "cache sealed fracture panel visible")
 	device.crumble()
 	_check(device.state == Cache.OPEN and not device._wall.visible and device._wall.position.y < -390, "cache cracked wall vanishes and opens route")
@@ -187,12 +187,12 @@ func _check_cache(device) -> void:
 
 func _check_bet(device) -> void:
 	_check(_collisions(device).is_empty(), "bet has no collider")
-	var saved: Array = ModelKit._device_kits[Bet.MODEL]
-	ModelKit._device_kits[Bet.MODEL] = []
+	var saved: Dictionary = ModelFile._held["bet_crate#" + Bet.MODEL]
+	ModelFile._held["bet_crate#" + Bet.MODEL] = {"parts": []}
 	var fallback := _device(Bet, "fallback")
 	_check(fallback._needle.get_child_count() > 0, "bet greybox fallback retained")
 	_dispose(fallback)
-	ModelKit._device_kits[Bet.MODEL] = saved
+	ModelFile._held["bet_crate#" + Bet.MODEL] = saved
 	var twin := _device(Bet, "twin")
 	_check(twin._needle.mesh == device._needle.mesh and twin._needle != device._needle, "bet shares mesh with independent state pivot")
 	game.run.bonus_cores = 2
@@ -216,12 +216,12 @@ func _check_bet(device) -> void:
 
 func _check_altar(device) -> void:
 	_check(_collisions(device).is_empty(), "altar has no collider")
-	var saved: Array = ModelKit._device_kits[Altar.MODEL]
-	ModelKit._device_kits[Altar.MODEL] = []
+	var saved: Dictionary = ModelFile._held["ambush_altar#" + Altar.MODEL]
+	ModelFile._held["ambush_altar#" + Altar.MODEL] = {"parts": []}
 	var fallback := _device(Altar, "fallback")
 	_check(fallback._cap is MeshInstance3D and fallback._cap.mesh is BoxMesh, "altar greybox fallback retained")
 	_dispose(fallback)
-	ModelKit._device_kits[Altar.MODEL] = saved
+	ModelFile._held["ambush_altar#" + Altar.MODEL] = saved
 	var idle: float = device._cap.rotation.y
 	device.tick(0.1)
 	_check(is_equal_approx(device._cap.rotation.y - idle, 0.06) and device._ring == null, "altar idle cap turns with no floor ring")
