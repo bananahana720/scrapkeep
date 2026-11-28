@@ -26,7 +26,7 @@ def read_document(path):
     return document
 
 
-def fold(root):
+def fold(root, check=False):
     registry = root / "assets/registry.json"
     document = read_document(registry)
     previous = document.get("fragment_ids", [])
@@ -67,7 +67,7 @@ def fold(root):
     fragment_ids = []
     for fragment in sorted((root / "assets/registry.d").glob("*.json")):
         for row in read_document(fragment)["assets"]:
-            insert(row, fragment.name, check_glb=True)
+            insert(row, fragment.name, check_glb=not check)
             fragment_ids.append(asset_id(row))
     document["assets"] = sorted(rows.values(), key=lambda row: (row["path"], asset_id(row)))
     if fragment_ids:
@@ -75,7 +75,11 @@ def fold(root):
     else:
         document.pop("fragment_ids", None)
     rendered = json.dumps(document, indent=1, ensure_ascii=False) + "\n"
-    if registry.read_text(encoding="utf-8") != rendered:
+    if check:
+        if registry.read_text(encoding="utf-8") != rendered:
+            raise ValueError("assets/registry.json differs from its fragments folded again; "
+                             "run tools/fold_registry.py")
+    elif registry.read_text(encoding="utf-8") != rendered:
         mode = registry.stat().st_mode & 0o777
         temporary = None
         try:
@@ -95,9 +99,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
                         help="core-loop project root (defaults to this script's project)")
+    parser.add_argument("--check", action="store_true",
+                        help="write nothing; fail when assets/registry.json is not its fragments "
+                             "folded again (skips the GLB file test, which needs the models)")
     args = parser.parse_args()
     try:
-        count, fragments = fold(args.root.resolve())
+        count, fragments = fold(args.root.resolve(), check=args.check)
     except (ValueError, OSError) as error:
         print(f"fold_registry: ERROR {error}", file=sys.stderr)
         return 1

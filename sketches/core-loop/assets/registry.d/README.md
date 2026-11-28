@@ -28,7 +28,10 @@ path (its first word holds a `/` or ends in a file extension, with or without
 `path:name` must name a function the file defines (`func` in GDScript, `def` in
 Python). A line number goes stale with the next edit, so name the function
 instead. Any other first word is free text. `node scripts/registry-refs.mjs`
-checks every fragment; its test runs in the Node tests.
+checks every fragment; its test runs in the Node tests. It also fails when a row
+of `assets/registry.json` has no fragment, when a row's `path` names a file git
+does not track, and when `assets/registry.json` differs from its fragments
+folded again (`fold_registry.py --check`, which writes nothing).
 
 Run from the repository root:
 
@@ -44,4 +47,7 @@ fragment updates or removes its generated rows on the next fold. The coordinator
 owns the folded registry; asset units write only their fragments.
 
 Use `--root /path/to/core-loop` to fold a scratch project without changing this
-worktree's registry. Check the fold with `node --test scripts/fold-registry.test.mjs`.
+worktree's registry. `--check` folds without writing and exits 1 when the
+result differs from `assets/registry.json`; it skips the test that each GLB is
+on disk, since a partial checkout leaves the models out, and the registry check
+asks git for each row's `path` instead. Check the fold with `node --test scripts/fold-registry.test.mjs`.

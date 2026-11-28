@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
 import { REPO_ROOT, git, nulSeparated } from "./lib/git.mjs";
 
 export const REGISTRY_DIR = "assets/registry.d";
+export const FOLDED = "assets/registry.json";
+const FOLD = path.join(REPO_ROOT, "sketches/core-loop/tools/fold_registry.py");
 export const LOADER = ["loader"];
 export const GENERATORS = [["recipe"], ["provenance", "recipe"], ["provenance", "helper"]];
 
@@ -47,6 +50,34 @@ export function registryRows(project) {
   }
   if (rows.length === 0) throw new Error(`${REGISTRY_DIR} holds no asset row`);
   return rows;
+}
+
+const identity = (row) => row.id ?? row.path;
+
+export function foldedRows(project) {
+  const doc = JSON.parse(readFileSync(path.join(project, FOLDED), "utf8"));
+  if (!Array.isArray(doc?.assets))
+    throw new Error(`${FOLDED}: expected an object with an assets array`);
+  if (doc.assets.length === 0) throw new Error(`${FOLDED} holds no asset row`);
+  for (const row of doc.assets)
+    if (row === null || typeof row !== "object" || typeof identity(row) !== "string")
+      throw new Error(`${FOLDED}: an asset row is not an object with an id or a path`);
+  return doc.assets;
+}
+
+export function foldAgain(project) {
+  const run = spawnSync("python3", [FOLD, "--root", project, "--check"], { encoding: "utf8" });
+  if (run.error) throw new Error(`tools/fold_registry.py could not run: ${run.error.message}`);
+  if (run.status === 0) {
+    if (!/^fold_registry: PASS /m.test(run.stdout))
+      throw new Error("tools/fold_registry.py --check exited 0 without its PASS line");
+    return null;
+  }
+  if (run.status === null)
+    throw new Error(`tools/fold_registry.py --check was stopped by ${run.signal}`);
+  return (
+    run.stderr.trim() || `tools/fold_registry.py --check exited ${run.status} and said nothing`
+  );
 }
 
 export function trackedFiles(project) {
@@ -93,8 +124,18 @@ export function brokenRefs(project) {
   };
   const counts = { rows: 0, loaders: 0, generators: 0 };
   const findings = [];
-  for (const { fragment, row } of registryRows(project)) {
+  const rows = registryRows(project);
+  const fragmentIds = new Set(rows.map(({ row }) => identity(row)));
+  for (const row of foldedRows(project))
+    if (!fragmentIds.has(identity(row)))
+      findings.push(`${FOLDED} ${identity(row)}: has no fragment in ${REGISTRY_DIR}`);
+  const stale = foldAgain(project);
+  if (stale) findings.push(`${FOLDED}: ${stale}`);
+  for (const { fragment, row } of rows) {
     counts.rows++;
+    const asset = codeRef(row.path);
+    const lost = asset && problem(project, asset, tracked, read);
+    if (lost) findings.push(`${fragment} ${identity(row)}: path ${row.path} ${lost}`);
     for (const keys of [LOADER, ...GENERATORS]) {
       const ref = codeRef(field(row, keys));
       if (ref === null) continue;

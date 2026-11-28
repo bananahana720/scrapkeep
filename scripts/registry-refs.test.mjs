@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { git } from "./lib/git.mjs";
+import { REPO_ROOT, git } from "./lib/git.mjs";
 import { brokenRefs, codeRef, main } from "./registry-refs.mjs";
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "registry-refs.mjs");
+const FOLD = path.join(REPO_ROOT, "sketches/core-loop/tools/fold_registry.py");
 
 const SOURCES = {
   "src/combat/crew.gd":
@@ -17,7 +27,12 @@ const SOURCES = {
   "tools/tripo/README.md": "how\n",
 };
 
-function scratch(fragments, sources = SOURCES, { repo = true } = {}) {
+const fold = (dir) => {
+  const run = spawnSync("python3", [FOLD, "--root", dir], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+};
+
+function scratch(fragments, sources = SOURCES, { repo = true, legacy = [] } = {}) {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "registry-refs-")));
   for (const [rel, text] of Object.entries(sources)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -29,6 +44,17 @@ function scratch(fragments, sources = SOURCES, { repo = true } = {}) {
       path.join(dir, "assets/registry.d", name),
       typeof doc === "string" ? doc : JSON.stringify(doc),
     );
+  const rows = Object.values(fragments).flatMap((doc) =>
+    Array.isArray(doc?.assets) ? doc.assets : [],
+  );
+  for (const asset of [...rows, ...legacy])
+    if (typeof asset?.path === "string" && asset.path.startsWith("res://assets/")) {
+      const file = path.join(dir, asset.path.slice("res://".length));
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, "fixture");
+    }
+  writeFileSync(path.join(dir, "assets/registry.json"), JSON.stringify({ assets: legacy }));
+  if (rows.length > 0 && rows.every((r) => r && typeof r === "object")) fold(dir);
   if (repo) {
     git(["init", "-q"], { cwd: dir });
     git(["add", "."], { cwd: dir });
@@ -196,8 +222,134 @@ test("a project outside any git repository exits 2 and checks nothing", () => {
   }
 });
 
+test("a folded row with no fragment, a stale fold, a failed fold and an untracked asset are findings", () => {
+  const frag = {
+    "a.json": { assets: [row("a", "src/combat/crew.gd"), row("b", "src/combat/crew.gd")] },
+  };
+  const legacy = { ...row("legacy", "src/combat/crew.gd") };
+  const stale =
+    "assets/registry.json: fold_registry: ERROR assets/registry.json differs from its fragments folded again; run tools/fold_registry.py";
+  const cases = [
+    [
+      "a row only in the folded file",
+      { legacy: [legacy] },
+      () => {},
+      ["assets/registry.json legacy: has no fragment in assets/registry.d"],
+    ],
+    [
+      "a fragment changed and not folded",
+      {},
+      (dir) =>
+        writeFileSync(
+          path.join(dir, "assets/registry.d/a.json"),
+          JSON.stringify({
+            assets: [
+              { ...row("a", "src/combat/crew.gd"), ships: false },
+              row("b", "src/combat/crew.gd"),
+            ],
+          }),
+        ),
+      [stale],
+    ],
+    [
+      "the folded file edited by hand",
+      {},
+      (dir) => {
+        const file = path.join(dir, "assets/registry.json");
+        writeFileSync(file, readFileSync(file, "utf8").replace('"ships": true', '"ships": false'));
+      },
+      [stale],
+    ],
+    [
+      "a fragment the fold refuses",
+      {},
+      (dir) =>
+        writeFileSync(
+          path.join(dir, "assets/registry.d/b.json"),
+          JSON.stringify({ assets: [{ ...row("b", "src/combat/crew.gd"), ships: false }] }),
+        ),
+      ["assets/registry.json: fold_registry: ERROR duplicate id: b (b.json)"],
+    ],
+    [
+      "an asset git does not track",
+      {},
+      (dir) => {
+        git(["rm", "-q", "--cached", "assets/models/b.glb"], { cwd: dir });
+        rmSync(path.join(dir, "assets/models/b.glb"));
+      },
+      ["a.json b: path res://assets/models/b.glb names a file that git does not track"],
+    ],
+  ];
+  for (const [label, options, change, want] of cases) {
+    const dir = scratch(frag, SOURCES, options);
+    try {
+      change(dir);
+      assert.deepEqual(brokenRefs(dir).findings, want, label);
+      const { out, io } = quiet();
+      assert.equal(main(["--project", dir], io), 1, label);
+      assert.match(out.at(-1), /^registry refs: FAIL \(1\)/, label);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a fold that cannot run or gives no verdict exits 2 and checks nothing", () => {
+  const dir = scratch({ "a.json": { assets: [row("a", "src/combat/crew.gd")] } });
+  const bin = realpathSync(mkdtempSync(path.join(os.tmpdir(), "registry-refs-bin-")));
+  try {
+    symlinkSync(path.join(git(["--exec-path"]), "git"), path.join(bin, "git"));
+    const run = () =>
+      spawnSync(process.execPath, [cli, "--project", dir], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: bin },
+      });
+    const cases = [
+      ["no python3", null, /tools\/fold_registry\.py could not run: .*ENOENT/],
+      ["no verdict", "exit 0", /exited 0 without its PASS line/],
+      ["killed", "kill -9 $$", /was stopped by SIGKILL/],
+    ];
+    for (const [label, body, reason] of cases) {
+      rmSync(path.join(bin, "python3"), { force: true });
+      if (body !== null) {
+        writeFileSync(path.join(bin, "python3"), `#!/bin/sh\n${body}\n`);
+        chmodSync(path.join(bin, "python3"), 0o755);
+      }
+      const r = run();
+      assert.equal(r.status, 2, `${label}: ${r.stdout}${r.stderr}`);
+      assert.equal(r.stdout, "", label);
+      assert.match(r.stderr, /the registry could not be read, so nothing is checked/, label);
+      assert.match(r.stderr, reason, label);
+    }
+    writeFileSync(path.join(bin, "python3"), "#!/bin/sh\nexit 4\n");
+    const silent = run();
+    assert.equal(silent.status, 1, silent.stderr);
+    assert.match(
+      silent.stdout,
+      /^assets\/registry\.json: tools\/fold_registry\.py --check exited 4 and said nothing$/m,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test("a registry that cannot be read or holds nothing to check fails with exit 2", () => {
+  const one = { "a.json": { assets: [row("a", "src/combat/crew.gd")] } };
   const cases = {
+    "no folded file": [one, /ENOENT/, null],
+    "folded file not a registry": [
+      one,
+      /assets\/registry\.json: expected an object with an assets array/,
+      { rows: [] },
+    ],
+    "folded file empty": [one, /assets\/registry\.json holds no asset row/, { assets: [] }],
+    "folded file bad json": [one, /JSON/, "{"],
+    "folded row without an id": [
+      one,
+      /assets\/registry\.json: an asset row is not an object with an id or a path/,
+      { assets: [{ class: "x" }] },
+    ],
     "no folder": [null, /ENOENT/],
     "no fragment": [{}, /holds no \.json file/],
     "no row": [{ "a.json": { assets: [] } }, /holds no asset row/],
@@ -216,10 +368,14 @@ test("a registry that cannot be read or holds nothing to check fails with exit 2
       /no row in assets\/registry\.d names a generator by path/,
     ],
   };
-  for (const [label, [fragments, reason]] of Object.entries(cases)) {
+  for (const [label, [fragments, reason, folded]] of Object.entries(cases)) {
     const dir = scratch(fragments ?? {});
     try {
       if (fragments === null) rmSync(path.join(dir, "assets/registry.d"), { recursive: true });
+      const registry = path.join(dir, "assets/registry.json");
+      if (folded === null) rmSync(registry);
+      else if (folded !== undefined)
+        writeFileSync(registry, typeof folded === "string" ? folded : JSON.stringify(folded));
       assert.throws(() => brokenRefs(dir), reason, label);
       const { out, err, io } = quiet();
       assert.equal(main(["--project", dir], io), 2, label);
