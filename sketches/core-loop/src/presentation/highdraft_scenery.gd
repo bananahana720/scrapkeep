@@ -229,7 +229,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 
 
 static func _scene(file: String) -> Node:
-	var packed: PackedScene = load(dir + file) as PackedScene if ResourceLoader.exists(dir + file) else null
+	var packed: PackedScene = ModelFile.scene(dir + file)
 	if packed == null:
 		if not _warned.has(dir + file):
 			_warned[dir + file] = true

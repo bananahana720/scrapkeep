@@ -7,18 +7,10 @@ const CARD_LAYER := 40
 const CARD_FADE_S := 0.45
 
 
-static var _scenes := {}
-
-
 static func load_scene(path: String, dressed := true) -> Node3D:
-	if not ResourceLoader.exists(path):
-		return null
-	var packed := _scenes.get(path) as PackedScene
+	var packed := ModelFile.kept(path)
 	if packed == null:
-		packed = load(path) as PackedScene
-		if packed == null:
-			return null
-		_scenes[path] = packed
+		return null
 	var scene := packed.instantiate() as Node3D
 	if scene != null and dressed:
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -29,7 +21,6 @@ static func load_scene(path: String, dressed := true) -> Node3D:
 
 
 static func reset_for_tests() -> void:
-	_scenes.clear()
 	_coloured.clear()
 
 

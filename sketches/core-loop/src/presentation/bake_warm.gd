@@ -199,7 +199,7 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			var path := HeroAssets.CHUNKS_PATH
 			if ResourceLoader.exists(path) and not _held.has(path) and not _loading.has(path):
 				if AppShell.headless():
-					_held[path] = load(path)
+					_held[path] = ModelFile.scene(path)
 				elif ResourceLoader.load_threaded_request(path) == OK:
 					_loading.append(path)
 		_ when first.begins_with("machine_words:"):
@@ -329,7 +329,7 @@ static func warm(item) -> void:
 		for mesh in meshes(item.call("_parts")):
 			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
-		var scene := load(item) as PackedScene
+		var scene := ModelFile.scene(item)
 		_held[item] = scene
 		var model := scene.instantiate()
 		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

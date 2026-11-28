@@ -84,7 +84,7 @@ func _check_tyres(scenery: Node) -> void:
 	var packed := load(CART + "ore_cart_body.glb") as PackedScene
 	var body_scene := packed.instantiate()
 	for socket: Node3D in body_scene.find_children("socket_wheel_*", "Node3D", true, false):
-		sockets.append(Scenery._relative(socket, body_scene))
+		sockets.append(ModelFile.relative(socket, body_scene))
 	body_scene.free()
 	t.eq("(1) ore cart body carries four wheel sockets", sockets.size(), 4)
 	# A headless renderer keeps no instance buffer, so placements come from the batch's origins:

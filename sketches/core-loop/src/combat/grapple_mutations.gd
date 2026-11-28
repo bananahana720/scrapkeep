@@ -68,11 +68,6 @@ func sync_grapple_mutations() -> void:
 		ctx.player.chain.set_mutations(slots)
 
 
-func active_grapple_mutations() -> Dictionary:
-	sync_grapple_mutations()
-	return _active_grapple_slots.duplicate(true)
-
-
 func has_grapple_mutation(mut_id: String) -> bool:
 	var mid := Parts.grapple_mutation_id_of(mut_id)
 	if mid == "":
@@ -454,7 +449,7 @@ func _step_tether_slam(ball: Vector3, anchor: Vector3, kit, enemies: Array) -> v
 	_tether_live["prev_smash"] = is_smash
 	_tether_live["prev_winch"] = is_winch
 	if (is_smash and not prev_smash) or (is_winch and not prev_winch):
-		trigger_tether_slam()
+		_trigger_tether_slam()
 	elif not _tether_slam_armed.is_empty():
 		var mid: Vector3 = _tether_slam_armed.get("mid", anchor)
 		var target = _tether_slam_armed.get("target")
@@ -463,7 +458,7 @@ func _step_tether_slam(ball: Vector3, anchor: Vector3, kit, enemies: Array) -> v
 			_detonate_tether_slam_midpoint(meet_at, enemies)
 
 
-func trigger_tether_slam() -> Dictionary:
+func _trigger_tether_slam() -> Dictionary:
 	if ctx == null or ctx.player == null or ctx.player.kit == null or not ctx.player.kit.hooked:
 		return {}
 	if not has_grapple_mutation("tether_slam"):

@@ -58,6 +58,7 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -220,7 +221,7 @@ func _run() -> void:
 	ScrapField._pickup_mesh_cache = [BoxMesh.new()]
 	ScrapField._recovery_mesh_cache = [BoxMesh.new()]
 	ScrapField._cog_model = BoxMesh.new()
-	ScrapField._pickup_assets["fake"] = {}
+	ModelFile._held["scrap_field#fake"] = {}
 	ScrapField._ground_plates["fake"] = BoxMesh.new()
 	ModelVariants.set_enabled(true, true)
 	ModelVariants.set_rejected({})
@@ -314,7 +315,7 @@ func _run() -> void:
 	t.check("Harmony.unknown_warned clears on reset", Harmony.unknown_warned.is_empty())
 	t.check("ScrapField resets model_path and pickup mesh caches", ScrapField.model_path == ScrapField.PICKUP_GLB
 		and ScrapField._pickup_mesh_cache.is_empty() and ScrapField._recovery_mesh_cache.is_empty()
-		and ScrapField._cog_model == null and ScrapField._pickup_assets.is_empty()
+		and ScrapField._cog_model == null and not ModelFile._held.has("scrap_field#fake")
 		and ScrapField._ground_plates.is_empty())
 	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariants._on == -1
 		and ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants._stamp == 0)
@@ -449,12 +450,12 @@ func _run() -> void:
 	driver._reset()
 	t.check("WorldLook.reset_for_tests clears cached park fog", WorldLook._park_fog.is_empty())
 
-	BossModel._scenes["__probe__"] = PackedScene.new()
+	ModelFile._held["#__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
 	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
-	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())
+	t.check("BossModel holds cached scenes before reset", ModelFile._held.has("#__probe__") and not BossModel._coloured.is_empty())
 	driver._reset()
-	t.check("BossModel.reset_for_tests clears _scenes and _coloured", BossModel._scenes.is_empty() and BossModel._coloured.is_empty())
+	t.check("BossModel's held scenes in ModelFile and its _coloured clear on reset", not ModelFile._held.has("#__probe__") and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
 
 	BotProfile.enabled = true
@@ -492,11 +493,12 @@ func _run() -> void:
 	t.check("BotFairness.reset_for_tests reloads config cleanly",
 		not fairness_after.is_empty() and not is_same(fairness_before, fairness_after))
 
-	t.check("RampFlipper._parts populates _shared before reset", not RampFlipper._parts().is_empty())
+	t.check("RampFlipper._parts holds its model in ModelFile before reset", not RampFlipper._parts().is_empty() and not ModelFile._held.is_empty())
 	RampFlipper._warned_asset = true
+	ModelFile.warn("test_batch_reset_test", "test_batch_reset_test: a warning ModelFile must forget")
 	driver._reset()
-	t.check("RampFlipper cache and warning reset cleanly",
-		RampFlipper._shared.is_empty() and not RampFlipper._warned_asset)
+	t.check("ModelFile's held models and warnings, and RampFlipper's warning, reset cleanly",
+		ModelFile._held.is_empty() and ModelFile._warned.is_empty() and not RampFlipper._warned_asset)
 
 	var shipping_before := CosmeticArt.shipping_ids()
 	t.check("CosmeticArt.shipping_ids populates _shipping before reset", not shipping_before.is_empty())

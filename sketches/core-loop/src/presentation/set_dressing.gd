@@ -280,7 +280,7 @@ static func _quad(size: Vector2) -> QuadMesh:
 
 func _kit_meshes() -> Dictionary:
 	if _kit.is_empty():
-		var scene := (load(KIT_PATH) as PackedScene).instantiate()
+		var scene := ModelFile.scene(KIT_PATH).instantiate()
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			var mesh := view.mesh.duplicate() as ArrayMesh
 			for surface in mesh.get_surface_count():

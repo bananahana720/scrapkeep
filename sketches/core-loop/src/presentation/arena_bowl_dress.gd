@@ -100,7 +100,7 @@ static func _read(path: String):
 	if not ResourceLoader.exists(path):
 		return null
 	if AppShell.headless():
-		return load(path) as PackedScene
+		return ModelFile.scene(path)
 	var status := ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
@@ -243,7 +243,7 @@ func _sign(parent: Node3D, font: Font, row: Dictionary) -> Label3D:
 
 
 func _parts(path: String, required: Array) -> Dictionary:
-	var reading := _open(path, load(path) as PackedScene if ResourceLoader.exists(path) else null, required)
+	var reading := _open(path, ModelFile.scene(path), required)
 	if reading.is_empty():
 		return {}
 	for view in reading.views:
@@ -277,23 +277,13 @@ func _take(view: MeshInstance3D, scene: Node, result: Dictionary) -> bool:
 		if arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
 			return false
 		mesh.surface_set_material(surface, _slot_material(String(source.resource_name)))
-	result[String(view.name)] = {"mesh": mesh, "local": _relative(view, scene)}
+	result[String(view.name)] = {"mesh": mesh, "local": ModelFile.relative(view, scene)}
 	return true
 
 
 static func _close(reading: Dictionary, required: Array) -> Dictionary:
 	reading.scene.free()
 	return reading.result if reading.ok and reading.result.size() == required.size() else {}
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var transform := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			transform = walk.transform * transform
-		walk = walk.get_parent()
-	return transform
 
 
 func _slot_material(slot: String) -> StandardMaterial3D:

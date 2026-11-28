@@ -14,7 +14,6 @@ static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
 static var model_path := PICKUP_GLB
-static var _pickup_assets := {}
 
 
 static func reset_for_tests() -> void:
@@ -22,7 +21,6 @@ static func reset_for_tests() -> void:
 	_pickup_mesh_cache.clear()
 	_recovery_mesh_cache.clear()
 	_cog_model = null
-	_pickup_assets.clear()
 	_ground_plates.clear()
 
 
@@ -173,46 +171,42 @@ static func warm_views() -> Array[Node3D]:
 
 
 static func _pickup_meshes() -> Array[Mesh]:
-	if _pickup_assets.has(model_path):
-		_pickup_mesh_cache = _pickup_assets[model_path]["meshes"]
-		_recovery_mesh_cache = _pickup_assets[model_path]["recovery"]
-		_cog_model = _pickup_assets[model_path]["cog"]
-		return _pickup_mesh_cache
-	_pickup_mesh_cache = []
-	_recovery_mesh_cache = []
-	_cog_model = null
-	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene != null:
-			var parts := scene.find_children("*", "MeshInstance3D", true, false)
-			if parts.size() == PICKUP_VARIANTS.size() + 1:
-				for variant in PICKUP_VARIANTS:
-					var part := scene.find_child(variant, true, false) as MeshInstance3D
-					if not _valid_pickup(part):
-						_pickup_mesh_cache.clear()
-						break
-					_pickup_mesh_cache.append(part.mesh)
-				var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
-				_cog_model = cog.mesh if _valid_pickup(cog) else null
-			scene.free()
+	var got: Dictionary = ModelFile.held(model_path, "scrap_field", _read_pickups, {})
+	_pickup_mesh_cache = got.get("meshes", [] as Array[Mesh])
+	_recovery_mesh_cache = got.get("recovery", [] as Array[Mesh])
+	_cog_model = got.get("cog")
 	if _cog_model == null:
-		push_warning("scrap field: missing or malformed cog model; using cog disc fallback")
+		ModelFile.warn(model_path + "#cog", "scrap field: missing or malformed cog model; using cog disc fallback")
 	if _pickup_mesh_cache.is_empty():
-		push_warning("scrap field: missing or malformed model; using scrap box fallback")
-	else:
-		for mesh in _pickup_mesh_cache:
-			var arrays := mesh.surface_get_arrays(0)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i in vertices.size():
-				vertices[i] *= 1.75
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			var cluster := ArrayMesh.new()
-			cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			cluster.surface_set_material(0, mesh.surface_get_material(0))
-			_recovery_mesh_cache.append(cluster)
-	_pickup_assets[model_path] = {"meshes": _pickup_mesh_cache, "recovery": _recovery_mesh_cache, "cog": _cog_model}
+		ModelFile.warn(model_path + "#pickups", "scrap field: missing or malformed model; using scrap box fallback")
 	return _pickup_mesh_cache
+
+
+static func _read_pickups(scene: Node) -> Dictionary:
+	var meshes: Array[Mesh] = []
+	var recovery: Array[Mesh] = []
+	var cog_mesh: Mesh = null
+	var parts := scene.find_children("*", "MeshInstance3D", true, false)
+	if parts.size() == PICKUP_VARIANTS.size() + 1:
+		for variant in PICKUP_VARIANTS:
+			var part := scene.find_child(variant, true, false) as MeshInstance3D
+			if not _valid_pickup(part):
+				meshes.clear()
+				break
+			meshes.append(part.mesh)
+		var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
+		cog_mesh = cog.mesh if _valid_pickup(cog) else null
+	for mesh in meshes:
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in vertices.size():
+			vertices[i] *= 1.75
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		var cluster := ArrayMesh.new()
+		cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		cluster.surface_set_material(0, mesh.surface_get_material(0))
+		recovery.append(cluster)
+	return {"meshes": meshes, "recovery": recovery, "cog": cog_mesh}
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:

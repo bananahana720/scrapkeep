@@ -683,7 +683,7 @@ func _build_companion() -> void:
 
 
 func visual_scene(path: String, strip_collision := false) -> Node3D:
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return null
 	if not strip_collision:

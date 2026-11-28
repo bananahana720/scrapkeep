@@ -47,7 +47,7 @@ static func attach(enemy: Node, model: Node, special: String) -> Node:
 static func seat(enemy: Node, pivot: Node3D, path: String, special: String) -> Node3D:
 	if not EnemyMotion.active() or not ResourceLoader.exists(path):
 		return null
-	var model := (load(path) as PackedScene).instantiate() as Node3D
+	var model := ModelFile.scene(path).instantiate() as Node3D
 	pivot.add_child(model)
 	if attach(enemy, model, special) == null:
 		pivot.remove_child(model)

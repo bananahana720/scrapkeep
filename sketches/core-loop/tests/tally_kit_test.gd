@@ -224,7 +224,7 @@ func _as_class(id: String) -> void:
 	_combat.tally_kit.reset()
 	_combat._line_load = {}
 	_combat._bite_pending = false
-	_combat._cooldown = 0.0
+	_combat.weapon_driver.set_cooldown_s(0.0)
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_stage_pitch(0.0)
 
@@ -472,14 +472,14 @@ func _invalid_start() -> void:
 
 
 func _invalid_press() -> void:
-	_record = {"cooldown": _combat._cooldown}
+	_record = {"cooldown": _combat.weapon_driver.cooldown_s()}
 	_press_slot(0)
 
 
 func _check_invalid() -> void:
 	_t.eq("an aim at the sky spends nothing", _charges(), 3)
-	_t.check("an aim at the sky starts no recovery", _combat._cooldown <= float(_record["cooldown"]),
-		"cooldown %.2f" % _combat._cooldown)
+	_t.check("an aim at the sky starts no recovery", _combat.weapon_driver.cooldown_s() <= float(_record["cooldown"]),
+		"cooldown %.2f" % _combat.weapon_driver.cooldown_s())
 	_stage_pitch(0.0)
 
 
@@ -762,11 +762,11 @@ func _balance_start() -> void:
 	var target := _still(_spawn("chaser", _ball_flat() + _aim_flat() * 10.0))
 	_record = {"t": target, "t_id": target.get_instance_id(), "from": _struck.size()}
 	var before := [false, _game.camera.pitch, _aim_frame]
-	var cooldown: float = _combat._cooldown
-	_combat._cooldown = 1.0
+	var cooldown: float = _combat.weapon_driver.cooldown_s()
+	_combat.weapon_driver.set_cooldown_s(1.0)
 	var ready := _balance_aim_ready()
 	_t.eq("Balance Due readiness observes without steering", [ready, _game.camera.pitch, _aim_frame], before)
-	_combat._cooldown = cooldown
+	_combat.weapon_driver.set_cooldown_s(cooldown)
 	_aim_at(target.global_position)
 
 
@@ -977,7 +977,7 @@ func _balance_aim_ready() -> bool:
 		_player.ball_position(), Weapons.CARD_REACH + _combat.AIM_SLACK)
 	var aim: Dictionary = _combat.tally_kit.card_aim()
 	if bool(sight["on_enemy"]) and bool(aim["valid"]) and _player.abilities.selected == AbilityState.WEAPON \
-			and _player.abilities.ready(AbilityState.WEAPON) and _combat._cooldown <= 0.0:
+			and _player.abilities.ready(AbilityState.WEAPON) and _combat.weapon_driver.cooldown_s() <= 0.0:
 		return true
 	return false
 
@@ -991,6 +991,6 @@ func _balance_state() -> String:
 		"deadline": _wait_start_frame + 2 * Engine.physics_ticks_per_second,
 		"aim": _combat.tally_kit.card_aim(), "selected": _player.abilities.selected,
 		"ready": _player.abilities.ready(AbilityState.WEAPON), "charges": _charges(),
-		"cooldown": _combat._cooldown, "forward": _game.ctx.aim_forward(),
+		"cooldown": _combat.weapon_driver.cooldown_s(), "forward": _game.ctx.aim_forward(),
 		"shots": _shots.slice(_record.get("shots_from", _shots.size())),
 		"refusals": _fails.slice(_record.get("fails_from", _fails.size()))})

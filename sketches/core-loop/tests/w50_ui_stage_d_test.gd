@@ -78,7 +78,7 @@ func _run() -> void:
 	await _check_hud_consumable_carousel_and_shop_faces()
 	_check_settings_and_callers_and_slop_guards()
 
-	Consumables.reset_for_tests()
+	ModelFile.reset_for_tests()
 	_game.queue_free()
 	quit(_t.verdict())
 
@@ -425,7 +425,7 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	var scrapped_id := String(scrap0.rec["part_id"])
 	ws.counter.press(scrap0)
 	await _frames(1)
-	var t_scrapped := Fabricators.tier_of(scrapped_id)
+	var t_scrapped := Fabricators.tier_of(scrapped_id, run)
 	_t.check("Scrapper tile converts part to rarity-matched Scrap Ingot", run.ingot_count(t_scrapped) >= 1)
 	var press_target = ws.counter.tile_for("press", 0)
 	if press_target != null:

@@ -47,7 +47,6 @@ var _flung: Array[Dictionary] = []
 var _shell_class := 1
 var lattice := false
 static var _layout := {}
-static var _part_meshes := {}
 
 
 func setup() -> void:
@@ -320,24 +319,26 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	var path := ModelVariants.only(PART_GLB % part_id)
 	if path == "":
 		return null
-	if not _part_meshes.has(path):
-		var packed := load(path) as PackedScene
-		var mesh: Mesh = null
-		if packed != null:
-			var scene := packed.instantiate()
-			var found := scene.find_children("*", "MeshInstance3D", true, false)
-			mesh = (found[0] as MeshInstance3D).mesh if found.size() == 1 else null
-			scene.free()
-		if mesh == null:
-			push_error("accretion: %s must load and hold one mesh" % path)
-		_part_meshes[path] = mesh
-	if _part_meshes[path] == null:
+	var got: Array = ModelFile.held(path, "accretion", func(scene: Node) -> Array: return [_one_mesh(scene, path)], [])
+	if got.is_empty():
+		push_error("accretion: %s must load and hold one mesh" % path)
+		return null
+	var mesh: Mesh = got[0]
+	if mesh == null:
 		return null
 	var shape := MeshInstance3D.new()
 	shape.name = "Own"
-	shape.mesh = _part_meshes[path]
+	shape.mesh = mesh
 	shape.material_override = mat
 	return shape
+
+
+static func _one_mesh(scene: Node, path: String) -> Mesh:
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	if found.size() == 1:
+		return (found[0] as MeshInstance3D).mesh
+	push_error("accretion: %s must load and hold one mesh" % path)
+	return null
 
 
 func _build_halo(synergy_id: String) -> Node3D:

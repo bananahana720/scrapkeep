@@ -119,7 +119,6 @@ var _mat_slack: StandardMaterial3D
 var _crackling := false
 var _shock_attack := false
 var _shock_extra: Dictionary = {}
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -469,9 +468,7 @@ static func _span() -> Dictionary:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_three/enemy_gap_net_curtain.glb", "gap_net")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_three/enemy_gap_net_curtain.glb", "gap_net")
 
 
 func _roam(_to_ball: Vector3) -> Vector3:

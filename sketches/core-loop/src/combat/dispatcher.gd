@@ -71,11 +71,6 @@ var _flush_active := false
 var _pod_returned := false
 var _siren_fx_t := 0.0
 var _return_pod: Node3D
-static var _shared: Array = []
-static var _sockets: Dictionary = {}
-static var _asset_warned := false
-static var _packed_model: PackedScene
-static var _model_checked := false
 static var _body_shape: BoxShape3D
 static var _deck_shape: BoxShape3D
 static var _column_shapes: Dictionary = {}
@@ -267,7 +262,7 @@ func _build_tool() -> void:
 				mi.material_override = _material
 				if model == null:
 					_radar = mi
-	_mouth = _sockets.get("drop_mouth", _mouth)
+	_mouth = _model().sockets.get("drop_mouth", _mouth)
 
 
 func _fallback_body() -> void:
@@ -294,45 +289,30 @@ func _fallback_body() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	if not _model_checked:
-		_model_checked = true
-		_packed_model = load(MODEL) as PackedScene if ResourceLoader.exists(MODEL) else null
-	if _packed_model == null:
-		_asset_warning()
-		return []
-	var scene := _packed_model.instantiate() as Node3D
+	return _model().parts
+
+
+static func _model() -> Dictionary:
+	var model: Dictionary = ModelFile.held(MODEL, "dispatcher", func(root: Node) -> Dictionary: return _cast(root), {})
+	if model.is_empty():
+		ModelFile.warn("dispatcher", "dispatcher: missing or malformed model; using fallback body")
+		return {"parts": [], "sockets": {}}
+	return model
+
+
+static func _cast(root: Node) -> Dictionary:
 	var parts: Array = []
 	for part in ["DispatcherBody", "DispatcherRadar", "DispatcherSignal"]:
-		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		var mi := root.find_child(part, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
-			scene.free()
-			_asset_warning()
-			return []
-		parts.append({"name": part, "mesh": mi.mesh, "xform": _in_scene(mi, scene)})
+			return {}
+		parts.append({"name": part, "mesh": mi.mesh, "xform": ModelFile.relative(mi, root)})
+	var sockets := {}
 	for socket in ["drop_mouth", "Beacon", "RadarPivot", "perch_foot"]:
-		var node := scene.find_child(socket, true, false) as Node3D
+		var node := root.find_child(socket, true, false) as Node3D
 		if node != null:
-			_sockets[socket] = _in_scene(node, scene).origin
-	scene.free()
-	_shared = parts
-	return _shared
-
-
-static func _in_scene(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var ancestor := node.get_parent()
-	while ancestor != scene and ancestor is Node3D:
-		xform = (ancestor as Node3D).transform * xform
-		ancestor = ancestor.get_parent()
-	return xform
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("dispatcher: missing or malformed model; using fallback body")
+			sockets[socket] = ModelFile.relative(node, root).origin
+	return {"parts": parts, "sockets": sockets}
 
 
 func _perch() -> void:

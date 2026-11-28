@@ -24,7 +24,6 @@ var _order: Array = []
 var _twist: Array = []
 var _multimeshes := {}
 var _pop := {}
-static var _meshes := {}
 static var _sockets: Array[Vector3] = []
 
 
@@ -171,24 +170,22 @@ func _view(silhouette: String) -> MultiMeshInstance3D:
 
 
 static func plate_mesh(silhouette: String) -> Mesh:
-	if _meshes.has(silhouette):
-		return _meshes[silhouette]
 	var path := PLATE_GLB % silhouette
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
+	if not ResourceLoader.exists(path):
 		push_error("panel_shell: kit plate %s does not load" % path)
 		return null
-	var scene := packed.instantiate()
+	return ModelFile.held(path, "panel_shell", func(scene: Node) -> Mesh: return _plate(scene, path))
+
+
+static func _plate(scene: Node, path: String) -> Mesh:
 	var found := scene.find_children("*", "MeshInstance3D", true, false)
 	var mesh: ArrayMesh = (found[0] as MeshInstance3D).mesh.duplicate() if found.size() == 1 else null
-	scene.free()
 	if mesh == null:
 		push_error("panel_shell: %s holds %d meshes, want one" % [path, found.size()])
 		return null
 	for surface in mesh.get_surface_count():
 		var hardware := String(mesh.surface_get_material(surface).resource_name) == "panel_hardware"
 		mesh.surface_set_material(surface, _plate_material(0.7 if hardware else 0.0, 0.42 if hardware else 0.72))
-	_meshes[silhouette] = mesh
 	return mesh
 
 

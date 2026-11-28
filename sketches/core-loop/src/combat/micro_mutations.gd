@@ -24,8 +24,6 @@ var _pendulum_swing_origin := Vector3.INF
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _gravity_ledger_ready_at := -INF
-var last_micro_mutation := {}
-var last_cross_synergy := {}
 var _micro_counts := {}
 var _cross_counts := {}
 
@@ -50,8 +48,6 @@ func reset(clear_counts := false) -> void:
 	_pulled_recent.clear()
 	_gravity_ledger_ready_at = -INF
 	if clear_counts:
-		last_micro_mutation = {}
-		last_cross_synergy = {}
 		_micro_counts.clear()
 		_cross_counts.clear()
 	assert(_pendulum_zapped.is_empty() and _thermobaric_pins.is_empty() and _pulled_recent.is_empty())
@@ -100,10 +96,6 @@ func has_cross_synergy(id: String, extra := {}) -> bool:
 	return Synergies.cross_system_awake(id, ctx.run.parts, OrbitalSatellites.part_synergy_info, context)
 
 
-func micro_mutation_count(part_id: String) -> int:
-	return int(_micro_counts.get(part_id, 0))
-
-
 func cross_synergy_count(id: String) -> int:
 	return int(_cross_counts.get(id, 0))
 
@@ -122,20 +114,12 @@ static func extended_window(base: Vector2, extend_frac: float) -> Vector2:
 	return Vector2(base.x, base.y + (base.y - base.x) * extend_frac)
 
 
-func note_micro(part_id: String, details := {}) -> void:
+func note_micro(part_id: String) -> void:
 	_micro_counts[part_id] = int(_micro_counts.get(part_id, 0)) + 1
-	var entry := details.duplicate()
-	entry["part_id"] = part_id
-	entry["at_clock"] = combat.clock_now()
-	last_micro_mutation = entry
 
 
-func note_cross(id: String, details := {}) -> void:
+func note_cross(id: String) -> void:
 	_cross_counts[id] = int(_cross_counts.get(id, 0)) + 1
-	var entry := details.duplicate()
-	entry["id"] = id
-	entry["at_clock"] = combat.clock_now()
-	last_cross_synergy = entry
 
 
 func stamp_ricochet_canyon(rec: Dictionary, rc_row: Dictionary) -> void:
@@ -153,7 +137,7 @@ func step_micro_mutations(delta: float) -> void:
 			ctx.player.abilities.refund(AbilityState.MOVEMENT, refund_s)
 		if ctx.player.state.boost_cooldown > 0.0:
 			ctx.player.state.boost_cooldown = maxf(0.0, ctx.player.state.boost_cooldown - refund_s)
-		note_micro("tread_plating", {"refund_s": refund_s})
+		note_micro("tread_plating")
 	if _air_steer_surge_left > 0.0:
 		_air_steer_surge_left = maxf(0.0, _air_steer_surge_left - delta)
 		if not ctx.player.state.grounded and has_micro_mutation("long_spool"):
@@ -187,7 +171,7 @@ func on_grapple_released() -> void:
 		return
 	var dur := float(micro_row("long_spool").get("duration_s", 0.4))
 	_air_steer_surge_left = maxf(_air_steer_surge_left, dur)
-	note_micro("long_spool", {"duration_s": dur})
+	note_micro("long_spool")
 
 
 func on_dashed_micro(_dir: Vector3) -> void:
@@ -223,7 +207,7 @@ func step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 		combat.weapon_driver.sync_pattern(weapon, widened)
 		_cadence_window_extended = true
 		_cadence_extended_weapon = weapon
-		note_micro("loose_trigger", {"weapon": weapon, "base": p.window_s, "extended": widened.window_s})
+		note_micro("loose_trigger")
 	elif _cadence_window_extended:
 		var missed: bool = cur_state == WeaponDriver.WINDOW_SPENT and _prev_window_state != WeaponDriver.WINDOW_SPENT
 		var swapped: bool = weapon != _cadence_extended_weapon
@@ -247,14 +231,13 @@ func on_world_fact_w47(kind: String, at: Vector3) -> void:
 			if mv_cd > 0.0:
 				ctx.player.abilities.refund(AbilityState.MOVEMENT, mv_cd * share)
 		_boost_active_left = 0.0
-		note_micro("boost_coil", {"at": at, "refresh_share": share})
+		note_micro("boost_coil")
 	if has_cross_synergy("demolition_derby"):
 		var row := Synergies.cross_system_row("demolition_derby")
 		var radius := float(row.get("radius_m", 12.0))
 		var dmg: float = maxf(float(row.get("damage_base", 24.0)), combat.weapon_hit()) * combat.heft()
 		var knock := float(row.get("knock", 10.0))
 		combat.effects.shockwave(at, radius, row.get("color", Palette.AMBER))
-		var hits := 0
 		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 				continue
@@ -263,11 +246,10 @@ func on_world_fact_w47(kind: String, at: Vector3) -> void:
 				continue
 			var scale := clampf(1.0 - reach / (radius * 1.25), 0.35, 1.0)
 			combat.deal_hit(enemy, combat.SYNERGY, dmg * scale, enemy.global_position - at, knock, "", "item_proc", "proc")
-			hits += 1
 		ctx.player.state.boost_cooldown = 0.0
 		if ctx.player.abilities != null:
 			ctx.player.abilities.grant(AbilityState.MOVEMENT)
-		note_cross("demolition_derby", {"at": at, "radius": radius, "hits": hits})
+		note_cross("demolition_derby")
 
 
 func step_cross_synergies(_delta: float, enemies: Array) -> void:
@@ -320,9 +302,9 @@ func _step_pendulum_tesla(enemies: Array) -> void:
 				combat.refund_special(abilities, sp_cd * share)
 			else:
 				combat.grant_special(abilities)
-		note_cross("pendulum_tesla", {"zapped": zapped_now, "special_share": share})
+		note_cross("pendulum_tesla")
 	elif zapped_now > 0:
-		note_cross("pendulum_tesla", {"zapped": zapped_now})
+		note_cross("pendulum_tesla")
 
 
 func on_thermobaric_slammed(at: Vector3, strength: float, _flatness: float) -> void:
@@ -375,7 +357,7 @@ func on_thermobaric_slammed(at: Vector3, strength: float, _flatness: float) -> v
 		launched += 1
 	if launched > 0:
 		combat.effects.ring(at, launch_r, color)
-		note_cross("thermobaric_dunk", {"stage": "launch", "launched": launched, "at": at})
+		note_cross("thermobaric_dunk")
 
 
 func _step_thermobaric_pins(enemies: Array) -> void:
@@ -405,15 +387,13 @@ func _step_thermobaric_pins(enemies: Array) -> void:
 		var det_dmg := float(pin["damage"])
 		var color: Color = pin["color"]
 		combat.effects.shockwave(pos, det_r, color)
-		var hits := 0
 		for other in enemies:
 			if not is_instance_valid(other) or (other.has_method("is_dead") and other.is_dead()):
 				continue
 			if other.global_position.distance_to(pos) > det_r:
 				continue
 			combat.deal_hit(other, combat.SYNERGY, det_dmg, other.global_position - pos, 8.0, "", "item_proc", "proc")
-			hits += 1
-		note_cross("thermobaric_dunk", {"stage": "detonate", "at": pos, "hits": hits})
+		note_cross("thermobaric_dunk")
 
 
 func check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
@@ -454,7 +434,7 @@ func check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
 	if ctx.build != null and ctx.build.get("scrap") != null and ctx.build.scrap.has_method("drop_cogs") \
 			and (ctx.flow == null or ctx.flow.in_stage()):
 		ctx.build.scrap.drop_cogs(mid, cogs)
-	note_cross("gravity_ledger", {"at": mid, "crushed": cluster.size(), "cogs": cogs})
+	note_cross("gravity_ledger")
 
 
 func on_consumable_used(consumable_id: String, at := Vector3.INF) -> Dictionary:
@@ -480,5 +460,5 @@ func on_consumable_used(consumable_id: String, at := Vector3.INF) -> Dictionary:
 		"radius": radius,
 		"at": pos,
 	}
-	note_cross("catalyst_cartridge", result)
+	note_cross("catalyst_cartridge")
 	return result

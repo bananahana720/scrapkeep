@@ -21,6 +21,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { treeFiles } from "../ci/affected.mjs";
 import { REPO_ROOT, git } from "../lib/git.mjs";
+import { BASELINE_PATH } from "../sketch-lint.mjs";
 import {
   HIGH_LOAD_RATIO,
   HOOK_BUDGET_S,
@@ -49,10 +50,12 @@ test("parsePushStdin skips branch deletions and keeps updates and new branches",
   assert.deepEqual(parsePushStdin(input), [
     {
       localSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      remoteRef: "refs/heads/feat",
       remoteSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     },
     {
       localSha: "cccccccccccccccccccccccccccccccccccccccc",
+      remoteRef: "refs/heads/new",
       remoteSha: null,
     },
   ]);
@@ -507,6 +510,199 @@ test("a new branch lists the files of its commits that no remote holds, and seve
   const ran = runPushed(work, pushed, { spawn: (cmd, args, options) => quiet(cmd, args, options) });
   assert.equal(ran.ok, false, "the script ref is read at its own head");
   assert.deepEqual(ran.ranLabels, ["oxfmt(1)", "oxlint(1)", "check:project", "check:docs"]);
+});
+
+const NO_SHA = "0".repeat(40);
+const LISTED = ["a.gd", "b.gd", "c.gd"];
+
+function landingRepo() {
+  const repo = pushRepo();
+  const { work, g, write, commit } = repo;
+  const change = (message, l1, count = 2) => {
+    write(BASELINE_PATH, `${JSON.stringify({ L1: l1, L15: { "c.gd": count } }, null, 2)}\n`);
+    g("add", BASELINE_PATH);
+    return commit(message);
+  };
+  const landed = change("the lists", LISTED);
+  g("push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/entropy/gate");
+  g("remote", "set-head", "origin", "main");
+  const pushBaseline = (remoteRef, localSha, remoteSha = null) => {
+    const pushed = pushedChanges(
+      parsePushStdin(`refs/heads/local ${localSha} ${remoteRef} ${remoteSha ?? NO_SHA}`),
+      { cwd: work },
+    );
+    const errors = [];
+    const ran = runPushed(work, pushed, {
+      spawn: () => ({ status: 0 }),
+      errLog: (line) => errors.push(line),
+    });
+    assert.ok(ran.ranLabels.includes("baseline"), ran.ranLabels.join(", "));
+    return { ok: ran.ok, base: pushed[0].base, errors: errors.join("\n") };
+  };
+  return { ...repo, change, landed, pushBaseline };
+}
+
+test("a feature branch is compared with its base on the landing lines, so a fix that puts entries back passes and a new entry fails", () => {
+  const { g, change, landed, pushBaseline } = landingRepo();
+  g("checkout", "-q", "-b", "feature");
+  const wrong = change("a wrong move drops two entries", ["c.gd"]);
+  assert.deepEqual(pushBaseline("refs/heads/feature", wrong), {
+    ok: true,
+    base: landed,
+    errors: "",
+  });
+  g("push", "-q", "origin", "feature");
+  const fixed = change("the fix puts them back", LISTED);
+  assert.deepEqual(
+    pushBaseline("refs/heads/feature", fixed, wrong),
+    { ok: true, base: landed, errors: "" },
+    "against the branch's own last pushed head the list grew; against its landing line nothing did",
+  );
+  assert.equal(landed, g("merge-base", "origin/entropy/gate", fixed), "the base CI's lint reads");
+  const added = change("a new offence", [...LISTED, "d.gd"]);
+  const grown = pushBaseline("refs/heads/feature", added, wrong);
+  assert.equal(grown.ok, false);
+  assert.equal(grown.base, landed);
+  assert.match(grown.errors, /L1 list grew from 3 to 4 entries \(new: d\.gd\)/);
+  g("push", "-q", "origin", "feature");
+  const counted = change("one more count", LISTED, 3);
+  const rose = pushBaseline("refs/heads/feature", counted, added);
+  assert.equal(
+    rose.ok,
+    false,
+    "an entry the last pushed head holds is still new to the landing line",
+  );
+  assert.match(rose.errors, /L15 list grew from 2 to 3 entries \(new: c\.gd \(2 to 3\)\)/);
+});
+
+test("a push to a landing line is compared with what that line held, even when another line holds the entry", () => {
+  const { g, change, landed, pushBaseline } = landingRepo();
+  g("checkout", "-q", "-b", "gate");
+  const dropped = change("the gate drops an entry", ["b.gd", "c.gd"]);
+  assert.equal(pushBaseline("refs/heads/entropy/gate", dropped, landed).ok, true);
+  g("push", "-q", "origin", "HEAD:refs/heads/entropy/gate");
+  const back = change("the entry comes back", LISTED);
+  const onGate = pushBaseline("refs/heads/entropy/gate", back, dropped);
+  assert.equal(onGate.ok, false, "main still holds the entry, and the gate must not grow");
+  assert.equal(onGate.base, dropped);
+  assert.match(onGate.errors, /L1 list grew from 2 to 3 entries \(new: a\.gd\)/);
+  const added = change("a new offence", [...LISTED, "d.gd"]);
+  const onMain = pushBaseline("refs/heads/main", added, landed);
+  assert.equal(onMain.ok, false, "the remote's default branch is a landing line");
+  assert.equal(onMain.base, landed);
+  const newStage = pushBaseline("refs/heads/stage/alpha-w2", added);
+  assert.equal(
+    newStage.ok,
+    false,
+    "a new stage is compared as before: from its oldest unpushed commit",
+  );
+  assert.equal(newStage.base, `${back}^`);
+  assert.match(newStage.errors, /new: a\.gd, d\.gd/);
+});
+
+test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {
+  const { g, change, landed, pushBaseline } = landingRepo();
+  g("checkout", "-q", "-b", "feature");
+  const wrong = change("a wrong move drops two entries", ["c.gd"]);
+  g("push", "-q", "origin", "feature");
+  const fixed = change("the fix puts them back", LISTED);
+  assert.deepEqual(
+    pushBaseline("refs/heads/feature-2", fixed),
+    { ok: true, base: landed, errors: "" },
+    "a new branch carrying the fix, whose oldest unpushed commit sits on the wrong head",
+  );
+  const added = change("a new offence", [...LISTED, "d.gd"]);
+  assert.equal(pushBaseline("refs/heads/feature-2", added).ok, false);
+  g("push", "-q", "origin", "--delete", "feature");
+  assert.deepEqual(pushBaseline("refs/heads/feature", fixed), {
+    ok: true,
+    base: landed,
+    errors: "",
+  });
+  g("push", "-q", "origin", "--delete", "entropy/gate");
+  assert.equal(
+    pushBaseline("refs/heads/feature", fixed, wrong).base,
+    landed,
+    "with a landing line deleted, the lines left count",
+  );
+  g("remote", "set-head", "origin", "--delete");
+  const unknown = pushBaseline("refs/heads/feature", fixed, wrong);
+  assert.equal(
+    unknown.base,
+    wrong,
+    "with no default branch known, every push is compared as before",
+  );
+  assert.equal(unknown.ok, false);
+});
+
+test("a base that is not an ancestor, a branch with two landing bases and a failed git call", () => {
+  const { work, g, write, commit, change, landed, pushBaseline } = landingRepo();
+  g("checkout", "-q", "-b", "side");
+  const side = change("a head the next push replaces", ["c.gd"]);
+  g("checkout", "-q", "-b", "feature", landed);
+  const replaced = change("drop an entry", ["a.gd", "b.gd"]);
+  assert.deepEqual(
+    pushBaseline("refs/heads/feature", replaced, side),
+    { ok: true, base: landed, errors: "" },
+    "a last pushed head that is not an ancestor plays no part on a feature branch",
+  );
+  const forced = pushBaseline("refs/heads/entropy/gate", replaced, side);
+  assert.equal(forced.base, side, "a landing line is compared with its last pushed head as before");
+  assert.equal(forced.ok, false);
+
+  g("checkout", "-q", "--orphan", "lonely");
+  const lonely = change("no history shared with any landing line", [...LISTED, "d.gd"]);
+  const unrelated = pushBaseline("refs/heads/lonely", lonely, side);
+  assert.equal(unrelated.base, side, "no merge base: compared as before");
+  assert.equal(unrelated.ok, false);
+
+  g("checkout", "-q", "-b", "stage", landed);
+  write("tools/run.sh", "echo stage\n");
+  const staged = commit("the stage moves");
+  g("push", "-q", "origin", "HEAD:refs/heads/stage/alpha-w2");
+  g("checkout", "-q", "-b", "gate", landed);
+  write("README.md", "[tool](tools/run.sh) on the gate\n");
+  const gated = commit("the gate moves");
+  g("push", "-q", "origin", "HEAD:refs/heads/entropy/gate");
+  g("checkout", "-q", "-b", "both", replaced);
+  g("merge", "-q", "--no-edit", staged);
+  g("merge", "-q", "--no-edit", gated);
+  const both = g("rev-parse", "HEAD");
+  assert.deepEqual(
+    g("merge-base", "--all", both, "origin/stage/alpha-w2", "origin/entropy/gate")
+      .split("\n")
+      .sort(),
+    [staged, gated].sort(),
+  );
+  assert.equal(
+    pushBaseline("refs/heads/both", both, side).base,
+    side,
+    "two landing bases, neither newer: compared as before",
+  );
+
+  const feature = { localSha: "f".repeat(40), remoteRef: "refs/heads/feature", remoteSha: null };
+  assert.throws(() => rangeBase(feature, { cwd: work }), /git merge-base --all f+ .*failed/);
+  const nowhere = mkdtempSync(path.join(os.tmpdir(), "pre-push-no-repo-"));
+  scratchDirs.push(nowhere);
+  assert.throws(
+    () => rangeBase({ ...feature, localSha: landed }, { cwd: nowhere }),
+    /git for-each-ref .* failed/,
+  );
+  const fakeGit = (mergeBase) => (_cmd, args) =>
+    args[0] === "for-each-ref"
+      ? {
+          status: 0,
+          stdout: "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n",
+        }
+      : mergeBase;
+  assert.throws(
+    () => rangeBase(feature, { spawn: fakeGit({ status: 0, stdout: "\n" }) }),
+    /git merge-base gave no commit id/,
+  );
+  assert.throws(
+    () => rangeBase(feature, { spawn: fakeGit({ status: 1, stdout: "", stderr: "fatal: odd" }) }),
+    /git merge-base .*failed: fatal: odd/,
+  );
 });
 
 test("the push reader fails when it cannot read the push", () => {
