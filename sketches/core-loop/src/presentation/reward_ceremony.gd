@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -368,13 +369,13 @@ func calm() -> bool:
 	if not st.grounded and absf(st.velocity.y) > float(row["fall_speed"]):
 		return false
 	var at: Vector3 = ctx.player.ball_position()
-	for node in get_tree().get_nodes_in_group("threat"):
+	for node in get_tree().get_nodes_in_group(Groups.THREAT):
 		if not node.has_method("threat_at") and not node is Node3D:
 			continue
 		var where: Vector3 = node.threat_at() if node.has_method("threat_at") else (node as Node3D).global_position
 		if where.distance_to(at) < float(row["threat_m"]):
 			return false
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and enemy.is_inside_tree() and not enemy.is_queued_for_deletion() \
 				and not (enemy.has_method("is_dead") and enemy.is_dead()) \
 				and (enemy as Node3D).global_position.distance_to(at) < float(row["enemy_m"]):

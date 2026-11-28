@@ -9,6 +9,8 @@ const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
+const POWERED_PROP_GROUP := "powered_prop"
+
 var ctx
 var combat
 var gravity_ledger: Callable
@@ -193,9 +195,9 @@ func _try_charge_live_bus(body: Node3D, anchor: Vector3, ball: Vector3) -> void:
 
 func _is_powered_world_prop(body: Node3D, anchor: Vector3) -> bool:
 	if is_instance_valid(body):
-		if body.is_in_group("sluice_valve_bite") or body.has_meta("sluice_valve_id"):
+		if body.is_in_group(Groups.SLUICE_VALVE_BITE) or body.has_meta("sluice_valve_id"):
 			return true
-		if body.is_in_group("powered_prop") or bool(body.get_meta("powered", false)):
+		if body.is_in_group(POWERED_PROP_GROUP) or bool(body.get_meta("powered", false)):
 			return true
 		if body.is_in_group(Augments.ANCHOR_GROUP) or body.is_in_group(Augments.WORLD_ANCHOR_GROUP) \
 				or body.is_in_group(Augments.STAKE_GROUP) or body.is_in_group(Consumables.BALLOON_GROUP):
@@ -205,7 +207,7 @@ func _is_powered_world_prop(body: Node3D, anchor: Vector3) -> bool:
 			if kw in bname:
 				return true
 	if ctx != null and ctx.root != null:
-		for grp in ["sluice_valve_bite", "powered_prop", Augments.STAKE_GROUP, Augments.WORLD_ANCHOR_GROUP]:
+		for grp in [Groups.SLUICE_VALVE_BITE, POWERED_PROP_GROUP, Augments.STAKE_GROUP, Augments.WORLD_ANCHOR_GROUP]:
 			for node in get_tree().get_nodes_in_group(grp):
 				if node is Node3D and is_instance_valid(node) and (node as Node3D).global_position.distance_to(anchor) <= 4.0:
 					return true

@@ -1,6 +1,7 @@
 extends Node
 
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -542,7 +543,7 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 
 
 func _sample_stuns() -> void:
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var stun = enemy.get("stun_left")
 		if stun == null or float(stun) <= 0.0:
 			continue

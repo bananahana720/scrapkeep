@@ -1,5 +1,7 @@
 extends Node3D
 
+const Groups := preload("res://src/core/groups.gd")
+
 const YARD_PATH := "ArenaBowlDress/FleetYard"
 const FANS := "CrewFans"
 const CLASH_SECONDS := 1.0
@@ -175,7 +177,7 @@ func _send_freeze() -> void:
 	if not _freeze_pending or not is_inside_tree():
 		return
 	_freeze_pending = false
-	for node in get_tree().get_nodes_in_group("threat"):
+	for node in get_tree().get_nodes_in_group(Groups.THREAT):
 		if not node.is_queued_for_deletion():
 			return
 	if _freeze.is_valid():

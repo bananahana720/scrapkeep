@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const Groups := preload("res://src/core/groups.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
@@ -410,7 +411,7 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 	var centre := _hook_ray(space, from, forward, ball, reach, mask, walkable)
 	if not centre.is_empty():
 		var body = centre["collider"]
-		if mask != WORLD_MASK and body is Node3D and (body.is_in_group("enemy") or body.is_in_group(STAKE_GROUP)):
+		if mask != WORLD_MASK and body is Node3D and (body.is_in_group(Groups.ENEMY) or body.is_in_group(STAKE_GROUP)):
 			return {"state": AIM_BODY, "point": centre["position"], "normal": centre["normal"], "body": body}
 		return _world_aim(AIM_REACH, centre)
 	if assist_deg <= 0.0:
@@ -448,7 +449,7 @@ static func _world_aim(state: int, hit: Dictionary) -> Dictionary:
 
 
 static func hookable_body(body) -> bool:
-	return body is CollisionObject3D and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
+	return body is CollisionObject3D and body.is_in_group(Groups.ENEMY) and (body.collision_layer & ENEMY_MASK) != 0 \
 		and not (body.has_method("is_dead") and body.is_dead())
 
 
@@ -469,7 +470,7 @@ static func _hook_ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vect
 		hit = {}
 	if hit.is_empty() or (hit["position"] as Vector3).distance_to(ball) > reach:
 		return {}
-	if hit["collider"] is Node3D and (hit["collider"] as Node3D).is_in_group("enemy"):
+	if hit["collider"] is Node3D and (hit["collider"] as Node3D).is_in_group(Groups.ENEMY):
 		return hit if hookable_body(hit["collider"]) else {}
 	if not walkable and (hit["normal"] as Vector3).y > WALKABLE_Y and not (hit["collider"] as Node3D).is_in_group(STAKE_GROUP):
 		return {}

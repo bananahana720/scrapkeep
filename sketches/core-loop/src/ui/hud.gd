@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -38,7 +39,6 @@ const Glyphs := preload("res://src/core/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -389,7 +389,7 @@ var layout_runs := 0
 func setup(game_ref) -> void:
 	game = game_ref
 	layer = 1
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
 	profile = game.ctx.ui_profile
 
 	edge_markers = EdgeMarkers.new()

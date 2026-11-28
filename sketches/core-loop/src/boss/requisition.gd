@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -262,7 +263,7 @@ func _follow_drawn_parts() -> void:
 			var ball := body.to_local(_shoved_rider.global_position)
 			var above := body.to_local(_shoved_rider.global_position + Vector3.UP * CUTAWAY_COLUMN)
 			covering = AABB(-size * 0.5, size).grow(CUTAWAY_MARGIN).intersects_segment(ball, above) != null
-		var layer := 0 if covering else ChaseCamera.CAMERA_BODY_BIT
+		var layer := PhysicsLayers.NONE if covering else PhysicsLayers.CAMERA_MASK
 		if body.collision_layer != layer:
 			body.collision_layer = layer
 			for mesh in row[4]:

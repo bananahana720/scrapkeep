@@ -10,6 +10,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -62,7 +63,7 @@ var _tweens: Array[Tween] = []
 
 func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
 	ctx = ctx_ref
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_layer = CanvasLayer.new()

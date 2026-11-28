@@ -1,6 +1,7 @@
 extends Node
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -81,7 +82,6 @@ const FOE_MIN_PX := 24.0
 const SPOT_BESIDE := 0.32
 const SPOT_DROP := 0.22
 const MARKS_GROUP := "foe_marks"
-const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
 static var rect_tests := 0
 
@@ -645,7 +645,7 @@ func _keep_rects() -> Array[Rect2]:
 	_keep_cache = []
 	if not is_inside_tree():
 		return _keep_cache
-	for node in get_tree().get_nodes_in_group(KEEP_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.WORD_KEEP_CLEAR):
 		if not node.has_method("keep_clear_rects"):
 			continue
 		for r in node.keep_clear_rects():
@@ -838,7 +838,7 @@ func _fight_rects() -> Array[Rect2]:
 	var view := cam.get_viewport().get_visible_rect()
 	var focal := view.size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
 	var forward := -cam.global_transform.basis.z
-	for node in get_tree().get_nodes_in_group("enemy"):
+	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not (node is Node3D) or not node.is_visible_in_tree():
 			continue
 		var depth: float = (node.global_position - cam.global_position).dot(forward)

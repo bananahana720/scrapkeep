@@ -1,6 +1,7 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
@@ -309,8 +310,8 @@ func build_step() -> bool:
 		0:
 			_body = StaticBody3D.new()
 			_body.name = "Bowl"
-			_body.collision_layer = 1
-			_body.collision_mask = 0
+			_body.collision_layer = PhysicsLayers.WORLD_MASK
+			_body.collision_mask = PhysicsLayers.NONE
 			add_child(_body)
 			_bowl_floor(_body)
 		1:

@@ -1,6 +1,7 @@
 extends Node3D
 
 const GameEvents := preload("res://src/core/game_events.gd")
+const Groups := preload("res://src/core/groups.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Context := preload("res://src/core/context.gd")
@@ -666,7 +667,7 @@ func restart_hold_fraction() -> float:
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	player.kit.aim = Harpoon.target(player.kit, tuning, get_world_3d().direct_space_state,
-		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
+		get_tree().get_nodes_in_group(Groups.ENEMY), from, forward, player.ball_position())
 	Grip.mark(player.kit.aim, player.heft(), player.enemy_heft(player.kit.aim.get("body")), tuning.pole_flail())
 	return player.kit.aim
 

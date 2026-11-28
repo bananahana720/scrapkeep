@@ -12,6 +12,7 @@ const BEAM_HEIGHT := 70.0
 const GATE_RADIUS := 6.0
 const FOG_COLOR := Color("c8a878")
 const PILLAR_ALPHA := 0.45
+const PILLAR_GROUP := "sky_pillar"
 const PILLAR_FADE := Vector2(4.0, 20.0)
 const ARRIVAL_RADIUS := 3.0
 const RELAY_MAST := "res://assets/models/world_one/relay_mast.glb"
@@ -213,7 +214,7 @@ static func _pillar(color: Color) -> MeshInstance3D:
 	cyl.height = BEAM_HEIGHT
 	beam.mesh = cyl
 	beam.material_override = PaletteMaterials.unshaded(Color(color.r, color.g, color.b, PILLAR_ALPHA))
-	beam.add_to_group("sky_pillar")
+	beam.add_to_group(PILLAR_GROUP)
 	return beam
 
 

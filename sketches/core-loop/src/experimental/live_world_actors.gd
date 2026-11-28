@@ -2,6 +2,7 @@ extends Node3D
 
 
 const EnvTags := preload("res://src/experimental/env_tags.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Ecology := preload("res://src/experimental/ecology_actors.gd")
 const AdversityDirector := preload("res://src/experimental/adversity_director.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
@@ -354,8 +355,8 @@ func _view(parent: Node3D, node_name: String, mesh: Mesh) -> MeshInstance3D:
 func _solid(root: Node3D, shape: Shape3D, center_y: float) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = SOLID_NAME
-	body.collision_layer = 1
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.WORLD_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	col.position = Vector3(0.0, center_y, 0.0)
@@ -373,7 +374,7 @@ static func _sphere(radius: float) -> SphereShape3D:
 func _is_solid(t: Dictionary) -> bool:
 	var body := t.get("solid") as StaticBody3D
 	return body != null and is_instance_valid(body) and body.is_inside_tree() \
-		and body.collision_layer == 1 and body.collision_mask == 0 and body.get_parent() == t["node"]
+		and body.collision_layer == PhysicsLayers.WORLD_MASK and body.collision_mask == PhysicsLayers.NONE and body.get_parent() == t["node"]
 
 
 func _floor_point(local: Vector3) -> Vector3:

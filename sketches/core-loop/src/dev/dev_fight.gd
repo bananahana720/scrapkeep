@@ -1,6 +1,7 @@
 extends Node
 
 const Combat := preload("res://src/combat/combat.gd")
+const Groups := preload("res://src/core/groups.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -90,7 +91,7 @@ func spawn(kind: String, count := 1, affix := "") -> String:
 
 
 func living() -> Array:
-	return game.get_tree().get_nodes_in_group("enemy").filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
+	return game.get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
 
 
 func clear(hard := false) -> String:

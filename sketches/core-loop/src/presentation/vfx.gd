@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
@@ -1010,7 +1011,7 @@ func _count_density() -> float:
 			alive += 1
 	var tree := get_tree()
 	return Density.raw(Density.count_in_view(cam, tree.get_nodes_in_group(Threat.GROUP)), alive,
-		Density.count_in_view(cam, tree.get_nodes_in_group("enemy")))
+		Density.count_in_view(cam, tree.get_nodes_in_group(Groups.ENEMY)))
 
 
 static func burst_ceiling() -> int:

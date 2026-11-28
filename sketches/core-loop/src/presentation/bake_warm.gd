@@ -1,6 +1,8 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Director := preload("res://src/world/director.gd")
@@ -238,13 +240,13 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 	holder.add_child(enemy)
 	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": kind_of(kit)})
 	enemy.position = Vector3.ZERO
-	enemy.remove_from_group("enemy")
+	enemy.remove_from_group(Groups.ENEMY)
 	var bodies: Array = enemy.find_children("*", "CollisionObject3D", true, false)
 	bodies.append(enemy)
 	for body in bodies:
 		if body is CollisionObject3D:
-			body.collision_layer = 0
-			body.collision_mask = 0
+			body.collision_layer = PhysicsLayers.NONE
+			body.collision_mask = PhysicsLayers.NONE
 
 
 static func death_warm(holder: Node3D) -> int:

@@ -9,6 +9,7 @@ const ChunkSockets := preload("res://src/experimental/arena_chunk_socket.gd")
 const SetpieceCraft := preload("res://src/presentation/craft/experimental_setpiece_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 signal env_tag_emitted(payload: Dictionary)
 signal cover_relocated(from_slot: String, to_slot: String, world_pos: Vector3)
@@ -16,7 +17,6 @@ signal slag_berms_changed(active_count: int)
 signal prop_interaction_triggered(prop_id: String, interaction: String, world_origin: Vector3)
 
 
-const WORLD_LAYER := 1
 const BALL_CLEAR_HOLD_M := 4.6
 const MAX_ACTIVE_TAGS := 32
 
@@ -58,7 +58,7 @@ const COMPACTOR_STALL_BALL_DMG := 14.0
 
 const PAD_TRIGGER_RADIUS_M := 2.4
 const PAD_TRIGGER_HEIGHT_M := 2.6
-const PAD_BODY_MASK := 7
+const PAD_BODY_MASK := PhysicsLayers.WORLD_MASK | PhysicsLayers.BALL_MASK | PhysicsLayers.ENEMY_MASK
 const PAD_REARM_S := 0.45
 const PAD_MIN_UP_MPS := 16.5
 const PAD_APEX_CLEAR_M := 1.4
@@ -213,8 +213,8 @@ func _exit_tree() -> void:
 
 static func _disable_colliders_recursive(node: Node) -> void:
 	if node is CollisionObject3D:
-		(node as CollisionObject3D).collision_layer = 0
-		(node as CollisionObject3D).collision_mask = 0
+		(node as CollisionObject3D).collision_layer = PhysicsLayers.NONE
+		(node as CollisionObject3D).collision_mask = PhysicsLayers.NONE
 	elif node is CollisionShape3D:
 		(node as CollisionShape3D).disabled = true
 	for child in node.get_children():
@@ -260,7 +260,7 @@ func strike_crane_magnet(actors: Array = [], ball_pos: Vector3 = Vector3(9999.0,
 	var hb: StaticBody3D = _crane["hull_body"]
 	var hs: CollisionShape3D = _crane["hull_shape"]
 	hb.position = Vector3(drop_local.x, CARGO_HULL_SIZE.y * 0.5, drop_local.z)
-	hb.collision_layer = 1 << (WORLD_LAYER - 1)
+	hb.collision_layer = PhysicsLayers.WORLD_MASK
 	hs.disabled = false
 	_crane["hull_origin"] = drop_local
 	(_crane["telegraph_mesh"] as MeshInstance3D).visible = false
@@ -538,7 +538,7 @@ func _build_jump_pad(socket: Dictionary, local_by_id: Dictionary) -> void:
 
 	var area := Area3D.new()
 	area.name = "JumpPadTrigger_" + id
-	area.collision_layer = 0
+	area.collision_layer = PhysicsLayers.NONE
 	area.collision_mask = PAD_BODY_MASK
 	area.monitorable = false
 	area.position = Vector3(origin.x, origin.y + PAD_TRIGGER_HEIGHT_M * 0.5 - 0.3, origin.z)
@@ -704,8 +704,8 @@ func _build_crane(id: String, origin_local: Vector3, cover_slots: Array[Dictiona
 	var first_pos: Vector3 = cover_slots[0]["position"]
 	var hull_body := StaticBody3D.new()
 	hull_body.name = "SalvageCargoHull"
-	hull_body.collision_layer = 1 << (WORLD_LAYER - 1)
-	hull_body.collision_mask = 0
+	hull_body.collision_layer = PhysicsLayers.WORLD_MASK
+	hull_body.collision_mask = PhysicsLayers.NONE
 	hull_body.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 	hull_body.position = Vector3(first_pos.x, first_pos.y + CARGO_HULL_SIZE.y * 0.5, first_pos.z)
 	var hull_shape := CollisionShape3D.new()
@@ -941,7 +941,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 				(_crane["bridge_mesh"] as MeshInstance3D).visible = true
 				var hb: StaticBody3D = _crane["hull_body"]
 				var hs: CollisionShape3D = _crane["hull_shape"]
-				hb.collision_layer = 0
+				hb.collision_layer = PhysicsLayers.NONE
 				hs.disabled = true
 				_update_crane_hoist_rigging()
 				facts.append({
@@ -996,7 +996,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 				var hb: StaticBody3D = _crane["hull_body"]
 				var hs: CollisionShape3D = _crane["hull_shape"]
 				hb.position = Vector3(to_p.x, to_p.y + CARGO_HULL_SIZE.y * 0.5, to_p.z)
-				hb.collision_layer = 1 << (WORLD_LAYER - 1)
+				hb.collision_layer = PhysicsLayers.WORLD_MASK
 				hs.disabled = false
 				_crane["hull_origin"] = to_p
 				(_crane["telegraph_mesh"] as MeshInstance3D).visible = false
@@ -1093,8 +1093,8 @@ func _spawn_slag_berms(tier: int, facts: Array[Dictionary]) -> void:
 		)
 		var body := StaticBody3D.new()
 		body.name = "SlagBerm_%d_%d" % [cycle_idx, i]
-		body.collision_layer = 1 << (WORLD_LAYER - 1)
-		body.collision_mask = 0
+		body.collision_layer = PhysicsLayers.WORLD_MASK
+		body.collision_mask = PhysicsLayers.NONE
 		body.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 		body.set_meta("heft_tier", tier)
 		body.position = pos
@@ -1137,8 +1137,8 @@ func _clear_slag_berms() -> void:
 		var body: StaticBody3D = berm.get("body")
 		var cs: CollisionShape3D = berm.get("shape")
 		if body != null and is_instance_valid(body):
-			body.collision_layer = 0
-			body.collision_mask = 0
+			body.collision_layer = PhysicsLayers.NONE
+			body.collision_mask = PhysicsLayers.NONE
 			body.visible = false
 		if cs != null and is_instance_valid(cs):
 			cs.disabled = true
@@ -1158,8 +1158,8 @@ func _shatter_slag_berm(berm: Dictionary, by: String, facts: Array[Dictionary]) 
 	var cs: CollisionShape3D = berm["shape"]
 	var mi: MeshInstance3D = berm["mesh"]
 	if body != null and is_instance_valid(body):
-		body.collision_layer = 0
-		body.collision_mask = 0
+		body.collision_layer = PhysicsLayers.NONE
+		body.collision_mask = PhysicsLayers.NONE
 	if cs != null and is_instance_valid(cs):
 		cs.disabled = true
 	if mi != null and is_instance_valid(mi):
@@ -1259,8 +1259,8 @@ func _build_compactor(id: String, origin_local: Vector3) -> void:
 
 	var ram := StaticBody3D.new()
 	ram.name = "CompactorRamGate"
-	ram.collision_layer = 1 << (WORLD_LAYER - 1)
-	ram.collision_mask = 0
+	ram.collision_layer = PhysicsLayers.WORLD_MASK
+	ram.collision_mask = PhysicsLayers.NONE
 	ram.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 	ram.position = Vector3(origin_local.x, origin_local.y + 2.0, origin_local.z)
 	var cs := CollisionShape3D.new()
@@ -1321,8 +1321,8 @@ func _step_compactor(
 	match String(_compactor["state"]):
 		"sealed":
 			_compactor["timer"] = float(_compactor["timer"]) - delta
-			if ram.collision_layer == 0 and not _inside_compactor(ball_local, origin):
-				ram.collision_layer = 1 << (WORLD_LAYER - 1)
+			if ram.collision_layer == PhysicsLayers.NONE and not _inside_compactor(ball_local, origin):
+				ram.collision_layer = PhysicsLayers.WORLD_MASK
 				cs.disabled = false
 				mi.visible = true
 			if float(_compactor["timer"]) <= 0.0:
@@ -1332,7 +1332,7 @@ func _step_compactor(
 			if float(_compactor["timer"]) <= 0.0:
 				_compactor["state"] = "high_speed_open"
 				_compactor["timer"] = COMPACTOR_OPEN_S
-				ram.collision_layer = 0
+				ram.collision_layer = PhysicsLayers.NONE
 				cs.disabled = true
 				mi.visible = false
 				tele.visible = false
@@ -1369,7 +1369,7 @@ func _step_compactor(
 				_compactor["timer"] = COMPACTOR_CRUSH_S
 				tele.visible = false
 				if not _inside_compactor(ball_local, origin):
-					ram.collision_layer = 1 << (WORLD_LAYER - 1)
+					ram.collision_layer = PhysicsLayers.WORLD_MASK
 					cs.disabled = false
 					mi.visible = true
 		"crush_snap":
@@ -1404,13 +1404,13 @@ func _step_compactor(
 							"setpiece_id": _compactor["id"],
 							"accel": _to_world_dir(eject_local * (COMPACTOR_BOOST_ACCEL * 1.5)),
 						})
-			elif ram.collision_layer == 0 and not _inside_compactor(ball_local, origin):
-				ram.collision_layer = 1 << (WORLD_LAYER - 1)
+			elif ram.collision_layer == PhysicsLayers.NONE and not _inside_compactor(ball_local, origin):
+				ram.collision_layer = PhysicsLayers.WORLD_MASK
 				cs.disabled = false
 				mi.visible = true
 			if float(_compactor["timer"]) <= 0.0:
 				if not _inside_compactor(ball_local, origin):
-					ram.collision_layer = 1 << (WORLD_LAYER - 1)
+					ram.collision_layer = PhysicsLayers.WORLD_MASK
 					cs.disabled = false
 					mi.visible = true
 				_compactor["state"] = "sealed"

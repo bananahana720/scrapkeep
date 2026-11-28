@@ -3,6 +3,7 @@ extends Node3D
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
@@ -29,7 +30,6 @@ const TIGHT_ARM := 4.0
 const TIGHT_FULL := 1.5
 const TIGHT_LIFT := 0.6
 const MAX_ARM_PITCH := -1.5
-const CAMERA_BODY_BIT := 8
 const PROBE_RADIUS := 0.3
 const LIFT_GAIN := 0.3
 const CONTACT_RANGE := 40.0
@@ -91,8 +91,8 @@ var _glance_drift := 0.0
 static func camera_body() -> AnimatableBody3D:
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
-	body.collision_layer = CAMERA_BODY_BIT
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.CAMERA_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	return body
 
 
@@ -106,7 +106,7 @@ func setup(target_ref, tuning_ref) -> void:
 	_query.shape = probe
 	arm.spring_length = 8.0
 	arm.margin = 0.25
-	arm.collision_mask = 1 | CAMERA_BODY_BIT
+	arm.collision_mask = PhysicsLayers.WORLD_MASK | PhysicsLayers.CAMERA_MASK
 	_query.collision_mask = arm.collision_mask
 	add_child(arm)
 	# The arm rewrites its direct child's transform every physics tick, so shake and

@@ -1,6 +1,7 @@
 extends Node
 
 const LineView := preload("res://src/presentation/line_view.gd")
+const Groups := preload("res://src/core/groups.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -170,7 +171,7 @@ func setup(ctx_ref) -> void:
 		attach_player(ctx.player)
 	if ctx != null and ctx.get("build") != null and ctx.build.has_signal("shell_air_changed"):
 		ctx.build.shell_air_changed.connect(air_cue)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.has_node("WardenLook"):
 			_dress_warden.call_deferred(enemy)
 	if ctx != null:

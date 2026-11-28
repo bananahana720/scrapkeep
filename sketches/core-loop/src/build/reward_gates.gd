@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -40,8 +42,6 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
-const KEEP_CLEAR_GROUP := "word_keep_clear"
-const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
 
 var offers: Array = []
 var mark_for: Callable
@@ -66,8 +66,8 @@ var _fixed := false
 
 
 func _init() -> void:
-	add_to_group(KEEP_CLEAR_GROUP)
-	add_to_group(SPEECH_KEEP_CLEAR_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
+	add_to_group(Groups.SPEECH_KEEP_CLEAR)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -352,7 +352,7 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	sphere.radius = PROBE_RADIUS
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD_MASK
 	query.exclude = exclude
 	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = to - from

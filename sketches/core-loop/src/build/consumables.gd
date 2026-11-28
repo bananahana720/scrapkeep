@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -493,7 +495,7 @@ static func echo_ultimate(ctx, combat, base_damage: float, at: Vector3, radius :
 		return {"echoed": false, "hits": 0}
 	var dmg := maxf(1.0, base_damage * OVERLOAD_ECHO_MULT)
 	var hits := 0
-	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
+	for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and not enemy.is_dead() and enemy.global_position.distance_to(at) <= radius:
 			combat.deal_proc_hit(enemy, "ultimate_echo", dmg, enemy.global_position - at, 6.0, "", "item_proc", "cannon")
 			hits += 1
@@ -705,7 +707,7 @@ class AnchorBalloon:
 		_base_y = at.y
 		patched_surfaces = patched
 		collision_layer = Augments.STAKE_MASK
-		collision_mask = 0
+		collision_mask = PhysicsLayers.NONE
 		add_to_group(Augments.STAKE_GROUP)
 		add_to_group(Augments.ANCHOR_GROUP)
 		add_to_group(BALLOON_GROUP)

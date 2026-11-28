@@ -3,6 +3,7 @@ extends "res://src/combat/counter.gd"
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
+const RUBBLE_WALL_GROUP := "rubble_wall"
 const PLATING := 22.0
 const HP := 90.0
 const LEAD := 0.8
@@ -180,7 +181,7 @@ func _open_rubble_shortcuts() -> int:
 		if destructibles.has_method("break_order"):
 			opened += maxi(0, destructibles.break_order().size() - before)
 	if is_inside_tree():
-		for wall in get_tree().get_nodes_in_group("rubble_wall"):
+		for wall in get_tree().get_nodes_in_group(RUBBLE_WALL_GROUP):
 			if not is_instance_valid(wall) or not (wall is Node3D) or wall.get_meta("shortcut_opened", false):
 				continue
 			var rel: Vector3 = (wall as Node3D).global_position - _jet_origin
