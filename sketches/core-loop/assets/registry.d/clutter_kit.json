@@ -4,7 +4,7 @@
    "path": "res://assets/models/world_one/clutter_kit.glb",
    "class": "clutter",
    "ships": true,
-   "loader": "src/presentation/set_dressing.gd:9"
+   "loader": "src/presentation/set_dressing.gd:KIT_PATH"
   }
  ]
 }

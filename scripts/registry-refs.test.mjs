@@ -22,7 +22,7 @@ const FOLD = path.join(REPO_ROOT, "sketches/core-loop/tools/fold_registry.py");
 
 const SOURCES = {
   "src/combat/crew.gd":
-    'extends Node\n\nstatic func _parts() -> Array:\n\treturn []\n\n@warning_ignore("unused") static func _bare() -> void:\n\tpass\n\nfunc dress(x) -> void:\n\tpass\n',
+    'extends Node\n\nstatic func _parts() -> Array:\n\treturn []\n\n@warning_ignore("unused") static func _bare() -> void:\n\tpass\n\nfunc dress(x) -> void:\n\tpass\n\nconst PARTS := [\n]\n',
   "tools/blender/crew.py": "import bpy\n\ndef build(scene):\n    return scene\n",
   "tools/tripo/README.md": "how\n",
 };
@@ -118,16 +118,17 @@ test("a registry whose loaders and generators all name code that exists passes",
         row("d", "none (route proof)", { recipe: "tools/blender/crew.py:build" }),
         { ...row("e", "src/combat/crew.gd"), recipe: "tools/blender/crew.py" },
         row("f", "src/combat/crew.gd", { helper: "tools/blender/crew.py build()", note: "x" }),
+        row("g", "src/combat/crew.gd:PARTS (a constant)"),
       ],
     },
   });
   try {
     const { counts, findings } = brokenRefs(dir);
     assert.deepEqual(findings, []);
-    assert.deepEqual(counts, { rows: 6, loaders: 5, generators: 7 });
+    assert.deepEqual(counts, { rows: 7, loaders: 6, generators: 8 });
     const { out, io } = quiet();
     assert.equal(main(["--project", dir], io), 0);
-    assert.match(out.at(-1), /^registry refs: PASS, 6 rows, 5 path loaders, 7 path generators$/);
+    assert.match(out.at(-1), /^registry refs: PASS, 7 rows, 6 path loaders, 8 path generators$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -142,6 +143,10 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
         row("bare", "crew.gd _parts"),
         row("nofunc", "src/combat/crew.gd:_missing"),
         row("line", "src/combat/crew.gd:440"),
+        row("lines", "src/combat/crew.gd:38-40 (a range)"),
+        row("goneline", "src/combat/gone.gd:44"),
+        row("genline", "src/combat/crew.gd", { recipe: "tools/blender/crew.py:12" }),
+        row("noconst", "src/combat/crew.gd:SHELLS"),
         row("folder", "src/combat"),
         row("escape", "../outside.gd"),
         row("mdfunc", "src/combat/crew.gd", { recipe: "tools/tripo/README.md:how" }),
@@ -161,7 +166,11 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
       "a.json typo: loader scr/combat/crew.gd names a file that git does not track",
       "a.json bare: loader crew.gd names a file that git does not track",
       "a.json nofunc: loader src/combat/crew.gd:_missing names _missing, which the file does not define",
-      'a.json line: loader src/combat/crew.gd:440 names ":440", which is not a function name',
+      "a.json line: loader src/combat/crew.gd:440 names line 440, which goes stale; name the function or constant instead",
+      "a.json lines: loader src/combat/crew.gd:38-40 names line 38-40, which goes stale; name the function or constant instead",
+      "a.json goneline: loader src/combat/gone.gd:44 names line 44, which goes stale; name the function or constant instead",
+      "a.json genline: provenance.recipe tools/blender/crew.py:12 names line 12, which goes stale; name the function or constant instead",
+      "a.json noconst: loader src/combat/crew.gd:SHELLS names SHELLS, which the file does not define",
       "a.json folder: loader src/combat names a folder, not a file",
       "a.json escape: loader ../outside.gd lies outside the project",
       "a.json mdfunc: provenance.recipe tools/tripo/README.md:how names a function in a .md file",
@@ -173,7 +182,7 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
     ]);
     const { out, io } = quiet();
     assert.equal(main(["--project", dir], io), 1);
-    assert.match(out.at(-1), /^registry refs: FAIL \(13\)/);
+    assert.match(out.at(-1), /^registry refs: FAIL \(17\)/);
     const r = spawnSync(process.execPath, [cli, "--project", dir], { encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
   } finally {

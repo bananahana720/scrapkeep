@@ -4,7 +4,7 @@
    "path": "res://assets/models/pilot_kest_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:17"
+   "loader": "src/presentation/hero_assets.gd:PILOTS"
   }
  ]
 }

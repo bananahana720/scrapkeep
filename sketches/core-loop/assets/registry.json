@@ -1320,7 +1320,7 @@
    "path": "res://assets/models/chunks.glb",
    "class": "chunk",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:43"
+   "loader": "src/presentation/hero_assets.gd:dress_chunk"
   },
   {
    "id": "escape_rail__primer_coil",
@@ -4327,13 +4327,13 @@
    "path": "res://assets/models/moss_shelter.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:1257"
+   "loader": "src/presentation/hero_assets.gd:_dress_shelter"
   },
   {
    "path": "res://assets/models/moss_workshop.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:1280",
+   "loader": "src/presentation/hero_assets.gd:_dress_bay",
    "exception": {
     "tris": 4400,
     "verts": 7900,
@@ -39533,7 +39533,7 @@
    "path": "res://assets/models/pilot_kest_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:17"
+   "loader": "src/presentation/hero_assets.gd:PILOTS"
   },
   {
    "id": "pilot_kest_anim_tripo",
@@ -39563,7 +39563,7 @@
    "path": "res://assets/models/pilot_rivet_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:15"
+   "loader": "src/presentation/hero_assets.gd:PILOTS"
   },
   {
    "id": "pilot_rivet_anim_tripo",
@@ -39581,7 +39581,7 @@
    "path": "res://assets/models/pilot_sable_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:16"
+   "loader": "src/presentation/hero_assets.gd:PILOTS"
   },
   {
    "id": "pilot_sable_anim_tripo",
@@ -39645,7 +39645,7 @@
    "path": "res://assets/models/reward_gate.glb",
    "class": "gate",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:44"
+   "loader": "src/presentation/hero_assets.gd:_dress_gate"
   },
   {
    "id": "rogue_cable_tender",
@@ -39953,25 +39953,25 @@
    "path": "res://assets/models/warden_clamp_base.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:6"
+   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)"
   },
   {
    "path": "res://assets/models/warden_kit_hive.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
   },
   {
    "path": "res://assets/models/warden_kit_mind.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
   },
   {
    "path": "res://assets/models/warden_kit_reactor.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
   },
   {
    "id": "warden_mantle_brood",
@@ -40388,7 +40388,7 @@
    "path": "res://assets/models/world_one/clutter_kit.glb",
    "class": "clutter",
    "ships": true,
-   "loader": "src/presentation/set_dressing.gd:9"
+   "loader": "src/presentation/set_dressing.gd:KIT_PATH"
   },
   {
    "id": "cracked_cache",
@@ -40411,7 +40411,7 @@
    "path": "res://assets/models/world_one/dam.glb",
    "class": "scenery",
    "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd:218",
+   "loader": "src/presentation/spillway_scenery.gd:DAM_PATH",
    "exception": {
     "tris": 2400,
     "verts": 4600,
@@ -41529,7 +41529,7 @@
    "path": "res://assets/models/world_one/shell_sable.glb",
    "class": "shell",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:38-40",
+   "loader": "src/presentation/hero_assets.gd:SHELLS",
    "exception": {
     "draws": 16
    },
@@ -41818,7 +41818,7 @@
    "path": "res://assets/models/world_one/water_edges.glb",
    "class": "scenery",
    "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd:204"
+   "loader": "src/presentation/spillway_scenery.gd:_water_edge_mesh"
   },
   {
    "id": "works_conveyor",
@@ -42044,7 +42044,7 @@
    "path": "res://assets/textures/packed-sand-floor.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "id": "salvage_corrosive_brine_mask.png",
@@ -42071,19 +42071,19 @@
    "path": "res://assets/textures/riveted-gyro-metal.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/rusted-salvaged-plate-worn.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/rusted-salvaged-plate.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "class": "texture",
@@ -42144,13 +42144,13 @@
    "path": "res://assets/textures/sandstone-strata.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   }
  ],
  "fragment_ids": [

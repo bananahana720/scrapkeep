@@ -10,7 +10,7 @@
    "path": "res://assets/models/world_one/shell_sable.glb",
    "class": "shell",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:38-40",
+   "loader": "src/presentation/hero_assets.gd:SHELLS",
    "exception": {
     "draws": 16
    },

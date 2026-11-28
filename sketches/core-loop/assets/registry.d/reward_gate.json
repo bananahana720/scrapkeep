@@ -4,7 +4,7 @@
    "path": "res://assets/models/reward_gate.glb",
    "class": "gate",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:44"
+   "loader": "src/presentation/hero_assets.gd:_dress_gate"
   }
  ]
 }

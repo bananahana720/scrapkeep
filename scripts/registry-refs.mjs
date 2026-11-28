@@ -14,9 +14,13 @@ export const GENERATORS = [["recipe"], ["provenance", "recipe"], ["provenance", 
 
 const FIRST_TOKEN = /^[^\s(,;]+/;
 const NAME = /^[A-Za-z_]\w*$/;
+const LINE = /^\d+(?:-\d+)?$/;
 const DECLARATION = {
   ".gd": (name) =>
-    new RegExp(`^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*func\\s+${name}\\s*\\(`, "m"),
+    new RegExp(
+      `^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*(?:func\\s+${name}\\s*\\(|const\\s+${name}\\b)`,
+      "m",
+    ),
   ".py": (name) => new RegExp(`^\\s*(?:async\\s+)?def\\s+${name}\\s*\\(`, "m"),
 };
 
@@ -98,6 +102,8 @@ function readTracked(project, rel) {
 }
 
 function problem(project, ref, tracked, read) {
+  if (ref.name !== null && LINE.test(ref.name))
+    return `names line ${ref.name}, which goes stale; name the function or constant instead`;
   const rel = path.relative(project, path.resolve(project, ref.file)).split(path.sep).join("/");
   if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) return "lies outside the project";
   if (!tracked.has(rel))
@@ -105,7 +111,7 @@ function problem(project, ref, tracked, read) {
       ? "names a folder, not a file"
       : "names a file that git does not track";
   if (ref.name === null) return null;
-  if (!NAME.test(ref.name)) return `names ":${ref.name}", which is not a function name`;
+  if (!NAME.test(ref.name)) return `names ":${ref.name}", which is not a function or constant name`;
   const declaration = DECLARATION[path.extname(ref.file)];
   if (!declaration) return `names a function in a ${path.extname(ref.file) || "plain"} file`;
   return declaration(ref.name).test(read(rel))

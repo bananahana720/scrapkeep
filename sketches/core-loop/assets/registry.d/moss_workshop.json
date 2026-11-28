@@ -4,7 +4,7 @@
    "path": "res://assets/models/moss_workshop.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:1280",
+   "loader": "src/presentation/hero_assets.gd:_dress_bay",
    "exception": {
     "tris": 4400,
     "verts": 7900,

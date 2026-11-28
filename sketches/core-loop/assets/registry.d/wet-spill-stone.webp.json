@@ -4,7 +4,7 @@
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   }
  ]
 }
