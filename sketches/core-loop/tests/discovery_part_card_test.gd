@@ -2,6 +2,7 @@ extends SceneTree
 
 const Presentation := preload("res://src/presentation/presentation.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -13,6 +14,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 func _initialize() -> void:
 	var fails := 0
 	var banner = CodexBanner.new()
+	banner.screen_band = ScreenRegions.rect
 	root.add_child(banner)
 	banner.cards = true
 	var p = Presentation.new()

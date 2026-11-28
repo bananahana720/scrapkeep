@@ -58,6 +58,7 @@ const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Opening := preload("res://src/presentation/opening.gd")
 const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
@@ -294,6 +295,7 @@ func _ready() -> void:
 	ctx.ui_profile = UiProfile.new(storage_dir)
 	presentation = Presentation.new()
 	presentation.label_font = UiFonts.bold()
+	presentation.screen_band = ScreenRegions.rect
 	add_child(presentation)
 	presentation.setup(ctx)
 	_boot("presentation")

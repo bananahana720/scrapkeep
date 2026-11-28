@@ -37,6 +37,7 @@ const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 
 var ctx
 var label_font: Font
+var screen_band: Callable
 var audio
 var juice
 var vfx
@@ -77,6 +78,9 @@ func setup(ctx_ref) -> void:
 	if label_font == null:
 		push_error("presentation: no label font was handed in; the run's words use the engine's fallback font")
 		label_font = ThemeDB.fallback_font
+	if not screen_band.is_valid():
+		push_error("presentation: no screen bands were handed in; the run's words sit against the whole screen")
+		screen_band = func(_region: String, size: Vector2) -> Rect2: return Rect2(Vector2.ZERO, size)
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
@@ -87,6 +91,7 @@ func setup(ctx_ref) -> void:
 	add_child(vfx)
 	vfx.setup(ctx)
 	machine_fx = MachineFx.new()
+	machine_fx.screen_band = screen_band
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
 	machine_fx.kill_mark = vfx.kill_mark
@@ -124,6 +129,7 @@ func setup(ctx_ref) -> void:
 	layer.layer = 40
 	add_child(layer)
 	banner = CodexBanner.new()
+	banner.screen_band = screen_band
 	layer.add_child(banner)
 	banner.came_up.connect(_on_banner_up)
 	var codex = ctx.get("codex")
@@ -138,6 +144,7 @@ func setup(ctx_ref) -> void:
 	panel_fx.setup(ctx, audio)
 	flourish = FlourishPlayer.new()
 	flourish.label_font = label_font
+	flourish.screen_band = screen_band
 	add_child(flourish)
 	flourish.setup(ctx)
 	spillway_story = SpillwayStory.new()
