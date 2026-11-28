@@ -48,6 +48,7 @@ var _clock := 0.0
 var _warned := {}
 var _flow_state := "title"
 var intro: Node
+var label_font: Font
 var intro_autoplay := true
 var _intro_tried := false
 var intro_hold := false
@@ -160,6 +161,7 @@ func setup(ctx) -> void:
 	_layer.add_child(_picture)
 	get_viewport().size_changed.connect(_resize)
 	intro = TitleIntroPlayer.new()
+	intro.label_font = label_font
 	add_child(intro)
 	intro.setup(self)
 	intro.finished.connect(_intro_finished)
