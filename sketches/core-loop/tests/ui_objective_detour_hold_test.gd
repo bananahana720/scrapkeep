@@ -25,7 +25,6 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-# The site the row last named, where the HUD's Objectives.Detour keeps it.
 func _named():
 	return _hud._detour.site
 
