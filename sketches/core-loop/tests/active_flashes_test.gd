@@ -3,13 +3,13 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Every active obeys Reduce flashes (#94; the sitting watch list's line on actives). A source
 # scan of src/combat/actives (subfolders too) fails on any combat.effects arc, ring, spark or beam
-# call, or chain colour handed to combat.chain_hit, whose colour skips ActiveFx.peak, and on any other
+# call, or chain colour handed to combat.chain_hit, whose colour skips FlashGuard.peak, and on any other
 # use of effects (an alias, a call by name), so a new active that ignores the setting fails here.
 # combat.effects draws every mark at its colour's alpha. Then a real Game fires all six actives
 # with the setting off and on and reads the alpha effects draws each mark at (effects.brightest,
@@ -47,28 +47,25 @@ func _ground(dx: float, dz := 0.0) -> Vector3:
 	return _game.ctx.terrain.drop_point(FLAT_SHELF.x + dx, FLAT_SHELF.z + dz, 1.0)
 
 
-# Draws in one script whose colour skips ActiveFx.peak: "file:line". A draw call's colour is its
+# Draws in one script whose colour skips FlashGuard.peak: "file:line". A draw call's colour is its
 # last argument (the beam's is the one before its life), read to the call's closing bracket, so a
 # call wrapped over lines is read whole; a chain colour is the "color" key of a bolt dictionary.
-static func _unguarded(path: String) -> Array:
+static func _unguarded(t, path: String, text: String) -> Array:
 	var out := []
-	var text := FileAccess.get_file_as_string(path)
 	var line_of := func(at: int) -> String: return "%s:%d" % [path.get_file(), text.substr(0, at).count("\n") + 1]
-	var uses := RegEx.create_from_string("effects\\b")
-	var draw := RegEx.create_from_string("^effects\\.(arc|ring|spark|beam)\\(")
-	for m in uses.search_all(text):
+	for m in SourceScan.search(t, text, "effects\\b"):
 		var start := m.get_start()
-		var d := draw.search(text.substr(start, 24))
-		if d == null:
+		var d := SourceScan.search(t, text.substr(start, 24), "^effects\\.(arc|ring|spark|beam)\\(")
+		if d.is_empty():
 			# Anything but a direct draw call: an alias, a call by name, a stored handle.
 			out.append(line_of.call(start) + " (not a direct draw)")
 			continue
-		var args := _args(text, start + d.get_end() - 1)
-		var colour: String = args[args.size() - 2] if d.get_string(1) == "beam" and args.size() >= 2 else args[args.size() - 1]
-		if not colour.strip_edges().begins_with("ActiveFx.peak("):
+		var args := _args(text, start + d[0].get_end() - 1)
+		var colour: String = args[args.size() - 2] if d[0].get_string(1) == "beam" and args.size() >= 2 else args[args.size() - 1]
+		if not colour.strip_edges().begins_with("FlashGuard.peak("):
 			out.append(line_of.call(start))
-	for m in RegEx.create_from_string("\"color\"\\s*:\\s*([^,}]+)").search_all(text):
-		if not m.get_string(1).strip_edges().begins_with("ActiveFx.peak("):
+	for m in SourceScan.search(t, text, "\"color\"\\s*:\\s*([^,}]+)"):
+		if not m.get_string(1).strip_edges().begins_with("FlashGuard.peak("):
 			out.append(line_of.call(m.get_start()) + " (chain colour)")
 	return out
 
@@ -91,16 +88,6 @@ static func _args(text: String, open: int) -> Array:
 			args.append(text.substr(from, i - from))
 			from = i + 1
 	return args
-
-
-static func _scripts(dir: String) -> Array:
-	var out := []
-	for file in DirAccess.get_files_at(dir):
-		if file.ends_with(".gd"):
-			out.append(dir + file)
-	for sub in DirAccess.get_directories_at(dir):
-		out.append_array(_scripts(dir + sub + "/"))
-	return out
 
 
 # The brightest alpha combat.effects draws at now.
@@ -144,15 +131,15 @@ func _fire(id: String) -> float:
 func _run() -> void:
 	# --- The source scan ---------------------------------------------------------------
 	var unguarded := []
-	var scripts := 0
-	for path in _scripts(DIR):
-		if path.get_file() != "active_fx.gd":
-			scripts += 1
-			unguarded.append_array(_unguarded(path))
-	_t.eq("01 every mark an active draws goes through ActiveFx.peak", unguarded, [])
+	var texts := SourceScan.sources(_t, [DIR])
+	var scripts := texts.size()
+	for path in texts:
+		unguarded.append_array(_unguarded(_t, path, texts[path]))
+	_t.eq("01 every mark an active draws goes through FlashGuard.peak", unguarded, [])
 	var probe := "res://tests/fixtures/active_flashes_probe.txt"
+	var caught := _unguarded(_t, probe, SourceScan.text(_t, probe))
 	_t.check("01b the scan catches a bare colour, a wrapped call, an alias and a chain colour",
-		_unguarded(probe).size() == 4, str(_unguarded(probe)))
+		caught.size() == 4, str(caught))
 	var outside := []
 	for id in ActiveDefs.ROWS:
 		var path: String = (ActiveDefs.ROWS[id]["kind"] as GDScript).resource_path
@@ -163,9 +150,9 @@ func _run() -> void:
 	# --- The helper ----------------------------------------------------------------------
 	var amber := Color(0.9, 0.6, 0.2, 1.0)
 	FlashGuard.on = false
-	_t.eq("03 off: a peak is drawn as given", ActiveFx.peak(amber), amber)
+	_t.eq("03 off: a peak is drawn as given", FlashGuard.peak(amber), amber)
 	FlashGuard.on = true
-	var dim := ActiveFx.peak(amber)
+	var dim := FlashGuard.peak(amber)
 	_t.check("04 on: a peak keeps its colour and keeps INFO_SHARE of its alpha",
 		is_equal_approx(dim.r, amber.r) and is_equal_approx(dim.g, amber.g) and is_equal_approx(dim.a, FlashGuard.INFO_SHARE), str(dim))
 	FlashGuard.on = false

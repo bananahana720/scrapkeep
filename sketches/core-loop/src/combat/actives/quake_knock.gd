@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -135,7 +135,7 @@ func _commit(at: Vector3, radius: float) -> Node3D:
 func _strike(ring: Node3D, dmg: float) -> void:
 	knocks += 1
 	ring.set_progress(1.0)
-	combat.effects.ring(ring.center, ring.radius, ActiveFx.peak(COLOR))
+	combat.effects.ring(ring.center, ring.radius, FlashGuard.peak(COLOR))
 	ctx.break_props(ring.center, ring.radius, "quake_knock")
 	var struck: Array = []
 	for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
@@ -171,7 +171,7 @@ func _chain(struck: Array, dmg: float) -> void:
 			if next == null:
 				break
 			visited.append(next)
-			combat.effects.arc(at, next.global_position, ActiveFx.peak(COLOR))
+			combat.effects.arc(at, next.global_position, FlashGuard.peak(COLOR))
 			combat.deal_hit(next, KIND, hit, next.global_position - at, KNOCK * 0.5, "", SOURCE, IMPACT)
 			at = next.global_position
 
@@ -196,13 +196,13 @@ func _cracks(ring: Node3D, progress: float) -> void:
 	var seed := float(knocks) * 2.39996
 	for i in CRACKS:
 		var a := seed + TAU * i / CRACKS
-		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, ActiveFx.peak(COLOR))
+		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, FlashGuard.peak(COLOR))
 	var rim := ceili(CRACKS * 2 * progress)
 	for i in rim:
 		var a0 := seed + TAU * i / (CRACKS * 2)
 		var a1 := seed + TAU * (i + 1) / (CRACKS * 2)
 		combat.effects.arc(center + Vector3(cos(a0), 0.0, sin(a0)) * ring.radius,
-			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, ActiveFx.peak(COLOR))
+			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, FlashGuard.peak(COLOR))
 
 
 func _free(ring) -> void:
