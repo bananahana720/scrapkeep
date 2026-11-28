@@ -226,7 +226,8 @@ test("a folder guard is also a test that lists a folder of scanning helpers, bui
   const index = files({
     "tests/support/source_scan.gd": "",
     "tests/unit/scan_case.gd": READER + scan,
-    "tests/suite_test.gd": 'const CASE_DIR := "res://tests/unit/"',
+    "tests/suite_test.gd":
+      'const CASE_DIR := "res://tests/unit/"\nfunc _run() -> void:\n\tfor file in DirAccess.get_files_at(CASE_DIR):\n\t\tload(CASE_DIR + file)',
     "tests/checks/scanner.gd": READER + scan,
     "tests/parts_test.gd": 'var s = load("res://tests/" + "checks/scanner.gd")',
     "tests/built_reader_test.gd":
@@ -242,6 +243,43 @@ test("a folder guard is also a test that lists a folder of scanning helpers, bui
     "tests/parts_test.gd",
     "tests/suite_test.gd",
   ]);
+});
+
+test("a test that only mentions a folder of scanning tests is not a folder guard; one that lists it is", () => {
+  const index = (extra) =>
+    files({
+      ...GUARD,
+      "tests/note_test.gd": `const HOME := "res://tests/"\nconst HINT := 'res://tests'\nfunc _run() -> void:\n\tprint("run the tests under %s" % HOME)\n${extra}`,
+    });
+  const picked = (extra) => [...selectTests(index(extra), ["src/world/a.gd"]).picked.keys()].sort();
+  assert.deepEqual(picked(""), ["tests/folder_guard_test.gd"]);
+  assert.deepEqual(picked("\tvar names := DirAccess.get_files_at(HOME)\n"), [
+    "tests/folder_guard_test.gd",
+    "tests/note_test.gd",
+  ]);
+  assert.deepEqual(picked("\tvar dir := DirAccess.open(HINT)\n"), [
+    "tests/folder_guard_test.gd",
+    "tests/note_test.gd",
+  ]);
+});
+
+test("no row a warm batch takes carries earlier runs: plan's rows carry none, and a row handed back from a batch runs alone", () => {
+  const { parallel } = plan({
+    picked: new Map([
+      ["tests/a_test.gd", { tier: 0, why: "changed" }],
+      ["tests/b_test.gd", { tier: 1, why: "direct" }],
+    ]),
+    timings: {},
+    budgetMs: 900_000,
+    width: 2,
+  });
+  assert.equal(parallel.length, 2);
+  for (const row of parallel) assert.equal(Object.hasOwn(row, "earlier"), false, row.test);
+  const back = requeuedRows(parallel, {
+    unfinished: ["tests/a_test.gd", "tests/b_test.gd"],
+    earlier: { "tests/a_test.gd": [{ test: "tests/a_test.gd", ok: false }] },
+  });
+  for (const row of back) assert.equal(row.alone, true, row.test);
 });
 
 test("the folder-guard selection fails when no top-level test scans folders through the shared reader", () => {
@@ -1399,9 +1437,11 @@ test("parseArgs refuses an argument it does not know, and a flag with no value",
   for (const flag of ["--base", "--budget", "--receipt", "--width", "--pre"]) {
     assert.throws(() => parseArgs([flag]), new RegExp(`${flag} requires a value`));
   }
-  for (const flag of ["--base", "--receipt"]) {
+  for (const flag of ["--base", "--budget", "--receipt", "--width", "--pre"]) {
     assert.throws(() => parseArgs([flag, "--shuffle"]), new RegExp(`${flag} requires a value`));
+    assert.throws(() => parseArgs([flag, ""]), new RegExp(`${flag} requires a value`));
   }
+  assert.equal(parseArgs(["--budget", "600", "--width", "3", "--pre", "#12"]).width, 3);
   assert.deepEqual(parseArgs(["--test", "fx_library_test", "--test", "machine_fx_*"]).tests, [
     "fx_library_test",
     "machine_fx_*",
@@ -1417,6 +1457,25 @@ test("sketch:fast prints one line and exits 2 on an argument it does not know", 
   assert.equal(ran.status, 2);
   assert.equal(ran.stdout, "");
   assert.match(ran.stderr, /^sketch:fast: unknown argument "--tests"[^\n]*\n$/);
+});
+
+test("sketch:fast prints one line and exits 2 on --budget, --width or --pre with no value", () => {
+  for (const args of [
+    ["--budget", "--dry-run"],
+    ["--width", "--dry-run"],
+    ["--pre", "--dry-run"],
+    ["--dry-run", "--budget"],
+  ]) {
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "sketch-fast.mjs"), ...args],
+      { encoding: "utf8" },
+    );
+    const flag = args.find((arg) => arg !== "--dry-run");
+    assert.equal(ran.status, 2, args.join(" "));
+    assert.equal(ran.stdout, "", args.join(" "));
+    assert.match(ran.stderr, new RegExp(`^sketch:fast: ${flag} requires a value[^\\n]*\\n$`));
+  }
 });
 
 function scratchFastRepo() {

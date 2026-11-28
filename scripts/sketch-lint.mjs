@@ -37,6 +37,7 @@ export const BASELINE_RULES = {
   },
   L22: { shape: "keys" },
   L23: { shape: "keys" },
+  L24: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -1793,6 +1794,8 @@ const scriptRootLiteral = /"res:\/\/(?:src|tools|tests)(?:\/[^"]*)?"/;
 const scriptPathLiteral = /"res:\/\/(?:src|tools|tests)\/[^"]*\.gd"/;
 const anyLiteral = /"[^"]*"/g;
 const textRead = /\bFileAccess\s*\.\s*(?:get_file_as_string|open)\s*\(([^)]*)/g;
+const anyRead = /\bFileAccess\s*\.\s*(?:get_file_as_string|get_file_as_bytes|open)\s*\(([^)]*)/g;
+const sourceRead = /\.\s*source_code\b(?!\s*=(?!=))/;
 const folderList = /\bDirAccess\s*\.\s*(?:open|get_files_at|get_directories_at)\s*\(([^)]*)/g;
 const scriptNameFilter = /\.ends_with\(\s*"\.gd"\s*\)|\.get_extension\(\)\s*==\s*"gd"/;
 const oldBinding =
@@ -1887,9 +1890,12 @@ const helperCall = (prefix, name, strict) =>
     "g",
   );
 
-function scanReads(file, rel, text, strict) {
+function scanReads(file, rel, text, level) {
+  const strict = level > 0;
+  const read = level > 1 ? anyRead : textRead;
   const scan = { file, rel, text, strict, reads: new Set(), throughParam: new Map(), lists: [] };
-  const reads = text.includes("FileAccess") || text.includes("DirAccess");
+  const sources = level > 1 && text.includes("source_code");
+  const reads = sources || text.includes("FileAccess") || text.includes("DirAccess");
   if (!reads && !(strict && text.includes("res://tests/"))) return { ...scan, lines: [] };
   const lines = codeLines(text);
   let scopes = null;
@@ -1915,7 +1921,7 @@ function scanReads(file, rel, text, strict) {
       : params.includes(first(bare).trim());
   for (const line of lines) {
     const { fn, lambda } = scope(line);
-    for (const { bare } of args(line, textRead)) {
+    for (const { bare } of args(line, read)) {
       if (/\bWRITE\b/.test(bare)) continue;
       for (const owner of strict ? [fn, lambda] : [fn])
         if (owner && mentions(bare, owner.params))
@@ -1923,7 +1929,8 @@ function scanReads(file, rel, text, strict) {
     }
   }
   for (const line of lines) {
-    for (const { arg } of args(line, textRead))
+    if (sources && sourceRead.test(scanGdLine(line.raw, null).code)) scan.reads.add(line);
+    for (const { arg } of args(line, read))
       if (
         !/\bWRITE\b/.test(arg) &&
         (scriptPathLiteral.test(arg) || (picksScripts && builtFromListing(arg)))
@@ -1963,27 +1970,31 @@ export function lintL19(files, relative) {
         "the shared source reader is not among the test scripts read, so L19 checked nothing; restore tests/support/source_scan.gd",
       ),
     ];
-  const scansOf = (strict) => {
+  const scansOf = (level) => {
     const scans = new Map();
     for (const file of files) {
       const rel = file.path.slice(relative.length + 1);
       if (rel !== SOURCE_READER && rel.startsWith("tests/"))
-        scans.set(rel, scanReads(file.path, rel, file.text, strict));
+        scans.set(rel, scanReads(file.path, rel, file.text, level));
     }
-    for (const scan of scans.values()) markHelperReads(scan, scan, strict ? "(?:self\\.)?" : "");
-    if (strict) markCrossFileReads(scans);
+    for (const scan of scans.values()) markHelperReads(scan, scan, level > 0 ? "(?:self\\.)?" : "");
+    if (level > 0) markCrossFileReads(scans);
     return scans;
   };
-  const old = scansOf(false);
+  const readings = [
+    ["L19", scansOf(0)],
+    ["L22", scansOf(1)],
+    ["L24", scansOf(2)],
+  ];
   const message =
     "reads script source by hand; read script source through tests/support/source_scan.gd";
-  return [...scansOf(true).values()].flatMap((scan) => {
-    const listed = old.get(scan.rel);
-    const shown = listed.reads.size > 0 ? listed : scan;
-    if (shown.reads.size === 0) return [];
+  return [...readings[2][1].keys()].flatMap((rel) => {
+    const [rule, scans] = readings.find(([, scans]) => scans.get(rel).reads.size > 0) ?? [];
+    if (!rule) return [];
+    const shown = scans.get(rel);
     return [...new Set([...shown.lists, ...shown.reads])]
       .sort((a, b) => a.number - b.number)
-      .map((line) => finding(shown === listed ? "L19" : "L22", scan.file, line.number, message));
+      .map((line) => finding(rule, shown.file, line.number, message));
   });
 }
 

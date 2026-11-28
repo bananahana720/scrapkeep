@@ -910,5 +910,11 @@
     "sketches/core-loop/src/core/beacon.gd",
     "sketches/core-loop/src/core/flow.gd",
     "sketches/core-loop/src/core/word_budget.gd"
+  ],
+  "L24": [
+    "sketches/core-loop/tests/bindings_table_test.gd",
+    "sketches/core-loop/tests/dress_coverage_test.gd",
+    "sketches/core-loop/tests/overpowered_pays_test.gd",
+    "sketches/core-loop/tests/park_anchor_corner_probe_test.gd"
   ]
 }

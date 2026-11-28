@@ -741,6 +741,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L21: [],
     L22: [],
     L23: [],
+    L24: [],
   });
 });
 
@@ -2673,6 +2674,79 @@ test("L22 flags a helper in another test file that reads what its caller passes,
     ),
     [],
   );
+});
+
+test("L24 flags a script's text read through source_code and a script read as bytes, which L19 and L22 cannot see", () => {
+  for (const [form, text, line] of [
+    [
+      "a loaded script cast to GDScript",
+      'func _initialize() -> void:\n\tvar text := (load("res://src/a.gd") as GDScript).source_code\n',
+      2,
+    ],
+    [
+      "a path from a loop",
+      'func _initialize() -> void:\n\tfor path in ["res://src/a.gd"]:\n\t\tvar text := (load(path) as GDScript).source_code\n',
+      3,
+    ],
+    [
+      "a preloaded script in a list",
+      'func _initialize() -> void:\n\tvar A := preload("res://src/a.gd")\n\tfor script in [A]:\n\t\tprint(script.source_code.contains("x"))\n',
+      4,
+    ],
+    [
+      "a class cast to GDScript",
+      'func _initialize() -> void:\n\tvar has := (ParkRecipes as GDScript).source_code.contains("func ")\n',
+      2,
+    ],
+    [
+      "a node's script",
+      'func _paths(node: Node) -> void:\n\tvar script := node.get_script() as Script\n\tfor line in script.source_code.split("\\n"):\n\t\tprint(line)\n',
+      3,
+    ],
+    [
+      "a compare",
+      'func _initialize() -> void:\n\tprint(load("res://src/a.gd").source_code == "")\n',
+      2,
+    ],
+    [
+      "a script read as bytes",
+      'func _initialize() -> void:\n\tvar bytes := FileAccess.get_file_as_bytes("res://src/a.gd")\n',
+      2,
+    ],
+    [
+      "a helper that reads its parameter as bytes",
+      'func _initialize() -> void:\n\t_take("res://src/a.gd")\n\n\nfunc _take(path: String) -> PackedByteArray:\n\treturn FileAccess.get_file_as_bytes(path)\n',
+      6,
+    ],
+  ])
+    assert.deepEqual(
+      l19("tests/x_test.gd", text),
+      [`L24 ${l19Root}/tests/x_test.gd:${line} ${l19Message}`],
+      form,
+    );
+  for (const [form, text] of [
+    [
+      "a stub given its source",
+      'func _initialize() -> void:\n\tvar script := GDScript.new()\n\tscript.source_code = "extends Node\\n"\n\tscript.reload()\n',
+    ],
+    [
+      "a stub given its source on several lines",
+      'func _initialize() -> void:\n\tvar script := GDScript.new()\n\tscript.source_code = """extends Node\nvar x := 1\n"""\n',
+    ],
+    [
+      "a mention in a comment or a string",
+      'func _initialize() -> void:\n\t# script.source_code holds the text\n\tprint("script.source_code")\n',
+    ],
+    [
+      "data read as bytes",
+      'func _initialize() -> void:\n\tvar bytes := FileAccess.get_file_as_bytes("res://assets/park/holes.bin")\n',
+    ],
+  ])
+    assert.deepEqual(l19("tests/x_test.gd", text), [], form);
+  const strict = `const SOURCES := {"res://src/a.gd": 1}\n\nfunc _initialize() -> void:\n\tvar t := (load("res://src/b.gd") as GDScript).source_code\n\tfor path in SOURCES:\n\t\tvar u := FileAccess.get_file_as_string(path)\n`;
+  assert.deepEqual(l19("tests/y_test.gd", strict), [
+    `L22 ${l19Root}/tests/y_test.gd:6 ${l19Message}`,
+  ]);
 });
 
 test("L19 passes data reads, writes, other roots, comments, the reader itself and files outside tests/", () => {
