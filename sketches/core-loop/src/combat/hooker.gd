@@ -104,9 +104,6 @@ func telegraph() -> Node3D:
 const COCK := 0.45
 const THRUST := 0.3
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 var _harpoon: MeshInstance3D
 var _rest_z := 0.0
 
@@ -132,30 +129,24 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb")) as PackedScene).instantiate()
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb"), "hooker", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("hooker: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "hooker") == "fleet_paint":
 				flash = i
 			mesh.surface_set_material(i, painted)
 		meshes[node.name] = mesh
-	var pivot := scene.find_child("HookerHarpoonMesh", true, false) as Node3D
-	_shared = {"body": meshes["HookerBody"], "harpoon": meshes["HookerHarpoonMesh"], "flash": flash,
+	var pivot := root.find_child("HookerHarpoonMesh", true, false) as Node3D
+	return {"body": meshes["HookerBody"], "harpoon": meshes["HookerHarpoonMesh"], "flash": flash,
 		"pivot": pivot.position + (pivot.get_parent() as Node3D).position}
-	scene.free()
-	return _shared
 
 
 func _pose() -> void:

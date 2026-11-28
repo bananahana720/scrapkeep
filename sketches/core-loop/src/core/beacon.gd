@@ -12,7 +12,6 @@ const LENS_PATH := "res://assets/models/lantern_beacon_lens.glb"
 const LANTERN_BULB_RADIUS := 0.6
 const DIG_DRAIN_BUDGET_USEC := 8000
 
-static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
 static var _shared_mast_cyl: CylinderMesh
 static var _shared_mast_mat: StandardMaterial3D
@@ -154,7 +153,7 @@ func _lantern() -> bool:
 	frame.name = "LanternFrame"
 	lens.name = "LanternLens"
 	add_child(frame)
-	lens.transform = _relative(socket, frame)
+	lens.transform = ModelFile.relative(socket, frame)
 	add_child(lens)
 	for root: Node3D in [frame, lens]:
 		for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -165,13 +164,13 @@ func _lantern() -> bool:
 			var path := String(_slots.row(slot).get("path", ""))
 			if not path.is_empty():
 				if not _slot_materials.has(path):
-					_slot_materials[path] = load(path) if ResourceLoader.exists(path) else null
+					_slot_materials[path] = load(path) as Material if ResourceLoader.exists(path) else null
 				if _slot_materials[path] != null:
 					view.material_override = _slot_materials[path]
 			if slot == "steel":
 				_state_views.append(view)
 			if root == lens:
-				_lens_centre = lens.transform * _relative(view, lens) * view.mesh.get_aabb().get_center()
+				_lens_centre = lens.transform * ModelFile.relative(view, lens) * view.mesh.get_aabb().get_center()
 	for shell in _props.shells("lantern_beacon", self, Transform3D.IDENTITY):
 		var view := shell as MeshInstance3D
 		if view.get_surface_override_material(0) == _props.slot_material("steel"):
@@ -184,20 +183,8 @@ func clamp_seat() -> Node3D:
 
 
 static func _model(path: String) -> Node3D:
-	if not _packed_models.has(path):
-		_packed_models[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
-	var packed: PackedScene = _packed_models[path]
+	var packed := ModelFile.kept(path)
 	return packed.instantiate() as Node3D if packed != null else null
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 func _paint_state(tint: Color) -> void:

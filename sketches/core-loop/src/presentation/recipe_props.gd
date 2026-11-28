@@ -72,7 +72,7 @@ static func steel_views(views: Array[GeometryInstance3D]) -> Array[GeometryInsta
 
 static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: String) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		push_warning("recipe_props: %s missing, it stays out" % path)
 		return out
@@ -89,7 +89,7 @@ static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: Str
 			if material != null:
 				view.set_surface_override_material(i, material)
 		parent.add_child(view)
-		view.transform = xform * _relative(source, scene)
+		view.transform = xform * ModelFile.relative(source, scene)
 		out.append(view)
 	scene.free()
 	return out
@@ -176,11 +176,3 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 	return planes
 
 
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf

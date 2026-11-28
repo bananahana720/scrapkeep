@@ -6,13 +6,7 @@ const ROUGH := {"device_metal": 0.68, "device_marks": 0.85}
 
 const LOD_M := [60.0, 150.0]
 
-static var _kits: Dictionary = {}
 static var _flat: StandardMaterial3D
-static var _device_kits: Dictionary = {}
-
-
-static func reset_for_tests() -> void:
-	_device_kits.clear()
 
 
 static func part(path: String, required: Array, part_name: String, parent: Node3D) -> MeshInstance3D:
@@ -54,15 +48,15 @@ static func whole(path: String, parent: Node3D) -> MeshInstance3D:
 
 
 static func _meshes(path: String, required: Array) -> Dictionary:
-	if _kits.has(path):
-		return _kits[path]
+	var kit: Dictionary = ModelFile.held(path, "model_kit", func(scene: Node) -> Dictionary: return {"meshes": _kit(scene, path, required)}, {})
+	if kit.is_empty():
+		ModelFile.warn("model_kit#" + path, "model_kit: %s missing; its parts stay plain shapes" % path)
+		return {}
+	return kit.meshes
+
+
+static func _kit(scene: Node, path: String, required: Array) -> Dictionary:
 	var meshes := {}
-	_kits[path] = meshes
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
-		push_warning("model_kit: %s missing; its parts stay plain shapes" % path)
-		return meshes
-	var scene := packed.instantiate()
 	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null or view.mesh.get_surface_count() == 0:
 			continue
@@ -77,7 +71,6 @@ static func _meshes(path: String, required: Array) -> Dictionary:
 			mat.metallic = 0.28 if slot == "device_metal" else 0.0
 			mesh.surface_set_material(s, mat)
 		meshes[String(view.name)] = mesh
-	scene.free()
 	for name in required:
 		if not meshes.has(name):
 			push_warning("model_kit: %s lacks %s; its parts stay plain shapes" % [path, name])
@@ -100,53 +93,44 @@ static func _slot_material(slot: String) -> StandardMaterial3D:
 
 
 static func device_parts(path: String, required: Array, owner_tag: String, finish := Callable()) -> Array:
-	if _device_kits.has(path):
-		return _device_kits[path]
+	var kit: Dictionary = ModelFile.held(path, owner_tag, func(scene: Node) -> Dictionary: return _device_kit(scene, path, required, owner_tag, finish), {})
+	var parts: Array = kit.get("parts", [])
+	if parts.is_empty() and not kit.get("broken", false):
+		ModelFile.warn(owner_tag + "#" + path, "%s: %s missing or malformed; keeping greybox" % [owner_tag, path])
+	return parts
+
+
+static func _device_kit(scene: Node, path: String, required: Array, owner_tag: String, finish: Callable) -> Dictionary:
+	if scene == null:
+		push_warning("%s: %s cannot instantiate; keeping greybox" % [owner_tag, path])
+		return {"parts": [], "broken": true}
 	var parts: Array = []
-	_device_kits[path] = parts
-	var packed: PackedScene
-	if ResourceLoader.exists(path):
-		packed = load(path) as PackedScene
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene == null:
-			push_warning("%s: %s cannot instantiate; keeping greybox" % [owner_tag, path])
-			return parts
-		var valid := scene is Node3D
-		var found := {}
-		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if view.mesh == null or view.mesh.get_surface_count() == 0:
+	var valid := scene is Node3D
+	var found := {}
+	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or view.mesh.get_surface_count() == 0:
+			valid = false
+			break
+		var mesh := view.mesh.duplicate() as Mesh
+		for s in mesh.get_surface_count():
+			var source := mesh.surface_get_material(s)
+			var mat := _slot_material(String(source.resource_name)) if source != null else null
+			var arrays := mesh.surface_get_arrays(s)
+			if (mat == null or arrays.size() != Mesh.ARRAY_MAX
+				or arrays[Mesh.ARRAY_VERTEX] == null or arrays[Mesh.ARRAY_VERTEX].is_empty()
+				or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size()):
 				valid = false
 				break
-			var mesh := view.mesh.duplicate() as Mesh
-			for s in mesh.get_surface_count():
-				var source := mesh.surface_get_material(s)
-				var mat := _slot_material(String(source.resource_name)) if source != null else null
-				var arrays := mesh.surface_get_arrays(s)
-				if (mat == null or arrays.size() != Mesh.ARRAY_MAX
-					or arrays[Mesh.ARRAY_VERTEX] == null or arrays[Mesh.ARRAY_VERTEX].is_empty()
-					or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size()):
-					valid = false
-					break
-				var finished: Material = finish.call(mat, arrays[Mesh.ARRAY_VERTEX]) if finish.is_valid() else mat
-				mesh.surface_set_material(s, finished)
-			var xf := Transform3D.IDENTITY
-			var walk: Node = view
-			while walk != scene and walk != null:
-				if walk is Node3D:
-					xf = (walk as Node3D).transform * xf
-				walk = walk.get_parent()
-			found[String(view.name)] = true
-			parts.append({"name": String(view.name), "mesh": mesh, "xform": xf})
-		valid = valid and found.size() == required.size()
-		for req in required:
-			valid = valid and found.has(req)
-		scene.free()
-		if not valid:
-			parts.clear()
-	if parts.is_empty():
-		push_warning("%s: %s missing or malformed; keeping greybox" % [owner_tag, path])
-	return parts
+			var finished: Material = finish.call(mat, arrays[Mesh.ARRAY_VERTEX]) if finish.is_valid() else mat
+			mesh.surface_set_material(s, finished)
+		found[String(view.name)] = true
+		parts.append({"name": String(view.name), "mesh": mesh, "xform": ModelFile.relative(view, scene)})
+	valid = valid and found.size() == required.size()
+	for req in required:
+		valid = valid and found.has(req)
+	if not valid:
+		parts.clear()
+	return {"parts": parts}
 
 
 static func attach_part(parts: Array, part_name: String, parent: Node3D) -> MeshInstance3D:

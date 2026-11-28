@@ -144,8 +144,9 @@ func _build_relay(entry: Dictionary, model) -> void:
 	var foot := _ground(model.relay)
 	var coil_mat := PaletteMaterials.solid(Palette.ARC, 0.3)
 	entry["coil_mat"] = coil_mat
-	if ResourceLoader.exists(RELAY_MAST):
-		var dressed := (load(RELAY_MAST) as PackedScene).instantiate() as Node3D
+	var packed := ModelFile.scene(RELAY_MAST)
+	if packed != null:
+		var dressed := packed.instantiate() as Node3D
 		var glow := dressed.find_child("CoilGlow", true, false) as MeshInstance3D
 		if glow != null:
 			glow.material_override = coil_mat

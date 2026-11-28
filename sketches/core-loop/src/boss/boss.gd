@@ -29,7 +29,6 @@ const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
-static var _pickup_mesh: Mesh
 
 var ctx
 var state := IDLE
@@ -686,6 +685,17 @@ func _clear_of_hull(at: Vector3, floor_only: bool) -> Vector3:
 	return Vector3(best.x, arena.ground(best) + 0.9, best.z)
 
 
+static func _pickup_part(scene: Node) -> Mesh:
+	var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
+	if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
+		var mat := part.mesh.surface_get_material(0)
+		if mat != null and mat.resource_name == "field":
+			return part.mesh
+	var fallback := BoxMesh.new()
+	fallback.size = Vector3.ONE * 0.7
+	return fallback
+
+
 func _place_pickup(at: Vector3, value: int, source: String) -> void:
 	_spawn_pickup(_clear_of_hull(at, source in ["shed", "reel"]), value, source)
 
@@ -693,20 +703,9 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	var node := Node3D.new()
 	node.name = "BrindleReward"
-	if _pickup_mesh == null:
-		var packed := load("res://assets/models/bosses/boss_pickup.glb") as PackedScene
-		var scene := packed.instantiate() if packed != null else null
-		var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
-		if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
-			var mat := part.mesh.surface_get_material(0)
-			if mat != null and mat.resource_name == "field":
-				_pickup_mesh = part.mesh
-		if scene != null:
-			scene.free()
-	if _pickup_mesh == null:
-		var fallback := BoxMesh.new()
-		fallback.size = Vector3.ONE * 0.7
-		_pickup_mesh = fallback
+	var pickup_mesh: Mesh = ModelFile.held("res://assets/models/bosses/boss_pickup.glb", "boss_pickup", _pickup_part)
+	if pickup_mesh == null:
+		pickup_mesh = _pickup_part(null)
 	if not _pickup_materials.has("reward"):
 		var made: ShaderMaterial = Field.pickup_material(Palette.AMBER)
 		made.resource_name = "field"
@@ -714,7 +713,7 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	var reward_material: ShaderMaterial = _pickup_materials["reward"]
 	var core := MeshInstance3D.new()
 	core.name = "ScrapCore"
-	core.mesh = _pickup_mesh
+	core.mesh = pickup_mesh
 	core.scale = Vector3.ONE * 0.14
 	core.position.y = 0.12
 	core.material_override = reward_material

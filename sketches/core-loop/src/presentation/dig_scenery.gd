@@ -402,11 +402,11 @@ func _sockets(path: String, prefix: String) -> Array:
 		return _dir_cache[key]
 	var out := []
 	if ResourceLoader.exists(path):
-		var packed := load(path) as PackedScene
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var scene := packed.instantiate()
 			for socket: Node3D in scene.find_children(prefix + "*", "Node3D", true, false):
-				out.append(_relative(socket, scene))
+				out.append(ModelFile.relative(socket, scene))
 			scene.free()
 	_dir_cache[key] = out
 	return out
@@ -417,7 +417,7 @@ func _parts(path: String) -> Array:
 		return _dir_cache[path]
 	var parts := []
 	if ResourceLoader.exists(path):
-		var packed := load(path) as PackedScene
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var scene := packed.instantiate()
 			for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -430,22 +430,12 @@ func _parts(path: String) -> Array:
 				if path.ends_with("timber_rock_strut.glb"):
 					slot = "timber_strut"
 				parts.append({"name": String(view.name), "mesh": view.mesh,
-					"local": _relative(view, scene), "slot": slot, "material": _slot_material(slot)})
+					"local": ModelFile.relative(view, scene), "slot": slot, "material": _slot_material(slot)})
 			scene.free()
 	if parts.is_empty():
 		push_warning("dig_scenery: %s missing or empty, that piece stays out" % path)
 	_dir_cache[path] = parts
 	return parts
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 func _stone(file: String) -> String:

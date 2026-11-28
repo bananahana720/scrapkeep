@@ -20,7 +20,19 @@ const TOLERANCE := {
 	Mesh.ARRAY_TEX_UV: 0.0001,
 	Mesh.ARRAY_TEX_UV2: 0.0001,
 }
+const MODEL_TOLERANCE := {
+	Mesh.ARRAY_VERTEX: 0.0001,
+	Mesh.ARRAY_NORMAL: 0.0005,
+	Mesh.ARRAY_TANGENT: 0.003,
+	Mesh.ARRAY_COLOR: 0.0001,
+	Mesh.ARRAY_TEX_UV: 0.0001,
+	Mesh.ARRAY_TEX_UV2: 0.0001,
+}
 const VISTA := "res://src/presentation/craft/vista_megastructures.gd"
+const MODELS := "res://assets/models"
+const MODELS_LEFT_OUT: Array[String] = ["res://assets/models/park/props"]
+const MIN_MODEL_FILES := 1000
+const MODEL_KEY := "model:"
 const BUILDERS: Array[String] = [
 	"res://src/presentation/craft/camp_craft_meshes.gd",
 	"res://src/presentation/craft/enemy_boss_craft.gd",
@@ -73,6 +85,10 @@ func _initialize() -> void:
 	var before_vista := got.size()
 	_census_vista(got, meshes)
 	_t.check("census builds meshes from " + VISTA.get_file(), got.size() > before_vista, "%d meshes" % (got.size() - before_vista))
+	_check_model_walk_fails_closed()
+	var before_models := got.size()
+	_census_models(got, meshes)
+	_t.check("census reads meshes from the model files under " + MODELS, got.size() > before_models, "%d meshes" % (got.size() - before_models))
 	_t.check("census builds at least %d meshes" % MIN_MESHES, got.size() >= MIN_MESHES, "%d meshes" % got.size())
 	if OS.get_environment("PIN_RECORD") == "1":
 		_record(got)
@@ -97,6 +113,11 @@ func _initialize() -> void:
 	for a in SUMMED:
 		spread.append("array %d %.9f of %s" % [a, worst.get(a, 0.0), TOLERANCE[a]])
 	print("mesh_census: largest sum difference from the pin on %s: %s" % [platform(), ", ".join(spread)])
+	var model_spread := PackedStringArray()
+	var model_worst: Dictionary = worst.get(MODEL_KEY, {})
+	for a in SUMMED:
+		model_spread.append("array %d %.9f of %s" % [a, model_worst.get(a, 0.0), MODEL_TOLERANCE[a]])
+	print("mesh_census: largest model file sum difference from the pin on %s: %s" % [platform(), ", ".join(model_spread)])
 	_check_real_changes_fail(got, meshes, pin_text, mode)
 	quit(_t.verdict())
 
@@ -188,6 +209,16 @@ func _check_real_changes_fail(got: Dictionary, meshes: Dictionary, pin_text: Str
 	winding[2] = second
 	flipped[Mesh.ARRAY_INDEX] = winding
 	_check_change_fails(got, mesh, key, flipped, "its first triangle's winding flipped", " index ", pin_text, mode)
+	var model_key := MODEL_KEY + "park/liner_east_wash.glb:liner_east_wash_recipe/liner_east_wash_body"
+	var model_mesh: ArrayMesh = meshes.get(model_key)
+	if not _t.check("the census holds %s to change" % model_key, model_mesh != null):
+		return
+	var turned := model_mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = turned[Mesh.ARRAY_NORMAL]
+	var first: int = turned[Mesh.ARRAY_INDEX][0] if turned[Mesh.ARRAY_INDEX] != null else 0
+	normals[first] += Vector3(0.002, 0.0, 0.0)
+	turned[Mesh.ARRAY_NORMAL] = normals
+	_check_change_fails(got, model_mesh, model_key, turned, "a normal turned by 0.002", " sum ", pin_text, mode)
 
 
 func _check_change_fails(got: Dictionary, mesh: ArrayMesh, key: String, arrays: Array, change: String, why: String, pin_text: String, mode: String) -> void:
@@ -304,7 +335,10 @@ static func compare(got: Dictionary, pin_text: String, exact: bool, worst := {})
 			if _render_line(key, got[key]) != raw[key]:
 				errors.append("changed " + key)
 		else:
-			var why := _close(got[key], want[key], worst)
+			var model := String(key).begins_with(MODEL_KEY)
+			if model and not worst.has(MODEL_KEY):
+				worst[MODEL_KEY] = {}
+			var why := _close(got[key], want[key], worst[MODEL_KEY] if model else worst, MODEL_TOLERANCE if model else TOLERANCE)
 			if why != "":
 				errors.append("changed %s (%s)" % [key, why])
 	for key in got:
@@ -313,7 +347,7 @@ static func compare(got: Dictionary, pin_text: String, exact: bool, worst := {})
 	return errors
 
 
-static func _close(have: Array, want: Array, worst: Dictionary) -> String:
+static func _close(have: Array, want: Array, worst: Dictionary, tolerance: Dictionary) -> String:
 	if have.size() != want.size():
 		return "%d surfaces, pinned %d" % [have.size(), want.size()]
 	var why := ""
@@ -342,7 +376,7 @@ static func _close(have: Array, want: Array, worst: Dictionary) -> String:
 			for k in va.size():
 				var d := absf(float(va[k]) - float(vb[k]))
 				worst[id] = maxf(float(worst.get(id, 0.0)), d)
-				if why == "" and not d <= float(TOLERANCE.get(id, 0.0)):
+				if why == "" and not d <= float(tolerance.get(id, 0.0)):
 					why = "surface %d array %d sum %d differs by %.9f" % [s, id, k, d]
 	return why
 
@@ -475,6 +509,64 @@ func _arg_sets(path: String, method: Dictionary) -> Array:
 				grown.append(prefix + [v])
 		sets = grown
 	return sets + SHIPPED_ARGS.get("%s:%s" % [file, name], [])
+
+
+func _check_model_walk_fails_closed() -> void:
+	var errors: Array[String] = []
+	_t.eq("a model folder that does not open lists no file", model_files("res://assets/no_such_models", [], errors), [] as Array[String])
+	_t.check("a model folder that does not open is an error", errors.size() == 1 and errors[0].contains("no_such_models"), str(errors))
+	errors.clear()
+	var none := model_files("res://tests/fixtures/pins", [], errors)
+	_t.check("a folder with no model file lists none and is an error", none.is_empty() and errors.size() == 1, str(errors))
+	errors.clear()
+	_t.eq("a folder left out lists none of its files", model_files(MODELS_LEFT_OUT[0], MODELS_LEFT_OUT, errors), [] as Array[String])
+	_t.check("a folder left out whole is an error", errors.size() == 1, str(errors))
+
+
+static func model_files(root: String, left_out: Array[String], errors: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	_walk_models(root, left_out, out, errors)
+	if errors.is_empty() and out.is_empty():
+		errors.append("no model file under " + root)
+	out.sort()
+	return out
+
+
+static func _walk_models(folder: String, left_out: Array[String], out: Array[String], errors: Array[String]) -> void:
+	if folder in left_out:
+		return
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		errors.append("%s does not open: error %d" % [folder, DirAccess.get_open_error()])
+		return
+	for name in dir.get_files():
+		if name.ends_with(".glb"):
+			out.append(folder.path_join(name))
+	for name in dir.get_directories():
+		if not name.begins_with("."):
+			_walk_models(folder.path_join(name), left_out, out, errors)
+
+
+func _census_models(got: Dictionary, meshes: Dictionary) -> void:
+	var errors: Array[String] = []
+	var files := model_files(MODELS, MODELS_LEFT_OUT, errors)
+	_t.check("census lists the model files under " + MODELS, errors.is_empty(), ", ".join(errors))
+	_t.check("census lists at least %d model files" % MIN_MODEL_FILES, files.size() >= MIN_MODEL_FILES, "%d files" % files.size())
+	var unread: Array[String] = []
+	for path in files:
+		var packed := load(path) as PackedScene
+		var scene := packed.instantiate() if packed != null else null
+		if scene == null:
+			unread.append(path)
+			continue
+		for node in scene.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh is ArrayMesh:
+				var key := "%s%s:%s" % [MODEL_KEY, path.trim_prefix(MODELS + "/"), scene.get_path_to(mi)]
+				got[key] = surface_records(mi.mesh)
+				meshes[key] = mi.mesh
+		scene.free()
+	_t.eq("census reads every model file it lists", unread, [] as Array[String])
 
 
 func _census_vista(got: Dictionary, meshes: Dictionary) -> void:

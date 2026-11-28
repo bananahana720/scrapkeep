@@ -305,7 +305,7 @@ func _release_all() -> void:
 func _make(kind: String) -> Node3D:
 	var path: String = AmbientKinds.row(kind)["model"]
 	if not _scenes.has(kind):
-		_scenes[kind] = models.get(kind, load(path) if ResourceLoader.exists(path) else null)
+		_scenes[kind] = models.get(kind, ModelFile.scene(path))
 	var scene: PackedScene = _scenes[kind]
 	if scene == null:
 		return null

@@ -264,7 +264,7 @@ func _build_tool() -> void:
 
 
 func _build_model() -> void:
-	_model = (load(MODEL) as PackedScene).instantiate()
+	_model = ModelFile.scene(MODEL, "linker").instantiate()
 	_model.name = "LinkerModel"
 	_visual_parent().add_child(_model)
 	var painted := PaletteMaterials.solid(Color.WHITE)

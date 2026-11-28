@@ -46,8 +46,6 @@ var _lamp_rig: Skeleton3D
 var _lamp_bones: Array[int] = []
 var _shutter_bones: Array[int] = []
 var _lens_bones: Array[int] = []
-static var _warned_asset := false
-static var _shared: PackedScene
 static var _painted: StandardMaterial3D
 
 
@@ -75,11 +73,7 @@ func _build_tool() -> void:
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
 			for surface in mi.mesh.get_surface_count():
-				var surface_material := mi.mesh.surface_get_material(surface)
-				if surface_material == null and not _warned_asset:
-					_warned_asset = true
-					push_warning("lamp_swarm: surface has no material; using default finish")
-				var slot := surface_material.resource_name if surface_material != null else ""
+				var slot := ModelFile.slot(mi.mesh.surface_get_material(surface), "lamp_swarm")
 				mi.set_surface_override_material(surface, _material if slot == "fleet_paint" else _painted)
 		var rigs := model.find_children("*", "Skeleton3D", true, false)
 		_lamp_rig = rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -108,16 +102,11 @@ func _build_tool() -> void:
 
 
 static func _parts() -> PackedScene:
-	if _shared != null:
-		return _shared
-	var path := "res://assets/models/world_two/enemy_lamp_swarm.glb"
-	if not ResourceLoader.exists(path):
-		return null
-	_shared = load(path) as PackedScene
-	if _shared != null:
+	var packed := ModelFile.kept("res://assets/models/world_two/enemy_lamp_swarm.glb")
+	if packed != null and _painted == null:
 		_painted = PaletteMaterials.solid(Color.WHITE)
 		_painted.vertex_color_use_as_albedo = true
-	return _shared
+	return packed
 
 
 func _lamp_rest(index: int) -> Vector3:

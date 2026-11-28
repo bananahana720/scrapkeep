@@ -44,7 +44,6 @@ const PATCH_ASSETS := {
 
 const VERTEX_COLOR_SLOTS := ["paint", "hydraulic", "pilot", "ancient_enamel"]
 
-static var _packed_cache := {}
 static var _orbital_mesh_cache: Mesh = null
 
 var ctx
@@ -54,7 +53,6 @@ var _clock := 0.0
 
 
 static func reset_for_tests() -> void:
-	_packed_cache.clear()
 	_orbital_mesh_cache = null
 
 
@@ -82,11 +80,7 @@ static func patch_assets() -> Dictionary:
 static func _load_packed(path: String) -> PackedScene:
 	if path == "":
 		return null
-	if _packed_cache.has(path):
-		return _packed_cache[path] as PackedScene
-	var packed: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
-	_packed_cache[path] = packed
-	return packed
+	return ModelFile.kept(path)
 
 
 # Enables vertex_color_use_as_albedo on vertex-colored slots (Godot 4.7 glTF quirk).

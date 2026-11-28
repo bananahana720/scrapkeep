@@ -84,7 +84,7 @@ static func warm_kit() -> bool:
 static func _take(path: String) -> Resource:
 	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return ResourceLoader.load_threaded_get(path)
-	return load(path)
+	return ModelFile.scene(path)
 
 
 static func attach(module):

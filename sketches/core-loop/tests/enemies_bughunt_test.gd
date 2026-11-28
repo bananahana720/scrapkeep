@@ -9,6 +9,8 @@ const Game := preload("res://src/game.gd")
 const WearTrail := preload("res://src/combat/wear_trail.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Swatter := preload("res://src/combat/swatter.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
+const SWATTER_MODEL := "res://assets/models/world_one/enemy_swatter.glb"
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -108,10 +110,13 @@ func _miniboss() -> void:
 func _swatter() -> void:
 	var body := BoxMesh.new()
 	var paddle := BoxMesh.new()
-	Swatter._shared = [
+	var plain := [
 		{"mesh": body, "xform": Transform3D.IDENTITY, "body": -1, "paddle": false},
 		{"mesh": paddle, "xform": Transform3D.IDENTITY, "body": -1, "paddle": true},
 	]
+	ModelFile.reset_for_tests()
+	ModelFile.held(SWATTER_MODEL, "swatter", func(_root: Node) -> Array: return plain, [])
+	_t.check("F012 the swatter's parts are the plain body", Swatter._parts() == plain)
 	var at: Vector3 = _game.ctx.terrain.drop_point(-80.0, -90.0, 1.6)
 	var before := _log.errors.size()
 	var swatter = _game.ctx.spawner.spawn_enemy("swatter", at)
@@ -120,7 +125,7 @@ func _swatter() -> void:
 		"%d errors building a body without fleet_paint (first %s)" % [raised.size(), "" if raised.is_empty() else raised[0]])
 	var built: Array = swatter.find_children("SwatterBody", "MeshInstance3D", true, false)
 	_t.check("F012 body built", built.size() == 1, "%d SwatterBody meshes" % built.size())
-	Swatter._shared = []
+	ModelFile.reset_for_tests()
 	swatter.queue_free()
 
 

@@ -209,7 +209,7 @@ func _build_coping_ring_mesh() -> ArrayMesh:
 func _load_parts(path: String) -> bool:
 	if not ResourceLoader.exists(path):
 		return false
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return false
 	var scene := packed.instantiate()
@@ -228,7 +228,7 @@ func _load_parts(path: String) -> bool:
 				valid = false
 				break
 			mesh.surface_set_material(surface, _materials[String(source.resource_name)])
-		parts.append({"mesh": mesh, "local": DigScenery._relative(view, scene)})
+		parts.append({"mesh": mesh, "local": ModelFile.relative(view, scene)})
 	scene.free()
 	if not valid or parts.is_empty():
 		return false

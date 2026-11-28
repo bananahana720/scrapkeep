@@ -62,9 +62,6 @@ var _tethers: MeshInstance3D
 var _tether_material: StandardMaterial3D
 var _sync_ring: MeshInstance3D
 var _reels: Array = []
-static var _shared: Array = []
-static var _sockets: Dictionary = {}
-static var _asset_warned := false
 static var _sync_ring_mesh: ArrayMesh
 static var _sync_ring_material: StandardMaterial3D
 
@@ -114,9 +111,10 @@ func _build_body() -> void:
 				mi.material_override = _signal_material
 		if part.name == "ForemanHand" and model == null:
 			_hand = mi
+	var sockets: Dictionary = _model().sockets
 	for socket in ["tether_a", "tether_b", "tether_c", "tether_d"]:
-		if _sockets.has(socket):
-			_reels.append(_sockets[socket])
+		if sockets.has(socket):
+			_reels.append(sockets[socket])
 
 
 func _fallback_body() -> void:
@@ -147,43 +145,30 @@ func _fallback_body() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var packed := load(MODEL) as PackedScene if ResourceLoader.exists(MODEL) else null
-	if packed == null:
-		_asset_warning()
-		return []
-	var scene := packed.instantiate() as Node3D
+	return _model().parts
+
+
+static func _model() -> Dictionary:
+	var model: Dictionary = ModelFile.held(MODEL, "foreman", func(root: Node) -> Dictionary: return _cast(root), {})
+	if model.is_empty():
+		ModelFile.warn("foreman", "foreman: missing or malformed model; using fallback body")
+		return {"parts": [], "sockets": {}}
+	return model
+
+
+static func _cast(root: Node) -> Dictionary:
 	var parts: Array = []
 	for part in ["ForemanBody", "ForemanHand", "ForemanSignal"]:
-		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		var mi := root.find_child(part, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
-			scene.free()
-			_asset_warning()
-			return []
-		parts.append({"name": part, "mesh": mi.mesh.duplicate(), "xform": _in_scene(mi, scene)})
+			return {}
+		parts.append({"name": part, "mesh": mi.mesh.duplicate(), "xform": ModelFile.relative(mi, root)})
+	var sockets := {}
 	for socket in ["HornMouth", "ClockFace", "tether_a", "tether_b", "tether_c", "tether_d", "SteamValve"]:
-		var node := scene.find_child(socket, true, false) as Node3D
+		var node := root.find_child(socket, true, false) as Node3D
 		if node != null:
-			_sockets[socket] = _in_scene(node, scene).origin
-	scene.free()
-	_shared = parts
-	return _shared
-
-
-static func _in_scene(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var ancestor := node.get_parent()
-	while ancestor != scene and ancestor is Node3D:
-		xform = (ancestor as Node3D).transform * xform
-		ancestor = ancestor.get_parent()
-	return xform
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("foreman: missing or malformed model; using fallback body")
+			sockets[socket] = ModelFile.relative(node, root).origin
+	return {"parts": parts, "sockets": sockets}
 
 
 static func _ring_mesh() -> ArrayMesh:
@@ -313,8 +298,9 @@ func _injured_ally() -> Node3D:
 func _steam_blast_fx() -> void:
 	if world_root == null or not is_inside_tree():
 		return
-	var valve: Vector3 = to_global(_sockets.get("SteamValve", Vector3(0.0, 3.6, 0.0)))
-	var mouth: Vector3 = to_global(_sockets.get("HornMouth", Vector3(0.0, 5.2, -0.4)))
+	var sockets: Dictionary = _model().sockets
+	var valve: Vector3 = to_global(sockets.get("SteamValve", Vector3(0.0, 3.6, 0.0)))
+	var mouth: Vector3 = to_global(sockets.get("HornMouth", Vector3(0.0, 5.2, -0.4)))
 	burst(world_root, "steam_puff", valve, 10)
 	burst(world_root, "brass_spark", mouth, 8)
 

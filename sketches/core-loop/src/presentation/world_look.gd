@@ -656,7 +656,7 @@ class NightShift extends Node3D:
 
 		func build(look: Dictionary, terrain) -> void:
 			var spec: Dictionary = look.floods
-			var model := load(String(spec.model)) as PackedScene
+			var model := ModelFile.scene(String(spec.model))
 			var card := _card(float(spec.card_m), spec.lamps.color)
 			for i in (spec.at as Array).size():
 				var row: Array = spec.at[i]
