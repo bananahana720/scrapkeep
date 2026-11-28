@@ -49,7 +49,6 @@ var _whip_hit := false
 var _whip_reversed := false
 var _whip_spark_t := 0.0
 var _boost_grace := 0.0
-static var _shared: Array = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -100,9 +99,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_one/enemy_jolt_layer.glb", "jolt_layer")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_one/enemy_jolt_layer.glb", "jolt_layer")
 
 
 func _physics_process(delta: float) -> void:

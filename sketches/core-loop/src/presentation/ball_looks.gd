@@ -21,7 +21,6 @@ const CANOPY_SHADER_RES := preload("res://assets/shaders/actor_ball_canopy.gdsha
 static var CUTAWAY_SHADER: String = CUTAWAY_SHADER_RES.code
 
 static var _shaders := {}
-static var _platings := {}
 static var _inside := {}
 static var _enamels := {}
 static var _canopy_material: ShaderMaterial
@@ -116,14 +115,10 @@ static func _plating(look: String, heft: int) -> Mesh:
 
 
 static func _part(path: String, part: String) -> Mesh:
-	if not _platings.has(path):
-		var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-		var scene: Node = packed.instantiate() if packed != null else null
+	var got: Array = ModelFile.held(path, "ball_looks", func(scene: Node) -> Array:
 		var found := scene.find_child(part, true, false) as MeshInstance3D if scene != null else null
-		_platings[path] = found.mesh if found != null else null
-		if scene != null:
-			scene.free()
-	return _platings[path]
+		return [found.mesh if found != null else null], [])
+	return got[0] if not got.is_empty() else null
 
 
 static func furnish(look: String, pod: Node) -> void:

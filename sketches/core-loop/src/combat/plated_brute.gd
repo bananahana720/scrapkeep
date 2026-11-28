@@ -94,9 +94,6 @@ func _configure(threat: float) -> void:
 		set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
 
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
 const GLYPH_SIZE := 1.5
 
@@ -125,34 +122,29 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
+	return ModelFile.held("res://assets/models/world_one/enemy_plated_brute.glb", "plated_brute", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
 	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("plated_brute: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "plated_brute")
 			if slot == "fleet_paint":
 				flash = i
 			mesh.surface_set_material(i, painted if slot == "paint" else charcoal)
 		meshes[node.name] = mesh
 	if flash < 0:
-		if not _warned_asset:
-			_warned_asset = true
-			push_warning("enemy_plated_brute.glb has no fleet_paint surface; using default finish")
+		ModelFile.warn("plated_brute", "enemy_plated_brute.glb has no fleet_paint surface; using default finish")
 		flash = 0
 	meshes["BrutePlates"] = _mask_uvs(meshes["BrutePlates"])
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
+	var rig := root.find_child("Skeleton3D", true, false) as Skeleton3D
+	var source := root.find_child("BruteBody", true, false) as MeshInstance3D
 	var skin := source.skin
 	for child in rig.get_children():
 		child.free()
@@ -160,9 +152,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": meshes["BruteBody"], "plates": meshes["BrutePlates"], "flash": flash, "rig": packed_rig, "skin": skin}
-	scene.free()
-	return _shared
+	return {"body": meshes["BruteBody"], "plates": meshes["BrutePlates"], "flash": flash, "rig": packed_rig, "skin": skin}
 
 
 static var _mask: ImageTexture

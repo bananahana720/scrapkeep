@@ -3,7 +3,6 @@ extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
@@ -560,7 +559,7 @@ static func _source(spec: String) -> Dictionary:
 		var path := spec.trim_prefix("glb:")
 		if not ResourceLoader.exists(path):
 			return {}
-		return _scene_source(load(path) as PackedScene)
+		return _scene_source(ModelFile.scene(path))
 	return {}
 
 
@@ -571,7 +570,7 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	var found := {}
 	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh != null and view.mesh.get_surface_count() > 0:
-			found = _found(view.mesh, DigScenery._relative(view, scene))
+			found = _found(view.mesh, ModelFile.relative(view, scene))
 			break
 	scene.free()
 	return found

@@ -1474,7 +1474,7 @@ static func _mesh(path: String) -> Mesh:
 	if _meshes.has(path):
 		return _meshes[path]
 	var mesh: Mesh = null
-	var packed = ResourceLoader.load_threaded_get(_requested[path]) if _requested.has(path) else load(ModelVariants.path(path))
+	var packed = ResourceLoader.load_threaded_get(_requested[path]) if _requested.has(path) else ModelFile.scene(ModelVariants.path(path))
 	_requested.erase(path)
 	if packed is PackedScene:
 		var scene: Node = (packed as PackedScene).instantiate()

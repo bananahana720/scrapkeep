@@ -477,7 +477,7 @@ func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> N
 		var marker := Marker3D.new()
 		marker.name = node.name
 		markers.add_child(marker)
-		marker.transform = Recipes.relative_transform(node, scene)
+		marker.transform = ModelFile.relative(node, scene)
 	scene.free()
 	if ON_PLAZA.has(stem):
 		Recipes.lift_drawn(holder, Recipes.SURFACE_LAYER_M)

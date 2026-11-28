@@ -306,7 +306,7 @@ func _place_crater() -> bool:
 	if _crater_serial:
 		_crater_placed = true
 		for path in _crater_requests:
-			var scene := load(path) as PackedScene
+			var scene := ModelFile.scene(path)
 			if scene != null:
 				_crater_files.append(scene)
 			else:
@@ -556,7 +556,7 @@ func _build_crew() -> void:
 		_snapshot(body, companion, true)
 	else:
 		var path := CompanionBody.model_path(["ram_prow", "escape_rail"])
-		var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var model := packed.instantiate()
 			CompanionBody.dress_model(model)

@@ -21,8 +21,9 @@ func _init() -> void:
 
 
 func build() -> void:
-	if ResourceLoader.exists(MODEL):
-		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
+	var packed := ModelFile.scene(MODEL)
+	if packed != null:
+		var model := packed.instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []
 		for ring_name in STAKE_RINGS:
 			rings.append(model.find_child(ring_name, true, false) as MeshInstance3D)

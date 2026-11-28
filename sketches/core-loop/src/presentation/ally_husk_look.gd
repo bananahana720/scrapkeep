@@ -194,7 +194,7 @@ static func _fallback_anchor(body_radius: float, half_height: float) -> Dictiona
 static func _build_chassis(kind: String, body_radius: float, half_height: float) -> Node3D:
 	var path := String(ENEMY_CHASSIS.get(kind, ""))
 	if path != "" and ResourceLoader.exists(path):
-		var packed := load(path) as PackedScene
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var inst := packed.instantiate()
 			_dress_husk_chassis(inst)
@@ -241,7 +241,7 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 	holder.name = node_name
 	if not ResourceLoader.exists(path):
 		return holder
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return holder
 	var inst := packed.instantiate()

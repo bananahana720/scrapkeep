@@ -182,7 +182,7 @@ func _build(stage: int) -> void:
 	_rng.seed = hash([ctx.rng.seed, ctx.run.run_seed, stage, "bowl_approach"])
 	if _piece_models.is_empty() and ResourceLoader.exists(PIECES % "a"):
 		for k in 4:
-			_piece_models.append(load(PIECES % "abcd"[k]))
+			_piece_models.append(ModelFile.scene(PIECES % "abcd"[k]))
 	for row in planned["racks"]:
 		var yaw: float = atan2(row["heading"].x, row["heading"].y)
 		var rack := _rack()

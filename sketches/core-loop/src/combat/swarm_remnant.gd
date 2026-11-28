@@ -46,8 +46,6 @@ var _body: MeshInstance3D
 var _slab: Node3D
 var _seam_material: StandardMaterial3D
 var _seamless := false
-static var _shared: Array = []
-static var _asset_warned := false
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -245,66 +243,57 @@ func _build_body() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_one/enemy_swarm_remnant.glb"
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
-		_asset_warning()
-		return []
-	var scene := packed.instantiate()
+	var parts: Array = ModelFile.held("res://assets/models/world_one/enemy_swarm_remnant.glb", "swarm_remnant", func(root: Node) -> Array: return _cast(root), [])
+	if parts.is_empty():
+		ModelFile.warn("swarm_remnant", "swarm_remnant: missing or malformed model; using cast triangle fallback")
+	return parts
+
+
+static func _cast(scene: Node) -> Array:
 	var parts: Array = []
 	var names := []
-	var valid := scene != null
+	var valid := true
 	var low := INF
 	var high := -INF
-	if scene != null:
-		for node in scene.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			valid = false
+			continue
+		var mesh: Mesh = mi.mesh.duplicate()
+		var flash := -1
+		var slots := []
+		for i in mesh.get_surface_count():
+			var source := mesh.surface_get_material(i)
+			if source == null:
 				valid = false
 				continue
-			var mesh: Mesh = mi.mesh.duplicate()
-			var flash := -1
-			var slots := []
-			for i in mesh.get_surface_count():
-				var source := mesh.surface_get_material(i)
-				if source == null:
-					valid = false
-					continue
-				var slot := source.resource_name
-				slots.append(slot)
-				if slot == "ancient_enamel":
-					flash = i
-				var mat := PaletteMaterials.solid(Roster.ANCIENT_LIGHT, SEAM_LIT) if slot == "ancient_light" else PaletteMaterials.solid(Color.WHITE)
-				mat.vertex_color_use_as_albedo = slot == "paint"
-				mesh.surface_set_material(i, mat)
-			valid = valid and ((mi.name == "RemnantBody" and slots.size() == 2 and "ancient_enamel" in slots and "paint" in slots)
-				or (mi.name == "RemnantSeam" and slots == ["ancient_light"]))
-			var xform := mi.transform
-			var ancestor := mi.get_parent()
-			while ancestor != scene and ancestor is Node3D:
-				xform = ancestor.transform * xform
-				ancestor = ancestor.get_parent()
-			if valid and mi.name == "RemnantBody":
-				var bounds: AABB = xform * mesh.get_aabb()
-				low = bounds.position.y
-				high = bounds.end.y
-				mesh = _leading_split(mesh, slots)
-				flash = 0
-			names.append(String(mi.name))
-			parts.append({"name": mi.name, "mesh": mesh, "xform": xform, "flash": flash})
-		scene.free()
+			var slot := source.resource_name
+			slots.append(slot)
+			if slot == "ancient_enamel":
+				flash = i
+			var mat := PaletteMaterials.solid(Roster.ANCIENT_LIGHT, SEAM_LIT) if slot == "ancient_light" else PaletteMaterials.solid(Color.WHITE)
+			mat.vertex_color_use_as_albedo = slot == "paint"
+			mesh.surface_set_material(i, mat)
+		valid = valid and ((mi.name == "RemnantBody" and slots.size() == 2 and "ancient_enamel" in slots and "paint" in slots)
+			or (mi.name == "RemnantSeam" and slots == ["ancient_light"]))
+		var xform := ModelFile.relative(mi, scene)
+		if valid and mi.name == "RemnantBody":
+			var bounds: AABB = xform * mesh.get_aabb()
+			low = bounds.position.y
+			high = bounds.end.y
+			mesh = _leading_split(mesh, slots)
+			flash = 0
+		names.append(String(mi.name))
+		parts.append({"name": mi.name, "mesh": mesh, "xform": xform, "flash": flash})
 	names.sort()
 	if not valid or names != ["RemnantBody", "RemnantSeam"] or high <= low:
-		_asset_warning()
 		return []
 	var stand := SLAB_HEIGHT / (high - low)
 	var lift := Transform3D(Basis.from_scale(Vector3(1.0, stand, 1.0)), Vector3.UP * (-0.3 - low * stand))
 	for part in parts:
 		part.xform = lift * part.xform
-	_shared = parts
-	return _shared
+	return parts
 
 
 static func _leading_split(mesh: Mesh, slots: Array) -> ArrayMesh:
@@ -337,9 +326,3 @@ static func _leading_split(mesh: Mesh, slots: Array) -> ArrayMesh:
 	edge.set_material(Threat.Painter.hazard_stripe())
 	var out := hull.commit()
 	return edge.commit(out)
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("swarm_remnant: missing or malformed model; using cast triangle fallback")

@@ -35,7 +35,6 @@ const ROWS := {
 }
 
 static var headless := false
-static var _libraries := {}
 
 var kind := ""
 var enemy: Node3D
@@ -71,38 +70,38 @@ static func has_clips(kind_name: String) -> bool:
 
 
 static func library(kind_name: String) -> Dictionary:
-	if _libraries.has(kind_name):
-		return _libraries[kind_name]
-	var found := {}
-	if has_clips(kind_name):
-		var scene := (load(path_for(kind_name)) as PackedScene).instantiate()
-		var skeleton := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-		var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if skeleton != null and player != null:
-			var bones := []
-			var index := {}
-			for i in skeleton.get_bone_count():
-				bones.append({"name": skeleton.get_bone_name(i), "parent": skeleton.get_bone_parent(i), "rest": skeleton.get_bone_rest(i)})
-				index[skeleton.get_bone_name(i)] = i
-			var anims := {}
-			for clip_name in CLIPS:
-				if not player.has_animation(clip_name):
-					continue
-				var anim := player.get_animation(clip_name)
-				var tracks := []
-				for t in anim.get_track_count():
-					var bone_name := String(anim.track_get_path(t).get_concatenated_subnames())
-					if index.has(bone_name):
-						tracks.append([int(index[bone_name]), anim.track_get_type(t), t])
-				anims[clip_name] = {"anim": anim, "length": anim.length, "tracks": tracks}
-			var globals := []
-			for bone in bones:
-				var rest: Transform3D = bone.rest
-				globals.append(rest if int(bone.parent) < 0 else (globals[int(bone.parent)] as Transform3D) * rest)
-			found = {"bones": bones, "index": index, "anims": anims, "rest_globals": globals}
-		scene.free()
-	_libraries[kind_name] = found
-	return found
+	if not has_clips(kind_name):
+		return {}
+	var got: Dictionary = ModelFile.held(path_for(kind_name), "enemy_clips", _read_library, {})
+	return got.get("lib", {})
+
+
+static func _read_library(scene: Node) -> Dictionary:
+	var skeleton := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if skeleton != null and player != null:
+		var bones := []
+		var index := {}
+		for i in skeleton.get_bone_count():
+			bones.append({"name": skeleton.get_bone_name(i), "parent": skeleton.get_bone_parent(i), "rest": skeleton.get_bone_rest(i)})
+			index[skeleton.get_bone_name(i)] = i
+		var anims := {}
+		for clip_name in CLIPS:
+			if not player.has_animation(clip_name):
+				continue
+			var anim := player.get_animation(clip_name)
+			var tracks := []
+			for t in anim.get_track_count():
+				var bone_name := String(anim.track_get_path(t).get_concatenated_subnames())
+				if index.has(bone_name):
+					tracks.append([int(index[bone_name]), anim.track_get_type(t), t])
+			anims[clip_name] = {"anim": anim, "length": anim.length, "tracks": tracks}
+		var globals := []
+		for bone in bones:
+			var rest: Transform3D = bone.rest
+			globals.append(rest if int(bone.parent) < 0 else (globals[int(bone.parent)] as Transform3D) * rest)
+		return {"lib": {"bones": bones, "index": index, "anims": anims, "rest_globals": globals}}
+	return {"lib": {}}
 
 
 static func seat(body: Node3D) -> Node:
