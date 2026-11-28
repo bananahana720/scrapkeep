@@ -36,6 +36,7 @@ export const BASELINE_RULES = {
     filesOf: (key) => [key.split(":")[0]],
   },
   L22: { shape: "keys" },
+  L23: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -1675,6 +1676,68 @@ export function lintL20(files, graph = buildScriptGraph(files), layers = LAYERS)
   return findings.sort((a, b) => (a.key ?? a.path).localeCompare(b.key ?? b.path));
 }
 
+export const SCREEN_CLASSES = [
+  "Theme",
+  "StyleBox\\w*",
+  "Font",
+  "FontFile",
+  "FontVariation",
+  "SystemFont",
+  "Control",
+  "\\w+Container",
+  "(?:Base|Check|Option|Menu|Link|Texture|ColorPicker)?Button",
+  "CheckBox",
+  "Label",
+  "Label3D",
+  "RichTextLabel",
+  "Panel",
+  "(?:Color|Texture|NinePatch)Rect",
+  "LineEdit",
+  "TextEdit",
+  "\\w*ProgressBar",
+  "[HV](?:Slider|Separator|ScrollBar)",
+  "SpinBox",
+  "CanvasItem",
+  "CanvasLayer",
+  "Node2D",
+  "ImageTexture",
+  "\\w+Mesh",
+  "SurfaceTool",
+];
+const screenClass = new RegExp(`\\b(?:${SCREEN_CLASSES.join("|")})\\b`, "g");
+
+export function lintL23(files, dir = "core") {
+  const mine = files.filter((file) => srcRelPattern.test(file.path) && srcDir(file.path) === dir);
+  if (mine.length === 0)
+    return [
+      finding(
+        "L23",
+        `sketches/core-loop/src/${dir}`,
+        1,
+        `read no scripts under src/${dir}, so L23 checked nothing; run the lint from a full checkout`,
+      ),
+    ];
+  const findings = [];
+  for (const file of mine) {
+    let tripleQuote = null;
+    for (const line of codeLines(file.text)) {
+      const scanned = scanGdLine(line.raw, tripleQuote);
+      tripleQuote = scanned.tripleQuote;
+      const named = [...new Set(scanned.code.match(screenClass) ?? [])];
+      if (named.length > 0)
+        findings.push(
+          finding(
+            "L23",
+            file.path,
+            line.number,
+            `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
+          ),
+        );
+    }
+  }
+  return findings;
+}
+
 export function lintL17(file, text) {
   const findings = [];
   const lines = text.split("\n");
@@ -2005,7 +2068,7 @@ export function lintSketch(sketch) {
   }
   const graph = buildScriptGraph(srcFiles);
   findings.push(...lintL16(srcFiles, graph));
-  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph));
+  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles));
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
     const words = lintWords({

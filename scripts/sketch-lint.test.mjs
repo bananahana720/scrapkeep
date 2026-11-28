@@ -43,6 +43,7 @@ import {
   lintL18,
   lintL19,
   lintL20,
+  lintL23,
   lintPreloadedTestSupport,
   lintSketch,
   lintTrackedUids,
@@ -739,6 +740,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L20: [],
     L21: [],
     L22: [],
+    L23: [],
   });
 });
 
@@ -1854,6 +1856,111 @@ test("L20 passes the checked-out tree against its list, which the write command 
       (item) => `${item.rule} ${item.key}`,
     ),
     [`L20 ${dropped}`],
+  );
+});
+
+const l23Core = "sketches/core-loop/src/core";
+
+test("L23 fails a script under src/core that names a screen or drawing class as a type, a constructor, a base class, a static call or a type test", () => {
+  const forms = {
+    "constructor.gd": "var theme := Theme.new()",
+    "type.gd": "var box: StyleBoxFlat",
+    "base.gd": "extends Control",
+    "static.gd": "var tex := ImageTexture.create_from_image(img)",
+    "test.gd": "func pick(node: Node) -> bool:\n\treturn node is Label",
+    "returns.gd": "static func ring() -> TorusMesh:\n\treturn null",
+    "typed_array.gd": "var rows: Array[VBoxContainer] = []",
+    "cast.gd": "var layer = node as CanvasLayer",
+    "builder.gd": "var tool := SurfaceTool.new()",
+  };
+  const files = Object.entries(forms).map(([name, text]) => ({
+    path: `${l23Core}/${name}`,
+    text: `extends RefCounted\n${text}\n`,
+  }));
+  files[2].text = `${forms["base.gd"]}\n`;
+  assert.deepEqual(
+    lintL23(files).map((item) => `${item.path.slice(l23Core.length + 1)}:${item.line}`),
+    [
+      "constructor.gd:2",
+      "type.gd:2",
+      "base.gd:1",
+      "static.gd:2",
+      "test.gd:3",
+      "returns.gd:2",
+      "typed_array.gd:2",
+      "cast.gd:2",
+      "builder.gd:2",
+    ],
+  );
+  const [first] = lintL23(files);
+  assert.equal(first.rule, "L23");
+  assert.equal(
+    first.message,
+    "names Theme, which only screen or drawing code needs; src/core holds the facts and the state every part of the game shares (adr/TADR-014-source-layer-order.md).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file",
+  );
+});
+
+test("L23 passes a colour constant, a plain data table, class names in strings and comments, the classes it leaves out, and scripts outside src/core", () => {
+  const files = [
+    {
+      path: `${l23Core}/palette.gd`,
+      text: 'extends RefCounted\nconst AMBER := Color(1.0, 0.72, 0.2)\nconst TINTS := {"panel": Color.WHITE}\n',
+    },
+    {
+      path: `${l23Core}/table.gd`,
+      text: 'extends RefCounted\nconst ROWS := [{"id": "label", "name": "Label", "size": Vector2(4, 2)}]\nvar _label := ""\nvar _panel_count := 0\n',
+    },
+    {
+      path: `${l23Core}/quoted.gd`,
+      text: 'extends RefCounted\n# builds a Theme and a Label\nconst NOTE := """\nA Control and a Panel\n"""\nvar kind := "CanvasLayer"\nfunc f(n: Node) -> Array:\n\treturn n.find_children("*", "Label")\n',
+    },
+    {
+      path: `${l23Core}/facts.gd`,
+      text: "extends RefCounted\nvar pad: InputEventJoypadButton\nvar mouse: InputEventMouseButton\nfunc ok(r) -> bool:\n\treturn r is MeshInstance3D or r is StandardMaterial3D or r is Texture2D or r is Image\n",
+    },
+    {
+      path: "sketches/core-loop/src/ui/hud.gd",
+      text: "extends Control\nvar label := Label.new()\n",
+    },
+  ];
+  assert.deepEqual(lintL23(files), []);
+});
+
+test("L23 fails when it reads no script under src/core", () => {
+  for (const files of [
+    [],
+    [{ path: "sketches/core-loop/src/ui/hud.gd", text: "extends Control\n" }],
+  ])
+    assert.deepEqual(
+      lintL23(files).map((item) => formatFinding(item)),
+      [
+        "L23 sketches/core-loop/src/core:1 read no scripts under src/core, so L23 checked nothing; run the lint from a full checkout",
+      ],
+    );
+});
+
+test("L23 passes the checked-out tree against its list, which holds the three core scripts that build or read screen and drawing objects", () => {
+  const baseline = JSON.parse(
+    readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
+  );
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L23");
+  assert.deepEqual(baselineFrom(raw).L23, [
+    `${l23Core}/beacon.gd`,
+    `${l23Core}/flow.gd`,
+    `${l23Core}/word_budget.gd`,
+  ]);
+  assert.deepEqual(baseline.L23, baselineFrom(raw).L23);
+  assert.deepEqual(
+    applyBaseline(raw, { L23: baseline.L23 }, () => true),
+    [],
+  );
+  assert.deepEqual(
+    applyBaseline(
+      [...raw, { ...raw[0], path: `${l23Core}/palette.gd` }],
+      { L23: baseline.L23 },
+      () => true,
+    ).map((item) => `${item.rule} ${item.path}`),
+    [`L23 ${l23Core}/palette.gd`],
   );
 });
 
