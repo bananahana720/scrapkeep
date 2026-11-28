@@ -106,7 +106,7 @@ func _build_wreck() -> void:
 
 func set_state(value: int) -> void:
 	state = value
-	collision_layer = Augments.STAKE_MASK if value == WeakPoints.OPEN else 0
+	collision_layer = Augments.STAKE_MASK if value == WeakPoints.OPEN else PhysicsLayers.NONE
 	if _cover == null:
 		return
 	_cover.visible = value == WeakPoints.SHUT

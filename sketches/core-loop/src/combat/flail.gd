@@ -7,6 +7,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 const HANG := 5.0
 const YANK_SPEED := 16.0
@@ -20,7 +21,6 @@ const TOUCH := 0.6
 const BASE_DAMAGE := 18.0
 const KNOCK := 14.0
 const MIN_SPEED_SCALE := 0.5
-const BUDGET_GROUP := "attack_budget"
 
 var ctx
 var combat
@@ -88,9 +88,9 @@ func _take(node: Node3D) -> void:
 	_flying = _flying.filter(func(f): return f["body"] != node)
 	_cancel_attack(node)
 	node.set_physics_process(false)
-	_budgeted = node.is_in_group(BUDGET_GROUP)
+	_budgeted = node.is_in_group(AttackBudget.ATTACKING)
 	if _budgeted:
-		node.remove_from_group(BUDGET_GROUP)
+		node.remove_from_group(AttackBudget.ATTACKING)
 	if node is CollisionObject3D:
 		_layer = node.collision_layer
 		node.collision_layer = PhysicsLayers.NONE
@@ -170,7 +170,7 @@ func _let_go(player) -> void:
 	if node is CollisionObject3D:
 		node.collision_layer = _layer
 	if _budgeted:
-		node.add_to_group(BUDGET_GROUP)
+		node.add_to_group(AttackBudget.ATTACKING)
 	var v: Vector3 = player.state.velocity
 	if node.has_method("knock") and v.length() > 0.5:
 		var w = node.get("weight")

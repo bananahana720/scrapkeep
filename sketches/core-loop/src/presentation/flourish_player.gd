@@ -18,7 +18,6 @@ const SEEN_SHARE := 0.6
 const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
-const AVOID_GROUP := "flourish_avoid"
 const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
@@ -522,7 +521,7 @@ func _inset(piece: Dictionary) -> Control:
 	var screen := _screen()
 	var inset := Inset.new()
 	inset.name = "FlourishInset"
-	inset.add_to_group(AVOID_GROUP)
+	inset.add_to_group(Groups.FLOURISH_AVOID)
 	_overlay.add_child(inset)
 	inset.frame(subject, rests, toward.global_position if toward != null else rests + Vector3.BACK,
 		INSET_VIEW.size * screen, maxi(3, int(6 * _scale())))
@@ -568,7 +567,7 @@ func _avoid_rects() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
-	for node in get_tree().get_nodes_in_group(AVOID_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.FLOURISH_AVOID):
 		if node is Control and node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out

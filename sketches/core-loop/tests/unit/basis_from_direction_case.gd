@@ -82,4 +82,5 @@ func run(t) -> void:
 	var pickers := SourceScan.matching(t, ["res://src"], REFERENCE_PICK).map(
 		func(p: String) -> String: return p.trim_prefix("res://src/"))
 	pickers.sort()
-	t.eq("only MathUtil and the two quarter-turn builds pick a reference axis for a basis", pickers, REFERENCE_PICK_OWNERS)
+	t.eq("only MathUtil and the two quarter-turn builds write \"Vector3.RIGHT if absf(<dir>.dot(Vector3.RIGHT)) < 0.9\"",
+		pickers, REFERENCE_PICK_OWNERS)

@@ -13,12 +13,14 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const GROUP_CALLS := "(?:add_to_group|is_in_group|get_nodes_in_group|get_first_node_in_group|get_node_count_in_group|remove_from_group|call_group|notify_group|set_group|has_group)"
 const GROUP_FLAG_CALLS := "(?:call_group_flags|notify_group_flags|set_group_flags)"
 const RAW_GROUP_CALL := "(?m)^[^#\\n]*(?:" + GROUP_CALLS + "\\(\\s*&?\"|" + GROUP_FLAG_CALLS + "\\(\\s*[^,()\\n]+,\\s*&?\")"
-const GROUP_CONSTANT := SourceScan.DECLARATION + "const\\s+(\\w*GROUP)\\s*:=\\s*&?\"([^\"]+)\""
+const ASSIGN := "\\s*(?::[^=\\n]*)?:?=\\s*"
+const GROUP_CONSTANT := SourceScan.DECLARATION + "const\\s+(\\w*GROUP)" + ASSIGN + "&?\"([^\"]+)\""
 const RAW_COLLISION_VALUE := "(?m)^[^#\\n]*(?:collision_(?:layer|mask)\\s*(?:[|&^]?=|==|!=|&|\\|)\\s*\\(?\\s*\\d" \
+	+ "|(?:collision_(?:layer|mask)" + ASSIGN + "|\\b[A-Z_]*_MASK\\b)[^#\\n]*\\belse\\s+\\(?\\s*\\d+(?![\\d.])" \
 	+ "|[gs]et_collision_(?:layer|mask)_value\\(\\s*\\d)"
 const RAW_RAY_MASK := "PhysicsRayQueryParameters3D\\.create\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*,\\s*\\d+\\s*\\)"
 const RAW_LAYER_CONSTANT := SourceScan.DECLARATION \
-	+ "const\\s+\\w*(?:_MASK|LAYER_BIT|BODY_BIT|WORLD_LAYER|BALL_LAYER|ENEMY_LAYER|STAKE_LAYER|CAMERA_LAYER)\\s*:=\\s*[\\d(]"
+	+ "const\\s+\\w*(?:_MASK|LAYER_BIT|BODY_BIT|WORLD_LAYER|BALL_LAYER|ENEMY_LAYER|STAKE_LAYER|CAMERA_LAYER)" + ASSIGN + "[\\d(]"
 const SHARED_WORDS := ["enemy", "telegraph", "threat"]
 
 
@@ -52,6 +54,7 @@ func run(t) -> void:
 	t.eq("Groups.SLUICE_VALVE_BITE", Groups.SLUICE_VALVE_BITE, "sluice_valve_bite")
 	t.eq("Groups.WORD_KEEP_CLEAR", Groups.WORD_KEEP_CLEAR, "word_keep_clear")
 	t.eq("Groups.SPEECH_KEEP_CLEAR", Groups.SPEECH_KEEP_CLEAR, "speech_keep_clear")
+	t.eq("Groups.FLOURISH_AVOID", Groups.FLOURISH_AVOID, "flourish_avoid")
 	t.eq("Enemy.GROUP aliases Groups.ENEMY", Enemy.GROUP, Groups.ENEMY)
 	t.eq("Threat.GROUP aliases Groups.THREAT", Threat.GROUP, Groups.THREAT)
 	t.near("Tuning.GRAVITY", Tuning.GRAVITY, 26.0)
@@ -82,22 +85,25 @@ func _gravity(t) -> void:
 	t.near("Tuning.ENGINE_GRAVITY is the engine's default gravity", Tuning.ENGINE_GRAVITY,
 		float(ProjectSettings.get_setting("physics/3d/default_gravity", -1.0)))
 
-	var owner := SourceScan.DECLARATION + "const\\s+GRAVITY\\s*:="
-	t.eq("fixture control: a GRAVITY constant is found, static or not",
-		SourceScan.search(t, "const GRAVITY := 26.0\n\tstatic const GRAVITY := 9.8\nconst TAG_GRAVITY := 22.0\n", owner).size(), 2)
+	var owner := SourceScan.DECLARATION + "const\\s+GRAVITY\\b"
+	t.eq("fixture control: a GRAVITY constant is found, static, typed or plain",
+		SourceScan.search(t, "const GRAVITY := 26.0\n\tstatic const GRAVITY := 9.8\nconst TAG_GRAVITY := 22.0\n"
+			+ "const GRAVITY: float = 1.0\nconst GRAVITY = 1.0\n", owner).size(), 4)
 	t.eq("only tuning.gd owns GRAVITY, and enemy.gd aliases it",
 		SourceScan.matching(t, ["res://src"], owner), ["res://src/combat/enemy.gd", "res://src/movement/tuning.gd"])
 
-	var world := SourceScan.DECLARATION + "const\\s+\\w*GRAVITY\\s*:=\\s*26\\.0\\b|(?m)^[^#\\n]*\\bgravity\\s*:?=\\s*26\\.0\\b"
-	t.eq("fixture control: the world's gravity written as 26.0 is found",
-		SourceScan.search(t, "const FLY_GRAVITY := 26.0\nvar gravity := 26.0\n\tgravity = 26.0\nconst GRAVITY := Tuning.GRAVITY\n", world).size(), 3)
+	var world := SourceScan.DECLARATION + "const\\s+\\w*GRAVITY" + ASSIGN + "26\\.0\\b|(?m)^[^#\\n]*\\bgravity" + ASSIGN + "26\\.0\\b"
+	t.eq("fixture control: the world's gravity written as 26.0 is found, typed or not",
+		SourceScan.search(t, "const FLY_GRAVITY := 26.0\nvar gravity := 26.0\n\tgravity = 26.0\nconst GRAVITY := Tuning.GRAVITY\n"
+			+ "const ARC_GRAVITY: float = 26.0\nvar gravity: float = 26.0\n", world).size(), 5)
 	t.eq("only tuning.gd writes the world's gravity as a number",
 		SourceScan.matching(t, ["res://src"], world), ["res://src/movement/tuning.gd"])
 
-	var engine := SourceScan.DECLARATION + "const\\s+(\\w*GRAVITY)\\s*:=\\s*9\\.8\\b"
-	t.eq("fixture control: a 9.8 gravity constant is captured",
-		SourceScan.search(t, "const SWAY_GRAVITY := 9.8\nconst GRAVITY := 9.81\n", engine).map(func(hit: RegExMatch) -> String: return hit.get_string(1)),
-		["SWAY_GRAVITY"])
+	var engine := SourceScan.DECLARATION + "const\\s+(\\w*GRAVITY)" + ASSIGN + "9\\.8\\b"
+	t.eq("fixture control: a 9.8 gravity constant is captured, typed or not",
+		SourceScan.search(t, "const SWAY_GRAVITY := 9.8\nconst GRAVITY := 9.81\nconst DROP_GRAVITY: float = 9.8\n", engine).map(
+			func(hit: RegExMatch) -> String: return hit.get_string(1)),
+		["SWAY_GRAVITY", "DROP_GRAVITY"])
 	var named := {}
 	var rows := SourceScan.captures(t, ["res://src"], engine)
 	for path in rows:
@@ -129,32 +135,36 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.matching(t, ["res://src"], "get_nodes_in_group\\(Groups\\.ENEMY\\)").size() >= 20)
 
 	var values: Array = (Groups as Script).get_script_constant_map().values()
-	t.eq("Groups holds ten group names", values.size(), 10)
+	t.eq("Groups holds eleven group names", values.size(), 11)
 	for value in values:
 		if String(value) in SHARED_WORDS:
 			continue
 		t.eq("only groups.gd writes the group name \"%s\"" % value,
 			SourceScan.matching(t, ["res://src"], "&?\"" + String(value) + "\""), ["res://src/core/groups.gd"])
 
-	var own := "const WIDGET_GROUP := \"widget\"\n\tstatic const SPARE_GROUP := &\"spare\"\nconst PLAIN := \"plain\"\n"
-	t.eq("fixture control: a file's own group constant is captured, static or not",
-		SourceScan.search(t, own, GROUP_CONSTANT).map(func(hit: RegExMatch) -> String: return hit.get_string(2)), ["widget", "spare"])
+	var own := "const WIDGET_GROUP := \"widget\"\n\tstatic const SPARE_GROUP := &\"spare\"\nconst PLAIN := \"plain\"\n" \
+		+ "const TYPED_GROUP: StringName = &\"typed\"\n"
+	t.eq("fixture control: a file's own *GROUP constant is captured, static, typed or not",
+		SourceScan.search(t, own, GROUP_CONSTANT).map(func(hit: RegExMatch) -> String: return hit.get_string(2)), ["widget", "spare", "typed"])
 	var declared := SourceScan.captures(t, ["res://src"], GROUP_CONSTANT)
 	var seen := {}
 	for path in declared:
 		for row in declared[path]:
 			seen[row[2]] = seen.get(row[2], []) + [path]
-	t.check("scan control: src scripts declare their own group constants", seen.size() >= 20, "%d" % seen.size())
+	t.check("scan control: src scripts declare their own *GROUP constants", seen.size() >= 20, "%d" % seen.size())
 	var twice := seen.keys().filter(func(v: String) -> bool: return seen[v].size() > 1 or v in values)
-	t.eq("no group name is a constant in two scripts or in a script and Groups", twice, [])
+	t.eq("no *GROUP constant's name is a *GROUP constant in another script or a Groups value", twice, [])
 
 	var raw_layers := "\tbody.collision_layer = 1\n\tbody.collision_mask = 0\n\tquery.collision_mask = 1 | 4\n" \
 		+ "\tif ram.collision_layer == 0:\n\tset_collision_layer_value(3, true)\n\tprobe.set_collision_mask_value(1, true)\n" \
-		+ "\tif body.get_collision_layer_value(2):\n"
-	t.eq("fixture control: each raw collision number is found",
-		SourceScan.search(t, raw_layers, RAW_COLLISION_VALUE).size(), 7)
+		+ "\tif body.get_collision_layer_value(2):\n\tcollision_layer = Augments.STAKE_MASK if open else 0\n" \
+		+ "\tvar mask := WORLD_MASK | (ENEMY_MASK if vault else 0)\n"
+	t.eq("fixture control: each raw collision number is found, after else too",
+		SourceScan.search(t, raw_layers, RAW_COLLISION_VALUE).size(), 9)
 	var named_layers := "\tbody.collision_layer = PhysicsLayers.WORLD_MASK\n\tset_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)\n" \
-		+ "\tif (body.collision_layer & layer_mask) == 0:\n# body.collision_mask = 0\n"
+		+ "\tif (body.collision_layer & layer_mask) == 0:\n# body.collision_mask = 0\n" \
+		+ "\tcollision_layer = Augments.STAKE_MASK if open else PhysicsLayers.NONE\n\tvar gap := 1.0 if wide else 0.0\n" \
+		+ "\tvar mask: int = mark.get(\"mask\", 0) if fresh else 0\n\tgain = DROP_GAIN * MODE_MASK[mode] if drop else 0.0\n"
 	t.eq("fixture control: named collision values and a comment are not raw",
 		SourceScan.search(t, named_layers, RAW_COLLISION_VALUE).size(), 0)
 	t.eq("no script under src writes a collision layer or mask as a number",
@@ -167,8 +177,9 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.matching(t, ["res://src"], RAW_RAY_MASK), [])
 
 	var layer_consts := "const WORLD_LAYER := 1\n\tconst PAD_BODY_MASK := 7\nstatic const CAMERA_BODY_BIT := 8\n" \
-		+ "const WORLD_MASK := 1 << (WORLD_LAYER - 1)\nconst COVER_MASK := PhysicsLayers.WORLD_MASK\nconst CARD_LAYER := 40\n"
-	t.eq("fixture control: a physics layer constant written as a number is found",
-		SourceScan.search(t, layer_consts, RAW_LAYER_CONSTANT).size(), 4)
+		+ "const WORLD_MASK := 1 << (WORLD_LAYER - 1)\nconst COVER_MASK := PhysicsLayers.WORLD_MASK\nconst CARD_LAYER := 40\n" \
+		+ "const PROBE_MASK: int = 4\n"
+	t.eq("fixture control: a physics layer constant written as a number is found, typed or not",
+		SourceScan.search(t, layer_consts, RAW_LAYER_CONSTANT).size(), 5)
 	t.eq("only physics_layers.gd writes a physics layer or mask constant as a number",
 		SourceScan.matching(t, ["res://src"], RAW_LAYER_CONSTANT), ["res://src/core/physics_layers.gd"])

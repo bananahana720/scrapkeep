@@ -167,7 +167,7 @@ static func face_key(point: Vector3, normal: Vector3) -> String:
 static func _vault(kit, state, tuning, aim: Basis, body_state) -> void:
 	if not kit.on(VAULT) or state.grounded or kit.hooked:
 		return
-	var mask := WORLD_MASK | (ENEMY_MASK if kit.knob("vault_enemies") else 0)
+	var mask := WORLD_MASK | (ENEMY_MASK if kit.knob("vault_enemies") else PhysicsLayers.NONE)
 	var face := _steepest_face(body_state, mask)
 	if face.is_empty():
 		return
