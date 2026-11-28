@@ -1164,6 +1164,75 @@ test("L21 fails a static var that only looks reset, for each of the five forms L
   assert.deepEqual(found("static var flag := 3\n", direct), [`L21 ${key("flag")} 1`]);
 });
 
+test("L14 and L21 list no static lock beside a listed dictionary, and report a reset that replaces the lock", () => {
+  const file = "sketches/core-loop/src/core/planted.gd";
+  const rel = "src/core/planted.gd";
+  const preload = 'const Planted := preload("res://src/core/planted.gd")\n';
+  const registered = parseBatchDriver(
+    `${preload}func _reset() -> void:\n\tPlanted.reset_for_tests()\n`,
+  );
+  const unregistered = parseBatchDriver("extends RefCounted\n");
+  const found = (text, driver) =>
+    lintL14(file, rel, text, driver).map((item) => `${item.rule} ${item.key} ${item.line}`);
+  const key = (name) => `${file}:${name}`;
+  const locks = [
+    "static var _cache := {}",
+    "static var _lock := Mutex.new()",
+    "static var _gate: Semaphore = Semaphore.new()",
+    '@warning_ignore("unused") static var _rw := RWLock.new()',
+  ].join("\n");
+
+  assert.deepEqual(found(`${locks}\n`, unregistered), [`L14 ${key("_cache")} 1`]);
+  const resetOutside = `${locks}\nstatic func reset_for_tests() -> void:\n\tpass\n`;
+  assert.deepEqual(found(resetOutside, registered), [`L14 ${key("_cache")} 1`]);
+  const resetNamed = resetOutside.replace("\tpass", "\tif _cache:\n\t\t_cache.erase(1)");
+  assert.deepEqual(found(resetNamed, registered), [`L21 ${key("_cache")} 1`]);
+  const underLock = `${locks}\nstatic func reset_for_tests() -> void:\n\t_lock.lock()\n\t_cache.clear()\n\t_lock.unlock()\n`;
+  assert.deepEqual(found(underLock, registered), []);
+  assert.deepEqual(found(underLock, unregistered), [`L14 ${key("_cache")} 1`]);
+
+  const replaced = underLock.replace(
+    "\t_lock.unlock()\n",
+    "\t_lock.unlock()\n\t_lock = Mutex.new()\n",
+  );
+  const out = lintL14(file, rel, replaced, registered);
+  assert.deepEqual(
+    out.map((item) => `${item.rule} ${item.key} ${item.line}`),
+    [`L14 ${key("_lock")} 2`],
+  );
+  assert.match(
+    out[0].message,
+    /static lock _lock is replaced in a reset: keep the one lock, and in the reset take it, clear what it guards and release it/,
+  );
+  assert.deepEqual(found(replaced, unregistered), [
+    `L14 ${key("_cache")} 1`,
+    `L14 ${key("_lock")} 2`,
+  ]);
+  const byDriver = parseBatchDriver(
+    `${preload}func _reset() -> void:\n\tPlanted.reset_for_tests()\n\tPlanted._gate = Semaphore.new()\n`,
+  );
+  assert.deepEqual(found(underLock, byDriver), [`L14 ${key("_gate")} 3`]);
+  const throughHelper = underLock.replace(
+    "\t_lock.unlock()\n",
+    "\t_lock.unlock()\n\t_fresh()\nstatic func _fresh() -> void:\n\t_rw = RWLock.new()\n",
+  );
+  assert.deepEqual(found(throughHelper, registered), [`L14 ${key("_rw")} 4`]);
+  assert.deepEqual(
+    found(
+      underLock.replace("\t_cache.clear()", "\tif _lock == null:\n\t\tpass\n\t_cache.clear()"),
+      registered,
+    ),
+    [],
+  );
+
+  const untyped = "static var _lock: Mutex\nstatic func reset_for_tests() -> void:\n\tpass\n";
+  assert.deepEqual(found(untyped, registered), [`L14 ${key("_lock")} 1`]);
+  assert.deepEqual(found(untyped.replace("\tpass", "\t_lock = null"), registered), []);
+  assert.deepEqual(found("static var _lock := make_lock()\n", unregistered), [
+    `L14 ${key("_lock")} 1`,
+  ]);
+});
+
 test("L21 fails when the batch driver holds no _reset() it can read", () => {
   const support = [
     {

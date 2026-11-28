@@ -59,8 +59,6 @@ static func reset_for_tests() -> void:
 	_cache_lock.unlock()
 	_lock.lock()
 	_lock.unlock()
-	_lock = Mutex.new()
-	_cache_lock = Mutex.new()
 
 
 static func has_recipe(id: String) -> bool:

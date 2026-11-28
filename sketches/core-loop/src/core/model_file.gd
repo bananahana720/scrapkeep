@@ -10,7 +10,6 @@ static var _lock := Mutex.new()
 
 
 static func reset_for_tests() -> void:
-	_lock = Mutex.new()
 	_held.clear()
 	_warned.clear()
 
