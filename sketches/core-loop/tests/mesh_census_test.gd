@@ -21,6 +21,10 @@ const TOLERANCE := {
 	Mesh.ARRAY_TEX_UV2: 0.0001,
 }
 const VISTA := "res://src/presentation/craft/vista_megastructures.gd"
+const MODELS := "res://assets/models"
+const MODELS_LEFT_OUT: Array[String] = ["res://assets/models/park/props"]
+const MIN_MODEL_FILES := 1000
+const MODEL_KEY := "model:"
 const BUILDERS: Array[String] = [
 	"res://src/presentation/craft/camp_craft_meshes.gd",
 	"res://src/presentation/craft/enemy_boss_craft.gd",
@@ -73,6 +77,10 @@ func _initialize() -> void:
 	var before_vista := got.size()
 	_census_vista(got, meshes)
 	_t.check("census builds meshes from " + VISTA.get_file(), got.size() > before_vista, "%d meshes" % (got.size() - before_vista))
+	_check_model_walk_fails_closed()
+	var before_models := got.size()
+	_census_models(got, meshes)
+	_t.check("census reads meshes from the model files under " + MODELS, got.size() > before_models, "%d meshes" % (got.size() - before_models))
 	_t.check("census builds at least %d meshes" % MIN_MESHES, got.size() >= MIN_MESHES, "%d meshes" % got.size())
 	if OS.get_environment("PIN_RECORD") == "1":
 		_record(got)
@@ -475,6 +483,64 @@ func _arg_sets(path: String, method: Dictionary) -> Array:
 				grown.append(prefix + [v])
 		sets = grown
 	return sets + SHIPPED_ARGS.get("%s:%s" % [file, name], [])
+
+
+func _check_model_walk_fails_closed() -> void:
+	var errors: Array[String] = []
+	_t.eq("a model folder that does not open lists no file", model_files("res://assets/no_such_models", [], errors), [] as Array[String])
+	_t.check("a model folder that does not open is an error", errors.size() == 1 and errors[0].contains("no_such_models"), str(errors))
+	errors.clear()
+	var none := model_files("res://tests/fixtures/pins", [], errors)
+	_t.check("a folder with no model file lists none and is an error", none.is_empty() and errors.size() == 1, str(errors))
+	errors.clear()
+	_t.eq("a folder left out lists none of its files", model_files(MODELS_LEFT_OUT[0], MODELS_LEFT_OUT, errors), [] as Array[String])
+	_t.check("a folder left out whole is an error", errors.size() == 1, str(errors))
+
+
+static func model_files(root: String, left_out: Array[String], errors: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	_walk_models(root, left_out, out, errors)
+	if errors.is_empty() and out.is_empty():
+		errors.append("no model file under " + root)
+	out.sort()
+	return out
+
+
+static func _walk_models(folder: String, left_out: Array[String], out: Array[String], errors: Array[String]) -> void:
+	if folder in left_out:
+		return
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		errors.append("%s does not open: error %d" % [folder, DirAccess.get_open_error()])
+		return
+	for name in dir.get_files():
+		if name.ends_with(".glb"):
+			out.append(folder.path_join(name))
+	for name in dir.get_directories():
+		if not name.begins_with("."):
+			_walk_models(folder.path_join(name), left_out, out, errors)
+
+
+func _census_models(got: Dictionary, meshes: Dictionary) -> void:
+	var errors: Array[String] = []
+	var files := model_files(MODELS, MODELS_LEFT_OUT, errors)
+	_t.check("census lists the model files under " + MODELS, errors.is_empty(), ", ".join(errors))
+	_t.check("census lists at least %d model files" % MIN_MODEL_FILES, files.size() >= MIN_MODEL_FILES, "%d files" % files.size())
+	var unread: Array[String] = []
+	for path in files:
+		var packed := load(path) as PackedScene
+		var scene := packed.instantiate() if packed != null else null
+		if scene == null:
+			unread.append(path)
+			continue
+		for node in scene.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh is ArrayMesh:
+				var key := "%s%s:%s" % [MODEL_KEY, path.trim_prefix(MODELS + "/"), scene.get_path_to(mi)]
+				got[key] = surface_records(mi.mesh)
+				meshes[key] = mi.mesh
+		scene.free()
+	_t.eq("census reads every model file it lists", unread, [] as Array[String])
 
 
 func _census_vista(got: Dictionary, meshes: Dictionary) -> void:
