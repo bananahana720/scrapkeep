@@ -558,7 +558,7 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 	return true
 
 
-func shove_planar(dv: Vector3, interrupts := true, kind := "shove") -> bool:
+func shove_now(dv: Vector3, interrupts := true, kind := "shove") -> bool:
 	if not dv.is_finite() or dv == Vector3.ZERO:
 		return false
 	if not crowd_control(kind, Vector3.ZERO, interrupts):

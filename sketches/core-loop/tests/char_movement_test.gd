@@ -9,6 +9,7 @@ const Contact := preload("res://src/movement/contact.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Game := preload("res://src/game.gd")
 
 # The class movement kits on the real rigid ball in a small fixture world: two facing
 # walls, a heavy post and open floor. Sable's vault kick exit speed, cap and per-face
@@ -20,6 +21,8 @@ const WALL_B := -10.0
 const POST := Vector3(40.0, 1.0, 0.0)
 const OPEN := Vector3(90.0, 1.0, 0.0)
 const TOLERANCE := 0.05
+const SHOVE := Vector3(6.0, 0.0, 0.0)
+const SHOVE_AT := OPEN + Vector3(0.0, 40.0, -60.0)
 
 
 # An enemy stand-in heavy enough to bounce the ball: it only has to weigh something and
@@ -48,6 +51,8 @@ var _index := 0
 var _ticks := 0
 var _facts := {"vault_kicked": [], "enemy_rebounded": [], "sprint_started": [], "cc_ignored": [], "blink_used": []}
 var _record := {}
+var _shoves := {}
+var _between_frames := Callable()
 
 
 func _initialize() -> void:
@@ -90,6 +95,11 @@ func _initialize() -> void:
 		[_noop, 3, _check_sprint],
 		[_blink_start, 3, _check_blink],
 		[_grapple_start, 3, _check_grapple],
+		[_shove_start.bind(Game.HIT_STOP_SCALE), 6, _queue_shove.bind("hit_stop")],
+		[_noop, 3, _shove_end.bind("hit_stop")],
+		[_shove_start.bind(1.0), 6, _queue_shove.bind("normal")],
+		[_noop, 3, _shove_end.bind("normal")],
+		[_noop, 1, _check_shove],
 	]
 
 
@@ -123,6 +133,14 @@ func _physics_process(_delta: float) -> bool:
 		(step[2] as Callable).call()
 		_index += 1
 		_ticks = 0
+	return false
+
+
+func _process(_delta: float) -> bool:
+	if _between_frames.is_valid():
+		var pending := _between_frames
+		_between_frames = Callable()
+		pending.call()
 	return false
 
 
@@ -294,3 +312,42 @@ func _check_grapple() -> void:
 	var hooked: bool = _player.kit.hooked
 	_source.press = {"harpoon_released": true}
 	_report("grapple on RMB", hooked, "Sable's RMB hooks the aimed wall through the harpoon intent (RMB is harpoon_pressed)")
+
+
+func _shove_start(scale: float) -> void:
+	_fit("pylon_engineer")
+	_source.press = {}
+	_source.hold = {}
+	_player.reset_to(SHOVE_AT, Vector3.ZERO)
+	_player.body().global_position = SHOVE_AT
+	Engine.time_scale = scale
+
+
+func _queue_shove(label: String) -> void:
+	_between_frames = _shove_now.bind(label)
+
+
+func _shove_now(label: String) -> void:
+	var before: Vector3 = _player.state.velocity
+	var delta: float = _player.get_physics_process_delta_time()
+	var landed: bool = _player.shove_now(SHOVE, false)
+	Engine.time_scale = 1.0
+	_shoves[label] = {"before": before, "delta": delta, "landed": landed}
+
+
+func _shove_end(label: String) -> void:
+	var shove: Dictionary = _shoves.get(label, {})
+	shove["dv"] = _player.state.velocity.x - (shove.get("before", Vector3.INF) as Vector3).x
+
+
+func _check_shove() -> void:
+	var hit: Dictionary = _shoves.get("hit_stop", {})
+	var normal: Dictionary = _shoves.get("normal", {})
+	var tick := 1.0 / float(Engine.physics_ticks_per_second)
+	var hit_dv: float = hit.get("dv", NAN)
+	var normal_dv: float = normal.get("dv", NAN)
+	_report("shove through hit-stop", hit.get("landed", false) and normal.get("landed", false)
+			and is_equal_approx(float(hit.get("delta", 0.0)), tick * Game.HIT_STOP_SCALE) and is_equal_approx(float(normal.get("delta", 0.0)), tick)
+			and absf(hit_dv - normal_dv) <= 0.01 and absf(normal_dv - SHOVE.x) <= SHOVE.x * TOLERANCE,
+		"a %.0f m/s shove made on a %.5f s hit-stop tick and released into normal time changes velocity by %.3f m/s; the same shove on a %.5f s tick changes it by %.3f"
+			% [SHOVE.x, float(hit.get("delta", 0.0)), hit_dv, float(normal.get("delta", 0.0)), normal_dv])

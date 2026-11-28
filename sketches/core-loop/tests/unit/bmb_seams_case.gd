@@ -178,8 +178,8 @@ func _check_closed_reach_ins(t) -> void:
 	t.check("RigidBall exposes probe", rigid.has_method("probe"))
 	rigid.free()
 	var player := PlayerBall.new()
-	t.check("PlayerBall exposes refit, shove_planar, body_planar_speed, speed_bank_move",
-		player.has_method("refit") and player.has_method("shove_planar")
+	t.check("PlayerBall exposes refit, shove_now, body_planar_speed, speed_bank_move",
+		player.has_method("refit") and player.has_method("shove_now")
 		and player.has_method("body_planar_speed") and player.has_method("speed_bank_move"))
 	t.check("PlayerBall deletes _refit alias", not player.has_method("_refit"))
 	t.check("PlayerBall deletes emit_kit_fact", not player.has_method("emit_kit_fact"))
@@ -217,7 +217,7 @@ func _check_preload_and_seams_hygiene(t) -> void:
 	if boss_src.is_empty():
 		return
 	t.check("boss omits reward_gates.gd preload", not boss_src.contains("reward_gates.gd"))
-	t.check("boss calls shove_planar unconditionally", boss_src.contains("\tctx.player.shove_planar("))
+	t.check("boss calls shove_now unconditionally", boss_src.contains("\tctx.player.shove_now("))
 	var mind_dress_src := SourceScan.text(t, "res://src/boss/mind_dress.gd")
 	if mind_dress_src.is_empty():
 		return
