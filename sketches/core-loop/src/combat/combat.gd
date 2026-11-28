@@ -146,11 +146,6 @@ var stage_defs = null
 var _patterns := {}
 var _part_map := {}
 var weapon_driver := WeaponDriver.new()
-var _cooldown: float:
-	get:
-		return weapon_driver.cooldown_s()
-	set(value):
-		weapon_driver.set_cooldown_s(value)
 var _overdrive := 0.0
 var _mounted_boost_left := 0.0
 var _last_flight_breaks_props := false
