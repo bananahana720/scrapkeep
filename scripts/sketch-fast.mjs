@@ -57,7 +57,7 @@ import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
 import { git, gitOptional } from "./lib/git.mjs";
-import { isMain } from "./lib/cli.mjs";
+import { flagValue, isMain } from "./lib/cli.mjs";
 
 const binary = resolveGodotBinary();
 
@@ -89,6 +89,9 @@ export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 const SOURCE_READER = "res://tests/support/source_scan.gd";
 const FOLDER_SCAN = /\.(?:sources|matching|captures)\s*\(|&?["'](?:sources|matching|captures)["']/;
+const FOLDER_LISTER = new RegExp(
+  `\\bDirAccess\\s*\\.\\s*(?:open|get_files_at|get_directories_at)\\s*\\(|${FOLDER_SCAN.source}`,
+);
 const SCANNED_SCRIPT = /^(?:src|tools)\/.+\.gd$/;
 export const CANARY_COUNT = 4;
 export const ALWAYS = [
@@ -204,8 +207,6 @@ export function unmatchedTestPatterns(allTests, patterns) {
   return patterns.filter((pattern) => resolveNamedTests(allTests, [pattern]).length === 0);
 }
 
-const VALUE_FLAGS = new Set(["--base", "--budget", "--receipt", "--width", "--pre"]);
-
 export function parseArgs(argv) {
   const options = {
     base: "origin/main",
@@ -225,12 +226,14 @@ export function parseArgs(argv) {
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--base" && argv[i + 1] && !argv[i + 1].startsWith("-")) options.base = argv[++i];
-    else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
+    if (arg === "--base") options.base = flagValue(argv, ++i, "a value, a ref such as origin/main");
+    else if (arg === "--budget")
+      options.budgetS = Number(flagValue(argv, ++i, "a value, seconds such as 900"));
     else if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--receipt" && argv[i + 1] && !argv[i + 1].startsWith("-"))
-      options.receipt = argv[++i];
-    else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
+    else if (arg === "--receipt")
+      options.receipt = flagValue(argv, ++i, "a value, a label such as fast");
+    else if (arg === "--width")
+      options.width = Number(flagValue(argv, ++i, "a value, a lane count such as 4"));
     else if (arg === "--base-check") explicitBaseCheck = true;
     else if (arg === "--no-base-check") explicitBaseCheck = false;
     else if (arg === "--no-batch") options.batch = false;
@@ -265,8 +268,8 @@ export function parseArgs(argv) {
         throw new Error(`--seed must be a finite number; got "${raw}"`);
       }
       options.seed = Math.trunc(Number(raw)) >>> 0;
-    } else if (arg === "--pre" && argv[i + 1]) options.pre.push(argv[++i].replace(/^#/, ""));
-    else if (VALUE_FLAGS.has(arg)) throw new Error(`${arg} requires a value`);
+    } else if (arg === "--pre")
+      options.pre.push(flagValue(argv, ++i, "a value, a PR number such as 1283").replace(/^#/, ""));
     else {
       throw new Error(
         `unknown argument "${arg}"; pass each flag and each value as its own argument, ` +
@@ -321,20 +324,42 @@ export function buildIndex(sketchDir) {
 
 export function indexFromFiles(files) {
   const tests = [...files.keys()].filter(isTopLevelTest).sort();
-  return { files, tests, cache: new Map() };
+  return { files, tests, names: null };
+}
+
+function holders(map, key, file) {
+  if (!map.has(key)) map.set(key, new Set());
+  map.get(key).add(file);
+}
+
+function namesOf(index) {
+  if (index.names) return index.names;
+  const paths = new Map();
+  const quoted = new Map();
+  const tails = new Map();
+  for (const [file, text] of index.files) {
+    for (let at = text.indexOf("res://"); at !== -1; at = text.indexOf("res://", at + 1))
+      for (let end = at + "res://".length; ; end++) {
+        const ch = text[end] ?? "";
+        if (!/[\w.]/.test(ch)) holders(paths, text.slice(at, end), file);
+        if (ch === "" || /[\s"'`()[\]{},;]/.test(ch)) break;
+      }
+    if (!file.endsWith(".gd")) continue;
+    for (const quote of ['"', "'"]) {
+      const pieces = text.split(quote);
+      pieces.slice(0, -1).forEach((piece, at) => {
+        if (at > 0) holders(quoted, piece, file);
+        const slash = piece.lastIndexOf("/");
+        if (slash !== -1) holders(tails, piece.slice(slash + 1), file);
+      });
+    }
+  }
+  index.names = { paths, quoted, tails };
+  return index.names;
 }
 
 export function referrers(index, rel) {
-  if (index.cache.has(rel)) return index.cache.get(rel);
-  const needle = "res://" + rel;
-  const found = [];
-  for (const [file, text] of index.files) {
-    if (file === rel) continue;
-    const at = text.indexOf(needle);
-    if (at >= 0 && !/[\w.]/.test(text[at + needle.length] ?? "")) found.push(file);
-  }
-  index.cache.set(rel, found);
-  return found;
+  return [...(namesOf(index).paths.get(`res://${rel}`) ?? [])].filter((file) => file !== rel);
 }
 
 function stemTests(index, rel) {
@@ -349,29 +374,17 @@ function expand(index, globs) {
 }
 
 function loaders(index, rel) {
+  const { quoted, tails } = namesOf(index);
   const dir = `res://${path.posix.dirname(rel)}`;
   const base = path.posix.basename(rel);
   const top = `res://${rel.split("/")[0]}/`;
-  const quotes = ['"', "'"];
-  const scripts = (keep) =>
-    [...index.files]
-      .filter(([file, text]) => file.endsWith(".gd") && keep(text))
-      .map(([file]) => file);
-  const listing = `lists ${dir}`;
-  if (!index.cache.has(listing))
-    index.cache.set(
-      listing,
-      scripts((text) =>
-        quotes.some((q) => text.includes(q + dir + q) || text.includes(q + dir + "/" + q)),
-      ),
-    );
-  const named = scripts(
-    (text) =>
-      text.includes(base) &&
-      text.includes(top) &&
-      quotes.some((q) => text.includes(q + base + q) || text.includes("/" + base + q)),
+  const listing = [...(quoted.get(dir) ?? []), ...(quoted.get(`${dir}/`) ?? [])].filter((file) =>
+    FOLDER_LISTER.test(index.files.get(file)),
   );
-  const found = new Set([...referrers(index, rel), ...index.cache.get(listing), ...named]);
+  const named = [...(quoted.get(base) ?? []), ...(tails.get(base) ?? [])].filter((file) =>
+    index.files.get(file).includes(top),
+  );
+  const found = new Set([...referrers(index, rel), ...listing, ...named]);
   found.delete(rel);
   return found;
 }
@@ -1931,7 +1944,7 @@ async function main() {
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
       const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
-      await handle(alone, [...(rows.find((row) => row.test === run.test)?.earlier ?? []), batched]);
+      await handle(alone, [batched]);
     }
     if (!batch.killed && !shouldStop()) queue.unshift(...requeuedRows(rows, batch));
   }

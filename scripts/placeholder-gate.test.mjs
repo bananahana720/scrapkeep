@@ -357,9 +357,11 @@ test("scan passes a finished project and fails each kind of placeholder", () => 
     "assets/models/park/land.glb": "",
     "src/ui/icons.gd": 'const IDS := {"cls_a": "x"}\nconst EXTRA := {}\n',
     "assets/icons/cls_a.svg": "<svg/>",
+    "src/core/ability_state.gd": 'const ROWS := {"dash": {"icon": "cls_a"}}\n',
     "src/core/cosmetics.gd":
       'const PENDING_ART := []\n\t"paint_a": {"slot": "paint", "name": "A"},\n',
     "assets/registry.json": JSON.stringify({ assets: [] }),
+    "assets/cosmetics/cua_manifest.json": JSON.stringify({ trails: [] }),
     "src/core/event_kinds.gd": '"E01": {"label": "L", "open": []},',
     "src/core/class_def.gd": '"line_id": "bank_shot",',
     "main.tscn": 'text = "Play"\n',
@@ -404,6 +406,62 @@ test("scan passes a finished project and fails each kind of placeholder", () => 
     ]);
   } finally {
     rmSync(bad, { recursive: true, force: true });
+  }
+  for (const rel of [
+    "src/ui/icons.gd",
+    "src/core/park_defs.gd",
+    "src/core/ability_state.gd",
+    "src/core/cosmetics.gd",
+    "assets/registry.json",
+    "assets/cosmetics/cua_manifest.json",
+    "src/core/event_kinds.gd",
+    "src/core/class_def.gd",
+    "main.tscn",
+  ]) {
+    const without = { ...clean };
+    delete without[rel];
+    const dir = project(without);
+    try {
+      const findings = scan(dir);
+      assert.deepEqual(
+        findings.map((f) => `${f.kind} ${f.where} ${f.what}`),
+        [`input ${rel} is missing, so every check that reads it checked nothing`],
+        rel,
+      );
+      assert.match(
+        report(findings),
+        new RegExp(
+          `^Files the gate could not read: 1\\n  ${rel.replaceAll(".", "\\.")}  is missing[^\\n]*\\nplaceholder gate: FAIL`,
+        ),
+        rel,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  for (const [rel, text, what] of [
+    ["src/ui/icons.gd", "const EXTRA := {}\n", "holds no IDS row, so no icon was checked"],
+    ["src/core/park_defs.gd", "", "names no park map, so no park was checked"],
+  ]) {
+    const dir = project({ ...clean, [rel]: text });
+    try {
+      assert.deepEqual(
+        scan(dir).map((f) => `${f.kind} ${f.where} ${f.what}`),
+        [`input ${rel} ${what}`],
+        rel,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const noScripts = project({ "main.tscn": "" });
+  try {
+    assert.ok(
+      scan(noScripts).some((f) => f.kind === "input" && f.where === "src"),
+      "an empty src/ fails",
+    );
+  } finally {
+    rmSync(noScripts, { recursive: true, force: true });
   }
 });
 
