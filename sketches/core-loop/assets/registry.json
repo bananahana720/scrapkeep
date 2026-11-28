@@ -1320,7 +1320,10 @@
    "path": "res://assets/models/chunks.glb",
    "class": "chunk",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:dress_chunk"
+   "loader": "src/presentation/hero_assets.gd:dress_chunk",
+   "provenance": {
+    "recipe": "tools/blender/chunks.py"
+   }
   },
   {
    "id": "escape_rail__primer_coil",
@@ -2169,7 +2172,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_cut.py",
+    "recipe": "tools/blender/dig_stone/bed_cut.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2180,7 +2184,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_floor.py",
+    "recipe": "tools/blender/dig_stone/bed_floor.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2191,7 +2196,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_recess.py",
+    "recipe": "tools/blender/dig_stone/bed_recess.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2202,7 +2208,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_rubble.py",
+    "recipe": "tools/blender/dig_stone/bed_rubble.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2213,7 +2220,8 @@
    "ships": false,
    "loader": "offline study, not fitted to the P-R6 12x12 / 14x10 breach rectangles",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/breach_socket.py",
+    "recipe": "tools/blender/dig_stone/breach_socket.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2235,7 +2243,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/cut_face_long.py",
+    "recipe": "tools/blender/dig_stone/cut_face_long.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2246,7 +2255,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/cut_face_scoop.py",
+    "recipe": "tools/blender/dig_stone/cut_face_scoop.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2268,7 +2278,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/rubble_cluster.py",
+    "recipe": "tools/blender/dig_stone/rubble_cluster.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -4327,7 +4338,10 @@
    "path": "res://assets/models/moss_shelter.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_shelter"
+   "loader": "src/presentation/hero_assets.gd:_dress_shelter",
+   "provenance": {
+    "recipe": "tools/blender/moss_shelter.py"
+   }
   },
   {
    "path": "res://assets/models/moss_workshop.glb",
@@ -4339,7 +4353,10 @@
     "verts": 7900,
     "draws": 3
    },
-   "exception_why": "recipe assert tris < 6,500"
+   "exception_why": "recipe assert tris < 6,500",
+   "provenance": {
+    "recipe": "tools/blender/moss_workshop.py"
+   }
   },
   {
    "id": "ore_cart_body",
@@ -39513,7 +39530,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_cannon.py",
+    "recipe": "tools/blender/pilot_cannon.py, then tools/blender/pilot_clips.py cannon",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39533,7 +39550,10 @@
    "path": "res://assets/models/pilot_kest_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:PILOTS"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py kest, then tools/blender/pilot_clips.py kest"
+   }
   },
   {
    "id": "pilot_kest_anim_tripo",
@@ -39563,7 +39583,10 @@
    "path": "res://assets/models/pilot_rivet_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:PILOTS"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_rivet_drop.py, then tools/blender/pilot_clips.py rivet"
+   }
   },
   {
    "id": "pilot_rivet_anim_tripo",
@@ -39581,7 +39604,10 @@
    "path": "res://assets/models/pilot_sable_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:PILOTS"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py sable, then tools/blender/pilot_clips.py sable"
+   }
   },
   {
    "id": "pilot_sable_anim_tripo",
@@ -39602,7 +39628,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_tally.py",
+    "recipe": "tools/blender/pilot_tally.py, then tools/blender/pilot_clips.py tally",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39625,7 +39651,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_tarn.py",
+    "recipe": "tools/blender/pilot_tarn.py, then tools/blender/pilot_clips.py tarn",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39645,7 +39671,10 @@
    "path": "res://assets/models/reward_gate.glb",
    "class": "gate",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_gate"
+   "loader": "src/presentation/hero_assets.gd:_dress_gate",
+   "provenance": {
+    "recipe": "tools/blender/reward_gate.py"
+   }
   },
   {
    "id": "rogue_cable_tender",
@@ -39704,19 +39733,28 @@
    "path": "res://assets/models/shell_kest.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_kest.py"
+   }
   },
   {
    "path": "res://assets/models/shell_rivet.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_rivet.py"
+   }
   },
   {
    "path": "res://assets/models/shell_sable.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_sable.py"
+   }
   },
   {
    "id": "prop_scrap_ingot",
@@ -39953,25 +39991,37 @@
    "path": "res://assets/models/warden_clamp_base.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)"
+   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_hive.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_mind.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_reactor.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "id": "warden_mantle_brood",
@@ -40388,7 +40438,10 @@
    "path": "res://assets/models/world_one/clutter_kit.glb",
    "class": "clutter",
    "ships": true,
-   "loader": "src/presentation/set_dressing.gd:KIT_PATH"
+   "loader": "src/presentation/set_dressing.gd:KIT_PATH",
+   "provenance": {
+    "recipe": "tools/blender/world_one/clutter_kit.py"
+   }
   },
   {
    "id": "cracked_cache",
@@ -40417,13 +40470,19 @@
     "verts": 4600,
     "draws": 3
    },
-   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
+   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dam.py"
+   }
   },
   {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/bola_thrower.gd (load of this path)"
+   "loader": "src/combat/bola_thrower.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_bola_thrower.py"
+   }
   },
   {
    "id": "enemy_boom_tender",
@@ -40468,7 +40527,10 @@
    "exception": {
     "draws": 5
    },
-   "exception_why": "chaser test ceiling 5 draws"
+   "exception_why": "chaser test ceiling 5 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_chaser.py"
+   }
   },
   {
    "id": "enemy_chaser_tripo",
@@ -40490,7 +40552,10 @@
    "path": "res://assets/models/world_one/enemy_deflector.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/deflector.gd (load of this path)"
+   "loader": "src/combat/deflector.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_deflector.py"
+   }
   },
   {
    "id": "enemy_dispatcher",
@@ -40530,7 +40595,10 @@
    "path": "res://assets/models/world_one/enemy_hooker.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/hooker.gd (load of this path)"
+   "loader": "src/combat/hooker.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_hooker.py"
+   }
   },
   {
    "id": "enemy_hooker_tripo",
@@ -40574,7 +40642,10 @@
    "exception": {
     "draws": 5
    },
-   "exception_why": "lobber test ceiling 5 draws"
+   "exception_why": "lobber test ceiling 5 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_lobber.py"
+   }
   },
   {
    "id": "enemy_lobber_tripo",
@@ -40600,7 +40671,10 @@
    "exception": {
     "draws": 6
    },
-   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces)"
+   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_mag_trapper.py"
+   }
   },
   {
    "id": "enemy_miniboss",
@@ -40619,7 +40693,10 @@
    "path": "res://assets/models/world_one/enemy_netcaster.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/netcaster.gd (load of this path)"
+   "loader": "src/combat/netcaster.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_netcaster.py"
+   }
   },
   {
    "id": "enemy_netcaster_tripo",
@@ -40637,7 +40714,10 @@
    "path": "res://assets/models/world_one/enemy_plated_brute.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/plated_brute.gd (load of this path)"
+   "loader": "src/combat/plated_brute.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_plated_brute.py"
+   }
   },
   {
    "id": "enemy_ramp_flipper",
@@ -40741,7 +40821,10 @@
    "exception": {
     "draws": 4
    },
-   "exception_why": "winch drone test ceiling 4 draws"
+   "exception_why": "winch drone test ceiling 4 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_winch_drone.py"
+   }
   },
   {
    "id": "find_kit",
@@ -41818,7 +41901,10 @@
    "path": "res://assets/models/world_one/water_edges.glb",
    "class": "scenery",
    "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd:_water_edge_mesh"
+   "loader": "src/presentation/spillway_scenery.gd:_water_edge_mesh",
+   "provenance": {
+    "recipe": "tools/blender/world_one/water_edges.py"
+   }
   },
   {
    "id": "works_conveyor",

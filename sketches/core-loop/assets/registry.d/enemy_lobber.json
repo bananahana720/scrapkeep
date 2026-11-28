@@ -8,7 +8,10 @@
    "exception": {
     "draws": 5
    },
-   "exception_why": "lobber test ceiling 5 draws"
+   "exception_why": "lobber test ceiling 5 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_lobber.py"
+   }
   }
  ]
 }

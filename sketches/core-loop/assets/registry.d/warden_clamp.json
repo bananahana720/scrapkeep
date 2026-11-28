@@ -4,25 +4,37 @@
    "path": "res://assets/models/warden_clamp_base.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)"
+   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_hive.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_mind.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_reactor.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   }
  ]
 }

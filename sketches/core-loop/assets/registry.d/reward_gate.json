@@ -4,7 +4,10 @@
    "path": "res://assets/models/reward_gate.glb",
    "class": "gate",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:_dress_gate"
+   "loader": "src/presentation/hero_assets.gd:_dress_gate",
+   "provenance": {
+    "recipe": "tools/blender/reward_gate.py"
+   }
   }
  ]
 }

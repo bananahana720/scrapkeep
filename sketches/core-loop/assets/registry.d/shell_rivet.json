@@ -4,7 +4,10 @@
    "path": "res://assets/models/shell_rivet.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_rivet.py"
+   }
   },
   {
    "path": "res://assets/models/world_one/shell_rivet.glb",

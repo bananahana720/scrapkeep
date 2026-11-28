@@ -4,7 +4,10 @@
    "path": "res://assets/models/world_one/enemy_netcaster.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/netcaster.gd (load of this path)"
+   "loader": "src/combat/netcaster.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_netcaster.py"
+   }
   }
  ]
 }

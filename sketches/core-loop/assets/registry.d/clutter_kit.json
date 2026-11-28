@@ -4,7 +4,10 @@
    "path": "res://assets/models/world_one/clutter_kit.glb",
    "class": "clutter",
    "ships": true,
-   "loader": "src/presentation/set_dressing.gd:KIT_PATH"
+   "loader": "src/presentation/set_dressing.gd:KIT_PATH",
+   "provenance": {
+    "recipe": "tools/blender/world_one/clutter_kit.py"
+   }
   }
  ]
 }

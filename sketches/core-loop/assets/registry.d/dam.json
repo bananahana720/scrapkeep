@@ -10,7 +10,10 @@
     "verts": 4600,
     "draws": 3
    },
-   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
+   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dam.py"
+   }
   }
  ]
 }

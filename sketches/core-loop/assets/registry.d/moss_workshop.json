@@ -10,7 +10,10 @@
     "verts": 7900,
     "draws": 3
    },
-   "exception_why": "recipe assert tris < 6,500"
+   "exception_why": "recipe assert tris < 6,500",
+   "provenance": {
+    "recipe": "tools/blender/moss_workshop.py"
+   }
   }
  ]
 }

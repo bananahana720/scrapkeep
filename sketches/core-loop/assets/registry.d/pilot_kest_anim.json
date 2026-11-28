@@ -4,7 +4,10 @@
    "path": "res://assets/models/pilot_kest_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:PILOTS"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py kest, then tools/blender/pilot_clips.py kest"
+   }
   }
  ]
 }
