@@ -68,6 +68,35 @@ test("selection mutation proof: the unit suite, which lists tests/unit/, is a fo
   );
 });
 
+test("selection mutation proof: the folder guards are exactly today's list", () => {
+  assert.deepEqual(
+    [...folderGuards(buildIndex(sketchDir))].sort(),
+    [
+      "tests/app_shell_test.gd",
+      "tests/boss_owners_test.gd",
+      "tests/colour_meanings_test.gd",
+      "tests/context_heading_test.gd",
+      "tests/craft_mesh_helper_owners_test.gd",
+      "tests/dev_boundaries_owners_test.gd",
+      "tests/identity_value_lint_test.gd",
+      "tests/movement_owners_test.gd",
+      "tests/new_world_cost_test.gd",
+      "tests/presentation_random_lint_test.gd",
+      "tests/profile_purity_test.gd",
+      "tests/retired_retry_text_test.gd",
+      "tests/sound_own_recipes_test.gd",
+      "tests/sound_render_pin_test.gd",
+      "tests/sound_twins_test.gd",
+      "tests/spine_event_kinds_test.gd",
+      "tests/test_tool_owners_test.gd",
+      "tests/threat_sites_test.gd",
+      "tests/ui_tokens_test.gd",
+      "tests/unit_suite_test.gd",
+    ],
+    "the folder guards changed: a guard runs on every change to the folders it scans, so if you added or removed one on purpose, update this list in the same change; if you did not, the search in scripts/sketch-fast.mjs now finds a guard it should not, or misses one",
+  );
+});
+
 test("selection mutation proof: park data change triggers map-standard PATH_RULES", () => {
   const index = buildIndex(sketchDir);
   const parkSel = selectTests(index, ["src/world/parks/dam.gd"]);

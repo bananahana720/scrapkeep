@@ -8,6 +8,7 @@ import { walkSync } from "./lib/walk.mjs";
 const root = REPO_ROOT;
 
 export const PARK_MAPS_FILE = "src/core/park_defs.gd";
+const ICONS_FILE = "src/ui/icons.gd";
 export const GREYBOX = "greybox:";
 export const PLAIN_SLOPES = ["bank", "drop", "ground", "sky_island"];
 export const LANDMARK_DRESSED = "landmark";
@@ -340,9 +341,9 @@ export function scan(project) {
     text: read("src/" + rel),
   }));
   if (sources.length === 0) unread("src", "holds no .gd script, so no script was checked");
-  const icons = need("src/ui/icons.gd");
-  if (has("src/ui/icons.gd") && dictKeys(icons, "IDS").length === 0)
-    unread("src/ui/icons.gd", "holds no IDS row, so no icon was checked");
+  const icons = need(ICONS_FILE);
+  if (has(ICONS_FILE) && dictKeys(icons, "IDS").length === 0)
+    unread(ICONS_FILE, "holds no IDS row, so no icon was checked");
   const abilities = need("src/core/ability_state.gd");
   const ids = iconIds(
     icons,

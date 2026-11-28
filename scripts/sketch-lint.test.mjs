@@ -745,6 +745,18 @@ test("the baseline silences listed offenders and shrinks only", () => {
   });
 });
 
+test("every list rule that builds its own entry key also says which files the key names, so a rename or split is read through it", () => {
+  const keyed = Object.entries(BASELINE_RULES).filter(([, spec]) => spec.keyOf);
+  assert.ok(
+    keyed.length > 0,
+    "BASELINE_RULES holds no rule with a keyOf, so this test checked nothing",
+  );
+  for (const [rule, spec] of keyed) {
+    assert.equal(typeof spec.filesOf, "function", `${rule} has a keyOf and no filesOf`);
+    assert.equal(spec.shape, "keys", `${rule} has a keyOf on a ${spec.shape} list`);
+  }
+});
+
 test("unified baseline registry round-trips baselineFrom -> applyBaseline and catches stale entries for L11, L14, and L15", () => {
   assert.equal(BASELINE_RULES.L11.shape, "count");
   assert.equal(BASELINE_RULES.L14.shape, "keys");
@@ -1901,6 +1913,45 @@ test("L23 fails a script under src/core that names a screen or drawing class as 
   );
 });
 
+test("L23 fails a script under src/core that builds a MeshInstance3D or a material, and passes the same classes named only as a type or a type test", () => {
+  const built = [
+    "var node := MeshInstance3D.new()",
+    "var mat := StandardMaterial3D .new()",
+    "var mat := ORMMaterial3D.new()",
+    "var mat := ShaderMaterial.new()",
+    "var mat := CanvasItemMaterial.new()",
+    "var mat := ParticleProcessMaterial.new()",
+    "var mat := FogMaterial.new()",
+    "var sky := ProceduralSkyMaterial.new()",
+  ];
+  const files = built.map((text, at) => ({
+    path: `${l23Core}/built_${at}.gd`,
+    text: `extends RefCounted\n${text}\n`,
+  }));
+  assert.deepEqual(
+    lintL23(files).map((item) => item.message.split(", which")[0]),
+    [
+      "names MeshInstance3D.new()",
+      "names StandardMaterial3D.new()",
+      "names ORMMaterial3D.new()",
+      "names ShaderMaterial.new()",
+      "names CanvasItemMaterial.new()",
+      "names ParticleProcessMaterial.new()",
+      "names FogMaterial.new()",
+      "names ProceduralSkyMaterial.new()",
+    ],
+  );
+  assert.deepEqual(
+    lintL23([
+      {
+        path: `${l23Core}/kinds.gd`,
+        text: 'extends RefCounted\nvar node: MeshInstance3D\nvar mat: StandardMaterial3D = null\nvar phys := PhysicsMaterial.new()\nconst NOTE := "MeshInstance3D.new()"\n# ShaderMaterial.new()\nfunc ok(r) -> bool:\n\treturn r is MeshInstance3D or r is ShaderMaterial\n',
+      },
+    ]),
+    [],
+  );
+});
+
 test("L23 passes a colour constant, a plain data table, class names in strings and comments, the classes it leaves out, and scripts outside src/core", () => {
   const files = [
     {
@@ -1995,7 +2046,7 @@ test("L17 flags hardcoded /home/andrew paths in scripts and passes HOME-based pa
 });
 
 const splitLine =
-  "\n    An offence that moved with a split file passes only when it stays inside one directory";
+  "\n    An offence that moved with a split file passes only when it stays inside one directory, or goes where git renamed its file";
 
 test("baselineGrowth fails a rule whose list gained an entry and names the rule, both counts, the new entry and the fix", () => {
   const base = { L1: ["a.gd", "b.gd"], L14: ["s.gd:_x"], L15: { "c.gd": 2 } };
@@ -2020,7 +2071,7 @@ test("baselineGrowth fails a rule whose list gained an entry and names the rule,
   );
   assert.equal(
     baselineGrowth(base, { ...base, L15: { "c.gd": 3 } })[0].message,
-    `L15 list grew from 2 to 3 entries (new: c.gd (2 to 3)): fix the offence instead of listing it${splitLine}`,
+    "L15 list grew from 2 to 3 entries (new: c.gd (2 to 3)): fix the offence instead of listing it",
   );
 });
 
@@ -2042,19 +2093,26 @@ test("baselineGrowth passes a moved or removed entry, fails a rule with an empty
     baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }, new Map([["moved/c.gd", "c.gd"]])),
     [],
   );
-  assert.deepEqual(
-    baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }).map((item) => item.message),
-    [
-      `L15 list has 1 entry the base list lacks, and no file it names was renamed (new: moved/c.gd (0 to 2)): fix the offence instead of listing it${splitLine}`,
-    ],
-  );
+  for (const rule of ["L11", "L15", "W6"]) {
+    const counted = { [rule]: { "c.gd": 2 } };
+    assert.deepEqual(
+      baselineGrowth(counted, { [rule]: { "moved/c.gd": 2 } }, new Map([["moved/c.gd", "c.gd"]])),
+      [],
+      `${rule} with a rename`,
+    );
+    assert.deepEqual(
+      baselineGrowth(counted, { [rule]: { "moved/c.gd": 2 } }),
+      [],
+      `${rule} without a rename`,
+    );
+  }
   assert.deepEqual(baselineGrowth(base, { ...base, L1: ["a.gd"], L15: {} }), []);
   assert.deepEqual(baselineGrowth(base, { ...base, L99: ["new.gd"] }), []);
   assert.deepEqual(
     baselineGrowth(base, { ...base, L2: ["x.gd"], W1: { "y.gd": 1 } }).map((item) => item.message),
     [
       `L2 list grew from 0 to 1 entries (new: x.gd): fix the offence instead of listing it${splitLine}`,
-      `W1 list grew from 0 to 1 entries (new: y.gd (0 to 1)): fix the offence instead of listing it${splitLine}`,
+      "W1 list grew from 0 to 1 entries (new: y.gd (0 to 1)): fix the offence instead of listing it",
     ],
   );
 });
@@ -2220,7 +2278,7 @@ test("baselineGrowth follows a file moved to another directory under every entry
     );
     const other = { [rule]: [entry("src/world/new.gd"), entry("src/world/more.gd")] };
     assert.deepEqual(
-      baselineGrowth(base, { [rule]: [entry("src/world/more.gd")] }, renamed).map(
+      baselineGrowth(base, { [rule]: [entry("src/boss/more.gd")] }, renamed).map(
         (item) => item.message.split(" (new: ")[0],
       ),
       [`${rule} list has 1 entry the base list lacks, and no file it names was renamed`],
@@ -2264,39 +2322,52 @@ test("baselineGrowth holds L14 and L21 entries exact: a split inside one directo
   }
 });
 
-test("baselineGrowth holds a count list file by file: a count moved inside one directory passes, and one hidden behind a fall elsewhere fails", () => {
+test("baselineGrowth holds a count list by the rule's total: a rise in one file covered by a fall anywhere passes, and a rise of the total names each file that rose", () => {
   for (const rule of ["L11", "L15", "W6"]) {
     const base = { [rule]: { "src/core/a.gd": 2, "src/world/b.gd": 1 } };
     const grow = (now, renamed) =>
-      baselineGrowth(base, { [rule]: now }, renamed).map(
-        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
-      );
+      baselineGrowth(base, { [rule]: now }, renamed).map((item) => item.message);
     assert.deepEqual(grow({ "src/core/a.gd": 2, "src/world/b.gd": 1 }), [], rule);
     assert.deepEqual(grow({ "src/core/a.gd": 1, "src/world/b.gd": 1 }), [], rule);
+    assert.deepEqual(grow({ "src/core/a.gd": 1, "src/world/b.gd": 2 }), [], rule);
     assert.deepEqual(
-      grow({ "src/core/a.gd": 1, "src/core/a_part.gd": 1, "src/world/b.gd": 1 }),
+      grow({ "src/core/a.gd": 1, "src/boss/c.gd": 1, "src/world/b.gd": 1 }),
+      [],
+      rule,
+    );
+    assert.deepEqual(grow({ "src/boss/c.gd": 3 }), [], rule);
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 2, "src/world/b.gd": 1, "src/boss/c.gd": 1 }),
+      [
+        `${rule} list grew from 3 to 4 entries (new: src/boss/c.gd (0 to 1)): fix the offence instead of listing it`,
+      ],
+      rule,
+    );
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 1, "src/ui/b.gd": 3 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
+      [
+        `${rule} list grew from 3 to 4 entries (new: src/ui/b.gd (1 to 3)): fix the offence instead of listing it`,
+      ],
+      rule,
+    );
+  }
+});
+
+test("baselineGrowth lets an exact entry split off a file that git renamed into another directory, and fails a split into an unrelated third directory", () => {
+  for (const rule of ["L14", "L19", "L21"]) {
+    const entry = rule === "L19" ? (file) => file : (file) => `${file}:_x`;
+    const base = { [rule]: [entry("src/core/old.gd")] };
+    const renamed = new Map([["src/world/new.gd", "src/core/old.gd"]]);
+    assert.deepEqual(
+      baselineGrowth(base, { [rule]: [entry("src/world/new_part.gd")] }, renamed),
       [],
       rule,
     );
     assert.deepEqual(
-      grow({ "src/core/a.gd": 1, "src/world/b.gd": 2 }),
-      ["src/world/b.gd (1 to 2)"],
-      rule,
-    );
-    assert.deepEqual(
-      grow({ "src/core/a.gd": 2, "src/boss/c.gd": 1 }),
-      ["src/boss/c.gd (0 to 1)"],
-      rule,
-    );
-    assert.deepEqual(grow({ "src/core/a.gd": 2, "src/world/c.gd": 1 }), [], rule);
-    assert.deepEqual(
-      grow({ "src/core/a.gd": 2, "src/ui/b.gd": 1 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
-      [],
-      rule,
-    );
-    assert.deepEqual(
-      grow({ "src/core/a.gd": 2, "src/ui/b.gd": 2 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
-      ["src/ui/b.gd (1 to 2)"],
+      baselineGrowth(base, { [rule]: [entry("src/boss/new_part.gd")] }, renamed).map(
+        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
+      ),
+      [entry("src/boss/new_part.gd")],
       rule,
     );
   }
