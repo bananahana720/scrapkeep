@@ -569,7 +569,7 @@ static func _body_radius(body: RigidBody3D) -> float:
 
 
 static func _body_gravity(body: RigidBody3D) -> float:
-	var base := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	var base := Tuning.ENGINE_GRAVITY
 	return maxf(0.5, base * body.gravity_scale)
 
 

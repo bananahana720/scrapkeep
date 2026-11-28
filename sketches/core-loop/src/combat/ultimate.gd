@@ -48,7 +48,6 @@ const WARDEN_VOLLEY := 0.5
 const BOSS_MULT := 0.5
 const CONTACT_GAP := 0.5
 const BLOCKED := 2.5
-const GRAVITY := 26.0
 
 var ctx
 var combat
@@ -659,7 +658,7 @@ func _carrier(from: Vector3, leg: Dictionary):
 		ride.velocity = (to - from) / seconds
 	else:
 		ride.mode = RideRail.ARC
-		var g := GRAVITY
+		var g := BallTuning.GRAVITY
 		if String(leg["mode"]) == "hop":
 			g = 8.0 * HOP_HEIGHT / (seconds * seconds)
 		if _id.begins_with("cannon_"):

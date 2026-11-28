@@ -152,7 +152,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var delta := body_state.step
-	gravity_scale = tuning.f("gravity") / 9.8
+	gravity_scale = tuning.f("gravity") / Tuning.ENGINE_GRAVITY
 	state.velocity = body_state.linear_velocity
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)

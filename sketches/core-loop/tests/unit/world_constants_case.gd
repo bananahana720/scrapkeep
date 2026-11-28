@@ -73,12 +73,46 @@ func run(t) -> void:
 	t.check("plated_brute.gd no longer declares local GRAVITY",
 		SourceScan.search(t, brute_src, "(?m)^\\s*const\\s+GRAVITY\\b").is_empty())
 
-	var grav_owners := SourceScan.matching(t, ["res://src/combat"], "(?m)^\\s*const\\s+GRAVITY\\b")
-	var bad_grav := grav_owners.filter(func(p: String) -> bool:
-		return p != "res://src/combat/enemy.gd" and p != "res://src/combat/ultimate.gd")
-	t.eq("only enemy.gd (and excluded ultimate.gd) declare const GRAVITY in src/combat", bad_grav, [])
-
+	_gravity(t)
 	_raw_groups_and_layers(t)
+
+
+func _gravity(t) -> void:
+	t.near("Tuning.ENGINE_GRAVITY", Tuning.ENGINE_GRAVITY, 9.8)
+	t.near("Tuning.ENGINE_GRAVITY is the engine's default gravity", Tuning.ENGINE_GRAVITY,
+		float(ProjectSettings.get_setting("physics/3d/default_gravity", -1.0)))
+
+	var owner := SourceScan.DECLARATION + "const\\s+GRAVITY\\s*:="
+	t.eq("fixture control: a GRAVITY constant is found, static or not",
+		SourceScan.search(t, "const GRAVITY := 26.0\n\tstatic const GRAVITY := 9.8\nconst TAG_GRAVITY := 22.0\n", owner).size(), 2)
+	t.eq("only tuning.gd owns GRAVITY, and enemy.gd aliases it",
+		SourceScan.matching(t, ["res://src"], owner), ["res://src/combat/enemy.gd", "res://src/movement/tuning.gd"])
+
+	var world := SourceScan.DECLARATION + "const\\s+\\w*GRAVITY\\s*:=\\s*26\\.0\\b|(?m)^[^#\\n]*\\bgravity\\s*:?=\\s*26\\.0\\b"
+	t.eq("fixture control: the world's gravity written as 26.0 is found",
+		SourceScan.search(t, "const FLY_GRAVITY := 26.0\nvar gravity := 26.0\n\tgravity = 26.0\nconst GRAVITY := Tuning.GRAVITY\n", world).size(), 3)
+	t.eq("only tuning.gd writes the world's gravity as a number",
+		SourceScan.matching(t, ["res://src"], world), ["res://src/movement/tuning.gd"])
+
+	var engine := SourceScan.DECLARATION + "const\\s+(\\w*GRAVITY)\\s*:=\\s*9\\.8\\b"
+	t.eq("fixture control: a 9.8 gravity constant is captured",
+		SourceScan.search(t, "const SWAY_GRAVITY := 9.8\nconst GRAVITY := 9.81\n", engine).map(func(hit: RegExMatch) -> String: return hit.get_string(1)),
+		["SWAY_GRAVITY"])
+	var named := {}
+	var rows := SourceScan.captures(t, ["res://src"], engine)
+	for path in rows:
+		for row in rows[path]:
+			named[path.get_file() + " " + row[1]] = true
+	var names: Array = named.keys()
+	names.sort()
+	t.eq("each 9.8 gravity constant is the engine's or is named for the one effect it tunes", names,
+		["lamp_swarm.gd LAMP_FLING_GRAVITY", "player_fx.gd CASING_GRAVITY", "tuning.gd ENGINE_GRAVITY", "work_machines.gd SWAY_GRAVITY"])
+
+	var bare := "(?m)^(?!\\s*(?:static\\s+)?const\\s)[^#\\n]*(?<![\\w.])9\\.8(?![\\d.])"
+	t.eq("fixture control: a bare 9.8 is found and a constant or 9.81 is not",
+		SourceScan.search(t, "\tv += Vector3.DOWN * 9.8 * delta\nconst SWAY_GRAVITY := 9.8\n\tg = 9.81\n# 9.8\n", bare).size(), 1)
+	t.eq("only world_fx_specs.gd's effect rows write 9.8 outside a named constant",
+		SourceScan.matching(t, ["res://src"], bare), ["res://src/presentation/world_fx/world_fx_specs.gd"])
 
 
 func _raw_groups_and_layers(t) -> void:

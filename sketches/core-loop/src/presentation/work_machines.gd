@@ -4,7 +4,7 @@ const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 const VIEW_END_M := 900.0
 const SWAY_STEP_S := 1.0 / 60.0
-const GRAVITY := 9.8
+const SWAY_GRAVITY := 9.8
 const SWAY_DAMP := 0.6
 const SWAY_MAX := 0.25
 
@@ -360,7 +360,7 @@ func _derrick(m: Dictionary, p: Dictionary, delta: float) -> void:
 		var left := delta
 		while left > 0.0:
 			var dt := minf(left, SWAY_STEP_S)
-			var a: float = -GRAVITY / (rope + 3.0) * sin(m.sway) - SWAY_DAMP * m.sway_v - accel * reach / (rope + 3.0)
+			var a: float = -SWAY_GRAVITY / (rope + 3.0) * sin(m.sway) - SWAY_DAMP * m.sway_v - accel * reach / (rope + 3.0)
 			m.sway_v += a * dt
 			m.sway = clampf(m.sway + m.sway_v * dt, -SWAY_MAX, SWAY_MAX)
 			left -= dt

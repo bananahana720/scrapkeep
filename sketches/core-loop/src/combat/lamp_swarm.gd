@@ -7,6 +7,7 @@ const LAMP_COUNT := 3
 const LAMP_RING := 1.3
 const LAMP_HEIGHT := 1.6
 const LAMP_RADIUS := 0.3
+const LAMP_FLING_GRAVITY := 9.8
 const BLOOM_RADIUS := 9.0
 const BLOOM_SPEED := 6.0
 const BLOOM_REACH := 3.0
@@ -281,7 +282,7 @@ func _pose() -> void:
 		return
 	var delta := get_physics_process_delta_time()
 	for i in lamps.size():
-		_fling[i] += Vector3.DOWN * 9.8 * delta
+		_fling[i] += Vector3.DOWN * LAMP_FLING_GRAVITY * delta
 		lamps[i].position += _fling[i] * delta
 	_pose_lamps()
 

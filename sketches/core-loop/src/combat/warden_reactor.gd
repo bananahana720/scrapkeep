@@ -336,7 +336,7 @@ func _ride(warden, delta: float) -> void:
 	if along > top:
 		var base: float = warden.terrain.height(ball.x, ball.z) + Tuning.RADIUS if warden.terrain != null else ball.y
 		rise = maxf(0.0, core - base) * 2.0 * (1.0 - t) / (SHEET_RUN - top) * closing
-	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else 9.8
+	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else Tuning.ENGINE_GRAVITY
 	var lift_cap := sqrt(2.0 * gravity * maxf(0.0, core + RIDE_TOP_MARGIN - ball.y)) if mounted else INF
 	var want_vy := minf(rise + RIDE_GAIN * (height - ball.y), lift_cap)
 	var up := (want_vy - v.y) / delta + gravity
