@@ -463,8 +463,7 @@ func _load_park_heights(stage: int, map_id: String) -> PackedFloat32Array:
 			_park_heights[stage] = pg.heights
 			return pg.heights
 	if ParkTerrain.has_bake(map_id):
-		var dir := ParkTerrain.bake_dir(map_id)
-		var arr := ParkTerrain._read_zstd(dir + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+		var arr := ParkTerrain.baked_heights(map_id)
 		_park_heights[stage] = arr
 		return arr
 	return PackedFloat32Array()
