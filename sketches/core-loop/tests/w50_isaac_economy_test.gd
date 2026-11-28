@@ -95,7 +95,7 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	# Scrap an ordinary tier-1 part into a Common Scrap Ingot, then press a guaranteed duplicate.
 	run.add_part("hot_rivets", "test")
 	run.add_part("light_frame", "test")
-	var t1 := Fabricators.tier_of("light_frame")
+	var t1 := Fabricators.tier_of("light_frame", run)
 	var scrapped := Fabricators.scrap_part(run, "light_frame", _build)
 	_t.check("scrapper removes ordinary part and mints rarity-matched ingot",
 		bool(scrapped["ok"]) and not run.parts.has("light_frame")
@@ -133,7 +133,7 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	_t.check("ingot doc round-trip restores counts", run.ingots_from_doc(doc) and run.ingot_count(t1) == 1)
 
 	# World Part Press station node + Bay Tri-Terminal multi-choice shelf.
-	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame")
+	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame", run)
 	var use_res: Dictionary = _build.fabricators.use_press(press_station, run, rng, _build)
 	_t.check("world part press node mints target and increments uses",
 		bool(use_res["ok"]) and int(press_station["uses"]) == 1 and run.parts.has("light_frame"))

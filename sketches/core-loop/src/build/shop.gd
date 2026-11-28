@@ -835,7 +835,7 @@ func _refund(amount: int) -> void:
 
 
 func ingot_counts() -> Dictionary:
-	return ctx.run.scrap_ingots() if ctx != null and ctx.run != null else {1: 0, 2: 0, 3: 0}
+	return ctx.run.scrap_ingots() if ctx != null and ctx.run != null else {}
 
 
 func scrap_to_ingot(part_id: String) -> Dictionary:
@@ -927,7 +927,7 @@ func audit_reroll(rng: RandomNumberGenerator = null) -> Dictionary:
 		var old_id := String(shelf[i]["part_id"])
 		if ActiveOffers.is_offer(old_id):
 			continue
-		var old_tier := Fabricators.tier_of(old_id)
+		var old_tier := Fabricators.tier_of(old_id, ctx.run)
 		before_tiers.append(old_tier)
 		var rarities: Array = ["rare", "relic"] if old_tier >= 2 else ["common", "rare"]
 		var candidates: Array = Parts.offer_pool(ctx.run.class_id(), rarities).filter(func(pid):
@@ -942,7 +942,7 @@ func audit_reroll(rng: RandomNumberGenerator = null) -> Dictionary:
 			var picked := String(candidates[roll_rng.randi_range(0, candidates.size() - 1)])
 			shelf[i]["part_id"] = picked
 			used.append(picked)
-			after_tiers.append(Fabricators.tier_of(picked))
+			after_tiers.append(Fabricators.tier_of(picked, ctx.run))
 			rerolled += 1
 		else:
 			after_tiers.append(old_tier)

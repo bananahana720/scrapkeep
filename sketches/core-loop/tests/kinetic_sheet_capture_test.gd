@@ -27,7 +27,48 @@ func _run() -> void:
 	_test_metrics_and_gates()
 	_test_stitch()
 	_test_subject_bursts()
+	await _test_every_beat()
 	quit(_t.verdict())
+
+
+const SUBJECTS := [
+	["enemy", "boom_tender"], ["enemy", "catch_trap"], ["enemy", "chaser"], ["enemy", "jolt_layer"],
+	["enemy", "netcaster"], ["enemy", "plated_brute"], ["enemy", "ramp_flipper"], ["enemy", "swatter"],
+	["warden", "warden"], ["boss", "brindle"], ["setpiece", "camp_pet"], ["setpiece", "cracked_cache"],
+]
+const BEATS := ["idle", "windup", "attack", "death"]
+
+
+func _test_every_beat() -> void:
+	var enemies: Array = Capture.ENEMY_SCRIPTS.keys()
+	enemies.sort()
+	_t.eq("the test steps every enemy the tool can capture",
+		enemies, SUBJECTS.filter(func(s: Array) -> bool: return s[0] == "enemy").map(func(s: Array) -> String: return s[1]))
+	_t.eq("the test steps the tool's default beats", Capture.parse_args(PackedStringArray())["frames"], BEATS)
+	var motion := Comfort.reduced_motion
+	Comfort.reduced_motion = false
+	var want: Array = []
+	var stepped: Array = []
+	for subject: Array in SUBJECTS:
+		var cat: String = subject[0]
+		var asset_id: String = subject[1]
+		var holder := Node3D.new()
+		root.add_child(holder)
+		var ctx = await Capture.setup_subject(self, cat, asset_id, holder)
+		var set_up: bool = ctx is Dictionary and not (ctx as Dictionary).is_empty() and not (ctx as Dictionary).has("error")
+		_t.check("%s %s sets up" % [cat, asset_id], set_up, str(ctx))
+		for beat: String in BEATS:
+			want.append("%s %s %s" % [cat, asset_id, beat])
+			if not set_up:
+				continue
+			var info = await Capture.pose_subject(self, cat, asset_id, beat, ctx, holder, true)
+			if info is Dictionary and (info as Dictionary).has("death_ok"):
+				stepped.append("%s %s %s" % [cat, asset_id, beat])
+		holder.queue_free()
+		await process_frame
+	Comfort.reduced_motion = motion
+	_t.eq("twelve subjects of four beats are stepped", want.size(), 48)
+	_t.eq("every beat of every subject steps to its end", stepped, want)
 
 
 func _bursts(node: Node) -> int:

@@ -120,7 +120,7 @@ func _as_class(id: String) -> void:
 	_player.reset_to(at)
 	_player.body().global_position = at
 	_player.abilities.refill()
-	_combat._cooldown = 0.0
+	_combat.weapon_driver.set_cooldown_s(0.0)
 	_combat.cannon.free_cannon()
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_game.camera.pitch = 0.0

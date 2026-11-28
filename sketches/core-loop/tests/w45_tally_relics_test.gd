@@ -148,7 +148,7 @@ func _as_tally() -> void:
 	_player.abilities.refill()
 	_combat.tally_kit.reset()
 	_combat._line_load = {}
-	_combat._cooldown = 0.0
+	_combat.weapon_driver.set_cooldown_s(0.0)
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_game.camera.pitch = 0.0
 	_struck.clear()
