@@ -358,11 +358,11 @@ func _process(delta: float) -> void:
 
 func _sync_actives(combat) -> void:
 	var actives = combat.get("actives")
-	var kinds = actives.get("_kinds") if actives != null else null
-	if not (kinds is Dictionary):
+	if actives == null:
 		_release_from("magnet_buoy", 0)
 		_release_from("slag_shell", 0)
 		return
+	var kinds: Dictionary = actives.kinds()
 	var magnet = kinds.get("magnet_sling")
 	var buoys: Array = magnet.get("buoys") if magnet != null and magnet.get("buoys") is Array else []
 	var used_buoys := 0
@@ -399,7 +399,7 @@ func _sync_relic_swaps(combat) -> void:
 		for k in ["drill_auger", "halo_orb", "voltaic_halo", "snare_beacon", "relic_mortar"]:
 			_release_from(k, 0)
 		return
-	var augers: Array = swaps.get("_augers") if swaps.get("_augers") is Array else []
+	var augers: Array = swaps.augers()
 	var n_aug := 0
 	for a in augers:
 		if not (a is Dictionary):
@@ -412,9 +412,9 @@ func _sync_relic_swaps(combat) -> void:
 			n_aug += 1
 	_release_from("drill_auger", n_aug)
 
-	var orbit = swaps.get("_orbit_halo")
+	var orbit: Dictionary = swaps.orbit_halo()
 	var n_orb := 0
-	if orbit is Dictionary and float(orbit.get("left", 0.0)) > 0.0 and ctx.player != null:
+	if float(orbit.get("left", 0.0)) > 0.0 and ctx.player != null:
 		var center: Vector3 = ctx.player.shown_position() + Vector3(0.0, 0.65, 0.0)
 		var r := maxf(2.0, float(orbit.get("radius", 6.0)))
 		var ang := float(orbit.get("angle", _clock * 3.0))
@@ -428,7 +428,7 @@ func _sync_relic_swaps(combat) -> void:
 				n_orb += 1
 	_release_from("halo_orb", n_orb)
 
-	var halos: Array = swaps.get("_halos") if swaps.get("_halos") is Array else []
+	var halos: Array = swaps.halos()
 	var n_hal := 0
 	for h in halos:
 		if not (h is Dictionary):
@@ -444,7 +444,7 @@ func _sync_relic_swaps(combat) -> void:
 			n_hal += 1
 	_release_from("voltaic_halo", n_hal)
 
-	var snares: Array = swaps.get("_snares") if swaps.get("_snares") is Array else []
+	var snares: Array = swaps.snares()
 	var n_snr := 0
 	for s in snares:
 		if not (s is Dictionary):
@@ -458,7 +458,7 @@ func _sync_relic_swaps(combat) -> void:
 			n_snr += 1
 	_release_from("snare_beacon", n_snr)
 
-	var rmortars: Array = swaps.get("_mortars") if swaps.get("_mortars") is Array else []
+	var rmortars: Array = swaps.mortars()
 	var n_rm := 0
 	for m in rmortars:
 		if not (m is Dictionary):
