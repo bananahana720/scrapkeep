@@ -15,7 +15,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { REPO_ROOT, git } from "./lib/git.mjs";
-import { brokenRefs, codeRef, main } from "./registry-refs.mjs";
+import { brokenRefs, codeRefs, main } from "./registry-refs.mjs";
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "registry-refs.mjs");
 const FOLD = path.join(REPO_ROOT, "sketches/core-loop/tools/fold_registry.py");
@@ -76,27 +76,16 @@ const quiet = () => {
   return { out, err, io: { log: (l) => out.push(l), error: (l) => err.push(l) } };
 };
 
-test("codeRef reads a leading path, a res:// path and a path:function, and leaves free text", () => {
-  assert.deepEqual(codeRef("src/a.gd:_parts (the cast)"), {
-    token: "src/a.gd:_parts",
-    file: "src/a.gd",
-    name: "_parts",
-  });
-  assert.deepEqual(codeRef("res://src/a.gd"), {
-    token: "res://src/a.gd",
-    file: "src/a.gd",
-    name: null,
-  });
-  assert.deepEqual(codeRef("contraptions.gd _skin_views"), {
-    token: "contraptions.gd",
-    file: "contraptions.gd",
-    name: null,
-  });
-  assert.deepEqual(codeRef("src/a.gd, src/b.gd"), {
-    token: "src/a.gd",
-    file: "src/a.gd",
-    name: null,
-  });
+test("codeRefs reads a leading path, a res:// path and a path:function, and leaves free text", () => {
+  assert.deepEqual(codeRefs("src/a.gd:_parts (the cast)"), [
+    { token: "src/a.gd:_parts", file: "src/a.gd", name: "_parts" },
+  ]);
+  assert.deepEqual(codeRefs("res://src/a.gd"), [
+    { token: "res://src/a.gd", file: "src/a.gd", name: null },
+  ]);
+  assert.deepEqual(codeRefs("contraptions.gd _skin_views"), [
+    { token: "contraptions.gd", file: "contraptions.gd", name: null },
+  ]);
   for (const free of [
     "none (route proof; foot origin)",
     "park_recipes",
@@ -105,7 +94,31 @@ test("codeRef reads a leading path, a res:// path and a path:function, and leave
     undefined,
     3,
   ])
-    assert.equal(codeRef(free), null, String(free));
+    assert.deepEqual(codeRefs(free), [], String(free));
+});
+
+test("codeRefs reads every later word that holds a / and ends in a file name, and leaves prose", () => {
+  assert.deepEqual(codeRefs("src/a.gd, src/b.gd"), [
+    { token: "src/a.gd", file: "src/a.gd", name: null },
+    { token: "src/b.gd", file: "src/b.gd", name: null },
+  ]);
+  assert.deepEqual(
+    codeRefs("src/a.gd:BASE (loaded by src/b.gd:_dress; rows in res://assets/c.glb.)"),
+    [
+      { token: "src/a.gd:BASE", file: "src/a.gd", name: "BASE" },
+      { token: "src/b.gd:_dress", file: "src/b.gd", name: "_dress" },
+      { token: "res://assets/c.glb", file: "assets/c.glb", name: null },
+    ],
+  );
+  assert.deepEqual(codeRefs("none (route proof) through tools/x.py:12"), [
+    { token: "tools/x.py:12", file: "tools/x.py", name: "12" },
+  ]);
+  assert.deepEqual(
+    codeRefs(
+      "src/a.gd dropped/held, branch claude/thread-x, textures/%s.webp, res://assets/*.glb, https://x.org/a.png, PARK.md 1.0 rotation.z src/ world_one/ /",
+    ),
+    [{ token: "src/a.gd", file: "src/a.gd", name: null }],
+  );
 });
 
 test("a registry whose loaders and generators all name code that exists passes", () => {
@@ -119,16 +132,23 @@ test("a registry whose loaders and generators all name code that exists passes",
         { ...row("e", "src/combat/crew.gd"), recipe: "tools/blender/crew.py" },
         row("f", "src/combat/crew.gd", { helper: "tools/blender/crew.py build()", note: "x" }),
         row("g", "src/combat/crew.gd:PARTS (a constant)"),
+        row(
+          "h",
+          "none yet (src/combat/crew.gd:dress will load it, as res://src/combat/crew.gd does)",
+          {
+            recipe: "tools/blender/crew.py, then tools/blender/crew.py:build",
+          },
+        ),
       ],
     },
   });
   try {
     const { counts, findings } = brokenRefs(dir);
     assert.deepEqual(findings, []);
-    assert.deepEqual(counts, { rows: 7, loaders: 6, generators: 8 });
+    assert.deepEqual(counts, { rows: 8, loaders: 7, generators: 9 });
     const { out, io } = quiet();
     assert.equal(main(["--project", dir], io), 0);
-    assert.match(out.at(-1), /^registry refs: PASS, 7 rows, 6 path loaders, 8 path generators$/);
+    assert.match(out.at(-1), /^registry refs: PASS, 8 rows, 7 path loaders, 9 path generators$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -147,6 +167,10 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
         row("goneline", "src/combat/gone.gd:44"),
         row("genline", "src/combat/crew.gd", { recipe: "tools/blender/crew.py:12" }),
         row("noconst", "src/combat/crew.gd:SHELLS"),
+        row("later", "src/combat/crew.gd (beside src/combat/gone.gd:_x and tools/old.py.)"),
+        row("latergen", "src/combat/crew.gd", {
+          recipe: "tools/blender/crew.py, then tools/blender/crew.py:shape",
+        }),
         row("folder", "src/combat"),
         row("escape", "../outside.gd"),
         row("mdfunc", "src/combat/crew.gd", { recipe: "tools/tripo/README.md:how" }),
@@ -171,6 +195,9 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
       "a.json goneline: loader src/combat/gone.gd:44 names line 44, which goes stale; name the function or constant instead",
       "a.json genline: provenance.recipe tools/blender/crew.py:12 names line 12, which goes stale; name the function or constant instead",
       "a.json noconst: loader src/combat/crew.gd:SHELLS names SHELLS, which the file does not define",
+      "a.json later: loader src/combat/gone.gd:_x names a file that git does not track",
+      "a.json later: loader tools/old.py names a file that git does not track",
+      "a.json latergen: provenance.recipe tools/blender/crew.py:shape names shape, which the file does not define",
       "a.json folder: loader src/combat names a folder, not a file",
       "a.json escape: loader ../outside.gd lies outside the project",
       "a.json mdfunc: provenance.recipe tools/tripo/README.md:how names a function in a .md file",
@@ -182,7 +209,7 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
     ]);
     const { out, io } = quiet();
     assert.equal(main(["--project", dir], io), 1);
-    assert.match(out.at(-1), /^registry refs: FAIL \(17\)/);
+    assert.match(out.at(-1), /^registry refs: FAIL \(20\)/);
     const r = spawnSync(process.execPath, [cli, "--project", dir], { encoding: "utf8" });
     assert.equal(r.status, 1, r.stderr);
   } finally {

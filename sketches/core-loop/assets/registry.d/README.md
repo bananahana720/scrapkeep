@@ -28,7 +28,14 @@ path (its first word holds a `/` or ends in a file extension, with or without
 `path:name` must name a function or constant the file defines (`func` or
 `const` in GDScript, `def` in Python). A line number goes stale with the next
 edit, so the check refuses `path:number` and `path:number-number`; name the
-function or constant instead. Any other first word is free text. `node scripts/registry-refs.mjs`
+function or constant instead. Any other first word is free text. A later word
+in the field is a path, and is checked the same way, when it holds a `/` and
+ends in a file name with an extension (`src/a.gd`, `res://assets/b.glb`,
+`tools/c.py:build`); punctuation that closes a sentence is dropped. A word with
+`%`, `*`, `<`, `>`, `{` or `}` (a format string or a pattern), a web address, a
+folder ending in `/`, a bare file name such as `PARK.md` and a word such as
+`dropped/held` are prose. A field may name several scripts, as in
+`tools/a.py, then tools/b.py`. `node scripts/registry-refs.mjs`
 checks every fragment; its test runs in the Node tests. It also fails when a row
 of `assets/registry.json` has no fragment, when a row's `path` names a file git
 does not track, and when `assets/registry.json` differs from its fragments

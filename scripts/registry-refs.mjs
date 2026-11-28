@@ -12,7 +12,7 @@ const FOLD = path.join(REPO_ROOT, "sketches/core-loop/tools/fold_registry.py");
 export const LOADER = ["loader"];
 export const GENERATORS = [["recipe"], ["provenance", "recipe"], ["provenance", "helper"]];
 
-const FIRST_TOKEN = /^[^\s(,;]+/;
+const WORD = /[^\s(),;]+/g;
 const NAME = /^[A-Za-z_]\w*$/;
 const LINE = /^\d+(?:-\d+)?$/;
 const DECLARATION = {
@@ -24,15 +24,28 @@ const DECLARATION = {
   ".py": (name) => new RegExp(`^\\s*(?:async\\s+)?def\\s+${name}\\s*\\(`, "m"),
 };
 
-export function codeRef(text) {
-  if (typeof text !== "string") return null;
-  const token = FIRST_TOKEN.exec(text.trim())?.[0] ?? "";
-  if (!token.includes("/") && !/\.[A-Za-z0-9]+(?::[^/]*)?$/.test(token)) return null;
+function split(token) {
   const bare = token.replace(/^res:\/\//, "");
   const colon = bare.indexOf(":");
   return colon < 0
     ? { token, file: bare, name: null }
     : { token, file: bare.slice(0, colon), name: bare.slice(colon + 1) };
+}
+
+const laterPath = (token) => {
+  if (/[%*<>{}]/.test(token) || /^(?!res:)[A-Za-z]+:\/\//.test(token)) return false;
+  const { file } = split(token);
+  return file.includes("/") && /\/[^/]*\.[A-Za-z][A-Za-z0-9]*$/.test(file);
+};
+
+export function codeRefs(text) {
+  if (typeof text !== "string") return [];
+  return [...text.trim().matchAll(WORD)].flatMap(([word], index) => {
+    if (index === 0)
+      return word.includes("/") || /\.[A-Za-z0-9]+(?::[^/]*)?$/.test(word) ? [split(word)] : [];
+    const token = word.replace(/[.:]+$/, "");
+    return laterPath(token) ? [split(token)] : [];
+  });
 }
 
 export function registryRows(project) {
@@ -139,16 +152,18 @@ export function brokenRefs(project) {
   if (stale) findings.push(`${FOLDED}: ${stale}`);
   for (const { fragment, row } of rows) {
     counts.rows++;
-    const asset = codeRef(row.path);
-    const lost = asset && problem(project, asset, tracked, read);
-    if (lost) findings.push(`${fragment} ${identity(row)}: path ${row.path} ${lost}`);
+    for (const asset of codeRefs(row.path)) {
+      const lost = problem(project, asset, tracked, read);
+      if (lost) findings.push(`${fragment} ${identity(row)}: path ${row.path} ${lost}`);
+    }
     for (const keys of [LOADER, ...GENERATORS]) {
-      const ref = codeRef(field(row, keys));
-      if (ref === null) continue;
-      counts[keys === LOADER ? "loaders" : "generators"]++;
-      const why = problem(project, ref, tracked, read);
-      if (why)
-        findings.push(`${fragment} ${row.id ?? row.path}: ${keys.join(".")} ${ref.token} ${why}`);
+      const refs = codeRefs(field(row, keys));
+      if (refs.length > 0) counts[keys === LOADER ? "loaders" : "generators"]++;
+      for (const ref of refs) {
+        const why = problem(project, ref, tracked, read);
+        if (why)
+          findings.push(`${fragment} ${identity(row)}: ${keys.join(".")} ${ref.token} ${why}`);
+      }
     }
   }
   if (counts.loaders === 0) throw new Error(`no row in ${REGISTRY_DIR} names a loader by path`);
