@@ -717,7 +717,6 @@
     "sketches/core-loop/src/world/activities.gd -> sketches/core-loop/src/presentation/spillway_scenery.gd",
     "sketches/core-loop/src/world/activities.gd -> sketches/core-loop/src/presentation/world_fx/world_fx.gd",
     "sketches/core-loop/src/world/activities.gd -> sketches/core-loop/src/presentation/world_fx/world_fx_anchor.gd",
-    "sketches/core-loop/src/world/activities.gd -> sketches/core-loop/src/ui/odds_readout.gd",
     "sketches/core-loop/src/world/activity_view.gd -> sketches/core-loop/src/presentation/craft_prop_meshes.gd",
     "sketches/core-loop/src/world/activity_view.gd -> sketches/core-loop/src/presentation/palette_materials.gd",
     "sketches/core-loop/src/world/activity_view.gd -> sketches/core-loop/src/presentation/rows.gd",
