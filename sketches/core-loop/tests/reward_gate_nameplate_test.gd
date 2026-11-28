@@ -463,6 +463,8 @@ func _longest_parts(count: int) -> Array:
 func _take_part() -> void:
 	var take = LaunchTake.new()
 	take.word_font = UiFonts.bold()
+	take.icon_texture = Icons.texture
+	take.icon_tint = Icons.tint
 	root.add_child(take)
 	await process_frame
 	take.live = true

@@ -691,7 +691,6 @@
     "sketches/core-loop/src/presentation/edge_flash.gd -> sketches/core-loop/src/ui/ui_tokens.gd",
     "sketches/core-loop/src/presentation/flourish_player.gd -> sketches/core-loop/src/ui/screen_regions.gd",
     "sketches/core-loop/src/presentation/juice.gd -> sketches/core-loop/src/ui/settings_store.gd",
-    "sketches/core-loop/src/presentation/launch_take.gd -> sketches/core-loop/src/ui/icons.gd",
     "sketches/core-loop/src/presentation/machine_fx.gd -> sketches/core-loop/src/ui/screen_regions.gd",
     "sketches/core-loop/src/presentation/radio_deck.gd -> sketches/core-loop/src/ui/radio_dial.gd",
     "sketches/core-loop/src/presentation/reward_ceremony.gd -> sketches/core-loop/src/ui/reward_view.gd",

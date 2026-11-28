@@ -57,6 +57,7 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Icons := preload("res://src/ui/icons.gd")
 const Opening := preload("res://src/presentation/opening.gd")
 const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
@@ -327,6 +328,8 @@ func _ready() -> void:
 	radio_deck.setup(self)
 	launch_take = LaunchTake.new()
 	launch_take.word_font = UiFonts.bold()
+	launch_take.icon_texture = Icons.texture
+	launch_take.icon_tint = Icons.tint
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	notes = FieldNotes.new()
