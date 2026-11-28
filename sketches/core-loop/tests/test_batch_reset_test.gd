@@ -221,7 +221,7 @@ func _run() -> void:
 	ScrapField._pickup_mesh_cache = [BoxMesh.new()]
 	ScrapField._recovery_mesh_cache = [BoxMesh.new()]
 	ScrapField._cog_model = BoxMesh.new()
-	ScrapField._pickup_assets["fake"] = {}
+	ModelFile._held["scrap_field#fake"] = {}
 	ScrapField._ground_plates["fake"] = BoxMesh.new()
 	ModelVariants.set_enabled(true, true)
 	ModelVariants.set_rejected({})
@@ -315,7 +315,7 @@ func _run() -> void:
 	t.check("Harmony.unknown_warned clears on reset", Harmony.unknown_warned.is_empty())
 	t.check("ScrapField resets model_path and pickup mesh caches", ScrapField.model_path == ScrapField.PICKUP_GLB
 		and ScrapField._pickup_mesh_cache.is_empty() and ScrapField._recovery_mesh_cache.is_empty()
-		and ScrapField._cog_model == null and ScrapField._pickup_assets.is_empty()
+		and ScrapField._cog_model == null and not ModelFile._held.has("scrap_field#fake")
 		and ScrapField._ground_plates.is_empty())
 	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariants._on == -1
 		and ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants._stamp == 0)

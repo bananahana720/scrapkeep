@@ -200,11 +200,10 @@ const ROWS_W50 := {
 	},
 }
 
-static var _packed_cache := {}
 
 
 static func reset_for_tests() -> void:
-	_packed_cache.clear()
+	ModelFile.reset_for_tests()
 
 
 static func all_order() -> Array[String]:
@@ -580,11 +579,7 @@ static func apply_vertex_color_materials(root: Node) -> int:
 
 
 static func _instantiate_with_count(path: String, fallback_color := Palette.SAND) -> Dictionary:
-	var packed: PackedScene = _packed_cache.get(path)
-	if packed == null and ResourceLoader.exists(path):
-		packed = load(path) as PackedScene
-		if packed != null:
-			_packed_cache[path] = packed
+	var packed := ModelFile.kept(path)
 	if packed != null:
 		var inst := packed.instantiate()
 		if inst is Node3D:
