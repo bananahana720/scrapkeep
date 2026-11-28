@@ -17,9 +17,8 @@ export const BASELINE_RULES = {
   L11: { shape: "count" },
   L14: {
     shape: "keys",
-    growth: "count",
     keyOf: (item) => item.key ?? item.path,
-    fileOf: (key) => key.split(":")[0],
+    filesOf: (key) => [key.split(":")[0]],
   },
   L15: { shape: "count" },
   L16: { shape: "keys" },
@@ -29,12 +28,12 @@ export const BASELINE_RULES = {
   L20: {
     shape: "keys",
     keyOf: (item) => item.key,
-    fileOf: (key) => key.split(" -> ")[0],
+    filesOf: (key) => key.split(" -> "),
   },
   L21: {
     shape: "keys",
     keyOf: (item) => item.key ?? item.path,
-    fileOf: (key) => key.split(":")[0],
+    filesOf: (key) => [key.split(":")[0]],
   },
   L22: { shape: "keys" },
 };
@@ -572,7 +571,7 @@ export function applyBaseline(findings, baseline, exists) {
     if (spec.shape === "keys") {
       for (const key of baseline[rule] ?? []) {
         if (offendingKeys.has(`${rule}\0${key}`)) continue;
-        const file = spec.fileOf ? spec.fileOf(key) : key;
+        const [file] = entryFiles(rule, key);
         const label = key === file ? rule : `${rule} (${key})`;
         kept.push(
           finding(
@@ -656,23 +655,56 @@ export function renamesSince(base, head = null, { cwd = root } = {}) {
   return renamed;
 }
 
-function movedBySplit(fresh, gone) {
-  const now = fresh.split(" -> ");
-  const was = gone.split(" -> ");
+function entryFiles(rule, key) {
+  return BASELINE_RULES[rule]?.filesOf?.(key) ?? [key];
+}
+
+function renameFiles(key, files, rename) {
+  let out = "";
+  let at = 0;
+  files.forEach((file, index) => {
+    const found = key.indexOf(file, at);
+    out += key.slice(at, found) + rename(file, index);
+    at = found + file.length;
+  });
+  return out + key.slice(at);
+}
+
+function movedBySplit(rule, fresh, gone) {
+  const now = entryFiles(rule, fresh);
+  const was = entryFiles(rule, gone);
   const at = now.findIndex((file, index) => file !== was[index]);
   return (
     at !== -1 &&
     now.length === was.length &&
-    now.every((file, index) => index === at || file === was[index]) &&
-    path.posix.dirname(now[at]) === path.posix.dirname(was[at])
+    path.posix.dirname(now[at]) === path.posix.dirname(was[at]) &&
+    renameFiles(fresh, now, (file, index) => (index === at ? was[at] : file)) === gone
   );
 }
 
-function splitExcused(fresh, gone) {
+function countRises(was, now, renamed) {
+  const oldName = (file) => renamed.get(file) ?? file;
+  const newName = new Map([...renamed].map(([file, old]) => [old, file]));
+  const spare = new Map();
+  for (const [file, count] of Object.entries(was ?? {})) {
+    const left = count - (now[newName.get(file) ?? file] ?? 0);
+    const dir = path.posix.dirname(file);
+    if (left > 0) spare.set(dir, (spare.get(dir) ?? 0) + left);
+  }
+  return Object.entries(now).flatMap(([file, count]) => {
+    const before = was?.[oldName(file)] ?? 0;
+    const dir = path.posix.dirname(oldName(file));
+    const excused = Math.min(spare.get(dir) ?? 0, Math.max(0, count - before));
+    spare.set(dir, (spare.get(dir) ?? 0) - excused);
+    return count - before > excused ? [{ file, before, count }] : [];
+  });
+}
+
+function splitExcused(rule, fresh, gone) {
   const owner = new Map();
   const fit = (one, seen) => {
     for (const [at, entry] of gone.entries()) {
-      if (seen.has(at) || !movedBySplit(fresh[one], entry)) continue;
+      if (seen.has(at) || !movedBySplit(rule, fresh[one], entry)) continue;
       seen.add(at);
       if (!owner.has(at) || fit(owner.get(at), seen)) {
         owner.set(at, one);
@@ -704,35 +736,32 @@ export function baselineGrowth(before, after, renamed = new Map()) {
       );
     if (!Object.hasOwn(before, rule)) continue;
     const was = before[rule];
-    const exact = Array.isArray(now) && BASELINE_RULES[rule]?.growth !== "count";
-    if (!exact && size(now) <= size(was)) continue;
-    const unmatched = [...(Array.isArray(was) ? was : [])];
-    const take = (key) => {
-      const at = unmatched.indexOf(key);
-      if (at !== -1) unmatched.splice(at, 1);
-      return at !== -1;
-    };
     const named = (key) =>
-      key
-        .split(" -> ")
-        .map((file) => renamed.get(file) ?? file)
-        .join(" -> ");
-    let added = Array.isArray(now)
-      ? now.filter((key) => !(exact && take(named(key))) && !take(key))
-      : Object.entries(now)
-          .filter(([file, count]) => count > (was?.[file] ?? 0))
-          .map(([file, count]) => `${file} (${was?.[file] ?? 0} to ${count})`);
-    if (exact) {
+      renameFiles(key, entryFiles(rule, key), (file) => renamed.get(file) ?? file);
+    let added;
+    let moved;
+    if (Array.isArray(now)) {
+      const unmatched = [...(Array.isArray(was) ? was : [])];
+      const take = (key) => {
+        const at = unmatched.indexOf(key);
+        if (at !== -1) unmatched.splice(at, 1);
+        return at !== -1;
+      };
+      added = now.filter((key) => !take(named(key)) && !take(key));
       const fresh = [...new Set(added.map(named))].sort();
-      const excused = splitExcused(fresh, [...unmatched].sort());
+      const excused = splitExcused(rule, fresh, [...unmatched].sort());
       added = added.filter((key) => !excused.has(named(key)));
+      moved = added.filter((key) => entryFiles(rule, key).some((file) => renamed.has(file)));
+    } else {
+      const rises = countRises(was, now, renamed);
+      added = rises.map(({ file, before, count }) => `${file} (${before} to ${count})`);
+      moved = rises.filter(({ file }) => renamed.has(file));
     }
     if (added.length === 0) continue;
     const fix =
       rule === "L14"
         ? "register a reset in sketches/core-loop/tools/test_batch_driver.gd"
         : "fix the offence";
-    const moved = added.filter((key) => key.split(" -> ").some((file) => renamed.has(file)));
     const renames =
       moved.length === 0
         ? ", and no file it names was renamed"
@@ -746,7 +775,7 @@ export function baselineGrowth(before, after, renamed = new Map()) {
         "BASELINE",
         BASELINE_PATH,
         1,
-        `${rule} list ${change} (new: ${added.join(", ")}): ${fix} instead of listing it${exact ? "\n    An offence that moved with a split file passes only when it stays inside one directory" : ""}`,
+        `${rule} list ${change} (new: ${added.join(", ")}): ${fix} instead of listing it\n    An offence that moved with a split file passes only when it stays inside one directory`,
       ),
     );
   }

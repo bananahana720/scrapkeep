@@ -1912,7 +1912,7 @@ test("baselineGrowth fails a rule whose list gained an entry and names the rule,
   );
   assert.equal(
     baselineGrowth(base, { ...base, L15: { "c.gd": 3 } })[0].message,
-    "L15 list grew from 2 to 3 entries (new: c.gd (2 to 3)): fix the offence instead of listing it",
+    `L15 list grew from 2 to 3 entries (new: c.gd (2 to 3)): fix the offence instead of listing it${splitLine}`,
   );
 });
 
@@ -1930,14 +1930,23 @@ test("baselineGrowth passes a moved or removed entry, fails a rule with an empty
     baselineGrowth(base, { ...base, L1: ["a.gd", "moved/b.gd"] })[0].message,
     `L1 list has 1 entry the base list lacks, and no file it names was renamed (new: moved/b.gd): fix the offence instead of listing it${splitLine}`,
   );
-  assert.deepEqual(baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }), []);
+  assert.deepEqual(
+    baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }, new Map([["moved/c.gd", "c.gd"]])),
+    [],
+  );
+  assert.deepEqual(
+    baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }).map((item) => item.message),
+    [
+      `L15 list has 1 entry the base list lacks, and no file it names was renamed (new: moved/c.gd (0 to 2)): fix the offence instead of listing it${splitLine}`,
+    ],
+  );
   assert.deepEqual(baselineGrowth(base, { ...base, L1: ["a.gd"], L15: {} }), []);
   assert.deepEqual(baselineGrowth(base, { ...base, L99: ["new.gd"] }), []);
   assert.deepEqual(
     baselineGrowth(base, { ...base, L2: ["x.gd"], W1: { "y.gd": 1 } }).map((item) => item.message),
     [
       `L2 list grew from 0 to 1 entries (new: x.gd): fix the offence instead of listing it${splitLine}`,
-      "W1 list grew from 0 to 1 entries (new: y.gd (0 to 1)): fix the offence instead of listing it",
+      `W1 list grew from 0 to 1 entries (new: y.gd (0 to 1)): fix the offence instead of listing it${splitLine}`,
     ],
   );
 });
@@ -1954,7 +1963,7 @@ test("baselineGrowth fails a keyed list that swaps one entry for another, and pa
     L16: ["src/a.gd", "src/other/c.gd"],
     L19: ["tests/unit/b_case.gd"],
     L20: [up("core/a", "ui/x"), up("world/c", "ui/y")],
-    L14: ["src/s.gd:_renamed"],
+    L14: ["src/other/s.gd:_x"],
   };
   assert.deepEqual(
     baselineGrowth(base, swapped).map((item) => item.message),
@@ -1962,12 +1971,14 @@ test("baselineGrowth fails a keyed list that swaps one entry for another, and pa
       `L16 list has 1 entry the base list lacks, and no file it names was renamed (new: src/other/c.gd): fix the offence instead of listing it${splitLine}`,
       `L19 list has 1 entry the base list lacks, and no file it names was renamed (new: tests/unit/b_case.gd): fix the offence instead of listing it${splitLine}`,
       `L20 list has 1 entry the base list lacks, and no file it names was renamed (new: ${up("world/c", "ui/y")}): fix the offence instead of listing it${splitLine}`,
+      `L14 list has 1 entry the base list lacks, and no file it names was renamed (new: src/other/s.gd:_x): register a reset in sketches/core-loop/tools/test_batch_driver.gd instead of listing it${splitLine}`,
     ],
   );
   const renamed = new Map([
     ["src/other/c.gd", "src/b.gd"],
     ["tests/unit/b_case.gd", "tests/a_test.gd"],
     ["src/world/c.gd", "src/core/b.gd"],
+    ["src/other/s.gd", "src/s.gd"],
   ]);
   assert.deepEqual(baselineGrowth(base, swapped, renamed), []);
   const highMoved = { ...base, L20: [up("core/a", "ui/x"), up("core/b", "presentation/z")] };
@@ -2080,6 +2091,107 @@ test("baselineGrowth matches split entries one for one in an order that does not
   assert.deepEqual(baselineGrowth(base, { L20: [either, only] }), []);
   assert.deepEqual(baselineGrowth(base, { L20: [only, either] }), []);
   assert.deepEqual(baselineGrowth({ L20: [...base.L20].reverse() }, { L20: [only, either] }), []);
+});
+
+test("baselineGrowth follows a file moved to another directory under every entry form, and says so when the move does not excuse an entry", () => {
+  const forms = {
+    L14: (file) => `${file}:_cache`,
+    L19: (file) => file,
+    L20: (file) => `${file} -> src/ui/top.gd`,
+    L21: (file) => `${file}:_line`,
+  };
+  for (const [rule, entry] of Object.entries(forms)) {
+    const base = { [rule]: [entry("src/core/old.gd")] };
+    const moved = { [rule]: [entry("src/world/new.gd")] };
+    const renamed = new Map([["src/world/new.gd", "src/core/old.gd"]]);
+    assert.deepEqual(baselineGrowth(base, moved, renamed), [], rule);
+    assert.match(
+      baselineGrowth(base, moved)[0]?.message ?? "",
+      new RegExp(`^${rule} list has 1 entry the base list lacks, and no file it names was renamed`),
+      rule,
+    );
+    const other = { [rule]: [entry("src/world/new.gd"), entry("src/world/more.gd")] };
+    assert.deepEqual(
+      baselineGrowth(base, { [rule]: [entry("src/world/more.gd")] }, renamed).map(
+        (item) => item.message.split(" (new: ")[0],
+      ),
+      [`${rule} list has 1 entry the base list lacks, and no file it names was renamed`],
+      rule,
+    );
+    assert.equal(baselineGrowth(base, other, renamed).length, 1, rule);
+    const renamedButNew = { [rule]: [entry("src/world/new.gd")] };
+    assert.deepEqual(
+      baselineGrowth({ [rule]: [entry("src/boss/else.gd")] }, renamedButNew, renamed).map(
+        (item) => item.message.split(" (new: ")[0],
+      ),
+      [
+        `${rule} list has 1 entry the base list lacks; 1 of them names a renamed file, and the base list lacks it under the old name too`,
+      ],
+      rule,
+    );
+  }
+  const target = { L20: ["src/core/a.gd -> src/ui/old.gd"] };
+  assert.deepEqual(
+    baselineGrowth(
+      target,
+      { L20: ["src/core/a.gd -> src/presentation/new.gd"] },
+      new Map([["src/presentation/new.gd", "src/ui/old.gd"]]),
+    ),
+    [],
+  );
+});
+
+test("baselineGrowth holds L14 and L21 entries exact: a split inside one directory keeps the variable's name, and a renamed variable or a swapped offence fails", () => {
+  for (const rule of ["L14", "L21"]) {
+    const base = { [rule]: ["src/core/a.gd:_x", "src/core/b.gd:_y"] };
+    const grow = (list, renamed) =>
+      baselineGrowth(base, { [rule]: list }, renamed).map(
+        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
+      );
+    assert.deepEqual(grow(["src/core/a_part.gd:_x", "src/core/b.gd:_y"]), [], rule);
+    assert.deepEqual(grow(["src/core/a.gd:_z", "src/core/b.gd:_y"]), ["src/core/a.gd:_z"], rule);
+    assert.deepEqual(grow(["src/world/a.gd:_x", "src/core/b.gd:_y"]), ["src/world/a.gd:_x"], rule);
+    assert.deepEqual(grow(["src/core/a.gd:_x", "src/core/c.gd:_q"]), ["src/core/c.gd:_q"], rule);
+    assert.deepEqual(grow(["src/core/b.gd:_x", "src/core/b.gd:_y"]), [], rule);
+  }
+});
+
+test("baselineGrowth holds a count list file by file: a count moved inside one directory passes, and one hidden behind a fall elsewhere fails", () => {
+  for (const rule of ["L11", "L15", "W6"]) {
+    const base = { [rule]: { "src/core/a.gd": 2, "src/world/b.gd": 1 } };
+    const grow = (now, renamed) =>
+      baselineGrowth(base, { [rule]: now }, renamed).map(
+        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
+      );
+    assert.deepEqual(grow({ "src/core/a.gd": 2, "src/world/b.gd": 1 }), [], rule);
+    assert.deepEqual(grow({ "src/core/a.gd": 1, "src/world/b.gd": 1 }), [], rule);
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 1, "src/core/a_part.gd": 1, "src/world/b.gd": 1 }),
+      [],
+      rule,
+    );
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 1, "src/world/b.gd": 2 }),
+      ["src/world/b.gd (1 to 2)"],
+      rule,
+    );
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 2, "src/boss/c.gd": 1 }),
+      ["src/boss/c.gd (0 to 1)"],
+      rule,
+    );
+    assert.deepEqual(grow({ "src/core/a.gd": 2, "src/world/c.gd": 1 }), [], rule);
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 2, "src/ui/b.gd": 1 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
+      [],
+      rule,
+    );
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 2, "src/ui/b.gd": 2 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
+      ["src/ui/b.gd (1 to 2)"],
+      rule,
+    );
+  }
 });
 
 test("renamesSince maps each renamed file to its old name between two commits and in the working tree, and fails on a ref git cannot read", () => {
