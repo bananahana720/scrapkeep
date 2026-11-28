@@ -14,7 +14,6 @@ const DeathCause := preload("res://src/core/death_cause.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
@@ -94,7 +93,7 @@ var _missing_hand_ins: Array[String] = []
 
 
 func setup(ctx_ref, beacon_ref, draw_panel_fn := Callable(), victory_lap: GDScript = null, arena: GDScript = null,
-		event_director: GDScript = null, scene_boss_script := "") -> void:
+		event_director: GDScript = null, scene_boss_script := "", mount_start_card := Callable()) -> void:
 	ctx = ctx_ref
 	beacon = beacon_ref
 	_draw_panel = draw_panel_fn
@@ -102,21 +101,18 @@ func setup(ctx_ref, beacon_ref, draw_panel_fn := Callable(), victory_lap: GDScri
 	_arena = arena
 	_event_director = event_director
 	_scene_boss_script = scene_boss_script
+	classes = ClassDef.all()
+	start_card = mount_start_card.call(self) if mount_start_card.is_valid() else null
+	if start_card != null:
+		start_card.pick_requested.connect(take_start_pick)
+		start_card.reroll_requested.connect(reroll_start_pick)
+		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.covered = _start_card_covered
 	var given := {"victory lap": victory_lap != null, "boss arena": arena != null, "event director": event_director != null,
-		"scene boss script": scene_boss_script != ""}
+		"scene boss script": scene_boss_script != "", "start card": start_card != null}
 	_missing_hand_ins.assign(given.keys().filter(func(hand_in: String) -> bool: return not given[hand_in]))
 	if not _missing_hand_ins.is_empty():
 		push_error("flow: setup is missing the %s; no run will start" % ", ".join(_missing_hand_ins))
-	classes = ClassDef.all()
-	var layer := CanvasLayer.new()
-	layer.layer = 5
-	add_child(layer)
-	start_card = StartPickCard.new()
-	layer.add_child(start_card)
-	start_card.pick_requested.connect(take_start_pick)
-	start_card.reroll_requested.connect(reroll_start_pick)
-	start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
-	start_card.covered = _start_card_covered
 	ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
 	ctx.events.player_died.connect(_on_player_died)
 	ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
@@ -352,6 +348,8 @@ func new_run() -> void:
 
 
 func show_start_card() -> void:
+	if start_card == null:
+		return
 	var take = ctx.root.get("launch_take")
 	var host = ctx.root.get_node_or_null("Workshop")
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())

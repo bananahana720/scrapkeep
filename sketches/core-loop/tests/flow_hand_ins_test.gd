@@ -2,13 +2,14 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const CHILD := "res://tests/support/flow_hand_ins_child.gd"
-const HAND_INS := ["victory lap", "boss arena", "event director", "scene boss script"]
+const HAND_INS := ["victory lap", "boss arena", "event director", "scene boss script", "start card"]
 const WANT := [
 	"FLOW_HAND_INS missing nothing",
 	"FLOW_HAND_INS missing victory lap; launched false, resumed false, save reads 0, then class_select",
 	"FLOW_HAND_INS missing boss arena; launched false, resumed false, save reads 0, then class_select",
 	"FLOW_HAND_INS missing event director; launched false, resumed false, save reads 0, then class_select",
 	"FLOW_HAND_INS missing scene boss script; launched false, resumed false, save reads 0, then class_select",
+	"FLOW_HAND_INS missing start card; launched false, resumed false, save reads 0, then class_select",
 ]
 const REFUSED_STARTS := 3
 

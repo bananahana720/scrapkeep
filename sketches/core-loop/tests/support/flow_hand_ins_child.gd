@@ -7,6 +7,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 const BOSS_PATH := "res://src/boss/boss.gd"
 
 
@@ -22,8 +23,8 @@ class ReadStore:
 
 
 func _initialize() -> void:
-	var given := [VictoryLap, Arena, EventDirector, BOSS_PATH]
-	var blanks := [null, null, null, ""]
+	var given := [VictoryLap, Arena, EventDirector, BOSS_PATH, StartPickCard.mount]
+	var blanks := [null, null, null, "", Callable()]
 	print("FLOW_HAND_INS " + _try(given, false))
 	for skip in given.size():
 		var hand_ins := given.duplicate()
