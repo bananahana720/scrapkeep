@@ -36,6 +36,7 @@ const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 
 
 var ctx
+var label_font: Font
 var audio
 var juice
 var vfx
@@ -73,6 +74,9 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
+	if label_font == null:
+		push_error("presentation: no label font was handed in; the run's words use the engine's fallback font")
+		label_font = ThemeDB.fallback_font
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
@@ -112,6 +116,7 @@ func setup(ctx_ref) -> void:
 	add_child(companion_body)
 	companion_body.setup(ctx)
 	title_stage = TitleStage.new()
+	title_stage.label_font = label_font
 	add_child(title_stage)
 	title_stage.setup(ctx)
 	var layer := CanvasLayer.new()
@@ -132,6 +137,7 @@ func setup(ctx_ref) -> void:
 	add_child(panel_fx)
 	panel_fx.setup(ctx, audio)
 	flourish = FlourishPlayer.new()
+	flourish.label_font = label_font
 	add_child(flourish)
 	flourish.setup(ctx)
 	spillway_story = SpillwayStory.new()

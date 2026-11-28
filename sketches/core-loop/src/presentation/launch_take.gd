@@ -1,7 +1,6 @@
 extends Node
 
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -21,6 +20,7 @@ const LAYER := 120
 signal covered
 signal finished
 
+var word_font: Font
 var live := false
 var force_live := false
 var reduced_motion := false
@@ -67,9 +67,10 @@ func _ready() -> void:
 	_word.add_theme_color_override("font_color", Palette.CHARCOAL)
 	_word.add_theme_color_override("font_outline_color", Palette.AMBER)
 	_word.add_theme_constant_override("outline_size", 18)
-	var font: Font = UiFonts.bold()
-	if font != null:
-		_word.add_theme_font_override("font", font)
+	if word_font == null:
+		push_error("launch_take: no word font was handed in; the word keeps the theme's font")
+	else:
+		_word.add_theme_font_override("font", word_font)
 	_word.rotation = -0.12
 	_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_word)

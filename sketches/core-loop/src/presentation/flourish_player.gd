@@ -5,7 +5,6 @@ signal started(id: String)
 
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -40,6 +39,7 @@ const BASE_HEIGHT := 1080.0
 
 
 var ctx
+var label_font: Font
 var playing := false
 var id := ""
 var short := false
@@ -401,7 +401,7 @@ func _column_at(slot: String) -> Vector2:
 func _label(text: String, font_size: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_override("font", label_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:

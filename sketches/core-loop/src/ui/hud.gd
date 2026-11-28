@@ -457,6 +457,7 @@ func setup(game_ref) -> void:
 	consumable_slot = ConsumableSlot.new()
 	add_child(consumable_slot)
 	damage_numbers = DamageNumbers.new()
+	damage_numbers.number_font = UiFonts.mono()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
 		return {"ring": [reticle.rect(), _ball_rect()], "tags": edge_markers.tag_rects()}

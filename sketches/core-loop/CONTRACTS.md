@@ -442,7 +442,7 @@ The event_kinds shapes (`ring`, `diamond`, `chevron` and the rest) are glyphs, n
   - Contextual key glyphs sit beside the ball or the grapple target: `key_e` with `ab_sable_mount`, `key_rmb` with `ab_sable_move` and `key_space` with `ab_sable_vault`.
   - Edge markers use `obj_warden`, `obj_beacon` or `obj_gate`.
 - **Menus.** Class cards use `cls_<pilot>`, and every button draws its key's cap.
-- **Type.** Noto Sans Bold for words and Noto Sans Mono Bold for numbers, vendored in `assets/fonts/` with `OFL.txt` and `PROVENANCE.txt` (`src/ui/ui_fonts.gd`).
+- **Type.** Noto Sans Bold for words and Noto Sans Mono Bold for numbers, vendored in `assets/fonts/` with `OFL.txt` and `PROVENANCE.txt` (`src/ui/ui_fonts.gd`). The run's presentation pieces do not load it: `game.gd` hands the bold face to the launch take (`word_font`) and to the presentation module (`label_font`), which passes it to the flourish player and, through the title stage, to the title intro; the HUD hands the mono face to the damage numbers (`number_font`). A piece built without its face logs an error and draws in a default font.
 
 ### World prompt parts
 
