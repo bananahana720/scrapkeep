@@ -76,7 +76,6 @@ var ctx
 var map_id := ""
 var machines: Array = []
 var _built_for := -1
-static var _scenes := {}
 
 
 static func rows_for(map: String) -> Array:
@@ -261,11 +260,10 @@ static func _belt(root: Node3D, belt: Dictionary) -> void:
 
 
 static func _scene(path: String) -> PackedScene:
-	if not _scenes.has(path):
-		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
-		if _scenes[path] == null:
-			push_warning("work_machines: %s missing; its machines stay unbuilt" % path)
-	return _scenes[path]
+	var packed := ModelFile.kept(path)
+	if packed == null:
+		ModelFile.warn(path, "work_machines: %s missing; its machines stay unbuilt" % path)
+	return packed
 
 
 static var _painted := {}

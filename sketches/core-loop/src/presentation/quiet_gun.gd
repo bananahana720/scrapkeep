@@ -36,7 +36,7 @@ static func make(pilot: String):
 	gun.barrel.position.y = 0.7
 	var housing: Node3D
 	if ResourceLoader.exists(housing_path):
-		var scene: Node = load(housing_path).instantiate()
+		var scene: Node = ModelFile.scene(housing_path).instantiate()
 		var source := scene.find_child("BarrelHousing", true, false)
 		if source != null:
 			housing = source.duplicate()

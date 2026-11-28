@@ -222,7 +222,7 @@ func _rebuild(seats: Array, key: String) -> void:
 	if key == "":
 		return
 	var path := model_path(seats, model_dir) if seats.size() == Companion.SOCKETS else CHASSIS_PATH
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var packed := ModelFile.scene(path)
 	if packed != null:
 		_model = packed.instantiate() as Node3D
 	if _model != null and seats.size() == 1:
@@ -262,7 +262,7 @@ func _fallback() -> Node3D:
 
 func _seat_part(chassis: Node3D, id: String) -> void:
 	var path := PART_DIR + id + ".glb"
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return
 	var part := packed.instantiate() as Node3D
@@ -322,7 +322,7 @@ func _mount_marks(host: Node3D) -> Dictionary:
 	var skeleton := skeletons.front() as Skeleton3D if not skeletons.is_empty() else null
 	if skeleton == null or skeleton.find_bone("Hull") < 0:
 		return {}
-	var scene := (load(MARKS_PATH) as PackedScene).instantiate()
+	var scene := ModelFile.scene(MARKS_PATH).instantiate()
 	var hull := scene.find_child("Hull", false, false) as Node3D
 	if hull == null:
 		hull = scene as Node3D if scene.name == "Hull" else null

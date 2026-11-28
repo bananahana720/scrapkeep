@@ -684,7 +684,7 @@ func _instantiate_glb(path: String, label: String) -> Node3D:
 		push_warning("grapple_rig: missing GLB %s" % path)
 		return null
 	if not _scene_cache.has(path):
-		_scene_cache[path] = load(path)
+		_scene_cache[path] = ModelFile.scene(path)
 	var packed := _scene_cache[path] as PackedScene
 	if packed == null:
 		return null

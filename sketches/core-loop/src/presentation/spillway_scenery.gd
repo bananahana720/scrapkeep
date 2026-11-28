@@ -502,7 +502,7 @@ static func set_water_calm(on: bool) -> void:
 
 
 static func _water_edge_mesh(node_name: String, fallback: Mesh) -> Mesh:
-	var packed := load("res://assets/models/world_one/water_edges.glb") as PackedScene
+	var packed := ModelFile.scene("res://assets/models/world_one/water_edges.glb")
 	if packed == null:
 		return fallback
 	var scene := packed.instantiate()
@@ -520,7 +520,7 @@ const DAM_ROUGHNESS := {"paint": 0.8, "bare_metal": 0.45, "rubber": 0.95}
 
 
 static func _dam_detail(parent: Node3D) -> void:
-	var packed := load(DAM_PATH) as PackedScene
+	var packed := ModelFile.scene(DAM_PATH)
 	if packed == null:
 		push_warning("spillway_scenery: dam.glb missing, the dam face stays bare")
 		return

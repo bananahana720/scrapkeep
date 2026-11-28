@@ -341,7 +341,7 @@ static func hide_placeholder(mi: GeometryInstance3D) -> void:
 
 func _packed(path: String) -> PackedScene:
 	if not _scenes.has(path):
-		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		_scenes[path] = ModelFile.scene(path)
 	return _scenes[path] as PackedScene
 
 
