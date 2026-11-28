@@ -17,9 +17,8 @@ export const BASELINE_RULES = {
   L11: { shape: "count" },
   L14: {
     shape: "keys",
-    growth: "count",
     keyOf: (item) => item.key ?? item.path,
-    fileOf: (key) => key.split(":")[0],
+    filesOf: (key) => [key.split(":")[0]],
   },
   L15: { shape: "count" },
   L16: { shape: "keys" },
@@ -29,14 +28,16 @@ export const BASELINE_RULES = {
   L20: {
     shape: "keys",
     keyOf: (item) => item.key,
-    fileOf: (key) => key.split(" -> ")[0],
+    filesOf: (key) => key.split(" -> "),
   },
   L21: {
     shape: "keys",
     keyOf: (item) => item.key ?? item.path,
-    fileOf: (key) => key.split(":")[0],
+    filesOf: (key) => [key.split(":")[0]],
   },
   L22: { shape: "keys" },
+  L23: { shape: "keys" },
+  L24: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -572,7 +573,7 @@ export function applyBaseline(findings, baseline, exists) {
     if (spec.shape === "keys") {
       for (const key of baseline[rule] ?? []) {
         if (offendingKeys.has(`${rule}\0${key}`)) continue;
-        const file = spec.fileOf ? spec.fileOf(key) : key;
+        const [file] = entryFiles(rule, key);
         const label = key === file ? rule : `${rule} (${key})`;
         kept.push(
           finding(
@@ -656,23 +657,41 @@ export function renamesSince(base, head = null, { cwd = root } = {}) {
   return renamed;
 }
 
-function movedBySplit(fresh, gone) {
-  const now = fresh.split(" -> ");
-  const was = gone.split(" -> ");
+function entryFiles(rule, key) {
+  return BASELINE_RULES[rule]?.filesOf?.(key) ?? [key];
+}
+
+function renameFiles(key, files, rename) {
+  let out = "";
+  let at = 0;
+  files.forEach((file, index) => {
+    const found = key.indexOf(file, at);
+    out += key.slice(at, found) + rename(file, index);
+    at = found + file.length;
+  });
+  return out + key.slice(at);
+}
+
+function movedBySplit(rule, fresh, gone, movedTo) {
+  const now = entryFiles(rule, fresh);
+  const was = entryFiles(rule, gone);
   const at = now.findIndex((file, index) => file !== was[index]);
+  const dir = path.posix.dirname(now[at] ?? "");
   return (
     at !== -1 &&
     now.length === was.length &&
-    now.every((file, index) => index === at || file === was[index]) &&
-    path.posix.dirname(now[at]) === path.posix.dirname(was[at])
+    (dir === path.posix.dirname(was[at]) ||
+      dir === path.posix.dirname(movedTo.get(was[at]) ?? "")) &&
+    renameFiles(fresh, now, (file, index) => (index === at ? was[at] : file)) === gone
   );
 }
 
-function splitExcused(fresh, gone) {
+function splitExcused(rule, fresh, gone, renamed) {
+  const movedTo = new Map([...renamed].map(([file, old]) => [old, file]));
   const owner = new Map();
   const fit = (one, seen) => {
     for (const [at, entry] of gone.entries()) {
-      if (seen.has(at) || !movedBySplit(fresh[one], entry)) continue;
+      if (seen.has(at) || !movedBySplit(rule, fresh[one], entry, movedTo)) continue;
       seen.add(at);
       if (!owner.has(at) || fit(owner.get(at), seen)) {
         owner.set(at, one);
@@ -704,35 +723,36 @@ export function baselineGrowth(before, after, renamed = new Map()) {
       );
     if (!Object.hasOwn(before, rule)) continue;
     const was = before[rule];
-    const exact = Array.isArray(now) && BASELINE_RULES[rule]?.growth !== "count";
-    if (!exact && size(now) <= size(was)) continue;
-    const unmatched = [...(Array.isArray(was) ? was : [])];
-    const take = (key) => {
-      const at = unmatched.indexOf(key);
-      if (at !== -1) unmatched.splice(at, 1);
-      return at !== -1;
-    };
     const named = (key) =>
-      key
-        .split(" -> ")
-        .map((file) => renamed.get(file) ?? file)
-        .join(" -> ");
-    let added = Array.isArray(now)
-      ? now.filter((key) => !(exact && take(named(key))) && !take(key))
-      : Object.entries(now)
-          .filter(([file, count]) => count > (was?.[file] ?? 0))
-          .map(([file, count]) => `${file} (${was?.[file] ?? 0} to ${count})`);
+      renameFiles(key, entryFiles(rule, key), (file) => renamed.get(file) ?? file);
+    const exact = Array.isArray(now);
+    if (!exact && size(now) <= size(was)) continue;
+    let added;
+    let moved;
     if (exact) {
+      const unmatched = [...(Array.isArray(was) ? was : [])];
+      const take = (key) => {
+        const at = unmatched.indexOf(key);
+        if (at !== -1) unmatched.splice(at, 1);
+        return at !== -1;
+      };
+      added = now.filter((key) => !take(named(key)) && !take(key));
       const fresh = [...new Set(added.map(named))].sort();
-      const excused = splitExcused(fresh, [...unmatched].sort());
+      const excused = splitExcused(rule, fresh, [...unmatched].sort(), renamed);
       added = added.filter((key) => !excused.has(named(key)));
+      moved = added.filter((key) => entryFiles(rule, key).some((file) => renamed.has(file)));
+    } else {
+      const rises = Object.entries(now)
+        .map(([file, count]) => ({ file, before: was?.[renamed.get(file) ?? file] ?? 0, count }))
+        .filter(({ before, count }) => count > before);
+      added = rises.map(({ file, before, count }) => `${file} (${before} to ${count})`);
+      moved = rises.filter(({ file }) => renamed.has(file));
     }
     if (added.length === 0) continue;
     const fix =
       rule === "L14"
         ? "register a reset in sketches/core-loop/tools/test_batch_driver.gd"
         : "fix the offence";
-    const moved = added.filter((key) => key.split(" -> ").some((file) => renamed.has(file)));
     const renames =
       moved.length === 0
         ? ", and no file it names was renamed"
@@ -746,7 +766,7 @@ export function baselineGrowth(before, after, renamed = new Map()) {
         "BASELINE",
         BASELINE_PATH,
         1,
-        `${rule} list ${change} (new: ${added.join(", ")}): ${fix} instead of listing it${exact ? "\n    An offence that moved with a split file passes only when it stays inside one directory" : ""}`,
+        `${rule} list ${change} (new: ${added.join(", ")}): ${fix} instead of listing it${exact ? "\n    An offence that moved with a split file passes only when it stays inside one directory, or goes where git renamed its file" : ""}`,
       ),
     );
   }
@@ -1646,6 +1666,87 @@ export function lintL20(files, graph = buildScriptGraph(files), layers = LAYERS)
   return findings.sort((a, b) => (a.key ?? a.path).localeCompare(b.key ?? b.path));
 }
 
+export const SCREEN_CLASSES = [
+  "Theme",
+  "StyleBox\\w*",
+  "Font",
+  "FontFile",
+  "FontVariation",
+  "SystemFont",
+  "Control",
+  "\\w+Container",
+  "(?:Base|Check|Option|Menu|Link|Texture|ColorPicker)?Button",
+  "CheckBox",
+  "Label",
+  "Label3D",
+  "RichTextLabel",
+  "Panel",
+  "(?:Color|Texture|NinePatch)Rect",
+  "LineEdit",
+  "TextEdit",
+  "\\w*ProgressBar",
+  "[HV](?:Slider|Separator|ScrollBar)",
+  "SpinBox",
+  "CanvasItem",
+  "CanvasLayer",
+  "Node2D",
+  "ImageTexture",
+  "\\w+Mesh",
+  "SurfaceTool",
+];
+const screenClass = new RegExp(`\\b(?:${SCREEN_CLASSES.join("|")})\\b`, "g");
+export const BUILT_SCREEN_CLASSES = [
+  "MeshInstance3D",
+  "StandardMaterial3D",
+  "ORMMaterial3D",
+  "ShaderMaterial",
+  "CanvasItemMaterial",
+  "ParticleProcessMaterial",
+  "FogMaterial",
+  "\\w*SkyMaterial",
+];
+const builtScreenClass = new RegExp(
+  `\\b(${BUILT_SCREEN_CLASSES.join("|")})\\s*\\.\\s*new\\s*\\(`,
+  "g",
+);
+
+export function lintL23(files, dir = "core") {
+  const mine = files.filter((file) => srcRelPattern.test(file.path) && srcDir(file.path) === dir);
+  if (mine.length === 0)
+    return [
+      finding(
+        "L23",
+        `sketches/core-loop/src/${dir}`,
+        1,
+        `read no scripts under src/${dir}, so L23 checked nothing; run the lint from a full checkout`,
+      ),
+    ];
+  const findings = [];
+  for (const file of mine) {
+    let tripleQuote = null;
+    for (const line of codeLines(file.text)) {
+      const scanned = scanGdLine(line.raw, tripleQuote);
+      tripleQuote = scanned.tripleQuote;
+      const named = [
+        ...new Set([
+          ...(scanned.code.match(screenClass) ?? []),
+          ...[...scanned.code.matchAll(builtScreenClass)].map((match) => `${match[1]}.new()`),
+        ]),
+      ];
+      if (named.length > 0)
+        findings.push(
+          finding(
+            "L23",
+            file.path,
+            line.number,
+            `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
+          ),
+        );
+    }
+  }
+  return findings;
+}
+
 export function lintL17(file, text) {
   const findings = [];
   const lines = text.split("\n");
@@ -1701,6 +1802,8 @@ const scriptRootLiteral = /"res:\/\/(?:src|tools|tests)(?:\/[^"]*)?"/;
 const scriptPathLiteral = /"res:\/\/(?:src|tools|tests)\/[^"]*\.gd"/;
 const anyLiteral = /"[^"]*"/g;
 const textRead = /\bFileAccess\s*\.\s*(?:get_file_as_string|open)\s*\(([^)]*)/g;
+const anyRead = /\bFileAccess\s*\.\s*(?:get_file_as_string|get_file_as_bytes|open)\s*\(([^)]*)/g;
+const sourceRead = /\.\s*source_code\b(?!\s*=(?!=))/;
 const folderList = /\bDirAccess\s*\.\s*(?:open|get_files_at|get_directories_at)\s*\(([^)]*)/g;
 const scriptNameFilter = /\.ends_with\(\s*"\.gd"\s*\)|\.get_extension\(\)\s*==\s*"gd"/;
 const oldBinding =
@@ -1795,9 +1898,12 @@ const helperCall = (prefix, name, strict) =>
     "g",
   );
 
-function scanReads(file, rel, text, strict) {
+function scanReads(file, rel, text, level) {
+  const strict = level > 0;
+  const read = level > 1 ? anyRead : textRead;
   const scan = { file, rel, text, strict, reads: new Set(), throughParam: new Map(), lists: [] };
-  const reads = text.includes("FileAccess") || text.includes("DirAccess");
+  const sources = level > 1 && text.includes("source_code");
+  const reads = sources || text.includes("FileAccess") || text.includes("DirAccess");
   if (!reads && !(strict && text.includes("res://tests/"))) return { ...scan, lines: [] };
   const lines = codeLines(text);
   let scopes = null;
@@ -1823,7 +1929,7 @@ function scanReads(file, rel, text, strict) {
       : params.includes(first(bare).trim());
   for (const line of lines) {
     const { fn, lambda } = scope(line);
-    for (const { bare } of args(line, textRead)) {
+    for (const { bare } of args(line, read)) {
       if (/\bWRITE\b/.test(bare)) continue;
       for (const owner of strict ? [fn, lambda] : [fn])
         if (owner && mentions(bare, owner.params))
@@ -1831,7 +1937,8 @@ function scanReads(file, rel, text, strict) {
     }
   }
   for (const line of lines) {
-    for (const { arg } of args(line, textRead))
+    if (sources && sourceRead.test(scanGdLine(line.raw, null).code)) scan.reads.add(line);
+    for (const { arg } of args(line, read))
       if (
         !/\bWRITE\b/.test(arg) &&
         (scriptPathLiteral.test(arg) || (picksScripts && builtFromListing(arg)))
@@ -1871,27 +1978,31 @@ export function lintL19(files, relative) {
         "the shared source reader is not among the test scripts read, so L19 checked nothing; restore tests/support/source_scan.gd",
       ),
     ];
-  const scansOf = (strict) => {
+  const scansOf = (level) => {
     const scans = new Map();
     for (const file of files) {
       const rel = file.path.slice(relative.length + 1);
       if (rel !== SOURCE_READER && rel.startsWith("tests/"))
-        scans.set(rel, scanReads(file.path, rel, file.text, strict));
+        scans.set(rel, scanReads(file.path, rel, file.text, level));
     }
-    for (const scan of scans.values()) markHelperReads(scan, scan, strict ? "(?:self\\.)?" : "");
-    if (strict) markCrossFileReads(scans);
+    for (const scan of scans.values()) markHelperReads(scan, scan, level > 0 ? "(?:self\\.)?" : "");
+    if (level > 0) markCrossFileReads(scans);
     return scans;
   };
-  const old = scansOf(false);
+  const readings = [
+    ["L19", scansOf(0)],
+    ["L22", scansOf(1)],
+    ["L24", scansOf(2)],
+  ];
   const message =
     "reads script source by hand; read script source through tests/support/source_scan.gd";
-  return [...scansOf(true).values()].flatMap((scan) => {
-    const listed = old.get(scan.rel);
-    const shown = listed.reads.size > 0 ? listed : scan;
-    if (shown.reads.size === 0) return [];
+  return [...readings[2][1].keys()].flatMap((rel) => {
+    const [rule, scans] = readings.find(([, scans]) => scans.get(rel).reads.size > 0) ?? [];
+    if (!rule) return [];
+    const shown = scans.get(rel);
     return [...new Set([...shown.lists, ...shown.reads])]
       .sort((a, b) => a.number - b.number)
-      .map((line) => finding(shown === listed ? "L19" : "L22", scan.file, line.number, message));
+      .map((line) => finding(rule, shown.file, line.number, message));
   });
 }
 
@@ -1976,7 +2087,7 @@ export function lintSketch(sketch) {
   }
   const graph = buildScriptGraph(srcFiles);
   findings.push(...lintL16(srcFiles, graph));
-  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph));
+  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles));
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
     const words = lintWords({
