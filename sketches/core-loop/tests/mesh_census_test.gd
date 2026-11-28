@@ -20,6 +20,14 @@ const TOLERANCE := {
 	Mesh.ARRAY_TEX_UV: 0.0001,
 	Mesh.ARRAY_TEX_UV2: 0.0001,
 }
+const MODEL_TOLERANCE := {
+	Mesh.ARRAY_VERTEX: 0.0001,
+	Mesh.ARRAY_NORMAL: 0.001,
+	Mesh.ARRAY_TANGENT: 0.003,
+	Mesh.ARRAY_COLOR: 0.0001,
+	Mesh.ARRAY_TEX_UV: 0.0001,
+	Mesh.ARRAY_TEX_UV2: 0.0001,
+}
 const VISTA := "res://src/presentation/craft/vista_megastructures.gd"
 const MODELS := "res://assets/models"
 const MODELS_LEFT_OUT: Array[String] = ["res://assets/models/park/props"]
@@ -105,6 +113,11 @@ func _initialize() -> void:
 	for a in SUMMED:
 		spread.append("array %d %.9f of %s" % [a, worst.get(a, 0.0), TOLERANCE[a]])
 	print("mesh_census: largest sum difference from the pin on %s: %s" % [platform(), ", ".join(spread)])
+	var model_spread := PackedStringArray()
+	var model_worst: Dictionary = worst.get(MODEL_KEY, {})
+	for a in SUMMED:
+		model_spread.append("array %d %.9f of %s" % [a, model_worst.get(a, 0.0), MODEL_TOLERANCE[a]])
+	print("mesh_census: largest model file sum difference from the pin on %s: %s" % [platform(), ", ".join(model_spread)])
 	_check_real_changes_fail(got, meshes, pin_text, mode)
 	quit(_t.verdict())
 
@@ -196,6 +209,16 @@ func _check_real_changes_fail(got: Dictionary, meshes: Dictionary, pin_text: Str
 	winding[2] = second
 	flipped[Mesh.ARRAY_INDEX] = winding
 	_check_change_fails(got, mesh, key, flipped, "its first triangle's winding flipped", " index ", pin_text, mode)
+	var model_key := MODEL_KEY + "park/liner_east_wash.glb:liner_east_wash_recipe/liner_east_wash_body"
+	var model_mesh: ArrayMesh = meshes.get(model_key)
+	if not _t.check("the census holds %s to change" % model_key, model_mesh != null):
+		return
+	var turned := model_mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = turned[Mesh.ARRAY_NORMAL]
+	var first: int = turned[Mesh.ARRAY_INDEX][0] if turned[Mesh.ARRAY_INDEX] != null else 0
+	normals[first] += Vector3(0.002, 0.0, 0.0)
+	turned[Mesh.ARRAY_NORMAL] = normals
+	_check_change_fails(got, model_mesh, model_key, turned, "a normal turned by 0.002", " sum ", pin_text, mode)
 
 
 func _check_change_fails(got: Dictionary, mesh: ArrayMesh, key: String, arrays: Array, change: String, why: String, pin_text: String, mode: String) -> void:
@@ -312,7 +335,10 @@ static func compare(got: Dictionary, pin_text: String, exact: bool, worst := {})
 			if _render_line(key, got[key]) != raw[key]:
 				errors.append("changed " + key)
 		else:
-			var why := _close(got[key], want[key], worst)
+			var model := String(key).begins_with(MODEL_KEY)
+			if model and not worst.has(MODEL_KEY):
+				worst[MODEL_KEY] = {}
+			var why := _close(got[key], want[key], worst[MODEL_KEY] if model else worst, MODEL_TOLERANCE if model else TOLERANCE)
 			if why != "":
 				errors.append("changed %s (%s)" % [key, why])
 	for key in got:
@@ -321,7 +347,7 @@ static func compare(got: Dictionary, pin_text: String, exact: bool, worst := {})
 	return errors
 
 
-static func _close(have: Array, want: Array, worst: Dictionary) -> String:
+static func _close(have: Array, want: Array, worst: Dictionary, tolerance: Dictionary) -> String:
 	if have.size() != want.size():
 		return "%d surfaces, pinned %d" % [have.size(), want.size()]
 	var why := ""
@@ -350,7 +376,7 @@ static func _close(have: Array, want: Array, worst: Dictionary) -> String:
 			for k in va.size():
 				var d := absf(float(va[k]) - float(vb[k]))
 				worst[id] = maxf(float(worst.get(id, 0.0)), d)
-				if why == "" and not d <= float(TOLERANCE.get(id, 0.0)):
+				if why == "" and not d <= float(tolerance.get(id, 0.0)):
 					why = "surface %d array %d sum %d differs by %.9f" % [s, id, k, d]
 	return why
 
