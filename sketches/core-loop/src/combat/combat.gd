@@ -1544,7 +1544,7 @@ func _bat_by_ball(shells: Array) -> void:
 	for shell in shells:
 		if is_instance_valid(shell) and not shell.returned and shell.global_position.distance_to(ball) <= reach:
 			if _bat(shell) and dash_bat:
-				micro_mutations.note_micro("dash_vane", {"at": shell.global_position})
+				micro_mutations.note_micro("dash_vane")
 
 
 func _bat(shell: Node3D) -> bool:
@@ -1706,7 +1706,7 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 			hfx.add_rivet_hot_tracer(muzzle, aim["to"])
 		effects.beam(muzzle, aim["to"], Palette.COPPER, 0.16)
 	if ricochet_carve:
-		micro_mutations.note_cross("ricochet_canyon", {"extra_bounces": int(rc_row.get("extra_bounces", 2)), "bolts": fired})
+		micro_mutations.note_cross("ricochet_canyon")
 	if source == "weapon" and breaks_props and weapon == Weapons.CLAW_SWEEP:
 		ctx.break_props(muzzle + forward * (reach * 0.5), reach * 0.5, weapon)
 	var beat3_lunge := false
@@ -2236,7 +2236,7 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		if hit_dist > float(lb_row.get("min_range_m", 20.0)):
 			hit_knock *= 1.0 + float(lb_row.get("knock_bonus", 0.15))
 			long_barrel_stagger = true
-			micro_mutations.note_micro("long_barrel", {"dist": hit_dist, "knock": hit_knock})
+			micro_mutations.note_micro("long_barrel")
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	deal_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip)
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
