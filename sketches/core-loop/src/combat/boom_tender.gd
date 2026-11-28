@@ -64,8 +64,6 @@ var _buoy_pos := Vector3.ZERO
 var _buoy_return_from := Vector3.ZERO
 var _buoy_return_t := 0.0
 
-static var _shared: Array = []
-
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
@@ -165,9 +163,7 @@ func _pop_float(i: int) -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts(BODY, "boom_tender", true)
-	return _shared
+	return EnemyCasting.parts(BODY, "boom_tender", true)
 
 
 func _burst_count() -> int:

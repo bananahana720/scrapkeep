@@ -58,6 +58,7 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -492,11 +493,12 @@ func _run() -> void:
 	t.check("BotFairness.reset_for_tests reloads config cleanly",
 		not fairness_after.is_empty() and not is_same(fairness_before, fairness_after))
 
-	t.check("RampFlipper._parts populates _shared before reset", not RampFlipper._parts().is_empty())
+	t.check("RampFlipper._parts holds its model in ModelFile before reset", not RampFlipper._parts().is_empty() and not ModelFile._held.is_empty())
 	RampFlipper._warned_asset = true
+	ModelFile.warn("test_batch_reset_test", "test_batch_reset_test: a warning ModelFile must forget")
 	driver._reset()
-	t.check("RampFlipper cache and warning reset cleanly",
-		RampFlipper._shared.is_empty() and not RampFlipper._warned_asset)
+	t.check("ModelFile's held models and warnings, and RampFlipper's warning, reset cleanly",
+		ModelFile._held.is_empty() and ModelFile._warned.is_empty() and not RampFlipper._warned_asset)
 
 	var shipping_before := CosmeticArt.shipping_ids()
 	t.check("CosmeticArt.shipping_ids populates _shipping before reset", not shipping_before.is_empty())

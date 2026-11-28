@@ -10,8 +10,6 @@ const HP := 35.0
 var cupped := 0
 var _cup: MeshInstance3D
 
-static var _shared: Array = []
-
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
@@ -52,9 +50,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

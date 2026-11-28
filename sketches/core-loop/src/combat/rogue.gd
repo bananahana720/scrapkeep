@@ -88,8 +88,6 @@ var _last := Vector3.INF
 var wind_lane := 0.0
 var wind_ring := 0.0
 
-static var _model_warned := {}
-
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
@@ -431,15 +429,13 @@ func _build_model() -> bool:
 static func _model_scene(model_kind: String) -> Node3D:
 	var model: Dictionary = MODELS[model_kind]
 	var path := String(model.path)
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var packed := ModelFile.scene(path)
 	var scene := packed.instantiate() as Node3D if packed != null else null
 	if scene != null and _model_ok(scene, model):
 		return scene
 	if scene != null:
 		scene.free()
-	if not _model_warned.has(model_kind):
-		push_warning("rogue: missing or malformed " + path + "; using primitive fallback")
-		_model_warned[model_kind] = true
+	ModelFile.warn(path, "rogue: missing or malformed " + path + "; using primitive fallback")
 	return null
 
 

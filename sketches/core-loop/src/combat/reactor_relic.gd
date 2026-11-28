@@ -34,8 +34,6 @@ func _configure(threat: float) -> void:
 
 
 # Mesh templates are shared; flash and vent charge materials stay per enemy.
-static var _warned_asset := false
-static var _shared: Array = []
 var _vent_mesh: MultiMeshInstance3D
 var _vent_material: ShaderMaterial
 
@@ -102,32 +100,23 @@ void fragment() {
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_one/enemy_reactor.glb"
-	if not ResourceLoader.exists(path):
-		return []
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return []
-	var scene := packed.instantiate()
+	return ModelFile.held("res://assets/models/world_one/enemy_reactor.glb", "reactor_relic", func(root: Node) -> Array: return _cast(root), [])
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := -1
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("reactor_relic: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "ancient_enamel":
+			if ModelFile.slot(mesh.surface_get_material(i), "reactor_relic") == "ancient_enamel":
 				body = i
 			mesh.surface_set_material(i, painted)
-		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body})
-	scene.free()
-	return _shared
+		out.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body})
+	return out
 
 
 func _build_primitive_crew() -> void:

@@ -58,7 +58,6 @@ var _brakes_y := 0.0
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -343,9 +342,7 @@ func _snap_stake() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_three/enemy_ballast_heavy.glb", "ballast_heavy")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_three/enemy_ballast_heavy.glb", "ballast_heavy")
 
 
 func _exit_tree() -> void:

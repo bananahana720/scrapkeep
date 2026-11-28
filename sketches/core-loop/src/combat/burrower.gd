@@ -42,7 +42,6 @@ var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
-static var _shared: Array = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -106,9 +105,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
 
 
 func _pose() -> void:

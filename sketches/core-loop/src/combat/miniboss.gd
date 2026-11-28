@@ -70,8 +70,6 @@ var _core_scale_cur := 0.8
 var _core_lean_cur := 0.0
 var _core_color_cur := Palette.VERDIGRIS
 var _core_energy_cur := 0.0
-static var _shared: Dictionary = {}
-static var _asset_warned := false
 const POSES := {
 	"stalk": {"body": 0.0, "lean": 0.0, "splay": 0.0, "tuck": 0.0, "shield_in": 0.0, "shield_drop": 0.0, "hazard": false},
 	"slam_crouch": {"body": -0.3, "lean": 0.0, "splay": 0.6, "tuck": 0.0, "shield_in": 0.45, "shield_drop": 0.0, "hazard": false},
@@ -350,66 +348,44 @@ func _init_motion_rig() -> void:
 
 
 static func _asset_fallback() -> Dictionary:
-	if not _asset_warned:
-		push_warning("miniboss: missing or malformed " + MODEL_PATH + "; using primitive fallback")
-		_asset_warned = true
+	ModelFile.warn("miniboss", "miniboss: missing or malformed " + MODEL_PATH + "; using primitive fallback")
 	return {}
 
 
-static func _scene_transform(node: Node3D, scene: Node3D) -> Transform3D:
-	var result := node.transform
-	var parent := node.get_parent()
-	while parent != scene and parent is Node3D:
-		result = (parent as Node3D).transform * result
-		parent = parent.get_parent()
-	return result
-
-
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	if not ResourceLoader.exists(MODEL_PATH):
-		return _asset_fallback()
-	var packed := load(MODEL_PATH) as PackedScene
-	if packed == null:
-		return _asset_fallback()
-	var instance := packed.instantiate()
-	if not instance is Node3D:
-		instance.free()
-		return _asset_fallback()
-	var scene := instance as Node3D
+	var parts: Dictionary = ModelFile.held(MODEL_PATH, "miniboss", func(root: Node) -> Dictionary: return _cast(root), {})
+	return parts if not parts.is_empty() else _asset_fallback()
+
+
+static func _cast(root: Node) -> Dictionary:
+	if not root is Node3D:
+		return {}
+	var scene := root as Node3D
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	if rig == null:
-		scene.free()
-		return _asset_fallback()
+		return {}
 	for bone_name in MODEL_BONES:
 		if rig.find_bone(bone_name) < 0:
-			scene.free()
-			return _asset_fallback()
+			return {}
 	var meshes := []
 	for part_name in MODEL_PARTS:
 		var mi := scene.find_child(part_name, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() != 1:
-			scene.free()
-			return _asset_fallback()
+			return {}
 		var material := mi.mesh.surface_get_material(0)
 		var slot: String = {"MinibossHull": "fleet_paint", "MinibossArmour": "part_state", "MinibossCore": "core_state"}[part_name]
 		if material == null or material.resource_name != slot or (part_name != "MinibossCore" and mi.skin == null):
-			scene.free()
-			return _asset_fallback()
+			return {}
 		var mesh := mi.mesh.duplicate() as ArrayMesh
 		if mesh == null:
-			scene.free()
-			return _asset_fallback()
+			return {}
 		if part_name == "MinibossArmour":
 			var arrays := mesh.surface_get_arrays(0)
 			if arrays[Mesh.ARRAY_COLOR] == null:
-				scene.free()
-				return _asset_fallback()
+				return {}
 			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 			if colors.size() != (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
-				scene.free()
-				return _asset_fallback()
+				return {}
 			var uvs := PackedVector2Array()
 			for color in colors:
 				uvs.append(Vector2(0.5 / 24.0 if color.r < 0.01 else 1.0 / 6.0, 0.25))
@@ -420,8 +396,8 @@ static func _parts() -> Dictionary:
 		painted.vertex_color_use_as_albedo = true
 		mesh.surface_set_material(0, painted)
 		meshes.append({"name": part_name, "mesh": mesh, "skin": mi.skin,
-			"xform": _scene_transform(mi, scene)})
-	var rig_transform := _scene_transform(rig, scene)
+			"xform": ModelFile.relative(mi, scene)})
+	var rig_transform := ModelFile.relative(rig, scene)
 	for child in rig.get_children():
 		child.free()
 	rig.get_parent().remove_child(rig)
@@ -429,11 +405,9 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	var error := packed_rig.pack(rig)
 	rig.free()
-	scene.free()
 	if error != OK:
-		return _asset_fallback()
-	_shared = {"meshes": meshes, "rig": packed_rig}
-	return _shared
+		return {}
+	return {"meshes": meshes, "rig": packed_rig}
 
 
 func _model_pose(delta: float) -> void:

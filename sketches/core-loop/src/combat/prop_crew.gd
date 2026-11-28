@@ -32,8 +32,6 @@ const STALL_TRIGGER_S := 0.35
 const WALL_RAM_COLLAPSE_MULT := 2.0
 const WALL_RAM_RADIUS_MULT := 1.35
 
-static var _shared := {}
-
 var prop_up := true
 var drops := 0
 var jack_hammers := 0
@@ -103,16 +101,14 @@ func _build_body(parts: Dictionary) -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty() or not ResourceLoader.exists(BODY_PATH):
-		return _shared
-	var packed := load(BODY_PATH) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
+	return ModelFile.held(BODY_PATH, "prop_crew", func(root: Node) -> Dictionary: return _cast(root), {})
+
+
+static func _cast(root: Node) -> Dictionary:
 	var meshes := []
 	var sockets := {}
-	for node in scene.find_children("*", "Node3D", true, false):
-		var at: Transform3D = _local_to(scene, node)
+	for node in root.find_children("*", "Node3D", true, false):
+		var at: Transform3D = ModelFile.relative(node, root)
 		if node is MeshInstance3D:
 			var mesh: Mesh = node.mesh.duplicate()
 			var flash := -1
@@ -129,19 +125,7 @@ static func _parts() -> Dictionary:
 			meshes.append({"name": String(node.name), "mesh": mesh, "xform": at, "flash": flash})
 		elif String(node.name) in ["canopy_centre", "prop_hit", "crew_head"]:
 			sockets[String(node.name)] = at.origin
-	scene.free()
-	_shared = {"meshes": meshes, "sockets": sockets}
-	return _shared
-
-
-static func _local_to(root_node: Node, node: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != root_node:
-		if walk is Node3D:
-			xf = walk.transform * xf
-		walk = walk.get_parent()
-	return xf
+	return {"meshes": meshes, "sockets": sockets}
 
 
 func _build_roof() -> Node3D:

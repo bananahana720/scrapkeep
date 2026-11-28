@@ -128,18 +128,12 @@ func _build_crew() -> void:
 	_material.vertex_color_use_as_albedo = true
 
 
-static var _parts := {}
-
-
 static func parts(path: String) -> Dictionary:
-	if not _parts.has(path):
-		_parts[path] = _read(path)
-	return _parts[path]
+	return ModelFile.held(path, "splitter", func(root: Node) -> Dictionary: return _read(root))
 
 
-static func _read(path: String) -> Dictionary:
+static func _read(scene: Node) -> Dictionary:
 	var out := {"meshes": [], "sockets": {}}
-	var scene := (load(path) as PackedScene).instantiate()
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	for node in scene.find_children("*", "", true, false):
@@ -152,7 +146,6 @@ static func _read(path: String) -> Dictionary:
 			out["meshes"].append({"name": String(node.name), "mesh": mesh, "xform": node.transform, "paint": paint})
 		elif node is Node3D:
 			out["sockets"][String(node.name)] = (node as Node3D).transform
-	scene.free()
 	return out
 
 

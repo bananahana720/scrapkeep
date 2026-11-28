@@ -74,9 +74,6 @@ const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 
 func _build_tool() -> void:
 	_crew.free()
@@ -122,9 +119,10 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_mag_trapper.glb") as PackedScene).instantiate()
+	return ModelFile.held("res://assets/models/world_one/enemy_mag_trapper.glb", "mag_trapper", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
 	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
@@ -133,14 +131,10 @@ static func _parts() -> Dictionary:
 	var disc_paint := 0
 	var top_paint := 0
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("mag_trapper: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "mag_trapper")
 			if slot == "fleet_paint":
 				flash = i
 			elif slot == "paint" and node.name == "MagDiscs":
@@ -149,12 +143,10 @@ static func _parts() -> Dictionary:
 				top_paint = i
 			mesh.surface_set_material(i, core if slot == "class_accent" else (painted if slot == "paint" else charcoal))
 		meshes[node.name] = mesh
-	_shared = {"body": meshes["MagTrapperBody"], "discs": meshes["MagDiscs"], "flash": flash, "disc_paint": disc_paint,
+	return {"body": meshes["MagTrapperBody"], "discs": meshes["MagDiscs"], "flash": flash, "disc_paint": disc_paint,
 		"top": meshes["MagTopDisc"], "top_paint": top_paint,
-		"top_position": (scene.find_child("MagTopDisc", true, false) as Node3D).position,
-		"pivot": (scene.find_child("MagStack", true, false) as Node3D).position}
-	scene.free()
-	return _shared
+		"top_position": (root.find_child("MagTopDisc", true, false) as Node3D).position,
+		"pivot": (root.find_child("MagStack", true, false) as Node3D).position}
 
 
 func _update_flash(delta: float) -> void:

@@ -66,10 +66,6 @@ func _configure(threat: float) -> void:
 	attack_range = 24.0
 
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
@@ -125,24 +121,19 @@ void fragment() {
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb")) as PackedScene).instantiate()
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb"), "netcaster", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
-	var mesh: Mesh = (scene.find_child("NetcasterBody", true, false) as MeshInstance3D).mesh.duplicate()
+	var mesh: Mesh = (root.find_child("NetcasterBody", true, false) as MeshInstance3D).mesh.duplicate()
 	for i in mesh.get_surface_count():
-		var surface_material := mesh.surface_get_material(i)
-		if surface_material == null and not _warned_asset:
-			_warned_asset = true
-			push_warning("netcaster: surface has no material; using default finish")
-		if surface_material != null and surface_material.resource_name == "fleet_paint":
+		if ModelFile.slot(mesh.surface_get_material(i), "netcaster") == "fleet_paint":
 			flash = i
 		mesh.surface_set_material(i, painted)
-	_shared = {"body": mesh, "flash": flash}
-	scene.free()
-	return _shared
+	return {"body": mesh, "flash": flash}
 
 
 func _physics_process(delta: float) -> void:

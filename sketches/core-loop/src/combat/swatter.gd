@@ -38,7 +38,6 @@ var _sky_spank := false
 var _sky_primed := 0.0
 var _sky_vaulted := false
 var _sky_spiked := false
-static var _shared: Array = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -89,36 +88,24 @@ func _build_tool() -> void:
 	_box(Vector3(0.32, 0.18, 1.62), Palette.HAZARD, Vector3(0.0, 0.62, 5.4), 0.6, _paddle)
 
 
-static var _warned_asset := false
-
-
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb")
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb"), "swatter", func(root: Node) -> Array: return _cast(root), [])
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
 	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := -1
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("swatter: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "swatter") == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, painted)
-		_shared.append({"mesh": mesh, "xform": mi.transform, "body": body, "paddle": mi.name.begins_with("SwatterPaddle")})
-	scene.free()
-	return _shared
+		out.append({"mesh": mesh, "xform": mi.transform, "body": body, "paddle": mi.name.begins_with("SwatterPaddle")})
+	return out
 
 
 func _commit(to_ball: Vector3) -> Node3D:

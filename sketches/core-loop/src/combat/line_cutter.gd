@@ -52,7 +52,6 @@ var _boom_cut_done := false
 var _boom_batted := false
 var _body: MeshInstance3D
 var _throw_arm: MeshInstance3D
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -91,9 +90,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_three/enemy_line_cutter.glb", "line_cutter")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_three/enemy_line_cutter.glb", "line_cutter")
 
 
 func _pose() -> void:

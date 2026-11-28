@@ -97,31 +97,23 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 				_barrel_rest = mi.transform
 
 
-static var _warned_asset := false
-static var _shared: Array = []
-
-
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb"), "lobber", func(root: Node) -> Array: return _cast(root))
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
 	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := 0
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("lobber: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "lobber") == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, charcoal)
-		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body, "bulb": mi.name.begins_with("LobberBulb")})
-	scene.free()
-	return _shared
+		out.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body, "bulb": mi.name.begins_with("LobberBulb")})
+	return out
 
 
 func _apply_rest_look() -> void:
