@@ -1509,7 +1509,7 @@ func pre_contact_velocity(toward: Vector3) -> Vector3:
 	return best
 
 
-# `body` is untyped on purpose: a typed Node3D argument errors at the call when the body is freed.
+# quirk: `body` is untyped on purpose: a typed Node3D argument errors at the call when the body is freed.
 func touch_body(body, normal := Vector3.ZERO) -> void:
 	if not is_instance_valid(body) or not body is Node3D:
 		return
