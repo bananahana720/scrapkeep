@@ -118,7 +118,7 @@ func _build_tool() -> void:
 	_plate.mesh = parts["plates"]
 	_plate.material_override = _plate_material(_rim_mask())
 	_visual_parent().add_child(_plate)
-	_add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
+	add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
 
 
 static func _parts() -> Dictionary:

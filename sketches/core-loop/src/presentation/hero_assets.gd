@@ -2481,7 +2481,7 @@ func _add_warden_strokes(base: Node3D, look: Node3D, cue_owner: Node3D, rec: Dic
 				panel.add_child(seam)
 				_fit_warden_stroke(seam, jaw, faces)
 				rec.seams.append({"node": seam, "source": old})
-		var crack: Node3D = cue_owner._add_crack(panel, Vector3(0, 0, 0.08), 0.8)
+		var crack: Node3D = cue_owner.add_crack(panel, Vector3(0, 0, 0.08), 0.8)
 		for stroke in crack.get_children():
 			_fit_warden_stroke(stroke, jaw, faces)
 		rec.cracks.append(crack)
@@ -2781,7 +2781,7 @@ func _restore_warden(rec: Dictionary, keep_flights := false) -> void:
 			item.mesh.cast_shadow = item.shadow
 	if is_instance_valid(rec.warden):
 		for crack in rec.cracks:
-			rec.warden._cracks.erase(crack)
+			rec.warden.remove_crack(crack)
 	if is_instance_valid(rec.base):
 		rec.base.queue_free()
 
