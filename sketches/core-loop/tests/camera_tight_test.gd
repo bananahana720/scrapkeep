@@ -1,6 +1,7 @@
 extends SceneTree
 
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const T := preload("res://tests/support/t.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -558,7 +559,7 @@ func _overlaps_probe(at: Vector3) -> bool:
 	probe.radius = ChaseCamera.PROBE_RADIUS
 	query.shape = probe
 	query.transform = Transform3D(Basis.IDENTITY, at)
-	query.collision_mask = ChaseCamera.CAMERA_BODY_BIT
+	query.collision_mask = PhysicsLayers.CAMERA_MASK
 	return not root.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
@@ -704,10 +705,10 @@ func _shove_cutaway() -> void:
 	var solid := 0
 	var cut := 0
 	for body in original_layers:
-		if original_layers[body] == ChaseCamera.CAMERA_BODY_BIT:
+		if original_layers[body] == PhysicsLayers.CAMERA_MASK:
 			if body.collision_layer == 0:
 				cut += 1
-			elif body.collision_layer == ChaseCamera.CAMERA_BODY_BIT:
+			elif body.collision_layer == PhysicsLayers.CAMERA_MASK:
 				solid += 1
 		else:
 			_t.eq("B5 the shove preserves %s's gameplay layer" % body.name, body.collision_layer, original_layers[body])

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Triggers := preload("res://src/build/triggers.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PartMutations := preload("res://src/build/part_mutations.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -762,7 +763,7 @@ func _ping(target: String) -> bool:
 	var at := Vector3.INF
 	if target == "vault":
 		var best := INF
-		for node in build.get_tree().get_nodes_in_group("enemy"):
+		for node in build.get_tree().get_nodes_in_group(Groups.ENEMY):
 			if node is Node3D and is_instance_valid(node) and node.get("kind") == "vault":
 				var dist: float = node.global_position.distance_to(ctx.player.ball_position())
 				if dist < best:

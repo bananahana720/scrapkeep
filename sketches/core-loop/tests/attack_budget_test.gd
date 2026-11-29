@@ -26,6 +26,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Director := preload("res://src/world/director.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -199,7 +200,7 @@ func _hive() -> Node3D:
 	var hive: Node3D = script.new()
 	_game.ctx.root.add_child(hive)
 	hive.global_position = _ball_at
-	hive.add_to_group(AttackBudget.ANCHOR_GROUP)
+	hive.add_to_group(Augments.ANCHOR_GROUP)
 	return hive
 
 

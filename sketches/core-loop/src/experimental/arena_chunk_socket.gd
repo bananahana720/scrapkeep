@@ -1,6 +1,8 @@
 extends RefCounted
 
 
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+
 const SOCKET_TRAVERSAL_RAIL := &"TRAVERSAL_RAIL"
 const SOCKET_JUMP_PAD := &"JUMP_PAD"
 const SOCKET_HARPOON_ANCHOR := &"HARPOON_ANCHOR"
@@ -40,7 +42,6 @@ const BALL_COLLIDER_RADIUS_M := 1.0
 const MIN_TRAVERSAL_CLEARANCE_M := 4.2
 const MIN_COVER_SLOT_SPACING_M := 4.5
 const HARD_COVER_MIN_HEIGHT_M := 2.0
-const WORLD_LAYER_BIT := 1
 
 const TIER_0_MAX_Y := 4.5
 const TIER_1_MAX_Y := 12.0
@@ -182,7 +183,7 @@ static func validate_chunk(chunk_root: Node, config: Dictionary = {}) -> Diction
 			hard_cover_count += 1
 			if size.y < HARD_COVER_MIN_HEIGHT_M:
 				errors.append("hard cover %s is shorter than %.1f m (got %.2f m)" % [b["name"], HARD_COVER_MIN_HEIGHT_M, size.y])
-			if (int(b["layer"]) & WORLD_LAYER_BIT) == 0:
+			if (int(b["layer"]) & PhysicsLayers.WORLD_MASK) == 0:
 				bad_cover_layer += 1
 				errors.append("hard cover %s is missing WORLD_LAYER (bit 1)" % b["name"])
 		if role == "rim":

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
 
@@ -444,7 +445,7 @@ class AllyZone extends Node3D:
 		terrain = terrain_ref
 		center = at
 		position = center + Vector3(0.0, ZONE_LIFT, 0.0)
-		add_to_group("ally_zone")
+		add_to_group(Groups.ALLY_ZONE)
 		var key := _ring_mesh(radius, 0.28, PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
 		key.position.y = -0.02
 		add_child(key)
@@ -467,7 +468,7 @@ class AllyZone extends Node3D:
 		center = from
 		position = center + Vector3(0.0, ZONE_LIFT, 0.0)
 		basis = Basis.looking_at(dir, Vector3.UP)
-		add_to_group("ally_zone")
+		add_to_group(Groups.ALLY_ZONE)
 		var hw := width * 0.5
 		var key_mat := _mat(PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
 		var rim_mat := _mat(PaletteRef.AMBER, 0.96, ZONE_PRIORITY + 1)

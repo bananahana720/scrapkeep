@@ -249,6 +249,8 @@ The four kill-first specials (Foreman, Dispatcher, Splitter, Linker) each have a
 
 Every enemy is in group `enemy`, is on physics layer 3, and implements `knock(direction: Vector3, force: float)` and `flash()`. The ball calls those two for contact physics, so collisions have weight whatever combat does with the damage.
 
+Every physics layer and mask lives in `src/core/physics_layers.gd`. Group calls name their group through a constant: one in `src/core/groups.gd`, or one in the script that owns the group (`Augments.STAKE_GROUP`, `AttackBudget.ATTACKING`). `tests/unit/world_constants_case.gd` fails when a script under `src/` passes a quoted group name to a group call, quotes a `groups.gd` name (other than enemy, telegraph and threat) outside that file, writes a collision layer, mask or ray mask as a number, or declares a constant named `*GROUP` whose name another script's `*GROUP` constant or `groups.gd` already holds.
+
 ## Terrain API (world, `ctx.terrain`)
 
 Instance methods the spine and other modules may call:

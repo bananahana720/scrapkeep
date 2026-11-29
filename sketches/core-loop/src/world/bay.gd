@@ -11,6 +11,7 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const KIT := "res://assets/models/world_one/bay_kit.glb"
 const KIT_PARTS := ["BayCabin", "BayBellFrame", "BayBell", "BayMarbleToy", "BayYardWall", "BayPost", "BayPin", "CradleCup", "CradleMast"]
@@ -60,7 +61,7 @@ var visits := 0
 var jukebox := 0
 var lap := BayLap.new([Vector2(0.0, -(TRACK_R - 1.0)), Vector2(TRACK_L + TRACK_R - 1.0, 0.0),
 	Vector2(0.0, TRACK_R - 1.0), Vector2(-(TRACK_L + TRACK_R - 1.0), 0.0)])
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 var cruise := 14.0
 
 var _barge: Node3D

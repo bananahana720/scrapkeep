@@ -8,6 +8,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const GROUP := "ally_husk"
 const WRECK_SECONDS := 6.0
@@ -279,7 +280,7 @@ func record_wreck(enemy: Node3D) -> Dictionary:
 	else:
 		var k := String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var ro := bool(enemy.get("ringed_out")) if enemy.get("ringed_out") != null else false
-		if not can_leave_husk(k, ro, enemy.is_in_group("spectator")):
+		if not can_leave_husk(k, ro, enemy.is_in_group(Groups.SPECTATOR)):
 			return {}
 	var kind := String(enemy.get("kind"))
 	var elite := bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix")

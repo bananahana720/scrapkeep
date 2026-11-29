@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Groups := preload("res://src/core/groups.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 
 const PRIORITY := Threat.PRIORITY
@@ -284,7 +285,7 @@ func _cut_bound() -> void:
 
 
 func _build() -> void:
-	add_to_group("telegraph")
+	add_to_group(Groups.TELEGRAPH)
 	if is_hostile():
 		add_to_group(Threat.GROUP)
 	global_position = center + Vector3.UP * LIFT

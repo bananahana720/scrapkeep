@@ -16,6 +16,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 class SluicePayDevice extends "res://src/world/device.gd":
@@ -114,7 +115,7 @@ const PART_VIEW_MARGIN_M := 30.0
 var map
 var ground: Callable
 var cruise := 14.0
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 
 const CABLE_HANG := 1.3
 const CABLE_LAND_CLEAR := 1.05

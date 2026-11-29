@@ -2,6 +2,8 @@ extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -11,9 +13,9 @@ static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
 	probe.shape = shape
 	probe.target_position = Vector3(0.0, -(Tuning.RADIUS * 0.08 + Tuning.SKIN + 0.06), 0.0)
 	probe.max_results = 6
-	probe.collision_mask = 0
-	probe.set_collision_mask_value(1, true)
-	probe.set_collision_mask_value(3, true)
+	probe.collision_mask = PhysicsLayers.NONE
+	probe.set_collision_mask_value(PhysicsLayers.WORLD_LAYER, true)
+	probe.set_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)
 	probe.add_exception(owner_body)
 	# The cast must point at the world's down, not the ball's: as a plain child of the
 	# rolling body it turned with the spin and found the ground on only 38% of ticks
@@ -115,7 +117,7 @@ static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 
 
 static func world_face(collider) -> bool:
-	return collider is StaticBody3D and not (collider as Node).is_in_group("enemy")
+	return collider is StaticBody3D and not (collider as Node).is_in_group(Groups.ENEMY)
 
 
 static func _set_ground(state, normal) -> void:

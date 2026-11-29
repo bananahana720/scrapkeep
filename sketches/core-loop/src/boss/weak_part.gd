@@ -4,6 +4,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 const REACH := 2.8
 const GROUP := "weak_part"
@@ -35,7 +36,7 @@ func setup(id: String, _facing: Vector3) -> void:
 	name = "WeakPart_%s" % id
 	add_to_group(GROUP)
 	add_to_group(Augments.STAKE_GROUP)
-	collision_mask = 0
+	collision_mask = PhysicsLayers.NONE
 	var shape := CollisionShape3D.new()
 	var solid := BoxShape3D.new()
 	solid.size = SIZE
@@ -105,7 +106,7 @@ func _build_wreck() -> void:
 
 func set_state(value: int) -> void:
 	state = value
-	collision_layer = Augments.STAKE_MASK if value == WeakPoints.OPEN else 0
+	collision_layer = Augments.STAKE_MASK if value == WeakPoints.OPEN else PhysicsLayers.NONE
 	if _cover == null:
 		return
 	_cover.visible = value == WeakPoints.SHUT

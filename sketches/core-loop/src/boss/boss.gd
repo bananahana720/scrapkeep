@@ -5,6 +5,7 @@ const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const CHARGE_REACH := 1.5
 const CHARGE_RIM_CLEAR := 1.0
 const CHARGE_MIN_LANE := 4.0
@@ -1064,7 +1065,7 @@ func _clear_arc(from: Vector3, launch: Vector3) -> bool:
 	sphere.radius = Tuning.RADIUS * 0.95
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
-	query.collision_mask = 1 | 4
+	query.collision_mask = PhysicsLayers.WORLD_AND_ENEMIES_MASK
 	query.exclude = [ctx.player.body().get_rid()]
 	var g: float = ctx.tuning.f("gravity")
 	var at := from

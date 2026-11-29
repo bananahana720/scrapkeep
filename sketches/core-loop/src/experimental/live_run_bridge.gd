@@ -2,6 +2,7 @@ extends Node
 
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const EnvTags := preload("res://src/experimental/env_tags.gd")
 const PartResource := preload("res://src/experimental/part_resource.gd")
 const JuryRig := preload("res://src/experimental/jury_rig_synergies.gd")
@@ -539,8 +540,8 @@ func _build_chunk_foundation_and_ramp(holder: Node3D, site: Dictionary) -> void:
 	var mat := CraftLookdev.preset_material("scorched_concrete")
 	var body := StaticBody3D.new()
 	body.name = "ChunkFoundationBody"
-	body.collision_layer = 1
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.WORLD_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	holder.add_child(body)
 	var st_skirt := SurfaceTool.new()
 	st_skirt.begin(Mesh.PRIMITIVE_TRIANGLES)

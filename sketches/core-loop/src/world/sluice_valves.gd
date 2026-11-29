@@ -19,7 +19,6 @@ class ValveBiteBody extends StaticBody3D:
 
 const BODY_PATH := "res://assets/models/grapple/sluice_valve_body.glb"
 const WHEEL_PATH := "res://assets/models/grapple/sluice_valve_wheel.glb"
-const BITE_GROUP := "sluice_valve_bite"
 const WASH_SOURCE := "grapple_sluice"
 
 const BITE_RADIUS := 1.15
@@ -211,7 +210,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 	bite_body.collision_mask = PhysicsLayers.NONE
 	bite_body.add_to_group(Augments.ANCHOR_GROUP)
 	bite_body.add_to_group(Augments.WORLD_ANCHOR_GROUP)
-	bite_body.add_to_group(BITE_GROUP)
+	bite_body.add_to_group(Groups.SLUICE_VALVE_BITE)
 	bite_body.set_meta("sluice_valve_id", id)
 	var col := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()

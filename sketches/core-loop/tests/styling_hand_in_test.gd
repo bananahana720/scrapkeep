@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const Groups := preload("res://src/core/groups.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BOLD := "res://assets/fonts/NotoSans-Bold.ttf"
@@ -83,7 +84,7 @@ func _flourish() -> void:
 	var avoid := Control.new()
 	avoid.size = Vector2(10.0, 4.0)
 	avoid.position = Vector2(screen.x * 0.9, screen.y * PROMPTS_TOP - 5.0)
-	avoid.add_to_group(FlourishPlayer.AVOID_GROUP)
+	avoid.add_to_group(Groups.FLOURISH_AVOID)
 	root.add_child(avoid)
 	_t.near("a box to avoid just above the prompts band narrows the column", flourish._avoid_right(),
 		avoid.position.x - FlourishPlayer.AVOID_GAP * flourish._scale(), 0.001)

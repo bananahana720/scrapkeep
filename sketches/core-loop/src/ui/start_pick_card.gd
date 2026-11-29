@@ -10,6 +10,7 @@ const StartPicks := preload("res://src/core/start_picks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -82,7 +83,7 @@ func _init() -> void:
 	visible = false
 	set_process_input(false)
 	set_process_unhandled_input(false)
-	add_to_group("flourish_avoid")
+	add_to_group(Groups.FLOURISH_AVOID)
 
 
 func _ready() -> void:

@@ -1,6 +1,7 @@
 extends Control
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -269,7 +270,7 @@ func step(delta: float, view: Dictionary) -> void:
 func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and enemy.has_method("vault_anchor"):
 			var at: Vector3 = enemy.vault_anchor()
 			if at != Vector3.INF:

@@ -2,7 +2,6 @@ extends "res://src/combat/ultimate.gd"
 
 const Sticky := preload("res://src/combat/sticky.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Groups := preload("res://src/core/groups.gd")
 const Devices := preload("res://src/core/devices.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
