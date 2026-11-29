@@ -244,7 +244,7 @@ func _build_crew() -> void:
 		bone.position = Vector3(0.0, 0.8, 0.0)
 		joint.add_child(bone)
 		if i == 1:
-			_add_crack(bone, Vector3(0.0, 0.0, 0.2), 0.7)
+			add_crack(bone, Vector3(0.0, 0.0, 0.2), 0.7)
 		_seam(Vector3(0.4, 0.06, 0.4), Vector3.ZERO, joint)
 		at += Vector3.UP * 1.6
 	_lens = Node3D.new()

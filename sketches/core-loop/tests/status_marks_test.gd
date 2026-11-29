@@ -327,7 +327,7 @@ func _scan_check() -> void:
 		"enemy set_tint": _body(enemy, "func set_tint("),
 		"enemy _paint_plate": _body(enemy, "static func _paint_plate("),
 		"enemy _pulse_rim": _body(enemy, "func _pulse_rim("),
-		"enemy _add_crack": _body(enemy, "func _add_crack("),
+		"enemy add_crack": _body(enemy, "func add_crack("),
 		"vfx _on_deflected": _body("res://src/presentation/vfx.gd", "func _on_deflected("),
 	}
 	var bad: Array = []

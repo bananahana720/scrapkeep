@@ -432,6 +432,10 @@ func flash() -> void:
 	_flash = 1.0
 
 
+func flash_level() -> float:
+	return _flash
+
+
 func is_dead() -> bool:
 	return _dead
 
@@ -901,7 +905,7 @@ static func rim_frame_mask() -> ImageTexture:
 	return _frame_mask
 
 
-func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
+func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	var glyph := Node3D.new()
 	glyph.position = at
 	var mat := PaletteMaterials.unshaded(EventKinds.state_color("will_break"))
@@ -919,6 +923,10 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	parent.add_child(glyph)
 	_cracks.append(glyph)
 	return glyph
+
+
+func remove_crack(glyph: Node3D) -> void:
+	_cracks.erase(glyph)
 
 
 func _notification(what: int) -> void:

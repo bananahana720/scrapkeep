@@ -74,7 +74,7 @@ func build(owner_warden, half_height: float) -> void:
 	body_material.roughness = 0.5
 	plate_material = warden._plate_material(Enemy.rim_frame_mask())
 	_build_collar()
-	_build_jaws()
+	build_jaws()
 	_build_core()
 	_build_badge()
 
@@ -89,6 +89,14 @@ func jaw_open() -> float:
 
 func core_material() -> StandardMaterial3D:
 	return _core_material
+
+
+func jaws() -> Node3D:
+	return _jaws
+
+
+func seam_rows() -> Array:
+	return _seams
 
 
 func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -129,7 +137,7 @@ func _build_collar() -> void:
 	_mesh(band, body_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3))
 
 
-func _build_jaws() -> void:
+func build_jaws() -> void:
 	_jaws = Node3D.new()
 	_jaws.name = "Jaws"
 	add_child(_jaws)

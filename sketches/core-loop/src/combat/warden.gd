@@ -189,6 +189,14 @@ func visual_rig() -> Array[Node3D]:
 	return out
 
 
+func look() -> Node3D:
+	return _look
+
+
+func kit() -> Node3D:
+	return _kit
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -611,10 +619,10 @@ static func _driver_or_null(driver):
 
 
 func lined_hardpoint() -> int:
-	var kit = target.get("kit") if target != null else null
-	if kit == null or not kit.hooked or not kit.on_body or kit.anchor_body != self:
+	var ball_kit = target.get("kit") if target != null else null
+	if ball_kit == null or not ball_kit.hooked or not ball_kit.on_body or ball_kit.anchor_body != self:
 		return -1
-	if kit.line_state != Augments.LINE_LATCHED or _bitten >= hardpoints.size():
+	if ball_kit.line_state != Augments.LINE_LATCHED or _bitten >= hardpoints.size():
 		return -1
 	return _bitten
 
