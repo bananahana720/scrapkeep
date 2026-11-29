@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_fixtures()
 	_v1_migrates_to_2()
 	_companion_and_settled_round_trip()
+	_camp_value_saves_as_whole_doc_write()
 	_schema_3_never_saves()
 	_v3_migrates_to_4()
 	_v3_seen_already_present()
@@ -479,6 +480,40 @@ func _v1_migrates_to_2() -> void:
 	q.load_profile()
 	_t.check("META-7 v2 reload keeps every unlock", q.has_pilot("runner_gunner") and q.has_cosmetic("paint_rust") and q.earned("first_win") and q.has_world("slag_bowl"))
 	_t.check("META-7 v2 resave needs no second backup", q.save() and _bytes(path + ".v1") == original and not FileAccess.file_exists(path + ".v1.1"))
+
+
+func _camp_value_saves_as_whole_doc_write() -> void:
+	var writes := [
+		["work_orders", {"pinned": ["wo_moss_1"], "rotation": ["so_w1_moss_gamble", "so_hard_fleet_clear"]}],
+		["meta_overrides", {"active": ["code_single_docket"]}],
+		["work_orders", {"pinned": [], "last_completed": ["wo_moss_1"], "rotation": ["so_w1_set_complete"]}],
+		["alt_loadouts", {"tarn": {"smash": "alt_tarn_rend_drag"}, "runner_gunner": {"special": "alt_rivet_point_blank"}}],
+	]
+	var keyed := Profile.new(_fresh_path())
+	var whole := Profile.new(_fresh_path())
+	var planted := Profile.new(_fresh_path())
+	_t.check("CK loads", keyed.load_profile() and whole.load_profile() and planted.load_profile())
+	for w in writes:
+		var value: Dictionary = (w[1] as Dictionary).duplicate(true)
+		keyed.set_camp_value(String(w[0]), value)
+		value["leaked"] = true
+		var doc := whole.camp()
+		doc[String(w[0])] = w[1]
+		whole.set_camp(doc)
+		planted.set_camp_value(String(w[0]), w[1])
+	planted.set_camp_value("meta_overrides", {"active": []})
+	var read = keyed.camp_value("work_orders", {})
+	_t.eq("CK keyed read returns the last write", read, writes[2][1])
+	(read as Dictionary)["pinned"] = ["wo_changed"]
+	_t.eq("CK keyed read hands out a copy", keyed.camp_value("work_orders", {}), writes[2][1])
+	_t.eq("CK keyed read falls back on a missing key", keyed.camp_value("no_such_key", "none"), "none")
+	_t.check("CK all three save", keyed.save() and whole.save() and planted.save(), "%s %s %s" % [keyed.last_error, whole.last_error, planted.last_error])
+	var keyed_bytes := _bytes(keyed.path)
+	var whole_bytes := _bytes(whole.path)
+	_t.check("CK saved files are not empty", not keyed_bytes.is_empty() and not whole_bytes.is_empty(), "%d %d" % [keyed_bytes.size(), whole_bytes.size()])
+	_t.check("CK saved file holds every written key", ["work_orders", "meta_overrides", "alt_loadouts", "wo_moss_1"].all(func(k): return keyed_bytes.get_string_from_utf8().contains(k)))
+	_t.eq("CK keyed writes save the same bytes as whole-doc writes", keyed_bytes, whole_bytes)
+	_t.check("CK a different value saves different bytes", _bytes(planted.path) != whole_bytes)
 
 
 func _companion_and_settled_round_trip() -> void:

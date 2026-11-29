@@ -674,7 +674,7 @@ ArmInstantCharge ==
 
 \* ---------------------------------------------------------------------------
 \* 3. Kest ("kest", trigger "lob_snap"): weapon_driver.gd _step_lob_snap &
-\*    combat.gd _step_sticky_weapon / _fire_line / _detonate
+\*    combat.gd _step_sticky_weapon / fire_line / detonate
 \* ---------------------------------------------------------------------------
 StepKest(inp) ==
     /\ weapon = "kest"
@@ -829,7 +829,7 @@ StepKest(inp) ==
                    /\ TrackProgress(cdNext = 0)
                    /\ last_act' = IF jammed THEN "jam_fire" ELSE "kest_throw"
 
-\* Kest Detonation Line (combat.gd _fire_line -> weapon_driver.consume_snap_window):
+\* Kest Detonation Line (combat.gd fire_line -> weapon_driver.consume_snap_window):
 \* If the caught charge's snap window is open, takes the snap burst and consumes
 \* the window once; otherwise detonates plain and notifies charge gone.
 KestDetonationLine ==
@@ -864,7 +864,7 @@ KestDetonationLine ==
                    beat_skip_pay, grew_without_roll, last_cost, last_refund>>
 
 \* Kest live charge detonates plain on fuse expiry or enemy contact:
-\* combat.gd _detonate(charge, false) -> weapon_driver.notify_lob_charge_gone(tok).
+\* combat.gd detonate(charge, false) -> weapon_driver.notify_lob_charge_gone(tok).
 KestChargePlainDetonate ==
     /\ flow = "play" /\ ~paused
     /\ weapon = "kest"
@@ -1060,7 +1060,7 @@ StepTarn(inp) ==
 
 \* ---------------------------------------------------------------------------
 \* 5. Tally ("tally", trigger "stamp"): weapon_driver.gd _step_stamp /
-\*    commit_stamp + combat.gd _step_cards / _step_roll_restore / _run_balance
+\*    commit_stamp + tally_kit.gd step / _step_roll_restore / run_balance
 \* ---------------------------------------------------------------------------
 StepTally(inp) ==
     /\ weapon = "tally"
@@ -1170,7 +1170,7 @@ TallyRollRefill ==
 
 \* ---------------------------------------------------------------------------
 \* 6. Cannon ("cannon", trigger "lock"): weapon_driver.gd _step_lock /
-\*    _release_lock + combat.gd _step_cannon_paint / _fire_cannon_lane
+\*    _release_lock + cannon_kit.gd _step_cannon_paint / fire_cannon_lane
 \* ---------------------------------------------------------------------------
 StepCannon(inp) ==
     /\ weapon = "cannon"
@@ -1267,7 +1267,7 @@ StepCannon(inp) ==
 
 \* ---------------------------------------------------------------------------
 \* Procs: combat.gd _proc_volley -> _fire(weapon, "item_proc") /
-\*        _run_balance(..., "item_proc") / _fire_cannon_lane(..., "item_proc")
+\*        tally_kit.run_balance(..., "item_proc") / cannon.fire_cannon_lane(..., "item_proc")
 \* ---------------------------------------------------------------------------
 ProcVolley ==
     /\ InPlayTick
@@ -1342,7 +1342,7 @@ TogglePause ==
                       grew_without_roll, last_cost, last_refund>>
 
 \* Ultimate starts: combat.gd -> weapon_driver.interrupt(INTERRUPT_ULTIMATE)
-\* + _clear_cannon_paint() + cancel weapon gauge.
+\* + cannon.clear_cannon_paint() + cancel weapon gauge.
 \* Drops charge, lob gauge, snap lock, painted lane, beat count, and buffer;
 \* spends waiting/open window; keeps reload running; never fires a shot.
 InterruptUltimate ==
@@ -1474,7 +1474,7 @@ BoundaryWired ==
 
 \* Quit to title: flow.show_title() / summary close.
 \* WC-1 closed by W46-FIX1 PR #1229: combat.gd calls weapon_driver.reset() and
-\* _clear_cannon_paint() on run_ended and flow_changed("summary" | "title").
+\* cannon.clear_cannon_paint() on run_ended and flow_changed("summary" | "title").
 QuitToTitle ==
     /\ (flow = "dead" \/ (AllowDirectTitleQuit /\ flow = "play"))
     /\ flow' = "title"
