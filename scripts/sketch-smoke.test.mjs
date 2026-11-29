@@ -788,6 +788,200 @@ test("a stale waiter directory is swept and a fresh one is kept", async () => {
   }
 });
 
+const slotNames = (directory) => readdirSync(directory).filter((name) => name.startsWith("slot-"));
+
+const spinPastMillisecond = () => {
+  const now = Date.now();
+  while (Date.now() <= now);
+};
+
+function parkedWaiter(options) {
+  const waiter = { wake: null };
+  let parked;
+  const nextPark = () => new Promise((resolve) => (parked = () => resolve("parked")));
+  waiter.park = nextPark();
+  waiter.lease = acquireSlot({
+    ...options,
+    log: () => {},
+    sleep: () =>
+      new Promise((resolve, reject) => {
+        waiter.wake = { resolve, reject };
+        parked();
+      }),
+  });
+  waiter.next = () => Promise.race([waiter.park, waiter.lease.then(() => "acquired")]);
+  waiter.poll = () => {
+    const { resolve } = waiter.wake;
+    waiter.wake = null;
+    waiter.park = nextPark();
+    resolve();
+    return waiter.next();
+  };
+  waiter.stop = async () => {
+    waiter.wake?.reject(new Error("the test stopped this waiter"));
+    const lease = await waiter.lease.catch(() => null);
+    lease?.release();
+  };
+  return waiter;
+}
+
+test("a freed slot goes to the waiter that has waited longest", { timeout: 5_000 }, async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-order-"));
+  const waiters = [];
+  let first;
+  try {
+    first = await acquireSlot({
+      directory,
+      slots: 1,
+      sleep: async () => assert.fail("unexpected wait"),
+    });
+    const older = parkedWaiter({ directory, slots: 1 });
+    waiters.push(older);
+    assert.equal(await older.next(), "parked");
+    spinPastMillisecond();
+    const newer = parkedWaiter({ directory, slots: 1 });
+    waiters.push(newer);
+    assert.equal(await newer.next(), "parked");
+    first.release();
+    assert.equal(await newer.poll(), "parked", "the newer waiter took the older one's slot");
+    assert.deepEqual(slotNames(directory), []);
+    assert.equal(await older.poll(), "acquired");
+    const held = await older.lease;
+    assert.equal(held.slot, path.join(directory, "slot-0"));
+    assert.equal(await newer.poll(), "parked");
+    held.release();
+    assert.equal(await newer.poll(), "acquired");
+    assert.equal((await newer.lease).slot, path.join(directory, "slot-0"));
+  } finally {
+    first?.release();
+    for (const waiter of waiters) await waiter.stop();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("a crashed or hung waiter does not hold the queue", { timeout: 5_000 }, async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-recovery-"));
+  let lease;
+  try {
+    const dead = spawnSync(process.execPath, ["-e", ""]);
+    assert.equal(dead.status, 0);
+    assert.throws(() => process.kill(dead.pid, 0), { code: "ESRCH" });
+    const plant = (name, pid) => {
+      const dir = path.join(directory, name);
+      mkdirSync(dir);
+      writeFileSync(path.join(dir, name), pid);
+      return dir;
+    };
+    const crashed = plant("claim-1-dead", String(dead.pid));
+    const hung = plant("claim-1-hung", String(process.pid));
+    const old = (Date.now() - STALE_CLAIM_MS - 60_000) / 1000;
+    utimesSync(hung, old, old);
+    lease = await acquireSlot({
+      directory,
+      slots: 1,
+      sleep: async () => assert.fail("a crashed or hung waiter held the queue"),
+    });
+    assert.equal(lease.slot, path.join(directory, "slot-0"));
+    assert.equal(existsSync(hung), false);
+    assert.equal(existsSync(crashed), true);
+  } finally {
+    lease?.release();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  "a caller with more slots takes the ones an older waiter cannot use",
+  { timeout: 5_000 },
+  async () => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-mixed-"));
+    const leases = [];
+    let older;
+    try {
+      const three = {
+        directory,
+        slots: 3,
+        sleep: async () => assert.fail("a free slot no older waiter can use stayed idle"),
+      };
+      leases.push(await acquireSlot(three));
+      leases.push(await acquireSlot(three));
+      older = parkedWaiter({ directory, slots: 2 });
+      assert.equal(await older.next(), "parked");
+      spinPastMillisecond();
+      leases.push(await acquireSlot(three));
+      assert.equal(leases[2].slot, path.join(directory, "slot-2"));
+    } finally {
+      for (const lease of leases) lease.release();
+      await older?.stop();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test("a freed slot inside an older waiter's range is left for it", { timeout: 5_000 }, async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-counts-"));
+  const leases = [];
+  const waiters = [];
+  try {
+    const three = { directory, slots: 3, sleep: async () => assert.fail("unexpected wait") };
+    for (let index = 0; index < 3; index++) leases.push(await acquireSlot(three));
+    const older = parkedWaiter({ directory, slots: 2 });
+    waiters.push(older);
+    assert.equal(await older.next(), "parked");
+    spinPastMillisecond();
+    const newer = parkedWaiter({ directory, slots: 3 });
+    waiters.push(newer);
+    assert.equal(await newer.next(), "parked");
+    leases[1].release();
+    assert.equal(
+      await newer.poll(),
+      "parked",
+      "the newer 3-slot waiter took slot-1 from the older 2-slot one",
+    );
+    assert.deepEqual(slotNames(directory).sort(), ["slot-0", "slot-2"]);
+    assert.equal(await older.poll(), "acquired");
+    assert.equal((await older.lease).slot, path.join(directory, "slot-1"));
+  } finally {
+    for (const lease of leases) lease.release();
+    for (const waiter of waiters) await waiter.stop();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  "an older waiter with no readable pid is passed over, and a live one whose name is not a ticket blocks every slot",
+  { timeout: 5_000 },
+  async () => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-queue-names-"));
+    try {
+      const plant = (name, pid) => {
+        const dir = path.join(directory, name);
+        mkdirSync(dir);
+        if (pid !== undefined) writeFileSync(path.join(dir, name), pid);
+        return dir;
+      };
+      plant("claim-1-1-1-nopid");
+      plant("claim-1-1-1-empty", "");
+      plant("claim-1-1-1-bad", "x");
+      const lease = await acquireSlot({
+        directory,
+        slots: 1,
+        sleep: async () => assert.fail("a waiter with no readable pid held the queue"),
+      });
+      assert.equal(lease.slot, path.join(directory, "slot-0"));
+      lease.release();
+      for (const name of ["claim-1-2-345678", "claim-1-0-1-zero", "claim-12345-678901"]) {
+        const dir = plant(name, String(process.pid));
+        assert.equal(await wouldWait({ directory, slots: 3 }), true, name);
+        rmSync(dir, { recursive: true, force: true });
+      }
+      assert.deepEqual(slotNames(directory), []);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
 test("acquireMachine claims a slot and records wait duration", async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-named-slot-"));
   const exitsBefore = new Set(process.listeners("exit"));
@@ -1405,7 +1599,6 @@ const quietDir = () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-quiet-"));
   return { directory, quietDirectory: directory, log: () => {} };
 };
-const slotNames = (directory) => readdirSync(directory).filter((name) => name.startsWith("slot-"));
 
 test("a runner waits while a frame reading holds the machine quiet", async () => {
   const at = quietDir();
