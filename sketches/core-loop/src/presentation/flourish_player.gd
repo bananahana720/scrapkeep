@@ -5,8 +5,6 @@ signal started(id: String)
 
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Comfort := preload("res://src/core/comfort.gd")
@@ -40,6 +38,8 @@ const BASE_HEIGHT := 1080.0
 
 
 var ctx
+var label_font: Font
+var screen_band: Callable
 var playing := false
 var id := ""
 var short := false
@@ -401,7 +401,7 @@ func _column_at(slot: String) -> Vector2:
 func _label(text: String, font_size: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_override("font", label_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:
@@ -536,8 +536,8 @@ func _seat(node: Control, at: Vector2) -> void:
 	node.reset_size()
 	var screen := _screen()
 	var tilt_y := node.size.x * absf(sin(deg_to_rad(node.rotation_degrees))) + 2.0
-	var floor_y := ScreenRegions.rect("prompts", screen).position.y - 8.0 * _scale() - tilt_y
-	var ceiling := ScreenRegions.rect("toasts", screen).end.y + tilt_y
+	var floor_y: float = screen_band.call("prompts", screen).position.y - 8.0 * _scale() - tilt_y
+	var ceiling: float = screen_band.call("toasts", screen).end.y + tilt_y
 	node.position = Vector2(at.x, maxf(ceiling, minf(at.y, floor_y - node.size.y)))
 
 
@@ -581,7 +581,7 @@ func _avoid_right() -> float:
 	var screen := _screen()
 	var right := INF
 	var top: float = screen.y * SLOT_Y.left_top
-	var band := Rect2(0.0, top, screen.x, ScreenRegions.rect("prompts", screen).position.y - top)
+	var band := Rect2(0.0, top, screen.x, screen_band.call("prompts", screen).position.y - top)
 	for rect in _avoid_rects():
 		if rect.intersects(band) and rect.position.x > screen.x * COLUMN_X:
 			right = minf(right, rect.position.x - AVOID_GAP * _scale())

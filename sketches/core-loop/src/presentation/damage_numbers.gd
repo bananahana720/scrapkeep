@@ -1,7 +1,6 @@
 extends Control
 
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
@@ -38,6 +37,7 @@ const CRIT_RIM_COLOUR := Palette.LEDGER_CREAM
 
 var project: Callable
 var keep_off: Callable
+var number_font: Font
 
 var _numbers: Array = []
 
@@ -212,7 +212,14 @@ func path_rects(except: Dictionary = {}) -> Array[Rect2]:
 
 
 func _text_width(number: Dictionary, size: int) -> float:
-	return UiFonts.mono().get_string_size(str(maxi(1, roundi(number["value"]))), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return _font().get_string_size(str(maxi(1, roundi(number["value"]))), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+func _font() -> Font:
+	if number_font == null:
+		push_error("damage_numbers: no number font was handed in; numbers draw in the engine's fallback font")
+		number_font = ThemeDB.fallback_font
+	return number_font
 
 
 func visible_count() -> int:
@@ -256,7 +263,7 @@ func _draw() -> void:
 		var pop := pop_scale(age, value, crit)
 		var draw_size := clampi(roundi(float(base_size) * pop), 1, roundi(float(MEGA_FONT) * BIG_CRIT_POP_PEAK))
 		var text := str(maxi(1, roundi(value)))
-		var font := UiFonts.mono()
+		var font := _font()
 		var lift := float(draw_size - base_size) * 0.35
 		var spot: Vector2 = p + Vector2(-_text_width(number, draw_size) * 0.5, -RISE * t + lift)
 		var style := crit_outline_style(draw_size, crit)
