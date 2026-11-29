@@ -1176,7 +1176,6 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
     { name: "boot", ok: true, detail: { note: "300 frames" }, stageMs: 25 },
   ]);
 
-  // Boot failure stops queued lanes before they start
   const failPool = lanePool(2);
   let failStopped = false;
   let stopCalls = 0;
@@ -1216,7 +1215,6 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
     { name: "boot", ok: false, detail: { note: "the test exited with code 1" } },
   ]);
 
-  // Killed boot (due to another test's prRed) does not record a false boot failure
   const killStages = [];
   const killedBoot = await runBootTask({
     inLane: lanePool(2),
@@ -1882,7 +1880,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     solo: (t) => t.includes("solo_"),
   });
 
-  // 1/1 is identical to unsharded
   const single = shardLanePlan(base, { index: 1, total: 1 }, 4);
   assert.deepEqual(
     single.parallel.map((r) => r.test),
@@ -1893,7 +1890,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     base.solo.map((r) => r.test),
   );
 
-  // Check union == exact original set, disjointness, balance, and deterministic order across N=2,3,4
   for (const total of [2, 3, 4]) {
     const shards = Array.from({ length: total }, (_, i) =>
       shardLanePlan(base, { index: i + 1, total }, 4),
@@ -1909,7 +1905,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
         assert.equal(seenSolo.has(row.test), false, `duplicate solo ${row.test}`);
         seenSolo.add(row.test);
       }
-      // Tier 0 tests stay ahead of tier > 0 tests inside each shard's parallel slice
       let seenNonZero = false;
       for (const row of s.parallel) {
         if (row.tier === 0) assert.equal(seenNonZero, false);
@@ -1928,7 +1923,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     );
   }
 
-  // Balance check on 2 shards: both parallel and solo ms should be closely balanced
   const s1 = shardLanePlan(base, { index: 1, total: 2 }, 4);
   const s2 = shardLanePlan(base, { index: 2, total: 2 }, 4);
   const pSum = (s) => s.parallel.reduce((a, r) => a + r.ms, 0);
@@ -1938,7 +1932,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     Math.abs(soloSum(s1) - soloSum(s2)) <= 15_000,
     `solo sums ${soloSum(s1)} vs ${soloSum(s2)}`,
   );
-  // Shard 1/2 determinism
   assert.deepEqual(
     shardLanePlan(base, { index: 1, total: 2 }, 4).parallel.map((r) => r.test),
     s1.parallel.map((r) => r.test),

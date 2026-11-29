@@ -66,7 +66,6 @@ test("selectShardFiles balances known-heavy tests via LPT and preserves disjoint
     `expected balanced shard estimate ratio <= 1.05, got ${ratio.toFixed(3)}`,
   );
 
-  // Synthetic heavy-pair check: top two heavy tests must land on different shards.
   const heavy = [
     "scripts/sketch-smoke.test.mjs",
     "scripts/alpha-rc.test.mjs",
