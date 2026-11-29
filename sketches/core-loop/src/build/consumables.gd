@@ -532,10 +532,10 @@ static func roll_for_counter_kill(rng: RandomNumberGenerator, kind: String, forc
 	return roll_id(rng)
 
 
-# Enables vertex_color_use_as_albedo = true on paint/hydraulic/ancient_enamel surfaces
+# quirk: Enables vertex_color_use_as_albedo = true on paint/hydraulic/ancient_enamel surfaces
 # (and any non-emissive vertex-colored glTF surface) so Godot 4.7.2 displays baked vertex colors.
-# Uses mesh.duplicate() + surface_set_material() (avoiding Godot 4.7.2 Dummy renderer's null-override
-# warning) and preserves B6: ancient_enamel stays strictly non-emissive.
+# quirk: Uses mesh.duplicate() + surface_set_material() (avoiding Godot 4.7.2 Dummy renderer's null-override
+# warning).
 static func apply_vertex_color_materials(root: Node) -> int:
 	if root == null:
 		return 0

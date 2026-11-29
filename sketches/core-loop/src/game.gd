@@ -441,7 +441,7 @@ func workshop() -> Node:
 	return get_node("Workshop")
 
 
-# Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
+# quirk: Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
@@ -686,7 +686,7 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	return player.kit.aim
 
 
-# Godot reads Engine.time_scale once per frame, so tick-based hit-stop precision requires one tick per frame.
+# quirk: Godot reads Engine.time_scale once per frame, so tick-based hit-stop precision requires one tick per frame.
 func hit_stop(seconds: float) -> void:
 	if _hit_stopped or seconds <= 0.0 or not flow.in_play():
 		return
@@ -1171,7 +1171,7 @@ func set_fullscreen(on: bool) -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-# Godot consumes --windowed before user args reach GDScript, so --fullscreen=0 overrides the saved setting.
+# quirk: Godot consumes --windowed before user args reach GDScript, so --fullscreen=0 overrides the saved setting.
 func launches_fullscreen(wanted: bool, args: Array) -> bool:
 	if "--fullscreen=0" in args or "--fullscreen=1" in args:
 		return args.rfind("--fullscreen=1") > args.rfind("--fullscreen=0")

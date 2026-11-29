@@ -178,7 +178,7 @@ func _scene_boss() -> Node:
 	return boss if boss != null and boss.has_method("enter_arena") else null
 
 
-# Settle threaded boss loads before teardown; unsettled loader threads abort Godot on quit (exit 134).
+# quirk: Settle threaded boss loads before teardown; unsettled loader threads abort Godot on quit (exit 134).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_flush_save_spend()

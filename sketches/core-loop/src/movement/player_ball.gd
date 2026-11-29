@@ -211,8 +211,6 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.jumped.connect(func(air: bool):
 		_speed_bank.note_jump(air))
 
-	# Everything under the player is placed per frame in _process, which interpolation
-	# must leave alone; only the body is ticked by physics and interpolated.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rigid.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 
@@ -1509,7 +1507,7 @@ func pre_contact_velocity(toward: Vector3) -> Vector3:
 	return best
 
 
-# `body` is untyped on purpose: a typed Node3D argument errors at the call when the body is freed.
+# quirk: `body` is untyped on purpose: a typed Node3D argument errors at the call when the body is freed.
 func touch_body(body, normal := Vector3.ZERO) -> void:
 	if not is_instance_valid(body) or not body is Node3D:
 		return
