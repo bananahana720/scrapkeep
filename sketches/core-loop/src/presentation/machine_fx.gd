@@ -129,7 +129,7 @@ func marked(enemy: Node3D) -> bool:
 
 
 func setup(ctx_ref) -> void:
-	add_to_group(PlayerFx.MARKS_GROUP)
+	add_to_group(Groups.FOE_MARKS)
 	ctx = ctx_ref
 	name = "MachineFx"
 	_cable_rng.seed = 0x1C4

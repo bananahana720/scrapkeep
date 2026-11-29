@@ -17,6 +17,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 var t := T.new("player_fx_test")
 var _game
@@ -300,7 +301,7 @@ func _run() -> void:
 	marker_script.source_code = "extends Node\nvar shown = null\nfunc marked(f) -> bool:\n\treturn f == shown\n"
 	marker_script.reload()
 	var marker = marker_script.new()
-	marker.add_to_group(PlayerFx.MARKS_GROUP)
+	marker.add_to_group(Groups.FOE_MARKS)
 	_game.add_child(marker)
 	# (a) A foe in the group, unnamed, sits where the slam would go.
 	fight.global_position = ball + Vector3(3, 2, 0)

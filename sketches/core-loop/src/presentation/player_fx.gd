@@ -81,7 +81,6 @@ const FOE_REACH_M := 25.0
 const FOE_MIN_PX := 24.0
 const SPOT_BESIDE := 0.32
 const SPOT_DROP := 0.22
-const MARKS_GROUP := "foe_marks"
 const ROOM_GROUP := "word_room"
 static var rect_tests := 0
 
@@ -611,7 +610,7 @@ func words_alive() -> int:
 func candy_room() -> bool:
 	var n := words_alive()
 	if not is_instance_valid(_machine) and is_inside_tree():
-		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
+		for other in get_tree().get_nodes_in_group(Groups.FOE_MARKS):
 			if other != self and other.has_method("candy_alive"):
 				_machine = other
 				break
@@ -769,7 +768,7 @@ static func stack_rect(foe: Node3D, cam: Camera3D) -> Rect2:
 func _marked(foe) -> bool:
 	if foe == null or not is_instance_valid(foe) or get_tree() == null:
 		return false
-	for owner_node in get_tree().get_nodes_in_group(MARKS_GROUP):
+	for owner_node in get_tree().get_nodes_in_group(Groups.FOE_MARKS):
 		if owner_node.marked(foe):
 			return true
 	return false
