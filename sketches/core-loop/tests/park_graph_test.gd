@@ -18,6 +18,7 @@ extends SceneTree
 # planted parks are written to user:// and baked there.
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 const PARK := "res://src/world/park/park_test.json"
 const BAKED := "res://assets/park/park_test"
@@ -55,6 +56,7 @@ func _run() -> void:
 		t.check("rebuild is byte-identical: " + name, not a.is_empty() and a == b, "%d vs %d bytes" % [a.size(), b.size()])
 
 	_stale(tool)
+	_tool_hash(tool)
 	var graph = loader.read(BAKED + "/graph.bin")
 	if not t.check("graph.bin loads", graph != null):
 		quit(t.verdict())
@@ -286,6 +288,25 @@ func _row(id: String, element: String, at: Array, y, size: Array, yaw: float, st
 	return {"id": id, "element": element, "landform": "slickrock", "society": "none", "at": at, "y": y,
 		"size": size, "yaw_deg": yaw, "verb": verbs[element], "ride_fact": facts[element], "home": "",
 		"recipe": "", "stamp": stamp, "hole": false, "budget": "landform", "routes": routes, "fragment": ""}
+
+
+func _tool_hash(tool: GDScript) -> void:
+	t.check("the tool hash leaves warden_swarm.gd's bytes out", not tool.TOOL_FILES.has("res://src/combat/warden_swarm.gd"),
+		str(tool.TOOL_FILES))
+	var reads := {}
+	for row in SourceScan.captures(t, ["res://tools"], "WardenSwarm\\.([A-Za-z_]+)").get(TOOL, []):
+		reads[row[1]] = true
+	var names := reads.keys()
+	names.sort()
+	t.eq("the swarm constants the tool reads are the five its hash covers", names,
+		["HEADFRAME", "POOL_BELOW_NEST", "POOL_OFFSET", "POOL_RADIUS", "SINKHOLE"])
+	var full: String = tool.tool_sha256()
+	t.check("the tool hash reads its sources", full.length() == 64, full)
+	_write(SCRATCH + "/empty.gd", PackedByteArray())
+	t.eq("no tool hash from an empty file list, a missing file, an empty file or an empty swarm text",
+		[tool.sources_sha256([], "x"), tool.sources_sha256(["res://tools/no_such_tool.gd"], "x"),
+			tool.sources_sha256([SCRATCH + "/empty.gd"], "x"), tool.sources_sha256(tool.TOOL_FILES, "")], ["", "", "", ""])
+	t.check("the swarm text counts in the tool hash", tool.sources_sha256(tool.TOOL_FILES, "a") != tool.sources_sha256(tool.TOOL_FILES, "b"))
 
 
 func _write(path: String, bytes: PackedByteArray) -> void:

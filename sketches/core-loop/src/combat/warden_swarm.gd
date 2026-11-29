@@ -318,14 +318,6 @@ func _step_pool_rise(target, delta: float) -> void:
 		_slab.global_position.y = pool_floor - POOL_THICKNESS * 0.5
 
 
-func swell_fraction() -> float:
-	return clampf(1.0 - swell_left / SWELL_SECONDS, 0.0, 1.0) if swell_left >= 0.0 else 0.0
-
-
-func _ball_on_pool(warden) -> bool:
-	return _ball_on_pool_target(warden.target)
-
-
 func _ball_on_pool_target(target) -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
@@ -335,10 +327,6 @@ func _ball_on_pool_target(target) -> bool:
 	var ball: Vector3 = target.ball_position() if target.has_method("ball_position") else target.global_position
 	return Vector2(ball.x - pool_centre.x, ball.z - pool_centre.z).length() <= pool_radius \
 			and ball.y - pool_floor <= POOL_ON_FLOOR
-
-
-func _lift(warden, delta: float) -> void:
-	_lift_target(warden.target, delta)
 
 
 func _lift_target(target, delta: float) -> void:
@@ -376,10 +364,6 @@ func _step_lamp(warden) -> void:
 	if Engine.get_physics_frames() - _lamp_ram_frame <= LAMP_RAM_FRAMES:
 		lamp_pays += 1
 		warden.apply_posture_hit(warden.judge_hit("guard_rack", 0.0, false, 0))
-
-
-func snip_progress(warden) -> float:
-	return warden.shrug_flare() if warden.flaring_hardpoint() >= 0 else 0.0
 
 
 func _fact(warden, kind: String, at: Vector3) -> void:
