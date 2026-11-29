@@ -78,6 +78,7 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
       "tests/context_heading_test.gd",
       "tests/craft_mesh_helper_owners_test.gd",
       "tests/dev_boundaries_owners_test.gd",
+      "tests/every_script_compiles_test.gd",
       "tests/identity_value_lint_test.gd",
       "tests/movement_owners_test.gd",
       "tests/new_world_cost_test.gd",
