@@ -72,6 +72,7 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
   assert.deepEqual(
     [...folderGuards(buildIndex(sketchDir))].sort(),
     [
+      "tests/active_flashes_test.gd",
       "tests/app_shell_test.gd",
       "tests/boss_owners_test.gd",
       "tests/colour_meanings_test.gd",

@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -74,7 +74,7 @@ func begin(rack, row: Dictionary) -> void:
 	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
 	ring.set_progress(0.0)
 	pending = {"ring": ring, "at": ring.center, "radius": r, "warn": maxf(float(row.get("windup", 0.35)), 0.05), "age": 0.0}
-	combat.effects.spark(ring.center + Vector3.UP * 1.2, ActiveFx.peak(COLOR))
+	combat.effects.spark(ring.center + Vector3.UP * 1.2, FlashGuard.peak(COLOR))
 
 
 func fire(rack, row: Dictionary, bonus: int) -> int:
@@ -100,8 +100,8 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 	ring.set_progress(1.0)
 	blasts += 1
 	last_at = at
-	combat.effects.ring(at, r, ActiveFx.peak(COLOR))
-	combat.effects.spark(at + Vector3.UP * 1.6, ActiveFx.peak(COLOR))
+	combat.effects.ring(at, r, FlashGuard.peak(COLOR))
+	combat.effects.spark(at + Vector3.UP * 1.6, FlashGuard.peak(COLOR))
 	if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_blast"):
 		ctx.destructibles.on_blast(at, r, KIND, BLAST_TIER_BONUS)
 	if ctx.has_method("break_props"):
@@ -147,7 +147,7 @@ func step(delta: float) -> void:
 			z["tick"] = ZONE_INTERVAL
 			var at: Vector3 = z["at"]
 			var r: float = float(z["radius"])
-			combat.effects.ring(at, r, ActiveFx.peak(COLOR))
+			combat.effects.ring(at, r, FlashGuard.peak(COLOR))
 			if ctx.build != null and ctx.build.get("field") != null:
 				ctx.build.field.apply(ELEMENT, at, PROC_SOURCE)
 			for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):

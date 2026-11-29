@@ -433,7 +433,6 @@
   "S8": {},
   "L18": [],
   "L19": [
-    "sketches/core-loop/tests/active_flashes_test.gd",
     "sketches/core-loop/tests/ambient_view_test.gd",
     "sketches/core-loop/tests/arena_posture_record_test.gd",
     "sketches/core-loop/tests/attack_budget_test.gd",
