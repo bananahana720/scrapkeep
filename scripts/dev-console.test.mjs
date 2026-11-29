@@ -398,7 +398,6 @@ describe("diffPngBuffers", () => {
     const height = 2;
     const a = new Uint8Array(width * height * 4).fill(100);
     const b = new Uint8Array(a);
-    // Modify 1 pixel: R +40, G -20 (total abs delta = 60 across 4*4 = 16 channels -> mean = 3.75)
     b[0] = 140;
     b[1] = 80;
     const pngA = encodeSyntheticPng(width, height, a, { colorType: 6, filterType: 1 });

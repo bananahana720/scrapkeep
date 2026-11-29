@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const ROCKETS := 4
@@ -49,7 +49,7 @@ func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	var side := forward.cross(Vector3.UP).normalized()
 	var targets: Array = combat.nearest_enemies(ball, LOCK_REACH, count)
 	for target in targets:
-		combat.effects.spark(target.global_position + Vector3.UP, ActiveFx.peak(COLOR))
+		combat.effects.spark(target.global_position + Vector3.UP, FlashGuard.peak(COLOR))
 	var dmg := damage()
 	for i in count:
 		var spread := 0.0 if count == 1 else lerpf(-1.0, 1.0, float(i) / float(count - 1))
@@ -90,7 +90,7 @@ func _fly(rocket: Dictionary, delta: float) -> bool:
 		heading = want if angle <= turn else heading.slerp(want, turn / angle).normalized()
 	vel = heading * speed
 	var next := pos + vel * delta
-	combat.effects.arc(pos, next, ActiveFx.peak(COLOR))
+	combat.effects.arc(pos, next, FlashGuard.peak(COLOR))
 	rocket["pos"] = next
 	rocket["vel"] = vel
 	rocket["fuel"] = float(rocket["fuel"]) - delta
@@ -113,7 +113,7 @@ func _burst(rocket: Dictionary, struck) -> void:
 	var at: Vector3 = rocket["pos"]
 	var dmg: float = rocket["damage"]
 	var push: Vector3 = rocket["vel"]
-	combat.effects.ring(at, BLAST_RADIUS, ActiveFx.peak(COLOR))
+	combat.effects.ring(at, BLAST_RADIUS, FlashGuard.peak(COLOR))
 	ctx.break_props(at, BLAST_RADIUS, "scrap_rocket")
 	if struck != null:
 		combat.deal_hit(struck, KIND, dmg, push, KNOCK, "", SOURCE)
@@ -123,4 +123,4 @@ func _burst(rocket: Dictionary, struck) -> void:
 	var jumps := pattern_level("chain_arc")
 	if struck != null and jumps > 0:
 		combat.chain_hit(struck, at, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
-			"chain_falloff": CHAIN_FALLOFF, "color": ActiveFx.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})
+			"chain_falloff": CHAIN_FALLOFF, "color": FlashGuard.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})

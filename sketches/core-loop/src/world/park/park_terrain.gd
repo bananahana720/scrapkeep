@@ -223,6 +223,10 @@ static func bake_dir(id: String) -> String:
 	return "res://assets/park/%s" % id
 
 
+static func baked_heights(id: String) -> PackedFloat32Array:
+	return _read_zstd(bake_dir(id) + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+
+
 static func has_bake(id: String) -> bool:
 	return FileAccess.file_exists(bake_dir(id) + "/bake.json")
 
@@ -411,7 +415,7 @@ static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, 
 func _load() -> void:
 	var dir := bake_dir(map_id)
 	if baked:
-		heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+		heights = baked_heights(map_id)
 		_apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
 		holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
