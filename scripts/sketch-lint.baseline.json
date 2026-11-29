@@ -28,7 +28,6 @@
     "sketches/core-loop/src/combat/kest_kit.gd": 1,
     "sketches/core-loop/src/combat/rivet_kit.gd": 1,
     "sketches/core-loop/src/combat/tarn_claw.gd": 1,
-    "sketches/core-loop/src/core/pilot_story.gd": 7,
     "sketches/core-loop/src/game.gd": 1,
     "sketches/core-loop/src/movement/player_ball.gd": 4,
     "sketches/core-loop/src/presentation/audio.gd": 1,

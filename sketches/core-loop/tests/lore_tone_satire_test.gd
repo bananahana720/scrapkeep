@@ -2,6 +2,7 @@ extends SceneTree
 
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const PilotStoryCheck := preload("res://tests/support/pilot_story_check.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
@@ -58,12 +59,12 @@ func _tone_issues(text: String, max_words: int, forbid_colon := false) -> Array[
 	if forbid_colon and text.contains(":"):
 		issues.append("colon")
 	var lower := text.to_lower()
-	for phrase in PilotStory.BANNED_PHRASES:
+	for phrase in PilotStoryCheck.BANNED_PHRASES:
 		if lower.contains(phrase):
 			issues.append("phrase '%s'" % phrase)
 	for raw_tok in lower.split(" ", false):
-		var tok := PilotStory._strip_punct(raw_tok)
-		if tok in PilotStory.BANNED_WORDS:
+		var tok := PilotStoryCheck.strip_punct(raw_tok)
+		if tok in PilotStoryCheck.BANNED_WORDS:
 			issues.append("word '%s'" % tok)
 	return issues
 
@@ -185,7 +186,7 @@ func _check_foreman_satire_memos() -> void:
 	var sigs: Array = []
 	for s in GameEvents.signal_names():
 		sigs.append(String(s))
-	_t.eq("PilotStory.validate clean", PilotStory.validate(cids, sigs, LoreRows.SPEAKERS.keys()), [])
+	_t.eq("PilotStory.validate clean", PilotStoryCheck.validate(cids, sigs, LoreRows.SPEAKERS.keys()), [])
 
 
 func _check_codex_flavour_and_hashes() -> void:
