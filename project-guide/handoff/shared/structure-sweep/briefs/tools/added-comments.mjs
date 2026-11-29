@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 const [base, head] = process.argv.slice(2);
 if (!base || !head) {
-  console.error("usage: node added-comments.mjs <base SHA> <head SHA>  (run from a checkout whose scripts/lib/comment-lines.mjs is the judge)");
+  console.error("usage: node added-comments.mjs <base> <head> [<judge ref>]  (run inside the repository; the judge is scripts/lib/comment-lines.mjs at <judge ref>, by default <base>)");
   process.exit(2);
 }
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
-const { readComments, KINDS } = await import(pathToFileURL(path.resolve("scripts/lib/comment-lines.mjs")).href);
+const judge = git("show", `${process.argv[4] ?? base}:scripts/lib/comment-lines.mjs`);
+const { readComments, KINDS } = await import(`data:text/javascript;base64,${Buffer.from(judge).toString("base64")}`);
 
 const from = git("merge-base", base, head).trim();
 const added = new Map();

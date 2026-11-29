@@ -18,7 +18,7 @@ for (const key of ['unit', 'pr', 'briefsSha', 'briefFile', 'head', 'base', 'gate
   if (!a || !a[key]) throw new Error(`missing args.${key}`)
 }
 const BRIEF = `git show ${a.briefsSha}:project-guide/handoff/shared/structure-sweep/briefs/${a.briefFile}`
-const COMMENTS = `git show ${a.briefsSha}:project-guide/handoff/shared/structure-sweep/briefs/tools/added-comments.mjs | node --input-type=module - ${a.base} ${a.head}`
+const COMMENTS = `git show ${a.briefsSha}:project-guide/handoff/shared/structure-sweep/briefs/tools/added-comments.mjs | node --input-type=module - ${a.base} ${a.head} ${a.gate}`
 
 const LENSES = [
   {
