@@ -205,21 +205,6 @@ static func validate(rows: Dictionary, grants: Dictionary) -> Array:
 	return problems
 
 
-static func _camp_get(profile, key: String, fallback: Variant) -> Variant:
-	if profile == null:
-		return fallback
-	var doc: Dictionary = profile.camp()
-	return doc.get(key, fallback)
-
-
-static func _camp_set(profile, key: String, value: Variant) -> void:
-	if profile == null:
-		return
-	var doc: Dictionary = profile.camp()
-	doc[key] = value
-	profile.set_camp(doc)
-
-
 static func _unlock_met(unlock: Dictionary, profile, sitting := false) -> bool:
 	if sitting:
 		return true
@@ -272,7 +257,7 @@ static func active_overrides(profile, bot_driven := false, sitting := false) -> 
 	var out: Array[String] = []
 	if bot_driven or profile == null:
 		return out
-	var box = _camp_get(profile, CAMP_OVERRIDES_KEY, {})
+	var box = profile.camp_value(CAMP_OVERRIDES_KEY, {})
 	if not (box is Dictionary):
 		return out
 	var raw = box.get("active", [])
@@ -287,7 +272,7 @@ static func active_overrides(profile, bot_driven := false, sitting := false) -> 
 static func toggle_override(profile, id: String, sitting := false) -> bool:
 	if profile == null or not override_open(id, profile, sitting):
 		return false
-	var box_raw = _camp_get(profile, CAMP_OVERRIDES_KEY, {})
+	var box_raw = profile.camp_value(CAMP_OVERRIDES_KEY, {})
 	var box: Dictionary = (box_raw as Dictionary).duplicate(true) if box_raw is Dictionary else {}
 	var active: Array = []
 	if box.get("active") is Array:
@@ -300,7 +285,7 @@ static func toggle_override(profile, id: String, sitting := false) -> bool:
 	else:
 		active.append(id)
 	box["active"] = active
-	_camp_set(profile, CAMP_OVERRIDES_KEY, box)
+	profile.set_camp_value(CAMP_OVERRIDES_KEY, box)
 	return true
 
 
@@ -366,7 +351,7 @@ static func alt_loadout_open(id: String, profile, sitting := false) -> bool:
 static func equipped_alt_loadouts(profile, pilot_id: String, bot_driven := false, sitting := false) -> Dictionary:
 	if bot_driven or profile == null or pilot_id == "":
 		return {}
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	if not (all_raw is Dictionary):
 		return {}
 	var mine = all_raw.get(pilot_id, {})
@@ -389,19 +374,19 @@ static func equip_alt_loadout(profile, alt_id: String, sitting := false) -> bool
 	var r: Dictionary = ALT_LOADOUTS[alt_id]
 	var pilot_id := String(r["pilot"])
 	var slot := String(r["slot"])
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	var all_map: Dictionary = (all_raw as Dictionary).duplicate(true) if all_raw is Dictionary else {}
 	var mine: Dictionary = (all_map[pilot_id] as Dictionary).duplicate(true) if all_map.get(pilot_id) is Dictionary else {}
 	mine[slot] = alt_id
 	all_map[pilot_id] = mine
-	_camp_set(profile, CAMP_ALT_LOADOUTS_KEY, all_map)
+	profile.set_camp_value(CAMP_ALT_LOADOUTS_KEY, all_map)
 	return true
 
 
 static func clear_alt_loadout(profile, pilot_id: String, slot: String) -> void:
 	if profile == null or pilot_id == "" or slot == "":
 		return
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	if not (all_raw is Dictionary) or not all_raw.has(pilot_id):
 		return
 	var all_map: Dictionary = (all_raw as Dictionary).duplicate(true)
@@ -412,7 +397,7 @@ static func clear_alt_loadout(profile, pilot_id: String, slot: String) -> void:
 			all_map.erase(pilot_id)
 		else:
 			all_map[pilot_id] = mine
-		_camp_set(profile, CAMP_ALT_LOADOUTS_KEY, all_map)
+		profile.set_camp_value(CAMP_ALT_LOADOUTS_KEY, all_map)
 
 
 static func validate_alt_loadouts(relic_rows: Dictionary, pilot_ids: Array, order_ids: Array, grant_ids: Array, rows_to_check: Dictionary = ALT_LOADOUTS) -> Array[String]:
