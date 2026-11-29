@@ -149,6 +149,9 @@ func _check_craft_library() -> void:
 	EnemyBossCraft.reset_for_tests()
 	var after := EnemyBossCraft.dispatch_pod(0.55, 1.65)
 	t.check("EnemyBossCraft.reset_for_tests clears cache", before != after)
+	var first := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	var second := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	t.check("craft_shader_material hands the same call the same material", first != null and first == second)
 
 
 func _check_arena_and_vents() -> void:
