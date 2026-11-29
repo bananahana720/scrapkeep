@@ -294,8 +294,8 @@ func _tool_hash(tool: GDScript) -> void:
 	t.check("the tool hash leaves warden_swarm.gd's bytes out", not tool.TOOL_FILES.has("res://src/combat/warden_swarm.gd"),
 		str(tool.TOOL_FILES))
 	var reads := {}
-	for row in SourceScan.captures(t, ["res://tools"], "WardenSwarm\\.([A-Za-z_]+)").get(TOOL, []):
-		reads[row[1]] = true
+	for hit in SourceScan.search(t, SourceScan.text(t, TOOL), "WardenSwarm\\.([A-Za-z_]+)"):
+		reads[hit.get_string(1)] = true
 	var names := reads.keys()
 	names.sort()
 	t.eq("the swarm constants the tool reads are the five its hash covers", names,
