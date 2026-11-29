@@ -739,13 +739,15 @@ test("readMainReds reads the ledger at the base commit, and every red counts whe
   }
 });
 
-test("the checked-in ledger lists exactly the two tests the coordinator saw red on main at 0d422144b", () => {
+test("the checked-in ledger lists exactly the tests the coordinator saw red on main at 0d422144b", () => {
   const { rows } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.deepEqual(
     rows.filter((entry) => entry.main).map((entry) => [entry.test, entry.main.commit]),
     [
       ["slice1_patch_and_w1_craft_test", "0d422144b"],
       ["stage_modifier_test", "0d422144b"],
+      ["machine_fx_test", "0d422144b"],
+      ["posture_bands_mind_test", "0d422144b"],
     ],
   );
 });
