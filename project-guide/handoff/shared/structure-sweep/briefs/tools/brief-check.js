@@ -1,0 +1,41 @@
+export const meta = {
+  name: 'brief-check',
+  description: 'One read-only critic per writer brief checks it against its scope page and the rules page before the writers start',
+  phases: [{ title: 'Check' }],
+}
+const UNITS = args.units
+const ROUND = args.round
+const BRIEFS = args.briefs
+const SCOPES = args.scopes
+const CODE = args.code
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    unit: { type: 'string' },
+    blocking: { type: 'array', items: { type: 'string' } },
+    notes: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['unit', 'blocking', 'notes'],
+}
+const prompt = (u) => `You check one writer brief before a writer starts on it. Read-only: write nothing, change no file, start no sub-agent.
+
+Repository: /Users/hanabanana/projects/scrapkeep/artifacts/local/wt-entropy/briefs (a git worktree of the Scrapkeep repo). Prefix every shell line with \`export PATH=/opt/homebrew/bin:$PATH\`.
+
+Read in full:
+1. The brief: \`git show ${BRIEFS}:project-guide/handoff/shared/structure-sweep/briefs/r${ROUND}-${u}.md\`. If its base SHA differs from ${CODE}, ignore that mismatch.
+2. Its scope page, which the brief cites: \`git show ${SCOPES}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${ROUND}-${u}.md\`
+3. The rules page section the brief names: \`git show ${CODE}:project-guide/handoff/STRUCTURE-SWEEP.md\` (section "Rules for every writer").
+The code is at commit ${CODE} (read with \`git show ${CODE}:<path>\` or \`git grep -n -P ... ${CODE} -- <path>\`; never -E with \\b).
+
+Find only problems that would make a careful writer do the wrong thing or get stuck:
+- a place where the brief and the scope page (or the rules page) disagree and the brief does not say which wins on that point, or says the opposite of what the code shows;
+- an instruction that cannot be carried out on the code at that commit (a file, function, line, value or test that does not exist as described), or a check that cannot pass as written;
+- a file the brief tells the writer to change that the brief's own "Other units are in flight" paragraph says another unit owns;
+- a done item that contradicts a part;
+- a check command the brief names that does not exist (an npm script, a test file, a flag).
+- a part that deletes or renames a function, constant or file while a later part moves its callers (the rules page says every caller moves in the same commit), so a commit in between does not run;
+- a check the brief asks for that cannot pass at that commit for a reason outside the unit (for example a command already red on the base).
+Verify every claim you report against the code at ${CODE}. Do not report style, wording, or things the brief already settles. Put each blocking problem in \`blocking\` as one plain sentence with the fix; put smaller points in \`notes\`. Set unit to "${u.toUpperCase()}".`
+phase('Check')
+const results = await parallel(UNITS.map(u => () => agent(prompt(u), { label: `check:${u}`, phase: 'Check', schema: SCHEMA })))
+return results.filter(Boolean)
