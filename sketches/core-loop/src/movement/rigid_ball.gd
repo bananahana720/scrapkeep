@@ -113,7 +113,6 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		return
 	_pending_position = to
 	# quirk: A frozen RigidBody3D acts like a static body and reads linear_velocity as a conveyor speed.
-	# Deferred reset_physics_interpolation prevents a streak from the old spot before the next draw.
 	if is_inside_tree():
 		global_position = to
 	else:
@@ -129,8 +128,6 @@ func _reset_placed() -> void:
 	reset_physics_interpolation()
 
 
-# A teleport must not be drawn as a streak from the old spot. _integrate_forces sets the point
-# again on the tick after the call, so the reset is repeated on the ticks that follow it.
 func _physics_process(_delta: float) -> void:
 	if _settle_interpolation > 0:
 		_settle_interpolation -= 1

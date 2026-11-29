@@ -3,15 +3,7 @@ extends "res://src/combat/enemy.gd"
 const Roster := preload("res://src/combat/roster.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# One swarm-remnant drone (DESIGN-V2 section 10): a small flat cast triangle, the only
-# identical things in the game on purpose (VISUAL-LANGUAGE section 11). Alone it is
-# weak: low health, light enough to crush, harmless to touch. Its formation (swarm.gd)
-# decides where it flies and when it dives; a hard knock on any drone of a forming or
-# locked rack scatters the whole rack (a diving drone meeting the ball does not). While the rack is scattered it follows the ball with its blue seam dark
-# (C11), and a follower that reaches another enemy launches into it as a pin carrier.
-
 const HP := 12.0
-# At rest the drone sits on the ground (its box's half height), so its shadow touches it.
 const HOVER := 0.3
 const HOVER_HIGH := 3.4
 const CLIMB := 6.0
@@ -26,11 +18,8 @@ const SCATTER_FORCE := 5.0
 const PIN_REACH := 2.2
 const PIN_LAUNCH := 4.0
 const SIZE := 0.75
-# Scattered drones keep SPREAD metres apart, so a broken rack reads as broken, not stacked.
 const SPREAD := 1.5
 const SPREAD_GAIN := 16.0
-# The slab stands SLAB_HEIGHT tall on the floor of its box; the faces toward its heading
-# carry the threat stripe. Scattered, each tilts by its own angle and the inlay dims.
 const SLAB_HEIGHT := 0.42
 const LEADING := 0.3
 const SCATTER_TILT := [16.0, 23.0, 30.0]
@@ -74,8 +63,6 @@ func knock(direction: Vector3, force: float) -> void:
 		swarm.scatter(global_position)
 
 
-# The seam goes dark while the drone follows: hue alone never flips a hostile into an
-# ally, so its edge stays and only the ancient light leaves it.
 func set_seamless(on: bool) -> void:
 	_seamless = on
 	if _seam_material != null:
@@ -123,7 +110,6 @@ func _physics_process(delta: float) -> void:
 	_hover(delta, desired)
 
 
-# At the ball's heels: its speed, plus FOLLOW_CLOSE a metre of gap still to close.
 func _follow(ball: Vector3, speed: float) -> Vector3:
 	var to := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
 	if to.length() <= FOLLOW_GAP:
@@ -156,8 +142,6 @@ func _dive_check(ball: Vector3) -> void:
 	swarm.end_dive()
 
 
-# A follower that reaches another enemy launches into it, fast enough for combat's pin
-# rule to count it: the ball led the drone there.
 func _lead_into_pin() -> void:
 	if _knocked_speed() > Weapons.PIN_MIN_SPEED:
 		return

@@ -125,7 +125,6 @@ func _set_hidden(value: bool) -> void:
 		_marker.visible = value
 
 
-# It only goes for a ball it can reach: on the floor and under cruise.
 func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state) or player.speed_tier() >= SpeedTier.CRUISE:
@@ -167,8 +166,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return ring
 
 
-# It tunnelled to the ring during the wind-up and breaks the floor there; on Wall-Skim
-# Eruption it vaults airborne down its committed lane, exposed to an airborne slam pin.
 func _go_live() -> void:
 	if _wall_skim:
 		_set_hidden(false)

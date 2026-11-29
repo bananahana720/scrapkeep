@@ -153,7 +153,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return ring
 
 
-# The reticle stays open through the wind-up and closes over the flight; the boomerang lane fills.
 func _warn_progress() -> float:
 	if _boomerang:
 		return clampf(_t / maxf(warn_seconds, 0.001), 0.0, 1.0)
@@ -184,7 +183,6 @@ func _live(_delta: float) -> bool:
 	if _landed:
 		return false
 	_landed = true
-	# The flight never takes the ring to its end, so the landing is drawn as the disc arrives.
 	ring.land()
 	_rest_disc()
 	throws += 1

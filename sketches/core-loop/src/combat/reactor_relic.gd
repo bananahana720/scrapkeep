@@ -33,7 +33,6 @@ func _configure(threat: float) -> void:
 	interruptible = false
 
 
-# Mesh templates are shared; flash and vent charge materials stay per enemy.
 var _vent_mesh: MultiMeshInstance3D
 var _vent_material: ShaderMaterial
 

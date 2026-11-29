@@ -120,8 +120,6 @@ func setup(target_ref, tuning_ref) -> void:
 	cam.current = true
 	mount.add_child(cam)
 	global_position = target.shown_position()
-	# The camera is placed per frame from the ball's shown (interpolated) position, so
-	# the renderer must not interpolate it a second time.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 

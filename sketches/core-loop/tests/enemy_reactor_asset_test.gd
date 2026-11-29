@@ -6,7 +6,7 @@ const GLB := "res://assets/models/world_one/enemy_reactor.glb"
 const BASE_CONSTS := {"VENT_RADIUS":5.5, "LEAD":1.0, "CHARGE":2.4, "CRATER":5.0,
 	"ERUPT_DAMAGE":14.0, "ERUPT_LIFT":9.0, "BURN":4.0, "HP":140.0, "BODY_RADIUS":1.6, "BODY_HALF":1.2}
 # Exact gameplay function hashes from base 38a1526; visual builders and _pose excluded.
-const BASE_METHODS := {"_configure": "848f7ba725039013ee25dcbf1f41d2bf59a6e885fd553136a854868427599304", "_commit": "78ac8b66da03577966374696192be224cb96ca27572ca8938e60ac18760a05dc", "_go_live": "13aa02cb11373ae2ca066efb92a6ee762676bc3c3bbe6b96dc0bc72140476760", "_live": "7b62eb59fe7fa8dc2d39a8242303ade8247e04ae22901d72bfa1ef9025089ece"}
+const BASE_METHODS := {"_configure": "1f13faf12fb22313781cb445cd588b85ecf58a23562c1eeb38573e70a298b441", "_commit": "78ac8b66da03577966374696192be224cb96ca27572ca8938e60ac18760a05dc", "_go_live": "13aa02cb11373ae2ca066efb92a6ee762676bc3c3bbe6b96dc0bc72140476760", "_live": "7b62eb59fe7fa8dc2d39a8242303ade8247e04ae22901d72bfa1ef9025089ece"}
 var failures := 0
 var world: Node3D
 

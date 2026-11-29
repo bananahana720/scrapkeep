@@ -2,50 +2,18 @@ extends Node
 # quirk: the preload cycles (combat, player_ball, rivet_kit) deadlock when loaded on separate threads.
 # quirk: a quit in the middle of a threaded load logs script errors for every script it was reading.
 
-# The project's first scene (Andrew, 18 Oct, launch screen option A): a 2D title card that takes
-# input within about 2 s while the game (main.tscn, the 3D park title) loads behind it. It keeps
-# to the engine's own classes and one font: no preload of game.gd or anything heavy, so it is up
-# before the script load that costs most of a cold boot.
-#
-# The game loads with ONE ResourceLoader.load_threaded_request, polled once per process_frame and
-# never waited on. No script is requested on its own: the preload cycles (combat, player_ball,
-# rivet_kit) deadlock when loaded on separate threads. When it has loaded, the game is added to the
-# root as /root/Game under the card, its 3D title comes up, and the card fades out over FADE_S.
-# A Start picked while loading shows "Loading" and is pressed on the real title once it is up.
-#
-# Tests, bots and every headless run take the old synchronous path: a headless display server
-# (the sketch tests, sketch:fast's 300-frame boot of the main scene, bots) loads and builds the
-# game in place, since a quit in the middle of a threaded load logs script errors for every script
-# it was reading. --boot-card forces the card there (the cloud boot measure); --boot-sync forces the
-# synchronous path anywhere. A test sets force_card / force_sync before adding this scene.
-#
-# A build whose game does not load says so and leaves (_broken): main.tscn still loads when game.gd,
-# or anything it preloads, does not, and its root then comes up as a bare node. Without the check the
-# card fades onto an empty window that never answers. A test points game_scene at a stand-in.
-#
-# Every launch prints the build stamp once (build_stamp.gd, SCRAPKEEP_BUILD), and the card shows it
-# in its bottom right corner. The stamp script preloads nothing, so it costs the card no load.
-
-# The one headless question (src/core/app_shell.gd). It reads engine classes only and preloads
-# nothing, so the card stays as light as the note above asks.
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildStamp := preload("res://src/core/build_stamp.gd")
 const CliFlags := preload("res://src/core/cli_flags.gd")
-# The drawn name (src/ui/wordmark.gd preloads nothing), so the card stamps the same name as the title.
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const WORDMARK_H := 132.0
 const GAME_SCENE := "res://main.tscn"
 const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 const Palette := preload("res://src/core/palette.gd")
 const FADE_S := 0.7
-# The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
-# what the card fades onto.
 const GROUND_WAIT_S := 1.5
 # quirk: A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
 # thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call).
-# flat panel, so while the game loads it draws without vsync, capped at LOAD_FPS, and the project's
-# vsync and frame cap come back at the hand-off, before the game's own setup runs. The 4080 read
-# cold menu-ready at 7.8 to 8.3 s before the card and 9.6 to 10.2 s with it (scrapkeep#241).
 const LOAD_FPS := 480
 
 signal title_interactive(ms: int)
@@ -66,18 +34,14 @@ var _closing := false
 var _failed := false
 var _ground_wait := 0.0
 var _fade_started := false
-# The window's vsync mode and Engine.max_fps from before the load, put back at the hand-off.
 var _paced := {}
 
 
 func _ready() -> void:
 	name = "Boot"
-	# The card fades over a paused tree too: Continue opens the kit pick, which pauses, and a card
-	# that paused with it would stay over the screen for good.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	print(BuildStamp.line())
 	if _use_card():
-		# A close request in the middle of the load waits for it (_notification, _poll).
 		get_tree().auto_accept_quit = false
 		_build_card()
 		_boot("boot_card")
@@ -101,7 +65,6 @@ static func _flag(flag: String) -> bool:
 	return CliFlags.has_flag(flag, true)
 
 
-# The synchronous path: the old main scene, built in place, /root/Game, the boot scene gone.
 func _build_in_place() -> void:
 	_add_game(load(game_scene))
 	if not _failed:
@@ -159,9 +122,6 @@ func _add_game(scene: PackedScene) -> void:
 		_game = null
 		_broken("the game script of %s did not load" % game_scene)
 		return
-	# The game builds its title stage inside add_child (_ready), and that stage queues the opening
-	# at once, so the hold is a meta read in TitleStage.setup: set before the game enters the tree.
-	# Only a card holds; the in-place path leaves it unset and the opening runs as ever.
 	if _card != null:
 		_game.set_meta(&"intro_hold", true)
 	var tree := get_tree()
@@ -174,11 +134,6 @@ func _add_game(scene: PackedScene) -> void:
 	_hand_over_input()
 
 
-# A build that cannot start. With no card (a headless launch, a test, a bot) it exits at once with
-# code 1. With the card up the player is told, Play becomes Quit, and the exit code is 1 however
-# they leave (the card still owns the window's close, _notification). SCRAPKEEP_BOOT_FAILED marks
-# the failure in the log. The exit with no card does not pass through close_handler: there is no
-# close to watch, and a broken build must never stay up.
 func _broken(why: String) -> void:
 	_failed = true
 	push_error("boot: %s" % why)
@@ -193,8 +148,6 @@ func _broken(why: String) -> void:
 	_play.grab_focus()
 
 
-# The card stops taking input the moment the game is up; a keyboard or pad focus on it goes to the
-# real title's first entry, so one press never reaches both.
 func _hand_over_input() -> void:
 	if _card == null:
 		return
@@ -219,7 +172,6 @@ func _ignore_mouse(node: Node) -> void:
 func _step_fade(delta: float) -> void:
 	if _card == null or _fade_started:
 		return
-	# A hitch must not shorten the wait: no frame counts for more than 1/30 s.
 	_ground_wait += minf(delta, 1.0 / 30.0)
 	var terrain = _game.ctx.terrain if _game.get("ctx") != null else null
 	var ground_up: bool = terrain == null or terrain.is_ready(1) or _game.flow.state_name() != "title"
@@ -231,14 +183,11 @@ func _step_fade(delta: float) -> void:
 	tween.finished.connect(_fade_done)
 
 
-# The card is gone from the player's eye: the 3D title's opening may now play (title_stage.gd).
 func _fade_done() -> void:
 	_release_intro()
 	queue_free()
 
 
-# _exit_tree only clears the hold (play=false): a card freed early or a quit mid-fade must not start
-# an opening that was never seen, which would mark it shown and save the profile.
 func _release_intro(play := true) -> void:
 	if _game == null or not is_instance_valid(_game):
 		return
@@ -258,7 +207,6 @@ func _exit_tree() -> void:
 	_release_intro(false)
 
 
-# A test sets close_handler to see the close without ending its process.
 func _quit() -> void:
 	if close_handler.is_valid():
 		close_handler.call()
@@ -269,14 +217,12 @@ func _quit() -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST:
 		return
-	# A close in the middle of the threaded load waits for it, a frame at a time (_poll).
 	if _loading:
 		_closing = true
 	else:
 		_quit()
 
 
-# The card takes input from its first drawn frame; the line is for the release gate.
 func _announce_interactive() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
@@ -293,8 +239,6 @@ func _on_play() -> void:
 		_quit()
 		return
 	if _game != null:
-		# Past the hand-off the card is click-through; a Play that still lands (Enter on a held focus)
-		# does what the real title's Play does.
 		if _game.flow != null and _game.flow.state_name() == "title":
 			_game.flow.press_start()
 		return
@@ -323,7 +267,6 @@ func _build_card() -> void:
 	box.add_theme_constant_override("separation", 28)
 	_card.add_child(box)
 	var font: Font = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else null
-	# The engine splash's ball (assets/app), so the card continues it.
 	var splash_path := "res://assets/app/scrapkeep_splash.png"
 	if ResourceLoader.exists(splash_path):
 		var splash := TextureRect.new()
@@ -337,7 +280,6 @@ func _build_card() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 64)
 	title.add_theme_color_override("font_color", Palette.AMBER)
-	# The drawn name (W1-47) when it loads; the plain word stays only as its fallback.
 	if Wordmark.texture() != null:
 		title.add_theme_color_override("font_color", Color.TRANSPARENT)
 		title.custom_minimum_size = Vector2(WORDMARK_H * Wordmark.ASPECT, WORDMARK_H)

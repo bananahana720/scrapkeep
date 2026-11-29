@@ -105,7 +105,6 @@ func make(kind: String) -> Node3D:
 	return _loaded[kind].new()
 
 
-# Godot main-thread load() stalls ~420 ms on first spawn; skip threaded warm-up in deterministic bot runs.
 func _warm_scripts() -> void:
 	if SimClock.ticks and not SimClock.threaded_in_bot_runs:
 		return

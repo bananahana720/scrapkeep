@@ -172,7 +172,6 @@ func broken() -> bool:
 	return state != SEALED
 
 
-# The ball's speed into the wall's outer face, in m/s.
 func _approach() -> float:
 	var v: Vector3 = ctx.player.state.velocity
 	return -v.dot(global_basis.z)
@@ -265,26 +264,21 @@ func fire() -> bool:
 	return true
 
 
-# A pedestal gem is its rarity's mark (TierMark): the rung's shape in the rung's colour.
 static func _set_gem(holder: Node3D, rarity: String) -> void:
 	for child in holder.get_children():
 		holder.remove_child(child)
 		child.queue_free()
 	var mark := TierMark.mark(rarity, PaletteMaterials.solid(gem_color(rarity), 2.0))
-	# Device surfaces take colour from the mesh (device_props_asset_test); primitives read white.
 	for m: MeshInstance3D in mark.find_children("*", "MeshInstance3D", true, false):
 		m.material_override.vertex_color_use_as_albedo = true
 	holder.add_child(mark)
 
 
-# A pedestal gem wears its rarity's rung of the item ladder, the colour the reward card uses.
 static func gem_color(rarity: String) -> Color:
 	var id := ItemGen.resolve_rarity(rarity)
 	return ItemGen.RARITY[id if id != "" else "common"]["color"]
 
 
-# The relic part this cache holds, or "". Only a relic of this stage's world the pilot can use
-# for an empty slot.
 func _relic_offer() -> String:
 	var tree = ctx.player.tree if ctx.player != null else null
 	var pool := Relics.eligible(ctx.run.class_id(), Relics.held(ctx.run.parts), tree, ctx.stages.world_of(ctx.run.stage), true)
@@ -303,8 +297,6 @@ func _on(p: Dictionary, ball: Vector3) -> bool:
 	return Vector2(ball.x - at.x, ball.z - at.z).length() <= PEDESTAL_REACH and absf(ball.y - at.y) < 3.0
 
 
-# A pedestal takes the ball that rolls onto it, not one already standing there when
-# the chest opened, so opening never picks for you.
 func _watch_pedestals() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	for i in offers.size():
