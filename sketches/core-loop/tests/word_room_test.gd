@@ -19,6 +19,9 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
+const OLD_GROUPS := "\\b(?:ROOM|MARKS)_GROUP\\b"
+const CANDY_PROBE := "has_method\\(\\s*[\"']candy_\\w+[\"']\\s*\\)"
 
 var t := T.new("word_room_test")
 var _game
@@ -516,4 +519,15 @@ func _run() -> void:
 	print("cost: one player word in a crowd of %d group rects and 4 numbers made %d rect tests (stamped %s)" % [crowd.rects.size(), _tests() - before, dense])
 	crowd.remove_from_group("word_keep_clear")
 	crowd.queue_free()
+	_guard()
 	quit(t.verdict())
+
+
+func _guard() -> void:
+	for name in ["ROOM", "MARKS"]:
+		t.check("guard: a planted %s_GROUP line is caught" % name, not SourceScan.search(t, "\tadd_to_group(PlayerFx.%s_GROUP)\n" % name, OLD_GROUPS).is_empty())
+	t.check("guard: a planted probe of the machine's candy count is caught", not SourceScan.search(t, "\tif other.has_method(\"candy_words\"):\n", CANDY_PROBE).is_empty())
+	t.check("guard: the handed-in room and the Groups name pass", SourceScan.search(t, "\tadd_to_group(Groups.FOE_MARKS)\n\tif machine_candy.is_valid():\n", OLD_GROUPS + "|" + CANDY_PROBE).is_empty())
+	t.eq("guard: the same scan of src finds the room's owner", SourceScan.matching(t, ["res://src"], SourceScan.DECLARATION + "func\\s+candy_room\\b"), ["res://src/presentation/player_fx.gd"])
+	t.eq("guard: no script under src names the old room or marks group", SourceScan.matching(t, ["res://src"], OLD_GROUPS), [])
+	t.eq("guard: no script under src probes the machine's candy count by name", SourceScan.matching(t, ["res://src"], CANDY_PROBE), [])
