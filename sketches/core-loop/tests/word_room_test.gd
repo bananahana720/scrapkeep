@@ -396,6 +396,21 @@ func _run() -> void:
 	t.check("g: a machine candy word is refused with the budget spent (stamped %s)" % third, not third)
 	var read: bool = _mfx.word("KRNK", _world(Vector2(0.8, 0.45)), Palette.BRASS, true)
 	t.check("g: a forced read stands outside the count (stamped %s)" % read, read)
+	_reset()
+	var own: bool = _fx.word("smash", _world(Vector2(0.2, 0.45)))
+	var candy: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
+	var candy_shown := _machine_rects().size()
+	var own_alive: int = _fx.words_alive()
+	_fx._last_word -= 0.5
+	var next: bool = _fx.word("heft_up", _world(Vector2(0.2, 0.62)))
+	t.check("g: one player word and one machine candy word are alive (%s, %s, %d player, %d machine)" % [own, candy, own_alive, candy_shown],
+		own and candy and own_alive == 1 and candy_shown == 1)
+	t.check("g: the next player word is refused with the budget spent across both (stamped %s)" % next, not next)
+	for w in _mfx._words:
+		w["t"] = INF
+		w["node"].visible = false
+	var freed: bool = _fx.word("heft_up", _world(Vector2(0.2, 0.62)))
+	t.check("g: control, the same player word draws once the machine word is gone (stamped %s)" % freed, freed and _fx.words_alive() == 2)
 
 	# h: positive control
 	_reset()
