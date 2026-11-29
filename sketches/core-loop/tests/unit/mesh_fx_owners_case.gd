@@ -19,7 +19,7 @@ const PARTICLE_MOVED := ["glow", "box", "ball", "ramp", "fade", "flecks_material
 	"column_material", "boon_material"]
 const DENSITY_MOVED := ["_publish_fill_scale", "_fill_scale", "_density_target", "_density_wait", "step", "publish"]
 const HERO_ALIASES := ["WARDEN_BASE", "WARDEN_KITS", "WARDEN_MANTLES", "WARDEN_BODIES", "WARDEN_BODY_BLENDS", "WARDEN_BODY_CHARGE",
-	"MIND_CHUNK_FINGERS"]
+	"MIND_CHUNK_FINGERS", "WARDEN_BODY_FINAL", "WARDEN_REACTOR_PULSE_EXTRA", "MIND_LENS_BONES", "MIND_FLIGHT_CLIPS", "MANTLE_MOUNTS"]
 const PLAYER_FX_ALIASES := ["FRAME_FRAMES", "HEAT_COLOR"]
 const OUTSIDE_REACH := ["PlayerFx.ImpactFrame", "PlayerFx.PauseGuard", "Vfx.PopGate"]
 const SELF := "res://tests/unit/mesh_fx_owners_case.gd"
