@@ -88,9 +88,9 @@ func _physics_process(delta: float) -> bool:
 		_t.check("bot driven", _game.bot_driven)
 		if _pilot == "Kest":
 			_t.check("thermal_ride world fact within 30 s", _facts > 0, str(_facts))
-			_t.check("thermal_rides stage note", _driver._note["thermal_rides"] >= 1, str(_driver._note["thermal_rides"]))
+			_t.check("thermal_rides stage note", _driver.noted("thermal_rides") >= 1, str(_driver.noted("thermal_rides")))
 		else:
-			_t.eq("Sable has zero thermal rides", _driver._note["thermal_rides"], 0)
+			_t.eq("Sable has zero thermal rides", _driver.noted("thermal_rides"), 0)
 			_t.eq("Sable has zero thermal facts", _facts, 0)
 		_t.check("ball stays above net minus 1 m", _minimum >= Highdraft.NET_H - 1.0, "min %.3f" % _minimum)
 		print("Highdraft %s: simulated %.3f s, wall %.3f s, height %.3f..%.3f, upward gliding tick %s" % [

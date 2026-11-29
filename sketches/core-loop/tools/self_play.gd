@@ -410,7 +410,7 @@ func _start() -> void:
 	if _plant_limit > 0.0:
 		_driver.stage_limit = _plant_limit
 	if _plant_end:
-		_driver._end("planted_end")
+		_driver.finish("planted_end")
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.stage_cleared.connect(_on_stage_cleared)
 	if _watch_on:

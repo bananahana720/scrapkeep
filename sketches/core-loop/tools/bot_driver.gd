@@ -18,6 +18,7 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const BrindleRings := preload("res://tools/bot_brindle_rings.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "traversal", "orbit", "terrain"]
@@ -467,19 +468,19 @@ func wire(connect_tree := true) -> void:
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
 	events.reward_chosen.connect(func(_id: String): _offers = [])
-	events.player_died.connect(func(): _end("died"))
-	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
+	events.player_died.connect(func(): finish("died"))
+	events.run_ended.connect(func(won: bool): finish("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):
-		_note_set("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
 		_punch_seen = float(game.flow.punch_now()))
 	events.beacon_unsealed.connect(func(_s: int):
-		_note_set("warden_broken_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_broken_s", snappedf(game.run.stage_time, 0.01))
 		if _haul_made:
 			_count("latch_chunks")
-			_note_set("latch_break", true)
+			set_note("latch_break", true)
 			if _haul_above:
 				_count("drop_chunks")
-				_note_set("drop_break", true)
+				set_note("drop_break", true)
 			_haul_made = false
 		if _warden_hp_at >= 0.0:
 			_settle_warden_damage(0.0))
@@ -635,17 +636,17 @@ func tick(delta: float) -> bool:
 	var state: String = flow.state_name()
 	match state:
 		"dead":
-			_end("died")
+			finish("died")
 			return true
 		"summary":
-			_end("won" if flow.run_won else "lost")
+			finish("won" if flow.run_won else "lost")
 			return true
 		"victory":
 			source.hold = {}
 			return false
 		"boss":
 			if _boss() == null:
-				_end("boss")
+				finish("boss")
 				return true
 	if not flow.in_play():
 		source.hold = {}
@@ -655,13 +656,13 @@ func tick(delta: float) -> bool:
 	if policy == "completionist" and state not in ["stage", "beacon"]:
 		_clear_chain_hand()
 	if flow.in_stage() and game.run.stage_time > _stage_cap():
-		_note_set("stall_state", state)
-		_end("stalled")
+		set_note("stall_state", state)
+		finish("stalled")
 		return true
 	var fight_start = fight_start_of(_note)
 	if fight_limit > 0.0 and fight_start != null and _note.get("warden_broken_s") == null \
 			and game.run.stage_time - float(fight_start) > fight_limit:
-		_end("fight_capped")
+		finish("fight_capped")
 		return true
 	if loops == null and game.ctx.tuning != null and (game.ctx.tuning.sitting() or game.ctx.tuning.sitting_earned()):
 		loops = BotLoops.new(self, game)
@@ -712,7 +713,7 @@ func tick(delta: float) -> bool:
 		"boss":
 			_boss_clock += delta
 			if _boss_clock > BOSS_LIMIT:
-				_end("boss_stalled")
+				finish("boss_stalled")
 				return true
 			_fight_boss(delta)
 		"lap":
@@ -781,7 +782,7 @@ func warden_broken() -> bool:
 	return _note.get("warden_broken_s") != null
 
 
-func _end(why: String) -> void:
+func finish(why: String) -> void:
 	if outcome != "":
 		return
 	outcome = why
@@ -887,9 +888,17 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
 
 
-func _note_set(key: String, value) -> void:
+func noted(key: String, fallback = null):
+	return _note.get(key, fallback)
+
+
+func set_note(key: String, value) -> void:
 	if not _note.is_empty():
 		_note[key] = value
+
+
+func open_note(fields: Dictionary) -> void:
+	_note = fields.duplicate()
 
 
 func _note_add(key: String, value) -> void:
@@ -1324,11 +1333,11 @@ func _gate_foe() -> Node3D:
 	if gate == null or policy == "traversal":
 		return null
 	if gate.lock_active() and _note.get("lock_s") == null:
-		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
-		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("unlock_s", snappedf(game.run.stage_time, 0.01))
 	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
+		set_note("gate_open_s", snappedf(game.run.stage_time, 0.01))
 	var ball: Vector3 = game.player.ball_position()
 	if gate.lock_active():
 		return gate.foe_for(ball)
@@ -2392,11 +2401,11 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 	if staggered:
 		_anchor_open(target, short, ball, delta)
 		return
-	var finish := _line_finish(target)
-	if not _anchor_hung(target) and not finish:
+	var line_finish := _line_finish(target)
+	if not _anchor_hung(target) and not line_finish:
 		_ground_fight(target, short, delta)
 		return
-	_goal = "latch %s%s" % [target.get("kind"), " finish" if finish else ""]
+	_goal = "latch %s%s" % [target.get("kind"), " finish" if line_finish else ""]
 	if not kit.hooked:
 		_anchor_bite(target, ball)
 	var away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
@@ -2404,7 +2413,7 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		away = Vector3.FORWARD
 	var dy := maxf(0.0, at.y - ball.y)
 	var reach_cap := sqrt(maxf(0.0, (LATCH_REACH - 3.0) * (LATCH_REACH - 3.0) - dy * dy))
-	var standoff := clampf(dy * LATCH_STANDOFF, LINE_FINISH_STANDOFF if finish else 0.0, minf(LATCH_STANDOFF_MAX, reach_cap))
+	var standoff := clampf(dy * LATCH_STANDOFF, LINE_FINISH_STANDOFF if line_finish else 0.0, minf(LATCH_STANDOFF_MAX, reach_cap))
 	_act(at + away.normalized() * standoff, target, delta, target)
 
 
@@ -3286,177 +3295,6 @@ func _ring_hold(boss, arena, ball: Vector3) -> Vector3:
 	if r < safe:
 		return arena.point_at(arena.angle_of(ball), safe + RING_OUT_PAST)
 	return arena.point_at(arena.angle_of(ball) + 0.5, safe if rings.covers_radius(r) else r)
-
-
-class CuedRing:
-	extends RefCounted
-	var preview: Node3D
-	var reach: float
-
-	func _init(of: Node3D, height: float) -> void:
-		preview = of
-		reach = height
-
-	func band() -> Vector2:
-		return Vector2(preview.r_in, preview.r_out)
-
-	func centre() -> Vector3:
-		return preview.centre
-
-	func contains(point: Vector3) -> bool:
-		if not is_instance_valid(preview):
-			return false
-		var above: float = point.y - preview.ground_at(point)
-		if above > reach or above < -2.0:
-			return false
-		var r := Vector2(point.x - preview.centre.x, point.z - preview.centre.z).length()
-		return r >= preview.r_in and r <= preview.r_out
-
-
-class BrindleRings:
-	extends RefCounted
-	const Rules := preload("res://src/boss/boss_rules.gd")
-	const EDGE := 2.0
-	const PATH_STEP := 1.0
-	const GAP_TURN := 0.3
-	const BRAKE_LOOK := 0.4
-	var known: Array[Dictionary] = []
-	var _tick := -1
-	var _first := {}
-	var _cue: CuedRing = null
-	var _cue_known := {}
-
-	func cue_of(boss) -> CuedRing:
-		var preview = boss.reprise_preview() if boss != null and boss.has_method("reprise_preview") else null
-		if preview == null or not is_instance_valid(preview):
-			_cue = null
-			return null
-		if _cue == null or _cue.preview != preview:
-			_cue = CuedRing.new(preview, Rules.SLAG_REACH)
-		return _cue
-
-	func read(boss, now: int, reaction_s: float, tps: int, band) -> void:
-		if now == _tick:
-			return
-		_tick = now
-		known.clear()
-		var up := {}
-		var bands := {}
-		var cue := cue_of(boss)
-		if cue != null:
-			var id := cue.get_instance_id()
-			up[id] = true
-			bands[_key(cue.band())] = true
-			if _seen_for(id, now, reaction_s, tps) and (band == null or band.reads(id)):
-				_cue_known[_key(cue.band())] = true
-				known.append({"band": cue.band(), "centre": cue.centre(), "state": "cued"})
-		var hazards: Array = boss.active_hazards() if boss != null and boss.has_method("active_hazards") else []
-		for h in hazards:
-			if not is_instance_valid(h) or not String(h.attack_id).begins_with("slag_ring"):
-				continue
-			var id: int = h.get_instance_id()
-			var b := Vector2(h.r_in, h.r_out)
-			up[id] = true
-			bands[_key(b)] = true
-			var seen: bool = _seen_for(id, now, reaction_s, tps) and (band == null or band.reads(id))
-			if seen or _cue_known.has(_key(b)):
-				known.append({"band": b, "centre": h.centre, "state": "live" if h.is_live() else "warned"})
-		for id in _first.keys():
-			if not up.has(id):
-				_first.erase(id)
-		for k in _cue_known.keys():
-			if not bands.has(k):
-				_cue_known.erase(k)
-
-	func close_known() -> bool:
-		for ring in known:
-			if (ring["band"] as Vector2).y <= Rules.FURNACE_CLOSE_BAND.y + 0.5:
-				return true
-		return false
-
-	func safe_radius() -> float:
-		var r := Rules.FURNACE_CLOSE_BAND.y + EDGE + 0.5
-		for _pass in known.size() + 1:
-			var moved := false
-			for ring in known:
-				var b: Vector2 = ring["band"]
-				if r >= b.x - EDGE and r <= b.y + EDGE:
-					r = b.y + EDGE + 0.5
-					moved = true
-			if not moved:
-				break
-		return r
-
-	func covers(point: Vector3) -> bool:
-		for ring in known:
-			var c: Vector3 = ring["centre"]
-			var r := Vector2(point.x - c.x, point.z - c.z).length()
-			var b: Vector2 = ring["band"]
-			if r >= b.x - EDGE and r <= b.y + EDGE:
-				return true
-		return false
-
-	func crosses(from: Vector3, to: Vector3) -> bool:
-		if known.is_empty():
-			return false
-		var length := Vector2(to.x - from.x, to.z - from.z).length()
-		var steps := maxi(1, ceili(length / PATH_STEP))
-		for i in range(1, steps + 1):
-			if covers(from.lerp(to, float(i) / float(steps))):
-				return true
-		return false
-
-	func steer_within(ball: Vector3, steer: Vector3) -> Vector3:
-		if known.is_empty() or not crosses(ball, steer):
-			return steer
-		var c: Vector3 = known[0]["centre"]
-		var r_ball := Vector2(ball.x - c.x, ball.z - c.z).length()
-		var lo := 0.0
-		var hi := INF
-		for ring in known:
-			var b: Vector2 = ring["band"]
-			if r_ball >= b.x and r_ball <= b.y:
-				return steer
-			if b.y < r_ball:
-				lo = maxf(lo, b.y + EDGE)
-			else:
-				hi = minf(hi, b.x - EDGE)
-		if hi - lo < 2.0 * EDGE:
-			return steer
-		var a_ball := atan2(ball.z - c.z, ball.x - c.x)
-		var a_steer := atan2(steer.z - c.z, steer.x - c.x)
-		var a := a_ball + clampf(wrapf(a_steer - a_ball, -PI, PI), -GAP_TURN, GAP_TURN)
-		var r := clampf(Vector2(steer.x - c.x, steer.z - c.z).length(), lo + EDGE * 0.5, hi - EDGE * 0.5)
-		return Vector3(c.x + cos(a) * r, steer.y, c.z + sin(a) * r)
-
-	func rolling_onto(ball: Vector3, velocity: Vector3) -> bool:
-		if known.is_empty() or _on_ring(ball):
-			return false
-		return _on_ring(ball + Vector3(velocity.x, 0.0, velocity.z) * BRAKE_LOOK)
-
-	func _on_ring(point: Vector3) -> bool:
-		for ring in known:
-			var c: Vector3 = ring["centre"]
-			var r := Vector2(point.x - c.x, point.z - c.z).length()
-			var b: Vector2 = ring["band"]
-			if r >= b.x and r <= b.y:
-				return true
-		return false
-
-	func covers_radius(r: float) -> bool:
-		for ring in known:
-			var b: Vector2 = ring["band"]
-			if r >= b.x - EDGE and r <= b.y + EDGE:
-				return true
-		return false
-
-	func _seen_for(id: int, now: int, reaction_s: float, tps: int) -> bool:
-		if not _first.has(id):
-			_first[id] = now
-		return float(now - int(_first[id])) / float(tps) >= reaction_s
-
-	static func _key(b: Vector2) -> String:
-		return "%.1f:%.1f" % [b.x, b.y]
 
 
 func _on_offers(offers: Array) -> void:

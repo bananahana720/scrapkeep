@@ -74,8 +74,8 @@ func _finish() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	_t.check("the explorer turns to the camp", _camp_ticks > 0,
 		"first camp frame after %.1f s; goal '%s'" % [float(_ticks - _camp_ticks) / 90.0, _driver._goal])
-	_t.check("the camp is in the activities_entered note", "enemy_camp" in _driver._note.get("activities_entered", []),
-		"entered %s" % [_driver._note.get("activities_entered", [])])
+	_t.check("the camp is in the activities_entered note", "enemy_camp" in _driver.noted("activities_entered", []),
+		"entered %s" % [_driver.noted("activities_entered", [])])
 	_t.check("the ball rolls into the camp's ring inside ACTIVITY_SECONDS", _started_at >= 0.0
 		and _started_at <= BotDriver.ACTIVITY_SECONDS,
 		"ring started %.1f s after the camp became the target (budget %.0f s); ball at (%.1f, %.1f, %.1f), goal '%s'"

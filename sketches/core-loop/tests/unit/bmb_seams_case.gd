@@ -204,8 +204,7 @@ func _check_ball_reach_ins(t) -> void:
 		for row: PackedStringArray in rows[path]:
 			if not path.begins_with("res://src/movement/"):
 				hits.append("%s %s" % [path, row[1]])
-	t.eq("only src/movement reaches into the ball's body or drawn ball", hits,
-		["res://tools/traversal_line.gd rigid", "res://tools/traversal_line.gd rigid"])
+	t.eq("only src/movement reaches into the ball's body or drawn ball", hits, [])
 	var probe_reaches := SourceScan.matching(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe")
 	t.eq("no file reaches into the ball's probe, src/movement included", probe_reaches, [])
 

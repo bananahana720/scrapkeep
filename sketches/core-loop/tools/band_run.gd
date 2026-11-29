@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> bool:
 				if _settings.has("stage-limit"):
 					_driver.stage_limit = float(_settings["stage-limit"])
 			if _band_reached:
-				_driver._end("reached")
+				_driver.finish("reached")
 			elif _settings.get("to-boss", "0") == "1" and not _band_boss_done and _game.flow.in_stage() \
 					and (not _settings.has("from-stage") or _game.run.stage == int(_settings["from-stage"])):
 				_band_boss_done = true
