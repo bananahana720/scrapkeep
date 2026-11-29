@@ -27,6 +27,8 @@ tree="$HOME/Projects/scrapkeep-entropy-gate"
 budget="${GATE_BUDGET:-20}"
 mkdir -p "$root"
 cd "$tree" || exit 2
+git fetch -q origin
+[ "$(git rev-parse --verify -q "$base^{commit}")" = "$base" ] || { echo "base $base is not the full SHA of a commit here; pass the output of git rev-parse"; exit 2; }
 export GODOT_BIN=/usr/bin/godot XDG_DATA_HOME="$tree/artifacts/local/test-home"
 
 gate() {
