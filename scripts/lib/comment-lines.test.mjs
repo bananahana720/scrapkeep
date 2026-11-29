@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { KINDS, MACHINE_PREFIXES, readComments } from "./comment-lines.mjs";
+import { KINDS, MACHINE_PREFIXES, codeOf, judgedKind, readComments } from "./comment-lines.mjs";
 import { REPO_ROOT } from "./git.mjs";
 
 function texts(source, kind) {
@@ -266,6 +266,62 @@ test("the judge throws on a kind it does not know or text that is not a string",
   assert.deepEqual(KINDS, [".gd", ".gdshader", ".mjs"]);
   assert.throws(() => readComments("# x\n", ".py"), /no judge for \.py/);
   assert.throws(() => readComments(undefined, ".gd"), /text must be a string/);
+});
+
+test("codeOf keeps code and machine-read lines in place and blanks every other comment", () => {
+  const source = [
+    "# smoke: solo",
+    "extends SceneTree",
+    "# fast-lane sources: res://src/a.gd",
+    "# narration naming res://src/b.gd",
+    'var s := "# kept, a string" # trailing res://src/c.gd',
+    "# quirk: Godot 4.7.2 drops it",
+    "var seed := randi() # lint: session seed",
+    "",
+  ].join("\n");
+  assert.equal(
+    codeOf(source, ".gd"),
+    [
+      "# smoke: solo",
+      "extends SceneTree",
+      "# fast-lane sources: res://src/a.gd",
+      "",
+      'var s := "# kept, a string" ',
+      "",
+      "var seed := randi() # lint: session seed",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(codeOf("a(/* x */b); /* two\n lines */ c();\n", ".mjs"), "a( b);  \n  c();\n");
+  assert.equal(codeOf("", ".gd"), "");
+  assert.equal(codeOf("var a := 1\n", ".gd"), "var a := 1\n");
+});
+
+test("codeOf fails on a file the judge refuses, a kind it does not know or text that is not a string", () => {
+  assert.throws(
+    () => codeOf('var a := "open\n', ".gd", "tests/x_test.gd"),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string from line 1/,
+  );
+  assert.throws(
+    () => codeOf("# a\r\n", ".gd"),
+    /cannot judge the comments of the text: .*carriage/,
+  );
+  assert.throws(() => codeOf("# x\n", ".py"), /no judge for \.py/);
+  assert.throws(() => codeOf("", ".py"), /no judge for \.py/);
+  assert.throws(() => codeOf(undefined, ".gd"), /text must be a string/);
+});
+
+test("judgedKind names the kind the judge reads and skips addons and other kinds", () => {
+  assert.equal(judgedKind("src/a.gd"), ".gd");
+  assert.equal(judgedKind("assets/x.GDSHADER"), ".gdshader");
+  assert.equal(judgedKind("scripts/a.mjs"), ".mjs");
+  assert.equal(judgedKind("main.tscn"), null);
+  assert.equal(judgedKind("Makefile"), null);
+  assert.equal(judgedKind("addons/terrain_3d/menu/baker.gd"), null);
+  assert.equal(judgedKind("sketches\\core-loop\\addons\\x\\y.gd"), null);
+  assert.equal(judgedKind("src/addons_kit.gd"), ".gd");
+  assert.throws(() => judgedKind(""), /non-empty string/);
+  assert.throws(() => judgedKind(undefined), /non-empty string/);
 });
 
 test("the judge reads its own regex-heavy source and finds no comment in it", () => {

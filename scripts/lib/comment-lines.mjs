@@ -312,3 +312,26 @@ export function readComments(text, kind) {
   }
   return { comments, refused: null };
 }
+
+export function judgedKind(file) {
+  if (typeof file !== "string" || file === "")
+    throw new TypeError("comment-lines: a file path must be a non-empty string");
+  const parts = file.split(/[\\/]/);
+  const kind = /\.[^.]+$/.exec(parts.at(-1))?.[0].toLowerCase() ?? null;
+  return KINDS.includes(kind) && !parts.includes("addons") ? kind : null;
+}
+
+export function codeOf(text, kind, where = "the text") {
+  const { comments, refused } = readComments(text, kind);
+  if (text === "") return text;
+  if (refused) throw new Error(`comment-lines: cannot judge the comments of ${where}: ${refused}`);
+  let code = "";
+  let at = 0;
+  for (const comment of comments) {
+    if (comment.class === "machine") continue;
+    const gap = comment.place === "inline" ? " " : "";
+    code += text.slice(at, comment.start) + comment.text.replace(/[^\n]+/g, gap);
+    at = comment.end;
+  }
+  return code + text.slice(at);
+}
