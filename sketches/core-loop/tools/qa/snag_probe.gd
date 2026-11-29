@@ -73,7 +73,7 @@ func pieces(root: Node, per_shape := false) -> Array:
 	return out
 
 
-# mesh covers it. Under a headless display MultiMesh instance transforms read as the identity, so
+# quirk: Under a headless display MultiMesh instance transforms read as the identity.
 func index_drawn(roots: Array) -> void:
 	_meshes.clear()
 	multimesh_trusted = not AppShell.headless()

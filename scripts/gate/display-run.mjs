@@ -168,7 +168,7 @@ const watchedTools = new Map([
       "tools/water_flow_stills.gd":
         "3a606ba0778a513dcf081cd947d0a09099eed2306731a97241b03169f08f8f9f",
       "tools/offscreen_window.gd":
-        "c9da9cb92150ed33095b65a3c2f0dce419b6c2c4736990743226a8f9efd83f4d",
+        "ff202f350c8c7147d27b22d0cce0972bacccc0219ec4dca1467f34907cce465d",
     },
   ],
   [
@@ -179,7 +179,7 @@ const watchedTools = new Map([
       "tools/dam_look_capture.gd":
         "e05fe9d30f1cdfcdbc3c008adb766e48a09ac9db44897d1b94306fe6f7d28940",
       "tools/offscreen_window.gd":
-        "c9da9cb92150ed33095b65a3c2f0dce419b6c2c4736990743226a8f9efd83f4d",
+        "ff202f350c8c7147d27b22d0cce0972bacccc0219ec4dca1467f34907cce465d",
     },
   ],
 ]);

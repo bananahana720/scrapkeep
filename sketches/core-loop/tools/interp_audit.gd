@@ -59,7 +59,7 @@ func _initialize() -> void:
 	_game.test_mode = true
 	_game.run_store_path = _out.path_join("entrance.json")
 	root.add_child(_game)
-	# Headless never draws, so frame_pre_draw never fires: a node that processes last stands in.
+	# quirk: Headless never draws, so frame_pre_draw never fires: a node that processes last stands in.
 	var late := Late.new()
 	late.audit = self
 	late.process_priority = 2147483647
