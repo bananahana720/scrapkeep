@@ -627,16 +627,6 @@ func lined_hardpoint() -> int:
 	return _bitten
 
 
-func shrug_flare() -> float:
-	if _flaring < 0:
-		return 0.0
-	return 1.0 if _shrug_left >= 0.0 else maxf(charge_fraction(), 0.01)
-
-
-func flaring_hardpoint() -> int:
-	return _flaring
-
-
 static func hardpoints_for(spec_in: Dictionary) -> Array:
 	var count_in = spec_in.get("hardpoints", HARDPOINTS.size())
 	var count := HARDPOINTS.size()

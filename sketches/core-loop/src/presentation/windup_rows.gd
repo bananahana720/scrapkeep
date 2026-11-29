@@ -110,7 +110,7 @@ static func state_facts(enemy: Object) -> Array[Dictionary]:
 	var facts: Array[Dictionary] = []
 	var kind: String = enemy.get("kind")
 	if kind == "warden":
-		if enemy.get("_charging"):
+		if enemy.is_charging():
 			var family: String = enemy.get("family")
 			var attack := "W01" if family == "reactor" else ("W02" if family == "swarm" else "W04")
 			facts.append({"row": attack, "phase": "windup", "progress": enemy.charge_fraction(), "at": enemy.global_position})
