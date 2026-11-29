@@ -135,7 +135,7 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.matching(t, ["res://src"], "get_nodes_in_group\\(Groups\\.ENEMY\\)").size() >= 20)
 
 	var values: Array = (Groups as Script).get_script_constant_map().values()
-	t.eq("Groups holds eleven group names", values.size(), 11)
+	t.eq("Groups holds twelve group names", values.size(), 12)
 	for value in values:
 		if String(value) in SHARED_WORDS:
 			continue
