@@ -579,8 +579,6 @@
     "sketches/core-loop/src/combat/cannon_kit.gd -> sketches/core-loop/src/boss/hazard.gd",
     "sketches/core-loop/src/combat/cannon_kit.gd -> sketches/core-loop/src/boss/mind_attacks.gd",
     "sketches/core-loop/src/combat/chaser.gd -> sketches/core-loop/src/presentation/model_variants.gd",
-    "sketches/core-loop/src/combat/codex_entries.gd -> sketches/core-loop/src/boss/mind.gd",
-    "sketches/core-loop/src/combat/codex_entries.gd -> sketches/core-loop/src/boss/waking.gd",
     "sketches/core-loop/src/combat/combat.gd -> sketches/core-loop/src/boss/mind_attacks.gd",
     "sketches/core-loop/src/combat/combat.gd -> sketches/core-loop/src/presentation/way_out_paint.gd",
     "sketches/core-loop/src/combat/combat.gd -> sketches/core-loop/src/world/events/hazard_hits.gd",

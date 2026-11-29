@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Worlds := preload("res://src/core/worlds.gd")
+
 const CATEGORY := "enemy"
 const OWNER := "A combat"
 
@@ -366,7 +368,7 @@ const DETECTORS := {
 	"boom_strike": {"kind": "boom_tender", "script": "res://src/combat/boom_tender.gd"},
 	"shield_vault": {"kind": "deflector", "script": "res://src/combat/deflector.gd"},
 	"awaiting_operator": {"kind": "swarm_remnant", "script": "res://src/combat/fleet.gd"},
-	"plate_drop": {"kind": "crew_fitter", "script": "res://src/boss/waking.gd"},
+	"plate_drop": {"kind": "crew_fitter", "script": Worlds.BOSSES["waking"]["script"]},
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
@@ -405,8 +407,8 @@ const DETECTORS := {
 	"cannon_plate_mortar": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"cannon_recital": {"kind": "", "script": "res://src/combat/cannon_kit.gd"},
 	"cannon_time_on_target": {"kind": "", "script": "res://src/combat/ultimate.gd"},
-	"cannon_old_tune": {"kind": "", "script": "res://src/boss/mind.gd"},
-	"mind_quiet_gun": {"kind": "", "script": "res://src/boss/mind.gd"},
+	"cannon_old_tune": {"kind": "", "script": Worlds.BOSSES["mind"]["script"]},
+	"mind_quiet_gun": {"kind": "", "script": Worlds.BOSSES["mind"]["script"]},
 	"kest_cable_charge": {"kind": "", "script": "res://src/combat/kest_kit.gd"},
 	"kest_windhover": {"kind": "", "script": "res://src/combat/kest_kit.gd"},
 	"kest_blast_vault": {"kind": "", "script": "res://src/combat/kest_kit.gd"},
