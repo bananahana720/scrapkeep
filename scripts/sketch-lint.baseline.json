@@ -489,7 +489,6 @@
     "sketches/core-loop/tests/stage_beats_test.gd",
     "sketches/core-loop/tests/status_marks_test.gd",
     "sketches/core-loop/tests/strafe_spawn_order_test.gd",
-    "sketches/core-loop/tests/table_invariants_test.gd",
     "sketches/core-loop/tests/tally_look_test.gd",
     "sketches/core-loop/tests/tarn_look_test.gd",
     "sketches/core-loop/tests/telegraph_timing_reactor_test.gd",

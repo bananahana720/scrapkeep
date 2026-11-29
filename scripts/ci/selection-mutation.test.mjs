@@ -108,6 +108,7 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
       "tests/sound_render_pin_test.gd",
       "tests/sound_twins_test.gd",
       "tests/spine_event_kinds_test.gd",
+      "tests/table_invariants_test.gd",
       "tests/test_tool_owners_test.gd",
       "tests/threat_sites_test.gd",
       "tests/ui_tokens_test.gd",
