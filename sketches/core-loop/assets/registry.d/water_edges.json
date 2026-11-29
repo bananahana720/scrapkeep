@@ -1,0 +1,13 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/water_edges.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd:_water_edge_mesh",
+   "provenance": {
+    "recipe": "tools/blender/world_one/water_edges.py"
+   }
+  }
+ ]
+}
