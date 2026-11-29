@@ -172,3 +172,22 @@ test("selection mutation proof: every file the registry names with a function or
     "these files are named with a function or constant by a registry row, so a rename there breaks the registry; widen the asset registry refs rule of NODE_PATH_RULES in scripts/sketch-fast.mjs to cover them",
   );
 });
+
+test("selection mutation proof: every test a change outside tests/ plans at tier 0 has a timing row", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(
+    index,
+    [...index.files.keys()].filter((file) => !file.startsWith("tests/")),
+  );
+  const tierZero = [...picked].filter(([, row]) => row.tier === 0).map(([test]) => test);
+  assert.ok(
+    tierZero.length > 0,
+    "expected a change outside tests/ to plan at least one tier 0 pick",
+  );
+  const missing = tierZero.filter((test) => typeof realTimings[test] !== "number").sort();
+  assert.deepEqual(
+    missing,
+    [],
+    "these tests run at tier 0 and have no row in scripts/sketch-fast.timings.json, so each is charged 180 s against the budget and defers the other picks; add a row for each to scripts/sketch-fast.timings.json by hand, or fold a passing receipt that ran it with node scripts/sketch-fast.mjs --fold-timings <receipt>",
+  );
+});
