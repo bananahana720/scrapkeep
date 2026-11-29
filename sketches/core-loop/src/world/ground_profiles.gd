@@ -9,6 +9,10 @@ const RUBBLE_RADIUS := 7.0
 const RUBBLE_HEIGHT := 11.0
 
 
+static func parked(home: Vector3, park: bool) -> Vector3:
+	return home + Vector3.DOWN * SWAP_PARK if park else home
+
+
 static func rubble_profile(r: float) -> float:
 	return RUBBLE_HEIGHT * (1.0 - pow(clampf(r / RUBBLE_RADIUS, 0.0, 1.0), 2.0))
 

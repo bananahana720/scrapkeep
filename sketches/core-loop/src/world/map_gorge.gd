@@ -534,11 +534,11 @@ func apply_swap(id: String, changed: bool) -> void:
 		return
 	for node in swaps[id]["after"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home if changed else home + Vector3.DOWN * GroundProfiles.SWAP_PARK
+		node.position = GroundProfiles.parked(home, not changed)
 		node.visible = changed
 	for node in swaps[id]["before"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home + Vector3.DOWN * GroundProfiles.SWAP_PARK if changed else home
+		node.position = GroundProfiles.parked(home, changed)
 		node.visible = not changed
 
 

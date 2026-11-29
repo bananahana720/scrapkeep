@@ -60,14 +60,14 @@ class OverlayMap:
 		if not swaps.has(id):
 			return
 		var entry: Dictionary = swaps[id]
-		entry.body.position = entry.home if changed else entry.home + Vector3.DOWN * GroundProfiles.SWAP_PARK
+		entry.body.position = GroundProfiles.parked(entry.home, not changed)
 		entry.body.visible = changed
 		if is_instance_valid(entry.before):
-			entry.before.position = entry.before_home + Vector3.DOWN * GroundProfiles.SWAP_PARK if changed else entry.before_home
+			entry.before.position = GroundProfiles.parked(entry.before_home, changed)
 			entry.before.visible = false if changed else entry.before_visible
 		for hidden in entry.get("hidden", []):
 			if is_instance_valid(hidden.node):
-				hidden.node.position = hidden.home + Vector3.DOWN * GroundProfiles.SWAP_PARK if changed else hidden.home
+				hidden.node.position = GroundProfiles.parked(hidden.home, changed)
 				hidden.node.visible = false if changed else hidden.visible
 		moved()
 	func cave_height(x: float, z: float) -> float:
@@ -532,7 +532,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	if kind == "collapse":
 		overlay_map.swaps[id].target = prepared.target if prepared.has("target") else collapse_target.call(row, geometry, surface)
 	overlay_map.profiles[id + "_after"] = {"site": site, "surface": surface}
-	body.position += Vector3.DOWN * GroundProfiles.SWAP_PARK
+	body.position = GroundProfiles.parked(body.position, true)
 	body.visible = false
 	record.overlay = body
 	record.swap = id
