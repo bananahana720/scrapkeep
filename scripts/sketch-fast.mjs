@@ -167,6 +167,12 @@ export const NODE_PATH_RULES = [
       /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/blender\/park\/props\/kit\.py|tools\/palette_gd\.py|tools\/icons\/)/,
     tests: ["scripts/palette-gd.test.mjs", "tests/palette-kit.test.js"],
   },
+  {
+    name: "asset registry refs",
+    match:
+      /^assets\/registry(?:\.d\/|\.json$)|^tools\/fold_registry\.py$|^src\/(?:boss|build|combat|presentation|world)\/.+\.gd$/,
+    tests: ["scripts/registry-refs.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {
@@ -495,7 +501,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
       if (rule.match.test(rel))
         for (const test of expand(index, rule.tests)) add(test, 0, `${rule.name}: ${rel}`);
     if (SCANNED_SCRIPT.test(rel))
-      for (const test of (guards ??= folderGuards(index))) add(test, 1, `folder guard: ${rel}`);
+      for (const test of (guards ??= folderGuards(index))) add(test, 0, `folder guard: ${rel}`);
     for (const rule of SHARD_RULES)
       if (rule.match.test(rel))
         for (const test of expand(index, rule.tests))
@@ -516,7 +522,8 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct) add(test, 1, `names ${rel}`);
+    for (const test of direct)
+      add(test, index.files.get(test).includes(SOURCE_READER) ? 0 : 1, `names ${rel}`);
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;

@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALWAYS, buildIndex, canaries, folderGuards, plan, selectTests } from "../sketch-fast.mjs";
+import { codeRefs, GENERATORS, LOADER, registryRows } from "../registry-refs.mjs";
+import {
+  ALWAYS,
+  buildIndex,
+  canaries,
+  folderGuards,
+  nodeTestsForPaths,
+  plan,
+  selectTests,
+} from "../sketch-fast.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sketchDir = path.join(root, "sketches", "core-loop");
@@ -123,4 +132,43 @@ test("selection mutation proof: park data change triggers map-standard PATH_RULE
   const parkSel = selectTests(index, ["src/world/parks/dam.gd"]);
   assert.ok(parkSel.picked.has("tests/park_fight_bowl_test.gd"));
   assert.ok(parkSel.picked.has("tests/park_rhythm_test.gd"));
+});
+
+test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
+  const index = buildIndex(sketchDir);
+  const guards = folderGuards(index);
+  const { picked } = selectTests(index, ["src/build/consumables.gd"]);
+  assert.equal(picked.get("tests/movement_owners_test.gd")?.tier, 0);
+  const { parallel, solo, deferred } = plan({
+    picked,
+    timings: realTimings,
+    budgetMs: 1,
+    width: 1,
+  });
+  assert.ok(guards.length > 0, "expected the live tree to hold folder guards");
+  assert.ok(deferred.length > 0, "expected a one-millisecond budget to defer some picks");
+  const kept = new Set([...parallel, ...solo].map((row) => row.test));
+  for (const guard of guards) assert.ok(kept.has(guard), `expected ${guard} to be kept`);
+  assert.ok(kept.has("tests/movement_owners_test.gd"));
+  assert.deepEqual(
+    deferred.filter((row) => row.tier === 0).map((row) => row.test),
+    [],
+  );
+});
+
+test("selection mutation proof: every file the registry names with a function or constant runs the registry check when it changes", () => {
+  const named = new Set();
+  for (const { row } of registryRows(sketchDir))
+    for (const keys of [["path"], LOADER, ...GENERATORS])
+      for (const ref of codeRefs(keys.reduce((value, key) => value?.[key], row)))
+        if (ref.name !== null) named.add(path.posix.normalize(ref.file));
+  assert.ok(named.size > 0, "expected the registry to name at least one function or constant");
+  const outside = [...named]
+    .filter((file) => !nodeTestsForPaths([file]).includes("scripts/registry-refs.test.mjs"))
+    .sort();
+  assert.deepEqual(
+    outside,
+    [],
+    "these files are named with a function or constant by a registry row, so a rename there breaks the registry; widen the asset registry refs rule of NODE_PATH_RULES in scripts/sketch-fast.mjs to cover them",
+  );
 });

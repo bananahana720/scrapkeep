@@ -297,6 +297,57 @@ test("a changed script under src/ or tools/ picks every top-level test that scan
     assert.equal(selectTests(index, [rel]).picked.has("tests/ui_guard_test.gd"), false, rel);
 });
 
+test("the folder guards and the tests that read a changed file's source are tier 0, so a tight budget defers only behaviour picks", () => {
+  const index = files({
+    ...GUARD,
+    "tests/ui_guard_test.gd": READER + 'SourceScan.matching(_t, ["res://src/ui"], PATTERN)',
+    "tests/one_file_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.gd")',
+    "tests/behaviour_test.gd": 'preload("res://src/core/flow.gd")',
+    "tests/said_reader_test.gd":
+      'preload("res://src/core/flow.gd")\n# once read through res://tests/support/source_scan.gd\n',
+    "src/core/flow.gd": "",
+  });
+  const { picked } = selectTests(index, ["src/core/flow.gd"]);
+  assert.deepEqual(Object.fromEntries([...picked].map(([test, row]) => [test, row.tier])), {
+    "tests/folder_guard_test.gd": 0,
+    "tests/ui_guard_test.gd": 0,
+    "tests/one_file_test.gd": 0,
+    "tests/behaviour_test.gd": 1,
+    "tests/said_reader_test.gd": 1,
+  });
+  assert.equal(picked.get("tests/one_file_test.gd").why, "names src/core/flow.gd");
+  assert.equal(picked.get("tests/ui_guard_test.gd").why, "folder guard: src/core/flow.gd");
+  const out = plan({
+    picked,
+    timings: { "tests/behaviour_test.gd": 1000, "tests/said_reader_test.gd": 1000 },
+    budgetMs: 1000,
+    width: 1,
+  });
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/behaviour_test.gd", "tests/said_reader_test.gd"],
+  );
+  assert.deepEqual(out.parallel.map((row) => row.test).sort(), [
+    "tests/folder_guard_test.gd",
+    "tests/one_file_test.gd",
+    "tests/ui_guard_test.gd",
+  ]);
+});
+
+test("a test that reads a changed file other than a script through the shared reader is tier 0 too", () => {
+  const index = files({
+    ...GUARD,
+    "tests/rows_reader_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.json")',
+    "tests/rows_behaviour_test.gd": 'var rows := load("res://src/core/flow.json")',
+    "src/core/flow.json": "{}",
+  });
+  const { picked } = selectTests(index, ["src/core/flow.json"]);
+  assert.deepEqual(Object.fromEntries([...picked].map(([test, row]) => [test, row.tier])), {
+    "tests/rows_reader_test.gd": 0,
+    "tests/rows_behaviour_test.gd": 1,
+  });
+});
+
 test("a top-level test that reaches a folder scan through one other test file is a folder guard", () => {
   const index = files({
     ...GUARD,
@@ -1449,12 +1500,38 @@ test("nodeTestsForPaths: the budget audit tool, the budgets and the registry fac
   for (const file of [
     "tools/budget_audit.mjs",
     "assets/asset_budgets.json",
-    "assets/registry.json",
     "assets/models/pilot_patch_anim.glb",
     "assets/models/world_one/ambush_altar.glb.import",
   ])
     assert.deepEqual(nodeTestsForPaths([file]), ["scripts/budget-audit.test.mjs"]);
+  assert.deepEqual(nodeTestsForPaths(["assets/registry.json"]), [
+    "scripts/budget-audit.test.mjs",
+    "scripts/registry-refs.test.mjs",
+  ]);
   assert.deepEqual(nodeTestsForPaths(["assets/registry.json.bak", "tools/budget_audit.py"]), []);
+});
+
+test("nodeTestsForPaths: a registry fragment, the fold and a loader script face the registry check", () => {
+  for (const file of [
+    "assets/registry.d/hero.json",
+    "tools/fold_registry.py",
+    "src/presentation/hero_assets.gd",
+    "src/combat/vault.gd",
+    "src/boss/boss.gd",
+    "src/build/consumables.gd",
+    "src/world/contraptions.gd",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/registry-refs.test.mjs"], file);
+  for (const file of [
+    "assets/registry.json.bak",
+    "assets/registry.d",
+    "tools/fold_registry.pyc",
+    "src/game.gd",
+    "src/core/palette.gd",
+    "src/world/park/park_dam.json",
+    "src/presentation/hero_assets.gd.uid",
+  ])
+    assert.ok(!nodeTestsForPaths([file]).includes("scripts/registry-refs.test.mjs"), file);
 });
 
 test("removedChecks names the labels a changed test no longer checks", () => {

@@ -217,6 +217,31 @@ test("each wrong loader or generator is a finding and the command exits 1", () =
   }
 });
 
+test("a constant counts only at the top of the file, so a function's local const is not a declaration", () => {
+  const crew =
+    SOURCES["src/combat/crew.gd"] +
+    '\nfunc f() -> void:\n\tconst LOCAL := 1\n\n@warning_ignore("unused") const NOTED := 2\n';
+  const dir = scratch(
+    {
+      "a.json": {
+        assets: [
+          row("local", "src/combat/crew.gd:LOCAL"),
+          row("top", "src/combat/crew.gd:PARTS"),
+          row("noted", "src/combat/crew.gd:NOTED"),
+        ],
+      },
+    },
+    { ...SOURCES, "src/combat/crew.gd": crew },
+  );
+  try {
+    assert.deepEqual(brokenRefs(dir).findings, [
+      "a.json local: loader src/combat/crew.gd:LOCAL names LOCAL, which the file does not define",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a tracked file left out of a sparse checkout still exists, and its functions are read from git", () => {
   const dir = scratch({
     "a.json": {
