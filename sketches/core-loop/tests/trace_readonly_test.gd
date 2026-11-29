@@ -82,6 +82,9 @@ class ProbePlayer extends RefCounted:
 	func frozen() -> bool:
 		return false
 
+	func body() -> RigidBody3D:
+		return _rigid
+
 
 class ProbeContext extends RefCounted:
 	var camera: ChaseCamera
