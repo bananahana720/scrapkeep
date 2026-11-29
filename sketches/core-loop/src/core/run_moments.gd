@@ -275,14 +275,14 @@ func _save_later(page: Dictionary) -> void:
 	var copy := page.duplicate(true)
 	var out := {}
 	_save_out = out
-	_save_task = WorkerThreadPool.add_task(func(): out["path"] = save(copy, store), false, "run_moments save")
+	_save_task = WorkerThreadPool.add_task(func(): out["path"] = _save(copy, store), false, "run_moments save")
 
 
 func _exit_tree() -> void:
 	saved_path()
 
 
-func save(page: Dictionary, store: ScrapbookStore) -> String:
+func _save(page: Dictionary, store: ScrapbookStore) -> String:
 	var saved := String(store.save(page))
 	if saved == "":
 		push_warning("run_moments: scrapbook refused the page: %s" % store.last_error)
