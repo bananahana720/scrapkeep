@@ -25,7 +25,7 @@ KNOWN_REDS = (
 )
 
 ONE_FAST = (
-    " with one exception: this unit changes a script the fast check itself runs, so make exactly one plain call of `npm run sketch:fast -- --base " + BASE + "` after your last commit, with `HOME` set to a scratch folder under `artifacts/local/` and no `--test`"
+    " with one exception: this unit changes a script the fast check itself runs, so make exactly one plain call of `npm run sketch:fast -- --base " + BASE + "` after your last commit, with `GODOT_BIN` set to `$HOME/Applications/Godot_4.7.2.app/Contents/MacOS/Godot` (expanded before you change `HOME`), `HOME` set to a scratch folder under `artifacts/local/` and no `--test`"
 )
 
 FLIGHT = (
