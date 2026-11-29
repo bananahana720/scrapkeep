@@ -156,8 +156,8 @@ func setup(events_ref, run_ref, player_ref, codex_ref, dir: String) -> void:
 	events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		if not _record.is_empty():
 			(_record["ultimates"] as Array).append(_ultimate_row()))
-	events.ultimate_landed.connect(func(_id: String, _at: Vector3, _hits: int, _damage: float): _close_ultimate())
-	events.ultimate_cancelled.connect(func(_id: String, _reason: String, _refunded: bool): _close_ultimate())
+	events.ultimate_landed.connect(func(_id: String, _at: Vector3, _hits: int, _damage: float): close_ultimate())
+	events.ultimate_cancelled.connect(func(_id: String, _reason: String, _refunded: bool): close_ultimate())
 	events.dismounted.connect(func(_v: Vector3):
 		if player.bank_last.get("pending_log", false):
 			player.bank_last["pending_log"] = false
@@ -355,7 +355,7 @@ func _ultimate_row() -> Dictionary:
 	return (run.get_meta("ultimate_record", {}) as Dictionary).duplicate(true)
 
 
-func _close_ultimate() -> void:
+func close_ultimate() -> void:
 	if _record.is_empty():
 		return
 	var rows: Array = _record["ultimates"]

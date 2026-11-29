@@ -157,7 +157,7 @@ func _on_hooked(_at: Vector3) -> void:
 	rec["stakes_hooked"] = hooked
 	ctx.run.set_meta("ultimate_record", rec)
 	if ctx.run_log != null:
-		ctx.run_log._close_ultimate()
+		ctx.run_log.close_ultimate()
 
 
 func arc(at: Vector3, targets: int, damage: float, radius := 10.0) -> int:
