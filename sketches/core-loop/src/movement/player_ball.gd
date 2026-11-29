@@ -277,6 +277,11 @@ func roll_node() -> Node3D:
 	return _roll_mount
 
 
+func place_drawn(at: Vector3, shown := true) -> void:
+	_visual_root.global_position = at
+	_visual_root.visible = shown
+
+
 func speed_tier() -> int:
 	return state.tier
 

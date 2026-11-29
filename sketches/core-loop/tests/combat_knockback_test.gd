@@ -30,7 +30,7 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
 		_knockback()
-		_game.player._rigid.set_velocity_now(Vector3(3.0, 0.0, -17.0))
+		_game.player.body().set_velocity_now(Vector3(3.0, 0.0, -17.0))
 		return false
 	if _frame < 6:
 		return false
@@ -98,7 +98,7 @@ func _knockback() -> void:
 func _kicks() -> void:
 	var combat = _game.combat
 	var ball = _game.player
-	var before: Vector3 = ball._rigid.linear_velocity
+	var before: Vector3 = ball.body().linear_velocity
 	var state_before: Vector3 = ball.state.velocity
 	var events = _game.events
 	var here: Vector3 = ball.ball_position()
@@ -111,7 +111,7 @@ func _kicks() -> void:
 	events.near_miss.emit("threat_lane", here)
 	events.player_hit.emit(8.0, "chaser")
 	_game.presentation.juice.flush()
-	var after: Vector3 = ball._rigid.linear_velocity
+	var after: Vector3 = ball.body().linear_velocity
 	var juice = _game.presentation.juice
 	var kicked: bool = juice.hook_log.has(["kick", "shot_fired"]) and juice.hook_log.has(["kick", "sticky_detonated"]) \
 		and juice.hook_log.has(["kick", "enemy_struck"]) and juice.hook_log.has(["kick", "enemy_rebounded"])

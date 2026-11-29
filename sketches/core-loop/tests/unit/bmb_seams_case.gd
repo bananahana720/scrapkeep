@@ -44,6 +44,7 @@ func run(t) -> void:
 	_check_single_sources(t)
 	_check_grapple_head_precedence(t)
 	_check_closed_reach_ins(t)
+	_check_ball_reach_ins(t)
 	_check_seeded_roll_determinism(t)
 	_check_preload_and_seams_hygiene(t)
 	_check_explicit_setters(t)
@@ -124,7 +125,6 @@ func _check_closed_reach_ins(t) -> void:
 		"._pickup_material",
 		"._rest",
 		"._takeover_cd",
-		"._probe",
 		"._refit(",
 		"._center",
 		"._dropping",
@@ -145,7 +145,7 @@ func _check_closed_reach_ins(t) -> void:
 		"._charging": ["res://src/combat/warden_reactor.gd"],
 		"._pulse_clock": ["res://src/combat/warden_reactor.gd"],
 	}
-	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_probe|_center|_dropping|_charging|_pulse_clock)|\\._refit\\(|\"_look\"|\"_kit\")"
+	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping|_charging|_pulse_clock)|\\._refit\\(|\"_look\"|\"_kit\")"
 	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
 	var hits: Array = []
 	for path in candidates:
@@ -175,7 +175,7 @@ func _check_closed_reach_ins(t) -> void:
 	t.check("Boss exposes suppress_lobbers", boss.has_method("suppress_lobbers"))
 	boss.free()
 	var rigid := RigidBall.new()
-	t.check("RigidBall exposes probe", rigid.has_method("probe"))
+	t.check("RigidBall exposes probe_grounded and deletes probe", rigid.has_method("probe_grounded") and not rigid.has_method("probe"))
 	rigid.free()
 	var player := PlayerBall.new()
 	t.check("PlayerBall exposes refit, shove_now, body_planar_speed, speed_bank_move",
@@ -194,6 +194,19 @@ func _check_closed_reach_ins(t) -> void:
 	t.eq("Parts deletes the 17 internal offer forwarders", remaining_offer_forwarders, [])
 	t.check("PartMutations deletes dead has_grapple_mutation", not ("has_grapple_mutation" in mut_methods))
 	player.free()
+
+
+func _check_ball_reach_ins(t) -> void:
+	var roots := ["res://src", "res://tests", "res://tools"]
+	var rows := SourceScan.captures(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\\b")
+	var hits: Array = []
+	for path: String in rows:
+		for row: PackedStringArray in rows[path]:
+			if not path.begins_with("res://src/movement/"):
+				hits.append("%s %s" % [path, row[1]])
+	t.eq("only src/movement reaches into the ball's body or drawn ball", hits, [])
+	var probe_reaches := SourceScan.matching(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe")
+	t.eq("no file reaches into the ball's probe, src/movement included", probe_reaches, [])
 
 
 func _check_seeded_roll_determinism(t) -> void:

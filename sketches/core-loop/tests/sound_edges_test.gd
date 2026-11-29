@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Bank := preload("res://src/presentation/sfx_bank.gd")
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const Cues := preload("res://src/presentation/positional_cue_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -135,6 +136,6 @@ func _bank() -> void:
 			wrong.append("%s: %s" % [id, "; ".join(found)])
 	t.check("every levelled sound has a recipe", missing.is_empty(), str(missing))
 	t.check("every looped sound is in the bank", loops.all(func(id): return id in ids), str(loops))
-	t.check("each special's presence is listed as a loop", Bank.SPECIALS.all(func(kind): return kind + "_presence" in Bank.LOOPED), str(Bank.LOOPED))
+	t.check("each special's presence is listed as a loop", not SpecialCues.SPECIALS.is_empty() and SpecialCues.SPECIALS.keys().all(func(kind): return kind + "_presence" in Bank.LOOPED), str(Bank.LOOPED))
 	t.check("%d sounds start and end at rest, and %d loops tile" % [ids.size() - loops.size(), loops.size()], wrong.is_empty(), "\n  ".join(wrong))
 	t.check("every allowed sound still needs its row", stale.is_empty(), str(stale))

@@ -172,7 +172,7 @@ func _pulse_at(stage: int) -> float:
 	var at := warden.global_position + Vector3(0.0, 1.0, 0.5)
 	var guard := 0
 	while warden.pulses == 0 and guard < 3000:
-		_game.player._rigid.global_position = at
+		_game.player.body().global_position = at
 		_game.player.state.grounded = true
 		warden._step_pulse(DT, true)
 		guard += 1

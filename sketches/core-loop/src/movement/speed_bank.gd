@@ -62,11 +62,7 @@ func tick(player, delta: float) -> void:
 	else:
 		_rest_ticks = 0
 		_rest_braked = false
-	var probe_grounded := false
-	var probe: ShapeCast3D = player.body().probe()
-	for i in probe.get_collision_count():
-		if probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
-			probe_grounded = true
+	var probe_grounded: bool = player.body().probe_grounded()
 	if chosen != BankMove.NONE:
 		if not probe_grounded:
 			_airborne = true

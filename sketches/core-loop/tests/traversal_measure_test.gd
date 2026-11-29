@@ -68,13 +68,13 @@ const MISSING_GRAPH_MAP := "kb7b_planted_missing_graph"
 
 class FakePlayer:
 	extends RefCounted
-	var ball: RigidBody3D
+	var _rigid: RigidBody3D
 
-	func _init(of: RigidBody3D) -> void:
-		ball = of
+	func _init(ball: RigidBody3D) -> void:
+		_rigid = ball
 
 	func body() -> RigidBody3D:
-		return ball
+		return _rigid
 
 
 class FakeGame:

@@ -67,7 +67,7 @@ func _run() -> void:
 	var before := []
 	for state in live:
 		before.append(float(state.rise_s))
-	game.player._rigid.global_position = Vector3(340, game.ctx.terrain.height(340, 110) + 10, 110)
+	game.player.body().global_position = Vector3(340, game.ctx.terrain.height(340, 110) + 10, 110)
 	game.player.state.velocity = Vector3.ZERO
 	await physics_frame
 	await physics_frame
@@ -81,7 +81,7 @@ func _run() -> void:
 		t.eq("permanent fill preserves authored lifetime " + state.row.id, state.row.live_s, 0.0)
 	t.check("unsafe permanent fills retain all ground slots beyond fill_s", not game.world.events._park_capacity(candidate))
 	t.eq("unsafe capacity prevents extra landing", started.size(), Director.PARK_GROUND_CAP)
-	game.player._rigid.global_position = safe_position
+	game.player.body().global_position = safe_position
 	await physics_frame
 	await physics_frame
 	await _advance_for(live[0], fill_s + 1.0 / Engine.physics_ticks_per_second)
