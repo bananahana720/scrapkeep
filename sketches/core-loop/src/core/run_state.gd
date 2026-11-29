@@ -454,6 +454,10 @@ func companion_seats() -> int:
 	return Companion.SOCKETS - carried_core
 
 
+func add_companion_piece(id: String) -> void:
+	companion = Companion.with_piece(companion, id)
+
+
 func companion_whole() -> Dictionary:
 	return Companion.reseat(companion, core_seat)
 

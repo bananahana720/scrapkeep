@@ -60,9 +60,6 @@ const COMPANION_DOCS: Array[String] = [
 const MARKS: Array[String] = [
 	"world/world.gd class_rewarded",
 ]
-const ADD_COMPANION_PIECE: Array[String] = [
-	"world/activities.gd companion",
-]
 const RECORD_KILL: Array[String] = [
 	"combat/combat.gd kill_tags",
 ]
@@ -126,7 +123,7 @@ func run(t) -> void:
 	found.assign(rows.keys())
 	found.sort()
 	var allowed: Array[String] = []
-	for group in [HAND_INS, BAGS, AHEAD_PLAN, LIFECYCLE, COMPANION_DOCS, MARKS, ADD_COMPANION_PIECE, RECORD_KILL, ADOPT_RELIC_PARTS, MARK_PICK_OPENED, ADD_BREW]:
+	for group in [HAND_INS, BAGS, AHEAD_PLAN, LIFECYCLE, COMPANION_DOCS, MARKS,RECORD_KILL, ADOPT_RELIC_PARTS, MARK_PICK_OPENED, ADD_BREW]:
 		allowed.append_array(group)
 	allowed.sort()
 	t.eq("only the listed src files write RunState fields from outside its owner", found, allowed)

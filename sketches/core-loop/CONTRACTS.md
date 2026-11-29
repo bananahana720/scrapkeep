@@ -104,6 +104,7 @@ Every number there is a starting value; tuning edits `park_defs.gd` / `alpha_def
 | `add_part(part_id, source)` | appends to `parts` | `part_gained(part_id, source)`, then `heft_class_changed` if the class rose |
 | `add_core(source, at)` | adds a stage-scoped bonus core | `core_gained(source, at, count)` |
 | `spend_cores(count) -> bool` | spends bonus cores if enough are held; short of the count, or a negative count, spends nothing | nothing |
+| `add_companion_piece(id)` | adds a found piece to the run's `companion` document through `Companion.with_piece`; it seats nothing, leaves the carried core alone and leaves a malformed document as it was | nothing |
 | `set_max_hp(value)` | new ceiling; a raise heals by the gain | nothing |
 | `heal(amount)` | heals up to the ceiling | nothing |
 | `damage(amount, source)` | lowers HP | `player_hit(amount, source)`, then `player_died` at 0 |
