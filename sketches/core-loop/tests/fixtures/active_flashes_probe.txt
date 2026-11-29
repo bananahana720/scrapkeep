@@ -1,4 +1,4 @@
-# Probe for tests/active_flashes_test.gd: four marks that skip FlashGuard.peak, one that does not.
+# Probe for tests/unit/active_flashes_case.gd: four marks that skip FlashGuard.peak, one that does not.
 func bad() -> void:
 	combat.effects.spark(at, COLOR)
 	combat.effects.ring(at,

@@ -68,11 +68,29 @@ test("selection mutation proof: the unit suite, which lists tests/unit/, is a fo
   );
 });
 
+test("selection mutation proof: the actives' firing test runs for an active, not for every combat script", () => {
+  const index = buildIndex(sketchDir);
+  const effects = selectTests(index, ["src/combat/effects.gd"]).picked;
+  assert.ok(
+    effects.has("tests/unit_suite_test.gd"),
+    "expected src/combat/effects.gd to pick tests/unit_suite_test.gd",
+  );
+  assert.ok(
+    !effects.has("tests/active_flashes_test.gd"),
+    "expected src/combat/effects.gd not to pick tests/active_flashes_test.gd: its source scan lives in tests/unit/active_flashes_case.gd",
+  );
+  const torch = selectTests(index, ["src/combat/actives/cutting_torch.gd"]).picked;
+  assert.equal(
+    torch.get("tests/active_flashes_test.gd")?.tier,
+    2,
+    "expected src/combat/actives/cutting_torch.gd to pick tests/active_flashes_test.gd at tier 2",
+  );
+});
+
 test("selection mutation proof: the folder guards are exactly today's list", () => {
   assert.deepEqual(
     [...folderGuards(buildIndex(sketchDir))].sort(),
     [
-      "tests/active_flashes_test.gd",
       "tests/app_shell_test.gd",
       "tests/boss_owners_test.gd",
       "tests/colour_meanings_test.gd",
@@ -90,6 +108,7 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
       "tests/sound_render_pin_test.gd",
       "tests/sound_twins_test.gd",
       "tests/spine_event_kinds_test.gd",
+      "tests/table_invariants_test.gd",
       "tests/test_tool_owners_test.gd",
       "tests/threat_sites_test.gd",
       "tests/ui_tokens_test.gd",

@@ -90,6 +90,21 @@ func run(t) -> void:
 	t.eq("src declares bus name constants only in mix_rows.gd", bus_const_hits, [])
 	t.eq("src writes res://assets/music_ace/ only in music_rows.gd", ace_root_hits, [])
 
+	var presentation := "res://src/presentation/"
+	var riff_files: Array = []
+	for path in src_files:
+		if path.begins_with(presentation):
+			riff_files.append(path.trim_prefix(presentation))
+	t.check("presentation scan found scripts", riff_files.size() > 10, str(riff_files.size()))
+	var found: Array = []
+	for rel in riff_files:
+		if rel == "wav_io.gd":
+			continue
+		var text: String = src_files[presentation + rel]
+		if text.contains("RIFF") or text.contains("fmt "):
+			found.append(rel)
+	t.eq("only allowed presentation files read WAV chunks", found, ["sfx_bank.gd", "voice_synth.gd"])
+
 	var audio_src := SourceScan.text(t, "res://src/presentation/audio.gd")
 	t.check("audio.gd does not preload unused park_graph.gd", not audio_src.contains("res://src/world/park/park_graph.gd"))
 
