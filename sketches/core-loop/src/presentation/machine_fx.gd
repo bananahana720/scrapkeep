@@ -6,7 +6,6 @@ const Density := preload("res://src/presentation/density.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PauseGuard := preload("res://src/presentation/pause_guard.gd")
@@ -92,6 +91,7 @@ const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2
 		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
 
 var ctx
+var screen_band: Callable
 var root: Node3D
 var spawned := {}
 var moments: Array = []
@@ -384,7 +384,7 @@ func _below_top(slot: Dictionary, at: Vector3, size: float) -> Vector3:
 	var screen := cam.unproject_position(at)
 	var px_per_m := cam.unproject_position(at + cam.global_basis.y).distance_to(screen)
 	var half := label.font_size * label.pixel_size * size * px_per_m * 0.5
-	var top := get_viewport().get_visible_rect().size.y * ScreenRegions.BANDS["top"].y
+	var top: float = screen_band.call("top", get_viewport().get_visible_rect().size).end.y
 	var over := top - (screen.y - half)
 	if over <= 0.0 or px_per_m <= 0.0:
 		return at

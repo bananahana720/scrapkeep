@@ -1,7 +1,6 @@
 extends Control
 
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
@@ -24,6 +23,7 @@ const GLYPH_PERIOD := 1.2
 const DEFAULT_KIND := "synergy_discovered"
 const TINT_KICKER_LIFT := 0.35
 
+var screen_band: Callable
 var shown := 0
 var last_title := ""
 var cards := false
@@ -323,7 +323,7 @@ func _place(slide: float) -> void:
 
 func rest_position() -> Vector2:
 	var screen := _screen()
-	var band := ScreenRegions.rect("toasts", screen)
+	var band: Rect2 = screen_band.call("toasts", screen)
 	var panel := _panel.get_combined_minimum_size()
 	var x := screen.x - MARGIN - panel.x
 	var beside := x >= (screen.x + TOAST_COLUMN) * 0.5 + MARGIN and panel.y <= band.size.y

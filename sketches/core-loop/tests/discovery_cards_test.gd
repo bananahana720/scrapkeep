@@ -44,6 +44,7 @@ func _flag(args: Array) -> String:
 
 func _banner(cards: bool, profile) -> Control:
 	var banner = Banner.new()
+	banner.screen_band = ScreenRegions.rect
 	banner.now_ms = func() -> int: return _fake_ms
 	banner.cards = cards
 	banner.profile = profile
