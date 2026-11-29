@@ -469,7 +469,6 @@
     "sketches/core-loop/tests/foreman_sync_test.gd",
     "sketches/core-loop/tests/fub_enemy_materials_test.gd",
     "sketches/core-loop/tests/fusion_pairing_test.gd",
-    "sketches/core-loop/tests/fx_budget_test.gd",
     "sketches/core-loop/tests/hero_asset_sculptor_test.gd",
     "sketches/core-loop/tests/highdraft_combat_test.gd",
     "sketches/core-loop/tests/highdraft_scenery_test.gd",
