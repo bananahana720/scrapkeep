@@ -240,10 +240,6 @@ func _alive(enemy) -> bool:
 	return enemy != null and is_instance_valid(enemy) and not DamageDoor.dead(enemy)
 
 
-func _protected(enemy: Node3D) -> bool:
-	return enemy.has_method("_apply_posture") or combat.target_class_of(enemy) == "boss"
-
-
 func _is_blazing(shot_desc: Dictionary) -> bool:
 	if bool(shot_desc.get("blazing", false)):
 		return true
@@ -634,7 +630,7 @@ func _claw_whirl_world(anchor: Vector3, fraction: float, mult: float) -> void:
 func _claw_whirl_body(target: Node3D, _fraction: float, mult: float) -> void:
 	if not _alive(target):
 		return
-	var movable: bool = not _protected(target) and Roster.heft_of(target) <= ctx.player.heft()
+	var movable: bool = not combat.warden_or_boss_piece(target) and Roster.heft_of(target) <= ctx.player.heft()
 	if not movable:
 		var tc = _tarn_claw()
 		if tc != null and tc.has_method("on_body"):
@@ -911,7 +907,7 @@ func _fire_snare_detonate(f: float, shape: Dictionary) -> void:
 	var snared := 0
 	var dmg: float = SNARE_APEX_DAMAGE * combat.damage_mod(Weapons.STICKY_CHARGE)
 	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if not _alive(enemy) or _protected(enemy):
+		if not _alive(enemy) or combat.warden_or_boss_piece(enemy):
 			continue
 		if Roster.heft_of(enemy) > ball_heft:
 			continue

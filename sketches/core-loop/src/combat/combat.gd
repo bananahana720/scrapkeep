@@ -620,8 +620,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		return
 	if enemy.has_method("is_dead") and enemy.is_dead():
 		return
-	if ultimate != null and ultimate.active() and kind in CONTACT_KINDS and enemy.has_method("_apply_posture") \
-			and enemy.has_method("staggered") and not enemy.staggered():
+	if ultimate != null and ultimate.active() and kind in CONTACT_KINDS and is_warden(enemy) and not enemy.staggered():
 		ultimate.warden_posture(enemy, resolve(enemy, kind, force, part, 0.0,
 			panel_punch(kind, _classify_source(kind, source if source != "" else _forced_source)), chip))
 		return
@@ -937,6 +936,14 @@ func fights_posture(enemy: Node3D) -> bool:
 	return enemy.has_method("fight") and enemy.call("fight") == "posture"
 
 
+func is_warden(enemy: Node3D) -> bool:
+	return enemy is Warden
+
+
+func warden_or_boss_piece(enemy: Node3D) -> bool:
+	return enemy is Warden or target_class_of(enemy) == "boss"
+
+
 func primed(enemy: Node3D) -> bool:
 	return is_instance_valid(enemy) and float(_primed.get(enemy.get_instance_id(), -1.0)) > _clock
 
@@ -1171,7 +1178,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 	if kind == SYNERGY:
 		part = ""
 	var punch := punch_of(kind, force) + dunk + bonus
-	if enemy.has_method("fight") and enemy.fight() == "posture":
+	if fights_posture(enemy):
 		var tier: int = SpeedTier.of(force, ctx.player.tuning.tier_cruise()) if kind == "ram" else 0
 		var smash: bool = ctx.player.smash_landing == enemy
 		var judged: Dictionary = enemy.judge_hit(kind, punch, smash, tier, part) \
@@ -1183,8 +1190,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
 			"guarded": true}
-	var reported: float = enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0
-	var plating := maxf(0.0, reported - shred_of(enemy))
+	var plating := plating_after_shred(enemy, kind, part)
 	var full := punch >= plating
 	var mult: float = enemy.hit_mult(kind, part) if full and enemy.has_method("hit_mult") else 1.0
 	var dealt := punch * mult if full else punch * chip
@@ -1284,6 +1290,11 @@ func shred_of(enemy: Node3D) -> float:
 	if not is_instance_valid(enemy):
 		return 0.0
 	return float(_shred.get(enemy.get_instance_id(), {}).get("amount", 0.0))
+
+
+func plating_after_shred(enemy: Node3D, kind: String, part: String) -> float:
+	var reported: float = enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0
+	return maxf(0.0, reported - shred_of(enemy))
 
 
 func wipe_shred(enemy: Node3D) -> void:
@@ -1509,6 +1520,11 @@ func add_shred(enemy: Node3D, punch: float) -> void:
 	entry["idle"] = 0.0
 	_shred[id] = entry
 	_show_shred(enemy, entry["amount"])
+
+
+func shred_full_plating(enemy: Node3D) -> void:
+	if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
+		add_shred(enemy, float(enemy.plating_now()) / maxf(SHRED_PER_PUNCH, 0.01))
 
 
 func _decay_shred(delta: float) -> void:
@@ -2808,7 +2824,7 @@ static var _exposure_material: ShaderMaterial
 
 
 func cannon_set_piece_hit(enemy: Node3D, damage: float, at: Vector3, landing: bool, mortar: bool, budget: Dictionary) -> float:
-	if enemy.has_method("_apply_posture") and enemy.has_method("staggered"):
+	if is_warden(enemy):
 		if landing and enemy.staggered():
 			return ult_hit(enemy, "ultimate", damage, at, true)
 		var judged: Dictionary = enemy.judge_hit("slam" if landing else "cannon",
@@ -2819,7 +2835,7 @@ func cannon_set_piece_hit(enemy: Node3D, damage: float, at: Vector3, landing: bo
 		judged["shatter"] = false
 		judged["crack"] = false
 		budget[id] = spent + float(judged["gain"])
-		enemy._apply_posture(judged)
+		enemy.apply_posture_hit(judged)
 		effects.spark(enemy.global_position + Vector3.UP, Palette.SLATE)
 		return 0.0
 	return ult_hit(enemy, "slam" if mortar and landing else "ultimate", damage, at, landing)
@@ -3131,7 +3147,7 @@ func _ult_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 
 
 func ult_hit(enemy: Node3D, kind: String, damage: float, from: Vector3, landing: bool) -> float:
-	if enemy.has_method("_apply_posture") and enemy.has_method("staggered"):
+	if is_warden(enemy):
 		if landing and enemy.staggered():
 			discover("set_piece_core", enemy.global_position)
 			var held: Node3D = ctx.player.smash_landing
@@ -3193,7 +3209,7 @@ func gather_pull(at: Vector3, radius: float, enemies = null) -> void:
 
 func flail_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> void:
 	flung.emit(enemy)
-	if (enemy.has_method("_apply_posture") and enemy.has_method("staggered")) or target_class_of(enemy) == "boss":
+	if warden_or_boss_piece(enemy):
 		ult_hit(enemy, "flail", damage, from, false)
 		return
 	if not (enemy.has_method("knock") and enemy.has_method("flash")):
@@ -3921,7 +3937,7 @@ func _hulk_step(enemies: Array, delta: float) -> void:
 		for victim in enemies:
 			if not _pinnable(victim) or victim.get("weight") == null or (hulk["hit"] as Dictionary).has(victim.get_instance_id()):
 				continue
-			if victim.has_method("fight") and victim.fight() == "posture":
+			if fights_posture(victim):
 				continue
 			if victim.get("swarm") != null:
 				continue
@@ -4429,7 +4445,7 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 			pull_dir = toward.normalized()
 			knock = 0.0
 	var dealt := 0.0
-	if (enemy.has_method("_apply_posture") and enemy.has_method("staggered")) or target_class_of(enemy) == "boss":
+	if warden_or_boss_piece(enemy):
 		dealt = ult_hit(enemy, "ledger", final_damage, origin, false)
 	elif not (enemy.has_method("knock") and enemy.has_method("flash")):
 		strike(enemy, "ledger", final_damage, "", "persistent_actor", "", chip)
@@ -4458,8 +4474,8 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 func _reset_w47_h2_state() -> void:
 	cannon.reset_w47_h2_state()
 	var tarn_claw = get_node_or_null("TarnClaw")
-	if tarn_claw != null and tarn_claw.has_method("_clear"):
-		tarn_claw._clear()
+	if tarn_claw != null:
+		tarn_claw.release_all()
 
 
 static func spawnable_kinds(world := 0) -> Array[String]:
