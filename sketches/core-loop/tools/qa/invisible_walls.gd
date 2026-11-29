@@ -1,7 +1,5 @@
 extends SceneTree
 
-# It needs a real renderer (xvfb-run, opengl3): under --headless the dummy RenderingServer keeps no MultiMesh
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")

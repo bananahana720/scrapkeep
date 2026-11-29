@@ -1,24 +1,5 @@
 extends SceneTree
 
-# The park bake (design-v3/PARK.md section 3, K-UNITS KB3): reads a park file, applies each
-# row's stamp in order (src/world/park/park_stamps.gd), and writes assets/park/<map_id>/:
-#
-#   ground.bin   801 by 801 heights at 2 m over -800..800, float32, row-major (z, then x), zstd
-#   apron.bin    the 1 m heights of the four 1024 m regions (-1024..1023) outside the play square,
-#                row-major, skipping every point with |x| and |z| both at most 800, float32, zstd
-#   holes.bin    800 by 800 bytes, one per 2 m cell, 1 under a `hole` row's footprint
-#   under.bin    float32 per hole cell in holes.bin order: the floor beneath. No recipe has a
-#                collision mesh yet (the K-C families), so it is the ground's own height at the
-#                cell centre and bake.json counts these as under_fallback
-#   surface.bin  800 by 800 bytes, one per 2 m cell: the material slot of the last stamp row whose
-#                footprint holds the cell centre (park_stamps.gd SURFACE_SLOTS), sand elsewhere
-#   bake.json    schema, map, the park file's sha256, the bake tool's sha256, grid, height range,
-#                cell counts and each output file's sha256
-#
-# Two bakes of one file give identical bytes. freshness() is what park_bake_fresh_test reads.
-#
-#   godot --headless --path sketches/core-loop --script res://tools/park_bake.gd -- --map=park_test
-
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 
@@ -34,14 +15,6 @@ const SIDE := 801
 const APRON_HALF := 1024
 const APRON_SIDE := 2048
 const OUTPUTS := ["ground.bin", "apron.bin", "holes.bin", "under.bin", "surface.bin"]
-# A park whose square stands high on a mesa (park_dam's floor is 100 to 150 m at the square's edge, over a 0 m apron)
-# gets a rim in its apron instead of a straight 150 m wall: the square's edge height carries out level to a lip whose
-# distance (lip_m) wanders along the edge and across it (warp_m), then falls over fall_m as a cliff and talus to the
-# apron's own floor (its stamps, faded in over the fall); low dunes (dune_m) break the level shelf, and a few buttes
-# stand off the foot of the fall. The apron is drawn, never collided (park_terrain.gd), so no line or post feels it.
-# Seeded, so a rebake is byte-identical.
-# lip_m and fall_m together stay inside the 224 m between the square and the region's edge, so the floor meets the
-# Terrain3D flat background at 0 m.
 const APRON_RIMS := {
 	"park_dam": {"seed": 1871, "lip_m": [6.0, 100.0], "fall_m": [55.0, 95.0], "warp_m": 34.0, "dune_m": 2.5,
 		"buttes": 11, "butte_r_m": [24.0, 48.0], "butte_h_m": [22.0, 70.0]},
@@ -68,7 +41,6 @@ func _initialize() -> void:
 	quit(0)
 
 
-# Bakes park_path into out_dir. Returns {"ok", "errors", "info"} with info the bake.json content.
 static func bake(park_path: String, out_dir: String) -> Dictionary:
 	var read := ParkSchema.load_park(park_path)
 	if not read["errors"].is_empty():
@@ -174,7 +146,6 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 	return {"ok": errors.is_empty(), "errors": errors, "info": info}
 
 
-# What makes the bake in bake_dir stale for park_path; empty means fresh.
 static func freshness(park_path: String, bake_dir: String) -> Array:
 	var json_path := bake_dir + "/bake.json"
 	if not FileAccess.file_exists(json_path):
@@ -199,7 +170,6 @@ static func freshness(park_path: String, bake_dir: String) -> Array:
 	return stale
 
 
-# sha256 over the bake tool and the stamps it calls, so a stamp change makes every bake stale.
 static func tool_sha256() -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
@@ -219,7 +189,6 @@ static func _stamp_ground(ground: PackedFloat32Array, f: Dictionary, box: Array)
 			ground[j * SIDE + i] += Stamps.offset(f, -HALF + STEP * i, z)
 
 
-# The apron ring only: points inside the play square come from the 2 m grid at load.
 static func _stamp_apron(apron: PackedFloat32Array, f: Dictionary, box: Array) -> void:
 	var i0 := maxi(0, ceili(box[0] + APRON_HALF))
 	var i1 := mini(APRON_SIDE - 1, floori(box[2] + APRON_HALF))
@@ -236,7 +205,6 @@ static func _stamp_apron(apron: PackedFloat32Array, f: Dictionary, box: Array) -
 			apron[j * APRON_SIDE + i] += Stamps.offset(f, float(i - APRON_HALF), z)
 
 
-# The ground at a cell's centre on the two triangles terrain.gd's collider and _grid_height use.
 static func _cell_centre_height(ground: PackedFloat32Array, i: int, j: int) -> float:
 	var b := ground[j * SIDE + i + 1]
 	var c := ground[(j + 1) * SIDE + i]
@@ -256,11 +224,6 @@ static func _write(path: String, bytes: PackedByteArray, compressed: bool) -> Ar
 	return []
 
 
-# Shapes the apron ring of a mesa park (APRON_RIMS). A ring point d metres outside the square (to the nearest square
-# point, whose ground height e it carries) stands at e out to the lip and falls to the floor over the fall; the
-# stamps' own offsets fade in over the fall, since e already holds them at the edge. Lip and fall widths come from
-# noise read at the nearest square point, so they wander along the edge; a second noise warps d itself, so bays and
-# spurs cut across the lip.
 static func _rim_apron(apron: PackedFloat32Array, ground: PackedFloat32Array, rim: Dictionary) -> void:
 	var seed := int(rim["seed"])
 	var along := _rim_noise(seed, 1.0 / 220.0)
@@ -287,13 +250,11 @@ static func _rim_apron(apron: PackedFloat32Array, ground: PackedFloat32Array, ri
 			var l := lerpf(float(lip[0]), float(lip[1]), along.get_noise_2d(cx, cz) * 0.5 + 0.5)
 			var w := lerpf(float(fall[0]), float(fall[1]), wide.get_noise_2d(cx, cz) * 0.5 + 0.5)
 			var t := clampf((dw - l) / w, 0.0, 1.0)
-			# A cliff at the lip easing to a talus foot: steep first (the strata texture), level last.
 			var h := e * pow(1.0 - t, 1.7)
 			h += dune_m * dune.get_noise_2d(x, z) * bend * (1.0 - t)
 			for b: Dictionary in buttes:
 				var r := Vector2(x, z).distance_to(b["at"])
 				h = maxf(h, float(b["h"]) * (1.0 - smoothstep(float(b["r"]) * 0.55, float(b["r"]), r)))
-			# e already holds the stamps at the edge, so a stamp's own apron offset comes in only as the rim falls away.
 			var k := j * APRON_SIDE + i
 			apron[k] = h + apron[k] * t
 
@@ -307,7 +268,6 @@ static func _rim_noise(seed: int, frequency: float) -> FastNoiseLite:
 	return n
 
 
-# The square's ground at (x, z) on its edge, read bilinearly from the 2 m grid.
 static func _edge_height(ground: PackedFloat32Array, x: float, z: float) -> float:
 	var fi := clampf((x + HALF) / STEP, 0.0, float(CELLS))
 	var fj := clampf((z + HALF) / STEP, 0.0, float(CELLS))
@@ -320,8 +280,6 @@ static func _edge_height(ground: PackedFloat32Array, x: float, z: float) -> floa
 	return lerpf(a, b, v)
 
 
-# Buttes off the foot of the fall: centres at least 100 m out from the square, each wholly inside the region's edge,
-# from the rim's seed; each a rounded mesa, full height over its inner 55 percent.
 static func _rim_buttes(rim: Dictionary) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(rim["seed"])
