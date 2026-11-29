@@ -111,8 +111,8 @@ func _planar() -> float:
 
 
 func _probe_grounded() -> bool:
-	for i in _player._rigid._probe.get_collision_count():
-		if _player._rigid._probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
+	for i in _player.body()._probe.get_collision_count():
+		if _player.body()._probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
 			return true
 	return false
 

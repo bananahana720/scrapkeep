@@ -242,10 +242,10 @@ func _test_tarn() -> void:
 		and String(_claw.pendulum_guard.get("claw_material", "")) == "worn_steel",
 		str(_claw.pendulum_guard))
 	# Lateral strafe input applies tangential pendulum acceleration perpendicular to facing.
-	_player._rigid.external_accel = Vector3.ZERO
+	_player.body().external_accel = Vector3.ZERO
 	_player.intent.move = Vector2(1.0, 0.0)
 	_claw.step(DT)
-	var tangent_accel: Vector3 = _player._rigid.external_accel
+	var tangent_accel: Vector3 = _player.body().external_accel
 	_t.check("Inward pendulum strafe drives tangentially perpendicular to anchor facing",
 		absf(tangent_accel.x) > 50.0 and absf(tangent_accel.z) < 1.0,
 		"accel=%s" % str(tangent_accel))
