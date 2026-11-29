@@ -330,7 +330,7 @@ static func prepare(node: Node) -> void:
 	for view in node.find_children("*", "GeometryInstance3D", true, false):
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.visibility_range_end = VIEW_END_M
-		# Godot glTF import leaves vertex_color_use_as_albedo off.
+		# quirk: Godot glTF import leaves vertex_color_use_as_albedo off.
 		if view is MeshInstance3D and view.mesh != null:
 			for i in view.mesh.get_surface_count():
 				var mat := view.get_active_material(i) as BaseMaterial3D
@@ -343,7 +343,7 @@ static func prepare(node: Node) -> void:
 				lib.get_animation(clip).loop_mode = Animation.LOOP_NONE if String(clip).ends_with("react") else Animation.LOOP_LINEAR
 
 
-# Shared session-wide: freeing a posed skinned creature with per-instance copies logs null-material errors in Godot.
+# quirk: Shared session-wide: freeing a posed skinned creature with per-instance copies logs null-material errors in Godot.
 static var _painted := {}
 
 

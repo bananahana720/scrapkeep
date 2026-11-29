@@ -52,7 +52,7 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		var view := MultiMeshInstance3D.new()
 		view.name = "Scatter_%s" % row["seed"]
 		view.multimesh = multi
-		# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
+		# quirk: Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 		view.set_meta("instance_buffer", buffer)
 		view.set_meta("origins", origins)
 		view.set_meta("verts_per_instance", source["verts"])
@@ -335,7 +335,7 @@ class Chunked extends Node3D:
 
 	func start(map, ground: Callable, rows: Array, threaded: bool) -> void:
 		var t0 := Time.get_ticks_usec()
-		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
+		# quirk: Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
 		var loader := threaded and not AppShell.headless()
 		_map = map
 		_ground = ground
@@ -511,7 +511,7 @@ class Chunked extends Node3D:
 			view.multimesh = multi
 			view.visibility_range_end = float(Rows.RANGE.get(data["kind"], 0.0))
 			view.set_meta("kind", data["kind"])
-			# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
+			# quirk: Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 			view.set_meta("instance_buffer", buffer)
 			view.set_meta("origins", data["origins"])
 			view.set_meta("grounds", data["grounds"])

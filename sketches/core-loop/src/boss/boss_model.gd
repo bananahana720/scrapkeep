@@ -154,7 +154,7 @@ static func blend_for(clip: String) -> float:
 	return float(BLENDS.get(clip, FALLBACK_BLEND))
 
 
-# Untyped: Godot throws a runtime type error if a freed AnimationPlayer is passed to a typed parameter.
+# quirk: Untyped: Godot throws a runtime type error if a freed AnimationPlayer is passed to a typed parameter.
 static func play(player, clip: String, backwards := false, blend := -1.0, speed := 1.0) -> bool:
 	if not is_instance_valid(player) or not player.has_animation(clip):
 		return false
@@ -163,7 +163,7 @@ static func play(player, clip: String, backwards := false, blend := -1.0, speed 
 	if player.assigned_animation == clip and player.is_playing():
 		if player.current_animation_position <= 0.0 and (player.get_playing_speed() < 0.0) == backwards:
 			return true
-		# Godot AnimationPlayer.play() restarts instead of crossfading when re-playing an already-running clip.
+		# quirk: Godot AnimationPlayer.play() restarts instead of crossfading when re-playing an already-running clip.
 		seconds = 0.0
 		if (player.get_playing_speed() < 0.0) != backwards:
 			from = player.current_animation_position

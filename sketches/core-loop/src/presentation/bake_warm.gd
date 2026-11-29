@@ -195,7 +195,7 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			var panel := MindDress.build_takeover_panel()
 			views = [panel]
 		"hero_chunks":
-			# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
+			# quirk: Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 			var path := HeroAssets.CHUNKS_PATH
 			if ResourceLoader.exists(path) and not _held.has(path) and not _loading.has(path):
 				if AppShell.headless():

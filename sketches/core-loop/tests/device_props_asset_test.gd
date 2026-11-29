@@ -255,16 +255,16 @@ const SOURCE_PINS := {
 	# 2026-11-12: re-pinned for the pedestal gem becoming its rung's TierMark shape (W1-26).
 	# 2026-11-24: re-pinned for fire() lid hinge tween, staggered pedestal rise and brass glint burst (W46-ANIM-VFX-FLAIR).
 	# 2026-11-25: re-pinned for _relic_offer() passing include_alt = true so all 12 W50 swap relics can drop in-run.
-	"cracked_cache": ["stand_down()", "5a7c410aa2cbdda2553015fefcd11308e98e740977ae9490fdb680f4e81332cc"],
-	"bet_crate": ["reach_point()", "dc1b7b8203b6c2018894e88689885c366ed5edd5d928cae60f6370082acb2e16"],
+	"cracked_cache": ["stand_down()", "cf48fa64385296ca61c77ef1a312809db1b7bf40d4c2b35ff51fe92ea3cb9266"],
+	"bet_crate": ["reach_point()", "3b4df12e22e84a6b15091adf888726abe8b7323a60de9f88555e84b849577b2b"],
 	"ambush_altar": ["reach_point()", "7a1a73f6c7f2d8fc8645eb7565f763f0fb95d0d7701598998f46905bc9aa6db3"],
 }
 const INHERITED_PINS := {
 	# 2026-11-19: device and interactables re-pinned for the prompt drawing Interact's bound key or
 	# button in place of a fixed E (Wave 44 audit).
-	"device": "626fd14e0d047533e867e3efe45c686d88da25b5e9e68ae2c2865197aca28daa",
-	"interactables": "693003acc330eaffb583edf65056f45c13b09918795409fb3b2e7e7fa86b8713",
-	"interact": "4211c0ccb3631e6fd9dff62b929527f38a1bf1a99ae9dea7217e9f75470a0708",
+	"device": "b808381a1ec433876eaf6fd048d58a9e8007fe3c309d1e4c35bbfcc4d75097f7",
+	"interactables": "622065816ad0d162219ccff811d9f4756f93672e040ef4de43b404bf9bc39a97",
+	"interact": "1619b1cb99e2dd43b6ae85dc691c9b026a6b765a75a9eb3507e03724fa616490",
 }
 
 

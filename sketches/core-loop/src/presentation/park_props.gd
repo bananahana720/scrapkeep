@@ -66,7 +66,7 @@ const FREE_SLICE_USEC := 1500
 const MERGE_CHUNK := 4
 
 static var file_overrides := {}
-# Main thread only: Godot headless Dummy rasterizer mesh RIDs are not thread-safe.
+# quirk: Main thread only: Godot headless Dummy rasterizer mesh RIDs are not thread-safe.
 static var _meshes := {}
 static var _cache_owner := ""
 static var _requested := {}
@@ -1347,7 +1347,7 @@ static func _batch(holder: Node3D, label: String, mesh: Mesh, members: Array, fi
 	_ranges(view, [begin_end[0], float(begin_end[1]) + spread], margin)
 	_tag(view, first, lod, false)
 	view.set_meta("dress_count", members.size())
-	# Godot headless Dummy renderer keeps no MultiMesh transforms for readback.
+	# quirk: Godot headless Dummy renderer keeps no MultiMesh transforms for readback.
 	view.set_meta("dress_members", members)
 	holder.add_child(view)
 
@@ -1489,7 +1489,7 @@ static func _mesh(path: String) -> Mesh:
 	return mesh
 
 
-# Godot imports glTF COLOR_0 with an albedo-white material that ignores vertex color; copying meshes stalls on renderer readback.
+# quirk: Godot imports glTF COLOR_0 with an albedo-white material that ignores vertex color; copying meshes stalls on renderer readback.
 static func style_view(view: GeometryInstance3D) -> void:
 	view.material_override = _vertex_material()
 
@@ -1684,7 +1684,7 @@ func _take() -> void:
 	_reads = _uncached(out["paths"])
 
 
-# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
+# quirk: Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func _uncached(paths: Array) -> Array:
 	var out := paths.filter(func(path: String): return not _meshes.has(path))
 	if not AppShell.headless():

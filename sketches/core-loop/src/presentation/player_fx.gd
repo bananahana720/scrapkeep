@@ -501,7 +501,7 @@ func on_beat_hit(enemy: Node3D, kind: String) -> void:
 	_on_beat_word.call_deferred(enemy, kind, _clock)
 
 
-# Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
+# quirk: Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
 func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
 	for w in _words:
@@ -646,7 +646,7 @@ func _keep_rects() -> Array[Rect2]:
 	return _keep_cache
 
 
-# Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
+# quirk: Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
 func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bool:
 	if not WORDS.has(id) or root == null or not root.is_inside_tree():
 		return false
@@ -1693,7 +1693,7 @@ func casings_alive() -> int:
 	return _casing_age.filter(func(a: float) -> bool: return a >= 0.0).size()
 
 
-# Godot headless Dummy renderer keeps no readback.
+# quirk: Godot headless Dummy renderer keeps no readback.
 func flash_at(slot: int) -> Vector3:
 	return _flash_pos[slot]
 

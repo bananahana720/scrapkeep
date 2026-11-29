@@ -107,7 +107,7 @@ var _material: StandardMaterial3D
 var _base_color := Palette.RUST
 var _telegraph: Node3D
 var _tint_materials: Array = []
-# Godot BaseMaterial3D frees its shader when its last material is freed (~12-15 ms compile hitch on stage swap).
+# quirk: Godot BaseMaterial3D frees its shader when its last material is freed (~12-15 ms compile hitch on stage swap).
 static var _plate_shaders: Array[Material] = []
 var _cracks: Array = []
 var _rim_clock := 0.0
@@ -970,7 +970,7 @@ func owned_materials() -> Array:
 	return out
 
 
-# Godot get_property_list() walks every engine property (~0.4-0.6 ms/spawn), so cache per script.
+# quirk: Godot get_property_list() walks every engine property (~0.4-0.6 ms/spawn), so cache per script.
 func _script_variables() -> PackedStringArray:
 	var script: Script = get_script()
 	if not _variables_by_script.has(script):

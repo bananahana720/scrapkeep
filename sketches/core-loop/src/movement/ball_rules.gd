@@ -17,9 +17,6 @@ static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
 	probe.set_collision_mask_value(PhysicsLayers.WORLD_LAYER, true)
 	probe.set_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)
 	probe.add_exception(owner_body)
-	# The cast must point at the world's down, not the ball's: as a plain child of the
-	# rolling body it turned with the spin and found the ground on only 38% of ticks
-	# rolling on flat ground. The owner places it every step instead.
 	probe.top_level = true
 	return probe
 
@@ -105,7 +102,7 @@ static func grip_contact(state, tuning, body_state: PhysicsDirectBodyState3D, ta
 		_set_ground(state, found)
 
 
-# PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
+# quirk: PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
 static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 	if other == null:
 		return true

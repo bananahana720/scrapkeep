@@ -101,5 +101,5 @@ const COMPOUND_INTEREST := {"id": "tl_compound_interest", "name": "Stacked Load"
 	"icon": "ab_tally_weapon", "tags": ["burst", "sustain"],
 	"pattern": {"ledger_reader": {"set": {"window_s": [0.55, 0.75], "window_mult": 1.0,
 		"stamp_streak_bonus": 8.0, "stamp_streak_cap": 38.0, "refund": 0.25}}}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [PETTY_CASH, COMPOUND_INTEREST, NODES[2], NODES[0], NODES[1], NODES[5]] + NODES.slice(6)

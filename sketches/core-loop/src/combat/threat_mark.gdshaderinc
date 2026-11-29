@@ -1,23 +1,3 @@
-// Threat marks drawn once and driven per frame (E1-DENSITY.md section 1). The colour and
-// stripe code is StandardMaterial3D's generated code for the Painter's materials (Godot
-// 4.7.2 BaseMaterial3D::_update_shader: unshaded, alpha, no depth test, cull disabled,
-// sRGB vertex colour as albedo; STRIPES adds the world-triplanar stripe texture), so a
-// mark looks the same whichever path drew it.
-//
-// Every vertex names its drive in CUSTOM1.x; the per-instance `clip` carries the frame's
-// numbers, read per drive:
-//   0 pass
-//   1 radial: keep r from centre in [clip.x - grow, clip.y + grow], grow = CUSTOM1.z
-//   2 lane: keep along heading in [clip.x, clip.y] and |lateral| in [clip.z, clip.w]
-//   3 dots: keep a flight dot while its share s (CUSTOM0.x) >= clip.z
-//   4 chevron: tip at radius clip.z along ray CUSTOM0.xy, offset CUSTOM0.zw in the tip's
-//     (forward, side) frame; hidden past r_out (CUSTOM1.z)
-//   5 curtain: on ray CUSTOM0.xy at radius clip.w, height baked
-// CUSTOM1.y = 1 scales the vertex alpha by alpha_scale (a wave's hot ramp, a lane going
-// live). `governed` fills also take the density governor's threat_fill_scale.
-// DEPTH_AWARE (the telegraph row's clear and edges looks): the mark is depth tested, so a body
-// standing on it draws over it, and each vertex is pulled depth_pull metres toward the eye so the
-// ground it lies on never hides it.
 #ifdef DEPTH_AWARE
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx, unshaded;
 uniform float depth_pull = 0.3;
@@ -34,8 +14,6 @@ varying vec3 uv1_triplanar_pos;
 varying vec3 uv1_power_normal;
 #endif
 uniform float governed = 0.0;
-// Gone at lens.x metres from the eye, whole at lens.y (threat_grammar.gd LENS_CLEAR, LENS_FULL),
-// as StandardMaterial3D's pixel distance fade does for the static marks.
 uniform vec2 lens = vec2(1.0, 3.0);
 global uniform float threat_fill_scale;
 
@@ -92,8 +70,6 @@ void vertex() {
 	uv1_triplanar_pos *= vec3(1.0, -1.0, 1.0);
 #endif
 #ifdef DEPTH_AWARE
-	// Only the depth moves: the drawn position, and the perspective the fragment clip's `offset`
-	// interpolates with, stay the unpulled vertex's.
 	vec4 eye = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float far = length(eye.xyz);
 	vec4 pulled = PROJECTION_MATRIX * vec4(eye.xyz * (max(far - depth_pull, 0.05) / max(far, 0.0001)), 1.0);

@@ -855,7 +855,7 @@ static func attach_views(scene: Node, node: Node3D, body: StaticBody3D, at_origi
 	return out
 
 
-# Godot 4.7.2 imports "<name>-col" GLTF nodes as MeshInstance3D with a StaticBody3D child holding ConcavePolygonShape3D.
+# quirk: Godot 4.7.2 imports "<name>-col" GLTF nodes as MeshInstance3D with a StaticBody3D child holding ConcavePolygonShape3D.
 static func _trimesh(source: MeshInstance3D) -> ConcavePolygonShape3D:
 	for child in source.find_children("*", "CollisionShape3D", true, false):
 		if (child as CollisionShape3D).shape is ConcavePolygonShape3D:
@@ -1828,7 +1828,7 @@ class Placer extends Node3D:
 				var slot: Dictionary = Slots.row(role)
 				if String(slot.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot["path"])) and not wanted.has(slot["path"]):
 					wanted.append(String(slot["path"]))
-		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
+		# quirk: Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
 		var headless := AppShell.headless()
 		for path: String in (wanted if threaded and not headless else []):
 			if ResourceLoader.load_threaded_request(path) == OK:

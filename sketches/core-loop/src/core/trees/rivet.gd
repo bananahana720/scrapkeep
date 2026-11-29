@@ -103,5 +103,5 @@ const BIG_IRON := {"id": "r_big_iron", "name": "Big Iron", "effect": "Two pierci
 	"icon": "ab_rivet_weapon", "tags": ["ranged", "burst"],
 	"pattern": {"rapid_laser": {"set": {"breaks_props": true}, "add": {"pierce": 1},
 		"mul": {"mag": 1.0 / 3.0, "damage": 2.4, "floor_s": 3.0, "knock": 3.0}}}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [FAN_HAMMER, BIG_IRON, NODES[0], NODES[3], NODES[1], NODES[5]] + NODES.slice(6)

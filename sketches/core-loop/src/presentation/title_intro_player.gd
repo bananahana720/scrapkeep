@@ -70,7 +70,7 @@ var _overlay: Control
 var _lines: Control
 var _saved := {}
 var _tweens: Array[Tween] = []
-# Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
+# quirk: Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
 static var _finishes := {}
 var _catcher: Node
 var _antics

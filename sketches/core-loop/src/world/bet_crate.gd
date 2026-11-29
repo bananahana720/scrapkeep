@@ -84,8 +84,6 @@ func fire() -> bool:
 	return false
 
 
-# The needle sweeps TURNS turns and eases onto the middle of the winning half: left
-# (mint) for heads, right (rust) for tails.
 func tick(delta: float) -> void:
 	if not rolling:
 		return

@@ -247,7 +247,7 @@ class _Build extends RefCounted:
 			n = -n
 		tool.set_color(color)
 		tool.set_normal(n)
-		# Godot fronts clockwise winding (a, c, b).
+		# quirk: Godot fronts clockwise winding (a, c, b).
 		tool.add_vertex(a)
 		tool.add_vertex(c)
 		tool.add_vertex(b)

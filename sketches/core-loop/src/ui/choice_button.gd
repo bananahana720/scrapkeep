@@ -33,7 +33,7 @@ func _init(action_id := "", key_id := "", words := "") -> void:
 	_name_for_readers()
 
 
-# Godot enables _process automatically when defined; keep it off unless waiting.
+# quirk: Godot enables _process automatically when defined; keep it off unless waiting.
 func _ready() -> void:
 	set_process(waiting)
 

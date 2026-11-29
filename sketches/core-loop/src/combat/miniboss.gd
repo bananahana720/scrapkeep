@@ -218,7 +218,6 @@ func _enter(next: int) -> void:
 func _begin_attack(to_ball: Vector3) -> void:
 	attacks += 1
 	if _next_attack == 0:
-		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
 		_commit_ring(Threat.Type.PROJECTILE, at, SLAM_RADIUS, 4.0)

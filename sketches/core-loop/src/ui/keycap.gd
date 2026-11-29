@@ -58,7 +58,7 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 	var rect := Rect2(at - size * 0.5, size)
 	if not is_mouse(key) and not DPAD.has(key):
 		height = cap_height(height)
-	# Godot's SVG importer drops <text> elements, so key glyphs draw in code instead of SVG.
+	# quirk: Godot's SVG importer drops <text> elements, so key glyphs draw in code instead of SVG.
 	if from_svg(key):
 		var side := height
 		canvas.draw_texture_rect(Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), false, Icons.tint(key, color))

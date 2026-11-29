@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const GLB := "res://assets/models/world_one/enemy_swarm_remnant.glb"
-const BASE_LOGIC_SHA := "b8a3fcbb32a8fa80a31d9092c079a9b71f5310a08f8310ea6f018c92016a8194"
+const BASE_LOGIC_SHA := "b266145686845d5d9e2f2c7e0e5b99b3be24615371a6b48c6c6c5cfcc27ec3d9"
 
 var failures := 0
 var game

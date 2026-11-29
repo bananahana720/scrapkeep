@@ -43,7 +43,7 @@ var covered := false
 var rim_cue_enabled := true
 var pings := 0
 
-# Godot frees a StandardMaterial3D shader when its last instance is freed (~5 ms compile hitch per volley).
+# quirk: Godot frees a StandardMaterial3D shader when its last instance is freed (~5 ms compile hitch per volley).
 static var _shell_mesh: SphereMesh
 static var _shell_material: StandardMaterial3D
 static var _rim_quad: QuadMesh

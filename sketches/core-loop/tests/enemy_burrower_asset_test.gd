@@ -9,8 +9,8 @@ const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVi
 const GAMEPLAY := {
 	"setup": "384e4992a7096daa0b6843767cd1a0c25483c29222eb2929931aad54de7428e9",
 	"_configure": "6fb461ab724a89e299b4929526b6afdac9bf4c46056bd1a996438f8c5ebb1c81",
-	"_set_hidden": "a5a22da79f4476070c80f4569adb45857143395873c0e986bce459726d11c79d",
-	"_commit": "c4841a82fa65be2e19afe87974017a84a0b767ff68ed0361eea6345b764320b3",
+	"_set_hidden": "e623891ca42fceccfd14e66eeb17017988179eb3d9d365e0b6af5caf14a41c79",
+	"_commit": "336c0774e84ca5e714b4105fcceb4aec79f644992eff46ea03e06c2d4ae84ffa",
 	"_go_live": "a4b05a08a2aa474874a729e4aef5dd04c7f6942e02b1f89bdf87fa47ec2cb834",
 	"_live_motion": "878a18a155fc065e65f4e88b8994818c120c689bc24979ccab0c46bf6875c0e6",
 	"_on_end": "4b5c7390967b4478dcb887967e11dfa25dd49a8ad277c44a0d93d9813166abb4",

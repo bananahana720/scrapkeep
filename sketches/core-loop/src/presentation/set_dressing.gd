@@ -513,11 +513,11 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	var view := MultiMeshInstance3D.new()
 	view.name = label
 	view.multimesh = multi
-	# Godot headless Dummy renderer has no MultiMesh buffer readback.
+	# quirk: Godot headless Dummy renderer has no MultiMesh buffer readback.
 	view.set_meta("instance_buffer", buffer)
 	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Godot measures visibility_range from the MultiMesh bounds center, not per instance.
+	# quirk: Godot measures visibility_range from the MultiMesh bounds center, not per instance.
 	view.visibility_range_end = 50.0 if air and label == "DustMotes" else 0.0
 	add_child(view)
 	batches.append(view)

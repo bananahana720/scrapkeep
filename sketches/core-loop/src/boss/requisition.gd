@@ -613,7 +613,7 @@ static var _ahead_reads := {}
 static var _dressing := {}
 
 
-# Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
+# quirk: Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
 static func warm() -> bool:
 	for path in [model_path, scooter_path]:
 		if _ahead.has(path):
