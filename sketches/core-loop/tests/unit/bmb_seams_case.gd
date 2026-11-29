@@ -175,7 +175,7 @@ func _check_closed_reach_ins(t) -> void:
 	t.check("Boss exposes suppress_lobbers", boss.has_method("suppress_lobbers"))
 	boss.free()
 	var rigid := RigidBall.new()
-	t.check("RigidBall exposes probe", rigid.has_method("probe"))
+	t.check("RigidBall exposes probe_grounded and deletes probe", rigid.has_method("probe_grounded") and not rigid.has_method("probe"))
 	rigid.free()
 	var player := PlayerBall.new()
 	t.check("PlayerBall exposes refit, shove_now, body_planar_speed, speed_bank_move",

@@ -84,8 +84,11 @@ func set_active(active: bool) -> void:
 	sleeping = false
 
 
-func probe() -> ShapeCast3D:
-	return _probe
+func probe_grounded() -> bool:
+	for i in _probe.get_collision_count():
+		if _probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
+			return true
+	return false
 
 
 static func _finite(v: Vector3) -> Vector3:
