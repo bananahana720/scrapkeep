@@ -1500,12 +1500,38 @@ test("nodeTestsForPaths: the budget audit tool, the budgets and the registry fac
   for (const file of [
     "tools/budget_audit.mjs",
     "assets/asset_budgets.json",
-    "assets/registry.json",
     "assets/models/pilot_patch_anim.glb",
     "assets/models/world_one/ambush_altar.glb.import",
   ])
     assert.deepEqual(nodeTestsForPaths([file]), ["scripts/budget-audit.test.mjs"]);
+  assert.deepEqual(nodeTestsForPaths(["assets/registry.json"]), [
+    "scripts/budget-audit.test.mjs",
+    "scripts/registry-refs.test.mjs",
+  ]);
   assert.deepEqual(nodeTestsForPaths(["assets/registry.json.bak", "tools/budget_audit.py"]), []);
+});
+
+test("nodeTestsForPaths: a registry fragment, the fold and a loader script face the registry check", () => {
+  for (const file of [
+    "assets/registry.d/hero.json",
+    "tools/fold_registry.py",
+    "src/presentation/hero_assets.gd",
+    "src/combat/vault.gd",
+    "src/boss/boss.gd",
+    "src/build/consumables.gd",
+    "src/world/contraptions.gd",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/registry-refs.test.mjs"], file);
+  for (const file of [
+    "assets/registry.json.bak",
+    "assets/registry.d",
+    "tools/fold_registry.pyc",
+    "src/game.gd",
+    "src/core/palette.gd",
+    "src/world/park/park_dam.json",
+    "src/presentation/hero_assets.gd.uid",
+  ])
+    assert.ok(!nodeTestsForPaths([file]).includes("scripts/registry-refs.test.mjs"), file);
 });
 
 test("removedChecks names the labels a changed test no longer checks", () => {

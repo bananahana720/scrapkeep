@@ -167,6 +167,12 @@ export const NODE_PATH_RULES = [
       /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/blender\/park\/props\/kit\.py|tools\/palette_gd\.py|tools\/icons\/)/,
     tests: ["scripts/palette-gd.test.mjs", "tests/palette-kit.test.js"],
   },
+  {
+    name: "asset registry refs",
+    match:
+      /^assets\/registry(?:\.d\/|\.json$)|^tools\/fold_registry\.py$|^src\/(?:boss|build|combat|presentation|world)\/.+\.gd$/,
+    tests: ["scripts/registry-refs.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {
