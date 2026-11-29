@@ -6,7 +6,6 @@ const Interact := preload("res://src/world/interact.gd")
 
 func run(t) -> void:
 	var chosen := Resource.new()
-	# Game takes its session seed when it is created; presentation draws come after.
 	seed(11)
 	var plain := RunState.new(null, randi())
 	plain.begin(chosen)

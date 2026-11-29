@@ -1,12 +1,5 @@
 extends Node
 
-# A stand-in for wave 4's src/boss/boss.gd, so the spine tests can drive the boss flow
-# seam: flow calls enter_arena, the double lays its own floor, places the ball keeping
-# its velocity, sets the flow seams and publishes the arena facts; defeat() publishes
-# the win. The stage maps are parked in the arena (CONTRACTS, stand-down), so the
-# double brings a flat world-layer floor at the stage ground's height under the arena
-# spot and takes it away on the next stage_entered.
-
 const FLOOR_SIZE := Vector3(240.0, 2.0, 240.0)
 
 var ctx
@@ -35,7 +28,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	ctx.events.boss_phase_changed.emit(1, "Requisition")
 
 
-# The arena's floor and landing spot, which flow's arena rescue reads.
 func floor_y() -> float:
 	return _floor_top() - 5.0
 

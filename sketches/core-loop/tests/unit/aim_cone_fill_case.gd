@@ -2,12 +2,6 @@ extends RefCounted
 
 const Indicator := preload("res://src/movement/indicator.gd")
 
-# The aim mark (movement/indicator.gd): a cone the ball would leave along wears one dashed line and a
-# root of fill, both starting at its clear edge so they stay off the ball; the root thins to nothing a
-# couple of metres on, whatever the cone's length, so it cannot lie across the view as a sheet; and the
-# mark's material fades it near the lens. A cone a release commits as an area stays filled flat from its
-# apex to its end, with its two edges and its centre line. The ball builds every aim cone in one place.
-
 
 func run(t) -> void:
 	var fill := Color(0.5, 0.9, 0.8, Indicator.FILL_ALPHA)

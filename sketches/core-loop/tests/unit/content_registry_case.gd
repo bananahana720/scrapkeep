@@ -1,14 +1,10 @@
 extends RefCounted
 
-# T5 rule: registered content is well formed, resolves references, is selectable,
-# meets its admission floor, and matches a typed golden hash. Each bad-row fixture
-# must fail its named rule; deleting any registered table must fail minimum_rows.
 const Registry := preload("res://tests/support/content_registry.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const FIXTURES := "res://tests/fixtures/content_registry/"
 const TABLE_COUNT := 27
-# These two content pins exclude the stage table; unrelated registry pins stay canonical.
 const CONTENT_HASHES := {
 	"lore_rows.ROWS": "5d8ad2b4450a20aadfa841794e5370ed26f93ec06cb06b8228da11cd6df61882",
 	"music_rows.ROWS": "6ae91061fe62a58b8935f508c4b253ffc8c8bb1cbe2d9167eddbb7c3c3126329",
@@ -76,8 +72,6 @@ func _unique(values: Array) -> Array:
 	return out
 
 
-# Fixture edits run on a deep copy. A node-array adapter keeps full and world-one
-# nodes under the same fixture rules as dictionary rows and ordered lore rows.
 func _mutate(tables: Dictionary, edit: Dictionary) -> void:
 	var rows = tables[edit.table]
 	var trees: bool = Registry.TABLES[edit.table].kind in ["trees", "world_one_trees"]
@@ -136,8 +130,6 @@ func _missing_tables(t, tables: Dictionary) -> void:
 	for name in tables:
 		var changed := tables.duplicate(false)
 		changed.erase(name)
-		# Avoid repeating the 81,920-state objective chooser sweep for unrelated table-absence checks;
-		# objectives.ROWS itself is checked below and in the full validate() calls.
 		if name != "objectives.ROWS":
 			changed["objectives.ROWS"] = {}
 		var issues := Registry.validate(changed, false)

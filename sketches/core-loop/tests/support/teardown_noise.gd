@@ -17,6 +17,5 @@ static func is_noise(line: String) -> bool:
 	return OS.get_name() == "macOS" and _line.search(line.strip_edges(false, true)) != null
 
 
-# text without its teardown-noise lines.
 static func strip(text: String) -> String:
 	return "\n".join(Array(text.split("\n")).filter(func(line: String) -> bool: return not is_noise(line)))

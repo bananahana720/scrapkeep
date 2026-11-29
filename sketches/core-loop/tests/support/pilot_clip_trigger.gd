@@ -1,9 +1,5 @@
 extends RefCounted
 
-# Shared helper for the pilot clip tests (design-v3/PILOT-CLIPS.md section 7.2): the roster,
-# synthetic clips for a GLB that lacks the new ones, finishing a clip through the real
-# animation_finished path, the bone-rest check, and a cockpit fixture Pod for the mecha motion.
-
 const ROSTER_PATH := "res://src/presentation/clips/roster.json"
 const TABLES_DIR := "res://src/presentation/clips"
 const FIXTURE_CONTROLS := ["Trigger", "Lever", "Crank", "Plunger", "Pedal.L", "Pedal.R", "LapBar"]
@@ -15,23 +11,15 @@ static func roster() -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
-# Whether a pilot has a pose table: the file exists (PILOT-CLIPS section 8). The same file the
-# game reads in hero_assets.gd _pilot_table and verify_pilot_clips.py table_exists; roster.json
-# carries no flag for it. dir is for the test's positive control only.
 static func has_table(stem: String, dir: String = TABLES_DIR) -> bool:
 	return stem != "" and FileAccess.file_exists(dir.path_join(stem + ".json"))
 
 
-# The clips a pilot's GLB must carry under the transitional rule: the seven kept ones, plus the
-# eleven new ones once the pilot has a pose table.
 static func required_clips(with_table: bool) -> Array:
 	var data := roster()
 	return Array(data.get("kept", [])) + (Array(data.get("new", [])) if with_table else [])
 
 
-# The clips one pilot's GLB must carry: the seven kept ones, plus the new roster clips its pose
-# table lists when it sets "partial": true, else all eleven, plus none without a table. A table
-# that ships only idle_loop (Sable, Tarn, Cannon, 2026-10-18) requires 8.
 static func required_for(stem: String, dir: String = TABLES_DIR) -> Array:
 	var data := roster()
 	var required: Array = Array(data.get("kept", []))
@@ -46,7 +34,6 @@ static func required_for(stem: String, dir: String = TABLES_DIR) -> Array:
 	return required
 
 
-# The required clips an animator lacks.
 static func missing_clips(animator: AnimationPlayer, with_table: bool) -> Array:
 	var missing: Array = []
 	for clip in required_clips(with_table):
@@ -55,7 +42,6 @@ static func missing_clips(animator: AnimationPlayer, with_table: bool) -> Array:
 	return missing
 
 
-# The roster stem (sable, rivet, ...) of a class id, or "".
 static func stem_of(class_id: String) -> String:
 	var pilots: Dictionary = roster().get("pilots", {})
 	for stem in pilots:
@@ -64,9 +50,6 @@ static func stem_of(class_id: String) -> String:
 	return ""
 
 
-# Removes the eleven new roster clips from the animator, so a policy fixture starts from the
-# seven kept clips whether or not the pilot has shipped all 18 (PE-SABLE round 2, 2026-10-11).
-# Stops the animator first, since it may be playing idle_loop. Returns the names removed.
 static func strip_to_kept(animator: AnimationPlayer) -> Array:
 	animator.stop()
 	var imported := animator.get_animation_library("")
@@ -78,9 +61,6 @@ static func strip_to_kept(animator: AnimationPlayer) -> Array:
 	return removed
 
 
-# Adds every roster clip the animator lacks as a copy of drop_land, cut to the pilot's end
-# frame from PILOT-CLIPS section 1.2 ((E - 1) / 30 s), looping for the _loop names. The same
-# move the policy fixture in pilot_reactions_test makes for the kept clips. Returns the names added.
 static func add_synthetic_clips(animator: AnimationPlayer, class_id: String) -> Array:
 	var data := roster()
 	var ends: Dictionary = data.get("end_frames", {}).get(stem_of(class_id), {})
@@ -100,7 +80,6 @@ static func add_synthetic_clips(animator: AnimationPlayer, class_id: String) -> 
 	return added
 
 
-# Plays the current one-shot to its end, so animation_finished runs the real hand-off.
 static func finish(rec: Dictionary) -> void:
 	var animator: AnimationPlayer = rec.animator
 	if animator.is_playing() and animator.get_animation(animator.current_animation).loop_mode == Animation.LOOP_NONE:

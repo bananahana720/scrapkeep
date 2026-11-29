@@ -8,11 +8,7 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const FORBIDDEN := "\\bNode\\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)"
 const CUT := "(?s:func %s\\(.*?)(?=^\\S)"
 
-# The cosmetics table is looks only: every row keeps to the allowed keys, none carries an
-# item stat key, no tint is a hostile hue, and each rule is shown able to fail.
-
 const STAT_LITERALS := ["mods", "punch", "charges"]
-# An item row may carry its own display name (Scrap Bulk, wave 35). A name is not a stat, and cosmetics have names too.
 const ITEM_DISPLAY_KEYS := ["name"]
 
 
@@ -59,7 +55,6 @@ func _with(extra: Dictionary) -> Dictionary:
 		else:
 			r[key] = extra[key]
 	var rows := {"paint_ok": r}
-	# The table-level PENDING_ART check wants each pending id to be a row; reuse the real rows.
 	for pending in Cosmetics.PENDING_ART:
 		rows[pending] = Cosmetics.ROWS[pending]
 	for i in range(Cosmetics.MIN_ROWS - 1):
@@ -96,7 +91,6 @@ func run(t) -> void:
 			starters += 1
 	t.check("no real tint is a hostile hue", hostile.is_empty(), "hostile tints on %s" % [hostile])
 	t.check("at least one starter paint exists", starters >= 1, "%d starter paints" % starters)
-	# The eight slots are the P-R7 customization scaffold: outfit, shell, companion_skin and bay_decor join the four approved ones.
 	t.eq("cosmetic slots are paint plus the three P-R7 slots", Cosmetics.SLOTS, ["paint", "trail", "decal", "companion_paint", "outfit", "shell", "companion_skin", "bay_decor"])
 	var bare: Array = []
 	for pilot in _pilots():

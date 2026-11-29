@@ -6,9 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const FORBIDDEN := "\\bNode\\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)"
 
-# The achievement table reads the real bus, pilots and cosmetics, and each rule is shown
-# able to fail on a row built here.
-
 
 func _pilots() -> Array:
 	var ids: Array = []
@@ -60,8 +57,6 @@ func run(t) -> void:
 	_bad(t, "bad: two reward kinds are refused", {"reward": {"cosmetic": "paint_any_salt", "world": "gorge"}}, "at most one kind")
 	_bad(t, "bad: an unknown cosmetic reward is refused", {"reward": {"cosmetic": "nope"}}, "does not resolve")
 	_bad(t, "bad: an unknown pilot reward is refused", {"reward": {"pilot": "nobody"}}, "does not resolve")
-	# The pending id is read at runtime, so these two cases hold whichever pilots are still
-	# pending, and still count their checks once every pending pilot has its class row.
 	var pending_ids: Array = Achievements.PENDING_PILOTS.duplicate()
 	if pending_ids.is_empty():
 		_bad(t, "bad: with no pending pilots, a pilot with no class row is refused", {"reward": {"pilot": "no_class_row"}}, "does not resolve")

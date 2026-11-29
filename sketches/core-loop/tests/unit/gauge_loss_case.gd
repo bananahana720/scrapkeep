@@ -2,11 +2,6 @@ extends RefCounted
 
 const Gauge := preload("res://src/ui/gauge.gd")
 
-# The HUD gauge's lost slice (ui/gauge.gd): a drop in the bar leaves what went standing for
-# LOSS_HOLD seconds, drains it over LOSS_DRAIN, a second drop inside that time keeps the first
-# one's edge, a rise or a gauge with no bar shows none, and clear() (a new run) forgets the bar. A player's-eye film found no bar
-# that read as health after a hit; this is the answer that costs no word.
-
 
 func run(t) -> void:
 	var gauge = Gauge.new("res_health", 150.0, true)

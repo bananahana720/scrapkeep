@@ -8,17 +8,10 @@ const Items := preload("res://src/build/items.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 
-# Maker sets (maker_sets.gd): every one of the 62 items names a known maker, the counts take
-# distinct pieces from parts, relics and the racked active, a set turns its bonus on at its piece
-# count, and the offer nudge leans 1.5x toward a maker once two of its pieces are held.
-
 
 func run(t) -> void:
 	t.eq("maker fields are sound", MakerSets.validate(), [])
 	var items: Array = Items.TABLE.keys() + PartOffers.PATTERN_PARTS
-	# 2026-11-21 (wave 45 U6): Slag Pike and Halo Rig; was 62.
-	# 2026-11-21 (wave 45 U7): Backwash, Barbed Reel, Faultline Cap, Second Bell and Long Leash; was 64.
-	# 2026-11-24 (wave 46 E2-09): Brass Drum and Heavy Breech; was 69.
 	t.eq("71 items", items.size(), 71)
 	t.check("every item has a maker", items.all(func(id): return MakerSets.SETS.has(MakerSets.maker_of(id))))
 	t.check("every active has a maker", ActiveDefs.ROWS.keys().all(func(id): return MakerSets.SETS.has(String(ActiveDefs.row(id).get("maker", "")))))
@@ -29,7 +22,6 @@ func run(t) -> void:
 	for maker in MakerSets.SETS:
 		t.check("%s has pieces past its set" % maker, int(per.get(maker, 0)) > int(MakerSets.SETS[maker]["pieces"]), str(per.get(maker, 0)))
 
-	# Counting: distinct pieces only, from every source.
 	t.eq("two of one maker", MakerSets.counts(["tracer_round", "magnet_coil"]), {MakerDefs.FLEET: 2})
 	t.eq("a copy is not a second piece", MakerSets.counts(["tracer_round", "tracer_round", "tracer_round"]), {MakerDefs.FLEET: 1})
 	t.eq("live at three", MakerDefs.live_bonuses(MakerSets.counts(["tracer_round", "magnet_coil", "rivet_seam"])), ["rounded_up"])
@@ -45,14 +37,11 @@ func run(t) -> void:
 	t.eq("every bonus live", MakerDefs.live_bonuses(MakerSets.counts(all_sets)),
 		["full_pressure", "rounded_up", "bench_teeth", "open_frame", "tremor", "noticed", "packed_a_spare"])
 
-	# The nudge: 1.1x (1.5x before the pass D fold) on a maker's unheld pieces from two held, nothing at one.
 	var pool := ["rivet_seam", "crush_guard", "quick_spool", "tracer_round"]
 	t.eq("no nudge at one piece", PartOffers.maker_nudge(["tracer_round"], pool, Parts.offer_ops()), {})
 	t.eq("nudge at two pieces", PartOffers.maker_nudge(["tracer_round", "magnet_coil"], pool, Parts.offer_ops()),
 		{"rivet_seam": PartOffers.MAKER_NUDGE, "crush_guard": PartOffers.MAKER_NUDGE})
 	t.near("nudge is 1.1x", PartOffers.MAKER_NUDGE, 1.1)
-	# Seeded draws: inside one offer bucket the nudged piece shows more often; across buckets
-	# each bucket keeps its weight, so the kit, shelf and pair shares hold.
 	var lean := PartOffers.maker_nudge(["tracer_round", "magnet_coil"], ["rivet_seam", "deflect_plate", "quick_spool"], Parts.offer_ops())
 	t.eq("rivet_seam and deflect_plate share the defence bucket", [PartOffers.bucket_of("rivet_seam", Parts.row), PartOffers.bucket_of("deflect_plate", Parts.row)], ["defence", "defence"])
 	t.near("a nudged piece takes 52% of its bucket", _share(["rivet_seam", "deflect_plate"], lean, "rivet_seam"), 1.1 / 2.1, 0.03)

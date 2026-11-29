@@ -18,8 +18,6 @@ func check(label: String, ok: bool, detail: String = "") -> bool:
 	return ok
 
 
-# A check this run could not make (a gitignored asset, a device). It prints a SKIP line and
-# the verdict counts it, so a pass with skips never reads as a full pass.
 func skip(label: String, reason: String) -> void:
 	skips += 1
 	print("SKIP %s (%s)" % [label, reason])

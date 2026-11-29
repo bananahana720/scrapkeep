@@ -2,16 +2,6 @@ extends RefCounted
 
 const Holds := preload("res://src/combat/holds.gd")
 
-# The hold bound (holds.gd bound): a hold may bend the ball's path but never lower its
-# planar speed or turn its heading faster than 60 degrees a second.
-# - against the velocity: removed; along it: whole;
-# - across it: capped at speed * PI / 3;
-# - under 1 m/s there is no heading, and any pull passes whole;
-# - two holds in one tick share the bound: the summed sideways pull is capped once, so
-#   the mag pit and the winch cable together turn the heading 60 degrees a second at most;
-# - one second of the capped sideways pull turns the heading 60 degrees or less and
-#   never lowers the speed.
-
 var _t
 
 
@@ -72,8 +62,6 @@ func _second_of_pull() -> void:
 	_t.check("bound: speed is not lower after the pull", lowest >= start.length() - 0.0001, "lowest speed %.4f of %.1f" % [lowest, start.length()])
 
 
-# The mag pit and the winch cable on the ball in the same tick, each pulling hard to a
-# different side. Each pull asks bound() with what the tick has already granted.
 func _two_holds() -> void:
 	var v := Vector3(0.0, 0.0, -20.0)
 	var start := v
@@ -92,8 +80,6 @@ func _two_holds() -> void:
 	_t.check("bound: two holds in one tick never lower the speed", lowest >= start.length() - 0.0001, "lowest speed %.4f of %.1f" % [lowest, start.length()])
 
 
-# The node's own tally: two bounded pulls in one physics frame are capped as a sum, and
-# a new frame starts the tally again.
 func _ledger() -> void:
 	var holds := Holds.new()
 	holds.player = Ball.new()
