@@ -87,8 +87,8 @@ const EXEMPT := {
 		"calls Enemy.flash, whose draw is guarded in _update_flash"],
 	"combat.gd:exposure tint": ["set_shader_parameter(\"tint\", Palette.ANCIENT)", "",
 		"", "the exposure mark's tint is set once; its alpha is a fade-out, not a flash"],
-	"cutting_torch.gd:glow": ["ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot))", "combat/actives/active_fx.gd", "FlashGuard.info",
-		"drawn through ActiveFx.peak, which scales by FlashGuard.info (active_flashes_test covers it)"],
+	"cutting_torch.gd:glow": ["FlashGuard.peak(GLOW_COLD.lerp(COLOR, hot))", "core/flash_guard.gd", "return Color(color, info(color.a))",
+		"drawn through FlashGuard.peak, which scales by FlashGuard.info (active_flashes_test covers it)"],
 	"warden_look.gd:_glow()": ["static func _glow(color: Color, energy: float) -> StandardMaterial3D:", "",
 		"", "a material constructor; the seam, core and body glows it builds are guarded or exempt above"],
 }

@@ -13,7 +13,6 @@ static var _rest_lock := Mutex.new()
 static func reset_for_tests() -> void:
 	_rest_lock.lock()
 	_rest_lock.unlock()
-	_rest_lock = Mutex.new()
 
 
 static func prepare() -> void:

@@ -44,10 +44,14 @@ func clear(at: Vector2, margin := MARGIN) -> bool:
 		return false
 	if SetDressing.blocked(_keepouts, at, margin) != "":
 		return false
-	for row in _cells.get(_cell(at), []):
+	for row in rows_near(at):
 		if ParkMap.footprint_contains(row, at, margin):
 			return false
 	return true
+
+
+func rows_near(at: Vector2) -> Array:
+	return _cells.get(_cell(at), [])
 
 
 const CELL_M := 64.0

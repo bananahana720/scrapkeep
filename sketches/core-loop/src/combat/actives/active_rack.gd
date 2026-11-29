@@ -52,6 +52,10 @@ func enabled() -> bool:
 	return ctx != null and ctx.tuning != null and ctx.tuning.option("actives") == "on"
 
 
+func kinds() -> Dictionary:
+	return _kinds.duplicate()
+
+
 func reset() -> void:
 	active_id = ""
 	charges = 0

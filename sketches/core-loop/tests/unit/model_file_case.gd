@@ -52,8 +52,32 @@ func run(t) -> void:
 	t.eq("relative of the top node is the identity", ModelFile.relative(top, top), Transform3D.IDENTITY)
 	top.free()
 
+	var lock := ModelFile._lock
 	ModelFile.reset_for_tests()
 	t.check("reset_for_tests clears every held entry and every warning", ModelFile._held.is_empty() and ModelFile._warned.is_empty())
+	t.check("reset_for_tests keeps the one lock", ModelFile._lock == lock)
+
+	var held := Semaphore.new()
+	var release := Semaphore.new()
+	var holder := Thread.new()
+	holder.start(func() -> void:
+		lock.lock()
+		held.post()
+		release.wait()
+		ModelFile._held["#late"] = true
+		lock.unlock())
+	held.wait()
+	var resetter := Thread.new()
+	resetter.start(ModelFile.reset_for_tests)
+	var spins := 0
+	while resetter.is_alive() and spins < 200000:
+		spins += 1
+	var waited := resetter.is_alive()
+	release.post()
+	holder.wait_to_finish()
+	resetter.wait_to_finish()
+	t.check("reset_for_tests waits while another thread holds the lock", waited, "%d spins" % spins)
+	t.check("reset_for_tests clears what that thread wrote once it lets go", ModelFile._held.is_empty(), str(ModelFile._held.keys()))
 
 
 static func _named(name: String) -> Material:

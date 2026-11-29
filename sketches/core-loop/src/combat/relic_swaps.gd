@@ -203,6 +203,26 @@ func reset(clear_counts := false) -> void:
 		swap_counts.clear()
 
 
+func augers() -> Array:
+	return _augers.duplicate()
+
+
+func orbit_halo() -> Dictionary:
+	return _orbit_halo.duplicate()
+
+
+func halos() -> Array:
+	return _halos.duplicate()
+
+
+func snares() -> Array:
+	return _snares.duplicate()
+
+
+func mortars() -> Array:
+	return _mortars.duplicate()
+
+
 func _record(id: String, detail: Dictionary) -> void:
 	swap_counts[id] = int(swap_counts.get(id, 0)) + 1
 	last_swap = detail.duplicate(true)
