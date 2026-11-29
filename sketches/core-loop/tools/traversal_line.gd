@@ -1297,7 +1297,7 @@ func _physics_process(delta: float) -> bool:
 		return false
 	var over: bool = _driver.tick(delta)
 	if not over and _settings.has("ticks") and _driver.ticks >= int(_settings["ticks"]):
-		_driver._end("ticks_done")
+		_driver.finish("ticks_done")
 		over = true
 	if _floor:
 		var hands := floor_hands(_driver.source.hold, _driver.source.press)

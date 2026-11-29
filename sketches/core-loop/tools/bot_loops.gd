@@ -88,7 +88,7 @@ func _called_shot(delta: float) -> void:
 
 
 func stage(delta: float) -> bool:
-	if _driver._note.get("warden_engaged_s") != null:
+	if _driver.noted("warden_engaged_s") != null:
 		return false
 	if _bell(delta):
 		return true

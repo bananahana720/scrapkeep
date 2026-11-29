@@ -370,7 +370,7 @@ func _hand_snapshot(pilot: String, condition: String) -> Dictionary:
 	_player.abilities.fit(ClassDef.by_id(pilot))
 	var driver := BotDriver.new(_game, "skipper", 2)
 	driver._off_line = 99.0
-	driver._note = {"stage": 1}
+	driver.open_note({"stage": 1})
 	var at: Vector3 = _player.ball_position() + Vector3.RIGHT * (2.0 if condition in ["near", "near_enemy", "near_enemy_recent"] else 20.0)
 	var target: Node3D
 	if pilot == "demolitions_caster" and not condition.begins_with("near_enemy"):
@@ -402,7 +402,7 @@ func _hand_snapshot(pilot: String, condition: String) -> Dictionary:
 	driver._harpoon_hand(target, DT)
 	var result := {"pilot": pilot, "condition": condition, "press": driver.source.press.duplicate(),
 		"held": driver._harpoon_held, "commit": driver._harpoon_commit,
-		"cast_slot": driver._cast_slot, "cast_phase": driver._cast_phase, "note": driver._note.duplicate()}
+		"cast_slot": driver._cast_slot, "cast_phase": driver._cast_phase, "harpoon_bites": driver.noted("harpoon_bites", 0)}
 	_player.set_frozen(false)
 	_player.kit.slingshot.charging = false
 	if special != null:

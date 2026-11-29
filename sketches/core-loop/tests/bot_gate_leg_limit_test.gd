@@ -27,18 +27,18 @@ var _t := T.new("bot_gate_leg_limit_test")
 
 func _initialize() -> void:
 	var driver = BotDriver.new(FakeGame.new(), "completionist", 35118)
-	driver._note = {"warden_broken_s": null}
+	driver.open_note({"warden_broken_s": null})
 	_t.near("before a break the limit is the stage limit", driver._stage_cap(), BotDriver.STAGE_LIMIT)
-	driver._note["warden_broken_s"] = 230.67
+	driver.set_note("warden_broken_s", 230.67)
 	_t.near("a late break gets the gate leg", driver._stage_cap(), 230.67 + BotDriver.GATE_LIMIT)
-	driver._note["warden_broken_s"] = 40.0
+	driver.set_note("warden_broken_s", 40.0)
 	_t.near("an early break keeps the stage limit", driver._stage_cap(), BotDriver.STAGE_LIMIT)
 	driver.stage_limit = 600.0
-	driver._note["warden_broken_s"] = 230.67
+	driver.set_note("warden_broken_s", 230.67)
 	_t.near("a sweep's longer stage limit still wins", driver._stage_cap(), 600.0)
 	_t.near("GATE_LIMIT is 90 s (merge 2026-10-17: STAGE6 exits needed up to 26 s plus a run-up; PR 34 had 60)", BotDriver.GATE_LIMIT, 90.0)
 	driver.stage_limit = BotDriver.STAGE_LIMIT
-	driver._note["warden_broken_s"] = null
+	driver.set_note("warden_broken_s", null)
 	driver.game.run.stage = 6
 	_t.near("stage 6 before a break gets the Mind cap", driver._stage_cap(), BotDriver.PARK_MIND_LIMIT)
 	quit(_t.verdict())

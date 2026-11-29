@@ -322,13 +322,13 @@ func _physics_process(delta: float) -> bool:
 		_inject_at = Time.get_ticks_msec()
 		OS.delay_msec(_inject_ms)
 	if not over and _settings.has("ticks") and _driver.ticks >= int(_settings["ticks"]):
-		_driver._end("ticks_done")
+		_driver.finish("ticks_done")
 		over = true
 	if not over and _settings.has("stages") and _game.run.stage > int(_settings["stages"]):
-		_driver._end("stages_done")
+		_driver.finish("stages_done")
 		over = true
 	if not over and _settings.has("until") and _game.run.stage > int(_settings["until"]):
-		_driver._end("until")
+		_driver.finish("until")
 		over = true
 	if not over:
 		return false

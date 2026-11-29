@@ -467,19 +467,19 @@ func wire(connect_tree := true) -> void:
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
 	events.reward_chosen.connect(func(_id: String): _offers = [])
-	events.player_died.connect(func(): _end("died"))
-	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
+	events.player_died.connect(func(): finish("died"))
+	events.run_ended.connect(func(won: bool): finish("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):
-		_note_set("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
 		_punch_seen = float(game.flow.punch_now()))
 	events.beacon_unsealed.connect(func(_s: int):
-		_note_set("warden_broken_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_broken_s", snappedf(game.run.stage_time, 0.01))
 		if _haul_made:
 			_count("latch_chunks")
-			_note_set("latch_break", true)
+			set_note("latch_break", true)
 			if _haul_above:
 				_count("drop_chunks")
-				_note_set("drop_break", true)
+				set_note("drop_break", true)
 			_haul_made = false
 		if _warden_hp_at >= 0.0:
 			_settle_warden_damage(0.0))
@@ -635,17 +635,17 @@ func tick(delta: float) -> bool:
 	var state: String = flow.state_name()
 	match state:
 		"dead":
-			_end("died")
+			finish("died")
 			return true
 		"summary":
-			_end("won" if flow.run_won else "lost")
+			finish("won" if flow.run_won else "lost")
 			return true
 		"victory":
 			source.hold = {}
 			return false
 		"boss":
 			if _boss() == null:
-				_end("boss")
+				finish("boss")
 				return true
 	if not flow.in_play():
 		source.hold = {}
@@ -655,13 +655,13 @@ func tick(delta: float) -> bool:
 	if policy == "completionist" and state not in ["stage", "beacon"]:
 		_clear_chain_hand()
 	if flow.in_stage() and game.run.stage_time > _stage_cap():
-		_note_set("stall_state", state)
-		_end("stalled")
+		set_note("stall_state", state)
+		finish("stalled")
 		return true
 	var fight_start = fight_start_of(_note)
 	if fight_limit > 0.0 and fight_start != null and _note.get("warden_broken_s") == null \
 			and game.run.stage_time - float(fight_start) > fight_limit:
-		_end("fight_capped")
+		finish("fight_capped")
 		return true
 	if loops == null and game.ctx.tuning != null and (game.ctx.tuning.sitting() or game.ctx.tuning.sitting_earned()):
 		loops = BotLoops.new(self, game)
@@ -712,7 +712,7 @@ func tick(delta: float) -> bool:
 		"boss":
 			_boss_clock += delta
 			if _boss_clock > BOSS_LIMIT:
-				_end("boss_stalled")
+				finish("boss_stalled")
 				return true
 			_fight_boss(delta)
 		"lap":
@@ -781,7 +781,7 @@ func warden_broken() -> bool:
 	return _note.get("warden_broken_s") != null
 
 
-func _end(why: String) -> void:
+func finish(why: String) -> void:
 	if outcome != "":
 		return
 	outcome = why
@@ -887,9 +887,17 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
 
 
-func _note_set(key: String, value) -> void:
+func noted(key: String, fallback = null):
+	return _note.get(key, fallback)
+
+
+func set_note(key: String, value) -> void:
 	if not _note.is_empty():
 		_note[key] = value
+
+
+func open_note(fields: Dictionary) -> void:
+	_note = fields.duplicate()
 
 
 func _note_add(key: String, value) -> void:
@@ -1324,11 +1332,11 @@ func _gate_foe() -> Node3D:
 	if gate == null or policy == "traversal":
 		return null
 	if gate.lock_active() and _note.get("lock_s") == null:
-		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
-		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("unlock_s", snappedf(game.run.stage_time, 0.01))
 	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
+		set_note("gate_open_s", snappedf(game.run.stage_time, 0.01))
 	var ball: Vector3 = game.player.ball_position()
 	if gate.lock_active():
 		return gate.foe_for(ball)

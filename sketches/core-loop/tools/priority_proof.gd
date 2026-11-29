@@ -427,10 +427,10 @@ func _physics_process(delta: float) -> bool:
 		_special_dead_s = t
 	if not over and _cleared():
 		_cleared_s = t
-		_driver._end("cleared")
+		_driver.finish("cleared")
 		over = true
 	if not over and t >= _cap:
-		_driver._end("capped")
+		_driver.finish("capped")
 		over = true
 	if not over:
 		return false
