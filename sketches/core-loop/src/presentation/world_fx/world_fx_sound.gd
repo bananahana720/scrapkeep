@@ -36,7 +36,7 @@ static func pcm(file: String) -> AudioStreamWAV:
 	return WavIo.load_wav(DIR + file + ".wav", true)
 
 
-# Godot distance attenuation boosts closer than unit_m past trim; tend() computes falloff manually.
+# quirk: Godot distance attenuation boosts closer than unit_m past trim; tend() computes falloff manually.
 static func voice(key: String, host: Node3D) -> AudioStreamPlayer3D:
 	var s := stream(key)
 	if s == null or host == null:

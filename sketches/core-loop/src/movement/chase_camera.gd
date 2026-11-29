@@ -109,7 +109,7 @@ func setup(target_ref, tuning_ref) -> void:
 	arm.collision_mask = PhysicsLayers.WORLD_MASK | PhysicsLayers.CAMERA_MASK
 	_query.collision_mask = arm.collision_mask
 	add_child(arm)
-	# The arm rewrites its direct child's transform every physics tick, so shake and
+	# quirk: The arm rewrites its direct child's transform every physics tick, so shake and
 	# roll go on a grandchild; writing them on the arm's child snapped the camera to
 	# the pivot on every frame between ticks.
 	var mount := Node3D.new()
@@ -356,7 +356,7 @@ func shake(amount: float, time := 0.4) -> void:
 func _process(delta: float) -> void:
 	if target == null:
 		return
-	# Godot scales _process delta by frame-start Engine.time_scale; cap the unscaled step when slow-mo begins.
+	# quirk: Godot scales _process delta by frame-start Engine.time_scale; cap the unscaled step when slow-mo begins.
 	_step_glance(minf(delta / maxf(Engine.time_scale, 0.01), GLANCE_STEP_CAP))
 	var velocity: Vector3 = target.state.velocity
 	var fraction := SpeedTier.fraction(velocity.length(), tuning.f("cruise"))

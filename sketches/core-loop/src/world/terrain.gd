@@ -106,7 +106,7 @@ static func _read_parks_together(table) -> Dictionary:
 	var ids: Array = paths.keys()
 	var read := []
 	read.resize(ids.size())
-	# Godot 4.7.2 caches untyped operators lazily without locking; warm ParkMap once before WorkerThreadPool reads it.
+	# quirk: Godot 4.7.2 caches untyped operators lazily without locking; warm ParkMap once before WorkerThreadPool reads it.
 	read[0] = ParkMap.new(paths[ids[0]])
 	var task := WorkerThreadPool.add_group_task(func(n: int): read[n + 1] = ParkMap.new(paths[ids[n + 1]]), ids.size() - 1, -1, true, "park files")
 	WorkerThreadPool.wait_for_group_task_completion(task)
@@ -394,7 +394,7 @@ class Reaper extends Node:
 			var node: Node = root.get_child(root.get_child_count() - 1)
 			while node.get_child_count() > 0 and not node is CollisionObject3D:
 				node = node.get_child(node.get_child_count() - 1)
-			# Godot locks scripted nodes with pending calls against synchronous free(); detach and queue_free them.
+			# quirk: Godot locks scripted nodes with pending calls against synchronous free(); detach and queue_free them.
 			if node.get_script() != null:
 				node.get_parent().remove_child(node)
 				node.queue_free()

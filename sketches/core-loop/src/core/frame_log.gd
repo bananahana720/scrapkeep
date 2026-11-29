@@ -1,6 +1,6 @@
 extends Node
 
-# MangoHud does not run on macOS; RenderingServer.frame_post_draw emits once per presented frame to match its CSV.
+# quirk: MangoHud does not run on macOS; RenderingServer.frame_post_draw emits once per presented frame to match its CSV.
 
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CliFlags := preload("res://src/core/cli_flags.gd")

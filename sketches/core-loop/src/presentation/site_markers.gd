@@ -267,7 +267,7 @@ func _plume(kind: String, at: Vector3, key: String) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.name = "Plume_" + key.replace(":", "_")
 	view.mesh = _mesh(kind)
-	# Per-material copy avoids overflowing Godot Compatibility renderer per-instance uniform buffer.
+	# quirk: Per-material copy avoids overflowing Godot Compatibility renderer per-instance uniform buffer.
 	var material: ShaderMaterial = _material(kind).duplicate()
 	material.set_shader_parameter("near_alpha", 0.0)
 	material.set_shader_parameter("seed", float(absi(hash(key)) % 1000) / 1000.0)

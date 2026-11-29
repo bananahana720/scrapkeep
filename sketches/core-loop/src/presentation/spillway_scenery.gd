@@ -447,7 +447,7 @@ static func _cottonwood_group(stage_root: Node3D, trees: Array) -> Node3D:
 		var batch := MultiMeshInstance3D.new()
 		batch.name = source.name
 		batch.multimesh = multi
-		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
+		# quirk: Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
 		batch.set_meta("origins", origins)
 		batch.cast_shadow = source.cast_shadow
 		group.add_child(batch)
@@ -495,7 +495,7 @@ static func tailrace_drift(sheets: Mesh, tailrace: Mesh) -> Vector2:
 	return away.normalized() * TAILRACE_DRIFT if away.length() > 0.01 else Vector2.ZERO
 
 
-# Godot headless Dummy renderer stores no shader globals for readback.
+# quirk: Godot headless Dummy renderer stores no shader globals for readback.
 static func set_water_calm(on: bool) -> void:
 	flow_scale = CALM_FLOW if on else 1.0
 	RenderingServer.global_shader_parameter_set("water_flow_scale", flow_scale)

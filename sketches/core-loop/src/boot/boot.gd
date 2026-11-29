@@ -1,4 +1,6 @@
 extends Node
+# quirk: the preload cycles (combat, player_ball, rivet_kit) deadlock when loaded on separate threads.
+# quirk: a quit in the middle of a threaded load logs script errors for every script it was reading.
 
 # The project's first scene (Andrew, 18 Oct, launch screen option A): a 2D title card that takes
 # input within about 2 s while the game (main.tscn, the 3D park title) loads behind it. It keeps
@@ -39,8 +41,8 @@ const FADE_S := 0.7
 # The fade waits for stage 1's ground behind the menu, at most this long, so the 3D park title is
 # what the card fades onto.
 const GROUND_WAIT_S := 1.5
-# A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
-# thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call). The card is one
+# quirk: A loader-thread call into the RenderingServer that returns a value is thought to wait for the main
+# thread's next frame, and at vsync a frame waits for the display (up to 16.7 ms a call).
 # flat panel, so while the game loads it draws without vsync, capped at LOAD_FPS, and the project's
 # vsync and frame cap come back at the hand-off, before the game's own setup runs. The 4080 read
 # cold menu-ready at 7.8 to 8.3 s before the card and 9.6 to 10.2 s with it (scrapkeep#241).
@@ -206,7 +208,7 @@ func _hand_over_input() -> void:
 			start.grab_focus()
 
 
-# MOUSE_FILTER_IGNORE does not cascade: every control on the card lets clicks through to the title.
+# quirk: MOUSE_FILTER_IGNORE does not cascade: every control on the card lets clicks through to the title.
 func _ignore_mouse(node: Node) -> void:
 	if node is Control:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE

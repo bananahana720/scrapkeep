@@ -150,7 +150,7 @@ var _ace_task := -1
 var _ace_slot: Array = []
 var _ace_loaded_from := ""
 var _ring_capacity := 0
-# Godot headless Dummy audio driver pulls 4096 frames per period.
+# quirk: Godot headless Dummy audio driver pulls 4096 frames per period.
 var queue_target := AceSequencer.QUEUE_TARGET
 var _skips_seen := 0
 var _ace_pumped_usec := 0
@@ -168,7 +168,7 @@ var _character_wired := {}
 var _optional_listeners := {}
 var _motif := ""
 var _babble := {}
-# Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls.
+# quirk: Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls.
 var _babble_job := {}
 var _babble_queue: Array = []
 var _babble_asked := {}
@@ -183,7 +183,7 @@ var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
 var muted := false
-# False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
+# quirk: False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
 var live_output := true
 var bakes_ahead := true
 
@@ -1038,7 +1038,7 @@ func _fade_in_band(from: int, frames: int, landmark := PackedVector2Array()) -> 
 	engine.out_music = band
 
 
-# Godot audio buffer (512-1024 frames) is under half the queue.
+# quirk: Godot audio buffer (512-1024 frames) is under half the queue.
 func _gap_is_stall(gap_usec: int) -> bool:
 	return gap_usec * Harmony.RATE * 2 > queue_target * 1000000
 

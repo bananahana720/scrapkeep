@@ -105,5 +105,5 @@ const KEG := {"id": "k_keg", "name": "Keg", "effect": "One wide slow keg breaks 
 	"icon": "ab_kest_weapon", "tags": ["burst"],
 	"pattern": {"sticky_charge": {"set": {"max_live": 1, "breaks_props": true},
 		"mul": {"floor_s": 1.40 / 0.60, "damage": 24.0 / 11.0, "bolt_radius": 2.0}}}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [CLUSTER, KEG, NODES[2], NODES[0], NODES[4], NODES[1]] + NODES.slice(6)

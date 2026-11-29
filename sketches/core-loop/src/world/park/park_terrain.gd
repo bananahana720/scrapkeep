@@ -867,7 +867,7 @@ func _shapes_ahead(deadline: int) -> bool:
 			if not tile_fits(made, now, end, last):
 				return false
 			_holders[_next_shape] = _holder(_faces[_next_shape])
-			# Jolt's _build returns null for empty shapes (all-hole tiles), and intersect_shape errors on invalid RIDs.
+			# quirk: Jolt's _build returns null for empty shapes (all-hole tiles), and intersect_shape errors on invalid RIDs.
 			if not (_faces[_next_shape] as PackedVector3Array).is_empty():
 				_shape_rids[_next_shape] = (_holders[_next_shape] as CollisionShape3D).shape.get_rid()
 			last = Time.get_ticks_usec() - now
@@ -880,7 +880,7 @@ func _shapes_ahead(deadline: int) -> bool:
 	return _shape_group == -1 or WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
-# Static worker: Godot debug builds forbid free() on a node mid-call ("Attempted to free a locked object"), which hangs if freed mid-build.
+# quirk: Static worker: Godot debug builds forbid free() on a node mid-call ("Attempted to free a locked object"), which hangs if freed mid-build.
 static func _build_shape(i: int, state: PhysicsDirectSpaceState3D, rids: Array[RID]) -> void:
 	if not rids[i].is_valid():
 		return
@@ -903,7 +903,7 @@ static func _holder(faces: PackedVector3Array) -> CollisionShape3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	var holder := CollisionShape3D.new()
-	# Assign shape before Jolt prebuild: Godot debug builds set debug color on CollisionShape3D.set_shape(), invalidating the built shape.
+	# quirk: Assign shape before Jolt prebuild: Godot debug builds set debug color on CollisionShape3D.set_shape(), invalidating the built shape.
 	holder.shape = shape
 	return holder
 

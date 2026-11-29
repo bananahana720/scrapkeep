@@ -105,7 +105,7 @@ static func grip_contact(state, tuning, body_state: PhysicsDirectBodyState3D, ta
 		_set_ground(state, found)
 
 
-# PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
+# quirk: PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
 static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 	if other == null:
 		return true

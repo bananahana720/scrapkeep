@@ -1054,7 +1054,7 @@ class Painter:
 
 	static var _stripes := {}
 	static var _hazard_stripe: StandardMaterial3D
-	# Godot frees a shader when its last material referencing it is freed (~5 ms compile hitch).
+	# quirk: Godot frees a shader when its last material referencing it is freed (~5 ms compile hitch).
 	static var _held_looks := {}
 	static var _look := ""
 
@@ -1367,7 +1367,7 @@ class Painter:
 
 	var _pulls := false
 
-	# Godot auto-enables _process at _ready for any script defining _process, so gate it here.
+	# quirk: Godot auto-enables _process at _ready for any script defining _process, so gate it here.
 	func _ready() -> void:
 		set_process(_pulls)
 

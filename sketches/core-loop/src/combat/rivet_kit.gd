@@ -1140,7 +1140,7 @@ func _frustum(origin: Vector3, face: Array, far: float) -> Array:
 	var near := INF
 	for i in range(1, face.size() - 1):
 		near = minf(near, origin.distance_to(_closest_triangle(origin, face[0], face[i], face[i + 1])))
-	# Godot Vector3 uses float32; 5% margin prevents near-origin clipping underflow.
+	# quirk: Godot Vector3 uses float32; 5% margin prevents near-origin clipping underflow.
 	var push := far / maxf(near, 0.000001) * 1.05 + 1.0
 	var points: Array = []
 	for v in face:
@@ -1163,7 +1163,7 @@ func _frustum_outside(planes: Array, frustum: Array) -> bool:
 	return false
 
 
-# Godot Vector3 float32 clipping tolerance.
+# quirk: Godot Vector3 float32 clipping tolerance.
 const SLACK := 0.0002
 const CLEAR_MARGIN := 0.01
 const MIN_DET := 0.001

@@ -482,7 +482,7 @@ func _flush(scenery: Node3D, batches: Dictionary) -> void:
 		var view := MultiMeshInstance3D.new()
 		view.name = batch["name"]
 		view.multimesh = multi
-		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
+		# quirk: Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
 		view.set_meta("origins", origins)
 		view.material_override = batch["material"]
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

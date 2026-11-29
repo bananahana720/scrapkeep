@@ -483,7 +483,7 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		and state.air_actions <= 0 and v.y < 0.0 and not kit.slamming
 	if not kit.gliding:
 		return
-	# The engine has already pulled a full step of gravity into the velocity, so hand
+	# quirk: The engine has already pulled a full step of gravity into the velocity, so hand
 	# part of it back instead of fighting it with an opposing force.
 	v.y += tuning.f("gravity") * (1.0 - tuning.f("glide_gravity")) * step
 	var trade: float = maxf(0.0, -v.y) * clampf(tuning.f("glide_lift") * step, 0.0, 1.0)

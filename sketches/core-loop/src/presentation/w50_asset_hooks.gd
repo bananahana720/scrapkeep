@@ -79,7 +79,7 @@ static func _load_packed(path: String) -> PackedScene:
 	return ModelFile.kept(path)
 
 
-# Enables vertex_color_use_as_albedo on vertex-colored slots (Godot 4.7 glTF quirk).
+# quirk: Enables vertex_color_use_as_albedo on vertex-colored slots (Godot 4.7 glTF quirk).
 static func instantiate_prop(path: String, node_name := "PropModel", with_outline := true) -> Node3D:
 	var packed := _load_packed(path)
 	if packed == null:

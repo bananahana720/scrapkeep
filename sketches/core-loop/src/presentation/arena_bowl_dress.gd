@@ -58,7 +58,7 @@ static var _reading := {}
 static var _requested := {}
 
 
-# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
+# quirk: Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func warm() -> bool:
 	for kit in _kits():
 		if _ahead.has(kit[0]):

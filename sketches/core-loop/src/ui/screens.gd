@@ -1810,7 +1810,7 @@ func _queue_level() -> void:
 		get_tree().process_frame.connect(_level_cards)
 
 
-# Godot Containers sort after physics ticks or at frame end, so on tickless frames process_frame fires before first layout.
+# quirk: Godot Containers sort after physics ticks or at frame end, so on tickless frames process_frame fires before first layout.
 func _level_cards() -> void:
 	var row := class_cards()
 	var ready: bool = not row.is_empty() and row.all(func(c): return c.laid_out())

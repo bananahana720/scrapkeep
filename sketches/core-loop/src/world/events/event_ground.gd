@@ -371,7 +371,7 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	var collider := CollisionShape3D.new()
 	var origin := faces[0]
-	# Cell-local meshes keep Jolt's compressed vertices aligned on shared grid edges.
+	# quirk: Cell-local meshes keep Jolt's compressed vertices aligned on shared grid edges.
 	var local := PackedVector3Array()
 	for vertex in faces:
 		local.append(vertex - origin)
@@ -399,7 +399,7 @@ static func roof_body(owner: Node, surface: Surface, single_collider := true) ->
 
 const TRIMESH_SNAP := Vector3(0.0001, 0.0001, 0.0001)
 
-# Mesh.create_trimesh_shape() stalls real GPUs waiting on in-flight frames; build ConcavePolygonShape3D with Godot's 0.1 mm trimesh snap instead.
+# quirk: Mesh.create_trimesh_shape() stalls real GPUs waiting on in-flight frames; build ConcavePolygonShape3D with Godot's 0.1 mm trimesh snap instead.
 static func trimesh(surface: Surface) -> ConcavePolygonShape3D:
 	if surface.vertices.is_empty():
 		return null

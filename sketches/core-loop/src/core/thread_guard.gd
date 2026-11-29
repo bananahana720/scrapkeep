@@ -1,6 +1,6 @@
 extends RefCounted
 
-# In Godot debug builds a failing assert() aborts main_only() and returns null instead of bool.
+# quirk: In Godot debug builds a failing assert() aborts main_only() and returns null instead of bool.
 
 static var violations := 0
 static var last_violation := ""

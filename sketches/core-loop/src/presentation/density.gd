@@ -69,7 +69,7 @@ static func class_of_kind(kind: String) -> String:
 	return CLASS_OF_KIND.get(kind, "P5")
 
 
-# Godot headless Dummy renderer stores no shader globals for readback.
+# quirk: Godot headless Dummy renderer stores no shader globals for readback.
 static var last_published := 1.0
 
 

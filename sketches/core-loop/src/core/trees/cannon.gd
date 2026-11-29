@@ -79,5 +79,5 @@ const SIEGE_RAIL := {"id": "c_siege_rail", "name": "Siege Rail", "effect": "Slow
 	"pattern": {"cannon_lane": {"set": {"window_s": [0.60, 0.76], "recover_s": 1.00,
 		"lock_rail_damage": 66.0, "lock_barrage_damage": 30.0, "lock_rail_width_mult": 0.5,
 		"lock_rail_reach": 40.0, "lock_rail_breaks_props": true}}}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [SNAP_BATTERY, SIEGE_RAIL, NODES[2], NODES[0], NODES[1], NODES[5]] + NODES.slice(6)

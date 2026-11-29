@@ -63,7 +63,7 @@ var _hired_left := 0.0
 
 
 static func prepare() -> void:
-	# Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
+	# quirk: Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
 	if AppShell.headless():
 		return
 	for path in [base_path, kit_path]:

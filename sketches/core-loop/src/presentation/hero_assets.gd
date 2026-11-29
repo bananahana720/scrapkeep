@@ -2159,7 +2159,7 @@ void fragment() {
 		var cool := ShaderMaterial.new()
 		cool.shader = shader
 		_materials["warden_cool_fill"] = cool
-	# Separate MeshInstance3D: a material overlay freed with a Warden logs a null material on headless Godot.
+	# quirk: Separate MeshInstance3D: a material overlay freed with a Warden logs a null material on headless Godot.
 	for part in ["Tower", "Housing"]:
 		var view := base.get_node_or_null(part) as MeshInstance3D
 		if view != null and view.mesh != null:
@@ -2189,7 +2189,7 @@ void fragment() {
 	_dress_mast.call_deferred(warden)
 
 
-# Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
+# quirk: Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
 
 func _body_scene(path: String) -> Node3D:
 	var packed := _packed(path)

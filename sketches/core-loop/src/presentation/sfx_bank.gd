@@ -525,13 +525,13 @@ static func file_exists(id: String) -> bool:
 	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
 
 
-# Headless Godot runs without an import cache, falling back to raw 16-bit RIFF.
+# quirk: Headless Godot runs without an import cache, falling back to raw 16-bit RIFF.
 static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	if not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		return _event_samples(id, shift)
 	var path := file_path(id)
 	var out := PackedFloat32Array()
-	# Uncached on worker: Godot cached loads on a worker leave resources alive at exit.
+	# quirk: Uncached on worker: Godot cached loads on a worker leave resources alive at exit.
 	var res = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
 	if res is AudioStreamWAV and (res as AudioStreamWAV).format == AudioStreamWAV.FORMAT_16_BITS:
 		return _pcm16(res.data, res.stereo)

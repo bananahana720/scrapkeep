@@ -275,7 +275,7 @@ func _build_worlds() -> void:
 		holder.visible = false
 
 
-# Godot 4.7.2 headless dummy rasterizer RID_Owner<DummyMesh> is not thread-safe and reports driver "vulkan", so AppShell.headless() selects serial loading.
+# quirk: Godot 4.7.2 headless dummy rasterizer RID_Owner<DummyMesh> is not thread-safe and reports driver "vulkan", so AppShell.headless() selects serial loading.
 func _build_crater() -> void:
 	crater = Node3D.new()
 	crater.name = "MeteorCrater"

@@ -62,7 +62,7 @@ static func finish(mat: StandardMaterial3D, kind: String) -> void:
 		PaletteMaterials.brass_finish(mat)
 
 
-# glTF flips V, so y=0 is convex wear and y=1 is deepest crease.
+# quirk: glTF flips V, so y=0 is convex wear and y=1 is deepest crease.
 static func ramp() -> ImageTexture:
 	if _ramp == null:
 		var img := Image.create_empty(RAMP, RAMP, false, Image.FORMAT_RGB8)
