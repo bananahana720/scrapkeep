@@ -26,10 +26,10 @@ CONSTANTS
   AttemptClearsPike,   \* _start_attempt: _pike_count = 0, _pike_last = -INF
   AttemptClearsBolts,  \* _start_attempt -> _clear_fight -> bolts.clear()
   AttemptClearsDefProc,\* _start_attempt: _deferred_procs.clear() (452f5c0ac)
-  AttemptClearsDetCord,\* _start_attempt -> _reset_grapple_muts_state: _det_cord_queue.clear()
+  AttemptClearsDetCord,\* _start_attempt -> grapple_muts.reset_grapple_muts_state: _det_cord_queue.clear()
   RakeNeedsWeapon,     \* rake_follows: only source "weapon" queues a Rake Heart return
   PikeNeedsWeapon,     \* _pike_press: only source "weapon" advances the Slag Pike count
-  ProcCarriesNoBits,   \* _fire: `shot = _shot_bits() if source == "weapon" else 0`
+  ProcCarriesNoBits,   \* _fire: `shot = shot_bits() if source == "weapon" else 0`
   PikeCapsBits,        \* fused_bits: a fourth bit is dropped when pierce is added to a full set
   EchoBare,            \* _tick_echo calls row.fire alone: no echo armed again, no Second Bell rung
   TollBare,            \* _toll never reaches _ring_bell
@@ -81,7 +81,7 @@ Fused(s) == IF "pierce" \in s THEN s
             ELSE IF PikeCapsBits /\ Cardinality(s) >= MaxShotBits THEN (s \ {LastOf(s)}) \cup {"pierce"}
             ELSE s \cup {"pierce"}
 
-\* bolts.fire with a record from _bolt_record: _evolve_record gives a weapon shot hoar only when it pierces.
+\* bolts.fire with a record from bolt_record: _evolve_record gives a weapon shot hoar only when it pierces.
 NewBolt(bits, isProc) ==
   [live |-> TRUE, proc |-> isProc, old |-> FALSE, bits |-> bits, spent |-> {}, gen |-> 0, fam |-> 1, bounces |-> 0,
    hoar |-> (HoarHeld /\ ~isProc /\ "pierce" \in bits), spared |-> IF HoarHeld /\ ~isProc /\ "pierce" \in bits
@@ -145,7 +145,7 @@ ContentCleared ==
   /\ flow' = "play" /\ att' = att + 1 /\ StartAttempt
   /\ Step("ContentCleared") /\ UNCHANGED <<deep, stale>>
 
-\* flow._begin_run or resume_run: run_started (its handler clears the same records and _free_cannon the marks),
+\* flow._begin_run or resume_run: run_started (its handler clears the same records and cannon.reset_run frees the marks),
 \* then enter_stage's stage_entered, in one call.
 NewRun ==
   /\ att < MaxAtt
@@ -220,7 +220,7 @@ BiteLoads ==
   /\ q' = [q EXCEPT !["bite"] = "fresh"]
   /\ Step("BiteLoads") /\ UNCHANGED <<flow, att, pike, guards, heat, foe, expo, expoOld, mark, b, deep, stale>>
 
-\* Barbed Reel: a reel-in impact jumps once at once (_on_reel_chain -> _chain, item_proc). Its jump publishes no
+\* Barbed Reel: a reel-in impact jumps once at once (_on_reel_chain -> chain_hit, item_proc). Its jump publishes no
 \* harpoon_smashed, so it cannot reel again.
 ReelChain ==
   /\ flow = "play"
@@ -233,7 +233,7 @@ QueueDefProc ==
   /\ q' = [q EXCEPT !["defproc"] = "fresh"]
   /\ Step("QueueDefProc") /\ UNCHANGED <<flow, att, pike, guards, heat, foe, expo, expoOld, mark, b, deep, stale>>
 
-\* Grapple release with det_cord mutation: _on_grapple_released_muts -> _enqueue_det_cord (in_play gated).
+\* Grapple release with det_cord mutation: on_grapple_released_muts -> _enqueue_det_cord (in_play gated).
 DetCordQueues ==
   /\ flow = "play" /\ q["detcord"] = "none"
   /\ q' = [q EXCEPT !["detcord"] = "fresh"]
@@ -376,7 +376,7 @@ Spawn ==
   /\ foe' = "alive"
   /\ Step("Spawn") /\ UNCHANGED <<flow, att, q, pike, guards, heat, expo, expoOld, mark, b, deep, stale>>
 
-\* _cannon_expose / _arc_mark: the row set or refreshed, the enemy's own mark node reused or added.
+\* cannon_expose / _arc_mark: the row set or refreshed, the enemy's own mark node reused or added.
 Expose ==
   /\ flow = "play" /\ foe = "alive"
   /\ expo' = "live" /\ expoOld' = FALSE /\ mark' = TRUE
@@ -388,7 +388,7 @@ Lapses ==
   /\ expo' = "expired"
   /\ Step("Lapses") /\ UNCHANGED <<flow, att, q, pike, guards, heat, foe, expoOld, mark, b, deep, stale>>
 
-\* _step_cannon_exposure: an expired row, or one whose enemy is gone, is dropped with its mark.
+\* step_cannon_exposure: an expired row, or one whose enemy is gone, is dropped with its mark.
 DropExpired ==
   /\ Ticking /\ (expo = "expired" \/ (expo # "none" /\ foe # "alive"))
   /\ Fires(IF expoOld THEN "old" ELSE "fresh")

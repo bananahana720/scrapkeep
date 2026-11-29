@@ -90,7 +90,7 @@ At(p, s) == todo[p] # <<>> /\ Head(todo[p]) = s
 Then(p, more) == todo' = [todo EXCEPT ![p] = more \o Tail(todo[p])]
 
 \* profile.transact takes in the file: when its generation is not the one held, memory becomes the
-\* merge of both (a union) (profile.gd _take_in, the same merge save() makes).
+\* merge of both (a union) (profile.gd transact, the same merge save() makes).
 Fresh(p) == dGen # pGen[p]
 InE(p) == mEarned[p] \/ (Fresh(p) /\ dEarned)
 InK(p) == mK[p] \/ (Fresh(p) /\ dK)
