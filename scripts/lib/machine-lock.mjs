@@ -65,17 +65,25 @@ function touch(target) {
   }
 }
 
-function sweepStaleWaiters(directory, own) {
+const TICKET = /^claim-\d+-([1-9]\d*)-\d+-./;
+
+function slotsAhead(directory, own) {
+  let ahead = 0;
   for (const name of readdirSync(directory)) {
     if (!name.startsWith("claim-") || name === own) continue;
     const dir = path.join(directory, name);
     try {
-      if (Date.now() - statSync(dir).mtimeMs < STALE_CLAIM_MS) continue;
+      if (Date.now() - statSync(dir).mtimeMs < STALE_CLAIM_MS) {
+        if (name < own && processLive(readFileSync(path.join(dir, name), "utf8")) === true)
+          ahead = Math.max(ahead, Number(TICKET.exec(name)?.[1] ?? Infinity));
+        continue;
+      }
       releaseSlot(dir, name);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
   }
+  return ahead;
 }
 
 export const QUIET_HOLD = "scrapkeep-quiet-hold";
@@ -204,7 +212,7 @@ export async function acquireSlot({
     throw new Error("slots must be a positive integer");
   mkdirSync(directory, { recursive: true });
   const started = Date.now();
-  const claim = mkdtempSync(path.join(directory, `claim-${process.pid}-`));
+  const claim = mkdtempSync(path.join(directory, `claim-${Date.now()}-${slots}-${process.pid}-`));
   const owner = path.basename(claim);
   let told = false;
   let toldQuiet = false;
@@ -222,10 +230,10 @@ export async function acquireSlot({
   try {
     writeFileSync(path.join(claim, owner), String(process.pid));
     for (;;) {
-      sweepStaleWaiters(directory, owner);
+      const ahead = slotsAhead(directory, owner);
       touch(claim);
       if (await quietWait()) continue;
-      for (let index = 0; index < slots; index++) {
+      for (let index = ahead; index < slots; index++) {
         const slot = path.join(directory, `slot-${index}`);
         const holder = slotOwner(slot);
         if (holder && !holder.alive) releaseSlot(slot, holder.owner);
