@@ -124,3 +124,25 @@ test("selection mutation proof: park data change triggers map-standard PATH_RULE
   assert.ok(parkSel.picked.has("tests/park_fight_bowl_test.gd"));
   assert.ok(parkSel.picked.has("tests/park_rhythm_test.gd"));
 });
+
+test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
+  const index = buildIndex(sketchDir);
+  const guards = folderGuards(index);
+  const { picked } = selectTests(index, ["src/build/consumables.gd"]);
+  assert.equal(picked.get("tests/movement_owners_test.gd")?.tier, 0);
+  const { parallel, solo, deferred } = plan({
+    picked,
+    timings: realTimings,
+    budgetMs: 1,
+    width: 1,
+  });
+  assert.ok(guards.length > 0, "expected the live tree to hold folder guards");
+  assert.ok(deferred.length > 0, "expected a one-millisecond budget to defer some picks");
+  const kept = new Set([...parallel, ...solo].map((row) => row.test));
+  for (const guard of guards) assert.ok(kept.has(guard), `expected ${guard} to be kept`);
+  assert.ok(kept.has("tests/movement_owners_test.gd"));
+  assert.deepEqual(
+    deferred.filter((row) => row.tier === 0).map((row) => row.test),
+    [],
+  );
+});
