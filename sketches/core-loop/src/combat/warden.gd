@@ -67,7 +67,6 @@ const CENTRE_BITE := 0.5
 const HARDPOINTS := [Vector3(0.0, HALF_HEIGHT, 0.0), Vector3(RADIUS, 0.0, 0.0), Vector3(-RADIUS, 0.0, 0.0)]
 
 static var warned_variants := {}
-# Godot main-thread load() of warden_swarm.gd stalls ~20 ms; pre-request on loader thread.
 static var _drivers_requested := false
 
 var stage := 1

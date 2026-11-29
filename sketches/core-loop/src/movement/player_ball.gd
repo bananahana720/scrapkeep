@@ -211,8 +211,6 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.jumped.connect(func(air: bool):
 		_speed_bank.note_jump(air))
 
-	# Everything under the player is placed per frame in _process, which interpolation
-	# must leave alone; only the body is ticked by physics and interpolated.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rigid.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 
