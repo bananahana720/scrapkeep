@@ -432,6 +432,10 @@ func flash() -> void:
 	_flash = 1.0
 
 
+func flash_level() -> float:
+	return _flash
+
+
 func is_dead() -> bool:
 	return _dead
 

@@ -85,7 +85,7 @@ contraptions.gd	TorusMesh	Contraptions/*_geyser/MeshInstance3D	code	-	geyser mou
 contraptions.gd	TorusMesh	Contraptions/*_cannon/MeshInstance3D	code	-	cannon launch ring (contraptions.gd _build_launcher), the amber launch mark every cannon draws; the barrel is cannon.glb
 element_field.gd	CylinderMesh	ElementField/Ice/MeshInstance3D	code	-	an ice element's frozen floor disc (element_field.gd _create_surface), a timed surface effect
 warden_look.gd	*	CharacterBody3D/WardenLook/MeshInstance3D	code	-	the Warden's procedural clamp (warden_look.gd header): collar, deck and integrity band; visual audit may reclassify
-warden_look.gd	BoxMesh	Jaws/*/MeshInstance3D	code	-	the Warden's jaw plates and lips, tinted by plating state (warden_look.gd _build_jaws); visual audit may reclassify
+warden_look.gd	BoxMesh	Jaws/*/MeshInstance3D	code	-	the Warden's jaw plates and lips, tinted by plating state (warden_look.gd build_jaws); visual audit may reclassify
 warden_kit.gd	*	CharacterBody3D/WardenKit/MeshInstance3D	code	-	the Warden family kit on the clamp (warden_kit.gd header: reactor stacks, hive cells, mind arm); visual audit may reclassify
 crew_lamp_field.gd	SphereMesh	Node3D/CrewLamps	code	-	crew lamp eyes (W1-83): one multimesh of glowing spheres that brighten through the wind-up, a mark meant to be a shape
 game.gd	QuadMesh	WorldLook/NightDress/Glow	code	-	Dam Night Shift lamp glows (world_look.gd NightShift.Dress._card): a soft sodium lighting card at each floodlight mast's lamp, only on a Night Shift dam; the mast is camp_lamp_post.glb

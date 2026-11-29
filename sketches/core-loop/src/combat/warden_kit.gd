@@ -118,6 +118,18 @@ func point_offset() -> Vector3:
 	return Vector3.UP * DECK
 
 
+func seam_glow() -> float:
+	return _seam_material.emission_energy_multiplier
+
+
+func open_scale() -> Vector3:
+	return _open_node.scale
+
+
+func lens_basis() -> Basis:
+	return _lens.global_basis
+
+
 func mind_body() -> bool:
 	return family == Roster.MIND and warden != null and bool(warden.get("harpoon_anchor")) \
 			and MIND_BODY_POINTS.has(String(warden.get("mounting")))

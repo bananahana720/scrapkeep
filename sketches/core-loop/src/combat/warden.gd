@@ -189,6 +189,14 @@ func visual_rig() -> Array[Node3D]:
 	return out
 
 
+func look() -> Node3D:
+	return _look
+
+
+func kit() -> Node3D:
+	return _kit
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
