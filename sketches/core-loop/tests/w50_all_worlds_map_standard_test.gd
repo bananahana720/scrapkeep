@@ -28,6 +28,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Companion := preload("res://src/core/companion.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const PilotStoryCheck := preload("res://tests/support/pilot_story_check.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
@@ -165,7 +166,7 @@ func _check_story_progression_and_wiring() -> void:
 	for s in GameEvents.signal_names():
 		sigs.append(String(s))
 	var spks: Array = LoreRows.SPEAKERS.keys()
-	_t.eq("PilotStory.validate clean", PilotStory.validate(cids, sigs, spks), [])
+	_t.eq("PilotStory.validate clean", PilotStoryCheck.validate(cids, sigs, spks), [])
 	_t.eq("PilotStory has 40 chapters and 15 pairs", [PilotStory.CHAPTERS.size(), PilotStory.pair_ids().size()], [40, 15])
 
 	# Deduplication check: no call.patch.rogue_* duplicates in WORLD_CALLS.

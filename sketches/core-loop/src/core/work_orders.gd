@@ -441,7 +441,7 @@ static func rotate_shift_offers(profile, seed := 0, sitting := false) -> Array:
 	if profile != null:
 		var box := _camp_box(profile)
 		box["rotation"] = offers.duplicate()
-		_save_camp_box(profile, box)
+		profile.set_camp_value(CAMP_KEY, box)
 	return offers
 
 
@@ -522,7 +522,7 @@ static func pin(profile, id: String, sitting := false) -> bool:
 		next.append(shift_slot)
 	var box := _camp_box(profile)
 	box["pinned"] = next
-	_save_camp_box(profile, box)
+	profile.set_camp_value(CAMP_KEY, box)
 	return true
 
 
@@ -535,7 +535,7 @@ static func unpin(profile, id: String) -> bool:
 	current.erase(id)
 	var box := _camp_box(profile)
 	box["pinned"] = current
-	_save_camp_box(profile, box)
+	profile.set_camp_value(CAMP_KEY, box)
 	return true
 
 
@@ -699,7 +699,7 @@ static func close_run(run, profile, tracker: Dictionary = {}, bot_driven := fals
 		box["last_completed"] = completed_ids
 		var remaining: Array = active_ids(profile).filter(func(id): return not completed_ids.has(id))
 		box["pinned"] = remaining
-		_save_camp_box(profile, box)
+		profile.set_camp_value(CAMP_KEY, box)
 	var rot_seed: int = int(run.run_seed) if run != null and "run_seed" in run else int(profile.stat("habit.runs_total"))
 	rotate_shift_offers(profile, rot_seed, sitting)
 	return {"completed": completed_ids}
@@ -782,17 +782,8 @@ static func _collect_objective_signals(obj: Dictionary, out: Array[String]) -> v
 static func _camp_box(profile) -> Dictionary:
 	if profile == null:
 		return {}
-	var doc: Dictionary = profile.camp()
-	var got = doc.get(CAMP_KEY, {})
+	var got = profile.camp_value(CAMP_KEY, {})
 	return (got as Dictionary).duplicate(true) if got is Dictionary else {}
-
-
-static func _save_camp_box(profile, box: Dictionary) -> void:
-	if profile == null:
-		return
-	var doc: Dictionary = profile.camp()
-	doc[CAMP_KEY] = box
-	profile.set_camp(doc)
 
 
 static func _keys(value: Variant, out: Array) -> Array:
