@@ -24,6 +24,9 @@ class FakeWarden extends "res://src/combat/enemy.gd":
 	var _charging := false
 	var family := "reactor"
 
+	func is_charging() -> bool:
+		return _charging
+
 	func charge_fraction() -> float:
 		return 0.5
 
