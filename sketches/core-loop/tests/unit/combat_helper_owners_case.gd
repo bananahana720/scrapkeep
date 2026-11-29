@@ -3,6 +3,7 @@ extends RefCounted
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const Combat := preload("res://src/combat/combat.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -14,6 +15,18 @@ const COMBAT_REACH_LEFT: Array[String] = []
 class RadiusDummy:
 	extends Node3D
 	var radius := 1.4
+
+
+class PlatedDummy:
+	extends Node3D
+	var kind := "chaser"
+	var plating := 30.0
+
+	func plating_now() -> float:
+		return plating
+
+	func plating_for(hit: String, _part: String) -> float:
+		return 12.0 if hit == "torch" else plating
 
 
 func _combat_decl_owners(t, pattern: String) -> Array:
@@ -96,3 +109,28 @@ func run(t) -> void:
 
 	t.eq("OrbitalSatellites.part_synergy_info returns empty for unknown part",
 		OrbitalSatellites.part_synergy_info("__no_such_part__"), {})
+
+	_plating_after_shred(t)
+
+
+func _plating_after_shred(t) -> void:
+	var combat = Combat.new()
+	var plated := PlatedDummy.new()
+	var bare := Node3D.new()
+	var warden := PlatedDummy.new()
+	warden.kind = "warden"
+	var stripped := PlatedDummy.new()
+	stripped.plating = 0.0
+	combat.add_shred(plated, 100.0)
+	t.near("plating after shred takes the landed shred off the plating the hit meets",
+		combat.plating_after_shred(plated, "ram", ""), 28.3)
+	t.near("plating after shred reads the plating for the hit's kind", combat.plating_after_shred(plated, "torch", ""), 10.3)
+	combat.shred_full_plating(plated)
+	t.near("a full-plating shred strips all the plating the enemy shows", combat.shred_of(plated), 30.0)
+	t.near("plating after a full shred floors at zero", combat.plating_after_shred(plated, "ram", ""), 0.0)
+	t.near("an enemy without plating_for meets no plating", combat.plating_after_shred(bare, "ram", ""), 0.0)
+	combat.shred_full_plating(warden)
+	combat.shred_full_plating(stripped)
+	t.eq("a full-plating shred skips a Warden and a bare plate", [combat.shred_of(warden), combat.shred_of(stripped)], [0.0, 0.0])
+	for node in [plated, bare, warden, stripped, combat]:
+		node.free()

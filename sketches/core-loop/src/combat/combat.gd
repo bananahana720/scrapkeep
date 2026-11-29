@@ -1190,8 +1190,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
 			"guarded": true}
-	var reported: float = enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0
-	var plating := maxf(0.0, reported - shred_of(enemy))
+	var plating := plating_after_shred(enemy, kind, part)
 	var full := punch >= plating
 	var mult: float = enemy.hit_mult(kind, part) if full and enemy.has_method("hit_mult") else 1.0
 	var dealt := punch * mult if full else punch * chip
@@ -1291,6 +1290,11 @@ func shred_of(enemy: Node3D) -> float:
 	if not is_instance_valid(enemy):
 		return 0.0
 	return float(_shred.get(enemy.get_instance_id(), {}).get("amount", 0.0))
+
+
+func plating_after_shred(enemy: Node3D, kind: String, part: String) -> float:
+	var reported: float = enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0
+	return maxf(0.0, reported - shred_of(enemy))
 
 
 func wipe_shred(enemy: Node3D) -> void:
@@ -1516,6 +1520,11 @@ func add_shred(enemy: Node3D, punch: float) -> void:
 	entry["idle"] = 0.0
 	_shred[id] = entry
 	_show_shred(enemy, entry["amount"])
+
+
+func shred_full_plating(enemy: Node3D) -> void:
+	if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
+		add_shred(enemy, float(enemy.plating_now()) / maxf(SHRED_PER_PUNCH, 0.01))
 
 
 func _decay_shred(delta: float) -> void:

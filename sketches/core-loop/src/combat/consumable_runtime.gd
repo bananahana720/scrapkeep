@@ -197,9 +197,8 @@ func _fire_cap_charge(at: Vector3) -> Dictionary:
 			elif enemy.has_method("take_damage"):
 				combat.strike(enemy, "blast", dmg, enemy.family_point() if enemy.has_method("family_point") else "", "consumable")
 			stripped += 1
-		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0 and kind != "warden":
-			combat.add_shred(enemy, float(enemy.plating_now()) / maxf(combat.SHRED_PER_PUNCH, 0.01))
 		if kind != "warden":
+			combat.shred_full_plating(enemy)
 			combat.deal_hit(enemy, "blast", dmg, enemy.global_position - at, 12.0, "", "consumable")
 		hits += 1
 	combat.effects.shockwave(at, radius, row.get("color", Palette.AMBER))
@@ -387,8 +386,7 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 		enemy.global_position = slot_pos
 		if enemy is CharacterBody3D:
 			(enemy as CharacterBody3D).velocity = Vector3.ZERO
-		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
-			combat.add_shred(enemy, float(enemy.plating_now()) / maxf(combat.SHRED_PER_PUNCH, 0.01))
+		combat.shred_full_plating(enemy)
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	post_consumable_buff("consumable_foreman_memo", String(row["icon"]), Palette.SAND, _memo_left)
 	return {"duration_s": dur, "frozen": targets.size(), "cost": paid_cost}
