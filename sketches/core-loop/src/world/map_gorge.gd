@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 const Features := preload("res://src/world/features.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 const LocalMesh := preload("res://src/world/local_mesh.gd")
 
 
@@ -50,12 +51,6 @@ const SKYLIGHT_DEPTH := 6.0
 const BRIDGES := [Vector2(30.0, 38.0), Vector2(46.0, 54.0)]
 
 const IMPACT := Vector2(112.0, 0.0)
-const CRATER_FLOOR := 3.0
-const CRATER_RIM := 16.0
-const CRATER_OUT := 22.0
-const CRATER_HEIGHT := 5.5
-const RUBBLE_RADIUS := 7.0
-const RUBBLE_HEIGHT := 11.0
 const VAULT := Vector2(120.0, -76.0)
 const PLINTH := {"top": 6.0, "foot": 20.0, "height": 3.0}
 const PUMP_HOUSE := Vector2(118.0, 58.0)
@@ -100,11 +95,11 @@ func _init() -> void:
 	_specs()
 	terrain_sites = {
 		"cave_in": {"lead": 3.0, "first": Vector2(30.0, 45.0),
-			"footprint": [{"centre": _tunnel_mid("w1"), "radius": RUBBLE_RADIUS}],
-			"ride": {"centre": _tunnel_mid("w2"), "radius": RUBBLE_RADIUS + 1.0, "inner": 0.0}},
+			"footprint": [{"centre": _tunnel_mid("w1"), "radius": GroundProfiles.RUBBLE_RADIUS}],
+			"ride": {"centre": _tunnel_mid("w2"), "radius": GroundProfiles.RUBBLE_RADIUS + 1.0, "inner": 0.0}},
 		"impact": {"lead": 4.0, "first": Vector2(55.0, 75.0),
-			"footprint": [{"centre": IMPACT, "radius": CRATER_OUT}],
-			"ride": {"centre": IMPACT, "radius": CRATER_RIM, "inner": CRATER_FLOOR + 1.0}},
+			"footprint": [{"centre": IMPACT, "radius": GroundProfiles.CRATER_OUT}],
+			"ride": {"centre": IMPACT, "radius": GroundProfiles.CRATER_RIM, "inner": GroundProfiles.CRATER_FLOOR + 1.0}},
 	}
 
 
@@ -261,29 +256,17 @@ func overlay_height(id: String, x: float, z: float, ground: float) -> float:
 			return _mound(x, z, _tunnel_mid("w1"), ground)
 		"impact_after":
 			var r := Vector2(x, z).distance_to(IMPACT)
-			if r > CRATER_OUT:
+			if r > GroundProfiles.CRATER_OUT:
 				return -INF
-			return ground + crater_profile(r)
+			return ground + GroundProfiles.crater_profile(r)
 	return -INF
 
 
 static func _mound(x: float, z: float, centre: Vector2, ground: float) -> float:
 	var r := Vector2(x, z).distance_to(centre)
-	if r > RUBBLE_RADIUS:
+	if r > GroundProfiles.RUBBLE_RADIUS:
 		return -INF
-	return ground + rubble_profile(r)
-
-
-static func rubble_profile(r: float) -> float:
-	return RUBBLE_HEIGHT * (1.0 - pow(clampf(r / RUBBLE_RADIUS, 0.0, 1.0), 2.0))
-
-
-static func crater_profile(r: float) -> float:
-	if r <= CRATER_FLOOR:
-		return 0.0
-	if r <= CRATER_RIM:
-		return CRATER_HEIGHT * pow((r - CRATER_FLOOR) / (CRATER_RIM - CRATER_FLOOR), 2.0)
-	return CRATER_HEIGHT * (1.0 - smoothstep(CRATER_RIM, CRATER_OUT, r))
+	return ground + GroundProfiles.rubble_profile(r)
 
 
 static func dish_profile(r: float, angle: float) -> float:
@@ -517,15 +500,15 @@ func _reactor_vent(parent: Node3D, ground: Callable, enamel: Material, light: Ma
 func _swaps(parent: Node3D, ground: Callable) -> void:
 	var base := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
 	var rubble_tint := Palette.SANDSTONE.lerp(Palette.RUST, 0.35)
-	var mound := func(r: float, _a: float) -> float: return rubble_profile(r)
+	var mound := func(r: float, _a: float) -> float: return GroundProfiles.rubble_profile(r)
 	var w1 := _tunnel_mid("w1")
 	var w2 := _tunnel_mid("w2")
-	var seal := LocalMesh.polar(parent, "CaveInSeal", Vector3(w1.x, 0.0, w1.y), 0.4, RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
-	var plug := LocalMesh.polar(parent, "CaveInPlug", Vector3(w2.x, 0.0, w2.y), 0.4, RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
-	var crater_fn := func(r: float, _a: float) -> float: return crater_profile(r)
-	var crater := LocalMesh.polar(parent, "ImpactCrater", Vector3(IMPACT.x, 0.0, IMPACT.y), 0.4, CRATER_OUT, 14, 48, crater_fn, base,
+	var seal := LocalMesh.polar(parent, "CaveInSeal", Vector3(w1.x, 0.0, w1.y), 0.4, GroundProfiles.RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
+	var plug := LocalMesh.polar(parent, "CaveInPlug", Vector3(w2.x, 0.0, w2.y), 0.4, GroundProfiles.RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
+	var crater_fn := func(r: float, _a: float) -> float: return GroundProfiles.crater_profile(r)
+	var crater := LocalMesh.polar(parent, "ImpactCrater", Vector3(IMPACT.x, 0.0, IMPACT.y), 0.4, GroundProfiles.CRATER_OUT, 14, 48, crater_fn, base,
 		Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.25))
-	var chunk_at: Vector3 = ground.call(IMPACT.x - 3.0, IMPACT.y - CRATER_OUT - 3.0, 0.0)
+	var chunk_at: Vector3 = ground.call(IMPACT.x - 3.0, IMPACT.y - GroundProfiles.CRATER_OUT - 3.0, 0.0)
 	var chunk := box(parent, Vector3(5.0, 4.0, 4.0), chunk_at + Vector3.UP * 1.2, PaletteMaterials.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.2)), 0.5)
 	chunk.name = "ImpactChunk"
 	var seam := MeshInstance3D.new()
@@ -546,19 +529,16 @@ func _swaps(parent: Node3D, ground: Callable) -> void:
 		apply_swap(id, false)
 
 
-const SWAP_PARK := 400.0
-
-
 func apply_swap(id: String, changed: bool) -> void:
 	if not swaps.has(id):
 		return
 	for node in swaps[id]["after"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home if changed else home + Vector3.DOWN * SWAP_PARK
+		node.position = home if changed else home + Vector3.DOWN * GroundProfiles.SWAP_PARK
 		node.visible = changed
 	for node in swaps[id]["before"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home + Vector3.DOWN * SWAP_PARK if changed else home
+		node.position = home + Vector3.DOWN * GroundProfiles.SWAP_PARK if changed else home
 		node.visible = not changed
 
 
