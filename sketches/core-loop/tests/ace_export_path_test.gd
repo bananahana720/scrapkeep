@@ -29,8 +29,8 @@ func _remove(dir: String) -> void:
 func _initialize() -> void:
 	var t := T.new("ace_export_path_test")
 	var tmp := OS.get_temp_dir().path_join("ace_export_path_%d" % OS.get_process_id())
-	var res_path := "res://assets/music_ace/" + REL
-	var absent := "res://assets/music_ace/no_such_theme/manifest.json"
+	var res_path := MusicRows.ACE_ROOT + REL
+	var absent := MusicRows.ACE_ROOT + "no_such_theme/manifest.json"
 
 	# Neither: an empty executable folder and a manifest that is not in the source tree.
 	DirAccess.make_dir_recursive_absolute(tmp)
@@ -39,7 +39,7 @@ func _initialize() -> void:
 	t.check("neither is not ready", not none.ready() and not none.missing.is_empty(), "ready=%s missing=%s" % [none.ready(), none.missing])
 
 	# Sidecar: only the folder beside the executable holds it.
-	var sidecar_manifest := tmp.path_join("music_ace").path_join(absent.trim_prefix("res://assets/music_ace/"))
+	var sidecar_manifest := tmp.path_join("music_ace").path_join(absent.trim_prefix(MusicRows.ACE_ROOT))
 	_write(sidecar_manifest)
 	t.eq("sidecar found", MusicRows.resolve_manifest(absent, tmp), sidecar_manifest)
 

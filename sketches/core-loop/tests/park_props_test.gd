@@ -1066,7 +1066,6 @@ func _check_telegraph(kit: Dictionary, c, world: Dictionary) -> void:
 	_t.check("planted: a bench 5 m from that centre fails telegraph", _rules(at5, circle).has("telegraph"), str(_rules(at5, circle)))
 	var boxed := _event_context(world, big, {"id": "planted_box", "kind": "flood_fill", "family": "natural", "site": "big_site", "hold_clear_m": 0.0, "effect": {"footprint_m": [20.0, 20.0]}})
 	_t.check("planted: a footprint_m 20 box event keeps 5 m out but not 30 m", boxed.events.size() == 1 and _rules(at5, boxed).has("telegraph") and not _rules(at30, boxed).has("telegraph"), str(boxed.events))
-	# A lightning event with a ground effect (effect.swap) also holds the director's box (event_director.gd _park_ground, _park_clear).
 	var spire := {"id": "spire_site", "element": "ground", "stamp": "", "recipe": "", "home": "", "ride_fact": "", "at": [at.x, at.y], "yaw_deg": 0, "size": [50.0, 2.0, 50.0]}
 	var at45 := _planted(kit, "fix_bench", at + Vector2(45, 0), ground)
 	var swap_row := {"id": "planted_spire", "kind": "lightning", "family": "natural", "site": "spire_site", "hold_clear_m": 30.0, "effect": {"strike_m": 10.0, "swap": "spire_top_ramp"}}

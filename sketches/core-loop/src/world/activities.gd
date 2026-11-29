@@ -9,7 +9,6 @@ const RelayStake := preload("res://src/world/relay_stake.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
@@ -1586,7 +1585,7 @@ func _cue(s: Site, phase: String) -> void:
 			presentation.audio.activity_cue(s.id, phase)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
+	s.phase_view = ActivityView.shape_glyph(String(row.shape), row.color)
 	s.add_child(s.phase_view)
 	s.phase_view.position = Vector3.UP * 2.0
 	if s.view.word != null:
@@ -2312,8 +2311,8 @@ func pay_table(s: Site) -> Dictionary:
 func stand_odds(s: Site) -> Dictionary:
 	var table := pay_table(s)
 	var odds: Array = ItemGen.odds(table["rarities"]) if table["named"] != "" \
-			else OddsReadout.odds_for(table["rarities"], ctx.run.class_id())
-	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": OddsReadout.text(odds)}
+			else Parts.odds_for(table["rarities"], ctx.run.class_id())
+	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": ItemGen.odds_text(odds)}
 	if s.rule.has("bundle"):
 		var picks: Array = s.reward_parts
 		var rung := 0
