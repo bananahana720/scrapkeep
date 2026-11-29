@@ -60,23 +60,6 @@ const COMPANION_DOCS: Array[String] = [
 const MARKS: Array[String] = [
 	"world/world.gd class_rewarded",
 ]
-const PAY_HULL: Array[String] = [
-	"build/consumables.gd hp",
-	"build/consumables.gd since_damage",
-	"combat/consumable_runtime.gd hp",
-	"combat/consumable_runtime.gd since_damage",
-	"world/stake_devices.gd hp",
-	"world/stake_devices.gd since_damage",
-	"world/trade_pockets.gd hp",
-	"world/trade_pockets.gd since_damage",
-]
-const SPEND_CORES: Array[String] = [
-	"build/consumables.gd bonus_cores",
-	"world/stake_devices.gd bonus_cores",
-]
-const REFILL: Array[String] = [
-	"game.gd hp",
-]
 const ADD_COMPANION_PIECE: Array[String] = [
 	"world/activities.gd companion",
 ]
@@ -143,7 +126,7 @@ func run(t) -> void:
 	found.assign(rows.keys())
 	found.sort()
 	var allowed: Array[String] = []
-	for group in [HAND_INS, BAGS, AHEAD_PLAN, LIFECYCLE, COMPANION_DOCS, MARKS, PAY_HULL, SPEND_CORES, REFILL, ADD_COMPANION_PIECE, RECORD_KILL, ADOPT_RELIC_PARTS, MARK_PICK_OPENED, ADD_BREW]:
+	for group in [HAND_INS, BAGS, AHEAD_PLAN, LIFECYCLE, COMPANION_DOCS, MARKS, ADD_COMPANION_PIECE, RECORD_KILL, ADOPT_RELIC_PARTS, MARK_PICK_OPENED, ADD_BREW]:
 		allowed.append_array(group)
 	allowed.sort()
 	t.eq("only the listed src files write RunState fields from outside its owner", found, allowed)

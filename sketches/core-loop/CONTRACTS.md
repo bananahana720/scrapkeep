@@ -103,9 +103,11 @@ Every number there is a starting value; tuning edits `park_defs.gd` / `alpha_def
 | `lose_scrap(amount, at, cause) -> int` | lowers mass by `amount` (not below 0) and the wallet by what it holds; returns the mass taken | `scrap_lost(taken, at, wallet_total, cause)`, then `heft_class_dropped` if the class fell |
 | `add_part(part_id, source)` | appends to `parts` | `part_gained(part_id, source)`, then `heft_class_changed` if the class rose |
 | `add_core(source, at)` | adds a stage-scoped bonus core | `core_gained(source, at, count)` |
+| `spend_cores(count) -> bool` | spends bonus cores if enough are held; short of the count, or a negative count, spends nothing | nothing |
 | `set_max_hp(value)` | new ceiling; a raise heals by the gain | nothing |
 | `heal(amount)` | heals up to the ceiling | nothing |
 | `damage(amount, source)` | lowers HP | `player_hit(amount, source)`, then `player_died` at 0 |
+| `pay_hull(amount, floor_hp)` | pays a price in HP: sets HP to `floor_hp` or HP less `amount`, whichever is higher, and restarts the regen delay; no armour, hook, death save or escape window runs | nothing |
 | `record_kill(kind, at, scrap_value)` | counts a kill; asserts that `run.specials` was handed in (`combat.setup` sets it from `Roster.SPECIALS`) | `enemy_killed(kind, at, scrap_value)`, then `special_broken(kind)` for a kind in `run.specials` |
 | `record_milestone(event_id)` | counts an event won | `milestone_won(event_id)` |
 

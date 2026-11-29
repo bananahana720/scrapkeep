@@ -576,7 +576,7 @@ func _apply_player_run_options(class_id: String) -> void:
 		run.extra["overrides"] = overrides
 		if run.override_on("hull_half"):
 			run.set_max_hp(run.base_max_hp())
-			run.hp = run.max_hp
+			run.heal(run.max_hp)
 	var equipped: Dictionary = MetaOptions.equipped_alt_loadouts(ctx.profile, class_id, bot_driven, sitting)
 	if not equipped.is_empty():
 		for slot in equipped:

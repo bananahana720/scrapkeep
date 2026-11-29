@@ -464,10 +464,10 @@ func end_ride() -> void:
 	carried_core = 0
 
 
-func lose_core() -> bool:
-	if bonus_cores <= 0:
+func spend_cores(count: int) -> bool:
+	if count < 0 or bonus_cores < count:
 		return false
-	bonus_cores -= 1
+	bonus_cores -= count
 	return true
 
 
@@ -694,6 +694,11 @@ func set_max_hp(value: float) -> void:
 func heal(amount: float) -> void:
 	if alive():
 		hp = minf(max_hp, hp + amount)
+
+
+func pay_hull(amount: float, floor_hp: float) -> void:
+	hp = maxf(floor_hp, hp - amount)
+	since_damage = 0.0
 
 
 func damage(amount: float, source: String) -> void:

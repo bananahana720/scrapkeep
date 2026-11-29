@@ -190,15 +190,15 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 	var cost: int = o["cost"]
 	match String(o["cost_kind"]):
 		"hp":
-			run.hp -= float(cost)
-			run.since_damage = 0.0
+			run.pay_hull(float(cost), float(o["floor"]))
 			if o.get("marks", false):
 				HullMark.stake(run, float(cost))
 		"cogs":
 			if not run.spend_cogs(cost):
 				return {"ok": false, "charged": 0}
 		"cores":
-			run.bonus_cores -= cost
+			if not run.spend_cores(cost):
+				return {"ok": false, "charged": 0}
 	match String(o["win_kind"]):
 		"part":
 			run.add_part(String(o["win"]), String(o["kind"]))
