@@ -65,7 +65,7 @@ func _physics_process(_delta: float) -> bool:
 				_report("truth merges", truth.has("lens") and truth.has("slots") and truth.has("pos"), "keys %s" % [truth.keys()])
 				_game.camera.set_process(false)
 				# A still ball, or the lens aims at where it was a tick ago.
-				_game.player._rigid.freeze = true
+				_game.player.body().freeze = true
 				_phase = "away"
 				_wait = 0
 		"away":
@@ -78,7 +78,7 @@ func _physics_process(_delta: float) -> bool:
 				var row_away: Dictionary = _film.view_truth()
 				_report("ball off screen", row_away["ball_on_screen"] == false, "lens turned away from the ball: %s" % row_away["ball_on_screen"])
 				rig.set_process(true)
-				_game.player._rigid.freeze = false
+				_game.player.body().freeze = false
 				_phase = "wall"
 				_wait = 0
 		"wall":

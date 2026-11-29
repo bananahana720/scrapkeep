@@ -126,7 +126,7 @@ func _stage() -> void:
 	var xz: Vector2 = ball_arg if ball_arg != null else play.ball_xz
 	play_ball = game.ctx.terrain.drop_point(xz.x, xz.y, play.clearance)
 	game.player.reset_to(play_ball)
-	game.player._visual_root.global_position = play_ball
+	game.player.place_drawn(play_ball)
 	for spot in play.enemies_xz:
 		game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(spot.x, spot.y, 1.2))
 	game.flow.warden._look._badge.visible = false

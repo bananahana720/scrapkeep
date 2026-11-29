@@ -276,7 +276,7 @@ func _static_checks() -> void:
 func _start_steer(mass: float) -> void:
 	_arm(true, true, mass)
 	var p = _game.player
-	p._rigid.teleport(Vector3(0.0, 400.0, 0.0), Vector3.ZERO)
+	p.body().teleport(Vector3(0.0, 400.0, 0.0), Vector3.ZERO)
 	p.source.hold = {"move": Vector2(1.0, 1.0)}
 	_steer_ticks = 0
 

@@ -108,8 +108,8 @@ func _finish(camera) -> void:
 	camera._shake = 0.0
 
 	# Hit-stop belongs to the strike. A roll, the ball's motion and a dodge send none.
-	_game.player._rigid.set_velocity_now(Vector3(0.0, 0.0, -18.0))
-	var velocity_before: Vector3 = _game.player._rigid.linear_velocity
+	_game.player.body().set_velocity_now(Vector3(0.0, 0.0, -18.0))
+	var velocity_before: Vector3 = _game.player.body().linear_velocity
 	var calls_before := _sink_calls.size()
 	var freezes := 0
 	var rolled := 0
@@ -142,7 +142,7 @@ func _finish(camera) -> void:
 	_juice.request_hit_stop(0.04, "enemy_struck")
 	_check("listed fact stops", _juice.hit_stops.entries.slice(rare_seen).filter(func(e: Array): return e[1] > 0.0).size() == 1,
 		"a listed strike fact sent straight to the budget sends one stop (the control for the closed list)")
-	var velocity_after: Vector3 = _game.player._rigid.linear_velocity
+	var velocity_after: Vector3 = _game.player.body().linear_velocity
 	_check("movement not frozen", Vector2(velocity_after.x - velocity_before.x, velocity_after.z - velocity_before.z).length() < 0.5 and Engine.time_scale == 1.0,
 		"planar velocity %s before, %s after; Engine.time_scale %.2f" % [velocity_before, velocity_after, Engine.time_scale])
 	# Positive control: the attacker's own strike, rolling, still stops.
