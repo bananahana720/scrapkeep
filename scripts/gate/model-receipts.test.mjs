@@ -424,6 +424,7 @@ test("the destructibles row's pin and plants match captured TLC output, and its 
     "core/run_state.gd",
     "build/build.gd",
     "build/scrap_field.gd",
+    "combat/consumable_runtime.gd",
   ])
     assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
 });
@@ -553,6 +554,8 @@ test("the deferred effects row holds on the code and every plant breaks its rule
       "combat/combat.gd",
       "combat/bolts.gd",
       "combat/effects.gd",
+      "combat/cannon_kit.gd",
+      "combat/grapple_mutations.gd",
       "core/flow.gd",
       "build/shot_bits.gd",
     ],
@@ -627,8 +630,11 @@ test("the weapon cadence row covers all six pilots, pins 12,415 states, and wire
   assert.ok(wc.gaps.every((g) => !/phase E2 modes/.test(g)));
   const covered = coveredFiles(readFileSync(new URL(wc.coverage, SKILL), "utf8"));
   assert.deepEqual(covered, [
+    "sketches/core-loop/src/combat/cannon_kit.gd",
     "sketches/core-loop/src/combat/combat.gd",
+    "sketches/core-loop/src/combat/tally_kit.gd",
     "sketches/core-loop/src/combat/weapon_driver.gd",
+    "sketches/core-loop/src/core/flow.gd",
   ]);
 });
 
