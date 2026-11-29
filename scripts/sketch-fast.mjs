@@ -102,6 +102,7 @@ export const ALWAYS = [
   "tests/identity_value_lint_test.gd",
   "tests/asset_registry_test.gd",
   "tests/test_tool_owners_test.gd",
+  "tests/every_script_compiles_test.gd",
 ];
 export const PATH_RULES = [
   {
