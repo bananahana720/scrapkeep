@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
