@@ -78,7 +78,7 @@ UNITS = {
     ),
     "G29": dict(
         branch="entropy/g29-tier-zero-timing-rows",
-        findings="The row `LEAD-221` of " + POOL + ".",
+        findings="The row `LEAD-225` of " + POOL + ".",
         body=(
             COMMON + "\n\n" + scope("G29") + "\n\n"
             "**Why.** `plan` in `scripts/sketch-fast.mjs` always keeps a tier-0 pick but charges its cost to the budget, and a test with no timing row is priced at 180 seconds. Since unit G25 moved folder guards and source-reading namers to tier 0, a tier-0 test with no row can use up CI's 120-second budget alone, so every tier-1 pick is deferred with only a log line to say so. The coordinator already folded six of the scope's eight missing rows while landing G25, so two remain.\n\n"
