@@ -425,6 +425,27 @@ test("judgedKind names the kind the judge reads and skips addons and other kinds
   assert.throws(() => judgedKind(undefined), /non-empty string/);
 });
 
+test("every comment left in the scripts is one the judge keeps", () => {
+  const files = git(["ls-files", "-z", "scripts"])
+    .split("\0")
+    .filter((file) => file.endsWith(".mjs"));
+  assert.ok(files.length > 100, `${files.length} tracked .mjs files under scripts/`);
+  const lost = [];
+  let kept = 0;
+  for (const file of files) {
+    const { comments, refused } = readComments(
+      readFileSync(path.join(REPO_ROOT, file), "utf8"),
+      ".mjs",
+    );
+    if (refused) lost.push(`${file}: refused (${refused})`);
+    for (const comment of comments)
+      if (comment.class === "other") lost.push(`${file}:${comment.line}: ${comment.text}`);
+      else kept += 1;
+  }
+  assert.ok(kept > 0, "no kept comment found under scripts/");
+  assert.deepEqual(lost, []);
+});
+
 test("the judge reads its own regex-heavy source and finds no comment in it", () => {
   const source = readFileSync(path.join(REPO_ROOT, "scripts/lib/comment-lines.mjs"), "utf8");
   assert.deepEqual(readComments(source, ".mjs"), { comments: [], refused: null });

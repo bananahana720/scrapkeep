@@ -538,7 +538,7 @@ class DistrictGrade extends Node3D:
 		return look
 
 
-# Light3D freed with a stage crashes Godot 4.7.2 Forward+ on the next boss entry.
+# quirk: Light3D freed with a stage crashes Godot 4.7.2 Forward+ on the next boss entry.
 class NightShift extends Node3D:
 	const DRESS := "NightDress"
 	const LIGHTS := "NightLights"
