@@ -1,7 +1,5 @@
 extends SceneTree
 
-# a second switch, vertex_color_is_srgb. The PC's renderer (Forward+) reads a vertex colour as
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")

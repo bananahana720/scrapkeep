@@ -125,8 +125,8 @@ func finish(code: int) -> void:
 	_close.call_deferred(code)
 
 
-# Godot's SceneTree::process() emits process_frame and flushes deferred calls before sending
-# NOTIFICATION_PROCESS to child nodes and before process_tweens() removes killed tweens. A
+# quirk: Godot's SceneTree::process() emits process_frame and flushes deferred calls before sending
+# NOTIFICATION_PROCESS to child nodes and before process_tweens() removes killed tweens.
 func _close(code: int) -> void:
 	_reset()
 	print("BATCH END %s exit=%d ms=%d" % [current, code, Time.get_ticks_msec() - started])

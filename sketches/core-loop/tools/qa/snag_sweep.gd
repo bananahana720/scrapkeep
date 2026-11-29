@@ -1,7 +1,5 @@
 extends SceneTree
 
-# than 20% of the lanes were skipped. Under --headless MultiMesh instances are not drawn into the
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")

@@ -1,7 +1,5 @@
 extends SceneTree
 
-# It needs a real renderer: dressing multimeshes are filled with RenderingServer.multimesh_set_buffer, and the headless
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
