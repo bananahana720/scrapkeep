@@ -5,6 +5,7 @@ const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Slots := preload("res://src/presentation/material_slots.gd")
+const RECORDED_ON := "macOS arm64"
 
 const PINS := {
 	"ball_material": ["6e775fa79e147dd8", "e1407fd99135c510"],
@@ -79,14 +80,15 @@ func _initialize() -> void:
 	var want := PINS.keys()
 	want.sort()
 	t.eq("the cases built equal exactly the pinned list", names, want)
-	var mac := OS.get_name() == "macOS"
-	if not mac:
-		t.skip("pixel digests", "pinned on macOS only")
+	var platform := "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
+	var exact := platform == RECORDED_ON
+	if not exact:
+		t.skip("pixel digests", "pinned on %s and this is %s" % [RECORDED_ON, platform])
 	for name in names:
 		var digest: Array = got[name]
 		var pin: Array = PINS.get(name, ["", ""])
 		t.check("%s shape" % name, digest[0] == pin[0], "got %s, want %s" % [digest[0], pin[0]])
-		if mac:
+		if exact:
 			t.check("%s pixels" % name, digest[1] == pin[1], "got %s, want %s" % [digest[1], pin[1]])
 	quit(t.verdict())
 
