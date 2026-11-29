@@ -109,9 +109,9 @@ func _counted_in_source() -> void:
 	_t.eq("the kill burst ceiling is Vfx.burst_ceiling()", Budget.ceiling("kill_bursts"), Vfx.burst_ceiling())
 	var hd := SourceScan.text(_t, "res://src/presentation/highdraft_fx.gd")
 	_t.eq("the thermal ceiling is highdraft_fx's THERMAL_VIEWS", Budget.ceiling("thermal_column"), HighdraftFx.THERMAL_VIEWS)
-	_t.eq("both thermal loops walk THERMAL_VIEWS", SourceScan.search(_t, hd, "(?m)^\\s*for kind in THERMAL_VIEWS:$").size(), 2)
+	var loops := SourceScan.search(_t, hd, "(?m)^\\s*for kind in THERMAL_VIEWS:$").size()
+	_t.check("a thermal builds THERMAL_VIEWS multimeshes", loops == 2 and hd.contains("MultiMeshInstance3D.new()"), "%d loops walk THERMAL_VIEWS" % loops)
 	_t.eq("no thermal loop walks a bare count", SourceScan.search(_t, hd, "(?m)^\\s*for kind in \\d+:$").size(), 0)
-	_t.check("a thermal builds its views as multimeshes", hd.contains("MultiMeshInstance3D.new()"), "highdraft_fx.gd _thermal")
 	var scenery := SourceScan.text(_t, "res://src/presentation/spillway_scenery.gd")
 	var builds := 0
 	var most := 0
