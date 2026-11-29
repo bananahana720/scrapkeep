@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Audio := preload("res://src/presentation/audio.gd")
+const SpecialAudio := preload("res://src/presentation/special_audio.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -98,6 +100,17 @@ var _t := T.new("audio_cue_clip_pin_test")
 func _process(_delta: float) -> bool:
 	_t.eq("audio asks for the same cue at each special's spawn, tell, drop and break", _special_cues(), SPECIAL_CUES)
 	_t.eq("voice_clip_for returns the same clip for every manifest shape", _clips(), CLIPS)
+	var audio_names: Array = (Audio as GDScript).get_script_method_list().map(func(m): return m["name"])
+	audio_names.append_array((Audio as GDScript).get_script_property_list().map(func(p): return p["name"]))
+	_t.eq("audio.gd keeps its voice calls and reads no manifest of its own",
+		["voice_mode", "voice_clip_for", "set_voice_mode", "_voice_clips", "_load_voice_manifest", "_ingest_voice_entries",
+			"_ingest_voice_manifest", "_register_voice_clip", "_resolve_voice_file"].filter(func(n): return n in audio_names),
+		["voice_mode", "voice_clip_for", "set_voice_mode"])
+	var special_names: Array = (SpecialAudio as GDScript).get_script_method_list().map(func(m): return m["name"])
+	_t.eq("SpecialAudio keeps its players and forwards no cue",
+		["heard", "presence_player", "cue", "rammed", "is_special"].filter(func(n): return n in special_names), ["heard", "presence_player"])
+	_t.eq("SfxBank keeps its files and no list of specials",
+		["FILE_SOUNDS", "SPECIALS"].filter(func(n): return (SfxBank as GDScript).get_script_constant_map().has(n)), ["FILE_SOUNDS"])
 	quit(_t.verdict())
 	return true
 

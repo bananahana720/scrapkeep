@@ -4968,7 +4968,6 @@ var _visited_sites_seen := {}
 var _cable_flips := 0
 var voice_mode := VOICE_SYNTH
 var voice_dir := ""
-var _voice_clips := {}
 var _voice_manifest_loaded := false
 
 
@@ -5161,13 +5160,11 @@ func _configure_voice_from_args() -> void:
 func set_voice_mode(mode: String, dir := "") -> void:
 	voice_mode = VOICE_TTS if mode.strip_edges().to_lower() == VOICE_TTS else VOICE_SYNTH
 	voice_dir = dir.strip_edges()
-	_voice_clips.clear()
 	_voice_manifest_loaded = false
 	if voice_mode != VOICE_TTS:
 		VoiceSynth.set_voice_sidecar(false, {})
 		return
-	_load_voice_manifest()
-	VoiceSynth.set_voice_sidecar(true, _voice_clips)
+	_voice_manifest_loaded = VoiceSynth.load_voice_sidecar(_voice_candidate_dirs())
 
 
 func voice_manifest_loaded() -> bool:
@@ -5193,99 +5190,3 @@ func _voice_candidate_dirs() -> Array[String]:
 		else:
 			out.append(repo_abs.path_join(sub))
 	return out
-
-
-func _load_voice_manifest() -> void:
-	for base_dir in _voice_candidate_dirs():
-		if base_dir == "":
-			continue
-		var manifest_path := ""
-		var clip_root := base_dir
-		if base_dir.ends_with(".json") and FileAccess.file_exists(base_dir):
-			manifest_path = base_dir
-			clip_root = base_dir.get_base_dir()
-		elif FileAccess.file_exists(base_dir.path_join("manifest.json")):
-			manifest_path = base_dir.path_join("manifest.json")
-			clip_root = base_dir
-		elif FileAccess.file_exists(base_dir.path_join("voice").path_join("manifest.json")):
-			manifest_path = base_dir.path_join("voice").path_join("manifest.json")
-			clip_root = base_dir
-		elif FileAccess.file_exists(base_dir.get_base_dir().path_join("manifest.json")):
-			manifest_path = base_dir.get_base_dir().path_join("manifest.json")
-			clip_root = base_dir.get_base_dir()
-		if manifest_path == "":
-			continue
-		var raw := FileAccess.get_file_as_string(manifest_path)
-		if raw.strip_edges() == "":
-			continue
-		var parsed = JSON.parse_string(raw)
-		if parsed is Array:
-			_ingest_voice_entries(parsed, clip_root, base_dir)
-			_voice_manifest_loaded = true
-			return
-		if parsed is Dictionary:
-			_ingest_voice_manifest(parsed, clip_root, base_dir)
-			_voice_manifest_loaded = true
-			return
-
-
-func _ingest_voice_entries(items: Array, clip_root: String, base_dir: String) -> void:
-	for entry in items:
-		if not entry is Dictionary:
-			continue
-		if bool(entry.get("audition_only", false)):
-			continue
-		var speaker := String(entry.get("speaker", entry.get("caller", ""))).strip_edges().to_lower()
-		var text := String(entry.get("text", entry.get("line", "")))
-		var file := String(entry.get("file", entry.get("path", entry.get("wav", ""))))
-		_register_voice_clip(speaker, text, file, clip_root, base_dir)
-
-
-func _ingest_voice_manifest(data: Dictionary, clip_root: String, base_dir: String) -> void:
-	for list_key in ["clips", "entries", "lines"]:
-		var items = data.get(list_key)
-		if items is Array:
-			_ingest_voice_entries(items, clip_root, base_dir)
-		elif items is Dictionary:
-			for k in items:
-				var key_s := String(k)
-				var val = items[k]
-				if val is String and key_s.begins_with(VoiceSynth.SAY):
-					var parts := VoiceSynth.parse_said(key_s)
-					_register_voice_clip(String(parts[0]).to_lower(), String(parts[1]), val, clip_root, base_dir)
-				elif val is Dictionary:
-					for line_text in val:
-						_register_voice_clip(key_s.to_lower(), String(line_text), String(val[line_text]), clip_root, base_dir)
-	var speakers = data.get("speakers")
-	if speakers is Dictionary:
-		for speaker_key in speakers:
-			var sp := String(speaker_key).strip_edges().to_lower()
-			var lines = speakers[speaker_key]
-			if lines is Dictionary:
-				for line_text in lines:
-					_register_voice_clip(sp, String(line_text), String(lines[line_text]), clip_root, base_dir)
-
-
-func _register_voice_clip(speaker: String, text: String, file: String, clip_root: String, base_dir: String) -> void:
-	if speaker == "" or file == "" or speaker in VoiceSynth.SYNTH_ONLY_SPEAKERS:
-		return
-	var resolved := _resolve_voice_file(file, clip_root, base_dir)
-	if resolved == "":
-		return
-	var key_text := "*" if text == "" or text == "*" else text
-	_voice_clips["%s|%s" % [speaker, key_text]] = resolved
-	if key_text != "*":
-		_voice_clips["%s|%s" % [speaker, key_text.strip_edges().to_lower()]] = resolved
-
-
-static func _resolve_voice_file(file: String, clip_root: String, base_dir: String) -> String:
-	if file.is_absolute_path() or file.begins_with("res://") or file.begins_with("user://"):
-		return file if FileAccess.file_exists(file) else ""
-	for root_dir in [clip_root, clip_root.get_base_dir(), base_dir, base_dir.get_base_dir(), clip_root.path_join("voice")]:
-		var root_s := String(root_dir)
-		if root_s == "":
-			continue
-		var candidate := root_s.path_join(file)
-		if FileAccess.file_exists(candidate):
-			return candidate
-	return ""
