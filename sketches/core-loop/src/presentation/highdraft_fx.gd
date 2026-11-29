@@ -25,6 +25,7 @@ const CATCH_RADIUS := 6.0
 const CHUNK := 32.0
 const CLOUD_WRAP := 650.0
 const CLOUD_STEP := 0.1
+const THERMAL_VIEWS := 2
 static var MOTE_COUNTS: Array = EventJuice.juice("thermal_ride")["motes"]
 static var STREAK_COUNTS: Array = EventJuice.juice("thermal_ride")["streaks"]
 
@@ -154,7 +155,7 @@ func _thermal(row: Dictionary, shader: Shader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6_310_006 + thermals.size()
 	var views: Array[MultiMeshInstance3D] = []
-	for kind in 2:
+	for kind in THERMAL_VIEWS:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -237,7 +238,7 @@ func _sync_dressing() -> void:
 
 func _density(row: Dictionary) -> void:
 	var state := 1 if row.occupied else 0
-	for kind in 2:
+	for kind in THERMAL_VIEWS:
 		var view: MultiMeshInstance3D = row.views[kind]
 		var id := "hd_thermal_motes" if kind == 0 else "hd_thermal_streaks"
 		var amount: int = MOTE_COUNTS[state] if kind == 0 else STREAK_COUNTS[state]

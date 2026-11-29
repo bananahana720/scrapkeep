@@ -47,10 +47,8 @@ const ROWS := {
 		"const": "RIVET_DRAWS", "more": {"nodes": "CASINGS"}, "worlds": "all",
 		"what": "Rivet's muzzle flashes and spent casings, one MultiMesh each; CASINGS alive at most"},
 	"thermal_column": {"unit": "draws", "owner": "res://src/presentation/highdraft_fx.gd",
-		"read": "thermal_views", "worlds": "highdraft", "per": "thermal column", "what": "a thermal's motes and streaks multimeshes"},
+		"const": "THERMAL_VIEWS", "worlds": "highdraft", "per": "thermal column", "what": "a thermal's motes and streaks multimeshes"},
 }
-
-const THERMAL_VIEWS := 2
 
 
 static func ceiling(id: String) -> int:
@@ -70,8 +68,6 @@ static func ceiling(id: String) -> int:
 				for fx_id in Specs.HOOKS[hook].effects:
 					n += WorldFx.BURST_POOL * int(Specs.SPECS[fx_id]["max"])
 			return n
-		"thermal_views":
-			return THERMAL_VIEWS
 		"still_quads":
 			var n := 0
 			for set_id in Specs.EXTRAS:

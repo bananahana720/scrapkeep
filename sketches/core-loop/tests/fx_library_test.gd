@@ -78,10 +78,18 @@ func _run() -> void:
 		and FxLibrary.look_material("streak", "mix").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))
 	t.check("an additive spark stays pure light", not FxLibrary.look_material("streak", "add").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))
 	t.check("the ink is the palette's charcoal, handed over as a colour so it converts to linear light",
-		FxLibrary.look_material("star").get_shader_parameter("ink_colour") == Palette.CHARCOAL
+		FxLibrary.look_material("star").get_shader_parameter(FxLibrary.INK) == Palette.CHARCOAL
 		and FxLibrary.look_material("star").shader.code.contains("uniform vec3 ink_colour : source_color"))
 	t.check("the stun halo is solid inked stars", looks["star"] == ["daze_halo"] and FxLibrary.spec("daze_halo")["blend"] == "mix"
 		and FxLibrary.look_material("star").shader.code.contains("mix(fill, ink_colour,"))
+	t.eq("the bead rim is named as its linear value", FxLibrary.BEAD_RIM_GREY_LINEAR, Vector3(0.141, 0.165, 0.157))
+	t.check("the bead source mixes its rim toward those exact numbers",
+		FxLibrary.look_material("bead").shader.code.contains("\tALBEDO = mix(fill, vec3(0.141, 0.165, 0.157), smoothstep(0.66, 0.72, r));\n"))
+	var rim := FxLibrary.BEAD_RIM_GREY_LINEAR
+	var shown := Color(rim.x, rim.y, rim.z).linear_to_srgb()
+	var grey := Color.html("#69716e")
+	t.check("the bead rim shows as the grey #69716e within one step a channel", absf(shown.r - grey.r) <= 1.0 / 255.0
+		and absf(shown.g - grey.g) <= 1.0 / 255.0 and absf(shown.b - grey.b) <= 1.0 / 255.0, shown.to_html(false))
 	t.check("the stun stars are twice the old glow's size", is_equal_approx(float(FxLibrary.spec("daze_halo")["size"]), 0.6))
 	t.check("ink stars never flash", FxLibrary.HEAT["star"] == 0.0)
 	t.check("dust and steam are puffs", "slam_dust" in looks["puff"] and "steam_puff" in looks["puff"])
@@ -111,4 +119,61 @@ func _run() -> void:
 		iso != null and iso.top_level and iso.global_position.is_equal_approx(Vector3(10.0, 2.0, -5.0))
 		and iso.global_transform.basis.get_scale().is_equal_approx(Vector3.ONE))
 	holder.free()
+	_pools()
 	quit(t.verdict())
+
+
+func _pools() -> void:
+	var parent := Node3D.new()
+	root.add_child(parent)
+	var pools := FxLibrary.pools(parent, "machine")
+	var want: Array[String] = []
+	for id in FxLibrary.SPECS:
+		if FxLibrary.SPECS[id].get("owner", "vfx") == "machine":
+			want.append(id)
+	t.check("the machine owner has pools to build", want.size() >= 2, str(want))
+	var built := 0
+	for id in want:
+		var list := pools.list(id)
+		t.check("pools has %s" % id, pools.has(id))
+		t.eq("%s pool holds its SPECS size" % id, list.size(), int(FxLibrary.SPECS[id]["pool"]))
+		for i in list.size():
+			var p: GPUParticles3D = list[i]
+			t.check("%s node %d is built under the parent and named for its slot" % [id, i],
+				p != null and p.get_parent() == parent and String(p.name) == "Fx_%s_%d" % [id, i], str(p.name) if p != null else "null")
+		built += list.size()
+	t.eq("the parent holds every pooled node and nothing else", parent.get_child_count(), built)
+	t.eq("values holds one list per machine row", pools.values().size(), want.size())
+	var listed := 0
+	for list in pools.values():
+		listed += (list as Array).size()
+	t.eq("values holds every pooled node", listed, built)
+	t.check("an id outside the owner has no pool", not pools.has("spark_core") and pools.list("spark_core").is_empty()
+		and pools.fire("spark_core", "enemy_struck", 4, Vector3.ZERO) == null)
+	var id := "steam_puff"
+	var order := pools.list(id)
+	t.check("the walked pool holds more than one node", order.size() >= 2, str(order.size()))
+	var fired: Array = []
+	for i in order.size() + 1:
+		fired.append(pools.fire(id, "enemy_struck", 3, Vector3(float(i), 0.0, 0.0)))
+	var walked := true
+	for i in order.size():
+		walked = walked and fired[i] == order[i]
+	t.check("fire walks the pool's nodes in order", walked)
+	t.check("fire wraps to the first node after the last", fired[order.size()] == order[0])
+	var last: GPUParticles3D = fired[order.size()]
+	t.check("a fired node is emitting where it was fired", last.emitting and last.global_position.is_equal_approx(Vector3(float(order.size()), 0.0, 0.0)))
+	var jet: GPUParticles3D = pools.fire("steam_jet", "enemy_struck", 3, Vector3.ZERO)
+	t.check("a second pool fires its own node", jet != null and jet.emitting and pools.list("steam_jet").has(jet))
+	pools.stop([id])
+	var quiet := true
+	for p: GPUParticles3D in order:
+		quiet = quiet and not p.emitting
+	t.check("stop with ids quiets only those pools", quiet and jet.emitting)
+	pools.stop()
+	var all_quiet := true
+	for list in pools.values():
+		for p: GPUParticles3D in list:
+			all_quiet = all_quiet and not p.emitting
+	t.check("stop with no ids quiets every pool", all_quiet and listed > 0)
+	parent.free()

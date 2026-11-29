@@ -86,6 +86,7 @@ float seed_of(int id) {
 }
 """
 const LENS_FADE := Vector2(1.5, 4.0)
+const BEAD_RIM_GREY_LINEAR := Vector3(0.141, 0.165, 0.157)
 const _BILLBOARD := """
 void vertex() {
 	v_life = INSTANCE_CUSTOM.y;
@@ -177,10 +178,10 @@ void fragment() {
 	vec3 base = tint.rgb * COLOR.rgb;
 	float hot = clamp(heat * (1.0 - v_life) * (1.0 - smoothstep(0.0, 0.35, r)), 0.0, 1.0);
 	vec3 fill = mix(base, vec3(1.0), hot);
-	ALBEDO = mix(fill, vec3(0.141, 0.165, 0.157), smoothstep(0.66, 0.72, r));
+	ALBEDO = mix(fill, vec3%s, smoothstep(0.66, 0.72, r));
 	ALPHA = tint.a * COLOR.a;
 }
-"""],
+""" % [BEAD_RIM_GREY_LINEAR]],
 }
 const _STREAK_VERTEX := """
 void vertex() {

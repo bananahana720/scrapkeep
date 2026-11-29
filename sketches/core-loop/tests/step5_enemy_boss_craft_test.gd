@@ -149,6 +149,28 @@ func _check_craft_library() -> void:
 	EnemyBossCraft.reset_for_tests()
 	var after := EnemyBossCraft.dispatch_pod(0.55, 1.65)
 	t.check("EnemyBossCraft.reset_for_tests clears cache", before != after)
+	var first := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	var second := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	t.check("craft_shader_material hands the same call the same material", first != null and first == second)
+	var variants := [
+		["secondary colour", [Palette.CHARCOAL, Palette.COPPER, 0.6, 0.3, Palette.AMBER, 0.5]],
+		["roughness", [Palette.CHARCOAL, Palette.RUST, 0.61, 0.3, Palette.AMBER, 0.5]],
+		["metallic", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.301, Palette.AMBER, 0.5]],
+		["emissive colour", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.ARC, 0.5]],
+		["emissive energy", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.501]],
+	]
+	var seen: Array = [first]
+	for row in variants:
+		var a: Array = row[1]
+		var mat := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", a[0], a[1], a[2], a[3], a[4], a[5])
+		t.check("the same key with another %s builds its own material" % row[0], mat != null and not seen.has(mat))
+		seen.append(mat)
+		if mat == null:
+			continue
+		var got := [mat.get_shader_parameter("base_albedo"), mat.get_shader_parameter("secondary_albedo"), mat.get_shader_parameter("base_roughness"),
+			mat.get_shader_parameter("base_metallic"), mat.get_shader_parameter("emissive_color"), mat.get_shader_parameter("emissive_energy")]
+		t.eq("the material for another %s carries its own arguments" % row[0], got, a)
+	t.eq("the first material keeps its own secondary colour", first.get_shader_parameter("secondary_albedo"), Palette.RUST)
 
 
 func _check_arena_and_vents() -> void:

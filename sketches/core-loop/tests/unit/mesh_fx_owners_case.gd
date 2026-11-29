@@ -6,6 +6,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ImpactFrame := preload("res://src/presentation/impact_frame.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
@@ -18,7 +19,7 @@ const PARTICLE_MOVED := ["glow", "box", "ball", "ramp", "fade", "flecks_material
 	"column_material", "boon_material"]
 const DENSITY_MOVED := ["_publish_fill_scale", "_fill_scale", "_density_target", "_density_wait", "step", "publish"]
 const HERO_ALIASES := ["WARDEN_BASE", "WARDEN_KITS", "WARDEN_MANTLES", "WARDEN_BODIES", "WARDEN_BODY_BLENDS", "WARDEN_BODY_CHARGE",
-	"MIND_CHUNK_FINGERS"]
+	"MIND_CHUNK_FINGERS", "WARDEN_BODY_FINAL", "WARDEN_REACTOR_PULSE_EXTRA", "MIND_LENS_BONES", "MIND_FLIGHT_CLIPS", "MANTLE_MOUNTS"]
 const PLAYER_FX_ALIASES := ["FRAME_FRAMES", "HEAT_COLOR"]
 const OUTSIDE_REACH := ["PlayerFx.ImpactFrame", "PlayerFx.PauseGuard", "Vfx.PopGate"]
 const SELF := "res://tests/unit/mesh_fx_owners_case.gd"
@@ -100,6 +101,8 @@ func run(t) -> void:
 	t.check("vfx.gd holds no nested PopGate", not vfx.contains("class PopGate"))
 	var budget := SourceScan.text(t, "res://src/presentation/fx_budget.gd")
 	t.check("fx_budget.gd declares no sparkle or beam limit of its own", not budget.contains("const SPARKLE_MAX") and not budget.contains("const BEAM_LAYERS"))
+	t.check("fx_budget.gd declares no thermal limit of its own", not budget.is_empty() and not budget.contains("const THERMAL_VIEWS"))
+	t.eq("the thermal views live on HighdraftFx", HighdraftFx.THERMAL_VIEWS, 2)
 	t.eq("the sparkle ceiling lives on Vfx", Vfx.SPARKLE_CEILING, Vfx.SPARKLE_POOL * Vfx.SPARKLE_MAX)
 	t.eq("the beam layers live on LandmarkBeam", LandmarkBeam.BEAM_LAYERS, 2)
 	var hero := "res://src/presentation/hero_assets.gd"

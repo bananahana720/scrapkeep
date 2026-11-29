@@ -441,7 +441,7 @@ func _build_glyphs() -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = GLYPH_SHADER
 		mat.render_priority = GLYPH_PRIORITY
-		mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+		mat.set_shader_parameter(FxLibrary.INK, Palette.CHARCOAL)
 		mat.set_shader_parameter("tint", Color.WHITE)
 		mat.set_shader_parameter("alpha", 0.0)
 		mat.set_shader_parameter("heat", 0.0)
@@ -1026,7 +1026,7 @@ func _build_pips() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = GLYPH_SHADER
 	mat.render_priority = GLYPH_PRIORITY
-	mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+	mat.set_shader_parameter(FxLibrary.INK, Palette.CHARCOAL)
 	mat.set_shader_parameter("tint", EventKinds.color("enemy_killed"))
 	mat.set_shader_parameter("alpha", 0.96)
 	mat.set_shader_parameter("heat", 0.0)
