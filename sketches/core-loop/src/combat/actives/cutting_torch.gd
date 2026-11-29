@@ -157,7 +157,7 @@ func _in_lanes(enemy: Node3D) -> bool:
 
 
 func _plate(enemy: Node3D) -> float:
-	if enemy.has_method("fight") and enemy.fight() == "posture":
+	if combat.fights_posture(enemy):
 		return 0.0
 	if enemy.has_method("plating_for"):
 		return maxf(0.0, enemy.plating_for(KIND, "") - combat.shred_of(enemy))

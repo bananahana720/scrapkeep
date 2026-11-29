@@ -101,12 +101,8 @@ func _alive(enemy) -> bool:
 	return is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead())
 
 
-func _protected(enemy: Node3D) -> bool:
-	return enemy.has_method("_apply_posture") or combat.target_class_of(enemy) == "boss"
-
-
 func _movable(enemy) -> bool:
-	return _alive(enemy) and not _protected(enemy) and enemy.get("weight") != null and float(enemy.weight) <= tow_limit(_class())
+	return _alive(enemy) and not combat.warden_or_boss_piece(enemy) and enemy.get("weight") != null and float(enemy.weight) <= tow_limit(_class())
 
 
 func _hold(enemy: Node3D) -> void:
@@ -132,7 +128,7 @@ func _enemies() -> Array:
 
 
 func _mark(enemy: Node3D, seconds: float) -> void:
-	if _alive(enemy) and not _protected(enemy):
+	if _alive(enemy) and not combat.warden_or_boss_piece(enemy):
 		combat.clamp_for(enemy, seconds)
 
 
@@ -168,7 +164,7 @@ func on_body(target: Node3D, _fraction: float, mult: float) -> void:
 	if not _alive(target):
 		return
 	if not _movable(target):
-		if _protected(target):
+		if combat.warden_or_boss_piece(target):
 			combat.strike(target, "claw", DRAG_DAMAGE * mult, "", "special")
 		else:
 			combat.deal_hit(target, "claw", DRAG_DAMAGE * mult, Vector3.ZERO, 0.0, "", "special")
@@ -251,7 +247,7 @@ func _step_drag(delta: float) -> void:
 			var id: int = enemy.get_instance_id()
 			if not drag["hit"].has(id) and in_strip(shape, enemy.global_position) and _segment_gap(at, next, enemy.global_position) <= SLAB_HALF_WIDTH:
 				drag["hit"][id] = true
-				if _protected(enemy):
+				if combat.warden_or_boss_piece(enemy):
 					combat.strike(enemy, "claw", SLAB_DAMAGE * mult, "", "special")
 				else:
 					combat.deal_hit(enemy, "claw", SLAB_DAMAGE * mult, ctx.player.ball_position() - enemy.global_position, 14.0, "", "special")
@@ -278,7 +274,7 @@ func _step_drag(delta: float) -> void:
 		return
 	_pull(target, to, DRAG_SPEED)
 	for other in _enemies():
-		if other != target and not _protected(other) and _segment_gap(target.global_position, target.global_position + flat.normalized() * DRAG_SPEED * delta, other.global_position) <= BODY_HALF_WIDTH:
+		if other != target and not combat.warden_or_boss_piece(other) and _segment_gap(target.global_position, target.global_position + flat.normalized() * DRAG_SPEED * delta, other.global_position) <= BODY_HALF_WIDTH:
 			other.knock(other.global_position - target.global_position, 10.0)
 
 
@@ -309,7 +305,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 		for enemy in _enemies():
 			if rake_shapes.any(func(shape): return in_strip(shape, enemy.global_position)):
 				_hit_piece(enemy, 10.0 * heft, ball, false)
-				if not _protected(enemy):
+				if not combat.warden_or_boss_piece(enemy):
 					_pull(enemy, ball, 6.0)
 					_mark(enemy, 1.5)
 				hits += 1
@@ -386,12 +382,12 @@ func peak(id: String, at: Vector3) -> void:
 		for enemy in _enemies():
 			if not tow.has(enemy) and enemy.global_position.distance_to(at) <= 5.0:
 				_hit_piece(enemy, PEAK_DAMAGE * heft, at, false)
-				if not _protected(enemy):
+				if not combat.warden_or_boss_piece(enemy):
 					enemy.knock(enemy.global_position - at, 14.0)
 
 
 func _hit_piece(enemy: Node3D, damage: float, at: Vector3, landing_hit: bool) -> float:
-	if enemy.has_method("_apply_posture"):
+	if combat.is_warden(enemy):
 		return combat.ult_hit(enemy, "claw", damage, at, landing_hit)
 	if combat.target_class_of(enemy) == "boss":
 		combat.strike(enemy, "claw", damage * Ultimate.BOSS_MULT, "", "special")
@@ -446,7 +442,7 @@ func _step_piece(delta: float) -> void:
 		enemy.move_and_slide()
 		enemy._knock = Vector3.ZERO
 		for other in _enemies():
-			if other != enemy and not tow.has(other) and not _protected(other) and other.global_position.distance_to(enemy.global_position) <= 1.5:
+			if other != enemy and not tow.has(other) and not combat.warden_or_boss_piece(other) and other.global_position.distance_to(enemy.global_position) <= 1.5:
 				other.knock(other.global_position - enemy.global_position, 10.0)
 	for h in hurls.duplicate():
 		var enemy = h["enemy"]
@@ -464,7 +460,7 @@ func _step_piece(delta: float) -> void:
 		if float(_vice["clock"]) >= 0.2:
 			_vice["clock"] = fmod(float(_vice["clock"]), 0.2)
 			for enemy in _enemies():
-				if not _protected(enemy) and enemy.global_position.distance_to(_vice["at"]) <= float(_vice["radius"]):
+				if not combat.warden_or_boss_piece(enemy) and enemy.global_position.distance_to(_vice["at"]) <= float(_vice["radius"]):
 					_pull(enemy, _vice["at"], 6.0)
 
 
@@ -501,7 +497,7 @@ func _clear() -> void:
 
 
 func _seizable(enemy) -> bool:
-	if not _alive(enemy) or _protected(enemy):
+	if not _alive(enemy) or combat.warden_or_boss_piece(enemy):
 		return false
 	var w = enemy.get("weight")
 	if w == null:
@@ -630,7 +626,7 @@ func _step_clamp_hurl(delta: float) -> void:
 				(h["hit"] as Dictionary)[oid] = true
 				h["bowled"] = int(h["bowled"]) + 1
 				last_clamp_hurl["bowled"] = int(h["bowled"])
-				if _protected(other):
+				if combat.warden_or_boss_piece(other):
 					combat.strike(other, "claw", dmg, "", "special")
 				else:
 					combat.deal_hit(other, "claw", dmg, dir + Vector3.UP * 0.25, Weapons.CLAMP_HURL_BOWL_KNOCK, "", "special", "clamp")

@@ -243,10 +243,6 @@ func _alive(enemy) -> bool:
 	return not DamageDoor.dead(enemy)
 
 
-func _warden(enemy: Node3D) -> bool:
-	return enemy.has_method("_apply_posture") and enemy.has_method("staggered")
-
-
 func _boss(enemy: Node3D) -> bool:
 	return combat.target_class_of(enemy) == "boss"
 
@@ -452,14 +448,14 @@ func _step_pulses(delta: float) -> void:
 
 func _punch(target: Node3D, force: float, mult: float, dir: Vector3) -> void:
 	var punch: float = combat.punch_of("ram", force) * mult
-	if _warden(target):
+	if combat.is_warden(target):
 		var result: Dictionary = target.judge_hit("ram", punch, false, 0)
 		result["shatter"] = false
 		if not target.staggered():
 			result["gain"] = minf(float(result.get("gain", 0.0)), Weapons.LINE_WARDEN_POSTURE)
 			result["crack"] = false
 			ctx.events.strike_deflected.emit(target, "ram", float(result["punch"]), float(result["plating"]))
-		target._apply_posture(result)
+		target.apply_posture_hit(result)
 	elif _boss(target):
 		combat.strike(target, "ram", ram_force(punch * Ultimate.BOSS_MULT), "", "special")
 	else:
@@ -1265,7 +1261,7 @@ func _clear_beams() -> void:
 
 func _beam_hit(enemy: Node3D, damage: float, from: Vector3) -> void:
 	_cut[enemy.get_instance_id()] = true
-	if _warden(enemy):
+	if combat.is_warden(enemy):
 		combat.ult_hit(enemy, "runner", damage, from, false)
 	elif _boss(enemy):
 		combat.strike(enemy, "runner", damage * Ultimate.BOSS_MULT, "", "special")
@@ -1320,7 +1316,7 @@ func _bow_wave(ball: Vector3) -> int:
 	_draw_shape("rivet_wave", shape)
 	var thrown := 0
 	for enemy in select(shape):
-		if _warden(enemy) or _boss(enemy):
+		if combat.warden_or_boss_piece(enemy):
 			continue
 		var lateral: float = (enemy.global_position - ball).dot(side)
 		var falloff := 1.0 - (absf(lateral) - Weapons.DRIVE_WAVE_NEAR) / (Weapons.DRIVE_WAVE_FAR - Weapons.DRIVE_WAVE_NEAR)
@@ -1455,7 +1451,7 @@ func _breach(shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pin
 	var dealt := 0.0
 	shape["strict_angle"] = true
 	for enemy in select(shape):
-		if _warden(enemy) or _boss(enemy):
+		if combat.warden_or_boss_piece(enemy):
 			dealt += combat.ult_hit(enemy, "slam", damage, at, true)
 		else:
 			if enemy.has_method("_on_slammed"):
@@ -1596,7 +1592,7 @@ func drive_step(ball: Vector3) -> int:
 	var rams := 0
 	for enemy in _enemies():
 		var to := _flat(enemy.global_position - ball)
-		var closed_guard: bool = _warden(enemy) and not enemy.staggered()
+		var closed_guard: bool = combat.is_warden(enemy) and not enemy.staggered()
 		if closed_guard and _excepted.has(enemy):
 			held.release(enemy)
 			_excepted.erase(enemy)
@@ -1614,7 +1610,7 @@ func drive_step(ball: Vector3) -> int:
 		var damage: float = Weapons.DRIVE_DAMAGE * heft * Weapons.DRIVE_RAM_MULT * (Weapons.DRIVE_SHOULDER_MULT if _shoulder > 0.0 else 1.0)
 		var side := Vector3(-heading.z, 0.0, heading.x)
 		var outward := side * (1.0 if to.dot(side) >= 0.0 else -1.0)
-		if _warden(enemy):
+		if combat.is_warden(enemy):
 			combat.strike(enemy, "ram", ram_force(damage), "", "special")
 		elif _boss(enemy):
 			combat.strike(enemy, "ram", ram_force(damage * Ultimate.BOSS_MULT), "", "special")

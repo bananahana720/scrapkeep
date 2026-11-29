@@ -616,7 +616,7 @@ func _ride_clip(enemy: Node3D, cap: int) -> int:
 
 
 func _piece_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> float:
-	if (enemy.has_method("_apply_posture") and enemy.has_method("staggered")) or combat.target_class_of(enemy) == "boss":
+	if combat.warden_or_boss_piece(enemy):
 		return combat.ult_hit(enemy, "ledger", damage, from, false)
 	if not (enemy.has_method("knock") and enemy.has_method("flash")):
 		combat.strike(enemy, "ledger", damage, "", "special")

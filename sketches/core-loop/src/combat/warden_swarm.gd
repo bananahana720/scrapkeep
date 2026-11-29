@@ -375,7 +375,7 @@ func _step_lamp(warden) -> void:
 	_lamp_paid = true
 	if Engine.get_physics_frames() - _lamp_ram_frame <= LAMP_RAM_FRAMES:
 		lamp_pays += 1
-		warden._apply_posture(warden.judge_hit("guard_rack", 0.0, false, 0))
+		warden.apply_posture_hit(warden.judge_hit("guard_rack", 0.0, false, 0))
 
 
 func snip_progress(warden) -> float:
