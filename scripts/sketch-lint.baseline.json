@@ -462,7 +462,6 @@
     "sketches/core-loop/tests/enemy_vault_asset_test.gd",
     "sketches/core-loop/tests/enemy_winch_drone_asset_test.gd",
     "sketches/core-loop/tests/find_in_fight_test.gd",
-    "sketches/core-loop/tests/flash_comfort_test.gd",
     "sketches/core-loop/tests/fleet_rogue_hand_test.gd",
     "sketches/core-loop/tests/foreman_sync_test.gd",
     "sketches/core-loop/tests/fub_enemy_materials_test.gd",
