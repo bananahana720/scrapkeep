@@ -36,7 +36,10 @@ ends in a file name with an extension (`src/a.gd`, `res://assets/b.glb`,
 folder ending in `/`, a bare file name such as `PARK.md` and a word such as
 `dropped/held` are prose. A field may name several scripts, as in
 `tools/a.py, then tools/b.py`. `node scripts/registry-refs.mjs`
-checks every fragment; its test runs in the Node tests. It also fails when a row
+checks every fragment; its test runs in the Node tests, and `sketch:fast` runs
+it for a change to a fragment, to `assets/registry.json`, to
+`tools/fold_registry.py` or to a script under `src/boss`, `src/build`,
+`src/combat`, `src/presentation` or `src/world`. It also fails when a row
 of `assets/registry.json` has no fragment, when a row's `path` names a file git
 does not track, and when `assets/registry.json` differs from its fragments
 folded again (`fold_registry.py --check`, which writes nothing).
