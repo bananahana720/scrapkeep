@@ -35,7 +35,7 @@ func _run() -> void:
 	Harness.boot(_game)
 	var flow = _game.flow
 	flow.enter_stage(_game.ctx.stages.last_of(WORLD), Vector3.ZERO, false)
-	_t.eq("Brindle's row names the scene's own script", String(flow.boss_row(WORLD).get("script", "")), flow.SCENE_BOSS)
+	_t.eq("Brindle's row names the scene's own script", String(flow.boss_row(WORLD).get("script", "")), _game.BOSS_PATH)
 	flow._set_state(flow.GATES)
 	var counts := [_held()]
 	var waited := 0

@@ -67,6 +67,15 @@ var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
 
 
+static func mount(host: Node) -> Control:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	host.add_child(layer)
+	var card := new()
+	layer.add_child(card)
+	return card
+
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

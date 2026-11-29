@@ -37,10 +37,14 @@ const Grip := preload("res://src/movement/grip.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const TuningPanel := preload("res://src/ui/tuning_panel.gd")
 const World := preload("res://src/world/world.gd")
+const VictoryLap := preload("res://src/world/victory_lap.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Build := preload("res://src/build/build.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
@@ -309,7 +313,7 @@ func _ready() -> void:
 			return false
 		return ctx.spawner.would_crush(enemy, kind, force)
 
-	flow.setup(ctx, beacon, Build.Panels.draw)
+	flow.setup(ctx, beacon, Build.Panels.draw, VictoryLap, Arena, EventDirector, BOSS_PATH, StartPickCard.mount)
 	if not test_mode or run_store_path != "":
 		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
 	events.flow_changed.connect(_on_flow_changed)
