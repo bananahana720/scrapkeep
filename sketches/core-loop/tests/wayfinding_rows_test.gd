@@ -591,6 +591,7 @@ func _locks_pips_lit() -> void:
 	_t.eq("park_pit pips_lit is 0", locks.pips_lit(), 0)
 
 	holder.free()
+	ctx.events.free()
 
 
 func _site_markers_visited() -> void:
@@ -700,6 +701,7 @@ func _site_markers_visited() -> void:
 	_t.eq("retry clears rogue visited state and tracked key", markers.visited_sites(), [])
 
 	holder.free()
+	events.free()
 
 
 # Crew and cache plumes flip only by their plume keys (crew:<home id> from director.live_homes(), cache:<foot> from

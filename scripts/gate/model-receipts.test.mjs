@@ -635,7 +635,6 @@ test("every *-broken-*.cfg plant on disk matches ROWS.plants (zero unregistered,
     `scripts/gate/model-receipts.mjs references missing broken cfgs: ${live.missingOnDisk.join(", ")}`,
   );
 
-  // Proof the completeness check fails on the real past omission (deferred-broken-nestproc.cfg).
   const omitted = structuredClone(ROWS);
   omitted["deferred-effects-safe"].plants = omitted["deferred-effects-safe"].plants.filter(
     (p) => p.cfg !== "deferred-broken-nestproc.cfg",

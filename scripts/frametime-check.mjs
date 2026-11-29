@@ -145,7 +145,6 @@ export function findOnPath(name, envPath = process.env.PATH ?? "") {
   return null;
 }
 
-// the engine's own log on macOS, where MangoHud does not exist.
 export function captureMode(args, platform = process.platform, envPath = process.env.PATH ?? "") {
   if (args.capture) return args.capture;
   if (findOnPath("mangohud", envPath)) return "mangohud";
@@ -213,8 +212,8 @@ export function resolveTarget({ exe, dataHome, exports = exportRoot }) {
   );
 }
 
-// MangoHud reads MANGOHUD_CONFIG as comma-separated key=value pairs, so a comma in the folder
-// would split it. log_interval=0 logs every frame; vsync=1 means off (Vulkan only), matching
+// quirk: MangoHud reads MANGOHUD_CONFIG as comma-separated key=value pairs, and its vsync=1 means
+// vsync off (Vulkan only).
 export function mangohudConfig({ outDir, seconds, warmup, keepVsync, hud }) {
   if (outDir.includes(","))
     throw new FrametimeError("the output folder cannot contain a comma: " + outDir);
@@ -229,8 +228,8 @@ export function mangohudConfig({ outDir, seconds, warmup, keepVsync, hud }) {
   return pairs.join(",");
 }
 
-// MangoHud's CSV opens with a system block (os,cpu,gpu,...), then a header row naming
-// frametime, then one row per frame. Frame time is milliseconds in current MangoHud; a median
+// quirk: MangoHud's CSV opens with a system block (os,cpu,gpu,...) before the header row naming
+// frametime, and current MangoHud logs frame time in milliseconds.
 export function parseLog(text) {
   const lines = text.split(/\r?\n/);
   const headerAt = lines.findIndex((line) =>

@@ -502,6 +502,7 @@
     "tests/entry_spread_test.gd": 1300,
     "tests/escape_corridor_test.gd": 6600,
     "tests/event_overlays_planned_test.gd": 7500,
+    "tests/every_script_compiles_test.gd": 48400,
     "tests/evolution_test.gd": 9300,
     "tests/eye_film_view_test.gd": 6800,
     "tests/feel_rumble_carve_test.gd": 6100,

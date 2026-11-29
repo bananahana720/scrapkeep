@@ -17,8 +17,12 @@ static func info(value: float) -> float:
 	return value * INFO_SHARE if on else value
 
 
-static func spike(rest: float, peak: float) -> float:
-	return lerpf(rest, peak, SPIKE_SHARE) if on else peak
+static func peak(color: Color) -> Color:
+	return Color(color, info(color.a))
+
+
+static func spike(rest: float, top: float) -> float:
+	return lerpf(rest, top, SPIKE_SHARE) if on else top
 
 
 static func whiten(amount: float) -> float:
