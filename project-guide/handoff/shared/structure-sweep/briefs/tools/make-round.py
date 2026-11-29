@@ -96,8 +96,8 @@ As the rules page says: push, open a draft pull request against `entropy/gate` t
 """
 
 NODE_CHECKS = (
-    "This unit changes no file the game loads, so do not run Godot or `npm run sketch:fast`{node_exception}. Start every shell line with `export PATH=/opt/homebrew/bin:$PATH`. "
-    "After your last commit run: `npm test`; `node scripts/ci/node-tests.mjs --shuffle`; `npm run lint:js`; `npx oxfmt -c scripts/ci/oxfmt.json --check <each .mjs or .js file you changed>`; "
+    "This unit changes no file the game loads, so do not run Godot or `npm run sketch:fast`{node_exception}. Where this paragraph and the rules page's \"Checks\" differ, this paragraph wins; say in the pull request text which of the rules page's checks you did not run and why. Start every shell line with `export PATH=/opt/homebrew/bin:$PATH`. "
+    "After your last commit run: `npm test`; `node scripts/ci/node-tests.mjs --shuffle`; `npm run lint:js`; `npx oxfmt -c scripts/ci/oxfmt.json --check <each .mjs or .js file you changed>`; `npm run format:check`; "
     "`npm run sketch:lint`; `npm run check:project`; `npm run check:docs`; `npm run check:skills`. `npm test` lists its test files from the disk, so a new `*.test.mjs` file under `scripts/` runs without any list to edit. "
     "Rerun a red alone before you call it red, and check a red on the base (`git stash` is forbidden here: use `git worktree add` on the base or `git show {base}:<file>`) before you call it yours."
 )
