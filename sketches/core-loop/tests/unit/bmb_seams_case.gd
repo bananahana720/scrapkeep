@@ -198,7 +198,7 @@ func _check_closed_reach_ins(t) -> void:
 
 func _check_ball_reach_ins(t) -> void:
 	var rows := SourceScan.captures(t, ["res://src", "res://tests", "res://tools"],
-		"(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|probe|visual_root)\\b")
+		"(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid\\b|visual_root\\b|probe)")
 	var hits: Array = []
 	for path: String in rows:
 		for row: PackedStringArray in rows[path]:
