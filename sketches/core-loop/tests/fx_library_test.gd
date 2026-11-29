@@ -78,7 +78,7 @@ func _run() -> void:
 		and FxLibrary.look_material("streak", "mix").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))
 	t.check("an additive spark stays pure light", not FxLibrary.look_material("streak", "add").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))
 	t.check("the ink is the palette's charcoal, handed over as a colour so it converts to linear light",
-		FxLibrary.look_material("star").get_shader_parameter("ink_colour") == Palette.CHARCOAL
+		FxLibrary.look_material("star").get_shader_parameter(FxLibrary.INK) == Palette.CHARCOAL
 		and FxLibrary.look_material("star").shader.code.contains("uniform vec3 ink_colour : source_color"))
 	t.check("the stun halo is solid inked stars", looks["star"] == ["daze_halo"] and FxLibrary.spec("daze_halo")["blend"] == "mix"
 		and FxLibrary.look_material("star").shader.code.contains("mix(fill, ink_colour,"))

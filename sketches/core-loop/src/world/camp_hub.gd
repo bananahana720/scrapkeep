@@ -1154,7 +1154,7 @@ static func sleeve_mesh() -> ArrayMesh:
 		for face in [1.0, -1.0]:
 			RecipeProps.add_hull(st, RecipeProps.bevel_box(Vector3(-s * 0.5 + 0.002, s * 0.58, face * t * 0.5 - 0.001), Vector3(s * 0.5 - 0.002, s * 0.7, face * t * 0.5 + 0.001), 0.0), Color(0.55, 0.55, 0.55))
 		var disc := RecipeProps.prism(Vector3.ZERO, 16, s * 0.46, s * 0.46, -0.004, 0.004)
-		RecipeProps.add_hull(st, disc, Color(0.07, 0.07, 0.08), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, s * 0.6, 0.0))))
+		RecipeProps.add_hull(st, disc, Palette.INK_DEEP, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, s * 0.6, 0.0))))
 
 
 static func _record_material(material_name: String, sleeve: bool) -> StandardMaterial3D:
