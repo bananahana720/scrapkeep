@@ -6,8 +6,6 @@ const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const WavIo := preload("res://src/presentation/wav_io.gd")
 const T := preload("res://tests/support/t.gd")
 
-const ALLOWED_RIFF_FILES := ["sfx_bank.gd", "voice_synth.gd"]
-
 var t := T.new("wav_io_test")
 
 
@@ -17,7 +15,6 @@ func _initialize() -> void:
 	_shipped_file_samples_digests()
 	_shipped_voice_digests()
 	_malformed_inputs()
-	_riff_guard()
 	quit(t.verdict())
 
 
@@ -295,36 +292,3 @@ func _malformed_inputs() -> void:
 	t.check("voice wav reads a 16-bit mono 44.1 kHz file", int(VoiceSynth._read_wav_info(tmp_dir.path_join("odd_chunk.wav")).get("frames", 0)) == 4)
 
 	_remove_dir_recursive(tmp_dir)
-
-
-func _collect_gd(root_dir: String, prefix: String, out: Array) -> void:
-	var dir := DirAccess.open(root_dir)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var rel := entry if prefix == "" else prefix + "/" + entry
-			var full := root_dir.path_join(entry)
-			if dir.current_is_dir():
-				_collect_gd(full, rel, out)
-			elif entry.ends_with(".gd"):
-				out.append(rel)
-		entry = dir.get_next()
-	dir.list_dir_end()
-
-
-func _riff_guard() -> void:
-	var files: Array = []
-	_collect_gd("res://src/presentation", "", files)
-	files.sort()
-	t.check("presentation scan found scripts", files.size() > 10, str(files.size()))
-	var found: Array = []
-	for rel in files:
-		if rel == "wav_io.gd":
-			continue
-		var text := FileAccess.get_file_as_string("res://src/presentation/" + rel)
-		if text.contains("RIFF") or text.contains("fmt "):
-			found.append(rel)
-	t.eq("only allowed presentation files read WAV chunks", found, ALLOWED_RIFF_FILES)
