@@ -11,6 +11,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const DefenceBars := preload("res://tests/support/defence_bars.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
 
 const MIN_COLOR_LAW_DE := 35.0
 const HAZARD_CLEAR_DE := 25.0
@@ -49,6 +50,7 @@ func _run() -> void:
 	WorldLook.reset_for_tests()
 	_ink_boss_and_fade()
 	_world23_contrast()
+	_night_lights_outlive_the_stage()
 	_comic_page_punch()
 	_juice_impact_zoom()
 	InkOutline.reset_for_tests()
@@ -161,10 +163,27 @@ func _world23_contrast() -> void:
 			if _in_kindness(solid):
 				bad_law.append("%s in Kindness purple %s" % [pair[0], c.to_html(false)])
 	_t.eq("World 2 and 3 lighting stays clear of HAZARD and Kindness purple", bad_law, [])
-	var src := FileAccess.get_file_as_string("res://src/presentation/world_look.gd")
-	_t.check("NightShift Forward+ Light3D lifetime guard comment and go_dark remain intact",
-		src.contains("# Light3D freed with a stage crashes Godot 4.7.2 Forward+ on the next boss entry.")
-		and src.contains("lights.go_dark()"))
+
+
+func _night_lights_outlive_the_stage() -> void:
+	var host := Node3D.new()
+	var stage := Node3D.new()
+	var holder := Node3D.new()
+	holder.name = WorldLook.NODE
+	stage.add_child(holder)
+	host.add_child(stage)
+	root.add_child(host)
+	WorldLook.NightShift.enter(stage, null, WorldLook.stage_look(1, 1, "park_dam", {}, ShiftVariants.NIGHT_LOOK_ID), null)
+	var lights := host.find_children("*", "Light3D", true, false)
+	var staged := stage.find_children("*", "Light3D", true, false)
+	_t.check("the night's Light3Ds hang beside the stage root, never under it, so freeing a stage frees no light",
+		not lights.is_empty() and staged.is_empty(), "%d lights, %d under the stage" % [lights.size(), staged.size()])
+	var ids := lights.map(func(l: Light3D) -> int: return l.get_instance_id())
+	WorldLook.NightShift.enter(stage, null, WorldLook.stage_look(1, 1, "park_dam"), null)
+	stage.free()
+	_t.check("the day goes dark and a freed stage keeps every night light, dark", not ids.is_empty()
+		and ids.all(func(id: int) -> bool: return is_instance_valid(instance_from_id(id)) and not (instance_from_id(id) as Light3D).visible))
+	host.free()
 
 
 func _comic_page_punch() -> void:
