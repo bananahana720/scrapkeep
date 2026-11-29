@@ -197,15 +197,17 @@ func _check_closed_reach_ins(t) -> void:
 
 
 func _check_ball_reach_ins(t) -> void:
-	var rows := SourceScan.captures(t, ["res://src", "res://tests", "res://tools"],
-		"(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid\\b|visual_root\\b|probe)")
+	var roots := ["res://src", "res://tests", "res://tools"]
+	var rows := SourceScan.captures(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\\b")
 	var hits: Array = []
 	for path: String in rows:
 		for row: PackedStringArray in rows[path]:
-			if row[1] == "probe" or not path.begins_with("res://src/movement/"):
+			if not path.begins_with("res://src/movement/"):
 				hits.append("%s %s" % [path, row[1]])
-	t.eq("only src/movement reaches into the ball's body or drawn ball, and no file into its probe", hits,
+	t.eq("only src/movement reaches into the ball's body or drawn ball", hits,
 		["res://tools/traversal_line.gd rigid", "res://tools/traversal_line.gd rigid"])
+	var probe_reaches := SourceScan.matching(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe")
+	t.eq("no file reaches into the ball's probe, src/movement included", probe_reaches, [])
 
 
 func _check_seeded_roll_determinism(t) -> void:
