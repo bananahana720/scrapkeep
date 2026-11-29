@@ -150,6 +150,7 @@ func _run() -> void:
 	while float(newest["t"]) <= MachineFx.WORD_SLAM and settle < 600:
 		settle += 1
 		await process_frame
+	await physics_frame
 	var widths := {}
 	for slot in fx._words:
 		var label: Label3D = slot["node"]

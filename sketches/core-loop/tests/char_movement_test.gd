@@ -121,6 +121,8 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if _between_frames.is_valid():
+		return false
 	if _index >= _steps.size():
 		print("char_movement_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 		quit(0 if _failures == 0 else 1)
