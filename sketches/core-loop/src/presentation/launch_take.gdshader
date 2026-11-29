@@ -1,7 +1,4 @@
 shader_type canvas_item;
-// The launch take's comic swipe (launch_take.gd): a sand panel with amber speed lines that sweeps in
-// from the bottom left and on out through the top right, ink on both edges, so the cut between the
-// menu or camp and the dam happens under one continuous swipe. progress 0 to 1 covers, 1 to 2 uncovers.
 uniform float progress = 0.0;
 uniform float aspect = 1.7778;
 uniform float spin = 0.0;
@@ -9,7 +6,6 @@ uniform float lines = 1.0;
 uniform vec4 base : source_color = vec4(0.824, 0.773, 0.647, 1.0);
 uniform vec4 streak : source_color = vec4(0.898, 0.627, 0.267, 1.0);
 uniform vec4 ink : source_color = vec4(0.141, 0.165, 0.157, 1.0);
-// How far past the screen each edge travels, so a full cover and a full reveal leave no sliver.
 const float OVERSHOOT = 0.08;
 const float EDGE = 0.012;
 

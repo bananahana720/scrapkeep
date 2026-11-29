@@ -1,10 +1,6 @@
 shader_type sky;
 
-// A panorama under the stage's time of day (world_look.gd TIME_ROWS "sky" values). The zenith and
-// horizon tints grade it, recolor pulls it toward the tints' own hue, highlight caps the painted
-// sun so a noon disc never shows at dusk, and the glow warms the horizon under the day's sun.
-// The defaults (white tints, no recolor, no glow, no cap) draw the panorama unchanged, exactly as
-// a PanoramaSkyMaterial does. No TIME or POSITION: the radiance map re-renders only on a change.
+// quirk: No TIME or POSITION: the radiance map re-renders only on a change.
 uniform sampler2D panorama : filter_linear, source_color, hint_default_black;
 uniform vec3 top_tint : source_color = vec3(1.0);
 uniform vec3 horizon_tint : source_color = vec3(1.0);
@@ -13,9 +9,6 @@ uniform float highlight = 65504.0;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float energy = 1.0;
-// Lifts the low sky on the side away from the sun (full from 80 degrees off its bearing, fading out by 53; full at the horizon, half at
-// about 24 degrees up, none by 53), in the drawn
-// background only: the radiance pass skips it, so the ambient and reflections the ground takes from the sky do not rise with it.
 uniform float away_lift = 0.0;
 
 void sky() {
