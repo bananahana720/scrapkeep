@@ -92,6 +92,7 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
       "tests/threat_sites_test.gd",
       "tests/ui_tokens_test.gd",
       "tests/unit_suite_test.gd",
+      "tests/word_room_test.gd",
     ],
     "the folder guards changed: a guard runs on every change to the folders it scans, so if you added or removed one on purpose, update this list in the same change; if you did not, the search in scripts/sketch-fast.mjs now finds a guard it should not, or misses one",
   );
