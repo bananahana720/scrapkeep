@@ -214,7 +214,6 @@ var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
 var _detour := Objectives.Detour.new()
-var _detour_ticked = null
 var _detour_done := Objectives.Done.new()
 var _site = null
 const ARMOR_BAR := 120.0
@@ -1051,7 +1050,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_done.clear()
 	_detour_done.clear()
 	_detour.clear()
-	_detour_ticked = null
 	_site = null
 	if retry:
 		return
@@ -1412,10 +1410,8 @@ func _held_detour(running: bool) -> Dictionary:
 
 
 func _note_detour(id: String, good: bool) -> void:
-	if not Objectives.detour_site_matches(_detour.site, id, good, _detour_ticked):
+	if not _detour.note(id, good):
 		return
-	if good:
-		_detour_ticked = _detour.site
 	var text := Objectives.done_words(id, game.world.activities.called(id)) if good else Objectives.lost_words(id)
 	_detour_done.note(text, good)
 

@@ -234,7 +234,6 @@ func _run() -> void:
 		s.failed = false
 	_hud._detour_done.clear()
 	_hud._detour.clear()
-	_hud._detour_ticked = null
 	var caches: Array = _acts.sites.filter(func(s): return String(s.id) == "cracked_cache")
 	if _t.check("the dam has two cracked_cache sites for W1-113", caches.size() >= 2, "%d" % caches.size()):
 		var named_cache = caches[0]

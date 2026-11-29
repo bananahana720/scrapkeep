@@ -192,6 +192,16 @@ func _jukebox_keys() -> void:
 	mark = audio.cue_log_total
 	await _key("Space on a blank sleeve", KEY_SPACE)
 	_t.eq("plays nothing", [audio.spinning, _played(mark, "bay_jukebox")], ["", 0])
+	page.sleeve("roam-1-1").grab_focus()
+	mark = audio.cue_log_total
+	await _key("keypad Enter on a found sleeve", KEY_KP_ENTER)
+	_t.eq("keypad Enter plays it with one sound", [audio.spinning, _played(mark, "bay_jukebox")], ["roam-1-1", 1])
+	page.sleeve("boss-mind").grab_focus()
+	mark = audio.cue_log_total
+	await _key("Enter on a blank sleeve while a record spins", KEY_ENTER)
+	_t.eq("Enter lifts the spinning needle with no sound", [audio.spinning, _played(mark, "bay_jukebox")], ["", 0])
+	await _key("Enter on a blank sleeve", KEY_ENTER)
+	_t.eq("Enter on a blank sleeve plays nothing", [audio.spinning, _played(mark, "bay_jukebox")], ["", 0])
 	page.sleeve("boss-brindle").grab_focus()
 	await _key("Space on a second found sleeve", KEY_SPACE)
 	_t.eq("plays it", audio.spinning, "boss-brindle")
