@@ -103,11 +103,18 @@ Every number there is a starting value; tuning edits `park_defs.gd` / `alpha_def
 | `lose_scrap(amount, at, cause) -> int` | lowers mass by `amount` (not below 0) and the wallet by what it holds; returns the mass taken | `scrap_lost(taken, at, wallet_total, cause)`, then `heft_class_dropped` if the class fell |
 | `add_part(part_id, source)` | appends to `parts` | `part_gained(part_id, source)`, then `heft_class_changed` if the class rose |
 | `add_core(source, at)` | adds a stage-scoped bonus core | `core_gained(source, at, count)` |
+| `spend_cores(count) -> bool` | spends bonus cores if enough are held; short of the count, or a negative count, spends nothing | nothing |
+| `add_companion_piece(id)` | adds a found piece to the run's `companion` document through `Companion.with_piece`; it seats nothing, leaves the carried core alone and leaves a malformed document as it was | nothing |
 | `set_max_hp(value)` | new ceiling; a raise heals by the gain | nothing |
 | `heal(amount)` | heals up to the ceiling | nothing |
 | `damage(amount, source)` | lowers HP | `player_hit(amount, source)`, then `player_died` at 0 |
-| `record_kill(kind, at, scrap_value)` | counts a kill; asserts that `run.specials` was handed in (`combat.setup` sets it from `Roster.SPECIALS`) | `enemy_killed(kind, at, scrap_value)`, then `special_broken(kind)` for a kind in `run.specials` |
+| `pay_hull(amount, floor_hp)` | pays a price in HP: sets HP to `floor_hp` or HP less `amount`, whichever is higher, and restarts the regen delay; no armour, hook, death save or escape window runs | nothing |
+| `record_kill(kind, at, scrap_value, source := "", tags := {})` | counts a kill; while its signals run, `kill_tags` holds `tags` (the spawner passes the dead enemy's elite, jackpot and yard tags) and `last_kill_triggerless` says whether `source` is a spark or a hazard, and both clear afterwards; asserts that `run.specials` was handed in (`combat.setup` sets it from `Roster.SPECIALS`) | `enemy_killed(kind, at, scrap_value)`, then `special_broken(kind)` for a kind in `run.specials` |
 | `record_milestone(event_id)` | counts an event won | `milestone_won(event_id)` |
+| `mark_pick_opened(index)` | sets `pick_opened` when the pick for stage `index` opens during that stage; never clears it | nothing |
+| `brews() -> int` | Moss's brews bought this stage; 0 once the stage has moved on | nothing |
+| `add_brew()` | counts one more brew this stage | nothing |
+| `adopt_relic_parts(part_ids)` | moves a run saved with relic slots onto parts: appends each non-empty id not yet in `parts`, then empties `relics`; unlike `add_part` it publishes nothing and leaves the heft class to its next republish | nothing |
 
 These fields and methods are readable:
 

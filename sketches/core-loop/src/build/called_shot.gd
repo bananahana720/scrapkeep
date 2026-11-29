@@ -93,7 +93,7 @@ func settle() -> void:
 	state = "settled"
 	var where: Vector3 = _stamp.global_position if _stamp != null else ctx.player.ball_position()
 	if verdict == "missed":
-		ctx.run.lose_core()
+		ctx.run.spend_cores(1)
 		ctx.events.world_fact.emit("call_missed", where)
 		_crack_stamp()
 	else:

@@ -389,15 +389,13 @@ static func fire_w50(cid: String, ctx, combat, at: Vector3) -> Dictionary:
 			var gate_rerolls := _audit_reroll_gates(ctx)
 			var paid_cost := "none"
 			if int(shop_res.get("rerolled", 0)) + gate_rerolls > 0 and ctx != null and ctx.run != null:
-				if int(ctx.run.bonus_cores) >= int(row.get("core_cost", 1)):
-					ctx.run.bonus_cores -= int(row.get("core_cost", 1))
+				if ctx.run.spend_cores(int(row.get("core_cost", 1))):
 					paid_cost = "core"
 				elif float(ctx.run.max_hp) > 0.0:
 					var floor_hp := ceilf(float(ctx.run.max_hp) * 0.10)
 					var loss := roundf(float(ctx.run.max_hp) * float(row.get("hull_cost_share", 0.05)))
 					if float(ctx.run.hp) > floor_hp:
-						ctx.run.hp = maxf(floor_hp, float(ctx.run.hp) - loss)
-						ctx.run.since_damage = 0.0
+						ctx.run.pay_hull(loss, floor_hp)
 					paid_cost = "hull"
 			if combat != null and combat.get("effects") != null:
 				combat.effects.ring(at, 4.5, row.get("color", Palette.BRASS))

@@ -454,6 +454,10 @@ func companion_seats() -> int:
 	return Companion.SOCKETS - carried_core
 
 
+func add_companion_piece(id: String) -> void:
+	companion = Companion.with_piece(companion, id)
+
+
 func companion_whole() -> Dictionary:
 	return Companion.reseat(companion, core_seat)
 
@@ -464,10 +468,10 @@ func end_ride() -> void:
 	carried_core = 0
 
 
-func lose_core() -> bool:
-	if bonus_cores <= 0:
+func spend_cores(count: int) -> bool:
+	if count < 0 or bonus_cores < count:
 		return false
-	bonus_cores -= 1
+	bonus_cores -= count
 	return true
 
 
@@ -595,6 +599,14 @@ func hold_relic(relic_id: String, slot: String, part_id: String, source: String)
 	events.part_gained.emit(part_id, source)
 
 
+func adopt_relic_parts(part_ids: Array) -> void:
+	for id in part_ids:
+		var part_id := String(id)
+		if part_id != "" and not part_id in parts:
+			parts.append(part_id)
+	relics.clear()
+
+
 func scrap_ingots() -> Dictionary:
 	var counts := {}
 	for t in INGOT_TIERS:
@@ -694,6 +706,11 @@ func set_max_hp(value: float) -> void:
 func heal(amount: float) -> void:
 	if alive():
 		hp = minf(max_hp, hp + amount)
+
+
+func pay_hull(amount: float, floor_hp: float) -> void:
+	hp = maxf(floor_hp, hp - amount)
+	since_damage = 0.0
 
 
 func damage(amount: float, source: String) -> void:
@@ -845,7 +862,8 @@ var last_kill_triggerless := false
 var kill_tags := {}
 
 
-func record_kill(kind: String, at: Vector3, scrap_value: int, source := "") -> void:
+func record_kill(kind: String, at: Vector3, scrap_value: int, source := "", tags := {}) -> void:
+	kill_tags = tags
 	kills += 1
 	last_kill_triggerless = source in TRIGGERLESS_SOURCES
 	events.enemy_killed.emit(kind, at, scrap_value)
@@ -862,6 +880,19 @@ func note_anomaly(kind: String) -> void:
 func record_milestone(event_id: String) -> void:
 	events_won.append(event_id)
 	events.milestone_won.emit(event_id)
+
+
+func mark_pick_opened(index: int) -> void:
+	pick_opened = pick_opened or index == stage
+
+
+func brews() -> int:
+	return brew if brew_stage == stage else 0
+
+
+func add_brew() -> void:
+	brew = brews() + 1
+	brew_stage = stage
 
 
 func cursed() -> bool:

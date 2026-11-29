@@ -623,7 +623,7 @@ func _keep_found_pieces() -> void:
 		return
 	for id in profile_companion().get("owned", []):
 		if not ctx.run.companion.get("owned", []).has(id):
-			ctx.run.companion = Companion.with_piece(ctx.run.companion, String(id))
+			ctx.run.add_companion_piece(String(id))
 
 
 func _persist_companion() -> void:

@@ -340,12 +340,11 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 	var radius := float(row.get("radius_m", 24.0))
 	var spacing := float(row.get("formation_spacing_m", 2.6))
 	var paid_cost := ""
-	if ctx.run.bonus_cores >= int(row.get("core_cost", 1)) and ctx.run.lose_core():
+	if ctx.run.bonus_cores >= int(row.get("core_cost", 1)) and ctx.run.spend_cores(1):
 		paid_cost = "core"
 	else:
 		var hull_cost: float = float(ctx.run.max_hp) * float(row.get("hull_cost_share", 0.10))
-		ctx.run.hp = maxf(1.0, float(ctx.run.hp) - hull_cost)
-		ctx.run.since_damage = 0.0
+		ctx.run.pay_hull(hull_cost, 1.0)
 		paid_cost = "hull"
 	_memo_left = maxf(_memo_left, dur)
 	var forward: Vector3 = ctx.heading()

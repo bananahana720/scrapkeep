@@ -377,8 +377,7 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var floor_hp: float = ceilf(float(run.max_hp) * float(row["floor_share"]))
 	var want_loss: float = round(float(run.max_hp) * float(row["penalty_hp_share"]))
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
-	run.hp = maxf(floor_hp, float(run.hp) - actual_loss)
-	run.since_damage = 0.0
+	run.pay_hull(actual_loss, floor_hp)
 	return {"ok": true, "won": false, "cogs_paid": 0, "hp_lost": actual_loss, "floor_hp": floor_hp}
 
 

@@ -2389,7 +2389,7 @@ func _pay_piece() -> void:
 	var id := Companion.next_drop(ctx.run.companion)
 	if id == "":
 		return
-	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
+	ctx.run.add_companion_piece(id)
 	_piece_paid = true
 
 

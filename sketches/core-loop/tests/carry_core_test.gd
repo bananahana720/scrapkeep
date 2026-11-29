@@ -107,7 +107,7 @@ func _run_checks() -> void:
 	_check("panel", panel.socket_icons()[1] == "res_core" and run.companion.get("sockets", []) == ["primer_coil"] and run.carried_core == 1 and run.core_seat == "escape_vent",
 		"after a panel pick: sockets %s, carried %d, icons %s" % [run.companion.get("sockets"), run.carried_core, panel.socket_icons()])
 	# A found piece rewrites the doc (activities.gd _pay_piece); the ride is untouched.
-	run.companion = Companion.with_piece(run.companion, "primer_mesh")
+	run.add_companion_piece("primer_mesh")
 	_check("found piece", run.carried_core == 1 and run.core_seat == "escape_vent", "carried %d, seat %s" % [run.carried_core, run.core_seat])
 	# The profile keeps the whole companion, never the ride.
 	_game.flow._persist_companion()
