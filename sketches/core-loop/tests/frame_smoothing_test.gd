@@ -133,5 +133,5 @@ func _bodies() -> void:
 	for node: Node3D in _game.find_children("*", "Node3D", true, false):
 		if node.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_ON:
 			asking.append(String(_game.get_path_to(node)))
-	_t.eq("FS-4 only the ball's body asks for interpolation", asking, [String(_game.get_path_to(_game.player._rigid))])
-	_t.check("FS-4 the ball's body is interpolated and the lens is not", _game.player._rigid.is_physics_interpolated() and not _game.camera.is_physics_interpolated() and not _game.camera.cam.is_physics_interpolated(), "modes")
+	_t.eq("FS-4 only the ball's body asks for interpolation", asking, [String(_game.get_path_to(_game.player.body()))])
+	_t.check("FS-4 the ball's body is interpolated and the lens is not", _game.player.body().is_physics_interpolated() and not _game.camera.is_physics_interpolated() and not _game.camera.cam.is_physics_interpolated(), "modes")
