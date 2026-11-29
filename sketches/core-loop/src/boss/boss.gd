@@ -598,7 +598,7 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 
 
 func _shove_ball(kind: String, dv: Vector3, interrupts := true) -> void:
-	ctx.player.shove_planar(dv, interrupts, kind)
+	ctx.player.shove_now(dv, interrupts, kind)
 
 
 func suppress_lobbers() -> void:

@@ -6,7 +6,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPhrases := preload("res://src/presentation/music_phrases.gd")
 
-# Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls (SIGSEGV in _prepare_wobble).
+# quirk: Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls (SIGSEGV in _prepare_wobble).
 static var _rest_lock := Mutex.new()
 
 

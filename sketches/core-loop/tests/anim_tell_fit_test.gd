@@ -185,7 +185,6 @@ func _brindle() -> void:
 	_peak("boss_brindle", "drone_deploy", BossModel.blend_for("drone_deploy"), Rules.DRONE_WARN, "boss_model.gd:158 BLENDS")
 
 
-# Wardens: the charge clip warden_dress.gd BODY_CHARGE plays against PULSE_TELEGRAPH.
 func _wardens() -> void:
 	var window: float = WardenCls.PULSE_TELEGRAPH
 	for kind in WardenDress.BODY_CHARGE:
