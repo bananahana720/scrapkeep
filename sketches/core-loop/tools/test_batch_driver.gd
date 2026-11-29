@@ -245,8 +245,6 @@ func _reset() -> void:
 		if hooks != null:
 			if hooks.has_method("reset_for_tests"):
 				hooks.reset_for_tests()
-			elif hooks.has_method("_reset"):
-				hooks._reset()
 	CraftPropMeshes.reset_for_tests()
 	EnemyBossCraft.reset_for_tests()
 	ExperimentalSetpieceCraft.reset_for_tests()

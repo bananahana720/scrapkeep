@@ -1225,6 +1225,8 @@ function resetMethodText(text) {
   return kept.join("\n");
 }
 
+const lockValue = /^(?:Mutex|Semaphore|RWLock)\.new\(\)$/;
+
 function declaredValue(code) {
   const value = code.match(anyVarDecl)[3].match(/^\s*(?::(?!=)[^=]*)?:?=\s*(.*)$/)?.[1];
   return value === undefined ? null : gdValue(value).replace(/:$/, "");
@@ -1246,6 +1248,22 @@ export function lintL14(file, rel, text, driver, baseline = null) {
     if (baseline && (baseline.has(key) || baseline.has(relKey))) continue;
     const declared = declaredValue(logical.get(number) ?? stripComment(code));
     const values = strict.get(varName) ?? [];
+    if (lockValue.test(declared ?? "")) {
+      const replaced =
+        values.length > 0 ||
+        new RegExp(`(?<![\\w.])${varName}\\s*=(?!=)`).test(resetMethodText(text));
+      if (replaced)
+        out.push({
+          ...finding(
+            "L14",
+            file,
+            number,
+            `static lock ${varName} is replaced in a reset: keep the one lock, and in the reset take it, clear what it guards and release it`,
+          ),
+          key,
+        });
+      continue;
+    }
     if (values.length > 0 && resetMatchesDeclared(declared, values)) continue;
     const lenient =
       !staticVarDecl.test(code) ||

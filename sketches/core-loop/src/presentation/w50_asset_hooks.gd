@@ -56,10 +56,6 @@ static func reset_for_tests() -> void:
 	_orbital_mesh_cache = null
 
 
-static func _reset() -> void:
-	reset_for_tests()
-
-
 static func consumable_model_path(id: String) -> String:
 	return String(CONSUMABLE_MODELS.get(id, ""))
 
