@@ -19,6 +19,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
+const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 
 const PARK := "res://src/world/park/park_test.json"
 const BAKED := "res://assets/park/park_test"
@@ -302,6 +303,9 @@ func _tool_hash(tool: GDScript) -> void:
 		["HEADFRAME", "POOL_BELOW_NEST", "POOL_OFFSET", "POOL_RADIUS", "SINKHOLE"])
 	var full: String = tool.tool_sha256()
 	t.check("the tool hash reads its sources", full.length() == 64, full)
+	t.eq("the tool hash covers exactly the five swarm constants", full, tool.sources_sha256(tool.TOOL_FILES,
+		var_to_str([WardenSwarm.HEADFRAME, WardenSwarm.SINKHOLE, WardenSwarm.POOL_OFFSET, WardenSwarm.POOL_BELOW_NEST,
+			WardenSwarm.POOL_RADIUS])))
 	_write(SCRATCH + "/empty.gd", PackedByteArray())
 	t.eq("no tool hash from an empty file list, a missing file, an empty file or an empty swarm text",
 		[tool.sources_sha256([], "x"), tool.sources_sha256(["res://tools/no_such_tool.gd"], "x"),

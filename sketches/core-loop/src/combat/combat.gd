@@ -4474,8 +4474,8 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 func _reset_w47_h2_state() -> void:
 	cannon.reset_w47_h2_state()
 	var tarn_claw = get_node_or_null("TarnClaw")
-	if tarn_claw != null and tarn_claw.has_method("_clear"):
-		tarn_claw._clear()
+	if tarn_claw != null:
+		tarn_claw.release_all()
 
 
 static func spawnable_kinds(world := 0) -> Array[String]:

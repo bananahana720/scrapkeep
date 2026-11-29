@@ -63,15 +63,15 @@ func setup(owner) -> void:
 		_entry_holds = 0
 		_dragged.clear()
 		_cards.clear()
-		_clear())
+		release_all())
 	ctx.events.stage_entered.connect(func(_stage: int, retry: bool):
 		_holds = _entry_holds if retry else _holds
 		_entry_holds = _holds
 		_dragged.clear()
 		_cards.clear()
-		_clear())
-	ctx.events.stage_content_cleared.connect(func(_reason: String): _clear())
-	ctx.events.player_died.connect(_clear)
+		release_all())
+	ctx.events.stage_content_cleared.connect(func(_reason: String): release_all())
+	ctx.events.player_died.connect(release_all)
 	ctx.events.line_state_changed.connect(func(_state: String, _target: Node3D, _at: Vector3, _cause: String):
 		if not drag.is_empty() and not _line_matches():
 			_stop_drag()
@@ -481,7 +481,7 @@ func _clear_piece() -> void:
 		ctx.player.indicator.clear("tarn_vice")
 
 
-func _clear() -> void:
+func release_all() -> void:
 	_stop_drag()
 	_stop_pendulum_guard()
 	seized = {}

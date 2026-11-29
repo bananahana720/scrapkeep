@@ -107,7 +107,7 @@ func _switch_pilot(class_id: String, at: Vector3) -> void:
 	_game.camera._process(0.0)
 	_player.intent.clear()
 	if _claw != null:
-		_claw._clear()
+		_claw.release_all()
 
 
 func _run() -> void:

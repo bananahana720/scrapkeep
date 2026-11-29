@@ -15,7 +15,7 @@ const RETIRED := "_(nearest_list|heat|post_consumable_buff|clear_buff|synergy_co
 const APPLY_POSTURE := "(?<![A-Za-z0-9_])_apply_posture(?![A-Za-z0-9_])"
 const POSTURE_FIGHT := "(?:\\bfight\\(\\)|\\bcall\\(\"fight\"\\))\\s*[!=]=\\s*\"posture\""
 const PRIVATE_PROBE := "has_method\\(\\s*\"(_[A-Za-z0-9_]*)\""
-const PRIVATE_PROBES_LEFT := ["combat.gd:_clear", "combat.gd:_knocked_speed", "consumable_runtime.gd:_tear",
+const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed", "consumable_runtime.gd:_tear",
 	"counter.gd:_just_struck", "flail.gd:_clear_telegraph", "flail.gd:_end_attack", "flail.gd:_stagger",
 	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
 const ULTIMATE_REACH := "(?<![A-Za-z0-9_])(?:ultimate|ult)\\._[A-Za-z]" \
@@ -38,6 +38,14 @@ class PlatedDummy:
 
 	func plating_for(hit: String, _part: String) -> float:
 		return 12.0 if hit == "torch" else plating
+
+
+class BossPieceDummy:
+	extends Node3D
+	var kind := "brindle_hull"
+
+	func fight() -> String:
+		return "posture"
 
 
 func _combat_decl_owners(t, pattern: String) -> Array:
@@ -74,7 +82,8 @@ func run(t) -> void:
 		_combat_decl_owners(t, DECL + "func take_damage\\(").filter(
 			func(p: String) -> bool: return p in ["counter.gd", "drill_crew.gd", "plated_brute.gd"]), ["counter.gd"])
 	t.eq("warden_mind shares Warden.parse_point",
-		_combat_decl_owners(t, DECL + "func (_point|parse_point)\\([^,)]*\\)"), ["warden.gd"])
+		_combat_decl_owners(t, DECL + "func (_point|parse_point)\\(").filter(
+			func(p: String) -> bool: return p != "actives/glass_lance.gd"), ["warden.gd"])
 	_caught(t, "the declaration checks count static, annotated and indented forms", DECL + "(?:func|var) (_fill|_absorb)\\b",
 		["static func _fill(", "@export var _absorb := 0", "\tfunc _fill(", "@warning_ignore(\"unused\") static func _fill("])
 
@@ -166,9 +175,9 @@ func _warden_questions(t) -> void:
 
 	var combat = Combat.new()
 	var warden := Warden.new()
-	var piece := PlatedDummy.new()
-	piece.kind = "brindle_hull"
+	var piece := BossPieceDummy.new()
 	var chaser := PlatedDummy.new()
+	t.check("the boss-piece stand-in fights on posture as a BossTarget does", combat.fights_posture(piece))
 	t.eq("combat.is_warden answers for a Warden, a boss piece and a chaser",
 		[combat.is_warden(warden), combat.is_warden(piece), combat.is_warden(chaser)], [true, false, false])
 	t.eq("combat.warden_or_boss_piece answers for a Warden, a boss piece and a chaser",
