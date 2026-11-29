@@ -427,6 +427,11 @@ export function coveredFiles(text) {
   return [...new Set(text.match(new RegExp(`${SRC}/[A-Za-z0-9_/]+\\.gd`, "g")) ?? [])].sort();
 }
 
+export function citedNames(text) {
+  const live = text.split(/^## Sync history[ \t]*$/m)[0];
+  return [...new Set(live.match(/(?<![\w.\]>])_+[A-Za-z]\w*/g) ?? [])].sort();
+}
+
 const states = (p) => (p.distinct === null ? "?" : p.distinct.toLocaleString("en-US"));
 const said = (p) =>
   p.outcome === "clean"
