@@ -19,6 +19,9 @@ class DoubleEnemy:
 	func is_dead() -> bool:
 		return dead
 
+	func is_charging() -> bool:
+		return false
+
 	func knock(_direction: Vector3, _force: float) -> void:
 		knocks += 1
 
