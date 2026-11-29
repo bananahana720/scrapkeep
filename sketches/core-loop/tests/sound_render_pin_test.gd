@@ -8,7 +8,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
 
-# Godot's float output can differ in the last bit between macOS and Linux, so only RECORDED_ON compares bytes.
 const RECORDED_ON := "macOS arm64"
 const OTHER_PLATFORMS: Array[String] = ["Linux x86_64"]
 const STATIC_VAR := "(?m)^\\s*(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*static\\s+(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*var\\s+([A-Za-z_]\\w*)"

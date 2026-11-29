@@ -1,6 +1,7 @@
 extends Node3D
 
 const EventGround := preload("res://src/world/events/event_ground.gd")
+const Groups := preload("res://src/core/groups.gd")
 const WaterSurface := EventGround.Surface
 const OverlayMap := EventGround.OverlayMap
 
@@ -102,7 +103,7 @@ class WaterField:
 func setup(world_ref) -> void:
 	world = world_ref
 	name = "NaturalEvents"
-	add_to_group("world_telegraphs")
+	add_to_group(Groups.WORLD_TELEGRAPHS)
 	_original_map = world.terrain.map()
 	_original_flood = world.terrain.flood
 	for site in _original_map.park.park_rows:

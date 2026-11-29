@@ -2,6 +2,8 @@ extends AnimatableBody3D
 
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 const SLATE := Color("5d6b78")
 const HIT_GLOW := 0.7
@@ -45,8 +47,8 @@ func setup(boss_ref, role_name: String, id: String, body_size: Vector3, capsule:
 	radius = capsule.x
 	half_height = capsule.y
 	sync_to_physics = false
-	collision_layer = 0
-	collision_mask = 0
+	collision_layer = PhysicsLayers.NONE
+	collision_mask = PhysicsLayers.NONE
 	if body_size != Vector3.ZERO:
 		set_solid(true)
 		var shape := CollisionShape3D.new()
@@ -54,7 +56,7 @@ func setup(boss_ref, role_name: String, id: String, body_size: Vector3, capsule:
 		box.size = body_size
 		shape.shape = box
 		add_child(shape)
-	add_to_group("enemy")
+	add_to_group(Groups.ENEMY)
 
 
 var body_boxes := Callable()
@@ -65,8 +67,8 @@ func screen_bound_boxes() -> Array:
 
 
 func set_solid(on: bool, as_world := false) -> void:
-	set_collision_layer_value(3, on and not as_world)
-	set_collision_layer_value(1, on and as_world)
+	set_collision_layer_value(PhysicsLayers.ENEMY_LAYER, on and not as_world)
+	set_collision_layer_value(PhysicsLayers.WORLD_LAYER, on and as_world)
 
 
 func tint_with(material: StandardMaterial3D) -> void:

@@ -1,6 +1,7 @@
 extends Node
 
 const DevCommands := preload("res://src/dev/dev_commands.gd")
+const Groups := preload("res://src/core/groups.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -254,7 +255,7 @@ func _snap_enemies() -> Array:
 	if not is_inside_tree() or not is_instance_valid(game):
 		return out
 	var ball_pos: Vector3 = game.player.ball_position() if game.player != null else Vector3.ZERO
-	for e in get_tree().get_nodes_in_group("enemy"):
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(e) or e.is_queued_for_deletion():
 			continue
 		var pos: Vector3 = e.global_position if e is Node3D else Vector3.ZERO
@@ -301,8 +302,8 @@ func _snap_telegraphs() -> Array:
 		return out
 	var ball_pos: Vector3 = game.player.ball_position() if game.player != null else Vector3.ZERO
 	var seen := {}
-	var nodes: Array = get_tree().get_nodes_in_group("telegraph")
-	if Threat.GROUP != "telegraph":
+	var nodes: Array = get_tree().get_nodes_in_group(Groups.TELEGRAPH)
+	if Threat.GROUP != Groups.TELEGRAPH:
 		nodes = nodes + get_tree().get_nodes_in_group(Threat.GROUP)
 	for node in nodes:
 		if not is_instance_valid(node) or node.is_queued_for_deletion():
@@ -847,12 +848,12 @@ func _snap_anomalies() -> Dictionary:
 		var cam := get_viewport().get_camera_3d()
 		if is_instance_valid(cam) and not cam.global_position.is_finite():
 			items.append({"kind": "non_finite", "who": "camera.global_position"})
-		for e in get_tree().get_nodes_in_group("enemy"):
+		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 			if is_instance_valid(e) and not e.is_queued_for_deletion() and e is Node3D and not e.global_position.is_finite():
 				items.append({"kind": "non_finite", "who": "enemy:%s" % String(e.kind if "kind" in e else e.name)})
 		var seen := {}
-		var teles: Array = get_tree().get_nodes_in_group("telegraph")
-		if Threat.GROUP != "telegraph":
+		var teles: Array = get_tree().get_nodes_in_group(Groups.TELEGRAPH)
+		if Threat.GROUP != Groups.TELEGRAPH:
 			teles = teles + get_tree().get_nodes_in_group(Threat.GROUP)
 		for t in teles:
 			if not is_instance_valid(t) or t.is_queued_for_deletion() or seen.has(t.get_instance_id()):

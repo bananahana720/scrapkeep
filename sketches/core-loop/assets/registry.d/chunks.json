@@ -1,0 +1,13 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/chunks.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:dress_chunk",
+   "provenance": {
+    "recipe": "tools/blender/chunks.py"
+   }
+  }
+ ]
+}

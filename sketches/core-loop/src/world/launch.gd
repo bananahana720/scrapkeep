@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const LIFT := 24.0
@@ -18,7 +19,7 @@ const LANDING_LIMIT := 4.0
 const THREADED := 0.05
 const TURN_TIME := 0.45
 
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 var landing_point := Vector3.INF
 
 var _origin := Vector3.ZERO

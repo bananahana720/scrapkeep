@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GRAVITY := 26.0
+const ENGINE_GRAVITY := 9.8
 const CRUISE_MPS := 14.0
 
 const SPECS := [

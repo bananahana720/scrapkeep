@@ -1,6 +1,8 @@
 extends Node3D
 
 const Elements := preload("res://src/build/elements.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -20,6 +22,7 @@ const STEAM := Color("e8edf2")
 const ELEMENT_COLOURS := {"arc": Palette.ARC, "frost": FROST, "kinetic": Palette.COPPER, "heat": HEAT}
 const REACH := 4.5
 const MAX_SLABS := 64
+const CREATED_SURFACE_GROUP := "created_surface"
 const MAX_ZONES := 6
 const MAX_STEAM_CLOUDS := 6
 const MAX_PUFFS := 40
@@ -244,10 +247,10 @@ func _create_surface(surface: Dictionary, result: Dictionary) -> void:
 		_remove_slab(0, false)
 	var body := StaticBody3D.new()
 	body.name = "Ice"
-	body.collision_layer = 0
-	body.collision_mask = 0
-	body.set_collision_layer_value(1, true)
-	body.add_to_group("created_surface")
+	body.collision_layer = PhysicsLayers.NONE
+	body.collision_mask = PhysicsLayers.NONE
+	body.set_collision_layer_value(PhysicsLayers.WORLD_LAYER, true)
+	body.add_to_group(CREATED_SURFACE_GROUP)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = radius
@@ -321,7 +324,7 @@ func _shatter(row: Dictionary, result: Dictionary) -> void:
 		i -= 1
 	var struck := 0
 	if ctx != null and ctx.spawner != null and not shattered.is_empty():
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			for spot in shattered:
 				if (enemy as Node3D).global_position.distance_to(spot) <= row["radius"]:
 					ctx.spawner.strike(enemy, "arc", row["damage"] * shatter_scale)
@@ -353,7 +356,7 @@ func _steam_cloud(row: Dictionary, result: Dictionary) -> void:
 	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5))
 	var struck := 0
 	if is_inside_tree():
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var p: Vector3 = (enemy as Node3D).global_position
 			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 1.5:
 				if _evolution_strike(enemy, damage, "item_proc"):
@@ -378,7 +381,7 @@ func _storm_pulse(cloud_idx: int, row: Dictionary, result: Dictionary) -> void:
 	flash_ring(at + Vector3.UP * 0.25, radius, Palette.ARC.lerp(STEAM, 0.35))
 	var struck := 0
 	if is_inside_tree():
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var node := enemy as Node3D
 			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
 				continue
@@ -404,7 +407,7 @@ func _flash_condense(cloud_idx: int, row: Dictionary, result: Dictionary) -> voi
 	puff(at + Vector3.UP * 0.3)
 	var struck := 0
 	if is_inside_tree():
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var node := enemy as Node3D
 			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
 				continue
@@ -434,7 +437,7 @@ func _flash_melt(row: Dictionary, result: Dictionary) -> void:
 	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(Palette.ICE, 0.5))
 	var struck := 0
 	if not melted.is_empty():
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var p: Vector3 = (enemy as Node3D).global_position
 			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 1.5:
 				if _evolution_strike(enemy, damage, "item_proc"):
@@ -478,7 +481,7 @@ func shatter_slabs_in_ring(at: Vector3, radius: float, source := "item_proc") ->
 		i -= 1
 	var struck := 0
 	if shattered > 0:
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 			if (enemy as Node3D).global_position.distance_to(at) <= radius and _evolution_strike(enemy, shatter_damage(), source):
 				struck += 1
 	return {"shattered": shattered, "struck": struck}
@@ -554,7 +557,7 @@ func _shard_cone(apex: Vector3, dir: Vector3, source: String) -> Dictionary:
 		"damage": shatter_damage(), "struck": []}
 	cone["node"] = _draw_cone(cone)
 	_cone_shards(cone)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if in_shard_cone(cone, (enemy as Node3D).global_position) and _evolution_strike(enemy, float(cone["damage"]), source):
 			(cone["struck"] as Array).append(enemy)
 	shard_cone.emit(cone)
@@ -726,7 +729,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 
 
 func _touch_near(element_id: String, at: Vector3, radius: float) -> void:
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var p: Vector3 = (enemy as Node3D).global_position
 		if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= radius + 1.5:
 			touch(enemy, element_id)
@@ -776,7 +779,7 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 func _in_area(fusion: Dictionary) -> Array:
 	var at: Vector3 = fusion["at"]
 	var found := []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var p: Vector3 = (enemy as Node3D).global_position
 		if Vector2(p.x - at.x, p.z - at.z).length() <= fusion["radius"] and absf(p.y - at.y) <= fusion["radius"]:
 			found.append(enemy)
@@ -922,7 +925,7 @@ func _zap_zone(zone: Dictionary) -> void:
 	if ctx == null or ctx.spawner == null:
 		return
 	var at: Vector3 = zone["at"]
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var p: Vector3 = (enemy as Node3D).global_position
 		if Vector2(p.x - at.x, p.z - at.z).length() > zone["radius"] or p.y > float(zone["surface_y"]) + 1.6:
 			continue

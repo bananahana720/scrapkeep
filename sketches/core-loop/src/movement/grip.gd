@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 
 const POLE := "pole"
@@ -21,7 +22,7 @@ static func grip(ball_heft: float, body_heft: float, can_anchor := true) -> Stri
 
 
 static func of(body, ball_heft: float, body_heft: float = INF, on := true) -> String:
-	if not is_instance_valid(body) or not body.is_in_group("enemy"):
+	if not is_instance_valid(body) or not body.is_in_group(Groups.ENEMY):
 		return ""
 	if not on:
 		return REEL

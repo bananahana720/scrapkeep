@@ -7,7 +7,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_tarn.py",
+    "recipe": "tools/blender/pilot_tarn.py, then tools/blender/pilot_clips.py tarn",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   }

@@ -7,6 +7,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Groups := preload("res://src/core/groups.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 signal piece_shattered(bounds: AABB)
@@ -914,7 +915,7 @@ func _run_fx(delta: float) -> void:
 				_finish(s)
 				continue
 			if not s.puff:
-				s.vel.y -= PropKicks.GRAVITY * delta
+				s.vel.y -= Tuning.GRAVITY * delta
 				s.pos += s.vel * delta
 				if s.pos.y <= s.ground + SHARD_SIZE * 0.5 and s.vel.y < 0.0:
 					s.pos.y = s.ground + SHARD_SIZE * 0.5

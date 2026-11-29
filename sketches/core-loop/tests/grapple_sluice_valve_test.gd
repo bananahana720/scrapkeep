@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
@@ -112,7 +113,7 @@ func _check_glb_and_sockets() -> void:
 		bite.collision_layer == Augments.WORLD_MASK
 		and bite.is_in_group(Augments.WORLD_ANCHOR_GROUP)
 		and bite.is_in_group(Augments.ANCHOR_GROUP)
-		and bite.is_in_group(SluiceValves.BITE_GROUP),
+		and bite.is_in_group(Groups.SLUICE_VALVE_BITE),
 		"layer=%d" % bite.collision_layer)
 	sv.free()
 

@@ -5,13 +5,14 @@ const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
 const AmbientPool := preload("res://src/presentation/ambient_pool.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 const TICK_S := 0.1
 const VIEW_END_M := 140.0
 const ROOF_REACH_M := 14.0
 const ROOF_MIN_M := 1.5
 const FALLBACK_ROOF_M := 2.5
-const WORLD_MASK := 1
 const MAX_SLOPE_DEG := 30.0
 const SLOPE_STEP_M := 1.0
 const COVER_REACH_M := 40.0
@@ -165,14 +166,14 @@ static func unfit(ground: Callable, space: PhysicsDirectSpaceState3D, at: Vector
 	if space == null:
 		return false
 	var floor_y: float = ground.call(at.x, at.y, 0.0).y
-	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + COVER_REACH_M, at.y), Vector3(at.x, floor_y - 1.0, at.y), WORLD_MASK)
+	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + COVER_REACH_M, at.y), Vector3(at.x, floor_y - 1.0, at.y), PhysicsLayers.WORLD_MASK)
 	var hit := space.intersect_ray(query)
 	return not hit.is_empty() and float(hit["position"].y) - floor_y > COVER_DY_M
 
 
 static func _has_roof(ground: Callable, space: PhysicsDirectSpaceState3D, at: Vector2) -> bool:
 	var floor_y: float = ground.call(at.x, at.y, 0.0).y
-	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + 0.5, at.y), Vector3(at.x, floor_y + ROOF_REACH_M, at.y), WORLD_MASK)
+	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + 0.5, at.y), Vector3(at.x, floor_y + ROOF_REACH_M, at.y), PhysicsLayers.WORLD_MASK)
 	var hit := space.intersect_ray(query)
 	return not hit.is_empty() and float(hit["position"].y) - floor_y >= ROOF_MIN_M
 
@@ -181,7 +182,7 @@ func _roof_above(at: Vector2) -> float:
 	var floor_y: float = _ground.call(at.x, at.y, 0.0).y
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + 0.5, at.y), Vector3(at.x, floor_y + ROOF_REACH_M, at.y), WORLD_MASK)
+		var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + 0.5, at.y), Vector3(at.x, floor_y + ROOF_REACH_M, at.y), PhysicsLayers.WORLD_MASK)
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			return maxf(float(hit["position"].y) - floor_y - 0.1, FALLBACK_ROOF_M * 0.5)
@@ -215,10 +216,10 @@ func _tick(dt: float) -> void:
 func _gather() -> Dictionary:
 	var threats: Array = []
 	var telegraphs: Array = []
-	for e in get_tree().get_nodes_in_group("enemy"):
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(e) and e is Node3D and not (e.has_method("is_dead") and e.is_dead()):
 			threats.append(e.global_position)
-	for g in get_tree().get_nodes_in_group("telegraph"):
+	for g in get_tree().get_nodes_in_group(Groups.TELEGRAPH):
 		if is_instance_valid(g) and g is Node3D and g.is_visible_in_tree():
 			var at: Vector3 = g.center if "center" in g else g.global_position
 			telegraphs.append(at)

@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Pixel digests hold on macOS only, where they were recorded: the painted noise and sky run float work that may
-# differ in the last bit on the Linux build.
 
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")

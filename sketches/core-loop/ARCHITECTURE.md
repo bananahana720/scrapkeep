@@ -33,7 +33,7 @@ To count tracked `.gd` scripts, run `git ls-tree -r --name-only HEAD sketches/co
 4. `build` (`src/build/build.gd`) -> sets `ctx.build`.
 5. `boss` (`src/boss/boss.gd`, loaded if present) -> sets `ctx.boss`.
 6. `ctx.screen_busy` (`ScreenBusy`), then `presentation` (`src/presentation/presentation.gd`).
-7. `flow.setup(ctx, beacon, Build.Panels.draw)`, optional `RunStore`, HUD/screens/radio/notes/tuning UI, optional `--dev` console, optional `--experimental-depth` bridge, and the deferred menu steps (`camp_hub`, the met-enemy watch, `workshop`, `pause_menu`).
+7. `flow.setup(ctx, beacon, Build.Panels.draw, VictoryLap, Arena, EventDirector, BOSS_PATH, StartPickCard.mount)`: the flow loads no script above `src/core`, so the victory lap, the Slag Bowl's read-ahead, the stage events' prewarm, the scene boss's script path and the start-pick card's builder (which hangs the card's layer under `Flow`) come in here, and a flow missing any of them logs an error and refuses every run start. Then the optional `RunStore`, HUD/screens/radio/notes/tuning UI, optional `--dev` console, optional `--experimental-depth` bridge, and the deferred menu steps (`camp_hub`, the met-enemy watch, `workshop`, `pause_menu`).
 
 ## Primary runtime state owners
 

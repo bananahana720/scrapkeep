@@ -14,10 +14,6 @@ const DeathCause := preload("res://src/core/death_cause.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const StartPickCard := preload("res://src/ui/start_pick_card.gd")
-const VictoryLap := preload("res://src/world/victory_lap.gd")
-const SlagBowl := preload("res://src/boss/arena.gd")
-const EventDirector := preload("res://src/world/event_director.gd")
 
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
@@ -64,7 +60,6 @@ const WARDEN_MATCH := 6.0
 var _warned := {}
 
 var boss_row_override := {}
-const SCENE_BOSS := "res://src/boss/boss.gd"
 var _row_modules := {}
 var _boss_reads := {}
 var _boss_warms := {}
@@ -90,22 +85,34 @@ var _entrance := {}
 var _save_spend_owed := false
 var _owed_entrance := {}
 var _draw_panel := Callable()
+var _victory_lap: GDScript = null
+var _arena: GDScript = null
+var _event_director: GDScript = null
+var _scene_boss_script := ""
+var _missing_hand_ins: Array[String] = []
 
 
-func setup(ctx_ref, beacon_ref, draw_panel_fn := Callable()) -> void:
+func setup(ctx_ref, beacon_ref, draw_panel_fn := Callable(), victory_lap: GDScript = null, arena: GDScript = null,
+		event_director: GDScript = null, scene_boss_script := "", mount_start_card := Callable()) -> void:
 	ctx = ctx_ref
 	beacon = beacon_ref
 	_draw_panel = draw_panel_fn
+	_victory_lap = victory_lap
+	_arena = arena
+	_event_director = event_director
+	_scene_boss_script = scene_boss_script
 	classes = ClassDef.all()
-	var layer := CanvasLayer.new()
-	layer.layer = 5
-	add_child(layer)
-	start_card = StartPickCard.new()
-	layer.add_child(start_card)
-	start_card.pick_requested.connect(take_start_pick)
-	start_card.reroll_requested.connect(reroll_start_pick)
-	start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
-	start_card.covered = _start_card_covered
+	start_card = mount_start_card.call(self) if mount_start_card.is_valid() else null
+	if start_card != null:
+		start_card.pick_requested.connect(take_start_pick)
+		start_card.reroll_requested.connect(reroll_start_pick)
+		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.covered = _start_card_covered
+	var given := {"victory lap": victory_lap != null, "boss arena": arena != null, "event director": event_director != null,
+		"scene boss script": scene_boss_script != "", "start card": start_card != null}
+	_missing_hand_ins.assign(given.keys().filter(func(hand_in: String) -> bool: return not given[hand_in]))
+	if not _missing_hand_ins.is_empty():
+		push_error("flow: setup is missing the %s; no run will start" % ", ".join(_missing_hand_ins))
 	ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
 	ctx.events.player_died.connect(_on_player_died)
 	ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
@@ -158,8 +165,8 @@ func _boss_module() -> Node:
 
 
 func _module_for(world: int) -> Node:
-	var path := String(boss_row(world).get("script", SCENE_BOSS))
-	if path == SCENE_BOSS:
+	var path := String(boss_row(world).get("script", _scene_boss_script))
+	if path == _scene_boss_script:
 		return _scene_boss()
 	if not _row_modules.has(path):
 		_row_modules[path] = _load_module(path)
@@ -185,8 +192,10 @@ func _exit_tree() -> void:
 			script = ResourceLoader.load_threaded_get(path)
 		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
 			script.call("settle_arena")
-	EventDirector.settle_prewarm()
-	SlagBowl.drop_ahead()
+	if _event_director != null:
+		_event_director.settle_prewarm()
+	if _arena != null:
+		_arena.drop_ahead()
 
 
 func _load_module(path: String) -> Node:
@@ -208,12 +217,12 @@ func _read_boss_ahead() -> void:
 	if ctx.stages.BOSS == "" or not ctx.stages.is_world_last(ctx.run.stage):
 		return
 	var row: Dictionary = boss_row(ctx.stages.world_of(ctx.run.stage))
-	var path := String(row.get("script", SCENE_BOSS))
+	var path := String(row.get("script", _scene_boss_script))
 	if not bool(row.get("built", false)) or _row_modules.has(path):
 		return
-	if path == SCENE_BOSS:
+	if path == _scene_boss_script:
 		if _scene_boss() != null:
-			SlagBowl.warm_ahead()
+			_arena.warm_ahead()
 		return
 	if not _boss_reads.has(path):
 		_boss_reads[path] = null
@@ -325,7 +334,7 @@ func choose_class(index: int) -> void:
 
 
 func launch_from_title(chosen: Resource) -> bool:
-	if state != TITLE or chosen == null:
+	if state != TITLE or chosen == null or _refused():
 		return false
 	_begin_run(chosen)
 	return true
@@ -339,6 +348,8 @@ func new_run() -> void:
 
 
 func show_start_card() -> void:
+	if start_card == null:
+		return
 	var take = ctx.root.get("launch_take")
 	var host = ctx.root.get_node_or_null("Workshop")
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
@@ -404,7 +415,16 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 	return true
 
 
+func _refused() -> bool:
+	if _missing_hand_ins.is_empty():
+		return false
+	push_error("flow: no run starts without the %s from setup" % ", ".join(_missing_hand_ins))
+	return true
+
+
 func _begin_run(chosen: Resource) -> void:
+	if _refused():
+		return
 	_untake()
 	_flush_save_spend()
 	if store == null:
@@ -486,7 +506,7 @@ func continue_refusal() -> String:
 
 
 func resume_run() -> bool:
-	if in_play():
+	if in_play() or _refused():
 		return false
 	var doc := saved_run()
 	if doc.is_empty():
@@ -828,8 +848,8 @@ func arrival_heading_after(stage: int) -> Vector3:
 	if ctx.stages.is_world_last(stage) and ctx.stages.BOSS != "":
 		var row: Dictionary = boss_row(ctx.stages.world_of(stage))
 		if bool(row.get("built", false)):
-			var path := String(row.get("script", SCENE_BOSS))
-			var boss = _scene_boss() if path == SCENE_BOSS else _row_modules.get(path)
+			var path := String(row.get("script", _scene_boss_script))
+			var boss = _scene_boss() if path == _scene_boss_script else _row_modules.get(path)
 			if is_instance_valid(boss) and boss.has_method("arrival_heading"):
 				return boss.arrival_heading()
 			return Vector3.ZERO
@@ -849,10 +869,7 @@ func _place_beacon() -> void:
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
 	if ctx.stages == preload("res://src/core/park_defs.gd"):
-		const ParkMap := preload("res://src/world/park/park_map.gd")
-		var map = ctx.terrain.map()
-		if map is ParkMap and map.ok:
-			radius = map.reach_m
+		radius = ctx.terrain.beacon_reach(radius)
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius)
 	if is_instance_valid(warden):
 		warden.queue_free()
@@ -1002,7 +1019,7 @@ func _prewarm_next_stage_events() -> void:
 		return
 	var next_stage: int = ctx.run.stage + 1
 	if next_stage <= int(ctx.stages.COUNT):
-		EventDirector.prewarm_stage_families(ctx.terrain, next_stage)
+		_event_director.prewarm_stage_families(ctx.terrain, next_stage)
 
 
 func _resume_after_boss(velocity: Vector3) -> void:
@@ -1078,7 +1095,7 @@ func _begin_ending() -> bool:
 	boss_active = false
 	in_arena = false
 	ctx.events.stage_content_cleared.emit("lap")
-	lap = VictoryLap.new()
+	lap = _victory_lap.new()
 	ctx.root.add_child(lap)
 	if not lap.build(ctx):
 		warn_once("victory_lap", "flow: the crater did not place; the run ends without the victory lap")
@@ -1299,7 +1316,7 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	if map.has_method("net_deck_height"):
 		var deck: float = map.net_deck_height()
 		if ball.y < deck - NET_DECK_SLACK:
-			var radius: float = preload("res://src/movement/tuning.gd").RADIUS
+			var radius: float = ctx.tuning.RADIUS
 			ctx.player.reset_to(Vector3(ball.x, deck + radius, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:

@@ -7,7 +7,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/cut_face_long.py",
+    "recipe": "tools/blender/dig_stone/cut_face_long.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   }

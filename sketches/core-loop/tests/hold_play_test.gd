@@ -6,9 +6,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const Workshop := preload("res://src/ui/workshop.gd")
 
-# Headless cannot capture a mouse, so MouseGame keeps the capture flag game.gd asks for.
 
-class MouseGame extends "res://src/game.gd":
+class CaptureFlagGame extends "res://src/game.gd":
 	var captured := true
 
 	func capture_mouse(capture: bool) -> void:
@@ -29,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	game = MouseGame.new()
+	game = CaptureFlagGame.new()
 	game.test_mode = true
 	root.add_child(game)
 	await process_frame

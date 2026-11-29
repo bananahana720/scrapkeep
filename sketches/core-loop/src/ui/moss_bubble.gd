@@ -10,6 +10,7 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 
 const TEXT_WIDTH := 330.0
@@ -25,7 +26,6 @@ const FADE := 0.25
 const HAND := 15.0
 const GESTURE_SECONDS := 0.6
 const INTRO_HOLD := 4.0
-const KEEP_CLEAR_GROUP := "speech_keep_clear"
 const KEEP_CLEAR_GAP := 8.0
 const SEAT_SPEED := 900.0
 const PLATE_AT := Vector2(6.0, 4.0)
@@ -654,7 +654,7 @@ func _seat(delta: float) -> void:
 	if not is_equal_approx(position.y, _seated_y):
 		_seat_base = position.y
 	var rects: Array[Rect2] = []
-	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.SPEECH_KEEP_CLEAR):
 		if node.has_method("keep_clear_rects"):
 			rects.append_array(node.keep_clear_rects())
 	var limit := ScreenRegions.rect("prompts", get_viewport().get_visible_rect().size).position.y
