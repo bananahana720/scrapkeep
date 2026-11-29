@@ -436,7 +436,6 @@
     "sketches/core-loop/tests/arena_posture_record_test.gd",
     "sketches/core-loop/tests/attack_budget_test.gd",
     "sketches/core-loop/tests/attack_facts_enemy_test.gd",
-    "sketches/core-loop/tests/borderlands_look_test.gd",
     "sketches/core-loop/tests/boss_pickup_asset_test.gd",
     "sketches/core-loop/tests/boss_plate_test.gd",
     "sketches/core-loop/tests/bot_cadence_band_test.gd",
