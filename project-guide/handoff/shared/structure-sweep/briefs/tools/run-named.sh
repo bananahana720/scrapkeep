@@ -11,7 +11,12 @@ if [ "$1" = "--one" ]; then
   H="$PWD/artifacts/local/mac-home/named-$n"
   mkdir -p "$H" "$OUT"
   env HOME="$H" "$GODOT_BIN" --headless --path sketches/core-loop -s "$2" > "$OUT/named-$n.log" 2>&1
-  echo "$n exit $? $(grep -E "^$n: (PASS|FAIL)" "$OUT/named-$n.log" | tail -1 | cut -c1-100)"
+  code=$?
+  verdict="$(grep -E "^$n: (PASS|FAIL)" "$OUT/named-$n.log" | tail -1 | cut -c1-100)"
+  case "$code:$verdict" in
+    "0:$n: PASS"*) echo "$n PASS ${verdict#"$n: PASS"}" ;;
+    *) echo "$n FAIL exit $code ${verdict:-printed no verdict; see $OUT/named-$n.log}" ;;
+  esac
   exit 0
 fi
 for t in "$@"; do printf '%s\n' "$t"; done | xargs -P "${JOBS:-6}" -n 1 sh "$0" --one
