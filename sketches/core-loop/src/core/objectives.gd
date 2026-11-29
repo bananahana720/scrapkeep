@@ -130,19 +130,6 @@ static func detour_shown(id: String) -> bool:
 	return id in DETOUR_UNDER
 
 
-static func detour_site_matches(site, id: String, good: bool, already_ticked = null) -> bool:
-	if site == null or not is_instance_valid(site) or String(site.id) != id:
-		return false
-	if good:
-		if already_ticked != null and site == already_ticked:
-			return false
-		if "done" in site and not bool(site.done):
-			return false
-	elif "done" in site and bool(site.done):
-		return false
-	return true
-
-
 static func cage_words(prompt: String) -> String:
 	if prompt == "" or prompt.split(" ", false).size() > MAX_WORDS:
 		return CAGE_WORDS
@@ -281,6 +268,20 @@ class Detour:
 	extends RefCounted
 
 	var site = null
+	var ticked = null
+
+	func note(id: String, good: bool) -> bool:
+		if site == null or not is_instance_valid(site) or String(site.id) != id:
+			return false
+		if good:
+			if ticked != null and site == ticked:
+				return false
+			if "done" in site and not bool(site.done):
+				return false
+			ticked = site
+		elif "done" in site and bool(site.done):
+			return false
+		return true
 
 	func pick(ball: Vector3, waiting: Array, sites: Array, warden_at, let_go_m: float) -> Dictionary:
 		if not waiting.is_empty():
@@ -308,6 +309,7 @@ class Detour:
 
 	func clear() -> void:
 		site = null
+		ticked = null
 
 	static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
 		var to_point := Vector2(point.x - ball.x, point.z - ball.z)

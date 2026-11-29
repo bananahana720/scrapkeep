@@ -455,12 +455,30 @@ func _detour(t) -> void:
 	site_a.set_script(preload("res://src/world/activities.gd").Site)
 	site_a.id = "cracked_cache"
 	site_a.done = false
-	t.eq("uncracked named cache rejects another cache's done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), false)
+	var d := Objectives.Detour.new()
+	t.eq("with no held site no event counts", d.note("cracked_cache", true), false)
+	d.site = site_a
+	t.eq("uncracked named cache rejects another cache's done event", d.note("cracked_cache", true), false)
+	t.eq("a rejected done event ticks nothing", d.ticked, null)
+	t.eq("a lost event on the unfinished named site counts", d.note("cracked_cache", false), true)
+	t.eq("a lost event ticks nothing", d.ticked, null)
 	site_a.done = true
-	t.eq("cracked named cache matches its own done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), true)
-	t.eq("already-ticked named cache rejects a duplicate done event", Objectives.detour_site_matches(site_a, "cracked_cache", true, site_a), false)
-	t.eq("different id never matches", Objectives.detour_site_matches(site_a, "enemy_camp", true), false)
+	t.eq("a lost event on a done site never counts", d.note("cracked_cache", false), false)
+	t.eq("different id never matches", d.note("enemy_camp", true), false)
+	t.eq("cracked named cache matches its own done event", d.note("cracked_cache", true), true)
+	t.eq("and ticks it", d.ticked == site_a, true)
+	t.eq("already-ticked named cache rejects a duplicate done event", d.note("cracked_cache", true), false)
+	t.eq("a pick with nothing on offer drops the held site", d.pick(Vector3.ZERO, [], [], null, 100.0), {})
+	t.eq("so no site is held", d.site, null)
+	t.eq("a pick that drops the held site keeps the ticked one", d.ticked == site_a, true)
+	d.site = site_a
+	t.eq("so the site held again still rejects a duplicate", d.note("cracked_cache", true), false)
+	d.clear()
+	t.eq("clear drops the ticked site", d.ticked, null)
+	d.site = site_a
+	t.eq("after clear the named cache ticks again", d.note("cracked_cache", true), true)
 	site_a.free()
+	t.eq("a freed held site never counts", d.note("cracked_cache", true), false)
 
 
 func _detour_pick(t) -> void:
