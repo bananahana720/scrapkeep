@@ -208,5 +208,5 @@ func _check_build_and_body_owners() -> void:
 	_t.eq("Panels.drop_row(1) reads world 1 table", Panels.drop_row(1), Panels.DROP_BY_WORLD[1])
 	_t.eq("Panels.drop_row(99) falls back to DROP", Panels.drop_row(99), Panels.DROP)
 	var cons_src := SourceScan.text(_t, "res://src/build/consumables.gd")
-	_t.check("consumables.gd inlines cache clear in reset_for_tests",
-		not cons_src.contains("func _reset(") and cons_src.contains("func reset_for_tests("))
+	_t.check("consumables.gd keeps no model cache to reset: ModelFile owns it",
+		not cons_src.contains("func _reset(") and not cons_src.contains("func reset_for_tests(") and cons_src.contains("ModelFile."))

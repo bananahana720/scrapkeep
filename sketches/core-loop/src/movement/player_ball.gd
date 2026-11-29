@@ -3,6 +3,8 @@ extends Node3D
 const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -558,8 +560,7 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 	return true
 
 
-# Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
-func shove_planar(dv: Vector3, interrupts := true, kind := "shove") -> bool:
+func shove_now(dv: Vector3, interrupts := true, kind := "shove") -> bool:
 	if not dv.is_finite() or dv == Vector3.ZERO:
 		return false
 	if not crowd_control(kind, Vector3.ZERO, interrupts):
@@ -1154,9 +1155,9 @@ func _squash_basis() -> Basis:
 func _build_bow() -> void:
 	_bow = Area3D.new()
 	_bow.name = "Bow"
-	_bow.collision_layer = 0
-	_bow.collision_mask = 0
-	_bow.set_collision_mask_value(3, true)
+	_bow.collision_layer = PhysicsLayers.NONE
+	_bow.collision_mask = PhysicsLayers.NONE
+	_bow.set_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)
 	_bow.monitorable = false
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -1188,7 +1189,7 @@ func _recheck_bow() -> void:
 
 
 func _try_crush(body: Node3D) -> void:
-	if _frozen or not body.is_in_group("enemy") or state.tier < SpeedTier.CRUISE or not crush_check.is_valid():
+	if _frozen or not body.is_in_group(Groups.ENEMY) or state.tier < SpeedTier.CRUISE or not crush_check.is_valid():
 		return
 	var id := body.get_instance_id()
 	if _crushing.has(id):
@@ -1332,7 +1333,7 @@ func _smash_rend(at: Vector3, speed: float) -> void:
 		_drag_in(at)
 		return
 	var strength := clampf(speed / 30.0, 0.4, 1.6)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var inward: Vector3 = at - enemy.global_position
@@ -1345,7 +1346,7 @@ func _smash_rend(at: Vector3, speed: float) -> void:
 
 
 func _drag_in(at: Vector3) -> void:
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var offset: Vector3 = at - enemy.global_position
@@ -1378,7 +1379,7 @@ func _step_drags(delta: float) -> void:
 
 func _smash_stamp(at: Vector3, _speed: float) -> void:
 	var count := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		if (enemy.global_position - at).length() <= slam_radius():
@@ -1411,7 +1412,7 @@ func _skid_push(at: Vector3, strength: float, reach := SKID_REACH, inner := SKID
 	var ahead := planar_velocity()
 	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var to: Vector3 = enemy.global_position - at
 		to.y = 0.0
 		if not in_skid_cone(to, ahead, reach, inner):
@@ -1476,7 +1477,7 @@ func _redline_blast(at: Vector3, force: float) -> void:
 
 func _push_enemies(at: Vector3, radius: float, force: float, kind: String, knock_mult := 1.0) -> int:
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var away: Vector3 = enemy.global_position - at
 		var reach := away.length()
 		if reach > radius:

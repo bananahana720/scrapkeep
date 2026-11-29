@@ -1,6 +1,7 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -166,7 +167,7 @@ func setup(ctx_ref) -> void:
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
 
@@ -259,7 +260,7 @@ func _physics_process(_delta: float) -> void:
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
 	var active := {}
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():
 			continue
 		for facts in WindupRows.state_facts(enemy):

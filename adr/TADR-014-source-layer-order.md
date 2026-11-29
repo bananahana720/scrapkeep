@@ -61,7 +61,7 @@ Each order below was counted on the same graph. The top layer stays on top in al
 
 The pages read for the chosen order: the directory map and the mount order in [ARCHITECTURE.md](../sketches/core-loop/ARCHITECTURE.md), [src/build/SEAMS.md](../sketches/core-loop/src/build/SEAMS.md), whose offer records and element results are written for presentation and the HUD to read, [src/combat/README.md](../sketches/core-loop/src/combat/README.md), and the sweep page's entry, which puts `core` at the bottom and the things a player sees and presses at the top. Inside that frame the graph fixes the rest: `build` sits under `combat` (12 pairs up against 20 down), `combat` under `boss` (9 against 14) and `boss` under `world` (1 against 5); every other arrangement of those four costs more.
 
-**The two large known inversions** are the same in every order that keeps `core` at the bottom. `core/run_state.gd` loads eight scripts above it: build's catalogues `parts.gd`, `relics.gd`, `panels.gd`, `consumables.gd` and `fabricators.gd`, `combat/roster.gd`, and `world/trade_pockets.gd` and `world/pockets/pocket_draw.gd` (row CORE-06 of the sweep's task pool, which counted 23 on an older commit). `core/flow.gd` loads seven: `movement/tuning.gd`, `boss/arena.gd`, `boss/boss.gd`, `world/event_director.gd`, `world/park/park_map.gd`, `world/victory_lap.gd` and `ui/start_pick_card.gd` (CORE-07). Both stay on the list; inverting them is high-risk work of its own.
+**The two large known inversions** are the same in every order that keeps `core` at the bottom. `core/run_state.gd` loads eight scripts above it: build's catalogues `parts.gd`, `relics.gd`, `panels.gd`, `consumables.gd` and `fabricators.gd`, `combat/roster.gd`, and `world/trade_pockets.gd` and `world/pockets/pocket_draw.gd` (row CORE-06 of the sweep's task pool, which counted 23 on an older commit). `core/flow.gd` loaded seven: `movement/tuning.gd`, `boss/arena.gd`, `boss/boss.gd`, `world/event_director.gd`, `world/park/park_map.gd`, `world/victory_lap.gd` and `ui/start_pick_card.gd` (CORE-07). Unit F3 turned all seven into hand-ins from `game.gd` or reads of what the flow already holds, so only `core/run_state.gd`'s pairs stay on the list; inverting them is high-risk work of its own.
 
 ## Decision
 
@@ -75,7 +75,7 @@ The pages read for the chosen order: the directory map and the mount order in [A
 
 A unit that cuts an upward load deletes its entry by running the write command again. The fixes the sweep has used, cheapest first:
 
-- **Hand a value or a callable in.** The higher script that already owns the lower one passes the fact or the function at setup, as `flow.setup(ctx, beacon, Build.Panels.draw)` does, and the lower script stops loading it.
+- **Hand a value or a callable in.** The higher script that already owns the lower one passes the fact or the function at setup, as `game.gd` hands `flow.setup` the victory lap, the arena, the event director, the boss scene path and the start-pick builder, and the lower script stops loading it.
 - **Move a pure data file down.** A table or a set of constants that loads nothing above its new home moves to the lowest layer that uses it, as unit C5 moved `flash_guard.gd` and `speed_tier.gd` into `core`.
 - **Move a fact to its owner.** When a lower script loads a higher one for one value, the value moves into a script of the lower layer that owns it, and the higher script reads it from there.
 

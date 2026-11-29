@@ -1,6 +1,7 @@
 extends Node3D
 
 const Companion := preload("res://src/core/companion.gd")
+const Groups := preload("res://src/core/groups.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -596,7 +597,7 @@ func _beats() -> void:
 	if combat == null or _anim == null:
 		return
 	var key := _key
-	var enemies := get_tree().get_nodes_in_group("enemy")
+	var enemies := get_tree().get_nodes_in_group(Groups.ENEMY)
 	if key.contains("primer_"):
 		var any := false
 		var live := _primed_next

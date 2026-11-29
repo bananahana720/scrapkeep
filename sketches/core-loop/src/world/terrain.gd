@@ -139,6 +139,11 @@ func map() -> RefCounted:
 	return maps[stage - 1]
 
 
+func beacon_reach(fallback: float) -> float:
+	var current = map()
+	return current.reach_m if current is ParkMap and current.ok else fallback
+
+
 func world() -> int:
 	return _worlds[_index(stage)]
 

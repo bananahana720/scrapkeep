@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Augments := preload("res://src/movement/augments.gd")
+
 const START := 6
 const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
@@ -10,7 +12,6 @@ const WAITING := "attack_budget_wait"
 const OFF_META := "attack_budget_off"
 const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
-const ANCHOR_GROUP := "harpoon_anchor"
 const HIVE_FAMILY := "swarm"
 const DEFEND_RADIUS := 40.0
 const PACK_META := "pack_seq"
@@ -74,7 +75,7 @@ static func ask(unit: Node) -> bool:
 
 static func defends_hive(unit: Node, tree: SceneTree) -> bool:
 	var at: Vector3 = (unit as Node3D).global_position
-	for hive in tree.get_nodes_in_group(ANCHOR_GROUP):
+	for hive in tree.get_nodes_in_group(Augments.ANCHOR_GROUP):
 		if hive.get("kind") != "warden" or hive.get("family") != HIVE_FAMILY or not is_instance_valid(hive):
 			continue
 		if hive.has_method("is_dead") and hive.is_dead():

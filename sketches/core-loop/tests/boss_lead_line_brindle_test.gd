@@ -27,8 +27,6 @@ func _run() -> void:
 	_finish("boss_lead_line_brindle_test", 15)
 
 
-# --- Brindle's charge --------------------------------------------------------------------
-
 func _brindle() -> Dictionary:
 	while _game.flow == null:
 		await physics_frame
@@ -45,7 +43,6 @@ func _brindle() -> Dictionary:
 	boss.jump_to_phase(3)
 	boss.set_physics_process(false)
 	var centre: Vector3 = boss.arena.global_position
-	# Through the phase's transition beat, the ball parked at the centre.
 	for i in 90 * 6:
 		_game.run.heal(1000.0)
 		_place(centre + Vector3.UP, Vector3.ZERO)
@@ -65,7 +62,6 @@ func _bowl_line(boss, centre: Vector3, tell: float, nose: float) -> Dictionary:
 	return line
 
 
-# The whole line, from the pre-roll to a second past the landing, stays well inside the bowl.
 func _in_bowl(boss, line: Dictionary, centre: Vector3) -> bool:
 	var land: Vector3 = line["land"]
 	var at0: Vector3 = line["at0"]
@@ -88,8 +84,6 @@ func _brindle_trial(boss, v: Dictionary, case: String, line: Dictionary) -> Dict
 	return _brindle_run(boss, v["hold"], path)
 
 
-# Runs one charge committed on path index PRE: the pre-roll fed, the wait state's timer set to end on
-# the commit tick, then the tell and the run.
 func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary:
 	var pre := int(round(PRE_ROLL / DT))
 	_arm_charge(boss, hold, path, pre)
@@ -135,8 +129,6 @@ func _arm_charge(boss, hold: String, path: Array, pre: int) -> void:
 	boss._charge = {"state": hold, "timer": 0.5 * DT}
 
 
-# A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise turns about 13 to 18 degrees a
-# second: it is turning, not holding a line, and the charge must not lead it onto its curve.
 func _bank_check(boss, centre: Vector3) -> void:
 	_rng.seed = SEED
 	var hit := 0
@@ -175,18 +167,12 @@ func _brindle_scenarios(boss, centre: Vector3, nose: float) -> void:
 			return _brindle_run(boss, boss.CHARGE_REST, path, contact)["hit"])
 
 
-# The ship at `at` (the centre when null), still, facing +x. Returns where it is.
 func _park_ship(boss, centre: Vector3, at = null) -> Vector3:
 	var p: Vector3 = centre if at == null else at
 	boss.ship.move_to(Vector3(p.x, boss.arena.ground(p), p.z), Vector3(1.0, 0.0, 0.0))
 	return boss.ship.global_position
 
 
-# --- The bank ram ------------------------------------------------------------------------
-
-# Brindle's stun is for burying his nose in the bank, so it must come only where the hull is at the rim, and
-# a charge that is not a ram must end short of it. Counted from where the hull stops, not from the rule.
-# Lines at cruise: outward from the ship at the centre and at mid-floor, and a ball near the rim rolling in.
 func _bank_stun_check(boss, centre: Vector3) -> void:
 	var arena = boss.arena
 	var scenes := [["outward from the centre", 0.0, 12.0, 20.0, 0.0], ["outward from mid-floor", Arena.FLOOR_R * 0.5, 12.0, 20.0, 0.0],
@@ -222,9 +208,6 @@ func _bank_stun_check(boss, centre: Vector3) -> void:
 			"%d of 40 charges ended in the stun, the farthest %.2f m from the rim; the others ended at least %.2f m short of it; %d stray" % [rams, ram_gap, rest_min if rest_min != INF else -1.0, stray])
 
 
-# A ram leaves the hull at the stop radius. The next charge, at a ball about 28 m away rolling toward the
-# nearby bank on a held line, leads to a point outside the bowl: its lane must still be a charge (positive
-# length) and the hull must never go backward along it.
 func _rest_at_bank_check(boss, centre: Vector3) -> void:
 	var arena = boss.arena
 	var shortest := INF
@@ -236,7 +219,6 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 		var from := _park_ship(boss, centre, rim)
 		var radial := Vector3(cos(a), 0.0, sin(a))
 		var side := Vector3(-radial.z, 0.0, radial.x) * (1.0 if i % 2 == 0 else -1.0)
-		# 28 m out along a line mostly sideways to the ship and drifting toward the bank.
 		var start := Vector3(from.x, 0.0, from.z) - radial * 16.0 + side * 23.0
 		var dir := (-side * 0.6 + radial * 0.8).normalized()
 		var heading := atan2(dir.z, dir.x)

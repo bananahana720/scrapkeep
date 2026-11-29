@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -15,7 +16,6 @@ const SEEN_SHARE := 0.6
 const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
-const AVOID_GROUP := "flourish_avoid"
 const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
@@ -62,7 +62,7 @@ var _tweens: Array[Tween] = []
 
 func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
 	ctx = ctx_ref
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_layer = CanvasLayer.new()
@@ -521,7 +521,7 @@ func _inset(piece: Dictionary) -> Control:
 	var screen := _screen()
 	var inset := Inset.new()
 	inset.name = "FlourishInset"
-	inset.add_to_group(AVOID_GROUP)
+	inset.add_to_group(Groups.FLOURISH_AVOID)
 	_overlay.add_child(inset)
 	inset.frame(subject, rests, toward.global_position if toward != null else rests + Vector3.BACK,
 		INSET_VIEW.size * screen, maxi(3, int(6 * _scale())))
@@ -567,7 +567,7 @@ func _avoid_rects() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
-	for node in get_tree().get_nodes_in_group(AVOID_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.FLOURISH_AVOID):
 		if node is Control and node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out

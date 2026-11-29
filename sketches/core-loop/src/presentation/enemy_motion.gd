@@ -13,7 +13,7 @@ const Comfort := preload("res://src/core/comfort.gd")
 const PARTS_MIN := 3
 const REST_CLOCK := 1.0
 const LOW_PART_CAP := 4
-const GRAVITY := 18.0
+const PIECE_GRAVITY := 18.0
 const SHRINK := 0.5
 const SPECK := 0.01
 const TICK_STEPS := [0.0, 0.5, 1.0, 0.5]
@@ -412,7 +412,7 @@ func _physics_process(delta: float) -> void:
 			piece.turn = turn
 		mi.basis = turn * size
 		var v: Vector3 = piece.velocity
-		v.y -= GRAVITY * delta
+		v.y -= PIECE_GRAVITY * delta
 		mi.position += v * delta
 		var floor_y := floor_at(mi)
 		if mi.position.y < floor_y and v.y <= 0.0:

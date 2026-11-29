@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Launch := preload("res://src/world/launch.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const ARC := "arc"
@@ -17,7 +18,7 @@ var mode := ARC
 var origin := Vector3.ZERO
 var target := Vector3.ZERO
 var velocity := Vector3.ZERO
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 var flight := 0.0
 var time := 0.0
 var release_speed := 0.0

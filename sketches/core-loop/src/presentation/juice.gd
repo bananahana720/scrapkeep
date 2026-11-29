@@ -1,6 +1,7 @@
 extends Node
 
 const Tuning := preload("res://src/movement/tuning.gd")
+const MathUtil := preload("res://src/core/math_util.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
@@ -351,10 +352,7 @@ func step_springs(delta: float) -> void:
 
 
 static func _axis_scale(axis: Vector3, amount: float) -> Basis:
-	var up := axis.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	var align := Basis(right, up, right.cross(up))
+	var align := MathUtil.basis_up(axis)
 	var side := 1.0 + amount * 0.5
 	return align * Basis.from_scale(Vector3(side, 1.0 - amount, side)) * align.transposed()
 

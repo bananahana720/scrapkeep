@@ -1,6 +1,8 @@
 extends Node
 
 const Companion := preload("res://src/core/companion.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
@@ -1112,7 +1114,7 @@ const CACHE_SLIDE_BEARINGS := 8
 
 func _cache_ground(at: Vector3):
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * CACHE_RAY_UP, at + Vector3.DOWN * CACHE_RAY_DOWN, 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * CACHE_RAY_UP, at + Vector3.DOWN * CACHE_RAY_DOWN, PhysicsLayers.WORLD_MASK))
 	if hit.is_empty():
 		return null
 	if hit["normal"].y >= CACHE_STAND_NORMAL:
@@ -1123,7 +1125,7 @@ func _cache_ground(at: Vector3):
 		for k in CACHE_SLIDE_BEARINGS:
 			var a := TAU * k / CACHE_SLIDE_BEARINGS
 			var side := at + Vector3(cos(a), 0.0, sin(a)) * r
-			var query := PhysicsRayQueryParameters3D.create(side + Vector3.UP * CACHE_RAY_UP, side + Vector3.DOWN * CACHE_SLIDE_DOWN, 1)
+			var query := PhysicsRayQueryParameters3D.create(side + Vector3.UP * CACHE_RAY_UP, side + Vector3.DOWN * CACHE_SLIDE_DOWN, PhysicsLayers.WORLD_MASK)
 			query.hit_back_faces = false
 			var low := space.intersect_ray(query)
 			if not low.is_empty() and low["normal"].y >= CACHE_STAND_NORMAL and (best.is_empty() or low["normal"].y > best["normal"].y):
@@ -1562,7 +1564,7 @@ func _lightning_rod(ball: Vector3) -> void:
 
 func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	var near: Array[Node3D] = []
-	for node in get_tree().get_nodes_in_group("enemy"):
+	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var enemy := node as Node3D
 		if enemy != null and is_instance_valid(enemy) and enemy.global_position.distance_to(at) <= radius:
 			near.append(enemy)

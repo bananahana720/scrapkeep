@@ -10,6 +10,7 @@ const StartPicks := preload("res://src/core/start_picks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -67,13 +68,22 @@ var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
 
 
+static func mount(host: Node) -> Control:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	host.add_child(layer)
+	var card := new()
+	layer.add_child(card)
+	return card
+
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	set_process_input(false)
 	set_process_unhandled_input(false)
-	add_to_group("flourish_avoid")
+	add_to_group(Groups.FLOURISH_AVOID)
 
 
 func _ready() -> void:

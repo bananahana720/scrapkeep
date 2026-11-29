@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const Groups := preload("res://src/core/groups.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -273,7 +274,7 @@ func _order(player) -> void:
 	_t.check("66 a freed anchor leaves the row running", player.playing and player.id == "rivet_freed", player.id)
 	player.stop_all()
 	var blocker := Control.new()
-	blocker.add_to_group(FlourishPlayer.AVOID_GROUP)
+	blocker.add_to_group(Groups.FLOURISH_AVOID)
 	var size: Vector2 = root.get_visible_rect().size
 	blocker.position = Vector2(0.25, 0.17) * size
 	blocker.size = Vector2(0.5, 0.23) * size

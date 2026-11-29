@@ -9,6 +9,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const IDLE := "idle"
 const WINDUP := "windup"
@@ -47,7 +48,6 @@ const WARDEN_VOLLEY := 0.5
 const BOSS_MULT := 0.5
 const CONTACT_GAP := 0.5
 const BLOCKED := 2.5
-const GRAVITY := 26.0
 
 var ctx
 var combat
@@ -658,7 +658,7 @@ func _carrier(from: Vector3, leg: Dictionary):
 		ride.velocity = (to - from) / seconds
 	else:
 		ride.mode = RideRail.ARC
-		var g := GRAVITY
+		var g := BallTuning.GRAVITY
 		if String(leg["mode"]) == "hop":
 			g = 8.0 * HOP_HEIGHT / (seconds * seconds)
 		if _id.begins_with("cannon_"):
@@ -772,7 +772,7 @@ func report_landing(record: Dictionary, id: String, at: Vector3, result: Array) 
 func _encore_target(at: Vector3):
 	var best = null
 	var gap := ENCORE_REACH
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var d: float = enemy.global_position.distance_to(at)
@@ -1003,7 +1003,7 @@ func _cannon_projection(ball: Vector3) -> Vector3:
 func _cannon_target(centre: Vector3, aim: Vector3, reach: float) -> Vector3:
 	var found := centre + Vector3(aim.x, 0.0, aim.z).normalized() * 8.0
 	var best := reach
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var to: Vector3 = enemy.global_position - centre
@@ -1092,7 +1092,7 @@ func _cannon_landing(at: Vector3, heft: float, chain: float) -> Array:
 	var scale := 0.5 if _cannon_encore else 1.0
 	combat.effects.ring(at, landing_radius(), Palette.ANCIENT)
 	ctx.break_props(at, landing_radius(), "ultimate")
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()) or enemy.global_position.distance_to(at) > landing_radius():
 			continue
 		damage += combat.cannon_set_piece_hit(enemy, LANDING_DAMAGE * heft * chain * scale, at, true, mortar, _cannon_budget)

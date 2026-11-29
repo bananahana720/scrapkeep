@@ -1,6 +1,7 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
@@ -1970,7 +1971,7 @@ func _on_node_added(node: Node) -> void:
 
 
 func _warn_threat(node: Node) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group("threat"):
+	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group(Groups.THREAT):
 		return
 	var kind: String = node.threat_kind()
 	var row: Dictionary = EventKinds.THREAT_ROWS.get(kind, {})
@@ -3380,7 +3381,7 @@ func _on_miniboss_gone(enemy: Node) -> void:
 
 
 func _miniboss_survivor() -> Node3D:
-	for enemy in get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []:
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY) if is_inside_tree() else []:
 		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
 			return enemy
 	return null
@@ -4270,7 +4271,7 @@ func sample_run_parameters() -> Dictionary:
 		return {}
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
-	var enemies: Array = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	var enemies: Array = get_tree().get_nodes_in_group(Groups.ENEMY) if is_inside_tree() else []
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)

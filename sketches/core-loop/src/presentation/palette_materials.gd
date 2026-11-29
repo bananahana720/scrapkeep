@@ -315,7 +315,7 @@ static func workshop_sky_later() -> PanoramaSkyMaterial:
 	return material
 
 
-# Unwaited WorkerThreadPool tasks abort Godot on process exit.
+# quirk: Unwaited WorkerThreadPool tasks abort Godot on process exit.
 static func settle_sky_on_exit(owner: Node) -> void:
 	owner.tree_exiting.connect(func():
 		if _sky_task >= 0:

@@ -1,0 +1,13 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/moss_shelter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:_dress_shelter",
+   "provenance": {
+    "recipe": "tools/blender/moss_shelter.py"
+   }
+  }
+ ]
+}

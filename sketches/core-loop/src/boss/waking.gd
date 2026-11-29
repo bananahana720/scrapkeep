@@ -594,7 +594,7 @@ func _add_bank(body: StaticBody3D) -> void:
 
 func _free_body(body) -> void:
 	if is_instance_valid(body):
-		body.collision_layer = 0
+		body.collision_layer = PhysicsLayers.NONE
 		body.queue_free()
 
 
