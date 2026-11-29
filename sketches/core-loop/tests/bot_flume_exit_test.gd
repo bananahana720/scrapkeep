@@ -2,6 +2,7 @@
 extends SceneTree
 
 const BotDriver := preload("res://tools/bot_driver.gd")
+const BotClimb := preload("res://tools/bot_climb.gd")
 const Game := preload("res://src/game.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -114,7 +115,7 @@ func _physics_process(delta: float) -> bool:
 			if row["id"] == KICKER and node is Node3D:
 				lip = (node as Node3D).global_transform * Vector3(0.0, float(row["size"][1]), float(row["size"][0]) * 0.5)
 		_t.check("%s stands as a kicker" % KICKER, lip != Vector3.INF, str(lip))
-		var route: Array[Vector3] = _driver._climb_route(STALL, _target)
+		var route: Array[Vector3] = _driver._climber.route(STALL, _target, false)
 		var end_y: float = _game.ctx.terrain.height(route.back().x, route.back().z) if not route.is_empty() else -INF
 		# A point merely inside the footprint proves little: the stall line is 2 m from its edge. The
 		# route has to stand high on the grade, which is what climbing it means.
@@ -128,11 +129,11 @@ func _physics_process(delta: float) -> bool:
 						var rise: float = _game.ctx.terrain.height(p.x, p.z) - floor_y
 						grade_rise = maxf(grade_rise, rise)
 						on_grade += int(rise >= RAMP_HIGH_M)
-		var kickers: Array = _driver._kickers_within(Vector2(STALL.x, STALL.z) - Vector2.ONE * 80.0, Vector2(STALL.x, STALL.z) + Vector2.ONE * 80.0)
-		var kicker_route: Array[Vector3] = _driver._climb_route(Vector3(lip.x - KICKER_RUN_M, STALL.y, lip.z), lip)
+		var kickers: Array = _driver._climber._kickers_within(Vector2(STALL.x, STALL.z) - Vector2.ONE * 80.0, Vector2(STALL.x, STALL.z) + Vector2.ONE * 80.0)
+		var kicker_route: Array[Vector3] = _driver._climber.route(Vector3(lip.x - KICKER_RUN_M, STALL.y, lip.z), lip, false)
 		var on_ramp := 0
 		for p in kicker_route:
-			if BotDriver._kicker_height(kickers, Vector2(p.x, p.z)) - _game.ctx.terrain.height(p.x, p.z) >= RAMP_HIGH_M:
+			if BotClimb._kicker_height(kickers, Vector2(p.x, p.z)) - _game.ctx.terrain.height(p.x, p.z) >= RAMP_HIGH_M:
 				on_ramp += 1
 		print("exit route from %s to %s: %d points, %d on the grade, ends at ground %.1f (gate %.1f): %s" % [
 			STALL, _target, route.size(), on_grade, end_y, _gate_y, route])

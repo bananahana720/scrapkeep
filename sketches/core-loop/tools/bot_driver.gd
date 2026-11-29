@@ -19,6 +19,7 @@ const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
 const BrindleRings := preload("res://tools/bot_brindle_rings.gd")
+const BotClimb := preload("res://tools/bot_climb.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "traversal", "orbit", "terrain"]
@@ -189,18 +190,10 @@ const CAMP_LAST := 1000.0
 const FIND_LEG_M := 24.0
 const FIND_NEAR_M := 120.0
 const FIND_LEG_SECONDS := 10.0
-const CLIMB_STEP := 4.0
-const CLIMB_PAD := 100.0
-const CLIMB_SLOPE := 0.5
-const CLIMB_SLOPE_RETRY := [0.6, 0.75]
-const SLOPE_SLACK := 0.001
-const KICKER_LAUNCH := 8.0
 const KICKER_JUMP_AT := 3.0
 const CLIMB_REACHED := 6.0
 const ROUTE_REACHED := 15.0
-const CABLE_CLEAR := 2.0
 const FIGHT_CLIMB_REPLAN := 6.0
-const CLIMB_LEVEL := 1.5
 const ENGAGE_BY := 140.0
 const CAST_GAP := 0.1
 const LINE_CAST_REACH := 15.0
@@ -323,7 +316,7 @@ var _fight_climb_clock := 0.0
 var _fight_climb_held := 0.0
 var _fight_climb_tick := -1
 var _mind_slope_spent := false
-var _route_lips: Array[Vector3] = []
+var _climber: BotClimb
 var _plate_hand := {}
 var _ignore_walls := false
 var _seen := {}
@@ -435,6 +428,7 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 
 func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	game = game_ref
+	_climber = BotClimb.new(game, Callable(self, "_ground_point"))
 	game.bot_driven = true
 	profile = policy_name if policy_name in PROFILES else ""
 	var named: String = PROFILES.get(policy_name, policy_name)
@@ -862,7 +856,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_cache_phase = "runup"
 	_cache_clock = 0.0
 	_climb = []
-	_route_lips.clear()
+	_climber.route_lips.clear()
 	_climb_for = ""
 	_route.clear()
 	_fight_climb = []
@@ -1849,169 +1843,8 @@ func _route_to(s, ball: Vector3) -> Array[Vector3]:
 	return out.slice(nearest)
 
 
-func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE) -> Array[Vector3]:
-	var terrain = game.ctx.terrain
-	var lo := Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE * CLIMB_PAD
-	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * CLIMB_PAD
-	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
-	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
-	var hx := 2 * nx - 1
-	var legacy := _mind_slope()
-	var graph := AStar2D.new()
-	graph.reserve_space(nx * nz)
-	var half := PackedFloat32Array()
-	half.resize(hx * (2 * nz - 1))
-	var kickers := _kickers_within(lo, hi)
-	for j in 2 * nz - 1:
-		for i in hx:
-			var p := lo + Vector2(i, j) * CLIMB_STEP * 0.5
-			half[j * hx + i] = maxf(terrain.height(p.x, p.y), _kicker_height(kickers, p))
-	for j in nz:
-		for i in nx:
-			graph.add_point(j * nx + i, lo + Vector2(i, j) * CLIMB_STEP)
-	for j in nz:
-		for i in nx:
-			var a := j * nx + i
-			for step in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
-				var bi: int = i + step.x
-				var bj: int = j + step.y
-				if bi < 0 or bi >= nx or bj >= nz:
-					continue
-				var b := bj * nx + bi
-				var ha: float = half[2 * j * hx + 2 * i]
-				var hm: float = half[(2 * j + step.y) * hx + 2 * i + step.x]
-				var hb: float = half[2 * bj * hx + 2 * bi]
-				var run := Vector2(step).length() * CLIMB_STEP * 0.5
-				var up := maxf(hm - ha, hb - hm) / run
-				var down := maxf(ha - hm, hm - hb) / run
-				var drop := absf(hb - ha) / CLIMB_STEP
-				var high := a if ha > hb else b
-				graph.set_point_weight_scale(high, maxf(graph.get_point_weight_scale(high), 1.0 + drop))
-				if legacy:
-					up = (hb - ha) / (run * 2.0)
-					if absf(up) <= slope:
-						graph.connect_points(a, b)
-					elif up > 0.0:
-						graph.connect_points(b, a, false)
-					else:
-						graph.connect_points(a, b, false)
-				elif up <= slope + SLOPE_SLACK and down <= slope + SLOPE_SLACK:
-					graph.connect_points(a, b)
-				elif up <= slope + SLOPE_SLACK:
-					graph.connect_points(a, b, false)
-				elif down <= slope + SLOPE_SLACK:
-					graph.connect_points(b, a, false)
-	var lifted := {}
-	var lips := {}
-	for k in kickers:
-		var lip: Vector3 = k["lip"]
-		var land2: Vector2 = Vector2(lip.x, lip.z) + Vector2(k["dir"].x, k["dir"].z) * KICKER_LAUNCH
-		var land_y: float = terrain.height(land2.x, land2.y)
-		if land_y > lip.y + CLIMB_LEVEL:
-			continue
-		var lip_id := graph.get_available_point_id()
-		graph.add_point(lip_id, Vector2(lip.x, lip.z))
-		var land_id := graph.get_available_point_id()
-		graph.add_point(land_id, land2)
-		graph.connect_points(lip_id, land_id, false)
-		lifted[lip_id] = lip.y
-		lifted[land_id] = land_y
-		lips[lip_id] = true
-		for j in nz:
-			for i in nx:
-				var c := lo + Vector2(i, j) * CLIMB_STEP
-				var hc: float = half[2 * j * hx + 2 * i]
-				var to_lip := c.distance_to(Vector2(lip.x, lip.z))
-				if to_lip <= CLIMB_STEP * 1.5 and lip.y - hc <= (slope + SLOPE_SLACK) * maxf(to_lip, 0.01) \
-						and hc - lip.y <= slope * maxf(to_lip, 0.01):
-					graph.connect_points(j * nx + i, lip_id, false)
-				var to_land := c.distance_to(land2)
-				if to_land <= CLIMB_STEP * 1.5 and absf(hc - land_y) <= slope * maxf(to_land, 0.01):
-					graph.connect_points(land_id, j * nx + i)
-	var start := graph.get_closest_point(Vector2(from.x, from.z))
-	var goal := graph.get_closest_point(Vector2(to.x, to.z))
-	for mouth in _cable_mouths():
-		var reach: float = mouth["radius"] + CABLE_CLEAR
-		var top: Vector3 = mouth["at"]
-		for j in range(maxi(0, floori((top.z - reach - lo.y) / CLIMB_STEP)), mini(nz, ceili((top.z + reach - lo.y) / CLIMB_STEP) + 1)):
-			for i in range(maxi(0, floori((top.x - reach - lo.x) / CLIMB_STEP)), mini(nx, ceili((top.x + reach - lo.x) / CLIMB_STEP) + 1)):
-				var id := j * nx + i
-				var c := lo + Vector2(i, j) * CLIMB_STEP
-				if id != start and id != goal and Vector3(c.x, half[2 * j * hx + 2 * i] + 1.0, c.y).distance_to(top) <= reach:
-					graph.set_point_disabled(id)
-	var ids := graph.get_id_path(start, goal)
-	var out: Array[Vector3] = []
-	_route_lips.clear()
-	var ramp := []
-	for id in ids:
-		var at := graph.get_point_position(id)
-		ramp.append(not lifted.has(id) and _kicker_height(kickers, at) > terrain.height(at.x, at.y) + CLIMB_LEVEL)
-	for k in range(1, ids.size()):
-		var id: int = ids[k]
-		var at := graph.get_point_position(id)
-		if lifted.has(id):
-			out.append(Vector3(at.x, float(lifted[id]) + 1.0, at.y))
-			if lips.has(id):
-				_route_lips.append(out.back())
-		elif k % 2 == 1 or ramp[k] or (k + 1 < ids.size() and ramp[k + 1]):
-			out.append(_ground_point(at.x, at.y))
-	return out
-
-
-func _cable_mouths() -> Array:
-	var out := []
-	var map = game.ctx.terrain.map()
-	if map == null or not "contraptions" in map:
-		return out
-	for spec in map.contraptions:
-		if spec["kind"] == "cable":
-			out.append({"at": spec["from"], "radius": float(spec["radius"])})
-	return out
-
-
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var out := _climb_route(from, to)
-	for slope in CLIMB_SLOPE_RETRY:
-		if not out.is_empty():
-			break
-		out = _climb_route(from, to, slope)
-	return out
-
-
-func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
-	var out := []
-	var terrain = game.ctx.terrain
-	var map = terrain.map()
-	if map == null or not "park" in map or not terrain.has_method("geometry_root"):
-		return out
-	var root: Node3D = terrain.geometry_root(terrain.stage)
-	if root == null:
-		return out
-	for row in map.park.get("park_rows", []):
-		if row.get("element") != "kicker":
-			continue
-		var node := root.find_child("Park_" + String(row["id"]), true, false) as Node3D
-		if node == null:
-			continue
-		var xf: Transform3D = node.global_transform
-		var half_len := float(row["size"][0]) * 0.5
-		var reach := Vector2(float(row["size"][0]), float(row["size"][2])).length() * 0.5
-		var at := Vector2(xf.origin.x, xf.origin.z)
-		if at.x + reach < lo.x or at.x - reach > hi.x or at.y + reach < lo.y or at.y - reach > hi.y:
-			continue
-		out.append({"xf": xf, "hw": float(row["size"][2]) * 0.5, "hl": half_len, "rise": float(row["size"][1]),
-			"dir": xf.basis.z.normalized(), "lip": xf * Vector3(0.0, float(row["size"][1]), half_len)})
-	return out
-
-
-static func _kicker_height(kickers: Array, p: Vector2) -> float:
-	var top := -INF
-	for k in kickers:
-		var xf: Transform3D = k["xf"]
-		var local: Vector3 = xf.affine_inverse() * Vector3(p.x, xf.origin.y, p.y)
-		if absf(local.x) <= float(k["hw"]) and absf(local.z) <= float(k["hl"]):
-			top = maxf(top, xf.origin.y + float(k["rise"]) * (local.z + float(k["hl"])) / (2.0 * float(k["hl"])))
-	return top
+	return _climber.route_any(from, to, _mind_slope())
 
 
 func _activity_rushed() -> bool:
@@ -2869,13 +2702,13 @@ func _way_clear(from: Vector3, to: Vector3) -> bool:
 func _climbing(ball: Vector3, at: Vector3) -> bool:
 	if at.y - ball.y > LEVEL_BAND:
 		return true
-	return not _fight_climb.is_empty() and _ground_point(at.x, at.z).y - _ground_point(ball.x, ball.z).y > CLIMB_LEVEL
+	return not _fight_climb.is_empty() and _ground_point(at.x, at.z).y - _ground_point(ball.x, ball.z).y > BotClimb.CLIMB_LEVEL
 
 
 func _dips(ball: Vector3, at: Vector3) -> bool:
 	var terrain = game.ctx.terrain
 	var low := minf(terrain.height(ball.x, ball.z), terrain.height(at.x, at.z)) - LEVEL_BAND
-	var steps := int(_flat(ball, at) / CLIMB_STEP)
+	var steps := int(_flat(ball, at) / BotClimb.CLIMB_STEP)
 	for k in range(1, steps):
 		var p := ball.lerp(at, float(k) / steps)
 		if terrain.height(p.x, p.z) < low:
@@ -2903,7 +2736,7 @@ func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
 func _kicker_jump(ball: Vector3) -> void:
 	if not game.player.state.grounded or not game.player.verb_ready("jump"):
 		return
-	for lip in _route_lips:
+	for lip in _climber.route_lips:
 		if _flat(ball, lip) < KICKER_JUMP_AT and ball.y > lip.y - KICKER_JUMP_AT:
 			source.press["jump_pressed"] = true
 			return
@@ -3380,7 +3213,7 @@ func _to_gate(delta: float) -> void:
 		source.press["jump_pressed"] = true
 	if not game.player.state.grounded and game.player.state.air_actions > 0 and game.player.state.velocity.y < 0.0 \
 			and game.player.verb_ready("jump"):
-		for lip in _route_lips:
+		for lip in _climber.route_lips:
 			if _flat(ball_at, lip) < 12.0 and ball_at.y < lip.y + 2.5 and ball_at.y > lip.y - 2.0:
 				source.press["jump_pressed"] = true
 				_count("gate_air_jumps")
