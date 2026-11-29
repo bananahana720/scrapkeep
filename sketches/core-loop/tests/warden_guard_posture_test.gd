@@ -135,7 +135,7 @@ func _run() -> void:
 	_game.player.reset_to(contact.global_position - Vector3(2.0, 0.0, 0.0))
 	_game.player.set_velocity_now(Vector3(cruise, 0.0, 0.0))
 	# The contact handler reads the solver's incoming history, before the bounce.
-	_game.player._rigid.recent_velocities.assign([Vector3(cruise, 0.0, 0.0)])
+	_game.player.body().recent_velocities.assign([Vector3(cruise, 0.0, 0.0)])
 	_game.player._on_enemy_touched(contact, Vector3.LEFT)
 	_report("player ram contact earns the burst", _warden.guard.following()
 		and is_equal_approx(_warden.posture(), Warden.GUARD_RACK_POSTURE), "posture %.1f" % _warden.posture())

@@ -132,14 +132,14 @@ func _process(_delta: float) -> bool:
 			_juice.hit_stops.reset()
 			_game.player.reset_to(_game.ctx.terrain.spawn_point(1) + Vector3.UP * 10.0, Vector3(0.0, 0.0, -18.0))])
 		_plan.append(["clear", 50, func():
-			_velocity_before = _game.player._rigid.linear_velocity
+			_velocity_before = _game.player.body().linear_velocity
 			_juice.request_hit_stop(0.06, "test")])
 		return false
 	if _velocity_before != Vector3.ZERO and not _speed_checked:
 		if Engine.time_scale < 1.0:
 			_stop_seen = true
 		elif _stop_seen:
-			_velocity_after = _game.player._rigid.linear_velocity
+			_velocity_after = _game.player.body().linear_velocity
 			_speed_checked = true
 	var now := Time.get_ticks_msec()
 	if not _plan.is_empty():

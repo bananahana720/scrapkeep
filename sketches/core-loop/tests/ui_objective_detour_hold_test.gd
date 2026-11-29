@@ -67,7 +67,7 @@ func _run() -> void:
 			site.failed = true
 	_hud._engaged = false
 	# A still ball: which sites lie ahead must not drift between runs.
-	_game.player._rigid.freeze = true
+	_game.player.body().freeze = true
 	var cage = _game.world.rescue.cage("rivet")
 	if cage != null:
 		cage.fire()

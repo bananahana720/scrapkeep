@@ -50,7 +50,7 @@ func _setup(offset: Vector3, velocity: Vector3) -> Node3D:
 	body.global_position = _game.ctx.terrain.drop_point(0.0, 0.0, 1.5) + Vector3(40.0, 0.0, 0.0)
 	_game.player.reset_to(body.global_position + offset)
 	_game.player.set_velocity_now(velocity)
-	_game.player._rigid.recent_velocities.assign([velocity])
+	_game.player.body().recent_velocities.assign([velocity])
 	_events.clear()
 	return body
 

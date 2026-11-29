@@ -21,7 +21,7 @@ func _geometry(state: Dictionary) -> void:
 		if predicted:
 			at.x = 354.0 - margin - 10.0
 			velocity.x = (366.0 - at.x) / Director.PARK_TRAVEL_S
-		game.player._rigid.global_position = at
+		game.player.body().global_position = at
 		game.player.state.velocity = velocity
 		await physics_frame
 		await physics_frame
@@ -33,7 +33,7 @@ func _geometry(state: Dictionary) -> void:
 		t.check("unsafe collapse retains collider object case %s" % predicted, state.overlay.get_child(1).shape == shape)
 		t.near("unsafe collapse retains height query case %s" % predicted, game.ctx.terrain.height(366, 110), height)
 		t.check("unsafe permanent collapse retains capacity case %s" % predicted, not _capacity_available(dstate))
-		game.player._rigid.global_position = safe_position
+		game.player.body().global_position = safe_position
 		game.player.state.velocity = Vector3.ZERO
 		await physics_frame
 		await physics_frame

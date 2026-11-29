@@ -469,7 +469,6 @@ static func whip_notes(class_id: String) -> Array:
 
 
 const SFX_DIR := PositionalCueRows.DIR
-const SPECIALS := ["foreman", "dispatcher", "splitter", "linker"]
 const FILE_SOUNDS := {
 	"foreman_presence": PositionalCueRows.ROWS["foreman_presence"]["file"],
 	"foreman_tell": "specials/foreman_tell.wav",

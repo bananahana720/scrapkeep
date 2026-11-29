@@ -111,7 +111,7 @@ func _run() -> void:
 	unit.set_physics_process(false)
 	game.player.reset_to(ball + Vector3.UP * 3.0)
 	await _frames(2)
-	var rigid = game.player._rigid
+	var rigid = game.player.body()
 	var airborne: bool = not game.player.state.grounded
 	rigid.external_accel = Vector3.ZERO
 	unit._live(0.0)

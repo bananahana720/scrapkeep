@@ -134,8 +134,8 @@ func _set_speed_tier(tier: int) -> void:
 			mult = 2.4
 	var v := Vector3(cruise * mult, 0.0, 0.0)
 	_player.state.velocity = v
-	if _player._rigid != null:
-		_player._rigid.linear_velocity = v
+	if _player.body() != null:
+		_player.body().linear_velocity = v
 
 
 # --- 1. Pure Catalogue, Word Caps, Pool Purity, Non-HAZARD ------------------------------
@@ -652,8 +652,8 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 	# Basalt Ram: carve + destructible breach shock cone
 	_set_parts(["basalt_ram"])
 	_player.state.velocity = Vector3(15.0, 0.0, 0.0)
-	if _player._rigid != null:
-		_player._rigid.linear_velocity = Vector3(15.0, 0.0, 0.0)
+	if _player.body() != null:
+		_player.body().linear_velocity = Vector3(15.0, 0.0, 0.0)
 	var hp_b0: float = target.hp
 	_game.ctx.events.carved.emit(centre, 0.5, 16.0)
 	_orbitals.step(0.85, [target])

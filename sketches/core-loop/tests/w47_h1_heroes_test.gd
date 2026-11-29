@@ -352,14 +352,14 @@ func _test_kest() -> void:
 	_player.state.grounded = false
 	_player.abilities.selected = AbilityState.WEAPON
 	_player.intent.fire_held = true
-	_player._rigid.external_accel = Vector3.ZERO
+	_player.body().external_accel = Vector3.ZERO
 	_player._step_kest_air_draw(DT)
 	var want_accel := float(_player.tuning.f("gravity")) * (1.0 - Augments.KEST_AIR_DRAW_GRAVITY)
 	_t.check("Air-Draw Glide Hang activates while holding sticky_charge airborne", _player.air_draw_active)
-	_t.near("Air-Draw applies 0.45x net gravity counter-accel (0.55g up)", _player._rigid.external_accel.y, want_accel, 0.02)
+	_t.near("Air-Draw applies 0.45x net gravity counter-accel (0.55g up)", _player.body().external_accel.y, want_accel, 0.02)
 	# Exhaust 1.2 s budget -> ends cleanly!
 	for i in 80:
-		_player._rigid.external_accel = Vector3.ZERO
+		_player.body().external_accel = Vector3.ZERO
 		_player._step_kest_air_draw(DT)
 	_t.check("Air-Draw Glide Hang expires cleanly after 1.2 s", not _player.air_draw_active and _player.air_draw_left <= 0.0001)
 	_player.intent.fire_held = false

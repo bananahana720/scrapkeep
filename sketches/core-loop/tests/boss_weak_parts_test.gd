@@ -232,8 +232,8 @@ func _real_landing(mod, id: String) -> float:
 	player.kit.on_body = true
 	player.kit.anchor_body = part
 	player.kit.line_state = Augments.LINE_SMASH
-	player._rigid.recent_velocities.clear()
-	player._rigid.recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
+	player.body().recent_velocities.clear()
+	player.body().recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
 	mod._touching.clear()
 	mod._step_parts()
 	return mod.warden.posture()
@@ -466,8 +466,8 @@ func _reachable() -> void:
 	flyer.kit.anchor_body = null
 	_empty_bar(mod)
 	_place_ball(mod, mod.weak_part("hatch_1").global_position + Vector3(2.0, 0.0, 0.0))
-	flyer._rigid.recent_velocities.clear()
-	flyer._rigid.recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
+	flyer.body().recent_velocities.clear()
+	flyer.body().recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
 	mod._touching.clear()
 	mod._step_parts()
 	_t.near("a ball flying past a shut hatch with no line on it pays nothing", mod.warden.posture(), 0.0, 0.0001)

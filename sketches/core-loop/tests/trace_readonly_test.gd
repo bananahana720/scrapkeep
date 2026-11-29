@@ -68,7 +68,10 @@ class ProbePlayer extends RefCounted:
 	var state := {"velocity": Vector3.ZERO}
 	var kit := {"mounted": false}
 	var tuning := ProbeTuning.new()
-	var _rigid: RigidBody3D
+	var _rigid := RigidBody3D.new()
+
+	func body() -> RigidBody3D:
+		return _rigid
 
 	func shown_position() -> Vector3:
 		return Vector3.ZERO
@@ -102,9 +105,8 @@ class ProbeFlow extends RefCounted:
 # No physics or animation advances between the expected draw and the trace call.
 func _check_observer(t) -> void:
 	var player := ProbePlayer.new()
-	player._rigid = RigidBody3D.new()
-	player._rigid.contact_monitor = true
-	root.add_child(player._rigid)
+	player.body().contact_monitor = true
+	root.add_child(player.body())
 	var camera := ChaseCamera.new()
 	root.add_child(camera)
 	camera.setup(player, player.tuning)
@@ -124,7 +126,7 @@ func _check_observer(t) -> void:
 	sampler.game = null
 	game.clear()
 	camera.free()
-	player._rigid.free()
+	player.body().free()
 
 
 # The real Counter consumes the metadata in setup. Opposite object IDs form the
