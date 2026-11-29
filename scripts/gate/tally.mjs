@@ -190,7 +190,14 @@ async function main() {
   const argv = process.argv.slice(2);
   const planAt = argv.indexOf("--plan");
   if (planAt < 0 || !argv[planAt + 1])
-    throw new Error("usage: node scripts/gate/tally.mjs [--wave] --plan <gate plan.md>");
+    throw new Error(
+      "usage: node scripts/gate/tally.mjs [--wave] --plan <gate plan.md> [--today YYYY-MM-DD]",
+    );
+  const todayAt = argv.indexOf("--today");
+  const day = todayAt < 0 ? new Date().toISOString().slice(0, 10) : argv[todayAt + 1];
+  const time = new Date(day).getTime();
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== day)
+    throw new Error("--today takes a date written YYYY-MM-DD");
   const lists = gateLists(path.join(root, "sketches", "core-loop"));
   const text = readFileSync(argv[planAt + 1], "utf8");
   const rows = tallyRows(text);
@@ -208,6 +215,7 @@ async function main() {
     planHead: gated,
     head,
     weeklyCount: weekly,
+    today: new Date(day),
     scope,
   });
   problems.push(...checkNodeRow(text));
@@ -217,9 +225,9 @@ async function main() {
       : "release gate: every shard, nothing deferred",
   );
   const notRun = new Set([...lists.weekly.tests, ...lists.weekly.bots]);
-  const ledger = (await checkLedger(root, { promotion: true, notRun, requireChecks: true })).filter(
-    (finding) => finding.level === "failure",
-  );
+  const ledger = (
+    await checkLedger(root, { today: day, promotion: true, notRun, requireChecks: true })
+  ).filter((finding) => finding.level === "failure");
   for (const finding of ledger) problems.push(`ledger line ${finding.line}: ${finding.message}`);
   for (const problem of problems) console.log("PROBLEM " + problem);
   if (weekly > 0)
