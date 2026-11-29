@@ -69,6 +69,8 @@ func run(t) -> void:
 		SourceScan.matching(t, ["res://src/world"], layer_dup_pattern), [])
 	t.eq("no duplicate WORLD_LAYER/BALL_LAYER/WORLD_MASK in src/combat",
 		SourceScan.matching(t, ["res://src/combat"], layer_dup_pattern), [])
+	t.eq("only src/world/model_kit.gd defines func _slot_material(",
+		SourceScan.matching(t, ["res://src/world"], "func _slot_material\\("), ["res://src/world/model_kit.gd"])
 
 	t.check("src/world/find_kit.gd is removed", not FileAccess.file_exists("res://src/world/find_kit.gd"))
 	t.eq("no find_kit.gd references in src/world", SourceScan.matching(t, ["res://src/world"], "find_kit\\.gd"), [])

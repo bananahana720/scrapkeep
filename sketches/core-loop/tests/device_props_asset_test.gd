@@ -137,7 +137,6 @@ func _run() -> void:
 			_check_altar(device)
 		_dispose(device)
 	_check_gameplay_sources()
-	_check_single_slot_material()
 	_finish()
 
 
@@ -247,30 +246,6 @@ func _check_gameplay_sources() -> void:
 		_check(tail.sha256_text() == SOURCE_PINS[stem][1], stem + " interaction, timing, reward and state logic unchanged")
 	for path in INHERITED_PINS:
 		_check(FileAccess.get_sha256("res://src/world/" + path + ".gd") == INHERITED_PINS[path], path + " unchanged source")
-
-
-func _check_single_slot_material() -> void:
-	var offenders: Array[String] = []
-	var kit_has := false
-	var queue: Array[String] = ["res://src/world"]
-	while not queue.is_empty():
-		var dir_path: String = queue.pop_back()
-		var dir := DirAccess.open(dir_path)
-		if dir == null:
-			continue
-		for sub in dir.get_directories():
-			queue.append(dir_path.path_join(sub))
-		for file in dir.get_files():
-			if not file.ends_with(".gd"):
-				continue
-			var full := dir_path.path_join(file)
-			var text := FileAccess.get_file_as_string(full)
-			if text.contains("func _slot_material("):
-				if full == "res://src/world/model_kit.gd":
-					kit_has = true
-				else:
-					offenders.append(full)
-	_check(kit_has and offenders.is_empty(), "only src/world/model_kit.gd defines func _slot_material(" + ("" if offenders.is_empty() else ": " + ", ".join(offenders)))
 
 
 const SOURCE_PINS := {
