@@ -237,8 +237,9 @@ static func world1(t, facts: Dictionary, index: Dictionary) -> Dictionary:
 	var out := {}
 	var park_text := ""
 	var land: Dictionary = (load("res://src/world/event_director.gd") as GDScript).get_script_constant_map()["PARK_LAND_FACTS"]
-	for file in ["park_dam.json", "park_flume.json"]:
-		var raw := SourceScan.text(t, "res://src/world/park/" + file)
+	for path in ["res://src/world/park/park_dam.json", "res://src/world/park/park_flume.json"]:
+		var file := String(path).get_file()
+		var raw := SourceScan.text(t, path)
 		park_text += raw
 		var data: Dictionary = JSON.parse_string(raw)
 		for row in data["event_rows"]:
