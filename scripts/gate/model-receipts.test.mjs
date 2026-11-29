@@ -566,6 +566,11 @@ test("the deferred effects row holds on the code and every plant breaks its rule
   assert.match(held.measured, /deferred-broken-nestproc broke ProcDepthOne/);
 });
 
+test("the brindle row's JSON copy is the row the runner reads", () => {
+  const copy = JSON.parse(readSome(new URL("models/brindlereel.rows.json", SKILL)));
+  assert.deepEqual(copy["brindle-presses"], ROWS["brindle-presses"]);
+});
+
 test("the sound arbiter row's pin and plants match captured TLC output, and its page covers the code it models", () => {
   const sa = ROWS["sound-arbiter-safe"];
   for (const r of sa.real) {
