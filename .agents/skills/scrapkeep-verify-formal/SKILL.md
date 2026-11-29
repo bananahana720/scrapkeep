@@ -1,6 +1,6 @@
 ---
 name: scrapkeep-verify-formal
-description: "Verify Scrapkeep invariants across 11 TLA+ specs (RunFlow, Rewards, HazardCycle, ParkFlood, Destructibles, YardLock, EarnedSave, DeferredEffects, BrindleReel, SoundArbiter, WeaponCadence) with TLC. Use when editing flow.gd, launch_take.gd, game.gd, profile.gd, safe_store.gd, run_store.gd, progress.gd, storm_seek.gd, natural.gd, hazard_hits.gd, event_director.gd, destructibles.gd, stage_locks.gd, overtime.gd, combat.gd, bolts.gd, boss.gd, boss_rules.gd, weapon_driver.gd, music_arbiter.gd, melody_lease.gd, deck_moves.gd, audio.gd, or ace_sequencer.gd, or when asked to formally verify; qualifying tests stay in scrapkeep-verify, and playing the game stays in scrapkeep-verify-game."
+description: "Verify Scrapkeep invariants across 11 TLA+ specs (RunFlow, Rewards, HazardCycle, ParkFlood, Destructibles, YardLock, EarnedSave, DeferredEffects, BrindleReel, SoundArbiter, WeaponCadence) with TLC. Use when editing flow.gd, launch_take.gd, game.gd, profile.gd, safe_store.gd, run_store.gd, progress.gd, storm_seek.gd, natural.gd, hazard_hits.gd, event_director.gd, destructibles.gd, stage_locks.gd, overtime.gd, combat.gd, cannon_kit.gd, tally_kit.gd, grapple_mutations.gd, consumable_runtime.gd, bolts.gd, boss.gd, boss_rules.gd, weapon_driver.gd, music_arbiter.gd, melody_lease.gd, deck_moves.gd, audio.gd, or ace_sequencer.gd, or when asked to formally verify; qualifying tests stay in scrapkeep-verify, and playing the game stays in scrapkeep-verify-game."
 ---
 
 # Verify invariants with formal TLA+ models
@@ -13,6 +13,7 @@ This skill runs finite-state TLC checks across eleven TLA+ specifications (`F=.a
 
 1. For any model you touch, run `git diff --stat <sync commit> -- <files>`, taking `<files>` and the last-line `<sync commit>` from that model's coverage page (`scripts/gate/model-receipts.mjs` parses the exact same fields). That comparison reads the working tree too, so uncommitted edits appear immediately. (VFM-09)
 2. With non-empty diff output, inspect every modified covered function and check for new callers or new state-changing transitions (VFM-05, VFM-06). If a named guard moved, flip its constant in `models/make-*-configs.sh`; otherwise update the model before running TLC, never afterward to force a pass.
+3. When a function moves or is renamed, `node --test scripts/gate/model-receipts.test.mjs` fails on every underscore-led name a spec or coverage page still cites that none of that page's covered files holds, reading each page only down to its `## Sync history` heading.
 
 ## 2. Run TLC and receipts
 

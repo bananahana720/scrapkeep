@@ -191,7 +191,7 @@ FrameEnd ==
   /\ UNCHANGED <<heft, intact, collider, paid, scrapPaid, cogsPaid, consPaid, wallet, ball, stage, tries, overTier>>
 
 \* build.gd: scrap.step hands each pickup the ball reaches to run.add_scrap, and each gear to run.add_cogs;
-\* combat._step_consumables collects dropped consumables into run.consumables.
+\* combat.consumables.step collects dropped consumables into run.consumables.
 Collect ==
   /\ stage = "play"
   /\ \/ dropScrap > 0 /\ dropScrap' = dropScrap - 1 /\ runScrap' = runScrap + 1 /\ UNCHANGED <<dropCogs, runCogs, dropCons, runCons>>
@@ -202,7 +202,7 @@ Collect ==
 
 \* flow.gd retry_stage (a held R in a storeless flow, or the death screen's stage replay): run.restore(), then
 \* stage_entered(stage, true), whose handlers rebuild the pieces (world.gd _host_destructibles -> build -> teardown
-\* zeroes the meter) and lay the scrap field out again (build.gd scrap.lay_out -> clear(), combat._clear_consumables_runtime).
+\* zeroes the meter) and lay the scrap field out again (build.gd scrap.lay_out -> clear(), combat.consumables.reset).
 RetryStage ==
   /\ stage \in {"play", "dead"}
   /\ tries < MaxRetries
