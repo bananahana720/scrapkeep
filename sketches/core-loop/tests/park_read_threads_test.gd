@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 
 # The park table's six park files read together at Game setup (terrain.gd _read_parks_together): the first on the

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { withScratchGodotEnv } from "../godot-home.mjs";
+import { codeOf } from "./comment-lines.mjs";
 import { runProcess } from "./proc.mjs";
 
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
@@ -164,13 +165,17 @@ export function smokeBatchSize(env = process.env) {
   return size;
 }
 
-export function batchable(source) {
+export function batchableText(text) {
   const firstCode =
-    source
+    text
       .split("\n")
       .map((line) => line.replace(/\r$/, "").trim())
       .find((line) => line !== "" && !line.startsWith("#")) ?? "";
-  return /^extends SceneTree$/.test(firstCode) && !isSolo(source) && !BATCH_SOLO.test(source);
+  return /^extends SceneTree$/.test(firstCode) && !isSolo(text) && !BATCH_SOLO.test(text);
+}
+
+export function batchable(source) {
+  return batchableText(codeOf(source, ".gd", "a test"));
 }
 
 export function takeBatchPacked(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {

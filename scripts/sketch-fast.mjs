@@ -32,6 +32,7 @@ import {
   BATCH_TEST_MAX_MS,
   IMPORT_TRIES,
   batchable,
+  batchableText,
   countChecks,
   evaluateBatchOutput,
   globToRegExp,
@@ -333,9 +334,12 @@ function codeOfFile(rel, text) {
   return kind ? codeOf(text, kind, rel) : text;
 }
 
+function indexOf(files) {
+  return { files, tests: [...files.keys()].filter(isTopLevelTest).sort(), names: null };
+}
+
 export function indexFromFiles(files) {
-  const tests = [...files.keys()].filter(isTopLevelTest).sort();
-  return { files, tests, names: null };
+  return indexOf(new Map([...files].map(([rel, text]) => [rel, codeOfFile(rel, text)])));
 }
 
 function holders(map, key, file) {
@@ -424,7 +428,6 @@ export function folderGuards(index) {
 export function commentReaders(files) {
   const tests = [...files.keys()].filter((rel) => /^tests\/.+\.gd$/.test(rel)).sort();
   if (tests.length === 0) throw new Error("the tree holds no tests/*.gd file to measure");
-  const bare = new Map([...files].map(([rel, text]) => [rel, codeOfFile(rel, text)]));
   const known = { paths: new Set(), quoted: new Set(), tails: new Set() };
   for (const rel of files.keys()) {
     const dir = `res://${path.posix.dirname(rel)}`;
@@ -433,8 +436,7 @@ export function commentReaders(files) {
     known.tails.add(path.posix.basename(rel));
   }
   const own = (file, name) => name === `res://${file}` || name === path.posix.basename(file);
-  const read = (tree) => {
-    const index = indexFromFiles(tree);
+  const read = (index) => {
     const named = new Map(tests.map((test) => [test, new Set()]));
     for (const [kind, map] of Object.entries(namesOf(index)))
       for (const [name, holders] of map)
@@ -442,8 +444,8 @@ export function commentReaders(files) {
           for (const file of holders) if (!own(file, name)) named.get(file)?.add(name);
     return { named, guards: new Set(folderGuards(index)) };
   };
-  const asIs = read(files);
-  const code = read(bare);
+  const asIs = read(indexOf(files));
+  const code = read(indexFromFiles(files));
   return tests.map((test) => {
     const before = asIs.named.get(test);
     const after = code.named.get(test);
@@ -451,7 +453,7 @@ export function commentReaders(files) {
       test,
       lost: [...before].filter((name) => !after.has(name)).sort(),
       gained: [...after].filter((name) => !before.has(name)).sort(),
-      batch: [batchable(files.get(test)), batchable(bare.get(test))],
+      batch: [batchableText(files.get(test)), batchable(files.get(test))],
       guard: [asIs.guards.has(test), code.guards.has(test)],
     };
   });

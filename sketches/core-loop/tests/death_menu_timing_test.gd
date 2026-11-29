@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 
 const Intent := preload("res://src/movement/intent.gd")

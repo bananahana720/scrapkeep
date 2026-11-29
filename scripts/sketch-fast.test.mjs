@@ -30,6 +30,7 @@ import {
   classify,
   commentReaders,
   commentReadersReport,
+  folderGuards,
   cacheableBaseRun,
   settleBaseEntry,
   trustedBaseEntry,
@@ -109,6 +110,30 @@ test("referrers match a whole res:// path, not a longer one", () => {
     "tests/a_test.gd": 'load("res://src/a.gd.bak")',
   });
   assert.deepEqual(referrers(index, "src/a.gd"), ["src/b.gd"]);
+});
+
+test("selection reads code and machine-read headers: a name or a folder scan said only in a comment picks nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/a.gd": "extends Node\n",
+    "src/b.gd": "extends Node # once loaded res://src/a.gd\n",
+    "tests/said_test.gd": "extends SceneTree\n# leans on res://src/a.gd\n",
+    "tests/header_test.gd": "extends SceneTree\n# fast-lane sources: res://src/a.gd\n",
+    "tests/code_test.gd": 'extends SceneTree\nconst A := preload("res://src/a.gd")\n',
+    "tests/scan_said_test.gd": "extends SceneTree\n# source_scan.gd .matching( once lived here\n",
+    "tests/quirk_test.gd": "extends SceneTree\n# quirk: Godot reads res://src/a.gd early\n",
+    "addons/x/y.gd": 'const L := "res://src/a.gd" # an addon is read as written\nvar s := "o\n',
+  });
+  assert.deepEqual(referrers(index, "src/a.gd").sort(), [
+    "addons/x/y.gd",
+    "tests/code_test.gd",
+    "tests/header_test.gd",
+  ]);
+  assert.deepEqual(folderGuards(index), ["tests/folder_guard_test.gd"]);
+  assert.throws(
+    () => files({ ...GUARD, "src/open.gd": 'var a := "open\n' }),
+    /cannot judge the comments of src\/open\.gd/,
+  );
 });
 
 const COMMENTED = {
@@ -1321,8 +1346,23 @@ test("a plain SceneTree test batches; a timed, solo or extended one does not", (
   assert.equal(batchable("extends SceneTree\n\nfunc _initialize():\n\tquit(0)\n"), true);
   assert.equal(batchable('extends "res://tests/rivet_kit_test.gd"\n'), false);
   assert.equal(batchable("extends SceneTree\nvar t := Time.get_ticks_msec()\n"), false);
-  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), false);
+  assert.equal(batchable("extends SceneTree\nvar warm := true\n"), false);
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tOS.execute('x', [])\n"), false);
+});
+
+test("batchable reads code and machine-read headers, never another comment", () => {
+  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), true);
+  assert.equal(batchable("extends SceneTree\nvar a := 1 # get_ticks_msec, cold, hitch\n"), true);
+  assert.equal(batchable('extends SceneTree\nvar s := "a warm string"\n'), false);
+  assert.equal(batchable("# narration\n# smoke: solo\nextends SceneTree\n"), false);
+  assert.equal(batchable("# a header\n\n\textends SceneTree\n"), true);
+  assert.equal(batchable("# only comments\n"), false);
+  assert.equal(batchable(""), false);
+  assert.throws(
+    () => batchable('extends SceneTree\nvar a := "open\n'),
+    /a test: an unclosed string/,
+  );
+  assert.throws(() => batchable("extends SceneTree\r\n"), /carriage return/);
 });
 
 test("takeBatchPacked packs batchable rows past a solo row within the test and time caps", () => {
