@@ -3,8 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { KINDS, MACHINE_PREFIXES, readComments } from "./comment-lines.mjs";
-import { REPO_ROOT } from "./git.mjs";
+import { KINDS, MACHINE_PREFIXES, codeOf, judgedKind, readComments } from "./comment-lines.mjs";
+import { REPO_ROOT, git } from "./git.mjs";
+import { isSolo } from "./godot-test-runner.mjs";
 
 function texts(source, kind) {
   const judged = readComments(source, kind);
@@ -65,7 +66,6 @@ test("every machine prefix reads as machine in each kind it names, with its read
     "#!": "#!/usr/bin/env node\nconst a = 1;\n",
     "# smoke:": "# smoke: solo\nextends SceneTree\n",
     "# lint:": "var s := randi() # lint: session seed\n",
-    "// lint:": "x = 1; // lint: keep\n",
     "# fast-lane sources:": "# fast-lane sources: res://src/game.gd\n",
     "# --- P-C": "\t# --- P-C Sable entries ---\n",
     "# --- end": "\t# --- end Sable ---\n",
@@ -173,6 +173,107 @@ test("a tagged quirk and the whole lines directly beneath it are quirk; an empty
   assert.equal(only("x(); // quirk:no space\n", ".mjs").class, "other");
 });
 
+test("a quirk note ends with its sentence: the line after one that ends in . ! or ? is not its continuation", () => {
+  const source = [
+    "# quirk: Godot 4.7.2 frees the light with its stage.",
+    "# This line is narration under the note.",
+    "# quirk: Metal drops the sampler when",
+    "# the pass reuses it,",
+    "# so each pass binds its own!",
+    "# narration after the sentence ended",
+    "\t# quirk: does a headless read come back void?",
+    "\t# narration again",
+    "",
+  ].join("\n");
+  assert.deepEqual(
+    readComments(source, ".gd").comments.map((c) => [c.line, c.class]),
+    [
+      [1, "quirk"],
+      [2, "other"],
+      [3, "quirk"],
+      [4, "quirk"],
+      [5, "quirk"],
+      [6, "other"],
+      [7, "quirk"],
+      [8, "other"],
+    ],
+  );
+  const js = [
+    "// quirk: codesign refuses a data file in",
+    "// Contents/MacOS.",
+    "// narration",
+    "",
+  ];
+  assert.deepEqual(
+    readComments(js.join("\n"), ".mjs").comments.map((c) => c.class),
+    ["quirk", "quirk", "other"],
+  );
+});
+
+test("a # smoke: header counts only where the runner reads it: column 0 of the first five lines", () => {
+  for (let line = 1; line <= 7; line++) {
+    const lines = [
+      "extends SceneTree",
+      "var a := 1",
+      "var b := 2",
+      "var c := 3",
+      "var d := 4",
+      "var e := 5",
+    ];
+    lines.splice(line - 1, 0, "# smoke: solo");
+    const source = `${lines.join("\n")}\n`;
+    const marker = readComments(source, ".gd").comments.find((c) => c.text === "# smoke: solo");
+    assert.equal(marker.line, line);
+    assert.equal(marker.class, line <= 5 ? "machine" : "other", `line ${line}`);
+    assert.equal(isSolo(source), marker.class === "machine", `the runner on line ${line}`);
+  }
+  for (const source of [
+    "\t# smoke: solo\nextends SceneTree\n",
+    "extends SceneTree # smoke: solo\n",
+  ]) {
+    assert.equal(only(source, ".gd").class, "other", JSON.stringify(source));
+    assert.equal(isSolo(source), false, JSON.stringify(source));
+  }
+});
+
+test("// lint: is other in every kind, since no tool reads it", () => {
+  for (const kind of [".mjs", ".gdshader", ".gdshaderinc"]) {
+    assert.equal(only("x = 1; // lint: keep\n", kind).class, "other", kind);
+    assert.equal(only("// lint: keep\n", kind).class, "other", kind);
+  }
+  assert.equal(MACHINE_PREFIXES.filter((row) => row.prefix.includes("lint:")).length, 1);
+});
+
+test("a shader include is judged as a shader", () => {
+  const source = [
+    '#include "res://assets/shaders/mark.gdshaderinc"',
+    "float f() { return 1.0; } // trailing",
+    "/* a block */",
+    "// quirk: Vulkan clamps it",
+    "",
+  ].join("\n");
+  assert.deepEqual(
+    readComments(source, ".gdshaderinc").comments.map((c) => [c.text, c.class]),
+    [
+      ["// trailing", "other"],
+      ["/* a block */", "other"],
+      ["// quirk: Vulkan clamps it", "quirk"],
+    ],
+  );
+  assert.equal(judgedKind("assets/shaders/mark.gdshaderinc"), ".gdshaderinc");
+  assert.match(readComments("/* open", ".gdshaderinc").refused, /unclosed \/\* comment/);
+});
+
+test("no .js file sits under sketches/, so the judge needs no .js kind", () => {
+  const tracked = git(["ls-files", "-z", "sketches"]).split("\0").filter(Boolean);
+  assert.ok(tracked.length > 1000, `${tracked.length} tracked files under sketches/`);
+  assert.ok(tracked.some((file) => file.endsWith(".mjs")));
+  assert.deepEqual(
+    tracked.filter((file) => /\.(?:js|cjs|jsx|ts)$/i.test(file)),
+    [],
+  );
+});
+
 test("a quirk continuation needs the next line at the same column", () => {
   const source = ["\t# quirk: a note", "# not under it", "\t# quirk: b", "\t\t# deeper", ""].join(
     "\n",
@@ -263,9 +364,86 @@ test("the judge refuses a file it cannot read safely and says why", () => {
 });
 
 test("the judge throws on a kind it does not know or text that is not a string", () => {
-  assert.deepEqual(KINDS, [".gd", ".gdshader", ".mjs"]);
+  assert.deepEqual(KINDS, [".gd", ".gdshader", ".gdshaderinc", ".mjs"]);
   assert.throws(() => readComments("# x\n", ".py"), /no judge for \.py/);
   assert.throws(() => readComments(undefined, ".gd"), /text must be a string/);
+});
+
+test("codeOf keeps code and machine-read lines in place and blanks every other comment", () => {
+  const source = [
+    "# smoke: solo",
+    "extends SceneTree",
+    "# fast-lane sources: res://src/a.gd",
+    "# narration naming res://src/b.gd",
+    'var s := "# kept, a string" # trailing res://src/c.gd',
+    "# quirk: Godot 4.7.2 drops it",
+    "var seed := randi() # lint: session seed",
+    "",
+  ].join("\n");
+  assert.equal(
+    codeOf(source, ".gd"),
+    [
+      "# smoke: solo",
+      "extends SceneTree",
+      "# fast-lane sources: res://src/a.gd",
+      "",
+      'var s := "# kept, a string" ',
+      "",
+      "var seed := randi() # lint: session seed",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(codeOf("a(/* x */b); /* two\n lines */ c();\n", ".mjs"), "a( b);  \n  c();\n");
+  assert.equal(codeOf("", ".gd"), "");
+  assert.equal(codeOf("var a := 1\n", ".gd"), "var a := 1\n");
+});
+
+test("codeOf fails on a file the judge refuses, a kind it does not know or text that is not a string", () => {
+  assert.throws(
+    () => codeOf('var a := "open\n', ".gd", "tests/x_test.gd"),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string from line 1/,
+  );
+  assert.throws(
+    () => codeOf("# a\r\n", ".gd"),
+    /cannot judge the comments of the text: .*carriage/,
+  );
+  assert.throws(() => codeOf("# x\n", ".py"), /no judge for \.py/);
+  assert.throws(() => codeOf("", ".py"), /no judge for \.py/);
+  assert.throws(() => codeOf(undefined, ".gd"), /text must be a string/);
+});
+
+test("judgedKind names the kind the judge reads and skips addons and other kinds", () => {
+  assert.equal(judgedKind("src/a.gd"), ".gd");
+  assert.equal(judgedKind("assets/x.GDSHADER"), ".gdshader");
+  assert.equal(judgedKind("scripts/a.mjs"), ".mjs");
+  assert.equal(judgedKind("main.tscn"), null);
+  assert.equal(judgedKind("Makefile"), null);
+  assert.equal(judgedKind("addons/terrain_3d/menu/baker.gd"), null);
+  assert.equal(judgedKind("sketches\\core-loop\\addons\\x\\y.gd"), null);
+  assert.equal(judgedKind("src/addons_kit.gd"), ".gd");
+  assert.throws(() => judgedKind(""), /non-empty string/);
+  assert.throws(() => judgedKind(undefined), /non-empty string/);
+});
+
+test("every comment left in the scripts is one the judge keeps", () => {
+  const files = git(["ls-files", "-z", "scripts"])
+    .split("\0")
+    .filter((file) => file.endsWith(".mjs"));
+  assert.ok(files.length > 100, `${files.length} tracked .mjs files under scripts/`);
+  const lost = [];
+  let kept = 0;
+  for (const file of files) {
+    const { comments, refused } = readComments(
+      readFileSync(path.join(REPO_ROOT, file), "utf8"),
+      ".mjs",
+    );
+    if (refused) lost.push(`${file}: refused (${refused})`);
+    for (const comment of comments)
+      if (comment.class === "other") lost.push(`${file}:${comment.line}: ${comment.text}`);
+      else kept += 1;
+  }
+  assert.ok(kept > 0, "no kept comment found under scripts/");
+  assert.deepEqual(lost, []);
 });
 
 test("the judge reads its own regex-heavy source and finds no comment in it", () => {

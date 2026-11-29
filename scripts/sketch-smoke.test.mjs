@@ -99,6 +99,7 @@ function copySmokeRuntime(dir) {
     );
   for (const module of [
     "cli.mjs",
+    "comment-lines.mjs",
     "git.mjs",
     "godot-test-runner.mjs",
     "machine-lock.mjs",

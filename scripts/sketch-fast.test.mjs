@@ -28,6 +28,9 @@ import {
   bridgeFindings,
   canaries,
   classify,
+  commentReaders,
+  commentReadersReport,
+  folderGuards,
   cacheableBaseRun,
   settleBaseEntry,
   trustedBaseEntry,
@@ -107,6 +110,115 @@ test("referrers match a whole res:// path, not a longer one", () => {
     "tests/a_test.gd": 'load("res://src/a.gd.bak")',
   });
   assert.deepEqual(referrers(index, "src/a.gd"), ["src/b.gd"]);
+});
+
+test("selection reads code and machine-read headers: a name or a folder scan said only in a comment picks nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/a.gd": "extends Node\n",
+    "src/b.gd": "extends Node # once loaded res://src/a.gd\n",
+    "tests/said_test.gd": "extends SceneTree\n# leans on res://src/a.gd\n",
+    "tests/header_test.gd": "extends SceneTree\n# fast-lane sources: res://src/a.gd\n",
+    "tests/code_test.gd": 'extends SceneTree\nconst A := preload("res://src/a.gd")\n',
+    "tests/scan_said_test.gd": "extends SceneTree\n# source_scan.gd .matching( once lived here\n",
+    "tests/quirk_test.gd": "extends SceneTree\n# quirk: Godot reads res://src/a.gd early\n",
+    "addons/x/y.gd": 'const L := "res://src/a.gd" # an addon is read as written\nvar s := "o\n',
+  });
+  assert.deepEqual(referrers(index, "src/a.gd").sort(), [
+    "addons/x/y.gd",
+    "tests/code_test.gd",
+    "tests/header_test.gd",
+  ]);
+  assert.deepEqual(folderGuards(index), ["tests/folder_guard_test.gd"]);
+  assert.throws(
+    () => files({ ...GUARD, "src/open.gd": 'var a := "open\n' }),
+    /cannot judge the comments of src\/open\.gd/,
+  );
+});
+
+const COMMENTED = {
+  ...GUARD,
+  "src/a.gd": "extends Node\n",
+  "tests/clean_test.gd": 'extends SceneTree\nconst A := preload("res://src/a.gd")\n# plain words\n',
+  "tests/said_test.gd": "extends SceneTree\n# leans on res://src/a.gd and a warm cache\n",
+  "tests/tail_test.gd": "extends SceneTree\n# it's src/a.gd's reader\nconst P := 'res://src/'\n",
+  "tests/scan_said_test.gd":
+    "extends SceneTree\n# a source_scan.gd .sources( call once lived here\nconst P := 'res://src/'\n",
+  "tests/header_test.gd": "extends SceneTree\n# fast-lane sources: res://src/a.gd\n",
+};
+
+test("commentReaders shows each name, batch verdict and folder guard a test loses with its comments", () => {
+  const rows = commentReaders(new Map(Object.entries(COMMENTED)));
+  const by = Object.fromEntries(rows.map((row) => [row.test, row]));
+  assert.deepEqual(Object.keys(by), [
+    "tests/clean_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/header_test.gd",
+    "tests/said_test.gd",
+    "tests/scan_said_test.gd",
+    "tests/support/source_scan.gd",
+    "tests/tail_test.gd",
+  ]);
+  const same = { lost: [], gained: [], batch: [true, true], guard: [false, false] };
+  assert.deepEqual(by["tests/clean_test.gd"], { test: "tests/clean_test.gd", ...same });
+  assert.deepEqual(by["tests/header_test.gd"], { test: "tests/header_test.gd", ...same });
+  assert.deepEqual(by["tests/folder_guard_test.gd"].guard, [true, true]);
+  assert.deepEqual(by["tests/said_test.gd"], {
+    test: "tests/said_test.gd",
+    lost: ["res://src/a.gd"],
+    gained: [],
+    batch: [false, true],
+    guard: [false, false],
+  });
+  assert.deepEqual(by["tests/tail_test.gd"].lost, ["a.gd"]);
+  assert.deepEqual(by["tests/scan_said_test.gd"].guard, [true, false]);
+  const report = commentReadersReport(rows);
+  assert.equal(report.differ, 3);
+  assert.deepEqual(report.lines.slice(-5), [
+    "DIFFERS tests/scan_said_test.gd names same batch true/true guard true/false",
+    "same tests/support/source_scan.gd names same batch false/false guard false/false",
+    "DIFFERS tests/tail_test.gd names differ batch true/true guard false/false",
+    "  - a.gd",
+    "comment readers: 3 of 7 tests read differently once their comments are gone",
+  ]);
+});
+
+test("commentReaders fails when it has no test to measure or a file it cannot judge", () => {
+  assert.throws(() => commentReaders(new Map()), /no tests\/\*\.gd file/);
+  assert.throws(
+    () => commentReaders(new Map(Object.entries({ "src/a.gd": "extends Node\n" }))),
+    /no tests\/\*\.gd file/,
+  );
+  assert.throws(
+    () =>
+      commentReaders(new Map(Object.entries({ ...GUARD, "tests/x_test.gd": 'var a := "open\n' }))),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string/,
+  );
+  assert.throws(
+    () => commentReaders(new Map(Object.entries({ "tests/x_test.gd": "extends SceneTree\n" }))),
+    /no top-level test scans folders/,
+  );
+  const addon = { ...GUARD, "tests/x_test.gd": "extends SceneTree\n", "addons/a/b.gd": 'x = "o\n' };
+  assert.equal(commentReaders(new Map(Object.entries(addon))).length, 3);
+});
+
+test("the --comment-readers mode prints one row a test and refuses another argument", () => {
+  const script = path.join(import.meta.dirname, "sketch-fast.mjs");
+  const extra = spawnSync(process.execPath, [script, "--comment-readers", "x"], {
+    encoding: "utf8",
+  });
+  assert.equal(extra.status, 2);
+  assert.match(extra.stderr, /--comment-readers: it takes no other argument/);
+  const run = spawnSync(process.execPath, [script, "--comment-readers"], { encoding: "utf8" });
+  assert.notEqual(run.status, 2, run.stderr);
+  const lines = run.stdout.trim().split("\n");
+  const rows = lines.filter((line) => /^(same|DIFFERS) tests\//.test(line));
+  const total = /^comment readers: (\d+) of (\d+) tests/.exec(lines.at(-1));
+  assert.ok(total, lines.at(-1));
+  assert.ok(rows.length > 1000, `${rows.length} rows`);
+  assert.equal(Number(total[2]), rows.length);
+  assert.equal(Number(total[1]), rows.filter((line) => line.startsWith("DIFFERS")).length);
+  assert.equal(run.status, Number(total[1]) === 0 ? 0 : 1);
 });
 
 test("selection takes changed tests, direct and stem-named tests, and one step through non-hub files", () => {
@@ -1234,8 +1346,23 @@ test("a plain SceneTree test batches; a timed, solo or extended one does not", (
   assert.equal(batchable("extends SceneTree\n\nfunc _initialize():\n\tquit(0)\n"), true);
   assert.equal(batchable('extends "res://tests/rivet_kit_test.gd"\n'), false);
   assert.equal(batchable("extends SceneTree\nvar t := Time.get_ticks_msec()\n"), false);
-  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), false);
+  assert.equal(batchable("extends SceneTree\nvar warm := true\n"), false);
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tOS.execute('x', [])\n"), false);
+});
+
+test("batchable reads code and machine-read headers, never another comment", () => {
+  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), true);
+  assert.equal(batchable("extends SceneTree\nvar a := 1 # get_ticks_msec, cold, hitch\n"), true);
+  assert.equal(batchable('extends SceneTree\nvar s := "a warm string"\n'), false);
+  assert.equal(batchable("# narration\n# smoke: solo\nextends SceneTree\n"), false);
+  assert.equal(batchable("# a header\n\n\textends SceneTree\n"), true);
+  assert.equal(batchable("# only comments\n"), false);
+  assert.equal(batchable(""), false);
+  assert.throws(
+    () => batchable('extends SceneTree\nvar a := "open\n'),
+    /a test: an unclosed string/,
+  );
+  assert.throws(() => batchable("extends SceneTree\r\n"), /carriage return/);
 });
 
 test("takeBatchPacked packs batchable rows past a solo row within the test and time caps", () => {

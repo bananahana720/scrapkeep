@@ -16,7 +16,7 @@ const installScript = path.join(root, "scripts/appimage/install.sh");
 export const APP_ID = "scrapkeep";
 // quirk: Godot 4.7.2 sets the X11 WM_CLASS class from application/config/name (measured under
 // Xvfb), and a launcher groups the window with its entry only when StartupWMClass equals it.
-// Under Wayland the app id is expected to follow the same name, but that was never measured.
+// quirk: Under Wayland the app id is expected to follow the same name, but that was never measured.
 export const WM_CLASS = "Scrapkeep";
 export const EXECUTABLE = "core-loop.x86_64";
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;

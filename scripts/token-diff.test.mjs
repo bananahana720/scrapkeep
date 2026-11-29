@@ -148,3 +148,28 @@ test("token-diff CLI exits 0 on comment-only edits, 1 with file:baseLine:headLin
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("token-diff CLI reads a shader include: a comment edit passes and a code edit fails", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "token-diff-include-"));
+  try {
+    mkdirSync(path.join(tmp, "src"), { recursive: true });
+    git(tmp, "init", "-q");
+    writeFileSync(
+      path.join(tmp, "src", "mark.gdshaderinc"),
+      "// header\nfloat mark() { return 1.0; }\n",
+    );
+    git(tmp, "add", ".");
+    git(tmp, "commit", "-q", "-m", "base");
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 1.0; }\n");
+    const clean = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(clean.status, 0, clean.stderr);
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 2.0; }\n");
+    const dirty = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(dirty.status, 1, dirty.stdout + dirty.stderr);
+    assert.match(dirty.stdout, /^src\/mark\.gdshaderinc:2:1 /m);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
