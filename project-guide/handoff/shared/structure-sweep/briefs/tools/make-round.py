@@ -113,6 +113,7 @@ UNITS = runpy.run_path(str(pathlib.Path(__file__).with_name(f"units-r{ROUND}.py"
 
 for unit, u in UNITS.items():
     text = HEAD.format(unit=unit, base=BASE, long=LONG, standing=STANDING, **u)
+    assert "in that same call" not in text, f"{unit}: a brief may not tell the writer to add --test to the qualifying call (mistake 7); name left-out tests in a separate extra call"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
     path.write_text(text)
     print(path.name, len(text.split()), "words")
