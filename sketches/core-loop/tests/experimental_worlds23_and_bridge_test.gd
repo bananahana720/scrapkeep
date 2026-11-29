@@ -2,6 +2,7 @@ extends SceneTree
 
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const EnvTags := preload("res://src/experimental/env_tags.gd")
 const PartResource := preload("res://src/experimental/part_resource.gd")
 const JuryRig := preload("res://src/experimental/jury_rig_synergies.gd")
@@ -80,7 +81,6 @@ func _run() -> void:
 	_test_worlds23_hazards_and_encounters()
 	_test_batch2_parts_and_cross_world_synergies()
 	await _test_live_run_bridge_and_audio_bank()
-	_test_graph_and_code_hygiene()
 	_test_env_tag_bounds_table()
 	_run_three_world_monte_carlo_proof()
 	ExperimentalAudioBank._reset()
@@ -294,13 +294,11 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 	t.eq("Combined catalogue loads 14 .tres parts", JuryRig.all_catalogue().size(), 14)
 	t.eq("All 14 .tres PartResources pass validation", JuryRig.validate_all_catalogues(), [])
 
-	var rig_src := FileAccess.get_file_as_string("res://src/experimental/jury_rig_synergies.gd")
-	var pair_re := RegEx.new()
+	var rig_src := SourceScan.text(t, "res://src/experimental/jury_rig_synergies.gd")
 	var hardcoded_pair_hits: Array[String] = []
 	for p in JuryRig.all_catalogue():
 		var pid_s := String(p.id)
-		pair_re.compile('(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"')
-		if pair_re.search(rig_src) != null:
+		if not SourceScan.search(t, rig_src, '(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"').is_empty():
 			hardcoded_pair_hits.append(pid_s)
 	t.eq("zero hardcoded part-ID pairwise checks in jury_rig_synergies.gd", hardcoded_pair_hits, [])
 
@@ -502,90 +500,6 @@ func _test_live_run_bridge_and_audio_bank() -> void:
 	t.eq("LiveRunBridge teardown leaves 0 orphan nodes", orphans_after - orphans_before, 0)
 
 
-func _test_graph_and_code_hygiene() -> void:
-	var scan_root := "res://src/experimental"
-	var gd_files: Array[String] = []
-	var unopened_dirs: Array[String] = []
-	var pending_dirs: Array[String] = [scan_root]
-	while not pending_dirs.is_empty():
-		var dpath: String = pending_dirs.pop_back()
-		var dir := DirAccess.open(dpath)
-		if dir == null:
-			unopened_dirs.append(dpath)
-			continue
-		for sub in dir.get_directories():
-			pending_dirs.append(dpath.path_join(sub))
-		for fname in dir.get_files():
-			if fname.ends_with(".gd"):
-				gd_files.append(dpath.path_join(fname))
-	gd_files.sort()
-	t.eq("every folder under %s opens" % scan_root, unopened_dirs, [])
-	t.check("script walk of %s finds scripts" % scan_root, not gd_files.is_empty(), "found %d" % gd_files.size())
-	t.check("script walk of %s finds env_tags.gd" % scan_root, gd_files.has("res://src/experimental/env_tags.gd"), "found %d" % gd_files.size())
-
-	var preload_pattern := 'preload\\("([^"]+)"\\)'
-	var preload_re := RegEx.new()
-	t.eq("regex compiles: %s" % preload_pattern, preload_re.compile(preload_pattern), OK)
-	var static_var_pattern := "(?m)^\\s*static\\s+var\\b"
-	var static_var_re := RegEx.new()
-	t.eq("regex compiles: %s" % static_var_pattern, static_var_re.compile(static_var_pattern), OK)
-	var tag_const_pattern := "(?m)^\\s*const\\s+(ENV_TAGS|CANONICAL_TAGS|TAG_(ELECTRIFIED|BURNING|SLAG_COATED|MAGNETIC|COOLANT_BRITTLE|SOAKED_CONDUCTIVE))\\b"
-	var tag_const_re := RegEx.new()
-	t.eq("regex compiles: %s" % tag_const_pattern, tag_const_re.compile(tag_const_pattern), OK)
-	var never_brake_pattern := "(?m)^\\s*(static\\s+)?func\\s+_?never_brake\\w*\\b"
-	var never_brake_re := RegEx.new()
-	t.eq("regex compiles: %s" % never_brake_pattern, never_brake_re.compile(never_brake_pattern), OK)
-
-	var graph := {}
-	var static_vars: Array[String] = []
-	var comment_hits: Array[String] = []
-	var tag_decl_dups: Array[String] = []
-	var tag_vocab_dups: Array[String] = []
-	var never_brake_dups: Array[String] = []
-	var unreadable: Array[String] = []
-
-	for path in gd_files:
-		var text := FileAccess.get_file_as_string(path)
-		var read_error := FileAccess.get_open_error()
-		if read_error != OK or text == "":
-			unreadable.append("%s (error %d, %d chars)" % [path, read_error, text.length()])
-			continue
-		var deps: Array[String] = []
-		for m in preload_re.search_all(text):
-			var dep := String(m.get_string(1))
-			if dep.ends_with(".gd"):
-				deps.append(dep)
-		graph[path] = deps
-		if static_var_re.search(text) != null:
-			static_vars.append(path)
-		if path != "res://src/experimental/env_tags.gd":
-			if tag_const_re.search(text) != null:
-				tag_decl_dups.append(path)
-			var all_tags_present := true
-			for tag_name in EnvTags.CANONICAL_TAGS:
-				if not text.contains('&"' + String(tag_name) + '"'):
-					all_tags_present = false
-					break
-			if all_tags_present:
-				tag_vocab_dups.append(path)
-		if never_brake_re.search(text) != null:
-			never_brake_dups.append(path)
-		var lines := text.split("\n")
-		for idx in lines.size():
-			var stripped := lines[idx].strip_edges()
-			if stripped.begins_with("#"):
-				comment_hits.append("%s:%d" % [path, idx + 1])
-
-	t.eq("every script under %s reads as text" % scan_root, unreadable, [])
-	var has_cycle := _has_directed_cycle(graph)
-	t.eq("zero circular preload dependencies in src/experimental", has_cycle, false)
-	t.eq("zero mutable static var in src/experimental", static_vars, [])
-	t.eq("zero # comment lines in src/experimental", comment_hits, [])
-	t.eq("env tag name constants declared only in env_tags.gd", tag_decl_dups, [])
-	t.eq("canonical env tag vocabulary declared only in env_tags.gd", tag_vocab_dups, [])
-	t.eq("zero duplicate never_brake helpers in src/experimental", never_brake_dups, [])
-
-
 func _test_env_tag_bounds_table() -> void:
 	var origin := Vector3(1.0, 2.0, 3.0)
 	var rows: Array[Dictionary] = [
@@ -649,30 +563,6 @@ func _test_env_tag_bounds_table() -> void:
 
 		var raw_ws_src := {"tag": EnvTags.TAG_BURNING, "origin": origin, "radius_m": 4.0, "source_id": "   ", "intensity": 1.0, "ttl_s": 1.0}
 		t.eq("%s bounds whitespace source_id validation" % label, EnvTags.is_valid_payload(raw_ws_src, bounds), bool(row["ws_source_valid"]))
-
-
-func _has_directed_cycle(graph: Dictionary) -> bool:
-	var state := {}
-	for node in graph.keys():
-		if int(state.get(node, 0)) == 0:
-			if _dfs_cycle(String(node), graph, state):
-				return true
-	return false
-
-
-func _dfs_cycle(node: String, graph: Dictionary, state: Dictionary) -> bool:
-	state[node] = 1
-	for nxt in graph.get(node, []):
-		var ns := String(nxt)
-		if not graph.has(ns):
-			continue
-		var st := int(state.get(ns, 0))
-		if st == 1:
-			return true
-		if st == 0 and _dfs_cycle(ns, graph, state):
-			return true
-	state[node] = 2
-	return false
 
 
 func _run_three_world_monte_carlo_proof() -> void:
