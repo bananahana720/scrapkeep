@@ -2,9 +2,6 @@ extends RefCounted
 
 const NearMiss := preload("res://src/combat/near_miss.gd")
 
-# The danger mark's way out (combat/near_miss.gd way_out): the shortest flat way to a warning's
-# edge, from the same committed shape its damage reads.
-
 
 func _near(a: Vector3, b: Vector3) -> bool:
 	return a.distance_to(b) < 0.01

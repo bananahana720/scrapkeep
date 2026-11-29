@@ -16,8 +16,6 @@ const Palette := preload("res://src/core/palette.gd")
 const CLASSES := ["none", "hit", "heavy", "massive", "climax"]
 const FIELDS := ["stop_ms", "shake", "kick", "punch_fov", "fx_scale", "body", "body_st"]
 const EXPECTED_CHECKS := 36
-# The shared slam's body floor: 967af1e4's band held it within 3 dB of the slam_boom recipe
-# (rms -10.97 dB), so about -13.97; fixed here on 2026-10-17 when slam_boom became a file.
 const SLAM_RMS_FLOOR_DB := -14.0
 const OWNER := {
 	"enemy_struck": "neutral", "enemy_killed": "neutral", "gauge_released": "neutral",
@@ -142,10 +140,6 @@ func run(t) -> void:
 	t.check("harpoon smash frame cues", frame.ok, str(frame))
 	var shared_slam := _measure(Rows.sound("slammed"))
 	var kest_slam := _measure("slam_boom")
-	# 2026-10-17 SOUND-INT: slam_boom is now the event-set file (rms -15.3 dB), not the recipe
-	# 967af1e4 wrote this check against (rms -11.0 dB, so a floor of about -14 dB). The shared
-	# slam is held to that fixed floor (SLAM_RMS_FLOOR_DB), not to the file, so re-rendering
-	# slam_boom cannot loosen it, and a heavier shared slam (added layers) passes.
 	t.check("shared slam acoustic weight", _slam_weight_ok(shared_slam), str([shared_slam, kest_slam]))
 	var light_body := shared_slam.duplicate()
 	light_body.rms_db = _measure("ui_tick").get("rms_db", 0.0)
@@ -199,7 +193,6 @@ func _harpoon_smash_frame() -> Dictionary:
 	audio.setup(ctx)
 	audio.sound_ready = true
 	var frame := Engine.get_process_frames()
-	# player_ball._finish_landing emits these three facts synchronously in this order.
 	events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 	events.harpoon_smashed.emit(null, Vector3.ZERO, 30.0)
 	events.line_state_changed.emit("smash_lands", null, Vector3.ZERO, "")
@@ -394,7 +387,6 @@ func _rule_classes(rule: String) -> Array:
 	return []
 
 
-# Read direct connections, optional helpers and the arrays used by dynamic listeners.
 func connected_signals(source_overrides := {}) -> Array:
 	var found := []
 	for node in PRESENTATION:

@@ -1,17 +1,11 @@
 extends "res://src/world/stage_map.gd"
 
-# The Dig probe (ALPHA-PLAN P1): the smallest ZoneSchema-valid map with a flat lower
-# floor and one raised overlay floor, 8 m up over a 20 m square at the origin. The
-# overlay is a height (overlay_height, as map_gorge.gd) and its collider is a finished
-# body the map parks or restores, as map_gorge.gd apply_swap does for a cave-in.
-
 const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 const FLOOR_Y := 0.0
 const RAISE := 8.0
 const SQUARE_HALF := 10.0
 
 var start_overlays: Array[String] = ["probe_floor"]
-# id -> {"before": [Node3D], "after": [Node3D]}, the map_gorge.gd shape.
 var swaps := {}
 
 
@@ -54,8 +48,6 @@ func apply_swap(id: String, changed: bool) -> void:
 		node.visible = not changed
 
 
-# Keeps every swap's collider in step with the live overlay list: an overlay id that is
-# gone has changed. world.gd _swap writes the two separately; this reads one from the other.
 func refresh(live: Array) -> void:
 	for id in swaps:
 		apply_swap(id, not live.has(id))
