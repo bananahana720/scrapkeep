@@ -41,6 +41,8 @@ assert tip.stdout.strip() == head, f"head {head} is not the tip of origin/{branc
 for name, sha in (("base", base), ("gate tip", gate)):
     assert git_ok("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0, f"{name} {sha} is not a commit in this repository"
 assert git_ok("merge-base", "--is-ancestor", gate, "refs/remotes/origin/entropy/gate").returncode == 0, f"gate tip {gate} is not on origin/entropy/gate"
+meets = git_ok("merge-base", head, gate).stdout.strip()
+assert base == meets, f"base {base} is not where the head meets the gate tip; pass {meets}, the newest gate commit the head holds, so the panel's diff is the unit's own"
 unknown = sorted(sha for sha in set(re.findall(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])", extra)) if git_ok("cat-file", "-e", sha).returncode != 0)
 assert not unknown, "the extra checks file names SHAs that are not objects in this repository: " + ", ".join(unknown)
 
