@@ -572,8 +572,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if enemy.has_meta(HazardHits.STRUCK):
 			source = "hazard"
 		if source != "fuse":
-			ctx.run.kill_tags = _kill_tags(enemy, affix_id)
-			ctx.run.record_kill(kind, where, scrap, source)
+			ctx.run.record_kill(kind, where, scrap, source, _kill_tags(enemy, affix_id))
 		var id := enemy.get_instance_id()
 		consumables.on_enemy_died(id, kind, where, source)
 		_primed.erase(id)

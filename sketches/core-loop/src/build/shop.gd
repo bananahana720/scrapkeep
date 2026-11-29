@@ -743,13 +743,9 @@ func _set_pool(maker: String, exclude: Array) -> Array:
 func brew_offer() -> Dictionary:
 	if not last_call():
 		return {}
-	var pours := _pours()
+	var pours: int = ctx.run.brews()
 	return {"pours": pours, "cap": BREW_PRICES.size(), "share": BREW_SHARE,
 		"price": -1 if pours >= BREW_PRICES.size() else int(round(BREW_PRICES[pours] * _price_scale()))}
-
-
-func _pours() -> int:
-	return ctx.run.brew if ctx.run.brew_stage == ctx.run.stage else 0
 
 
 func buy_brew() -> Dictionary:
@@ -762,14 +758,13 @@ func buy_brew() -> Dictionary:
 		return _result(false, CAPPED)
 	if not ctx.run.spend_cogs(int(offer["price"])):
 		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", "", int(offer["price"]))
-	ctx.run.brew = _pours() + 1
-	ctx.run.brew_stage = ctx.run.stage
+	ctx.run.add_brew()
 	bought_this_visit += 1
 	return _result(true, OK, "", "", int(offer["price"]))
 
 
 func pour_brew() -> float:
-	return _pours() * BREW_SHARE * UltimateMeter.CAP
+	return ctx.run.brews() * BREW_SHARE * UltimateMeter.CAP
 
 
 func _rack():

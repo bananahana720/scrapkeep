@@ -938,7 +938,7 @@ func _open_pick(stage: int) -> void:
 		_picks_waiting.append(stage)
 		return
 	tree.open_checkpoint()
-	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+	ctx.run.mark_pick_opened(stage)
 
 
 func _first_of_world(stage: int) -> bool:
@@ -977,5 +977,5 @@ func _deliver_waiting_picks() -> void:
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:
 		tree.open_checkpoint()
-		ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+		ctx.run.mark_pick_opened(stage)
 	_picks_waiting.clear()

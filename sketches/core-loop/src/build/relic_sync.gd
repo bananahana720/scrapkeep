@@ -37,11 +37,7 @@ func sync(build) -> void:
 func _adopt_saved(build) -> void:
 	if build.ctx.run.relics.is_empty():
 		return
-	for slot in build.ctx.run.relics:
-		var part_id := Relics.part_of(String(build.ctx.run.relics[slot]))
-		if part_id != "" and not part_id in build.ctx.run.parts:
-			build.ctx.run.parts.append(part_id)
-	build.ctx.run.relics.clear()
+	build.ctx.run.adopt_relic_parts(build.ctx.run.relics.values().map(func(relic_id) -> String: return Relics.part_of(String(relic_id))))
 	build.recompute()
 
 

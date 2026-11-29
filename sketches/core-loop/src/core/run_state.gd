@@ -599,6 +599,14 @@ func hold_relic(relic_id: String, slot: String, part_id: String, source: String)
 	events.part_gained.emit(part_id, source)
 
 
+func adopt_relic_parts(part_ids: Array) -> void:
+	for id in part_ids:
+		var part_id := String(id)
+		if part_id != "" and not part_id in parts:
+			parts.append(part_id)
+	relics.clear()
+
+
 func scrap_ingots() -> Dictionary:
 	var counts := {}
 	for t in INGOT_TIERS:
@@ -854,7 +862,8 @@ var last_kill_triggerless := false
 var kill_tags := {}
 
 
-func record_kill(kind: String, at: Vector3, scrap_value: int, source := "") -> void:
+func record_kill(kind: String, at: Vector3, scrap_value: int, source := "", tags := {}) -> void:
+	kill_tags = tags
 	kills += 1
 	last_kill_triggerless = source in TRIGGERLESS_SOURCES
 	events.enemy_killed.emit(kind, at, scrap_value)
@@ -871,6 +880,19 @@ func note_anomaly(kind: String) -> void:
 func record_milestone(event_id: String) -> void:
 	events_won.append(event_id)
 	events.milestone_won.emit(event_id)
+
+
+func mark_pick_opened(index: int) -> void:
+	pick_opened = pick_opened or index == stage
+
+
+func brews() -> int:
+	return brew if brew_stage == stage else 0
+
+
+func add_brew() -> void:
+	brew = brews() + 1
+	brew_stage = stage
 
 
 func cursed() -> bool:
