@@ -41,6 +41,7 @@ const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
 const SpecialAudio := preload("res://src/presentation/special_audio.gd")
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 var _menu_sounds := MenuSounds.new()
 var _specials := {}
@@ -2948,7 +2949,7 @@ func _on_cogs(amount: int, _total: int) -> void:
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
-	if SpecialAudio.is_special(kind):
+	if kind in SpecialCues.SPECIALS:
 		special_spawned(enemy, kind)
 		return
 	if enemy != null and enemy.get("affix") is Dictionary and not (enemy.get("affix") as Dictionary).is_empty():
@@ -2968,7 +2969,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 
 
 func special_spawned(enemy: Node3D, name: String) -> void:
-	if enemy == null or not is_instance_valid(enemy) or not SpecialAudio.is_special(name):
+	if enemy == null or not is_instance_valid(enemy) or name not in SpecialCues.SPECIALS:
 		return
 	var id := enemy.get_instance_id()
 	if _specials.has(id):
@@ -2978,7 +2979,7 @@ func special_spawned(enemy: Node3D, name: String) -> void:
 		player = SpecialAudio.presence_player(name)
 		enemy.add_child(player)
 	_specials[id] = {"node": enemy, "name": name, "player": player}
-	on_beat("special_spawn", 0.0, false, 1, SpecialAudio.cue(name, "spawn"))
+	on_beat("special_spawn", 0.0, false, 1, SpecialCues.sound(name, SpecialCues.SPAWN))
 	if enemy.has_signal("special_tell"):
 		enemy.connect("special_tell", func(moment: String): if moment == "tell": special_tell(enemy))
 	if enemy.has_signal("dispatched"):
@@ -2992,14 +2993,14 @@ func special_tell(enemy: Node3D) -> bool:
 	var row: Dictionary = _specials.get(enemy.get_instance_id(), {})
 	if row.is_empty():
 		return false
-	return play("special_tell", 0.0, 1.0, "SFX", SpecialAudio.cue(row["name"], "tell"))
+	return play("special_tell", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], SpecialCues.TELL))
 
 
 func special_drop(enemy: Node3D) -> int:
 	var row: Dictionary = _specials.get(enemy.get_instance_id(), {})
 	if row.is_empty():
 		return -1
-	return on_beat("special_drop", SpecialAudio.DROP_DB, false, 1, SpecialAudio.cue(row["name"], "drop"))
+	return on_beat("special_drop", SpecialAudio.DROP_DB, false, 1, SpecialCues.sound(row["name"], SpecialCues.SPAWN))
 
 
 func special_broken(enemy: Node3D) -> bool:
@@ -3011,7 +3012,10 @@ func special_broken(enemy: Node3D) -> bool:
 	var player = row["player"]
 	if player != null and is_instance_valid(player):
 		player.stop()
-	return play("special_break", 0.0, 1.0, "SFX", SpecialAudio.cue(row["name"], "break", SpecialAudio.rammed(enemy)))
+	var moment := "break"
+	if row["name"] == "splitter":
+		moment = "break_split" if SpecialCues.rammed(enemy) else "break_clean"
+	return play("special_break", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], moment))
 
 
 func _special_gone(id: int) -> void:
