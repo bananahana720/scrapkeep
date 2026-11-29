@@ -82,6 +82,14 @@ func _run() -> void:
 		and FxLibrary.look_material("star").shader.code.contains("uniform vec3 ink_colour : source_color"))
 	t.check("the stun halo is solid inked stars", looks["star"] == ["daze_halo"] and FxLibrary.spec("daze_halo")["blend"] == "mix"
 		and FxLibrary.look_material("star").shader.code.contains("mix(fill, ink_colour,"))
+	t.eq("the bead rim is named as its linear value", FxLibrary.BEAD_RIM_GREY_LINEAR, Vector3(0.141, 0.165, 0.157))
+	t.check("the bead source mixes its rim toward those exact numbers",
+		FxLibrary.look_material("bead").shader.code.contains("\tALBEDO = mix(fill, vec3(0.141, 0.165, 0.157), smoothstep(0.66, 0.72, r));\n"))
+	var rim := FxLibrary.BEAD_RIM_GREY_LINEAR
+	var shown := Color(rim.x, rim.y, rim.z).linear_to_srgb()
+	var grey := Color.html("#69716e")
+	t.check("the bead rim shows as the grey #69716e within one step a channel", absf(shown.r - grey.r) <= 1.0 / 255.0
+		and absf(shown.g - grey.g) <= 1.0 / 255.0 and absf(shown.b - grey.b) <= 1.0 / 255.0, shown.to_html(false))
 	t.check("the stun stars are twice the old glow's size", is_equal_approx(float(FxLibrary.spec("daze_halo")["size"]), 0.6))
 	t.check("ink stars never flash", FxLibrary.HEAT["star"] == 0.0)
 	t.check("dust and steam are puffs", "slam_dust" in looks["puff"] and "steam_puff" in looks["puff"])
