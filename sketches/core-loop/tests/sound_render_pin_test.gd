@@ -42,12 +42,12 @@ const PINS := {
 	"samples find_radio": ["827e5a71e9d0689df92faf82999a364523f5ec91137f181ed9ebd9cbb0d046f1", 123072, -532.3491047001036, 18189.949858838452, 4427.4205001009705, 0.9],
 	"samples gates_open": ["3a81fb53596ecb16122343884823d18dfe17f72759f5f8b7bf4c018dbb8622a9", 105636, -153.72331341955365, 10536.26818729127, 2566.3171685899792, 0.9],
 	"samples hold_pit": ["e2f3b07f8840dbe1df314fa2683c836f5dcf39f6469485b6ccb26e4399f1a6bb", 30768, -2.331295267331825, 9414.462910701335, 3880.26724961707, 0.9],
-	"samples kest_hihat_roll": ["367f8f75ebb458e559ce8f6d9d62df6cde1026c7045319e8a671758a8fa70817", 5292, -2.750983566340892, 1168.9400190743659, 460.077248651278, 0.9],
+	"samples kest_low_thump": ["40d660ecaaa0814415edefc337c61ebca39f0f18378555eca311a215cfdc2750", 97944, 37.04116115711474, 7999.823114228391, 1749.080315409287, 0.9],
 	"samples klaxon": ["134e8e59f9829eb232cfb5b025d2dfc5881d3529509910dc222ecb71256bbda0", 59997, 232.53778776460436, 24534.685256514687, 16565.253863460857, 0.9],
 	"samples plate_tally": ["6b5fd463a8834731d8b67c328d399dc27e49b71bb4fe43801cc3ba23c36ef658", 38561, -61.34921104976627, 5462.953000870319, 2577.219766458867, 0.9],
 	"samples rivet_hihat_roll": ["04a04491e039ec04f8dc01006c9ef532dced2ea6fa04e689134ef310864d750b", 81432, 139.3840305877557, 3014.2205514355383, 495.8705945895782, 0.9],
 	"samples sable_break": ["6ce007e98417bc99b0502f7ff25ce5543f314c0f5a98a1783ba1bf434bef51be", 21486, -3.5939706234228765, 3206.3515563818924, 918.8446203141159, 0.9],
-	"samples tarn_hihat_roll": ["14a7f3750485963b8ee419534791f0e2f96e50c24f54a90b4db1f5a4cdf876c1", 5292, 0.6766454383068776, 1171.597070460226, 462.841977107078, 0.9],
+	"samples tarn_latch_tear": ["fa213a9969316b6ab014efc8091c200d4e2dc5dbbe01409c621c989940ef9c4b", 85842, 692.03486926346, 7436.444276660903, 1916.6670443890403, 0.9],
 	"synergy score theme 1": ["ef41d25bef0907ef2f9ed3f5c86dc8ac3475f55c9eedec13225868a7f49add74", 154043, -730.9772949089091, 24909.44703429056, 13759.723008997735, 2.223624],
 	"synergy score theme 2": ["27bdd18ce797b7132a9430464354d06c365fff7e105c7892c5252bfe45cb7b67", 154043, -742.3962734235009, 24973.128558595312, 13852.480239631328, 2.35233],
 	"tally clip 62": ["0e9de4ad87662b8a7789a73867f91c7892ccf81514972e746e050fdc712fb379", 34715, -95.85352800561759, 5131.023206940538, 2197.4353625659705, 0.9],
@@ -73,6 +73,9 @@ func _initialize() -> void:
 	var pinned: Array = PINS.keys()
 	pinned.sort()
 	_t.eq("the rendered labels equal the pinned labels", labels, pinned)
+	var sounds := labels.filter(func(label: String) -> bool: return label.begins_with("samples ")).map(func(label: String) -> String: return label.trim_prefix("samples "))
+	_t.check("the spread renders bank sounds by id", sounds.size() >= 10, "%d samples rows" % sounds.size())
+	_t.eq("every samples row names a sound the bank has a recipe for, not its fallback tone", sounds.filter(func(id: String) -> bool: return not SfxBank.has_recipe(id)), [])
 	var exact := platform() == RECORDED_ON
 	_t.check("this platform is one the pins know how to compare on", exact or platform() in OTHER_PLATFORMS, "%s is neither %s nor one of %s" % [platform(), RECORDED_ON, str(OTHER_PLATFORMS)])
 	if not exact:
@@ -113,8 +116,8 @@ func _renders() -> Dictionary:
 		"samples find_radio": SfxBank.samples("find_radio"),
 		"samples ceremony_build": SfxBank.samples("ceremony_build"),
 		"samples rivet_hihat_roll": SfxBank.samples("rivet_hihat_roll"),
-		"samples tarn_hihat_roll": SfxBank.samples("tarn_hihat_roll"),
-		"samples kest_hihat_roll": SfxBank.samples("kest_hihat_roll"),
+		"samples tarn_latch_tear": SfxBank.samples("tarn_latch_tear"),
+		"samples kest_low_thump": SfxBank.samples("kest_low_thump"),
 		"samples sable_break": SfxBank.samples("sable_break"),
 		"samples plate_tally": SfxBank.samples("plate_tally"),
 		"samples klaxon": SfxBank.samples("klaxon"),
