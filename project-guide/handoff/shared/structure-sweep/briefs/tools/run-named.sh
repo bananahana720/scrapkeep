@@ -1,5 +1,8 @@
 #!/bin/sh
-# usage, from a checkout's root: sh <this file> tests/a_test.gd tests/b_test.gd ...  (JOBS=n sets how many run at once, 6 by default)
+if [ $# -eq 0 ]; then
+  echo "usage, from a checkout's root: sh $0 tests/a_test.gd tests/b_test.gd ...  (JOBS=n sets how many run at once, 6 by default)" >&2
+  exit 2
+fi
 export PATH=/opt/homebrew/bin:$PATH
 GODOT_BIN="${GODOT_BIN:-$HOME/Applications/Godot_4.7.2.app/Contents/MacOS/Godot}"
 OUT="$PWD/artifacts/local/gate-check"
