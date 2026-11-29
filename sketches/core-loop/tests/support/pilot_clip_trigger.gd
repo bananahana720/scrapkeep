@@ -122,9 +122,7 @@ static func bones_at_rest(pilot: Node) -> bool:
 	return true
 
 
-# A Pod with the cockpit control empties a Hoberman shell exports (tools/blender/shell_base.py
-# CONTROLS and the bank), named the way Godot's glTF import names them ("." becomes "_"), plus
-# the machinery nodes a test asks for. The Core is a sibling, as in the shell.
+# quirk: Godot's glTF import turns "." in a node name into "_".
 static func fixture_pod(machinery_nodes: Array = []) -> Node3D:
 	var ball := Node3D.new()
 	ball.name = "FixtureBall"

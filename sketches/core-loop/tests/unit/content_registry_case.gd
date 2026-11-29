@@ -99,7 +99,7 @@ func _mutate(tables: Dictionary, edit: Dictionary) -> void:
 			list.append(list[0].duplicate(true))
 		"set", "extra_field":
 			var value = edit.value
-			# JSON numbers are floats; preserve the field's existing integer type.
+			# quirk: Godot's JSON parser reads every number as a float.
 			if list[key].get(edit.field) is int and value is float:
 				value = int(value)
 			list[key][edit.field] = value
