@@ -62,7 +62,7 @@ if [ "$only" = reds ]; then
   if old_reds; then echo "GATE CHECK: PASS (old reds only)"; exit 0; else echo "GATE CHECK: FAIL (a red that is not old)"; exit 1; fi
 fi
 if [ "$only" = all ]; then
-  step sketch-fast env HOME="$scratch_home" SMOKE_SLOTS=3 npm run sketch:fast -- --base "$base"
+  step sketch-fast env HOME="$scratch_home" SMOKE_SLOTS=3 npm run sketch:fast -- --base "$base" --budget 3600
   step old-reds old_reds
   cat "$logs/old-reds.log" | cut -c1-240
 fi
