@@ -1322,7 +1322,7 @@ func _on_slammed(at: Vector3, speed: float, flatness: float) -> void:
 
 
 func _smash_arc(at: Vector3, _speed: float) -> void:
-	events.arc_slammed.emit(at, _tag_faces(at))
+	events.arc_slammed.emit(at, tag_faces(at))
 
 
 func _smash_skid(at: Vector3, speed: float) -> void:
@@ -1393,7 +1393,7 @@ func _smash_stamp(at: Vector3, _speed: float) -> void:
 		pressure_grant.call(count)
 
 
-func _tag_faces(at: Vector3) -> int:
+func tag_faces(at: Vector3) -> int:
 	face_tags.clear()
 	var space: PhysicsDirectSpaceState3D = _rigid.get_world_3d().direct_space_state
 	var from := at + Vector3.UP * 1.0
@@ -1463,7 +1463,7 @@ func _on_kit_fact(kind: String, args: Array) -> void:
 	if kind == "gauge_cancelled":
 		indicator.collapse("slingshot")
 	if kind == "vault_kicked" and tree.knob("vault_tags"):
-		_tag_faces(ball_position())
+		tag_faces(ball_position())
 	events.callv("emit_signal", [kind] + args)
 
 
