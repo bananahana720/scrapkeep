@@ -95,6 +95,15 @@ test("removed lines never leave more than two blank lines, nor more than the gap
   assert.equal(strip(untouched.join("\n"), ".gd"), ["a()", "", "", "", "b()", ""].join("\n"));
 });
 
+test("a removed line never leaves a run of more than two blank lines, however long the runs it joined", () => {
+  const threeBefore = ["a()", "", "", "", "# about b", "b()", ""];
+  assert.equal(strip(threeBefore.join("\n"), ".gd"), ["a()", "", "", "b()", ""].join("\n"));
+  const fourAfter = ["a()", "# about b", "", "", "", "", "b()", ""];
+  assert.equal(strip(fourAfter.join("\n"), ".gd"), ["a()", "", "", "b()", ""].join("\n"));
+  const js = ["a();", "", "", "", "// note", "", "", "", "b();", ""];
+  assert.equal(strip(js.join("\n"), ".mjs"), ["a();", "", "", "b();", ""].join("\n"));
+});
+
 test("removed lines never leave a blank line first in a block, first in the file or last in it", () => {
   const block = ["func f():", "\t# why", "", "\tx = 1", ""];
   assert.equal(strip(block.join("\n"), ".gd"), ["func f():", "\tx = 1", ""].join("\n"));
@@ -263,7 +272,19 @@ test("a refused file is listed, left untouched, and the run exits 1", () => {
   });
 });
 
-test("a strip that would change code tokens, such as waking a smoke marker, is refused", () => {
+test("a strip that would change code tokens, such as dropping a lint pragma token-diff keeps, is refused", () => {
+  withDir((dir) => {
+    const source = "// a header\nexport const a = 1; // lint: keep\n";
+    const file = path.join(dir, "pragma.mjs");
+    writeFileSync(file, source);
+    const result = runIn(dir, ["."]);
+    assert.equal(result.code, 1);
+    assert.equal(result.lines[0], "refused pragma.mjs: stripping would change its code tokens");
+    assert.equal(readFileSync(file, "utf8"), source);
+  });
+});
+
+test("a # smoke: marker below line five, which the runner never reads, goes and wakes nothing", () => {
   withDir((dir) => {
     const lines = [
       "extends SceneTree",
@@ -278,12 +299,61 @@ test("a strip that would change code tokens, such as waking a smoke marker, is r
     const file = path.join(dir, "late_marker_test.gd");
     writeFileSync(file, lines.join("\n"));
     const result = runIn(dir, ["."]);
-    assert.equal(result.code, 1);
+    assert.equal(result.code, 0);
+    assert.deepEqual(result.lines, ["late_marker_test.gd 5", "total .: deleted 5 in 1 of 1 files"]);
+    assert.equal(readFileSync(file, "utf8"), "extends SceneTree\n");
+  });
+});
+
+test("the codemod skips addons/ and reads a shader include as a shader", () => {
+  withDir((dir) => {
+    mkdirSync(path.join(dir, "addons/kit"), { recursive: true });
+    mkdirSync(path.join(dir, "src"));
+    const addon = "# an addon's own note\nvar a := 1\n";
+    writeFileSync(path.join(dir, "addons/kit/a.gd"), addon);
+    writeFileSync(path.join(dir, "src/b.gd"), "# narration\nvar b := 1\n");
+    writeFileSync(path.join(dir, "src/c.gdshaderinc"), "// narration\nfloat c() { return 1.0; }\n");
+    const result = runIn(dir, ["."]);
+    assert.equal(result.code, 0);
+    assert.deepEqual(result.lines, [
+      "src/b.gd 1",
+      "src/c.gdshaderinc 1",
+      "total .: deleted 2 in 2 of 2 files",
+    ]);
+    assert.equal(readFileSync(path.join(dir, "addons/kit/a.gd"), "utf8"), addon);
     assert.equal(
-      result.lines[0],
-      "refused late_marker_test.gd: stripping would change its code tokens",
+      readFileSync(path.join(dir, "src/c.gdshaderinc"), "utf8"),
+      "float c() { return 1.0; }\n",
     );
-    assert.equal(readFileSync(file, "utf8"), lines.join("\n"));
+    assert.throws(() => runIn(dir, ["addons"]), /addons holds no \.gd, .* file outside addons\//);
+    assert.throws(() => runIn(dir, ["addons/kit/a.gd"]), /addons\/kit\/a\.gd is under addons\//);
+    assert.equal(readFileSync(path.join(dir, "addons/kit/a.gd"), "utf8"), addon);
+  });
+});
+
+test("a linked folder in a path is resolved, and a file two roots reach is read once", () => {
+  withDir((dir) => {
+    mkdirSync(path.join(dir, "real/sub"), { recursive: true });
+    mkdirSync(path.join(dir, "given"));
+    writeFileSync(path.join(dir, "real/sub/a.gd"), "# narration\nvar a := 1\n");
+    writeFileSync(path.join(dir, "real/b.gd"), "# narration\nvar b := 1\n");
+    symlinkSync(path.join(dir, "real"), path.join(dir, "given/link"));
+    const through = runIn(dir, ["--dry-run", "given/link/sub"]);
+    assert.deepEqual(through.lines, [
+      "real/sub/a.gd 1",
+      "total given/link/sub: would delete 1 in 1 of 1 files",
+    ]);
+    const twice = runIn(dir, ["real", "given/link/sub", "real/sub"]);
+    assert.equal(twice.code, 0);
+    assert.deepEqual(twice.lines, [
+      "real/b.gd 1",
+      "real/sub/a.gd 1",
+      "total real: deleted 2 in 2 of 2 files",
+      "total given/link/sub: deleted 0 in 0 of 0 files",
+      "total real/sub: deleted 0 in 0 of 0 files",
+    ]);
+    assert.equal(readFileSync(path.join(dir, "real/sub/a.gd"), "utf8"), "var a := 1\n");
+    assert.throws(() => runIn(dir, ["given/link"]), /is a symbolic link/);
   });
 });
 
@@ -315,10 +385,13 @@ test("the codemod fails when it cannot find or read its input", () => {
     writeFileSync(path.join(dir, "blank.gd"), "");
     assert.throws(() => collectFiles([], dir), /no paths given/);
     assert.throws(() => runIn(dir, ["missing"]), /missing does not exist/);
-    assert.throws(() => runIn(dir, ["empty"]), /empty holds no \.gd, \.gdshader, \.mjs file/);
+    assert.throws(
+      () => runIn(dir, ["empty"]),
+      /empty holds no \.gd, \.gdshader, \.gdshaderinc, \.mjs file/,
+    );
     assert.throws(
       () => runIn(dir, ["readme.md"]),
-      /readme\.md is not a \.gd, \.gdshader, \.mjs file/,
+      /readme\.md is not a \.gd, \.gdshader, \.gdshaderinc, \.mjs file/,
     );
     const blank = runIn(dir, ["blank.gd"]);
     assert.equal(blank.code, 1);

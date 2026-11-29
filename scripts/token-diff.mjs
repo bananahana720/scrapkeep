@@ -507,7 +507,8 @@ export function lexJsLike(source, { allowRegex = true } = {}) {
 export function lexByExtension(filePath, source) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".gd") return lexGd(source);
-  if (ext === ".gdshader") return lexJsLike(source, { allowRegex: false });
+  if (ext === ".gdshader" || ext === ".gdshaderinc")
+    return lexJsLike(source, { allowRegex: false });
   if (ext === ".js" || ext === ".mjs" || ext === ".ts") {
     return lexJsLike(source, { allowRegex: true });
   }

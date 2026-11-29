@@ -1,11 +1,11 @@
-export const KINDS = Object.freeze([".gd", ".gdshader", ".mjs"]);
+export const KINDS = Object.freeze([".gd", ".gdshader", ".gdshaderinc", ".mjs"]);
 
 export const MACHINE_PREFIXES = Object.freeze([
   {
     prefix: "#!",
     kinds: [".mjs"],
     pattern: /^#!/,
-    firstLine: true,
+    head: 1,
     reader: "scripts/token-diff.mjs",
     fn: "lexJsLike",
     needle: 'text.startsWith("#!")',
@@ -14,6 +14,7 @@ export const MACHINE_PREFIXES = Object.freeze([
     prefix: "# smoke:",
     kinds: [".gd"],
     pattern: /^#\s*smoke:/,
+    head: 5,
     reader: "scripts/lib/godot-test-runner.mjs",
     fn: "isBot",
     needle: "/^#\\s*smoke:",
@@ -25,14 +26,6 @@ export const MACHINE_PREFIXES = Object.freeze([
     reader: "sketches/core-loop/tests/presentation_random_lint_test.gd",
     fn: "_initialize",
     needle: 'ends_with("# lint: ',
-  },
-  {
-    prefix: "// lint:",
-    kinds: [".gdshader", ".mjs"],
-    pattern: /^\/\/\s*lint:/,
-    reader: "scripts/token-diff.mjs",
-    fn: "lexJsLike",
-    needle: "/^\\s*lint:(.*)$/",
   },
   {
     prefix: "# fast-lane sources:",
@@ -71,6 +64,7 @@ export const MACHINE_PREFIXES = Object.freeze([
 const QUIRK_TAG = {
   ".gd": /^# quirk: \S/,
   ".gdshader": /^\/\/ quirk: \S/,
+  ".gdshaderinc": /^\/\/ quirk: \S/,
   ".mjs": /^\/\/ quirk: \S/,
 };
 
@@ -255,14 +249,26 @@ function scanJs(text) {
   return spans;
 }
 
-const SCANNERS = { ".gd": scanGd, ".gdshader": scanShader, ".mjs": scanJs };
+const SCANNERS = {
+  ".gd": scanGd,
+  ".gdshader": scanShader,
+  ".gdshaderinc": scanShader,
+  ".mjs": scanJs,
+};
 
-function classify(kind, body, start, previous) {
+function classify(kind, body, line, column, previous) {
   if (QUIRK_TAG[kind].test(body)) return { class: "quirk" };
-  if (previous?.class === "quirk" && previous.place === "whole-line") return { class: "quirk" };
+  if (
+    previous?.class === "quirk" &&
+    previous.place === "whole-line" &&
+    !/[.!?]$/.test(previous.text.trimEnd())
+  )
+    return { class: "quirk" };
   const row = MACHINE_PREFIXES.find(
     (entry) =>
-      entry.kinds.includes(kind) && entry.pattern.test(body) && (!entry.firstLine || start === 0),
+      entry.kinds.includes(kind) &&
+      entry.pattern.test(body) &&
+      (!entry.head || (line <= entry.head && column === 0)),
   );
   return row ? { class: "machine", reader: row } : { class: "other" };
 }
@@ -307,7 +313,7 @@ export function readComments(text, kind) {
       end,
       text: body,
       place,
-      ...classify(kind, body, start, place === "whole-line" ? follows : null),
+      ...classify(kind, body, line, before.length, place === "whole-line" ? follows : null),
     });
   }
   return { comments, refused: null };

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
-import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
-import { KINDS, readComments } from "./lib/comment-lines.mjs";
+import { KINDS, judgedKind, readComments } from "./lib/comment-lines.mjs";
 import { walkSync } from "./lib/walk.mjs";
 import { diffTokenStreams, lexByExtension } from "./token-diff.mjs";
 
@@ -26,19 +26,31 @@ function kindOf(file) {
 
 export function collectFiles(roots, cwd = process.cwd()) {
   if (roots.length === 0) throw new Error(`no paths given; ${USAGE}`);
+  const base = realpathSync(cwd);
+  const judged = (file) => judgedKind(path.relative(base, file));
+  const seen = new Set();
   return roots.map((root) => {
-    const full = path.resolve(cwd, root);
-    const stat = lstatSync(full, { throwIfNoEntry: false });
+    const given = path.resolve(cwd, root);
+    const stat = lstatSync(given, { throwIfNoEntry: false });
     if (!stat) throw new Error(`${root} does not exist`);
     if (stat.isSymbolicLink()) throw new Error(`${root} is a symbolic link; give the real path`);
-    const files = stat.isDirectory()
-      ? walkSync(full, { filesOnly: true, sort: true, filter: (entry) => kindOf(entry.name) }).map(
-          (entry) => entry.full,
-        )
-      : [full];
+    const full = realpathSync(given);
     if (stat.isFile() && !kindOf(full))
       throw new Error(`${root} is not a ${KINDS.join(", ")} file`);
-    if (files.length === 0) throw new Error(`${root} holds no ${KINDS.join(", ")} file`);
+    if (stat.isFile() && !judged(full))
+      throw new Error(`${root} is under addons/, which the codemod leaves alone`);
+    const found = stat.isDirectory()
+      ? walkSync(full, {
+          filesOnly: true,
+          sort: true,
+          prune: (entry) => entry.name === "addons",
+          filter: (entry) => judged(entry.full),
+        }).map((entry) => entry.full)
+      : [full];
+    if (found.length === 0)
+      throw new Error(`${root} holds no ${KINDS.join(", ")} file outside addons/`);
+    const files = found.filter((file) => !seen.has(file));
+    for (const file of files) seen.add(file);
     return { root, files };
   });
 }
@@ -97,7 +109,7 @@ export function stripComments(text, comments) {
     const after = lines[at];
     const opensBlock =
       before === undefined || after === undefined || indent(after) > indent(before);
-    const keep = opensBlock ? 0 : Math.max(...runs);
+    const keep = opensBlock ? 0 : Math.min(2, Math.max(...runs));
     kept.push(...blanks.slice(0, keep).map((row) => lines[row]));
   }
   const body = kept.join("\n");
@@ -127,7 +139,8 @@ export function parseArgs(argv) {
 
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const { mode, roots } = parseArgs(argv);
-  const show = (file) => path.relative(cwd, file) || file;
+  const base = realpathSync(cwd);
+  const show = (file) => path.relative(base, file) || file;
   let refused = 0;
   for (const { root, files } of collectFiles(roots, cwd)) {
     let comments = 0;
