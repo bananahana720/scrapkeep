@@ -99,6 +99,8 @@ func setup(ctx_ref) -> void:
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
 	player_fx.setup(ctx, vfx)
+	player_fx.machine_candy = machine_fx.candy_words
+	machine_fx.word_room = player_fx
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -146,6 +148,7 @@ func setup(ctx_ref) -> void:
 	flourish = FlourishPlayer.new()
 	flourish.label_font = label_font
 	flourish.screen_band = screen_band
+	flourish.word_room = player_fx
 	add_child(flourish)
 	flourish.setup(ctx)
 	spillway_story = SpillwayStory.new()

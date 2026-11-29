@@ -22,9 +22,12 @@ const RAW_RAY_MASK := "PhysicsRayQueryParameters3D\\.create\\((?:[^()]|\\((?:[^(
 const RAW_LAYER_CONSTANT := SourceScan.DECLARATION \
 	+ "const\\s+\\w*(?:_MASK|LAYER_BIT|BODY_BIT|WORLD_LAYER|BALL_LAYER|ENEMY_LAYER|STAKE_LAYER|CAMERA_LAYER)" + ASSIGN + "[\\d(]"
 const SHARED_WORDS := ["enemy", "telegraph", "threat"]
+const OLD_GROUPS := "\\b(?:ROOM|MARKS)_GROUP\\b"
+const CANDY_PROBE := "has_method\\(\\s*[\"']candy_\\w+[\"']\\s*\\)"
 
 
 func run(t) -> void:
+	_word_room_guard(t)
 	t.eq("PhysicsLayers.NONE", PhysicsLayers.NONE, 0)
 	t.eq("PhysicsLayers.WORLD_LAYER", PhysicsLayers.WORLD_LAYER, 1)
 	t.eq("PhysicsLayers.BALL_LAYER", PhysicsLayers.BALL_LAYER, 2)
@@ -135,7 +138,7 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.matching(t, ["res://src"], "get_nodes_in_group\\(Groups\\.ENEMY\\)").size() >= 20)
 
 	var values: Array = (Groups as Script).get_script_constant_map().values()
-	t.eq("Groups holds eleven group names", values.size(), 11)
+	t.eq("Groups holds twelve group names", values.size(), 12)
 	for value in values:
 		if String(value) in SHARED_WORDS:
 			continue
@@ -183,3 +186,13 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.search(t, layer_consts, RAW_LAYER_CONSTANT).size(), 5)
 	t.eq("only physics_layers.gd writes a physics layer or mask constant as a number",
 		SourceScan.matching(t, ["res://src"], RAW_LAYER_CONSTANT), ["res://src/core/physics_layers.gd"])
+
+
+func _word_room_guard(t) -> void:
+	for name in ["ROOM", "MARKS"]:
+		t.check("guard: a planted %s_GROUP line is caught" % name, not SourceScan.search(t, "\tadd_to_group(PlayerFx.%s_GROUP)\n" % name, OLD_GROUPS).is_empty())
+	t.check("guard: a planted probe of the machine's candy count is caught", not SourceScan.search(t, "\tif other.has_method(\"candy_words\"):\n", CANDY_PROBE).is_empty())
+	t.check("guard: the handed-in room and the Groups name pass", SourceScan.search(t, "\tadd_to_group(Groups.FOE_MARKS)\n\tif machine_candy.is_valid():\n", OLD_GROUPS + "|" + CANDY_PROBE).is_empty())
+	t.eq("guard: the same scan of src finds the room's owner", SourceScan.matching(t, ["res://src"], SourceScan.DECLARATION + "func\\s+candy_room\\b"), ["res://src/presentation/player_fx.gd"])
+	t.eq("guard: no script under src names the old room or marks group", SourceScan.matching(t, ["res://src"], OLD_GROUPS), [])
+	t.eq("guard: no script under src probes the machine's candy count by name", SourceScan.matching(t, ["res://src"], CANDY_PROBE), [])
