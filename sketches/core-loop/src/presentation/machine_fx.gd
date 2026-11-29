@@ -8,7 +8,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PauseGuard := preload("res://src/presentation/pause_guard.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
@@ -110,7 +109,7 @@ var _hits_window := 0
 var _hits_clock := 0.0
 var _words: Array = []
 var _word_root: Node3D
-var _room = null
+var word_room = null
 var _word_next := 0
 var _last_word := -INF
 var _cables: Array = []
@@ -296,13 +295,10 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	if probe.font != null:
 		font = probe.font
 	var width_px := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, probe.font_size).x + probe.outline_size
-	if not is_instance_valid(_room):
-		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
-	var room = _room
-	if room != null:
-		if not force and not room.candy_room():
+	if is_instance_valid(word_room):
+		if not force and not word_room.candy_room():
 			return false
-		var spot = _free_spot(room, width_px, at, size)
+		var spot = _free_spot(word_room, width_px, at, size)
 		if spot == null:
 			return false
 		at = spot
@@ -324,7 +320,7 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	return true
 
 
-func candy_alive() -> int:
+func candy_words() -> int:
 	var n := 0
 	for slot in _words:
 		if slot["candy"] and slot["t"] < slot["life"]:

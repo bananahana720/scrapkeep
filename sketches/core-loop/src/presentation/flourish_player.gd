@@ -6,7 +6,6 @@ signal started(id: String)
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const Groups := preload("res://src/core/groups.gd")
 
@@ -40,6 +39,7 @@ const BASE_HEIGHT := 1080.0
 var ctx
 var label_font: Font
 var screen_band: Callable
+var word_room = null
 var playing := false
 var id := ""
 var short := false
@@ -342,9 +342,8 @@ func _yield_words(node: Control) -> void:
 
 
 func _room_changed() -> void:
-	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
-	if room != null:
-		room.keep_clear_changed()
+	if is_instance_valid(word_room):
+		word_room.keep_clear_changed()
 
 
 func _screen() -> Vector2:
@@ -633,7 +632,6 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 	var gap := AVOID_GAP * _scale()
 	var spots: Array[Vector2] = [asked, asked + Vector2(0.0, -label.size.y - gap), asked + Vector2(0.0, label.size.y + gap),
 		asked + Vector2(label.size.x + gap, 0.0), asked - Vector2(label.size.x + gap, 0.0)]
-	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
 	var avoid := _avoid_rects()
 	for i in spots.size():
 		var at := Vector2(clampf(spots[i].x, view.position.x, maxf(view.position.x, view.end.x - label.size.x)),
@@ -641,7 +639,7 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 		var rect := Rect2(at, label.size)
 		if avoid.any(func(r): return r.intersects(rect)):
 			continue
-		if room != null and not room.spot_free(rect):
+		if is_instance_valid(word_room) and not word_room.spot_free(rect):
 			continue
 		label.position = at
 		return true
