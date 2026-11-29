@@ -18,7 +18,7 @@ const LINE = /^\d+(?:-\d+)?$/;
 const DECLARATION = {
   ".gd": (name) =>
     new RegExp(
-      `^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*(?:func\\s+${name}\\s*\\(|const\\s+${name}\\b)`,
+      `^(?:\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*func\\s+${name}\\s*\\(|(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*const\\s+${name}\\b)`,
       "m",
     ),
   ".py": (name) => new RegExp(`^\\s*(?:async\\s+)?def\\s+${name}\\s*\\(`, "m"),
