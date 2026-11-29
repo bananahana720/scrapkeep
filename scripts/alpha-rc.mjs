@@ -305,8 +305,8 @@ export function freshProfile() {
   return { home, env };
 }
 
-// shim that exits 127, first on PATH. Dropping whole PATH entries instead removed /usr/bin on
-// Arch, where godot sits beside sh and sleep, and failed every cold launch on the PC (19 Oct).
+// quirk: on Arch godot sits in /usr/bin beside sh and sleep, so dropping the PATH entry that holds
+// godot failed every cold launch.
 export function launchEnv(env, profileEnv) {
   const pathDirs = (env.PATH ?? "").split(":").filter(Boolean);
   const names = new Set();

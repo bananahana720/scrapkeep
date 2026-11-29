@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 const Features := preload("res://src/world/features.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
 
 const UPPER_H := 12.0
@@ -10,7 +11,6 @@ const CLIFF_HALF := 2.0
 const RAMP_Z := Vector2(-30.0, 30.0)
 const RAMP_HALF := 12.0
 const RAMP_BLEND := 6.0
-const SWAP_PARK := 400.0
 const PIT_WALL := 2.0
 
 const BREACH_PLATES := [
@@ -118,11 +118,11 @@ func apply_swap(id: String, changed: bool) -> void:
 		return
 	for node in swaps[id]["after"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home if changed else home + Vector3.DOWN * SWAP_PARK
+		node.position = GroundProfiles.parked(home, not changed)
 		node.visible = changed
 	for node in swaps[id]["before"]:
 		var home: Vector3 = node.get_meta("home")
-		node.position = home + Vector3.DOWN * SWAP_PARK if changed else home
+		node.position = GroundProfiles.parked(home, changed)
 		node.visible = not changed
 
 

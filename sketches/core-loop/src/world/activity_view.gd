@@ -53,11 +53,11 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	column.material_override = _column_material(color)
 	column.position = Vector3.UP * COLUMN_HEIGHT * 0.5
 	add_child(column)
-	glyph = _glyph(String(row.get("shape", "none")), color)
+	glyph = shape_glyph(String(row.get("shape", "none")), color)
 	glyph.name = "Glyph"
 	glyph.position = Vector3.UP * (COLUMN_HEIGHT + GLYPH_SIZE)
 	add_child(glyph)
-	ring = _ring(ring_radius, color)
+	ring = dashed_ring(ring_radius, color)
 	ring.name = "Ring"
 	add_child(ring)
 	word = Label3D.new()
@@ -120,7 +120,7 @@ func lit() -> bool:
 	return shown and column.visible and glyph.visible and ring.visible
 
 
-static func _glyph(shape: String, color: Color) -> Node3D:
+static func shape_glyph(shape: String, color: Color) -> Node3D:
 	var root := Node3D.new()
 	var mat := _solid(color, GLYPH_ENERGY)
 	var view := MeshInstance3D.new()
@@ -167,7 +167,7 @@ static func _column_material(color: Color) -> StandardMaterial3D:
 	return _shared[key]
 
 
-static func _ring(radius: float, color: Color) -> Node3D:
+static func dashed_ring(radius: float, color: Color) -> Node3D:
 	var out := Node3D.new()
 	var mat := _solid(color, COLUMN_ENERGY)
 	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2))
@@ -189,7 +189,7 @@ static func gem(id_ref: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Pay"
 	var color := EventKinds.activity_color(id_ref)
-	var stone := _glyph(String(EventKinds.activity_row(id_ref).get("shape", "none")), color)
+	var stone := shape_glyph(String(EventKinds.activity_row(id_ref).get("shape", "none")), color)
 	stone.scale = Vector3.ONE * 0.35
 	stone.position = Vector3.UP * 1.4
 	root.add_child(stone)

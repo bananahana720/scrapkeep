@@ -174,8 +174,8 @@ export function proofPresetDrift(presets) {
   return drift;
 }
 
-// The win proof runs the exported pack on the editor binary, a debug-features build, which loads
-// each GDExtension's linux debug library relative to its working directory. The pack carries no
+// quirk: the editor binary, a debug-features build, loads each GDExtension's linux debug library
+// relative to its working directory, and the exported pack carries no libraries.
 export function proofLibraries(files) {
   return files.filter((rel) => /^addons\/[^/]+\/.*\.linux\.debug\.x86_64\.so$/.test(rel));
 }

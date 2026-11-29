@@ -8,6 +8,7 @@ extends SceneTree
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/dig_scenery.gd")
 const Fx := preload("res://src/presentation/dig_fx.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
@@ -80,7 +81,7 @@ func _run() -> void:
 			signal_count[0] += 1)
 	game.world._on_slammed(at, 20, 1)
 	t.eq("real break sends existing fact once", signal_count[0], 1)
-	t.eq("cover still parks at exact old location", cover.position, home + Vector3.DOWN * terrain.map().SWAP_PARK)
+	t.eq("cover still parks at exact old location", cover.position, home + Vector3.DOWN * GroundProfiles.SWAP_PARK)
 	t.check("cover hidden and floor open immediately", not cover.visible
 		and is_equal_approx(terrain.height(centre.x, centre.y), plate["drop_to"]))
 	t.eq("one rupture copy spawned", fx.ruptures.size(), 1)
@@ -117,7 +118,7 @@ func _run() -> void:
 		await physics_frame
 	t.check("rupture and burst free themselves", not is_instance_valid(ghost) and not is_instance_valid(burst)
 		and fx.ruptures.is_empty() and fx.bursts.is_empty())
-	t.eq("cover ends at its unchanged parked position", cover.position, home + Vector3.DOWN * terrain.map().SWAP_PARK)
+	t.eq("cover ends at its unchanged parked position", cover.position, home + Vector3.DOWN * GroundProfiles.SWAP_PARK)
 	# A nearby cut face emits grit; no nearby faces stop it. No gameplay player moves.
 	var probe := BallProbe.new()
 	probe.at = fx.to_global(fx.faces[0])

@@ -287,7 +287,6 @@ export function buildGodotLaunchSpec({
     };
   }
 
-  // Silent offscreen-only visual mode (--drawn)
   if (platform === "darwin") {
     return {
       command: godotBin,
@@ -784,7 +783,6 @@ export async function sendMailboxRequest(
         return;
       }
       if (!isAlive(pid)) {
-        // One final check in case response landed right before exit (e.g. quit)
         const parsed = readJsonSafe(resFile);
         if (parsed !== null) {
           if (removeResponse) {
