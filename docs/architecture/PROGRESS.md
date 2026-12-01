@@ -46,7 +46,8 @@ Append-only ledger of reviewed, gate-verified batches landed serially onto `redu
 
 | Round | Batch ID | Integrated Commit | Owner | Reviewer Verdict | Complexity / Entropy Delta | Verification Receipt |
 | :---: | --- | --- | --- | --- | --- | --- |
-| `2` | **G-1** | *(this commit)* | `gate-integrator` | Governance seed (`#17`) | Established canonical governance suite (`ARCHITECTURE-MAP.md`, `OPTIMIZATION-POOL.md`, `PROGRESS.md`, `PENDING-DECISIONS.md`) synthesizing all 6 Round 1 audits (`aa5c74047` baseline). | `npm run check:project` PASS, `npm run check:docs` PASS (`0` failures) |
+| `2` | **G-1** | `642b1bf56` | `gate-integrator` | `PASS` (`#27`) | Established canonical governance suite (`ARCHITECTURE-MAP.md`, `OPTIMIZATION-POOL.md`, `PROGRESS.md`, `PENDING-DECISIONS.md`) synthesizing all 6 Round 1 audits (`aa5c74047` baseline). | `npm run check:project` PASS, `npm run check:docs` PASS (`0` failures) |
+| `2` | **NG-1** | `162e6fb12` *(from `78c14ec81`)* | `node-arch-guards` | `PASS` (`#27`) | Closed `.gitignore` symlink leak, hardened `safety-gate.mjs` (macOS live-save + lockfile/dep guards), closed `5` live-save + `1` `/tmp` leaks, decoupled `sitting-producers.test.mjs`, rescued `13` orphaned test suites (`+133` tests -> `1,257` total), and enforced Rule `N1`. | `npm test` (`1,257` total, `0` fail), `node-tests --shuffle`, `lint:js`, `format-changed`, `check:project`, `check:docs`, `check:agents`, `check:scope --no-build`, `pre-push` (`0.62s / 9s`) |
 
 ---
 
@@ -56,8 +57,8 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 
 | Metric | Baseline (`aa5c74047`) | Current | Net Delta |
 | --- | ---: | ---: | ---: |
-| Orphaned Node test suites | `13` | `13` *(NG-1 in flight)* | `0` |
-| Live-save / temp-dir isolation leaks | `6` | `6` *(NG-1 in flight)* | `0` |
+| Orphaned Node test suites | `13` | `0` | `-13` (`-100%`) |
+| Live-save / temp-dir isolation leaks | `6` | `0` | `-6` (`-100%`) |
 | Compile-time GDScript SCCs | `6` | `6` *(CS-1, SW-1, UP-1 in flight)* | `0` |
 | Cross-file private `_` reach-ins (`D2`) | `908` | `908` *(SW-1, CS-1, UP-1 in flight)* | `0` |
 | Giant files `>= 1,500` LOC (`D5`) | `19` | `19` *(SW-1 `rivet_kit.gd` split in flight)* | `0` |
