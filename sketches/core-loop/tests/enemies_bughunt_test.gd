@@ -108,9 +108,9 @@ func _miniboss() -> void:
 func _swatter() -> void:
 	var body := BoxMesh.new()
 	var paddle := BoxMesh.new()
-	Swatter._shared = [
-		{"mesh": body, "xform": Transform3D.IDENTITY, "body": -1, "paddle": false},
-		{"mesh": paddle, "xform": Transform3D.IDENTITY, "body": -1, "paddle": true},
+	Swatter.parts_override = [
+		{"name": "SwatterBody", "mesh": body, "xform": Transform3D.IDENTITY, "flash": -1},
+		{"name": "SwatterPaddle", "mesh": paddle, "xform": Transform3D.IDENTITY, "flash": -1},
 	]
 	var at: Vector3 = _game.ctx.terrain.drop_point(-80.0, -90.0, 1.6)
 	var before := _log.errors.size()
@@ -120,7 +120,7 @@ func _swatter() -> void:
 		"%d errors building a body without fleet_paint (first %s)" % [raised.size(), "" if raised.is_empty() else raised[0]])
 	var built: Array = swatter.find_children("SwatterBody", "MeshInstance3D", true, false)
 	_t.check("F012 body built", built.size() == 1, "%d SwatterBody meshes" % built.size())
-	Swatter._shared = []
+	Swatter.parts_override = []
 	swatter.queue_free()
 
 

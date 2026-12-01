@@ -88,7 +88,12 @@ func _build_tool() -> void:
 	_box(Vector3(0.32, 0.18, 1.62), Palette.HAZARD, Vector3(0.0, 0.62, 5.4), 0.6, _paddle)
 
 
+static var parts_override: Array = []
+
+
 static func _parts() -> Array:
+	if not parts_override.is_empty():
+		return parts_override
 	return EnemyModelKit.parts(ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb"), "swatter")
 
 
