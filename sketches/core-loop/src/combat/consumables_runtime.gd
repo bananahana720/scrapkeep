@@ -5,7 +5,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -242,7 +241,7 @@ func _fire_cap_charge(at: Vector3) -> Dictionary:
 	var dmg: float = float(row.get("blast_damage", 38.0)) * float(combat.heft())
 	var warden_posture := float(row.get("warden_posture", 45.0))
 	if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_blast"):
-		ctx.destructibles.on_blast(at, radius, Consumables.CAP_CHARGE, 0, Destructibles.TIER_MAX)
+		ctx.destructibles.on_blast(at, radius, Consumables.CAP_CHARGE, 0, ctx.destructibles.TIER_MAX)
 	var stripped := 0
 	var hits := 0
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):

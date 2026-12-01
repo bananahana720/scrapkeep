@@ -46,10 +46,6 @@ static func _warn_once(key: String, message: String) -> void:
 	push_warning(message)
 
 
-static func _resolve_path(authored: String, use_variants: bool) -> String:
-	return ModelVariants.path(authored) if use_variants else authored
-
-
 static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, finish := Callable()) -> Dictionary:
 	var mesh: Mesh = source_mesh.duplicate()
 	var flash := default_flash
@@ -68,8 +64,7 @@ static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, fin
 	return {"mesh": mesh, "flash": flash, "flashes": flashes}
 
 
-static func parts(authored: String, tag: String, opts := {}) -> Array:
-	var path := _resolve_path(authored, bool(opts.get("variants", true)))
+static func parts(path: String, tag: String, opts := {}) -> Array:
 	if not ResourceLoader.exists(path):
 		return []
 	var packed := load(path) as PackedScene
@@ -95,8 +90,7 @@ static func parts(authored: String, tag: String, opts := {}) -> Array:
 	return out
 
 
-static func named_parts(authored: String, tag: String, spec: Dictionary) -> Dictionary:
-	var path := _resolve_path(authored, bool(spec.get("variants", true)))
+static func named_parts(path: String, tag: String, spec: Dictionary) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
@@ -133,8 +127,7 @@ static func named_parts(authored: String, tag: String, spec: Dictionary) -> Dict
 	return out
 
 
-static func slot_meshes(authored: String, tag: String, spec: Dictionary) -> Dictionary:
-	var path := _resolve_path(authored, bool(spec.get("variants", false)))
+static func slot_meshes(path: String, tag: String, spec: Dictionary) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
@@ -175,8 +168,7 @@ static func slot_meshes(authored: String, tag: String, spec: Dictionary) -> Dict
 	return out
 
 
-static func rigged_parts(authored: String, tag: String, opts := {}) -> Dictionary:
-	var path := _resolve_path(authored, bool(opts.get("variants", false)))
+static func rigged_parts(path: String, tag: String, opts := {}) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
@@ -219,8 +211,7 @@ static func rigged_parts(authored: String, tag: String, opts := {}) -> Dictionar
 	return out
 
 
-static func parts_with_sockets(authored: String, tag: String, socket_names: Array, opts := {}) -> Dictionary:
-	var path := _resolve_path(authored, bool(opts.get("variants", false)))
+static func parts_with_sockets(path: String, tag: String, socket_names: Array, opts := {}) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene

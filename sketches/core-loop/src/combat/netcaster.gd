@@ -121,7 +121,7 @@ void fragment() {
 
 
 static func _parts() -> Dictionary:
-	return EnemyModelKit.named_parts("res://assets/models/world_one/enemy_netcaster.glb", "netcaster", {
+	return EnemyModelKit.named_parts(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb"), "netcaster", {
 		"body": "NetcasterBody",
 	})
 

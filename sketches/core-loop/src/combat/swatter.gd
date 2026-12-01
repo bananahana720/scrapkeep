@@ -89,7 +89,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts("res://assets/models/world_one/enemy_swatter.glb", "swatter")
+	return EnemyModelKit.parts(ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb"), "swatter")
 
 
 func _commit(to_ball: Vector3) -> Node3D:
