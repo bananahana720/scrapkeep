@@ -226,22 +226,22 @@ func _check_ink_books() -> void:
 	_set_charges(0)
 	_stamp()
 	_t.eq("base stamp pressure pay stays: one point per stamped machine", _charges(), 2)
-	_t.eq("both machines in the disc are booked, the far one is not", [_combat._ink.has(a.get_instance_id()), _combat._ink.has(b.get_instance_id()), _combat._ink.has(far.get_instance_id())],
+	_t.eq("both machines in the disc are booked, the far one is not", [_combat.tally.ink_marks().has(a.get_instance_id()), _combat.tally.ink_marks().has(b.get_instance_id()), _combat.tally.ink_marks().has(far.get_instance_id())],
 		[true, true, false])
-	_t.near("a book lasts 3.0 s", float(_combat._ink[a.get_instance_id()]["until"]) - _combat._clock, 3.0, 0.0001)
+	_t.near("a book lasts 3.0 s", float(_combat.tally.ink_marks()[a.get_instance_id()]["until"]) - _combat.sim_clock(), 3.0, 0.0001)
 	_t.eq("each booked machine wears one ledger tick", [_ticks_on(a), _ticks_on(b), _ticks_on(far)], [1, 1, 0])
 	_t.check("the ball's velocity is untouched", _player.state.velocity == velocity, "%s vs %s" % [_player.state.velocity, velocity])
 	# Stamping again refreshes the book without a second tick.
 	_combat._clock += 1.0
 	_stamp()
-	_t.near("a second stamp renews the book to 3.0 s", float(_combat._ink[a.get_instance_id()]["until"]) - _combat._clock, 3.0, 0.0001)
+	_t.near("a second stamp renews the book to 3.0 s", float(_combat.tally.ink_marks()[a.get_instance_id()]["until"]) - _combat.sim_clock(), 3.0, 0.0001)
 	_t.eq("a second stamp draws no second tick", _ticks_on(a), 1)
 	# Planted control: the plain stamp_slam books nothing and draws nothing.
-	_combat._clear_ink()
+	_combat.tally.clear_ink()
 	_equip(AbilityState.SMASH, "stamp_slam")
 	_set_charges(0)
 	_stamp()
-	_t.check("the plain stamp books nothing", _combat._ink.is_empty() and _ticks_on(a) == 0, str(_combat._ink.keys()))
+	_t.check("the plain stamp books nothing", _combat.tally.ink_marks().is_empty() and _ticks_on(a) == 0, str(_combat.tally.ink_marks().keys()))
 	_t.eq("the plain stamp still pays its base pressure", _charges(), 2)
 
 
@@ -253,12 +253,12 @@ func _check_ink_refill() -> void:
 	var b: Node3D = row[1]
 	_equip(AbilityState.SMASH, "stamp_ink")
 	_stamp()
-	_t.eq("two machines are booked", _combat._ink.size(), 2)
+	_t.eq("two machines are booked", _combat.tally.ink_marks().size(), 2)
 	_set_charges(1)
 	var cast: bool = _combat._run_balance(a.global_position, true)
 	_t.check("balance due casts", cast, "")
 	_t.eq("it spent one and the two booked machines refilled two", _charges(), 2)
-	_t.eq("each book was taken", _combat._ink.size(), 0)
+	_t.eq("each book was taken", _combat.tally.ink_marks().size(), 0)
 	_t.eq("each tick is gone", [_ticks_on(a), _ticks_on(b)], [0, 0])
 	_t.eq("the card records the refills", int(_combat.last_card.get("ink", 0)), 2)
 	# Once per machine per stamp: a second strike on the same machines refills nothing.
@@ -274,9 +274,9 @@ func _check_ink_refill() -> void:
 	_stamp()
 	_set_charges(2)
 	_combat._run_balance(_ball_flat() + Vector3(0.0, 0.0, 0.0) - _aim_flat() * 20.0, true)
-	_t.eq("a ring that strikes nothing refills nothing", _combat._ink.size(), 2)
+	_t.eq("a ring that strikes nothing refills nothing", _combat.tally.ink_marks().size(), 2)
 	# Planted control: without the stamp's book (plain stamp_slam) balance due only spends.
-	_combat._clear_ink()
+	_combat.tally.clear_ink()
 	_equip(AbilityState.SMASH, "stamp_slam")
 	_stamp()
 	_set_charges(2)
@@ -292,11 +292,11 @@ func _check_ink_expiry() -> void:
 	_equip(AbilityState.SMASH, "stamp_ink")
 	_stamp()
 	_combat._clock += 2.9
-	_combat._step_ink()
-	_t.check("at 2.9 s the book still stands", _combat._ink.has(a.get_instance_id()) and _ticks_on(a) == 1, str(_combat._ink.keys()))
+	_combat.tally.step_ink()
+	_t.check("at 2.9 s the book still stands", _combat.tally.ink_marks().has(a.get_instance_id()) and _ticks_on(a) == 1, str(_combat.tally.ink_marks().keys()))
 	_combat._clock += 0.2
-	_combat._step_ink()
-	_t.check("past 3.0 s the book and its tick are gone", _combat._ink.is_empty() and _ticks_on(a) == 0, str(_combat._ink.keys()))
+	_combat.tally.step_ink()
+	_t.check("past 3.0 s the book and its tick are gone", _combat.tally.ink_marks().is_empty() and _ticks_on(a) == 0, str(_combat.tally.ink_marks().keys()))
 	_set_charges(2)
 	_combat._run_balance(a.global_position, true)
 	_t.eq("an expired book refills nothing", _charges(), 1)
@@ -305,12 +305,12 @@ func _check_ink_expiry() -> void:
 	_combat._clock += 3.5
 	_set_charges(2)
 	_combat._run_balance(a.global_position, true)
-	_t.eq("a lapsed, unswept book refills nothing and is consumed", [_charges(), _combat._ink.size()], [1, 0])
+	_t.eq("a lapsed, unswept book refills nothing and is consumed", [_charges(), _combat.tally.ink_marks().size()], [1, 0])
 	# A dead machine drops its book.
 	_stamp()
 	_combat.strike(a, "ram", 1000000.0)
-	_combat._step_ink()
-	_t.check("a killed machine drops its book", not _combat._ink.has(a.get_instance_id()), str(_combat._ink.keys()))
+	_combat.tally.step_ink()
+	_t.check("a killed machine drops its book", not _combat.tally.ink_marks().has(a.get_instance_id()), str(_combat.tally.ink_marks().keys()))
 
 
 func _check_ink_clears() -> void:
@@ -318,15 +318,15 @@ func _check_ink_clears() -> void:
 	var a: Node3D = row[0]
 	_equip(AbilityState.SMASH, "stamp_ink")
 	_stamp()
-	_t.eq("booked", _combat._ink.size(), 2)
+	_t.eq("booked", _combat.tally.ink_marks().size(), 2)
 	_combat._reset_cards()
-	_t.check("a stage or run reset clears every book and tick", _combat._ink.is_empty() and _ticks_on(a) == 0, str(_combat._ink.keys()))
+	_t.check("a stage or run reset clears every book and tick", _combat.tally.ink_marks().is_empty() and _ticks_on(a) == 0, str(_combat.tally.ink_marks().keys()))
 	_stamp()
 	_game.events.stage_content_cleared.emit("retry")
-	_t.check("a cleared stage clears them too", _combat._ink.is_empty() and _ticks_on(a) == 0, str(_combat._ink.keys()))
+	_t.check("a cleared stage clears them too", _combat.tally.ink_marks().is_empty() and _ticks_on(a) == 0, str(_combat.tally.ink_marks().keys()))
 	_stamp()
 	_game.events.player_died.emit()
-	_t.check("a death clears them too", _combat._ink.is_empty() and _ticks_on(a) == 0, str(_combat._ink.keys()))
+	_t.check("a death clears them too", _combat.tally.ink_marks().is_empty() and _ticks_on(a) == 0, str(_combat.tally.ink_marks().keys()))
 
 
 # --- Double Entry -----------------------------------------------------------------------

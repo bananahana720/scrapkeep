@@ -59,19 +59,16 @@ func _end() -> void:
 
 
 func beams_for() -> int:
-	return 1 + _pattern("spiral_wave")
+	return 1 + ActiveFx.pattern_level(ctx, "spiral_wave")
 
 
 func burn() -> float:
-	var punch := 0.0
-	if ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	return BURN * (CUT_DAMAGE + punch) / CUT_DAMAGE * ctx.tuning.mod("weapon_damage")
+	return ActiveFx.scaled_damage(ctx, CUT_DAMAGE, BURN / CUT_DAMAGE)
 
 
 func begin(_rack, _row: Dictionary) -> void:
 	_beams = beams_for()
-	heading = _aim()
+	heading = ActiveFx.flat_aim(ctx)
 	guiding = true
 	_commit()
 
@@ -79,7 +76,7 @@ func begin(_rack, _row: Dictionary) -> void:
 func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	if not guiding:
 		_beams = beams_for()
-		heading = _aim()
+		heading = ActiveFx.flat_aim(ctx)
 	guiding = false
 	_burn = burn()
 	beam_left = BEAM_SECONDS + BONUS_SECONDS * bonus
@@ -101,7 +98,7 @@ func step(delta: float) -> void:
 
 
 func _turn(delta: float) -> void:
-	var want := _aim()
+	var want := ActiveFx.flat_aim(ctx)
 	var angle := heading.angle_to(want)
 	var turn := SWEEP * delta
 	heading = want if angle <= turn else heading.slerp(want, turn / angle).normalized()
@@ -137,7 +134,7 @@ func _cut(delta: float) -> void:
 		if heat >= bite:
 			cuts += 1
 			combat.effects.spark(enemy.global_position + Vector3.UP, ActiveFx.peak(COLOR))
-			combat._hit(enemy, KIND, heat, enemy.global_position - ctx.player.ball_position(), KNOCK, "", SOURCE, IMPACT)
+			combat.apply_kit_hit(enemy, KIND, heat, enemy.global_position - ctx.player.ball_position(), {"knock": KNOCK, "source": SOURCE, "impact": IMPACT})
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
@@ -152,13 +149,13 @@ func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, combat._hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	ctx.events.active_heat.emit(ID, at, hot)
 
 
 func _in_lanes(enemy: Node3D) -> bool:
-	var hull: float = combat._hull(enemy)
+	var hull: float = combat.enemy_hull(enemy)
 	for lane in lanes:
 		if combat.in_line(lane["from"], lane["to"], lane["width"], enemy.global_position, hull):
 			return true
@@ -173,21 +170,9 @@ func _plate(enemy: Node3D) -> float:
 	return 0.0
 
 
-func _aim() -> Vector3:
-	var forward: Vector3 = ctx.aim_forward()
-	forward.y = 0.0
-	return forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
-
-
 func _erase() -> void:
 	lanes.clear()
 	if ctx == null or ctx.player == null or ctx.player.indicator == null:
 		return
 	for i in _beams:
 		ctx.player.indicator.clear(LAYER % i)
-
-
-func _pattern(id: String) -> int:
-	if ctx.build != null and ctx.build.has_method("pattern_level"):
-		return int(ctx.build.pattern_level(id))
-	return ctx.run.parts.count(id) if ctx.run != null else 0

@@ -42,21 +42,16 @@ func clear() -> void:
 
 
 func count_for(bonus: int) -> int:
-	return 1 + bonus + _pattern("cross_split")
+	return 1 + bonus + ActiveFx.pattern_level(ctx, "cross_split")
 
 
 func damage() -> float:
-	var punch := 0.0
-	if ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	return (BASE_DAMAGE + punch) * ctx.tuning.mod("weapon_damage")
+	return ActiveFx.scaled_damage(ctx, BASE_DAMAGE)
 
 
 func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	var count := count_for(bonus)
-	var forward: Vector3 = ctx.aim_forward()
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
+	var forward := ActiveFx.flat_aim(ctx)
 	var from: Vector3 = ctx.player.ball_position()
 	var dmg := damage()
 	for i in count:
@@ -127,7 +122,7 @@ func _fly(lance: Dictionary, delta: float) -> bool:
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if enemy.is_dead() or lance["hit"].has(enemy.get_instance_id()):
 			continue
-		var girth := _girth(enemy)
+		var girth := ActiveFx.enemy_hull(enemy)
 		var rel: Vector3 = enemy.global_position - from
 		var along := rel.dot(dir)
 		if along < 0.0 or along > REACH or along > after or along < before - girth - 0.5:
@@ -146,18 +141,8 @@ func _pierce(enemy: Node3D, lance: Dictionary) -> void:
 	pierced += 1
 	var dmg: float = lance["damage"]
 	combat.effects.spark(enemy.global_position + Vector3.UP, ActiveFx.peak(SHARD_COLOR))
-	combat._hit(enemy, KIND, dmg, lance["dir"], KNOCK, "", SOURCE)
-	var jumps := _pattern("chain_arc")
-	if jumps > 0:
-		combat._chain(enemy, enemy.global_position, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
-			"chain_falloff": CHAIN_FALLOFF, "color": ActiveFx.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})
-
-
-func _girth(enemy: Node3D) -> float:
-	return float(enemy.get("radius")) if enemy.get("radius") != null else 0.6
-
-
-func _pattern(id: String) -> int:
-	if ctx.build != null and ctx.build.has_method("pattern_level"):
-		return int(ctx.build.pattern_level(id))
-	return ctx.run.parts.count(id) if ctx.run != null else 0
+	ActiveFx.strike_and_chain(combat, enemy, {
+		"kind": KIND, "damage": dmg, "dir": lance["dir"], "knock": KNOCK, "source": SOURCE,
+		"jumps": ActiveFx.pattern_level(ctx, "chain_arc"), "chain_range": CHAIN_RANGE,
+		"chain_falloff": CHAIN_FALLOFF, "color": ActiveFx.peak(COLOR),
+	})

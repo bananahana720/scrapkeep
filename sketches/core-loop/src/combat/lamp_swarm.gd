@@ -107,6 +107,10 @@ func _build_tool() -> void:
 	_fling.fill(Vector3.ZERO)
 
 
+static func warm_model() -> void:
+	_parts()
+
+
 static func _parts() -> PackedScene:
 	if _shared != null:
 		return _shared

@@ -7,7 +7,6 @@ const HP := 40.0
 
 var _aerial: MeshInstance3D
 var _phase0 := 0.0
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -45,9 +44,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_one/enemy_gyro_jammer.glb", "gyro_jammer")
-	return _shared
+	return EnemyModelKit.parts("res://assets/models/world_one/enemy_gyro_jammer.glb", "gyro_jammer")
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

@@ -37,9 +37,6 @@ var _jaw: MeshInstance3D
 var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 
-static var _shared: Array = []
-
-
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
 	if _reaction_bus != null:
@@ -91,10 +88,12 @@ func _build_tool() -> void:
 	_jaw.position = _jaw_rest
 
 
+static func warm_model() -> void:
+	_parts()
+
+
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts(BODY, "pit_jaw")
-	return _shared
+	return EnemyModelKit.parts(BODY, "pit_jaw")
 
 
 func _wants_attack(to_ball: Vector3) -> bool:

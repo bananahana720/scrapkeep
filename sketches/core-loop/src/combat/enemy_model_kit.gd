@@ -1,0 +1,246 @@
+extends RefCounted
+
+const Palette := preload("res://src/core/palette.gd")
+
+static var _parts: Dictionary = {}
+static var _named: Dictionary = {}
+static var _slots: Dictionary = {}
+static var _rigs: Dictionary = {}
+static var _sockets: Dictionary = {}
+static var _warned: Dictionary = {}
+
+
+static func reset_for_tests() -> void:
+	_parts.clear()
+	_named.clear()
+	_slots.clear()
+	_rigs.clear()
+	_sockets.clear()
+	_warned.clear()
+
+
+static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMaterial3D:
+	var painted := Palette.solid(Color.WHITE)
+	painted.vertex_color_use_as_albedo = true
+	if metallic != 0.0:
+		painted.metallic = metallic
+	if roughness >= 0.0:
+		painted.roughness = roughness
+	return painted
+
+
+static func local_transform(node: Node, root_node: Node) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var walk: Node = node
+	while walk != null and walk != root_node:
+		if walk is Node3D:
+			xf = (walk as Node3D).transform * xf
+		walk = walk.get_parent()
+	return xf
+
+
+static func _warn_once(key: String, message: String) -> void:
+	if key in _warned:
+		return
+	_warned[key] = true
+	push_warning(message)
+
+
+static func _resolve_path(authored: String, use_variants: bool) -> String:
+	return ModelVariants.path(authored) if use_variants else authored
+
+
+static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, finish := Callable()) -> Dictionary:
+	var mesh: Mesh = source_mesh.duplicate()
+	var flash := default_flash
+	var flashes: Array = []
+	var painted := painted_material() if not finish.is_valid() else null
+	for i in mesh.get_surface_count():
+		var surface_material := mesh.surface_get_material(i)
+		if surface_material == null:
+			_warn_once("mat:" + tag, "%s: surface has no material; using default finish" % tag)
+		var slot := surface_material.resource_name if surface_material != null else ""
+		if slot == "fleet_paint":
+			flash = i
+			flashes.append(i)
+		var mat: Material = finish.call(slot) if finish.is_valid() else painted
+		mesh.surface_set_material(i, mat)
+	return {"mesh": mesh, "flash": flash, "flashes": flashes}
+
+
+static func parts(authored: String, tag: String, opts := {}) -> Array:
+	var path := _resolve_path(authored, bool(opts.get("variants", true)))
+	if not ResourceLoader.exists(path):
+		return []
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return []
+	var bake_parents := bool(opts.get("bake_parents", false))
+	var default_flash := int(opts.get("default_flash", -1))
+	var finish: Callable = opts.get("finish", Callable())
+	var cache_key := "%s|%d|%s|%d|%s" % [path, packed.get_instance_id(), str(bake_parents), default_flash, String(opts.get("cache_tag", ""))]
+	if bool(opts.get("cache", true)) and _parts.has(cache_key):
+		return _parts[cache_key]
+	var out: Array = []
+	var scene := packed.instantiate()
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var painted := _paint_mesh(mi.mesh, tag, default_flash, finish)
+		var xform := local_transform(mi, scene) if bake_parents else mi.transform
+		out.append({"name": mi.name, "mesh": painted["mesh"], "xform": xform,
+			"flash": painted["flash"], "flashes": painted["flashes"], "skin": mi.skin})
+	scene.free()
+	if bool(opts.get("cache", true)) and not out.is_empty():
+		_parts[cache_key] = out
+	return out
+
+
+static func named_parts(authored: String, tag: String, spec: Dictionary) -> Dictionary:
+	var path := _resolve_path(authored, bool(spec.get("variants", true)))
+	if not ResourceLoader.exists(path):
+		return {}
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return {}
+	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
+	if _named.has(cache_key):
+		return _named[cache_key]
+	var scene := packed.instantiate()
+	var painted := painted_material()
+	var body_name := String(spec.get("body", ""))
+	var default_flash := int(spec.get("default_flash", 0))
+	var out := {}
+	var body_node := scene.find_child(body_name, true, false) as MeshInstance3D
+	var body_painted := _paint_mesh(body_node.mesh, tag, default_flash)
+	var flash := int(body_painted["flash"])
+	if bool(spec.get("require_flash", false)) and flash < 0:
+		scene.free()
+		_warn_once("flash:" + tag, String(spec.get("missing_flash_warn", "%s: fleet_paint missing" % tag)))
+		return {}
+	out["body"] = body_painted["mesh"]
+	out["flash"] = flash
+	var extras: Dictionary = spec.get("extras", {})
+	for key in extras:
+		var node := scene.find_child(String(extras[key]), true, false) as MeshInstance3D
+		var mesh: Mesh = node.mesh.duplicate()
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, painted)
+		out[key] = mesh
+		if bool(spec.get("transforms", false)):
+			out[String(key) + "_transform"] = node.transform
+	scene.free()
+	_named[cache_key] = out
+	return out
+
+
+static func slot_meshes(authored: String, tag: String, spec: Dictionary) -> Dictionary:
+	var path := _resolve_path(authored, bool(spec.get("variants", false)))
+	if not ResourceLoader.exists(path):
+		return {}
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return {}
+	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
+	if _slots.has(cache_key):
+		return _slots[cache_key]
+	var scene := packed.instantiate()
+	var charcoal := Palette.solid(Palette.CHARCOAL)
+	var painted := painted_material()
+	var accent: Material = spec["accent"]
+	var flash := 0
+	var meshes := {}
+	var paint_indices := {}
+	var track_paint: Array = spec.get("track_paint", [])
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
+		for i in mesh.get_surface_count():
+			var surface_material := mesh.surface_get_material(i)
+			if surface_material == null:
+				_warn_once("mat:" + tag, "%s: surface has no material; using default finish" % tag)
+			var slot := surface_material.resource_name if surface_material != null else ""
+			if slot == "fleet_paint":
+				flash = i
+			elif slot == "paint" and node.name in track_paint:
+				paint_indices[node.name] = i
+			mesh.surface_set_material(i, accent if slot == "class_accent" else (painted if slot == "paint" else charcoal))
+		meshes[node.name] = mesh
+	var positions := {}
+	for node_name in spec.get("positions", []):
+		var found := scene.find_child(String(node_name), true, false) as Node3D
+		if found != null:
+			positions[String(node_name)] = found.position
+	scene.free()
+	var out := {"meshes": meshes, "flash": flash, "paint_indices": paint_indices, "positions": positions}
+	_slots[cache_key] = out
+	return out
+
+
+static func rigged_parts(authored: String, tag: String, opts := {}) -> Dictionary:
+	var path := _resolve_path(authored, bool(opts.get("variants", false)))
+	if not ResourceLoader.exists(path):
+		return {}
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return {}
+	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
+	if _rigs.has(cache_key):
+		return _rigs[cache_key]
+	var scene := packed.instantiate()
+	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	if rig == null:
+		scene.free()
+		return {}
+	var req_mesh := String(opts.get("require_mesh", ""))
+	if req_mesh != "":
+		var required := scene.find_child(req_mesh, true, false) as MeshInstance3D
+		if required == null or required.mesh == null:
+			scene.free()
+			_warn_once("req:" + tag, String(opts.get("missing_mesh_warn", "%s: %s missing" % [tag, req_mesh])))
+			return {}
+	var bake_parents := bool(opts.get("bake_parents", false))
+	var meshes := []
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var painted := _paint_mesh(mi.mesh, tag, -1)
+		var xform := local_transform(mi, scene) if bake_parents else mi.transform
+		meshes.append({"name": mi.name, "mesh": painted["mesh"], "xform": xform,
+			"flash": painted["flash"], "flashes": painted["flashes"], "skin": mi.skin})
+	if bake_parents:
+		rig.transform = local_transform(rig, scene)
+	for child in rig.get_children():
+		child.free()
+	rig.get_parent().remove_child(rig)
+	var packed_rig := PackedScene.new()
+	packed_rig.pack(rig)
+	rig.free()
+	scene.free()
+	var out := {"rig": packed_rig, "meshes": meshes}
+	_rigs[cache_key] = out
+	return out
+
+
+static func parts_with_sockets(authored: String, tag: String, socket_names: Array, opts := {}) -> Dictionary:
+	var path := _resolve_path(authored, bool(opts.get("variants", false)))
+	if not ResourceLoader.exists(path):
+		return {}
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return {}
+	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
+	if _sockets.has(cache_key):
+		return _sockets[cache_key]
+	var scene := packed.instantiate()
+	var finish: Callable = opts.get("finish", Callable())
+	var meshes := []
+	var sockets := {}
+	for node in scene.find_children("*", "Node3D", true, false):
+		var at := local_transform(node, scene)
+		if node is MeshInstance3D:
+			var painted := _paint_mesh((node as MeshInstance3D).mesh, tag, -1, finish)
+			meshes.append({"name": String(node.name), "mesh": painted["mesh"], "xform": at, "flash": painted["flash"]})
+		elif String(node.name) in socket_names:
+			sockets[String(node.name)] = at.origin
+	scene.free()
+	var out := {"meshes": meshes, "sockets": sockets}
+	_sockets[cache_key] = out
+	return out

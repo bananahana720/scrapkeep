@@ -43,10 +43,6 @@ func _configure(threat: float) -> void:
 	row["breaks"] = (row["breaks"] as Array) + ["speed"]
 
 
-static var _warned_asset := false
-static var _shared: Array = []
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
@@ -58,43 +54,27 @@ func _build_tool() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part.mesh
 		mi.transform = part.xform
-		if part.rotor:
+		if String(part.name).begins_with("WinchRotor"):
 			mi.name = "WinchRotor"
 			_rotor = mi
 			_rotor_rest = mi.transform
 			dressing.add_child(mi)
-		elif part.drum:
+		elif String(part.name).begins_with("WinchDrum"):
 			mi.name = "WinchDrum"
 			_drum = mi
 			_drum_rest = mi.transform
 			dressing.add_child(mi)
 		else:
 			mi.name = "Body"
-			mi.set_surface_override_material(part.body, _material)
+			mi.set_surface_override_material(part.flash, _material)
 			dressing.add_child(mi)
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_winch_drone.glb") as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var mesh: Mesh = mi.mesh.duplicate()
-		var body := 0
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("winch_drone: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
-				body = i
-			mesh.surface_set_material(i, painted)
-		_shared.append({"mesh": mesh, "xform": mi.transform, "body": body, "rotor": mi.name.begins_with("WinchRotor"), "drum": mi.name.begins_with("WinchDrum")})
-	scene.free()
-	return _shared
+	return EnemyModelKit.parts("res://assets/models/world_one/enemy_winch_drone.glb", "winch_drone", {
+		"variants": false,
+		"default_flash": 0,
+	})
 
 
 func _wants_attack(to_ball: Vector3) -> bool:

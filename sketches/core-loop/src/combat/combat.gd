@@ -58,6 +58,8 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
+const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
+const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -256,34 +258,85 @@ var _walk := {}
 var _wake := {}
 var _exposed := {}
 var last_cannon_paint := {}
-var bay := 0
-var plate := {}
-var link_group := {}
-var last_card := {}
-var _cards := {}
-var _arcing := false
-var _gather_tick := 0.0
-var _roll_clock := 0.0
-var _restored_frame := {}
-const TALLY_PIECES := ["plate_return", "plate_audit", "plate_flywheel"]
-const PUNCH_TAPE_CASTS := 10
-const BOOKS_SETTLES := 6
-const EYESHADE_SETTLES := 20
-var clip_post := {}
-var tally_piece := ""
-var ride_clips := {}
-var tally_last_settle := {}
-var _fly_plates: Array = []
-var _fly_pulled := false
-var _run_settles := 0
-var _stage_clip_casts := 0
-var _tally_cards := {}
-var _tally_card_frame := -1
-const CLIP_IDS := ["link_clips", "link_double"]
-const INK_SECONDS := 3.0
-const INK_HEIGHT := 2.2
-var _ink := {}
-static var _ink_mesh: ArrayMesh
+var tally := TallyKit.new()
+var consumables := ConsumablesRuntime.new()
+var bay: int:
+	get:
+		return tally.bay
+	set(value):
+		tally.bay = value
+var plate: Dictionary:
+	get:
+		return tally.plate
+	set(value):
+		tally.plate = value
+var link_group: Dictionary:
+	get:
+		return tally.link_group
+	set(value):
+		tally.link_group = value
+var last_card: Dictionary:
+	get:
+		return tally.last_card
+	set(value):
+		tally.last_card = value
+var clip_post: Dictionary:
+	get:
+		return tally.clip_post
+	set(value):
+		tally.clip_post = value
+var tally_piece: String:
+	get:
+		return tally.tally_piece
+	set(value):
+		tally.tally_piece = value
+var ride_clips: Dictionary:
+	get:
+		return tally.ride_clips
+	set(value):
+		tally.ride_clips = value
+var tally_last_settle: Dictionary:
+	get:
+		return tally.tally_last_settle
+	set(value):
+		tally.tally_last_settle = value
+var consumable_uses: int:
+	get:
+		return consumables.consumable_uses
+	set(value):
+		consumables.consumable_uses = value
+var overclock_skilled_shots: int:
+	get:
+		return consumables.overclock_skilled_shots
+	set(value):
+		consumables.overclock_skilled_shots = value
+var last_consumable: Dictionary:
+	get:
+		return consumables.last_consumable
+	set(value):
+		consumables.last_consumable = value
+var _nitro_left: float:
+	get:
+		return consumables.nitro_left
+	set(value):
+		consumables.nitro_left = value
+var _overclock_left: float:
+	get:
+		return consumables.overclock_left
+	set(value):
+		consumables.overclock_left = value
+var _memo_left: float:
+	get:
+		return consumables.memo_left
+	set(value):
+		consumables.memo_left = value
+const TALLY_PIECES := TallyKit.TALLY_PIECES
+const PUNCH_TAPE_CASTS := TallyKit.PUNCH_TAPE_CASTS
+const BOOKS_SETTLES := TallyKit.BOOKS_SETTLES
+const EYESHADE_SETTLES := TallyKit.EYESHADE_SETTLES
+const CLIP_IDS := TallyKit.CLIP_IDS
+const INK_SECONDS := TallyKit.INK_SECONDS
+const INK_HEIGHT := TallyKit.INK_HEIGHT
 var near_miss
 var flail
 var ultimate
@@ -407,19 +460,17 @@ func setup(ctx_ref) -> void:
 		_on_grapple_fired_muts(anchor)
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
-	_cards = {"balance_due": _run_balance}
-	ctx.events.enemy_struck.connect(_on_card_struck)
-	ctx.events.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float): _grant_pressure(1))
+	consumables.setup(ctx, self)
+	tally.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
-			_grant_pressure(1)
+			tally.grant_pressure(1)
 		else:
 			if smash.cap(AbilityState.SMASH, "mutation", "") == "stamp_ink":
-				_book_ink(at)
+				tally.book_ink(at)
 			if ally_husks != null and ghost_shift_unlocked():
 				ally_husks.refresh_all_shifts())
-	_wire_tally()
 	_actions = _proc_actions()
 	var facts := {}
 	for class_id in UpgradeTree.TREES:
@@ -630,12 +681,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if source != "fuse":
 			ctx.run.kill_tags = _kill_tags(enemy, affix_id)
 			ctx.run.record_kill(kind, where, scrap, source)
-			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage() and Consumables.is_secondary_counter(kind):
-				var drop_id := Consumables.roll_for_counter_kill(_consumable_rng, kind)
-				if drop_id != "":
-					drop_consumable(drop_id, where)
+			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage():
+				consumables.try_drop_for_counter_kill(kind, where)
 		var id := enemy.get_instance_id()
-		_memo_frozen.erase(id)
+		consumables.erase_frozen(id)
 		_primed.erase(id)
 		_prow_until.erase(id)
 		_record_retirement(_class_for_id(id, kind))
@@ -2433,6 +2482,186 @@ func floor_at(at: Vector3) -> Vector3:
 	return _floor_at(at)
 
 
+func apply_kit_hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, opts := {}) -> void:
+	_hit(enemy, kind, damage, direction, float(opts.get("knock", 0.0)), String(opts.get("part", "")),
+		String(opts.get("source", "")), String(opts.get("impact", "")), float(opts.get("chip", CHIP)))
+
+
+func apply_ult_hit(enemy: Node3D, kind: String, damage: float, from: Vector3, landing: bool) -> float:
+	return _ult_hit(enemy, kind, damage, from, landing)
+
+
+func chain_from(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) -> Node3D:
+	return _chain(first, from, bolt, knock_scale)
+
+
+func nearest_enemy(at: Vector3, reach: float, exclude := []) -> Node3D:
+	return _nearest(at, reach, exclude)
+
+
+static func enemy_hull(enemy: Node3D) -> float:
+	return _hull(enemy)
+
+
+func flat_aim() -> Vector3:
+	return _flat_aim()
+
+
+func discover(id: String, at: Vector3) -> void:
+	_discover(id, at)
+
+
+func discover_once(id: String, at: Vector3) -> void:
+	var codex = _codex()
+	if codex != null and not codex.has(id):
+		_discover(id, at)
+
+
+func discover_when_known(id: String, after: String, at: Vector3) -> bool:
+	var codex = _codex()
+	if codex == null or not codex.known(after):
+		return false
+	_discover(id, at)
+	return true
+
+
+func sim_clock() -> float:
+	return _clock
+
+
+func rocket_left() -> float:
+	return _rocket_left
+
+
+func damage_mod(weapon: String) -> float:
+	return _damage_mod(weapon)
+
+
+func target_class(enemy: Node3D) -> String:
+	return _target_class(enemy)
+
+
+func trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:
+	return _trail_deal(enemy, amount, action, source)
+
+
+func detonate_charge(charge: Dictionary, snapped := false) -> void:
+	_detonate(charge, snapped)
+
+
+func start_cloak() -> void:
+	_start_cloak()
+
+
+func boost_for(seconds: float) -> void:
+	_boost(seconds)
+
+
+func clamp_enemy(enemy: Node3D, seconds: float) -> void:
+	_clamped[enemy.get_instance_id()] = _clock + seconds
+
+
+func reel_burst(anchor: Vector3, fraction: float, mult: float) -> void:
+	_reel_burst(anchor, fraction, mult)
+
+
+func pattern_of(weapon: String) -> Resource:
+	return _patterns.get(weapon)
+
+
+func spawn_bolt(weapon: String, spec: Dictionary) -> Dictionary:
+	var p: Resource = _patterns.get(weapon)
+	return _bolt_record(weapon, p, spec["entry"], spec["muzzle"], float(spec["reach"]),
+		float(spec["damage"]), String(spec.get("source", "item_proc")), int(spec.get("bits", 0)))
+
+
+func register_line_skill(id: String, row: Dictionary) -> void:
+	_line_skills[id] = row
+
+
+func line_skill_row(id: String) -> Dictionary:
+	return _line_skills.get(id, {})
+
+
+func register_special(id: String, row: Dictionary) -> void:
+	_specials[id] = row
+
+
+func bank_geometry(fraction: float) -> Dictionary:
+	return _bank_geometry(fraction)
+
+
+func bank_body(target: Node3D, fraction: float, mult: float) -> void:
+	_bank_body(target, fraction, mult)
+
+
+func bank_world(anchor: Vector3, fraction: float, mult: float) -> void:
+	_bank_world(anchor, fraction, mult)
+
+
+func discharge_geometry(fraction: float) -> Dictionary:
+	return _discharge_geometry(fraction)
+
+
+func fire_discharge(fraction: float, shape: Dictionary) -> void:
+	_fire_discharge(fraction, shape)
+
+
+func line_geometry(fraction: float) -> Dictionary:
+	return _line_geometry(fraction)
+
+
+func line_reel_geometry(fraction: float) -> Dictionary:
+	return _line_reel_geometry(fraction)
+
+
+func fire_line(fraction: float, shape: Dictionary) -> void:
+	_fire_line(fraction, shape)
+
+
+func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source := "weapon") -> float:
+	return tally.ledger_hit(enemy, damage, from, knock, source) if tally != null else 0.0
+
+
+func cannon_floor(at: Vector3):
+	return _cannon_floor(at)
+
+
+func cannon_audio():
+	return _cannon_audio()
+
+
+func step_cannon(delta: float) -> void:
+	_step_cannon(delta)
+
+
+func commit_cannon_zone(spec: Dictionary) -> Dictionary:
+	return _commit_cannon(String(spec["family"]), spec["target"], spec["centre"], float(spec["radius"]),
+		float(spec["damage"]), String(spec.get("source", "special")), bool(spec.get("expose", false)),
+		spec.get("overrides", {}))
+
+
+func cannon_set_piece_hit(spec: Dictionary) -> float:
+	return _cannon_set_piece_hit(spec["enemy"], float(spec["damage"]), spec["at"],
+		bool(spec.get("landing", false)), bool(spec.get("mortar", false)), spec.get("budget", {}))
+
+
+func add_shred(enemy: Node3D, punch: float) -> void:
+	_add_shred(enemy, punch)
+
+
+func spawn_kind_of(enemy: Node3D) -> String:
+	return _spawn_kind_of(enemy)
+
+
+func check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
+	_check_gravity_ledger(centre, pulled_enemies)
+
+
+func refuse_cast(slot: String, reason: String) -> void:
+	_refuse_cast(slot, reason)
+
+
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP) -> void:
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
@@ -3703,595 +3932,81 @@ func _line_reel_geometry(f: float) -> Dictionary:
 
 
 func _reset_cards() -> void:
-	bay = 0
-	plate = {}
-	link_group = {}
-	last_card = {}
-	_arcing = false
-	_gather_tick = 0.0
-	_roll_clock = 0.0
-	_restored_frame = {}
-	_clear_clip_post()
-	_clear_tally_piece()
-	_clear_ink()
-	tally_last_settle = {}
-	_tally_cards = {}
-	if ally_husks != null:
-		ally_husks.reset()
-
-
-func _wire_tally() -> void:
-	var ev = ctx.events
-	ev.dashed.connect(func(_dir: Vector3):
-		if ctx.player.abilities.id_of(AbilityState.MOVEMENT) == "flywheel_surge":
-			_grant_pressure(Weapons.SURGE_PRESSURE)
-			if ally_husks != null and ghost_shift_unlocked():
-				ally_husks.start_surge_overclock())
-	ev.line_skill_fired.connect(func(id: String, _target: Node3D, at: Vector3, _on: String):
-		if not id in CLIP_IDS:
-			return
-		_stage_clip_casts += 1
-		if _stage_clip_casts >= PUNCH_TAPE_CASTS:
-			_tally_discover("tally_punch_tape", "loaded_line", at))
-	ev.stage_entered.connect(func(_stage: int, _retry: bool):
-		_stage_clip_casts = 0
-		_clear_clip_post())
-	ev.stage_content_cleared.connect(func(_reason: String): _clear_ink())
-	ev.player_died.connect(_clear_ink)
-	ev.run_started.connect(func(_class_id: String):
-		_run_settles = 0
-		_stage_clip_casts = 0)
-	ev.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
-		_clear_tally_piece()
-		if id in TALLY_PIECES:
-			tally_piece = id)
-	ev.ultimate_cancelled.connect(func(_id: String, _reason: String, _refunded: bool): _clear_tally_piece())
-	ev.synergy_discovered.connect(func(_id: String, _category: String, _first: bool):
-		_tally_card_frame = Engine.get_physics_frames())
+	tally.reset()
 
 
 func _step_cards(delta: float, shots: Array) -> void:
-	var abilities = ctx.player.abilities
-	var cards: Array = abilities.cap(AbilityState.WEAPON, "cards", [])
-	bay = clampi(bay, 0, cards.size() - 1)
-	abilities.slot(AbilityState.WEAPON).icon = String(Weapons.CARDS.get(cards[bay], {}).get("icon", ""))
-	_step_plate(delta)
-	if not link_group.is_empty() and float(link_group["until"]) <= _clock:
-		link_group = {}
-	_step_roll_restore(delta)
-	_step_clip_post()
-	_step_clip_preview()
-	_step_tally_piece(delta)
-	_step_tally_cards()
-	_step_ink()
-	if shots.is_empty():
-		return
-	var card: String = cards[bay]
-	if not _cards.has(card):
-		return
-	var aim := _card_aim()
-	var shot: Dictionary = shots[0]
-	var ok: bool = _run_balance(aim["point"], aim["valid"], shot, "weapon") if card == "balance_due" \
-		else bool(_cards[card].call(aim["point"], aim["valid"]))
-	if not ok:
-		return
-	var p: Resource = _patterns.get(Weapons.LEDGER_READER)
-	if p != null and String(p.trigger) == Pattern.TRIGGER_STAMP:
-		var paid: bool = bool(shot.get("paid", false))
-		weapon_driver.commit_stamp(paid, 1.0)
-		if paid:
-			var safe_cost: float = maxf(float(shot.get("cast_cost", p.cast_cost)), Pattern.MIN_CAST_COST)
-			var safe_refund: float = clampf(float(shot.get("refund", 0.0)), 0.0, safe_cost)
-			if safe_refund > 0.0:
-				_grant_pressure_amount(safe_refund)
-				last_card["refund"] = safe_refund
-	else:
-		weapon_driver.commit_recovery(Weapons.CARD_RECOVERY)
-	ctx.events.shot_fired.emit(card, ctx.player.ball_position(), aim["point"])
+	tally.step(delta, shots)
 
 
 func _card_aim() -> Dictionary:
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var ball: Vector3 = ctx.player.ball_position()
-	var aim := Hitscan.aim(space, ctx.aim_origin(), ctx.aim_forward(), ball, Weapons.CARD_REACH + AIM_SLACK)
-	var point: Vector3 = aim["point"]
-	return {"point": point, "valid": not aim["blocked"] and ball.distance_to(point) <= Weapons.CARD_REACH}
+	return tally.card_aim()
 
 
 func _tap_gather(aim := {}) -> bool:
-	if aim.is_empty():
-		aim = _card_aim()
-	if not _run_gather(aim["point"], aim["valid"]):
-		return false
-	ctx.events.shot_fired.emit("gather_plate", ctx.player.ball_position(), aim["point"])
-	return true
-
-
-func _ordinary(enemy: Node3D) -> bool:
-	var kind := _spawn_kind_of(enemy)
-	if kind in ["chaser", "lobber"]:
-		return _target_class(enemy) == "enemy"
-	return Roster.has(kind) and Roster.faction_of(kind) == Roster.SWARM and _target_class(enemy) == "adds"
-
-
-func _step_plate(delta: float) -> void:
-	if plate.is_empty():
-		return
-	if float(plate["until"]) <= _clock:
-		plate = {}
-		return
-	_gather_tick += delta
-	while _gather_tick >= Weapons.GATHER_TICK:
-		_gather_tick -= Weapons.GATHER_TICK
-		_gather_pull(plate["at"], float(plate.get("radius", Weapons.GATHER_RADIUS)))
+	return tally.tap_gather(aim)
 
 
 func _gather_pull(at: Vector3, radius: float, enemies = null) -> void:
-	var pool: Array = enemies if enemies is Array else get_tree().get_nodes_in_group("enemy")
-	var pulled: Array = []
-	for enemy in pool:
-		if not is_instance_valid(enemy) or enemy.is_dead() or not _ordinary(enemy):
-			continue
-		var inward: Vector3 = at - enemy.global_position
-		inward.y = 0.0
-		var distance := inward.length()
-		if distance > radius or distance < 0.01:
-			continue
-		enemy.knock(inward / distance, Weapons.GATHER_KNOCK * clampf(distance / radius, 0.25, 1.0))
-		pulled.append(enemy)
-	if not pulled.is_empty():
-		_check_gravity_ledger(at, pulled)
-
-
-func _step_roll_restore(delta: float) -> void:
-	var abilities = ctx.player.abilities
-	var s = abilities.slot(AbilityState.WEAPON)
-	var p: Resource = _patterns.get(Weapons.LEDGER_READER)
-	var fractional: bool = p != null and String(p.trigger) == Pattern.TRIGGER_STAMP
-	if fractional:
-		if abilities.pressure_of(AbilityState.WEAPON) + AbilityState.PRESSURE_EPS >= float(s.max_charges):
-			_roll_clock = 0.0
-			return
-		var planar: float = ctx.player.planar_velocity().length()
-		if not ctx.player.state.on_floor() or SpeedTier.of(planar, ctx.player.tuning.f("cruise")) < SpeedTier.CRUISE:
-			return
-		_grant_pressure_amount(delta / Weapons.PRESSURE_ROLL_S)
-		return
-	if s.charges >= s.max_charges:
-		_roll_clock = 0.0
-		return
-	var planar: float = ctx.player.planar_velocity().length()
-	if not ctx.player.state.on_floor() or SpeedTier.of(planar, ctx.player.tuning.f("cruise")) < SpeedTier.CRUISE:
-		return
-	_roll_clock += delta
-	while _roll_clock >= Weapons.PRESSURE_ROLL_S:
-		_roll_clock -= Weapons.PRESSURE_ROLL_S
-		_grant_pressure(1)
+	tally.gather_pull(at, radius, enemies)
 
 
 func _grant_pressure(count: int) -> void:
-	var abilities = ctx.player.abilities
-	if count > 0 and abilities.cap(AbilityState.WEAPON, "pressure", null) != null:
-		abilities.grant(AbilityState.WEAPON, count)
-
-
-func _grant_pressure_amount(amount: float) -> void:
-	var abilities = ctx.player.abilities
-	if amount > 0.0 and abilities.cap(AbilityState.WEAPON, "pressure", null) != null:
-		abilities.grant_amount(AbilityState.WEAPON, amount)
-
-
-func _spend_card(card: String, at: Vector3, cost := 1.0) -> bool:
-	if not ctx.player.abilities.spend(AbilityState.WEAPON, cost):
-		return false
-	last_card = {"card": card, "at": at, "hits": 0, "spent": true, "cost": cost, "paid": false, "refund": 0.0}
-	return true
+	tally.grant_pressure(count)
 
 
 func _run_gather(point: Vector3, valid: bool) -> bool:
-	if not valid:
-		return false
-	last_card = {"card": "gather_plate", "at": point, "hits": 0, "spent": false}
-	var at := _floor_at(point + Vector3.UP)
-	plate = {"at": at, "until": _clock + Weapons.GATHER_SECONDS}
-	_gather_tick = 0.0
-	effects.ring(at, Weapons.GATHER_RADIUS, Palette.COPPER)
-	if ally_husks != null and ghost_shift_unlocked():
-		ally_husks.raise_in_radius(at, Weapons.GATHER_RADIUS)
-	return true
+	return tally.run_gather(point, valid)
 
 
 func _run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon") -> bool:
-	if not valid:
-		return false
-	var p: Resource = _patterns.get(Weapons.LEDGER_READER)
-	var is_stamp_mode: bool = p != null and String(p.trigger) == Pattern.TRIGGER_STAMP
-	var is_proc: bool = source != "weapon"
-	var cost: float = maxf(float(shot_desc.get("cast_cost", p.cast_cost if p != null else 1.0)), Pattern.MIN_CAST_COST)
-	if not is_proc:
-		if not _spend_card("balance_due", point, cost):
-			_refuse_cast(AbilityState.WEAPON, "cooling")
-			return false
-	var speed: float = ctx.player.planar_velocity().length()
-	var paid: bool = is_stamp_mode and not is_proc and bool(shot_desc.get("paid", false))
-	var damage: float
-	if is_stamp_mode:
-		var weight := clampf((Weapons.STAMP_BASE + Weapons.STAMP_PER_SPEED * speed) / Weapons.STAMP_MAX, 0.0, 1.0)
-		var raw: float = float(p.damage) * weight
-		if paid:
-			raw *= float(shot_desc.get("damage_mult", 1.0))
-			var bonus: float = float(shot_desc.get("streak_bonus", 0.0))
-			if bonus > 0.0:
-				raw += bonus * weight
-				var cap: float = float(shot_desc.get("streak_cap", 0.0))
-				if cap > 0.0:
-					raw = minf(raw, cap * weight)
-		damage = raw * _damage_mod(Weapons.LEDGER_READER)
-	else:
-		damage = minf(Weapons.BALANCE_MAX, Weapons.BALANCE_BASE + Weapons.BALANCE_PER_SPEED * speed) * _damage_mod(Weapons.LEDGER_READER)
-	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if enemy.is_dead() or not in_ring(point, Weapons.BALANCE_RADIUS, enemy):
-			continue
-		_ledger_hit(enemy, damage, point, Weapons.LEDGER_KNOCK, source)
-		hits += 1
-		if paid:
-			effects.ring(enemy.global_position, 1.35, Palette.AMBER)
-			effects.spark(enemy.global_position + Vector3.UP * 1.1, Palette.AMBER)
-		if not is_proc:
-			_settle_ink(enemy)
-	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
-	effects.ring(point, Weapons.BALANCE_RADIUS, cue_color)
-	if paid:
-		effects.ring(point, Weapons.BALANCE_RADIUS * 0.72, Palette.AMBER)
-		effects.shockwave(point, Weapons.BALANCE_RADIUS, Palette.LEDGER_CREAM)
-	if not is_proc:
-		last_card["hits"] = hits
-		last_card["damage"] = damage
-		last_card["paid"] = paid
-		last_card["stamp_color"] = cue_color
-		if relic_swaps != null: relic_swaps.on_ledger_cast(point, damage, shot_desc)
-	return true
+	return tally.run_balance(point, valid, shot_desc, source)
 
 
-func _clip_geometry(_f: float) -> Dictionary:
-	var kit = ctx.player.kit
-	if kit.hooked and kit.on_body and is_instance_valid(kit.anchor_body):
-		return _clip_ring(kit.anchor_body.global_position, Weapons.LINK_NEIGHBOUR_REACH)
-	var at: Vector3 = kit.anchor if kit.hooked else ctx.player.ball_position() + _flat_aim() * ctx.player.grapple_range()
-	return _clip_ring(at, Weapons.CLIP_POST_RADIUS)
+func _clip_geometry(f: float) -> Dictionary:
+	return tally.clip_geometry(f)
 
 
-func _clip_ring(centre: Vector3, radius: float) -> Dictionary:
-	return ctx.player.yours({"kind": "ring", "centre": centre, "radius": radius, "full_radius": radius, "fill": 1.0, "ticks": "square"})
-
-
-func _step_clip_preview() -> void:
-	var abilities = ctx.player.abilities
-	if abilities.selected == AbilityState.LINE and abilities.id_of(AbilityState.LINE) in CLIP_IDS and ctx.player.kit.hooked:
-		ctx.player.indicator.set_shape("tally_clip", _clip_geometry(1.0))
-	else:
-		ctx.player.indicator.clear("tally_clip")
-
-
-func _link_clips_body(target: Node3D, _fraction: float, mult: float) -> void:
-	_clear_clip_post()
-	_link_from(target, mult, _clip_ring(target.global_position, Weapons.LINK_NEIGHBOUR_REACH))
-	if ally_husks != null and ghost_shift_unlocked() and is_instance_valid(target):
-		ally_husks.raise_drive_by(target.global_position)
+func _link_clips_body(target: Node3D, fraction: float, mult: float) -> void:
+	tally.link_clips_body(target, fraction, mult)
 
 
 func _link_clips_world(anchor: Vector3, fraction: float, mult: float) -> void:
-	_reel_burst(anchor, fraction, mult)
-	link_group = _new_link_group(Weapons.CLIP_POST_SECONDS, mult)
-	clip_post = {"at": anchor, "until": _clock + Weapons.CLIP_POST_SECONDS, "shape": _clip_ring(anchor, Weapons.CLIP_POST_RADIUS)}
-	ctx.player.indicator.set_shape("tally_post", clip_post["shape"])
-	effects.ring(anchor, Weapons.CLIP_POST_RADIUS, Palette.COPPER)
-	last_card = {"card": "link_clips", "at": anchor, "hits": 0, "spent": false}
-	if ally_husks != null and ghost_shift_unlocked():
-		ally_husks.raise_drive_by(anchor)
-
-
-func _link_from(first: Node3D, mult := 1.0, shape := {}) -> int:
-	var centre: Vector3 = shape.get("centre", first.global_position)
-	var radius: float = shape.get("radius", Weapons.LINK_NEIGHBOUR_REACH)
-	var clips := [first]
-	for enemy in _nearest_list(centre, radius * 2.0, 16):
-		if clips.size() > Weapons.LINK_NEIGHBOURS:
-			break
-		if enemy != first and in_ring(centre, radius, enemy):
-			clips.append(enemy)
-	link_group = _new_link_group(Weapons.LINK_SECONDS, mult)
-	for clip in clips:
-		_add_clip(clip)
-	last_card = {"card": "link_clips", "at": first.global_position, "hits": clips.size(), "spent": false}
-	if clips.size() > Weapons.LINK_NEIGHBOURS:
-		_tally_discover("tally_skim", "loaded_line", first.global_position)
-	return clips.size()
-
-
-func _new_link_group(seconds: float, mult: float) -> Dictionary:
-	return {"ids": [], "until": _clock + seconds, "spent": false, "mult": mult, "jumped": false,
-		"double": ctx.player.abilities.cap(AbilityState.LINE, "mutation", "") == "link_double"}
-
-
-func _add_clip(enemy: Node3D) -> void:
-	(link_group["ids"] as Array).append(enemy.get_instance_id())
-	link_group["until"] = maxf(float(link_group["until"]), _clock + Weapons.LINK_SECONDS)
-	effects.arc(ctx.player.ball_position(), enemy.global_position, Palette.AMBER)
-	_grant_pressure(Weapons.CLIP_PRESSURE)
-
-
-func _step_clip_post() -> void:
-	if clip_post.is_empty():
-		return
-	if float(clip_post["until"]) <= _clock or link_group.is_empty():
-		_clear_clip_post()
-		return
-	var ids: Array = link_group["ids"]
-	var at: Vector3 = clip_post["at"]
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if ids.size() >= Weapons.CLIP_POST_MAX:
-			break
-		if not is_instance_valid(enemy) or enemy.is_dead() or ids.has(enemy.get_instance_id()):
-			continue
-		if in_ring(at, Weapons.CLIP_POST_RADIUS, enemy):
-			_add_clip(enemy)
-			last_card["hits"] = ids.size()
-	if ids.size() >= Weapons.CLIP_POST_MAX:
-		_tally_discover("tally_skim", "loaded_line", at)
-		_clear_clip_post()
-
-
-func _clear_clip_post() -> void:
-	clip_post = {}
-	if ctx != null and ctx.player != null:
-		ctx.player.indicator.clear("tally_post")
+	tally.link_clips_world(anchor, fraction, mult)
 
 
 func _on_card_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if kind == "ram" or kind == "stomp":
-		var frame := Engine.get_physics_frames()
-		if int(_restored_frame.get(kind, -1)) != frame:
-			_restored_frame[kind] = frame
-			_grant_pressure(1)
-	if _arcing or link_group.is_empty() or link_group["spent"] or float(link_group["until"]) <= _clock:
-		return
-	var ids: Array = link_group["ids"]
-	if not is_instance_valid(enemy) or not ids.has(enemy.get_instance_id()):
-		return
-	link_group["spent"] = true
-	var from: Vector3 = enemy.global_position
-	var damage := maxf(Weapons.LINK_ARC_MIN, force * Weapons.LINK_ARC_SHARE) * float(link_group.get("mult", 1.0))
-	_arcing = true
-	for id in ids:
-		if id == enemy.get_instance_id():
-			continue
-		var other = instance_from_id(id)
-		if other == null or not is_instance_valid(other) or other.is_dead():
-			continue
-		var to: Vector3 = other.global_position
-		effects.arc(from, to, Palette.AMBER)
-		_ledger_hit(other, damage, from, Weapons.LEDGER_KNOCK, "weapon")
-	if bool(link_group.get("double", false)) and not bool(link_group.get("jumped", false)):
-		link_group["jumped"] = true
-		_clip_jump(from, damage)
-	_arcing = false
-
-
-func _clip_jump(from: Vector3, damage: float) -> void:
-	var ids: Array = link_group["ids"]
-	var best: Node3D = null
-	var best_gap := INF
-	for other in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(other) or DamageDoor.dead(other) or ids.has(other.get_instance_id()):
-			continue
-		var gap: float = other.global_position.distance_to(from)
-		if gap <= Weapons.LINK_NEIGHBOUR_REACH and gap < best_gap:
-			best = other
-			best_gap = gap
-	if best == null:
-		return
-	link_group["jump_to"] = best.get_instance_id()
-	effects.arc(from, best.global_position, Palette.AMBER)
-	_ledger_hit(best, damage, from, Weapons.LEDGER_KNOCK, "item_proc")
+	tally.on_card_struck(enemy, kind, force)
 
 
 func _book_ink(at: Vector3) -> void:
-	var reach: float = ctx.player.slam_radius()
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(enemy) or DamageDoor.dead(enemy) or (enemy.global_position - at).length() > reach:
-			continue
-		var id: int = enemy.get_instance_id()
-		var row: Dictionary = _ink.get(id, {})
-		if row.is_empty() or not is_instance_valid(row["mark"]):
-			row = {"mark": _ink_mark(enemy)}
-		row["until"] = _clock + INK_SECONDS
-		_ink[id] = row
-
-
-func _settle_ink(enemy: Node3D) -> void:
-	var id := enemy.get_instance_id()
-	if not _ink.has(id):
-		return
-	var live: bool = float(_ink[id]["until"]) > _clock
-	_drop_ink(id)
-	if live:
-		_grant_pressure(1)
-		last_card["ink"] = int(last_card.get("ink", 0)) + 1
-
-
-func _step_ink() -> void:
-	for id in _ink.keys():
-		var row: Dictionary = _ink[id]
-		var enemy = instance_from_id(id)
-		var left := float(row["until"]) - _clock
-		if enemy == null or not is_instance_valid(enemy) or DamageDoor.dead(enemy) or left <= 0.0:
-			_drop_ink(id)
-		elif is_instance_valid(row["mark"]):
-			row["mark"].visible = left > 0.75 or int(left * 8.0) % 2 == 0
-
-
-func _drop_ink(id: int) -> void:
-	var mark = _ink.get(id, {}).get("mark")
-	if is_instance_valid(mark):
-		if mark.get_parent() != null:
-			mark.get_parent().remove_child(mark)
-		mark.queue_free()
-	_ink.erase(id)
-
-
-func _clear_ink() -> void:
-	for id in _ink.keys():
-		_drop_ink(id)
-
-
-func _ink_mark(enemy: Node3D) -> MeshInstance3D:
-	var mark := MeshInstance3D.new()
-	mark.name = "InkTick"
-	mark.mesh = _ink_tick()
-	enemy.add_child(mark)
-	var parent_scale: Vector3 = enemy.global_basis.get_scale()
-	mark.scale = Vector3(1.0 / maxf(parent_scale.x, 0.0001), 1.0 / maxf(parent_scale.y, 0.0001), 1.0 / maxf(parent_scale.z, 0.0001))
-	mark.position = Vector3(0.0, INK_HEIGHT / maxf(parent_scale.y, 0.0001), 0.0)
-	return mark
-
-
-static func _ink_tick() -> ArrayMesh:
-	if _ink_mesh != null:
-		return _ink_mesh
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for bar in [[Vector2(-0.30, 0.02), Vector2(-0.10, -0.24)], [Vector2(-0.10, -0.24), Vector2(0.34, 0.34)]]:
-		var a: Vector2 = bar[0]
-		var b: Vector2 = bar[1]
-		var side := (b - a).orthogonal().normalized() * 0.06
-		for p in [a - side, a + side, b - side, a + side, b + side, b - side]:
-			surface.add_vertex(Vector3(p.x, p.y, 0.0))
-	_ink_mesh = surface.commit()
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.no_depth_test = true
-	material.albedo_color = Palette.AMBER
-	_ink_mesh.surface_set_material(0, material)
-	return _ink_mesh
+	tally.book_ink(at)
 
 
 func _ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, source: String) -> float:
-	if _target_class(enemy) == "boss":
-		damage *= Ultimate.BOSS_MULT
-		knock = 0.0
-	if not (enemy.has_method("knock") and enemy.has_method("flash")):
-		strike(enemy, "ledger", damage, "", source)
-		return damage
-	_hit(enemy, "ledger", damage, enemy.global_position - from, knock, "", source)
-	return damage
-
-
-func _clear_tally_piece() -> void:
-	tally_piece = ""
-	ride_clips = {}
-	_fly_plates = []
-	_fly_pulled = false
-
-
-func _tally_enemies() -> Array:
-	return get_tree().get_nodes_in_group("enemy").filter(func(e): return not DamageDoor.dead(e))
-
-
-static func _flat_gap(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+	return tally.ledger_hit(enemy, damage, from, knock, source)
 
 
 func tally_target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
-	if plate.is_empty():
-		return {}
-	var at: Vector3 = plate["at"]
-	var reach: float = Ultimate.ARC_REACH[ultimate._heft_index()] if id == "plate_flywheel" else ctx.player.grapple_range()
-	var forward: Vector3 = aim.get("forward", Vector3.ZERO)
-	var flat_aim := Vector3(forward.x, 0.0, forward.z)
-	var to := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
-	if ball.distance_to(at) > reach or flat_aim.length() < 0.01 or to.length() < 0.01:
-		return {}
-	if rad_to_deg(flat_aim.angle_to(to)) > Weapons.ULT_PLATE_AIM_DEG:
-		return {}
-	return {"path": "arc" if id == "plate_flywheel" else "line", "to": at, "target": null}
+	return tally.target(id, ball, aim) if tally != null else {}
 
 
-func tally_tech(id: String, _beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
-	var cap: int = Weapons.CLIP_CAP[ultimate._heft_index()]
-	var made := 0
-	if id == "plate_audit":
-		var ground = _audit_ground(ball)
-		if ground == null:
-			return 0
-		var radius: float = Weapons.AUDIT_STAMP_RADIUS + float(ultimate._knob("ult_volley", 0))
-		effects.ring(ground, radius, Palette.COPPER)
-		for enemy in _tally_enemies():
-			if in_ring(ground, radius, enemy):
-				_piece_hit(enemy, Ultimate.VOLLEY_DAMAGE * heft, ground, Weapons.AUDIT_STAMP_KNOCK)
-				made += _ride_clip(enemy, cap)
-	elif id == "plate_flywheel":
-		var knot = _densest_knot(ball)
-		if knot == null:
-			return 0
-		_fly_plates.append({"at": knot, "until": _clock + Weapons.FLY_PLATE_SECONDS, "tick": 0.0})
-		effects.ring(knot, Weapons.GATHER_RADIUS, Palette.COPPER)
-		var near: Array = []
-		for enemy in _tally_enemies():
-			var gap := _flat_gap(enemy.global_position, knot)
-			if gap <= Weapons.GATHER_RADIUS:
-				near.append([gap, enemy])
-		near.sort_custom(func(a, b): return a[0] < b[0])
-		for entry in near.slice(0, Weapons.FLY_KNOT_CLIPS + int(ultimate._knob("ult_volley", 0))):
-			made += _ride_clip(entry[1], cap)
-	else:
-		for enemy in _volley_picks(ball, aim, ultimate.volley_targets()):
-			effects.arc(ball + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
-			_piece_hit(enemy, Ultimate.VOLLEY_DAMAGE * heft, ball, Weapons.LEDGER_KNOCK)
-			made += _ride_clip(enemy, cap)
-	if ally_husks != null and ghost_shift_unlocked():
-		ally_husks.raise_in_radius(ball, Ultimate.VOLLEY_RADIUS)
-	return made
+func tally_tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
+	return tally.tech(id, beat, ball, aim, heft) if tally != null else 0
 
 
-func _volley_picks(ball: Vector3, aim: Vector3, count: int) -> Array:
-	var picks: Array = []
-	var bias := deg_to_rad(Ultimate.VOLLEY_BIAS_DEG)
-	for enemy in _tally_enemies():
-		var to: Vector3 = enemy.global_position - ball
-		if to.length() > Ultimate.VOLLEY_RADIUS:
-			continue
-		var biased: bool = aim.length() > 0.01 and to.length() > 0.01 and aim.angle_to(to) <= bias
-		var owed: bool = ride_clips.has(enemy.get_instance_id())
-		picks.append([(1000.0 if owed else 0.0) + (0.0 if biased else 100.0) + to.length(), enemy])
-	picks.sort_custom(func(a, b): return a[0] < b[0])
-	return picks.slice(0, count).map(func(entry): return entry[1])
+func tally_peak(id: String, at: Vector3) -> void:
+	if tally != null:
+		tally.peak(id, at)
 
 
-func _ride_clip(enemy: Node3D, cap: int) -> int:
-	var id := enemy.get_instance_id()
-	if ride_clips.has(id) or ride_clips.size() >= cap:
-		return 0
-	ride_clips[id] = true
-	return 1
-
-
-func _piece_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> float:
-	if (enemy.has_method("_apply_posture") and enemy.has_method("staggered")) or _target_class(enemy) == "boss":
-		return _ult_hit(enemy, "ledger", damage, from, false)
-	if not (enemy.has_method("knock") and enemy.has_method("flash")):
-		strike(enemy, "ledger", damage, "", "special")
-		return damage
-	_hit(enemy, "ledger", damage, enemy.global_position - from, knock, "", "special")
-	return damage
+func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
+	return tally.landing(id, at, heft, chain) if tally != null else [0, 0.0]
 
 
 func flail_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> void:
 	flung.emit(enemy)
-	if (enemy.has_method("_apply_posture") and enemy.has_method("staggered")) or _target_class(enemy) == "boss":
+	if (enemy.has_method("apply_posture_hit") and enemy.has_method("staggered")) or _target_class(enemy) == "boss":
 		_ult_hit(enemy, "flail", damage, from, false)
 		return
 	if not (enemy.has_method("knock") and enemy.has_method("flash")):
@@ -4299,140 +4014,6 @@ func flail_hit(enemy: Node3D, damage: float, from: Vector3, knock: float) -> voi
 		return
 	_hit(enemy, "flail", damage, enemy.global_position - from, knock, "", "flail")
 
-
-func _audit_ground(ball: Vector3):
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + Vector3.DOWN * Weapons.AUDIT_GROUND_REACH, 1))
-	return hit["position"] if not hit.is_empty() else null
-
-
-func _densest_knot(ball: Vector3):
-	var enemies := _tally_enemies()
-	var best = null
-	var best_score := -1.0
-	for enemy in enemies:
-		var gap := _flat_gap(enemy.global_position, ball)
-		if gap > Weapons.FLY_KNOT_SEARCH:
-			continue
-		var count := 0
-		for other in enemies:
-			if _flat_gap(other.global_position, enemy.global_position) <= Weapons.GATHER_RADIUS:
-				count += 1
-		var score := count * 100.0 - gap
-		if score > best_score:
-			best_score = score
-			best = enemy.global_position
-	return _floor_at(best + Vector3.UP) if best != null else null
-
-
-func tally_peak(id: String, at: Vector3) -> void:
-	var legs: Array = ultimate._plan.get("legs", [])
-	var b: Vector3 = legs.back()["to"] if not legs.is_empty() else at
-	var left := -float(ultimate._leg_time)
-	for i in range(ultimate._leg, legs.size()):
-		left += float(legs[i]["seconds"])
-	if plate.is_empty() or _flat_gap(plate["at"], b) > 1.0:
-		plate = {"at": _floor_at(b + Vector3.UP), "until": 0.0}
-		_gather_tick = 0.0
-	plate["radius"] = ultimate.landing_radius() + (Weapons.FLY_LANDING_BONUS if id == "plate_flywheel" else 0.0)
-	plate["until"] = _clock + maxf(left, 0.0) + Weapons.GATHER_TICK
-	effects.ring(plate["at"], float(plate["radius"]), Palette.COPPER)
-
-
-func tally_landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
-	var radius: float = ultimate.landing_radius() + (Weapons.FLY_LANDING_BONUS if id == "plate_flywheel" else 0.0)
-	var amount: float = Ultimate.LANDING_DAMAGE * heft * chain
-	effects.ring(at, radius, Palette.COPPER)
-	ctx.break_props(at, radius, "ultimate")
-	if not link_group.is_empty():
-		link_group["spent"] = true
-	var struck := {}
-	var hits := 0
-	var dealt := 0.0
-	for enemy in _tally_enemies():
-		if enemy.global_position.distance_to(at) > radius:
-			continue
-		struck[enemy.get_instance_id()] = true
-		dealt += _ult_hit(enemy, "ultimate", amount, at, true)
-		hits += 1
-	var share: float = float(ultimate._knob("ult_settle", Weapons.SETTLE_SHARE))
-	var debts: Array = ride_clips.keys()
-	if not link_group.is_empty() and float(link_group["until"]) > _clock:
-		for cid in link_group["ids"]:
-			if not debts.has(cid):
-				debts.append(cid)
-	var settled: Array = []
-	for cid in debts:
-		if struck.has(cid):
-			continue
-		var enemy = instance_from_id(cid)
-		if DamageDoor.dead(enemy):
-			continue
-		effects.arc(at + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
-		dealt += _piece_hit(enemy, amount * share, at, Weapons.LEDGER_KNOCK)
-		settled.append(cid)
-	_grant_pressure(ctx.player.abilities.slot(AbilityState.WEAPON).max_charges)
-	if ally_husks != null and ghost_shift_unlocked():
-		ally_husks.command_charge(at)
-	_fly_plates = []
-	_fly_pulled = false
-	tally_last_settle = {"at": at, "hits": hits, "settles": settled.size(), "ids": settled}
-	_run_settles += settled.size()
-	if settled.size() >= BOOKS_SETTLES:
-		_tally_discover("tally_books_balanced", "set_piece", at)
-	if _run_settles >= EYESHADE_SETTLES:
-		_tally_discover("tally_eyeshade", "set_piece", at)
-	return [hits + settled.size(), dealt]
-
-
-func _step_tally_piece(delta: float) -> void:
-	for p in _fly_plates.duplicate():
-		if float(p["until"]) <= _clock:
-			_fly_plates.erase(p)
-			continue
-		p["tick"] = float(p["tick"]) + delta
-		while float(p["tick"]) >= Weapons.GATHER_TICK:
-			p["tick"] = float(p["tick"]) - Weapons.GATHER_TICK
-			_gather_pull(p["at"], Weapons.GATHER_RADIUS)
-	if tally_piece != "plate_flywheel" or _fly_pulled or ultimate == null or ultimate.phase() != Ultimate.FLIGHT:
-		return
-	var legs: Array = ultimate._plan.get("legs", [])
-	if legs.is_empty() or ultimate._leg != legs.size() - 1:
-		return
-	if float(legs[ultimate._leg]["seconds"]) - float(ultimate._leg_time) > Weapons.FLY_PULL_LEAD:
-		return
-	_fly_pulled = true
-	var b: Vector3 = legs[ultimate._leg]["to"]
-	var reach: float = ultimate.landing_radius() + Weapons.FLY_LANDING_BONUS + Weapons.FLY_PULL
-	for enemy in _tally_enemies():
-		if not _ordinary(enemy):
-			continue
-		var inward: Vector3 = b - enemy.global_position
-		inward.y = 0.0
-		if inward.length() > reach or inward.length() < 0.01:
-			continue
-		var weight = enemy.get("weight")
-		enemy.knock(inward, Weapons.FLY_PULL / Weapons.FLY_PULL_LEAD * (float(weight) if weight != null else 1.0))
-
-
-func _tally_discover(id: String, after: String, at: Vector3) -> void:
-	if discovered.has(id):
-		return
-	_tally_cards[id] = {"after": after, "at": at, "queued": Engine.get_physics_frames()}
-
-
-func _step_tally_cards() -> void:
-	var codex = _codex()
-	var frame := Engine.get_physics_frames()
-	if codex == null or frame <= _tally_card_frame:
-		return
-	for id in _tally_cards.keys():
-		var entry: Dictionary = _tally_cards[id]
-		if frame > int(entry["queued"]) and codex.known(entry["after"]):
-			_tally_cards.erase(id)
-			_tally_card_frame = frame
-			_discover(id, entry["at"])
-			return
 
 
 func _line_geometry(f: float) -> Dictionary:
@@ -4494,7 +4075,7 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 
 
 func _on_mounted(at: Vector3, banked_speed: float) -> void:
-	if ultimate != null and ultimate.active() and ultimate._id == "outpost":
+	if ultimate != null and ultimate.active() and ultimate.active_id() == "outpost":
 		return
 	if ctx.run.class_def == null or not ctx.flow.in_play():
 		return
@@ -5458,7 +5039,7 @@ func _start_attempt() -> void:
 		orbitals.reset_attempt()
 	if relic_swaps != null: relic_swaps.reset()
 	if ctx != null and ctx.run != null:
-		_consumable_rng.seed = hash(["consumable_drops", ctx.run.run_seed, ctx.run.stage])
+		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0
@@ -6457,13 +6038,7 @@ func _step_dragnet_siphon(delta: float, ball: Vector3, anchor: Vector3) -> void:
 	if scrap != null and scrap.has_method("pull_along_segment"):
 		pulled_scrap = scrap.pull_along_segment(ball, anchor, radius, pull_speed * delta)
 	if ctx.run != null and ctx.run.has_method("can_hold_consumable") and ctx.run.can_hold_consumable():
-		for cradle in _consumable_drops:
-			if not is_instance_valid(cradle) or cradle.collected:
-				continue
-			var closest := Geometry3D.get_closest_point_to_segment(cradle.global_position, ball, anchor)
-			if closest.distance_to(cradle.global_position) <= radius:
-				cradle.global_position = cradle.global_position.move_toward(ball, pull_speed * delta)
-				pulled_consumables += 1
+		pulled_consumables = consumables.pull_drops_along_segment(ball, anchor, radius, pull_speed * delta)
 	if pulled_scrap > 0 or pulled_consumables > 0:
 		_note_grapple_mut("dragnet_siphon", {"scrap_pulled": pulled_scrap, "consumables_pulled": pulled_consumables})
 
@@ -6635,447 +6210,53 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		if "plates" in enemy and int(enemy.plates) > 0:
 			enemy.plates = maxi(0, int(enemy.plates) - 1)
 
-var _nitro_left := 0.0
-var _overclock_left := 0.0
-var _memo_left := 0.0
-var _memo_frozen := {}
-var _balloons: Array = []
-var _consumable_drops: Array = []
-var _consumable_rng := RandomNumberGenerator.new()
-var consumable_uses := 0
-var overclock_skilled_shots := 0
-var last_consumable := {}
-
-
 func nitro_siphon_left() -> float:
-	return _nitro_left
+	return consumables.nitro_left
 
 
 func overclock_card_left() -> float:
-	return _overclock_left
+	return consumables.overclock_left
 
 
 func foreman_memo_left() -> float:
-	return _memo_left
+	return consumables.memo_left
 
 
 func active_balloons() -> Array:
-	return _balloons.filter(func(b): return is_instance_valid(b) and not b.expired)
+	return consumables.active_balloons() if consumables != null else []
 
 
 func live_consumable_drops() -> Array:
-	return _consumable_drops.filter(func(d): return is_instance_valid(d) and not d.collected)
+	return consumables.live_drops() if consumables != null else []
 
 
 func _memo_exposed(enemy: Node3D) -> bool:
-	return _memo_left > 0.0 and enemy != null and _memo_frozen.has(enemy.get_instance_id())
+	return consumables.memo_exposed(enemy)
 
 
 func drop_consumable(consumable_id: String, at: Vector3) -> Node3D:
-	if ctx == null or ctx.root == null or not Consumables.is_valid(consumable_id):
-		return null
-	var pos := at
-	if ground != null and ground.has_method("height"):
-		pos.y = maxf(pos.y, float(ground.height(at.x, at.z)))
-	var cradle := Consumables.spawn_cradle(consumable_id, pos)
-	ctx.root.add_child(cradle)
-	_consumable_drops.append(cradle)
-	return cradle
-
-
-func _consumable_tap_pressed() -> bool:
-	return Bindings.consumable_just_pressed()
+	return consumables.drop(consumable_id, at) if consumables != null else null
 
 
 func _step_consumables(delta: float, enemies: Array) -> void:
-	if ctx == null or ctx.run == null or ctx.player == null:
-		return
-	var ball_pos: Vector3 = ctx.player.ball_position()
-	var kept_drops: Array = []
-	for d in _consumable_drops:
-		if not is_instance_valid(d):
-			continue
-		if d.step(delta, ball_pos, ctx.run):
-			Consumables.try_clone_pickup(ctx, self, "consumable", d.consumable_id, ball_pos)
-			d.remove_from_group(Consumables.DROP_GROUP)
-			d.queue_free()
-			continue
-		kept_drops.append(d)
-	_consumable_drops = kept_drops
-	Consumables.step_w50(ctx, delta)
-
-	if ctx.run.has_consumable() and _consumable_tap_pressed():
-		use_consumable()
-
-	if _nitro_left > 0.0:
-		_nitro_left = maxf(0.0, _nitro_left - delta)
-		_step_nitro_siphon(enemies)
-		if _nitro_left <= 0.0:
-			_clear_buff("consumable_nitro_siphon")
-
-	if _overclock_left > 0.0:
-		_overclock_left = maxf(0.0, _overclock_left - delta)
-		_refresh_overclock_cooldowns()
-		if _overclock_left <= 0.0:
-			_clear_buff("consumable_overclock_card")
-
-	if _memo_left > 0.0:
-		_memo_left = maxf(0.0, _memo_left - delta)
-		_hold_memo_formation()
-		if _memo_left <= 0.0:
-			_release_memo_formation()
-			_clear_buff("consumable_foreman_memo")
-
-	if not _balloons.is_empty():
-		var kept_balloons: Array = []
-		for b in _balloons:
-			if not is_instance_valid(b):
-				continue
-			if b.step(delta):
-				kept_balloons.append(b)
-				continue
-			if ctx.player.kit != null and ctx.player.kit.hooked and ctx.player.kit.anchor_body == b:
-				ctx.player.kit.drop_line("expired")
-			b.remove_from_group(Augments.STAKE_GROUP)
-			b.remove_from_group(Augments.ANCHOR_GROUP)
-			b.remove_from_group(Consumables.BALLOON_GROUP)
-			b.queue_free()
-		_balloons = kept_balloons
-		if _balloons.is_empty():
-			_clear_buff("consumable_anchor_flare")
+	consumables.step(delta, enemies)
 
 
 func use_consumable(override_id := "") -> Dictionary:
-	if ctx == null or ctx.flow == null or not ctx.flow.in_play() or ctx.run == null or ctx.player == null:
-		return {}
-	var cid: String = override_id if override_id != "" and Consumables.is_valid(override_id) else String(ctx.run.pop_consumable())
-	if cid == "":
-		return {}
-	var at: Vector3 = ctx.player.ball_position()
-	var result := {"id": cid, "at": at}
-	match cid:
-		Consumables.CAP_CHARGE:
-			result.merge(_fire_cap_charge(at), true)
-		Consumables.NITRO_SIPHON:
-			result.merge(_fire_nitro_siphon(at), true)
-		Consumables.ANCHOR_FLARE:
-			result.merge(_fire_anchor_flare(at), true)
-		Consumables.OVERCLOCK_CARD:
-			result.merge(_fire_overclock_card(at), true)
-		Consumables.FOREMAN_MEMO:
-			result.merge(_fire_foreman_memo(at), true)
-		Consumables.MOSS_PATCH:
-			result.merge(_fire_moss_patch(at), true)
-		Consumables.SCRAP_DICE, Consumables.DUPLICATOR_SPOOL, Consumables.OVERLOAD_FUSE:
-			result.merge(Consumables.fire_w50(cid, ctx, self, at), true)
-	consumable_uses += 1
-	last_consumable = result
-	if ctx.events != null and ctx.events.has_signal("consumable_used"):
-		ctx.events.consumable_used.emit(cid, at)
-	return result
-
-
-func _fire_cap_charge(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.CAP_CHARGE)
-	var radius := float(row.get("radius_m", 6.0))
-	var dmg := float(row.get("blast_damage", 38.0)) * heft()
-	var warden_posture := float(row.get("warden_posture", 45.0))
-	if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_blast"):
-		ctx.destructibles.on_blast(at, radius, Consumables.CAP_CHARGE, 0, Destructibles.TIER_MAX)
-	var stripped := 0
-	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-			continue
-		if enemy.global_position.distance_to(at) > radius + _hull(enemy):
-			continue
-		var kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-		if kind == "plated_brute" and enemy.has_method("strip_plate") and enemy.strip_plate():
-			stripped += 1
-		elif kind == "warden":
-			if enemy.has_method("apply_posture_hit"):
-				enemy.apply_posture_hit({"gain": warden_posture, "full": true, "crack": false, "shatter": false, "dealt": 0.0})
-			elif enemy.has_method("take_damage"):
-				strike(enemy, "blast", dmg, enemy.family_point() if enemy.has_method("family_point") else "", "consumable")
-			stripped += 1
-		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0 and kind != "warden":
-			_add_shred(enemy, float(enemy.plating_now()) / maxf(SHRED_PER_PUNCH, 0.01))
-		if kind != "warden":
-			_hit(enemy, "blast", dmg, enemy.global_position - at, 12.0, "", "consumable")
-		hits += 1
-	effects.shockwave(at, radius, row.get("color", Palette.AMBER))
-	return {"radius": radius, "stripped": stripped, "hits": hits}
-
-
-func _fire_nitro_siphon(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.NITRO_SIPHON)
-	var dur := float(row.get("duration_s", 6.0))
-	_nitro_left = maxf(_nitro_left, dur)
-	_post_consumable_buff("consumable_nitro_siphon", String(row["icon"]), row["color"], _nitro_left)
-	var ripped := _step_nitro_siphon(get_tree().get_nodes_in_group("enemy"))
-	effects.ring(at, 4.5, row.get("color", Palette.COPPER))
-	return {"duration_s": dur, "ripped": ripped}
-
-
-func _step_nitro_siphon(enemies: Array) -> int:
-	var row := Consumables.row_of(Consumables.NITRO_SIPHON)
-	var cruise: float = ctx.player.tuning.f("cruise")
-	var blazing_floor: float = cruise * float(SpeedTier.MULTIPLES[SpeedTier.BLAZING])
-	if not Augments.holding(ctx.player.kit):
-		var v: Vector3 = ctx.player.state.velocity
-		var flat := Vector3(v.x, 0.0, v.z)
-		if flat.length() < blazing_floor:
-			var dir: Vector3 = flat.normalized() if flat.length_squared() > 0.01 else ctx.heading()
-			dir.y = 0.0
-			dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.FORWARD
-			ctx.player.set_velocity_now(Vector3(dir.x * blazing_floor, v.y, dir.z * blazing_floor), "nitro_siphon")
-	if ctx.player.state.carving:
-		var grip_bonus := float(row.get("grip_bonus", 0.50))
-		ctx.player.state.grip_hold = maxf(ctx.player.state.grip_hold, 0.25)
-		var n: Vector3 = ctx.player.state.contact_normal
-		if n.length_squared() > 0.01:
-			ctx.player.add_external_accel(-n.normalized() * ctx.player.tuning.f("drive_accel") * grip_bonus)
-	var rip_r := float(row.get("rip_radius_m", 14.0))
-	var ball: Vector3 = ctx.player.ball_position()
-	var ripped := 0
-	for enemy in enemies:
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-			continue
-		var kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-		if kind == "boom_tender":
-			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
-				if enemy.has_method("pop_all_floats"):
-					ripped += enemy.pop_all_floats(false)
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
-		elif kind == "jolt_layer":
-			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
-				enemy.field = null
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
-				ripped += 1
-		elif kind == "gap_net":
-			var nets = enemy.get("nets")
-			if nets is Array:
-				for net in nets:
-					if net is Dictionary and bool(net.get("live", false)):
-						var origin: Vector3 = net.get("origin", enemy.global_position)
-						if origin.distance_to(ball) <= rip_r + 6.0 and enemy.has_method("_tear"):
-							enemy._tear(net)
-							ripped += 1
-		elif kind == "netcaster":
-			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):
-				enemy.cancel_attack()
-				ripped += 1
-	return ripped
-
-
-func _fire_anchor_flare(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.ANCHOR_FLARE)
-	var height := float(row.get("height_m", 18.0))
-	var dur := float(row.get("duration_s", 15.0))
-	var radius := float(row.get("bite_radius_m", 2.8))
-	var sky_at := at + Vector3.UP * height
-	var balloon := Consumables.spawn_balloon(sky_at, dur, radius)
-	ctx.root.add_child(balloon)
-	_balloons.append(balloon)
-	_post_consumable_buff("consumable_anchor_flare", String(row["icon"]), row["color"], dur)
-	effects.arc(at, sky_at, row.get("color", Palette.ARC))
-	return {"balloon": balloon, "at_sky": sky_at, "duration_s": dur}
-
-
-func _fire_overclock_card(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.OVERCLOCK_CARD)
-	var dur := float(row.get("duration_s", 8.0))
-	_overclock_left = maxf(_overclock_left, dur)
-	_refresh_overclock_cooldowns()
-	_post_consumable_buff("consumable_overclock_card", String(row["icon"]), row["color"], _overclock_left)
-	effects.ring(at, 4.0, row.get("color", Palette.SAND))
-	return {"duration_s": dur}
-
-
-func _refresh_overclock_cooldowns() -> void:
-	if ctx == null or ctx.player == null:
-		return
-	ctx.player.state.boost_cooldown = 0.0
-	var abilities = ctx.player.abilities
-	if abilities == null:
-		return
-	for slot_name in [AbilityState.MOVEMENT, AbilityState.SPECIAL]:
-		var s = abilities.slot(slot_name)
-		if s != null:
-			s.charges = s.max_charges
-			s.recharge = 0.0
-			s.cycle_refunded = 0.0
+	return consumables.use(override_id) if consumables != null else {}
 
 
 func _apply_overclock_shots(shots: Array, p: Resource) -> Array:
-	var row := Consumables.row_of(Consumables.OVERCLOCK_CARD)
-	var mult := float(row.get("skilled_damage_mult", 1.5))
-	var out: Array = []
-	for shot in shots:
-		var s: Dictionary = (shot as Dictionary).duplicate(true)
-		s["overclock_skilled"] = true
-		s["damage_mult"] = maxf(float(s.get("damage_mult", 1.0)), mult)
-		if p != null:
-			match String(p.trigger):
-				Pattern.TRIGGER_STAMP:
-					s["paid"] = true
-					s["kind"] = WeaponDriver.SHOT_STAMP
-					s["refund"] = maxf(float(s.get("refund", 0.0)), float(p.cast_cost) * 0.5)
-				Pattern.TRIGGER_LOCK:
-					s["kind"] = WeaponDriver.SHOT_RAIL
-				Pattern.TRIGGER_BEATS:
-					s["kind"] = WeaponDriver.SHOT_BEAT_3
-				Pattern.TRIGGER_PRESS:
-					s["pierce"] = true
-				Pattern.TRIGGER_TAP_CHARGE:
-					s["pierce"] = true
-		overclock_skilled_shots += 1
-		out.append(s)
-	return out
-
-
-func _fire_foreman_memo(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.FOREMAN_MEMO)
-	var dur := float(row.get("duration_s", 5.0))
-	var radius := float(row.get("radius_m", 24.0))
-	var spacing := float(row.get("formation_spacing_m", 2.6))
-	var paid_cost := ""
-	if ctx.run.bonus_cores >= int(row.get("core_cost", 1)) and ctx.run.lose_core():
-		paid_cost = "core"
-	else:
-		var hull_cost: float = float(ctx.run.max_hp) * float(row.get("hull_cost_share", 0.10))
-		ctx.run.hp = maxf(1.0, float(ctx.run.hp) - hull_cost)
-		ctx.run.since_damage = 0.0
-		paid_cost = "hull"
-	_memo_left = maxf(_memo_left, dur)
-	var forward: Vector3 = ctx.heading()
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length_squared() > 0.01 else Vector3.FORWARD
-	var right := forward.cross(Vector3.UP).normalized()
-	var targets: Array = []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-			continue
-		var kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-		if not EnemyBase.is_ordinary_kind(kind):
-			continue
-		if enemy.global_position.distance_to(at) <= radius:
-			targets.append(enemy)
-	targets.sort_custom(func(a, b): return a.global_position.distance_to(at) < b.global_position.distance_to(at))
-	var anchor := at + forward * 8.0
-	for i in targets.size():
-		var enemy: Node3D = targets[i]
-		var offset := (float(i) - float(targets.size() - 1) * 0.5) * spacing
-		var slot_pos := anchor + right * offset
-		if ground != null and ground.has_method("height"):
-			var hh: float = float(enemy.get("half_height")) if enemy.get("half_height") != null else 0.7
-			slot_pos.y = float(ground.height(slot_pos.x, slot_pos.z)) + hh
-		else:
-			slot_pos.y = enemy.global_position.y
-		if enemy.has_method("cancel_attack"):
-			enemy.cancel_attack()
-		var id := enemy.get_instance_id()
-		if not _memo_frozen.has(id):
-			_memo_frozen[id] = {
-				"enemy": enemy,
-				"pos": slot_pos,
-				"prev_mode": enemy.process_mode,
-			}
-		else:
-			_memo_frozen[id]["pos"] = slot_pos
-		enemy.global_position = slot_pos
-		if enemy is CharacterBody3D:
-			(enemy as CharacterBody3D).velocity = Vector3.ZERO
-		if enemy.has_method("plating_now") and float(enemy.plating_now()) > 0.0:
-			_add_shred(enemy, float(enemy.plating_now()) / maxf(SHRED_PER_PUNCH, 0.01))
-		enemy.process_mode = Node.PROCESS_MODE_DISABLED
-	_post_consumable_buff("consumable_foreman_memo", String(row["icon"]), Palette.SAND, _memo_left)
-	return {"duration_s": dur, "frozen": targets.size(), "cost": paid_cost}
-
-
-func _hold_memo_formation() -> void:
-	for id in _memo_frozen.keys():
-		var entry: Dictionary = _memo_frozen[id]
-		var enemy = entry["enemy"]
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-			_memo_frozen.erase(id)
-			continue
-		enemy.global_position = entry["pos"]
-		if enemy is CharacterBody3D:
-			(enemy as CharacterBody3D).velocity = Vector3.ZERO
-
-
-func _release_memo_formation() -> void:
-	for id in _memo_frozen.keys():
-		var entry: Dictionary = _memo_frozen[id]
-		var enemy = entry["enemy"]
-		if is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			enemy.process_mode = int(entry.get("prev_mode", Node.PROCESS_MODE_INHERIT))
-	_memo_frozen.clear()
-
-
-func _fire_moss_patch(at: Vector3) -> Dictionary:
-	var row := Consumables.row_of(Consumables.MOSS_PATCH)
-	var heal_amt: float = float(ctx.run.max_hp) * float(row.get("heal_share", 0.35))
-	var hp_before: float = float(ctx.run.hp)
-	ctx.run.heal(heal_amt)
-	var grace_s := float(row.get("grace_s", 1.5))
-	ctx.run.grant_consumable_grace(grace_s)
-	var radius := float(row.get("knock_radius_m", 12.0))
-	var force := float(row.get("knock_force", 18.0))
-	var knocked := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-			continue
-		if enemy.global_position.distance_to(at) > radius:
-			continue
-		var away: Vector3 = enemy.global_position - at
-		away.y = 0.0
-		var dir := away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
-		if enemy.has_method("knock"):
-			enemy.knock(dir + Vector3.UP * 0.25, force)
-			knocked += 1
-	effects.shockwave(at, radius, row.get("color", Palette.VERDIGRIS))
-	return {"healed": ctx.run.hp - hp_before, "knocked": knocked, "grace_s": grace_s}
+	return consumables.apply_overclock_shots(shots, p)
 
 
 func _post_consumable_buff(buff_id: String, icon: String, tone: Color, duration_s: float) -> void:
-	if ctx == null or ctx.buffs == null or duration_s < 3.0:
-		return
-	ctx.buffs.post(buff_id, {
-		"icon": icon,
-		"tone": tone,
-		"duration_s": duration_s,
-		"kind": BuffLedger.KIND_TIMER,
-		"stacks": 1,
-		"max_stacks": 1,
-	})
+	consumables.post_buff(buff_id, icon, tone, duration_s)
 
 
 func _clear_consumables_runtime() -> void:
-	_nitro_left = 0.0
-	_overclock_left = 0.0
-	_memo_left = 0.0
-	_release_memo_formation()
-	for b in _balloons:
-		if is_instance_valid(b):
-			if ctx != null and ctx.player != null and ctx.player.kit != null and ctx.player.kit.hooked and ctx.player.kit.anchor_body == b:
-				ctx.player.kit.drop_line("reset")
-			b.remove_from_group(Augments.STAKE_GROUP)
-			b.remove_from_group(Augments.ANCHOR_GROUP)
-			b.remove_from_group(Consumables.BALLOON_GROUP)
-			b.queue_free()
-	_balloons.clear()
-	for d in _consumable_drops:
-		if is_instance_valid(d):
-			d.remove_from_group(Consumables.DROP_GROUP)
-			d.queue_free()
-	_consumable_drops.clear()
-	for id in ["consumable_nitro_siphon", "consumable_anchor_flare", "consumable_overclock_card", "consumable_foreman_memo", "consumable_duplicator_spool"]:
-		_clear_buff(id)
-	Consumables.clear_w50(ctx.run if ctx != null else null)
+	consumables.clear()
+
 
 
 func _ghost_shift_ops() -> Array:

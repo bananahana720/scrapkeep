@@ -607,7 +607,7 @@ func _check_clip_direct() -> void:
 	_t.check("the arc pays the stored multiplier", plain > 0.0 and absf(linked / plain - 1.6) < 0.01,
 		"plain %.2f linked %.2f" % [plain, linked])
 	_player.chain.combo = 1
-	_combat._link_from(_record["row"][0])
+	_combat.tally.link_from(_record["row"][0])
 	_player.chain.reset()
 	var from := _struck.size()
 	_combat.strike(_record["row"][0], "ram", 30.0)
@@ -638,7 +638,7 @@ func _check_post() -> void:
 	for offset in [side * 1.0, -side * 1.5, aim * 1.0, -aim * 2.0]:
 		inside.append(_still(_spawn("chaser", _planar(anchor) + offset)))
 	var outside := _still(_spawn("chaser", _planar(anchor) + side * 8.0))
-	_combat._step_clip_post()
+	_combat.tally.step_clip_post()
 	var ids: Array = _combat.link_group.get("ids", [])
 	_t.eq("the post clips the first three passers and pays three", [ids.size(), _charges()], [Weapons.CLIP_POST_MAX, 3])
 	_t.check("the post never clips outside its ring", not ids.has(outside.get_instance_id()))
@@ -648,7 +648,7 @@ func _check_post() -> void:
 	_combat._link_clips_world(anchor, 1.0, 1.0)
 	_combat._clock += Weapons.CLIP_POST_SECONDS + 0.01
 	var late := _still(_spawn("chaser", _planar(anchor) + side * 1.0))
-	_combat._step_clip_post()
+	_combat.tally.step_clip_post()
 	_t.check("a post past 4 s clips nothing", not (_combat.link_group.get("ids", []) as Array).has(late.get_instance_id())
 		and _combat.clip_post.is_empty())
 	_player.kit.drop_line("reset")
@@ -828,7 +828,7 @@ func _check_contact_restores() -> void:
 	_combat.strike(target, "ram", 30.0)
 	_t.eq("a ram restores one pressure", _charges(), 1)
 	_set_charges(0)
-	_combat._restored_frame = {}
+	_combat.tally.clear_restored_frame()
 	_combat.strike(target, "ram", 30.0)
 	_combat.strike(target, "ram", 30.0)
 	_t.eq("two rams in one frame restore one", _charges(), 1)
@@ -840,7 +840,7 @@ func _check_contact_restores() -> void:
 func _roll_start() -> void:
 	_as_class("tally")
 	_set_charges(1)
-	_combat._roll_clock = 0.0
+	_combat.tally.reset_roll_clock()
 	_keep_rolling()
 
 

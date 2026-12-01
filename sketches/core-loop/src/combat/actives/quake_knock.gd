@@ -65,10 +65,7 @@ func radius_for(bonus: int) -> float:
 
 
 func damage(bonus := 0) -> float:
-	var punch := 0.0
-	if ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	return (BASE_DAMAGE + punch) * (1.0 + BONUS_DAMAGE * bonus) * ctx.tuning.mod("weapon_damage")
+	return ActiveFx.scaled_damage(ctx, BASE_DAMAGE, 1.0 + BONUS_DAMAGE * bonus)
 
 
 func begin(rack, row: Dictionary) -> void:
@@ -94,7 +91,7 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	var dmg := maxf(float(first["damage"]), damage(bonus))
 	var hit := dmg
 	var radius: float = ring.radius
-	for level in _pattern("cross_split"):
+	for level in ActiveFx.pattern_level(ctx, "cross_split"):
 		radius += AFTERSHOCK_GROW
 		dmg *= AFTERSHOCK_SCALE
 		var warn := AFTERSHOCK_WARN * (level + 1)
@@ -153,14 +150,14 @@ func _strike(ring: Node3D, dmg: float) -> void:
 			struck.append(enemy)
 	for enemy in struck:
 		if is_instance_valid(enemy) and not enemy.is_dead():
-			combat._hit(enemy, KIND, dmg, enemy.global_position - ring.center, KNOCK, "", SOURCE, IMPACT)
+			combat.apply_kit_hit(enemy, KIND, dmg, enemy.global_position - ring.center, {"knock": KNOCK, "source": SOURCE, "impact": IMPACT})
 	_chain(struck, dmg)
 	_shatter(ring)
 	spent.append([ring, LINGER])
 
 
 func _chain(struck: Array, dmg: float) -> void:
-	var jumps := _pattern("chain_arc")
+	var jumps := ActiveFx.pattern_level(ctx, "chain_arc")
 	if jumps < 1 or struck.size() < 2:
 		return
 	for from in struck:
@@ -182,7 +179,7 @@ func _chain(struck: Array, dmg: float) -> void:
 				break
 			visited.append(next)
 			combat.effects.arc(at, next.global_position, ActiveFx.peak(COLOR))
-			combat._hit(next, KIND, hit, next.global_position - at, KNOCK * 0.5, "", SOURCE, IMPACT)
+			combat.apply_kit_hit(next, KIND, hit, next.global_position - at, {"knock": KNOCK * 0.5, "source": SOURCE, "impact": IMPACT})
 			at = next.global_position
 
 
@@ -218,9 +215,3 @@ func _cracks(ring: Node3D, progress: float) -> void:
 func _free(ring) -> void:
 	if is_instance_valid(ring):
 		ring.queue_free()
-
-
-func _pattern(id: String) -> int:
-	if ctx.build != null and ctx.build.has_method("pattern_level"):
-		return int(ctx.build.pattern_level(id))
-	return ctx.run.parts.count(id) if ctx.run != null else 0

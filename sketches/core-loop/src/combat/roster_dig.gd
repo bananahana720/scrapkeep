@@ -60,8 +60,8 @@ static func tile_drain_step(budget_usec := DRAIN_BUDGET_USEC) -> Dictionary:
 		var path := String(ROWS[kind]["script"])
 		if ResourceLoader.exists(path):
 			var script_res = load(path)
-			if script_res != null and script_res.has_method("_parts"):
-				script_res._parts()
+			if script_res != null and script_res.has_method("warm_model"):
+				script_res.warm_model()
 		warmed.append(kind)
 		if Time.get_ticks_usec() - start >= cap:
 			break

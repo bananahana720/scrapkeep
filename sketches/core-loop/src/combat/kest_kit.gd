@@ -121,7 +121,7 @@ func flush_discoveries() -> void:
 		if frame <= int(row["frame"]) or (row["framework"] != "" and not ctx.codex.known(row["framework"])):
 			continue
 		_cards_pending.erase(id)
-		combat._discover(id, row["at"])
+		combat.discover(id, row["at"])
 		break
 
 
@@ -182,7 +182,7 @@ func _set_cable() -> void:
 	cable["pos"] = cable["_anchor"]
 	cable["rider"] = cable["_body"]
 	cable["damage"] = CABLE_DAMAGE * ctx.player.chain.multiplier()
-	cable["born"] = combat._clock
+	cable["born"] = combat.sim_clock()
 	cable["fuse"] = cable["_fuse"]
 	cable["_set"] = true
 	_sound("cable_kest_set")
@@ -201,7 +201,7 @@ func _end_cable() -> void:
 	var anchor_pt: Vector3 = c.get("_anchor", Vector3.ZERO)
 	cable = {}
 	ctx.player.indicator.clear("kest_cable")
-	var rocket_before: float = combat._rocket_left
+	var rocket_before: float = combat.rocket_left()
 	if payloads.charges.has(c):
 		if not c.get("_set", false):
 			c["pos"] = c["_anchor"]
@@ -209,7 +209,7 @@ func _end_cable() -> void:
 		_detonate_payload(_take_payload(c))
 	if was_world and ctx != null and ctx.player != null:
 		ctx.player.refresh_air_draw()
-		if combat._rocket_left <= rocket_before and not ctx.player.state.grounded:
+		if combat.rocket_left() <= rocket_before and not ctx.player.state.grounded:
 			ctx.player.apply_spire_vault(anchor_pt)
 
 
@@ -401,19 +401,19 @@ func tech(_beat_number: int, ball: Vector3, aim: Vector3, heft_mult: float) -> i
 
 
 func _shell(ball: Vector3, at: Vector3, mult: float) -> void:
-	var charge: Dictionary = payloads.throw(ball, at, 12.0 * mult, 3.0, 0.6, false, Sticky.CONTACT_REACH, combat._clock)
+	var charge: Dictionary = payloads.throw(ball, at, 12.0 * mult, 3.0, 0.6, false, Sticky.CONTACT_REACH, combat.sim_clock())
 	_tag(charge)
 	combat.effects.ring(at, 3.0, ClassDef.KEST_COLOR)
 
 
 func _throw_point(ball: Vector3) -> Vector3:
-	var track: Vector3 = combat._floor_at(ball)
+	var track: Vector3 = combat.floor_at(ball)
 	var aim = _ground_hit(_live_aim(), ARC_REACH[_heft_index()])
 	if aim == null:
 		return track
 	var flat: Vector3 = aim - track
 	flat.y = 0.0
-	return combat._floor_at(track + flat.limit_length(12.0))
+	return combat.floor_at(track + flat.limit_length(12.0))
 
 
 func _tag(charge: Dictionary) -> void:
@@ -435,7 +435,7 @@ func _drop(at: Vector3, damage: float, radius: float) -> Dictionary:
 				_take_payload(old)
 	if int(placed["id"]) == 0:
 		return {}
-	var c: Dictionary = payloads.drop(at, damage, radius, INF, INF, MINE_REACH, combat._clock)
+	var c: Dictionary = payloads.drop(at, damage, radius, INF, INF, MINE_REACH, combat.sim_clock())
 	c["device_id"] = int(placed["id"])
 	var node: Node3D = c["node"]
 	node.tree_exiting.connect(func():
@@ -449,7 +449,7 @@ func _drop(at: Vector3, damage: float, radius: float) -> Dictionary:
 func _drop_mines(ball: Vector3, mult: float) -> void:
 	var count := 2 if int(_knob("ult_volley", 0)) > 0 else 1
 	for i in count:
-		var at: Vector3 = combat._floor_at(ball) + Vector3(1.5 * (i - 0.5) if count == 2 else 0.0, 0.0, 0.0)
+		var at: Vector3 = combat.floor_at(ball) + Vector3(1.5 * (i - 0.5) if count == 2 else 0.0, 0.0, 0.0)
 		_mines.append(_drop(at, 10.0 * mult, 2.5))
 		_bound_mines()
 	_sound("raid_kest_tick")
@@ -467,7 +467,7 @@ func peak(at: Vector3) -> void:
 	_hold_cloak()
 	combat.effects.ring(at, 3.0, ClassDef.KEST_COLOR)
 	if _id != "windhover":
-		_heavy = _drop(_throw_point(at) if _id == "air_raid" else combat._floor_at(at), 30.0 * HEFT_MULT[_heft_index()], 5.0)
+		_heavy = _drop(_throw_point(at) if _id == "air_raid" else combat.floor_at(at), 30.0 * HEFT_MULT[_heft_index()], 5.0)
 		if _id == "minelayer":
 			_mines.append(_heavy)
 			_bound_mines()
@@ -485,7 +485,7 @@ func landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 		if not is_instance_valid(enemy) or enemy.is_dead() or enemy.global_position.distance_to(at) > radius:
 			continue
 		_note_target(enemy, _cast)
-		dealt += combat._ult_hit(enemy, "ultimate", damage, at, true)
+		dealt += combat.apply_ult_hit(enemy, "ultimate", damage, at, true)
 		hits += 1
 	if _id == "minelayer":
 		for c in _mines:
@@ -523,7 +523,7 @@ func blast_hit(charge: Dictionary, enemy: Node3D, damage: float, at: Vector3) ->
 	_note_target(enemy, cast)
 	var held := _posture_spent
 	_posture_spent = cast["posture"]
-	var dealt: float = combat._ult_hit(enemy, "sticky", damage, at, false)
+	var dealt: float = combat.apply_ult_hit(enemy, "sticky", damage, at, false)
 	_posture_spent = held
 	if cast == _cast:
 		_record["volley_hits"] = int(_record.get("volley_hits", 0)) + 1
@@ -533,7 +533,7 @@ func blast_hit(charge: Dictionary, enemy: Node3D, damage: float, at: Vector3) ->
 
 func _detonate_payload(charge: Dictionary) -> void:
 	_cable_burst = charge.get("_cable", false) and charge.get("_body") == null
-	combat._detonate(charge)
+	combat.detonate_charge(charge)
 	_cable_burst = false
 	if charge.get("_cable", false):
 		cable = {}
@@ -542,7 +542,7 @@ func _detonate_payload(charge: Dictionary) -> void:
 
 
 func _hold_cloak() -> void:
-	combat._start_cloak()
+	combat.start_cloak()
 	combat.cloak_left = INF
 	ctx.player.kit.cloaked = true
 

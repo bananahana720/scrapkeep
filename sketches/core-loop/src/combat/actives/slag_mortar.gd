@@ -59,11 +59,7 @@ func radius_for(bonus: int) -> float:
 
 
 func impact_damage(scale := 1.0) -> float:
-	var punch := 0.0
-	if ctx != null and ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	var mult := float(ctx.tuning.mod("weapon_damage")) if ctx != null and ctx.tuning != null else 1.0
-	return (BASE_DAMAGE + punch) * mult * scale
+	return ActiveFx.scaled_damage(ctx, BASE_DAMAGE, scale)
 
 
 func zone_damage(scale := 1.0) -> float:
@@ -71,20 +67,9 @@ func zone_damage(scale := 1.0) -> float:
 	return ZONE_DAMAGE * mult * scale
 
 
-func _target_spot() -> Vector3:
-	var ball: Vector3 = ctx.player.ball_position()
-	var near: Array = combat.nearest_enemies(ball, LOCK_REACH, 1)
-	if not near.is_empty() and is_instance_valid(near[0]):
-		return (near[0] as Node3D).global_position
-	var forward: Vector3 = ctx.aim_forward()
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
-	return ball + forward * AHEAD
-
-
 func begin(rack, row: Dictionary) -> void:
 	_free_pending()
-	var at := _target_spot()
+	var at := ActiveFx.target_spot(ctx, combat, LOCK_REACH, AHEAD)
 	var r := radius_for(int(rack.bonus))
 	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
 	ring.set_progress(0.0)
@@ -110,7 +95,7 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 		r = float(pending["radius"])
 		pending = {}
 	else:
-		at = _target_spot()
+		at = ActiveFx.target_spot(ctx, combat, LOCK_REACH, AHEAD)
 		ring = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
 	ring.set_progress(1.0)
 	blasts += 1

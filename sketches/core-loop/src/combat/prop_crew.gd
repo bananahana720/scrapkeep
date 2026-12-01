@@ -32,8 +32,6 @@ const STALL_TRIGGER_S := 0.35
 const WALL_RAM_COLLAPSE_MULT := 2.0
 const WALL_RAM_RADIUS_MULT := 1.35
 
-static var _shared := {}
-
 var prop_up := true
 var drops := 0
 var jack_hammers := 0
@@ -102,46 +100,20 @@ func _build_body(parts: Dictionary) -> void:
 			_prop_from_glb = true
 
 
+static func warm_model() -> void:
+	_parts()
+
+
+static func _finish(slot: String) -> StandardMaterial3D:
+	return EnemyModelKit.painted_material(
+		0.45 if slot == "working_tool" else 0.0,
+		0.5 if slot == "working_tool" else (0.9 if slot == "part_state" else 0.82))
+
+
 static func _parts() -> Dictionary:
-	if not _shared.is_empty() or not ResourceLoader.exists(BODY_PATH):
-		return _shared
-	var packed := load(BODY_PATH) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	var meshes := []
-	var sockets := {}
-	for node in scene.find_children("*", "Node3D", true, false):
-		var at: Transform3D = _local_to(scene, node)
-		if node is MeshInstance3D:
-			var mesh: Mesh = node.mesh.duplicate()
-			var flash := -1
-			for i in mesh.get_surface_count():
-				var surface_material := mesh.surface_get_material(i)
-				var slot := surface_material.resource_name if surface_material != null else ""
-				if slot == "fleet_paint":
-					flash = i
-				var painted := Palette.solid(Color.WHITE)
-				painted.vertex_color_use_as_albedo = true
-				painted.metallic = 0.45 if slot == "working_tool" else 0.0
-				painted.roughness = 0.5 if slot == "working_tool" else (0.9 if slot == "part_state" else 0.82)
-				mesh.surface_set_material(i, painted)
-			meshes.append({"name": String(node.name), "mesh": mesh, "xform": at, "flash": flash})
-		elif String(node.name) in ["canopy_centre", "prop_hit", "crew_head"]:
-			sockets[String(node.name)] = at.origin
-	scene.free()
-	_shared = {"meshes": meshes, "sockets": sockets}
-	return _shared
-
-
-static func _local_to(root_node: Node, node: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != root_node:
-		if walk is Node3D:
-			xf = walk.transform * xf
-		walk = walk.get_parent()
-	return xf
+	return EnemyModelKit.parts_with_sockets(BODY_PATH, "prop_crew", ["canopy_centre", "prop_hit", "crew_head"], {
+		"finish": _finish,
+	})
 
 
 func _build_roof() -> Node3D:

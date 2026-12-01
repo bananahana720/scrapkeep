@@ -66,8 +66,6 @@ var _swoop_dir := Vector3.FORWARD
 var _swoop_hit := false
 var _swoop_ridden := false
 var _wake_mesh: Node3D = null
-static var _warned_asset := false
-static var _shared: Dictionary = {}
 var _windup_rig: Skeleton3D
 var _wing_bones: Array[int] = []
 var _paw_bones: Array[int] = []
@@ -111,7 +109,7 @@ func _build_tool() -> void:
 			if part.skin != null:
 				mi.skin = part.skin
 				mi.skeleton = mi.get_path_to(_windup_rig)
-			for surface in part.flash:
+			for surface in part.flashes:
 				mi.set_surface_override_material(surface, _material)
 			if part.name == "DiveChin":
 				_chin = mi
@@ -121,55 +119,9 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_three/enemy_kite_drone.glb"
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	if rig == null:
-		scene.free()
-		return _shared
-	var meshes := []
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var source := node as MeshInstance3D
-		var mesh: Mesh = source.mesh.duplicate()
-		var flash := []
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("kite_drone: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
-				flash.append(i)
-			mesh.surface_set_material(i, painted)
-		meshes.append({"name": source.name, "mesh": mesh, "skin": source.skin,
-			"xform": _asset_transform(source, scene), "flash": flash})
-	rig.transform = _asset_transform(rig, scene)
-	for child in rig.get_children():
-		child.free()
-	rig.get_parent().remove_child(rig)
-	var packed_rig := PackedScene.new()
-	packed_rig.pack(rig)
-	rig.free()
-	_shared = {"rig": packed_rig, "meshes": meshes}
-	scene.free()
-	return _shared
-
-
-static func _asset_transform(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var parent := node.get_parent() as Node3D
-	while parent != null and parent != scene:
-		xform = parent.transform * xform
-		parent = parent.get_parent() as Node3D
-	return xform
+	return EnemyModelKit.rigged_parts("res://assets/models/world_three/enemy_kite_drone.glb", "kite_drone", {
+		"bake_parents": true,
+	})
 
 
 func _pose() -> void:

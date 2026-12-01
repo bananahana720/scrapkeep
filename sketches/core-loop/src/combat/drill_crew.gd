@@ -39,8 +39,6 @@ var _jet_hit := false
 var _plate: MeshInstance3D
 var _bit: MeshInstance3D
 var _bit_rest := Vector3.ZERO
-static var _warned_asset := false
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -84,36 +82,22 @@ func _build_tool() -> void:
 	bit.rotation.x = PI * 0.5
 
 
+static func warm_model() -> void:
+	_parts()
+
+
+static func _finish(slot: String) -> StandardMaterial3D:
+	return EnemyModelKit.painted_material(
+		0.45 if slot == "working_tool" else (0.25 if slot == "part_state" else 0.0),
+		0.5 if slot == "working_tool" else 0.82)
+
+
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_two/enemy_drill_crew.glb"
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var mesh: Mesh = mi.mesh.duplicate()
-		var flash := -1
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("drill_crew: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				flash = i
-			var painted := Palette.solid(Color.WHITE)
-			painted.vertex_color_use_as_albedo = true
-			painted.metallic = 0.45 if slot == "working_tool" else (0.25 if slot == "part_state" else 0.0)
-			painted.roughness = 0.5 if slot == "working_tool" else 0.82
-			mesh.surface_set_material(i, painted)
-		_shared.append({"name": mi.name, "mesh": mesh, "xform": mi.transform, "flash": flash})
-	scene.free()
-	return _shared
+	return EnemyModelKit.parts("res://assets/models/world_two/enemy_drill_crew.glb", "drill_crew", {
+		"variants": false,
+		"finish": _finish,
+		"cache_tag": "drill_crew",
+	})
 
 
 func _pose() -> void:

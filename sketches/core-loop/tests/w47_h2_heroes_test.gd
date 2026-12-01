@@ -419,7 +419,7 @@ func _test_tally_canon_preserved() -> void:
 	await physics_frame
 	var a := _spawn_dummy(base_pt + Vector3(0.0, 0.0, -8.0), "chaser", 800.0)
 	var b := _spawn_dummy(base_pt + Vector3(3.0, 0.0, -8.0), "chaser", 800.0)
-	_combat._link_from(a, 1.0)
+	_combat.tally.link_from(a, 1.0)
 	var hp_b_before: float = b.hp
 	_combat.strike(a, "ram", 30.0)
 	var hp_b_after_first: float = b.hp

@@ -688,6 +688,18 @@ func _park_world(state: Dictionary, form: String, phase: String) -> Dictionary:
 	return fact
 
 
+func park_states() -> Array[Dictionary]:
+	return _park_states
+
+
+func park_clear_for_cue(state: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
+	return not state.holding and stage_time >= _park_quiet_until and _park_capacity(state) and _park_route_safe(state) and _park_clear(state, ball, velocity, state.context)
+
+
+func reset_park_families() -> void:
+	_park_families = {}
+
+
 func _park_clear(state: Dictionary, ball: Vector3, velocity: Vector3, context: Dictionary) -> bool:
 	if state.weather:
 		return true

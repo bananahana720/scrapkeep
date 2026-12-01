@@ -82,20 +82,36 @@ func _init() -> void:
 		"at": Vector2(-7.5, 52.0), "face": (THERMAL_A - Vector2(-7.5, 52.0)).normalized()}]
 
 
-func _islands() -> Dictionary:
+func islands() -> Dictionary:
 	return ISLANDS
 
 
-func _bridges() -> Array:
+func bridges() -> Array:
 	return BRIDGES
 
 
-func _posts() -> Array:
+func posts() -> Array:
 	return POSTS
 
 
-func _ramps() -> Array:
+func ramps() -> Array:
 	return RAMPS
+
+
+func _islands() -> Dictionary:
+	return islands()
+
+
+func _bridges() -> Array:
+	return bridges()
+
+
+func _posts() -> Array:
+	return posts()
+
+
+func _ramps() -> Array:
+	return ramps()
 
 
 func ramp_line(ramp: Dictionary) -> Dictionary:

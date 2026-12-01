@@ -1469,10 +1469,10 @@ func _run_live() -> void:
 	tally_ab.slot(tally_ab.WEAPON).charges = 0
 	_game.player.state.grounded = true
 	_game.player.state.velocity = tally_aim_dir * 14.0
-	combat._step_roll_restore(1.0)
+	combat.tally.step_roll_restore(1.0)
 	_t.near("live Tally continuous cruise refill restores 0.5 pressure in 1.0 s", tally_ab.pressure_of(tally_ab.WEAPON), 0.5, 0.01)
 	_game.player.state.velocity = Vector3.ZERO
-	combat._step_roll_restore(1.0)
+	combat.tally.step_roll_restore(1.0)
 	_t.near("live Tally slow ball refills 0.0 pressure", tally_ab.pressure_of(tally_ab.WEAPON), 0.5, 0.01)
 
 	# Opener (plain 22.0 at cruise, spends 1.0 -> 2.0), then PAID stamp at 0.40 s (26.4, refunds 0.5 -> 1.5),

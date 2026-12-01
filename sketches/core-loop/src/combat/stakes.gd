@@ -121,7 +121,7 @@ func plant(at: Vector3) -> Stake:
 	stake.global_position = at
 	nodes.append(stake)
 	planted += 1
-	ultimate._record["stakes"] = planted
+	ultimate.set_record_field("stakes", planted)
 	return stake
 
 
@@ -154,24 +154,24 @@ func _on_hooked(_at: Vector3) -> void:
 	if not is_instance_valid(stake) or not stake is Stake or not nodes.has(stake):
 		return
 	hooked += 1
-	ultimate._record["stakes_hooked"] = hooked
-	ctx.run.set_meta("ultimate_record", ultimate._record)
+	ultimate.set_record_field("stakes_hooked", hooked)
+	ultimate.sync_record_meta()
 	if ctx.run_log != null:
 		ctx.run_log._close_ultimate()
 
 
 func arc(at: Vector3, targets: int, damage: float, radius := 10.0) -> int:
-	var picks: Array = combat._nearest_list(at, radius, targets)
+	var picks: Array = combat.nearest_enemies(at, radius, targets)
 	for enemy in picks:
 		combat.effects.arc(at, enemy.global_position, Palette.ARC)
-		combat._ult_hit(enemy, "arc", damage, at, false)
+		combat.apply_ult_hit(enemy, "arc", damage, at, false)
 	return picks.size()
 
 
 func beat(number: int, at: Vector3, heft_mult: float) -> int:
 	_heft = heft_mult
 	plant(at)
-	beat_log.append({"beat": number, "time": ultimate._leg_time, "expected": number * ultimate._beat_len})
+	beat_log.append({"beat": number, "time": ultimate.leg_elapsed(), "expected": number * ultimate.beat_length()})
 	_note("stake", number)
 	return arc(at, ultimate.volley_targets(), 12.0 * heft_mult)
 
@@ -217,7 +217,7 @@ func step(delta: float) -> void:
 func _sentry_volley() -> void:
 	var picks: Array = []
 	for stake in nodes:
-		var target = combat._nearest(stake.global_position, SENTRY_REACH, [])
+		var target = combat.nearest_enemy(stake.global_position, SENTRY_REACH, [])
 		if target != null:
 			picks.append([stake.global_position.distance_to(target.global_position), stake, target])
 	picks.sort_custom(func(a, b): return a[0] < b[0])

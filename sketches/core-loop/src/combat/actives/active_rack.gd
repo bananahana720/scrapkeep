@@ -94,6 +94,10 @@ func rows() -> Dictionary:
 	return ActiveDefs.ROWS
 
 
+func kinds() -> Dictionary:
+	return _kinds
+
+
 func held() -> Array:
 	var out: Array = [active_id] if active_id != "" else []
 	for entry in dropped:

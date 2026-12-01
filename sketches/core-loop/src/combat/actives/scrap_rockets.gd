@@ -41,24 +41,19 @@ func clear() -> void:
 
 
 func count_for(bonus: int) -> int:
-	return ROCKETS + bonus + _pattern("cross_split")
+	return ROCKETS + bonus + ActiveFx.pattern_level(ctx, "cross_split")
 
 
 func damage() -> float:
-	var punch := 0.0
-	if ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	return (BASE_DAMAGE + punch) * ctx.tuning.mod("weapon_damage")
+	return ActiveFx.scaled_damage(ctx, BASE_DAMAGE)
 
 
 func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	var count := count_for(bonus)
 	var ball: Vector3 = ctx.player.ball_position()
-	var forward: Vector3 = ctx.aim_forward()
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
+	var forward := ActiveFx.flat_aim(ctx)
 	var side := forward.cross(Vector3.UP).normalized()
-	var targets: Array = combat._nearest_list(ball, LOCK_REACH, count)
+	var targets: Array = combat.nearest_enemies(ball, LOCK_REACH, count)
 	for target in targets:
 		combat.effects.spark(target.global_position + Vector3.UP, ActiveFx.peak(COLOR))
 	var dmg := damage()
@@ -88,7 +83,7 @@ func _fly(rocket: Dictionary, delta: float) -> bool:
 	var pos: Vector3 = rocket["pos"]
 	var target = rocket["target"]
 	if target == null or not is_instance_valid(target) or target.is_dead():
-		target = combat._nearest(pos, SEEK_REACH, [])
+		target = combat.nearest_enemy(pos, SEEK_REACH)
 		rocket["target"] = target
 	var vel: Vector3 = rocket["vel"]
 	var speed := minf(vel.length() + ACCEL * delta, MAX_SPEED)
@@ -114,13 +109,9 @@ func _fly(rocket: Dictionary, delta: float) -> bool:
 
 func _contact(at: Vector3):
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
-		if not enemy.is_dead() and enemy.global_position.distance_to(at) <= HIT_RADIUS + _girth(enemy):
+		if not enemy.is_dead() and enemy.global_position.distance_to(at) <= HIT_RADIUS + ActiveFx.enemy_hull(enemy):
 			return enemy
 	return null
-
-
-func _girth(enemy: Node3D) -> float:
-	return float(enemy.get("radius")) if enemy.get("radius") != null else 0.6
 
 
 func _burst(rocket: Dictionary, struck) -> void:
@@ -131,17 +122,11 @@ func _burst(rocket: Dictionary, struck) -> void:
 	combat.effects.ring(at, BLAST_RADIUS, ActiveFx.peak(COLOR))
 	ctx.break_props(at, BLAST_RADIUS, "scrap_rocket")
 	if struck != null:
-		combat._hit(struck, KIND, dmg, push, KNOCK, "", SOURCE)
-	for enemy in combat._nearest_list(at, BLAST_RADIUS, 16):
+		combat.apply_kit_hit(struck, KIND, dmg, push, {"knock": KNOCK, "source": SOURCE})
+	for enemy in combat.nearest_enemies(at, BLAST_RADIUS, 16):
 		if enemy != struck and not enemy.is_dead():
-			combat._hit(enemy, KIND, dmg * SPLASH, enemy.global_position - at, KNOCK * 0.6, "", SOURCE)
-	var jumps := _pattern("chain_arc")
+			combat.apply_kit_hit(enemy, KIND, dmg * SPLASH, enemy.global_position - at, {"knock": KNOCK * 0.6, "source": SOURCE})
+	var jumps := ActiveFx.pattern_level(ctx, "chain_arc")
 	if struck != null and jumps > 0:
-		combat._chain(struck, at, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
+		combat.chain_from(struck, at, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
 			"chain_falloff": CHAIN_FALLOFF, "color": ActiveFx.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})
-
-
-func _pattern(id: String) -> int:
-	if ctx.build != null and ctx.build.has_method("pattern_level"):
-		return int(ctx.build.pattern_level(id))
-	return ctx.run.parts.count(id) if ctx.run != null else 0

@@ -75,13 +75,25 @@ func _init() -> void:
 	rescue_sites = []
 
 
-func _islands() -> Dictionary:
+func islands() -> Dictionary:
 	return CROWN_ISLANDS
 
 
-func _bridges() -> Array:
+func bridges() -> Array:
 	return CROWN_BRIDGES
 
 
-func _posts() -> Array:
+func posts() -> Array:
 	return CROWN_POSTS
+
+
+func _islands() -> Dictionary:
+	return islands()
+
+
+func _bridges() -> Array:
+	return bridges()
+
+
+func _posts() -> Array:
+	return posts()

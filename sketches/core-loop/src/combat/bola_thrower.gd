@@ -33,22 +33,18 @@ const SPIN := 0.25
 const WIND_SPIN := 0.35
 const SEAT_AXIS := Vector3(0.6, 0.53, 0.6)
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
 	var parts := _parts()
 	var body := MeshInstance3D.new()
 	body.name = "BolaThrowerBody"
-	body.mesh = parts["body"]
+	body.mesh = parts["meshes"]["BolaThrowerBody"]
 	body.set_surface_override_material(parts["flash"], _material)
 	_visual_parent().add_child(body)
 	_bola = MeshInstance3D.new()
 	_bola.name = "BolaLoop"
-	_bola.mesh = parts["loop"]
+	_bola.mesh = parts["meshes"]["BolaLoop"]
 	_bola.position = Vector3(0.0, CREW_HALF + 1.1, 0.0)
 	_bola.basis = _seat()
 	_visual_parent().add_child(_bola)
@@ -59,30 +55,9 @@ static func _seat() -> Basis:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_bola_thrower.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	var hazard := Palette.solid(Palette.HAZARD, 0.6)
-	var flash := 0
-	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("bola_thrower: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				flash = i
-			mesh.surface_set_material(i, hazard if slot == "class_accent" else (painted if slot == "paint" else charcoal))
-		meshes[node.name] = mesh
-	_shared = {"body": meshes["BolaThrowerBody"], "loop": meshes["BolaLoop"], "flash": flash}
-	scene.free()
-	return _shared
+	return EnemyModelKit.slot_meshes("res://assets/models/world_one/enemy_bola_thrower.glb", "bola_thrower", {
+		"accent": Palette.solid(Palette.HAZARD, 0.6),
+	})
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

@@ -74,39 +74,37 @@ const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
 	var parts := _parts()
+	var meshes: Dictionary = parts["meshes"]
+	var paints: Dictionary = parts["paint_indices"]
+	var positions: Dictionary = parts["positions"]
 	var dress := Node3D.new()
 	dress.name = "MagTrapperBody"
 	_visual_parent().add_child(dress)
 	_body = MeshInstance3D.new()
 	_body.name = "Cart"
-	_body.mesh = parts["body"]
+	_body.mesh = meshes["MagTrapperBody"]
 	_body.set_surface_override_material(parts["flash"], _material)
 	dress.add_child(_body)
 	_stack = Node3D.new()
 	_stack.name = "MagStack"
-	_stack.position = parts["pivot"]
+	_stack.position = positions["MagStack"]
 	dress.add_child(_stack)
 	var discs := MeshInstance3D.new()
 	discs.name = "MagDiscs"
-	discs.mesh = parts["discs"]
-	_disc_material = Palette.solid(Color.WHITE)
-	_disc_material.vertex_color_use_as_albedo = true
-	discs.set_surface_override_material(parts["disc_paint"], _disc_material)
+	discs.mesh = meshes["MagDiscs"]
+	_disc_material = EnemyModelKit.painted_material()
+	discs.set_surface_override_material(int(paints.get("MagDiscs", 0)), _disc_material)
 	_stack.add_child(discs)
 	_top_disc = MeshInstance3D.new()
 	_top_disc.name = "MagTopDisc"
-	_top_disc.mesh = parts["top"]
-	_top_rest = parts["top_position"]
+	_top_disc.mesh = meshes["MagTopDisc"]
+	_top_rest = positions["MagTopDisc"]
 	_top_disc.position = _top_rest
-	_top_disc.set_surface_override_material(parts["top_paint"], _disc_material)
+	_top_disc.set_surface_override_material(int(paints.get("MagTopDisc", 0)), _disc_material)
 	_stack.add_child(_top_disc)
 	var mast := CylinderMesh.new()
 	mast.top_radius = LINK_RADIUS
@@ -122,39 +120,11 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_mag_trapper.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	var core := Palette.solid(Palette.HAZARD, CORE_EMISSION)
-	var flash := 0
-	var disc_paint := 0
-	var top_paint := 0
-	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("mag_trapper: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
-				flash = i
-			elif slot == "paint" and node.name == "MagDiscs":
-				disc_paint = i
-			elif slot == "paint" and node.name == "MagTopDisc":
-				top_paint = i
-			mesh.surface_set_material(i, core if slot == "class_accent" else (painted if slot == "paint" else charcoal))
-		meshes[node.name] = mesh
-	_shared = {"body": meshes["MagTrapperBody"], "discs": meshes["MagDiscs"], "flash": flash, "disc_paint": disc_paint,
-		"top": meshes["MagTopDisc"], "top_paint": top_paint,
-		"top_position": (scene.find_child("MagTopDisc", true, false) as Node3D).position,
-		"pivot": (scene.find_child("MagStack", true, false) as Node3D).position}
-	scene.free()
-	return _shared
+	return EnemyModelKit.slot_meshes("res://assets/models/world_one/enemy_mag_trapper.glb", "mag_trapper", {
+		"accent": Palette.solid(Palette.HAZARD, CORE_EMISSION),
+		"track_paint": ["MagDiscs", "MagTopDisc"],
+		"positions": ["MagTopDisc", "MagStack"],
+	})
 
 
 func _update_flash(delta: float) -> void:

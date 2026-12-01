@@ -399,6 +399,10 @@ func _settle() -> void:
 			net["mesh"].global_position = net["origin"]
 
 
+func tear_net(net: Dictionary) -> void:
+	_tear(net)
+
+
 func _tear(net: Dictionary) -> void:
 	net["live"] = false
 	torn += 1

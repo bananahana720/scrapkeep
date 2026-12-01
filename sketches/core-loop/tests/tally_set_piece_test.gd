@@ -420,8 +420,8 @@ func _variant_cases() -> void:
 	_enemy("chaser", -6.0)
 	var knot: Array = [_enemy("chaser", 10.0, 0.0), _enemy("chaser", 11.0, 1.0), _enemy("chaser", 10.5, -1.0), _enemy("chaser", 11.5, 0.0)]
 	made = _tech("plate_flywheel", ball)
-	_t.check("Flywheel Throw throws its plate at the densest knot", _combat._fly_plates.size() == 1
-		and _flat(_combat._fly_plates[0]["at"]).distance_to(_flat(knot[0].global_position)) < 2.0, str(_combat._fly_plates))
+	_t.check("Flywheel Throw throws its plate at the densest knot", _combat.tally.fly_plates().size() == 1
+		and _flat(_combat.tally.fly_plates()[0]["at"]).distance_to(_flat(knot[0].global_position)) < 2.0, str(_combat.tally.fly_plates()))
 	_t.eq("a knot plate clips three", made, Weapons.FLY_KNOT_CLIPS)
 	_ult._ult_rows["plate_flywheel"]["peak"].call(ball)
 	_t.near("Flywheel peak plate pull ring equals its landing radius including bonus", float(_combat.plate["radius"]), _ult.landing_radius() + Weapons.FLY_LANDING_BONUS)
@@ -599,11 +599,11 @@ func _grants() -> void:
 		_combat._cast_line("link_clips", 1.0)
 		if i == 8:
 			await physics_frame
-			_combat._step_tally_cards()
+			_combat.tally.step_cards()
 			_t.check("nine clip casts do not grant the tape", not store.earned("ach_tally_punch_tape"))
 	_player.kit.drop_line("reset")
 	await physics_frame
-	_combat._step_tally_cards()
+	_combat.tally.step_cards()
 	_t.eq("ten ledger clips in a stage fire the tape discovery", found.count("tally_punch_tape"), 1)
 	# One landing settling five clips does not balance the books; six does.
 	for settles in [5, 6, 6, 6]:
@@ -616,25 +616,25 @@ func _grants() -> void:
 		_land("plate_return", ball)
 		if settles == 5:
 			await physics_frame
-			_combat._step_tally_cards()
+			_combat.tally.step_cards()
 			_t.check("five settles do not balance the books", not found.has("tally_books_balanced"))
 		for enemy in clips:
 			enemy.remove_from_group("enemy")
 			enemy.queue_free()
 		await physics_frame
-		_combat._step_tally_cards()
+		_combat.tally.step_cards()
 	for i in 3:
 		await physics_frame
-		_combat._step_tally_cards()
+		_combat.tally.step_cards()
 	_t.eq("six settles in one landing balance the books, once", found.count("tally_books_balanced"), 1)
 	_t.eq("twenty settles in a run fire the eyeshade, once", found.count("tally_eyeshade"), 1)
 	# A real three-clip ledger clip opens the skim card.
 	var row: Array = [_enemy("chaser", 4.0), _enemy("chaser", 5.0, 1.0), _enemy("chaser", 6.0)]
-	_combat._link_from(row[0])
+	_combat.tally.link_from(row[0])
 	await physics_frame
-	_combat._step_tally_cards()
+	_combat.tally.step_cards()
 	await physics_frame
-	_combat._step_tally_cards()
+	_combat.tally.step_cards()
 	_t.eq("Skim opens once on a three-clip cast", found.count("tally_skim"), 1)
 	var pilot_frames: Array = frames.filter(func(r): return String(r[0]).begins_with("tally_")).map(func(r): return r[1])
 	var unique := {}

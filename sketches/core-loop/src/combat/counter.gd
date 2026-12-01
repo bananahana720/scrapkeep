@@ -6,6 +6,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 enum Phase { ROAM, WARN, LIVE }
 

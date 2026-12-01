@@ -10,8 +10,6 @@ const POST_HEIGHT := 1.2
 const HP := 60.0
 
 var winched := 0
-static var _warned_asset := false
-static var _shared: Dictionary = {}
 var _windup_rig: Skeleton3D
 var _reel: MeshInstance3D
 
@@ -57,52 +55,10 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_three/enemy_anchor_crew.glb"
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	if rig == null:
-		scene.free()
-		return _shared
-	var reel := scene.find_child("DeckReel", true, false) as MeshInstance3D
-	if reel == null or reel.mesh == null:
-		scene.free()
-		if not _warned_asset:
-			_warned_asset = true
-			push_warning("anchor_crew: DeckReel missing; keeping greybox crew")
-		return _shared
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	var meshes := []
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var mesh: Mesh = mi.mesh.duplicate()
-		var flash := -1
-		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("anchor_crew: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
-				flash = i
-			mesh.surface_set_material(i, painted)
-		meshes.append({"name": mi.name, "mesh": mesh, "xform": mi.transform,
-			"flash": flash, "skin": mi.skin})
-	for child in rig.get_children():
-		child.free()
-	rig.get_parent().remove_child(rig)
-	var packed_rig := PackedScene.new()
-	packed_rig.pack(rig)
-	rig.free()
-	_shared = {"rig": packed_rig, "meshes": meshes}
-	scene.free()
-	return _shared
+	return EnemyModelKit.rigged_parts("res://assets/models/world_three/enemy_anchor_crew.glb", "anchor_crew", {
+		"require_mesh": "DeckReel",
+		"missing_mesh_warn": "anchor_crew: DeckReel missing; keeping greybox crew",
+	})
 
 
 func _pose() -> void:

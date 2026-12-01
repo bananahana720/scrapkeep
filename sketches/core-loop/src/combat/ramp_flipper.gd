@@ -38,8 +38,6 @@ var _ratchet_sparked := false
 var _turbo_used := false
 var _jump_bus: Node
 
-static var _shared: Dictionary = {}
-
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -82,42 +80,15 @@ func _build_tool() -> void:
 	_visual_parent().add_child(_plate)
 
 
-static var _warned_asset := false
-
-
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	if not ResourceLoader.exists("res://assets/models/world_one/enemy_ramp_flipper.glb"):
-		return {}
-	var packed := load("res://assets/models/world_one/enemy_ramp_flipper.glb") as PackedScene
-	if packed == null:
-		return {}
-	var scene := packed.instantiate()
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	var body: Mesh = (scene.find_child("RampBody", true, false) as MeshInstance3D).mesh.duplicate()
-	var plate: Mesh = (scene.find_child("RampPlate", true, false) as MeshInstance3D).mesh.duplicate()
-	var flash := -1
-	for i in body.get_surface_count():
-		var surface_material := body.surface_get_material(i)
-		if surface_material == null and not _warned_asset:
-			_warned_asset = true
-			push_warning("ramp_flipper: surface has no material; using default finish")
-		if surface_material != null and surface_material.resource_name == "fleet_paint":
-			flash = i
-		body.surface_set_material(i, painted)
-	for i in plate.get_surface_count():
-		plate.surface_set_material(i, painted)
-	if flash < 0:
-		scene.free()
-		if not _warned_asset:
-			_warned_asset = true
-			push_warning("ramp_flipper: fleet_paint missing; keeping greybox crew and plate")
-		return {}
-	_shared = {"body": body, "plate": plate, "flash": flash}
-	scene.free()
-	return _shared
+	return EnemyModelKit.named_parts("res://assets/models/world_one/enemy_ramp_flipper.glb", "ramp_flipper", {
+		"variants": false,
+		"body": "RampBody",
+		"extras": {"plate": "RampPlate"},
+		"default_flash": -1,
+		"require_flash": true,
+		"missing_flash_warn": "ramp_flipper: fleet_paint missing; keeping greybox crew and plate",
+	})
 
 
 func _approaching_fast(to_ball: Vector3) -> bool:
