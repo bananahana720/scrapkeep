@@ -72,7 +72,7 @@ Under ruling `ep`, Worlds 1–3 are unparked flat on `main` (`Open stage: main`,
 | Tier | When it runs | Required checks |
 | --- | --- | --- |
 | **Per-PR / per-unit** | Every code or doc unit before integration (`AGENTS.md` Rule 4) | Focused unit/integration tests + `npm run sketch:fast -- --base main` (or `npm run check:docs` + `npm run check:project` + `npm run check:scope -- <base> HEAD --no-build` for docs-only) + 1 independent review on Gemini 4 Neon at high effort. |
-| **Full sweep / promotion gate** | Before major baseline promotions or multi-unit batches | Full Godot headless suite (`npm run sketch:verify`), `npm test`, `npm run check:docs`, `npm run check:project`, `npm run check:skills`, `npm run check:agents`, and `node scripts/gate/known-failing.mjs --promotion` (`GATE.md`). |
+| **Full sweep / promotion gate** | Before major baseline promotions or multi-unit batches | Full Godot headless suite (`npm run sketch:smoke` / `npm run sketch:gate`), `npm test`, `npm run check:docs`, `npm run check:project`, `npm run check:skills`, `npm run check:agents`, and `node scripts/known-failing.mjs --promotion` (`GATE.md`). |
 | **Release / sitting gate** | Once before cutting a build for Andrew's sitting (`ruling cy, ef`) | Full release gate (`scripts/gate/tally.mjs`), `npm run sketch:world1-bands -- --sitting --head <sha>` (`READY`), RTX 4080 frame capture, packed Linux export (`core-loop.x86_64`), and `scrapkeep-verify-build`. |
 
 Rerun any red check alone once before calling it red ([GATE.md](project-guide/handoff/GATE.md)). All Godot runs on the Mac Studio and Linux PC (`ahana`) must use an isolated scratch user-data directory ([DEVICES.md](project-guide/handoff/DEVICES.md)) and never touch Andrew's live saves.

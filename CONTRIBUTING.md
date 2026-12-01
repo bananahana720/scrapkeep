@@ -13,7 +13,7 @@ Command reference, editing conventions, and verification gates for Scrapkeep. Re
 ## Editing conventions
 
 - **Deep modules, simple interfaces (`AGENTS.md` Rule 7):** Put new state and behavior inside the owning module behind a narrow call; never reach into private `_` members across modules. See [DEEP-SWEEP.md](project-guide/handoff/DEEP-SWEEP.md) and [ARCHITECTURE-MAP.md](docs/architecture/ARCHITECTURE-MAP.md).
-- **Comments:** Explain non-obvious invariants in a comment; do not narrate routine code.
+- **Comments (`/no-comments`, `ruling ep`):** Encode invariants into static types, `assert(...)`, unit tests, or `npm run sketch:lint` rules rather than prose; comments survive only for unchangeable external Godot, OS, driver, or hardware quirks and machine-parsed headers such as `# lint:` or test block markers.
 - **Player-facing copy & UI (`AGENTS.md` Rule 8):** Check [LEGIBILITY.md](sketches/core-loop/design-v3/LEGIBILITY.md) section 13 before adding or changing any player-visible text or screen.
 - **Godot core-loop (`sketches/core-loop/`):**
   - Keep `PlayerBall` node at origin (`shown_position()` for presentation/UI; `reset_to()` for placement).
@@ -31,7 +31,7 @@ Run commands in the foreground to completion. Choose the smallest gate that qual
 | --- | --- | --- |
 | `npm run sketch:fast -- --base main` | Diff-scoped Godot tests, `sketch:lint`, `sketch:placeholders`, `check:docs`, `check:skills`, `check:agents` | Every Godot or core-loop PR (`AGENTS.md` Rule 4) |
 | `npm run sketch:lint` | GDScript static lint, word budget, ownership & style rules | Any edit under `sketches/core-loop/` |
-| `npm run sketch:verify` | Full headless Godot test suite (warm-batched) | Promotion gates, broad core-loop refactors |
+| `npm run sketch:smoke` / `npm run sketch:gate` | Full headless Godot test suite (warm-batched) and promotion gate | Promotion gates, broad core-loop refactors |
 | `npm run sketch:world1-bands -- --sitting --head <sha>` | World 1 sitting gate bands and promise rows | Difficulty/economy tuning and sitting release cuts |
 | `npm run check:docs` | Markdown links, anchors, `DECISIONS.md` ruling uniqueness, `KNOWN-FAILING.tsv` & `STATE.md` contracts | Any `.md` or `.tsv` edit |
 | `npm run check:project` | Root & `docs/` structure and link integrity | Any root or `docs/` edit |
