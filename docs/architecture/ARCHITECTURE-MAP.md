@@ -5,7 +5,7 @@ Canonical current-state topology, module ownership, dependency boundaries, forma
 ## Scope and Authority
 
 - **Project instructions & operating rules**: [AGENTS.md](../../AGENTS.md), [GEMINI.md](../../GEMINI.md), [CONTRIBUTING.md](../../CONTRIBUTING.md), [ORCHESTRATOR.md](../../ORCHESTRATOR.md), [STATE.md](../../project-guide/handoff/STATE.md), and [DECISIONS.md](../../project-guide/handoff/DECISIONS.md).
-- **Engineering ADR baseline**: [adr/README.md](../../adr/README.md) (`TADR-001` through `TADR-011`; implementation alignment and open drift items tracked below and in [PENDING-DECISIONS.md](./PENDING-DECISIONS.md)).
+- **Engineering ADR baseline**: [adr/README.md](../../adr/README.md) (`TADR-001` through [TADR-012](../../adr/TADR-012-enforced-architecture-and-toolchain.md); implementation alignment and open drift items tracked below and in [PENDING-DECISIONS.md](./PENDING-DECISIONS.md)).
 - **Continuous entropy-reduction suite**:
   - [OPTIMIZATION-POOL.md](./OPTIMIZATION-POOL.md) — ranked, closed-loop refactoring backlog verified against the Deletion Test.
   - [PROGRESS.md](./PROGRESS.md) — quantitative baseline (`aa5c74047`), serial integration ledger, and live entropy deltas.
@@ -70,21 +70,21 @@ Static scan across all `755` Godot files (`preload`, `load`, `ResourceLoader.loa
 
 <a id="compile-time-sccs"></a>
 
-### Baseline Compile-Time Circular Dependency Cycles (`6` SCCs)
+### Baseline Compile-Time Circular Dependency Cycles (`6` SCCs — All `6/6` Eliminated; `L11a = 0`)
 
-1. **`SCC-1` (`combat <-> presentation`, 7 files)**: `combat/roster.gd` -> `{roster_dig,roster_highdraft,roster_specials,threat_grammar}.gd` -> `presentation/enemy_motion.gd` -> `presentation/bake_look.gd` -> `combat/threat_grammar.gd` & `combat/roster.gd`.
-2. **`SCC-2` (`core <-> combat`, 2 files)**: `core/challenge_dials.gd:19` (`preload("res://src/combat/pack_pressure.gd")`) <-> `combat/pack_pressure.gd` (`class_name ChallengeDials`). *(Targeted in Batch [CS-1](./OPTIMIZATION-POOL.md#cs-1).)*
-3. **`SCC-3` (`boss <-> presentation`, 2 files)**: `boss/arena.gd:5` <-> `presentation/arena_bowl_dress.gd:5`.
-4. **`SCC-4` (`build <-> world`, 3 files)**: `build/consumables.gd:5` -> `world/interact.gd:24` -> `world/cracked_cache.gd:11` -> `build/consumables.gd`. *(Targeted in Batch [SW-1](./OPTIMIZATION-POOL.md#sw-1).)*
-5. **`SCC-5` (`movement <-> combat`, 5-6 files — causes threaded `ResourceLoader` deadlock worked around in `boot.gd:9` and `game.gd:408`)**: `movement/player_ball.gd:24-25` -> `combat/{combat,weapons}.gd` -> `combat/rivet_kit.gd:7` -> `movement/player_ball.gd`. *(Targeted in Batch [CS-2](./OPTIMIZATION-POOL.md#cs-2).)*
-6. **`SCC-6` (intra-`ui`, 2 files)**: `ui/controls_diagram.gd:8` <-> `ui/field_notes.gd:10`. *(Targeted in Batch [UP-1](./OPTIMIZATION-POOL.md#up-1).)*
-- **Deferred `load()` two-file pairs (`4`)**: `presentation/crew_lamp.gd <-> crew_lamp_field.gd`, `presentation/codex_banner.gd <-> codex_style.gd` *(both targeted in [UP-1](./OPTIMIZATION-POOL.md#up-1))*, `world/camp_sandbox.gd <-> ui/camp_enemy_picker.gd`, and `world/bowl_approach.gd <-> world/survey_posts.gd`.
+1. **`SCC-1` (`combat <-> presentation`, 7 files)**: `combat/roster.gd` -> `{roster_dig,roster_highdraft,roster_specials,threat_grammar}.gd` -> `presentation/enemy_motion.gd` -> `presentation/bake_look.gd` -> `combat/threat_grammar.gd` & `combat/roster.gd`. *(Eliminated in `UP-3` `20c4cc656`.)*
+2. **`SCC-2` (`core <-> combat`, 2 files)**: `core/challenge_dials.gd:19` (`preload("res://src/combat/pack_pressure.gd")`) <-> `combat/pack_pressure.gd` (`class_name ChallengeDials`). *(Eliminated in `CS-1` `ed03d8bef`.)*
+3. **`SCC-3` (`boss <-> presentation`, 2 files)**: `boss/arena.gd:5` <-> `presentation/arena_bowl_dress.gd:5`. *(Eliminated in `UP-3` `20c4cc656`.)*
+4. **`SCC-4` (`build <-> world`, 3 files)**: `build/consumables.gd:5` -> `world/interact.gd:24` -> `world/cracked_cache.gd:11` -> `build/consumables.gd`. *(Eliminated in `SW-1` `ee25d0410`..`823d2b56a`.)*
+5. **`SCC-5` (`movement <-> combat`, 5-6 files — threaded `ResourceLoader` deadlock)**: `movement/player_ball.gd:24-25` -> `combat/{combat,weapons}.gd` -> `combat/rivet_kit.gd:7` -> `movement/player_ball.gd`. *(Eliminated in `CS-2` `4f981cc22`.)*
+6. **`SCC-6` (intra-`ui`, 2 files)**: `ui/controls_diagram.gd:8` <-> `ui/field_notes.gd:10`. *(Eliminated in `UP-1` `a5624f827`.)*
+- **Deferred `load()` two-file pairs (`4` -> `2`)**: `presentation/crew_lamp.gd <-> crew_lamp_field.gd` and `presentation/codex_banner.gd <-> codex_style.gd` *(eliminated in `UP-1` `a5624f827`)*; remaining `2`: `world/camp_sandbox.gd <-> ui/camp_enemy_picker.gd` and `world/bowl_approach.gd <-> world/survey_posts.gd`.
 
 <a id="target-layer-dag"></a>
 
 ### Enforced Target 7-Tier Acyclic Layer DAG
 
-Enforced monotonically via [scripts/sketch-lint.mjs](../../scripts/sketch-lint.mjs) (`L7`, `L8`–`L10`, and upcoming `L11a` cycle ratchet, `L11b` upward-edge ratchet, and `L12` private `_` reach-in ratchet; see [NG-3](./OPTIMIZATION-POOL.md#ng-3)):
+Enforced monotonically via [scripts/sketch-lint.mjs](../../scripts/sketch-lint.mjs) and [scripts/sketch-lint-arch.mjs](../../scripts/sketch-lint-arch.mjs) (`L7`, `L8`–`L10`, `L11a` compile-time cycle ratchet, `L11b` upward-edge ratchet + unconditional `res://tests/*.gd` ban, and `L12` cross-file private `_` reach-in ratchet; codified in [TADR-012](../../adr/TADR-012-enforced-architecture-and-toolchain.md)):
 
 ```mermaid
 flowchart TD
@@ -103,8 +103,8 @@ flowchart TD
   build --> core
 ```
 
-- **Baseline upward-edge debt (`aa5c74047`)**: `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites, ratcheted downward per file.
-- **Baseline cross-file private `_` reach-in debt (`aa5c74047`)**: `908` genuine non-virtual sites (`501` in `src/` [`375` intra-module + `126` cross-module] + `407` in `tools/`), led by `combat` (`429`), `world` (`129`), `presentation` (`122`), `tools` (`57`), `multi_owner` (`50`), and `core` (`43`).
+- **Enforced upward-edge ratchet (`L11b`)**: reduced from `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites (`aa5c74047`) to **`291`** upward sites + **`0`** unconditional `res://tests/*.gd` imports (`3e8b944fb`).
+- **Enforced cross-file private `_` reach-in ratchet (`L12`)**: reduced from `908` genuine non-virtual sites (`aa5c74047`) to **`468`** (`-440` / `-48.5%`, `3e8b944fb`).
 
 ---
 
@@ -132,18 +132,18 @@ Current implementation alignment against [adr/README.md](../../adr/README.md) (`
 
 Every refactoring batch MUST preserve RNG draw order, physics tick order, signal emission order, posture/band timings (`rulings ct, cu, cv`), `/no-comments` lexical rules, and two mechanical pin sets:
 
-1. **11 TLA+ Formal Models** ([SKILL.md](../../.agents/skills/scrapkeep-verify-formal/SKILL.md) + [model-receipts.mjs](../../scripts/gate/model-receipts.mjs)) covering **38 unique `sketches/core-loop/src/` `.gd` files**:
-   - `run-always-ends` (`RunFlow.tla`, sync `82426fbab`): `build/build.gd`, `core/flow.gd`, `core/run_state.gd`, `game.gd`, `presentation/launch_take.gd`, `ui/pause_menu.gd`, `ui/screens.gd`
-   - `rewards-banked-once` (`Rewards.tla`, sync `465769205`): `core/{flow,profile,progress,run_state,run_store,safe_store}.gd`, `game.gd`
+1. **11 TLA+ Formal Models** ([SKILL.md](../../.agents/skills/scrapkeep-verify-formal/SKILL.md) + [model-receipts.mjs](../../scripts/gate/model-receipts.mjs)) covering **38 unique `sketches/core-loop/src/` `.gd` files** (`11/11` `drifted: NONE`):
+   - `run-always-ends` (`RunFlow.tla`, sync `3e8b944fb`): `build/build.gd`, `core/flow.gd`, `core/run_state.gd`, `game.gd`, `presentation/launch_take.gd`, `ui/pause_menu.gd`, `ui/screens.gd`
+   - `rewards-banked-once` (`Rewards.tla`, sync `3e8b944fb`): `core/{flow,profile,progress,run_state,run_store,safe_store}.gd`, `game.gd`
    - `hazards-hit-everyone` (`HazardCycle.tla`, sync `465769205`): `combat/silt_boil.gd`, `world/events/{hazard_hits,natural,storm_seek}.gd`
-   - `flood-never-held` (`ParkFlood.tla`, sync `465769205`): `world/event_director.gd`
-   - `destructibles-safe` (`Destructibles.tla`, sync `82426fbab`): `build/{build,scrap_field}.gd`, `core/{context,flow,run_state}.gd`, `game.gd`, `movement/{augments,player_ball}.gd`, `world/{contraptions,destructibles,world}.gd`
-   - `yard-lock-safe` (`YardLock.tla`, sync `82426fbab`): `build/parts.gd`, `combat/{combat,weapons}.gd`, `core/{beacon,flow}.gd`, `game.gd`, `movement/{player_ball,rigid_ball}.gd`, `world/{lock_rows,overtime,stage_locks,world}.gd`
-   - `earned-save-safe` (`EarnedSave.tla`, sync `465769205`): `boot/boot.gd`, `core/{flow,run_state,run_store,safe_store}.gd`, `game.gd`, `ui/pause_menu.gd`
-   - `deferred-effects-safe` (`DeferredEffects.tla`, sync `d30d3dcc1`): `build/shot_bits.gd`, `combat/{bolts,combat,damage_door,effects}.gd`, `core/flow.gd`
+   - `flood-never-held` (`ParkFlood.tla`, sync `3e8b944fb`): `world/event_director.gd`
+   - `destructibles-safe` (`Destructibles.tla`, sync `3e8b944fb`): `build/{build,scrap_field}.gd`, `core/{context,flow,run_state}.gd`, `game.gd`, `movement/{augments,player_ball}.gd`, `world/{contraptions,destructibles,world}.gd`
+   - `yard-lock-safe` (`YardLock.tla`, sync `3e8b944fb`): `build/parts.gd`, `combat/{combat,weapons}.gd`, `core/{beacon,flow}.gd`, `game.gd`, `movement/{player_ball,rigid_ball}.gd`, `world/{lock_rows,overtime,stage_locks,world}.gd`
+   - `earned-save-safe` (`EarnedSave.tla`, sync `3e8b944fb`): `boot/boot.gd`, `core/{flow,run_state,run_store,safe_store}.gd`, `game.gd`, `ui/pause_menu.gd`
+   - `deferred-effects-safe` (`DeferredEffects.tla`, sync `3e8b944fb`): `build/shot_bits.gd`, `combat/{bolts,combat,damage_door,effects}.gd`, `core/flow.gd`
    - `brindle-presses` (`BrindleReel.tla`, sync `465769205`): `boss/{boss,boss_rules}.gd`
-   - `sound-arbiter-safe` (`SoundArbiter.tla`, sync `465769205`): `presentation/{ace_sequencer,audio,deck_moves,melody_lease,music_arbiter}.gd`
-   - `weapon-cadence-safe` (`WeaponCadence.tla`, sync `d30d3dcc1`): `combat/{combat,weapon_driver}.gd`
+   - `sound-arbiter-safe` (`SoundArbiter.tla`, sync `3e8b944fb`): `presentation/{ace_sequencer,audio,deck_moves,melody_lease,music_arbiter}.gd`
+   - `weapon-cadence-safe` (`WeaponCadence.tla`, sync `7a4638c95`): `combat/{combat,weapon_driver}.gd`
    - *Rule*: Any diff touching any of these 38 files triggers drift failure in `model-receipts.mjs` unless modeled transitions/guards are verified unchanged and the matching `.agents/skills/scrapkeep-verify-formal/references/*coverage.md` sync commit + line citations are updated on integration.
 2. **Byte/Content SHA & Lint Baseline Pins**:
    - [scripts/gate/display-run.mjs](../../scripts/gate/display-run.mjs) (`watchedTools`) SHA-256 pins `tools/{water_flow_stills,offscreen_window,offscreen_probe,dam_look_capture}.gd`.

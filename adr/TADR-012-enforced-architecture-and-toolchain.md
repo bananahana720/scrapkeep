@@ -42,13 +42,13 @@ Owned by `scripts/lib/` and enforced by `scripts/check-node-arch.mjs` (`npm run 
   - `scripts/lib/cli.mjs` — CLI argument parsing and formatting
   - `scripts/lib/git.mjs` — git worktree, rev-parse, and diff helpers
   - `scripts/lib/godot-runtime.mjs` — canonical `GODOT_BIN` resolution and macOS + Linux scratch `HOME`/`XDG_DATA_HOME` isolation (never touching Andrew's live user-data saves)
-  - `scripts/lib/fs-walk.mjs` — repository filesystem traversal and ignore handling
-  - `scripts/lib/markdown.mjs` — Markdown heading, slug, link, and table parsing
+  - `scripts/lib/fs-walk.mjs` — repository filesystem traversal, TSV parsing, and ignore handling
+  - `scripts/lib/markdown.mjs` — Markdown fence stripping, heading/slug/anchor collection, link extraction, and YAML frontmatter parsing
   - `scripts/lib/env-registry.mjs` — canonical registry of supported environment variables
 - **Enforced rules (`N1`–`N5`):**
   - **`N1` (zero orphaned tests):** Every `*.test.{js,mjs}` file under `scripts/`, `tests/`, or `project-guide/` must be registered in the test runner (`package.json` / `scripts/ci/node-tests.mjs`).
   - **`N2` (canonical Godot runtime & save isolation):** Scripts invoking Godot must resolve `GODOT_BIN` and isolated `HOME`/`XDG_DATA_HOME` through `scripts/lib/godot-runtime.mjs`.
-  - **`N3` (JS/MJS `/no-comments`):** Enforce the repo-wide `/no-comments` standard on Node scripts (allowing only shebangs, license/tool pragmas, and external quirk annotations).
+  - **`N3` (JS/MJS `/no-comments`):** Enforce the repo-wide `/no-comments` standard on Node scripts (allowing only shebangs and explicit `// lint:`, `// oxlint-disable*`, and `// quirk:` annotations).
   - **`N4` (preserved web-proof isolation):** Keep the preserved browser proofs (`/` and `/orchard.html`) isolated from `sketches/core-loop` and enforce the Iron Orchard DAG (`simulation -> models -> scene -> main`).
   - **`N5` (`.env.example` / `env-registry.mjs` parity):** Every documented environment variable in `.env.example` and `scripts/lib/env-registry.mjs` stays in strict sync.
 
