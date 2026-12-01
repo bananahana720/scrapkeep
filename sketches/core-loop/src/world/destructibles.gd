@@ -4,6 +4,7 @@ const Interact := preload("res://src/world/interact.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 
 
 signal piece_shattered(bounds: AABB)
@@ -558,7 +559,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			_sfx.call(Kit.sfx_id(p.tier), at)
 		if _weight.is_valid():
 			_weight.call(p.tier, at)
-	_shrapnel(p, at, dir, speed, radial, high_energy)
+	_shrapnel(p, at, dir, speed, radial, high_energy, source)
 	_pay(p)
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
@@ -579,7 +580,7 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 		_cue.call(at)
 
 
-func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, high_energy: bool = false) -> void:
+func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, high_energy: bool = false, source: String = "") -> void:
 	var reach := HEAVY_SHRAPNEL_M if high_energy else SHRAPNEL_M
 	var found: Array = []
 	for enemy in _enemy_list():
@@ -599,6 +600,11 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		var enemy: Object = found[i][2]
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
+		var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
+		var bait_cause: String = String(enemy.player_bait_cause()) if was_baited and enemy.has_method("player_bait_cause") else ""
+		var enemy_pos: Vector3 = enemy.global_position
+		var enemy_kind: String = String(enemy.get("kind")) if enemy.get("kind") != null else ""
+		var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
 		var away: Vector3 = found[i][3]
 		var flat_push := away.normalized() if away.length() > 0.01 else dir
 		if high_energy and not radial and dir.length_squared() > 0.0001:
@@ -608,6 +614,12 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 			enemy.knock(push, force)
 		if _combat != null and _combat.has_method("strike"):
 			_combat.strike(enemy, "debris", force, "", "debris:" + p.id)
+		var died_now: bool = not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead()))
+		if died_now:
+			if was_baited:
+				HazardHits.record_baited_kill(enemy_kind, enemy_pos, "debris:" + p.id, bait_cause, enemy_scrap)
+		elif source != "brute_charge" and is_instance_valid(enemy) and enemy.has_method("note_player_bait"):
+			enemy.note_player_bait("debris")
 		_shrapnel_hits += 1
 
 

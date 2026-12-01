@@ -25,6 +25,7 @@ const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
+const PLAYER_BAIT_WINDOW := 4.0
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -107,6 +108,10 @@ var _cracks: Array = []
 var _rim_clock := 0.0
 var _glance_left := 0.0
 var _atk := {}
+var _bait_clock := 0.0
+var _player_bait_at := -INF
+var _player_bait_cause := ""
+var _elite_cue: Node3D = null
 
 
 var reactions_enabled := true
@@ -207,6 +212,7 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 func _on_reaction_hit(enemy: Node3D, hit: String, _force: float) -> void:
 	if enemy != self:
 		return
+	note_player_bait(hit)
 	if _reaction_handed:
 		_reaction_handed = false
 		return
@@ -222,6 +228,8 @@ func _reaction_ball() -> Vector3:
 func _on_reaction_line(state: String, held: Node3D, _at: Vector3, _cause: String) -> void:
 	if state.begins_with("chain_"):
 		return
+	if held == self and state in ["latched_body", "smash_committed", "fling", "tether_fling"]:
+		note_player_bait(state)
 	if not reactions_enabled or _dead or not _ordinary_reaction():
 		return
 	if state == "latched_body":
@@ -463,8 +471,90 @@ func contact_part(_ball: Vector3, _kind: String) -> String:
 	return ""
 
 
-func on_struck(_kind: String, _part: String, _result: Dictionary) -> void:
-	pass
+func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
+	note_player_bait(hit_kind)
+
+
+func note_player_bait(cause_tag := "hit") -> void:
+	_player_bait_at = _bait_clock
+	_player_bait_cause = cause_tag
+
+
+func is_player_baited(window := PLAYER_BAIT_WINDOW) -> bool:
+	return _player_bait_at >= 0.0 and (_bait_clock - _player_bait_at) <= window
+
+
+func player_bait_cause() -> String:
+	return _player_bait_cause if is_player_baited() else ""
+
+
+func player_bait_age() -> float:
+	return _bait_clock - _player_bait_at if _player_bait_at >= 0.0 else INF
+
+
+func clear_player_bait() -> void:
+	_player_bait_at = -INF
+	_player_bait_cause = ""
+
+
+func advance_bait_clock(delta: float) -> void:
+	_bait_clock += maxf(0.0, delta)
+
+
+func apply_elite_cue(affix_id: String, cue_color: Color) -> void:
+	if is_instance_valid(_elite_cue):
+		_elite_cue.queue_free()
+	_elite_cue = null
+	if affix_id == "":
+		return
+	var cue := Node3D.new()
+	cue.name = "EliteAffixCue"
+	cue.set_meta("affix_cue_id", affix_id)
+	var mat := Palette.solid(cue_color, 1.6)
+	var top_y := half_height + 0.55
+	match affix_id:
+		"arc_fence":
+			for side in [-0.55, 0.55]:
+				var pylon := MeshInstance3D.new()
+				var cyl := CylinderMesh.new()
+				cyl.top_radius = 0.09
+				cyl.bottom_radius = 0.14
+				cyl.height = 0.9
+				pylon.mesh = cyl
+				pylon.material_override = mat
+				pylon.position = Vector3(side, top_y, 0.0)
+				cue.add_child(pylon)
+			var bar := MeshInstance3D.new()
+			var bar_mesh := BoxMesh.new()
+			bar_mesh.size = Vector3(1.15, 0.12, 0.12)
+			bar.mesh = bar_mesh
+			bar.material_override = mat
+			bar.position = Vector3(0.0, top_y + 0.35, 0.0)
+			cue.add_child(bar)
+		"slag_wake":
+			for side in [-0.45, 0.45]:
+				var vent := MeshInstance3D.new()
+				var box := BoxMesh.new()
+				box.size = Vector3(0.28, 0.55, 0.42)
+				vent.mesh = box
+				vent.material_override = mat
+				vent.position = Vector3(side, top_y - 0.1, -0.35)
+				vent.rotation.x = deg_to_rad(-24.0)
+				cue.add_child(vent)
+		_:
+			var crest := MeshInstance3D.new()
+			var prism := BoxMesh.new()
+			prism.size = Vector3(0.95, 0.22, 0.28)
+			crest.mesh = prism
+			crest.material_override = mat
+			crest.position = Vector3(0.0, top_y, 0.0)
+			cue.add_child(crest)
+	_visual_parent().add_child(cue)
+	_elite_cue = cue
+
+
+func elite_cue() -> Node3D:
+	return _elite_cue if is_instance_valid(_elite_cue) else null
 
 
 func set_tint(state: String) -> void:
@@ -527,6 +617,9 @@ func _exit_tree() -> void:
 		_reaction_bus.enemy_struck.disconnect(_on_reaction_hit)
 	_facts_end(true)
 	_clear_telegraph()
+	if is_instance_valid(_elite_cue):
+		_elite_cue.queue_free()
+	_elite_cue = null
 
 
 func _clear_telegraph() -> void:
@@ -932,14 +1025,16 @@ func _notification(what: int) -> void:
 		if not _clips_tried:
 			_clips_tried = true
 			_clips = EnemyClips.seat(self)
-		_update_reaction(get_physics_process_delta_time())
+		var dt := get_physics_process_delta_time()
+		_bait_clock += dt
+		_update_reaction(dt)
 		if _soaked_left > 0.0:
-			_soaked_left = maxf(0.0, _soaked_left - get_physics_process_delta_time())
+			_soaked_left = maxf(0.0, _soaked_left - dt)
 		_facts_poll()
 		if tint_state == "amber" and _pulses():
-			_pulse_rim(get_physics_process_delta_time())
+			_pulse_rim(dt)
 		elif _glance_left > 0.0:
-			_beat_glance(get_physics_process_delta_time())
+			_beat_glance(dt)
 
 
 func _dress_bake() -> void:

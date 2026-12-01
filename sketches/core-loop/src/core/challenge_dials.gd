@@ -59,7 +59,7 @@ const DEFAULTS := {
 	"pack.lead_by_stage": LEAD_W1, "pack.lead_cruise_by_stage": LEAD_CRUISE_W1, "pack.crew_extra_by_stage": ZEROS6, "pack.rest_by_stage": ONES6,
 	"pack.flank_by_stage": ZEROS6, "ground.churn_by_stage": ZEROS6, "hazard.boil_by_stage": SILT_W1,
 	"hazard.boil_stall_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-	"hazard.hits_enemies_by_stage": [1.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+	"hazard.hits_enemies_by_stage": ONES6,
 	"pilot.regen_delay_mult": 1.0, "pilot.regen_rate_mult": 1.0,
 	"pilot.regen_rolling_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 }

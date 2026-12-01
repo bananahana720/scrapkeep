@@ -30,6 +30,9 @@ const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const NeutralWorks := preload("res://src/world/neutral_works.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const WARDEN_FIGHT := "warden"
 
 
@@ -74,6 +77,10 @@ var bay_bark := {}
 var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
+var neutral_works: Node3D
+var baited_kills := 0
+var baited_kill_log: Array[Dictionary] = []
+var on_baited_kill := Callable()
 
 var _stage_seed := 0
 var _chute_clock := 0.0
@@ -128,7 +135,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
-	ctx.events.enemy_struck.connect(func(_enemy, _kind, _force): cinder_heat.struck())
+	ctx.events.enemy_struck.connect(_on_enemy_struck)
+	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.jumped.connect(_on_jumped)
 	ctx.events.element_resolved.connect(_on_element_resolved)
@@ -283,6 +291,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_stage_seed = drawn
 	var def: Dictionary = RunTier.stage_row(ctx.flow.stage_def(), ctx.run.selected_run_tier())
 	var map = terrain.map()
+	baited_kills = 0
+	baited_kill_log.clear()
+	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
+	_host_neutral_works(stage, map)
 	events = EventDirector.new(_stage_seed, def, map, ctx.tuning.f("cruise"), Callable(terrain, "height"))
 	event_families = EventFamilies.build(self, events)
 	director = Director.new(_stage_seed ^ 0x5eed)
@@ -322,6 +334,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 
 func _on_stage_content_cleared(_reason: String) -> void:
 	_release_destructibles()
+	_release_neutral_works()
+	HazardHits.clear_baited_kill_handler()
 	if events != null:
 		_publish(events.end_all())
 	EventFamilies.release(events, event_families)
@@ -368,6 +382,92 @@ func _release_destructibles() -> void:
 	if is_instance_valid(pieces):
 		pieces.teardown()
 		pieces.queue_free()
+
+
+func _host_neutral_works(stage: int, map) -> void:
+	_release_neutral_works()
+	var works := NeutralWorks.new()
+	works.name = "NeutralWorks"
+	ctx.root.add_child(works)
+	var built := works.build(_stage_seed, stage, map, {
+		"terrain": terrain,
+		"height": Callable(terrain, "height"),
+		"cruise": ctx.tuning.f("cruise"),
+		"calm": ctx.calm,
+		"no_visuals": not ParkTerrain.draw_regions,
+		"on_harvest": _on_neutral_harvest,
+		"on_player_hit": _on_neutral_player_hit,
+	})
+	if built <= 0:
+		works.teardown()
+		works.queue_free()
+		return
+	neutral_works = works
+
+
+func _release_neutral_works() -> void:
+	if neutral_works == null:
+		return
+	var works: Node = neutral_works
+	neutral_works = null
+	if is_instance_valid(works):
+		works.teardown()
+		works.queue_free()
+
+
+func _exit_tree() -> void:
+	_release_neutral_works()
+	HazardHits.clear_baited_kill_handler()
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
+		if ctx.events.enemy_struck.is_connected(_on_enemy_struck):
+			ctx.events.enemy_struck.disconnect(_on_enemy_struck)
+		if ctx.events.line_state_changed.is_connected(_on_line_state_changed):
+			ctx.events.line_state_changed.disconnect(_on_line_state_changed)
+
+
+func set_baited_kill_handler(handler: Callable) -> void:
+	on_baited_kill = handler
+
+
+func _on_baited_hazard_kill(info: Dictionary) -> void:
+	baited_kills += 1
+	baited_kill_log.append(info)
+	if on_baited_kill.is_valid():
+		on_baited_kill.call(info)
+
+
+func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	cinder_heat.struck()
+	if is_instance_valid(enemy) and enemy.has_method("note_player_bait"):
+		enemy.note_player_bait(kind)
+
+
+func _on_line_state_changed(state: String, target_node: Node3D, at: Vector3, _cause: String) -> void:
+	if is_instance_valid(target_node) and target_node.has_method("note_player_bait") \
+			and state in ["latched_body", "smash_committed", "fling", "tether_fling"]:
+		target_node.note_player_bait(state)
+	if is_instance_valid(neutral_works) and state in ["fling", "tether_fling", "smash_committed"]:
+		neutral_works.note_harpoon_fling(at, state)
+
+
+func _on_neutral_harvest(pay: Dictionary) -> void:
+	if ctx == null or ctx.run == null:
+		return
+	var cogs := int(pay.get("cogs", 0))
+	var scrap := int(pay.get("scrap", 0))
+	if cogs > 0:
+		ctx.run.add_cogs(cogs)
+	if scrap > 0:
+		ctx.run.add_scrap(scrap, pay.get("at", Vector3.ZERO))
+
+
+func _on_neutral_player_hit(amount: float, velocity_out: Vector3, source: String) -> void:
+	if ctx == null or ctx.calm:
+		return
+	if ctx.run != null and amount > 0.0:
+		ctx.run.damage(amount, source)
+	if ctx.player != null and ctx.player.has_method("set_velocity_now"):
+		ctx.player.set_velocity_now(velocity_out, source)
 
 
 static func _destructible_rows(map) -> Array:
@@ -438,6 +538,9 @@ func _physics_process(delta: float) -> void:
 	for fact in bay.step(delta, ball, velocity, riding):
 		_bay_fact(fact)
 	var calm_bay: bool = bay.inside
+	if is_instance_valid(neutral_works):
+		neutral_works.set_calm(ctx.calm or calm_bay)
+		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
 	if calm_bay != _bay_calm:
 		_bay_calm = calm_bay
 		if calm_bay:
@@ -554,6 +657,8 @@ func _publish(facts: Array) -> void:
 				_swap(fact["id"])
 			"world":
 				bus.world_fact.emit(fact["fact"], fact["at"])
+				if is_instance_valid(neutral_works) and String(fact.get("phase", "")) == "land":
+					neutral_works.note_world_hazard(fact["at"], 12.0, String(fact.get("fact", "world_hazard")))
 
 
 func _announced_at(fact: Dictionary) -> Vector3:
@@ -624,6 +729,8 @@ func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
+	if is_instance_valid(neutral_works):
+		neutral_works.note_slam(at)
 	if contraptions.has(ctx.flow.stage()):
 		contraptions[ctx.flow.stage()].note_slam(at)
 	if ctx.flow.in_stage():
@@ -759,6 +866,8 @@ func _step_director(delta: float) -> void:
 			else:
 				enemy = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x + offset.x, at.y + offset.y, 2.4), affix, Vector3.INF, hp_mult)
 			if enemy != null:
+				if affix != "" and affix != EliteAffixes.PLATED and not enemy.has_meta("elite_affix") and enemy.has_method("apply_elite_affix"):
+					enemy.apply_elite_affix(affix, director.world)
 				enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 				locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 			if (spawn.get("elite", false) or all_elite) and enemy != null:

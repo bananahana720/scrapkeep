@@ -4,10 +4,36 @@ const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 
 static var plants: Array[String] = []
+static var baited_kills := 0
+static var ambient_kills := 0
+static var on_baited_kill := Callable()
 
 
 static func reset_for_tests() -> void:
 	plants.clear()
+	baited_kills = 0
+	ambient_kills = 0
+	on_baited_kill = Callable()
+
+
+static func set_baited_kill_handler(handler: Callable) -> void:
+	on_baited_kill = handler
+
+
+static func clear_baited_kill_handler() -> void:
+	on_baited_kill = Callable()
+
+
+static func record_baited_kill(enemy_kind: String, at: Vector3, source: String, bait_cause: String, scrap := 0) -> void:
+	baited_kills += 1
+	if on_baited_kill.is_valid():
+		on_baited_kill.call({
+			"kind": enemy_kind,
+			"at": at,
+			"source": source,
+			"bait_cause": bait_cause,
+			"scrap": scrap,
+		})
 const STRUCK := "hazard_struck"
 
 
@@ -37,6 +63,11 @@ static func strike(tree: SceneTree, inside: Callable, source: String, damage: fl
 			continue
 		struck[enemy.get_instance_id()] = true
 		count += 1
+		var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
+		var bait_cause: String = String(enemy.player_bait_cause()) if was_baited and enemy.has_method("player_bait_cause") else ""
+		var enemy_pos: Vector3 = enemy.global_position
+		var enemy_kind: String = String(enemy.get("kind")) if enemy.get("kind") != null else ""
+		var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
 		var push: Vector3 = away.call(feet) if away.is_valid() else Vector3.ZERO
 		if enemy.has_method("knock"):
 			enemy.knock(push if push.length_squared() > 0.0001 else Vector3.UP, toss)
@@ -46,4 +77,9 @@ static func strike(tree: SceneTree, inside: Callable, source: String, damage: fl
 			enemy.take_damage(damage)
 			if is_instance_valid(enemy):
 				enemy.remove_meta(STRUCK)
+			if not is_instance_valid(enemy) or DamageDoor.dead(enemy):
+				if was_baited:
+					record_baited_kill(enemy_kind, enemy_pos, source, bait_cause, enemy_scrap)
+				else:
+					ambient_kills += 1
 	return count

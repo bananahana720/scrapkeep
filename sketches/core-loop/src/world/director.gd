@@ -176,6 +176,14 @@ func run_tier() -> int:
 	return int(_run_tier_reader.call()) if _run_tier_reader.is_valid() else 0
 
 
+func current_stage() -> int:
+	return dial_stage if dial_stage > 0 else stage
+
+
+func normal_affix_active() -> bool:
+	return EliteAffixes.normal_eligible(current_stage(), stage_time)
+
+
 func tier() -> int:
 	return mini(int(stage_time / TIER_SECONDS), clock_tiers(dial_stage))
 
@@ -462,7 +470,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if is_elite and run_tier() >= RunTier.HARD and kinds[i] == "plated_brute":
+		if is_elite and kinds[i] == "plated_brute" and (run_tier() >= RunTier.HARD or normal_affix_active()):
 			arrival["affix"] = EliteAffixes.for_arrival(_elite_packs_made)
 			affixed = true
 		elif is_elite and world == DIG_WORLD:

@@ -86,14 +86,26 @@ func _configure(threat: float) -> void:
 	live_seconds = 0.15
 	rest_seconds = 2.8
 	interruptible = false
-	affix = EliteAffixes.row(String(spec.get("affix", "")))
-	if not affix.is_empty():
-		var step := clampi(int(spec.get("affix_world", 1)), 1, 3) - 1
-		for stat in affix.stats:
-			set(stat, affix.stats[stat][step])
-		set_meta("enemy_name", affix.name)
-		set_meta("elite_affix", String(spec.affix))
-		set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
+	affix = {}
+	var spec_affix := String(spec.get("affix", ""))
+	if spec_affix != "":
+		apply_elite_affix(spec_affix, int(spec.get("affix_world", 1)))
+
+
+func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:
+	var next_row: Dictionary = EliteAffixes.row(affix_id)
+	if next_row.is_empty():
+		return false
+	affix = next_row
+	var step := clampi(affix_world, 1, 3) - 1
+	for stat in affix.stats:
+		set(stat, affix.stats[stat][step])
+	set_meta("enemy_name", affix.name)
+	set_meta("elite_affix", affix_id)
+	set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
+	if _crew != null and is_instance_valid(_crew):
+		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
+	return true
 
 
 static var _warned_asset := false
@@ -124,6 +136,9 @@ func _build_tool() -> void:
 	_plate.material_override = _plate_material(_rim_mask())
 	_visual_parent().add_child(_plate)
 	_add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
+	if has_meta("elite_affix"):
+		var affix_id := String(get_meta("elite_affix"))
+		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
 
 
 static func _parts() -> Dictionary:
@@ -294,6 +309,14 @@ func _commit(to_ball: Vector3) -> Node3D:
 			"rail_strike":
 				return _commit_lane(Threat.Type.LANE, global_position, to_ball, affix.length, affix.width, affix.reach)
 			"rear_blast":
+				return _commit_ring(Threat.Type.INSTANT, global_position - global_basis.z * float(affix.offset), affix.radius, affix.reach)
+			"arc_fence":
+				var flat_to := Vector3(to_ball.x, 0.0, to_ball.z)
+				var forward_dir := flat_to.normalized() if flat_to.length() > 0.05 else -global_basis.z
+				var fence_dir := Vector3(-forward_dir.z, 0.0, forward_dir.x).normalized()
+				var anchor := _ball() - fence_dir * (float(affix.length) * 0.5)
+				return _commit_lane(Threat.Type.LANE, anchor, fence_dir, affix.length, affix.width, affix.reach)
+			"slag_wake":
 				return _commit_ring(Threat.Type.INSTANT, global_position - global_basis.z * float(affix.offset), affix.radius, affix.reach)
 	if _can_charge(to_ball):
 		_charging = true
@@ -533,7 +556,8 @@ func _fling_plate() -> void:
 		flung.floor_y = float(terrain.height(at.x, at.z)) + 0.15
 
 
-func on_struck(_kind: String, _part: String, result: Dictionary) -> void:
+func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
+	note_player_bait(hit_kind)
 	bounty_woken = true
 	bounty_met = true
 	if result.get("full", false) and plates == 0 and plates_popped > 0 and fleet != null:
