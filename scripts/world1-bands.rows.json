@@ -440,7 +440,7 @@
       "label": "the installed build is this head",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "not built yet: compare the installed AppImage's build stamp with the release head (wave 45)",
+      "producer": "node scripts/gate/installed-build-receipt.mjs --out <dir>/installed-build.json",
       "plant": "an image built from another commit must read as a miss",
       "basis": "STATE.md: that build installed on the PC"
     },

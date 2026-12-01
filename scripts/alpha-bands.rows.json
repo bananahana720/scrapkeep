@@ -1,0 +1,384 @@
+{
+  "about": "Full-Alpha Stages 1-6 fault-seeded RVTM (Wave 52): covers all 11 Sitting Kit areas across World 1 Spillway (dam, flume, Brindle), World 2 Dig (pit, sinkhole, Waking), and World 3 Highdraft (islands, crown, Mind). scripts/alpha-bands.mjs evaluates them. status gate: a miss or missing input marks the read PENDING and exits 1. status report: measured and printed without blocking until enforced_from closes. status info: shown without a threshold. status sitting: human-only judgement at Andrew's sitting, listed and never graded. Every receipt row requires a head-pinned JSON receipt with plant_caught === true.",
+  "schema": 1,
+  "scope": "full-alpha-stages-1-6",
+  "worlds": [
+    {
+      "world": 1,
+      "name": "Spillway",
+      "stages": [1, 2],
+      "parks": ["park_dam", "park_flume"],
+      "boss": "brindle",
+      "arena": "slag_bowl"
+    },
+    {
+      "world": 2,
+      "name": "Dig",
+      "stages": [3, 4],
+      "parks": ["park_pit", "park_sinkhole"],
+      "boss": "waking",
+      "arena": "waking_pit"
+    },
+    {
+      "world": 3,
+      "name": "Highdraft",
+      "stages": [5, 6],
+      "parks": ["park_islands", "park_crown"],
+      "boss": "mind",
+      "arena": "mind_arena"
+    }
+  ],
+  "parks": ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
+  "bosses": ["brindle", "waking", "mind"],
+  "pilots": ["pylon_engineer", "breaker", "harpoonist", "tarn", "tally", "remembered_cannon"],
+  "hidden_pilots": ["patch"],
+  "formal_models": [
+    "RunFlow.tla",
+    "Rewards.tla",
+    "EarnedSave.tla",
+    "HazardCycle.tla",
+    "ParkFlood.tla",
+    "Destructibles.tla",
+    "YardLock.tla",
+    "DeferredEffects.tla",
+    "SoundArbiter.tla",
+    "BrindleReel.tla",
+    "WeaponCadence.tla"
+  ],
+  "bots": {
+    "policies": ["skipper", "completionist"],
+    "seeds": 8,
+    "stages": 6,
+    "args": "--table=park --stages=6 --gate=1 --warm-band=1 --seeds=1,2,3,4,5,6,7,8 --panel-log=1",
+    "policy_args": {
+      "completionist": "--explore-by=1800"
+    }
+  },
+  "challenge_cells": ["w1", "w2", "brindle", "w3", "w4", "waking", "w5", "w6", "mind"],
+  "frame_scenes": [
+    "dam",
+    "flume",
+    "slag_bowl",
+    "pit",
+    "sinkhole",
+    "waking_pit",
+    "islands",
+    "crown",
+    "mind_arena"
+  ],
+  "frame_budget_ms": 16.7,
+  "rows": [
+    {
+      "id": "alpha-runs-complete",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "bots",
+      "label": "every policy ran seeds 1-8 across stages 1-6",
+      "metric": "seeds",
+      "stat": "each_policy",
+      "min": 8,
+      "status": "gate",
+      "cadence": "sitting",
+      "basis": "Full-alpha Stages 1-6 bot coverage across Spillway, Dig, and Highdraft"
+    },
+    {
+      "id": "alpha-all-bosses-routed",
+      "area": "Wardens and bosses",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "bots",
+      "label": "every Stages 1-6 run clears Brindle, Waking, and Mind without stalling",
+      "metric": "routed",
+      "stat": "share",
+      "min": 1,
+      "status": "gate",
+      "cadence": "sitting",
+      "basis": "Full-alpha completion across all three worlds; a stalled stage or boss hand-over is a blocker"
+    },
+    {
+      "id": "alpha-placeholders",
+      "area": "Look",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "placeholders",
+      "label": "zero placeholders across all six parks and shared assets",
+      "max": 0,
+      "status": "gate",
+      "basis": "STATE.md and DECISIONS.md section 8: zero placeholders across Spillway, Dig, and Highdraft"
+    },
+    {
+      "id": "alpha-ledger-reviewed",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "ledger",
+      "label": "zero overdue rows in KNOWN-FAILING.tsv",
+      "max": 0,
+      "status": "gate",
+      "basis": "ruling bq and dx: every carried red has a cause, owner, check label, and active review date"
+    },
+    {
+      "id": "alpha-findings-open",
+      "area": "Clarity",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "findings",
+      "label": "zero open blocker, major, or minor play findings across Worlds 1-3",
+      "grades": ["blocker", "major", "minor"],
+      "max": 0,
+      "status": "gate",
+      "cadence": "sitting",
+      "basis": "STATE.md: no open blocker, major, or minor finding in PLAY-FINDINGS.tsv across any world"
+    },
+    {
+      "id": "alpha-findings-undecided",
+      "area": "Clarity",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "findings",
+      "label": "zero undecided check play findings across Worlds 1-3",
+      "grades": ["check"],
+      "max": 0,
+      "status": "gate",
+      "cadence": "sitting",
+      "basis": "every check row in PLAY-FINDINGS.tsv must be fixed, regraded, or closed from a PC film"
+    },
+    {
+      "id": "alpha-frames-4080",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "frames",
+      "label": "all six parks and three boss arenas hold <= 16.7 ms p99 on RTX 4080",
+      "max": 16.7,
+      "unit": "ms",
+      "status": "gate",
+      "cadence": "sitting",
+      "plant": "a capture with a planted 40 ms stall every second on any of the nine scenes must read as a miss",
+      "basis": "BUG-BAR.md: RTX 4080 p99 <= 16.7 ms and no repeating hitch > 33 ms across dam, flume, slag_bowl, pit, sinkhole, waking_pit, islands, crown, mind_arena"
+    },
+    {
+      "id": "alpha-difficulty-bands",
+      "area": "Difficulty and pacing",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "challenge",
+      "label": "Novice, Learner, and Expert bands hold across w1-w6 and Brindle, Waking, Mind",
+      "status": "gate",
+      "cadence": "sitting",
+      "basis": "rulings ct, cu, cv, eq: full-alpha difficulty calibration across all six Wardens and three bosses",
+      "targets": {
+        "w1": {
+          "novice": { "max": 0.2 },
+          "learner5": { "min": 0.3, "max": 0.6 }
+        },
+        "w2": {
+          "novice": { "max": 0.15 },
+          "learner5": { "min": 0.3, "max": 0.6 }
+        }
+      }
+    },
+    {
+      "id": "alpha-core-feel",
+      "area": "Core feel",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "hit-stop, 120 ms input buffers, slam-plant cancels, and dunk/grapple cadence hold",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/core-feel-receipt.mjs --out <dir>/alpha-core-feel.json",
+      "plant": "a hit-stop of zero ticks (FEEL_PLANT=zero_stop) must fail the core-feel check",
+      "basis": "STATE.md Wave 51 baseline: 120 ms input buffers, slam-plant cancels, and zero carried core-feel flakes"
+    },
+    {
+      "id": "alpha-wardens-posture",
+      "area": "Wardens and bosses",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "Stages 1-6 Wardens and Brindle/Waking/Mind posture bands and fairness hold",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "npm run sketch:fast -- --test posture_bands_dam_test --test posture_bands_flume_test --test posture_bands_pit_test --test posture_bands_sinkhole_test --test posture_bands_islands_test --test posture_bands_mind_test",
+      "plant": "a Warden or boss with its telegraph removed or posture window flattened must fail its band",
+      "basis": "rulings cu, eq: posture calibration across Spillway, Dig, and Highdraft including graduated posture_bands_mind_test"
+    },
+    {
+      "id": "alpha-synergies-compounding",
+      "area": "In-run growth",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "Kinetic, Summon, and Overheat compounding synergies, mutations, and Redline/Overtime/CalledShot fire cleanly",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/sitting-played-receipt.mjs --log <sitting_played_run_test.log> --head <sha> --out <dir>/alpha-synergies-compounding.json",
+      "plant": "one synergy family (Kinetic, Summon, or Overheat) or loop switch disabled must read as a miss",
+      "basis": "ruling eg and Wave 51 growth loops: compounding synergies, kit-swap relics, and Redline/Overtime/CalledShot"
+    },
+    {
+      "id": "alpha-progression-patch",
+      "area": "Progression across runs",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "rewards bank once across crashes and hidden 7th pilot Patch unlock trail saves cleanly",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/model-receipts.mjs --row rewards-banked-once --out <dir> && npm run sketch:fast -- --test hidden_pilots_test",
+      "plant": "removing the settle ledger (rewards-broken-ledger.cfg) or breaking HIDDEN_PILOTS persistence must fail",
+      "basis": "Rewards.tla, EarnedSave.tla, and STATE.md: hidden 7th pilot Patch behind HIDDEN_PILOTS/HIDDEN_SHELLS"
+    },
+    {
+      "id": "alpha-pilots-cadence",
+      "area": "Pilots",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "all six skill-cadence pilots plus Patch clear Stages 1-6 with zero script errors",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/six-pilots-receipt.mjs --out <dir>/alpha-pilots-cadence.json",
+      "plant": "a script error planted in any pilot kit (Sable, Rivet, Kest, Tarn, Tally, Cannon, or Patch) must fail",
+      "basis": "WeaponCadence.tla and six-pilots-receipt.mjs extended to full-alpha roster + Patch"
+    },
+    {
+      "id": "alpha-stages-elites-haulers",
+      "area": "Stages and world",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "Stages 1-6 map standard, Normal-mode EliteAffixes, neutral Old Works haulers, and cross-faction hazards hold",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/map-standard-receipt.mjs --out <dir>/alpha-stages-elites-haulers.json && node scripts/gate/model-receipts.mjs --row hazards-hit-everyone --out <dir>",
+      "plant": "an elite affix raising HP without behavior change, a hauler skipping neutral faction rules, or hazard-broken-skipenemies.cfg must fail",
+      "basis": "rulings ct, eh: ten-point map standard across 6 parks, Normal-mode behavioral EliteAffixes, 5-tier destructibles, neutral Old Works haulers, HazardCycle.tla"
+    },
+    {
+      "id": "alpha-look-cutaway-cvd",
+      "area": "Look",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "cutaway hero proportions, graphic-novel ink/HUD, CVD palette separation, and zero stand-ins hold",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/stand-ins-receipt.mjs --out <dir>/alpha-look-cutaway-cvd.json && npm run sketch:fast -- --test colour_cvd_test --test ui_text_floor_test --test reticle_over_pilot_test",
+      "plant": "a planted code box (PRIM_PLANT=dam_box) or CVD pair collision in Palette must fail",
+      "basis": "rulings dm, ek, en: cutaway heroic weapons, Palette.KINDNESS separation, and zero stand-ins"
+    },
+    {
+      "id": "alpha-audio-3stem-dj",
+      "area": "Sound and music",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "3-stem AceSequencer, Sound V4 arbiter, set-director transitions, and LUFS/true-peak limits hold across Worlds 1-3",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/sound-levels-receipt.mjs --out <dir>/alpha-audio-3stem-dj.json && npm run sketch:fast -- --test sound_musical_test --test set_director_test",
+      "plant": "a stem 6 LU too loud or a SoundArbiter lease collision must fail",
+      "basis": "SoundArbiter.tla, Lyria 3.5 -> htdemucs 3-stem AceSequencer, and --set-director DJ set"
+    },
+    {
+      "id": "alpha-clarity-words-film",
+      "area": "Clarity",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "LEGIBILITY section 13 word lint, HUD word budget, and first-timer film read pass with zero regressions",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/words-on-screen-receipt.mjs --out <dir>/alpha-clarity-words-film.json",
+      "plant": "a label restating its value (W6) or an uncaught planted fault in the control film must fail",
+      "basis": "ruling cx, dz: LEGIBILITY.md section 13 word budget and blind first-timer film read"
+    },
+    {
+      "id": "alpha-formal-models-11",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "all 11/11 TLA+ formal models pass live TLC with every broken-config mutant caught",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/model-receipts.mjs --all --out <dir>",
+      "plant": "any single broken-*.cfg mutant failing to violate its invariant across the 11 TLA+ models must void the receipt",
+      "basis": "STATE.md Wave 51 baseline: RunFlow, Rewards, EarnedSave, HazardCycle, ParkFlood, Destructibles, YardLock, DeferredEffects, SoundArbiter, BrindleReel, WeaponCadence"
+    },
+    {
+      "id": "alpha-release-gate-installed",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "source": "receipt",
+      "label": "full release gate is CLEAN and installed Scrapkeep.AppImage matches release HEAD",
+      "status": "gate",
+      "cadence": "sitting",
+      "producer": "node scripts/gate/release-gate-receipt.mjs --plan <plan> --head <sha> --out <dir>/release-gate.json && node scripts/gate/installed-build-receipt.mjs --out <dir>/alpha-release-gate-installed.json",
+      "plant": "a red shard in the tally or an AppImage stamped with another commit must read as a miss",
+      "basis": "ORCHESTRATOR.md release gate and packed Linux AppImage + 4-action .desktop launcher"
+    },
+    {
+      "id": "alpha-sitting-01",
+      "area": "Core feel",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "ball weight, speed, 120 ms buffers, slam-plant cancels, and grapple flow across all three worlds",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-02",
+      "area": "Wardens and bosses",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether all six Wardens plus Brindle, the Waking, and the Mind feel distinct, readable, and fun",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-03",
+      "area": "In-run growth",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether Kinetic, Summon, and Overheat builds, kit-swap relics, and Redline/Overtime/CalledShot feel mighty",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-04",
+      "area": "Progression across runs",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether unlocks, Patch's hidden trail, scrapbook pages, and HARD rungs pull you into the next run",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-05",
+      "area": "Pilots",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether all six skill-cadence pilots and Patch each own a clear identity and feel",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-06",
+      "area": "Stages and world",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether Spillway, Dig, and Highdraft ride as one continuous dawn-to-dusk journey with lively haulers and elites",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-07",
+      "area": "Look",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "taste: graphic-novel ink/HUD, cutaway heroic weapons, Palette.KINDNESS, and Tripo vs authored models",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-08",
+      "area": "Sound and music",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "by ear: 3-stem AceSequencer across Worlds 1-3, Anthem Jukebox takes, and --set-director DJ flow",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-09",
+      "area": "Clarity",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "whether telegraphs (clear vs tape), Four-Hand ScrapFrame HUD, and objectives read cleanly at speed",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-10",
+      "area": "Difficulty and pacing",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "full 30-45 minute run pacing, Normal-tier behavioral elites, and fair pressure across Stages 1-6",
+      "status": "sitting"
+    },
+    {
+      "id": "alpha-sitting-11",
+      "area": "Stability",
+      "stages": [1, 2, 3, 4, 5, 6],
+      "label": "real RTX 4080 hardware over a full 6-stage sitting: no crash, no hitch, clean AppImage launch",
+      "status": "sitting"
+    }
+  ]
+}
