@@ -52,7 +52,7 @@ static func reset_for_tests() -> void:
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
-	_cards = {"balance_due": func(point: Vector3, valid: bool, shot_desc := {}, source := "weapon"): return combat.run_balance_card(point, valid, shot_desc, source)}
+	_cards = {"balance_due": Callable(combat, "run_balance_card")}
 	var ev = ctx.events
 	ev.enemy_struck.connect(on_card_struck)
 	ev.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float): grant_pressure(1))
