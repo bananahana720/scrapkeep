@@ -13,6 +13,7 @@ var t = T.new("park_reactor_phase_quarters_test")
 class Stub extends RefCounted:
 	var _posture
 	var mount_driver = Reactor.new()
+	func posture_model(): return _posture
 	func chunks_left() -> int: return _posture.chunks
 
 func _initialize() -> void: _run.call_deferred()

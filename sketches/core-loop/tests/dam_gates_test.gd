@@ -35,6 +35,9 @@ class Reactor:
 	func is_dead() -> bool:
 		return dead
 
+	func is_charging() -> bool:
+		return _charging
+
 
 var t := T.new("dam_gates_test")
 var _dt := 1.0 / 60.0
