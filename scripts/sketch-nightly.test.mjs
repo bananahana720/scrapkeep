@@ -678,6 +678,17 @@ test("export step links real templates into the isolated data home", async () =>
         5000,
       );
       assert.match(plain.output, /false/);
+      const darwinRun = await runProcess(
+        {
+          kind: "tool",
+          command: process.execPath,
+          args: ["-e", "console.log(process.env.HOME === process.env.XDG_DATA_HOME)"],
+          state_dir: path.join(outDir, "darwin"),
+        },
+        5000,
+        "darwin",
+      );
+      assert.match(darwinRun.output, /true/);
     } finally {
       if (saved === undefined) delete process.env.XDG_DATA_HOME;
       else process.env.XDG_DATA_HOME = saved;

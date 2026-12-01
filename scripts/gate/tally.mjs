@@ -189,13 +189,21 @@ async function main() {
   const argv = process.argv.slice(2);
   const planAt = argv.indexOf("--plan");
   if (planAt < 0 || !argv[planAt + 1])
-    throw new Error("usage: node scripts/gate/tally.mjs [--wave] --plan <gate plan.md>");
-  const lists = gateLists(path.join(root, "sketches", "core-loop"));
+    throw new Error(
+      "usage: node scripts/gate/tally.mjs [--wave] [--root <dir>] --plan <gate plan.md>",
+    );
+  const rootAt = argv.indexOf("--root");
+  const targetRoot = rootAt >= 0 && argv[rootAt + 1] ? path.resolve(argv[rootAt + 1]) : root;
+  const lists = gateLists(
+    path.join(targetRoot, "sketches", "core-loop"),
+    path.join(targetRoot, WEEKLY_FILE),
+  );
   const text = readFileSync(argv[planAt + 1], "utf8");
   const rows = tallyRows(text);
   const gated = planHead(argv[planAt + 1]);
   const head =
-    spawnSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim() || null;
+    spawnSync("git", ["-C", targetRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim() ||
+    null;
   if (!gated)
     console.log(
       "NOTE the plan's file name is not w<N>-<head>-gate-plan.md, so the head it gates was not checked against this checkout",
@@ -217,9 +225,9 @@ async function main() {
       : "release gate: every shard, nothing deferred",
   );
   const notRun = new Set([...lists.weekly.tests, ...lists.weekly.bots]);
-  const ledger = (await checkLedger(root, { promotion: true, notRun, requireChecks: true })).filter(
-    (finding) => finding.level === "failure",
-  );
+  const ledger = (
+    await checkLedger(targetRoot, { promotion: true, notRun, requireChecks: true })
+  ).filter((finding) => finding.level === "failure");
   for (const finding of ledger) problems.push(`ledger line ${finding.line}: ${finding.message}`);
   for (const problem of problems) console.log("PROBLEM " + problem);
   if (weekly > 0)

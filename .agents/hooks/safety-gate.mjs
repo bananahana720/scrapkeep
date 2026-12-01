@@ -3,13 +3,15 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LIVE_SAVE_SEGMENT = /\.local\/share\/godot\/app_userdata\/core-loop(?:\b|\/|$)/;
+const LIVE_SAVE_SEGMENT =
+  /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
 const SCRATCH_ARTIFACTS_PREFIX = /(?:^|\/)artifacts\/local\//;
 const PARENT_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)/;
 const SHELL_EXPANSION = /[{}*$?[\]`\\'"]/;
 const NPM_PUBLISH = /\bnpm\s+publish\b/;
 const GH_REPO_DELETE = /\bgh\s+repo\s+delete\b/;
-const NPM_PKG_MUTATE = /\bnpm\s+(?:install|i|uninstall)(?:\s|$)/;
+const NPM_PKG_MUTATE =
+  /\bnpm\s+(?:install|i|uninstall|remove|rm|add|update|up|pkg\s+(?:set|delete))(?:\s|$)/;
 const GH_REPO_OR_API = /\bgh\s+(?:repo|api)\b/;
 
 const FILE_WRITE_TOOLS = new Set([
@@ -52,7 +54,7 @@ function splitShellSegments(commandLine) {
 
 function tokenize(segment) {
   const tokens = [];
-  const re = /"((?:\\.|[^"])*)"|'([^']*)'|(\S+)/g;
+  const re = /"((?:\\.|[^"])*)"|'([^']*)'|((?:\\.|[^\s"'])+)/g;
   let m;
   while ((m = re.exec(segment)) !== null) {
     tokens.push(m[1] ?? m[2] ?? m[3]);
@@ -71,17 +73,88 @@ function isAllowedScratchSavePath(part) {
   return scratchMatch.index < liveMatch.index;
 }
 
+function touchesLiveSaveFilePath(filePath) {
+  const str = String(filePath).replace(/\\/g, "/");
+  if (!LIVE_SAVE_SEGMENT.test(str)) return false;
+  return !isAllowedScratchSavePath(str);
+}
+
 function touchesLiveSavePath(text) {
   const str = String(text);
   if (!LIVE_SAVE_SEGMENT.test(str)) return false;
+  let sawLivePart = false;
   for (const token of tokenize(str)) {
     for (const part of token.split(/[=<>|;&()]+/).filter(Boolean)) {
       if (!LIVE_SAVE_SEGMENT.test(part)) continue;
+      sawLivePart = true;
       if (isAllowedScratchSavePath(part)) continue;
       return true;
     }
   }
-  return false;
+  return !sawLivePart;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function applyFileEditArgs(beforeText, args) {
+  const fullContent = args.Content ?? args.CodeContent ?? args.content;
+  if (typeof fullContent === "string") {
+    return args.Append === true ? beforeText + fullContent : fullContent;
+  }
+  if (typeof args.Target === "string" && typeof args.Replacement === "string") {
+    if (!beforeText.includes(args.Target)) return null;
+    return beforeText.replaceAll(args.Target, args.Replacement);
+  }
+  if (typeof args.TargetContent === "string" && typeof args.ReplacementContent === "string") {
+    if (!beforeText.includes(args.TargetContent)) return null;
+    return beforeText.replaceAll(args.TargetContent, args.ReplacementContent);
+  }
+  if (Array.isArray(args.ReplacementChunks) && args.ReplacementChunks.length > 0) {
+    let cur = beforeText;
+    for (const chunk of args.ReplacementChunks) {
+      const target = chunk?.TargetContent;
+      const replacement = chunk?.ReplacementContent;
+      if (typeof target !== "string" || typeof replacement !== "string" || !cur.includes(target)) {
+        return null;
+      }
+      cur = cur.replaceAll(target, replacement);
+    }
+    return cur;
+  }
+  if (typeof args.old_string === "string" && typeof args.new_string === "string") {
+    if (!beforeText.includes(args.old_string)) return null;
+    return beforeText.replaceAll(args.old_string, args.new_string);
+  }
+  return null;
+}
+
+function isPackageJsonScriptsOnlyEdit(absPath, args) {
+  if (!absPath || !existsSync(absPath)) return false;
+  let beforeText;
+  let beforeJson;
+  try {
+    beforeText = readFileSync(absPath, "utf8");
+    beforeJson = JSON.parse(beforeText);
+  } catch {
+    return false;
+  }
+  if (!isPlainObject(beforeJson)) return false;
+  const afterText = applyFileEditArgs(beforeText, args);
+  if (afterText === null) return false;
+  let afterJson;
+  try {
+    afterJson = JSON.parse(afterText);
+  } catch {
+    return false;
+  }
+  if (!isPlainObject(afterJson)) return false;
+  const keys = new Set([...Object.keys(beforeJson), ...Object.keys(afterJson)]);
+  keys.delete("scripts");
+  return [...keys].every(
+    (key) => JSON.stringify(beforeJson[key]) === JSON.stringify(afterJson[key]),
+  );
 }
 
 function parseGitInvocation(segment) {
@@ -300,18 +373,31 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     const targetPath = String(
       args.Path ?? args.path ?? args.AbsolutePath ?? args.TargetFile ?? args.target_file ?? "",
     );
-    if (touchesLiveSavePath(targetPath)) {
+    const normPath = targetPath.replace(/\\/g, "/");
+    if (touchesLiveSaveFilePath(targetPath)) {
       return deny(
-        "Blocked by AGENTS.md: never modify Andrew's live Godot saves under ~/.local/share/godot/app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Blocked by AGENTS.md: never modify Andrew's live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
       );
     }
     if (
-      targetPath === "sketches/core-loop/package.json" ||
-      targetPath.endsWith("/sketches/core-loop/package.json")
+      normPath === "sketches/core-loop/package.json" ||
+      normPath.endsWith("/sketches/core-loop/package.json")
     ) {
       return ask(
         "AGENTS.md requires Andrew's go-ahead before editing sketches/core-loop/package.json.",
       );
+    }
+    if (normPath === "package-lock.json" || normPath.endsWith("/package-lock.json")) {
+      return ask("AGENTS.md requires Andrew's go-ahead before modifying package-lock.json.");
+    }
+    if (normPath === "package.json" || normPath.endsWith("/package.json")) {
+      const baseCwd = cwd || process.cwd();
+      const absPath = path.isAbsolute(targetPath) ? targetPath : path.resolve(baseCwd, targetPath);
+      if (!isPackageJsonScriptsOnlyEdit(absPath, args)) {
+        return ask(
+          "AGENTS.md requires Andrew's go-ahead before modifying package.json fields outside scripts.",
+        );
+      }
     }
     return allow();
   }

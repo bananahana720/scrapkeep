@@ -11,6 +11,7 @@ import {
   findOnPath,
   jobLimit,
   pickPrimary,
+  playScratchEnv,
   testEntry,
   repeatCount,
   resolve,
@@ -413,5 +414,24 @@ test("a throwing reporter cannot stop the pool; every check still runs and retur
     assert.deepEqual(events.filter((e) => e.startsWith("end")).length, 4, "no child left running");
   } finally {
     await sketch.done();
+  }
+});
+
+test("playScratchEnv isolates XDG directories on Linux and moves HOME with data on macOS", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-play-env-"));
+  try {
+    const linuxEnv = playScratchEnv(path.join(dir, "linux"), "linux");
+    assert.equal(linuxEnv.XDG_DATA_HOME, path.join(dir, "linux", "data"));
+    assert.equal(linuxEnv.XDG_CONFIG_HOME, path.join(dir, "linux", "config"));
+    assert.equal(linuxEnv.XDG_CACHE_HOME, path.join(dir, "linux", "cache"));
+    assert.equal(linuxEnv.HOME, undefined);
+
+    const macEnv = playScratchEnv(path.join(dir, "mac"), "darwin");
+    assert.equal(macEnv.XDG_DATA_HOME, path.join(dir, "mac", "data"));
+    assert.equal(macEnv.HOME, path.join(dir, "mac", "data"));
+    assert.equal(macEnv.XDG_CONFIG_HOME, path.join(dir, "mac", "config"));
+    assert.equal(macEnv.XDG_CACHE_HOME, path.join(dir, "mac", "cache"));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

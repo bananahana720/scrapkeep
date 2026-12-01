@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "../godot-home.mjs";
 import {
   HITCH_MS,
   PILOTS,
@@ -92,9 +93,26 @@ const commit = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
 const JOB_TIMEOUT = (opts.quick ? 10 : 40) * 60_000;
 const log = (line) => console.log(`[${((Date.now() - started) / 60000).toFixed(1)}m] ${line}`);
 
-function runProcess(args, { cwd = root, env = {}, timeout = JOB_TIMEOUT, logFile }) {
+function scratchStateEnv(stateDir) {
+  for (const d of ["data", "config", "cache"]) {
+    mkdirSync(path.join(stateDir, d), { recursive: true });
+  }
+  return {
+    ...userDataEnv(path.join(stateDir, "data")),
+    XDG_CONFIG_HOME: path.join(stateDir, "config"),
+    XDG_CACHE_HOME: path.join(stateDir, "cache"),
+  };
+}
+
+function runProcess(
+  args,
+  { cwd = root, stateDir = path.join(outDir, "state"), env = {}, timeout = JOB_TIMEOUT, logFile },
+) {
   return new Promise((resolve) => {
-    const child = spawn(godot, args, { cwd, env: { ...process.env, ...env } });
+    const child = spawn(godot, args, {
+      cwd,
+      env: { ...process.env, ...scratchStateEnv(stateDir), ...env },
+    });
     let text = "";
     let timedOut = false;
     child.stdout.on("data", (d) => (text += d));
@@ -138,16 +156,9 @@ function botTask(job) {
   return async () => {
     const dir = path.join(jobsDir, job.id);
     const out = path.join(dir, "out");
-    const state = path.join(dir, "state");
-    for (const d of ["data", "config", "cache"])
-      mkdirSync(path.join(state, d), { recursive: true });
     log(`start ${job.id}${job.stages ? " (stages " + job.stages + ")" : ""}`);
     const p = await runProcess(botArgs(job, out), {
-      env: {
-        XDG_DATA_HOME: path.join(state, "data"),
-        XDG_CONFIG_HOME: path.join(state, "config"),
-        XDG_CACHE_HOME: path.join(state, "cache"),
-      },
+      stateDir: path.join(dir, "state"),
       logFile: path.join(dir, "log.txt"),
     });
     const result = readBotJob(job, {
@@ -191,6 +202,7 @@ function fuzzTask() {
         "--out=" + dir,
       ],
       {
+        stateDir: path.join(dir, "state"),
         logFile: path.join(dir, "log.txt"),
         timeout: Math.max(JOB_TIMEOUT, n * extras.fuzzSeconds * 2500),
       },
@@ -239,7 +251,7 @@ function sweepTask() {
             ? ["--seed=" + seedOf(opts.wave, 0), "--builds=" + (opts.quick ? 1000 : 10000)]
             : []),
         ],
-        { logFile: path.join(dir, arm + ".txt") },
+        { stateDir: path.join(dir, "state-" + arm), logFile: path.join(dir, arm + ".txt") },
       );
       const problems = [...p.text.matchAll(/^build_sweep problem: (.*)$/gm)].map(
         (m) => `${arm}: ${m[1]}`,
@@ -268,7 +280,7 @@ async function perfBench() {
       "--scene=s3",
       "--out=" + out,
     ],
-    { logFile: path.join(dir, "log.txt"), timeout: 15 * 60_000 },
+    { stateDir: path.join(dir, "state"), logFile: path.join(dir, "log.txt"), timeout: 15 * 60_000 },
   );
   const info = readJson(out);
   const frame = info?.stats?.frame_ms ?? info?.frame_ms;
@@ -312,16 +324,9 @@ async function hitchTriage(results) {
       ...r.job,
       args: [...r.job.args.filter((a) => !a.startsWith("--ticks=")), "--ticks=" + ticks, ...extra],
     };
-    const state = path.join(dir, "state");
-    for (const d of ["data", "config", "cache"])
-      mkdirSync(path.join(state, d), { recursive: true });
     log(`hitch triage ${name}: ${r.job.id} to tick ${ticks}`);
     await runProcess(botArgs(job, path.join(dir, "out")), {
-      env: {
-        XDG_DATA_HOME: path.join(state, "data"),
-        XDG_CONFIG_HOME: path.join(state, "config"),
-        XDG_CACHE_HOME: path.join(state, "cache"),
-      },
+      stateDir: path.join(dir, "state"),
       logFile: path.join(dir, "log.txt"),
       timeout: 15 * 60_000,
     });
@@ -346,7 +351,11 @@ log(
 );
 const imp = await runProcess(
   ["--headless", "--path", "sketches/core-loop", "--editor", "--import"],
-  { logFile: path.join(outDir, "import.txt"), timeout: 15 * 60_000 },
+  {
+    stateDir: path.join(outDir, "state-import"),
+    logFile: path.join(outDir, "import.txt"),
+    timeout: 15 * 60_000,
+  },
 );
 if (imp.exit !== 0) die("editor import failed; see " + path.join(outDir, "import.txt"));
 if (opts.export) {

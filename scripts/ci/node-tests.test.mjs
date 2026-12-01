@@ -1,11 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   buildNodeTestArgs,
+  discoverRepoTestFiles,
   resolveTestFiles,
   selectShardFiles,
   shuffleFiles,
 } from "./node-tests.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("selectShardFiles partitions files cleanly across shards with and without shuffle", () => {
   const input = ["a.test.js", "b.test.js", "c.test.js", "d.test.js", "e.test.js", "f.test.js"];
@@ -46,4 +53,40 @@ test("resolveTestFiles expands package.json globs into sorted concrete paths", (
   assert.ok(files.includes("scripts/ci/affected.test.mjs"));
   assert.ok(files.includes("scripts/ci/check-budget.test.mjs"));
   assert.ok(files.includes("scripts/check-docs.mjs"));
+});
+
+test("N1 zero orphaned tests: package.json test script covers every non-legacy repo test file", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  const configured = [...resolveTestFiles(pkg.scripts.test, root)].sort();
+  const discovered = discoverRepoTestFiles(root);
+  const missing = discovered.filter((file) => !configured.includes(file));
+  const stale = configured.filter((file) => !discovered.includes(file));
+  assert.deepEqual(
+    missing,
+    [],
+    `Orphaned test files missing from package.json#scripts.test: ${missing.join(", ")}`,
+  );
+  assert.deepEqual(
+    stale,
+    [],
+    `Unexpected entries in package.json#scripts.test: ${stale.join(", ")}`,
+  );
+  assert.ok(configured.length >= 79, `Expected >= 79 test suites, got ${configured.length}`);
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-orphan-guard-"));
+  try {
+    mkdirSync(path.join(tmp, "scripts/sub"), { recursive: true });
+    mkdirSync(path.join(tmp, "tests/legacy"), { recursive: true });
+    mkdirSync(path.join(tmp, "tests/fixtures"), { recursive: true });
+    writeFileSync(path.join(tmp, "scripts/a.test.mjs"), "");
+    writeFileSync(path.join(tmp, "scripts/sub/orphan.test.mjs"), "");
+    writeFileSync(path.join(tmp, "tests/legacy/ignored.test.js"), "");
+    writeFileSync(path.join(tmp, "tests/fixtures/ignored.test.js"), "");
+    assert.deepEqual(discoverRepoTestFiles(tmp), [
+      "scripts/a.test.mjs",
+      "scripts/sub/orphan.test.mjs",
+    ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

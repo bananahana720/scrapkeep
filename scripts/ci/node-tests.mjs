@@ -30,6 +30,37 @@ export function resolveTestFiles(testScript, baseDir = root) {
   return [...new Set(tokens.flatMap((token) => expandToken(token, baseDir)))];
 }
 
+const SKIP_DISCOVERY_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "dist",
+  "artifacts",
+  ".cache",
+  ".pstack",
+  ".claude",
+]);
+const SKIP_DISCOVERY_REL = new Set(["tests/legacy", "tests/fixtures"]);
+const TEST_FILE_RE = /\.test\.(?:m?js|cjs)$/;
+
+export function discoverRepoTestFiles(baseDir = root) {
+  const found = [];
+  function walk(relDir) {
+    const absDir = relDir ? path.join(baseDir, relDir) : baseDir;
+    for (const entry of readdirSync(absDir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".godot")) continue;
+      const rel = relDir ? path.posix.join(relDir, entry.name) : entry.name;
+      if (entry.isDirectory()) {
+        if (SKIP_DISCOVERY_DIRS.has(entry.name) || SKIP_DISCOVERY_REL.has(rel)) continue;
+        walk(rel);
+      } else if (entry.isFile() && TEST_FILE_RE.test(entry.name)) {
+        found.push(rel);
+      }
+    }
+  }
+  walk("");
+  return found.sort();
+}
+
 export function shuffleFiles(files, seed) {
   let state = seed >>> 0;
   const next = () => {

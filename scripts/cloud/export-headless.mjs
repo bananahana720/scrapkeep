@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "../godot-home.mjs";
 import {
   WIN_PROOFS,
   playProofTries,
@@ -46,31 +48,83 @@ function step(label, result, extra = []) {
 if (!binary || !existsSync(binary))
   fail("set GODOT_BIN to the Godot 4.7.2 editor (the cloud SessionStart hook does)");
 
-step("editor import", run(binary, ["--headless", "--path", project, "--editor", "--import"]));
+const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
+const outDir = path.join(root, "artifacts/local/cloud-export", stamp);
+await mkdir(outDir, { recursive: true });
+
+function scratchEnv(stateDir, { linkTemplates = false } = {}) {
+  const dataDir = path.join(stateDir, "data");
+  for (const sub of ["data", "config", "cache"]) {
+    mkdirSync(path.join(stateDir, sub), { recursive: true });
+  }
+  if (linkTemplates) {
+    const realData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
+    const realTemplates = path.join(realData, "godot/export_templates");
+    if (existsSync(realTemplates)) {
+      const godotData = path.join(dataDir, "godot");
+      mkdirSync(godotData, { recursive: true });
+      const dst = path.join(godotData, "export_templates");
+      if (!existsSync(dst)) symlinkSync(realTemplates, dst);
+    }
+    if (process.platform === "darwin") {
+      const macRealTemplates = path.join(
+        os.homedir(),
+        "Library/Application Support/Godot/export_templates",
+      );
+      if (existsSync(macRealTemplates)) {
+        const macGodotDir = path.join(dataDir, "Library/Application Support/Godot");
+        mkdirSync(macGodotDir, { recursive: true });
+        const macDst = path.join(macGodotDir, "export_templates");
+        if (!existsSync(macDst)) symlinkSync(macRealTemplates, macDst);
+      }
+    }
+  }
+  return {
+    ...process.env,
+    ...userDataEnv(dataDir),
+    XDG_CONFIG_HOME: path.join(stateDir, "config"),
+    XDG_CACHE_HOME: path.join(stateDir, "cache"),
+  };
+}
+
+const buildStateEnv = scratchEnv(path.join(outDir, "state-build"), { linkTemplates: true });
+
+step(
+  "editor import",
+  run(binary, ["--headless", "--path", project, "--editor", "--import"], { env: buildStateEnv }),
+);
 const gate = run(
   binary,
   ["--headless", "--path", project, "--script", "res://tests/release_gate_placeholder_test.gd"],
   {
-    env: { ...process.env, SCRAPKEEP_RELEASE_GATE: "1" },
+    env: { ...scratchEnv(path.join(outDir, "state-gate")), SCRAPKEEP_RELEASE_GATE: "1" },
   },
 );
 const gateFailures = releaseGateFailures(gate.text, gate.status);
 if (gateFailures.length > 0) fail("release gate\n" + gateFailures.join("\n"));
 console.log("PASS release gate");
 
-const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
-const outDir = path.join(root, "artifacts/local/cloud-export", stamp);
-await mkdir(outDir, { recursive: true });
 const exe = path.join(outDir, "core-loop.x86_64");
 step(
   "export Linux x64",
-  run(binary, ["--headless", "--path", project, "--export-release", "Linux x64", exe]),
+  run(binary, ["--headless", "--path", project, "--export-release", "Linux x64", exe], {
+    env: buildStateEnv,
+  }),
   existsSync(exe) ? [] : ["no executable"],
 );
-step("boot 300 frames", run(exe, ["--headless", "--quit-after", "300"], { cwd: outDir }));
+step(
+  "boot 300 frames",
+  run(exe, ["--headless", "--quit-after", "300"], {
+    cwd: outDir,
+    env: scratchEnv(path.join(outDir, "state-boot300")),
+  }),
+);
 step(
   "park table boot 600 frames",
-  run(exe, ["--headless", "--table=park", "--quit-after", "600"], { cwd: outDir }),
+  run(exe, ["--headless", "--table=park", "--quit-after", "600"], {
+    cwd: outDir,
+    env: scratchEnv(path.join(outDir, "state-boot600")),
+  }),
 );
 
 const lines = [];
@@ -80,7 +134,9 @@ if (winProof) {
   const pack = path.join(proofDir, "proof.pck");
   step(
     "export Linux x64 proof pack",
-    run(binary, ["--headless", "--path", project, "--export-pack", "Linux x64 proof", pack]),
+    run(binary, ["--headless", "--path", project, "--export-pack", "Linux x64 proof", pack], {
+      env: buildStateEnv,
+    }),
   );
   const addons = path.join(project, "addons");
   const addonFiles = existsSync(addons)
@@ -103,9 +159,6 @@ if (winProof) {
   }
 
   async function playOnce(base, proof) {
-    const state = path.join(base, "state");
-    for (const dir of ["data", "config", "cache"])
-      await mkdir(path.join(state, dir), { recursive: true });
     const out = path.join(base, "run");
     const bot = run(
       binary,
@@ -123,12 +176,7 @@ if (winProof) {
       {
         cwd: proofDir,
         timeout: winProofTimeoutMs(proof),
-        env: {
-          ...process.env,
-          XDG_DATA_HOME: path.join(state, "data"),
-          XDG_CONFIG_HOME: path.join(state, "config"),
-          XDG_CACHE_HOME: path.join(state, "cache"),
-        },
+        env: scratchEnv(path.join(base, "state")),
       },
     );
     const rowsPath = path.join(out, "bots.ndjson");

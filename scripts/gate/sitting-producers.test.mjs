@@ -26,7 +26,7 @@ import {
   plantRedShard,
   produce as releaseGateProduce,
 } from "./release-gate-receipt.mjs";
-import { gateLists } from "./shard.mjs";
+import { WEEKLY_FILE, gateLists } from "./shard.mjs";
 import {
   PILOTS,
   REQUIRED_PILOT_CHECKS,
@@ -435,10 +435,14 @@ const RELEASE_GATE_ROW = {
 };
 
 function makeFullReleasePlan({
+  repoRoot = root,
   today = new Date().toISOString().slice(0, 10),
   shardOverride = {},
 } = {}) {
-  const lists = gateLists(path.join(root, "sketches", "core-loop"));
+  const lists = gateLists(
+    path.join(repoRoot, "sketches", "core-loop"),
+    path.join(repoRoot, WEEKLY_FILE),
+  );
   const testCount = lists.tests.length;
   const botCount = lists.bots.length;
   const weeklyCount = lists.weekly.tests.length + lists.weekly.bots.length;
@@ -468,16 +472,24 @@ function makeFullReleasePlan({
 }
 
 test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN plan, and catches planted RED shard", () => {
-  const actualHead = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
-    encoding: "utf8",
-  }).stdout.trim();
-  const shortHead = actualHead.slice(0, 8);
-
   withTempDir("release-gate-real-", (dir) => {
+    const repoDir = path.join(dir, "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const { head: actualHead } = initTempGitRepo(repoDir, {
+      "sketches/core-loop/tests/alpha_unit_test.gd": "extends SceneTree\n",
+      "sketches/core-loop/tests/beta_unit_test.gd": "extends SceneTree\n",
+      "sketches/core-loop/tests/bot_alpha_test.gd": "# smoke: bots\nextends SceneTree\n",
+      "sketches/core-loop/tests/weekly_unit_test.gd": "extends SceneTree\n",
+      "project-guide/handoff/WEEKLY.tsv":
+        "test\tgroup\treason\treturns-when\nweekly_unit_test\tperf\tslow\twave-close\n",
+      "project-guide/handoff/KNOWN-FAILING.tsv":
+        "test\tkind\tcause\towner\tadded\treview\tcheck\nbeta_unit_test\tflake\tload timing\ttesting lane\t2026-11-20\t2099-01-01\t-\n",
+    });
+    const shortHead = actualHead.slice(0, 8);
     const planPath = path.join(dir, `w46-${shortHead}-gate-plan.md`);
-    writeFileSync(planPath, makeFullReleasePlan());
+    writeFileSync(planPath, makeFullReleasePlan({ repoRoot: repoDir }));
 
-    const r = releaseGateProduce({ planPath, head: actualHead, cwd: root });
+    const r = releaseGateProduce({ planPath, head: actualHead, cwd: repoDir });
     assert.equal(r.pass, true, r.measured);
     assert.equal(r.plant_caught, true, r.measured);
     assert.deepEqual(receiptRow(RELEASE_GATE_ROW, r, actualHead), {
@@ -489,20 +501,23 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
     writeFileSync(
       deferredPath,
       makeFullReleasePlan({
+        repoRoot: repoDir,
         shardOverride: { "bands A": "DEFERRED, last read in receipt w45/bands-a.md" },
       }),
     );
-    const deferred = releaseGateProduce({ planPath: deferredPath, head: actualHead, cwd: root });
+    const deferred = releaseGateProduce({ planPath: deferredPath, head: actualHead, cwd: repoDir });
     assert.equal(deferred.pass, false);
     assert.equal(deferred.plant_caught, true);
 
-    const wrongHead = releaseGateProduce({ planPath, head: OTHER_HEAD, cwd: root });
+    const wrongHead = releaseGateProduce({ planPath, head: OTHER_HEAD, cwd: repoDir });
     assert.equal(wrongHead.pass, false);
     assert.match(wrongHead.measured, /plan gates/);
 
-    writeFileSync(planPath, makeFullReleasePlan());
+    writeFileSync(planPath, makeFullReleasePlan({ repoRoot: repoDir }));
     const outFile = path.join(dir, "release-gate.json");
     const okCli = runCli("scripts/gate/release-gate-receipt.mjs", [
+      "--root",
+      repoDir,
       "--plan",
       planPath,
       "--head",
@@ -514,6 +529,8 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
     assert.equal(JSON.parse(readFileSync(outFile, "utf8")).pass, true);
 
     const missCli = runCli("scripts/gate/release-gate-receipt.mjs", [
+      "--root",
+      repoDir,
       "--plan",
       planPath,
       "--head",
@@ -522,6 +539,8 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
     assert.equal(missCli.status, 1);
 
     const badCli = runCli("scripts/gate/release-gate-receipt.mjs", [
+      "--root",
+      repoDir,
       "--plan",
       path.join(dir, "nope.md"),
       "--head",

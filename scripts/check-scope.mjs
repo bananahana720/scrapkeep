@@ -8,6 +8,8 @@ const noBuildToolingPaths = [
   /^scripts\/.*\.mjs$/,
   /^tests\/.*\.test\.js$/,
   /^tests\/fixtures\/check-scope\/.*\.json$/,
+  /^tools\/.*\.(?:sh|py|mjs)$/,
+  /^project-guide\/handoff\/sitting-kit\/.*\.test\.mjs$/,
 ];
 const classes = [
   {

@@ -89,6 +89,8 @@ const contentCases = [
     paths: [
       "GEMINI.md",
       ".agents/hooks.json",
+      ".agents/hooks/safety-gate.mjs",
+      "tools/godot-mcp/run.sh",
       "scripts/check-scope.mjs",
       "tests/antigravity-hooks.test.js",
       "tests/fixtures/check-scope/cases.json",

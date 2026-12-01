@@ -39,9 +39,14 @@ test("godot sketch change triggers godot and node tests without web build", () =
   assert.equal(res.docs, false);
 });
 
-test("sitting-kit and weekly.mjs trigger node and docs surfaces", () => {
+test("sitting-kit, .agents/hooks, and weekly.mjs trigger node and docs surfaces", () => {
   assert.equal(classifyAffected(["project-guide/handoff/sitting-kit/serve.mjs"]).node, true);
   assert.equal(classifyAffected(["scripts/gate/weekly.mjs"]).docs, true);
+  const hookRes = classifyAffected([".agents/hooks/safety-gate.mjs"]);
+  assert.equal(hookRes.node, true);
+  assert.equal(hookRes.docs, true);
+  assert.equal(hookRes.web, false);
+  assert.equal(hookRes.godot, false);
 });
 
 test("browser proof change triggers web build and node tests without godot", () => {

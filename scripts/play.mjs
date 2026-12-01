@@ -4,6 +4,7 @@ import {
   constants,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -14,6 +15,7 @@ import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { userDataEnv } from "./godot-home.mjs";
 import { binary, judge, sketchDirectories, testScripts } from "./sketch-smoke.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -188,21 +190,59 @@ export function resolve(entries, name, cwdTree = null) {
   return { ambiguous: [] };
 }
 
+export function playScratchEnv(dir, platform = process.platform) {
+  for (const sub of ["data", "config", "cache"]) {
+    mkdirSync(path.join(dir, sub), { recursive: true });
+  }
+  return {
+    ...userDataEnv(path.join(dir, "data"), platform),
+    XDG_CONFIG_HOME: path.join(dir, "config"),
+    XDG_CACHE_HOME: path.join(dir, "cache"),
+  };
+}
+
+function makePlayScratchDir(prefix = "run-") {
+  const base = path.join(root, "artifacts", "local", "play-home");
+  mkdirSync(base, { recursive: true });
+  return mkdtempSync(path.join(base, prefix));
+}
+
 function runHeadless(label, args) {
   return new Promise((resolveRun) => {
-    const child = spawn(binary, args);
+    const scratchDir = makePlayScratchDir("headless-");
+    const cleanup = () => rmSync(scratchDir, { recursive: true, force: true });
+    const child = spawn(binary, args, {
+      env: { ...process.env, ...playScratchEnv(scratchDir) },
+    });
     let output = "";
     let timedOut = false;
+    let settled = false;
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolveRun(payload);
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
     }, 120_000);
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
+    child.on("error", (error) => {
+      finish({
+        label,
+        ok: false,
+        reason: error.message,
+        status: -1,
+        crashed: false,
+        output: `${output}\n${error.message}`,
+      });
+    });
     child.on("close", (status, signal) => {
-      clearTimeout(timer);
       const verdict = judge({ test: args.includes("--script"), status, output });
-      resolveRun({
+      finish({
         label,
         ok: verdict.ok,
         reason: verdict.reason,
@@ -622,10 +662,18 @@ async function main(argv) {
     console.log(`${cyan("▶")} ${bold(entry.id)} ${dim(entry.directory)}`);
     console.log(dim("  Controls are in the game; closing its window quits.\n"));
     const extra = [...launchWords, ...afterDashes];
-    const result = spawnSync(binary, ["--path", entry.directory, ...extra], {
-      stdio: "inherit",
-    });
-    process.exit(result.status === null ? 1 : result.status);
+    const scratchDir = makePlayScratchDir("play-");
+    let exitCode = 1;
+    try {
+      const result = spawnSync(binary, ["--path", entry.directory, ...extra], {
+        stdio: "inherit",
+        env: { ...process.env, ...playScratchEnv(scratchDir) },
+      });
+      exitCode = result.status === null ? 1 : result.status;
+    } finally {
+      rmSync(scratchDir, { recursive: true, force: true });
+    }
+    process.exit(exitCode);
   } else if (command === "test" || command === "watch") {
     let targets = entries;
     if (name !== undefined && !name.startsWith("--")) {
@@ -678,13 +726,24 @@ async function main(argv) {
         ...afterDashes,
       ];
       const opener = findOnPath("claude-open");
+      const scratchDir = makePlayScratchDir("shot-");
       let result;
-      if (opener !== null) {
-        console.log(dim("shot.gd needs a real window; opened via claude-open on workspace 10.\n"));
-        result = spawnSync(opener, [binary, ...scriptArgs], shotSpawnOptions());
-      } else {
-        console.log(dim("claude-open not found on PATH; running headless instead.\n"));
-        result = spawnSync(binary, ["--headless", ...scriptArgs], shotSpawnOptions());
+      try {
+        const spawnOpts = {
+          ...shotSpawnOptions(),
+          env: { ...process.env, ...playScratchEnv(scratchDir) },
+        };
+        if (opener !== null) {
+          console.log(
+            dim("shot.gd needs a real window; opened via claude-open on workspace 10.\n"),
+          );
+          result = spawnSync(opener, [binary, ...scriptArgs], spawnOpts);
+        } else {
+          console.log(dim("claude-open not found on PATH; running headless instead.\n"));
+          result = spawnSync(binary, ["--headless", ...scriptArgs], spawnOpts);
+        }
+      } finally {
+        rmSync(scratchDir, { recursive: true, force: true });
       }
       const failure = shotLaunchFailure(result);
       if (failure !== null) {

@@ -320,3 +320,162 @@ test("defaultInspectProjectGodot fast-paths clean project.godot without spawning
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("denies macOS live Godot save paths while allowing scratch macOS save paths under artifacts/local/", () => {
+  for (const cmd of [
+    'rm -rf "$HOME/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
+    "rm -rf '/Users/andrew/Library/Application Support/Godot/app_userdata/core-loop'",
+    "cat ~/Library/Application\\ Support/Godot/app_userdata/core-loop/profile.json",
+    "rm -rf /Users/andrew/Library/Application Support/Godot/app_userdata/core-loop",
+    'cat "artifacts/local/../../Users/andrew/Library/Application Support/Godot/app_userdata/core-loop/save.json"',
+  ]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "deny", `Expected deny for macOS live save: ${cmd}`);
+  }
+
+  for (const [toolName, key] of [
+    ["edit_file", "Path"],
+    ["write_file", "Path"],
+    ["replace_file_content", "TargetFile"],
+  ]) {
+    const denied = evaluateHook({
+      toolCall: {
+        name: toolName,
+        args: {
+          [key]: "/Users/andrew/Library/Application Support/Godot/app_userdata/core-loop/save.json",
+        },
+      },
+      cwd: root,
+    });
+    assert.equal(denied.decision, "deny", `Expected deny for ${toolName} on macOS live save`);
+  }
+
+  for (const safeCmd of [
+    'cat "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json"',
+    "ls '/repo/artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop'",
+  ]) {
+    const allowed = runHookCli({
+      toolCall: { name: "run_command", args: { CommandLine: safeCmd } },
+      cwd: root,
+    });
+    assert.equal(allowed.decision, "allow", `Expected allow for macOS scratch save: ${safeCmd}`);
+  }
+
+  for (const scratchPath of [
+    path.join(
+      root,
+      "artifacts/local/godot-home/Library/Application Support/Godot/app_userdata/core-loop/profile.json",
+    ),
+    "artifacts/local/home/Library/Application Support/Godot/app_userdata/core-loop/settings.cfg",
+  ]) {
+    const allowed = runHookCli({
+      toolCall: { name: "edit_file", args: { Path: scratchPath } },
+      cwd: root,
+    });
+    assert.equal(
+      allowed.decision,
+      "allow",
+      `Expected allow for edit_file scratch path: ${scratchPath}`,
+    );
+  }
+});
+
+test("guards package-lock.json and non-scripts root package.json mutations while allowing scripts-only edits", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-pkg-hook-"));
+  try {
+    const pkgPath = path.join(tmp, "package.json");
+    const lockPath = path.join(tmp, "package-lock.json");
+    const basePkg = {
+      name: "scrapkeep",
+      version: "1.0.0",
+      scripts: { test: "node --test tests/*.test.js" },
+      dependencies: { three: "^0.180.0" },
+      devDependencies: { oxlint: "1.94.0" },
+    };
+    writeFileSync(pkgPath, JSON.stringify(basePkg, null, 2) + "\n");
+    writeFileSync(lockPath, "{}\n");
+
+    const lockEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: { Path: lockPath, Target: "{}", Replacement: '{"lockfileVersion":3}' },
+      },
+      cwd: tmp,
+    });
+    assert.equal(lockEdit.decision, "ask");
+
+    const depEdit = evaluateHook({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: "package.json",
+          Target: '"three": "^0.180.0"',
+          Replacement: '"three": "^0.181.0"',
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(depEdit.decision, "ask");
+
+    const devDepChunkEdit = evaluateHook({
+      toolCall: {
+        name: "multi_replace_file_content",
+        args: {
+          AbsolutePath: pkgPath,
+          ReplacementChunks: [
+            { TargetContent: '"oxlint": "1.94.0"', ReplacementContent: '"oxlint": "2.0.0"' },
+          ],
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(devDepChunkEdit.decision, "ask");
+
+    const npmPkgSet = evaluateHook({
+      toolCall: {
+        name: "run_command",
+        args: { CommandLine: "npm pkg set dependencies.foo=1.0.0" },
+      },
+      cwd: tmp,
+    });
+    assert.equal(npmPkgSet.decision, "ask");
+
+    const scriptsEdit = runHookCli({
+      toolCall: {
+        name: "edit_file",
+        args: {
+          Path: "package.json",
+          Target: '"test": "node --test tests/*.test.js"',
+          Replacement: '"test": "node --test tests/*.test.js scripts/*.test.mjs"',
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(scriptsEdit.decision, "allow");
+
+    const scriptsWrite = evaluateHook({
+      toolCall: {
+        name: "write_file",
+        args: {
+          Path: pkgPath,
+          Content:
+            JSON.stringify(
+              {
+                ...basePkg,
+                scripts: { test: "node --test tests/*.test.js", lint: "oxlint" },
+              },
+              null,
+              2,
+            ) + "\n",
+        },
+      },
+      cwd: tmp,
+    });
+    assert.equal(scriptsWrite.decision, "allow");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -12,6 +12,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "./godot-home.mjs";
 import * as smoke from "./sketch-smoke.mjs";
 import {
   BANDS,
@@ -278,21 +279,39 @@ export function artifacts(step, output = "") {
   return {};
 }
 
-export function runProcess(step, timeoutMs) {
+export function runProcess(step, timeoutMs, platform = process.platform) {
   return new Promise((resolve) => {
     const launch = commandFor(step);
     const state = path.join(step.state_dir, "state");
+    const dataDir = path.join(state, "data");
+    for (const kind of ["data", "config", "cache"]) {
+      mkdirSync(path.join(state, kind), { recursive: true });
+    }
     const env = { ...process.env };
     if (step.kind === "export") {
       const realData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
-      const godotData = path.join(state, "data", "godot");
+      const godotData = path.join(dataDir, "godot");
       mkdirSync(godotData, { recursive: true });
       const templates = path.join(godotData, "export_templates");
       if (!existsSync(templates))
         symlinkSync(path.join(realData, "godot/export_templates"), templates);
+      if (platform === "darwin") {
+        const macRealTemplates = path.join(
+          os.homedir(),
+          "Library/Application Support/Godot/export_templates",
+        );
+        if (existsSync(macRealTemplates)) {
+          const macGodotDir = path.join(dataDir, "Library/Application Support/Godot");
+          mkdirSync(macGodotDir, { recursive: true });
+          const macTemplates = path.join(macGodotDir, "export_templates");
+          if (!existsSync(macTemplates)) symlinkSync(macRealTemplates, macTemplates);
+        }
+      }
     }
-    for (const kind of ["DATA", "CONFIG", "CACHE"])
-      env[`XDG_${kind}_HOME`] = path.join(state, kind.toLowerCase());
+    Object.assign(env, userDataEnv(dataDir, platform), {
+      XDG_CONFIG_HOME: path.join(state, "config"),
+      XDG_CACHE_HOME: path.join(state, "cache"),
+    });
     const child = spawn(launch.command, launch.args, {
       cwd: root,
       env,

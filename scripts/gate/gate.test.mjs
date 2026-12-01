@@ -7,7 +7,15 @@ import path from "node:path";
 import { indexFromFiles } from "../sketch-fast.mjs";
 import { parseLedger } from "../known-failing.mjs";
 import { place, sortChanges, testsToRerun } from "./carry.mjs";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import {
   WEEKLY_HEADER,
@@ -46,6 +54,7 @@ import {
   tallyRows,
 } from "./tally.mjs";
 import { WEEKLY_FILE, checkWeekly } from "./weekly.mjs";
+import { runAlone } from "./solo-run.mjs";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const ledger = parseLedger(
@@ -1243,4 +1252,19 @@ test("godotBinary falls back to the sketch-smoke default binary when GODOT_BIN i
     "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64",
   );
   assert.throws(() => godotBinary({}, () => false), /Godot not found/);
+});
+
+test("runAlone removes its temporary solo-* directory even when sketch-smoke is missing", () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-solo-cwd-"));
+  const prefix = "solo-cleanup_probe_test-";
+  try {
+    const beforeList = readdirSync(os.tmpdir()).filter((name) => name.startsWith(prefix));
+    const result = runAlone(cwd, "cleanup_probe_test");
+    assert.equal(result.ok, false);
+    const afterList = readdirSync(os.tmpdir()).filter((name) => name.startsWith(prefix));
+    const leaked = afterList.filter((name) => !beforeList.includes(name));
+    assert.deepEqual(leaked, []);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

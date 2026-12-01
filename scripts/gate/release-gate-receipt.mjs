@@ -41,7 +41,7 @@ export function plantRedShard(planText) {
 export function runTally(planPath, { cwd = root } = {}) {
   const res = spawnSync(
     process.execPath,
-    [path.join(cwd, "scripts", "gate", "tally.mjs"), "--plan", planPath],
+    [path.join(root, "scripts", "gate", "tally.mjs"), "--root", cwd, "--plan", planPath],
     { cwd, encoding: "utf8", maxBuffer: 1 << 24 },
   );
   return {
@@ -129,7 +129,7 @@ export function produce({ planPath, head, cwd = root, run = runTally } = {}) {
 }
 
 export function parseArgs(argv) {
-  const args = { planPath: null, head: null, out: null };
+  const args = { planPath: null, head: null, out: null, cwd: root };
   const take = (i, flag) => {
     const val = argv[i + 1];
     if (val === undefined || val === "" || val.startsWith("--")) {
@@ -145,11 +145,13 @@ export function parseArgs(argv) {
     else if (a.startsWith("--head=")) args.head = a.slice("--head=".length);
     else if (a === "--out") args.out = take(i++, a);
     else if (a.startsWith("--out=")) args.out = a.slice("--out=".length);
+    else if (a === "--root") args.cwd = path.resolve(take(i++, a));
+    else if (a.startsWith("--root=")) args.cwd = path.resolve(a.slice("--root=".length));
     else throw new Error(`unknown argument: ${a}`);
   }
   if (!args.planPath || !args.head) {
     throw new Error(
-      "usage: release-gate-receipt.mjs --plan <gate-plan.md> --head <sha> [--out <file>]",
+      "usage: release-gate-receipt.mjs --plan <gate-plan.md> --head <sha> [--root <dir>] [--out <file>]",
     );
   }
   if (!COMMIT.test(args.head)) {
