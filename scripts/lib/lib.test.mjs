@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -13,7 +21,14 @@ import {
   writeJsonAtomic,
   writeReceiptOutput,
 } from "./cli.mjs";
-import { globToRegExp, parseTsv, sha256File, sha256Hex, walkEntries, walkFiles } from "./fs-walk.mjs";
+import {
+  globToRegExp,
+  parseTsv,
+  sha256File,
+  sha256Hex,
+  walkEntries,
+  walkFiles,
+} from "./fs-walk.mjs";
 import { gitExec, gitLines, gitOptional } from "./git.mjs";
 import {
   CLOUD_LINUX_GODOT,
@@ -118,8 +133,14 @@ test("git helpers execute bounded commands and return null on optional misses", 
     const head = gitExec(["rev-parse", "HEAD"], { cwd: tmp });
     assert.match(head, /^[0-9a-f]{40}$/);
     assert.deepEqual(gitLines(["ls-files"], { cwd: tmp }), ["a.txt", "b.txt"]);
-    assert.equal(gitOptional(["rev-parse", "--verify", "--quiet", "refs/does-not-exist"], { cwd: tmp }), null);
-    assert.throws(() => gitExec(["rev-parse", "--verify", "refs/does-not-exist"], { cwd: tmp }), /git rev-parse failed/);
+    assert.equal(
+      gitOptional(["rev-parse", "--verify", "--quiet", "refs/does-not-exist"], { cwd: tmp }),
+      null,
+    );
+    assert.throws(
+      () => gitExec(["rev-parse", "--verify", "refs/does-not-exist"], { cwd: tmp }),
+      /git rev-parse failed/,
+    );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -153,7 +174,10 @@ test("godot-runtime resolves binaries across platforms and builds isolated Linux
     }),
     RECORDED_LINUX_GODOT,
   );
-  assert.throws(() => requireGodotBinary({ env: {}, exists: () => false }), /Godot binary not found/);
+  assert.throws(
+    () => requireGodotBinary({ env: {}, exists: () => false }),
+    /Godot binary not found/,
+  );
   assert.throws(
     () => requireGodotBinary({ env: {}, explicitOnly: true, exists: () => true }),
     /set GODOT_BIN/,
