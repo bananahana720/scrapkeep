@@ -1,0 +1,64 @@
+# Architecture Entropy Reduction Progress
+
+Quantitative baseline, serial integration receipt ledger, and live architectural entropy scoreboard for the `reduce_architectural_entropy` initiative.
+
+Cross-references: [ARCHITECTURE-MAP.md](./ARCHITECTURE-MAP.md) · [OPTIMIZATION-POOL.md](./OPTIMIZATION-POOL.md) · [PENDING-DECISIONS.md](./PENDING-DECISIONS.md)
+
+---
+
+## Baseline Metrics (`HEAD` `aa5c74047`)
+
+Measured on Mac Studio (`darwin` arm64, Node `v22+`, Godot `4.7.2.stable.official.ed1daf0bf`) prior to any refactoring edits:
+
+### Toolchain & Test Baseline
+
+| Check / Surface | Baseline Result (`aa5c74047`) | Wall Time | Notes |
+| --- | --- | ---: | --- |
+| `node scripts/import-stamp.mjs import` | `PASS` (1 pass, tree `efb5bca50`) | `20.80 s` | Isolated scratch `HOME` + `XDG_DATA_HOME`. |
+| `npm run sketch:fast -- --test run_store_test --test profile_store_test` | `PASS` (`2/2` tests, `0` flaky, `0` base-red) | `3.27 s` | Cached import stamp; `safe_store_test` does not exist by that filename. |
+| `npm test` (`scripts/ci/node-tests.mjs`) | `PASS` (`1,123` pass, `0` fail, `1` skipped `w15`) | `10.49 s` | `13` additional `scripts/**/*.test.mjs` files (`85` tests) were orphaned from `package.json#scripts.test` (`sitting-producers.test.mjs:476` failed due to live `KNOWN-FAILING.tsv` `2026-11-28` review dates; queued in [NG-1](./OPTIMIZATION-POOL.md#ng-1)). |
+| `npm run lint:js` (`oxlint`) | `PASS` (`0` warnings, `0` errors across `200` files) | `0.23 s` | Excludes `.agents/hooks/` and `project-guide/handoff/sitting-kit/` at baseline. |
+| `npm run format:check` (`oxfmt`) | `FAIL` (`68 / 261` files) | `0.21 s` | Directory args scan `.md`/`.json`/`.css` (`format-changed.mjs` filters `JS_FILE` only) + ~32 pre-Wave-44 JS/MJS files; queued in [NG-4](./OPTIMIZATION-POOL.md#ng-4). |
+| `npm run check:project` | `PASS` (`27` Markdown files, `105` links, lockfile parity) | `0.18 s` | — |
+| `npm run check:docs` | `PASS` (`47` Markdown files, `1,887` links, `0` failures) | `0.47 s` | Includes `check:skills` (`0.20s`), `check:agents` (`0.20s`), `wave-state`, `known-failing` (`15` `INFO` overdue review notes), and `DECISIONS.md` letters. |
+| `npm run sketch:lint` | `PASS` (`0` findings, `3,881` player strings) | `1.19 s` | Baseline pins: `L1=15 L2=2 L3=2 L4=1 W1=0 W2=0 W4=0 W6=27 W7=1 S8=0`. |
+| TLA+ Formal Sync (`11` specs, `38` `.gd` files) | `PASS` (`11/11` `drifted: NONE`) | `<0.50 s` | Verified via `scripts/gate/model-receipts.mjs` coverage diff against sync commits. |
+
+### Architectural Entropy Baseline
+
+| Entropy Metric | Baseline Count (`aa5c74047`) | Target Direction | Enforcing Guard |
+| --- | ---: | --- | --- |
+| Compile-time circular `preload` / `extends` / `class_name` SCCs | `6` SCCs (`SCC-1`..`SCC-6`, incl. `SCC-5` loader deadlock) | `0` SCCs | `sketch-lint` `L11a` (queued in [NG-3](./OPTIMIZATION-POOL.md#ng-3)) |
+| Two-file `preload` + runtime `load()` cycles | `4` pairs | `0` pairs | `sketch-lint` `L11a` / review |
+| Upward cross-layer `src -> src` dependency sites (vs 7-tier DAG) | `315` sites | Monotonic downward ratchet (`0` new) | `sketch-lint` `L11b` (queued in [NG-3](./OPTIMIZATION-POOL.md#ng-3)) |
+| `tools/*.gd -> res://tests/` dependency sites | `12` sites | `0` sites | `sketch-lint` `L11b` (queued in [NG-3](./OPTIMIZATION-POOL.md#ng-3)) |
+| Cross-file non-virtual private `_` reach-ins (`src/` + `tools/`) | `908` sites (`501` `src/`, `407` `tools/`) | Monotonic downward ratchet (`0` new) | `sketch-lint` `L12` (queued in [NG-3](./OPTIMIZATION-POOL.md#ng-3)) |
+| `deep-sweep` full-tree leads (`D1` / `D2` / `D3` / `D4` / `D5`) | `2,346` (`D1=200, D2=876, D3=291, D4=960, D5=19`) | Net reduction every round | `scripts/deep-sweep.mjs` + `L12` |
+| Orphaned `*.test.{js,mjs}` files outside `npm test` | `13` suites (`85` tests) | `0` orphaned suites | Rule `N1` ([NG-1](./OPTIMIZATION-POOL.md#ng-1)) |
+| Godot-spawning scripts bypassing macOS+Linux scratch save isolation | `5` live-save leaks + `1` `/tmp` leak | `0` leaks | Rule `N2` + `safety-gate.mjs` ([NG-1](./OPTIMIZATION-POOL.md#ng-1), [NG-2](./OPTIMIZATION-POOL.md#ng-2)) |
+| Duplicated `scripts/**/*.mjs` root / `isMain` / git / Godot-bin sites | `135` root + `70` `isMain` + `44` git + `14` bin | Canonical `scripts/lib/*` | Rule `N2` ([NG-2](./OPTIMIZATION-POOL.md#ng-2)) |
+
+---
+
+## Integrated Batches
+
+Append-only ledger of reviewed, gate-verified batches landed serially onto `reduce_architectural_entropy`:
+
+| Round | Batch ID | Integrated Commit | Owner | Reviewer Verdict | Complexity / Entropy Delta | Verification Receipt |
+| :---: | --- | --- | --- | --- | --- | --- |
+| `2` | **G-1** | *(this commit)* | `gate-integrator` | Governance seed (`#17`) | Established canonical governance suite (`ARCHITECTURE-MAP.md`, `OPTIMIZATION-POOL.md`, `PROGRESS.md`, `PENDING-DECISIONS.md`) synthesizing all 6 Round 1 audits (`aa5c74047` baseline). | `npm run check:project` PASS, `npm run check:docs` PASS (`0` failures) |
+
+---
+
+## Current Entropy Scoreboard
+
+Updated on every serial integration commit onto `reduce_architectural_entropy`:
+
+| Metric | Baseline (`aa5c74047`) | Current | Net Delta |
+| --- | ---: | ---: | ---: |
+| Orphaned Node test suites | `13` | `13` *(NG-1 in flight)* | `0` |
+| Live-save / temp-dir isolation leaks | `6` | `6` *(NG-1 in flight)* | `0` |
+| Compile-time GDScript SCCs | `6` | `6` *(CS-1, SW-1, UP-1 in flight)* | `0` |
+| Cross-file private `_` reach-ins (`D2`) | `908` | `908` *(SW-1, CS-1, UP-1 in flight)* | `0` |
+| Giant files `>= 1,500` LOC (`D5`) | `19` | `19` *(SW-1 `rivet_kit.gd` split in flight)* | `0` |
+| TLA+ formal models in sync | `11 / 11` | `11 / 11` | `0` drift |
