@@ -76,6 +76,9 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const TallyKit := preload("res://src/combat/tally_kit.gd")
+const Swatter := preload("res://src/combat/swatter.gd")
 const W50_ASSET_HOOKS_PATH := "res://src/presentation/w50_asset_hooks.gd"
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
@@ -211,6 +214,8 @@ func _reset() -> void:
 	Accretion.reset_for_tests()
 	PanelShell.reset_for_tests()
 	SectorCarver.reset_for_tests()
+	EnemyModelKit.reset_for_tests()
+	TallyKit.reset_for_tests()
 	StakeDevices.reset_for_tests()
 	HazardHits.reset_for_tests()
 	ParkTerrain.reset_for_tests()
@@ -255,6 +260,7 @@ func _reset() -> void:
 	MusicRows.stem_dir = ""
 	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
 	QuietGun.housing_path = QuietGun.HOUSING
+	Swatter.parts_override = []
 
 
 static func _clear_dir(path: String) -> void:
