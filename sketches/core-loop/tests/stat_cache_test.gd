@@ -71,7 +71,7 @@ func _physics_process(_delta: float) -> bool:
 			return _finish()
 		_game.ctx.calm = true
 		_game.player.source = Intent.Scripted.new()
-		_build = _game.ctx.get_meta("build")
+		_build = _game.ctx.build
 		_watch_driven_run()
 		_game.flow.press_start()
 		_game.flow.choose_class(0)

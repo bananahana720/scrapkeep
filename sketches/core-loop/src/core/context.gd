@@ -58,9 +58,7 @@ func _init(hit_stop_impl := Callable()) -> void:
 
 
 func build_module() -> Node:
-	if build != null:
-		return build
-	return get_meta("build") if has_meta("build") else null
+	return build
 
 
 func aim_origin() -> Vector3:

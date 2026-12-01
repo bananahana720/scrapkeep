@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Panels := preload("res://src/build/panels.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -127,17 +128,16 @@ static func forced() -> Variant:
 
 
 static func _cli_forced() -> Variant:
-	for arg in OS.get_cmdline_user_args():
-		var text := String(arg)
-		if text.begins_with("--shift-variant="):
-			var raw := text.substr("--shift-variant=".length()).strip_edges()
-			if raw == "" or raw == "none":
-				return []
-			var parts := []
-			for part in raw.split(",", false):
-				parts.append(part.strip_edges())
-			return _sanitize(parts)
-	return null
+	var vals := AppShell.flag_values("--shift-variant=", true)
+	if vals.is_empty():
+		return null
+	var raw := vals[0].strip_edges()
+	if raw == "" or raw == "none":
+		return []
+	var parts := []
+	for part in raw.split(",", false):
+		parts.append(part.strip_edges())
+	return _sanitize(parts)
 
 
 static func _sanitize(ids: Array) -> Array:

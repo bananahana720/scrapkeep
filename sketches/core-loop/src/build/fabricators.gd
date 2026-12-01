@@ -27,7 +27,6 @@ const PROMPT_REACH := 45.0
 const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
 const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic Scrap Ingot"}
-const INGOT_META := "w50_scrap_ingots"
 
 var _rng: RandomNumberGenerator
 var _class_id := ""
@@ -117,10 +116,10 @@ static func can_scrap(part_id: String, run) -> bool:
 static func _ingot_store(run) -> Dictionary:
 	if run == null:
 		return {1: 0, 2: 0, 3: 0}
-	var raw = run.get_meta(INGOT_META) if run.has_meta(INGOT_META) else null
-	if not (raw is Dictionary):
+	var raw: Dictionary = run.scrap_ingots
+	if raw.is_empty():
 		raw = {1: 0, 2: 0, 3: 0}
-		run.set_meta(INGOT_META, raw)
+		run.scrap_ingots = raw
 	for t in INGOT_TIERS:
 		if not raw.has(t):
 			raw[t] = 0
@@ -141,7 +140,7 @@ static func ingot_count(run, tier: int) -> int:
 static func reset_ingots(run) -> void:
 	if run == null:
 		return
-	run.set_meta(INGOT_META, {1: 0, 2: 0, 3: 0})
+	run.scrap_ingots = {1: 0, 2: 0, 3: 0}
 
 
 static func ingots_to_doc(run) -> Dictionary:
@@ -159,7 +158,7 @@ static func ingots_from_doc(run, doc) -> bool:
 				or float(raw) < 0.0 or float(raw) != floorf(float(raw)):
 			return false
 		next[t] = int(raw)
-	run.set_meta(INGOT_META, next)
+	run.scrap_ingots = next
 	return true
 
 

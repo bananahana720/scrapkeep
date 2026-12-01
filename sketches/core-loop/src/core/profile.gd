@@ -76,7 +76,7 @@ func load_profile() -> bool:
 	if read["state"] == "missing":
 		return true
 	if read["state"] == "newer":
-		return _refuse("%s; playing without saving" % read["why"])
+		return refuse_saving("%s; playing without saving" % read["why"])
 	if read["state"] != "ok":
 		return _reject(read["why"])
 	_doc = read["doc"]
@@ -542,6 +542,17 @@ func set_camp(doc: Dictionary) -> void:
 	_doc["camp"] = doc.duplicate(true)
 
 
+func camp_get(key: String, fallback: Variant = null) -> Variant:
+	var got = _doc["camp"].get(key, fallback)
+	if got is Dictionary or got is Array:
+		return got.duplicate(true)
+	return got
+
+
+func camp_set(key: String, value: Variant) -> void:
+	_doc["camp"][key] = value.duplicate(true) if (value is Dictionary or value is Array) else value
+
+
 func rewards_settled() -> bool:
 	return bool(_doc["rewards_settled"])
 
@@ -558,7 +569,7 @@ func _add(list: Array, id: String) -> void:
 		list.append(id)
 
 
-func _refuse(why: String) -> bool:
+func refuse_saving(why: String) -> bool:
 	can_save = false
 	_refusal = "not saving: %s" % why
 	last_error = why
@@ -568,7 +579,7 @@ func _refuse(why: String) -> bool:
 func _reject(why: String) -> bool:
 	var kept := SafeStore.quarantine(path)
 	if kept.is_empty():
-		return _refuse("%s and could not be moved aside; not saving this session" % why)
+		return refuse_saving("%s and could not be moved aside; not saving this session" % why)
 	last_error = "%s; kept as %s" % [why, kept]
 	return false
 
@@ -655,7 +666,7 @@ static func _retire_cosmetics(doc: Dictionary) -> void:
 
 
 func _shape_ok(doc: Dictionary) -> bool:
-	if SafeStore.parse(JSON.stringify(doc), TYPE_DICTIONARY, SHAPE) == null:
+	if not SafeStore.shape_ok(doc, SHAPE):
 		return false
 	if doc.has("last_pilot") and typeof(doc["last_pilot"]) != TYPE_STRING:
 		return false

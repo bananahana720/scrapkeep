@@ -368,7 +368,7 @@ func _trail_checks() -> void:
 	_check("a patch deals 14 to a 30 hp enemy", is_equal_approx(mid.hp, 16.0) and is_instance_valid(mid) and mid.last_damage_source == "", "hp %.1f, source '%s'" % [mid.hp, mid.last_damage_source])
 	_drop(mid)
 	# A patch kills a 10 hp enemy: scrap and run.kills count it, no item, shrapnel or Rampage sees it.
-	var build = _game.ctx.get_meta("build")
+	var build = _game.ctx.build
 	var refunds := [0]
 	_combat._actions["refund_move"] = func(_s: float): refunds[0] += 1
 	build.sheet.transformers.append("shrapnel_bloom")

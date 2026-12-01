@@ -145,7 +145,7 @@ func _hold_synergy() -> void:
 	_game.run.parts.clear()
 	_game.run.parts.append(call["a"])
 	_game.run.parts.append(call["b"])
-	_game.ctx.get_meta("build").recompute()
+	_game.ctx.build.recompute()
 
 
 var _was_staggered := false

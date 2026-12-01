@@ -65,7 +65,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.events.scrap_collected.connect(func(amount: int, _at: Vector3, _total: int): _collected += amount)
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_build = _game.ctx.get_meta("build")
+			_build = _game.ctx.build
 			_phase = "settle"
 		"settle":
 			_wait += 1

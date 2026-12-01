@@ -33,7 +33,6 @@ const ORDER_W50: Array[String] = [
 
 const DUPLICATOR_WINDOW_S := 12.0
 const OVERLOAD_ECHO_MULT := 0.75
-const W50_STATE_META := "w50_consumable_state"
 
 const BELT_PART_ID := "pocket_belt"
 const BELT_PRICE := 90
@@ -336,17 +335,17 @@ static func roll_id(rng: RandomNumberGenerator, exclude: Array = []) -> String:
 static func _w50_state(run) -> Dictionary:
 	if run == null:
 		return {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
-	var raw = run.get_meta(W50_STATE_META) if run.has_meta(W50_STATE_META) else null
-	if not (raw is Dictionary):
+	var raw: Dictionary = run.consumable_state
+	if raw.is_empty():
 		raw = {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
-		run.set_meta(W50_STATE_META, raw)
+		run.consumable_state = raw
 	return raw
 
 
 static func clear_w50(run) -> void:
 	if run == null:
 		return
-	run.set_meta(W50_STATE_META, {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0})
+	run.consumable_state = {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
 
 
 static func duplicator_left(run) -> float:

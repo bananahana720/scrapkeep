@@ -15,7 +15,6 @@ const COG_SCOOP_STREAK_COGS := 2
 const COG_SCOOP_STAGE_CAP := 24
 const CADDY_EVERY_CLEARS := 2
 const CADDY_STAGE_CAP := 3
-const SALVAGE_META := "w50_companion_salvage"
 const PRIMER_SECONDS := 3.0
 const PRIMER_COIL_MULT := 1.5
 const PRIMER_MESH_SHARE := 0.4
@@ -145,19 +144,23 @@ var sockets: Array[String] = []
 var _escape_spent := false
 
 
-static func _row(id: String) -> Dictionary:
+static func row_of(id: String) -> Dictionary:
 	for p in PIECES:
 		if p["id"] == id:
 			return p
 	return {}
 
 
+static func _row(id: String) -> Dictionary:
+	return row_of(id)
+
+
 static func family_of(id: String) -> String:
-	return String(_row(id).get("family", ""))
+	return String(row_of(id).get("family", ""))
 
 
 static func escape_of(id: String) -> Dictionary:
-	return _row(id).get("escape", {})
+	return row_of(id).get("escape", {})
 
 
 static func pick(state: Dictionary, table: Dictionary = DRIVERS) -> Dictionary:
@@ -508,17 +511,17 @@ static func _salvage_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(SALVAGE_META) if run.has_meta(SALVAGE_META) else null
-	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
+	var raw: Dictionary = run.companion_salvage
+	if raw.is_empty() or int(raw.get("stage", -1)) != cur:
 		raw = {"stage": cur, "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
-		run.set_meta(SALVAGE_META, raw)
+		run.companion_salvage = raw
 	return raw
 
 
 static func reset_salvage_stage(run) -> void:
 	if run == null:
 		return
-	run.set_meta(SALVAGE_META, {"stage": int(run.stage), "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0})
+	run.companion_salvage = {"stage": int(run.stage), "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
 
 
 static func on_salvage_kill(run, table: Dictionary = DRIVERS) -> Dictionary:

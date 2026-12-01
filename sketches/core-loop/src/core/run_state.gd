@@ -10,6 +10,10 @@ const Roster := preload("res://src/combat/roster.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
+const TradePockets := preload("res://src/world/trade_pockets.gd")
+const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const MAX_HP := 100.0
 const CONSUMABLE_SLOTS_DEFAULT := 1
 const CONSUMABLE_SLOTS_MAX := 2
@@ -44,7 +48,11 @@ var mass := 0.0
 var bonus_cores := 0
 var pocket_draw_cache := {}
 var _pocket_draw_entrance_doc := {}
-var trade_memory := preload("res://src/world/trade_pockets.gd").memory()
+var trade_memory := TradePockets.memory()
+var companion_salvage: Dictionary = {}
+var consumable_state: Dictionary = {}
+var scrap_ingots: Dictionary = {}
+var loop_tally: Dictionary = {}
 var run_id := ""
 var parts: Array[String] = []
 var panels: Array[String] = []
@@ -176,7 +184,7 @@ func begin(chosen_class: Resource) -> void:
 	_stage_starts = {}
 	pocket_draw_cache = {}
 	_pocket_draw_entrance_doc = {}
-	trade_memory = preload("res://src/world/trade_pockets.gd").memory()
+	trade_memory = TradePockets.memory()
 	if run_seed_override != null:
 		run_id = "bot-%d" % int(run_seed_override)
 	else:
@@ -198,9 +206,12 @@ func begin(chosen_class: Resource) -> void:
 	retries_spent = {}
 	death_save_spent = false
 	extra = {}
-	for meta_key in ["w50_scrap_ingots", "w50_consumable_state", "w50_trade_contracts", "w50_companion_salvage"]:
-		if has_meta(meta_key):
-			remove_meta(meta_key)
+	companion_salvage = {}
+	consumable_state = {}
+	scrap_ingots = {}
+	loop_tally = {}
+	if has_meta("w50_trade_contracts"):
+		remove_meta("w50_trade_contracts")
 	_loaded_class_id = ""
 	tree_picks.clear()
 	tree_allowed = 0
@@ -254,7 +265,7 @@ func override_on(effect_key: String) -> bool:
 func base_max_hp() -> float:
 	var pilot := class_def
 	if pilot == null and _loaded_class_id != "":
-		pilot = preload("res://src/core/class_def.gd").by_id(_loaded_class_id)
+		pilot = ClassDef.by_id(_loaded_class_id)
 	var base := MAX_HP
 	if pilot != null and pilot.get("base_hp") != null:
 		base = float(pilot.base_hp) + float(pilot.hp_growth) * (_heft_class - 1)
@@ -828,7 +839,7 @@ func enter_stage(index: int) -> void:
 	if index != stage:
 		for offer in trade_memory.seen:
 			if int(offer.stage) == stage and not trade_memory.decisions.has(str(stage)):
-				preload("res://src/world/trade_pockets.gd").decide(trade_memory, offer, false)
+				TradePockets.decide(trade_memory, offer, false)
 	if carried_core > 0:
 		arrived_core = carried_core
 		end_ride()
@@ -866,7 +877,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"panels": panels.duplicate(),
 		"consumables": consumables.duplicate(),
 		"consumable_slots": consumable_slots,
-		"scrap_ingots": preload("res://src/build/fabricators.gd").ingots_to_doc(self),
+		"scrap_ingots": Fabricators.ingots_to_doc(self),
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
@@ -892,7 +903,7 @@ func set_snapshot_entry(entry_position: Vector3, entry_velocity: Vector3, camera
 			record["camera_yaw"] = camera_yaw
 			record["pocket_draw_cache"] = pocket_draw_cache.duplicate(true)
 	_pocket_draw_entrance_doc.clear()
-	_pocket_draw_entrance_doc.merge(preload("res://src/world/pockets/pocket_draw.gd").to_doc(pocket_draw_cache))
+	_pocket_draw_entrance_doc.merge(PocketDraw.to_doc(pocket_draw_cache))
 
 
 func has_stage_start(index: int) -> bool:
@@ -921,7 +932,7 @@ func restore() -> void:
 	landed = false
 	_tier_closed = false
 	pocket_draw_cache = (_snapshot.get("pocket_draw_cache", pocket_draw_cache) as Dictionary).duplicate(true)
-	trade_memory = (_snapshot.get("trade_memory", preload("res://src/world/trade_pockets.gd").memory()) as Dictionary).duplicate(true)
+	trade_memory = (_snapshot.get("trade_memory", TradePockets.memory()) as Dictionary).duplicate(true)
 	stage = _snapshot["stage"]
 	max_hp = _snapshot["max_hp"]
 	hp = _snapshot["hp"]
@@ -940,9 +951,9 @@ func restore() -> void:
 	consumables.assign(_snapshot.get("consumables", []))
 	consumable_slots = clampi(int(_snapshot.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
 	if _snapshot.has("scrap_ingots"):
-		preload("res://src/build/fabricators.gd").ingots_from_doc(self, _snapshot["scrap_ingots"])
+		Fabricators.ingots_from_doc(self, _snapshot["scrap_ingots"])
 	else:
-		preload("res://src/build/fabricators.gd").reset_ingots(self)
+		Fabricators.reset_ingots(self)
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
 	events_won.assign(_snapshot["events_won"])
@@ -1025,7 +1036,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 	var spent := {}
 	for w in retries_spent:
 		spent[str(int(w))] = int(retries_spent[w])
-	_pocket_draw_entrance_doc = preload("res://src/world/pockets/pocket_draw.gd").to_doc(pocket_draw_cache)
+	_pocket_draw_entrance_doc = PocketDraw.to_doc(pocket_draw_cache)
 	var doc := {}
 	for key in extra:
 		doc[key] = extra[key]
@@ -1067,7 +1078,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"run_tallies": tallies(),
 		"seen_wardens": _seen_wardens.keys(),
 		"pocket_draw_cache": _pocket_draw_entrance_doc,
-		"trade_memory": preload("res://src/world/trade_pockets.gd").to_doc(_snapshot.get("trade_memory", trade_memory)),
+		"trade_memory": TradePockets.to_doc(_snapshot.get("trade_memory", trade_memory)),
 	}, true)
 	if not panels.is_empty():
 		doc["panels"] = Array(panels)
@@ -1075,7 +1086,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		doc["consumables"] = Array(consumables)
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
 		doc["consumable_slots"] = consumable_slots
-	var ingot_doc: Dictionary = preload("res://src/build/fabricators.gd").ingots_to_doc(self)
+	var ingot_doc: Dictionary = Fabricators.ingots_to_doc(self)
 	if int(ingot_doc.get("1", 0)) > 0 or int(ingot_doc.get("2", 0)) > 0 or int(ingot_doc.get("3", 0)) > 0:
 		doc["scrap_ingots"] = ingot_doc
 	if arrived_core > 0:
@@ -1091,7 +1102,7 @@ func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
 	var doc := to_entrance_doc(tree)
 	doc["cleared"] = true
 	doc["entry_velocity"] = [launch_velocity.x, launch_velocity.y, launch_velocity.z]
-	doc["trade_memory"] = preload("res://src/world/trade_pockets.gd").to_doc(trade_memory)
+	doc["trade_memory"] = TradePockets.to_doc(trade_memory)
 	if pick_opened:
 		doc["pick_opened"] = true
 	if landed:
@@ -1163,11 +1174,11 @@ static func validate_entrance_doc(doc) -> String:
 	if not range_error.is_empty():
 		return range_error
 	if doc.has("pocket_draw_cache"):
-		var draw_error := preload("res://src/world/pockets/pocket_draw.gd").validate_doc(doc.pocket_draw_cache, int(doc.stage))
+		var draw_error := PocketDraw.validate_doc(doc.pocket_draw_cache, int(doc.stage))
 		if not draw_error.is_empty():
 			return draw_error
 	if doc.has("trade_memory"):
-		var trade_error := preload("res://src/world/trade_pockets.gd").validate_doc(doc.trade_memory, int(doc.stage))
+		var trade_error := TradePockets.validate_doc(doc.trade_memory, int(doc.stage))
 		if not trade_error.is_empty():
 			return trade_error
 	for part_id in doc["parts"]:
@@ -1268,9 +1279,9 @@ func from_entrance_doc(doc) -> bool:
 	consumables.assign(doc.get("consumables", []))
 	consumable_slots = clampi(int(doc.get("consumable_slots", CONSUMABLE_SLOTS_DEFAULT)), CONSUMABLE_SLOTS_DEFAULT, CONSUMABLE_SLOTS_MAX)
 	if doc.has("scrap_ingots"):
-		preload("res://src/build/fabricators.gd").ingots_from_doc(self, doc["scrap_ingots"])
+		Fabricators.ingots_from_doc(self, doc["scrap_ingots"])
 	else:
-		preload("res://src/build/fabricators.gd").reset_ingots(self)
+		Fabricators.reset_ingots(self)
 	relics = (doc["relics"] as Dictionary).duplicate() if doc.has("relics") else {}
 	kills = int(doc["kills"])
 	events_won.assign(doc["events_won"])
@@ -1290,7 +1301,7 @@ func from_entrance_doc(doc) -> bool:
 	for w in doc["retries_spent"]:
 		retries_spent[int(str(w))] = int(doc["retries_spent"][w])
 	cogs = int(doc.get("cogs", 0))
-	companion = preload("res://src/core/companion.gd").sanitize(doc["companion"])[0] if doc.has("companion") else {}
+	companion = Companion.sanitize(doc["companion"])[0] if doc.has("companion") else {}
 	carried_core = int(doc.get("carried_core", 0))
 	core_seat = String(doc.get("core_seat", ""))
 	brew = int(doc.get("brew", 0))
@@ -1314,8 +1325,8 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_stage_starts = {}
-	pocket_draw_cache = preload("res://src/world/pockets/pocket_draw.gd").from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
-	trade_memory = preload("res://src/world/trade_pockets.gd").from_doc(doc.trade_memory) if doc.has("trade_memory") else preload("res://src/world/trade_pockets.gd").memory()
+	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
+	trade_memory = TradePockets.from_doc(doc.trade_memory) if doc.has("trade_memory") else TradePockets.memory()
 	_snapshot = {}
 	snapshot(Vector3(p[0], p[1], p[2]), Vector3(v[0], v[1], v[2]), float(doc["camera_yaw"]))
 	return true

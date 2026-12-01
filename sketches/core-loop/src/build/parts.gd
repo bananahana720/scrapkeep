@@ -899,6 +899,11 @@ static func reset_for_tests() -> void:
 	archetype_nudge_on = true
 	answer_nudge_on = true
 	_run_ref = null
+	_defs.clear()
+	_rows.clear()
+	_all_rows.clear()
+	_maker_of.clear()
+	_answering_by_class.clear()
 	seams = {}
 	opened_items = {}
 
@@ -1582,17 +1587,39 @@ static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, 
 		exclude: Array = [], offered: Dictionary = {}) -> Array:
 	rarities = ItemGen.resolve_rarities(rarities)
 	var pool: Array = offer_pool(class_id, rarities).filter(func(key): return not key in exclude and not maxed(key, held))
+	return _roll_core(rng, {
+		"rarities": rarities, "class_id": class_id, "held": held, "count": count,
+		"exclude": exclude, "offered": offered, "pool": pool, "full_pool": pool,
+		"nudge": answer_nudge(class_id, pool, maker_nudge(held, pool)),
+		"bait": _bait(class_id, held, pool, offered, count),
+		"bait_chance": SYNERGY_BAIT, "rare_mult": 1.0, "high_impact": false, "fallback_fill": false,
+	})
+
+
+static func _roll_core(rng: RandomNumberGenerator, spec: Dictionary) -> Array:
+	var rarities: Array = spec["rarities"]
+	var class_id: String = spec["class_id"]
+	var held: Array = spec["held"]
+	var count: int = spec["count"]
+	var exclude: Array = spec["exclude"]
+	var offered: Dictionary = spec["offered"]
+	var pool: Array = spec["pool"]
+	var full_pool: Array = spec["full_pool"]
+	var nudge: Dictionary = spec["nudge"]
+	var bait: String = spec["bait"]
+	var bait_chance: float = spec["bait_chance"]
+	var rare_mult: float = spec["rare_mult"]
+	var high_impact: bool = spec["high_impact"]
+	var fallback_fill: bool = spec["fallback_fill"]
 	var picks: Array = []
 	var leans := KITS.has(class_id)
-	var nudge := answer_nudge(class_id, pool, maker_nudge(held, pool))
-	var bait := _bait(class_id, held, pool, offered, count)
-	if bait != "" and rng.randf() < SYNERGY_BAIT:
+	if bait != "" and rng.randf() < bait_chance:
 		picks.append(bait)
 		pool.erase(bait)
 	var tries := 0
 	while picks.size() < count and not pool.is_empty() and tries < count * 8:
 		tries += 1
-		var rarity := _pick_rarity(rng, rarities)
+		var rarity := _pick_rarity_scaled(rng, rarities, rare_mult)
 		if leans:
 			var slot := _lean_slot(rng, rarity, class_id, pool, offered, picks, exclude, nudge)
 			if slot != "":
@@ -1610,6 +1637,17 @@ static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, 
 		var chosen := _weighted(rng, bucket, offered, {}, nudge)
 		picks.append(chosen)
 		pool.erase(chosen)
+	if fallback_fill and picks.size() < count and pool != full_pool:
+		var rest: Array = full_pool.filter(func(key): return not key in picks)
+		for extra in roll(rng, rarities, class_id, held, count - picks.size(), exclude + picks, offered):
+			if not extra in picks:
+				picks.append(extra)
+		if picks.size() < count and not rest.is_empty():
+			for key in rest:
+				if picks.size() >= count:
+					break
+				if not key in picks:
+					picks.append(key)
 	if picks.size() >= 2 and not picks.any(func(key): return def(key).hits_harder()):
 		var harder: Array = pool.filter(func(key): return def(key).hits_harder())
 		if leans:
@@ -1622,16 +1660,16 @@ static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, 
 					break
 		var at := picks.size() - 1
 		if leans:
-			var first := 1 if picks[0] == bait else 0
+			var first := 1 if not picks.is_empty() and picks[0] == bait else 0
 			for i in range(picks.size() - 1, first - 1, -1):
 				if not (in_kit(class_id, picks[i]) and bucket_of(picks[i]) == "movement"):
 					at = i
 					break
 		if not harder.is_empty():
 			picks[at] = harder[rng.randi_range(0, harder.size() - 1)]
-	if leans:
+	if leans and not high_impact:
 		_keep_a_neutral(rng, class_id, picks, pool, offered, 1 if not picks.is_empty() and picks[0] == bait else 0)
-	return _swap_stacked_out(rng, class_id, held, picks, pool, offered)
+	return _swap_stacked_out(rng, class_id, held, picks, full_pool, offered)
 
 
 static func _keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks: Array, pool: Array,
@@ -1873,11 +1911,8 @@ static func roll_for_stage(rng: RandomNumberGenerator, rarities: Array, class_id
 	var pool := full_pool
 	if high_impact:
 		var impact_pool: Array = full_pool.filter(func(key): return is_high_impact(key))
-		if impact_pool.size() >= count:
+		if not impact_pool.is_empty():
 			pool = impact_pool
-		elif not impact_pool.is_empty():
-			pool = impact_pool
-	var picks: Array = []
 	var leans := KITS.has(class_id)
 	var nudge := maker_nudge(held, pool)
 	nudge = _merge_nudges(nudge, archetype_nudge(held, pool))
@@ -1888,64 +1923,12 @@ static func roll_for_stage(rng: RandomNumberGenerator, rarities: Array, class_id
 	if bait == "" and not bait_pool.is_empty():
 		bait = completing_archetype_part(held, pool)
 	var bait_chance := HIGH_IMPACT_SYNERGY_BAIT if high_impact else SYNERGY_BAIT
-	if bait != "" and rng.randf() < bait_chance:
-		picks.append(bait)
-		pool.erase(bait)
-	var rare_mult := stage_rare_mult(stage)
-	var tries := 0
-	while picks.size() < count and not pool.is_empty() and tries < count * 8:
-		tries += 1
-		var rarity := _pick_rarity_scaled(rng, rarities, rare_mult)
-		if leans:
-			var slot := _lean_slot(rng, rarity, class_id, pool, offered, picks, exclude, nudge)
-			if slot != "":
-				picks.append(slot)
-				pool.erase(slot)
-			continue
-		if not listed_only() and rng.randf() < GENERATED_SHARE:
-			var recipe := ItemGen.roll_id(rng, rarity)
-			if not recipe in picks and not recipe in exclude and not stacked_out(recipe, held):
-				picks.append(recipe)
-			continue
-		var bucket: Array = pool.filter(func(key): return String(all_rows().get(key, {}).get("rarity", "common")) == rarity)
-		if bucket.is_empty():
-			bucket = pool
-		var chosen := _weighted(rng, bucket, offered, {}, nudge)
-		picks.append(chosen)
-		pool.erase(chosen)
-	if picks.size() < count and pool != full_pool:
-		var rest: Array = full_pool.filter(func(key): return not key in picks)
-		for extra in roll(rng, rarities, class_id, held, count - picks.size(), exclude + picks, offered):
-			if not extra in picks:
-				picks.append(extra)
-		if picks.size() < count and not rest.is_empty():
-			for key in rest:
-				if picks.size() >= count:
-					break
-				if not key in picks:
-					picks.append(key)
-	if picks.size() >= 2 and not picks.any(func(key): return def(key).hits_harder()):
-		var harder: Array = pool.filter(func(key): return def(key).hits_harder())
-		if leans:
-			var kit: Array = harder.filter(func(key): return in_kit(class_id, key))
-			var still: Array = kit.filter(func(key): return bucket_of(key) != "movement")
-			var shelf: Array = _neutral_slot(class_id, harder, offered)
-			for side in [still, kit, shelf, _uncapped(class_id, harder, offered)]:
-				if not side.is_empty():
-					harder = side
-					break
-		var at := picks.size() - 1
-		if leans:
-			var first := 1 if not picks.is_empty() and picks[0] == bait else 0
-			for i in range(picks.size() - 1, first - 1, -1):
-				if not (in_kit(class_id, picks[i]) and bucket_of(picks[i]) == "movement"):
-					at = i
-					break
-		if not harder.is_empty():
-			picks[at] = harder[rng.randi_range(0, harder.size() - 1)]
-	if leans and not high_impact:
-		_keep_a_neutral(rng, class_id, picks, pool, offered, 1 if not picks.is_empty() and picks[0] == bait else 0)
-	return _swap_stacked_out(rng, class_id, held, picks, full_pool, offered)
+	return _roll_core(rng, {
+		"rarities": rarities, "class_id": class_id, "held": held, "count": count,
+		"exclude": exclude, "offered": offered, "pool": pool, "full_pool": full_pool,
+		"nudge": nudge, "bait": bait, "bait_chance": bait_chance,
+		"rare_mult": stage_rare_mult(stage), "high_impact": high_impact, "fallback_fill": true,
+	})
 
 
 static func roll_high_impact(rng: RandomNumberGenerator, rarities: Array, class_id: String, held: Array, count: int,

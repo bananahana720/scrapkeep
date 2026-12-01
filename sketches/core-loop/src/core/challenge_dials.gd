@@ -1,6 +1,8 @@
 class_name ChallengeDials
 extends RefCounted
 
+const AppShell := preload("res://src/core/app_shell.gd")
+
 const TELL_FLOOR := 0.6
 const WARN_GAP := 0.2
 
@@ -173,21 +175,17 @@ static func _load_cli() -> void:
 	if _cli_loaded:
 		return
 	_cli_loaded = true
-	for args in [OS.get_cmdline_args(), OS.get_cmdline_user_args()]:
-		for arg in args:
-			if String(arg).begins_with("--pack-pressure="):
-				var unknown := []
-				_cli.merge(pack_pressure_dials(String(arg).trim_prefix("--pack-pressure="), unknown), true)
-				for letter in unknown:
-					_refuse("pack-pressure " + letter, "challenge_dials: --pack-pressure variant '%s' ignored (A, B, C, D or E)" % letter)
-	for args in [OS.get_cmdline_args(), OS.get_cmdline_user_args()]:
-		for arg in args:
-			if String(arg).begins_with("--tune="):
-				_cli.merge(parse(String(arg).trim_prefix("--tune=")), true)
+	for raw in AppShell.flag_values("--pack-pressure="):
+		var unknown := []
+		_cli.merge(pack_pressure_dials(raw, unknown), true)
+		for letter in unknown:
+			_refuse("pack-pressure " + letter, "challenge_dials: --pack-pressure variant '%s' ignored (A, B, C, D or E)" % letter)
+	for raw in AppShell.flag_values("--tune="):
+		_cli.merge(parse(raw), true)
 
 
 static func _unruled() -> bool:
-	return "--tune-unruled" in OS.get_cmdline_args() or "--tune-unruled" in OS.get_cmdline_user_args()
+	return AppShell.has_flag("--tune-unruled")
 
 
 static func _is_list(key: String) -> bool:

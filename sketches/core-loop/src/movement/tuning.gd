@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 
 const SPECS := [
@@ -95,6 +96,14 @@ const GRIP_PEEL_S := 0.25
 const GRIP_DOWNFORCE := 0.6
 const GRIP_FORCE_FROM := 0.707
 const CARVE_DOT := 0.906
+
+const KEST_AIR_DRAW_GRAVITY := 0.45
+const KEST_AIR_DRAW_MAX_S := 1.2
+const KEST_SPIRE_VAULT_UP := 13.5
+const KEST_WALL_KICK_MULT := 1.45
+const KEST_WALL_KICK_UP_MULT := 1.35
+const KEST_WALL_KICK_CAP := 36.0
+const KEST_WALL_KICK_LOCK_S := 1.2
 
 const BANK_ARM := 0.9
 const BANK_REST := 0.2
@@ -204,9 +213,7 @@ func apply_args(args: PackedStringArray, when := "") -> Dictionary:
 
 
 func apply_cmdline(when := "") -> Dictionary:
-	var args := OS.get_cmdline_args()
-	args.append_array(OS.get_cmdline_user_args())
-	return apply_args(args, when)
+	return apply_args(AppShell.cli_args(), when)
 
 
 func sitting() -> bool:

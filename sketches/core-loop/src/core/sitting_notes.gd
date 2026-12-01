@@ -1,6 +1,7 @@
 extends Node
 
 
+const AppShell := preload("res://src/core/app_shell.gd")
 const PlayWatch := preload("res://src/core/play_watch.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 
@@ -31,15 +32,14 @@ var _sticks := {}
 
 
 static func wanted() -> bool:
-	return FLAG in OS.get_cmdline_user_args() or FLAG in OS.get_cmdline_args()
+	return AppShell.has_flag(FLAG)
 
 
 func _ready() -> void:
 	name = "SittingNotes"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with(HITCH_FLAG):
-			hitch_ms = maxf(float(arg.trim_prefix(HITCH_FLAG)), 1.0)
+	for raw in AppShell.flag_values(HITCH_FLAG, true):
+		hitch_ms = maxf(float(raw), 1.0)
 	DirAccess.make_dir_recursive_absolute(dir)
 	var started := Time.get_datetime_string_from_system(true)
 	path = dir.path_join("notes-%s.ndjson" % started.replace("-", "").replace(":", ""))

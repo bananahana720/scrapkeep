@@ -89,15 +89,11 @@ func _ready() -> void:
 
 
 func _use_card() -> bool:
-	if force_sync or _flag("--boot-sync"):
+	if force_sync or AppShell.has_flag("--boot-sync"):
 		return false
-	if force_card or _flag("--boot-card"):
+	if force_card or AppShell.has_flag("--boot-card"):
 		return true
 	return not AppShell.headless()
-
-
-static func _flag(flag: String) -> bool:
-	return flag in OS.get_cmdline_args() or flag in OS.get_cmdline_user_args()
 
 
 # The synchronous path: the old main scene, built in place, /root/Game, the boot scene gone.
@@ -367,5 +363,5 @@ func _build_card() -> void:
 
 
 func _boot(step: String) -> void:
-	if _flag("--boot-profile"):
+	if AppShell.has_flag("--boot-profile"):
 		print("SCRAPKEEP_BOOT %s ms=%d" % [step, Time.get_ticks_msec()])

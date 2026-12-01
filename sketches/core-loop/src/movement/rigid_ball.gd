@@ -120,6 +120,13 @@ func _reset_placed() -> void:
 	reset_physics_interpolation()
 
 
+func has_floor_contact(min_normal_y: float) -> bool:
+	for i in _probe.get_collision_count():
+		if _probe.get_collision_normal(i).y > min_normal_y:
+			return true
+	return false
+
+
 # A teleport must not be drawn as a streak from the old spot. _integrate_forces sets the point
 # again on the tick after the call, so the reset is repeated on the ticks that follow it.
 func _physics_process(_delta: float) -> void:

@@ -18,6 +18,9 @@ const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const SlagBowl := preload("res://src/boss/arena.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, VICTORY, LAP }
@@ -112,7 +115,7 @@ func setup(ctx_ref, beacon_ref) -> void:
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.boss_defeated.connect(_on_boss_defeated)
-	ctx.events.activity_done.connect(func(_id: String, _at: Vector3): _persist_companion())
+	ctx.events.activity_done.connect(func(_id: String, _at: Vector3): persist_companion())
 
 
 func state_name() -> String:
@@ -598,7 +601,7 @@ func _keep_found_pieces() -> void:
 			ctx.run.companion = Companion.with_piece(ctx.run.companion, String(id))
 
 
-func _persist_companion() -> void:
+func persist_companion() -> void:
 	_keep_found_pieces()
 	var whole: Dictionary = ctx.run.companion_whole()
 	if ctx.profile == null or whole.is_empty() or profile_companion() == whole:
@@ -606,6 +609,10 @@ func _persist_companion() -> void:
 	ctx.profile.set_companion(whole)
 	if ctx.profile.can_save and not ctx.profile.save():
 		warn_once("profile_companion_save", "flow: companion not saved to the profile: %s" % ctx.profile.last_error)
+
+
+func _persist_companion() -> void:
+	persist_companion()
 
 
 func _save_profile(warn_id: String) -> void:
@@ -616,7 +623,7 @@ func _save_profile(warn_id: String) -> void:
 func _save(doc: Dictionary) -> void:
 	if _save_spend_owed and ctx != null and ctx.run != null and ctx.run.death_save_spent:
 		doc["death_save_spent"] = true
-	_persist_companion()
+	persist_companion()
 	store_error = store.save(doc)
 	if store_error == "" and _save_spend_owed:
 		_clear_save_spend()
@@ -840,8 +847,7 @@ func _place_beacon() -> void:
 	var def := stage_def()
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
-	if ctx.stages == preload("res://src/core/park_defs.gd"):
-		const ParkMap := preload("res://src/world/park/park_map.gd")
+	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map is ParkMap and map.ok:
 			radius = map.reach_m
@@ -1128,7 +1134,7 @@ func _record_end(won: bool) -> void:
 	ctx.player.set_frozen(true)
 	_entrance = {}
 	ctx.run.end_ride()
-	_persist_companion()
+	persist_companion()
 	if store != null and store.refusal == "":
 		if store.clear():
 			_clear_save_spend()
@@ -1283,8 +1289,7 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	if map.has_method("net_deck_height"):
 		var deck: float = map.net_deck_height()
 		if ball.y < deck - NET_DECK_SLACK:
-			var radius: float = preload("res://src/movement/tuning.gd").RADIUS
-			ctx.player.reset_to(Vector3(ball.x, deck + radius, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
+			ctx.player.reset_to(Vector3(ball.x, deck + Tuning.RADIUS, ball.z), Vector3(v.x, 0.0, v.z) * NET_DAMP)
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return

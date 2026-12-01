@@ -13,19 +13,19 @@ const MIND := "mind_glass"
 const MOSS := "moss"
 
 const SETS := {
-	SPILLWAY: {"name": "Spillway Works", "pieces": 3, "bonus": "full_pressure", "bonus_name": "Full Pressure",
+	SPILLWAY: {"name": "Spillway Works", "pieces": Parts.MAKER_SET_PIECES[SPILLWAY], "bonus": "full_pressure", "bonus_name": "Full Pressure",
 		"text": "Every active vents a steam ring that shoves machines back"},
-	FLEET: {"name": "Fleet Surplus", "pieces": 3, "bonus": "rounded_up", "bonus_name": "Rounded Up",
+	FLEET: {"name": "Fleet Surplus", "pieces": Parts.MAKER_SET_PIECES[FLEET], "bonus": "rounded_up", "bonus_name": "Rounded Up",
 		"text": "Every hit's damage rounds up to the next 5"},
-	REDJAW: {"name": "Redjaw Workshops", "pieces": 3, "bonus": "bench_teeth", "bonus_name": "Bench Teeth",
+	REDJAW: {"name": "Redjaw Workshops", "pieces": Parts.MAKER_SET_PIECES[REDJAW], "bonus": "bench_teeth", "bonus_name": "Bench Teeth",
 		"text": "Your rolling line leaves teeth that bite anything crossing"},
-	ROOSTS: {"name": "Highdraft Roosts", "pieces": 3, "bonus": "open_frame", "bonus_name": "Open Frame",
+	ROOSTS: {"name": "Highdraft Roosts", "pieces": Parts.MAKER_SET_PIECES[ROOSTS], "bonus": "open_frame", "bonus_name": "Open Frame",
 		"text": "An active fired in the air fires twice"},
-	WAKING: {"name": "Waking-made", "pieces": 3, "bonus": "tremor", "bonus_name": "Tremor",
+	WAKING: {"name": "Waking-made", "pieces": Parts.MAKER_SET_PIECES[WAKING], "bonus": "tremor", "bonus_name": "Tremor",
 		"text": "Landing from a jump sends a ground ripple"},
-	MIND: {"name": "Mind-glass", "pieces": 3, "bonus": "noticed", "bonus_name": "Noticed",
+	MIND: {"name": "Mind-glass", "pieces": Parts.MAKER_SET_PIECES[MIND], "bonus": "noticed", "bonus_name": "Noticed",
 		"text": "Every crit leaves a glass splinter that strikes again"},
-	MOSS: {"name": "Moss's Spares", "pieces": 2, "bonus": "packed_a_spare", "bonus_name": "Packed a Spare",
+	MOSS: {"name": "Moss's Spares", "pieces": Parts.MAKER_SET_PIECES[MOSS], "bonus": "packed_a_spare", "bonus_name": "Packed a Spare",
 		"text": "The next item each stage comes with a second copy"},
 }
 

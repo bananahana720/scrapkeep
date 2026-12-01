@@ -13,7 +13,6 @@ const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
-const BuildSheet := preload("res://src/build/build_sheet.gd")
 const StatCache := preload("res://src/build/stat_cache.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Triggers := preload("res://src/build/triggers.gd")
@@ -198,7 +197,6 @@ func setup(ctx_ref) -> void:
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self
-	ctx.set_meta("build", self)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -1597,8 +1595,8 @@ func sync_relics() -> void:
 		if want != "":
 			_relic_fx[slot] = _relic_apply(abilities, slot, want)
 		touched = true
-	if touched and ctx.player.has_method("_refit"):
-		ctx.player._refit()
+	if touched and ctx.player.has_method("refit"):
+		ctx.player.refit()
 
 
 func _adopt_saved_relics() -> void:

@@ -51,7 +51,7 @@ var player
 var flow
 var stages
 var storage_dir := "user://"
-var stills := not ("--no-stills" in OS.get_cmdline_user_args())
+var stills := not AppShell.has_flag("--no-stills", true)
 var shots_taken := 0
 var last_page := {}
 var last_page_path := ""

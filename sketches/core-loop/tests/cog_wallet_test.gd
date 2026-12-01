@@ -52,7 +52,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.events.part_gained.connect(func(id: String, source: String): _gained.append([id, source]))
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_build = _game.ctx.get_meta("build")
+			_build = _game.ctx.build
 			_phase = "settle"
 		"settle":
 			_wait += 1

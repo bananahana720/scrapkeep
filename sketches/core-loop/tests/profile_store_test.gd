@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_v3_seen_already_present()
 	_seen_merge()
 	_retired_cosmetic_swapped()
+	_camp_key_helpers()
 	_source_is_clean()
 	_clear_dir()
 	quit(_t.verdict())
@@ -598,6 +599,22 @@ func _retired_cosmetic_swapped() -> void:
 	reloaded.load_profile()
 	_t.check("RIG the swap survives save and merge", reloaded.has_cosmetic("paint_kest_rigger") and not reloaded.has_cosmetic("outfit_kest_rigger")
 		and reloaded._doc["cosmetics"].count("paint_kest_rigger") == 1)
+
+
+func _camp_key_helpers() -> void:
+	var p := Profile.new(_fresh_path())
+	p.load_profile()
+	_t.eq("camp_get returns fallback when missing", p.camp_get("work_orders", {"empty": true}), {"empty": true})
+	var box := {"active": ["wo_1"]}
+	p.camp_set("work_orders", box)
+	box["active"].append("mutated")
+	var got: Dictionary = p.camp_get("work_orders", {})
+	_t.eq("camp_set copies input defensively", got, {"active": ["wo_1"]})
+	got["active"].append("mutated_read")
+	_t.eq("camp_get returns defensive copy", p.camp_get("work_orders", {}), {"active": ["wo_1"]})
+	_t.check("SafeStore.shape_ok validates dict in place", SafeStore.shape_ok({"pilots": ["a"], "camp": {}}, Profile.SHAPE)
+		and not SafeStore.shape_ok({"pilots": [1]}, Profile.SHAPE))
+	_t.check("refuse_saving blocks writes and records reason", not p.refuse_saving("test guard") and not p.can_save and p.last_error == "test guard")
 
 
 func _source_is_clean() -> void:

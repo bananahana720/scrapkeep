@@ -21,8 +21,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const ChainState := preload("res://src/combat/chain.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Redline := preload("res://src/combat/redline.gd")
-const CombatRules := preload("res://src/combat/combat.gd")
-const Weapons := preload("res://src/combat/weapons.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
 
 
@@ -135,7 +133,7 @@ var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
 var air_draw_active := false
-var air_draw_left := Weapons.KEST_AIR_DRAW_MAX_S
+var air_draw_left := Tuning.KEST_AIR_DRAW_MAX_S
 var _kest_wall_kick_faces := {}
 var _kest_wall_aim := {}
 var last_kest_wall_kick := {}
@@ -303,6 +301,14 @@ func frozen() -> bool:
 	return _frozen
 
 
+func is_frozen() -> bool:
+	return _frozen
+
+
+func visual_root() -> Node3D:
+	return _visual_root
+
+
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_bank_pending = {}
 	_drags.clear()
@@ -324,7 +330,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_line_hold = 0.0
 	_line_standing = false
 	air_draw_active = false
-	air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	_kest_wall_kick_faces.clear()
 	_kest_wall_aim = {}
 	last_kest_wall_kick = {}
@@ -444,25 +450,25 @@ func in_set_piece() -> bool:
 func fit_class(def: Resource) -> void:
 	class_def = def
 	air_draw_active = false
-	air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	_kest_wall_kick_faces.clear()
 	_kest_wall_aim = {}
 	tree.reset(def.id if def != null else "")
 	abilities.fit(class_def)
-	_refit()
+	refit()
 
 
 func refresh_air_draw() -> void:
-	air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 
 
 func apply_spire_vault(anchor: Vector3) -> bool:
 	if class_def == null or class_def.id != "demolitions_caster" or _frozen:
 		return false
 	var v: Vector3 = state.velocity
-	v.y = maxf(v.y, Weapons.KEST_SPIRE_VAULT_UP)
+	v.y = maxf(v.y, Tuning.KEST_SPIRE_VAULT_UP)
 	_rigid.set_velocity_now(v)
-	air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	state.air_actions = maxi(state.air_actions, 1)
 	last_spire_vault = {"anchor": anchor, "vy": v.y}
 	return true
@@ -470,16 +476,20 @@ func apply_spire_vault(anchor: Vector3) -> bool:
 
 func _on_tree_picked(n: Dictionary) -> void:
 	UpgradeTree.apply_pick(abilities, n)
-	_refit()
+	refit()
 
 
-func _refit() -> void:
+func refit() -> void:
 	if class_def == null:
 		kit.fit(Augments.DEFAULT_MOVEMENT, "")
 	else:
 		kit.fit(abilities.id_of(AbilityState.MOVEMENT), abilities.id_of(AbilityState.SMASH))
 	abilities.movement_key = _burst_key()
 	_paint_effects()
+
+
+func _refit() -> void:
+	refit()
 
 
 func _paint_effects() -> void:
@@ -697,10 +707,7 @@ func _tick_speed_bank(delta: float) -> void:
 	else:
 		_speed_bank_rest_ticks = 0
 		_speed_bank_rest_braked = false
-	var probe_grounded := false
-	for i in _rigid._probe.get_collision_count():
-		if _rigid._probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
-			probe_grounded = true
+	var probe_grounded: bool = _rigid.has_floor_contact(Tuning.MAX_SLOPE_DOT)
 	if _speed_bank_chosen != BankMove.NONE:
 		if not probe_grounded:
 			_speed_bank_airborne = true
@@ -1384,7 +1391,7 @@ func _on_rigid_slammed(at: Vector3, speed: float, flatness: float) -> void:
 	var strength := slam_strength(speed, flatness)
 	if strength < 0.05:
 		return
-	dunk.store(Dunk.slam_damage(Augments.SLAM_KNOCK * strength, CombatRules.STRIKE_DAMAGE["slam"], heft()) * tuning.mod("dunk_store"),
+	dunk.store(Dunk.slam_damage(Augments.SLAM_KNOCK * strength, Contact.STRIKE_DAMAGE["slam"], heft()) * tuning.mod("dunk_store"),
 		kit.smash_flavour, String(class_def.id) if class_def != null else "", class_color())
 
 
@@ -1405,7 +1412,7 @@ func _on_slammed(at: Vector3, speed: float, flatness: float) -> void:
 
 
 func _smash_arc(at: Vector3, _speed: float) -> void:
-	events.arc_slammed.emit(at, _tag_faces(at))
+	events.arc_slammed.emit(at, tag_faces(at))
 
 
 func _smash_skid(at: Vector3, speed: float) -> void:
@@ -1476,7 +1483,7 @@ func _smash_stamp(at: Vector3, _speed: float) -> void:
 		pressure_grant.call(count)
 
 
-func _tag_faces(at: Vector3) -> int:
+func tag_faces(at: Vector3) -> int:
 	face_tags.clear()
 	var space: PhysicsDirectSpaceState3D = _rigid.get_world_3d().direct_space_state
 	var from := at + Vector3.UP * 1.0
@@ -1488,6 +1495,10 @@ func _tag_faces(at: Vector3) -> int:
 			continue
 		face_tags.append({"point": hit["position"] + (hit["normal"] as Vector3) * 0.1, "left": FACE_TAG_SECONDS})
 	return face_tags.size()
+
+
+func _tag_faces(at: Vector3) -> int:
+	return tag_faces(at)
 
 
 func _tick_face_tags(delta: float) -> void:
@@ -1546,7 +1557,7 @@ func _on_kit_fact(kind: String, args: Array) -> void:
 	if kind == "gauge_cancelled":
 		indicator.collapse("slingshot")
 	if kind == "vault_kicked" and tree.knob("vault_tags"):
-		_tag_faces(ball_position())
+		tag_faces(ball_position())
 	events.callv("emit_signal", [kind] + args)
 
 
@@ -1655,9 +1666,9 @@ func _begin_landing(enemy: Node3D) -> bool:
 
 
 func _landing_force(kind: String, force: float) -> float:
-	if _landing_mult == 1.0 or not CombatRules.STRIKE_DAMAGE.has(kind):
+	if _landing_mult == 1.0 or not Contact.STRIKE_DAMAGE.has(kind):
 		return force
-	var row: Array = CombatRules.STRIKE_DAMAGE[kind]
+	var row: Array = Contact.STRIKE_DAMAGE[kind]
 	return (_landing_mult * (row[0] + force * row[1]) - row[0]) / row[1]
 
 
@@ -1703,7 +1714,7 @@ func _step_kest_air_draw(delta: float) -> void:
 		return
 	if state.grounded:
 		air_draw_active = false
-		air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+		air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 		return
 	if kit.slamming or Augments.holding(kit) or in_set_piece():
 		air_draw_active = false
@@ -1713,7 +1724,7 @@ func _step_kest_air_draw(delta: float) -> void:
 	if drawing and air_draw_left > 0.0:
 		air_draw_active = true
 		air_draw_left = maxf(0.0, air_draw_left - delta)
-		add_external_accel(Vector3.UP * tuning.f("gravity") * (1.0 - Weapons.KEST_AIR_DRAW_GRAVITY))
+		add_external_accel(Vector3.UP * tuning.f("gravity") * (1.0 - Tuning.KEST_AIR_DRAW_GRAVITY))
 	else:
 		air_draw_active = false
 
@@ -1739,17 +1750,17 @@ func _step_kest_wall_kick(delta: float) -> void:
 	var dir := (Vector3.UP * 0.78 + n * 0.48 + (along.normalized() * 0.35 if along.length_squared() > 0.01 else Vector3.ZERO)).normalized()
 	var jump_spd: float = tuning.f("jump_speed")
 	var incoming: float = state.velocity.length()
-	var speed := minf(Weapons.KEST_WALL_KICK_CAP, maxf(jump_spd * Weapons.KEST_WALL_KICK_MULT, incoming * 1.15))
+	var speed := minf(Tuning.KEST_WALL_KICK_CAP, maxf(jump_spd * Tuning.KEST_WALL_KICK_MULT, incoming * 1.15))
 	var launch := dir * speed
-	launch.y = maxf(launch.y, jump_spd * Weapons.KEST_WALL_KICK_UP_MULT)
+	launch.y = maxf(launch.y, jump_spd * Tuning.KEST_WALL_KICK_UP_MULT)
 	_kest_wall_aim = {"point": face["point"], "normal": n, "dir": launch.normalized(), "speed": launch.length()}
 	if state.jump_buffer <= 0.0 and not intent.jump_pressed:
 		return
 	state.jump_buffer = 0.0
 	state.coyote = 0.0
 	intent.jump_pressed = false
-	_kest_wall_kick_faces[key] = Weapons.KEST_WALL_KICK_LOCK_S
-	air_draw_left = Weapons.KEST_AIR_DRAW_MAX_S
+	_kest_wall_kick_faces[key] = Tuning.KEST_WALL_KICK_LOCK_S
+	air_draw_left = Tuning.KEST_AIR_DRAW_MAX_S
 	_rigid.set_velocity_now(launch)
 	last_kest_wall_kick = {"point": face["point"], "normal": n, "velocity": launch}
 	_on_kit_fact("vault_kicked", [face["point"], launch.length()])

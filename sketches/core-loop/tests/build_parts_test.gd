@@ -38,7 +38,7 @@ func _physics_process(_delta: float) -> bool:
 		_game.player.source = Intent.Scripted.new()
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
-		_build = _game.ctx.get_meta("build")
+		_build = _game.ctx.build
 		_game.events.part_gained.connect(func(id: String, source: String):
 			if source == "milestone":
 				_milestones.append(id))
@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> bool:
 	_check_milestones()
 	_check_trajectory()
 	_check_table()
+	_check_roll_golden()
 	print("build_parts_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if _failures == 0 else 1)
@@ -193,3 +194,32 @@ func _check_table() -> void:
 	_report("element table admission", problems.is_empty() and not Elements.resolve("frost", "water").is_empty()
 			and Elements.resolve("frost", "lava").is_empty(),
 		"%d rows, problems %s; frost x water resolves, an unknown pair does nothing" % [Elements.ROWS.size(), problems])
+
+
+func _check_roll_golden() -> void:
+	Parts.reset_for_tests()
+	var cleared: bool = Parts._defs.is_empty() and Parts._rows.is_empty() and Parts._all_rows.is_empty() \
+		and Parts._maker_of.is_empty() and Parts._answering_by_class.is_empty()
+	_report("Parts.reset_for_tests clears static caches", cleared, "defs=%d rows=%d all=%d maker=%d ans=%d" % [
+		Parts._defs.size(), Parts._rows.size(), Parts._all_rows.size(), Parts._maker_of.size(), Parts._answering_by_class.size()])
+	var first := _roll_matrix()
+	Parts.reset_for_tests()
+	var second := _roll_matrix()
+	_report("Parts roll_core deterministic across cache reset", first == second and not first.is_empty(),
+		"sha=%s" % first.substr(0, 16))
+
+
+func _roll_matrix() -> String:
+	var out: PackedStringArray = []
+	for s in [11, 42]:
+		for cid in ["", "demolitions_caster", "runner_gunner"]:
+			for held in [[], ["sp_turbine"], ["sp_turbine", "sp_capacitor"]]:
+				var r1 := RandomNumberGenerator.new()
+				r1.seed = s
+				out.append(JSON.stringify(Parts.roll(r1, ["common", "rare", "relic"], cid, held, 3, [], {})))
+				for stage in [1, 2, 3]:
+					for hi in [false, true]:
+						var r3 := RandomNumberGenerator.new()
+						r3.seed = s
+						out.append(JSON.stringify(Parts.roll_for_stage(r3, ["common", "rare", "relic"], cid, held, 3, stage, [], {}, hi)))
+	return "\n".join(out).sha256_text()

@@ -1,20 +1,17 @@
 extends RefCounted
 
 
-const META := "loop_tally"
-
-
 static func reset(run) -> void:
-	run.set_meta(META, {})
+	if run == null:
+		return
+	run.loop_tally = {}
 
 
 static func note(run, loop_id: String) -> void:
 	if run == null:
 		return
-	var tally: Dictionary = run.get_meta(META, {})
-	tally[loop_id] = int(tally.get(loop_id, 0)) + 1
-	run.set_meta(META, tally)
+	run.loop_tally[loop_id] = int(run.loop_tally.get(loop_id, 0)) + 1
 
 
 static func counts(run) -> Dictionary:
-	return (run.get_meta(META, {}) as Dictionary).duplicate()
+	return run.loop_tally.duplicate() if run != null else {}

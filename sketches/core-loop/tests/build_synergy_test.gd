@@ -47,7 +47,7 @@ func _physics_process(_delta: float) -> bool:
 		_game.player.source = Intent.Scripted.new()
 		_game.flow.press_start()
 		_game.flow.choose_class(1)
-		_build = _game.ctx.get_meta("build")
+		_build = _game.ctx.build
 		return false
 	if _ticks < 12:
 		return false

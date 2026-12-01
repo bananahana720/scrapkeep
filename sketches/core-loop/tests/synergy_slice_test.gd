@@ -78,7 +78,7 @@ func _physics_process(_delta: float) -> bool:
 		_game.player.source = Intent.Scripted.new()
 		_game.flow.press_start()
 		_game.flow.choose_class(1)
-		_build = _game.ctx.get_meta("build")
+		_build = _game.ctx.build
 		_double = SpawnerDouble.new()
 		_game.add_child(_double)
 		_double.setup(_game.ctx)

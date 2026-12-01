@@ -59,7 +59,7 @@ func _physics_process(_delta: float) -> bool:
 	if _ticks == 1:
 		_game.ctx.calm = true
 		_game.player.source = Intent.Scripted.new()
-		_build = _game.ctx.get_meta("build")
+		_build = _game.ctx.build
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 	elif _ticks == 10:

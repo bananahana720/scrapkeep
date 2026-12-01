@@ -39,10 +39,16 @@ static func parse(text: String, type: int, shape := {}) -> Variant:
 		return null
 	if typeof(json.data) != type:
 		return null
-	for key in shape:
-		if json.data.has(key) and not _shape_ok(json.data[key], shape[key]):
-			return null
+	if not shape.is_empty() and (not (json.data is Dictionary) or not shape_ok(json.data, shape)):
+		return null
 	return json.data
+
+
+static func shape_ok(doc: Dictionary, shape: Dictionary) -> bool:
+	for key in shape:
+		if doc.has(key) and not _shape_ok(doc[key], shape[key]):
+			return false
+	return true
 
 
 const STRINGS := "strings"

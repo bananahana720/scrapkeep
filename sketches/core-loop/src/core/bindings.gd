@@ -58,6 +58,7 @@ static var _consumable_pad_chord_used := false
 const SELECT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 const UI_PAD := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
 const VERB_FIELDS := ["intent", "fail", "glyph", "label", "icon", "actions"]
+const HELD_UNNAMED := "held"
 
 const STATES := ["set_piece", "line_body", "line_world", "charging", "mounted", "air", "ground"]
 
@@ -244,3 +245,105 @@ static func decode(text: String) -> Array:
 			_warned_tokens[token] = true
 			push_warning("bindings: skipped token \"%s\"" % token)
 	return out
+
+
+static func _fresh_action(action: String) -> void:
+	if InputMap.has_action(action):
+		InputMap.erase_action(action)
+	InputMap.add_action(action, 0.2)
+
+
+static func register_actions() -> void:
+	var table_actions := actions()
+	for action in table_actions:
+		_fresh_action(action)
+		var record: Dictionary = table_actions[action]
+		for key in record.get("keys", []):
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)
+		if record.has("button"):
+			var button := InputEventMouseButton.new()
+			button.button_index = record["button"]
+			InputMap.action_add_event(action, button)
+		if record.get("motion", false):
+			InputMap.action_add_event(action, InputEventMouseMotion.new())
+		if record.has("pad"):
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = record["pad"]
+			InputMap.action_add_event(action, pad)
+		if record.has("axis"):
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = record["axis"][0]
+			motion.axis_value = float(record["axis"][1])
+			InputMap.action_add_event(action, motion)
+	for ui_action in UI_PAD:
+		if not InputMap.has_action(ui_action):
+			continue
+		var held := false
+		for old in InputMap.action_get_events(ui_action):
+			if old is InputEventJoypadButton and old.button_index == UI_PAD[ui_action]:
+				held = true
+		if not held:
+			var ui_pad := InputEventJoypadButton.new()
+			ui_pad.button_index = UI_PAD[ui_action]
+			InputMap.action_add_event(ui_action, ui_pad)
+
+
+static func apply_binding(action: String, events: Array) -> void:
+	if events.is_empty() or not InputMap.has_action(action):
+		return
+	var has_pad := false
+	var has_desk := false
+	var has_axis := false
+	for event in events:
+		if event is InputEventJoypadButton:
+			has_pad = true
+		elif event is InputEventJoypadMotion:
+			has_axis = true
+		else:
+			has_desk = true
+	for old in InputMap.action_get_events(action):
+		var desk: bool = old is InputEventKey or old is InputEventMouseButton
+		if (has_desk and desk) or (has_pad and old is InputEventJoypadButton) or (has_axis and old is InputEventJoypadMotion):
+			InputMap.action_erase_event(action, old)
+	for event in events:
+		InputMap.action_add_event(action, event)
+
+
+static func apply_saved_bindings(store) -> void:
+	if store == null:
+		return
+	for action in actions():
+		if store.binding(action).is_empty() or not InputMap.has_action(action):
+			continue
+		var decoded: Array = store.binding_events(action)
+		if decoded.is_empty():
+			continue
+		apply_binding(action, decoded)
+
+
+static func held_glyph(pad_buttons: Dictionary = {}, pad_triggers: Dictionary = {}) -> String:
+	var pads := Input.get_connected_joypads()
+	var table := actions()
+	var mouse_glyphs := {MOUSE_BUTTON_LEFT: VERBS["fire"]["glyph"], MOUSE_BUTTON_RIGHT: VERBS["harpoon"]["glyph"]}
+	for action in table:
+		var record: Dictionary = table[action]
+		for key in record.get("keys", []):
+			if Input.is_physical_key_pressed(key):
+				return "key_" + OS.get_keycode_string(key).to_lower().replace(" ", "_")
+		if record.has("button") and Input.is_mouse_button_pressed(record["button"]):
+			return String(mouse_glyphs.get(record["button"], HELD_UNNAMED))
+		if record.has("pad"):
+			for device in pads:
+				if Input.is_joy_button_pressed(device, record["pad"]):
+					return String(pad_buttons.get(record["pad"], HELD_UNNAMED))
+		if record.has("axis") and record["axis"][0] in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			for device in pads:
+				if Input.get_joy_axis(device, record["axis"][0]) > 0.5:
+					return String(pad_triggers.get(record["axis"][0], HELD_UNNAMED))
+	for ui_action in UI_PAD:
+		for device in pads:
+			if Input.is_joy_button_pressed(device, UI_PAD[ui_action]):
+				return String(pad_buttons.get(UI_PAD[ui_action], HELD_UNNAMED))
+	return ""

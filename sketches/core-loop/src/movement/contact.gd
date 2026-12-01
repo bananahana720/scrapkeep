@@ -6,6 +6,11 @@ const SPRINT_REBOUND_WEIGHT := 1.0
 const RESTITUTION := 0.65
 const VERTICAL_CAP := 1.4
 const MIN_CLOSING := 2.0
+const STRIKE_DAMAGE := {
+	"stomp": [30.0, 1.1],
+	"ram": [14.0, 1.3],
+	"slam": [0.0, 1.2],
+}
 
 
 static func normal_between(ball_at: Vector3, body_at: Vector3) -> Vector3:

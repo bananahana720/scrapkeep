@@ -58,6 +58,13 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const Opening := preload("res://src/presentation/opening.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const CallerTile := preload("res://src/ui/caller_tile.gd")
+const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
 	"res://src/ui/camp_enemy_picker.gd",
@@ -153,8 +160,9 @@ var _slow := 1.0
 var last_device := "kbm"
 var frame_smoothing := true
 var wide_picture := true
+var _menu_held := false
 const SELF_PLAY := "res://tools/self_play.gd"
-const HELD_UNNAMED := "held"
+const HELD_UNNAMED := Bindings.HELD_UNNAMED
 
 
 func _ready() -> void:
@@ -256,13 +264,13 @@ func _ready() -> void:
 	_boot("world")
 	for row in ctx.stages.DEFS:
 		if row["map"] == "spillway":
-			preload("res://src/presentation/spillway_scenery.gd").build(ctx.terrain.geometry_root(row["stage"]))
-	preload("res://src/presentation/spillway_scenery.gd").hook(ctx)
-	preload("res://src/presentation/dig_scenery.gd").hook(ctx)
-	preload("res://src/presentation/highdraft_scenery.gd").hook(ctx)
-	preload("res://src/presentation/world_look.gd").hook(ctx)
+			SpillwayScenery.build(ctx.terrain.geometry_root(row["stage"]))
+	SpillwayScenery.hook(ctx)
+	DigScenery.hook(ctx)
+	HighdraftScenery.hook(ctx)
+	WorldLook.hook(ctx)
 	WorldFx.hook(ctx)
-	preload("res://src/presentation/bake_warm.gd").hook(ctx)
+	BakeWarm.hook(ctx)
 	_boot("world_hooks")
 	combat = _module(Combat)
 	_boot("combat")
@@ -443,10 +451,7 @@ func _park_on_title_ground(stage: int) -> void:
 
 
 func _start_self_play() -> void:
-	var script_path := SELF_PLAY
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--self-play-script="):
-			script_path = arg.trim_prefix("--self-play-script=")
+	var script_path := AppShell.flag_value("--self-play-script=", SELF_PLAY, true)
 	if not ResourceLoader.exists(script_path):
 		push_error("game: --self-play needs a pack with tools/ (npm run sketch:export -- --self-play)")
 		get_tree().quit(2)
@@ -476,11 +481,7 @@ func _on_tune_heard(id: String) -> void:
 func _chosen_table():
 	var id := table
 	if id.is_empty():
-		var args := OS.get_cmdline_args()
-		args.append_array(OS.get_cmdline_user_args())
-		for arg in args:
-			if arg.begins_with("--table="):
-				id = arg.trim_prefix("--table=")
+		id = AppShell.flag_value("--table=")
 	if id.is_empty():
 		return StageDefs if test_mode else TABLES[LAUNCH_TABLE]
 	if not TABLES.has(id):
@@ -506,7 +507,7 @@ func continue_refusal() -> String:
 
 func sitting_save_guard() -> void:
 	if tuning != null and tuning.sitting() and ctx.profile != null:
-		ctx.profile._refuse("sitting profile: this session does not save")
+		ctx.profile.refuse_saving("sitting profile: this session does not save")
 		Secrets.open_for_sitting(ctx.profile)
 
 
@@ -880,119 +881,43 @@ func input_held() -> bool:
 
 
 func held_glyph() -> String:
-	var pads := Input.get_connected_joypads()
-	var table := Bindings.actions()
-	for action in table:
-		var record: Dictionary = table[action]
-		for key in record.get("keys", []):
-			if Input.is_physical_key_pressed(key):
-				return "key_" + OS.get_keycode_string(key).to_lower().replace(" ", "_")
-		if record.has("button") and Input.is_mouse_button_pressed(record["button"]):
-			return {MOUSE_BUTTON_LEFT: "key_lmb", MOUSE_BUTTON_RIGHT: "key_rmb"}.get(record["button"], HELD_UNNAMED)
-		if record.has("pad"):
-			for device in pads:
-				if Input.is_joy_button_pressed(device, record["pad"]):
-					return Glyphs.PAD_BUTTONS.get(record["pad"], HELD_UNNAMED)
-		if record.has("axis") and record["axis"][0] in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-			for device in pads:
-				if Input.get_joy_axis(device, record["axis"][0]) > 0.5:
-					return Glyphs.PAD_TRIGGERS[record["axis"][0]]
-	for ui_action in Bindings.UI_PAD:
-		for device in pads:
-			if Input.is_joy_button_pressed(device, Bindings.UI_PAD[ui_action]):
-				return Glyphs.PAD_BUTTONS.get(Bindings.UI_PAD[ui_action], HELD_UNNAMED)
-	return ""
+	return Bindings.held_glyph(Glyphs.PAD_BUTTONS, Glyphs.PAD_TRIGGERS)
 
 
 func _register_actions() -> void:
-	var table_actions := Bindings.actions()
-	for action in table_actions:
-		_fresh_action(action)
-		var record: Dictionary = table_actions[action]
-		for key in record.get("keys", []):
-			var event := InputEventKey.new()
-			event.physical_keycode = key
-			InputMap.action_add_event(action, event)
-		if record.has("button"):
-			var button := InputEventMouseButton.new()
-			button.button_index = record["button"]
-			InputMap.action_add_event(action, button)
-		if record.get("motion", false):
-			InputMap.action_add_event(action, InputEventMouseMotion.new())
-		if record.has("pad"):
-			var pad := InputEventJoypadButton.new()
-			pad.button_index = record["pad"]
-			InputMap.action_add_event(action, pad)
-		if record.has("axis"):
-			var motion := InputEventJoypadMotion.new()
-			motion.axis = record["axis"][0]
-			motion.axis_value = float(record["axis"][1])
-			InputMap.action_add_event(action, motion)
-	for ui_action in Bindings.UI_PAD:
-		if not InputMap.has_action(ui_action):
-			continue
-		var held := false
-		for old in InputMap.action_get_events(ui_action):
-			if old is InputEventJoypadButton and old.button_index == Bindings.UI_PAD[ui_action]:
-				held = true
-		if not held:
-			var ui_pad := InputEventJoypadButton.new()
-			ui_pad.button_index = Bindings.UI_PAD[ui_action]
-			InputMap.action_add_event(ui_action, ui_pad)
+	Bindings.register_actions()
 
 
 func apply_saved_bindings() -> void:
-	var store := SettingsStore.new(storage_dir)
-	for action in Bindings.actions():
-		if store.binding(action).is_empty() or not InputMap.has_action(action):
-			continue
-		var decoded := store.binding_events(action)
-		if decoded.is_empty():
-			continue
-		apply_binding(action, decoded)
+	Bindings.apply_saved_bindings(settings_store(true))
 
 
 func apply_binding(action: String, events: Array) -> void:
-	if events.is_empty() or not InputMap.has_action(action):
-		return
-	var has_pad := false
-	var has_desk := false
-	var has_axis := false
-	for event in events:
-		if event is InputEventJoypadButton:
-			has_pad = true
-		elif event is InputEventJoypadMotion:
-			has_axis = true
-		else:
-			has_desk = true
-	for old in InputMap.action_get_events(action):
-		var desk: bool = old is InputEventKey or old is InputEventMouseButton
-		if (has_desk and desk) or (has_pad and old is InputEventJoypadButton) or (has_axis and old is InputEventJoypadMotion):
-			InputMap.action_erase_event(action, old)
-	for event in events:
-		InputMap.action_add_event(action, event)
+	Bindings.apply_binding(action, events)
 
 
 func reset_bindings() -> void:
 	var store = settings_store()
 	for action in store.bindings.keys():
 		store.clear_binding(action)
-	_register_actions()
+	Bindings.register_actions()
 	camera.apply_look_settings(store)
 
 
-func settings_store():
+func settings_store(reload := false):
 	if _settings_store == null:
 		_settings_store = SettingsStore.new(storage_dir)
+	elif reload:
+		_settings_store.load_saved()
 	return _settings_store
 
 
 func apply_saved_display(args: Array = []) -> void:
-	var launch: Array = args if not args.is_empty() else Array(OS.get_cmdline_user_args())
-	var saved := SettingsStore.new(storage_dir)
+	var launch: Array = args if not args.is_empty() else Array(AppShell.cli_args(true))
+	var saved = settings_store(true)
 	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and GraphicsPreset.PRESETS.has(String(arg).trim_prefix("--preset="))):
 		set_quality(saved.quality())
-	if launches_fullscreen(saved.fullscreen(), Array(OS.get_cmdline_args() + OS.get_cmdline_user_args())):
+	if launches_fullscreen(saved.fullscreen(), Array(AppShell.cli_args())):
 		set_fullscreen(true)
 	set_reduced_motion(saved.reduced_motion())
 	set_reduce_flashes(saved.reduce_flashes())
@@ -1014,14 +939,14 @@ static func set_motion_statics(on: bool) -> void:
 	AimReticle.reduced_motion = on
 	RewardView.reduced_motion = on
 	MossBubble.reduced_motion = on
-	preload("res://src/ui/caller_tile.gd").reduced_motion = on
+	CallerTile.reduced_motion = on
 	ClassCard.reduced_motion = on
 	PilotAntics.reduced_motion = on
 	ClassPreview.reduced_motion = on
 	BossPlate.reduced_motion = on
 	WorldFx.preferred = on
-	preload("res://src/presentation/spillway_scenery.gd").set_water_calm(on)
-	preload("res://src/presentation/flourish_player.gd").reduced_motion = on
+	SpillwayScenery.set_water_calm(on)
+	FlourishPlayer.reduced_motion = on
 
 
 func set_reduced_motion(on: bool) -> void:
@@ -1048,7 +973,7 @@ func set_reduce_flashes(on: bool) -> void:
 func set_frame_smoothing(on: bool) -> void:
 	frame_smoothing = on
 	var smooth := on and not test_mode and _windowed()
-	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+	for arg in AppShell.cli_args():
 		if arg == "--smoothing=0" or arg == "--smoothing=1":
 			smooth = arg == "--smoothing=1"
 	_smooth(smooth)
@@ -1066,7 +991,7 @@ func set_wide_picture(on: bool) -> void:
 
 func _fit_picture() -> void:
 	var window := get_tree().root
-	var fill := wide_fills(wide_picture, not test_mode and _windowed(), OS.get_cmdline_args() + OS.get_cmdline_user_args(), window.size)
+	var fill := wide_fills(wide_picture, not test_mode and _windowed(), Array(AppShell.cli_args()), window.size)
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if fill else Window.CONTENT_SCALE_ASPECT_KEEP
 
 
@@ -1142,12 +1067,6 @@ func note_device(event: InputEvent) -> void:
 	Glyphs.device = last_device
 
 
-static func _fresh_action(action: String) -> void:
-	if InputMap.has_action(action):
-		InputMap.erase_action(action)
-	InputMap.add_action(action, 0.2)
-
-
 func _windowed() -> bool:
 	return not AppShell.headless()
 
@@ -1163,10 +1082,11 @@ func mouse_captured() -> bool:
 
 
 func menu_held() -> bool:
-	return get_meta("menu_held", false)
+	return _menu_held
 
 
 func set_menu_held(held: bool) -> void:
+	_menu_held = held
 	set_meta("menu_held", held)
 
 
@@ -1187,12 +1107,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadButton:
 		var pad_key := pad_screen_key(event)
-		if pad_key != KEY_NONE and _screen_key(pad_key):
+		if pad_key != KEY_NONE and screen_key(pad_key):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if _screen_key(event.physical_keycode):
+	if screen_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()
 		return
 	if _dev_key(event.physical_keycode):
@@ -1234,18 +1154,21 @@ func _boot(step: String) -> void:
 
 
 static func _self_play_save() -> String:
-	for arg in OS.get_cmdline_user_args():
-		var folder := arg.trim_prefix("--self-play-save=")
-		if arg.begins_with("--self-play-save=") and folder.is_valid_filename() and not folder.contains("."):
+	for folder in AppShell.flag_values("--self-play-save=", true):
+		if folder.is_valid_filename() and not folder.contains("."):
 			return folder
 	return str(OS.get_process_id())
 
 
 static func _launch_flag(flag: String) -> bool:
-	return flag in OS.get_cmdline_args() or flag in OS.get_cmdline_user_args()
+	return AppShell.has_flag(flag)
 
 
 func _screen_key(key: int) -> bool:
+	return screen_key(key)
+
+
+func screen_key(key: int) -> bool:
 	if launch_take != null and launch_take.busy():
 		return true
 	match flow.state_name():

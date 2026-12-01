@@ -4,7 +4,7 @@ This is what the build module (writer B) offers the other modules, and what it r
 
 ## Reaching the build
 
-The build entry node is `ctx.build`, set in build's `setup`. `ctx.build_module()` also finds it, and so does the older `ctx.get_meta("build")`. None of these routes loads a file from `src/build/`.
+The build entry node is `ctx.build`, set in build's `setup`. `ctx.build_module()` also returns it. None of these routes loads a file from `src/build/`.
 
 Build is set up after world and combat, so take the reference lazily, for example on `stage_entered` or the first time you need it.
 

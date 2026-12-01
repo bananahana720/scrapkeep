@@ -69,7 +69,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.player.source = _source
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
-			_build = _game.ctx.get_meta("build")
+			_build = _game.ctx.build
 			_game.events.dashed.connect(func(_d: Vector3): _dashes += 1)
 			_game.events.enemy_struck.connect(func(_e: Node3D, kind: String, _f: float):
 				if kind == "arc":
