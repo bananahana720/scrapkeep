@@ -52,7 +52,7 @@ static func reset_for_tests() -> void:
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
-	_cards = {"balance_due": run_balance}
+	_cards = {"balance_due": func(point: Vector3, valid: bool, shot_desc := {}, source := "weapon"): return combat.run_balance_card(point, valid, shot_desc, source)}
 	var ev = ctx.events
 	ev.enemy_struck.connect(on_card_struck)
 	ev.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float): grant_pressure(1))
@@ -139,7 +139,7 @@ func step(delta: float, shots: Array) -> void:
 		return
 	var aim := card_aim()
 	var shot: Dictionary = shots[0]
-	var ok: bool = run_balance(aim["point"], aim["valid"], shot, "weapon") if card == "balance_due" \
+	var ok: bool = combat.run_balance_card(aim["point"], aim["valid"], shot, "weapon") if card == "balance_due" \
 		else bool(_cards[card].call(aim["point"], aim["valid"]))
 	if not ok:
 		return
@@ -269,9 +269,9 @@ func run_gather(point: Vector3, valid: bool) -> bool:
 	return true
 
 
-func run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon") -> bool:
+func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := "weapon") -> Dictionary:
 	if not valid:
-		return false
+		return {"ok": false}
 	var p: Resource = combat.pattern_of(Weapons.LEDGER_READER)
 	var is_stamp_mode: bool = p != null and String(p.trigger) == Pattern.TRIGGER_STAMP
 	var is_proc: bool = source != "weapon"
@@ -279,7 +279,7 @@ func run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon
 	if not is_proc:
 		if not _spend_card("balance_due", point, cost):
 			combat.refuse_cast(AbilityState.WEAPON, "cooling")
-			return false
+			return {"ok": false}
 	var speed: float = ctx.player.planar_velocity().length()
 	var paid: bool = is_stamp_mode and not is_proc and bool(shot_desc.get("paid", false))
 	var damage: float
@@ -309,10 +309,6 @@ func run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon
 		if not is_proc:
 			_settle_ink(enemy)
 	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
-	combat.effects.ring(point, Weapons.BALANCE_RADIUS, cue_color)
-	if paid:
-		combat.effects.ring(point, Weapons.BALANCE_RADIUS * 0.72, Palette.AMBER)
-		combat.effects.shockwave(point, Weapons.BALANCE_RADIUS, Palette.LEDGER_CREAM)
 	if not is_proc:
 		last_card["hits"] = hits
 		last_card["damage"] = damage
@@ -320,7 +316,7 @@ func run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon
 		last_card["stamp_color"] = cue_color
 		if combat.relic_swaps != null:
 			combat.relic_swaps.on_ledger_cast(point, damage, shot_desc)
-	return true
+	return {"ok": true, "paid": paid, "cue_color": cue_color}
 
 
 func clip_geometry(_f: float) -> Dictionary:

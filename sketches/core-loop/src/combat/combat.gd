@@ -3959,8 +3959,20 @@ func _run_gather(point: Vector3, valid: bool) -> bool:
 	return tally.run_gather(point, valid)
 
 
+func run_balance_card(point: Vector3, valid: bool, shot_desc := {}, source := "weapon") -> bool:
+	return _run_balance(point, valid, shot_desc, source)
+
+
 func _run_balance(point: Vector3, valid: bool, shot_desc := {}, source := "weapon") -> bool:
-	return tally.run_balance(point, valid, shot_desc, source)
+	var out: Dictionary = tally.run_balance_result(point, valid, shot_desc, source) if tally != null else {}
+	if not bool(out.get("ok", false)):
+		return false
+	var cue_color: Color = out["cue_color"]
+	effects.ring(point, Weapons.BALANCE_RADIUS, cue_color)
+	if bool(out.get("paid", false)):
+		effects.ring(point, Weapons.BALANCE_RADIUS * 0.72, Palette.AMBER)
+		effects.shockwave(point, Weapons.BALANCE_RADIUS, Palette.LEDGER_CREAM)
+	return true
 
 
 func _clip_geometry(f: float) -> Dictionary:
