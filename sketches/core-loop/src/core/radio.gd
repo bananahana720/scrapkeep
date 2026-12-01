@@ -2,7 +2,6 @@ extends RefCounted
 
 
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const TuneRows := preload("res://src/core/tune_rows.gd")
 
 const OFF := "off"
 const LIVE := RadioTakes.LIVE

@@ -16,7 +16,15 @@ const LEAD_CRUISE_W1 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 const MOBS_DAMAGE_W1 := [2.6, 2.5, 1.0, 1.0, 1.0, 1.0]
 const CHASER_SPEED_W1 := [9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
 const INTERVAL_W1 := [1.0, 0.7, 1.0, 1.0, 1.0, 1.0]
-const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const PACK_W1 := [1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+const PACK_REST_HALF_W1 := [0.5, 0.5, 1.0, 1.0, 1.0, 1.0]
+const PACK_PRESSURE_PRESETS := {
+	"A": {"pack.lead_by_stage": PACK_W1},
+	"B": {"pack.crew_extra_by_stage": PACK_W1, "pack.rest_by_stage": PACK_REST_HALF_W1},
+	"C": {"pack.flank_by_stage": PACK_W1},
+	"D": {"ground.churn_by_stage": PACK_W1},
+	"E": {"hazard.boil_by_stage": SILT_W1},
+}
 
 const DEFAULTS := {
 	"brindle.damage_mult": 1.0, "brindle.damage_by_phase": [2.5, 3.2, 2.5, 1.0],
@@ -149,6 +157,18 @@ static func parse(spec: String) -> Dictionary:
 	return out
 
 
+static func pack_pressure_dials(value: String, unknown: Array = []) -> Dictionary:
+	var out := {}
+	for letter in value.to_upper().split("+", false):
+		var key := letter.strip_edges()
+		if not PACK_PRESSURE_PRESETS.has(key):
+			unknown.append(key)
+			continue
+		for dial in PACK_PRESSURE_PRESETS[key]:
+			out[dial] = (PACK_PRESSURE_PRESETS[key][dial] as Array).duplicate()
+	return out
+
+
 static func _load_cli() -> void:
 	if _cli_loaded:
 		return
@@ -157,7 +177,7 @@ static func _load_cli() -> void:
 		for arg in args:
 			if String(arg).begins_with("--pack-pressure="):
 				var unknown := []
-				_cli.merge(parse(PackPressure.tune_spec(String(arg).trim_prefix("--pack-pressure="), unknown)), true)
+				_cli.merge(pack_pressure_dials(String(arg).trim_prefix("--pack-pressure="), unknown), true)
 				for letter in unknown:
 					_refuse("pack-pressure " + letter, "challenge_dials: --pack-pressure variant '%s' ignored (A, B, C, D or E)" % letter)
 	for args in [OS.get_cmdline_args(), OS.get_cmdline_user_args()]:

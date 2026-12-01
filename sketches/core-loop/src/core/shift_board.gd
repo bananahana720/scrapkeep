@@ -1,10 +1,10 @@
 extends RefCounted
 
 
-const Achievements := preload("res://src/core/achievements.gd")
 const Items := preload("res://src/build/items.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const RowCheck := preload("res://src/core/row_check.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 
 const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot"]
@@ -353,62 +353,93 @@ static func item_name(id: String) -> String:
 	return String(row.get("name", id))
 
 
-static func _words(s: String) -> int:
-	return s.split(" ", false).size()
+static func _validate_rung(id: String, r: Dictionary, ctx: Dictionary) -> Array:
+	var problems: Array = []
+	var world_mode := bool(ctx["world"])
+	var grants: Dictionary = ctx["grants"]
+	var tunes: Array = ctx["tunes"]
+	var items_seen: Dictionary = ctx["items_seen"]
+	var merged: Dictionary = ctx["rungs"]
+	problems.append_array(RowCheck.unknown_field_errors(id, r, ctx["fields"]))
+	problems.append_array(RowCheck.word_limit_errors(id, r, "name", NAME_WORDS))
+	problems.append_array(RowCheck.word_limit_errors(id, r, "text", TEXT_WORDS))
+	if not STAMPS.has(String(r.get("stamp", ""))):
+		problems.append("%s: stamp %s is not one of %s" % [id, r.get("stamp", ""), STAMPS])
+	if world_mode:
+		var act := int(r.get("act", 0))
+		if act < 2 or act > 3:
+			problems.append("%s: act must be 2 or 3" % id)
+		var gate := String(r.get("gate_rung", ""))
+		if gate != "" and not merged.has(gate):
+			problems.append("%s: gate_rung %s is not a rung" % [id, gate])
+	var when = r.get("when", {})
+	if not (when is Dictionary) or when.size() != 1:
+		problems.append("%s: when must carry exactly one of earned or tune" % id)
+		return problems
+	var pays = r.get("pays", {})
+	var pay_kinds: Array = ctx["pay_kinds"]
+	if not (pays is Dictionary) or pays.size() != 1 or not pay_kinds.has(pays.keys()[0]):
+		problems.append("%s: pays must carry exactly one of %s" % [id, pay_kinds])
+		return problems
+	var kind := String(pays.keys()[0])
+	var target := String(pays[kind])
+	if when.has("earned"):
+		var grant := String(when["earned"])
+		if not grants.has(grant):
+			problems.append("%s: earned row %s is not an achievement" % [id, grant])
+		elif kind != "tune" and (not world_mode or kind != "mark"):
+			var reward: Dictionary = grants[grant].get("reward", {})
+			if String(reward.get(kind, "")) != target:
+				problems.append("%s: pays %s %s but %s rewards %s" % [id, kind, target, grant, reward])
+	elif when.has("tune"):
+		if not tunes.has(String(when["tune"])):
+			problems.append("%s: tune %s is not a jukebox row" % [id, when["tune"]])
+	else:
+		problems.append("%s: when key %s is unknown" % [id, when.keys()[0]])
+	if kind == "item":
+		problems.append_array(_claim_item(id, target, items_seen, world_mode))
+	return problems
+
+
+static func _claim_item(owner: String, target: String, items_seen: Dictionary, world_mode: bool, label_key := "") -> Array:
+	if not Items.TABLE.has(target):
+		return ["%s: item %s is not an items.gd row" % [owner, target]]
+	if items_seen.has(target):
+		var verb := "already opened by" if world_mode else "is already opened by"
+		return ["%s: item %s %s %s" % [owner, target, verb, items_seen[target]]]
+	items_seen[target] = label_key if label_key != "" else owner
+	return []
+
+
+static func _validate_cards(cards: Array, prefix: String, items_seen: Dictionary, world_mode: bool) -> Array:
+	var problems: Array = []
+	for card in cards:
+		var card_name := String(card.get("name", ""))
+		var item := String(card.get("pays", {}).get("item", ""))
+		problems.append_array(_claim_item("%s %s" % [prefix, card_name], item, items_seen, world_mode, card_name))
+	return problems
+
+
+static func _validate_seeds(seeds: Dictionary, valid_rungs: Dictionary, prefix: String) -> Array:
+	var problems: Array = []
+	for id in seeds:
+		var s: Dictionary = seeds[id]
+		if not SEED_KINDS.has(String(s.get("kind", ""))):
+			problems.append("%s %s: kind must be one of %s" % [prefix, id, SEED_KINDS])
+		if not valid_rungs.has(String(s.get("gate", ""))):
+			problems.append("%s %s: gate %s is not a rung" % [prefix, id, s.get("gate", "")])
+		if RowCheck.words(String(s.get("text", ""))) > TEXT_WORDS:
+			problems.append("%s %s: text must be %d words or fewer" % [prefix, id, TEXT_WORDS])
+	return problems
 
 
 static func validate(rows: Dictionary, grants: Dictionary, tunes: Array) -> Array:
 	var problems: Array = []
 	var items_seen := {}
+	var ctx := {"fields": FIELDS, "pay_kinds": PAY_KINDS, "grants": grants, "tunes": tunes, "items_seen": items_seen, "world": false, "rungs": rows}
 	for id in rows:
-		var r: Dictionary = rows[id]
-		for key in r:
-			if not FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		if _words(String(r.get("name", ""))) < 1 or _words(String(r.get("name", ""))) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		if _words(String(r.get("text", ""))) < 1 or _words(String(r.get("text", ""))) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
-		if not STAMPS.has(String(r.get("stamp", ""))):
-			problems.append("%s: stamp %s is not one of %s" % [id, r.get("stamp", ""), STAMPS])
-		var when = r.get("when", {})
-		if not (when is Dictionary) or when.size() != 1:
-			problems.append("%s: when must carry exactly one of earned or tune" % id)
-			continue
-		var pays = r.get("pays", {})
-		if not (pays is Dictionary) or pays.size() != 1 or not PAY_KINDS.has(pays.keys()[0]):
-			problems.append("%s: pays must carry exactly one of %s" % [id, PAY_KINDS])
-			continue
-		var kind: String = pays.keys()[0]
-		var target := String(pays[kind])
-		if when.has("earned"):
-			var grant := String(when["earned"])
-			if not grants.has(grant):
-				problems.append("%s: earned row %s is not an achievement" % [id, grant])
-			elif kind != "tune":
-				var reward: Dictionary = grants[grant].get("reward", {})
-				if String(reward.get(kind, "")) != target:
-					problems.append("%s: pays %s %s but %s rewards %s" % [id, kind, target, grant, reward])
-		elif when.has("tune"):
-			if not tunes.has(String(when["tune"])):
-				problems.append("%s: tune %s is not a jukebox row" % [id, when["tune"]])
-		else:
-			problems.append("%s: when key %s is unknown" % [id, when.keys()[0]])
-		if kind == "item":
-			if not Items.TABLE.has(target):
-				problems.append("%s: item %s is not an items.gd row" % [id, target])
-			elif items_seen.has(target):
-				problems.append("%s: item %s is already opened by %s" % [id, target, items_seen[target]])
-			else:
-				items_seen[target] = id
-	for card in CARDS:
-		var item := String(card.get("pays", {}).get("item", ""))
-		if not Items.TABLE.has(item):
-			problems.append("card %s: item %s is not an items.gd row" % [card.get("name", ""), item])
-		elif items_seen.has(item):
-			problems.append("card %s: item %s is already opened by %s" % [card.get("name", ""), item, items_seen[item]])
-		else:
-			items_seen[item] = String(card.get("name", ""))
+		problems.append_array(_validate_rung(String(id), rows[id], ctx))
+	problems.append_array(_validate_cards(CARDS, "card", items_seen, false))
 	for grant in grants:
 		var reward = grants[grant].get("reward", {})
 		if not (reward is Dictionary) or not reward.has("item"):
@@ -422,14 +453,7 @@ static func validate(rows: Dictionary, grants: Dictionary, tunes: Array) -> Arra
 		var row: Dictionary = Items.TABLE[item]
 		if row.has("class") or row.has("needs"):
 			problems.append("%s: an opened item must suit every pilot and need no seam" % item)
-	for id in SEEDS:
-		var s: Dictionary = SEEDS[id]
-		if not SEED_KINDS.has(String(s.get("kind", ""))):
-			problems.append("seed %s: kind must be one of %s" % [id, SEED_KINDS])
-		if not rows.has(String(s.get("gate", ""))):
-			problems.append("seed %s: gate %s is not a rung" % [id, s.get("gate", "")])
-		if _words(String(s.get("text", ""))) > TEXT_WORDS:
-			problems.append("seed %s: text must be %d words or fewer" % [id, TEXT_WORDS])
+	problems.append_array(_validate_seeds(SEEDS, rows, "seed"))
 	return problems
 
 
@@ -443,61 +467,10 @@ static func validate_world_rungs(all_grants: Dictionary, tunes: Array, rows_to_c
 		if RUNGS.has(id):
 			problems.append("%s: collides with W1 RUNGS" % id)
 		merged[id] = rows_to_check[id]
+	var ctx := {"fields": WORLD_FIELDS, "pay_kinds": WORLD_PAY_KINDS, "grants": all_grants, "tunes": tunes, "items_seen": items_seen, "world": true, "rungs": merged}
 	for id in rows_to_check:
-		var r: Dictionary = rows_to_check[id]
-		for key in r:
-			if not WORLD_FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		if _words(String(r.get("name", ""))) < 1 or _words(String(r.get("name", ""))) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		if _words(String(r.get("text", ""))) < 1 or _words(String(r.get("text", ""))) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
-		if not STAMPS.has(String(r.get("stamp", ""))):
-			problems.append("%s: stamp %s is not one of %s" % [id, r.get("stamp", ""), STAMPS])
-		var act := int(r.get("act", 0))
-		if act < 2 or act > 3:
-			problems.append("%s: act must be 2 or 3" % id)
-		var gate := String(r.get("gate_rung", ""))
-		if gate != "" and not merged.has(gate):
-			problems.append("%s: gate_rung %s is not a rung" % [id, gate])
-		var when = r.get("when", {})
-		if not (when is Dictionary) or when.size() != 1:
-			problems.append("%s: when must carry exactly one of earned or tune" % id)
-			continue
-		var pays = r.get("pays", {})
-		if not (pays is Dictionary) or pays.size() != 1 or not WORLD_PAY_KINDS.has(pays.keys()[0]):
-			problems.append("%s: pays must carry exactly one of %s" % [id, WORLD_PAY_KINDS])
-			continue
-		var kind := String(pays.keys()[0])
-		var target := String(pays[kind])
-		if when.has("earned"):
-			var grant := String(when["earned"])
-			if not all_grants.has(grant):
-				problems.append("%s: earned row %s is not an achievement" % [id, grant])
-			elif kind != "tune" and kind != "mark":
-				var reward: Dictionary = all_grants[grant].get("reward", {})
-				if String(reward.get(kind, "")) != target:
-					problems.append("%s: pays %s %s but %s rewards %s" % [id, kind, target, grant, reward])
-		elif when.has("tune"):
-			if not tunes.has(String(when["tune"])):
-				problems.append("%s: tune %s is not a jukebox row" % [id, when["tune"]])
-		else:
-			problems.append("%s: when key %s is unknown" % [id, when.keys()[0]])
-		if kind == "item":
-			if not Items.TABLE.has(target):
-				problems.append("%s: item %s is not an items.gd row" % [id, target])
-			elif items_seen.has(target):
-				problems.append("%s: item %s already opened by %s" % [id, target, items_seen[target]])
-			else:
-				items_seen[target] = id
-	for card in WORLD_CARDS:
-		var item := String(card.get("pays", {}).get("item", ""))
-		if not Items.TABLE.has(item):
-			problems.append("world card %s: item %s is not an items.gd row" % [card.get("name", ""), item])
-		elif items_seen.has(item):
-			problems.append("world card %s: item %s already opened by %s" % [card.get("name", ""), item, items_seen[item]])
-		else:
-			items_seen[item] = String(card.get("name", ""))
+		problems.append_array(_validate_rung(String(id), rows_to_check[id], ctx))
+	problems.append_array(_validate_cards(WORLD_CARDS, "world card", items_seen, true))
 	for item in items_seen:
 		if items_seen[item] == "w1_board":
 			continue
@@ -506,12 +479,5 @@ static func validate_world_rungs(all_grants: Dictionary, tunes: Array, rows_to_c
 			problems.append("%s: an opened item must suit every pilot and need no seam" % item)
 		if ParkDefs.part_in_play(item):
 			problems.append("%s: an opened item must not already be in ParkDefs.part_in_play" % item)
-	for id in WORLD_SEEDS:
-		var s: Dictionary = WORLD_SEEDS[id]
-		if not SEED_KINDS.has(String(s.get("kind", ""))):
-			problems.append("world seed %s: kind must be one of %s" % [id, SEED_KINDS])
-		if not merged.has(String(s.get("gate", ""))):
-			problems.append("world seed %s: gate %s is not a rung" % [id, s.get("gate", "")])
-		if _words(String(s.get("text", ""))) > TEXT_WORDS:
-			problems.append("world seed %s: text must be %d words or fewer" % [id, TEXT_WORDS])
+	problems.append_array(_validate_seeds(WORLD_SEEDS, merged, "world seed"))
 	return problems

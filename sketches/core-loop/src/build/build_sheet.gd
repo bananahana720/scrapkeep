@@ -28,24 +28,31 @@ var panel_punch := 0.0
 var adds := {}
 
 
-static func from_parts(held: Array) -> RefCounted:
-	var sheet: RefCounted = load("res://src/build/build_sheet.gd").new()
-	sheet.parts = held.duplicate()
-	var counted := {}
+static func counted_defs(held: Array) -> Array:
+	var out: Array = []
+	var copies := {}
 	for part_id in held:
 		var d: Resource = Parts.def(part_id)
-		if d == null:
+		if d == null or not Synergies.evolution_live(part_id, held):
 			continue
-		if not Synergies.evolution_live(part_id, held):
-			continue
-		counted[part_id] = counted.get(part_id, 0) + 1
+		copies[part_id] = copies.get(part_id, 0) + 1
 		if not d.levels.is_empty():
-			if counted[part_id] > 1:
+			if copies[part_id] > 1:
 				continue
 			d = Parts.def_at(part_id, Parts.level_of(part_id, held))
-		elif d.stack_rule != "hyperbolic" and d.stack_cap >= 1.0 and counted[part_id] > int(d.stack_cap):
+		elif d.stack_rule != "hyperbolic" and d.stack_cap >= 1.0 and copies[part_id] > int(d.stack_cap):
 			continue
-		sheet._fold(d.mods, d.patterns, d.elements)
+		out.append(d)
+	return out
+
+
+static func from_parts(held: Array) -> RefCounted:
+	var sheet: RefCounted = new()
+	sheet.parts = held.duplicate()
+	for d in counted_defs(held):
+		sheet.fold_mods(d.mods)
+		sheet.fold_patterns(d.patterns)
+		sheet.fold_elements(d.elements)
 		sheet.cooldown_scale *= d.cooldown_scale
 		sheet.magnet *= d.magnet
 		sheet.kill_scrap *= d.kill_scrap
@@ -57,8 +64,33 @@ static func from_parts(held: Array) -> RefCounted:
 	return sheet
 
 
+func clone() -> RefCounted:
+	var out: RefCounted = get_script().new()
+	out.parts = parts.duplicate(true)
+	out.mods = mods.duplicate(true)
+	out.cooldown_scale = cooldown_scale
+	out.patterns = patterns.duplicate(true)
+	out.transformers = transformers.duplicate(true)
+	out.triggers = triggers.duplicate(true)
+	out.magnet = magnet
+	out.kill_scrap = kill_scrap
+	out.max_hp_bonus = max_hp_bonus
+	out.dials = dials.duplicate(true)
+	out.synergies = synergies.duplicate(true)
+	out.punch = punch
+	out.panel_punch = panel_punch
+	out.adds = adds.duplicate(true)
+	return out
+
+
 func fold_row(row: Dictionary) -> void:
-	_fold(row.get("mods", {}), row.get("patterns", {}), row.get("elements", {}))
+	fold_mods(row.get("mods", {}))
+	fold_patterns(row.get("patterns", {}))
+	fold_elements(row.get("elements", {}))
+	fold_synergy_meta(row)
+
+
+func fold_synergy_meta(row: Dictionary) -> void:
 	for t in row.get("transformers", []):
 		if not t in transformers:
 			transformers.append(t)
@@ -67,11 +99,17 @@ func fold_row(row: Dictionary) -> void:
 		dials[dial] = dials.get(dial, 1.0) * row_dials[dial]
 
 
-func _fold(part_mods: Dictionary, part_patterns: Dictionary, part_elements: Dictionary) -> void:
+func fold_mods(part_mods: Dictionary) -> void:
 	for knob in part_mods:
 		mods[knob] = mods.get(knob, 1.0) * part_mods[knob]
+
+
+func fold_patterns(part_patterns: Dictionary) -> void:
 	for pattern in part_patterns:
 		patterns[pattern] = patterns.get(pattern, 0) + part_patterns[pattern]
+
+
+func fold_elements(part_elements: Dictionary) -> void:
 	for action in part_elements:
 		var list: Array = triggers.get(action, [])
 		var given = part_elements[action]

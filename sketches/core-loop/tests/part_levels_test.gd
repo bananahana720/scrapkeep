@@ -126,7 +126,7 @@ static func _level_numbers(key: String, level: int) -> Dictionary:
 	var d: Resource = Parts.def_at(key, level)
 	var sheet := BuildSheet.new()
 	sheet.punch = d.punch
-	sheet._fold(d.mods, {}, {})
+	sheet.fold_mods(d.mods)
 	sheet.max_hp_bonus = d.max_hp_bonus
 	sheet.magnet = d.magnet
 	return _numbers(sheet)

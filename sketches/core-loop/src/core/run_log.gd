@@ -522,6 +522,11 @@ func _write(outcome: String) -> void:
 		durability["wear"] = "on" if run.wear_on else "off"
 		durability["mass_end"] = run.mass
 		line["durability"] = durability
+	if run != null:
+		var totals: Dictionary = run.tallies()
+		line["tallies"] = totals
+		if codex != null and codex.has_method("settle_run_log"):
+			codex.settle_run_log(outcome, totals)
 	_dirty = false
 	if codex.append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line)):
 		records_written += 1

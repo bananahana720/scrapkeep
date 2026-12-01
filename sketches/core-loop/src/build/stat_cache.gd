@@ -45,7 +45,7 @@ func sync(held: Array) -> RefCounted:
 		_refold_synergy(held, dirty, before)
 	var pending: Array = CATEGORIES.filter(func(category): return category in dirty and not category in last_dirty)
 	if not pending.is_empty():
-		var counted := _counted(held)
+		var counted := BuildSheet.counted_defs(held)
 		for category in pending:
 			_refold(category, counted)
 	recomputes += last_dirty.size()
@@ -55,13 +55,7 @@ func sync(held: Array) -> RefCounted:
 
 
 func copy() -> RefCounted:
-	var out: RefCounted = BuildSheet.new()
-	for p in _sheet.get_property_list():
-		if not p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			continue
-		var value = _sheet.get(p["name"])
-		out.set(p["name"], value.duplicate(true) if value is Array or value is Dictionary else value)
-	return out
+	return _sheet.clone()
 
 
 static func _touching(held: Array, category: String) -> Array:
@@ -81,19 +75,14 @@ func _refold_synergy(held: Array, dirty: Array, before: Array) -> void:
 	_sheet.transformers = []
 	_sheet.dials = {}
 	for row in _rows():
-		for t in row.get("transformers", []):
-			if not t in _sheet.transformers:
-				_sheet.transformers.append(t)
-		var row_dials: Dictionary = row.get("dials", {})
-		for dial in row_dials:
-			_sheet.dials[dial] = _sheet.dials.get(dial, 1.0) * row_dials[dial]
+		_sheet.fold_synergy_meta(row)
 	last_dirty.append("synergy")
 	if old_rows != _live:
 		for category in ROW_FED:
 			if not category in dirty:
 				dirty.append(category)
 	var now_evolved := _evolved_live(held)
-	for part_id in Synergies.EVOLUTIONS:
+	for part_id in Synergies.all_evolutions():
 		if (part_id in old_evolved) != (part_id in now_evolved) and part_id in held:
 			for category in Parts.def(part_id).stat_touches:
 				if not category in dirty:
@@ -101,31 +90,11 @@ func _refold_synergy(held: Array, dirty: Array, before: Array) -> void:
 
 
 static func _evolved_live(held: Array) -> Array:
-	return Synergies.EVOLUTIONS.keys().filter(func(part_id): return part_id in held and Synergies.evolution_live(part_id, held))
+	return Synergies.all_evolutions().keys().filter(func(part_id): return part_id in held and Synergies.evolution_live(part_id, held))
 
 
 func _rows() -> Array:
 	return _live.map(func(key): return Synergies.ROWS[key])
-
-
-func _counted(held: Array) -> Array:
-	var out: Array = []
-	var copies := {}
-	for part_id in held:
-		var d: Resource = Parts.def(part_id)
-		if d == null:
-			continue
-		if not Synergies.evolution_live(part_id, held):
-			continue
-		copies[part_id] = copies.get(part_id, 0) + 1
-		if not d.levels.is_empty():
-			if copies[part_id] > 1:
-				continue
-			d = Parts.def_at(part_id, Parts.level_of(part_id, held))
-		elif d.stack_rule != "hyperbolic" and d.stack_cap >= 1.0 and copies[part_id] > int(d.stack_cap):
-			continue
-		out.append(d)
-	return out
 
 
 func _refold(category: String, counted: Array) -> void:
@@ -134,21 +103,21 @@ func _refold(category: String, counted: Array) -> void:
 		"mods":
 			_sheet.mods = {}
 			for d in counted:
-				_fold_mods(d.mods)
+				_sheet.fold_mods(d.mods)
 			for row in _rows():
-				_fold_mods(row.get("mods", {}))
+				_sheet.fold_mods(row.get("mods", {}))
 		"patterns":
 			_sheet.patterns = {}
 			for d in counted:
-				_fold_patterns(d.patterns)
+				_sheet.fold_patterns(d.patterns)
 			for row in _rows():
-				_fold_patterns(row.get("patterns", {}))
+				_sheet.fold_patterns(row.get("patterns", {}))
 		"elements":
 			_sheet.triggers = {}
 			for d in counted:
-				_fold_elements(d.elements)
+				_sheet.fold_elements(d.elements)
 			for row in _rows():
-				_fold_elements(row.get("elements", {}))
+				_sheet.fold_elements(row.get("elements", {}))
 		"cooldown":
 			_sheet.cooldown_scale = 1.0
 			for d in counted:
@@ -169,23 +138,3 @@ func _refold(category: String, counted: Array) -> void:
 			_sheet.punch = 0.0
 			for d in counted:
 				_sheet.punch += d.punch
-
-
-func _fold_mods(part_mods: Dictionary) -> void:
-	for knob in part_mods:
-		_sheet.mods[knob] = _sheet.mods.get(knob, 1.0) * part_mods[knob]
-
-
-func _fold_patterns(part_patterns: Dictionary) -> void:
-	for pattern in part_patterns:
-		_sheet.patterns[pattern] = _sheet.patterns.get(pattern, 0) + part_patterns[pattern]
-
-
-func _fold_elements(part_elements: Dictionary) -> void:
-	for action in part_elements:
-		var list: Array = _sheet.triggers.get(action, [])
-		var given = part_elements[action]
-		for element in (given if given is Array else [given]):
-			if not element in list:
-				list.append(element)
-		_sheet.triggers[action] = list

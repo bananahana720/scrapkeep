@@ -47,6 +47,11 @@ static var _layout := {}
 static var _part_meshes := {}
 
 
+static func reset_for_tests() -> void:
+	_layout.clear()
+	_part_meshes.clear()
+
+
 func setup() -> void:
 	name = "Accretion"
 	_chunk_mesh = BoxMesh.new()

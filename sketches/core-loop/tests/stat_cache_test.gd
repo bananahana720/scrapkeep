@@ -82,6 +82,7 @@ func _physics_process(_delta: float) -> bool:
 	_check_driven_run()
 	_check_declared_touches()
 	_check_random_builds()
+	_check_w50_evolutions()
 	return _finish()
 
 
@@ -220,7 +221,7 @@ func _all_ids() -> Array:
 
 
 func _ingredients(part_id: String) -> Array:
-	return Synergies.EVOLUTIONS.get(part_id, []).duplicate()
+	return Synergies.all_evolutions().get(part_id, []).duplicate()
 
 
 func _check_declared_touches() -> void:
@@ -374,3 +375,22 @@ func _allowed_dirty(before: Array, after: Array) -> Array:
 	if "synergy" in out:
 		out += ["mods", "patterns", "elements"]
 	return out
+
+
+func _check_w50_evolutions() -> void:
+	var mismatches: Array = []
+	for evolved_id in Synergies.EVOLUTIONS_W50:
+		var cache = _cache_script.new()
+		var reqs: Array = Synergies.EVOLUTIONS_W50[evolved_id]
+		var live_held: Array = reqs + [evolved_id]
+		var live_sheet = cache.sync(live_held)
+		var live_diff := _sheet_diffs(live_sheet, BuildSheet.from_parts(live_held))
+		if not live_diff.is_empty():
+			mismatches.append("%s live: %s" % [evolved_id, live_diff])
+		var dropped: Array = [reqs[0], evolved_id]
+		var after_sheet = cache.sync(dropped)
+		var after_diff := _sheet_diffs(after_sheet, BuildSheet.from_parts(dropped))
+		if not after_diff.is_empty():
+			mismatches.append("%s dropped ingredient: %s" % [evolved_id, after_diff])
+	_report("W50 evolutions activate and deactivate cleanly in StatCache", mismatches.is_empty(),
+		"checked %s; mismatches %s" % [Synergies.EVOLUTIONS_W50.keys(), mismatches])

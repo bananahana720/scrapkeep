@@ -9,6 +9,10 @@ const AT := 2
 
 static var table = null
 
+
+static func reset_for_tests() -> void:
+	table = null
+
 const ROWS := {
 	"ballast_rig": {
 		"name": "Ballast Rig", "maker": "spillway_works", "tags": ["frost"], "color": Palette.RUST,

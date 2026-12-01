@@ -22,18 +22,7 @@ static func owner_of(beat: String) -> String:
 
 
 static func classify(reading: Dictionary) -> String:
-	var state: String = reading["state"]
-	if state == "gates" or state == "launch":
-		return "leave"
-	if state != "stage" and state != "beacon":
-		return ""
-	if not reading["landed"]:
-		return "arrive"
-	if reading["engaged"]:
-		return "fight" if reading["guard_broken"] else "hold"
-	if int(reading["since_pickup"]) <= int(reading["loot_tail"]):
-		return "loot"
-	return "find"
+	return Recorder.classify_reading(reading)
 
 
 static func within(rows: Array, last_stage: int) -> Array:
@@ -95,11 +84,9 @@ class Recorder:
 	var _engaged := false
 	var _guard_broken := false
 	var _since_pickup := 1 << 30
-	var _outer
 
 	func _init(events, flow, loot_tail_ticks: int = -1) -> void:
 		_flow = flow
-		_outer = load("res://src/core/stage_beats.gd")
 		loot_tail = loot_tail_ticks if loot_tail_ticks >= 0 else int(ceil(LOOT_TAIL_S * Engine.physics_ticks_per_second))
 		events.stage_entered.connect(_on_stage_entered)
 		events.stage_cleared.connect(_on_stage_cleared)
@@ -112,11 +99,25 @@ class Recorder:
 		events.warden_engaged.connect(_on_engaged)
 		events.posture_changed.connect(_on_posture)
 
+	static func classify_reading(reading: Dictionary) -> String:
+		var state: String = reading["state"]
+		if state == "gates" or state == "launch":
+			return "leave"
+		if state != "stage" and state != "beacon":
+			return ""
+		if not reading["landed"]:
+			return "arrive"
+		if reading["engaged"]:
+			return "fight" if reading["guard_broken"] else "hold"
+		if int(reading["since_pickup"]) <= int(reading["loot_tail"]):
+			return "loot"
+		return "find"
+
 	func step() -> void:
 		if _row.is_empty():
 			return
 		_since_pickup += 1
-		var beat: String = _outer.classify({"state": _state, "landed": _landed, "engaged": _engaged,
+		var beat: String = classify_reading({"state": _state, "landed": _landed, "engaged": _engaged,
 			"guard_broken": _guard_broken, "since_pickup": _since_pickup, "loot_tail": loot_tail})
 		if beat == "":
 			return

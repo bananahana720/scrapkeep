@@ -115,6 +115,10 @@ static func clear_force() -> void:
 	_forced = null
 
 
+static func reset_for_tests() -> void:
+	clear_force()
+
+
 static func forced() -> Variant:
 	if _forced != null:
 		return (_forced as Array).duplicate()

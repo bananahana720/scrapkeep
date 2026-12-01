@@ -6,6 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Items := preload("res://src/build/items.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const RowCheck := preload("res://src/core/row_check.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 
 const MAX_ACTIVE := 2
@@ -22,7 +23,7 @@ const LICENSE_SHIFT_STAT_PREFIX := "license.shift."
 const LICENSE_TIERS := ["", "Temp Pass", "Yard Ticket", "Full License"]
 const LICENSE_STAMPS_MAX := 3
 
-const BANNED_KEY_WORDS := ["price", "cost", "stat", "discount", "cogs", "currency", "hp_bonus", "damage_bonus"]
+const BANNED_KEY_WORDS := RowCheck.BANNED_KEY_WORDS
 const ORDER_FIELDS := ["name", "text", "track", "issuer", "maker", "world", "pilot", "min_tier", "requires", "objective", "pays", "post_sync_pool"]
 const PAY_KINDS := ["item", "tune", "option", "override_code", "alt_loadout", "license_stamp"]
 const LICENSE_PAY_KINDS := ["item", "plaque"]
@@ -732,15 +733,8 @@ static func _eval_leaf(key: String, leaf: Dictionary, progress: Dictionary, sign
 		return true
 	if String(leaf.get("on", "")) != signal_name:
 		return false
-	var where: Dictionary = leaf.get("where", {})
-	for wkey in where:
-		if not fact.has(wkey) or fact[wkey] != where[wkey]:
-			return false
-	var at_least: Dictionary = leaf.get("at_least", {})
-	for akey in at_least:
-		var value = fact.get(akey)
-		if not (value is int or value is float) or float(value) < float(at_least[akey]):
-			return false
+	if not RowCheck.matches_facts(leaf, fact):
+		return false
 	var need: Dictionary = leaf.get("need", {})
 	if need.has("world") and int(ctx.get("world", 0)) != int(need["world"]):
 		return false
@@ -801,21 +795,6 @@ static func _save_camp_box(profile, box: Dictionary) -> void:
 	profile.set_camp(doc)
 
 
-static func _words(s: String) -> int:
-	return s.split(" ", false).size()
-
-
-static func _keys(value: Variant, out: Array) -> Array:
-	if value is Dictionary:
-		for key in value:
-			out.append(String(key).to_lower())
-			_keys(value[key], out)
-	elif value is Array:
-		for item in value:
-			_keys(item, out)
-	return out
-
-
 static func _has_banned_copy(text: String) -> bool:
 	return text.contains("!") or text.contains("...") or text.contains("\u2014") or text.contains("\u2013") or text.contains("\u00b7")
 
@@ -860,18 +839,13 @@ static func validate(
 			if not (r is Dictionary):
 				problems.append("%s: order must be a dictionary" % id)
 				continue
-			for key in r:
-				if not ORDER_FIELDS.has(key):
-					problems.append("%s: unknown field %s" % [id, key])
-			for key in _keys(r, []):
-				for word in BANNED_KEY_WORDS:
-					if key.contains(word):
-						problems.append("%s: key %s names banned word %s" % [id, key, word])
+			problems.append_array(RowCheck.unknown_field_errors(String(id), r, ORDER_FIELDS))
+			problems.append_array(RowCheck.banned_key_errors(String(id), r))
 			var title := str(r.get("name", ""))
-			if title == "" or _words(title) > NAME_WORDS or _has_banned_copy(title):
+			if title == "" or RowCheck.words(title) > NAME_WORDS or _has_banned_copy(title):
 				problems.append("%s: invalid name %s" % [id, title])
 			var text := str(r.get("text", ""))
-			if text == "" or _words(text) > TEXT_WORDS or _has_banned_copy(text):
+			if text == "" or RowCheck.words(text) > TEXT_WORDS or _has_banned_copy(text):
 				problems.append("%s: invalid text %s" % [id, text])
 			if str(r.get("track", "")) != expected_track:
 				problems.append("%s: track must be %s" % [id, expected_track])
@@ -895,10 +869,7 @@ static func validate(
 				problems.append("license %s tier %d: missing" % [maker, t])
 				continue
 			var tr: Dictionary = tiers[t]
-			for key in _keys(tr, []):
-				for word in BANNED_KEY_WORDS:
-					if key.contains(word):
-						problems.append("license %s:%d: banned key %s" % [maker, t, key])
+			problems.append_array(RowCheck.banned_key_errors("license %s:%d" % [maker, t], tr, "%s: banned key %s"))
 			var pays = tr.get("pays", {})
 			if not (pays is Dictionary) or pays.size() != 1 or not LICENSE_PAY_KINDS.has(pays.keys()[0]):
 				problems.append("license %s:%d: pays must carry one of %s" % [maker, t, LICENSE_PAY_KINDS])

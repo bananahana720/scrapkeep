@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Secrets := preload("res://src/core/secrets.gd")
 
 const SHELVES := ["Every Run", "Spillway Works", "The Dig", "The Highdraft"]
 
@@ -215,16 +216,11 @@ const ROWS := [
 ]
 
 const BOSSES := ["brindle", "waking", "mind"]
-
-
 const SECRETS := "res://src/core/secrets.gd"
 
 
 static func shut(id: String, profile, sitting := false) -> bool:
-	if not ResourceLoader.exists(SECRETS):
-		return false
-	var secrets = load(SECRETS)
-	return id == String(secrets.TUNE) and not secrets.tune_open(profile, sitting)
+	return id == String(Secrets.TUNE) and not Secrets.tune_open(profile, sitting)
 
 
 static func ids() -> Array:

@@ -1,9 +1,10 @@
 extends RefCounted
 
+const RowCheck := preload("res://src/core/row_check.gd")
 
 const KINDS := ["option", "discovery", "pocket_key"]
 const FIELDS := ["name", "text", "kind", "effect", "grant"]
-const BANNED_KEY_WORDS := ["price", "cost", "stat", "discount", "cogs", "currency", "hp_bonus", "damage_bonus"]
+const BANNED_KEY_WORDS := RowCheck.BANNED_KEY_WORDS
 const OVERRIDE_FIELDS := ["name", "text", "upside", "downside", "downside_text", "unlock"]
 const ALT_FIELDS := ["pilot", "slot", "relic", "swap", "name", "text", "unlock"]
 const CAMP_OVERRIDES_KEY := "meta_overrides"
@@ -144,18 +145,12 @@ static func level(profile) -> int:
 	return ROWS.keys().filter(func(id): return profile.has_option(id)).size()
 
 
-static func _words(s: String) -> int:
-	return s.split(" ", false).size()
-
-
-static func _keys(value, out: Array) -> Array:
-	if value is Dictionary:
-		for key in value:
-			out.append(String(key).to_lower())
-			_keys(value[key], out)
-	elif value is Array:
-		for item in value:
-			_keys(item, out)
+static func _validate_row_copy(id: String, r: Dictionary, allowed: Array, banned_pattern := "%s: key %s names banned word %s") -> Array[String]:
+	var out: Array[String] = []
+	out.append_array(RowCheck.unknown_field_errors(id, r, allowed))
+	out.append_array(RowCheck.banned_key_errors(id, r, banned_pattern))
+	out.append_array(RowCheck.word_limit_errors(id, r, "name", NAME_WORDS))
+	out.append_array(RowCheck.word_limit_errors(id, r, "text", TEXT_WORDS))
 	return out
 
 
@@ -167,19 +162,7 @@ static func validate(rows: Dictionary, grants: Dictionary) -> Array:
 		if not (r is Dictionary):
 			problems.append("%s: row must be a dictionary" % id)
 			continue
-		for key in r:
-			if not FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		for key in _keys(r, []):
-			for word in BANNED_KEY_WORDS:
-				if key.contains(word):
-					problems.append("%s: key %s names a %s" % [id, key, word])
-		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
+		problems.append_array(_validate_row_copy(String(id), r, FIELDS, "%s: key %s names a %s"))
 		if not KINDS.has(r.get("kind", "")):
 			problems.append("%s: kind %s is not one of %s" % [id, r.get("kind", ""), KINDS])
 		if not (r.get("effect") is String) or String(r.get("effect")) == "":
@@ -328,28 +311,14 @@ static func validate_overrides(order_ids: Array, grant_ids: Array, rows_to_check
 		if not (r is Dictionary):
 			problems.append("%s: override row must be a dictionary" % id)
 			continue
-		for key in r:
-			if not OVERRIDE_FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		for key in _keys(r, []):
-			for word in BANNED_KEY_WORDS:
-				if key.contains(word):
-					problems.append("%s: key %s names banned word %s" % [id, key, word])
-		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
+		problems.append_array(_validate_row_copy(String(id), r, OVERRIDE_FIELDS))
 		var upside := str(r.get("upside", ""))
 		if upside == "":
 			problems.append("%s: upside must be non-empty" % id)
 		var downside := str(r.get("downside", ""))
 		if downside == "":
 			problems.append("%s: downside must be non-empty" % id)
-		var downside_text := str(r.get("downside_text", ""))
-		if downside_text == "" or _words(downside_text) > TEXT_WORDS:
-			problems.append("%s: downside_text must be 1 to %d words" % [id, TEXT_WORDS])
+		problems.append_array(RowCheck.word_limit_errors(String(id), r, "downside_text", TEXT_WORDS))
 		_validate_unlock(String(id), r.get("unlock"), order_ids, grant_ids, problems)
 	return problems
 
@@ -431,19 +400,7 @@ static func validate_alt_loadouts(relic_rows: Dictionary, pilot_ids: Array, orde
 		if not (r is Dictionary):
 			problems.append("%s: alt loadout row must be a dictionary" % id)
 			continue
-		for key in r:
-			if not ALT_FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		for key in _keys(r, []):
-			for word in BANNED_KEY_WORDS:
-				if key.contains(word):
-					problems.append("%s: key %s names banned word %s" % [id, key, word])
-		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
+		problems.append_array(_validate_row_copy(String(id), r, ALT_FIELDS))
 		var pilot := str(r.get("pilot", ""))
 		if not pilot_ids.has(pilot):
 			problems.append("%s: pilot %s is not a ClassDef id" % [id, pilot])

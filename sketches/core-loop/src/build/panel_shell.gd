@@ -27,6 +27,11 @@ static var _meshes := {}
 static var _sockets: Array[Vector3] = []
 
 
+static func reset_for_tests() -> void:
+	_meshes.clear()
+	_sockets.clear()
+
+
 func _init() -> void:
 	name = "PanelShell"
 

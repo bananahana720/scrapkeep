@@ -431,7 +431,7 @@ static func unseat(doc: Dictionary) -> Array:
 static func reseat(doc: Dictionary, piece: String) -> Dictionary:
 	if piece == "" or doc.is_empty():
 		return doc
-	var model = load("res://src/core/companion.gd").new()
+	var model = new()
 	if not model.from_dict(doc):
 		return doc
 	var ids: Array = model.sockets.duplicate()
@@ -466,7 +466,7 @@ static func sanitize(d: Dictionary) -> Array:
 				dropped.append(str(id))
 		out[key] = kept
 	out["sockets"] = (out["sockets"] as Array).filter(func(id): return (out["owned"] as Array).has(id))
-	var probe = load("res://src/core/companion.gd").new()
+	var probe = new()
 	if not probe.from_dict(out):
 		return [out, "companion doc does not load (chassis, escape or socket rule)"]
 	return [out, "" if dropped.is_empty() else "dropped companion pieces %s" % [dropped]]

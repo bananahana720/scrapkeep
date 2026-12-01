@@ -1,6 +1,4 @@
-extends RefCounted
-
-const Worlds := preload("res://src/core/worlds.gd")
+extends "res://src/core/stage_table.gd"
 
 
 const BOSS := "brindle"
@@ -163,11 +161,11 @@ const DEFS := [
 
 
 static func of(stage: int) -> Dictionary:
-	return DEFS[clampi(stage, 1, COUNT) - 1]
+	return _of_defs(DEFS, stage)
 
 
 static func is_last(stage: int) -> bool:
-	return stage >= COUNT
+	return _is_last_in(DEFS, stage)
 
 
 static func world_of(stage: int) -> int:
@@ -203,11 +201,7 @@ static func synergy_in_play(synergy_id: String) -> bool:
 
 
 static func part_in_play(part_id: String) -> bool:
-	return part_id in PARTS or part_id in BURDEN_PARTS or part_id in EXPANSION_PARTS
-
-
-static func parts_listed() -> bool:
-	return true
+	return _in_lists(part_id, [PARTS, BURDEN_PARTS, EXPANSION_PARTS])
 
 
 static func packs() -> Array:
@@ -216,11 +210,3 @@ static func packs() -> Array:
 
 static func elite() -> Dictionary:
 	return ELITE
-
-
-static func elite_arrival() -> int:
-	return ELITE_ARRIVAL
-
-
-static func has_vault() -> bool:
-	return false

@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const RowCheck := preload("res://src/core/row_check.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 
 const PATH := "res://assets/radio/catalogue.json"
@@ -14,6 +15,10 @@ const TAKE_FIELDS := ["id", "name", "station", "parent", "pick", "tier", "world"
 	"bpm", "key", "strength", "seconds", "form", "textures", "references", "caption"]
 
 static var _doc := {}
+
+
+static func reset_for_tests() -> void:
+	_doc = {}
 
 
 static func doc() -> Dictionary:
@@ -121,14 +126,7 @@ static func counts(rule: Dictionary, args: Dictionary, stage: int) -> bool:
 	var stages: Array = rule.get("stage", [])
 	if not stages.is_empty() and not stage in stages:
 		return false
-	for key in rule.get("where", {}):
-		if not args.has(key) or str(args[key]) != str(rule["where"][key]):
-			return false
-	for key in rule.get("at_least", {}):
-		var value = args.get(key)
-		if not (value is int or value is float) or float(value) < float(rule["at_least"][key]):
-			return false
-	return true
+	return RowCheck.matches_facts(rule, args, true)
 
 
 static func needed(rule: Dictionary) -> int:

@@ -1,7 +1,6 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Synergies := preload("res://src/build/synergies.gd")

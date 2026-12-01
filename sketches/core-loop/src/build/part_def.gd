@@ -82,7 +82,7 @@ const ICON_FOR_FAMILY := {"weapon": "damage", "pattern": "transform", "mobility"
 
 
 static func from_row(row_id: String, row: Dictionary) -> Resource:
-	var def: Resource = load("res://src/build/part_def.gd").new()
+	var def: Resource = new()
 	def.id = row_id
 	def.display_name = row.get("name", row_id)
 	def.text = row.get("text", "")

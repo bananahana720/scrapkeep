@@ -38,7 +38,7 @@ const UNLOCK_LABEL_WORDS := 9
 
 
 static func make(row: Dictionary) -> Resource:
-	var def: Resource = load("res://src/core/class_def.gd").new()
+	var def: Resource = new()
 	for key in row:
 		def.set(key, row[key])
 	if row.has("unlock"):

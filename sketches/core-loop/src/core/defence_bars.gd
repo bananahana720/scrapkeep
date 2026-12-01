@@ -35,7 +35,7 @@ static func colour_of(id: String) -> Color:
 	if row.is_empty():
 		push_error("DefenceBars.colour_of: no class named '%s'" % id)
 		return Palette.SAND
-	return Palette.new().get_script().get_script_constant_map()[row["palette"]]
+	return (Palette as GDScript).get_script_constant_map()[row["palette"]]
 
 
 static func bar_class(state: String) -> String:

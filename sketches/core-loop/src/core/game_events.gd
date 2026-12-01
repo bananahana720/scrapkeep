@@ -161,7 +161,9 @@ func _init() -> void:
 
 static func signal_names() -> PackedStringArray:
 	var names := PackedStringArray()
-	var script: Script = load("res://src/core/game_events.gd")
+	var instance := new()
+	var script: Script = instance.get_script()
+	instance.free()
 	for info in script.get_script_signal_list():
 		names.append(info["name"])
 	return names

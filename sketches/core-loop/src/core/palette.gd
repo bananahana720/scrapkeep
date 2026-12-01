@@ -167,13 +167,15 @@ static func _neutral_done(key: String, job: Dictionary) -> Texture2D:
 
 const SLOT_TABLE := preload("res://src/presentation/material_slots.gd")
 static var _slot_materials := {}
+static var _color_constants := {}
 
 
 static func _slot_value(value):
 	if value is String:
-		var constants: Dictionary = (load("res://src/core/palette.gd") as GDScript).get_script_constant_map()
-		if constants.get(value) is Color:
-			return constants[value]
+		if _color_constants.is_empty():
+			_color_constants = (new().get_script() as GDScript).get_script_constant_map()
+		if _color_constants.get(value) is Color:
+			return _color_constants[value]
 	return value
 
 
@@ -364,7 +366,7 @@ static func _fill_waiting_skies() -> void:
 	_sky_waiting.clear()
 
 
-static func reset_for_tests() -> void:
+static func reset_for_tests(drop_textures := false) -> void:
 	if _sky_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_sky_task)
 		_sky_task = -1
@@ -373,8 +375,18 @@ static func reset_for_tests() -> void:
 	_sky_texture = null
 	_hdri_sky = null
 	_look_jobs.clear()
+	_slot_materials.clear()
+	_checkers.clear()
 	_target_surfaces.clear()
 	_target_clutter.clear()
+	if drop_textures:
+		_painted_textures.clear()
+		_look_textures.clear()
+		_wear = null
+		_oxide = null
+		_grain_normal = null
+		_grain_rough = null
+		_grime = null
 
 
 static func _sky_material(texture: Texture2D) -> PanoramaSkyMaterial:

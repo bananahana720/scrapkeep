@@ -2,6 +2,8 @@ extends RefCounted
 
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const RowCheck := preload("res://src/core/row_check.gd")
 
 const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "reward"]
 const SUMMARY_KEYS := ["class", "stages", "scrap", "mass", "heft", "parts", "kills", "events_won", "time", "retries", "save_used"]
@@ -275,8 +277,7 @@ static func for_cosmetic(cosmetic_id: String) -> String:
 
 static func bus_signals() -> Dictionary:
 	var out := {}
-	var script: Script = load("res://src/core/game_events.gd")
-	for info in script.get_script_signal_list():
+	for info in (GameEvents as GDScript).get_script_signal_list():
 		var args: Array = []
 		for arg in info["args"]:
 			args.append(arg["name"])
@@ -284,8 +285,64 @@ static func bus_signals() -> Dictionary:
 	return out
 
 
-static func _words(s: String) -> int:
-	return s.split(" ", false).size()
+static func _validate_row_common(id: String, r: Dictionary, signals: Dictionary, pilots: Array, mastery: bool) -> Array:
+	var problems: Array = []
+	problems.append_array(RowCheck.unknown_field_errors(id, r, FIELDS))
+	problems.append_array(RowCheck.word_limit_errors(id, r, "name", NAME_WORDS))
+	problems.append_array(RowCheck.word_limit_errors(id, r, "text", TEXT_WORDS))
+	if not mastery:
+		var beat := str(r.get("beat", ""))
+		if RowCheck.words(beat) > BEAT_WORDS:
+			problems.append("%s: beat must be %d words or fewer" % [id, BEAT_WORDS])
+		if r.get("reward") is Dictionary and r["reward"].has("pilot") and beat == "":
+			problems.append("%s: a pilot reward row needs a beat line" % id)
+	var on := str(r.get("on", ""))
+	var args: Array = signals.get(on, [])
+	if not signals.has(on):
+		problems.append("%s: on %s is not a declared signal" % [id, on])
+	var where = r.get("where", {})
+	if not (where is Dictionary):
+		problems.append("%s: where must be a dictionary" % id if mastery else "%s: where must be a dictionary of argument to value" % id)
+	else:
+		for key in where:
+			if signals.has(on) and not args.has(key):
+				problems.append("%s: where key %s is not an argument of %s" % [id, key, on])
+		if not mastery and where.has("synergy_id") and where.has("first_time"):
+			problems.append("%s: a grant on one named discovery cannot filter first_time" % id)
+	var at_least = r.get("at_least", {})
+	if not (at_least is Dictionary):
+		problems.append("%s: at_least must be a dictionary" % id if mastery else "%s: at_least must be a dictionary of argument to number" % id)
+	else:
+		for key in at_least:
+			if signals.has(on) and not args.has(key):
+				problems.append("%s: at_least key %s is not an argument of %s" % [id, key, on])
+			if not (at_least[key] is int or at_least[key] is float):
+				problems.append("%s: at_least %s must be a number" % [id, key])
+	if not mastery and r.has("sum") and signals.has(on) and not args.has(r["sum"]):
+		problems.append("%s: sum %s is not an argument of %s" % [id, r["sum"], on])
+	if mastery:
+		if not (r.get("count", 0) is int) or int(r.get("count", 0)) < 1 or int(r.get("count", 0)) > 10:
+			problems.append("%s: count must be an integer from 1 to 10" % id)
+		if r.has("need") and not (SUMMARY_KEYS.has(r["need"]) or MASTERY_EVALUATOR_KEYS.has(r["need"])):
+			problems.append("%s: need %s is not valid" % [id, r.get("need")])
+	else:
+		if not (r.get("count", 0) is int) or int(r.get("count", 0)) < 1:
+			problems.append("%s: count must be an integer of at least 1" % id)
+		if int(r.get("count", 0)) > 10 and not id in GRANDFATHERED:
+			problems.append("%s: new grants must have count at most 10" % id)
+		if r.has("need") and not (SUMMARY_KEYS.has(r["need"]) or EVALUATOR_KEYS.has(r["need"])):
+			problems.append("%s: need %s is not a summary key, class, won or world" % [id, r.get("need")])
+	for bound in ["min", "max"]:
+		if r.has(bound):
+			if not (r[bound] is int or r[bound] is float):
+				problems.append("%s: %s must be a number" % [id, bound])
+			elif not r.has("need"):
+				problems.append("%s: %s needs a need key to compare" % [id, bound])
+	if r.has("pilot") and not pilots.has(str(r["pilot"])):
+		problems.append("%s: pilot %s is not a ClassDef id" % [id, r["pilot"]])
+	if r.has("hidden") and not (r["hidden"] is bool):
+		problems.append("%s: hidden must be a bool" % id)
+	return problems
 
 
 static func validate(rows: Dictionary, signals: Dictionary, pilots: Array, cosmetics: Array) -> Array:
@@ -295,60 +352,7 @@ static func validate(rows: Dictionary, signals: Dictionary, pilots: Array, cosme
 		problems.append("table: needs at least %d rows, has %d" % [MIN_ROWS, rows.size()])
 	for id in rows:
 		var r: Dictionary = rows[id]
-		for key in r:
-			if not FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		var title: String = str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		var text: String = str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
-		var beat: String = str(r.get("beat", ""))
-		if _words(beat) > BEAT_WORDS:
-			problems.append("%s: beat must be %d words or fewer" % [id, BEAT_WORDS])
-		if r.get("reward") is Dictionary and r["reward"].has("pilot") and beat == "":
-			problems.append("%s: a pilot reward row needs a beat line" % id)
-		var on: String = str(r.get("on", ""))
-		var args: Array = signals.get(on, [])
-		if not signals.has(on):
-			problems.append("%s: on %s is not a declared signal" % [id, on])
-		var where = r.get("where", {})
-		if not (where is Dictionary):
-			problems.append("%s: where must be a dictionary of argument to value" % id)
-		else:
-			for key in where:
-				if signals.has(on) and not args.has(key):
-					problems.append("%s: where key %s is not an argument of %s" % [id, key, on])
-			if where.has("synergy_id") and where.has("first_time"):
-				problems.append("%s: a grant on one named discovery cannot filter first_time" % id)
-		var at_least = r.get("at_least", {})
-		if not (at_least is Dictionary):
-			problems.append("%s: at_least must be a dictionary of argument to number" % id)
-		else:
-			for key in at_least:
-				if signals.has(on) and not args.has(key):
-					problems.append("%s: at_least key %s is not an argument of %s" % [id, key, on])
-				if not (at_least[key] is int or at_least[key] is float):
-					problems.append("%s: at_least %s must be a number" % [id, key])
-		if r.has("sum") and signals.has(on) and not args.has(r["sum"]):
-			problems.append("%s: sum %s is not an argument of %s" % [id, r["sum"], on])
-		if not (r.get("count", 0) is int) or int(r.get("count", 0)) < 1:
-			problems.append("%s: count must be an integer of at least 1" % id)
-		if int(r.get("count", 0)) > 10 and not id in GRANDFATHERED:
-			problems.append("%s: new grants must have count at most 10" % id)
-		if r.has("need") and not (SUMMARY_KEYS.has(r["need"]) or EVALUATOR_KEYS.has(r["need"])):
-			problems.append("%s: need %s is not a summary key, class, won or world" % [id, r.get("need")])
-		for bound in ["min", "max"]:
-			if r.has(bound):
-				if not (r[bound] is int or r[bound] is float):
-					problems.append("%s: %s must be a number" % [id, bound])
-				elif not r.has("need"):
-					problems.append("%s: %s needs a need key to compare" % [id, bound])
-		if r.has("pilot") and not pilots.has(str(r["pilot"])):
-			problems.append("%s: pilot %s is not a ClassDef id" % [id, r["pilot"]])
-		if r.has("hidden") and not (r["hidden"] is bool):
-			problems.append("%s: hidden must be a bool" % id)
+		problems.append_array(_validate_row_common(String(id), r, signals, pilots, false))
 		var reward = r.get("reward")
 		if not (reward is Dictionary):
 			problems.append("%s: reward must be a dictionary" % id)
@@ -406,49 +410,7 @@ static func validate_mastery(signals: Dictionary, pilots: Array, cosmetics: Arra
 		if not (r is Dictionary):
 			problems.append("%s: row must be a dictionary" % id)
 			continue
-		for key in r:
-			if not FIELDS.has(key):
-				problems.append("%s: unknown field %s" % [id, key])
-		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
-			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
-		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
-			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
-		var on := str(r.get("on", ""))
-		var args: Array = signals.get(on, [])
-		if not signals.has(on):
-			problems.append("%s: on %s is not a declared signal" % [id, on])
-		var where = r.get("where", {})
-		if not (where is Dictionary):
-			problems.append("%s: where must be a dictionary" % id)
-		else:
-			for key in where:
-				if signals.has(on) and not args.has(key):
-					problems.append("%s: where key %s is not an argument of %s" % [id, key, on])
-		var at_least = r.get("at_least", {})
-		if not (at_least is Dictionary):
-			problems.append("%s: at_least must be a dictionary" % id)
-		else:
-			for key in at_least:
-				if signals.has(on) and not args.has(key):
-					problems.append("%s: at_least key %s is not an argument of %s" % [id, key, on])
-				if not (at_least[key] is int or at_least[key] is float):
-					problems.append("%s: at_least %s must be a number" % [id, key])
-		if not (r.get("count", 0) is int) or int(r.get("count", 0)) < 1 or int(r.get("count", 0)) > 10:
-			problems.append("%s: count must be an integer from 1 to 10" % id)
-		if r.has("need") and not (SUMMARY_KEYS.has(r["need"]) or MASTERY_EVALUATOR_KEYS.has(r["need"])):
-			problems.append("%s: need %s is not valid" % [id, r.get("need")])
-		for bound in ["min", "max"]:
-			if r.has(bound):
-				if not (r[bound] is int or r[bound] is float):
-					problems.append("%s: %s must be a number" % [id, bound])
-				elif not r.has("need"):
-					problems.append("%s: %s needs a need key to compare" % [id, bound])
-		if r.has("pilot") and not pilots.has(str(r["pilot"])):
-			problems.append("%s: pilot %s is not a ClassDef id" % [id, r["pilot"]])
-		if r.has("hidden") and not (r["hidden"] is bool):
-			problems.append("%s: hidden must be a bool" % id)
+		problems.append_array(_validate_row_common(String(id), r, signals, pilots, true))
 		var reward = r.get("reward")
 		if not (reward is Dictionary):
 			problems.append("%s: reward must be a dictionary" % id)

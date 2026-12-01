@@ -1,6 +1,5 @@
 extends Node
 
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -366,34 +365,25 @@ func _log(fields: Dictionary) -> void:
 	append_line(storage_dir.path_join(LOG_FILE), JSON.stringify(line))
 
 
+func settle_run_log(outcome: String, totals: Dictionary) -> void:
+	if run == null:
+		return
+	var profile = _profile()
+	if profile == null:
+		return
+	var changed: bool = profile.record_run_tallies(run.run_id, totals)
+	var settled := false
+	if outcome in ["won", "died", "lost"] and (outcome != "died" or run.over):
+		settled = profile.settle_run_tallies(run.run_id)
+	if profile.can_save and (changed or settled or not profile.last_error.is_empty()) and not profile.save():
+		last_error = "run tallies not saved: %s" % profile.last_error
+
+
 func append_line(path: String, text: String) -> bool:
-	if path.get_file() == "runs.ndjson" and run != null:
-		var line = JSON.parse_string(text)
-		if line is Dictionary:
-			var totals: Dictionary = run.tallies()
-			line["tallies"] = totals
-			text = JSON.stringify(line)
-			var profile = _profile()
-			if profile != null:
-				var changed: bool = profile.record_run_tallies(run.run_id, totals)
-				var settled := false
-				var outcome := String(line.get("outcome", ""))
-				if outcome in ["won", "died", "lost"] and (outcome != "died" or run.over):
-					settled = profile.settle_run_tallies(run.run_id)
-				if profile.can_save and (changed or settled or not profile.last_error.is_empty()) and not profile.save():
-					last_error = "run tallies not saved: %s" % profile.last_error
-	var file: FileAccess
-	if FileAccess.file_exists(path):
-		file = FileAccess.open(path, FileAccess.READ_WRITE)
-		if file != null:
-			file.seek_end()
-	else:
-		file = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		log_error = "cannot write %s: %s" % [path, error_string(FileAccess.get_open_error())]
+	var err := SafeStore.append_line(path, text)
+	if err != OK:
+		log_error = "cannot write %s: %s" % [path, error_string(err)]
 		return false
-	file.store_line(text)
-	file.close()
 	return true
 
 
