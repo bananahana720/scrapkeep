@@ -27,9 +27,7 @@
     "sketches/core-loop/tests/hotwire_cue_parallel.sh"
   ],
   "L11a": [
-    "sketches/core-loop/src/boss/arena.gd <-> sketches/core-loop/src/presentation/arena_bowl_dress.gd",
-    "sketches/core-loop/src/combat/combat.gd <-> sketches/core-loop/src/combat/rivet_kit.gd <-> sketches/core-loop/src/movement/player_ball.gd",
-    "sketches/core-loop/src/combat/roster.gd <-> sketches/core-loop/src/combat/roster_dig.gd <-> sketches/core-loop/src/combat/roster_highdraft.gd <-> sketches/core-loop/src/combat/roster_specials.gd <-> sketches/core-loop/src/combat/threat_grammar.gd <-> sketches/core-loop/src/presentation/bake_look.gd <-> sketches/core-loop/src/presentation/enemy_motion.gd"
+    "sketches/core-loop/src/combat/combat.gd <-> sketches/core-loop/src/combat/rivet_kit.gd <-> sketches/core-loop/src/movement/player_ball.gd"
   ],
   "W1": {},
   "W2": {},
@@ -204,15 +202,14 @@
     "sketches/core-loop/src/core/sitting_notes.gd": 1,
     "sketches/core-loop/src/game.gd": 1,
     "sketches/core-loop/src/movement/player_ball.gd": 2,
-    "sketches/core-loop/src/presentation/arena_waking_dress.gd": 5,
+    "sketches/core-loop/src/presentation/arena_waking_dress.gd": 1,
     "sketches/core-loop/src/presentation/audio.gd": 17,
     "sketches/core-loop/src/presentation/bake_warm.gd": 1,
     "sketches/core-loop/src/presentation/cosmetic_presentation.gd": 7,
     "sketches/core-loop/src/presentation/enemy_clips.gd": 1,
     "sketches/core-loop/src/presentation/graphics_preset.gd": 2,
-    "sketches/core-loop/src/presentation/hero_assets.gd": 36,
     "sketches/core-loop/src/presentation/highdraft_scenery.gd": 6,
-    "sketches/core-loop/src/presentation/park_props.gd": 3,
+    "sketches/core-loop/src/presentation/park_props.gd": 2,
     "sketches/core-loop/src/presentation/park_sites.gd": 4,
     "sketches/core-loop/src/presentation/w50_asset_hooks.gd": 12,
     "sketches/core-loop/src/presentation/windup_rows.gd": 1,
