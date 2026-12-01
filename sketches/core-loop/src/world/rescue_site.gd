@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const ModelKit := preload("res://src/world/model_kit.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
@@ -19,8 +20,6 @@ const POSE_BLEND := 0.15
 const FREE_MOVE := 0.45
 static var model_path := MODEL
 static var scarf_path := SCARF
-static var _shared := {}
-static var _warned := {}
 
 
 const BREAK_SECONDS := 2.0
@@ -56,11 +55,11 @@ class Cage extends "res://src/world/device.gd":
 	func build() -> void:
 		quest = String(spec.get("quest", ""))
 		ground_ring(RING_RADIUS, Interactables.color(family))
-		var parts := RescueSite._parts()
-		if parts.is_empty():
+		var kit := RescueSite.parts()
+		if kit.is_empty():
 			_build_greybox()
 		else:
-			_build_model(parts)
+			_build_model(kit)
 		_scarf = RescueSite._scarf()
 		if _scarf != null:
 			_scarf.position = SCARF_AT
@@ -249,16 +248,8 @@ class Cage extends "res://src/world/device.gd":
 
 
 static func _scarf() -> Node3D:
-	var packed: PackedScene
-	if _shared.has(scarf_path):
-		packed = _shared[scarf_path]
-	elif ResourceLoader.exists(scarf_path):
-		packed = load(scarf_path) as PackedScene
-		_shared[scarf_path] = packed
+	var packed := ModelKit.packed_scene(scarf_path, "rescue_site: %s missing; freed cages stand without the scarf" % scarf_path)
 	if packed == null:
-		if not _warned.has(scarf_path):
-			_warned[scarf_path] = true
-			push_warning("rescue_site: %s missing; freed cages stand without the scarf" % scarf_path)
 		return null
 	var scene := packed.instantiate()
 	var holder := Node3D.new()
@@ -278,60 +269,8 @@ static func _scarf() -> Node3D:
 	return holder
 
 
-static func _parts() -> Array:
-	if _shared.has(model_path):
-		return _shared[model_path]
-	var parts := []
-	var packed: PackedScene
-	if ResourceLoader.exists(model_path):
-		packed = load(model_path) as PackedScene
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene == null:
-			_shared[model_path] = []
-			_warned[model_path] = true
-			push_warning("rescue_site: %s cannot instantiate; keeping greybox" % model_path)
-			return []
-		var valid := scene is Node3D
-		var found := {}
-		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if view.mesh == null or view.mesh.get_surface_count() != 1:
-				valid = false
-				break
-			var source := view.mesh.surface_get_material(0)
-			var arrays := view.mesh.surface_get_arrays(0)
-			if source == null or source.resource_name not in ["cage_steel", "cage_signal"] \
-					or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_VERTEX] == null \
-					or arrays[Mesh.ARRAY_VERTEX].is_empty() \
-					or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
-				valid = false
-				break
-			var mesh := view.mesh.duplicate() as Mesh
-			var mat := Palette.solid(Color.WHITE)
-			mat.resource_name = source.resource_name
-			mat.vertex_color_use_as_albedo = true
-			mat.roughness = 0.72
-			mat.metallic = 0.25
-			mesh.surface_set_material(0, mat)
-			var xf := Transform3D.IDENTITY
-			var walk: Node = view
-			while walk != scene and walk != null:
-				if walk is Node3D:
-					xf = walk.transform * xf
-				walk = walk.get_parent()
-			found[String(view.name)] = true
-			parts.append({"name": String(view.name), "mesh": mesh, "xform": xf})
-		for required in REQUIRED:
-			valid = valid and found.has(required)
-		valid = valid and parts.size() == REQUIRED.size()
-		scene.free()
-		if not valid:
-			parts.clear()
-	_shared[model_path] = parts
-	if parts.is_empty() and not _warned.has(model_path):
-		_warned[model_path] = true
-		push_warning("rescue_site: %s missing or malformed; keeping greybox" % model_path)
-	return parts
+static func parts() -> Array:
+	return ModelKit.device_parts(model_path, REQUIRED, ModelKit.CAGE_SLOTS, Callable(), 1)
 
 
 func setup(ctx_ref, interact_ref) -> void:

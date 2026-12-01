@@ -1,19 +1,9 @@
-extends RefCounted
-
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
+extends "res://src/boss/arena_attacks.gd"
 
 const FAMILIES := ["burrow", "cave_in", "bore"]
 const PIT_PHASE := 4
 const GAP := 0.2
-const CLEAR := Tuning.RADIUS
-const HEIGHT := 3.0
-const PHASE_TIGHTEN := 0.1
-const TIGHTEN_PHASES := 3
 
-const LANE_HALF := 1.6
 const BURROW_WARN := 1.4
 const BURROW_LIVE := 0.7
 const BURROW_OFF := Vector2(0.4, 0.8)
@@ -29,18 +19,11 @@ const BORE_LIVE := 0.8
 const PIT_SPRAY := 3
 
 const DAMAGE := {"burrow": 8.0, "cave_in": 8.0, "bore": 12.0}
-
-const RECOMMITS := 4
-const RECOMMIT_STRIDE := 104729
 const FALLBACK_PATHS := ["drop", "none"]
-const SEARCH_STEP := 0.5
-const SEARCH_BEARINGS := 72
 
 
 static func exposed(phase: int, removed := []) -> Array:
-	var open := FAMILIES.slice(0, clampi(phase, 1, FAMILIES.size()))
-	var kept := open.filter(func(f): return not removed.has(f))
-	return kept if not kept.is_empty() else open
+	return _exposed_from(FAMILIES, phase, removed)
 
 
 static func newest(phase: int, removed := []) -> String:
@@ -48,8 +31,7 @@ static func newest(phase: int, removed := []) -> String:
 
 
 static func choose(seed: int, phase: int, removed := []) -> String:
-	var open := exposed(phase, removed)
-	return open[_rng(seed).randi() % open.size()]
+	return _choose_from(FAMILIES, seed, phase, removed)
 
 
 static func anthem_phase(phase: int) -> int:
@@ -70,18 +52,8 @@ static func commit(family: String, seed: int, ball: Vector3, velocity: Vector3, 
 
 static func commit_safe(family: String, seed: int, ball: Vector3, velocity: Vector3, center: Vector3, phase: int, cruise_speed: float,
 		radius: float, removed := []) -> Dictionary:
-	var first: Array = []
-	for k in RECOMMITS + 1:
-		var descs := commit(family, seed + k * RECOMMIT_STRIDE, ball, velocity, center, phase, radius, removed)
-		if k == 0:
-			first = descs
-		if escape_point(descs, ball, cruise_speed, center, radius) != null:
-			return {"descriptors": descs, "path": "first" if k == 0 else "recommit"}
-	for n in range(first.size() - 1, 0, -1):
-		var kept := first.slice(0, n)
-		if escape_point(kept, ball, cruise_speed, center, radius) != null:
-			return {"descriptors": kept, "path": "drop"}
-	return {"descriptors": [], "path": "none"}
+	var spec := {"seed": seed, "ball": ball, "cruise": cruise_speed, "center": center, "radius": radius}
+	return _commit_safe(spec, func(s: int) -> Array: return commit(family, s, ball, velocity, center, phase, radius, removed))
 
 
 static func burrow(seed: int, ball: Vector3, center: Vector3, phase: int, radius: float) -> Array:
@@ -128,36 +100,6 @@ static func bore(seed: int, ball: Vector3, center: Vector3, phase: int, radius: 
 	return out
 
 
-static func escape_point(descriptors: Array, ball: Vector3, cruise_speed: float, center: Vector3, radius: float):
-	if descriptors.is_empty():
-		return Vector3(ball.x, center.y, ball.z)
-	var warn := INF
-	for d in descriptors:
-		warn = minf(warn, float(d["warn"]))
-	var reach := cruise_speed * warn
-	var start := Vector3(ball.x, center.y, ball.z)
-	if _clear(descriptors, start, center, radius):
-		return start
-	var r := SEARCH_STEP
-	while r <= reach:
-		for i in SEARCH_BEARINGS:
-			var a := TAU * i / SEARCH_BEARINGS
-			var p := start + Vector3(cos(a), 0.0, sin(a)) * r
-			if _clear(descriptors, p, center, radius):
-				return p
-		r += SEARCH_STEP
-	return null
-
-
-static func _clear(descriptors: Array, p: Vector3, center: Vector3, radius: float) -> bool:
-	if _flat(p - center).length() > radius - CLEAR:
-		return false
-	for d in descriptors:
-		if MindAttacks.covers(d, p, CLEAR):
-			return false
-	return true
-
-
 static func _lane(family: String, n: int, from: Vector3, bearing: float, warn: float, radius: float) -> Dictionary:
 	var d := _base(family, n, "lane", Threat.Type.LANE, warn, BURROW_LIVE)
 	d["from"] = from
@@ -195,20 +137,3 @@ static func _inside(p: Vector3, center: Vector3, limit: float) -> Vector3:
 
 static func _warn(base: float, phase: int) -> float:
 	return ChallengeDials.tell("waking", base - PHASE_TIGHTEN * (clampi(phase, 1, TIGHTEN_PHASES) - 1), Hazard.MIN_WARN)
-
-
-static func _bearing(rng: RandomNumberGenerator, ball: Vector3, center: Vector3) -> float:
-	var v := _flat(ball - center)
-	if v.length() < CLEAR:
-		return rng.randf() * TAU
-	return atan2(v.z, v.x)
-
-
-static func _rng(seed: int) -> RandomNumberGenerator:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	return rng
-
-
-static func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0.0, v.z)

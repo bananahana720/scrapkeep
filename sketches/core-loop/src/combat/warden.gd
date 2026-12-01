@@ -172,6 +172,37 @@ func state_name() -> String:
 	return "charging" if _charging else "idle"
 
 
+func is_charging() -> bool:
+	return _charging
+
+
+func pulse_clock() -> float:
+	return _pulse_clock
+
+
+func sync_charge_elapsed(elapsed: float) -> void:
+	_charge_time = maxf(0.0, elapsed)
+
+
+func posture_model() -> BossPosture:
+	return _posture
+
+
+func look_node() -> Node3D:
+	return _look
+
+
+func kit_node() -> Node3D:
+	return _kit
+
+
+func hide_placeholder_body() -> void:
+	if _look != null:
+		_look.visible = false
+	if _kit != null:
+		_kit.visible = false
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 

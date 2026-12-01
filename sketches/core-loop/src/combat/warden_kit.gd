@@ -105,6 +105,18 @@ func _build_mind() -> void:
 	_open_node = _mesh(glass, _seam_material, Vector3.ZERO, _lens)
 
 
+func open_node() -> Node3D:
+	return _open_node
+
+
+func lens_node() -> Node3D:
+	return _lens
+
+
+func seam_material() -> StandardMaterial3D:
+	return _seam_material
+
+
 func point_offset() -> Vector3:
 	match family:
 		Roster.REACTOR:

@@ -125,10 +125,11 @@ func step(warden, delta: float) -> void:
 
 func _step_hoist(warden, delta: float) -> void:
 	var lined: bool = warden.lined_hardpoint() >= 0
-	if warden.get("_posture") != null:
-		var engaged_in_reach: bool = warden.target != null and is_instance_valid(warden.target) and warden._flat_to_ball().length() <= warden.reach
+	var posture = warden.posture_model() if warden.has_method("posture_model") else null
+	if posture != null:
+		var engaged_in_reach: bool = warden.target != null and is_instance_valid(warden.target) and warden.flat_to_ball().length() <= warden.reach
 		var out_of_floor_reach := _headframe_out_of_floor_reach(warden)
-		warden._posture.drain_rate_scale = 0.0 if (out_of_floor_reach and not lined and engaged_in_reach) else 1.0
+		posture.drain_rate_scale = 0.0 if (out_of_floor_reach and not lined and engaged_in_reach) else 1.0
 	if dropping:
 		_ride = 0.0
 		return
@@ -382,7 +383,7 @@ func _step_lamp(warden) -> void:
 	_lamp_paid = true
 	if Engine.get_physics_frames() - _lamp_ram_frame <= LAMP_RAM_FRAMES:
 		lamp_pays += 1
-		warden._apply_posture(warden.judge_hit("guard_rack", 0.0, false, 0))
+		warden.apply_posture_hit(warden.judge_hit("guard_rack", 0.0, false, 0))
 
 
 func snip_progress(warden) -> float:

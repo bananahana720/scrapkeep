@@ -156,7 +156,7 @@ func build(parent: Node3D, threaded_first := false) -> void:
 			_render_owner.append(-1)
 	for i in maps.size():
 		if _worlds[i] == _worlds[0] and (not _is_park[i] or i == 0):
-			if _is_park[i] and threaded_first and _worker_builds():
+			if _is_park[i] and threaded_first and worker_builds():
 				_build_park_stage(i, true)
 			else:
 				_build_stage(i)
@@ -183,10 +183,10 @@ func prepare(index: int) -> void:
 	var i := _index(index)
 	if not _is_park[i] or _roots[i] != null or _parent == null:
 		return
-	_build_park_stage(i, _worker_builds())
+	_build_park_stage(i, worker_builds())
 
 
-static func _worker_builds() -> bool:
+static func worker_builds() -> bool:
 	return threaded_in_bot_runs or not SimClock.ticks
 
 
@@ -271,7 +271,7 @@ func _on_park_built(i: int) -> void:
 	maps[i].build_props(_roots[i], ground_callable(i + 1))
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
-	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), _worker_builds())
+	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
 	_perch_read_ahead(i)
 	stage_built.emit(i + 1)
 
@@ -338,7 +338,7 @@ func _free_stage(i: int) -> void:
 		_render_owner[slot] = -1
 	if _grounds[i] != null:
 		_grounds[i].set_process(false)
-	if _worker_builds():
+	if worker_builds():
 		Reaper.take(_roots[i])
 	else:
 		_roots[i].queue_free()
@@ -736,7 +736,7 @@ func near_moss(point: Vector3) -> bool:
 func ground_callable(index: int) -> Callable:
 	var i := _ensure(index)
 	if _is_park[i]:
-		return _park_ground_at.bind(_heights[i], _placement_holes.get(i, _holes[i]), _under[i])
+		return park_ground_callable(_heights[i], _placement_holes.get(i, _holes[i]), _under[i])
 	return _ground_at.bind(_heights[i])
 
 
@@ -744,18 +744,61 @@ func cave_roof(id: String) -> Dictionary:
 	return _cave_roofs.get(stage - 1, {}).get(id, {})
 
 
+func roofs_pristine(index: int) -> bool:
+	for roof in _cave_roofs.get(_index(index), {}).values():
+		if roof.surface != roof.baseline:
+			return false
+	return true
+
+
+func cave_roof_surfaces(index: int) -> Array:
+	return _cave_roofs.get(_index(index), {}).values().map(func(roof): return roof.surface)
+
+
+func stage_floor_parts(index: int, copy_roofs := true) -> Dictionary:
+	var i := _index(index)
+	var roofs := []
+	for roof in _cave_roofs.get(i, {}).values():
+		roofs.append(roof.surface.copy() if copy_roofs else roof.surface)
+	return {"heights": _heights[i], "holes": _holes[i], "under": _under[i], "roofs": roofs}
+
+
+func can_plan_overlays() -> bool:
+	var i := _index(stage)
+	return overlays.is_empty() and _is_park[i] and not _heights[i].is_empty()
+
+
+func bare_grid_height(x: float, z: float) -> float:
+	var i := _index(stage)
+	return grid_height(_heights[i], x, z) if not _heights[i].is_empty() else height(x, z)
+
+
+func hole_floor_at(x: float, z: float) -> float:
+	var i := _index(stage)
+	return ParkTerrain.hole_floor(_holes[i], _under[i], x, z) if not _holes[i].is_empty() else NAN
+
+
+static func floor_from_parts(parts: Dictionary, x: float, z: float) -> float:
+	var roof_y := -INF
+	for roof in parts.roofs:
+		roof_y = maxf(roof_y, roof.height(Vector2(x, z)))
+	if roof_y > -INF:
+		return maxf(roof_y, retained_park_height(parts.heights, parts.holes, x, z))
+	return park_height(parts.heights, parts.holes, parts.under, x, z)
+
+
 func _floor(i: int, x: float, z: float) -> float:
 	var roof_y := -INF
 	for roof in _cave_roofs.get(i, {}).values():
 		roof_y = maxf(roof_y, roof.surface.height(Vector2(x, z)))
 	if roof_y > -INF:
-		return maxf(roof_y, _retained_park_height(_heights[i], _holes[i], x, z))
+		return maxf(roof_y, retained_park_height(_heights[i], _holes[i], x, z))
 	if _is_park[i]:
-		return _park_height(_heights[i], _holes[i], _under[i], x, z)
-	return _grid_height(_heights[i], x, z)
+		return park_height(_heights[i], _holes[i], _under[i], x, z)
+	return grid_height(_heights[i], x, z)
 
 
-static func _retained_park_height(heights: PackedFloat32Array, holes: PackedByteArray, x: float, z: float) -> float:
+static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteArray, x: float, z: float) -> float:
 	var grid := Vector2((x + ParkTerrain.HALF) / ParkTerrain.STEP, (z + ParkTerrain.HALF) / ParkTerrain.STEP)
 	var cell := Vector2i(floori(grid.x), floori(grid.y))
 	var result := -INF
@@ -778,17 +821,25 @@ static func _retained_park_height(heights: PackedFloat32Array, holes: PackedByte
 	return result
 
 
-static func _park_height(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
+static func park_height(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
 	var floor_y := ParkTerrain.hole_floor(holes, under, x, z)
-	return _grid_height(heights, x, z) if is_nan(floor_y) else floor_y
+	return grid_height(heights, x, z) if is_nan(floor_y) else floor_y
+
+
+static func _park_height(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
+	return park_height(heights, holes, under, x, z)
+
+
+static func park_ground_callable(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Callable:
+	return _park_ground_at.bind(heights, holes, under)
 
 
 static func _park_ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Vector3:
-	return Vector3(x, _park_height(heights, holes, under, x, z) + clearance, z)
+	return Vector3(x, park_height(heights, holes, under, x, z) + clearance, z)
 
 
 static func _park_floor_at(x: float, z: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
-	return _park_height(heights, holes, under, x, z)
+	return park_height(heights, holes, under, x, z)
 
 
 func vault_point(index: int) -> Vector3:
@@ -822,7 +873,7 @@ func _range_error(index: int) -> void:
 		push_error(text)
 
 
-static func _grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
+static func grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
 	var half := HALF
 	var cells := CELLS
 	var side := SIDE
@@ -845,8 +896,12 @@ static func _grid_height(heights: PackedFloat32Array, x: float, z: float) -> flo
 	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 
 
+static func _grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
+	return grid_height(heights, x, z)
+
+
 static func _ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array) -> Vector3:
-	return Vector3(x, _grid_height(heights, x, z) + clearance, z)
+	return Vector3(x, grid_height(heights, x, z) + clearance, z)
 
 
 static func _build_scatter(holder: Node3D, m: RefCounted, heights: PackedFloat32Array) -> void:

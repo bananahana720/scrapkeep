@@ -6,6 +6,7 @@ const Game := preload("res://src/game.gd")
 const Cache := preload("res://src/world/cracked_cache.gd")
 const Bet := preload("res://src/world/bet_crate.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
+const ModelKit := preload("res://src/world/model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ASSETS := [
 	[Cache, "cracked_cache", ["CacheShell", "CacheRoof", "CacheWall", "CacheChest", "CacheLid", "CachePedestal"], 6],
@@ -113,7 +114,7 @@ func _run() -> void:
 		var constants: Dictionary = script.get_script_constant_map()
 		for key in BASE_CONSTS[row[1]]:
 			_check(constants.has(key) and constants[key] == BASE_CONSTS[row[1]][key], row[1] + " original constant " + key)
-		var parts: Array = script._parts()
+		var parts: Array = script.parts()
 		_check(parts.size() == row[2].size(), row[1] + " cached runtime parts")
 		var device := _device(script, row[1])
 		_measure(device, false)
@@ -158,13 +159,13 @@ func _check_cache(device) -> void:
 	for i in mini(before.size(), expected.size()):
 		_check(before[i][0] == expected[i][0] and before[i][1].is_equal_approx(Transform3D(Basis.IDENTITY, expected[i][1]))
 			and before[i][2] == 1 and before[i][3] == 1, "cache collider dimensions, transform and order %d" % i)
-	var saved: Array = Cache._shared
-	Cache._shared = []
+	var saved: Array = Cache.parts()
+	ModelKit.set_device_parts(Cache.MODEL, [])
 	var fallback := _device(Cache, "fallback")
 	_check(_collisions(fallback) == before, "cache fallback and dressed collisions identical")
 	_check(fallback._lid is MeshInstance3D and fallback._lid.mesh is BoxMesh, "cache greybox fallback retained")
 	_dispose(fallback)
-	Cache._shared = saved
+	ModelKit.set_device_parts(Cache.MODEL, saved)
 	_check(device.state == Cache.SEALED and device._wall.visible, "cache sealed fracture panel visible")
 	device.crumble()
 	_check(device.state == Cache.OPEN and not device._wall.visible and device._wall.position.y < -390, "cache cracked wall vanishes and opens route")
@@ -185,12 +186,12 @@ func _check_cache(device) -> void:
 
 func _check_bet(device) -> void:
 	_check(_collisions(device).is_empty(), "bet has no collider")
-	var saved: Array = Bet._shared
-	Bet._shared = []
+	var saved: Array = Bet.parts()
+	ModelKit.set_device_parts(Bet.MODEL, [])
 	var fallback := _device(Bet, "fallback")
 	_check(fallback._needle.get_child_count() > 0, "bet greybox fallback retained")
 	_dispose(fallback)
-	Bet._shared = saved
+	ModelKit.set_device_parts(Bet.MODEL, saved)
 	var twin := _device(Bet, "twin")
 	_check(twin._needle.mesh == device._needle.mesh and twin._needle != device._needle, "bet shares mesh with independent state pivot")
 	game.run.bonus_cores = 2
@@ -214,12 +215,12 @@ func _check_bet(device) -> void:
 
 func _check_altar(device) -> void:
 	_check(_collisions(device).is_empty(), "altar has no collider")
-	var saved: Array = Altar._shared
-	Altar._shared = []
+	var saved: Array = Altar.parts()
+	ModelKit.set_device_parts(Altar.MODEL, [])
 	var fallback := _device(Altar, "fallback")
 	_check(fallback._cap is MeshInstance3D and fallback._cap.mesh is BoxMesh, "altar greybox fallback retained")
 	_dispose(fallback)
-	Altar._shared = saved
+	ModelKit.set_device_parts(Altar.MODEL, saved)
 	var idle: float = device._cap.rotation.y
 	device.tick(0.1)
 	_check(is_equal_approx(device._cap.rotation.y - idle, 0.06) and device._ring == null, "altar idle cap turns with no floor ring")
@@ -270,7 +271,7 @@ const INHERITED_PINS := {
 func _check_loader_fixture() -> void:
 	for row in ASSETS:
 		var script: Script = row[0]
-		_check(script._parts().is_empty() and script._parts().is_empty(), row[1] + " malformed asset cached as empty")
+		_check(script.parts().is_empty() and script.parts().is_empty(), row[1] + " malformed asset cached as empty")
 		var device := _device(script, "malformed_" + row[1])
 		_check(device.find_child(row[2][0], true, false) == null, row[1] + " malformed asset uses fallback")
 		var boxes := 0

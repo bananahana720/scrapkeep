@@ -10,6 +10,7 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
+const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ChainState := preload("res://src/combat/chain.gd")
 
@@ -565,12 +566,15 @@ func _commit_beam(from: Vector3, dir: Vector3, length: float, width: float) -> D
 		"kind": "line", "rivet_shape": true, "from": from, "to": endpoint, "full_to": endpoint, "fill": 1.0})
 
 
+var carver := SectorCarver.new()
+
+
 func select(shape: Dictionary) -> Array:
 	selected_shapes.append(shape.duplicate())
 	var picks: Array = []
-	var boxes := _cell_boxes(shape)
+	var boxes := SectorCarver.cell_boxes(shape)
 	for enemy in _enemies():
-		if _in_shape(shape, enemy.global_position, combat._hull(enemy), boxes):
+		if SectorCarver.in_shape(shape, enemy.global_position, combat._hull(enemy), boxes):
 			picks.append(enemy)
 	var origin: Vector3 = shape["origin"]
 	if shape["kind"] == "line":
@@ -580,443 +584,8 @@ func select(shape: Dictionary) -> Array:
 	return picks
 
 
-const BOX_MARGIN := 0.01
-
-
-func _cell_boxes(shape: Dictionary) -> Array:
-	var boxes: Array = []
-	for cell in shape.get("cells", []):
-		var box := AABB()
-		var first := true
-		for face in cell["faces"]:
-			for v: Vector3 in face:
-				box = AABB(v, Vector3.ZERO) if first else box.expand(v)
-				first = false
-		boxes.append(box.grow(BOX_MARGIN))
-	return boxes
-
-
-func _in_shape(shape: Dictionary, point: Vector3, hull: float, boxes: Array = []) -> bool:
-	var to: Vector3 = point - (shape["origin"] as Vector3)
-	if not shape.get("hull_forgiveness", true):
-		hull = 0.0
-	if shape.get("strict_angle", false):
-		var up: Vector3 = shape["up"]
-		var planar := to - up * to.dot(up)
-		if planar.length() > float(shape["inner"]) and planar.normalized().dot(shape["direction"]) < cos(float(shape["half_angle"])):
-			return false
-	if shape["kind"] == "line":
-		var dir: Vector3 = shape["direction"]
-		var along := to.dot(dir)
-		var side := (to - dir * along).length()
-		if shape.has("cover") and (point - (shape["cover"][0] as Vector3)).dot(shape["cover"][1]) < -0.0001:
-			return false
-		return along >= -hull and along - hull <= (shape["endpoint"] as Vector3).distance_to(shape["origin"]) and side - hull <= float(shape["width"]) * 0.5
-	for c in (shape["cells"] as Array).size():
-		var cell: Dictionary = shape["cells"][c]
-		if not boxes.is_empty() and not (boxes[c] as AABB).grow(hull).has_point(point):
-			continue
-		if _cell_intersects(cell, point, 0.0):
-			return true
-		if hull <= 0.0 or not _cell_intersects(cell, point, hull):
-			continue
-		var parts: Array = [cell]
-		for shadow in shape.get("shadows", []):
-			var contact: Dictionary = shadow.back()
-			if (point - (contact["at"] as Vector3)).dot(contact["normal"]) >= -0.0001:
-				continue
-			var exposed: Array = []
-			for part in parts:
-				exposed.append_array(_subtract_shadow(part, shadow, true))
-			parts = exposed
-			if parts.is_empty():
-				break
-		if parts.any(func(part): return _cell_intersects(part, point, hull)):
-			return true
-	return false
-
-
-func _cell_intersects(cell: Dictionary, point: Vector3, hull: float) -> bool:
-	if (cell["faces"] as Array).is_empty():
-		return false
-	var inside := true
-	for plane in cell["planes"]:
-		if (point - (plane["at"] as Vector3)).dot(plane["normal"]) > 0.0001:
-			if plane.get("solid", false):
-				return false
-			inside = false
-	if inside:
-		return true
-	for face in cell["faces"]:
-		for i in range(1, face.size() - 1):
-			if point.distance_squared_to(_closest_triangle(point, face[0], face[i], face[i + 1])) <= hull * hull:
-				return true
-	return false
-
-
-static func _closest_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
-	var ab := b - a
-	var ac := c - a
-	var ap := p - a
-	var d1 := ab.dot(ap)
-	var d2 := ac.dot(ap)
-	if d1 <= 0.0 and d2 <= 0.0:
-		return a
-	var bp := p - b
-	var d3 := ab.dot(bp)
-	var d4 := ac.dot(bp)
-	if d3 >= 0.0 and d4 <= d3:
-		return b
-	var vc := d1 * d4 - d3 * d2
-	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
-		return a + ab * d1 / (d1 - d3)
-	var cp := p - c
-	var d5 := ab.dot(cp)
-	var d6 := ac.dot(cp)
-	if d6 >= 0.0 and d5 <= d6:
-		return c
-	var vb := d5 * d2 - d1 * d6
-	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
-		return a + ac * d2 / (d2 - d6)
-	var va := d3 * d6 - d5 * d4
-	if va <= 0.0 and d4 - d3 >= 0.0 and d5 - d6 >= 0.0:
-		return b + (c - b) * (d4 - d3) / ((d4 - d3) + (d5 - d6))
-	var denominator := va + vb + vc
-	if absf(denominator) < 0.000001:
-		return Geometry3D.get_closest_point_to_segment(p, a, b)
-	return a + ab * vb / denominator + ac * vc / denominator
-
-
-func _clip_faces(faces: Array, at: Vector3, normal: Vector3) -> Array:
-	var clipped: Array = []
-	var rim: Array = []
-	for face in faces:
-		var polygon: Array = []
-		for i in face.size():
-			var a: Vector3 = face[i]
-			var b: Vector3 = face[(i + 1) % face.size()]
-			var da := (a - at).dot(normal)
-			var db := (b - at).dot(normal)
-			da = 0.0 if absf(da) <= 0.0001 else da
-			db = 0.0 if absf(db) <= 0.0001 else db
-			if da <= 0.0:
-				polygon.append(a)
-			if (da <= 0.0) != (db <= 0.0):
-				var cross := a.lerp(b, da / (da - db))
-				polygon.append(cross)
-				if not rim.any(func(v): return v.is_equal_approx(cross)):
-					rim.append(cross)
-		var boundary: Array = []
-		for vertex in polygon:
-			if boundary.is_empty() or not (boundary.back() as Vector3).is_equal_approx(vertex):
-				boundary.append(vertex)
-		if boundary.size() > 1 and (boundary[0] as Vector3).is_equal_approx(boundary.back()):
-			boundary.pop_back()
-		if boundary.size() >= 3:
-			clipped.append(boundary)
-	if rim.size() >= 3:
-		var centre := Vector3.ZERO
-		for v in rim:
-			centre += v
-		centre /= rim.size()
-		var u: Vector3 = (rim[0] - centre).normalized()
-		var v := normal.cross(u)
-		rim.sort_custom(func(a, b): return atan2((a - centre).dot(v), (a - centre).dot(u)) < atan2((b - centre).dot(v), (b - centre).dot(u)))
-		clipped.append(rim)
-	return clipped
-
-
-func _commit_cell(polygon: Array, up: Vector3, half_height: float) -> Dictionary:
-	var top: Array = polygon.map(func(v): return v + up * half_height)
-	var bottom: Array = polygon.map(func(v): return v - up * half_height)
-	var centre := Vector3.ZERO
-	for v in polygon:
-		centre += v
-	centre /= polygon.size()
-	var faces: Array = [top, bottom]
-	for i in polygon.size():
-		var j: int = (i + 1) % polygon.size()
-		faces.append([top[i], top[j], bottom[j], bottom[i]])
-	var planes: Array = []
-	for face in faces:
-		var normal: Vector3 = ((face[1] as Vector3) - face[0]).cross((face[2] as Vector3) - face[0]).normalized()
-		if normal.dot(centre - (face[0] as Vector3)) > 0.0:
-			normal = -normal
-		planes.append({"at": face[0], "normal": normal, "terrain": false})
-	return _pack_cell(faces, planes)
-
-
-func _pack_cell(faces: Array, planes: Array) -> Dictionary:
-	var unique := {}
-	for face in faces:
-		for vertex in face:
-			unique[vertex] = true
-	var vertices: Array = unique.keys()
-	var bounds := AABB()
-	if not vertices.is_empty():
-		bounds = AABB(vertices[0], Vector3.ZERO)
-		for vertex in vertices:
-			bounds = bounds.expand(vertex)
-	return {"faces": faces, "planes": planes, "vertices": vertices, "bounds": bounds}
-
-
-func _bounds_distance(bounds: AABB, plane: Dictionary) -> Vector2:
-	var normal: Vector3 = plane["normal"]
-	var centre: float = (bounds.get_center() - plane["at"]).dot(normal)
-	var extent := bounds.size * 0.5
-	var radius := absf(normal.x) * extent.x + absf(normal.y) * extent.y + absf(normal.z) * extent.z
-	return Vector2(centre - radius, centre + radius)
-
-
-func _extent(cell: Dictionary, plane: Dictionary) -> Vector2:
-	var interval := _bounds_distance(cell["bounds"], plane)
-	if interval.x >= -0.0001 or interval.y <= 0.0001:
-		return interval
-	var low := INF
-	var high := -INF
-	for vertex in cell["vertices"]:
-		var distance: float = (vertex - plane["at"]).dot(plane["normal"])
-		low = minf(low, distance)
-		high = maxf(high, distance)
-	return Vector2(low, high)
-
-
-func _clip_cell(cell: Dictionary, plane: Dictionary) -> Dictionary:
-	var interval := _extent(cell, plane)
-	var low := interval.x
-	var high := interval.y
-	if low >= -0.0001:
-		return _pack_cell([], [])
-	if high <= 0.0001:
-		if plane.get("solid", false):
-			var constrained := cell.duplicate()
-			constrained["planes"] = cell["planes"] + [plane]
-			return constrained
-		return cell
-	return _pack_cell(_clip_faces(cell["faces"], plane["at"], plane["normal"]), cell["planes"] + [plane])
-
-
-func _subtract_shadow(cell: Dictionary, shadow: Array, hull_boundary := false) -> Array:
-	var planes: Array = shadow if hull_boundary else [shadow.back()] + shadow.slice(0, shadow.size() - 1)
-	for plane in planes:
-		if (not hull_boundary or not plane.get("solid", false)) and (_bounds_distance(cell["bounds"], plane).x >= -0.0001 or _all_outside(cell["vertices"], plane)):
-			return [cell]
-	var lit: Array = []
-	var remaining := cell
-	for index in planes.size():
-		var plane: Dictionary = planes[index]
-		var solid: bool = hull_boundary and bool(plane.get("solid", false))
-		if not solid:
-			var side := _extent(remaining, plane)
-			if side.x >= -0.0001 and not hull_boundary:
-				return [cell]
-			if side.x < -0.0001 and side.y <= 0.0001:
-				continue
-		var outside := _clip_cell(remaining, {"at": plane["at"], "normal": -plane["normal"], "terrain": true, "solid": solid})
-		if not (outside["faces"] as Array).is_empty():
-			lit.append(outside)
-		if not hull_boundary and _rest_inside(remaining, plane, planes.slice(index + 1)):
-			return lit
-		remaining = _clip_cell(remaining, {"at": plane["at"], "normal": plane["normal"], "terrain": true, "solid": solid})
-		if (remaining["faces"] as Array).is_empty():
-			if not hull_boundary:
-				return [cell]
-			break
-	return lit
-
-
-func _all_outside(vertices: Array, plane: Dictionary) -> bool:
-	var at: Vector3 = plane["at"]
-	var normal: Vector3 = plane["normal"]
-	for v: Vector3 in vertices:
-		if (v - at).dot(normal) < -0.0001:
-			return false
-	return true
-
-
-const REST_DEPTH := 0.05
-
-
-func _rest_inside(cell: Dictionary, plane: Dictionary, later: Array) -> bool:
-	var at: Vector3 = plane["at"]
-	var normal: Vector3 = plane["normal"]
-	var corners: Array = []
-	var deep: Array = []
-	for face in cell["faces"]:
-		var count: int = face.size()
-		for i in count:
-			var a: Vector3 = face[i]
-			var b: Vector3 = face[(i + 1) % count]
-			var da := (a - at).dot(normal)
-			var db := (b - at).dot(normal)
-			da = 0.0 if absf(da) <= 0.0001 else da
-			db = 0.0 if absf(db) <= 0.0001 else db
-			if da <= 0.0:
-				corners.append(a)
-				if da < -REST_DEPTH:
-					deep.append(a)
-			if (da <= 0.0) != (db <= 0.0):
-				corners.append(a.lerp(b, da / (da - db)))
-	if deep.is_empty():
-		return false
-	for next: Dictionary in later:
-		var next_at: Vector3 = next["at"]
-		var next_normal: Vector3 = next["normal"]
-		for v: Vector3 in corners:
-			if (v - next_at).dot(next_normal) > 0.0001:
-				return false
-		var held := false
-		for v: Vector3 in deep:
-			if (v - next_at).dot(next_normal) < -0.0001:
-				held = true
-				break
-		if not held:
-			return false
-	return true
-
-
-func _face_shadow(origin: Vector3, face: Array) -> Array:
-	var centre := Vector3.ZERO
-	for v in face:
-		centre += v
-	centre /= face.size()
-	var normal: Vector3 = ((face[1] as Vector3) - face[0]).cross((face[2] as Vector3) - face[0]).normalized()
-	var facing := normal.dot(origin - (face[0] as Vector3))
-	if absf(facing) <= 0.0001:
-		return []
-	if facing < 0.0:
-		normal = -normal
-	var contact := {"at": face[0], "normal": normal, "terrain": true, "solid": true}
-	var planes: Array = []
-	for i in face.size():
-		normal = ((face[i] as Vector3) - origin).cross((face[(i + 1) % face.size()] as Vector3) - origin).normalized()
-		if normal.dot(centre - origin) > 0.0:
-			normal = -normal
-		planes.append({"at": origin, "normal": normal, "terrain": true})
-	planes.append(contact)
-	return planes
-
-
-static var _convex_cache := {}
-static var _convex_lock := Mutex.new()
-static var _convex_searching := {}
-static var convex_searches := 0
-static var convex_searches_on_main := 0
-
-
-static func _convex_faces(points: PackedVector3Array) -> Array:
-	_convex_lock.lock()
-	var faces = _convex_cache.get(points)
-	var key_lock: Mutex = null
-	if faces == null:
-		key_lock = _convex_searching.get(points)
-		if key_lock == null:
-			key_lock = Mutex.new()
-			_convex_searching[points] = key_lock
-	_convex_lock.unlock()
-	if faces != null:
-		return faces
-	key_lock.lock()
-	_convex_lock.lock()
-	faces = _convex_cache.get(points)
-	_convex_lock.unlock()
-	if faces == null:
-		faces = _convex_faces_uncached(points)
-		_convex_lock.lock()
-		_convex_cache[points] = faces
-		convex_searches += 1
-		if OS.get_thread_caller_id() == OS.get_main_thread_id():
-			convex_searches_on_main += 1
-		_convex_searching.erase(points)
-		_convex_lock.unlock()
-	key_lock.unlock()
-	return faces
-
-
-static func _convex_kept(points: PackedVector3Array) -> bool:
-	_convex_lock.lock()
-	var kept := _convex_cache.has(points)
-	_convex_lock.unlock()
-	return kept
-
-
-static func _convex_faces_uncached(points: PackedVector3Array) -> Array:
-	var faces: Array = []
-	var normals: Array = []
-	var offsets: Array = []
-	for a in points.size():
-		for b in range(a + 1, points.size()):
-			for c in range(b + 1, points.size()):
-				var normal := (points[b] - points[a]).cross(points[c] - points[a]).normalized()
-				if normal.length_squared() < 0.001:
-					continue
-				var low := INF
-				var high := -INF
-				for v in points:
-					var distance := normal.dot(v - points[a])
-					low = minf(low, distance)
-					high = maxf(high, distance)
-				if low < -0.0001 and high > 0.0001:
-					continue
-				if high > 0.0001:
-					normal = -normal
-				var offset := normal.dot(points[a])
-				var duplicate := false
-				for i in normals.size():
-					if normal.is_equal_approx(normals[i]) and absf(offset - float(offsets[i])) < 0.0001:
-						duplicate = true
-				if duplicate:
-					continue
-				normals.append(normal)
-				offsets.append(offset)
-				var u := (points[b] - points[a]).normalized()
-				var v := normal.cross(u)
-				var projected := PackedVector2Array()
-				for point in points:
-					if absf(normal.dot(point) - offset) < 0.0001:
-						projected.append(Vector2(u.dot(point - points[a]), v.dot(point - points[a])))
-				var boundary := Geometry2D.convex_hull(projected)
-				var face: Array = []
-				for i in boundary.size() - 1:
-					face.append(points[a] + u * boundary[i].x + v * boundary[i].y)
-				faces.append(face)
-	return faces
-
-
-func _collider_faces(shape: Shape3D) -> Array:
-	if shape is ConvexPolygonShape3D:
-		return _convex_faces(shape.points)
-	var triangles := PackedVector3Array()
-	if shape is BoxShape3D:
-		var mesh := BoxMesh.new()
-		mesh.size = shape.size
-		triangles = mesh.get_faces()
-	elif shape is CylinderShape3D:
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = shape.radius
-		mesh.bottom_radius = shape.radius
-		mesh.height = shape.height
-		mesh.radial_segments = Indicator.SEGMENTS
-		triangles = mesh.get_faces()
-	elif shape is ConcavePolygonShape3D:
-		triangles = shape.get_faces()
-	else:
-		push_error("Rivet terrain commitment requires faces for %s" % shape.get_class())
-	var faces: Array = []
-	for i in range(0, triangles.size(), 3):
-		faces.append([triangles[i], triangles[i + 1], triangles[i + 2]])
-	return faces
-
-
 func _commit_terrain(origin: Vector3, cells: Array, shadows: Array, hull: Array = []) -> Array:
-	return _carve(origin, cells, shadows, hull, _terrain_near(origin, cells))
-
-
-func _carve(origin: Vector3, cells: Array, shadows: Array, hull: Array, found: Dictionary) -> Array:
-	if found.has("unreadable"):
-		_shade(origin, TerrainFaces.merge(found["faces"]), cells, shadows, hull)
-		return []
-	return _shade(origin, TerrainFaces.merge(found["faces"]), cells, shadows, hull)
+	return carver.carve(origin, cells, shadows, hull, _terrain_near(origin, cells))
 
 
 func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
@@ -1064,148 +633,12 @@ func _terrain_entry(shape: Shape3D, transform: Transform3D) -> Dictionary:
 	var entry := terrain.cached(shape, transform)
 	if not entry.is_empty():
 		return entry
-	if shape is ConvexPolygonShape3D and not _convex_kept(shape.points):
-		return terrain.request(shape, transform, _convex_faces.bind(shape.points))
-	var local_faces = (shape as ConcavePolygonShape3D).get_faces() if shape is ConcavePolygonShape3D else _collider_faces(shape)
+	if shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
+		return terrain.request(shape, transform, SectorCarver.convex_faces.bind(shape.points))
+	var local_faces = (shape as ConcavePolygonShape3D).get_faces() if shape is ConcavePolygonShape3D else SectorCarver.collider_faces(shape)
 	if local_faces.is_empty():
 		return {}
 	return terrain.request(shape, transform, local_faces)
-
-
-func _shade(origin: Vector3, faces: Array, cells: Array, shadows: Array, hull: Array) -> Array:
-	var cuts := _cuts(origin, faces, cells, shadows, hull)
-	if cuts.is_empty():
-		return cells
-	var lit: Array = []
-	for cell in cells:
-		lit.append_array(_shade_cell(origin, _cell_cuts(cuts, cell), [cell]))
-	return lit
-
-
-func _cuts(origin: Vector3, faces: Array, cells: Array, shadows: Array, hull: Array) -> Array:
-	var reach := AABB()
-	for i in cells.size():
-		reach = cells[i]["bounds"] if i == 0 else reach.merge(cells[i]["bounds"])
-	var far := 0.0
-	for k in 8:
-		far = maxf(far, reach.get_endpoint(k).distance_to(origin))
-	var cuts: Array = []
-	for face in faces:
-		var shadow := _face_shadow(origin, face)
-		if shadow.is_empty():
-			continue
-		shadows.append(shadow)
-		var clearance := _clearance(face, shadow)
-		var extent := AABB(face[0], Vector3.ZERO)
-		for v in face:
-			extent = extent.expand(v)
-		if clearance < INF and (_box_clears(reach, extent, origin, clearance) or _planes_clear(hull, origin, face, clearance)):
-			continue
-		var frustum := _frustum(origin, face, far)
-		var span := AABB(frustum[0], Vector3.ZERO)
-		for point in frustum:
-			span = span.expand(point)
-		span = span.grow(FRUSTUM_MARGIN)
-		if not span.intersects(reach):
-			continue
-		cuts.append([face, shadow, clearance, extent, frustum, span])
-	return cuts
-
-
-func _cell_cuts(cuts: Array, cell: Dictionary) -> Array:
-	var bounds: AABB = cell["bounds"]
-	return cuts.filter(func(cut): return (cut[5] as AABB).intersects(bounds))
-
-
-var _shade_work := 0
-
-
-func _shade_cell(origin: Vector3, cuts: Array, parts: Array) -> Array:
-	for cut in cuts:
-		_shade_work += parts.size()
-		var face: Array = cut[0]
-		var clearance: float = cut[2]
-		var lit: Array = []
-		for part in parts:
-			if clearance < INF and (_box_clears(part["bounds"], cut[3], origin, clearance) or _planes_clear(part["planes"], origin, face, clearance)):
-				lit.append(part)
-			elif not (cut[5] as AABB).intersects(part["bounds"]) or _frustum_outside(part["planes"], cut[4]):
-				lit.append(part)
-			else:
-				lit.append_array(_subtract_shadow(part, cut[1]))
-		parts = lit
-	return parts
-
-
-const FRUSTUM_MARGIN := 0.001
-
-
-func _frustum(origin: Vector3, face: Array, far: float) -> Array:
-	var near := INF
-	for i in range(1, face.size() - 1):
-		near = minf(near, origin.distance_to(_closest_triangle(origin, face[0], face[i], face[i + 1])))
-	# Godot Vector3 uses float32; 5% margin prevents near-origin clipping underflow.
-	var push := far / maxf(near, 0.000001) * 1.05 + 1.0
-	var points: Array = []
-	for v in face:
-		points.append(v)
-		points.append(origin + ((v as Vector3) - origin) * push)
-	return points
-
-
-func _frustum_outside(planes: Array, frustum: Array) -> bool:
-	for plane in planes:
-		var at: Vector3 = plane["at"]
-		var normal: Vector3 = plane["normal"]
-		var outside := true
-		for point: Vector3 in frustum:
-			if (point - at).dot(normal) < FRUSTUM_MARGIN:
-				outside = false
-				break
-		if outside:
-			return true
-	return false
-
-
-# Godot Vector3 float32 clipping tolerance.
-const SLACK := 0.0002
-const CLEAR_MARGIN := 0.01
-const MIN_DET := 0.001
-
-
-func _clearance(face: Array, shadow: Array) -> float:
-	var contact: Vector3 = shadow.back()["normal"]
-	var count := face.size()
-	var det := INF
-	for i in count:
-		var before: Vector3 = shadow[(i + count - 1) % count]["normal"]
-		var after: Vector3 = shadow[i]["normal"]
-		det = minf(det, absf(contact.dot(before.cross(after))))
-	return CLEAR_MARGIN + 3.0 * SLACK / det if det >= MIN_DET else INF
-
-
-func _plane_clears(at: Vector3, normal: Vector3, origin: Vector3, face: Array, clearance: float) -> bool:
-	for v in face:
-		if (v - at).dot(normal) < clearance or (v - origin).dot(normal) < 0.0:
-			return false
-	return true
-
-
-func _planes_clear(planes: Array, origin: Vector3, face: Array, clearance: float) -> bool:
-	for plane in planes:
-		if _plane_clears(plane["at"], plane["normal"], origin, face, clearance):
-			return true
-	return false
-
-
-func _box_clears(box: AABB, extent: AABB, origin: Vector3, clearance: float) -> bool:
-	var low := box.position
-	var high := box.end
-	var near := extent.position
-	var far := extent.end
-	return near.x >= maxf(high.x + clearance, origin.x) or far.x <= minf(low.x - clearance, origin.x) \
-		or near.y >= maxf(high.y + clearance, origin.y) or far.y <= minf(low.y - clearance, origin.y) \
-		or near.z >= maxf(high.z + clearance, origin.z) or far.z <= minf(low.z - clearance, origin.z)
 
 
 func _commit_sector(origin: Vector3, dir: Vector3, reach: float, half: float, width: float, inner := 0.0) -> Dictionary:
@@ -1216,27 +649,8 @@ func _commit_sector(origin: Vector3, dir: Vector3, reach: float, half: float, wi
 
 
 func _sector_cells(origin: Vector3, dir: Vector3, reach: float, half: float, width: float, inner := 0.0) -> Dictionary:
-	var side := dir.cross(Vector3.UP).normalized()
-	if side.length_squared() < 0.001:
-		side = Vector3.RIGHT
-	var up := side.cross(dir).normalized()
-	var cells: Array = []
-	var segments: int = ctx.player.indicator.SEGMENTS
-	for i in segments:
-		var a := dir.rotated(up, lerpf(-half, half, float(i) / segments))
-		var b := dir.rotated(up, lerpf(-half, half, float(i + 1) / segments))
-		var sa := a.cross(up) * width * 0.5
-		var sb := b.cross(up) * width * 0.5
-		var polygon: Array = [origin + sa, origin + a * reach + sa, origin + b * reach - sb, origin - sb] if width > 0.0 else [origin, origin + a * reach, origin + b * reach]
-		cells.append(_commit_cell(polygon, up, maxf(width * 0.5, inner)))
-	if inner > 0.0:
-		for i in segments:
-			var a := dir.rotated(up, TAU * float(i) / segments)
-			var b := dir.rotated(up, TAU * float(i + 1) / segments)
-			cells.append(_commit_cell([origin, origin + a * inner, origin + b * inner], up, inner))
-	var slab := maxf(width * 0.5, inner)
-	return {"origin": origin, "direction": dir, "length": reach, "half_angle": half, "width": width, "inner": inner, "up": up, "cells": cells,
-		"hull": [{"at": origin + up * slab, "normal": up}, {"at": origin - up * slab, "normal": -up}]}
+	return SectorCarver.sector_cells({"origin": origin, "dir": dir, "reach": reach, "half": half, "width": width,
+		"inner": inner, "segments": ctx.player.indicator.SEGMENTS})
 
 
 func _sector_shape(sector: Dictionary, cells: Array, shadows: Array, centre := {}) -> Dictionary:
@@ -1315,7 +729,7 @@ func _bow_wave(ball: Vector3) -> int:
 	for sign in [-1.0, 1.0]:
 		var near: Vector3 = side * Weapons.DRIVE_WAVE_NEAR * sign
 		var far: Vector3 = side * Weapons.DRIVE_WAVE_FAR * sign
-		cells.append(_commit_cell([ball + near, ball + far, ball + far + heading * Weapons.DRIVE_WAVE_AHEAD, ball + near + heading * Weapons.DRIVE_WAVE_AHEAD], Vector3.UP, ctx.player.tuning.RADIUS))
+		cells.append(SectorCarver.commit_cell([ball + near, ball + far, ball + far + heading * Weapons.DRIVE_WAVE_AHEAD, ball + near + heading * Weapons.DRIVE_WAVE_AHEAD], Vector3.UP, ctx.player.tuning.RADIUS))
 	cells = _commit_terrain(ball, cells, shadows)
 	var shape: Dictionary = ctx.player.yours({"kind": "rivet_volume", "rivet_shape": true, "origin": ball, "cells": cells, "shadows": shadows, "hull_forgiveness": false})
 	_draw_shape("rivet_wave", shape)
@@ -1359,7 +773,6 @@ func _peak_aim() -> Vector3:
 const CUT_TICKS := LATE_TICKS
 var cut_ticks := CUT_TICKS
 var _cuts_due: Array = []
-var _carver = null
 
 
 func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
@@ -1370,19 +783,17 @@ func full_cut(at: Vector3, dir: Vector3, heft: float) -> int:
 		var cells := _commit_terrain(at, sector["cells"], shadows, sector["hull"])
 		return _land_cut(_sector_shape(sector, cells, shadows), at, heft)
 	var found := _terrain_near(at, sector["cells"])
-	if _carver == null:
-		_carver = get_script().new()
 	var out := {}
 	var job := {"due": Engine.get_physics_frames() + cut_ticks, "sector": sector, "at": at, "heft": heft, "out": out,
 		"record": combat.ultimate._record if combat.ultimate != null else {}}
-	job["task"] = WorkerThreadPool.add_task(_carve_off.bind(_carver, at, sector["cells"], sector["hull"], found, out), true, "rivet full cut")
+	job["task"] = WorkerThreadPool.add_task(_carve_off.bind(at, sector["cells"], sector["hull"], found, out), true, "rivet full cut")
 	_cuts_due.append(job)
 	return 0
 
 
-static func _carve_off(carver, origin: Vector3, cells: Array, hull: Array, found: Dictionary, out: Dictionary) -> void:
+static func _carve_off(origin: Vector3, cells: Array, hull: Array, found: Dictionary, out: Dictionary) -> void:
 	var shadows: Array = []
-	out["cells"] = carver._carve(origin, cells, shadows, hull, found)
+	out["cells"] = SectorCarver.new().carve(origin, cells, shadows, hull, found)
 	out["shadows"] = shadows
 
 
@@ -1505,7 +916,7 @@ func _carve_late(id: String, at: Vector3, heading: Vector3, reach: float, pins: 
 	var shadows: Array = []
 	var level := level_ground(found["faces"], at)
 	var merged: Array = TerrainFaces.merge_level(found["faces"], LEVEL_GROUND_DEG, LEVEL_TOLERANCE_DEG, LEVEL_DEVIATION) if level else TerrainFaces.merge(found["faces"])
-	var cuts := _cuts(at, merged, cells, shadows, sector["hull"])
+	var cut_list := SectorCarver.cuts(at, merged, cells, shadows, sector["hull"])
 	var start := Engine.get_physics_frames()
 	var late := {"centre": _commit_beam(at, heading, reach, 0.0), "start": start, "due": start + LATE_TICKS, "sector": sector,
 		"cell_cuts": [], "next": 0, "shaded": -1, "lit": [], "shadows": shadows, "id": id, "at": at, "heading": heading,
@@ -1515,12 +926,12 @@ func _carve_late(id: String, at: Vector3, heading: Vector3, reach: float, pins: 
 	if found.has("unreadable"):
 		late["result"] = []
 		carve_stats["breach_uncut"] += 1
-	elif cuts.is_empty():
+	elif cut_list.is_empty():
 		late["result"] = cells
 		carve_stats["breach_uncut"] += 1
 	else:
 		for cell in cells:
-			(late["cell_cuts"] as Array).append(_cell_cuts(cuts, cell))
+			(late["cell_cuts"] as Array).append(SectorCarver.cell_cuts(cut_list, cell))
 	return late
 
 
@@ -1532,14 +943,14 @@ func _shade_late(late: Dictionary, budget := -1) -> bool:
 	var cells: Array = late["sector"]["cells"]
 	var cell_cuts: Array = late["cell_cuts"]
 	var lit: Array = late["lit"]
-	_shade_work = 0
+	carver.shade_work = 0
 	late["shares"] = int(late["shares"]) + 1
 	carve_stats["shares"] += 1
-	while int(late["next"]) < cells.size() and _shade_work < budget:
+	while int(late["next"]) < cells.size() and carver.shade_work < budget:
 		var i: int = late["next"]
-		lit.append_array(_shade_cell(late["at"], cell_cuts[i], [cells[i]]))
+		lit.append_array(carver.shade_cell(late["at"], cell_cuts[i], [cells[i]]))
 		late["next"] = i + 1
-	late["work"] = int(late.get("work", 0)) + _shade_work
+	late["work"] = int(late.get("work", 0)) + carver.shade_work
 	if int(late["next"]) == cells.size():
 		late["result"] = lit
 		carve_stats["breach_flat" if int(late["shares"]) == 1 else "breach_slope"] += 1
@@ -1682,9 +1093,6 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_drop_cuts()
-		if _carver != null:
-			_carver.free()
-			_carver = null
 
 
 var warm_cycles := 0

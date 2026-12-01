@@ -4,6 +4,7 @@ const Arena := preload("res://src/boss/arena.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
 const Ultimate := preload("res://src/combat/ultimate.gd")
+const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const RivetTree := preload("res://src/core/trees/rivet.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -440,7 +441,7 @@ func _plate(centre: Vector3, tilt_deg: float, noise: float, seed_value: int) -> 
 func _plate_landing(plate: StaticBody3D, work: int) -> Array:
 	var at := plate.global_position + Vector3.UP * 1.0
 	var late: Dictionary = _kit._carve_late("foundry_cutter", at, Vector3.FORWARD, _kit.breach_reach(), 1.0, 0.0)
-	_kit._shade_work = 0
+	_kit.carver.shade_work = 0
 	var done: bool = _kit._shade_late(late, work)
 	return [late, done]
 
@@ -537,7 +538,7 @@ func _shade_identity_fixture() -> void:
 		var b := dir.rotated(up, lerpf(-0.6, 0.6, float(i + 1) / 8.0))
 		var sa := a.cross(up) * 0.4
 		var sb := b.cross(up) * 0.4
-		cells.append(_kit._commit_cell([origin + sa, origin + a * 12.0 + sa, origin + b * 12.0 - sb, origin - sb], up, 0.5))
+		cells.append(SectorCarver.commit_cell([origin + sa, origin + a * 12.0 + sa, origin + b * 12.0 - sb, origin - sb], up, 0.5))
 	var faces: Array = []
 	for x in range(-2, 14, 2):
 		for z in range(-8, 8, 2):
@@ -555,17 +556,17 @@ func _shade_identity_fixture() -> void:
 	var plain := cells.duplicate(true)
 	var plain_shadows: Array = []
 	for face in faces:
-		var shadow: Array = _kit._face_shadow(origin, face)
+		var shadow: Array = SectorCarver.face_shadow(origin, face)
 		if shadow.is_empty():
 			continue
 		plain_shadows.append(shadow)
 		var lit: Array = []
 		for cell in plain:
-			lit.append_array(_kit._subtract_shadow(cell, shadow))
+			lit.append_array(SectorCarver.subtract_shadow(cell, shadow))
 		plain = lit
 	var hull := [{"at": origin + up * 0.5, "normal": up}, {"at": origin - up * 0.5, "normal": -up}]
 	var shadows: Array = []
-	var fast: Array = _kit._shade(origin, faces, cells.duplicate(true), shadows, hull)
+	var fast: Array = _kit.carver.shade(origin, faces, cells.duplicate(true), shadows, hull)
 	_t.check("shade fixture carves: the floor and wall change the parts", var_to_bytes(plain) != var_to_bytes(cells))
 	_t.check("shade parts match a plain subtraction pass byte for byte", var_to_bytes(fast) == var_to_bytes(plain), "%d vs %d parts" % [fast.size(), plain.size()])
 	_t.check("shade shadows match a plain subtraction pass byte for byte", var_to_bytes(shadows) == var_to_bytes(plain_shadows), "%d vs %d shadows" % [shadows.size(), plain_shadows.size()])
@@ -603,29 +604,29 @@ func _merge_fixture() -> void:
 	for i in 6:
 		var a := dir.rotated(up, lerpf(-0.7, 0.7, float(i) / 6.0))
 		var b := dir.rotated(up, lerpf(-0.7, 0.7, float(i + 1) / 6.0))
-		cells.append(_kit._commit_cell([origin, origin + a * 9.0, origin + b * 9.0], up, 0.8))
+		cells.append(SectorCarver.commit_cell([origin, origin + a * 9.0, origin + b * 9.0], up, 0.8))
 	var wall: Array = [[Vector3(5.0, -1.0, 2.0), Vector3(5.0, 1.0, 2.0), Vector3(5.0, 1.0, 4.0)], [Vector3(5.0, -1.0, 2.0), Vector3(5.0, 1.0, 4.0), Vector3(5.0, -1.0, 4.0)]]
 	var hull := [{"at": origin + up * 0.8, "normal": up}, {"at": origin - up * 0.8, "normal": -up}]
-	var plain: Array = _kit._shade(origin, ell + wall, cells.duplicate(true), [], hull)
+	var plain: Array = _kit.carver.shade(origin, ell + wall, cells.duplicate(true), [], hull)
 	var shadows: Array = []
-	var fewer: Array = _kit._shade(origin, TerrainFaces.merge(ell + wall), cells.duplicate(true), shadows, hull)
+	var fewer: Array = _kit.carver.shade(origin, TerrainFaces.merge(ell + wall), cells.duplicate(true), shadows, hull)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 36025
 	var held := 0
 	var differ := 0
 	for i in 4000:
 		var p := Vector3(rng.randf_range(0.0, 10.0), rng.randf_range(-1.5, 2.0), rng.randf_range(-1.0, 10.0))
-		var in_plain := plain.any(func(cell): return _kit._cell_intersects(cell, p, 0.0))
+		var in_plain := plain.any(func(cell): return SectorCarver.cell_intersects(cell, p, 0.0))
 		held += 1 if in_plain else 0
-		differ += 1 if in_plain != fewer.any(func(cell): return _kit._cell_intersects(cell, p, 0.0)) else 0
+		differ += 1 if in_plain != fewer.any(func(cell): return SectorCarver.cell_intersects(cell, p, 0.0)) else 0
 	_t.check("merge: the carve through merged faces holds the same points", held > 200 and differ == 0, "%d held, %d differ" % [held, differ])
 	var shape := {"kind": "rivet_volume", "origin": origin, "cells": fewer, "shadows": shadows}
-	var boxes: Array = _kit._cell_boxes(shape)
+	var boxes: Array = SectorCarver.cell_boxes(shape)
 	var skipped := 0
 	for i in 2000:
 		var p := Vector3(rng.randf_range(-1.0, 11.0), rng.randf_range(-2.0, 2.5), rng.randf_range(-2.0, 11.0))
 		var hull_radius := rng.randf_range(0.0, 1.2)
-		skipped += 1 if _kit._in_shape(shape, p, hull_radius, boxes) != _kit._in_shape(shape, p, hull_radius) else 0
+		skipped += 1 if SectorCarver.in_shape(shape, p, hull_radius, boxes) != SectorCarver.in_shape(shape, p, hull_radius) else 0
 	_t.eq("cell boxes select exactly what the plain selection does", skipped, 0)
 
 
@@ -638,9 +639,9 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	_t.check("late landing: the bowl carves the sector", not (spot["shadows"] as Array).is_empty() and var_to_bytes(spot["cells"]) != var_to_bytes(_kit._sector_cells(at, dir, reach, acos(PlayerBall.SKID_CONE), 0.0, Weapons.BREACH_INNER)["cells"]))
 	_kit.late_work = 1 << 30
 	var light: Dictionary = _kit._carve_late("foundry_cutter", at, dir, reach, 1.0, 0.0)
-	_kit._shade_work = 0
+	_kit.carver.shade_work = 0
 	var light_done: bool = _kit._shade_late(light)
-	var work: int = _kit._shade_work
+	var work: int = _kit.carver.shade_work
 	_t.check("late landing: a light carve finishes on the landing tick, as the spot carve", light_done and var_to_bytes([light["result"], light["shadows"]]) == var_to_bytes([spot["cells"], spot["shadows"]]))
 	_kit.late_work = 1
 	var now := Engine.get_physics_frames()
@@ -694,7 +695,7 @@ func _grazing_fixture() -> void:
 	for i in 6:
 		var a := Vector3.RIGHT.rotated(up, TAU * float(i) / 6.0)
 		var b := Vector3.RIGHT.rotated(up, TAU * float(i + 1) / 6.0)
-		cells.append(_kit._commit_cell([origin, origin + a * 3.2, origin + b * 3.2], up, 1.0))
+		cells.append(SectorCarver.commit_cell([origin, origin + a * 3.2, origin + b * 3.2], up, 1.0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 36013
 	var heights := {}
@@ -709,22 +710,22 @@ func _grazing_fixture() -> void:
 			faces.append([p.call(1, 0), p.call(0, 1), p.call(1, 1)])
 	var plain := cells.duplicate(true)
 	for face in faces:
-		var shadow: Array = _kit._face_shadow(origin, face)
+		var shadow: Array = SectorCarver.face_shadow(origin, face)
 		if shadow.is_empty():
 			continue
 		var lit: Array = []
 		for cell in plain:
-			lit.append_array(_kit._subtract_shadow(cell, shadow))
+			lit.append_array(SectorCarver.subtract_shadow(cell, shadow))
 		plain = lit
 	var hull := [{"at": origin + up, "normal": up}, {"at": origin - up, "normal": -up}]
-	var fast: Array = _kit._shade(origin, faces, cells.duplicate(true), [], hull)
+	var fast: Array = _kit.carver.shade(origin, faces, cells.duplicate(true), [], hull)
 	var held := 0
 	var differ := 0
 	for i in 6000:
 		var q := Vector3(rng.randf_range(-3.2, 3.2), rng.randf_range(-0.6, 1.4), rng.randf_range(-3.2, 3.2))
-		var in_plain := plain.any(func(cell): return _kit._cell_intersects(cell, q, 0.0))
+		var in_plain := plain.any(func(cell): return SectorCarver.cell_intersects(cell, q, 0.0))
 		held += 1 if in_plain else 0
-		differ += 1 if in_plain != fast.any(func(cell): return _kit._cell_intersects(cell, q, 0.0)) else 0
+		differ += 1 if in_plain != fast.any(func(cell): return SectorCarver.cell_intersects(cell, q, 0.0)) else 0
 	_t.check("grazing floor: the carve holds the same points as a plain subtraction pass", held > 300 and differ == 0, "%d held, %d differ" % [held, differ])
 
 
@@ -770,7 +771,7 @@ func _empty_shadow_fixture() -> void:
 	var cone_meets := shadow.slice(0, 4).all(func(plane): return (((lo + hi) * 0.5) - plane["at"]).dot(plane["normal"]) <= 0.0)
 	var in_front := corners.all(func(v): return (v - contact["at"]).dot(contact["normal"]) > 0.0)
 	_t.check("empty shadow fixture: silhouette cone meets the cell and the whole cell is in front of the contact", cone_meets and in_front, "%s %s" % [cone_meets, in_front])
-	var parts: Array = _kit._subtract_shadow(cell, shadow)
+	var parts: Array = SectorCarver.subtract_shadow(cell, shadow)
 	_t.eq("empty shadow leaves exactly one part", parts.size(), 1)
 	var kept: Dictionary = parts[0] if parts.size() == 1 else {}
 	_t.eq("empty shadow keeps the cell's original faces", kept.get("faces", []), faces)
@@ -782,9 +783,9 @@ func _empty_shadow_fixture() -> void:
 	var shadowed := {"origin": origin, "kind": "area", "cells": [cell], "shadows": [shadow]}
 	var unshadowed := {"origin": origin, "kind": "area", "cells": [cell]}
 	var behind := [[Vector3(6.6, 0.0, 0.0), 2.0], [Vector3(9.0, 0.0, 0.0), 2.0], [Vector3(6.6, 0.4, 0.4), 2.0]]
-	_t.eq("empty shadow selection: nothing behind the terrain contact is selected", behind.map(func(p): return _kit._in_shape(shadowed, p[0], p[1])), [false, false, false])
-	_t.eq("empty shadow selection: the unshadowed cell reaches the two probes that touch it", [_kit._in_shape(unshadowed, behind[0][0], behind[0][1]), _kit._in_shape(unshadowed, behind[2][0], behind[2][1])], [true, true])
-	_t.check("empty shadow selection: a hull in front of the contact is still selected", _kit._in_shape(shadowed, Vector3(5.2, 0.0, 0.0), 0.5))
+	_t.eq("empty shadow selection: nothing behind the terrain contact is selected", behind.map(func(p): return SectorCarver.in_shape(shadowed, p[0], p[1])), [false, false, false])
+	_t.eq("empty shadow selection: the unshadowed cell reaches the two probes that touch it", [SectorCarver.in_shape(unshadowed, behind[0][0], behind[0][1]), SectorCarver.in_shape(unshadowed, behind[2][0], behind[2][1])], [true, true])
+	_t.check("empty shadow selection: a hull in front of the contact is still selected", SectorCarver.in_shape(shadowed, Vector3(5.2, 0.0, 0.0), 0.5))
 
 
 func _cylinder_terrain_fixture() -> void:

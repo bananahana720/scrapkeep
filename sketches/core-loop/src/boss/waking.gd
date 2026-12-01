@@ -7,7 +7,6 @@ const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
@@ -280,11 +279,23 @@ func _warn_open() -> bool:
 	return clock - _last_warn >= GAP - 0.0001 and not _pulse_due()
 
 
+func arena_center() -> Vector3:
+	return _center
+
+
+func dropping_floor() -> int:
+	return _dropping
+
+
+func floor_bodies() -> Dictionary:
+	return _floor_bodies
+
+
 func _pulse_due() -> bool:
 	if not is_instance_valid(warden) or warden.staggered() or warden.state_name() == "charging":
 		return false
 	var due: float = Warden.pulse_cycle(warden.stage) - Warden.pulse_telegraph(warden.stage)
-	return warden._pulse_clock >= due - GAP and warden._pulse_clock < due + GAP and warden.flat_to_ball().length() <= warden.reach
+	return warden.pulse_clock() >= due - GAP and warden.pulse_clock() < due + GAP and warden.flat_to_ball().length() <= warden.reach
 
 
 func _read_pulse() -> void:
@@ -334,7 +345,7 @@ func _lay_pending() -> void:
 		return
 	var item: Dictionary = _pending.pop_front()
 	var d: Dictionary = item["desc"]
-	var h = MindAttacks.build(d)
+	var h = WakingAttacks.build(d)
 	h.ground = Callable(self, "ground_height_at")
 	ctx.root.add_child(h)
 	(item["attack"]["hazards"] as Array).append(h)

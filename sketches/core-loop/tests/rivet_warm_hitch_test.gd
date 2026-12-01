@@ -11,6 +11,7 @@ extends "res://tests/rivet_kit_test.gd"
 # thread the warm-up meeting a stage's new wedges held one tick for 400 to 900 ms on the 4080.
 
 const PLACEMENTS := 24
+const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CYCLES := 10
 # Misses per warm-up cycle allowed once warm: none are expected; one covers a stray body.
 const MISSES_PER_CYCLE_MAX := 1
@@ -90,17 +91,17 @@ func _new_wedge_off_main() -> void:
 	var faces := TerrainFaces.new()
 	_kit.terrain.finish()
 	_kit.terrain = faces
-	var searches: int = _kit.convex_searches
-	var on_main: int = _kit.convex_searches_on_main
+	var searches: int = SectorCarver.convex_searches
+	var on_main: int = SectorCarver.convex_searches_on_main
 	var entry: Dictionary = _kit._terrain_entry(shape, place)
 	for i in 6:
 		_kit._terrain_entry(shape, Transform3D(Basis.IDENTITY, Vector3(50.0 + 6.0 * float(i), 0.0, 0.0)))
 	faces.finish()
-	_t.check("seven placements of a new wedge search it once", _kit.convex_searches - searches == 1, "%d searches" % (_kit.convex_searches - searches))
-	_t.check("a new wedge is searched on the worker, not in the warm-up's tick", _kit.convex_searches_on_main == on_main,
-		"%d on the main thread" % (_kit.convex_searches_on_main - on_main))
+	_t.check("seven placements of a new wedge search it once", SectorCarver.convex_searches - searches == 1, "%d searches" % (SectorCarver.convex_searches - searches))
+	_t.check("a new wedge is searched on the worker, not in the warm-up's tick", SectorCarver.convex_searches_on_main == on_main,
+		"%d on the main thread" % (SectorCarver.convex_searches_on_main - on_main))
 	_t.check("its build is readable once the worker is done", faces.readable(entry))
-	var fresh: Array = _kit._convex_faces_uncached(points).map(func(face): return (face as Array).map(func(v): return place * v))
+	var fresh: Array = SectorCarver.convex_faces_uncached(points).map(func(face): return (face as Array).map(func(v): return place * v))
 	_t.check("the worker's faces equal a fresh search in world space", var_to_str(entry["result"]["faces"]) == var_to_str(fresh),
 		"%d vs %d faces" % [(entry["result"]["faces"] as Array).size(), fresh.size()])
 	faces.finish()
@@ -112,10 +113,10 @@ func _wedge_faces() -> void:
 	var other := PackedVector3Array(wedge)
 	other[4] = Vector3(0, 3, 0)
 	other[5] = Vector3(4, 3, 0)
-	var first: Array = _kit._convex_faces(wedge)
-	_t.check("a wedge's faces are searched once per point list", is_same(first, _kit._convex_faces(PackedVector3Array(wedge))))
-	_t.check("the kept faces equal a fresh search", var_to_str(first) == var_to_str(_kit._convex_faces_uncached(wedge)) and first.size() == 5,
+	var first: Array = SectorCarver.convex_faces(wedge)
+	_t.check("a wedge's faces are searched once per point list", is_same(first, SectorCarver.convex_faces(PackedVector3Array(wedge))))
+	_t.check("the kept faces equal a fresh search", var_to_str(first) == var_to_str(SectorCarver.convex_faces_uncached(wedge)) and first.size() == 5,
 		"%d faces" % first.size())
-	var second: Array = _kit._convex_faces(other)
+	var second: Array = SectorCarver.convex_faces(other)
 	_t.check("another wedge gets its own faces", not is_same(first, second)
-		and var_to_str(second) == var_to_str(_kit._convex_faces_uncached(other)) and var_to_str(second) != var_to_str(first))
+		and var_to_str(second) == var_to_str(SectorCarver.convex_faces_uncached(other)) and var_to_str(second) != var_to_str(first))

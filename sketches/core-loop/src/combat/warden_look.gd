@@ -71,11 +71,23 @@ func build(owner_warden, half_height: float) -> void:
 	body_material = Palette.solid(Palette.CHARCOAL)
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
-	plate_material = warden._plate_material(Enemy.rim_frame_mask())
+	plate_material = warden.make_plate_material(Enemy.rim_frame_mask())
 	_build_collar()
 	_build_jaws()
 	_build_core()
 	_build_badge()
+
+
+func jaws_node() -> Node3D:
+	return _jaws
+
+
+func build_jaws() -> void:
+	_build_jaws()
+
+
+func seam_levels() -> Array:
+	return _seams
 
 
 func posture_fight() -> bool:

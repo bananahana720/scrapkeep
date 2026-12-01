@@ -144,7 +144,7 @@ func _physics_process(delta: float) -> void:
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
-		var charging: bool = warden._charging
+		var charging: bool = warden.is_charging()
 		if charging != _charging:
 			_charging = charging
 			BossModel.play(_pulse_anim, "pulse_warn" if charging else "pulse")

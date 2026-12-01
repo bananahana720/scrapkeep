@@ -550,6 +550,10 @@ func _commit_lane(threat_type: int, from: Vector3, heading: Vector3, lane_length
 	return _telegraph
 
 
+func in_play() -> bool:
+	return _in_play()
+
+
 func _in_play() -> bool:
 	return not live.is_valid() or live.call()
 
@@ -753,6 +757,10 @@ func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 	mat.emission_energy_multiplier = FlashGuard.spike(0.0, STRIKE_GLOW)
 
 
+func flash_amount() -> float:
+	return _flash
+
+
 func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
@@ -796,6 +804,10 @@ func _accent(mesh: Mesh, color: Color, energy: float, at: Vector3, parent: Node3
 	instance.position = at
 	(_visual_parent() if parent == self else parent).add_child(instance)
 	return instance
+
+
+func make_plate_material(rim_mask: Texture2D = null) -> StandardMaterial3D:
+	return _plate_material(rim_mask)
 
 
 func _plate_material(rim_mask: Texture2D = null) -> StandardMaterial3D:
@@ -882,6 +894,14 @@ static func rim_frame_mask() -> ImageTexture:
 				texels.append(Color.WHITE if edge else Color.BLACK)
 		_frame_mask = mask_texture(texels, w, h)
 	return _frame_mask
+
+
+func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
+	return _add_crack(parent, at, size)
+
+
+func remove_crack(crack: Node3D) -> void:
+	_cracks.erase(crack)
 
 
 func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:

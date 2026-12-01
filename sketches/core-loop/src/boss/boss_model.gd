@@ -123,10 +123,8 @@ static func hide_warden_body(warden: Node) -> void:
 	var hero := warden.get_node_or_null("HeroWarden") as Node3D
 	if hero != null:
 		hero.visible = false
-	for key in ["_look", "_kit"]:
-		var part = warden.get(key)
-		if part is Node3D:
-			(part as Node3D).visible = false
+	if warden.has_method("hide_placeholder_body"):
+		warden.hide_placeholder_body()
 
 
 const FALLBACK_BLEND := 0.12

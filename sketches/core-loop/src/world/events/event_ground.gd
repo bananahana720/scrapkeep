@@ -87,33 +87,35 @@ class OverlayMap:
 
 class Ground:
 	extends RefCounted
-	var stage := 1
 	var overlays: Array[String] = []
-	var _heights: Array = []
-	var _holes: Array = []
-	var _under: Array = []
-	var _roofs: Array = []
-	var _profiles: Array = []
-	var _terrain: Script
+	var parts: Dictionary = {}
+	var profiles: Array = []
+	var terrain_script: Script
 	func map() -> RefCounted:
 		return null
 	func height(x: float, z: float) -> float:
-		var h := _floor(0, x, z)
-		for profile: Dictionary in _profiles:
+		var h := floor_height(x, z)
+		for profile: Dictionary in profiles:
 			if ParkMap.footprint_contains(profile.site, Vector2(x, z)):
 				h = maxf(h, profile.surface.height(Vector2(x, z)))
 		return h
-	func _ensure(_index: int) -> int:
-		return 0
-	func _grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
-		return _terrain._grid_height(heights, x, z)
-	func _floor(_i: int, x: float, z: float) -> float:
-		var roof_y := -INF
-		for roof: Surface in _roofs:
-			roof_y = maxf(roof_y, roof.height(Vector2(x, z)))
-		if roof_y > -INF:
-			return maxf(roof_y, _terrain._retained_park_height(_heights[0], _holes[0], x, z))
-		return _terrain._park_height(_heights[0], _holes[0], _under[0], x, z)
+	func floor_height(x: float, z: float) -> float:
+		return terrain_script.floor_from_parts(parts, x, z)
+	func bare_grid_height(x: float, z: float) -> float:
+		return terrain_script.grid_height(parts.heights, x, z)
+	func hole_floor_at(x: float, z: float) -> float:
+		return ParkTerrain.hole_floor(parts.holes, parts.under, x, z)
+	func roofs() -> Array:
+		return parts.get("roofs", [])
+	func copy_roofs() -> void:
+		parts = parts.duplicate()
+		parts.roofs = (parts.roofs as Array).map(func(roof: Surface) -> Surface: return roof.copy())
+	func with_profile(profile: Dictionary) -> Ground:
+		var out := Ground.new()
+		out.parts = parts
+		out.profiles = profiles + [profile]
+		out.terrain_script = terrain_script
+		return out
 
 
 class Snapshot:
@@ -123,31 +125,19 @@ class Snapshot:
 	func copy_roofs() -> void:
 		if _copied:
 			return
-		terrain._roofs = terrain._roofs.map(func(roof: Surface) -> Surface: return roof.copy())
+		terrain.copy_roofs()
 		_copied = true
 	func with_profile(profile: Dictionary) -> Snapshot:
-		var ground := Ground.new()
-		ground._heights = terrain._heights
-		ground._holes = terrain._holes
-		ground._under = terrain._under
-		ground._roofs = terrain._roofs
-		ground._profiles = terrain._profiles + [profile]
-		ground._terrain = terrain._terrain
 		var out := Snapshot.new()
-		out.terrain = ground
+		out.terrain = terrain.with_profile(profile)
 		out._copied = _copied
 		return out
 
 
 static func snapshot(terrain, index: int, copy_now := true) -> Snapshot:
-	var i := index - 1
 	var ground := Ground.new()
-	ground._heights = [terrain._heights[i]]
-	ground._holes = [terrain._holes[i]]
-	ground._under = [terrain._under[i]]
-	for roof in terrain._cave_roofs.get(i, {}).values():
-		ground._roofs.append(roof.surface.copy() if copy_now else roof.surface)
-	ground._terrain = terrain.get_script()
+	ground.parts = terrain.stage_floor_parts(index, copy_now)
+	ground.terrain_script = terrain.get_script()
 	var out := Snapshot.new()
 	out.terrain = ground
 	out._copied = copy_now
@@ -155,10 +145,7 @@ static func snapshot(terrain, index: int, copy_now := true) -> Snapshot:
 
 
 static func pristine(terrain, index: int) -> bool:
-	for roof in terrain._cave_roofs.get(index - 1, {}).values():
-		if roof.surface != roof.baseline:
-			return false
-	return true
+	return terrain.roofs_pristine(index) if terrain.has_method("roofs_pristine") else true
 
 
 static func _rectangle(low: Vector2, high: Vector2) -> Array:
@@ -216,13 +203,12 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 						for point in [a, b, c, d]:
 							if not corners.has(point):
 								var y: float = _water_ground(world, point) if water else world.terrain.height(point.x, point.y)
-								if not water and "_heights" in world.terrain:
-									y = maxf(y, world.terrain._grid_height(world.terrain._heights[world.terrain.stage - 1], point.x, point.y))
+								if not water and world.terrain.has_method("bare_grid_height"):
+									y = maxf(y, world.terrain.bare_grid_height(point.x, point.y))
 								corners[point] = y
 							heights.append(corners[point])
-						if water and "_holes" in world.terrain:
-							var terrain = world.terrain
-							var floor_y := ParkTerrain.hole_floor(terrain._holes[terrain.stage - 1], terrain._under[terrain.stage - 1], a.x + ParkTerrain.STEP * 0.5, a.y + ParkTerrain.STEP * 0.5)
+						if water and world.terrain.has_method("hole_floor_at"):
+							var floor_y: float = world.terrain.hole_floor_at(a.x + ParkTerrain.STEP * 0.5, a.y + ParkTerrain.STEP * 0.5)
 							if not is_nan(floor_y):
 								for k in 4:
 									heights[k] = minf(heights[k], floor_y)
@@ -308,13 +294,12 @@ static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
 
 static func _water_ground(world, point: Vector2) -> float:
 	var ground: float = world.terrain.height(point.x, point.y)
-	if world.terrain.has_method("_floor"):
-		ground = world.terrain._floor(world.terrain._ensure(world.terrain.stage), point.x, point.y)
-	if "_holes" in world.terrain:
-		var terrain = world.terrain
+	if world.terrain.has_method("floor_height"):
+		ground = world.terrain.floor_height(point.x, point.y)
+	if world.terrain.has_method("hole_floor_at"):
 		for delta in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
 			var probe: Vector2 = point + delta * ParkTerrain.STEP * 0.5
-			var floor_y := ParkTerrain.hole_floor(terrain._holes[terrain.stage - 1], terrain._under[terrain.stage - 1], probe.x, probe.y)
+			var floor_y: float = world.terrain.hole_floor_at(probe.x, probe.y)
 			if not is_nan(floor_y):
 				ground = minf(ground, floor_y)
 	return ground
@@ -556,11 +541,9 @@ static func overlay_surface(world, kind: String, geometry: Dictionary, deferred 
 
 static func plan_overlays(world, items: Array) -> Dictionary:
 	var terrain = world.terrain
-	if items.is_empty() or not "_cave_roofs" in terrain or not terrain.overlays.is_empty():
+	if items.is_empty() or not terrain.has_method("can_plan_overlays") or not terrain.can_plan_overlays():
 		return {}
 	var stage: int = terrain.stage
-	if not terrain._is_park[stage - 1] or terrain._heights[stage - 1].is_empty():
-		return {}
 	var ground := snapshot(terrain, stage, false)
 	var out := {}
 	var work := func() -> void:
@@ -570,14 +553,14 @@ static func plan_overlays(world, items: Array) -> Dictionary:
 	for item: Dictionary in items:
 		reach[item.id] = _rect_bounds(item.geometry.at, item.geometry.half, item.geometry.yaw)
 	return {"task": WorkerThreadPool.add_task(work, true, "event overlays"), "out": out, "stage": stage,
-		"roofs": terrain._cave_roofs.get(stage - 1, {}).values().map(func(roof): return roof.surface), "reach": reach}
+		"roofs": terrain.cave_roof_surfaces(stage), "reach": reach}
 
 
 static func planned_overlay(world, plan: Dictionary, id: String) -> Dictionary:
 	var terrain = world.terrain
 	if plan.is_empty() or terrain.stage != plan.stage or not plan.get("reach", {}).has(id) or _overlay_under(world, plan.reach[id]):
 		return {}
-	if terrain._cave_roofs.get(plan.stage - 1, {}).values().map(func(roof): return roof.surface) != plan.roofs:
+	if terrain.cave_roof_surfaces(plan.stage) != plan.roofs:
 		return {}
 	settle_overlays(plan)
 	if not plan.out.has(id):

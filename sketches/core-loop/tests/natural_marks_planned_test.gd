@@ -96,10 +96,10 @@ func _run() -> void:
 # stage 2 entry before.
 func _check_ahead(terrain, ahead: Dictionary) -> void:
 	var snapshot = ahead.get("snapshot")
-	var live: Array = terrain._cave_roofs.get(1, {}).values().map(func(roof): return roof.surface)
+	var live: Array = terrain.cave_roof_surfaces(2)
 	_t.check("stage 2's plan keeps the snapshot its worker planned from, roofs copied there",
-		snapshot != null and snapshot._copied and snapshot.terrain._roofs.size() == live.size()
-		and not snapshot.terrain._roofs.any(func(roof): return live.has(roof)), "%d roofs" % live.size())
+		snapshot != null and snapshot._copied and snapshot.terrain.roofs().size() == live.size()
+		and not snapshot.terrain.roofs().any(func(roof): return live.has(roof)), "%d roofs" % live.size())
 	var spans: Array = terrain.map_for(2).park.event_rows.filter(func(row): return EventGround.kind_of_span(row))
 	_t.check("stage 2 has a span collapse", not spans.is_empty())
 	for row in spans:

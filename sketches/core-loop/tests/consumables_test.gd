@@ -117,8 +117,7 @@ func _run() -> void:
 	await _check_cleanup_and_reset()
 
 	Consumables._reset()
-	CrackedCache._shared.clear()
-	CrackedCache._loaded = false
+	(load("res://src/world/model_kit.gd") as Script).reset_for_tests()
 	_game.free()
 	quit(_t.verdict())
 

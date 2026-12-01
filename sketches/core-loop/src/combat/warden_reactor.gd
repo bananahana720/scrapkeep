@@ -110,11 +110,11 @@ static func _is_flume(warden) -> bool:
 
 func step(warden, delta: float) -> void:
 	if _is_dam(warden):
-		if not warden._posture is DamPosture:
+		if not warden.posture_model() is DamPosture:
 			warden.replace_posture(DamPosture.new(warden.spec.get("posture", {})))
 		var engaged: bool = warden.fleet != null and warden.fleet.ctx.flow.engaged() \
-				and warden._in_play() and warden.hp > 0.0
-		warden._posture.contact_drain_delay = delta if engaged else 0.0
+				and warden.in_play() and warden.hp > 0.0
+		warden.posture_model().contact_drain_delay = delta if engaged else 0.0
 		_declare_fight(warden, engaged)
 		for child in warden.get_children():
 			if child is CollisionShape3D:
@@ -124,13 +124,13 @@ func step(warden, delta: float) -> void:
 					child.shape = core
 				child.global_position = warden.family_point_at()
 	if _is_flume(warden):
-		if not warden._posture is FlumePosture:
+		if not warden.posture_model() is FlumePosture:
 			warden.replace_posture(FlumePosture.new(warden.spec.get("posture", {})))
 		var held: bool = warden.fleet != null and warden.fleet.ctx.flow.engaged() \
-				and warden._in_play() and warden.hp > 0.0 and _line_on(warden)
-		warden._posture.line_held = held
-		warden._posture.contact_drain_delay = delta if held else 0.0
-	if sheet_left <= 0.0 and not warden._charging and is_instance_valid(_sheet_view):
+				and warden.in_play() and warden.hp > 0.0 and _line_on(warden)
+		(warden.posture_model() as FlumePosture).line_held = held
+		warden.posture_model().contact_drain_delay = delta if held else 0.0
+	if sheet_left <= 0.0 and not warden.is_charging() and is_instance_valid(_sheet_view):
 		_close_sheet()
 	if sheet_left > 0.0:
 		sheet_left = maxf(0.0, sheet_left - delta)
@@ -141,9 +141,10 @@ func step(warden, delta: float) -> void:
 
 
 func phase_chunks_left(warden) -> int:
-	if not warden._posture is DamPosture:
+	var posture = warden.posture_model()
+	if not posture is DamPosture:
 		return warden.chunks_left()
-	var quarters := floori(warden._posture.posture / warden._posture.FULL * 4.0 + 1e-6)
+	var quarters := floori(posture.posture / posture.FULL * 4.0 + 1e-6)
 	return mini(warden.chunks_left(), maxi(1, 4 - quarters))
 
 
@@ -191,7 +192,7 @@ func sheet_heft(warden, heft: float) -> float:
 
 func on_charge(warden, seconds: float) -> void:
 	if _is_dam(warden):
-		warden._charge_time = maxf(0.0, warden._pulse_clock - (warden.cycle_now() - seconds))
+		warden.sync_charge_elapsed(warden.pulse_clock() - (warden.cycle_now() - seconds))
 	if sheet_live():
 		sheet_left = 0.0
 		_close_sheet()
