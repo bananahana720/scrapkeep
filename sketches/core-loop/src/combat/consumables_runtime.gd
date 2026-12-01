@@ -44,7 +44,8 @@ func try_drop_for_counter_kill(kind: String, where: Vector3) -> void:
 
 
 func erase_frozen(id: int) -> void:
-	_memo_frozen.erase(id)
+	if _memo_frozen.has(id):
+		_memo_frozen.erase(id)
 
 
 func pull_drops_along_segment(ball: Vector3, anchor: Vector3, radius: float, step_dist: float) -> int:

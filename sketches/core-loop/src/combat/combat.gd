@@ -2566,7 +2566,7 @@ func reel_burst(anchor: Vector3, fraction: float, mult: float) -> void:
 
 
 func pattern_of(weapon: String) -> Resource:
-	return _patterns.get(weapon)
+	return _patterns.get(weapon, null)
 
 
 func spawn_bolt(weapon: String, spec: Dictionary) -> Dictionary:
