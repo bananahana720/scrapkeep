@@ -127,6 +127,7 @@ var _spike_time := 0.0
 var _pack_seq := 0
 var _arrivals_made := 0
 var _elite_packs_made := 0
+var _normal_affix_serial := 0
 var _next_pack := {}
 var _last_pack_id := ""
 var _last_was_elite := false
@@ -182,6 +183,19 @@ func current_stage() -> int:
 
 func normal_affix_active() -> bool:
 	return EliteAffixes.normal_eligible(current_stage(), stage_time)
+
+
+func normal_affix_for_spawn(spawn: Dictionary) -> String:
+	if run_tier() >= RunTier.HARD or not normal_affix_active():
+		return ""
+	if not bool(spawn.get("elite", false)):
+		return ""
+	var kind_idx := int(spawn.get("kind", -1))
+	if kind_idx < 0 or kind_idx >= KIND_NAMES.size() or KIND_NAMES[kind_idx] != "plated_brute":
+		return ""
+	var chosen := EliteAffixes.for_arrival(_normal_affix_serial)
+	_normal_affix_serial += 1
+	return chosen
 
 
 func tier() -> int:
@@ -470,7 +484,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if is_elite and kinds[i] == "plated_brute" and (run_tier() >= RunTier.HARD or normal_affix_active()):
+		if is_elite and run_tier() >= RunTier.HARD and kinds[i] == "plated_brute":
 			arrival["affix"] = EliteAffixes.for_arrival(_elite_packs_made)
 			affixed = true
 		elif is_elite and world == DIG_WORLD:

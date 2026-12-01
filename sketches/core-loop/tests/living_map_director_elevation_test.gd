@@ -271,7 +271,8 @@ func _check_normal_behavioral_elites() -> void:
 	d1.stage_time = 10.0
 	t.check("Normal stage 1 before 45 s keeps behavioral affixes off", not d1.normal_affix_active())
 	d1._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-	t.check("Normal stage 1 < 45 s elite brute gets no affix", not d1.arrivals[0].has("affix"))
+	t.check("Normal stage 1 < 45 s elite brute gets no arrival affix", not d1.arrivals[0].has("affix"))
+	t.eq("Normal stage 1 < 45 s normal_affix_for_spawn returns empty", d1.normal_affix_for_spawn(d1.arrivals[0]), "")
 
 	d1.arrivals.clear()
 	d1.stage_time = Director.TIER_SECONDS
@@ -280,7 +281,9 @@ func _check_normal_behavioral_elites() -> void:
 	for _i in 5:
 		var start := d1.arrivals.size()
 		d1._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-		seen_t0.append(String(d1.arrivals[start].get("affix", "")))
+		t.check("Tier-0 arrival dict stays bit-identical without affix key", not d1.arrivals[start].has("affix"))
+		seen_t0.append(d1.normal_affix_for_spawn(d1.arrivals[start]))
+		t.eq("partner winch_drone gets no normal behavioral affix", d1.normal_affix_for_spawn(d1.arrivals[start + 1]), "")
 	t.eq("Normal stage 1 >= 45 s rotates all 5 behavioral affixes", seen_t0, ["stamp", "rail", "rearblast", "arc_fence", "slag_wake"])
 
 	var d2 := Director.new(43)
@@ -290,7 +293,9 @@ func _check_normal_behavioral_elites() -> void:
 	d2.stage_time = 0.0
 	t.check("Normal stage >= 2 enables behavioral affixes at t=0", d2.normal_affix_active())
 	d2._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-	t.eq("Normal stage 2 elite brute receives behavioral affix", d2.arrivals[0].get("affix", ""), "stamp")
+	t.check("Tier-0 stage 2 arrival dict stays bit-identical", not d2.arrivals[0].has("affix"))
+	t.eq("Normal stage 2 elite brute receives behavioral affix via normal_affix_for_spawn",
+		d2.normal_affix_for_spawn(d2.arrivals[0]), "stamp")
 	t.near("Normal director hp_scale equals stage threat", d2.hp_scale(), 1.25)
 	d2.set_run_tier_reader(func(): return 1)
 	t.near("HARD director hp_scale still equals stage threat (ruling al)", d2.hp_scale(), 1.25)

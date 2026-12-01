@@ -854,6 +854,8 @@ func _step_director(delta: float) -> void:
 		var at: Vector2 = spawn["at"]
 		var kind_name: String = Director.KIND_NAMES[spawn["kind"]]
 		var affix := String(spawn.get("affix", ""))
+		if affix == "":
+			affix = director.normal_affix_for_spawn(spawn)
 		if all_elite and affix == "":
 			affix = "plated"
 		var copies := 2 if double_shift and kind_name != "dispatcher" else 1
