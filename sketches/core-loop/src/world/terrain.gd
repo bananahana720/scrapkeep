@@ -826,17 +826,9 @@ static func park_height(heights: PackedFloat32Array, holes: PackedByteArray, und
 	return grid_height(heights, x, z) if is_nan(floor_y) else floor_y
 
 
-static func _park_height(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
-	return park_height(heights, holes, under, x, z)
-
-
 static func park_ground_callable(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Callable:
 	return func(x: float, z: float, clearance: float) -> Vector3:
 		return Vector3(x, park_height(heights, holes, under, x, z) + clearance, z)
-
-
-static func _park_ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Vector3:
-	return Vector3(x, park_height(heights, holes, under, x, z) + clearance, z)
 
 
 static func _park_floor_at(x: float, z: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
@@ -897,10 +889,6 @@ static func grid_height(heights: PackedFloat32Array, x: float, z: float) -> floa
 	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 
 
-static func _grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
-	return grid_height(heights, x, z)
-
-
 static func _ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array) -> Vector3:
 	return Vector3(x, grid_height(heights, x, z) + clearance, z)
 
@@ -917,7 +905,7 @@ static func _build_scatter(holder: Node3D, m: RefCounted, heights: PackedFloat32
 
 
 static func _relief_at(x: float, z: float, clearance: float, heights: PackedFloat32Array, noise: FastNoiseLite, amp: float) -> Vector3:
-	return Vector3(x, _grid_height(heights, x, z) + noise.get_noise_2d(x, z) * amp + clearance, z)
+	return Vector3(x, grid_height(heights, x, z) + noise.get_noise_2d(x, z) * amp + clearance, z)
 
 
 static func _relief_noise(row: Dictionary) -> FastNoiseLite:
@@ -1029,7 +1017,7 @@ static func _relief_mesh(row: Dictionary, heights: PackedFloat32Array, coarse: P
 			var x := -HALF + i * step
 			var idx := j * side + i
 			var n := noise.get_noise_2d(x, z)
-			fine[idx] = _grid_height(heights, x, z) + n * amp
+			fine[idx] = grid_height(heights, x, z) + n * amp
 			verts[idx] = Vector3(x, fine[idx], z)
 			uvs[idx] = Vector2(x, z) * 0.1
 			var ci := mini(i / sub, CELLS - 1)

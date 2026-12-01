@@ -53,6 +53,12 @@ static func normalized(record: Dictionary, def) -> Dictionary:
 	var number := int(out.get("number", 0))
 	if number >= 1 and number <= Bindings.SELECT_ACTIONS.size():
 		out["key"] = Glyphs.of_action(Bindings.SELECT_ACTIONS[number - 1], "key_%d" % number)
+	else:
+		var raw_key := String(out.get("key", ""))
+		for verb in Bindings.VERBS:
+			if Bindings.label(verb) == raw_key:
+				out["key"] = Glyphs.of(verb)
+				break
 	var key := String(out.get("key", ""))
 	if not (key.begins_with("key_") or key.begins_with("pad_")):
 		out["key"] = "key_" + key.to_lower()

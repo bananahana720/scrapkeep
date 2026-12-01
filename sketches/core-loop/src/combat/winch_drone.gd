@@ -72,7 +72,6 @@ func _build_tool() -> void:
 
 static func _parts() -> Array:
 	return EnemyModelKit.parts("res://assets/models/world_one/enemy_winch_drone.glb", "winch_drone", {
-		"variants": false,
 		"default_flash": 0,
 	})
 

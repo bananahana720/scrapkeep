@@ -191,7 +191,7 @@ func _check_placements(map) -> void:
 # rim, rises without a drop from the deck to the island top, no step over RAMP_STEP; the
 # terrain beside it, away from the bridge and past one grid cell, is still the deck.
 func _check_ramps(map) -> void:
-	var ramps: Array = map._ramps()
+	var ramps: Array = map.ramps()
 	_t.check("(10) the beacon island has a ramp", ramps.any(func(r): return r["island"] == "beacon"), str(ramps))
 	for ramp in ramps:
 		var line: Dictionary = map.ramp_line(ramp)
@@ -254,7 +254,7 @@ func _check_way_up(map) -> void:
 				else:
 					graph.connect_points(a, b, false)
 	var path := graph.get_point_path(graph.get_closest_point(STALL), graph.get_closest_point(beacon))
-	var top: float = map._islands()["beacon"]["top"]
+	var top: float = map.islands()["beacon"]["top"]
 	var end_h: float = _terrain.height(path[-1].x, path[-1].y) if not path.is_empty() else NAN
 	_t.check("(11) a walk from the stall spot climbs to the beacon top", not path.is_empty() and absf(end_h - top) < 0.01,
 		"%d points, ends at height %.2f" % [path.size(), end_h])

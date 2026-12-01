@@ -670,6 +670,10 @@ class Cradle:
 			add_child(_cartridge_node)
 			_cartridge_base_y = 0.45
 
+	func bind_cartridge(cart_node: Node3D) -> void:
+		_cartridge_node = cart_node
+
+
 	func step(delta: float, ball_pos: Vector3, run) -> bool:
 		if collected:
 			return false

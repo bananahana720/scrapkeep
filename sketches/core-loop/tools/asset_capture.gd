@@ -324,7 +324,7 @@ func _stage(id: String) -> void:
 	if id == "launch":
 		ball = terrain.drop_point(-53.85, -39.07, 3.0)
 	game.player.reset_to(ball)
-	game.player._visual_root.global_position = ball
+	game.player.visual_root().global_position = ball
 	var bay = game.world.bay
 	if Cams.is_bay(id):
 		var row: Dictionary = Cams.BAY[id]
@@ -333,7 +333,7 @@ func _stage(id: String) -> void:
 		bay._barge.position = Cams.BAY_HOME + row["barge"]
 		if row["ball"] != null:
 			game.player.reset_to(row["ball"])
-			game.player._visual_root.global_position = row["ball"]
+			game.player.visual_root().global_position = row["ball"]
 	elif id == "moss":
 		bay.visible = true
 		bay._barge.visible = true

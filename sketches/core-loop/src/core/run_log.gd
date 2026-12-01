@@ -363,10 +363,6 @@ func close_ultimate() -> void:
 		rows[rows.size() - 1] = _ultimate_row()
 
 
-func _close_ultimate() -> void:
-	close_ultimate()
-
-
 func _count_in(key: String, name: String) -> void:
 	var counts: Dictionary = _record[key]
 	counts[name] = int(counts.get(name, 0)) + 1

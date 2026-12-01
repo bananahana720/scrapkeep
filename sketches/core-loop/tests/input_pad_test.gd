@@ -61,7 +61,7 @@ func _process(_delta: float) -> bool:
 			_t.eq("S1-5 title", flow.state_name(), "title")
 			var key: int = _game.pad_screen_key(_pad(JOY_BUTTON_A))
 			_t.eq("S1-5 A on the title is Space", key, KEY_SPACE)
-			_game._screen_key(key)
+			_game.screen_key(key)
 			_t.eq("S1-5 A starts from the title", flow.state_name(), "class_select")
 		"play":
 			flow.choose_class(0)
@@ -75,22 +75,22 @@ func _process(_delta: float) -> bool:
 			_t.eq("S1-5 A on death is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
 			_t.eq("S1-5 B on death is N", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_N)
 			_t.eq("S1-5 a release maps to nothing", _game.pad_screen_key(_pad(JOY_BUTTON_A, false)), KEY_NONE)
-			_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 			_t.check("S1-5 A starts a new run from the death screen", flow.in_play(), "state %s" % flow.state_name())
 		"dead_b":
 			_t.eq("S1-5 dead again", flow.state_name(), "dead")
-			_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_B)))
+			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_B)))
 			_t.check("S1-5 B starts a new run from the death screen", flow.in_play(), "state %s" % flow.state_name())
 		"summary":
 			flow._set_state(flow.SUMMARY)
 			_game.summary_latched = false
 			_t.eq("S1-5 A on the summary is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
 			_t.eq("S1-5 B on the summary is Space", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_SPACE)
-			_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_B)))
+			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_B)))
 			_t.eq("S1-5 B opens class select from the summary", flow.state_name(), "class_select")
 			flow._set_state(flow.SUMMARY)
 			_game.summary_latched = false
-			_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+			_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 			_t.check("S1-5 A starts a new run from the summary", flow.in_play(), "state %s" % flow.state_name())
 		"done":
 			quit(_t.verdict())

@@ -1448,7 +1448,7 @@ func _companion_action() -> void:
 
 func _press(key: String) -> void:
 	var code := OS.find_keycode_from_string(Keycap.label(key))
-	game._screen_key(KEY_SPACE if _state == "summary" and code == KEY_C else code)
+	game.screen_key(KEY_SPACE if _state == "summary" and code == KEY_C else code)
 
 
 func _beaten_boss() -> Dictionary:

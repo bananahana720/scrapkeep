@@ -115,7 +115,7 @@ func _check_route() -> void:
 # rim, rises without a drop from the deck to the island top, no step over RAMP_STEP; the
 # terrain beside it, away from the bridge and past one grid cell, is still the deck.
 func _check_ramps(map) -> void:
-	var ramps: Array = map._ramps()
+	var ramps: Array = map.ramps()
 	_t.check("(7) the beacon island has a ramp", ramps.any(func(r): return r["island"] == "beacon"), str(ramps))
 	for ramp in ramps:
 		var line: Dictionary = map.ramp_line(ramp)

@@ -93,9 +93,9 @@ func _walk() -> void:
 	game.player.source = _source
 	_t.check("bot driven", game.bot_driven and flow.store != null, "bot_driven %s, store on %s" % [game.bot_driven, flow.store != null])
 	_t.eq("boots on the title", flow.state_name(), "title")
-	game._screen_key(KEY_SPACE)
+	game.screen_key(KEY_SPACE)
 	_t.eq("Space opens class select", flow.state_name(), "class_select")
-	game._screen_key(KEY_1)
+	game.screen_key(KEY_1)
 	_t.eq("key 1 starts the run", flow.state_name(), "stage")
 	_t.eq("state order", _states.slice(0, 2), ["class_select", "stage"])
 	# A second store on the same file, loaded at the first entrance: after the run ends it

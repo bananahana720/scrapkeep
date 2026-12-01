@@ -90,7 +90,7 @@ func _shot(id: String, eye: Vector3, target: Vector3, fov: float) -> void:
 
 func _pose(at: Vector3) -> void:
 	game.player.reset_to(at)
-	game.player._visual_root.global_position = at
+	game.player.visual_root().global_position = at
 
 func _hashes() -> Dictionary:
 	var result := {}

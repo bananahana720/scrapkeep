@@ -207,7 +207,7 @@ func _rebuild() -> void:
 		row.mouse_entered.connect(func(): cursor = i)
 		_rows.add_child(row)
 	_focus_cursor.call_deferred()
-	_effect.text = String(Companion._row(model.owned[cursor]).get("effect", "")) if cursor < model.owned.size() else ""
+	_effect.text = String(Companion.row_of(model.owned[cursor]).get("effect", "")) if cursor < model.owned.size() else ""
 	_line.text = message
 
 
@@ -218,7 +218,7 @@ func _focus_cursor() -> void:
 
 
 func _name_of(id: String) -> String:
-	return String(Companion._row(id).get("name", id))
+	return String(Companion.row_of(id).get("name", id))
 
 
 func socket_icons() -> Array[String]:

@@ -256,17 +256,17 @@ func _check_live_actives_and_relic_swaps() -> void:
 	# Exercise exact runtime dict shapes from slag_mortar.gd and relic_swaps.gd.
 	var fake_combat := {
 		"actives": {
-			"_kinds": {
+			"kinds": {
 				"magnet_sling": {"buoys": [{"at": Vector3(8.0, 0.0, -4.0)}]},
 				"slag_mortar": {"pending": {"at": Vector3(12.0, 1.0, -8.0), "warn": 0.40, "age": 0.15}},
 			},
 		},
 		"relic_swaps": {
-			"_augers": [{"at": Vector3(3.0, 0.0, 5.0)}],
-			"_orbit_halo": {},
-			"_halos": [{"pos": Vector3(5.0, 1.0, 7.0), "radius": 2.5}],
-			"_snares": [{"apex": Vector3(-4.0, 6.0, 9.0)}],
-			"_mortars": [{"at": Vector3(-10.0, 0.0, 2.0), "left": 0.25}],
+			"augers": [{"at": Vector3(3.0, 0.0, 5.0)}],
+			"orbit_halo": {},
+			"halos": [{"pos": Vector3(5.0, 1.0, 7.0), "radius": 2.5}],
+			"snares": [{"apex": Vector3(-4.0, 6.0, 9.0)}],
+			"mortars": [{"at": Vector3(-10.0, 0.0, 2.0), "left": 0.25}],
 		},
 	}
 	hooks._sync_actives(fake_combat)

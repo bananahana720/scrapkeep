@@ -158,7 +158,8 @@ static func ultimate_ready(player) -> bool:
 	var abilities = player.get("abilities")
 	if abilities == null or not abilities.has_method("ultimate"):
 		return false
-	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and player.get("_frozen") != true
+	var frozen: bool = player.is_frozen() if player.has_method("is_frozen") else false
+	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and not frozen
 
 
 static func view_of(player) -> Dictionary:

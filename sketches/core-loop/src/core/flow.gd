@@ -611,10 +611,6 @@ func persist_companion() -> void:
 		warn_once("profile_companion_save", "flow: companion not saved to the profile: %s" % ctx.profile.last_error)
 
 
-func _persist_companion() -> void:
-	persist_companion()
-
-
 func _save_profile(warn_id: String) -> void:
 	if ctx.profile != null and ctx.profile.can_save and not ctx.profile.save():
 		warn_once(warn_id, "flow: profile not saved: %s" % ctx.profile.last_error)

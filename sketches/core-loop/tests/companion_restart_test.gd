@@ -76,7 +76,7 @@ func _run() -> void:
 	flow.retry_stage()
 	await _frames(3)
 	_t.eq("a retry keeps the piece", _game.run.companion, earned)
-	flow._persist_companion()
+	flow.persist_companion()
 	_t.eq("and the profile still holds it after a persist", profile.companion(), earned)
 	# Quit and Continue: the run resumes from its zone entrance on disk, saved before the piece.
 	# (A Game in test mode deletes its storage when freed, so the quit is a return to the title.)

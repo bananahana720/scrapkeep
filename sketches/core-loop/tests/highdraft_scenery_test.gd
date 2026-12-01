@@ -104,7 +104,7 @@ func _zone(label: String, map_script: GDScript) -> void:
 		for v in verts:
 			best = maxf(best, v.y)
 		var id := String(view.name).trim_prefix("IslandSkin_")
-		top_ok = top_ok and absf(best - (float(map._islands()[id]["top"]) + Scenery.ISLAND_LIFT)) < 0.01
+		top_ok = top_ok and absf(best - (float(map.islands()[id]["top"]) + Scenery.ISLAND_LIFT)) < 0.01
 	_t.check("%s island skins hug the ground (none over 0.2 m above it) and top out at top+lift" % label, fit_ok and top_ok)
 	# Bridges and ramps: the GLB's own bay mesh.
 	var bridge := scenery.get_node("BridgeSkins") as MultiMeshInstance3D
@@ -148,7 +148,7 @@ func _zone(label: String, map_script: GDScript) -> void:
 	_t.check("%s net deck: %d net_tile.glb tiles, none on solid ground" % [label, tiles], tiles_ok and tiles > 500)
 	# Anchors: mast and eye per post, four collars each; the old shaft and cap hide.
 	var anchors := scenery.find_children("AnchorEye_*", "Node3D", false, false)
-	var collar_ok: bool = anchors.size() == map._posts().size()
+	var collar_ok: bool = anchors.size() == map.posts().size()
 	for eye in anchors:
 		collar_ok = collar_ok and eye.get_child_count() >= 4 and String(eye.scene_file_path).ends_with("anchor_eye.glb")
 	_t.check("%s %d anchor eyes with four collars each" % [label, anchors.size()], collar_ok)
@@ -272,7 +272,7 @@ func _hook_and_environment() -> void:
 	Scenery.restore_environment(terrain)
 	_t.check("restore: the shared sky and ambient come back", env.sky == before and env.ambient_light_color.is_equal_approx(ambient))
 	var source := FileAccess.get_file_as_string("res://src/game.gd")
-	_t.check("game.gd hooks the Highdraft dress", source.contains("highdraft_scenery.gd\").hook(ctx)"))
+	_t.check("game.gd hooks the Highdraft dress", source.contains("highdraft_scenery.gd\"") and source.contains("HighdraftScenery.hook(ctx)"))
 	# hook() binds ctx into a connection on ctx.events; dropping the bus ends that cycle so the
 	# terrain, its environment and the shared HDRI sky are freed before the engine exits.
 	ctx.events = null

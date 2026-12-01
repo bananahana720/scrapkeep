@@ -64,7 +64,6 @@ func _build_tool() -> void:
 
 static func _parts() -> Dictionary:
 	return EnemyModelKit.named_parts("res://assets/models/world_one/enemy_deflector.glb", "deflector", {
-		"variants": false,
 		"body": "DeflectorBody",
 		"extras": {"wall": "DishWall"},
 		"transforms": true,

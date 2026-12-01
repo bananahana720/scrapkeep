@@ -326,7 +326,7 @@ static func _multi(parent: Node3D, label: String, mesh: Mesh, transforms: Array[
 
 
 static func _islands(parent: Node3D, map, ground: Callable) -> void:
-	var isles: Dictionary = map._islands()
+	var isles: Dictionary = map.islands()
 	for id in isles:
 		var isle: Dictionary = isles[id]
 		var radius: float = isle["radius"]
@@ -445,9 +445,9 @@ static func _fit(v: Vector3, centre: Vector2, radius: float, top: float, scale: 
 
 
 static func _bridges_and_ramps(parent: Node3D, map) -> void:
-	var isles: Dictionary = map._islands()
+	var isles: Dictionary = map.islands()
 	var bays: Array[Transform3D] = []
-	for pair in map._bridges():
+	for pair in map.bridges():
 		var a: Dictionary = isles[pair[0]]
 		var b: Dictionary = isles[pair[1]]
 		var way: Vector2 = ((b["at"] as Vector2) - (a["at"] as Vector2)).normalized()
@@ -456,7 +456,7 @@ static func _bridges_and_ramps(parent: Node3D, map) -> void:
 		_strip(bays, from, to, float(a["top"]), float(b["top"]))
 	_multi(parent, "BridgeSkins", _mesh("bridge_skin.glb", "HardwareSkin"), bays)
 	var slopes: Array[Transform3D] = []
-	for ramp in map._ramps():
+	for ramp in map.ramps():
 		var line: Dictionary = map.ramp_line(ramp)
 		_strip(slopes, line["foot"], line["rim"], HighdraftMap.NET_H, float(line["top"]))
 	_multi(parent, "ReturnRampSkins", _mesh("return_ramp_skin.glb", "HardwareSkin"), slopes)
@@ -590,7 +590,7 @@ static func _net_deck(parent: Node3D, map) -> void:
 	var tile := _mesh("net_tile.glb", "Weave")
 	if tile == null:
 		return
-	var isles: Dictionary = map._islands()
+	var isles: Dictionary = map.islands()
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	for id in isles:
@@ -653,7 +653,7 @@ static func _net_deck(parent: Node3D, map) -> void:
 
 
 static func _anchors(parent: Node3D, state: Node, stage_root: Node3D, map, ground: Callable) -> void:
-	var posts: Array = map._posts()
+	var posts: Array = map.posts()
 	for post in posts:
 		var at: Vector2 = post["at"]
 		var height: float = post["height"]
@@ -718,7 +718,7 @@ const PROPS := [
 
 static func _props(parent: Node3D, map) -> void:
 	var rows := _keepouts(map)
-	var isles: Dictionary = map._islands()
+	var isles: Dictionary = map.islands()
 	var lists := {}
 	for id in isles:
 		var isle: Dictionary = isles[id]
@@ -833,7 +833,7 @@ static func _pick_prop(rng: RandomNumberGenerator) -> int:
 
 
 static func _keepouts(map) -> Array:
-	var isles: Dictionary = map._islands()
+	var isles: Dictionary = map.islands()
 	var row := func(what: String, points: Array, radius: float) -> Dictionary:
 		return {"what": what, "points": PackedVector2Array(points), "radius": radius, "ride": false}
 	var rows := []
@@ -845,14 +845,14 @@ static func _keepouts(map) -> Array:
 	for site in map.activity_sites:
 		rows.append(row.call("activity site", [site["at"]], 8.0))
 	rows.append(row.call("relic", [map.relic_spot], 7.0))
-	for pair in map._bridges():
+	for pair in map.bridges():
 		var a: Dictionary = isles[pair[0]]
 		var b: Dictionary = isles[pair[1]]
 		rows.append(row.call("bridge mouth", [a["at"], b["at"]], HighdraftMap.BRIDGE_HALF + 4.0))
-	for ramp in map._ramps():
+	for ramp in map.ramps():
 		var line: Dictionary = map.ramp_line(ramp)
 		rows.append(row.call("return ramp", [line["foot"], line["rim"]], HighdraftMap.RAMP_HALF + 4.0))
-	for post in map._posts():
+	for post in map.posts():
 		rows.append(row.call("anchor", [post["at"]], 6.0))
 	for spec in map.contraptions:
 		match spec["kind"]:

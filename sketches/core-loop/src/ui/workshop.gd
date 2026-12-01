@@ -127,7 +127,7 @@ func setup(game_ref) -> void:
 	companion_panel.setup(game)
 	companion_panel.closed.connect(func():
 		if not game.flow.in_play():
-			game.flow._persist_companion()
+			game.flow.persist_companion()
 		if counter.is_open():
 			_apply_hold())
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array): _offer_later())

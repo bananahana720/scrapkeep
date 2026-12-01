@@ -1164,10 +1164,6 @@ static func _launch_flag(flag: String) -> bool:
 	return AppShell.has_flag(flag)
 
 
-func _screen_key(key: int) -> bool:
-	return screen_key(key)
-
-
 func screen_key(key: int) -> bool:
 	if launch_take != null and launch_take.busy():
 		return true

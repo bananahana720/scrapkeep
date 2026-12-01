@@ -110,7 +110,7 @@ func _run_checks() -> void:
 	run.companion = Companion.with_piece(run.companion, "primer_mesh")
 	_check("found piece", run.carried_core == 1 and run.core_seat == "escape_vent", "carried %d, seat %s" % [run.carried_core, run.core_seat])
 	# The profile keeps the whole companion, never the ride.
-	_game.flow._persist_companion()
+	_game.flow.persist_companion()
 	var kept: Dictionary = _game.ctx.profile.companion() if _game.ctx.profile != null else {}
 	_check("profile whole", (kept.get("sockets", []) as Array) == ["primer_coil", "escape_vent"],
 		"profile sockets %s" % [kept.get("sockets")])

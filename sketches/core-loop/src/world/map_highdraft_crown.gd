@@ -85,15 +85,3 @@ func bridges() -> Array:
 
 func posts() -> Array:
 	return CROWN_POSTS
-
-
-func _islands() -> Dictionary:
-	return islands()
-
-
-func _bridges() -> Array:
-	return bridges()
-
-
-func _posts() -> Array:
-	return posts()

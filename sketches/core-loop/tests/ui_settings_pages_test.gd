@@ -80,7 +80,7 @@ func _run() -> void:
 	_t.eq("S3-1 the game starts on the title", _game.flow.state_name(), "title")
 	var button: Button = screens.button_for("settings")
 	_t.check("S3-1 the title has a Settings button on S", button != null and button.key == "key_s", "button %s" % [button])
-	_game._screen_key(KEY_S)
+	_game.screen_key(KEY_S)
 	_t.check("S3-1 S opens the page", screens.settings_open() and not screens.help_open(), "open %s" % screens.settings_open())
 	_t.check("S3-1 opening it neither pauses nor captures the mouse", not paused and not _game.pause_toggled() and not _game.mouse_captured(), "paused %s" % paused)
 	await _settle(0.5)

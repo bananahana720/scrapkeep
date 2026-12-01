@@ -2,7 +2,6 @@ extends RefCounted
 
 
 const Bindings := preload("res://src/core/bindings.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 
@@ -725,12 +724,7 @@ func ultimate() -> Dictionary:
 
 
 func slot_key(name: String) -> String:
-	var label: String = movement_key if name == MOVEMENT else KEYS[name]
-	for verb in Bindings.VERBS:
-		if Bindings.label(verb) == label:
-			var glyph := Glyphs.of(verb)
-			return label if glyph == Bindings.glyph(verb) else glyph
-	return label
+	return movement_key if name == MOVEMENT else KEYS[name]
 
 
 func slots() -> Array:

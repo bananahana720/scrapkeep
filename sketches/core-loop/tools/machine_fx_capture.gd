@@ -58,7 +58,7 @@ func _run() -> void:
 	camera.current = true
 	camera.far = 1800.0
 	ball = game.player.ball_position()
-	game.player._visual_root.visible = false
+	game.player.visual_root().visible = false
 	Density.live().force(0.0)
 
 	var crew: Array = []

@@ -82,7 +82,6 @@ func _build_tool() -> void:
 
 static func _parts() -> Dictionary:
 	return EnemyModelKit.named_parts("res://assets/models/world_one/enemy_ramp_flipper.glb", "ramp_flipper", {
-		"variants": false,
 		"body": "RampBody",
 		"extras": {"plate": "RampPlate"},
 		"default_flash": -1,

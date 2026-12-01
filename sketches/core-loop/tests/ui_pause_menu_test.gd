@@ -85,9 +85,9 @@ func _process(delta: float) -> bool:
 			var rows := HelpPage.key_rows().size()
 			_report("help by click", opened and _game.flow.state_name() == "title" and words <= HELP_BUDGET and rows >= 8,
 				"the Help click opened it %s, %d key rows, %d words (budget %d)" % [opened, rows, words, HELP_BUDGET])
-			var handled: bool = _game._screen_key(KEY_H)
+			var handled: bool = _game.screen_key(KEY_H)
 			var by_h: bool = handled and not _game.screens.help_open()
-			_game._screen_key(KEY_H)
+			_game.screen_key(KEY_H)
 			var reopened: bool = _game.screens.help_open()
 			Push.key(root, KEY_ESCAPE)
 			var by_esc: bool = not _game.screens.help_open() and _game.flow.state_name() == "title"

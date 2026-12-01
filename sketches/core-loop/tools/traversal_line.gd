@@ -279,7 +279,7 @@ class Sampler:
 
 	func _record_tick(player, ball: Vector3, grounded: bool) -> void:
 		var contacts: Array = []
-		for body in player._rigid.get_colliding_bodies():
+		for body in player.body().get_colliding_bodies():
 			contacts.append(_contact_path(body))
 		contacts.sort()
 		var velocity: Vector3 = player.state.velocity
@@ -689,7 +689,7 @@ class AnchorContacts:
 			closest_surface = near["surface"]
 		if float(near["corner"]["dist"]) < float(closest_corner["dist"]):
 			closest_corner = near["corner"]
-		var rigid = game.player._rigid
+		var rigid = game.player.body()
 		var v: Vector3 = rigid.linear_velocity
 		var touch := {}
 		for body in rigid.get_colliding_bodies():

@@ -65,7 +65,7 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	var stage := 0
 	if area == "camp":
-		game._screen_key(KEY_K)
+		game.screen_key(KEY_K)
 		await _frames(30)
 	else:
 		game.flow.press_start()

@@ -1279,7 +1279,7 @@ func _customize() -> void:
 	profile.unlock_cosmetic("trail_plum_curl")
 	profile.unlock_cosmetic("companion_paint_forge")
 	profile.unlock_cosmetic("decal_fern")
-	game._screen_key(KEY_K)
+	game.screen_key(KEY_K)
 	await _frames(3)
 	var page = game.screens.camp_page().get_node("CustomizePage")
 	Push.key(root, KEY_C)

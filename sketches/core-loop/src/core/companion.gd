@@ -151,10 +151,6 @@ static func row_of(id: String) -> Dictionary:
 	return {}
 
 
-static func _row(id: String) -> Dictionary:
-	return row_of(id)
-
-
 static func family_of(id: String) -> String:
 	return String(row_of(id).get("family", ""))
 
@@ -310,7 +306,7 @@ func has_family(family: String) -> bool:
 
 
 func acquire(id: String) -> bool:
-	if _row(id).is_empty() or owned.has(id):
+	if row_of(id).is_empty() or owned.has(id):
 		return false
 	owned.append(id)
 	return true
@@ -320,7 +316,7 @@ func assemble(ids: Array) -> String:
 	if ids.is_empty() or ids.size() > SOCKETS:
 		return "needs 1 to %d pieces" % SOCKETS
 	for id in ids:
-		if typeof(id) != TYPE_STRING or _row(id).is_empty():
+		if typeof(id) != TYPE_STRING or row_of(id).is_empty():
 			return "unknown piece"
 		if not owned.has(id):
 			return "piece not owned: %s" % id
@@ -463,7 +459,7 @@ static func sanitize(d: Dictionary) -> Array:
 			return [{}, "companion %s is not a list" % key]
 		var kept := []
 		for id in out[key]:
-			if id is String and not _row(id).is_empty() and not kept.has(id):
+			if id is String and not row_of(id).is_empty() and not kept.has(id):
 				kept.append(id)
 			else:
 				dropped.append(str(id))
@@ -489,7 +485,7 @@ func from_dict(d: Dictionary) -> bool:
 		if typeof(src) != TYPE_ARRAY:
 			return false
 		for id in src:
-			if typeof(id) != TYPE_STRING or _row(id).is_empty() or pair[1].has(id):
+			if typeof(id) != TYPE_STRING or row_of(id).is_empty() or pair[1].has(id):
 				return false
 			pair[1].append(id)
 	for id in s:

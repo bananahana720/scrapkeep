@@ -52,7 +52,7 @@ func _settle(seconds: float) -> void:
 
 func _key(code: Key) -> void:
 	Push.key(root, code)
-	_game._screen_key(code)
+	_game.screen_key(code)
 
 
 # Beat the boss of the world `stage` sits in, then end the run as the flow would.
@@ -105,7 +105,7 @@ func _run() -> void:
 	_t.check("the comic row is back", screens._comic_row.visible, "hidden")
 	_t.eq("run_ended fired once", _ended, 1)
 	Push.pad(root, JOY_BUTTON_A)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await process_frame
 	_t.eq("pad A just after closing, Space still held, does not restart", flow.state_name(), "summary")
 	_hold(KEY_SPACE, false)

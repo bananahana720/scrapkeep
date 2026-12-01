@@ -87,7 +87,7 @@ func _take_run() -> void:
 	_game.hud.launch_card.visible = false
 	_game.flow.press_start()
 	await _frames(2)
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	take.set_process(false)
 	while take.phase in [LaunchTake.WIND, LaunchTake.COVER]:
 		take.advance(STEP)
@@ -197,7 +197,7 @@ func _run() -> void:
 	_game.player.set_velocity_now(Vector3.ZERO)
 	# Control is the flow's play state with the ball unfrozen; nothing in the opening gates it, so it
 	# is read on the release frame itself: 0 on the base and after the change.
-	var control_at := 0 if flow.in_play() and _game.player.get("_frozen") != true else -1
+	var control_at := 0 if flow.in_play() and not _game.player.is_frozen() else -1
 	var start_frame := Engine.get_physics_frames()
 	var together := 0
 	var overlap := 0
@@ -206,7 +206,7 @@ func _run() -> void:
 	for i in 400:
 		await process_frame
 		flourish.advance(0.05)
-		if control_at < 0 and flow.in_play() and _game.player.get("_frozen") != true:
+		if control_at < 0 and flow.in_play() and not _game.player.is_frozen():
 			control_at = Engine.get_physics_frames() - start_frame
 		var stamps: Array = []
 		for node in flourish.live_nodes():

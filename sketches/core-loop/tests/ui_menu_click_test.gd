@@ -82,7 +82,7 @@ func _process(delta: float) -> bool:
 				_wait = 0
 		"keys":
 			if _wait == 60:
-				var handled: bool = _game._screen_key(KEY_C)
+				var handled: bool = _game.screen_key(KEY_C)
 				_report("keys kept", handled and _game.flow.state_name() == "class_select",
 					"C on the death screen opens %s" % _game.flow.state_name())
 				print("ui_menu_click_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

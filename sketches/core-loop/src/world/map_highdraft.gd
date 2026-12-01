@@ -42,23 +42,23 @@ var relic_spot := Vector2(9.0, 122.0)
 func _init() -> void:
 	title = "Highdraft"
 	scatter["per_preset"] = {"small": 4, "medium": 5, "large": 6}
-	spawn = _islands()["spawn"]["at"]
+	spawn = islands()["spawn"]["at"]
 	heading = Vector3(0.0, 0.0, -1.0)
-	beacon = _islands()["beacon"]["at"]
-	beacon_floor = _islands()["beacon"]["top"]
-	vault = _islands()["vault"]["at"]
+	beacon = islands()["beacon"]["at"]
+	beacon_floor = islands()["beacon"]["top"]
+	vault = islands()["vault"]["at"]
 	gate_slots = [
 		{"at": Vector2(-10.0, -74.0), "facing": Vector3(0.0, 0.0, -1.0)},
 		{"at": Vector2(0.0, -74.0), "facing": Vector3(0.0, 0.0, -1.0)},
 		{"at": Vector2(10.0, -74.0), "facing": Vector3(0.0, 0.0, -1.0)},
 	]
-	var isles := _islands()
+	var isles := islands()
 	var mid: Dictionary = isles["mid"]
 	var vault_isle: Dictionary = isles["vault"]
 	var spawn_isle: Dictionary = isles["spawn"]
 	var west: Dictionary = isles["west"]
 	var beacon_isle: Dictionary = isles["beacon"]
-	for post in _posts():
+	for post in posts():
 		hard_points.append({"at": post["at"]})
 	contraptions = [
 		{"kind": "thermal", "id": "thermal_a", "at": THERMAL_A, "radius": 5.0, "height": 40.0},
@@ -98,24 +98,8 @@ func ramps() -> Array:
 	return RAMPS
 
 
-func _islands() -> Dictionary:
-	return islands()
-
-
-func _bridges() -> Array:
-	return bridges()
-
-
-func _posts() -> Array:
-	return posts()
-
-
-func _ramps() -> Array:
-	return ramps()
-
-
 func ramp_line(ramp: Dictionary) -> Dictionary:
-	var isles := _islands()
+	var isles := islands()
 	var isle: Dictionary = isles[ramp["island"]]
 	var centre: Vector2 = isle["at"]
 	var axis: Vector2 = ((isles[ramp["toward"]]["at"] as Vector2) - centre).normalized()
@@ -127,7 +111,7 @@ func ramp_line(ramp: Dictionary) -> Dictionary:
 
 
 func build_props(parent: Node3D, ground: Callable) -> void:
-	for post in _posts():
+	for post in posts():
 		var at: Vector2 = post["at"]
 		grapple_post(parent, ground.call(at.x, at.y, -0.5), post["height"])
 
@@ -140,7 +124,7 @@ func sample(x: float, z: float) -> Array:
 	var p := Vector2(x, z)
 	var h := NET_H
 	var tint := Palette.CHARCOAL
-	var isles := _islands()
+	var isles := islands()
 	for id in isles:
 		var isle: Dictionary = isles[id]
 		var top: float = isle["top"]
@@ -149,7 +133,7 @@ func sample(x: float, z: float) -> Array:
 		if ih > h:
 			h = ih
 			tint = Palette.SAND
-	for pair in _bridges():
+	for pair in bridges():
 		var a: Dictionary = isles[pair[0]]
 		var b: Dictionary = isles[pair[1]]
 		var dir: Vector2 = ((b["at"] as Vector2) - (a["at"] as Vector2)).normalized()
@@ -162,7 +146,7 @@ func sample(x: float, z: float) -> Array:
 		if bh > h:
 			h = bh
 			tint = Palette.RUST
-	for ramp in _ramps():
+	for ramp in ramps():
 		var line := ramp_line(ramp)
 		var foot: Vector2 = line["foot"]
 		var rim: Vector2 = line["rim"]

@@ -216,6 +216,10 @@ func beat_length() -> float:
 	return _beat_len
 
 
+func current_beat() -> int:
+	return _beat
+
+
 func is_peak_beat(beat: int) -> bool:
 	return not _peaked and beat >= ceili(_beats / 2.0)
 
@@ -904,7 +908,7 @@ func _lightning_peak(at: Vector3) -> void:
 
 
 func _lightning_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
-	ctx.player._tag_faces(at)
+	ctx.player.tag_faces(at)
 	ctx.player.state.air_actions = 1
 	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
 

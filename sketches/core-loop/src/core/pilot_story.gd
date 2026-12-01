@@ -3,7 +3,7 @@ class_name PilotStory
 
 
 const LoreRows := preload("res://src/core/lore_rows.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
 const CAST_ORDER: Array[String] = [

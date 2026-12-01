@@ -266,8 +266,8 @@ static func dress_consumable_drop(drop: Node3D) -> bool:
 	if socket == null:
 		model.position = Vector3.UP * 0.45
 	host.add_child(model)
-	if drop.get("_cartridge_node") != null or drop.has_method("step"):
-		drop.set("_cartridge_node", model)
+	if drop.has_method("bind_cartridge"):
+		drop.bind_cartridge(model)
 	drop.set_meta("w50_dressed", true)
 	return true
 
@@ -361,7 +361,7 @@ func _process(delta: float) -> void:
 
 func _sync_actives(combat) -> void:
 	var actives = combat.get("actives")
-	var kinds = actives.get("_kinds") if actives != null else null
+	var kinds = actives.kinds() if actives is Object and actives.has_method("kinds") else (actives.get("kinds") if actives is Dictionary else null)
 	if not (kinds is Dictionary):
 		_release_from("magnet_buoy", 0)
 		_release_from("slag_shell", 0)
@@ -398,11 +398,12 @@ func _sync_actives(combat) -> void:
 
 func _sync_relic_swaps(combat) -> void:
 	var swaps = combat.get("relic_swaps")
-	if swaps == null:
+	var vfx: Dictionary = swaps.active_vfx_snapshot() if swaps is Object and swaps.has_method("active_vfx_snapshot") else (swaps if swaps is Dictionary else {})
+	if vfx.is_empty():
 		for k in ["drill_auger", "halo_orb", "voltaic_halo", "snare_beacon", "relic_mortar"]:
 			_release_from(k, 0)
 		return
-	var augers: Array = swaps.get("_augers") if swaps.get("_augers") is Array else []
+	var augers: Array = vfx.get("augers", [])
 	var n_aug := 0
 	for a in augers:
 		if not (a is Dictionary):
@@ -415,7 +416,7 @@ func _sync_relic_swaps(combat) -> void:
 			n_aug += 1
 	_release_from("drill_auger", n_aug)
 
-	var orbit = swaps.get("_orbit_halo")
+	var orbit = vfx.get("orbit_halo")
 	var n_orb := 0
 	if orbit is Dictionary and float(orbit.get("left", 0.0)) > 0.0 and ctx.player != null:
 		var center: Vector3 = ctx.player.shown_position() + Vector3(0.0, 0.65, 0.0)
@@ -431,7 +432,7 @@ func _sync_relic_swaps(combat) -> void:
 				n_orb += 1
 	_release_from("halo_orb", n_orb)
 
-	var halos: Array = swaps.get("_halos") if swaps.get("_halos") is Array else []
+	var halos: Array = vfx.get("halos", [])
 	var n_hal := 0
 	for h in halos:
 		if not (h is Dictionary):
@@ -447,7 +448,7 @@ func _sync_relic_swaps(combat) -> void:
 			n_hal += 1
 	_release_from("voltaic_halo", n_hal)
 
-	var snares: Array = swaps.get("_snares") if swaps.get("_snares") is Array else []
+	var snares: Array = vfx.get("snares", [])
 	var n_snr := 0
 	for s in snares:
 		if not (s is Dictionary):
@@ -461,7 +462,7 @@ func _sync_relic_swaps(combat) -> void:
 			n_snr += 1
 	_release_from("snare_beacon", n_snr)
 
-	var rmortars: Array = swaps.get("_mortars") if swaps.get("_mortars") is Array else []
+	var rmortars: Array = vfx.get("mortars", [])
 	var n_rm := 0
 	for m in rmortars:
 		if not (m is Dictionary):

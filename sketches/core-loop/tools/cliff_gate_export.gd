@@ -57,7 +57,7 @@ func _run() -> void:
 	var terrain = game.ctx.terrain
 	var ball: Vector3 = terrain.drop_point(-53.85, -39.07, 3.0)
 	game.player.reset_to(ball)
-	game.player._visual_root.global_position = ball
+	game.player.visual_root().global_position = ball
 	game.world.bay.visible = false
 	for i in 3:
 		await process_frame

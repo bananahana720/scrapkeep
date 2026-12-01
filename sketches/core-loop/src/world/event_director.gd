@@ -692,6 +692,10 @@ func park_states() -> Array[Dictionary]:
 	return _park_states
 
 
+func park_fact(state: Dictionary, kind: String) -> Dictionary:
+	return _park_fact(state, kind)
+
+
 func park_clear_for_cue(state: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
 	return not state.holding and stage_time >= _park_quiet_until and _park_capacity(state) and _park_route_safe(state) and _park_clear(state, ball, velocity, state.context)
 

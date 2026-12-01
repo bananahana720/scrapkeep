@@ -488,10 +488,6 @@ func refit() -> void:
 	_paint_effects()
 
 
-func _refit() -> void:
-	refit()
-
-
 func _paint_effects() -> void:
 	var color := class_color()
 	_wings_material.albedo_color = Color(color, 0.75)
@@ -1495,10 +1491,6 @@ func tag_faces(at: Vector3) -> int:
 			continue
 		face_tags.append({"point": hit["position"] + (hit["normal"] as Vector3) * 0.1, "left": FACE_TAG_SECONDS})
 	return face_tags.size()
-
-
-func _tag_faces(at: Vector3) -> int:
-	return tag_faces(at)
 
 
 func _tick_face_tags(delta: float) -> void:

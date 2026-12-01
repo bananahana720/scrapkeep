@@ -94,7 +94,6 @@ static func _finish(slot: String) -> StandardMaterial3D:
 
 static func _parts() -> Array:
 	return EnemyModelKit.parts("res://assets/models/world_two/enemy_drill_crew.glb", "drill_crew", {
-		"variants": false,
 		"finish": _finish,
 		"cache_tag": "drill_crew",
 	})

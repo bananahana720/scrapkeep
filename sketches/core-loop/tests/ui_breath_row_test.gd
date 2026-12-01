@@ -73,7 +73,7 @@ func _process(delta: float) -> bool:
 			_game.screens.toggle_settings()
 			var button: Button = _game.screens.button_for("breath")
 			var before: String = button.text if button != null else ""
-			_game._screen_key(KEY_B)
+			_game.screen_key(KEY_B)
 			var after: String = button.text if button != null else ""
 			_report("settings B", on_title and before == "Breath hard" and after == "Breath gentle" and _game.tuning.option(Tuning.BREATH_KEY) == "gentle",
 				"the title has no Breath button; with music ace the settings page shows %s; B made it %s" % [before, after])
