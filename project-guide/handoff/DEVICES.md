@@ -1,54 +1,36 @@
-# Andrew's PC, the Mac Studio and the cloud box
+# Machines, environments and save isolation
 
-## The PC
+Operational rules for the Mac Studio (Gate), Andrew's Linux PC (`ahana`), and overflow cloud containers. Never compare Mac timings, frame readings, or simulation hashes directly against Linux ones; cross-platform pins live side by side via `sketches/core-loop/tests/support/platform_pin.gd` (`pick(linux, mac)`).
 
-- **Machine:** "ahana", Omarchy (Arch Linux), RTX 4080 as GPU device 0 and an RTX 3060 as device 1. Checkout: `/home/andrew/Projects/scrapkeep`.
-- **How work reaches it.** Since 15 Nov the Gate is a local session on this PC and runs the work directly (ruling ds). Until 14 Nov the board thread drove it through a Remote Control session, which could end silently. A PC session waits on a background job for at most about 45 minutes, then takes a short turn, so the app's idle sweep does not stop it (ruling dn). Godot runs there only with the scratch folder, and Andrew's saves and settings (`~/.local/share/godot/app_userdata/core-loop`) need his go-ahead.
-- **The 4080 is device 0 for perf.** Pin all frame-time and timing work to it, through headless gamescope. Readings count only on an idle card: a capture is void if Andrew plays or another process touches the card during it. Run the stems sync first. Power caps: 4080 280 W, 3060 140 W (#446).
-- **Wallpaper.** The live wallpaper pauses only for a process named exactly `godot`, so launch captures through a `godot` link and count `mpvpaper` as foreign (#446).
-- **The 3060 renders music** (ACE-Step renders and stem splits) and stills. Music renders pause while a 4080 perf reading runs.
-- **Reboot rule.** An NVIDIA driver auto-update locks the GPU ("Driver/library version mismatch") until a reboot. Ask Andrew to reboot after any update, and don't pin the driver.
-- **One script, not compound shells.** Pipes, `&&` and `cd` chains trigger allow-once prompts. Use one checked-in script with subcommands (`scripts/music/mx` for music), called as one plain command.
-- **Free hardware for checks** (Andrew, 19 Nov 2026: "you can have that be hardware that you can freely use"). The Gate's reading: that covers tests, fast lanes, gate shards, builds, renders and GPU readings. It does not cover an install, his saves or a force-push, which still need his go-ahead. A number measured here is a Linux reading and is never compared with a Mac one.
-- **Reaching it from the Mac.** `ssh ahana` (user `andrew`), or in T3 Code the linked environment "ahana" (id `fcd97420-c5b1-4aef-9387-f14a11dec0b4`, project `c39bac86-53f3-4216-8191-abceeb456ad9`). Only Gemini 4 Neon is signed in there (21 Nov 2026), so a worker sent to this PC is a Neon one. The `main` checkout lags: fetch, then work detached or in a worktree at the commit you need, and never discard local work you find. mise shims (npm, gh) need a login shell: `ssh ahana 'bash -lc "..."'`.
-- **Godot here** is `/usr/bin/godot` (4.7.2, the Arch build) and `GODOT_BIN` is unset, so export it. Set `XDG_DATA_HOME="$PWD/artifacts/local/test-home"` before every Godot or npm command. `/usr/bin/gamescope` is present; `xvfb-run` and Xvfb are not (seen 19 Nov), so the verify-game still driver cannot run here until `xorg-server-xvfb` is installed, which needs his go-ahead.
-- **Allow-list.** The PC allows test and check scripts, read-only git, and pushes to `cand/*` and `scratch/*`. A push to main follows the standing merge authority in [DECISIONS.md](DECISIONS.md); a force-push or an install needs Andrew's go-ahead first.
+## 1. The Mac Studio (Coordinator & Gate — `ruling eb`)
 
-## The Mac Studio
+- **Hardware & checkout:** Apple M5 Max (18 cores, 36 GB unified memory, macOS), dedicated to agent/Gate execution (`~/projects/scrapkeep` plus isolated worktrees; run `npm run worktree:deps` in fresh worktrees).
+- **Required shell env (export `GODOT_BIN` *before* changing `HOME`):**
+  ```bash
+  export PATH="/opt/homebrew/opt/openjdk/bin:/opt/homebrew/bin:$PATH"
+  export GODOT_BIN="/Users/hanabanana/Applications/Godot_4.7.2.app/Contents/MacOS/Godot"
+  export HOME="$PWD/artifacts/local/godot-home"
+  export XDG_DATA_HOME="$PWD/artifacts/local/xdg-data"
+  ```
+  *Why:* Non-interactive shells omit `/opt/homebrew/bin`, and macOS Godot ignores `XDG_DATA_HOME`, resolving `user://` under `$HOME/Library/Application Support/Godot/app_userdata/core-loop`. Automated runners (`sketch-fast.mjs`, `sketch-smoke.mjs`, `gate/pc.mjs`, `tests/trees/child_runs.gd`) isolate `HOME` via `scripts/godot-home.mjs`; manual Godot commands must set `HOME` to `artifacts/local/` explicitly.
+- **Imports & TLA+ formal checks:** Stamp fresh worktrees with `node scripts/import-stamp.mjs import` (`L71`). `scripts/gate/model-receipts.mjs` requires OpenJDK on `PATH` and an absolute `TLA2TOOLS=/path/to/tla2tools-1.7.4.jar` (or `--jar`), since scratch `HOME` hides `~`-relative jars.
+- **Off-screen rendering & macOS quirks:** Run drawn probes/stills only through `node scripts/gate/display-run.mjs --offscreen <qualified-script> -- <args>` so no window steals focus ([picture-proof.md](../../.agents/skills/scrapkeep-verify/references/picture-proof.md), [W1-144.md](../../docs/promises/W1-144.md)). Headless macOS exits print benign RID/resource leak lines skipped on Darwin by the test runner (`BACKLOG MG-01`). Packed macOS builds (`npm run sketch:export-mac`) require Andrew's go-ahead (`OI-05`).
 
-- **Machine:** M5 Max (18 cores), 36 GB unified memory, 512 GB disk, macOS. Andrew's main development machine from 16 Nov 2026, quiet and for the agents' use alone, so checks run wide. Checkout: `~/projects/scrapkeep`.
-- **The Mac is the Gate machine** (ruling eb, 16 Nov, [DECISIONS.md](DECISIONS.md)). The local session here stacks, runs the wave gate, the release gate, the band reads and the frame-time and press-latency captures, and its readings count. Each Mac reading needs a Mac base: do not compare a Mac number with a PC receipt.
-- **Shell.** A non-interactive shell has no Homebrew on its path: start commands with `export PATH=/opt/homebrew/bin:$PATH GODOT_BIN="$HOME/Applications/Godot_4.7.2.app/Contents/MacOS/Godot"`.
-- **Saves.** Godot on macOS ignores `XDG_DATA_HOME` and keeps `user://` under `$HOME/Library/Application Support/godot/app_userdata/core-loop`. The runners (`sketch-fast.mjs`, `sketch-smoke.mjs`, `gate/pc.mjs`, through `scripts/godot-home.mjs`) and the tests that launch a child game (`tests/trees/child_runs.gd` `home_env`) move `HOME` with the data folder (PRs 1099 and 1103). A hand launch still needs `HOME` set to a scratch folder under `artifacts/local/`. Ten bot tests still launch children that share the test's folder (BACKLOG MG-02).
-- **Model checks.** `scripts/gate/model-receipts.mjs` needs Java on the path (`export PATH=/opt/homebrew/opt/openjdk/bin:/opt/homebrew/bin:$PATH`) and the pinned TLC jar (`tla2tools-1.7.4.jar`). Set `TLA2TOOLS` or pass `--jar` with its full path, because a run with `HOME` moved to a scratch folder cannot discover a home-relative jar.
-- **Plugins and agents.** Under [ruling ep](DECISIONS.md), the legacy agent plugin is retired in favor of repo-native `.agents/` skills/rules/hooks and `pstack`. Project agent definitions live in `.agents/agents` and `.claude/agents` and load in a session started after the clone. GitHub sign-in is through `gh`.
-- **Shutdown lines.** The headless engine on macOS prints "RID allocations ... leaked at exit" and "resources still in use at exit" on tests that end clean on Linux. The runner and the gate skip those two lines on macOS only, so a real exit leak is not caught here (BACKLOG MG-01).
-- **Pins.** The Mac repeats its own runs exactly, but each seed plays a different fight than on Linux, so hashes and posture medians differ. A pin that differs holds both values through `tests/support/platform_pin.gd` (`pick(linux, mac)`); never replace a Linux value with a Mac one. The cause is not established: the test comments name the platform's `sinf` and `cosf` rounding, which does differ, but a run with that patched still gave the Mac's hashes (BACKLOG MG-03).
-- **Timings (17 Nov).** `npm run sketch:fast` takes 6 to 8 minutes. The full suite takes about 30 minutes at `SMOKE_JOBS=12 SMOKE_SOLO_JOBS=8`; at that width a few tests fail under load and pass alone (BACKLOG MG-04 names them). The wave gate's time is in [STATE.md](STATE.md).
-- **Frame time.** On the Mac, run the card’s qualified probe through `node scripts/gate/display-run.mjs --offscreen <qualified-script> -- <probe-arguments>`. The launcher watches the window list and focus while Godot renders off-screen. [The qualification procedure](../../.agents/skills/scrapkeep-verify/references/picture-proof.md) names the required receipt. [W1-144](../../docs/promises/W1-144.md) owns this procedure and the probe for both handovers. A drawn reading requires that probe’s registered version and its kept watcher receipt. Grade the warm second pass of the debug run. Record the Mac base, renderer, cache state and watcher result. Schedule the measurement outside a gate, nightly, red-team, band or export run. A reading that launches the game on Linux waits for running `sketch:smoke` and `sketch:fast` runs and keeps new ones from starting Godot until the game exits (see [scripts/frametime-check.mjs](../../scripts/frametime-check.mjs)). For a saved engine or MangoHud CSV, `node scripts/frametime-check.mjs --log=<csv>` reads the file without launching a game. On the Linux PC, the MangoHud capture uses `--capture=mangohud`.
-- **Packed Mac build.** A packed Mac build waits for Andrew’s go-ahead (BACKLOG MG-05). Once approved, `npm run sketch:export-mac` exports the macOS preset to `artifacts/local/core-loop-export-mac/<run>/Scrapkeep.app`, boots it headless for 300 frames and records the build in `BUILD.txt`. [The export script](../../scripts/sketch-export-mac.mjs) describes the isolated data and checks. Use `-- --self-play` if the pack needs the self-play tools. A drawn frame-time measurement of that build needs its own qualified off-screen route.
-- **Packed music.** The Oggs are gitignored. The copy on the PC (`~/scratch/repage/music_ace`, packed as `~/scratch/archive/music_ace-repaged-2026-11-16.tar`) already has the short 20 ms Ogg pages that `sketches/core-loop/tools/ace/repage.py` writes, but it does not hash as `STEMS.sha256` lists, so `stems-sync` refuses it and an export with it reports stale stems. Tests do not need the Oggs. An export does: run `repage.py apply`, rewrite the list with `scripts/music/mx stem-hashes`, and land the list in its own pull request first. To move the tar to the Mac, join the Mac to the same Tailscale network and send it from the PC with `tailscale file cp <tar> <mac name>:`.
+## 2. The Linux PC (`ahana` — GPU & Linux build hardware)
 
-### Set up the Mac
+- **Hardware & access:** Arch Linux (Omarchy), **RTX 4080** (`device 0`, 280 W) + **RTX 3060** (`device 1`, 140 W), checkout `/home/andrew/Projects/scrapkeep`, reachable from Mac via `ssh ahana 'bash -lc "..."'` (mise shims require login shell; fetch and work detached or in a worktree without disturbing local edits).
+- **Standing scope (Andrew, 19 Nov 2026):** Free hardware for tests, `sketch:fast`, gate shards, builds, renders, and GPU readings. **Still requires go-ahead:** installing system packages (e.g., `xorg-server-xvfb`), installing builds onto Andrew's desktop, force-pushing, or touching `~/.local/share/godot/app_userdata/core-loop`.
+- **Godot & save isolation on Linux:**
+  ```bash
+  export GODOT_BIN="/usr/bin/godot"
+  export XDG_DATA_HOME="$PWD/artifacts/local/test-home"
+  ```
+- **GPU & capture rules:**
+  - **RTX 4080 (`device 0`) owns all frame-time grading** via headless `gamescope` (`--capture=mangohud` or engine CSV via `scripts/frametime-check.mjs`). Readings count only on an idle 4080 (void if Andrew is playing, `mpvpaper` is unpaused — launch via a binary named `godot` — or music/render jobs touch the card).
+  - **RTX 3060 (`device 1`)** runs stem splits, music renders (`scripts/music/mx`), and Cycles stills (`tools/blender/cycles_device.py`; single-4080 adaptive beats dual-GPU unless adaptive sampling is off via `SCRAPKEEP_CYCLES=all`).
+  - After an Arch NVIDIA driver update (`Driver/library version mismatch`), ask Andrew for a reboot; never hold/pin pacman packages. Keep interactive PC waits `<= 45 min` per turn (`ruling dn`).
+- **Gitignored ACE Oggs:** Tests use procedural synth without Oggs; Linux release exports require synced 20 ms-repaged stems matching `STEMS.sha256` (`repage.py apply` + `scripts/music/mx stem-hashes`).
 
-1. Install the tools: `xcode-select --install`, then with Homebrew `brew install git gh node ffmpeg python`. Node must match `package.json#engines` (20.19 or 22.12 and later).
-2. Install Godot 4.7.2: download `Godot_v4.7.2-stable_macos.universal.zip` from the Godot releases on GitHub, unzip it, rename the `Godot.app` it holds to `Godot_4.7.2.app`, move that into `~/Applications`, and run it once from Finder so macOS clears its quarantine. Add `export GODOT_BIN="$HOME/Applications/Godot_4.7.2.app/Contents/MacOS/Godot"` to `~/.zshrc`.
-3. Sign in and clone: `gh auth login`, then `git clone https://github.com/bananahana720/scrapkeep.git ~/projects/scrapkeep`, then `cd ~/projects/scrapkeep`. Set `git config --global user.name` and `user.email` to the same values as on the PC.
-4. Switch to `main`, install the locked packages and import the project: `git switch --detach origin/main`, `npm ci`, `mkdir -p artifacts/local/mac-home`, then `HOME="$PWD/artifacts/local/mac-home" node scripts/import-stamp.mjs import`. The import writes `.godot/`, so the first run takes several minutes.
-5. Check the setup: `npm run sketch:fast -- --base origin/main`. A clean `main` passes.
-6. For the model checks (`scripts/gate/model-receipts.mjs`, the `scrapkeep-verify-formal` skill), install Java with `brew install openjdk` and put `/opt/homebrew/opt/openjdk/bin` on `PATH`. Place the pinned TLC 1.7.4 jar (`tla2tools-1.7.4.jar`, SHA-256 verified) in a local tools directory and export `TLA2TOOLS=/path/to/tla2tools-1.7.4.jar` (or pass `--jar /path/to/tla2tools-1.7.4.jar`).
-7. There is no project memory to bring across. The rules and machine facts that once sat in Claude's private project memory were moved into [AGENTS.md](../../AGENTS.md) and this page on 21 Nov 2026 and that memory was cleared (AGENTS.md rule 6). The older PC copy, packed as `~/scratch/archive/scrapkeep-claude-memory-2026-11-16.tar.gz`, is history only.
+## 3. Overflow cloud containers
 
-### Pick up the open wave
-
-Start a Claude Code session in `~/projects/scrapkeep`. Tell it to read AGENTS.md and then the newest handoff comment on the live board ([STATE.md](STATE.md) names it). It names the open branches and what each still owes.
-
-## The cloud box
-
-Setup is in [tools/cloud/CLOUD-SETUP.md](../../tools/cloud/CLOUD-SETUP.md). The rules for a cloud thread are in [AGENTS.md](../../AGENTS.md).
-
-- **Size:** 4 vCPU, 15 GB RAM, about 30 GB disk, no GPU. Background tasks cap at 2 hours. The box is reclaimed when idle, and `artifacts/local/` goes with it.
-- **Setup hook:** `.claude/hooks/session-start.sh` installs Godot 4.7.2, Blender 5.2.2 (shim `scripts/cloud/blender`) and npm deps. It takes about 70 s fresh and about 2 s cached.
-- **Cloud can run:** sketch smoke, gate shards as overflow (the gate itself runs on the PC since 10 Nov), bot runs, the headless win-proof export, Blender recipes, and Cycles on the CPU.
-- **Cloud can't prove:** 60 fps, menu-ready time, or anything GPU. Cloud perf numbers never count, and the cloud-to-PC ratio differs by kind of work (LESSONS 55-58).
-- **Concurrency:** more than 6 Godot lanes on 4 vCPU causes mass 180 s timeouts, and band sweeps can be killed for running out of memory.
+Setup lives in [tools/cloud/CLOUD-SETUP.md](../../tools/cloud/CLOUD-SETUP.md) (`.claude/hooks/session-start.sh` installs Godot 4.7.2, Blender 5.2.2 shim `scripts/cloud/blender`, and npm deps on 4 vCPU / 15 GB RAM CPU-only boxes). Suitable for unit/smoke shards (`<= 6` concurrent Godot lanes), headless win-proof exports, and deterministic CPU Blender rebuilds. Cloud frame/perf timings never count (`L18`, `L55–L58`), and `artifacts/local/` disappears when idle containers recycle.

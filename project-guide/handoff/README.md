@@ -1,24 +1,24 @@
-# Scrapkeep handoff folder
+# Scrapkeep handoff and live coordination hub
 
-Live coordination material for the alpha. The coordinator of the claude.ai project "Scrapkeep" owns it. Every session and writer agent reads it, starting at [START-HERE.md](START-HERE.md).
+Central operational, state, decision, and open-inquiry files for Scrapkeep. Owned by the Mac Studio Coordinator/Gate session (`rulings eb, ep`). Start at [START-HERE.md](START-HERE.md); architecture governance lives in [docs/architecture/ARCHITECTURE-MAP.md](../../docs/architecture/ARCHITECTURE-MAP.md).
 
-| File | What it holds |
+| File | Purpose |
 | --- | --- |
-| [START-HERE.md](START-HERE.md) | What a new session reads first |
-| [DECISIONS.md](DECISIONS.md) | Every ruling by Andrew. Newest wins |
-| [LESSONS.md](LESSONS.md) | Ways of working that still apply |
-| [ROADMAP.md](ROADMAP.md) | The one roadmap: world 1 sitting, full alpha, after the alpha |
-| [STATE.md](STATE.md) | Wave state: the Wave facts table (the one place that names the live board), holds and carried reds |
-| [GATE.md](GATE.md) | The promotion gate recipe: shards, bands, the tally check |
-| [KNOWN-FAILING.tsv](KNOWN-FAILING.tsv) | The ledger of red tests a promotion may carry, each with a cause, an owner and a review date |
-| [PLAY-FINDINGS.tsv](PLAY-FINDINGS.tsv) | The one list of open things a player would feel, each with a grade, an owner and a review date (ruling cn). A finding never holds a promotion |
-| [WEEKLY.tsv](WEEKLY.tsv) | Tests the promotion gate leaves to the weekly sweep (ruling ca): parked worlds, old-map bot proofs and long tests that caught no planted fault, each with why and when it returns |
-| [DEEP-SWEEP.md](DEEP-SWEEP.md) | The deep-modules sweep run after every promotion |
-| [THREADS.md](THREADS.md) | The project's threads and who owns what |
-| [COMMS.md](COMMS.md) | How we write to each other: the rules for every board post, receipt, brief, report and hand-off, and what a cloud session cannot see (ruling cz) |
-| [DEVICES.md](DEVICES.md) | The PC's GPUs, its capture rules, and what the cloud box can't do |
-| [ART-MISTAKES.md](ART-MISTAKES.md) | Append-only log of art mistakes |
-| [shared/](shared/INDEX.md) | Reference files lanes rely on |
-| [sitting-kit/](sitting-kit/README.md) | The playtest sitting page and its server |
-
-The live board is the current wave's board issue; STATE.md's Wave facts table names it, and is the only page that does. `project-guide/coord/GRAPH.md` (archived in git history) was the wave 18 board.
+| [START-HERE.md](START-HERE.md) | Entry routing table: what to read and write for every task |
+| [STATE.md](STATE.md) | Canonical `Wave facts` table (`Open stage: main`), Full-Alpha baseline, open calibration tails, and carried-reds rules |
+| [DECISIONS.md](DECISIONS.md) | Authoritative register of Andrew's rulings (`a`–`eq` and standing direction; newest wins) |
+| [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md) | Centralized open product questions, promise calls (`A1`–`A13`), overturnable Gate assumptions, and human sitting checks |
+| [ROADMAP.md](ROADMAP.md) | Milestone order: World 1 sitting -> Full-Alpha sitting -> Post-Alpha expansion |
+| [THREADS.md](THREADS.md) | Coordinator, Gate, Rule 11 worker routing, and machine ownership |
+| [GATE.md](GATE.md) | Tiered gate recipe: PR fast lane, dev promotion, wave gate, release gate, and World 1 sitting done-read |
+| [DEVICES.md](DEVICES.md) | Mac Studio, Linux `ahana` (RTX 4080/3060), cloud setup, and mandatory Godot save isolation |
+| [COMMS.md](COMMS.md) | ASD-STE100 self-contained communication, receipt, brief, and review standards (`ruling cz`) |
+| [DEEP-SWEEP.md](DEEP-SWEEP.md) | Deep-modules, simple-interfaces audit method (`scripts/deep-sweep.mjs`) |
+| [LESSONS.md](LESSONS.md) | Deduplicated engineering, testing, Godot/Jolt, and workflow rules (`L1`–`L77`) |
+| [ART-MISTAKES.md](ART-MISTAKES.md) | Deduplicated 3D modeling, dressing, lighting, palette, and still-verification rules |
+| [KNOWN-FAILING.tsv](KNOWN-FAILING.tsv) | Carried failing/flaky Godot tests with owner, review date, and pinned check label (`rulings bq, dx`) |
+| [PLAY-FINDINGS.tsv](PLAY-FINDINGS.tsv) | Open red-team player-feel findings (`ruling cn`) |
+| [UI-FINDINGS.tsv](UI-FINDINGS.tsv) | UI legibility audit findings and mechanical guard links (`npm run sketch:ui-audit`) |
+| [WEEKLY.tsv](WEEKLY.tsv) | Long/low-catch Godot tests run in the 7-day weekly sweep (`ruling ca`) |
+| [shared/](shared/INDEX.md) | World 1 map/difficulty/transition/visual/effects audits, tone/sound pointers, and watch references |
+| [sitting-kit/](sitting-kit/README.md) | Local Sitting Kit web app (`npm run sitting-kit`) where Andrew records playtest verdicts |
