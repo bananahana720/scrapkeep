@@ -101,8 +101,7 @@ test("movement is normalized and does not cross walls even during a dash", () =>
   advance(b, 0.3, { x: 1, z: 1 });
   assert.ok(
     Math.abs(
-      Math.hypot(a.player.x + 1, a.player.z + 8) -
-        Math.hypot(b.player.x + 1, b.player.z + 8),
+      Math.hypot(a.player.x + 1, a.player.z + 8) - Math.hypot(b.player.x + 1, b.player.z + 8),
     ) < 0.05,
   );
   const g = new Game();
@@ -199,10 +198,7 @@ test("grown ball fits the entire maze route and all initial scrap is reachable",
   g.reset();
   for (let travel = 0; travel < PATH_LENGTH; travel += 0.1) {
     const p = pointOnPath(travel);
-    assert.ok(
-      validPosition(p.x, p.z, 1.75 * 0.98),
-      `Blocked path at ${travel}: ${p.x},${p.z}`,
-    );
+    assert.ok(validPosition(p.x, p.z, 1.75 * 0.98), `Blocked path at ${travel}: ${p.x},${p.z}`);
   }
   for (const p of g.pickups) assert.ok(validPosition(p.x, p.z, 0.45));
 });

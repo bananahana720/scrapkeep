@@ -55,17 +55,7 @@ const direction = new THREE.Vector3();
 const rollingAxis = new THREE.Vector3();
 const rollingRotation = new THREE.Quaternion();
 
-function mesh(
-  parent,
-  geometry,
-  mat,
-  x = 0,
-  y = 0,
-  z = 0,
-  sx = 1,
-  sy = sx,
-  sz = sx,
-) {
+function mesh(parent, geometry, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
   const object = new THREE.Mesh(geometry, mat);
   object.position.set(x, y, z);
   object.scale.set(sx, sy, sz);
@@ -90,22 +80,11 @@ function setRod(object, ax, ay, az, bx, by, bz, radius) {
   const length = direction.length();
   object.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
   object.scale.set(radius, length, radius);
-  object.quaternion.setFromUnitVectors(
-    up,
-    direction.multiplyScalar(1 / Math.max(length, 1e-8)),
-  );
+  object.quaternion.setFromUnitVectors(up, direction.multiplyScalar(1 / Math.max(length, 1e-8)));
 }
 function pivot(parent, x, y, z, radius = 0.35, horizontal = false) {
   const disc = mesh(parent, G.cylinder, M.sage, x, y, z, radius, 0.18, radius);
-  const rim = mesh(
-    parent,
-    G.ring,
-    M.cream,
-    x,
-    y,
-    z + (horizontal ? 0 : 0.11),
-    radius * 0.9,
-  );
+  const rim = mesh(parent, G.ring, M.cream, x, y, z + (horizontal ? 0 : 0.11), radius * 0.9);
   const cap = mesh(
     parent,
     G.cylinder,
@@ -183,17 +162,7 @@ function shears(parent, scale = 1) {
   const jaws = [-1, 1].map((side, index) => {
     const jaw = rigid(group);
     mesh(jaw, blades[index], M.steel, 0, index * 0.07, 0);
-    rod(
-      jaw,
-      M.ochre,
-      side * 0.27,
-      -0.08,
-      -0.34,
-      side * 0.47,
-      -0.08,
-      -1.25,
-      0.11,
-    );
+    rod(jaw, M.ochre, side * 0.27, -0.08, -0.34, side * 0.47, -0.08, -1.25, 0.11);
     pivot(jaw, side * 0.18, 0.13, -0.35, 0.07, true);
     consolidate(jaw);
     jaw.userData.side = side;
@@ -244,17 +213,7 @@ export function createHero() {
     mesh(ports, viewportGeometry, M.cream, 0, 0.03, side * 0.72);
     for (const x of [-0.47, 0.47]) {
       ball(ports, M.copper, x, -0.3, side * 0.72, 0.052);
-      rod(
-        ports,
-        M.steel,
-        x,
-        -0.3,
-        side * 0.72,
-        x * 1.5,
-        -0.36,
-        side * 0.36,
-        0.045,
-      );
+      rod(ports, M.steel, x, -0.3, side * 0.72, x * 1.5, -0.36, side * 0.36, 0.045);
     }
   }
   consolidate(ports);
@@ -277,17 +236,7 @@ export function createHero() {
     ball(cabin, M.eye, side * 0.15, 0.72, -0.32, 0.057, 0.066, 0.03);
     ball(cabin, M.pale, side * 0.14 - 0.012, 0.737, -0.348, 0.017);
     ball(cabin, M.fur, side * 0.3, 0.35, -0.23, 0.11, 0.13, 0.11);
-    rod(
-      cabin,
-      M.steel,
-      side * 0.3,
-      0.24,
-      -0.35,
-      side * 0.28,
-      0.41,
-      -0.37,
-      0.035,
-    );
+    rod(cabin, M.steel, side * 0.3, 0.24, -0.35, side * 0.28, 0.41, -0.37, 0.035);
   }
   ball(cabin, M.pink, 0, 0.62, -0.4, 0.061, 0.042, 0.04);
   box(cabin, M.pale, 0, 0.505, -0.375, 0.085, 0.09, 0.033);
@@ -309,40 +258,12 @@ export function createHero() {
   brace.visible = false;
   const lightning = rigid(hero);
   for (const side of [-1, 1]) {
-    rod(
-      lightning,
-      M.copper,
-      side * 0.55,
-      0.3,
-      0.2,
-      side * 0.55,
-      0.65,
-      -0.52,
-      0.07,
-    );
+    rod(lightning, M.copper, side * 0.55, 0.3, 0.2, side * 0.55, 0.65, -0.52, 0.07);
     for (let i = 0; i < 3; i++) {
-      const coil = mesh(
-        lightning,
-        G.ring,
-        M.lightning,
-        side * 0.55,
-        0.56,
-        -0.1 - i * 0.17,
-        0.12,
-      );
+      const coil = mesh(lightning, G.ring, M.lightning, side * 0.55, 0.56, -0.1 - i * 0.17, 0.12);
       coil.rotation.x = 0.4;
     }
-    rod(
-      lightning,
-      M.steel,
-      side * 0.55,
-      0.65,
-      -0.52,
-      side * 0.18,
-      0.25,
-      -0.92,
-      0.055,
-    );
+    rod(lightning, M.steel, side * 0.55, 0.65, -0.52, side * 0.18, 0.25, -0.92, 0.055);
     ball(lightning, M.lightning, side * 0.18, 0.25, -0.92, 0.095);
   }
   ball(lightning, M.lightning, 0, 0.45, 0, 0.12);
@@ -368,15 +289,8 @@ export function updateHero(group, player, dt, time) {
     rollingRotation.setFromAxisAngle(rollingAxis, (speed * dt) / player.radius);
     data.shell.quaternion.premultiply(rollingRotation);
   }
-  const compression = Math.min(
-    0.16,
-    Math.max(0, player.landingImpact || 0) * 0.012,
-  );
-  data.deformation.scale.set(
-    1 + compression * 0.5,
-    1 - compression,
-    1 + compression * 0.5,
-  );
+  const compression = Math.min(0.16, Math.max(0, player.landingImpact || 0) * 0.012);
+  data.deformation.scale.set(1 + compression * 0.5, 1 - compression, 1 + compression * 0.5);
   data.lightning.rotation.y = -player.yaw;
   data.cockpit.rotation.y = -player.yaw;
   data.ports.rotation.y = -player.yaw;
@@ -389,14 +303,7 @@ export function updateHero(group, player, dt, time) {
 function face(parent, x, y, z, scale = 1, eyeMaterial = M.glow) {
   box(parent, M.rubber, x, y, z, 0.8 * scale, 0.36 * scale, 0.22 * scale);
   for (const side of [-1, 1])
-    ball(
-      parent,
-      eyeMaterial,
-      x + side * 0.21 * scale,
-      y,
-      z - 0.12 * scale,
-      0.066 * scale,
-    );
+    ball(parent, eyeMaterial, x + side * 0.21 * scale, y, z - 0.12 * scale, 0.066 * scale);
 }
 function cart(parent) {
   box(parent, M.sage, 0, 0.51, 0, 1.7, 0.59, 1.75);
@@ -404,29 +311,9 @@ function cart(parent) {
   box(parent, M.ochre, 0, 0.46, -0.96, 1.5, 0.2, 0.22);
   for (const x of [-0.92, 0.92])
     for (const z of [-0.54, 0.58]) {
-      const tire = mesh(
-        parent,
-        G.cylinder,
-        M.rubber,
-        x,
-        0.37,
-        z,
-        0.38,
-        0.26,
-        0.38,
-      );
+      const tire = mesh(parent, G.cylinder, M.rubber, x, 0.37, z, 0.38, 0.26, 0.38);
       tire.rotation.z = Math.PI / 2;
-      const hub = mesh(
-        parent,
-        G.cylinder,
-        M.ochre,
-        x * 1.13,
-        0.37,
-        z,
-        0.18,
-        0.04,
-        0.18,
-      );
+      const hub = mesh(parent, G.cylinder, M.ochre, x * 1.13, 0.37, z, 0.18, 0.04, 0.18);
       hub.rotation.z = Math.PI / 2;
     }
   face(parent, 0, 0.92, -0.75);
@@ -443,16 +330,7 @@ function cart(parent) {
       0.7,
       0.035,
     );
-    ball(
-      parent,
-      M.leaf,
-      -0.56 + i * 0.24,
-      1.5 + (i % 2) * 0.25,
-      0.7,
-      0.14,
-      0.24,
-      0.075,
-    );
+    ball(parent, M.leaf, -0.56 + i * 0.24, 1.5 + (i % 2) * 0.25, 0.7, 0.14, 0.24, 0.075);
   }
 }
 function createSnipcart() {
@@ -479,17 +357,7 @@ function createSpreadleg() {
   box(core, M.sage, 0, -0.05, 0, 0.96, 0.8, 0.7);
   pivot(core, 0, 0.31, -0.06, 0.5);
   for (const side of [-1, 1])
-    rod(
-      core,
-      M.cream,
-      side * 0.39,
-      -0.25,
-      -0.27,
-      side * 0.43,
-      0.67,
-      -0.07,
-      0.1,
-    );
+    rod(core, M.cream, side * 0.39, -0.25, -0.27, side * 0.43, 0.67, -0.07, 0.1);
   face(core, 0, -0.07, -0.48, 0.77);
   box(core, M.cream, 0, -0.46, -0.41, 0.6, 0.27, 0.1);
   consolidate(core);
@@ -498,17 +366,7 @@ function createSpreadleg() {
     upper.position.x = side * 0.37;
     const upperParts = rigid(upper);
     box(upperParts, M.sage, 0, -0.75, 0, 0.42, 1.4, 0.38);
-    rod(
-      upperParts,
-      M.cream,
-      -side * 0.15,
-      -0.15,
-      -0.25,
-      side * 0.18,
-      -1.25,
-      -0.25,
-      0.07,
-    );
+    rod(upperParts, M.cream, -side * 0.15, -0.15, -0.25, side * 0.18, -1.25, -0.25, 0.07);
     pivot(upperParts, 0, 0, -0.12, 0.26);
     pivot(upperParts, 0, -1.5, -0.11, 0.32);
     consolidate(upperParts);
@@ -516,17 +374,7 @@ function createSpreadleg() {
     lower.position.y = -1.5;
     const lowerParts = rigid(lower);
     box(lowerParts, M.sage, 0, -0.67, 0, 0.44, 1.25, 0.43);
-    rod(
-      lowerParts,
-      M.cream,
-      side * 0.2,
-      -0.13,
-      -0.3,
-      -side * 0.17,
-      -1.18,
-      -0.3,
-      0.08,
-    );
+    rod(lowerParts, M.cream, side * 0.2, -0.13, -0.3, -side * 0.17, -1.18, -0.3, 0.08);
     pivot(lowerParts, 0, -1.3, -0.2, 0.22);
     consolidate(lowerParts);
     const foot = rigid(lower);
@@ -544,46 +392,16 @@ function createPruner() {
   const foundation = rigid(group);
   box(foundation, M.sage, 0, 0.5, 0.8, 3.5, 0.7, 3.1);
   for (const side of [-1, 1]) {
-    rod(
-      foundation,
-      M.cream,
-      side * 0.9,
-      0.6,
-      0.8,
-      side * 2.45,
-      0.3,
-      -0.3,
-      0.23,
-    );
+    rod(foundation, M.cream, side * 0.9, 0.6, 0.8, side * 2.45, 0.3, -0.3, 0.23);
     box(foundation, M.rubber, side * 2.3, 0.19, -0.3, 1.2, 0.38, 1.35);
     box(foundation, M.ochre, side * 2.3, 0.39, -0.3, 1.15, 0.2, 1.2);
   }
   pivot(foundation, 0, 1, 0.55, 1.04, true);
   face(foundation, 0, 0.79, -0.84, 1.1);
-  const spool = mesh(
-    foundation,
-    G.cylinder,
-    M.copper,
-    1.65,
-    1.2,
-    1.45,
-    0.47,
-    0.85,
-    0.47,
-  );
+  const spool = mesh(foundation, G.cylinder, M.copper, 1.65, 1.2, 1.45, 0.47, 0.85, 0.47);
   spool.rotation.z = Math.PI / 2;
   for (const x of [1.2, 2.1]) {
-    const flange = mesh(
-      foundation,
-      G.cylinder,
-      M.ochre,
-      x,
-      1.2,
-      1.45,
-      0.64,
-      0.13,
-      0.64,
-    );
+    const flange = mesh(foundation, G.cylinder, M.ochre, x, 1.2, 1.45, 0.64, 0.13, 0.64);
     flange.rotation.z = Math.PI / 2;
   }
   consolidate(foundation);
@@ -668,8 +486,7 @@ export function updateEnemy(group, enemy, time) {
       : enemy.state === "recovery"
         ? -0.35 * Math.sin(phase * Math.PI)
         : 0;
-    data.neck.position.y =
-      0.78 - (preparing ? phase * 0.08 : enemy.state === "active" ? 0.08 : 0);
+    data.neck.position.y = 0.78 - (preparing ? phase * 0.08 : enemy.state === "active" ? 0.08 : 0);
     poseShears(
       data.tool,
       dead
@@ -682,8 +499,7 @@ export function updateEnemy(group, enemy, time) {
     );
   } else if (data.kind === "spreadleg") {
     const angle = dead ? 1.15 : 0.2 + attack * 0.83;
-    data.body.position.y =
-      0.28 + 1.5 * Math.cos(angle) + 1.4 * Math.cos(angle * 0.3);
+    data.body.position.y = 0.28 + 1.5 * Math.cos(angle) + 1.4 * Math.cos(angle * 0.3);
     for (const leg of data.legs) {
       leg.upper.rotation.z = leg.side * angle;
       leg.lower.rotation.z = -leg.side * angle * 0.7;
@@ -792,17 +608,7 @@ export function createCompanion() {
   box(chassis, M.sage, 0, 0.35, 0, 0.7, 0.47, 0.67);
   for (const side of [-1, 1]) {
     box(chassis, M.rubber, side * 0.43, 0.18, 0, 0.24, 0.28, 0.8);
-    rod(
-      chassis,
-      M.cream,
-      side * 0.26,
-      0.39,
-      0.22,
-      side * 0.45,
-      0.2,
-      -0.2,
-      0.055,
-    );
+    rod(chassis, M.cream, side * 0.26, 0.39, 0.22, side * 0.45, 0.2, -0.2, 0.055);
   }
   face(chassis, 0, 0.39, -0.38, 0.52);
   rod(chassis, M.copper, 0.2, 0.55, 0.22, 0.22, 0.94, 0.24, 0.028);
@@ -821,17 +627,7 @@ export function createConductor() {
   const chassis = rigid(group);
   for (let i = 0; i < 3; i++) {
     const angle = (i * Math.PI * 2) / 3;
-    rod(
-      chassis,
-      M.steel,
-      0,
-      0.28,
-      0,
-      Math.sin(angle) * 0.6,
-      0.08,
-      Math.cos(angle) * 0.6,
-      0.09,
-    );
+    rod(chassis, M.steel, 0, 0.28, 0, Math.sin(angle) * 0.6, 0.08, Math.cos(angle) * 0.6, 0.09);
   }
   rod(chassis, M.copper, 0, 0.15, 0, 0, 1.3, 0, 0.1);
   for (const y of [0.5, 0.75, 1]) {
@@ -858,8 +654,7 @@ export function createGreenhouse() {
     }
   }
   for (const y of [3.2, 5.8, 8.1])
-    for (const z of [-5.9, 5.9])
-      rod(structure, M.cream, -10.5, y, z, 10.5, y, z, 0.12);
+    for (const z of [-5.9, 5.9]) rod(structure, M.cream, -10.5, y, z, 10.5, y, z, 0.12);
   rod(structure, M.cream, -10.5, 11.4, 0, 10.5, 11.4, 0, 0.16);
   for (const x of [-10.4, 10.4]) {
     rod(structure, M.cream, x, 8.1, -5.9, x, 8.1, 5.9, 0.12);
@@ -876,17 +671,7 @@ export function createGreenhouse() {
     for (let i = 0; i < 6; i++) {
       const x = side * 6.5 - 2.15 + i * 0.86;
       rod(structure, M.soil, x, 3.3, 6.6, x, 4.5 + (i % 2) * 0.4, 6.6, 0.05);
-      mesh(
-        structure,
-        G.ico,
-        M.leaf,
-        x,
-        4.25 + (i % 2) * 0.4,
-        6.6,
-        0.4,
-        0.65,
-        0.4,
-      );
+      mesh(structure, G.ico, M.leaf, x, 4.25 + (i % 2) * 0.4, 6.6, 0.4, 0.65, 0.4);
       ball(structure, M.apple, x + 0.21, 4.28, 6.88, 0.14);
     }
     for (let i = 0; i < 4; i++) {

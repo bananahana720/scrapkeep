@@ -263,7 +263,7 @@ export function lexGd(source) {
   return tokens;
 }
 
-export function lexJsLike(source, { allowRegex = true } = {}) {
+export function lexJsLike(source, { allowRegex = true, emitComments = false } = {}) {
   const text = String(source ?? "").replace(/\r\n?/g, "\n");
   const tokens = [];
   const parenMeta = [];
@@ -365,18 +365,25 @@ export function lexJsLike(source, { allowRegex = true } = {}) {
           value: normalizePragma("lint", pragmaMatch[1]),
           line,
         });
+      } else if (emitComments) {
+        tokens.push({ kind: "COMMENT", value: text.slice(i, end), line });
       }
       i = end;
       continue;
     }
 
     if (ch === "/" && text[i + 1] === "*") {
+      const start = i;
+      const startLine = line;
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
         if (text[i] === "\n") line++;
         i++;
       }
       if (i + 1 < text.length) i += 2;
+      if (emitComments) {
+        tokens.push({ kind: "COMMENT", value: text.slice(start, i), line: startLine });
+      }
       continue;
     }
 

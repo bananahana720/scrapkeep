@@ -31,7 +31,11 @@ test("a site counts within reach of the line and not past it", () => {
 });
 
 test("a site every 150 m passes", () => {
-  const rows = [150, 300, 450, 600, 750, 900].map((y, i) => ({ id: `s${i}`, activity: "cracked_cache", at: [20, y] }));
+  const rows = [150, 300, 450, 600, 750, 900].map((y, i) => ({
+    id: `s${i}`,
+    activity: "cracked_cache",
+    at: [20, y],
+  }));
   assert.equal(passes(census(park(rows), line)), true);
 });
 
@@ -41,9 +45,14 @@ test("a pilot line that names a missing row is an error", () => {
 
 test("the census reports the median of an even number of pilots", () => {
   const p = park([{ id: "near", activity: "cracked_cache", at: [55, 300] }]);
-  const two = { pilots: { sable: line.pilots.sable, rivet: { waypoints: ["drop_in", [400, 500], "landmark"] } } };
+  const two = {
+    pilots: { sable: line.pilots.sable, rivet: { waypoints: ["drop_in", [400, 500], "landmark"] } },
+  };
   const row = census(p, two);
-  assert.deepEqual(row.rides.map((r) => r.sites), [2, 1]);
+  assert.deepEqual(
+    row.rides.map((r) => r.sites),
+    [2, 1],
+  );
   assert.equal(row.sites, 1.5);
 });
 

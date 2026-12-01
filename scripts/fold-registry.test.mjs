@@ -6,7 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const script = fileURLToPath(new URL("../sketches/core-loop/tools/fold_registry.py", import.meta.url));
+const script = fileURLToPath(
+  new URL("../sketches/core-loop/tools/fold_registry.py", import.meta.url),
+);
 const row = (id) => ({ id, path: `res://assets/models/${id}.glb`, class: "chunk", ships: true });
 
 function fixture(t) {
@@ -15,8 +17,12 @@ function fixture(t) {
   mkdirSync(path.join(root, "assets/models"), { recursive: true });
   mkdirSync(path.join(root, "assets/registry.d"));
   const registry = path.join(root, "assets/registry.json");
-  writeFileSync(registry, JSON.stringify({ assets: [row("base")], note: "preserved" }, null, 1) + "\n");
-  const fragment = (name, assets) => writeFileSync(path.join(root, "assets/registry.d", name), JSON.stringify({ assets }));
+  writeFileSync(
+    registry,
+    JSON.stringify({ assets: [row("base")], note: "preserved" }, null, 1) + "\n",
+  );
+  const fragment = (name, assets) =>
+    writeFileSync(path.join(root, "assets/registry.d", name), JSON.stringify({ assets }));
   const model = (id) => writeFileSync(path.join(root, "assets/models", `${id}.glb`), "fixture");
   const run = () => spawnSync("python3", [script, "--root", root], { encoding: "utf8" });
   return { root, registry, fragment, model, run };
@@ -30,7 +36,10 @@ test("folds all fragments in path order, preserves metadata, and is byte-idempot
   f.model("z");
   assert.equal(f.run().status, 0);
   const first = readFileSync(f.registry, "utf8");
-  assert.deepEqual(JSON.parse(first).assets.map((r) => r.id), ["a", "base", "z"]);
+  assert.deepEqual(
+    JSON.parse(first).assets.map((r) => r.id),
+    ["a", "base", "z"],
+  );
   assert.equal(JSON.parse(first).note, "preserved");
   assert.equal(f.run().status, 0);
   assert.equal(readFileSync(f.registry, "utf8"), first);
@@ -87,7 +96,10 @@ test("updated and removed fragments replace prior generated rows", (t) => {
   assert.equal(f.run().status, 0);
   f.fragment("a.json", [{ ...row("new"), ships: false }]);
   assert.equal(f.run().status, 0);
-  assert.equal(JSON.parse(readFileSync(f.registry)).assets.find((r) => r.id === "new").ships, false);
+  assert.equal(
+    JSON.parse(readFileSync(f.registry)).assets.find((r) => r.id === "new").ships,
+    false,
+  );
   rmSync(path.join(f.root, "assets/registry.d/a.json"));
   assert.equal(f.run().status, 0);
   assert.deepEqual(JSON.parse(readFileSync(f.registry)).assets, [row("base")]);

@@ -1,9 +1,7 @@
 import { Game, PATH } from "../src/game.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-const artifactDirectory = path.resolve(
-  process.env.ARTIFACT_DIR || "artifacts/local",
-);
+const artifactDirectory = path.resolve(process.env.ARTIFACT_DIR || "artifacts/local");
 await mkdir(artifactDirectory, { recursive: true });
 const results = [];
 for (const policy of ["stationary", "patrol"])

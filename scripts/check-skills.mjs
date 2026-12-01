@@ -1,8 +1,9 @@
 import { access, lstat, readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT } from "./lib/cli.mjs";
+import { parseYamlFrontmatter, stripFences } from "./lib/markdown.mjs";
 
-const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const scriptRoot = REPO_ROOT;
 
 const limits =
   "Existence and shape checks only, not correctness: a rename that keeps the " +
@@ -129,14 +130,7 @@ class Findings {
 }
 
 function fenceBlankedLines(content) {
-  let fenced = false;
-  return content.split("\n").map((line) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
-      return "";
-    }
-    return fenced ? "" : line;
-  });
+  return stripFences(content);
 }
 
 function lineAt(content, index) {
@@ -198,54 +192,9 @@ async function walkFiles(root, dir) {
   return results;
 }
 
-function parseFrontmatterFields(block) {
-  const lines = block.split("\n");
-  const fields = {};
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const kv = /^([A-Za-z_]+):[ \t]?(.*)$/.exec(line);
-    if (!kv) continue;
-    const key = kv[1];
-    let value = kv[2];
-    const blockScalar = /^([>|])[+-]?\s*$/.exec(value.trim());
-    if (blockScalar) {
-      const style = blockScalar[1];
-      const baseIndent = (/^\s*/.exec(line) ?? [""])[0].length;
-      const collected = [];
-      let j = i + 1;
-      while (j < lines.length) {
-        const next = lines[j];
-        if (next.trim() === "") {
-          collected.push("");
-          j++;
-          continue;
-        }
-        const indent = (/^\s*/.exec(next) ?? [""])[0].length;
-        if (indent <= baseIndent) break;
-        collected.push(next.trim());
-        j++;
-      }
-      value =
-        style === "|"
-          ? collected.join("\n").trim()
-          : collected.join(" ").replace(/\s+/g, " ").trim();
-      i = j - 1;
-    } else {
-      value = value.trim();
-      if (
-        (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
-        (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
-      )
-        value = value.slice(1, -1);
-    }
-    fields[key] = value;
-  }
-  return fields;
-}
-
 function checkFrontmatterAndSize(findings, skillName, file) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(file.content);
-  if (!match) {
+  const parsed = parseYamlFrontmatter(file.content);
+  if (!parsed) {
     findings.fail(
       "frontmatter",
       file.relative,
@@ -254,7 +203,7 @@ function checkFrontmatterAndSize(findings, skillName, file) {
     );
     return;
   }
-  const fields = parseFrontmatterFields(match[1]);
+  const { fields, body } = parsed;
   if (fields.name !== skillName)
     findings.fail(
       "frontmatter",
@@ -286,8 +235,6 @@ function checkFrontmatterAndSize(findings, skillName, file) {
           JSON.stringify(description.slice(0, 40)),
       );
   }
-
-  const body = file.content.slice(match[0].length);
   const bodyLines = body.split("\n");
   if (bodyLines[bodyLines.length - 1] === "") bodyLines.pop();
   const count = bodyLines.length;
@@ -414,18 +361,6 @@ async function checkPaths(findings, root, file, gitignorePatterns) {
             "path is under a gitignored directory, not checkable in a fresh " +
               "clone: " +
               stripped,
-          );
-          continue;
-        }
-        if (
-          file.relative === ".agents/skills/scrapkeep-verify-formal/SKILL.md" &&
-          stripped === "docs/project/README.md"
-        ) {
-          findings.warn(
-            "paths",
-            file.relative,
-            index + 1,
-            "retired heavy-lane path pending Phase 2 cleanup: " + stripped,
           );
           continue;
         }

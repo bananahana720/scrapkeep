@@ -7,6 +7,8 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     "scripts/ci/check-budget.mjs",
     "src/game.js",
     "vite.config.js",
+    "project-guide/handoff/sitting-kit/serve.mjs",
+    ".agents/hooks/safety-gate.mjs",
     "README.md",
     "sketches/core-loop/src/game.gd",
     "artifacts/local/tmp.js",
@@ -17,6 +19,8 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
       "scripts/ci/check-budget.mjs",
       "src/game.js",
       "vite.config.js",
+      "project-guide/handoff/sitting-kit/serve.mjs",
+      ".agents/hooks/safety-gate.mjs",
       "README.md",
       "sketches/core-loop/src/game.gd",
       "artifacts/local/tmp.js",
@@ -24,7 +28,13 @@ test("filterFormatTargets keeps only existing JS/MJS files in supported roots", 
     ],
     (f) => existing.has(f),
   );
-  assert.deepEqual(res, ["scripts/ci/check-budget.mjs", "src/game.js", "vite.config.js"]);
+  assert.deepEqual(res, [
+    ".agents/hooks/safety-gate.mjs",
+    "project-guide/handoff/sitting-kit/serve.mjs",
+    "scripts/ci/check-budget.mjs",
+    "src/game.js",
+    "vite.config.js",
+  ]);
 });
 
 test("changedFilesSince uses --no-renames and surfaces spawn errors", () => {
@@ -47,13 +57,20 @@ test("changedFilesSince uses --no-renames and surfaces spawn errors", () => {
   );
 });
 
-test("parseFormatArgs validates --base and requires input", () => {
-  assert.throws(() => parseFormatArgs([]), /pass --base/);
+test("parseFormatArgs validates --all, --base and requires input", () => {
+  assert.throws(() => parseFormatArgs([]), /pass --all/);
   assert.throws(() => parseFormatArgs(["--base"]), /--base requires/);
   assert.throws(() => parseFormatArgs(["--base", "--write"]), /--base requires/);
   assert.deepEqual(parseFormatArgs(["--base", "origin/main", "--write"]), {
     base: "origin/main",
+    all: false,
     write: true,
+    files: [],
+  });
+  assert.deepEqual(parseFormatArgs(["--all"]), {
+    base: null,
+    all: true,
+    write: false,
     files: [],
   });
 });

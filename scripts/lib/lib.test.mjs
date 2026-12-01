@@ -29,6 +29,15 @@ import {
   walkEntries,
   walkFiles,
 } from "./fs-walk.mjs";
+import { ALL_ENV_KEYS, SERVER_ENV_KEYS, parseDotEnvKeys } from "./env-registry.mjs";
+import {
+  collectMarkdownAnchors,
+  extractLocalLinks,
+  isValidLineAnchor,
+  parseYamlFrontmatter,
+  stripFences,
+  visibleMarkdownLines,
+} from "./markdown.mjs";
 import { gitExec, gitLines, gitOptional } from "./git.mjs";
 import {
   CLOUD_LINUX_GODOT,
@@ -255,4 +264,50 @@ test("fs-walk walks files, compiles globs, hashes bytes/files, and parses TSV ta
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("markdown helper strips fences, parses YAML frontmatter, collects anchors, and extracts local links", () => {
+  const md = [
+    "---",
+    "name: demo-skill",
+    "description: >",
+    "  Use this skill to verify",
+    "  multiline descriptions.",
+    "tools:",
+    "  - read_file",
+    "  - edit_file",
+    "tags: [alpha, beta]",
+    "---",
+    "# Intro `code`",
+    '<a id="custom-id"></a>',
+    "See [ok](docs/a.md#L2-L4) and `[ignored](nope.md)` and [ext](https://example.test).",
+    "```md",
+    "[fenced](ignored.md)",
+    "```",
+  ].join("\n");
+  const fm = parseYamlFrontmatter(md);
+  assert.equal(fm.fields.name, "demo-skill");
+  assert.equal(fm.fields.description, "Use this skill to verify multiline descriptions.");
+  assert.deepEqual(fm.fields.tools, ["read_file", "edit_file"]);
+  assert.deepEqual(fm.fields.tags, ["alpha", "beta"]);
+
+  const anchors = collectMarkdownAnchors(fm.body);
+  assert.equal(anchors.has("intro-code"), true);
+  assert.equal(anchors.has("custom-id"), true);
+  assert.equal(isValidLineAnchor("L2-L4", 10), true);
+  assert.equal(isValidLineAnchor("L2-L12", 10), false);
+  assert.equal(isValidLineAnchor("L5-L3", 10), false);
+
+  assert.deepEqual(extractLocalLinks(fm.body), [{ line: 3, target: "docs/a.md#L2-L4" }]);
+  assert.equal(stripFences(fm.body)[4], "");
+  assert.equal(visibleMarkdownLines("`[x](y)` [z](w)")[0].includes("y"), false);
+});
+
+test("env-registry parses .env.example keys and exposes server/tooling sets", () => {
+  assert.deepEqual(parseDotEnvKeys("# comment\nPORT=8787\nHOST=127.0.0.1\nPORT=8787\n"), [
+    "HOST",
+    "PORT",
+  ]);
+  assert.equal(SERVER_ENV_KEYS.includes("APP_ORIGIN"), true);
+  assert.equal(ALL_ENV_KEYS.has("GODOT_BIN"), true);
 });

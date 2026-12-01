@@ -10,11 +10,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = path.join(root, "tests/fixtures/check-skills");
 const skillNames = ["reactive-model-loop", "scrapkeep-lab"];
 
-// `.claude/skills/<name>` symlinks are never committed to the fixture tree
-// (fs.cp can rewrite a relative symlink's target when it copies one), so the
-// harness creates them itself, in the copied destination, after the overlay
-// is applied. `broken` dangles a name; `notSymlink` writes a plain file
-// instead; `wrongTarget` points a name at the OTHER skill's directory.
 async function linkSkills(repoRoot, { broken = null, notSymlink = null, wrongTarget = null } = {}) {
   const linkDir = path.join(repoRoot, ".claude/skills");
   await mkdir(linkDir, { recursive: true });
@@ -57,10 +52,7 @@ async function runAgainst(repoRoot, extraArgs = []) {
   let findings = null;
   try {
     findings = JSON.parse(child.stdout);
-  } catch {
-    // Some paths (bad flags, missing required input) intentionally print no
-    // JSON at all; callers that expect findings assert non-null themselves.
-  }
+  } catch {}
   return { status: child.status, stdout: child.stdout, stderr: child.stderr, findings };
 }
 
@@ -76,9 +68,6 @@ function warnings(findings, check) {
   );
 }
 
-// A minimal from-scratch repo for the N10 cases that do not need the full
-// two-skill base fixture: two required board files, one skill directory
-// built from the given SKILL.md/lessons.md content.
 async function buildMinimalRepo(
   temporary,
   { skillMd, lessonsMd, skillName = "reactive-model-loop" },
@@ -148,8 +137,6 @@ ${body}
 See [references/lessons.md](references/lessons.md).
 `;
 }
-
-// --- Existing coverage (A1), updated for the base fixture's richer content --
 
 test("a clean fixture passes with exit 0 and no failures", async () => {
   const { status, findings, stdout } = await runFixture("base");
@@ -274,9 +261,6 @@ test("an unknown flag exits 2", async () => {
   }
 });
 
-// --- A2 review items ---------------------------------------------------------
-
-// B1
 test("B1: a lesson ledger with no Changelog section fails with a named finding", async () => {
   const { status, findings, stdout } = await runFixture("changelog-missing");
   assert.equal(status, 1, stdout);
@@ -293,7 +277,6 @@ test("B1: a retracted lesson's Overturned-by date after the newest Changelog row
   );
 });
 
-// B2
 test("B2: an invalid scrapkeep verb and lab sub-verb fail, read statically from play.mjs", async () => {
   const { status, findings, stdout } = await runFixture("bad-verb-citation");
   assert.equal(status, 1, stdout);
@@ -317,7 +300,6 @@ test("B2: a play.mjs with no statically findable verb lists warns every run, nev
   assert.ok(warnings(findings, "verbs").length > 0, JSON.stringify(findings, null, 2));
 });
 
-// B3
 test('B3: a missing "## Lessons" section fails with a named finding', async () => {
   const { status, findings, stdout } = await runFixture("missing-lessons-section");
   assert.equal(status, 1, stdout);
@@ -388,7 +370,6 @@ test("B3: a multi-id citation (SKL-01, SKL-99) is recognised and the missing id 
   assert.ok(!hits.some((f) => f.message.includes("cited lesson SKL-01")));
 });
 
-// B4
 test("B4: a path-shaped word inside a multi-word command is now flagged", async () => {
   const { status, findings, stdout } = await runFixture("word-in-command");
   assert.equal(status, 1, stdout);
@@ -398,7 +379,6 @@ test("B4: a path-shaped word inside a multi-word command is now flagged", async 
   );
 });
 
-// B5 / N8 (exercised through the base fixture's own additions)
 test("B5: a bare SKILL.md self-reference resolves relative to the citing skill's directory", async () => {
   const { status, findings, stdout } = await runFixture("base");
   assert.equal(status, 0, stdout);
@@ -417,7 +397,6 @@ test("N8: a BACKLOG.md#anchor citation strips the anchor before resolving", asyn
   );
 });
 
-// N3
 test("N3: a dead path under a gitignored directory warns instead of failing", async () => {
   const { status, findings, stdout } = await runFixture("gitignored-path");
   assert.equal(status, 0, stdout);
@@ -430,7 +409,6 @@ test("N3: a dead path under a gitignored directory warns instead of failing", as
   );
 });
 
-// N1
 test("N1: single-quoted description and CRLF line endings parse cleanly", async () => {
   const { status, findings, stdout } = await runFixture("frontmatter-yaml-styles");
   assert.equal(status, 0, stdout);
@@ -457,7 +435,6 @@ test("N1: a folded (>) YAML description parses without a frontmatter failure", a
   }
 });
 
-// N7
 test("N7: a forbidden token in a non-standard file under the portable skill is still caught", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-skills-"));
   try {
@@ -480,7 +457,6 @@ test("N7: a forbidden token in a non-standard file under the portable skill is s
   }
 });
 
-// N10: frontmatter failures
 test("N10: a frontmatter name that does not match the directory fails", async () => {
   const { status, findings, stdout } = await runFixture("frontmatter-name-mismatch");
   assert.equal(status, 1, stdout);
@@ -519,7 +495,6 @@ Resolve this skill directory through symlinks.
   }
 });
 
-// N10: >150 warning
 test("N10: a SKILL.md body between 150 and 250 lines warns, does not fail", async () => {
   const { status, findings, stdout } = await runFixture("body-warning-150");
   assert.equal(status, 0, stdout);
@@ -527,7 +502,6 @@ test("N10: a SKILL.md body between 150 and 250 lines warns, does not fail", asyn
   assert.ok(warnings(findings, "size").length > 0, JSON.stringify(findings, null, 2));
 });
 
-// N10: link failure modes
 test("N10: a .claude/skills entry that is a regular file, not a symlink, fails", async () => {
   const { status, findings, stdout } = await runFixture("base", { notSymlink: "scrapkeep-lab" });
   assert.equal(status, 1, stdout);
@@ -548,7 +522,6 @@ test("N10: a .claude/skills symlink pointing at the wrong skill directory fails"
   );
 });
 
-// N10: invalid status
 test("N10: an invalid lesson status fails", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-skills-"));
   try {
@@ -566,7 +539,6 @@ test("N10: an invalid lesson status fails", async () => {
   }
 });
 
-// N10: a citation to a lesson id that does not exist anywhere ("uncited")
 test("N10: a SKILL.md citing a lesson id absent from every ledger fails", async () => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-skills-"));
   try {

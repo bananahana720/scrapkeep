@@ -9,8 +9,6 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = path.join(root, "tests/fixtures/check-docs");
 
-// The fixture root sits one level below the temporary directory so a link
-// that climbs out of the root can point at a file that really exists.
 async function runFixture(name, remove = null) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-docs-"));
   try {
@@ -57,8 +55,7 @@ test("two rulings that take the same letter fail on the later row", async () => 
   const { status, stdout, report } = await runFixture("ruling-letter-twice");
   assert.equal(status, 1, stdout);
   const failures = report.findings.filter((entry) => entry.level === "failure");
-  // The row in the "Replaced rulings" table that opens with ca is not a clash;
-  // the row after that section is.
+
   assert.equal(failures.length, 2, stdout);
   for (const failure of failures) {
     assert.equal(failure.check, "rulings");
@@ -121,6 +118,36 @@ test("artifacts/local is pruned before traversal", async () => {
       { encoding: "utf8" },
     );
     assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("unknown npm run scripts in root or handoff Markdown files fail check:docs", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "check-docs-npm-"));
+  try {
+    await cp(path.join(fixtures, "base"), tmp, { recursive: true });
+    await writeFile(
+      path.join(tmp, "package.json"),
+      JSON.stringify({ scripts: { test: "node --test" } }),
+    );
+    await writeFile(
+      path.join(tmp, "README.md"),
+      "# Root\n\nRun `npm run nonexistent:script` to fail.\n",
+    );
+    const report = path.join(tmp, "report.json");
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(root, "scripts/check-docs.mjs"), "--root", tmp, "--report", report],
+      { encoding: "utf8" },
+    );
+    assert.equal(ran.status, 1, ran.stdout + ran.stderr);
+    const parsed = JSON.parse(await readFile(report, "utf8"));
+    assert.ok(
+      parsed.findings.some(
+        (f) => f.check === "npm-scripts" && f.message.includes("npm run nonexistent:script"),
+      ),
+    );
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

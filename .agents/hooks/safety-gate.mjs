@@ -22,6 +22,19 @@ const FILE_WRITE_TOOLS = new Set([
   "multi_replace_file_content",
 ]);
 
+const FILE_READ_SEARCH_TOOLS = new Set([
+  "read_file",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "grep_search",
+  "find_by_name",
+  "list_dir",
+  "Read",
+  "Grep",
+  "Glob",
+]);
+
 const GIT_GLOBAL_VALUE_FLAGS = new Set([
   "-C",
   "-c",
@@ -368,6 +381,25 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
   const toolName = payload?.toolCall?.name ?? "";
   const args = payload?.toolCall?.args ?? {};
   const cwd = payload?.cwd ?? "";
+
+  if (FILE_READ_SEARCH_TOOLS.has(toolName)) {
+    const candidatePaths = [
+      args.Path,
+      args.path,
+      args.AbsolutePath,
+      args.FilePath,
+      args.file_path,
+      args.SearchPath,
+      args.SearchDirectory,
+      args.DirectoryPath,
+    ].filter((value) => typeof value === "string" && value.length > 0);
+    if (candidatePaths.some((value) => touchesLiveSaveFilePath(value))) {
+      return deny(
+        "Blocked by AGENTS.md: never access Andrew's live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+      );
+    }
+    return allow();
+  }
 
   if (FILE_WRITE_TOOLS.has(toolName)) {
     const targetPath = String(

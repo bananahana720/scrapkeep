@@ -63,13 +63,7 @@ export function createHeroModel(classId) {
   add("round", palette.cream, [0, 0.61, 0.25], [0.25, 0.29, 0.095]);
   for (const side of [-1, 1]) {
     add("round", hero.dark, [side * 0.22, 0.12, 0.075], [0.19, 0.12, 0.25]);
-    add(
-      "round",
-      hero.color,
-      [side * 0.4, 0.58, 0.02],
-      [0.14, 0.24, 0.16],
-      [0, 0, side * 0.22],
-    );
+    add("round", hero.color, [side * 0.4, 0.58, 0.02], [0.14, 0.24, 0.16], [0, 0, side * 0.22]);
   }
   add("box", hero.dark, [0, 0.91, 0], [0.62, 0.16, 0.51]);
   add(
@@ -86,19 +80,9 @@ export function createHeroModel(classId) {
   );
   for (const side of [-1, 1]) {
     add("round", palette.ink, [side * 0.205, 1.36, 0.54], [0.055, 0.073, 0.04]);
-    add(
-      "round",
-      palette.cream,
-      [side * 0.205 - 0.014, 1.387, 0.574],
-      [0.016, 0.018, 0.012],
-    );
+    add("round", palette.cream, [side * 0.205 - 0.014, 1.387, 0.574], [0.016, 0.018, 0.012]);
     if (id !== "engineer")
-      add(
-        "round",
-        palette.pink,
-        [side * 0.32, 1.22, 0.505],
-        [0.062, 0.029, 0.016],
-      );
+      add("round", palette.pink, [side * 0.32, 1.22, 0.505], [0.062, 0.029, 0.016]);
   }
   add("round", palette.ink, [0, 1.205, 0.551], [0.032, 0.023, 0.015]);
 
@@ -119,57 +103,22 @@ export function createHeroModel(classId) {
         [0, Math.PI / 4, -side * 0.23],
       );
     }
-    add(
-      "round",
-      hero.dark,
-      [-0.32, 0.59, -0.41],
-      [0.26, 0.24, 0.43],
-      [-0.45, 0.35, 0],
-    );
+    add("round", hero.dark, [-0.32, 0.59, -0.41], [0.26, 0.24, 0.43], [-0.45, 0.35, 0]);
     add("round", palette.cream, [-0.41, 0.78, -0.65], [0.19, 0.16, 0.18]);
     add("box", hero.dark, [0.19, 0.79, -0.35], [0.58, 0.62, 0.3]);
-    add(
-      "halfRing",
-      palette.copper,
-      [0.26, 1.12, -0.53],
-      [0.31, 0.31, 0.31],
-      [0, 0, Math.PI],
-    );
+    add("halfRing", palette.copper, [0.26, 1.12, -0.53], [0.31, 0.31, 0.31], [0, 0, Math.PI]);
     for (const side of [-1, 1])
-      add(
-        "box",
-        palette.cream,
-        [0.26 + side * 0.31, 1.21, -0.53],
-        [0.16, 0.22, 0.17],
-      );
+      add("box", palette.cream, [0.26 + side * 0.31, 1.21, -0.53], [0.16, 0.22, 0.17]);
   } else if (id === "engineer") {
     for (const side of [-1, 1]) {
       add("ring", palette.copper, [side * 0.23, 1.37, 0.56], [0.22, 0.22, 0.2]);
       add("box", palette.copper, [side * 0.58, 1.36, 0.04], [0.16, 0.3, 0.27]);
     }
     add("box", palette.copper, [0, 1.4, 0.56], [0.09, 0.055, 0.065]);
-    add(
-      "box",
-      palette.copper,
-      [0.18, 1.85, 0],
-      [0.055, 0.24, 0.055],
-      [0, 0, -0.2],
-    );
+    add("box", palette.copper, [0.18, 1.85, 0], [0.055, 0.24, 0.055], [0, 0, -0.2]);
     add("round", palette.orange, [0.2, 1.97, 0], [0.095, 0.095, 0.095]);
-    add(
-      "box",
-      palette.copper,
-      [0.58, 0.65, 0.13],
-      [0.12, 0.63, 0.12],
-      [0, 0, -0.25],
-    );
-    add(
-      "halfRing",
-      palette.copper,
-      [0.66, 1, 0.13],
-      [0.2, 0.2, 0.26],
-      [0, 0, Math.PI],
-    );
+    add("box", palette.copper, [0.58, 0.65, 0.13], [0.12, 0.63, 0.12], [0, 0, -0.25]);
+    add("halfRing", palette.copper, [0.66, 1, 0.13], [0.2, 0.2, 0.26], [0, 0, Math.PI]);
     add("round", palette.ink, [0, 0.59, 0.35], [0.09, 0.09, 0.025]);
     add("round", palette.orange, [0, 0.59, 0.375], [0.048, 0.048, 0.02]);
   } else {
@@ -199,13 +148,7 @@ export function createHeroModel(classId) {
     add("round", palette.sage, [0, 0.71, -0.26], [0.46, 0.45, 0.2]);
     add("round", palette.copper, [-0.51, 0.62, 0.24], [0.28, 0.35, 0.09]);
     add("round", palette.blue, [-0.51, 0.63, 0.31], [0.235, 0.29, 0.05]);
-    add(
-      "round",
-      palette.mint,
-      [-0.51, 0.65, 0.36],
-      [0.065, 0.15, 0.026],
-      [0, 0, -0.35],
-    );
+    add("round", palette.mint, [-0.51, 0.65, 0.36], [0.065, 0.15, 0.026], [0, 0, -0.35]);
   }
   return group;
 }

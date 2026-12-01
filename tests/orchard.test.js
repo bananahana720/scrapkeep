@@ -89,11 +89,7 @@ test("diagonal movement is normalized and burst has an edge and cooldown", () =>
   assert.equal(game.player.vz, 0);
   assert.equal(game.player.dashTime, 0.24);
   tick(game, 2, { dash: true });
-  assert.equal(
-    game.drainEvents().filter((e) => e.type === "ram" && e.kind === "burst")
-      .length,
-    1,
-  );
+  assert.equal(game.drainEvents().filter((e) => e.type === "ram" && e.kind === "burst").length, 1);
   game.update(1 / 120, { dash: false });
   game.update(1 / 120, { dash: true, aimYaw: -Math.PI / 2 });
   assert(game.player.vx < -18);
@@ -110,14 +106,8 @@ test("terrain follows the ramp and maximum growth retains both outside routes", 
     tick(game, 9, { z: -1 });
     assert.equal(game.player.hp, 100);
     assert(game.player.z < -30);
-    assert(
-      Math.abs(
-        game.player.y - groundHeight(game.player.x, game.player.z) - 1.65,
-      ) < 1e-8,
-    );
-    assert(
-      game.player.x >= ARENA.minX + 1.65 && game.player.x <= ARENA.maxX - 1.65,
-    );
+    assert(Math.abs(game.player.y - groundHeight(game.player.x, game.player.z) - 1.65) < 1e-8);
+    assert(game.player.x >= ARENA.minX + 1.65 && game.player.x <= ARENA.maxX - 1.65);
   }
 });
 
@@ -190,10 +180,7 @@ test("Spreadleg shoes move outward while Snipcart blades close inward", () => {
       game.hazards[0].kind,
       kind === "spreadleg" ? "spread" : kind === "pruner" ? "sweep" : "cut",
     );
-    assert.equal(
-      game.hazards[0].segments[0].radius,
-      ENEMY_CONFIG[kind].width / 2,
-    );
+    assert.equal(game.hazards[0].segments[0].radius, ENEMY_CONFIG[kind].width / 2);
   }
 });
 
@@ -219,22 +206,14 @@ test("active capsule endpoints match the articulated model at arbitrary world ya
       assert(Math.abs(tip.z + 0.73 + Math.cos(0.58 * 0.6) * 2.376) < 1e-8);
     } else if (kind === "spreadleg") {
       const a = 0.2 + 0.83 * 0.4;
-      assert(
-        Math.abs(tip.x + 0.37 + 1.5 * Math.sin(a) + 1.4 * Math.sin(0.3 * a)) <
-          1e-8,
-      );
+      assert(Math.abs(tip.x + 0.37 + 1.5 * Math.sin(a) + 1.4 * Math.sin(0.3 * a)) < 1e-8);
       assert(Math.abs(tip.z + 0.155) < 1e-8);
     } else {
       const sweep = -0.67 + 1.34 * 0.4;
       const x = Math.sin(0.35 * 0.6) * 4.86;
       const z = -2.2 - Math.cos(0.35 * 0.6) * 4.86;
-      assert(
-        Math.abs(tip.x - Math.cos(sweep) * x - Math.sin(sweep) * z) < 1e-8,
-      );
-      assert(
-        Math.abs(tip.z - 0.55 + Math.sin(sweep) * x - Math.cos(sweep) * z) <
-          1e-8,
-      );
+      assert(Math.abs(tip.x - Math.cos(sweep) * x - Math.sin(sweep) * z) < 1e-8);
+      assert(Math.abs(tip.z - 0.55 + Math.sin(sweep) * x - Math.cos(sweep) * z) < 1e-8);
     }
   }
 });
@@ -296,16 +275,14 @@ test("housing shots and recovery rams reward aim and loosen salvage once per rec
 test("collecting mechanisms changes ram damage, burst recovery, protection and bounded growth", () => {
   const { game, enemy } = fixture("pruner", { x: 3.6, z: 0 });
   enemy.cooldown = 100;
-  game.pickups = ["shear", "brace", ...Array(100).fill("scrap")].map(
-    (kind, i) => ({
-      id: `part-${i}`,
-      x: game.player.x,
-      y: 0,
-      z: 0,
-      kind,
-      collected: false,
-    }),
-  );
+  game.pickups = ["shear", "brace", ...Array(100).fill("scrap")].map((kind, i) => ({
+    id: `part-${i}`,
+    x: game.player.x,
+    y: 0,
+    z: 0,
+    kind,
+    collected: false,
+  }));
   game.update(1 / 120);
   assert.equal(game.player.shear, 1);
   assert.equal(game.player.brace, 1);
@@ -386,9 +363,7 @@ test("distant Pruner declares a locked toss path and releases at the flat-arm ph
   assert.equal(events.length, 1);
   assert(Math.abs(events[0].z - 6.51) < 1e-8);
   assert.equal(enemy.yaw, yaw);
-  const projectile = game.hazards.find(
-    (h) => h.kind === "offcut" && h.state === "active",
-  );
+  const projectile = game.hazards.find((h) => h.kind === "offcut" && h.state === "active");
   assert(projectile);
   assert.equal(projectile.bodyRadius, 0.65);
   const previousZ = projectile.z;
@@ -421,11 +396,7 @@ test("rolling offcut hurts once, respects hit recovery and never drops loot", ()
       game.drainEvents().filter((e) => e.type === "hurt").length,
       protectedPlayer ? 0 : 1,
     );
-    assert.equal(
-      game.hazards.filter((h) => h.kind === "offcut" && h.state === "active")
-        .length,
-      0,
-    );
+    assert.equal(game.hazards.filter((h) => h.kind === "offcut" && h.state === "active").length, 0);
     assert.equal(game.pickups.length, 0);
   }
 });
@@ -433,9 +404,7 @@ test("rolling offcut hurts once, respects hit recovery and never drops loot", ()
 test("released offcut survives arm state changes, pauses, expires and resets", () => {
   const { game, enemy } = fixture("pruner", { x: 0, z: 18 });
   tick(game, 2.1);
-  const released = game.hazards.find(
-    (h) => h.kind === "offcut" && h.state === "active",
-  );
+  const released = game.hazards.find((h) => h.kind === "offcut" && h.state === "active");
   assert(released);
   game.pause();
   const paused = game.snapshot();
@@ -455,9 +424,7 @@ test("released offcut survives arm state changes, pauses, expires and resets", (
 
   const reset = fixture("pruner", { x: 0, z: 18 });
   tick(reset.game, 2.1);
-  assert(
-    reset.game.hazards.some((h) => h.kind === "offcut" && h.state === "active"),
-  );
+  assert(reset.game.hazards.some((h) => h.kind === "offcut" && h.state === "active"));
   reset.game.reset().start();
   reset.game.enemies = [];
   tick(reset.game, 0.1);
@@ -477,11 +444,7 @@ test("offcut count stays bounded even with repeated release fixtures", () => {
     });
     game.update(1 / 120);
   }
-  assert.equal(
-    game.hazards.filter((h) => h.kind === "offcut" && h.state === "active")
-      .length,
-    4,
-  );
+  assert.equal(game.hazards.filter((h) => h.kind === "offcut" && h.state === "active").length, 4);
   assert.equal(game.drainEvents().filter((e) => e.type === "toss").length, 4);
 });
 
@@ -587,19 +550,12 @@ test("descending contact rebounds once, restores an air jump, and preserves vert
   assert.equal(game.player.z, 0);
   tick(game, 0.2);
   assert.equal(enemy.maxHp - enemy.hp, 42);
-  assert.equal(
-    game.drainEvents().filter((event) => event.type === "bounce").length,
-    1,
-  );
+  assert.equal(game.drainEvents().filter((event) => event.type === "bounce").length, 1);
   const high = fixture("pruner", { x: 0, z: 0 });
   Object.assign(high.game.player, { y: 9, vy: -1, grounded: false });
   high.enemy.cooldown = 100;
   high.game.update(1 / 120);
-  assert.equal(
-    high.game.player.z,
-    0,
-    "passing over a body does not create a side bump",
-  );
+  assert.equal(high.game.player.z, 0, "passing over a body does not create a side bump");
 });
 
 test("low tools and rolling offcuts miss airborne bodies while taller strokes remain dangerous", () => {
@@ -618,9 +574,7 @@ test("low tools and rolling offcuts miss airborne bodies while taller strokes re
   assert(!tall.game.hazards[0].jumpable);
   const rolling = fixture("pruner", { x: 0, z: 18 });
   rolling.enemy.cooldown = 100;
-  rolling.game._offcuts = [
-    { id: "air-test", x: 0, z: 18, vx: 0, vz: 9, yaw: 0, age: 0 },
-  ];
+  rolling.game._offcuts = [{ id: "air-test", x: 0, z: 18, vx: 0, vz: 9, yaw: 0, age: 0 }];
   Object.assign(rolling.game.player, { y: 3, vy: 0, grounded: false });
   rolling.game.update(1 / 120);
   assert.equal(rolling.game.player.hp, 100);
@@ -644,17 +598,12 @@ test("bolt preview and committed geometry agree for elevated targets and terrain
 
   Object.assign(game.player, { x: 0, z: -10, y: 1 });
   Object.assign(enemy, { x: 0, z: -30, y: 2.5 });
-  const horizontal = game.previewAttack(
-    "bolt",
-    rayTo(game, { x: 0, y: 1.45, z: -40 }),
-  );
+  const horizontal = game.previewAttack("bolt", rayTo(game, { x: 0, y: 1.45, z: -40 }));
   assert(horizontal.blocked);
   assert.equal(horizontal.targetIds.length, 0);
   assert(horizontal.point.z > -23);
   assert(
-    Math.abs(
-      horizontal.point.y - groundHeight(horizontal.point.x, horizontal.point.z),
-    ) < 1e-7,
+    Math.abs(horizontal.point.y - groundHeight(horizontal.point.x, horizontal.point.z)) < 1e-7,
   );
 });
 
@@ -679,11 +628,7 @@ test("bolt height, range and intervening enemy bodies determine the actual impac
   assert(hit.point.z > 0);
   Object.assign(enemy, { z: -35 });
   game.enemies = [enemy];
-  assert.equal(
-    game.previewAttack("bolt", rayTo(game, { x: 0, y: 1, z: -35 })).targetIds
-      .length,
-    0,
-  );
+  assert.equal(game.previewAttack("bolt", rayTo(game, { x: 0, y: 1, z: -35 })).targetIds.length, 0);
 });
 
 test("Q prepares and casts on release; invalid terrain, cancel and pause spend no cooldown", () => {
@@ -712,9 +657,7 @@ test("Q prepares and casts on release; invalid terrain, cancel and pause spend n
   game.update(1 / 120, { strike: true, aim: upward });
   game.update(1 / 120, { aim: upward });
   assert.equal(game.player.strikeCooldown, 0);
-  assert(
-    !game.previewAttack("strike", rayTo(game, { x: 30, y: 0, z: 0 })).valid,
-  );
+  assert(!game.previewAttack("strike", rayTo(game, { x: 30, y: 0, z: 0 })).valid);
 });
 
 test("ground casts use weapon obstruction and radius geometry when firing from the air", () => {
@@ -732,10 +675,7 @@ test("ground casts use weapon obstruction and radius geometry when firing from t
     origin: { x: 0, y: 10, z: -10 },
     direction: { x: 0, y: -10, z: -25 },
   });
-  assert(
-    !blocked.valid,
-    "camera terrain point beyond range cannot bypass weapon limits",
-  );
+  assert(!blocked.valid, "camera terrain point beyond range cannot bypass weapon limits");
 });
 
 test("conductors cost no scrap, replace oldest, share preview targets, link and attack autonomously", () => {
@@ -757,10 +697,7 @@ test("conductors cost no scrap, replace oldest, share preview targets, link and 
     .drainEvents()
     .find((event) => event.type === "attack" && event.source === "conductor");
   assert(pulse.attack.targetIds.includes(enemy.id));
-  const placement = game.previewAttack(
-    "conductor",
-    rayTo(game, { x: 1, y: 0, z: 0 }),
-  );
+  const placement = game.previewAttack("conductor", rayTo(game, { x: 1, y: 0, z: 0 }));
   assert.deepEqual(
     placement.targetIds,
     game._conductorAttack(placement.point, game.conductors.slice(-1)).targetIds,
@@ -784,9 +721,7 @@ test("chain hits charge the eight-second ultimate and idle/single-target attacks
   const third = { ...second, id: "distant-chain", x: 14 };
   game.enemies.push(third);
   assert(
-    game
-      .previewAttack("bolt", rayTo(game, { x: 0, y: 1, z: 0 }))
-      .targetIds.includes(third.id),
+    game.previewAttack("bolt", rayTo(game, { x: 0, y: 1, z: 0 })).targetIds.includes(third.id),
   );
   game.player.shotCooldown = 0;
   game.update(1 / 120, { fire: true, aimYaw: 0 });
@@ -810,13 +745,11 @@ test("Ground Loop and Echo combine across sources without recursive echoes and c
   tick(game, 0.24);
   let events = game.drainEvents().filter((event) => event.type === "attack");
   assert.equal(
-    events.filter((event) => event.attack.kind === "ground-loop" && !event.echo)
-      .length,
+    events.filter((event) => event.attack.kind === "ground-loop" && !event.echo).length,
     1,
   );
   assert.equal(
-    events.filter((event) => event.attack.kind === "ground-loop" && event.echo)
-      .length,
+    events.filter((event) => event.attack.kind === "ground-loop" && event.echo).length,
     1,
   );
   tick(game, 0.5);
@@ -834,10 +767,7 @@ test("Ground Loop and Echo combine across sources without recursive echoes and c
     const attack = {
       kind: source === "player" ? "bolt" : source,
       valid: true,
-      origin:
-        source === "conductor"
-          ? { x: other.x, y: 1, z: other.z }
-          : game._weaponOrigin(),
+      origin: source === "conductor" ? { x: other.x, y: 1, z: other.z } : game._weaponOrigin(),
       point: { x: other.x, y: 1, z: other.z },
       radius: source === "conductor" ? LIGHTNING_CONFIG.conductor.radius : 0,
       blocked: false,
@@ -891,21 +821,13 @@ test("all waves admit exact rosters under cap, telegraph entries and require rew
     game.player.hurtTime = 1e6;
     for (let i = 0; i < 6000 && game.mode === "playing"; i++) {
       game.update(1 / 120);
-      assert(
-        game.enemies.filter((e) => e.state !== "dead" && e.kind !== "pruner")
-          .length <= 14,
-      );
-      assert(
-        game.enemies.filter((e) => e.state === "windup" && e.kind !== "pruner")
-          .length <= 2,
-      );
+      assert(game.enemies.filter((e) => e.state !== "dead" && e.kind !== "pruner").length <= 14);
+      assert(game.enemies.filter((e) => e.state === "windup" && e.kind !== "pruner").length <= 2);
       for (const enemy of game.enemies)
         if (!seen.has(enemy.id)) {
           seen.add(enemy.id);
           roster.push(enemy.kind);
-          assert(
-            Math.hypot(enemy.x - game.player.x, enemy.z - game.player.z) > 6,
-          );
+          assert(Math.hypot(enemy.x - game.player.x, enemy.z - game.player.z) > 6);
           game._damage(enemy, 1e6, false, "fixture");
         }
     }
@@ -975,21 +897,14 @@ test("wave cap and worker preparation cap hold while queues wait for living enem
   game._beginWave(3);
   game.player.hurtTime = 1e6;
   tick(game, 45);
-  assert.equal(
-    game.enemies.filter((enemy) => enemy.kind !== "pruner").length,
-    14,
-  );
-  assert.equal(
-    game.enemies.filter((enemy) => enemy.kind === "pruner").length,
-    1,
-  );
+  assert.equal(game.enemies.filter((enemy) => enemy.kind !== "pruner").length, 14);
+  assert.equal(game.enemies.filter((enemy) => enemy.kind === "pruner").length, 1);
   assert.equal(game.wave.queued, 10);
   for (let i = 0; i < 1200; i++) {
     game.update(1 / 120);
     assert(
-      game.enemies.filter(
-        (enemy) => enemy.kind !== "pruner" && enemy.state === "windup",
-      ).length <= 2,
+      game.enemies.filter((enemy) => enemy.kind !== "pruner" && enemy.state === "windup").length <=
+        2,
     );
   }
 });
@@ -1003,9 +918,7 @@ test("Echo repeats committed space and does not damage an enemy that has left it
   enemy.x = 12;
   tick(game, 0.24);
   assert.equal(enemy.hp, after);
-  const repeat = game
-    .drainEvents()
-    .find((event) => event.type === "attack" && event.echo);
+  const repeat = game.drainEvents().find((event) => event.type === "attack" && event.echo);
   assert(repeat);
   assert.deepEqual(repeat.attack.targetIds, []);
 });
@@ -1013,15 +926,12 @@ test("Echo repeats committed space and does not damage an enemy that has left it
 test("conductor activity accelerates during ultimate and ordinary fire can dismantle a full boss", () => {
   const { game, enemy } = fixture("pruner", { x: 0, z: 18 });
   enemy.cooldown = 100;
-  game.conductors = [
-    { id: "test-conductor", x: 1, y: 0, z: 0, cooldown: 0, flash: 0 },
-  ];
+  game.conductors = [{ id: "test-conductor", x: 1, y: 0, z: 0, cooldown: 0, flash: 0 }];
   game.player.ultimateTime = 8;
   game.update(1 / 120);
   assert.equal(
     game.conductors[0].cooldown,
-    LIGHTNING_CONFIG.conductor.interval /
-      LIGHTNING_CONFIG.ultimate.conductorMultiplier,
+    LIGHTNING_CONFIG.conductor.interval / LIGHTNING_CONFIG.ultimate.conductorMultiplier,
   );
   game.conductors = [];
   game.player.ultimateTime = 0;
@@ -1029,18 +939,13 @@ test("conductor activity accelerates during ultimate and ordinary fire can disma
   assert.equal(enemy.state, "dead");
   assert.equal(game.player.shear, 0);
   assert.equal(game.companion, null);
-  assert.equal(
-    game.pickups.filter((pickup) => pickup.kind === "scrap").length,
-    4,
-  );
+  assert.equal(game.pickups.filter((pickup) => pickup.kind === "scrap").length, 4);
 });
 
 test("conductor placement previews the same connected corridor width and vertical bounds that damage consumes", () => {
   const { game, enemy } = fixture("snipcart", { x: -7, z: 10 });
   Object.assign(enemy, { x: 4, z: 0, state: "recovery", cooldown: 100 });
-  game.conductors = [
-    { id: "existing", x: 7, y: 0, z: 0, cooldown: 100, flash: 0 },
-  ];
+  game.conductors = [{ id: "existing", x: 7, y: 0, z: 0, cooldown: 100, flash: 0 }];
   const aim = rayTo(game, { x: -7, y: 0, z: 0 });
   const preview = game.previewAttack("conductor", aim);
   assert(preview.valid);
@@ -1059,9 +964,7 @@ test("conductor placement previews the same connected corridor width and vertica
     yMax: 2.35,
   });
   assert(
-    preview.segments.some(
-      (segment) => JSON.stringify(segment) === JSON.stringify(corridor),
-    ),
+    preview.segments.some((segment) => JSON.stringify(segment) === JSON.stringify(corridor)),
     "ordinary trajectory rendering also includes the complete link",
   );
   assert(game._cast("conductor", aim));
@@ -1104,8 +1007,5 @@ test("a new descent can rebound on the same worker after vertical separation", (
   assert.equal(game.player.x, 0);
   assert.equal(game.player.z, 0);
   assert(game.player.vy > 0);
-  assert.equal(
-    game.drainEvents().filter((event) => event.type === "bounce").length,
-    2,
-  );
+  assert.equal(game.drainEvents().filter((event) => event.type === "bounce").length, 2);
 });

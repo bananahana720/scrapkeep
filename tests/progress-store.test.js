@@ -44,10 +44,7 @@ test("stale tabs retain both run receipts despite interleaved aggregate overwrit
   const reopened = createProgressStore(shared, "progress").read();
   assert.equal(reopened.profile.classes.scavenger.xp, 100);
   assert.equal(reopened.profile.classes.scavenger.runs, 2);
-  assert.deepEqual(
-    new Set(reopened.profile.settled),
-    new Set(["first", "second"]),
-  );
+  assert.deepEqual(new Set(reopened.profile.settled), new Set(["first", "second"]));
   assert.equal(reopened.storageAvailable, true);
   assert.ok(shared.getItem("progress.run.first"));
   assert.ok(shared.getItem("progress.run.second"));
@@ -82,10 +79,7 @@ test("malformed and mismatched receipts cannot add XP or select arbitrary storag
   const store = createProgressStore(shared, "progress");
   assert.equal(store.read().profile.classes.scavenger.xp, 0);
   assert.equal(store.record(run("../unsafe")).awarded, 0);
-  assert.equal(
-    shared.getItem("progress.run.../unsafe"),
-    JSON.stringify(run("../unsafe")),
-  );
+  assert.equal(shared.getItem("progress.run.../unsafe"), JSON.stringify(run("../unsafe")));
   assert.equal(store.record(run("valid")).awarded, 50);
 });
 
@@ -126,10 +120,7 @@ test("write denial preserves receipts locally and a retry can persist them", () 
   const retry = store.record(run("retry"));
   assert.equal(retry.awarded, 0);
   assert.equal(retry.storageAvailable, true);
-  assert.equal(
-    createProgressStore(shared, "progress").read().profile.classes.scavenger.xp,
-    50,
-  );
+  assert.equal(createProgressStore(shared, "progress").read().profile.classes.scavenger.xp, 50);
 });
 
 test("a later successful record flushes every earlier unsaved receipt", () => {

@@ -56,11 +56,16 @@ test("a new record prints the table, posture, packs and causes", () => {
 });
 
 test("wave 13 pack rows print the faction with its kinds", () => {
-  const stages = [{ ...newRecord.stages[0], packs: [
-    { faction: "fleet", kinds: ["chaser", "lobber"] },
-    { faction: "fleet", kinds: ["chaser", "lobber"] },
-    { faction: "swarm", kinds: [] },
-  ] }];
+  const stages = [
+    {
+      ...newRecord.stages[0],
+      packs: [
+        { faction: "fleet", kinds: ["chaser", "lobber"] },
+        { faction: "fleet", kinds: ["chaser", "lobber"] },
+        { faction: "swarm", kinds: [] },
+      ],
+    },
+  ];
   const line = summarize({ ...newRecord, stages }, 90);
   assert.match(line, /\| packs fleet\[chaser\+lobber\]x2,swarmx1 \|/);
 });
@@ -71,7 +76,11 @@ test("the last line of a run is the run, and the CLI reads both kinds", () => {
   assert.equal(readRuns(text).length, 2);
   const file = path.join(scratch, "runs.ndjson");
   writeFileSync(file, text + "\n");
-  const result = spawnSync(process.execPath, [path.join(scripts, "run-summary.mjs"), "--file", file, "--last", "1"], { encoding: "utf8" });
+  const result = spawnSync(
+    process.execPath,
+    [path.join(scripts, "run-summary.mjs"), "--file", file, "--last", "1"],
+    { encoding: "utf8" },
+  );
   assert.equal(result.status, 0, result.stderr);
   const lines = result.stdout.trim().split("\n");
   assert.equal(lines[0], `# ${file}`);
@@ -80,6 +89,9 @@ test("the last line of a run is the run, and the CLI reads both kinds", () => {
 });
 
 test("defaultLog follows the custom user dir, so the Scrapkeep rename still finds the saves", () => {
-  assert.equal(defaultLog({ XDG_DATA_HOME: "/d" }, "/h"), "/d/godot/app_userdata/core-loop/runs.ndjson");
+  assert.equal(
+    defaultLog({ XDG_DATA_HOME: "/d" }, "/h"),
+    "/d/godot/app_userdata/core-loop/runs.ndjson",
+  );
   assert.equal(defaultLog({}, "/h"), "/h/.local/share/godot/app_userdata/core-loop/runs.ndjson");
 });

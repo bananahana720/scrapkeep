@@ -93,16 +93,12 @@ const badges = [
   { xp: 350, name: "Storm rider" },
   { xp: 700, name: "Orchard legend" },
 ];
-const integer = (n, max = Number.MAX_SAFE_INTEGER) =>
-  Number.isSafeInteger(n) && n >= 0 && n <= max;
+const integer = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 export function createProfile() {
   return {
     version: 1,
     classes: Object.fromEntries(
-      Object.keys(HEROES).map((id) => [
-        id,
-        { xp: 0, runs: 0, wins: 0, bestScore: 0, bestWave: 0 },
-      ]),
+      Object.keys(HEROES).map((id) => [id, { xp: 0, runs: 0, wins: 0, bestScore: 0, bestWave: 0 }]),
     ),
     settled: [],
     blueprints: [],
@@ -112,27 +108,18 @@ export function parseProfile(raw) {
   const result = createProfile();
   try {
     const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (!data || data.version !== 1 || typeof data.classes !== "object")
-      return result;
+    if (!data || data.version !== 1 || typeof data.classes !== "object") return result;
     for (const id of Object.keys(HEROES)) {
       for (const key of Object.keys(result.classes[id])) {
         const value = data.classes?.[id]?.[key];
-        if (
-          integer(
-            value,
-            key === "bestWave" ? TOTAL_WAVES : Number.MAX_SAFE_INTEGER,
-          )
-        )
+        if (integer(value, key === "bestWave" ? TOTAL_WAVES : Number.MAX_SAFE_INTEGER))
           result.classes[id][key] = value;
       }
     }
     result.settled = [
       ...new Set(
         Array.isArray(data.settled)
-          ? data.settled.filter(
-              (id) =>
-                typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id),
-            )
+          ? data.settled.filter((id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id))
           : [],
       ),
     ];
@@ -148,8 +135,7 @@ export function serializeProfile(profile) {
   return JSON.stringify(parseProfile(profile));
 }
 export function masteryFor(profile, classId) {
-  const stats =
-    parseProfile(profile).classes[classId] || createProfile().classes.scavenger;
+  const stats = parseProfile(profile).classes[classId] || createProfile().classes.scavenger;
   const level = badges.findLastIndex((badge) => stats.xp >= badge.xp);
   const next = badges[level + 1];
   return {
@@ -157,9 +143,7 @@ export function masteryFor(profile, classId) {
     level,
     badge: badges[level].name,
     nextXp: next?.xp ?? null,
-    progress: next
-      ? (stats.xp - badges[level].xp) / (next.xp - badges[level].xp)
-      : 1,
+    progress: next ? (stats.xp - badges[level].xp) / (next.xp - badges[level].xp) : 1,
     blueprint: stats.xp >= 150 ? HEROES[classId]?.blueprint : null,
   };
 }
@@ -204,10 +188,7 @@ export function settleRun(profile, run) {
   };
 }
 export function dailySeed(date = new Date()) {
-  const text =
-    typeof date === "string"
-      ? date.slice(0, 10)
-      : date.toISOString().slice(0, 10);
+  const text = typeof date === "string" ? date.slice(0, 10) : date.toISOString().slice(0, 10);
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(text) ||
     !Number.isFinite(Date.parse(`${text}T00:00:00Z`)) ||
@@ -231,9 +212,7 @@ export function encodeChallenge(challenge) {
 }
 export function decodeChallenge(raw) {
   if (typeof raw !== "string" || raw.length > 100) return null;
-  const match = /^1\.(\d{1,10})\.(scavenger|engineer|warden)\.(\d{1,10})$/.exec(
-    raw,
-  );
+  const match = /^1\.(\d{1,10})\.(scavenger|engineer|warden)\.(\d{1,10})$/.exec(raw);
   if (!match) return null;
   const value = {
     seed: Number(match[1]),

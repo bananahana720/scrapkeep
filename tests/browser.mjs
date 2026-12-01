@@ -1,17 +1,11 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-const artifactDirectory = path.resolve(
-  process.env.ARTIFACT_DIR || "artifacts/local",
-);
+const artifactDirectory = path.resolve(process.env.ARTIFACT_DIR || "artifacts/local");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   headless: true,
-  args: [
-    "--no-sandbox",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-  ],
+  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 try {
   const page = await browser.newPage({
@@ -19,15 +13,11 @@ try {
     }),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(
-    (process.env.GAME_URL || "http://localhost:5173") + "/?qa&quality=low",
-  );
+  await page.goto((process.env.GAME_URL || "http://localhost:5173") + "/?qa&quality=low");
   await page.locator("#qa-run").click();
-  await page.waitForFunction(
-    () => document.getElementById("qa-panel")?.dataset.result,
-    null,
-    { timeout: 120000 },
-  );
+  await page.waitForFunction(() => document.getElementById("qa-panel")?.dataset.result, null, {
+    timeout: 120000,
+  });
   const records = await page.locator("#qa-panel").getAttribute("data-records");
   const result = await page.locator("#qa-panel").getAttribute("data-result");
   await mkdir(artifactDirectory, { recursive: true });

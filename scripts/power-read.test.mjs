@@ -1,11 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PowerReadError, TARGETS, CENTRE_LIMIT, command, net, parseArgs, parseRow, renderPage, summarize } from "./power-read.mjs";
+import {
+  PowerReadError,
+  TARGETS,
+  CENTRE_LIMIT,
+  command,
+  net,
+  parseArgs,
+  parseRow,
+  renderPage,
+  summarize,
+} from "./power-read.mjs";
 
 const row = (pilot, depth, over = {}) => ({
-  pilot, depth, rendered: true, area: 0.2, noise_area: 0.05, energy: 0.1, heat: 0.05, ink: 0.02, centre: 0.4,
-  knock_m: 8, sound_layers: 3,
-  sounds: ["core_slam", "womp", "hit_thwack"], heft: 1, parts: [], picks: [], damage: 20, fx_spawned: 7, ...over,
+  pilot,
+  depth,
+  rendered: true,
+  area: 0.2,
+  noise_area: 0.05,
+  energy: 0.1,
+  heat: 0.05,
+  ink: 0.02,
+  centre: 0.4,
+  knock_m: 8,
+  sound_layers: 3,
+  sounds: ["core_slam", "womp", "hit_thwack"],
+  heft: 1,
+  parts: [],
+  picks: [],
+  damage: 20,
+  fx_spawned: 7,
+  ...over,
 });
 
 test("parseArgs reads pilots, jobs and render mode", () => {
@@ -25,7 +50,13 @@ test("command renders under xvfb by default and headless without pixels", () => 
   assert.ok(xvfb.argv.includes("Dummy"), "a displayed read makes no sound");
   const none = command({ binary: "/g", pilot: "tally", depth: 4, out: "/o", render: "none" });
   assert.equal(none.cmd, "/g");
-  assert.deepEqual(none.argv.slice(-5), ["--", "--pilot=tally", "--depth=4", "--out=/o", "--render=0"]);
+  assert.deepEqual(none.argv.slice(-5), [
+    "--",
+    "--pilot=tally",
+    "--depth=4",
+    "--out=/o",
+    "--render=0",
+  ]);
   assert.ok(none.argv.includes("--headless"));
 });
 
@@ -37,7 +68,14 @@ test("parseRow takes the tool's last row line", () => {
 test("summarize compares grown with first fight against the targets", () => {
   const rows = [
     row("tally", 0),
-    row("tally", 4, { area: 0.35, energy: 0.3, heat: 0.15, ink: 0.06, knock_m: 16, sound_layers: 4 }),
+    row("tally", 4, {
+      area: 0.35,
+      energy: 0.3,
+      heat: 0.15,
+      ink: 0.06,
+      knock_m: 16,
+      sound_layers: 4,
+    }),
     row("tarn", 0),
     row("tarn", 4, { area: 0.25, noise_area: 0.1, energy: 0.2, centre: 0.6 }),
   ];

@@ -6,16 +6,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import * as THREE from "three";
 import { WEAPONS } from "./game.js";
 import { createHeroModel } from "./heroes.js";
-import {
-  C,
-  mat,
-  mesh,
-  geos,
-  weaponModel,
-  enemyModel,
-  buildYard,
-  makeBallCore,
-} from "./art.js";
+import { C, mat, mesh, geos, weaponModel, enemyModel, buildYard, makeBallCore } from "./art.js";
 function glowTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
@@ -109,15 +100,9 @@ export class World {
     this.color = new THREE.Color();
     this.rings = [];
     this.templates = {
-      pickups: Object.fromEntries(
-        Object.keys(WEAPONS).map((k) => [k, weaponModel(k, true)]),
-      ),
-      weapons: Object.fromEntries(
-        Object.keys(WEAPONS).map((k) => [k, weaponModel(k)]),
-      ),
-      enemies: Object.fromEntries(
-        ["bug", "runner", "tank", "boss"].map((k) => [k, enemyModel(k)]),
-      ),
+      pickups: Object.fromEntries(Object.keys(WEAPONS).map((k) => [k, weaponModel(k, true)])),
+      weapons: Object.fromEntries(Object.keys(WEAPONS).map((k) => [k, weaponModel(k)])),
+      enemies: Object.fromEntries(["bug", "runner", "tank", "boss"].map((k) => [k, enemyModel(k)])),
     };
     this.composer = new EffectComposer(this.renderer);
     this.composer.renderTarget1.samples = 4;
@@ -134,18 +119,12 @@ export class World {
     );
     this.ao.blendIntensity = 0.8;
     this.composer.addPass(this.ao);
-    this.bloom = new UnrealBloomPass(
-      new THREE.Vector2(800, 600),
-      0.25,
-      0.4,
-      1.15,
-    );
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(800, 600), 0.25, 0.4, 1.15);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.renderer.info.autoReset = false;
     this.setQuality(
-      new URLSearchParams(location.search).get("quality") === "low" ||
-        window.innerWidth < 700,
+      new URLSearchParams(location.search).get("quality") === "low" || window.innerWidth < 700,
     );
     this.resize();
     window.addEventListener("resize", () => this.resize());
@@ -233,16 +212,10 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
   screenDirection(x, z) {
-    const r = new THREE.Vector3().setFromMatrixColumn(
-      this.camera.matrixWorld,
-      0,
-    );
+    const r = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
     r.y = 0;
     r.normalize();
-    const d = new THREE.Vector3().setFromMatrixColumn(
-      this.camera.matrixWorld,
-      1,
-    );
+    const d = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
     d.y = 0;
     d.normalize().negate();
     return { x: r.x * x + d.x * z, z: r.z * x + d.z * z };
@@ -257,10 +230,7 @@ export class World {
   floorPoint(clientX, clientY) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
-      new THREE.Vector2(
-        (clientX / this.width) * 2 - 1,
-        (-clientY / this.height) * 2 + 1,
-      ),
+      new THREE.Vector2((clientX / this.width) * 2 - 1, (-clientY / this.height) * 2 + 1),
       this.camera,
     );
     return ray.ray.intersectPlane(
@@ -326,8 +296,7 @@ export class World {
       this.burst(e.x, e.z, C.orange, e.kind === "boss" ? 50 : 15, 4);
       this.shake = Math.max(this.shake, e.kind === "boss" ? 0.24 : 0.065);
     }
-    if (e.type === "impact")
-      this.burst(e.x, e.z, WEAPONS[e.kind].color, 3, 1.4);
+    if (e.type === "impact") this.burst(e.x, e.z, WEAPONS[e.kind].color, 3, 1.4);
     if (e.type === "dash") {
       this.burst(e.x, e.z, C.mint, 12, 2);
       this.shake = 0.05;
@@ -354,13 +323,7 @@ export class World {
     if (e.type === "chain") {
       for (let i = 0; i < 7; i++) {
         const t = i / 7;
-        this.burst(
-          e.x + (e.tx - e.x) * t,
-          e.z + (e.tz - e.z) * t,
-          C.mint,
-          1,
-          0.3,
-        );
+        this.burst(e.x + (e.tx - e.x) * t, e.z + (e.tz - e.z) * t, C.mint, 1, 0.3);
       }
     }
     if (e.type === "level" || e.type === "clear")
@@ -414,16 +377,9 @@ export class World {
     this.lastRun = game.time;
     const rollingDistance = Math.hypot(p.x - this.lastX, p.z - this.lastZ);
     if (rollingDistance > 0.0001 && rollingDistance < 1) {
-      const axis = new THREE.Vector3(
-        p.z - this.lastZ,
-        0,
-        -(p.x - this.lastX),
-      ).normalize();
+      const axis = new THREE.Vector3(p.z - this.lastZ, 0, -(p.x - this.lastX)).normalize();
       this.core.quaternion.premultiply(
-        new THREE.Quaternion().setFromAxisAngle(
-          axis,
-          rollingDistance / p.radius,
-        ),
+        new THREE.Quaternion().setFromAxisAngle(axis, rollingDistance / p.radius),
       );
     }
     this.lastX = p.x;
@@ -444,8 +400,7 @@ export class World {
     }
     this.hero.position.set(p.x, p.radius * 2 + 0.12 + bounce, p.z);
     this.hero.rotation.y =
-      Math.atan2(this.cameraBase.x, this.cameraBase.z) +
-      Math.sin(t * 1.4) * 0.08;
+      Math.atan2(this.cameraBase.x, this.cameraBase.z) + Math.sin(t * 1.4) * 0.08;
     this.hero.rotation.z = -p.vx * 0.009;
     this.playerHalo.position.set(p.x, 0.19, p.z);
     this.playerHalo.scale.setScalar(p.radius);
@@ -463,13 +418,7 @@ export class World {
     });
     this.syncEntities(game.enemies, "enemies", (o, e) => {
       const scale =
-        e.type === "boss"
-          ? 2.55
-          : e.type === "tank"
-            ? 1.4
-            : e.type === "runner"
-              ? 0.85
-              : 1;
+        e.type === "boss" ? 2.55 : e.type === "tank" ? 1.4 : e.type === "runner" ? 0.85 : 1;
       o.position.set(
         e.x,
         0.13 + Math.abs(Math.sin(t * (e.freeze > 0 ? 1 : 14) + e.bob)) * 0.08,
@@ -500,60 +449,32 @@ export class World {
       this.healthMesh.setMatrixAt(i * 2, this.dummy.matrix);
       this.healthMesh.setColorAt(i * 2, this.color.set(C.dark));
       this.dummy.position.y += 0.007;
-      this.dummy.position.addScaledVector(
-        this.cameraBase.clone().normalize(),
-        0.06,
-      );
+      this.dummy.position.addScaledVector(this.cameraBase.clone().normalize(), 0.06);
       this.dummy.scale.x = width * Math.max(0, e.hp / e.maxHp);
       this.dummy.updateMatrix();
       this.healthMesh.setMatrixAt(i * 2 + 1, this.dummy.matrix);
-      this.healthMesh.setColorAt(
-        i * 2 + 1,
-        this.color.set(e.freeze > 0 ? C.mint : C.orange),
-      );
+      this.healthMesh.setColorAt(i * 2 + 1, this.color.set(e.freeze > 0 ? C.mint : C.orange));
     });
     this.healthMesh.instanceMatrix.needsUpdate = true;
-    if (this.healthMesh.instanceColor)
-      this.healthMesh.instanceColor.needsUpdate = true;
+    if (this.healthMesh.instanceColor) this.healthMesh.instanceColor.needsUpdate = true;
     this.shotMesh.count = Math.min(game.projectiles.length, 220);
     game.projectiles.slice(0, 220).forEach((s, i) => {
       this.dummy.position.set(s.x, s.y, s.z);
       const target = game.enemies.find((e) => e.id === s.target);
       const direction = new THREE.Vector3(
         target ? target.x - s.x : 0,
-        target
-          ? (target.type === "boss"
-              ? 1.45
-              : target.type === "tank"
-                ? 0.85
-                : 0.6) - s.y
-          : 0,
+        target ? (target.type === "boss" ? 1.45 : target.type === "tank" ? 0.85 : 0.6) - s.y : 0,
         target ? target.z - s.z : 1,
       ).normalize();
-      this.dummy.quaternion.setFromUnitVectors(
-        new THREE.Vector3(0, 0, 1),
-        direction,
-      );
-      this.dummy.scale.set(
-        s.type === "pipe" ? 0.18 : 0.065,
-        0.055,
-        s.type === "pipe" ? 0.3 : 0.8,
-      );
+      this.dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
+      this.dummy.scale.set(s.type === "pipe" ? 0.18 : 0.065, 0.055, s.type === "pipe" ? 0.3 : 0.8);
       this.dummy.updateMatrix();
       this.shotMesh.setMatrixAt(i, this.dummy.matrix);
-      this.shotMesh.setColorAt(
-        i,
-        this.color.set(WEAPONS[s.type].color).multiplyScalar(3),
-      );
+      this.shotMesh.setColorAt(i, this.color.set(WEAPONS[s.type].color).multiplyScalar(3));
     });
     this.shotMesh.instanceMatrix.needsUpdate = true;
-    if (this.shotMesh.instanceColor)
-      this.shotMesh.instanceColor.needsUpdate = true;
-    if (
-      game.mode === "playing" &&
-      rollingDistance > 0.025 &&
-      Math.random() < 0.55
-    )
+    if (this.shotMesh.instanceColor) this.shotMesh.instanceColor.needsUpdate = true;
+    if (game.mode === "playing" && rollingDistance > 0.025 && Math.random() < 0.55)
       this.particles.push({
         x: p.x,
         y: 0.2,
@@ -589,8 +510,7 @@ export class World {
       this.particleMesh.setColorAt(i, this.color.set(a.color));
     });
     this.particleMesh.instanceMatrix.needsUpdate = true;
-    if (this.particleMesh.instanceColor)
-      this.particleMesh.instanceColor.needsUpdate = true;
+    if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
     this.rings = this.rings.filter((r) => {
       r.time += dt;
       r.m.scale.setScalar(0.3 + r.time * r.size * 2);

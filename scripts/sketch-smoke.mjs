@@ -25,7 +25,7 @@ const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const binary = resolveGodotBinary();
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
-// On macOS the headless engine reports the dummy renderer's unreleased handles and the resources
+// quirk: headless Godot on macOS logs dummy-renderer RID/resource teardown noise at exit.
 const TEARDOWN_NOISE =
   /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 export const withoutTeardownNoise = (output, platform = process.platform) =>
@@ -965,8 +965,7 @@ export const IMPORT_TRIES = 3;
 const CRASH_SIGNALS = new Set(["SIGSEGV", "SIGABRT"]);
 const CRASH_CODES = new Set([139, 134]);
 
-// What one import try came to. Godot 4.7.2's threaded font reimport can crash the first import of
-// those missing files still print SCRIPT ERROR; the next import finds the files there.
+// quirk: Godot 4.7.2 threaded font reimport can crash or log SCRIPT ERROR on the first pass before succeeding on retry.
 export function importTry({ exit, signal = null, scriptErrors = 0 }) {
   if (exit === 0) return scriptErrors > 0 ? "script errors" : "ok";
   return CRASH_SIGNALS.has(signal) || CRASH_CODES.has(exit) ? "engine crash" : "failed";

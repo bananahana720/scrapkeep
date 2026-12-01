@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -28,7 +36,9 @@ function launch(args) {
   });
   let forwarded = null;
   try {
-    forwarded = readFileSync(log, "utf8").split("\n").filter((line) => line !== "");
+    forwarded = readFileSync(log, "utf8")
+      .split("\n")
+      .filter((line) => line !== "");
   } catch {
     forwarded = null;
   }

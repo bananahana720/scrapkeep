@@ -627,7 +627,7 @@ export function hashFindings(project, manifests) {
   return rejected.map((r) => ({ kind: "stale", where: r.file, what: r.why }));
 }
 
-// before. ffmpeg writes pages one second long unless told otherwise, which made a section change deep
+// quirk: ffmpeg writes 1s Ogg pages unless bounded by -page_duration, stalling section seeks.
 export const MAX_OGG_PAGE_S = 0.1;
 export function oggLongestPage(data) {
   let rate = 0;

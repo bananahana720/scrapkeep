@@ -26,10 +26,7 @@ const report = {
   hashes: {},
 };
 const save = () =>
-  writeFile(
-    path.join(output, "report.json"),
-    JSON.stringify(report, null, 2) + "\n",
-  );
+  writeFile(path.join(output, "report.json"), JSON.stringify(report, null, 2) + "\n");
 await save();
 async function sourceFiles(directory) {
   const files = [];
@@ -81,9 +78,7 @@ try {
     await save();
     if (child.status !== 0 || child.error) {
       process.stderr.write(log);
-      throw new Error(
-        name + " failed; inspect " + path.join(output, name + ".log"),
-      );
+      throw new Error(name + " failed; inspect " + path.join(output, name + ".log"));
     }
     process.stdout.write("PASS " + name + "\n");
   }
@@ -96,7 +91,5 @@ try {
 } finally {
   report.finishedAt = new Date().toISOString();
   await save();
-  process.stdout.write(
-    "Verification report: " + path.join(output, "report.json") + "\n",
-  );
+  process.stdout.write("Verification report: " + path.join(output, "report.json") + "\n");
 }

@@ -7,9 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { inspectGlb } from "../scripts/asset-inspect.mjs";
 
-const cli = fileURLToPath(
-  new URL("../scripts/asset-inspect.mjs", import.meta.url),
-);
+const cli = fileURLToPath(new URL("../scripts/asset-inspect.mjs", import.meta.url));
 function fixture({
   triangles = 1,
   indexed = true,
@@ -44,14 +42,10 @@ function fixture({
         ...(stride === 12 ? {} : { byteStride: stride }),
       },
     ],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: vertices, type: "VEC3" },
-    ],
+    accessors: [{ bufferView: 0, componentType: 5126, count: vertices, type: "VEC3" }],
     meshes: [
       {
-        primitives: [
-          { attributes: { POSITION: 0 }, ...(indexed ? { indices: 1 } : {}) },
-        ],
+        primitives: [{ attributes: { POSITION: 0 }, ...(indexed ? { indices: 1 } : {}) }],
       },
     ],
     nodes: [{ mesh: 0 }],
@@ -159,19 +153,16 @@ test("subtree world bounds retain ancestor TRS and matrix transforms", () => {
       ];
     },
   });
-  assert.deepEqual(
-    inspectGlb(bytes, { nodes: [1] }).selection.static_world_bounds,
-    { min: [10, 0, 0], max: [12, 3, 0] },
-  );
+  assert.deepEqual(inspectGlb(bytes, { nodes: [1] }).selection.static_world_bounds, {
+    min: [10, 0, 0],
+    max: [12, 3, 0],
+  });
   const matrix = fixture({
     edit: (d) => {
       d.nodes[0].matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1];
     },
   });
-  assert.deepEqual(
-    inspectGlb(matrix).selection.static_world_bounds.min,
-    [4, 5, 6],
-  );
+  assert.deepEqual(inspectGlb(matrix).selection.static_world_bounds.min, [4, 5, 6]);
 });
 test("animation, skin or morph keeps deformed bounds explicitly unknown", () => {
   for (const edit of [
@@ -368,16 +359,14 @@ const malformed = [
   ],
 ];
 for (const [name, edit, message] of malformed)
-  test(`rejects ${name}`, () =>
-    assert.throws(() => inspectGlb(fixture({ edit })), message));
+  test(`rejects ${name}`, () => assert.throws(() => inspectGlb(fixture({ edit })), message));
 test("overlapping subtrees and invalid explicit roots fail", () => {
   const bytes = fixture({
     edit: (d) => {
       d.nodes = [{ children: [1] }, { mesh: 0 }];
     },
   });
-  for (const nodes of [[0, 1], [1, 1], [9], []])
-    assert.throws(() => inspectGlb(bytes, { nodes }));
+  for (const nodes of [[0, 1], [1, 1], [9], []]) assert.throws(() => inspectGlb(bytes, { nodes }));
 });
 test("invalid GLB lengths, alignment, chunk order and header fail", () => {
   const valid = fixture();
@@ -400,9 +389,7 @@ test("optional material metadata does not block core geometry", () => {
       fixture({
         edit: (d) => {
           d.extensionsUsed = ["KHR_materials_specular"];
-          d.materials = [
-            { extensions: { KHR_materials_specular: { specularFactor: 0.5 } } },
-          ];
+          d.materials = [{ extensions: { KHR_materials_specular: { specularFactor: 0.5 } } }];
         },
       }),
     ).inventory.triangles,
@@ -519,10 +506,7 @@ test("failed inspection writes explicitly invalid receipt safely", (t) => {
       }),
     ),
     output = path.join(dir, "failed.json");
-  assert.equal(
-    execute([file, "--output", output, "--profile", "generic-30k"]).code,
-    1,
-  );
+  assert.equal(execute([file, "--output", output, "--profile", "generic-30k"]).code, 1);
   assert.equal(JSON.parse(fs.readFileSync(output)).status, "invalid");
 });
 test("batch totals selected instances and does not claim shared bounds", (t) => {
@@ -560,9 +544,7 @@ for (const [indexComponent, sentinel] of [
       () => inspectGlb(fixture({ ...options, indexValues: [0, 1, sentinel] })),
       /Reserved primitive-restart index value/,
     );
-    const valid = inspectGlb(
-      fixture({ ...options, indexValues: [0, 1, sentinel - 1] }),
-    );
+    const valid = inspectGlb(fixture({ ...options, indexValues: [0, 1, sentinel - 1] }));
     assert.equal(valid.selection.triangles, 1);
     assert.equal(valid.inventory.vertices, sentinel + 1);
   });
@@ -572,10 +554,7 @@ test("rejects reserved U32 index explicitly before POSITION range validation", (
     () => inspectGlb(fixture({ indexValues: [0, 1, 4294967295] })),
     /Reserved primitive-restart index value/,
   );
-  assert.equal(
-    inspectGlb(fixture({ indexValues: [0, 1, 2] })).selection.triangles,
-    1,
-  );
+  assert.equal(inspectGlb(fixture({ indexValues: [0, 1, 2] })).selection.triangles, 1);
 });
 
 test("an option cannot consume the next option as its missing value", (t) => {
@@ -622,10 +601,7 @@ test("a -col node counts under collision_nodes, not draws", () => {
 });
 test("a park recipe base GLB draws once and carries one -col node", () => {
   const glb = fileURLToPath(
-    new URL(
-      "../sketches/core-loop/assets/models/park/half_pipe_concrete.glb",
-      import.meta.url,
-    ),
+    new URL("../sketches/core-loop/assets/models/park/half_pipe_concrete.glb", import.meta.url),
   );
   const r = inspectGlb(fs.readFileSync(glb));
   assert.equal(r.selection.primitives, 2);

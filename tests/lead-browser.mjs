@@ -5,13 +5,9 @@ import path from "node:path";
 import os from "node:os";
 import { createLeadServer } from "../server/index.js";
 
-const artifactDirectory = path.resolve(
-  process.env.ARTIFACT_DIR || "artifacts/local",
-);
+const artifactDirectory = path.resolve(process.env.ARTIFACT_DIR || "artifacts/local");
 await mkdir(artifactDirectory, { recursive: true });
-const temporary = await mkdtemp(
-  path.join(os.tmpdir(), "scrapkeep-browser-leads-"),
-);
+const temporary = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-browser-leads-"));
 let app, browser;
 try {
   app = await createLeadServer({
@@ -23,11 +19,7 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
     headless: true,
-    args: [
-      "--no-sandbox",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-    ],
+    args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const checks = [],
     errors = [];
@@ -43,16 +35,11 @@ try {
   await page.locator("#start").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   check(
     "Production excludes QA globals and controls",
-    await page.evaluate(
-      () => !window.__scrapkeep && !document.querySelector("#qa-panel"),
-    ),
+    await page.evaluate(() => !window.__scrapkeep && !document.querySelector("#qa-panel")),
   );
 
   await page.locator("#open-collection").click();
@@ -64,10 +51,9 @@ try {
   );
   await page.locator("#lead-submit").click();
   await page
-    .getByText(
-      "Enter a contact detail and tick its permission box to choose your updates.",
-      { exact: true },
-    )
+    .getByText("Enter a contact detail and tick its permission box to choose your updates.", {
+      exact: true,
+    })
     .waitFor();
   check("Contact without opt-in is rejected by UI", true);
   await page.locator('[data-hero="engineer"]').click();
@@ -77,14 +63,11 @@ try {
   await page.locator("#consent-sms").check();
   await page.locator("#lead-submit").click();
   await page
-    .getByText(
-      "Saved. Your interest in Rivet is on this server. No messages have been sent.",
-      { exact: true },
-    )
+    .getByText("Saved. Your interest in Rivet is on this server. No messages have been sent.", {
+      exact: true,
+    })
     .waitFor();
-  let stored = JSON.parse(
-    await readFile(path.join(temporary, "leads.json"), "utf8"),
-  );
+  let stored = JSON.parse(await readFile(path.join(temporary, "leads.json"), "utf8"));
   check(
     "Real browser POST stores both opted-in channels and hero interest",
     stored.leads.length === 1 &&
@@ -104,14 +87,11 @@ try {
   await page.locator("#consent-email").check();
   await page.locator("#lead-submit").click();
   await page
-    .getByText(
-      "Saved. Your interest in Rivet is on this server. No messages have been sent.",
-      { exact: true },
-    )
+    .getByText("Saved. Your interest in Rivet is on this server. No messages have been sent.", {
+      exact: true,
+    })
     .waitFor();
-  stored = JSON.parse(
-    await readFile(path.join(temporary, "leads.json"), "utf8"),
-  );
+  stored = JSON.parse(await readFile(path.join(temporary, "leads.json"), "utf8"));
   check(
     "Browser retry does not duplicate the lead or discard SMS consent",
     stored.leads.length === 1 && stored.leads[0].contacts.sms.length === 1,
@@ -128,21 +108,16 @@ try {
     .waitFor();
   check(
     "Network failure shows error and preserves retry input",
-    (await page.locator("#lead-email").inputValue()) ===
-      "failed-save@example.com" &&
+    (await page.locator("#lead-email").inputValue()) === "failed-save@example.com" &&
       (await page.locator("#lead-submit").isEnabled()),
   );
   await page.unroute("**/api/leads");
   await page.locator(".dialog-close").click();
   await page.goto(url + "/?quality=low#challenge=1.42.warden.5000");
-  await page
-    .getByText("A FRIEND LEFT YOU A CHALLENGE", { exact: true })
-    .waitFor();
+  await page.getByText("A FRIEND LEFT YOU A CHALLENGE", { exact: true }).waitFor();
   check(
     "Shared challenge selects its required hero",
-    (await page
-      .locator('[data-class="warden"]')
-      .getAttribute("aria-pressed")) === "true",
+    (await page.locator('[data-class="warden"]').getAttribute("aria-pressed")) === "true",
   );
   await page.locator("#start").click();
   await page.getByText("TARGET 5,000", { exact: true }).waitFor();
@@ -150,19 +125,13 @@ try {
   await page.locator("#pause").click();
   await page.locator("#menu-button").click();
   await page.locator("#daily-start").click();
-  check(
-    "Daily expedition clears a prior friend challenge",
-    !new URL(page.url()).hash,
-  );
+  check("Daily expedition clears a prior friend challenge", !new URL(page.url()).hash);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url + "/?quality=low");
   await page.locator("#start").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   await page.screenshot({
     path: path.join(artifactDirectory, "expedition-mobile-menu.png"),
@@ -179,8 +148,7 @@ try {
       })),
   }));
   check(
-    "Phone title screen has no horizontal overflow: " +
-      JSON.stringify(mobileBounds),
+    "Phone title screen has no horizontal overflow: " + JSON.stringify(mobileBounds),
     mobileBounds.menu <= mobileBounds.width,
   );
   await page.locator("#open-collection").click();
@@ -198,10 +166,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-class="engineer"]').click();
   await page.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   await page.screenshot({
     path: path.join(artifactDirectory, "expedition-menu.png"),

@@ -56,7 +56,7 @@ export function macPresetDrift(presets) {
   return drift;
 }
 
-// Godot refuses a universal or arm64 macOS export unless the project imports ETC2/ASTC textures. Turning that
+// quirk: Godot requires ETC2/ASTC VRAM compression enabled for universal or arm64 macOS exports.
 export const ASTC_SETTING = "textures/vram_compression/import_etc2_astc=true";
 export function astcProjectText(text) {
   if (text.split("\n").includes(ASTC_SETTING)) return text;
@@ -92,7 +92,7 @@ export function appExecutable(app, list = readdirSync) {
   return path.join(dir, files[0]);
 }
 
-// BUILD.txt. In a .app src/core/build_stamp.gd reads Contents/Resources/BUILD.txt (codesign refuses
+// quirk: macOS codesign rejects loose data files in Contents/MacOS, so BUILD.txt lives in Contents/Resources.
 export function macBuildStamp({ sha, dirty, stamp, godot, stems, selfPlay, boot = null }) {
   return (
     [
@@ -269,7 +269,6 @@ async function main() {
   const stemsFrom = path.resolve(args.stemsFrom ?? defaultStemsFrom(common.stdout.trim()));
   const stemResult = await stems(stemsFrom, app);
 
-  // Contents/MacOS/music_ace have not been tried; codesign may refuse them as it did BUILD.txt there.
   const sha = run("git", ["-C", root, "rev-parse", "HEAD"]).stdout.trim();
   const dirty =
     run("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"]).stdout.trim() !== "";

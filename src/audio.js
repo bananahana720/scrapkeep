@@ -18,11 +18,7 @@ export class AudioEngine {
   toggle() {
     this.muted = !this.muted;
     if (this.master)
-      this.master.gain.setTargetAtTime(
-        this.muted ? 0 : 0.26,
-        this.ctx.currentTime,
-        0.06,
-      );
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.26, this.ctx.currentTime, 0.06);
     return this.muted;
   }
   note(freq, duration = 0.1, type = "sine", volume = 0.2, delay = 0, slide) {
@@ -58,26 +54,20 @@ export class AudioEngine {
     }
     if (e.type === "dash") this.note(110, 0.2, "sawtooth", 0.12, 0, 600);
     if (e.type === "ability") {
-      [220, 330, 440, 660].forEach((n, i) =>
-        this.note(n, 0.3, "triangle", 0.25, i * 0.045),
-      );
+      [220, 330, 440, 660].forEach((n, i) => this.note(n, 0.3, "triangle", 0.25, i * 0.045));
     }
     if (e.type === "wave") {
       this.note(130, 0.3, "triangle", 0.3);
       this.note(195, 0.4, "triangle", 0.3, 0.13);
     }
     if (e.type === "clear" || e.type === "level") {
-      [330, 440, 550, 660].forEach((n, i) =>
-        this.note(n, 0.35, "sine", 0.3, i * 0.08),
-      );
+      [330, 440, 550, 660].forEach((n, i) => this.note(n, 0.35, "sine", 0.3, i * 0.08));
     }
     if (e.type === "breach") {
       this.note(110, 0.3, "sawtooth", 0.25, 0, 40);
     }
     if (e.type === "gameover") {
-      [220, 196, 165, 110].forEach((n, i) =>
-        this.note(n, 0.45, "triangle", 0.3, i * 0.13),
-      );
+      [220, 196, 165, 110].forEach((n, i) => this.note(n, 0.45, "triangle", 0.3, i * 0.13));
     }
   }
   tick(playing) {
@@ -85,21 +75,13 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     if (now < this.nextNote) return;
     this.nextNote = now + 0.24;
-    const bass = [
-      55, 55, 0, 82.41, 55, 0, 73.42, 0, 65.41, 65.41, 0, 98, 65.41, 0, 82.41,
-      0,
-    ];
+    const bass = [55, 55, 0, 82.41, 55, 0, 73.42, 0, 65.41, 65.41, 0, 98, 65.41, 0, 82.41, 0];
     const n = bass[this.step % 16];
     if (n) this.note(n, 0.19, "triangle", 0.12);
     if (this.step % 4 === 0) this.note(100, 0.12, "sine", 0.22, 0, 35);
     if (this.step % 4 === 2) this.note(900, 0.025, "triangle", 0.035, 0, 300);
     if (this.step % 8 === 3)
-      this.note(
-        [440, 523.25, 659.25, 587.33][Math.floor(this.step / 8) % 4],
-        0.35,
-        "sine",
-        0.07,
-      );
+      this.note([440, 523.25, 659.25, 587.33][Math.floor(this.step / 8) % 4], 0.35, "sine", 0.07);
     this.step++;
   }
 }

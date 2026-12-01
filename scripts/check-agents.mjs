@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT } from "./lib/cli.mjs";
+import { parseYamlFrontmatter } from "./lib/markdown.mjs";
 
-const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const scriptRoot = REPO_ROOT;
 
 const VALID_MODELS = new Set(["flash_lite", "flash", "pro", "inherit"]);
 const VALID_NATIVE_TOOLS = new Set([
@@ -56,57 +57,6 @@ async function exists(file) {
 
 async function readNormalized(file) {
   return (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
-}
-
-function unquote(value) {
-  const v = value.trim();
-  if (
-    (v.startsWith('"') && v.endsWith('"') && v.length >= 2) ||
-    (v.startsWith("'") && v.endsWith("'") && v.length >= 2)
-  ) {
-    return v.slice(1, -1);
-  }
-  return v;
-}
-
-function parseYamlFrontmatter(content) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(content);
-  if (!match) return null;
-  const rawBlock = match[1];
-  const fields = {};
-  const rawLines = {};
-  const lines = rawBlock.split("\n");
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const kv = /^([A-Za-z_][A-Za-z0-9_]*):[ \t]?(.*)$/.exec(line);
-    if (!kv) continue;
-    const key = kv[1];
-    const rest = kv[2].trim();
-    rawLines[key] = rest;
-    if (rest === "" && i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) {
-      const items = [];
-      let j = i + 1;
-      while (j < lines.length) {
-        const item = /^\s*-\s+(.+)$/.exec(lines[j]);
-        if (!item) break;
-        items.push(unquote(item[1]));
-        j += 1;
-      }
-      fields[key] = items;
-      i = j - 1;
-      continue;
-    }
-    if (rest.startsWith("[") && rest.endsWith("]")) {
-      fields[key] = rest
-        .slice(1, -1)
-        .split(",")
-        .map((s) => unquote(s))
-        .filter(Boolean);
-      continue;
-    }
-    fields[key] = unquote(rest);
-  }
-  return { fields, rawLines, body: content.slice(match[0].length) };
 }
 
 class Findings {

@@ -20,8 +20,7 @@ const clear = (g) => {
   g.enemies = [];
   g.update(1 / 60);
 };
-const snapshot = (g) =>
-  JSON.stringify(g, (key, value) => (key === "events" ? undefined : value));
+const snapshot = (g) => JSON.stringify(g, (key, value) => (key === "events" ? undefined : value));
 
 test("the expedition ends at fifteen; terminal frames and wave starts cannot resume it", () => {
   const g = new Game();
@@ -236,18 +235,13 @@ test("profile parsing recovers from malformed storage and does not admit corrupt
 });
 
 test("daily and shared challenges retain seed, class and target with strict validation", () => {
-  assert.equal(
-    dailySeed(new Date("2026-09-05T00:00:00Z")),
-    dailySeed("2026-09-05"),
-  );
+  assert.equal(dailySeed(new Date("2026-09-05T00:00:00Z")), dailySeed("2026-09-05"));
   assert.notEqual(dailySeed("2026-09-05"), dailySeed("2026-09-06"));
   assert.throws(() => dailySeed("2026-02-30"));
   assert.throws(() => dailySeed("2026-99-01"));
   const challenge = { seed: 0xffffffff, classId: "warden", targetScore: 42000 };
   assert.deepEqual(decodeChallenge(encodeChallenge(challenge)), challenge);
-  const url = new URL(
-    challengeUrl("https://example.test/play?foo=1", challenge),
-  );
+  const url = new URL(challengeUrl("https://example.test/play?foo=1", challenge));
   assert.deepEqual(
     decodeChallenge(new URLSearchParams(url.hash.slice(1)).get("challenge")),
     challenge,

@@ -42,6 +42,12 @@ test("denies force pushes (including with git -C / global flags), npm publish, g
     ["write_to_file", "TargetFile"],
     ["replace_file_content", "TargetFile"],
     ["multi_replace_file_content", "AbsolutePath"],
+    ["read_file", "Path"],
+    ["view_file", "AbsolutePath"],
+    ["grep_search", "SearchPath"],
+    ["find_by_name", "SearchDirectory"],
+    ["list_dir", "DirectoryPath"],
+    ["Read", "file_path"],
   ]) {
     const res = evaluateHook({
       toolCall: {
@@ -51,6 +57,19 @@ test("denies force pushes (including with git -C / global flags), npm publish, g
       cwd: root,
     });
     assert.equal(res.decision, "deny", `Expected deny for ${toolName} (${key}) on live save`);
+
+    const scratchRes = evaluateHook({
+      toolCall: {
+        name: toolName,
+        args: { [key]: `${root}/artifacts/local/xdg/app_userdata/core-loop/settings.cfg` },
+      },
+      cwd: root,
+    });
+    assert.equal(
+      scratchRes.decision,
+      "allow",
+      `Expected allow for ${toolName} (${key}) under artifacts/local`,
+    );
   }
 });
 

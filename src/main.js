@@ -13,22 +13,18 @@ import { Collection } from "./collection.js";
 import { HEROES, sectorFor, modifierFor, decodeChallenge } from "./campaign.js";
 import { heroPortrait } from "./heroes.js";
 const icons = {
-  magnet:
-    '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4z"/><path d="M5 8h4m6 0h4"/>',
+  magnet: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4z"/><path d="M5 8h4m6 0h4"/>',
   gear: '<path d="m9 3-1 3-3 1-2 4 2 2v4l4 2 3-1 3 1 4-2v-4l2-2-2-4-3-1-1-3z"/><circle cx="12" cy="11" r="3"/>',
   spark: '<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="m8 4 12 8-12 8z"/>',
   reset: '<path d="M4 9a8 8 0 1 1 0 6M4 3v6h6"/>',
-  sound:
-    '<path d="m11 4-6 5H2v6h3l6 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  sound: '<path d="m11 4-6 5H2v6h3l6 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   muted: '<path d="m11 4-6 5H2v6h3l6 5zM16 9l6 6m0-6-6 6"/>',
-  crosshair:
-    '<circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/>',
+  crosshair: '<circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/>',
   scope: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
-  heart:
-    '<path d="M12 20S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 12-10 12z"/>',
+  heart: '<path d="M12 20S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 12-10 12z"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3v2m-1 3h.01"/>',
   bolt: '<path d="M8 3h8v5l3 3v8H5v-8l3-3zM8 14h8m-4-7v4"/>',
@@ -103,11 +99,7 @@ function drawClasses() {
   document.querySelectorAll("[data-class]").forEach(
     (b) =>
       (b.onclick = () => {
-        if (
-          collection.challenge &&
-          b.dataset.class !== collection.challenge.classId
-        )
-          return;
+        if (collection.challenge && b.dataset.class !== collection.challenge.classId) return;
         selected = b.dataset.class;
         game.reset(selected, false);
         preview();
@@ -291,17 +283,9 @@ const keys = new Set(),
   stick = { active: false, id: null, x: 0, z: 0 };
 window.addEventListener("keydown", (e) => {
   if (collection.open) return;
-  if (
-    e.target instanceof HTMLElement &&
-    e.target.matches("input, textarea, select")
-  )
-    return;
+  if (e.target instanceof HTMLElement && e.target.matches("input, textarea, select")) return;
   if (e.code === "Tab" && !$("modal").classList.contains("hidden")) {
-    const buttons = [
-      ...$("modal").querySelectorAll(
-        "button, input, a[href], select, textarea",
-      ),
-    ];
+    const buttons = [...$("modal").querySelectorAll("button, input, a[href], select, textarea")];
     if (buttons.length) {
       const first = buttons[0],
         last = buttons.at(-1);
@@ -314,11 +298,7 @@ window.addEventListener("keydown", (e) => {
       }
     }
   }
-  if (
-    ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
-      e.code,
-    )
-  )
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code))
     e.preventDefault();
   if (e.repeat) return;
   if (e.code === "KeyM") {
@@ -335,18 +315,11 @@ window.addEventListener("keydown", (e) => {
     start();
     return;
   }
-  if (
-    game.mode === "upgrade" &&
-    ["Digit1", "Digit2", "Digit3"].includes(e.code)
-  ) {
+  if (game.mode === "upgrade" && ["Digit1", "Digit2", "Digit3"].includes(e.code)) {
     choose(Number(e.code.at(-1)) - 1);
     return;
   }
-  if (
-    game.mode === "menu" &&
-    e.code === "Enter" &&
-    e.target.tagName !== "BUTTON"
-  ) {
+  if (game.mode === "menu" && e.code === "Enter" && e.target.tagName !== "BUTTON") {
     e.preventDefault();
     start();
     return;
@@ -430,9 +403,7 @@ function input() {
       const dx = point.x - game.player.x,
         dz = point.z - game.player.z,
         d = Math.hypot(dx, dz);
-      return d > 0.2
-        ? { x: dx / Math.max(1, d), z: dz / Math.max(1, d) }
-        : { x: 0, z: 0 };
+      return d > 0.2 ? { x: dx / Math.max(1, d), z: dz / Math.max(1, d) } : { x: 0, z: 0 };
     }
   }
   return world.screenDirection(x, z);
@@ -452,8 +423,7 @@ function handleEvents() {
     audio.event(e);
     if (e.type === "collect") {
       float(e, `+ ${WEAPONS[e.kind].short}`, WEAPONS[e.kind].color);
-      if (e.combo >= 3)
-        showToast(`${e.combo} SCRAP CHAIN`, "KEEP IT ROLLING", 0.8);
+      if (e.combo >= 3) showToast(`${e.combo} SCRAP CHAIN`, "KEEP IT ROLLING", 0.8);
     }
     if (e.type === "wave")
       showToast(
@@ -465,8 +435,7 @@ function handleEvents() {
         `WAVE ${String(e.wave).padStart(2, "0")}`,
         2.4,
       );
-    if (e.type === "level")
-      showToast("+4% ARSENAL DAMAGE", `LEVEL ${e.level}`, 1.8);
+    if (e.type === "level") showToast("+4% ARSENAL DAMAGE", `LEVEL ${e.level}`, 1.8);
     if (e.type === "breach") {
       document.body.classList.remove("breach");
       void document.body.offsetWidth;
@@ -481,8 +450,7 @@ function handleEvents() {
 }
 function hud() {
   const p = game.player;
-  $("sector-label").textContent =
-    `${game.sector.index} / 3 · ${game.sector.name}`;
+  $("sector-label").textContent = `${game.sector.index} / 3 · ${game.sector.name}`;
   $("mission-title").textContent = game.waveModifier.name;
   $("mission-text").textContent = game.waveModifier.text;
   $("mission-bonus").textContent =
@@ -500,14 +468,11 @@ function hud() {
   }
   $("momentum-fill").style.width = `${p.momentum * 100}%`;
   $("momentum-text").textContent =
-    p.momentum > 0.8
-      ? "FULL CHARGE · +25% FIRE RATE"
-      : "ROLL TO CHARGE TURRETS";
+    p.momentum > 0.8 ? "FULL CHARGE · +25% FIRE RATE" : "ROLL TO CHARGE TURRETS";
   $("core-value").textContent = `${Math.ceil(game.base)} / ${game.maxBase}`;
   $("core-fill").style.width = `${(game.base / game.maxBase) * 100}%`;
   $("core-fill").classList.toggle("critical", game.base < 30);
-  $("core-state").textContent =
-    game.base < 30 ? "CORE CRITICAL" : "KEEP THE LIGHT ON";
+  $("core-state").textContent = game.base < 30 ? "CORE CRITICAL" : "KEEP THE LIGHT ON";
   $("fps").textContent = `${fps} FPS`;
   $("wave-label").textContent =
     game.waveState === "gather"
@@ -523,8 +488,7 @@ function hud() {
     ? `TARGET ${format(collection.challenge.targetScore)}`
     : `BEST ${format(Math.max(best, game.score))}`;
   $("turret-count").textContent = String(game.weapons.length).padStart(2, "0");
-  $("class-level").textContent =
-    `${game.role.name.toUpperCase()} · LV. ${game.level}`;
+  $("class-level").textContent = `${game.role.name.toUpperCase()} · LV. ${game.level}`;
   $("xp-label").textContent = `${game.xp} / ${game.xpNext} XP`;
   $("xp-fill").style.width = `${(game.xp / game.xpNext) * 100}%`;
   $("ability-name").textContent = game.role.ability;
@@ -534,10 +498,8 @@ function hud() {
       : p.abilityCooldown > 0
         ? `${p.abilityCooldown.toFixed(1)}s`
         : "READY";
-  $("dash-state").textContent =
-    p.dashCooldown > 0 ? `${p.dashCooldown.toFixed(1)}s` : "READY";
-  $("ability-fill").style.width =
-    `${(1 - p.abilityCooldown / game.role.cooldown) * 100}%`;
+  $("dash-state").textContent = p.dashCooldown > 0 ? `${p.dashCooldown.toFixed(1)}s` : "READY";
+  $("ability-fill").style.width = `${(1 - p.abilityCooldown / game.role.cooldown) * 100}%`;
   $("dash-fill").style.width = `${(1 - p.dashCooldown / 2.2) * 100}%`;
   $("ability").classList.toggle("ready", p.abilityCooldown === 0);
   const counts = Object.keys(WEAPONS).map((type) => [
@@ -563,8 +525,7 @@ function labels() {
     ["player-label", game.player.x, game.player.radius + 2, game.player.z],
   ]) {
     const pos = world.screenPoint(x, y, z);
-    $(id).style.transform =
-      `translate(${pos.x}px,${pos.y}px) translate(-50%,-100%)`;
+    $(id).style.transform = `translate(${pos.x}px,${pos.y}px) translate(-50%,-100%)`;
   }
 }
 let then = performance.now();
@@ -577,8 +538,7 @@ function frame(now) {
   then = now;
   const dt = Math.min(raw, 0.05);
   const before = performance.now();
-  simulationTime =
-    game.mode === "playing" ? Math.min(simulationTime + raw, 0.1) : 0;
+  simulationTime = game.mode === "playing" ? Math.min(simulationTime + raw, 0.1) : 0;
   const movement = input();
   while (simulationTime >= 1 / 60) {
     game.update(1 / 60, movement);
@@ -644,9 +604,7 @@ const qaApi = {
       drawCalls: world.renderer.info.render.calls,
       triangles: world.renderer.info.render.triangles,
       pixelRatio: world.renderer.getPixelRatio(),
-      renderer: ext
-        ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
-        : gl.getParameter(gl.RENDERER),
+      renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
     };
   },
   clearPerformance: () => {
@@ -674,7 +632,5 @@ const qaApi = {
 if (import.meta.env.DEV) {
   window.__scrapkeep = qaApi;
   if (new URLSearchParams(location.search).has("qa"))
-    import("../tests/browser-runner.js").then(({ installQA }) =>
-      installQA(qaApi),
-    );
+    import("../tests/browser-runner.js").then(({ installQA }) => installQA(qaApi));
 }

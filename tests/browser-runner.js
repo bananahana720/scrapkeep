@@ -3,8 +3,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const waitFor = async (predicate, timeout = 10000) => {
   const deadline = performance.now() + timeout;
   while (!predicate()) {
-    if (performance.now() > deadline)
-      throw new Error("Timed out waiting for game state");
+    if (performance.now() > deadline) throw new Error("Timed out waiting for game state");
     await delay(50);
   }
 };
@@ -55,8 +54,7 @@ export function installQA(api) {
     panel.style.display = "none";
     const restore = document.createElement("button");
     restore.textContent = "Restore interface";
-    restore.style.cssText =
-      "position:fixed;bottom:8px;right:8px;opacity:.15;z-index:100";
+    restore.style.cssText = "position:fixed;bottom:8px;right:8px;opacity:.15;z-index:100";
     document.body.appendChild(restore);
     restore.onclick = () => {
       document.getElementById("app").style.visibility = "";
@@ -80,8 +78,7 @@ export function installQA(api) {
     g.spawnLeft = 0;
     g.waveTimer = 100;
     g.weapons = [];
-    for (let i = 0; i < 18; i++)
-      g.addWeapon(["bolt", "pipe", "coil", "bolt", "cactus"][i % 5]);
+    for (let i = 0; i < 18; i++) g.addWeapon(["bolt", "pipe", "coil", "bolt", "cactus"][i % 5]);
     g.enemies = [];
     for (const travel of [14, 17, 24, 29, 33, 38, 41, 46, 49, 53]) {
       const e = g.spawnEnemy("bug");
@@ -113,8 +110,7 @@ export function installQA(api) {
     api.game.spawnLeft = 0;
     api.game.enemies = [];
     api.game.update(1 / 60);
-    results.textContent =
-      "Staged wave-clear fixture through the normal update path.";
+    results.textContent = "Staged wave-clear fixture through the normal update path.";
   };
   document.getElementById("qa-run").onclick = async () => {
     if (running) return;
@@ -124,10 +120,7 @@ export function installQA(api) {
     const check = (name, truth, details = "") => {
       records.push({ name, pass: !!truth, details });
       results.textContent = records
-        .map(
-          (r) =>
-            `${r.pass ? "PASS" : "FAIL"} ${r.name}${r.details ? " — " + r.details : ""}`,
-        )
+        .map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name}${r.details ? " — " + r.details : ""}`)
         .join("\n");
       if (!truth) throw new Error(name);
     };
@@ -164,10 +157,7 @@ export function installQA(api) {
       await delay(80);
       const time = api.game.time;
       await delay(180);
-      check(
-        "Pause freezes simulation",
-        api.game.mode === "paused" && api.game.time === time,
-      );
+      check("Pause freezes simulation", api.game.mode === "paused" && api.game.time === time);
       document.getElementById("help").click();
       await delay(80);
       document.getElementById("close-help").click();
@@ -175,17 +165,12 @@ export function installQA(api) {
       check("Help preserves an existing pause", api.game.mode === "paused");
       document.getElementById("resume").click();
       await waitFor(() => api.game.mode === "playing" && api.game.time > time);
-      check(
-        "Resume continues",
-        api.game.mode === "playing" && api.game.time > time,
-      );
+      check("Resume continues", api.game.mode === "playing" && api.game.time > time);
       tap("KeyR");
       await delay(80);
       check(
         "R resets the current class",
-        api.game.classId === "engineer" &&
-          api.game.time < 0.3 &&
-          api.game.wave === 0,
+        api.game.classId === "engineer" && api.game.time < 0.3 && api.game.wave === 0,
       );
       api.goHome();
       await delay(80);
@@ -200,7 +185,7 @@ export function installQA(api) {
         api.game.collected > collectedBeforeSurge &&
           api.game.weapons.length === api.game.collected + 2,
       );
-      // Fixtures put late-run conditions on the live renderer; normal update/input code resolves them.
+
       api.game.reset("engineer");
       api.world.clearDynamic();
       api.game.player.x = -11;
@@ -210,10 +195,7 @@ export function installQA(api) {
       api.game.weapons.forEach((w) => (w.angle = Math.PI));
       api.game.spawnEnemy("bug");
       await waitFor(() => api.game.kills >= 1, 30000);
-      check(
-        "Mounted weapons kill marching enemies",
-        api.game.kills >= 1 && api.game.xp > 0,
-      );
+      check("Mounted weapons kill marching enemies", api.game.kills >= 1 && api.game.xp > 0);
       api.game.reset("warden");
       api.world.clearDynamic();
       api.game.weapons = [];
@@ -225,14 +207,11 @@ export function installQA(api) {
       api.game.base = 1;
       api.game.spawnEnemy().travel = PATH_LENGTH - 0.001;
       await waitFor(
-        () =>
-          api.game.mode === "gameover" &&
-          !!document.querySelector(".gameover-dialog"),
+        () => api.game.mode === "gameover" && !!document.querySelector(".gameover-dialog"),
       );
       check(
         "Fatal breach opens game over",
-        api.game.mode === "gameover" &&
-          !!document.querySelector(".gameover-dialog"),
+        api.game.mode === "gameover" && !!document.querySelector(".gameover-dialog"),
       );
       document.getElementById("restart").click();
       await delay(100);
@@ -245,8 +224,7 @@ export function installQA(api) {
       api.game.enemies = [];
       await waitFor(
         () =>
-          api.game.mode === "upgrade" &&
-          document.querySelectorAll("[data-upgrade]").length === 3,
+          api.game.mode === "upgrade" && document.querySelectorAll("[data-upgrade]").length === 3,
       );
       check(
         "Wave score and upgrade choices",
@@ -268,9 +246,7 @@ export function installQA(api) {
       api.game.spawnLeft = 0;
       api.game.enemies = [];
       await waitFor(
-        () =>
-          api.game.mode === "victory" &&
-          !!document.querySelector(".expedition-result"),
+        () => api.game.mode === "victory" && !!document.querySelector(".expedition-result"),
       );
       check(
         "Wave 15 opens victory and awards class mastery",
@@ -278,8 +254,7 @@ export function installQA(api) {
           !!document.querySelector(".expedition-result") &&
           api.collection.lastAward?.awarded === 200,
       );
-      const xpBeforeReturn =
-        api.collection.profile.classes[api.game.classId].xp;
+      const xpBeforeReturn = api.collection.profile.classes[api.game.classId].xp;
       document.getElementById("result-figurine").click();
       await waitFor(() => document.querySelector(".collection-dialog").open);
       check(
@@ -294,15 +269,9 @@ export function installQA(api) {
       const runTime = api.game.time;
       const emailInput = document.getElementById("lead-email");
       emailInput.focus();
-      emailInput.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "KeyR", bubbles: true }),
-      );
-      emailInput.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "KeyP", bubbles: true }),
-      );
-      emailInput.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "Space", bubbles: true }),
-      );
+      emailInput.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR", bubbles: true }));
+      emailInput.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyP", bubbles: true }));
+      emailInput.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true }));
       check(
         "Typing contact details cannot restart or resume game",
         api.game.mode === "victory" && api.game.time === runTime,
@@ -316,8 +285,7 @@ export function installQA(api) {
       );
       check(
         "Back to title",
-        api.game.mode === "menu" &&
-          !document.getElementById("menu").classList.contains("hidden"),
+        api.game.mode === "menu" && !document.getElementById("menu").classList.contains("hidden"),
       );
       results.textContent += `\n\nALL ${records.length} BROWSER CHECKS PASSED`;
     } catch (error) {
@@ -353,12 +321,9 @@ export function installQA(api) {
     g.buffs.range = 1.4;
     g.buffs.damage = 0.6;
     g.weapons = [];
-    for (let i = 0; i < 24; i++)
-      g.addWeapon(["bolt", "pipe", "coil", "cactus"][i % 4]);
+    for (let i = 0; i < 24; i++) g.addWeapon(["bolt", "pipe", "coil", "cactus"][i % 4]);
     for (let i = 0; i < 45; i++) {
-      const e = g.spawnEnemy(
-        i % 7 === 0 ? "tank" : i % 3 === 0 ? "runner" : "bug",
-      );
+      const e = g.spawnEnemy(i % 7 === 0 ? "tank" : i % 3 === 0 ? "runner" : "bug");
       e.travel = 4 + i * 1.3;
       e.hp = e.maxHp = 1000000;
       e.speed = 0.12;

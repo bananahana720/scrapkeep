@@ -24,17 +24,7 @@ function record(value, allowed) {
 }
 
 export function parseLead(input) {
-  if (
-    !record(input, [
-      "email",
-      "phone",
-      "consent",
-      "heroClass",
-      "source",
-      "run",
-      "website",
-    ])
-  ) {
+  if (!record(input, ["email", "phone", "consent", "heroClass", "source", "run", "website"])) {
     throw new RequestError(400, "Check the form and try again.");
   }
   if (typeof input.website !== "string" || input.website.length > 0) {
@@ -47,12 +37,8 @@ export function parseLead(input) {
   ) {
     throw new RequestError(400, "Choose the updates you agree to receive.");
   }
-  const email =
-    typeof input.email === "string"
-      ? input.email.trim().toLowerCase()
-      : undefined;
-  const phone =
-    typeof input.phone === "string" ? input.phone.trim() : undefined;
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : undefined;
+  const phone = typeof input.phone === "string" ? input.phone.trim() : undefined;
   if (
     input.email !== undefined &&
     (!email ||
@@ -67,14 +53,8 @@ export function parseLead(input) {
   ) {
     throw new RequestError(400, "Enter a valid email address.");
   }
-  if (
-    input.phone !== undefined &&
-    (!phone || !/^\+[1-9]\d{7,14}$/.test(phone))
-  ) {
-    throw new RequestError(
-      400,
-      "Use an international phone number, such as +14155550123.",
-    );
+  if (input.phone !== undefined && (!phone || !/^\+[1-9]\d{7,14}$/.test(phone))) {
+    throw new RequestError(400, "Use an international phone number, such as +14155550123.");
   }
   if (
     (!email && !phone) ||
@@ -104,14 +84,9 @@ export function parseLead(input) {
     !Number.isSafeInteger(run.wave) ||
     run.wave < 0 ||
     run.wave > 1e6 ||
-    !["victory", "defeat", "gameover", "abandoned", "in-progress"].includes(
-      run.outcome,
-    )
+    !["victory", "defeat", "gameover", "abandoned", "in-progress"].includes(run.outcome)
   ) {
-    throw new RequestError(
-      400,
-      "The run details are invalid. Reopen the form and try again.",
-    );
+    throw new RequestError(400, "The run details are invalid. Reopen the form and try again.");
   }
   return {
     email,

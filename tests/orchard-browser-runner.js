@@ -1,8 +1,4 @@
-import {
-  groundHeight,
-  ENEMY_CONFIG,
-  LIGHTNING_CONFIG,
-} from "../src/orchard/simulation.js";
+import { groundHeight, ENEMY_CONFIG, LIGHTNING_CONFIG } from "../src/orchard/simulation.js";
 
 export function installOrchardQA(api) {
   const panel = document.createElement("details");
@@ -35,26 +31,20 @@ export function installOrchardQA(api) {
   const until = async (predicate, limit = 12000) => {
     const deadline = performance.now() + limit;
     while (!predicate()) {
-      if (performance.now() > deadline)
-        throw new Error("Timed out waiting for game condition");
+      if (performance.now() > deadline) throw new Error("Timed out waiting for game condition");
       await wait(16);
     }
   };
   const advance = async (seconds) => {
     const target = api.game.time + seconds;
     await until(
-      () =>
-        api.game.time >= target ||
-        ["won", "lost", "intermission"].includes(api.game.mode),
+      () => api.game.time >= target || ["won", "lost", "intermission"].includes(api.game.mode),
     );
   };
   const check = (name, pass, details = "") => {
     records.push({ name, pass: !!pass, details });
     results.textContent = records
-      .map(
-        (r) =>
-          `${r.pass ? "PASS" : "FAIL"} ${r.name}${r.details ? " · " + r.details : ""}`,
-      )
+      .map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name}${r.details ? " · " + r.details : ""}`)
       .join("\n");
     if (!pass) throw new Error(name);
   };
@@ -64,8 +54,7 @@ export function installOrchardQA(api) {
     panel.dataset.kind = kind;
     panel.dataset.result = "running";
     results.textContent = "Running " + kind;
-    for (const button of panel.querySelectorAll("button"))
-      button.disabled = true;
+    for (const button of panel.querySelectorAll("button")) button.disabled = true;
   };
   const finish = (error, extra = {}) => {
     running = false;
@@ -85,14 +74,10 @@ export function installOrchardQA(api) {
     );
     const link = panel.querySelector("#qa-download");
     link.href = downloadUrl;
-    link.download =
-      "orchard-" +
-      panel.dataset.kind.replaceAll(" ", "-").toLowerCase() +
-      ".json";
+    link.download = "orchard-" + panel.dataset.kind.replaceAll(" ", "-").toLowerCase() + ".json";
     link.hidden = false;
     link.textContent = "Download evidence JSON";
-    for (const button of panel.querySelectorAll("button"))
-      button.disabled = false;
+    for (const button of panel.querySelectorAll("button")) button.disabled = false;
   };
   const park = () => {
     api.clearInput();
@@ -102,20 +87,14 @@ export function installOrchardQA(api) {
     const world = api.world,
       p = api.game.player;
     const desired = Math.atan2(target.x - p.x, p.z - target.z),
-      delta = Math.atan2(
-        Math.sin(desired - world.yaw),
-        Math.cos(desired - world.yaw),
-      );
+      delta = Math.atan2(Math.sin(desired - world.yaw), Math.cos(desired - world.yaw));
     const point = world.screenPoint(target.x, target.y, target.z);
-    const focal =
-      innerHeight / (2 * Math.tan((world.camera.fov * Math.PI) / 360));
+    const focal = innerHeight / (2 * Math.tan((world.camera.fov * Math.PI) / 360));
     const dx =
       point.behind || Math.abs(delta) > 1.2
         ? delta
         : Math.atan((point.x - innerWidth / 2) / focal) * 0.65;
-    const dy = point.behind
-      ? 0
-      : Math.atan((point.y - innerHeight / 2) / focal) * 0.65;
+    const dy = point.behind ? 0 : Math.atan((point.y - innerHeight / 2) / focal) * 0.65;
     pointer("pointermove", 0, {
       movementX: dx / (0.003 * world.view.sensitivity || 0.003),
       movementY: dy / (0.002 * world.view.sensitivity || 0.002),
@@ -172,8 +151,7 @@ export function installOrchardQA(api) {
       await advance(0.04);
       check(
         "Held Q prepares a circular strike",
-        api.game.preparedAbility === "strike" &&
-          api.game.targeting.kind === "strike",
+        api.game.preparedAbility === "strike" && api.game.targeting.kind === "strike",
       );
       await tap("Escape");
       key("KeyQ", "keyup");
@@ -195,10 +173,7 @@ export function installOrchardQA(api) {
       check("Q previews valid nearby terrain", api.game.targeting.valid);
       key("KeyQ", "keyup");
       await advance(0.04);
-      check(
-        "Q release commits the circular strike",
-        api.game.player.strikeCooldown > 0,
-      );
+      check("Q release commits the circular strike", api.game.player.strikeCooldown > 0);
       key("KeyE");
       await advance(0.06);
       check("E previews valid nearby terrain", api.game.targeting.valid);
@@ -206,15 +181,11 @@ export function installOrchardQA(api) {
       await advance(0.04);
       check(
         "E release places a storm conductor",
-        api.game.conductors.length === 1 &&
-          api.game.player.conductorCooldown > 0,
+        api.game.conductors.length === 1 && api.game.player.conductorCooldown > 0,
       );
       await tap("ShiftLeft");
       await advance(0.025);
-      check(
-        "Shift triggers directional ram burst",
-        api.game.player.dashTime > 0,
-      );
+      check("Shift triggers directional ram burst", api.game.player.dashTime > 0);
       key("KeyW");
       key("KeyQ");
       pointer("pointerdown", 0);
@@ -230,13 +201,7 @@ export function installOrchardQA(api) {
           !api.game.preparedAbility &&
           document.getElementById("dashboard").open,
       );
-      for (const name of [
-        "Character",
-        "Equipment",
-        "Companion",
-        "Map",
-        "Settings",
-      ]) {
+      for (const name of ["Character", "Equipment", "Companion", "Map", "Settings"]) {
         document.querySelector(`[data-tab="${name}"]`).click();
         check(
           "Dashboard section " + name + " opens",
@@ -246,9 +211,7 @@ export function installOrchardQA(api) {
       document.querySelector('[data-tab="Equipment"]').click();
       check(
         "Combat equipment controls are disabled",
-        [...document.querySelectorAll("[data-item]")].every(
-          (node) => node.disabled,
-        ),
+        [...document.querySelectorAll("[data-item]")].every((node) => node.disabled),
       );
       document.getElementById("resume").click();
       await advance(0.16);
@@ -315,8 +278,7 @@ export function installOrchardQA(api) {
       await advance(0.03);
       check(
         "Charged R activates eight-second ultimate",
-        p.ultimateTime > 7.8 &&
-          p.ultimateTime <= LIGHTNING_CONFIG.ultimate.duration,
+        p.ultimateTime > 7.8 && p.ultimateTime <= LIGHTNING_CONFIG.ultimate.duration,
       );
       g._waveQueue = [];
       g.wave.entries = [];
@@ -328,8 +290,7 @@ export function installOrchardQA(api) {
       await wait(100);
       check(
         "Wave one displays an explicit safe reward break",
-        document.getElementById("continue-wave")?.disabled &&
-          g.rewards.length === 2,
+        document.getElementById("continue-wave")?.disabled && g.rewards.length === 2,
       );
       const first = g.rewards.find((r) => r.id === "ground-loop");
       check("First reward offers Ground Loop", !!first);
@@ -343,15 +304,9 @@ export function installOrchardQA(api) {
       const toggle = document.querySelector('[data-item="ground-loop"]');
       check("Intermission enables equipment changes", !toggle.disabled);
       toggle.click();
-      check(
-        "Item disable is functional",
-        !g.inventory.equipped.includes("ground-loop"),
-      );
+      check("Item disable is functional", !g.inventory.equipped.includes("ground-loop"));
       document.querySelector('[data-item="ground-loop"]').click();
-      check(
-        "Item can be re-enabled",
-        g.inventory.equipped.includes("ground-loop"),
-      );
+      check("Item can be re-enabled", g.inventory.equipped.includes("ground-loop"));
       document.querySelector('[data-tab="Companion"]').click();
       document.getElementById("companion-enabled").click();
       check("Companion disable is functional", !g.companion.enabled);
@@ -360,10 +315,7 @@ export function installOrchardQA(api) {
       document.getElementById("resume").click();
       document.getElementById("continue-wave").click();
       await advance(0.03);
-      check(
-        "Explicit continue starts wave two",
-        g.wave.index === 2 && g.mode === "playing",
-      );
+      check("Explicit continue starts wave two", g.wave.index === 2 && g.mode === "playing");
       g._waveQueue = [];
       g.wave.entries = [];
       for (const enemy of g.enemies) {
@@ -375,8 +327,7 @@ export function installOrchardQA(api) {
       document.querySelector('[data-reward="echo"]').click();
       check(
         "Second reward permits full modifier combination",
-        g.inventory.equipped.includes("echo") &&
-          g.inventory.equipped.includes("ground-loop"),
+        g.inventory.equipped.includes("echo") && g.inventory.equipped.includes("ground-loop"),
       );
       document.getElementById("continue-wave").click();
       await advance(0.03);
@@ -464,11 +415,7 @@ export function installOrchardQA(api) {
         const p = g.player,
           enemies = g.enemies
             .filter((e) => e.hp > 0)
-            .sort(
-              (a, b) =>
-                Math.hypot(a.x - p.x, a.z - p.z) -
-                Math.hypot(b.x - p.x, b.z - p.z),
-            );
+            .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
         const target = enemies[0];
         if (target) {
           const d = Math.hypot(target.x - p.x, target.z - p.z);
@@ -479,19 +426,12 @@ export function installOrchardQA(api) {
           });
           press("KeyW", d > 17);
           press("KeyS", d < 8);
-          press(
-            "KeyD",
-            d <= 17 && d >= 8 && Math.abs(p.x) < 16 && p.z > -32 && p.z < 22,
-          );
+          press("KeyD", d <= 17 && d >= 8 && Math.abs(p.x) < 16 && p.z > -32 && p.z < 22);
           if (g.time > nextJump) {
             press("Space", true);
             nextJump = g.time + 1.5;
           } else press("Space", false);
-          if (
-            g.time > nextStrike &&
-            p.strikeCooldown === 0 &&
-            !g.preparedAbility
-          ) {
+          if (g.time > nextStrike && p.strikeCooldown === 0 && !g.preparedAbility) {
             press("KeyQ", true);
             strikeRelease = g.time + 0.08;
             nextStrike = g.time + LIGHTNING_CONFIG.strike.cooldown + 0.2;
@@ -500,11 +440,7 @@ export function installOrchardQA(api) {
             press("KeyQ", false);
             strikeRelease = 0;
           }
-          if (
-            g.time > nextConductor &&
-            p.conductorCooldown === 0 &&
-            !g.preparedAbility
-          ) {
+          if (g.time > nextConductor && p.conductorCooldown === 0 && !g.preparedAbility) {
             press("KeyE", true);
             conductorRelease = g.time + 0.08;
             nextConductor = g.time + LIGHTNING_CONFIG.conductor.cooldown + 0.4;
@@ -529,8 +465,7 @@ export function installOrchardQA(api) {
       check("Both earned intermissions were continued", intermissions === 2);
       check(
         "Full chosen build survives into victory",
-        g.inventory.equipped.includes("ground-loop") &&
-          g.inventory.equipped.includes("echo"),
+        g.inventory.equipped.includes("ground-loop") && g.inventory.equipped.includes("echo"),
       );
       check(
         "All final enemies are defeated",
@@ -652,16 +587,12 @@ export function installOrchardQA(api) {
       const counters = [];
       pointer("pointerdown", 0);
       key("KeyW");
-      while (
-        performance.now() - start < 60000 ||
-        g.time - simulationStart < 60
-      ) {
+      while (performance.now() - start < 60000 || g.time - simulationStart < 60) {
         if (performance.now() - start > 180000)
           throw new Error(
             "Stress simulation did not advance sixty seconds within three real minutes",
           );
-        if (g.mode !== "playing")
-          throw new Error("Stress simulation unexpectedly paused or ended");
+        if (g.mode !== "playing") throw new Error("Stress simulation unexpectedly paused or ended");
         for (const event of api.events()) {
           if (event.sequence <= lastEventSequence) continue;
           lastEventSequence = event.sequence;
@@ -696,12 +627,8 @@ export function installOrchardQA(api) {
         else key("KeyR", "keyup");
         if (Math.floor(elapsed * 4) % 16 === 0) key("KeyQ");
         else key("KeyQ", "keyup");
-        const workers = g.enemies.filter(
-            (e) => e.hp > 0 && e.kind !== "pruner",
-          ).length,
-          bosses = g.enemies.filter(
-            (e) => e.hp > 0 && e.kind === "pruner",
-          ).length;
+        const workers = g.enemies.filter((e) => e.hp > 0 && e.kind !== "pruner").length,
+          bosses = g.enemies.filter((e) => e.hp > 0 && e.kind === "pruner").length;
         maximumWorkers = Math.max(maximumWorkers, workers);
         minimumWorkers = Math.min(minimumWorkers, workers);
         maximumBosses = Math.max(maximumBosses, bosses);
@@ -716,14 +643,12 @@ export function installOrchardQA(api) {
         });
         await wait(100);
       }
-      for (const code of ["KeyW", "KeyS", "Space", "ShiftLeft", "KeyQ", "KeyR"])
-        key(code, "keyup");
+      for (const code of ["KeyW", "KeyS", "Space", "ShiftLeft", "KeyQ", "KeyR"]) key(code, "keyup");
       pointer("pointerup", 0);
       const after = api.performance(),
         samples = after.frameTimes.slice(-(after.frames - before.frames)),
         sorted = [...samples].sort((a, b) => a - b),
-        quantile = (q) =>
-          sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))],
+        quantile = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))],
         gl = api.world.renderer.getContext(),
         debug = gl.getExtension("WEBGL_debug_renderer_info");
       const report = {
@@ -739,12 +664,8 @@ export function installOrchardQA(api) {
         graphics: {
           vendor: gl.getParameter(gl.VENDOR),
           renderer: gl.getParameter(gl.RENDERER),
-          unmaskedVendor: debug
-            ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL)
-            : null,
-          unmaskedRenderer: debug
-            ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-            : null,
+          unmaskedVendor: debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : null,
+          unmaskedRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null,
         },
         population: { minimumWorkers, maximumWorkers, maximumBosses },
         frameCount: samples.length,
@@ -778,9 +699,7 @@ export function installOrchardQA(api) {
       );
       check(
         "Both modifiers, two conductors and companion remain active",
-        g.inventory.equipped.length === 2 &&
-          g.conductors.length === 2 &&
-          g.companion?.enabled,
+        g.inventory.equipped.length === 2 && g.conductors.length === 2 && g.companion?.enabled,
       );
       check(
         "Player, conductors, companion and Echo produced attacks",
@@ -820,12 +739,8 @@ export function installOrchardQA(api) {
     if (running) return;
     const g = stagePopulation();
     Object.assign(g.player, { x: 0, y: 1, z: 14 });
-    g.conductors = [
-      { id: "fixture-conductor", x: 7, y: 0, z: 0, cooldown: 1, flash: 0 },
-    ];
-    g.enemies = g.enemies
-      .filter((enemy) => enemy.kind === "snipcart")
-      .slice(0, 3);
+    g.conductors = [{ id: "fixture-conductor", x: 7, y: 0, z: 0, cooldown: 1, flash: 0 }];
+    g.enemies = g.enemies.filter((enemy) => enemy.kind === "snipcart").slice(0, 3);
     for (const [i, enemy] of g.enemies.entries()) {
       Object.assign(enemy, { x: [-9, 4, 9][i], y: 0, z: [-3, 0, -6][i] });
     }

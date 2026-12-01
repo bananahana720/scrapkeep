@@ -40,12 +40,8 @@ export async function openLeadStore(directory, copy) {
     const now = new Date().toISOString();
     const matches = state.leads.filter(
       (entry) =>
-        (lead.email &&
-          entry.contacts.email.some(
-            (contact) => contact.value === lead.email,
-          )) ||
-        (lead.phone &&
-          entry.contacts.sms.some((contact) => contact.value === lead.phone)),
+        (lead.email && entry.contacts.email.some((contact) => contact.value === lead.email)) ||
+        (lead.phone && entry.contacts.sms.some((contact) => contact.value === lead.phone)),
     );
     const merged = {
       id: matches[0]?.id ?? randomUUID(),
@@ -60,11 +56,7 @@ export async function openLeadStore(directory, copy) {
     for (const entry of matches) {
       for (const channel of ["email", "sms"]) {
         for (const contact of entry.contacts[channel]) {
-          if (
-            !merged.contacts[channel].some(
-              (item) => item.value === contact.value,
-            )
-          ) {
+          if (!merged.contacts[channel].some((item) => item.value === contact.value)) {
             merged.contacts[channel].push(contact);
           }
         }
@@ -76,10 +68,7 @@ export async function openLeadStore(directory, copy) {
       ["email", lead.email],
       ["sms", lead.phone],
     ]) {
-      if (
-        value &&
-        !merged.contacts[channel].some((item) => item.value === value)
-      ) {
+      if (value && !merged.contacts[channel].some((item) => item.value === value)) {
         merged.contacts[channel].push({
           value,
           consent: {
@@ -95,10 +84,7 @@ export async function openLeadStore(directory, copy) {
     merged.sources = [...new Set([...merged.sources, lead.source])];
     const next = {
       version: 1,
-      leads: [
-        ...state.leads.filter((entry) => !matches.includes(entry)),
-        merged,
-      ],
+      leads: [...state.leads.filter((entry) => !matches.includes(entry)), merged],
     };
     const temporary = path.join(directory, `leads-${randomUUID()}.tmp`);
     let handle;

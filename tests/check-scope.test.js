@@ -22,9 +22,6 @@ function packageJson(overrides) {
   return JSON.stringify({ ...basePackage, ...overrides }, null, 2) + "\n";
 }
 
-// The shared fixture file states paths only. These scenarios also need file
-// content at both revisions, because the tooling-no-build class reads
-// package.json to tell a scripts entry from a dependency change.
 const contentCases = [
   {
     name: "tooling-no-build for scripts, tests, package.json scripts and docs",

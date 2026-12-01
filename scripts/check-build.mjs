@@ -19,9 +19,7 @@ function isWithin(parent, target) {
   const relative = path.relative(parent, target);
   return (
     relative === "" ||
-    (!relative.startsWith(`..${path.sep}`) &&
-      relative !== ".." &&
-      !path.isAbsolute(relative))
+    (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))
   );
 }
 
@@ -32,15 +30,9 @@ async function resolveFile(distRealpath, pathname) {
   } catch {
     return null;
   }
-  if (
-    decoded.includes("\\") ||
-    decoded.split("/").some((part) => part.startsWith("."))
-  )
+  if (decoded.includes("\\") || decoded.split("/").some((part) => part.startsWith(".")))
     return null;
-  const file = path.resolve(
-    distRealpath,
-    `.${decoded === "/" ? "/index.html" : decoded}`,
-  );
+  const file = path.resolve(distRealpath, `.${decoded === "/" ? "/index.html" : decoded}`);
   if (!isWithin(distRealpath, file)) return null;
   let actual;
   try {
@@ -68,8 +60,7 @@ async function createStaticServer(directory) {
     }
     const body = await readFile(file);
     response.writeHead(200, {
-      "Content-Type":
-        contentTypes[path.extname(file)] ?? "application/octet-stream",
+      "Content-Type": contentTypes[path.extname(file)] ?? "application/octet-stream",
       "X-Content-Type-Options": "nosniff",
       "Content-Length": body.length,
     });
@@ -82,14 +73,12 @@ async function createStaticServer(directory) {
   return server;
 }
 
-for (const file of ["index.html", "orchard.html"])
-  await readFile(path.join(distDirectory, file));
+for (const file of ["index.html", "orchard.html"]) await readFile(path.join(distDirectory, file));
 const server = await createStaticServer(distDirectory);
 const results = [];
 try {
   const origin = "http://127.0.0.1:" + server.address().port;
-  const get = (route) =>
-    fetch(new URL(route, origin), { signal: AbortSignal.timeout(10000) });
+  const get = (route) => fetch(new URL(route, origin), { signal: AbortSignal.timeout(10000) });
   for (const [route, title] of [
     ["/", "Small heroes. Serious scrap."],
     ["/orchard.html", "The Iron Orchard"],
@@ -98,30 +87,17 @@ try {
     assert.equal(response.status, 200, route);
     const html = await response.text();
     assert.ok(html.includes(title), "Wrong entry served for " + route);
-    const assets = [
-      ...new Set(
-        [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]),
-      ),
-    ];
+    const assets = [...new Set([...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]))];
     assert.ok(
-      assets.some(
-        (asset) => asset.includes("/assets/") && asset.endsWith(".js"),
-      ),
+      assets.some((asset) => asset.includes("/assets/") && asset.endsWith(".js")),
       "Missing entry bundle",
     );
     for (const asset of assets) {
       const url = new URL(asset, origin);
-      assert.equal(
-        url.origin,
-        origin,
-        "Unexpected remote HTML dependency: " + asset,
-      );
+      assert.equal(url.origin, origin, "Unexpected remote HTML dependency: " + asset);
       const result = await get(asset);
       assert.equal(result.status, 200, asset);
-      assert.ok(
-        (await result.arrayBuffer()).byteLength > 0,
-        "Empty asset: " + asset,
-      );
+      assert.ok((await result.arrayBuffer()).byteLength > 0, "Empty asset: " + asset);
     }
     results.push({
       route,
@@ -138,13 +114,7 @@ try {
     "/assets/",
   ])
     assert.equal((await get(route)).status, 404, route);
-  console.log(
-    JSON.stringify(
-      { result: "pass", records: results, apiConfigStatus: 404 },
-      null,
-      2,
-    ),
-  );
+  console.log(JSON.stringify({ result: "pass", records: results, apiConfigStatus: 404 }, null, 2));
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }

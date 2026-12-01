@@ -1,14 +1,20 @@
-import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 
-import { checkLedger } from "./known-failing.mjs";
 import { checkWeekly } from "./gate/weekly.mjs";
+import { checkLedger } from "./known-failing.mjs";
+import { REPO_ROOT } from "./lib/cli.mjs";
+import { sha256Hex } from "./lib/fs-walk.mjs";
+import {
+  collectMarkdownAnchors,
+  extractLocalLinks,
+  isValidLineAnchor,
+  visibleMarkdownLines,
+} from "./lib/markdown.mjs";
 import { checkWaveState } from "./wave-state.mjs";
 
-const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const scriptRoot = REPO_ROOT;
 const limits =
   "Structural documentation checks only. No build, runtime, browser or remote check is implied; link targets are checked for existence and anchors, not for content correctness.";
 
@@ -57,6 +63,18 @@ async function markdownFiles(root) {
     if (item.isFile() && item.name.endsWith(".md")) files.push(item.name);
   files.push(...(await walk(root, "adr", (file) => file.endsWith(".md"))));
   files.push(...(await walk(root, "docs", (file) => file.endsWith(".md"))));
+  files.push(...(await walk(root, "project-guide/handoff", (file) => file.endsWith(".md"))));
+  files.push(
+    ...(await walk(
+      root,
+      "sketches/core-loop",
+      (file) => file.endsWith(".md"),
+      (dir) =>
+        dir.startsWith("sketches/core-loop/.godot") ||
+        dir.startsWith("sketches/core-loop/artifacts") ||
+        dir.includes("/node_modules"),
+    )),
+  );
   files.push(
     ...(await walk(
       root,
@@ -65,45 +83,7 @@ async function markdownFiles(root) {
       (dir) => dir === "artifacts/local",
     )),
   );
-  return files.sort();
-}
-
-function visibleLines(content, keepCodeText = false) {
-  let fenced = false;
-  return content.split("\n").map((line) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
-      return "";
-    }
-    if (fenced) return "";
-    return keepCodeText ? line.replace(/`/g, "") : line.replace(/`[^`]*`/g, "");
-  });
-}
-
-function slugify(heading) {
-  const text = heading
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s/g, "-");
-  return text;
-}
-
-function collectAnchors(lines) {
-  const anchors = new Set();
-  const seen = new Map();
-  for (const line of lines) {
-    const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (heading) {
-      const base = slugify(heading[1]);
-      const count = seen.get(base) ?? 0;
-      seen.set(base, count + 1);
-      anchors.add(count === 0 ? base : base + "-" + count);
-    }
-    for (const match of line.matchAll(/<a\s+(?:name|id)="([^"]+)"/g)) anchors.add(match[1]);
-  }
-  return anchors;
+  return [...new Set(files)].sort();
 }
 
 class Documents {
@@ -124,12 +104,13 @@ class Documents {
   async load(file) {
     if (!this.cache.has(file)) {
       const content = await readFile(path.join(this.root, file), "utf8");
-      const lines = visibleLines(content);
+      const lines = visibleMarkdownLines(content);
       this.cache.set(file, {
         content,
         lines,
-        anchors: collectAnchors(visibleLines(content, true)),
-        sha256: createHash("sha256").update(content).digest("hex"),
+        lineCount: content.replace(/\r\n?/g, "\n").split("\n").length,
+        anchors: collectMarkdownAnchors(content),
+        sha256: sha256Hex(content),
       });
     }
     return this.cache.get(file);
@@ -147,50 +128,75 @@ class Documents {
 async function checkLinks(docs, file) {
   const { lines } = await docs.load(file);
   let checked = 0;
-  for (const [index, line] of lines.entries()) {
-    const number = index + 1;
-    for (const match of line.matchAll(/!?\[[^\]]*\]\((<[^>]+>|[^)]+)\)/g)) {
-      const target = match[1]
-        .replace(/^<|>$/g, "")
-        .replace(/\s+"[^"]*"$/, "")
-        .trim();
-      if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
-      checked++;
-      if (target.startsWith("/")) {
-        docs.fail("links", file, number, "non-portable absolute link: " + target);
+  for (const { line: number, target } of extractLocalLinks(lines)) {
+    checked++;
+    if (target.startsWith("/")) {
+      docs.fail("links", file, number, "non-portable absolute link: " + target);
+      continue;
+    }
+    const [rawPath, rawAnchor] = target.split("#");
+    let anchor = "";
+    let decodedPath = "";
+    try {
+      anchor = rawAnchor ? decodeURIComponent(rawAnchor) : "";
+      decodedPath = rawPath ? decodeURIComponent(rawPath) : "";
+    } catch {
+      docs.fail("links", file, number, "malformed percent-encoding in link: " + target);
+      continue;
+    }
+    let targetFile = file;
+    if (decodedPath) {
+      targetFile = path.posix.normalize(path.posix.join(path.posix.dirname(file), decodedPath));
+      if (targetFile === ".." || targetFile.startsWith("../")) {
+        docs.fail("links", file, number, "link escapes repository: " + target);
         continue;
       }
-      const [rawPath, rawAnchor] = target.split("#");
-      let anchor = "";
-      let decodedPath = "";
-      try {
-        anchor = rawAnchor ? decodeURIComponent(rawAnchor) : "";
-        decodedPath = rawPath ? decodeURIComponent(rawPath) : "";
-      } catch {
-        docs.fail("links", file, number, "malformed percent-encoding in link: " + target);
+      if (!(await docs.hasFile(targetFile))) {
+        docs.fail("links", file, number, "missing link target: " + target);
         continue;
       }
-      let targetFile = file;
-      if (decodedPath) {
-        targetFile = path.posix.normalize(path.posix.join(path.posix.dirname(file), decodedPath));
-        if (targetFile === ".." || targetFile.startsWith("../")) {
-          docs.fail("links", file, number, "link escapes repository: " + target);
-          continue;
-        }
-        if (!(await docs.hasFile(targetFile))) {
-          docs.fail("links", file, number, "missing link target: " + target);
-          continue;
+    }
+    if (!anchor || !targetFile.endsWith(".md")) continue;
+    const { anchors, lineCount } = await docs.load(targetFile);
+    if (!anchors.has(anchor) && !isValidLineAnchor(anchor, lineCount))
+      docs.fail(
+        "links",
+        file,
+        number,
+        "broken anchor: " + target + " (no heading or <a id> for #" + anchor + ")",
+      );
+  }
+  return checked;
+}
+
+async function checkDocNpmScripts(docs, files) {
+  const pkgPath = path.join(docs.root, "package.json");
+  if (!(await exists(pkgPath))) return 0;
+  let scripts;
+  try {
+    const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+    scripts = new Set(Object.keys(pkg.scripts ?? {}));
+  } catch {
+    return 0;
+  }
+  let checked = 0;
+  for (const file of files) {
+    if (file.includes("/") && !file.startsWith("project-guide/handoff/")) continue;
+    const { content } = await docs.load(file);
+    const lines = content.replace(/\r\n?/g, "\n").split("\n");
+    for (const [index, line] of lines.entries()) {
+      for (const match of line.matchAll(/\bnpm run ([a-z0-9][a-z0-9:_-]*)/g)) {
+        const scriptName = match[1];
+        checked++;
+        if (!scripts.has(scriptName)) {
+          docs.fail(
+            "npm-scripts",
+            file,
+            index + 1,
+            `unknown npm script: npm run ${scriptName} (not in package.json#scripts)`,
+          );
         }
       }
-      if (!anchor || !targetFile.endsWith(".md")) continue;
-      const { anchors } = await docs.load(targetFile);
-      if (!anchors.has(anchor))
-        docs.fail(
-          "links",
-          file,
-          number,
-          "broken anchor: " + target + " (no heading or <a id> for #" + anchor + ")",
-        );
     }
   }
   return checked;
@@ -344,6 +350,7 @@ async function main() {
   const files = await markdownFiles(options.root);
   let links = 0;
   for (const file of files) links += await checkLinks(docs, file);
+  await checkDocNpmScripts(docs, files);
   const skillFindings = await checkSkillsStage(docs);
   const agentFindings = await checkAgentsStage(docs);
   const waveFindings = await checkWaveStateStage(docs);

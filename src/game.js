@@ -167,24 +167,14 @@ export const UPGRADES = [
   },
 ];
 for (const [type, title, stat, text] of [
-  [
-    "bolt",
-    "Hot brass",
-    "+45% REPEATER DAMAGE",
-    "Repeaters punch through the heavy ones.",
-  ],
+  ["bolt", "Hot brass", "+45% REPEATER DAMAGE", "Repeaters punch through the heavy ones."],
   [
     "pipe",
     "Wide demolition",
     "+30% MORTAR DAMAGE + BLAST",
     "Bigger blasts catch clustered raiders.",
   ],
-  [
-    "coil",
-    "Live circuit",
-    "+25% ARC DAMAGE + 1 CHAIN",
-    "Each arc jumps to another enemy.",
-  ],
+  ["coil", "Live circuit", "+25% ARC DAMAGE + 1 CHAIN", "Each arc jumps to another enemy."],
   [
     "cactus",
     "Bramble rounds",
@@ -213,9 +203,7 @@ export function validPosition(x, z, r = 0.7) {
   return (
     Math.abs(x) < 14 - r &&
     Math.abs(z) < 11 - r &&
-    !WALLS.some(
-      (w) => Math.abs(x - w.x) < w.w / 2 + r && Math.abs(z - w.z) < w.h / 2 + r,
-    )
+    !WALLS.some((w) => Math.abs(x - w.x) < w.w / 2 + r && Math.abs(z - w.z) < w.h / 2 + r)
   );
 }
 export function pointOnPath(travel) {
@@ -243,11 +231,7 @@ export class Game {
     this.seed = seed;
     this.reset("scavenger", false);
   }
-  reset(
-    classId = this.classId || "scavenger",
-    start = true,
-    { seed = this.seed } = {},
-  ) {
+  reset(classId = this.classId || "scavenger", start = true, { seed = this.seed } = {}) {
     this.seed = seed >>> 0;
     this.random = seededRandom(this.seed);
     this.classId = CLASSES[classId] ? classId : "scavenger";
@@ -357,9 +341,7 @@ export class Game {
     ];
     fixed
       .filter(([x, z]) => validPosition(x, z, 0.45))
-      .forEach(([x, z, type]) =>
-        this.pickups.push({ id: ++this.id, x, z, type, born: -2 }),
-      );
+      .forEach(([x, z, type]) => this.pickups.push({ id: ++this.id, x, z, type, born: -2 }));
   }
   emit(type, data = {}) {
     this.events.push({ ...data, kind: data.type, type });
@@ -371,9 +353,7 @@ export class Game {
   }
   addWeapon(type) {
     if (this.weapons.length >= 24) {
-      const weakest = this.weapons.reduce((a, b) =>
-        a.power < b.power ? a : b,
-      );
+      const weakest = this.weapons.reduce((a, b) => (a.power < b.power ? a : b));
       weakest.power = Math.min(2.5, weakest.power + 0.18);
       return weakest;
     }
@@ -407,20 +387,13 @@ export class Game {
     };
   }
   setRisk(enabled) {
-    if (!(
-      this.mode === "upgrade" ||
-      (this.mode === "playing" && this.waveState === "gather")
-    ))
+    if (!(this.mode === "upgrade" || (this.mode === "playing" && this.waveState === "gather")))
       return false;
     this.risk = Boolean(enabled);
     return true;
   }
   startWave() {
-    if (
-      this.mode !== "playing" ||
-      this.waveState !== "gather" ||
-      this.wave >= TOTAL_WAVES
-    )
+    if (this.mode !== "playing" || this.waveState !== "gather" || this.wave >= TOTAL_WAVES)
       return false;
     this.wave++;
     this.sector = sectorFor(this.wave);
@@ -429,10 +402,7 @@ export class Game {
     this.waveKills = 0;
     this.objective = {
       title: this.wave > 1 ? "Unbroken core" : "Hold the core",
-      text:
-        this.wave > 1
-          ? "Clear without a breach for +250 points."
-          : "Clear the wave.",
+      text: this.wave > 1 ? "Clear without a breach for +250 points." : "Clear the wave.",
       progress: 0,
       target: 1,
       complete: false,
@@ -454,9 +424,7 @@ export class Game {
             ? "runner"
             : "bug");
     const mult =
-      (1 +
-        Math.max(0, this.wave - 1) * 0.35 +
-        Math.pow(Math.max(0, this.wave - 1), 2) * 0.11) *
+      (1 + Math.max(0, this.wave - 1) * 0.35 + Math.pow(Math.max(0, this.wave - 1), 2) * 0.11) *
       this.waveModifier.hp *
       (this.risk ? 1.8 : 1);
     const hp = { bug: 27, runner: 18, tank: 92, boss: 460 }[type] * mult;
@@ -513,8 +481,7 @@ export class Game {
       this.streak = this.streakTimer > 0 ? this.streak + 1 : 1;
       this.streakTimer = 3;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
-      const streakPoints =
-        this.streak >= 5 ? Math.min(50, Math.floor(this.streak / 5) * 5) : 0;
+      const streakPoints = this.streak >= 5 ? Math.min(50, Math.floor(this.streak / 5) * 5) : 0;
       this.score += points + streakPoints;
       this.scoreBreakdown.kills += points;
       this.scoreBreakdown.streak += streakPoints;
@@ -537,14 +504,11 @@ export class Game {
     return true;
   }
   ability() {
-    if (this.mode !== "playing" || this.player.abilityCooldown > 0)
-      return false;
+    if (this.mode !== "playing" || this.player.abilityCooldown > 0) return false;
     const p = this.player;
     p.abilityCooldown = this.role.cooldown;
     if (this.classId === "scavenger") {
-      this.pickups
-        .filter((i) => distance(i, p) < 5.5)
-        .forEach((i) => this.collect(i));
+      this.pickups.filter((i) => distance(i, p) < 5.5).forEach((i) => this.collect(i));
       this.enemies
         .filter((e) => distance(e, p) < 5)
         .forEach((e) => this.hurt(e, 40 * this.buffs.damage));
@@ -650,16 +614,8 @@ export class Game {
       oldZ = p.z;
     const steps = p.dash > 0 ? 3 : 1;
     for (let step = 0; step < steps; step++) {
-      p.x = clamp(
-        p.x + (p.vx * dt) / steps,
-        -12.65 + p.radius * 0.45,
-        12.65 - p.radius * 0.45,
-      );
-      p.z = clamp(
-        p.z + (p.vz * dt) / steps,
-        -9.65 + p.radius * 0.45,
-        9.65 - p.radius * 0.45,
-      );
+      p.x = clamp(p.x + (p.vx * dt) / steps, -12.65 + p.radius * 0.45, 12.65 - p.radius * 0.45);
+      p.z = clamp(p.z + (p.vz * dt) / steps, -9.65 + p.radius * 0.45, 9.65 - p.radius * 0.45);
       const r = p.radius * 0.98;
       for (const w of WALLS) {
         const cx = clamp(p.x, w.x - w.w / 2, w.x + w.w / 2),
@@ -686,11 +642,7 @@ export class Game {
       }
     }
     const rolled = Math.hypot(p.x - oldX, p.z - oldZ);
-    p.momentum = clamp(
-      p.momentum + (rolled > dt * 0.8 ? dt * 2 : -dt * 0.5),
-      0,
-      1,
-    );
+    p.momentum = clamp(p.momentum + (rolled > dt * 0.8 ? dt * 2 : -dt * 0.5), 0, 1);
     p.heading += rolled * 0.2 + dt * 0.12;
     const reach = this.role.magnet * this.buffs.magnet + p.radius * 0.25;
     for (const item of [...this.pickups]) {
@@ -748,11 +700,7 @@ export class Game {
     }
     for (const w of this.weapons) {
       const spec = WEAPONS[w.type];
-      w.cooldown -=
-        dt *
-        this.buffs.haste *
-        (0.35 + p.momentum * 0.9) *
-        (p.overclock > 0 ? 2 : 1);
+      w.cooldown -= dt * this.buffs.haste * (0.35 + p.momentum * 0.9) * (p.overclock > 0 ? 2 : 1);
       w.recoil = Math.max(0, w.recoil - dt * 5);
       if (w.cooldown > 0) continue;
       const mount = this.mount(w);
@@ -808,10 +756,7 @@ export class Game {
       const d = Math.hypot(e.x - shot.x, e.z - shot.z, targetY - shot.y);
       if (d < shot.speed * dt + e.radius * 0.5) {
         this.hurt(e, shot.damage);
-        if (
-          this.classId === "warden" ||
-          (shot.type === "cactus" && this.upgradeRanks.cactus)
-        )
+        if (this.classId === "warden" || (shot.type === "cactus" && this.upgradeRanks.cactus))
           e.slow = 1.1 + (this.upgradeRanks.cactus || 0) * 0.4;
         const spec = WEAPONS[shot.type];
         if (spec.splash)
@@ -819,8 +764,7 @@ export class Game {
             .filter(
               (other) =>
                 other !== e &&
-                distance(other, e) <
-                  spec.splash + (this.upgradeRanks.pipe || 0) * 0.45,
+                distance(other, e) < spec.splash + (this.upgradeRanks.pipe || 0) * 0.45,
             )
             .forEach((other) => this.hurt(other, shot.damage * 0.65));
         if (spec.chain) {
@@ -887,10 +831,7 @@ export class Game {
       for (let i = 0; i < 3; i++)
         this.options.push(
           (() => {
-            const upgrade = pool.splice(
-              Math.floor(this.random() * pool.length),
-              1,
-            )[0];
+            const upgrade = pool.splice(Math.floor(this.random() * pool.length), 1)[0];
             return {
               ...upgrade,
               rank: (this.upgradeRanks[upgrade.id] || 0) + 1,

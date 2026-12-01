@@ -299,8 +299,7 @@ export function freshProfile() {
   return { home, env: freshXdgProfileEnv(home) };
 }
 
-// shim that exits 127, first on PATH. Dropping whole PATH entries instead removed /usr/bin on
-// Arch, where godot sits beside sh and sleep, and failed every cold launch on the PC (19 Oct).
+// quirk: shadow godot with an exit-127 shim instead of dropping /usr/bin on Arch Linux, where godot sits beside sh and sleep.
 export function launchEnv(env, profileEnv) {
   const pathDirs = (env.PATH ?? "").split(":").filter(Boolean);
   const names = new Set();

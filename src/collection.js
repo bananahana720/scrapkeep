@@ -13,14 +13,10 @@ import { createProgressStore } from "./progress-store.js";
 export const escapeHtml = (text) =>
   String(text).replace(
     /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 const number = (n) => Math.floor(n).toLocaleString("en-US");
-const clock = (n) =>
-  `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+const clock = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
 
 export class Collection {
   constructor(game, hooks) {
@@ -38,17 +34,12 @@ export class Collection {
     this.progress = createProgressStore(storage, this.storageKey);
     Object.assign(this, this.progress.read());
     window.addEventListener("storage", (e) => {
-      if (
-        e.key === this.storageKey ||
-        e.key?.startsWith(this.storageKey + ".run.")
-      ) {
+      if (e.key === this.storageKey || e.key?.startsWith(this.storageKey + ".run.")) {
         Object.assign(this, this.progress.read(this.profile));
         if (this.game.mode === "menu") this.hooks.redraw();
       }
     });
-    this.challenge = decodeChallenge(
-      new URLSearchParams(location.hash.slice(1)).get("challenge"),
-    );
+    this.challenge = decodeChallenge(new URLSearchParams(location.hash.slice(1)).get("challenge"));
     this.daily = false;
     this.runId = null;
     this.lastAward = null;
@@ -86,17 +77,11 @@ export class Collection {
     this.lastAward = null;
     const seed =
       this.challenge?.seed ??
-      (this.daily
-        ? dailySeed()
-        : crypto.getRandomValues(new Uint32Array(1))[0]);
+      (this.daily ? dailySeed() : crypto.getRandomValues(new Uint32Array(1))[0]);
     this.game.reset(this.challenge?.classId || classId, true, { seed });
   }
   finish(outcome = this.game.mode) {
-    if (
-      !this.runId ||
-      this.lastAward ||
-      !["gameover", "victory", "abandoned"].includes(outcome)
-    )
+    if (!this.runId || this.lastAward || !["gameover", "victory", "abandoned"].includes(outcome))
       return;
     this.lastAward = this.progress.record(
       {
@@ -129,8 +114,7 @@ export class Collection {
   bindMenu(id) {
     document.getElementById("hero-shelf").innerHTML = this.menuMarkup(id);
     document.getElementById("open-collection").onclick = () => this.show(id);
-    document.getElementById("expedition-brief").innerHTML =
-      this.challengeMarkup();
+    document.getElementById("expedition-brief").innerHTML = this.challengeMarkup();
     const leave = document.getElementById("leave-challenge");
     if (leave)
       leave.onclick = () => {
@@ -184,22 +168,17 @@ export class Collection {
       .join(
         "",
       )}</nav><div class="collection-body"><section class="figurine-display">${heroPortrait(id)}<span class="eyebrow">${hero.title.toUpperCase()} / FIELD EDITION</span><h3>${hero.name}</h3><p>${hero.story}</p><span class="badge-label">${m.badge} · ${m.xp} MASTERY</span><div class="mastery-track"><i style="width:${m.progress * 100}%"></i></div><small>${m.blueprint ? `${m.blueprint} field card collected` : `Field card unlocks at 150 mastery. ${Math.max(0, 150 - m.xp)} to go.`}</small><button class="secondary-button" id="download-card">SAVE FIELD CARD ↓</button><small class="concept-note">Game character concept. Physical finish may differ.</small></section><section class="figurine-capture"><span class="eyebrow">FROM THE YARD TO YOUR DESK</span><h3>Bring ${hero.name} home.</h3><p>Get news about the cute 3D printed ${hero.title.toLowerCase().replace("the ", "")} figurine. Choose email, text, or both.</p>${this.config.storeUrl ? `<a class="primary-button store-link" href="${escapeHtml(this.config.storeUrl)}" target="_blank" rel="noopener noreferrer">EXPLORE THE FIGURINES ↗</a>` : ""}<form id="lead-form"><label for="lead-email">Email <span>optional</span></label><input id="lead-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com"><label class="consent"><input id="consent-email" type="checkbox" name="email-consent"><span id="email-consent-copy"></span></label><label for="lead-phone">Mobile number <span>optional, with country code</span></label><input id="lead-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="+1 555 123 4567" aria-describedby="phone-hint"><small id="phone-hint">Include + and your country code.</small><label class="consent"><input id="consent-sms" type="checkbox" name="sms-consent"><span id="sms-consent-copy"></span></label><label class="website-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><button type="submit" class="primary-button" id="lead-submit">KEEP ME IN THE LOOP ↗</button><p id="lead-status" class="form-status" role="status" aria-live="polite"></p><p class="privacy-copy">${this.config.localOnly ? "Local preview: your choice is saved on this server. No email or text is sent." : "Your contact details and hero preference are used for the updates you choose."} All heroes and game rewards stay free to play. No purchase required. ${this.config.privacyUrl ? `<a href="${escapeHtml(this.config.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy details</a>` : '<button type="button" id="privacy-details">How your details are stored</button>'}</p></form></section></div>`;
-    this.dialog.querySelector(".dialog-close").onclick = () =>
-      this.dialog.close();
+    this.dialog.querySelector(".dialog-close").onclick = () => this.dialog.close();
     this.dialog
       .querySelectorAll("[data-hero]")
-      .forEach(
-        (button) =>
-          (button.onclick = () => this.show(button.dataset.hero, source)),
-      );
+      .forEach((button) => (button.onclick = () => this.show(button.dataset.hero, source)));
     const consent = this.config.consentText || {
       email: `Email me ${this.config.brand} figurine news and launch updates.`,
       sms: `I agree to receive marketing texts about ${this.config.brand} figurines. Message frequency varies. Message and data rates may apply. Consent is not a condition of purchase. Reply STOP to opt out when messaging is enabled.`,
     };
     document.getElementById("email-consent-copy").textContent = consent.email;
     document.getElementById("sms-consent-copy").textContent = consent.sms;
-    document.getElementById("download-card").onclick = () =>
-      this.downloadCard(id);
+    document.getElementById("download-card").onclick = () => this.downloadCard(id);
     const privacy = document.getElementById("privacy-details");
     if (privacy)
       privacy.onclick = () => {
@@ -207,14 +186,8 @@ export class Collection {
           "The server stores your selected contact channels, consent wording and time, hero interest, and run score. Contact details are not stored in your browser or included in challenge links. In this preview, no messaging service receives them.";
       };
     const form = document.getElementById("lead-form");
-    form.addEventListener(
-      "invalid",
-      (e) => e.target.setAttribute("aria-invalid", "true"),
-      true,
-    );
-    form.addEventListener("input", (e) =>
-      e.target.removeAttribute("aria-invalid"),
-    );
+    form.addEventListener("invalid", (e) => e.target.setAttribute("aria-invalid", "true"), true);
+    form.addEventListener("input", (e) => e.target.removeAttribute("aria-invalid"));
     form.onsubmit = (e) => this.submit(e, id, source);
     if (!this.config.captureEnabled || !this.config.consentText) {
       document.getElementById("lead-submit").disabled = true;
@@ -250,11 +223,8 @@ export class Collection {
       return;
     }
     if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
-      status.textContent =
-        "Use a mobile number with + and country code, such as +15551234567.";
-      document
-        .getElementById("lead-phone")
-        .setAttribute("aria-invalid", "true");
+      status.textContent = "Use a mobile number with + and country code, such as +15551234567.";
+      document.getElementById("lead-phone").setAttribute("aria-invalid", "true");
       return;
     }
     button.disabled = true;
@@ -283,10 +253,7 @@ export class Collection {
       });
       const data = await response.json();
       if (!response.ok || data.ok !== true)
-        throw new Error(
-          data.error ||
-            "Your preferences could not be saved. Please try again.",
-        );
+        throw new Error(data.error || "Your preferences could not be saved. Please try again.");
       form.reset();
       status.textContent = this.config.localOnly
         ? `Saved. Your interest in ${HEROES[id].name} is on this server. No messages have been sent.`

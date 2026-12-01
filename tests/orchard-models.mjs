@@ -16,9 +16,7 @@ const counts = (group) => {
   group.traverse((object) => {
     if (!object.isMesh) return;
     meshes++;
-    triangles +=
-      (object.geometry.index?.count ??
-        object.geometry.attributes.position.count) / 3;
+    triangles += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3;
     for (const key of ["position", "normal"])
       for (const value of object.geometry.attributes[key].array)
         assert(Number.isFinite(value), key);
@@ -28,8 +26,7 @@ const counts = (group) => {
 const finite = (group) => {
   group.updateMatrixWorld(true);
   group.traverse((object) => {
-    for (const value of object.matrixWorld.elements)
-      assert(Number.isFinite(value), object.name);
+    for (const value of object.matrixWorld.elements) assert(Number.isFinite(value), object.name);
   });
 };
 const results = {};
@@ -67,8 +64,7 @@ assert.equal(
 assert(hero.userData.deformation.scale.y < 1);
 assert(hero.userData.lightning.visible);
 results.hero = counts(hero);
-// Check the actual cockpit vertices in unscaled hero space: the entire pilot
-// and glass cabin must fit inside the rolling cage at every growth stage.
+
 hero.updateMatrixWorld(true);
 let cabinRadius = 0;
 const point = new THREE.Vector3();
@@ -81,10 +77,7 @@ hero.userData.cockpit.traverse((object) => {
     cabinRadius = Math.max(cabinRadius, point.length());
   }
 });
-assert(
-  cabinRadius < 0.9,
-  `pilot cabin protrudes from scrap cage: ${cabinRadius}`,
-);
+assert(cabinRadius < 0.9, `pilot cabin protrudes from scrap cage: ${cabinRadius}`);
 results.cabinRadius = cabinRadius;
 for (const kind of ["snipcart", "spreadleg", "pruner"]) {
   const enemy = createEnemy(kind);
@@ -99,14 +92,7 @@ for (const kind of ["snipcart", "spreadleg", "pruner"]) {
     state: "idle",
     hitFlash: 0,
   };
-  for (const pose of [
-    "idle",
-    "approach",
-    "windup",
-    "active",
-    "recovery",
-    "dead",
-  ])
+  for (const pose of ["idle", "approach", "windup", "active", "recovery", "dead"])
     for (let step = 0; step <= 20; step++) {
       Object.assign(state, { state: pose, phase: step / 20 });
       updateEnemy(enemy, state, step / 10);
@@ -114,17 +100,11 @@ for (const kind of ["snipcart", "spreadleg", "pruner"]) {
       assert.equal(enemy.rotation.y, -state.yaw);
       if (pose === "active" && kind === "snipcart")
         assert(
-          Math.abs(
-            enemy.userData.tool.userData.jaws[0].rotation.y -
-              0.58 * (1 - state.phase),
-          ) < 1e-10,
+          Math.abs(enemy.userData.tool.userData.jaws[0].rotation.y - 0.58 * (1 - state.phase)) <
+            1e-10,
         );
       if (pose === "active" && kind === "pruner")
-        assert(
-          Math.abs(
-            enemy.userData.arm.rotation.y - (-0.67 + 1.34 * state.phase),
-          ) < 1e-10,
-        );
+        assert(Math.abs(enemy.userData.arm.rotation.y - (-0.67 + 1.34 * state.phase)) < 1e-10);
     }
   const other = createEnemy(kind);
   assert.notEqual(enemy.userData.signalMaterial, other.userData.signalMaterial);
@@ -142,32 +122,18 @@ for (const kind of ["snipcart", "spreadleg", "pruner"]) {
       enemy.updateMatrixWorld(true);
       const local = leg.foot.getWorldPosition(new THREE.Vector3());
       enemy.worldToLocal(local);
-      const expected =
-        leg.side * (0.37 + 1.5 * Math.sin(1.03) + 1.4 * Math.sin(0.309));
-      assert(
-        Math.abs(local.x - expected) < 1e-8,
-        "shoe center matches simulation stroke",
-      );
-      assert(
-        Math.abs(local.y - 0.28) < 1e-8,
-        "fixed shoe height under articulated lowering",
-      );
+      const expected = leg.side * (0.37 + 1.5 * Math.sin(1.03) + 1.4 * Math.sin(0.309));
+      assert(Math.abs(local.x - expected) < 1e-8, "shoe center matches simulation stroke");
+      assert(Math.abs(local.y - 0.28) < 1e-8, "fixed shoe height under articulated lowering");
     }
   }
   if (kind === "pruner") {
     Object.assign(state, { state: "recovery", phase: 0.5 });
     updateEnemy(enemy, state, 0);
     enemy.updateMatrixWorld(true);
-    const connected = new THREE.Vector3(0, 0.85, -2.2).applyMatrix4(
-      enemy.userData.arm.matrixWorld,
-    );
-    const cableEnd = new THREE.Vector3(0, 0.5, 0).applyMatrix4(
-      enemy.userData.cable.matrixWorld,
-    );
-    assert(
-      connected.distanceTo(cableEnd) < 1e-5,
-      "binding cable connects to moving cradle",
-    );
+    const connected = new THREE.Vector3(0, 0.85, -2.2).applyMatrix4(enemy.userData.arm.matrixWorld);
+    const cableEnd = new THREE.Vector3(0, 0.5, 0).applyMatrix4(enemy.userData.cable.matrixWorld);
+    assert(connected.distanceTo(cableEnd) < 1e-5, "binding cable connects to moving cradle");
   }
   results[kind] = counts(enemy);
 }

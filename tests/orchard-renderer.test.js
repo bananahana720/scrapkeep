@@ -18,15 +18,12 @@ test("rendered diagonal capsule rectangle joins the actual damaging endpoints", 
   ]);
   const mesh = scene.hazards.get("diagonal").pieces[0].body;
   mesh.updateMatrixWorld(true);
-  const ends = [
-    new THREE.Vector3(0, -0.5, 0),
-    new THREE.Vector3(0, 0.5, 0),
-  ].map((v) => v.applyMatrix4(mesh.matrixWorld));
+  const ends = [new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, 0.5, 0)].map((v) =>
+    v.applyMatrix4(mesh.matrixWorld),
+  );
   const actual = ends.map((p) => [p.x, p.z]).sort((a, b) => a[0] - b[0]);
   assert.ok(Math.abs(actual[0][0]) < 1e-8 && Math.abs(actual[0][1]) < 1e-8);
-  assert.ok(
-    Math.abs(actual[1][0] - 2) < 1e-8 && Math.abs(actual[1][1] + 3) < 1e-8,
-  );
+  assert.ok(Math.abs(actual[1][0] - 2) < 1e-8 && Math.abs(actual[1][1] + 3) < 1e-8);
 });
 test("offcut windup previews no physical chunk; actual released chunk is visible", () => {
   const scene = sceneHarness(),
@@ -89,18 +86,13 @@ test("mouse orbit refreshes the actual center ray and supports vertical aim", ()
   assert.ok(scene.aimRay().direction.y < 0);
   scene.orbit(0, -450);
   const upward = scene.aimRay();
-  assert.ok(
-    upward.direction.y > 0.2,
-    "upward aim must not wait for the next render",
-  );
+  assert.ok(upward.direction.y > 0.2, "upward aim must not wait for the next render");
   scene.orbit(300, 900);
   const downward = scene.aimRay();
   assert.ok(downward.direction.y < -0.5);
   assert.ok(downward.direction.x > 0.1);
   assert.ok(Math.abs(scene.pitch - 1.14) < 1e-8);
-  assert.ok(
-    Math.abs(new THREE.Vector3().copy(downward.direction).length() - 1) < 1e-8,
-  );
+  assert.ok(Math.abs(new THREE.Vector3().copy(downward.direction).length() - 1) < 1e-8);
 });
 test("focused framing preserves the center target while closing camera distance", () => {
   const scene = cameraHarness();
@@ -117,9 +109,7 @@ test("focused framing preserves the center target while closing camera distance"
       new THREE.Vector3().copy(ray.direction),
     ).distanceToPoint(target) < 1e-8,
   );
-  assert.ok(
-    scene.camera.position.distanceTo(target) < start.distanceTo(target),
-  );
+  assert.ok(scene.camera.position.distanceTo(target) < start.distanceTo(target));
   assert.ok(scene.camera.fov < 54);
 });
 function attackHarness() {
@@ -150,35 +140,20 @@ test("preview and attack effects preserve authoritative 3D endpoints and terrain
   const endpoints = [-0.5, 0.5].map((y) =>
     new THREE.Vector3(0, y, 0).applyMatrix4(segment.matrixWorld),
   );
-  assert.ok(
-    endpoints[0].distanceTo(new THREE.Vector3().copy(attack.origin)) < 1e-8,
-  );
-  assert.ok(
-    endpoints[1].distanceTo(new THREE.Vector3().copy(attack.point)) < 1e-8,
-  );
+  assert.ok(endpoints[0].distanceTo(new THREE.Vector3().copy(attack.origin)) < 1e-8);
+  assert.ok(endpoints[1].distanceTo(new THREE.Vector3().copy(attack.point)) < 1e-8);
   const positions = visual.ring.geometry.attributes.position;
   for (let i = 0; i < positions.count; i++) {
     assert.ok(
-      Math.abs(
-        positions.getY(i) -
-          groundHeight(positions.getX(i), positions.getZ(i)) -
-          0.09,
-      ) < 1e-6,
+      Math.abs(positions.getY(i) - groundHeight(positions.getX(i), positions.getZ(i)) - 0.09) <
+        1e-6,
     );
-    assert.ok(
-      Math.hypot(positions.getX(i) - 3, positions.getZ(i) + 18) <= 4.000001,
-    );
+    assert.ok(Math.hypot(positions.getX(i) - 3, positions.getZ(i) + 18) <= 4.000001);
   }
   scene.event({ type: "attack", source: "player", attack });
   const committed = scene.effects[0].visual;
-  assert.deepEqual(
-    committed.pieces[0].position.toArray(),
-    segment.position.toArray(),
-  );
-  assert.deepEqual(
-    committed.marker.position.toArray(),
-    visual.marker.position.toArray(),
-  );
+  assert.deepEqual(committed.pieces[0].position.toArray(), segment.position.toArray());
+  assert.deepEqual(committed.marker.position.toArray(), visual.marker.position.toArray());
   scene.updateAttackVisual(visual, {
     ...attack,
     valid: false,
@@ -250,11 +225,7 @@ test("restart returns dynamic models and effects to bounded pools and clears ove
   assert.equal(scene.particleMesh.count, 0);
   assert.equal(scene.preview.group.visible, false);
   scene.clear();
-  assert.equal(
-    scene.effectPool.length,
-    1,
-    "repeated clear must not add duplicate pool entries",
-  );
+  assert.equal(scene.effectPool.length, 1, "repeated clear must not add duplicate pool entries");
 });
 
 test("conductor placement, live link and Echo preserve capsule width and absolute height", () => {
@@ -290,9 +261,7 @@ test("conductor placement, live link and Echo preserve capsule width and absolut
     south = Math.max(south, z);
     const closestZ = Math.max(-25, Math.min(-12, z));
     assert.ok(Math.hypot(x, z - closestZ) <= corridor.radius + 1e-6);
-    assert.ok(
-      Math.min(Math.abs(y - corridor.yMin), Math.abs(y - corridor.yMax)) < 1e-6,
-    );
+    assert.ok(Math.min(Math.abs(y - corridor.yMin), Math.abs(y - corridor.yMax)) < 1e-6);
   }
   assert.ok(Math.abs(widest - 0.5) < 1e-6);
   assert.ok(Math.abs(north + 25.5) < 1e-6);
@@ -300,11 +269,8 @@ test("conductor placement, live link and Echo preserve capsule width and absolut
   const footprint = visual.footprint.geometry.attributes.position;
   for (let i = 0; i < footprint.count; i++) {
     assert.ok(
-      Math.abs(
-        footprint.getY(i) -
-          groundHeight(footprint.getX(i), footprint.getZ(i)) -
-          0.11,
-      ) < 1e-6,
+      Math.abs(footprint.getY(i) - groundHeight(footprint.getX(i), footprint.getZ(i)) - 0.11) <
+        1e-6,
     );
   }
   const live = scene.makeAttackVisual();
@@ -313,10 +279,7 @@ test("conductor placement, live link and Echo preserve capsule width and absolut
     segments: [corridor],
     corridors: [corridor],
   });
-  assert.deepEqual(
-    live.corridors[0].body.geometry.attributes.position.array,
-    body.array,
-  );
+  assert.deepEqual(live.corridors[0].body.geometry.attributes.position.array, body.array);
   scene.event({
     type: "attack",
     source: "conductor",
@@ -324,8 +287,7 @@ test("conductor placement, live link and Echo preserve capsule width and absolut
     attack: descriptor,
   });
   assert.deepEqual(
-    scene.effects[0].visual.corridors[0].body.geometry.attributes.position
-      .array,
+    scene.effects[0].visual.corridors[0].body.geometry.attributes.position.array,
     body.array,
   );
   const geometryId = visual.body.geometry.uuid;
@@ -356,15 +318,9 @@ test("attack outlines contrast with bright terrain without enlarging their affec
   const ring = visual.ringBacking.geometry.attributes.position;
   let largestRadius = 0;
   for (let i = 0; i < ring.count; i++) {
-    const radius = Math.hypot(
-      ring.getX(i) - attack.point.x,
-      ring.getZ(i) - attack.point.z,
-    );
+    const radius = Math.hypot(ring.getX(i) - attack.point.x, ring.getZ(i) - attack.point.z);
     largestRadius = Math.max(largestRadius, radius);
-    assert.ok(
-      radius <= attack.radius + 1e-6,
-      "dark boundary stays inside authoritative area",
-    );
+    assert.ok(radius <= attack.radius + 1e-6, "dark boundary stays inside authoritative area");
   }
   assert.ok(Math.abs(largestRadius - attack.radius) < 1e-6);
   const band = visual.corridors[0];
@@ -374,14 +330,9 @@ test("attack outlines contrast with bright terrain without enlarging their affec
   for (let i = 0; i < footprint.count; i++) {
     const x = footprint.getX(i),
       z = footprint.getZ(i);
-    assert.ok(
-      Math.hypot(x, z - Math.max(-8, Math.min(0, z))) <= corridor.radius + 1e-6,
-    );
+    assert.ok(Math.hypot(x, z - Math.max(-8, Math.min(0, z))) <= corridor.radius + 1e-6);
   }
-  assert.deepEqual(
-    visual.halos[0].position.toArray(),
-    visual.pieces[0].position.toArray(),
-  );
+  assert.deepEqual(visual.halos[0].position.toArray(), visual.pieces[0].position.toArray());
   assert.equal(visual.halos[0].scale.y, visual.pieces[0].scale.y);
   assert.ok(visual.halos[0].scale.x > visual.pieces[0].scale.x);
   const geometryId = visual.ringBacking.geometry.uuid;

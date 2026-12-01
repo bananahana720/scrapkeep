@@ -6,15 +6,12 @@ import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { withXdgDataHome, xdgDataHome } from "./lib/godot-runtime.mjs";
 
-// the sequencer looks for music_ace beside OS.get_executable_path(), which resolves symlinks.
-
 const root = REPO_ROOT;
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
 const iconSource = path.join(root, "scripts/appimage/scrapkeep.svg");
 const installScript = path.join(root, "scripts/appimage/install.sh");
 export const APP_ID = "scrapkeep";
-// Godot 4.7.2 sets the X11 WM_CLASS class from application/config/name in
-// measured, to follow it. StartupWMClass must equal it so a launcher groups the window with its
+// quirk: Godot 4.7.2 derives X11 WM_CLASS from application/config/name; StartupWMClass must match it.
 export const WM_CLASS = "Scrapkeep";
 export const EXECUTABLE = "core-loop.x86_64";
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;

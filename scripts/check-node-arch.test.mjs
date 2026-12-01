@@ -8,17 +8,20 @@ import {
   checkNodeArch,
   formatNodeArchFindings,
   scanRuleN2Source,
+  scanRuleN3Source,
+  scanRuleN4Source,
+  scanRuleN5,
 } from "./check-node-arch.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
-test("live repository passes checkNodeArch Rules N1 and N2 with zero findings", () => {
+test("live repository passes checkNodeArch Rules N1 through N5 with zero findings", () => {
   const { findings, checkedFiles } = checkNodeArch(REPO_ROOT);
   assert.equal(
     findings.length,
     0,
     `Unexpected Node architecture findings:\n${formatNodeArchFindings(findings)}`,
   );
-  assert.ok(checkedFiles >= 60, `Expected >=60 non-test JS/MJS files, got ${checkedFiles}`);
+  assert.ok(checkedFiles >= 180, `Expected >=180 JS/MJS files, got ${checkedFiles}`);
 });
 
 test("Rule N2 allows canonical owners and human-facing diagnostic strings", () => {
@@ -62,6 +65,95 @@ test("Rule N2 catches property, destructuring, object-key, string-key, and dynam
   );
 });
 
+test("Rule N3 allows pragmas, quirks, regexes, and URLs while catching prose comments", () => {
+  const allowed = [
+    "// lint: allow-rule",
+    "// oxlint-disable-next-line no-console",
+    "// quirk: macOS ignores XDG_DATA_HOME",
+    'const url = "https://example.test/a/b";',
+    "const re = /^public\\//;",
+  ].join("\n");
+  assert.deepEqual(scanRuleN3Source(allowed, "scripts/clean.mjs"), []);
+
+  const bad = ["const x = 1;", "// narrative comment explaining x", "/* block comment */"].join(
+    "\n",
+  );
+  const findings = scanRuleN3Source(bad, "scripts/noisy.mjs");
+  assert.deepEqual(
+    findings.map((f) => [f.rule, f.line]),
+    [
+      ["N3", 2],
+      ["N3", 3],
+    ],
+  );
+});
+
+test("Rule N4 blocks cross-proof/server/sketch imports and enforces Orchard DAG layering", () => {
+  assert.deepEqual(
+    scanRuleN4Source(
+      'import { sim } from "./simulation.js";\nimport { m } from "./models.js";',
+      "src/orchard/scene.js",
+    ),
+    [],
+  );
+  assert.deepEqual(scanRuleN4Source('import { x } from "./campaign.js";', "src/game.js"), []);
+
+  assert.equal(
+    scanRuleN4Source('import { x } from "./orchard/simulation.js";', "src/main.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('import { x } from "../game.js";', "src/orchard/scene.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('import { x } from "../src/game.js";', "server/index.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('import { x } from "../sketches/core-loop/foo.js";', "src/main.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('import { x } from "./scene.js";', "src/orchard/simulation.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('import { x } from "./main.js";', "src/orchard/scene.js").length,
+    1,
+  );
+  assert.equal(
+    scanRuleN4Source('const p = import("./models.js");', "src/orchard/simulation.js").length,
+    1,
+  );
+});
+
+test("Rule N5 catches undeclared process.env reads and .env.example parity drift", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-n5-"));
+  try {
+    mkdirSync(path.join(tmp, "server"), { recursive: true });
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(path.join(tmp, ".env.example"), "PORT=8787\nEXTRA_KEY=1\n");
+    writeFileSync(
+      path.join(tmp, "server", "index.js"),
+      "export const p = process.env.PORT ?? process.env.MYSTERY_SERVER;\n",
+    );
+    writeFileSync(
+      path.join(tmp, "scripts", "tool.mjs"),
+      "export const t = process.env.UNREGISTERED_SCRIPT_VAR;\n",
+    );
+    const findings = scanRuleN5(tmp, ["server/index.js", "scripts/tool.mjs"]);
+    assert.ok(findings.some((f) => f.token === "EXTRA_KEY" && f.file === ".env.example"));
+    assert.ok(findings.some((f) => f.token === "MYSTERY_SERVER" && f.file === "server/index.js"));
+    assert.ok(
+      findings.some((f) => f.token === "UNREGISTERED_SCRIPT_VAR" && f.file === "scripts/tool.mjs"),
+    );
+    assert.ok(findings.some((f) => f.token === "HOST" && f.file === ".env.example"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("checkNodeArch flags orphaned tests (N1) and unallowlisted runtime env reads (N2) in a fixture repo", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "check-node-arch-"));
   try {
@@ -82,7 +174,7 @@ test("checkNodeArch flags orphaned tests (N1) and unallowlisted runtime env read
       "export const data = process.env.XDG_DATA_HOME;\n",
     );
 
-    const { findings } = checkNodeArch(tmp);
+    const { findings } = checkNodeArch(tmp, { rules: ["N1", "N2"] });
     assert.deepEqual(
       findings.map((f) => [f.rule, f.file, f.line]),
       [
