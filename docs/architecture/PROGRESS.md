@@ -48,6 +48,7 @@ Append-only ledger of reviewed, gate-verified batches landed serially onto `redu
 | :---: | --- | --- | --- | --- | --- | --- |
 | `2` | **G-1** | `642b1bf56` | `gate-integrator` | `PASS` (`#27`) | Established canonical governance suite (`ARCHITECTURE-MAP.md`, `OPTIMIZATION-POOL.md`, `PROGRESS.md`, `PENDING-DECISIONS.md`) synthesizing all 6 Round 1 audits (`aa5c74047` baseline). | `npm run check:project` PASS, `npm run check:docs` PASS (`0` failures) |
 | `2` | **NG-1** | `162e6fb12` *(from `78c14ec81`)* | `node-arch-guards` | `PASS` (`#27`) | Closed `.gitignore` symlink leak, hardened `safety-gate.mjs` (macOS live-save + lockfile/dep guards), closed `5` live-save + `1` `/tmp` leaks, decoupled `sitting-producers.test.mjs`, rescued `13` orphaned test suites (`+133` tests -> `1,257` total), and enforced Rule `N1`. | `npm test` (`1,257` total, `0` fail), `node-tests --shuffle`, `lint:js`, `format-changed`, `check:project`, `check:docs`, `check:agents`, `check:scope --no-build`, `pre-push` (`0.62s / 9s`) |
+| `2` | **DC-1** | `c9c80cce9` *(from `5b64754bd`)* | `docs-curator` | `PASS` (`#34`) | Centralized all open inquiries, promise calls, 20 Gate/loop assumptions, and sitting prompts into `project-guide/handoff/OPEN-INQUIRIES.md`; condensed `15` handoff/decisions/lessons/promises docs (`526,260 B -> 185,228 B`, **`-341,032 B` / `-64.8%`**, `-943` net lines) preserving `102/102` active rulings and all anchors. | `check:docs`, `check:project`, `check:skills`, `check:agents`, `sketch:placeholders`, `npm test`, `pre-push` |
 
 ---
 
@@ -59,6 +60,7 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 | --- | ---: | ---: | ---: |
 | Orphaned Node test suites | `13` | `0` | `-13` (`-100%`) |
 | Live-save / temp-dir isolation leaks | `6` | `0` | `-6` (`-100%`) |
+| Handoff/coordination doc bloat (`DC-1` set) | `526,260 B` | `185,228 B` | `-341,032 B` (`-64.8%`) |
 | Compile-time GDScript SCCs | `6` | `6` *(CS-1, SW-1, UP-1 in flight)* | `0` |
 | Cross-file private `_` reach-ins (`D2`) | `908` | `908` *(SW-1, CS-1, UP-1 in flight)* | `0` |
 | Giant files `>= 1,500` LOC (`D5`) | `19` | `19` *(SW-1 `rivet_kit.gd` split in flight)* | `0` |
