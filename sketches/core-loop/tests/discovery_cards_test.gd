@@ -148,7 +148,7 @@ func _process(_delta: float) -> bool:
 			twice.show_discovery("A", "build", LINE, "New synergy", "twice_id")
 			var queued_twice: int = twice.queued()
 			twice.dismiss(false)
-			twice._next()
+			twice.show_next()
 			_check("same id twice: one card", twice.cards_shown == 1 and queued_twice == 0 and not twice.showing(), "cards %d, queued behind %d" % [twice.cards_shown, queued_twice])
 			# Two owners of one profile file keep each other's records.
 			var other = UiProfile.new(DIR)

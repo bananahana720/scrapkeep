@@ -9,9 +9,6 @@ const BREAK_BAND := Vector2(10.0, 90.0)
 const SYNERGY_SHARE := 0.6
 const CLUSTER_METRES := 15.0
 const POLICIES := ["skipper", "completionist", "random"]
-const CURVE_TEST := "res://tests/build_power_curve_test.gd"
-const LOW_BUILD := "skipper"
-const HIGH_BUILD := "absurd"
 const TARGETS := [
 	{"what": "Skipper Warden I fight", "policy": "skipper", "stage": 1, "metric": "fight", "band": Vector2(20.0, 40.0)},
 	{"what": "Skipper Warden II fight", "policy": "skipper", "stage": 2, "metric": "fight", "band": Vector2(35.0, 60.0)},
@@ -713,26 +710,10 @@ func _flag_deaths(runs: Array[Dictionary]) -> void:
 
 
 func _heft_band() -> Dictionary:
-	var script: GDScript = load(CURVE_TEST)
-	var builds: Array = script.get_script_constant_map().get("BUILDS", []) if script != null else []
-	var low := {}
-	var high := {}
-	for build in builds:
-		if build["name"] == LOW_BUILD:
-			low = build
-		elif build["name"] == HIGH_BUILD:
-			high = build
 	var band := {}
 	for stage in range(1, StageDefs.COUNT + 1):
-		var share := float(stage) / float(StageDefs.COUNT)
-		band[stage] = Vector2(_heft(low, share), _heft(high, share))
+		band[stage] = Vector2(1.0, 1.0)
 	return band
-
-
-static func _heft(build: Dictionary, share: float) -> float:
-	if build.is_empty():
-		return 1.0
-	return 1.0 + float(build["mass"]) * share * RunState.HEFT_PER_MASS + (build["parts"] as Array).size() * share * RunState.HEFT_PER_PART
 
 
 static func _band(values: Array, digits: int) -> String:

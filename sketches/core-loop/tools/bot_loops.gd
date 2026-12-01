@@ -73,7 +73,7 @@ func _called_shot(delta: float) -> void:
 	if not is_instance_valid(warden):
 		return
 	var ball: Vector3 = _game.player.ball_position()
-	_driver._look(ball, warden.global_position, false, delta)
+	_driver.look_at_point(ball, warden.global_position, false, delta)
 	var to: Vector3 = warden.global_position - _game.ctx.aim_origin()
 	var look: Vector3 = _game.ctx.aim_forward()
 	var aimed: bool = Vector2(to.x, to.z).length() > 0.01 and Vector2(look.x, look.z).length() > 0.01 \
@@ -88,7 +88,7 @@ func _called_shot(delta: float) -> void:
 
 
 func stage(delta: float) -> bool:
-	if _driver._note.get("warden_engaged_s") != null:
+	if _driver.note().get("warden_engaged_s") != null:
 		return false
 	if _bell(delta):
 		return true
@@ -108,7 +108,7 @@ func _piece(delta: float) -> bool:
 			_driver.skip_activity(key)
 		_say("piece: heading for the camp")
 	_piece_clock += delta
-	return _driver._activity_goal(delta)
+	return _driver.activity_goal(delta)
 
 
 func _bell(delta: float) -> bool:
@@ -131,8 +131,8 @@ func _bell(delta: float) -> bool:
 		return false
 	if _bell_clock <= delta * 1.5:
 		_say("overtime bell: heading there")
-	_driver._goal = "overtime bell"
-	_driver._act(overtime.prop_at("bell"), null, delta)
+	_driver.set_goal("overtime bell")
+	_driver.act_toward(overtime.prop_at("bell"), null, delta)
 	return true
 
 
@@ -140,11 +140,11 @@ func _pot(overtime, delta: float) -> bool:
 	_bell_clock += delta
 	if _bell_clock > BELL_S:
 		return false
-	_driver._goal = "overtime pot"
+	_driver.set_goal("overtime pot")
 	if int(_bell_clock) % 10 == 0 and int(_bell_clock) != _pot_said:
 		_pot_said = int(_bell_clock)
 		_say("overtime pot: %.0f m away, speed %.1f, %s" % [_game.player.ball_position().distance_to(overtime.prop_at("pot")), _game.player.planar_velocity().length(), overtime.state])
-	_driver._act(overtime.prop_at("pot"), null, delta)
+	_driver.act_toward(overtime.prop_at("pot"), null, delta)
 	return true
 
 
@@ -183,17 +183,17 @@ func _trade(delta: float) -> bool:
 				return false
 			var ball: Vector3 = _game.player.ball_position()
 			var at: Vector3 = device.reach_point()
-			_driver._goal = "trade device"
+			_driver.set_goal("trade device")
 			if int(_trade_clock) % 10 == 0 and int(_trade_clock) != _trade_said:
 				_trade_said = int(_trade_clock)
 				_say("trade: %.0f m away, %.0f m above, route %d points, speed %.1f" % [ball.distance_to(at), at.y - ball.y, _route.size(), _game.player.planar_velocity().length()])
 			if _route_for != str(device.id):
 				_route_for = str(device.id)
-				_route = _driver._graph_path(ball, at)
+				_route = _driver.graph_path(ball, at)
 			while not _route.is_empty() and Vector2(ball.x - _route[0].x, ball.z - _route[0].z).length() < ROUTE_REACHED:
 				_route.pop_front()
 			if ball.distance_to(at) > TRADE_REACH:
-				_driver._act(at if _route.is_empty() else _route[0], null, delta)
+				_driver.act_toward(at if _route.is_empty() else _route[0], null, delta)
 			else:
 				_creep(at, ball, delta)
 				_driver.source.hold["mount_held"] = true
@@ -232,8 +232,8 @@ func gates(delta: float) -> bool:
 		if _bay_clock > CRADLE_S:
 			_end_bay(stage, "cradle not reached")
 			return false
-		_driver._goal = "bay cradle"
-		_driver._act(bay.cradle_at, null, delta)
+		_driver.set_goal("bay cradle")
+		_driver.act_toward(bay.cradle_at, null, delta)
 		return true
 	if _bay_clock > CRADLE_S + DECK_S:
 		_end_bay(stage, "deck run out of time")
@@ -242,12 +242,12 @@ func gates(delta: float) -> bool:
 		_counter(workshop, delta)
 		return true
 	if _plate_step >= 3:
-		_driver._goal = "bay pad"
-		_driver._act(bay.pad_point(), null, delta)
+		_driver.set_goal("bay pad")
+		_driver.act_toward(bay.pad_point(), null, delta)
 		return true
 	if _game.player.frozen():
 		return true
-	_driver._goal = "bay moss"
+	_driver.set_goal("bay moss")
 	_creep(bay.moss_point(), ball, delta)
 	return true
 
@@ -264,12 +264,12 @@ func _end_bay(stage: int, why: String) -> void:
 func _creep(point: Vector3, ball: Vector3, delta: float) -> void:
 	var to := Vector3(point.x - ball.x, 0.0, point.z - ball.z)
 	var speed: float = _game.player.planar_velocity().length()
-	_driver._look(ball, point, false, delta)
+	_driver.look_at_point(ball, point, false, delta)
 	var hold := {}
 	if speed > BRAKE_ABOVE:
 		hold["brake_held"] = true
 	elif to.length() > 1.0:
-		hold["move"] = _driver._world_to_stick(to.normalized())
+		hold["move"] = _driver.world_to_stick(to.normalized())
 	_driver.source.hold = hold
 
 

@@ -124,7 +124,7 @@ static func apply_environment(terrain, root: Node3D) -> void:
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation}
 	if look.sky == "own":
 		if _sky == null:
-			_sky = _sky_material()
+			_sky = sky_material()
 		var sky := Sky.new()
 		sky.sky_material = _sky
 		values["sky"] = sky
@@ -156,7 +156,7 @@ static func _sun(root: Node3D) -> DirectionalLight3D:
 	return null
 
 
-static func _sky_material() -> PanoramaSkyMaterial:
+static func sky_material() -> PanoramaSkyMaterial:
 	var image := Image.create_empty(512, 256, false, Image.FORMAT_RGB8)
 	var noise := FastNoiseLite.new()
 	noise.seed = 301006

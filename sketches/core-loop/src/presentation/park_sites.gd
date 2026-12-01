@@ -50,6 +50,22 @@ func clear(at: Vector2, margin := MARGIN) -> bool:
 	return true
 
 
+func blocked_by_keepout(at: Vector2, margin: float) -> String:
+	return SetDressing.blocked(_keepouts, at, margin)
+
+
+func rows_near(at: Vector2) -> Array:
+	return _cells.get(_cell(at), [])
+
+
+func keepouts() -> Array:
+	return _keepouts
+
+
+func set_keepouts(next: Array) -> void:
+	_keepouts = next
+
+
 const CELL_M := 64.0
 const MARGIN_MAX := 8.0
 

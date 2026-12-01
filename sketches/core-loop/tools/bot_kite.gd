@@ -45,9 +45,9 @@ func _init(driver_ref) -> void:
 
 
 func _count_ride() -> void:
-	var first_contact = driver._note.get("first_contact_s")
+	var first_contact = driver.note().get("first_contact_s")
 	if first_contact != null and float(driver.game.run.stage_time) - float(first_contact) <= driver.CONTACT_WINDOW_S:
-		driver._count("line_rides")
+		driver.count_stat("line_rides")
 
 
 func on_ride_fact(fact: String) -> void:
@@ -61,23 +61,23 @@ func on_ride_fact(fact: String) -> void:
 
 func step(delta: float, terrain: bool) -> void:
 	var game = driver.game
-	driver._welcome_ring_at = Vector3.INF
+	driver.clear_welcome_ring()
 	var ball: Vector3 = game.player.ball_position()
-	if not is_same(_note_ref, driver._note):
-		_note_ref = driver._note
+	if not is_same(_note_ref, driver.note()):
+		_note_ref = driver.note()
 		_anchor = Vector3.INF
 		_state = "circle"
 		_circle_clock = 0.0
 	if not is_instance_valid(_target) or (_target.has_method("is_dead") and _target.is_dead()):
 		_target = _pick(ball)
-	var first_contact = driver._note.get("first_contact_s")
+	var first_contact = driver.note().get("first_contact_s")
 	if _anchor == Vector3.INF and first_contact != null:
 		_anchor = _make_anchor(ball)
 	if _anchor == Vector3.INF:
-		driver._goal = "orbit approach"
+		driver.set_goal("orbit approach")
 		_circle_clock = 0.0
 		var heading: Vector3 = game.flow.beacon.global_position if _target == null else _target.global_position
-		driver._act(heading, _target, delta, null, terrain)
+		driver.act_toward(heading, _target, delta, null, terrain)
 		return
 	var at: Vector3 = _anchor
 	var radial := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
@@ -85,10 +85,10 @@ func step(delta: float, terrain: bool) -> void:
 	if driver.trace and driver.ticks % 90 == 0:
 		print("    kite t=%.0f state=%s d=%.1f spd=%.1f ball=(%.0f,%.0f,%.0f) clk=%.1f" % [game.run.stage_time, _state, d, game.player.planar_velocity().length(), ball.x, ball.y, ball.z, _circle_clock])
 	var in_band := absf(d - ORBIT_RADIUS) <= ORBIT_BAND
-	if _target != null and driver._flat(ball, _target.global_position) <= driver.CONTACT_RADIUS:
-		driver._count("fight_s", delta)
+	if _target != null and driver.flat_distance(ball, _target.global_position) <= driver.CONTACT_RADIUS:
+		driver.count_stat("fight_s", delta)
 	if in_band and float(game.run.stage_time) - float(first_contact) <= driver.CONTACT_WINDOW_S:
-		driver._count("circle_s", delta)
+		driver.count_stat("circle_s", delta)
 	if in_band:
 		_circle_clock += delta
 		_circle_gap = 0.0
@@ -97,8 +97,8 @@ func step(delta: float, terrain: bool) -> void:
 		if _circle_gap > CIRCLE_GAP_S:
 			_circle_clock = 0.0
 	if terrain:
-		if driver._note.get("lines_in_reach") == null:
-			driver._note["lines_in_reach"] = 0
+		if driver.note().get("lines_in_reach") == null:
+			driver.note()["lines_in_reach"] = 0
 		_line_gap -= delta
 		if _terrain(delta, ball, at):
 			return
@@ -130,7 +130,7 @@ func _make_anchor(ball: Vector3) -> Vector3:
 			for i in 8:
 				var a := TAU * i / 8.0
 				candidates.append(centre + Vector3(sin(a), 0.0, cos(a)) * ANCHOR_STEP * ring)
-	candidates.sort_custom(func(p: Vector3, q: Vector3) -> bool: return driver._flat(p, want) < driver._flat(q, want))
+	candidates.sort_custom(func(p: Vector3, q: Vector3) -> bool: return driver.flat_distance(p, want) < driver.flat_distance(q, want))
 	var best: Vector3 = want
 	var best_rise := INF
 	for c in candidates:
@@ -140,9 +140,9 @@ func _make_anchor(ball: Vector3) -> Vector3:
 			best_rise = rise
 		if rise < RING_RISE:
 			break
-	driver._note["anchor_rise"] = snappedf(best_rise, 0.1)
-	driver._note["anchor_off"] = snappedf(driver._flat(best, want), 0.1)
-	return driver._ground_point(best.x, best.z)
+	driver.note()["anchor_rise"] = snappedf(best_rise, 0.1)
+	driver.note()["anchor_off"] = snappedf(driver.flat_distance(best, want), 0.1)
+	return driver.ground_point(best.x, best.z)
 
 
 func _ring_rise(at: Vector3) -> float:
@@ -161,10 +161,10 @@ func _ring_rise(at: Vector3) -> float:
 func _circle(delta: float, at: Vector3, radial: Vector3, d: float, evade: bool) -> void:
 	var r := radial / d if d > 0.5 else Vector3.BACK
 	var angle := atan2(r.x, r.z) + _dir * ORBIT_LEAD
-	var steer: Vector3 = driver._ground_point(at.x + sin(angle) * ORBIT_RADIUS, at.z + cos(angle) * ORBIT_RADIUS)
-	driver._goal = "orbit anchor"
-	driver._cruise_hold = true
-	driver._act(steer, _target, delta, null, evade)
+	var steer: Vector3 = driver.ground_point(at.x + sin(angle) * ORBIT_RADIUS, at.z + cos(angle) * ORBIT_RADIUS)
+	driver.set_goal("orbit anchor")
+	driver.hold_cruise()
+	driver.act_toward(steer, _target, delta, null, evade)
 
 
 func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
@@ -172,12 +172,12 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 	_state_clock -= delta
 	match _state:
 		"circle":
-			var threatened: bool = not driver._threats().is_empty()
+			var threatened: bool = not driver.active_threats().is_empty()
 			if _line_gap > 0.0 or not (threatened or _circle_clock >= CIRCLE_BREAK_S):
 				return false
 			var line := _nearest_line(ball)
 			if not line.is_empty():
-				driver._note["lines_in_reach"] = maxi(int(driver._note["lines_in_reach"]), 1)
+				driver.note()["lines_in_reach"] = maxi(int(driver.note()["lines_in_reach"]), 1)
 				_line_goal = line["at"]
 				_line_kind = line["kind"]
 				_state = "line"
@@ -189,19 +189,19 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 			if _state_clock <= 0.0:
 				_miss()
 				return false
-			if _line_kind == "post" and driver._flat(ball, _line_goal) <= POST_SWING_AT:
+			if _line_kind == "post" and driver.flat_distance(ball, _line_goal) <= POST_SWING_AT:
 				_start_swing(_line_goal)
 				return false
-			driver._goal = "line"
-			driver._act(_line_goal, _target, delta, null, true)
+			driver.set_goal("line")
+			driver.act_toward(_line_goal, _target, delta, null, true)
 			return true
 		"ride":
 			if _state_clock <= 0.0:
 				_state = "circle"
 				_circle_clock = 0.0
 				return false
-			driver._goal = "ride"
-			driver._act(at, _target, delta, null, true)
+			driver.set_goal("ride")
+			driver.act_toward(at, _target, delta, null, true)
 			return true
 		"swing":
 			var kit = game.player.kit
@@ -210,7 +210,7 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 					_hook_counted = true
 					_swung = true
 					_count_ride()
-					driver._note["lines_in_reach"] = maxi(int(driver._note["lines_in_reach"]), 1)
+					driver.note()["lines_in_reach"] = maxi(int(driver.note()["lines_in_reach"]), 1)
 			else:
 				_hook_counted = false
 			if _state_clock <= 0.0 and not kit.hooked:
@@ -224,9 +224,9 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 			var away := Vector3(_swing_toward.x - ball.x, 0.0, _swing_toward.z - ball.z)
 			away = away.normalized() if away.length() > 0.5 else Vector3.FORWARD
 			var way: Vector3 = ball + away * 30.0
-			var aim = driver._swing_hand(ball, way, delta)
-			driver._goal = "swing"
-			driver._act(way, aim if aim != null else _target, delta, null, true)
+			var aim = driver.swing_hand(ball, way, delta)
+			driver.set_goal("swing")
+			driver.act_toward(way, aim if aim != null else _target, delta, null, true)
 			return true
 	return false
 
@@ -240,7 +240,7 @@ func _start_swing(toward: Vector3) -> void:
 
 
 func _miss() -> void:
-	driver._count("line_misses")
+	driver.count_stat("line_misses")
 	_state = "circle"
 	_circle_clock = 0.0
 	_line_gap = LINE_GAP_S
@@ -254,7 +254,7 @@ func _pick(ball: Vector3) -> Node3D:
 			continue
 		if node.has_method("is_dead") and node.is_dead():
 			continue
-		var d: float = driver._flat(ball, node.global_position)
+		var d: float = driver.flat_distance(ball, node.global_position)
 		if d < best_d:
 			best_d = d
 			best = node
@@ -271,17 +271,17 @@ func _nearest_line(ball: Vector3) -> Dictionary:
 				continue
 			var p: Vector3 = spec["from"]
 			var end: Vector3 = spec["to"]
-			if driver._flat(end, _anchor) > LINE_HOME:
+			if driver.flat_distance(end, _anchor) > LINE_HOME:
 				continue
-			var d: float = driver._flat(ball, p)
+			var d: float = driver.flat_distance(ball, p)
 			if d <= best_d and absf(p.y - ball.y) <= TERRAIN_LINE_REACH:
 				best_d = d
 				best = {"at": p, "kind": "cable"}
 	for line in _lines_of_park():
 		var p: Vector3 = line["at"]
-		if driver._flat(p, _anchor) + float(line["half"]) > LINE_HOME:
+		if driver.flat_distance(p, _anchor) + float(line["half"]) > LINE_HOME:
 			continue
-		var d: float = driver._flat(ball, p)
+		var d: float = driver.flat_distance(ball, p)
 		if d <= best_d:
 			best_d = d
 			best = {"at": p, "kind": line["kind"]}
@@ -303,5 +303,5 @@ func _lines_of_park() -> Array:
 			var at: Array = row["at"]
 			var size: Array = row.get("size", [0.0, 0.0, 0.0])
 			var half := 0.0 if post else maxf(float(size[0]), float(size[2])) * 0.5
-			_park_lines.append({"at": driver._ground_point(float(at[0]), float(at[1])), "half": half, "kind": "post" if post else "park"})
+			_park_lines.append({"at": driver.ground_point(float(at[0]), float(at[1])), "half": half, "kind": "post" if post else "park"})
 	return _park_lines

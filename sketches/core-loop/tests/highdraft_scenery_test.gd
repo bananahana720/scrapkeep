@@ -267,7 +267,7 @@ func _hook_and_environment() -> void:
 	# when the row says "own" (highdraft_scenery.gd apply_environment).
 	# 2026-10-17 (one day per run): the shared HDRI sky's material is the time-of-day sky shader.
 	_t.check("hook: the environment keeps the shared HDRI sky when the row says hdri", env.sky == before and env.sky.sky_material is ShaderMaterial)
-	_t.check("hook: the painted sky path for an own row still builds a panorama", Scenery._sky_material() is PanoramaSkyMaterial)
+	_t.check("hook: the painted sky path for an own row still builds a panorama", Scenery.sky_material() is PanoramaSkyMaterial)
 	_t.check("hook: ambient shifts to the sky cream", env.ambient_light_color.is_equal_approx(Scenery.LOOK["ambient"]) and not ambient.is_equal_approx(env.ambient_light_color))
 	Scenery.restore_environment(terrain)
 	_t.check("restore: the shared sky and ambient come back", env.sky == before and env.ambient_light_color.is_equal_approx(ambient))

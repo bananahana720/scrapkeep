@@ -22,7 +22,7 @@ const BASELINE_SETS := [
 
 class MeasurementGame extends "res://src/game.gd":
 	func _chosen_table():
-		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
+		return preload("res://tools/support/two_world_defs.gd").FirstWorld
 
 var _game
 var _started := false

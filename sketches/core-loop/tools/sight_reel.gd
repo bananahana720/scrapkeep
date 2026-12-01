@@ -1,9 +1,5 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
@@ -27,20 +23,15 @@ const SNAP_DEG := 360.0
 const SNAP_M := 3.0
 const SNAP_RATIO := 4.0
 const FLINCH_FRAMES := 8
-const WAIT_TICKS := 2400
 const QUIET_TICKS := 900
-const LANDED := 1.6
 const HULL := 999999.0
 const CLOSE_M := 7.0
 const CLOSE_UP := 2.4
 const CLOSE_AIM := 1.0
 const CLOSE_TURN := 0.6
 
-var game
-var out := ""
 var only: Array = [POP] + KINDS
 var captions := true
-var failed := ""
 var rows := []
 var pops := []
 var hit_word := false
@@ -62,52 +53,27 @@ var _spot := Vector3.ZERO
 var _bubble: Node
 
 
+func _tool_tag() -> String:
+	return "sight_reel"
+
+
 func _initialize() -> void:
+	_parse_out_arg()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-		elif arg.begins_with("--only="):
+		if arg.begins_with("--only="):
 			only = Array(arg.trim_prefix("--only=").split(","))
 		elif arg.begins_with("--captions="):
 			captions = arg.trim_prefix("--captions=") != "0"
-	if out.is_empty():
-		quit(2)
-		return
-	if DirAccess.make_dir_recursive_absolute(out) != OK:
-		quit(3)
+	if not _require_out_dir(false):
 		return
 	EnemyClips.headless = true
 	_run.call_deferred()
 
 
 func _run() -> void:
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	var waited := 0
-	while game.flow == null and waited < 600:
-		waited += 1
-		await physics_frame
-	if game.flow == null:
-		return _fail("the game never built its flow")
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
+	if not await _boot_park():
+		return
 	var ground = game.ctx.spawner.ground
-	var down := 0
-	for i in WAIT_TICKS:
-		await physics_frame
-		var p: Vector3 = game.player.ball_position()
-		down = down + 1 if p.y - Telegraph.ground_under(ground, p) < LANDED else 0
-		if down >= 30:
-			break
-	if down < 30:
-		return _fail("the ball never landed")
-	if game.hud.get("first_steps") != null:
-		game.hud.first_steps.modulate.a = 0.0
 	var spot: Vector3 = game.player.ball_position()
 	_spot = spot
 	var ahead := Vector3.BACK
@@ -358,20 +324,7 @@ func _say(text: String) -> void:
 		_caption.text = text.replace("_", " ").to_upper()
 
 
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("sight_reel: %s" % why)
-	quit(4)
-
-
 func _seconds(n: float) -> void:
 	var until := clock + n
 	while clock < until:
 		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame

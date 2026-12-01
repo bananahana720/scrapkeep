@@ -87,7 +87,7 @@ func _on_tune_heard(tune: String) -> void:
 
 func cache_found(id: String) -> bool:
 	var t := RadioTakes.take(id)
-	if t.is_empty() or t["found"].get("on") != "cache" or not _live():
+	if t.is_empty() or t["found"].get("on") != "cache" or not is_live():
 		return false
 	find(id)
 	return game.ctx.profile.has_tune(id)
@@ -126,7 +126,7 @@ func _found(id: String) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _live() or event.is_echo():
+	if not is_live() or event.is_echo():
 		return
 	if event.is_action_pressed("cl_radio_next"):
 		turn(1)
@@ -188,8 +188,12 @@ func _blip(step: int) -> void:
 		_audio.play("flow_changed", -4.0, pow(2.0, [0, 2, 4, 5, 7, 9, 11][posmod(step, 7)] / 12.0), "UI")
 
 
-func _live() -> bool:
+func is_live() -> bool:
 	return game != null and game.flow != null and game.flow.in_play()
+
+
+func music_engine():
+	return _audio.engine if _audio != null else null
 
 
 func _stage() -> int:
@@ -217,7 +221,7 @@ func context() -> Dictionary:
 
 
 func _process(delta: float) -> void:
-	if not _live():
+	if not is_live():
 		return
 	var ctx := context()
 	if radio.tick(delta, ctx):
@@ -229,7 +233,7 @@ func _process(delta: float) -> void:
 
 func _plan_now() -> void:
 	_plan_left = 0.0
-	if _live():
+	if is_live():
 		_apply(radio.decide(context()))
 
 

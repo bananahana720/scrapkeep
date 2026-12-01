@@ -7,7 +7,7 @@ const ShopCounter := preload("res://src/ui/shop_counter.gd")
 
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
-		return preload("res://tests/doubles/two_world_defs.gd")
+		return preload("res://tools/support/two_world_defs.gd")
 
 
 var _out := ""

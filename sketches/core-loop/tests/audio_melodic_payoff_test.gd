@@ -323,7 +323,7 @@ func _set_chime(game: Node, audio) -> void:
 	var was_showing: bool = banner.showing()
 	fight[0] = false
 	game.ctx.screen_busy.step(ScreenBusy.FIND_HOLD)
-	banner._next()
+	banner.show_next()
 	t.check("set chime: a banner held for a calm moment holds its chime", not was_showing and early == 0 and banner.showing()
 		and banner.last_title == held["name"] and _grid(audio, "synergy_discovered").size() == 3,
 		"held: showing %s, notes %d; released: showing %s '%s', notes %d" % [was_showing, early, banner.showing(), banner.last_title,

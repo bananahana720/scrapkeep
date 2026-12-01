@@ -1,53 +1,40 @@
-extends SceneTree
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
+extends "res://tools/capture_rig.gd"
+
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
-var out := ""
+
 var scene := ""
 var only := ""
 var bias := PackedFloat64Array()
 var hdri := ""
-var game
-var cam: Camera3D
-var failures := 0
 var recs: Array = []
 
+
 func _initialize() -> void:
+	_parse_out_arg()
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--out="): out = a.trim_prefix("--out=")
-		elif a.begins_with("--scene="): scene = a.trim_prefix("--scene=")
-		elif a.begins_with("--only="): only = a.trim_prefix("--only=")
-		elif a.begins_with("--sun-bias="): bias = PackedFloat64Array(Array(a.trim_prefix("--sun-bias=").split(",")).map(func(v): return float(v)))
-		elif a.begins_with("--hdri="): hdri = a.trim_prefix("--hdri=")
+		if a.begins_with("--scene="):
+			scene = a.trim_prefix("--scene=")
+		elif a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+		elif a.begins_with("--sun-bias="):
+			bias = PackedFloat64Array(Array(a.trim_prefix("--sun-bias=").split(",")).map(func(v): return float(v)))
+		elif a.begins_with("--hdri="):
+			hdri = a.trim_prefix("--hdri=")
 	if DisplayServer.get_name() == "headless" or out == "" or scene == "":
-		printerr("needs native display, --out, --scene"); quit(2); return
-	root.size = Vector2i(1920, 1080)
-	root.content_scale_size = root.size
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		printerr("needs native display, --out, --scene")
+		quit(2)
+		return
+	_set_viewport_1080p()
 	_run.call_deferred()
 
+
 func _frames(n: int) -> void:
-	for i in n: await physics_frame
+	await _ticks(n)
+
 
 func _boot(warden: bool) -> void:
-	seed(280928)
-	game = Game.new()
-	game.name = "Game"
-	game.test_mode = true
-	game.table = "alpha"
-	root.add_child(game)
-	while game.flow == null: await physics_frame
-	await process_frame
-	game.ctx.calm = true
-	game.flow.force_warden = warden
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
-	cam = Camera3D.new()
-	cam.far = 1800.0
-	cam.near = 0.05
-	game.add_child(cam)
+	await _boot_alpha(1, warden)
+
 
 func _overrides() -> void:
 	if bias.size() == 2:
@@ -61,6 +48,7 @@ func _overrides() -> void:
 		panorama.panorama = ImageTexture.create_from_image(image)
 		game.ctx.terrain.environment.sky.sky_material = panorama
 
+
 func _snap(subject: String, shot: Array, ui := false) -> void:
 	var id := subject + "__" + String(shot[0])
 	if only != "" and not id.contains(only):
@@ -71,13 +59,13 @@ func _snap(subject: String, shot: Array, ui := false) -> void:
 	var was_paused := paused
 	if not ui:
 		paused = true
-		for n in root.find_children("*", "CanvasLayer", true, false): n.visible = false
-		for l in root.find_children("*", "Label3D", true, false): l.visible = false
+		_hide_overlay()
 		cam.global_position = shot[1]
 		cam.look_at(shot[2], Vector3.UP)
 		cam.fov = shot[3]
 		cam.current = true
-	for i in 24: await RenderingServer.frame_post_draw
+	for i in 24:
+		await RenderingServer.frame_post_draw
 	var png := out.path_join(id + ".png")
 	var image := root.get_texture().get_image()
 	image.save_png(png)
@@ -87,6 +75,7 @@ func _snap(subject: String, shot: Array, ui := false) -> void:
 	recs.append(rec)
 	paused = was_paused
 	print("snap ", id, " ", rec.dead)
+
 
 func _dead(image: Image) -> String:
 	var small := image.duplicate() as Image
@@ -107,13 +96,9 @@ func _dead(image: Image) -> String:
 		return "dead:flat"
 	return ""
 
-func _gh(x: float, z: float) -> float:
-	return game.ctx.terrain.height(x, z)
 
 func _enter(stage: int) -> void:
-	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	await _frames(40)
-	game.player.body().freeze = true
+	await _enter_stage_frozen(stage)
 
 func _run() -> void:
 	match scene:

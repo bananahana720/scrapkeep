@@ -1,9 +1,5 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
@@ -13,72 +9,44 @@ const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 
 const MARKS := ["boil", "lobber", "yard", "slag", "charge"]
-const SETTLE := 45
 const CLEAR := 5.0
 const LOBBER_AT := 30.0
 const CHARGE_FAR := 8.0
-const WAIT_TICKS := 2400
 const QUIET_TICKS := 900
-const LANDED := 1.6
 
-var game
-var out := ""
 var only: Array = []
 var at := 0.6
 var records := []
-var failed := ""
 var _made: Array = []
 var _bubble: Node
 
 
+func _tool_tag() -> String:
+	return "danger_read_capture"
+
+
 func _initialize() -> void:
+	_parse_out_arg()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-		elif arg.begins_with("--only="):
+		if arg.begins_with("--only="):
 			only = Array(arg.trim_prefix("--only=").split(","))
 		elif arg.begins_with("--at="):
 			if not arg.trim_prefix("--at=").is_valid_float():
 				quit(2)
 				return
 			at = clampf(float(arg.trim_prefix("--at=")), 0.05, 0.95)
-	if out.is_empty() or DisplayServer.get_name() == "headless" or only.any(func(id): return not MARKS.has(id)):
+	if only.any(func(id): return not MARKS.has(id)):
 		quit(2)
 		return
-	if DirAccess.make_dir_recursive_absolute(out) != OK:
-		quit(3)
+	if not _require_out_dir():
 		return
 	_run.call_deferred()
 
 
 func _run() -> void:
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	var waited := 0
-	while game.flow == null and waited < 600:
-		waited += 1
-		await physics_frame
-	if game.flow == null:
-		return _fail("the game never built its flow")
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
+	if not await _boot_park():
+		return
 	var ground = game.ctx.spawner.ground
-	var down := 0
-	for i in WAIT_TICKS:
-		await physics_frame
-		var p: Vector3 = game.player.ball_position()
-		down = down + 1 if p.y - Telegraph.ground_under(ground, p) < LANDED else 0
-		if down >= 30:
-			break
-	if down < 30:
-		return _fail("the ball never landed")
-	if game.hud.get("first_steps") != null:
-		game.hud.first_steps.modulate.a = 0.0
 
 	var spot: Vector3 = game.player.ball_position()
 	var ahead := _flat(game.flow.beacon.global_position - spot) if is_instance_valid(game.flow.beacon) else Vector3.BACK
@@ -335,30 +303,11 @@ func _shot(id: String, where: String, plain: bool, ball: Vector3, mark_node = nu
 		mark.modulate.a = 1.0
 
 
-func _place(point: Vector3, heading: Vector3, settle := SETTLE) -> void:
-	var body = game.player.body()
-	body.freeze = false
-	game.player.reset_to(point)
-	await _ticks(2)
-	body.freeze = true
-	game.camera.snap(heading)
-	await _frames(settle)
-
-
 func _clear() -> void:
 	for node in _made:
 		if is_instance_valid(node):
 			node.free()
 	_made.clear()
-
-
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("danger_read_capture: %s" % why)
-	paused = false
-	quit(4)
 
 
 func _danger_mark():
@@ -369,26 +318,8 @@ func _wanted(id: String) -> bool:
 	return only.is_empty() or id in only
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
-static func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0.0, v.z).normalized()
-
-
 static func _flat_length(v: Vector3) -> float:
 	return Vector2(v.x, v.z).length()
-
-
-static func _on(ground, point: Vector3) -> Vector3:
-	return Vector3(point.x, Telegraph.ground_under(ground, point), point.z)
 
 
 func _stand(floor_query, point: Vector3) -> Vector3:

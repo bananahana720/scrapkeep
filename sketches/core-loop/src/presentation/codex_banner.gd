@@ -167,7 +167,7 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 	if _busy != null:
 		_busy.request(key, every_time)
 	if not showing():
-		_next()
+		show_next()
 
 
 func showing() -> bool:
@@ -212,7 +212,7 @@ func _input(event: InputEvent) -> void:
 		pressed = absf(event.axis_value) > 0.6
 	if pressed:
 		dismiss(false)
-		_next()
+		show_next()
 
 
 static func card_hold(line: String) -> float:
@@ -251,7 +251,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 		_glyph_color = row["color"]
 
 
-func _next() -> void:
+func show_next() -> void:
 	if _queue.is_empty():
 		return
 	var head: Array = _queue[0]
@@ -259,7 +259,7 @@ func _next() -> void:
 		if _busy != null:
 			_busy.done(head[6])
 		_queue.pop_front()
-		_next()
+		show_next()
 		return
 	if _busy != null and not _busy.may_show(head[6], ScreenBusy.FIND_HOLD):
 		return
@@ -299,7 +299,7 @@ func _next() -> void:
 
 func _process(delta: float) -> void:
 	if _started_ms < 0:
-		_next()
+		show_next()
 		return
 	if WhyCallout.warden_fight_live(_flow):
 		dismiss(false)
@@ -308,7 +308,7 @@ func _process(delta: float) -> void:
 	var total := _in_time + _hold + _out_time
 	if t >= total:
 		dismiss(false)
-		_next()
+		show_next()
 		return
 	var slide := 1.0
 	if t < _in_time:

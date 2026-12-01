@@ -89,7 +89,7 @@ func _check() -> void:
 	while banner.last_title != row["name"] and guard < 8:
 		guard += 1
 		banner.dismiss(false)
-		banner._next()
+		banner.show_next()
 	_t.check("the banner names the set, in its colour", guard == 1 and banner.showing() and banner.last_title == row["name"]
 		and banner._body.text == row["text"] and banner._kicker.text.begins_with("SET COMPLETE")
 		and banner._style.border_color.is_equal_approx(row["color"]) and banner.shown > shown_before,

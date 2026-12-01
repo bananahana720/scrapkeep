@@ -1,66 +1,30 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const SETTLE := 45
-const WAIT_TICKS := 2400
-const LANDED := 1.6
 const WARN := 1.0
 const AFTER := [0.0, 0.15, 0.35]
 const RING_AT := 9.0
 const RING_RADIUS := 5.0
 
-var game
-var out := ""
 var records := []
-var failed := ""
+
+
+func _tool_tag() -> String:
+	return "landing_capture"
 
 
 func _initialize() -> void:
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-	if out.is_empty() or DisplayServer.get_name() == "headless":
-		quit(2)
-		return
-	if DirAccess.make_dir_recursive_absolute(out) != OK:
-		quit(3)
+	_parse_out_arg()
+	if not _require_out_dir():
 		return
 	_run.call_deferred()
 
 
 func _run() -> void:
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	var waited := 0
-	while game.flow == null and waited < 600:
-		waited += 1
-		await physics_frame
-	if game.flow == null:
-		return _fail("the game never built its flow")
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
+	if not await _boot_park():
+		return
 	var ground = game.ctx.spawner.ground
-	var down := 0
-	for i in WAIT_TICKS:
-		await physics_frame
-		var p: Vector3 = game.player.ball_position()
-		down = down + 1 if p.y - Telegraph.ground_under(ground, p) < LANDED else 0
-		if down >= 30:
-			break
-	if down < 30:
-		return _fail("the ball never landed")
-	if game.hud.get("first_steps") != null:
-		game.hud.first_steps.modulate.a = 0.0
 	var spot: Vector3 = game.player.ball_position()
 	var ahead := _flat(game.flow.beacon.global_position - spot) if is_instance_valid(game.flow.beacon) else Vector3.BACK
 	await _place(spot, ahead)
@@ -77,15 +41,11 @@ func _run() -> void:
 		await _crew(ground, spot, ahead)
 	if failed != "":
 		return
-	var file := FileAccess.open(out.path_join("frames.json"), FileAccess.WRITE)
-	if file == null:
-		quit(3)
-		return
 	var size := root.get_visible_rect().size
-	file.store_string(JSON.stringify({"tool": "landing_capture.gd", "size": [size.x, size.y], "table": game.table,
+	if not _write_json(out.path_join("frames.json"), {"tool": "landing_capture.gd", "size": [size.x, size.y], "table": game.table,
 		"adapter": RenderingServer.get_video_adapter_name(), "frames": records,
-		"limits": "The ring and lane are staged through the game's builders on their own clock with no fight running; the crew scene is a real chaser's lunge. Size, place and read only on a software renderer."}, "\t"))
-	file.close()
+		"limits": "The ring and lane are staged through the game's builders on their own clock with no fight running; the crew scene is a real chaser's lunge. Size, place and read only on a software renderer."}):
+		return
 	quit(0)
 
 
@@ -162,40 +122,3 @@ func _shot(id: String, at: String, note: Dictionary) -> void:
 	row.merge(note)
 	records.append(row)
 	paused = false
-
-
-func _place(point: Vector3, heading: Vector3, settle := SETTLE) -> void:
-	var body = game.player.body()
-	body.freeze = false
-	game.player.reset_to(point)
-	await _ticks(2)
-	body.freeze = true
-	game.camera.snap(heading)
-	await _frames(settle)
-
-
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("landing_capture: %s" % why)
-	paused = false
-	quit(4)
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
-static func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0.0, v.z).normalized()
-
-
-static func _on(ground, point: Vector3) -> Vector3:
-	return Vector3(point.x, Telegraph.ground_under(ground, point), point.z)

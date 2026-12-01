@@ -1,20 +1,14 @@
-extends SceneTree
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-var out := ""
+extends "res://tools/capture_rig.gd"
+
 var scene := ""
 var class_index := 1
 var seam := false
-var game
-var cam: Camera3D
-var failures := 0
 
 
 func _initialize() -> void:
+	_parse_out_arg()
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--out="):
-			out = a.trim_prefix("--out=")
-		elif a.begins_with("--scene="):
+		if a.begins_with("--scene="):
 			scene = a.trim_prefix("--scene=")
 		elif a == "--seam":
 			seam = true
@@ -24,85 +18,24 @@ func _initialize() -> void:
 		printerr("needs native display, --out, --scene")
 		quit(2)
 		return
-	root.size = Vector2i(1920, 1080)
-	root.content_scale_size = root.size
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	_set_viewport_1080p()
 	_run.call_deferred()
 
 
 func _frames(n: int) -> void:
-	for i in n:
-		await physics_frame
+	await _ticks(n)
 
 
 func _boot(warden: bool) -> void:
-	seed(280928)
-	game = Game.new()
-	game.name = "Game"
-	game.test_mode = true
-	game.table = "alpha"
-	root.add_child(game)
-	while game.flow == null:
-		await physics_frame
-	await process_frame
-	game.ctx.calm = true
-	game.flow.force_warden = warden
-	game.flow.press_start()
-	game.flow.choose_class(class_index)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
-	cam = Camera3D.new()
-	cam.far = 1800.0
-	cam.near = 0.05
-	game.add_child(cam)
+	await _boot_alpha(class_index, warden)
 
 
 func _snap(subject: String, shots: Array, extra := {}, ui := false) -> void:
 	var dir := out.path_join(subject)
-	DirAccess.make_dir_recursive_absolute(dir)
-	var was_paused := paused
-	if not ui:
-		paused = true
-		for n in root.find_children("*", "CanvasLayer", true, false):
-			n.visible = false
-		for l in root.find_children("*", "Label3D", true, false):
-			l.visible = false
-	var recs: Array = []
-	for s in shots:
-		if not ui:
-			cam.global_position = s[1]
-			cam.look_at(s[2], Vector3.UP)
-			cam.fov = s[3]
-			cam.current = true
-		for i in 12:
-			await RenderingServer.frame_post_draw
-		var img := root.get_texture().get_image()
-		var png := dir.path_join(s[0] + ".png")
-		img.save_png(png)
-		recs.append({"id": s[0], "eye": [s[1].x, s[1].y, s[1].z], "target": [s[2].x, s[2].y, s[2].z], "fov": s[3], "file": s[0] + ".png", "sha256": FileAccess.get_sha256(png)})
+	var recs := await _snap_cam(dir, shots, 12, ui)
 	var doc := {"tool": "w12_capture.gd", "scene": scene, "subject": subject, "class": class_index, "mode": "lit", "adapter": RenderingServer.get_video_adapter_name(), "extra": extra, "frames": recs}
-	var f := FileAccess.open(dir.path_join("frames.json"), FileAccess.WRITE)
-	f.store_string(JSON.stringify(doc, "\t"))
-	f.close()
-	if not ui:
-		paused = was_paused
+	_write_json(dir.path_join("frames.json"), doc)
 	print("snap ", subject, " ", recs.size())
-
-
-func _gh(x: float, z: float) -> float:
-	return game.ctx.terrain.height(x, z)
-
-
-func _aabb(n: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	for m in n.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh == null or not m.is_visible_in_tree():
-			continue
-		var b: AABB = m.global_transform * m.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	return box
 
 
 func _boot_play(stage := 1, warden := false) -> void:

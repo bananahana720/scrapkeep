@@ -4676,6 +4676,62 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+static func flat_distance(a: Vector3, b: Vector3) -> float:
+	return _flat(a, b)
+
+
+func note() -> Dictionary:
+	return _note
+
+
+func set_goal(name: String) -> void:
+	_goal = name
+
+
+func clear_welcome_ring() -> void:
+	_welcome_ring_at = Vector3.INF
+
+
+func hold_cruise() -> void:
+	_cruise_hold = true
+
+
+func count_stat(key: String, by: float = 1.0) -> void:
+	_count(key, by)
+
+
+func act_toward(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
+	_act(steer, aim, delta, fight, evade)
+
+
+func active_threats() -> Array:
+	return _threats()
+
+
+func ground_point(x: float, z: float) -> Vector3:
+	return _ground_point(x, z)
+
+
+func swing_hand(ball: Vector3, point: Vector3, delta: float) -> Variant:
+	return _swing_hand(ball, point, delta)
+
+
+func look_at_point(ball: Vector3, point: Vector3, pitch_to: bool, delta: float) -> void:
+	_look(ball, point, pitch_to, delta)
+
+
+func activity_goal(delta: float) -> bool:
+	return _activity_goal(delta)
+
+
+func graph_path(from: Vector3, to: Vector3) -> Array[Vector3]:
+	return _graph_path(from, to)
+
+
+func world_to_stick(wish: Vector3) -> Vector2:
+	return _world_to_stick(wish)
+
+
 func record(wall_seconds: float) -> Dictionary:
 	var row := {
 		"run_id": game.run.run_id, "policy": policy, "profile": profile, "seed": seed_value, "class": class_id(),

@@ -1,8 +1,5 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -24,7 +21,7 @@ const REST_PITCH := -0.30
 const MAX_PITCH := 0.55
 const FOOT_ABOVE_DEG := 24.0
 const EYE_LIFT := 1.2
-const SETTLE := 40
+const POSE_SETTLE := 40
 const COUNTS := [3, 5, 2, 4, 3, 5]
 const KINDS := ["chaser", "lobber", "swatter", "hooker", "netcaster", "boom_tender"]
 const SPREAD_M := 8.0
@@ -42,14 +39,16 @@ const SKY := Color(0.78, 0.86, 0.93)
 const INK := Color(0.0, 0.0, 0.0)
 
 var opts := {}
-var game
 var graph
 var beam: Node3D
 var records: Array = []
-var failed := ""
 var _ink: StandardMaterial3D
 var _foreign := 0
 var _immune := 0
+
+
+func _tool_tag() -> String:
+	return "map_sheet_capture"
 
 
 func _initialize() -> void:
@@ -353,7 +352,7 @@ func _beam_mode(park: Dictionary, axis: Vector2) -> void:
 		return _fail("only %d beam poses on %s" % [poses.size(), opts["map"]])
 	beam.visible = not opts["control"]
 	for pose: Dictionary in poses:
-		await _place(pose["at"], pose["heading"], pose["pitch"])
+		await _place_pose(pose["at"], pose["heading"], pose["pitch"])
 		var cam: Camera3D = root.get_viewport().get_camera_3d()
 		var mid := Vector3(axis.x, beam.bottom.y + beam.height() * 0.25, axis.y)
 		var path := await _shot(pose["id"])
@@ -391,7 +390,7 @@ func _silhouette_mode(axis: Vector2) -> void:
 		_foreign = 0
 		_immune = 0
 		for pose: Dictionary in poses[i]["tries"]:
-			await _place(pose["at"], pose["heading"])
+			await _place_pose(pose["at"], pose["heading"])
 			cam = root.get_viewport().get_camera_3d()
 			staged = await _stage(pose, i, full)
 			var why := _staging_fault(cam, staged, full)
@@ -747,14 +746,8 @@ func _screen_rect(cam: Camera3D, m: Node3D) -> Rect2:
 	return r
 
 
-func _place(point: Vector3, heading: Vector3, pitch := REST_PITCH) -> void:
-	var body = game.player.body()
-	body.freeze = false
-	game.player.reset_to(point + Vector3.UP * EYE_LIFT)
-	await _ticks(2)
-	body.freeze = true
-	game.camera.snap(heading, pitch)
-	await _frames(SETTLE)
+func _place_pose(point: Vector3, heading: Vector3, pitch := REST_PITCH) -> void:
+	await _place(point + Vector3.UP * EYE_LIFT, heading, POSE_SETTLE, pitch)
 
 
 func _shot(id: String) -> String:
@@ -835,24 +828,6 @@ func _limits() -> String:
 	if opts["mode"] == "beam":
 		return "The real game and its chase camera, HUD hidden, ball frozen at each pose and the camera snapped to it. Poses are riding-line graph nodes; the camera faces the ride turned in to %d degrees of the beam at most. The control hides the beam node alone." % int(MAX_BEARING_DEG)
 	return "Machines are staged through the game's spawner, settled %d ticks and stilled, not fighting. Ground and scenery draw flat sky through a dense fog; machines draw unshaded black. The saved frame keeps ink only where a shown machine draws ink with every other 3D node hidden, so ground still hides what it hides and strays clear. The control hides one machine a pose." % STAGE_TICKS
-
-
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("map_sheet_capture: %s" % why)
-	quit(4)
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame
 
 
 static func _v(p: Vector3) -> Array:

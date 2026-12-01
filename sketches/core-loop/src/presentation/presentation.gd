@@ -300,7 +300,7 @@ func _dismiss_banner() -> void:
 func _on_flow_changed(state: String) -> void:
 	banner.dismiss(state in BANNER_SCREENS)
 	if not state in BANNER_SCREENS:
-		banner._next()
+		banner.show_next()
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:

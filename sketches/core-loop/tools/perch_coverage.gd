@@ -3,7 +3,7 @@ extends SceneTree
 
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const ParkGround := preload("res://tests/support/park_ground.gd")
+const ParkGround := preload("res://tools/support/park_ground.gd")
 
 const PACKS := 200
 

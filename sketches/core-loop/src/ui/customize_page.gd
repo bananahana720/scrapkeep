@@ -271,7 +271,6 @@ func _notification(what: int) -> void:
 
 static func attach(camp) -> void:
 	var page = load("res://src/ui/customize_page.gd").new()
-	page._camp = camp
 	page.visible = false
 	camp.add_child(page)
 	var entry := ChoiceButton.new("customize", "key_c", "Customize")
@@ -280,11 +279,16 @@ static func attach(camp) -> void:
 	camp.add_child(entry)
 	camp.customize = page
 	camp.customize_entry = entry
-	page._entry = entry
-	entry.pressed.connect(page._open_from_camp)
+	page.bind_camp(camp, entry)
 	camp.visibility_changed.connect(func():
 		if not camp.visible and page.visible:
 			page.close())
+
+
+func bind_camp(camp, entry: Button) -> void:
+	_camp = camp
+	_entry = entry
+	entry.pressed.connect(_open_from_camp)
 
 
 func _slot_row() -> Button:

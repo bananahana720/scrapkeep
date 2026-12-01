@@ -1,7 +1,7 @@
 extends SceneTree
 
 
-const Model := preload("res://tests/consumed_light_test.gd")
+const Model := preload("res://tools/support/consumed_light_model.gd")
 
 
 func _initialize() -> void:

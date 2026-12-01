@@ -1,5 +1,5 @@
 extends SceneTree
-const Model := preload("res://tests/consumed_light_test.gd")
+const Model := preload("res://tools/support/consumed_light_model.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const SIZE := Vector2i(960, 540)

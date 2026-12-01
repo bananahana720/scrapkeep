@@ -2,7 +2,7 @@ extends SceneTree
 
 
 const Game := preload("res://src/game.gd")
-const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Harness := preload("res://tools/support/boss_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const VIEWS := [

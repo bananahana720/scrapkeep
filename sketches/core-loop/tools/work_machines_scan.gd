@@ -1,4 +1,4 @@
-extends "res://tests/work_machines_test.gd"
+extends "res://tools/support/work_machines_model.gd"
 
 
 func _main() -> void:

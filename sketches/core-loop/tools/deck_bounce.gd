@@ -3,7 +3,7 @@ extends SceneTree
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
-const AceStub := preload("res://tests/support/ace_stub.gd")
+const AceStub := preload("res://tools/support/ace_stub.gd")
 
 
 const BLOCK := 512

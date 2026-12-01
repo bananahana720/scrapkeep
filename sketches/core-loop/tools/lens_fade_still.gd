@@ -1,15 +1,8 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-const SETTLE := 45
-const WAIT_TICKS := 2400
-const LANDED := 1.6
 const ROLL_TICKS := 360
 const ROLL_SPEED := 9.0
 const TONE_DISTANCE := 0.12
@@ -17,57 +10,29 @@ const MARK_TINT := Color("00e0ff")
 const LENS_M := 2.0
 const PLAY_M := 8.0
 
-var game
-var out := ""
 var stage := 1
 var records := []
-var failed := ""
+
+
+func _tool_tag() -> String:
+	return "lens_fade_still"
 
 
 func _initialize() -> void:
+	_parse_out_arg()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-		elif arg.begins_with("--stage="):
+		if arg.begins_with("--stage="):
 			stage = int(arg.trim_prefix("--stage="))
-	if out.is_empty() or DisplayServer.get_name() == "headless":
-		quit(2)
-		return
-	if DirAccess.make_dir_recursive_absolute(out) != OK:
-		quit(3)
+	if not _require_out_dir():
 		return
 	_run.call_deferred()
 
 
 func _run() -> void:
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	var waited := 0
-	while game.flow == null and waited < 600:
-		waited += 1
-		await physics_frame
-	if game.flow == null:
-		return _fail("the game never built its flow")
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.run.set_max_hp(999999.0)
-	var source := Intent.Scripted.new()
-	game.player.source = source
+	if not await _boot_park():
+		return
+	var source = game.player.source
 	var ground = game.ctx.spawner.ground
-	var down := 0
-	for i in WAIT_TICKS:
-		await physics_frame
-		var p: Vector3 = game.player.ball_position()
-		down = down + 1 if p.y - Telegraph.ground_under(ground, p) < LANDED else 0
-		if down >= 30:
-			break
-	if down < 30:
-		return _fail("the ball never landed")
-	if game.hud.get("first_steps") != null:
-		game.hud.first_steps.modulate.a = 0.0
 	if stage > 0:
 		game.player.body().freeze = false
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
@@ -131,16 +96,12 @@ func _run() -> void:
 	await _shot("mark_play", {}, MARK_TINT)
 	if failed != "":
 		return
-	var file := FileAccess.open(out.path_join("frames.json"), FileAccess.WRITE)
-	if file == null:
-		quit(3)
-		return
 	var size := root.get_visible_rect().size
 	var lib: GDScript = FxLibrary
-	file.store_string(JSON.stringify({"tool": "lens_fade_still.gd", "size": [size.x, size.y], "tone_distance": TONE_DISTANCE,
+	if not _write_json(out.path_join("frames.json"), {"tool": "lens_fade_still.gd", "size": [size.x, size.y], "tone_distance": TONE_DISTANCE,
 		"adapter": RenderingServer.get_video_adapter_name(), "lens_fade": str(lib.get_script_constant_map().get("LENS_FADE", "none")),
-		"frames": records}, "\t"))
-	file.close()
+		"frames": records}):
+		return
 	quit(0)
 
 
@@ -166,35 +127,3 @@ func _shot(id: String, note: Dictionary, tone: Color) -> void:
 	var share := near / float((w / 2) * (h / 2))
 	records.append({"id": id, "note": note, "tone": tone.to_html(false), "share": snappedf(share, 0.0001), "sha256": FileAccess.get_sha256(path)})
 	print("PF53 shot %s share %.4f %s" % [id, share, str(note)])
-
-
-func _place(point: Vector3, heading: Vector3) -> void:
-	var body = game.player.body()
-	body.freeze = false
-	game.player.reset_to(point)
-	await _ticks(2)
-	body.freeze = true
-	game.camera.snap(heading)
-	await _frames(SETTLE)
-
-
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("lens_fade_still: %s" % why)
-	quit(4)
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
-static func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0.0, v.z).normalized()

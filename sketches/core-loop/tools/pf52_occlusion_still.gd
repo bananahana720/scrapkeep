@@ -1,14 +1,7 @@
-extends SceneTree
+extends "res://tools/capture_rig.gd"
 
-
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const SETTLE := 45
-const WAIT_TICKS := 2400
-const LANDED := 1.6
 const RADIUS := 5.0
 const TONE_DISTANCE := 0.12
 const CHANGE_DISTANCE := 0.06
@@ -16,20 +9,20 @@ const HIDE_BY := 1.5
 const SEARCH_FROM := 8.0
 const SEARCH_TO := 90.0
 
-var game
-var out := ""
 var ball_arg := Vector2.INF
 var heading_arg := INF
 var stage := 0
 var records := []
-var failed := ""
+
+
+func _tool_tag() -> String:
+	return "pf52_occlusion_still"
 
 
 func _initialize() -> void:
+	_parse_out_arg()
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-		elif arg.begins_with("--ball="):
+		if arg.begins_with("--ball="):
 			var parts := arg.trim_prefix("--ball=").split(",")
 			if parts.size() == 2:
 				ball_arg = Vector2(float(parts[0]), float(parts[1]))
@@ -37,43 +30,15 @@ func _initialize() -> void:
 			stage = int(arg.trim_prefix("--stage="))
 		elif arg.begins_with("--heading="):
 			heading_arg = deg_to_rad(float(arg.trim_prefix("--heading=")))
-	if out.is_empty() or DisplayServer.get_name() == "headless":
-		quit(2)
-		return
-	if DirAccess.make_dir_recursive_absolute(out) != OK:
-		quit(3)
+	if not _require_out_dir():
 		return
 	_run.call_deferred()
 
 
 func _run() -> void:
-	game = Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	var waited := 0
-	while game.flow == null and waited < 600:
-		waited += 1
-		await physics_frame
-	if game.flow == null:
-		return _fail("the game never built its flow")
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(0)
-	game.run.set_max_hp(999999.0)
-	game.player.source = Intent.Scripted.new()
+	if not await _boot_park():
+		return
 	var ground = game.ctx.spawner.ground
-	var down := 0
-	for i in WAIT_TICKS:
-		await physics_frame
-		var p: Vector3 = game.player.ball_position()
-		down = down + 1 if p.y - Telegraph.ground_under(ground, p) < LANDED else 0
-		if down >= 30:
-			break
-	if down < 30:
-		return _fail("the ball never landed")
-	if game.hud.get("first_steps") != null:
-		game.hud.first_steps.modulate.a = 0.0
 
 	if stage > 0:
 		game.player.body().freeze = false
@@ -234,36 +199,3 @@ func _flash(parent: Node):
 		if node is Threat.Flash:
 			return node
 	return null
-
-
-func _place(point: Vector3, heading: Vector3, settle := SETTLE) -> void:
-	var body = game.player.body()
-	body.freeze = false
-	game.player.reset_to(point)
-	await _ticks(2)
-	body.freeze = true
-	game.camera.snap(heading)
-	await _frames(settle)
-
-
-func _fail(why: String) -> void:
-	if failed != "":
-		return
-	failed = why
-	push_error("pf52_occlusion_still: %s" % why)
-	paused = false
-	quit(4)
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _ticks(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
-static func _flat(v: Vector3) -> Vector3:
-	return Vector3(v.x, 0.0, v.z).normalized()

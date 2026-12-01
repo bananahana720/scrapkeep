@@ -718,7 +718,7 @@ func _highdraft_light(stage: int) -> void:
 	var look := WorldLook.stage_look(stage, 3) if stage > 0 else WorldLook.row(3).merged(WorldLook.TIME_ROWS.dusk, true)
 	var time: String = look.get("time", "dusk")
 	if not _highdraft_skies.has(time):
-		var material := Palette.time_sky_material(HighdraftScenery._sky_material().panorama)
+		var material := Palette.time_sky_material(HighdraftScenery.sky_material().panorama)
 		var graded := WorldLook.grade(look)
 		for key in graded:
 			material.set(key, graded[key])
