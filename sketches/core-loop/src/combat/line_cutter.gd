@@ -90,7 +90,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts("res://assets/models/world_three/enemy_line_cutter.glb", "line_cutter")
+	return EnemyCasting.parts("res://assets/models/world_three/enemy_line_cutter.glb", "line_cutter")
 
 
 func _pose() -> void:

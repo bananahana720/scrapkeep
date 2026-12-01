@@ -93,7 +93,7 @@ static func warm_model() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts(BODY, "pit_jaw")
+	return EnemyCasting.parts(BODY, "pit_jaw")
 
 
 func _wants_attack(to_ball: Vector3) -> bool:

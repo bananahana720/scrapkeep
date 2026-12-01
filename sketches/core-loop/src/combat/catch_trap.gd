@@ -49,7 +49,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
+	return EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

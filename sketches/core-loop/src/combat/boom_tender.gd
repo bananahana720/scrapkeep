@@ -162,7 +162,7 @@ func _pop_float(i: int) -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts(BODY, "boom_tender", {"bake_parents": true})
+	return EnemyCasting.parts(BODY, "boom_tender", true)
 
 
 func _burst_count() -> int:

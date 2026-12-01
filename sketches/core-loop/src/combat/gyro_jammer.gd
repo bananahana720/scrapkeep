@@ -44,7 +44,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts("res://assets/models/world_one/enemy_gyro_jammer.glb", "gyro_jammer")
+	return EnemyCasting.parts("res://assets/models/world_one/enemy_gyro_jammer.glb", "gyro_jammer")
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

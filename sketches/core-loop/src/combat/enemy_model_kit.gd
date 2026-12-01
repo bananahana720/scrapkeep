@@ -46,11 +46,11 @@ static func _warn_once(key: String, message: String) -> void:
 	push_warning(message)
 
 
-static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, finish := Callable()) -> Dictionary:
+static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, finish := Callable(), shared_painted: Material = null) -> Dictionary:
 	var mesh: Mesh = source_mesh.duplicate()
 	var flash := default_flash
 	var flashes: Array = []
-	var painted := painted_material() if not finish.is_valid() else null
+	var painted := shared_painted if shared_painted != null else (painted_material() if not finish.is_valid() else null)
 	for i in mesh.get_surface_count():
 		var surface_material := mesh.surface_get_material(i)
 		if surface_material == null:
@@ -65,22 +65,23 @@ static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, fin
 
 
 static func parts(path: String, tag: String, opts := {}) -> Array:
+	var bake_parents := bool(opts.get("bake_parents", false))
+	var default_flash := int(opts.get("default_flash", -1))
+	var finish: Callable = opts.get("finish", Callable())
+	var cache_key := "%s|%s|%d|%s" % [path, str(bake_parents), default_flash, String(opts.get("cache_tag", ""))]
+	if bool(opts.get("cache", true)) and _parts.has(cache_key):
+		return _parts[cache_key]
 	if not ResourceLoader.exists(path):
 		return []
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return []
-	var bake_parents := bool(opts.get("bake_parents", false))
-	var default_flash := int(opts.get("default_flash", -1))
-	var finish: Callable = opts.get("finish", Callable())
-	var cache_key := "%s|%d|%s|%d|%s" % [path, packed.get_instance_id(), str(bake_parents), default_flash, String(opts.get("cache_tag", ""))]
-	if bool(opts.get("cache", true)) and _parts.has(cache_key):
-		return _parts[cache_key]
 	var out: Array = []
 	var scene := packed.instantiate()
+	var shared_painted := painted_material() if not finish.is_valid() else null
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		var painted := _paint_mesh(mi.mesh, tag, default_flash, finish)
+		var painted := _paint_mesh(mi.mesh, tag, default_flash, finish, shared_painted)
 		var xform := local_transform(mi, scene) if bake_parents else mi.transform
 		out.append({"name": mi.name, "mesh": painted["mesh"], "xform": xform,
 			"flash": painted["flash"], "flashes": painted["flashes"], "skin": mi.skin})
@@ -91,21 +92,21 @@ static func parts(path: String, tag: String, opts := {}) -> Array:
 
 
 static func named_parts(path: String, tag: String, spec: Dictionary) -> Dictionary:
+	var cache_key := "named|" + path
+	if _named.has(cache_key):
+		return _named[cache_key]
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
-	if _named.has(cache_key):
-		return _named[cache_key]
 	var scene := packed.instantiate()
 	var painted := painted_material()
 	var body_name := String(spec.get("body", ""))
 	var default_flash := int(spec.get("default_flash", 0))
 	var out := {}
 	var body_node := scene.find_child(body_name, true, false) as MeshInstance3D
-	var body_painted := _paint_mesh(body_node.mesh, tag, default_flash)
+	var body_painted := _paint_mesh(body_node.mesh, tag, default_flash, Callable(), painted)
 	var flash := int(body_painted["flash"])
 	if bool(spec.get("require_flash", false)) and flash < 0:
 		scene.free()
@@ -128,14 +129,14 @@ static func named_parts(path: String, tag: String, spec: Dictionary) -> Dictiona
 
 
 static func slot_meshes(path: String, tag: String, spec: Dictionary) -> Dictionary:
+	var cache_key := "slots|" + path
+	if _slots.has(cache_key):
+		return _slots[cache_key]
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
-	if _slots.has(cache_key):
-		return _slots[cache_key]
 	var scene := packed.instantiate()
 	var charcoal := Palette.solid(Palette.CHARCOAL)
 	var painted := painted_material()
@@ -169,14 +170,14 @@ static func slot_meshes(path: String, tag: String, spec: Dictionary) -> Dictiona
 
 
 static func rigged_parts(path: String, tag: String, opts := {}) -> Dictionary:
+	var cache_key := "rigs|" + path
+	if _rigs.has(cache_key):
+		return _rigs[cache_key]
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
-	if _rigs.has(cache_key):
-		return _rigs[cache_key]
 	var scene := packed.instantiate()
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	if rig == null:
@@ -190,10 +191,11 @@ static func rigged_parts(path: String, tag: String, opts := {}) -> Dictionary:
 			_warn_once("req:" + tag, String(opts.get("missing_mesh_warn", "%s: %s missing" % [tag, req_mesh])))
 			return {}
 	var bake_parents := bool(opts.get("bake_parents", false))
+	var shared_painted := painted_material()
 	var meshes := []
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		var painted := _paint_mesh(mi.mesh, tag, -1)
+		var painted := _paint_mesh(mi.mesh, tag, -1, Callable(), shared_painted)
 		var xform := local_transform(mi, scene) if bake_parents else mi.transform
 		meshes.append({"name": mi.name, "mesh": painted["mesh"], "xform": xform,
 			"flash": painted["flash"], "flashes": painted["flashes"], "skin": mi.skin})
@@ -212,22 +214,23 @@ static func rigged_parts(path: String, tag: String, opts := {}) -> Dictionary:
 
 
 static func parts_with_sockets(path: String, tag: String, socket_names: Array, opts := {}) -> Dictionary:
+	var cache_key := "sockets|" + path
+	if _sockets.has(cache_key):
+		return _sockets[cache_key]
 	if not ResourceLoader.exists(path):
 		return {}
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	var cache_key := "%s|%d" % [path, packed.get_instance_id()]
-	if _sockets.has(cache_key):
-		return _sockets[cache_key]
 	var scene := packed.instantiate()
 	var finish: Callable = opts.get("finish", Callable())
+	var shared_painted := painted_material() if not finish.is_valid() else null
 	var meshes := []
 	var sockets := {}
 	for node in scene.find_children("*", "Node3D", true, false):
 		var at := local_transform(node, scene)
 		if node is MeshInstance3D:
-			var painted := _paint_mesh((node as MeshInstance3D).mesh, tag, -1, finish)
+			var painted := _paint_mesh((node as MeshInstance3D).mesh, tag, -1, finish, shared_painted)
 			meshes.append({"name": String(node.name), "mesh": painted["mesh"], "xform": at, "flash": painted["flash"]})
 		elif String(node.name) in socket_names:
 			sockets[String(node.name)] = at.origin

@@ -108,7 +108,7 @@ static func warm_model() -> void:
 
 
 static func _parts() -> Array:
-	return EnemyModelKit.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
+	return EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
 
 
 func _pose() -> void:

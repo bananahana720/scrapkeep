@@ -1,11 +1,13 @@
 extends SceneTree
 
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ENEMIES := ["anchor_crew", "bola_thrower", "burrower", "catch_trap", "chaser", "deflector", "drill_crew", "gyro_jammer", "hooker", "kite_drone", "lamp_swarm", "line_cutter", "lobber", "mag_trapper", "netcaster", "plated_brute", "ramp_flipper", "reactor_relic", "swatter", "winch_drone"]
 var fixtures: Array[PackedScene] = []
 
 func _initialize() -> void:
+	EnemyModelKit.reset_for_tests()
 	var t := T.new("fub_enemy_materials_test")
 	for enemy in ENEMIES:
 		var script = load("res://src/combat/%s.gd" % enemy)
@@ -36,4 +38,5 @@ func _initialize() -> void:
 			var parts = script._parts()
 			t.check(enemy + " handles material-less surfaces", parts != null and (not parts.is_empty() or enemy == "ramp_flipper"))
 			t.check(enemy + " repeats cached result", script._parts() == parts)
+	EnemyModelKit.reset_for_tests()
 	quit(t.verdict())
