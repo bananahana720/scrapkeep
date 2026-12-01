@@ -112,6 +112,4 @@ console.log(
     nodeArch.checkedFiles +
     " JS/MJS architecture files, package/lock metadata.",
 );
-console.log(
-  "Remote URLs, anchors, runtime behavior and full import analysis are outside this check.",
-);
+console.log("Remote URLs, runtime behavior and full import analysis are outside this check.");

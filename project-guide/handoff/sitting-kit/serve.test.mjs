@@ -154,6 +154,7 @@ test("only this server's own origin may write, and only a local Host (including 
     const ipv6Read = await raw(port, "/api/verdicts", { headers: { host: `[::1]:${port}` } });
     assert.equal(ipv6Read.status, 200, "IPv6 loopback host reads cleanly");
   });
+  assert.equal(localHost({ headers: { host: "::1" } }), true);
   assert.equal(localHost({ headers: { host: "[::1]" } }), true);
   assert.equal(localHost({ headers: { host: "[::1]:8765" } }), true);
   assert.equal(localHost({ headers: { host: "[::1].evil.example" } }), false);

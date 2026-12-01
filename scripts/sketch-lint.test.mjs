@@ -18,8 +18,17 @@ import {
   lintL8,
   lintL9,
   lintL10,
+  parseLintArgs,
   parseTuning,
+  syncBaseline,
 } from "./sketch-lint.mjs";
+import {
+  extractGdEdges,
+  isAllowedLayerEdge,
+  lintL11a,
+  lintL11b,
+  lintL12File,
+} from "./sketch-lint-arch.mjs";
 import {
   SOURCES,
   lintFile,
@@ -404,12 +413,15 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L2: [],
     L3: [],
     L4: [],
+    L11a: [],
     W1: {},
     W2: {},
     W4: {},
     W6: {},
     W7: {},
     S8: {},
+    L11b: {},
+    L12: {},
   });
 });
 
@@ -687,4 +699,180 @@ test("words: the count baseline holds a file at its count, fails it above, and a
   const lower = applyBaseline([hit("a.gd")], { W6: { "a.gd": 2 } }, () => true);
   assert.match(lower[0].message, /W6 fell to 1 from 2: lower the baseline to 1/);
   assert.deepEqual(baselineFrom([hit("a.gd"), hit("a.gd")]).W6, { "a.gd": 2 });
+});
+
+test("L11 edge extractor captures preload, extends, class_name, load, and tscn while skipping assets and resource_path checks", () => {
+  const files = [
+    {
+      rel: "src/core/dials.gd",
+      text: "class_name ChallengeDials\nextends RefCounted\n",
+    },
+    {
+      rel: "src/combat/pack.gd",
+      text: [
+        'const Base := preload("res://src/core/base.gd")',
+        'extends "res://src/combat/actor.gd"',
+        'var x = load("res://src/ui/popup.gd")',
+        "var y := ChallengeDials.scale()",
+        'var msg := "ChallengeDials in string"',
+        'if obj.resource_path == "res://src/ui/ignored.gd":',
+        "\tpass",
+      ].join("\n"),
+    },
+    {
+      rel: "src/combat/shadowed.gd",
+      text: "const ChallengeDials := 1\nvar v := ChallengeDials\n",
+    },
+    {
+      rel: "tools/support/ace_stub.gd",
+      text: 'const TONE := preload("res://tests/fixtures/ace_stub/tone.ogg")\n',
+    },
+    {
+      rel: "main.tscn",
+      text: '[ext_resource type="Script" path="res://src/game.gd" id="1"]\n',
+    },
+  ];
+  const edges = extractGdEdges(files);
+  assert.deepEqual(
+    edges.map((e) => [e.from, e.to, e.kind, e.compileTime]),
+    [
+      ["src/combat/pack.gd", "src/core/base.gd", "preload", true],
+      ["src/combat/pack.gd", "src/combat/actor.gd", "extends", true],
+      ["src/combat/pack.gd", "src/ui/popup.gd", "load", false],
+      ["src/combat/pack.gd", "src/core/dials.gd", "class_name", true],
+      ["main.tscn", "src/game.gd", "tscn", true],
+    ],
+  );
+});
+
+test("L11a detects compile-time SCCs and ignores runtime-only load cycles", () => {
+  const edges = [
+    { from: "src/a/one.gd", to: "src/b/two.gd", line: 1, kind: "preload", compileTime: true },
+    { from: "src/b/two.gd", to: "src/a/one.gd", line: 2, kind: "class_name", compileTime: true },
+    { from: "src/c/x.gd", to: "src/c/y.gd", line: 1, kind: "preload", compileTime: true },
+    { from: "src/c/y.gd", to: "src/c/x.gd", line: 3, kind: "load", compileTime: false },
+  ];
+  const sccs = lintL11a(edges, "p");
+  assert.deepEqual(
+    sccs.map((f) => [f.rule, f.path]),
+    [["L11a", "p/src/a/one.gd <-> p/src/b/two.gd"]],
+  );
+});
+
+test("L11b enforces 7-tier DAG, strict boot allowlist, and unconditional test-import ban", () => {
+  assert.equal(isAllowedLayerEdge("src/core/a.gd", "src/core/b.gd"), true);
+  assert.equal(isAllowedLayerEdge("src/core/a.gd", "src/combat/b.gd"), false);
+  assert.equal(isAllowedLayerEdge("src/build/a.gd", "src/movement/b.gd"), true);
+  assert.equal(isAllowedLayerEdge("src/boss/a.gd", "src/world/b.gd"), false);
+  assert.equal(isAllowedLayerEdge("src/boot/boot.gd", "src/core/app_shell.gd"), true);
+  assert.equal(isAllowedLayerEdge("src/boot/boot.gd", "src/combat/combat.gd"), false);
+  assert.equal(isAllowedLayerEdge("tools/harness.gd", "tests/helper.gd"), false);
+
+  const findings = lintL11b(
+    [
+      {
+        from: "tools/harness.gd",
+        to: "tests/helper.gd",
+        line: 4,
+        kind: "preload",
+        compileTime: true,
+      },
+      { from: "src/core/a.gd", to: "src/ui/b.gd", line: 7, kind: "preload", compileTime: true },
+    ],
+    "p",
+  );
+  assert.equal(findings.length, 2);
+  const afterBaseline = applyBaseline(
+    findings,
+    { L11b: { "p/tools/harness.gd": 5, "p/src/core/a.gd": 1 } },
+    () => true,
+  );
+  assert.equal(
+    afterBaseline.some((f) => f.rule === "L11b" && f.path === "p/tools/harness.gd"),
+    true,
+  );
+  assert.equal(
+    afterBaseline.some((f) => f.rule === "L11b" && f.path === "p/src/core/a.gd"),
+    false,
+  );
+});
+
+test("L12 flags cross-file private reach-ins and reflection while exempting self, super, own members, and Godot virtuals", () => {
+  const text = [
+    "var _local_field := 0",
+    "func _local_helper() -> void:",
+    "\tpass",
+    "func act(other, enemy) -> void:",
+    "\tself._local_field = 1",
+    "\tsuper._ready()",
+    "\tother._local_field = 2",
+    "\tother._local_helper()",
+    "\tenemy._physics_process(0.016)",
+    "\tenemy._secret_hp = 5",
+    '\tvar v = enemy.get("_atk")',
+    '\tenemy.call("_hidden_step")',
+    '\tvar txt := "enemy._not_code"',
+  ].join("\n");
+  const hits = lintL12File("p/src/combat/a.gd", text);
+  assert.deepEqual(
+    hits.map((h) => [h.rule, h.line]),
+    [
+      ["L12", 10],
+      ["L12", 11],
+      ["L12", 12],
+    ],
+  );
+});
+
+test("syncBaseline strictly ratchets downward and refuses any raised count, new SCC, or expanded SCC", () => {
+  const current = {
+    L1: [],
+    L2: [],
+    L3: [],
+    L4: [],
+    L11a: ["p/a.gd <-> p/b.gd <-> p/c.gd", "p/x.gd <-> p/y.gd"],
+    W1: {},
+    W2: {},
+    W4: {},
+    W6: {},
+    W7: {},
+    S8: {},
+    L11b: { "p/a.gd": 3, "p/b.gd": 1 },
+    L12: { "p/a.gd": 5 },
+  };
+  const shrunk = syncBaseline(
+    [
+      { rule: "L11a", path: "p/a.gd <-> p/b.gd", line: 1, message: "scc" },
+      { rule: "L11b", path: "p/a.gd", line: 2, message: "up" },
+      { rule: "L12", path: "p/a.gd", line: 3, message: "priv" },
+      { rule: "L12", path: "p/a.gd", line: 4, message: "priv" },
+    ],
+    current,
+  );
+  assert.equal(shrunk.ok, true);
+  assert.deepEqual(shrunk.baseline.L11a, ["p/a.gd <-> p/b.gd"]);
+  assert.deepEqual(shrunk.baseline.L11b, { "p/a.gd": 1 });
+  assert.deepEqual(shrunk.baseline.L12, { "p/a.gd": 2 });
+  assert.ok(shrunk.lowered >= 3 && shrunk.removed >= 2);
+
+  const raisedCount = syncBaseline(
+    [
+      { rule: "L11b", path: "p/b.gd", line: 1, message: "up" },
+      { rule: "L11b", path: "p/b.gd", line: 2, message: "up" },
+    ],
+    current,
+  );
+  assert.equal(raisedCount.ok, false);
+
+  const expandedScc = syncBaseline(
+    [{ rule: "L11a", path: "p/a.gd <-> p/b.gd <-> p/c.gd <-> p/d.gd", line: 1, message: "scc" }],
+    current,
+  );
+  assert.equal(expandedScc.ok, false);
+
+  assert.equal(parseLintArgs(["--sketch", "core-loop", "--sync-baseline"]).syncBaseline, true);
+  assert.equal(
+    parseLintArgs(["--sketch", "core-loop", "--update-arch-baseline"]).syncBaseline,
+    true,
+  );
 });

@@ -2,11 +2,19 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
+import {
+  ARCH_COUNT_RULES,
+  ARCH_LIST_RULES,
+  isSccSubsetOfAny,
+  lintArch,
+} from "./sketch-lint-arch.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
+const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
+const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES];
 const MAX_QUARANTINE = 3;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -391,37 +399,46 @@ export function lintL10(file, rel, text, allowed = HAND_MOVED) {
 export function applyBaseline(findings, baseline, exists) {
   const kept = [];
   const offending = new Map();
-  const words = new Map();
+  const counted = new Map();
   for (const item of findings) {
-    if (WORD_RULES.includes(item.rule)) {
+    if (item.unconditional) {
+      kept.push(item);
+      continue;
+    }
+    if (COUNT_BASELINED_RULES.includes(item.rule)) {
       const key = `${item.rule} ${item.path}`;
-      if (!words.has(key)) words.set(key, []);
-      words.get(key).push(item);
+      if (!counted.has(key)) counted.set(key, []);
+      counted.get(key).push(item);
       continue;
     }
     const listed = baseline[item.rule] ?? [];
-    if (BASELINED_RULES.includes(item.rule) && listed.includes(item.path)) {
+    if (LIST_BASELINED_RULES.includes(item.rule) && listed.includes(item.path)) {
       offending.set(`${item.rule} ${item.path}`, true);
     } else {
       kept.push(item);
     }
   }
-  for (const rule of BASELINED_RULES) {
+  for (const rule of LIST_BASELINED_RULES) {
     for (const file of baseline[rule] ?? []) {
       if (offending.has(`${rule} ${file}`)) continue;
+      const missingNote = ARCH_LIST_RULES.includes(rule)
+        ? ""
+        : exists(file)
+          ? ""
+          : " (file is gone)";
       kept.push(
         finding(
           "BASELINE",
           file,
           1,
-          `${rule} no longer offends${exists(file) ? "" : " (file is gone)"}: remove from baseline`,
+          `${rule} no longer offends${missingNote}: remove from baseline`,
         ),
       );
     }
   }
-  for (const rule of WORD_RULES) {
+  for (const rule of COUNT_BASELINED_RULES) {
     const listed = baseline[rule] ?? {};
-    for (const [key, items] of words) {
+    for (const [key, items] of counted) {
       if (!key.startsWith(`${rule} `)) continue;
       const allowed = listed[items[0].path] ?? 0;
       if (items.length > allowed) {
@@ -434,7 +451,7 @@ export function applyBaseline(findings, baseline, exists) {
       }
     }
     for (const [file, allowed] of Object.entries(listed)) {
-      const now = words.get(`${rule} ${file}`)?.length ?? 0;
+      const now = counted.get(`${rule} ${file}`)?.length ?? 0;
       if (now === 0)
         kept.push(
           finding(
@@ -460,14 +477,18 @@ export function applyBaseline(findings, baseline, exists) {
 
 export function baselineFrom(findings) {
   const baseline = {};
-  for (const rule of BASELINED_RULES) {
+  for (const rule of LIST_BASELINED_RULES) {
     baseline[rule] = [
-      ...new Set(findings.filter((item) => item.rule === rule).map((item) => item.path)),
+      ...new Set(
+        findings
+          .filter((item) => item.rule === rule && !item.unconditional)
+          .map((item) => item.path),
+      ),
     ].sort();
   }
-  for (const rule of WORD_RULES) {
+  for (const rule of COUNT_BASELINED_RULES) {
     const counts = {};
-    for (const item of findings.filter((entry) => entry.rule === rule))
+    for (const item of findings.filter((entry) => entry.rule === rule && !entry.unconditional))
       counts[item.path] = (counts[item.path] ?? 0) + 1;
     baseline[rule] = Object.fromEntries(
       Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)),
@@ -476,11 +497,100 @@ export function baselineFrom(findings) {
   return baseline;
 }
 
+export function syncBaseline(findings, currentBaseline) {
+  const fresh = baselineFrom(findings);
+  const violations = [];
+  const next = {};
+  let lowered = 0;
+  let removed = 0;
+
+  for (const item of findings) {
+    if (
+      item.unconditional ||
+      (!LIST_BASELINED_RULES.includes(item.rule) && !COUNT_BASELINED_RULES.includes(item.rule))
+    ) {
+      violations.push(item);
+    }
+  }
+
+  for (const rule of BASELINED_RULES) {
+    const oldSet = new Set(currentBaseline[rule] ?? []);
+    const keptPaths = [];
+    for (const file of fresh[rule]) {
+      if (!oldSet.has(file)) {
+        violations.push(...findings.filter((item) => item.rule === rule && item.path === file));
+      } else {
+        keptPaths.push(file);
+      }
+    }
+    for (const oldFile of oldSet) {
+      if (!fresh[rule].includes(oldFile)) removed += 1;
+    }
+    next[rule] = keptPaths.sort();
+  }
+
+  for (const rule of ARCH_LIST_RULES) {
+    const oldList = currentBaseline[rule] ?? [];
+    const oldSet = new Set(oldList);
+    const nextList = [];
+    for (const sccKey of fresh[rule]) {
+      if (oldSet.has(sccKey)) {
+        nextList.push(sccKey);
+      } else if (isSccSubsetOfAny(sccKey, oldList)) {
+        nextList.push(sccKey);
+        lowered += 1;
+      } else {
+        violations.push(...findings.filter((item) => item.rule === rule && item.path === sccKey));
+      }
+    }
+    for (const oldKey of oldList) {
+      if (!fresh[rule].includes(oldKey)) removed += 1;
+    }
+    next[rule] = nextList.sort();
+  }
+
+  for (const rule of COUNT_BASELINED_RULES) {
+    const oldCounts = currentBaseline[rule] ?? {};
+    const freshCounts = fresh[rule] ?? {};
+    const updated = {};
+    for (const [file, now] of Object.entries(freshCounts)) {
+      const allowed = oldCounts[file] ?? 0;
+      if (now > allowed) {
+        violations.push(
+          ...findings
+            .filter((item) => item.rule === rule && !item.unconditional && item.path === file)
+            .map((item) => ({
+              ...item,
+              message: `${item.message}${allowed > 0 ? ` (${now} in this file, baseline ${allowed})` : ""}`,
+            })),
+        );
+      } else {
+        updated[file] = now;
+        if (now < allowed) lowered += 1;
+      }
+    }
+    for (const file of Object.keys(oldCounts)) {
+      if (!(file in freshCounts)) removed += 1;
+    }
+    next[rule] = Object.fromEntries(Object.entries(updated).sort(([a], [b]) => a.localeCompare(b)));
+  }
+
+  return {
+    ok: violations.length === 0,
+    violations,
+    baseline: violations.length === 0 ? next : currentBaseline,
+    lowered,
+    removed,
+  };
+}
+
 export function parseLintArgs(argv) {
-  const options = { sketch: null, writeBaseline: false };
+  const options = { sketch: null, writeBaseline: false, syncBaseline: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--sketch" && argv[i + 1]) options.sketch = argv[++i];
     else if (argv[i] === "--write-baseline") options.writeBaseline = true;
+    else if (argv[i] === "--sync-baseline" || argv[i] === "--update-arch-baseline")
+      options.syncBaseline = true;
   }
   return options;
 }
@@ -504,7 +614,8 @@ export function lintSketch(sketch) {
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   for (const file of testFiles) findings.push(...lintL1(file.path, file.text));
   const lit = new Set();
-  for (const file of sources(path.join(directory, "src"), new Set([".gd"]))) {
+  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
+  for (const file of srcFiles) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
@@ -516,7 +627,30 @@ export function lintSketch(sketch) {
     findings.push(...lintL9(file.path, file.text));
     findings.push(...lintL10(file.path, rel, file.text));
   }
+  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
+  if (sketch === "core-loop") {
+    const preloadedFiles = [
+      ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...toolFiles
+        .filter((file) => file.path.endsWith(".gd"))
+        .map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
+        ...file,
+        rel: file.path.slice(relative.length + 1),
+      })),
+    ];
+    const mainTscn = path.join(directory, "main.tscn");
+    if (existsSync(mainTscn)) {
+      preloadedFiles.push({
+        rel: "main.tscn",
+        path: `${relative}/main.tscn`,
+        text: readFileSync(mainTscn, "utf8"),
+      });
+    }
+    const arch = lintArch({ sketchDir: directory, prefix: relative, preloadedFiles });
+    findings.push(...arch.findings);
+  }
   if (sketch === "core-loop") {
     const words = lintWords({
       sketchDir: directory,
@@ -530,7 +664,7 @@ export function lintSketch(sketch) {
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
     ...testFiles,
-    ...sources(path.join(directory, "tools"), SOURCE_EXTENSIONS),
+    ...toolFiles,
     ...sources(path.join(root, "scripts"), SOURCE_EXTENSIONS).filter(
       (file) => !lintSelf.has(file.path) && launchesGame.test(file.text),
     ),
@@ -566,15 +700,30 @@ function main() {
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
     writeJsonAtomic(BASELINE_FILE, baseline);
-    for (const rule of BASELINED_RULES)
-      console.log(`${rule} ${baseline[rule].length} baseline paths`);
-    for (const rule of WORD_RULES)
+    for (const rule of LIST_BASELINED_RULES)
+      console.log(`${rule} ${baseline[rule].length} baseline entries`);
+    for (const rule of COUNT_BASELINED_RULES)
       console.log(
         `${rule} ${Object.values(baseline[rule]).reduce((a, b) => a + b, 0)} baseline offences in ${Object.keys(baseline[rule]).length} files`,
       );
     return;
   }
   const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, "utf8")) : {};
+  if (options.syncBaseline) {
+    const synced = syncBaseline(raw, baseline);
+    if (!synced.ok) {
+      for (const item of synced.violations) console.log(formatFinding(item));
+      console.error(
+        `sketch-lint --sync-baseline refused: ${synced.violations.length} new or raised violation(s); baselines only ratchet downward`,
+      );
+      process.exit(1);
+    }
+    writeJsonAtomic(BASELINE_FILE, synced.baseline);
+    console.log(
+      `sketch-lint --sync-baseline ok: lowered ${synced.lowered}, removed ${synced.removed} entries (${Date.now() - started}ms)`,
+    );
+    return;
+  }
   const findings = applyBaseline(
     raw,
     baseline,
@@ -596,10 +745,10 @@ function main() {
       `words: ${raw.words.total} player strings read; offences before baseline ${byRule}`,
     );
   }
-  const wordBaseline = WORD_RULES.map(
+  const countBaseline = COUNT_BASELINED_RULES.map(
     (rule) => `${rule}=${Object.values(baseline[rule] ?? {}).reduce((a, b) => a + b, 0)}`,
   ).join(" ");
-  const baselined = `${BASELINED_RULES.map((rule) => `${rule}=${(baseline[rule] ?? []).length}`).join(" ")} ${wordBaseline}`;
+  const baselined = `${LIST_BASELINED_RULES.map((rule) => `${rule}=${(baseline[rule] ?? []).length}`).join(" ")} ${countBaseline}`;
   console.log(
     `sketch-lint ${findings.length === 0 ? "pass" : "fail"}: ${findings.length} findings, baseline entries ${baselined}, ${Date.now() - started}ms`,
   );

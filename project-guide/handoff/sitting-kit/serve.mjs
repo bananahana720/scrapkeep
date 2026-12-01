@@ -119,12 +119,13 @@ export function localHost(req) {
     .trim()
     .toLowerCase();
   if (!raw) return false;
+  if (raw === "::1") return true;
   if (raw.startsWith("[")) {
     const match = /^\[([^\]]+)\](?::(\d+))?$/.exec(raw);
     return Boolean(match && match[1] === "::1");
   }
   const host = raw.replace(/:\d+$/, "");
-  return host === "localhost" || host === HOST || host === "::1";
+  return host === "localhost" || host === HOST;
 }
 
 export function parseKitArgs(argv = process.argv.slice(2)) {

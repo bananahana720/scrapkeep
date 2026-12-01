@@ -16,11 +16,12 @@ const FORMAT_ROOT_DIRS = [
   "tools",
   "project-guide/handoff/sitting-kit",
   ".agents/hooks",
+  ".agents/skills",
 ];
 const JS_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "artifacts", "fixtures"]);
 const JS_FILE =
-  /^(?:src|server|scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks)\/(?!fixtures\/).*\.(?:js|mjs|cjs)$|^vite\.config\.js$/;
+  /^(?:src|server|scripts|tests|tools|project-guide\/handoff\/sitting-kit|\.agents\/hooks|\.agents\/skills)\/(?!fixtures\/).*\.(?:js|mjs|cjs)$|^vite\.config\.js$/;
 
 export function allFormatTargets(cwd = root) {
   const found = [];
