@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { profiles } from "./asset-profiles.mjs";
+import { isMain } from "./lib/cli.mjs";
+import { sha256Hex as hash } from "./lib/fs-walk.mjs";
 
 const fail = (message) => {
   throw new Error(message);
@@ -11,7 +11,6 @@ const check = (condition, message) => {
   if (!condition) fail(message);
 };
 const integer = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const list = (value, label) => {
   check(value === undefined || Array.isArray(value), `${label} must be an array`);
   return value ?? [];
@@ -741,5 +740,4 @@ export function run(args) {
   }
   return report.status === "invalid" ? 1 : report.status === "over_budget" ? 2 : 0;
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exitCode = run(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = run(process.argv.slice(2));

@@ -6,19 +6,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   watch as watchFs,
   writeFileSync,
 } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { userDataEnv } from "./godot-home.mjs";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { gitRun } from "./lib/git.mjs";
+import { godotStateEnv } from "./lib/godot-runtime.mjs";
 import { binary, judge, sketchDirectories, testScripts } from "./sketch-smoke.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const tty = process.stdout.isTTY === true;
 
 function paint(code, text) {
@@ -36,9 +36,7 @@ const red = (text) => paint("31", text);
 const cyan = (text) => paint("36", text);
 
 export function worktrees(repoRoot) {
-  const git = spawnSync("git", ["-C", repoRoot, "worktree", "list", "--porcelain"], {
-    encoding: "utf8",
-  });
+  const git = gitRun(["worktree", "list", "--porcelain"], { cwd: repoRoot });
   if (git.status !== 0) {
     return [{ path: repoRoot, branch: null, head: null }];
   } else {
@@ -191,14 +189,7 @@ export function resolve(entries, name, cwdTree = null) {
 }
 
 export function playScratchEnv(dir, platform = process.platform) {
-  for (const sub of ["data", "config", "cache"]) {
-    mkdirSync(path.join(dir, sub), { recursive: true });
-  }
-  return {
-    ...userDataEnv(path.join(dir, "data"), platform),
-    XDG_CONFIG_HOME: path.join(dir, "config"),
-    XDG_CACHE_HOME: path.join(dir, "cache"),
-  };
+  return godotStateEnv(dir, { platform });
 }
 
 function makePlayScratchDir(prefix = "run-") {
@@ -762,5 +753,4 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

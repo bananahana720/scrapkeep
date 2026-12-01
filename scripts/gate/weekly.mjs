@@ -1,28 +1,25 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { parseTsv } from "../lib/fs-walk.mjs";
 
 export const WEEKLY_FILE = "project-guide/handoff/WEEKLY.tsv";
 export const WEEKLY_HEADER = ["test", "group", "reason", "returns-when"];
 
 export function parseWeekly(text) {
-  const lines = (text || "").split("\n").map((line) => line.replace(/\r$/, ""));
+  const parsed = parseTsv(text);
   const problems = [];
   const rows = [];
-  if (lines[0] !== WEEKLY_HEADER.join("\t"))
+  if (parsed.header !== WEEKLY_HEADER.join("\t"))
     return { rows, problems: [`line 1: the header must be: ${WEEKLY_HEADER.join(" TAB ")}`] };
   const seen = new Set();
-  lines.slice(1).forEach((line, index) => {
-    if (line.trim() === "") return;
-    const cells = line.split("\t").map((cell) => cell.trim());
+  for (const { line, cells } of parsed.rows) {
     if (cells.length !== WEEKLY_HEADER.length || cells.some((cell) => cell === ""))
-      problems.push(
-        `line ${index + 2}: a row needs ${WEEKLY_HEADER.join(", ")}, with no cell empty`,
-      );
+      problems.push(`line ${line}: a row needs ${WEEKLY_HEADER.join(", ")}, with no cell empty`);
     else if (!/^[a-z0-9_]+$/.test(cells[0]))
       problems.push(
-        `line ${index + 2}: "${cells[0]}" must be the test's base name, with no folder and no .gd`,
+        `line ${line}: "${cells[0]}" must be the test's base name, with no folder and no .gd`,
       );
-    else if (seen.has(cells[0])) problems.push(`line ${index + 2}: ${cells[0]} is listed twice`);
+    else if (seen.has(cells[0])) problems.push(`line ${line}: ${cells[0]} is listed twice`);
     else {
       seen.add(cells[0]);
       rows.push({
@@ -30,10 +27,10 @@ export function parseWeekly(text) {
         group: cells[1],
         reason: cells[2],
         returnsWhen: cells[3],
-        line: index + 2,
+        line,
       });
     }
-  });
+  }
   return { rows, problems };
 }
 

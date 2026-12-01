@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, realpathSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, symlinkSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { sha256File } from "./lib/fs-walk.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 
 function safeRealpath(target) {
   try {
@@ -14,10 +14,6 @@ function safeRealpath(target) {
   } catch {
     return path.resolve(target);
   }
-}
-
-function sha256(filePath) {
-  return createHash("sha256").update(readFileSync(filePath)).digest("hex");
 }
 
 function binName(name, platform) {
@@ -66,7 +62,7 @@ export function ensureNodeModules(worktreeRoot = root, opts = {}) {
   if (!existsSync(worktreeLock) || !existsSync(primaryLock)) {
     return { ok: false, linked: false, reason: "lockfile_missing" };
   }
-  if (sha256(worktreeLock) !== sha256(primaryLock)) {
+  if (sha256File(worktreeLock) !== sha256File(primaryLock)) {
     return { ok: false, linked: false, reason: "lockfile_mismatch" };
   }
 
@@ -91,16 +87,7 @@ export function parseEnsureArgs(argv) {
   return { worktree };
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try {
     const { worktree } = parseEnsureArgs(process.argv.slice(2));
     const result = ensureNodeModules(worktree, { log: (msg) => console.log(msg) });

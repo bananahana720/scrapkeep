@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { weeklyNames } from "./gate/weekly.mjs";
+import { isMain } from "./lib/cli.mjs";
+import { globToRegExp, parseTsv } from "./lib/fs-walk.mjs";
 
 export const LEDGER_FILE = "project-guide/handoff/KNOWN-FAILING.tsv";
 export const LEDGER_HEADER = ["test", "kind", "cause", "owner", "added", "review"];
@@ -22,10 +22,10 @@ export function testName(text) {
 }
 
 export function parseLedger(text) {
-  const lines = (text || "").split("\n").map((line) => line.replace(/\r$/, ""));
+  const parsed = parseTsv(text);
   const problems = [];
   const rows = [];
-  const header = lines[0] ?? "";
+  const header = parsed.header;
   const columns = [...LEDGER_HEADER, CHECK_COLUMN];
   const hasChecks = header === columns.join("\t");
   if (!hasChecks && header !== LEDGER_HEADER.join("\t")) {
@@ -34,16 +34,13 @@ export function parseLedger(text) {
   }
   const width = hasChecks ? columns.length : LEDGER_HEADER.length;
   const seen = new Map();
-  lines.slice(1).forEach((line, index) => {
-    const number = index + 2;
-    if (line.trim() === "") return;
-    const cells = line.split("\t").map((cell) => cell.trim());
+  for (const { line: number, cells } of parsed.rows) {
     if (cells.length !== width || cells.some((cell) => cell === "")) {
       problems.push({
         line: number,
         message: `a row needs ${(hasChecks ? columns : LEDGER_HEADER).join(", ")}, with no cell empty`,
       });
-      return;
+      continue;
     }
     const [test, kind, cause, owner, added, review, check] = cells;
     const named =
@@ -108,20 +105,12 @@ export function parseLedger(text) {
       });
     else seen.set(test, number);
     rows.push(row);
-  });
+  }
   return { rows, problems, hasChecks };
 }
 
 const RESERVED = [TIME_OUT, ERROR_LINE];
-const checkPattern = (named) =>
-  new RegExp(
-    "^" +
-      named
-        .split("*")
-        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-        .join(".*") +
-      "$",
-  );
+const checkPattern = (named) => globToRegExp(named);
 
 export function uncoveredChecks(row, { labels = [], timedOut = false, errorLine = false } = {}) {
   if (!row?.checks) return [];
@@ -305,7 +294,7 @@ async function main() {
   return failures ? 1 : 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main();
   } catch (error) {

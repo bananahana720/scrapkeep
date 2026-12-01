@@ -3,11 +3,12 @@ import { chmod, copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "no
 import { existsSync, readdirSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { withXdgDataHome, xdgDataHome } from "./lib/godot-runtime.mjs";
 
 // the sequencer looks for music_ace beside OS.get_executable_path(), which resolves symlinks.
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
 const iconSource = path.join(root, "scripts/appimage/scrapkeep.svg");
 const installScript = path.join(root, "scripts/appimage/install.sh");
@@ -221,7 +222,7 @@ export async function buildAppImage({
 }
 
 export function dataHomeOf(env, home) {
-  return env.XDG_DATA_HOME || path.join(home, ".local/share");
+  return xdgDataHome(env, home);
 }
 
 export async function runInstallScript(
@@ -230,7 +231,7 @@ export async function runInstallScript(
 ) {
   const dataHome = dataHomeOf(env, home);
   const result = run("sh", [installScript, ...args], {
-    env: { ...env, HOME: home, XDG_DATA_HOME: dataHome },
+    env: withXdgDataHome(dataHome, { ...env, HOME: home }),
   });
   if (result.status !== 0)
     throw new AppImageError(
@@ -272,5 +273,4 @@ function fail(message) {
   process.exit(1);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  await main();
+if (isMain(import.meta.url)) await main();

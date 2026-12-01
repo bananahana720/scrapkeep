@@ -1,9 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/cli.mjs";
+import { gitExec, gitOptional } from "./lib/git.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = "sketches/core-loop/src/";
 const TOOLS = "sketches/core-loop/tools/";
 const WIDE_PARAMS = 6;
@@ -13,8 +11,7 @@ const GIANT_GROWTH = 100;
 const LEAK_FILES = 3;
 const KEY_OWNERS = [`${SRC}core/event_kinds.gd`];
 
-const git = (...args) =>
-  execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const git = (...args) => gitExec(args, { trim: false, maxBuffer: 256 * 1024 * 1024 });
 
 const strip = (line) => line.replace(/#.*$/, "").trimEnd();
 
@@ -249,16 +246,11 @@ function main(argv) {
     return cache.get(file);
   };
   const linesAt = (ref, file) => {
-    try {
-      return execFileSync("git", ["show", `${ref}:${file}`], {
-        cwd: root,
-        encoding: "utf8",
-        maxBuffer: 256 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "ignore"],
-      }).split("\n").length;
-    } catch {
-      return 0;
-    }
+    const shown = gitOptional(["show", `${ref}:${file}`], {
+      trim: false,
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    return shown === null ? 0 : shown.split("\n").length;
   };
   const listSrc = () =>
     git("ls-tree", "-r", "--name-only", head, SRC)
@@ -275,5 +267,4 @@ function main(argv) {
   else process.stdout.write(text);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

@@ -1,22 +1,15 @@
 #!/usr/bin/env node
 
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain, runPool as pool, writeJsonAtomic } from "./lib/cli.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { godotStateEnv } from "./lib/godot-runtime.mjs";
 import { binary as GODOT } from "./sketch-smoke.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const root = path.resolve(here, "..");
+export const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 
 export const TABLE = "default";
@@ -445,8 +438,7 @@ export function formatSitting(runs, verdicts) {
 }
 
 function git(args) {
-  const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : null;
+  return gitOptional(args, { cwd: root });
 }
 
 function runProcess(command, args, options = {}) {
@@ -461,19 +453,6 @@ function runProcess(command, args, options = {}) {
     child.on("error", (e) => resolve({ code: -1, output: String(e) }));
     child.on("close", (code) => resolve({ code, output }));
   });
-}
-
-async function pool(jobs, width) {
-  const results = new Array(jobs.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(width, jobs.length) }, async () => {
-    while (next < jobs.length) {
-      const i = next++;
-      results[i] = await jobs[i]();
-    }
-  });
-  await Promise.all(workers);
-  return results;
 }
 
 function readNdjson(file) {
@@ -509,9 +488,7 @@ async function runBots(outDir, seedCount) {
     for (let seed = 1; seed <= seedCount; seed++) {
       const dir = path.join(outDir, "bots", `${policy}-${seed}`);
       mkdirSync(dir, { recursive: true });
-      const env = { ...process.env };
-      for (const kind of ["DATA", "CONFIG", "CACHE"])
-        env[`XDG_${kind}_HOME`] = path.join(dir, "state", kind.toLowerCase());
+      const env = godotStateEnv(path.join(dir, "state"));
       jobs.push(async () => {
         const args = [
           "--headless",
@@ -552,9 +529,10 @@ async function runBots(outDir, seedCount) {
   return { grouped, failed };
 }
 
-function ensureImported() {
+function ensureImported(outDir) {
   if (existsSync(path.join(sketch, ".godot", "imported"))) return;
   spawnSync(GODOT, ["--headless", "--editor", "--import", "--quit", "--path", sketch], {
+    env: godotStateEnv(path.join(outDir, "import-state")),
     encoding: "utf8",
     timeout: 600_000,
   });
@@ -581,7 +559,7 @@ async function runPerf(outDir) {
   ];
   const load = os.loadavg();
   const result = await runProcess("claude-open", args, {
-    env: { ...process.env, CLAUDE_OPEN_WAIT: "1" },
+    env: { ...godotStateEnv(path.join(outDir, "perf-state")), CLAUDE_OPEN_WAIT: "1" },
   });
   writeFileSync(path.join(outDir, "perf-claude-open.txt"), result.output);
   const bench = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
@@ -615,7 +593,7 @@ function newestDirOutput() {
 
 async function before(options) {
   const outDir = newestDirOutput();
-  ensureImported();
+  ensureImported(outDir);
   const seedCount = options.quick ? BANDS.quickSeeds : BANDS.seeds;
   const loadAtStart = os.loadavg();
   const rows = [];
@@ -651,27 +629,20 @@ async function before(options) {
 
   const table = formatTable(rows);
   const ok = checkpointPassed(rows);
-  writeFileSync(
-    path.join(outDir, "summary.json"),
-    JSON.stringify(
-      {
-        mode: "before",
-        quick: Boolean(options.quick),
-        head,
-        ok,
-        load_at_start: loadAtStart,
-        load_at_perf: perf?.load ?? null,
-        seeds: seedCount,
-        rows,
-        bots: grouped,
-        baseline: options.baseline,
-        baseline_file: options.baselineFile,
-        perf: perf?.bench ?? null,
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  writeJsonAtomic(path.join(outDir, "summary.json"), {
+    mode: "before",
+    quick: Boolean(options.quick),
+    head,
+    ok,
+    load_at_start: loadAtStart,
+    load_at_perf: perf?.load ?? null,
+    seeds: seedCount,
+    rows,
+    bots: grouped,
+    baseline: options.baseline,
+    baseline_file: options.baselineFile,
+    perf: perf?.bench ?? null,
+  });
   console.log(table);
   const verdict = ok
     ? `bots and fixed checks pass except watch bands, ${BY_HAND.length} rows by hand`
@@ -688,23 +659,16 @@ function recorded(options) {
   const ok = checkpointPassed(rows);
   const outDir = newestDirOutput();
   console.log(formatTable(rows));
-  writeFileSync(
-    path.join(outDir, "summary.json"),
-    JSON.stringify(
-      {
-        mode: "recorded",
-        file: options.file,
-        head: git(["rev-parse", "HEAD"]),
-        ok,
-        rows,
-        bots: grouped,
-        baseline: options.baseline,
-        baseline_file: options.baselineFile,
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  writeJsonAtomic(path.join(outDir, "summary.json"), {
+    mode: "recorded",
+    file: options.file,
+    head: git(["rev-parse", "HEAD"]),
+    ok,
+    rows,
+    bots: grouped,
+    baseline: options.baseline,
+    baseline_file: options.baselineFile,
+  });
   console.log(
     `\nrecorded bot bands ${ok ? "pass except watch bands" : "MISS"}; fixture replay only; ${path.relative(root, outDir)}/summary.json`,
   );
@@ -721,10 +685,12 @@ function after(file) {
   const verdicts = evaluateSitting(runs);
   console.log(`${runs.length} ${TABLE} run(s) in ${file}\n`);
   console.log(formatSitting(runs, verdicts));
-  writeFileSync(
-    path.join(outDir, "summary.json"),
-    JSON.stringify({ mode: "after", file, runs: runRows(runs), verdicts }, null, 2) + "\n",
-  );
+  writeJsonAtomic(path.join(outDir, "summary.json"), {
+    mode: "after",
+    file,
+    runs: runRows(runs),
+    verdicts,
+  });
   console.log(`\n${path.relative(root, outDir)}/summary.json`);
   return verdicts.some((v) => v.verdict === "miss") ? 1 : 0;
 }
@@ -777,4 +743,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

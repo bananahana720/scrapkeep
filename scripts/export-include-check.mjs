@@ -1,16 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { globToRegExp as compileGlob, walkFiles } from "./lib/fs-walk.mjs";
 
 export const RAW_EXTENSIONS = ["bin", "dat", "csv", "txt", "tsv", "raw", "ndjson"];
 const literal = new RegExp(`"([^"\\n]*\\.(?:${RAW_EXTENSIONS.join("|")}))"`, "g");
 
 export function globToRegExp(glob) {
-  const body = glob
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp("^" + body + "$", "i");
+  return compileGlob(glob, { questionMark: true, flags: "i" });
 }
 
 export function filterList(value) {
@@ -55,16 +52,6 @@ export function uncoveredFiles({ files, include, exclude = [] }) {
   return files.filter((file) => !covered(file, exclude) && !covered(file, include));
 }
 
-function walk(dir, base, out) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const rel = base ? base + "/" + entry.name : entry.name;
-    if (entry.isDirectory()) {
-      if (entry.name !== ".godot") walk(path.join(dir, entry.name), rel, out);
-    } else out.push(rel);
-  }
-  return out;
-}
-
 export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   const block = new RegExp(
     `\\[preset\\.\\d+\\]\\s*\\nname="${presetName}"[\\s\\S]*?(?=\\n\\[preset\\.\\d+\\.options\\])`,
@@ -73,7 +60,9 @@ export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   const field = (name) => new RegExp(`^${name}=(.*)$`, "m").exec(block[0])?.[1] ?? '""';
   const include = filterList(field("include_filter"));
   const exclude = filterList(field("exclude_filter"));
-  const projectFiles = walk(sketch, "", []);
+  const projectFiles = walkFiles(sketch, { skipDir: (_rel, name) => name === ".godot" }).map(
+    (e) => e.rel,
+  );
   const literals = [];
   for (const rel of projectFiles.filter((file) => file.startsWith("src/") && file.endsWith(".gd")))
     literals.push(...rawLiterals(readFileSync(path.join(sketch, rel), "utf8")));
@@ -86,9 +75,8 @@ export function checkPreset({ sketch, presetText, presetName = "Linux x64" }) {
   return { problems, files };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const sketch = path.join(root, "sketches/core-loop");
+if (isMain(import.meta.url)) {
+  const sketch = path.join(REPO_ROOT, "sketches/core-loop");
   const presets = process.argv.includes("--preset")
     ? [process.argv[process.argv.indexOf("--preset") + 1]]
     : ["Linux x64", "Linux x64 proof"];

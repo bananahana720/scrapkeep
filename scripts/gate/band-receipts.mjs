@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain, parseKeyValueFlags, writeJsonAtomic } from "../lib/cli.mjs";
 
 import {
   COLUMNS,
@@ -474,11 +474,12 @@ export function loadRead(dirs) {
 }
 
 function main(argv) {
-  const args = { band: [] };
-  for (let i = 0; i < argv.length; i += 2) {
-    const k = argv[i].replace(/^--/, "");
-    if (k === "band") args.band.push(argv[i + 1]);
-    else args[k] = argv[i + 1];
+  let args;
+  try {
+    args = parseKeyValueFlags(argv, { multiFlags: ["band"] });
+  } catch (error) {
+    console.error(`band-receipts: ${error.message}`);
+    return 2;
   }
   if (!args.band.length || !args.head || !args.out) {
     console.error(
@@ -493,7 +494,7 @@ function main(argv) {
   const receipts = buildReceipts(loadRead(args.band), args.head);
   mkdirSync(args.out, { recursive: true });
   for (const [id, receipt] of Object.entries(receipts)) {
-    writeFileSync(path.join(args.out, `${id}.json`), JSON.stringify(receipt, null, 2) + "\n");
+    writeJsonAtomic(path.join(args.out, `${id}.json`), receipt);
     console.log(
       `${id}: ${receipt.pass ? "pass" : "miss"}${receipt.plant_caught ? "" : " (plant not caught)"}: ${receipt.measured}`,
     );
@@ -501,5 +502,4 @@ function main(argv) {
   return Object.values(receipts).every((r) => r.pass) ? 0 : 1;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

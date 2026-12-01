@@ -1,16 +1,10 @@
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { walkEntries } from "./lib/fs-walk.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const MAX_QUARANTINE = 3;
@@ -491,23 +485,8 @@ export function parseLintArgs(argv) {
   return options;
 }
 
-function walk(directory, base = directory) {
-  const entries = [];
-  if (!existsSync(directory)) return entries;
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const full = path.join(directory, entry.name);
-    entries.push({
-      rel: path.relative(base, full).split(path.sep).join("/"),
-      dir: entry.isDirectory(),
-      full,
-    });
-    if (entry.isDirectory()) entries.push(...walk(full, base));
-  }
-  return entries;
-}
-
 function sources(directory, extensions) {
-  return walk(directory)
+  return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
     .map((entry) => ({
       path: path.relative(root, entry.full).split(path.sep).join("/"),
@@ -557,7 +536,7 @@ export function lintSketch(sketch) {
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
-  const tests = walk(path.join(directory, "tests"));
+  const tests = walkEntries(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");
   if (existsSync(quarantine)) {
@@ -586,7 +565,7 @@ function main() {
   const raw = lintSketch(options.sketch);
   if (options.writeBaseline) {
     const baseline = baselineFrom(raw);
-    writeFileSync(BASELINE_FILE, JSON.stringify(baseline, null, 2) + "\n");
+    writeJsonAtomic(BASELINE_FILE, baseline);
     for (const rule of BASELINED_RULES)
       console.log(`${rule} ${baseline[rule].length} baseline paths`);
     for (const rule of WORD_RULES)
@@ -627,4 +606,4 @@ function main() {
   process.exit(findings.length === 0 ? 0 : 1);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

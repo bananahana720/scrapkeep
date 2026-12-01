@@ -2,12 +2,12 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { CLOUD_LINUX_GODOT, godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
 export const DEFAULT_BUDGET = path.join(sketch, "design-v3/pacing/world1-pacing.json");
-const recordedBinary = "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64";
 const RUN_TIMEOUT_MS = 1_800_000;
 
 export class PacingError extends Error {}
@@ -340,9 +340,7 @@ export function buildJobs(budget, args, outDir) {
 
 function runJob(binary, job) {
   mkdirSync(job.out, { recursive: true });
-  const env = { ...process.env };
-  for (const kind of ["DATA", "CONFIG", "CACHE"])
-    env[`XDG_${kind}_HOME`] = path.join(job.out, "state", kind.toLowerCase());
+  const env = godotStateEnv(path.join(job.out, "state"), { baseEnv: process.env });
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(binary, job.args, { env, stdio: ["ignore", "ignore", "pipe"] });
@@ -401,7 +399,7 @@ async function main() {
   const header = { budget: path.relative(root, args.budget) };
   let jobResults = [];
   if (args.run) {
-    const binary = process.env.GODOT_BIN || recordedBinary;
+    const binary = resolveGodotBinary({ fallback: CLOUD_LINUX_GODOT });
     if (!existsSync(binary)) {
       console.error(`pacing-check: Godot binary not found at ${binary}; set GODOT_BIN`);
       process.exit(2);
@@ -418,10 +416,7 @@ async function main() {
   header.from = args.from.map((d) => path.relative(root, d) || d).join(", ");
   const rows = readRows(args.from);
   const result = evaluate(budget, rows, args.level, expected);
-  writeFileSync(
-    path.join(outDir, "summary.json"),
-    `${JSON.stringify({ ...result, header, jobs: jobResults }, null, 2)}\n`,
-  );
+  writeJsonAtomic(path.join(outDir, "summary.json"), { ...result, header, jobs: jobResults });
   const report = renderMarkdown(result, header);
   writeFileSync(path.join(outDir, "report.md"), report);
   console.log(report);
@@ -429,5 +424,4 @@ async function main() {
   process.exit(result.measured ? (result.pass ? 0 : 1) : 2);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  await main();
+if (isMain(import.meta.url)) await main();

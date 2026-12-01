@@ -1,24 +1,16 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain, writeReceiptOutput } from "../lib/cli.mjs";
+import { xdgDataHome } from "../lib/godot-runtime.mjs";
 
 export const COMMIT = /^[0-9a-f]{7,40}$/;
 export const BUILD_TXT_REL = "usr/lib/scrapkeep/BUILD.txt";
 
 export function defaultAppImage(env = process.env, home = os.homedir()) {
-  const dataHome = env.XDG_DATA_HOME || path.join(home, ".local/share");
-  return path.join(dataHome, "scrapkeep", "Scrapkeep.AppImage");
+  return path.join(xdgDataHome(env, home), "scrapkeep", "Scrapkeep.AppImage");
 }
 
 export function commitsMatch(a, b) {
@@ -221,16 +213,9 @@ function main(argv) {
     console.error(String(e?.message ?? e));
     return 2;
   }
-  const text = JSON.stringify(receipt, null, 2) + "\n";
-  if (args.out) {
-    mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
-    writeFileSync(args.out, text);
-  } else {
-    process.stdout.write(text);
-  }
-  return receipt.pass ? 0 : 1;
+  return writeReceiptOutput(receipt, args.out);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

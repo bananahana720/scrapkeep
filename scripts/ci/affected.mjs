@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync, realpathSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { appendFileSync, readFileSync } from "node:fs";
+import { isMain } from "../lib/cli.mjs";
+import { gitLines } from "../lib/git.mjs";
 
 const WEB_PATTERN =
   /^(index\.html|orchard\.html|vite\.config\.js|package\.json|package-lock\.json|public\/|src\/|server\/|scripts\/check-build\.mjs|scripts\/verify\.mjs)/;
@@ -11,7 +11,7 @@ const GODOT_PATTERN = /^sketches\/core-loop\//;
 const NODE_PATTERN =
   /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.agents\/hooks\/|\.github\/workflows\/)/;
 const DOCS_PATTERN =
-  /(\.md$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv)|^\.agents\/(?:skills|agents|rules|hooks\.json|hooks\/)|^\.claude\/(?:skills|agents)\/|^scripts\/(?:check-docs|check-project|check-skills|check-agents|brief-check|wave-state|known-failing|gate\/weekly))/;
+  /(\.md$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv)|^\.agents\/(?:skills|agents|rules|hooks\.json|hooks\/)|^\.claude\/(?:skills|agents)\/|^scripts\/(?:check-docs|check-project|check-node-arch|check-skills|check-agents|brief-check|wave-state|known-failing|gate\/weekly))/;
 const WORKFLOW_PATTERN = /^(\.github\/workflows\/|scripts\/ci\/)/;
 
 export function classifyAffected(changedFiles, { full = false } = {}) {
@@ -44,16 +44,11 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
 }
 
 export function diffFiles(baseRef, { cwd = process.cwd(), spawn = spawnSync } = {}) {
-  const ran = spawn("git", ["diff", "--name-only", `${baseRef}...HEAD`], { cwd, encoding: "utf8" });
-  if (ran.status !== 0) {
-    throw new Error(
-      `git diff against ${baseRef} failed: ${(ran.stderr || ran.stdout || "").trim()}`,
-    );
+  try {
+    return gitLines(["diff", "--name-only", `${baseRef}...HEAD`], { cwd, spawn });
+  } catch (error) {
+    throw new Error(`git diff against ${baseRef} failed: ${error.message}`);
   }
-  return ran.stdout
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 }
 
 function parseArgs(argv) {
@@ -82,16 +77,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try {
     const opts = parseArgs(process.argv.slice(2));
     let files = [];

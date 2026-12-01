@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 
+import { formatJson, isMain, writeJsonAtomic } from "../lib/cli.mjs";
 import { withoutTeardownNoise } from "../sketch-smoke.mjs";
 
 export const COMMIT = /^[0-9a-f]{7,40}$/;
@@ -396,19 +395,17 @@ function main(argv) {
     console.error(String(e?.message ?? e));
     return 2;
   }
-  const text = JSON.stringify(result.receipt, null, 2) + "\n";
   if (args.out) {
-    mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
-    writeFileSync(args.out, text);
+    writeJsonAtomic(args.out, result.receipt);
     process.stdout.write(result.mapcheckLines.join("\n") + "\n");
   } else if (args.mapcheck) {
     process.stdout.write(result.mapcheckLines.join("\n") + "\n");
   } else {
-    process.stdout.write(text);
+    process.stdout.write(formatJson(result.receipt));
   }
   return result.receipt.pass ? 0 : 1;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

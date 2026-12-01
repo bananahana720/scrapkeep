@@ -3,13 +3,18 @@ import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "nod
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import {
+  configuredXdgDataHome,
+  isolatedXdgStateEnv,
+  resolveGodotBinary,
+  withXdgDataHome,
+} from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const recordedBinary = "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64";
-const binary = process.env.GODOT_BIN || recordedBinary;
+const root = REPO_ROOT;
+const binary = resolveGodotBinary();
 const project = path.join(root, "sketches/core-loop");
 const stemRoot = path.join(project, "assets/music_ace");
 const manifestRel = "spillway/manifest.json";
@@ -463,19 +468,15 @@ export function resolveExportTemplate({
   exists = existsSync,
 } = {}) {
   const candidates = [];
-  if (env.XDG_DATA_HOME) candidates.push(path.join(env.XDG_DATA_HOME, EXPORT_TEMPLATE_REL));
+  const configured = configuredXdgDataHome(env);
+  if (configured) candidates.push(path.join(configured, EXPORT_TEMPLATE_REL));
   const fallback = path.join(home, ".local/share", EXPORT_TEMPLATE_REL);
   if (!candidates.includes(fallback)) candidates.push(fallback);
   return candidates.find((candidate) => exists(candidate)) ?? null;
 }
 
 export function isolatedXdgEnv(baseEnv, stateDir) {
-  return {
-    ...baseEnv,
-    XDG_DATA_HOME: path.join(stateDir, "data"),
-    XDG_CONFIG_HOME: path.join(stateDir, "config"),
-    XDG_CACHE_HOME: path.join(stateDir, "cache"),
-  };
+  return isolatedXdgStateEnv(baseEnv, stateDir);
 }
 
 export async function withIsolatedXdg(fn, { baseEnv = process.env, tmpRoot = os.tmpdir() } = {}) {
@@ -622,7 +623,7 @@ async function main() {
         await writeFile(presetPath, selfPlayPresetText(presetText));
       }
       exported = run(binary, ["--headless", "--path", project, "--export-release", preset, exe], {
-        env: { ...xdgEnv, XDG_DATA_HOME: templateDataHome },
+        env: withXdgDataHome(templateDataHome, xdgEnv),
       });
     } finally {
       if (args.selfPlay) {
@@ -824,5 +825,4 @@ export async function playProofTries(proof, playOnce) {
   return { ok: true, line: last.line + note, outcomes };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  await main();
+if (isMain(import.meta.url)) await main();

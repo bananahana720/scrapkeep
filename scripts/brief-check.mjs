@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { sha256File } from "./lib/fs-walk.mjs";
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export { sha256File };
+
+const repoRoot = REPO_ROOT;
 
 export const DEFAULT_DIR = "sketches/core-loop/design-v3/sound/briefs";
 export const PACK_DIR = "sketches/core-loop/assets/music_ace";
@@ -22,10 +24,6 @@ export function defaultRoots() {
       path.join(os.homedir(), "Music/Scrapkeep-sound-direction/sound-bible-2026-10-16"),
     pack: path.join(repoRoot, PACK_DIR),
   };
-}
-
-export function sha256File(file) {
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
 export function parseStemHashes(text) {
@@ -360,4 +358,4 @@ function main() {
   process.exit(exitCode(result, strict));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

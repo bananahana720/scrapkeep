@@ -4,17 +4,13 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
-  realpathSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BATCH_MAX_MS,
   BATCH_MAX_TESTS,
@@ -44,8 +40,11 @@ import {
 } from "./sketch-smoke.mjs";
 import { readLedger } from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
-import { scratchHomeEnv, userDataEnv } from "./godot-home.mjs";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
+import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
+import { scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
 
 export {
   BATCH_MAX_MS,
@@ -57,7 +56,7 @@ export {
   takeBatchPacked,
 };
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 export const SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 const RECEIPT_SCHEMA = "scrapkeep-fast-receipt/1";
@@ -215,21 +214,13 @@ export function isTopLevelTest(rel) {
   return /^tests\/[^/]+\.gd$/.test(rel);
 }
 
-function walk(directory, base, out) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name.startsWith(".")) continue;
-    const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) walk(full, base, out);
-    else if (TEXT_EXTENSIONS.has(path.extname(entry.name)))
-      out.push(path.relative(base, full).split(path.sep).join("/"));
-  }
-  return out;
-}
-
 export function buildIndex(sketchDir) {
   const files = new Map();
-  for (const rel of walk(sketchDir, sketchDir, []))
-    files.set(rel, readFileSync(path.join(sketchDir, rel), "utf8"));
+  for (const { rel, full } of walkFiles(sketchDir, {
+    extensions: TEXT_EXTENSIONS,
+    skipHidden: true,
+  }))
+    files.set(rel, readFileSync(full, "utf8"));
   return indexFromFiles(files);
 }
 
@@ -258,18 +249,8 @@ function stemTests(index, rel) {
 }
 
 function expand(index, globs) {
-  return index.tests.filter((test) =>
-    globs.some((glob) =>
-      new RegExp(
-        "^" +
-          glob
-            .split("*")
-            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-            .join(".*") +
-          "$",
-      ).test(test),
-    ),
-  );
+  const compiled = globs.map((glob) => globToRegExp(glob));
+  return index.tests.filter((test) => compiled.some((rx) => rx.test(test)));
 }
 
 export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
@@ -544,10 +525,7 @@ export function placeholderIncrease(baseRows, headRows) {
 }
 
 function git(args, cwd = root) {
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
-  if (result.status !== 0 || result.error)
-    throw new Error(`git ${args.join(" ")}: ${(result.stderr || "").trim()}`);
-  return result.stdout.trim();
+  return gitExec(args, { cwd });
 }
 
 function readTimings() {
@@ -961,10 +939,9 @@ async function main() {
   if (namedMode) receipt.named_tests = options.tests;
   const finish = (code) => {
     receipt.wall_ms = Date.now() - started;
-    if (baseTree) spawnSync("git", ["-C", root, "worktree", "remove", "--force", baseTree]);
-    mkdirSync(receiptDirectory, { recursive: true });
+    if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
     const file = path.join(receiptDirectory, `${receiptName}.json`);
-    writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
+    writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
     log(
       `sketch:fast ${receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
@@ -986,9 +963,7 @@ async function main() {
         baseTop,
       ),
       ...bridgeFindings(
-        spawnSync("git", ["-C", root, "show", "HEAD:sketches/core-loop/project.godot"], {
-          encoding: "utf8",
-        }).stdout ?? "",
+        gitOptional(["show", "HEAD:sketches/core-loop/project.godot"], { trim: false }) ?? "",
       ),
     ];
     if (
@@ -1002,10 +977,7 @@ async function main() {
     )
       finish();
     const show = (ref, file) => {
-      const r = spawnSync("git", ["-C", root, "show", `${ref}:${file}`], {
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-      });
+      const r = gitRun(["show", `${ref}:${file}`]);
       return r.status === 0 ? r.stdout : null;
     };
     receipt.checks_removed = checksRemoved(
@@ -1471,13 +1443,7 @@ async function main() {
       baseCache[test] = settleBaseEntry(disk[test] ?? baseCache[test], run);
       const merged = { ...disk, ...baseCache };
       try {
-        mkdirSync(path.dirname(baseCacheFile), { recursive: true });
-        const temp = `${baseCacheFile}.${process.pid}.tmp`;
-        writeFileSync(
-          temp,
-          JSON.stringify({ binary: binaryId, tree: baseTreeId, tests: merged }, null, 2) + "\n",
-        );
-        renameSync(temp, baseCacheFile);
+        writeJsonAtomic(baseCacheFile, { binary: binaryId, tree: baseTreeId, tests: merged });
       } catch (error) {
         log(`  base verdict cache not written (${error.message}); the verdict still stands`);
       }
@@ -1680,7 +1646,7 @@ async function main() {
   finish();
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   if (process.argv[2] === "--fold-timings") {
     const files = process.argv.slice(3);
     if (files.length === 0)
@@ -1693,11 +1659,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       receipts.length === 1
         ? `${receipts[0].label ?? receipts[0].title ?? files[0]} ${receipts[0].head ?? ""}`.trim()
         : `${receipts.length} receipts on ${[...new Set(receipts.map((receipt) => String(receipt.head ?? "").slice(0, 8)))].join(", ")} (passing tests only; older rows kept)`;
-    writeFileSync(
-      TIMINGS_FILE,
-      JSON.stringify({ source, tests: Object.fromEntries(Object.entries(tests).sort()) }, null, 2) +
-        "\n",
-    );
+    writeJsonAtomic(TIMINGS_FILE, {
+      source,
+      tests: Object.fromEntries(Object.entries(tests).sort()),
+    });
     console.log(
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );

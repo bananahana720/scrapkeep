@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
+import { REPO_ROOT, isMain } from "../lib/cli.mjs";
+import { globToRegExp } from "../lib/fs-walk.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = REPO_ROOT;
 
 function expandToken(token, baseDir = root) {
   if (!token.includes("*")) return [token];
   const dir = path.dirname(token);
-  const pattern = path.basename(token);
-  const regex = new RegExp(
-    "^" + pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$",
-  );
+  const regex = globToRegExp(path.basename(token));
   return readdirSync(path.join(baseDir, dir))
     .filter((name) => regex.test(name))
     .sort()
@@ -130,16 +128,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try {
     const opts = parseArgs(process.argv.slice(2));
     if (opts.shard && opts.shuffle && opts.seed === null) {

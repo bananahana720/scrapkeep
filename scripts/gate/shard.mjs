@@ -1,16 +1,14 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   LEDGER_FILE,
@@ -19,6 +17,14 @@ import {
   parseLedger,
   uncoveredChecks,
 } from "../known-failing.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import {
+  configuredGodotBin,
+  requireGodotBinary,
+  scratchHomeEnv,
+  withGodotBin,
+} from "../lib/godot-runtime.mjs";
 import { WEEKLY_FILE, weeklyNames as readWeeklyNames } from "./weekly.mjs";
 
 export { WEEKLY_FILE, WEEKLY_HEADER, parseWeekly } from "./weekly.mjs";
@@ -42,12 +48,10 @@ import {
   isCleanImportPass,
   writeImportStamp,
 } from "../import-stamp.mjs";
-import { scratchHomeEnv } from "../godot-home.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = REPO_ROOT;
 const SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
-const CLOUD_GODOT = "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64";
 const IMPORT_TIMEOUT_MS = 900_000;
 const DEFAULT_CHUNK = 90;
 const DEFAULT_SOLO_RUNS = 2;
@@ -490,9 +494,7 @@ function parseArguments(argv) {
 }
 
 function git(...args) {
-  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  return result.stdout.trim();
+  return gitExec(args);
 }
 
 function boxLine() {
@@ -528,7 +530,7 @@ export function soloEnvironment(env, out, logDir) {
   const locks = path.join(out, "solo-locks");
   mkdirSync(locks, { recursive: true });
   return {
-    ...env,
+    ...withGodotBin(configuredGodotBin(env) ?? smokeGodotBinary, env),
     SMOKE_SLOTS: "1",
     SMOKE_LOG_DIR: path.join(out, logDir),
     SCRAPKEEP_LOCK_DIR: locks,
@@ -740,12 +742,11 @@ export async function retime({
 }
 
 export function godotBinary(env = process.env, exists = existsSync) {
-  const godot =
-    env.GODOT_BIN ||
-    (exists(CLOUD_GODOT) ? CLOUD_GODOT : exists(smokeGodotBinary) ? smokeGodotBinary : null);
-  if (!godot || !exists(godot))
-    throw new Error("Godot not found; run `bash tools/cloud/setup.sh` or set GODOT_BIN");
-  return godot;
+  return requireGodotBinary({
+    env,
+    exists,
+    errorMessage: "Godot not found; run `bash tools/cloud/setup.sh` or set GODOT_BIN",
+  });
 }
 
 async function runRetime(options) {
@@ -762,7 +763,7 @@ async function runRetime(options) {
   const refuse = checkoutGuard(head);
   refuse();
   const threads = os.availableParallelism();
-  const env = { ...process.env, GODOT_BIN: godot };
+  const env = withGodotBin(godot, process.env);
   const runSolo = async (test, run) => {
     const name = `retime-${test}-${run}`;
     const logDir = `logs-${test}-${run}`;
@@ -852,10 +853,13 @@ async function run(options) {
         `${options.out} was started with ${key} ${state[key]} and this run has ${now}; resume with the same value or use a new folder`,
       );
   }
-  const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n");
+  const save = () => writeJsonAtomic(stateFile, state);
   save();
 
-  const env = { ...process.env, GODOT_BIN: godot, SMOKE_SLOTS: process.env.SMOKE_SLOTS ?? "3" };
+  const env = {
+    ...withGodotBin(godot, process.env),
+    SMOKE_SLOTS: process.env.SMOKE_SLOTS ?? "3",
+  };
   const step = stepper(state, save, refuse, loadNow);
   const threads = os.availableParallelism();
   state.threads ??= threads;
@@ -1068,7 +1072,7 @@ async function run(options) {
     startedAt: state.started_at,
     finishedAt: new Date().toISOString(),
   };
-  writeFileSync(path.join(options.out, "shard.json"), JSON.stringify(summary, null, 2) + "\n");
+  writeJsonAtomic(path.join(options.out, "shard.json"), summary);
   writeFileSync(path.join(options.out, "receipt.md"), renderReceipt(summary));
   console.log(
     `${summary.title}: ${verdict.line}. Receipt: ${path.join(options.out, "receipt.md")}`,
@@ -1088,7 +1092,7 @@ async function main() {
   return run(options);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main();
   } catch (error) {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { isMain, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { runAlone } from "./solo-run.mjs";
 
@@ -202,11 +202,7 @@ function main(argv) {
     console.error(String(e.message ?? e));
     return 2;
   }
-  const text = JSON.stringify(receipt, null, 2) + "\n";
-  if (args.out) writeFileSync(args.out, text);
-  else process.stdout.write(text);
-  return receipt.pass ? 0 : 1;
+  return writeReceiptOutput(receipt, args.out);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

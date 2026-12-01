@@ -1,18 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain, parseKeyValueFlags, writeJsonAtomic } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import { xdgDataHome } from "../lib/godot-runtime.mjs";
 
 const SKILL = ".agents/skills/scrapkeep-verify-formal";
 const SRC = "sketches/core-loop/src";
@@ -468,13 +461,11 @@ export function buildReceipt({ head, real, plants, drift, gaps = [] }) {
 }
 
 function git(root, args) {
-  const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.trim()}`);
-  return r.stdout.trim();
+  return gitExec(args, { cwd: root });
 }
 
 function findJar(arg) {
-  const data = process.env.XDG_DATA_HOME || join(homedir(), ".local/share");
+  const data = xdgDataHome(process.env, homedir());
   return (
     [arg, process.env.TLA2TOOLS, join(data, "astack/tlc", `tla2tools-${TLC_PIN}.jar`)].find(
       (p) => p && existsSync(p),
@@ -542,8 +533,13 @@ export function produce(id, { root, head, java, jar, workers, minutes, log = () 
 }
 
 function main(argv) {
-  const args = {};
-  for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, "")] = argv[i + 1];
+  let args;
+  try {
+    args = parseKeyValueFlags(argv);
+  } catch (error) {
+    console.error(`model-receipts: ${error.message}`);
+    return 2;
+  }
   if (!args.out || (args.row && !ROWS[args.row])) {
     console.error(
       `usage: model-receipts.mjs --out <dir> [--row ${Object.keys(ROWS).join("|")}] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
@@ -586,12 +582,11 @@ function main(argv) {
       log: (m) => console.error(m),
     });
     const file = resolve(args.out, `${id}.json`);
-    writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
+    writeJsonAtomic(file, receipt);
     console.log(`${id}: ${receipt.pass ? "PASS" : "FAIL"} ${receipt.measured} -> ${file}`);
     ok &&= receipt.pass;
   }
   return ok ? 0 : 1;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

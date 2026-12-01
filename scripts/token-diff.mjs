@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
-import { spawnSync } from "node:child_process";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { gitExec, gitOptional, gitRun } from "./lib/git.mjs";
 
-const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const defaultRoot = REPO_ROOT;
 
 export const SUPPORTED_EXTENSIONS = new Set([".gd", ".gdshader", ".js", ".mjs", ".ts"]);
 
@@ -556,67 +556,45 @@ function splitNull(stdout) {
 }
 
 function resolveDefaultBase(root) {
-  const originMain = spawnSync(
-    "git",
-    ["-C", root, "rev-parse", "--verify", "--quiet", "origin/main"],
-    {
-      encoding: "utf8",
-    },
-  );
-  if (originMain.status === 0) return "origin/main";
-  const head = spawnSync("git", ["-C", root, "rev-parse", "--verify", "--quiet", "HEAD"], {
-    encoding: "utf8",
-  });
-  if (head.status === 0) return "HEAD";
+  if (gitOptional(["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: root }) !== null) {
+    return "origin/main";
+  }
+  if (gitOptional(["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root }) !== null) {
+    return "HEAD";
+  }
   throw new Error("cannot resolve default base (neither origin/main nor HEAD exists)");
 }
 
 function gitShowOptional(root, spec) {
-  const ran = spawnSync("git", ["-C", root, "show", spec], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const ran = gitRun(["show", spec], { cwd: root });
   if (ran.error) throw ran.error;
   return ran.status === 0 ? ran.stdout : null;
 }
 
 export function runTokenDiff({ root = defaultRoot, base = null, staged = false } = {}) {
   const targetBase = base ?? resolveDefaultBase(root);
-  const verify = spawnSync(
-    "git",
-    ["-C", root, "rev-parse", "--verify", "--quiet", `${targetBase}^{commit}`],
-    {
-      encoding: "utf8",
-    },
-  );
-  if (verify.error || verify.status !== 0) {
+  if (
+    gitOptional(["rev-parse", "--verify", "--quiet", `${targetBase}^{commit}`], { cwd: root }) ===
+    null
+  ) {
     throw new Error(`invalid base revision: ${targetBase}`);
   }
 
   const changedSet = new Set();
   const diffArgs = staged
-    ? ["-C", root, "diff", "--cached", "--name-only", "-z", targetBase]
-    : ["-C", root, "diff", "--name-only", "-z", targetBase];
-  const diffRun = spawnSync("git", diffArgs, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  if (diffRun.error || diffRun.status !== 0) {
-    throw new Error(`git diff failed: ${diffRun.error?.message || diffRun.stderr.trim()}`);
-  }
-  for (const file of splitNull(diffRun.stdout)) {
+    ? ["diff", "--cached", "--name-only", "-z", targetBase]
+    : ["diff", "--name-only", "-z", targetBase];
+  const diffStdout = gitExec(diffArgs, { cwd: root, trim: false });
+  for (const file of splitNull(diffStdout)) {
     if (SUPPORTED_EXTENSIONS.has(path.extname(file).toLowerCase())) changedSet.add(file);
   }
 
   if (!staged) {
-    const untracked = spawnSync(
-      "git",
-      ["-C", root, "ls-files", "--others", "--exclude-standard", "-z"],
-      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    );
-    if (untracked.error || untracked.status !== 0) {
-      throw new Error(
-        `git ls-files failed: ${untracked.error?.message || untracked.stderr.trim()}`,
-      );
-    }
-    for (const file of splitNull(untracked.stdout)) {
+    const untrackedStdout = gitExec(["ls-files", "--others", "--exclude-standard", "-z"], {
+      cwd: root,
+      trim: false,
+    });
+    for (const file of splitNull(untrackedStdout)) {
       if (SUPPORTED_EXTENSIONS.has(path.extname(file).toLowerCase())) changedSet.add(file);
     }
   }
@@ -678,16 +656,7 @@ function formatToken(tok) {
   return tok ? `${tok.kind}(${JSON.stringify(tok.value)})` : "<EOF>";
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try {
     const opts = parseTokenDiffArgs(process.argv.slice(2));
     const result = runTokenDiff(opts);

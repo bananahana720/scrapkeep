@@ -1,19 +1,12 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import { configuredGodotBin } from "../lib/godot-runtime.mjs";
 import { dedupeBy, hashString, maxJobs, parseNdjson, shardJobs } from "./lib.mjs";
 import {
   ARMS,
-  GATE_ARMS,
   RUNS_PER_SEED,
   SEEDS,
   STAGES,
@@ -28,8 +21,8 @@ import {
 } from "./gates-lib.mjs";
 import { pool, runProcess, stateEnv } from "./proc.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const godot = process.env.GODOT_BIN;
+const root = REPO_ROOT;
+const godot = configuredGodotBin();
 const outRoot = path.join(root, "artifacts/local/challenge");
 const KIND_TIMEOUT_MS = 40 * 60_000;
 const DRIVER = path.join(root, "sketches/core-loop/tools/bot_driver.gd");
@@ -139,9 +132,7 @@ async function runGates() {
   const label = opts.label ?? "gates-" + stamp;
   const outDir = path.join(outRoot, label);
   const runsFile = path.join(outDir, "runs.ndjson");
-  const commit = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
-    encoding: "utf8",
-  }).stdout.trim();
+  const commit = gitExec(["rev-parse", "HEAD"]);
   const plan = hashString(
     JSON.stringify([arms, opts.stages, opts.seeds, opts.runs, opts.tune, opts.stageLimit]),
   );

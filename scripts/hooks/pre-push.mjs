@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
+import { REPO_ROOT, isMain } from "../lib/cli.mjs";
+import { gitLines } from "../lib/git.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 9;
 export const HIGH_LOAD_RATIO = 0.5;
@@ -55,20 +56,7 @@ export function changedFilesForRange(
         "--not",
         "--remotes",
       ];
-  const ran = spawn("git", args, { cwd, encoding: "utf8" });
-  if (ran.error || ran.status !== 0) {
-    throw new Error(
-      `git ${args[0]} failed: ${ran.error?.message || (ran.stderr || ran.stdout || "").trim()}`,
-    );
-  }
-  return [
-    ...new Set(
-      ran.stdout
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean),
-    ),
-  ];
+  return [...new Set(gitLines(args, { cwd, spawn }))];
 }
 
 export function planHookChecks(changedFiles, exists = (f) => existsSync(path.join(root, f))) {
@@ -245,16 +233,7 @@ export function parseHookArgs(argv) {
   return opts;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   const started = performance.now();
   const loadStart = os.loadavg()[0];
   const cpus = os.cpus().length;
@@ -262,17 +241,7 @@ if (isMain()) {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
     if (opts.base) {
-      const ran = spawnSync("git", ["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`], {
-        cwd: root,
-        encoding: "utf8",
-      });
-      if (ran.error || ran.status !== 0) {
-        throw new Error(`git diff failed: ${ran.error?.message || (ran.stderr || "").trim()}`);
-      }
-      files = ran.stdout
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
+      files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
       const ranges = parsePushStdin(stdin);

@@ -1,18 +1,10 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import os from "node:os";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { userDataEnv } from "./godot-home.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { configuredGodotBin, godotStateEnv, withGodotBin } from "./lib/godot-runtime.mjs";
 import * as smoke from "./sketch-smoke.mjs";
 import {
   BANDS,
@@ -34,7 +26,7 @@ const TOOL_TIMEOUT_MS = 15 * 60_000;
 export const EXPORT_TIMEOUT_MS = 20 * 60_000;
 const FINISH_RESERVE_MS = 45_000;
 const WIDTH = BANDS.parallel;
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 const GPU_LOCK = "/tmp/scrapkeep-gpu.lock";
 export const EXPORT_SCRIPT = path.join(root, "scripts", "sketch-export.mjs");
@@ -283,34 +275,12 @@ export function runProcess(step, timeoutMs, platform = process.platform) {
   return new Promise((resolve) => {
     const launch = commandFor(step);
     const state = path.join(step.state_dir, "state");
-    const dataDir = path.join(state, "data");
-    for (const kind of ["data", "config", "cache"]) {
-      mkdirSync(path.join(state, kind), { recursive: true });
-    }
-    const env = { ...process.env };
-    if (step.kind === "export") {
-      const realData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
-      const godotData = path.join(dataDir, "godot");
-      mkdirSync(godotData, { recursive: true });
-      const templates = path.join(godotData, "export_templates");
-      if (!existsSync(templates))
-        symlinkSync(path.join(realData, "godot/export_templates"), templates);
-      if (platform === "darwin") {
-        const macRealTemplates = path.join(
-          os.homedir(),
-          "Library/Application Support/Godot/export_templates",
-        );
-        if (existsSync(macRealTemplates)) {
-          const macGodotDir = path.join(dataDir, "Library/Application Support/Godot");
-          mkdirSync(macGodotDir, { recursive: true });
-          const macTemplates = path.join(macGodotDir, "export_templates");
-          if (!existsSync(macTemplates)) symlinkSync(macRealTemplates, macTemplates);
-        }
-      }
-    }
-    Object.assign(env, userDataEnv(dataDir, platform), {
-      XDG_CONFIG_HOME: path.join(state, "config"),
-      XDG_CACHE_HOME: path.join(state, "cache"),
+    const baseEnv = withGodotBin(configuredGodotBin(process.env) ?? smoke.binary, process.env);
+    const env = godotStateEnv(state, {
+      baseEnv,
+      platform,
+      linkTemplates: step.kind === "export",
+      forceLinuxSymlink: step.kind === "export",
     });
     const child = spawn(launch.command, launch.args, {
       cwd: root,
@@ -559,17 +529,10 @@ export async function runNightly(
 }
 
 function gitState() {
-  const git = (args) => {
-    const r = spawnSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      timeout: 10_000,
-    });
-    return r.status === 0 ? r.stdout.trim() : null;
-  };
-  const status = git(["status", "--porcelain"]);
+  const status = gitOptional(["status", "--porcelain"], { timeout: 10_000 });
   return {
-    head: git(["rev-parse", "HEAD"]),
-    tree: git(["rev-parse", "HEAD^{tree}"]),
+    head: gitOptional(["rev-parse", "HEAD"], { timeout: 10_000 }),
+    tree: gitOptional(["rev-parse", "HEAD^{tree}"], { timeout: 10_000 }),
     clean: status === null ? null : status === "",
     dirty_paths: status === null ? null : status.split("\n").filter(Boolean),
   };
@@ -600,10 +563,12 @@ async function acquireMachine(deadline) {
 }
 
 export function writeReceipt(receipt) {
-  const dir = path.join(root, "artifacts/local/receipts");
-  mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, smoke.receiptFileName("nightly", receipt.tree, receipt.started_at));
-  writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
+  const file = path.join(
+    root,
+    "artifacts/local/receipts",
+    smoke.receiptFileName("nightly", receipt.tree, receipt.started_at),
+  );
+  writeJsonAtomic(file, receipt);
   return file;
 }
 
@@ -667,7 +632,7 @@ async function main() {
   process.exitCode = outcome.exit;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
+if (isMain(import.meta.url))
   main().catch((error) => {
     console.error(`sketch:nightly: ${error.message}`);
     process.exitCode = 2;

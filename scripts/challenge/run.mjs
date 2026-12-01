@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
-  readdirSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import { configuredGodotBin } from "../lib/godot-runtime.mjs";
 import {
   COLUMNS,
   MAX_RUN_TIER,
@@ -46,10 +46,10 @@ import {
   wallStats,
 } from "./lib.mjs";
 import { checkImportStamp, REIMPORT_HINT } from "../import-stamp.mjs";
-import { userDataEnv } from "../godot-home.mjs";
+import { pool, runProcess as runGodotProc, stateEnv } from "./proc.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const godot = process.env.GODOT_BIN;
+const root = REPO_ROOT;
+const godot = configuredGodotBin();
 const outRoot = path.join(root, "artifacts/local/challenge");
 const KIND_TIMEOUT_MS = 40 * 60_000;
 
@@ -184,54 +184,7 @@ function needGodot() {
     console.warn(`challenge: running on a stale import (--stale-import-ok): ${stamp.reason}`);
 }
 
-function runProcess(args, { env, timeout, logFile }) {
-  return new Promise((resolve) => {
-    const t0 = Date.now();
-    const child = spawn(godot, args, { cwd: root, env: { ...process.env, ...env } });
-    let text = "";
-    let timedOut = false;
-    child.stdout.on("data", (d) => (text += d));
-    child.stderr.on("data", (d) => (text += d));
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, timeout);
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
-      if (logFile) writeFileSync(logFile, text);
-      resolve({
-        exit: code ?? (signal ? 128 : 1),
-        signal,
-        timedOut,
-        text,
-        wallS: (Date.now() - t0) / 1000,
-      });
-    });
-  });
-}
-
-async function pool(tasks, slots) {
-  const results = new Array(tasks.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(slots, tasks.length) }, async () => {
-      while (next < tasks.length) {
-        const i = next++;
-        results[i] = await tasks[i]();
-      }
-    }),
-  );
-  return results;
-}
-
-function stateEnv(dir) {
-  for (const d of ["data", "config", "cache"]) mkdirSync(path.join(dir, d), { recursive: true });
-  return {
-    ...userDataEnv(path.join(dir, "data")),
-    XDG_CONFIG_HOME: path.join(dir, "config"),
-    XDG_CACHE_HOME: path.join(dir, "cache"),
-  };
-}
+const runProcess = (args, opts) => runGodotProc(godot, root, args, opts);
 
 async function buildLibrary() {
   const label = opts.label ?? "lib-" + stamp;
@@ -406,9 +359,7 @@ async function runTable() {
   const label = opts.label ?? "run-" + stamp;
   const outDir = path.join(outRoot, label);
   const runsFile = path.join(outDir, "runs.ndjson");
-  const commit = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
-    encoding: "utf8",
-  }).stdout.trim();
+  const commit = gitExec(["rev-parse", "HEAD"]);
   const libraryLabel = opts.library ? path.basename(opts.library) : null;
   const libraryDigest = opts.library
     ? hashString(read(path.join(opts.library, "index.json")))

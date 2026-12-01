@@ -1,20 +1,13 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { REPO_ROOT, formatJson, isMain, writeReceiptOutput } from "../lib/cli.mjs";
 import { cleanHead } from "./sound-recipes-receipt.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = REPO_ROOT;
 const COMMIT = /^[0-9a-f]{7,40}$/;
 export const MAPS = ["park_dam", "park_flume"];
 export const TESTS = {
@@ -350,11 +343,7 @@ function main(argv) {
     }
     const r = buildReceipt(logs, "0000000", { snagReceipt });
     process.stdout.write(
-      JSON.stringify(
-        { ...r, pass: false, measured: `logs only, not a receipt: ${r.measured}` },
-        null,
-        2,
-      ) + "\n",
+      formatJson({ ...r, pass: false, measured: `logs only, not a receipt: ${r.measured}` }),
     );
     return 1;
   }
@@ -365,11 +354,7 @@ function main(argv) {
     console.error(String(e?.message ?? e));
     return 2;
   }
-  const text = JSON.stringify(receipt, null, 2) + "\n";
-  if (args.out) writeFileSync(args.out, text);
-  else process.stdout.write(text);
-  return receipt.pass ? 0 : 1;
+  return writeReceiptOutput(receipt, args.out);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

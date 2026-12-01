@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { xdgDataHome } from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 const DASH = "-";
 
@@ -22,7 +23,7 @@ function projectSetting(key, fallback) {
 }
 
 export function defaultLog(env = process.env, home = homedir()) {
-  const data = env.XDG_DATA_HOME || path.join(home, ".local", "share");
+  const data = xdgDataHome(env, home);
   if (projectSetting("config/use_custom_user_dir", "false") === "true") {
     return path.join(
       data,
@@ -158,6 +159,6 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2));
 }

@@ -1,14 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { sha256File as sha256 } from "./lib/fs-walk.mjs";
+import { gitExec } from "./lib/git.mjs";
 
 const HASHES = "STEMS.sha256";
 const MUSIC = path.join("sketches", "core-loop", "assets", "music_ace");
-
-const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 export function parseHashes(text) {
   const out = new Map();
@@ -66,9 +64,7 @@ export function sync(to, sources) {
 }
 
 export function defaultSources(repo, home = os.homedir()) {
-  const common = execFileSync("git", ["-C", repo, "rev-parse", "--git-common-dir"], {
-    encoding: "utf8",
-  }).trim();
+  const common = gitExec(["rev-parse", "--git-common-dir"], { cwd: repo });
   const main = path.resolve(repo, common, "..");
   const scratch = path.join(home, "scratch");
   return [
@@ -83,7 +79,7 @@ export function defaultSources(repo, home = os.homedir()) {
 }
 
 function main(argv) {
-  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repo = REPO_ROOT;
   const take = (name) => argv.flatMap((a, i) => (a === name ? [argv[i + 1]] : []));
   const to = take("--to")[0] ?? path.join(repo, MUSIC);
   const from = take("--from");
@@ -99,5 +95,4 @@ function main(argv) {
   return r.mismatched.length || r.missing.length ? 1 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

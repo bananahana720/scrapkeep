@@ -3,9 +3,10 @@ import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { configuredGodotBin, isolatedHomeAndDataEnv } from "./lib/godot-runtime.mjs";
 import {
   bootFailures,
   defaultStemsFrom,
@@ -15,7 +16,7 @@ import {
   trackedManifests,
 } from "./sketch-export.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const project = path.join(root, "sketches/core-loop");
 const stemRoot = path.join(project, "assets/music_ace");
 export const MAC_PRESET = "macOS";
@@ -203,7 +204,7 @@ async function main() {
   }
   if (process.platform !== "darwin")
     fail("the Mac export runs on macOS; on Linux use npm run sketch:export");
-  const binary = process.env.GODOT_BIN;
+  const binary = configuredGodotBin();
   if (!binary || !existsSync(binary))
     fail("set GODOT_BIN to the Godot 4.7.2 editor binary: " + binary);
   const realTemplates = path.join(templatesDir(os.homedir()), TEMPLATE_VERSION);
@@ -233,7 +234,7 @@ async function main() {
   const home = path.join(outDir, "home");
   await mkdir(templatesDir(home), { recursive: true });
   await symlink(realTemplates, path.join(templatesDir(home), TEMPLATE_VERSION));
-  const env = { ...process.env, HOME: home, XDG_DATA_HOME: home };
+  const env = isolatedHomeAndDataEnv(home, process.env);
 
   const projectPath = path.join(project, "project.godot");
   const projectText = await readFile(projectPath, "utf8");
@@ -296,7 +297,7 @@ async function main() {
   ];
   const boot = run(exe, bootArgs, {
     cwd: outDir,
-    env: { ...process.env, HOME: bootHome, XDG_DATA_HOME: bootHome },
+    env: isolatedHomeAndDataEnv(bootHome, process.env),
   });
   const bootText = boot.stdout + boot.stderr;
   await writeFile(path.join(outDir, "boot.log"), bootText);
@@ -320,5 +321,4 @@ async function main() {
   console.log("BUILD.txt: " + path.join(outDir, "BUILD.txt"));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  await main();
+if (isMain(import.meta.url)) await main();

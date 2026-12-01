@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
-  realpathSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -16,22 +15,15 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
-import { scratchHomeEnv, userDataEnv } from "./godot-home.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
-const recordedBinary = "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64";
-function defaultGodotBinary() {
-  if (process.env.GODOT_BIN) return process.env.GODOT_BIN;
-  const candidates =
-    process.platform === "darwin"
-      ? [path.join(os.homedir(), "Applications/Godot_4.7.2.app/Contents/MacOS/Godot")]
-      : ["/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64", recordedBinary];
-  return candidates.find((candidate) => existsSync(candidate)) ?? recordedBinary;
-}
-export const binary = defaultGodotBinary();
+export const binary = resolveGodotBinary();
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
 // On macOS the headless engine reports the dummy renderer's unreleased handles and the resources
 const TEARDOWN_NOISE =
@@ -285,12 +277,7 @@ export function countChecks(output) {
 }
 
 export function globToRegExp(glob) {
-  const body = glob
-    .replace(/\.gd$/, "")
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${body}$`);
+  return compileGlob(glob, { stripSuffix: ".gd" });
 }
 
 export function matchesGlob(glob, name) {
@@ -629,17 +616,11 @@ export async function waitForMachine(options = {}) {
   return lease.waitMs;
 }
 
-function git(args) {
-  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0 || result.error) return null;
-  return result.stdout.trim();
-}
-
 function gitState() {
-  const status = git(["status", "--porcelain"]);
+  const status = gitOptional(["status", "--porcelain"]);
   return {
-    head: git(["rev-parse", "HEAD"]),
-    tree: git(["rev-parse", "HEAD^{tree}"]),
+    head: gitOptional(["rev-parse", "HEAD"]),
+    tree: gitOptional(["rev-parse", "HEAD^{tree}"]),
     clean: status === null ? null : status === "",
     dirty_paths: status === null ? null : status.split("\n").filter(Boolean).slice(0, 20),
   };
@@ -663,15 +644,10 @@ export function receiptFileName(label, tree, startedAt) {
 }
 
 export function parseQuarantine(text) {
-  return (text || "")
-    .split("\n")
-    .map((line) => line.replace(/\r$/, ""))
-    .filter((line) => line.trim() !== "")
-    .slice(1)
-    .map((line) => {
-      const [test, owner, reason, added, deadline] = line.split("\t");
-      return { test, owner, reason, added, deadline };
-    });
+  return parseTsv(text, { trimCells: false }).rows.map(({ cells }) => {
+    const [test, owner, reason, added, deadline] = cells;
+    return { test, owner, reason, added, deadline };
+  });
 }
 
 export function quarantinedNames(text) {
@@ -1139,13 +1115,14 @@ async function pool(
 }
 
 export function writeReceipt(receipt) {
-  const directory = path.join(root, "artifacts", "local", "receipts");
-  mkdirSync(directory, { recursive: true });
   const file = path.join(
-    directory,
+    root,
+    "artifacts",
+    "local",
+    "receipts",
     receiptFileName(receipt.label, receipt.tree, receipt.started_at),
   );
-  writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
+  writeJsonAtomic(file, receipt);
   return file;
 }
 
@@ -1366,4 +1343,4 @@ async function main() {
   process.exit(receiptFailure ?? (ok ? 0 : 1));
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

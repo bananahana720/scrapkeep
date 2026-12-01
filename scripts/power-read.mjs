@@ -1,18 +1,12 @@
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain } from "./lib/cli.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
-const recordedBinary = "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64";
 
 export const PILOTS = [
   { id: "pylon_engineer", name: "Sable" },
@@ -276,13 +270,15 @@ ${cards}
 }
 
 function gitVersion() {
-  const r = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : "unknown";
+  return gitOptional(["rev-parse", "--short", "HEAD"]) ?? "unknown";
 }
 
-function runOne(spec) {
+function runOne(spec, stateDir) {
   return new Promise((resolve) => {
-    const child = spawn(spec.cmd, spec.argv, { cwd: root });
+    const child = spawn(spec.cmd, spec.argv, {
+      cwd: root,
+      env: godotStateEnv(stateDir, { baseEnv: process.env }),
+    });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
@@ -330,7 +326,7 @@ export async function main(argv = process.argv.slice(2)) {
   let rows;
   if (args.rows) rows = readRows(args.rows);
   else {
-    const binary = process.env.GODOT_BIN || recordedBinary;
+    const binary = resolveGodotBinary();
     if (!existsSync(binary))
       throw new PowerReadError(`Godot binary not found at ${binary}; set GODOT_BIN`);
     let render = args.render;
@@ -342,7 +338,10 @@ export async function main(argv = process.argv.slice(2)) {
     }
     const tasks = args.pilots.flatMap((pilot) =>
       DEPTHS.map((depth) => async () => {
-        const row = await runOne(command({ binary, pilot, depth, out, render }));
+        const row = await runOne(
+          command({ binary, pilot, depth, out, render }),
+          path.join(out, "state", `${pilot}-d${depth}`),
+        );
         console.log(
           `power-read: ${pilot} depth ${depth} ${row.error ? `FAILED ${row.error}` : "ok"}`,
         );
@@ -383,7 +382,7 @@ export async function main(argv = process.argv.slice(2)) {
   return failed ? 2 : args.gate && missed ? 1 : 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {

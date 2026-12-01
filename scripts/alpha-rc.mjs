@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -13,9 +13,11 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { gitRun } from "./lib/git.mjs";
+import { freshXdgProfileEnv, withoutGodotBin } from "./lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const node = process.execPath;
 export const MENU_READY = "SCRAPKEEP_MENU_READY";
 export const TITLE_INTERACTIVE = "SCRAPKEEP_TITLE_INTERACTIVE";
@@ -294,17 +296,7 @@ export function judgeRedteam(findings, head, previous) {
 
 export function freshProfile() {
   const home = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-rc-home-"));
-  const env = { HOME: home };
-  for (const [key, dir] of [
-    ["XDG_CONFIG_HOME", ".config"],
-    ["XDG_DATA_HOME", ".local/share"],
-    ["XDG_CACHE_HOME", ".cache"],
-    ["XDG_STATE_HOME", ".local/state"],
-  ]) {
-    env[key] = path.join(home, dir);
-    mkdirSync(env[key], { recursive: true });
-  }
-  return { home, env };
+  return { home, env: freshXdgProfileEnv(home) };
 }
 
 // shim that exits 127, first on PATH. Dropping whole PATH entries instead removed /usr/bin on
@@ -327,8 +319,7 @@ export function launchEnv(env, profileEnv) {
     );
     chmodSync(file, 0o755);
   }
-  const { GODOT_BIN: _godot, ...rest } = env;
-  return { ...rest, PATH: [shims, ...pathDirs].join(":"), ...profileEnv };
+  return { ...withoutGodotBin(env), PATH: [shims, ...pathDirs].join(":"), ...profileEnv };
 }
 
 function stopGroup(child) {
@@ -596,27 +587,20 @@ export async function runAlphaRc(
   const page = renderPage({ head: git.head, startedAt, cloud: args.cloud, results, outcome });
   if (outDir) {
     writeFileSync(path.join(outDir, "RC.md"), page);
-    writeFileSync(
-      path.join(outDir, "rc.json"),
-      JSON.stringify(
-        {
-          head: git.head,
-          clean: git.clean,
-          startedAt,
-          cloud: args.cloud,
-          verdict: outcome.verdict,
-          results,
-        },
-        null,
-        2,
-      ) + "\n",
-    );
+    writeJsonAtomic(path.join(outDir, "rc.json"), {
+      head: git.head,
+      clean: git.clean,
+      startedAt,
+      cloud: args.cloud,
+      verdict: outcome.verdict,
+      results,
+    });
   }
   return { results, outcome, page };
 }
 
 export function gitState(cwd = root) {
-  const git = (...a) => spawnSync("git", ["-C", cwd, ...a], { encoding: "utf8" });
+  const git = (...a) => gitRun(a, { cwd });
   const head = git("rev-parse", "HEAD");
   if (head.status !== 0) return { head: null, clean: false, dirty: [], commitTime: null };
   const status = git("status", "--porcelain");
@@ -636,7 +620,7 @@ export function gitState(cwd = root) {
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   let args;
   try {
     args = parseArgs(process.argv.slice(2));

@@ -2,7 +2,8 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { configuredGodotBin, godotStateEnv } from "../lib/godot-runtime.mjs";
 import {
   FILMS,
   FILM_OF,
@@ -14,7 +15,7 @@ import {
   readerPack,
 } from "./lib.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
 const opts = {
   persona: null,
@@ -60,7 +61,7 @@ function die(message) {
 }
 
 if (!opts.from) {
-  const godot = process.env.GODOT_BIN;
+  const godot = configuredGodotBin();
   if (!godot || !existsSync(godot))
     die("set GODOT_BIN to the Godot 4.7.2 editor (the cloud SessionStart hook does)");
   mkdirSync(filmDir, { recursive: true });
@@ -93,7 +94,11 @@ if (!opts.from) {
   console.log(
     `eye: filming ${FILMS[film].says} (${opts.plant ? "CONTROL, plant " + opts.plant : "no plant"}); a software renderer takes about 4 seconds for each game second`,
   );
-  const run = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const run = spawnSync(argv[0], argv.slice(1), {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    env: godotStateEnv(path.join(out, "state"), { baseEnv: process.env }),
+  });
   writeFileSync(path.join(out, "game.log"), (run.stdout || "") + (run.stderr || ""));
   const said = (run.stdout || "").split("\n").filter((l) => l.startsWith("self-play: "));
   console.log(said.slice(-4).join("\n"));

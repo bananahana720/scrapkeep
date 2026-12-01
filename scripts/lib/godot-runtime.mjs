@@ -1,0 +1,174 @@
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { scratchHomeEnv, userDataEnv } from "../godot-home.mjs";
+
+export { scratchHomeEnv, userDataEnv };
+
+export const RECORDED_LINUX_GODOT =
+  "/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64";
+export const CLOUD_LINUX_GODOT = "/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64";
+
+export function macAppGodot(home = os.homedir()) {
+  return path.join(home, "Applications/Godot_4.7.2.app/Contents/MacOS/Godot");
+}
+
+export function configuredGodotBin(env = process.env) {
+  return env?.GODOT_BIN || null;
+}
+
+export function resolveGodotBinary({
+  env = process.env,
+  platform = process.platform,
+  home = os.homedir(),
+  exists = existsSync,
+  fallback = RECORDED_LINUX_GODOT,
+} = {}) {
+  const explicit = configuredGodotBin(env);
+  if (explicit) return explicit;
+  const macCandidate = macAppGodot(home);
+  const candidates =
+    platform === "darwin"
+      ? [macCandidate, CLOUD_LINUX_GODOT, RECORDED_LINUX_GODOT]
+      : [CLOUD_LINUX_GODOT, RECORDED_LINUX_GODOT, macCandidate];
+  return candidates.find((candidate) => exists(candidate)) ?? fallback;
+}
+
+export function requireGodotBinary({
+  env = process.env,
+  exists = existsSync,
+  explicitOnly = false,
+  errorMessage = null,
+  ...rest
+} = {}) {
+  const binary = explicitOnly
+    ? configuredGodotBin(env)
+    : resolveGodotBinary({ env, exists, ...rest });
+  if (!binary || !exists(binary)) {
+    throw new Error(
+      errorMessage ??
+        (binary
+          ? `Godot binary not found at ${binary}; set GODOT_BIN`
+          : "set GODOT_BIN to the Godot 4.7.2 editor"),
+    );
+  }
+  return binary;
+}
+
+export function withGodotBin(godot, baseEnv = process.env) {
+  return { ...baseEnv, GODOT_BIN: godot };
+}
+
+export function withoutGodotBin(baseEnv = process.env) {
+  const { GODOT_BIN: _dropped, ...rest } = baseEnv;
+  return rest;
+}
+
+export function configuredXdgDataHome(env = process.env) {
+  return env?.XDG_DATA_HOME || null;
+}
+
+export function xdgDataHome(env = process.env, home = os.homedir()) {
+  return configuredXdgDataHome(env) || path.join(home, ".local/share");
+}
+
+export function withXdgDataHome(dataHome, baseEnv = {}) {
+  return { ...baseEnv, XDG_DATA_HOME: dataHome };
+}
+
+export function isolatedHomeAndDataEnv(homeDir, baseEnv = {}) {
+  return { ...baseEnv, HOME: homeDir, XDG_DATA_HOME: homeDir };
+}
+
+export function isolatedXdgStateEnv(baseEnv, stateDir) {
+  return {
+    ...baseEnv,
+    XDG_DATA_HOME: path.join(stateDir, "data"),
+    XDG_CONFIG_HOME: path.join(stateDir, "config"),
+    XDG_CACHE_HOME: path.join(stateDir, "cache"),
+  };
+}
+
+export function buildGodotStateEnv(
+  stateDir,
+  { baseEnv = {}, platform = process.platform, subdirs = ["data", "config", "cache"] } = {},
+) {
+  return {
+    ...baseEnv,
+    ...userDataEnv(path.join(stateDir, "data"), platform),
+    ...(subdirs.includes("config") ? { XDG_CONFIG_HOME: path.join(stateDir, "config") } : {}),
+    ...(subdirs.includes("cache") ? { XDG_CACHE_HOME: path.join(stateDir, "cache") } : {}),
+  };
+}
+
+export function ensureGodotStateDirs(env) {
+  for (const key of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) {
+    if (env?.[key]) mkdirSync(env[key], { recursive: true });
+  }
+}
+
+export function linkGodotExportTemplates(
+  dataDir,
+  {
+    env = process.env,
+    home = os.homedir(),
+    platform = process.platform,
+    exists = existsSync,
+    forceLinuxSymlink = false,
+  } = {},
+) {
+  const realData = xdgDataHome(env, home);
+  const realTemplates = path.join(realData, "godot/export_templates");
+  if (forceLinuxSymlink || exists(realTemplates)) {
+    const godotData = path.join(dataDir, "godot");
+    mkdirSync(godotData, { recursive: true });
+    const dst = path.join(godotData, "export_templates");
+    if (!exists(dst)) symlinkSync(realTemplates, dst);
+  }
+  if (platform === "darwin") {
+    const macRealTemplates = path.join(home, "Library/Application Support/Godot/export_templates");
+    if (exists(macRealTemplates)) {
+      const macGodotDir = path.join(dataDir, "Library/Application Support/Godot");
+      mkdirSync(macGodotDir, { recursive: true });
+      const macDst = path.join(macGodotDir, "export_templates");
+      if (!exists(macDst)) symlinkSync(macRealTemplates, macDst);
+    }
+  }
+}
+
+export function godotStateEnv(
+  stateDir,
+  {
+    baseEnv = {},
+    platform = process.platform,
+    env = process.env,
+    home = os.homedir(),
+    exists = existsSync,
+    linkTemplates = false,
+    forceLinuxSymlink = false,
+    subdirs = ["data", "config", "cache"],
+  } = {},
+) {
+  for (const sub of subdirs) {
+    mkdirSync(path.join(stateDir, sub), { recursive: true });
+  }
+  const dataDir = path.join(stateDir, "data");
+  if (linkTemplates) {
+    linkGodotExportTemplates(dataDir, { env, home, platform, exists, forceLinuxSymlink });
+  }
+  return buildGodotStateEnv(stateDir, { baseEnv, platform, subdirs });
+}
+
+export function freshXdgProfileEnv(homeDir) {
+  const env = { HOME: homeDir };
+  for (const [key, rel] of [
+    ["XDG_CONFIG_HOME", ".config"],
+    ["XDG_DATA_HOME", ".local/share"],
+    ["XDG_CACHE_HOME", ".cache"],
+    ["XDG_STATE_HOME", ".local/state"],
+  ]) {
+    env[key] = path.join(homeDir, rel);
+    mkdirSync(env[key], { recursive: true });
+  }
+  return env;
+}

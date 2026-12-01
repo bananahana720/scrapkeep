@@ -1,12 +1,13 @@
-import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { watchDrawnRun } from "./window-watch.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
+import { isMain } from "../lib/cli.mjs";
+import { sha256File } from "../lib/fs-walk.mjs";
+import { configuredGodotBin, isolatedXdgStateEnv } from "../lib/godot-runtime.mjs";
 import { acquireSlot } from "../sketch-smoke.mjs";
 import { root } from "./clean-head.mjs";
+import { watchDrawnRun } from "./window-watch.mjs";
 
 export const SKETCH = "sketches/core-loop";
 export const TIMEOUT_MS = 600_000;
@@ -37,12 +38,7 @@ export function scratchEnv(cwd) {
   }
   return {
     home,
-    env: {
-      HOME: home,
-      XDG_DATA_HOME: path.join(home, "data"),
-      XDG_CONFIG_HOME: path.join(home, "config"),
-      XDG_CACHE_HOME: path.join(home, "cache"),
-    },
+    env: isolatedXdgStateEnv({ HOME: home }, home),
   };
 }
 
@@ -150,7 +146,7 @@ async function runScript({
   extraEnv = {},
   cwd = root,
   env = process.env,
-  binary = env.GODOT_BIN,
+  binary = configuredGodotBin(env),
   timeoutMs = TIMEOUT_MS,
   platform = process.platform,
   acquire = acquireDrawnSlot,
@@ -234,16 +230,14 @@ function hasWatchedVersion(script, cwd) {
   if (!files) return false;
   return Object.entries(files).every(([file, hash]) => {
     const source = path.join(cwd, SKETCH, file);
-    return (
-      existsSync(source) && createHash("sha256").update(readFileSync(source)).digest("hex") === hash
-    );
+    return existsSync(source) && sha256File(source) === hash;
   });
 }
 
 function checkCaptureEngineArgs(argv) {
   for (let i = 0; i < argv.length; i += 2) {
     const [key, value] = argv.slice(i, i + 2);
-    if (key === "--resolution" && /^\d+x\d+$/.test(value)) continue;
+    if (key === "--resolution" && typeof value === "string" && /^\d+x\d+$/.test(value)) continue;
     if (key === "--audio-driver" && value === "Dummy") continue;
     throw new Error("display-run: refusing engine flag " + key);
   }
@@ -255,7 +249,7 @@ export async function measureFrame(
   {
     cwd = root,
     env = process.env,
-    binary = env.GODOT_BIN,
+    binary = configuredGodotBin(env),
     acquire = acquireSlot,
     start = launch,
   } = {},
@@ -291,7 +285,7 @@ async function macCapture(
     engineArgs = [],
     extraEnv = {},
     platform = process.platform,
-    binary = env.GODOT_BIN,
+    binary = configuredGodotBin(env),
     acquire,
     start = launch,
     observe = watchDrawnRun,
@@ -373,7 +367,7 @@ async function macCapture(
   });
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   try {
     const [mode, name, separator, ...args] = process.argv.slice(2);
     if (mode === "--measure") {

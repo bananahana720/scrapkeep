@@ -12,11 +12,11 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { userDataEnv } from "./godot-home.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { configuredGodotBin, userDataEnv, xdgDataHome } from "./lib/godot-runtime.mjs";
 import { holdQuietSync } from "./sketch-smoke.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
 const outRoot = path.join(root, "artifacts/local/frametime");
 const projectDir = path.join(root, "sketches/core-loop");
@@ -89,12 +89,12 @@ export function gameArgv(args) {
   return [...engine, "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
 }
 
-export function selfPlayXdg(outDir) {
+export function selfPlayXdg(outDir, platform = "linux") {
   const data = path.join(outDir, "xdg-data");
   const config = path.join(outDir, "xdg-config");
   mkdirSync(data, { recursive: true });
   mkdirSync(config, { recursive: true });
-  return { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config };
+  return { ...userDataEnv(data, platform), XDG_CONFIG_HOME: config };
 }
 
 export function parseSelfPlay(text, warmup = 0) {
@@ -369,11 +369,12 @@ function analyse(logFile, args, outDir, selfPlay = null, context = null) {
       );
     notes.push(`self-play: game exit ${selfPlay.exit}`);
   }
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(
-    path.join(outDir, "summary.json"),
-    JSON.stringify({ log: logFile, ...summary, ...extra, ...(context ?? {}) }, null, 2) + "\n",
-  );
+  writeJsonAtomic(path.join(outDir, "summary.json"), {
+    log: logFile,
+    ...summary,
+    ...extra,
+    ...(context ?? {}),
+  });
   console.log(report(summary, logFile, logLabel(text)));
   if (context)
     console.log(
@@ -409,7 +410,7 @@ export function main(
     console.error(missingMangohudMessage());
     return 2;
   }
-  const dataHome = env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
+  const dataHome = xdgDataHome(env);
   const target = resolveTarget({ exe: args.exe, dataHome });
   mkdirSync(outDir, { recursive: true });
   const config = mangohudConfig({ outDir, ...args });
@@ -419,7 +420,11 @@ export function main(
     `Logging starts ${args.warmup} s after launch and runs ${args.seconds} s. Play normally for about ${minutes} min, then quit.`,
   );
   const launch = {
-    env: { ...env, MANGOHUD_CONFIG: config, ...(args.selfPlay ? selfPlayXdg(outDir) : {}) },
+    env: {
+      ...env,
+      MANGOHUD_CONFIG: config,
+      ...(args.selfPlay ? selfPlayXdg(outDir, platform) : {}),
+    },
   };
   const run = launchQuiet(quiet, () =>
     spawnSync(
@@ -481,7 +486,7 @@ function launchQuiet(quiet, launch) {
 function engineCapture(args, env, outDir, platform, quiet) {
   if (args.hud)
     throw new FrametimeError("--hud is MangoHud's overlay; the engine capture has none");
-  const godotBin = env.GODOT_BIN;
+  const godotBin = configuredGodotBin(env);
   if (!args.exe && !(godotBin && existsSync(godotBin))) {
     console.error(
       "The engine capture needs GODOT_BIN set to the Godot 4.7.2 editor binary, or --exe=<a packed build's binary>.",
@@ -522,7 +527,7 @@ function engineCapture(args, env, outDir, platform, quiet) {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main(
       undefined,

@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { existsSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
-import os from "node:os";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { userDataEnv } from "../godot-home.mjs";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import { configuredGodotBin, godotStateEnv } from "../lib/godot-runtime.mjs";
 import {
   WIN_PROOFS,
   playProofTries,
@@ -16,9 +16,9 @@ import {
   winProofTimeoutMs,
 } from "../sketch-export.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = REPO_ROOT;
 const project = path.join(root, "sketches/core-loop");
-const binary = process.env.GODOT_BIN;
+const binary = configuredGodotBin();
 const errorLine = /^(SCRIPT ERROR|ERROR)\b/m;
 const winProof = process.argv.includes("--win-proof");
 
@@ -52,40 +52,8 @@ const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
 const outDir = path.join(root, "artifacts/local/cloud-export", stamp);
 await mkdir(outDir, { recursive: true });
 
-function scratchEnv(stateDir, { linkTemplates = false } = {}) {
-  const dataDir = path.join(stateDir, "data");
-  for (const sub of ["data", "config", "cache"]) {
-    mkdirSync(path.join(stateDir, sub), { recursive: true });
-  }
-  if (linkTemplates) {
-    const realData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
-    const realTemplates = path.join(realData, "godot/export_templates");
-    if (existsSync(realTemplates)) {
-      const godotData = path.join(dataDir, "godot");
-      mkdirSync(godotData, { recursive: true });
-      const dst = path.join(godotData, "export_templates");
-      if (!existsSync(dst)) symlinkSync(realTemplates, dst);
-    }
-    if (process.platform === "darwin") {
-      const macRealTemplates = path.join(
-        os.homedir(),
-        "Library/Application Support/Godot/export_templates",
-      );
-      if (existsSync(macRealTemplates)) {
-        const macGodotDir = path.join(dataDir, "Library/Application Support/Godot");
-        mkdirSync(macGodotDir, { recursive: true });
-        const macDst = path.join(macGodotDir, "export_templates");
-        if (!existsSync(macDst)) symlinkSync(macRealTemplates, macDst);
-      }
-    }
-  }
-  return {
-    ...process.env,
-    ...userDataEnv(dataDir),
-    XDG_CONFIG_HOME: path.join(stateDir, "config"),
-    XDG_CACHE_HOME: path.join(stateDir, "cache"),
-  };
-}
+const scratchEnv = (stateDir, options = {}) =>
+  godotStateEnv(stateDir, { baseEnv: process.env, ...options });
 
 const buildStateEnv = scratchEnv(path.join(outDir, "state-build"), { linkTemplates: true });
 
@@ -192,7 +160,7 @@ if (winProof) {
   }
 }
 
-const head = run("git", ["-C", root, "rev-parse", "HEAD"]).text.trim();
+const head = gitExec(["rev-parse", "HEAD"]);
 await writeFile(
   path.join(outDir, "BUILD.txt"),
   [

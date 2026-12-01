@@ -1,31 +1,18 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { scratchHomeEnv } from "./godot-home.mjs";
+import { isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/godot-runtime.mjs";
 
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
 const GODOT_ASSET_FILE =
   /(?:^|\/)project\.godot$|\.(?:gd|tscn|tres|glb|png|ogg|wav|ttf|otf|gdshader|json|bin|import)$/i;
 
-function git(root, args, { trim = true } = {}) {
-  const ran = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (ran.status !== 0) return null;
-  return trim ? ran.stdout.trim() : ran.stdout.replace(/\r?\n$/, "");
-}
-
-export function godotIdentity(godotBin = process.env.GODOT_BIN) {
+export function godotIdentity(godotBin = resolveGodotBinary()) {
   if (!godotBin || !existsSync(godotBin)) return null;
   try {
     return `${path.basename(godotBin)}:${statSync(godotBin).size}`;
@@ -42,7 +29,8 @@ export function isUntrackedGodotAsset(porcelainLine) {
 }
 
 export function sketchState(root, sketch = DEFAULT_SKETCH) {
-  const status = git(root, ["status", "--porcelain", "--untracked-files=all", "--", sketch], {
+  const status = gitOptional(["status", "--porcelain", "--untracked-files=all", "--", sketch], {
+    cwd: root,
     trim: false,
   });
   const dirty = Boolean(
@@ -53,8 +41,8 @@ export function sketchState(root, sketch = DEFAULT_SKETCH) {
       .some((line) => !line.startsWith("?? ") || isUntrackedGodotAsset(line)),
   );
   return {
-    tree: git(root, ["rev-parse", `HEAD:${sketch}`]),
-    head: git(root, ["rev-parse", "HEAD"]),
+    tree: gitOptional(["rev-parse", `HEAD:${sketch}`], { cwd: root }),
+    head: gitOptional(["rev-parse", "HEAD"], { cwd: root }),
     dirty,
   };
 }
@@ -69,22 +57,13 @@ export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = n
   const godot =
     !isDate && nowOrOptions && "godot" in nowOrOptions ? nowOrOptions.godot : godotIdentity();
   const state = sketchState(root, sketch);
-  const file = stampPath(root, sketch);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(
-    file,
-    JSON.stringify(
-      {
-        tree: state.tree,
-        head: state.head,
-        dirty: state.dirty,
-        ...(godot ? { godot } : {}),
-        at: now.toISOString(),
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  writeJsonAtomic(stampPath(root, sketch), {
+    tree: state.tree,
+    head: state.head,
+    dirty: state.dirty,
+    ...(godot ? { godot } : {}),
+    at: now.toISOString(),
+  });
   return state;
 }
 
@@ -148,8 +127,7 @@ export function isCleanImportPass({ status, signal = null, output = "", uidCache
 }
 
 function runGodotImportPass(root, sketch) {
-  const godot = process.env.GODOT_BIN;
-  if (!godot || !existsSync(godot)) throw new Error("set GODOT_BIN to the Godot 4.7.2 editor");
+  const godot = requireGodotBinary();
   const scratchDir = mkdtempSync(path.join(os.tmpdir(), "import-stamp-"));
   try {
     return spawnSync(
@@ -202,7 +180,8 @@ export function importSketch(root, sketch = DEFAULT_SKETCH, options = {}) {
 }
 
 function main(argv) {
-  const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]) ?? process.cwd();
+  const root =
+    gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? process.cwd();
   const at = argv.indexOf("--sketch");
   const sketch = at >= 0 ? argv[at + 1] : DEFAULT_SKETCH;
   const doublePass = argv.includes("--double");
@@ -226,7 +205,7 @@ function main(argv) {
   return 2;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

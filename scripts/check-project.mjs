@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { checkNodeArch, formatNodeArchFindings } from "./check-node-arch.mjs";
+import { REPO_ROOT } from "./lib/cli.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const required = [
   "AGENTS.md",
   "CONTRIBUTING.md",
@@ -59,12 +60,20 @@ for (const file of files) {
   }
 }
 assert.equal(failures.length, 0, "Broken local Markdown file links:\n" + failures.join("\n"));
+const nodeArch = checkNodeArch(root);
+assert.equal(
+  nodeArch.findings.length,
+  0,
+  "Node architecture violations:\n" + formatNodeArchFindings(nodeArch.findings),
+);
 console.log(
   "Project checks passed: " +
     files.length +
     " Markdown files, " +
     checkedLinks +
-    " file links, package/lock metadata.",
+    " file links, " +
+    nodeArch.checkedFiles +
+    " JS/MJS architecture files, package/lock metadata.",
 );
 console.log(
   "Remote URLs, anchors, runtime behavior and full import analysis are outside this check.",

@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-import { cleanHead } from "./sound-recipes-receipt.mjs";
-import { realpathSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   LUFS_TOL,
@@ -21,8 +19,10 @@ import {
   readManifests,
   resolveJobs,
 } from "../audio-gate.mjs";
+import { REPO_ROOT, isMain, writeReceiptOutput } from "../lib/cli.mjs";
+import { cleanHead } from "./sound-recipes-receipt.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = REPO_ROOT;
 export const LEVEL_KINDS = ["loudness", "peak", "seam", "stale"];
 export const PLANT_RATE = 48000;
 export const PLANT_SECONDS = 20;
@@ -234,11 +234,7 @@ async function main(argv) {
     measured: receipt.measured,
     plant_caught: receipt.plant_caught,
   };
-  const text = JSON.stringify(ordered, null, 2) + "\n";
-  if (args.out) writeFileSync(args.out, text);
-  else process.stdout.write(text);
-  return receipt.pass ? 0 : 1;
+  return writeReceiptOutput(ordered, args.out);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(await main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(await main(process.argv.slice(2)));

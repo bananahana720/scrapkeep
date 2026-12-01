@@ -2,8 +2,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { userDataEnv } from "../godot-home.mjs";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import { configuredGodotBin, godotStateEnv, withGodotBin } from "../lib/godot-runtime.mjs";
 import {
   HITCH_MS,
   PILOTS,
@@ -20,9 +21,8 @@ import {
   waveSeed,
 } from "./lib.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const sketch = path.join(root, "sketches/core-loop");
-const godot = process.env.GODOT_BIN;
+const root = REPO_ROOT;
+const godot = configuredGodotBin();
 
 const opts = {
   wave: null,
@@ -87,22 +87,9 @@ const outDir = path.join(
 );
 const jobsDir = path.join(outDir, "jobs");
 mkdirSync(jobsDir, { recursive: true });
-const commit = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
-  encoding: "utf8",
-}).stdout.trim();
+const commit = gitExec(["rev-parse", "HEAD"]);
 const JOB_TIMEOUT = (opts.quick ? 10 : 40) * 60_000;
 const log = (line) => console.log(`[${((Date.now() - started) / 60000).toFixed(1)}m] ${line}`);
-
-function scratchStateEnv(stateDir) {
-  for (const d of ["data", "config", "cache"]) {
-    mkdirSync(path.join(stateDir, d), { recursive: true });
-  }
-  return {
-    ...userDataEnv(path.join(stateDir, "data")),
-    XDG_CONFIG_HOME: path.join(stateDir, "config"),
-    XDG_CACHE_HOME: path.join(stateDir, "cache"),
-  };
-}
 
 function runProcess(
   args,
@@ -111,7 +98,7 @@ function runProcess(
   return new Promise((resolve) => {
     const child = spawn(godot, args, {
       cwd,
-      env: { ...process.env, ...scratchStateEnv(stateDir), ...env },
+      env: { ...godotStateEnv(stateDir, { baseEnv: process.env }), ...env },
     });
     let text = "";
     let timedOut = false;
@@ -360,8 +347,9 @@ const imp = await runProcess(
 if (imp.exit !== 0) die("editor import failed; see " + path.join(outDir, "import.txt"));
 if (opts.export) {
   log("start cloud export (export, headless boots)");
-  const ex = spawnSync("node", [path.join(root, "scripts/cloud/export-headless.mjs")], {
+  const ex = spawnSync(process.execPath, [path.join(root, "scripts/cloud/export-headless.mjs")], {
     cwd: root,
+    env: withGodotBin(godot, process.env),
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
     timeout: 30 * 60_000,

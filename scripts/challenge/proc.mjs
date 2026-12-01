@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { userDataEnv } from "../godot-home.mjs";
+import { writeFileSync } from "node:fs";
+import { runPool } from "../lib/cli.mjs";
+import { godotStateEnv } from "../lib/godot-runtime.mjs";
+
+export { runPool as pool };
 
 export function runProcess(godot, cwd, args, { env, timeout, logFile }) {
   return new Promise((resolve) => {
@@ -29,25 +31,6 @@ export function runProcess(godot, cwd, args, { env, timeout, logFile }) {
   });
 }
 
-export async function pool(tasks, slots) {
-  const results = new Array(tasks.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(slots, tasks.length) }, async () => {
-      while (next < tasks.length) {
-        const i = next++;
-        results[i] = await tasks[i]();
-      }
-    }),
-  );
-  return results;
-}
-
 export function stateEnv(dir) {
-  for (const d of ["data", "config", "cache"]) mkdirSync(path.join(dir, d), { recursive: true });
-  return {
-    ...userDataEnv(path.join(dir, "data")),
-    XDG_CONFIG_HOME: path.join(dir, "config"),
-    XDG_CACHE_HOME: path.join(dir, "cache"),
-  };
+  return godotStateEnv(dir);
 }

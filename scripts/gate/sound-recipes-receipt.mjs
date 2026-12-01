@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import {
+  REPO_ROOT,
+  formatJson,
+  isMain,
+  parseKeyValueFlags,
+  writeReceiptOutput,
+} from "../lib/cli.mjs";
 import { cleanHead } from "./clean-head.mjs";
 
 export { cleanHead };
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = REPO_ROOT;
 export const TEST = "sound_own_recipes_test";
 export const MIN_CHECKS = 5;
 
@@ -61,20 +67,24 @@ export function buildReceipt(text, head) {
 
 export function runTest(cwd) {
   const logs = mkdtempSync(path.join(os.tmpdir(), "sound-recipes-"));
-  const run = spawnSync(
-    process.execPath,
-    [path.join(cwd, "scripts/sketch-smoke.mjs"), "--sketch", "core-loop", "--test", TEST],
-    {
-      cwd,
-      env: { ...process.env, SMOKE_LOG_DIR: logs },
-      encoding: "utf8",
-      maxBuffer: 1 << 26,
-    },
-  );
   try {
-    return readFileSync(path.join(logs, `${TEST}.log`), "utf8");
-  } catch {
-    return `runner exit ${run.status}, no ${TEST}.log: ${String(run.stdout).slice(-200)}`;
+    const run = spawnSync(
+      process.execPath,
+      [path.join(cwd, "scripts/sketch-smoke.mjs"), "--sketch", "core-loop", "--test", TEST],
+      {
+        cwd,
+        env: { ...process.env, SMOKE_LOG_DIR: logs },
+        encoding: "utf8",
+        maxBuffer: 1 << 26,
+      },
+    );
+    try {
+      return readFileSync(path.join(logs, `${TEST}.log`), "utf8");
+    } catch {
+      return `runner exit ${run.status}, no ${TEST}.log: ${String(run.stdout).slice(-200)}`;
+    }
+  } finally {
+    rmSync(logs, { recursive: true, force: true });
   }
 }
 
@@ -84,16 +94,17 @@ export function produce({ cwd = root, run = runTest } = {}) {
 }
 
 function main(argv) {
-  const args = {};
-  for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, "")] = argv[i + 1];
+  let args;
+  try {
+    args = parseKeyValueFlags(argv);
+  } catch (e) {
+    console.error(String(e.message ?? e));
+    return 2;
+  }
   if (args.log) {
     const r = buildReceipt(readFileSync(args.log, "utf8"), "0000000");
     process.stdout.write(
-      JSON.stringify(
-        { ...r, pass: false, measured: `log only, not a receipt: ${r.measured}` },
-        null,
-        2,
-      ) + "\n",
+      formatJson({ ...r, pass: false, measured: `log only, not a receipt: ${r.measured}` }),
     );
     return 1;
   }
@@ -104,11 +115,7 @@ function main(argv) {
     console.error(String(e.message ?? e));
     return 2;
   }
-  const text = JSON.stringify(receipt, null, 2) + "\n";
-  if (args.out) writeFileSync(args.out, text);
-  else process.stdout.write(text);
-  return receipt.pass ? 0 : 1;
+  return writeReceiptOutput(receipt, args.out);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

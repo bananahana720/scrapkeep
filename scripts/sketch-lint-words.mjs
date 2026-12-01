@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 
 export const WORD_RULES = ["W1", "W2", "W4", "W6", "W7", "S8"];
 
@@ -433,27 +434,6 @@ export function lintS8Text(file, line, value) {
     : [];
 }
 
-function globRe(glob) {
-  return new RegExp(
-    `^${glob
-      .split("/")
-      .map((part) =>
-        part === "**" ? ".*" : part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*"),
-      )
-      .join("/")}$`,
-  );
-}
-
-function files(directory, base = directory) {
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(directory, entry.name);
-    return entry.isDirectory()
-      ? files(full, base)
-      : [path.relative(base, full).split(path.sep).join("/")];
-  });
-}
-
 export function lintFile(file, text, source, { bans, keys }) {
   const strings = source.read === "ui" ? readUi(text) : readRows(text, source);
   const findings = [];
@@ -477,12 +457,12 @@ export function lintWords({
 }) {
   const bans = parseNames(names);
   const keys = parseBoundKeys(bindings);
-  const all = files(path.join(sketchDir, "src"), sketchDir);
+  const all = walkFiles(path.join(sketchDir, "src"), { baseDir: sketchDir }).map((e) => e.rel);
   const findings = [];
   const read = [];
   let total = 0;
   for (const source of sources) {
-    const matcher = globRe(source.path);
+    const matcher = globToRegExp(source.path, { globstar: true });
     const matched = all
       .filter((rel) => matcher.test(rel) && !(source.exclude ?? []).includes(rel))
       .sort();

@@ -8,7 +8,6 @@ import {
   openSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -16,14 +15,23 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { fileURLToPath } from "node:url";
 
 import { chunks, gateLists, namedPool, testName } from "./shard.mjs";
 import { checkImportStamp, sketchState, stampPath, writeImportStamp } from "../import-stamp.mjs";
 import { defaultChallengeJobs } from "../challenge/lib.mjs";
-import { userDataEnv } from "../godot-home.mjs";
+import { REPO_ROOT, isMain, writeJsonAtomic } from "../lib/cli.mjs";
+import { gitExec } from "../lib/git.mjs";
+import {
+  buildGodotStateEnv,
+  configuredGodotBin,
+  ensureGodotStateDirs,
+  linkGodotExportTemplates,
+  requireGodotBinary,
+  withGodotBin,
+  xdgDataHome,
+} from "../lib/godot-runtime.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = REPO_ROOT;
 const SKETCH = "sketches/core-loop";
 export const BANDS_FILE = path.join(root, "scripts", "gate", "bands.json");
 const BOT_BLOCK = 5;
@@ -612,11 +620,7 @@ export function stepEnv({
   if (!lockDir.startsWith(rootAbs + path.sep))
     throw new Error(`step ${id}: its lock folder would be outside ${rootAbs}; refusing`);
   return {
-    ...base,
-    GODOT_BIN: godot,
-    ...userDataEnv(path.join(home, "data"), platform),
-    XDG_CONFIG_HOME: path.join(home, "config"),
-    XDG_CACHE_HOME: path.join(home, "cache"),
+    ...withGodotBin(godot, buildGodotStateEnv(home, { baseEnv: base, platform })),
     SCRAPKEEP_LOCK_DIR: lockDir,
     SMOKE_SLOTS: String(SLOT_POOL),
     SMOKE_FULL: "1",
@@ -766,7 +770,7 @@ async function importOnce(wt, env, log) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const file = `${log}.import-${attempt}`;
     const exit = await runLogged(
-      env.GODOT_BIN,
+      configuredGodotBin(env),
       ["--headless", "--path", path.join(wt, SKETCH), "--editor", "--import"],
       { cwd: wt, env, log: file },
     );
@@ -916,12 +920,7 @@ const kinds = {
   },
   async redteam(step, ctx) {
     const dir = ctx.receipt(step);
-    const templates = path.join(os.homedir(), ".local", "share", "godot", "export_templates");
-    const link = path.join(ctx.env.XDG_DATA_HOME, "godot", "export_templates");
-    if (existsSync(templates) && !existsSync(link)) {
-      mkdirSync(path.dirname(link), { recursive: true });
-      symlinkSync(templates, link);
-    }
+    linkGodotExportTemplates(xdgDataHome(ctx.env));
     const exit = await runLogged(
       process.execPath,
       ["scripts/redteam/run.mjs", `--wave=${ctx.wave}`, `--persona=${step.persona}`, "--slots=8"],
@@ -1035,9 +1034,7 @@ function parseArguments(argv) {
 }
 
 function git(...args) {
-  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  return result.stdout.trim();
+  return gitExec(args);
 }
 
 function buildPlan(options) {
@@ -1060,9 +1057,10 @@ function buildPlan(options) {
 }
 
 async function run(options) {
-  const godot = process.env.GODOT_BIN;
-  if (!godot || !existsSync(godot))
-    throw new Error("GODOT_BIN must name the Godot 4.7.2 editor, and the file must exist");
+  const godot = requireGodotBinary({
+    explicitOnly: true,
+    errorMessage: "GODOT_BIN must name the Godot 4.7.2 editor, and the file must exist",
+  });
   if (git("rev-parse", "HEAD") !== options.head)
     throw new Error(
       `this checkout is not at ${options.head.slice(0, 8)}; run pc.mjs from a checkout of the head, where the lists are counted`,
@@ -1121,16 +1119,14 @@ async function run(options) {
     const dir = path.join(receipts, step.id);
     mkdirSync(dir, { recursive: true });
     const env = stepEnv({ root: options.root, id: step.id, godot, base: process.env });
-    for (const key of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "SCRAPKEEP_LOCK_DIR"])
-      mkdirSync(env[key], { recursive: true });
+    ensureGodotStateDirs(env);
+    mkdirSync(env.SCRAPKEEP_LOCK_DIR, { recursive: true });
     const wt = pool.acquire(step.id);
     const started = Date.now();
     const loadStart = loadNow();
     let exit = 70;
     try {
-      const found = spawnSync("git", ["-C", wt, "rev-parse", "HEAD"], {
-        encoding: "utf8",
-      }).stdout.trim();
+      const found = gitExec(["rev-parse", "HEAD"], { cwd: wt });
       if (found !== options.head) throw new Error(`${wt} is at ${found.slice(0, 8)}, not ${head8}`);
       exit = await kinds[step.kind](step, {
         wt,
@@ -1141,20 +1137,13 @@ async function run(options) {
       });
     } finally {
       pool.release(wt);
-      writeFileSync(
-        stepFile(step),
-        JSON.stringify(
-          {
-            exit,
-            seconds: Math.round((Date.now() - started) / 1000),
-            load_start: loadStart,
-            load_end: loadNow(),
-            head: options.head,
-          },
-          null,
-          2,
-        ) + "\n",
-      );
+      writeJsonAtomic(stepFile(step), {
+        exit,
+        seconds: Math.round((Date.now() - started) / 1000),
+        load_start: loadStart,
+        load_end: loadNow(),
+        head: options.head,
+      });
     }
     console.log(`${new Date().toISOString().slice(11, 19)}Z ${step.id} exit ${exit}`);
     return exit;
@@ -1230,7 +1219,7 @@ async function main() {
   return run(options);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main();
   } catch (error) {
