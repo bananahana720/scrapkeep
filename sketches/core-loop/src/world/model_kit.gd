@@ -30,7 +30,7 @@ static func reset_for_tests() -> void:
 
 
 static func has_warned(path: String) -> bool:
-	return _warned.has(path)
+	return path in _warned
 
 
 static func set_device_parts(path: String, entries: Array) -> void:

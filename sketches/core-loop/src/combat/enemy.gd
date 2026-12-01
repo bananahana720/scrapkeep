@@ -900,8 +900,9 @@ func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return _add_crack(parent, at, size)
 
 
-func remove_crack(crack: Node3D) -> void:
-	_cracks.erase(crack)
+func remove_cracks(cracks: Array) -> void:
+	for crack in cracks:
+		_cracks.erase(crack)
 
 
 func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:

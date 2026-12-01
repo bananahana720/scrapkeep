@@ -574,7 +574,9 @@ func select(shape: Dictionary) -> Array:
 	var picks: Array = []
 	var boxes := SectorCarver.cell_boxes(shape)
 	for enemy in _enemies():
-		if SectorCarver.in_shape(shape, enemy.global_position, combat._hull(enemy), boxes):
+		var r = enemy.get("radius")
+		var hull := float(r) if r != null else 1.0
+		if SectorCarver.in_shape(shape, enemy.global_position, hull, boxes):
 			picks.append(enemy)
 	var origin: Vector3 = shape["origin"]
 	if shape["kind"] == "line":

@@ -831,7 +831,8 @@ static func _park_height(heights: PackedFloat32Array, holes: PackedByteArray, un
 
 
 static func park_ground_callable(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Callable:
-	return _park_ground_at.bind(heights, holes, under)
+	return func(x: float, z: float, clearance: float) -> Vector3:
+		return Vector3(x, park_height(heights, holes, under, x, z) + clearance, z)
 
 
 static func _park_ground_at(x: float, z: float, clearance: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Vector3:
