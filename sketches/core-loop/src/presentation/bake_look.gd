@@ -5,7 +5,6 @@ const AO_STRENGTH := 0.55
 const EDGE := 0.18
 const RAMP := 256
 const Palette := preload("res://src/core/palette.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const LIFT_SLOTS := ["fleet_paint"]
 const LIFT := 0.55
@@ -156,7 +155,7 @@ static func unbaked(mat: Material) -> Material:
 
 static func _warning(mat: StandardMaterial3D) -> bool:
 	return mat == Palette.hazard_stripe() or mat.get_meta("no_bake", false) \
-		or (mat.albedo_texture != null and mat.albedo_texture == Threat.Painter.stripe_texture())
+		or (mat.albedo_texture != null and mat.albedo_texture == (load("res://src/combat/threat_grammar.gd") as GDScript).Painter.stripe_texture())
 
 
 static func dress(root: Node, owned: Array = []) -> int:

@@ -71,6 +71,11 @@ const RosterDig := preload("res://src/combat/roster_dig.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const ModelKit := preload("res://src/world/model_kit.gd")
+const RadioTakes := preload("res://src/core/radio_takes.gd")
+const Accretion := preload("res://src/build/accretion.gd")
+const PanelShell := preload("res://src/build/panel_shell.gd")
+const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const W50_ASSET_HOOKS_PATH := "res://src/presentation/w50_asset_hooks.gd"
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
@@ -198,7 +203,14 @@ func _reset() -> void:
 	Threat.reset_for_tests()
 	Projectile.reset_for_tests()
 	Palette.reset_for_tests()
-	ShiftVariants.clear_force()
+	ShiftVariants.reset_for_tests()
+	ModelKit.reset_for_tests()
+	Synergies.reset_for_tests()
+	SimClock.reset_for_tests()
+	RadioTakes.reset_for_tests()
+	Accretion.reset_for_tests()
+	PanelShell.reset_for_tests()
+	SectorCarver.reset_for_tests()
 	StakeDevices.reset_for_tests()
 	HazardHits.reset_for_tests()
 	ParkTerrain.reset_for_tests()
@@ -228,11 +240,9 @@ func _reset() -> void:
 			elif hooks.has_method("_reset"):
 				hooks._reset()
 	_clear_dir("user://test-%d" % OS.get_process_id())
-	SimClock.ticks = false
 	Glyphs.device = "kbm"
 	SettingsPages.last_page = 0
 	StageLocks.active = true
-	Synergies.table = null
 	EnemyMotion.headless_idle = false
 	EnemyClips.headless = false
 	Enemy.rim_color = Palette.ARC

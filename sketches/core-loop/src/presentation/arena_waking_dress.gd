@@ -108,7 +108,7 @@ static func attach(owner_module):
 	dress.name = "ArenaWakingDress"
 	dress.module = owner_module
 	owner_module.add_child(dress)
-	dress.global_position = owner_module._center
+	dress.global_position = owner_module.arena_center()
 	dress._build()
 	GraphicsPreset.register_dressing_host(dress)
 	return dress
@@ -239,8 +239,9 @@ func _build() -> void:
 		_light_pool.name = "WakingLightPool"
 		module.ctx.root.add_child(_light_pool)
 	_floor(module.pad, "PitDressing")
-	for k in module._floor_bodies:
-		_floor(module._floor_bodies[k], "FloorDressing")
+	var floors: Dictionary = module.floor_bodies()
+	for k in floors:
+		_floor(floors[k], "FloorDressing")
 	var walls := Node3D.new()
 	walls.name = "ShaftCutFaces"
 	add_child(walls)
@@ -283,7 +284,7 @@ func _build() -> void:
 	for light in find_children("*", "Light3D", true, false):
 		_dress_lights.append(light)
 		lights.append(_lighting_entry(light))
-	for body in [module.pad] + module._floor_bodies.values():
+	for body in [module.pad] + module.floor_bodies().values():
 		for light in body.find_children("RimPool*", "OmniLight3D", true, false):
 			lights.append(_lighting_entry(light))
 	for light in module.ctx.root.find_children("*", "DirectionalLight3D", true, false):

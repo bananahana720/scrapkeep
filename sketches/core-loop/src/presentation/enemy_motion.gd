@@ -5,7 +5,6 @@ const Palette := preload("res://src/core/palette.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
-const Roster := preload("res://src/combat/roster.gd")
 
 
 const IDLE_STYLES := ["bob", "sway", "breathe", "hover", "tick"]
@@ -332,7 +331,7 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	parent.add_child(node)
 	var at := enemy.global_position
 	node.global_transform = Transform3D(Basis.IDENTITY, at)
-	if land.is_valid() and motion_scale > 0.0 and active() and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
+	if land.is_valid() and motion_scale > 0.0 and active() and (load("res://src/combat/roster.gd") as GDScript).CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
 		node.ground = land
 		node.rest = LAND_REST
 	var material: Material = null

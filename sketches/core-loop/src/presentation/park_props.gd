@@ -208,7 +208,7 @@ static func world_for(id: String) -> Dictionary:
 		if holes[k] == 1:
 			under[k] = floors[n]
 			n += 1
-	return {"map": map, "ground": Terrain._park_ground_at.bind(heights, holes, under), "stage": stage_of(id)}
+	return {"map": map, "ground": Terrain.park_ground_callable(heights, holes, under), "stage": stage_of(id)}
 
 
 static func file_path(id: String) -> String:

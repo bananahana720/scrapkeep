@@ -2,7 +2,6 @@ extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
-const Arena := preload("res://src/boss/arena.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
 const ASSET_DIR := "res://assets/models/bosses"
@@ -129,7 +128,7 @@ static func build(arena: Node3D) -> Node3D:
 		return null
 	var dressing := Node3D.new()
 	dressing.name = "ArenaBowlDress"
-	var inward := 1.0 - SURFACE_STANDOFF_M / Arena.BANK_R
+	var inward: float = 1.0 - SURFACE_STANDOFF_M / float((load("res://src/boss/arena.gd") as GDScript).BANK_R)
 	var standoff := Transform3D(Basis.from_scale(Vector3(inward, 1.0, inward)), Vector3(0.0, SURFACE_STANDOFF_M, 0.0))
 	for part in FOUNDRY_PARTS:
 		var local: Transform3D = foundry[part].local
@@ -344,7 +343,7 @@ func _surfaces(arena: Node3D) -> void:
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	var holder := Node3D.new()
 	holder.name = "KickerWedge"
-	holder.transform = view.transform * (view.get_meta(Arena.WEDGE_FRAME) as Transform3D)
+	holder.transform = view.transform * (view.get_meta((load("res://src/boss/arena.gd") as GDScript).WEDGE_FRAME) as Transform3D)
 	arena.add_child(holder, true)
 	RecipeProps.base("kicker_wedge", holder, Transform3D.IDENTITY)
 	RecipeProps.shells("kicker_wedge", holder, Transform3D.IDENTITY)

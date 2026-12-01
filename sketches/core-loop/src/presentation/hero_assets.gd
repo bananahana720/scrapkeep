@@ -2017,7 +2017,9 @@ func _warden_scene(path: String) -> Node3D:
 func _dress_warden(warden) -> void:
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
-	if warden._look == null or warden._kit == null or not WARDEN_KITS.has(warden.family):
+	var look_node = warden.look_node()
+	var kit_node = warden.kit_node()
+	if look_node == null or kit_node == null or not WARDEN_KITS.has(warden.family):
 		return
 	if _wears_body(warden):
 		_dress_warden_body(warden)
@@ -2041,7 +2043,7 @@ func _dress_warden(warden) -> void:
 	base.position.y = -warden.HALF_HEIGHT
 	base.get_node("Housing").scale = Vector3(0.99, 1.0, 0.99)
 	kit.name = "HeroKit"
-	var target: Vector3 = warden._kit.point_offset() + Vector3.UP * warden.HALF_HEIGHT
+	var target: Vector3 = kit_node.point_offset() + Vector3.UP * warden.HALF_HEIGHT
 	kit.position = target - weak.position
 	var old_mount: Vector3 = tower.position + mount.position
 	_adapt_warden_tower(tower, kit.position - old_mount, old_mount.y)
@@ -2054,7 +2056,7 @@ func _dress_warden(warden) -> void:
 	if warden.family == "swarm":
 		_split_queen_hatch(weak, rec)
 	_paint_warden(base, rec)
-	if warden._look.posture_fight():
+	if look_node.posture_fight():
 		_rig_warden_jaws(base, rec)
 	_rig_warden_chunks(base, rec)
 	if warden.family == "mind":
@@ -2097,12 +2099,12 @@ void fragment() {
 			rim.material_override = _materials["warden_cool_fill"]
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			view.add_child(rim)
-	for child in warden._look.get_children():
-		if child is MeshInstance3D and child.material_override == warden._look.body_material:
+	for child in look_node.get_children():
+		if child is MeshInstance3D and child.material_override == look_node.body_material:
 			_hide_warden_mesh(child, rec)
-	_hide_warden_tree(warden._look._jaws, rec)
-	_hide_warden_tree(warden._kit, rec)
-	_add_warden_strokes(base, warden._look, warden, rec)
+	_hide_warden_tree(look_node.jaws_node(), rec)
+	_hide_warden_tree(kit_node, rec)
+	_add_warden_strokes(base, look_node, warden, rec)
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
 	warden.fit_camera_shell()
@@ -2165,11 +2167,13 @@ func _dress_warden_body(warden) -> void:
 			_own_clip(rec.players[0], "chunk_shed")
 		"mind":
 			_rig_mind_body(warden, rec)
-	for child in warden._look.get_children():
-		if child is MeshInstance3D and child.material_override == warden._look.body_material:
+	var look_node = warden.look_node()
+	var kit_node = warden.kit_node()
+	for child in look_node.get_children():
+		if child is MeshInstance3D and child.material_override == look_node.body_material:
 			_hide_warden_mesh(child, rec)
-	_hide_warden_tree(warden._look._jaws, rec)
-	_hide_warden_tree(warden._kit, rec)
+	_hide_warden_tree(look_node.jaws_node(), rec)
+	_hide_warden_tree(kit_node, rec)
 	warden.add_child(body)
 	InkOutline.apply(body, "warden", _warden_owned(rec))
 	var id: int = warden.get_instance_id()
@@ -2319,23 +2323,25 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 
 func _update_warden_body(rec: Dictionary) -> void:
 	var warden = rec.warden
+	var look_node = warden.look_node()
+	var kit_node = warden.kit_node()
 	var body: Node3D = rec.body
 	match rec.body_kind:
 		"reactor":
-			body.rotation.y = warden._look._jaws.rotation.y
+			body.rotation.y = look_node.jaws_node().rotation.y
 		"swarm":
-			body.rotation.y = warden._look._jaws.rotation.y + PI * 0.5
+			body.rotation.y = look_node.jaws_node().rotation.y + PI * 0.5
 		"mind":
 			var driver = warden.mount_driver
 			var drop: float = float(driver.get("lens_drop")) if driver != null and "lens_drop" in driver else 0.0
 			body.position.y = -warden.HALF_HEIGHT + drop
-	var seam: float = warden._kit._seam_material.emission_energy_multiplier
+	var seam: float = kit_node.seam_material().emission_energy_multiplier
 	for key in rec.materials:
 		if String(key).begins_with("ancient_light"):
 			(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else seam
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
-		enamel.albedo_color = Color.WHITE.lerp(warden._look.body_material.albedo_color, warden._flash)
+		enamel.albedo_color = Color.WHITE.lerp(look_node.body_material.albedo_color, warden.flash_amount())
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -2650,7 +2656,7 @@ func _prewarm_warden_strokes() -> void:
 	var look := WardenLook.new()
 	cue_owner.add_child(look)
 	cue_owner.add_child(base)
-	look._build_jaws()
+	look.build_jaws()
 	_add_warden_strokes(base, look, cue_owner, {"seams": [], "cracks": []})
 	cue_owner.free()
 
@@ -2665,8 +2671,9 @@ func _add_warden_strokes(base: Node3D, look: Node3D, cue_owner: Node3D, rec: Dic
 		panel.position = normal * 3.77 + Vector3.UP * 3.9 - jaw.position
 		panel.basis = Basis.looking_at(-normal)
 		jaw.add_child(panel)
-		for level in look._seams.size():
-			var row: Array = look._seams[level]
+		var seam_levels: Array = look.seam_levels()
+		for level in seam_levels.size():
+			var row: Array = seam_levels[level]
 			for i in 3:
 				var old := row[i] as MeshInstance3D
 				var seam := MeshInstance3D.new()
@@ -2679,7 +2686,7 @@ func _add_warden_strokes(base: Node3D, look: Node3D, cue_owner: Node3D, rec: Dic
 				panel.add_child(seam)
 				_fit_warden_stroke(seam, jaw, faces)
 				rec.seams.append({"node": seam, "source": old})
-		var crack: Node3D = cue_owner._add_crack(panel, Vector3(0, 0, 0.08), 0.8)
+		var crack: Node3D = cue_owner.add_crack(panel, Vector3(0, 0, 0.08), 0.8)
 		for stroke in crack.get_children():
 			_fit_warden_stroke(stroke, jaw, faces)
 		rec.cracks.append(crack)
@@ -2797,24 +2804,27 @@ func _update_warden(rec: Dictionary) -> void:
 		_update_warden_body(rec)
 		return
 	var warden = rec.warden
-	rec.base.rotation.y = warden._look._jaws.rotation.y
-	rec.weak.scale = warden._kit._open_node.scale
+	var look_node = warden.look_node()
+	var kit_node = warden.kit_node()
+	var flash: float = warden.flash_amount()
+	rec.base.rotation.y = look_node.jaws_node().rotation.y
+	rec.weak.scale = kit_node.open_node().scale
 	if rec.queen_hatch != null:
 		rec.queen_hatch.rotation.z = -PI * 0.5 if warden.family_open() else 0.0
 	if rec.lens != null:
-		rec.lens.global_basis = warden._kit._lens.global_basis * Basis(Vector3.UP, PI * 0.5)
+		rec.lens.global_basis = kit_node.lens_node().global_basis * Basis(Vector3.UP, PI * 0.5)
 		for shutter in rec.shutters:
 			shutter.node.position = shutter.rest * (1.5 if warden.family_open() else 1.0)
-	rec.materials.ancient_light_base.emission_energy_multiplier = warden._look._core_material.emission_energy_multiplier
+	rec.materials.ancient_light_base.emission_energy_multiplier = look_node.core_material().emission_energy_multiplier
 	var light: StandardMaterial3D = rec.materials.ancient_light
-	light.emission_energy_multiplier = warden._kit._seam_material.emission_energy_multiplier
+	light.emission_energy_multiplier = kit_node.seam_material().emission_energy_multiplier
 	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
-	enamel.albedo_color = Color.WHITE.lerp(warden._look.body_material.albedo_color, warden._flash)
-	enamel.emission_enabled = warden._flash > 0.0
-	enamel.emission = warden._look.body_material.emission
-	enamel.emission_energy_multiplier = warden._look.body_material.emission_energy_multiplier
+	enamel.albedo_color = Color.WHITE.lerp(look_node.body_material.albedo_color, flash)
+	enamel.emission_enabled = flash > 0.0
+	enamel.emission = look_node.body_material.emission
+	enamel.emission_energy_multiplier = look_node.body_material.emission_energy_multiplier
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
-	var plate: StandardMaterial3D = warden._look.plate_material
+	var plate: StandardMaterial3D = look_node.plate_material
 	var cued: bool = warden.tint_state != ""
 	rim.emission = plate.emission if cued else Palette.ANCIENT
 	rim.albedo_color = rim.emission
@@ -2829,7 +2839,8 @@ func _update_warden(rec: Dictionary) -> void:
 
 func _update_warden_open(rec: Dictionary) -> void:
 	var warden = rec.warden
-	var lean: float = deg_to_rad(warden._look.JAW_OPEN_DEGREES) * warden._look.jaw_open()
+	var look_node = warden.look_node()
+	var lean: float = deg_to_rad(look_node.JAW_OPEN_DEGREES) * look_node.jaw_open()
 	for entry in rec.jaws:
 		var turn := Transform3D(Basis(Vector3.RIGHT, entry.out * lean), entry.pivot)
 		entry.node.transform = turn * Transform3D(Basis.IDENTITY, -entry.pivot) * entry.rest
@@ -3026,8 +3037,7 @@ func _restore_warden(rec: Dictionary, keep_flights := false) -> void:
 			item.mesh.layers = item.layers
 			item.mesh.cast_shadow = item.shadow
 	if is_instance_valid(rec.warden):
-		for crack in rec.cracks:
-			rec.warden._cracks.erase(crack)
+		rec.warden.remove_cracks(rec.cracks)
 	if is_instance_valid(rec.base):
 		rec.base.queue_free()
 
