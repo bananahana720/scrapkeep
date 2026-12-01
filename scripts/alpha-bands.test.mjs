@@ -207,6 +207,20 @@ test("all 6 parks placeholders, all-world findings, overdue ledger, and 16.7 ms 
   assert.equal(row(rows, "alpha-frames-4080").blocks, true);
   assert.match(row(rows, "alpha-frames-4080").measured, /mind_arena p99 19\.4 ms.*MISS/);
   assert.equal(passed(rows), false);
+
+  const partialBosses = finished();
+  partialBosses.runs[0] = {
+    bot: {
+      run_id: "alpha-skipper-1",
+      policy: "skipper",
+      seed: 1,
+      outcome: "stages_done",
+      boss: { entered_run_s: 400, defeated_s: 95 },
+      bosses: [{ id: "brindle", defeated_s: 95 }],
+    },
+    log: { run_id: "alpha-skipper-1", tallies: { kills: 20 } },
+  };
+  assert.equal(row(evaluate(SPEC, partialBosses), "alpha-all-bosses-routed").verdict, "miss");
 });
 
 test("CLI arg parsing validates --head, --today, --frames, and --receipt", () => {

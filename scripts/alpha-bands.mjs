@@ -46,12 +46,12 @@ const within = (v, row) =>
 
 const fmt = (v) => (v === null ? "n/a" : Number.isInteger(v) ? String(v) : v.toFixed(2));
 
-const alphaRouted = ({ bot }) =>
-  bot.outcome === "stages_done" &&
-  (isNum(bot.boss?.defeated_s) ||
-    (Array.isArray(bot.bosses) &&
-      bot.bosses.length >= 3 &&
-      bot.bosses.every((b) => isNum(b?.defeated_s))));
+const alphaRouted = ({ bot }) => {
+  if (bot.outcome !== "stages_done") return false;
+  if (Array.isArray(bot.bosses))
+    return bot.bosses.length >= 3 && bot.bosses.every((b) => isNum(b?.defeated_s));
+  return isNum(bot.boss?.defeated_s);
+};
 
 export const ALPHA_MEASURES = {
   routed: (run) => (typeof run.bot.outcome !== "string" ? null : alphaRouted(run) ? 1 : 0),

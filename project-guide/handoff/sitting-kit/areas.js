@@ -176,11 +176,11 @@ window.SITTING = {
       id: "progression",
       name: "Progression across runs",
       question:
-        "Accept: unlocks, secrets, hidden 7th pilot Patch, 18 cosmetics, scrapbook comics, and the 6-rung HARD ladder carry over, save cleanly across crashes, and pull you back in.",
+        "Accept: unlocks, secrets, hidden 7th pilot Patch, 18 cosmetics, scrapbook comics, and the 5-rung HARD ladder carry over, save cleanly across crashes, and pull you back in.",
       try: [
         "Open Camp and Achievements from the main menu; equip a cosmetic and a pilot paint and confirm they appear in-run.",
         "Follow the hidden unlock trail for 7th pilot Patch (HIDDEN_PILOTS/HIDDEN_SHELLS) and verify Patch unlocks and saves.",
-        "Win a run, inspect the comic page in the camp scrapbook, check Brindle/Waking/Mind marks, and pick a rung on the 6-rung HARD ladder (Crowd, Hits, Regen, Pay).",
+        "Win a run, inspect the comic page in the camp scrapbook, check Brindle/Waking/Mind marks, and pick a rung on the 5-rung HARD ladder (Crowd, Hits, Regen, Pay).",
         "Quit and relaunch to confirm unlocks, cosmetics, scrapbook pages, and Patch state persist cleanly.",
       ],
       where: [
@@ -209,7 +209,7 @@ window.SITTING = {
       ],
       vetos: [],
       watch: [
-        "Start card tier gauges (Crowd, Hits, Regen, Pay): after your first win, does the 6-rung HARD ladder explain itself cleanly by mouse and pad?",
+        "Start card tier gauges (Crowd, Hits, Regen, Pay): after your first win, does the 5-rung HARD ladder explain itself cleanly by mouse and pad?",
         "Patch hidden trail: does discovering the 7th pilot feel rewarding without feeling obscure or unfair?",
       ],
     },
@@ -463,8 +463,8 @@ window.SITTING = {
           src: "DECISIONS.md section 5; ruling cu",
         },
         {
-          text: "Normal-mode EliteAffixes add behavioral pressure without raising base enemy HP; run tiers cap health at 1.6x and damage at 1.3x (Wardens excluded).",
-          src: "DECISIONS.md, older rulings; Wave 51 baseline",
+          text: "Normal-mode EliteAffixes add behavioral pressure without raising base enemy HP; under ruling al, enemy HP never scales with run tier (stage threat only), while RunTier scales pace, attack, and top-rung regen dials with world damage capped at 1.3x (Wardens excluded).",
+          src: "DECISIONS.md ruling al; run_tier.gd; Wave 51 baseline",
         },
         {
           text: "Attacker budget starts at 6, +1 per heft class, +2 per world, cap 12 in late Highdraft (hive defenders and bosses exempt); one retry per world.",
