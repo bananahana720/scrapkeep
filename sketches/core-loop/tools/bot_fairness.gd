@@ -288,6 +288,94 @@ func record(died: bool) -> Dictionary:
 	}
 
 
+static func pool_records(records: Array) -> Dictionary:
+	var hull := {"telegraphed": 0.0, "untelegraphed": 0.0, "contact": 0.0, "unknown": 0.0}
+	var scrap := {"telegraphed": 0.0, "untelegraphed": 0.0, "contact": 0.0, "unknown": 0.0}
+	var hit_sources := {}
+	var scrap_sources := {}
+	var slow_s := 0.0
+	var fast_s := 0.0
+	var slow_hull := 0.0
+	var fast_hull := 0.0
+	var slow_scrap := 0.0
+	var fast_scrap := 0.0
+	var hull_lost := 0.0
+	var seg_values := {}
+	var seg_meta := {}
+	var killing = null
+	for raw in records:
+		if not raw is Dictionary or raw.is_empty():
+			continue
+		var r: Dictionary = raw
+		var rh: Dictionary = r.get("hull", {})
+		for k in hull:
+			hull[k] = float(hull[k]) + float(rh.get(k, 0.0))
+		var rs: Dictionary = r.get("scrap", {})
+		for k in scrap:
+			scrap[k] = float(scrap[k]) + float(rs.get(k, 0.0))
+		for k in r.get("hit_sources", {}):
+			hit_sources[k] = float(hit_sources.get(k, 0.0)) + float(r["hit_sources"][k])
+		for k in r.get("scrap_sources", {}):
+			scrap_sources[k] = float(scrap_sources.get(k, 0.0)) + float(r["scrap_sources"][k])
+		slow_s += float(r.get("slow_s", 0.0))
+		fast_s += float(r.get("fast_s", 0.0))
+		slow_hull += float(r.get("slow_hull", 0.0))
+		fast_hull += float(r.get("fast_hull", 0.0))
+		slow_scrap += float(r.get("slow_scrap", 0.0))
+		fast_scrap += float(r.get("fast_scrap", 0.0))
+		hull_lost += float(r.get("hull_lost", 0.0))
+		if killing == null and r.get("killing_hit") != null:
+			killing = r["killing_hit"]
+		var fh = r.get("first_hit")
+		if fh is Dictionary:
+			for seg_key in fh:
+				var seg = fh[seg_key]
+				if not seg is Dictionary:
+					continue
+				if not seg_meta.has(seg_key):
+					seg_meta[seg_key] = {"contact": false, "hit": false, "opened_by_hit": false}
+					seg_values[seg_key] = []
+				seg_meta[seg_key]["contact"] = bool(seg_meta[seg_key]["contact"]) or bool(seg.get("contact", false))
+				seg_meta[seg_key]["hit"] = bool(seg_meta[seg_key]["hit"]) or bool(seg.get("hit", false))
+				seg_meta[seg_key]["opened_by_hit"] = bool(seg_meta[seg_key]["opened_by_hit"]) or bool(seg.get("opened_by_hit", false))
+				if seg.get("first_hit_s") != null:
+					(seg_values[seg_key] as Array).append(float(seg["first_hit_s"]))
+	var shown: float = float(hull["telegraphed"])
+	var hidden: float = float(hull["untelegraphed"])
+	var pooled_shown: float = shown + float(scrap["telegraphed"])
+	var pooled_hidden: float = hidden + float(scrap["untelegraphed"])
+	var first := {}
+	for seg_key in seg_meta:
+		var vals: Array = seg_values[seg_key]
+		vals.sort()
+		var med = null
+		if not vals.is_empty():
+			var mid := vals.size() / 2
+			med = snappedf(float(vals[mid]) if vals.size() % 2 == 1 else (float(vals[mid - 1]) + float(vals[mid])) * 0.5, 0.01)
+		first[seg_key] = {
+			"contact": bool(seg_meta[seg_key]["contact"]),
+			"first_hit_s": med,
+			"opened_by_hit": bool(seg_meta[seg_key]["opened_by_hit"]),
+			"hit": bool(seg_meta[seg_key]["hit"]),
+		}
+	return {
+		"hull": {"telegraphed": snappedf(shown, 0.1), "untelegraphed": snappedf(hidden, 0.1), "contact": snappedf(float(hull["contact"]), 0.1), "unknown": snappedf(float(hull["unknown"]), 0.1)},
+		"telegraph_share": snappedf(shown / (shown + hidden), 0.001) if shown + hidden > 0.0 else null,
+		"pooled_share": snappedf(pooled_shown / (pooled_shown + pooled_hidden), 0.001) if pooled_shown + pooled_hidden > 0.0 else null,
+		"killing_hit": killing,
+		"hit_sources": _round_all(hit_sources),
+		"scrap": {"telegraphed": snappedf(float(scrap["telegraphed"]), 0.1), "untelegraphed": snappedf(float(scrap["untelegraphed"]), 0.1), "contact": snappedf(float(scrap["contact"]), 0.1), "unknown": snappedf(float(scrap["unknown"]), 0.1)},
+		"scrap_sources": _round_all(scrap_sources),
+		"slow_s": snappedf(slow_s, 0.01), "fast_s": snappedf(fast_s, 0.01),
+		"slow_hull": snappedf(slow_hull, 0.1), "fast_hull": snappedf(fast_hull, 0.1),
+		"stop_tax": snappedf((slow_hull / slow_s) / (fast_hull / fast_s), 0.001) if slow_s > 0.0 and fast_s > 0.0 and fast_hull > 0.0 else null,
+		"slow_scrap": snappedf(slow_scrap, 0.1), "fast_scrap": snappedf(fast_scrap, 0.1),
+		"pooled_stop_tax": snappedf(((slow_hull + slow_scrap) / slow_s) / ((fast_hull + fast_scrap) / fast_s), 0.001) if slow_s > 0.0 and fast_s > 0.0 and fast_hull + fast_scrap > 0.0 else null,
+		"first_hit": first,
+		"hull_lost": snappedf(hull_lost, 0.1),
+	}
+
+
 static func baseline(f: Dictionary) -> Dictionary:
 	var tax = f.get("stop_tax")
 	var out := {"share": share_of(f), "stop_tax": -1.0, "first_hit": first_hit_of(f), "miss": ""}

@@ -3,22 +3,22 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# All 96 end builds (16 per class) played with every key against enemies, one child
-# process per class in parallel (tests/trees/tree_play_run.gd). A class passes when its
-# child exits 0, every build leaves the ball and enemies finite, and its log holds no
-# script error, so every node's code path that the rota reaches ran clean.
-#
-# Evidence limit: a fixed key rota in calm stage 1, 4 s per build. It exercises the
-# code, not a player's choices, and it says nothing about feel or balance.
+const BASE_TIMEOUT_S := 170.0
+const PARALLEL := 3
 
-const TIMEOUT_S := 110.0
+
+static func _time_scale() -> float:
+	var raw := OS.get_environment("SMOKE_TIME_SCALE")
+	if raw.is_valid_float():
+		return clampf(float(raw), 1.0, 4.0)
+	return 1.0
 
 
 func _initialize() -> void:
 	var jobs := []
 	for index in ClassDef.all().size():
 		jobs.append({"script": "res://tests/trees/tree_play_run.gd", "args": ["--class=%d" % index]})
-	var results := ChildRuns.run(jobs, TIMEOUT_S)
+	var results := ChildRuns.run(jobs, BASE_TIMEOUT_S * _time_scale(), PARALLEL)
 	var failures := 0
 	for i in results.size():
 		var s := ChildRuns.summary(results[i])

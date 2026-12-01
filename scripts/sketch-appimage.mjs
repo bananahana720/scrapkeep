@@ -11,9 +11,16 @@ const exportRoot = path.join(root, "artifacts/local/core-loop-export");
 const iconSource = path.join(root, "scripts/appimage/scrapkeep.svg");
 const installScript = path.join(root, "scripts/appimage/install.sh");
 export const APP_ID = "scrapkeep";
-// quirk: Godot 4.7.2 derives X11 WM_CLASS from application/config/name; StartupWMClass must match it.
 export const WM_CLASS = "Scrapkeep";
 export const EXECUTABLE = "core-loop.x86_64";
+export const SITTING_LOOP_FLAGS = [
+  "--heat=on",
+  "--overtime=on",
+  "--called-shot=on",
+  "--marked-hull=on",
+  "--moss-scale=on",
+  "--carry-core=on",
+];
 const tarballName = /^scrapkeep-core-loop-([0-9a-f]{7,40}(?:-dirty)?)\.tar\.gz$/;
 const toolNames = ["appimagetool", "appimagetool-x86_64.AppImage", "appimagetool.AppImage"];
 
@@ -55,6 +62,7 @@ export function newestTarball(
 }
 
 export function desktopEntry({ exec, icon = APP_ID }) {
+  const mainExec = exec + " -- " + SITTING_LOOP_FLAGS.join(" ");
   return (
     [
       "[Desktop Entry]",
@@ -62,7 +70,7 @@ export function desktopEntry({ exec, icon = APP_ID }) {
       "Name=Scrapkeep",
       "GenericName=Roguelite",
       "Comment=Roll a scrap-mech ball through three worlds with a harpoon",
-      "Exec=" + exec,
+      "Exec=" + mainExec,
       "Icon=" + icon,
       "Terminal=false",
       "StartupNotify=true",
@@ -72,11 +80,11 @@ export function desktopEntry({ exec, icon = APP_ID }) {
       "Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;",
       "",
       "[Desktop Action sitting-earned]",
-      "Name=Scrapkeep sitting (fresh profile, unlocks earned)",
+      "Name=Scrapkeep World 1 sitting (fresh profile, unlocks earned)",
       "Exec=" + exec + " -- --profile=sitting-earned",
       "",
       "[Desktop Action sitting]",
-      "Name=Scrapkeep sitting (all pilots, save untouched)",
+      "Name=Scrapkeep World 1 sitting (all pilots, save untouched)",
       "Exec=" + exec + " -- --profile=sitting",
       "",
       "[Desktop Action sitting-alpha-earned]",

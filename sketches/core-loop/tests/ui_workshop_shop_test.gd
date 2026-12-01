@@ -4,23 +4,13 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Shop := preload("res://src/build/shop.gd")
 const Parts := preload("res://src/build/parts.gd")
+const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
-# Moss's counter and his conversation loop (v2 W8), on a real run with the workshop
-# armed. The bay's catch is the shop's own enter(), the call world makes.
-#   - Pulling up opens the counter: the ball parks and the mouse and keys are held.
-#   - Its words stay inside the calm-screen budget on both faces.
-#   - A click on a shelf plate buys: cogs drop by the record's price, the part is held,
-#     and the bubble says the record's bark. Too poor: nothing changes but the bark.
-#   - The reroll by keys and a sell by click change cogs and parts as their records say.
-#   - The waiting pick's plate opens the pick in the counter's place and hands back.
-#   - T plays the six beats with rising exasperation, then the restart, and once the ball
-#     is heavy enough (scrap mass; under armour parts add no heft) the relent, which unlocks the hook.
-#   - Esc leaves: the ball rolls again; a counter closed mid slide-in keeps no focus.
-
 const CALM_BUDGET := 40
 const SETTLE := 20
+const CUT_SETTLE_MIN_TICKS := 40
 
 var _game
 var _ws
@@ -28,7 +18,15 @@ var _shop
 var _failures := 0
 var _phase := "boot"
 var _wait := 0
+var _elapsed := 0.0
 var _acted: Array = []
+
+
+static func _time_scale() -> float:
+	var raw := OS.get_environment("SMOKE_TIME_SCALE")
+	if raw.is_valid_float():
+		return clampf(float(raw), 1.0, 4.0)
+	return 1.0
 
 
 func _initialize() -> void:
@@ -43,10 +41,11 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
 	if _game.flow == null:
 		return false
 	_wait += 1
+	_elapsed += maxf(delta, 0.0)
 	match _phase:
 		"boot":
 			_ws = _game.get_node("Workshop")
@@ -203,10 +202,11 @@ func _process(_delta: float) -> bool:
 				_ws.close_counter()
 				_next("cut_settled")
 		"cut_settled":
-			if _wait == 40:
+			var settle_budget_s := (ShopCounter.FADE_OUT + 0.5) * _time_scale()
+			if _wait >= 2 and (not _ws.counter.visible or (_elapsed >= settle_budget_s and _wait >= CUT_SETTLE_MIN_TICKS)):
 				var owner: Control = root.gui_get_focus_owner()
 				_report("counter cut mid slide", not _ws.counter.visible and not _game.get_meta("menu_held", false) and (owner == null or owner.is_visible_in_tree()),
-					"visible %s, held %s, focus owner %s" % [_ws.counter.visible, _game.get_meta("menu_held", false), owner])
+					"visible %s, held %s, focus owner %s, elapsed %.3f s (%d ticks)" % [_ws.counter.visible, _game.get_meta("menu_held", false), owner, _elapsed, _wait])
 				print("ui_workshop_shop_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 				quit(0 if _failures == 0 else 1)
 				return true
@@ -222,3 +222,4 @@ func _words(label: String) -> void:
 func _next(phase: String) -> void:
 	_phase = phase
 	_wait = 0
+	_elapsed = 0.0

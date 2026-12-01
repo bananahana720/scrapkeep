@@ -8,6 +8,7 @@ import {
   APP_ID,
   AppImageError,
   EXECUTABLE,
+  SITTING_LOOP_FLAGS,
   appImageName,
   appImageToolArgs,
   appRun,
@@ -66,10 +67,11 @@ test("newestTarball picks the most recently written export and ignores other fil
   );
 });
 
-test("the desktop entry names the game, its icon and the Game category", () => {
+test("the desktop entry names the game, its icon, main/sitting loop parity and the Game category", () => {
   const entry = desktopEntry({ exec: APP_ID });
+  const loopArgs = SITTING_LOOP_FLAGS.join(" ");
   assert.ok(entry.startsWith("[Desktop Entry]\nType=Application\nName=Scrapkeep\n"));
-  assert.match(entry, /^Exec=scrapkeep$/m);
+  assert.match(entry, new RegExp(`^Exec=scrapkeep -- ${loopArgs}$`, "m"));
   assert.match(entry, new RegExp(`^Icon=${APP_ID}$`, "m"));
   assert.match(entry, /^Categories=Game;ActionGame;$/m);
   assert.match(entry, /^Terminal=false$/m);
@@ -77,13 +79,13 @@ test("the desktop entry names the game, its icon and the Game category", () => {
   assert.match(entry, /^Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;$/m);
   assert.ok(
     entry.includes(
-      "\n[Desktop Action sitting-earned]\nName=Scrapkeep sitting (fresh profile, unlocks earned)\nExec=scrapkeep -- --profile=sitting-earned\n",
+      "\n[Desktop Action sitting-earned]\nName=Scrapkeep World 1 sitting (fresh profile, unlocks earned)\nExec=scrapkeep -- --profile=sitting-earned\n",
     ),
     entry,
   );
   assert.ok(
     entry.includes(
-      "\n[Desktop Action sitting]\nName=Scrapkeep sitting (all pilots, save untouched)\nExec=scrapkeep -- --profile=sitting\n",
+      "\n[Desktop Action sitting]\nName=Scrapkeep World 1 sitting (all pilots, save untouched)\nExec=scrapkeep -- --profile=sitting\n",
     ),
     entry,
   );
@@ -234,7 +236,11 @@ test("buildAppImage lays out the AppDir, packs it and installs the app-menu entr
   assert.ok(statSync(path.join(appDir, "usr/lib/scrapkeep", EXECUTABLE)).mode & 0o100);
   assert.ok(existsSync(path.join(appDir, "usr/lib/scrapkeep/music_ace/spillway/manifest.json")));
   assert.ok(statSync(path.join(appDir, "AppRun")).mode & 0o100);
-  assert.match(readFileSync(path.join(appDir, "scrapkeep.desktop"), "utf8"), /^Exec=scrapkeep$/m);
+  const loopArgs = SITTING_LOOP_FLAGS.join(" ");
+  assert.match(
+    readFileSync(path.join(appDir, "scrapkeep.desktop"), "utf8"),
+    new RegExp(`^Exec=scrapkeep -- ${loopArgs}$`, "m"),
+  );
   assert.ok(existsSync(path.join(appDir, "scrapkeep.svg")));
   assert.ok(existsSync(path.join(appDir, ".DirIcon")));
   assert.equal(
@@ -256,7 +262,10 @@ test("buildAppImage lays out the AppDir, packs it and installs the app-menu entr
   const entry = readFileSync(path.join(share, "applications/scrapkeep.desktop"), "utf8");
   assert.match(
     entry,
-    new RegExp(`^Exec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage$`, "m"),
+    new RegExp(
+      `^Exec=${share.replace(/[.]/g, "\\.")}/scrapkeep/Scrapkeep\\.AppImage -- ${loopArgs}$`,
+      "m",
+    ),
   );
   assert.match(
     entry,
@@ -295,7 +304,8 @@ test("the AppImage installs and uninstalls itself with --install and --uninstall
   const app = path.join(dataHome, "scrapkeep/Scrapkeep.AppImage");
   assert.equal(readFileSync(app, "utf8"), "image");
   const entry = readFileSync(path.join(dataHome, "applications/scrapkeep.desktop"), "utf8");
-  assert.ok(entry.includes(`\nExec="${app}"\nTryExec=${app}\n`), entry);
+  const loopArgs = SITTING_LOOP_FLAGS.join(" ");
+  assert.ok(entry.includes(`\nExec="${app}" -- ${loopArgs}\nTryExec=${app}\n`), entry);
   assert.match(entry, /^Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;$/m);
   assert.ok(
     entry.includes(`\nExec="${app}" -- --profile=sitting-earned --final-world=last\n`),
