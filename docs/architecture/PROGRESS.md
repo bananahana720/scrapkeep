@@ -51,6 +51,7 @@ Append-only ledger of reviewed, gate-verified batches landed serially onto `redu
 | `2` | **DC-1** | `c9c80cce9` *(from `5b64754bd`)* | `docs-curator` | `PASS` (`#34`) | Centralized all open inquiries, promise calls, 20 Gate/loop assumptions, and sitting prompts into `project-guide/handoff/OPEN-INQUIRIES.md`; condensed `15` handoff/decisions/lessons/promises docs (`526,260 B -> 185,228 B`, **`-341,032 B` / `-64.8%`**, `-943` net lines) preserving `102/102` active rulings and all anchors. | `check:docs`, `check:project`, `check:skills`, `check:agents`, `sketch:placeholders`, `npm test`, `pre-push` |
 | `2` | **UP-1** | `a5624f827` *(from `b39e3489d`)* | `godot-ui-pres` | `PASS` (`#49`) | Extracted `tools/w12_side_rig.gd` (migrated 13 `w12_*side*.gd`), `src/ui/page_shell.gd` + `UiDraw.label()`, unified spatial WAV/RIFF onto `FoleyAudio` & 5x `_relative` onto `RecipeProps.relative_transform()`, broke `SCC-6` (`controls_diagram <-> field_notes`) + 2 intra-`presentation` cycles (`crew_lamp`, `codex_banner`); **`-4,187` net LOC** (`0` TLA+/SHA-pin touches). | `import-stamp.mjs import`, `sketch:lint`, focused UI/presentation `sketch:fast` tests, `check:project`, `check:docs`, `pre-push` |
 | `2` | **DC-2 + DC-3 + DC-2-fix** | `ef2b53ce3`, `3031880a0`, `035f1bec5` *(from `90b7de26a`..`9c96fa095`)* | `docs-curator` | `PASS` (`#54`) | Condensed root docs (`BACKLOG`, `TRACKING`, `ORCHESTRATOR`, `CONTRIBUTING`, `README`, `BIBLE`, `AGENTS`, `adr/README` indexing both `TADR-011`s), pruned `DESIGN-NOTES`, `CONTRACTS`, 8 superseded `design-v3` plans, and 2 historical TSVs (`docs/decisions.tsv`, `lane-ledger.tsv`), harvested `DESIGN-NOTES` `L3018–3073`, and repaired all **`173` broken Markdown links** across `sketches/core-loop/**/*.md`; **`-2,425,866 B` / `-14,307` lines** (`-2.77 MB` / `-15,250` lines cumulative with `DC-1`, `0` file deletions). | `check:docs`, `check:project`, `check:skills`, `check:agents`, `sketch:lint`, `npm test`, `pre-push` |
+| `2` | **NG-2** | `10ec918c7`, `45013f4f3` *(from `32bacb2bc`, `2b7338316`)* | `node-arch-guards` | `PASS` (`#60`) | Built canonical `scripts/lib/{cli,git,godot-runtime,fs-walk}.mjs`, migrated `63` scripts (`-622` net caller LOC), fixed `7` buggy `i += 2` receipt CLI loops and `6` additional macOS/live-save/temp-dir leaks, and enforced **Rules `N1` + `N2`** in `scripts/check-node-arch.mjs` (`119` non-test JS/MJS files, `0` findings). | `npm test` (`1,267` total, `0` fail), `node-tests --shuffle`, `lint:js`, `check:node-arch`, `check:project`, `check:docs`, `pre-push` |
 
 ---
 
@@ -60,8 +61,9 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 
 | Metric | Baseline (`aa5c74047`) | Current | Net Delta |
 | --- | ---: | ---: | ---: |
-| Orphaned Node test suites | `13` | `0` | `-13` (`-100%`) |
-| Live-save / temp-dir isolation leaks | `6` | `0` | `-6` (`-100%`) |
+| Orphaned Node test suites | `13` | `0` *(Rule `N1` enforced)* | `-13` (`-100%`) |
+| Live-save / temp-dir isolation leaks | `12` *(6 in NG-1 + 6 in NG-2)* | `0` *(Rule `N2` enforced)* | `-12` (`-100%`) |
+| Node `scripts/` migrated to `scripts/lib/` | `0` | `63` scripts (`-622` net caller LOC, `7` `i += 2` parsers fixed) | `+63` unified |
 | Project documentation bloat (`DC-1`..`DC-3` set) | `4,292,000+ B` | `-2,766,898 B` pruned (`-15,250` L) | `-2.77 MB` (`0` broken links, `173` fixed) |
 | Compile-time GDScript SCCs | `6` | `5` *(SCC-6 broken; CS-1, SW-1 in flight)* | `-1` |
 | Two-file `preload` + `load()` cycles | `4` | `2` *(`crew_lamp`, `codex_banner` broken)* | `-2` |
