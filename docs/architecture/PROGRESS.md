@@ -59,6 +59,7 @@ Append-only ledger of reviewed, gate-verified batches landed serially onto `redu
 | `2` | **NG-3b** *(pool `NG-3`)* | `75baa200f` *(from `30f09e098`)* | `node-arch-guards` | `PASS` (`#84`) | Added mechanically enforced GDScript architecture guards in `scripts/sketch-lint-arch.mjs` + `scripts/sketch-lint.mjs` (`L11a` Tarjan compile-time SCC ratchet pinned at `3`, `L11b` unconditional `0`-baseline `src`/`tools -> res://tests/*.gd` ban + 7-tier DAG ratchet pinned at `312` sites, `L12` cross-file `_` reach-in ratchet pinned at `760` sites, monotonic `--sync-baseline` downward-only updater), expanded `lint:js`/`format:check` to `.agents/skills`, and polished `#67` notes (`sitting-kit/serve.mjs`, `check-project.mjs`). | `sketch:lint` (`1.28s`, `0` findings), `lint:js` (`219` files), `format:check` (`217` files), `check:node-arch` (`N1`–`N5`), `check:project`, `check:docs`, `npm test`, `pre-push` |
 | `3` | **UP-3** | `20c4cc656` *(from `b8e848d9e`)* | `godot-ui-pres` | `PASS` (`#94`) | Broke **`SCC-1`** (`bake_look`, `enemy_motion`) & **`SCC-3`** (`arena_bowl_dress`) ratcheting `L11a` `3 -> 1`, migrated `hero_assets.gd`, `arena_waking_dress.gd`, and `park_props.gd` onto `SW-1` public APIs ratcheting **`L12` `760 -> 719`** (`-41` sites), and wired all `8` `CS-1`/`SW-1` `reset_for_tests()` hooks into `tools/test_batch_driver.gd` (`0` TLA+ touches). | `sketch-lint --sync-baseline` (`L11a=1`, `L12=719`), `import-stamp.mjs import`, focused `sketch:fast --shuffle`, `check:project`, `check:docs`, `pre-push` |
 | `3` | **DC-4** | `626f582c7` *(from `e9ee1cab6`)* | `docs-curator` | `PASS` (`#104`) | Added `adr/TADR-012-enforced-architecture-and-toolchain.md` (`Status: Accepted`) codifying the 7-tier GDScript DAG (`L11a`/`L11b`/`L12` + `--sync-baseline`), canonical `scripts/lib/*` + `N1`–`N5` guards, and centralized `docs/architecture/*` + `OPEN-INQUIRIES.md` ownership; indexed `TADR-012` in `adr/README.md`. | `check:docs` (`284` MD, `1,548` links), `check:project`, `pre-push` |
+| `3` | **CS-2** *(folded `CS-3`, `CS-4`)* | `4f981cc22` *(from `0cc1e8ad9`)* | `godot-core-state` | `PASS` (`#112`) | Broke final **`SCC-5`** (`player_ball <-> combat/weapons`, moving Kest constants to `tuning.gd` & `STRIKE_DAMAGE` to `contact.gd`) -> **`L11a` `1 -> 0` (ZERO compile-time SCCs repo-wide!)**; unified `Parts._roll_core` + `RollSpec` + full `reset_for_tests()`, extracted `core/app_shell.gd` & `core/bindings.gd`, thinned `game.gd` (`L11b` `312 -> 295`, `L12` `719 -> 714`), added `SafeStore.shape_ok`, `Profile` camp accessors, `RigidBall.has_floor_contact()`, and typed `RunState`/`Context` fields; synced `6` TLA+ coverage files (`11/11` `drifted: NONE`). | `sketch-lint --sync-baseline` (`L11a=0`, `L11b=295`, `L12=714`), `11/11` TLA+ `drifted: NONE`, `import-stamp.mjs import`, focused Godot tests, `check:project`, `check:docs`, `check:skills`, `pre-push` |
 
 ---
 
@@ -72,13 +73,13 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 | Live-save / temp-dir isolation leaks | `12` *(6 in NG-1 + 6 in NG-2)* | `0` *(Rule `N2` + read/write `safety-gate`)* | `-12` (`-100%`) |
 | JS/MJS formatting & `/no-comments` violations | `68` `format:check` fails + `25` commented files | `0` *(Rule `N3`–`N5` + `format:check` PASS across `217` files)* | `-100%` |
 | Node `scripts/` migrated to `scripts/lib/` | `0` | `63` scripts + unified `markdown.mjs`, `env-registry.mjs`, `sketch-lint-arch.mjs` | `+63` unified |
-| Project documentation bloat & link coverage (`DC-1`..`DC-3` + `NG-3a`) | `4,292,000+ B` (`51` MD checked) | `-2,766,898 B` pruned (`-15,250` L); `283` MD files checked | `-2.77 MB` (`0` broken links across `1,534` links) |
+| Project documentation bloat & link coverage (`DC-1`..`DC-4` + `NG-3a`) | `4,292,000+ B` (`51` MD checked) | `-2,766,898 B` pruned (`-15,250` L); `284` MD files checked | `-2.77 MB` (`0` broken links across `1,548` links) |
 | `src`/`tools -> res://tests/*.gd` imports | `12` | `0` *(unconditionally banned by `L11b`)* | `-12` (`-100%`) |
-| Compile-time GDScript SCCs (`L11a` enforced) | `6` | `1` *(`SCC-1`, `SCC-2`, `SCC-3`, `SCC-4`, `SCC-6` broken; `CS-2` breaking `SCC-5`)* | `-5` (`-83.3%`) |
-| Upward `src -> src` DAG sites (`L11b` enforced) | `315` | `312` *(ratcheted across `130` files)* | `-3` |
+| Compile-time GDScript SCCs (`L11a` enforced) | `6` | `0` *(all `SCC-1`..`SCC-6` eliminated!)* | `-6` (`-100%`) |
+| Upward `src -> src` DAG sites (`L11b` enforced) | `315` | `295` *(ratcheted across `128` files)* | `-20` (`-6.3%`) |
 | Two-file `preload` + `load()` cycles | `4` | `2` *(`crew_lamp`, `codex_banner` broken)* | `-2` (`-50%`) |
-| Cross-file private `_` reach-ins (`L12` enforced) | `908` | `719` *(ratcheted via `--sync-baseline`; `SW-2`/`CS-2` in flight)* | `-189` (`-20.8%`) |
+| Cross-file private `_` reach-ins (`L12` enforced) | `908` | `714` *(ratcheted via `--sync-baseline`; `SW-2` in flight)* | `-194` (`-21.4%`) |
 | Giant files `>= 1,500` LOC (`D5`) | `19` | `18` *(`rivet_kit.gd` `1,761 -> 1,170` L)* | `-1` |
 | `sketch-lint` `L2` raw-IO baseline | `2` | `1` *(`codex.gd` removed)* | `-1` (`-50%`) |
-| GDScript net LOC reduction (`sketches/core-loop/`) | `0` | `-4,744` | `-4,744` LOC |
+| GDScript net LOC reduction (`sketches/core-loop/`) | `0` | `-4,622` | `-4,622` LOC |
 | TLA+ formal models in sync | `11 / 11` | `11 / 11` | `0` drift |
