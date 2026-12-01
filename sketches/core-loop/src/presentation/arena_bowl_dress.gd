@@ -276,23 +276,13 @@ func _take(view: MeshInstance3D, scene: Node, result: Dictionary) -> bool:
 		if arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
 			return false
 		mesh.surface_set_material(surface, _slot_material(String(source.resource_name)))
-	result[String(view.name)] = {"mesh": mesh, "local": _relative(view, scene)}
+	result[String(view.name)] = {"mesh": mesh, "local": RecipeProps.relative_transform(view, scene)}
 	return true
 
 
 static func _close(reading: Dictionary, required: Array) -> Dictionary:
 	reading.scene.free()
 	return reading.result if reading.ok and reading.result.size() == required.size() else {}
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var transform := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			transform = walk.transform * transform
-		walk = walk.get_parent()
-	return transform
 
 
 func _slot_material(slot: String) -> StandardMaterial3D:

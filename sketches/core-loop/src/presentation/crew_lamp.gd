@@ -1,7 +1,8 @@
 extends Node3D
 
-const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const CrewLampField := preload("res://src/presentation/crew_lamp_field.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 
 
 const ROWS := {
@@ -19,16 +20,12 @@ const ROWS := {
 	"winch_drone": {"part": "WinchBody/Body", "at": Vector3(0.0, 0.95, 0.39)},
 }
 
-const LENS := 0.085
-const LENS_DEPTH := 0.06
 const SWELL := 2.6
 const REST := 0.25
-const PEAK := 1.3
+const PEAK := CrewLampField.PEAK
 const REST_TINT := 0.45
-const REST_COLOUR := Palette.LEDGER
 const FADE := 0.3
 const FIELD := "CrewLamps"
-const FIELD_ROOM := 48
 
 var warmth := 0.0
 var _out := false
@@ -42,28 +39,19 @@ static func fit(pivot: Node3D, kind: String, world: Node) -> Node3D:
 	var part := pivot.get_node_or_null(NodePath(String(row.part))) as Node3D
 	if part == null:
 		return null
-	var lamp: Node3D = (load("res://src/presentation/crew_lamp.gd") as GDScript).new()
+	var lamp: Node3D = new()
 	lamp.name = "CrewLamp"
 	part.add_child(lamp)
-	lamp.transform = Transform3D(Basis.IDENTITY, _in_part(part, pivot) * (row.at as Vector3))
+	lamp.transform = Transform3D(Basis.IDENTITY, RecipeProps.relative_transform(part, pivot).affine_inverse() * (row.at as Vector3))
 	lamp._field = _field_in(world)
 	lamp._field.join(lamp)
 	return lamp
 
 
-static func _in_part(part: Node3D, pivot: Node3D) -> Transform3D:
-	var to_part := Transform3D.IDENTITY
-	var node: Node = part
-	while node != null and node != pivot:
-		to_part = (node as Node3D).transform * to_part
-		node = node.get_parent()
-	return to_part.affine_inverse()
-
-
 static func _field_in(world: Node) -> Node3D:
 	var found := world.get_node_or_null(FIELD) as Node3D
 	if found == null:
-		found = (load("res://src/presentation/crew_lamp_field.gd") as GDScript).new()
+		found = CrewLampField.new()
 		found.name = FIELD
 		world.add_child(found)
 	return found

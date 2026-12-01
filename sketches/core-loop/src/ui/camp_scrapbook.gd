@@ -3,7 +3,7 @@ extends Control
 
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ComicPage := preload("res://src/ui/comic_page.gd")
 const CampLines := preload("res://src/core/camp_lines.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
@@ -44,10 +44,9 @@ func _init() -> void:
 	_holder.offset_bottom = -64.0
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_holder)
-	_count = _label(UiTokens.LABEL, Palette.AMBER)
+	_count = UiDraw.label(UiTokens.LABEL, Palette.AMBER)
 	_count.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_count.offset_top = 22.0
-	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_count)
 	_hint = CreditsHint.new()
 	_hint.name = "Keys"
@@ -55,12 +54,10 @@ func _init() -> void:
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -52.0
 	add_child(_hint)
-	_empty = _label(UiTokens.LABEL, Palette.SAND)
+	_empty = UiDraw.label(UiTokens.LABEL, Palette.SAND, EMPTY_LINE)
 	_empty.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.text = EMPTY_LINE
 	add_child(_empty)
 
 
@@ -123,15 +120,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _label(font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
-
-
 static func attach(hub) -> void:
 	var game = hub.game
 	var dir: String = game.storage_dir if game != null and game.get("storage_dir") != null else "user://"
@@ -177,14 +165,9 @@ static func show_line(layer: Node, text: String) -> Control:
 	style.set_border_width_all(3)
 	style.set_content_margin_all(8)
 	card.add_theme_stylebox_override("panel", style)
-	var label := Label.new()
-	label.text = text
+	var label := UiDraw.label(UiTokens.BODY, Palette.CHARCOAL, text, HORIZONTAL_ALIGNMENT_LEFT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = 420.0
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", UiTokens.BODY)
-	label.add_theme_color_override("font_color", Palette.CHARCOAL)
 	card.add_child(label)
 	card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	card.offset_left = 24.0

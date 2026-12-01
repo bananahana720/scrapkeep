@@ -72,22 +72,6 @@ static func word_colour(tint: Color) -> Color:
 	return Color(tint.lerp(BONE, LIGHTEN), 1.0)
 
 
-static func contrast(a: Color, b: Color) -> float:
-	var la := _luminance(a)
-	var lb := _luminance(b)
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
-
-
-static func _luminance(c: Color) -> float:
-	var out := 0.0
-	var weights := [0.2126, 0.7152, 0.0722]
-	var channels := [c.r, c.g, c.b]
-	for i in 3:
-		var v: float = channels[i]
-		out += weights[i] * (v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4))
-	return out
-
-
 func extent() -> Vector2:
 	var w := ICON + GAP + UiDraw.width(title, FONT)
 	if line.is_empty():

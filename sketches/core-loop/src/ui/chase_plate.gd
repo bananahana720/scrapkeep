@@ -5,6 +5,7 @@ const Secrets := preload("res://src/core/secrets.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
@@ -71,8 +72,7 @@ func _init(read: Dictionary) -> void:
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size.x = WIDTH
 		column.add_child(text)
-		var pays := _label(String(read["pays"]), UiTokens.CAPTION, _works().quiet)
-		pays.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
+		var pays := UiDraw.label(UiTokens.CAPTION, _works().quiet, String(read["pays"]), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.OLD_WORKS))
 		column.add_child(pays)
 	var count: Dictionary = read["secrets"]
 	if not count.is_empty():
@@ -81,8 +81,7 @@ func _init(read: Dictionary) -> void:
 			gap.custom_minimum_size.y = UiTokens.GAP_S
 			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			column.add_child(gap)
-		var secrets := _label("%s secrets" % count["name"], UiTokens.BODY, _works().ink)
-		secrets.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
+		var secrets := UiDraw.label(UiTokens.BODY, _works().ink, "%s secrets" % count["name"], HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.OLD_WORKS))
 		column.add_child(secrets)
 		var pips := _line(column)
 		pips.name = "Pips"
@@ -128,13 +127,3 @@ func _icon(shape: String, tint: Color, side: float) -> TextureRect:
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
-
-
-func _label(words: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = words
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

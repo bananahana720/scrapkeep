@@ -5,7 +5,6 @@ const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
-const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
@@ -302,10 +301,6 @@ func _on_flow_changed(state: String) -> void:
 	banner.dismiss(state in BANNER_SCREENS)
 	if not state in BANNER_SCREENS:
 		banner._next()
-
-
-func codex_style() -> Dictionary:
-	return CodexStyle.style()
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:

@@ -5,7 +5,8 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
-const Icons := preload("res://src/ui/icons.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
@@ -18,16 +19,6 @@ const TABS := ["entries", "arcs", "pairs", "trail", "foreman"]
 const TAB_WORDS := {"entries": "Entries", "arcs": "Crew arcs", "pairs": "Chemistry", "trail": "Wire trail", "foreman": "Foreman"}
 const WIDTH := 1020.0
 const SERIAL := 81
-const CAST_NAMES := {
-	"pylon_engineer": "Sable",
-	"runner_gunner": "Rivet",
-	"demolitions_caster": "Kest",
-	"tarn": "Tarn",
-	"tally": "Tally",
-	"remembered_cannon": "Cannon",
-	"moss": "Moss",
-	"patch": "Patch",
-}
 const AXIS_NAMES := {
 	"chronic_gambler": "Risk taker",
 	"kindness_regular": "Kindness regular",
@@ -104,12 +95,12 @@ func _init() -> void:
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hcol.add_child(strip)
 	for tab_id in TABS:
-		var btn := _tab_button(tab_id)
+		var btn := PageShell.tab_button("Tab_" + tab_id, TAB_WORDS[tab_id], 106.0, UiTokens.CAPTION, UiTokens.Hand.KEEPER, 110 + tab_id.hash())
 		btn.pressed.connect(func(): show_tab(tab_id))
 		strip.add_child(btn)
 		tab_buttons[tab_id] = btn
 
-	_summary_label = _label("", UiTokens.CAPTION, Palette.SAND)
+	_summary_label = UiDraw.label(UiTokens.CAPTION, Palette.SAND, "", HORIZONTAL_ALIGNMENT_LEFT)
 	hcol.add_child(_summary_label)
 
 	var split := HBoxContainer.new()
@@ -205,17 +196,11 @@ func show_tab(tab_id: String) -> void:
 
 
 func step_tab(delta: int) -> void:
-	var idx := TABS.find(active_tab)
-	show_tab(TABS[posmod((0 if idx < 0 else idx) + delta, TABS.size())])
+	show_tab(PageShell.step_tab(TABS, active_tab, delta))
 
 
 func focus_first() -> void:
-	if not is_visible_in_tree():
-		return
-	if not _focus_ring.is_empty() and is_instance_valid(_focus_ring[0]):
-		_focus_ring[0].grab_focus()
-	elif is_instance_valid(back):
-		back.grab_focus()
+	PageShell.focus_first(self, _focus_ring, back)
 
 
 func open_entry(id: String) -> void:
@@ -278,7 +263,7 @@ func open_pair(pair_id: String) -> void:
 		lines.append("Beat 1   Camp spark logged")
 		for row in b1:
 			if row is Dictionary:
-				lines.append("%s   %s" % [_speaker_name(String(row.get("speaker", ""))), String(row.get("text", ""))])
+				lines.append("%s   %s" % [_cast_name(String(row.get("speaker", ""))), String(row.get("text", ""))])
 	else:
 		lines.append("Beat 1   Walk past both pilots in camp.")
 	lines.append("")
@@ -289,7 +274,7 @@ func open_pair(pair_id: String) -> void:
 		for spk in variants:
 			var vlist = variants[spk]
 			if vlist is Array and not vlist.is_empty():
-				lines.append("%s   %s" % [_speaker_name(String(spk)), String(vlist[0])])
+				lines.append("%s   %s" % [_cast_name(String(spk)), String(vlist[0])])
 	else:
 		lines.append("Beat 2   Bring the pair into a run.")
 	lines.append("")
@@ -325,14 +310,8 @@ func open_trail_node(node_id: String) -> void:
 
 
 func _rebuild() -> void:
-	for tab_id in tab_buttons:
-		var btn: Button = tab_buttons[tab_id]
-		var on: bool = tab_id == active_tab
-		btn.add_theme_color_override("font_color", Palette.AMBER if on else Palette.SAND)
-		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+	PageShell.sync_tabs(tab_buttons, active_tab)
+	PageShell.clear_children(_list)
 	rows.clear()
 	arc_rows.clear()
 	pair_rows.clear()
@@ -521,7 +500,12 @@ func _patch_revealed() -> bool:
 func _cast_label(cast_id: String) -> String:
 	if cast_id == "patch" and not _patch_revealed():
 		return "Unsigned"
-	return String(CAST_NAMES.get(cast_id, cast_id.capitalize()))
+	return _cast_name(cast_id)
+
+
+static func _cast_name(id: String) -> String:
+	var def = ClassDef.by_id(id)
+	return String(def.display_name) if def != null else id.capitalize()
 
 
 func _chapter_chase(ch: Dictionary) -> String:
@@ -566,13 +550,8 @@ func _pair_title(pair: Dictionary) -> String:
 	var pilots: Array = pair.get("pilots", [])
 	var names: Array[String] = []
 	for pid in pilots:
-		var def = ClassDef.by_id(String(pid))
-		names.append(String(def.display_name) if def != null else String(CAST_NAMES.get(String(pid), String(pid).capitalize())))
+		names.append(_cast_name(String(pid)))
 	return " and ".join(names)
-
-
-func _speaker_name(speaker: String) -> String:
-	return String(CAST_NAMES.get(speaker, speaker.capitalize()))
 
 
 func _read_row(id: String, entry: Dictionary) -> void:
@@ -590,96 +569,13 @@ func _row_button(id: String) -> Button:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, id.hash())
-		box.content_margin_left = UiTokens.GAP_M
-		box.content_margin_right = UiTokens.GAP_M
-		box.content_margin_top = UiTokens.GAP_XS
-		box.content_margin_bottom = UiTokens.GAP_XS
-		box.border_color = Palette.SAND if state in ["hover", "focus"] else (Palette.AMBER if state == "pressed" else UiTokens.LINE)
-		box.border_width = 3.0 if state == "focus" else 1.5
-		if state == "focus":
-			box.bg_color = Color(box.bg_color, 0.0)
-			box.rivets = false
-			box.halftone = false
-		button.add_theme_stylebox_override(state, box)
+	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_XS, 1.5)
 	return button
 
 
-func _tab_button(tab_id: String) -> Button:
-	var btn := Button.new()
-	btn.name = "Tab_" + tab_id
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.text = TAB_WORDS[tab_id]
-	btn.add_theme_font_override("font", UiFonts.bold())
-	btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
-	btn.custom_minimum_size = Vector2(106.0, UiTokens.TARGET)
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 110 + tab_id.hash())
-	plate.set_content_margin_all(UiTokens.GAP_XS)
-	btn.add_theme_stylebox_override("normal", plate)
-	return btn
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_override("font", UiFonts.bold())
-	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", color)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return lbl
-
-
 func _move(direction: int) -> void:
-	var controls: Array = _focus_ring + [back]
-	if controls.is_empty():
-		return
-	var index := controls.find(get_viewport().gui_get_focus_owner())
-	var next: Control = controls[0 if index < 0 else posmod(index + direction, controls.size())]
-	if is_instance_valid(next):
-		next.grab_focus()
+	PageShell.move_focus(_focus_ring + [back], get_viewport(), direction)
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
-		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var code: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-		match code:
-			KEY_Q:
-				step_tab(-1)
-				get_viewport().set_input_as_handled()
-				return
-			KEY_E:
-				step_tab(1)
-				get_viewport().set_input_as_handled()
-				return
-			KEY_DOWN, KEY_S:
-				_move(1)
-				get_viewport().set_input_as_handled()
-				return
-			KEY_UP, KEY_W:
-				_move(-1)
-				get_viewport().set_input_as_handled()
-				return
-	elif event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			step_tab(-1)
-			get_viewport().set_input_as_handled()
-			return
-		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
-			step_tab(1)
-			get_viewport().set_input_as_handled()
-			return
-	if event.is_action_pressed("ui_down", true):
-		_move(1)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_up", true):
-		_move(-1)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_accept"):
-		var focused := get_viewport().gui_get_focus_owner()
-		if focused is BaseButton and is_ancestor_of(focused) and not (focused as BaseButton).disabled:
-			(focused as BaseButton).pressed.emit()
-			get_viewport().set_input_as_handled()
+	PageShell.handle_tabbed_input(self, event, step_tab, _move)

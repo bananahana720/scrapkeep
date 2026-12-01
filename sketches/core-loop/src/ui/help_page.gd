@@ -5,7 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Icons := preload("res://src/ui/icons.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -125,9 +125,8 @@ func _mechanics_row(ids: Array) -> HBoxContainer:
 		card.add_child(picture)
 		var caption: Label = null
 		if MechanicsDiagram.CAPTIONS.has(id):
-			caption = _label(MechanicsDiagram.CAPTIONS[id], UiTokens.BODY, Palette.SAND)
+			caption = UiDraw.label(UiTokens.BODY, Palette.SAND, MechanicsDiagram.CAPTIONS[id])
 			caption.name = "Caption"
-			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			card.add_child(caption)
 		row.add_child(card)
 		pictures[id] = {"picture": picture, "caption": caption}
@@ -162,7 +161,7 @@ func _goal_row() -> HBoxContainer:
 		if i > 0:
 			row.add_child(_icon(Icons.shape("chevron"), Color(Palette.SAND, 0.6), 22.0))
 		row.add_child(_icon(Icons.texture(step["icon"]), Icons.tint(step["icon"], color), 36.0))
-		row.add_child(_label(step["words"], UiTokens.HEADING, color))
+		row.add_child(UiDraw.label(UiTokens.HEADING, color, step["words"], HORIZONTAL_ALIGNMENT_LEFT))
 	return row
 
 
@@ -183,13 +182,3 @@ func _icon(texture: Texture2D, tint: Color, side: float) -> TextureRect:
 	icon.custom_minimum_size = Vector2(side, side)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

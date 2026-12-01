@@ -75,10 +75,6 @@ static func station_model_path(id: String) -> String:
 	return String(STATION_MODELS.get(id, ""))
 
 
-static func patch_assets() -> Dictionary:
-	return PATCH_ASSETS.duplicate()
-
-
 static func _load_packed(path: String) -> PackedScene:
 	if path == "":
 		return null

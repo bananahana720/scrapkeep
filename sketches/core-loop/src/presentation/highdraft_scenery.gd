@@ -586,10 +586,6 @@ static func _catch_material() -> ShaderMaterial:
 	return material
 
 
-static func net_edge_material() -> StandardMaterial3D:
-	return Palette.nosing_material()
-
-
 static func _net_deck(parent: Node3D, map) -> void:
 	var tile := _mesh("net_tile.glb", "Weave")
 	if tile == null:
@@ -649,7 +645,7 @@ static func _net_deck(parent: Node3D, map) -> void:
 			kept.append(placement)
 	var padded := _multi(deck, "NetEdges", edge, kept)
 	if padded != null:
-		padded.material_override = net_edge_material()
+		padded.material_override = Palette.nosing_material()
 	var shoes: Array[Transform3D] = []
 	for corner in [span.position, Vector2(span.end.x, span.position.y), Vector2(span.position.x, span.end.y), span.end]:
 		shoes.append(Transform3D(Basis.IDENTITY, Vector3(corner.x, net_h, corner.y)))

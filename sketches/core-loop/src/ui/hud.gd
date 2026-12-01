@@ -14,6 +14,7 @@ const Gauge := preload("res://src/ui/gauge.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const KeycapView := preload("res://src/ui/keycap_view.gd")
 const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
@@ -88,17 +89,6 @@ class CogChip extends Control:
 		if hook_class > 0:
 			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
 			UiDraw.text(self, WIDTH + 24.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
-
-
-class NoteKey extends Control:
-	const KEY := "key_tab"
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Keycap.size_of(KEY, 24.0)
-
-	func _draw() -> void:
-		Keycap.draw(self, size * 0.5, KEY, Palette.SAND, 24.0)
 
 
 const TOAST_IN := 0.12
@@ -612,7 +602,7 @@ func _build_lore_pulse() -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.add_child(row)
-	row.add_child(NoteKey.new())
+	row.add_child(KeycapView.new("key_tab", Palette.SAND, 24.0))
 
 
 func _show_lore() -> void:

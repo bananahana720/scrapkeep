@@ -167,10 +167,6 @@ func kinds() -> Array:
 	return _rows.keys()
 
 
-func is_met(kind: String) -> bool:
-	return _met.has(kind)
-
-
 func note_text() -> String:
 	return _note.text
 

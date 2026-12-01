@@ -175,7 +175,7 @@ func _check_unlocks_and_draws() -> void:
 func _check_board_ui() -> void:
 	var fresh := _fresh_profile("ui_fresh")
 	_t.eq("board_lines still returns 3 lines", AchievementsPage.board_lines(fresh).size(), 3)
-	var entries := AchievementsPage.variant_entries(fresh)
+	var entries := ShiftVariants.board_entries(fresh)
 	_t.eq("board shows 3 built variants", entries.size(), 3)
 	var ids := entries.map(func(e): return e["id"])
 	_t.check("board hides unbuilt flume_backwash", not ("flume_backwash" in ids))
@@ -197,7 +197,7 @@ func _check_board_ui() -> void:
 	fresh.earn("brindle_routed", 1001)
 	fresh.earn("brindle_mark_sable", 1002)
 	page.refresh(fresh, null)
-	var open_entries := AchievementsPage.variant_entries(fresh)
+	var open_entries := ShiftVariants.board_entries(fresh)
 	_t.check("stamped rungs mark all 3 board variants open", open_entries.all(func(e): return bool(e["open"])))
 	root.remove_child(page)
 	page.free()

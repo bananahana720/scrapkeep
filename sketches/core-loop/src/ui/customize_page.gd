@@ -538,10 +538,6 @@ static func backfill(profile, progress) -> int:
 	return granted
 
 
-static func owns(profile, id: String) -> bool:
-	return CosmeticWear.owns(profile, id)
-
-
 static func equip(profile, owner: String, slot_id: String, id: String) -> bool:
 	if profile == null or not slot_id in Cosmetics.SLOTS or owner == "":
 		return false
@@ -551,7 +547,7 @@ static func equip(profile, owner: String, slot_id: String, id: String) -> bool:
 		return false
 	if id != "" and Cosmetics.is_pending(id):
 		return false
-	if id != "" and (not owns(profile, id) or not Cosmetics.fits(id, owner, slot_id)):
+	if id != "" and (not CosmeticWear.owns(profile, id) or not Cosmetics.fits(id, owner, slot_id)):
 		return false
 	profile.equip(owner, slot_id, id)
 	profile.add_stat("cos.equip." + slot_id)
@@ -582,7 +578,7 @@ func order() -> Array:
 func choices(slot_id: String) -> Array:
 	var out: Array = [""]
 	for id in shown_ids(slot_id):
-		if owns(_profile, id):
+		if CosmeticWear.owns(_profile, id):
 			out.append(id)
 	return out
 
@@ -598,7 +594,7 @@ func effective(slot_id: String) -> Dictionary:
 
 
 func is_new(id: String) -> bool:
-	return _profile != null and owns(_profile, id) and not Cosmetics.row(id).get("starter", false) and not _profile.is_seen(id)
+	return _profile != null and CosmeticWear.owns(_profile, id) and not Cosmetics.row(id).get("starter", false) and not _profile.is_seen(id)
 
 
 func slot_has_new(slot_id: String) -> bool:
@@ -665,7 +661,7 @@ func _build_cards() -> void:
 	for id in shown_ids(slot):
 		var r := Cosmetics.row(id)
 		var state := "owned"
-		if not owns(_profile, id):
+		if not CosmeticWear.owns(_profile, id):
 			var grant := Achievements.for_cosmetic(id)
 			state = "hidden" if Achievements.row(grant).get("hidden", false) else "locked"
 		elif id == worn:

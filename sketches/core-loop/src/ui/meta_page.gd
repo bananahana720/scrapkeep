@@ -8,6 +8,8 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const ROW_WIDTH := 640.0
@@ -29,8 +31,7 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 24)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_level = _label("", UiTokens.HEADING, Palette.AMBER)
-	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level = UiDraw.label(UiTokens.HEADING, Palette.AMBER)
 	_level.name = "Level"
 	add_child(_level)
 	_list = VBoxContainer.new()
@@ -52,13 +53,9 @@ func _init() -> void:
 func refresh(profile, sitting := false) -> void:
 	_profile = profile
 	_sitting = sitting
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+	PageShell.clear_children(_list)
 	rows.clear()
-	for child in _overrides_box.get_children():
-		_overrides_box.remove_child(child)
-		child.queue_free()
+	PageShell.clear_children(_overrides_box)
 	override_rows.clear()
 	_level.text = level_text_for(profile)
 	for id in MetaOptions.ids():
@@ -146,22 +143,11 @@ func _row(id: String, profile) -> Control:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(words)
 	var shade := Palette.SAND if open else Palette.SLATE
-	words.add_child(_label(read["name"], UiTokens.LABEL, Palette.AMBER if open else shade))
-	words.add_child(_label(read["text"], UiTokens.BODY, Color(shade, 0.9)))
+	words.add_child(UiDraw.label(UiTokens.LABEL, Palette.AMBER if open else shade, read["name"], HORIZONTAL_ALIGNMENT_LEFT))
+	words.add_child(UiDraw.label(UiTokens.BODY, Color(shade, 0.9), read["text"], HORIZONTAL_ALIGNMENT_LEFT))
 	if read["note"] != "":
-		var note := _label(read["note"], UiTokens.BODY, Palette.SAND)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var note := UiDraw.label(UiTokens.BODY, Palette.SAND, read["note"], HORIZONTAL_ALIGNMENT_RIGHT)
 		note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		note.name = "Note"
 		box.add_child(note)
 	return box
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

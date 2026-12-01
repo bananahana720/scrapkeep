@@ -1,6 +1,7 @@
 extends Node3D
 
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -223,7 +224,7 @@ func _load_parts(path: String) -> bool:
 				valid = false
 				break
 			mesh.surface_set_material(surface, _materials[String(source.resource_name)])
-		parts.append({"mesh": mesh, "local": DigScenery._relative(view, scene)})
+		parts.append({"mesh": mesh, "local": RecipeProps.relative_transform(view, scene)})
 	scene.free()
 	if not valid or parts.is_empty():
 		return false

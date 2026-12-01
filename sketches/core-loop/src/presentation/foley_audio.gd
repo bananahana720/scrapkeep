@@ -16,29 +16,37 @@ static func path(id: String) -> String:
 	return DIR + id + ".wav"
 
 
+static func sfx_bus() -> String:
+	return "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+
+
 static func stream(id: String) -> AudioStreamWAV:
 	if _streams.has(id):
 		return _streams[id]
-	var out := wav(path(id))
-	if out != null and id in LOOPS:
-		out = out.duplicate()
-		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		out.loop_begin = 0
-		out.loop_end = out.data.size() / (2 * (2 if out.stereo else 1))
+	var out := looped_wav(path(id), id in LOOPS)
 	_streams[id] = out
 	return out
 
 
-# Headless Godot runs without an import cache, falling back to raw 16-bit RIFF.
+static func looped_wav(p: String, should_loop := false) -> AudioStreamWAV:
+	var out := wav(p)
+	if out != null and should_loop:
+		out = out.duplicate()
+		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		out.loop_begin = 0
+		out.loop_end = out.data.size() / (2 * (2 if out.stereo else 1))
+	return out
+
+
 static func wav(p: String, raw := false) -> AudioStreamWAV:
 	if not raw and ResourceLoader.exists(p):
 		return load(p) as AudioStreamWAV
 	if FileAccess.file_exists(p):
-		return _from_riff(FileAccess.get_file_as_bytes(p))
+		return from_riff(FileAccess.get_file_as_bytes(p))
 	return null
 
 
-static func _from_riff(bytes: PackedByteArray) -> AudioStreamWAV:
+static func from_riff(bytes: PackedByteArray) -> AudioStreamWAV:
 	var out := AudioStreamWAV.new()
 	out.format = AudioStreamWAV.FORMAT_16_BITS
 	var at := 12
@@ -55,28 +63,43 @@ static func _from_riff(bytes: PackedByteArray) -> AudioStreamWAV:
 	return null
 
 
+static func spatial_player(node_name: String, stream_val: AudioStream, bus_name: String, volume_db: float, unit_size: float, max_dist: float, host: Node3D = null) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.name = node_name
+	p.stream = stream_val
+	p.bus = bus_name
+	p.volume_db = volume_db
+	p.unit_size = unit_size
+	p.max_distance = max_dist
+	p.autoplay = false
+	if host != null:
+		host.add_child(p)
+	return p
+
+
+static func play_one_shot_at(parent: Node, at: Vector3, make_player: Callable, require_in_tree := true) -> AudioStreamPlayer3D:
+	if parent == null or (require_in_tree and not parent.is_inside_tree()):
+		return null
+	var anchor := Node3D.new()
+	parent.add_child(anchor)
+	anchor.global_position = at
+	var p: AudioStreamPlayer3D = make_player.call(anchor)
+	if p == null:
+		anchor.queue_free()
+		return null
+	p.finished.connect(anchor.queue_free)
+	p.play()
+	return p
+
+
 static func player(id: String, host: Node3D) -> AudioStreamPlayer3D:
 	var s := stream(id)
 	if s == null or host == null:
 		return null
-	var p := AudioStreamPlayer3D.new()
-	p.name = "Foley_" + id
-	p.stream = s
-	p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-	p.volume_db = float(TRIM_DB.get(id, 0.0))
-	p.unit_size = UNIT_SIZE
-	p.max_distance = MAX_DISTANCE
-	host.add_child(p)
-	return p
+	return spatial_player("Foley_" + id, s, sfx_bus(), float(TRIM_DB.get(id, 0.0)), UNIT_SIZE, MAX_DISTANCE, host)
 
 
 static func one_shot(id: String, parent: Node, at: Vector3) -> bool:
-	if parent == null or not parent.is_inside_tree() or stream(id) == null:
+	if stream(id) == null:
 		return false
-	var anchor := Node3D.new()
-	parent.add_child(anchor)
-	anchor.global_position = at
-	var p := player(id, anchor)
-	p.finished.connect(anchor.queue_free)
-	p.play()
-	return true
+	return play_one_shot_at(parent, at, func(anchor): return player(id, anchor)) != null

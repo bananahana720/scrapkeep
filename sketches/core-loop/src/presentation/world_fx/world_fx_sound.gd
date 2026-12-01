@@ -27,12 +27,7 @@ static func stream(key: String) -> AudioStreamWAV:
 	if _streams.has(key):
 		return _streams[key]
 	var r := row(key)
-	var out: AudioStreamWAV = FoleyAudio.wav(path(key)) if not r.is_empty() else null
-	if out != null and r["play"] == "loop":
-		out = out.duplicate()
-		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		out.loop_begin = 0
-		out.loop_end = roundi(out.get_length() * out.mix_rate)
+	var out: AudioStreamWAV = FoleyAudio.looped_wav(path(key), r["play"] == "loop") if not r.is_empty() else null
 	_streams[key] = out
 	return out
 
@@ -41,7 +36,6 @@ static func pcm(file: String) -> AudioStreamWAV:
 	return FoleyAudio.wav(DIR + file + ".wav", true)
 
 
-# Godot distance attenuation boosts closer than unit_m past trim; tend() computes falloff manually.
 static func voice(key: String, host: Node3D) -> AudioStreamPlayer3D:
 	var s := stream(key)
 	if s == null or host == null:

@@ -89,7 +89,7 @@ static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: Str
 			if material != null:
 				view.set_surface_override_material(i, material)
 		parent.add_child(view)
-		view.transform = xform * _relative(source, scene)
+		view.transform = xform * relative_transform(source, scene)
 		out.append(view)
 	scene.free()
 	return out
@@ -176,7 +176,7 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 	return planes
 
 
-static func _relative(node: Node3D, top: Node) -> Transform3D:
+static func relative_transform(node: Node3D, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var walk: Node = node
 	while walk != null and walk != top:

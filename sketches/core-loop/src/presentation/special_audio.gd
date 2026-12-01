@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 
 
@@ -34,12 +35,4 @@ static func rammed(enemy: Object) -> bool:
 
 
 static func presence_player(name: String) -> AudioStreamPlayer3D:
-	var player := AudioStreamPlayer3D.new()
-	player.name = "SpecialPresence"
-	player.stream = SfxBank.loop_stream(name + "_presence")
-	player.bus = "SFX"
-	player.volume_db = SfxBank.trim_db(name + "_presence")
-	player.unit_size = PRESENCE_UNIT_SIZE
-	player.max_distance = PRESENCE_MAX_DISTANCE
-	player.autoplay = false
-	return player
+	return FoleyAudio.spatial_player("SpecialPresence", SfxBank.loop_stream(name + "_presence"), "SFX", SfxBank.trim_db(name + "_presence"), PRESENCE_UNIT_SIZE, PRESENCE_MAX_DISTANCE)

@@ -10,6 +10,8 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const COLUMNS := 2
@@ -116,9 +118,7 @@ func _init() -> void:
 
 
 func refresh(profile, progress, sitting := false) -> void:
-	for child in _grid.get_children():
-		_grid.remove_child(child)
-		child.queue_free()
+	PageShell.clear_children(_grid)
 	rows.clear()
 	_fill_board(profile, sitting)
 	for id in Achievements.ids():
@@ -147,14 +147,8 @@ static func board_lines(profile, sitting := false) -> PackedStringArray:
 	return out
 
 
-static func variant_entries(profile, sitting := false) -> Array:
-	return ShiftVariants.board_entries(profile, sitting)
-
-
 func _fill_board(profile, sitting: bool) -> void:
-	for child in _board.get_children():
-		_board.remove_child(child)
-		child.queue_free()
+	PageShell.clear_children(_board)
 	variant_cards.clear()
 	world_act_cards.clear()
 	var lines := board_lines(profile, sitting)
@@ -170,7 +164,7 @@ func _fill_board(profile, sitting: bool) -> void:
 		_board.add_child(label)
 	_settle(flaps)
 	_fill_world_acts(profile, sitting)
-	var variants := variant_entries(profile, sitting)
+	var variants := ShiftVariants.board_entries(profile, sitting)
 	if variants.is_empty():
 		return
 	var strip := HBoxContainer.new()
@@ -225,7 +219,7 @@ func _fill_world_acts(profile, sitting: bool) -> void:
 
 static func flap(text: String, font_size: int) -> Label:
 	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
-	var label := _word(text, UiFonts.face(UiTokens.Hand.OLD_WORKS, true), font_size, works.ink)
+	var label := UiDraw.label(font_size, works.ink, text, HORIZONTAL_ALIGNMENT_CENTER, UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
 	var cell := StyleBoxFlat.new()
 	cell.bg_color = Color(works.fill.darkened(0.45), 1.0)
 	cell.content_margin_left = UiTokens.GAP_S
@@ -246,18 +240,7 @@ static func _hinges(label: Label) -> void:
 
 
 static func chalk(text: String, font_size := UiTokens.BODY) -> Label:
-	return _word(text, UiFonts.face(UiTokens.Hand.KEEPER), font_size, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink)
-
-
-static func _word(text: String, font: Font, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", font)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+	return UiDraw.label(font_size, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink, text, HORIZONTAL_ALIGNMENT_CENTER, UiFonts.face(UiTokens.Hand.KEEPER))
 
 
 func _settle(flaps: Array[Label]) -> void:
@@ -333,10 +316,10 @@ func _variant_card(entry: Dictionary) -> PanelContainer:
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(mark)
-	var rung := _label(String(entry["rung_name"]), UiTokens.BODY, UiTokens.ACCENT if open else UiTokens.TEXT)
+	var rung := UiDraw.label(UiTokens.BODY, UiTokens.ACCENT if open else UiTokens.TEXT, String(entry["rung_name"]), HORIZONTAL_ALIGNMENT_LEFT)
 	rung.name = "Rung"
 	head.add_child(rung)
-	var text := _label(String(entry["text"]), UiTokens.CAPTION, UiTokens.TEXT if open else UiTokens.quiet(UiTokens.TEXT))
+	var text := UiDraw.label(UiTokens.CAPTION, UiTokens.TEXT if open else UiTokens.quiet(UiTokens.TEXT), String(entry["text"]), HORIZONTAL_ALIGNMENT_LEFT)
 	text.name = "Text"
 	text.custom_minimum_size = Vector2(VARIANT_WIDTH - 2.0 * (UiTokens.GAP_M + UiTokens.EDGE), 0.0)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -352,9 +335,7 @@ func _focus_first() -> void:
 
 
 func _move(direction: int) -> void:
-	var controls: Array = rows.values() + [back]
-	var index := controls.find(get_viewport().gui_get_focus_owner())
-	controls[0 if index < 0 else posmod(index + direction, controls.size())].grab_focus()
+	PageShell.move_focus(rows.values() + [back], get_viewport(), direction)
 
 
 func _input(event: InputEvent) -> void:
@@ -430,15 +411,7 @@ func _row(id: String, profile, progress) -> Control:
 	box.name = id
 	box.custom_minimum_size = Vector2(ROW_WIDTH, 0.0)
 	box.focus_mode = Control.FOCUS_ALL
-	var outline := StyleBoxFlat.new()
-	outline.bg_color = Color.TRANSPARENT
-	outline.border_color = Palette.AMBER
-	outline.set_border_width_all(2)
-	box.draw.connect(func():
-		if box.has_focus():
-			box.draw_style_box(outline, Rect2(Vector2.ZERO, box.size)))
-	box.focus_entered.connect(box.queue_redraw)
-	box.focus_exited.connect(box.queue_redraw)
+	PageShell.focus_ring_overlay(box)
 	box.add_theme_constant_override("separation", 12)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_pad())
@@ -457,15 +430,14 @@ func _row(id: String, profile, progress) -> Control:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(words)
 	var shade := Palette.SAND if earned else Palette.SLATE
-	words.add_child(_label(read["name"], UiTokens.LABEL, Palette.AMBER if earned else shade))
-	var text := _label(read["text"], UiTokens.BODY, Color(shade, 0.9))
+	words.add_child(UiDraw.label(UiTokens.LABEL, Palette.AMBER if earned else shade, read["name"], HORIZONTAL_ALIGNMENT_LEFT))
+	var text := UiDraw.label(UiTokens.BODY, Color(shade, 0.9), read["text"], HORIZONTAL_ALIGNMENT_LEFT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(text)
 	if earned and hires(id):
 		box.add_child(_timecard())
 	if read["note"] != "":
-		var note := _label(read["note"], UiTokens.BODY, Palette.AMBER if earned else Palette.SAND)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var note := UiDraw.label(UiTokens.BODY, Palette.AMBER if earned else Palette.SAND, read["note"], HORIZONTAL_ALIGNMENT_RIGHT)
 		note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		note.name = "Note"
 		box.add_child(note)
@@ -481,13 +453,3 @@ func _pad() -> Control:
 
 func list_rect() -> Rect2:
 	return _plate.get_global_rect()
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

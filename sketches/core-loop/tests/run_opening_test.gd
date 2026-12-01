@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const Opening := preload("res://src/presentation/opening.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const T := preload("res://tests/support/t.gd")
@@ -117,8 +118,8 @@ func _run() -> void:
 	var tint: Color = EventKinds.color("stage_entered")
 	var ink := Color(0.0, 0.0, 0.0, 1.0)
 	_t.check("C1 the stage name line is lightened and heavily outlined: contrast at least %.1f to 1" % LaunchCard.MIN_CONTRAST,
-		LaunchCard.contrast(LaunchCard.word_colour(tint), ink) >= LaunchCard.MIN_CONTRAST and LaunchCard.TEXT_OUTLINE >= 10 and LaunchCard.FONT >= 32,
-		"colour %s contrast %.1f (base tint %.1f), outline %d, size %d" % [LaunchCard.word_colour(tint).to_html(false), LaunchCard.contrast(LaunchCard.word_colour(tint), ink), LaunchCard.contrast(tint, ink), LaunchCard.TEXT_OUTLINE, LaunchCard.FONT])
+		UiTokens.contrast(LaunchCard.word_colour(tint), ink) >= LaunchCard.MIN_CONTRAST and LaunchCard.TEXT_OUTLINE >= 10 and LaunchCard.FONT >= 32,
+		"colour %s contrast %.1f (base tint %.1f), outline %d, size %d" % [LaunchCard.word_colour(tint).to_html(false), UiTokens.contrast(LaunchCard.word_colour(tint), ink), UiTokens.contrast(tint, ink), LaunchCard.TEXT_OUTLINE, LaunchCard.FONT])
 
 	await _start_run()
 	await _frames(3)

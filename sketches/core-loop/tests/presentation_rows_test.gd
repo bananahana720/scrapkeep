@@ -63,7 +63,7 @@ func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
-	_check("codex style", icons_ok and style.get("banner_script") is Script, "5 categories, each with a colour and a 64 px icon, plus the banner script")
+	_check("codex style", icons_ok and load("res://src/presentation/codex_banner.gd") is Script, "5 categories, each with a colour and a 64 px icon, plus the banner script")
 
 
 func _process(_delta: float) -> bool:

@@ -8,6 +8,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -440,21 +441,11 @@ func _bounds(root: Node) -> AABB:
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null:
 			continue
-		var local: Transform3D = (root as Node3D).global_transform.affine_inverse() * mesh.global_transform if root.is_inside_tree() else _relative(root, mesh)
+		var local: Transform3D = (root as Node3D).global_transform.affine_inverse() * mesh.global_transform if root.is_inside_tree() else RecipeProps.relative_transform(mesh, root)
 		var part: AABB = local * mesh.mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
 	return box
-
-
-func _relative(root: Node, node: Node3D) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != root:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 func _height(node: Node3D) -> float:
