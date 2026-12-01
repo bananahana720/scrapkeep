@@ -1,6 +1,11 @@
 # SCRAPKEEP: Art & Game Bible
 
-**Approved product reference · 6 September 2026**
+**Approved product reference · 6 September 2026 (harmonized 26 Sep – 9 Nov 2026)**
+
+> **Canonical vs superseded status map:**
+> - **Canonical here:** Core Pillars & Fantasy (§1), **frozen Art Direction (§7)**, and core audio/material language (§8).
+> - **Superseded by newer alpha authorities where they differ:** Story, lore & world tone → [STORY-MAP.md](sketches/core-loop/design-v3/STORY-MAP.md) & [TONE-BIBLE.md](project-guide/handoff/shared/tone/TONE-BIBLE.md); active product/gameplay/run rules → [DECISIONS.md](project-guide/handoff/DECISIONS.md) (newest ruling wins); UI & readability law → [LEGIBILITY.md](sketches/core-loop/design-v3/LEGIBILITY.md); open park layout → [PARK.md](sketches/core-loop/design-v3/PARK.md); open owner calls → [OPEN-INQUIRIES.md](project-guide/handoff/OPEN-INQUIRIES.md); architecture & subsystem ownership → [ARCHITECTURE-MAP.md](docs/architecture/ARCHITECTURE-MAP.md) & [adr/README.md](adr/README.md).
+> - **Historical prototype evidence:** Orchard-era sections remain readable as history and no longer guide the native Godot alpha (`sketches/core-loop`).
 
 Read this before writing, drawing, modeling or changing the game. SCRAPKEEP's shared identity is greasy electromagnetic salvage, expressive rolling mechs, visible internal fabrication and expansive Southwest landscapes. Andrew approved this Art & Game Bible as the source of truth for what the game is. Explicit creative selections and implementation details marked open below remain open; this approval does not select an A/B/C direction or authorize build work. Throwaway Godot sketches under `sketches/` run separately in the [light play lane](ORCHESTRATOR.md#light-play-lane) that Andrew authorized on 22 September 2026 ([TRACKING](TRACKING.md) line 12, EV-0479, EV-0480); promoting a sketch into this Bible remains a heavy-lane decision. On 26 September 2026 this edition was harmonized in place (card DF-04, TRACKING EV-0579) with Andrew's verdicts in the playtest log (`docs/playtests/PLAYTEST-LOG.md`), entries 1 to 5, and with the [accepted engineering ADRs](adr/README.md) TADR-006 to TADR-010: the run's level unit is now the open stage, and orchard-era material is marked superseded prototype evidence where it stands. On 2 October 2026 the run rules were harmonized in place with Andrew's rulings of 1 and 2 October 2026 ([alpha plan](sketches/core-loop/design-v3/ALPHA-PLAN.md), owner interview (`sketches/core-loop/design-v3/OWNER-INTERVIEW-2026-10-02.md`)): a run crosses three worlds in a fixed order, a winning run targets 30 to 45 minutes, and each world allowed one retry. On 22 October 2026 the run rules were harmonized with Andrew's ruling ([decisions](project-guide/handoff/DECISIONS.md)): there is no free retry. Every run starts with zero saves, and a death sends the player back to world 1 with a fast restart (same pilot, or pick another). A rare earned item can save one death (details to come, DECISIONS 22 Oct).
 
@@ -905,83 +910,10 @@ Definitions follow the corresponding sections above. Prototype aliases are recon
 
 ## Appendix A: Image prompts and provenance
 
-Every submitted prompt below contains the approved Art Direction verbatim. Concept images are proposals or labeled explanatory studies. The body displays the selected attempt for each image. Original attempts remain here beside each correction. Each audit-flagged asset received one automatic correction; U02 then received a separate revision explicitly requested by Andrew to show recursive binary branching. That owner-directed revision is recorded as attempt 3. Captions and the cohesion report identify limitations; no image establishes a working game system.
-
-| Image / attempt | Section | Image file | Full prompt |
-| --- | --- | --- | --- |
-| P01 / 1 | 1 | Open image (`docs/bible/images/P01-v1.png`) | Prompt file (`docs/bible/prompts/P01-v1.txt`) |
-| W01 / 1 | 2 | Open image (`docs/bible/images/W01-v1.png`) | Prompt file (`docs/bible/prompts/W01-v1.txt`) |
-| W02 / 1 | 2 | Open image (`docs/bible/images/W02-v1.png`) | Prompt file (`docs/bible/prompts/W02-v1.txt`) |
-| W03 / 1 | 2 | Open image (`docs/bible/images/W03-v1.png`) | Prompt file (`docs/bible/prompts/W03-v1.txt`) |
-| W04 / 1 | 2 | Open image (`docs/bible/images/W04-v1.png`) | Prompt file (`docs/bible/prompts/W04-v1.txt`) |
-| M00 / 1 | 3 | Open image (`docs/bible/images/M00-v1.png`) | Prompt file (`docs/bible/prompts/M00-v1.txt`) |
-| M01 / 1 | 3 | Open image (`docs/bible/images/M01-v1.png`) | Prompt file (`docs/bible/prompts/M01-v1.txt`) |
-| M02 / 1 | 3 | Open image (`docs/bible/images/M02-v1.png`) | Prompt file (`docs/bible/prompts/M02-v1.txt`) |
-| M03 / 1 | 3 | Open image (`docs/bible/images/M03-v1.png`) | Prompt file (`docs/bible/prompts/M03-v1.txt`) |
-| M04 / 1 | 3 | Open image (`docs/bible/images/M04-v1.png`) | Prompt file (`docs/bible/prompts/M04-v1.txt`) |
-| M04 / 2 | 3 | Open image (`docs/bible/images/M04-v2.png`) | Prompt file (`docs/bible/prompts/M04-v2.txt`) |
-| M05 / 1 | 3 | Open image (`docs/bible/images/M05-v1.png`) | Prompt file (`docs/bible/prompts/M05-v1.txt`) |
-| C01 / 1 | 4 | Open image (`docs/bible/images/C01-v1.png`) | Prompt file (`docs/bible/prompts/C01-v1.txt`) |
-| C02 / 1 | 4 | Open image (`docs/bible/images/C02-v1.png`) | Prompt file (`docs/bible/prompts/C02-v1.txt`) |
-| C03 / 1 | 4 | Open image (`docs/bible/images/C03-v1.png`) | Prompt file (`docs/bible/prompts/C03-v1.txt`) |
-| C03 / 2 | 4 | Open image (`docs/bible/images/C03-v2.png`) | Prompt file (`docs/bible/prompts/C03-v2.txt`) |
-| C04 / 1 | 4 | Open image (`docs/bible/images/C04-v1.png`) | Prompt file (`docs/bible/prompts/C04-v1.txt`) |
-| C05 / 1 | 4 | Open image (`docs/bible/images/C05-v1.png`) | Prompt file (`docs/bible/prompts/C05-v1.txt`) |
-| E01 / 1 | 5 | Open image (`docs/bible/images/E01-v1.png`) | Prompt file (`docs/bible/prompts/E01-v1.txt`) |
-| E02 / 1 | 5 | Open image (`docs/bible/images/E02-v1.png`) | Prompt file (`docs/bible/prompts/E02-v1.txt`) |
-| U01 / 1 | 6 | Open image (`docs/bible/images/U01-v1.png`) | Prompt file (`docs/bible/prompts/U01-v1.txt`) |
-| U01 / 2 | 6 | Open image (`docs/bible/images/U01-v2.png`) | Prompt file (`docs/bible/prompts/U01-v2.txt`) |
-| U02 / 1 | 6 | Open image (`docs/bible/images/U02-v1.png`) | Prompt file (`docs/bible/prompts/U02-v1.txt`) |
-| U02 / 2 | 6 | Open image (`docs/bible/images/U02-v2.png`) | Prompt file (`docs/bible/prompts/U02-v2.txt`) |
-| U02 / 3 | 6 | Open image (`docs/bible/images/U02-v3.png`) | Prompt file (`docs/bible/prompts/U02-v3.txt`) |
-| A01 / 1 | 7 | Open image (`docs/bible/images/A01-v1.png`) | Prompt file (`docs/bible/prompts/A01-v1.txt`) |
-| A02 / 1 | 7 | Open image (`docs/bible/images/A02-v1.png`) | Prompt file (`docs/bible/prompts/A02-v1.txt`) |
-| A03 / 1 | 7 | Open image (`docs/bible/images/A03-v1.png`) | Prompt file (`docs/bible/prompts/A03-v1.txt`) |
-| F01 / 1 | 8 | Open image (`docs/bible/images/F01-v1.png`) | Prompt file (`docs/bible/prompts/F01-v1.txt`) |
-| G01 / 1 | 9 | Open image (`docs/bible/images/G01-v1.png`) | Prompt file (`docs/bible/prompts/G01-v1.txt`) |
-
-The complete submitted prompt texts live in `docs/bible/prompts/` and are no longer inlined in this document.
+Every submitted Bible concept prompt contains the approved Art Direction verbatim. Concept images (`docs/bible/images/`) and full prompts (`docs/bible/prompts/`) are proposal/explanatory studies only (`P01`, `W01`–`W04`, `M00`–`M05`, `C01`–`C05`, `E01`–`E02`, `U01`–`U02`, `A01`–`A03`, `F01`, `G01`, including automatic audit corrections `M04-v2`, `C03-v2`, `U01-v2`, `U02-v2` and owner-directed binary-tree revision `U02-v3`). No image establishes a working game system.
 
 ## Appendix B: Sources and approval record
 
-### Approval and precedence
-
-Andrew requested the nine-section Art & Game Bible, a cohesion audit and a decisions list, with no build work. He then corrected the initial art draft toward junkyard and greasemonkey steam-cyberpunk, electromagnetic scrap attraction, internal recycling into weapon and three-skill upgrades, civilizations with distinct engineering traditions, and Southwest mountains, valleys, deserts and national parks. He approved the revised gate with "proceed, looks great now" on 6 September 2026.
-
-The Art Direction between the marked boundaries in Section 7 is that approved text, preserved byte for byte. The phrase "proposed revision for this gate" inside it is historical wording in the approved block, not an outstanding palette approval. Its SHA-256 is `0f694b904454716669d844e833973852c51a6ec48c719918797b06a7841322c7`. Every submitted image prompt includes the same block. The lock file (`docs/bible/ART-DIRECTION-LOCK.md`) is the generation copy; Section 7 remains the reader's reference.
-
-The latest publisher direction and approved block take precedence over older clean-ivory art assumptions, matte-only restrictions and earlier species-to-class assignments. The remaining established run and slot-tree decisions continue to apply. New names, civilization details and adapted region fiction in this edition are labeled creative proposals.
-
-### Planning sources
-
-During the image review, Andrew explicitly requested nodes that fork into two upgrades, with each node forking into two again. Combined with the established eight endpoints, the accepted shape is one root → two → four → eight, with one connected lineage selected. U02 attempt 3 records this owner-directed revision after its automatic audit correction. The revision record (`docs/bible/production/owner-revisions.json`) preserves the instruction and aligned documents. The frozen Art Direction did not change.
-
-| Source | Contribution and limits |
-| --- | --- |
-| Publisher discovery (`docs/DISCOVERY.md`) | Accepted rolling and caster identity, four slot trees, progression, loot, revival and reference boundaries. The latest art and animal-cast correction is recorded above. Its original four-world, 60–75 minute run is now three worlds and 30 to 45 minutes (2 Oct ruling). |
-| Decision register (`docs/project/DECISION-REGISTER.md`) | Accepted notebook rulings and unresolved lifecycle/content details. Old palette questions are superseded for this Bible by the approved revision. |
-| Character planning (`docs/CHARACTER-BIBLE.md`) | Earlier candidate characters, the chaos novice, supporting relationships and Furnace Fleet fiction. This is a proposal source, not a final roster. |
-| World and environment kits (`docs/WORLD-ENVIRONMENTS.md`) | Occupational machinery and candidate regions adapted into the Southwest setting. The former fixed campaign ladder is not adopted. |
-| Level design (`docs/LEVEL-DESIGN.md`) | Route readability and terrain ideas. Its compact encounter structure is superseded by open stages (TADR-010). Historical dimensions and worked stages remain examples. |
-| Runtime blueprint (`docs/RUNTIME-BLUEPRINT.md`) | Content, encounter, run and permanent-profile responsibilities; system invariants and unresolved implementation details. |
-| Requirements (`docs/project/REQUIREMENTS.md`) | Distinguishes accepted future direction from the implemented proofs. |
-| Selected orchard study (`docs/CONCEPT-STUDY-03.md`) | Shared enemy-family mechanisms and the separation between promising concept art and resolved motion/geometry. |
-| Current lightning contract (`docs/project/INCREMENT-01-lightning-playtest.md`) | Prototype controls, geometry ownership and bounded equipment examples. Its exact kit and caps are not universal class rules. |
-| Project desk (`docs/project/README.md`) and [CONTRIBUTING](CONTRIBUTING.md) | Existing project ownership, source conventions and verification boundaries. |
-
-### Landscape references
-
-The following primary National Park Service pages were checked during the style-gate revision. They support natural ingredients. Fictional settlements, lighting keys and gameplay applications are this edition's creative interpretation.
-
-- [Zion geology](https://www.nps.gov/zion/learn/nature/geology.htm) describes layered cliffs, river-cut sandstone canyons and a flat-bottomed valley. These inform large rock planes and canyon routes.
-- [Saguaro plants](https://www.nps.gov/sagu/learn/nature/plants.htm) describes diverse drought-adapted Sonoran vegetation and variation across terrain. This informs a living desert with distinct plant silhouettes.
-- [Great Basin flora](https://www.nps.gov/grba/learn/nature/great-basin-flora.htm) describes sagebrush, woodland, conifer, subalpine and alpine communities across elevation. This informs the mountain region's ecological bands.
-- [White Sands geology](https://www.nps.gov/whsa/geology.htm) describes white gypsum dunes in the Tularosa Basin. This informs the pale basin's terrain and value contrast.
-
-These references do not assign real park names to the fictional map or establish a literal geography connecting the regions. No remote photograph was incorporated into a generated asset.
-
-### Production and evidence
-
-Nine section workers use separate detached local worktrees, all on `gpt-6-astra` with high reasoning effort. The coordinator owns the shared content inventory, serial admission, exact prompt preservation and final document. The production brief (`docs/bible/production/SECTION-BRIEF.md`) records that shared inventory; the source snapshot (`docs/bible/production/source-snapshot.json`) records the planning files used.
-
-All new concept art uses the built-in image generator. Appendix A preserves the full submitted prompts and project-local images. Concept art does not supply production meshes, rigs, hitboxes, audio recordings or game-feel evidence. The cohesion report records the method, individual findings, the four automatic corrections, Andrew's separate U02 revision and remaining concept limitations. The decisions list records unresolved design choices rather than silently resolving them through an image. The final source snapshot (`docs/bible/production/source-snapshot-final.json`) records files after reference-pointer and binary-tree alignment; the original snapshot remains preserved.
+- **Approval & frozen Art Direction:** Andrew approved the 6 September 2026 Art & Game Bible (`"proceed, looks great now"`), steering art toward greasy Southwest steam-cyberpunk, electromagnetic salvage, internal fabrication, and distinct engineering traditions. The Art Direction block in Section 7 is preserved byte-for-byte (SHA-256 `0f694b904454716669d844e833973852c51a6ec48c719918797b06a7841322c7`; generation copy in `docs/bible/ART-DIRECTION-LOCK.md`).
+- **Owner revisions & planning sources:** Binary-tree upgrade shape (`1 → 2 → 4 → 8`, `U02-v3`) recorded in `docs/bible/production/owner-revisions.json`. Historical planning sources live under `docs/` (`DISCOVERY.md`, `CHARACTER-BIBLE.md`, `WORLD-ENVIRONMENTS.md`, `LEVEL-DESIGN.md`, `RUNTIME-BLUEPRINT.md`, `CONCEPT-STUDY-03.md`, `project/`). Natural landscape references (Zion, Saguaro, Great Basin, White Sands NPS pages) inform regional geology/flora without importing external imagery.
+- **Production snapshots:** Original and final source snapshots (`docs/bible/production/source-snapshot*.json`) and cohesion/decisions logs remain preserved in the repository.

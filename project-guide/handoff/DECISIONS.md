@@ -236,6 +236,7 @@ Standing Sep–17 Oct decisions verified against `BIBLE.md`, owner interviews, a
 | World 3 ordinary pearl drops (`23 Oct`) & `aq`/`bc` HARD rung 5 `79%/65%` estimates | `Rulings bn, be`: cobalt top ordinary rung everywhere for alpha; HARD rung 5 `56%` (`48` seeds) | 31 Oct – 8 Nov |
 | `Ruling ae` `40×40` / `HeightMapShape3D` collider cuts (`#505`), `reward_ratio >= 1.5` (`SR15`), and `RunTier` `1.6x` enemy HP (`HEALTH_DIAL_CAP`) | `80 m` Jolt mesh tiles (`#503`/`#609`), `ruling ac` informational `reward_ratio`, and `ruling al` zero run-tier HP scaling | 26–27 Oct |
 | Free per-world retry (`BIBLE.md:5`), `1.4x` collider growth, `60–85 s` hive stagger, post-alpha rogues, multi-bot alpha crew (`TADR-011`), 5 external playtesters, and flat `129 BPM` boss phases | Earned `Spare Frame` save, fixed `1.0` collider, `~50 s` hive stagger, 3 alpha rogues, single `SPIL-9`, Andrew's 11-area sitting, and `+10/+20 BPM` boss phase covers | 16–23 Oct |
+| Overkill scrap payout (`18 Oct`, sped small pilots more than grown ones and broke hive `2x` rule) | Big scaled damage numbers (`+6 pt`/doubling past 40, cap 60) as the overpowered payoff | 18 Oct |
 
 ## Open (waiting on a call)
 
