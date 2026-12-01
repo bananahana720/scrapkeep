@@ -246,6 +246,37 @@ var _tether_slam_armed := {}
 var _grapple_mut_counts := {}
 var last_grapple_mut := {}
 var _active_grapple_slots := {}
+const SLAG_VENT_RADIUS := 7.0
+const FURNACE_VENT_RADIUS := 9.0
+const SLAG_SHATTER_RADIUS := 9.0
+const FURNACE_SHATTER_RADIUS := 11.0
+const SLAG_SHATTER_MULT := 1.75
+const FURNACE_SHATTER_MULT := 2.15
+const SLAG_VENT_COOLDOWN_S := 0.25
+const PACK_RELAY_COOLDOWN_S := 0.50
+const PACK_RELAY_RANGE := 16.0
+const COMMAND_GRID_RANGE := 20.0
+const PACK_RELAY_MAX_NODES := 3
+const COMMAND_GRID_MAX_NODES := 5
+const PACK_RELAY_TETHER_DAMAGE := 16.0
+const BAITED_KILL_RADIUS := 7.5
+const BAITED_KILL_DAMAGE := 24.0
+const MAX_DUNK_SPLASH_TARGETS := 5
+const MAX_SLAG_VENT_TARGETS := 5
+const MAX_FURNACE_VENT_TARGETS := 6
+const MAX_SLAG_SHATTER_TARGETS := 6
+const MAX_FURNACE_SHATTER_TARGETS := 8
+const MAX_BAITED_KILL_TARGETS := 5
+var _in_w52_proc := false
+var _w52_proc_depth := 0
+var max_w52_proc_depth := 0
+var _w52_proc_counts := {}
+var last_w52_proc := {}
+var _slag_vent_ready_at := -INF
+var _pack_relay_ready_at := -INF
+var _w52_parts_snapshot: Array = []
+var _w52_synergy_cache := {}
+var _w52_evo_cache := {}
 const HEAT_GLOW := 2.0
 const HEAT_BONUS := 1.15
 var _heated := {}
@@ -502,6 +533,8 @@ func setup(ctx_ref) -> void:
 			ctx.events.connect("consumable_used", func(cid: String): on_consumable_used(cid))
 		else:
 			ctx.events.connect("consumable_used", func(): on_consumable_used("consumable"))
+	if ctx.events.has_signal("environment_baited_kill"):
+		ctx.events.connect("environment_baited_kill", _on_environment_baited_kill)
 	ctx.events.harpoon_smashed.connect(_on_reel_chain)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -527,6 +560,7 @@ func setup(ctx_ref) -> void:
 		_clear_input_buffers()
 		_reset_w47_h1_state()
 		_reset_w47_h2_state()
+		_reset_w52_state(true)
 		weapon_driver.reset())
 	ctx.events.flow_changed.connect(func(state_name: String):
 		if state_name in ["summary", "title"]:
@@ -534,6 +568,7 @@ func setup(ctx_ref) -> void:
 			_clear_input_buffers()
 			_reset_w47_h1_state()
 			_reset_w47_h2_state()
+			_reset_w52_state(true)
 			weapon_driver.reset())
 	ctx.events.run_started.connect(func(_class_id: String):
 		churn.reset(true)
@@ -863,9 +898,13 @@ func _door_events(hit: Dictionary) -> void:
 	if result.get("shred", true):
 		_add_shred(enemy, result["punch"])
 	_detect_after(enemy, hit["kind"], result)
-	_record_delivered(enemy, hit["kind"], hit["removed"], result["dealt"],
-		hit["source"] if hit["source"] != "" else _forced_source)
+	var src: String = hit["source"] if hit["source"] != "" else _forced_source
+	_record_delivered(enemy, hit["kind"], hit["removed"], result["dealt"], src)
 	_consume_grapple_mut_strike(hit)
+	if float(result.get("dunk", 0.0)) > 0.0:
+		_on_dunk_cashed_in(enemy, hit["at"], float(result["dunk"]))
+	if hit["kind"] in CONTACT_KINDS and src != "item_proc" and src != "persistent_actor":
+		_on_contact_slag_vent(enemy, hit["at"], hit["kind"], float(result.get("dealt", 0.0)))
 
 
 func _hook_primer_mesh(hit: Dictionary) -> void:
@@ -946,6 +985,8 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
+	if has_w52_synergy("pack_relay"):
+		trigger_pack_relay(at, "spil9")
 
 
 func _assist_targets(shape: String, at: Vector3, ball: Vector3, dir: Vector3, radius: float) -> Array:
@@ -1023,6 +1064,10 @@ func _strike_mult(enemy: Node3D, kind: String, cls: String) -> float:
 		mult *= float(Parts.GRAPPLE_MUTATIONS["tether_slam"]["crush_mult"])
 	if orbitals != null:
 		mult *= orbitals.strike_mult(enemy, kind, cls)
+	if cls != "item_proc" and kind != SYNERGY and ctx != null and ctx.player != null:
+		var redline = ctx.player.get("redline")
+		if redline != null and redline.has_method("is_hot") and redline.is_hot() and has_w52_synergy("slag_vent") and _is_slagged_or_chilled(enemy):
+			mult *= float(redline.spend_bonus_mult()) * (1.20 if has_w52_evolution("furnace_core") else 1.0)
 	return mult
 
 
@@ -4341,6 +4386,9 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		knock *= Weapons.STICKY_SNAP_KNOCK_MULT
 	if _knob("sticky_grow"):
 		damage *= 1.0 + Weapons.GROW_PER_SECOND * minf(Weapons.GROW_MAX_SECONDS, _clock - float(charge.get("born", _clock)))
+	if bool(charge.get("relay_overclock", false)):
+		damage *= 1.55 if has_w52_evolution("command_grid") else 1.35
+	var charge_src: String = charge.get("_source", "weapon")
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy.is_dead():
 			continue
@@ -4354,7 +4402,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		if charge.has("_kest_cast"):
 			ultimate.blast_hit(charge, enemy, dealt, at)
 		else:
-			_hit(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge.get("_source", "weapon"))
+			_hit(enemy, "sticky", dealt, enemy.global_position - at, knock, "", charge_src)
 	if snapped:
 		effects.ring(at, radius * 0.88, Palette.SAND)
 		effects.ring(at, radius, Palette.AMBER)
@@ -4362,6 +4410,8 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
+	if charge_src != "item_proc" and has_w52_synergy("pack_relay"):
+		trigger_pack_relay(at, "sticky")
 	_rocket_jump(at)
 	_start_cloak()
 	var tok: int = int(charge.get("snap_token", 0))
@@ -4620,6 +4670,8 @@ func _on_dismounted_sentry(_velocity: Vector3) -> void:
 		if int(placed["id"]) <= 0:
 			return
 		_sentry = {"at": at, "left": _knob("sentry"), "next": 0.0, "id": int(placed["id"])}
+		if has_w52_synergy("pack_relay"):
+			trigger_pack_relay(at, "pylon")
 
 
 func _tick_sentry(delta: float) -> void:
@@ -4649,6 +4701,8 @@ func _tick_sentry(delta: float) -> void:
 		"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0,
 		"source": "persistent_actor",
 	})
+	if has_w52_synergy("pack_relay"):
+		trigger_pack_relay(from, "pylon")
 
 
 func _step_devices(delta: float) -> void:
@@ -4825,6 +4879,8 @@ func _wire_redline() -> void:
 	ctx.run.taken_hook = func(_source: String) -> float:
 		redline.note_hit()
 		return redline.taken_scale()
+	redline.skimmed.connect(_on_redline_skimmed)
+	redline.detonated.connect(_on_redline_detonated)
 	redline.cooked_off.connect(func(_at: Vector3, _force: float):
 		if ctx.flow.in_play():
 			ctx.run.damage(ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL, Redline.COOK_OFF_SOURCE))
@@ -5196,6 +5252,7 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 		last_cross_synergy = {}
 		_micro_counts.clear()
 		_cross_counts.clear()
+	_reset_w52_state(clear_counts)
 	assert(_pendulum_zapped.is_empty() and _thermobaric_pins.is_empty() and _pulled_recent.is_empty())
 
 
@@ -5439,6 +5496,7 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
 func _step_cross_synergies(_delta: float, enemies: Array) -> void:
 	_step_pendulum_tesla(enemies)
 	_step_thermobaric_pins(enemies)
+	_step_pack_relay(enemies)
 
 
 func _step_pendulum_tesla(enemies: Array) -> void:
@@ -6345,6 +6403,8 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 		if best != null:
 			effects.arc(enemy.global_position + Vector3.UP * 0.8, best.global_position + Vector3.UP * 0.8, Palette.AMBER)
 			ally_husk_hit(_husk, best, damage * 0.5, enemy.global_position, 0)
+	if not _in_w52_proc and not _draining_procs and has_w52_synergy("pack_relay"):
+		trigger_pack_relay(origin, "husk")
 	return dealt
 
 
@@ -6800,3 +6860,378 @@ func _detonate_cannon_piton() -> Dictionary:
 		"recoil_cancelled": bool(piton.get("recoil_cancelled", false)),
 	}
 	return last_cannon_piton
+
+
+func _sync_w52_cache() -> void:
+	if ctx == null or ctx.run == null:
+		_w52_parts_snapshot = []
+		_w52_synergy_cache.clear()
+		_w52_evo_cache.clear()
+		return
+	var held: Array = ctx.run.parts
+	if held == _w52_parts_snapshot:
+		return
+	_w52_parts_snapshot = held.duplicate()
+	_w52_synergy_cache.clear()
+	_w52_evo_cache.clear()
+	var counted := Parts.maker_counts(held)
+	for key in Synergies.ROWS_W52:
+		if int(counted.get(Synergies.ROWS_W52[key]["maker"], 0)) >= Synergies.AT:
+			_w52_synergy_cache[key] = true
+	for evo_id in Synergies.EVOLUTIONS_W52:
+		if Synergies.evolved_live(evo_id, held):
+			_w52_evo_cache[evo_id] = true
+
+
+func has_w52_synergy(id: String) -> bool:
+	_sync_w52_cache()
+	return _w52_synergy_cache.has(id)
+
+
+func has_w52_evolution(part_id: String) -> bool:
+	_sync_w52_cache()
+	return _w52_evo_cache.has(part_id)
+
+
+func w52_proc_count(id: String) -> int:
+	return int(_w52_proc_counts.get(id, 0))
+
+
+func reset_w52_telemetry() -> void:
+	_w52_proc_counts.clear()
+	last_w52_proc = {}
+	max_w52_proc_depth = 0
+
+
+func _reset_w52_state(clear_counts := false) -> void:
+	_in_w52_proc = false
+	_w52_proc_depth = 0
+	_slag_vent_ready_at = -INF
+	_pack_relay_ready_at = -INF
+	_w52_parts_snapshot = []
+	_w52_synergy_cache.clear()
+	_w52_evo_cache.clear()
+	if clear_counts:
+		_w52_proc_counts.clear()
+		last_w52_proc = {}
+		max_w52_proc_depth = 0
+
+
+func _begin_w52_proc() -> bool:
+	if _in_w52_proc or _draining_procs:
+		return false
+	_in_w52_proc = true
+	_w52_proc_depth += 1
+	max_w52_proc_depth = maxi(max_w52_proc_depth, _w52_proc_depth)
+	assert(_w52_proc_depth <= 1)
+	return true
+
+
+func _end_w52_proc() -> void:
+	_w52_proc_depth = maxi(0, _w52_proc_depth - 1)
+	_in_w52_proc = false
+
+
+func _note_w52_proc(id: String, detail := {}) -> void:
+	_w52_proc_counts[id] = int(_w52_proc_counts.get(id, 0)) + 1
+	var rec := detail.duplicate(true)
+	rec["id"] = id
+	rec["count"] = _w52_proc_counts[id]
+	last_w52_proc = rec
+
+
+func _refund_boost_cooldown(amount_or_share: float, is_share := true) -> void:
+	if ctx == null or ctx.player == null or ctx.player.get("state") == null:
+		return
+	var cd := float(ctx.player.state.boost_cooldown)
+	if cd <= 0.0 or amount_or_share <= 0.0:
+		return
+	if is_share:
+		ctx.player.state.boost_cooldown = maxf(0.0, cd * (1.0 - clampf(amount_or_share, 0.0, 1.0)))
+	else:
+		ctx.player.state.boost_cooldown = maxf(0.0, cd - amount_or_share)
+
+
+func _is_slagged_or_chilled(enemy: Node3D) -> bool:
+	if enemy == null or not is_instance_valid(enemy):
+		return false
+	if heated(enemy):
+		return true
+	if consumables != null and consumables.memo_exposed(enemy):
+		return true
+	if ctx != null and ctx.build != null and ctx.build.get("field") != null and ctx.build.field.has_method("status_of"):
+		var st := String(ctx.build.field.status_of(enemy))
+		if st == "frost" or st == "heat":
+			return true
+	return false
+
+
+func _on_redline_skimmed(_at: Vector3) -> void:
+	if ctx == null or ctx.player == null:
+		return
+	var redline = ctx.player.get("redline")
+	if redline == null or not redline.has_method("skim_boost_refund"):
+		return
+	_refund_boost_cooldown(float(redline.skim_boost_refund()), false)
+
+
+func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> void:
+	if ctx == null or ctx.player == null:
+		return
+	var tier := int(ctx.player.speed_tier()) if ctx.player.has_method("speed_tier") else 0
+	var redline = ctx.player.get("redline")
+	var hot: bool = redline != null and redline.has_method("is_hot") and bool(redline.is_hot())
+	var pressure := Dunk.cash_in_pressure(tier, hot)
+	var refund_share := float(pressure.get("boost_refund_share", 0.0))
+	if refund_share > 0.0:
+		_refund_boost_cooldown(refund_share, true)
+	var heat_gain := float(pressure.get("heat_gain", 0.0))
+	if heat_gain > 0.0 and redline != null and redline.has_method("on") and redline.on() and not redline.redline():
+		redline.add_heat(heat_gain)
+	if (tier < SpeedTier.FAST and not hot) or not _begin_w52_proc():
+		return
+	var blast_mult := float(pressure.get("blast_mult", 1.0))
+	var radius := 6.5
+	var r2 := radius * radius
+	var splash_dmg := dunk_damage * 0.60 * blast_mult
+	var hits := 0
+	for other in get_tree().get_nodes_in_group("enemy"):
+		if other == primary or DamageDoor.dead(other):
+			continue
+		if other.global_position.distance_squared_to(at) > r2:
+			continue
+		deal_proc_hit(other, SYNERGY, splash_dmg, other.global_position - at, 9.0, "", "item_proc", "proc")
+		hits += 1
+		if hits >= MAX_DUNK_SPLASH_TARGETS:
+			break
+	if hits > 0:
+		effects.ring(at, radius, Palette.AMBER)
+	_note_w52_proc("dunk_kinetic_splash", {"at": at, "hits": hits, "mult": blast_mult, "refund_share": refund_share})
+	_end_w52_proc()
+
+
+func _on_contact_slag_vent(primary: Node3D, at: Vector3, kind: String, dealt: float) -> void:
+	if ctx == null or ctx.player == null or not ctx.flow.in_play():
+		return
+	var has_vent := has_w52_synergy("slag_vent")
+	var has_furnace := has_w52_evolution("furnace_core")
+	if not has_vent and not has_furnace:
+		return
+	if _clock < _slag_vent_ready_at:
+		return
+	var redline = ctx.player.get("redline")
+	var hot: bool = redline != null and redline.has_method("is_hot") and bool(redline.is_hot())
+	var tier := int(ctx.player.speed_tier()) if ctx.player.has_method("speed_tier") else 0
+	var high_speed_ram := (tier >= SpeedTier.FAST and _boost_active_left > 0.0) or tier >= SpeedTier.BLAZING
+	if not hot and not high_speed_ram:
+		return
+	if not _begin_w52_proc():
+		return
+	_slag_vent_ready_at = _clock + SLAG_VENT_COOLDOWN_S
+	var radius := FURNACE_VENT_RADIUS if has_furnace else SLAG_VENT_RADIUS
+	var r2 := radius * radius
+	var cap := MAX_FURNACE_VENT_TARGETS if has_furnace else MAX_SLAG_VENT_TARGETS
+	var red_mult: float = float(redline.spend_bonus_mult()) if (redline != null and redline.has_method("spend_bonus_mult") and hot) else 1.25
+	var burst_dmg := maxf(24.0, dealt * 0.70) * red_mult * (1.30 if has_furnace else 1.0)
+	var hits := 0
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if DamageDoor.dead(enemy):
+			continue
+		if enemy.global_position.distance_squared_to(at) > r2:
+			continue
+		_heat(enemy, enemy.global_position)
+		if enemy != primary:
+			deal_proc_hit(enemy, SYNERGY, burst_dmg, enemy.global_position - at, 8.0, "", "item_proc", "proc")
+			hits += 1
+			if hits >= cap:
+				break
+	effects.ring(at, radius, Palette.COPPER)
+	_refund_boost_cooldown(0.30, true)
+	_note_w52_proc("slag_vent", {"at": at, "kind": kind, "hits": hits, "damage": burst_dmg, "furnace": has_furnace})
+	_end_w52_proc()
+
+
+func _on_redline_detonated(at: Vector3, force: float) -> void:
+	if ctx == null or ctx.player == null:
+		return
+	var redline = ctx.player.get("redline")
+	if redline != null and redline.has_method("spend_boost_refund"):
+		_refund_boost_cooldown(float(redline.spend_boost_refund()), true)
+	var has_vent := has_w52_synergy("slag_vent")
+	var has_furnace := has_w52_evolution("furnace_core")
+	if not has_vent and not has_furnace:
+		return
+	if not _begin_w52_proc():
+		return
+	var radius := FURNACE_SHATTER_RADIUS if has_furnace else SLAG_SHATTER_RADIUS
+	var r2 := radius * radius
+	var cap := MAX_FURNACE_SHATTER_TARGETS if has_furnace else MAX_SLAG_SHATTER_TARGETS
+	var shatter_mult := FURNACE_SHATTER_MULT if has_furnace else SLAG_SHATTER_MULT
+	var base_dmg := maxf(force, 24.0) * heft()
+	var shattered := 0
+	var seared := 0
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if DamageDoor.dead(enemy):
+			continue
+		if enemy.global_position.distance_squared_to(at) > r2:
+			continue
+		if _is_slagged_or_chilled(enemy):
+			deal_proc_hit(enemy, SYNERGY, base_dmg * shatter_mult, enemy.global_position - at, 12.0, "", "item_proc", "proc")
+			shattered += 1
+		else:
+			_heat(enemy, enemy.global_position)
+			deal_proc_hit(enemy, SYNERGY, base_dmg * 0.55, enemy.global_position - at, 6.0, "", "item_proc", "proc")
+			seared += 1
+		if shattered + seared >= cap:
+			break
+	effects.shockwave(at, radius, Palette.COPPER)
+	effects.ring(at, radius, Palette.AMBER)
+	_refund_boost_cooldown(0.65 if has_furnace else 0.45, true)
+	if has_furnace and ctx.player.abilities != null:
+		ctx.player.abilities.grant(AbilityState.MOVEMENT)
+	_note_w52_proc("furnace_core" if has_furnace else "slag_vent_detonate", {
+		"at": at, "shattered": shattered, "seared": seared, "mult": shatter_mult, "radius": radius,
+	})
+	_end_w52_proc()
+
+
+func _collect_pack_relay_nodes() -> Array[Vector3]:
+	var nodes: Array[Vector3] = []
+	if ally_husks != null:
+		for p in ally_husks.active_positions():
+			nodes.append(p)
+	if not _sentry.is_empty() and _sentry.has("at"):
+		nodes.append(Vector3(_sentry["at"]))
+	if sticky != null:
+		for charge in sticky.charges:
+			if charge is Dictionary and charge.has("pos"):
+				nodes.append(Vector3(charge["pos"]))
+	if ultimate != null and ultimate.get("stakes") != null:
+		for stake in ultimate.stakes.nodes:
+			if is_instance_valid(stake):
+				nodes.append(stake.global_position)
+	if ctx != null and ctx.run != null and not ctx.run.companion.is_empty() and ctx.player != null:
+		nodes.append(ctx.player.ball_position() + Vector3.UP * 1.1)
+	return nodes
+
+
+func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:
+	var reach2 := reach * reach
+	if ctx != null and ctx.player != null and ctx.player.get("kit") != null:
+		var hooked = ctx.player.kit.anchor_body
+		if is_instance_valid(hooked) and not DamageDoor.dead(hooked):
+			if (hooked as Node3D).global_position.distance_squared_to(origin) <= reach2 * 2.25:
+				return hooked as Node3D
+	var best: Node3D = null
+	var best_d2 := reach2
+	for enemy in enemies:
+		if DamageDoor.dead(enemy):
+			continue
+		var d2: float = (enemy as Node3D).global_position.distance_squared_to(origin)
+		if d2 <= best_d2:
+			best_d2 = d2
+			best = enemy as Node3D
+	return best
+
+
+func _step_pack_relay(enemies: Array) -> void:
+	if ctx == null or not ctx.flow.in_play() or _clock < _pack_relay_ready_at:
+		return
+	if not has_w52_synergy("pack_relay") and not has_w52_evolution("command_grid"):
+		return
+	var nodes := _collect_pack_relay_nodes()
+	if nodes.is_empty():
+		return
+	_pack_relay_ready_at = _clock + PACK_RELAY_COOLDOWN_S
+	trigger_pack_relay(nodes[0], "cadence", enemies)
+
+
+func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array = []) -> int:
+	if ctx == null or ctx.player == null:
+		return 0
+	var has_relay := has_w52_synergy("pack_relay")
+	var has_grid := has_w52_evolution("command_grid")
+	if not has_relay and not has_grid:
+		return 0
+	if not _begin_w52_proc():
+		return 0
+	var overclock_s := float(Synergies.ROWS_W52["pack_relay"]["dials"]["relay_overclock_s"])
+	if ally_husks != null:
+		ally_husks.share_overclock(overclock_s, has_grid)
+	if not _sentry.is_empty():
+		_sentry["next"] = minf(float(_sentry.get("next", 0.0)), 0.15)
+	if sticky != null:
+		for charge in sticky.charges:
+			if charge is Dictionary:
+				charge["relay_overclock"] = true
+	if ctx.run != null and not ctx.run.companion.is_empty():
+		assist_charge = minf(Companion.ASSIST_FULL, assist_charge + 0.35)
+	var nodes := _collect_pack_relay_nodes()
+	if nodes.is_empty():
+		nodes.append(origin)
+	var pool: Array = enemies if not enemies.is_empty() else get_tree().get_nodes_in_group("enemy")
+	var reach := COMMAND_GRID_RANGE if has_grid else PACK_RELAY_RANGE
+	var target := _pick_pack_relay_target(origin, reach, pool)
+	var hits := 0
+	if target != null:
+		var max_nodes := COMMAND_GRID_MAX_NODES if has_grid else PACK_RELAY_MAX_NODES
+		var used := mini(nodes.size(), max_nodes)
+		var dial_mult := float(Synergies.ROWS_W52["pack_relay"]["dials"]["relay_tether_mult"])
+		var per_node := 0.35 if has_grid else 0.25
+		var scale_mult := minf(2.4, 1.0 + per_node * float(maxi(0, used - 1)))
+		var tether_dmg := PACK_RELAY_TETHER_DAMAGE * dial_mult * scale_mult * heft()
+		for i in used:
+			effects.arc(nodes[i] + Vector3.UP * 0.9, target.global_position + Vector3.UP * 0.8, Palette.AMBER)
+		deal_proc_hit(target, SYNERGY, tether_dmg, target.global_position - origin, 5.0, "", "item_proc", "proc")
+		hits += 1
+		if has_grid:
+			var hop_best: Node3D = null
+			var hop_d2 := 100.0
+			for other in pool:
+				if other == target or DamageDoor.dead(other):
+					continue
+				var d2: float = (other as Node3D).global_position.distance_squared_to(target.global_position)
+				if d2 <= hop_d2:
+					hop_d2 = d2
+					hop_best = other as Node3D
+			if hop_best != null:
+				effects.arc(target.global_position + Vector3.UP * 0.8, hop_best.global_position + Vector3.UP * 0.8, Palette.ARC)
+				deal_proc_hit(hop_best, SYNERGY, tether_dmg * 0.70, hop_best.global_position - target.global_position, 4.0, "", "item_proc", "proc")
+				hits += 1
+	_note_w52_proc("command_grid" if has_grid else "pack_relay", {
+		"trigger": trigger_kind, "nodes": nodes.size(), "hits": hits, "at": origin,
+	})
+	_end_w52_proc()
+	return hits
+
+
+func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
+	if ctx == null or ctx.flow == null or not ctx.flow.in_play():
+		return
+	if not _begin_w52_proc():
+		return
+	_refund_boost_cooldown(0.35, true)
+	var redline = ctx.player.get("redline") if ctx.player != null else null
+	if redline != null and redline.has_method("on") and redline.on() and not redline.redline():
+		redline.add_heat(Redline.FILL_SKIM)
+	var has_vent := has_w52_synergy("slag_vent")
+	var has_relay := has_w52_synergy("pack_relay")
+	if has_relay and ally_husks != null:
+		ally_husks.share_overclock(AllyHusk.OVERCLOCK_SECONDS, has_w52_evolution("command_grid"))
+	var dmg := BAITED_KILL_DAMAGE * heft() * (1.50 if (has_vent or has_relay) else 1.0)
+	var r2 := BAITED_KILL_RADIUS * BAITED_KILL_RADIUS
+	var hits := 0
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if DamageDoor.dead(enemy):
+			continue
+		if enemy.global_position.distance_squared_to(enemy_pos) > r2:
+			continue
+		if has_vent:
+			_heat(enemy, enemy.global_position)
+		deal_proc_hit(enemy, SYNERGY, dmg, enemy.global_position - enemy_pos, 9.0, "", "item_proc", "proc")
+		hits += 1
+		if hits >= MAX_BAITED_KILL_TARGETS:
+			break
+	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
+	_note_w52_proc("environment_baited_kill", {"cause": cause, "at": enemy_pos, "hits": hits, "damage": dmg})
+	_end_w52_proc()

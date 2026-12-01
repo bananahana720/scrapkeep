@@ -339,6 +339,37 @@ func start_surge_overclock() -> int:
 	return _apply_pass_by_overclock()
 
 
+func share_overclock(seconds := OVERCLOCK_SECONDS, overcharge := false) -> int:
+	var count := 0
+	for h in husks:
+		if not is_instance_valid(h):
+			continue
+		var was: bool = h.is_overclocked()
+		h.overclock_left = maxf(h.overclock_left, seconds)
+		if overcharge:
+			h.overcharged = true
+			h.overcharge_left = maxf(h.overcharge_left, seconds)
+		if not was and combat != null and combat.effects != null:
+			combat.effects.spark(h.global_position + Vector3.UP * 1.8, Palette.AMBER)
+		count += 1
+	return count
+
+
+func active_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	for h in husks:
+		if is_instance_valid(h):
+			positions.append(h.global_position)
+	return positions
+
+
+func has_overclocked() -> bool:
+	for h in husks:
+		if is_instance_valid(h) and h.is_overclocked():
+			return true
+	return false
+
+
 func command_charge(at: Vector3) -> int:
 	var target_pt := _ground_point(at)
 	var count := 0

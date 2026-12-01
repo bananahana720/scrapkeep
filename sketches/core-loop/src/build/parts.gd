@@ -851,6 +851,14 @@ const EVOLVED_W50 := {
 }
 const VERB_EVOLVED_W50 := ["gyro_foundry", "arc_prism", "whiplash_spool"]
 
+const EVOLVED_W52 := {
+	"furnace_core": {"name": "Furnace Core", "verb": "Hot hits vent slag and shatter", "text": "Redline blasts shatter slagged machines. From Slag Vent.",
+		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["kinetic", "mass"], "bits": []},
+	"command_grid": {"name": "Command Grid", "verb": "Overclocked units link high-voltage arc tethers", "text": "All deployed units fire paired arc tethers. From Pack Relay.",
+		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["anchor", "arc"], "bits": []},
+}
+const VERB_EVOLVED_W52 := ["furnace_core", "command_grid"]
+
 static var _defs := {}
 static var _run_ref: WeakRef
 
@@ -936,11 +944,13 @@ static func all_evolved() -> Dictionary:
 	var out := EVOLVED.duplicate(true)
 	for key in EVOLVED_W50:
 		out[key] = EVOLVED_W50[key]
+	for key in EVOLVED_W52:
+		out[key] = EVOLVED_W52[key]
 	return out
 
 
 static func all_verb_evolved() -> Array:
-	return VERB_EVOLVED + VERB_EVOLVED_W50
+	return VERB_EVOLVED + VERB_EVOLVED_W50 + VERB_EVOLVED_W52
 
 
 static func _settled(spec: Dictionary) -> Dictionary:
@@ -975,6 +985,11 @@ static func _base_row(part_id: String) -> Dictionary:
 		if part_id in VERB_EVOLVED_W50:
 			evolved_w50["rarity"] = String(EVOLVED_W50[part_id]["rarity"])
 		return evolved_w50
+	if EVOLVED_W52.has(part_id):
+		var evolved_w52 := _settled(EVOLVED_W52[part_id])
+		if part_id in VERB_EVOLVED_W52:
+			evolved_w52["rarity"] = String(EVOLVED_W52[part_id]["rarity"])
+		return evolved_w52
 	if is_burden(part_id):
 		return _settled(_burden_spec(part_id))
 	if Relics.is_relic(part_id):
@@ -1107,7 +1122,7 @@ static func def(part_id: String) -> Resource:
 
 
 static func has(part_id: String) -> bool:
-	return all_rows().has(part_id) or EVOLVED.has(part_id) or EVOLVED_W50.has(part_id) or HOTWIRED.has(part_id) or Relics.is_relic(part_id) \
+	return all_rows().has(part_id) or EVOLVED.has(part_id) or EVOLVED_W50.has(part_id) or EVOLVED_W52.has(part_id) or HOTWIRED.has(part_id) or Relics.is_relic(part_id) \
 		or is_grapple_mutation_part(part_id) \
 		or (ItemGen.is_generated(part_id) and not ItemGen.parse(part_id).is_empty())
 

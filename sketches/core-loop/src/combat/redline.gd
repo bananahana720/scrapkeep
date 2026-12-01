@@ -18,6 +18,12 @@ const COOK_OFF_SELF_HULL := 0.10
 const COOK_OFF_SOURCE := "heat_cook_off"
 const SKIM_MIN_TIER := SpeedTier.CRUISE
 const SPEND_KINDS := ["ram", "stomp", "slam"]
+const HOT_SPEND_MIN_MULT := 1.25
+const HOT_SPEND_MAX_MULT := 1.50
+const REDLINE_SPEND_MULT := 1.75
+const SKIM_BOOST_REFUND_S := 0.35
+const SKIM_COOL_BOOST_REFUND_S := 0.20
+const SPEND_BOOST_REFUND_SHARE := 0.50
 
 const OFF := "off"
 const WATCH := "watch"
@@ -76,6 +82,50 @@ func hot_share() -> float:
 
 func hot() -> bool:
 	return on() and value >= HOT_AT
+
+
+func is_hot() -> bool:
+	return hot()
+
+
+func heat_ratio() -> float:
+	if not on():
+		return 0.0
+	return clampf(value / MAX, 0.0, 1.0)
+
+
+func spend_bonus_mult() -> float:
+	if not is_hot():
+		return 1.0
+	if value >= MAX:
+		return REDLINE_SPEND_MULT
+	var t := clampf((value - HOT_AT) / (MAX - HOT_AT), 0.0, 1.0)
+	return lerpf(HOT_SPEND_MIN_MULT, HOT_SPEND_MAX_MULT, t)
+
+
+func can_skim(tier: int) -> bool:
+	return mode != OFF and tier >= SKIM_MIN_TIER
+
+
+func skim_boost_refund() -> float:
+	if not on():
+		return 0.0
+	return SKIM_BOOST_REFUND_S if is_hot() else SKIM_COOL_BOOST_REFUND_S
+
+
+func spend_boost_refund() -> float:
+	return SPEND_BOOST_REFUND_SHARE if on() else 0.0
+
+
+func has_hot_vent(tier: int) -> bool:
+	return is_hot() and tier >= SpeedTier.FAST
+
+
+func add_heat(amount: float) -> float:
+	if not on() or amount <= 0.0:
+		return value
+	_set_value(value + amount)
+	return value
 
 
 func redline() -> bool:

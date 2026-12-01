@@ -125,6 +125,49 @@ const EVOLVED_FROM_W50 := {
 	"whiplash_spool": "lightning_rod",
 }
 
+const ROWS_W52 := {
+	"slag_vent": {
+		"name": "Slag Vent", "maker": "redjaw", "tags": ["kinetic", "mass"], "color": Palette.COPPER,
+		"text": "Hot rams vent molten blasts and detonations shatter slagged machines.",
+		"transformers": ["slag_vent"],
+		"dials": {"redline_shatter": 1.75, "slag_vent_boost_refund": 0.45},
+		"callout": {"a": "slag_furnace", "b": "barbed_reel", "words": "Heat vents slag"},
+	},
+	"pack_relay": {
+		"name": "Pack Relay", "maker": "spillway_works", "tags": ["anchor", "arc"], "color": Palette.AMBER,
+		"text": "Companions, pylons, stickies, and husks share overclock bursts and fire arc tethers.",
+		"transformers": ["pack_relay"],
+		"dials": {"relay_tether_mult": 1.65, "relay_overclock_s": 3.0},
+		"callout": {"a": "cap_relay", "b": "overcharge_coil", "words": "Pack shares voltage"},
+	},
+}
+
+const EVOLUTIONS_W52 := {
+	"furnace_core": ["slag_furnace", "barbed_reel"],
+	"command_grid": ["cap_relay", "overcharge_coil"],
+}
+const EVOLVED_FROM_W52 := {
+	"furnace_core": "slag_vent",
+	"command_grid": "pack_relay",
+}
+
+
+static func all_rows() -> Dictionary:
+	var out := ROWS.duplicate(true)
+	for key in ROWS_W52:
+		out[key] = (ROWS_W52[key] as Dictionary).duplicate(true)
+	return out
+
+
+static func row_any(trick_id: String) -> Dictionary:
+	if ROWS.has(trick_id):
+		return ROWS[trick_id]
+	return ROWS_W52.get(trick_id, {})
+
+
+static func active_w52(counted: Dictionary) -> Array:
+	return ROWS_W52.keys().filter(func(key): return int(counted.get(ROWS_W52[key]["maker"], 0)) >= AT)
+
 
 static func all_evolutions() -> Dictionary:
 	var out := EVOLUTIONS.duplicate(true)
@@ -133,10 +176,24 @@ static func all_evolutions() -> Dictionary:
 	return out
 
 
+static func all_evolutions_w52() -> Dictionary:
+	var out := all_evolutions()
+	for into in EVOLUTIONS_W52:
+		out[into] = (EVOLUTIONS_W52[into] as Array).duplicate()
+	return out
+
+
 static func all_evolved_from() -> Dictionary:
 	var out := EVOLVED_FROM.duplicate(true)
 	for into in EVOLVED_FROM_W50:
 		out[into] = EVOLVED_FROM_W50[into]
+	return out
+
+
+static func all_evolved_from_w52() -> Dictionary:
+	var out := all_evolved_from()
+	for into in EVOLVED_FROM_W52:
+		out[into] = EVOLVED_FROM_W52[into]
 	return out
 
 
@@ -202,28 +259,30 @@ static func declarations(maker_name: Callable) -> Array:
 
 
 static func evolutions_ready(held: Array) -> Array:
-	var all := all_evolutions()
+	var all := all_evolutions_w52()
 	return all.keys().filter(func(into): return not into in held and _holds_all(held, all[into]))
 
 
 static func evolution_live(part_id: String, held: Array) -> bool:
-	var all := all_evolutions()
+	var all := all_evolutions_w52()
 	return not all.has(part_id) or _holds_all(held, all[part_id])
 
 
 static func evolved_live(part_id: String, held: Array) -> bool:
-	var all := all_evolutions()
+	var all := all_evolutions_w52()
 	return all.has(part_id) and part_id in held and _holds_all(held, all[part_id])
 
 
 static func evolution_of(part_id: String) -> String:
 	if EVOLVED_FROM.has(part_id):
 		return EVOLVED_FROM[part_id]
-	return EVOLVED_FROM_W50.get(part_id, "")
+	if EVOLVED_FROM_W50.has(part_id):
+		return EVOLVED_FROM_W50[part_id]
+	return EVOLVED_FROM_W52.get(part_id, "")
 
 
 static func in_evolution(part_id: String) -> bool:
-	var all := all_evolutions()
+	var all := all_evolutions_w52()
 	return all.has(part_id) or all.values().any(func(pair): return part_id in pair)
 
 
@@ -242,7 +301,8 @@ static func evolution_problems(table: Dictionary, grew_from: Dictionary, known: 
 			if owner.has(part_id) and owner[part_id] != into:
 				found.append("%s shares the ingredient %s with %s" % [into, part_id, owner[part_id]])
 			owner[part_id] = into
-		if not ROWS.has(String(grew_from.get(into, ""))):
+		var origin := String(grew_from.get(into, ""))
+		if not ROWS.has(origin) and not ROWS_W52.has(origin):
 			found.append("%s names no trick it grew out of" % into)
 	return found
 

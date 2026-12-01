@@ -23,6 +23,7 @@ var kill_scrap := 1.0
 var max_hp_bonus := 0.0
 var dials := {}
 var synergies: Array = []
+var w52_synergies: Array = []
 var punch := 0.0
 var panel_punch := 0.0
 var adds := {}
@@ -58,9 +59,13 @@ static func from_parts(held: Array) -> RefCounted:
 		sheet.kill_scrap *= d.kill_scrap
 		sheet.max_hp_bonus += d.max_hp_bonus
 		sheet.punch += d.punch
-	sheet.synergies = Synergies.active(Parts.maker_counts(held))
+	var counted_makers := Parts.maker_counts(held)
+	sheet.synergies = Synergies.active(counted_makers)
 	for key in sheet.synergies:
 		sheet.fold_row(Synergies.ROWS[key])
+	sheet.w52_synergies = Synergies.active_w52(counted_makers)
+	for key in sheet.w52_synergies:
+		sheet.fold_row(Synergies.ROWS_W52[key])
 	return sheet
 
 
@@ -77,6 +82,7 @@ func clone() -> RefCounted:
 	out.max_hp_bonus = max_hp_bonus
 	out.dials = dials.duplicate(true)
 	out.synergies = synergies.duplicate(true)
+	out.w52_synergies = w52_synergies.duplicate(true)
 	out.punch = punch
 	out.panel_punch = panel_punch
 	out.adds = adds.duplicate(true)
@@ -146,6 +152,26 @@ func elements_for(action: String) -> Array:
 
 func dial(key: String) -> float:
 	return dials.get(key, 1.0)
+
+
+func active_w52_synergies() -> Array:
+	if not w52_synergies.is_empty():
+		return w52_synergies.duplicate()
+	return Synergies.active_w52(Parts.maker_counts(parts))
+
+
+func has_w52_synergy(id: String) -> bool:
+	return id in active_w52_synergies()
+
+
+func has_w52_evolution(part_id: String) -> bool:
+	return Synergies.evolved_live(part_id, parts)
+
+
+static func redline_spend_mult(redline) -> float:
+	if redline == null or not redline.has_method("spend_bonus_mult"):
+		return 1.0
+	return float(redline.spend_bonus_mult())
 
 
 func lattice_chain_jumps() -> int:

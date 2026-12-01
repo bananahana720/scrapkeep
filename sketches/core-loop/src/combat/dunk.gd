@@ -2,6 +2,12 @@ extends RefCounted
 
 const WINDOW := 3.0
 const MIN_DAMAGE := 0.5
+const CASH_IN_BOOST_REFUND_SHARE := 0.50
+const CASH_IN_CRUISE_REFUND_SHARE := 0.35
+const CASH_IN_HEAT_GAIN := 20.0
+const CASH_IN_CRUISE_HEAT_GAIN := 12.0
+const CASH_IN_SPEED_BONUS_MULT := 1.50
+const CASH_IN_HOT_BONUS_MULT := 1.75
 
 var charge := {}
 var clock := 0.0
@@ -24,6 +30,26 @@ func held() -> bool:
 
 func left() -> float:
 	return maxf(0.0, float(charge["until"]) - clock) if held() else 0.0
+
+
+func window_ratio() -> float:
+	return clampf(left() / WINDOW, 0.0, 1.0) if held() else 0.0
+
+
+static func cash_in_pressure(speed_tier: int, redline_hot := false) -> Dictionary:
+	if speed_tier >= 2 or redline_hot:
+		return {
+			"boost_refund_share": CASH_IN_BOOST_REFUND_SHARE,
+			"heat_gain": CASH_IN_HEAT_GAIN,
+			"blast_mult": CASH_IN_HOT_BONUS_MULT if redline_hot else CASH_IN_SPEED_BONUS_MULT,
+		}
+	if speed_tier >= 1:
+		return {
+			"boost_refund_share": CASH_IN_CRUISE_REFUND_SHARE,
+			"heat_gain": CASH_IN_CRUISE_HEAT_GAIN,
+			"blast_mult": 1.25,
+		}
+	return {"boost_refund_share": 0.0, "heat_gain": 0.0, "blast_mult": 1.0}
 
 
 func store(damage: float, flavour: String, pilot: String, color: Color) -> bool:

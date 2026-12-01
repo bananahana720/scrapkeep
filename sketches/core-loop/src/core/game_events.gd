@@ -149,6 +149,7 @@ signal maker_set_completed(maker: String, bonus: String)
 signal overflow_cashed(active_id: String, pieces: int)
 
 var consumable_used: Signal
+var environment_baited_kill: Signal
 
 
 func _init() -> void:
@@ -157,6 +158,11 @@ func _init() -> void:
 		{"name": "at", "type": TYPE_VECTOR3},
 	])
 	consumable_used = Signal(self, &"consumable_used")
+	add_user_signal("environment_baited_kill", [
+		{"name": "enemy_pos", "type": TYPE_VECTOR3},
+		{"name": "cause", "type": TYPE_STRING},
+	])
+	environment_baited_kill = Signal(self, &"environment_baited_kill")
 
 
 static func signal_names() -> PackedStringArray:
