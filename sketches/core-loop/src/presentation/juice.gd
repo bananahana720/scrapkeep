@@ -23,13 +23,44 @@ const SPINE_CAP_MS := 60.0
 const SHAKE_CAP := 0.5
 const IMPACT_ZOOM_FRAMES := 2
 const IMPACT_ZOOM_S := 2.0 / 60.0
-const IMPACT_ZOOM_CAP := 5.0
+const IMPACT_ZOOM_CAP := 6.5
 const IMPACT_ZOOM := {
-	"heavy": -3.2,
-	"crit": -2.4,
-	"harpoon_bit": -2.2,
-	"boss_weak_point_hit": -3.8,
-	"enemy_rebounded": -2.8,
+	"heavy": -3.4,
+	"crit": -2.6,
+	"harpoon_bit": -2.4,
+	"boss_weak_point_hit": -4.2,
+	"enemy_rebounded": -3.0,
+	"heat_blast": -3.8,
+	"core_gained": -2.6,
+	"posture_break": -4.6,
+	"piece_shattered": -3.2,
+}
+const SHOT_MICRO_KICK := 0.055
+const SHOT_MICRO_RECOIL := 0.045
+const HEAVY_STOP_FLOOR_MS := 45.0
+const HEAVY_STOP_CAP_MS := 58.0
+const PUNCH_PRESETS := {
+	"comic": {
+		"shot_kick": 1.35, "shot_recoil": 1.45, "shot_rumble": 0.90, "shot_cooldown_ms": 75,
+		"move_fov": 1.10, "move_squash": 1.30, "carve_bank": 0.11, "carve_kick": 0.16,
+		"bump_squash": 1.30, "bump_kick": 1.25,
+		"heavy_stop_mult": 1.22, "impact_zoom_mult": 1.35, "rim_alpha": 0.42, "rim_s": 0.24,
+		"spring": 340.0, "damping": 12.5, "speed_couple": 0.0, "fov_snap_s": 0.28,
+	},
+	"snap": {
+		"shot_kick": 1.00, "shot_recoil": 1.00, "shot_rumble": 0.75, "shot_cooldown_ms": 70,
+		"move_fov": 1.00, "move_squash": 1.05, "carve_bank": 0.08, "carve_kick": 0.12,
+		"bump_squash": 1.10, "bump_kick": 1.10,
+		"heavy_stop_mult": 1.08, "impact_zoom_mult": 1.15, "rim_alpha": 0.30, "rim_s": 0.18,
+		"spring": 460.0, "damping": 19.0, "speed_couple": 0.0, "fov_snap_s": 0.22,
+	},
+	"overdrive": {
+		"shot_kick": 1.20, "shot_recoil": 1.15, "shot_rumble": 1.00, "shot_cooldown_ms": 65,
+		"move_fov": 1.35, "move_squash": 1.20, "carve_bank": 0.14, "carve_kick": 0.22,
+		"bump_squash": 1.20, "bump_kick": 1.35,
+		"heavy_stop_mult": 0.96, "impact_zoom_mult": 1.28, "rim_alpha": 0.38, "rim_s": 0.15,
+		"spring": 560.0, "damping": 20.0, "speed_couple": 0.35, "fov_snap_s": 0.19,
+	},
 }
 const STRIKE_STOP_FACTS := ["enemy_struck", "boss_weak_point_hit", "multi_kill", "harpoon_bit", "posture_changed",
 	"posture_break", "boss_defeated", "piece_shattered", "test", "comfort"]
@@ -76,6 +107,9 @@ const RUMBLE := {
 	"heat_blast": {"weak": 0.4, "strong": 1.0, "ms": 180},
 	"shot_called": {"weak": 0.0, "strong": 0.5, "ms": 80},
 	"call_met": {"weak": 0.0, "strong": 1.0, "ms": 250},
+	"shot_fired": {"weak": 0.22, "strong": 0.06, "ms": 38},
+	"boosted": {"weak": 0.30, "strong": 0.20, "ms": 65},
+	"launched": {"weak": 0.35, "strong": 0.65, "ms": 140},
 }
 const RUMBLE_FLOOR := 0.05
 const CARVE_PITCH_SPEED := 14.0
@@ -94,11 +128,14 @@ var number_sink: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
+var punch_scale := SettingsStore.PUNCH_DEFAULT
 var multi_log: Array = []
 var rumble_log: Array = []
 const RUMBLE_LOG_CAP := 512
 const LOG_CAP := 2048
 
+var _reduced_motion := false
+var _last_shot_feel_ms := -10000
 var _squash := 0.0
 var _squash_velocity := 0.0
 var _axis := Vector3.UP
@@ -128,6 +165,8 @@ func setup(ctx_ref) -> void:
 	name = "Juice"
 	player = ctx.player
 	camera = ctx.camera
+	if camera != null and camera.has_method("set_feel_mode"):
+		camera.set_feel_mode(punch_mode())
 	player.builtin_squash = false
 	hit_stop_sink = ctx.hit_stop
 	var events = ctx.events
@@ -199,8 +238,21 @@ func _on_harpoon_bit(_enemy: Node3D, _at: Vector3) -> void:
 
 func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	var share := clampf(seconds / 1.2, 0.4, 1.0)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
 	if audio != null:
 		audio.play("carved", lerpf(-4.0, 0.0, share), clampf(speed / CARVE_PITCH_SPEED, 0.85, 1.25))
+	var travel: Vector3 = player.planar_velocity() if player != null else Vector3.FORWARD
+	var dir := travel.normalized() if travel.length() > 0.2 else Vector3.FORWARD
+	var right: Vector3 = camera.yaw_basis().x if camera != null else Vector3.RIGHT
+	var side := dir.dot(right)
+	var bank_sign := -1.0 if side >= 0.0 else 1.0
+	if camera != null and camera.has_method("bank_kick"):
+		camera.bank_kick(bank_sign * float(preset["carve_bank"]) * share * couple)
+	_camera("kick", "carved", -dir, float(preset["carve_kick"]) * share * couple)
+	_camera("punch_fov", "carved", Vector3.ZERO, 3.2 * share * float(preset["move_fov"]) * couple, float(preset["fov_snap_s"]))
+	if not _reduced_motion:
+		squash(-0.12 * share * float(preset["move_squash"]), dir)
 	rumble("carved", share)
 
 
@@ -215,15 +267,17 @@ static func _span(pair: Array, share: float) -> float:
 func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 	var row := EventKinds.juice("bumped")
 	var share := collision_share(row, speed)
-	squash(lerpf(0.12, float(row["squash"]), share), normal)
-	_camera("kick", "bumped", -normal, float(row["kick"]) * share)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
+	squash(lerpf(0.16, float(row["squash"]), share) * float(preset["bump_squash"]), normal)
+	_camera("kick", "bumped", -normal, maxf(0.10, float(row["kick"]) * share) * float(preset["bump_kick"]) * couple)
 	if audio != null:
 		audio.play("bumped", _span(row["db"], share), _span(row["pitch"], share))
 	if vfx != null:
 		vfx.play_fx("bumped", at, Color.TRANSPARENT, "", normal)
 	if share >= float(row["shake_from"]):
 		request_shake(float(row["shake"]) * share, 0.18, "bumped")
-	rumble("bumped", maxf(share, 0.35))
+	rumble("bumped", maxf(share, 0.40))
 
 
 func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> void:
@@ -256,6 +310,7 @@ func _reset() -> void:
 	_squash = 0.0
 	_squash_velocity = 0.0
 	_plant_t = -1.0
+	_last_shot_feel_ms = -10000
 	_hits.clear()
 	_kills.clear()
 	_blasts.clear()
@@ -277,9 +332,14 @@ func set_comfort(id: String, level: float) -> void:
 				camera.motion_scale = level
 		"hitstop":
 			stop_scale = level
+		SettingsStore.PUNCH:
+			punch_scale = level
+			if camera != null and camera.has_method("set_feel_mode"):
+				camera.set_feel_mode(punch_mode())
 
 
 func set_reduced_motion(on: bool) -> void:
+	_reduced_motion = on
 	if camera != null:
 		camera.reduced_motion = on
 	if vfx != null and vfx.edge != null:
@@ -287,7 +347,46 @@ func set_reduced_motion(on: bool) -> void:
 
 
 func comfort(id: String) -> float:
-	return shake_scale if id == "shake" else stop_scale
+	match id:
+		"shake":
+			return shake_scale
+		"hitstop":
+			return stop_scale
+		SettingsStore.PUNCH:
+			return punch_scale
+	return stop_scale
+
+
+func punch_mode() -> String:
+	return SettingsStore.punch_mode_of(punch_scale)
+
+
+func punch_preset() -> Dictionary:
+	return PUNCH_PRESETS[punch_mode()]
+
+
+func _speed_boost_mult() -> float:
+	var couple := float(punch_preset()["speed_couple"])
+	if couple <= 0.0 or player == null or not player.has_method("speed_fraction"):
+		return 1.0
+	return 1.0 + couple * clampf(float(player.speed_fraction()), 0.0, 1.0)
+
+
+func _escalate_heavy_stop(base_ms: float) -> float:
+	var mult := float(punch_preset()["heavy_stop_mult"])
+	return clampf(maxf(base_ms, HEAVY_STOP_FLOOR_MS) * mult, HEAVY_STOP_FLOOR_MS, HEAVY_STOP_CAP_MS)
+
+
+func _rim_flash(tint: Color, scale := 1.0) -> void:
+	if _reduced_motion or shake_scale <= 0.0:
+		return
+	var preset := punch_preset()
+	var strength := clampf(float(preset["rim_alpha"]) * scale * shake_scale, 0.0, 0.55)
+	if strength <= 0.01:
+		return
+	_log_push(hook_log, ["rim_flash", punch_mode()])
+	if vfx != null and vfx.edge != null and vfx.edge.has_method("pulse_rim"):
+		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
 func squash(amount: float, axis: Vector3) -> void:
@@ -316,10 +415,13 @@ func _on_jumped(air: bool) -> void:
 func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
 	if strength < 0.05:
 		return
-	squash(0.3 + 0.2 * minf(strength, 1.0), player.state.contact_normal)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
+	squash((0.32 + 0.20 * minf(strength, 1.0)) * float(preset["move_squash"]), player.state.contact_normal)
 	rumble("slammed", minf(strength, 1.0))
-	_camera("kick", "slammed", Vector3.DOWN, 0.35 + 0.35 * minf(strength, 1.5))
-	_camera("punch_fov", "slammed", Vector3.ZERO, -4.0 * minf(strength, 1.5), 0.25)
+	_camera("kick", "slammed", Vector3.DOWN, (0.38 + 0.38 * minf(strength, 1.5)) * float(preset["bump_kick"]) * couple)
+	_camera("punch_fov", "slammed", Vector3.ZERO, -4.6 * minf(strength, 1.5) * float(preset["impact_zoom_mult"]), float(preset["fov_snap_s"]))
+	_rim_flash(Palette.AMBER, clampf(strength, 0.5, 1.2))
 
 
 func _process(delta: float) -> void:
@@ -346,8 +448,11 @@ func step_springs(delta: float) -> void:
 	var steps := clampi(ceili(delta / SPRING_STEP), 1, MAX_SPRING_STEPS)
 	var h := delta / float(steps)
 	var target := shell_target()
+	var preset := punch_preset()
+	var spring := float(preset["spring"])
+	var damping := float(preset["damping"])
 	for _i in steps:
-		var accel := -SPRING * _squash - DAMPING * _squash_velocity
+		var accel := -spring * _squash - damping * _squash_velocity
 		_squash_velocity += accel * h
 		_squash += _squash_velocity * h
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
@@ -369,19 +474,28 @@ func squash_amount() -> float:
 
 
 func _on_dashed(direction: Vector3) -> void:
-	_camera("punch_fov", "dashed", direction, 7.0, 0.3)
-	squash(-0.18, direction)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
+	_camera("punch_fov", "dashed", direction, 7.5 * float(preset["move_fov"]) * couple, float(preset["fov_snap_s"]))
+	squash(-0.20 * float(preset["move_squash"]), direction)
 
 
 func _on_boosted(direction: Vector3) -> void:
-	_camera("punch_fov", "boosted", direction, 5.0, 0.3)
-	squash(-0.14, direction)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
+	_camera("punch_fov", "boosted", direction, 5.5 * float(preset["move_fov"]) * couple, float(preset["fov_snap_s"]))
+	_camera("kick", "boosted", -direction, 0.14 * float(preset["bump_kick"]) * couple)
+	squash(-0.16 * float(preset["move_squash"]), direction)
+	rumble("boosted")
 
 
 func _on_launched(velocity: Vector3) -> void:
-	_camera("punch_fov", "launched", velocity, 16.0, 1.0)
-	_camera("kick", "launched", -velocity, 0.6)
-	squash(-0.3, velocity)
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
+	_camera("punch_fov", "launched", velocity, 16.0 * minf(float(preset["move_fov"]), 1.25), 0.85)
+	_camera("kick", "launched", -velocity, 0.65 * float(preset["bump_kick"]) * couple)
+	squash(-0.32 * float(preset["move_squash"]), velocity)
+	rumble("launched")
 
 
 func _on_dismounted(velocity: Vector3) -> void:
@@ -524,11 +638,15 @@ func _flush_weighed() -> Dictionary:
 		if out["fact"] == "":
 			out["fact"] = fact
 	if kick > 0.0:
-		_camera("kick", kick_fact, Vector3.DOWN, kick)
+		_camera("kick", kick_fact, Vector3.DOWN, kick * float(punch_preset()["bump_kick"]))
 	if not is_zero_approx(fov):
-		_camera("punch_fov", fov_fact, Vector3.ZERO, fov, 0.35)
+		_camera("punch_fov", fov_fact, Vector3.ZERO, fov * float(punch_preset()["impact_zoom_mult"]), 0.30)
 	if rumble_strength > 0.0:
 		rumble(rumble_fact, rumble_strength)
+	if float(out["stop"]) >= 25.0:
+		out["stop"] = _escalate_heavy_stop(float(out["stop"]))
+		var rim_tint: Color = Palette.BRASS if String(out["fact"]) in ["posture_break", "boss_defeated"] else Palette.AMBER
+		_rim_flash(rim_tint, 1.0)
 	_weighed.clear()
 	return out
 
@@ -560,6 +678,8 @@ func _flush_hits() -> Dictionary:
 			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
+		if heavy:
+			stop = _escalate_heavy_stop(stop)
 	if crit and audio != null:
 		audio.play("enemy_struck", 0.0, 1.0, "SFX", String(row["crit"]["sound"]))
 	if crit and not heavy and stop > 0.0:
@@ -575,11 +695,14 @@ func _flush_hits() -> Dictionary:
 
 
 func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
+	var preset := punch_preset()
+	var couple := _speed_boost_mult()
 	var travel: Vector3 = player.planar_velocity()
 	var along: Vector3 = travel.normalized() if travel.length() > 0.5 else (at - player.shown_position()).normalized()
-	_camera("kick", fact, along, kick)
+	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
-	squash(0.28, along)
+	squash(0.28 * float(preset["move_squash"]), along)
+	_rim_flash(Palette.AMBER, 0.85)
 	if vfx != null:
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
 
@@ -593,10 +716,11 @@ func _on_rebounded(enemy: Node3D, _speed: float) -> void:
 
 
 func _on_weak_point(_point_id: String) -> void:
-	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.25)
+	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
 	impact_zoom("boss_weak_point_hit")
 	rumble("boss_weak_point_hit")
-	request_hit_stop(stop_ms_for(30.0, true) / 1000.0, "boss_weak_point_hit")
+	_rim_flash(Palette.BRASS, 0.95)
+	request_hit_stop(_escalate_heavy_stop(stop_ms_for(30.0, true)) / 1000.0, "boss_weak_point_hit")
 
 
 func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
@@ -712,6 +836,10 @@ static func part_tint(part_id: String) -> Color:
 
 
 func _on_core(_source: String, at: Vector3, _count: int) -> void:
+	pulse(0.16)
+	impact_zoom("core_gained")
+	rumble("piece_shattered", 0.8)
+	_rim_flash(EventKinds.color("core_gained"), 0.85)
 	if vfx != null:
 		vfx.burst("fountain", at + Vector3.UP * 0.6, EventKinds.color("core_gained"), int(EventKinds.juice("core_gained")["fountain"]))
 
@@ -766,10 +894,17 @@ func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:
 	if aim.length() < 0.01:
 		return
 	aim = aim.normalized()
-	if float(feel.get("kick", 0.0)) > 0.0:
-		_camera("kick", "shot_fired", -aim, float(feel["kick"]))
-	if float(feel.get("recoil", 0.0)) > absf(_squash):
-		squash(float(feel["recoil"]), aim)
+	var preset := punch_preset()
+	var now := SimClock.msec()
+	if now - _last_shot_feel_ms >= int(preset["shot_cooldown_ms"]):
+		_last_shot_feel_ms = now
+		var couple := _speed_boost_mult()
+		var kick_amt := maxf(float(feel.get("kick", 0.0)), SHOT_MICRO_KICK) * float(preset["shot_kick"]) * couple
+		var recoil_amt := maxf(float(feel.get("recoil", 0.0)), SHOT_MICRO_RECOIL) * float(preset["shot_recoil"])
+		_camera("kick", "shot_fired", -aim, kick_amt)
+		if not _reduced_motion and recoil_amt > absf(_squash):
+			squash(recoil_amt, aim)
+		rumble("shot_fired", float(preset["shot_rumble"]))
 	if weapon_id == "sticky_charge" and audio != null:
 		var throw: Dictionary = row["throw"]
 		audio.play("shot_fired", float(throw["db"]), float(throw["pitch"]), "SFX", String(throw["sound"]))
@@ -878,13 +1013,22 @@ func _stop_rumble(fact: String) -> void:
 		Input.stop_joy_vibration(device)
 
 
+func _on_redline_blast(_at: Vector3, force: float) -> void:
+	var preset := punch_preset()
+	rumble("heat_blast")
+	_camera("kick", "heat_blast", Vector3.DOWN, 0.42 * clampf(force / 20.0, 0.8, 1.4) * float(preset["bump_kick"]))
+	impact_zoom("heat_blast")
+	squash(0.32 * float(preset["move_squash"]), Vector3.UP)
+	_rim_flash(Palette.HAZARD, 1.0)
+
+
 func _wire_loop_rumble(events) -> void:
 	var redline = player.get("redline")
 	if redline != null:
 		redline.skimmed.connect(func(_at: Vector3): rumble("heat_skim"))
 		redline.redlined.connect(func(): rumble("heat_redline"))
-		redline.detonated.connect(func(_at: Vector3, _force: float): rumble("heat_blast"))
-		redline.cooked_off.connect(func(_at: Vector3, _force: float): rumble("heat_blast"))
+		redline.detonated.connect(_on_redline_blast)
+		redline.cooked_off.connect(_on_redline_blast)
 		redline.changed.connect(func(_value: float, band: int):
 			if band < 3:
 				_stop_rumble("heat_redline"))
@@ -894,7 +1038,8 @@ func _wire_loop_rumble(events) -> void:
 
 
 func impact_zoom(fact: String, scale := 1.0) -> float:
-	var amount := clampf(float(IMPACT_ZOOM.get(fact, 0.0)) * clampf(scale, 0.0, 1.5), -IMPACT_ZOOM_CAP, IMPACT_ZOOM_CAP)
+	var mult := float(punch_preset()["impact_zoom_mult"])
+	var amount := clampf(float(IMPACT_ZOOM.get(fact, 0.0)) * clampf(scale, 0.0, 1.5) * mult, -IMPACT_ZOOM_CAP, IMPACT_ZOOM_CAP)
 	if is_zero_approx(amount):
 		return 0.0
 	_camera("punch_fov", fact, Vector3.ZERO, amount, IMPACT_ZOOM_S)
