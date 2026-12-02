@@ -71,12 +71,9 @@ else:
         phase(f"Card {cid}: Write in isolated workspace")
         write_res = await agent(
             (
-                f"Implement BACKLOG.md card {cid} inside your isolated share workspace.\n"
-                f"First run `pwd`, `git rev-parse HEAD`, and `git branch --show-current`.\n"
-                f"Check `git rev-parse origin/{shlex.quote(stage)}` matches your starting HEAD; if not, stop and return status BLOCKED with details instead of rewriting or switching branches.\n"
-                f"Read AGENTS.md, GEMINI.md, and card {cid} in BACKLOG.md.\n"
-                f"Edit only the card's named files and tests, run focused tests, and commit locally on your share workspace branch (never push or touch main).\n"
-                f"Return worktree_path (`pwd`), branch, base_sha, head_sha, changed_files, and status."
+                f"Implement BACKLOG.md card {cid} in your isolated share workspace.\n"
+                f"Verify `git rev-parse HEAD` matches `origin/{shlex.quote(stage)}` first; on mismatch, stop with status BLOCKED.\n"
+                f"Edit only the card's named files and tests, run focused tests, and commit on your branch."
             ),
             schema=writer_schema,
             role=f"Writer {cid}",
@@ -117,7 +114,7 @@ else:
         gate_out = (gate_proc.stdout + "\n" + gate_proc.stderr)[-4000:]
 
         phase(f"Card {cid}: Independent Review")
-        # AGENTS.md Rules 4 & 11 (ruling ej): admission reviews require Gemini 4 Neon at high;
+        # AGENTS.md (ruling ej): admission reviews require Gemini 4 Neon at high;
         # default to "inherit" so a Neon-high coordinator session stays compliant.
         rev_res = await agent(
             (

@@ -1,3 +1,7 @@
 @AGENTS.md
 
-Claude Code notes. AGENTS.md above is the entry point; follow its reading order and read the task's exact sources. Project skills live in `.claude/skills`. Shared workflows come from `pstack`, the public plugin `pstack@cursor-plugins` (ruling er): its skills are `pstack:*`, and rigorous work starts with `/pstack:poteto-mode`. [DEVICES.md](project-guide/handoff/DEVICES.md) says how each machine installs it; do not load retired legacy agent-plugin skills or agents. AGENTS.md rule 11 (ruling ej) names the workers; `.claude/agents` holds the fallback tier pins when a named worker cannot run. `pstack` playbooks never replace ORCHESTRATOR's board, gate or integration flow, and do not create a pstack execution board. A native Claude worktree may start from the default branch, so verify the accepted base before any write. Project model settings disable automatic switching; AGENTS.md rule 11 covers models and receipts, and it covers routed work, not every internal utility request. Keep repo-wide rules in AGENTS.md or a page it links, not in session memory (rule 6).
+## Claude Code notes
+
+- Shared workflows come from `pstack@cursor-plugins` (`pstack:*`; rigorous work starts with `/pstack:poteto-mode`, `ruling er`), installed per [DEVICES.md](project-guide/handoff/DEVICES.md). Never replace `ORCHESTRATOR.md`'s gate/integration flow or create a pstack execution board.
+- Native Claude worktrees may start from the default branch — verify `git rev-parse HEAD` against the accepted base before writing.
+- `.claude/skills/` symlinks to `.agents/skills/`; `.claude/agents/` holds fallback tier pins when a `ruling ej` worker cannot run.

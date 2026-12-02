@@ -5,62 +5,34 @@ description: "Build Scrapkeep blockout pieces and landmark heroes as mojulo reci
 
 # Build blockout with mojulo
 
-Resolve this skill directory through symlinks, then run `git -C <resolved-skill-directory> rev-parse --show-toplevel` to identify the repository root. Read `AGENTS.md` and `project-guide/handoff/START-HERE.md`. Use root-relative source paths below. The linked Claude skill resolves to this same body.
+Resolve repo root via `git rev-parse --show-toplevel`. Follow `AGENTS.md` and `project-guide/handoff/START-HERE.md`. Mojulo (`mojulo@3.0.0`) is the go-forward base for map/gameplay blockout (BLK-01). Read [references/gotchas.md](references/gotchas.md) before the first call and [references/cloud-setup.md](references/cloud-setup.md) in cloud boxes.
 
-Mojulo (npm `mojulo@3.0.0`) compiles small deterministic recipes into geometry. Andrew ruled on 2026-10-22 that it is the go-forward base for map and gameplay blockout, so the team can build movement, traversal, combat and event systems on top quickly (BLK-01). This skill owns the method: recipe, export, ball proof and stills. The `mojulo:mojulo` plugin skill owns the tool's vocabulary and manuals. `scrapkeep-verify` owns which checks qualify a change, and `scrapkeep-task` owns admission. Nothing goes onto a stage branch before the coordinator turns a proposal into a card.
+## 1. Setup
 
-Read [references/gotchas.md](references/gotchas.md) before the first call. It lists each pitfall with its fix. Read [references/cloud-setup.md](references/cloud-setup.md) before running mojulo in a cloud box.
+1. Node 22.14+. Run `npx -y mojulo@3.0.0 orient` once; cloud boxes use CLI only (BLK-02).
+2. Drive via `npx -y mojulo@3.0.0 call <tool> --json @<absolute args file>` (always absolute path, BLK-03) and set `MOJULO_MCP_TOOL_TIMEOUT_MS=600000` for exports (BLK-04).
+3. Read vocab before authoring (`call get_solid_vocab --json '{"id":"workbench"}'` / `code` / `scad`, or `get_view_vocab` for `terrain`). Keep work under `artifacts/` at `nice -n 10`; isolate GPU captures per `project-guide/handoff/DEVICES.md` (design choice).
 
-## 1. Set up (5 minutes)
-
-1. Node 22.14 or newer. Run `npx -y mojulo@3.0.0 orient` once. On the PC the plugin MCP tools also work; in a cloud box, only the CLI does (BLK-02).
-2. Drive it with `npx -y mojulo@3.0.0 call <tool> --json @<absolute args file>`. Pass an absolute path: a relative args file resolves against another directory (BLK-03).
-3. Export with `MOJULO_MCP_TOOL_TIMEOUT_MS=600000`. The 120 s default budget kills big exports and writes no glb (BLK-04).
-4. Read the manual for a kind before using it: `call get_solid_vocab --json '{"id":"workbench"}'`, or `code`, `scad`, or `get_view_vocab` for `terrain`.
-5. Keep work under `artifacts/` on a lab or greybox branch. Run CPU work at `nice -n 10`, and isolate GPU captures from other render/perf runs per `project-guide/handoff/DEVICES.md` (design choice).
-
-## 2. Pick the input
+## 2. Input & layers (cm, z up, floor z = 0)
 
 | Need | Kind | Notes |
-|---|---|---|
-| A pocket, ramp, bowl or arena shape | `workbench` with `fields`, `exact: true` | Sharp booleans, but `blend`, `displace` and `round` are refused (BLK-05) |
-| A hero with repeated parts (rails, joints, streaks, terraces) | `code`: a JavaScript program returning a workbench spec | Seeded `Math.random`, source up to 64 KB. The dam hero is 230 lines (BLK-06) |
-| A machined part with many holes | OpenSCAD (`scad`) | Precise but slow at high `$fn` (BLK-07) |
-| A wide landscape | `compose_world` with `base: 'terrain'` | Mood and layout only. Skip `plants` for game use (BLK-08) |
+| --- | --- | --- |
+| Pocket, ramp, bowl, arena | `workbench` (`fields`, `exact: true`) | Sharp booleans; `blend`/`displace`/`round` refused (BLK-05) |
+| Hero with repeated parts | `code` (JS returning workbench spec) | Seeded `Math.random`, <= 64 KB, split into sections (BLK-06) |
+| Machined part with holes | `scad` (OpenSCAD) | Precise, slow at high `$fn` (BLK-07) |
+| Wide landscape | `compose_world` (`base: 'terrain'`) | Mood/layout only; skip `plants` for game use (BLK-08) |
 
-Work in mojulo units: cm, z up. Put the toe or floor at z = 0.
+One-shot first, then <= 3 revisions keeping each still (BLK-09). Budget < 50k tris (pocket) / < 300k (hero). Shape detail in mojulo, surface look in Blender bake, moving effects in Godot (BLK-10).
 
-## 3. Build in layers
+## 3. Export & ball proof
 
-1. One-shot the whole piece first, then make at most three revisions. Keep each revision's still so the progression shows (BLK-09).
-2. For a hero, write the program in sections: body, surface relief, crest or rim, service details, surroundings. Each new detail is a new section, so the recipe stays editable (BLK-06).
-3. Budget triangles per piece: under 50k for a pocket and under 300k for a hero. Write down where the detail went.
-4. Shape detail belongs in mojulo. Surface look (grime, wet streaks, edge wear) is a Blender bake. Moving effects (water, spray, event props) belong in Godot (BLK-10).
+1. Export with `export_model { ref, format: 'glb', lit: true }` (BLK-11) and decode `COLOR_0` with gamma 2.2 in Blender/Godot (BLK-12).
+2. Hash geometry only via `artifacts/mojulo-lab/inputs/geomhash.py` (BLK-13). Never ship mojulo's Godot pack or treat its traversal audit as a gate (BLK-14).
+3. Copy `artifacts/mojulo-lab/inputs/ball_proof.gd` + `project.godot` next to the glb and run `godot --headless --path <dir> --script res://ball_proof.gd -- <spec file>` (`--path` required, BLK-15).
+4. Ball spec: radius 0.92 m, gravity 26 m/s², damping 0, speeds 14 / 26.6 / 37 m/s (BLK-16). Pair every pass run with a failing control (BLK-17). Record import ms, nodes, tris, and verdicts.
+5. Render board-camera + top-down CPU Cycles stills (`artifacts/mojulo-lab/local/C/hero_stills.py` template; JPEG < 500 KB, keep > 50 MB glbs out of git) and inspect stills directly with `read_file` (design choice).
 
-## 4. Export
+## Lessons & host adapter
 
-1. `export_model { ref, format: 'glb', lit: true }`. The default glb is unlit, with light baked into the vertex colours (BLK-11).
-2. Decode `COLOR_0` with gamma 2.2 in the Blender or Godot material. The lit glb stores sRGB values in a channel glTF defines as linear (BLK-12).
-3. The glb bytes change with the sketch ref. To prove determinism, hash only the geometry with `artifacts/mojulo-lab/inputs/geomhash.py` (BLK-13).
-4. Never ship mojulo's Godot game pack, and never treat its traversal audit as a gate (BLK-14).
-
-## 5. Prove it with the ball
-
-1. Copy `artifacts/mojulo-lab/inputs/ball_proof.gd` and `project.godot` next to the glb, then run `godot --headless --path <dir> --script res://ball_proof.gd -- <spec file>`. Without `--path` the physics does not step (BLK-15).
-2. Use the game's ball: radius 0.92 m, gravity 26 m/s², damping 0, and entry speeds of cruise 14, blazing 26.6 and fast 37 m/s (BLK-16).
-3. Pair every pass run with a control that must fail: too slow, the wrong line, or behind the piece. A proof whose control passes decides nothing (BLK-17).
-4. Record the import ms, node count, triangle count and each verdict line.
-
-## 6. Stills for Andrew
-
-Render a board-camera still and a top-down still in Blender, Cycles on the CPU (`artifacts/mojulo-lab/local/C/hero_stills.py` sets the Spillway dam camera angles; adapt its view coordinates for other arenas). Keep each JPEG under 500 KB, and keep any glb over 50 MB out of git (design choice).
-
-## Lessons and updates
-
-[references/lessons.md](references/lessons.md) holds BLK-01 onward. Status is `established`, `provisional` or `retracted`. When a result overturns a lesson, retract it, fill `Overturned by`, change the rule line above in the same commit, and add a changelog row.
-
-## Host adapter
-
-- Antigravity: `/scrapkeep-blockout`. Use `blender_blender` MCP for scene inspection and stills alongside headless Godot ball proofs, and report active Gemini model/tier.
-- Claude Code: `/scrapkeep-blockout`.
-- Report the actual model and active effort or tier (or its absence).
+- [references/lessons.md](references/lessons.md) (`BLK-01` onward).
+- Antigravity (`/scrapkeep-blockout`): use `blender_blender` MCP + headless Godot; inspect stills with `read_file`. Claude Code: `/scrapkeep-blockout`.

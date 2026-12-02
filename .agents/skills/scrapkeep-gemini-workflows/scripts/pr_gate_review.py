@@ -94,16 +94,18 @@ for c in checks:
     log(f"{c['command']} -> exit {c['exit_code']}")
 
 phase("Independent review")
-# AGENTS.md Rules 4 & 11 (ruling ej): every independent admission review must run on a fresh
-# Gemini 4 Neon session at high effort. Defaulting model="inherit" preserves the caller's Neon-high
-# session; an explicit fallback model (e.g. "pro") is advisory only and does not admit a unit.
+# AGENTS.md (ruling ej): admission reviews require a fresh Gemini 4 Neon high session;
+# defaulting model="inherit" preserves the caller's session.
 reviewer_type = "scrapkeep-reviewer" if consequential else "scrapkeep-reviewer-medium"
 reviewer_model = args.get("reviewer_model") or "inherit"
 review_schema = {
     "type": "object",
     "properties": {
         "verdict": {"type": "string", "enum": ["PASS", "PASS+NOTES", "FAIL", "BLOCKED", "INCONCLUSIVE"]},
-        "evidence_level": {"type": "string"},
+        "evidence_level": {
+            "type": "string",
+            "enum": ["static", "staged", "replay", "native-automated", "human", "hardware"],
+        },
         "findings": {"type": "array", "items": {"type": "string"}},
         "summary": {"type": "string"},
     },

@@ -1,8 +1,6 @@
 # Start here
 
-One local session on the Mac Studio coordinates Scrapkeep and acts as the Gate (`rulings ds, eb, el, ep`). Under `rulings ep` and `eq`, Worlds 1–3 run on flat `main` (`Open stage: main`, `Live board: none`), retiring legacy `stage/alpha-w<N>` wave stacking and stopped `claude.ai` project threads. Sequential changes run directly in the coordinator checkout; parallel units run via isolated worktree workers (`AGENTS.md` Rule 11) and integrate serially through the Gate.
-
-Core rules live in [AGENTS.md](../../AGENTS.md): finish every to-do, one writer per unit, only the Gate integrates, focused tests + `sketch:fast` + one fresh Gemini 4 Neon `high` review per unit, no UI slop (`ruling cx`), and explicit go-ahead before deleting tracked files, changing dependencies, or touching live saves.
+One local session on the Mac Studio coordinates Scrapkeep and acts as the Gate (`rulings ds, eb, el, ep`). Worlds 1–3 run on flat `main` (`Open stage: main`, `Live board: none`; `rulings ep, eq`). Sequential changes run directly in the coordinator checkout; parallel units run via isolated worktree workers (`AGENTS.md`, `ruling ej`) and integrate serially through the Gate. Core operational rules and approvals live in [AGENTS.md](../../AGENTS.md).
 
 ## Read first, in order
 
@@ -16,7 +14,7 @@ One home for every fact (`ruling bz`): update the authoritative page below rathe
 
 | When you are | Read | Write / Produce |
 | --- | --- | --- |
-| Mapping module boundaries, layer imports or TLA+ coverage | [ARCHITECTURE-MAP.md](../../docs/architecture/ARCHITECTURE-MAP.md), [CONTRACTS.md](../../sketches/core-loop/CONTRACTS.md), [DEEP-SWEEP.md](DEEP-SWEEP.md) | Code inside the owning module (`AGENTS.md` Rule 7); log refactoring batches in [OPTIMIZATION-POOL.md](../../docs/architecture/OPTIMIZATION-POOL.md) and [PROGRESS.md](../../docs/architecture/PROGRESS.md) |
+| Mapping module boundaries, layer imports or TLA+ coverage | [ARCHITECTURE-MAP.md](../../docs/architecture/ARCHITECTURE-MAP.md), [CONTRACTS.md](../../sketches/core-loop/CONTRACTS.md), [DEEP-SWEEP.md](DEEP-SWEEP.md) | Code inside the owning module; log refactoring batches in [OPTIMIZATION-POOL.md](../../docs/architecture/OPTIMIZATION-POOL.md) and [PROGRESS.md](../../docs/architecture/PROGRESS.md) |
 | Building gameplay, UI, art or audio | Unit sources; [STORY-MAP.md](../../sketches/core-loop/design-v3/STORY-MAP.md) and [TONE-BIBLE.md](shared/tone/TONE-BIBLE.md) before creative work; [LEGIBILITY.md](../../sketches/core-loop/design-v3/LEGIBILITY.md) §13 before player-facing UI/text; [ART-MISTAKES.md](ART-MISTAKES.md) before 3D/art | Isolated worktree commit; disposable scratch output in `artifacts/local/` |
 | Changing a World 1 map, difficulty band or stage handover | [shared/world1/](shared/world1/) audits: [map-audit.md](shared/world1/map-audit.md) (`ct`), [difficulty-plan.md](shared/world1/difficulty-plan.md) (`cu`), [transitions-audit.md](shared/world1/transitions-audit.md) (`cv`), [gameplay-critique.md](shared/world1/gameplay-critique.md), [effects-critique.md](shared/world1/effects-critique.md), [visual-assets-audit.md](shared/world1/visual-assets-audit.md), [SIGHT-PERSONA.md](../../sketches/core-loop/design-v3/SIGHT-PERSONA.md) | Audit check + planted failing case; primitive census (`npm run sketch:placeholders`) and play-distance still for visual changes |
 | Taking a World 1 promise card (`W1-131`–`W1-145`) | [docs/promises/README.md](../../docs/promises/README.md), your card, and [picture-proof.md](../../.agents/skills/scrapkeep-verify/references/picture-proof.md) | Isolated branch/PR with Round 0 + before/after pair receipt and Sol QA (`ruling ee`) |

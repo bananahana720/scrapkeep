@@ -5,26 +5,18 @@ description: "Verify Scrapkeep's browser pages by serving them locally and drivi
 
 # Verify a browser page in a real browser
 
-Resolve this skill directory through symlinks, then run `git -C <resolved-skill-directory> rev-parse --show-toplevel` to identify the repository root. Read `AGENTS.md` and `project-guide/handoff/START-HERE.md`. Use root-relative source paths below. The linked Claude skill resolves to this same body.
+Resolve repo root via `git rev-parse --show-toplevel`. Follow `AGENTS.md` and `project-guide/handoff/START-HERE.md`. Drives the Sitting Kit and preserved browser proofs (`/` and `/orchard.html`; never qualifies Godot) in headless Chromium (`W=.agents/skills/scrapkeep-verify-web`). Supplements `npm run verify` and `CONTRIBUTING.md` checks.
 
-This skill owns a browser proof of three pages. The Sitting Kit is live: Andrew records his verdicts on it. The yard and the orchard are preserved proofs, not the current direction, and their checks never qualify the Godot game (`AGENTS.md`). `npm run verify` and the QA replays in `CONTRIBUTING.md` stay the required checks for browser-proof code (`scrapkeep-verify` picks them); this skill adds the look at the page a user gets.
+## Launch, Doctor & Teardown
 
-All commands run from the repository root. `W=.agents/skills/scrapkeep-verify-web`.
+1. `npm ci` once (design choice). Chromium resolves via `CHROMIUM_PATH`, `/opt/pw-browsers/chromium`, `/usr/bin/chromium`, or `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` (never run `playwright install`).
+2. `$W/scripts/web.sh start` starts isolated Vite (`127.0.0.1:5199`) and Sitting Kit (`127.0.0.1:8799`, `--verdicts` pointed at a scratch file so Andrew's verdicts are untouched; override ports with `VERIFY_WEB_VITE_PORT` / `VERIFY_WEB_KIT_PORT`). (VWB-01)
+3. `$W/scripts/web.sh doctor` (read-only) verifies PID-owned servers, `/api/build` commit match, and Chromium.
+4. `$W/scripts/web.sh stop` stops only PID-owned servers and removes the scratch verdicts file (evidence stays).
 
-## Launch
+## Drive & Evidence
 
-1. `npm ci` once, so Vite and Playwright are present. (design choice)
-2. `$W/scripts/web.sh start` starts two servers in the background and waits until both answer: Vite on 127.0.0.1:5199 (the yard at `/`, the orchard at `/orchard.html`) and the Sitting Kit server on 127.0.0.1:8799. The ports are this skill's own, so a `npm run dev` on 5173 or Andrew's kit on 8765 is never touched; `VERIFY_WEB_VITE_PORT` and `VERIFY_WEB_KIT_PORT` change them. (VWB-01)
-3. The kit server is started with `--verdicts` pointing at a scratch file under the run folder, so a drive can never write Andrew's verdicts. (VWB-01)
-4. Teardown is `$W/scripts/web.sh stop`.
-
-## Doctor
-
-`$W/scripts/web.sh doctor` is read-only. It fails unless both servers are the ones this checkout started (by pid file), both answer, the kit's `/api/build` names this checkout's commit, and a Chromium is present. Run it before the first drive and after any drive that fails in a way you did not expect.
-
-## Drive
-
-Each feature has one Playwright script; run it with `node`, with an optional evidence name:
+Start from [features/](features/README.md) and drive with element IDs/data attributes (`#gate`, `#pips button`, `.vbtn[data-v="notyet"]`, `button[data-choice="veto"]`, `#start`, `#help`), never coordinates:
 
 | Page | Command |
 | --- | --- |
@@ -32,37 +24,10 @@ Each feature has one Playwright script; run it with `node`, with an optional evi
 | The yard | `node .agents/skills/scrapkeep-verify-web/features/drive/yard.mjs [<name>]` |
 | The Iron Orchard | `node .agents/skills/scrapkeep-verify-web/features/drive/orchard.mjs [<name>]` |
 
-A script exits 0 only when every check held, the page threw no error and at least one check ran. Handles are element ids and data attributes the pages already carry (`#gate`, `#pips button`, `.vbtn[data-v="notyet"]`, `button[data-choice="veto"]`, `#start`, `#help`), never coordinates. To prove a change, copy the feature's script, add the clicks and checks for it with `proof.check(step, seen, ok)` and `proof.shot(label)` from the drive library, and read [features/](features/README.md) first: a proof through one entry point is incomplete when the map lists others.
+- Outputs land in `artifacts/local/verify-web/<name>/` (PNGs, rows, `identity.txt`; helper lib at `.agents/skills/scrapkeep-verify-web/features/drive/lib.mjs`).
+- Distinguish user clicks from `?qa` panels; verify server-written files for Sitting Kit; open every PNG directly with `read_file` before claiming a pass (VWB-02). State limits (headless software Chromium, 1440x900, no audio/feel/fps).
 
-Chromium is `CHROMIUM_PATH`, else the cloud's preinstalled browser (`/opt/pw-browsers/chromium`), else `/usr/bin/chromium`, else `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` on macOS. Do not run `playwright install`.
+## Lessons & host adapter
 
-## Evidence
-
-Each drive writes `artifacts/local/verify-web/<name>/`: numbered pictures, a rows file (every check with what was seen, the page errors, the commit) and `identity.txt`. That folder is gitignored scratch: attach the decisive pictures and rows to the pull request, or copy them to the area's folder under `/mnt/project-files/`.
-
-Proof standards:
-
-- Click what a user clicks. The QA panels (`?qa`) stage state and replay input; they are the repo's regression checks, not a user path, and a proof says which of the two it used.
-- Show the action and the result, and for the kit check the file the server wrote, not only the page.
-- Open the pictures yourself before calling a proof. (VWB-02)
-- Limits to state: headless Chromium with a software renderer, one viewport (1440x900), no sound heard, no feel or frame rate judged.
-
-## Cleanup
-
-`$W/scripts/web.sh stop` stops only the two servers whose pid files it wrote and removes the scratch verdicts file. It never kills by name or by port. Evidence folders stay. Run it after a failed drive too, then `start` again.
-
-## Helpers
-
-- `$W/scripts/web.sh start|doctor|stop`: the servers.
-- `.agents/skills/scrapkeep-verify-web/features/drive/lib.mjs`: `drive(name, steps)` opens the browser, collects checks and pictures, and sets the exit code.
-- `.agents/skills/scrapkeep-verify-web/features/drive/sitting-kit.mjs` and the yard and orchard scripts beside it: one drive a page.
-
-## Lessons and updates
-
-[references/lessons.md](references/lessons.md) holds VWB-01 onward. Status is `established`, `provisional` or `retracted`. When a result overturns a lesson, retract it, fill `Overturned by`, change the rule line above in the same commit, and add a changelog row. Keep `features/` current with `/pstack:maintain-verification-skill`.
-
-## Host adapter
-
-- Antigravity: `/scrapkeep-verify-web`. Open captured PNGs with `read_file`, optionally pair the `browser` subagent for exploratory checks alongside Playwright scripts, and report active Gemini model/tier.
-- Claude Code: `/scrapkeep-verify-web`.
-- Report the actual model and active effort or tier (or its absence).
+- [references/lessons.md](references/lessons.md) (`VWB-01` onward); maintain `features/` with `/pstack:maintain-verification-skill`.
+- Open PNGs via `read_file` (Antigravity; optionally pair `browser` subagent) or `Read` (Claude Code).

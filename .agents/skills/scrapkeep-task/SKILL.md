@@ -5,38 +5,23 @@ description: Execute an authorized Scrapkeep task card with isolated work, indep
 
 # Execute an authorized Scrapkeep task
 
-Resolve this skill directory through symlinks, then run `git -C <resolved-skill-directory> rev-parse --show-toplevel` to identify the repository root. Read `AGENTS.md`, `GEMINI.md`, and `project-guide/handoff/START-HERE.md`. Use root-relative source paths below. The linked Claude skill resolves to this same body.
-
-ORCHESTRATOR owns the assignment packet, concurrency, leases, review and acceptance; do not substitute an external planning board. The coordinator is the sole canonical record writer. Each step below links the record that owns its rule instead of restating it.
-
-## In legacy staged threads (`ruling by`)
-
-When a coordinator assigns isolated branches against `main` (`ruling ep`), follow steps 1–10 below; in legacy wave-board threads (`ruling by`), the branch and claim served as isolation and lease.
+Resolve repo root via `git rev-parse --show-toplevel`. Follow `AGENTS.md` and `project-guide/handoff/START-HERE.md`. `ORCHESTRATOR.md` owns packets, concurrency, leases, review, and admission; do not substitute an external planning board.
 
 ## Procedure
 
-1. Authorization check. Confirm the current program authorization covers this card and action type, per [TRACKING.md#program-authorization](../../../TRACKING.md#program-authorization). Read the exact `BACKLOG.md` card and its source sections. Missing authorization or a missing prerequisite output blocks the card even if its status says ready. Capture a direct new scope request in the existing board before dispatch.
-2. Admission checklist. Verify the six admission conditions in [ORCHESTRATOR.md#admission-and-assignment](../../../ORCHESTRATOR.md#admission-and-assignment) and the ready to in_progress row of [TRACKING.md#transition-authority](../../../TRACKING.md#transition-authority). Inspect Git state and owner changes; never reset, stash or stage them wholesale.
-3. Worktree at the recorded base. Create the writer's worktree with `scripts/new-worktree.sh <task-id> <base-sha>`, which branches at the accepted revision and exits nonzero when HEAD differs. Record the printed base identity. Never let a writer self-isolate or start from a guessed `main`.
-4. Packet. Write the GOAL, SCOPE, CONTEXT, ACCEPTANCE, VERIFY, TIMEBOX, FORBIDDEN and REPORT packet from [ORCHESTRATOR.md#admission-and-assignment](../../../ORCHESTRATOR.md#admission-and-assignment). Name the worktree path, base SHA, permitted files, lease ID and the resolved documentation references the worker needs. A lab card names the epoch and pin it runs against, its call cap, and forbids the writer reading the blind corpus, its provenance and TRACKING when it authors question text (EV-0525).
-5. Lease record. Add the expanded attempt record and assignment event before the worker starts, per [TRACKING.md#task-record-schema](../../../TRACKING.md#task-record-schema) and [TRACKING.md#event-schema-and-write-discipline](../../../TRACKING.md#event-schema-and-write-discipline).
-6. Dispatch. Launch the writer through the host adapter below within the concurrency ceiling in [ORCHESTRATOR.md#roles-and-concurrency](../../../ORCHESTRATOR.md#roles-and-concurrency). Expect checkpoints and handle interruption per [ORCHESTRATOR.md#ownership-checkpoints-and-interruption](../../../ORCHESTRATOR.md#ownership-checkpoints-and-interruption).
-7. Handoff verification. Check the handoff against [ORCHESTRATOR.md#handoff-and-review](../../../ORCHESTRATOR.md#handoff-and-review). Run `npm run check:scope -- <base> <candidate> [--no-build]`; it classifies the changed paths against the lease and prints the required commands. Run those commands yourself and keep the receipts under `artifacts/local/tasks/<task-id>/`.
-8. Reviewer dispatch. Assign a fresh read-only reviewer who did not write the candidate. Give it the packet acceptance, the candidate identity and your exact receipts, never the writer's brief. Record the verdict per [ORCHESTRATOR.md#handoff-and-review](../../../ORCHESTRATOR.md#handoff-and-review); a failed criterion becomes changes_requested, bounded to attempts 2 and 3.
-9. Serial integration. Integrate one approved candidate at a time per [ORCHESTRATOR.md#serial-integration-and-completion](../../../ORCHESTRATOR.md#serial-integration-and-completion). Rerun the commands `check:scope` named on the integrated result. A failure keeps the task out of done with its evidence retained.
-10. Done event. Record candidate, review and integrated identities separately and append the completion event, per the review to done row of [TRACKING.md#transition-authority](../../../TRACKING.md#transition-authority). Prerequisites unlock only then.
+1. **Authorize:** Confirm coverage in [TRACKING.md#program-authorization](../../../TRACKING.md#program-authorization) and read the exact `BACKLOG.md` card and cited sources. Missing authorization or prerequisites block dispatch.
+2. **Admit:** Verify [ORCHESTRATOR.md#admission-and-assignment](../../../ORCHESTRATOR.md#admission-and-assignment) and [TRACKING.md#transition-authority](../../../TRACKING.md#transition-authority). Inspect Git state; never reset, stash, or stage owner changes wholesale.
+3. **Isolate:** Create the writer's worktree via `scripts/new-worktree.sh <task-id> <base-sha>` (exits nonzero on HEAD mismatch) or Antigravity `workspace: "share"`. Never let a writer guess `main`.
+4. **Packet & lease:** Write the `GOAL/SCOPE/CONTEXT/ACCEPTANCE/VERIFY/TIMEBOX/FORBIDDEN/REPORT` packet naming worktree, base SHA, permitted files, lease ID, and exact docs (lab cards also pin epoch, call cap, and forbid reading the blind corpus / provenance / TRACKING when authoring question text, EV-0525). Record the assignment in `TRACKING.md` before dispatch.
+5. **Dispatch:** Launch the writer per `AGENTS.md` (`ruling ej`) within [ORCHESTRATOR.md#roles-and-concurrency](../../../ORCHESTRATOR.md#roles-and-concurrency). Between long phases, write a short handoff file under `artifacts/local/tasks/<task-id>/` or fork a fresh session rather than compacting mid-task.
+6. **Verify handoff:** Check against [ORCHESTRATOR.md#handoff-and-review](../../../ORCHESTRATOR.md#handoff-and-review). Run `npm run check:scope -- <base> <candidate> [--no-build]`, execute its required commands yourself, and save receipts under `artifacts/local/tasks/<task-id>/`.
+7. **Independent review:** Assign a fresh read-only reviewer (`AGENTS.md` `ruling ej`) with only acceptance criteria, candidate identity, diff, and receipts — never the writer's brief. Failed criteria return to `changes_requested` (attempts 2–3 max).
+8. **Integrate & close:** Integrate one passed candidate at a time ([ORCHESTRATOR.md#serial-integration-and-completion](../../../ORCHESTRATOR.md#serial-integration-and-completion)), rerun `check:scope` commands on the integrated result, and record completion in `TRACKING.md`. When a sprint finishes, follow [ORCHESTRATOR.md#sprint-closure](../../../ORCHESTRATOR.md#sprint-closure). Specification contradictions stop work per [ORCHESTRATOR.md#specification-contradictions](../../../ORCHESTRATOR.md#specification-contradictions).
 
-## Sprint handback
+## Host adapter
 
-When the selected sprint has no remaining active work, follow [ORCHESTRATOR.md#sprint-closure](../../../ORCHESTRATOR.md#sprint-closure) before reporting SPRINT COMPLETE. Task completion alone cannot close a sprint. Specification contradictions follow [the amendment rule](../../../ORCHESTRATOR.md#specification-contradictions); stop affected work and submit a request rather than deviating.
+- **Antigravity:** `.agents/agents/scrapkeep-*.md` (fallback pins) or `scrapkeep-gemini-workflows` (`run_workflow`).
+- **Claude Code:** Single-session changes written directly (`ruling by`); `.claude/agents/` fallback pins for read-only/review/parallel work.
+- **Codex (`rulings ec, ee`):** Isolated worktrees at verified base; verdicts are evidence only, never admission.
 
-## Host adapter and base identity
-
-Follow `AGENTS.md` Rule 11 (`ruling ej`) for worker routing and [DEVICES.md](../../../project-guide/handoff/DEVICES.md) / [GEMINI.md](../../../GEMINI.md) for host setup:
-
-- **Antigravity**: invoke subagents with `.agents/agents/scrapkeep-*.md` (or `scrapkeep-gemini-workflows` with `run_workflow`), isolate writers with `workspace: "share"` or `scripts/new-worktree.sh`, and report active Gemini model/tier from runtime metadata.
-- **Claude Code**: write single-session changes yourself (`ruling by`), reserving subagents for search, research, noisy runs, and independent review (`.claude/agents/` fallback pins).
-- **Codex (GPT 6.2 Astra/Sol, rulings `ec`/`ee`)**: use distinct worktrees at the verified base; Codex verdicts are evidence and do not admit a unit.
-- On any host, verify the base commit (`git rev-parse HEAD`) and runtime model/tier before admission. Run executable checks yourself and pass only diff, acceptance, and receipts to the reviewer.
-
-Use `scrapkeep-verify` for the candidate and integrated result. Resume from TRACKING and artifacts, not a remembered PID or a chat summary. Report actual runtime identities and evidence limits.
+Use `scrapkeep-verify` for candidate and integrated checks. Resume from `TRACKING.md` and `artifacts/local/`, never chat summaries. Report actual runtime model/tier and evidence limits.
