@@ -2,13 +2,10 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Boss := preload("res://src/boss/boss.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const GLB := "res://assets/models/bosses/boss_pickup.glb"
-# The pickup's logic, _spawn_pickup outside its mesh construction, is pinned so a mesh change cannot move it.
-# Until wave 37 the pin covered all of boss.gd and was re-recorded 18 times for fight changes, each with the pickup
-# meshes unchanged (git log -p of this file has them); scoping it to the pickup keeps the guard and drops the tax.
-const BASE_LOGIC_SHA := "0831b15b9fdd4b857a9fc3cf77901b309d5af617dd8485a13ceb6414e2085845"
 
 var failures := 0
 var game
@@ -155,12 +152,70 @@ func _run() -> void:
 	var initial_yaw := pickup.rotation.y
 	boss._step_trail(Vector3(200, 200, 200))
 	_check(is_equal_approx(pickup.rotation.y - initial_yaw, boss._delta * 2.5), "base pickup spin rate")
-	var source := FileAccess.get_file_as_string("res://src/boss/boss.gd")
-	var start := source.find("func _spawn_pickup")
-	var mesh_start := source.find("\tvar node := Node3D.new()", start)
-	var mesh_end := source.find("\tvar canister_mesh := CylinderMesh.new()", mesh_start)
-	var end := source.find("\nfunc ", mesh_end)
-	var logic := source.substr(start, mesh_start - start) + source.substr(mesh_end, end - mesh_end)
-	logic = logic.replace("\tnode.material_override = _pickup_materials[material_key]\n", "\tnode.material_override = Palette.solid(Palette.ARC, 2.0)\n")
-	_check(logic.sha256_text() == BASE_LOGIC_SHA, "pickup logic outside mesh construction unchanged")
+	_check_payout_and_radius_contracts(boss)
+	_check_planted_payout_mutant()
 	_finish()
+
+
+func _payout_matches(source: String, within_reach: bool, delta_scrap: int, delta_cogs: int, recovered: int, value: int) -> bool:
+	if not within_reach:
+		return delta_scrap == 0 and delta_cogs == 0 and recovered == 0
+	if source == "returned":
+		return delta_scrap == value and delta_cogs == 0
+	if source == "shed":
+		return delta_cogs == 0 and recovered == value
+	return delta_scrap == value and delta_cogs == value
+
+
+func _check_payout_and_radius_contracts(boss) -> void:
+	for entry in boss._pickups:
+		if is_instance_valid(entry.node):
+			entry.node.free()
+	boss._pickups.clear()
+	var cog_events := []
+	if not game.events.cogs_collected.is_connected(func(_d: int, _t: int): pass):
+		pass
+	var on_cog := func(amount: int, total: int): cog_events.append([amount, total])
+	game.events.cogs_collected.connect(on_cog)
+	var spot := Vector3(12.0, 2.0, 6.0)
+	boss._spawn_pickup(spot, 5, "spill")
+	var scrap0: int = game.run.scrap
+	var cogs0: int = game.run.cogs
+	boss._step_trail(spot + Vector3(Rules.PICKUP_REACH + 0.5, 0.0, 0.0))
+	_check(boss._pickups.size() == 1 and _payout_matches("spill", false, game.run.scrap - scrap0, game.run.cogs - cogs0, 0, 5),
+		"outside pickup reach does not collect or pay")
+	boss._step_trail(spot + Vector3(Rules.PICKUP_REACH - 0.1, 0.0, 0.0))
+	_check(boss._pickups.is_empty() and _payout_matches("spill", true, game.run.scrap - scrap0, game.run.cogs - cogs0, 0, 5),
+		"spill inside reach pays scrap and cogs 1:1")
+	_check(cog_events.size() == 1 and cog_events[0][0] == 5, "spill emits cogs_collected")
+
+	boss._spawn_pickup(spot, 8, "returned")
+	var scrap1: int = game.run.scrap
+	var cogs1: int = game.run.cogs
+	boss._step_trail(spot)
+	_check(_payout_matches("returned", true, game.run.scrap - scrap1, game.run.cogs - cogs1, 0, 8),
+		"returned pickup pays scrap without minting cogs")
+	_check(cog_events.size() == 1, "returned pickup never emits cogs_collected")
+
+	game.run.held_scrap = 20
+	var held_before: int = game.run.held_scrap
+	boss._spawn_pickup(spot, 6, "shed")
+	var cogs2: int = game.run.cogs
+	boss._step_trail(spot)
+	_check(_payout_matches("shed", true, 0, game.run.cogs - cogs2, held_before - game.run.held_scrap, 6),
+		"shed pickup recovers held spill without minting cogs")
+
+	boss._spawn_pickup(spot, 4, "spill")
+	boss._pickups[0]["age"] = Rules.PICKUP_LIFE
+	var scrap3: int = game.run.scrap
+	var cogs3: int = game.run.cogs
+	boss._step_trail(spot + Vector3(100.0, 0.0, 0.0))
+	_check(boss._pickups.is_empty() and game.run.scrap == scrap3 and game.run.cogs == cogs3,
+		"expired pickup frees without payout")
+	game.events.cogs_collected.disconnect(on_cog)
+
+
+func _check_planted_payout_mutant() -> void:
+	_check(not _payout_matches("returned", true, 8, 8, 0, 8), "planted mutant: returned pickup minting cogs is caught")
+	_check(not _payout_matches("spill", true, 5, 0, 0, 5), "planted mutant: spill omitting cogs is caught")
+	_check(not _payout_matches("spill", false, 5, 5, 0, 5), "planted mutant: outside-reach collection is caught")

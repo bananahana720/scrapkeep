@@ -12,6 +12,7 @@ import {
   isValidLineAnchor,
   visibleMarkdownLines,
 } from "./lib/markdown.mjs";
+import { lexJsLike } from "./token-diff.mjs";
 import { checkWaveState } from "./wave-state.mjs";
 
 const scriptRoot = REPO_ROOT;
@@ -337,6 +338,86 @@ async function checkRulingLetters(docs) {
   }
 }
 
+const SITTING_KIT_AREAS = "project-guide/handoff/sitting-kit/areas.js";
+const RAW_CLI_FLAG_RE = /--[a-z][a-z0-9-]*=[^\s,;)"'`]*/g;
+const INTERNAL_GD_RE = /\b[a-z][a-z0-9_]*\.gd\b/g;
+const INTERNAL_SYMBOL_RE = /\b(?:Palette|WorldLook)\.[A-Za-z_]+\b|\b[A-Z]{2,}_[A-Z0-9_]{2,}\b|\b[a-z]+_[a-z]+_[a-z_]+\b/g;
+
+function unquoteJsToken(raw) {
+  if (!raw || raw.length < 2) return "";
+  const first = raw[0];
+  if (first === '"' && raw.endsWith('"')) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw.slice(1, -1);
+    }
+  }
+  if ((first === "'" && raw.endsWith("'")) || (first === "`" && raw.endsWith("`"))) {
+    return raw.slice(1, -1);
+  }
+  return "";
+}
+
+async function checkSittingKitStage(docs) {
+  if (!(await exists(path.join(docs.root, SITTING_KIT_AREAS)))) return 0;
+  const source = await readFile(path.join(docs.root, SITTING_KIT_AREAS), "utf8");
+  const tokens = lexJsLike(source);
+  let findingsCount = 0;
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    const keyTok = tokens[i];
+    const keyName =
+      keyTok.kind === "IDENT"
+        ? keyTok.value
+        : keyTok.kind === "STRING"
+          ? unquoteJsToken(keyTok.value)
+          : "";
+    if (keyName !== "try" && keyName !== "where") continue;
+    if (tokens[i + 1].kind !== "OP" || tokens[i + 1].value !== ":") continue;
+    if (tokens[i + 2].kind !== "OP" || tokens[i + 2].value !== "[") continue;
+    let depth = 1;
+    let j = i + 3;
+    while (j < tokens.length && depth > 0) {
+      const tok = tokens[j];
+      if (tok.kind === "OP" && tok.value === "[") depth++;
+      else if (tok.kind === "OP" && tok.value === "]") depth--;
+      else if (depth === 1 && tok.kind === "STRING") {
+        const text = unquoteJsToken(tok.value);
+        for (const cli of text.matchAll(RAW_CLI_FLAG_RE)) {
+          docs.fail(
+            "sitting-kit",
+            SITTING_KIT_AREAS,
+            tok.line,
+            `raw CLI flag '${cli[0]}' in sitting-kit '${keyName}' prompt; describe player action instead`,
+          );
+          findingsCount++;
+        }
+        for (const gd of text.matchAll(INTERNAL_GD_RE)) {
+          docs.fail(
+            "sitting-kit",
+            SITTING_KIT_AREAS,
+            tok.line,
+            `internal script filename '${gd[0]}' in sitting-kit '${keyName}' prompt; describe player-facing surface instead`,
+          );
+          findingsCount++;
+        }
+        for (const sym of text.matchAll(INTERNAL_SYMBOL_RE)) {
+          docs.fail(
+            "sitting-kit",
+            SITTING_KIT_AREAS,
+            tok.line,
+            `internal code identifier '${sym[0]}' in sitting-kit '${keyName}' prompt; describe player-facing cue instead`,
+          );
+          findingsCount++;
+        }
+      }
+      j++;
+    }
+    i = j - 1;
+  }
+  return findingsCount;
+}
+
 async function checkLedgerStage(docs) {
   const findings = await checkLedger(docs.root, { requireChecks: true });
   for (const finding of findings) {
@@ -361,6 +442,7 @@ async function main() {
   const skillFindings = await checkSkillsStage(docs);
   const agentFindings = await checkAgentsStage(docs);
   const waveFindings = await checkWaveStateStage(docs);
+  const sittingKitFindings = await checkSittingKitStage(docs);
   const ledgerFindings = await checkLedgerStage(docs);
   await checkRulingLetters(docs);
   const manifest = {};
@@ -375,6 +457,7 @@ async function main() {
       skillFindings,
       agentFindings,
       waveFindings,
+      sittingKitFindings,
       ledgerFindings,
     },
     failures: failures.length,

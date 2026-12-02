@@ -7,19 +7,6 @@ const GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const NAMES := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG := "Cog"
 const PanelShell := preload("res://src/build/panel_shell.gd")
-# Re-pinned 2026-10-13 (IDENTITY-DET): a caught piece's swirl side now comes from the bot's sign or the
-# field's catch serial instead of its object id; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-10-16 (SCRAP-LEAK): drops fold the oldest loose piece past a cap into the newest; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-10-24 (IL-01 grey panels, #398): step() and clear() also take and clear panel pickups and rib caches; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-09 (ruling cd, scrap trail, #650): lay_trail and trail_spots lay a map's trail to the beat, and the fold passes over trail pieces; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-11 (site markers, map audit unit 4): caches() also gives each rib cache's drop ground, kept from drop_panel; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-12 (W1-21, models for the cog and the dropped panel): drop_panel draws the panel's kit plate and
-# ground_plate builds it; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-21 (W45 perf unit 1): step() writes no spin to an uncaught pickup past SPIN_RANGE (120 m);
-# lay_out, magnet, collection, value, timing and every near spin unchanged.
-# Re-pinned 2026-11-21 (W45 perf unit 4): step() skips length() sqrt on uncaught pickups past max(reach, SPIN_RANGE, COLLECT);
-# lay_out, magnet, collection, recovery expiry, value, timing and near spins unchanged.
-const LOGIC_SHA := "27e6686084cfb46ee4508fc9a8edf564e60aa2794406524a2eff3a280591804d"
 
 var failures: Array[String] = []
 var game
@@ -195,11 +182,47 @@ func _run() -> void:
 	field.step(Vector3(1000, 0, 1000), 0.0, .1)
 	_draws(field, true)
 	_cogs_and_panels(field)
-	var source := FileAccess.get_file_as_string("res://src/build/scrap_field.gd")
-	var start := source.find("func lay_out(")
-	var end := source.find("func _add(at:")
-	_check(start >= 0 and end > start and source.substr(start, end - start).sha256_text() == LOGIC_SHA,
-		"all layout, magnet, collection, value, timing, spin and seeded gameplay source unchanged")
+	_check_field_contracts(field)
 	game.free()
 	print("scrap_pickup_asset_test: %s" % ("PASS" if failures.is_empty() else "FAIL"))
 	quit(0 if failures.is_empty() else 1)
+
+
+func _check_field_contracts(field) -> void:
+	field.clear()
+	field.heft = 1.0
+	var base_reach: float = field.heft_reach()
+	field.heft = 4.0
+	_check(field.heft_reach() > base_reach and field.heft_reach() <= Field.MAGNET_CAP,
+		"heft_reach grows with heft and respects MAGNET_CAP")
+	_check(field.magnet_reach(20.0) > field.magnet_reach(0.0), "magnet_reach increases with ball speed")
+	_check(is_equal_approx(field.pull_scale(), field.heft_reach() / Field.MAGNET_PER_ROOT_HEFT),
+		"pull_scale matches heft_reach ratio")
+
+	var piece := field._add(Vector3(10.0, 0.0, 0.0))
+	var yaw0: float = piece.rotation.y
+	field.step(Vector3(10.0 + Field.COLLECT + 2.0, 0.0, 0.0), 0.0, 0.1)
+	_check(field.count() == 1 and piece.rotation.y > yaw0, "nearby pickup spins before collection")
+	var taken := field.step(Vector3(10.0, 0.0, 0.0), 0.0, 0.1)
+	_check(taken.size() == 1 and field.count() == 0, "scrap piece within COLLECT radius pays out once")
+
+	field.drop_cogs(Vector3(5.0, 0.0, 0.0), 3)
+	field.step(Vector3(5.0, 0.0, 0.0), 0.0, 0.1)
+	var cog_sum := 0
+	for c in field.cog_values:
+		cog_sum += int(c)
+	_check(cog_sum == 3 and field.cog_count() == 0, "cog pickup accounts exact value")
+
+	field.drop_panel(Vector3(6.0, 0.0, 0.0), "fin_plate")
+	field.step(Vector3(6.0, 0.0, 0.0), 0.0, 0.1)
+	_check(field.panel_takes.size() == 1 and field.panel_takes[0]["id"] == "fin_plate",
+		"panel pickup records collected id")
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	field.drop_recovery(null, Vector3.ZERO, Vector3.FORWARD, 10, 2, rng)
+	field.step(Vector3(1000.0, 0.0, 1000.0), 0.0, Field.RECOVERY_LIFE + 0.1)
+	var exp_sum := 0
+	for e in field.expired_values:
+		exp_sum += int(e)
+	_check(exp_sum == 10 and field.recovery_count() == 0, "expired recovery accounts exact lost total")

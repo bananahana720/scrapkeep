@@ -7,14 +7,6 @@ const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_anchor_crew.glb"
 const BASE_CONSTANTS := {"LANE_LENGTH": 18.0, "LANE_WIDTH": 2.4, "PULL": 6.0,
 	"DOWN": 14.0, "WINCH": 2.0, "NEAR": 1.5, "POST_HEIGHT": 1.2, "HP": 60.0}
-const GAMEPLAY := {
-	"_configure": "aa6f4ddd3b49700b2cde770e833b9577bc61880f4b1b9337b960c37e870a43eb",
-	"anchor": "5d82c9d5dc860b5489b13a06f6c8c78cd755dc2642a7556dcea5fedf48061d20",
-	"_commit": "33b68cca3be97d85f1ceca25cd20e9ab9c6bb1fd1a170d1e53462ef00f51a2b6",
-	"_go_live": "32432948314db1ed83c1f168c4347b98e0f20bcf8bef23eb80f0143003fb7c82",
-	"_live": "284881b86d5ee5a6fc1362199a770222a6ffac05dbc405e07278406ebf451d8e",
-	"_on_broken": "dba8bcae678917a5752b106c595b6df15ed90cc0b0c911994414c1a21f3976fd",
-}
 const SOCKETS := {
 	"reel_axis": Vector3(0, 0.9, -1.3), "post_base": Vector3(0, 0, -1.3),
 	"post_top": Vector3(0, 2.4, -1.3), "catch_endpoint": Vector3(0, 1.2, 0),
@@ -200,16 +192,15 @@ func _run() -> void:
 	var asset := packed.instantiate()
 	fixture.add_child(asset)
 	var raw := _measure(asset)
-	var source := FileAccess.get_file_as_string("res://src/combat/anchor_crew.gd")
-	for method in GAMEPLAY:
-		var text := source.get_slice("func " + method + "(", 1).get_slice("\n\n", 0)
-		t.check("base gameplay source " + method, text.sha256_text() == GAMEPLAY[method])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	var actor = _spawn()
 	var constants: Dictionary = actor.get_script().get_script_constant_map()
 	for name in BASE_CONSTANTS:
 		t.check("base constant " + name, constants.get(name) == BASE_CONSTANTS[name])
-	t.check("base runtime health and timing", actor.hp == 60.0 and actor.warn_seconds == 1.0 and actor.live_seconds == 2.1 and actor.rest_seconds == 3.5)
+	t.check("base runtime health and timing", actor.hp == 60.0 and actor.warn_seconds == 1.0 and actor.live_seconds == 2.1 and actor.rest_seconds == 3.5
+		and actor.scrap_value == 5 and is_equal_approx(actor.weight, 2.0) and is_equal_approx(actor.walk_speed, 2.6)
+		and is_equal_approx(actor.keep_near, 6.0) and is_equal_approx(actor.attack_range, 20.0))
+	actor._go_live()
+	t.check("missed live sets missed break without incrementing winched", actor.winched == 0 and actor.broken_by == "missed")
 	var live := _measure(actor)
 	var body := actor.find_child("AnchorCrewBody", true, false) as MeshInstance3D
 	var reel := actor.find_child("DeckReel", true, false) as MeshInstance3D

@@ -68,10 +68,13 @@ func _cage_check(cage, pilot_file: String) -> void:
 	var latch := cage._latch.transform as Transform3D
 	var locked_energy: float = cage._signal.emission_energy_multiplier
 	_check(not cage.spent and not cage.breaking and cage._bars.visible, "locked gate is visible")
+	_check(cage.ready_now() and is_equal_approx(cage.gauge(), -1.0) and cage.terms() != "", "locked cage ready with -1 gauge and prompt terms")
 	_check(cage._animator != null and cage._animator.assigned_animation == "slump", "locked pilot is slumped")
 	cage.fire()
+	_check(not cage.ready_now() and is_equal_approx(cage.gauge(), 0.0), "breaking cage leaves ready_now and starts gauge at 0")
 	_check(cage.breaking and cage._signal.emission_energy_multiplier != locked_energy, "freeing immediately changes latch light")
 	cage.tick(Site.BREAK_SECONDS * 0.5)
+	_check(is_equal_approx(cage.gauge(), 0.5), "halfway break gauge reaches 0.5")
 	_check(not cage._latch.transform.is_equal_approx(latch) and cage._bars.visible and not cage.spent, "freeing moves latch before completion")
 	_check(cage._animator != null and cage._animator.assigned_animation == "heave", "freeing pilot braces against the lock")
 	cage.tick(Site.BREAK_SECONDS * 0.5)
@@ -81,6 +84,7 @@ func _cage_check(cage, pilot_file: String) -> void:
 		and cage._animator != null and cage._animator.assigned_animation == "unlock",
 		"freed folds the exit wall and pilot cheers")
 	_check(rescued.count(cage.quest) == 1, "rescue event emitted once")
+	_check(game.world.rescue.is_done(cage.quest), "completed rescue recorded on site: " + cage.quest)
 	cage.fire()
 	cage.tick(10)
 	_check(rescued.count(cage.quest) == 1, "freed rescue cannot emit twice")
@@ -119,22 +123,7 @@ func _run() -> void:
 	print("rescue cage budget: %d T / %d V / %d D" % [tris, verts, parts.size()])
 	_check(tris > 0 and tris <= 1100 and verts <= 2100 and parts.size() == 4, "cage asset budget")
 	_check(Site.BREAK_SECONDS == 2.0 and Site.RING_RADIUS == 4.0, "rescue constants unchanged")
-	var source := FileAccess.get_file_as_string("res://src/world/rescue_site.gd")
-	for method in GAMEPLAY_PINS:
-		var body := source.get_slice("\tfunc " + method, 1).get_slice("\n\n", 0)
-		body = body.replace("\n\t\t_visual_state()", "").strip_edges()
-		_check(body.sha256_text() == GAMEPLAY_PINS[method], "unchanged rescue logic: " + method)
 	_finish()
-
-
-const GAMEPLAY_PINS := {
-	"ready_now()": "0060043e7f67817e46894fe11cf978a3303acd50dceacf9b14670d76a6ef120c",
-	"gauge()": "e06ffece5391077a014123fa855cf6ffc78a569453eb8c59fb73dc2f400a32cb",
-	# 2026-10-08 (wave 10 ST5): terms() reads the site row's prompt.
-	"terms()": "64019d70ab6e4a0d41b327aaabc14544c7e1ffa36f4b937fc4cb8ad6b9d669af",
-	"fire()": "d8de13993e8a10a3e061db6f46b2107a70a7b42e95a382cd57c9387cc07ad150",
-	"tick(delta: float)": "aef639e09a4397398ba5a3c0d1293ab5181c56c57360d9d4b812f578f3fef295",
-}
 
 
 func _finish() -> void:

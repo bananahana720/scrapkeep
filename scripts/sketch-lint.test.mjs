@@ -28,6 +28,7 @@ import {
   lintL13,
   lintL14,
   lintL15,
+  lintL16,
   lintSketch,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -1285,4 +1286,57 @@ test("L15 blocks hardcoded 60 Hz physics frame math and passes Engine.physics_ti
   assert.equal(ratcheted.length, 3);
   assert.match(ratcheted[0].message, /Engine\.physics_ticks_per_second/);
   assert.match(ratcheted[0].message, /L15_HZ_BASELINE allows 2/);
+});
+
+test("L16 blocks FileAccess.get_file_as_string/get_sha256 res://src/ SHA-pinning and allows behavioral and asset hashes", () => {
+  const file = "sketches/core-loop/tests/planted_sha_pin_test.gd";
+  const badReadSha = [
+    "extends SceneTree",
+    'const PIN := "deadbeef"',
+    "func _run() -> void:",
+    '\tvar source := FileAccess.get_file_as_string("res://src/boss/boss.gd")',
+    '\tassert(source.get_slice("a", 0).sha256_text() == PIN)',
+    "",
+  ].join("\n");
+  const bad1 = lintL16(file, badReadSha);
+  assert.equal(bad1.length, 1);
+  assert.equal(bad1[0].rule, "L16");
+  assert.equal(bad1[0].line, 5);
+  assert.match(bad1[0].message, /SHA-pinning/);
+
+  const badDirectSha = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tassert(FileAccess.get_sha256("res://src/world/device.gd") == "abc")',
+    "",
+  ].join("\n");
+  const bad2 = lintL16(file, badDirectSha);
+  assert.equal(bad2.length, 1);
+  assert.equal(bad2[0].rule, "L16");
+  assert.equal(bad2[0].line, 3);
+
+  const assetHash = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tvar d := FileAccess.get_sha256("res://assets/models/props.glb")',
+    '\tvar trace := JSON.stringify([1, 2]).sha256_text()',
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL16(file, assetHash), []);
+
+  const telemetryWithSrcTokenCheck = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tvar src := FileAccess.get_file_as_string("res://src/combat/enemy.gd")',
+    '\tassert(not src.contains("_muzzle"))',
+    '\tvar line := "|".join(["a", "b"])',
+    '\tassert(line.md5_text() == "abc")',
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL16(file, telemetryWithSrcTokenCheck), []);
+
+  assert.deepEqual(
+    lintSketch("core-loop").filter((item) => item.rule === "L16"),
+    [],
+  );
 });

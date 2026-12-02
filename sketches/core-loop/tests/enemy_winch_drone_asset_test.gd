@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 
 # C18 limits. The asset: 1,200 T / 4 D ceiling for the whole moving assembly (the drone's
 # runtime meshes are only the glb's three), opaque, inside the envelope of the base drone: the rotor
@@ -27,15 +28,6 @@ const BASE_CONSTS := {
 	"HOVER": 5.5, "CLIMB": 4.0, "LANE_LENGTH": 20.0, "LANE_WIDTH": 2.2, "PULL": 7.0, "WINCH": 1.8,
 	"PACK_REACH": 30.0, "HP": 30.0,
 }
-# Literals of the base source that no constant carries (keep_far 22 clamps to 16.2 at runtime, so
-# the runtime value alone would pass a change to any keep_far above 18).
-const BASE_SOURCE := [
-	"_set_health(HP * threat)", "scrap_value = 4", "weight = 0.8", "walk_speed = 5.0", "keep_near = 8.0",
-	"keep_far = 22.0", "attack_range = 18.0", "warn_seconds = 1.0", "live_seconds = WINCH + 0.1", "rest_seconds = 3.5",
-	"_commit_lane(Threat.Type.LANE, global_position, to_ball, LANE_LENGTH, LANE_WIDTH)",
-	"_catch(WINCH, Vector3.ZERO, global_position)", "to.length() > 1.5", "_pull(to.normalized() * PULL)",
-	"(ground + HOVER - global_position.y) * CLIMB", "return to_ball.length() <= attack_range",
-]
 var failures := 0
 var game
 
@@ -196,13 +188,11 @@ func _check_base(drone: Node3D) -> void:
 			same = false
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
 	_check(same, "hover, climb, lane length and width, pull, winch, pack reach and health constants equal base")
-	var source := FileAccess.get_file_as_string("res://src/combat/winch_drone.gd")
-	var missing := []
-	for line: String in BASE_SOURCE:
-		if not source.contains(line):
-			missing.append(line)
-	print("  source literals missing: %s" % [missing])
-	_check(missing.is_empty(), "the source keeps every base literal (keep_far 22.0, timing, lane, catch, pull and hover lines)")
+	var tele: Node3D = drone._commit(Vector3(0, 0, 12))
+	_check(tele != null and tele.shape == Telegraph.Shape.LANE
+		and is_equal_approx(tele.length, 20.0) and is_equal_approx(tele.width, 2.2),
+		"commit spawns 20m x 2.2m lane telegraph")
+	drone._clear_telegraph()
 
 
 # The rotor keeps its envelope and paint. WD replaces the constant 0.6 rad/tick spin with

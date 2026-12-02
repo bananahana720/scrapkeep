@@ -1376,6 +1376,43 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   return sites.map((line) => finding("L15", file, line.number, message));
 }
 
+const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
+const readsSrcString =
+  /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
+const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
+const srcGdConst = /["']res:\/\/src\/[^"'\n]+\.gd["']/;
+const sha256TextCall = /\.sha256_text\s*\(/;
+const sourceSliceHashCall =
+  /\b(?:source|src|logic|body|body_source|tail|text)\s*\.\s*(?:sha256|md5)_text\s*\(|\b(?:get_slice|substr|_source_function|_mechanic_source)\s*\([^)\n]*\)\s*(?:\.[^.\n]+)*\.(?:sha256|md5)_text\s*\(/;
+const L16_MESSAGE =
+  "source-text SHA-pinning of res://src/ in tests creates hidden diff coupling; assert behavioral invariants instead";
+
+export function lintL16(file, text) {
+  const lines = codeLines(text);
+  const results = [];
+  const seenLines = new Set();
+  for (const line of lines) {
+    if (directSrcSha.test(line.raw)) {
+      seenLines.add(line.number);
+      results.push(finding("L16", file, line.number, L16_MESSAGE));
+    }
+  }
+  const hasSrcRead =
+    lines.some((line) => /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(line.raw)) ||
+    (lines.some((line) => readsSrcString.test(line.raw)) &&
+      lines.some((line) => !preloadLine.test(line.code) && srcGdConst.test(line.raw)));
+  if (hasSrcRead) {
+    for (const line of lines) {
+      if (seenLines.has(line.number)) continue;
+      if (sha256TextCall.test(line.raw) || sourceSliceHashCall.test(line.raw)) {
+        seenLines.add(line.number);
+        results.push(finding("L16", file, line.number, L16_MESSAGE));
+      }
+    }
+  }
+  return results;
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -1395,8 +1432,10 @@ export function lintSketch(sketch) {
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
-    if (sketch === "core-loop")
+    if (sketch === "core-loop") {
       findings.push(...lintL15(file.path, file.path.slice(relative.length + 1), file.text));
+      findings.push(...lintL16(file.path, file.text));
+    }
   }
   const lit = new Set();
   const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));

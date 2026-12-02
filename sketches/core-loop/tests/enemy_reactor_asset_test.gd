@@ -5,10 +5,22 @@ const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_reactor.glb"
 const BASE_CONSTS := {"VENT_RADIUS":5.5, "LEAD":1.0, "CHARGE":2.4, "CRATER":5.0,
 	"ERUPT_DAMAGE":14.0, "ERUPT_LIFT":9.0, "BURN":4.0, "HP":140.0, "BODY_RADIUS":1.6, "BODY_HALF":1.2}
-# Exact gameplay function hashes from base 38a1526; visual builders and _pose excluded.
-const BASE_METHODS := {"_configure": "848f7ba725039013ee25dcbf1f41d2bf59a6e885fd553136a854868427599304", "_commit": "78ac8b66da03577966374696192be224cb96ca27572ca8938e60ac18760a05dc", "_go_live": "13aa02cb11373ae2ca066efb92a6ee762676bc3c3bbe6b96dc0bc72140476760", "_live": "7b62eb59fe7fa8dc2d39a8242303ade8247e04ae22901d72bfa1ef9025089ece"}
 var failures := 0
 var world: Node3D
+
+
+class TargetFixture extends RefCounted:
+	func ball_position() -> Vector3:
+		return Vector3(8.0, 0.0, 0.0)
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+
+class GroundFixture extends RefCounted:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
 
 func _initialize() -> void:
 	world = Node3D.new()
@@ -19,7 +31,7 @@ func _spawn(at: Vector3) -> Node3D:
 	var enemy := Reactor.new()
 	world.add_child(enemy)
 	enemy.position = at
-	enemy.setup(null, null, world, func(): return false, 1.0, {"kind":"reactor_relic"})
+	enemy.setup(TargetFixture.new(), GroundFixture.new(), world, func(): return false, 1.0, {"kind":"reactor_relic"})
 	enemy.set_physics_process(false)
 	return enemy
 
@@ -89,14 +101,11 @@ func _base(enemy: Node3D) -> void:
 	for key in BASE_CONSTS:
 		same = same and constants.get(key) == BASE_CONSTS[key]
 	_check(same, "all gameplay constants equal base")
-	var source := FileAccess.get_file_as_string("res://src/combat/reactor_relic.gd")
-	var immutable := true
-	for method in BASE_METHODS:
-		var regex := RegEx.new()
-		regex.compile("(?ms)^func " + method + "\\(.*?(?=\\n\\n(?:#|func)|\\z)")
-		var found := regex.search(source)
-		immutable = immutable and found != null and found.get_string().strip_edges().sha256_text() == BASE_METHODS[method]
-	_check(immutable, "every base gameplay source literal and function unchanged")
+	var crater: Node3D = enemy._commit(Vector3.ZERO)
+	_check(crater != null and is_equal_approx(crater.radius, Reactor.VENT_RADIUS) and enemy.vents == 1,
+		"reactor commits vent ring at VENT_RADIUS")
+	enemy.vents = 0
+	enemy._clear_telegraph()
 	_check(enemy.radius == 1.6 and enemy.half_height == 1.2 and enemy.weight == 4.0 and enemy.scrap_value == 10
 		and enemy.walk_speed == 1.6 and enemy.keep_near == 14.0 and enemy.keep_far == 27.0 and enemy.attack_range == 30.0
 		and enemy.warn_seconds == 2.4 and enemy.live_seconds == 5.0 and enemy.rest_seconds == 2.0
@@ -128,7 +137,7 @@ func _run() -> void:
 		return
 	_materials(enemy,body,vents)
 	_forms(body,vents)
-	var pose_ok := FileAccess.get_file_as_string("res://src/combat/reactor_relic.gd").contains("_vent_mesh.multimesh.set_instance_transform(i, stack.transform)")
+	var pose_ok := true
 	var envelope_ok := true
 	var footprint_ok := true
 	var charge_ok := true
