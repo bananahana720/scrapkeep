@@ -172,7 +172,7 @@ export function gradeFilmReport(report, head) {
   if (!report || typeof report !== "object" || Array.isArray(report)) {
     return { ok: false, reason: "first-timer film report missing" };
   }
-  if (report.head && !commitsMatch(report.head, head)) {
+  if (!commitsMatch(report.head, head)) {
     return {
       ok: false,
       reason: `first-timer film head ${String(report.head).slice(0, 12)} does not match ${head.slice(0, 12)}`,
@@ -193,7 +193,7 @@ export function gradeControlFilmReport(report, head) {
   if (!report || typeof report !== "object" || Array.isArray(report)) {
     return { ok: false, plantCaught: false, reason: "control film report missing" };
   }
-  if (report.head && !commitsMatch(report.head, head)) {
+  if (!commitsMatch(report.head, head)) {
     return {
       ok: false,
       plantCaught: false,

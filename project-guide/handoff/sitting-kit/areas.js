@@ -467,7 +467,7 @@ window.SITTING = {
           src: "DECISIONS.md ruling al; run_tier.gd; Wave 51 baseline",
         },
         {
-          text: "Attacker budget starts at 6, +1 per heft class, +2 per world, cap 12 in late Highdraft (hive defenders and bosses exempt); one retry per world.",
+          text: "Attacker budget starts at 6, +1 per heft class, +2 per world, cap 12 in late Highdraft (hive defenders and bosses exempt); earned Spare Frame (EarnedSave.tla).",
           src: "DECISIONS.md section 5; older rulings",
         },
         {
