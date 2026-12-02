@@ -1,6 +1,7 @@
 extends Node
 
 const LineView := preload("res://src/presentation/line_view.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
@@ -178,6 +179,7 @@ const SLOTS := {
 
 var ctx
 var _prewarm_wait := -1
+var _rig_warmed := false
 var profile = null
 var _materials := {}
 var _scenes := {}
@@ -2772,6 +2774,15 @@ func _step_prewarm() -> void:
 	_prewarm_wait -= 1
 	if _prewarm_wait < 0:
 		_prewarm_warden_strokes()
+		if not _rig_warmed and not AppShell.headless() and is_inside_tree():
+			_rig_warmed = true
+			WeaponRigFx.warm_all(self, func(rig: Node3D) -> void:
+				var ring_mount := rig.get_node_or_null("RingMount")
+				if ring_mount != null and BallLooks.PLATED.has(ball_look()):
+					var bare_core := Node.new()
+					BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
+					bare_core.free()
+					InkOutline.apply(ring_mount, "pilot"))
 
 
 func _prewarm_warden_strokes() -> void:

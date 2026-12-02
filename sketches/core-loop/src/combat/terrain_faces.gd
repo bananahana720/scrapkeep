@@ -232,38 +232,40 @@ static func _unindex(edges: Dictionary, poly: Array, p: int) -> void:
 
 
 static func _splice(poly: Array, k: int, other: Array, normal: Vector3) -> Array:
+	var pn := poly.size()
+	var on := other.size()
 	var a: Vector3 = poly[k]
-	var b: Vector3 = poly[(k + 1) % poly.size()]
+	var b: Vector3 = poly[(k + 1) % pn]
 	var j := -1
-	for i in other.size():
-		if other[i] == b and other[(i + 1) % other.size()] == a:
+	for i in on:
+		if other[i] == b and other[(i + 1) % on] == a:
 			j = i
 			break
 	if j < 0:
 		return []
+	var b_prev: Vector3 = other[(j + on - 1) % on]
+	var b_next: Vector3 = poly[(k + 2) % pn]
+	var a_prev: Vector3 = poly[(k + pn - 1) % pn]
+	var a_next: Vector3 = other[(j + 2) % on]
+	var line_b := b_next - b_prev
+	var drop_b := line_b.length_squared() > 0.0 and (b - b_prev).cross(line_b).length() <= LINE_TOLERANCE * line_b.length() and (b - b_prev).dot(b_next - b) > 0.0
+	if not drop_b and (b - b_prev).cross(b_next - b).dot(normal) <= 0.0:
+		return []
+	var line_a := a_next - a_prev
+	var drop_a := line_a.length_squared() > 0.0 and (a - a_prev).cross(line_a).length() <= LINE_TOLERANCE * line_a.length() and (a - a_prev).dot(a_next - a) > 0.0
+	if not drop_a and (a - a_prev).cross(a_next - a).dot(normal) <= 0.0:
+		return []
+	if pn + on - 2 - (1 if drop_b else 0) - (1 if drop_a else 0) < 3:
+		return []
 	var joined: Array = []
-	for i in poly.size():
-		joined.append(poly[(k + 1 + i) % poly.size()])
-	for i in range(1, other.size() - 1):
-		joined.append(other[(j + 1 + i) % other.size()])
-	var trimmed := true
-	while trimmed and joined.size() > 3:
-		trimmed = false
-		for i in joined.size():
-			var before: Vector3 = joined[(i + joined.size() - 1) % joined.size()]
-			var at: Vector3 = joined[i]
-			var after: Vector3 = joined[(i + 1) % joined.size()]
-			var line := after - before
-			if line.length_squared() > 0.0 and (at - before).cross(line).length() / line.length() <= LINE_TOLERANCE:
-				joined.remove_at(i)
-				trimmed = true
-				break
-	for i in joined.size():
-		var before: Vector3 = joined[(i + joined.size() - 1) % joined.size()]
-		var at: Vector3 = joined[i]
-		var after: Vector3 = joined[(i + 1) % joined.size()]
-		if (at - before).cross(after - at).dot(normal) <= 0.0:
-			return []
+	for i in pn:
+		if i == 0 and drop_b:
+			continue
+		if i == pn - 1 and drop_a:
+			continue
+		joined.append(poly[(k + 1 + i) % pn])
+	for i in range(1, on - 1):
+		joined.append(other[(j + 1 + i) % on])
 	return joined
 
 const BUCKET := 16.0

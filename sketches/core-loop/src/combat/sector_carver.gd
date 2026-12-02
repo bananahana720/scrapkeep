@@ -13,6 +13,8 @@ const MIN_DET := 0.001
 static var _convex_cache := {}
 static var _convex_lock := Mutex.new()
 static var _convex_searching := {}
+static var _box_faces := {}
+static var _cyl_faces := {}
 static var convex_searches := 0
 static var convex_searches_on_main := 0
 
@@ -23,6 +25,8 @@ static func reset_for_tests() -> void:
 	_convex_lock.lock()
 	_convex_cache.clear()
 	_convex_searching.clear()
+	_box_faces.clear()
+	_cyl_faces.clear()
 	convex_searches = 0
 	convex_searches_on_main = 0
 	_convex_lock.unlock()
@@ -452,19 +456,35 @@ static func convex_faces_uncached(points: PackedVector3Array) -> Array:
 static func collider_faces(shape: Shape3D) -> Array:
 	if shape is ConvexPolygonShape3D:
 		return convex_faces(shape.points)
-	var triangles := PackedVector3Array()
 	if shape is BoxShape3D:
+		var key: Vector3 = shape.size
+		if _box_faces.has(key):
+			return _box_faces[key]
 		var mesh := BoxMesh.new()
-		mesh.size = shape.size
-		triangles = mesh.get_faces()
-	elif shape is CylinderShape3D:
+		mesh.size = key
+		var tris := mesh.get_faces()
+		var out: Array = []
+		for i in range(0, tris.size(), 3):
+			out.append([tris[i], tris[i + 1], tris[i + 2]])
+		_box_faces[key] = out
+		return out
+	if shape is CylinderShape3D:
+		var key := Vector2(shape.radius, shape.height)
+		if _cyl_faces.has(key):
+			return _cyl_faces[key]
 		var mesh := CylinderMesh.new()
 		mesh.top_radius = shape.radius
 		mesh.bottom_radius = shape.radius
 		mesh.height = shape.height
 		mesh.radial_segments = Indicator.SEGMENTS
-		triangles = mesh.get_faces()
-	elif shape is ConcavePolygonShape3D:
+		var tris := mesh.get_faces()
+		var out: Array = []
+		for i in range(0, tris.size(), 3):
+			out.append([tris[i], tris[i + 1], tris[i + 2]])
+		_cyl_faces[key] = out
+		return out
+	var triangles := PackedVector3Array()
+	if shape is ConcavePolygonShape3D:
 		triangles = shape.get_faces()
 	else:
 		push_error("Rivet terrain commitment requires faces for %s" % shape.get_class())

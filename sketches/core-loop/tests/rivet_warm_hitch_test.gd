@@ -19,7 +19,7 @@ const MISSES_PER_CYCLE_MAX := 1
 
 func _initialize() -> void:
 	_t = T.new("rivet_warm_hitch_test")
-	_expected_checks = 18
+	_expected_checks = 20
 	super._initialize()
 
 
@@ -115,6 +115,25 @@ func _spatial_index_guards() -> void:
 	var conc_shapes: Array = _kit._world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
 	var conc_hit := conc_shapes.any(func(item): return item[0] == conc)
 	_t.check("ConcavePolygonShape3D under multi-mesh container indexes by own faces", conc_hit)
+	var anim := AnimatableBody3D.new()
+	anim.collision_layer = 1
+	var anim_col := CollisionShape3D.new()
+	var anim_box := BoxShape3D.new()
+	anim_box.size = Vector3(2.0, 2.0, 2.0)
+	anim_col.shape = anim_box
+	anim.add_child(anim_col)
+	_game.add_child(anim)
+	anim.global_position = centre
+	await physics_frame
+	_kit._world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
+	anim_box.size = Vector3(5.0, 2.0, 5.0)
+	_t.check("resizing a moving AnimatableBody3D BoxShape3D does not clear _static_grid", not _kit._static_grid.is_empty())
+	var char_parent := CharacterBody3D.new()
+	var child_static := StaticBody3D.new()
+	char_parent.add_child(child_static)
+	_t.check("StaticBody3D under CharacterBody3D is classified as moving", _kit._moves(child_static))
+	char_parent.free()
+	anim.queue_free()
 	_game.ctx.events.stage_content_cleared.emit("test")
 	_t.check("stage_content_cleared clears static spatial index", _kit._static_grid.is_empty() and _kit._compiled_by_id.is_empty())
 	area.queue_free()

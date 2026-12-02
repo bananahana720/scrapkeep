@@ -170,6 +170,7 @@ var _pending_colliders: Array = []
 var _moving_colliders: Array = []
 var _static_grid := {}
 var _compiled_by_id := {}
+var _bodies_by_shape := {}
 var _statics_seeded := false
 var _statics_tree: SceneTree = null
 var _warm_volume: Node3D = null
@@ -616,11 +617,28 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 		margin = maxf(margin, combat.enemy_hull(enemy))
 	bounds = bounds.grow(margin)
 	var faces: Array = []
+	var query := bounds.grow(0.0001)
 	for item in _world_shapes_in(bounds, false):
-		var entry := _terrain_entry(item[0] as Shape3D, item[1] as Transform3D)
+		var shape := item[0] as Shape3D
+		var xf := item[1] as Transform3D
+		var moving: bool = (item as Array).size() > 2 and bool((item as Array)[2])
+		if moving and (shape is BoxShape3D or shape is CylinderShape3D or (shape is ConvexPolygonShape3D and SectorCarver.convex_kept(shape.points))):
+			for lf in SectorCarver.collider_faces(shape):
+				var wf: Array = []
+				var fb := AABB()
+				var first := true
+				for v: Vector3 in lf:
+					var wv := xf * v
+					wf.append(wv)
+					fb = AABB(wv, Vector3.ZERO) if first else fb.expand(wv)
+					first = false
+				if not first and query.intersects(fb):
+					faces.append(wf)
+			continue
+		var entry := _terrain_entry(shape, xf)
 		if entry.is_empty() or not terrain.readable(entry):
 			return {"faces": faces, "unreadable": true}
-		faces.append_array(terrain.faces_near(entry, bounds.grow(0.0001)))
+		faces.append_array(terrain.faces_near(entry, query))
 	return {"faces": faces}
 
 
@@ -1130,6 +1148,7 @@ func _disconnect_statics() -> void:
 	_moving_colliders.clear()
 	_static_grid.clear()
 	_compiled_by_id.clear()
+	_bodies_by_shape.clear()
 	_prune_shape_caches()
 
 
@@ -1184,6 +1203,7 @@ func _seed_statics() -> void:
 	_moving_colliders.clear()
 	_static_grid.clear()
 	_compiled_by_id.clear()
+	_bodies_by_shape.clear()
 	var stack: Array[Node] = [ctx.root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
@@ -1203,11 +1223,11 @@ func _on_tree_node_added(node: Node) -> void:
 		_pending_colliders.append(node.get_parent())
 
 
-func _shape_local_aabb(shape: Shape3D) -> AABB:
+func _shape_local_aabb(shape: Shape3D, watch := true) -> AABB:
 	var id := shape.get_instance_id()
-	if _shape_aabbs.has(id):
+	if watch and _shape_aabbs.has(id):
 		return _shape_aabbs[id]
-	if not _shape_watched.has(id):
+	if watch and not _shape_watched.has(id):
 		_shape_watched[id] = weakref(shape)
 		var cb := _forget_shape_aabb.bind(id)
 		if not shape.changed.is_connected(cb):
@@ -1234,33 +1254,43 @@ func _shape_local_aabb(shape: Shape3D) -> AABB:
 			box = AABB(faces[0], Vector3.ZERO)
 			for p in faces:
 				box = box.expand(p)
-	_shape_aabbs[id] = box
+	if watch:
+		_shape_aabbs[id] = box
 	return box
 
 
-func _collider_shape_world_aabb(collider: CollisionObject3D, shape: Shape3D, world_xf: Transform3D) -> AABB:
+func _collider_shape_world_aabb(collider: CollisionObject3D, shape: Shape3D, world_xf: Transform3D, watch := true) -> AABB:
 	if shape is ConcavePolygonShape3D:
 		var parent := collider.get_parent()
 		if parent is VisualInstance3D:
 			var vb := (parent as VisualInstance3D).get_aabb()
 			if vb.size != Vector3.ZERO:
 				return (parent as VisualInstance3D).global_transform * vb
-	return world_xf * _shape_local_aabb(shape)
+	return world_xf * _shape_local_aabb(shape, watch)
 
 
 func _forget_shape_aabb(id: int) -> void:
 	_shape_aabbs.erase(id)
-	if not _compiled_by_id.is_empty():
-		for rec in _compiled_by_id.values():
-			var body = rec["body"]
-			if is_instance_valid(body):
-				_pending_colliders.append(body)
-		_compiled_by_id.clear()
-		_static_grid.clear()
+	var users: Dictionary = _bodies_by_shape.get(id, {})
+	if users.is_empty():
+		return
+	for body_id in users.keys():
+		var rec = _compiled_by_id.get(body_id)
+		if rec == null:
+			continue
+		var body = rec["body"]
+		_remove_static_rec(rec as Dictionary)
+		if is_instance_valid(body):
+			_pending_colliders.append(body)
 
 
 func _remove_static_rec(rec: Dictionary) -> void:
 	var id: int = rec["id"]
+	for sid in rec.get("shape_ids", []):
+		var users: Dictionary = _bodies_by_shape.get(sid, {})
+		users.erase(id)
+		if users.is_empty():
+			_bodies_by_shape.erase(sid)
 	for cell in rec["cells"]:
 		var bucket: Array = _static_grid.get(cell, [])
 		bucket.erase(rec)
@@ -1275,6 +1305,7 @@ func _compile_static_body(body: StaticBody3D) -> Dictionary:
 		_remove_static_rec(_compiled_by_id[id] as Dictionary)
 	var body_xf := body.global_transform
 	var owners: Array = []
+	var shape_ids: Array[int] = []
 	var merged := AABB()
 	var has_box := false
 	for owner in body.get_shape_owners():
@@ -1284,7 +1315,10 @@ func _compile_static_body(body: StaticBody3D) -> Dictionary:
 			var shape := body.shape_owner_get_shape(owner, i)
 			if shape == null:
 				continue
-			var wa := _collider_shape_world_aabb(body, shape, owner_xf)
+			var sid := shape.get_instance_id()
+			if not shape_ids.has(sid):
+				shape_ids.append(sid)
+			var wa := _collider_shape_world_aabb(body, shape, owner_xf, true)
 			shapes.append([shape, owner_xf, wa])
 			merged = merged.merge(wa) if has_box else wa
 			has_box = true
@@ -1299,8 +1333,12 @@ func _compile_static_body(body: StaticBody3D) -> Dictionary:
 		for cx in range(x0, x1 + 1):
 			for cz in range(z0, z1 + 1):
 				cells.append(Vector2i(cx, cz))
-	var rec := {"id": id, "body": body, "body_xf": body_xf, "owners": owners, "cells": cells}
+	var rec := {"id": id, "body": body, "body_xf": body_xf, "owners": owners, "cells": cells, "shape_ids": shape_ids}
 	_compiled_by_id[id] = rec
+	for sid in shape_ids:
+		if not _bodies_by_shape.has(sid):
+			_bodies_by_shape[sid] = {}
+		(_bodies_by_shape[sid] as Dictionary)[id] = true
 	for cell in cells:
 		if not _static_grid.has(cell):
 			_static_grid[cell] = []
@@ -1388,8 +1426,8 @@ func _world_shapes_in(box: AABB, static_only: bool) -> Array:
 				var xf := col_obj.global_transform * col_obj.shape_owner_get_transform(owner)
 				for i in col_obj.shape_owner_get_shape_count(owner):
 					var shape := col_obj.shape_owner_get_shape(owner, i)
-					if shape != null and box.intersects(_collider_shape_world_aabb(col_obj, shape, xf)):
-						out.append([shape, xf])
+					if shape != null and box.intersects(_collider_shape_world_aabb(col_obj, shape, xf, false)):
+						out.append([shape, xf, true])
 		if keep < _moving_colliders.size():
 			_moving_colliders.resize(keep)
 	return out
@@ -1405,10 +1443,13 @@ func _warm_terrain() -> void:
 
 
 static func _moves(node: Node) -> bool:
-	while node != null:
-		if node.is_in_group(MOVING_GROUP):
+	var cur := node
+	while cur != null:
+		if cur.is_in_group(MOVING_GROUP) or cur.is_in_group("enemy"):
 			return true
-		node = node.get_parent()
+		if cur != node and (cur is CharacterBody3D or cur is AnimatableBody3D or cur is RigidBody3D):
+			return true
+		cur = cur.get_parent()
 	return false
 
 

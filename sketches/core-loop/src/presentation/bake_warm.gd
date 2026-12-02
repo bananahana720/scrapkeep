@@ -226,7 +226,15 @@ static func first_view(first: String, parent: Node) -> Node3D:
 		holder.add_child(view)
 		if view is GeometryInstance3D and view.material_override != null and not _kept.has(view.material_override):
 			_kept.append(view.material_override)
+	_uncull(holder)
 	return holder
+
+
+static func _uncull(root: Node) -> void:
+	if root is GeometryInstance3D:
+		(root as GeometryInstance3D).extra_cull_margin = 16384.0
+	for geo in root.find_children("*", "GeometryInstance3D", true, false):
+		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
 
 
 static func spawn_view(kit: Script, parent: Node, target, ground) -> Node3D:
@@ -257,6 +265,7 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 		if body is CollisionObject3D:
 			body.collision_layer = 0
 			body.collision_mask = 0
+	_uncull(holder)
 
 
 static func death_warm(holder: Node3D) -> int:
@@ -323,6 +332,7 @@ static func glow_warm(holder: Node3D) -> int:
 				mat = flipped[mat]
 			copy.set_surface_override_material(i, mat)
 		copies += 1
+	_uncull(holder)
 	return copies
 
 

@@ -731,33 +731,31 @@ func _warm_pickup_views() -> void:
 		return
 	var holder := Node3D.new()
 	holder.name = "BrindleRewardWarm"
-	holder.scale = Vector3.ONE * 0.001
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.position = Vector3(0.0, -10000.0, 0.0)
 	var reward_material: ShaderMaterial = _pickup_materials["reward"]
-	var canister_mesh := CylinderMesh.new()
-	canister_mesh.top_radius = 0.38
-	canister_mesh.bottom_radius = 0.38
-	canister_mesh.height = 0.72
-	canister_mesh.radial_segments = 12
-	var mesh_arrays := canister_mesh.get_mesh_arrays()
-	var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
-	var colors := PackedColorArray()
-	colors.resize(vertices.size())
-	colors.fill(Palette.AMBER)
-	mesh_arrays[Mesh.ARRAY_COLOR] = colors
-	var painted_mesh := ArrayMesh.new()
-	painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
-	var band_mesh := CylinderMesh.new()
-	band_mesh.top_radius = 0.405
-	band_mesh.bottom_radius = 0.405
-	band_mesh.height = 0.12
-	band_mesh.radial_segments = 12
-	for pair in [[_pickup_mesh, reward_material], [painted_mesh, reward_material], [band_mesh, Palette.solid(Palette.SAND)]]:
-		var view := MeshInstance3D.new()
-		view.mesh = pair[0]
-		view.material_override = pair[1]
-		holder.add_child(view)
+	var core := MeshInstance3D.new()
+	core.name = "ScrapCore"
+	core.mesh = _pickup_mesh
+	core.scale = Vector3.ONE * 0.14
+	core.position.y = 0.12
+	core.material_override = reward_material
+	holder.add_child(core)
+	var canister := MeshInstance3D.new()
+	canister.name = "RewardCanister"
+	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
+	canister.material_override = reward_material
+	canister.position.y = 0.36
+	holder.add_child(canister)
+	var band := MeshInstance3D.new()
+	band.name = "BoneBand"
+	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
+	band.material_override = EnemyBossCraft.reward_bone_band_material()
+	band.position.y = 0.12
+	canister.add_child(band)
 	arena.add_child(holder)
-	holder.global_position = arena.entry_point() + arena.entry_heading() * 4.0 + Vector3.UP * 1.0
+	for geo in holder.find_children("*", "GeometryInstance3D", true, false):
+		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
 	_drop_warm_pickup_later(holder)
 
 
@@ -765,8 +763,8 @@ func _drop_warm_pickup_later(holder: Node3D) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
-	await tree.process_frame
-	await tree.process_frame
+	for _i in 3:
+		await tree.process_frame
 	if is_instance_valid(holder):
 		holder.queue_free()
 
@@ -783,34 +781,16 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	core.position.y = 0.12
 	core.material_override = reward_material
 	node.add_child(core)
-	var canister_mesh := CylinderMesh.new()
-	canister_mesh.top_radius = 0.38
-	canister_mesh.bottom_radius = 0.38
-	canister_mesh.height = 0.72
-	canister_mesh.radial_segments = 12
-	var mesh_arrays := canister_mesh.get_mesh_arrays()
-	var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
-	var colors := PackedColorArray()
-	colors.resize(vertices.size())
-	colors.fill(Palette.AMBER)
-	mesh_arrays[Mesh.ARRAY_COLOR] = colors
-	var painted_mesh := ArrayMesh.new()
-	painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
 	var canister := MeshInstance3D.new()
 	canister.name = "RewardCanister"
-	canister.mesh = painted_mesh
+	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
 	canister.material_override = reward_material
-	canister.position.y = canister_mesh.height * 0.5
+	canister.position.y = 0.36
 	node.add_child(canister)
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
-	var band_mesh := CylinderMesh.new()
-	band_mesh.top_radius = 0.405
-	band_mesh.bottom_radius = 0.405
-	band_mesh.height = 0.12
-	band_mesh.radial_segments = 12
-	band.mesh = band_mesh
-	band.material_override = Palette.solid(Palette.SAND)
+	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
+	band.material_override = EnemyBossCraft.reward_bone_band_material()
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)

@@ -2145,7 +2145,9 @@ func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
 		hi_need = Vector2(maxf(hi_need.x, chi.x - CLIMB_PAD), maxf(hi_need.y, chi.y - CLIMB_PAD))
 	var g := _climb_grid(Vector3(lo_need.x, 0.0, lo_need.y), Vector3(hi_need.x, 0.0, hi_need.y))
 	var slopes := [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY
-	var built := _build_climb_graph(from, to, g, [slopes[0]])
+	var tiers: Array = []
+	for s in slopes:
+		tiers.append(_build_climb_graph(from, to, g, [float(s)]))
 	_climb_cache = {
 		"map": map,
 		"legacy": legacy,
@@ -2153,7 +2155,7 @@ func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
 		"hi": g["hi"],
 		"grid": g,
 		"slopes": slopes,
-		"tiers": [built],
+		"tiers": tiers,
 	}
 	return _climb_cache
 

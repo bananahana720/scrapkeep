@@ -59,6 +59,35 @@ static func clear_cache() -> void:
 	_mesh_cache.clear()
 
 
+static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	var holder := Node3D.new()
+	holder.name = "WeaponRigWarm"
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.position = Vector3(0.0, -10000.0, 0.0)
+	var rig: Node3D = new()
+	holder.add_child(rig)
+	rig.set_build_mods(0, ["kinetic", "arc", "frost", "split", "spiral"])
+	if dress_cb.is_valid():
+		dress_cb.call(rig)
+	for geo in holder.find_children("*", "GeometryInstance3D", true, false):
+		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
+	parent.add_child(holder)
+	_drop_warm_later(holder)
+	return holder
+
+
+static func _drop_warm_later(holder: Node3D) -> void:
+	var tree := holder.get_tree()
+	if tree == null:
+		return
+	for _i in 3:
+		await tree.process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
+
+
 static func ensure_on(ring: Node3D) -> Node3D:
 	if ring == null or not is_instance_valid(ring):
 		return null
@@ -319,6 +348,10 @@ func _ring_outer_radius_at(dir_xz: Vector2, half_cone_cos := 0.94, y_limit := 0.
 	if ring == null:
 		return 1.086
 	var d := dir_xz.normalized()
+	var key := "%.3f:%.3f:%.3f:%.3f" % [d.x, d.y, half_cone_cos, y_limit]
+	var cache: Dictionary = ring.get_meta("_rig_radii", {})
+	if cache.has(key):
+		return float(cache[key])
 	var best := 1.086
 	var meshes: Array[MeshInstance3D] = []
 	if ring is MeshInstance3D and (ring as MeshInstance3D).mesh != null:
@@ -344,6 +377,8 @@ func _ring_outer_radius_at(dir_xz: Vector2, half_cone_cos := 0.94, y_limit := 0.
 				var r := p2.length()
 				if r > 0.2 and (p2 / r).dot(d) >= half_cone_cos:
 					best = maxf(best, r)
+	cache[key] = best
+	ring.set_meta("_rig_radii", cache)
 	return best
 
 
