@@ -857,8 +857,12 @@ func sync_glyphs() -> void:
 			var cap = cell.get("cap_node")
 			if cap != null:
 				cap.color = ScrapFrame.wear(cell["color"], _serial + key_id.hash())
-				var h: float = CHIP_CAP if bool(cell.get("chip", false)) else _cap_height(key_id) * float(cell.get("cap_scale", 1.0))
+				var is_chip := bool(cell.get("chip", false))
+				var cap_scale := float(cell.get("cap_scale", 1.0))
+				var h: float = CHIP_CAP if is_chip else _cap_height(key_id) * cap_scale
 				cap.set_key(key_id, h)
+				if not is_chip:
+					cap.custom_minimum_size.y = maxf(cap.custom_minimum_size.y, MOUSE_CAP * cap_scale)
 		_rows_shown = []
 		for row_records in [bar, chips]:
 			if not row_records.is_empty():

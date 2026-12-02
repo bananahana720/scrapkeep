@@ -6,9 +6,9 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 const SHOWN_SECONDS := 0.55
 const COOLDOWN_SECONDS := 1.0
-const MARK_HEIGHT := 2.4
-const SIZE_FROM := 0.68
-const SIZE_TO := 1.35
+const MARK_HEIGHT := 2.6
+const SIZE_FROM := 0.95
+const SIZE_TO := 1.75
 
 var ctx
 var vfx

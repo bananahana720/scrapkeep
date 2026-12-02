@@ -56,8 +56,8 @@ const SPECS := {
 		"size": 0.18, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 1.8, "owner": "machine"},
 	"seam_motes": {"pool": 6, "max": 12, "life": 0.9, "speed": [1.0, 3.0], "spread": 25.0, "gravity": 2.5,
 		"size": 0.16, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.8, "owner": "machine"},
-	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [0.9, 1.1],
-		"size": 0.6, "colour": "AMBER", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 0.8, "look": "star", "owner": "machine"},
+	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [2.15, 2.35],
+		"size": 0.6, "colour": "SAND", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 1.35, "look": "star", "warm": true, "owner": "machine"},
 	"fuse_sputter": {"pool": 4, "max": 6, "life": 0.3, "speed": [1.5, 3.5], "spread": 50.0, "gravity": -6.0,
 		"size": 0.08, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 2.0, "owner": "machine"},
 	"phase_ring": {"pool": 2, "max": 64, "life": 0.6, "speed": [0.0, 0.0], "radial": [16.0, 18.0], "spread": 0.0, "gravity": 0.0,
@@ -160,8 +160,8 @@ void fragment() {
 		discard;
 	}
 	vec3 base = tint.rgb * COLOR.rgb;
-	vec3 fill = mix(base, mix(base, vec3(1.0), 0.45), step(r, edge * 0.32));
-	ALBEDO = mix(fill, ink_colour, step(edge - 0.2, r));
+	vec3 fill = mix(base, mix(base, vec3(1.0), 0.62), step(r, edge * 0.45));
+	ALBEDO = mix(fill, ink_colour, step(edge - 0.25, r));
 	ALPHA = tint.a * COLOR.a;
 }
 """],
@@ -371,8 +371,9 @@ static func build(id: String) -> GPUParticles3D:
 	var glow: float = s.get("glow", 1.0)
 	pm.color = Color(glow, glow, glow)
 	pm.particle_flag_align_y = s.get("align", false)
-	pm.scale_min = s.get("scale", [0.6, 1.2])[0]
-	pm.scale_max = s.get("scale", [0.6, 1.2])[1]
+	var sc: Array = s.get("scale", [0.6, 1.2])
+	pm.scale_min = sc[0]
+	pm.scale_max = sc[1]
 	if s.has("spin"):
 		pm.angular_velocity_min = -float(s["spin"])
 		pm.angular_velocity_max = float(s["spin"])
@@ -384,7 +385,8 @@ static func build(id: String) -> GPUParticles3D:
 		pm.emission_ring_height = 0.0
 	var fade := Curve.new()
 	fade.add_point(Vector2(0.0, 1.0))
-	fade.add_point(Vector2(1.0, 0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35))
+	var tail := 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
+	fade.add_point(Vector2(1.0, tail))
 	var fade_tex := CurveTexture.new()
 	fade_tex.curve = fade
 	pm.scale_curve = fade_tex

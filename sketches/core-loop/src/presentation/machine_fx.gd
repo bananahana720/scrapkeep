@@ -85,7 +85,8 @@ const WORD_HEIGHT := 3.2
 const WORD_FIT := 0.9
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
-const DAZE_SPIN := 4.0
+const DAZE_SPIN := 4.5
+const DAZE_STUN_LIFT := 0.75
 const SAMPLE_SECONDS := 0.1
 const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2), Vector2(0, 2), Vector2(-1, 0), Vector2(1, 0),
 		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
@@ -573,7 +574,7 @@ func _sample_stuns() -> void:
 		var id: int = enemy.get_instance_id()
 		if _dazes.has(id):
 			continue
-		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 0.6, float(stun), Color.TRANSPARENT, DAZE_SPIN)
+		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + DAZE_STUN_LIFT, float(stun), Color.TRANSPARENT, DAZE_SPIN)
 		if halo != null:
 			_dazes[id] = {"until": _clock + float(stun), "emitters": [halo]}
 			_note("daze", String(enemy.get("kind")), enemy.global_position)

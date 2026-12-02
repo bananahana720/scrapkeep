@@ -10,6 +10,7 @@ const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 
 
 const GOAL := [
@@ -30,6 +31,7 @@ var _mechanics: HBoxContainer
 var _rows: Array[HBoxContainer] = []
 var _rules: VBoxContainer
 var _goal: HBoxContainer
+var _glyph_device := ""
 
 
 func _init() -> void:
@@ -98,10 +100,23 @@ func actives_on() -> bool:
 	return tuning != null and tuning.option("actives") == "on"
 
 
+func _ready() -> void:
+	_glyph_device = Glyphs.device
+	set_process(visible)
+
+
+func _process(_delta: float) -> void:
+	if visible and _glyph_device != Glyphs.device:
+		_glyph_device = Glyphs.device
+		refresh_keys()
+
+
 func _reset_page() -> void:
+	set_process(visible)
 	if not visible:
 		show_page(0)
 	else:
+		_glyph_device = Glyphs.device
 		refresh_keys()
 
 
