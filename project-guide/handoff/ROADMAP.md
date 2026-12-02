@@ -29,4 +29,4 @@ Ordered by milestone exit criteria rather than calendar dates. Live baseline and
 
 - Item rungs above cobalt (pearl prototypes, gold relics; `ruling bn`), brass boss trophies, rogue hotwire kits, escalating purple Mind offerings, and Camp Work Orders menu.
 - Multi-bot scrap crew expansion (`OI-07` / `TADR-011`), `Stamp It HIRED` loop, New Game+ world mutations, richer world-to-world transitions, and post-Mind story continuation (`OI-08`).
-- Architecture & repo consolidation items held in [PENDING-DECISIONS.md](../../docs/architecture/PENDING-DECISIONS.md) (`PD-01`–`PD-06`), audio worker-thread strict typing stress check (`synth.gd`, `harmony.gd`, `sfx_bank.gd`, `music_engine.gd`), and beta/release packaging.
+- Browser-proof consolidation / Phase 2 retirement (`PD-01` in [PENDING-DECISIONS.md](../../docs/architecture/PENDING-DECISIONS.md), isolated behind Rule `N4` under `ruling er`; `PD-02`–`PD-07` resolved), audio worker-thread strict typing stress check (`synth.gd`, `harmony.gd`, `sfx_bank.gd`, `music_engine.gd`), and beta/release packaging.

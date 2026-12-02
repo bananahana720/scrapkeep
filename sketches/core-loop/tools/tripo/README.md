@@ -115,7 +115,7 @@ brightness against the authored, near-black in brackets):
 The swatter and the lobber are whole generated meshes without the set as well; they pass the check (0.84 and 0.93 in
 their weaker view) and were left as the PC look passed them.
 
-Earlier generated-mesh trials were rejected (docs/decisions.tsv rows 352 to 361, TADR-011): lumps at
+Earlier generated-mesh trials were rejected (docs/decisions.tsv rows 352 to 361, TADR-013): lumps at
 budget, licence problems, colour loss. Row 361 allows a reopen "only with a different model class".
 Tripo's v3.1 smart_low_poly mode is that different class, and Andrew asked for it on 13 Nov 2026. The
 fitter answers the colour-loss finding: the texture never ships; each face takes the nearest colour of

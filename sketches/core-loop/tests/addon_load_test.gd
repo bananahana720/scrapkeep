@@ -2,7 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 
-# Collision mode the test asks of Terrain3D. Park terrain is visual only (TADR-011): the
+# Collision mode the test asks of Terrain3D. Park terrain is visual only (TADR-013): the
 # trimesh collider is ours, so this stays 0 (Terrain3DCollision.DISABLED).
 const COLLISION_MODE := 0
 
