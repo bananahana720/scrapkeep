@@ -307,7 +307,7 @@ Executed via `scripts/challenge/{lib,proc}.mjs` over a freshly generated 24-doc 
 - **Summary:** Across `48,600` dense-fight ticks (`471` kills), median `tick_p99_ms` is **`15.78 ms`**, `5/6` seeds hold `<= 16.7 ms`, and **`0`** NaN, bolt-cap, charge-cap, cooldown-floor, reduction-cap, trigger-guard, speed-ceiling, or stall anomalies fired.
 - **Cross-slice defects surfaced during E-5:**
   1. **Fixed in `0fe7c0dfc`:** `tools/bot_driver.gd:4506` called `combat._ordinary(node)` on Tally runs, which had been moved into `tally_kit.gd` during SW-2 (`7a4638c95`) and spammed script errors in `posture_bands_test`. Restored `combat._ordinary(enemy)` in `combat.gd` using `combat`'s own public accessors (`+0` `L12`).
-  2. **Follow-up note for Gate (out-of-fence for E-5):** `scripts/challenge/run.mjs:143` awaits `runTable()` before `const runProcess` is initialized at line `187` (ESM TDZ introduced during `NG-2`). Hoist `const runProcess` above line `136` before running the next full `ahana` 48-seed sweep.
+  2. **Fixed in Batch E-5 follow-up:** `scripts/challenge/run.mjs:143` awaited `runTable()` before `const runProcess` was initialized at line `187` (ESM TDZ introduced during `NG-2`). Hoisted `const runProcess` above the top-level dispatch block and added a regression test in `scripts/challenge/lib.test.mjs` verifying both declaration order and `run.mjs --dry-run` with zero `ReferenceError`.
 
 ---
 

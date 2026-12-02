@@ -132,6 +132,7 @@ for (const b of opts.bands)
     die(`--bands: ${b} is not one of ${COLUMNS.map((c) => c.id).join(", ")}`);
 const columns =
   opts.top && opts.bands.includes("expert") ? [...opts.bands, "expertTop"] : opts.bands;
+const runProcess = (args, procOpts) => runGodotProc(godot, root, args, procOpts);
 
 if (opts.merge) {
   mergeRuns();
@@ -183,8 +184,6 @@ function needGodot() {
   if (!stamp.ok)
     console.warn(`challenge: running on a stale import (--stale-import-ok): ${stamp.reason}`);
 }
-
-const runProcess = (args, opts) => runGodotProc(godot, root, args, opts);
 
 async function buildLibrary() {
   const label = opts.label ?? "lib-" + stamp;

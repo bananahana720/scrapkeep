@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
@@ -1468,4 +1469,25 @@ test("F2 is measured when only scrap was lost at cruise, and fails on either rat
   );
   const bad = fairnessPool([fake("w1", "expert", { ...rec, fast_scrap: 300 })]);
   assert.ok(fairnessFails(bad).includes("F2"));
+});
+
+test("challenge/run.mjs initializes runProcess before dispatching buildLibrary/runTable", () => {
+  const runUrl = new URL("./run.mjs", import.meta.url);
+  const src = readFileSync(runUrl, "utf8");
+  const declAt = src.search(/^const runProcess\s*=/m);
+  const dispatchAt = src.indexOf("await runTable()");
+  const libAt = src.indexOf("await buildLibrary()");
+  assert.ok(declAt >= 0, "runProcess declaration missing");
+  assert.ok(
+    dispatchAt > declAt && libAt > declAt,
+    "runProcess must be initialized before top-level awaits",
+  );
+  const dry = spawnSync(
+    process.execPath,
+    [runUrl.pathname, "--only=w1", "--seeds=1", "--bands=novice", "--dry-run"],
+    { encoding: "utf8" },
+  );
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.ok(!dry.stderr.includes("ReferenceError"), dry.stderr);
+  assert.match(dry.stdout, /1 jobs \(boss 0, warden 1/);
 });
