@@ -81,11 +81,52 @@ const SPOT_DROP := 0.22
 const MARKS_GROUP := "foe_marks"
 const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
+
+const PROTO_DARK_COCKPIT := 0
+const PROTO_MICRO_STAMP := 1
+const PROTO_COMBO_KICK := 2
+
+const HIGH_SIGNAL_WORDS := {
+	"slam": true,
+	"rocket": true,
+	"heft_up": true,
+	"fused": true,
+	"ultimate": true,
+	"wham": true,
+	"strike": true,
+	"beat": true,
+	"redline": true,
+}
+const FODDER_WORDS := {
+	"smash": true,
+	"landing": true,
+	"launch": true,
+	"vault": true,
+	"ignite": true,
+	"paid": true,
+}
+const MICRO_WORD_SCALE := 0.55
+const MICRO_WORD_ALPHA := 0.78
+const MICRO_PERIPHERY_PUSH := 1.35
+const COMBO_WORD_WINDOW_S := 1.8
+const COMBO_WORD_STEP := 0.14
+const COMBO_WORD_MAX_SCALE := 1.42
+
+static var proto_mode := PROTO_MICRO_STAMP
 static var rect_tests := 0
 
 
 static func reset_for_tests() -> void:
 	rect_tests = 0
+	proto_mode = PROTO_MICRO_STAMP
+
+
+static func is_high_signal_word(id: String) -> bool:
+	return HIGH_SIGNAL_WORDS.has(id)
+
+
+static func is_fodder_word(id: String) -> bool:
+	return FODDER_WORDS.has(id)
 const WORD_LIFE := 0.6
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
@@ -149,6 +190,7 @@ var _kill_times: Array = []
 const MIGHT_REFRESH_S := 0.25
 var _might_wait := 0.0
 var _pin_times: Array = []
+var _combo_word_times: Array = []
 
 
 var _dunk_glow: MeshInstance3D
@@ -549,6 +591,7 @@ func clear() -> void:
 	heat = 0.0
 	_kill_times.clear()
 	_pin_times.clear()
+	_combo_word_times.clear()
 	if _frame != null:
 		_frame.hide_now()
 	if _halo != null:
@@ -663,11 +706,25 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		return false
 	if not candy_room() or Density.live().band()["max"] > 0.7:
 		return false
+	var keep_active := not _keep_rects().is_empty()
+	var fodder := FODDER_WORDS.has(id)
+	if proto_mode == PROTO_DARK_COCKPIT and fodder and keep_active:
+		spawned["word_suppressed"] = spawned.get("word_suppressed", 0) + 1
+		return false
 	var slot := _free_slot()
 	var label: Label3D = slot["node"]
 	var text := word_text(id)
 	var width_px := _text_px(label, text)
 	var size := float(WORDS[id]["size"]) * (1.0 + 0.8 * might)
+	var micro := proto_mode == PROTO_MICRO_STAMP and fodder and keep_active
+	if micro:
+		size *= MICRO_WORD_SCALE
+	elif proto_mode == PROTO_COMBO_KICK:
+		_combo_word_times.append(_clock)
+		while not _combo_word_times.is_empty() and _clock - float(_combo_word_times[0]) > COMBO_WORD_WINDOW_S:
+			_combo_word_times.pop_front()
+		var combo_scale := minf(COMBO_WORD_MAX_SCALE, 1.0 + float(maxi(0, _combo_word_times.size() - 1)) * COMBO_WORD_STEP)
+		size *= combo_scale
 	var placed := clear_of_lane(at)
 	var right_of_ball := true
 	if camera != null and camera.cam != null:
@@ -676,12 +733,20 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		var rel: Vector3 = placed - player.shown_position()
 		right_of_ball = rel.dot(side) >= 0.0
 		var grow := ONBEAT_GROW if id == "beat" else 1.0
+		var beside_mult := MICRO_PERIPHERY_PUSH if micro else 1.0
 		var spots: Array = [[placed, right_of_ball], [placed - side * 2.0 * rel.dot(side), not right_of_ball]]
 		var avoid := _fight_rects().duplicate()
 		var kinds := _fight_kind.duplicate()
 		for r in _keep_rects():
 			avoid.append(r)
 			kinds.append("keep")
+		for live_w in _words:
+			if live_w["t"] < 1.0 and live_w["node"].visible:
+				var lr := _word_rect(cam, live_w["at"], float(live_w.get("away", 1.0)) > 0.0,
+					float(live_w.get("width_px", 0.0)), float(live_w.get("size", 1.0)), live_w["node"].pixel_size)
+				if lr.has_area():
+					avoid.append(lr.grow(WORD_WARNING_GAP * 0.5))
+					kinds.append("word")
 		var bodies := foe_rects(foe, cam)
 		if not bodies.is_empty():
 			var whole := bodies[0]
@@ -703,7 +768,7 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		var first_side := 1.0 if right_of_ball else -1.0
 		for drop in [0.0, SPOT_DROP, -SPOT_DROP, 2.0 * SPOT_DROP, -2.0 * SPOT_DROP]:
 			for sgn in [first_side, -first_side]:
-				var near := clear_of_lane(ball + side * half * SPOT_BESIDE * sgn - cam.global_basis.y * half * drop)
+				var near := clear_of_lane(ball + side * half * SPOT_BESIDE * beside_mult * sgn - cam.global_basis.y * half * drop)
 				spots.append([near, sgn > 0.0])
 		var pick := _pick_spot(cam, spots, width_px, size * grow, label.pixel_size, avoid)
 		if pick < 0:
@@ -715,6 +780,7 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		right_of_ball = spots[pick][1]
 	_last_word = _clock
 	_word_seen[id] = _clock
+	slot["alpha_mult"] = MICRO_WORD_ALPHA if micro else 1.0
 	_stamp_word(slot, id, text, placed, right_of_ball, width_px, size, color if color.a > 0.0 else heat_tint(_word_color(id)))
 	return true
 
@@ -750,6 +816,7 @@ func read_word(text: String, foe: Node3D, color: Color) -> bool:
 	if pick < 0:
 		spawned["word_held"] = spawned.get("word_held", 0) + 1
 		return false
+	slot["alpha_mult"] = 1.0
 	_stamp_word(slot, "read", text, spots[pick][0], spots[pick][1], width_px, READ_SIZE, color)
 	return true
 
@@ -1034,8 +1101,9 @@ func _draw_word(slot: Dictionary) -> void:
 		at += (basis.x + basis.y) * slide * half * 0.25
 	basis = basis * Basis(Vector3.BACK, slot["tilt"])
 	label.global_transform = Transform3D(basis.scaled(Vector3.ONE * metres * scale / 0.7), at)
-	label.modulate.a = FlashGuard.info(alpha)
-	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha)
+	var alpha_mult := float(slot.get("alpha_mult", 1.0))
+	label.modulate.a = FlashGuard.info(alpha * alpha_mult)
+	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha * alpha_mult)
 
 
 func impact_frame(at: Vector3, strength: float) -> bool:
