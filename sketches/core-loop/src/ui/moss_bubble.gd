@@ -179,7 +179,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	var zone := "%d-%d" % [world, local]
 	if _zones_played.has(zone):
 		return
-	if not retry and local == 1 and (world == 2 or world == 3) and not _acts_played.has(world):
+	if not retry and local == 1 and stage > 1 and PrologueRows.ACT_NOTES.has(world) and not _acts_played.has(world):
 		_acts_played[world] = true
 		for act_row in PrologueRows.for_world(world):
 			_exchange.append(act_row)
