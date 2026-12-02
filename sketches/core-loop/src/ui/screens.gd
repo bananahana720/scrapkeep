@@ -136,6 +136,7 @@ var _deck_for := ""
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
+var _glyph_device := ""
 
 
 func setup(game_ref) -> void:
@@ -443,7 +444,7 @@ func _on_flow_changed(state: String) -> void:
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
 			_queue_level()
-			_footer.setup([{"cap": "pad_a", "say": "start"}] if Glyphs.is_pad() else [{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
+			_sync_class_select_glyphs()
 			_footer.visible = true
 			if _prologue_due():
 				_begin_prologue()
@@ -1761,6 +1762,8 @@ func _process(delta: float) -> void:
 				_close_ending()
 	_step_latch_cue(delta)
 	_deal_cards(delta)
+	if _glyph_device != Glyphs.device:
+		_sync_class_select_glyphs()
 	_thump_name()
 	_update_enabled()
 
@@ -1778,6 +1781,18 @@ func _update_enabled() -> void:
 		for child in row.get_children():
 			(child as BaseButton).disabled = not live
 	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
+
+
+func _sync_class_select_glyphs() -> void:
+	_glyph_device = Glyphs.device
+	for card in _deck:
+		if card != null and card.has_method("sync_glyphs"):
+			card.sync_glyphs()
+	if _state == "class_select" and _footer != null:
+		_footer.setup([{"cap": "pad_a", "say": "A"}, {"say": "start"}] if Glyphs.is_pad() else [{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
+	var next := button_for("prologue_next")
+	if next != null and next.has_method("set_key"):
+		next.set_key(Glyphs.of("interact"))
 
 
 func _step_latch_cue(delta: float) -> void:

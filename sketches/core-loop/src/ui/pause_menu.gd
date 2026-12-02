@@ -12,6 +12,7 @@ const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 
 
 const LAYER := 6
@@ -56,6 +57,7 @@ var _quit_ring: Control
 var _armed := ""
 var _armed_for := 0.0
 var build_read
+var _glyph_sig := ""
 
 
 func _init() -> void:
@@ -100,8 +102,9 @@ func setup(game_ref) -> void:
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_note)
 	for spec in ROWS:
-		var row: ChoiceButton = SettingRow.new(spec["id"], spec["key"], spec["words"]) if spec["id"] in VALUE_ROWS \
-			else ChoiceButton.new(spec["id"], spec["key"], spec["words"])
+		var row_key := _key_for_row(spec)
+		var row: ChoiceButton = SettingRow.new(spec["id"], row_key, spec["words"]) if spec["id"] in VALUE_ROWS \
+			else ChoiceButton.new(spec["id"], row_key, spec["words"])
 		row.custom_minimum_size.x = WIDTH
 		row.pressed.connect(press.bind(spec["id"]))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -179,6 +182,38 @@ func _screen_holds() -> bool:
 	return workshop == null or not workshop.has_method("card_holds_only") or not workshop.card_holds_only()
 
 
+static func _key_for_row(spec: Dictionary) -> String:
+	var id: String = spec["id"]
+	if Glyphs.is_pad():
+		match id:
+			"resume":
+				return "pad_b"
+			"notes":
+				return Glyphs.notes()
+			_:
+				return ""
+	match id:
+		"resume":
+			return Glyphs.of_action("cl_pause", "key_p")
+		"notes":
+			return Glyphs.notes()
+		_:
+			return String(spec["key"])
+
+
+func sync_glyphs(force := false) -> void:
+	var sig := "%s|%s|%s" % [Glyphs.device, Glyphs.of_action("cl_pause", "key_p"), Glyphs.notes()]
+	if not force and sig == _glyph_sig:
+		return
+	_glyph_sig = sig
+	for spec in ROWS:
+		var row_ctrl = _rows.get(spec["id"])
+		if row_ctrl != null and row_ctrl.has_method("set_key"):
+			row_ctrl.set_key(_key_for_row(spec))
+	if _quit_ring != null:
+		_quit_ring.queue_redraw()
+
+
 func open() -> void:
 	if _open or not can_open():
 		return
@@ -186,6 +221,7 @@ func open() -> void:
 	if not game.pause_toggled():
 		game.toggle_pause()
 	game.capture_mouse(false)
+	sync_glyphs(true)
 	_show_build()
 	_show_radio()
 	_show_breath()
@@ -444,7 +480,10 @@ func _draw_quit_ring() -> void:
 	if fill <= 0.0:
 		return
 	var row: Control = _rows["quit"]
-	var cap := Keycap.size_of(String(_rows["quit"].key), ChoiceButton.KEY_H)
+	var key_id := String(_rows["quit"].key)
+	if key_id == "":
+		return
+	var cap := Keycap.size_of(key_id, ChoiceButton.KEY_H)
 	var centre := Vector2(ChoiceButton.PAD + cap.x * 0.5, row.size.y * 0.5)
 	var radius := maxf(cap.x, cap.y) * 0.5 + 6.0
 	_quit_ring.draw_arc(centre, radius, 0.0, TAU, 32, Color(Palette.CHARCOAL, 0.6), 4.0)
@@ -572,6 +611,7 @@ func _process(delta: float) -> void:
 		_quit_down = false
 		_quit_held = 0.0
 		return
+	sync_glyphs()
 	step_quit(delta)
 	step_arm(delta)
 	if _notes_pinned and not game.notes_held():

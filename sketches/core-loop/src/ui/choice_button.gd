@@ -101,7 +101,7 @@ func _edge() -> Color:
 
 
 func _plates() -> void:
-	var left := PAD + Keycap.size_of(key, KEY_H).x + PAD
+	var left := PAD * 1.5 if key == "" else PAD + Keycap.size_of(key, KEY_H).x + PAD
 	add_theme_stylebox_override("normal", plate(_edge(), 2 if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, left))
 	add_theme_stylebox_override("hover", plate(Palette.SAND if _edge() == UiTokens.LINE else _edge(), 2 if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, left))
 	add_theme_stylebox_override("pressed", plate(Palette.AMBER, 3, left))
@@ -123,7 +123,8 @@ func _draw() -> void:
 	if waiting:
 		_draw_dots()
 		return
-	Keycap.draw(self, Vector2(PAD + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
+	if key != "":
+		Keycap.draw(self, Vector2(PAD + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
 
 
 func _draw_dots() -> void:

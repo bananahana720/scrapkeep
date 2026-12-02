@@ -6,6 +6,10 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const Workshop := preload("res://src/ui/workshop.gd")
+const ClassCard := preload("res://src/ui/class_card.gd")
+const Screens := preload("res://src/ui/screens.gd")
+const PauseMenu := preload("res://src/ui/pause_menu.gd")
+const FieldNotes := preload("res://src/ui/field_notes.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("tom_input_rebind_pad_test")
@@ -64,7 +68,7 @@ func _key_event(keycode: int, pressed := true) -> InputEventKey:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	_save_actions(["cl_interact", "cl_fire", "cl_consumable"])
+	_save_actions(["cl_interact", "cl_fire", "cl_consumable", "cl_pause"])
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -161,6 +165,78 @@ func _run() -> void:
 	_t.check("Planted pet-zone leak guard: promptless pet zone stays silent on pad", not hub.prompts_shown(), str(hub.prompt_words()))
 	_game.screen_key(KEY_K)
 	await _frames(2)
+
+	# Enter play before testing PauseMenu and FieldNotes.
+	Glyphs.device = "kbm"
+	_game.screens.prologue_enabled = false
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(4)
+
+	# PauseMenu: rebound cl_pause on KBM, live device swap to pad & back, plus quit-ring safety on empty pad key.
+	_rebind_key("cl_pause", KEY_F8)
+	var pause_menu = _game.get_node("PauseMenu")
+	pause_menu.open()
+	await _frames(2)
+	_t.check("PauseMenu opened cleanly in play", pause_menu.is_open(), "")
+	_t.eq("KBM PauseMenu resume tracks rebound cl_pause", pause_menu.row("resume").key, "key_f8")
+	_t.eq("KBM PauseMenu notes displays key_tab", pause_menu.row("notes").key, "key_tab")
+	_t.eq("KBM PauseMenu quit displays key_x", pause_menu.row("quit").key, "key_x")
+	Glyphs.device = "pad"
+	await _frames(2)
+	_t.eq("Pad PauseMenu resume displays pad_b", pause_menu.row("resume").key, "pad_b")
+	_t.eq("Pad PauseMenu notes displays pad_back", pause_menu.row("notes").key, "pad_back")
+	for hidden_id in ["restart", "radio", "breath", "settings", "quit"]:
+		_t.eq("Pad PauseMenu clears bogus KBM keycap on %s" % hidden_id, pause_menu.row(hidden_id).key, "")
+	pause_menu._quit_held = 0.25
+	pause_menu._quit_ring.queue_redraw()
+	await _frames(2)
+	pause_menu._quit_held = 0.0
+	Glyphs.device = "kbm"
+	await _frames(2)
+	_t.eq("Live PauseMenu restore returns quit key to key_x", pause_menu.row("quit").key, "key_x")
+	_t.eq("Live PauseMenu restore returns resume key to key_f8", pause_menu.row("resume").key, "key_f8")
+	pause_menu._quit_ring.queue_redraw()
+	await _frames(2)
+	pause_menu.close()
+	await _frames(2)
+
+	# FieldNotes: live device switch while held marks _tabs/_diagram for pad redraw.
+	_game.hold_notes(true)
+	await _frames(2)
+	_t.eq("FieldNotes tracks kbm device when opened", _game.notes._glyph_device, "kbm")
+	Glyphs.device = "pad"
+	await _frames(2)
+	_t.eq("Live FieldNotes device switch updates glyph tracker to pad", _game.notes._glyph_device, "pad")
+	_game.hold_notes(false)
+	await _frames(2)
+
+	# ClassSelect & Screens: cards pre-dealt under KBM must sync to pad on open and on live device toggle.
+	Glyphs.device = "kbm"
+	_game.flow.show_title()
+	await _frames(2)
+	while _game.screens._deal_card():
+		pass
+	var predealt: Array = _game.screens._deck
+	_t.check("Title pre-dealt full class card deck before class_select", predealt.size() == _game.flow.classes.size(), "size %d" % predealt.size())
+	_t.eq("Pre-dealt card alt_cap starts as key_l on KBM", predealt[0]._alt_cap.key, "key_l")
+	Glyphs.device = "pad"
+	_game.flow.open_class_select()
+	await _frames(3)
+	var deck: Array = _game.screens.class_cards()
+	_t.eq("Cold gamepad class_select syncs pre-dealt alt_cap to pad_y", deck[0]._alt_cap.key, "pad_y")
+	_t.eq("Cold gamepad class_select syncs pre-dealt bar glyphs to pad", deck[0].key_rows()[0], ["pad_dl", "pad_du", "pad_dr", "pad_lb"])
+	_t.eq("Cold gamepad class_select syncs footer glyph to pad_a", String(_game.screens._footer.parts[0].get("cap", "")), "pad_a")
+	_t.eq("Cold gamepad class_select footer includes visible start word part", _game.screens._footer.text(), "A start")
+	Glyphs.device = "kbm"
+	await _frames(2)
+	_t.eq("Live class_select switch restores alt_cap to key_l", deck[0]._alt_cap.key, "key_l")
+	_t.eq("Live class_select switch restores bar glyphs to keyboard", deck[0].key_rows()[0], ["key_1", "key_2", "key_3", "key_q"])
+	_t.eq("Live class_select switch restores footer glyph to key_enter", String(_game.screens._footer.parts[0].get("cap", "")), "key_enter")
+	_t.eq("Live class_select switch restores footer text to Enter start", _game.screens._footer.text(), "Enter start")
+	Glyphs.device = "pad"
+	await _frames(2)
+	_t.eq("Live class_select switch back updates alt_cap to pad_y", deck[0]._alt_cap.key, "pad_y")
 
 	_restore_actions()
 	_game.free()

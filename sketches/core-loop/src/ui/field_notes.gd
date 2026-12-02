@@ -96,6 +96,7 @@ var _diagram
 var _pictures := {}
 var _codex_page: VBoxContainer
 var _page := 0
+var _glyph_device := ""
 
 
 static func legend_bbcode() -> String:
@@ -436,3 +437,9 @@ func _process(_delta: float) -> void:
 	if game == null:
 		return
 	_notes.visible = game.notes_held()
+	if _notes.visible and _glyph_device != Glyphs.device:
+		_glyph_device = Glyphs.device
+		if _tabs != null:
+			_tabs.queue_redraw()
+		if _diagram != null:
+			_diagram.queue_redraw()
