@@ -93,7 +93,7 @@ Distilled from [sitting-watch-list.md](shared/alpha-status/sitting-watch-list.md
 - **Pad bindings & glyphs:** D-pad down fires the racked active while radio next-track is keyboard-only (`.` key), and the 6th bar slot shows keyboard `F` until D-pad glyphs exist — keep or put radio on pad / add D-pad caps?
 - **Cold launch & Flume drop frames (RTX 4080):** Watch boot frame and the Flume entry drop (`~58 ms` entry + `20–34 ms` over frames `+1..+5`) — reads as one landing beat or a stutter? Also check ultrawide `21:9` pillarbox vs fill preference, remaining Forward+ `GeometryInstance3D.transparency` fade sites (`ambient_life.gd`, `radio_cache.gd`, trail cards), and the `28–32 ms` first-draw Warden engage / `25 ms` first-telegraph frame.
 
-### 3.2 Pacing, combat feel, Wardens and Brindle (World 1 sitting)
+### 3.2 Pacing, combat feel, Wardens and Brindle (Full-Alpha sitting — World 1 arc)
 - **Human-to-bot run clock (`rulings ag, ax, be`):** Measure Andrew's World 1 completionist and skipper wall times against bot medians (`20.8 min` explorer, `7.2 min` skipper; Flume `154 s` vs `180 s` band floor) and re-read HARD rung 5 (`56%` at 48 seeds).
 - **Dispatcher cliff:** Leaving a Dispatcher unanswered escalates drops (`chaser 8 s -> hooker 4.5 s -> brute 3 s`) — fair kill-first urgency or too steep?
 - **Dam Warden water sheet (`ruling cm`) & 4 s break window:** Approach once from the east (`~39°` slanted sheet) and once at a slow roll (`~4 m/s` vs `10 m/s` needed to reach core) — does it read as "come in faster on the water road"? Does a water hit that opens the `4 s` break bar from range (~1 in 7 fights) feel like a cheat?

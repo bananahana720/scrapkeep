@@ -80,7 +80,7 @@ All seven candidate branches were audited against `main` (`aa5c74047`), `HEAD` (
 | `--breath` | `launch` | `hard` | `raw`, `hard`, `gentle` | `src/world/world.gd`, `src/presentation/audio.gd` | Shipped default (`hard`); dev/pause toggle |
 | `--warden-form` | `launch` | `form` | `loop`, `form` | `src/presentation/audio.gd` | Shipped default |
 | `--discovery` | `launch` | `cards` | `banner`, `cards` | `src/presentation/presentation.gd` | Shipped default |
-| `--telegraph` | `launch` | `clear` | `classic`, `haze`, `clear`, `edges`, `tape` | `src/combat/threat_grammar.gd` | Shipped default (`clear`; `tape` active A/B candidate UF-03) |
+| `--telegraph` | `launch` | `tape` | `classic`, `haze`, `clear`, `edges`, `tape` | `src/combat/threat_grammar.gd` | Shipped default (`tape` adopted under `ruling es`, closing `UF-03`) |
 | `--ball-look` | `launch` | `cutaway` | `today`, `gyro`, `bell`, `cutaway` | `src/presentation/hero_assets.gd` | Shipped default (`cutaway`, OI-04) |
 | `--world-one-builds` | `launch` | `on` | `off`, `on` | `src/core/flow.gd`, `src/world/world.gd`, `src/combat/combat.gd`, `src/ui/tree_pick.gd` | Shipped default |
 | `--hotwire-shell` | `launch` | `on` | `off`, `on` | `src/build/build.gd`, `src/ui/tree_pick.gd` | Shipped default |
@@ -104,7 +104,7 @@ All seven candidate branches were audited against `main` (`aa5c74047`), `HEAD` (
 | Flag | Phase | Default | Options | Primary Reader(s) | TAYF Status |
 | --- | --- | --- | --- | --- | --- |
 | `--profile` | `launch` | `default` | `default`, `sitting`, `sitting-earned` | `src/game.gd`, `src/core/progress.gd`, `src/ui/screens.gd`, `src/presentation/audio.gd` | Launcher selector (`sitting` = all pilots, save untouched; `sitting-earned` = isolated fresh profile) |
-| `--final-world` | `launch` | `last` | `last`, `1` | `src/core/flow.gd` (`final_world()`) | `SITTING_SET` sets `1` for World 1 sitting; full-alpha sitting overrides with `--final-world=last` |
+| `--final-world` | `launch` | `last` | `last`, `1` | `src/core/flow.gd` (`final_world()`) | Consolidated full-alpha sitting uses `last` (`ruling es`); `1` retained for World 1 slice diagnostics |
 
 #### D. Experimental / Opt-In Gameplay & Audio Levers (OFF by default, 8 flags)
 
@@ -228,7 +228,7 @@ All 21 overdue (`2026-11-28`) and due-today (`2026-12-01`) ledger rows were veri
 
 ## 4. Four-Pillar Empirical Receipts (Wave 2 Batches `E-2`–`E-5`)
 
-All empirical gates below were executed on Mac Studio (`darwin` arm64, Godot `4.7.2.stable`, OpenJDK 27 + TLC `1.7.4`) against the integrated `reduce_architectural_entropy` line (`0d086d907..1f5f834b3`) with zero `TADR-012` regressions (`L11a = 0`, `L11b = 291`, `L12 = 468`, `0` prose comments added).
+All empirical gates below were executed on Mac Studio (`darwin` arm64, Godot `4.7.2.stable`, OpenJDK 27 + TLC `1.7.4`) against the integrated `reduce_architectural_entropy` line (`0d086d907..1f5f834b3`) with zero `TADR-012` regressions (`L11a = 0`, `L11b = 291` at Batch E-5, reconciled to `L11b = 317` after `origin/main` craft merge, `L12 = 468`, `0` prose comments added).
 
 ### 4.1 Batch `E-2` — Pillar 1 Kinetic Push-Forward & Pillar 2 Compounding Synergy Archetypes (`1ce8e51c5`)
 

@@ -398,10 +398,10 @@ window.SITTING = {
       id: "clarity",
       name: "Clarity",
       question:
-        "Accept: Four-Hand ScrapFrame HUD, LEGIBILITY section 13 word discipline, clear/tape telegraphs, resting FOV, and pause/menu flows stay readable at full speed.",
+        "Accept: Four-Hand ScrapFrame HUD, LEGIBILITY section 13 word discipline, striped tape telegraphs, resting FOV, and pause/menu flows stay readable at full speed.",
       try: [
         "Start a fresh run and check the run-start briefing (ruling cl): free cursor, 1-3 / click / pad selection, V reroll, instant mouse-look return.",
-        "Compare clear vs tape telegraphs (UF-03) and test resting FOV framing (A1: 65/72/80) in a busy pack.",
+        "Check striped tape telegraphs (ruling es, closing UF-03) and test resting FOV framing (A1: 65/72/80) in a busy pack.",
         "Test pause/pointer edges: Esc/P/Start over unlocked tier card, Esc on summary -> Camp, Esc/B at Moss's counter, and Hyprland workspace switch auto-pause.",
         "Check HEALTH/ARMOUR bars, 3-step THREAT blink, overhead danger diamond, target brackets (MAGNET, VENT CAP, COCKPIT, SCOOTER), and Reduce flashes toggle.",
         "Click every main-menu item (Play, Camp, Settings, Help, Achievements, Quit) and confirm zero dead buttons and zero word slop.",
@@ -433,7 +433,7 @@ window.SITTING = {
       ],
       vetos: [],
       watch: [
-        "UF-03 (clear vs tape telegraphs) and A1 resting FOV (65/72/80): which telegraph treatment and resting FOV read fastest at cruise speed?",
+        "A1 resting FOV (65/72/80): which resting FOV reads fastest at cruise speed alongside the adopted striped tape telegraphs (ruling es)?",
         "Pad active glyph (F chip vs D-pad cap) and Reduce flashes toggle: does every active and flash obey FlashGuard cleanly?",
         "Overhead pending-hit danger diamond (danger_mark.gd): helpful at speed or flickery?",
       ],
@@ -471,7 +471,7 @@ window.SITTING = {
           src: "DECISIONS.md section 5; older rulings",
         },
         {
-          text: "Four narrow 48-seed calibration tails remain tracked in OI-06 (w2:learner5 72.9%, w2:expert 83.3%, brindle 2 learner deaths <45 s, brindle:expertTop 95.8%) without lowering any ruling cu floor.",
+          text: "Four narrow 48-seed calibration tails remain tracked in OI-06 (ahana w46: w2:learner5 72.9%, w2:expert 83.3%, brindle 2 learner deaths <45 s, brindle:expertTop 95.8%; Batch E-5 Mac Studio 24-seed CRN: w2:learner5 66.7%, w2:expert 91.7%, w2:expertTop 100.0%, brindle 0/24 learner <45 s, brindle:expertTop 91.7%) without lowering any ruling cu floor.",
           src: "STATE.md Wave 51; OPEN-INQUIRIES.md OI-06",
         },
       ],
