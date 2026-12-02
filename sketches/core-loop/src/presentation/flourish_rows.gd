@@ -173,7 +173,7 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["SWARM WARDEN", "Guard rack: bowl through"]},
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "BZZ-CLACK", "anchor": "warden"},
 		]},
-	"kest_freed": {"priority": 2, "on": "rescue", "world_id": 2, "quests": ["dig", "kest"],
+	"kest_freed": {"priority": 2, "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
 			{"kind": "panels", "at": 0.3, "for": 5.3,
