@@ -480,7 +480,7 @@ func _fight() -> bool:
 
 func _screen_fighting() -> bool:
 	var busy = _game.ctx.get("screen_busy") if _game != null and _game.get("ctx") != null else null
-	return busy != null and busy.fighting()
+	return busy != null and busy.has_method("fighting") and busy.fighting()
 
 
 func _in_combat() -> bool:
