@@ -29,11 +29,10 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 
 ### World 1 now: ready to build
 
-*Built/stacked and archived in git history: `W1-01`–`W1-05`, `W1-07`–`W1-10`, `W1-12`–`W1-15`, `W1-17`, `W1-21`–`W1-29`, `W1-32`–`W1-43`, `W1-46`–`W1-48`, `W1-81`–`W1-93`, `W1-100`–`W1-102`, `W1-108`–`W1-111`, `W1-117`, `W1-148`, `W1-149`.*
+*Built/archived: `W1-01`–`W1-10`, `W1-12`–`W1-15`, `W1-17`, `W1-21`–`W1-29`, `W1-32`–`W1-43`, `W1-46`–`W1-48`, `W1-81`–`W1-93`, `W1-100`–`W1-102`, `W1-108`–`W1-112`, `W1-117`, `W1-148`–`W1-155`, `W1-158`–`W1-160` (see [Archived World-1 sitting & completed cards](#archived-world-1-sitting--completed-cards)).*
 
 | ID | What the player gets | Files | Size | Proof | Source |
 | --- | --- | --- | --- | --- | --- |
-| W1-06 | Ability row explains itself: greyed slot shows why (cooldown sweep or empty charge), stack count reads as count, arc gauge named once | `src/ui/hud.gd` ability bar UI | S | HUD test; LEGIBILITY §13 | PF-21 |
 | W1-11 | Pickup stat lines stay off the fight (HUD edge, not over enemies or gate feet) | pickup line UI | S | film stills 025, 044 | PF-14 |
 | W1-16 | Ultimate prompt has its own clear moment (lobber half already landed in PR 845) | `src/ui/hud.gd`, `first_steps.gd` | S | focused test | PF-19 |
 | W1-18 | Power read: lab run where a bot uses part abilities & buys toward a maker pair to measure 16 parts vs 3 | `tools/sysaudit/` (lab only) | S | lab report | SA-B |
@@ -49,7 +48,6 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 | W1-105 | Brindle cued slag ring preview band at sound cue (**held for Andrew's ruling** — `OPEN-INQUIRIES.md`) | `src/boss/boss.gd` (`_step_reprise`) | S | waits on Andrew; preview == committed test | PF-16 hit 4 |
 | W1-106 | Brindle hook turn visible hull brace at ratchet cue (**held for Andrew's ruling** — `OPEN-INQUIRIES.md`) | `src/boss/boss.gd`, `src/boss/requisition.gd` | S | waits on Andrew; brace clip test | PF-16 hit 5 |
 | W1-107 | Brindle eject commits ground mark through shared warning code | `src/boss/boss.gd` (`_begin_eject`) | S | eject mark test | sound twins review |
-| W1-112 | Timed pickup expiry shows/sounds a clear fail cue instead of ending silently | `src/world/activities.gd` (`objective_limit`) | S | expiry cue test | w43 sitting run |
 | W1-113 | Detour row result tick matches named site by id | `src/core/objectives.gd`, `src/ui/objective_view.gd` | S | mismatched-cache test | PF-54 review |
 | W1-114 | WASD workshop menu move plays menu sound like pad move | `src/ui/workshop.gd`, `src/presentation/audio.gd` | S | `camp_menu_generic_sounds_test` covers WASD | PR 1086 review |
 | W1-115 | Jolt mat first pulse leads ball by full warn time; mat conforms to slopes | `src/combat/jolt_layer.gd` | S | lay-ahead slope & first-pulse test | PR 1088 review |
@@ -60,17 +58,8 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 | W1-121 | Ruling `ea` call for Andrew: launch backfill for rewards settled in profile without unlock | `src/core/progress.gd` (`backfill_rewards`) | S | waits on Andrew; backfill test | rewards R-1 |
 | W1-146 | Worthwhile payout/cache on flume `gap_table` top, readable from rim road | `src/world/park/park_flume.json` | S | `park_gap_table_climb_test`; `park_scrap_lines_test` | PR 1119 |
 | W1-147 | Re-read Linux `BASE_SCHEDULE` in `run_tier_test` after `gap_table` | `sketches/core-loop/tests/run_tier_test.gd` | XS | `run_tier_test` on Linux | PR 1119 |
-| W1-150 | Reward arch crossing checks horizontal miss under crossbar so jumping balls collect (draft PR 1165 PASS+NOTES) | `src/build/reward_gates.gd` | S | `reward_gate_crossing_test` | w44 audit |
-| W1-151 | Mend ward refuses full-health hull without charging a core (draft PR 1166 PASS+NOTES) | `src/world/stake_devices.gd` (`can_take`) | S | `stake_mend_refusal_test` | w44 audit |
-| W1-152 | `bot_fairness_test` names unmeasured stop tax cleanly instead of `float(null)` error (draft PR 1167 PASS+NOTES) | `tools/bot_fairness.gd`, `tests/bot_fairness_test.gd` | S | `bot_fairness_baseline_test` | w44 audit |
-| W1-153 | Edge marker for announced event stays visible while event waits for clear ground (draft PR 1168 PASS+NOTES) | `src/ui/edge_markers.gd` | S | `ui_edge_marker_incoming_test` | w44 audit |
-| W1-154 | First-run slam lesson hides while grapple line stands (draft PR 1169 PASS+NOTES) | `src/ui/first_steps.gd`, `src/movement/player_ball.gd` | S | `first_steps_hook_test` | w44 audit |
-| W1-155 | Device prompts draw actual bound Interact glyph instead of hardcoded E (draft PR 1170 PASS+NOTES) | `src/world/device.gd`, `interactables.gd`, `activities.gd` | S | `interact_prompt_binding_test` | w44 audit |
 | W1-156 | Launch guide rings match slow-entry ramp path (parked draft PR 1171, 0.17–0.25 m off inside 3.2 m ring) | `src/world/launch.gd` (`path_point`) | M | waits on Andrew (3rd round) | w44 audit |
 | W1-157 | Follow-ups to W1-150: fabricator crossing & `bot_flume_gate0_test` share gate rule | `src/build/fabricators.gd`, `src/build/reward_gates.gd` | S | fabricator crossing test | PR 1165 review |
-| W1-158 | Follow-ups to W1-151: ward gauge/label/refusal/nearly-full-hull price | `src/world/stake_devices.gd`, `src/world/interact.gd` | S-M | device-level test | PR 1166 review |
-| W1-159 | Follow-ups to W1-153: unused `left` field, HUD warning line during hold, ring-offer mark | `src/ui/edge_markers.gd`, `src/ui/hud.gd` | S | `ui_edge_marker_incoming_test` | PR 1168 review |
-| W1-160 | Follow-ups to W1-155: camp stations & remaining world props read bound Interact glyph | `src/world/camp_*.gd`, `ambush_altar.gd`, `bet_crate.gd` | S-M | rebound-key & pad camp test | PR 1170 review |
 | W1-161 | Follow-ups to W1-154: harpoon smash vs slam lesson retirement, mounted Ctrl, held Ctrl | `src/movement/player_ball.gd`, `src/ui/first_steps.gd` | S | `first_steps_hook_test` | PR 1169 review |
 | W1-162 | Flood clearance-margin hold (`PF-3` in `flood-findings.md`): parked ball 6 m outside footprint cannot stall flood | `src/world/events/natural.gd` (`_park_clear`) | M | flood margin fixture test | w44 audit / PF-3 |
 | W1-163 | Re-sync hazard TLA+ model coverage line against `natural.gd` commits | `.agents/skills/scrapkeep-verify-formal/references/hazard-coverage.md` | S | fresh TLC receipt | w44 audit |
@@ -78,13 +67,11 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 
 ### World 1 now: from the gameplay critique (12 November 2026)
 
-*Built/stacked: `W1-61`, `W1-62`, `W1-64`, `W1-65`, `W1-66`, `W1-67`, `W1-70`, `W1-72`, `W1-78`, `W1-82`.*
+*Built/archived: `W1-60` (superseded by `ruling es`), `W1-61`, `W1-62`, `W1-64`–`W1-68`, `W1-70`, `W1-72`, `W1-78`, `W1-82`.*
 
 | ID | What the player gets | Files | Size | Proof | Source |
 | --- | --- | --- | --- | --- | --- |
-| W1-60 | World 1 sitting build ends run won on Brindle defeat with summary, stamps & HARD rung 1 | `src/core/flow.gd` | S | sitting flow test | critique (Andrew 12 Nov) |
 | W1-63 | Dam yard crew lock opens onto a single part moment inside 2 minutes (pairs with W1-77) | `src/world/reward_gates.gd`, `stage_locks.gd` | S | reward gate test | critique |
-| W1-68 | First deflected strike teaches plating read (slate pulse + speed streak), retires once beaten | `src/ui/first_steps.gd`, `src/combat/combat.gd` | S | plating lesson test | critique |
 | W1-69 | Dim second objective row + edge marker names rescue cage / nearest unvisited site off-Warden | `src/core/objectives.gd`, `src/ui/objective_view.gd` | S | objective detour test | critique |
 | W1-71 | Seeded multi-variant call-in lines (2–3 variants per World 1 row) | `src/core/lore_rows.gd` | S | lore rows test | critique |
 | W1-73 | Moss's last call docks at Slag Bowl mouth (completes nearest maker set + cog-fed boss consumable) | `src/core/flow.gd`, `src/build/shop.gd` | M | shop & flow test | critique |
@@ -235,7 +222,6 @@ Fifteen player-facing promise cards tracked in [docs/promises/README.md](docs/pr
 | W1-142 | Works are alive: pay scrap to trigger contraptions; they turn on a stopped ball | [card](docs/promises/W1-142.md); contraptions, devices | L | done-read `works-turn` | A70 |
 | W1-143 | Zero unfinished stand-ins on any pilot or screen | [card](docs/promises/W1-143.md); prim census, Rivet shell | M | done-read `stand-ins-everywhere` | A70, C2 |
 | W1-144 | Zero handover hitches; clean shutdown | [card](docs/promises/W1-144.md); handover & teardown | M | done-read `handover-frames` | B1 |
-| W1-145 | Every promise holds for every pilot on Andrew's installed Linux build | [card](docs/promises/W1-145.md); gate plan, Sitting Kit | M | `sketch:world1-bands --sitting` READY | C4 |
 
 ### Wave 46 World 1 Demo Catalysts & Sitting Cut (21 November 2026)
 
@@ -274,3 +260,12 @@ All foundation, handoff, Jev Lab, direction-foundation, asset-tooling, comps-stu
 | Jev Lab, Direction & Tooling | Done | <a id="jl-00"></a><a id="jl-01"></a><a id="jl-02"></a><a id="jl-03"></a><a id="jl-04"></a><a id="jl-05"></a><a id="jl-05b"></a><a id="jl-05c"></a><a id="jl-06"></a><a id="jl-07"></a><a id="jl-08"></a><a id="jl-09"></a><a id="jl-10"></a><a id="jl-11"></a><a id="jl-12"></a><a id="jl-13"></a><a id="jl-14"></a><a id="jl-15"></a><a id="jl-16"></a><a id="jl-17"></a><a id="jl-18"></a><a id="jl-18b"></a><a id="jl-18c"></a><a id="jl-19"></a><a id="jl-20"></a><a id="jl-21"></a><a id="jl-21b"></a><a id="jl-22"></a><a id="jl-23"></a><a id="jl-24"></a><a id="jl-25"></a><a id="jl-26"></a><a id="jl-27"></a><a id="jl-28"></a><a id="jl-29"></a><a id="jl-30"></a><a id="jl-31"></a>`JL-00`–`JL-31` (Jev Lab program); <a id="df-01"></a><a id="df-02"></a><a id="df-03"></a><a id="df-04"></a><a id="df-05"></a>`DF-01`–`DF-05` (`TADR-006`–`TADR-010` & Bible harmonization); <a id="at-01"></a><a id="at-02"></a>`AT-01`–`AT-02` (asset budgets & Blender fur/accessory kit). |
 | Comps & Systems Audit | Done | <a id="L6361"></a><a id="cs-01"></a>`CS-01` (RoR2 & Isaac), <a id="cs-02"></a>`CS-02` (Gunfire Reborn), `CS-03` (Roboquest), <a id="cs-04"></a>`CS-04` (3D speed platformers, `design-v3/research/comps/speed3d/README.md`); <a id="sa-a"></a>`SA-A` (systems map), `SA-B` (economy), <a id="sa-c"></a>`SA-C` (depth/feel), <a id="sa-d"></a>`SA-D` (feature fit), <a id="sa-e"></a>`SA-E` (first 15 min), <a id="sa-f"></a>`SA-F` (break-it audit). |
 | Heavy-Lane Questions | Reconciled in `TRACKING.md` | Engineering: <a id="q-e01"></a>`Q-E01`, <a id="q-e03"></a>`Q-E03`, <a id="q-e04"></a>`Q-E04`, <a id="q-e05"></a>`Q-E05`, <a id="q-e06"></a>`Q-E06`, <a id="q-e07"></a>`Q-E07`, <a id="q-e08"></a>`Q-E08`, <a id="q-e09"></a>`Q-E09`, <a id="q-e10"></a>`Q-E10`, <a id="q-e11"></a>`Q-E11`, <a id="q-e12"></a>`Q-E12`, <a id="q-e13"></a>`Q-E13`, <a id="q-e14"></a>`Q-E14`. Product: <a id="q-p01"></a>`Q-P01`, <a id="q-p02"></a>`Q-P02`, <a id="q-p03"></a>`Q-P03`, <a id="q-p04"></a>`Q-P04`, <a id="q-p05"></a>`Q-P05`, <a id="q-p06"></a>`Q-P06`, <a id="q-p07"></a>`Q-P07`, <a id="q-p08"></a>`Q-P08`, <a id="q-p09"></a>`Q-P09`, <a id="q-p10"></a>`Q-P10`, <a id="q-p11"></a>`Q-P11`, <a id="q-p12"></a>`Q-P12`, <a id="q-p13"></a>`Q-P13`, <a id="q-p14"></a>`Q-P14`, <a id="q-p15"></a>`Q-P15`, <a id="q-p16"></a>`Q-P16`, <a id="q-p17"></a>`Q-P17`, <a id="q-p18"></a>`Q-P18`, <a id="q-p19"></a>`Q-P19`, <a id="q-p20"></a>`Q-P20`, <a id="q-p21"></a>`Q-P21`, <a id="q-p22"></a>`Q-P22`, <a id="q-p23"></a>`Q-P23`, <a id="q-p24"></a>`Q-P24`, <a id="q-p25"></a>`Q-P25`, <a id="q-p26"></a>`Q-P26`, <a id="q-p27"></a>`Q-P27`, <a id="q-p28"></a>`Q-P28`, <a id="q-p29"></a>`Q-P29`, <a id="q-p30"></a>`Q-P30`, <a id="q-p31"></a>`Q-P31`, <a id="q-p32"></a>`Q-P32`, <a id="q-p33"></a>`Q-P33`, <a id="q-p34"></a>`Q-P34`, <a id="q-p35"></a>`Q-P35`, <a id="q-p36"></a>`Q-P36`, <a id="q-p37"></a>`Q-P37`, <a id="q-p38"></a>`Q-P38`, <a id="q-p39"></a>`Q-P39`, <a id="q-p40"></a>`Q-P40`, <a id="q-p41"></a>`Q-P41`, <a id="q-p42"></a>`Q-P42`, <a id="q-p43"></a>`Q-P43`, <a id="q-p44"></a>`Q-P44`, <a id="q-p45"></a>`Q-P45`, <a id="q-p46"></a>`Q-P46`, <a id="q-p47"></a>`Q-P47`, <a id="q-p48"></a>`Q-P48`. |
+
+### Archived World-1 sitting & completed cards
+
+*Non-dispatch archive preserving anchors for World-1-only sitting cards superseded by `ruling es` (`cand/full-alpha-rc`) and completed UI/input cards.*
+
+| Archived Family | Disposition | Preserved Anchors & Verification Summary |
+| --- | --- | --- |
+| Superseded World-1-only sitting gates | Superseded by `ruling es` | <a id="w1-60"></a>`W1-60` (World 1 Brindle end default moved behind explicit `--final-world=1`; `--profile=sitting*` now defaults to Full-Alpha Worlds 1–3 via `SITTING_SET`), <a id="w1-145"></a>`W1-145` ([card](docs/promises/W1-145.md); World-1-only `world1-bands --sitting` replaced by Full-Alpha `scripts/alpha-bands.mjs` Stages 1–6 RVTM). |
+| Completed cold-player input & transition cards | Built & verified | <a id="w1-06"></a>`W1-06`, <a id="w1-68"></a>`W1-68`, <a id="w1-112"></a>`W1-112`, <a id="w1-150"></a>`W1-150`–<a id="w1-155"></a>`W1-155`, <a id="w1-158"></a>`W1-158`–<a id="w1-160"></a>`W1-160` (`tom_input_rebind_pad_test.gd`, `tom_transitions_test.gd`, `sketch-lint` `L16`, `check:docs` Sitting Kit guard). |

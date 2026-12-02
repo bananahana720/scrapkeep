@@ -90,12 +90,14 @@ func _initialize() -> void:
 	sit.apply_args(PackedStringArray(["--profile=sitting", "--called-shot=off"]))
 	var sit_on: bool = sit.sitting() and sit.option("heat") == "on" and sit.option("overtime") == "on" \
 		and sit.option("marked_hull") == "on" and sit.option("carry_core") == "on" and sit.option("called_shot") == "off" and sit.option("moss_scale") == "on" \
-		and sit.final_world() == 1
+		and sit.final_world() == 0
+	var sit_w1 := Tuning.new()
+	sit_w1.apply_args(PackedStringArray(["--profile=sitting", "--final-world=1"]))
 	var plain := Tuning.new()
 	plain.apply_args(PackedStringArray(["--heat=watch"]))
-	_check("sitting set", sit_on and plain.option("overtime") == "off" and plain.option("heat") == "watch" \
+	_check("sitting set", sit_on and sit_w1.final_world() == 1 and plain.option("overtime") == "off" and plain.option("heat") == "watch" \
 		and plain.option("moss_scale") == "off" and plain.final_world() == 0,
-		"--profile=sitting turns on %s unless the line names the flag; without it the loops stay off" % [Tuning.SITTING_SET])
+		"--profile=sitting turns on %s (full-alpha final_world 0 unless --final-world=1); without it the loops stay off" % [Tuning.SITTING_SET])
 	var earned := Tuning.new()
 	earned.apply_args(PackedStringArray(["--profile=sitting-earned"]))
 	_check("earned sitting set (W1-78)", earned.sitting_earned() and not earned.sitting() and earned.option("heat") == "on" \

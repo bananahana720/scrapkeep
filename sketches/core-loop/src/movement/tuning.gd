@@ -180,7 +180,7 @@ const FLAGS := {
 
 
 const SITTING_SET := {"heat": "on", "overtime": "on", "called-shot": "on", "marked-hull": "on", "moss-scale": "on",
-	"carry-core": "on", "final-world": "1"}
+	"carry-core": "on"}
 
 
 func apply_args(args: PackedStringArray, when := "") -> Dictionary:

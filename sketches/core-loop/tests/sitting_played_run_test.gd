@@ -160,7 +160,7 @@ func _start(save: String, extra: Array) -> Dictionary:
 	var args: Array = ["-c", "out=$1; shift; \"$@\" > \"$out\" 2>&1; echo $? > \"$out.code\"", "sh", out, "env"]
 	args += ChildRuns.home_env(base) + [OS.get_executable_path(),
 		"--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"), "--",
-		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % SEED, "--profile=sitting-earned"]
+		"--self-play", "--self-play-until=win", "--self-play-hold=1", "--self-play-save=" + save, "--self-play-seed=%d" % SEED, "--profile=sitting-earned", "--final-world=1"]
 	args.append_array(extra)
 	var pid := OS.create_process("sh", args)
 	return {"base": base, "out": out, "save": save, "pid": pid}

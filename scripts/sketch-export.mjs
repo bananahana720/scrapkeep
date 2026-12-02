@@ -393,7 +393,7 @@ export function howToRun({ sha7 }) {
       "3. Run ./core-loop.x86_64 from any directory.",
       "4. Saves live in ~/.local/share/godot/app_userdata/core-loop/. For a fresh first launch, rename that folder first and rename it back afterwards to keep your progress.",
       "5. On the title, press H for how to play and the controls.",
-      "6. World 1 sitting (stages 1-2): ./core-loop.x86_64 -- --profile=sitting (all pilots, save untouched) or --profile=sitting-earned (fresh profile). Add --final-world=last for full-alpha (all 6 stages).",
+      "6. Full-alpha sitting (all 6 stages): ./core-loop.x86_64 -- --profile=sitting (all pilots, save untouched) or --profile=sitting-earned (fresh profile). Pass --final-world=1 to stop after World 1, or --final-world=last to keep all 6 stages.",
     ].join("\n") + "\n"
   );
 }

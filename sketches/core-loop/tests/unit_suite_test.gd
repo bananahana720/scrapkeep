@@ -10,15 +10,18 @@ const REQUIRED_CASES: Array[String] = ["weight_table_case.gd"]
 
 
 func _check_full_alpha_sitting(t: T) -> void:
-	var full := Tuning.new()
-	full.apply_args(PackedStringArray(["--profile=sitting-earned", "--final-world=last"]))
-	t.check("full-alpha sitting earned sets sitting_earned", full.sitting_earned())
-	t.eq("full-alpha sitting earned heat", full.option("heat"), "on")
-	t.eq("full-alpha sitting earned overtime", full.option("overtime"), "on")
-	t.eq("full-alpha sitting earned final_world", full.final_world(), 0)
+	var implicit_full := Tuning.new()
+	implicit_full.apply_args(PackedStringArray(["--profile=sitting-earned"]))
+	t.check("full-alpha sitting earned sets sitting_earned", implicit_full.sitting_earned())
+	t.eq("full-alpha sitting earned heat", implicit_full.option("heat"), "on")
+	t.eq("full-alpha sitting earned overtime", implicit_full.option("overtime"), "on")
+	t.eq("ruling es sitting earned defaults final_world to 0 (all worlds)", implicit_full.final_world(), 0)
+	var explicit_full := Tuning.new()
+	explicit_full.apply_args(PackedStringArray(["--profile=sitting-earned", "--final-world=last"]))
+	t.eq("explicit --final-world=last keeps final_world 0", explicit_full.final_world(), 0)
 	var world1 := Tuning.new()
-	world1.apply_args(PackedStringArray(["--profile=sitting-earned"]))
-	t.eq("world 1 sitting earned final_world", world1.final_world(), 1)
+	world1.apply_args(PackedStringArray(["--profile=sitting-earned", "--final-world=1"]))
+	t.eq("world 1 sitting override sets final_world 1", world1.final_world(), 1)
 
 
 func _check_bot_fairness_config(t: T) -> void:

@@ -1,66 +1,23 @@
 # Release Certification Dossier
 
-Baseline audited: commit `0d086d907` (44 commits ahead of local `main` at `aa5c74047`; `origin/main` at `0d422144b`, 111 commits ahead of `aa5c74047`).
+Baseline audited: `cand/full-alpha-rc` (`78758d00d` base; first-parent integrations `5a0803981`, `b68c54495`, `3fad857c8`, `303ed5afc`, `de6be83c0`, `ac24cd387`, `fb06e6786`).
 
 ---
 
-## 1. Speculative Merge-Queue Audit
+## 1. Integrated Candidate Audit (`git log --first-parent`)
 
-All seven candidate branches were audited against `main` (`aa5c74047`), `HEAD` (`0d086d907`), and `origin/main` (`0d422144b`) via `git rev-list --left-right --count` and `git merge-tree --write-tree HEAD <b>`.
+All Wave 50–52 feature, visual, hero-asset, dev-console, and workflow tracks are integrated on the active line. No pending merge queue or manual conflict resolution remains before sitting packaging.
 
-### Branch Inventory & Conflict Matrix
+### Integrated Track History
 
-| Branch | Tip SHA | `main...<b>` (left/right) | `HEAD...<b>` (left/right) | Merge Base w/ `HEAD` | In `origin/main`? | Changed Files | Total Conflicts vs `HEAD` | `sketches/core-loop/src/` Conflicts | Disposition |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `w52/dev-console` | `cc67799d7` | `0 / 10` | `44 / 10` | `aa5c74047` | **YES** (0 unique) | 42 | 2 | 1 (`src/game.gd`) | **Integrate 1st** (tiny 2-file conflict; already landed on `origin/main`) |
-| `w52/docs-skills-sweep` | `bf69eadb9` | `0 / 3` | `44 / 3` | `aa5c74047` | **YES** (0 unique) | 130 | 40 | 0 | **Supersede / cherry-pick selectively** (already on `origin/main`; conflicts with Batch DC-1/DC-2/DC-3 doc condensation on `HEAD`) |
-| `w52/correct-mistake-classes` | `87db92c98` | `0 / 13` | `44 / 13` | `aa5c74047` | **YES** (0 unique) | 211 | 51 | 1 (`src/ui/field_notes.gd`) | **Cherry-pick code/lint fixes only** (already on `origin/main`; 45+ doc conflicts superseded by DC-1..DC-4) |
-| `visual-craft/breathtaking-showcase-integrated` | `2c58f1962` | `167 / 16` | `211 / 16` | `b087f4fc6` | NO (16 unique) | 66 | 13 | **0** | **Integrate 2nd (rebase onto `HEAD`, dropping w47 doc/skill commits)** |
-| `visual-upgrade/world1-visuals-integrated` | `60f1c1474` | `167 / 25` | `211 / 25` | `b087f4fc6` | NO (25 unique) | 53 | 19 | 6 | **Integrate 3rd (rebase onto `HEAD`, resolve 6 presentation/build files)** |
-| `asset-craft/hero-assets-integrated` | `1199e637c` | `167 / 31` | `211 / 31` | `b087f4fc6` | NO (31 unique) | 62 | 23 | 10 | **Integrate 4th (rebase onto `HEAD`, resolve 10 gameplay/rig files)** |
-| `aifirstify_repo_gemini_workflows` | `58b59e223` | `1285 / 8` | `1329 / 8` | `a76ccfd35` | NO (8 unique) | 55 | 31 | 0 | **Retire / archive** (superseded on `main`/`HEAD`; add/add + deleted `scrapkeep-lab`) |
-
-### Exact Conflicts per Branch (`git merge-tree --write-tree HEAD <b>`)
-
-1. **`w52/dev-console` (`cc67799d7`) — 2 conflicts (`1` in `src/`):**
-   - `package.json` (content)
-   - `sketches/core-loop/src/game.gd` (content)
-   - *Clean auto-merges:* `scripts/check-skills.mjs`, `sketches/core-loop/README.md`, `sketches/core-loop/src/ui/workshop.gd`.
-
-2. **`w52/correct-mistake-classes` (`87db92c98`) — 51 conflicts (`1` in `src/`):**
-   - **Code/scripts/tests (6):** `sketches/core-loop/src/ui/field_notes.gd`, `scripts/card-runner.test.mjs`, `scripts/check-docs.mjs`, `scripts/gate/model-receipts.mjs`, `scripts/sketch-lint.mjs`, `tests/check-docs.test.js`, `project-guide/handoff/sitting-kit/areas.js` (7 files counting `areas.js`).
-   - **Docs & formal coverage (44):** `.agents/skills/scrapkeep-verify-formal/references/{coverage,destructibles-coverage,earnedsave-coverage,rewards-coverage,yardlock-coverage}.md`, `AGENTS.md`, `BACKLOG.md`, `CONTRIBUTING.md`, `ORCHESTRATOR.md`, `TRACKING.md`, `adr/README.md`, `docs/design/loops.md`, `docs/promises/README.md`, `project-guide/handoff/{COMMS,DECISIONS,DEVICES,GATE,README,ROADMAP,START-HERE,STATE,THREADS}.md`, `project-guide/handoff/shared/INDEX.md`, `project-guide/handoff/shared/alpha-status/sitting-watch-list.md`, `sketches/core-loop/{CONTRACTS,DESIGN-NOTES,DESIGN-V2,README}.md`, `sketches/core-loop/design-v3/{ALPHA-PLAN,AUDIO-V3,BIBLE-AMENDMENT-park,DESIGN-V3,FEEL-READABILITY,HEFT-DESTRUCTIBLES,LOOP-REDESIGN,README,ROADMAP,STRATEGY-SPINE}.md`, `sketches/core-loop/design-v3/park/AREA-BLUEPRINT.md`, `sketches/core-loop/design-v3/park/stages/{4-park_sinkhole,5-park_islands}.md`, `sketches/core-loop/design-v3/park/traversal/{park_islands,park_sinkhole}.md`, `sketches/core-loop/design-v3/research/build-systems/BUILD-SYSTEMS.md`.
-
-3. **`w52/docs-skills-sweep` (`bf69eadb9`) — 40 conflicts (`0` in `src/`):**
-   - Pure doc/skill conflict subset of `w52/correct-mistake-classes`: `.agents/skills/scrapkeep-verify-formal/references/{earnedsave-coverage,yardlock-coverage}.md`, `AGENTS.md`, `BACKLOG.md`, `CONTRIBUTING.md`, `ORCHESTRATOR.md`, `TRACKING.md`, `adr/README.md`, `docs/promises/README.md`, `project-guide/handoff/{COMMS,DECISIONS,DEVICES,GATE,README,ROADMAP,START-HERE,STATE,THREADS}.md`, `project-guide/handoff/shared/INDEX.md`, `project-guide/handoff/shared/alpha-status/sitting-watch-list.md`, `sketches/core-loop/{CONTRACTS,DESIGN-NOTES,DESIGN-V2,README}.md`, `sketches/core-loop/design-v3/{ALPHA-PLAN,AUDIO-V3,BIBLE-AMENDMENT-park,DESIGN-V3,FEEL-READABILITY,HEFT-DESTRUCTIBLES,LOOP-REDESIGN,README,ROADMAP,STRATEGY-SPINE}.md`, `sketches/core-loop/design-v3/park/AREA-BLUEPRINT.md`, `sketches/core-loop/design-v3/park/stages/{4-park_sinkhole,5-park_islands}.md`, `sketches/core-loop/design-v3/park/traversal/{park_islands,park_sinkhole}.md`, `sketches/core-loop/design-v3/research/build-systems/BUILD-SYSTEMS.md`.
-
-4. **`visual-craft/breathtaking-showcase-integrated` (`2c58f1962`) — 13 conflicts (`0` in `src/`):**
-   - All 13 conflicts are carried-over Wave 47 doc/skill commits (`e91e8837b`..`90a115007`, already on `HEAD`): `.agents/skills/{README,plan-session/SKILL,scrapkeep-verify-build/SKILL,scrapkeep-verify-formal/SKILL,scrapkeep-verify-formal/references/rewards-coverage,scrapkeep-verify-game/SKILL,scrapkeep-verify-web/SKILL}.md`, `AGENTS.md`, `CLAUDE.md`, `project-guide/handoff/{DECISIONS,DEVICES,START-HERE}.md`, `scripts/gate/model-receipts.mjs`.
-   - Its actual visual payload (`sketches/core-loop/src/presentation/craft/*`) is 100% additive and conflict-free against `HEAD`.
-
-5. **`visual-upgrade/world1-visuals-integrated` (`60f1c1474`) — 19 conflicts (`6` in `src/`):**
-   - Same 13 Wave 47 doc/skill conflicts as above, plus **6 `src/` conflicts**: `sketches/core-loop/src/build/scrap_field.gd`, `sketches/core-loop/src/build/tier_mark.gd`, `sketches/core-loop/src/presentation/bake_look.gd`, `sketches/core-loop/src/presentation/ball_looks.gd`, `sketches/core-loop/src/presentation/vfx.gd`, `sketches/core-loop/src/presentation/world_look.gd`.
-
-6. **`asset-craft/hero-assets-integrated` (`1199e637c`) — 23 conflicts (`10` in `src/`):**
-   - Same 13 Wave 47 doc/skill conflicts as above, plus **10 `src/` conflicts**: `sketches/core-loop/src/boss/arena.gd`, `sketches/core-loop/src/build/accretion.gd`, `sketches/core-loop/src/combat/bolts.gd`, `sketches/core-loop/src/combat/weapon_driver.gd`, `sketches/core-loop/src/presentation/line_view.gd`, `sketches/core-loop/src/presentation/pilot_glance.gd`, `sketches/core-loop/src/presentation/pilot_reactions.gd`, `sketches/core-loop/src/world/activities.gd`, `sketches/core-loop/src/world/contraptions.gd`, `sketches/core-loop/src/world/stake_devices.gd`.
-   - Note: `visual-craft`, `visual-upgrade`, and `asset-craft` touch **mutually disjoint `sketches/core-loop/src/` files** — zero pairwise code overlap between the three visual/asset branches.
-
-7. **`aifirstify_repo_gemini_workflows` (`58b59e223`) — 31 conflicts (`0` in `src/`):**
-   - 14 `add/add` conflicts (already landed on `main`/`HEAD`: `.agents/hooks/safety-gate.mjs`, `.agents/rules/godot-core-loop.md`, `.agents/skills/scrapkeep-gemini-workflows/{SKILL.md,references/lessons.md,references/workflow-patterns.md,scripts/card_batch.py,scripts/pr_gate_review.py}`, `.agents/skills/scrapkeep-visual-review/{SKILL.md,references/refsheets-gemini.md}`, `GEMINI.md`, `artifacts/ai-first-audit-2026-11-25/AI-FIRST-AUDIT-2026-11-25.md`, `scripts/check-agents.mjs`, `tests/antigravity-hooks.test.js`, `tests/check-agents.test.js`), 1 `modify/delete` conflict (`.agents/skills/scrapkeep-lab/SKILL.md` intentionally retired on `HEAD`), and 16 content conflicts across `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `docs/project/AI-WORKFLOW.md`, `package.json`, `project-guide/handoff/START-HERE.md`, `.agents/skills/{README,plan-session/SKILL,scrapkeep-task/SKILL,scrapkeep-verify/SKILL}.md`, `scripts/{check-docs,check-scope,check-skills,sketch-fast}.mjs`, `tests/check-skills.test.js`, `tests/fixtures/check-scope/cases.json`.
-
-### Recommended Serial Integration Order
-
-1. **Reconcile `origin/main` Wave 52 code seams first (`w52/dev-console`, then code-only cherry-picks from `w52/correct-mistake-classes`):**
-   - `w52/dev-console` (`cc67799d7`) has only 2 tiny conflicts (`package.json`, `src/game.gd`) and adds dev-console levers/overlays already accepted on `origin/main`.
-   - From `w52/correct-mistake-classes` (`87db92c98`), cherry-pick only the non-doc behavioral/lint fixes (`src/ui/field_notes.gd`, `scripts/sketch-lint.mjs`, `scripts/check-docs.mjs`, `tests/check-docs.test.js`); drop its 44 stale doc hunks and skip `w52/docs-skills-sweep` (`bf69eadb9`), which are superseded by Batch DC-1..DC-4 on `HEAD`.
-2. **Integrate `visual-craft/breathtaking-showcase-integrated` (`2c58f1962`) via rebase onto `HEAD` (omitting `b087f4fc6..e91e8837b` w47 commits):**
-   - Zero `src/` conflicts; purely additive under `src/presentation/craft/`. Run `npm run sketch:lint` (verify `L11a/L11b/L12` compliance) + `npm run sketch:fast`.
-3. **Integrate `visual-upgrade/world1-visuals-integrated` (`60f1c1474`) via rebase onto step 2 (omitting w47 commits):**
-   - Resolve the 6 `src/` conflicts (`scrap_field.gd`, `tier_mark.gd`, `bake_look.gd`, `ball_looks.gd`, `vfx.gd`, `world_look.gd`) preserving Batch UP-1..UP-3 / CL-1 encapsulations (`D2` / `L11b` / `L12`), then verify `vx_wire_test`, `colour_cvd_test`, and `npm run sketch:lint`.
-4. **Integrate `asset-craft/hero-assets-integrated` (`1199e637c`) via rebase onto step 3 (omitting w47 commits):**
-   - Resolve the 10 `src/` conflicts (`arena.gd`, `accretion.gd`, `bolts.gd`, `weapon_driver.gd`, `line_view.gd`, `pilot_glance.gd`, `pilot_reactions.gd`, `activities.gd`, `contraptions.gd`, `stake_devices.gd`) against the CL-1 kit/host APIs and verify `first_win_secrets_test` + `npm run sketch:lint` + `npm run sketch:fast`.
-5. **Archive `aifirstify_repo_gemini_workflows` (`58b59e223`) without merging:**
-   - All valuable Antigravity skills, hooks, and agent checks are already live on `HEAD` (and hardened further in NG-1/NG-3a); merging it would reintroduce retired `scrapkeep-lab` and regress newer TLA+ models.
+| Legacy Track | Integrated On First-Parent Commit | Disposition | Current Verification Status |
+| --- | --- | --- | --- |
+| `w52/dev-console` & `w52/correct-mistake-classes` | `3fad857c8`, `303ed5afc` | **Integrated** (dev console, `field_notes.gd`, lint/doc checks, 90 Hz test clock, `UF-01` caption floor) | Green in gate receipts & `check:docs` |
+| `visual-craft/breathtaking-showcase-integrated` & `visual-upgrade/world1-visuals-integrated` | `5a0803981` | **Integrated** (`src/presentation/craft/*`, World 1 material/VFX/look upgrades preserving `L11b`/`L12`) | Green in `colour_cvd_test`, `vx_wire_test`, `sketch:lint` |
+| `asset-craft/hero-assets-integrated` | `b68c54495` | **Integrated** (cutaway ball/weapons, harpoon cable, pilot IK, World 1 props) | Green in `hero_six_pilot_budget_test`, `first_win_secrets_test` |
+| `aifirstify_repo_gemini_workflows` (`swarm/p1-aifirstify`) | `2ba37fd52`, `aabb95a5d` | **Integrated / Superseded** (`scrapkeep-gemini-workflows`, `scrapkeep-visual-review`, Antigravity hooks/guards; retired `scrapkeep-lab` dropped) | Green in `check:skills`, `check:agents` |
+| `w52/docs-skills-sweep` | — | **Retired / Superseded** (doc/skill updates consolidated directly across `303ed5afc`, `de6be83c0`, `ac24cd387`, `78758d00d`) | Covered by live `check:docs` & `check:skills` |
+| `ruling es` Full-Alpha Sitting Consolidation & TLA+ Sync | `de6be83c0`, `ac24cd387`, `78758d00d` | **Active Baseline** (Worlds 1–3 unparked; `--telegraph=tape` default; 11/11 TLA+ specs synced at zero drift) | `ledger-audit` `drifted: 0`, `alpha-bands` READY |
 
 ---
 
@@ -168,7 +125,7 @@ All seven candidate branches were audited against `main` (`aa5c74047`), `HEAD` (
 | Pooled F2 (`stop_tax`) | `3.232` | `2.450` | `-0.782` | — | — | — | Both `>= 2.00` PASS |
 
 - **Key Finding:** 8/12 seeds (`102, 103, 104, 105, 106, 108, 110, 112`) diverged in trajectory/hull and 1/12 (`104`) flipped from `lost` to `until`, proving the `SITTING_SET` gameplay loops materially affect real play without degrading fairness (`F1 = 1.000`, `F2 = 2.450 >= 2.0`, `unknown = 0.008 <= 0.05`).
-- **AppImage `.desktop` Parity Fix:** [`scripts/sketch-appimage.mjs`](../../scripts/sketch-appimage.mjs) now exports `SITTING_LOOP_FLAGS` (`--heat=on --overtime=on --called-shot=on --marked-hull=on --moss-scale=on --carry-core=on`) and passes them on the primary `[Desktop Entry]` `Exec=` line, aligning main launch gameplay loops with all four sitting actions while keeping bare `Tuning.new()` defaults unchanged for [`sketches/core-loop/tests/tuning_flags_test.gd`](../../sketches/core-loop/tests/tuning_flags_test.gd). Sitting action names were also aligned (`World 1 sitting` vs `full-alpha sitting`), verified by [`scripts/sketch-appimage.test.mjs`](../../scripts/sketch-appimage.test.mjs) (17/17 pass).
+- **AppImage `.desktop` Parity Fix:** [`scripts/sketch-appimage.mjs`](../../scripts/sketch-appimage.mjs) exports `SITTING_LOOP_FLAGS` (`--heat=on --overtime=on --called-shot=on --marked-hull=on --moss-scale=on --carry-core=on`) and passes them on the primary `[Desktop Entry]` `Exec=` line, aligning main launch gameplay loops with sitting actions while keeping bare `Tuning.new()` defaults unchanged for [`sketches/core-loop/tests/tuning_flags_test.gd`](../../sketches/core-loop/tests/tuning_flags_test.gd). Under `ruling es`, `Tuning.SITTING_SET` defaults `--profile=sitting*` to full-alpha (`final_world = 0`) and legacy World-1 actions pass `--final-world=1` explicitly, verified by [`scripts/sketch-appimage.test.mjs`](../../scripts/sketch-appimage.test.mjs) and `sitting_world_end_test.gd`.
 
 ---
 
