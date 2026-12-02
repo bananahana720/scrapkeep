@@ -7,7 +7,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 
 const ICON_HEIGHT := 3.1
-const ICON_SIZE := 0.36
+const ICON_SIZE := 0.52
 const READ_STATES := {"resisted": "dented", "weak": "zzapped"}
 const CODEX_OF := {"plated": "armour_plated", "wet": "armour_wet"}
 const BADGE_SHADER := preload("res://assets/shaders/actor_armour_badge.gdshader")
@@ -88,7 +88,7 @@ static func icon_material() -> Material:
 	material.resource_name = "armour_badge"
 	material.set_shader_parameter("badge_color", EventKinds.state_color("plated"))
 	material.set_shader_parameter("keyline_color", Palette.CHARCOAL)
-	material.set_shader_parameter("rivet_color", Palette.SAND)
+	material.set_shader_parameter("rivet_color", Palette.SAND.lightened(0.18))
 	return material
 
 

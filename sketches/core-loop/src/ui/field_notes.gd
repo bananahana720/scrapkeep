@@ -441,5 +441,3 @@ func _process(_delta: float) -> void:
 		_glyph_device = Glyphs.device
 		if _tabs != null:
 			_tabs.queue_redraw()
-		if _diagram != null:
-			_diagram.queue_redraw()

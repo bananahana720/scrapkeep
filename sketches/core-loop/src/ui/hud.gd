@@ -1691,11 +1691,17 @@ func _process(delta: float) -> void:
 
 
 static func tip_slot(tip: String, slots: Array) -> String:
-	if tip != "active":
+	if tip == "active":
+		for entry in slots:
+			if String(entry.get("id", "")).begins_with("active_"):
+				return AbilityBar.slot_name(entry)
 		return ""
-	for entry in slots:
-		if String(entry.get("id", "")).begins_with("active_"):
-			return AbilityBar.slot_name(entry)
+	if tip == "harpoon":
+		var harpoon_key := Glyphs.of("harpoon")
+		for entry in slots:
+			if String(entry.get("key", "")) == harpoon_key or String(entry.get("id", "")) == "grapple":
+				return AbilityBar.slot_name(entry)
+		return ""
 	return ""
 
 
@@ -1728,7 +1734,7 @@ func _build_called_shot_cue() -> void:
 	_toasts.add_child(_called_shot_row)
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := UiTokens.plate(Palette.BRASS)
+	var plate := UiTokens.plate(Palette.AMBER)
 	plate.content_margin_left = UiTokens.GAP_M
 	plate.content_margin_right = UiTokens.GAP_M
 	plate.content_margin_top = UiTokens.GAP_XS
@@ -1764,12 +1770,14 @@ func _sync_called_shot_cue(playing: bool) -> void:
 	_called_shot_row.visible = active
 
 
-func _on_strike_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
+func _on_strike_deflected(enemy: Node3D, _kind: String, _punch: float, plating: float) -> void:
 	if _glance_toast_left > 0.0 or game == null or game.flow == null or not game.flow.in_play():
 		return
 	if profile == null or profile.uses("plate") > 0:
 		return
-	if not is_instance_valid(enemy) or enemy.get("tint_state") != "slate":
+	if plating <= 0.0 or not is_instance_valid(enemy) or enemy.get("tint_state") != "slate":
+		return
+	if enemy.has_method("is_guarded") and bool(enemy.is_guarded()):
 		return
 	_glance_toast_left = GLANCE_TOAST_COOL
 	toast("Gain speed", Palette.AMBER, "chevron", 2, 1.8)
@@ -1785,7 +1793,11 @@ func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
 		"boost":
 			ability_bar.refuse(AbilitySlots.AbilityState.MOVEMENT)
 		"harpoon":
-			ability_bar.refuse(AbilitySlots.AbilityState.LINE)
+			var harpoon_slot := tip_slot("harpoon", ability_bar.slots)
+			if harpoon_slot == "" and ability_bar.slots.any(func(entry): return AbilityBar.slot_name(entry) == AbilitySlots.AbilityState.LINE):
+				harpoon_slot = AbilitySlots.AbilityState.LINE
+			if harpoon_slot != "":
+				ability_bar.refuse(harpoon_slot)
 		"active":
 			var active_slot := tip_slot("active", ability_bar.slots)
 			if active_slot != "":
