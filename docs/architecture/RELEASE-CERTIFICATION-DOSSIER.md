@@ -224,3 +224,112 @@ All 21 overdue (`2026-11-28`) and due-today (`2026-12-01`) ledger rows were veri
 | `vx_wire_test` | `flake` / `2026-11-28` | **PASS** (24 checks) | `11.6 s` | `flake` / `2026-12-15` | Clean solo pass |
 | `park_reactor_fight_test` | `red` / `2026-12-01` | **FAIL** (1/3 checks) | `125.6 s` | `red` / `2026-12-15` | Reproduced (`83.84 s` vs `53.70 s` allowance on `mounted reactor fight fits the arena allowance`) |
 
+---
+
+## 4. Four-Pillar Empirical Receipts (Wave 2 Batches `E-2`–`E-5`)
+
+All empirical gates below were executed on Mac Studio (`darwin` arm64, Godot `4.7.2.stable`, OpenJDK 27 + TLC `1.7.4`) against the integrated `reduce_architectural_entropy` line (`0d086d907..1f5f834b3`) with zero `TADR-012` regressions (`L11a = 0`, `L11b = 291`, `L12 = 468`, `0` prose comments added).
+
+### 4.1 Batch `E-2` — Pillar 1 Kinetic Push-Forward & Pillar 2 Compounding Synergy Archetypes (`1ce8e51c5`)
+
+- **Kinetic Push-Forward API (`redline.gd`, `dunk.gd`, `build_sheet.gd`, `game_events.gd`):** Deepened `Redline` public accessors (`heat_ratio()`, `is_hot()`, `spend_bonus_mult()`, `can_skim()`, `skim_boost_refund()`, `spend_boost_refund()`, `has_hot_vent()`, `add_heat()`) and `Dunk.cash_in_pressure()` with `0` `_` reach-ins; registered `environment_baited_kill(enemy_pos: Vector3, cause: String)` via `add_user_signal` preserving `event_kinds.gd` `GOLDEN_HASHES`.
+- **Compounding W52 Synergies & Evolutions (`synergies.gd`, `parts.gd`, `ally_husk.gd`, `combat.gd`):** Added `ROWS_W52` / `EVOLUTIONS_W52` (`slag_vent -> furnace_core`, `pack_relay -> command_grid`) preserving W50 table sizes (`ROWS = 14`, `EVOLUTIONS_W50 = 3`, `all_evolutions() = 10`) and `Parts.rows()` RNG parity; all synchronous procs guarded by `_begin_w52_proc()` (`assert(_w52_proc_depth <= 1)` / `DeferredEffects.tla` `ProcDepthOne`).
+- **Empirical Receipts (`archetype_synergies_elevation_test.gd`):**
+  - Archetype 1 (**Kinetic / Momentum**): **`3.16x`** compound output over flat baseline (`>= 1.5x` PASS) + boost cooldown recovery.
+  - Archetype 2 (**Overheat / Risk-Reward**, `slag_vent -> furnace_core`): **`3.90x`** compound output (`>= 1.5x` PASS) + boost recovery.
+  - Archetype 3 (**Summon / Trap**, `pack_relay -> command_grid`): **`5.19x`** compound output (`>= 1.5x` PASS) + shared overclock & single-hop arc tether.
+  - Safety & performance: `ProcDepthOne` **`max_w52_proc_depth = 1`**, `ContentRegistry.validate(snapshot(), true) == []`, dense 36-enemy multi-archetype proc tick **`5.600 ms/tick`** (`< 8.0 ms` target PASS).
+
+### 4.2 Batch `E-3` & `E-5` — Pillar 3 Living Open Maps, Neutral Haulers & Pillar 4 Normal Elites (`5b1509e03`, `d099f788e`, `0fe7c0dfc`)
+
+- **Cross-Faction Hazards & Baited-Kill Bridge (`challenge_dials.gd`, `enemy.gd`, `hazard_hits.gd`, `destructibles.gd`, `world.gd`, `combat.gd`):**
+  - `hazard.hits_enemies_by_stage = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]` across Stages 1–6.
+  - `4.0 s` sim-clock player-bait attribution (`note_player_bait`, `is_player_baited`); ambient un-baited deaths invoke `0` player callbacks (`OPEN-INQUIRIES.md` §2.1 #2).
+  - Cross-slice E-5 bridge (`0fe7c0dfc`): `world.gd:_on_baited_hazard_kill()` emits `ctx.events.environment_baited_kill`; `combat.gd:_on_environment_baited_kill()` (gated on live `Redline` or active synergy, Depth-1 guarded) credits `Redline.skim()` + boost refund + single-step synergy spark without disturbing default no-synergy runs.
+- **Canon-Safe Neutral Old Works Utility Haulers (`src/world/neutral_works.gd`):** `2–3` deterministic haulers per park stage from isolated sub-RNG (`allegiance = "neutral"`, `machine_kind = "works_utility_hauler"`, `0` Fleet animals per `ruling ch`), `1` sparse `Area3D` sensor per hauler (`<= 3` per stage, `0` leaks on `teardown()`), ram/slam harvest capped at `<= 6` cogs/stage, and `0.75 s` striped `works_surge` cross-aggro discharge punishing stalled balls only (`ruling cu`).
+- **Normal-Mode Behavioral `EliteAffixes` (`elite_affixes.gd`, `director.gd`, `plated_brute.gd`, `world.gd`):** Added spatial `arc_fence` (`LANE`, `0.75 s`) and `slag_wake` (`INSTANT` ring, `0.8 s`) alongside `stamp`/`rail`/`rearblast`; all `5` affixes rotate on Normal (`tier 0`) elite `plated_brute` spawns once `stage >= 2` or `stage_time >= 45 s` via `director.normal_affix_for_spawn()` with **`0` HP inflation** (`ruling al`) and bit-identical Tier-0 `advance()` schedules (`run_tier_test` 20/20 Mac pins PASS).
+
+### 4.3 Batch `E-4` — Visual A/B Captures, Stages 1–6 Fault-Seeded RVTM & Wave 52 Sitting Kit (`35bf806cb`, `db8fc34e0`)
+
+- **A/B Visual Captures (`artifacts/local/elevation-board/`, `0` SHA-pinned tools modified):**
+  - `OI-02` (`oi02-kindness/sheet.png`): `WorldLook.consumed_material(CONSUMED)` holds vivid magenta (`hue 316–328°`) across all 8 lighting presets (Stage 1 dawn through Stage 6 dusk, Waking, Mind), whereas unheld `sun_tinted` drifts to `357.8°` red at Stage 5 golden hour and `347.8°` at dusk.
+  - `UF-03` (`uf03-telegraph/{clear,tape,pair_clear,pair_tape}.png`): `tape` adds `stripe_share 0.0372` (`changed_share 0.1013`); friendly dashed amber vs solid dark-keylined red-orange hostile rings separate cleanly on sandstone.
+  - `OI-04` cutaway & `A1` FOV (`oi04-ball-default/` vs `oi04-ball-cutaway/`): `cutaway` raises Sable pilot visibility in chase view from `0.519` (`rest`, 65°) / `0.462` (`fast`, 80°) to `0.885` / `0.872` (`+36–41%` across 24 spins); FOV 80° shrinks pilot height from `117 px` (`6,984 px`) to `62 px` (`2,047 px`).
+  - `OI-04` Tripo vs authored (`oi04-models-tripo/{chaser,hooker,lobber}_authored_left_tripo_right.png`): `model_render_check: PASS` (`3/3` kinds judged, `0` failed; brightness ratios `1.34x/0.99x`, `1.04x/0.93x`, `0.91x/0.99x`).
+- **Stages 1–6 RVTM & Sitting Kit:** Fixed `scripts/world1-bands.rows.json` `installed-build` producer string; added [`scripts/alpha-bands.rows.json`](../../scripts/alpha-bands.rows.json), [`scripts/alpha-bands.mjs`](../../scripts/alpha-bands.mjs), and [`scripts/alpha-bands.test.mjs`](../../scripts/alpha-bands.test.mjs) covering all 11 Sitting Kit areas across Stages 1–6 with explicit `plant` mutant checks on every receipt row (`node scripts/alpha-bands.mjs` -> `READY`, `0` placeholders, `0/21` overdue `KNOWN-FAILING.tsv` rows); modernized [`project-guide/handoff/sitting-kit/areas.js`](../../project-guide/handoff/sitting-kit/areas.js) from Wave 24 to Wave 52 Full-Alpha.
+
+### 4.4 Batch `E-5` — Live 11/11 TLA+ Formal Proofs, `OI-06` CRN Calibration & Dense-Fight `P99` Profile (`0fe7c0dfc`, `1f5f834b3`)
+
+#### Live TLC 11/11 Formal Model Verification (`scripts/gate/model-receipts.mjs`, TLC `1.7.4`, OpenJDK `27.0.1`, commit `1f5f834b3`)
+
+All 11 specs ran live TLC across **19 real configs** (`37,655,100` total distinct states) and **98 planted-fault mutants** (`98/98` caught, `11/11` `drifted: NONE`):
+
+| Receipt Row | TLA+ Spec | Sync Commit | Drift | Real Config Distinct States | Planted Mutants Caught | Verdict |
+| --- | --- | --- | --- | ---: | :---: | :---: |
+| `run-always-ends` | `RunFlow.tla` | `3e8b944fb` | `NONE` | `1,472` | `2 / 2` | **PASS** |
+| `rewards-banked-once` | `Rewards.tla` | `3e8b944fb` | `NONE` | `98,319` + `8,009,266` + `19,042,013` | `5 / 5` | **PASS** |
+| `hazards-hit-everyone` | `HazardCycle.tla` | `0fe7c0dfc` | `NONE` | `45,981` | `6 / 6` | **PASS** |
+| `flood-never-held` | `ParkFlood.tla` | `3e8b944fb` | `NONE` | `31,616` + `1,792` + `63,392` | `9 / 9` | **PASS** |
+| `destructibles-safe` | `Destructibles.tla` | `0fe7c0dfc` | `NONE` | `83,322` | `9 / 9` | **PASS** |
+| `yard-lock-safe` | `YardLock.tla` | `0fe7c0dfc` | `NONE` | `146,341` + `133,885` | `11 / 11` | **PASS** |
+| `earned-save-safe` | `EarnedSave.tla` | `3e8b944fb` | `NONE` | `3,014` + `3,361` + `6,407` + `11,102` | `7 / 7` | **PASS** |
+| `deferred-effects-safe` | `DeferredEffects.tla` | `0fe7c0dfc` | `NONE` | `9,955,877` | `20 / 20` | **PASS** |
+| `brindle-presses` | `BrindleReel.tla` | `465769205` | `NONE` | `635` | `5 / 5` | **PASS** |
+| `sound-arbiter-safe` | `SoundArbiter.tla` | `3e8b944fb` | `NONE` | `4,890` | `8 / 8` | **PASS** |
+| `weapon-cadence-safe` | `WeaponCadence.tla` | `0fe7c0dfc` | `NONE` | `12,415` | `16 / 16` | **PASS** |
+
+#### `OI-06` Targeted 24-Seed CRN Calibration (`w2` & `brindle`, `144` jobs, Mac Studio `0fe7c0dfc`)
+
+Executed via `scripts/challenge/{lib,proc}.mjs` over a freshly generated 24-doc Stage 2 entrance library (`6` pilots × `2` policies × `2` seeds, `0` excluded, `0` script errors):
+
+| Cell : Band | Prior `w46-s1-ba46f103` (`ahana`, 48 seeds) | E-5 CRN (`n = 24`) | Exact Clopper-Pearson 95% CI | Target | Disposition |
+| --- | --- | --- | --- | --- | --- |
+| `w2 : learner5` | `72.9%` | `16 / 24` (**`66.7%`**) | `[44.7%, 84.4%]` | `>= 60%` (`lib.mjs`) / `30–60%` historical | **In-band / within binomial noise** (`p(X>=16\|0.60) = 0.335`) |
+| `w2 : expert` | `83.3%` | `22 / 24` (**`91.7%`**) | `[73.0%, 99.0%]` | `>= 85%` | **PASS** (`+8.4 pp`) |
+| `w2 : expertTop` | — | `24 / 24` (**`100.0%`**) | `[85.8%, 100.0%]` | `>= 97%` | **PASS** |
+| `brindle : learner5` | — (`2` deaths `<45 s`) | `23 / 24` (**`95.8%`**), **`0` `<45 s` deaths** | `[78.9%, 99.9%]` | `>= 60%`, `0` deaths `<45 s` | **PASS** (`0/24` early deaths) |
+| `brindle : expert` | — | `22 / 24` (**`91.7%`**) | `[73.0%, 99.0%]` | `>= 85%` | **PASS** |
+| `brindle : expertTop` | `95.8%` | `22 / 24` (**`91.7%`**) | `[73.0%, 99.0%]` | `>= 97%` | Within 24-seed binomial noise (`p(X<=22\|0.97) = 0.161`; confirm at 48 seeds on `ahana`) |
+
+- **Calibration decision:** Because `w2:learner5` (`66.7%`, CI covers `60%`), `w2:expert` (`91.7%`), and `brindle` `<45 s` Learner deaths (`0/24`) all moved into target without lowering any `ruling cu` floor, `ChallengeDials` was **held unchanged** (preserving `ruling al` zero HP scaling, `ruling cu` `>= 0.6 s` tells, and 20/20 `run_tier_test` pins).
+
+#### Dense-Fight `item_fuzz.gd` `P99` Profile (`seeds 4750–4755`, uncontended sequential, `90 s` / `8,100` ticks each)
+
+| Seed | Pilot | Policy | Parts | Kills | Peak Speed (`m/s`) | `tick_p99_ms` (`<= 16.7 ms` target) | Gameplay / Invariant Anomalies |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| `4750` | `tally` | `completionist` | `14` | `94` | `42.1` | **`15.79 ms`** (PASS) | `0` |
+| `4751` | `remembered_cannon` | `random` | `14` | `98` | `40.8` | `17.15 ms` (`+0.45 ms` wall interval) | `0` |
+| `4752` | `pylon_engineer` *(W52 `command_grid` live)* | `skipper` | `6` | `71` | `45.2` | **`12.98 ms`** (PASS) | `0` |
+| `4753` | `runner_gunner` | `completionist` | `7` | `94` | `31.4` | **`15.18 ms`** (PASS) | `0` |
+| `4754` | `demolitions_caster` | `random` | `6` | `71` | `37.3` | **`16.20 ms`** (PASS) | `0` |
+| `4755` | `tarn` | `skipper` | `11` | `43` | `54.9` | **`15.76 ms`** (PASS) | `0` |
+
+- **Summary:** Across `48,600` dense-fight ticks (`471` kills), median `tick_p99_ms` is **`15.78 ms`**, `5/6` seeds hold `<= 16.7 ms`, and **`0`** NaN, bolt-cap, charge-cap, cooldown-floor, reduction-cap, trigger-guard, speed-ceiling, or stall anomalies fired.
+- **Cross-slice defects surfaced during E-5:**
+  1. **Fixed in `0fe7c0dfc`:** `tools/bot_driver.gd:4506` called `combat._ordinary(node)` on Tally runs, which had been moved into `tally_kit.gd` during SW-2 (`7a4638c95`) and spammed script errors in `posture_bands_test`. Restored `combat._ordinary(enemy)` in `combat.gd` using `combat`'s own public accessors (`+0` `L12`).
+  2. **Follow-up note for Gate (out-of-fence for E-5):** `scripts/challenge/run.mjs:143` awaits `runTable()` before `const runProcess` is initialized at line `187` (ESM TDZ introduced during `NG-2`). Hoist `const runProcess` above line `136` before running the next full `ahana` 48-seed sweep.
+
+---
+
+## 5. Human Product & Taste Decision Sheet (Non-Empirical Calls Only)
+
+Every empirical check is settled in §§1–4 above. Only the **non-empirical product, scope, visual, and ear calls** below require Andrew's call (overturn any active default in one line or on the Sitting Kit):
+
+| ID | Decision | Visual / Local Proof Path | Recommended Default (Active Unless Overturned) |
+| --- | --- | --- | --- |
+| `PD-01` | Preserved browser proofs (`/` & `/orchard.html`) disposition | [`PENDING-DECISIONS.md#pd-01`](./PENDING-DECISIONS.md#pd-01) | Keep isolated behind Rule `N4` until Phase 2 retirement |
+| `PD-02` | Duplicate `TADR-011` ID collision (`scrap-bot-crew` vs `park-terrain`) | [`PENDING-DECISIONS.md#pd-02`](./PENDING-DECISIONS.md#pd-02) | Renumber park ADR -> `TADR-013`, index in `adr/README.md`, mark Accepted |
+| `PD-03` | `TADR-007` `native/` rewrite mandate vs shipped `sketches/core-loop` | [`PENDING-DECISIONS.md#pd-03`](./PENDING-DECISIONS.md#pd-03) | Supersede `TADR-007` to recognize `sketches/core-loop` as canonical production game |
+| `PD-04` | `TADR-003`/`008`/`009` `.tres` mandate vs immutable GDScript + JSON tables | [`PENDING-DECISIONS.md#pd-04`](./PENDING-DECISIONS.md#pd-04) | Amend ADRs to ratify `const` tables + schema-validated JSON (`content_registry.gd`) |
+| `PD-05` | `TADR-004` stale Oct 2 free-retry clause vs earned Spare Frame (`EarnedSave.tla`) | [`PENDING-DECISIONS.md#pd-05`](./PENDING-DECISIONS.md#pd-05) | Append alignment note ratifying Spare Frame + multi-file `SafeStore` |
+| `PD-06` | `git rm` of 3 dead/test-only files (`flume_piers.gd`, `grapple_footing.gd`, `dress_warning.gd`) | [`PENDING-DECISIONS.md#pd-06`](./PENDING-DECISIONS.md#pd-06) | Approve `git rm` of the 2 zero-ref park files and relocate `dress_warning.gd` into `tests/support/` |
+| **Sitting Cadence** | Two-sitting (`World 1` then `Full-Alpha`) vs single combined `Full-Alpha` sitting | `project-guide/handoff/sitting-kit/` (`areas.js` Wave 52) | Keep **two-sitting cadence** (`ruling ep`: quick World 1 feel check, then full 6-stage sitting) |
+| `OI-01` | Paid contraption lever currency & slow-ball risk | [`OPEN-INQUIRIES.md`](../../project-guide/handoff/OPEN-INQUIRIES.md) | Paid levers cost **scrap** and only add slow/stopped-ball risk (`ruling cu`) |
+| `OI-02` | `Palette.KINDNESS` (`#D936B0`) visual read at golden hour & Mind arena | `artifacts/local/elevation-board/oi02-kindness/sheet.png` | Keep `WorldLook.consumed_material(CONSUMED)` (`316–328°`) restricted to Foreman's Kindness |
+| `OI-03` | Anthem Jukebox / 81 radio takes, 2010 roaming swap, and **`--set-director=on`** by ear | Sitting play on `ahana` (`--set-director=on` vs `off`) | Keep suggested takes; hold `--set-director=on` behind flag until Andrew listens on and off |
+| `OI-04` | Flip `--ball-look=cutaway` and accepted `--models=tripo` props to defaults | `artifacts/local/elevation-board/oi04-ball-{default,cutaway}/`, `artifacts/local/elevation-board/oi04-models-tripo/` | Keep `cutaway` shipped default (`+36–41%` pilot visibility); hold `--models=tripo` opt-in until PC eye sign-off |
+| `OI-05` | Cut and test packed macOS `.app` (`npm run sketch:export-mac`) | [`DEVICES.md`](../../project-guide/handoff/DEVICES.md) | Hold until explicit go-ahead; Linux `Scrapkeep.AppImage` remains primary sitting artifact |
+| `A1` | Resting chase FOV (`65°` vs `72°` vs `80°`) and dash FOV kick (`+7°` vs `+10°`) | `artifacts/local/elevation-board/oi04-ball-cutaway/` (`65°` `117 px` vs `80°` `62 px`) | Trial `72°` resting FOV + `+7°` dash kick at sitting; keep current arm & centered roll |
+| `UF-03` | Hostile ground telegraph look (`--telegraph=clear` vs `--telegraph=tape`) | `artifacts/local/elevation-board/uf03-telegraph/{clear,tape,pair_clear,pair_tape}.png` | Keep `clear` default (`tape` adds `0.0372` stripe share as opt-in A/B candidate) |
+
+
