@@ -5,6 +5,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const BowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
 const StandCrew := preload("res://src/presentation/stand_crew.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const KIT := "res://assets/models/world_one/slag_bowl_kit.glb"
 const KIT_PARTS := ["CraneMast", "CraneBoom", "VentNozzle"]
@@ -177,7 +178,7 @@ static func handover() -> Dictionary:
 	return {
 		"stage": "slag_bowl",
 		"atlas": {"over": "exit", "ahead_m": ENTRY_AHEAD, "heading_deg": 0.0},
-		"exit": {"kind": "none", "why": "the way out to world 2 is parked"},
+		"exit": {"kind": "none", "why": "the spillway ends at Brindle; the next world opens from the world pick"},
 		"arrives": {"kind": "land", "at": Vector2(cos(angle), sin(angle)) * ENTRY_R,
 			"heading_deg": rad_to_deg(atan2(heading.x, heading.z)), "speed_cruise": 1.0, "from": "flume gate"},
 	}
@@ -412,11 +413,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 	var pole_mesh := ModelKit.part(KIT, KIT_PARTS, "CraneMast", self)
 	if pole_mesh == null:
 		pole_mesh = MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 1.0
-		cm.bottom_radius = 1.2
-		cm.height = MAST_HEIGHT
-		pole_mesh.mesh = cm
+		pole_mesh.mesh = PropMeshes.crane_mast(MAST_HEIGHT)
 		add_child(pole_mesh)
 	pole_mesh.set_meta("bowl_surface", "Mast")
 	pole_mesh.material_override = Palette.solid(Palette.COPPER)
@@ -424,9 +421,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 	var bar_mesh := ModelKit.part(KIT, KIT_PARTS, "CraneBoom", self)
 	if bar_mesh == null:
 		bar_mesh = MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = box.size
-		bar_mesh.mesh = bm
+		bar_mesh.mesh = PropMeshes.crane_boom(box.size)
 		add_child(bar_mesh)
 	bar_mesh.set_meta("bowl_surface", "Crossbar")
 	bar_mesh.material_override = Palette.solid(Palette.COPPER, 0.3)
@@ -461,21 +456,26 @@ func _vent(angle: float) -> void:
 	var disc := CylinderMesh.new()
 	disc.top_radius = Rules.VENT_REACH
 	disc.bottom_radius = Rules.VENT_REACH
-	disc.height = 0.1
+	disc.height = 0.08
 	pad.mesh = disc
-	pad.material_override = Palette.solid(Palette.ARC, 0.6)
+	var coolant := Palette.solid(Palette.ARC, 0.6)
+	coolant.roughness = 0.96
+	coolant.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	pad.material_override = coolant
 	pad.position = _local(angle, VENT_R, 0.06)
 	pad.name = "WaterVent%d" % roundi(rad_to_deg(angle))
 	add_child(pad)
+	var grate := MeshInstance3D.new()
+	grate.name = "QuenchGrate"
+	grate.mesh = PropMeshes.quench_vent_grate(Rules.VENT_REACH)
+	grate.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", true, 2.4)
+	grate.position = Vector3.UP * 0.015
+	pad.add_child(grate)
 	var nozzle := ModelKit.part(KIT, KIT_PARTS, "VentNozzle", self)
 	if nozzle == null:
 		nozzle = MeshInstance3D.new()
-		var pipe := CylinderMesh.new()
-		pipe.top_radius = 0.7
-		pipe.bottom_radius = 0.9
-		pipe.height = 3.0
-		nozzle.mesh = pipe
-		nozzle.material_override = Palette.solid(Palette.VERDIGRIS)
+		nozzle.mesh = PropMeshes.vent_nozzle()
+		nozzle.material_override = PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.28, 0.0, "vent_nozzle")
 		add_child(nozzle)
 	nozzle.name = "VentNozzle_%d" % roundi(rad_to_deg(angle))
 	nozzle.position = _local(angle, VENT_R + 3.5, 1.5)

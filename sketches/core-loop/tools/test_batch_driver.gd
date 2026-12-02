@@ -74,6 +74,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -177,6 +178,7 @@ func _reset() -> void:
 	BuffLedger.reset_for_tests()
 	Game.set_motion_statics(false)
 	FlashGuard.on = false
+	Bolts.reduce_flashes = false
 	GraphicsPreset.reset_for_tests()
 	Density.reset_for_tests()
 	PickQuiet.reset_for_tests()

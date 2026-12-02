@@ -13,6 +13,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 
@@ -757,10 +758,8 @@ func _build_barge(spec: Dictionary) -> Dictionary:
 	if _recipe_of(spec) == "barge" and not _skin_views(spec, "barge", deck, skin_at).is_empty():
 		pass
 	elif RecipeProps.base("barge", deck, floor_at).is_empty():
-		var dm := BoxMesh.new()
-		dm.size = size
-		deck.mesh = dm
-		deck.material_override = Palette.striped(Palette.SANDSTONE, Palette.CHARCOAL)
+		deck.mesh = PropMeshes.barge_hull(size)
+		deck.material_override = PropMeshes.weathered_material(Palette.SANDSTONE, 0.78, 0.18, 0.0, "barge_hull")
 	else:
 		RecipeProps.shells("barge", deck, floor_at)
 	add_child(body)
@@ -992,20 +991,13 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 			root.add_child(band)
 		"steam_lift":
 			var plate := MeshInstance3D.new()
-			var pm := CylinderMesh.new()
-			pm.top_radius = float(spec["radius"]) - 0.8
-			pm.bottom_radius = float(spec["radius"]) - 0.8
-			pm.height = 0.3
-			plate.mesh = pm
-			plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
+			plate.mesh = PropMeshes.thermal_grate(float(spec["radius"]) - 0.8)
+			plate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "steam_lift_plate")
 			plate.position = mouth + Vector3.DOWN * 0.85
 			root.add_child(plate)
 			arm = MeshInstance3D.new()
-			var sm := CylinderMesh.new()
-			sm.top_radius = 1.2
-			sm.bottom_radius = 1.2
-			sm.height = 6.0
-			arm.mesh = sm
+			arm.mesh = PropMeshes.lift_piston()
+			arm.scale = Vector3(1.2, 0.5, 1.2)
 			arm.material_override = _copper_mat
 			arm.position = mouth - aim * (float(spec["radius"]) + 1.5) + Vector3.UP * 2.0
 			root.add_child(arm)
@@ -1112,10 +1104,8 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		view.scale = size / DOOR_MODEL_SIZE
 	else:
 		var mesh := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = size
-		mesh.mesh = bm
-		mesh.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
+		mesh.mesh = PropMeshes.valve_door_slab(size)
+		mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.68, 0.35, 0.0, "valve_door")
 		door.add_child(mesh)
 	door.position = door_foot + Vector3.UP * (size.y * 0.5 - 0.5)
 	door.rotation.y = d["turn"]
@@ -1190,22 +1180,16 @@ func _build_sluice_valve(spec: Dictionary) -> Dictionary:
 	holder.add_child(wheel)
 	if RecipeProps.base("valve_wheel", wheel, Transform3D.IDENTITY).is_empty():
 		var rim := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.75
-		tm.outer_radius = 1.0
-		rim.mesh = tm
-		rim.material_override = _rust_mat
+		rim.mesh = PropMeshes.sluice_wheel()
+		rim.position = Vector3(0.0, 0.38, 0.0)
+		rim.material_override = PropMeshes.weathered_material(Palette.RUST, 0.68, 0.38, 0.0, "sluice_wheel", true, 2.2)
 		wheel.add_child(rim)
 	else:
 		RecipeProps.shells("valve_wheel", wheel, Transform3D.IDENTITY)
 	if RecipeProps.base("valve_wheel_mount", holder, Transform3D(Basis.IDENTITY, foot)).is_empty():
 		var post := MeshInstance3D.new()
-		var pm := CylinderMesh.new()
-		pm.top_radius = 0.25
-		pm.bottom_radius = 0.35
-		pm.height = 1.6
-		post.mesh = pm
-		post.material_override = _copper_mat
+		post.mesh = PropMeshes.sluice_post()
+		post.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.44, 0.0, "sluice_post", true, 2.2)
 		post.position = foot + Vector3.UP * 0.8
 		holder.add_child(post)
 	else:
@@ -1641,16 +1625,12 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 		add_child(body)
 		return {"spec": spec, "body": body, "home": body.position, "broken": false}
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
-	mesh.material_override = Palette.striped(Palette.SANDSTONE, Palette.VERDIGRIS)
+	mesh.mesh = PropMeshes.cracked_wall_slab(size)
+	mesh.material_override = PropMeshes.weathered_material(Palette.SANDSTONE, 0.84, 0.08, 0.0, "cracked_wall")
 	body.add_child(mesh)
 	for k in 3:
 		var crack := MeshInstance3D.new()
-		var cm := BoxMesh.new()
-		cm.size = Vector3(size.x * 0.7, 0.18, size.z + 0.1)
-		crack.mesh = cm
+		crack.mesh = PropMeshes.bevel_prop_box(Vector3(size.x * 0.7, 0.18, size.z + 0.1))
 		crack.material_override = _needle_mat
 		crack.position = Vector3(0.0, -1.5 + k * 1.4, 0.0)
 		crack.rotation.z = 0.5 - k * 0.45
@@ -1720,48 +1700,34 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 func _dial(at: Vector3, spec := {}) -> MeshInstance3D:
 	if SKINS.has(_recipe_of(spec)) and not _skin_views(spec, "gauge", self, Transform3D(Basis.IDENTITY, at)).is_empty():
 		var needle := MeshInstance3D.new()
-		var nm := BoxMesh.new()
-		nm.size = Vector3(0.12, 0.95, 0.05)
-		needle.mesh = nm
+		needle.mesh = PropMeshes.dial_needle()
 		needle.material_override = _needle_mat
 		needle.position = at + Vector3.UP * 3.4 + Vector3(0.0, 0.0, 0.12)
 		_range_part(needle, DIAL_VIEW_END_M)
 		add_child(needle)
 		return needle
 	var post := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.2
-	pm.bottom_radius = 0.2
-	pm.height = 3.0
-	post.mesh = pm
-	post.material_override = _copper_mat
+	post.mesh = PropMeshes.dial_post()
+	post.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.44, 0.0, "dial_post")
 	post.position = at + Vector3.UP * 1.5
 	_range_part(post, DIAL_VIEW_END_M)
 	add_child(post)
 	var face := MeshInstance3D.new()
-	var fm := CylinderMesh.new()
-	fm.top_radius = 1.1
-	fm.bottom_radius = 1.1
-	fm.height = 0.15
-	face.mesh = fm
-	face.material_override = _gauge_mat
+	face.mesh = PropMeshes.dial_bezel()
+	face.material_override = PropMeshes.weathered_material(Palette.SAND.darkened(0.08), 0.78, 0.10, 0.0, "dial_face")
 	face.position = at + Vector3.UP * 3.4
 	face.rotation.x = PI * 0.5
 	_range_part(face, DIAL_VIEW_END_M)
 	add_child(face)
 	var redline := MeshInstance3D.new()
-	var rm := BoxMesh.new()
-	rm.size = Vector3(0.2, 0.5, 0.05)
-	redline.mesh = rm
+	redline.mesh = PropMeshes.dial_redline()
 	redline.material_override = _rust_mat
-	redline.position = face.position + Vector3(0.75, 0.55, 0.1)
+	redline.position = face.position + Vector3(0.58, 0.44, 0.1)
 	redline.rotation.z = -0.8
 	_range_part(redline, DIAL_VIEW_END_M)
 	add_child(redline)
 	var needle := MeshInstance3D.new()
-	var nm := BoxMesh.new()
-	nm.size = Vector3(0.12, 0.95, 0.05)
-	needle.mesh = nm
+	needle.mesh = PropMeshes.dial_needle()
 	needle.material_override = _needle_mat
 	needle.position = face.position + Vector3(0.0, 0.0, 0.12)
 	_range_part(needle, DIAL_VIEW_END_M)
