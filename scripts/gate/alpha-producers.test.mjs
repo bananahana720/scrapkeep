@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 
 import { evaluate } from "../alpha-bands.mjs";
 import { ROWS_FILE } from "../alpha-bands.mjs";
-import { readFileSync } from "node:fs";
 import { buildReceipt as buildAudio3Stem } from "./audio-3stem-dj-receipt.mjs";
 import { buildReceipt as buildLookCutaway } from "./look-cutaway-cvd-receipt.mjs";
 import { ROWS as MODEL_ROWS, summarizeAllModels } from "./model-receipts.mjs";
 import { buildReceipt as buildProgressionPatch } from "./progression-patch-receipt.mjs";
-import { combineReceipts as combineReleaseGateInstalled } from "./release-gate-installed-receipt.mjs";
+import {
+  combineReceipts as combineReleaseGateInstalled,
+  produce as produceReleaseGateInstalled,
+} from "./release-gate-installed-receipt.mjs";
 import { LOOPS, buildAlphaReceipt as buildSittingAlpha } from "./sitting-played-receipt.mjs";
 import { buildAlphaReceipt as buildSixPilotsAlpha } from "./six-pilots-receipt.mjs";
 import { buildReceipt as buildStagesElites } from "./stages-elites-haulers-receipt.mjs";
@@ -50,7 +55,9 @@ test("wardens-posture-receipt passes when all 8 posture/fairness tests pass with
 
   const missingPlant = {
     ...logs,
-    bot_fairness_test: makePassLog("bot_fairness_test", ["[planted: drain]"]),
+    bot_fairness_test: makePassLog("bot_fairness_test", [
+      "[F1 drops below the line with the drain planted]",
+    ]),
   };
   const bad = buildWardensPosture(missingPlant, HEAD);
   assert.equal(bad.pass, false);
@@ -79,6 +86,10 @@ test("sitting-played-receipt buildAlphaReceipt verifies 6 loops + archetype_syne
   const bad = buildSittingAlpha(sitting, missingPlant, HEAD);
   assert.equal(bad.pass, false);
   assert.equal(bad.plant_caught, false);
+
+  const badSittingRunner = buildSittingAlpha(sitting, elev, HEAD, { sittingRunnerOk: false });
+  assert.equal(badSittingRunner.pass, false);
+  assert.match(badSittingRunner.measured, /runner failed/);
 });
 
 test("progression-patch-receipt integrates Rewards.tla, EarnedSave.tla, and Patch unlock tests cleanly", () => {
@@ -255,6 +266,32 @@ test("words-on-screen-receipt buildAlphaReceipt, summarizeAllModels, and release
   const rg = combineReleaseGateInstalled(makeSubReceipt(), makeSubReceipt(), HEAD);
   assert.equal(rg.pass, true);
   assert.equal(rg.plant_caught, true);
+
+  const dir = mkdtempSync(path.join(tmpdir(), "alpha-rgi-"));
+  try {
+    const releaseFile = path.join(dir, "release.json");
+    writeFileSync(releaseFile, JSON.stringify(makeSubReceipt()));
+    const explicitApp = path.join(dir, "explicit-target.AppImage");
+    const forwarded = produceReleaseGateInstalled({
+      releaseReceiptPath: releaseFile,
+      head: HEAD,
+      appImagePath: explicitApp,
+    });
+    assert.equal(forwarded.pass, false);
+    assert.match(forwarded.measured, /explicit-target\.AppImage/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const missingFilmHead = buildWordsAlpha({
+    lint: { status: 0, output: "words: 3896 player strings read\nsketch-lint pass: 0 findings" },
+    budget: { status: 0, runs: budgetRuns },
+    plant: { caught: true },
+    filmReport: { pass: true, open_findings: 0 },
+    controlFilmReport: { head: HEAD, plant_caught: true },
+    head: HEAD,
+  });
+  assert.equal(missingFilmHead.pass, false);
 
   const staleProducerRows = SPEC.rows
     .filter((r) => r.source === "receipt")

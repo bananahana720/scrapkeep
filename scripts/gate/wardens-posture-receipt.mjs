@@ -16,10 +16,10 @@ export const TESTS = [
 
 export const PLANT_PREFIXES = {
   bot_fairness_test: [
-    "[planted: drain]",
-    "[planted: fast_tax]",
-    "[planted: ringless]",
-    "[planted: scrap]",
+    "[F1 drops below the line with the drain planted]",
+    "[F2 falls below the line with the fast-ball tax]",
+    "[F3 drops below the line with the ringless spawn]",
+    "[F1's pooled share drops below the line with the scrap theft planted]",
   ],
 };
 

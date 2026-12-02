@@ -44,7 +44,7 @@ export function produce({
     : produceReleaseGate({ planPath, head, cwd });
   const installedBuild = installedReceiptPath
     ? JSON.parse(readFileSync(installedReceiptPath, "utf8"))
-    : produceInstalled({ appImagePath, head });
+    : produceInstalled({ appImage: appImagePath, head });
   const mismatch = gradeBuildTxt(`commit: ${mismatchedCommit(head)}\ndirty: false\n`, head);
   if (mismatch.ok) {
     installedBuild.plant_caught = false;

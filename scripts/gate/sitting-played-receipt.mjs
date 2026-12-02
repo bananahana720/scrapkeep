@@ -67,7 +67,7 @@ export function buildAlphaReceipt(
   sittingText,
   elevationText,
   head,
-  { elevationRunnerOk = true, platform = process.platform } = {},
+  { sittingRunnerOk = true, elevationRunnerOk = true, platform = process.platform } = {},
 ) {
   const base = buildReceipt(sittingText, head);
   const elev = gradeTestLog(ELEVATION_TEST, elevationText, {
@@ -82,10 +82,12 @@ export function buildAlphaReceipt(
   );
   const synthCaught = !plantedElev.ok;
   const plantCaught = base.plant_caught && elev.missingPlants.length === 0 && synthCaught;
-  const pass = base.pass && elev.ok && plantCaught;
-  const measured = elev.ok
-    ? `${base.measured}; ${ELEVATION_TEST} PASS (${elev.checks} checks, 3 archetypes >= 1.5x, planted controls caught)`
-    : `${base.measured}; ${elev.reason}`;
+  const pass = base.pass && sittingRunnerOk && elev.ok && plantCaught;
+  const measured = !sittingRunnerOk
+    ? `${base.measured}; sitting_played_run_test runner failed`
+    : elev.ok
+      ? `${base.measured}; ${ELEVATION_TEST} PASS (${elev.checks} checks, 3 archetypes >= 1.5x, planted controls caught)`
+      : `${base.measured}; ${elev.reason}`;
   return { head, pass, measured, plant_caught: plantCaught };
 }
 
@@ -118,6 +120,7 @@ export function produce({
     ran.logsByTest[ELEVATION_TEST],
     actualHead,
     {
+      sittingRunnerOk: ran.runnerOkMap.sitting_played_run_test !== false,
       elevationRunnerOk: ran.runnerOkMap[ELEVATION_TEST] !== false,
       platform,
     },
