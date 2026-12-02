@@ -7,6 +7,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
@@ -31,6 +32,9 @@ const SEAT_SPEED := 900.0
 const PLATE_AT := Vector2(6.0, 4.0)
 const PLATE_LEAD := CallerTile.SIDE - 8.0
 const PLATE_HEAD := 10.0
+const CALL_DEFER_FRESH_S := 12.0
+const CALL_BREATHE_S := 1.2
+const BEAT_PHASE_TOL := 0.14
 
 static var reduced_motion := false
 
@@ -60,16 +64,23 @@ var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
 var _zones_played := {}
+var _acts_played := {}
 var _intros_played := {}
 var _intro_queue: Array = []
 var _intro_showing := false
 var _intro_row := {}
 var _hello_due := 0
+var _hello_retry := false
 var _calls_played := {}
 var _pair_call_used := false
 var _call := {}
 var _call_fresh := 0.0
 var _call_quiet := LoreRows.CALL_GAP_S
+var _call_urgent := false
+var _deferred_call := {}
+var _deferred_fresh := 0.0
+var _breathe_quiet := CALL_BREATHE_S
+var _beat_wait_from := -1
 var _took_interact := -1000
 
 
@@ -131,32 +142,47 @@ func _on_run_started(_class_id: String) -> void:
 	_calls_played.clear()
 	_pair_call_used = false
 	_call = {}
+	_call_urgent = false
+	_deferred_call = {}
+	_deferred_fresh = 0.0
+	_breathe_quiet = CALL_BREATHE_S
+	_beat_wait_from = -1
 	_call_quiet = LoreRows.CALL_GAP_S
 	if mood == "call":
 		_clear_line()
 	_hello_due = 0
+	_hello_retry = false
 	_took_interact = -1000
 	_zones_played.clear()
+	_acts_played.clear()
 	_intros_played.clear()
 
 
-func _on_stage_entered(stage: int, _retry: bool) -> void:
+func _on_stage_entered(stage: int, retry: bool) -> void:
 	_end_exchange(false)
 	_end_intro()
 	_hello_due = 0
-	_begin_exchange.call_deferred(stage)
+	_hello_retry = retry
+	_begin_exchange.call_deferred(stage, retry)
 
 
-func _begin_exchange(stage: int) -> void:
+func _begin_exchange(stage: int, retry := false) -> void:
 	_hello_due = 0
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
 	if _waits() or _reading() or _call_up():
 		_hello_due = stage
+		_hello_retry = retry
 		return
-	var zone := "%d-%d" % [_game.ctx.stages.world_of(stage), _game.ctx.stages.local(stage)]
+	var world: int = _game.ctx.stages.world_of(stage)
+	var local: int = _game.ctx.stages.local(stage)
+	var zone := "%d-%d" % [world, local]
 	if _zones_played.has(zone):
 		return
+	if not retry and local == 1 and (world == 2 or world == 3) and not _acts_played.has(world):
+		_acts_played[world] = true
+		for act_row in PrologueRows.for_world(world):
+			_exchange.append(act_row)
 	var exchange_id := ""
 	for row in LoreRows.ROWS:
 		if row["kind"] == "exchange" and row["zone"] == zone:
@@ -195,13 +221,27 @@ func _queue_intro(zone: String, warden: bool) -> void:
 		return
 	var pilot: String = _game.run.class_id()
 	var chosen := {}
-	for row in LoreRows.ROWS:
-		if row["kind"] == "intro" and row["zone"] == zone and (row.get("subject", "") == "warden") == warden:
-			if row.get("pilot", pilot) != pilot:
-				continue
-			chosen = row
-			if row.has("pilot"):
-				break
+	if zone == "3-2" and not warden and _game.ctx != null and _game.ctx.profile != null:
+		var pages: Array = _game.ctx.get("pages") if _game.ctx.get("pages") is Array else []
+		var crown := PilotStory.foreman_crown_line(int(_game.run.run_seed), _game.ctx.profile, pages, _game.run)
+		if crown != "":
+			var foreman_name := String(LoreRows.SPEAKERS.get("mind", "The Foreman"))
+			chosen = {
+				"id": "lore.highdraft_core.intro.foreman_crown",
+				"kind": "intro",
+				"zone": "3-2",
+				"subject": "mind",
+				"speaker": foreman_name,
+				"text": "%s: %s" % [foreman_name, crown],
+			}
+	if chosen.is_empty():
+		for row in LoreRows.ROWS:
+			if row["kind"] == "intro" and row["zone"] == zone and (row.get("subject", "") == "warden") == warden:
+				if row.get("pilot", pilot) != pilot:
+					continue
+				chosen = row
+				if row.has("pilot"):
+					break
 	if not chosen.is_empty():
 		var entry := chosen.duplicate()
 		entry["intro_key"] = key
@@ -318,7 +358,12 @@ func dismiss_exchange() -> void:
 
 func stand_down() -> void:
 	_hello_due = 0
+	_hello_retry = false
 	_call = {}
+	_call_urgent = false
+	_deferred_call = {}
+	_deferred_fresh = 0.0
+	_beat_wait_from = -1
 	_end_exchange(false)
 	_end_intro()
 	hush()
@@ -362,11 +407,31 @@ func _call_event_4(a, b, c, d, event: String) -> void:
 
 
 func call_caused(event: String, args: Array) -> Dictionary:
-	if _call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty() or not _game.flow.in_play() or _fight():
+	if event == "player_hit":
+		_breathe_quiet = 0.0
+		_beat_wait_from = -1
+	if _call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty() or not _game.flow.in_play():
 		return {}
 	var row := _call_for(event, args)
 	if row.is_empty():
 		return {}
+	if _is_urgent_call(row):
+		_deferred_call = {}
+		_deferred_fresh = 0.0
+		_beat_wait_from = -1
+		_call = row
+		_call_fresh = LoreRows.CALL_FRESH_S
+		_tick_call(0.0)
+		return row
+	if _in_combat():
+		if _deferred_call.is_empty():
+			_deferred_call = row
+			_deferred_fresh = CALL_DEFER_FRESH_S
+			_beat_wait_from = -1
+		return {}
+	_deferred_call = {}
+	_deferred_fresh = 0.0
+	_beat_wait_from = -1
 	_call = row
 	_call_fresh = LoreRows.CALL_FRESH_S
 	_tick_call(0.0)
@@ -404,9 +469,42 @@ func _call_holds(row: Dictionary) -> bool:
 	return _game.run.hp > 0.0 and _game.run.hp < _game.run.max_hp * LoreRows.CALL_LOW_HULL
 
 
+func _is_urgent_call(row: Dictionary) -> bool:
+	return String(row.get("when", "")) == "low_hull"
+
+
 func _fight() -> bool:
 	var flow = _game.flow
 	return WhyCallout.warden_fight_live(flow) or (flow.state_name() == "boss" and flow.boss_active)
+
+
+func _screen_fighting() -> bool:
+	var busy = _game.ctx.get("screen_busy") if _game != null and _game.get("ctx") != null else null
+	return busy != null and busy.fighting()
+
+
+func _in_combat() -> bool:
+	return _fight() or _screen_fighting()
+
+
+func _beat_release_ready() -> bool:
+	var audio = _audio()
+	var engine = audio.get("engine") if audio != null else null
+	if engine == null or not engine.has_method("beat_len") or not engine.has_method("bpm"):
+		return true
+	var blen: int = int(engine.beat_len())
+	var clk: int = int(engine.get("clock"))
+	if blen <= 0 or clk <= 0:
+		return true
+	var cur_beat: int = clk / blen
+	var phase: float = float(clk % blen) / float(blen)
+	var period: float = 60.0 / maxf(float(engine.bpm()), 120.0)
+	if _beat_wait_from < 0:
+		if phase <= BEAT_PHASE_TOL:
+			return true
+		_beat_wait_from = cur_beat
+		return false
+	return cur_beat > _beat_wait_from or _breathe_quiet >= CALL_BREATHE_S + period
 
 
 func _pilot_free(class_id: String) -> bool:
@@ -427,12 +525,18 @@ func _call_up() -> bool:
 
 func _end_call() -> void:
 	_call = {}
+	_call_urgent = false
+	_deferred_call = {}
+	_deferred_fresh = 0.0
+	_beat_wait_from = -1
 	if _call_up():
 		hush()
 
 
-func _call_may_speak() -> bool:
-	if not _game.flow.in_play() or _waits() or _fight() or _reading():
+func _call_may_speak(urgent := false) -> bool:
+	if not _game.flow.in_play() or _waits() or _reading():
+		return false
+	if not urgent and _in_combat():
 		return false
 	var opening = _game.get("opening")
 	if opening != null and opening.live:
@@ -440,33 +544,58 @@ func _call_may_speak() -> bool:
 	return not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
 
 
+func _deliver_call(row: Dictionary, urgent: bool) -> void:
+	if not _call_holds(row):
+		return
+	_calls_played[row["id"]] = true
+	if bool(row.get("consumes_pair_budget", false)):
+		_pair_call_used = true
+	var codex_id := String(row.get("codex_id", ""))
+	if codex_id != "" and _game.codex != null and _game.codex.has_method("mark_known"):
+		_game.codex.mark_known(codex_id)
+	for other in LoreRows.CALLS:
+		if other["id"] == row["id"] or (row.has("pilot") and row.has("on") and other.has("pilot") and other["on"] == row["on"]):
+			_calls_played[other["id"]] = true
+	_call_quiet = 0.0
+	_call_urgent = urgent
+	var words := LoreRows.call_text(row, _game.run.run_seed)
+	_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words))
+
+
 func _tick_call(delta: float) -> void:
 	_call_quiet += delta
-	if _call_up() and _fight():
-		hush()
-	if _call.is_empty():
-		return
-	if _call_may_speak():
-		var row := _call
-		_call = {}
-		if not _call_holds(row):
+	var combat := _in_combat()
+	if combat:
+		_breathe_quiet = 0.0
+		_beat_wait_from = -1
+		if _call_up() and not _call_urgent:
+			hush()
+	else:
+		_breathe_quiet += delta
+	if not _call.is_empty():
+		var urgent := _is_urgent_call(_call)
+		if _call_may_speak(urgent):
+			var row := _call
+			_call = {}
+			_deliver_call(row, urgent)
 			return
-		_calls_played[row["id"]] = true
-		if bool(row.get("consumes_pair_budget", false)):
-			_pair_call_used = true
-		var codex_id := String(row.get("codex_id", ""))
-		if codex_id != "" and _game.codex != null and _game.codex.has_method("mark_known"):
-			_game.codex.mark_known(codex_id)
-		for other in LoreRows.CALLS:
-			if other["id"] == row["id"] or (row.has("pilot") and row.has("on") and other.has("pilot") and other["on"] == row["on"]):
-				_calls_played[other["id"]] = true
-		_call_quiet = 0.0
-		var words := LoreRows.call_text(row, _game.run.run_seed)
-		_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words))
+		_call_fresh -= delta
+		if _call_fresh <= 0.0:
+			_call = {}
 		return
-	_call_fresh -= delta
-	if _call_fresh <= 0.0:
-		_call = {}
+	if _deferred_call.is_empty():
+		return
+	if not combat and _breathe_quiet >= CALL_BREATHE_S and _call_may_speak(false) and _beat_release_ready():
+		var held := _deferred_call
+		_deferred_call = {}
+		_deferred_fresh = 0.0
+		_beat_wait_from = -1
+		_deliver_call(held, false)
+		return
+	_deferred_fresh -= delta
+	if _deferred_fresh <= 0.0:
+		_deferred_call = {}
+		_beat_wait_from = -1
 
 
 func _voice(speaker: String, words: String) -> float:
@@ -632,7 +761,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_turn()
 	if _hello_due > 0 and not _waits():
-		_begin_exchange(_hello_due)
+		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
 	if not visible:

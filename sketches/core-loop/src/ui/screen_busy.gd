@@ -12,6 +12,7 @@ var _sources: Array[Callable] = []
 var _combat := false
 var _fights := {}
 var _quiet_for := INF
+var _combat_quiet := INF
 var _waiting: Array[String] = []
 var _firsts := {}
 var _holder := ""
@@ -30,13 +31,13 @@ func setup(ctx) -> void:
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
 	events.boss_defeated.connect(func(): _fights.erase("boss"))
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
-	events.run_started.connect(func(_class_id: String): fight_over(); drop_all())
-	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over())
+	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
+	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF)
 	events.stage_content_cleared.connect(func(reason: String):
 		if reason != "arena_retry":
 			_fights.clear())
 	events.run_ended.connect(func(_won: bool): drop_all())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0)
+	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0)
 
 
 func add_source(source: Callable) -> void:
@@ -50,6 +51,16 @@ func fight_over() -> void:
 
 func fighting() -> bool:
 	return _combat or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+
+
+func combat_quiet() -> float:
+	return _combat_quiet
+
+
+func calm_for(hold: float) -> bool:
+	if is_inside_tree() and get_tree().paused:
+		return false
+	return not fighting() and _combat_quiet >= hold
 
 
 func busy() -> bool:
@@ -154,3 +165,7 @@ func step(delta: float) -> void:
 		_quiet_for = 0.0
 	else:
 		_quiet_for += delta
+	if fighting():
+		_combat_quiet = 0.0
+	else:
+		_combat_quiet += delta
