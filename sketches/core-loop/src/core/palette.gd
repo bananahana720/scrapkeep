@@ -376,6 +376,7 @@ static func reset_for_tests(drop_textures := false) -> void:
 	_hdri_sky = null
 	_look_jobs.clear()
 	_slot_materials.clear()
+	_color_constants.clear()
 	_checkers.clear()
 	_target_surfaces.clear()
 	_target_clutter.clear()

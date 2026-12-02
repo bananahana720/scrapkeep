@@ -80,7 +80,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"drop_landing", "return_launch_arpeggio", "crater_hold", "shell_spring",
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
 	"active_cutting_torch",
-	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise",
+	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "bay_lounge_in", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
@@ -155,7 +155,7 @@ const TRIM_DB := {
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
-	"steam_whistle_rise": -8.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
+	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
 	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "marble_tick_ladder": -10.0, "pins_crash": -5.0, "bay_lounge_in": -8.0,
 	"bay_slingshot_out": -7.0, "menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
@@ -1198,6 +1198,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _ride_sheet_swell()
 		"steam_whistle_rise":
 			return _steam_whistle_rise()
+		"reactor_vent_sine_plume":
+			return _reactor_vent_sine_plume()
 		"cannon_bang_rail_whoosh":
 			return _cannon_bang_rail_whoosh()
 		"sluice_gush_roar":
@@ -2577,6 +2579,10 @@ static func _ride_sheet_swell() -> PackedFloat32Array:
 
 static func _steam_whistle_rise() -> PackedFloat32Array:
 	return _mix([[_fm(0.7, 520.0, 1.0, 0.5, 0.0, 7.0), 0, 0.8], [_noise(0.7, 4200.0, 5500.0, 0.0, 0.2), 0, 0.2]])
+
+
+static func _reactor_vent_sine_plume() -> PackedFloat32Array:
+	return _mix([[_tone(0.65, 290.0, 580.0, "sine", 2.8), 0, 0.8], [_noise(0.55, 2600.0, 4200.0, 1.8, 0.05), 0, 0.25]])
 
 
 static func _cannon_bang_rail_whoosh() -> PackedFloat32Array:

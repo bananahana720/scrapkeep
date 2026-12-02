@@ -81,6 +81,19 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
 const Swatter := preload("res://src/combat/swatter.gd")
 const W50_ASSET_HOOKS_PATH := "res://src/presentation/w50_asset_hooks.gd"
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const ExperimentalSetpieceCraft := preload("res://src/presentation/craft/experimental_setpiece_craft.gd")
+const ExperimentalAudioBank := preload("res://src/presentation/experimental_audio_bank.gd")
+const LiveRunBridge := preload("res://src/experimental/live_run_bridge.gd")
+const BossModel := preload("res://src/boss/boss_model.gd")
+const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
+const CraftShowcaseAssembly := preload("res://src/presentation/craft/craft_showcase_assembly.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -246,6 +259,20 @@ func _reset() -> void:
 				hooks.reset_for_tests()
 			elif hooks.has_method("_reset"):
 				hooks._reset()
+	CraftPropMeshes.reset_for_tests()
+	EnemyBossCraft.reset_for_tests()
+	ExperimentalSetpieceCraft.reset_for_tests()
+	ExperimentalAudioBank._reset()
+	LiveRunBridge._reset()
+	BossModel.reset_for_tests()
+	CampCraftMeshes.reset_for_tests()
+	ParkRecipes._reset()
+	World23ChunkCraft._reset()
+	CraftShowcaseAssembly.reset_for_tests()
+	Enemy.reset_for_tests()
+	MotionPrefs.reset_for_tests()
+	UiTokens.reduced_motion = false
+	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
 	Glyphs.device = "kbm"
 	SettingsPages.last_page = 0

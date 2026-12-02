@@ -4,6 +4,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  FAULT_SWITCHES,
+  ID_COMPARE_LEGACY,
+  L14_STATIC_VAR_BASELINE,
+  L15_HZ_BASELINE,
   applyBaseline,
   baselineFrom,
   formatFinding,
@@ -19,6 +23,14 @@ import {
   lintL9,
   lintL10,
   parseLintArgs,
+  lintL11,
+  lintL12,
+  lintL13,
+  lintL14,
+  lintL15,
+  lintSketch,
+  parseBatchDriverRefs,
+  parseBatchDriverVars,
   parseTuning,
   syncBaseline,
 } from "./sketch-lint.mjs";
@@ -232,6 +244,234 @@ test("L10 flags a write to the ball's body, passes reads and other bodies, and h
   );
 });
 
+test("L11 flags raw map/pilot ID comparisons outside owning tables and holds legacy counts", () => {
+  const planted = [
+    'if map_id == "park_dam":\n\tpass\n',
+    'if "park_pit" != cur_map:\n\tpass\n',
+    'if pilot == "tarn":\n\tpass\n',
+    'if class_id in ["pylon_engineer", "tally"]:\n\tpass\n',
+  ];
+  for (const text of planted) {
+    assert.deepEqual(
+      lintL11("x/foo.gd", "src/combat/foo.gd", text, {}).map((item) => `${item.rule} ${item.line}`),
+      ["L11 1"],
+      text,
+    );
+  }
+  const allowedPasses = [
+    'if map_id == "park_dam":\n\tpass\n',
+    'var row := {"map": "park_dam", "pilot": "tarn"}\n',
+    '# if pilot == "tarn":\n',
+  ];
+  assert.deepEqual(lintL11("x/park_defs.gd", "src/core/park_defs.gd", allowedPasses[0], {}), []);
+  assert.deepEqual(lintL11("x/dev_stage.gd", "src/dev/dev_stage.gd", allowedPasses[0], {}), []);
+  assert.deepEqual(lintL11("x/foo.gd", "src/combat/foo.gd", allowedPasses[1], {}), []);
+  assert.deepEqual(lintL11("x/foo.gd", "src/combat/foo.gd", allowedPasses[2], {}), []);
+
+  const legacy = { "src/combat/foo.gd": { sites: 1, why: "legacy" } };
+  const one = 'if pilot == "tarn":\n\tpass\n';
+  assert.deepEqual(lintL11("x/foo.gd", "src/combat/foo.gd", one, legacy), []);
+  assert.deepEqual(
+    lintL11("x/foo.gd", "src/combat/foo.gd", one + one, legacy).map((item) => item.line),
+    [1, 3],
+  );
+  assert.match(
+    lintL11("x/foo.gd", "src/combat/foo.gd", "var ok := true\n", legacy)[0].message,
+    /remove the entry/,
+  );
+});
+
+test("L11 flags StringName compares, match arms and ID prefix tests, and leaves table rows alone", () => {
+  const planted = [
+    ['if pilot == &"tarn":\n\tpass\n', [1]],
+    ['if map_id != &"park_dam":\n\tpass\n', [1]],
+    ['if &"tally" == pilot:\n\tpass\n', [1]],
+    ['if pilot == StringName("tarn"):\n\tpass\n', [1]],
+    ['if pilot in [&"rivet", &"tarn"]:\n\tpass\n', [1]],
+    ['if pilot == "tarn":\n\tpass\n', [1]],
+    ['match pilot_id:\n\t"tarn":\n\t\treturn 1\n\t_:\n\t\treturn 0\n', [2]],
+    ['match pilot_id:\n\t&"tarn":\n\t\treturn 1\n', [2]],
+    ['match pilot_id:\n\t"rivet", "tarn":\n\t\treturn 1\n', [2]],
+    ['match pilot_id:\n\t"tarn": return 1\n\t"tally": return 2\n', [2, 3]],
+    [
+      'func f():\n\tmatch map_id:\n\t\t"park_dam":\n\t\t\tmatch pilot:\n\t\t\t\t"tally":\n\t\t\t\t\tpass\n',
+      [3, 5],
+    ],
+    ['if map_id.begins_with("park_"):\n\tpass\n', [1]],
+    ['if pilot.begins_with(&"tarn"):\n\tpass\n', [1]],
+  ];
+  for (const [text, lines] of planted) {
+    assert.deepEqual(
+      lintL11("x/foo.gd", "src/combat/foo.gd", text, {}).map((item) => item.line),
+      lines,
+      text,
+    );
+  }
+  const passes = [
+    'const ROWS := {\n\t"tarn": {"hull": 3},\n\t"tally": 2,\n}\n',
+    'match kind:\n\t"chaser":\n\t\tvar row := {\n\t\t\t"tarn": 1,\n\t\t}\n',
+    'match kind:\n\t"chaser":\n\t\treturn "tarn"\n',
+    'match kind:\n\t"chaser":\n\t\tpass\nvar rows := {\n\t"tarn": 1,\n}\n',
+    'var pilot := &"tarn"\n',
+    'if part.begins_with("part_"):\n\tpass\n',
+    '# match pilot:\n#\t"tarn":\n',
+  ];
+  for (const text of passes) {
+    assert.deepEqual(lintL11("x/foo.gd", "src/combat/foo.gd", text, {}), [], text);
+  }
+  const arm = 'match pilot_id:\n\t"tarn":\n\t\treturn 1\n';
+  assert.deepEqual(lintL11("x/class_def.gd", "src/core/class_def.gd", arm, {}), []);
+  const legacy = { "src/combat/foo.gd": { sites: 1, why: "legacy" } };
+  assert.deepEqual(lintL11("x/foo.gd", "src/combat/foo.gd", arm, legacy), []);
+  assert.deepEqual(
+    lintL11("x/foo.gd", "src/combat/foo.gd", arm + 'var b := pilot == &"tarn"\n', legacy).map(
+      (item) => item.line,
+    ),
+    [2, 4],
+  );
+});
+
+test("L11's frozen allow table matches the game source, and a planted branch in a listed file fails", () => {
+  for (const [rel, row] of Object.entries(ID_COMPARE_LEGACY)) {
+    const text = readFileSync(path.join(sketchDir, rel), "utf8");
+    assert.deepEqual(lintL11(rel, rel, text), [], rel);
+    assert.equal(lintL11(rel, rel, text, {}).length, row.sites, rel);
+    for (const plant of [
+      '\nfunc _planted(p):\n\tmatch p:\n\t\t"tarn":\n\t\t\tpass\n',
+      '\nfunc _planted(p):\n\treturn p == &"tarn"\n',
+      '\nfunc _planted(p):\n\treturn p == "tarn"\n',
+    ]) {
+      assert.equal(lintL11(rel, rel, text + plant).length, row.sites + 1, `${rel} ${plant}`);
+    }
+  }
+});
+
+test("L12 flags a write to a fault switch from game code, and passes reads, the declaration and the home's reset", () => {
+  const switches = {
+    lead_plant: { home: "src/combat/pack_pressure.gd", why: "a planted lead" },
+    _test_pending: { home: "src/core/cosmetics.gd", why: "planted pending art" },
+  };
+  const fails = [
+    'PackPressure.lead_plant = "full"\n',
+    'lead_plant = "none"\n',
+    'lead_plant += "x"\n',
+    'PackPressure.set("lead_plant", "full")\n',
+    "pressure.set_deferred(&'lead_plant', \"full\")\n",
+    'Cosmetics._test_pending = ["outfit_rivet_hood"]\n',
+    'Cosmetics._test_pending.append("outfit_rivet_hood")\n',
+    "_test_pending . clear()\n",
+    'Cosmetics._test_pending[0] = "outfit_rivet_hood"\n',
+    "_test_pending [i] += 1\n",
+    'Cosmetics._test_pending[ids[0]] = "x"\n',
+    '_test_pending[0].push_back("outfit_rivet_hood")\n',
+    'lead_plant["mode"] = "full"\n',
+  ];
+  for (const text of fails) {
+    assert.deepEqual(
+      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches).map(
+        (item) => `${item.rule} ${item.line}`,
+      ),
+      ["L12 2"],
+      text,
+    );
+  }
+  const passes = [
+    'if PackPressure.lead_plant == "full":\n',
+    'if lead_plant != "none" and lead_plant <= "z":\n',
+    "var held := Cosmetics._test_pending.has(id)\n",
+    "for id in PENDING_ART + _test_pending:\n",
+    'if Cosmetics._test_pending[0] == "outfit_rivet_hood":\n',
+    "var first = _test_pending[0]\n",
+    'if lead_plant["mode"] != "none" and _test_pending[i] <= "z":\n',
+    'var row := {"lead_plant": "full"}\n',
+    'var unlead_plant = "full"\n',
+    '# PackPressure.lead_plant = "full"\n',
+  ];
+  for (const text of passes) {
+    assert.deepEqual(
+      lintL12("x/world.gd", "src/world/world.gd", `func _go():\n\t${text}`, switches),
+      [],
+      text,
+    );
+  }
+  const home =
+    'static var lead_plant := ""\n\n\nstatic func reset_for_tests() -> void:\n\tlead_plant = ""\n\n\nstatic func lead() -> String:\n\treturn lead_plant\n';
+  assert.deepEqual(
+    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", home, switches),
+    [],
+  );
+  const armed = `${home}\n\nstatic func arm() -> void:\n\tlead_plant = "full"\n`;
+  assert.deepEqual(
+    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", armed, switches).map(
+      (item) => item.line,
+    ),
+    [13],
+  );
+  const borrowed = 'func reset_for_tests() -> void:\n\tPackPressure.lead_plant = ""\n';
+  assert.equal(lintL12("x/world.gd", "src/world/world.gd", borrowed, switches).length, 1);
+  assert.match(
+    lintL12("x/pack_pressure.gd", "src/combat/pack_pressure.gd", "var other := 1\n", switches)[0]
+      .message,
+    /no longer declares: remove the entry/,
+  );
+});
+
+test("L12's switch table matches the game source, and a planted write from src/ fails", () => {
+  const homes = new Set(Object.values(FAULT_SWITCHES).map((row) => row.home));
+  for (const rel of homes) {
+    const text = readFileSync(path.join(sketchDir, rel), "utf8");
+    assert.deepEqual(lintL12(rel, rel, text), [], rel);
+  }
+  const other = "src/world/world.gd";
+  const world = readFileSync(path.join(sketchDir, other), "utf8");
+  assert.deepEqual(lintL12(other, other, world), []);
+  for (const [name, row] of Object.entries(FAULT_SWITCHES)) {
+    const home = readFileSync(path.join(sketchDir, row.home), "utf8");
+    assert.match(home, new RegExp(`^(?:static\\s+)?var\\s+${name}\\b`, "m"), name);
+    const plant = `\nfunc _planted(holder) -> void:\n\tholder.${name} = null\n`;
+    assert.equal(lintL12(row.home, row.home, home + plant).length, 1, `${row.home} ${name}`);
+    assert.equal(lintL12(other, other, world + plant).length, 1, `${other} ${name}`);
+    assert.match(lintL12(other, other, world + plant)[0].message, new RegExp(name));
+    for (const write of [
+      `holder.${name}[0] = null`,
+      `holder.${name}.append(null)`,
+      `holder.${name}.push_back(null)`,
+    ]) {
+      const indexed = `\nfunc _planted(holder) -> void:\n\t${write}\n`;
+      assert.equal(lintL12(other, other, world + indexed).length, 1, `${other} ${write}`);
+    }
+  }
+});
+
+test("L13 flags raw DisplayServer.get_name() in src/ outside app_shell.gd and names AppShell.headless()", () => {
+  const pastMistake = [
+    "static func _is_headless_audio() -> bool:",
+    "\tvar disp := DisplayServer.get_name().to_lower()",
+    '\treturn disp == "headless"',
+  ].join("\n");
+  const bad = lintL13(
+    "sketches/core-loop/src/experimental/live_run_bridge.gd",
+    "src/experimental/live_run_bridge.gd",
+    pastMistake,
+  );
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].rule, "L13");
+  assert.equal(bad[0].line, 2);
+  assert.match(bad[0].message, /AppShell\.headless\(\)/);
+  assert.deepEqual(
+    lintL13("sketches/core-loop/src/core/app_shell.gd", "src/core/app_shell.gd", pastMistake),
+    [],
+  );
+  assert.deepEqual(
+    lintL13(
+      "sketches/core-loop/src/experimental/live_run_bridge.gd",
+      "src/experimental/live_run_bridge.gd",
+      "static func _is_headless_audio() -> bool:\n\treturn AppShell.headless()\n",
+    ),
+    [],
+  );
+});
+
 test("L8 passes a listed sim read, and flags a drifted count and a stale entry", () => {
   const allowed = { "src/presentation/hero_assets.gd": { sites: 1, why: "sight target" } };
   const lens = "var dir = target.ball_position() - origin\n";
@@ -367,27 +607,24 @@ test("L4 flags stray files under tests/ and a unit file that is not a case", () 
 const header = "test\towner\treason\tadded\tdeadline";
 const row = (name) => `${name}\tO1\treason\t2026-10-01\twave 3`;
 
-test("L5 passes a well-formed file", () => {
-  assert.deepEqual(
-    lintL5([header, row("a_test"), row("b_test")].join("\n") + "\n", new Set(["a_test", "b_test"])),
-    [],
-  );
+test("L5 passes a retired header-only file", () => {
+  assert.deepEqual(lintL5(header + "\n", new Set(["a_test", "b_test"])), []);
 });
 
-test("L5 fails on four entries, a missing test, a duplicate, a bad header and a short row", () => {
-  const names = ["a", "b", "c", "d"].map((name) => `${name}_test`);
+test("L5 fails on any entry when retired (max 0), a missing test, a duplicate, a bad header and a short row", () => {
+  const names = ["a", "b"].map((name) => `${name}_test`);
   const exists = new Set(names);
-  assert.match(lintL5([header, ...names.map(row)].join("\n"), exists)[0].message, /4 entries/);
   assert.match(
-    lintL5([header, row("gone_test")].join("\n"), exists)[0].message,
-    /not an existing top-level test/,
+    lintL5([header, row("a_test")].join("\n"), exists)[0].message,
+    /1 entries; QUARANTINE\.tsv is retired \(max 0\), use KNOWN-FAILING\.tsv/,
   );
-  assert.match(
-    lintL5([header, row("a_test"), row("a_test")].join("\n"), exists)[0].message,
-    /listed twice/,
-  );
+  const missing = lintL5([header, row("gone_test")].join("\n"), exists);
+  assert.ok(missing.some((f) => /not an existing top-level test/.test(f.message)));
+  const dup = lintL5([header, row("a_test"), row("a_test")].join("\n"), exists);
+  assert.ok(dup.some((f) => /listed twice/.test(f.message)));
   assert.match(lintL5("test\towner\n", exists)[0].message, /header/);
-  assert.match(lintL5([header, "a_test\tO1"].join("\n"), exists)[0].message, /needs test, owner/);
+  const shortRow = lintL5([header, "a_test\tO1"].join("\n"), exists);
+  assert.ok(shortRow.some((f) => /needs test, owner/.test(f.message)));
 });
 
 test("the baseline silences listed offenders and shrinks only", () => {
@@ -915,4 +1152,137 @@ test("syncBaseline strictly ratchets downward and refuses any raised count, new 
     parseLintArgs(["--sketch", "core-loop", "--update-arch-baseline"]).syncBaseline,
     true,
   );
+});
+
+test("L14 passes the checked-out core-loop src tree and parses test_batch_driver refs", () => {
+  const driverText = readFileSync(path.join(sketchDir, "tools", "test_batch_driver.gd"), "utf8");
+  const refs = parseBatchDriverRefs(driverText);
+  assert.ok(refs.size >= 80, `expected >= 80 driver refs, got ${refs.size}`);
+  assert.ok(refs.has("src/build/parts.gd"));
+  assert.ok(refs.has("src/core/challenge_dials.gd"));
+  assert.ok(L14_STATIC_VAR_BASELINE.size > 0);
+  const findings = lintSketch("core-loop").filter((item) => item.rule === "L14");
+  assert.deepEqual(findings, []);
+});
+
+test("L14 blocks a new unwired static var and fails when a registered file adds a second unreset static var", () => {
+  const file = "sketches/core-loop/src/presentation/planted_craft_cache.gd";
+  const rel = "src/presentation/planted_craft_cache.gd";
+  const srcWithReset = [
+    "extends RefCounted",
+    "",
+    "static var _leaked_cache := {}",
+    "const SAFE := 1",
+    "var inst := 0",
+    "static func reset_for_tests() -> void:",
+    "\t_leaked_cache.clear()",
+    "",
+  ].join("\n");
+  const emptyRefs = parseBatchDriverRefs("extends RefCounted\n");
+  const bad = lintL14(file, rel, srcWithReset, emptyRefs, new Set());
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].rule, "L14");
+  assert.equal(bad[0].line, 3);
+  assert.match(bad[0].message, /_leaked_cache/);
+  assert.match(bad[0].message, /sketches\/core-loop\/tools\/test_batch_driver\.gd _reset\(\)/);
+  assert.match(bad[0].message, /clear _leaked_cache in the script's reset method/);
+
+  const driverWithPath =
+    'const Planted := preload("res://src/presentation/planted_craft_cache.gd")\n';
+  const wiredRefs = parseBatchDriverRefs(driverWithPath);
+  const wiredVars = parseBatchDriverVars(driverWithPath);
+  assert.deepEqual(lintL14(file, rel, srcWithReset, wiredRefs, new Set(), wiredVars), []);
+
+  const srcSecondLeak = [
+    "extends RefCounted",
+    "",
+    "static var _leaked_cache := {}",
+    "static var _second_leak := {}",
+    "static func reset_for_tests() -> void:",
+    "\t_leaked_cache.clear()",
+    "",
+  ].join("\n");
+  const secondBad = lintL14(file, rel, srcSecondLeak, wiredRefs, new Set(), wiredVars);
+  assert.equal(secondBad.length, 1);
+  assert.equal(secondBad[0].rule, "L14");
+  assert.equal(secondBad[0].line, 4);
+  assert.match(secondBad[0].message, /_second_leak/);
+  assert.match(
+    secondBad[0].message,
+    /sketches\/core-loop\/tools\/test_batch_driver\.gd _reset\(\)/,
+  );
+  assert.match(secondBad[0].message, /clear _second_leak in the script's reset method/);
+
+  const driverDirect = `${driverWithPath}func _reset() -> void:\n\tPlanted._second_leak = {}\n`;
+  assert.deepEqual(
+    lintL14(
+      file,
+      rel,
+      srcSecondLeak,
+      parseBatchDriverRefs(driverDirect),
+      new Set(),
+      parseBatchDriverVars(driverDirect),
+    ),
+    [],
+  );
+
+  const baselined = new Set([`${rel}:_leaked_cache`]);
+  assert.deepEqual(lintL14(file, rel, srcWithReset, emptyRefs, baselined), []);
+  assert.deepEqual(
+    lintL14(file, rel, "# static var _commented := {}\nvar ok := 1\n", emptyRefs, new Set()),
+    [],
+  );
+});
+
+test("L15 passes the checked-out core-loop tests tree and blocks a 60 Hz literal in find_in_fight_test.gd", () => {
+  assert.ok(Object.keys(L15_HZ_BASELINE).length > 0);
+  const findings = lintSketch("core-loop").filter((item) => item.rule === "L15");
+  assert.deepEqual(findings, []);
+  const findRel = "tests/find_in_fight_test.gd";
+  const findText = readFileSync(path.join(sketchDir, findRel), "utf8");
+  const regressed = `${findText}\nconst REGRESSED_FRAMES := int(ScreenBusy.FIND_HOLD * 60.0)\n`;
+  const bad = lintL15(`sketches/core-loop/${findRel}`, findRel, regressed);
+  assert.equal(bad.length, 1);
+  assert.match(bad[0].message, /Engine\.physics_ticks_per_second/);
+});
+
+test("L15 blocks hardcoded 60 Hz physics frame math and passes Engine.physics_ticks_per_second", () => {
+  const file = "sketches/core-loop/tests/planted_find_in_fight_test.gd";
+  const rel = "tests/planted_find_in_fight_test.gd";
+  const badSrc = [
+    "extends SceneTree",
+    "const FIND_FRAMES := int(ScreenBusy.FIND_HOLD * 60.0)",
+    "const DT := 1.0 / 60.0",
+    "const STEP := 1.0 / 60",
+    "func _wait() -> void:",
+    "\tawait physics_frame",
+    "",
+  ].join("\n");
+  const bad = lintL15(file, rel, badSrc, {});
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line}`),
+    ["L15 2", "L15 3", "L15 4"],
+  );
+  assert.match(bad[0].message, /Engine\.physics_ticks_per_second/);
+
+  const goodSrc = [
+    "extends SceneTree",
+    "func _frames_for(seconds: float) -> int:",
+    "\treturn int(ceil(seconds * Engine.physics_ticks_per_second))",
+    "func _wait() -> void:",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second)",
+    "\tawait physics_frame",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL15(file, rel, goodSrc, {}), []);
+
+  const nonPhysics = "extends SceneTree\nconst DT := 1.0 / 60.0\nfunc _run():\n\tpass\n";
+  assert.deepEqual(lintL15(file, rel, nonPhysics, {}), []);
+
+  assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 3 }), []);
+  assert.deepEqual(lintL15(file, rel, badSrc, { [rel]: 4 }), []);
+  const ratcheted = lintL15(file, rel, badSrc, { [rel]: 2 });
+  assert.equal(ratcheted.length, 3);
+  assert.match(ratcheted[0].message, /Engine\.physics_ticks_per_second/);
+  assert.match(ratcheted[0].message, /L15_HZ_BASELINE allows 2/);
 });

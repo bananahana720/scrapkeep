@@ -105,7 +105,7 @@ flowchart TD
   build --> core
 ```
 
-- **Enforced upward-edge ratchet (`L11b`)**: reduced from `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites (`aa5c74047`) to **`291`** upward sites + **`0`** unconditional `res://tests/*.gd` imports (`3e8b944fb`). `src/dev/` sits above `game` as a leaf allowed to inspect all layers (`LAYER_ALLOW.dev`), while `game -> dev` is permitted strictly as a runtime `load()` seam (`!compileTime`, guarded by `if dev and not test_mode`).
+- **Enforced upward-edge ratchet (`L11b`)**: reduced from `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites (`aa5c74047`) to **`291`** (`3e8b944fb`), then reconciled to **`317`** upward sites + **`0`** unconditional `res://tests/*.gd` imports after merging `origin/main` `0d422144b` presentation-craft modules (`cand/full-alpha-rc`). `src/dev/` sits above `game` as a leaf allowed to inspect all layers (`LAYER_ALLOW.dev`), while `game -> dev` is permitted strictly as a runtime `load()` seam (`!compileTime`, guarded by `if dev and not test_mode`).
 - **Enforced cross-file private `_` reach-in ratchet (`L12`)**: reduced from `908` genuine non-virtual sites (`aa5c74047`) to **`468`** (`-440` / `-48.5%`, `3e8b944fb`).
 
 ---

@@ -28,4 +28,4 @@ One home for every fact (`ruling bz`): update the authoritative page below rathe
 | Recording a durable engineering or art lesson | Relevant section of [LESSONS.md](LESSONS.md) or [ART-MISTAKES.md](ART-MISTAKES.md) | Deduplicated rule under its category heading |
 | Writing briefs, reviews, receipts or messages to Andrew | [COMMS.md](COMMS.md) (`ruling cz`) | Self-contained message citing repo paths, commits or PRs — never machine-local scratch paths alone |
 
-**Current focus:** Full-Alpha baseline (`ruling eq`) is live on `main` across Worlds 1–3; next human milestone is Andrew's World 1 sitting followed by the Full-Alpha sitting ([ROADMAP.md](ROADMAP.md), [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md)).
+**Current focus:** Full-Alpha baseline (`rulings eq, es`) is live on `main` across Worlds 1–3; separate World 1 playtesting is skipped in favor of full qualification toward Andrew's single **Full-Alpha sitting** ([ROADMAP.md](ROADMAP.md), [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md)).

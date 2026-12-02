@@ -57,33 +57,28 @@ async function walk(root, directory, keep, skipDir = () => false) {
   return files;
 }
 
+const PRUNE_EXACT_DIRS = new Set([
+  "artifacts/local",
+  "tests/fixtures",
+  "sketches/core-loop/addons",
+]);
+const PRUNE_DIR_NAMES = new Set([
+  ".git",
+  "node_modules",
+  ".godot",
+  "dist",
+  "build",
+  ".venv",
+  "__pycache__",
+]);
+
+function shouldSkipDir(dir) {
+  return PRUNE_EXACT_DIRS.has(dir) || PRUNE_DIR_NAMES.has(path.posix.basename(dir));
+}
+
 async function markdownFiles(root) {
-  const files = [];
-  for (const item of await readdir(root, { withFileTypes: true }))
-    if (item.isFile() && item.name.endsWith(".md")) files.push(item.name);
-  files.push(...(await walk(root, "adr", (file) => file.endsWith(".md"))));
-  files.push(...(await walk(root, "docs", (file) => file.endsWith(".md"))));
-  files.push(...(await walk(root, "project-guide/handoff", (file) => file.endsWith(".md"))));
-  files.push(
-    ...(await walk(
-      root,
-      "sketches/core-loop",
-      (file) => file.endsWith(".md"),
-      (dir) =>
-        dir.startsWith("sketches/core-loop/.godot") ||
-        dir.startsWith("sketches/core-loop/artifacts") ||
-        dir.includes("/node_modules"),
-    )),
-  );
-  files.push(
-    ...(await walk(
-      root,
-      "artifacts",
-      (file) => path.posix.basename(file) === "README.md",
-      (dir) => dir === "artifacts/local",
-    )),
-  );
-  return [...new Set(files)].sort();
+  const files = await walk(root, "", (file) => file.endsWith(".md"), shouldSkipDir);
+  return files.sort();
 }
 
 class Documents {
@@ -131,7 +126,14 @@ async function checkLinks(docs, file) {
   for (const { line: number, target } of extractLocalLinks(lines)) {
     checked++;
     if (target.startsWith("/")) {
-      docs.fail("links", file, number, "non-portable absolute link: " + target);
+      docs.fail(
+        "links",
+        file,
+        number,
+        "non-portable absolute link: " +
+          target +
+          "; replace with a repo-relative path from this file",
+      );
       continue;
     }
     const [rawPath, rawAnchor] = target.split("#");
@@ -152,7 +154,12 @@ async function checkLinks(docs, file) {
         continue;
       }
       if (!(await docs.hasFile(targetFile))) {
-        docs.fail("links", file, number, "missing link target: " + target);
+        docs.fail(
+          "links",
+          file,
+          number,
+          "missing link target: " + target + "; update to an existing repo-relative path",
+        );
         continue;
       }
     }

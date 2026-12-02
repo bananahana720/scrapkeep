@@ -1,3 +1,4 @@
+# smoke: solo (verdict reads wall time: 33 ms main-thread frame cap during park streaming)
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")

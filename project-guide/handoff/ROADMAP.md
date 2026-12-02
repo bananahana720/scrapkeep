@@ -6,24 +6,17 @@ Ordered by milestone exit criteria rather than calendar dates. Live baseline and
 
 - **Goal:** A finished-feeling Linux alpha (`Scrapkeep.AppImage`), accepted by Andrew across 11 areas on the Sitting Kit (`project-guide/handoff/sitting-kit/`) with zero `"Not yet"` marks, zero open blockers, RTX 4080 frame times in budget (`<= 16.7 ms`), and zero placeholders.
 - **Unified Full-Alpha baseline on `main`:** Waves 45–51 landed flat on `main` (`ruling ep`, `ruling eq`), lifting `ruling at`: all three worlds (Spillway, Dig, Highdraft), six authored parks, three 3-phase bosses (Brindle, Waking, Mind), six skill-cadence pilots (`ruling ek`) plus hidden 7th pilot Patch (`ruling dl`), ability mutations (`ruling eg`), heft destructibles (`ruling eh`), graphic-novel HUD/ink outlines, 3-stem `AceSequencer` score, and 11/11 TLA+ proofs are live in `sketches/core-loop`.
-- **Two-sitting acceptance order (`ruling cs`):** Andrew plays the **World 1 sitting** first, we land his Sitting Kit fixes, and he then plays the **Full-Alpha sitting** across Worlds 1–3.
+- **Consolidated Full-Alpha acceptance order (`ruling es`):** Separate World 1 human playtesting (`ruling cs`/`er`) is skipped; Worlds 1–3 are qualified together in one push and delivered to Andrew in the single **Full-Alpha sitting** as `Scrapkeep.AppImage` on `ahana`.
 
-## Phase 1: World 1 sitting (Spillway: Title, Camp, Dam, Flume, Brindle)
+## Phase 1: Full-Alpha pre-sitting qualification (Worlds 1–3)
 
-### Remaining before cut-and-play
-1. **Close narrow calibration tails:** Settle the four 48-seed band tails (`OI-06` in [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md)) under `ruling cu` (harder by movement, never easier).
-2. **Release film & Sitting Gate (`rulings dt, dz, ef, eo`):** Run the whole-World-1 first-timer PC film (`E4-05`) with planted control, close remaining World 1 [PLAY-FINDINGS.tsv](PLAY-FINDINGS.tsv) rows, pass the full release gate, verify `npm run sketch:world1-bands -- --sitting --head <sha>` prints `READY` across all 35 active `gate` rows, and install the rollback-safe Linux build on `ahana`.
-3. **Andrew plays World 1 (`--profile=sitting-earned --sitting-notes`, `rulings cg, cs`):** Marks verdicts on the Sitting Kit (`npm run sitting-kit`) against the feel/ear/hardware prompts in [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md) §3.
+1. **Close calibration tails & carried reds:** Fix `park_reactor_fight_test`, settle the four 48-seed `OI-06` tails on `ahana` under `ruling cu`, and verify HARD rungs 1–5 + 16 Stages 1–6 bot runs + 9-scene RTX 4080 frame times (`<= 16.7 ms` p99).
+2. **Release film, `PLAY-FINDINGS` closure & Sitting Gate (`rulings dt, dz, ef, es`):** Run whole-game PC GPU film with planted control, close remaining [PLAY-FINDINGS.tsv](PLAY-FINDINGS.tsv) rows (`0` open), wire all 11 fault-seeded `alpha-bands` receipts, pass full release gate, install rollback-safe `Scrapkeep.AppImage` on `ahana`, and certify `node scripts/alpha-bands.mjs --sitting --head <sha>` prints `READY`.
 
-### Re-read immediately after World 1 sitting
-- Human-to-bot completionist & skipper wall-time ratios (`ruling ag`: `20.8` vs `15–20` bot-min; `ruling ax`: Flume `154 s` vs `180 s`).
-- HARD rung 5 48-seed Expert target (`rulings aq, bc, be`: `56%` measured) and held-flag features (`--heat`, `--overtime`, `--called-shot`, `--set-director`, `--models=tripo`).
+## Phase 2: Full-Alpha sitting (Worlds 1–3)
 
-## Phase 2: Post-sitting fixes and Full-Alpha sitting (Worlds 1–3)
-
-1. **Route World 1 sitting notes:** Every `"Not yet"` or fix note from Andrew's World 1 sitting becomes a bounded unit on `main`.
-2. **Worlds 2 & 3 final sitting qualification:** Verify Dig (`park_pit`, `park_sinkhole`, Waking) and Highdraft (`park_islands`, `park_crown`, Mind) against [AREA-BLUEPRINT.md](../../sketches/core-loop/design-v3/park/AREA-BLUEPRINT.md), 4080 frame-time budgets (including stage-4/5/6 transition and dispatcher spans), and full-table 6-stage skill bands + HARD rungs 1–5.
-3. **Full-Alpha sitting:** Title through the Mind's defeat and 60 s Meteor Crater victory roll, Camp, 18 cosmetics, all six core systems, and packed `Scrapkeep.AppImage` accepted across all 11 areas: *core feel, Wardens and bosses, in-run growth, progression across runs, pilots, stages and world, look, sound and music, clarity, difficulty and pacing, stability*.
+1. **Andrew plays Full-Alpha (`Scrapkeep.AppImage`):** Title through the Mind's defeat and 60 s Meteor Crater victory roll, Camp, 18 cosmetics, all six core systems, and packed `Scrapkeep.AppImage` across all 11 areas: *core feel, Wardens and bosses, in-run growth, progression across runs, pilots, stages and world, look, sound and music, clarity, difficulty and pacing, stability* on the Sitting Kit (`npm run sitting-kit`).
+2. **Human-to-bot follow-up checks:** Compare sitting wall times against bot medians (`ruling ag`, `ruling ax`) and evaluate held-flag options (`--set-director=on`, `--models=tripo`) if needed.
 
 ## Phase 3: Post-alpha expansion (parked until Full-Alpha sitting)
 

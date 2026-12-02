@@ -90,6 +90,11 @@ test("parseArgs selects the bot tier with its own receipt label", () => {
   assert.equal(parseArgs(["--bots"]).receipt, "bots");
   assert.equal(parseArgs([]).bots, false);
   assert.equal(parseArgs(["--bots", "--receipt", "gate-bots"]).receipt, "gate-bots");
+  assert.equal(validateRun(parseArgs(["--receipt", "gate-bots"]), ["core-loop"]), null);
+  assert.match(
+    validateRun(parseArgs(["--receipt", "/tmp/full-smoke-receipt.json"]), ["core-loop"]),
+    /bare label/,
+  );
   assert.match(
     gateFlagsError(parseArgs(["--bots", "--receipt", "gate-bots", "--flags", "--scrap=armor"])),
     /refuses launch flags/,
@@ -1703,6 +1708,10 @@ test("testFixedFps parses opt-in fixed-fps markers from the first five lines and
   assert.equal(smoke.batchable("# smoke: fixed-fps=90\nextends SceneTree\n"), true);
   assert.equal(smoke.batchable("# header\n\nextends SceneTree\n"), true);
   assert.equal(smoke.batchable("# smoke: solo fixed-fps=90\nextends SceneTree\n"), false);
+  assert.equal(
+    smoke.batchable('extends SceneTree\nfunc f():\n\tmesh.take_over_path("res://a.tres")\n'),
+    false,
+  );
 });
 
 test("splitBatch captures outside lines and batchHasOutsideError catches exit leaks", () => {

@@ -50,6 +50,17 @@ const LAYER_ALLOW = {
   world: new Set(["core", "movement", "build", "combat", "world"]),
   presentation: new Set(["core", "movement", "build", "combat", "boss", "world", "presentation"]),
   ui: new Set(["core", "movement", "build", "combat", "boss", "world", "presentation", "ui"]),
+  experimental: new Set([
+    "core",
+    "movement",
+    "build",
+    "combat",
+    "boss",
+    "world",
+    "presentation",
+    "ui",
+    "experimental",
+  ]),
   game: new Set([
     "core",
     "movement",
@@ -59,6 +70,7 @@ const LAYER_ALLOW = {
     "world",
     "presentation",
     "ui",
+    "experimental",
     "game",
   ]),
   dev: new Set([
@@ -70,6 +82,7 @@ const LAYER_ALLOW = {
     "world",
     "presentation",
     "ui",
+    "experimental",
     "game",
     "dev",
   ]),

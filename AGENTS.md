@@ -1,6 +1,6 @@
 # Scrapkeep project instructions
 
-Scrapkeep is a Godot roguelite at `sketches/core-loop` with three worlds. The goal is a finished-feeling Linux alpha. Under ruling `ep`, Worlds 1–3 are unparked in the unified pre-alpha baseline on `main`; Andrew plays a World 1 sitting, then one full-alpha sitting, and no wave asks him to play. One local session on the Mac Studio coordinates the work and is the Gate (`rulings ds, eb`): it talks to Andrew in its own chat, plans the work, and builds each unit itself or through a worker in a separate worktree. Rule 11 names the workers.
+Scrapkeep is a Godot roguelite at `sketches/core-loop` with three worlds. The goal is a finished-feeling Linux alpha. Under ruling `ep`, Worlds 1–3 are unparked in the unified pre-alpha baseline on `main`; under ruling `es`, Andrew skips separate World 1 human playtesting and plays one consolidated **Full-Alpha sitting** across Worlds 1–3, with no wave asking him to play. One local session on the Mac Studio coordinates the work and is the Gate (`rulings ds, eb`): it talks to Andrew in its own chat, plans the work, and builds each unit itself or through a worker in a separate worktree. Rule 11 names the workers.
 
 ## Read first, in this order
 

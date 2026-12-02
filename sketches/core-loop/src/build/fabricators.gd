@@ -326,7 +326,7 @@ func step(ball: Vector3, delta: float, cogs: int, held: Array) -> Array[Dictiona
 				_refresh_glyph(fab)
 		var rel: Vector3 = ball - fab["at"]
 		var along: float = rel.dot(fab["facing"])
-		var side: float = (rel - (fab["facing"] as Vector3) * along).length()
+		var side: float = absf(rel.dot((fab["facing"] as Vector3).cross(Vector3.UP).normalized()))
 		var was: float = along if fab["fresh"] else fab["last"]
 		fab["fresh"] = false
 		fab["last"] = along

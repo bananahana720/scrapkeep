@@ -1373,3 +1373,7 @@ func _facts_on_released(ring: Dictionary) -> void:
 	_atk["geometry"] = ring.duplicate()
 	_facts_phase(PHASE_STRIKE)
 	_facts_end(false)
+
+
+static func reset_for_tests() -> void:
+	_elite_cue_meshes.clear()

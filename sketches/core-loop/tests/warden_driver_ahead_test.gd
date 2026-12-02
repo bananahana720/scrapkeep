@@ -7,7 +7,7 @@ const Roster := preload("res://src/combat/roster.gd")
 # A later world's first Warden loaded its family driver (warden_swarm.gd) on the main thread, 20 ms of
 # the Dig's entry tick (cloud, 13 Nov 2026). The first Warden set up starts every family's driver
 # loading on a worker, once a session; the driver a Warden then reads is the script that load gave.
-# smoke: timeout=60s
+# smoke: solo timeout=60s (asserts fresh session ResourceLoader state)
 
 func _initialize() -> void:
 	var t := T.new("warden_driver_ahead_test")

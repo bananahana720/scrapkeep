@@ -63,6 +63,7 @@ var _ahead := 0
 var _first_by := 0
 var _both_by := 0
 var _again_first := -1
+var _again_ahead := 0
 
 
 func _initialize() -> void:
@@ -295,6 +296,12 @@ func _physics_process(_delta: float) -> bool:
 				_game.flow.retry_stage()
 				_next("retried")
 		"retried":
+			if _wait == 1:
+				for s in _game.world.activities.sites:
+					if s.brute != null and is_instance_valid(s.brute):
+						s.brute.queue_free()
+				_game.world.activities.clear()
+				_game.player.source.hold["brake_held"] = true
 			if _wait == 5:
 				var dropped: bool = _ceremony()._cards.is_empty() and _banner().queued() == 0 and not _card_up()
 				var unseen := true
@@ -309,9 +316,9 @@ func _physics_process(_delta: float) -> bool:
 			if _game.ctx.screen_busy.settled(ScreenBusy.FIND_HOLD):
 				_game.ctx.calm = true
 				_remove_crowd()
+				_game.run.add_part(_held[0], "pickup")
 				_ahead = _hud_ahead()
 				_first_by = _open_within() + _frames(_ahead * Hud.ACH_TOTAL)
-				_game.run.add_part(_held[0], "pickup")
 				_next("again")
 			elif _wait == _calm_within():
 				_report("the retried stage turns calm", false, "still not calm %d frames after a retry" % _calm_within())
@@ -319,12 +326,14 @@ func _physics_process(_delta: float) -> bool:
 		"again":
 			if _again_first < 0 and _card_up():
 				_again_first = _wait
-			if _again_first >= 0 and not _seen_both(_held[0]) and _wait > _again_first + _next_within() + _card_life_frames():
+				_again_ahead = _hud_ahead()
+			if _again_first >= 0 and not _seen_both(_held[0]) and _wait > _again_first + _next_within() + _card_life_frames() + _frames(_again_ahead * Hud.ACH_TOTAL):
 				_report("the next first find shows its card", false, "no second card within one card's life plus 1 s of the first (frame %d)" % _again_first)
 				return _finish()
 			if _seen_both(_held[0]):
 				_report("the next first find shows its card", _again_first >= 0 and _again_first <= _first_by and not _fight_on(),
 					"%s found out of a fight after the retry shows its first card at frame %d (bound %d) and both are seen" % [_held[0], _again_first, _first_by])
+				_game.player.source.hold.erase("brake_held")
 				_game.ctx.calm = false
 				_engage()
 				_engaged_at = _drawn

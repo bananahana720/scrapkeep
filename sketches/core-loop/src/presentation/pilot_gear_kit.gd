@@ -31,6 +31,7 @@ const YOKE_GRIP_LOCAL_R := Vector3(0.320, 0.215, 0.020)
 const WELD_QUANT := 10000.0
 
 
+
 class ManifoldCanvas extends RefCounted:
 	var _tools: Dictionary = {}
 	var _order: Array[String] = []
@@ -419,6 +420,7 @@ static func _add_rivet(c: ManifoldCanvas, slot: String, pos: Vector3, normal: Ve
 	_add_chamfered_prism(c, slot, Transform3D(basis, pos + n * (height * 0.65)), 6, radius, radius * 0.85, height * 0.72, height * 0.22, radius * 0.22, 0.45, 0.20, 0.0, 0.94)
 
 
+
 static func build_riveted_goggles_mesh() -> ArrayMesh:
 	var c := ManifoldCanvas.new()
 	var lens_rot := Basis(Vector3.RIGHT, PI * 0.5)
@@ -456,6 +458,7 @@ static func build_riveted_goggles_mesh() -> ArrayMesh:
 	return c.commit({"gear_id": GEAR_GOGGLES, "bone": "head"})
 
 
+
 static func build_shoulder_harness_mesh() -> ArrayMesh:
 	var c := ManifoldCanvas.new()
 	for sx: float in [-1.0, 1.0]:
@@ -482,6 +485,7 @@ static func build_shoulder_harness_mesh() -> ArrayMesh:
 	return c.commit({"gear_id": GEAR_HARNESS, "bone": "spine_02"})
 
 
+
 static func build_utility_belt_mesh() -> ArrayMesh:
 	var c := ManifoldCanvas.new()
 	_add_bezel_ring(c, "strap_leather", Transform3D(Basis.IDENTITY, Vector3.ZERO), 16, 0.212, 0.238, 0.072, 0.14, 0.28, 0.84)
@@ -495,6 +499,7 @@ static func build_utility_belt_mesh() -> ArrayMesh:
 		_add_chamfered_box(c, "brass_trim", p_xf * Transform3D(Basis.IDENTITY, Vector3(sx * 0.018, 0.024, 0.0)), Vector3(0.028, 0.040, 0.088), 0.006, 0.16, 0.24, 0.0, 0.92)
 		_add_rivet(c, "iron_hardware", p_xf * Vector3(sx * 0.032, 0.020, 0.0), Vector3(sx, 0.0, 0.0), 0.0075, 0.006)
 	return c.commit({"gear_id": GEAR_BELT, "bone": "pelvis"})
+
 
 
 static func build_cockpit_yoke_mesh() -> ArrayMesh:
@@ -521,6 +526,7 @@ static func build_cockpit_yoke_mesh() -> ArrayMesh:
 		_add_chamfered_box(c, "brass_trim", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(18.0)), grip_pos + Vector3(0.0, 0.012, -0.036)), Vector3(0.018, 0.048, 0.016), 0.004, 0.30, 0.28, 0.0, 0.92)
 
 	return c.commit({"gear_id": GEAR_YOKE, "hand_l": CANONICAL_HAND_L, "hand_r": CANONICAL_HAND_R})
+
 
 
 static func build_gauge_cluster_mesh() -> ArrayMesh:
@@ -557,6 +563,7 @@ static func build_gauge_cluster_mesh() -> ArrayMesh:
 	return c.commit({"gear_id": GEAR_GAUGES})
 
 
+
 static func build_cockpit_pedal_mesh() -> ArrayMesh:
 	var c := ManifoldCanvas.new()
 	_add_chamfered_prism(c, "iron_hardware", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO), 8, 0.022, 0.022, 0.068, 0.005, 0.004, 0.14, 0.84, 0.0, 0.86)
@@ -585,10 +592,17 @@ static func build_gear(gear_id: StringName) -> ArrayMesh:
 	return ArrayMesh.new()
 
 
+
 static func slot_material(slot: String, accent_color: Color = Palette.ARC) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.roughness = 0.78
 	mat.metallic = 0.18
+	Palette.surface_grain(mat)
+	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+	if plate != null:
+		mat.albedo_texture = plate
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * 2.4
 	match slot:
 		"brass_trim":
 			mat.albedo_color = Palette.COPPER.lerp(Palette.BRASS, 0.35)
@@ -621,7 +635,7 @@ static func apply_materials(inst: MeshInstance3D, accent_color: Color = Palette.
 		inst.set_surface_override_material(s, slot_material(am.surface_get_name(s), accent_color))
 
 
-static func mount_pilot_wearables(pilot: Node, accent_color: Color = Palette.ARC) -> Dictionary:
+static func mount_pilot_wearables(pilot: Node, accent_color: Color = Palette.ARC, skip_existing_goggles := false) -> Dictionary:
 	var out := {}
 	if pilot == null:
 		return out
@@ -635,6 +649,8 @@ static func mount_pilot_wearables(pilot: Node, accent_color: Color = Palette.ARC
 		{"key": "belt", "bone": "pelvis", "fallback": "root", "gear": GEAR_BELT, "offset": Vector3(0.0, 0.055, 0.0), "rot_deg": Vector3.ZERO, "scale": 1.04},
 	]
 	for spec in specs:
+		if skip_existing_goggles and String(spec.key) == "goggles" and skel.find_bone("goggles") >= 0:
+			continue
 		var bn: String = spec.bone
 		var bi := skel.find_bone(bn)
 		if bi < 0:

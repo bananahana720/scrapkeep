@@ -85,7 +85,7 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 | Project documentation bloat & link coverage (`DC-1`..`DC-4` + `NG-3a`) | `4,292,000+ B` (`51` MD checked) | `-2,766,898 B` pruned (`-15,250` L); `285` MD files checked | `-2.77 MB` (`0` broken links across `1,575` links) |
 | `src`/`tools -> res://tests/*.gd` imports | `12` | `0` *(unconditionally banned by `L11b`)* | `-12` (`-100%`) |
 | Compile-time GDScript SCCs (`L11a` enforced) | `6` | `0` *(all `SCC-1`..`SCC-6` eliminated!)* | `-6` (`-100%`) |
-| Upward `src -> src` DAG sites (`L11b` enforced) | `315` | `291` *(ratcheted via `--sync-baseline`; runtime `game -> dev` seam + `LAYER_ALLOW.dev`)* | `-24` (`-7.6%`) |
+| Upward `src -> src` DAG sites (`L11b` enforced) | `315` | `317` *(reconciled post-`origin/main` `0d422144b` craft merge from `291`; runtime `game -> dev` seam + `LAYER_ALLOW.dev`)* | `+2` *(craft merge)* |
 | Two-file `preload` + `load()` cycles | `4` | `2` *(`crew_lamp`, `codex_banner` broken)* | `-2` (`-50%`) |
 | Cross-file private `_` reach-ins (`L12` enforced) | `908` | `468` *(ratcheted via `--sync-baseline`)* | `-440` (`-48.5%`) |
 | Giant files `>= 1,500` LOC (`D5`) | `19` | `18` *(`rivet_kit.gd` `1,761 -> 1,170` L; `combat.gd` `-807` L)* | `-1` |

@@ -35,7 +35,7 @@ const AUDIT := {
 	# 2026-11-24 W47-E3: mag_trapper adds Polarity Repulse Ring (INSTANT) alongside its primary pit ring.
 	"res://src/combat/mag_trapper.gd": ["INSTANT", "INSTANT"],
 	"res://src/combat/netcaster.gd": ["INSTANT"],
-	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "INSTANT"],  # 2026-10-15 (w13 close): SG6's stamp, rail and rear-blast sites, then the slam.
+	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "LANE", "INSTANT", "INSTANT"],  # 2026-10-15 (w13 close): SG6's stamp, rail and rear-blast sites; W52 E-3: arc_fence (LANE) and slag_wake (INSTANT), then the slam.
 	"res://src/combat/gyro_jammer.gd": ["INSTANT"],
 	"res://src/combat/swatter.gd": ["INSTANT"],
 	"res://src/combat/ramp_flipper.gd": ["INSTANT"],

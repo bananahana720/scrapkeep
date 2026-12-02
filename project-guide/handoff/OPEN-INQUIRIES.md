@@ -29,7 +29,7 @@ One centralized register for every unresolved product question, promise-card dec
 
 ### 1.2 World 1 promise-card calls and design gaps (`A1`–`A13`, `D1`–`D6`, `G1`–`G2`)
 
-Consolidated from [docs/promises/README.md](../../docs/promises/README.md) and [docs/promises/GAPS.tsv](../../docs/promises/GAPS.tsv). Under `ruling ef`, unfinished `W1-131`–`W1-144` rows stay at `status: "report"` and do not block the World 1 sitting.
+Consolidated from [docs/promises/README.md](../../docs/promises/README.md) and [docs/promises/GAPS.tsv](../../docs/promises/GAPS.tsv). Under `rulings ef, es`, unfinished `W1-131`–`W1-144` rows stay at `status: "report"` and do not block the Full-Alpha sitting.
 
 | ID | Gap IDs | Question | Recommended default | Scope |
 | --- | --- | --- | --- | --- |

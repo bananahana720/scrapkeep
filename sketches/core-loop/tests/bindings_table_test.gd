@@ -39,6 +39,9 @@ const T := preload("res://tests/support/t.gd")
 # Re-pinned 2026-10-10 for the set piece (wave P-B unit B3): SKILL-BAR sections 2 and 4 let Q
 # through during the set piece as recall (a full refund in the wind-up), so in set_piece the
 # roll, Space (bail) and Q (recall) read, and nothing else.
+# Re-pinned 2026-11-26: C returned in Bindings.EXTRA_ACTIONS["cl_consumable"] for held
+# consumables (never cl_dash), so FieldNotes may list "C" only for consumables while cl_dash
+# stays banned and KEY_C still changes no movement Intent field.
 
 const CUT_NAMES := ["cl_reel", "cl_dash", "KEY_Q", "WHEEL"]
 const MENU_GLYPHS := ["key_tab", "key_p", "key_r"]

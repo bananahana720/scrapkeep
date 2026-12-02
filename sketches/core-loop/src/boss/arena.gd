@@ -6,6 +6,7 @@ const BowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
 const StandCrew := preload("res://src/presentation/stand_crew.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const KIT := "res://assets/models/world_one/slag_bowl_kit.glb"
 const KIT_PARTS := ["CraneMast", "CraneBoom", "VentNozzle"]
@@ -274,10 +275,28 @@ func _show_crust(vent: int, on: bool) -> void:
 
 func _ready() -> void:
 	name = "SlagBowl"
+	if not child_entered_tree.is_connected(_on_arena_child_entered):
+		child_entered_tree.connect(_on_arena_child_entered)
 	while not build_step():
 		pass
 	BowlDress.bind_yard(self)
 	StandCrew.bind_bowl(self)
+
+
+func _on_arena_child_entered(node: Node) -> void:
+	if node is Node3D and node.find_child("RewardCanister", false, false) != null:
+		_dress_reward_canister(node as Node3D)
+
+
+func _dress_reward_canister(reward: Node3D) -> void:
+	var canister := reward.find_child("RewardCanister", false, false) as MeshInstance3D
+	if canister == null:
+		return
+	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
+	var band := canister.find_child("BoneBand", false, false) as MeshInstance3D
+	if band != null:
+		band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
+		band.material_override = EnemyBossCraft.reward_bone_band_material()
 
 
 var _built := 0
@@ -387,11 +406,12 @@ func _solid_part(body: StaticBody3D, st: SurfaceTool, checker: int, label: Strin
 
 
 func _bowl_channels() -> void:
+	var chan_mat := PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", true, 3.0)
 	for band in [RING_A, RING_B]:
 		var groove := SurfaceTool.new()
 		groove.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_add_band(groove, band, 0.0, TAU, SEGMENTS, 0.03)
-		_mesh_node(groove, Palette.solid(Color("171a19")), "Channel")
+		_mesh_node(groove, chan_mat, "Channel")
 
 
 func _mast(body: StaticBody3D, angle: float) -> void:
@@ -416,7 +436,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		pole_mesh.mesh = PropMeshes.crane_mast(MAST_HEIGHT)
 		add_child(pole_mesh)
 	pole_mesh.set_meta("bowl_surface", "Mast")
-	pole_mesh.material_override = Palette.solid(Palette.COPPER)
+	pole_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.66, 0.38, 0.0, "crane_mast_copper", true, 3.0)
 	pole_mesh.position = pole.position
 	var bar_mesh := ModelKit.part(KIT, KIT_PARTS, "CraneBoom", self)
 	if bar_mesh == null:
@@ -424,7 +444,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		bar_mesh.mesh = PropMeshes.crane_boom(box.size)
 		add_child(bar_mesh)
 	bar_mesh.set_meta("bowl_surface", "Crossbar")
-	bar_mesh.material_override = Palette.solid(Palette.COPPER, 0.3)
+	bar_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", true, 2.8)
 	bar_mesh.position = bar.position
 	bar_mesh.rotation = bar.rotation
 
@@ -453,15 +473,8 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 
 func _vent(angle: float) -> void:
 	var pad := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = Rules.VENT_REACH
-	disc.bottom_radius = Rules.VENT_REACH
-	disc.height = 0.08
-	pad.mesh = disc
-	var coolant := Palette.solid(Palette.ARC, 0.6)
-	coolant.roughness = 0.96
-	coolant.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	pad.material_override = coolant
+	pad.mesh = EnemyBossCraft.quench_vent_basin(Rules.VENT_REACH)
+	pad.material_override = EnemyBossCraft.quench_vent_material()
 	pad.position = _local(angle, VENT_R, 0.06)
 	pad.name = "WaterVent%d" % roundi(rad_to_deg(angle))
 	add_child(pad)

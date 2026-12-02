@@ -2,7 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 const GAP_XS := 4
@@ -33,7 +33,11 @@ const PLATE_ALPHA := 0.92
 const DISABLED_ALPHA := 0.45
 const TARGET := 56.0
 const RADIUS := 6
-static var reduced_motion := false
+static var reduced_motion: bool:
+	get:
+		return MotionPrefs.reduced_motion
+	set(value):
+		MotionPrefs.reduced_motion = value
 const EDGE := 2
 const FOCUS_EDGE := 3
 

@@ -30,7 +30,8 @@ const PLANT_ID := "plant_recipe_removed"
 # Wave 44: 182 -> 197, the three motif cues (gauge, line skill, ultimate peak) are judged once per class motif, 3 -> 18.
 # Wave 46 A1: 197 -> 202, own cues for kindness_offered, sluice_warning, sluice_open, quick_sync and shift_over.
 # Wave 46 E3-04: 202 -> 219, own cues for 14 pilot cadence facts, 2 Nixie tube rail relay clacks, and site_flip.
-const CUES_PINNED := 219
+# Wave 52 XP-4: 219 -> 221, own cues for neutral Old Works facts launcher_charging (steam_whistle_rise) and reactor_vented (reactor_vent_sine_plume).
+const CUES_PINNED := 221
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle"]

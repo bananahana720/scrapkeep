@@ -20,7 +20,7 @@ const Registry := preload("res://src/core/content_registry.gd")
 
 # sound -> {count, why}. count is how many counted rows hear it today; a row joining a share raises it.
 const SHARED := {
-	"beacon_hum": {"count": 3, "why": "one rising hum for a charge climbing: the beacon, a weak point opening and a vent venting (the gauge has its own climb since wave 44)"},
+	"beacon_hum": {"count": 2, "why": "one rising hum for a charge climbing: the beacon and a weak point opening (the gauge and vent have their own sounds since wave 44 and wave 52)"},
 	"found_chime": {"count": 16, "why": "the find chime for a small paid or opened thing (an activity done, a route opened, a lap ended); all rewards"},
 	"scrap_tick": {"count": 3, "why": "a scrap pip: scrap picked up, a Brindle reel, a lap checkpoint; all small pay"},
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},

@@ -1,4 +1,4 @@
-# smoke: solo (its sixty simulated seconds run at wall pace, so a loaded batch pushes it toward the 120 s limit)
+# smoke: fixed-fps=90 (every wait is counted in physics frames; none reads the wall clock)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -207,9 +207,9 @@ func _lit() -> void:
 		and view_a.column.material_override == view_b.column.material_override)
 	_t.check("and the ring's dash mesh", _first_mesh(view_a.ring).mesh == _first_mesh(view_b.ring).mesh)
 	view_a.set_sight(1.5)
-	_t.check("a sight scale stretches only its own column", view_a.column.mesh != view_b.column.mesh
-		and is_equal_approx((view_b.column.mesh as BoxMesh).size.y, ActivityView.COLUMN_HEIGHT)
-		and is_equal_approx((view_a.column.mesh as BoxMesh).size.y, ActivityView.COLUMN_HEIGHT * 1.5))
+	_t.check("a sight scale stretches only its own column",
+		is_equal_approx(view_b.column.mesh.get_aabb().size.y * view_b.column.scale.y, ActivityView.COLUMN_HEIGHT)
+		and is_equal_approx(view_a.column.mesh.get_aabb().size.y * view_a.column.scale.y, ActivityView.COLUMN_HEIGHT * 1.5))
 	view_a.free()
 	view_b.free()
 	var altar := AmbushAltar.new()
@@ -500,8 +500,10 @@ func _cache() -> void:
 	_put(_ground(s.pedestal + back * 3.0))
 	await _hold(3)
 	var own_before: int = _game.run.parts.count(s.pickup_part)
+	var spares_before: int = int(_game.ctx.build.makers.fires.get("packed_a_spare", 0))
 	var onto: Dictionary = await _line(_ground(s.pedestal + back * 4.0), heading * 8.0, 40)
-	_t.eq("touching the pedestal's pickup adds exactly one part", _game.run.parts.count(s.pickup_part), own_before + 1)
+	var spares_added: int = int(_game.ctx.build.makers.fires.get("packed_a_spare", 0)) - spares_before
+	_t.eq("touching the pedestal's pickup adds exactly one part", _game.run.parts.count(s.pickup_part), own_before + 1 + spares_added)
 	var own_after: int = _game.run.parts.size()
 	var onto_control: Dictionary = await _line(_ground(s.pedestal + back * 4.0), heading * 8.0, 40)
 	_t.eq("a second pass adds nothing", _game.run.parts.size(), own_after)

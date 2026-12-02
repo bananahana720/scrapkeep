@@ -482,7 +482,7 @@ func _cmd_give(args: Array[String]):
 		return "!no run state yet"
 	if args.is_empty():
 		return "!give <part_id> [count]"
-	var all_rows: Dictionary = Parts.all_rows()
+	var all_rows: Dictionary = _parts_rows()
 	var id := _resolve_id(args[0], all_rows.keys())
 	if id == "":
 		var near := all_rows.keys().filter(func(k: String): return String(k).begins_with(args[0]))
@@ -544,7 +544,7 @@ func _cmd_relic(args: Array[String]):
 		return "!relic <relic_id>"
 	var id := args[0]
 	if not Relics.has(id):
-		id = _resolve_id(args[0], Relics.all_ids())
+		id = _resolve_id(args[0], _relic_ids())
 	if id == "" or not Relics.has(id):
 		return "!unknown relic '%s'" % args[0]
 	if not game.run.add_relic(id, "dev"):
@@ -660,7 +660,6 @@ func _cmd_warden(args: Array[String]):
 		return {"ok": is_stag, "text": "warden staggered" if is_stag else "!warden stagger gated",
 			"data": {"staggered": is_stag, "posture": float(w.posture()) if w.has_method("posture") else 0.0}}
 	if action == "break":
-		var warden_at: Vector3 = w.global_position
 		if w.has_method("apply_posture_hit"):
 			if w.has_method("staggered") and not w.staggered():
 				w.apply_posture_hit({"gain": 100.0, "crack": false, "shatter": false, "dealt": 0.0})
@@ -669,10 +668,7 @@ func _cmd_warden(args: Array[String]):
 		if is_instance_valid(w) and w.has_method("take_damage") and "hp" in w:
 			w.take_damage(float(w.hp) + 1.0)
 		if game.flow.sealed:
-			game.events.enemy_killed.emit("warden", warden_at, 0)
-		if game.flow.sealed:
-			game.flow.warden = null
-			game.flow.physics_step(0.0)
+			game.flow.unseal()
 		return {"ok": true, "text": "warden broken; beacon unsealed", "data": {"sealed": game.flow.sealed}}
 	return "!warden [engage|stagger|break]"
 
@@ -693,14 +689,8 @@ func _cmd_beacon(args: Array[String]):
 	if action == "unseal":
 		if is_instance_valid(game.flow.warden):
 			_cmd_warden(["break"])
-		elif game.flow.sealed:
-			game.flow.physics_step(0.0)
 		else:
-			var prev_r: float = game.beacon.radius
-			game.beacon.radius = 1e9
-			game.beacon.progress = game.beacon.duration
-			game.flow.physics_step(0.016)
-			game.beacon.radius = prev_r
+			game.flow.unseal()
 		return {"ok": true, "text": "beacon unsealed (%s)" % game.flow.state_name(),
 			"data": {"state": game.flow.state_name(), "sealed": game.flow.sealed}}
 	return "!beacon [unseal]"
@@ -734,3 +724,19 @@ static func _resolve_id(raw: String, pool: Array) -> String:
 		return raw
 	var near := pool.filter(func(k): return String(k).begins_with(raw))
 	return String(near[0]) if near.size() == 1 else ""
+
+
+static func _parts_rows() -> Dictionary:
+	var script_ref: Script = Parts
+	if script_ref.has_method("all_rows"):
+		return script_ref.call("all_rows") as Dictionary
+	var cat = script_ref.get("CATALOGUE")
+	return cat as Dictionary if cat is Dictionary else {}
+
+
+static func _relic_ids() -> Array:
+	var script_ref: Script = Relics
+	if script_ref.has_method("all_ids"):
+		return script_ref.call("all_ids") as Array
+	var rows = script_ref.get("ROWS")
+	return (rows as Dictionary).keys() if rows is Dictionary else []

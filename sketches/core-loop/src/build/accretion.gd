@@ -7,6 +7,7 @@ const Synergies := preload("res://src/build/synergies.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
 
 const MAX_CHUNKS := 36
@@ -218,6 +219,7 @@ func _add_chunk(index: int) -> void:
 	chunk.position = pt
 	chunk.basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3)
 	chunk.scale = Vector3.ONE * POP_SCALE
+	InkOutline.apply(chunk, "pilot")
 	add_child(chunk)
 	_chunks.append(chunk)
 
@@ -273,6 +275,7 @@ static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs:
 			best_score = score
 			best = cand
 	return best
+	return best
 
 
 static func _facing(dir: Vector3) -> Basis:
@@ -319,6 +322,7 @@ func _piece(part_id: String) -> Node3D:
 		piece_mat.vertex_color_use_as_albedo = true
 	crafted.material_override = piece_mat
 	root.add_child(crafted)
+	InkOutline.apply(crafted, "pilot")
 	var foot := TierMark.foot(rarity, mat)
 	if foot != null:
 		root.add_child(foot)

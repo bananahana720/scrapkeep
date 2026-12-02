@@ -26,6 +26,7 @@ static func reset_for_tests() -> void:
 	convex_searches = 0
 	convex_searches_on_main = 0
 	_convex_lock.unlock()
+	_convex_lock = Mutex.new()
 
 
 static func cell_boxes(shape: Dictionary) -> Array:

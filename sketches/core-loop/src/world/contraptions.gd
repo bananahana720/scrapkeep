@@ -1686,12 +1686,8 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
 	add_child(column)
 	var grate := MeshInstance3D.new()
-	var gm := CylinderMesh.new()
-	gm.top_radius = float(spec["radius"]) * 0.6
-	gm.bottom_radius = float(spec["radius"]) * 0.6
-	gm.height = 0.3
-	grate.mesh = gm
-	grate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
+	grate.mesh = PropMeshes.thermal_grate(float(spec["radius"]) * 0.6)
+	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
 	return {"spec": spec, "base": base}

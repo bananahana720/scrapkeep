@@ -1162,6 +1162,10 @@ func _on_launched(velocity: Vector3) -> void:
 		_seam_take = _play_seam_take()
 
 
+func save_cleared(velocity: Vector3) -> void:
+	_save_cleared(velocity)
+
+
 func _save_cleared(velocity: Vector3) -> void:
 	if store == null or ctx.run.over:
 		return
@@ -1218,6 +1222,10 @@ func _is_this_warden(at: Vector3) -> bool:
 func _warden_vanished() -> void:
 	warn_once("warden_vanished", "flow: the Warden left without a recorded kill; unsealing stage %d" % ctx.run.stage)
 	ctx.run.note_anomaly("warden_vanished")
+	_unseal()
+
+
+func unseal() -> void:
 	_unseal()
 
 

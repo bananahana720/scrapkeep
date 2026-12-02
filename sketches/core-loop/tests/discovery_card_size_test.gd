@@ -9,8 +9,8 @@ const BossCodex := preload("res://src/boss/codex_entries.gd")
 
 # The first-discovery card is the bigger ceremony: at least twice the flag-off banner's
 # height, on the right of the middle view, clear of the top, prompts and bottom bands,
-# the HUD toast column and the centre play rect. The banner keeps the
-# rect it had at base 39b0f3f (measured there, at 1600x900, line LINE). A long line (the
+# the HUD toast column and the centre play rect. The banner meets UF-01's 15 px floor
+# (1600x900) and fits the updated baseline size (`BASE_BANNER_SIZE := Vector2(380.0, 125.0)`). A long line (the
 # Soaked card's, which a player's-eye film caught cut off at "lands as...") shows whole in
 # the same card, and holds longer for its extra words. Every codex text fits the card whole.
 

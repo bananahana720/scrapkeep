@@ -444,7 +444,7 @@ window.SITTING = {
       question:
         "Accept: fights are chaotic, learnable, and fair under ruling cu; Normal-tier behavioral elites add variety without HP bloat; a full 6-stage run lands in 30-45 minutes.",
       try: [
-        "Play a World 1 sitting (Dam, Flume, Brindle) and compare your wall time against bot medians (7.2 min skipper, 20.8 min completionist).",
+        "Play through Spillway (Dam, Flume, Brindle) and compare your pace against bot medians (7.2 min skipper, 20.8 min completionist).",
         "Play a full Stages 1-6 run through Dig and Highdraft and note total wall time (target 30-45 min), retry usage, and difficulty curve.",
         "Fight Normal-mode behavioral elites (EliteAffixes) across Worlds 1-3 and confirm they change tactics rather than inflating health bars.",
         "Leave a Dispatcher unanswered briefly and judge whether its drop escalation (chaser 8 s -> hooker 4.5 s -> brute 3 s) feels fair.",
@@ -482,7 +482,7 @@ window.SITTING = {
         },
       ],
       watch: [
-        "Human-to-bot run clock (rulings ag, ax, be) for both World 1 and full Stages 1-6: does pacing feel brisk through Dig and Highdraft?",
+        "Human-to-bot run clock (rulings ag, ax, be) for Spillway and full Stages 1-6: does pacing feel brisk through Dig and Highdraft?",
         "Normal-tier behavioral elites (EliteAffixes): are their tells readable in a crowd without feeling spongy?",
       ],
     },
