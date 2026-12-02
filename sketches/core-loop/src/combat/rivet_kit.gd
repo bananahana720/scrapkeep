@@ -172,6 +172,7 @@ var _static_grid := {}
 var _compiled_by_id := {}
 var _statics_seeded := false
 var _statics_tree: SceneTree = null
+var _warm_volume: Node3D = null
 var _shape_aabbs := {}
 var _shape_watched := {}
 
@@ -230,7 +231,9 @@ func setup(owner) -> void:
 		_cards.clear()
 		_clear()
 		call_deferred("_warm_static_index"))
-	ctx.events.stage_content_cleared.connect(func(_reason: String): _clear())
+	ctx.events.stage_content_cleared.connect(func(_reason: String):
+		_disconnect_statics()
+		_clear())
 	ctx.events.player_died.connect(_clear)
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		_clear_piece()
@@ -1080,15 +1083,42 @@ const WARM_REACH := 60.0
 
 
 func _exit_tree() -> void:
+	_drop_warm_volume()
 	_drop_late()
 	_drop_cuts()
 	_disconnect_statics()
+	for id in _shape_watched:
+		var wr: WeakRef = _shape_watched[id]
+		var s = wr.get_ref() if wr != null else null
+		if s is Shape3D:
+			var cb := _forget_shape_aabb.bind(int(id))
+			if (s as Shape3D).changed.is_connected(cb):
+				(s as Shape3D).changed.disconnect(cb)
+	_shape_aabbs.clear()
+	_shape_watched.clear()
 	terrain.finish()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_drop_cuts()
+
+
+func _drop_warm_volume() -> void:
+	if is_instance_valid(_warm_volume):
+		_warm_volume.queue_free()
+	_warm_volume = null
+
+
+func _prune_shape_caches() -> void:
+	var dead: Array = []
+	for id in _shape_watched:
+		var wr: WeakRef = _shape_watched[id]
+		if wr == null or wr.get_ref() == null:
+			dead.append(id)
+	for id in dead:
+		_shape_watched.erase(id)
+		_shape_aabbs.erase(id)
 
 
 func _disconnect_statics() -> void:
@@ -1100,8 +1130,7 @@ func _disconnect_statics() -> void:
 	_moving_colliders.clear()
 	_static_grid.clear()
 	_compiled_by_id.clear()
-	_shape_aabbs.clear()
-	_shape_watched.clear()
+	_prune_shape_caches()
 
 
 func _warm_static_index() -> void:
@@ -1111,6 +1140,7 @@ func _warm_static_index() -> void:
 
 
 func _warm_volume_materials() -> void:
+	_drop_warm_volume()
 	if AppShell.headless() or ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
 		return
 	var holder := Node3D.new()
@@ -1128,6 +1158,7 @@ func _warm_volume_materials() -> void:
 		iv.material_override = Indicator.material(aim)
 		holder.add_child(iv)
 	ctx.root.add_child(holder)
+	_warm_volume = holder
 	if ctx.player != null:
 		holder.global_position = ctx.player.ball_position() + Vector3.UP * 2.0
 	_drop_warm_volume_later(holder)
@@ -1141,6 +1172,8 @@ func _drop_warm_volume_later(holder: Node3D) -> void:
 	await tree.process_frame
 	if is_instance_valid(holder):
 		holder.queue_free()
+	if _warm_volume == holder:
+		_warm_volume = null
 
 
 func _seed_statics() -> void:
@@ -1154,8 +1187,8 @@ func _seed_statics() -> void:
 	var stack: Array[Node] = [ctx.root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur is CollisionObject3D:
-			_pending_colliders.append(cur as CollisionObject3D)
+		if cur is PhysicsBody3D:
+			_pending_colliders.append(cur as PhysicsBody3D)
 		for child in cur.get_children():
 			stack.append(child)
 	_statics_tree = ctx.root.get_tree()
@@ -1164,9 +1197,9 @@ func _seed_statics() -> void:
 
 
 func _on_tree_node_added(node: Node) -> void:
-	if node is CollisionObject3D:
+	if node is PhysicsBody3D:
 		_pending_colliders.append(node)
-	elif node is CollisionShape3D and node.get_parent() is CollisionObject3D:
+	elif node is CollisionShape3D and node.get_parent() is PhysicsBody3D:
 		_pending_colliders.append(node.get_parent())
 
 
@@ -1175,8 +1208,10 @@ func _shape_local_aabb(shape: Shape3D) -> AABB:
 	if _shape_aabbs.has(id):
 		return _shape_aabbs[id]
 	if not _shape_watched.has(id):
-		_shape_watched[id] = true
-		shape.changed.connect(_forget_shape_aabb.bind(id))
+		_shape_watched[id] = weakref(shape)
+		var cb := _forget_shape_aabb.bind(id)
+		if not shape.changed.is_connected(cb):
+			shape.changed.connect(cb)
 	var box := AABB()
 	if shape is BoxShape3D:
 		var s: Vector3 = (shape as BoxShape3D).size
@@ -1210,12 +1245,6 @@ func _collider_shape_world_aabb(collider: CollisionObject3D, shape: Shape3D, wor
 			var vb := (parent as VisualInstance3D).get_aabb()
 			if vb.size != Vector3.ZERO:
 				return (parent as VisualInstance3D).global_transform * vb
-		elif parent != null:
-			for sib in parent.get_children():
-				if sib is MeshInstance3D:
-					var sb := (sib as MeshInstance3D).get_aabb()
-					if sb.size != Vector3.ZERO:
-						return (sib as MeshInstance3D).global_transform * sb
 	return world_xf * _shape_local_aabb(shape)
 
 
@@ -1406,6 +1435,7 @@ func _clear_piece() -> void:
 
 
 func _clear() -> void:
+	_drop_warm_volume()
 	selected_shapes.clear()
 	_drop_late(true)
 	_drop_cuts()

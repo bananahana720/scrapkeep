@@ -19,7 +19,7 @@ const MISSES_PER_CYCLE_MAX := 1
 
 func _initialize() -> void:
 	_t = T.new("rivet_warm_hitch_test")
-	_expected_checks = 15
+	_expected_checks = 18
 	super._initialize()
 
 
@@ -75,7 +75,50 @@ func _run() -> void:
 	old.finish()
 	_wedge_faces()
 	_new_wedge_off_main()
+	await _spatial_index_guards()
 	_finish()
+
+
+func _spatial_index_guards() -> void:
+	var centre: Vector3 = _player.ball_position()
+	var area := Area3D.new()
+	area.collision_layer = 1
+	var area_col := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 2.0
+	area_col.shape = sphere
+	area.add_child(area_col)
+	_game.add_child(area)
+	area.global_position = centre
+	var container := Node3D.new()
+	var far_mesh := MeshInstance3D.new()
+	far_mesh.mesh = BoxMesh.new()
+	far_mesh.position = Vector3(500.0, 0.0, 500.0)
+	container.add_child(far_mesh)
+	var near_mesh := MeshInstance3D.new()
+	near_mesh.mesh = BoxMesh.new()
+	near_mesh.position = Vector3(-40.0, 0.0, -40.0)
+	container.add_child(near_mesh)
+	var conc_body := StaticBody3D.new()
+	conc_body.collision_layer = 1
+	var conc_col := CollisionShape3D.new()
+	var conc := ConcavePolygonShape3D.new()
+	conc.set_faces(PackedVector3Array([Vector3(-42.0, 0.0, -42.0), Vector3(-38.0, 0.0, -42.0), Vector3(-40.0, 2.0, -38.0)]))
+	conc_col.shape = conc
+	conc_body.add_child(conc_col)
+	container.add_child(conc_body)
+	_game.add_child(container)
+	await physics_frame
+	var area_shapes: Array = _kit._world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
+	var area_hit := area_shapes.any(func(item): return item[0] == sphere)
+	_t.check("Area3D on layer 1 is excluded from _world_shapes_in", not area_hit)
+	var conc_shapes: Array = _kit._world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
+	var conc_hit := conc_shapes.any(func(item): return item[0] == conc)
+	_t.check("ConcavePolygonShape3D under multi-mesh container indexes by own faces", conc_hit)
+	_game.ctx.events.stage_content_cleared.emit("test")
+	_t.check("stage_content_cleared clears static spatial index", _kit._static_grid.is_empty() and _kit._compiled_by_id.is_empty())
+	area.queue_free()
+	container.queue_free()
 
 
 # A ring of 16 points: a new wedge, searched on a worker once however many placements meet it.
