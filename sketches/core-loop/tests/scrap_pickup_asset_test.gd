@@ -199,18 +199,21 @@ func _check_field_contracts(field) -> void:
 	_check(is_equal_approx(field.pull_scale(), field.heft_reach() / Field.MAGNET_PER_ROOT_HEFT),
 		"pull_scale matches heft_reach ratio")
 
-	var piece := field._add(Vector3(10.0, 0.0, 0.0))
+	var piece = field._add(Vector3(10.0, 0.0, 0.0))
 	var yaw0: float = piece.rotation.y
-	field.step(Vector3(10.0 + Field.COLLECT + 2.0, 0.0, 0.0), 0.0, 0.1)
-	_check(field.count() == 1 and piece.rotation.y > yaw0, "nearby pickup spins before collection")
-	var taken := field.step(Vector3(10.0, 0.0, 0.0), 0.0, 0.1)
+	var outside_magnet: float = 10.0 + float(field.magnet_reach(0.0)) + 2.0
+	field.step(Vector3(outside_magnet, 0.0, 0.0), 0.0, 0.1)
+	_check(field.count() == 1 and piece.rotation.y > yaw0 and piece.global_position.x == 10.0,
+		"nearby pickup spins before collection without magnet pull")
+	var taken: Array = field.step(Vector3(10.0, 0.0, 0.0), 0.0, 0.1)
 	_check(taken.size() == 1 and field.count() == 0, "scrap piece within COLLECT radius pays out once")
 
 	field.drop_cogs(Vector3(5.0, 0.0, 0.0), 3)
-	field.step(Vector3(5.0, 0.0, 0.0), 0.0, 0.1)
 	var cog_sum := 0
-	for c in field.cog_values:
-		cog_sum += int(c)
+	for _tick in 10:
+		field.step(Vector3(5.0, 1.2, 0.0), 0.0, 0.1)
+		for c in field.cog_values:
+			cog_sum += int(c)
 	_check(cog_sum == 3 and field.cog_count() == 0, "cog pickup accounts exact value")
 
 	field.drop_panel(Vector3(6.0, 0.0, 0.0), "fin_plate")
