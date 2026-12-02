@@ -94,7 +94,11 @@ func _process(_delta: float) -> void:
 
 
 func _close() -> void:
-	var camera := get_viewport().get_camera_3d()
+	if get_child_count() == 0:
+		return
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d() if viewport != null else null
+	var screen_h := viewport.get_visible_rect().size.y if viewport != null else 0.0
 	var left := clampf(1.0 - _age / _lead_s, 0.0, 1.0)
 	for arms in get_children():
 		var unit := 1.0
@@ -103,7 +107,6 @@ func _close() -> void:
 			var centre: Vector2 = camera.unproject_position(arms.global_position)
 			var top: Vector2 = camera.unproject_position(arms.global_position + camera.global_basis.y)
 			var full_span := centre.distance_to(top) * SPAN_M * START_SCALE
-			var screen_h := get_viewport().get_visible_rect().size.y
 			tips = full_span >= screen_h * (TIPS_KEEP_SHARE if arms.mesh == _tips else TIPS_OPEN_SHARE)
 			if full_span > 0.0:
 				unit = minf(1.0, MAX_HEIGHT_SHARE * screen_h / full_span)

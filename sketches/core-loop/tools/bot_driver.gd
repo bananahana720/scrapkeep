@@ -324,6 +324,7 @@ var _fight_climb_clock := 0.0
 var _fight_climb_held := 0.0
 var _fight_climb_tick := -1
 var _mind_slope_spent := false
+var _climb_cache := {}
 var _route_lips: Array[Vector3] = []
 var _plate_hand := {}
 var _ignore_walls := false
@@ -873,6 +874,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_fight_climb_held = 0.0
 	_fight_climb_tick = -1
 	_mind_slope_spent = false
+	_climb_cache.clear()
 	_wander_clock = 0.0
 	_committed = policy == "skipper"
 	_planned = false
@@ -1260,6 +1262,7 @@ func _on_boss_phase(phase: int, phase_name: String) -> void:
 
 func _plan() -> void:
 	_planned = true
+	_warm_climb_cache()
 	if policy != "completionist":
 		return
 	var terrain = game.ctx.terrain
@@ -2060,8 +2063,7 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 		lips[lip_id] = true
 		var kd := {"lip": lip, "land2": land2, "land_y": land_y}
 		_box_connect_kicker(graph, kd, lip_id, land_id, lo, nx, nz, hx, half, slopes, deferred)
-	var start := graph.get_closest_point(Vector2(from.x, from.z))
-	var goal := graph.get_closest_point(Vector2(to.x, to.z))
+	var mouth_disabled := {}
 	for mouth in _cable_mouths():
 		var reach: float = mouth["radius"] + CABLE_CLEAR
 		var top: Vector3 = mouth["at"]
@@ -2069,9 +2071,91 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 			for i in range(maxi(0, floori((top.x - reach - lo.x) / CLIMB_STEP)), mini(nx, ceili((top.x + reach - lo.x) / CLIMB_STEP) + 1)):
 				var id := j * nx + i
 				var c := lo + Vector2(i, j) * CLIMB_STEP
-				if id != start and id != goal and Vector3(c.x, half[2 * j * hx + 2 * i] + 1.0, c.y).distance_to(top) <= reach:
+				if Vector3(c.x, half[2 * j * hx + 2 * i] + 1.0, c.y).distance_to(top) <= reach:
 					graph.set_point_disabled(id)
-	return {"graph": graph, "start": start, "goal": goal, "lifted": lifted, "lips": lips, "deferred": deferred, "kickers": kickers}
+					mouth_disabled[id] = true
+	return {"graph": graph, "lifted": lifted, "lips": lips, "deferred": deferred, "kickers": kickers, "mouth_disabled": mouth_disabled}
+
+
+static func _query_climb_path(graph: AStar2D, from: Vector3, to: Vector3, mouth_disabled: Dictionary) -> PackedInt64Array:
+	var start := graph.get_closest_point(Vector2(from.x, from.z))
+	var goal := graph.get_closest_point(Vector2(to.x, to.z))
+	var re_start := mouth_disabled.has(start)
+	var re_goal := mouth_disabled.has(goal) and goal != start
+	if re_start:
+		graph.set_point_disabled(start, false)
+	if re_goal:
+		graph.set_point_disabled(goal, false)
+	var ids := graph.get_id_path(start, goal)
+	if re_start:
+		graph.set_point_disabled(start, true)
+	if re_goal:
+		graph.set_point_disabled(goal, true)
+	return ids
+
+
+func _stage_climb_span() -> Array[Vector3]:
+	var terrain = game.ctx.terrain
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var pts: Array[Vector2] = []
+	var spawn: Vector3 = terrain.spawn_point(_stage)
+	var beacon: Vector3 = terrain.beacon_point(_stage)
+	pts.append(Vector2(spawn.x, spawn.z))
+	pts.append(Vector2(beacon.x, beacon.z))
+	if game.flow != null and is_instance_valid(game.flow.warden):
+		var wp: Vector3 = game.flow.warden.global_position
+		pts.append(Vector2(wp.x, wp.z))
+	var map = terrain.map()
+	if map != null and "park" in map and map.park is Dictionary:
+		var lm = map.park.get("landmark")
+		if lm is Dictionary and lm.get("at") is Array and (lm["at"] as Array).size() >= 2:
+			pts.append(Vector2(float(lm["at"][0]), float(lm["at"][1])))
+		for row in map.park.get("park_rows", []):
+			if row is Dictionary and row.get("at") is Array and (row["at"] as Array).size() >= 2:
+				pts.append(Vector2(float(row["at"][0]), float(row["at"][1])))
+	for p in pts:
+		lo.x = minf(lo.x, p.x)
+		lo.y = minf(lo.y, p.y)
+		hi.x = maxf(hi.x, p.x)
+		hi.y = maxf(hi.y, p.y)
+	if not is_finite(lo.x):
+		return [Vector3(-180.0, 0.0, -180.0), Vector3(180.0, 0.0, 180.0)]
+	return [Vector3(lo.x, 0.0, lo.y), Vector3(hi.x, 0.0, hi.y)]
+
+
+func _warm_climb_cache() -> void:
+	if game == null or game.ctx == null or game.ctx.terrain == null:
+		return
+	var span := _stage_climb_span()
+	_ensure_climb_cache(span[0], span[1])
+
+
+func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
+	var map = game.ctx.terrain.map()
+	var legacy := _mind_slope()
+	var lo_need := Vector2(minf(from.x, to.x), minf(from.z, to.z))
+	var hi_need := Vector2(maxf(from.x, to.x), maxf(from.z, to.z))
+	if not _climb_cache.is_empty() and _climb_cache["map"] == map and bool(_climb_cache["legacy"]) == legacy:
+		var clo: Vector2 = _climb_cache["lo"]
+		var chi: Vector2 = _climb_cache["hi"]
+		if lo_need.x >= clo.x + 8.0 and lo_need.y >= clo.y + 8.0 and hi_need.x <= chi.x - 8.0 and hi_need.y <= chi.y - 8.0:
+			return _climb_cache
+		lo_need = Vector2(minf(lo_need.x, clo.x + CLIMB_PAD), minf(lo_need.y, clo.y + CLIMB_PAD))
+		hi_need = Vector2(maxf(hi_need.x, chi.x - CLIMB_PAD), maxf(hi_need.y, chi.y - CLIMB_PAD))
+	var g := _climb_grid(Vector3(lo_need.x, 0.0, lo_need.y), Vector3(hi_need.x, 0.0, hi_need.y))
+	var slopes := [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY
+	var built := _build_climb_graph(from, to, g, [slopes[0]])
+	_climb_cache = {
+		"map": map,
+		"legacy": legacy,
+		"lo": g["lo"],
+		"hi": g["hi"],
+		"grid": g,
+		"slopes": slopes,
+		"tiers": [built],
+	}
+	return _climb_cache
 
 
 func _decode_climb_ids(ids: PackedInt64Array, built: Dictionary) -> Array[Vector3]:
@@ -2099,9 +2183,14 @@ func _decode_climb_ids(ids: PackedInt64Array, built: Dictionary) -> Array[Vector
 
 
 func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) -> Array[Vector3]:
+	if grid.is_empty() and is_equal_approx(slope, CLIMB_SLOPE):
+		var cache := _ensure_climb_cache(from, to)
+		var built0: Dictionary = (cache["tiers"] as Array)[0]
+		var ids0 := _query_climb_path(built0["graph"] as AStar2D, from, to, built0["mouth_disabled"] as Dictionary)
+		return _decode_climb_ids(ids0, built0)
 	var g: Dictionary = _climb_grid(from, to) if grid.is_empty() else grid
 	var built := _build_climb_graph(from, to, g, [slope])
-	var ids: PackedInt64Array = (built["graph"] as AStar2D).get_id_path(int(built["start"]), int(built["goal"]))
+	var ids := _query_climb_path(built["graph"] as AStar2D, from, to, built["mouth_disabled"] as Dictionary)
 	return _decode_climb_ids(ids, built)
 
 
@@ -2117,21 +2206,17 @@ func _cable_mouths() -> Array:
 
 
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var slopes := [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY
-	var g := _climb_grid(from, to)
-	var built := _build_climb_graph(from, to, g, slopes)
-	var graph: AStar2D = built["graph"]
-	var start := int(built["start"])
-	var goal := int(built["goal"])
-	var deferred: Array = built["deferred"]
-	var ids: PackedInt64Array = graph.get_id_path(start, goal)
-	for ti in range(1, slopes.size()):
-		if not ids.is_empty():
-			break
-		for pair: Vector2i in deferred[ti]:
-			graph.connect_points(pair.x, pair.y, false)
-		ids = graph.get_id_path(start, goal)
-	return _decode_climb_ids(ids, built)
+	var cache := _ensure_climb_cache(from, to)
+	var slopes: Array = cache["slopes"]
+	var tiers: Array = cache["tiers"]
+	for ti in slopes.size():
+		while tiers.size() <= ti:
+			tiers.append(_build_climb_graph(from, to, cache["grid"] as Dictionary, [float(slopes[tiers.size()])]))
+		var built: Dictionary = tiers[ti]
+		var ids := _query_climb_path(built["graph"] as AStar2D, from, to, built["mouth_disabled"] as Dictionary)
+		if not ids.is_empty() or ti == slopes.size() - 1:
+			return _decode_climb_ids(ids, built)
+	return []
 
 
 func _kickers_within(lo: Vector2, hi: Vector2) -> Array:

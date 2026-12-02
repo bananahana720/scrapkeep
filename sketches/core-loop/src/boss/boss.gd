@@ -32,6 +32,9 @@ const RESCUE_CLEAR := 14.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
+var _canister_mesh: ArrayMesh
+var _band_mesh: CylinderMesh
+var _band_material: Material
 
 var ctx
 var state := IDLE
@@ -144,6 +147,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
+	_ensure_pickup_assets()
+	_warm_pickup_views()
 	_publish("boss_arena_entered")
 	_enter_phase(1)
 	_update_readout()
@@ -702,9 +707,7 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 	_spawn_pickup(_clear_of_hull(at, source in ["shed", "reel"]), value, source)
 
 
-func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
-	var node := Node3D.new()
-	node.name = "BrindleReward"
+func _ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
 		var packed := load("res://assets/models/bosses/boss_pickup.glb") as PackedScene
 		var scene := packed.instantiate() if packed != null else null
@@ -723,6 +726,52 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 		var made: ShaderMaterial = Field._pickup_material(Palette.AMBER)
 		made.resource_name = "field"
 		_pickup_materials["reward"] = made
+	if _canister_mesh == null:
+		var canister_mesh := CylinderMesh.new()
+		canister_mesh.top_radius = 0.38
+		canister_mesh.bottom_radius = 0.38
+		canister_mesh.height = 0.72
+		canister_mesh.radial_segments = 12
+		var mesh_arrays := canister_mesh.get_mesh_arrays()
+		var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var colors := PackedColorArray()
+		colors.resize(vertices.size())
+		colors.fill(Palette.AMBER)
+		mesh_arrays[Mesh.ARRAY_COLOR] = colors
+		var painted_mesh := ArrayMesh.new()
+		painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
+		_canister_mesh = painted_mesh
+	if _band_mesh == null:
+		var band_mesh := CylinderMesh.new()
+		band_mesh.top_radius = 0.405
+		band_mesh.bottom_radius = 0.405
+		band_mesh.height = 0.12
+		band_mesh.radial_segments = 12
+		_band_mesh = band_mesh
+	if _band_material == null:
+		_band_material = Palette.solid(Palette.SAND)
+
+
+func _warm_pickup_views() -> void:
+	if arena == null or not is_instance_valid(arena):
+		return
+	var holder := Node3D.new()
+	holder.name = "BrindleRewardWarm"
+	holder.scale = Vector3.ONE * 0.001
+	var reward_material: ShaderMaterial = _pickup_materials["reward"]
+	for pair in [[_pickup_mesh, reward_material], [_canister_mesh, reward_material], [_band_mesh, _band_material]]:
+		var view := MeshInstance3D.new()
+		view.mesh = pair[0]
+		view.material_override = pair[1]
+		holder.add_child(view)
+	arena.add_child(holder)
+	holder.global_position = arena.entry_point() + arena.entry_heading() * 4.0 + Vector3.UP * 1.0
+
+
+func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
+	_ensure_pickup_assets()
+	var node := Node3D.new()
+	node.name = "BrindleReward"
 	var reward_material: ShaderMaterial = _pickup_materials["reward"]
 	var core := MeshInstance3D.new()
 	core.name = "ScrapCore"
@@ -731,34 +780,16 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	core.position.y = 0.12
 	core.material_override = reward_material
 	node.add_child(core)
-	var canister_mesh := CylinderMesh.new()
-	canister_mesh.top_radius = 0.38
-	canister_mesh.bottom_radius = 0.38
-	canister_mesh.height = 0.72
-	canister_mesh.radial_segments = 12
-	var mesh_arrays := canister_mesh.get_mesh_arrays()
-	var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
-	var colors := PackedColorArray()
-	colors.resize(vertices.size())
-	colors.fill(Palette.AMBER)
-	mesh_arrays[Mesh.ARRAY_COLOR] = colors
-	var painted_mesh := ArrayMesh.new()
-	painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
 	var canister := MeshInstance3D.new()
 	canister.name = "RewardCanister"
-	canister.mesh = painted_mesh
+	canister.mesh = _canister_mesh
 	canister.material_override = reward_material
-	canister.position.y = canister_mesh.height * 0.5
+	canister.position.y = 0.36
 	node.add_child(canister)
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
-	var band_mesh := CylinderMesh.new()
-	band_mesh.top_radius = 0.405
-	band_mesh.bottom_radius = 0.405
-	band_mesh.height = 0.12
-	band_mesh.radial_segments = 12
-	band.mesh = band_mesh
-	band.material_override = Palette.solid(Palette.SAND)
+	band.mesh = _band_mesh
+	band.material_override = _band_material
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)
