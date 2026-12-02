@@ -15,6 +15,7 @@ var recomputes := 0
 var last_dirty: Array = []
 var _sheet: RefCounted
 var _live: Array = []
+var _live_w52: Array = []
 var _held: Array = []
 var _tier := -1
 var _table = null
@@ -69,20 +70,24 @@ static func _touching(held: Array, category: String) -> Array:
 
 func _refold_synergy(held: Array, dirty: Array, before: Array) -> void:
 	var old_rows: Array = _live.duplicate()
+	var old_w52: Array = _live_w52.duplicate()
 	var old_evolved := _evolved_live(before)
-	_live = Synergies.active(Parts.maker_counts(held))
+	var counted_makers := Parts.maker_counts(held)
+	_live = Synergies.active(counted_makers)
+	_live_w52 = Synergies.active_w52(counted_makers)
 	_sheet.synergies = _live.duplicate()
+	_sheet.w52_synergies = _live_w52.duplicate()
 	_sheet.transformers = []
 	_sheet.dials = {}
 	for row in _rows():
 		_sheet.fold_synergy_meta(row)
 	last_dirty.append("synergy")
-	if old_rows != _live:
+	if old_rows != _live or old_w52 != _live_w52:
 		for category in ROW_FED:
 			if not category in dirty:
 				dirty.append(category)
 	var now_evolved := _evolved_live(held)
-	for part_id in Synergies.all_evolutions():
+	for part_id in Synergies.all_evolutions_w52():
 		if (part_id in old_evolved) != (part_id in now_evolved) and part_id in held:
 			for category in Parts.def(part_id).stat_touches:
 				if not category in dirty:
@@ -90,11 +95,16 @@ func _refold_synergy(held: Array, dirty: Array, before: Array) -> void:
 
 
 static func _evolved_live(held: Array) -> Array:
-	return Synergies.all_evolutions().keys().filter(func(part_id): return part_id in held and Synergies.evolution_live(part_id, held))
+	return Synergies.all_evolutions_w52().keys().filter(func(part_id): return part_id in held and Synergies.evolution_live(part_id, held))
 
 
 func _rows() -> Array:
-	return _live.map(func(key): return Synergies.ROWS[key])
+	var out: Array = []
+	for key in _live:
+		out.append(Synergies.row_any(key))
+	for key in _live_w52:
+		out.append(Synergies.row_any(key))
+	return out
 
 
 func _refold(category: String, counted: Array) -> void:

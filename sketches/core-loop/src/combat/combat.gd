@@ -5201,7 +5201,7 @@ func _clear_buff(id: String) -> void:
 
 
 func _clear_combat_buffs() -> void:
-	for id in ["overdrive", "cloak", "spring", "pike", "grapple_mut_live_bus",
+	for id in ["overdrive", "cloak", "spring", "pike", "grapple_mut_live_bus", "pack_relay_overclock",
 			"consumable_nitro_siphon", "consumable_anchor_flare",
 			"consumable_overclock_card", "consumable_foreman_memo"]:
 		_clear_buff(id)
@@ -7163,6 +7163,13 @@ func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array
 	if not _begin_w52_proc():
 		return 0
 	var overclock_s := float(Synergies.ROWS_W52["pack_relay"]["dials"]["relay_overclock_s"])
+	_post_buff("pack_relay_overclock", {
+		"icon": "chain",
+		"tone": Palette.AMBER,
+		"kind": BuffLedger.KIND_TIMER,
+		"duration_s": overclock_s,
+		"left_s": overclock_s,
+	})
 	if ally_husks != null:
 		ally_husks.share_overclock(overclock_s, has_grid)
 	if not _sentry.is_empty():
@@ -7244,5 +7251,12 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 		if hits >= MAX_BAITED_KILL_TARGETS:
 			break
 	effects.ring(enemy_pos, BAITED_KILL_RADIUS, Palette.AMBER)
+	if ctx.player != null:
+		effects.arc(enemy_pos + Vector3.UP * 0.8, ctx.player.ball_position() + Vector3.UP * 0.6, Palette.AMBER)
+	if ctx.events != null and ctx.events.has_signal("cooldown_refunded"):
+		ctx.events.emit_signal("cooldown_refunded")
+	var audio = _h1_audio()
+	if audio != null:
+		audio.play_at("baited_kill_refund", enemy_pos, -2.0, 1.15, "SFX", "crit_ping")
 	_note_w52_proc("environment_baited_kill", {"cause": cause, "at": enemy_pos, "hits": hits, "damage": dmg})
 	_end_w52_proc()

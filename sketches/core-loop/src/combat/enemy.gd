@@ -501,8 +501,13 @@ func advance_bait_clock(delta: float) -> void:
 	_bait_clock += maxf(0.0, delta)
 
 
+static var _elite_cue_meshes := {}
+
+
 func apply_elite_cue(affix_id: String, cue_color: Color) -> void:
 	if is_instance_valid(_elite_cue):
+		if _elite_cue.get_parent() != null:
+			_elite_cue.get_parent().remove_child(_elite_cue)
 		_elite_cue.queue_free()
 	_elite_cue = null
 	if affix_id == "":
@@ -510,47 +515,216 @@ func apply_elite_cue(affix_id: String, cue_color: Color) -> void:
 	var cue := Node3D.new()
 	cue.name = "EliteAffixCue"
 	cue.set_meta("affix_cue_id", affix_id)
-	var mat := Palette.solid(cue_color, 1.6)
-	var top_y := half_height + 0.55
-	match affix_id:
-		"arc_fence":
-			for side in [-0.55, 0.55]:
-				var pylon := MeshInstance3D.new()
-				var cyl := CylinderMesh.new()
-				cyl.top_radius = 0.09
-				cyl.bottom_radius = 0.14
-				cyl.height = 0.9
-				pylon.mesh = cyl
-				pylon.material_override = mat
-				pylon.position = Vector3(side, top_y, 0.0)
-				cue.add_child(pylon)
-			var bar := MeshInstance3D.new()
-			var bar_mesh := BoxMesh.new()
-			bar_mesh.size = Vector3(1.15, 0.12, 0.12)
-			bar.mesh = bar_mesh
-			bar.material_override = mat
-			bar.position = Vector3(0.0, top_y + 0.35, 0.0)
-			cue.add_child(bar)
-		"slag_wake":
-			for side in [-0.45, 0.45]:
-				var vent := MeshInstance3D.new()
-				var box := BoxMesh.new()
-				box.size = Vector3(0.28, 0.55, 0.42)
-				vent.mesh = box
-				vent.material_override = mat
-				vent.position = Vector3(side, top_y - 0.1, -0.35)
-				vent.rotation.x = deg_to_rad(-24.0)
-				cue.add_child(vent)
-		_:
-			var crest := MeshInstance3D.new()
-			var prism := BoxMesh.new()
-			prism.size = Vector3(0.95, 0.22, 0.28)
-			crest.mesh = prism
-			crest.material_override = mat
-			crest.position = Vector3(0.0, top_y, 0.0)
-			cue.add_child(crest)
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = "Silhouette"
+	mesh_node.mesh = _elite_cue_mesh(affix_id)
+	mesh_node.material_override = Palette.solid(cue_color, 1.6)
+	mesh_node.position = Vector3(0.0, half_height + 0.55, 0.0)
+	cue.add_child(mesh_node)
 	_visual_parent().add_child(cue)
 	_elite_cue = cue
+
+
+static func _elite_cue_mesh(affix_id: String) -> ArrayMesh:
+	if _elite_cue_meshes.has(affix_id):
+		return _elite_cue_meshes[affix_id] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match affix_id:
+		"arc_fence":
+			_sculpt_arc_fence(st)
+		"slag_wake":
+			_sculpt_slag_wake(st)
+		"stamp":
+			_sculpt_stamp(st)
+		"rail":
+			_sculpt_rail(st)
+		"rearblast":
+			_sculpt_rearblast(st)
+		_:
+			_append_loft(st, [
+				_oct_ring(Vector3(0.0, -0.10, 0.0), 0.44, 0.14, 0.04, Basis.IDENTITY),
+				_oct_ring(Vector3(0.0, 0.02, 0.0), 0.50, 0.16, 0.05, Basis.IDENTITY),
+				_oct_ring(Vector3(0.0, 0.14, 0.0), 0.42, 0.12, 0.04, Basis.IDENTITY),
+			])
+	var built := st.commit()
+	_elite_cue_meshes[affix_id] = built
+	return built
+
+
+static func _sculpt_arc_fence(st: SurfaceTool) -> void:
+	for side in [-0.56, 0.56]:
+		_append_loft(st, [
+			_oct_ring(Vector3(side, -0.16, 0.0), 0.20, 0.20, 0.06, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 0.08, 0.0), 0.15, 0.15, 0.05, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 0.26, 0.0), 0.22, 0.22, 0.07, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 0.36, 0.0), 0.13, 0.13, 0.04, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 0.62, 0.0), 0.18, 0.18, 0.05, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 0.72, 0.0), 0.10, 0.10, 0.03, Basis.IDENTITY),
+			_oct_ring(Vector3(side, 1.04, 0.0), 0.04, 0.04, 0.015, Basis.IDENTITY),
+		])
+	var x_basis := Basis(Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
+	_append_loft(st, [
+		_oct_ring(Vector3(-0.62, 0.44, 0.0), 0.07, 0.09, 0.025, x_basis),
+		_oct_ring(Vector3(-0.22, 0.44, 0.0), 0.08, 0.10, 0.03, x_basis),
+		_oct_ring(Vector3(-0.14, 0.44, 0.0), 0.14, 0.15, 0.04, x_basis),
+		_oct_ring(Vector3(0.14, 0.44, 0.0), 0.14, 0.15, 0.04, x_basis),
+		_oct_ring(Vector3(0.22, 0.44, 0.0), 0.08, 0.10, 0.03, x_basis),
+		_oct_ring(Vector3(0.62, 0.44, 0.0), 0.07, 0.09, 0.025, x_basis),
+	])
+
+
+static func _sculpt_slag_wake(st: SurfaceTool) -> void:
+	var rake := Basis(Vector3.RIGHT, deg_to_rad(-26.0))
+	for side in [-0.46, 0.46]:
+		var base := Vector3(side, -0.14, -0.18)
+		_append_loft(st, [
+			_oct_ring(base + rake * Vector3(0.0, 0.0, 0.0), 0.20, 0.22, 0.06, rake),
+			_oct_ring(base + rake * Vector3(0.0, 0.20, 0.0), 0.15, 0.17, 0.05, rake),
+			_oct_ring(base + rake * Vector3(0.0, 0.56, 0.0), 0.14, 0.16, 0.045, rake),
+			_oct_ring(base + rake * Vector3(0.0, 0.72, 0.0), 0.23, 0.26, 0.07, rake),
+			_oct_ring(base + rake * Vector3(0.0, 0.88, 0.0), 0.20, 0.24, 0.06, rake),
+		])
+	var x_basis := Basis(Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
+	_append_loft(st, [
+		_oct_ring(Vector3(-0.46, -0.02, -0.22), 0.13, 0.16, 0.04, x_basis),
+		_oct_ring(Vector3(0.0, 0.04, -0.18), 0.17, 0.20, 0.05, x_basis),
+		_oct_ring(Vector3(0.46, -0.02, -0.22), 0.13, 0.16, 0.04, x_basis),
+	])
+
+
+static func _sculpt_stamp(st: SurfaceTool) -> void:
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, -0.16, -0.08), 0.26, 0.24, 0.07, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.12, 0.04), 0.22, 0.22, 0.06, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.34, 0.18), 0.30, 0.28, 0.08, Basis.IDENTITY),
+	])
+	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, 0.44, -0.28), 0.32, 0.18, 0.07, z_basis),
+		_oct_ring(Vector3(0.0, 0.46, 0.06), 0.44, 0.22, 0.08, z_basis),
+		_oct_ring(Vector3(0.0, 0.44, 0.48), 0.62, 0.26, 0.10, z_basis),
+		_oct_ring(Vector3(0.0, 0.40, 0.80), 0.56, 0.22, 0.09, z_basis),
+		_oct_ring(Vector3(0.0, 0.36, 0.96), 0.38, 0.14, 0.06, z_basis),
+	])
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, 0.64, 0.34), 0.36, 0.34, 0.09, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.78, 0.40), 0.24, 0.22, 0.07, Basis.IDENTITY),
+	])
+
+
+static func _sculpt_rail(st: SurfaceTool) -> void:
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, -0.14, 0.04), 0.18, 0.74, 0.06, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.14, 0.08), 0.16, 0.92, 0.05, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.46, -0.02), 0.11, 0.82, 0.04, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.76, -0.22), 0.07, 0.56, 0.025, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.96, -0.44), 0.035, 0.24, 0.012, Basis.IDENTITY),
+	])
+	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+	for side in [-0.15, 0.15]:
+		_append_loft(st, [
+			_oct_ring(Vector3(side, 0.24, -0.78), 0.05, 0.06, 0.015, z_basis),
+			_oct_ring(Vector3(side, 0.24, 0.52), 0.06, 0.07, 0.02, z_basis),
+			_oct_ring(Vector3(side, 0.20, 1.08), 0.03, 0.035, 0.01, z_basis),
+		])
+
+
+static func _sculpt_rearblast(st: SurfaceTool) -> void:
+	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, 0.18, 0.16), 0.22, 0.16, 0.06, z_basis),
+		_oct_ring(Vector3(0.0, 0.20, -0.14), 0.36, 0.24, 0.09, z_basis),
+		_oct_ring(Vector3(0.0, 0.24, -0.58), 0.54, 0.34, 0.14, z_basis),
+		_oct_ring(Vector3(0.0, 0.26, -0.96), 0.68, 0.40, 0.17, z_basis),
+		_oct_ring(Vector3(0.0, 0.26, -1.12), 0.60, 0.34, 0.14, z_basis),
+	])
+	_append_loft(st, [
+		_oct_ring(Vector3(0.0, 0.56, -0.44), 0.10, 0.26, 0.03, Basis.IDENTITY),
+		_oct_ring(Vector3(0.0, 0.78, -0.82), 0.06, 0.22, 0.02, Basis.IDENTITY),
+	])
+	for side in [-1.0, 1.0]:
+		var fin_basis := Basis(Vector3.FORWARD, deg_to_rad(side * -32.0))
+		_append_loft(st, [
+			_oct_ring(Vector3(side * 0.52, 0.22, -0.52), 0.06, 0.24, 0.02, fin_basis),
+			_oct_ring(Vector3(side * 0.74, 0.16, -0.88), 0.04, 0.20, 0.015, fin_basis),
+		])
+
+
+static func _oct_ring(center: Vector3, hx: float, hz: float, ch: float, basis: Basis) -> Array[Vector3]:
+	var cx := minf(ch, hx * 0.48)
+	var cz := minf(ch, hz * 0.48)
+	var local: Array[Vector3] = [
+		Vector3(hx, 0.0, hz - cz),
+		Vector3(hx - cx, 0.0, hz),
+		Vector3(-hx + cx, 0.0, hz),
+		Vector3(-hx, 0.0, hz - cz),
+		Vector3(-hx, 0.0, -hz + cz),
+		Vector3(-hx + cx, 0.0, -hz),
+		Vector3(hx - cx, 0.0, -hz),
+		Vector3(hx, 0.0, -hz + cz),
+	]
+	var out: Array[Vector3] = []
+	for p in local:
+		out.append(center + basis * p)
+	return out
+
+
+static func _ring_center(ring: Array[Vector3]) -> Vector3:
+	var sum := Vector3.ZERO
+	for p in ring:
+		sum += p
+	return sum / float(maxi(1, ring.size()))
+
+
+static func _append_loft(st: SurfaceTool, rings: Array, cap_bottom := true, cap_top := true) -> void:
+	if rings.size() < 2:
+		return
+	var centers: Array[Vector3] = []
+	for r in rings:
+		centers.append(_ring_center(r))
+	var n: int = (rings[0] as Array).size()
+	for i in range(rings.size() - 1):
+		var r0: Array[Vector3] = rings[i]
+		var r1: Array[Vector3] = rings[i + 1]
+		var seg_mid := (centers[i] + centers[i + 1]) * 0.5
+		for k in n:
+			var k1 := (k + 1) % n
+			var a := r0[k]
+			var b := r0[k1]
+			var c := r1[k1]
+			var d := r1[k]
+			var quad_mid := (a + b + c + d) * 0.25
+			var outward := quad_mid - seg_mid
+			_append_tri(st, a, d, c, outward)
+			_append_tri(st, a, c, b, outward)
+	if cap_bottom:
+		var r_bot: Array[Vector3] = rings[0]
+		var c_bot := centers[0]
+		var bot_out := c_bot - centers[1]
+		for k in n:
+			_append_tri(st, c_bot, r_bot[k], r_bot[(k + 1) % n], bot_out)
+	if cap_top:
+		var r_top: Array[Vector3] = rings[rings.size() - 1]
+		var c_top := centers[rings.size() - 1]
+		var top_out := c_top - centers[rings.size() - 2]
+		for k in n:
+			_append_tri(st, c_top, r_top[(k + 1) % n], r_top[k], top_out)
+
+
+static func _append_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
+	var norm := (c - a).cross(b - a)
+	if norm.length_squared() <= 1e-10:
+		return
+	if norm.dot(outward) < 0.0:
+		var tmp := b
+		b = c
+		c = tmp
+		norm = -norm
+	st.set_normal(norm.normalized())
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
 
 
 func elite_cue() -> Node3D:

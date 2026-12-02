@@ -208,7 +208,9 @@ func find_of(part_id: String, source: String) -> Dictionary:
 
 
 static func _partner(synergy: String, part_id: String, before: Array) -> String:
-	var maker: String = Synergies.ROWS[synergy]["maker"]
+	var maker := String(Synergies.row_any(synergy).get("maker", ""))
+	if maker == "":
+		return ""
 	for other in before:
 		if other != part_id and Parts.maker_of(other) == maker:
 			return other

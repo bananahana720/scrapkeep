@@ -236,7 +236,7 @@ static func element(trick_id: String) -> String:
 
 
 static func callout(trick_id: String) -> Dictionary:
-	return ROWS.get(trick_id, {}).get("callout", {})
+	return row_any(trick_id).get("callout", {})
 
 
 static func declarations(maker_name: Callable) -> Array:
@@ -245,6 +245,23 @@ static func declarations(maker_name: Callable) -> Array:
 		if not in_play(key):
 			continue
 		var row: Dictionary = ROWS[key]
+		cards.append({
+			"id": key,
+			"category": CATEGORY,
+			"name": row["name"],
+			"hint": "Two %s parts" % maker_name.call(row["maker"]),
+			"clue": "Another %s part" % maker_name.call(row["maker"]),
+			"text": row["text"],
+			"maker": row["maker"],
+			"tags": row["tags"],
+		})
+	return cards
+
+
+static func declarations_all(maker_name: Callable) -> Array:
+	var cards := declarations(maker_name)
+	for key in ROWS_W52:
+		var row: Dictionary = ROWS_W52[key]
 		cards.append({
 			"id": key,
 			"category": CATEGORY,

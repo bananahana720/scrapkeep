@@ -1896,7 +1896,7 @@ static func completing_archetype_part(held: Array, pool: Array) -> String:
 	var base := completing_part(held, pool)
 	if base != "":
 		return base
-	var evos := Synergies.all_evolutions()
+	var evos := Synergies.all_evolutions_w52()
 	for evo_id in evos:
 		if evo_id in held:
 			continue
