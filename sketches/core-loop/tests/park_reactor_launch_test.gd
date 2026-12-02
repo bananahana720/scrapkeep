@@ -51,9 +51,12 @@ func _run() -> void:
 		bot.source.hold.clear()
 		game.player.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z, game.player.tuning.RADIUS), sheet.sheet_dir * game.player.tuning.f("cruise") * direction)
 		for i in 2: await physics_frame
+		if direction == 0.0:
+			game.player.body().linear_velocity = Vector3.ZERO
+			game.player.state.velocity = Vector3.ZERO
 		var label := "stationary" if direction == 0.0 else "inbound"
 		t.check(label + " launch control is grounded with sheet live", game.player.state.grounded and sheet.sheet_live())
-		t.check(label + " approach is not outbound", game.player.planar_velocity().dot(sheet.sheet_dir) <= 1.0)
+		t.check(label + " approach is not outbound", game.player.planar_velocity().dot(sheet.sheet_dir) <= 0.0)
 		bot._boost_clock = 0.0
 		bot._shift_left = 0.0
 		bot._fight(w, tick)
