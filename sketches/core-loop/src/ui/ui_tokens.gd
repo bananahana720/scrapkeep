@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
@@ -13,7 +14,7 @@ const GAP_XXL := 32
 const GAP_XXXL := 48
 const SPACE := [0, GAP_XS, GAP_S, GAP_M, GAP_L, GAP_XL, GAP_XXL, GAP_XXXL]
 
-const CAPTION := 15
+const CAPTION := WordBudget.CAPTION_MIN_PX
 const BODY := 18
 const LABEL := 22
 const HEADING := 32

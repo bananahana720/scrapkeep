@@ -7,20 +7,55 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
+const REDUCED_FLASH_SCALE := 0.55
 static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
 static var model_path := PICKUP_GLB
 static var _pickup_assets := {}
+static var _flash_materials: Array[WeakRef] = []
+static var reduce_flashes := false:
+	set(value):
+		if reduce_flashes == value:
+			return
+		reduce_flashes = value
+		_sync_flash_materials()
+
+
+static func set_reduce_flashes(on: bool) -> void:
+	reduce_flashes = on
+
+
+static func _flash_scale() -> float:
+	return REDUCED_FLASH_SCALE if reduce_flashes else 1.0
+
+
+static func _track_flash_material(material: ShaderMaterial) -> ShaderMaterial:
+	material.set_shader_parameter("flash_scale", _flash_scale())
+	_flash_materials.append(weakref(material))
+	return material
+
+
+static func _sync_flash_materials() -> void:
+	var scale := _flash_scale()
+	var kept: Array[WeakRef] = []
+	for ref in _flash_materials:
+		var mat := ref.get_ref() as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("flash_scale", scale)
+			kept.append(ref)
+	_flash_materials = kept
 
 
 static func reset_for_tests() -> void:
 	model_path = PICKUP_GLB
+	reduce_flashes = false
 	_pickup_mesh_cache.clear()
 	_recovery_mesh_cache.clear()
 	_cog_model = null
 	_pickup_assets.clear()
 	_ground_plates.clear()
+	_flash_materials.clear()
 
 
 const MAGNET_PER_ROOT_HEFT := 6.0
@@ -137,7 +172,7 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("body_tone", 0.72)
 	material.set_shader_parameter("ink_strength", 0.94)
 	material.set_shader_parameter("glint_strength", 0.42)
-	return material
+	return _track_flash_material(material)
 
 
 static func _cog_glow() -> ShaderMaterial:
@@ -158,7 +193,7 @@ static func _beacon_material() -> ShaderMaterial:
 	material.render_priority = -4
 	material.set_shader_parameter("beam_color", Palette.SAND)
 	material.set_shader_parameter("ink_colour", Palette.CHARCOAL)
-	return material
+	return _track_flash_material(material)
 
 
 static func warm_views() -> Array[Node3D]:

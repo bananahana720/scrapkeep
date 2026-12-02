@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const WORLD_REACH := 60.0
+const CAPTION_MIN_PX := 15
 
 
 static func count(root: Node, camera: Camera3D = null) -> Dictionary:

@@ -53,6 +53,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -548,6 +549,7 @@ func _process(delta: float) -> void:
 		_step_prewarm()
 	_reaction_clock += delta
 	Bolts.reduce_flashes = FlashGuard.on
+	ScrapField.reduce_flashes = FlashGuard.on
 	for key in _players.keys():
 		var rec: Dictionary = _players[key]
 		var player = rec["player"]

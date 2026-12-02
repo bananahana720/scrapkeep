@@ -21,7 +21,7 @@ const LONG_LINE := "Spillway crews come out of the channel soaked. Arc does 150%
 const OVER_LINE := "Pick 3 and click with a line on a machine: the winch kicks force down the cable and throws it into whatever stands behind. On a wall, the winch hauls you in and nothing can hold you. With no line, the next bite carries it."
 const SCREEN := Vector2(1600.0, 900.0)
 # Measured at base 39b0f3f.
-const BASE_BANNER_SIZE := Vector2(360.0, 121.0)
+const BASE_BANNER_SIZE := Vector2(360.0, 125.0)
 const BASE_BANNER_REST := Vector2(1222.0, 135.0)
 
 var _failures := 0

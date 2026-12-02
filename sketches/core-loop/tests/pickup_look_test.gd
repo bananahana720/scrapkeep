@@ -41,6 +41,23 @@ func _run() -> void:
 		_pickup(item.material_override, Palette.ARC, "scrap %d" % i)
 	var recovery := field._add(Vector3.ZERO, field._cluster_mesh, field._cluster_material)
 	_pickup(recovery.material_override, Palette.AMBER, "recovery")
+	var scrap_mat := field._material as ShaderMaterial
+	var beacon_mat := field._panel_column_material as ShaderMaterial
+	var cog_mat := field._cog_material as ShaderMaterial
+	t.near("scrap flash_scale defaults to 1.0", float(scrap_mat.get_shader_parameter("flash_scale")), 1.0)
+	t.near("beacon flash_scale defaults to 1.0", float(beacon_mat.get_shader_parameter("flash_scale")), 1.0)
+	t.near("cog flash_scale defaults to 1.0", float(cog_mat.get_shader_parameter("flash_scale")), 1.0)
+	Field.reduce_flashes = true
+	t.near("reduce_flashes dims live scrap flash_scale to 0.55", float(scrap_mat.get_shader_parameter("flash_scale")), 0.55)
+	t.near("reduce_flashes dims live beacon flash_scale to 0.55", float(beacon_mat.get_shader_parameter("flash_scale")), 0.55)
+	t.near("reduce_flashes dims live cog flash_scale to 0.55", float(cog_mat.get_shader_parameter("flash_scale")), 0.55)
+	var dimmed_beacon := Field._beacon_material()
+	t.near("new beacon created under reduce_flashes starts at 0.55", float(dimmed_beacon.get_shader_parameter("flash_scale")), 0.55)
+	Field.reset_for_tests()
+	t.eq("reset_for_tests clears reduce_flashes", Field.reduce_flashes, false)
+	t.near("reset_for_tests restores live scrap flash_scale to 1.0", float(scrap_mat.get_shader_parameter("flash_scale")), 1.0)
+	t.near("reset_for_tests restores live beacon flash_scale to 1.0", float(beacon_mat.get_shader_parameter("flash_scale")), 1.0)
+	t.near("fresh beacon after reset starts at 1.0", float(Field._beacon_material().get_shader_parameter("flash_scale")), 1.0)
 	field.free()
 	var game := Game.new()
 	game.test_mode = true
