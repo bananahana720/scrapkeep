@@ -767,6 +767,46 @@ test("L11b enforces 7-tier DAG, strict boot allowlist, and unconditional test-im
   assert.equal(isAllowedLayerEdge("src/boot/boot.gd", "src/core/app_shell.gd"), true);
   assert.equal(isAllowedLayerEdge("src/boot/boot.gd", "src/combat/combat.gd"), false);
   assert.equal(isAllowedLayerEdge("tools/harness.gd", "tests/helper.gd"), false);
+  assert.equal(isAllowedLayerEdge("src/game.gd", "src/dev/dev_console.gd", false), true);
+  assert.equal(isAllowedLayerEdge("src/game.gd", "src/dev/dev_console.gd", true), false);
+  assert.equal(isAllowedLayerEdge("src/ui/hud.gd", "src/dev/dev_console.gd", false), false);
+  assert.equal(isAllowedLayerEdge("src/dev/dev_console.gd", "src/ui/hud.gd", true), true);
+  assert.equal(isAllowedLayerEdge("src/dev/dev_console.gd", "src/boot/boot.gd", true), false);
+  assert.equal(isAllowedLayerEdge("src/dev/dev_console.gd", "tests/helper.gd", true), false);
+
+  const devFindings = lintL11b(
+    [
+      {
+        from: "src/game.gd",
+        to: "src/dev/dev_console.gd",
+        line: 10,
+        kind: "load",
+        compileTime: false,
+      },
+      {
+        from: "src/game.gd",
+        to: "src/dev/dev_console.gd",
+        line: 11,
+        kind: "preload",
+        compileTime: true,
+      },
+      {
+        from: "src/ui/hud.gd",
+        to: "src/dev/dev_console.gd",
+        line: 12,
+        kind: "load",
+        compileTime: false,
+      },
+    ],
+    "p",
+  );
+  assert.deepEqual(
+    devFindings.map((f) => [f.path, f.line]),
+    [
+      ["p/src/game.gd", 11],
+      ["p/src/ui/hud.gd", 12],
+    ],
+  );
 
   const findings = lintL11b(
     [

@@ -25,6 +25,7 @@ const CARD_LINES := 7
 const GLYPH_PERIOD := 1.2
 const DEFAULT_KIND := "synergy_discovered"
 const TINT_KICKER_LIFT := 0.35
+const CAPTION_FONT_SIZE := 15
 
 var shown := 0
 var last_title := ""
@@ -100,13 +101,13 @@ func _init() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(column)
 	_kicker = Label.new()
-	_kicker.add_theme_font_size_override("font_size", 13)
+	_kicker.add_theme_font_size_override("font_size", CAPTION_FONT_SIZE)
 	column.add_child(_kicker)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 24)
 	column.add_child(_title)
 	_body = Label.new()
-	_body.add_theme_font_size_override("font_size", 15)
+	_body.add_theme_font_size_override("font_size", CAPTION_FONT_SIZE)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
 	_body.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78))
@@ -234,13 +235,13 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_body.max_lines_visible = -1
 	_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_title.add_theme_font_size_override("font_size", 24)
-	_body.add_theme_font_size_override("font_size", 15)
+	_body.add_theme_font_size_override("font_size", CAPTION_FONT_SIZE)
 	if card:
 		var side := GLYPH_CARD
 		_glyph.custom_minimum_size = Vector2(side, side)
 		_body.custom_minimum_size = Vector2(WIDTH - side - 12.0 - 30.0, 0.0)
 		_title.add_theme_font_size_override("font_size", 26)
-		_body.add_theme_font_size_override("font_size", 14)
+		_body.add_theme_font_size_override("font_size", CAPTION_FONT_SIZE)
 		_body.max_lines_visible = CARD_LINES
 		_body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_panel.custom_minimum_size = Vector2(WIDTH, CARD_HEIGHT)

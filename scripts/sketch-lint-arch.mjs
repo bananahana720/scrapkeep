@@ -61,6 +61,18 @@ const LAYER_ALLOW = {
     "ui",
     "game",
   ]),
+  dev: new Set([
+    "core",
+    "movement",
+    "build",
+    "combat",
+    "boss",
+    "world",
+    "presentation",
+    "ui",
+    "game",
+    "dev",
+  ]),
 };
 
 const INDIRECT_PATH_FILES = new Set(["src/core/worlds.gd"]);
@@ -337,7 +349,7 @@ export function lintL11a(edges, prefix = "sketches/core-loop") {
   });
 }
 
-export function isAllowedLayerEdge(fromRel, toRel) {
+export function isAllowedLayerEdge(fromRel, toRel, compileTime = true) {
   const fromMod = moduleOf(fromRel);
   const toMod = moduleOf(toRel);
 
@@ -348,6 +360,7 @@ export function isAllowedLayerEdge(fromRel, toRel) {
     return toMod === "boot" || BOOT_ALLOWED_TARGETS.has(toRel);
   }
   if (toMod === "tools") return true;
+  if (fromMod === "game" && toMod === "dev" && !compileTime) return true;
   const allowed = LAYER_ALLOW[fromMod];
   if (!allowed) return true;
   return allowed.has(toMod);
@@ -372,7 +385,7 @@ export function lintL11b(edges, prefix = "sketches/core-loop") {
     }
     if (!edge.from.startsWith("src/")) continue;
     if (!edge.to.startsWith("src/") && edge.to !== "main.tscn") continue;
-    if (!isAllowedLayerEdge(edge.from, edge.to)) {
+    if (!isAllowedLayerEdge(edge.from, edge.to, edge.compileTime)) {
       findings.push(
         finding(
           "L11b",

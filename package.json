@@ -64,6 +64,7 @@
     "challenge:bands": "node scripts/challenge/run.mjs",
     "challenge:gates": "node scripts/challenge/gates.mjs",
     "probe:balance": "node tests/balance.mjs",
+    "dev:console": "node scripts/dev-console.mjs",
     "asset:inspect": "node scripts/asset-inspect.mjs"
   },
   "dependencies": {

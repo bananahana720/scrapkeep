@@ -27,18 +27,12 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 #   - a boss's own reward (source "boss") never waits on the damage clock, only on the calm hold.
 # Frames are counted, never read from the clock.
 
-const SETTLE := 300
-const HOLD_FRAMES := 300
-# Every bound is the source's own constant plus 60 frames. A find's card waits for the screen to be quiet
-# for FIND_HOLD (screen_busy.gd); the first find's two cards (the banner's and the ceremony's) then take turns,
-# so the second comes one card's life after the first; cards the HUD already holds go first, ACH_TOTAL each.
-const FIND_FRAMES := int(ScreenBusy.FIND_HOLD * 60.0)
-const OPEN_WITHIN := FIND_FRAMES + 60
-const NEXT_WITHIN := 60
-const CALM_WITHIN := 900
-const QUIET_FRAMES := 30
+const SETTLE_S := 5.0
+const HOLD_S := 5.0
+const MARGIN_S := 1.0
+const CALM_WITHIN_S := 15.0
+const QUIET_S := 0.5
 const FIRST_FIGHT := ["settle", "hold", "repeat_fight", "open"]
-const STEP_S := 1.0 / 60.0
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const SOURCES := ["res://src/presentation/reward_ceremony.gd", "res://src/presentation/codex_banner.gd"]
@@ -189,7 +183,7 @@ func _physics_process(_delta: float) -> bool:
 					if s.brute != null and is_instance_valid(s.brute):
 						s.brute.queue_free()
 				_game.world.activities.clear()
-			if _wait == SETTLE:
+			if _wait == _settle_frames():
 				_engage()
 				_report("fight on", _fight_on() and _game.flow.warden.fight() == "posture", "a posture Warden engaged by a ram: sealed %s, engaged %s" % [_game.flow.sealed, _game.flow.engaged()])
 				_stops = _rare_stops()
@@ -203,10 +197,10 @@ func _physics_process(_delta: float) -> bool:
 				_report("no card in the fight", false, "a card was up %d frames into the fight" % _wait)
 				_words_in_hold = 0
 				return _finish()
-			if _wait == HOLD_FRAMES:
+			if _wait == _hold_frames():
 				_report("a first find in a fight draws no card", _words_in_hold == 0 and _banner().cards_shown == _cards_before and _ceremony().view.card.is_empty()
 						and _banner().queued() == 1 and _name_up and _fight_on(),
-					"%s held %d frames behind a live Warden: card words %d, banner queued %d, name at the ball %s" % [_first, HOLD_FRAMES, _words_in_hold, _banner().queued(), _name_up])
+					"%s held %d frames behind a live Warden: card words %d, banner queued %d, name at the ball %s" % [_first, _hold_frames(), _words_in_hold, _banner().queued(), _name_up])
 				_report("held and unseen", _unseen_both(_first), "%s unseen in the ceremony's record (%s) and the banner's (%s)" % [_first, _ceremony().seen(_first), _banner()._was_seen("part:" + _first)])
 				_report("no hit-stop while held", _rare_stops() == _stops, "reward_rare stops asked during the held find: %d" % (_rare_stops() - _stops))
 				_game.run.add_part(_first, "pickup")
@@ -220,12 +214,12 @@ func _physics_process(_delta: float) -> bool:
 			if _card_up():
 				_report("a repeat in a fight shows nothing", false, "a card or pop was up %d frames after a repeat find" % _wait)
 				return _finish()
-			if _wait == QUIET_FRAMES:
+			if _wait == _quiet_frames():
 				var presented: Array = _ceremony().presented.filter(func(p: Array): return p[0] in [_repeat_common, _repeat_rare])
 				_report("a repeat in a fight shows nothing", _banner().cards_shown == _cards_before and _banner().queued() == 1
 						and _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _name_showing()
 						and presented.all(func(p: Array): return p[1] in ["common", "rare"]),
-					"common and relic repeats for %d frames in a fight: no card, no pop; tiers %s" % [QUIET_FRAMES, presented.map(func(p: Array): return p[1])])
+					"common and relic repeats for %d frames in a fight: no card, no pop; tiers %s" % [_quiet_frames(), presented.map(func(p: Array): return p[1])])
 				# A quick break (RunClock) would stand a third arch on the middle slot too: not this fight's.
 				_game.ctx.build.clock.engaged_at = -1.0
 				_game.flow.warden._die()
@@ -234,8 +228,8 @@ func _physics_process(_delta: float) -> bool:
 				# The director would spawn the next crowd at once; this flag is how the tests ask it not to.
 				_game.ctx.calm = true
 				_ahead = _hud_ahead()
-				_first_by = OPEN_WITHIN + int(_ahead * Hud.ACH_TOTAL * 60.0)
-				_both_by = _first_by + _card_life_frames() + NEXT_WITHIN
+				_first_by = _open_within() + _frames(_ahead * Hud.ACH_TOTAL)
+				_both_by = _first_by + _card_life_frames() + _next_within()
 				_next("open")
 		"open":
 			if _opened < 0 and _card_up():
@@ -246,8 +240,8 @@ func _physics_process(_delta: float) -> bool:
 			if _opened < 0 and _seen_either(_first):
 				_marked_early = true
 			if _wait == _first_by:
-				_report("opens within the quiet hold plus 60 frames, once", _opened >= 0 and not _marked_early and not _fight_on(),
-					"opened at frame %d (bound %d: hold %d + 60, %d cards ahead), seen early %s" % [_opened, _first_by, FIND_FRAMES, _ahead, _marked_early])
+				_report("opens within the quiet hold plus 1 s, once", _opened >= 0 and not _marked_early and not _fight_on(),
+					"opened at frame %d (bound %d: hold %d + %d, %d cards ahead), seen early %s" % [_opened, _first_by, _find_frames(), _next_within(), _ahead, _marked_early])
 			if _wait == _both_by or (_wait > _first_by and _seen_both(_first)):
 				_report("seen in both records, each when its own card shows", _seen_both(_first) and _banner().cards_shown == _cards_before + 1,
 					"%s seen in both records by frame %d of %d, banner cards %d (was %d)" % [_first, _wait, _both_by, _banner().cards_shown, _cards_before])
@@ -269,8 +263,8 @@ func _physics_process(_delta: float) -> bool:
 			if shown != "" or _banner().cards_shown != _cards_before or _banner().showing():
 				_report("a repeat out of a fight shows nothing", false, "a card for %s was up %d frames after a repeat find" % [shown, _wait])
 				return _finish()
-			if _wait == QUIET_FRAMES:
-				_report("a repeat out of a fight shows nothing", true, "common and relic repeats with the Warden dead: no card, no pop for %d frames" % QUIET_FRAMES)
+			if _wait == _quiet_frames():
+				_report("a repeat out of a fight shows nothing", true, "common and relic repeats with the Warden dead: no card, no pop for %d frames" % _quiet_frames())
 				_game.ctx.calm = false
 				_game.flow.retry_stage()
 				_next("refight")
@@ -294,9 +288,9 @@ func _physics_process(_delta: float) -> bool:
 				_report("the banner option waits too", false, "a banner was drawn %d frames into a live Warden fight" % _wait)
 				_banner().cards = true
 				return _finish()
-			if _wait == QUIET_FRAMES:
+			if _wait == _quiet_frames():
 				_report("the banner option waits too", _banner().queued() == 1 and _fight_on(),
-					"a synergy and its repeat found in a live Warden fight with --discovery=banner: nothing drawn for %d frames, %d queued (the repeat queues nothing)" % [QUIET_FRAMES, _banner().queued()])
+					"a synergy and its repeat found in a live Warden fight with --discovery=banner: nothing drawn for %d frames, %d queued (the repeat queues nothing)" % [_quiet_frames(), _banner().queued()])
 				_banner().cards = true
 				_game.flow.retry_stage()
 				_next("retried")
@@ -316,17 +310,17 @@ func _physics_process(_delta: float) -> bool:
 				_game.ctx.calm = true
 				_remove_crowd()
 				_ahead = _hud_ahead()
-				_first_by = OPEN_WITHIN + int(_ahead * Hud.ACH_TOTAL * 60.0)
+				_first_by = _open_within() + _frames(_ahead * Hud.ACH_TOTAL)
 				_game.run.add_part(_held[0], "pickup")
 				_next("again")
-			elif _wait == CALM_WITHIN:
-				_report("the retried stage turns calm", false, "still not calm %d frames after a retry" % CALM_WITHIN)
+			elif _wait == _calm_within():
+				_report("the retried stage turns calm", false, "still not calm %d frames after a retry" % _calm_within())
 				return _finish()
 		"again":
 			if _again_first < 0 and _card_up():
 				_again_first = _wait
-			if _again_first >= 0 and not _seen_both(_held[0]) and _wait > _again_first + NEXT_WITHIN + _card_life_frames():
-				_report("the next first find shows its card", false, "no second card within one card's life plus 60 frames of the first (frame %d)" % _again_first)
+			if _again_first >= 0 and not _seen_both(_held[0]) and _wait > _again_first + _next_within() + _card_life_frames():
+				_report("the next first find shows its card", false, "no second card within one card's life plus 1 s of the first (frame %d)" % _again_first)
 				return _finish()
 			if _seen_both(_held[0]):
 				_report("the next first find shows its card", _again_first >= 0 and _again_first <= _first_by and not _fight_on(),
@@ -336,10 +330,10 @@ func _physics_process(_delta: float) -> bool:
 				_engaged_at = _drawn
 				_next("engaged")
 			if _again_first < 0 and _wait == _first_by:
-				_report("the next first find shows its card", false, "no card for %s within %d frames out of a fight" % [_held[0], OPEN_WITHIN])
+				_report("the next first find shows its card", false, "no card for %s within %d frames out of a fight" % [_held[0], _first_by])
 				return _finish()
 		"engaged":
-			if _wait >= 2 and (_drawn > _engaged_at or _wait == 60):
+			if _wait >= 2 and (_drawn > _engaged_at or _wait == _next_within()):
 				_report("a reveal card closes when the fight goes live", _fight_on() and _ceremony().view.card.is_empty() and not _banner().showing() and _seen_both(_held[0]),
 					"a reveal card up as the Warden engages: card %s, banner showing %s, %s still seen in both records" % [_ceremony().view.card.get("part", "none"), _banner().showing(), _held[0]])
 				_game.flow.retry_stage()
@@ -349,11 +343,11 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == 1:
 				for node in get_nodes_in_group("enemy"):
 					node.queue_free()
-			if _wait > SETTLE:
-				_report("a boss reward is queued", false, "the ball never settled for the boss check within %d frames" % SETTLE)
+			if _wait > _settle_frames():
+				_report("a boss reward is queued", false, "the ball never settled for the boss check within %d frames" % _settle_frames())
 				return _finish()
 			_calm_run = _calm_run + 1 if _ceremony().calm() else 0
-			if _calm_run >= 60:
+			if _calm_run >= _next_within():
 				_game.presentation.ceremony.set_process(false)
 				_game.presentation.ceremony.pause_armed = true
 				_game.presentation.ceremony.now_ms = func() -> int: return _clock_ms
@@ -367,14 +361,15 @@ func _physics_process(_delta: float) -> bool:
 					"a boss-source ceremony 0.5 s after a hit: queued %d, calm %s" % [_ceremony().queued(), _ceremony().calm()])
 				_next("boss_wait")
 		"boss_wait":
-			_clock_ms += int(STEP_S * 1000.0)
+			var step_s := _step_s()
+			_clock_ms = int(roundf(float(_wait) * step_s * 1000.0))
 			# Only the damage clock is under test: the ball stays on the ground for the ceremony's own calm().
 			_game.player.state.grounded = true
-			_ceremony()._process(STEP_S)
+			_ceremony()._process(step_s)
 			if _ceremony().active():
-				_report("a boss reward ignores the damage clock", true, "opened %.2f s after the find, within the %.1f s victory roll" % [_wait * STEP_S, Flow.VICTORY_SECONDS])
+				_report("a boss reward ignores the damage clock", true, "opened %.2f s after the find, within the %.1f s victory roll" % [_wait * step_s, Flow.VICTORY_SECONDS])
 				return _finish()
-			if _wait * STEP_S >= Flow.VICTORY_SECONDS:
+			if _wait * step_s >= Flow.VICTORY_SECONDS:
 				_report("a boss reward ignores the damage clock", false, "no ceremony within %.1f s of frames with a hit 0.5 s before the find (queued %d, calm %s, state %s, ball %s, grounded %s, screen held by '%s' at the find and '%s' now)"
 					% [Flow.VICTORY_SECONDS, _ceremony().queued(), _ceremony().calm(), _game.flow.state_name(), _game.player.ball_position(), _game.player.state.grounded,
 						_boss_holder, _game.ctx.screen_busy.showing()])
@@ -382,12 +377,51 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# One card's life in frames: the longest of the banner's and the ceremony's reveal card.
+static func _tps() -> float:
+	return float(Engine.physics_ticks_per_second)
+
+
+static func _step_s() -> float:
+	return 1.0 / _tps()
+
+
+static func _frames(seconds: float) -> int:
+	return int(ceilf(seconds * _tps()))
+
+
+static func _settle_frames() -> int:
+	return _frames(SETTLE_S)
+
+
+static func _hold_frames() -> int:
+	return _frames(HOLD_S)
+
+
+static func _find_frames() -> int:
+	return _frames(ScreenBusy.FIND_HOLD)
+
+
+static func _open_within() -> int:
+	return _find_frames() + _next_within()
+
+
+static func _next_within() -> int:
+	return _frames(MARGIN_S)
+
+
+static func _calm_within() -> int:
+	return _frames(CALM_WITHIN_S)
+
+
+static func _quiet_frames() -> int:
+	return _frames(QUIET_S)
+
+
 func _card_life_frames() -> int:
 	var row := EventKinds.reward_row("reveal")
 	var reveal := float(row["in_s"]) + float(row["hold_s"]) + float(row["out_s"])
 	var banner := CodexBanner.CARD_HOLD_MAX + CodexBanner.IN_TIME + CodexBanner.OUT_TIME
-	return int(ceilf(maxf(reveal, banner) * 60.0))
+	return _frames(maxf(reveal, banner))
 
 
 # The HUD's own cards that go before a find's: waiting, or on screen now (the note counts while due or up).

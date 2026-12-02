@@ -416,6 +416,9 @@ func _input(event: InputEvent) -> void:
 		return
 	match event.physical_keycode:
 		KEY_TAB:
+			var menu = game.get_node_or_null("PauseMenu") if game != null else null
+			if menu != null and menu.is_open():
+				return
 			game.hold_notes(event.pressed)
 			if event.pressed:
 				show_page(_page)

@@ -11,7 +11,7 @@ Ordered by milestone exit criteria rather than calendar dates. Live baseline and
 ## Phase 1: World 1 sitting (Spillway: Title, Camp, Dam, Flume, Brindle)
 
 ### Remaining before cut-and-play
-1. **Close narrow calibration & ledger tails:** Settle the four 48-seed band tails (`OI-06` in [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md)) under `ruling cu` (harder by movement, never easier) and clear or triage overdue [KNOWN-FAILING.tsv](KNOWN-FAILING.tsv) rows (`PD-07`).
+1. **Close narrow calibration tails:** Settle the four 48-seed band tails (`OI-06` in [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md)) under `ruling cu` (harder by movement, never easier).
 2. **Release film & Sitting Gate (`rulings dt, dz, ef, eo`):** Run the whole-World-1 first-timer PC film (`E4-05`) with planted control, close remaining World 1 [PLAY-FINDINGS.tsv](PLAY-FINDINGS.tsv) rows, pass the full release gate, verify `npm run sketch:world1-bands -- --sitting --head <sha>` prints `READY` across all 35 active `gate` rows, and install the rollback-safe Linux build on `ahana`.
 3. **Andrew plays World 1 (`--profile=sitting-earned --sitting-notes`, `rulings cg, cs`):** Marks verdicts on the Sitting Kit (`npm run sitting-kit`) against the feel/ear/hardware prompts in [OPEN-INQUIRIES.md](OPEN-INQUIRIES.md) §3.
 
