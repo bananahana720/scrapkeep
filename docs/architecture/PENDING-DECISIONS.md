@@ -17,7 +17,7 @@ While an item below awaits Andrew's call, refactoring work proceeds safely withi
 ## Closed Decision Cards (`Ruling er` / Batch `E-1`)
 
 All seven escalated architectural and ledger items (`PD-01`–`PD-07`) are resolved on `reduce_architectural_entropy` (`0` open decision cards remaining):
-- **`PD-01`–`PD-06`**: Resolved by Andrew's explicit Option-1 approval on `2026-12-01` ([ruling er](../../project-guide/handoff/DECISIONS.md#10-later-wave-40-52-rulings-archived-in-summary)).
+- **`PD-01`–`PD-06`**: Resolved by Andrew's explicit Option-1 approval on `2026-12-01` ([ruling er](../../project-guide/handoff/DECISIONS.md)).
 - **`PD-07`**: Resolved in Batch `E-1` (all `21` overdue/due rows solo-verified on Mac Studio; `bot_fairness_test` graduated; `node scripts/known-failing.mjs --promotion` exits `0`).
 
 <a id="pd-01"></a>
