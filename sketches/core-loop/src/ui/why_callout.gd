@@ -2,6 +2,7 @@ extends Control
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
@@ -10,6 +11,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 
 const RUN := 0.9
+const SNAP_S := 0.105
 const COOLDOWN := 4.0
 const NAME_USES := 3
 const FIGHT_LIMIT := 1
@@ -202,23 +204,34 @@ class Piece extends Control:
 	func _draw() -> void:
 		var p := clampf(age / RUN, 0.0, 1.0)
 		var fade := clampf((1.0 - p) / 0.2, 0.0, 1.0)
-		var snap := ease(clampf(p / 0.3, 0.0, 1.0), 0.4)
-		var y := GLYPH * 0.5 + 2.0
-		var first := Vector2(GLYPH * 0.5 + 2.0, y)
-		var second := first + Vector2(lerpf(GLYPH * 2.4, GLYPH * 1.15, snap), 0.0)
+		var rm := UiTokens.reduced_motion
+		var snap := 1.0 if rm else ease(clampf(age / SNAP_S, 0.0, 1.0), 0.35)
+		var backdrop := Rect2(Vector2.ZERO, SIZE)
+		draw_rect(backdrop, Color(color.darkened(0.9), 0.86 * fade))
+		draw_rect(backdrop, Color(color, 0.8 * fade), false, 1.5)
+		var y := GLYPH * 0.5 + 4.0
+		var first := Vector2(GLYPH * 0.5 + 6.0, y)
+		var second := first + Vector2(lerpf(GLYPH * 2.2, GLYPH * 1.18, snap), 0.0)
 		_icon(first, part_icons[0], fade)
 		_icon(second, part_icons[1], fade)
-		var from := second + Vector2(GLYPH * 0.7, 0.0)
-		var reach := clampf((p - 0.3) / 0.25, 0.0, 1.0)
-		var to := from + Vector2(GLYPH * 1.1 * reach, 0.0)
+		if snap > 0.65:
+			var mid := (first + second) * 0.5
+			draw_line(mid + Vector2(-3.0, 0.0), mid + Vector2(3.0, 0.0), Color(color.lightened(0.45), fade), 2.0)
+			draw_line(mid + Vector2(0.0, -3.0), mid + Vector2(0.0, 3.0), Color(color.lightened(0.45), fade), 2.0)
+		var from := second + Vector2(GLYPH * 0.65, 0.0)
+		var reach := 1.0 if rm else clampf((p - 0.16) / 0.18, 0.0, 1.0)
+		var to := from + Vector2(GLYPH * 0.95 * reach, 0.0)
 		if reach > 0.0:
 			draw_line(from, to, Color(color, fade), 3.0)
 			draw_colored_polygon(PackedVector2Array([to + Vector2(7.0, 0.0), to + Vector2(-2.0, -6.0), to + Vector2(-2.0, 6.0)]), Color(color, fade))
-		var pop := clampf((p - 0.55) / 0.2, 0.0, 1.0)
+		var pop := 1.0 if rm else clampf((p - 0.34) / 0.16, 0.0, 1.0)
 		if pop > 0.0:
-			_glyph(to + Vector2(GLYPH * 0.9, 0.0), shape, lerpf(0.6, 1.0, pop), fade * pop)
+			_glyph(to + Vector2(GLYPH * 0.78, 0.0), shape, lerpf(0.6, 1.0, pop), fade * pop)
 		if label != "":
-			draw_string(get_theme_default_font(), Vector2(2.0, GLYPH + 22.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, NAME_FONT, Color(color, fade))
+			var font := UiFonts.bold()
+			var at_label := Vector2(6.0, GLYPH + 24.0)
+			draw_string_outline(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12.0, NAME_FONT, 4, Color(color.darkened(0.92), fade))
+			draw_string(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12.0, NAME_FONT, Color(color.lightened(0.35), fade))
 
 	func _glyph(centre: Vector2, silhouette: String, scale_by: float, alpha: float) -> void:
 		var side := GLYPH * scale_by

@@ -18,6 +18,8 @@ const NOTCH := 9.0
 const WIDTH := 340.0
 const HEIGHT := 390.0
 const SKIP_PROMPT := "Take it or skip. No reroll."
+const FOCUS_SNAP_S := 0.105
+const STAMP_SNAP_S := 0.11
 
 var node := {}
 var key := ""
@@ -29,8 +31,27 @@ var _set_piece: Label
 var _skip_prompt: Label
 var _taken := false
 var _lift := 0.0
+var _focus_t := 0.0
+var _was_focused := false
+var _stamp_t := 0.0
 var _serial := 0
 var _slot: StyleBox
+
+
+static func snap_curve(x: float, reduced := false) -> float:
+	if reduced:
+		return 1.0
+	var u := clampf(x, 0.0, 1.0)
+	var inv := 1.0 - u
+	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
+
+
+func focus_lift() -> float:
+	return _lift
+
+
+func stamp_progress() -> float:
+	return _stamp_t
 
 
 func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth := 1, world_one := false, shell := false, set_piece_table := WorldOneCards.SET_PIECE_LINES, pilot := "", offer_kind := UpgradeTree.OFFER_PAIR) -> void:
@@ -63,10 +84,10 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	add_child(box)
 	_name = _text(String(node.get("name", "")), UiTokens.LABEL, color)
 	box.add_child(_name)
-	_effect = _text(WorldOneCards.effect_line(node, world_one, shell), UiTokens.BODY, Palette.SAND)
+	_effect = _text(WorldOneCards.effect_line(node, world_one, shell), UiTokens.BODY, Palette.LEDGER_CREAM)
 	box.add_child(_effect)
 	var piece := WorldOneCards.set_piece_line(node, set_piece_table, pilot)
-	_set_piece = _text(piece, UiTokens.BODY, Color(Palette.SAND, 0.85))
+	_set_piece = _text(piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
 	_set_piece.visible = piece != ""
 	box.add_child(_set_piece)
 	_skip_prompt = _text(SKIP_PROMPT if offer_kind == UpgradeTree.OFFER_TAKE_OR_SKIP else "", UiTokens.BODY, Palette.AMBER)
@@ -79,7 +100,9 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 
 func mark_taken() -> void:
 	_taken = true
+	_stamp_t = 1.0 if UiTokens.reduced_motion else 0.001
 	add_theme_stylebox_override("disabled", ClassCard.keeper_plate(Palette.AMBER, _serial, 4))
+	queue_redraw()
 
 
 func is_taken() -> bool:
@@ -150,17 +173,42 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 
 func _process(delta: float) -> void:
-	var up := 1.0 if (is_hovered() or has_focus()) and not disabled else 0.0
-	_lift = move_toward(_lift, up, delta * 8.0)
+	var focused := (is_hovered() or has_focus()) and not disabled
+	if UiTokens.reduced_motion:
+		_lift = 1.0 if focused else 0.0
+		_focus_t = 1.0 if focused else 0.0
+		scale = Vector2.ONE
+		if _taken:
+			_stamp_t = 1.0
+	else:
+		var up := 1.0 if focused else 0.0
+		_lift = move_toward(_lift, up, delta / FOCUS_SNAP_S)
+		if focused and not _was_focused:
+			_focus_t = 0.0
+		_focus_t = minf(_focus_t + delta / FOCUS_SNAP_S, 1.0) if focused else 0.0
+		var pop := snap_curve(_lift, false) if focused else _lift
+		scale = Vector2.ONE * (1.0 + 0.024 * pop)
+		if _taken and _stamp_t < 1.0:
+			_stamp_t = minf(_stamp_t + delta / STAMP_SNAP_S, 1.0)
+	_was_focused = focused
 	queue_redraw()
 
 
 func _draw() -> void:
-	var bright := UiTokens.TEXT if is_hovered() and not disabled else Palette.SAND
+	var rm := UiTokens.reduced_motion
+	var focused := (is_hovered() or has_focus()) and not disabled
+	var rim_pop := 0.0 if rm or not focused else (1.0 - _focus_t)
+	var accent := Palette.AMBER if _taken else color.lerp(Color.WHITE, 0.32 * rim_pop)
+	var bar_alpha := 1.0 if _taken or not disabled else 0.35
+	draw_rect(Rect2(14.0, 6.0, size.x - 28.0, 4.0), Color(accent, bar_alpha))
+	var bright := UiTokens.TEXT if focused else Palette.SAND
 	Keycap.draw(self, Vector2(20.0 + Keycap.size_of(key, KEY_H).x * 0.5, 18.0 + KEY_H * 0.5), key, bright, KEY_H)
-	var centre := Vector2(size.x * 0.5, 24.0 + SLOT * 0.5 - 6.0 * _lift)
+	var lift_px := 0.0 if rm else 6.0 * snap_curve(_lift, false)
+	var centre := Vector2(size.x * 0.5, 24.0 + SLOT * 0.5 - lift_px)
 	var rect := Rect2(centre - Vector2(SLOT, SLOT) * 0.5, Vector2(SLOT, SLOT))
-	_slot.border_color = color if _lift > 0.5 else Palette.SAND
+	if focused:
+		draw_rect(rect.grow(3.0), Color(accent, 0.65), false, 2.5)
+	_slot.border_color = accent if _lift > 0.35 or _taken else Palette.SAND
 	draw_style_box(_slot, rect)
 	var icon_id := String(node.get("icon", ""))
 	var inset := rect.grow(-12.0)
@@ -169,3 +217,13 @@ func _draw() -> void:
 		var x := rect.position.x + rect.size.x * 0.5 + (float(i) - (depth - 1) * 0.5) * (NOTCH + 4.0)
 		draw_rect(Rect2(x - NOTCH * 0.5, rect.position.y - 5.0, NOTCH, 8.0), Palette.CHARCOAL)
 		draw_rect(Rect2(x - NOTCH * 0.5 + 1.5, rect.position.y - 3.5, NOTCH - 3.0, 5.0), color)
+	var rule_y := 24.0 + SLOT + 14.0
+	draw_line(Vector2(24.0, rule_y), Vector2(size.x - 24.0, rule_y), Color(accent if focused or _taken else Palette.SAND, 0.55 if focused or _taken else 0.25), 1.5)
+	if _taken:
+		var badge := Vector2(size.x - 28.0, 30.0)
+		var sc := 1.0 if rm else lerpf(1.24, 1.0, snap_curve(_stamp_t, false))
+		var r := 13.0 * sc
+		draw_circle(badge, r, Palette.AMBER)
+		draw_arc(badge, r, 0.0, TAU, 24, Palette.CHARCOAL, 2.0, true)
+		var pts := PackedVector2Array([badge + Vector2(-5.5, 0.5) * sc, badge + Vector2(-1.5, 4.5) * sc, badge + Vector2(6.0, -4.5) * sc])
+		draw_polyline(pts, Palette.CHARCOAL, 2.8, true)

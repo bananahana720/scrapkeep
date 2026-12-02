@@ -17,8 +17,40 @@ const CRATE := Vector2(220.0, 130.0)
 const CRATE_SCALE := 1.4
 const RAYS := 14
 const BITS := 32
+const FOCUS_SNAP_S := 0.105
+const STAMP_SNAP_S := 0.11
+const RIM_POP_S := 0.12
 
 static var reduced_motion := false
+
+
+static func is_reduced_motion() -> bool:
+	return reduced_motion or UiTokens.reduced_motion
+
+
+static func spring_snap(x: float, reduced := false) -> float:
+	if reduced:
+		return 1.0
+	var u := clampf(x, 0.0, 1.0)
+	var inv := 1.0 - u
+	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
+
+
+static func stamp_scale(t: float, land_s: float, reduced := false) -> float:
+	if reduced:
+		return 1.0
+	var start := land_s * 0.45
+	if t <= start:
+		return 1.22
+	var u := clampf((t - start) / STAMP_SNAP_S, 0.0, 1.0)
+	return lerpf(1.22, 1.0, spring_snap(u, false))
+
+
+static func rim_pop(t: float, land_s: float, reduced := false) -> float:
+	if reduced:
+		return 0.0
+	var d := absf(t - land_s) / RIM_POP_S
+	return maxf(0.0, 1.0 - d)
 
 var now := 0
 var card := {}
@@ -101,9 +133,10 @@ func _draw() -> void:
 		if a > 0.0:
 			var rest := card_rest(screen)
 			var t := _seconds(card["start_ms"])
-			var slide := _ease(clampf(t / float(card["in_s"]), 0.0, 1.0))
+			var rm := is_reduced_motion()
+			var slide := spring_snap(t / FOCUS_SNAP_S, rm)
 			var gone := _closing()
-			var x := lerpf(-CARD.x - MARGIN, rest.x, slide) - (CARD.x + MARGIN) * _ease_in(gone)
+			var x := rest.x if rm else lerpf(-CARD.x - MARGIN, rest.x, slide) - (CARD.x + MARGIN) * _ease_in(gone)
 			_draw_card(Transform2D(0.0, Vector2(x, rest.y)), t, a)
 	for flash in flashes:
 		_draw_flash(flash)
@@ -138,41 +171,47 @@ static func _ease_in(x: float) -> float:
 
 func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	draw_set_transform_matrix(base)
+	var rm := is_reduced_motion()
 	var tint: Color = card.get("tint", Palette.AMBER)
 	var yours: Color = card.get("class_color", Palette.SAND)
-	_plate(Rect2(Vector2.ZERO, CARD), tint, int(card.get("seed", 1)), alpha)
+	var rarity := String(card.get("rarity", "common"))
+	var land_s := 0.0 if bool(card.get("ceremony", false)) else FOCUS_SNAP_S
+	var rpop := rim_pop(t, land_s, rm)
+	_plate(Rect2(Vector2.ZERO, CARD), tint, int(card.get("seed", 1)), alpha, rpop, rarity != "common")
 	var own := Vector2(48.0, 52.0)
-	var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - absf(t - float(card["in_s"])) / 0.12)
-	_socket(own, 30.0 * pop, String(card["icon"]), tint, alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
+	var pop := 1.0 if rm else 1.0 + 0.22 * maxf(0.0, 1.0 - absf(t - land_s) / FOCUS_SNAP_S)
+	_socket(own, 30.0 * pop, String(card["icon"]), tint.lerp(Color.WHITE, 0.3 * rpop), alpha, Color(card["heart"], alpha) if card.get("heart") is Color else Color(0, 0, 0, 0))
 	if String(card.get("element_icon", "")) != "":
 		var e := String(card["element_icon"])
 		draw_texture_rect(Icons.texture(e), Rect2(own + Vector2(12.0, 10.0), Vector2(22.0, 22.0)), false, _faded(Icons.tint(e, Palette.SAND), alpha))
 	var link := String(card.get("link", ""))
 	var text_w := CARD.x - 92.0 - (52.0 if link != "" else 16.0)
 	var name_size := UiTokens.LABEL if UiFonts.width(String(card["name"]), UiTokens.LABEL) <= text_w else UiTokens.BODY
-	_text(Vector2(92.0, 40.0), String(card["name"]), name_size, _faded(UiTokens.TEXT, alpha), text_w)
+	_text(Vector2(92.0, 38.0), String(card["name"]), name_size, _faded(UiTokens.TEXT, alpha), text_w)
+	draw_line(Vector2(92.0, 47.0), Vector2(92.0 + text_w, 47.0), _faded(Color(tint, 0.55), alpha), 1.5)
 	var verb := verb_fit(String(card["verb"]), text_w)
 	var lines: Array = verb["lines"]
 	for i in lines.size():
-		_text(Vector2(92.0, (68.0 if lines.size() == 1 else 64.0) + 22.0 * i), lines[i], verb["size"], _faded(Palette.SAND, alpha * 0.9), text_w)
+		_text(Vector2(92.0, (70.0 if lines.size() == 1 else 65.0) + 21.0 * i), lines[i], verb["size"], _faded(Palette.LEDGER_CREAM, alpha), text_w)
 	if link != "":
 		_draw_link(own, t, alpha, yours, tint, link == "lit")
-	_stamp(base, Vector2(CARD.x - 8.0, -8.0), String(card.get("stamp", "")), tint, alpha)
+	_stamp(base, Vector2(CARD.x - 8.0, -8.0), String(card.get("stamp", "")), tint, alpha, stamp_scale(t, land_s, rm))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color, lit: bool) -> void:
+	var rm := is_reduced_motion()
 	var partner := Vector2(CARD.x - 30.0, 74.0)
 	var path := PackedVector2Array([own + Vector2(0.0, 32.0), Vector2(own.x, CARD.y - 13.0), Vector2(partner.x, CARD.y - 13.0), partner + Vector2(0.0, 19.0)])
-	var snap := clampf((t - float(card["in_s"])) / maxf(float(card.get("snap_s", 0.18)), 0.01), 0.0, 1.0) if lit else 1.0
+	var snap := 1.0 if rm or not lit else clampf((t - FOCUS_SNAP_S) / maxf(float(card.get("snap_s", 0.18)), 0.01), 0.0, 1.0)
 	var shown := _partial(path, snap)
 	if lit:
 		draw_polyline(shown, _faded(Color(yours, 0.35), alpha), 7.0, true)
 		draw_polyline(shown, _faded(yours.lerp(Color.WHITE, 0.3), alpha), 2.5, true)
 		for i in range(1, shown.size() - 1):
 			draw_line(shown[i] + Vector2(-4.0, -4.0), shown[i] + Vector2(4.0, 4.0), _faded(Palette.SAND, alpha), 2.0)
-		if snap >= 1.0:
-			var spark := clampf((t - float(card["in_s"]) - float(card.get("snap_s", 0.18))) / 0.3, 0.0, 1.0)
+		if snap >= 1.0 and not rm:
+			var spark := clampf((t - FOCUS_SNAP_S - float(card.get("snap_s", 0.18))) / 0.3, 0.0, 1.0)
 			draw_arc(partner, 20.0 + 16.0 * spark, 0.0, TAU, 24, _faded(Color(yours, 1.0 - spark), alpha), 2.0)
 	else:
 		for i in path.size() - 1:
@@ -204,17 +243,21 @@ static func _partial(path: PackedVector2Array, fraction: float) -> PackedVector2
 	return out
 
 
-func _plate(rect: Rect2, edge: Color, plate_seed: int, alpha: float) -> void:
-	var box = ScrapFrame.plate(Palette.VERDIGRIS.lerp(edge, 0.35), plate_seed, Color(Palette.CHARCOAL, 0.94), 2.0,
+func _plate(rect: Rect2, edge: Color, plate_seed: int, alpha: float, pop := 0.0, double_rim := false) -> void:
+	var rim_color := Palette.VERDIGRIS.lerp(edge, 0.45 + 0.35 * pop).lerp(Color.WHITE, 0.28 * pop)
+	var box = ScrapFrame.plate(rim_color, plate_seed, Color(Palette.CHARCOAL, 0.95), 2.0 + 1.2 * pop,
 		0.2 + 0.6 * ScrapFrame.quirk(plate_seed, 8))
 	box.fade = alpha
 	draw_style_box(box, rect)
-	draw_rect(Rect2(rect.position + Vector2(5.0, 13.0), Vector2(5.0, rect.size.y - 26.0)), _faded(edge, alpha))
+	if double_rim:
+		draw_rect(rect.grow(-4.0), _faded(Color(edge.lerp(Color.WHITE, 0.3 * pop), 0.72), alpha), false, 1.5)
+	draw_rect(Rect2(rect.position + Vector2(5.0, 12.0), Vector2(6.0, rect.size.y - 24.0)), _faded(edge.lerp(Color.WHITE, 0.35 * pop), alpha))
 
 
 func _socket(centre: Vector2, radius: float, icon: String, tint: Color, alpha: float, heart := Color(0, 0, 0, 0)) -> void:
-	draw_circle(centre, radius, _faded(Color(Palette.CHARCOAL.darkened(0.35), 0.96), alpha))
+	draw_circle(centre, radius, _faded(Color(Palette.CHARCOAL.darkened(0.38), 0.98), alpha))
 	draw_arc(centre, radius, 0.0, TAU, 32, _faded(tint, alpha), 2.5, true)
+	draw_arc(centre, maxf(radius - 3.5, 4.0), 0.0, TAU, 32, _faded(Color(tint, 0.35), alpha), 1.0, true)
 	var side := radius * 1.3
 	if icon != "":
 		draw_texture_rect(Icons.texture(icon), Rect2(centre - Vector2(side, side) * 0.5, Vector2(side, side)), false, _faded(Icons.tint(icon, tint), alpha))
@@ -223,12 +266,13 @@ func _socket(centre: Vector2, radius: float, icon: String, tint: Color, alpha: f
 		draw_texture_rect(Icons.shape("diamond"), Rect2(centre - Vector2(h, h) * 0.5, Vector2(h, h)), false, heart)
 
 
-func _stamp(base: Transform2D, at: Vector2, text: String, tint: Color, alpha: float) -> void:
+func _stamp(base: Transform2D, at: Vector2, text: String, tint: Color, alpha: float, scale_by := 1.0) -> void:
 	if text == "":
 		return
 	var font := UiFonts.mono()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION).x + 14.0
-	draw_set_transform_matrix(base * Transform2D(-0.08, at))
+	var tilt := 0.0 if is_reduced_motion() else -0.08
+	draw_set_transform_matrix(base * Transform2D(tilt, Vector2.ONE * scale_by, 0.0, at))
 	var r := Rect2(Vector2(-w, 0.0), Vector2(w, 20.0))
 	draw_rect(r, _faded(tint, alpha))
 	draw_rect(r, _faded(Palette.CHARCOAL, alpha), false, 1.5)
@@ -284,17 +328,18 @@ func _ceremony_out() -> float:
 
 
 func _draw_ceremony(screen: Vector2) -> void:
+	var rm := is_reduced_motion()
 	var t := _seconds(ceremony["start_ms"])
 	var in_s := float(ceremony["in_s"])
 	var fade := 1.0 - _ceremony_out()
-	draw_rect(Rect2(Vector2.ZERO, screen), Color(Palette.CHARCOAL, 0.55 * clampf(t / in_s, 0.0, 1.0) * fade))
+	draw_rect(Rect2(Vector2.ZERO, screen), Color(Palette.CHARCOAL, 0.55 * (1.0 if rm else clampf(t / in_s, 0.0, 1.0)) * fade))
 	var centre := Vector2(screen.x * 0.5, screen.y * 0.46)
 	var bt := _burst_seconds()
 	if bt < 0.0:
-		_draw_crate(centre, t, clampf((t - in_s) / float(ceremony["build_s"]), 0.0, 1.0), clampf(t / in_s, 0.0, 1.0), 1.0)
+		_draw_crate(centre, t, clampf((t - in_s) / float(ceremony["build_s"]), 0.0, 1.0), 1.0 if rm else clampf(t / in_s, 0.0, 1.0), 1.0)
 		return
 	_draw_burst(centre, bt, fade)
-	var rise := 60.0 * (1.0 - _ease(clampf(bt / 0.35, 0.0, 1.0)))
+	var rise := 0.0 if rm else 60.0 * (1.0 - spring_snap(bt / FOCUS_SNAP_S, false))
 	var at := centre - CARD * CEREMONY_SCALE * 0.5 + Vector2(0.0, -40.0 + rise)
 	if not card.is_empty():
 		_draw_card(Transform2D(0.0, Vector2.ONE * CEREMONY_SCALE, 0.0, at), bt, _card_alpha())
@@ -302,15 +347,16 @@ func _draw_ceremony(screen: Vector2) -> void:
 
 
 func _draw_crate(centre: Vector2, t: float, p: float, landed: float, alpha: float) -> void:
+	var rm := is_reduced_motion()
 	var yours: Color = ceremony.get("class_color", Palette.SAND)
 	var tint: Color = ceremony.get("tint", Palette.AMBER)
-	var amp := (1.5 + 11.0 * p * p) * (0.0 if reduced_motion else 1.0)
+	var amp := (1.5 + 11.0 * p * p) * (0.0 if rm else 1.0)
 	var w := 30.0 + 55.0 * p
 	var shake := Vector2(sin(t * w), cos(t * w * 1.37)) * amp
-	var origin := centre + shake + Vector2(0.0, -_screen().y * 0.35 * (1.0 - _ease(landed)))
+	var origin := centre + shake + Vector2(0.0, 0.0 if rm else -_screen().y * 0.35 * (1.0 - _ease(landed)))
 	for ring in 4:
 		draw_circle(centre, (150.0 + 70.0 * ring) * (0.6 + 0.6 * p), Color(yours, (0.16 - 0.035 * ring) * p * alpha))
-	draw_set_transform(origin, sin(t * w * 0.8) * 0.06 * p * (0.0 if reduced_motion else 1.0), Vector2.ONE * CRATE_SCALE)
+	draw_set_transform(origin, sin(t * w * 0.8) * 0.06 * p * (0.0 if rm else 1.0), Vector2.ONE * CRATE_SCALE)
 	var body := Rect2(-CRATE * 0.5, CRATE)
 	draw_rect(body.grow(4.0), _faded(Color(Palette.CHARCOAL, 0.8), alpha))
 	draw_rect(body, _faded(Palette.COPPER.darkened(0.4), alpha))
@@ -348,8 +394,12 @@ func _draw_crate(centre: Vector2, t: float, p: float, landed: float, alpha: floa
 
 
 func _draw_burst(centre: Vector2, bt: float, fade: float) -> void:
+	var rm := is_reduced_motion()
 	var yours: Color = ceremony.get("class_color", Palette.SAND)
 	var tint: Color = ceremony.get("tint", Palette.AMBER)
+	if rm:
+		draw_circle(centre, 210.0, Color(yours, FlashGuard.alpha(0.18) * fade))
+		return
 	var rays := clampf(1.0 - bt / (float(ceremony["hold_s"]) + 0.4), 0.0, 1.0) * fade
 	for k in RAYS:
 		var angle := k * TAU / RAYS + bt * 0.45
@@ -380,15 +430,16 @@ func _draw_hull(centre: Vector2, bt: float, fade: float) -> void:
 	var hull: Array = ceremony.get("hull", [])
 	if hull.is_empty():
 		return
+	var rm := is_reduced_motion()
 	var yours: Color = ceremony.get("class_color", Palette.SAND)
 	var tint: Color = ceremony.get("tint", Palette.AMBER)
 	var gap := 42.0
 	var width := gap * hull.size() + 24.0
-	var alpha := clampf((bt - 0.2) / 0.25, 0.0, 1.0) * fade
+	var alpha := (1.0 if rm else clampf((bt - 0.2) / 0.25, 0.0, 1.0)) * fade
 	if alpha <= 0.0:
 		return
 	_plate(Rect2(centre - Vector2(width * 0.5, 26.0), Vector2(width, 52.0)), Palette.VERDIGRIS, int(ceremony.get("seed", 1)) + 7, alpha)
-	var seat := clampf((bt - 0.45) / 0.4, 0.0, 1.0)
+	var seat := 1.0 if rm else clampf((bt - 0.45) / 0.4, 0.0, 1.0)
 	for i in hull.size():
 		var slot := centre + Vector2(-width * 0.5 + 12.0 + gap * (i + 0.5), 0.0)
 		var last := i == hull.size() - 1
@@ -398,11 +449,11 @@ func _draw_hull(centre: Vector2, bt: float, fade: float) -> void:
 		draw_circle(slot, 16.0, Color(Palette.CHARCOAL.darkened(0.35), alpha))
 		draw_arc(slot, 16.0, 0.0, TAU, 24, Color(yours, alpha * (0.4 + 0.6 * seat)), 2.5, true)
 		var from := centre + Vector2(-CARD.x * CEREMONY_SCALE * 0.5 + 48.0 * CEREMONY_SCALE, -120.0)
-		var glyph_at := from.lerp(slot, _ease(seat))
-		var side := lerpf(48.0, 21.0, seat)
+		var glyph_at := slot if rm else from.lerp(slot, _ease(seat))
+		var side := 21.0 if rm else lerpf(48.0, 21.0, seat)
 		var icon := String(hull[i])
 		draw_texture_rect(Icons.texture(icon), Rect2(glyph_at - Vector2(side, side) * 0.5, Vector2(side, side)), false, _faded(Icons.tint(icon, tint), alpha))
-		if seat >= 1.0:
+		if seat >= 1.0 and not rm:
 			var ring := clampf((bt - 0.85) / 0.4, 0.0, 1.0)
 			draw_arc(slot, 16.0 + 18.0 * ring, 0.0, TAU, 24, Color(yours, (1.0 - ring) * alpha), 3.0, true)
 

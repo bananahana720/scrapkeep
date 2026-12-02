@@ -347,12 +347,16 @@ func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 	var relic := relic_of(find["part"])
 	var title: String = Relics.name_of(relic) if relic != "" else Parts.display_name(find["part"])
 	var body: String = String(Relics.row(relic).get("text", "")) if relic != "" else card_words(find["part"])
-	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp,
+	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp, "rarity": rarity,
 		"icon": icon_of(find["part"]), "element_icon": "el_" + element if element != "" else "",
 		"tint": RewardGates.rarity_color(rarity), "heart": row["heart"] if rarity == "relic" else false,
 		"partner_icon": icon_of(find["partner"]) if String(find["partner"]) != "" else "", "link": find["link"],
 		"class_color": _class_color(), "start_ms": start, "in_s": row["in_s"], "hold_s": row["hold_s"], "out_s": row["out_s"],
 		"snap_s": row["snap_s"], "seed": absi(String(find["part"]).hash()), "ceremony": in_ceremony, "find": find}
+
+
+static func snap_cadence_ms() -> int:
+	return 0 if RewardView.is_reduced_motion() else int(round(RewardView.FOCUS_SNAP_S * 1000.0))
 
 
 func _class_color() -> Color:

@@ -20,12 +20,40 @@ const RARITY := {
 }
 const NOTCH := 5.5
 const DASH := 9.0
+const FOCUS_SNAP_S := 0.105
+const STAMP_SNAP_S := 0.11
 
 var rec := {}
 var index := -1
 var _lift := 0.0
+var _focus_t := 0.0
+var _was_focused := false
+var _stamp_t := 0.0
 var _plate: StyleBox
 var _ring: StyleBox
+
+
+static func snap_curve(x: float, reduced := false) -> float:
+	if reduced:
+		return 1.0
+	var u := clampf(x, 0.0, 1.0)
+	var inv := 1.0 - u
+	return 1.0 - inv * inv * inv + 0.08 * sin(u * PI) * inv
+
+
+func stamp_confirm() -> void:
+	_stamp_t = 0.0 if UiTokens.reduced_motion else 1.0
+	queue_redraw()
+
+
+func focus_lift() -> float:
+	return _lift
+
+
+func rim_pop_strength() -> float:
+	if UiTokens.reduced_motion:
+		return 0.0
+	return maxf(1.0 - _focus_t if _was_focused else 0.0, _stamp_t)
 
 
 func _init(record := {}, tile_size := Vector2(112.0, 124.0)) -> void:
@@ -73,7 +101,19 @@ func drawn_words() -> PackedStringArray:
 
 
 func _process(delta: float) -> void:
-	_lift = move_toward(_lift, 1.0 if has_focus() or is_hovered() else 0.0, delta * 8.0)
+	var focused := (has_focus() or is_hovered()) and not disabled
+	if UiTokens.reduced_motion:
+		_lift = 1.0 if focused else 0.0
+		_focus_t = 1.0 if focused else 0.0
+		_stamp_t = 0.0
+	else:
+		_lift = move_toward(_lift, 1.0 if focused else 0.0, delta / FOCUS_SNAP_S)
+		if focused and not _was_focused:
+			_focus_t = 0.0
+		_focus_t = minf(_focus_t + delta / FOCUS_SNAP_S, 1.0) if focused else 0.0
+		if _stamp_t > 0.0:
+			_stamp_t = maxf(_stamp_t - delta / STAMP_SNAP_S, 0.0)
+	_was_focused = focused
 	queue_redraw()
 
 
@@ -83,13 +123,23 @@ func _draw() -> void:
 	if s == "sold" or s == "spent":
 		_dashed(rect.grow(-3.0), Color(Palette.SAND, 0.35))
 		return
+	var rm := UiTokens.reduced_motion
+	var focused := has_focus() or is_hovered()
+	var rpop := rim_pop_strength()
 	draw_style_box(_plate, rect)
-	if has_focus() or is_hovered():
-		_ring.border_color = UiTokens.TEXT if has_focus() else Palette.SAND
-		_ring.border_width = 3.0 if has_focus() else 2.0
+	var rarity_key := String(rec.get("rarity", ""))
+	if rarity_key != "" and RARITY.has(rarity_key):
+		var rc: Color = RARITY[rarity_key]["color"]
+		if focused or rarity_key != "common":
+			draw_rect(Rect2(8.0, 4.0, size.x - 16.0, 3.5), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.95 if focused else 0.7))
+	if focused or _stamp_t > 0.0:
+		var ring_tint := Palette.AMBER if _stamp_t > 0.0 else (UiTokens.TEXT if has_focus() else Palette.SAND)
+		_ring.border_color = ring_tint.lerp(Color.WHITE, 0.28 * rpop)
+		_ring.border_width = (3.5 if has_focus() else 2.5) + (1.0 * _stamp_t)
 		draw_style_box(_ring, rect.grow(2.0))
 	var dim := 0.45 if s in ["poor", "capped", "welded"] else 1.0
-	var centre := Vector2(size.x * 0.5, 12.0 + ICON * 0.5 - 4.0 * _lift)
+	var lift_px := 0.0 if rm else 4.0 * snap_curve(_lift, false)
+	var centre := Vector2(size.x * 0.5, 12.0 + ICON * 0.5 - lift_px)
 	var icon_rect := Rect2(centre - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON))
 	match String(rec.get("kind", "shelf")):
 		"reroll":
@@ -145,7 +195,7 @@ func _draw() -> void:
 			if int(rec.get("set_pieces", 0)) > 0:
 				_set_pips(Vector2(centre.x, icon_rect.end.y + 20.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
 	if rec.has("key"):
-		Keycap.draw(self, Vector2(Keycap.size_of(String(rec["key"]), 20.0).x * 0.5 + 6.0, 16.0), String(rec["key"]), Palette.SAND, 20.0)
+		Keycap.draw(self, Vector2(Keycap.size_of(String(rec["key"]), 20.0).x * 0.5 + 6.0, 16.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
 	if s == "locked":
 		_lock_dial(Vector2(icon_rect.end.x - 2.0, icon_rect.end.y - 6.0))
 	if price_shown():
@@ -156,16 +206,20 @@ func _draw() -> void:
 
 func _framed(icon_rect: Rect2, dim: float) -> void:
 	var frame: Dictionary = RARITY.get(String(rec.get("rarity", "common")), RARITY["common"])
-	var tint := Color(frame["color"], dim)
+	var rpop := rim_pop_strength()
+	var base_color: Color = frame["color"]
+	var popped := base_color.lerp(Color.WHITE, 0.32 * rpop + 0.14 * _lift)
+	var tint := Color(popped, dim)
+	var width := float(frame["width"]) + 0.8 * _lift
 	var outer := icon_rect.grow(4.0)
 	var rim := [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]
 	if frame["dashed"]:
 		for k in 4:
-			draw_dashed_line(rim[k], rim[(k + 1) % 4], tint, frame["width"], DASH)
+			draw_dashed_line(rim[k], rim[(k + 1) % 4], tint, width, DASH)
 	else:
-		draw_rect(outer, tint, false, frame["width"])
+		draw_rect(outer, tint, false, width)
 	if frame["double"]:
-		draw_rect(outer.grow(-6.0), tint, false, frame["width"])
+		draw_rect(outer.grow(-6.0), tint, false, width)
 	match frame["notches"]:
 		"bolt":
 			for k in 4:
@@ -191,8 +245,9 @@ func _price(at: Vector2, amount: int, poor: bool) -> void:
 	var digits := str(amount)
 	var w := COG + 5.0 + UiDraw.width(digits, PRICE_FONT, true)
 	var x := at.x - w * 0.5
-	var tint := Color(Palette.SAND, 0.45) if poor else Palette.SAND
-	draw_texture_rect(Icons.texture("res_scrap"), Rect2(Vector2(x, at.y - COG * 0.5), Vector2(COG, COG)), false, Icons.tint("res_scrap", Color(Palette.STEEL, 0.45 if poor else 1.0)))
+	draw_rect(Rect2(Vector2(x - 6.0, at.y - 11.0), Vector2(w + 12.0, 22.0)), Color(Palette.CHARCOAL, 0.85))
+	var tint := Color(Palette.SAND, 0.55) if poor else Palette.LEDGER_CREAM
+	draw_texture_rect(Icons.texture("res_scrap"), Rect2(Vector2(x, at.y - COG * 0.5), Vector2(COG, COG)), false, Icons.tint("res_scrap", Color(Palette.STEEL, 0.55 if poor else 1.0)))
 	UiDraw.text(self, x + COG + 5.0, at.y, digits, PRICE_FONT, tint, true)
 	if poor:
 		draw_line(Vector2(x - 3.0, at.y + 1.0), Vector2(x + w + 3.0, at.y - 1.0), Palette.SAND, 2.0)
