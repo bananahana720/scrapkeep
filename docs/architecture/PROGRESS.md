@@ -92,3 +92,4 @@ Updated on every serial integration commit onto `reduce_architectural_entropy`:
 | TLA+ formal models in sync & live TLC verified | `11 / 11` *(diff only)* | `11 / 11` *(live TLC `37,655,100` states, `98/98` mutants)* | `0` drift |
 | Overdue `KNOWN-FAILING.tsv` rows (`PD-07`) | `15` overdue (`22` rows) | `0` overdue (`21` rows; `bot_fairness_test` graduated) | `-15` (`-100%`) |
 | Full-Alpha Stages 1–6 RVTM (`scripts/alpha-bands.mjs`) | Not authored | `READY` (`0` placeholders, `0` overdue ledger rows, Wave 52 Sitting Kit) | Shipped |
+| Pending decision & ADR closure (`PD-01`–`PD-06`, `Ruling er`) | `7` open escalations (`TADR-011` collision, `native/`/Oct-2 drift, `3` dead/test-only files) | `0` open cards (`TADR-013` Accepted, `TADR-003/004/007/008/009` amended, `PD-06` pruned/moved) | `-7` (`100%` closed) |

@@ -45,3 +45,7 @@ This accepts Godot dependence for authoring, validation and execution. Multi-aut
 After approval, define the schema coverage matrix and example records. Every authored type must round-trip through its Resource/scene codec; every mutable save projection must round-trip through the JSON persistence codec. Types omitted from run saves need an explicit rationale, such as immutable definitions resolved by version and ID or transient presentation reconstructed on load. This makes the user's round-trip audit traceable without serializing engine assets into saves.
 
 Qualify shared-definition isolation, exported asset references, malformed/cross-linked content rejection, failed reload retention, pinned-run compatibility and a migrated definition/save pair. No schema, importer, hot reload or round-trip test has been implemented in Step 0. Revisit the format if real authoring/merge friction or independent tooling requirements outweigh native integration.
+
+## Amendment 2026-12-01 (Ruling er)
+
+Andrew approved `PD-04` under [ruling er](../project-guide/handoff/DECISIONS.md): immutable typed GDScript `const` tables (`ClassDef`, `Parts`, `Items`, `Relics`, `Elements`, `Roster*`, `Synergies`) and schema-validated JSON (`sketches/core-loop/src/world/park/*.json` checked by `park_schema.gd` and `core/content_registry.gd`) are ratified as canonical gameplay definitions alongside `.tres` visual, theme, and cosmetic assets. Immutability and strict separation from mutable `RunState` remain mechanically enforced by lint and tests.

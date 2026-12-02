@@ -82,3 +82,7 @@ Open in the Bible and not decided here:
 - The word "augment". The Bible has no such term; it comes from the sketch.
 
 Revisit this ADR if a roster outgrows reviewed behaviour identifiers, or if measured input latency shows a mobility action cannot wait for the next tick.
+
+## Amendment 2026-12-01 (Ruling er)
+
+Andrew approved `PD-04` under [ruling er](../project-guide/handoff/DECISIONS.md): under the amended [TADR-003](TADR-003-content-pipeline.md), abilities, augments, and item modifiers are canonically authored in immutable typed GDScript `const` tables (`ClassDef`, `Parts`, `Items`, `Relics`, `Synergies`, `active_defs.gd`) validated at startup by `core/content_registry.gd` rather than individual `.tres` definition files, while keeping stable domain IDs and zero mutable run state inside definitions.

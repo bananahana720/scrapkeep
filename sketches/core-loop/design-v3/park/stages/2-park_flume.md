@@ -353,7 +353,7 @@ The shared ground-slump game fixtures retain an upstream timing failure: canonic
 
 
 
-This page follows `design-v3/PARK.md` section 2 and `adr/TADR-011-park-terrain-and-warden-kinds.md`. The draft park file in section 13 passed a scratch copy of the 2.10 checks, the route test and the line estimates in section 9. The name "The Cable Reach" retires (PARK.md:573).
+This page follows `design-v3/PARK.md` section 2 and `adr/TADR-013-park-terrain-and-warden-kinds.md`. The draft park file in section 13 passed a scratch copy of the 2.10 checks, the route test and the line estimates in section 9. The name "The Cable Reach" retires (PARK.md:573).
 
 **Historical round 6 qualification: BLOCKED.** Candidate `1f09c265a68f274c0ae62d2155769b643a79a233` merged without conflicts at `e69bd20c11a4acefa041a3004991f6045bba4181`. Coordinator F1 authorizes `depth_m = 20.4413957595825` and `fill_s = 2.0`. A direct read of the committed baked grid at the flume span midpoint `[-115, 5.5]` gives hollow floor `y=23.5586042404175`, below deck `y=44`; the interpolation and input hashes are in `/home/andrew/scratch/w13/sol/kd2-flume-r6/measured-depth.json`.
 

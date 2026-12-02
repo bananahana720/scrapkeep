@@ -122,3 +122,7 @@ A kept mechanic reaches `native/` more slowly, through a card, a review and qual
 Under the future journal cards, a scripted session must edit two knobs and switch modes once, and the resulting journal must record all three events with the right values. A negative control drops one edit, and the verdict check must reject the result. The cutover entry number is fixed when the verdict tuning check lands.
 
 Reconsider this decision in three cases. If native builds gain their own in-game tuning, the journal's value set should come from the TADR-003 Resource definitions rather than `tuning.gd`. If Andrew stops tuning live, the edit log loses its purpose. If the journal proves too heavy for the light lane, its cost is measured before any field is dropped.
+
+## Amendment 2026-12-01 (Ruling er)
+
+Andrew approved `PD-03` under [ruling er](../project-guide/handoff/DECISIONS.md): the throwaway-sketch and clean-room `native/` rewrite mandate above is superseded. `sketches/core-loop` is formally ratified as the canonical production Godot codebase (`LAUNCH_TABLE := "park"`, shipped Linux `Scrapkeep.AppImage` under `rulings ep, eq`). Playtest and release traceability is preserved through `project-guide/handoff/sitting-kit/`, `core/sitting_notes.gd`, `STATE.md` receipts, and the 11/11 TLA+ formal proofs in `.agents/skills/scrapkeep-verify-formal/`.

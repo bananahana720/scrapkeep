@@ -2,7 +2,7 @@
 
 World 1, Spillway Works. Warden kind `reactor` on the `dam_face` mounting, variant `""`. Time of day `dawn`. Storyboard board id `park-1-park_dam`. Status: draft for Andrew's approval (unit K-W1, 2026-10-10). Every number is a starting value to tune in play unless a file:line backs it.
 
-This page follows the park schema in `design-v3/PARK.md` section 2 and `adr/TADR-011-park-terrain-and-warden-kinds.md`. The draft park file in section 13 passed a scratch copy of the 2.10 checks, the route test over every allowed event overlap, and the line estimates in section 9. Nothing here touches `src/`.
+This page follows the park schema in `design-v3/PARK.md` section 2 and `adr/TADR-013-park-terrain-and-warden-kinds.md`. The draft park file in section 13 passed a scratch copy of the 2.10 checks, the route test over every allowed event overlap, and the line estimates in section 9. Nothing here touches `src/`.
 
 ## 1. The stage in one paragraph
 

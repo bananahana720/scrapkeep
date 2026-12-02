@@ -72,3 +72,7 @@ Open in the Bible and not decided here:
 - Audio for an interaction. The Bible has no event or interaction stinger, as the review's music row notes.
 
 Revisit this ADR if play asks for interactions that chain or spread, which a single lookup cannot express, or if dynamic surfaces cost more than the physics budget allows once one is measured.
+
+## Amendment 2026-12-01 (Ruling er)
+
+Andrew approved `PD-04` under [ruling er](../project-guide/handoff/DECISIONS.md): under the amended [TADR-003](TADR-003-content-pipeline.md), elements, materials, and element × material interaction rules are canonically authored in immutable typed GDScript `const` tables validated by `core/content_registry.gd` rather than `.tres` resources, preserving single-pass encounter resolution and immutability.

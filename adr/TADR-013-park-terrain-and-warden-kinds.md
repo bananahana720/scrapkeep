@@ -1,6 +1,6 @@
-# TADR-011. Park terrain and Warden kinds
+# TADR-013. Park terrain and Warden kinds
 
-Status: **Proposed.** Andrew settled the decisions below in his grill on 10 October 2026 (the session plan's "Decisions settled today" table, `~/.claude/plans/let-s-plan-this-session-glowing-beaver.md`). This record becomes Accepted engineering direction when he approves, by click, one storyboard per stage (six) and one sheet per Warden kind (three). Until then no stage terrain or Warden body is built from it. It authorizes sketch work under the light play lane only; production promotion still follows [TADR-007](TADR-007-sketch-promotion-and-playtest-traceability.md).
+Status: **Accepted engineering direction (implemented in `sketches/core-loop` under rulings `ct`, `ep`, `eq`; renumbered from duplicate `TADR-011` and ratified 1 December 2026 under [ruling er](../project-guide/handoff/DECISIONS.md)).** Andrew settled the direction in his 10 October 2026 grill, shipped the 6-stage park terrain and three Warden kinds across Waves 13–51 (`LAUNCH_TABLE := "park"`), and ratified this renumbered record under `PD-02`. Production builds run directly from `sketches/core-loop` under [TADR-007](TADR-007-sketch-promotion-and-playtest-traceability.md) as amended.
 
 Date: 10 October 2026. Depends on [TADR-002](TADR-002-runtime-model.md), [TADR-003](TADR-003-content-pipeline.md), [TADR-006](TADR-006-physics-authority-and-verification.md), [TADR-009](TADR-009-element-material-interactions.md) and [TADR-010](TADR-010-open-stages-and-event-director.md). The working design is [PARK.md](../sketches/core-loop/design-v3/PARK.md); the matching Bible text is drafted in [BIBLE-AMENDMENT-park.md](../sketches/core-loop/design-v3/BIBLE-AMENDMENT-park.md).
 

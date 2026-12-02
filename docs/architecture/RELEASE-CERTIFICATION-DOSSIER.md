@@ -311,25 +311,25 @@ Executed via `scripts/challenge/{lib,proc}.mjs` over a freshly generated 24-doc 
 
 ---
 
-## 5. Human Product & Taste Decision Sheet (Non-Empirical Calls Only)
+## 5. Human Product & Taste Decision Sheet (Ratified Under `Ruling er`, 2026-12-01)
 
-Every empirical check is settled in §§1–4 above. Only the **non-empirical product, scope, visual, and ear calls** below require Andrew's call (overturn any active default in one line or on the Sitting Kit):
+Every empirical check is settled in §§1–4 above, and all non-empirical defaults below were approved by Andrew on `2026-12-01` under [`ruling er`](../../project-guide/handoff/DECISIONS.md) (any active default may still be overturned in one line or on the Sitting Kit):
 
-| ID | Decision | Visual / Local Proof Path | Recommended Default (Active Unless Overturned) |
+| ID | Decision | Visual / Local Proof Path | Ratified Option (`Ruling er`, 2026-12-01) |
 | --- | --- | --- | --- |
-| `PD-01` | Preserved browser proofs (`/` & `/orchard.html`) disposition | [`PENDING-DECISIONS.md#pd-01`](./PENDING-DECISIONS.md#pd-01) | Keep isolated behind Rule `N4` until Phase 2 retirement |
-| `PD-02` | Duplicate `TADR-011` ID collision (`scrap-bot-crew` vs `park-terrain`) | [`PENDING-DECISIONS.md#pd-02`](./PENDING-DECISIONS.md#pd-02) | Renumber park ADR -> `TADR-013`, index in `adr/README.md`, mark Accepted |
-| `PD-03` | `TADR-007` `native/` rewrite mandate vs shipped `sketches/core-loop` | [`PENDING-DECISIONS.md#pd-03`](./PENDING-DECISIONS.md#pd-03) | Supersede `TADR-007` to recognize `sketches/core-loop` as canonical production game |
-| `PD-04` | `TADR-003`/`008`/`009` `.tres` mandate vs immutable GDScript + JSON tables | [`PENDING-DECISIONS.md#pd-04`](./PENDING-DECISIONS.md#pd-04) | Amend ADRs to ratify `const` tables + schema-validated JSON (`content_registry.gd`) |
-| `PD-05` | `TADR-004` stale Oct 2 free-retry clause vs earned Spare Frame (`EarnedSave.tla`) | [`PENDING-DECISIONS.md#pd-05`](./PENDING-DECISIONS.md#pd-05) | Append alignment note ratifying Spare Frame + multi-file `SafeStore` |
-| `PD-06` | `git rm` of 3 dead/test-only files (`flume_piers.gd`, `grapple_footing.gd`, `dress_warning.gd`) | [`PENDING-DECISIONS.md#pd-06`](./PENDING-DECISIONS.md#pd-06) | Approve `git rm` of the 2 zero-ref park files and relocate `dress_warning.gd` into `tests/support/` |
-| **Sitting Cadence** | Two-sitting (`World 1` then `Full-Alpha`) vs single combined `Full-Alpha` sitting | `project-guide/handoff/sitting-kit/` (`areas.js` Wave 52) | Keep **two-sitting cadence** (`ruling ep`: quick World 1 feel check, then full 6-stage sitting) |
-| `OI-01` | Paid contraption lever currency & slow-ball risk | [`OPEN-INQUIRIES.md`](../../project-guide/handoff/OPEN-INQUIRIES.md) | Paid levers cost **scrap** and only add slow/stopped-ball risk (`ruling cu`) |
-| `OI-02` | `Palette.KINDNESS` (`#D936B0`) visual read at golden hour & Mind arena | `artifacts/local/elevation-board/oi02-kindness/sheet.png` | Keep `WorldLook.consumed_material(CONSUMED)` (`316–328°`) restricted to Foreman's Kindness |
-| `OI-03` | Anthem Jukebox / 81 radio takes, 2010 roaming swap, and **`--set-director=on`** by ear | Sitting play on `ahana` (`--set-director=on` vs `off`) | Keep suggested takes; hold `--set-director=on` behind flag until Andrew listens on and off |
-| `OI-04` | Flip `--ball-look=cutaway` and accepted `--models=tripo` props to defaults | `artifacts/local/elevation-board/oi04-ball-{default,cutaway}/`, `artifacts/local/elevation-board/oi04-models-tripo/` | Keep `cutaway` shipped default (`+36–41%` pilot visibility); hold `--models=tripo` opt-in until PC eye sign-off |
-| `OI-05` | Cut and test packed macOS `.app` (`npm run sketch:export-mac`) | [`DEVICES.md`](../../project-guide/handoff/DEVICES.md) | Hold until explicit go-ahead; Linux `Scrapkeep.AppImage` remains primary sitting artifact |
-| `A1` | Resting chase FOV (`65°` vs `72°` vs `80°`) and dash FOV kick (`+7°` vs `+10°`) | `artifacts/local/elevation-board/oi04-ball-cutaway/` (`65°` `117 px` vs `80°` `62 px`) | Trial `72°` resting FOV + `+7°` dash kick at sitting; keep current arm & centered roll |
-| `UF-03` | Hostile ground telegraph look (`--telegraph=clear` vs `--telegraph=tape`) | `artifacts/local/elevation-board/uf03-telegraph/{clear,tape,pair_clear,pair_tape}.png` | Keep `clear` default (`tape` adds `0.0372` stripe share as opt-in A/B candidate) |
+| `PD-01` | Preserved browser proofs (`/` & `/orchard.html`) disposition | [`PENDING-DECISIONS.md#pd-01`](./PENDING-DECISIONS.md#pd-01) | **Approved**: Keep isolated behind Rule `N4` until Phase 2 retirement |
+| `PD-02` | Duplicate `TADR-011` ID collision (`scrap-bot-crew` vs `park-terrain`) | [`PENDING-DECISIONS.md#pd-02`](./PENDING-DECISIONS.md#pd-02) | **Approved**: Renumbered park ADR -> `TADR-013`, indexed in `adr/README.md`, Accepted |
+| `PD-03` | `TADR-007` `native/` rewrite mandate vs shipped `sketches/core-loop` | [`PENDING-DECISIONS.md#pd-03`](./PENDING-DECISIONS.md#pd-03) | **Approved**: Amended `TADR-007` recognizing `sketches/core-loop` as canonical production game |
+| `PD-04` | `TADR-003`/`008`/`009` `.tres` mandate vs immutable GDScript + JSON tables | [`PENDING-DECISIONS.md#pd-04`](./PENDING-DECISIONS.md#pd-04) | **Approved**: Amended `TADR-003`/`008`/`009` ratifying `const` tables + schema-validated JSON |
+| `PD-05` | `TADR-004` stale Oct 2 free-retry clause vs earned Spare Frame (`EarnedSave.tla`) | [`PENDING-DECISIONS.md#pd-05`](./PENDING-DECISIONS.md#pd-05) | **Approved**: Appended amendment ratifying `Spare Frame` + multi-file `SafeStore` |
+| `PD-06` | `git rm` of 3 dead/test-only files (`flume_piers.gd`, `grapple_footing.gd`, `dress_warning.gd`) | [`PENDING-DECISIONS.md#pd-06`](./PENDING-DECISIONS.md#pd-06) | **Executed (`30c599944`)**: Deleted the 2 zero-ref park files and moved `dress_warning.gd` to `tests/support/` |
+| **Sitting Cadence** | Two-sitting (`World 1` then `Full-Alpha`) vs single combined `Full-Alpha` sitting | `project-guide/handoff/sitting-kit/` (`areas.js` Wave 52) | **Approved**: Keep **two-sitting cadence** (`World 1` feel check, then full 6-stage sitting) |
+| `OI-01` | Paid contraption lever currency & slow-ball risk | [`OPEN-INQUIRIES.md`](../../project-guide/handoff/OPEN-INQUIRIES.md) | **Approved**: Paid levers cost **scrap** and only add slow/stopped-ball risk (`ruling cu`) |
+| `OI-02` | `Palette.KINDNESS` (`#D936B0`) visual read at golden hour & Mind arena | `artifacts/local/elevation-board/oi02-kindness/sheet.png` | **Approved**: Keep `WorldLook.consumed_material(CONSUMED)` (`316–328°`) restricted to Foreman's Kindness |
+| `OI-03` | Anthem Jukebox / 81 radio takes, 2010 roaming swap, and **`--set-director=on`** by ear | Sitting play on `ahana` (`--set-director=on` vs `off`) | **Approved**: Keep suggested takes; hold `--set-director=on` behind flag until Andrew listens on and off |
+| `OI-04` | Flip `--ball-look=cutaway` and accepted `--models=tripo` props to defaults | `artifacts/local/elevation-board/oi04-ball-{default,cutaway}/`, `artifacts/local/elevation-board/oi04-models-tripo/` | **Approved**: Keep `cutaway` shipped default (`+36–41%` pilot visibility); hold `--models=tripo` opt-in until PC eye sign-off |
+| `OI-05` | Cut and test packed macOS `.app` (`npm run sketch:export-mac`) | [`DEVICES.md`](../../project-guide/handoff/DEVICES.md) | **Approved**: Hold until explicit go-ahead; Linux `Scrapkeep.AppImage` remains primary sitting artifact |
+| `A1` | Resting chase FOV (`65°` vs `72°` vs `80°`) and dash FOV kick (`+7°` vs `+10°`) | `artifacts/local/elevation-board/oi04-ball-cutaway/` (`65°` `117 px` vs `80°` `62 px`) | **Approved**: Trial `72°` resting FOV + `+7°` dash kick at sitting; keep current arm & centered roll |
+| `UF-03` | Hostile ground telegraph look (`--telegraph=clear` vs `--telegraph=tape`) | `artifacts/local/elevation-board/uf03-telegraph/{clear,tape,pair_clear,pair_tape}.png` | **Approved**: Keep `clear` default (`tape` adds `0.0372` stripe share as opt-in A/B candidate) |
 
 

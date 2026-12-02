@@ -62,3 +62,7 @@ Andrew approved implementation of the refined [alpha plan](../sketches/core-loop
 Death commits the current world's spent retry before replay; a second death commits terminal defeat before another playable state can resume. Completion commits rewards and the next entrance together. Victory commits terminal victory and the Mind unlock once. Saved lifecycle facts remain monotonic across every recovery. Existing profile unlocks survive migration. Run schema migrations and failure scenarios must cover all three worlds and the companion's chassis and unordered selected component IDs. No actor, transient cooldown, input-held state or duplicate derived statistics is added to persistence.
 
 This amendment settles the alpha interruption policy; it neither qualifies a filesystem protocol nor rewrites the historical HF-07 envelopes. Those historical production contracts require a scoped revision before production implementation.
+
+## Amendment 2026-12-01 (Ruling er)
+
+Andrew approved `PD-05` under [ruling er](../project-guide/handoff/DECISIONS.md): the `2026-10-02` free-retry clause above is formally superseded by the `2026-10-22` earned `Spare Frame` ruling (verified in `EarnedSave.tla`). Local persistence is ratified as the coordinated multi-file atomic `SafeStore` layout (`profile.json`, `active_run.json`, `settings.json`, `codex.json`, `runs.ndjson`, `scrapbook/`) rather than a single monolithic JSON aggregate, with cross-file crash/reward/save invariants verified by `Rewards.tla` and `EarnedSave.tla`.
