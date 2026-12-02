@@ -11,6 +11,13 @@ const MACHINE_KIND := "works_utility_hauler"
 const SURGE_SOURCE := "works_surge"
 const GROUP_NAME := "neutral_works"
 const STENCILS := ["04", "17", "29"]
+const SELF_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
+const PATROL_ROLL_RAD := 0.045
+const PATROL_PITCH_RAD := 0.025
+const HARVEST_PITCH_RAD := 0.14
+const HARVEST_ROLL_RAD := 0.22
+const HARVEST_DROP_M := 0.08
+const POSE_PIVOT := Vector3(0.0, 0.20, 0.0)
 
 const MIN_COUNT := 2
 const MAX_COUNT := 3
@@ -63,6 +70,9 @@ class Hauler extends RefCounted:
 	var area_cb := Callable()
 	var core_mat: StandardMaterial3D = null
 	var telegraph: Node3D = null
+	var visual_parts: Array[MeshInstance3D] = []
+	var visual_bases: Array[Transform3D] = []
+	var visual_tilt := Vector3.ZERO
 
 
 var _haulers: Array[Hauler] = []
@@ -71,6 +81,7 @@ var _height_fn := Callable()
 var _height_proxy: HeightProxy = null
 var _on_harvest := Callable()
 var _on_player_hit := Callable()
+var _on_warn := Callable()
 var _on_discharge := Callable()
 var _cruise := 14.0
 var _no_visuals := false
@@ -101,6 +112,8 @@ func build(stage_seed: int, stage: int, map: Variant, config := {}) -> int:
 	_on_harvest = harvest_cb if harvest_cb is Callable else Callable()
 	var hit_cb: Variant = config.get("on_player_hit", Callable())
 	_on_player_hit = hit_cb if hit_cb is Callable else Callable()
+	var warn_cb: Variant = config.get("on_warn", Callable())
+	_on_warn = warn_cb if warn_cb is Callable else Callable()
 	var discharge_cb: Variant = config.get("on_discharge", Callable())
 	_on_discharge = discharge_cb if discharge_cb is Callable else Callable()
 	_cruise = maxf(1.0, float(config.get("cruise", 14.0)))
@@ -148,6 +161,9 @@ func teardown() -> void:
 			h.node.queue_free()
 		h.node = null
 		h.core_mat = null
+		h.visual_parts.clear()
+		h.visual_bases.clear()
+		h.visual_tilt = Vector3.ZERO
 	_haulers.clear()
 	_slams.clear()
 	_cogs_paid = 0
@@ -163,6 +179,7 @@ func teardown() -> void:
 	_height_proxy = null
 	_on_harvest = Callable()
 	_on_player_hit = Callable()
+	_on_warn = Callable()
 	_on_discharge = Callable()
 
 
@@ -236,6 +253,8 @@ func note_slam(at: Vector3) -> void:
 
 
 func note_world_hazard(at: Vector3, radius: float, cause := "world_hazard") -> int:
+	if cause in SELF_FACTS:
+		return 0
 	var triggered := 0
 	for h in _haulers:
 		if h.state != "patrol" or h.cooldown_left > 0.0 or h.node == null or not is_instance_valid(h.node):
@@ -292,6 +311,22 @@ func _step_patrol(h: Hauler, delta: float) -> void:
 	var y := _ground_y(x, z)
 	h.node.global_position = Vector3(x, y, z)
 	h.node.rotation.y = -h.phase
+	if not _no_visuals:
+		var roll := sin(h.phase * 3.0) * PATROL_ROLL_RAD
+		var pitch := cos(h.phase * 2.0) * PATROL_PITCH_RAD
+		_apply_visual_pose(h, pitch, roll, 0.0)
+
+
+func _apply_visual_pose(h: Hauler, pitch: float, roll: float, drop_y := 0.0) -> void:
+	if _no_visuals or h.visual_parts.is_empty():
+		return
+	h.visual_tilt = Vector3(pitch, 0.0, roll)
+	var tilt_basis := Basis.from_euler(Vector3(pitch, 0.0, roll))
+	var xf := Transform3D(tilt_basis, POSE_PIVOT + Vector3(0.0, -drop_y, 0.0)) * Transform3D(Basis.IDENTITY, -POSE_PIVOT)
+	for i in h.visual_parts.size():
+		var part := h.visual_parts[i]
+		if part != null and is_instance_valid(part):
+			part.transform = xf * h.visual_bases[i]
 
 
 func _check_harvest(h: Hauler, ball_pos: Vector3, planar: float, live_cruise: float, slams: Array) -> bool:
@@ -318,6 +353,7 @@ func _harvest(h: Hauler) -> void:
 	if h.core_mat != null:
 		h.core_mat.albedo_color = Palette.CHARCOAL
 		h.core_mat.emission_enabled = false
+	_apply_visual_pose(h, HARVEST_PITCH_RAD, HARVEST_ROLL_RAD, HARVEST_DROP_M)
 	var cogs := mini(HARVEST_COGS, maxi(0, COG_CAP - _cogs_paid))
 	var scrap := HARVEST_SCRAP
 	_cogs_paid += cogs
@@ -374,6 +410,8 @@ func _arm_discharge(h: Hauler, cause: String) -> bool:
 		h.core_mat.emission_enabled = true
 		h.core_mat.emission = Palette.AMBER
 		h.core_mat.emission_energy_multiplier = 2.0
+	if _on_warn.is_valid():
+		_on_warn.call({"id": h.id, "stencil": h.stencil, "at": h.node.global_position, "cause": cause, "warn_seconds": SURGE_WARN_S})
 	return true
 
 
@@ -384,6 +422,9 @@ func _step_warning(h: Hauler, delta: float, ball_pos: Vector3, ball_vel: Vector3
 	h.warn_elapsed += delta
 	h.warn_left = maxf(0.0, h.warn_left - delta)
 	h.telegraph.step(delta)
+	if not _no_visuals:
+		var tremor := sin(h.warn_elapsed * 28.0) * 0.035
+		_apply_visual_pose(h, -0.04, tremor, 0.0)
 	if h.warn_left > 0.0:
 		return
 	_discharge(h, ball_pos, ball_vel, planar, live_cruise)
@@ -423,6 +464,7 @@ func _discharge(h: Hauler, ball_pos: Vector3, ball_vel: Vector3, planar: float, 
 		h.core_mat.emission_enabled = true
 		h.core_mat.emission = Palette.ANCIENT
 		h.core_mat.emission_energy_multiplier = 1.4
+	_apply_visual_pose(h, 0.0, 0.0, 0.0)
 
 
 func _clear_telegraph(h: Hauler) -> void:
@@ -448,7 +490,7 @@ func _spawn_hauler(index: int, at: Vector3) -> void:
 	add_child(root_node)
 	root_node.global_position = h.home
 	if not _no_visuals:
-		h.core_mat = _build_chassis(root_node)
+		h.core_mat = _build_chassis(root_node, h)
 	var sensor := Area3D.new()
 	sensor.name = "Sensor"
 	sensor.monitoring = true
@@ -471,52 +513,225 @@ func _spawn_hauler(index: int, at: Vector3) -> void:
 	_haulers.append(h)
 
 
-func _build_chassis(parent: Node3D) -> StandardMaterial3D:
+func _build_chassis(parent: Node3D, h: Hauler) -> StandardMaterial3D:
 	var cast_mat := Palette.solid(Palette.CHARCOAL)
 	cast_mat.metallic = 0.65
 	cast_mat.roughness = 0.45
+	cast_mat.vertex_color_use_as_albedo = true
+	cast_mat.vertex_color_is_srgb = true
 	var steel_mat := Palette.solid(Palette.STEEL)
 	steel_mat.metallic = 0.55
 	steel_mat.roughness = 0.5
-	var brass_mat := Palette.solid(Palette.BRASS)
-	brass_mat.metallic = 0.5
-	brass_mat.roughness = 0.4
+	steel_mat.vertex_color_use_as_albedo = true
+	steel_mat.vertex_color_is_srgb = true
+	var plate_mat := Palette.solid(Palette.LEDGER_CREAM)
+	plate_mat.metallic = 0.08
+	plate_mat.roughness = 0.62
+	plate_mat.vertex_color_use_as_albedo = true
+	plate_mat.vertex_color_is_srgb = true
 	var core_mat := Palette.solid(Palette.ANCIENT, 1.4)
-	var body := MeshInstance3D.new()
-	body.name = "CastChassis"
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(1.9, 1.0, 2.3)
-	body.mesh = body_mesh
-	body.material_override = cast_mat
-	body.position = Vector3(0.0, 0.75, 0.0)
-	parent.add_child(body)
-	var bumper := MeshInstance3D.new()
-	bumper.name = "Bumper"
-	var bumper_mesh := BoxMesh.new()
-	bumper_mesh.size = Vector3(2.15, 0.34, 2.55)
-	bumper.mesh = bumper_mesh
-	bumper.material_override = steel_mat
-	bumper.position = Vector3(0.0, 0.35, 0.0)
-	parent.add_child(bumper)
-	var plate := MeshInstance3D.new()
-	plate.name = "StencilPlate"
-	var plate_mesh := BoxMesh.new()
-	plate_mesh.size = Vector3(1.1, 0.08, 0.7)
-	plate.mesh = plate_mesh
-	plate.material_override = brass_mat
-	plate.position = Vector3(0.0, 1.29, 0.45)
-	parent.add_child(plate)
-	var core := MeshInstance3D.new()
-	core.name = "UraniumCore"
-	var core_mesh := CylinderMesh.new()
-	core_mesh.top_radius = 0.38
-	core_mesh.bottom_radius = 0.44
-	core_mesh.height = 0.65
-	core.mesh = core_mesh
-	core.material_override = core_mat
-	core.position = Vector3(0.0, 1.45, -0.35)
-	parent.add_child(core)
+	core_mat.metallic = 0.15
+	core_mat.roughness = 0.32
+	core_mat.vertex_color_use_as_albedo = true
+	core_mat.vertex_color_is_srgb = true
+
+	var body := _register_visual(parent, h, "CastChassis", _mesh_cast_chassis(), cast_mat, Vector3(0.0, 0.75, 0.0))
+	_register_visual(parent, h, "Bumper", _mesh_bumper(), steel_mat, Vector3(0.0, 0.35, 0.0))
+	_register_visual(parent, h, "StencilPlate", _mesh_stencil_plate(h.stencil), plate_mat, Vector3(0.0, 1.29, 0.45))
+	_register_visual(parent, h, "UraniumCore", _mesh_uranium_core(), core_mat, Vector3(0.0, 1.45, -0.35))
+	_register_visual(parent, h, "UraniumSeam", _mesh_uranium_seam(), core_mat, body.position)
 	return core_mat
+
+
+static func _register_visual(parent: Node3D, h: Hauler, label: String, mesh: ArrayMesh, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = label
+	part.mesh = mesh
+	part.material_override = mat
+	part.position = pos
+	parent.add_child(part)
+	h.visual_parts.append(part)
+	h.visual_bases.append(part.transform)
+	return part
+
+
+static func _mesh_cast_chassis() -> ArrayMesh:
+	var s := _CastSculpt.new()
+	s.chamfered(Vector3(0.0, -0.02, 0.0), Vector3(0.95, 0.44, 1.12), 0.14, Color.WHITE)
+	s.tapered_slab(Vector3(0.0, -0.08, 1.16), Vector2(0.80, 0.16), Vector2(0.64, 0.08), 0.60, Color(0.94, 0.94, 0.94))
+	s.chamfered(Vector3(0.0, 0.48, -0.78), Vector3(0.72, 0.22, 0.34), 0.09, Color(0.96, 0.96, 0.96))
+	for sx in [-1.0, 1.0]:
+		s.chamfered(Vector3(sx * 0.68, 0.42, -0.22), Vector3(0.22, 0.18, 0.78), 0.07, Color(0.92, 0.92, 0.92))
+	s.chamfered(Vector3(0.0, 0.44, 0.45), Vector3(0.64, 0.08, 0.44), 0.04, Color(0.90, 0.90, 0.90))
+	return s.commit()
+
+
+static func _mesh_bumper() -> ArrayMesh:
+	var s := _CastSculpt.new()
+	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(1.06, 0.14, 1.26), 0.06, Color.WHITE)
+	for sz in [-1.0, 1.0]:
+		s.chamfered(Vector3(0.0, 0.02, sz * 1.24), Vector3(0.86, 0.17, 0.14), 0.05, Color(0.93, 0.93, 0.93))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			s.chamfered(Vector3(sx * 0.92, 0.0, sz * 0.78), Vector3(0.22, 0.16, 0.28), 0.06, Color(0.88, 0.88, 0.88))
+			s.oct_prism(Vector3(sx * 0.94, -0.15, sz * 0.78), 0.215, 0.215, 0.30, 0.04, Color(0.66, 0.68, 0.68), 0)
+	return s.commit()
+
+
+static func _mesh_stencil_plate(stencil: String) -> ArrayMesh:
+	var s := _CastSculpt.new()
+	var ink := Color(0.18, 0.20, 0.19, 1.0)
+	s.chamfered(Vector3(0.0, 0.0, 0.0), Vector3(0.56, 0.045, 0.36), 0.02, Color.WHITE)
+	s.chamfered(Vector3(0.0, 0.048, -0.22), Vector3(0.44, 0.012, 0.028), 0.006, ink)
+	s.chamfered(Vector3(0.0, 0.048, 0.22), Vector3(0.44, 0.012, 0.028), 0.006, ink)
+	var bars := 3 if stencil == "17" else (4 if stencil == "29" else 2)
+	for i in bars:
+		var t := (float(i) + 0.5) / float(bars)
+		var x := lerpf(-0.34, 0.34, t)
+		var w := 0.055 if i % 2 == 0 else 0.032
+		s.chamfered(Vector3(x, 0.048, 0.0), Vector3(w, 0.014, 0.11), 0.006, ink)
+	return s.commit()
+
+
+static func _mesh_uranium_core() -> ArrayMesh:
+	var s := _CastSculpt.new()
+	s.oct_prism(Vector3(0.0, -0.20, 0.0), 0.46, 0.42, 0.24, 0.05, Color(0.92, 0.92, 0.92), 1)
+	s.oct_prism(Vector3(0.0, 0.04, 0.0), 0.38, 0.36, 0.30, 0.04, Color.WHITE, 1)
+	s.oct_prism(Vector3(0.0, 0.25, 0.0), 0.40, 0.28, 0.16, 0.04, Color(0.95, 0.95, 0.95), 1)
+	return s.commit()
+
+
+static func _mesh_uranium_seam() -> ArrayMesh:
+	var s := _CastSculpt.new()
+	for sx in [-1.0, 1.0]:
+		s.chamfered(Vector3(sx * 0.945, 0.06, -0.05), Vector3(0.032, 0.042, 0.84), 0.012, Color.WHITE)
+	s.chamfered(Vector3(0.0, 0.56, -0.78), Vector3(0.46, 0.035, 0.045), 0.012, Color.WHITE)
+	return s.commit()
+
+
+class _CastSculpt extends RefCounted:
+	var tool := SurfaceTool.new()
+
+	func _init() -> void:
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	func commit() -> ArrayMesh:
+		tool.index()
+		return tool.commit()
+
+	func tri(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, color: Color) -> void:
+		var n := (b - a).cross(c - a)
+		if n.length_squared() < 0.0000001:
+			return
+		n = n.normalized()
+		if n.dot((a + b + c) / 3.0 - inside) < 0.0:
+			var swap := b
+			b = c
+			c = swap
+			n = -n
+		tool.set_color(color)
+		tool.set_normal(n)
+		tool.add_vertex(a)
+		tool.add_vertex(c)
+		tool.add_vertex(b)
+
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, inside: Vector3, color: Color) -> void:
+		tri(a, b, c, inside, color)
+		tri(a, c, d, inside, color)
+
+	func chamfered(centre: Vector3, half: Vector3, bevel: float, color: Color) -> void:
+		var bv := minf(bevel, minf(half.x, minf(half.y, half.z)) * 0.45)
+		var strip := Color(color.r * 0.93, color.g * 0.93, color.b * 0.93, 1.0)
+		var facet := Color(color.r * 0.87, color.g * 0.87, color.b * 0.87, 1.0)
+		for axis in 3:
+			for sign_a in [-1.0, 1.0]:
+				var pts: Array[Vector3] = []
+				for corner in [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]:
+					pts.append(centre + _face_point(half, bv, axis, sign_a, _on_face(corner, axis)))
+				quad(pts[0], pts[1], pts[2], pts[3], centre, color)
+		if bv <= 0.0:
+			return
+		for c_axis in 3:
+			var a_axis := (c_axis + 1) % 3
+			var b_axis := (c_axis + 2) % 3
+			for sa in [-1.0, 1.0]:
+				for sb in [-1.0, 1.0]:
+					var p: Array[Vector3] = []
+					for sc in [-1.0, 1.0]:
+						p.append(centre + _face_point(half, bv, a_axis, sa, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc)))
+					for sc in [1.0, -1.0]:
+						p.append(centre + _face_point(half, bv, b_axis, sb, _axis_vec(a_axis, sa, b_axis, sb, c_axis, sc)))
+					quad(p[0], p[1], p[2], p[3], centre, strip)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					var corner := Vector3(sx, sy, sz)
+					tri(centre + _face_point(half, bv, 0, sx, corner), centre + _face_point(half, bv, 1, sy, corner),
+						centre + _face_point(half, bv, 2, sz, corner), centre, facet)
+
+	func tapered_slab(centre: Vector3, bottom: Vector2, top: Vector2, height: float, color: Color) -> void:
+		var y0 := -height * 0.5
+		var y1 := height * 0.5
+		var p: Array[Vector3] = []
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			p.append(centre + Vector3(corner.x * bottom.x, y0, corner.y * bottom.y))
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			p.append(centre + Vector3(corner.x * top.x, y1, corner.y * top.y))
+		quad(p[0], p[1], p[2], p[3], centre, color)
+		quad(p[4], p[5], p[6], p[7], centre, color)
+		for i in 4:
+			var j := (i + 1) % 4
+			quad(p[i], p[j], p[j + 4], p[i + 4], centre, color)
+
+	func oct_prism(centre: Vector3, bottom_r: float, top_r: float, height: float, bevel: float, color: Color, axis := 1) -> void:
+		var half_h := height * 0.5
+		var bv := minf(bevel, minf(half_h * 0.45, minf(bottom_r, top_r) * 0.45))
+		var strip := Color(color.r * 0.92, color.g * 0.92, color.b * 0.92, 1.0)
+		var ys: Array[float] = [-half_h, -half_h + bv, half_h - bv, half_h]
+		var rs: Array[float] = [maxf(0.02, bottom_r - bv), bottom_r, top_r, maxf(0.02, top_r - bv)]
+		var rings: Array = []
+		for k in 4:
+			var ring: Array[Vector3] = []
+			for i in 8:
+				var a := (float(i) + 0.5) * (TAU / 8.0)
+				var u := cos(a) * rs[k]
+				var v := sin(a) * rs[k]
+				var pt := Vector3(ys[k], u, v) if axis == 0 else Vector3(u, ys[k], v)
+				ring.append(centre + pt)
+			rings.append(ring)
+		var bot_c := centre + (Vector3(-half_h, 0.0, 0.0) if axis == 0 else Vector3(0.0, -half_h, 0.0))
+		var top_c := centre + (Vector3(half_h, 0.0, 0.0) if axis == 0 else Vector3(0.0, half_h, 0.0))
+		for i in 8:
+			var j := (i + 1) % 8
+			tri(bot_c, rings[0][i], rings[0][j], centre, color)
+			tri(top_c, rings[3][i], rings[3][j], centre, color)
+			quad(rings[0][i], rings[0][j], rings[1][j], rings[1][i], centre, strip)
+			quad(rings[1][i], rings[1][j], rings[2][j], rings[2][i], centre, color)
+			quad(rings[2][i], rings[2][j], rings[3][j], rings[3][i], centre, strip)
+
+	static func _on_face(corner: Vector3, axis: int) -> Vector3:
+		match axis:
+			0:
+				return Vector3(1.0, corner.x, corner.y)
+			1:
+				return Vector3(corner.x, 1.0, corner.y)
+		return Vector3(corner.x, corner.y, 1.0)
+
+	static func _axis_vec(a_axis: int, sa: float, b_axis: int, sb: float, c_axis: int, sc: float) -> Vector3:
+		var v := Vector3.ZERO
+		v[a_axis] = sa
+		v[b_axis] = sb
+		v[c_axis] = sc
+		return v
+
+	static func _face_point(half: Vector3, bv: float, axis: int, sign_a: float, s: Vector3) -> Vector3:
+		var p := Vector3.ZERO
+		for k in 3:
+			if k == axis:
+				p[k] = sign_a * half[k]
+			else:
+				p[k] = s[k] * (half[k] - bv)
+		return p
 
 
 func _on_sensor_body(body: Node3D, h: Hauler) -> void:

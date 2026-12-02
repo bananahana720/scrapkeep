@@ -43,6 +43,7 @@ const ROGUE_CLEARANCE := 4.8
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
 const SAIL_WIND := 0.5
+const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
 var ctx
 var terrain
@@ -395,6 +396,8 @@ func _host_neutral_works(stage: int, map) -> void:
 		"cruise": ctx.tuning.f("cruise"),
 		"calm": ctx.calm,
 		"no_visuals": not ParkTerrain.draw_regions,
+		"on_warn": _on_neutral_warn,
+		"on_discharge": _on_neutral_discharge,
 		"on_harvest": _on_neutral_harvest,
 		"on_player_hit": _on_neutral_player_hit,
 	})
@@ -452,15 +455,28 @@ func _on_line_state_changed(state: String, target_node: Node3D, at: Vector3, _ca
 		neutral_works.note_harpoon_fling(at, state)
 
 
+func _on_neutral_warn(info: Dictionary) -> void:
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
+		ctx.events.world_fact.emit("launcher_charging", info.get("at", Vector3.ZERO))
+
+
+func _on_neutral_discharge(info: Dictionary) -> void:
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
+		ctx.events.world_fact.emit("reactor_vented", info.get("at", Vector3.ZERO))
+
+
 func _on_neutral_harvest(pay: Dictionary) -> void:
 	if ctx == null or ctx.run == null:
 		return
+	var at: Vector3 = pay.get("at", Vector3.ZERO)
 	var cogs := int(pay.get("cogs", 0))
 	var scrap := int(pay.get("scrap", 0))
 	if cogs > 0:
 		ctx.run.add_cogs(cogs)
 	if scrap > 0:
-		ctx.run.add_scrap(scrap, pay.get("at", Vector3.ZERO))
+		ctx.run.add_scrap(scrap, at)
+	if ctx.events != null and is_instance_valid(ctx.events):
+		ctx.events.world_fact.emit("shift_over", at)
 
 
 func _on_neutral_player_hit(amount: float, velocity_out: Vector3, source: String) -> void:
@@ -658,9 +674,11 @@ func _publish(facts: Array) -> void:
 			"terrain_swap":
 				_swap(fact["id"])
 			"world":
-				bus.world_fact.emit(fact["fact"], fact["at"])
-				if is_instance_valid(neutral_works) and String(fact.get("phase", "")) == "land":
-					neutral_works.note_world_hazard(fact["at"], 12.0, String(fact.get("fact", "world_hazard")))
+				var fact_name := String(fact.get("fact", ""))
+				bus.world_fact.emit(fact_name, fact["at"])
+				if is_instance_valid(neutral_works) and String(fact.get("phase", "")) == "land" \
+						and not (fact_name in NEUTRAL_WORKS_FACTS):
+					neutral_works.note_world_hazard(fact["at"], 12.0, fact_name if fact_name != "" else "world_hazard")
 
 
 func _announced_at(fact: Dictionary) -> Vector3:
