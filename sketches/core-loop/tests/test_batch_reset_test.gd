@@ -189,6 +189,9 @@ func _run() -> void:
 	Projectile._held_rim = StandardMaterial3D.new()
 	# Dirty W46-T3 statics: world, screens, background-task caches, arena ahead builds, warnings and overrides.
 	HazardHits.plants = ["skip_enemies"]
+	HazardHits.baited_kills = 3
+	HazardHits.ambient_kills = 2
+	HazardHits.set_baited_kill_handler(func(_d: Dictionary): pass)
 	ParkTerrain.draw_regions = false
 	ParkTerrain.build_tasks = 1
 	StageMap.surface_shader_path = "res://assets/materials/__missing_workshop__.gdshader"
@@ -292,7 +295,8 @@ func _run() -> void:
 		and Threat.Painter._held_looks.is_empty() and Threat.Painter._materials.is_empty()
 		and Threat.Painter.materials_built == 0 and not Threat.Painter._warmed)
 	t.eq("Projectile._held_rim resets to null", Projectile._held_rim, null)
-	t.check("HazardHits.plants clears on reset", HazardHits.plants.is_empty())
+	t.check("HazardHits resets plants, kill counters and handler", HazardHits.plants.is_empty()
+		and HazardHits.baited_kills == 0 and HazardHits.ambient_kills == 0 and not HazardHits.on_baited_kill.is_valid())
 	t.check("ParkTerrain resets draw_regions and build_tasks", ParkTerrain.draw_regions
 		and ParkTerrain.build_tasks == maxi(1, OS.get_processor_count() / 2))
 	t.check("StageMap resets shader path, material cache and warnings",

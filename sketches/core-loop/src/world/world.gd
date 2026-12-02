@@ -434,6 +434,8 @@ func _on_baited_hazard_kill(info: Dictionary) -> void:
 	baited_kill_log.append(info)
 	if on_baited_kill.is_valid():
 		on_baited_kill.call(info)
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events) and ctx.events.has_signal("environment_baited_kill"):
+		ctx.events.environment_baited_kill.emit(info.get("at", Vector3.ZERO), String(info.get("source", "")))
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:

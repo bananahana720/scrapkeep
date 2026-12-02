@@ -3988,6 +3988,13 @@ func _card_aim() -> Dictionary:
 	return tally.card_aim()
 
 
+func _ordinary(enemy: Node3D) -> bool:
+	var kind: String = spawn_kind_of(enemy)
+	if kind in ["chaser", "lobber"]:
+		return target_class(enemy) == "enemy"
+	return Roster.has(kind) and Roster.faction_of(kind) == Roster.SWARM and target_class(enemy) == "adds"
+
+
 func _tap_gather(aim := {}) -> bool:
 	return tally.tap_gather(aim)
 
@@ -7208,14 +7215,18 @@ func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array
 func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	if ctx == null or ctx.flow == null or not ctx.flow.in_play():
 		return
+	var redline = ctx.player.get("redline") if ctx.player != null else null
+	var redline_live: bool = redline != null and redline.has_method("on") and bool(redline.on())
+	var has_vent := has_w52_synergy("slag_vent")
+	var has_relay := has_w52_synergy("pack_relay")
+	var has_syn: bool = has_vent or has_relay or (ctx.build != null and ctx.build.sheet != null and not ctx.build.sheet.synergies.is_empty())
+	if not redline_live and not has_syn:
+		return
 	if not _begin_w52_proc():
 		return
 	_refund_boost_cooldown(0.35, true)
-	var redline = ctx.player.get("redline") if ctx.player != null else null
-	if redline != null and redline.has_method("on") and redline.on() and not redline.redline():
-		redline.add_heat(Redline.FILL_SKIM)
-	var has_vent := has_w52_synergy("slag_vent")
-	var has_relay := has_w52_synergy("pack_relay")
+	if redline_live and not redline.redline():
+		redline.skim(Redline.SKIM_MIN_TIER, enemy_pos)
 	if has_relay and ally_husks != null:
 		ally_husks.share_overclock(AllyHusk.OVERCLOCK_SECONDS, has_w52_evolution("command_grid"))
 	var dmg := BAITED_KILL_DAMAGE * heft() * (1.50 if (has_vent or has_relay) else 1.0)

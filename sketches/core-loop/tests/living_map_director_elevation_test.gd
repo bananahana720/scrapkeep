@@ -334,17 +334,41 @@ func _check_normal_behavioral_elites() -> void:
 		slag_tele != null and slag_tele.shape == Telegraph.Shape.RING and slag.warn_seconds >= 0.7)
 
 	var world_callbacks: Array[Dictionary] = []
+	var baited_signals: Array[Dictionary] = []
 	game.world.set_baited_kill_handler(func(info: Dictionary): world_callbacks.append(info))
+	game.ctx.events.environment_baited_kill.connect(func(enemy_pos: Vector3, cause: String):
+		baited_signals.append({"at": enemy_pos, "cause": cause}))
+	game.player.redline.set_mode("on")
+	game.player.redline.value = 0.0
+	game.player.redline.reset_counts()
+	game.combat.reset_w52_telemetry()
 	var world_baited = game.combat.spawn_enemy("chaser", at + Vector3(12.0, 0.0, 0.0))
+	var world_neighbor = game.combat.spawn_enemy("chaser", at + Vector3(15.5, 0.0, 0.0))
+	var neighbor_hp0: float = world_neighbor.hp
 	world_baited.hp = 10.0
 	world_baited.note_player_bait("ram")
-	HazardHits.strike(self, func(p: Vector3) -> bool: return p.distance_to(world_baited.global_position) < 4.0, "lightning", 25.0, 5.0, {})
+	HazardHits.strike(self, func(p: Vector3) -> bool:
+		return Vector2(p.x - world_baited.global_position.x, p.z - world_baited.global_position.z).length() < 1.5,
+		"lightning", 25.0, 5.0, {})
+	game.combat._step_deferred_procs()
 	t.eq("world baited kill handler receives callback", [game.world.baited_kills, world_callbacks.size()], [1, 1])
+	t.check("world baited kill emits environment_baited_kill with source",
+		baited_signals.size() == 1 and baited_signals[0].cause == "lightning", str(baited_signals))
+	t.check("combat credits Redline skim and Depth-1 synergy spark on baited kill",
+		game.player.redline.skims == 1 and game.player.redline.value > 0.0
+		and game.combat.w52_proc_count("environment_baited_kill") == 1
+		and game.combat.max_w52_proc_depth <= 1 and world_neighbor.hp < neighbor_hp0,
+		"skims=%d heat=%.1f procs=%d depth=%d hp=%.1f->%.1f" % [
+			game.player.redline.skims, game.player.redline.value,
+			game.combat.w52_proc_count("environment_baited_kill"), game.combat.max_w52_proc_depth,
+			neighbor_hp0, world_neighbor.hp])
 
 	plain.free()
 	arc.free()
 	slag.free()
 	if is_instance_valid(world_baited):
 		world_baited.free()
+	if is_instance_valid(world_neighbor):
+		world_neighbor.free()
 	game.free()
 	await process_frame
