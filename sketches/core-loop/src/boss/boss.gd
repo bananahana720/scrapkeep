@@ -781,16 +781,34 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	core.position.y = 0.12
 	core.material_override = reward_material
 	node.add_child(core)
+	var canister_mesh := CylinderMesh.new()
+	canister_mesh.top_radius = 0.38
+	canister_mesh.bottom_radius = 0.38
+	canister_mesh.height = 0.72
+	canister_mesh.radial_segments = 12
+	var mesh_arrays := canister_mesh.get_mesh_arrays()
+	var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	colors.fill(Palette.AMBER)
+	mesh_arrays[Mesh.ARRAY_COLOR] = colors
+	var painted_mesh := ArrayMesh.new()
+	painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
 	var canister := MeshInstance3D.new()
 	canister.name = "RewardCanister"
-	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
+	canister.mesh = painted_mesh
 	canister.material_override = reward_material
-	canister.position.y = 0.36
+	canister.position.y = canister_mesh.height * 0.5
 	node.add_child(canister)
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
-	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
-	band.material_override = EnemyBossCraft.reward_bone_band_material()
+	var band_mesh := CylinderMesh.new()
+	band_mesh.top_radius = 0.405
+	band_mesh.bottom_radius = 0.405
+	band_mesh.height = 0.12
+	band_mesh.radial_segments = 12
+	band.mesh = band_mesh
+	band.material_override = Palette.solid(Palette.SAND)
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)
