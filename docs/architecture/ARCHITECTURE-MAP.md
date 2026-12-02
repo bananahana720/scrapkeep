@@ -23,7 +23,7 @@ Canonical current-state topology, module ownership, dependency boundaries, forma
 | **Node Gate, CI & Lint Toolchain** | `scripts/`, `.github/workflows/ci.yml`, `scripts/hooks/pre-push.mjs`, `tools/` | `94` non-test `.mjs` scripts + `72` test suites | Fast PR lane (`sketch-fast.mjs`), shard/promotion gates (`scripts/gate/`), structural & lexical lint (`sketch-lint.mjs`, `token-diff.mjs`, `deep-sweep.mjs`), doc/skill/agent validators, and `<9s` pre-push gate. |
 | **Preserved Browser Proofs** | `src/*.js` (`/`), `src/orchard/*.js` (`/orchard.html`), `server/` | Yard `3,233` LOC; Orchard `4,406` LOC; `server/` `569` LOC | Historical standalone proofs + local lead-capture API (`server/index.js`). Kept strictly separate from Godot and from each other until consolidation is approved ([PD-01](./PENDING-DECISIONS.md#pd-01)). Orchard enforces `simulation.js -> models.js -> scene.js -> main.js`. |
 | **Sitting Kit Web App** | `project-guide/handoff/sitting-kit/` | `serve.mjs` (`173` LOC) + `index.html` (`515` LOC) | Local HTTP review surface for Andrew's World 1 sitting verdicts. |
-| **Agent Host Customization** | `.agents/`, `.claude/`, `GEMINI.md`, `CLAUDE.md` | `11` skills, subagents, scoped rules, `safety-gate.mjs` | Cross-host skills, `PreToolUse` mechanical safety hooks (`.agents/hooks/safety-gate.mjs`), and two-way `.claude` parity enforced by `npm run check:agents` and `npm run check:skills`. |
+| **Agent Host Customization** | `.agents/`, `.claude/`, `GEMINI.md`, `CLAUDE.md` | `12` skills, subagents, scoped rules, `safety-gate.mjs` | Cross-host skills (including `scrapkeep-dev-console`), `PreToolUse` mechanical safety hooks (`.agents/hooks/safety-gate.mjs`), and two-way `.claude` parity enforced by `npm run check:agents` and `npm run check:skills`. |
 
 ---
 
@@ -42,7 +42,8 @@ All paths below are relative to `sketches/core-loop/src/` unless prefixed with `
 | **`world/`** (`L3` World & Parks) | `112` files (`35,148` LOC) | Stage lifecycle, launch rail & bay (`world.gd`, `launch.gd`, `bay.gd`), hybrid heightfield/hole/trimesh terrain (`terrain.gd`, `park/park_terrain.gd`, `park/park_map.gd`, `park/park_schema.gd`, `park/park_recipes.gd`), dynamic stage events & flood director (`event_director.gd`, `events/*`), heft destructibles (`destructibles.gd`), neutral Old Works utility haulers (`neutral_works.gd`), yard locks & overtime bell (`stage_locks.gd`, `overtime.gd`), contraptions, pockets & camp (`activities.gd`, `contraptions.gd`, `camp_*.gd`). | `world/world.gd`, `world/terrain.gd`, `world/event_director.gd`, `world/destructibles.gd`, `world/neutral_works.gd`, `world/stage_locks.gd` |
 | **`presentation/`** (`L4` View/Audio) | `125` files (`58,047` LOC) | Presentation coordinator (`presentation.gd`), Sound V4 deck arbiter & melody lease (`audio.gd`, `music_arbiter.gd`, `melody_lease.gd`, `deck_moves.gd`, `ace_sequencer.gd`, `music_engine.gd`, `sfx_bank.gd`, `foley_audio.gd`), pooled VFX (`fx_library.gd`, `player_fx.gd`, `vfx.gd`), 3D scenery/looks (`hero_assets.gd`, `park_props.gd`, `*_scenery.gd`), camera juice & cutaways (`juice.gd`, `flourish_player.gd`, `launch_take.gd`). | `presentation/presentation.gd`, `presentation/audio.gd`, `presentation/fx_library.gd`, `presentation/hero_assets.gd` |
 | **`ui/`** (`L5` Screens/HUD) | `87` files (`27,845` LOC) | Design tokens, fonts, Four-Hands `ScrapFrame` & carrier primitives (`ui_tokens.gd`, `ui_fonts.gd`, `scrap_frame.gd`, `ui_draw.gd`, `icons.gd`, `key_glyphs.gd`), app screens & sub-pages (`screens.gd`, `customize_page.gd`, `settings_pages.gd`, `logbook_page.gd`, `work_orders_page.gd`), play HUD (`hud.gd`, `aim_reticle.gd`, `edge_markers.gd`, `ability_bar.gd`, `boss_plate.gd`), modals (`pause_menu.gd`, `workshop.gd`, `reward_view.gd`). | `ui/screens.gd`, `ui/hud.gd`, `ui/pause_menu.gd`, `ui/ui_tokens.gd`, `ui/ui_draw.gd` |
-| **`game.gd`** (`L6` Composition Root) | `1` file (`1,318` LOC) | Top-level scene composition root wiring `Context`, `Flow`, `World`, `PlayerBall`, `Combat`, `Build`, `Presentation`, `Screens`, `Hud`, and `PauseMenu`. | `game.gd` |
+| **`game.gd`** (`L6` Composition Root) | `1` file (`1,318` LOC) | Top-level scene composition root wiring `Context`, `Flow`, `World`, `PlayerBall`, `Combat`, `Build`, `Presentation`, `Screens`, `Hud`, and `PauseMenu`, plus the runtime-only `if dev and not test_mode` hook into `src/dev/dev_console.gd`. | `game.gd` |
+| **`dev/`** (Dev Console Leaf) | `src/dev/` | Runtime-only developer console, overlay, command dispatch, and headless agent CLI lever (`scripts/dev-console.mjs`). Enforced via `LAYER_ALLOW.dev` and the non-compile-time `game -> dev` seam in `scripts/sketch-lint-arch.mjs` (`isAllowedLayerEdge`: `fromMod === "game" && toMod === "dev" && !compileTime`). | `dev/dev_console.gd`, `dev/dev_overlay.gd` |
 | **`tools/`** (Lab/Test Leaf) | `179` files (`53,577` LOC) | Warm-batch test runner (`test_batch_driver.gd`), autonomous play bots (`bot_driver.gd`), visual/perf capture harnesses (`look_harness.gd`, `perf_bench.gd`, `w12_side_*.gd`). | `tools/test_batch_driver.gd`, `tools/bot_driver.gd` |
 
 ---
@@ -104,7 +105,7 @@ flowchart TD
   build --> core
 ```
 
-- **Enforced upward-edge ratchet (`L11b`)**: reduced from `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites (`aa5c74047`) to **`291`** upward sites + **`0`** unconditional `res://tests/*.gd` imports (`3e8b944fb`).
+- **Enforced upward-edge ratchet (`L11b`)**: reduced from `315` upward `src -> src` edge sites + `12` `tools -> res://tests/` sites (`aa5c74047`) to **`291`** upward sites + **`0`** unconditional `res://tests/*.gd` imports (`3e8b944fb`). `src/dev/` sits above `game` as a leaf allowed to inspect all layers (`LAYER_ALLOW.dev`), while `game -> dev` is permitted strictly as a runtime `load()` seam (`!compileTime`, guarded by `if dev and not test_mode`).
 - **Enforced cross-file private `_` reach-in ratchet (`L12`)**: reduced from `908` genuine non-virtual sites (`aa5c74047`) to **`468`** (`-440` / `-48.5%`, `3e8b944fb`).
 
 ---
@@ -134,18 +135,18 @@ Current implementation alignment against [adr/README.md](../../adr/README.md) (`
 
 Every refactoring batch MUST preserve RNG draw order, physics tick order, signal emission order, posture/band timings (`rulings ct, cu, cv`), `/no-comments` lexical rules, and two mechanical pin sets:
 
-1. **11 TLA+ Formal Models** ([SKILL.md](../../.agents/skills/scrapkeep-verify-formal/SKILL.md) + [model-receipts.mjs](../../scripts/gate/model-receipts.mjs)) covering **38 unique `sketches/core-loop/src/` `.gd` files** (`11/11` `drifted: NONE`, live TLC verified `37,655,100` distinct states / `98/98` planted mutants caught):
-   - `run-always-ends` (`RunFlow.tla`, sync `3e8b944fb`): `build/build.gd`, `core/flow.gd`, `core/run_state.gd`, `game.gd`, `presentation/launch_take.gd`, `ui/pause_menu.gd`, `ui/screens.gd`
-   - `rewards-banked-once` (`Rewards.tla`, sync `3e8b944fb`): `core/{flow,profile,progress,run_state,run_store,safe_store}.gd`, `game.gd`
+1. **11 TLA+ Formal Models** ([SKILL.md](../../.agents/skills/scrapkeep-verify-formal/SKILL.md) + [model-receipts.mjs](../../scripts/gate/model-receipts.mjs)) covering **38 unique `sketches/core-loop/src/` `.gd` files** (`11/11` `drifted: NONE`, live TLC verified `37,655,100` distinct states / `98/98` gate-pinned mutants, `107/107` total mutants):
+   - `run-always-ends` (`RunFlow.tla`, sync `3fad857c8`): `build/build.gd`, `core/flow.gd`, `core/run_state.gd`, `game.gd`, `presentation/launch_take.gd`, `ui/pause_menu.gd`, `ui/screens.gd`
+   - `rewards-banked-once` (`Rewards.tla`, sync `3fad857c8`): `core/{flow,profile,progress,run_state,run_store,safe_store}.gd`, `game.gd`
    - `hazards-hit-everyone` (`HazardCycle.tla`, sync `0fe7c0dfc`): `combat/silt_boil.gd`, `world/events/{hazard_hits,natural,storm_seek}.gd`
    - `flood-never-held` (`ParkFlood.tla`, sync `3e8b944fb`): `world/event_director.gd`
-   - `destructibles-safe` (`Destructibles.tla`, sync `0fe7c0dfc`): `build/{build,scrap_field}.gd`, `core/{context,flow,run_state}.gd`, `game.gd`, `movement/{augments,player_ball}.gd`, `world/{contraptions,destructibles,world}.gd`
-   - `yard-lock-safe` (`YardLock.tla`, sync `0fe7c0dfc`): `build/parts.gd`, `combat/{combat,weapons}.gd`, `core/{beacon,flow}.gd`, `game.gd`, `movement/{player_ball,rigid_ball}.gd`, `world/{lock_rows,overtime,stage_locks,world}.gd`
-   - `earned-save-safe` (`EarnedSave.tla`, sync `3e8b944fb`): `boot/boot.gd`, `core/{flow,run_state,run_store,safe_store}.gd`, `game.gd`, `ui/pause_menu.gd`
-   - `deferred-effects-safe` (`DeferredEffects.tla`, sync `0fe7c0dfc`): `build/shot_bits.gd`, `combat/{bolts,combat,damage_door,effects}.gd`, `core/flow.gd`
+   - `destructibles-safe` (`Destructibles.tla`, sync `3fad857c8`): `build/{build,scrap_field}.gd`, `core/{context,flow,run_state}.gd`, `game.gd`, `movement/{augments,player_ball}.gd`, `world/{contraptions,destructibles,world}.gd`
+   - `yard-lock-safe` (`YardLock.tla`, sync `3fad857c8`): `build/parts.gd`, `combat/{combat,weapons}.gd`, `core/{beacon,flow}.gd`, `game.gd`, `movement/{player_ball,rigid_ball}.gd`, `world/{lock_rows,overtime,stage_locks,world}.gd`
+   - `earned-save-safe` (`EarnedSave.tla`, sync `3fad857c8`): `boot/boot.gd`, `core/{flow,run_state,run_store,safe_store}.gd`, `game.gd`, `ui/pause_menu.gd`
+   - `deferred-effects-safe` (`DeferredEffects.tla`, sync `3fad857c8`): `build/shot_bits.gd`, `combat/{bolts,combat,damage_door,effects}.gd`, `core/flow.gd`
    - `brindle-presses` (`BrindleReel.tla`, sync `465769205`): `boss/{boss,boss_rules}.gd`
    - `sound-arbiter-safe` (`SoundArbiter.tla`, sync `3e8b944fb`): `presentation/{ace_sequencer,audio,deck_moves,melody_lease,music_arbiter}.gd`
-   - `weapon-cadence-safe` (`WeaponCadence.tla`, sync `0fe7c0dfc`): `combat/{combat,weapon_driver}.gd`
+   - `weapon-cadence-safe` (`WeaponCadence.tla`, sync `3fad857c8`): `combat/{combat,weapon_driver}.gd`
    - *Rule*: Any diff touching any of these 38 files triggers drift failure in `model-receipts.mjs` unless modeled transitions/guards are verified unchanged and the matching `.agents/skills/scrapkeep-verify-formal/references/*coverage.md` sync commit + line citations are updated on integration.
 2. **Byte/Content SHA & Lint Baseline Pins**:
    - [scripts/gate/display-run.mjs](../../scripts/gate/display-run.mjs) (`watchedTools`) SHA-256 pins `tools/{water_flow_stills,offscreen_window,offscreen_probe,dam_look_capture}.gd`.
