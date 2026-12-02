@@ -229,9 +229,9 @@ func _check_tree_card_snap() -> void:
 	var mid_lift := card.focus_lift()
 	card._process(TreeCard.FOCUS_SNAP_S * 0.6)
 	var full_lift := card.focus_lift()
-	_t.check("TC-2 focus settles within 115 ms and applies subtle scale pop",
-		mid_lift > 0.35 and mid_lift < 0.9 and is_equal_approx(full_lift, 1.0) and card.scale.x > 1.01,
-		"mid=%.3f full=%.3f scale=%.3f" % [mid_lift, full_lift, card.scale.x])
+	_t.check("TC-2 focus settles within 115 ms and applies socket focus pop without mutating Control.scale",
+		mid_lift > 0.35 and mid_lift < 0.9 and is_equal_approx(full_lift, 1.0) and card.focus_pop_scale() > 1.03 and card.scale == Vector2.ONE,
+		"mid=%.3f full=%.3f pop=%.3f scale=%s" % [mid_lift, full_lift, card.focus_pop_scale(), card.scale])
 	card.mark_taken()
 	card._process(TreeCard.STAMP_SNAP_S + 0.01)
 	_t.check("TC-3 mark_taken stamp settles cleanly within STAMP_SNAP_S",
@@ -245,12 +245,12 @@ func _check_tree_card_snap() -> void:
 	rm_card.grab_focus()
 	rm_card._process(0.001)
 	rm_card.mark_taken()
-	_t.check("TC-4 reduced_motion settles focus and stamp at 0 ms with scale 1.0",
-		is_equal_approx(rm_card.focus_lift(), 1.0) and rm_card.scale == Vector2.ONE and is_equal_approx(rm_card.stamp_progress(), 1.0),
-		"lift=%.3f scale=%s stamp=%.3f" % [rm_card.focus_lift(), rm_card.scale, rm_card.stamp_progress()])
-	# Planted trap: a lingering scale > 1.0 under reduced_motion must fail.
-	var trap_scale_ok := rm_card.scale.is_equal_approx(Vector2.ONE)
-	_t.check("TC-trap reduced_motion has zero decorative scale overshoot", trap_scale_ok, "scale=%s" % rm_card.scale)
+	_t.check("TC-4 reduced_motion settles focus and stamp at 0 ms with pop 1.0 and scale 1.0",
+		is_equal_approx(rm_card.focus_lift(), 1.0) and is_equal_approx(rm_card.focus_pop_scale(), 1.0) and rm_card.scale == Vector2.ONE and is_equal_approx(rm_card.stamp_progress(), 1.0),
+		"lift=%.3f pop=%.3f scale=%s stamp=%.3f" % [rm_card.focus_lift(), rm_card.focus_pop_scale(), rm_card.scale, rm_card.stamp_progress()])
+	# Planted trap: a lingering scale or socket pop > 1.0 under reduced_motion must fail.
+	var trap_scale_ok := rm_card.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(rm_card.focus_pop_scale(), 1.0)
+	_t.check("TC-trap reduced_motion has zero decorative scale overshoot", trap_scale_ok, "scale=%s pop=%.3f" % [rm_card.scale, rm_card.focus_pop_scale()])
 	UiTokens.reduced_motion = false
 	card.queue_free()
 	rm_card.queue_free()
