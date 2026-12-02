@@ -7,6 +7,7 @@ const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const FrameProbe := preload("res://tools/frame_probe.gd")
+const Arena := preload("res://src/boss/arena.gd")
 
 const KEY_DOWN_S := 0.1
 const KEY_GAP_S := 0.5
@@ -457,6 +458,10 @@ func _start() -> void:
 		if _from > 1:
 			game.flow.enter_stage(_from, Vector3.ZERO, false)
 		if _boss:
+			if _from == 2:
+				for _i in 64:
+					if Arena.warm_ahead():
+						break
 			game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	print("self-play: %s seed %d until %s started at %.2f s" % [_policy, _seed, _until, _now()])
 

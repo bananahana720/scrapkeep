@@ -1851,19 +1851,136 @@ func _climb_grid(from: Vector3, to: Vector3) -> Dictionary:
 	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
 	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
 	var hx := 2 * nx - 1
+	var hz := 2 * nz - 1
+	var half_step := CLIMB_STEP * 0.5
+	var total := hx * hz
 	var half := PackedFloat32Array()
-	half.resize(hx * (2 * nz - 1))
+	half.resize(total)
+	if terrain.has_method("heights"):
+		var pts := PackedVector2Array()
+		pts.resize(total)
+		for j in hz:
+			var y := lo.y + float(j) * half_step
+			var row := j * hx
+			for i in hx:
+				pts[row + i] = Vector2(lo.x + float(i) * half_step, y)
+		var heights: PackedFloat64Array = terrain.heights(pts)
+		for idx in total:
+			half[idx] = heights[idx]
+	else:
+		for j in hz:
+			var y := lo.y + float(j) * half_step
+			var row := j * hx
+			for i in hx:
+				half[row + i] = terrain.height(lo.x + float(i) * half_step, y)
 	var kickers := _kickers_within(lo, hi)
-	for j in 2 * nz - 1:
-		for i in hx:
-			var p := lo + Vector2(i, j) * CLIMB_STEP * 0.5
-			half[j * hx + i] = maxf(terrain.height(p.x, p.y), _kicker_height(kickers, p))
+	for k in kickers:
+		var inv: Transform3D = k["inv"]
+		var xf: Transform3D = k["xf"]
+		var at: Vector2 = k["at"]
+		var reach: float = float(k["reach"]) + 1.0
+		var hw := float(k["hw"])
+		var hl := float(k["hl"])
+		var rise := float(k["rise"])
+		var i0 := maxi(0, floori((at.x - reach - lo.x) / half_step))
+		var i1 := mini(hx - 1, ceili((at.x + reach - lo.x) / half_step))
+		var j0 := maxi(0, floori((at.y - reach - lo.y) / half_step))
+		var j1 := mini(hz - 1, ceili((at.y + reach - lo.y) / half_step))
+		for j in range(j0, j1 + 1):
+			var py := lo.y + float(j) * half_step
+			var row := j * hx
+			for i in range(i0, i1 + 1):
+				var px := lo.x + float(i) * half_step
+				var local: Vector3 = inv * Vector3(px, xf.origin.y, py)
+				if absf(local.x) <= hw and absf(local.z) <= hl:
+					var kh := xf.origin.y + rise * (local.z + hl) / (2.0 * hl)
+					if kh > half[row + i]:
+						half[row + i] = kh
 	return {"lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": hx, "half": half, "kickers": kickers}
 
 
-func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) -> Array[Vector3]:
+static func _edge_unlock_tier(up: float, down: float, legacy: bool, slopes: Array) -> Vector2i:
+	var t_ab := -1
+	var t_ba := -1
+	if legacy:
+		for ti in slopes.size():
+			var s := float(slopes[ti])
+			if absf(up) <= s or up <= 0.0:
+				t_ab = ti
+				break
+		for ti in slopes.size():
+			var s := float(slopes[ti])
+			if absf(up) <= s or up > 0.0:
+				t_ba = ti
+				break
+		return Vector2i(t_ab, t_ba)
+	for ti in slopes.size():
+		var lim := float(slopes[ti]) + SLOPE_SLACK
+		if up <= lim:
+			t_ab = ti
+			break
+	for ti in slopes.size():
+		var lim := float(slopes[ti]) + SLOPE_SLACK
+		if down <= lim:
+			t_ba = ti
+			break
+	return Vector2i(t_ab, t_ba)
+
+
+static func _box_connect_kicker(graph: AStar2D, k: Dictionary, lip_id: int, land_id: int, lo: Vector2,
+		nx: int, nz: int, hx: int, half: PackedFloat32Array, slopes: Array, deferred: Array) -> void:
+	var lip: Vector3 = k["lip"]
+	var lip2 := Vector2(lip.x, lip.z)
+	var land2: Vector2 = k["land2"]
+	var land_y := float(k["land_y"])
+	var reach_r := CLIMB_STEP * 1.5
+	var i0 := maxi(0, floori((lip2.x - reach_r - lo.x) / CLIMB_STEP))
+	var i1 := mini(nx - 1, ceili((lip2.x + reach_r - lo.x) / CLIMB_STEP))
+	var j0 := maxi(0, floori((lip2.y - reach_r - lo.y) / CLIMB_STEP))
+	var j1 := mini(nz - 1, ceili((lip2.y + reach_r - lo.y) / CLIMB_STEP))
+	for j in range(j0, j1 + 1):
+		var cy := lo.y + float(j) * CLIMB_STEP
+		for i in range(i0, i1 + 1):
+			var c := Vector2(lo.x + float(i) * CLIMB_STEP, cy)
+			var to_lip := c.distance_to(lip2)
+			if to_lip > reach_r:
+				continue
+			var hc: float = half[2 * j * hx + 2 * i]
+			var span := maxf(to_lip, 0.01)
+			for ti in slopes.size():
+				var s := float(slopes[ti])
+				if lip.y - hc <= (s + SLOPE_SLACK) * span and hc - lip.y <= s * span:
+					if ti == 0:
+						graph.connect_points(j * nx + i, lip_id, false)
+					else:
+						(deferred[ti] as Array).append(Vector2i(j * nx + i, lip_id))
+					break
+	var li0 := maxi(0, floori((land2.x - reach_r - lo.x) / CLIMB_STEP))
+	var li1 := mini(nx - 1, ceili((land2.x + reach_r - lo.x) / CLIMB_STEP))
+	var lj0 := maxi(0, floori((land2.y - reach_r - lo.y) / CLIMB_STEP))
+	var lj1 := mini(nz - 1, ceili((land2.y + reach_r - lo.y) / CLIMB_STEP))
+	for j in range(lj0, lj1 + 1):
+		var cy := lo.y + float(j) * CLIMB_STEP
+		for i in range(li0, li1 + 1):
+			var c := Vector2(lo.x + float(i) * CLIMB_STEP, cy)
+			var to_land := c.distance_to(land2)
+			if to_land > reach_r:
+				continue
+			var hc: float = half[2 * j * hx + 2 * i]
+			var span := maxf(to_land, 0.01)
+			for ti in slopes.size():
+				if absf(hc - land_y) <= float(slopes[ti]) * span:
+					if ti == 0:
+						graph.connect_points(land_id, j * nx + i)
+					else:
+						var bidir_arr: Array = deferred[ti]
+						bidir_arr.append(Vector2i(land_id, j * nx + i))
+						bidir_arr.append(Vector2i(j * nx + i, land_id))
+					break
+
+
+func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array) -> Dictionary:
 	var terrain = game.ctx.terrain
-	var g: Dictionary = _climb_grid(from, to) if grid.is_empty() else grid
 	var lo: Vector2 = g["lo"]
 	var nx: int = g["nx"]
 	var nz: int = g["nz"]
@@ -1873,41 +1990,58 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) 
 	var legacy := _mind_slope()
 	var graph := AStar2D.new()
 	graph.reserve_space(nx * nz)
+	var weights := PackedFloat32Array()
+	weights.resize(nx * nz)
+	weights.fill(1.0)
+	var deferred: Array = []
+	for _s in slopes:
+		deferred.append([])
 	for j in nz:
+		var y := lo.y + float(j) * CLIMB_STEP
+		var row := j * nx
 		for i in nx:
-			graph.add_point(j * nx + i, lo + Vector2(i, j) * CLIMB_STEP)
+			graph.add_point(row + i, Vector2(lo.x + float(i) * CLIMB_STEP, y))
+	var step_runs := [
+		[Vector2i(1, 0), CLIMB_STEP * 0.5],
+		[Vector2i(0, 1), CLIMB_STEP * 0.5],
+		[Vector2i(1, 1), Vector2(1.0, 1.0).length() * CLIMB_STEP * 0.5],
+		[Vector2i(-1, 1), Vector2(-1.0, 1.0).length() * CLIMB_STEP * 0.5],
+	]
 	for j in nz:
+		var j2 := 2 * j
 		for i in nx:
 			var a := j * nx + i
-			for step in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			var i2 := 2 * i
+			var ha: float = half[j2 * hx + i2]
+			for sr in step_runs:
+				var step: Vector2i = sr[0]
 				var bi: int = i + step.x
 				var bj: int = j + step.y
 				if bi < 0 or bi >= nx or bj >= nz:
 					continue
 				var b := bj * nx + bi
-				var ha: float = half[2 * j * hx + 2 * i]
-				var hm: float = half[(2 * j + step.y) * hx + 2 * i + step.x]
+				var hm: float = half[(j2 + step.y) * hx + i2 + step.x]
 				var hb: float = half[2 * bj * hx + 2 * bi]
-				var run := Vector2(step).length() * CLIMB_STEP * 0.5
-				var up := maxf(hm - ha, hb - hm) / run
-				var down := maxf(ha - hm, hm - hb) / run
+				var run: float = float(sr[1])
 				var drop := absf(hb - ha) / CLIMB_STEP
 				var high := a if ha > hb else b
-				graph.set_point_weight_scale(high, maxf(graph.get_point_weight_scale(high), 1.0 + drop))
-				if legacy:
-					up = (hb - ha) / (run * 2.0)
-					if absf(up) <= slope:
-						graph.connect_points(a, b)
-					elif up > 0.0:
-						graph.connect_points(b, a, false)
-					else:
-						graph.connect_points(a, b, false)
-				elif up <= slope + SLOPE_SLACK and down <= slope + SLOPE_SLACK:
-					graph.connect_points(a, b)
-				elif up <= slope + SLOPE_SLACK:
+				var w := 1.0 + drop
+				if w > weights[high]:
+					weights[high] = w
+				var up := (hb - ha) / (run * 2.0) if legacy else maxf(hm - ha, hb - hm) / run
+				var down := 0.0 if legacy else maxf(ha - hm, hm - hb) / run
+				var unlock := _edge_unlock_tier(up, down, legacy, slopes)
+				if unlock.x == 0:
 					graph.connect_points(a, b, false)
-				elif down <= slope + SLOPE_SLACK:
+				elif unlock.x > 0:
+					(deferred[unlock.x] as Array).append(Vector2i(a, b))
+				if unlock.y == 0:
 					graph.connect_points(b, a, false)
+				elif unlock.y > 0:
+					(deferred[unlock.y] as Array).append(Vector2i(b, a))
+	for id in nx * nz:
+		if weights[id] > 1.0:
+			graph.set_point_weight_scale(id, weights[id])
 	var lifted := {}
 	var lips := {}
 	for k in kickers:
@@ -1924,17 +2058,8 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) 
 		lifted[lip_id] = lip.y
 		lifted[land_id] = land_y
 		lips[lip_id] = true
-		for j in nz:
-			for i in nx:
-				var c := lo + Vector2(i, j) * CLIMB_STEP
-				var hc: float = half[2 * j * hx + 2 * i]
-				var to_lip := c.distance_to(Vector2(lip.x, lip.z))
-				if to_lip <= CLIMB_STEP * 1.5 and lip.y - hc <= (slope + SLOPE_SLACK) * maxf(to_lip, 0.01) \
-						and hc - lip.y <= slope * maxf(to_lip, 0.01):
-					graph.connect_points(j * nx + i, lip_id, false)
-				var to_land := c.distance_to(land2)
-				if to_land <= CLIMB_STEP * 1.5 and absf(hc - land_y) <= slope * maxf(to_land, 0.01):
-					graph.connect_points(land_id, j * nx + i)
+		var kd := {"lip": lip, "land2": land2, "land_y": land_y}
+		_box_connect_kicker(graph, kd, lip_id, land_id, lo, nx, nz, hx, half, slopes, deferred)
 	var start := graph.get_closest_point(Vector2(from.x, from.z))
 	var goal := graph.get_closest_point(Vector2(to.x, to.z))
 	for mouth in _cable_mouths():
@@ -1946,7 +2071,15 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) 
 				var c := lo + Vector2(i, j) * CLIMB_STEP
 				if id != start and id != goal and Vector3(c.x, half[2 * j * hx + 2 * i] + 1.0, c.y).distance_to(top) <= reach:
 					graph.set_point_disabled(id)
-	var ids := graph.get_id_path(start, goal)
+	return {"graph": graph, "start": start, "goal": goal, "lifted": lifted, "lips": lips, "deferred": deferred, "kickers": kickers}
+
+
+func _decode_climb_ids(ids: PackedInt64Array, built: Dictionary) -> Array[Vector3]:
+	var graph: AStar2D = built["graph"]
+	var lifted: Dictionary = built["lifted"]
+	var lips: Dictionary = built["lips"]
+	var kickers: Array = built["kickers"]
+	var terrain = game.ctx.terrain
 	var out: Array[Vector3] = []
 	_route_lips.clear()
 	var ramp := []
@@ -1965,6 +2098,13 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) 
 	return out
 
 
+func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) -> Array[Vector3]:
+	var g: Dictionary = _climb_grid(from, to) if grid.is_empty() else grid
+	var built := _build_climb_graph(from, to, g, [slope])
+	var ids: PackedInt64Array = (built["graph"] as AStar2D).get_id_path(int(built["start"]), int(built["goal"]))
+	return _decode_climb_ids(ids, built)
+
+
 func _cable_mouths() -> Array:
 	var out := []
 	var map = game.ctx.terrain.map()
@@ -1977,13 +2117,21 @@ func _cable_mouths() -> Array:
 
 
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var grid := _climb_grid(from, to)
-	var out := _climb_route(from, to, CLIMB_SLOPE, grid)
-	for slope in CLIMB_SLOPE_RETRY:
-		if not out.is_empty():
+	var slopes := [CLIMB_SLOPE] + CLIMB_SLOPE_RETRY
+	var g := _climb_grid(from, to)
+	var built := _build_climb_graph(from, to, g, slopes)
+	var graph: AStar2D = built["graph"]
+	var start := int(built["start"])
+	var goal := int(built["goal"])
+	var deferred: Array = built["deferred"]
+	var ids: PackedInt64Array = graph.get_id_path(start, goal)
+	for ti in range(1, slopes.size()):
+		if not ids.is_empty():
 			break
-		out = _climb_route(from, to, slope, grid)
-	return out
+		for pair: Vector2i in deferred[ti]:
+			graph.connect_points(pair.x, pair.y, false)
+		ids = graph.get_id_path(start, goal)
+	return _decode_climb_ids(ids, built)
 
 
 func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
@@ -2017,7 +2165,8 @@ func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
 		var at := Vector2(xf.origin.x, xf.origin.z)
 		if at.x + reach < lo.x or at.x - reach > hi.x or at.y + reach < lo.y or at.y - reach > hi.y:
 			continue
-		out.append({"xf": xf, "hw": float(row["size"][2]) * 0.5, "hl": half_len, "rise": float(row["size"][1]),
+		out.append({"xf": xf, "inv": xf.affine_inverse(), "at": at, "reach": reach,
+			"hw": float(row["size"][2]) * 0.5, "hl": half_len, "rise": float(row["size"][1]),
 			"dir": xf.basis.z.normalized(), "lip": xf * Vector3(0.0, float(row["size"][1]), half_len)})
 	return out
 
@@ -2025,8 +2174,12 @@ func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
 static func _kicker_height(kickers: Array, p: Vector2) -> float:
 	var top := -INF
 	for k in kickers:
+		var reach: float = float(k.get("reach", INF))
+		if reach < INF and (p - (k["at"] as Vector2)).length_squared() > reach * reach:
+			continue
 		var xf: Transform3D = k["xf"]
-		var local: Vector3 = xf.affine_inverse() * Vector3(p.x, xf.origin.y, p.y)
+		var inv: Transform3D = k.get("inv", xf.affine_inverse())
+		var local: Vector3 = inv * Vector3(p.x, xf.origin.y, p.y)
 		if absf(local.x) <= float(k["hw"]) and absf(local.z) <= float(k["hl"]):
 			top = maxf(top, xf.origin.y + float(k["rise"]) * (local.z + float(k["hl"])) / (2.0 * float(k["hl"])))
 	return top
