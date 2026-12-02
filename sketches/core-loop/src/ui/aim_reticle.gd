@@ -15,6 +15,10 @@ const GAUGE_WIDTH := 3.0
 const HARPOON_RING := 19.0
 const HARPOON_WIDTH := 2.5
 static var reduced_motion := false
+
+
+static func reset_for_tests() -> void:
+	reduced_motion = false
 const DRY_SHAKE := 3.0
 const DRY_SHAKE_TIME := 0.25
 const SHAKE_HZ := 40.0
@@ -58,6 +62,18 @@ const ACK_PULSE_S := 0.08
 const ACK_INNER := 1.5
 const ACK_OUTER := 5.5
 const ACK_WIDTH := 2.0
+const HIT_TICK_S := 0.09
+const HIT_TICK_INNER := 6.0
+const HIT_TICK_OUTER := 14.5
+const HIT_TICK_KICK := 3.0
+const HIT_TICK_WIDTH := 2.6
+const KILL_TICK_OUTER := 18.0
+const KILL_TICK_WIDTH := 3.4
+const DEFLECT_PIP_S := 0.14
+const DEFLECT_INNER := 14.5
+const DEFLECT_HALF := 5.5
+const DEFLECT_WIDTH := 2.6
+const DEFLECT_KICK := 2.5
 
 var player
 var camera: Camera3D
@@ -78,6 +94,10 @@ var _shake_clock := 0.0
 var _ack_left := 0.0
 var _ack_color := Color.WHITE
 var _ack_strength := 1.0
+var _hit_tick_left := 0.0
+var _hit_tick_kill := false
+var _hit_tick_strength := 1.0
+var _deflect_pip_left := 0.0
 var _breath_clock := 0.0
 var _cover := 0.0
 const OUT_OF_RANGE_FRAMES := 6
@@ -128,6 +148,15 @@ func setup(player_ref, camera_ref: Camera3D) -> void:
 		player.events.active_fired.connect(func(_id: String, _at: Vector3, _count: int): pulse(1.0))
 		player.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			pulse(1.15, EventKinds.role_color("live")))
+		if player.events.has_signal("enemy_struck"):
+			player.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, force: float):
+				trigger_hit_tick(false, clampf(0.85 + force * 0.015, 0.85, 1.3)))
+		if player.events.has_signal("enemy_killed"):
+			player.events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int):
+				trigger_hit_tick(true, 1.25))
+		if player.events.has_signal("strike_deflected"):
+			player.events.strike_deflected.connect(func(_enemy: Node3D, _kind: String, _punch: float, _plating: float):
+				trigger_deflect_pip())
 
 
 func reading() -> Dictionary:
@@ -156,7 +185,7 @@ func _process(delta: float) -> void:
 	var cam_xform := camera.global_transform if has_snap and camera != null else Transform3D()
 	var cam_fov := camera.fov if has_snap and camera != null else 0.0
 	var glyph := q_glyph() if q_shown() else ""
-	var animating := _shake_left > 0.0 or _ack_left > 0.0 or meter_full
+	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or meter_full
 	var cadence_now := cadence_key(cadence, _hit_age)
 	var dirty := not _has_drawn or animating or _was_animating \
 		or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
@@ -218,6 +247,10 @@ func step(delta: float) -> void:
 	_shake_left = maxf(0.0, _shake_left - delta)
 	_shake_clock += delta
 	_ack_left = maxf(0.0, _ack_left - delta)
+	_hit_tick_left = maxf(0.0, _hit_tick_left - delta)
+	if _hit_tick_left <= 0.0:
+		_hit_tick_kill = false
+	_deflect_pip_left = maxf(0.0, _deflect_pip_left - delta)
 	_breath_clock = _breath_clock + delta if meter_full else 0.0
 	harpoon_fill = harpoon_readiness()
 	var hit := cadence_hit(cadence)
@@ -298,6 +331,30 @@ func pulse(strength := 1.0, color := Color.TRANSPARENT) -> void:
 
 func ack_fraction() -> float:
 	return clampf(_ack_left / ACK_PULSE_S, 0.0, 1.0)
+
+
+func trigger_hit_tick(kill := false, strength := 1.0) -> void:
+	_hit_tick_left = HIT_TICK_S
+	_hit_tick_kill = _hit_tick_kill or kill
+	_hit_tick_strength = clampf(strength, 0.6, 1.5)
+	queue_redraw()
+
+
+func trigger_deflect_pip() -> void:
+	_deflect_pip_left = DEFLECT_PIP_S
+	queue_redraw()
+
+
+func hit_tick_fraction() -> float:
+	return clampf(_hit_tick_left / HIT_TICK_S, 0.0, 1.0)
+
+
+func hit_tick_is_kill() -> bool:
+	return _hit_tick_left > 0.0 and _hit_tick_kill
+
+
+func deflect_pip_fraction() -> float:
+	return clampf(_deflect_pip_left / DEFLECT_PIP_S, 0.0, 1.0)
 
 
 func harpoon_readiness() -> float:
@@ -392,7 +449,46 @@ func _draw() -> void:
 				at + Vector2(0.0, DIAMOND), at + Vector2(-DIAMOND, 0.0), at + Vector2(0.0, -DIAMOND)])
 			draw_polyline(points, color, 2.5)
 	_draw_cadence(centre)
+	_draw_hit_tick(centre)
+	_draw_deflect_pip(centre)
 	_draw_ack(centre)
+
+
+func _draw_hit_tick(centre: Vector2) -> void:
+	if _hit_tick_left <= 0.0:
+		return
+	var frac := hit_tick_fraction()
+	var kick := 0.0 if reduced_motion else (1.0 - frac) * HIT_TICK_KICK * _hit_tick_strength
+	var inner := HIT_TICK_INNER + kick
+	var outer := (KILL_TICK_OUTER if _hit_tick_kill else HIT_TICK_OUTER) + kick
+	var width := (KILL_TICK_WIDTH if _hit_tick_kill else HIT_TICK_WIDTH) * (0.65 + 0.35 * frac)
+	var ink := _back(Color(UiTokens.INK, BACKING_ALPHA * 1.45 * frac))
+	var tone := EventKinds.color("enemy_struck") if _hit_tick_kill else EventKinds.role_color("neutral")
+	var col := _thin(Color(tone, 0.95 * frac))
+	for i in 4:
+		var dir := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
+		draw_line(centre + dir * (inner - 0.6), centre + dir * (outer + 0.8), ink, width + 2.2)
+		draw_line(centre + dir * inner, centre + dir * outer, col, width)
+
+
+func _draw_deflect_pip(centre: Vector2) -> void:
+	if _deflect_pip_left <= 0.0:
+		return
+	var frac := deflect_pip_fraction()
+	var kick := 0.0 if reduced_motion else (1.0 - frac) * DEFLECT_KICK
+	var x := DEFLECT_INNER + kick
+	var h := DEFLECT_HALF
+	var ink := _back(Color(UiTokens.INK, BACKING_ALPHA * 1.45 * frac))
+	var col := _thin(Color(EventKinds.color("strike_deflected"), 0.92 * frac))
+	var width := DEFLECT_WIDTH * (0.65 + 0.35 * frac)
+	for side in [-1.0, 1.0]:
+		var pts := PackedVector2Array([
+			centre + Vector2(side * (x + 2.5), -h),
+			centre + Vector2(side * x, 0.0),
+			centre + Vector2(side * (x + 2.5), h),
+		])
+		draw_polyline(pts, ink, width + 2.2)
+		draw_polyline(pts, col, width)
 
 
 func _draw_ack(centre: Vector2) -> void:

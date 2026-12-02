@@ -24,7 +24,9 @@ const MAX_LOOK_PITCH_RAD := deg_to_rad(12.0)
 const MAX_BANK_RAD := deg_to_rad(20.0)
 const MAX_LEAN_RAD := deg_to_rad(16.0)
 const MAX_RECOIL_RAD := deg_to_rad(18.0)
+const GFORCE_MULT := 1.22
 
+var gforce_mult := GFORCE_MULT
 var pilot_class := "pylon_engineer"
 var liveliness_weight := 1.0
 var glance_blend := 0.0
@@ -149,15 +151,16 @@ func step_motion(
 	_look_yaw = lerpf(_look_yaw, target_yaw, 1.0 - exp(-snap_rate * dt))
 	_look_pitch = lerpf(_look_pitch, target_pitch, 1.0 - exp(-snap_rate * dt))
 
+	var g_mult := clampf(gforce_mult, 0.5, 1.55)
 	var speed_fwd := clampf(-local_velocity.z, -24.0, 28.0)
-	var lateral_g := clampf(turn_rate_rad_s * maxf(absf(speed_fwd) * 0.08, 0.35) + local_velocity.x * 0.055, -2.2, 2.2)
-	var target_bank := clampf(lateral_g * 0.20, -MAX_BANK_RAD, MAX_BANK_RAD)
-	var bank_acc := (target_bank - _bank) * 68.0 - _bank_vel * 11.5
+	var lateral_g := clampf((turn_rate_rad_s * maxf(absf(speed_fwd) * 0.085, 0.38) + local_velocity.x * 0.062) * g_mult, -2.5, 2.5)
+	var target_bank := clampf(lateral_g * 0.22, -MAX_BANK_RAD, MAX_BANK_RAD)
+	var bank_acc := (target_bank - _bank) * 78.0 - _bank_vel * 12.0
 	_bank_vel += bank_acc * dt
 	_bank = clampf(_bank + _bank_vel * dt, -MAX_BANK_RAD, MAX_BANK_RAD)
 
-	var target_lean := clampf(speed_fwd * 0.011 - vertical_accel * 0.008, -MAX_LEAN_RAD, MAX_LEAN_RAD)
-	var lean_acc := (target_lean - _lean) * 58.0 - _lean_vel * 10.5
+	var target_lean := clampf((speed_fwd * 0.012 - vertical_accel * 0.009) * g_mult, -MAX_LEAN_RAD, MAX_LEAN_RAD)
+	var lean_acc := (target_lean - _lean) * 66.0 - _lean_vel * 11.0
 	_lean_vel += lean_acc * dt
 	_lean = clampf(_lean + _lean_vel * dt, -MAX_LEAN_RAD, MAX_LEAN_RAD)
 
@@ -166,7 +169,7 @@ func step_motion(
 	_bounce_vel += bounce_acc * dt
 	_bounce = clampf(_bounce + _bounce_vel * dt, -0.25, 0.25)
 
-	var recoil_acc := (0.0 - _recoil) * 140.0 - _recoil_vel * 15.0
+	var recoil_acc := (0.0 - _recoil) * 165.0 - _recoil_vel * 16.0
 	_recoil_vel += recoil_acc * dt
 	_recoil = clampf(_recoil + _recoil_vel * dt, -MAX_RECOIL_RAD, MAX_RECOIL_RAD)
 

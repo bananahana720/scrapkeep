@@ -34,6 +34,7 @@ uniform float alpha = 1.0;
 uniform float heat = 0.0;
 uniform float turn = 0.0;
 uniform float punch = 0.0;
+uniform float crisp = 1.0;
 uniform float progress = 0.0;
 uniform int mode = 0;
 uniform int style = 0;
@@ -72,11 +73,13 @@ vec4 burst(vec2 p) {
 	}
 	vec3 body = mix(tint.rgb, LEDGER, step(r, edge * 0.5));
 	float dots = halftone(p, 7.5) * step(edge * 0.48, r) * step(r, edge - 0.14);
-	body = mix(body, accent.rgb, dots * (0.25 + 0.35 * punch));
-	float inner_ink = step(abs(r - edge * 0.52), 0.028 * punch) * step(0.25, punch);
+	body = mix(body, accent.rgb, dots * (0.25 + 0.35 * punch + 0.14 * max(0.0, crisp - 1.0)));
+	float ring_strength = max(punch, clamp((crisp - 1.0) * 1.6, 0.0, 0.85));
+	float inner_ink = step(abs(r - edge * 0.52), 0.028 * ring_strength) * step(0.25, ring_strength);
 	body = mix(body, INK, inner_ink);
 	body = mix(body, vec3(1.0), clamp(heat, 0.0, 1.0));
-	return vec4(mix(body, INK, step(edge - 0.12, r)), 1.0);
+	float outer_keyline = clamp(0.12 * crisp, 0.12, 0.17);
+	return vec4(mix(body, INK, step(edge - outer_keyline, r)), 1.0);
 }
 
 vec4 card(vec2 p) {
@@ -176,6 +179,9 @@ void fragment() {
 }
 """
 
+const STAMP_CRISP := 1.35
+
+var stamp_crisp := STAMP_CRISP
 var reduced_motion := false
 var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0, "shift_over": 0}
 
@@ -336,6 +342,7 @@ func _draw(slot: Dictionary) -> void:
 	var mat: ShaderMaterial = slot["mat"]
 	mat.set_shader_parameter("heat", look["heat"])
 	mat.set_shader_parameter("alpha", float(look["alpha"]) * float(slot["alpha"]))
+	mat.set_shader_parameter("crisp", stamp_crisp)
 	mat.set_shader_parameter("progress", t)
-	var spin_mult := 1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0)
+	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))
 	mat.set_shader_parameter("turn", (CARD_TILT if mode == MODE_CARD else slot["seed"] + SPIN * spin_mult * t))
