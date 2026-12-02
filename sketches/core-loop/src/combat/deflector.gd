@@ -1,6 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const Augments := preload("res://src/movement/augments.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const RESTITUTION := 0.9
 const FACE_LENGTH := 6.0
@@ -109,13 +110,10 @@ func _build_rim(wall_mesh: Mesh) -> void:
 	var normal := Vector3.ZERO
 	normal[thin] = 1.0
 	var radius := 0.5 * float(sizes.max())
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius - 0.2
-	torus.outer_radius = radius + 0.08
-	_rim_material = Palette.solid(EventKinds.state_color("will_break"), PLATE_GLOW_LIVE)
+	_rim_material = PropMeshes.weathered_material(EventKinds.state_color("will_break"), 0.42, 0.36, PLATE_GLOW_LIVE, "deflector_rim").duplicate() as StandardMaterial3D
 	_rim = MeshInstance3D.new()
 	_rim.name = "VaultRim"
-	_rim.mesh = torus
+	_rim.mesh = PropMeshes.deflector_vault_rim(maxf(radius - 0.06, 0.4), 0.12)
 	_rim.material_override = _rim_material
 	_rim.transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), box.get_center())
 

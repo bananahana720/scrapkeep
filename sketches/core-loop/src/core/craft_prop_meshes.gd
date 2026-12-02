@@ -596,6 +596,14 @@ static func mend_ward_fill(radius: float, h: float) -> ArrayMesh:
 	)
 
 
+static func deflector_vault_rim(radius: float, tube := 0.12) -> ArrayMesh:
+	var key := "deflector_vault_rim:%.2f:%.3f" % [radius, tube]
+	return _cached(key, func(st: SurfaceTool):
+		_bevel_ring(st, Vector3.ZERO, maxf(radius - tube, 0.12), radius + tube, tube * 1.5, 24, tube * 0.28, 0.4)
+		_bolt_ring(st, Vector3(0.0, tube * 0.55, 0.0), radius, 6, tube * 0.65, tube * 0.5)
+	)
+
+
 static func door_clock_casing(size_m: float) -> ArrayMesh:
 	var key := "door_clock_casing:%.2f" % size_m
 	return _cached(key, func(st: SurfaceTool):

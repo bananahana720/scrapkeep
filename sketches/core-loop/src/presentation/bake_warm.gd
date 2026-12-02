@@ -18,6 +18,7 @@ const MindDress := preload("res://src/boss/mind_dress.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const MindHand := preload("res://src/combat/mind_hand.gd")
 
 const WORLD_KITS := {
 	1: [
@@ -39,7 +40,6 @@ const WORLD_KITS := {
 		preload("res://src/combat/line_cutter.gd"), preload("res://src/combat/anchor_crew.gd"),
 		preload("res://src/combat/ballast_heavy.gd"), preload("res://src/combat/plated_brute.gd"),
 		preload("res://src/combat/mag_trapper.gd"), preload("res://src/combat/swatter.gd"),
-		preload("res://src/combat/mind_hand.gd"),
 	],
 }
 const WORLD_RIGS := {
@@ -199,7 +199,9 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()
 			var panel := MindDress.build_takeover_panel()
-			views = [panel]
+			var hand := Node3D.new()
+			spawn_into(MindHand, hand, null, null)
+			views = [panel, hand]
 			views.append_array(WaveCross.warm_views())
 			views.append_array(Accretion.warm_views())
 		"hero_chunks":

@@ -60,8 +60,9 @@ const BallState := preload("res://src/movement/ball_state.gd")
 # w50/map-w3-roboquest updated and rebaked park_flume, park_pit, park_sinkhole, park_islands,
 # and park_crown (adding Roboquest authored activities/cables/ramps); stage 1 (park_dam) kept
 # its pin unchanged, and stage 5 park_islands Surplus Yard now draws more pockets cleanly.
+# 2026-12-02, RC qualification: stage 1 re-captured after 08e9f9435 (w50/map-w1-roboquest) rebaked park_dam (stages 2-6 unchanged).
 const GOLDEN := {
-	1: "ae7ed324419020fbd8c81a6fb71107220f87c991fc84611aa790cd30b93ca70e",
+	1: "f321b75138509106dca164aaa37d96eb75d3c69e2141ab5e92f6e2d785d1c8e4",
 	2: "f3e35111528d0c92849327ed451e7f6f25f7f49557ed6c1e98f5c4b39dedbaa8",
 	3: "3b912b0b890133243ee47c8370019e4d1935cff0ebd0f2ef5c95837fa15ee271",
 	4: "48101d40c88bbcb819d04a92a905cb8cd1408888b09a66f4b962731c68f56c1f",

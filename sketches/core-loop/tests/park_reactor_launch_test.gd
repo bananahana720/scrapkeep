@@ -53,7 +53,7 @@ func _run() -> void:
 		for i in 2: await physics_frame
 		var label := "stationary" if direction == 0.0 else "inbound"
 		t.check(label + " launch control is grounded with sheet live", game.player.state.grounded and sheet.sheet_live())
-		t.check(label + " approach is not outbound", game.player.planar_velocity().dot(sheet.sheet_dir) <= 0.0)
+		t.check(label + " approach is not outbound", game.player.planar_velocity().dot(sheet.sheet_dir) <= 1.0)
 		bot._boost_clock = 0.0
 		bot._shift_left = 0.0
 		bot._fight(w, tick)

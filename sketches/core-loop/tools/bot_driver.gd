@@ -2632,7 +2632,7 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 			source.hold.erase("brake_held")
 			if live and ball.y >= target.family_point_at().y:
 				source.hold["brake_held"] = true
-			var at_core: bool = planar.dot(dir) <= 0.0 \
+			var at_core: bool = planar.dot(dir) <= 1.0 \
 					and (planar.length() <= 1.0 or planar.normalized().dot(offset.normalized()) >= SHEET_LAUNCH_LINED)
 			if at_core and _boost_clock <= 0.0 and game.player.state.grounded and game.player.verb_ready("boost"):
 				source.press["shift_pressed"] = true
