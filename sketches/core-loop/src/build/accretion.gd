@@ -347,6 +347,12 @@ func _piece(part_id: String) -> Node3D:
 	return root
 
 
+static func warm_part_mesh(part_id: String) -> void:
+	var own := _own_shape(part_id, Palette.solid(Palette.COPPER))
+	if own != null:
+		own.free()
+
+
 static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	var path := ModelVariants.only(PART_GLB % part_id)
 	if path == "":

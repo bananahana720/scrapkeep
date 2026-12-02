@@ -890,7 +890,7 @@ func _pump(virtual_frames := -1) -> void:
 		var now := _transport_usec()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
 		if owed > 0:
-			var limit := 1024 if virtual_frames < 0 and not SimClock.ticks else 8192
+			var limit := 512 if virtual_frames < 0 and not SimClock.ticks else 8192
 			var requested := mini(owed, limit)
 			var frames := _park_render_limit(requested)
 			var elapsed := (owed - requested + frames) * 1000000.0 / Harmony.RATE

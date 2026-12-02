@@ -1134,6 +1134,11 @@ class Painter:
 		if _warmed or parent == null:
 			return null
 		_warmed = true
+		return warm_env(parent)
+
+	static func warm_env(parent: Node) -> Node3D:
+		if parent == null or not parent.is_inside_tree():
+			return null
 		var holder := Node3D.new()
 		parent.add_child(holder)
 		var formats := [true, false] if soft_on() else [true]

@@ -2,6 +2,7 @@ extends RefCounted
 
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const ProjectileScript := preload("res://src/combat/projectile.gd")
 
 
 const CONFIG_FILE := "scripts/challenge/fairness.json"
@@ -91,6 +92,7 @@ static func config() -> Dictionary:
 func setup(game_ref, boss_hazards_call: Callable) -> void:
 	game = game_ref
 	boss_hazards = boss_hazards_call
+	config()
 
 
 func tick(delta: float) -> void:
@@ -151,7 +153,7 @@ func _scan(mark: bool) -> Array:
 			continue
 		if child.get_script() == TelegraphScript:
 			_add(out, ids, child, "", ball, mark)
-		elif child.get_script() != null and String(child.get_script().resource_path).ends_with("projectile.gd"):
+		elif child.get_script() == ProjectileScript:
 			var ring = child.get("ring")
 			if ring != null and is_instance_valid(ring):
 				_add(out, ids, ring, "lobber", ball, mark)

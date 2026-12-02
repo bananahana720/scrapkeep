@@ -23,6 +23,7 @@ const RewardGates := preload("res://src/build/reward_gates.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 enum { IDLE, FIGHT, EJECT, DEFEATED }
 const STATE_NAMES := ["idle", "fight", "eject", "defeated"]
@@ -756,6 +757,7 @@ func _warm_pickup_views() -> void:
 	arena.add_child(holder)
 	for geo in holder.find_children("*", "GeometryInstance3D", true, false):
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
+	Threat.Painter.warm_env(arena)
 	_drop_warm_pickup_later(holder)
 
 

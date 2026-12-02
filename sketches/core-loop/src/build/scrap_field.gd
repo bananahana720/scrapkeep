@@ -175,6 +175,10 @@ static func _cog_glow() -> ShaderMaterial:
 	return material
 
 
+static func beacon_material() -> ShaderMaterial:
+	return _beacon_material()
+
+
 static func _beacon_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/pickup_beacon.gdshader")

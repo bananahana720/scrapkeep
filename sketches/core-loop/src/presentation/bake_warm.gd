@@ -19,6 +19,15 @@ const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.g
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
+const Panels := preload("res://src/build/panels.gd")
+const PanelShell := preload("res://src/build/panel_shell.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Palette := preload("res://src/core/palette.gd")
+const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
+const TierMark := preload("res://src/build/tier_mark.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const WORLD_KITS := {
 	1: [
@@ -105,7 +114,75 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 				warm_mind_shaders()
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
+			if not AppShell.headless() and not SimClock.ticks:
+				_warm_stage_extras()
 			return
+
+
+func _warm_stage_extras() -> void:
+	if not is_inside_tree():
+		return
+	if not _warm.has("build_cpu"):
+		_warm["build_cpu"] = true
+		for pid in Panels.ids():
+			ScrapField.ground_plate(String(pid))
+		for kind in ["cross_split", "spiral_wave", "chain_arc", "weapon", "mobility", "class", "milestone", "stat"]:
+			CraftedGear.part_mesh(kind, kind)
+		for id in Parts.ids():
+			Accretion.warm_part_mesh(String(id))
+	Threat.Painter.warm_env(self)
+	var holder := Node3D.new()
+	holder.name = "StageExtraWarm"
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.position = OUT_OF_SIGHT
+	add_child(holder)
+	var beacon := MeshInstance3D.new()
+	beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
+	beacon.material_override = ScrapField.beacon_material()
+	holder.add_child(beacon)
+	var plate_mesh := PanelShell.plate_mesh("tile")
+	if plate_mesh != null:
+		var plate_mi := MeshInstance3D.new()
+		plate_mi.mesh = ScrapField.ground_plate(String(Panels.ids()[0])) if not Panels.ids().is_empty() else plate_mesh
+		holder.add_child(plate_mi)
+		var mmi := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = plate_mesh
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		mm.set_instance_color(0, Color.WHITE)
+		mmi.multimesh = mm
+		holder.add_child(mmi)
+	var piece_mat := Palette.solid(Palette.COBALT, 1.4)
+	piece_mat.metallic = 0.36
+	piece_mat.roughness = 0.60
+	piece_mat.albedo_texture = Palette.painted_texture(128)
+	piece_mat.uv1_triplanar = true
+	piece_mat.uv1_scale = Vector3.ONE * 3.0
+	piece_mat.vertex_color_use_as_albedo = true
+	var crafted := MeshInstance3D.new()
+	crafted.mesh = CraftedGear.part_mesh("stat", "stat")
+	crafted.material_override = piece_mat
+	holder.add_child(crafted)
+	InkOutline.apply(crafted, "pilot")
+	for rarity in ["rare", "relic"]:
+		var foot := TierMark.foot(rarity, piece_mat)
+		if foot != null:
+			holder.add_child(foot)
+	_uncull(holder)
+	_drop_stage_extra_later(holder)
+
+
+func _drop_stage_extra_later(holder: Node3D) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for _i in 3:
+		await tree.process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
 
 
 static func warm_mind_shaders() -> void:
@@ -287,6 +364,7 @@ static func death_warm(holder: Node3D) -> int:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter(body, body.kind, Vector3.FORWARD)
+	_uncull(holder)
 	return twins.size()
 
 

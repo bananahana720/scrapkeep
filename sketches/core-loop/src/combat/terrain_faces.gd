@@ -310,8 +310,17 @@ func cached(shape: Shape3D, transform: Transform3D) -> Dictionary:
 func faces_near(entry: Dictionary, box: AABB) -> Array:
 	_wait(entry)
 	var result: Dictionary = entry["result"]
+	return _near_from(result["faces"], result["boxes"], result["grid"], box)
+
+
+func merged_faces_near(entry: Dictionary, box: AABB) -> Array:
+	_wait(entry)
+	var result: Dictionary = entry["result"]
+	return _near_from(result["merged"], result["merged_boxes"], result["merged_grid"], box)
+
+
+static func _near_from(faces: Array, boxes: Array, grid: Dictionary, box: AABB) -> Array:
 	var picks := {}
-	var grid: Dictionary = result["grid"]
 	var low := _bucket(box.position)
 	var high := _bucket(box.end)
 	for x in range(low.x, high.x + 1):
@@ -320,8 +329,6 @@ func faces_near(entry: Dictionary, box: AABB) -> Array:
 				picks[index] = true
 	var order: Array = picks.keys()
 	order.sort()
-	var faces: Array = result["faces"]
-	var boxes: Array = result["boxes"]
 	var near: Array = []
 	for index in order:
 		if box.intersects(boxes[index]):
@@ -384,14 +391,7 @@ static func _world(local_faces, transform: Transform3D):
 	return (local_faces as Array).map(func(face): return (face as Array).map(func(v): return transform * v))
 
 
-static func _build(world, result: Dictionary) -> void:
-	var faces: Array = []
-	if world is PackedVector3Array:
-		var points: PackedVector3Array = world
-		for i in range(0, points.size(), 3):
-			faces.append([points[i], points[i + 1], points[i + 2]])
-	else:
-		faces = world
+static func _index_faces(faces: Array) -> Array:
 	var boxes: Array = []
 	var grid := {}
 	for index in faces.size():
@@ -408,9 +408,26 @@ static func _build(world, result: Dictionary) -> void:
 				if not grid.has(key):
 					grid[key] = []
 				(grid[key] as Array).append(index)
+	return [boxes, grid]
+
+
+static func _build(world, result: Dictionary) -> void:
+	var faces: Array = []
+	if world is PackedVector3Array:
+		var points: PackedVector3Array = world
+		for i in range(0, points.size(), 3):
+			faces.append([points[i], points[i + 1], points[i + 2]])
+	else:
+		faces = world
+	var raw_idx := _index_faces(faces)
+	var mfaces := merge(faces)
+	var merged_idx := _index_faces(mfaces)
 	result["faces"] = faces
-	result["boxes"] = boxes
-	result["grid"] = grid
+	result["boxes"] = raw_idx[0]
+	result["grid"] = raw_idx[1]
+	result["merged"] = mfaces
+	result["merged_boxes"] = merged_idx[0]
+	result["merged_grid"] = merged_idx[1]
 
 
 static func _bucket(at: Vector3) -> Vector2i:

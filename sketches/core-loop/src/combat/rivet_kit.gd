@@ -65,7 +65,9 @@ class VolumeIndicator extends Indicator:
 		_built = built
 		for layer in _collapsing:
 			var entry: Dictionary = _collapsing[layer]
-			var drawn := _build(entry["shape"], now)
+			if not entry.has("drawn"):
+				entry["drawn"] = _build(entry["shape"], now)
+			var drawn: Dictionary = entry["drawn"]
 			vertices.append_array(_placed(drawn, 1.0 - clampf(entry["t"] / COLLAPSE, 0.0, 1.0)))
 			colors.append_array(drawn["colors"])
 		var arrays: Array = []
@@ -617,12 +619,14 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 		margin = maxf(margin, combat.enemy_hull(enemy))
 	bounds = bounds.grow(margin)
 	var faces: Array = []
+	var merged: Array = []
 	var query := bounds.grow(0.0001)
 	for item in _world_shapes_in(bounds, false):
 		var shape := item[0] as Shape3D
 		var xf := item[1] as Transform3D
 		var moving: bool = (item as Array).size() > 2 and bool((item as Array)[2])
 		if moving and (shape is BoxShape3D or shape is CylinderShape3D or (shape is ConvexPolygonShape3D and SectorCarver.convex_kept(shape.points))):
+			var mlocal: Array = []
 			for lf in SectorCarver.collider_faces(shape):
 				var wf: Array = []
 				var fb := AABB()
@@ -634,12 +638,16 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 					first = false
 				if not first and query.intersects(fb):
 					faces.append(wf)
+					mlocal.append(wf)
+			if not mlocal.is_empty():
+				merged.append_array(TerrainFaces.merge(mlocal))
 			continue
 		var entry := _terrain_entry(shape, xf)
 		if entry.is_empty() or not terrain.readable(entry):
-			return {"faces": faces, "unreadable": true}
+			return {"faces": faces, "merged": merged, "unreadable": true}
 		faces.append_array(terrain.faces_near(entry, query))
-	return {"faces": faces}
+		merged.append_array(terrain.merged_faces_near(entry, query))
+	return {"faces": faces, "merged": merged}
 
 
 func _terrain_entry(shape: Shape3D, transform: Transform3D) -> Dictionary:
@@ -928,7 +936,8 @@ func _carve_late(id: String, at: Vector3, heading: Vector3, reach: float, pins: 
 	var found := _terrain_near(at, cells)
 	var shadows: Array = []
 	var level := level_ground(found["faces"], at)
-	var merged: Array = TerrainFaces.merge_level(found["faces"], LEVEL_GROUND_DEG, LEVEL_TOLERANCE_DEG, LEVEL_DEVIATION) if level else TerrainFaces.merge(found["faces"])
+	var src: Array = found.get("merged", found["faces"])
+	var merged: Array = TerrainFaces.merge_level(src, LEVEL_GROUND_DEG, LEVEL_TOLERANCE_DEG, LEVEL_DEVIATION) if level else TerrainFaces.merge(src)
 	var cut_list := SectorCarver.cuts(at, merged, cells, shadows, sector["hull"])
 	var start := Engine.get_physics_frames()
 	var late := {"centre": _commit_beam(at, heading, reach, 0.0), "start": start, "due": start + LATE_TICKS, "sector": sector,

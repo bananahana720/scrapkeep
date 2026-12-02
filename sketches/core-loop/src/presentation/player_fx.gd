@@ -1,6 +1,7 @@
 extends Node
 
 const Palette := preload("res://src/core/palette.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -1175,6 +1176,7 @@ void fragment() {
 	var _strength := 0.0
 	var _heat := 0.0
 	var _left := 0
+	var _warm_left := 0
 	var _seed := 0
 	var rect_source := Callable()
 	var _rects: Array[Rect2] = []
@@ -1196,6 +1198,12 @@ void fragment() {
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		visible = false
 		_ensure_material()
+		if not AppShell.headless():
+			_warm_left = 2
+			modulate.a = 0.0
+			size = Vector2(4.0, 4.0)
+			visible = true
+			queue_redraw()
 
 	func _ensure_material() -> void:
 		if _material != null:
@@ -1230,6 +1238,12 @@ void fragment() {
 		return _left > 0
 
 	func _process(_delta: float) -> void:
+		if _warm_left > 0:
+			_warm_left -= 1
+			if _warm_left == 0:
+				modulate.a = 1.0
+				if _left <= 0:
+					visible = false
 		if _left <= 0:
 			return
 		_left -= 1

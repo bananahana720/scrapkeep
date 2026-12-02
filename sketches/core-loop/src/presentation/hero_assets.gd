@@ -1414,6 +1414,8 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
+	_connect_optional(bus, "stage_entered", _warm_rig_for_env)
+	_connect_optional(bus, "boss_arena_entered", _warm_rig_for_env)
 
 
 func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3D:
@@ -2768,21 +2770,27 @@ func _prewarm_strokes_in_time() -> void:
 	_prewarm_wait = 1
 
 
+func _warm_rig_for_env() -> void:
+	if AppShell.headless() or not is_inside_tree():
+		return
+	_rig_warmed = true
+	WeaponRigFx.warm_all(self, func(rig: Node3D) -> void:
+		var ring_mount := rig.get_node_or_null("RingMount")
+		if ring_mount != null and BallLooks.PLATED.has(ball_look()):
+			var bare_core := Node.new()
+			BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
+			bare_core.free()
+			InkOutline.apply(ring_mount, "pilot"))
+
+
 func _step_prewarm() -> void:
 	if get_tree().root.get_node_or_null("Boot") != null:
 		return
 	_prewarm_wait -= 1
 	if _prewarm_wait < 0:
 		_prewarm_warden_strokes()
-		if not _rig_warmed and not AppShell.headless() and is_inside_tree():
-			_rig_warmed = true
-			WeaponRigFx.warm_all(self, func(rig: Node3D) -> void:
-				var ring_mount := rig.get_node_or_null("RingMount")
-				if ring_mount != null and BallLooks.PLATED.has(ball_look()):
-					var bare_core := Node.new()
-					BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
-					bare_core.free()
-					InkOutline.apply(ring_mount, "pilot"))
+		if not _rig_warmed:
+			_warm_rig_for_env()
 
 
 func _prewarm_warden_strokes() -> void:

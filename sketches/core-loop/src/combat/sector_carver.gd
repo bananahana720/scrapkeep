@@ -495,10 +495,11 @@ static func collider_faces(shape: Shape3D) -> Array:
 
 
 func carve(origin: Vector3, cells: Array, shadows: Array, hull: Array, found: Dictionary) -> Array:
+	var src: Array = found.get("merged", found["faces"])
 	if found.has("unreadable"):
-		shade(origin, TerrainFaces.merge(found["faces"]), cells, shadows, hull)
+		shade(origin, TerrainFaces.merge(src), cells, shadows, hull)
 		return []
-	return shade(origin, TerrainFaces.merge(found["faces"]), cells, shadows, hull)
+	return shade(origin, TerrainFaces.merge(src), cells, shadows, hull)
 
 
 func shade(origin: Vector3, faces: Array, cells: Array, shadows: Array, hull: Array) -> Array:

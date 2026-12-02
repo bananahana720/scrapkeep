@@ -4084,13 +4084,30 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 	if away != null and is_instance_valid(away) and _flat(ball, away.global_position) <= CAMP_RANGE:
 		goal = Vector3(ball.x - away.global_position.x, 0.0, ball.z - away.global_position.z).normalized()
 		line = Vector3.ZERO
-	for reach in ESCAPE_REACH:
+	var boss = _boss() if game.flow.state_name() == "boss" else null
+	var use_boss_arena: bool = boss != null and is_instance_valid(boss.get("arena")) and boss.arena.has_method("ground")
+	var batch_heights := PackedFloat64Array()
+	if not use_boss_arena:
+		var pts := PackedVector2Array()
+		pts.resize(ESCAPE_REACH.size() * ESCAPE_DIRECTIONS)
+		var idx := 0
+		for reach in ESCAPE_REACH:
+			for i in ESCAPE_DIRECTIONS:
+				var angle := TAU * i / ESCAPE_DIRECTIONS
+				pts[idx] = Vector2(ball.x + sin(angle) * reach, ball.z + cos(angle) * reach)
+				idx += 1
+		batch_heights = game.ctx.terrain.heights(pts)
+	for r_idx in ESCAPE_REACH.size():
+		var reach: float = ESCAPE_REACH[r_idx]
 		var best := Vector3.INF
 		var best_score := -INF
 		for i in ESCAPE_DIRECTIONS:
 			var angle := TAU * i / ESCAPE_DIRECTIONS
 			var dir := Vector3(sin(angle), 0.0, cos(angle))
-			var at := _ground_point(ball.x + dir.x * reach, ball.z + dir.z * reach)
+			var px := ball.x + dir.x * reach
+			var pz := ball.z + dir.z * reach
+			var at := Vector3(px, boss.arena.ground(Vector3(px, 0.0, pz)) + 1.0, pz) if use_boss_arena \
+				else Vector3(px, batch_heights[r_idx * ESCAPE_DIRECTIONS + i] + 1.0, pz)
 			var safe := true
 			for h in threats:
 				if h.contains(at):

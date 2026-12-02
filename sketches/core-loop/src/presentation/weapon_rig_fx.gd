@@ -66,6 +66,7 @@ static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
 	holder.name = "WeaponRigWarm"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	holder.position = Vector3(0.0, -10000.0, 0.0)
+	parent.add_child(holder)
 	var rig: Node3D = new()
 	holder.add_child(rig)
 	rig.set_build_mods(0, ["kinetic", "arc", "frost", "split", "spiral"])
@@ -73,7 +74,6 @@ static func warm_all(parent: Node, dress_cb := Callable()) -> Node3D:
 		dress_cb.call(rig)
 	for geo in holder.find_children("*", "GeometryInstance3D", true, false):
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
-	parent.add_child(holder)
 	_drop_warm_later(holder)
 	return holder
 
@@ -364,7 +364,7 @@ func _ring_outer_radius_at(dir_xz: Vector2, half_cone_cos := 0.94, y_limit := 0.
 		if rel.begins_with("Weapon/"):
 			continue
 		meshes.append(mi)
-	var ring_inv := ring.global_transform.affine_inverse()
+	var ring_inv := ring.global_transform.affine_inverse() if ring.is_inside_tree() else Transform3D.IDENTITY
 	for mi in meshes:
 		var xf := ring_inv * mi.global_transform if ring.is_inside_tree() and mi.is_inside_tree() else mi.transform
 		for s in mi.mesh.get_surface_count():
