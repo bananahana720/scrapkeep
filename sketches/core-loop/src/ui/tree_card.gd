@@ -50,6 +50,13 @@ func focus_lift() -> float:
 	return _lift
 
 
+func focus_pop_scale() -> float:
+	if UiTokens.reduced_motion:
+		return 1.0
+	var pop := snap_curve(_lift, false) if _was_focused else _lift
+	return 1.0 + 0.05 * pop
+
+
 func stamp_progress() -> float:
 	return _stamp_t
 
@@ -101,6 +108,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 func mark_taken() -> void:
 	_taken = true
 	_stamp_t = 1.0 if UiTokens.reduced_motion else 0.001
+	scale = Vector2.ONE
 	add_theme_stylebox_override("disabled", ClassCard.keeper_plate(Palette.AMBER, _serial, 4))
 	queue_redraw()
 
@@ -177,7 +185,6 @@ func _process(delta: float) -> void:
 	if UiTokens.reduced_motion:
 		_lift = 1.0 if focused else 0.0
 		_focus_t = 1.0 if focused else 0.0
-		scale = Vector2.ONE
 		if _taken:
 			_stamp_t = 1.0
 	else:
@@ -186,8 +193,6 @@ func _process(delta: float) -> void:
 		if focused and not _was_focused:
 			_focus_t = 0.0
 		_focus_t = minf(_focus_t + delta / FOCUS_SNAP_S, 1.0) if focused else 0.0
-		var pop := snap_curve(_lift, false) if focused else _lift
-		scale = Vector2.ONE * (1.0 + 0.024 * pop)
 		if _taken and _stamp_t < 1.0:
 			_stamp_t = minf(_stamp_t + delta / STAMP_SNAP_S, 1.0)
 	_was_focused = focused
@@ -204,8 +209,9 @@ func _draw() -> void:
 	var bright := UiTokens.TEXT if focused else Palette.SAND
 	Keycap.draw(self, Vector2(20.0 + Keycap.size_of(key, KEY_H).x * 0.5, 18.0 + KEY_H * 0.5), key, bright, KEY_H)
 	var lift_px := 0.0 if rm else 6.0 * snap_curve(_lift, false)
+	var slot_side := SLOT * focus_pop_scale()
 	var centre := Vector2(size.x * 0.5, 24.0 + SLOT * 0.5 - lift_px)
-	var rect := Rect2(centre - Vector2(SLOT, SLOT) * 0.5, Vector2(SLOT, SLOT))
+	var rect := Rect2(centre - Vector2(slot_side, slot_side) * 0.5, Vector2(slot_side, slot_side))
 	if focused:
 		draw_rect(rect.grow(3.0), Color(accent, 0.65), false, 2.5)
 	_slot.border_color = accent if _lift > 0.35 or _taken else Palette.SAND
