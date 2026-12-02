@@ -18,7 +18,8 @@ const LIVE_PRIORITY := PRIORITY + 1
 const LINE_UNDER_PRIORITY := PRIORITY - 1
 const LINE_PRIORITY := PRIORITY + 2
 const SEGMENTS := 72
-const AREA_ALPHA := 0.22
+const AREA_ALPHA := 0.1
+const HOSTILE_AREA_ALPHA := 0.22
 const EDGE_ALPHA := 0.95
 const OUTLINE_ALPHA := 0.5
 const FILL_ALPHA := 0.35
@@ -57,7 +58,8 @@ const CAP := RAIL * 2.0
 const DASH_HALF := RAIL * 1.4
 const SHELL_EDGE := 0.6
 const LIVE_LANE := 0.9
-const UNDERLAY := 0.55
+const UNDERLAY := 0.35
+const HOSTILE_UNDERLAY := 0.55
 const UNDERLAY_ALPHA := 1.0
 const TOOTH_STEP := 2.6
 const TOOTH_MIN := 8
@@ -147,19 +149,19 @@ static func reset_for_tests() -> void:
 static func underlay_width() -> float:
 	match visual_proto:
 		"before":
-			return 0.35
+			return UNDERLAY
 		"washed_control":
 			return 0.0
 		"B", "C":
 			return 0.50
 		_:
-			return UNDERLAY
+			return HOSTILE_UNDERLAY
 
 
 static func hostile_area_alpha() -> float:
 	match visual_proto:
 		"before":
-			return 0.10
+			return AREA_ALPHA
 		"washed_control":
 			return 0.06
 		"B":
@@ -167,7 +169,7 @@ static func hostile_area_alpha() -> float:
 		"C":
 			return 0.20
 		_:
-			return AREA_ALPHA
+			return HOSTILE_AREA_ALPHA
 
 
 static func hostile_edge_alpha() -> float:
@@ -873,7 +875,7 @@ static func _mark(role: String, layer: String, tone: Color, tris: PackedVector3A
 
 
 static func _lined(out: Array, role: String, motion: bool, tone: Color, draw: Callable, extra: Dictionary) -> void:
-	var u := underlay_width()
+	var u := underlay_width() if role == "edge" and stance(tone) == "hostile" else UNDERLAY
 	if u > 0.001:
 		out.append(_mark(role + "_under", "motion_under" if motion else "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), draw.call(u), extra))
 	out.append(_mark(role, "motion" if motion else "base", tone, draw.call(0.0), extra))
@@ -911,9 +913,10 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		var back: float = d["back"]
 		var length: float = d["length"]
 		var half: float = d["half_width"]
+		var end_grow := minf(grow, UNDERLAY)
 		for side in [-1.0, 1.0]:
-			tris.append_array(_lane_strip(d, -back - grow, length + grow, side * half - RAIL - grow, side * half + RAIL + grow))
-		tris.append_array(_lane_strip(d, length - CAP - grow, length + grow, -half, half))
+			tris.append_array(_lane_strip(d, -back - end_grow, length + end_grow, side * half - RAIL - grow, side * half + RAIL + grow))
+		tris.append_array(_lane_strip(d, length - CAP - end_grow, length + end_grow, -half, half))
 		return tris
 	var w := edge_width(d)
 	var r_in: float = d["r_in"]
