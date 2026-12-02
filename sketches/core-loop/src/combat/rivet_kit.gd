@@ -1,6 +1,7 @@
 extends Node
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -164,7 +165,11 @@ var last_punch := {}
 var beam_shapes: Array = []
 var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
-var _world_statics: Array[StaticBody3D] = []
+const STATIC_CELL := 64.0
+var _pending_colliders: Array = []
+var _moving_colliders: Array = []
+var _static_grid := {}
+var _compiled_by_id := {}
 var _statics_seeded := false
 var _statics_tree: SceneTree = null
 var _shape_aabbs := {}
@@ -223,7 +228,8 @@ func setup(owner) -> void:
 		_entry_shrugs = _shrugs
 		_punches = 0
 		_cards.clear()
-		_clear())
+		_clear()
+		call_deferred("_warm_static_index"))
 	ctx.events.stage_content_cleared.connect(func(_reason: String): _clear())
 	ctx.events.player_died.connect(_clear)
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
@@ -606,34 +612,12 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 	for enemy in _enemies():
 		margin = maxf(margin, combat.enemy_hull(enemy))
 	bounds = bounds.grow(margin)
-	var box := BoxShape3D.new()
-	box.size = bounds.size
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = box
-	query.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
-	query.collision_mask = Hitscan.WORLD
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var excluded: Array[RID] = []
 	var faces: Array = []
-	while true:
-		query.exclude = excluded
-		var hits := space.intersect_shape(query)
-		if hits.is_empty():
-			break
-		for hit in hits:
-			var collider: CollisionObject3D = hit["collider"]
-			if excluded.has(collider.get_rid()):
-				continue
-			excluded.append(collider.get_rid())
-			for owner in collider.get_shape_owners():
-				if collider.is_shape_owner_disabled(owner):
-					continue
-				var transform := collider.global_transform * collider.shape_owner_get_transform(owner)
-				for i in collider.shape_owner_get_shape_count(owner):
-					var entry := _terrain_entry(collider.shape_owner_get_shape(owner, i), transform)
-					if entry.is_empty() or not terrain.readable(entry):
-						return {"faces": faces, "unreadable": true}
-					faces.append_array(terrain.faces_near(entry, bounds.grow(0.0001)))
+	for item in _world_shapes_in(bounds, false):
+		var entry := _terrain_entry(item[0] as Shape3D, item[1] as Transform3D)
+		if entry.is_empty() or not terrain.readable(entry):
+			return {"faces": faces, "unreadable": true}
+		faces.append_array(terrain.faces_near(entry, bounds.grow(0.0001)))
 	return {"faces": faces}
 
 
@@ -1112,21 +1096,66 @@ func _disconnect_statics() -> void:
 		_statics_tree.node_added.disconnect(_on_tree_node_added)
 	_statics_tree = null
 	_statics_seeded = false
-	_world_statics.clear()
+	_pending_colliders.clear()
+	_moving_colliders.clear()
+	_static_grid.clear()
+	_compiled_by_id.clear()
 	_shape_aabbs.clear()
 	_shape_watched.clear()
+
+
+func _warm_static_index() -> void:
+	_seed_statics()
+	_drain_pending_colliders()
+	_warm_volume_materials()
+
+
+func _warm_volume_materials() -> void:
+	if AppShell.headless() or ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
+		return
+	var holder := Node3D.new()
+	holder.name = "RivetVolumeWarm"
+	holder.scale = Vector3.ONE * 0.001
+	var tri := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.05, 0.0, 0.0), Vector3(0.0, 0.0, 0.05)])
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	tri.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	for aim in [false, true]:
+		var iv := MeshInstance3D.new()
+		iv.mesh = tri
+		iv.material_override = Indicator.material(aim)
+		holder.add_child(iv)
+	ctx.root.add_child(holder)
+	if ctx.player != null:
+		holder.global_position = ctx.player.ball_position() + Vector3.UP * 2.0
+	_drop_warm_volume_later(holder)
+
+
+func _drop_warm_volume_later(holder: Node3D) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	await tree.process_frame
+	await tree.process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
 
 
 func _seed_statics() -> void:
 	if _statics_seeded or ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
 		return
 	_statics_seeded = true
-	_world_statics.clear()
+	_pending_colliders.clear()
+	_moving_colliders.clear()
+	_static_grid.clear()
+	_compiled_by_id.clear()
 	var stack: Array[Node] = [ctx.root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur.get_class() == "StaticBody3D":
-			_world_statics.append(cur as StaticBody3D)
+		if cur is CollisionObject3D:
+			_pending_colliders.append(cur as CollisionObject3D)
 		for child in cur.get_children():
 			stack.append(child)
 	_statics_tree = ctx.root.get_tree()
@@ -1135,8 +1164,10 @@ func _seed_statics() -> void:
 
 
 func _on_tree_node_added(node: Node) -> void:
-	if node.get_class() == "StaticBody3D":
-		_world_statics.append(node as StaticBody3D)
+	if node is CollisionObject3D:
+		_pending_colliders.append(node)
+	elif node is CollisionShape3D and node.get_parent() is CollisionObject3D:
+		_pending_colliders.append(node.get_parent())
 
 
 func _shape_local_aabb(shape: Shape3D) -> AABB:
@@ -1162,16 +1193,177 @@ func _shape_local_aabb(shape: Shape3D) -> AABB:
 			box = AABB(pts[0], Vector3.ZERO)
 			for p in pts:
 				box = box.expand(p)
-	else:
-		var mesh := shape.get_debug_mesh()
-		if mesh != null:
-			box = mesh.get_aabb()
+	elif shape is ConcavePolygonShape3D:
+		var faces: PackedVector3Array = (shape as ConcavePolygonShape3D).get_faces()
+		if not faces.is_empty():
+			box = AABB(faces[0], Vector3.ZERO)
+			for p in faces:
+				box = box.expand(p)
 	_shape_aabbs[id] = box
 	return box
 
 
+func _collider_shape_world_aabb(collider: CollisionObject3D, shape: Shape3D, world_xf: Transform3D) -> AABB:
+	if shape is ConcavePolygonShape3D:
+		var parent := collider.get_parent()
+		if parent is VisualInstance3D:
+			var vb := (parent as VisualInstance3D).get_aabb()
+			if vb.size != Vector3.ZERO:
+				return (parent as VisualInstance3D).global_transform * vb
+		elif parent != null:
+			for sib in parent.get_children():
+				if sib is MeshInstance3D:
+					var sb := (sib as MeshInstance3D).get_aabb()
+					if sb.size != Vector3.ZERO:
+						return (sib as MeshInstance3D).global_transform * sb
+	return world_xf * _shape_local_aabb(shape)
+
+
 func _forget_shape_aabb(id: int) -> void:
 	_shape_aabbs.erase(id)
+	if not _compiled_by_id.is_empty():
+		for rec in _compiled_by_id.values():
+			var body = rec["body"]
+			if is_instance_valid(body):
+				_pending_colliders.append(body)
+		_compiled_by_id.clear()
+		_static_grid.clear()
+
+
+func _remove_static_rec(rec: Dictionary) -> void:
+	var id: int = rec["id"]
+	for cell in rec["cells"]:
+		var bucket: Array = _static_grid.get(cell, [])
+		bucket.erase(rec)
+		if bucket.is_empty():
+			_static_grid.erase(cell)
+	_compiled_by_id.erase(id)
+
+
+func _compile_static_body(body: StaticBody3D) -> Dictionary:
+	var id := body.get_instance_id()
+	if _compiled_by_id.has(id):
+		_remove_static_rec(_compiled_by_id[id] as Dictionary)
+	var body_xf := body.global_transform
+	var owners: Array = []
+	var merged := AABB()
+	var has_box := false
+	for owner in body.get_shape_owners():
+		var owner_xf := body_xf * body.shape_owner_get_transform(owner)
+		var shapes: Array = []
+		for i in body.shape_owner_get_shape_count(owner):
+			var shape := body.shape_owner_get_shape(owner, i)
+			if shape == null:
+				continue
+			var wa := _collider_shape_world_aabb(body, shape, owner_xf)
+			shapes.append([shape, owner_xf, wa])
+			merged = merged.merge(wa) if has_box else wa
+			has_box = true
+		if not shapes.is_empty():
+			owners.append({"owner": owner, "shapes": shapes})
+	var cells: Array[Vector2i] = []
+	if has_box:
+		var x0 := floori(merged.position.x / STATIC_CELL)
+		var x1 := floori(merged.end.x / STATIC_CELL)
+		var z0 := floori(merged.position.z / STATIC_CELL)
+		var z1 := floori(merged.end.z / STATIC_CELL)
+		for cx in range(x0, x1 + 1):
+			for cz in range(z0, z1 + 1):
+				cells.append(Vector2i(cx, cz))
+	var rec := {"id": id, "body": body, "body_xf": body_xf, "owners": owners, "cells": cells}
+	_compiled_by_id[id] = rec
+	for cell in cells:
+		if not _static_grid.has(cell):
+			_static_grid[cell] = []
+		(_static_grid[cell] as Array).append(rec)
+	return rec
+
+
+func _drain_pending_colliders() -> void:
+	if _pending_colliders.is_empty():
+		return
+	var deferred: Array = []
+	for col in _pending_colliders:
+		if not is_instance_valid(col):
+			continue
+		if not col.is_inside_tree():
+			deferred.append(col)
+			continue
+		if col.get_class() == "StaticBody3D" and not _moves(col):
+			_compile_static_body(col as StaticBody3D)
+		elif not _moving_colliders.has(col):
+			_moving_colliders.append(col)
+	_pending_colliders = deferred
+
+
+func _world_shapes_in(box: AABB, static_only: bool) -> Array:
+	_seed_statics()
+	_drain_pending_colliders()
+	var out: Array = []
+	var seen := {}
+	var x0 := floori(box.position.x / STATIC_CELL)
+	var x1 := floori(box.end.x / STATIC_CELL)
+	var z0 := floori(box.position.z / STATIC_CELL)
+	var z1 := floori(box.end.z / STATIC_CELL)
+	var stale: Array = []
+	var recompile: Array = []
+	for cx in range(x0, x1 + 1):
+		for cz in range(z0, z1 + 1):
+			var bucket: Array = _static_grid.get(Vector2i(cx, cz), [])
+			for rec in bucket:
+				var id: int = rec["id"]
+				if seen.has(id):
+					continue
+				seen[id] = true
+				var body = rec["body"]
+				if not is_instance_valid(body):
+					stale.append(rec)
+					continue
+				if not body.is_inside_tree() or (body.collision_layer & Hitscan.WORLD) == 0:
+					continue
+				if not body.global_transform.is_equal_approx(rec["body_xf"]):
+					recompile.append(body)
+					continue
+				for o in rec["owners"]:
+					if body.is_shape_owner_disabled(int(o["owner"])):
+						continue
+					for s in o["shapes"]:
+						if box.intersects(s[2] as AABB):
+							out.append([s[0], s[1]])
+	for rec in stale:
+		_remove_static_rec(rec as Dictionary)
+	for body in recompile:
+		var fresh := _compile_static_body(body as StaticBody3D)
+		if (body.collision_layer & Hitscan.WORLD) == 0:
+			continue
+		for o in fresh["owners"]:
+			if body.is_shape_owner_disabled(int(o["owner"])):
+				continue
+			for s in o["shapes"]:
+				if box.intersects(s[2] as AABB):
+					out.append([s[0], s[1]])
+	if not static_only:
+		var keep := 0
+		for idx in _moving_colliders.size():
+			var col = _moving_colliders[idx]
+			if not is_instance_valid(col):
+				continue
+			_moving_colliders[keep] = col
+			keep += 1
+			if not col.is_inside_tree() or (col.collision_layer & Hitscan.WORLD) == 0:
+				continue
+			var col_obj := col as CollisionObject3D
+			for owner in col_obj.get_shape_owners():
+				if col_obj.is_shape_owner_disabled(owner):
+					continue
+				var xf := col_obj.global_transform * col_obj.shape_owner_get_transform(owner)
+				for i in col_obj.shape_owner_get_shape_count(owner):
+					var shape := col_obj.shape_owner_get_shape(owner, i)
+					if shape != null and box.intersects(_collider_shape_world_aabb(col_obj, shape, xf)):
+						out.append([shape, xf])
+		if keep < _moving_colliders.size():
+			_moving_colliders.resize(keep)
+	return out
 
 
 var warm_cycles := 0
@@ -1194,33 +1386,10 @@ static func _moves(node: Node) -> bool:
 func warm_cycle() -> void:
 	warm_cycles += 1
 	terrain.prune()
-	_seed_statics()
 	var center: Vector3 = ctx.player.ball_position()
 	var warm_box := AABB(center - Vector3.ONE * WARM_REACH, Vector3.ONE * (WARM_REACH * 2.0))
-	var keep := 0
-	for idx in _world_statics.size():
-		var collider: StaticBody3D = _world_statics[idx]
-		if not is_instance_valid(collider):
-			continue
-		_world_statics[keep] = collider
-		keep += 1
-		if not collider.is_inside_tree() or (collider.collision_layer & Hitscan.WORLD) == 0:
-			continue
-		if _moves(collider):
-			continue
-		for owner in collider.get_shape_owners():
-			if collider.is_shape_owner_disabled(owner):
-				continue
-			var transform := collider.global_transform * collider.shape_owner_get_transform(owner)
-			for i in collider.shape_owner_get_shape_count(owner):
-				var shape := collider.shape_owner_get_shape(owner, i)
-				if shape == null:
-					continue
-				if not warm_box.intersects(transform * _shape_local_aabb(shape)):
-					continue
-				_terrain_entry(shape, transform)
-	if keep < _world_statics.size():
-		_world_statics.resize(keep)
+	for item in _world_shapes_in(warm_box, true):
+		_terrain_entry(item[0] as Shape3D, item[1] as Transform3D)
 
 
 func _clear_piece() -> void:

@@ -39,6 +39,7 @@ const WORLD_KITS := {
 		preload("res://src/combat/line_cutter.gd"), preload("res://src/combat/anchor_crew.gd"),
 		preload("res://src/combat/ballast_heavy.gd"), preload("res://src/combat/plated_brute.gd"),
 		preload("res://src/combat/mag_trapper.gd"), preload("res://src/combat/swatter.gd"),
+		preload("res://src/combat/mind_hand.gd"),
 	],
 }
 const WORLD_RIGS := {
@@ -49,6 +50,7 @@ const WORLD_RIGS := {
 	3: [
 		"res://assets/models/bosses/boss_mind_base.glb",
 		"res://assets/models/bosses/boss_mind_kit.glb",
+		"res://assets/models/bosses/mind_hand.glb",
 	],
 }
 const WORLD_FIRST_SHADERS := {
