@@ -347,16 +347,20 @@ func _draw_ceremony(screen: Vector2) -> void:
 
 
 func _draw_crate(centre: Vector2, t: float, p: float, landed: float, alpha: float) -> void:
-	var rm := is_reduced_motion()
 	var yours: Color = ceremony.get("class_color", Palette.SAND)
 	var tint: Color = ceremony.get("tint", Palette.AMBER)
-	var amp := (1.5 + 11.0 * p * p) * (0.0 if rm else 1.0)
+	var amp := (1.5 + 11.0 * p * p) * (0.0 if reduced_motion else 1.0)
+	if UiTokens.reduced_motion:
+		amp = 0.0
 	var w := 30.0 + 55.0 * p
 	var shake := Vector2(sin(t * w), cos(t * w * 1.37)) * amp
-	var origin := centre + shake + Vector2(0.0, 0.0 if rm else -_screen().y * 0.35 * (1.0 - _ease(landed)))
+	var origin := centre + shake + Vector2(0.0, 0.0 if is_reduced_motion() else -_screen().y * 0.35 * (1.0 - _ease(landed)))
 	for ring in 4:
 		draw_circle(centre, (150.0 + 70.0 * ring) * (0.6 + 0.6 * p), Color(yours, (0.16 - 0.035 * ring) * p * alpha))
-	draw_set_transform(origin, sin(t * w * 0.8) * 0.06 * p * (0.0 if rm else 1.0), Vector2.ONE * CRATE_SCALE)
+	var tilt := sin(t * w * 0.8) * 0.06 * p * (0.0 if reduced_motion else 1.0)
+	if UiTokens.reduced_motion:
+		tilt = 0.0
+	draw_set_transform(origin, tilt, Vector2.ONE * CRATE_SCALE)
 	var body := Rect2(-CRATE * 0.5, CRATE)
 	draw_rect(body.grow(4.0), _faded(Color(Palette.CHARCOAL, 0.8), alpha))
 	draw_rect(body, _faded(Palette.COPPER.darkened(0.4), alpha))
