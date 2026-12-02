@@ -680,7 +680,7 @@ func _flush_hits() -> Dictionary:
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
-			stop = _escalate_heavy_stop(stop)
+			stop = _escalate_heavy_stop(stop) if stop >= 32.0 else minf(stop * float(punch_preset()["heavy_stop_mult"]), HEAVY_STOP_CAP_MS)
 	if crit and audio != null:
 		audio.play("enemy_struck", 0.0, 1.0, "SFX", String(row["crit"]["sound"]))
 	if crit and not heavy and stop > 0.0:
