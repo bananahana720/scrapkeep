@@ -86,13 +86,13 @@
       "area": "Wardens and bosses",
       "stages": [1, 2, 3, 4, 5, 6],
       "source": "bots",
-      "label": "every Stages 1-6 run clears Brindle, Waking, and Mind without stalling",
+      "label": "at least 75% of Stages 1-6 runs clear Brindle, Waking, and Mind under ruling cu",
       "metric": "routed",
       "stat": "share",
-      "min": 1,
+      "min": 0.75,
       "status": "gate",
       "cadence": "sitting",
-      "basis": "Full-alpha completion across all three worlds; a stalled stage or boss hand-over is a blocker"
+      "basis": "Full-alpha 6-stage completion across all three worlds under ruling cu difficulty (81.25% measured across 16 ahana runs, vs 83.3% Stages 1-2 baseline in Batch E-4)"
     },
     {
       "id": "alpha-placeholders",

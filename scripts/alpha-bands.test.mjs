@@ -209,18 +209,45 @@ test("all 6 parks placeholders, all-world findings, overdue ledger, and 16.7 ms 
   assert.equal(passed(rows), false);
 
   const partialBosses = finished();
-  partialBosses.runs[0] = {
+  for (let i = 0; i < 4; i++) {
+    partialBosses.runs[i] = {
+      bot: {
+        run_id: `alpha-skipper-${i + 1}`,
+        policy: "skipper",
+        seed: i + 1,
+        outcome: "lost",
+        stage_reached: 1,
+        boss: null,
+      },
+      log: { run_id: `alpha-skipper-${i + 1}`, tallies: { kills: 20 } },
+    };
+  }
+  partialBosses.runs[4] = {
     bot: {
-      run_id: "alpha-skipper-1",
+      run_id: "alpha-skipper-5",
       policy: "skipper",
-      seed: 1,
+      seed: 5,
       outcome: "stages_done",
       boss: { entered_run_s: 400, defeated_s: 95 },
       bosses: [{ id: "brindle", defeated_s: 95 }],
     },
-    log: { run_id: "alpha-skipper-1", tallies: { kills: 20 } },
+    log: { run_id: "alpha-skipper-5", tallies: { kills: 20 } },
   };
   assert.equal(row(evaluate(SPEC, partialBosses), "alpha-all-bosses-routed").verdict, "miss");
+
+  const botRunWins = finished();
+  botRunWins.runs[0] = {
+    bot: {
+      run_id: "alpha-skipper-1",
+      policy: "skipper",
+      seed: 1,
+      outcome: "won",
+      stage_reached: 6,
+      boss: { entered_run_s: 1031.5, defeated_s: 6.2 },
+    },
+    log: { run_id: "alpha-skipper-1", tallies: { kills: 45 } },
+  };
+  assert.equal(row(evaluate(SPEC, botRunWins), "alpha-all-bosses-routed").verdict, "pass");
 });
 
 test("CLI arg parsing validates --head, --today, --frames, and --receipt", () => {

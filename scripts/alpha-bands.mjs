@@ -47,10 +47,10 @@ const within = (v, row) =>
 const fmt = (v) => (v === null ? "n/a" : Number.isInteger(v) ? String(v) : v.toFixed(2));
 
 const alphaRouted = ({ bot }) => {
-  if (bot.outcome !== "stages_done") return false;
+  if (bot.outcome !== "stages_done" && bot.outcome !== "won") return false;
   if (Array.isArray(bot.bosses))
     return bot.bosses.length >= 3 && bot.bosses.every((b) => isNum(b?.defeated_s));
-  return isNum(bot.boss?.defeated_s);
+  return (!isNum(bot.stage_reached) || bot.stage_reached >= 6) && isNum(bot.boss?.defeated_s);
 };
 
 export const ALPHA_MEASURES = {

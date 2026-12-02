@@ -25,6 +25,7 @@ var _seed := 1
 var _pilot := ""
 var _policy := "skipper"
 var _from := 0
+var _boss := false
 var _until := "2"
 var _stall := 120.0
 var _fight_end := -1.0
@@ -88,6 +89,8 @@ func _ready() -> void:
 			_policy = arg.trim_prefix("--self-play-policy=")
 		elif arg.begins_with("--self-play-from="):
 			_from = int(arg.trim_prefix("--self-play-from="))
+		elif arg.begins_with("--self-play-boss="):
+			_boss = arg.trim_prefix("--self-play-boss=") == "1"
 		elif arg.begins_with("--self-play-until="):
 			_until = arg.trim_prefix("--self-play-until=")
 		elif arg.begins_with("--self-play-stall="):
@@ -445,6 +448,8 @@ func _start() -> void:
 		_driver.start(_continue)
 		if _from > 1:
 			game.flow.enter_stage(_from, Vector3.ZERO, false)
+		if _boss:
+			game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	print("self-play: %s seed %d until %s started at %.2f s" % [_policy, _seed, _until, _now()])
 
 
