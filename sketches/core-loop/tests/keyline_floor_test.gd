@@ -66,7 +66,7 @@ func _keylines() -> void:
 			for p in tris:
 				most = maxf(most, entry[2].call(p))
 			return most
-		_t.near(entry[0] + " keyline is UNDERLAY wider than the edge", reach.call(under.tris) - reach.call(edge.tris), Threat.UNDERLAY, 0.01)
+		_t.near(entry[0] + " keyline is HOSTILE_UNDERLAY wider than the edge", reach.call(under.tris) - reach.call(edge.tris), Threat.HOSTILE_UNDERLAY, 0.01)
 
 
 func _mark(d: Dictionary, role: String) -> Dictionary:
