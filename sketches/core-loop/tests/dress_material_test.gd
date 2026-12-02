@@ -8,7 +8,7 @@ const MAX_GREYBOX_SURFACES := 0
 const IGNORED_WARNINGS: Array[String] = [
 	"audio fallback", # headless runs have no audio device and the mixer says so
 ]
-const DressWarning := preload("res://src/presentation/dress_warning.gd")
+const DressWarning := preload("res://tests/support/dress_warning.gd")
 const Game := preload("res://src/game.gd")
 const Alpha := preload("res://src/core/alpha_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
