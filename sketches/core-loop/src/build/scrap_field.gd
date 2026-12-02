@@ -110,13 +110,13 @@ func setup() -> void:
 	_panel_column.top_radius = 0.06
 	_panel_column.bottom_radius = 0.16
 	_panel_column.height = 2.4
-	_panel_column.radial_segments = 6
-	_panel_column_material = Palette.unshaded(Palette.SAND)
+	_panel_column.radial_segments = 12
+	_panel_column_material = _beacon_material()
 	_cache_column = CylinderMesh.new()
 	_cache_column.top_radius = 0.03
 	_cache_column.bottom_radius = 0.2
 	_cache_column.height = CACHE_COLUMN
-	_cache_column.radial_segments = 6
+	_cache_column.radial_segments = 12
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
 		_cluster_material = _pickup_material(Palette.AMBER)
@@ -134,13 +134,30 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("face_energy", 0.06)
 	material.set_shader_parameter("rim_energy", 1.25)
 	material.set_shader_parameter("emission_ceiling", 1.35)
+	material.set_shader_parameter("body_tone", 0.72)
+	material.set_shader_parameter("ink_strength", 0.94)
+	material.set_shader_parameter("glint_strength", 0.42)
 	return material
 
 
 static func _cog_glow() -> ShaderMaterial:
 	var material := _pickup_material(Palette.SAND)
-	material.set_shader_parameter("rim_energy", 0.9)
-	material.set_shader_parameter("emission_ceiling", 1.0)
+	material.set_shader_parameter("face_energy", 0.08)
+	material.set_shader_parameter("rim_energy", 1.35)
+	material.set_shader_parameter("emission_ceiling", 1.35)
+	material.set_shader_parameter("body_tone", 0.40)
+	material.set_shader_parameter("metal_boost", 0.62)
+	material.set_shader_parameter("ink_strength", 1.0)
+	material.set_shader_parameter("glint_strength", 0.58)
+	return material
+
+
+static func _beacon_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/pickup_beacon.gdshader")
+	material.render_priority = -4
+	material.set_shader_parameter("beam_color", Palette.SAND)
+	material.set_shader_parameter("ink_colour", Palette.CHARCOAL)
 	return material
 
 
