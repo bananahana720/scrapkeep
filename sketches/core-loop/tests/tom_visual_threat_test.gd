@@ -96,12 +96,14 @@ func _check_threat_winner_and_traps() -> void:
 	h.commit_annulus("slag_teeth", Threat.Type.INSTANT, Vector3.ZERO, Vector2(3.2, 7.8), 1.8, 2.5, 4.0)
 	_world.add_child(h)
 	var d_a: Dictionary = h.descriptor()
-	var verts_a: int = _mark(d_a, "edge")["tris"].size()
+	var teeth_a: int = _mark(d_a, "teeth").get("tris", PackedVector3Array()).size()
+	var edge_a: int = _mark(d_a, "edge")["tris"].size()
 
 	Threat.visual_proto = "before"
-	var verts_before: int = _mark(d_a, "edge")["tris"].size()
-	_report("hostile annulus adds inward teeth", verts_a > verts_before,
-		"Proto V-A edge tris=%d vs before=%d" % [verts_a, verts_before])
+	var teeth_before: int = _mark(d_a, "teeth").get("tris", PackedVector3Array()).size()
+	var edge_before: int = _mark(d_a, "edge")["tris"].size()
+	_report("hostile annulus adds inward teeth without shifting edge", teeth_a > 0 and teeth_before == 0 and edge_a == edge_before,
+		"teeth A=%d before=%d edge A=%d before=%d" % [teeth_a, teeth_before, edge_a, edge_before])
 
 	# Planted failing control: washed_control has zero charcoal keyline and washed-out alpha
 	Threat.visual_proto = "washed_control"
@@ -116,22 +118,20 @@ func _check_threat_winner_and_traps() -> void:
 	# Owned ring must NOT get hostile teeth
 	var owned := Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(30.0, 0.0, 0.0), 6.0, 3.5, Palette.AMBER)
 	var od: Dictionary = owned.descriptor()
-	var owned_a: int = _mark(od, "edge")["tris"].size()
-	Threat.visual_proto = "before"
-	var owned_before: int = _mark(od, "edge")["tris"].size()
-	Threat.reset_for_tests()
-	_report("owned ring unaffected by hostile teeth", owned_a == owned_before,
-		"owned edge tris A=%d before=%d" % [owned_a, owned_before])
+	var owned_teeth: int = _mark(od, "teeth").get("tris", PackedVector3Array()).size()
+	_report("owned ring unaffected by hostile teeth", owned_teeth == 0,
+		"owned teeth tris=%d" % owned_teeth)
 
-	# Hostile lane gets inward teeth
+	# Hostile lane gets inward teeth without shifting edge bounds
 	var lane := Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 30.0), Vector3.FORWARD, 10.0, 2.4)
 	var ld: Dictionary = lane.descriptor()
-	var lane_a: int = _mark(ld, "edge")["tris"].size()
+	var lane_teeth: int = _mark(ld, "teeth").get("tris", PackedVector3Array()).size()
+	var lane_edge_a: int = _mark(ld, "edge")["tris"].size()
 	Threat.visual_proto = "before"
-	var lane_before: int = _mark(ld, "edge")["tris"].size()
+	var lane_edge_before: int = _mark(ld, "edge")["tris"].size()
 	Threat.reset_for_tests()
-	_report("hostile lane adds inward teeth", lane_a > lane_before,
-		"lane edge tris A=%d before=%d" % [lane_a, lane_before])
+	_report("hostile lane adds inward teeth without shifting edge", lane_teeth > 0 and lane_edge_a == lane_edge_before,
+		"lane teeth=%d edge A=%d before=%d" % [lane_teeth, lane_edge_a, lane_edge_before])
 
 	h.free()
 	owned.free()

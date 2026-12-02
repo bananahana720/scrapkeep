@@ -392,7 +392,7 @@ static func all_marks(d: Dictionary) -> Array:
 static func roles(d: Dictionary) -> Array:
 	var out: Array = []
 	for m in all_marks(d):
-		if not m["layer"].ends_with("under") and not m["role"] in out:
+		if not m["layer"].ends_with("under") and not m.get("ornament", false) and not m["role"] in out:
 			out.append(m["role"])
 	out.sort()
 	return out
@@ -583,6 +583,8 @@ static func _instant(d: Dictionary, motion: bool, out: Array) -> void:
 	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
 	_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 		{"r_in": d.get("r_in", 0.0), "r_out": d.get("r_out", 0.0)})
+	if stance(tone) == "hostile":
+		_emit_hostile_ornament(out, d, Color(tone, edge_a))
 	out.append(_mark("solid", "fill", Color.WHITE, _footprint(d)))
 
 
@@ -674,6 +676,8 @@ static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
 		out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
 		_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 			{"half_width": half, "length": length})
+		if stance(tone) == "hostile":
+			_emit_hostile_ornament(out, d, Color(tone, edge_a))
 		return
 	var r_in: float = d["r_in"]
 	var r_out: float = d["r_out"]
@@ -903,7 +907,6 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 	if stance(d["tone"]) == "owned":
 		return _own_edge_tris(d, grow)
 	var tris := PackedVector3Array()
-	var hostile := stance(d["tone"]) == "hostile"
 	if d["form"] == "lane":
 		var back: float = d["back"]
 		var length: float = d["length"]
@@ -911,8 +914,6 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		for side in [-1.0, 1.0]:
 			tris.append_array(_lane_strip(d, -back - grow, length + grow, side * half - RAIL - grow, side * half + RAIL + grow))
 		tris.append_array(_lane_strip(d, length - CAP - grow, length + grow, -half, half))
-		if hostile:
-			_append_hostile_lane_ornament(tris, d, grow)
 		return tris
 	var w := edge_width(d)
 	var r_in: float = d["r_in"]
@@ -926,8 +927,27 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		var c: Vector3 = d["centre"]
 		for a in [a0, a1]:
 			_seg(tris, _at(c, a, r_in), _at(c, a, r_out), w * 0.5 + grow)
-	if hostile:
-		_append_hostile_ring_ornament(tris, d, w, grow)
+	return tris
+
+
+static func _emit_hostile_ornament(out: Array, d: Dictionary, tone: Color) -> void:
+	if visual_proto == "before" or visual_proto == "washed_control":
+		return
+	var base_tris := _hostile_ornament_tris(d, 0.0)
+	if base_tris.is_empty():
+		return
+	var u := underlay_width()
+	if u > 0.001:
+		out.append(_mark("teeth_under", "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), _hostile_ornament_tris(d, u), {"ornament": true}))
+	out.append(_mark("teeth", "base", tone, base_tris, {"ornament": true}))
+
+
+static func _hostile_ornament_tris(d: Dictionary, grow: float) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	if d["form"] == "lane":
+		_append_hostile_lane_ornament(tris, d, grow)
+	else:
+		_append_hostile_ring_ornament(tris, d, edge_width(d), grow)
 	return tris
 
 
