@@ -14,12 +14,47 @@ const START_SCALE := 2.2
 const TIPS_OPEN_SHARE := 0.04
 const TIPS_KEEP_SHARE := 0.036
 
+static var _cached_tips: ArrayMesh
+static var _cached_distant_cross: ArrayMesh
+static var _cached_materials := {}
+
 var _tips: ArrayMesh
 var _distant_cross: ArrayMesh
 var shape := ""
 var _lead_s := 0.0
 var _hold_s := 0.0
 var _age := 0.0
+
+
+static func _shared_material(color: Color) -> StandardMaterial3D:
+	if not _cached_materials.has(color):
+		var mat := Palette.unshaded(color)
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		_cached_materials[color] = mat
+	return _cached_materials[color]
+
+
+static func warm_views() -> Array[Node3D]:
+	if _cached_tips == null:
+		_cached_tips = _mesh(INNER_M, ARM_WIDTH_M)
+	if _cached_distant_cross == null:
+		_cached_distant_cross = _mesh(0.0, 0.5)
+	var color: Color = EventKinds.world_row(KIND).get("color", Palette.HAZARD)
+	var mat := _shared_material(color)
+	var out: Array[Node3D] = []
+	for mesh in [_cached_tips, _cached_distant_cross]:
+		var view := MeshInstance3D.new()
+		view.mesh = mesh
+		view.material_override = mat
+		out.append(view)
+	return out
+
+
+static func reset_for_tests() -> void:
+	_cached_tips = null
+	_cached_distant_cross = null
+	_cached_materials.clear()
 
 
 static func mark(parent: Node, spots: Array, lead_s: float, hold_s := 0.0) -> Node3D:
@@ -30,11 +65,14 @@ static func mark(parent: Node, spots: Array, lead_s: float, hold_s := 0.0) -> No
 	cross._hold_s = hold_s
 	cross.shape = String(EventKinds.world_row(KIND).get("shape", ""))
 	parent.add_child(cross)
-	cross._tips = _mesh(INNER_M, ARM_WIDTH_M)
-	cross._distant_cross = _mesh(0.0, 0.5)
-	var material := Palette.unshaded(EventKinds.world_row(KIND).get("color", Palette.HAZARD))
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.billboard_keep_scale = true
+	if _cached_tips == null:
+		_cached_tips = _mesh(INNER_M, ARM_WIDTH_M)
+	if _cached_distant_cross == null:
+		_cached_distant_cross = _mesh(0.0, 0.5)
+	cross._tips = _cached_tips
+	cross._distant_cross = _cached_distant_cross
+	var color: Color = EventKinds.world_row(KIND).get("color", Palette.HAZARD)
+	var material := _shared_material(color)
 	for spot in spots:
 		var arms := MeshInstance3D.new()
 		arms.mesh = cross._distant_cross

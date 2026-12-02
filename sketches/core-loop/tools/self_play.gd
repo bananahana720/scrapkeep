@@ -67,6 +67,8 @@ var _eyes := false
 var _plant_hide := ""
 var _held_at := -1.0
 var _probe
+var _frame_stall_ms := 0
+var _next_stall_at := 0.0
 
 
 func _ready() -> void:
@@ -138,6 +140,9 @@ func _ready() -> void:
 			probe_file = arg.trim_prefix("--self-play-probe=")
 		elif arg.begins_with("--self-play-probe-signals="):
 			probe_signals = arg.trim_prefix("--self-play-probe-signals=") == "1"
+		elif arg.begins_with("--self-play-frame-stall-ms="):
+			_frame_stall_ms = maxi(0, int(arg.trim_prefix("--self-play-frame-stall-ms=")))
+			_next_stall_at = 1.0
 	if probe_file != "":
 		_probe = FrameProbe.new()
 		_probe.watch(game, probe_file, probe_signals, self)
@@ -173,6 +178,9 @@ func _step(delta: float) -> void:
 	_clock += delta
 	if game.flow == null:
 		return
+	if _frame_stall_ms > 0 and game.flow.in_play() and _clock >= _next_stall_at:
+		_next_stall_at = _clock + 1.0
+		OS.delay_msec(_frame_stall_ms)
 	if _film_dir != "" and _film == null:
 		_film = EyeFilm.new()
 		if not _film.setup(game, _film_dir, _film_every, _film_live, _film_world):

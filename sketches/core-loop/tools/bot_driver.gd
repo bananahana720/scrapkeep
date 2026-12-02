@@ -308,6 +308,8 @@ var _caches_seen := {}
 var _rib_spot := {}
 var _rogue_seen: Node3D = null
 var _rogue_id := 0
+var _kicker_nodes := {}
+var _kicker_cache_root_id := 0
 var _rogue_clock := 0.0
 var _rib_clock := {}
 var _activity_time := {}
@@ -833,6 +835,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_waypoint_time = 0.0
 	_vault_time = 0.0
 	_vault_done = false
+	_kicker_nodes.clear()
+	_kicker_cache_root_id = 0
 	_event_time = {}
 	_event_skip = {}
 	_activity = ""
@@ -1840,16 +1844,13 @@ func _route_to(s, ball: Vector3) -> Array[Vector3]:
 	return out.slice(nearest)
 
 
-func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE) -> Array[Vector3]:
+func _climb_grid(from: Vector3, to: Vector3) -> Dictionary:
 	var terrain = game.ctx.terrain
 	var lo := Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE * CLIMB_PAD
 	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * CLIMB_PAD
 	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
 	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
 	var hx := 2 * nx - 1
-	var legacy := _mind_slope()
-	var graph := AStar2D.new()
-	graph.reserve_space(nx * nz)
 	var half := PackedFloat32Array()
 	half.resize(hx * (2 * nz - 1))
 	var kickers := _kickers_within(lo, hi)
@@ -1857,6 +1858,21 @@ func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE) -> Array[Vec
 		for i in hx:
 			var p := lo + Vector2(i, j) * CLIMB_STEP * 0.5
 			half[j * hx + i] = maxf(terrain.height(p.x, p.y), _kicker_height(kickers, p))
+	return {"lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": hx, "half": half, "kickers": kickers}
+
+
+func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE, grid := {}) -> Array[Vector3]:
+	var terrain = game.ctx.terrain
+	var g: Dictionary = _climb_grid(from, to) if grid.is_empty() else grid
+	var lo: Vector2 = g["lo"]
+	var nx: int = g["nx"]
+	var nz: int = g["nz"]
+	var hx: int = g["hx"]
+	var half: PackedFloat32Array = g["half"]
+	var kickers: Array = g["kickers"]
+	var legacy := _mind_slope()
+	var graph := AStar2D.new()
+	graph.reserve_space(nx * nz)
 	for j in nz:
 		for i in nx:
 			graph.add_point(j * nx + i, lo + Vector2(i, j) * CLIMB_STEP)
@@ -1961,11 +1977,12 @@ func _cable_mouths() -> Array:
 
 
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var out := _climb_route(from, to)
+	var grid := _climb_grid(from, to)
+	var out := _climb_route(from, to, CLIMB_SLOPE, grid)
 	for slope in CLIMB_SLOPE_RETRY:
 		if not out.is_empty():
 			break
-		out = _climb_route(from, to, slope)
+		out = _climb_route(from, to, slope, grid)
 	return out
 
 
@@ -1978,10 +1995,20 @@ func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
 	var root: Node3D = terrain.geometry_root(terrain.stage)
 	if root == null:
 		return out
+	var root_id := root.get_instance_id()
+	if _kicker_cache_root_id != root_id:
+		_kicker_nodes.clear()
+		_kicker_cache_root_id = root_id
 	for row in map.park.get("park_rows", []):
 		if row.get("element") != "kicker":
 			continue
-		var node := root.find_child("Park_" + String(row["id"]), true, false) as Node3D
+		var key := "Park_" + String(row["id"])
+		var node: Node3D = _kicker_nodes.get(key)
+		if node == null or not is_instance_valid(node):
+			node = root.get_node_or_null(key) as Node3D
+			if node == null:
+				node = root.find_child(key, true, false) as Node3D
+			_kicker_nodes[key] = node
 		if node == null:
 			continue
 		var xf: Transform3D = node.global_transform

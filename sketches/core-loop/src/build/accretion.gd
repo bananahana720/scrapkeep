@@ -58,13 +58,32 @@ static func reset_for_tests() -> void:
 func setup() -> void:
 	name = "Accretion"
 	_chunk_mesh = CraftedGear.chunk_mesh(0)
-	_chunk_material = Palette.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
-	_chunk_material.metallic = 0.34
-	_chunk_material.roughness = 0.62
-	_chunk_material.albedo_texture = Palette.painted_texture(128)
-	_chunk_material.uv1_triplanar = true
-	_chunk_material.uv1_scale = Vector3.ONE * 3.0
-	_chunk_material.vertex_color_use_as_albedo = true
+	_chunk_material = _build_chunk_material()
+	for key in Synergies.ROWS:
+		if not _halos.has(key):
+			_halos[key] = _build_halo(key)
+
+
+static func _build_chunk_material() -> StandardMaterial3D:
+	var mat := Palette.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
+	mat.metallic = 0.34
+	mat.roughness = 0.62
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 3.0
+	mat.vertex_color_use_as_albedo = true
+	return mat
+
+
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var chunk := MeshInstance3D.new()
+	chunk.mesh = CraftedGear.chunk_mesh(0)
+	chunk.material_override = _build_chunk_material()
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	InkOutline.apply(chunk, "pilot")
+	out.append(chunk)
+	return out
 
 
 static func chunks_for(mass: float) -> int:

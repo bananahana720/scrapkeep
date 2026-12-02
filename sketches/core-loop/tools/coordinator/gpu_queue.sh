@@ -32,6 +32,14 @@ log_line() {
 	fi
 }
 
+if [ "$gpu" != "0" ]; then
+	gpus=$(nvidia-smi --query-gpu index --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' || true)
+	if ! printf '%s\n' "$gpus" | grep -qx "$gpu" && printf '%s\n' "$gpus" | grep -qx "0"; then
+		log_line "$(date -Is) gpu=$gpu name=$name note=gpu-${gpu}-absent-using-0"
+		gpu="0"
+	fi
+fi
+
 if [ "$shared" -eq 0 ]; then
 	exec 9>"/tmp/scrapkeep-gpu${gpu}.lock"
 	flock 9
@@ -40,10 +48,10 @@ fi
 start=$(date +%s)
 waited=0
 while true; do
-	row=$(nvidia-smi -i "$gpu" --query-gpu memory.used,memory.total --format csv,noheader,nounits 2>/dev/null | tr -d ' ')
+	row=$(nvidia-smi -i "$gpu" --query-gpu memory.used,memory.total --format csv,noheader,nounits 2>/dev/null | tr -d ' ' || true)
 	used=${row%%,*}
 	total=${row##*,}
-	if [ -n "$row" ] && [ "$(( total - used ))" -ge "$need" ]; then
+	if [[ "$used" =~ ^[0-9]+$ ]] && [[ "$total" =~ ^[0-9]+$ ]] && [ "$(( total - used ))" -ge "$need" ]; then
 		break
 	fi
 	if [ "$waited" -ge "$timeout_s" ]; then

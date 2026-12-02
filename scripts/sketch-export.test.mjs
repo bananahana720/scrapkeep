@@ -12,6 +12,7 @@ import {
   bossSmokeLine,
   bossSmokeFailLine,
   bossSmokeCrash,
+  resolveBossSmokeGpu,
   BOSS_SMOKE_CRASH_SCRIPT,
   BOSS_SMOKE_QUEUE_WAIT_S,
   BOSS_SMOKE_TIMEOUT_S,
@@ -832,4 +833,22 @@ test("winProofEnv passes SCRAPKEEP_REPO_ROOT beside isolated XDG dirs and playWi
 
   const source = readFileSync(new URL("./sketch-export.mjs", import.meta.url), "utf8");
   assert.match(source, /env:\s*winProofEnv\(state\)/);
+});
+
+test("resolveBossSmokeGpu picks GPU 1 when present, falls back to GPU 0 on single-GPU machines, and honors env override", () => {
+  assert.equal(resolveBossSmokeGpu({ env: {}, probe: () => "0\n1\n" }), "1");
+  assert.equal(resolveBossSmokeGpu({ env: {}, probe: () => "0\n" }), "0");
+  assert.equal(resolveBossSmokeGpu({ env: {}, probe: () => "" }), "1");
+  assert.equal(
+    resolveBossSmokeGpu({ env: { SCRAPKEEP_BOSS_SMOKE_GPU: "0" }, probe: () => "0\n1\n" }),
+    "0",
+  );
+  const { args } = bossSmokeCommand({
+    queue: "/q.sh",
+    binary: "/godot",
+    project: "/p",
+    boss: "bowl",
+    gpu: "0",
+  });
+  assert.equal(args[args.indexOf("--gpu") + 1], "0");
 });

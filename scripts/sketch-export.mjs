@@ -224,12 +224,31 @@ export function buildStamp({
   );
 }
 
-export function bossSmokeCommand({ queue, binary, project, boss, crash = false }) {
+function defaultGpuProbe() {
+  const res = spawnSync("nvidia-smi", ["--query-gpu", "index", "--format=csv,noheader,nounits"], {
+    encoding: "utf8",
+  });
+  return res.status === 0 ? String(res.stdout ?? "") : "";
+}
+
+export function resolveBossSmokeGpu({ env = process.env, probe = defaultGpuProbe } = {}) {
+  const override = String(env?.SCRAPKEEP_BOSS_SMOKE_GPU ?? "").trim();
+  if (/^\d+$/.test(override)) return override;
+  const gpus = String(probe() ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^\d+$/.test(line));
+  if (gpus.includes("1")) return "1";
+  if (gpus.includes("0")) return "0";
+  return "1";
+}
+
+export function bossSmokeCommand({ queue, binary, project, boss, crash = false, gpu = "1" }) {
   return {
     command: queue,
     args: [
       "--gpu",
-      "1",
+      String(gpu),
       "--need",
       "3000",
       "--name",
@@ -333,6 +352,7 @@ export function runBossSmoke({
   project,
   bosses = BOSS_SMOKE,
   crash = null,
+  gpu = "1",
   now = Date.now,
 }) {
   const lines = [];
@@ -344,6 +364,7 @@ export function runBossSmoke({
       project,
       boss,
       crash: boss === crash,
+      gpu,
     });
     const started = now();
     const result = runner(command, args);
@@ -453,6 +474,7 @@ function bossSmoke(crash) {
     binary,
     project,
     crash,
+    gpu: resolveBossSmokeGpu(),
   });
   for (const line of smoke.lines) console.log(line);
   if (smoke.failures.length > 0) fail("boss smoke\n" + smoke.failures.join("\n"));

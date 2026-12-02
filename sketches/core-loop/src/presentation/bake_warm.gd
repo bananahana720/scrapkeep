@@ -16,6 +16,8 @@ const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
+const WaveCross := preload("res://src/world/wave_cross.gd")
+const Accretion := preload("res://src/build/accretion.gd")
 
 const WORLD_KITS := {
 	1: [
@@ -34,6 +36,9 @@ const WORLD_KITS := {
 	3: [
 		preload("res://src/combat/kite_drone.gd"), preload("res://src/combat/gap_net.gd"),
 		preload("res://src/combat/gyro_jammer.gd"), preload("res://src/combat/deflector.gd"),
+		preload("res://src/combat/line_cutter.gd"), preload("res://src/combat/anchor_crew.gd"),
+		preload("res://src/combat/ballast_heavy.gd"), preload("res://src/combat/plated_brute.gd"),
+		preload("res://src/combat/mag_trapper.gd"), preload("res://src/combat/swatter.gd"),
 	],
 }
 const WORLD_RIGS := {
@@ -193,6 +198,8 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			warm_mind_shaders()
 			var panel := MindDress.build_takeover_panel()
 			views = [panel]
+			views.append_array(WaveCross.warm_views())
+			views.append_array(Accretion.warm_views())
 		"hero_chunks":
 			# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 			var path := HeroAssets.CHUNKS_PATH

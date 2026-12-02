@@ -18,7 +18,7 @@ Operational rules for the Mac Studio (Gate), Andrew's Linux PC (`ahana`), and ov
 
 ## 2. The Linux PC (`ahana` — GPU & Linux build hardware)
 
-- **Hardware & access:** Arch Linux (Omarchy), **RTX 4080** (`device 0`, 280 W) + **RTX 3060** (`device 1`, 140 W), checkout `/home/andrew/Projects/scrapkeep`, reachable from Mac via `ssh ahana 'bash -lc "..."'` (mise shims require login shell; fetch and work detached or in a worktree without disturbing local edits).
+- **Hardware & access:** Arch Linux (Omarchy), single **RTX 4080** (`device 0`, 280 W; RTX 3060 `device 1` removed — dual-GPU checks fall back to `device 0` when `1` is absent), checkout `/home/andrew/Projects/scrapkeep`, reachable from Mac via `ssh ahana 'bash -lc "..."'` (mise shims require login shell; fetch and work detached or in a worktree without disturbing local edits).
 - **Standing scope (Andrew, 19 Nov 2026):** Free hardware for tests, `sketch:fast`, gate shards, builds, renders, and GPU readings. **Still requires go-ahead:** installing system packages (e.g., `xorg-server-xvfb`), installing builds onto Andrew's desktop, force-pushing, or touching `~/.local/share/godot/app_userdata/core-loop`.
 - **Godot & save isolation on Linux:**
   ```bash
