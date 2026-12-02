@@ -225,9 +225,13 @@ export function buildStamp({
 }
 
 function defaultGpuProbe() {
-  const res = spawnSync("nvidia-smi", ["--query-gpu", "index", "--format=csv,noheader,nounits"], {
-    encoding: "utf8",
-  });
+  const res = spawnSync(
+    "nvidia-smi",
+    ["--query-gpu", "index", "--format", "csv,noheader,nounits"],
+    {
+      encoding: "utf8",
+    },
+  );
   return res.status === 0 ? String(res.stdout ?? "") : "";
 }
 

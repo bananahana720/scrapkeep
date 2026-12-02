@@ -33,7 +33,7 @@ log_line() {
 }
 
 if [ "$gpu" != "0" ]; then
-	gpus=$(nvidia-smi --query-gpu index --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' || true)
+	gpus=$(nvidia-smi --query-gpu index --format csv,noheader,nounits 2>/dev/null | tr -d ' ' || true)
 	if ! printf '%s\n' "$gpus" | grep -qx "$gpu" && printf '%s\n' "$gpus" | grep -qx "0"; then
 		log_line "$(date -Is) gpu=$gpu name=$name note=gpu-${gpu}-absent-using-0"
 		gpu="0"

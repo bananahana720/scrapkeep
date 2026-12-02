@@ -47,8 +47,8 @@ const WORLD_RIGS := {
 		"res://assets/models/world_one/enemy_splitter.glb", "res://assets/models/world_one/enemy_splitter_piece.glb",
 	],
 	3: [
-		"res://assets/models/highdraft/boss_mind_base.glb",
-		"res://assets/models/highdraft/boss_mind_kit.glb",
+		"res://assets/models/bosses/boss_mind_base.glb",
+		"res://assets/models/bosses/boss_mind_kit.glb",
 	],
 }
 const WORLD_FIRST_SHADERS := {

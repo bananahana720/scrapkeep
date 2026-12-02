@@ -27,7 +27,7 @@ Operational rules for the Mac Studio (Gate), Andrew's Linux PC (`ahana`), and ov
   ```
 - **GPU & capture rules:**
   - **RTX 4080 (`device 0`) owns all frame-time grading** via headless `gamescope` (`--capture=mangohud` or engine CSV via `scripts/frametime-check.mjs`). Readings count only on an idle 4080 (void if Andrew is playing, `mpvpaper` is unpaused — launch via a binary named `godot` — or music/render jobs touch the card).
-  - **RTX 3060 (`device 1`)** runs stem splits, music renders (`scripts/music/mx`), and Cycles stills (`tools/blender/cycles_device.py`; single-4080 adaptive beats dual-GPU unless adaptive sampling is off via `SCRAPKEEP_CYCLES=all`).
+  - **Previously used `RTX 3060 (device 1)`** (removed from `ahana`; stem splits, music renders, and Cycles stills now share `device 0`, and never overlap with active 4080 frame/film runs: `tools/blender/cycles_device.py`; single-4080 adaptive beats dual-GPU unless adaptive sampling is off via `SCRAPKEEP_CYCLES=all`).
   - After an Arch NVIDIA driver update (`Driver/library version mismatch`), ask Andrew for a reboot; never hold/pin pacman packages. Keep interactive PC waits `<= 45 min` per turn (`ruling dn`).
 - **Gitignored ACE Oggs:** Tests use procedural synth without Oggs; Linux release exports require synced 20 ms-repaged stems matching `STEMS.sha256` (`repage.py apply` + `scripts/music/mx stem-hashes`).
 
