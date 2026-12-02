@@ -173,8 +173,6 @@ func _check_payout_and_radius_contracts(boss) -> void:
 			entry.node.free()
 	boss._pickups.clear()
 	var cog_events := []
-	if not game.events.cogs_collected.is_connected(func(_d: int, _t: int): pass):
-		pass
 	var on_cog := func(amount: int, total: int): cog_events.append([amount, total])
 	game.events.cogs_collected.connect(on_cog)
 	var spot := Vector3(12.0, 2.0, 6.0)
@@ -197,13 +195,14 @@ func _check_payout_and_radius_contracts(boss) -> void:
 		"returned pickup pays scrap without minting cogs")
 	_check(cog_events.size() == 1, "returned pickup never emits cogs_collected")
 
-	game.run.held_scrap = 20
-	var held_before: int = game.run.held_scrap
+	var rec_before: int = int(game.run.metrics.get("recovered", 0))
+	var mass_before: int = int(game.run.mass)
 	boss._spawn_pickup(spot, 6, "shed")
 	var cogs2: int = game.run.cogs
 	boss._step_trail(spot)
-	_check(_payout_matches("shed", true, 0, game.run.cogs - cogs2, held_before - game.run.held_scrap, 6),
-		"shed pickup recovers held spill without minting cogs")
+	_check(_payout_matches("shed", true, 0, game.run.cogs - cogs2, int(game.run.metrics.get("recovered", 0)) - rec_before, 6)
+		and int(game.run.mass) - mass_before == 6,
+		"shed pickup recovers held spill into mass without minting cogs")
 
 	boss._spawn_pickup(spot, 4, "spill")
 	boss._pickups[0]["age"] = Rules.PICKUP_LIFE
