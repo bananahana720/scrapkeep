@@ -433,14 +433,15 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 		rect = rect.grow(2.0)
 	rect.position.y -= look["lift"]
 	var radius := int(UiTokens.RADIUS * scale)
-	_sb_back.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA) if state != "unavailable" else Color(Palette.VERDIGRIS, 0.5)
+	var reason := slot_reason(entry)
+	var bg_alpha := 0.35 if reason == "empty" else UiTokens.PLATE_ALPHA
+	_sb_back.bg_color = Color(UiTokens.INK, bg_alpha) if state != "unavailable" else Color(Palette.VERDIGRIS, 0.5)
 	_sb_back.set_corner_radius_all(radius)
 	draw_style_box(_sb_back, rect)
 
-	var reason := slot_reason(entry)
 	if reason == "clock":
 		_draw_sweep(rect, float(entry["cooldown_frac"]))
-	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.6 if reason == "clock" else 0.4, "unavailable": 0.28}[state]
+	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.6 if reason == "clock" else 0.28, "unavailable": 0.28}[state]
 	var icon: String = entry["icon"]
 	draw_texture_rect(Icons.texture(icon), rect.grow(-rect.size.x * 0.17), false, Icons.tint(icon, Color(tint, icon_alpha)))
 	if reason == "clock":
@@ -456,7 +457,7 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 
 	var frame_color: Color = tint if left > 0.0 else (Color(flash, 1.0) if flash.a > 0.0 else color)
 	if reason == "empty":
-		_draw_dashed(rect, frame_color)
+		_draw_dashed(rect, frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.25))
 	else:
 		_sb_frame.draw_center = false
 		_sb_frame.border_color = frame_color
@@ -566,7 +567,7 @@ func _draw_dashed(rect: Rect2, color: Color) -> void:
 		for d in DASHES:
 			var t0 := (d + 0.2) / DASHES
 			var t1 := (d + 0.8) / DASHES
-			draw_line(a.lerp(b, t0), a.lerp(b, t1), color, 2.0)
+			draw_line(a.lerp(b, t0), a.lerp(b, t1), color, 2.5)
 
 
 static func _edge(centre: Vector2, half: Vector2, angle: float) -> Vector2:

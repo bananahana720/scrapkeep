@@ -324,6 +324,16 @@ func sign_words() -> String:
 	return "" if nothing_to_mend(offer, ctx.run) else words()
 
 
+func refusal_reason(_ball: Vector3) -> String:
+	if not spent and nothing_to_mend(offer, ctx.run):
+		return "full_hull"
+	return ""
+
+
+func refusal_label() -> String:
+	return "Full hull"
+
+
 func fire() -> bool:
 	if kind == CHALLENGE_DEVICE:
 		last = stack_challenge(ctx.run, reach_point())

@@ -53,6 +53,14 @@ func ready_now() -> bool:
 	return not spent
 
 
+func refusal_reason(_ball: Vector3) -> String:
+	return ""
+
+
+func refusal_label() -> String:
+	return ""
+
+
 # A not-ready device's fill, 0 to 1, drawn round its glyph; -1 draws none.
 func gauge() -> float:
 	return -1.0
@@ -112,6 +120,8 @@ func show_prompt(targeted: bool) -> void:
 		prompt.set_interact("", "", "", -1.0)
 	elif targeted:
 		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0)
+	elif ctx != null and ctx.player != null and near(ctx.player.ball_position()) and refusal_reason(ctx.player.ball_position()) != "":
+		prompt.set_interact(icon, refusal_label(), "", -1.0)
 	else:
 		prompt.set_interact(icon, "", "", gauge() if not ready_now() else -1.0)
 

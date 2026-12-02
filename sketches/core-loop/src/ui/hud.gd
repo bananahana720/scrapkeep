@@ -94,6 +94,7 @@ class CogChip extends Control:
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
+const GLANCE_TOAST_COOL := 4.0
 const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
@@ -193,9 +194,14 @@ var _lore_left := 0.0
 var _lore_due := false
 var _lore_age := 0.0
 var _lore_cap: KeycapView
+var _waiting_incoming: Dictionary = {}
+var _called_shot_row: HBoxContainer
+var _called_shot_cap: KeycapView
+var _glance_toast_left := 0.0
 var _glyph_device := ""
 var _glyph_consumable := ""
 var _glyph_fire := ""
+var _glyph_haul := ""
 var _corner_chip: Control
 var _lower: Control
 var _restart: Control
@@ -425,6 +431,7 @@ func setup(game_ref) -> void:
 	_toast_row.add_child(_toast_icon)
 	_toast_label = _label(TOAST_FONT[3])
 	_toast_row.add_child(_toast_label)
+	_build_called_shot_cue()
 	_lower = Control.new()
 	_lower.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lower.custom_minimum_size = Vector2(0.0, 30.0)
@@ -477,6 +484,10 @@ func setup(game_ref) -> void:
 	add_child(reticle)
 	reticle.setup(game.player, game.camera.cam)
 	game.events.verb_failed.connect(_on_verb_failed)
+	game.events.strike_deflected.connect(_on_strike_deflected)
+	var called_shot = game.build.get("called_shot") if game.build != null else null
+	if called_shot != null and called_shot.has_signal("changed"):
+		called_shot.changed.connect(_on_called_shot_changed)
 	game.player.talk_claim = _talk_takes_interact
 	why_callout = WhyCallout.new()
 	add_child(why_callout)
@@ -507,6 +518,7 @@ func setup(game_ref) -> void:
 	game.events.event_ended.connect(_on_event_ended)
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
+	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -629,17 +641,23 @@ func lore_pulse_visible() -> bool:
 func _sync_glyphs() -> void:
 	var cons_key := Glyphs.consumable()
 	var fire_key := Glyphs.of("fire")
-	if Glyphs.device == _glyph_device and cons_key == _glyph_consumable and fire_key == _glyph_fire:
+	var haul_key := Glyphs.of("haul")
+	if Glyphs.device == _glyph_device and cons_key == _glyph_consumable and fire_key == _glyph_fire and haul_key == _glyph_haul:
 		return
 	_glyph_device = Glyphs.device
 	_glyph_consumable = cons_key
 	_glyph_fire = fire_key
+	_glyph_haul = haul_key
 	if _lore_cap != null:
 		var note_key := Glyphs.notes()
 		if _lore_cap.key != note_key:
 			_lore_cap.key = note_key
 			_lore_cap.custom_minimum_size = Keycap.size_of(note_key, _lore_cap.height)
 			_lore_cap.queue_redraw()
+	if _called_shot_cap != null and _called_shot_cap.key != haul_key:
+		_called_shot_cap.key = haul_key
+		_called_shot_cap.custom_minimum_size = Keycap.size_of(haul_key, _called_shot_cap.height)
+		_called_shot_cap.queue_redraw()
 	if consumable_slot != null and consumable_slot.visible:
 		consumable_slot.queue_redraw()
 	if ability_bar != null:
@@ -789,7 +807,10 @@ func clear_achievement_toasts() -> void:
 func clear_toasts() -> void:
 	_toast = {}
 	_held_toast = {}
+	_waiting_incoming.clear()
+	_glance_toast_left = 0.0
 	_toast_row.visible = false
+	_sync_called_shot_cue(false)
 
 
 func _step_ach(delta: float) -> void:
@@ -945,20 +966,27 @@ func _on_posture(enemy: Node3D, posture: float, staggered: bool) -> void:
 
 func _on_event_announced(event_id: String, seconds_until: float, _at: Vector3) -> void:
 	if seconds_until > 0.0:
+		if event_id == "stocktake_muster":
+			_waiting_incoming[event_id] = true
 		var called: String = game.world.activities.called(event_id)
 		var life := minf(seconds_until, EVENT_LINE_CAP)
 		_on_field_fact(called if called != "" else event_id, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
 		var line := _held_toast if launch_card.showing() else _toast
 		if not line.is_empty():
 			line["event"] = event_id
+	else:
+		_waiting_incoming.erase(event_id)
 
 
 func _keep_event_line(delta: float) -> void:
 	var held: Array = edge_markers.held_ids()
+	for id in _waiting_incoming:
+		if not id in held:
+			held.append(id)
 	if held.is_empty():
 		return
 	if _toast.is_empty():
-		if _held_toast.is_empty():
+		if _held_toast.is_empty() and not launch_card.showing():
 			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.ZERO)
 	elif String(_toast.get("event", "")) in held:
 		_toast["left"] = maxf(_toast["left"], TOAST_OUT + delta)
@@ -967,6 +995,7 @@ func _keep_event_line(delta: float) -> void:
 func _end_event_line(event_id: String) -> void:
 	if event_id == "":
 		return
+	_waiting_incoming.erase(event_id)
 	for entry in [_toast, _held_toast]:
 		if entry.has("event") and entry["event"] == event_id:
 			entry["left"] = minf(entry["left"], TOAST_OUT)
@@ -1062,6 +1091,8 @@ func _on_world_entered(world: int) -> void:
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_threat = 0
+	_waiting_incoming.clear()
+	_sync_called_shot_cue(false)
 	_begin_engagement(false)
 	_done.clear()
 	_detour_done.clear()
@@ -1548,6 +1579,7 @@ func _process(delta: float) -> void:
 	if size != _laid_out:
 		layout(size)
 	_step_toast(delta)
+	_glance_toast_left = maxf(0.0, _glance_toast_left - delta)
 	_step_curse()
 	damage_numbers.step(delta)
 	pickup_lines.step(delta)
@@ -1558,6 +1590,7 @@ func _process(delta: float) -> void:
 
 	var flow = game.flow
 	var playing: bool = flow.in_play()
+	_sync_called_shot_cue(playing)
 	place_prompts(size, playing)
 	for piece in _play_pieces:
 		piece.visible = playing
@@ -1687,15 +1720,82 @@ func _set_piece_left(fill: float) -> float:
 	return fill
 
 
-func _on_verb_failed(verb: String, _reason: String, _at: Vector3) -> void:
-	if verb == "haul":
-		ability_bar.refuse(AbilitySlots.AbilityState.SMASH)
+func _build_called_shot_cue() -> void:
+	_called_shot_row = HBoxContainer.new()
+	_called_shot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_called_shot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_called_shot_row.visible = false
+	_toasts.add_child(_called_shot_row)
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var plate := UiTokens.plate(Palette.BRASS)
+	plate.content_margin_left = UiTokens.GAP_M
+	plate.content_margin_right = UiTokens.GAP_M
+	plate.content_margin_top = UiTokens.GAP_XS
+	plate.content_margin_bottom = UiTokens.GAP_XS
+	badge.add_theme_stylebox_override("panel", plate)
+	_called_shot_row.add_child(badge)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", UiTokens.GAP_S)
+	badge.add_child(line)
+	_called_shot_cap = KeycapView.new(Glyphs.of("haul"), Palette.SAND, 24.0)
+	line.add_child(_called_shot_cap)
+	var label := _label(UiTokens.BODY)
+	label.text = "Hold to call shot"
+	label.add_theme_color_override("font_color", Palette.SAND)
+	line.add_child(label)
+
+
+func _on_called_shot_changed(state: String, _call: String) -> void:
+	if state == "called" and profile != null:
+		profile.add_use("called_shot")
+	var playing: bool = game != null and game.flow != null and game.flow.in_play()
+	_sync_called_shot_cue(playing)
+
+
+func _sync_called_shot_cue(playing: bool) -> void:
+	if _called_shot_row == null:
 		return
-	if verb != "select" or game.player == null:
+	var cs = game.build.get("called_shot") if game != null and game.build != null else null
+	var active: bool = playing and not _quiet and not launch_card.showing() and cs != null \
+		and cs.enabled() and cs.state == "window" and (profile == null or profile.uses("called_shot") == 0)
+	_called_shot_row.visible = active
+
+
+func _on_strike_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
+	if _glance_toast_left > 0.0 or game == null or game.flow == null or not game.flow.in_play():
 		return
-	var pick: int = int(game.player.intent.slot_pick)
-	var bar: Array = AbilitySlots.AbilityState.BAR
-	ability_bar.refuse(bar[pick] if pick >= 0 and pick < bar.size() else "line")
+	if profile == null or profile.uses("plate") > 0:
+		return
+	if not is_instance_valid(enemy) or enemy.get("tint_state") != "slate":
+		return
+	_glance_toast_left = GLANCE_TOAST_COOL
+	toast("Gain speed", Palette.AMBER, "chevron", 2, 1.8)
+
+
+func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
+	match verb:
+		"interact":
+			if reason == "full_hull":
+				toast("Full hull", Palette.SAND, "diamond", 2, 1.4)
+		"haul":
+			ability_bar.refuse(AbilitySlots.AbilityState.SMASH)
+		"boost":
+			ability_bar.refuse(AbilitySlots.AbilityState.MOVEMENT)
+		"harpoon":
+			ability_bar.refuse(AbilitySlots.AbilityState.LINE)
+		"active":
+			var active_slot := tip_slot("active", ability_bar.slots)
+			if active_slot != "":
+				ability_bar.refuse(active_slot)
+		"fire", "select":
+			if game.player != null:
+				var pick: int = int(game.player.intent.slot_pick)
+				var bar: Array = AbilitySlots.AbilityState.BAR
+				var fallback: String = AbilitySlots.AbilityState.WEAPON if verb == "fire" else AbilitySlots.AbilityState.LINE
+				ability_bar.refuse(bar[pick] if pick >= 0 and pick < bar.size() else fallback)
 
 
 func _talk_takes_interact() -> bool:

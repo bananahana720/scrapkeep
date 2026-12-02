@@ -122,6 +122,10 @@ func step_incoming(delta: float) -> void:
 			_incoming.erase(id)
 
 
+static func is_participatory(event_id: String) -> bool:
+	return event_id in EventDirector.PARTICIPATORY
+
+
 func held_ids() -> Array:
 	return _incoming.keys().filter(func(id): return not _incoming[id].has("offer_left"))
 

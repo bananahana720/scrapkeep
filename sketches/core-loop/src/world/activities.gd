@@ -1492,8 +1492,11 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			if s.ticks > int(s.rule.limit_ticks):
 				s.failed = true
 				s.view.finish()
+				if s.tier_label != null:
+					s.tier_label.visible = false
 				for marker in s.target_views:
 					marker.visible = false
+				ctx.events.event_ended.emit(s.id, "lost")
 			elif _touches(ball, s.targets[0]):
 				s.target_views[0].visible = false
 				_finish(s, s.global_position)
@@ -2047,6 +2050,7 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		if s.yard_siren < -MUSTER_WAIT_S:
 			s.yard_called = false
 			s.yard_stood = true
+			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
 	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
 	s.visible = true

@@ -176,6 +176,20 @@ func hold_fraction() -> float:
 	return clampf(float(_hold.get("seconds", 0.0)) / Interactables.HOLD_SECONDS, 0.0, 1.0) if not _hold.is_empty() else 0.0
 
 
+func _find_refused(ball: Vector3):
+	var forward := _forward()
+	var best = null
+	var best_score := -INF
+	for device in devices:
+		if not live(device) or device.spent or not device.near(ball) or device.refusal_reason(ball) == "":
+			continue
+		var facing: float = forward.dot((device.reach_point() - ball).normalized())
+		if facing > best_score:
+			best = device
+			best_score = facing
+	return best
+
+
 func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.flow.in_stage():
 		_hold = {}
@@ -189,6 +203,10 @@ func _physics_process(delta: float) -> void:
 	lock = target
 	if intent.interact_pressed and target != null:
 		_consent(target)
+	elif intent.interact_pressed and target == null:
+		var refused = _find_refused(ball)
+		if refused != null:
+			ctx.events.verb_failed.emit("interact", refused.refusal_reason(ball), refused.reach_point())
 	_step_hold(delta, intent.mount_held)
 	for device in devices.duplicate():
 		if not is_instance_valid(device):

@@ -320,4 +320,6 @@ func slot_record() -> Dictionary:
 	var state := "unavailable" if locked() else ("active" if winding > 0.0 else ("ready" if charges > 0 else "cooling"))
 	return {"id": "active_" + active_id, "icon": "cat_damage", "key": "key_f", "group": "chip",
 		"cooldown_frac": 0.0 if charges >= cap else clampf(1.0 - progress, 0.0, 1.0),
-		"charges": charges, "max_charges": cap, "state": state, "gauge": 0.0, "bonus": bonus}
+		"charge_frac": 0.0 if charges >= cap else clampf(progress, 0.0, 1.0),
+		"charges": charges, "max_charges": cap, "state": state, "gauge": 0.0, "bonus": bonus,
+		"pool": "active", "refill": "contact"}
