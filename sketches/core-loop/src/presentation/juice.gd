@@ -644,7 +644,8 @@ func _flush_weighed() -> Dictionary:
 	if rumble_strength > 0.0:
 		rumble(rumble_fact, rumble_strength)
 	if float(out["stop"]) >= 25.0:
-		out["stop"] = _escalate_heavy_stop(float(out["stop"]))
+		if float(out["stop"]) < 55.0:
+			out["stop"] = _escalate_heavy_stop(float(out["stop"]))
 		var rim_tint: Color = Palette.BRASS if String(out["fact"]) in ["posture_break", "boss_defeated"] else Palette.AMBER
 		_rim_flash(rim_tint, 1.0)
 	_weighed.clear()
