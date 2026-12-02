@@ -192,6 +192,10 @@ var _lore_panel: PanelContainer
 var _lore_left := 0.0
 var _lore_due := false
 var _lore_age := 0.0
+var _lore_cap: KeycapView
+var _glyph_device := ""
+var _glyph_consumable := ""
+var _glyph_fire := ""
 var _corner_chip: Control
 var _lower: Control
 var _restart: Control
@@ -323,7 +327,7 @@ class ConsumableSlot:
 			var armed_icon := Icons.texture("cons_duplicator_spool" if _duplicator_left > 0.0 else "cons_overload_fuse")
 			var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, STRIPE_H + 5.0)
 			draw_texture_rect(armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), false, accent)
-		var cap_id := Glyphs.of_action("cl_consumable", "key_c")
+		var cap_id := Glyphs.consumable()
 		var cap_sz := Keycap.size_of(cap_id, CAP_H)
 		Keycap.draw(self, Vector2(BORDER + cap_sz.x * 0.5 + 2.0, STRIPE_H + CAP_H * 0.5 + 3.0), cap_id, bone, CAP_H)
 		if _duplicator_left > 0.0:
@@ -603,7 +607,8 @@ func _build_lore_pulse() -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.add_child(row)
-	row.add_child(KeycapView.new("key_tab", Palette.SAND, 24.0))
+	_lore_cap = KeycapView.new(Glyphs.notes(), Palette.SAND, 24.0)
+	row.add_child(_lore_cap)
 
 
 func _show_lore() -> void:
@@ -619,6 +624,26 @@ func _reading() -> bool:
 
 func lore_pulse_visible() -> bool:
 	return _lore_panel != null and _lore_panel.visible
+
+
+func _sync_glyphs() -> void:
+	var cons_key := Glyphs.consumable()
+	var fire_key := Glyphs.of("fire")
+	if Glyphs.device == _glyph_device and cons_key == _glyph_consumable and fire_key == _glyph_fire:
+		return
+	_glyph_device = Glyphs.device
+	_glyph_consumable = cons_key
+	_glyph_fire = fire_key
+	if _lore_cap != null:
+		var note_key := Glyphs.notes()
+		if _lore_cap.key != note_key:
+			_lore_cap.key = note_key
+			_lore_cap.custom_minimum_size = Keycap.size_of(note_key, _lore_cap.height)
+			_lore_cap.queue_redraw()
+	if consumable_slot != null and consumable_slot.visible:
+		consumable_slot.queue_redraw()
+	if ability_bar != null:
+		ability_bar.queue_redraw()
 
 
 func _step_lore(delta: float) -> void:
@@ -1527,6 +1552,7 @@ func _process(delta: float) -> void:
 	damage_numbers.step(delta)
 	pickup_lines.step(delta)
 	_step_ach(delta)
+	_sync_glyphs()
 	_step_lore(delta)
 	_follow_rogue()
 

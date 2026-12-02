@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
@@ -49,25 +50,34 @@ class TalkButton extends Button:
 
 	var _bubble: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 7)
 
+	static func _cap() -> String:
+		return "pad_y" if Glyphs.is_pad() else "key_t"
+
+
+	func sync_cap() -> void:
+		custom_minimum_size = Vector2(maxf(Keycap.size_of(_cap(), H).x + 34.0, UiTokens.TARGET), maxf(H + 8.0, UiTokens.TARGET))
+		queue_redraw()
+
+
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		accessibility_name = "Talk"
-		custom_minimum_size = Vector2(maxf(Keycap.size_of("key_t", H).x + 34.0, UiTokens.TARGET), maxf(H + 8.0, UiTokens.TARGET))
+		custom_minimum_size = Vector2(maxf(Keycap.size_of(_cap(), H).x + 34.0, UiTokens.TARGET), maxf(H + 8.0, UiTokens.TARGET))
 		size = custom_minimum_size
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
 	func drawn_words() -> PackedStringArray:
-		return Keycap.words("key_t")
+		return Keycap.words(_cap())
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
 		var tint := UiTokens.TEXT if is_hovered() else Palette.SAND
-		var cap := Keycap.size_of("key_t", H)
-		Keycap.draw(self, Vector2(cap.x * 0.5, size.y * 0.5), "key_t", tint, H)
+		var cap := Keycap.size_of(_cap(), H)
+		Keycap.draw(self, Vector2(cap.x * 0.5, size.y * 0.5), _cap(), tint, H)
 		var at := Vector2(cap.x + 8.0, size.y * 0.5 - 9.0)
 		var bubble_rect := Rect2(at, Vector2(24.0, 16.0))
 		_bubble.border_color = tint
@@ -504,6 +514,8 @@ func _process(_delta: float) -> void:
 
 func _update_talk(shown: bool) -> void:
 	talk.visible = shown
+	if shown:
+		talk.sync_cap()
 	talk.position = Vector2(18.0, screen_size().y * BUBBLE_Y - talk.size.y - 10.0)
 	talk.disabled = not counter.is_open()
 	talk.mouse_filter = Control.MOUSE_FILTER_STOP if counter.is_open() and not pick.is_open() else Control.MOUSE_FILTER_IGNORE

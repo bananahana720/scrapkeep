@@ -3,6 +3,7 @@ extends Button
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -325,7 +326,7 @@ func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
 	_alt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alt_row.visible = false
 	parent.add_child(_alt_row)
-	var alt_cap := KeycapView.new("key_l", Palette.SAND, 20.0)
+	var alt_cap := KeycapView.new("pad_y" if Glyphs.is_pad() else "key_l", Palette.SAND, 20.0)
 	alt_cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_alt_row.add_child(alt_cap)
 	_alt_button = Button.new()

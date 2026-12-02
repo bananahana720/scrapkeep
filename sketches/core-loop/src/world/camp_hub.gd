@@ -128,6 +128,7 @@ var _sleeves: MultiMeshInstance3D
 var _shelved: Array = []
 var _prompt_device := ""
 var _prompt_interact := ""
+var _prompt_jump := ""
 
 
 func setup(game_ref) -> void:
@@ -173,11 +174,16 @@ func _verb_glyph(verb: String) -> String:
 
 func _zone_glyph(zone: Dictionary) -> String:
 	var verb := String(zone.get("verb", ""))
+	var key := String(zone.get("key", ""))
+	if verb == "" and key == "":
+		return ""
+	if Glyphs.is_pad():
+		return Glyphs.of("interact") if verb == "interact" else "pad_a"
 	if verb != "":
 		var glyph := _verb_glyph(verb)
 		zone["key"] = glyph
 		return glyph
-	return String(zone.get("key", ""))
+	return key
 
 
 func _zone_keycode(zone: Dictionary) -> int:
@@ -191,8 +197,8 @@ func _zone_keycode(zone: Dictionary) -> int:
 					var code: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 					if code != KEY_NONE:
 						return code
-	var glyph := _zone_glyph(zone)
-	return OS.find_keycode_from_string(Keycap.label(glyph)) if glyph != "" else KEY_NONE
+	var key := String(zone.get("key", ""))
+	return OS.find_keycode_from_string(Keycap.label(key)) if key != "" else KEY_NONE
 
 
 func _zone_matches_key(zone: Dictionary, keycode: int) -> bool:
@@ -399,7 +405,8 @@ func _process(delta: float) -> void:
 			_end_quip(false)
 	if walking and not _inside.is_empty():
 		var now_interact := Glyphs.of("interact")
-		if Glyphs.device != _prompt_device or now_interact != _prompt_interact:
+		var now_jump := Glyphs.of("jump")
+		if Glyphs.device != _prompt_device or now_interact != _prompt_interact or now_jump != _prompt_jump:
 			_refresh_prompts()
 	if walking and is_instance_valid(_pet) and (_pet_tween == null or not _pet_tween.is_valid()):
 		if EnemyMotion.motion_scale > 0.0:
@@ -781,6 +788,7 @@ func _refresh_prompts() -> void:
 		return
 	_prompt_device = Glyphs.device
 	_prompt_interact = Glyphs.of("interact")
+	_prompt_jump = Glyphs.of("jump")
 	for child in _prompt_box.get_children():
 		_prompt_box.remove_child(child)
 		child.queue_free()

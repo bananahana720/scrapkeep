@@ -10,6 +10,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -442,7 +443,7 @@ func _on_flow_changed(state: String) -> void:
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
 			_queue_level()
-			_footer.setup([{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
+			_footer.setup([{"cap": "pad_a", "say": "start"}] if Glyphs.is_pad() else [{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
 			_footer.visible = true
 			if _prologue_due():
 				_begin_prologue()
@@ -600,7 +601,7 @@ func _show_prologue_line() -> void:
 		_actions.remove_child(child)
 		child.queue_free()
 	var last := _prologue_line == PrologueRows.ROWS.size() - 1
-	var next := ChoiceButton.new("prologue_next", "key_e", "Clock in" if last else "Next")
+	var next := ChoiceButton.new("prologue_next", Glyphs.of("interact"), "Clock in" if last else "Next")
 	next.pressed.connect(advance_prologue)
 	_actions.add_child(next)
 	_fade(true)

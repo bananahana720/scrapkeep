@@ -60,21 +60,21 @@ func _draw() -> void:
 func drawn_words() -> PackedStringArray:
 	match mechanic:
 		"breach":
-			return Keycap.words(Bindings.glyph("haul"))
+			return Keycap.words(Glyphs.of("haul"))
 		"lift":
-			var words := Keycap.words(Bindings.glyph("jump"))
+			var words := Keycap.words(Glyphs.of("jump"))
 			words.append("hold to glide")
 			return words
 		"companion":
 			return PackedStringArray(["2 sockets", "Primer", "Ram", "Escape"])
 		"cast":
-			var words := Keycap.words(Bindings.glyph("active"))
+			var words := Keycap.words(Glyphs.of("active"))
 			words.append(CAST_TIMES)
 			return words
 		"jam":
 			return PackedStringArray(["refund"])
 		"stake":
-			var words := Keycap.words(Bindings.glyph("interact"))
+			var words := Keycap.words(Glyphs.of("interact"))
 			words.append_array(["x1", "x2", "x3"])
 			return words
 		"radio":
@@ -105,7 +105,7 @@ func _breach() -> void:
 	_arrow(Vector2(199, 68), Vector2(199, 96), Palette.ARC)
 	for i in 3:
 		draw_line(Vector2(187 + i * 11, 129), Vector2(191 + i * 9, 145), Palette.COPPER, 3.0, true)
-	Keycap.draw(self, Vector2(59, 42), Bindings.glyph("haul"), Palette.SAND, 25.0)
+	Keycap.draw(self, Vector2(59, 42), Glyphs.of("haul"), Palette.SAND, 25.0)
 	_arrow(Vector2(280, 67), Vector2(235, 92), Palette.ARC)
 
 
@@ -123,7 +123,7 @@ func _lift() -> void:
 	draw_line(Vector2(172, 59), Vector2(181, 70), Palette.SAND, 3.0, true)
 	draw_line(Vector2(222, 59), Vector2(213, 70), Palette.SAND, 3.0, true)
 	_arrow(Vector2(228, 72), Vector2(279, 42), Palette.ARC)
-	Keycap.draw(self, Vector2(68, 39), Bindings.glyph("jump"), Palette.SAND, 24.0)
+	Keycap.draw(self, Vector2(68, 39), Glyphs.of("jump"), Palette.SAND, 24.0)
 	_words("hold to glide", Vector2(22, 77), 16, Palette.SAND)
 
 
@@ -164,7 +164,7 @@ func _grip() -> void:
 
 
 func _cast() -> void:
-	Keycap.draw(self, Vector2(52, 79), Bindings.glyph("active"), Palette.SAND, 26.0)
+	Keycap.draw(self, Vector2(52, 79), Glyphs.of("active"), Palette.SAND, 26.0)
 	_arrow(Vector2(78, 79), Vector2(118, 79), Palette.SAND)
 	_ball(Vector2(172, 79), 20.0)
 	draw_arc(Vector2(172, 79), 31, -PI * 0.5, PI * 0.9, 24, Palette.ARC, 4.0, true)
@@ -192,7 +192,7 @@ func _jam() -> void:
 func _stake() -> void:
 	_plate(Rect2(22, 124, 366, 12), Palette.VERDIGRIS)
 	_plate(Rect2(60, 44, 18, 80), Palette.COPPER)
-	Keycap.draw(self, Vector2(69, 28), Bindings.glyph("interact"), Palette.SAND, 24.0)
+	Keycap.draw(self, Vector2(69, 28), Glyphs.of("interact"), Palette.SAND, 24.0)
 	for i in 3:
 		var at := Vector2(124 + i * 52, 104 - i * 14)
 		draw_rect(Rect2(at - Vector2(18, 10), Vector2(36, 20)), Palette.CHARCOAL)

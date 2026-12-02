@@ -79,7 +79,7 @@ func _run() -> void:
 	var saved_events: Array = InputMap.action_get_events("cl_interact").duplicate()
 	var saved_device := Glyphs.device
 
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("walk entered for rebind test", _screens.walk_live() and _hub.walking)
 
@@ -150,7 +150,7 @@ func _run() -> void:
 
 	_set_interact_events(saved_events)
 	Glyphs.device = saved_device
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(2)
 	_game.free()
 	quit(_t.verdict())

@@ -444,7 +444,7 @@ func _draw_quit_ring() -> void:
 	if fill <= 0.0:
 		return
 	var row: Control = _rows["quit"]
-	var cap := Keycap.size_of("key_x", ChoiceButton.KEY_H)
+	var cap := Keycap.size_of(String(_rows["quit"].key), ChoiceButton.KEY_H)
 	var centre := Vector2(ChoiceButton.PAD + cap.x * 0.5, row.size.y * 0.5)
 	var radius := maxf(cap.x, cap.y) * 0.5 + 6.0
 	_quit_ring.draw_arc(centre, radius, 0.0, TAU, 32, Color(Palette.CHARCOAL, 0.6), 4.0)

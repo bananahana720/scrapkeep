@@ -239,8 +239,14 @@ class TabStrip:
 		custom_minimum_size = Vector2(0.0, H)
 		mouse_filter = Control.MOUSE_FILTER_PASS
 
+	func _tab_caps() -> PackedStringArray:
+		return PackedStringArray(["pad_dl", "pad_dr"] if Glyphs.is_pad() else ["key_q", "key_e"])
+
 	func drawn_words() -> PackedStringArray:
-		var out := PackedStringArray(["Q", "E"])
+		var caps := _tab_caps()
+		var out := PackedStringArray()
+		out.append_array(Keycap.words(caps[0]))
+		out.append_array(Keycap.words(caps[1]))
 		out.append(notes.tab_label())
 		return out
 
@@ -255,7 +261,8 @@ class TabStrip:
 		var list: Array[String] = notes.pages()
 		var x := 0.0
 		var mid := H * 0.5
-		x += Keycap.draw(self, Vector2(CAP * 0.5, mid), "key_q", Palette.SAND, CAP).size.x + 18.0
+		var caps := _tab_caps()
+		x += Keycap.draw(self, Vector2(CAP * 0.5, mid), caps[0], Palette.SAND, CAP).size.x + 18.0
 		_spots.clear()
 		var font := UiFonts.bold()
 		for i in list.size():
@@ -272,7 +279,7 @@ class TabStrip:
 				draw_line(Vector2(x, H - 1.0), Vector2(x + width, H - 1.0), color, 3.0)
 			_spots.append({"index": i, "rect": Rect2(Vector2(x - 6.0, 0.0), Vector2(width + 12.0, H))})
 			x += width + STEP - ICON
-		Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), "key_e", Palette.SAND, CAP)
+		Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), caps[1], Palette.SAND, CAP)
 
 
 func render_page(page: String) -> int:
