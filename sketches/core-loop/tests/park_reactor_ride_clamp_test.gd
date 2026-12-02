@@ -3,6 +3,7 @@ extends SceneTree
 const Reactor = preload("res://src/combat/warden_reactor.gd")
 const Warden = preload("res://src/combat/warden.gd")
 const Tuning = preload("res://src/movement/tuning.gd")
+const ParkMap = preload("res://src/world/park/park_map.gd")
 const T = preload("res://tests/support/t.gd")
 var t = T.new("park_reactor_ride_clamp_test")
 
@@ -74,6 +75,7 @@ func _run() -> void:
 		"peak %.2f, core %.2f, margin %.2f" % [peak, core, margin])
 	m.free()
 	_unmounted_ride_uncapped(margin)
+	_dam_face_outward_sheet_dir()
 	quit(t.verdict())
 
 
@@ -103,4 +105,21 @@ func _unmounted_ride_uncapped(margin: float) -> void:
 		"uncapped %.2f, cap %.2f" % [want_vy, capped])
 	t.check("an unmounted ride keeps its uncapped lift", absf(got_vy - want_vy) < 0.05,
 		"ride vy %.2f, uncapped %.2f, cap %.2f" % [got_vy, want_vy, capped])
+	m.free()
+
+
+func _dam_face_outward_sheet_dir() -> void:
+	var dam := ParkMap.new("res://src/world/park/park_dam.json")
+	var spec := dam.warden_spec()
+	var dir = spec.get("sheet_dir")
+	t.check("park_dam warden_spec names outward sheet_dir from landmark through anchor",
+		dir is Vector3 and dir.is_equal_approx(Vector3(0.0, 0.0, -1.0)),
+		"got %s" % [dir])
+	var m := Mount.new()
+	m.spec = spec
+	var d := Reactor.new()
+	var backward := Vector3.BACK
+	t.check("mount keeps outward sheet_dir even if flat_to_ball points backward",
+		d._face_heading(m).is_equal_approx(Vector3(0.0, 0.0, -1.0)) and not d._face_heading(m).is_equal_approx(backward),
+		"heading %s" % [d._face_heading(m)])
 	m.free()

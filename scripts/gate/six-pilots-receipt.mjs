@@ -4,10 +4,17 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { isMain, writeReceiptOutput } from "../lib/cli.mjs";
+import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { withoutTeardownNoise } from "../sketch-smoke.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { parseSmokeLog } from "./shard.mjs";
+import {
+  checkSubReceipt,
+  gradeTestLog,
+  injectFailingCheck,
+  runModelReceipt,
+  runSmokeTests,
+} from "./test-suite-receipt.mjs";
 
 export const TEST = "world1_run_test";
 export const COMMIT = /^[0-9a-f]{7,40}$/;
@@ -141,11 +148,46 @@ export function runWorld1Test(cwd = root) {
   }
 }
 
+export const PATCH_TEST = "slice1_patch_and_w1_craft_test";
+
+export function buildAlphaReceipt(
+  world1Log,
+  patchLog,
+  weaponCadenceReceipt,
+  head,
+  { runnerOk = true, patchRunnerOk = true, platform = process.platform } = {},
+) {
+  const pilots = buildReceipt(world1Log, head, { runnerOk, platform });
+  const patch = gradeTestLog(PATCH_TEST, patchLog, { runnerOk: patchRunnerOk, platform });
+  const plantedPatch = gradeTestLog(
+    PATCH_TEST,
+    injectFailingCheck(patchLog, "planted: patch kit fault"),
+    { runnerOk: true, platform },
+  );
+  const cadence = checkSubReceipt(weaponCadenceReceipt, head, "WeaponCadence.tla");
+  const plantCaught = pilots.plant_caught && !plantedPatch.ok && cadence.plantCaught;
+  const pass = pilots.pass && patch.ok && cadence.ok && plantCaught;
+  const problems = [];
+  if (!pilots.pass) problems.push(pilots.measured);
+  if (!patch.ok) problems.push(patch.reason);
+  if (!cadence.ok) problems.push(cadence.reason);
+  const measured =
+    problems.length === 0
+      ? `${pilots.measured}; Patch (${PATCH_TEST}, ${patch.checks} checks) PASS; WeaponCadence.tla PASS`
+      : problems.join("; ");
+  return { head, pass, measured, plant_caught: plantCaught };
+}
+
 export function produce({
   cwd = root,
   head = null,
   logPath = null,
+  alpha = false,
+  patchLogPath = null,
+  weaponCadencePath = null,
   run = runWorld1Test,
+  runExtra = runSmokeTests,
+  runModel = runModelReceipt,
   platform = process.platform,
 } = {}) {
   if (logPath) {
@@ -155,7 +197,20 @@ export function produce({
     if (!existsSync(logPath)) {
       throw new Error(`log file not found: ${logPath}`);
     }
-    return buildReceipt(readFileSync(logPath, "utf8"), head, { runnerOk: true, platform });
+    const world1Log = readFileSync(logPath, "utf8");
+    if (!alpha) return buildReceipt(world1Log, head, { runnerOk: true, platform });
+    if (!patchLogPath || !weaponCadencePath) {
+      throw new Error(
+        "--patch-log and --weapon-cadence are required when using --alpha with --log",
+      );
+    }
+    return buildAlphaReceipt(
+      world1Log,
+      readFileSync(patchLogPath, "utf8"),
+      JSON.parse(readFileSync(weaponCadencePath, "utf8")),
+      head,
+      { runnerOk: true, patchRunnerOk: true, platform },
+    );
   }
   const actualHead = cleanHead(cwd);
   if (head !== null) {
@@ -169,37 +224,50 @@ export function produce({
     }
   }
   const ran = run(cwd);
-  return buildReceipt(ran.log, actualHead, { runnerOk: ran.ok, platform });
+  if (!alpha) return buildReceipt(ran.log, actualHead, { runnerOk: ran.ok, platform });
+  const patchRan = patchLogPath
+    ? {
+        logsByTest: { [PATCH_TEST]: readFileSync(patchLogPath, "utf8") },
+        runnerOkMap: { [PATCH_TEST]: true },
+      }
+    : runExtra(cwd, [PATCH_TEST], { prefix: "alpha-patch-pilot-" });
+  const weaponCadenceReceipt = weaponCadencePath
+    ? JSON.parse(readFileSync(weaponCadencePath, "utf8"))
+    : runModel(cwd, "weapon-cadence-safe");
+  return buildAlphaReceipt(
+    ran.log,
+    patchRan.logsByTest[PATCH_TEST],
+    weaponCadenceReceipt,
+    actualHead,
+    {
+      runnerOk: ran.ok,
+      patchRunnerOk: patchRan.runnerOkMap[PATCH_TEST] !== false,
+      platform,
+    },
+  );
 }
 
 export function parseArgs(argv) {
-  const args = { head: null, logPath: null, out: null };
-  const take = (i, flag) => {
-    const val = argv[i + 1];
-    if (val === undefined || val === "" || val.startsWith("--")) {
-      throw new Error(`${flag} requires a value`);
-    }
-    return val;
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--head") args.head = take(i++, a);
-    else if (a.startsWith("--head=")) args.head = a.slice("--head=".length);
-    else if (a === "--log") args.logPath = take(i++, a);
-    else if (a.startsWith("--log=")) args.logPath = a.slice("--log=".length);
-    else if (a === "--out") args.out = take(i++, a);
-    else if (a.startsWith("--out=")) args.out = a.slice("--out=".length);
-    else throw new Error(`unknown argument: ${a}`);
-  }
-  if (args.logPath && !args.head) {
+  const { values } = parseCliArgs(argv, {
+    flags: ["alpha"],
+    values: ["head", "log", "out", "patch-log", "weapon-cadence"],
+  });
+  if (values.log && !values.head) {
     throw new Error(
-      "usage: six-pilots-receipt.mjs --head <sha> --log <world1_run_test.log> [--out <file>] (or omit both --log and --head to run on a clean checkout)",
+      "usage: six-pilots-receipt.mjs [--alpha] --head <sha> --log <world1_run_test.log> [--patch-log <file> --weapon-cadence <file>] [--out <file>]",
     );
   }
-  if (args.head && !COMMIT.test(args.head)) {
-    throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${args.head}"`);
+  if (values.head && !COMMIT.test(values.head)) {
+    throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${values.head}"`);
   }
-  return args;
+  return {
+    alpha: values.alpha,
+    head: values.head ?? null,
+    logPath: values.log ?? null,
+    out: values.out ?? null,
+    patchLogPath: values["patch-log"] ?? null,
+    weaponCadencePath: values["weapon-cadence"] ?? null,
+  };
 }
 
 function main(argv) {

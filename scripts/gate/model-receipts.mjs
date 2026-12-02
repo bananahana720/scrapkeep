@@ -536,17 +536,46 @@ export function produce(id, { root, head, java, jar, workers, minutes, log = () 
   return buildReceipt({ head, real, plants, drift: { sync, files }, gaps: row.gaps });
 }
 
+export function summarizeAllModels(receiptsById, head) {
+  const ids = Object.keys(ROWS);
+  const passing = ids.filter((id) => receiptsById?.[id]?.pass === true);
+  const caught = ids.filter((id) => receiptsById?.[id]?.plant_caught === true);
+  const headOk = ids.every(
+    (id) =>
+      typeof receiptsById?.[id]?.head === "string" &&
+      (head.startsWith(receiptsById[id].head) || receiptsById[id].head.startsWith(head)),
+  );
+  const missing = ids.filter((id) => receiptsById?.[id]?.pass !== true);
+  const missedPlants = ids.filter((id) => receiptsById?.[id]?.plant_caught !== true);
+  const plantCaught = caught.length === ids.length;
+  const pass = passing.length === ids.length && plantCaught && headOk;
+  const parts = [`${passing.length} of ${ids.length} TLA+ formal models passed live TLC`];
+  if (missing.length) parts.push(`failed: ${missing.join(", ")}`);
+  if (!headOk) parts.push(`head mismatch against ${head.slice(0, 12)}`);
+  parts.push(
+    plantCaught
+      ? `plant: ${caught.length} of ${ids.length} models caught all broken-*.cfg mutants`
+      : `plant: missed mutant verification in ${missedPlants.join(", ")}`,
+  );
+  return {
+    head,
+    pass,
+    measured: parts.join("; "),
+    plant_caught: plantCaught,
+  };
+}
+
 function main(argv) {
   let args;
   try {
-    args = parseKeyValueFlags(argv);
+    args = parseKeyValueFlags(argv, { booleanFlags: ["all"] });
   } catch (error) {
     console.error(`model-receipts: ${error.message}`);
     return 2;
   }
   if (!args.out || (args.row && !ROWS[args.row])) {
     console.error(
-      `usage: model-receipts.mjs --out <dir> [--row ${Object.keys(ROWS).join("|")}] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
+      `usage: model-receipts.mjs --out <dir> [--all] [--row ${Object.keys(ROWS).join("|")}] [--jar <tla2tools.jar>] [--workers <n>] [--timeout-min <n>]`,
     );
     return 2;
   }
@@ -575,6 +604,7 @@ function main(argv) {
   }
   mkdirSync(args.out, { recursive: true });
   let ok = true;
+  const receiptsById = {};
   for (const id of args.row ? [args.row] : Object.keys(ROWS)) {
     const receipt = produce(id, {
       root,
@@ -585,10 +615,20 @@ function main(argv) {
       minutes: Number(args["timeout-min"] ?? TIMEOUT_MIN),
       log: (m) => console.error(m),
     });
+    receiptsById[id] = receipt;
     const file = resolve(args.out, `${id}.json`);
     writeJsonAtomic(file, receipt);
     console.log(`${id}: ${receipt.pass ? "PASS" : "FAIL"} ${receipt.measured} -> ${file}`);
     ok &&= receipt.pass;
+  }
+  if (!args.row) {
+    const summary = summarizeAllModels(receiptsById, head);
+    const summaryFile = resolve(args.out, "alpha-formal-models-11.json");
+    writeJsonAtomic(summaryFile, summary);
+    console.log(
+      `alpha-formal-models-11: ${summary.pass ? "PASS" : "FAIL"} ${summary.measured} -> ${summaryFile}`,
+    );
+    ok &&= summary.pass;
   }
   return ok ? 0 : 1;
 }

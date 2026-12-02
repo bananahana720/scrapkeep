@@ -4,12 +4,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { isMain, writeReceiptOutput } from "../lib/cli.mjs";
+import { REPO_ROOT, isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
 import { applyBaseline } from "../sketch-lint.mjs";
 import { SOURCES, lintFile, parseBoundKeys, parseNames } from "../sketch-lint-words.mjs";
 import { withoutTeardownNoise } from "../sketch-smoke.mjs";
 import { cleanHead, root } from "./clean-head.mjs";
 import { parseSmokeLog } from "./shard.mjs";
+import { COMMIT, commitsMatch } from "./test-suite-receipt.mjs";
 
 export const BUDGET_TESTS = ["ui_word_budget_test", "ui_word_budget_first_find_test"];
 export const PLANT_PATH = "sketches/core-loop/src/ui/_planted_label.gd";
@@ -167,35 +168,128 @@ export function buildReceipt({ lint, budget, plant, head, platform = process.pla
   return { head, pass, measured: parts.join("; "), plant_caught: plantCaught };
 }
 
+export function gradeFilmReport(report, head) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) {
+    return { ok: false, reason: "first-timer film report missing" };
+  }
+  if (report.head && !commitsMatch(report.head, head)) {
+    return {
+      ok: false,
+      reason: `first-timer film head ${String(report.head).slice(0, 12)} does not match ${head.slice(0, 12)}`,
+    };
+  }
+  const openCount = Array.isArray(report.findings)
+    ? report.findings.filter((f) => ["blocker", "major", "minor"].includes(f.grade ?? f.severity))
+        .length
+    : Number(report.open_findings ?? 0);
+  const ok = report.pass === true && openCount === 0;
+  return {
+    ok,
+    reason: ok ? null : `first-timer film open findings=${openCount} pass=${Boolean(report.pass)}`,
+  };
+}
+
+export function gradeControlFilmReport(report, head) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) {
+    return { ok: false, plantCaught: false, reason: "control film report missing" };
+  }
+  if (report.head && !commitsMatch(report.head, head)) {
+    return {
+      ok: false,
+      plantCaught: false,
+      reason: `control film head ${String(report.head).slice(0, 12)} does not match ${head.slice(0, 12)}`,
+    };
+  }
+  const caught = report.plant_caught === true || report.caught === true;
+  return {
+    ok: caught,
+    plantCaught: caught,
+    reason: caught ? null : "planted objective control film fault was not caught",
+  };
+}
+
+export function buildAlphaReceipt({
+  lint,
+  budget,
+  plant,
+  filmReport,
+  controlFilmReport,
+  head,
+  platform = process.platform,
+}) {
+  const base = buildReceipt({ lint, budget, plant, head, platform });
+  const film = gradeFilmReport(filmReport, head);
+  const control = gradeControlFilmReport(controlFilmReport, head);
+  const plantCaught = base.plant_caught && control.plantCaught;
+  const pass = base.pass && film.ok && plantCaught;
+  const extras = [];
+  if (film.ok) extras.push("first-timer GPU film PASS");
+  else extras.push(film.reason);
+  if (control.plantCaught) extras.push("control plant-objective film caught");
+  else extras.push(control.reason);
+  return {
+    head,
+    pass,
+    measured: `${base.measured}; ${extras.join("; ")}`,
+    plant_caught: plantCaught,
+  };
+}
+
 export function produce({
   cwd = root,
+  head = null,
+  alpha = false,
+  filmPath = null,
+  controlFilmPath = null,
   runLint = runSketchLint,
   runBudget = runWordBudgetTests,
   runPlant = runPlantedWordLint,
   platform = process.platform,
 } = {}) {
-  const head = cleanHead(cwd);
+  const resolvedHead = cleanHead(cwd);
+  if (head !== null && !commitsMatch(resolvedHead, head)) {
+    throw new Error(
+      `--head ${head} does not match clean checkout HEAD ${resolvedHead.slice(0, 12)}`,
+    );
+  }
   const lint = runLint(cwd);
   const budget = runBudget(cwd);
   const plant = runPlant(cwd);
-  return buildReceipt({ lint, budget, plant, head, platform });
+  if (!alpha && !filmPath && !controlFilmPath) {
+    return buildReceipt({ lint, budget, plant, head: resolvedHead, platform });
+  }
+  if (!filmPath || !controlFilmPath) {
+    throw new Error("--film and --control-film are required with --alpha");
+  }
+  return buildAlphaReceipt({
+    lint,
+    budget,
+    plant,
+    filmReport: JSON.parse(readFileSync(filmPath, "utf8")),
+    controlFilmReport: JSON.parse(readFileSync(controlFilmPath, "utf8")),
+    head: resolvedHead,
+    platform,
+  });
 }
 
 export function parseArgs(argv) {
-  const args = { out: null };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--out") {
-      const val = argv[++i];
-      if (!val || val.startsWith("--")) throw new Error("--out requires a value");
-      args.out = val;
-    } else if (a.startsWith("--out=")) {
-      args.out = a.slice("--out=".length);
-    } else {
-      throw new Error(`unknown argument: ${a}`);
-    }
+  const { values } = parseCliArgs(argv, {
+    flags: ["alpha"],
+    values: ["out", "head", "film", "control-film"],
+  });
+  if (values.head && !COMMIT.test(values.head)) {
+    throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${values.head}"`);
   }
-  return args;
+  if (values.alpha && (!values.film || !values["control-film"])) {
+    throw new Error("--alpha requires --film <file> and --control-film <file>");
+  }
+  return {
+    alpha: values.alpha,
+    out: values.out ?? null,
+    head: values.head ?? null,
+    filmPath: values.film ?? null,
+    controlFilmPath: values["control-film"] ?? null,
+  };
 }
 
 function main(argv) {
@@ -203,7 +297,7 @@ function main(argv) {
   let receipt;
   try {
     args = parseArgs(argv);
-    receipt = produce();
+    receipt = produce(args);
   } catch (e) {
     console.error(String(e?.message ?? e));
     return 2;

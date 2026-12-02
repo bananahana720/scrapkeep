@@ -598,7 +598,7 @@ func _visual(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 
 
 func _bay_mat(color: Color, emit := 0.0) -> Material:
-	return Palette.solid(color, emit) if emit > 0.0 else _paint(color)
+	return PropMeshes.weathered_material(color, 0.72, 0.25, emit, "bay_emit") if emit > 0.0 else _paint(color)
 
 
 func _paint(color: Color, kind := 1, size := Vector3.ZERO, original: Material = null) -> Material:

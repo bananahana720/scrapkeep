@@ -275,7 +275,6 @@ static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs:
 			best_score = score
 			best = cand
 	return best
-	return best
 
 
 static func _facing(dir: Vector3) -> Basis:

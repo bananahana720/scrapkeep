@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { isMain, parseKeyValueFlags, writeReceiptOutput } from "../lib/cli.mjs";
+import { isMain, parseCliArgs, writeReceiptOutput } from "../lib/cli.mjs";
+import { cleanHead, root } from "./clean-head.mjs";
+import { COMMIT, gradeTestLog, injectFailingCheck, runSmokeTests } from "./test-suite-receipt.mjs";
 
 export const LOOPS = ["heat", "overtime", "called_shot", "marked_hull", "moss_scale", "carry_core"];
 export const MIN_CHECKS = 20;
+export const ELEVATION_TEST = "archetype_synergies_elevation_test";
+export const ELEVATION_PLANTS = [
+  "[planted negative control: duplicate evolution ingredient caught]",
+  "[planted control: single part wakes neither W52 synergy]",
+  "[planted control: single part readies no evolution]",
+];
 
 const jsonLines = (text, tag) =>
   text
@@ -55,21 +63,99 @@ export function buildReceipt(text, head) {
   return { head, pass, measured, plant_caught: caught };
 }
 
+export function buildAlphaReceipt(
+  sittingText,
+  elevationText,
+  head,
+  { elevationRunnerOk = true, platform = process.platform } = {},
+) {
+  const base = buildReceipt(sittingText, head);
+  const elev = gradeTestLog(ELEVATION_TEST, elevationText, {
+    runnerOk: elevationRunnerOk,
+    platform,
+    plantPrefixes: ELEVATION_PLANTS,
+  });
+  const plantedElev = gradeTestLog(
+    ELEVATION_TEST,
+    injectFailingCheck(elevationText, "planted: synergy check"),
+    { runnerOk: true, platform, plantPrefixes: ELEVATION_PLANTS },
+  );
+  const synthCaught = !plantedElev.ok;
+  const plantCaught = base.plant_caught && elev.missingPlants.length === 0 && synthCaught;
+  const pass = base.pass && elev.ok && plantCaught;
+  const measured = elev.ok
+    ? `${base.measured}; ${ELEVATION_TEST} PASS (${elev.checks} checks, 3 archetypes >= 1.5x, planted controls caught)`
+    : `${base.measured}; ${elev.reason}`;
+  return { head, pass, measured, plant_caught: plantCaught };
+}
+
+export function produce({
+  cwd = root,
+  head = null,
+  logPath = null,
+  elevationLogPath = null,
+  runAll = false,
+  run = runSmokeTests,
+  platform = process.platform,
+} = {}) {
+  if (!runAll && logPath) {
+    if (typeof head !== "string" || !COMMIT.test(head)) {
+      throw new Error("--head <7..40 hex sha> is required");
+    }
+    const sittingText = readFileSync(logPath, "utf8");
+    if (!elevationLogPath) return buildReceipt(sittingText, head);
+    return buildAlphaReceipt(sittingText, readFileSync(elevationLogPath, "utf8"), head, {
+      platform,
+    });
+  }
+  const actualHead = cleanHead(cwd);
+  if (head !== null && !actualHead.startsWith(head) && !head.startsWith(actualHead)) {
+    throw new Error(`--head ${head} does not match clean checkout HEAD ${actualHead.slice(0, 12)}`);
+  }
+  const ran = run(cwd, ["sitting_played_run_test", ELEVATION_TEST], { prefix: "alpha-synergies-" });
+  return buildAlphaReceipt(
+    ran.logsByTest.sitting_played_run_test,
+    ran.logsByTest[ELEVATION_TEST],
+    actualHead,
+    {
+      elevationRunnerOk: ran.runnerOkMap[ELEVATION_TEST] !== false,
+      platform,
+    },
+  );
+}
+
+export function parseArgs(argv) {
+  const { values } = parseCliArgs(argv, {
+    flags: ["run"],
+    values: ["log", "elevation-log", "head", "out"],
+  });
+  if (values.head && !COMMIT.test(values.head)) {
+    throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${values.head}"`);
+  }
+  if (!values.run && (!values.log || !values.head)) {
+    throw new Error(
+      "usage: sitting-played-receipt.mjs --log <test output> [--elevation-log <elevation output>] --head <commit> [--out <file>] (or --run on clean checkout)",
+    );
+  }
+  return {
+    runAll: values.run,
+    logPath: values.log ?? null,
+    elevationLogPath: values["elevation-log"] ?? null,
+    head: values.head ?? null,
+    out: values.out ?? null,
+  };
+}
+
 function main(argv) {
   let args;
+  let receipt;
   try {
-    args = parseKeyValueFlags(argv);
+    args = parseArgs(argv);
+    receipt = produce(args);
   } catch (error) {
     console.error(`sitting-played-receipt: ${error.message}`);
     return 2;
   }
-  if (!args.log || !args.head) {
-    console.error(
-      "usage: sitting-played-receipt.mjs --log <test output> --head <commit> [--out <file>]",
-    );
-    return 2;
-  }
-  const receipt = buildReceipt(readFileSync(args.log, "utf8"), args.head);
   return writeReceiptOutput(receipt, args.out);
 }
 

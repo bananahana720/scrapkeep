@@ -50,7 +50,18 @@ func breathers() -> Array:
 
 
 func warden_spec() -> Dictionary:
-	return park["landmark"]["warden"].duplicate(true) if ok else {}
+	if not ok:
+		return {}
+	var out: Dictionary = park["landmark"]["warden"].duplicate(true)
+	if String(out.get("mounting", "")) == "dam_face" and not out.has("sheet_dir"):
+		var landmark_row: Dictionary = park.get("landmark", {})
+		var at = landmark_row.get("at", [])
+		var anchor = out.get("anchor", [])
+		if at is Array and at.size() >= 2 and anchor is Array and anchor.size() >= 3:
+			var outward := Vector3(float(anchor[0]) - float(at[0]), 0.0, float(anchor[2]) - float(at[1]))
+			if outward.length() > 0.01:
+				out["sheet_dir"] = outward.normalized()
+	return out
 
 
 const NOT_FIGHTS := ["sluice_surge"]

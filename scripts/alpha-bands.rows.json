@@ -191,9 +191,9 @@
       "label": "Stages 1-6 Wardens and Brindle/Waking/Mind posture bands and fairness hold",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "npm run sketch:fast -- --test posture_bands_dam_test --test posture_bands_flume_test --test posture_bands_pit_test --test posture_bands_sinkhole_test --test posture_bands_islands_test --test posture_bands_mind_test",
+      "producer": "node scripts/gate/wardens-posture-receipt.mjs --out <dir>/alpha-wardens-posture.json",
       "plant": "a Warden or boss with its telegraph removed or posture window flattened must fail its band",
-      "basis": "rulings cu, eq: posture calibration across Spillway, Dig, and Highdraft including graduated posture_bands_mind_test"
+      "basis": "rulings cu, eq: posture calibration across Spillway, Dig, and Highdraft including graduated posture_bands_mind_test and bot_fairness_test"
     },
     {
       "id": "alpha-synergies-compounding",
@@ -203,9 +203,9 @@
       "label": "Kinetic, Summon, and Overheat compounding synergies, mutations, and Redline/Overtime/CalledShot fire cleanly",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/sitting-played-receipt.mjs --log <sitting_played_run_test.log> --head <sha> --out <dir>/alpha-synergies-compounding.json",
+      "producer": "node scripts/gate/sitting-played-receipt.mjs --log <sitting_played_run_test.log> --elevation-log <archetype_synergies_elevation_test.log> --head <sha> --out <dir>/alpha-synergies-compounding.json",
       "plant": "one synergy family (Kinetic, Summon, or Overheat) or loop switch disabled must read as a miss",
-      "basis": "ruling eg and Wave 51 growth loops: compounding synergies, kit-swap relics, and Redline/Overtime/CalledShot"
+      "basis": "ruling eg and Wave 51-52 growth loops: compounding synergies, kit-swap relics, and Redline/Overtime/CalledShot"
     },
     {
       "id": "alpha-progression-patch",
@@ -215,9 +215,9 @@
       "label": "rewards bank once across crashes and hidden 7th pilot Patch unlock trail saves cleanly",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/model-receipts.mjs --row rewards-banked-once --out <dir> && npm run sketch:fast -- --test hidden_pilots_test",
+      "producer": "node scripts/gate/progression-patch-receipt.mjs --rewards <dir>/rewards-banked-once.json --earned <dir>/earned-save-safe.json --out <dir>/alpha-progression-patch.json",
       "plant": "removing the settle ledger (rewards-broken-ledger.cfg) or breaking HIDDEN_PILOTS persistence must fail",
-      "basis": "Rewards.tla, EarnedSave.tla, and STATE.md: hidden 7th pilot Patch behind HIDDEN_PILOTS/HIDDEN_SHELLS"
+      "basis": "Rewards.tla, EarnedSave.tla, and STATE.md: hidden 7th pilot Patch behind HIDDEN_PILOTS/HIDDEN_SHELLS and Patch work-order persistence"
     },
     {
       "id": "alpha-pilots-cadence",
@@ -227,7 +227,7 @@
       "label": "all six skill-cadence pilots plus Patch clear Stages 1-6 with zero script errors",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/six-pilots-receipt.mjs --out <dir>/alpha-pilots-cadence.json",
+      "producer": "node scripts/gate/six-pilots-receipt.mjs --alpha --weapon-cadence <dir>/weapon-cadence-safe.json --out <dir>/alpha-pilots-cadence.json",
       "plant": "a script error planted in any pilot kit (Sable, Rivet, Kest, Tarn, Tally, Cannon, or Patch) must fail",
       "basis": "WeaponCadence.tla and six-pilots-receipt.mjs extended to full-alpha roster + Patch"
     },
@@ -239,9 +239,9 @@
       "label": "Stages 1-6 map standard, Normal-mode EliteAffixes, neutral Old Works haulers, and cross-faction hazards hold",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/map-standard-receipt.mjs --out <dir>/alpha-stages-elites-haulers.json && node scripts/gate/model-receipts.mjs --row hazards-hit-everyone --out <dir>",
+      "producer": "node scripts/gate/stages-elites-haulers-receipt.mjs --hazards <dir>/hazards-hit-everyone.json --out <dir>/alpha-stages-elites-haulers.json",
       "plant": "an elite affix raising HP without behavior change, a hauler skipping neutral faction rules, or hazard-broken-skipenemies.cfg must fail",
-      "basis": "rulings ct, eh: ten-point map standard across 6 parks, Normal-mode behavioral EliteAffixes, 5-tier destructibles, neutral Old Works haulers, HazardCycle.tla"
+      "basis": "rulings ct, eh: ten-point map standard, all 6 parks, Normal-mode behavioral EliteAffixes, 5-tier destructibles, neutral Old Works haulers, HazardCycle.tla"
     },
     {
       "id": "alpha-look-cutaway-cvd",
@@ -251,9 +251,9 @@
       "label": "cutaway hero proportions, graphic-novel ink/HUD, CVD palette separation, and zero stand-ins hold",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/stand-ins-receipt.mjs --out <dir>/alpha-look-cutaway-cvd.json && npm run sketch:fast -- --test colour_cvd_test --test ui_text_floor_test --test reticle_over_pilot_test",
+      "producer": "node scripts/gate/look-cutaway-cvd-receipt.mjs --out <dir>/alpha-look-cutaway-cvd.json",
       "plant": "a planted code box (PRIM_PLANT=dam_box) or CVD pair collision in Palette must fail",
-      "basis": "rulings dm, ek, en: cutaway heroic weapons, Palette.KINDNESS separation, and zero stand-ins"
+      "basis": "rulings dm, ek, en: cutaway heroic weapons, Palette.KINDNESS separation, UI text floor, and zero stand-ins"
     },
     {
       "id": "alpha-audio-3stem-dj",
@@ -263,7 +263,7 @@
       "label": "3-stem AceSequencer, Sound V4 arbiter, set-director transitions, and LUFS/true-peak limits hold across Worlds 1-3",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/sound-levels-receipt.mjs --out <dir>/alpha-audio-3stem-dj.json && npm run sketch:fast -- --test sound_musical_test --test set_director_test",
+      "producer": "node scripts/gate/audio-3stem-dj-receipt.mjs --sound-arbiter <dir>/sound-arbiter-safe.json --out <dir>/alpha-audio-3stem-dj.json",
       "plant": "a stem 6 LU too loud or a SoundArbiter lease collision must fail",
       "basis": "SoundArbiter.tla, Lyria 3.5 -> htdemucs 3-stem AceSequencer, and --set-director DJ set"
     },
@@ -275,7 +275,7 @@
       "label": "LEGIBILITY section 13 word lint, HUD word budget, and first-timer film read pass with zero regressions",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/words-on-screen-receipt.mjs --out <dir>/alpha-clarity-words-film.json",
+      "producer": "node scripts/gate/words-on-screen-receipt.mjs --alpha --film <dir>/eye-first-timer.json --control-film <dir>/eye-control-objective.json --out <dir>/alpha-clarity-words-film.json",
       "plant": "a label restating its value (W6) or an uncaught planted fault in the control film must fail",
       "basis": "ruling cx, dz: LEGIBILITY.md section 13 word budget and blind first-timer film read"
     },
@@ -299,7 +299,7 @@
       "label": "full release gate is CLEAN and installed Scrapkeep.AppImage matches release HEAD",
       "status": "gate",
       "cadence": "sitting",
-      "producer": "node scripts/gate/release-gate-receipt.mjs --plan <plan> --head <sha> --out <dir>/release-gate.json && node scripts/gate/installed-build-receipt.mjs --out <dir>/alpha-release-gate-installed.json",
+      "producer": "node scripts/gate/release-gate-installed-receipt.mjs --plan <plan> --head <sha> --appimage <appimage> --out <dir>/alpha-release-gate-installed.json",
       "plant": "a red shard in the tally or an AppImage stamped with another commit must read as a miss",
       "basis": "ORCHESTRATOR.md release gate and packed Linux AppImage + 4-action .desktop launcher"
     },

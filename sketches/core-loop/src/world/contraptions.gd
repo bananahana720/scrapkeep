@@ -933,10 +933,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	root.name = spec["id"]
 	add_child(root)
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = float(spec["radius"]) - 0.6
-	tm.outer_radius = spec["radius"]
-	ring.mesh = tm
+	ring.mesh = PropMeshes.launcher_mouth_ring(float(spec["radius"]))
 	ring.material_override = _ring_mat
 	ring.position = mouth + Vector3.DOWN * 0.8
 	root.add_child(ring)
@@ -959,11 +956,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 			_skin_views(spec, "trebuchet", arm, Transform3D.IDENTITY, "arm", false)
 		"geyser" when skinned:
 			var steam := MeshInstance3D.new()
-			var steam_mesh := CylinderMesh.new()
-			steam_mesh.top_radius = 2.4
-			steam_mesh.bottom_radius = 1.6
-			steam_mesh.height = 10.0
-			steam.mesh = steam_mesh
+			steam.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
 			steam.material_override = _steam_mat
 			steam.position = mouth + Vector3.UP * 4.0
 			root.add_child(steam)
@@ -981,10 +974,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 			root.add_child(barrel)
 			arm = barrel
 			var band := MeshInstance3D.new()
-			var km := TorusMesh.new()
-			km.inner_radius = 2.2
-			km.outer_radius = 2.9
-			band.mesh = km
+			band.mesh = PropMeshes.cannon_band_collar()
 			band.material_override = _copper_mat
 			band.position = barrel.position
 			band.basis = barrel.basis
@@ -1019,11 +1009,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 			root.add_child(arm)
 		"geyser":
 			var column := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 2.4
-			cm.bottom_radius = 1.6
-			cm.height = 10.0
-			column.mesh = cm
+			column.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
 			column.material_override = _steam_mat
 			column.position = mouth + Vector3.UP * 4.0
 			root.add_child(column)
@@ -1052,25 +1038,26 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
 	var cable := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.18
-	cm.bottom_radius = 0.18
-	cm.height = from.distance_to(to)
-	cable.mesh = cm
+	cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
 	cable.material_override = _needle_mat
 	cable.position = (from + to) * 0.5
 	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
 	add_child(cable)
 	var hook := MeshInstance3D.new()
-	var hm := TorusMesh.new()
-	hm.inner_radius = float(spec["radius"]) - 0.5
-	hm.outer_radius = spec["radius"]
-	hook.mesh = hm
+	hook.mesh = PropMeshes.grapple_target_ring(float(spec["radius"]))
 	hook.material_override = _hook_mat
 	hook.position = from
 	hook.basis = Basis.looking_at(Vector3(to.x - from.x, 0.0, to.z - from.z).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
 	_range_part(hook)
 	add_child(hook)
+	var shackle := MeshInstance3D.new()
+	shackle.name = "GrappleShackle"
+	shackle.mesh = PropMeshes.grapple_hook_anchor()
+	shackle.material_override = PropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.08), 0.56, 0.52, 0.0, "grapple_shackle")
+	shackle.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
+	_range_part(shackle)
+	hook.add_child(shackle)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0}
 
 
@@ -1117,11 +1104,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		var vat: Vector2 = vent["at"]
 		var vfoot: Vector3 = ground.call(vat.x, vat.y, 0.0)
 		plume = MeshInstance3D.new()
-		var pm := CylinderMesh.new()
-		pm.top_radius = 3.0
-		pm.bottom_radius = 1.4
-		pm.height = 18.0
-		plume.mesh = pm
+		plume.mesh = PropMeshes.fluted_plume_column(1.4, 3.0, 18.0)
 		plume.material_override = Palette.unshaded(Color(Palette.ANCIENT, 0.35))
 		plume.position = vfoot + Vector3.UP * 9.0
 		plume.visible = false
@@ -1222,10 +1205,7 @@ func _build_sluice_valve(spec: Dictionary) -> Dictionary:
 	if price > 0:
 		pay_ring = MeshInstance3D.new()
 		pay_ring.name = id + "_pay_ring"
-		var pr := TorusMesh.new()
-		pr.inner_radius = 0.65
-		pr.outer_radius = 0.85
-		pay_ring.mesh = pr
+		pay_ring.mesh = PropMeshes.sluice_pay_ring()
 		pay_ring.material_override = _ring_mat
 		pay_ring.position = foot + Vector3.UP * 0.45
 		holder.add_child(pay_ring)
@@ -1677,11 +1657,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
 	var column := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = float(spec["radius"]) * 1.3
-	cm.bottom_radius = float(spec["radius"]) * 0.5
-	cm.height = spec["height"]
-	column.mesh = cm
+	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, float(spec["height"]))
 	column.material_override = Palette.unshaded(Color(Palette.SAND, 0.12))
 	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
 	add_child(column)
@@ -1737,10 +1713,7 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 func _puff(at: Vector3, size: float) -> void:
 	var node := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 1.0
-	s.height = 2.0
-	node.mesh = s
+	node.mesh = PropMeshes.steam_puff_cloud()
 	node.material_override = _steam_mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.position = to_local(at) if is_inside_tree() else at
@@ -1751,12 +1724,11 @@ func _puff(at: Vector3, size: float) -> void:
 
 
 func _dashed_ring(at: Vector3, radius: float) -> void:
+	var dash_mesh := PropMeshes.vent_dash_segment(radius * TAU / 32.0)
 	for k in 16:
 		var a := TAU * k / 16.0
 		var dash := MeshInstance3D.new()
-		var dm := BoxMesh.new()
-		dm.size = Vector3(0.3, 0.06, radius * TAU / 32.0)
-		dash.mesh = dm
+		dash.mesh = dash_mesh
 		dash.material_override = _gauge_mat
 		dash.position = at + Vector3(cos(a), 0.0, sin(a)) * radius
 		dash.rotation.y = -a

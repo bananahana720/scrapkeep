@@ -191,7 +191,7 @@ window.SITTING = {
       ],
       rulings: [
         {
-          text: "Only unlocks carry over between runs. A full-alpha run is three worlds (Stages 1-6), one retry per world, 30 to 45 minutes.",
+          text: "Only unlocks carry over between runs. A full-alpha run is three worlds (Stages 1-6), earned Spare Frame (EarnedSave.tla), 30 to 45 minutes.",
           src: "DECISIONS.md, older rulings",
         },
         {
@@ -445,7 +445,7 @@ window.SITTING = {
         "Accept: fights are chaotic, learnable, and fair under ruling cu; Normal-tier behavioral elites add variety without HP bloat; a full 6-stage run lands in 30-45 minutes.",
       try: [
         "Play through Spillway (Dam, Flume, Brindle) and compare your pace against bot medians (7.2 min skipper, 20.8 min completionist).",
-        "Play a full Stages 1-6 run through Dig and Highdraft and note total wall time (target 30-45 min), retry usage, and difficulty curve.",
+        "Play a full Stages 1-6 run through Dig and Highdraft and note total wall time (target 30-45 min), Spare Frame usage, and difficulty curve.",
         "Fight Normal-mode behavioral elites (EliteAffixes) across Worlds 1-3 and confirm they change tactics rather than inflating health bars.",
         "Leave a Dispatcher unanswered briefly and judge whether its drop escalation (chaser 8 s -> hooker 4.5 s -> brute 3 s) feels fair.",
         "Test HARD ladder rungs after a win and verify pressure punishes stalling without stopping a rolling, turning ball.",
