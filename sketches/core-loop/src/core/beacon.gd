@@ -2,8 +2,10 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const ROSTER_DIG_PATH := "res://src/combat/roster_dig.gd"
 
@@ -20,10 +22,22 @@ static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
 static var _shared_mast_cyl: CylinderMesh
 static var _shared_mast_mat: StandardMaterial3D
-static var _shared_lantern_bulb: SphereMesh
-static var _shared_mast_bulb: SphereMesh
-static var _shared_torus: TorusMesh
+static var _shared_lantern_bulb: ArrayMesh
+static var _shared_mast_bulb: ArrayMesh
+static var _shared_torus: ArrayMesh
 static var _roster_dig = null
+
+
+static func reset_for_tests() -> void:
+	_packed_models.clear()
+	_slot_materials.clear()
+	_shared_mast_cyl = null
+	_shared_mast_mat = null
+	_shared_lantern_bulb = null
+	_shared_mast_bulb = null
+	_shared_torus = null
+	_roster_dig = null
+	PropMeshes.reset_for_tests()
 
 
 static func _dig_roster():
@@ -42,6 +56,9 @@ var _ring_material: StandardMaterial3D
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
 var _core: MeshInstance3D
+var _collar: MeshInstance3D
+var _mast_proxy: MeshInstance3D
+var _signal_spire: MeshInstance3D
 var _state_views: Array[MeshInstance3D] = []
 var _lens_centre := Vector3.ZERO
 var _clamp_seat: Node3D
@@ -58,21 +75,52 @@ func setup() -> void:
 	var lantern := authored and _lantern()
 	if not lantern:
 		var mast := MeshInstance3D.new()
+		mast.name = "MastProxy"
 		mast.mesh = _mast_mesh()
 		mast.material_override = _mast_material()
 		mast.position = Vector3.UP * MAST_HEIGHT * 0.5
+		mast.transparency = 1.0
+		mast.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mast)
+		_mast_proxy = mast
+
+		var spire := MeshInstance3D.new()
+		spire.name = "SignalSpire"
+		spire.mesh = _spire_mesh()
+		spire.material_override = _mast_material()
+		spire.position = Vector3.UP * MAST_HEIGHT * 0.5
+		add_child(spire)
+		_signal_spire = spire
 
 	_core_material = Palette.solid(tint, 0.5)
 	_core = MeshInstance3D.new()
+	_core.name = "FresnelCore"
 	_core.mesh = _bulb_mesh(lantern)
 	_core.material_override = _core_material
 	_core.position = _lens_centre if lantern else Vector3.UP * (MAST_HEIGHT + 1.5)
 	add_child(_core)
+
+	if not lantern:
+		var cage := MeshInstance3D.new()
+		cage.name = "FresnelCage"
+		cage.mesh = _fresnel_cage_mesh()
+		cage.material_override = _cage_material()
+		cage.position = _core.position
+		add_child(cage)
+
+	_collar = MeshInstance3D.new()
+	_collar.name = "ReadinessCollar"
+	_collar.mesh = _collar_mesh()
+	_collar.material_override = _core_material
+	_collar.position = Vector3.UP * (0.35 if lantern else MAST_HEIGHT - 0.35)
+	_collar.scale = Vector3.ONE * (1.2 if lantern else 1.55)
+	add_child(_collar)
+
 	_paint_state(tint)
 
 	_ring_material = Palette.unshaded(Color(tint, 0.55))
 	_ring = MeshInstance3D.new()
+	_ring.name = "ReadinessRing"
 	_ring.mesh = _torus_mesh()
 	_ring.material_override = _ring_material
 	add_child(_ring)
@@ -87,36 +135,119 @@ static func _mast_mesh() -> CylinderMesh:
 	return _shared_mast_cyl
 
 
+static func _spire_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_h := MAST_HEIGHT * 0.5
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -half_h + 0.45, 0.0), 1.55, 1.32, 0.9, 8, 0.08, 0.5)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 1.08, 0.48, MAST_HEIGHT - 0.6, 8, 0.06, 0.35)
+	for frac in [0.22, 0.48, 0.74, 0.96]:
+		var y := lerpf(-half_h, half_h, float(frac))
+		var r := lerpf(1.12, 0.54, float(frac))
+		PropMeshes.bevel_cyl(st, Vector3(0.0, y, 0.0), r + 0.24, r + 0.24, 0.36, 8, 0.05, 0.6)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, half_h + 0.08, 0.0), 1.25, 1.38, 0.34, 8, 0.06, 0.5)
+	for k in 4:
+		var a := TAU * float(k) / 4.0 + PI * 0.25
+		var c := cos(a)
+		var s := sin(a)
+		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(c * 0.92, -half_h + 3.2, s * 0.92))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.18, 6.2, 0.24), 0.03, 0.5, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
 static func _mast_material() -> StandardMaterial3D:
 	if _shared_mast_mat == null:
 		_shared_mast_mat = Palette.solid(Palette.COPPER)
+		_shared_mast_mat.roughness = 0.48
+		_shared_mast_mat.metallic = 0.42
 	return _shared_mast_mat
 
 
-static func _bulb_mesh(lantern: bool) -> SphereMesh:
+static func _cage_material() -> StandardMaterial3D:
+	return PropMeshes.weathered_material(Palette.CHARCOAL, 0.52, 0.5, 0.0, "beacon_cage", false)
+
+
+static func _build_fresnel_mesh(radius_m: float, height_m: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hh := height_m * 0.5
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -hh * 0.72, 0.0), radius_m * 0.42, radius_m * 0.88, hh * 0.56, 12, radius_m * 0.06, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -hh * 0.28, 0.0), radius_m * 0.94, radius_m * 1.04, hh * 0.36, 12, radius_m * 0.05, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius_m * 1.12, radius_m * 1.12, hh * 0.28, 12, radius_m * 0.04, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, hh * 0.28, 0.0), radius_m * 1.04, radius_m * 0.94, hh * 0.36, 12, radius_m * 0.05, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, hh * 0.72, 0.0), radius_m * 0.88, radius_m * 0.38, hh * 0.56, 12, radius_m * 0.06, 0.8)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _bulb_mesh(lantern: bool) -> ArrayMesh:
 	if lantern:
 		if _shared_lantern_bulb == null:
-			_shared_lantern_bulb = SphereMesh.new()
-			_shared_lantern_bulb.radius = LANTERN_BULB_RADIUS
-			_shared_lantern_bulb.height = LANTERN_BULB_RADIUS * 2.0
+			_shared_lantern_bulb = _build_fresnel_mesh(LANTERN_BULB_RADIUS, LANTERN_BULB_RADIUS * 2.1)
 		return _shared_lantern_bulb
 	if _shared_mast_bulb == null:
-		_shared_mast_bulb = SphereMesh.new()
-		_shared_mast_bulb.radius = 2.0
-		_shared_mast_bulb.height = 4.0
+		_shared_mast_bulb = _build_fresnel_mesh(1.32, 2.75)
 	return _shared_mast_bulb
 
 
-static func _torus_mesh() -> TorusMesh:
+static func _fresnel_cage_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -2.35, 0.0), 2.55, 2.45, 0.38, 12, 0.06, 0.6)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, 2.40, 0.0), 2.45, 1.55, 0.58, 12, 0.06, 0.6)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, 3.05, 0.0), 0.38, 0.08, 0.92, 8, 0.03, 0.6)
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 2.42, 0.0, sin(a) * 2.42))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.24, 4.65, 0.26), 0.04, 0.6, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _torus_mesh() -> ArrayMesh:
 	if _shared_torus == null:
-		_shared_torus = TorusMesh.new()
-		_shared_torus.inner_radius = 0.96
-		_shared_torus.outer_radius = 1.0
-		_shared_torus.rings = 48
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var segs := 32
+		var r_in := 0.945
+		var r_out := 1.0
+		var hh := 0.018
+		for i in segs:
+			var a0 := TAU * float(i) / float(segs)
+			var a1 := TAU * float(i + 1) / float(segs)
+			var am := (a0 + a1) * 0.5
+			var arc_len := (a1 - a0) * 0.972
+			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * (r_in + r_out) * 0.5, 0.0, sin(am) * (r_in + r_out) * 0.5))
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(r_out - r_in, hh * 2.0, arc_len * 0.94), 0.004, 1.0, xf)
+		for k in 12:
+			var a := TAU * float(k) / 12.0
+			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.975, 0.008, sin(a) * 0.975))
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.085, 0.022, 0.032), 0.004, 1.0, xf)
+		st.generate_tangents()
+		_shared_torus = st.commit()
 	return _shared_torus
 
 
-func _process(_delta: float) -> void:
+static func _collar_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, 0.22), Vector3(cos(a) * 1.15, 0.0, sin(a) * 1.15))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.16, 0.24, 0.68), 0.03, 0.8, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_signal_spire) and is_instance_valid(_mast_proxy):
+		_signal_spire.visible = _mast_proxy.layers != 0
+	if is_instance_valid(_collar) and not MotionPrefs.reduced_motion:
+		var spin := 0.35 if sealed else (0.9 + fraction() * 2.2)
+		if phase == READY:
+			spin = 2.6
+		_collar.rotation.y += spin * delta
 	if not _dig_drain_pending:
 		return
 	if drain_dig_burst(DIG_DRAIN_BUDGET_USEC):

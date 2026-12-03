@@ -4,8 +4,13 @@ const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+
+
+static func reset_for_tests() -> void:
+	PropMeshes.reset_for_tests()
 
 
 const RING := 5.0
@@ -348,22 +353,18 @@ func _build_hoop(fab: Dictionary) -> void:
 	RecipeProps.shells("fabricator_hoop", node, Transform3D.IDENTITY)
 	fab["state_views"] = RecipeProps.steel_views(views)
 	_paint_state(fab, false)
+	var chevron_mesh := _crafted_chevron_mesh()
 	for dir in [-1.0, 1.0]:
 		var chevron := MeshInstance3D.new()
-		var prism := PrismMesh.new()
-		prism.size = Vector3(2.4, 1.6, 0.12)
-		chevron.mesh = prism
+		chevron.name = "GuideChevronF" if dir > 0.0 else "GuideChevronB"
+		chevron.mesh = chevron_mesh
 		chevron.material_override = Palette.unshaded(Color(Palette.AMBER, 0.7))
 		chevron.rotation = Vector3(-PI * 0.5 * dir, 0.0, 0.0)
 		chevron.position = Vector3(0.0, 0.15, -3.5 * dir)
 		node.add_child(chevron)
 	var glyph := MeshInstance3D.new()
-	var gem := SphereMesh.new()
-	gem.radius = 0.7
-	gem.height = 1.6
-	gem.radial_segments = 4
-	gem.rings = 2
-	glyph.mesh = gem
+	glyph.name = "PartGem"
+	glyph.mesh = _crafted_gem_mesh()
 	glyph.position = Vector3(0.0, RING - SINK + 1.2, 0.0)
 	node.add_child(glyph)
 	var label := WorldPrompt.new()
@@ -373,6 +374,32 @@ func _build_hoop(fab: Dictionary) -> void:
 	fab["glyph"] = glyph
 	fab["label"] = label
 	_refresh_glyph(fab)
+
+
+static func _crafted_chevron_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bar_offset in [0.0, -0.58]:
+		var scale_w := 1.0 if bar_offset == 0.0 else 0.72
+		for side in [-1.0, 1.0]:
+			var s: float = float(side)
+			var arm_len := 1.32 * scale_w
+			var angle := s * 0.62
+			var center := Vector3(s * 0.48 * scale_w, 0.24 + float(bar_offset), 0.0)
+			var xf := Transform3D(Basis(Vector3.BACK, angle), center)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(arm_len, 0.28, 0.14), 0.035, 0.6, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _crafted_gem_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, 0.44, 0.0), 0.72, 0.04, 0.76, 8, 0.03, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.78, 0.78, 0.18, 8, 0.04, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -0.44, 0.0), 0.04, 0.72, 0.76, 8, 0.03, 0.8)
+	st.generate_tangents()
+	return st.commit()
 
 
 func _refresh_glyph(fab: Dictionary) -> void:

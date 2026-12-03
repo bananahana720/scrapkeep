@@ -1315,42 +1315,280 @@ func _end_crush(id: int) -> void:
 
 func _build_augment_visuals() -> void:
 	_wings = Node3D.new()
-	var wing_material := Palette.unshaded(Color(class_color(), 0.75))
+	_wings.name = "GlideWings"
+	var wing_material := StandardMaterial3D.new()
+	wing_material.albedo_color = Color(class_color(), 0.75)
+	wing_material.roughness = 0.34
+	wing_material.metallic = 0.38
+	wing_material.rim_enabled = true
+	wing_material.rim = 0.48
+	wing_material.rim_tint = 0.3
+	wing_material.emission_enabled = true
+	wing_material.emission = class_color()
+	wing_material.emission_energy_multiplier = 0.55
+	wing_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wing_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_wings_material = wing_material
+
+	var spar_material := Palette.solid(Palette.CHARCOAL)
+	spar_material.roughness = 0.52
+	spar_material.metallic = 0.48
+
+	var tip_color := class_color().lightened(0.28)
+	var tip_material := Palette.unshaded(Color(tip_color, 0.92))
+	tip_material.emission_enabled = true
+	tip_material.emission = tip_color
+	tip_material.emission_energy_multiplier = 1.6
+
 	for side in [-1.0, 1.0]:
+		var wing_root := Node3D.new()
+		wing_root.name = "AeroVaneL" if side < 0.0 else "AeroVaneR"
+		wing_root.position = Vector3(side * 0.52, 0.16, 0.08)
+		wing_root.rotation = Vector3(0.0, 0.0, side * -0.18)
+
 		var fin := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.6, 0.12, 1.5)
-		fin.mesh = box
+		fin.name = "VaneFoil"
+		fin.mesh = _build_aero_vane_mesh(side)
 		fin.material_override = wing_material
-		fin.position = Vector3(side * 1.7, 0.2, 0.2)
-		fin.rotation = Vector3(0.0, 0.0, side * -0.25)
-		_wings.add_child(fin)
+		wing_root.add_child(fin)
+
+		var spar := MeshInstance3D.new()
+		spar.name = "VaneSpar"
+		spar.mesh = _build_aero_spar_mesh(side)
+		spar.material_override = spar_material
+		wing_root.add_child(spar)
+
+		var tip := MeshInstance3D.new()
+		tip.name = "VaneTipGlow"
+		tip.mesh = _build_aero_tip_mesh(side)
+		tip.material_override = tip_material
+		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wing_root.add_child(tip)
+
+		_wings.add_child(wing_root)
 	_wings.visible = false
 	add_child(_wings)
 
 	_pylon = Node3D.new()
 	_pylon.name = "Pylon"
+	var mast_mat := Palette.solid(Color(0.58, 0.52, 0.44))
+	mast_mat.roughness = 0.46
+	mast_mat.metallic = 0.44
 	var post := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.16
-	cyl.bottom_radius = 0.26
-	cyl.height = Augments.MOUNT_OFFSET
-	post.mesh = cyl
-	post.material_override = Palette.solid(Color(0.58, 0.52, 0.44))
-	post.position = Vector3(0.0, Augments.MOUNT_OFFSET * 0.5, 0.0)
+	post.name = "CoiledMast"
+	post.mesh = _build_coiled_mast_mesh(Augments.MOUNT_OFFSET)
+	post.material_override = mast_mat
 	_pylon.add_child(post)
+
+	var coil_mat := Palette.solid(Palette.CHARCOAL)
+	coil_mat.roughness = 0.36
+	coil_mat.metallic = 0.32
+	var coils := MeshInstance3D.new()
+	coils.name = "InsulatorCoils"
+	coils.mesh = _build_insulator_coils_mesh(Augments.MOUNT_OFFSET)
+	coils.material_override = coil_mat
+	_pylon.add_child(coils)
+
 	var plate := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.7
-	disc.bottom_radius = 0.7
-	disc.height = 0.12
-	plate.mesh = disc
+	plate.name = "AnchorPlate"
+	plate.mesh = _build_pylon_plate_mesh()
 	plate.material_override = Palette.solid(class_color(), 1.2)
 	_plate = plate
 	_pylon.add_child(plate)
 	_pylon.visible = false
 	add_child(_pylon)
+
+
+static func _add_aug_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-10:
+		return
+	n = n.normalized()
+	for v in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+static func _add_aug_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_add_aug_tri(st, a, b, c)
+	_add_aug_tri(st, a, c, d)
+
+
+static func _build_aero_vane_mesh(side: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stations := [
+		[0.0, 0.0, -0.78, 0.74, 0.10, -0.06],
+		[0.92, 0.06, -0.58, 0.68, 0.075, -0.045],
+		[1.82, 0.14, -0.32, 0.62, 0.05, -0.03],
+		[2.48, 0.22, -0.06, 0.56, 0.028, -0.016],
+	]
+	var rings: Array = []
+	for s in stations:
+		var sx: float = side * float(s[0])
+		var sy: float = float(s[1])
+		var z_le: float = float(s[2])
+		var z_te: float = float(s[3])
+		var z_mid := lerpf(z_le, z_te, 0.34)
+		var y_top: float = sy + float(s[4])
+		var y_bot: float = sy + float(s[5])
+		rings.append([
+			Vector3(sx, sy, z_le),
+			Vector3(sx, y_top, z_mid),
+			Vector3(sx, sy, z_te),
+			Vector3(sx, y_bot, z_mid),
+		])
+	for i in rings.size() - 1:
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		for k in 4:
+			var kn := (k + 1) % 4
+			if side > 0.0:
+				_add_aug_quad(st, r0[k], r1[k], r1[kn], r0[kn])
+			else:
+				_add_aug_quad(st, r0[k], r0[kn], r1[kn], r1[k])
+	var r_root: Array = rings[0]
+	var r_tip: Array = rings[-1]
+	if side > 0.0:
+		_add_aug_quad(st, r_root[0], r_root[1], r_root[2], r_root[3])
+		_add_aug_quad(st, r_tip[0], r_tip[3], r_tip[2], r_tip[1])
+	else:
+		_add_aug_quad(st, r_root[0], r_root[3], r_root[2], r_root[1])
+		_add_aug_quad(st, r_tip[0], r_tip[1], r_tip[2], r_tip[3])
+	return st.commit()
+
+
+static func _build_aero_spar_mesh(side: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := side * -0.06
+	var x1 := side * 0.62
+	var pts0 := [
+		Vector3(x0, 0.13, -0.80),
+		Vector3(x0, 0.13, 0.36),
+		Vector3(x0, -0.09, 0.36),
+		Vector3(x0, -0.09, -0.80),
+	]
+	var pts1 := [
+		Vector3(x1, 0.11, -0.66),
+		Vector3(x1, 0.11, 0.12),
+		Vector3(x1, -0.06, 0.12),
+		Vector3(x1, -0.06, -0.66),
+	]
+	for k in 4:
+		var kn := (k + 1) % 4
+		if side > 0.0:
+			_add_aug_quad(st, pts0[k], pts1[k], pts1[kn], pts0[kn])
+		else:
+			_add_aug_quad(st, pts0[k], pts0[kn], pts1[kn], pts1[k])
+	_add_aug_quad(st, pts0[0], pts0[1], pts0[2], pts0[3])
+	_add_aug_quad(st, pts1[0], pts1[3], pts1[2], pts1[1])
+	return st.commit()
+
+
+static func _build_aero_tip_mesh(side: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := side * 2.38
+	var x1 := side * 2.60
+	var y0 := 0.20
+	var y1 := 0.25
+	var p0 := [
+		Vector3(x0, y0 + 0.04, -0.10),
+		Vector3(x0, y0 + 0.04, 0.58),
+		Vector3(x0, y0 - 0.03, 0.58),
+		Vector3(x0, y0 - 0.03, -0.10),
+	]
+	var p1 := [
+		Vector3(x1, y1 + 0.025, 0.02),
+		Vector3(x1, y1 + 0.025, 0.54),
+		Vector3(x1, y1 - 0.02, 0.54),
+		Vector3(x1, y1 - 0.02, 0.02),
+	]
+	for k in 4:
+		var kn := (k + 1) % 4
+		if side > 0.0:
+			_add_aug_quad(st, p0[k], p1[k], p1[kn], p0[kn])
+		else:
+			_add_aug_quad(st, p0[k], p0[kn], p1[kn], p1[k])
+	_add_aug_quad(st, p0[0], p0[1], p0[2], p0[3])
+	_add_aug_quad(st, p1[0], p1[3], p1[2], p1[1])
+	return st.commit()
+
+
+static func _add_oct_band(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, segs := 8) -> void:
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+		var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+		var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+		var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+		_add_aug_quad(st, p00, p01, p11, p10)
+
+
+static func _add_oct_cap(st: SurfaceTool, y: float, r: float, up: bool, segs := 8) -> void:
+	var center := Vector3(0.0, y, 0.0)
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var p0 := Vector3(cos(a0) * r, y, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, y, sin(a1) * r)
+		if up:
+			_add_aug_tri(st, center, p1, p0)
+		else:
+			_add_aug_tri(st, center, p0, p1)
+
+
+static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_oct_band(st, 0.04, height - 0.06, 0.25, 0.15, 8)
+	_add_oct_band(st, height - 0.06, height, 0.15, 0.21, 8)
+	_add_oct_cap(st, height, 0.21, true, 8)
+	_add_oct_cap(st, 0.04, 0.25, false, 8)
+	for k in 3:
+		var a := TAU * float(k) / 3.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var tan_v := Vector3(-dir.z, 0.0, dir.x) * 0.032
+		var b0 := dir * 0.23
+		var b1 := dir * 0.30
+		var t0 := dir * 0.14
+		var t1 := dir * 0.20
+		var y_lo := 0.08
+		var y_hi := height - 0.10
+		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
+		_add_aug_quad(st, b0 + tan_v + Vector3.UP * y_lo, t0 + tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
+		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t0 - tan_v + Vector3.UP * y_hi, b0 - tan_v + Vector3.UP * y_lo)
+	return st.commit()
+
+
+static func _build_insulator_coils_mesh(height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for frac in [0.24, 0.44, 0.64, 0.84]:
+		var yc := height * float(frac)
+		var base_r := lerpf(0.25, 0.15, float(frac))
+		var r_out := base_r + 0.14
+		var r_in := base_r + 0.02
+		var half_h := 0.055
+		_add_oct_band(st, yc - half_h, yc - half_h * 0.45, r_in, r_out, 10)
+		_add_oct_band(st, yc - half_h * 0.45, yc + half_h * 0.45, r_out, r_out, 10)
+		_add_oct_band(st, yc + half_h * 0.45, yc + half_h, r_out, r_in, 10)
+	return st.commit()
+
+
+static func _build_pylon_plate_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_oct_band(st, -0.06, -0.02, 0.66, 0.72, 8)
+	_add_oct_band(st, -0.02, 0.04, 0.72, 0.72, 8)
+	_add_oct_band(st, 0.04, 0.08, 0.72, 0.62, 8)
+	_add_oct_cap(st, 0.08, 0.62, true, 8)
+	_add_oct_cap(st, -0.06, 0.66, false, 8)
+	_add_oct_band(st, 0.08, 0.14, 0.36, 0.30, 8)
+	_add_oct_cap(st, 0.14, 0.30, true, 8)
+	return st.commit()
 
 
 func pylon_node() -> Node3D:

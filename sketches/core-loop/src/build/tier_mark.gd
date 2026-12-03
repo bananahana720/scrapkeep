@@ -2,9 +2,14 @@ extends RefCounted
 
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SHAPES := {"common": "bar", "rare": "diamond", "relic": "star", "evolved": "crown"}
 const CROWN_POINTS := 5
+
+
+static func reset_for_tests() -> void:
+	PropMeshes.reset_for_tests()
 
 
 static func shape_of(rarity: String) -> String:
@@ -90,30 +95,48 @@ static func _bezel() -> StandardMaterial3D:
 	return ink
 
 
-static func _torus(radius: float, band: float) -> TorusMesh:
-	var torus := TorusMesh.new()
-	torus.inner_radius = maxf(0.01, radius - band)
-	torus.outer_radius = radius + band
-	torus.rings = 24
-	torus.ring_segments = 10
-	return torus
+static func _torus(radius: float, band: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 16
+	var r_mid := maxf(0.02, radius)
+	var thick := maxf(0.01, band * 2.0)
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var am := (a0 + a1) * 0.5
+		var arc_len := (a1 - a0) * r_mid * 1.04
+		var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r_mid, 0.0, sin(am) * r_mid))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(thick, thick, arc_len), band * 0.4, 1.0, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _spire_mesh(base_r: float, tall: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hh := tall * 0.5
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -hh + tall * 0.14, 0.0), base_r * 1.12, base_r * 0.96, tall * 0.28, 6, base_r * 0.15, 1.0)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, tall * 0.12, 0.0), base_r * 0.88, 0.008, tall * 0.76, 6, 0.004, 1.0)
+	st.generate_tangents()
+	return st.commit()
 
 
 static func _crown(root: Node3D, radius: float, tall: float, band: float, mat: Material, base: Vector3) -> void:
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius - band
-	torus.outer_radius = radius + band
-	torus.rings = 24
-	torus.ring_segments = 10
-	_add(root, torus, mat, base)
+	_add(root, _torus(radius, band), mat, base)
+	var spire_mesh := _spire_mesh(band * 2.2, tall)
 	for k in CROWN_POINTS:
 		var a := TAU * k / CROWN_POINTS
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = band * 2.2
-		cone.height = tall
-		cone.radial_segments = 6
-		_add(root, cone, mat, base + Vector3(cos(a) * radius, tall * 0.5, sin(a) * radius))
+		var at := base + Vector3(cos(a) * radius, tall * 0.5, sin(a) * radius)
+		_add(root, spire_mesh, mat, at)
+		var proxy := CylinderMesh.new()
+		proxy.top_radius = 0.0
+		proxy.bottom_radius = band * 2.2
+		proxy.height = tall
+		proxy.radial_segments = 6
+		var anchor := _add(root, proxy, mat, at)
+		anchor.transparency = 1.0
+		anchor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _add(root: Node3D, mesh: Mesh, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
@@ -125,34 +148,41 @@ static func _add(root: Node3D, mesh: Mesh, mat: Material, at := Vector3.ZERO) ->
 	return node
 
 
-static func _box(size: Vector3) -> BoxMesh:
-	var box := BoxMesh.new()
-	box.size = size
-	return box
+static func _box(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bev := minf(size.x, minf(size.y, size.z)) * 0.22
+	PropMeshes.bevel_box(st, Vector3.ZERO, size, bev, 1.0)
+	st.generate_tangents()
+	return st.commit()
 
 
-static func _rhombus(radius: float, height: float) -> SphereMesh:
-	var gem := SphereMesh.new()
-	gem.radius = radius
-	gem.height = height
-	gem.radial_segments = 4
-	gem.rings = 2
-	return gem
+static func _rhombus(radius: float, height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hh := height * 0.5
+	var girdle := height * 0.14
+	PropMeshes.bevel_cyl(st, Vector3(0.0, (hh + girdle * 0.5) * 0.5, 0.0), radius, 0.012, hh - girdle * 0.5, 6, 0.006, 1.0)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius * 1.04, radius * 1.04, girdle, 6, girdle * 0.25, 1.0)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -(hh + girdle * 0.5) * 0.5, 0.0), 0.012, radius, hh - girdle * 0.5, 6, 0.006, 1.0)
+	st.generate_tangents()
+	return st.commit()
 
 
-static func _sphere(radius: float) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = 12
-	s.rings = 6
-	return s
+static func _sphere(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, radius * 0.55, 0.0), radius * 0.86, radius * 0.36, radius * 0.72, 8, radius * 0.08, 1.0)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius, radius * 0.52, 8, radius * 0.08, 1.0)
+	PropMeshes.bevel_cyl(st, Vector3(0.0, -radius * 0.55, 0.0), radius * 0.36, radius * 0.86, radius * 0.72, 8, radius * 0.08, 1.0)
+	st.generate_tangents()
+	return st.commit()
 
 
-static func _plate(radius: float, thick: float) -> CylinderMesh:
-	var plate := CylinderMesh.new()
-	plate.top_radius = radius
-	plate.bottom_radius = radius
-	plate.height = thick
-	plate.radial_segments = 4
-	return plate
+static func _plate(radius: float, thick: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bev := minf(thick * 0.32, radius * 0.14)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius * 0.92, thick, 8, bev, 1.0)
+	st.generate_tangents()
+	return st.commit()

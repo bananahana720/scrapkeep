@@ -4,6 +4,11 @@ const Interactables := preload("res://src/world/interactables.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DevicePropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+
+
+static func reset_for_tests() -> void:
+	DevicePropMeshes.reset_for_tests()
 
 # One interactable (LOOP-REDESIGN section 9). The interact system (interact.gd) picks
 # the device Interact reaches, runs its consent (roll, hold or press) and calls fire(); the
@@ -130,12 +135,15 @@ func stand_down() -> void:
 	pass
 
 
-# A greybox box, optionally solid. Every device shape reuses these primitives.
+# Crafted beveled hardware block, optionally solid. Preserves BoxMesh only for GLB-model fallback diagnostics.
 func box(size: Vector3, at: Vector3, mat: Material, solid := false, parent: Node3D = self) -> Node3D:
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
+	if get("MODEL") != null:
+		var bm := BoxMesh.new()
+		bm.size = size
+		mesh.mesh = bm
+	else:
+		mesh.mesh = DevicePropMeshes.bevel_prop_box(size)
 	mesh.material_override = mat
 	if not solid:
 		mesh.position = at
@@ -153,13 +161,23 @@ func box(size: Vector3, at: Vector3, mat: Material, solid := false, parent: Node
 	return body
 
 
+static func _crafted_column_mesh(radius: float, height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hh := height * 0.5
+	var flange_h := minf(height * 0.14, maxf(0.06, radius * 0.25))
+	var bevel := minf(0.04, minf(radius * 0.2, height * 0.15))
+	DevicePropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius * 0.96, height, 10, bevel, 0.5)
+	if height >= radius * 1.4:
+		DevicePropMeshes.bevel_cyl(st, Vector3(0.0, -hh + flange_h * 0.5, 0.0), radius * 1.16, radius * 1.1, flange_h, 10, bevel * 0.7, 0.5)
+		DevicePropMeshes.bevel_cyl(st, Vector3(0.0, hh - flange_h * 0.5, 0.0), radius * 1.08, radius * 1.14, flange_h, 10, bevel * 0.7, 0.5)
+	st.generate_tangents()
+	return st.commit()
+
+
 func cylinder(radius: float, height: float, at: Vector3, mat: Material, parent: Node3D = self) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	mesh.mesh = cm
+	mesh.mesh = _crafted_column_mesh(radius, height)
 	mesh.material_override = mat
 	mesh.position = at
 	parent.add_child(mesh)
@@ -171,12 +189,11 @@ func ground_ring(radius: float, color: Color, parent: Node3D = self) -> Node3D:
 	var ring := Node3D.new()
 	parent.add_child(ring)
 	var mat := Palette.solid(color, 1.4)
+	var dash_mesh := DevicePropMeshes.activity_ring_dash(radius * TAU / 40.0)
 	for k in 20:
 		var a := TAU * k / 20.0
 		var dash := MeshInstance3D.new()
-		var dm := BoxMesh.new()
-		dm.size = Vector3(0.35, 0.08, radius * TAU / 40.0)
-		dash.mesh = dm
+		dash.mesh = dash_mesh
 		dash.material_override = mat
 		dash.position = Vector3(cos(a), 0.05, sin(a)) * radius
 		dash.rotation.y = -a

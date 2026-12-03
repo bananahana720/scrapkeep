@@ -21,6 +21,11 @@ var _icon_mesh: Mesh
 var _icon_material: Material
 
 
+static func reset_for_tests() -> void:
+	if BADGE_SHADER.has_meta("icon_mesh"):
+		BADGE_SHADER.remove_meta("icon_mesh")
+
+
 func setup(ctx_ref, fx_ref = null) -> void:
 	ctx = ctx_ref
 	fx = fx_ref
@@ -76,10 +81,71 @@ func _badge(enemy: Node3D) -> void:
 	enemy.add_child(icon_view(_icon_mesh, _icon_material))
 
 
+static func _badge_tri(st: SurfaceTool, a: Vector3, ua: Vector2, b: Vector3, ub: Vector2, c: Vector3, uc: Vector2, n: Vector3) -> void:
+	var nn := n.normalized()
+	var p1 := b
+	var uv1 := ub
+	var p2 := c
+	var uv2 := uc
+	if (p1 - a).cross(p2 - a).dot(nn) > 0.0:
+		p1 = c
+		uv1 = uc
+		p2 = b
+		uv2 = ub
+	st.set_normal(nn)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_normal(nn)
+	st.set_uv(uv1)
+	st.add_vertex(p1)
+	st.set_normal(nn)
+	st.set_uv(uv2)
+	st.add_vertex(p2)
+
+
+static func _badge_quad(st: SurfaceTool, a: Vector3, ua: Vector2, b: Vector3, ub: Vector2, c: Vector3, uc: Vector2, d: Vector3, ud: Vector2, n: Vector3) -> void:
+	_badge_tri(st, a, ua, b, ub, c, uc, n)
+	_badge_tri(st, a, ua, c, uc, d, ud, n)
+
+
 static func icon_mesh() -> Mesh:
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * ICON_SIZE
-	return box
+	if BADGE_SHADER.has_meta("icon_mesh"):
+		return BADGE_SHADER.get_meta("icon_mesh") as Mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := ICON_SIZE * 0.5
+	var b := ICON_SIZE * 0.14
+	var i := h - b
+	var u0 := Vector2(0.0, 0.0)
+	var u1 := Vector2(1.0, 0.0)
+	var u2 := Vector2(1.0, 1.0)
+	var u3 := Vector2(0.0, 1.0)
+	var be := Vector2(0.05, 0.05)
+
+	_badge_quad(st, Vector3(-i, -i, h), u0, Vector3(i, -i, h), u1, Vector3(i, i, h), u2, Vector3(-i, i, h), u3, Vector3.BACK)
+	_badge_quad(st, Vector3(i, -i, -h), u0, Vector3(-i, -i, -h), u1, Vector3(-i, i, -h), u2, Vector3(i, i, -h), u3, Vector3.FORWARD)
+	_badge_quad(st, Vector3(h, -i, i), u0, Vector3(h, -i, -i), u1, Vector3(h, i, -i), u2, Vector3(h, i, i), u3, Vector3.RIGHT)
+	_badge_quad(st, Vector3(-h, -i, -i), u0, Vector3(-h, -i, i), u1, Vector3(-h, i, i), u2, Vector3(-h, i, -i), u3, Vector3.LEFT)
+	_badge_quad(st, Vector3(-i, h, i), u0, Vector3(i, h, i), u1, Vector3(i, h, -i), u2, Vector3(-i, h, -i), u3, Vector3.UP)
+	_badge_quad(st, Vector3(-i, -h, -i), u0, Vector3(i, -h, -i), u1, Vector3(i, -h, i), u2, Vector3(-i, -h, i), u3, Vector3.DOWN)
+
+	for sy in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_badge_quad(st, Vector3(-i, sy * h, sz * i), be, Vector3(i, sy * h, sz * i), be, Vector3(i, sy * i, sz * h), be, Vector3(-i, sy * i, sz * h), be, Vector3(0.0, sy, sz))
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			_badge_quad(st, Vector3(sx * i, sy * h, -i), be, Vector3(sx * i, sy * h, i), be, Vector3(sx * h, sy * i, i), be, Vector3(sx * h, sy * i, -i), be, Vector3(sx, sy, 0.0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_badge_quad(st, Vector3(sx * h, -i, sz * i), be, Vector3(sx * h, i, sz * i), be, Vector3(sx * i, i, sz * h), be, Vector3(sx * i, -i, sz * h), be, Vector3(sx, 0.0, sz))
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_badge_tri(st, Vector3(sx * h, sy * i, sz * i), be, Vector3(sx * i, sy * h, sz * i), be, Vector3(sx * i, sy * i, sz * h), be, Vector3(sx, sy, sz))
+
+	var built: ArrayMesh = st.commit()
+	BADGE_SHADER.set_meta("icon_mesh", built)
+	return built
 
 
 static func icon_material() -> Material:
