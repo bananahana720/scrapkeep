@@ -2,6 +2,7 @@ extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const Density := preload("res://src/presentation/density.gd")
 
 
 const SHOWN_SECONDS := 0.55
@@ -9,14 +10,17 @@ const COOLDOWN_SECONDS := 1.0
 const MARK_HEIGHT := 2.6
 const SIZE_FROM := 0.95
 const SIZE_TO := 1.75
+const SYNC_INTERVAL := 0.05
 
 var ctx
 var vfx
 var drawn := 0
 
 var _clock := 0.0
+var _sync_left := 0.0
 var _last := {}
 var _wound := {}
+var _persistent := {}
 
 
 func setup(ctx_ref, vfx_ref) -> void:
@@ -26,15 +30,118 @@ func setup(ctx_ref, vfx_ref) -> void:
 	add_to_group(PlayerFx.MARKS_GROUP)
 	if ctx.events.has_signal("enemy_spawned") and not ctx.events.is_connected("enemy_spawned", _on_spawned):
 		ctx.events.connect("enemy_spawned", _on_spawned)
+	if ctx.events.has_signal("stage_content_cleared") and not ctx.events.is_connected("stage_content_cleared", _on_cleared):
+		ctx.events.connect("stage_content_cleared", _on_cleared)
+
+
+func _on_cleared(_reason: String) -> void:
+	_persistent.clear()
 
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	_sync_left -= delta
+	if _sync_left <= 0.0:
+		_sync_left = SYNC_INTERVAL
+		sync_all()
 
 
 func marked(enemy: Node3D) -> bool:
 	var id := enemy.get_instance_id()
+	if _persistent.has(id) and not (_persistent[id] as Dictionary).is_empty():
+		return true
 	return _last.has(id) and _clock - float(_last[id]) < SHOWN_SECONDS
+
+
+func active_statuses(enemy: Node3D) -> Dictionary:
+	if not is_instance_valid(enemy):
+		return {}
+	return (_persistent.get(enemy.get_instance_id(), {}) as Dictionary).duplicate()
+
+
+func persistent_count() -> int:
+	return _persistent.size()
+
+
+func sync_all() -> void:
+	if not is_inside_tree():
+		return
+	var seen := {}
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and is_instance_valid(node):
+			var enemy := node as Node3D
+			seen[enemy.get_instance_id()] = true
+			sync_enemy(enemy)
+	for id in _persistent.keys():
+		if not seen.has(id):
+			_persistent.erase(id)
+
+
+func sync_enemy(enemy: Node3D) -> Dictionary:
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
+		return {}
+	var id := enemy.get_instance_id()
+	if enemy.has_method("is_dead") and enemy.is_dead():
+		_persistent.erase(id)
+		if enemy.has_method("set_diegetic_statuses"):
+			enemy.set_diegetic_statuses({})
+		return {}
+	var active := _read_statuses(enemy)
+	if active.is_empty():
+		_persistent.erase(id)
+	else:
+		_persistent[id] = active
+	if enemy.has_method("set_diegetic_statuses"):
+		enemy.set_diegetic_statuses(active, Density.live().value >= 0.7)
+	return active
+
+
+func _read_statuses(enemy: Node3D) -> Dictionary:
+	var out := {}
+	if enemy.has_method("wet") and bool(enemy.wet()):
+		out["frost"] = true
+	var stun = enemy.get("stun_left")
+	if stun != null and float(stun) > 0.0:
+		out["stagger"] = true
+	if enemy.has_method("staggered") and bool(enemy.staggered()):
+		out["stagger"] = true
+	if enemy.has_method("is_line_held") and bool(enemy.is_line_held()):
+		out["stagger"] = true
+	var arc_mark := enemy.get_node_or_null("ArcMark")
+	if arc_mark != null and not arc_mark.is_queued_for_deletion():
+		out["arc"] = true
+	if ctx != null:
+		var build = ctx.get("build")
+		var field = build.get("field") if build != null else null
+		if field != null:
+			if field.has_method("status_of"):
+				var elem := String(field.status_of(enemy))
+				if elem == "frost":
+					out["frost"] = true
+				elif elem == "arc":
+					out["arc"] = true
+				elif elem == "heat":
+					out["slag"] = true
+			if field.has_method("is_held") and bool(field.is_held(enemy)):
+				out["stagger"] = true
+		var combat = ctx.get("combat")
+		if combat != null:
+			if combat.has_method("heated") and bool(combat.heated(enemy)):
+				out["slag"] = true
+			var consumables = combat.get("consumables")
+			if consumables != null and consumables.has_method("memo_exposed") and bool(consumables.memo_exposed(enemy)):
+				out["slag"] = true
+			if combat.has_method("primed") and bool(combat.primed(enemy)):
+				out["arc"] = true
+			if combat.has_method("prow_staggered") and bool(combat.prow_staggered(enemy)):
+				out["stagger"] = true
+	if enemy.has_meta("diegetic_status_override"):
+		var extra = enemy.get_meta("diegetic_status_override")
+		if extra is Dictionary:
+			for key in extra:
+				if bool(extra[key]):
+					out[String(key)] = true
+	return out
 
 
 func _on_spawned(enemy: Node3D, _kind: String) -> void:
@@ -46,6 +153,7 @@ func _on_spawned(enemy: Node3D, _kind: String) -> void:
 func _forget(id: int) -> void:
 	_last.erase(id)
 	_wound.erase(id)
+	_persistent.erase(id)
 
 
 func _on_phase(facts: Dictionary, enemy: Node3D) -> void:

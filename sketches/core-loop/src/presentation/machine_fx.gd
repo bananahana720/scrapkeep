@@ -104,6 +104,7 @@ var _busy := {}
 var _follows: Array = []
 var _windups := {}
 var _dazes := {}
+var _status_emitters := {}
 var _arrivals := {}
 var _chunks := {}
 var _last_hit := {}
@@ -203,6 +204,7 @@ func clear() -> void:
 	_follows.clear()
 	_windups.clear()
 	_dazes.clear()
+	_status_emitters.clear()
 	_arrivals.clear()
 	_chunks.clear()
 	_last_hit.clear()
@@ -457,6 +459,10 @@ func _forget(enemy: Node3D) -> void:
 	var id := enemy.get_instance_id()
 	_windups.erase(id)
 	_dazes.erase(id)
+	if _status_emitters.has(id):
+		for key in (_status_emitters[id] as Dictionary):
+			stop_follow(_status_emitters[id][key])
+		_status_emitters.erase(id)
 	_last_hit.erase(id)
 	_chunks.erase(id)
 
@@ -578,6 +584,56 @@ func _sample_stuns() -> void:
 		if halo != null:
 			_dazes[id] = {"until": _clock + float(stun), "emitters": [halo]}
 			_note("daze", String(enemy.get("kind")), enemy.global_position)
+
+
+func _sample_statuses() -> void:
+	if Density.live().value >= 0.7 or reduced_motion:
+		for id in _status_emitters.keys():
+			for key in (_status_emitters[id] as Dictionary):
+				stop_follow(_status_emitters[id][key])
+		_status_emitters.clear()
+		return
+	var seen := {}
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if not (node is Node3D) or not is_instance_valid(node) or not node.has_method("diegetic_status_active"):
+			continue
+		var enemy := node as Node3D
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var id := enemy.get_instance_id()
+		seen[id] = true
+		var want := {}
+		if bool(enemy.diegetic_status_active("slag")):
+			want["slag"] = ["steam_jet", 4, _lift(enemy) + 0.5, Palette.AMBER]
+		if bool(enemy.diegetic_status_active("arc")):
+			want["arc"] = ["arc_crawl", 5, _lift(enemy) * 0.8, Palette.COBALT]
+		var held: Dictionary = _status_emitters.get(id, {})
+		for key in held.keys():
+			if not want.has(key):
+				stop_follow(held[key])
+				held.erase(key)
+		for key in want:
+			if held.has(key):
+				continue
+			var spec: Array = want[key]
+			var count := _thin(int(spec[1]), "P7")
+			if count <= 0:
+				continue
+			var tint: Color = spec[3]
+			if FlashGuard.on:
+				tint = Color(tint.r, tint.g, tint.b, FlashGuard.info(tint.a))
+			var emitter := follow(String(spec[0]), enemy, count, float(spec[2]), INF, tint)
+			if emitter != null:
+				held[key] = emitter
+		if held.is_empty():
+			_status_emitters.erase(id)
+		else:
+			_status_emitters[id] = held
+	for id in _status_emitters.keys():
+		if not seen.has(id):
+			for key in (_status_emitters[id] as Dictionary):
+				stop_follow(_status_emitters[id][key])
+			_status_emitters.erase(id)
 
 
 func _sample_arrivals() -> void:
@@ -800,6 +856,7 @@ func _process(delta: float) -> void:
 	if _sample <= 0.0:
 		_sample = SAMPLE_SECONDS
 		_sample_stuns()
+		_sample_statuses()
 		_sample_arrivals()
 	var kept: Array = []
 	for f in _follows:
