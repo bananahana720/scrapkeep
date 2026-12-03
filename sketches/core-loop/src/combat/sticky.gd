@@ -358,11 +358,12 @@ func _add(charge: Dictionary) -> Dictionary:
 	var glb_mesh := load_satchel_glb_mesh()
 	if glb_mesh != null:
 		node.mesh = glb_mesh
-		var glb_mat := StandardMaterial3D.new()
-		glb_mat.vertex_color_use_as_albedo = true
-		glb_mat.metallic = 0.45
-		glb_mat.roughness = 0.40
-		node.set_surface_override_material(0, glb_mat)
+		if glb_mesh.get_surface_count() > 0:
+			var mat0 := glb_mesh.surface_get_material(0) as StandardMaterial3D
+			if mat0 != null:
+				mat0.vertex_color_use_as_albedo = true
+				mat0.metallic = 0.45
+				mat0.roughness = 0.40
 		if charge["mini"]:
 			node.scale = Vector3.ONE * 0.68
 	else:

@@ -29,11 +29,11 @@ static func instantiate_shackle() -> Node3D:
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var m := (mi as MeshInstance3D).mesh
 			if m != null and m.get_surface_count() > 0:
-				var sm := StandardMaterial3D.new()
-				sm.vertex_color_use_as_albedo = true
-				sm.metallic = 0.45
-				sm.roughness = 0.38
-				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+				var mat0 := m.surface_get_material(0) as StandardMaterial3D
+				if mat0 != null:
+					mat0.vertex_color_use_as_albedo = true
+					mat0.metallic = 0.45
+					mat0.roughness = 0.38
 		return inst
 	return null
 

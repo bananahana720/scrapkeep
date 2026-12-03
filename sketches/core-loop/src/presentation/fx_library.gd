@@ -298,7 +298,19 @@ static func set_heat(p: GeometryInstance3D, kind := "") -> void:
 		kind = p.get_meta("fx_look", "")
 	if HEAT.has(kind):
 		p.set_meta("fx_look", kind)
-		p.set_instance_shader_parameter("heat", FlashGuard.whiten(HEAT[kind]))
+		var mat: Material = p.material_override
+		if mat == null and p is GPUParticles3D:
+			var gp := p as GPUParticles3D
+			if gp.draw_pass_1 != null and gp.draw_pass_1.get_surface_count() > 0:
+				mat = gp.draw_pass_1.surface_get_material(0)
+		elif mat == null and p is MeshInstance3D:
+			var mi := p as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				mat = mi.get_surface_override_material(0)
+				if mat == null:
+					mat = mi.mesh.surface_get_material(0)
+		if mat is ShaderMaterial:
+			p.set_instance_shader_parameter("heat", FlashGuard.whiten(HEAT[kind]))
 		if not p.is_in_group(HEAT_GROUP):
 			p.add_to_group(HEAT_GROUP)
 

@@ -99,17 +99,14 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 	if packed == null:
 		return null
 	var inst := packed.instantiate() as Node3D
-	var sm: StandardMaterial3D = _landmark_scenes.get("vc_mat")
-	if sm == null:
-		sm = StandardMaterial3D.new()
-		sm.vertex_color_use_as_albedo = true
-		sm.metallic = 0.42
-		sm.roughness = 0.44
-		_landmark_scenes["vc_mat"] = sm
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := (mi as MeshInstance3D).mesh
 		if m != null and m.get_surface_count() > 0:
-			(mi as MeshInstance3D).set_surface_override_material(0, sm)
+			var mat0 := m.surface_get_material(0) as StandardMaterial3D
+			if mat0 != null:
+				mat0.vertex_color_use_as_albedo = true
+				mat0.metallic = 0.42
+				mat0.roughness = 0.44
 	return inst
 const CABLE_REST := 1.0
 const PUFF_SECONDS := 0.7

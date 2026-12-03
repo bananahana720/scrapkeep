@@ -59,6 +59,7 @@ var _core: MeshInstance3D
 var _core_material: StandardMaterial3D
 var _plates: Array = []
 var _halo: MeshInstance3D
+var _rank_ornaments: Node3D
 var _rank_crown: MeshInstance3D
 var _rank_crown_mat: StandardMaterial3D
 var _rank_aura: MeshInstance3D
@@ -115,6 +116,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 
 func _build_rank_signifier() -> void:
+	_rank_ornaments = Node3D.new()
+	_rank_ornaments.name = "MinibossRankOrnaments"
 	_rank_crown = MeshInstance3D.new()
 	_rank_crown.name = "MinibossRankCrown"
 	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp", 3)
@@ -123,7 +126,7 @@ func _build_rank_signifier() -> void:
 	_rank_crown.position = Vector3(0.0, HALF_HEIGHT + 1.55, 0.0)
 	_rank_crown.scale = Vector3.ONE * 1.45
 	_rank_crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_visual_parent().add_child(_rank_crown)
+	_rank_ornaments.add_child(_rank_crown)
 	_rank_aura = MeshInstance3D.new()
 	_rank_aura.name = "MinibossAuraRing"
 	_rank_aura.mesh = EliteAffixes.aura_ring_mesh(RADIUS + 1.15)
@@ -134,10 +137,24 @@ func _build_rank_signifier() -> void:
 	_rank_aura.material_override = _rank_aura_mat
 	_rank_aura.position = Vector3(0.0, -HALF_HEIGHT + 0.16, 0.0)
 	_rank_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_visual_parent().add_child(_rank_aura)
+	_rank_ornaments.add_child(_rank_aura)
+	if is_instance_valid(world_root):
+		world_root.add_child(_rank_ornaments)
+		_rank_ornaments.global_position = global_position
+	else:
+		_visual_parent().add_child(_rank_ornaments)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_rank_ornaments):
+		_rank_ornaments.queue_free()
+	super._exit_tree()
 
 
 func _step_rank_signifier(delta: float) -> void:
+	if is_instance_valid(_rank_ornaments) and _rank_ornaments.get_parent() == world_root:
+		_rank_ornaments.global_position = global_position
+		_rank_ornaments.visible = visible and not _dead
 	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
 	var weak := state == State.WEAK
 	var telegraphing := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.TURN]

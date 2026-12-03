@@ -84,6 +84,8 @@ const EXEMPT := {
 		"same plate pulse, the will_break rim"],
 	"warden_look.gd:_seam_material.emission_energy_multiplier": ["lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX", "",
 		"", "a slow meter of the guard (1.0 to 2.6), no clock term, so it cannot strobe"],
+	"sluice_valves.gd:mat.emission_energy_multiplier": ["0.25 + 0.55 * clampf(", "",
+		"", "a slow meter of valve refill (0.25 to 0.80), no clock term, so it cannot strobe"],
 	"companion_body.gd:mat.emission_energy_multiplier": ["* (1.6 if blink else 1.0)", "presentation/companion_body.gd", "not FlashGuard.on and fill >= 1.0",
 		"the halo's 2 Hz blink is switched off in the line above when the toggle is on"],
 	"linker.gd:_cable_material.emission_energy_multiplier": ["PLATE_GLOW_LIVE if on else 0.0", "",
