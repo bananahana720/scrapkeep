@@ -89,7 +89,17 @@ func _build_crew() -> void:
 	_fuse_collar.material_override = _fuse_collar_mat
 	_fuse_collar.position = Vector3(0.0, BODY_HALF * 0.45, 0.0)
 	_fuse_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_body.add_child(_fuse_collar)
+	if is_instance_valid(world_root):
+		world_root.add_child(_fuse_collar)
+		_fuse_collar.global_position = global_position + Vector3(0.0, BODY_HALF * 0.45, 0.0)
+	else:
+		_body.add_child(_fuse_collar)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_fuse_collar) and _fuse_collar.get_parent() == world_root:
+		_fuse_collar.queue_free()
+	super._exit_tree()
 
 
 func fuse_collar_scale() -> float:
@@ -149,8 +159,10 @@ func _pose() -> void:
 	_glow.albedo_color = col
 	_glow.emission = col
 	_glow.emission_energy_multiplier = FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn * blink))
-	if _fuse_collar != null and _fuse_collar_mat != null:
+	if is_instance_valid(_fuse_collar) and _fuse_collar_mat != null:
 		_fuse_collar.visible = true
+		if _fuse_collar.get_parent() == world_root:
+			_fuse_collar.global_position = global_position + Vector3(0.0, BODY_HALF * 0.45, 0.0)
 		var dt := get_physics_process_delta_time()
 		if not calm:
 			_fuse_spin += dt * lerpf(1.6, 12.0, burn)

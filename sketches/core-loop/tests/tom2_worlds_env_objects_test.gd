@@ -175,7 +175,7 @@ func _check_device_states() -> void:
 	altar.running = false
 	altar.spent = true
 	altar.tick(0.2)
-	t.check("ambush altar hides beacon ring when spent", not altar._ring.visible)
+	t.check("ambush altar hides beacon ring when spent", not altar._beacon_ring.visible)
 
 	var bet := BetCrate.new()
 	bet.ctx = ctx

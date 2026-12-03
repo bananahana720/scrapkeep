@@ -24,7 +24,7 @@ const MOVES := {
 	"remembered_cannon": {"word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 	"line_splicer": {"word": "SNAP!", "line": "Tugs the lead. Splices it live.",
-		"clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
+		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 }
 
 static var reduced_motion := false

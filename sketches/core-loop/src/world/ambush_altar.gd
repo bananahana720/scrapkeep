@@ -21,6 +21,8 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const MODEL := "res://assets/models/world_one/ambush_altar.glb"
 const REQUIRED := ["AltarPost", "AltarCap", "AltarBand", "AltarRing"]
 
+var _beacon_ring: MeshInstance3D
+
 
 func _init() -> void:
 	family = "fight"
@@ -76,7 +78,7 @@ func _build_state_fixtures() -> void:
 	ring_mesh.material_override = _beacon_mat
 	ring_mesh.position = Vector3.UP * 3.92
 	add_child(ring_mesh)
-	_ring = ring_mesh
+	_beacon_ring = ring_mesh
 	var dial_hub := Node3D.new()
 	dial_hub.name = "AltarTimerGauge"
 	dial_hub.position = Vector3(0.0, 2.35, 0.56)
@@ -173,22 +175,22 @@ func _sync_state_visuals() -> void:
 	if _gauge_needle != null:
 		var frac := clampf(left / SECONDS, 0.0, 1.0) if running else (1.0 if not spent else 0.0)
 		_gauge_needle.rotation.z = lerpf(PI * 0.7, -PI * 0.7, frac)
-	if _ring != null and _beacon_mat != null:
-		_ring.visible = not spent
+	if _beacon_ring != null and _beacon_mat != null:
+		_beacon_ring.visible = not spent
 		if running:
 			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 1.2)
 			_beacon_mat.albedo_color = Palette.HAZARD
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.HAZARD
 			_beacon_mat.emission_energy_multiplier = 1.3 + 0.9 * wave
-			_ring.scale = Vector3.ONE * (1.0 if calm else 1.0 + 0.08 * wave)
+			_beacon_ring.scale = Vector3.ONE * (1.0 if calm else 1.0 + 0.08 * wave)
 		elif not spent:
 			var breathe := 1.0 if calm else 0.8 + 0.2 * sin(_clock * 2.4)
 			_beacon_mat.albedo_color = Palette.AMBER
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.AMBER
 			_beacon_mat.emission_energy_multiplier = 1.15 * breathe
-			_ring.scale = Vector3.ONE
+			_beacon_ring.scale = Vector3.ONE
 
 
 func _end(cleared: bool) -> void:
