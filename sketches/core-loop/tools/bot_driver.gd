@@ -2837,6 +2837,8 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	var line = game.player.abilities.gauge(AbilityState.LINE)
 	if line != null and line.charging:
 		swallowed = true
+	if game.player.abilities.casting != AbilityState.UNSTARTED:
+		swallowed = true
 	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
 	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and (game.player.state.grounded or weak_target) \
 			and (_off_line > DROP_MEMORY or (weak_target and _off_line > 0.15)) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
@@ -4270,7 +4272,7 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 	var use_boss_arena: bool = boss != null and is_instance_valid(boss.get("arena")) and boss.arena.has_method("ground")
 	var use_boss_ground: bool = not use_boss_arena and boss != null and boss.has_method("ground_height_at") and boss.get("weak") != null and boss.weak.active()
 	var pad_node: Node3D = boss.get("pad") if use_boss_ground and is_instance_valid(boss.get("pad")) else null
-	var pad_r: float = float(boss.get("PAD_RADIUS")) - 2.5 if pad_node != null and boss.get("PAD_RADIUS") != null else INF
+	var pad_r: float = (28.0 if String(boss.name) == "WakingBoss" else float(boss.get("PAD_RADIUS")) - 3.0) if pad_node != null and boss.get("PAD_RADIUS") != null else INF
 	if use_boss_ground:
 		for pad_m in [1.4, 0.0]:
 			for r_idx in ESCAPE_REACH.size():
@@ -4353,7 +4355,7 @@ func _ground_point(x: float, z: float) -> Vector3:
 		var cz := z
 		var pad_n = boss.get("pad")
 		if is_instance_valid(pad_n) and boss.get("PAD_RADIUS") != null:
-			var limit: float = maxf(4.0, float(boss.PAD_RADIUS) - 3.5)
+			var limit: float = 28.0 if String(boss.name) == "WakingBoss" else maxf(4.0, float(boss.PAD_RADIUS) - 3.0)
 			var off := Vector2(cx - pad_n.global_position.x, cz - pad_n.global_position.z).limit_length(limit)
 			cx = pad_n.global_position.x + off.x
 			cz = pad_n.global_position.z + off.y

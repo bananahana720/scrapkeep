@@ -16,7 +16,7 @@ const CHASSIS_HEFT := {
 	"swarm": 0.6, "hover": 1.1, "crawler": 1.4, "burrower": 1.8, "emplacement": 2.6, "heavy": 4.0,
 }
 
-const NEVER_FLAIL := ["vault", "warden"]
+const NEVER_FLAIL := ["vault", "warden", "mind_hand"]
 
 
 static func heft_of(body) -> float:

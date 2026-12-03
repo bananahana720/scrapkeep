@@ -120,6 +120,12 @@ func exit_arena() -> void:
 func _physics_process(delta: float) -> void:
 	if active():
 		clock += delta
+		if is_instance_valid(pad) and ctx != null and ctx.player != null:
+			var ball_p: Vector3 = ctx.player.ball_position()
+			var set_piece: bool = ctx.get("combat") != null and ctx.combat.get("ultimate") != null and ctx.combat.ultimate.phase() != "idle"
+			if not set_piece and Vector2(ball_p.x - pad.global_position.x, ball_p.z - pad.global_position.z).length() > PAD_RADIUS + 6.0:
+				var vel: Vector3 = ctx.player.state.velocity
+				ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))
 		weak.step(clock)
 		if weak.active():
 			_step_parts()
