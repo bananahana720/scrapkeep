@@ -4232,6 +4232,7 @@ func _threats() -> Array:
 	var steer := _active_steer
 	var ball: Vector3 = game.player.ball_position()
 	var ahead: Vector3 = ball + game.player.state.velocity * PREDICT
+	var far_ahead: Vector3 = ball + game.player.state.velocity * 0.85
 	var out: Array = []
 	var live := {}
 	_imminent_boss_threat = false
@@ -4253,7 +4254,7 @@ func _threats() -> Array:
 		if not _read.has(id):
 			_read[id] = true
 			_count("telegraph_reads")
-		var hit_now: bool = h.contains(ball) or h.contains(ahead)
+		var hit_now: bool = h.contains(ball) or h.contains(ahead) or (_kit("harpoon") and not boss_weak and h.contains(far_ahead))
 		if mind_weak and not hit_now:
 			for off in [Vector3(1.2, 0.0, 0.0), Vector3(-1.2, 0.0, 0.0), Vector3(0.0, 0.0, 1.2), Vector3(0.0, 0.0, -1.2)]:
 				if h.contains(ball + off):
@@ -4402,9 +4403,10 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 				at = Vector3(px, boss.arena.ground(Vector3(px, 0.0, pz)) + 1.0, pz)
 			else:
 				at = Vector3(px, batch_heights[r_idx * ESCAPE_DIRECTIONS + i] + 1.0, pz)
+			var mid := Vector3((ball.x + px) * 0.5, (ball.y + at.y) * 0.5, (ball.z + pz) * 0.5)
 			var safe := true
 			for h in threats:
-				if h.contains(at):
+				if h.contains(at) or (_kit("harpoon") and h.contains(mid)):
 					safe = false
 					break
 			if not safe:
