@@ -362,13 +362,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/41",
+		"path": "Stage2/42",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24.453987, 34)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/41/0",
+		"path": "Stage2/42/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -377,13 +377,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/45",
+		"path": "Stage2/46",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 23.57689, 50)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/45/0",
+		"path": "Stage2/46/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -392,23 +392,8 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/49",
-		"transform": "Transform3D(-0.6616216, 0.58040315, -0.4747518, 0, 0.63313925, 0.774038, 0.74983805, 0.51212025, -0.4188985, -42.699997, 12.381511, 57.5)",
-		"type": "StaticBody3D"
-	},
-	{
-		"disabled": false,
-		"path": "Stage2/49/0",
-		"shape": "BoxShape3D",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-		"type": "CollisionShape3D",
-		"vertices": "1800687683"
-	},
-	{
-		"layer": 1,
-		"mask": 1,
 		"path": "Stage2/50",
-		"transform": "Transform3D(-0.6401844, -0.2763462, 0.71679616, 0, 0.9330595, 0.35972214, -0.7682213, 0.2302885, -0.5973301, 41.8, 26.906021, -60.5)",
+		"transform": "Transform3D(-0.6616216, 0.58040315, -0.4747518, 0, 0.63313925, 0.774038, 0.74983805, 0.51212025, -0.4188985, -42.699997, 12.381511, 57.5)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -417,13 +402,13 @@
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "2059185943"
+		"vertices": "1800687683"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/51",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 24.182093, 40)",
+		"transform": "Transform3D(-0.6401844, -0.2763462, 0.71679616, 0, 0.9330595, 0.35972214, -0.7682213, 0.2302885, -0.5973301, 41.8, 26.906021, -60.5)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -432,13 +417,13 @@
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "2048355245"
+		"vertices": "2059185943"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/52",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 24.182093, 40)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 24.182093, 40)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -453,7 +438,7 @@
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/53",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 23.714739, 52)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 24.182093, 40)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -468,7 +453,7 @@
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/54",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 23.714739, 52)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 23.714739, 52)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -482,28 +467,28 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/57",
+		"path": "Stage2/55",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 23.714739, 52)",
+		"type": "StaticBody3D"
+	},
+	{
+		"disabled": false,
+		"path": "Stage2/55/0",
+		"shape": "BoxShape3D",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+		"type": "CollisionShape3D",
+		"vertices": "2048355245"
+	},
+	{
+		"layer": 1,
+		"mask": 1,
+		"path": "Stage2/58",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -136, 46.43379, -86)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/57/0",
-		"shape": "CylinderShape3D",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-		"type": "CollisionShape3D",
-		"vertices": "1282641808"
-	},
-	{
-		"layer": 1,
-		"mask": 1,
-		"path": "Stage2/59",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 58.357178, -143)",
-		"type": "StaticBody3D"
-	},
-	{
-		"disabled": false,
-		"path": "Stage2/59/0",
+		"path": "Stage2/58/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -513,7 +498,7 @@
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/61",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 59.5012, -110)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 58.357178, -143)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -522,43 +507,28 @@
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "2567914880"
-	},
-	{
-		"layer": 1,
-		"mask": 1,
-		"path": "Stage2/63",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 101, 40.905193, -70)",
-		"type": "StaticBody3D"
-	},
-	{
-		"disabled": false,
-		"path": "Stage2/63/0",
-		"shape": "CylinderShape3D",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-		"type": "CollisionShape3D",
 		"vertices": "1282641808"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/65",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 92, 36.175537, -36)",
+		"path": "Stage2/64",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 59.5012, -110)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/65/0",
+		"path": "Stage2/64/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "1821055839"
+		"vertices": "2567914880"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/67",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86, 36.209522, -4)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 101, 40.905193, -70)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -567,43 +537,28 @@
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "734049803"
+		"vertices": "1282641808"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/69",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.642789, 92.5)",
+		"path": "Stage2/70",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 92, 36.175537, -36)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/69/0",
+		"path": "Stage2/70/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "1500054623"
-	},
-	{
-		"layer": 1,
-		"mask": 1,
-		"path": "Stage2/71",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.5, 4.6490803, 92.5)",
-		"type": "StaticBody3D"
-	},
-	{
-		"disabled": false,
-		"path": "Stage2/71/0",
-		"shape": "CylinderShape3D",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-		"type": "CollisionShape3D",
-		"vertices": "1500054623"
+		"vertices": "1821055839"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/73",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 4.615, 118)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86, 36.209522, -4)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -612,43 +567,28 @@
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
-		"vertices": "1500054623"
+		"vertices": "734049803"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/75",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 4.615, 118)",
+		"path": "Stage2/76",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.642789, 92.5)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/75/0",
+		"path": "Stage2/76/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
 		"vertices": "1500054623"
-	},
-	{
-		"layer": 1,
-		"mask": 1,
-		"path": "Stage2/77",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62, 31.253214, 66)",
-		"type": "StaticBody3D"
-	},
-	{
-		"disabled": false,
-		"path": "Stage2/77/0",
-		"shape": "CylinderShape3D",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
-		"type": "CollisionShape3D",
-		"vertices": "1982437770"
 	},
 	{
 		"layer": 1,
 		"mask": 1,
 		"path": "Stage2/79",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 51.811214, -96)",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.5, 4.6490803, 92.5)",
 		"type": "StaticBody3D"
 	},
 	{
@@ -662,13 +602,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/81",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 52.209938, -96)",
+		"path": "Stage2/82",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 4.615, 118)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/81/0",
+		"path": "Stage2/82/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -677,13 +617,28 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/83",
-		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 33.602722, 60)",
+		"path": "Stage2/85",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 4.615, 118)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/83/0",
+		"path": "Stage2/85/0",
+		"shape": "CylinderShape3D",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+		"type": "CollisionShape3D",
+		"vertices": "1500054623"
+	},
+	{
+		"layer": 1,
+		"mask": 1,
+		"path": "Stage2/88",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62, 31.253214, 66)",
+		"type": "StaticBody3D"
+	},
+	{
+		"disabled": false,
+		"path": "Stage2/88/0",
 		"shape": "CylinderShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -692,13 +647,58 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/85",
+		"path": "Stage2/91",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 51.811214, -96)",
+		"type": "StaticBody3D"
+	},
+	{
+		"disabled": false,
+		"path": "Stage2/91/0",
+		"shape": "CylinderShape3D",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+		"type": "CollisionShape3D",
+		"vertices": "1500054623"
+	},
+	{
+		"layer": 1,
+		"mask": 1,
+		"path": "Stage2/94",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 52.209938, -96)",
+		"type": "StaticBody3D"
+	},
+	{
+		"disabled": false,
+		"path": "Stage2/94/0",
+		"shape": "CylinderShape3D",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+		"type": "CollisionShape3D",
+		"vertices": "1500054623"
+	},
+	{
+		"layer": 1,
+		"mask": 1,
+		"path": "Stage2/97",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 33.602722, 60)",
+		"type": "StaticBody3D"
+	},
+	{
+		"disabled": false,
+		"path": "Stage2/97/0",
+		"shape": "CylinderShape3D",
+		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
+		"type": "CollisionShape3D",
+		"vertices": "1982437770"
+	},
+	{
+		"layer": 1,
+		"mask": 1,
+		"path": "Stage2/100",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 47.64525, -105)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/85/0",
+		"path": "Stage2/100/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -707,13 +707,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/86",
+		"path": "Stage2/101",
 		"transform": "Transform3D(0.921061, 0, -0.38941833, 0, 1, 0, 0.38941833, 0, 0.921061, 52, 3.708801, 80)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/86/0",
+		"path": "Stage2/101/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -722,13 +722,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/87/2",
+		"path": "Stage2/102/2",
 		"transform": "Transform3D(0.6401844, 0, -0.76822126, 0, 1, 0, 0.76822126, 0, 0.6401844, 52.24, 26.100151, 0.7999997)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/87/2/0",
+		"path": "Stage2/102/2/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -737,13 +737,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/87/10",
+		"path": "Stage2/102/10",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 23.775654, 64)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/87/10/0",
+		"path": "Stage2/102/10/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -752,13 +752,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/87/11/0/2",
+		"path": "Stage2/102/12/0/2",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.5, -4)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/87/11/0/2/0",
+		"path": "Stage2/102/12/0/2/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -767,13 +767,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/87/11/0/3",
+		"path": "Stage2/102/12/0/3",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 1.5, -4)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/87/11/0/3/0",
+		"path": "Stage2/102/12/0/3/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",
@@ -782,13 +782,13 @@
 	{
 		"layer": 1,
 		"mask": 1,
-		"path": "Stage2/87/11/0/4",
+		"path": "Stage2/102/12/0/4",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8.5)",
 		"type": "StaticBody3D"
 	},
 	{
 		"disabled": false,
-		"path": "Stage2/87/11/0/4/0",
+		"path": "Stage2/102/12/0/4/0",
 		"shape": "BoxShape3D",
 		"transform": "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)",
 		"type": "CollisionShape3D",

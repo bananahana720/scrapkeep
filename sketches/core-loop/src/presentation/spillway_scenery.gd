@@ -28,7 +28,9 @@ static func dress_props(parent: Node, keep: Node = null) -> void:
 		var original := view.material_override as StandardMaterial3D
 		if keep != null and keep.is_ancestor_of(view):
 			continue
-		if not view.mesh is PrimitiveMesh or original == null or original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		if original == null or original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		if not view.mesh is PrimitiveMesh and not original.get_meta("greybox_checker", false):
 			continue
 		if original.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL:
 			continue

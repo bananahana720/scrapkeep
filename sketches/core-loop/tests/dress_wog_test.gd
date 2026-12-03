@@ -94,17 +94,31 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 			_require(view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Palette.VERDIGRIS,
 				"spawn pad is plain verdigris deck")
 			pads += 1
-		if view.mesh is BoxMesh and view.mesh.size == Vector3(0.18, 0.06, 8.0):
+		if (view.mesh is BoxMesh and view.mesh.size == Vector3(0.18, 0.06, 8.0)) or view.name == "SpawnSeamGlow":
 			_require(view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Reach.ANCIENT,
 				"spawn deck carries the world's ancient-blue seam")
-		if view.mesh is BoxMesh and is_equal_approx(view.mesh.size.x, 0.35) or view.mesh is SphereMesh and is_equal_approx(view.mesh.radius, 3.2):
+		if (view.mesh is BoxMesh and is_equal_approx(view.mesh.size.x, 0.35)) or (view.mesh is SphereMesh and is_equal_approx(view.mesh.radius, 3.2)):
 			_finish(view, "ancient seam or landmark beacon", Palette.ANCIENT, Palette.CHARCOAL, 2.4)
+			ancient += 1
+		elif view.mesh is ArrayMesh and (view.name.begins_with("PillarSeamGlow") or view.name.begins_with("TowerBeaconCore")):
+			var m := view.material_override as StandardMaterial3D
+			_require(m != null and m.albedo_color == Palette.ANCIENT and m.emission_enabled and is_equal_approx(m.emission_energy_multiplier, 2.4),
+				"crafted ancient seam or landmark beacon keeps ancient emit=2.4")
 			ancient += 1
 		if view.mesh is SphereMesh and is_equal_approx(view.mesh.radius, 1.4):
 			_finish(view, "grapple cap", Palette.AMBER, Palette.CHARCOAL, 1.2)
 			caps += 1
+		elif view.mesh is ArrayMesh and view.name.begins_with("GrappleCapLens"):
+			var m := view.material_override as StandardMaterial3D
+			_require(m != null and m.albedo_color == Palette.AMBER and m.emission_enabled and is_equal_approx(m.emission_energy_multiplier, 1.2),
+				"crafted grapple cap keeps amber emit=1.2")
+			caps += 1
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.9) and view.get_parent() is StaticBody3D:
 			_finish(view, "grapple mast", Palette.COPPER, Palette.CHARCOAL)
+			shafts += 1
+		elif view.mesh is ArrayMesh and view.name == "GrappleMastMesh" and view.get_parent() is StaticBody3D:
+			var m := view.material_override as StandardMaterial3D
+			_require(m != null and m.albedo_color == Palette.COPPER, "crafted grapple mast keeps copper finish")
 			shafts += 1
 	_require(pylons == (4 if stage == 1 else 2), "all pylon faces checked")
 	print("wog signal Stage%d: %d pylon faces verdigris #365754" % [stage, pylons])
