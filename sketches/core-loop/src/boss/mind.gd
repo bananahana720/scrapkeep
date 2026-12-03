@@ -472,8 +472,10 @@ func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 		return
 	var frame := Engine.get_physics_frames()
 	var smash: bool = ctx.player.smash_landing == hand
-	var reel: bool = ctx.spawner.is_reel_impact(kind, smash) if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact") \
-			else smash or (ctx.player.kit.hooked and ctx.player.kit.winching)
+	var kit = ctx.player.kit
+	var reeled: bool = kit.reel_body == hand and kit.reel_left > 0.0
+	var reel: bool = reeled or (ctx.spawner.is_reel_impact(kind, smash) if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact") \
+			else smash or (kit.hooked and kit.winching))
 	if reel and int(_reel_frame.get(id, -1)) == frame:
 		reel = false
 	var punch: float = ctx.spawner.punch_of(kind, force) if ctx.spawner != null and ctx.spawner.has_method("punch_of") else force
@@ -481,6 +483,9 @@ func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 	weak.apply(answer, clock)
 	if float(answer["gain_scale"]) >= 1.0 and reel:
 		_reel_frame[id] = frame
+		if reeled:
+			kit.reel_body = null
+			kit.reel_left = 0.0
 	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
 		ctx.events.boss_weak_point_hit.emit(id)
 	if bool(answer["broke"]):

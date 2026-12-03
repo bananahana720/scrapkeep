@@ -519,6 +519,15 @@ func _mind_hand_reel() -> void:
 	mod.ctx.spawner.strike(hand, "ram", 12.0)
 	player.smash_landing = null
 	_t.check("a smash-landing hit on the hand is a reel", mod.weak.seal_hp("hand_0") < worn, str(mod.weak.seal_hp("hand_0")))
+	var worn_smash: float = mod.weak.seal_hp("hand_0")
+	await physics_frame
+	_brace(mod, hand)
+	player.kit.reel_body = hand
+	player.kit.reel_left = 0.25
+	mod.ctx.spawner.strike(hand, "ram", 12.0)
+	_t.check("a ground reel inside MIN_ROPE grace wears the hand and consumes reel_body",
+		(mod.weak.seal_hp("hand_0") < worn_smash or mod.weak.state("hand_0") == WeakPoints.BROKEN) and player.kit.reel_body == null,
+		str(mod.weak.seal_hp("hand_0")))
 	game.free()
 	await physics_frame
 

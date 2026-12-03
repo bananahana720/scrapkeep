@@ -245,6 +245,12 @@ func _knock() -> void:
 	_t.check("and the fit clock is cleared below fit_min", _fit_since(mod) < 0.0, str(_fit_since(mod)))
 	_strike(mod, two[0], "ram", true)
 	_t.check("a second reel on the knocked fitter changes nothing", mod.weak.fitters("hatch_1") == 1, "")
+	mod.ctx.player.kit.reel_body = two[1]
+	mod.ctx.player.kit.reel_left = 0.25
+	mod.ctx.events.enemy_struck.emit(two[1], "ram", 20.0)
+	_t.check("a ground reel inside MIN_ROPE grace knocks a fitting fitter off and consumes reel_body",
+		two[1].state_name() == "knocked" and mod.weak.fitters("hatch_1") == 0 and mod.ctx.player.kit.reel_body == null,
+		two[1].state_name())
 	await _step_until(mod, CrewFitter.KNOCK_SECONDS + 0.1)
 	_t.check("after KNOCK_SECONDS it is inbound or back on the hatch", two[0].state_name() in ["inbound", "fitting"], two[0].state_name())
 	game.free()

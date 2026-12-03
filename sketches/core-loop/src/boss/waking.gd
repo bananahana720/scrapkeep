@@ -841,10 +841,15 @@ func _crew_struck(f: Node3D, kind: String) -> void:
 		if state != FIGHT or f.fit_state != f.State.FITTING or not kind in Rules.CONTACT_KINDS:
 			return
 		var smash: bool = ctx.player.smash_landing == f
-		var reel: bool = ctx.spawner.is_reel_impact(kind, smash) if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact") \
-				else smash or (ctx.player.kit.hooked and ctx.player.kit.winching)
+		var kit = ctx.player.kit
+		var reeled: bool = kit.reel_body == f and kit.reel_left > 0.0
+		var reel: bool = reeled or (ctx.spawner.is_reel_impact(kind, smash) if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact") \
+				else smash or (kit.hooked and kit.winching))
 		if not reel:
 			return
+		if reeled:
+			kit.reel_body = null
+			kit.reel_left = 0.0
 		_uncount(c)
 		f.dislodge(f.global_position - ctx.player.ball_position())
 		_discover("plate_drop", f.global_position)
