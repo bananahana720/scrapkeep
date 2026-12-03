@@ -87,7 +87,7 @@ const GOLDEN_HASHES := {
 	"objectives.ROWS": "26ebd270968a8e6f336b69df3798b3ad49e31e4c214f6afe55c8d6c86e193072",
 	"lore_rows.ROWS": "5d8ad2b4450a20aadfa841794e5370ed26f93ec06cb06b8228da11cd6df61882",
 	"music_rows.ROWS": "6ae91061fe62a58b8935f508c4b253ffc8c8bb1cbe2d9167eddbb7c3c3126329",
-	"windup_rows.ROWS": "39e7378aeb4b997e7efac2e48e06d54d78d6ea117448bfb1cd1d92742ddbdb7e",
+	"windup_rows.ROWS": "1a97654a1a06bf8b2a74ab76684234e9b6ede8de04ce0c9a633e6987a88231c5",
 	"upgrade_tree.TREES": "a8c6e6dc2f1c3ce596d84dcb20f2cb2ca66bbd07cfe496897aada6a1c0b47976",
 	"upgrade_tree.WORLD_ONE_NODES": "774dc725900becaf4ee671e855515b69af7a483e32ffe22927b4ad9fc69e1200",
 	"combat.codex_entries.ENTRIES": "2d8af222c22f740e02811fe4f3d0cf56abb2faaaf633a4eb557a4035be8c9474",

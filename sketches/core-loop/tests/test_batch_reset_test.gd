@@ -329,8 +329,8 @@ func _run() -> void:
 		and ScrapField._pickup_mesh_cache.is_empty() and ScrapField._recovery_mesh_cache.is_empty()
 		and ScrapField._cog_model == null and ScrapField._pickup_assets.is_empty()
 		and ScrapField._ground_plates.is_empty())
-	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariants._on == -1
-		and ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants._stamp == 0)
+	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariantPaths._on == -1
+		and ModelVariantPaths._rejected == ModelVariants.REJECTED and ModelVariantPaths._stamp == 0)
 	t.check("Palette sky cache and task reset cleanly", Palette._sky_task == -1 and Palette._sky_texture == null
 		and Palette._sky_waiting.is_empty() and Palette._sky_out.is_empty() and Palette._hdri_sky == null)
 	t.check("processed tweens are killed on reset", get_processed_tweens().all(func(tw): return not tw.is_valid()))
