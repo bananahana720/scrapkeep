@@ -452,6 +452,17 @@
    }
   },
   {
+   "id": "ally_clamp_shackle",
+   "path": "res://assets/models/ally_husk/ally_clamp_shackle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ally husk rescue hardware overlay (industrial rescue clamp-shackle ring; sockets SocketPin, SocketClamp, SocketSpark)",
+   "provenance": {
+    "recipe": "tools/mojulo/ally_clamp_shackle.json + tools/blender/tom3_world_props_finish.py",
+    "note": "Wave-3 Forge Track 4 Mojulo workbench -> Blender UV2-baked (polish.py) industrial rescue clamp-shackle ring. Closed watertight mesh (1816T / 927V / 2D, UV2 baked, canon palette.gd, warm AMBER spark, zero HAZARD)."
+   }
+  },
+  {
    "id": "ally_husk_clip",
    "path": "res://assets/models/ally_husk/ally_husk_clip.glb",
    "class": "detail",
@@ -41959,6 +41970,39 @@
    }
   },
   {
+   "id": "w1_sluice_gauge_tower",
+   "path": "res://assets/models/world_props/w1_sluice_gauge_tower.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 1 Spillway setting prop (riveted pressure-gauge & valve tower; sockets SocketBase, SocketDial, SocketValve, SocketBeacon)",
+   "provenance": {
+    "recipe": "tools/mojulo/w1_sluice_gauge_tower.json + tools/blender/tom3_world_props_finish.py",
+    "note": "Wave-3 Forge Track 4 Mojulo workbench -> Blender UV2-baked (polish.py) Spillway riveted pressure-gauge & valve tower. Closed watertight mesh (1800T / 1275V / 2D, UV2 baked, canon palette.gd)."
+   }
+  },
+  {
+   "id": "w2_dig_bore_thumper",
+   "path": "res://assets/models/world_props/w2_dig_bore_thumper.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 2 Dig setting prop (subterranean seismic thumper rig; sockets SocketBase, SocketAnvil, SocketBeacon)",
+   "provenance": {
+    "recipe": "tools/mojulo/w2_dig_bore_thumper.json + tools/blender/tom3_world_props_finish.py",
+    "note": "Wave-3 Forge Track 4 Mojulo workbench -> Blender UV2-baked (polish.py) Dig subterranean seismic thumper rig. Closed watertight mesh (1799T / 1163V / 2D, UV2 baked, canon palette.gd)."
+   }
+  },
+  {
+   "id": "w3_highdraft_wind_pylon",
+   "path": "res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 3 Highdraft setting prop (anemometer & tether mast; sockets SocketBase, SocketTether, SocketAnemometer, SocketBeacon)",
+   "provenance": {
+    "recipe": "tools/mojulo/w3_highdraft_wind_pylon.json + tools/blender/tom3_world_props_finish.py",
+    "note": "Wave-3 Forge Track 4 Mojulo workbench -> Blender UV2-baked (polish.py) Highdraft anemometer & tether mast. Closed watertight mesh (1800T / 1404V / 2D, UV2 baked, canon palette.gd)."
+   }
+  },
+  {
    "id": "anchor_crew_clips",
    "path": "res://assets/models/world_three/clips/anchor_crew_clips.glb",
    "class": "enemy",
@@ -42321,6 +42365,7 @@
   "adit_mouth",
   "adit_mouth_detail1",
   "adit_mouth_detail2",
+  "ally_clamp_shackle",
   "ally_husk_clip",
   "ally_husk_lead",
   "ally_husk_mast",
@@ -44346,6 +44391,9 @@
   "viga_pivot",
   "viga_pivot_detail1",
   "viga_pivot_detail2",
+  "w1_sluice_gauge_tower",
+  "w2_dig_bore_thumper",
+  "w3_highdraft_wind_pylon",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
   "warden_mantle_choir",
