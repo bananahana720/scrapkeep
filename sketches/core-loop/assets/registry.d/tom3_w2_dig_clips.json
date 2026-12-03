@@ -1,0 +1,59 @@
+{
+ "assets": [
+  {
+   "id": "burrower_clips",
+   "path": "res://assets/models/world_two/clips/burrower_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "drill_crew_clips",
+   "path": "res://assets/models/world_two/clips/drill_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "lamp_swarm_clips",
+   "path": "res://assets/models/world_two/clips/lamp_swarm_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "pit_jaw_clips",
+   "path": "res://assets/models/world_two/clips/pit_jaw_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "prop_crew_clips",
+   "path": "res://assets/models/world_two/clips/prop_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  }
+ ]
+}
