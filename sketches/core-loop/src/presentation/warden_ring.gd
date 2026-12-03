@@ -3,6 +3,9 @@ extends Node3D
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const WardenBody := preload("res://src/combat/warden.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const ARCS := BossPosture.CHUNKS
@@ -23,6 +26,7 @@ const PRIORITY := -3
 const REBUILD_FRAMES := 6
 const REBUILD_M := 0.5
 const FIRST_FIT_FRAMES := 2
+const CHEVRON_OUTER_OFFSET := 0.85
 
 var _warden: Node3D
 var _arc_meshes: Array[MeshInstance3D] = []
@@ -34,11 +38,15 @@ var _crack_back: MeshInstance3D
 var _crack_mark: MeshInstance3D
 var _back_material: StandardMaterial3D
 var _mark_material: StandardMaterial3D
+var _phase_chevrons: Array[MeshInstance3D] = []
+var _chevron_material: StandardMaterial3D
 var _built_at := Vector3.INF
 var _crack_index := -1
 var _points := {}
 var _since_build := 0
 var _fit_wait := 0
+var _phase := 1
+var _clock := 0.0
 
 
 func bind(warden: Node3D) -> void:
@@ -77,6 +85,15 @@ func bind(warden: Node3D) -> void:
 	_crack_mark.material_override = _mark_material
 	_mark_material.render_priority = PRIORITY + 2
 	add_child(_crack_mark)
+	_chevron_material = _material()
+	_chevron_material.render_priority = PRIORITY + 1
+	_phase_chevrons.clear()
+	for i in ARCS:
+		var chev := MeshInstance3D.new()
+		chev.name = "PhaseChevron%d" % i
+		chev.material_override = _chevron_material
+		add_child(chev)
+		_phase_chevrons.append(chev)
 	for mark: MeshInstance3D in find_children("*", "MeshInstance3D", false, false):
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fit_wait = FIRST_FIT_FRAMES
@@ -139,7 +156,19 @@ func crack_visible() -> bool:
 	return _crack_mark.visible and _crack_back.visible
 
 
-func _process(_delta: float) -> void:
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"open": open_now(),
+		"chevron_count": _phase_chevrons.size(),
+		"chevron_color": _chevron_material.albedo_color if _chevron_material != null else Color.BLACK,
+		"chevron_scale": _phase_chevrons[0].scale.x if not _phase_chevrons.is_empty() else 1.0,
+	}
+
+
+func _process(delta: float) -> void:
+	if not MotionPrefs.reduced_motion:
+		_clock += delta
 	if _fit_wait > 0:
 		_fit_wait -= 1
 		return
@@ -180,6 +209,32 @@ func _sync() -> void:
 	_crack_mark.visible = cracked >= 0
 	_back_material.albedo_color = crack_backing()
 	_mark_material.albedo_color = crack_color()
+	_sync_phase_chevrons()
+
+
+func _sync_phase_chevrons() -> void:
+	if _chevron_material == null or _phase_chevrons.is_empty():
+		return
+	_phase = clampi(1 + BossPosture.CHUNKS - _warden.chunks_left(), 1, 3)
+	var is_open := open_now()
+	var calm := MotionPrefs.reduced_motion
+	var pulse := 0.0 if calm else sin(_clock * TAU * (1.2 if is_open else (0.9 + 0.55 * float(_phase - 1))))
+	var amp := 0.04 if FlashGuard.on else 0.14
+	var chev_col: Color
+	if is_open:
+		chev_col = BossPlate.bar_color_for(true)
+		chev_col.a = clampf(0.90 + amp * pulse, 0.55, 1.0)
+	elif _phase == 1:
+		chev_col = Color(Palette.SAND, 0.42)
+	elif _phase == 2:
+		chev_col = Color(Palette.AMBER, clampf(0.76 + amp * 0.7 * pulse, 0.50, 0.96))
+	else:
+		chev_col = Color(Palette.HAZARD.lerp(Palette.AMBER, 0.35), clampf(0.88 + amp * pulse, 0.60, 1.0))
+	_chevron_material.albedo_color = chev_col
+	var reach_scale := 0.92 if is_open else (1.0 + 0.05 * float(_phase - 1))
+	for chev in _phase_chevrons:
+		chev.visible = true
+		chev.scale = Vector3(reach_scale, 1.0, reach_scale)
 
 
 func _centre() -> Vector3:
@@ -255,7 +310,16 @@ func _build(foot: Vector3) -> void:
 		_arc_meshes[i].mesh = tool.commit()
 		_backing_meshes[i].mesh = _backing(foot, span, mid)
 		_edge_meshes[i].mesh = _edge(foot, span, mid)
+		_phase_chevrons[i].mesh = _chevron_mesh(foot, (span.x + span.y) * 0.5, mid + BAND * 0.5 + BACKING * 0.5 + CHEVRON_OUTER_OFFSET)
 	_crack_index = -2
+
+
+func _chevron_mesh(foot: Vector3, angle: float, r_base: float) -> ArrayMesh:
+	var half_a := 0.085
+	var tip := _point(foot, angle, r_base + 0.58)
+	var left := _point(foot, angle - half_a, r_base)
+	var right := _point(foot, angle + half_a, r_base)
+	return _strips([[left, tip, right]], 0.24, 0.03)
 
 
 func _backing(foot: Vector3, span: Vector2, mid: float) -> ArrayMesh:

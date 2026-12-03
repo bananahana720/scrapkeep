@@ -7,16 +7,25 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BASE := "res://assets/models/bosses/boss_mind_base.glb"
 const KIT := "res://assets/models/bosses/boss_mind_kit.glb"
 static var base_path := BASE
 static var kit_path := KIT
+static var _mesh_cache := {}
+
+const PHASE_VANE_DEG := [6.0, 24.0, 46.0, 56.0]
+const PHASE_IRIS_DEG := [8.0, 26.0, 46.0, 54.0]
+const STAGGER_IRIS_DEG := 68.0
+const PHASE_SPIN := [0.18, 0.52, 1.18, 1.55]
+const PHASE_CADENCE := [1.0, 1.25, 1.5, 1.65]
 
 
 static func reset_for_tests() -> void:
 	base_path = BASE
 	kit_path = KIT
+	_mesh_cache.clear()
 const BASE_PARTS := ["CombatSeat", "CrownFrame", "Mantle0", "Mantle5"]
 const KIT_PARTS := ["CombatSeat", "LensRoot", "Shutter0", "PulseLip", "FamilyRecoil", "EmitterL", "BracePlate", "RushCollar"]
 const FAMILY_CLIPS := {"lane": "lane_warn", "split_lane": "split_lane_warn", "rush": "rush_warn", "plate": "plate_warn"}
@@ -57,6 +66,15 @@ var _call_in: CanvasLayer
 var _call_in_left := 0.0
 var _hired: CanvasLayer
 var _hired_left := 0.0
+var _clock := 0.0
+var _crown_halo: Node3D
+var _crown_vanes: Array[Node3D] = []
+var _crown_conduit_mat: StandardMaterial3D
+var _iris_blades: Array[Node3D] = []
+var _iris_core_mat: StandardMaterial3D
+var _vane_deg := 6.0
+var _iris_deg := 8.0
+var _cadence_scale := 1.0
 
 
 static func prepare() -> void:
@@ -128,6 +146,7 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	BossModel.hide_warden_body(module.warden)
 	BossModel.play(_kit_anim, "attention")
 	_attach_takeover_panel()
+	_build_phase_assemblies()
 	show_call_in()
 
 
@@ -154,6 +173,7 @@ func _physics_process(delta: float) -> void:
 			if not BossModel.play(_base_anim, CLOCK_OUT_CLIPS[phase]):
 				BossModel.play(_base_anim, PHASE_CLIPS[phase])
 		_phase = phase
+	_step_phase_visuals(delta)
 	_step_attack()
 	if module.state == module.DEFEATED and not _defeated:
 		_defeated = true
@@ -261,6 +281,179 @@ static func build_takeover_panel() -> Node3D:
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(plate)
 	return holder
+
+
+func _build_phase_assemblies() -> void:
+	var vane_mat := Palette.solid(Palette.CHARCOAL.lightened(0.10))
+	vane_mat.roughness = 0.48
+	vane_mat.metallic = 0.52
+	_crown_conduit_mat = Palette.solid(Palette.AMBER, 0.85, false)
+	var crown := base.find_child("CrownFrame", true, false) as Node3D if base != null else null
+	if crown != null:
+		_crown_halo = Node3D.new()
+		_crown_halo.name = "MindPhaseCrown"
+		crown.add_child(_crown_halo)
+		var ring_mesh := _cached_mesh("mind_halo_ring", func(st: SurfaceTool):
+			_append_ring(st, Vector3.ZERO, 2.35, 2.78, 0.36, 18))
+		var ring := MeshInstance3D.new()
+		ring.name = "HaloConduitRing"
+		ring.mesh = ring_mesh
+		ring.material_override = _crown_conduit_mat
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_crown_halo.add_child(ring)
+		var vane_mesh := _cached_mesh("mind_halo_vane", func(st: SurfaceTool):
+			_append_box(st, Vector3.ZERO, Vector3(0.32, 2.45, 0.92)))
+		_crown_vanes.clear()
+		for i in 6:
+			var angle := TAU * float(i) / 6.0
+			var pivot := Node3D.new()
+			pivot.name = "HaloVanePivot%d" % i
+			pivot.rotation.y = angle
+			pivot.position = Vector3(cos(angle) * 2.85, 0.0, sin(angle) * 2.85)
+			_crown_halo.add_child(pivot)
+			var vane := MeshInstance3D.new()
+			vane.name = "HaloVane%d" % i
+			vane.mesh = vane_mesh
+			vane.material_override = vane_mat
+			vane.position = Vector3(0.18, 0.55, 0.0)
+			vane.rotation.z = -deg_to_rad(PHASE_VANE_DEG[0])
+			vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(vane)
+			_crown_vanes.append(vane)
+	if _lens != null:
+		var shroud := Node3D.new()
+		shroud.name = "MindLensShroud"
+		_lens.add_child(shroud)
+		_iris_core_mat = Palette.solid(Palette.ANCIENT, 1.0, false)
+		var iris_ring := MeshInstance3D.new()
+		iris_ring.name = "LensIrisCollar"
+		iris_ring.mesh = _cached_mesh("mind_iris_collar", func(st: SurfaceTool):
+			_append_ring(st, Vector3.ZERO, 0.85, 1.18, 0.22, 16))
+		iris_ring.rotation.x = PI * 0.5
+		iris_ring.material_override = _iris_core_mat
+		iris_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shroud.add_child(iris_ring)
+		var blade_mesh := _cached_mesh("mind_iris_blade", func(st: SurfaceTool):
+			_append_box(st, Vector3.ZERO, Vector3(0.18, 0.92, 0.48)))
+		_iris_blades.clear()
+		for i in 4:
+			var angle := TAU * float(i) / 4.0
+			var pivot := Node3D.new()
+			pivot.name = "IrisBladePivot%d" % i
+			pivot.rotation.z = angle
+			pivot.position = Vector3(cos(angle) * 1.05, sin(angle) * 1.05, -0.22)
+			shroud.add_child(pivot)
+			var blade := MeshInstance3D.new()
+			blade.name = "IrisBlade%d" % i
+			blade.mesh = blade_mesh
+			blade.material_override = vane_mat
+			blade.position = Vector3(0.12, 0.0, 0.0)
+			blade.rotation.y = deg_to_rad(PHASE_IRIS_DEG[0])
+			blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(blade)
+			_iris_blades.append(blade)
+
+
+func _step_phase_visuals(delta: float) -> void:
+	var idx := clampi(_phase, 1, PHASE_VANE_DEG.size()) - 1
+	var calm := MotionPrefs.reduced_motion
+	_cadence_scale = 0.40 if _open else (1.0 if calm else float(PHASE_CADENCE[idx]))
+	if _kit_anim != null and _kit_anim.assigned_animation == "attention":
+		_kit_anim.speed_scale = _cadence_scale
+	if not calm:
+		_clock += delta * _cadence_scale
+	var wave := 0.0 if calm else sin(_clock * TAU * 1.35)
+	var amp := 0.14
+	_vane_deg = float(PHASE_VANE_DEG[idx]) * (0.55 if _open else 1.0)
+	_iris_deg = STAGGER_IRIS_DEG if _open else float(PHASE_IRIS_DEG[idx])
+	var vane_rad := deg_to_rad(_vane_deg + (0.0 if calm else 2.5 * wave))
+	for vane in _crown_vanes:
+		vane.rotation.z = -vane_rad
+	if _crown_halo != null and not calm:
+		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
+		_crown_halo.rotation.y -= spin * delta
+		_crown_halo.position.y = -0.35 if _open else (0.25 * float(idx))
+	var iris_rad := deg_to_rad(_iris_deg + (0.0 if calm else 3.0 * wave))
+	for blade in _iris_blades:
+		blade.rotation.y = iris_rad
+	if _crown_conduit_mat != null:
+		var col := Palette.ANCIENT if _open else Palette.AMBER.lerp(Palette.HAZARD, 0.28 * float(idx))
+		var e := 2.8 if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else 2.9))
+		_crown_conduit_mat.albedo_color = col
+		_crown_conduit_mat.emission = col
+		_crown_conduit_mat.emission_energy_multiplier = e * (1.0 + amp * wave)
+	if _iris_core_mat != null:
+		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.30 * float(idx))
+		var ie := 3.2 if _open else (1.0 + 0.75 * float(idx))
+		_iris_core_mat.albedo_color = icol
+		_iris_core_mat.emission = icol
+		_iris_core_mat.emission_energy_multiplier = ie * (1.0 + amp * wave)
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": _open,
+		"vane_deg": _vane_deg,
+		"iris_deg": _iris_deg,
+		"cadence_scale": _cadence_scale,
+		"conduit_energy": _crown_conduit_mat.emission_energy_multiplier if _crown_conduit_mat != null else 0.0,
+		"iris_energy": _iris_core_mat.emission_energy_multiplier if _iris_core_mat != null else 0.0,
+		"vane_count": _crown_vanes.size(),
+		"iris_count": _iris_blades.size(),
+	}
+
+
+static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
+	var h := size * 0.5
+	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
+	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
+	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
+
+
+static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
+		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
+		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
+		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
+		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
+		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
+		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
+		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
+		_q(st, ti0, to0, to1, ti1)
+		_q(st, bo0, bi0, bi1, bo1)
+		_q(st, to0, bo0, bo1, to1)
+		_q(st, bi0, ti0, ti1, bi1)
+
+
+static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.set_uv(Vector2(v.x, v.y))
+		st.add_vertex(v)
 
 
 func show_call_in() -> void:

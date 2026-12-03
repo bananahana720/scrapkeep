@@ -2,9 +2,11 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Palette := preload("res://src/core/palette.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const BASE := "res://assets/models/bosses/boss_waking_base.glb"
 const KIT := "res://assets/models/bosses/boss_waking_kit.glb"
@@ -19,12 +21,20 @@ const CORE := ["CoreShutter0", "CoreShutter1", "CoreShutter2", "CoreLive", "Core
 static var base_path := BASE
 static var kit_path := KIT
 static var crown_path := CROWN
+static var _mesh_cache := {}
+
+const PHASE_SHUTTER_DEG := [8.0, 28.0, 48.0]
+const STAGGER_SHUTTER_DEG := 66.0
+const PHASE_CROWN_SPIN := [0.35, 0.95, 1.75]
+const PHASE_CROWN_LIFT := [0.0, 0.35, 0.75]
+const PHASE_CADENCE := [1.0, 1.35, 1.75]
 
 
 static func reset_for_tests() -> void:
 	base_path = BASE
 	kit_path = KIT
 	crown_path = CROWN
+	_mesh_cache.clear()
 const BASE_PARTS := ["CombatSeat", "SpineInner", "IntakeVane0", "IntakeVane1", "IntakeVane2"]
 const KIT_PARTS := ["CombatSeatAnchor", "CoreShutter0", "CoreLive", "CoreUnready", "PressureLip0", "CollarSpoil"]
 
@@ -45,6 +55,13 @@ var _open := false
 var _charging := false
 var _dropping := 0
 var _defeated := false
+var _phase := 1
+var _clock := 0.0
+var _shutter_deg := 8.0
+var _crown_spin_rate := 0.35
+var _shroud_shutters: Array[Node3D] = []
+var _shroud_core_mat: StandardMaterial3D
+var _crown_base_y := 0.0
 
 
 static func attach(owner_module):
@@ -84,6 +101,7 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_enforce_guard1_materials(base)
 	_enforce_guard1_materials(kit)
 	_attach_drill_crown()
+	_build_phase_shroud()
 	_base_anim = BossModel.player_of(base)
 	_kit_anim = BossModel.player_of(kit)
 	BossModel.own_clips(_base_anim)
@@ -155,6 +173,108 @@ func _attach_drill_crown() -> void:
 	_seat.add_child(scene)
 	scene.position = Vector3(0.0, -Warden.HALF_HEIGHT, 0.0)
 	_crown = scene
+	_crown_base_y = scene.position.y
+
+
+func _build_phase_shroud() -> void:
+	if kit == null:
+		return
+	var shroud := Node3D.new()
+	shroud.name = "WakingPhaseShroud"
+	shroud.position = Vector3(0.0, Warden.HALF_HEIGHT + 1.8, 0.0)
+	kit.add_child(shroud)
+	_shroud_core_mat = Palette.solid(Palette.ANCIENT, 1.8, false)
+	var collar_mesh := _cached_mesh("waking_phase_collar", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 1.75, 2.25, 0.42, 18))
+	var collar := MeshInstance3D.new()
+	collar.name = "PhaseReactorCollar"
+	collar.mesh = collar_mesh
+	collar.material_override = _shroud_core_mat
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shroud.add_child(collar)
+	var fin_mesh := _cached_mesh("waking_shroud_fin", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.28, 1.65, 1.10)))
+	var fin_mat := EnemyBossCraft.waking_enamel_material(null, false)
+	_shroud_shutters.clear()
+	for i in 6:
+		var angle := TAU * float(i) / 6.0
+		var pivot := Node3D.new()
+		pivot.name = "ShroudPivot%d" % i
+		pivot.rotation.y = angle
+		pivot.position = Vector3(cos(angle) * 2.28, 0.1, sin(angle) * 2.28)
+		shroud.add_child(pivot)
+		var fin := MeshInstance3D.new()
+		fin.name = "ShroudFin%d" % i
+		fin.mesh = fin_mesh
+		fin.material_override = fin_mat
+		fin.position = Vector3(0.14, 0.35, 0.0)
+		fin.rotation.z = -deg_to_rad(PHASE_SHUTTER_DEG[0])
+		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(fin)
+		_shroud_shutters.append(fin)
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": _open,
+		"shutter_deg": _shutter_deg,
+		"crown_spin_rate": _crown_spin_rate,
+		"collar_energy": _shroud_core_mat.emission_energy_multiplier if _shroud_core_mat != null else 0.0,
+		"shutter_count": _shroud_shutters.size(),
+	}
+
+
+static func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
+	var h := size * 0.5
+	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
+	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
+	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
+
+
+static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
+		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
+		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
+		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
+		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
+		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
+		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
+		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
+		_q(st, ti0, to0, to1, ti1)
+		_q(st, bo0, bi0, bi1, bo1)
+		_q(st, to0, bo0, bo1, to1)
+		_q(st, bi0, ti0, ti1, bi1)
+
+
+static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.set_uv(Vector2(v.x, v.y))
+		st.add_vertex(v)
 
 
 func _show_intro_card() -> void:
@@ -261,6 +381,7 @@ func _physics_process(delta: float) -> void:
 			var pulse := "pulse_warn" if charging else "pulse"
 			BossModel.play(_pulse_base_anim, pulse)
 			BossModel.play(_pulse_kit_anim, pulse)
+		_step_phase_visuals(warden, delta)
 	var dropping: int = module.dropping_floor()
 	if dropping != _dropping:
 		if dropping != 0:
@@ -272,6 +393,39 @@ func _physics_process(delta: float) -> void:
 		_defeated = true
 		BossModel.play(_base_anim, "pit_defeat")
 		BossModel.play(_pulse_base_anim, "pit_defeat")
+
+
+func _step_phase_visuals(warden, delta: float) -> void:
+	var chunks := int(warden.chunks_left()) if warden.has_method("chunks_left") else BossPosture.CHUNKS
+	var derived_phase := clampi(1 + BossPosture.CHUNKS - chunks, 1, 3)
+	var mod_phase := int(module.phase) if module.get("phase") != null else 1
+	_phase = clampi(maxi(derived_phase, mod_phase), 1, 3)
+	var calm := MotionPrefs.reduced_motion
+	var cadence: float = 0.35 if _open else float(PHASE_CADENCE[_phase - 1])
+	if _pulse_base_anim != null:
+		_pulse_base_anim.speed_scale = 1.0 if calm else cadence
+	if _pulse_kit_anim != null:
+		_pulse_kit_anim.speed_scale = 1.0 if calm else cadence
+	_crown_spin_rate = 0.12 if _open else float(PHASE_CROWN_SPIN[_phase - 1])
+	if not calm:
+		_clock += delta * cadence
+	var wave := 0.0 if calm else sin(_clock * TAU * 1.4)
+	var amp := 0.10 if EnemyBossCraft.FlashGuard.on else 0.25
+	_shutter_deg = STAGGER_SHUTTER_DEG if _open else float(PHASE_SHUTTER_DEG[_phase - 1])
+	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.5 * wave))
+	for fin in _shroud_shutters:
+		fin.rotation.z = -rad
+	if _shroud_core_mat != null:
+		var col := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.22 * float(_phase - 1))
+		var base_e := EnemyBossCraft.FlashGuard.spike(2.0, 4.8) if _open else (1.8 if _phase == 1 else (3.0 if _phase == 2 else EnemyBossCraft.FlashGuard.spike(2.2, 4.2)))
+		_shroud_core_mat.albedo_color = col
+		_shroud_core_mat.emission = col
+		_shroud_core_mat.emission_energy_multiplier = base_e * (1.0 + amp * wave)
+	if is_instance_valid(_crown):
+		if not calm:
+			_crown.rotation.y += _crown_spin_rate * delta
+		var lift := -0.45 if _open else float(PHASE_CROWN_LIFT[_phase - 1])
+		_crown.position.y = _crown_base_y + lift
 
 
 func _both(clip: String) -> void:

@@ -2,24 +2,38 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const DECK := 2.2
 const SEAM_DIM := 0.8
 const SEAM_OPEN := 5.0
 const MIND_BODY_POINTS := {"under_island": Vector3(0.0, -8.0, 0.0), "spires": Vector3(0.0, 6.086, 0.0)}
+const PHASE_SHUTTER_DEG := [8.0, 24.0, 42.0]
+const OPEN_SHUTTER_DEG := 64.0
 
 var warden
 var family := ""
+var _mesh_cache := {}
 var _seam_material: StandardMaterial3D
 var _open_node: Node3D
 var _lens: Node3D
+var _shutters: Array[Node3D] = []
+var _phase := 1
+var _shutter_deg := 8.0
+var _clock := 0.0
+
+
+static func reset_for_tests() -> void:
+	pass
 
 
 func build(owner_warden, fam: String) -> void:
 	warden = owner_warden
 	family = fam
 	name = "WardenKit"
+	_shutters.clear()
 	_seam_material = Palette.solid(Roster.ANCIENT_LIGHT, SEAM_DIM)
 	match family:
 		Roster.REACTOR:
@@ -33,11 +47,14 @@ func build(owner_warden, fam: String) -> void:
 func _enamel() -> StandardMaterial3D:
 	var mat := Palette.solid(Roster.ANCIENT_ENAMEL)
 	mat.roughness = 0.35
+	mat.metallic = 0.24
 	return mat
 
 
-func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
+func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self, label := "") -> MeshInstance3D:
 	var node := MeshInstance3D.new()
+	if label != "":
+		node.name = label
 	node.mesh = mesh
 	node.material_override = material
 	node.position = at
@@ -46,63 +63,72 @@ func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -
 
 
 func _build_reactor() -> void:
+	var enamel := _enamel()
+	var stack_mesh := _reactor_stack_mesh()
+	var band_mesh := _cached_mesh("kit_reactor_band", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 0.45, 0.60, 0.22, 12))
 	for i in 3:
 		var angle := TAU * (i + 0.25) / 3.0
-		var tube := CylinderMesh.new()
-		tube.top_radius = 0.45
-		tube.bottom_radius = 0.55
-		tube.height = 2.4
 		var at := Vector3(cos(angle) * 1.9, DECK + 1.2, sin(angle) * 1.9)
-		_mesh(tube, _enamel(), at)
-		var band := TorusMesh.new()
-		band.inner_radius = 0.45
-		band.outer_radius = 0.58
-		_mesh(band, _seam_material, at + Vector3.UP * 1.0)
-	var dome := SphereMesh.new()
-	dome.radius = 1.3
-	dome.height = 1.6
-	_open_node = _mesh(dome, _enamel(), Vector3.UP * (DECK + 3.0))
-	var seam := TorusMesh.new()
-	seam.inner_radius = 1.15
-	seam.outer_radius = 1.32
-	_mesh(seam, _seam_material, Vector3.UP * (DECK + 3.0))
+		_mesh(stack_mesh, enamel, at, self, "ReactorStack%d" % i)
+		_mesh(band_mesh, _seam_material, at + Vector3.UP * 1.0, self, "ReactorBand%d" % i)
+	_open_node = _mesh(_reactor_dome_mesh(), enamel, Vector3.UP * (DECK + 3.0), self, "ReactorDome")
+	var seam_mesh := _cached_mesh("kit_reactor_seam", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, 1.12, 1.36, 0.24, 14))
+	_mesh(seam_mesh, _seam_material, Vector3.UP * (DECK + 3.0), self, "ReactorCoreSeam")
+	_attach_shutter_ring(_open_node, 4, 1.18, Vector3(0.18, 0.92, 0.68), enamel)
 
 
 func _build_hive() -> void:
+	var enamel := _enamel()
 	for i in 6:
 		var angle := TAU * i / 6.0
-		var cell := CylinderMesh.new()
-		cell.radial_segments = 6
-		cell.top_radius = 0.6
-		cell.bottom_radius = 0.6
-		cell.height = 1.1 + 0.3 * (i % 2)
-		_mesh(cell, _enamel(), Vector3(cos(angle) * 1.5, DECK + 2.5, sin(angle) * 1.5))
-	var queen := CylinderMesh.new()
-	queen.radial_segments = 6
-	queen.top_radius = 0.8
-	queen.bottom_radius = 0.9
-	queen.height = 1.6
-	_open_node = _mesh(queen, _seam_material, Vector3.UP * (DECK + 2.9))
+		var h := 1.1 + 0.3 * (i % 2)
+		var cell_mesh := _cached_mesh("kit_hive_cell_%.2f" % h, func(st: SurfaceTool):
+			_append_cyl(st, Vector3.ZERO, 0.62, 0.56, h, 6)
+			_append_ring(st, Vector3(0.0, h * 0.44, 0.0), 0.36, 0.58, 0.14, 6))
+		_mesh(cell_mesh, enamel, Vector3(cos(angle) * 1.5, DECK + 2.5, sin(angle) * 1.5), self, "HiveCell%d" % i)
+	var queen_mesh := _cached_mesh("kit_hive_queen", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.92, 0.78, 1.6, 6)
+		_append_ring(st, Vector3(0.0, 0.62, 0.0), 0.52, 0.86, 0.22, 6))
+	_open_node = _mesh(queen_mesh, _seam_material, Vector3.UP * (DECK + 2.9), self, "HiveQueenCore")
+	_attach_shutter_ring(_open_node, 6, 0.88, Vector3(0.14, 0.82, 0.52), enamel)
 
 
 func _build_mind() -> void:
-	var rod := CylinderMesh.new()
-	rod.top_radius = 0.18
-	rod.bottom_radius = 0.26
-	rod.height = 3.0
-	var arm := _mesh(rod, _enamel(), Vector3(0.6, DECK + 3.2, 0.0))
+	var enamel := _enamel()
+	var rod_mesh := _cached_mesh("kit_mind_arm", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.26, 0.18, 3.0, 8)
+		_append_ring(st, Vector3(0.0, 0.9, 0.0), 0.18, 0.32, 0.22, 8))
+	var arm := _mesh(rod_mesh, enamel, Vector3(0.6, DECK + 3.2, 0.0), self, "MindArm")
 	arm.rotation.z = 0.25
-	var joint := SphereMesh.new()
-	joint.radius = 0.32
-	joint.height = 0.64
-	_mesh(joint, _seam_material, Vector3(0.2, DECK + 4.7, 0.0))
+	var joint_mesh := _cached_mesh("kit_mind_joint", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.34, 0.34, 0.56, 10))
+	_mesh(joint_mesh, _seam_material, Vector3(0.2, DECK + 4.7, 0.0), self, "MindJoint")
 	_lens = Node3D.new()
+	_lens.name = "MindLensGimbal"
 	_lens.position = Vector3(0.0, DECK + 5.4, 0.0)
 	add_child(_lens)
-	var glass := SphereMesh.new()
-	glass.radius = 0.9
-	glass.height = 1.8
-	_open_node = _mesh(glass, _seam_material, Vector3.ZERO, _lens)
+	var glass_mesh := _cached_mesh("kit_mind_lens", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.86, 0.86, 1.32, 12)
+		_append_ring(st, Vector3(0.0, 0.0, 0.0), 0.72, 1.02, 0.28, 12))
+	_open_node = _mesh(glass_mesh, _seam_material, Vector3.ZERO, _lens, "MindLensCore")
+	_attach_shutter_ring(_open_node, 4, 0.94, Vector3(0.16, 0.88, 0.62), enamel)
+
+
+func _attach_shutter_ring(parent: Node3D, count: int, radius: float, blade_size: Vector3, mat: Material) -> void:
+	var blade_mesh := _cached_mesh("kit_shutter_%.2f_%.2f_%.2f" % [blade_size.x, blade_size.y, blade_size.z], func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, blade_size))
+	for i in count:
+		var angle := TAU * float(i) / float(count)
+		var pivot := Node3D.new()
+		pivot.name = "KitShutter%d" % i
+		pivot.rotation.y = angle
+		pivot.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		parent.add_child(pivot)
+		var leaf := _mesh(blade_mesh, mat, Vector3(blade_size.x * 0.5, 0.0, 0.0), pivot, "KitShutterLeaf%d" % i)
+		leaf.rotation.z = deg_to_rad(PHASE_SHUTTER_DEG[0])
+		_shutters.append(leaf)
 
 
 func open_node() -> Node3D:
@@ -115,6 +141,16 @@ func lens_node() -> Node3D:
 
 func seam_material() -> StandardMaterial3D:
 	return _seam_material
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"family": family,
+		"phase": _phase,
+		"shutter_deg": _shutter_deg,
+		"shutter_count": _shutters.size(),
+		"seam_energy": _seam_material.emission_energy_multiplier if _seam_material != null else 0.0,
+	}
 
 
 func point_offset() -> Vector3:
@@ -135,15 +171,113 @@ func mind_body() -> bool:
 			and MIND_BODY_POINTS.has(String(warden.get("mounting")))
 
 
-func update(_delta: float) -> void:
+func update(delta: float) -> void:
 	if warden == null:
 		return
-	var open: bool = warden.family_open()
-	_seam_material.emission_energy_multiplier = FlashGuard.spike(SEAM_DIM, SEAM_OPEN) if open else SEAM_DIM
+	var calm := MotionPrefs.reduced_motion
+	var chunks := int(warden.chunks_left()) if warden.has_method("chunks_left") else BossPosture.CHUNKS
+	_phase = clampi(1 + BossPosture.CHUNKS - chunks, 1, 3)
+	var staggered: bool = warden.has_method("staggered") and bool(warden.staggered())
+	var open: bool = warden.family_open() or staggered
+	if not calm:
+		_clock += delta * (0.6 if staggered else (1.0 + 0.45 * float(_phase - 1)))
+	var wave := 0.0 if calm else sin(_clock * TAU * 1.5)
+	var amp := 0.08 if FlashGuard.on else 0.22
+	var base_dim := SEAM_DIM + 0.45 * float(_phase - 1)
+	var target_energy := FlashGuard.spike(SEAM_DIM, SEAM_OPEN) * (1.0 + amp * wave) if open else base_dim * (1.0 + amp * 0.5 * wave)
+	_seam_material.emission_energy_multiplier = target_energy
+	_shutter_deg = OPEN_SHUTTER_DEG if open else float(PHASE_SHUTTER_DEG[_phase - 1])
+	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.0 * wave))
+	for leaf in _shutters:
+		leaf.rotation.z = rad
 	if _open_node != null:
-		_open_node.scale = Vector3.ONE * (1.3 if open else 1.0)
+		var phase_scale := 1.0 + 0.06 * float(_phase - 1)
+		_open_node.scale = Vector3.ONE * (1.3 if open else phase_scale)
 	if _lens != null:
 		var to: Vector3 = warden.flat_to_ball() + Vector3.UP * -(DECK + 4.4)
 		if to.length() > 0.5:
 			var dir := to.normalized()
 			_lens.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.FORWARD)
+
+
+func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+func _reactor_stack_mesh() -> ArrayMesh:
+	return _cached_mesh("kit_reactor_stack", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.56, 0.45, 2.4, 10)
+		_append_ring(st, Vector3(0.0, -0.5, 0.0), 0.46, 0.62, 0.20, 10)
+		_append_ring(st, Vector3(0.0, 0.4, 0.0), 0.42, 0.58, 0.20, 10))
+
+
+func _reactor_dome_mesh() -> ArrayMesh:
+	return _cached_mesh("kit_reactor_dome", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 1.32, 1.05, 1.45, 12))
+
+
+static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
+	var h := size * 0.5
+	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
+	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
+	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
+
+
+static func _append_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var b0 := center + Vector3(cos(a0) * r_bot, -hh, sin(a0) * r_bot)
+		var b1 := center + Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
+		var t1 := center + Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
+		var t0 := center + Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
+		_q(st, b0, b1, t1, t0)
+		_t(st, center + Vector3(0.0, hh, 0.0), t0, t1)
+		_t(st, center + Vector3(0.0, -hh, 0.0), b1, b0)
+
+
+static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
+		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
+		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
+		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
+		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
+		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
+		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
+		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
+		_q(st, ti0, to0, to1, ti1)
+		_q(st, bo0, bi0, bi1, bo1)
+		_q(st, to0, bo0, bo1, to1)
+		_q(st, bi0, ti0, ti1, bi1)
+
+
+static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_t(st, a, b, c)
+	_t(st, a, c, d)
+
+
+static func _t(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	for v in [a, b, c]:
+		st.set_uv(Vector2(v.x, v.y))
+		st.add_vertex(v)

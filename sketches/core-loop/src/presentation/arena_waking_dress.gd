@@ -7,6 +7,9 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const STONE_DIR := "res://assets/models/dig_stone/"
 const MECH_DIR := "res://assets/models/dig_mechanical/"
 const BOSS_DIR := "res://assets/models/bosses/"
@@ -34,6 +37,9 @@ uniform vec4 seam_color : source_color;
 uniform vec4 petrol_color : source_color;
 uniform vec4 bone_color : source_color;
 uniform vec4 amber_color : source_color;
+uniform vec4 ancient_color : source_color;
+uniform float phase_heat = 0.0;
+uniform float stagger_open = 0.0;
 uniform float panel_pitch = 4.0;
 uniform float seam_width = 0.12;
 varying vec3 local_at;
@@ -68,6 +74,9 @@ void fragment() {
 	coping_col = mix(coping_col, amber_color.rgb * 1.02, amber_bay);
 	vec3 bank_col = mix(cast_wall, coping_col, coping_band);
 	ALBEDO = mix(floor_col, bank_col, bank_mask);
+	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.9, max(rib_seam * 0.55, datum_band * 0.65));
+	vec3 heat_tint = mix(amber_color.rgb, ancient_color.rgb, stagger_open);
+	EMISSION = heat_tint * heat_mask * (phase_heat * 1.45 + stagger_open * 1.65);
 	ROUGHNESS = mix(0.92, 0.64, bank_mask);
 	METALLIC = mix(0.0, 0.28, bank_mask);
 }
@@ -98,6 +107,11 @@ var _dress_lights := []
 var _floor_pools := []
 var _light_values := {}
 var _dressed_parts := {}
+var _abyss_mat: ShaderMaterial
+var _phase := 1
+var _staggered := false
+var _clock := 0.0
+var _rim_heat := 0.0
 
 
 static func attach(owner_module):
@@ -151,6 +165,9 @@ func _prepare() -> bool:
 	rim_material.set_shader_parameter("petrol_color", Palette.VERDIGRIS)
 	rim_material.set_shader_parameter("bone_color", Palette.SAND)
 	rim_material.set_shader_parameter("amber_color", Palette.AMBER)
+	rim_material.set_shader_parameter("ancient_color", Palette.ANCIENT)
+	rim_material.set_shader_parameter("phase_heat", 0.0)
+	rim_material.set_shader_parameter("stagger_open", 0.0)
 	rim_material.set_shader_parameter("panel_pitch", FLOOR_PLATE_PITCH)
 	rim_material.set_shader_parameter("seam_width", FLOOR_SEAM_WIDTH)
 	_materials["rim_bank"] = rim_material
@@ -462,9 +479,50 @@ func _flush(parent: Node3D, batches: Dictionary) -> void:
 			parent.add_child(view)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_follow_reactor()
 	_dress_weak_parts()
+	_step_phase_escalation(delta)
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": _staggered,
+		"rim_heat": _rim_heat,
+		"reactor_energy": _reactor_light.light_energy if is_instance_valid(_reactor_light) else 0.0,
+	}
+
+
+func _step_phase_escalation(delta: float) -> void:
+	if module == null or not is_instance_valid(module):
+		return
+	var warden = module.warden
+	var chunks := int(warden.chunks_left()) if is_instance_valid(warden) and warden.has_method("chunks_left") else BossPosture.CHUNKS
+	var derived := clampi(1 + BossPosture.CHUNKS - chunks, 1, 3)
+	var mod_phase := int(module.phase) if module.get("phase") != null else 1
+	_phase = clampi(maxi(derived, mod_phase), 1, 3)
+	_staggered = is_instance_valid(warden) and warden.has_method("staggered") and bool(warden.staggered())
+	var calm := MotionPrefs.reduced_motion
+	if not calm:
+		_clock += delta * (0.5 if _staggered else (1.0 + 0.4 * float(_phase - 1)))
+	var wave := 0.0 if calm else sin(_clock * TAU * 1.2)
+	var amp := 0.06 if FlashGuard.on else 0.18
+	_rim_heat = (0.0 if _phase == 1 else (0.55 if _phase == 2 else 1.0)) * (1.0 + amp * wave)
+	if FlashGuard.on:
+		_rim_heat = minf(_rim_heat, 0.72)
+	var rim_mat := _materials.get("rim_bank") as ShaderMaterial
+	if rim_mat != null:
+		rim_mat.set_shader_parameter("phase_heat", _rim_heat)
+		rim_mat.set_shader_parameter("stagger_open", 1.0 if _staggered else 0.0)
+	if _abyss_mat != null:
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		_abyss_mat.set_shader_parameter("glow_color", col)
+		_abyss_mat.set_shader_parameter("heat", 1.0 + 0.55 * float(_phase - 1) + (0.65 if _staggered else 0.0))
+	if is_instance_valid(_reactor_light) and is_instance_valid(warden):
+		var base_e := float(LIGHTS.reactor.energy) * (1.0 + 0.25 * float(_phase - 1))
+		_reactor_light.light_color = Palette.ANCIENT if _staggered else Color("82b8d8").lerp(Palette.AMBER, 0.28 * float(_phase - 1))
+		_reactor_light.light_energy = FlashGuard.spike(base_e, base_e * 1.45) if _staggered else base_e
 
 
 func _add_pit_abyss_glow(skin: Node3D) -> void:
@@ -475,18 +533,21 @@ func _add_pit_abyss_glow(skin: Node3D) -> void:
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 uniform vec4 glow_color : source_color;
+uniform float heat = 1.0;
 void fragment() {
 	vec2 d = UV * 2.0 - 1.0;
 	float r = length(d);
 	float core = smoothstep(1.0, 0.08, r);
 	float ring = smoothstep(0.68, 0.52, r) * smoothstep(0.26, 0.42, r);
-	ALBEDO = glow_color.rgb * (0.58 + 0.72 * core + 0.35 * ring);
-	ALPHA = clamp(core * core * 0.44 + ring * 0.14, 0.0, 0.52);
+	ALBEDO = glow_color.rgb * (0.58 + 0.72 * core + 0.35 * ring) * heat;
+	ALPHA = clamp((core * core * 0.44 + ring * 0.14) * min(heat, 1.5), 0.0, 0.62);
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.set_shader_parameter("glow_color", Palette.AMBER)
+	mat.set_shader_parameter("heat", 1.0)
+	_abyss_mat = mat
 	var glow := MeshInstance3D.new()
 	glow.name = "PitAbyssGlow"
 	glow.mesh = quad
