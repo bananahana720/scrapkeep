@@ -387,9 +387,13 @@ func offered() -> bool:
 	return _offered
 
 
+const KINDNESS_PILLAR_PATH := "res://assets/models/props/foreman_kindness_pillar.glb"
+
+
 func _build_kindness(tier: int) -> void:
 	var radius := float(offer.get("radius", WARD_RADIUS_BASE)) if kind == "healing_ward" else 0.0
-	_dress(kindness_mesh(kind), cast_material(), "KindnessBody")
+	var body_mesh: Mesh = _kindness_pillar_mesh() if kind == "healing_ward" else kindness_mesh(kind)
+	_dress(body_mesh, cast_material(), "KindnessBody")
 	var glow := _dress(kindness_glow_mesh(kind, tier, radius), glow_material(), "KindnessGlow")
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if kind != "healing_ward":
@@ -402,6 +406,24 @@ func _build_kindness(tier: int) -> void:
 		body.add_child(shape)
 		body.position = Vector3.UP * 0.65
 		add_child(body)
+
+
+static func _kindness_pillar_mesh() -> Mesh:
+	var path := ModelVariants.path(KINDNESS_PILLAR_PATH)
+	if ResourceLoader.exists(path):
+		var packed := load(path) as PackedScene
+		if packed != null:
+			var scene := packed.instantiate()
+			var mi := scene.find_child("KindnessBody", true, false) as MeshInstance3D
+			if mi == null:
+				var meshes := scene.find_children("*", "MeshInstance3D", true, false)
+				if not meshes.is_empty():
+					mi = meshes[0] as MeshInstance3D
+			var mesh: Mesh = mi.mesh if mi != null else null
+			scene.free()
+			if mesh != null:
+				return mesh
+	return kindness_mesh("healing_ward")
 
 
 func _dress(mesh: Mesh, material: Material, node_name: String) -> MeshInstance3D:

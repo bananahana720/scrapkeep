@@ -21,6 +21,9 @@ const PAIRS := {
 	"res://assets/models/world_one/enemy_hooker.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/world_one/enemy_netcaster.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/world_one/enemy_boom_tender.glb": {"tris": -1, "draws": -1},
+	"res://assets/models/world_one/enemy_bola_thrower.glb": {"tris": -1, "draws": -1},
+	"res://assets/models/world_one/enemy_mag_trapper.glb": {"tris": -1, "draws": -1},
+	"res://assets/models/props/foreman_kindness_pillar.glb": {"tris": 2000, "draws": 1},
 	"res://assets/models/park/props/dam/gate_wheelhouse_a.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/dam/gate_wheelhouse_a_lod1.glb": {"tris": -1, "draws": -1},
 	"res://assets/models/park/props/dam/gate_wheelhouse_a_lod2.glb": {"tris": -1, "draws": -1},
@@ -199,7 +202,7 @@ func _run() -> void:
 		_check(t.draws <= cap.draws, "%s sibling draws %d <= %d (authored %d)" % [authored.get_file(), t.draws, cap.draws, a.draws])
 		a_node.free()
 		t_node.free()
-	_check(PAIRS.size() == 28, "28 authored-sibling pairs checked (%d)" % PAIRS.size())
+	_check(PAIRS.size() == 31, "31 authored-sibling pairs checked (%d)" % PAIRS.size())
 	# The game's own load sites must reach the sibling, not only ModelVariants.path: the shared enemy
 	# caster and the park prop mesh cache, each compared by triangle count with the sibling file.
 	var tender := "res://assets/models/world_one/enemy_boom_tender.glb"
@@ -289,11 +292,12 @@ const PILOT_SIBLINGS := [
 	"res://assets/models/pilot_tarn_anim.glb",
 	"res://assets/models/pilot_tally_anim.glb",
 	"res://assets/models/pilot_cannon_anim.glb",
+	"res://assets/models/pilot_patch_anim.glb",
 ]
 
 
 func _check_pilots() -> void:
-	_check(PILOT_SIBLINGS.size() == 6, "six pilot siblings (%d)" % PILOT_SIBLINGS.size())
+	_check(PILOT_SIBLINGS.size() == 7, "seven pilot siblings (%d)" % PILOT_SIBLINGS.size())
 	for authored in PILOT_SIBLINGS:
 		var stem := String(authored).get_file()
 		ModelVariants.set_enabled(false)
@@ -452,6 +456,8 @@ const BODIES := [
 	["res://assets/models/world_one/enemy_swatter.glb", "SwatterBody"],
 	["res://assets/models/world_one/enemy_hooker.glb", "HookerBody"],
 	["res://assets/models/world_one/enemy_netcaster.glb", "NetcasterBody"],
+	["res://assets/models/world_one/enemy_bola_thrower.glb", "BolaThrowerBody"],
+	["res://assets/models/world_one/enemy_mag_trapper.glb", "MagTrapperBody"],
 ]
 
 
@@ -544,7 +550,7 @@ func _part_seen(path: String, part: String) -> float:
 
 
 func _check_bodies() -> void:
-	_check(BODIES.size() == 3, "3 crew bodies checked for brightness (%d)" % BODIES.size())
+	_check(BODIES.size() == 5, "5 crew bodies checked for brightness (%d)" % BODIES.size())
 	for row in BODIES:
 		var twin := (row[0] as String).replace(".glb", "_tripo.glb")
 		var authored := _part_brightness(row[0], row[1])
