@@ -3,6 +3,8 @@ extends "res://src/combat/enemy.gd"
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 
 const SCRAP := 30
 const WEIGHT := 5.0
@@ -78,6 +80,7 @@ var _core_material: StandardMaterial3D
 var _plates: Array = []
 var _rig: Skeleton3D
 var _bones := {}
+var _governor_fallback: Node3D
 var _out := 0.0
 var _open := 0.0
 var _spin := 0.0
@@ -399,12 +402,26 @@ func _build_body() -> void:
 		var plate := _box(Vector3(r * 0.9, h * 0.9, 0.3), _core.position + Vector3(side * 0.7, 0.0, -0.6 if kind != "rogue_crane" else 0.6), plate_material)
 		_plates.append({"node": plate, "side": side, "rest": plate.position})
 	var brass := Palette.solid(Palette.BRASS)
+	var hazard := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.8))
+	_governor_fallback = Node3D.new()
+	_governor_fallback.name = "GovernorFallback"
+	_governor_fallback.position = Vector3(0.0, h + 0.3, 0.6)
+	_body.add_child(_governor_fallback)
+	var flyball_mesh := _counterweight_mesh(0.3)
 	for side in [-1.0, 1.0]:
-		var flyball := SphereMesh.new()
-		flyball.radius = 0.3
-		flyball.height = 0.6
-		_part(flyball, Vector3(side * 0.45, h + 0.5, 0.6), brass)
-	_cylinder(0.08, 0.9, Vector3(0.0, h + 0.3, 0.6), brass)
+		var weight_mi := MeshInstance3D.new()
+		weight_mi.name = "Flyball%s" % ("L" if side < 0.0 else "R")
+		weight_mi.mesh = flyball_mesh
+		weight_mi.position = Vector3(side * 0.45, 0.2, 0.0)
+		weight_mi.set_surface_override_material(0, brass)
+		if flyball_mesh.get_surface_count() > 1:
+			weight_mi.set_surface_override_material(1, hazard)
+		_governor_fallback.add_child(weight_mi)
+	var spindle := MeshInstance3D.new()
+	spindle.name = "GovernorSpindle"
+	spindle.mesh = _cylinder_mesh(0.08, 0.9)
+	spindle.material_override = brass
+	_governor_fallback.add_child(spindle)
 	_cylinder(0.12, 1.4, Vector3(r * 0.6, h - 0.3, 0.9), Palette.solid(Palette.RUST))
 	_stamp("No. " + String(row.crew), Vector3(r * 0.9 + 0.05, 0.4, 0.0), 64)
 	_stamp("HIRED", Vector3(r * 0.9 + 0.05, -0.4, 0.0), 40)
@@ -479,10 +496,12 @@ func _pose_model(delta: float, blend: float) -> void:
 	_bone("PlateRight", Vector3.ZERO, Quaternion(Vector3.UP, _open))
 	var turning := state == State.TURN
 	if turning:
-		_open = 0.25 + 0.15 * sin(_clock * 40.0)
+		var turn_hz := FlashGuard.rate(40.0 / TAU) * TAU
+		_open = 0.25 if MotionPrefs.reduced_motion else (0.25 + 0.15 * sin(_clock * turn_hz))
 		_bone("PlateLeft", Vector3.ZERO, Quaternion(Vector3.UP, -_open))
 		_bone("PlateRight", Vector3.ZERO, Quaternion(Vector3.UP, _open))
-	_spin = fmod(_spin + GOVERNOR_SPIN * delta * (0.3 if weak else (4.0 if turning else 1.0)), TAU)
+	if not MotionPrefs.reduced_motion:
+		_spin = fmod(_spin + GOVERNOR_SPIN * delta * (0.3 if weak else (4.0 if turning else 1.0)), TAU)
 	_bone("Governor", Vector3.ZERO, Quaternion(Vector3.UP, _spin))
 	var shown := telegraph()
 	var length: float = shown.length if shown != null and shown.shape == Telegraph.Shape.LANE else 0.0
@@ -516,24 +535,77 @@ func _pose_model(delta: float, blend: float) -> void:
 
 
 func _box(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return _part(mesh, at, material)
+	return _part(_box_mesh(size), at, material)
 
 
 func _cylinder(cylinder_radius: float, height: float, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = cylinder_radius
-	mesh.bottom_radius = cylinder_radius
-	mesh.height = height
-	return _part(mesh, at, material)
+	return _part(_cylinder_mesh(cylinder_radius, height), at, material)
 
 
 func _sphere(sphere_radius: float, at: Vector3) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = sphere_radius
-	mesh.height = sphere_radius * 2.0
-	return _part(mesh, at, _core_material)
+	return _part(_core_mesh(sphere_radius), at, _core_material)
+
+
+static func _box_mesh(size: Vector3) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bevel := minf(0.08, minf(size.x, minf(size.y, size.z)) * 0.18)
+	Projectile.add_bevel_box(st, Vector3.ZERO, size, bevel)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "rogue_plate")
+	return mesh
+
+
+static func _cylinder_mesh(cylinder_radius: float, height: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bevel := minf(0.05, minf(cylinder_radius * 0.25, height * 0.20))
+	Projectile.add_bevel_cyl(st, Vector3.ZERO, cylinder_radius, cylinder_radius, height, 12, bevel)
+	if height >= 0.4 and cylinder_radius >= 0.12:
+		var lip := minf(height * 0.16, 0.14)
+		Projectile.add_bevel_ring(st, Vector3(0.0, height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
+		Projectile.add_bevel_ring(st, Vector3(0.0, -height * 0.34, 0.0), cylinder_radius * 0.84, cylinder_radius, lip, 12, bevel * 0.5)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "rogue_drum")
+	return mesh
+
+
+static func _core_mesh(sphere_radius: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := sphere_radius
+	# Faceted octagonal pressure-core capsule with equatorial collar locked to sphere_radius.
+	Projectile.add_bevel_cyl(st, Vector3.ZERO, r * 0.88, r * 0.88, r * 1.12, 10, r * 0.12)
+	Projectile.add_bevel_cyl(st, Vector3(0.0, r * 0.72, 0.0), r * 0.76, r * 0.42, r * 0.44, 10, r * 0.06)
+	Projectile.add_bevel_cyl(st, Vector3(0.0, -r * 0.72, 0.0), r * 0.42, r * 0.76, r * 0.44, 10, r * 0.06)
+	Projectile.add_bevel_ring(st, Vector3.ZERO, r * 0.78, r, r * 0.28, 10, r * 0.04)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "rogue_core")
+	return mesh
+
+
+static func _counterweight_mesh(weight_radius: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st_body := SurfaceTool.new()
+	st_body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_band := SurfaceTool.new()
+	st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := weight_radius
+	Projectile.add_bevel_cyl(st_body, Vector3.ZERO, r * 0.84, r * 0.84, r * 1.36, 8, r * 0.14)
+	Projectile.add_bevel_ring(st_band, Vector3.ZERO, r * 0.78, r, r * 0.42, 8, r * 0.06)
+	st_body.generate_tangents()
+	st_body.commit(mesh)
+	mesh.surface_set_name(0, "flyball_body")
+	st_band.generate_tangents()
+	st_band.commit(mesh)
+	mesh.surface_set_name(1, "flyball_band")
+	return mesh
 
 
 func _part(mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
@@ -564,6 +636,10 @@ func _pose(delta: float) -> void:
 	var blend := 1.0 - exp(-14.0 * delta)
 	if _rig != null:
 		_pose_model(delta, blend)
+	elif is_instance_valid(_governor_fallback) and not MotionPrefs.reduced_motion:
+		var rate := 0.3 if weak else (4.0 if state == State.TURN else (2.2 if state == State.WIND else 1.0))
+		_spin = fmod(_spin + GOVERNOR_SPIN * delta * rate, TAU)
+		_governor_fallback.rotation.y = _spin
 	for entry in _plates:
 		var plate: MeshInstance3D = entry["node"]
 		var side: float = entry["side"]
@@ -585,13 +661,28 @@ func _pose(delta: float) -> void:
 
 func _show_core() -> void:
 	var weak := state == State.WEAK
-	var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.018) if weak else 1.0
-	_core.scale = Vector3.ONE * (1.5 * pulse if weak else (1.3 if state == State.CUE else 1.0))
-	_core.material_override = _weak_material() if weak else (_cue_material() if state == State.CUE else _core_material)
+	var winding := state == State.WIND
+	var hz := FlashGuard.rate(18.0 / TAU) * TAU
+	var pulse := 1.0 if MotionPrefs.reduced_motion else (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.001 * hz))
+	var wind_fill := clampf(_clock / maxf(_seconds("wind"), 0.0001), 0.0, 1.0) if winding and not attack.is_empty() else 0.0
+	var wind_scale := lerpf(1.0, 1.15, wind_fill) if winding else 1.0
+	_core.scale = Vector3.ONE * (1.5 * pulse if weak else (1.3 if state == State.CUE else wind_scale))
+	_core.material_override = _weak_material() if weak else (_cue_material() if state == State.CUE else (_wind_material(wind_fill) if winding else _core_material))
 
 
 var _weak: StandardMaterial3D
 var _cue: StandardMaterial3D
+var _wind: StandardMaterial3D
+
+
+func _wind_material(fill: float) -> StandardMaterial3D:
+	if _wind == null:
+		_wind = Palette.solid(Palette.HAZARD, 0.8)
+	var tint := Palette.VERDIGRIS.lerp(Palette.HAZARD, clampf(fill, 0.3, 1.0))
+	_wind.albedo_color = tint
+	_wind.emission = tint
+	_wind.emission_energy_multiplier = FlashGuard.spike(0.45, lerpf(0.5, 1.35, fill))
+	return _wind
 
 
 func _cue_material() -> StandardMaterial3D:

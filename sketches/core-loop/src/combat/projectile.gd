@@ -7,12 +7,15 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 
 const GRAVITY := 26.0
 const BLAST_RADIUS := 3.6
 const DAMAGE := 12.0
 const SHOVE := 5.0
 const HIT_RADIUS := 0.9
+const SHELL_RADIUS := 0.75
 const RETURN_FLIGHT := 0.9
 const COVER_CLEAR_SECONDS := 0.15
 const COVER_MASK := 1
@@ -40,17 +43,35 @@ var covered := false
 var rim_cue_enabled := true
 var pings := 0
 
-# Godot frees a StandardMaterial3D shader when its last instance is freed (~5 ms compile hitch per volley).
-static var _shell_mesh: SphereMesh
-static var _shell_material: StandardMaterial3D
+# Cached meshes and materials prevent per-volley shader compile hitches.
+static var _shell_mesh: ArrayMesh
+static var _shell_body_mat: Material
+static var _shell_band_mat: StandardMaterial3D
+static var _returned_body_mat: StandardMaterial3D
+static var _returned_band_mat: StandardMaterial3D
+static var _trail_mesh: ArrayMesh
+static var _trail_mat: StandardMaterial3D
+static var _returned_trail_mat: StandardMaterial3D
 static var _rim_quad: QuadMesh
 static var _held_rim: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
+	_shell_mesh = null
+	_shell_body_mat = null
+	_shell_band_mat = null
+	_returned_body_mat = null
+	_returned_band_mat = null
+	_trail_mesh = null
+	_trail_mat = null
+	_returned_trail_mat = null
 	_held_rim = null
 
 var _age := 0.0
+var _shell_pivot: Node3D
+var _shell: MeshInstance3D
+var _trail: MeshInstance3D
+var _spin_angle := 0.0
 var _rim: MeshInstance3D
 var _rim_material: StandardMaterial3D
 var _pinged := false
@@ -77,15 +98,22 @@ func setup(target_ref, terrain_ref, root_ref: Node, live_ref: Callable, from: Ve
 	launch = lob_velocity(from, to, seconds)
 	add_to_group("enemy_shot")
 	position = from
-	if _shell_mesh == null:
-		_shell_mesh = SphereMesh.new()
-		_shell_mesh.radius = 0.75
-		_shell_mesh.height = 1.5
-		_shell_material = Palette.solid(Palette.HAZARD, 3.0)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = _shell_mesh
-	mesh.material_override = _shell_material
-	add_child(mesh)
+	_ensure_visual_assets()
+	_shell_pivot = Node3D.new()
+	_shell_pivot.name = "ShellPivot"
+	add_child(_shell_pivot)
+	_shell = MeshInstance3D.new()
+	_shell.name = "MortarShell"
+	_shell.mesh = _shell_mesh
+	_apply_shell_materials(false)
+	_shell_pivot.add_child(_shell)
+	_trail = MeshInstance3D.new()
+	_trail.name = "VelocityTrail"
+	_trail.mesh = _trail_mesh
+	_trail.material_override = _trail_mat
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shell_pivot.add_child(_trail)
+	_orient_shell(launch, 0.0)
 	_build_rim()
 	ring = Telegraph.ring(root_ref, terrain_ref, Threat.Type.PROJECTILE, to, BLAST_RADIUS)
 	ring.set_flight(from, Threat.lob_bump(GRAVITY, seconds))
@@ -104,6 +132,10 @@ func bat() -> bool:
 	flight = RETURN_FLIGHT
 	_age = 0.0
 	launch = lob_velocity(origin, landing, flight)
+	_apply_shell_materials(true)
+	if is_instance_valid(_trail):
+		_trail.material_override = _returned_trail_mat
+	_orient_shell(launch, 0.0)
 	if is_instance_valid(ring):
 		ring.queue_free()
 	ring = Telegraph.ring(world_root, terrain, Threat.Type.PROJECTILE, to, BLAST_RADIUS, 3.5, Palette.AMBER)
@@ -117,6 +149,7 @@ func _physics_process(delta: float) -> void:
 	var before := position
 	_age = minf(_age + delta, flight)
 	position = origin + launch * _age + Vector3.DOWN * 0.5 * GRAVITY * _age * _age
+	_orient_shell(launch + Vector3.DOWN * GRAVITY * _age, delta)
 	if covered and not returned and _age < flight and _age > COVER_CLEAR_SECONDS and _burst_on_cover(before):
 		return
 	_step_rim(delta)
@@ -238,3 +271,258 @@ func _ping() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(ring):
 		ring.queue_free()
+
+
+static func _ensure_visual_assets() -> void:
+	if _shell_mesh == null:
+		_shell_mesh = _build_mortar_mesh()
+	if _shell_body_mat == null:
+		var body_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
+		body_mat.roughness = 0.56
+		body_mat.metallic = 0.44
+		_shell_body_mat = body_mat
+	if _shell_band_mat == null:
+		_shell_band_mat = Palette.solid(Palette.HAZARD, Enemy.FlashGuard.spike(0.7, 1.45))
+	if _returned_body_mat == null:
+		_returned_body_mat = Palette.solid(Palette.AMBER, Enemy.FlashGuard.spike(0.25, 0.55))
+		_returned_body_mat.metallic = 0.42
+		_returned_body_mat.roughness = 0.38
+	if _returned_band_mat == null:
+		_returned_band_mat = Palette.solid(Palette.SAND, Enemy.FlashGuard.spike(0.65, 1.25))
+	if _trail_mesh == null:
+		_trail_mesh = _build_trail_mesh()
+	if _trail_mat == null:
+		_trail_mat = Palette.unshaded(Color(Palette.HAZARD, Enemy.FlashGuard.alpha(0.58)))
+		_trail_mat.emission_enabled = true
+		_trail_mat.emission = Palette.HAZARD
+		_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.45, 0.95)
+	if _returned_trail_mat == null:
+		_returned_trail_mat = Palette.unshaded(Color(Palette.AMBER.lerp(Palette.SAND, 0.25), Enemy.FlashGuard.alpha(0.72)))
+		_returned_trail_mat.emission_enabled = true
+		_returned_trail_mat.emission = Palette.AMBER
+		_returned_trail_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.6, 1.15)
+
+
+func _apply_shell_materials(is_returned: bool) -> void:
+	if not is_instance_valid(_shell):
+		return
+	_shell.material_override = null
+	_shell.set_surface_override_material(0, _returned_body_mat if is_returned else _shell_body_mat)
+	if _shell_mesh != null and _shell_mesh.get_surface_count() > 1:
+		_shell.set_surface_override_material(1, _returned_band_mat if is_returned else _shell_band_mat)
+
+
+func _orient_shell(vel: Vector3, delta: float) -> void:
+	if not is_instance_valid(_shell_pivot):
+		return
+	if vel.length_squared() > 0.01:
+		var y_axis := vel.normalized()
+		var ref := Vector3.RIGHT if absf(y_axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+		var x_axis := y_axis.cross(ref).normalized()
+		var z_axis := x_axis.cross(y_axis).normalized()
+		_shell_pivot.basis = Basis(x_axis, y_axis, z_axis)
+	if is_instance_valid(_shell) and not MotionPrefs.reduced_motion and delta > 0.0:
+		var spin_rate := 10.5 if returned else 5.5
+		_spin_angle = fmod(_spin_angle + spin_rate * delta, TAU)
+		_shell.rotation = Vector3(0.18 * sin(_spin_angle * 0.5), _spin_angle, 0.14 * cos(_spin_angle * 0.5))
+	elif is_instance_valid(_shell) and MotionPrefs.reduced_motion:
+		_shell.rotation = Vector3.ZERO
+	if is_instance_valid(_trail):
+		var stretch := 0.65 if MotionPrefs.reduced_motion else clampf(vel.length() / 16.0, 0.55, 1.35)
+		_trail.scale = Vector3(1.18 if returned else 1.0, stretch * (1.25 if returned else 1.0), 1.18 if returned else 1.0)
+
+
+static func _build_mortar_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st_body := SurfaceTool.new()
+	st_body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_band := SurfaceTool.new()
+	st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := SHELL_RADIUS
+	# Main octagonal-bevelled mortar body and tapered nose/tail cones strictly inside 0.75 m radius.
+	add_bevel_cyl(st_body, Vector3(0.0, -0.04, 0.0), r * 0.58, r * 0.60, r * 0.76, 10, 0.04)
+	add_bevel_cyl(st_body, Vector3(0.0, r * 0.52, 0.0), r * 0.56, r * 0.22, r * 0.42, 10, 0.03)
+	add_bevel_cyl(st_body, Vector3(0.0, -r * 0.54, 0.0), r * 0.34, r * 0.54, r * 0.34, 10, 0.03)
+	add_bolt_ring(st_body, Vector3(0.0, r * 0.34, 0.0), r * 0.50, 6, 0.035, 0.035)
+	# Four radial stabilizer fins locked within SHELL_RADIUS.
+	for i in 4:
+		var a := PI * 0.25 + PI * 0.5 * float(i)
+		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.56, -r * 0.34, sin(a) * r * 0.56))
+		add_bevel_box(st_body, Vector3.ZERO, Vector3(r * 0.48, r * 0.40, 0.075), 0.018, xf)
+		var tip_xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.76, -r * 0.34, sin(a) * r * 0.76))
+		add_bevel_box(st_band, Vector3.ZERO, Vector3(r * 0.14, r * 0.36, 0.085), 0.015, tip_xf)
+	# Aposematic collar ring and glowing nose fuse cap.
+	add_bevel_ring(st_band, Vector3(0.0, r * 0.18, 0.0), r * 0.52, r * 0.72, r * 0.22, 10, 0.025)
+	add_bevel_cyl(st_band, Vector3(0.0, r * 0.78, 0.0), r * 0.20, r * 0.08, r * 0.20, 10, 0.02)
+	add_bevel_ring(st_band, Vector3(0.0, -r * 0.68, 0.0), r * 0.18, r * 0.32, 0.08, 10, 0.015)
+	st_body.generate_tangents()
+	st_body.commit(mesh)
+	mesh.surface_set_name(0, "mortar_casing")
+	st_band.generate_tangents()
+	st_band.commit(mesh)
+	mesh.surface_set_name(1, "mortar_band")
+	return mesh
+
+
+static func _build_trail_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var y_top := -SHELL_RADIUS * 0.62
+	var y_mid := -SHELL_RADIUS * 1.45
+	var y_tip := -SHELL_RADIUS * 2.55
+	var w_top := SHELL_RADIUS * 0.44
+	var w_mid := SHELL_RADIUS * 0.26
+	var w_tip := 0.04
+	for angle in [0.0, PI * 0.5]:
+		var right := Vector3(cos(angle), 0.0, sin(angle))
+		var normal := Vector3(-sin(angle), 0.0, cos(angle))
+		var p0 := right * -w_top + Vector3(0.0, y_top, 0.0)
+		var p1 := right * w_top + Vector3(0.0, y_top, 0.0)
+		var p2 := right * w_mid + Vector3(0.0, y_mid, 0.0)
+		var p3 := right * -w_mid + Vector3(0.0, y_mid, 0.0)
+		var p4 := right * w_tip + Vector3(0.0, y_tip, 0.0)
+		var p5 := right * -w_tip + Vector3(0.0, y_tip, 0.0)
+		add_quad(st, p0, p1, p2, p3, normal)
+		add_quad(st, p3, p2, p4, p5, normal)
+	st.commit(mesh)
+	mesh.surface_set_name(0, "velocity_trail")
+	return mesh
+
+
+static func _uv_for(p: Vector3, n: Vector3) -> Vector2:
+	var an := Vector3(absf(n.x), absf(n.y), absf(n.z))
+	if an.y >= an.x and an.y >= an.z:
+		return Vector2(p.x, p.z) * 0.5
+	if an.x >= an.z:
+		return Vector2(p.z, p.y) * 0.5
+	return Vector2(p.x, p.y) * 0.5
+
+
+static func add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	var nn := n.normalized()
+	if nn.length_squared() < 0.0001:
+		return
+	var p1 := b
+	var p2 := c
+	if (p1 - a).cross(p2 - a).length_squared() < 1e-12:
+		return
+	if (p1 - a).cross(p2 - a).dot(nn) > 0.0:
+		var tmp := p1
+		p1 = p2
+		p2 = tmp
+	st.set_normal(nn)
+	st.set_uv(_uv_for(a, nn))
+	st.add_vertex(a)
+	st.set_normal(nn)
+	st.set_uv(_uv_for(p1, nn))
+	st.add_vertex(p1)
+	st.set_normal(nn)
+	st.set_uv(_uv_for(p2, nn))
+	st.add_vertex(p2)
+
+
+static func add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	add_tri(st, a, b, c, n)
+	add_tri(st, a, c, d, n)
+
+
+static func add_bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel := 0.04, xf := Transform3D.IDENTITY) -> void:
+	var h := size * 0.5
+	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.42)
+	var xi := h.x - b
+	var yi := h.y - b
+	var zi := h.z - b
+	var pt := func(x: float, y: float, z: float) -> Vector3:
+		return xf * (center + Vector3(x, y, z))
+	var nrm := func(v: Vector3) -> Vector3:
+		return (xf.basis * v).normalized()
+	add_quad(st, pt.call(-xi, -yi, h.z), pt.call(xi, -yi, h.z), pt.call(xi, yi, h.z), pt.call(-xi, yi, h.z), nrm.call(Vector3.BACK))
+	add_quad(st, pt.call(xi, -yi, -h.z), pt.call(-xi, -yi, -h.z), pt.call(-xi, yi, -h.z), pt.call(xi, yi, -h.z), nrm.call(Vector3.FORWARD))
+	add_quad(st, pt.call(h.x, -yi, zi), pt.call(h.x, -yi, -zi), pt.call(h.x, yi, -zi), pt.call(h.x, yi, zi), nrm.call(Vector3.RIGHT))
+	add_quad(st, pt.call(-h.x, -yi, -zi), pt.call(-h.x, -yi, zi), pt.call(-h.x, yi, zi), pt.call(-h.x, yi, -zi), nrm.call(Vector3.LEFT))
+	add_quad(st, pt.call(-xi, h.y, zi), pt.call(xi, h.y, zi), pt.call(xi, h.y, -zi), pt.call(-xi, h.y, -zi), nrm.call(Vector3.UP))
+	add_quad(st, pt.call(-xi, -h.y, -zi), pt.call(xi, -h.y, -zi), pt.call(xi, -h.y, zi), pt.call(-xi, -h.y, zi), nrm.call(Vector3.DOWN))
+	if b <= 0.0001:
+		return
+	for sy in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var n: Vector3 = (xf.basis * Vector3(0.0, sy, sz)).normalized()
+			add_quad(st, pt.call(-xi, sy * h.y, sz * zi), pt.call(xi, sy * h.y, sz * zi), pt.call(xi, sy * yi, sz * h.z), pt.call(-xi, sy * yi, sz * h.z), n)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var n: Vector3 = (xf.basis * Vector3(sx, sy, 0.0)).normalized()
+			add_quad(st, pt.call(sx * xi, sy * h.y, -zi), pt.call(sx * xi, sy * h.y, zi), pt.call(sx * h.x, sy * yi, zi), pt.call(sx * h.x, sy * yi, -zi), n)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var n: Vector3 = (xf.basis * Vector3(sx, 0.0, sz)).normalized()
+			add_quad(st, pt.call(sx * h.x, -yi, sz * zi), pt.call(sx * h.x, yi, sz * zi), pt.call(sx * xi, yi, sz * h.z), pt.call(sx * xi, -yi, sz * h.z), n)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var n: Vector3 = (xf.basis * Vector3(sx, sy, sz)).normalized()
+				add_tri(st, pt.call(sx * h.x, sy * yi, sz * zi), pt.call(sx * xi, sy * h.y, sz * zi), pt.call(sx * xi, sy * yi, sz * h.z), n)
+
+
+static func add_bevel_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs := 10, bevel := 0.03, xf := Transform3D.IDENTITY) -> void:
+	var hh := height * 0.5
+	var b := minf(bevel, minf(hh * 0.4, minf(r_bot, r_top) * 0.35))
+	var rings := [[-hh, maxf(0.002, r_bot - b)], [-hh + b, r_bot], [hh - b, r_top], [hh, maxf(0.002, r_top - b)]]
+	if b <= 0.0001:
+		rings = [[-hh, r_bot], [hh, r_top]]
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		for r_idx in rings.size() - 1:
+			var y0: float = rings[r_idx][0]
+			var rad0: float = rings[r_idx][1]
+			var y1: float = rings[r_idx + 1][0]
+			var rad1: float = rings[r_idx + 1][1]
+			var p00: Vector3 = xf * (center + Vector3(c0 * rad0, y0, s0 * rad0))
+			var p10: Vector3 = xf * (center + Vector3(c1 * rad0, y0, s1 * rad0))
+			var p11: Vector3 = xf * (center + Vector3(c1 * rad1, y1, s1 * rad1))
+			var p01: Vector3 = xf * (center + Vector3(c0 * rad1, y1, s0 * rad1))
+			var fn: Vector3 = (xf.basis * (mid * (y1 - y0) + Vector3.UP * (rad0 - rad1))).normalized()
+			add_quad(st, p00, p10, p11, p01, fn)
+		var top_r: float = rings[-1][1]
+		var top_y: float = rings[-1][0]
+		add_tri(st, xf * (center + Vector3(0.0, top_y, 0.0)), xf * (center + Vector3(c0 * top_r, top_y, s0 * top_r)), xf * (center + Vector3(c1 * top_r, top_y, s1 * top_r)), (xf.basis * Vector3.UP).normalized())
+		var bot_r: float = rings[0][1]
+		var bot_y: float = rings[0][0]
+		add_tri(st, xf * (center + Vector3(0.0, bot_y, 0.0)), xf * (center + Vector3(c1 * bot_r, bot_y, s1 * bot_r)), xf * (center + Vector3(c0 * bot_r, bot_y, s0 * bot_r)), (xf.basis * Vector3.DOWN).normalized())
+
+
+static func add_bevel_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs := 14, bevel := 0.02, xf := Transform3D.IDENTITY) -> void:
+	var hh := height * 0.5
+	var b := minf(bevel, minf(hh * 0.42, (r_out - r_in) * 0.25))
+	var prof := [
+		Vector2(r_in + b, hh), Vector2(r_out - b, hh), Vector2(r_out, hh - b), Vector2(r_out, -hh + b),
+		Vector2(r_out - b, -hh), Vector2(r_in + b, -hh), Vector2(r_in, -hh + b), Vector2(r_in, hh - b),
+	]
+	if b <= 0.0001:
+		prof = [Vector2(r_in, hh), Vector2(r_out, hh), Vector2(r_out, -hh), Vector2(r_in, -hh)]
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var radial := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		for k in prof.size():
+			var p0: Vector2 = prof[k]
+			var p1: Vector2 = prof[(k + 1) % prof.size()]
+			var fn: Vector3 = (xf.basis * (radial * -(p1.y - p0.y) + Vector3.UP * (p1.x - p0.x))).normalized()
+			add_quad(st, xf * (center + Vector3(c0 * p0.x, p0.y, s0 * p0.x)), xf * (center + Vector3(c1 * p0.x, p0.y, s1 * p0.x)), xf * (center + Vector3(c1 * p1.x, p1.y, s1 * p1.x)), xf * (center + Vector3(c0 * p1.x, p1.y, s0 * p1.x)), fn)
+
+
+static func add_bolt_ring(st: SurfaceTool, center: Vector3, ring_r: float, count: int, bolt_r: float, bolt_h: float, xf := Transform3D.IDENTITY) -> void:
+	for i in count:
+		var a := TAU * float(i) / float(count)
+		var pos := center + Vector3(cos(a) * ring_r, 0.0, sin(a) * ring_r)
+		add_bevel_cyl(st, pos, bolt_r, bolt_r * 0.86, bolt_h, 6, bolt_r * 0.2, xf)

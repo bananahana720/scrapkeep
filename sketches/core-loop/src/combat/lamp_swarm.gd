@@ -1,6 +1,8 @@
 extends "res://src/combat/counter.gd"
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 
 const HP := 35.0
 const LAMP_COUNT := 3
@@ -46,6 +48,10 @@ var _lamp_rig: Skeleton3D
 var _lamp_bones: Array[int] = []
 var _shutter_bones: Array[int] = []
 var _lens_bones: Array[int] = []
+var _lamp_emitter_mats: Array[StandardMaterial3D] = []
+var _lamp_spin := 0.0
+var _lamp_mesh: ArrayMesh
+var _lamp_cage_mat: StandardMaterial3D
 static var _warned_asset := false
 static var _shared: PackedScene
 static var _painted: StandardMaterial3D
@@ -98,11 +104,18 @@ func _build_tool() -> void:
 		_fling.fill(Vector3.ZERO)
 		_pose_lamps()
 		return
+	_ensure_lamp_assets()
 	for i in LAMP_COUNT:
-		var lamp := SphereMesh.new()
-		lamp.radius = LAMP_RADIUS
-		lamp.height = LAMP_RADIUS * 2.0
-		lamps.append(_accent(lamp, Palette.HAZARD, 2.0, _lamp_rest(i)))
+		var lamp := MeshInstance3D.new()
+		lamp.name = "LureLamp%d" % i
+		lamp.mesh = _lamp_mesh
+		lamp.position = _lamp_rest(i)
+		lamp.set_surface_override_material(0, _lamp_cage_mat)
+		var emitter := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.9, 2.0))
+		lamp.set_surface_override_material(1, emitter)
+		_visual_parent().add_child(lamp)
+		lamps.append(lamp)
+		_lamp_emitter_mats.append(emitter)
 	_fling.resize(LAMP_COUNT)
 	_fling.fill(Vector3.ZERO)
 
@@ -280,14 +293,84 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func _pose() -> void:
+	var delta := get_physics_process_delta_time()
 	if not _flung:
+		_step_lamp_anticipation(delta)
 		_pose_lamps()
 		return
-	var delta := get_physics_process_delta_time()
 	for i in lamps.size():
 		_fling[i] += Vector3.DOWN * 9.8 * delta
 		lamps[i].position += _fling[i] * delta
+		if not MotionPrefs.reduced_motion:
+			lamps[i].rotate_x(4.0 * delta)
 	_pose_lamps()
+
+
+func _step_lamp_anticipation(delta: float) -> void:
+	var warn_u := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
+	var is_live := phase == Phase.LIVE
+	var calm := MotionPrefs.reduced_motion
+	if not calm:
+		var rate := 4.8 if is_live else lerpf(1.2, 5.2, warn_u)
+		_lamp_spin = fmod(_lamp_spin + rate * delta, TAU)
+	var hz := FlashGuard.rate(3.2)
+	var pulse := 0.5 + 0.5 * sin(_lamp_spin * hz) if not calm else 0.5
+	for i in lamps.size():
+		var lamp: Node3D = lamps[i]
+		if not is_instance_valid(lamp):
+			continue
+		var rest := _lamp_rest(i)
+		var bob := 0.0 if calm else sin(_lamp_spin + float(i) * TAU / float(LAMP_COUNT)) * (0.14 if is_live else lerpf(0.03, 0.16, warn_u))
+		lamp.position = rest + Vector3(0.0, bob, 0.0)
+		if not calm:
+			lamp.rotation.y = _lamp_spin + float(i) * TAU / float(LAMP_COUNT)
+		else:
+			lamp.rotation = Vector3.ZERO
+		var s := 1.0 + (0.12 if is_live else 0.10 * warn_u) * (0.5 if calm else pulse)
+		lamp.scale = Vector3.ONE * s
+		if i < _lamp_emitter_mats.size() and _lamp_emitter_mats[i] != null:
+			var tint := Palette.HAZARD.lerp(Palette.AMBER, 0.25 if _flash_beam else 0.0)
+			_lamp_emitter_mats[i].albedo_color = tint
+			_lamp_emitter_mats[i].emission = tint
+			var peak := 1.65 if is_live else lerpf(0.75, 1.55, warn_u)
+			_lamp_emitter_mats[i].emission_energy_multiplier = FlashGuard.spike(0.6, peak * (0.8 + 0.2 * pulse))
+
+
+func _ensure_lamp_assets() -> void:
+	if _lamp_mesh == null:
+		_lamp_mesh = _build_lure_lamp_mesh()
+	if _lamp_cage_mat == null:
+		_lamp_cage_mat = Palette.solid(Palette.CHARCOAL.lightened(0.06))
+		_lamp_cage_mat.roughness = 0.58
+		_lamp_cage_mat.metallic = 0.42
+
+
+static func _build_lure_lamp_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st_cage := SurfaceTool.new()
+	st_cage.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_core := SurfaceTool.new()
+	st_core.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := LAMP_RADIUS
+	# Industrial caged lure lantern locked inside LAMP_RADIUS (0.30 m).
+	Projectile.add_bevel_cyl(st_cage, Vector3(0.0, r * 0.72, 0.0), r * 0.88, r * 0.54, r * 0.36, 8, 0.015)
+	Projectile.add_bevel_cyl(st_cage, Vector3(0.0, -r * 0.72, 0.0), r * 0.56, r * 0.86, r * 0.34, 8, 0.015)
+	Projectile.add_bevel_ring(st_cage, Vector3(0.0, r * 0.36, 0.0), r * 0.70, r * 0.96, r * 0.16, 8, 0.012)
+	Projectile.add_bevel_ring(st_cage, Vector3(0.0, -r * 0.36, 0.0), r * 0.70, r * 0.96, r * 0.16, 8, 0.012)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + PI * 0.25
+		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.84, 0.0, sin(a) * r * 0.84))
+		Projectile.add_bevel_box(st_cage, Vector3.ZERO, Vector3(0.045, r * 1.32, 0.045), 0.008, xf)
+	# Faceted glowing emitter core inside the lantern cage.
+	Projectile.add_bevel_cyl(st_core, Vector3.ZERO, r * 0.66, r * 0.66, r * 1.05, 8, 0.025)
+	Projectile.add_bevel_ring(st_core, Vector3.ZERO, r * 0.58, r * 0.76, r * 0.28, 8, 0.015)
+	st_cage.generate_tangents()
+	st_cage.commit(mesh)
+	mesh.surface_set_name(0, "lamp_cage")
+	st_core.generate_tangents()
+	st_core.commit(mesh)
+	mesh.surface_set_name(1, "lamp_emitter")
+	return mesh
 
 
 func _pose_lamps(reset := false) -> void:
