@@ -21,6 +21,8 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 | `effects.gd` | chain arcs, blast rings and impact sparks |
 | `telegraph.gd` | the committed ring, lane or wedge an enemy attack both draws and damages with |
 | `threat_grammar.gd` | the four attack types (instant, wave, projectile, lane) and how each draws, shared with the boss's hazards; the stance a tint gives (hostile, the player's own, harmless) |
+| `hazard.gd` | the committed warned ground a boss or a stage event both draws and damages with, drawn through `threat_grammar.gd` |
+| `boss_attacks.gd` | what the boss attack decks share: the family pick, the safe commit, the escape point, the coverage test and the bearing, seed and flatten helpers |
 | `ground.gd` | the ground enemies, telegraphs and shells stand on: the terrain, or the boss floor in the arena |
 | `enemy.gd` | what every enemy shares: health, plating, weak points, weight, knock, flash, tint, death, telegraph |
 | `chaser.gd`, `lobber.gd`, `projectile.gd`, `miniboss.gd` | the enemies and the lobber's shell |

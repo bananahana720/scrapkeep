@@ -7,7 +7,7 @@ const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 

@@ -1,7 +1,7 @@
 extends Node3D
 
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")

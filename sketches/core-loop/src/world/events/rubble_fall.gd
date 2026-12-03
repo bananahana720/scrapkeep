@@ -3,7 +3,7 @@ extends Node3D
 
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const Groups := preload("res://src/core/groups.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")

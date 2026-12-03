@@ -3,7 +3,7 @@ extends RefCounted
 
 const PATHS := {
 	"rules": "res://src/boss/boss_rules.gd",
-	"hazard": "res://src/boss/hazard.gd",
+	"hazard": "res://src/combat/hazard.gd",
 	"wa": "res://src/boss/waking_attacks.gd",
 	"waking": "res://src/boss/waking.gd",
 	"ma": "res://src/boss/mind_attacks.gd",

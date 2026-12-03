@@ -4,7 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -77,7 +77,7 @@ const AUDIT := {
 	# 2026-10-23 rogue fleet mini-bosses (#385): sweep, haul and harpoon lanes; drop and dump rings; the whip ring.
 	# 2026-11-17 MG-11: the sweep's lane leads a held line, so it commits apart from haul and harpoon.
 	"res://src/combat/rogue.gd": ["LANE", "LANE", "PROJECTILE", "PROJECTILE", "INSTANT"],
-	"res://src/boss/hazard.gd": ["descriptor", "descriptor", "descriptor"],
+	"res://src/combat/hazard.gd": ["descriptor", "descriptor", "descriptor"],
 }
 # Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {
@@ -85,7 +85,7 @@ const DESCRIPTORS := {
 }
 const FACTORIES := {
 	"res://src/combat/telegraph.gd": ["ring", "lane", "wedge"],
-	"res://src/boss/hazard.gd": ["commit_sector", "commit_annulus", "commit_lane"],
+	"res://src/combat/hazard.gd": ["commit_sector", "commit_annulus", "commit_lane"],
 	"res://src/combat/enemy.gd": ["_commit_ring", "_commit_lane"],
 }
 

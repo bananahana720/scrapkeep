@@ -2,7 +2,7 @@ extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
 const Groups := preload("res://src/core/groups.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")

@@ -6,7 +6,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 
 # The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
 # used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a

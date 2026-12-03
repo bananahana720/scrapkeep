@@ -3,7 +3,7 @@ extends SceneTree
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ImpactFrame := preload("res://src/presentation/impact_frame.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const Terrain := preload("res://src/world/terrain.gd")

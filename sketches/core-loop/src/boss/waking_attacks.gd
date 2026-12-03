@@ -1,7 +1,7 @@
 extends RefCounted
 
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const FAMILIES := ["burrow", "cave_in", "bore"]

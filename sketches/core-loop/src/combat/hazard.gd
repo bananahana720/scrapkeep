@@ -1,6 +1,6 @@
 extends Node3D
 
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")

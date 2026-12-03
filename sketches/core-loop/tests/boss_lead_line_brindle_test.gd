@@ -4,7 +4,7 @@ extends "res://tests/boss_lead_line_test.gd"
 
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Arena := preload("res://src/boss/arena.gd")
 

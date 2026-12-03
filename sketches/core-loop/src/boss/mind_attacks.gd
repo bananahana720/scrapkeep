@@ -1,6 +1,6 @@
 extends RefCounted
 
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
