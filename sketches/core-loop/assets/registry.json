@@ -40420,6 +40420,28 @@
    }
   },
   {
+   "id": "dispatcher_clips",
+   "path": "res://assets/models/world_one/clips/dispatcher_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
+   "id": "foreman_clips",
+   "path": "res://assets/models/world_one/clips/foreman_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
    "id": "gyro_jammer_clips",
    "path": "res://assets/models/world_one/clips/gyro_jammer_clips.glb",
    "class": "enemy",
@@ -40453,6 +40475,17 @@
    }
   },
   {
+   "id": "linker_clips",
+   "path": "res://assets/models/world_one/clips/linker_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
    "id": "lobber_clips",
    "path": "res://assets/models/world_one/clips/lobber_clips.glb",
    "class": "enemy",
@@ -40472,6 +40505,17 @@
    "provenance": {
     "recipe": "tools/blender/world_one/field_motion.py",
     "build_spec": "world 1 unit 13, Spillway enemy clips (/mnt/project-files/world1/UNITS.md)"
+   }
+  },
+  {
+   "id": "miniboss_clips",
+   "path": "res://assets/models/world_one/clips/miniboss_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
    }
   },
   {
@@ -40508,6 +40552,39 @@
    }
   },
   {
+   "id": "reactor_clips",
+   "path": "res://assets/models/world_one/clips/reactor_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
+   "id": "splitter_clips",
+   "path": "res://assets/models/world_one/clips/splitter_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
+   "id": "swarm_remnant_clips",
+   "path": "res://assets/models/world_one/clips/swarm_remnant_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
+   }
+  },
+  {
    "id": "swatter_clips",
    "path": "res://assets/models/world_one/clips/swatter_clips.glb",
    "class": "enemy",
@@ -40516,6 +40593,17 @@
    "provenance": {
     "recipe": "tools/blender/world_one/field_motion.py",
     "build_spec": "W1-87 clips for the rest of the Spillway crew (BACKLOG.md, World 1 enemy life)"
+   }
+  },
+  {
+   "id": "vault_clips",
+   "path": "res://assets/models/world_one/clips/vault_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/specials_field_motion.py",
+    "build_spec": "Wave-4 Forge Track 6, World 1 special/structure enemy clips (exhaustive-gap-hunter #76)"
    }
   },
   {
@@ -42847,6 +42935,7 @@
   "dig_copper_vein_face",
   "dig_moab_arch",
   "dig_timber_rock_strut",
+  "dispatcher_clips",
   "dprop_crown_billing_booth_a",
   "dprop_crown_billing_booth_a_lod1",
   "dprop_crown_billing_booth_a_lod2",
@@ -43862,6 +43951,7 @@
   "flume_span",
   "flume_span_detail1",
   "flume_span_detail2",
+  "foreman_clips",
   "foreman_kindness_pillar",
   "foreman_kindness_pillar_tripo",
   "gallery_wash",
@@ -44069,6 +44159,7 @@
   "liner_west_wash",
   "liner_west_wash_detail1",
   "liner_west_wash_detail2",
+  "linker_clips",
   "lobber_clips",
   "mag_trapper_clips",
   "mend_ward_post",
@@ -44117,6 +44208,7 @@
   "miners_cap",
   "miners_cap_detail1",
   "miners_cap_detail2",
+  "miniboss_clips",
   "mixer_wreck_a_lod1_tripo",
   "mixer_wreck_a_lod2_tripo",
   "mixer_wreck_a_tripo",
@@ -44355,6 +44447,7 @@
   "ram_spring__primer_coil",
   "ram_spring__primer_mesh",
   "ramp_flipper_clips",
+  "reactor_clips",
   "relay_mast",
   "relay_stake_post",
   "relic_drill_auger",
@@ -44460,6 +44553,7 @@
   "spillway_tunnel",
   "spillway_tunnel_detail1",
   "spillway_tunnel_detail2",
+  "splitter_clips",
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
@@ -44477,6 +44571,7 @@
   "survey_tent_a_lod1_tripo",
   "survey_tent_a_lod2_tripo",
   "survey_tent_a_tripo",
+  "swarm_remnant_clips",
   "swatter_clips",
   "tailings_lip",
   "tailings_lip_detail1",
@@ -44516,6 +44611,7 @@
   "valve_wheel_detail2",
   "valve_wheel_mount",
   "valve_wheel_wheel",
+  "vault_clips",
   "viga_pivot",
   "viga_pivot_detail1",
   "viga_pivot_detail2",
