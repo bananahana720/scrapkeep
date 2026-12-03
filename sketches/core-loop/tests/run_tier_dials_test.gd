@@ -157,7 +157,8 @@ func _production() -> void:
 			_same("production health tier %d stage %d" % [tier_value, row.stage], e.hp, hp_want)
 			_same("production max health", e.max_hp, hp_want)
 			game.run.armor_mode = false
-			game.run.hp = 100.0
+			game.run.max_hp = 200.0
+			game.run.hp = 200.0
 			hits.clear()
 			e._begin_windup(Vector3.FORWARD)
 			e._check_hit(e._telegraph)
@@ -165,7 +166,7 @@ func _production() -> void:
 			# The stage's challenge dial rides on top of the tier (the dam ships mob hits at x2).
 			damage_want *= ChallengeDials.stage_mult("mobs.damage", int(row.stage))
 			_same("production delivered hit tier %d stage %d" % [tier_value, row.stage], hits, [[damage_want, "chaser"]])
-			_same("production ball health after hit", game.run.hp, 100.0 - damage_want)
+			_same("production ball health after hit", game.run.hp, 200.0 - damage_want)
 			for kind in ["lobber", "miniboss"]:
 				var other = game.combat.spawn_enemy(kind, pos + Vector3.RIGHT * 5.0)
 				var hp_base: float = Lobber.HP if kind == "lobber" else Miniboss.HP

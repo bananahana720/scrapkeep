@@ -2692,14 +2692,9 @@ func _anchor_hung(target: Node3D) -> bool:
 
 func _anchor_bite(target: Node3D, ball: Vector3) -> void:
 	var kit = game.player.kit
-	var swallowed: bool = game.player.frozen() or kit.slingshot.charging or game.player.chain.miss_left > 0.0
+	var swallowed: bool = game.player.frozen() or kit.slingshot.charging
 	var special = game.player.abilities.gauge(AbilityState.SPECIAL)
 	if special != null and special.charging:
-		swallowed = true
-	var line = game.player.abilities.gauge(AbilityState.LINE)
-	if line != null and line.charging:
-		swallowed = true
-	if game.player.abilities.casting != AbilityState.UNSTARTED:
 		swallowed = true
 	if swallowed or kit.rewind_left > 0.0 or kit.aim.get("body") != target or ball.distance_to(target.global_position) > LATCH_REACH:
 		return
@@ -3360,10 +3355,6 @@ func _fight_mind_hand(hand: Node3D, delta: float) -> void:
 func _open_seat(boss) -> int:
 	if not _weak_go or not boss.has_method("seat_position") or not boss.has_method("weak_open"):
 		return -1
-	if boss.has_method("active_hazards"):
-		for h in boss.active_hazards():
-			if is_instance_valid(h) and String(h.get("attack_id")).begins_with("mind_plate") and not h.is_done():
-				return -1
 	var open: Array = boss.weak_open()
 	if open.is_empty() or not String(open[-1]).begins_with("seat_"):
 		return -1
@@ -3380,12 +3371,32 @@ func _fight_mind_seat(boss, target: Node3D, seat_k: int, delta: float) -> void:
 	var hooked_to_warden: bool = game.player.kit.hooked and game.player.kit.anchor_body == target
 	var dot_val: float = (rel / rel.length()).dot(out_dir) if rel.length() > 0.5 else 1.0
 	var aligned: bool = dot_val >= (0.15 if hooked_to_warden else 0.70)
-	if not aligned:
+	var plate_live := false
+	var active_haz: Array = boss.active_hazards() if boss.has_method("active_hazards") else []
+	for h in active_haz:
+		if is_instance_valid(h) and String(h.get("attack_id")).begins_with("mind_plate") and not h.is_done():
+			plate_live = true
+			break
+	if plate_live or not aligned:
 		if hooked_to_warden:
 			source.press["harpoon_released"] = true
 		var stage_pt: Vector3 = target.global_position + out_dir * 9.0
 		stage_pt.y = boss.ground_height_at(stage_pt) + 1.0
-		_act(stage_pt, target, delta, target)
+		for r in [11.0, 15.0, 7.5, 19.0]:
+			var cand: Vector3 = target.global_position + out_dir * r
+			cand.y = boss.ground_height_at(cand) + 1.0
+			var clear := true
+			for h in active_haz:
+				if is_instance_valid(h) and h.has_method("is_done") and not h.is_done() and h.has_method("contains") and h.contains(cand):
+					clear = false
+					break
+			if clear:
+				stage_pt = cand
+				break
+		_act(stage_pt, target, delta, null)
+		if _cast_phase == "":
+			source.hold.erase("fire_held")
+			source.press.erase("fire_pressed")
 		return
 	_weak_warden = target
 	if not game.player.kit.hooked and _cast_slot == 3:
@@ -4218,8 +4229,9 @@ func _threats() -> Array:
 				if h.contains(ball + off):
 					hit_now = true
 					break
+		var drop_lead := 0.95 if mind_weak else 0.65
 		if hit_now:
-			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
+			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= drop_lead):
 				_imminent_boss_threat = true
 			out.append(h)
 			continue
@@ -4231,7 +4243,7 @@ func _threats() -> Array:
 				for d in [2.5, 5.5]:
 					if d < dist_s and h.contains(ball + dir_s * d):
 						out.append(h)
-						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
+						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= drop_lead):
 							_imminent_boss_threat = true
 						break
 	if _seen.size() > 64:
@@ -4731,10 +4743,7 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		heading = _detour
 	elif player.state.grounded and not _ignore_walls and not _recover_climb:
 		heading = _around_walls(ball, heading)
-	var hold := {"fire_held": _throw_hold(aim) and player.abilities.selected == AbilityState.WEAPON}
-	if _cast_phase == "" and _cast_click_tick < 0 and policy != "traversal" and player.abilities.selected != AbilityState.WEAPON \
-			and not player.abilities.charging() and not source.press.has("slot_pick"):
-		source.press["slot_pick"] = 0
+	var hold := {"fire_held": _throw_hold(aim)}
 	var look_at: Vector3 = ball + heading
 	var aiming := _aim_valid(aim)
 	if aiming:

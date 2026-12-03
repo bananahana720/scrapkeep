@@ -8,15 +8,15 @@ const WARN_GAP := 0.2
 
 const ONES6 := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 const ZEROS6 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-const PULSE_DAMAGE_W1 := [4.0, 4.5, 32.0, 28.0, 1.0, 1.0]
+const PULSE_DAMAGE_W1 := [4.0, 4.5, 32.0, 18.0, 1.0, 1.0]
 const SLAG_DAMAGE_W1 := [1.0, 4.5, 1.0, 1.0, 1.0, 1.0]
-const PULSE_CYCLE_W1 := [1.0, 0.85, 1.0, 0.62, 1.0, 1.0]
-const PULSE_RATCHET_W1 := [1.0, 0.9, 1.0, 0.85, 1.0, 1.0]
+const PULSE_CYCLE_W1 := [1.0, 0.85, 1.0, 0.85, 1.0, 1.0]
+const PULSE_RATCHET_W1 := [1.0, 0.9, 1.0, 1.0, 1.0, 1.0]
 const SILT_W1 := [2.0, 2.0, 0.0, 0.0, 0.0, 0.0]
-const BOIL_BY_STAGE := [2.0, 2.0, 3.2, 3.3, 0.0, 0.0]
+const BOIL_BY_STAGE := [2.0, 2.0, 3.2, 2.2, 0.0, 0.0]
 const LEAD_W1 := [0.7, 0.5, 0.5, 0.5, 0.5, 0.5]
 const LEAD_CRUISE_W1 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-const MOBS_DAMAGE_W1 := [2.6, 2.5, 11.2, 12.5, 1.0, 1.0]
+const MOBS_DAMAGE_W1 := [2.6, 2.5, 11.2, 8.5, 1.0, 1.0]
 const CHASER_SPEED_W1 := [9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
 const INTERVAL_W1 := [1.0, 0.7, 1.0, 1.0, 1.0, 1.0]
 const PACK_W1 := [1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
@@ -40,7 +40,7 @@ const DEFAULTS := {
 	"waking.tell_mult": 1.0, "waking.punish_mult": 1.0, "waking.combo": 0.0,
 	"waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"waking.weak_points": 1.0, "mind.weak_points": 1.0,
-	"mind.damage_mult": 1.0, "mind.damage_by_phase": [6.5, 9.5, 10.5, 11.5],
+	"mind.damage_mult": 1.0, "mind.damage_by_phase": [6.5, 9.5, 9.5, 9.5],
 	"mind.period_mult": 1.0, "mind.period_by_phase": [1.0, 0.80, 0.74, 0.70],
 	"mind.tell_mult": 1.0, "mind.punish_mult": 1.0, "mind.combo": 0.0,
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
