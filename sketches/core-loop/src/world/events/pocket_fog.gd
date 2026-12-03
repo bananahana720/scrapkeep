@@ -43,7 +43,11 @@ func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_v
 	_material = _make_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
 	_visual.material_override = _material
 	add_child(_visual)
-	_visual.global_position = _centre + Vector3.UP * _size.y * 0.5
+	var vpos := _centre + Vector3.UP * _size.y * 0.5
+	if _visual.is_inside_tree():
+		_visual.global_position = vpos
+	else:
+		_visual.position = vpos
 	_visual.visible = false
 
 
@@ -63,7 +67,10 @@ func begin(round_number: int) -> void:
 	_sync_motion()
 	_safe_view = ActivityView._ring(committed.safe_radius, Rows.color("event_ended"))
 	add_child(_safe_view)
-	_safe_view.global_position = safe
+	if _safe_view.is_inside_tree():
+		_safe_view.global_position = safe
+	else:
+		_safe_view.position = safe
 	_safe_view.visible = false
 
 
