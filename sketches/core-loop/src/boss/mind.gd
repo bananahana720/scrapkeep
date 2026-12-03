@@ -58,6 +58,7 @@ var _plate_until := -INF
 var _dress
 var _arena_dress
 var _hidden_stage_nodes: Array = []
+var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
 var _stall_seconds := 0.0
 var _camp_seconds := 0.0
@@ -150,6 +151,7 @@ func _hide_stage_behind_arena() -> void:
 	if stage_root != null and is_instance_valid(stage_root) and stage_root != pad and stage_root.visible:
 		_hidden_stage_nodes.append(stage_root)
 		stage_root.visible = false
+		_disable_stage_colliders(stage_root)
 	if ctx.root != null and is_instance_valid(ctx.root):
 		for child in ctx.root.get_children():
 			var cname := String(child.name)
@@ -157,6 +159,7 @@ func _hide_stage_behind_arena() -> void:
 				if child is Node3D and (child as Node3D).visible:
 					_hidden_stage_nodes.append(child)
 					(child as Node3D).visible = false
+					_disable_stage_colliders(child)
 				for sv: SubViewport in child.find_children("*", "SubViewport", true, false):
 					_paused_viewports.append({"vp": sv, "mode": sv.render_target_update_mode})
 					sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -169,7 +172,27 @@ func _hide_stage_behind_arena() -> void:
 				sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
+func _disable_stage_colliders(node: Node) -> void:
+	if node is CollisionObject3D and node != pad and node != warden:
+		var co := node as CollisionObject3D
+		if co.collision_layer != 0:
+			_disabled_colliders.append({"body": co, "layer": co.collision_layer})
+			co.collision_layer = 0
+	for child in node.find_children("*", "CollisionObject3D", true, false):
+		if child == pad or child == warden:
+			continue
+		var co := child as CollisionObject3D
+		if co.collision_layer != 0:
+			_disabled_colliders.append({"body": co, "layer": co.collision_layer})
+			co.collision_layer = 0
+
+
 func _restore_stage_behind_arena() -> void:
+	for entry in _disabled_colliders:
+		var body = entry["body"]
+		if is_instance_valid(body):
+			(body as CollisionObject3D).collision_layer = int(entry["layer"])
+	_disabled_colliders.clear()
 	for node in _hidden_stage_nodes:
 		if is_instance_valid(node):
 			(node as Node3D).visible = true
@@ -220,6 +243,8 @@ func _physics_process(delta: float) -> void:
 	if weak.active():
 		_step_hands()
 	_step_attacks(delta)
+	if not active() or not is_instance_valid(warden):
+		return
 	if clock < Rules.INTRO_SECONDS:
 		return
 	_step_movement_pressure(delta)

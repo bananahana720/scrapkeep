@@ -4119,7 +4119,7 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		_specials(fight, true)
 		_drive(escape, aim, delta)
-		if mind_weak_active and (player.kit.on("claw_pull") or player.kit.on("blink") or player.kit.on("recoil")):
+		if boss_weak_active and (player.kit.on("claw_pull") or player.kit.on("blink") or player.kit.on("recoil")):
 			source.press.erase("shift_pressed")
 			source.press.erase("movement_pressed")
 			source.hold.erase("shift_held")
@@ -4137,6 +4137,15 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
+	if mind_weak_active and player.kit.on("blink"):
+		var pad_n = _boss().get("pad") if _boss() != null else null
+		var near_edge: bool = is_instance_valid(pad_n) and _flat(player.ball_position(), pad_n.global_position) > float(_boss().PAD_RADIUS) - 12.0
+		var near_fight: bool = fight != null and is_instance_valid(fight) and _flat(player.ball_position(), fight.global_position) < 14.0
+		if near_edge or near_fight:
+			source.press.erase("shift_pressed")
+			source.press.erase("movement_pressed")
+			source.hold.erase("shift_held")
+			_shift_left = 0.0
 	if mind_weak_active and class_id() == "tarn" and fight != null and is_instance_valid(fight) and _flat(player.ball_position(), fight.global_position) > 8.5:
 		source.hold.erase("fire_held")
 		source.press.erase("fire_pressed")
@@ -4340,7 +4349,15 @@ func _ground_point(x: float, z: float) -> Vector3:
 		var p := Vector3(x, 0.0, z)
 		return Vector3(x, boss.arena.ground(p) + 1.0, z)
 	if boss != null and boss.has_method("ground_height_at") and boss.get("weak") != null and boss.weak.active():
-		return Vector3(x, boss.ground_height_at(Vector3(x, 0.0, z)) + 1.0, z)
+		var cx := x
+		var cz := z
+		var pad_n = boss.get("pad")
+		if is_instance_valid(pad_n) and boss.get("PAD_RADIUS") != null:
+			var limit: float = maxf(4.0, float(boss.PAD_RADIUS) - 3.5)
+			var off := Vector2(cx - pad_n.global_position.x, cz - pad_n.global_position.z).limit_length(limit)
+			cx = pad_n.global_position.x + off.x
+			cz = pad_n.global_position.z + off.y
+		return Vector3(cx, boss.ground_height_at(Vector3(cx, 0.0, cz)) + 1.0, cz)
 	return game.ctx.terrain.drop_point(x, z, 1.0)
 
 

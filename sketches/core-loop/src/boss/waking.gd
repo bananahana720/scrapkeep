@@ -217,6 +217,8 @@ func _physics_process(delta: float) -> void:
 	_step_stall(delta)
 	_open_by_lip()
 	_step_attacks(delta)
+	if not active() or not is_instance_valid(warden):
+		return
 	_lay_pending()
 	_set_plating()
 	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty():
@@ -498,7 +500,7 @@ func plating_scale() -> float:
 
 
 func _set_plating() -> void:
-	if _base_plating > 0.0:
+	if _base_plating > 0.0 and is_instance_valid(warden):
 		warden.plating = _base_plating * plating_scale()
 
 
