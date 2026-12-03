@@ -43,7 +43,9 @@ func _fight(heft: float, label: String) -> Dictionary:
 	game.run.grant_start_mass((heft - Run.HEFT_CLASS_AT[0]) / Run.HEFT_PER_MASS)
 	for i in 40: await physics_frame
 	var w = game.flow.warden
+	w.spec.erase("sheet_dir")
 	var sheet = w.mount_driver
+	sheet.sheet_dir = Vector3.ZERO
 	var dir: Vector3 = sheet._face_heading(w)
 	var foot: Vector3 = w.home + dir * minf(BotDriver.RUNUP, Reactor.SHEET_RUN - BotDriver.RUNUP_EDGE)
 	game.player.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z, game.player.tuning.RADIUS), Vector3.ZERO)

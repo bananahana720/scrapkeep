@@ -55,13 +55,13 @@ func _rules() -> void:
 	for key in KEYS:
 		# World 1 mob hits ship at x2.6 on the dam and x2.5 on the flume (W46-S1), W2/3 at identity; its own checks are below.
 		if key == "mobs.damage_by_stage":
-			_t.eq("mobs.damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [2.6, 2.5, 11.2, 8.5, 1.0, 1.0])
+			_t.eq("mobs.damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [2.6, 2.5, 11.2, 12.5, 1.0, 1.0])
 			continue
 		if key == "warden.pulse_damage_by_stage":
-			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 32.0, 18.0, 1.0, 1.0])
+			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 32.0, 28.0, 1.0, 1.0])
 			continue
 		if key == "warden.pulse_cycle_by_stage":
-			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 1.0, 0.85, 1.0, 1.0])
+			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 1.0, 0.62, 1.0, 1.0])
 			continue
 		if key == "warden.slag_damage_by_stage":
 			_t.eq("warden.slag_damage_by_stage ships x4.5 on the flume only (W46-S1)", ChallengeDials.value(key), [1.0, 4.5, 1.0, 1.0, 1.0, 1.0])
