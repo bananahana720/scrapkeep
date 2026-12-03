@@ -1076,6 +1076,8 @@ func _rogue_fight(delta: float) -> bool:
 func _rogue_goal(delta: float) -> bool:
 	if engage_by <= ENGAGE_BY or _rogue_done or _rogue_seen != null or game.world == null or game.run.stage_time > engage_by:
 		return false
+	if int(game.run.stage) == 1 and float(game.run.stage_time) < 75.0 and (not game.run.has_method("heft") or float(game.run.heft()) < 1.35):
+		return false
 	var plan: Dictionary = game.world.get("rogue_plan")
 	if plan.is_empty():
 		return false
@@ -2655,6 +2657,17 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		_goal = "line home for the call"
 		_act(at, target, delta, target)
 		return
+	if _lethal_pulse_soon(target):
+		if kit.hooked and kit.anchor_body == target:
+			source.press["harpoon_released"] = true
+		_harpoon_held = false
+		_harpoon_commit = false
+		var pulse_away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+		if pulse_away.length() < 0.5:
+			pulse_away = Vector3.BACK
+		_goal = "pulse clear"
+		_act(at + pulse_away.normalized() * 11.5, target, delta, target)
+		return
 	if lined:
 		_anchor_ride(target, staggered, ball, delta)
 		return
@@ -2684,10 +2697,23 @@ func _line_finish(target: Node3D) -> bool:
 	return _anchor_seen_hung and target.has_method("posture") and float(target.posture()) >= LINE_FINISH
 
 
+func _lethal_pulse_soon(target: Node3D) -> bool:
+	if not _kit("harpoon") or target == null or not is_instance_valid(target) or target != game.flow.warden:
+		return false
+	if _sheet_warden(target) or _is_flume_warden(target) or (target.has_method("staggered") and target.staggered()):
+		return false
+	if ChallengeDials.stage_mult("warden.pulse_damage", int(game.run.stage)) < 10.0:
+		return false
+	if not (target.has_method("is_charging") and target.is_charging()):
+		return false
+	return target.has_method("charge_fraction") and float(target.charge_fraction()) >= 0.425
+
+
 func _anchor_hung(target: Node3D) -> bool:
 	var at: Vector3 = target.global_position
 	var floor_y: float = _ground_point(at.x, at.z).y - 1.0
-	return _anchor_vy > ANCHOR_MOVING or (at.y - floor_y > HUNG_ABOVE and _anchor_vy > -ANCHOR_MOVING)
+	var above_ball: float = at.y - game.player.ball_position().y
+	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or above_ball > HUNG_ABOVE) and _anchor_vy > -ANCHOR_MOVING)
 
 
 func _anchor_bite(target: Node3D, ball: Vector3) -> void:
@@ -2999,7 +3025,7 @@ func _chain_drive(delta: float) -> void:
 
 
 func _ram_laps(target: Node3D, aim, delta: float) -> void:
-	if not _anchor_warden(target):
+	if (not _anchor_warden(target) or (not _sheet_warden(target) and not _anchor_hung(target))) and not _lethal_pulse_soon(target):
 		_harpoon_hand(target, delta)
 	var ball: Vector3 = game.player.ball_position()
 	var at: Vector3 = target.global_position
