@@ -23,6 +23,8 @@ const MOVES := {
 		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
 	"remembered_cannon": {"word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
+	"line_splicer": {"word": "SNAP!", "line": "Tugs the lead. Splices it live.",
+		"clips": [[0.0, "drop_land", 1.0], [0.24, "cast_line", 0.0], [0.66, "big_cheer", 0.6, 0.0], [0.88, "drop_land", 1.0]]},
 }
 
 static var reduced_motion := false
@@ -403,6 +405,14 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			pose.yaw = 0.1 * sin(t * 3.0)
 			pose.pitch = -0.08 * sin(rise * PI) * motion
 			pose.squash = 1.0 - 0.05 * takeoff_coil
+		"line_splicer":
+			var hop := _span(t, 0.0, 0.24)
+			pose.at = _hop(SEAT, Vector3(0.0, TOP + 0.12, 0.0), hop, 0.35 * motion)
+			if t >= 0.86:
+				pose.at = _hop(Vector3(0.0, TOP + 0.12, 0.0), SEAT, _span(t, 0.86, 1.0), 0.22 * motion)
+			pose.yaw = 0.32 * sin(t * TAU) * motion
+			pose.pitch = -0.1 * sin(_span(t, 0.24, 0.66) * PI) * motion
+			pose.squash = 1.0 - 0.07 * takeoff_coil
 	return pose
 
 

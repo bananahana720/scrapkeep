@@ -128,8 +128,8 @@ func _lobber() -> void:
 	_game.ctx.root.add_child(twin)
 	twin.setup(ball, _game.ctx.terrain, _game.ctx.root, Callable(_game.ctx.flow, "in_play"), from, to, 1.9)
 	twin.set_physics_process(false)
-	var body_a: MeshInstance3D = shell.get_child(0)
-	var body_b: MeshInstance3D = twin.get_child(0)
+	var body_a: MeshInstance3D = shell.find_children("*", "MeshInstance3D", true, false)[0]
+	var body_b: MeshInstance3D = twin.find_children("*", "MeshInstance3D", true, false)[0]
 	_t.check("BC-2 lobber shots share one shell mesh, glow and rim quad",
 		body_a.mesh == body_b.mesh and body_a.material_override == body_b.material_override and shell._rim.mesh == twin._rim.mesh,
 		"mesh %s, glow %s, rim quad %s" % [body_a.mesh == body_b.mesh, body_a.material_override == body_b.material_override, shell._rim.mesh == twin._rim.mesh])
