@@ -31,12 +31,46 @@ var pierced := 0
 var _generation := 0
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
+static func build_lance_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip := Vector3(0.0, 0.0, -1.9)
+	var tail := Vector3(0.0, 0.0, 1.4)
+	var w := HALF_WIDTH * 0.55
+	var h := 0.28
+	var ring := [
+		Vector3(0.0, h, -0.35),
+		Vector3(w, 0.0, -0.35),
+		Vector3(0.0, -h, -0.35),
+		Vector3(-w, 0.0, -0.35),
+	]
+	for i in 4:
+		var a: Vector3 = ring[i]
+		var b: Vector3 = ring[(i + 1) % 4]
+		st.set_color(SHARD_COLOR); st.add_vertex(tip)
+		st.set_color(COLOR); st.add_vertex(b)
+		st.set_color(COLOR); st.add_vertex(a)
+		st.set_color(COLOR); st.add_vertex(a)
+		st.set_color(COLOR); st.add_vertex(b)
+		st.set_color(Color(COLOR.r, COLOR.g, COLOR.b, 0.45)); st.add_vertex(tail)
+	st.generate_normals()
+	return st.commit()
+
+
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
 
 
 func clear() -> void:
+	for lance in lances:
+		var view = lance.get("view")
+		if is_instance_valid(view):
+			view.queue_free()
 	lances.clear()
 	_generation += 1
 
@@ -57,9 +91,31 @@ func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	for i in count:
 		var dir := forward.rotated(Vector3.UP, deg_to_rad(FAN_DEG * (float(i) - float(count - 1) * 0.5)))
 		var lance := {"from": from, "dir": dir, "s": 0.0, "hit": {}, "damage": dmg, "heights": _skim(from, dir)}
+		lance["view"] = _spawn_lance_view(lance)
 		_tell(lance)
 		lances.append(lance)
 	return count
+
+
+func _spawn_lance_view(lance: Dictionary) -> MeshInstance3D:
+	if combat == null or not combat.is_inside_tree():
+		return null
+	var view := MeshInstance3D.new()
+	view.name = "GlassLanceSpear"
+	view.mesh = build_lance_mesh()
+	var mat := Palette.solid(ActiveFx.peak(COLOR), 1.8, false)
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.14
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	combat.add_child(view)
+	var pos := _point(lance, 0.0)
+	view.global_position = pos
+	var dir: Vector3 = lance["dir"]
+	if dir.length_squared() > 0.0001:
+		view.look_at(pos + dir, Vector3.UP)
+	return view
 
 
 func _skim(from: Vector3, dir: Vector3) -> PackedFloat32Array:
@@ -117,7 +173,13 @@ func _fly(lance: Dictionary, delta: float) -> bool:
 	lance["s"] = after
 	var from: Vector3 = lance["from"]
 	var dir: Vector3 = lance["dir"]
-	combat.effects.beam(_point(lance, before), _point(lance, after), ActiveFx.peak(SHARD_COLOR), 0.08)
+	var head := _point(lance, after)
+	combat.effects.beam(_point(lance, before), head, ActiveFx.peak(SHARD_COLOR), 0.08)
+	var view = lance.get("view")
+	if is_instance_valid(view):
+		(view as Node3D).global_position = head
+		if dir.length_squared() > 0.0001:
+			(view as Node3D).look_at(head + dir, Vector3.UP)
 	var generation := _generation
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if enemy.is_dead() or lance["hit"].has(enemy.get_instance_id()):
@@ -134,7 +196,11 @@ func _fly(lance: Dictionary, delta: float) -> bool:
 		_pierce(enemy, lance)
 		if _generation != generation:
 			return true
-	return after >= REACH
+	if after >= REACH:
+		if is_instance_valid(view):
+			view.queue_free()
+		return true
+	return false
 
 
 func _pierce(enemy: Node3D, lance: Dictionary) -> void:

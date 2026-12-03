@@ -27,6 +27,10 @@ const MOVES := {
 
 static var reduced_motion := false
 
+
+static func reset_for_tests() -> void:
+	reduced_motion = false
+
 var holder: Node3D
 var core: Node3D
 var pod: Node3D
@@ -338,6 +342,8 @@ static func pose_at(id: String, t: float) -> Dictionary:
 		"spin": 0.0, "squash": 1.0, "shake": Vector3.ZERO}
 	var leave := _span(t, 0.0, 0.16)
 	var back := _span(t, 0.86, 1.0)
+	var motion := 0.0 if reduced_motion else 1.0
+	var takeoff_coil := sin(_span(t, 0.0, 0.09) * PI) * motion
 	match id:
 		"pylon_engineer":
 			var top := Vector3(0.0, TOP + FEET, 0.0)
@@ -345,6 +351,8 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			var balance := _span(t, 0.16, 0.86)
 			pose.spin = balance * TAU * 1.5
 			pose.roll = sin(t * 34.0) * 0.28 * balance
+			pose.pitch = (-0.12 * takeoff_coil + cos(t * 17.0) * 0.09 * balance) * motion
+			pose.squash = 1.0 - 0.08 * takeoff_coil
 			pose.at.x += sin(t * 17.0) * 0.08 * balance
 		"runner_gunner":
 			var side := Vector3(1.2, GROUND + FEET, 0.35)
@@ -352,38 +360,49 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			var turn := _span(t, 0.6, 0.7)
 			pose.yaw = lerpf(PI * 0.82, -0.25, _ease_out(turn))
 			pose.roll = -0.22 * (1.0 - turn) * _span(t, 0.16, 0.24)
+			pose.pitch = (0.14 * sin(turn * PI) - 0.10 * takeoff_coil) * motion
+			pose.squash = 1.0 - 0.07 * takeoff_coil
 		"demolitions_caster":
 			var high := Vector3(0.0, TOP + FEET + 0.6, 0.15)
 			var hover := _span(t, 0.16, 0.74)
 			pose.at = SEAT.lerp(high, _ease_out(leave))
 			pose.at.y += sin(t * 18.0) * 0.06 * hover
 			pose.yaw = hover * 0.6 - 0.3
+			pose.pitch = (-0.16 * _span(t, 0.62, 0.74) + 0.22 * _span(t, 0.74, 0.82)) * motion
 			var drop := _span(t, 0.74, 0.8)
 			if drop > 0.0:
 				pose.at = high.lerp(Vector3(0.0, TOP + FEET, 0.15), _ease_in(drop))
 			var impact := _span(t, 0.8, 0.9)
 			if impact > 0.0 and impact < 1.0:
-				pose.squash = 1.0 - 0.18 * sin(impact * PI)
+				pose.squash = 1.0 - 0.22 * sin(impact * PI) * motion
+			elif takeoff_coil > 0.0:
+				pose.squash = 1.0 - 0.09 * takeoff_coil
 			pose.at = pose.at.lerp(SEAT, _ease_in(back))
 		"tarn":
 			var perch := Vector3(0.0, TOP + 0.12, 0.0)
 			pose.at = _hop(SEAT, perch, leave, 0.4).lerp(SEAT, _ease_in(back))
 			var growl := _span(t, 0.22, 0.56) * (1.0 - _span(t, 0.56, 0.6))
-			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * (0.0 if reduced_motion else 1.0)
+			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * motion
+			pose.pitch = (0.15 * growl - 0.11 * takeoff_coil) * motion
+			pose.squash = 1.0 - (0.08 * growl + 0.07 * takeoff_coil) * motion
 			pose.yaw = 0.15
 		"tally":
 			var side := Vector3(-1.35, GROUND + FEET, 0.3)
 			pose.at = _hop(SEAT, side, leave, 0.8).lerp(SEAT, _ease_in(back))
 			pose.yaw = PI * 0.5 - 0.35
+			pose.squash = 1.0 - 0.06 * takeoff_coil
 			for stamp in [0.2, 0.42, 0.64]:
 				var hit := _span(t, stamp + 0.08, stamp + 0.14)
 				if hit > 0.0 and hit < 1.0:
-					pose.squash = 1.0 - 0.06 * sin(hit * PI)
+					pose.squash = 1.0 - 0.09 * sin(hit * PI) * motion
+					pose.pitch = 0.12 * sin(hit * PI) * motion
 		"remembered_cannon":
 			var rise := _ease_out(_span(t, 0.0, 0.78))
 			pose.at = SEAT.lerp(Vector3(0.0, TOP + 0.4, 0.0), rise)
 			pose.at = pose.at.lerp(SEAT, _ease_in(_span(t, 0.92, 1.0)))
 			pose.yaw = 0.1 * sin(t * 3.0)
+			pose.pitch = -0.08 * sin(rise * PI) * motion
+			pose.squash = 1.0 - 0.05 * takeoff_coil
 	return pose
 
 

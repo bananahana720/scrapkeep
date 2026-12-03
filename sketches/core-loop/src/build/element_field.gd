@@ -47,8 +47,8 @@ var _steam_clouds: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _puffs: Array[Dictionary] = []
 var _zaps: Array[Dictionary] = []
-var _shard_mesh: BoxMesh
-var _puff_mesh: SphereMesh
+var _shard_mesh: ArrayMesh
+var _puff_mesh: ArrayMesh
 var _shard_material: StandardMaterial3D
 var _puff_material: StandardMaterial3D
 var _cone_meshes: Dictionary = {}
@@ -63,15 +63,153 @@ var _preview_mesh: ArrayMesh
 var _next_slab := 0
 
 
+static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+
+
+static func _st_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_st_tri(st, a, b, c, col)
+	_st_tri(st, a, c, d, col)
+
+
+static func build_rime_crystal_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip_col := FROST
+	var mid_col := ICE
+	var base_col := ICE.lerp(Palette.ARC, 0.35)
+	var sides := 6
+	var r := 0.22
+	var front := Vector3(0.0, 0.0, -0.58)
+	var back := Vector3(0.0, 0.0, 0.36)
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var scale0 := 1.0 if i % 2 == 0 else 0.78
+		var scale1 := 1.0 if (i + 1) % 2 == 0 else 0.78
+		var p0 := Vector3(cos(a0) * r * scale0, sin(a0) * r * scale0, -0.06)
+		var p1 := Vector3(cos(a1) * r * scale1, sin(a1) * r * scale1, -0.06)
+		_st_tri(st, front, p1, p0, tip_col if i % 2 == 0 else mid_col)
+		_st_tri(st, back, p0, p1, base_col)
+	st.generate_normals()
+	return st.commit()
+
+
+static func build_frost_cluster_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lobes := [
+		[Vector3(0.0, 0.0, 0.0), 0.38, FROST],
+		[Vector3(0.24, 0.14, 0.10), 0.24, ICE],
+		[Vector3(-0.22, 0.10, -0.14), 0.22, ICE],
+	]
+	for lobe in lobes:
+		var c: Vector3 = lobe[0]
+		var r: float = float(lobe[1])
+		var col: Color = lobe[2]
+		var top := c + Vector3(0.0, r * 1.15, 0.0)
+		var bot := c - Vector3(0.0, r * 0.85, 0.0)
+		for i in 6:
+			var a0 := TAU * float(i) / 6.0
+			var a1 := TAU * float(i + 1) / 6.0
+			var p0 := c + Vector3(cos(a0) * r, 0.0, sin(a0) * r)
+			var p1 := c + Vector3(cos(a1) * r, 0.0, sin(a1) * r)
+			_st_tri(st, top, p1, p0, col)
+			_st_tri(st, bot, p0, p1, col.lerp(ICE, 0.45))
+	st.generate_normals()
+	return st.commit()
+
+
+static func build_rime_slab_mesh(radius: float, thickness: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 6
+	var half_h := thickness * 0.5
+	var top_r := radius * 0.88
+	var top_col := FROST
+	var bevel_col := ICE
+	var side_col := ICE.lerp(Palette.SLATE, 0.25)
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var t0 := d0 * top_r + Vector3(0.0, half_h, 0.0)
+		var t1 := d1 * top_r + Vector3(0.0, half_h, 0.0)
+		var m0 := d0 * radius + Vector3(0.0, half_h * 0.45, 0.0)
+		var m1 := d1 * radius + Vector3(0.0, half_h * 0.45, 0.0)
+		var b0 := d0 * radius + Vector3(0.0, -half_h, 0.0)
+		var b1 := d1 * radius + Vector3(0.0, -half_h, 0.0)
+		_st_tri(st, Vector3(0.0, half_h + 0.04, 0.0), t1, t0, top_col)
+		_st_quad(st, t0, t1, m1, m0, bevel_col)
+		_st_quad(st, m0, m1, b1, b0, side_col)
+		_st_tri(st, Vector3(0.0, -half_h, 0.0), b0, b1, side_col)
+		# Small raised rime crystal spur at alternate hex corners.
+		if i % 2 == 0:
+			var spire_base := d0 * (top_r * 0.86) + Vector3(0.0, half_h, 0.0)
+			var spire_tip := d0 * (top_r * 0.96) + Vector3(0.0, half_h + 0.28, 0.0)
+			var perp := Vector3(-d0.z, 0.0, d0.x) * minf(0.22, radius * 0.12)
+			_st_tri(st, spire_base - perp, spire_base + perp, spire_tip, top_col)
+			_st_tri(st, spire_base + perp, spire_base - perp, spire_tip, bevel_col)
+	st.generate_normals()
+	return st.commit()
+
+
+static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 18
+	var inner_r := radius * 0.78
+	var mid_r := radius * 0.42
+	var outer_col := Color(Palette.ARC, 0.72)
+	var inner_col := Color(Palette.ARC, 0.25)
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		_st_quad(st, d0 * inner_r, d1 * inner_r, d1 * radius + Vector3(0.0, 0.06, 0.0), d0 * radius + Vector3(0.0, 0.06, 0.0), outer_col)
+		_st_tri(st, Vector3(0.0, 0.02, 0.0), d1 * mid_r, d0 * mid_r, inner_col)
+		if i % 3 == 0:
+			var perp := Vector3(-d0.z, 0.0, d0.x) * 0.08
+			_st_quad(st, d0 * mid_r - perp, d0 * mid_r + perp, d0 * inner_r + perp + Vector3(0.0, 0.04, 0.0), d0 * inner_r - perp + Vector3(0.0, 0.04, 0.0), outer_col)
+	st.generate_normals()
+	return st.commit()
+
+
+static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 16
+	for layer in 3:
+		var ly := 0.08 + float(layer) * 0.34
+		var r_out := radius * (1.0 - float(layer) * 0.14)
+		var r_in := r_out * 0.72
+		var col := Color(STEAM, 0.52 - float(layer) * 0.12)
+		for i in segs:
+			var a0 := TAU * float(i) / float(segs) + float(layer) * 0.25
+			var a1 := TAU * float(i + 1) / float(segs) + float(layer) * 0.25
+			var d0 := Vector3(cos(a0), 0.0, sin(a0))
+			var d1 := Vector3(cos(a1), 0.0, sin(a1))
+			_st_quad(st, d0 * r_in + Vector3(0.0, ly, 0.0), d1 * r_in + Vector3(0.0, ly, 0.0),
+				d1 * r_out + Vector3(0.0, ly + 0.12, 0.0), d0 * r_out + Vector3(0.0, ly + 0.12, 0.0), col)
+	st.generate_normals()
+	return st.commit()
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
-	_shard_mesh = BoxMesh.new()
-	_shard_mesh.size = Vector3(0.35, 0.35, 0.9)
+	_shard_mesh = build_rime_crystal_mesh()
 	_shard_material = Palette.solid(ICE, 2.2)
-	_puff_mesh = SphereMesh.new()
-	_puff_mesh.radius = 0.45
-	_puff_mesh.height = 0.9
+	_shard_material.vertex_color_use_as_albedo = true
+	_puff_mesh = build_frost_cluster_mesh()
 	_puff_material = Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
+	_puff_material.vertex_color_use_as_albedo = true
 	if ctx != null and ctx.events != null:
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
 
@@ -255,14 +393,11 @@ func _create_surface(surface: Dictionary, result: Dictionary) -> void:
 	shape.shape = cylinder
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius
-	disc.bottom_radius = radius
-	disc.height = thickness
-	disc.radial_segments = 6
-	mesh.mesh = disc
+	mesh.name = "RimeSlabMesh"
+	mesh.mesh = build_rime_slab_mesh(radius, thickness)
 	var mat := Palette.solid(ICE, 0.6)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
 	mat.roughness = 0.15
 	mesh.material_override = mat
@@ -292,13 +427,11 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 		if is_instance_valid(old["node"]):
 			old["node"].queue_free()
 	var node := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = row["radius"]
-	disc.bottom_radius = row["radius"]
-	disc.height = 0.1
-	disc.radial_segments = 12
-	node.mesh = disc
-	node.material_override = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.45))
+	node.name = "ArcZoneMesh"
+	node.mesh = build_arc_zone_mesh(float(row["radius"]))
+	var arc_mat := Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+	arc_mat.vertex_color_use_as_albedo = true
+	node.material_override = arc_mat
 	add_child(node)
 	node.global_position = at + Vector3.UP * 0.08
 	var zone := {
@@ -341,15 +474,11 @@ func _steam_cloud(row: Dictionary, result: Dictionary) -> void:
 		_remove_steam_cloud(0)
 	var node := MeshInstance3D.new()
 	node.name = "SteamCloud"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
-	cyl.height = 0.25
-	cyl.radial_segments = 16
-	node.mesh = cyl
-	node.material_override = _unshaded_material(Color(STEAM.r, STEAM.g, STEAM.b, 0.45))
+	node.mesh = build_steam_vent_mesh(radius)
+	var steam_mat := _unshaded_material(Color(STEAM.r, STEAM.g, STEAM.b, 0.55), true)
+	node.material_override = steam_mat
 	add_child(node)
-	node.global_position = at + Vector3.UP * 0.2
+	node.global_position = at + Vector3.UP * 0.08
 	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5))
 	var struck := 0
 	if is_inside_tree():

@@ -357,10 +357,19 @@ static func strips(from: Vector3, to: Vector3, width: float) -> Array:
 	return shapes
 
 
+func _hero_fx():
+	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
+	var vfx_node = pres.get("vfx") if pres != null else null
+	return vfx_node.get("hero_fx") if vfx_node != null else null
+
+
 func _draw_rake(shape: Dictionary) -> void:
 	var layer := "tarn_rake_%d" % _rakes.size()
 	_rakes.append({"shape": shape, "layer": layer, "left": 2.0})
 	ctx.player.indicator.set_shape(layer, ctx.player.yours(shape))
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tarn_claw_slash"):
+		hfx.add_tarn_claw_slash(shape["from"], shape["to"], float(shape.get("width", 1.8)), true)
 
 
 func peak(id: String, at: Vector3) -> void:
@@ -664,6 +673,10 @@ func trigger_beat3_lunge(aim_dir: Vector3) -> Dictionary:
 		"claw_material": "worn_steel",
 	}
 	combat.effects.ring(ctx.player.ball_position(), 2.4, ClassDef.TARN_COLOR)
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tarn_claw_slash"):
+		var start_p: Vector3 = ctx.player.ball_position()
+		hfx.add_tarn_claw_slash(start_p, start_p + dir * Weapons.TARN_BEAT3_LUNGE_M, 2.2, true)
 	return last_beat3_lunge
 
 
@@ -761,4 +774,7 @@ func frontal_armor_scale(shove: Vector3) -> float:
 		"claw_material": "worn_steel",
 	}
 	combat.effects.spark(ctx.player.ball_position() + guard_dir * 1.1, ClassDef.TARN_COLOR)
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tarn_guard_arc"):
+		hfx.add_tarn_guard_arc(ctx.player.ball_position(), guard_dir, 1.9)
 	return Weapons.TARN_FRONTAL_ARMOR_MULT

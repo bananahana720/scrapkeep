@@ -12,17 +12,30 @@ const BREAKS := ["break", "break_split", "break_clean"]
 const BLEND_TELL := 0.1
 const BLEND_LOOP := 0.15
 const EASE_REST := 0.15
+const IMPULSE_TELL := 0.18
+const IMPULSE_PAYOFF := 0.14
 const CHANNELS := [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]
 const FILLED := "rest_filled"
+
+var reduced_motion := false
 
 var kind := ""
 var player: AnimationPlayer
 var skeleton: Skeleton3D
+var model_root: Node3D
 var _loop := ""
 var _held := false
 var _started := false
 var _ease_left := 0.0
 var _ease_from: Array = []
+var _model_rest_scale := Vector3.ONE
+var _impulse_left := 0.0
+var _impulse_span := 0.0
+var _impulse_mode := ""
+
+
+static func reset_for_tests() -> void:
+	pass
 
 
 static func attach(enemy: Node, model: Node, special: String) -> Node:
@@ -35,6 +48,9 @@ static func attach(enemy: Node, model: Node, special: String) -> Node:
 	node.kind = special
 	node.player = anim
 	node.skeleton = rig
+	if model is Node3D:
+		node.model_root = model as Node3D
+		node._model_rest_scale = node.model_root.scale
 	enemy.add_child(node)
 	if enemy.has_signal("special_tell"):
 		enemy.connect("special_tell", node.moment)
@@ -56,7 +72,7 @@ static func seat(enemy: Node, pivot: Node3D, path: String, special: String) -> N
 
 
 func _ready() -> void:
-	set_process(_ease_left > 0.0)
+	set_process(_ease_left > 0.0 or _impulse_left > 0.0)
 
 
 func moment(name: String) -> void:
@@ -65,7 +81,28 @@ func moment(name: String) -> void:
 		return
 	if name in BREAKS:
 		_held = true
+	_trigger_impulse(name)
 	_play(String(row[name]), false)
+
+
+func _trigger_impulse(name: String) -> void:
+	if model_root == null or not is_instance_valid(model_root) or reduced_motion or EnemyMotion.motion_scale <= 0.0:
+		return
+	if name == "tell":
+		_impulse_mode = "tell"
+		_impulse_span = IMPULSE_TELL
+		_impulse_left = IMPULSE_TELL
+	elif name in BREAKS:
+		_impulse_mode = "break"
+		_impulse_span = IMPULSE_PAYOFF
+		_impulse_left = IMPULSE_PAYOFF
+	elif name == "spawn":
+		_impulse_mode = "spawn"
+		_impulse_span = IMPULSE_PAYOFF
+		_impulse_left = IMPULSE_PAYOFF
+	else:
+		return
+	set_process(true)
 
 
 func _play(clip: String, loop: bool) -> void:
@@ -138,8 +175,31 @@ func _ease_to_rest() -> void:
 
 
 func _process(delta: float) -> void:
+	if _impulse_left > 0.0:
+		_impulse_left = maxf(0.0, _impulse_left - delta)
+		if model_root != null and is_instance_valid(model_root):
+			if _impulse_left <= 0.0 or reduced_motion or EnemyMotion.motion_scale <= 0.0:
+				model_root.scale = _model_rest_scale
+				_impulse_left = 0.0
+			else:
+				var f := 1.0 - _impulse_left / maxf(0.001, _impulse_span)
+				var pulse := sin(f * PI)
+				var sx := 1.0
+				var sy := 1.0
+				if _impulse_mode == "tell":
+					sy = 1.0 - 0.08 * pulse
+					sx = 1.0 + 0.05 * pulse
+				elif _impulse_mode == "break":
+					sy = 1.0 - 0.10 * pulse
+					sx = 1.0 + 0.08 * pulse
+				elif _impulse_mode == "spawn":
+					var pop := lerpf(0.84, 1.0, smoothstep(0.0, 1.0, f)) + 0.06 * pulse
+					sx = pop
+					sy = pop
+				model_root.scale = Vector3(_model_rest_scale.x * sx, _model_rest_scale.y * sy, _model_rest_scale.z * sx)
 	if _ease_left <= 0.0:
-		set_process(false)
+		if _impulse_left <= 0.0:
+			set_process(false)
 		return
 	_ease_left = maxf(0.0, _ease_left - delta)
 	var k := smoothstep(0.0, 1.0, 1.0 - _ease_left / EASE_REST)
@@ -151,7 +211,8 @@ func _process(delta: float) -> void:
 		skeleton.set_bone_pose_scale(i, (from[2] as Vector3).lerp(rest.basis.get_scale(), k))
 	if _ease_left <= 0.0:
 		skeleton.reset_bone_poses()
-		set_process(false)
+		if _impulse_left <= 0.0:
+			set_process(false)
 
 
 func _finished(clip: StringName) -> void:
