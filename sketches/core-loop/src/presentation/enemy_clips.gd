@@ -5,6 +5,10 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 
 
 const DIR := "res://assets/models/world_one/clips/"
+const DIR_W2 := "res://assets/models/world_two/clips/"
+const DIR_W3 := "res://assets/models/world_three/clips/"
+const W2_CLIP_KINDS := ["burrower", "drill_crew", "lamp_swarm", "pit_jaw", "prop_crew"]
+const W3_CLIP_KINDS := ["line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
 const CLIPS := ["idle", "move", "windup", "attack", "hit", "death"]
 const HARD := ["windup", "attack", "hit", "death"]
 const BLEND := 0.15
@@ -36,6 +40,51 @@ const ROWS := {
 	"catch_trap": {"stride": 1.6, "parts": {"body": ["CatchBody"], "cup": ["CatchCup"]}},
 	"deflector": {"stride": 1.8, "parts": {"body": ["DeflectorBody/Body"], "dish": ["DeflectorBody/DishWall"]}},
 	"gyro_jammer": {"stride": 1.8, "parts": {"body": ["GyroBody"], "aerial": ["GyroAerial"]}},
+	# World 1 Special / Structure enemies (forged Blender skeletal clip libraries)
+	"dispatcher": {"stride": 1.6, "parts": {
+		"body": [
+			["enemy_dispatcher/Dispatcher/DispatcherRig/Skeleton3D/DispatcherBody", "DispatcherBody"],
+			["enemy_dispatcher/Dispatcher/DispatcherRig/Skeleton3D/DispatcherSignal", "DispatcherSignal"],
+		],
+		"radar": [["enemy_dispatcher/Dispatcher/DispatcherRig/Skeleton3D/DispatcherRadar", "DispatcherRadar"]],
+	}},
+	"foreman": {"stride": 1.8, "parts": {
+		"body": [
+			["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanBody", "ForemanBody"],
+			["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanSignal", "ForemanSignal"],
+		],
+		"hand": [["enemy_foreman/Foreman/ForemanRig/Skeleton3D/ForemanHand", "ForemanHand"]],
+	}},
+	"linker": {"stride": 1.8, "parts": {
+		"body": [["LinkerModel/Linker/LinkerRig/Skeleton3D/LinkerBody", "LinkerModel/LinkerRig/Skeleton3D/LinkerBody"]],
+		"cable": [["LinkerModel/Linker/LinkerRig/Skeleton3D/LinkerCable", "LinkerModel/LinkerRig/Skeleton3D/LinkerCable"]],
+		"dish": [["LinkerModel/Linker/LinkerRig/Skeleton3D/LinkerDish", "LinkerModel/LinkerRig/Skeleton3D/LinkerDish"]],
+	}},
+	"miniboss": {"stride": 2.4, "parts": {"hull": ["MinibossHull"], "armour": ["MinibossArmour"], "core": ["MinibossCore"]},
+		"bones": {"fist_l": ["Skeleton3D", "MinibossFistLeft", "prs"], "fist_r": ["Skeleton3D", "MinibossFistRight", "prs"],
+			"halo": ["Skeleton3D", "MinibossHalo", "prs"]}},
+	"reactor_relic": {"stride": 1.6, "clips_id": "reactor", "parts": {"body": ["ReactorAssembly/ReactorBody"],
+		"stack": ["ReactorAssembly/ReactorStacks"]}},
+	"splitter": {"stride": 1.8, "parts": {
+		"body": [["enemy_splitter/Splitter/SplitterRig/Skeleton3D/SplitterBody", "SplitterBody"]],
+		"seams": [["enemy_splitter/Splitter/SplitterRig/Skeleton3D/SplitterSeams", "SplitterSeams"]],
+	}},
+	"swarm_remnant": {"stride": 2.2, "parts": {"body": ["Slab/RemnantBody"], "seam": ["Slab/RemnantSeam"]}},
+	"vault": {"stride": 1.6, "parts": {"body": ["VaultBody"], "plating": ["VaultPlating"], "lamp": ["VaultLamp"]}},
+	# World 2 Dig enemies (forged Blender skeletal clip libraries)
+	"burrower": {"stride": 1.8, "parts": {"body": ["BurrowBody"]}},
+	"drill_crew": {"stride": 1.6, "parts": {"body": ["DrillCrewBody"], "bit": ["DrillBit"], "plate": ["DrillPlate"]}},
+	"lamp_swarm": {"stride": 1.8, "parts": {"body": ["enemy_lamp_swarm/LampSwarm/LampCrewBody"], "rig": ["enemy_lamp_swarm/LampSwarm/LampRig"]}},
+	"pit_jaw": {"stride": 1.6, "parts": {"frame": ["PitJawFrame"], "jaw_a": ["PitJawA"], "jaw_b": ["PitJawB"]}},
+	"prop_crew": {"stride": 1.6, "parts": {"body": ["PropCrewBody"], "shore": ["PropShore"]}},
+	# World 3 Highdraft enemies (forged Blender skeletal clip libraries)
+	"line_cutter": {"stride": 2.0, "parts": {"body": ["CutterCrewBody"], "arm": ["ThrowArm"], "disc": ["CutterDisc"]}},
+	"anchor_crew": {"stride": 1.6, "parts": {"body": ["AnchorCrewBody", "AnchorWorkingTools"], "reel": ["DeckReel"]},
+		"bones": {"head": ["Skeleton3D", "AnchorHead", "rs"], "clutch": ["Skeleton3D", "WinchClutch", "rs"]}},
+	"kite_drone": {"stride": 2.4, "parts": {"pod": ["KiteCrewPod", "KiteSail"], "chin": ["DiveChin"]},
+		"bones": {"wing_l": ["Skeleton3D", "KiteWingLeft", "rs"], "wing_r": ["Skeleton3D", "KiteWingRight", "rs"]}},
+	"ballast_heavy": {"stride": 1.5, "parts": {"body": ["BallastBody"], "brakes": ["BallastBrakes"]}},
+	"gap_net": {"stride": 1.8, "parts": {"post": ["GapNetPost"], "batten": ["GapNetBatten"]}},
 }
 
 const PROCEDURAL_ROWS := {
@@ -124,10 +173,27 @@ static func active() -> bool:
 
 static func reset_for_tests() -> void:
 	headless = false
+	_libraries.clear()
 
 
 static func path_for(kind_name: String) -> String:
-	return DIR + kind_name + "_clips.glb"
+	var row: Dictionary = ROWS.get(kind_name, {})
+	var clips_id := String(row.get("clips_id", kind_name))
+	if kind_name in W2_CLIP_KINDS:
+		return DIR_W2 + clips_id + "_clips.glb"
+	if kind_name in W3_CLIP_KINDS:
+		return DIR_W3 + clips_id + "_clips.glb"
+	return DIR + clips_id + "_clips.glb"
+
+
+static func _resolve_part(pivot: Node3D, spec: Variant) -> Node3D:
+	if spec is Array:
+		for candidate in spec:
+			var found := pivot.get_node_or_null(NodePath(String(candidate))) as Node3D
+			if found != null:
+				return found
+		return null
+	return pivot.get_node_or_null(NodePath(String(spec))) as Node3D
 
 
 static func has_clips(kind_name: String) -> bool:
@@ -188,8 +254,8 @@ static func seat(body: Node3D) -> Node:
 			return null
 		var row: Dictionary = ROWS[kind_name]
 		for bone_name in row.parts:
-			for part_path in row.parts[bone_name]:
-				if pivot.get_node_or_null(NodePath(part_path)) == null or not found.index.has(bone_name):
+			for part_spec in row.parts[bone_name]:
+				if _resolve_part(pivot, part_spec) == null or not found.index.has(bone_name):
 					return null
 		var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
 		driver.name = "EnemyClips"
@@ -243,8 +309,10 @@ func _build_procedural(pivot: Node3D) -> void:
 func _build(pivot: Node3D, row: Dictionary) -> void:
 	var targets := {}
 	for bone_name in row.parts:
-		for part_path in row.parts[bone_name]:
-			targets[pivot.get_node(NodePath(part_path))] = int(lib.index[bone_name])
+		for part_spec in row.parts[bone_name]:
+			var resolved := _resolve_part(pivot, part_spec)
+			if resolved != null:
+				targets[resolved] = int(lib.index[bone_name])
 	for part in targets:
 		var node := part as Node3D
 		var ancestor := -1

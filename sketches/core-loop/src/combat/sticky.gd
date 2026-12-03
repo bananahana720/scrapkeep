@@ -13,6 +13,9 @@ const FLIGHT_MIN := 0.35
 const FLIGHT_MAX := 1.1
 const RING_SEGMENTS := 32
 const RING_MIN_RADIUS := 0.45
+const SATCHEL_MODEL_PATH := "res://assets/models/vfx/ordnance_sticky_satchel.glb"
+
+static var _satchel_glb_mesh: ArrayMesh
 
 var charges: Array = []
 var ledger = null
@@ -24,7 +27,25 @@ signal stuck(at: Vector3)
 
 
 static func reset_for_tests() -> void:
-	pass
+	_satchel_glb_mesh = null
+
+
+static func load_satchel_glb_mesh() -> ArrayMesh:
+	if _satchel_glb_mesh != null:
+		return _satchel_glb_mesh
+	if not ResourceLoader.exists(SATCHEL_MODEL_PATH):
+		return null
+	var packed := ResourceLoader.load(SATCHEL_MODEL_PATH) as PackedScene
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh is ArrayMesh:
+			_satchel_glb_mesh = mi.mesh as ArrayMesh
+			break
+	inst.free()
+	return _satchel_glb_mesh
 
 
 static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
@@ -334,16 +355,27 @@ func _add(charge: Dictionary) -> Dictionary:
 		charge["device_id"] = int(placed["id"])
 	var node := MeshInstance3D.new()
 	node.name = "SatchelMini" if charge["mini"] else "SatchelPuck"
-	node.mesh = build_satchel_puck_mesh(bool(charge["mini"]))
-	var body_mat := StandardMaterial3D.new()
-	body_mat.vertex_color_use_as_albedo = true
-	body_mat.vertex_color_is_srgb = true
-	body_mat.metallic = 0.45
-	body_mat.roughness = 0.42
-	node.material_override = body_mat
+	var glb_mesh := load_satchel_glb_mesh()
+	if glb_mesh != null:
+		node.mesh = glb_mesh
+		var glb_mat := StandardMaterial3D.new()
+		glb_mat.vertex_color_use_as_albedo = true
+		glb_mat.metallic = 0.45
+		glb_mat.roughness = 0.40
+		node.set_surface_override_material(0, glb_mat)
+		if charge["mini"]:
+			node.scale = Vector3.ONE * 0.68
+	else:
+		node.mesh = build_satchel_puck_mesh(bool(charge["mini"]))
+		var body_mat := StandardMaterial3D.new()
+		body_mat.vertex_color_use_as_albedo = true
+		body_mat.vertex_color_is_srgb = true
+		body_mat.metallic = 0.45
+		body_mat.roughness = 0.42
+		node.material_override = body_mat
 	var collar := MeshInstance3D.new()
 	collar.name = "LedCollar"
-	collar.mesh = build_led_collar_mesh(bool(charge["mini"]))
+	collar.mesh = build_led_collar_mesh(false if glb_mesh != null else bool(charge["mini"]))
 	var led_mat := Palette.solid(ClassDef.KEST_COLOR, 2.2, false)
 	collar.material_override = led_mat
 	node.add_child(collar)

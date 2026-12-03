@@ -23,6 +23,9 @@ const COLOR := Color(0.78, 1.0, 0.62)
 const SHARD_COLOR := Color(0.94, 1.0, 0.9)
 const KIND := "lance"
 const SOURCE := "special"
+const MODEL_PATH := "res://assets/models/actives/act_glass_lance_spear.glb"
+
+static var _model_scene: PackedScene
 
 var ctx
 var combat
@@ -32,7 +35,24 @@ var _generation := 0
 
 
 static func reset_for_tests() -> void:
-	pass
+	_model_scene = null
+
+
+static func instantiate_model() -> Node3D:
+	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
+		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
+	if _model_scene != null:
+		var inst := _model_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.45
+				sm.roughness = 0.32
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+		return inst
+	return null
 
 
 static func build_lance_mesh() -> ArrayMesh:
@@ -97,18 +117,26 @@ func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	return count
 
 
-func _spawn_lance_view(lance: Dictionary) -> MeshInstance3D:
+func _spawn_lance_view(lance: Dictionary) -> Node3D:
 	if combat == null or not combat.is_inside_tree():
 		return null
-	var view := MeshInstance3D.new()
-	view.name = "GlassLanceSpear"
-	view.mesh = build_lance_mesh()
-	var mat := Palette.solid(ActiveFx.peak(COLOR), 1.8, false)
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.14
-	view.material_override = mat
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var view: Node3D
+	var model := instantiate_model()
+	if model != null:
+		view = Node3D.new()
+		view.name = "GlassLanceSpear"
+		view.add_child(model)
+	else:
+		var mi := MeshInstance3D.new()
+		mi.name = "GlassLanceSpear"
+		mi.mesh = build_lance_mesh()
+		var mat := Palette.solid(ActiveFx.peak(COLOR), 1.8, false)
+		mat.vertex_color_use_as_albedo = true
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.14
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view = mi
 	combat.add_child(view)
 	var pos := _point(lance, 0.0)
 	view.global_position = pos

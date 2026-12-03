@@ -96,6 +96,16 @@ const CraftShowcaseAssembly := preload("res://src/presentation/craft/craft_showc
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const WeakPart := preload("res://src/boss/weak_part.gd")
+const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
+const GlassLance := preload("res://src/combat/actives/glass_lance.gd")
+const LiftPulse := preload("res://src/combat/actives/lift_pulse.gd")
+const QuakeKnock := preload("res://src/combat/actives/quake_knock.gd")
+const ScrapRockets := preload("res://src/combat/actives/scrap_rockets.gd")
+const SiloBattery := preload("res://src/combat/actives/silo_battery.gd")
+const Sticky := preload("res://src/combat/sticky.gd")
+const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -282,7 +292,17 @@ func _reset() -> void:
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
-	EnemyClips.headless = false
+	EnemyClips.reset_for_tests()
+	WeakPart.reset_for_tests()
+	CuttingTorch.reset_for_tests()
+	GlassLance.reset_for_tests()
+	LiftPulse.reset_for_tests()
+	QuakeKnock.reset_for_tests()
+	ScrapRockets.reset_for_tests()
+	SiloBattery.reset_for_tests()
+	Sticky.reset_for_tests()
+	AllyHuskLook.reset_for_tests()
+	Contraptions.reset_for_tests()
 	Enemy.rim_color = Palette.ARC
 	WorldFx.current = null
 	WorldFxWord.quiet(false)

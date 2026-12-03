@@ -23,6 +23,9 @@ const IMPACT := "runner"
 const SOURCE := "special"
 const LAYER := "active_cutting_torch_%d"
 const ID := "cutting_torch"
+const MODEL_PATH := "res://assets/models/actives/act_cutting_torch_nozzle.glb"
+
+static var _model_scene: PackedScene
 
 var ctx
 var combat
@@ -37,6 +40,32 @@ var _heat := {}
 var _glow := {}
 var _beam_mesh: ImmediateMesh
 var _beam_view: MeshInstance3D
+var _nozzle_view: Node3D
+
+
+static func reset_for_tests() -> void:
+	_model_scene = null
+
+
+static func instantiate_model() -> Node3D:
+	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
+		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
+	if _model_scene != null:
+		var inst := _model_scene.instantiate() as Node3D
+		_apply_vc(inst)
+		return inst
+	return null
+
+
+static func _apply_vc(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).mesh
+		if m != null and m.get_surface_count() > 0:
+			var sm := StandardMaterial3D.new()
+			sm.vertex_color_use_as_albedo = true
+			sm.metallic = 0.45
+			sm.roughness = 0.38
+			(mi as MeshInstance3D).set_surface_override_material(0, sm)
 
 
 func setup(context, owner_combat) -> void:
@@ -52,6 +81,9 @@ func clear() -> void:
 		_beam_view.queue_free()
 	_beam_view = null
 	_beam_mesh = null
+	if is_instance_valid(_nozzle_view):
+		_nozzle_view.queue_free()
+	_nozzle_view = null
 
 
 func cancel() -> void:
@@ -64,6 +96,8 @@ func _end() -> void:
 	_erase()
 	if _beam_mesh != null:
 		_beam_mesh.clear_surfaces()
+	if is_instance_valid(_nozzle_view):
+		_nozzle_view.visible = false
 
 
 func beams_for() -> int:
@@ -124,6 +158,26 @@ func _commit() -> void:
 		if not guiding:
 			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
 	_draw_beams_3d()
+	_update_nozzle_view(from)
+
+
+func _update_nozzle_view(from: Vector3) -> void:
+	if combat == null or not combat.is_inside_tree():
+		return
+	if not is_instance_valid(_nozzle_view):
+		var inst := instantiate_model()
+		if inst == null:
+			return
+		_nozzle_view = Node3D.new()
+		_nozzle_view.name = "CuttingTorchNozzle"
+		_nozzle_view.add_child(inst)
+		combat.add_child(_nozzle_view)
+	_nozzle_view.visible = guiding or beam_left > 0.0
+	if _nozzle_view.visible:
+		var pos := from + Vector3.UP * LIFT
+		_nozzle_view.global_position = pos
+		if heading.length_squared() > 0.0001:
+			_nozzle_view.look_at(pos + heading, Vector3.UP)
 
 
 func _ensure_beam_view() -> void:

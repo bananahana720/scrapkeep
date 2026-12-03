@@ -23,6 +23,7 @@ const COVER_SEAT_BAND := 0.25
 const RIM_SIZE := 3.6
 const RIM_PING := "vault_rise"
 const RIM_PING_DB := -2.0
+const MORTAR_MODEL_PATH := "res://assets/models/vfx/ordnance_lobber_mortar.glb"
 
 signal hit_player(amount: float, shove: Vector3)
 signal exploded(at: Vector3, radius: float, hit: bool)
@@ -273,9 +274,28 @@ func _exit_tree() -> void:
 		ring.queue_free()
 
 
+static func _load_mortar_glb_mesh() -> ArrayMesh:
+	if not ResourceLoader.exists(MORTAR_MODEL_PATH):
+		return null
+	var packed := ResourceLoader.load(MORTAR_MODEL_PATH) as PackedScene
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	var found: ArrayMesh = null
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh is ArrayMesh and mi.mesh.get_surface_count() >= 2:
+			found = mi.mesh as ArrayMesh
+			break
+	inst.free()
+	return found
+
+
 static func _ensure_visual_assets() -> void:
 	if _shell_mesh == null:
-		_shell_mesh = _build_mortar_mesh()
+		_shell_mesh = _load_mortar_glb_mesh()
+		if _shell_mesh == null:
+			_shell_mesh = _build_mortar_mesh()
 	if _shell_body_mat == null:
 		var body_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
 		body_mat.roughness = 0.56

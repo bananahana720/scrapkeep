@@ -76,6 +76,38 @@ const DOOR_SINK := 6.5
 const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
+const LANDMARK_MODELS := {
+	"sluice_gauge_tower": "res://assets/models/world_props/w1_sluice_gauge_tower.glb",
+	"dig_bore_thumper": "res://assets/models/world_props/w2_dig_bore_thumper.glb",
+	"highdraft_wind_pylon": "res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
+}
+
+static var _landmark_scenes := {}
+
+
+static func reset_for_tests() -> void:
+	_landmark_scenes.clear()
+
+
+static func instantiate_landmark(landmark_id: String) -> Node3D:
+	var path := String(LANDMARK_MODELS.get(landmark_id, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	if not _landmark_scenes.has(landmark_id):
+		_landmark_scenes[landmark_id] = ResourceLoader.load(path) as PackedScene
+	var packed: PackedScene = _landmark_scenes.get(landmark_id)
+	if packed == null:
+		return null
+	var inst := packed.instantiate() as Node3D
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).mesh
+		if m != null and m.get_surface_count() > 0:
+			var sm := StandardMaterial3D.new()
+			sm.vertex_color_use_as_albedo = true
+			sm.metallic = 0.42
+			sm.roughness = 0.44
+			(mi as MeshInstance3D).set_surface_override_material(0, sm)
+	return inst
 const CABLE_REST := 1.0
 const PUFF_SECONDS := 0.7
 const KEEP_STATION := 4.0
@@ -524,6 +556,18 @@ func _build_cinder(spec: Dictionary) -> Dictionary:
 		band.transform = Transform3D(Basis(up.cross(fwd).normalized(), up, fwd), mid)
 		add_child(band)
 		strips.append({"centre": Vector2(float(s[0]), float(s[1])), "along": Vector2(along.x, along.z), "half": half, "side": float(s[4])})
+	if not strips.is_empty():
+		var thumper := instantiate_landmark("dig_bore_thumper")
+		if thumper != null:
+			thumper.name = "DigBoreThumper"
+			var s0: Dictionary = strips[0]
+			var c0: Vector2 = s0["centre"]
+			var a0: Vector2 = s0["along"]
+			var side0 := Vector2(a0.y, -a0.x)
+			var anchor_2d := c0 + side0 * (float(s0["side"]) + 1.8)
+			thumper.position = ground.call(anchor_2d.x, anchor_2d.y, 0.0)
+			_range_tree(thumper)
+			add_child(thumper)
 	return {"spec": spec, "strips": strips}
 
 
@@ -1218,6 +1262,11 @@ func _build_sluice_valve(spec: Dictionary) -> Dictionary:
 	var price := maxi(0, int(spec.get("price", 0)))
 	var side := Vector3.UP.cross(dir).normalized()
 	var needle := _dial(foot + side * 2.2, spec)
+	var gauge_tower := instantiate_landmark("sluice_gauge_tower")
+	if gauge_tower != null:
+		gauge_tower.name = "SluiceGaugeTower"
+		gauge_tower.position = foot - side * 2.4
+		holder.add_child(gauge_tower)
 	var pay_ring: MeshInstance3D = null
 	var pay_device: SluicePayDevice = null
 	if price > 0:
@@ -1684,6 +1733,12 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
+	var pylon := instantiate_landmark("highdraft_wind_pylon")
+	if pylon != null:
+		pylon.name = "HighdraftWindPylon"
+		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)
+		_range_tree(pylon)
+		add_child(pylon)
 	return {"spec": spec, "base": base}
 
 
