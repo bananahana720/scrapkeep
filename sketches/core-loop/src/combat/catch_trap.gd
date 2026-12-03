@@ -10,6 +10,22 @@ const HP := 35.0
 var cupped := 0
 var _cup: MeshInstance3D
 
+
+static func reset_for_tests() -> void:
+	pass
+
+
+static func _build_cup_mesh() -> ArrayMesh:
+	return CraftGeo.lathe_mesh([
+		[-0.40, 0.0],
+		[-0.40, 0.62],
+		[-0.34, 0.72],
+		[0.24, 1.12],
+		[0.38, 1.24],
+		[0.40, 1.16],
+		[0.28, 0.96],
+	], 14)
+
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4
@@ -24,11 +40,7 @@ func _build_tool() -> void:
 	var parts := _parts()
 	if parts.is_empty():
 		_cup = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 1.2
-		mesh.bottom_radius = 0.7
-		mesh.height = 0.8
-		_cup.mesh = mesh
+		_cup.mesh = _build_cup_mesh()
 		_cup.material_override = Palette.solid(Palette.CHARCOAL.lightened(0.1), 0.0)
 		_visual_parent().add_child(_cup)
 		_cylinder(1.25, 0.1, Palette.HAZARD, Vector3(0.0, 0.42, 0.0), 0.7, _cup)

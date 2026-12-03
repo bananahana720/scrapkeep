@@ -4,6 +4,7 @@ const Habits := preload("res://src/combat/habits.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const LANE_LENGTH := 18.0
 const LANE_WIDTH := 2.6
@@ -30,6 +31,19 @@ static var _rim_masks := {}
 
 static func reset_for_tests() -> void:
 	model_path = MODEL
+	_warned_models.clear()
+	_rim_masks.clear()
+
+
+static func _build_lens_mesh(r: float) -> ArrayMesh:
+	return _build_lathe_mesh([
+		[-r, 0.0], [-r * 0.72, r * 0.78], [0.0, r * 1.04],
+		[r * 0.72, r * 0.78], [r, 0.0],
+	], 12)
+
+
+static func _build_finger_mesh() -> ArrayMesh:
+	return CraftGeo.bevel_box(Vector3(0.18, 0.92, 0.14), 0.025)
 
 var habit := ""
 var braced_kinds: Array = []
@@ -46,6 +60,9 @@ var _lens: Node3D
 var _lens_glass: MeshInstance3D
 var _icon: Sprite3D
 var _joints: Array = []
+var _fingers: Array[Node3D] = []
+var _finger_tension := 0.0
+var _palm_clock := 0.0
 var _model: Node3D
 var _anim: AnimationPlayer
 var _seen_phase := -1
@@ -229,12 +246,8 @@ func _build_crew() -> void:
 	radius = 0.7
 	half_height = 1.8
 	_crew = _add_capsule(0.7, 3.6, Roster.ANCIENT_ENAMEL)
-	var foot := CylinderMesh.new()
-	foot.top_radius = 0.5
-	foot.bottom_radius = 1.1
-	foot.height = 0.5
 	var base := MeshInstance3D.new()
-	base.mesh = foot
+	base.mesh = CraftGeo.bevel_cyl(1.1, 0.55, 0.5, 12)
 	base.material_override = _enamel()
 	base.position = Vector3(0.0, -1.55, 0.0)
 	_visual_parent().add_child(base)
@@ -245,11 +258,7 @@ func _build_crew() -> void:
 		_visual_parent().add_child(joint)
 		_joints.append(joint)
 		var bone := MeshInstance3D.new()
-		var rod := CylinderMesh.new()
-		rod.top_radius = 0.14
-		rod.bottom_radius = 0.18
-		rod.height = 1.6
-		bone.mesh = rod
+		bone.mesh = CraftGeo.bevel_cyl(0.18, 0.14, 1.6, 10)
 		bone.material_override = _plate_material() if i == 1 else _enamel()
 		bone.position = Vector3(0.0, 0.8, 0.0)
 		joint.add_child(bone)
@@ -260,22 +269,18 @@ func _build_crew() -> void:
 	_lens = Node3D.new()
 	_lens.position = Vector3(0.0, ARM_HEIGHT - 0.8, 0.0)
 	add_child(_lens)
-	var glass := SphereMesh.new()
-	glass.radius = LENS_RADIUS
-	glass.height = LENS_RADIUS * 2.0
 	_lens_glass = MeshInstance3D.new()
-	_lens_glass.mesh = glass
+	_lens_glass.mesh = _build_lens_mesh(LENS_RADIUS)
 	_lens_glass.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 1.2)
 	_lens.add_child(_lens_glass)
+	var side_eye_mesh := _build_lens_mesh(0.25)
 	for side in [-1.0, 1.0]:
-		var small := SphereMesh.new()
-		small.radius = 0.25
-		small.height = 0.5
 		var eye := MeshInstance3D.new()
-		eye.mesh = small
+		eye.mesh = side_eye_mesh
 		eye.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 0.8)
 		eye.position = Vector3(side * 0.75, -0.2, 0.2)
 		_lens.add_child(eye)
+	_build_palm_fingers()
 	_icon = Sprite3D.new()
 	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_icon.no_depth_test = true
@@ -284,6 +289,29 @@ func _build_crew() -> void:
 	_icon.visible = false
 	_lens.add_child(_icon)
 	_dress_model()
+
+
+func _build_palm_fingers() -> void:
+	_fingers.clear()
+	var finger_mat := _enamel()
+	var count := 5
+	for i in count:
+		var angle := lerpf(-1.05, 1.05, float(i) / float(count - 1))
+		var pivot := Node3D.new()
+		pivot.name = "PalmFinger%d" % i
+		pivot.position = Vector3(sin(angle) * (LENS_RADIUS + 0.12), cos(angle) * (LENS_RADIUS + 0.10) * 0.65, 0.12)
+		pivot.rotation.z = -angle * 0.85
+		var blade := MeshInstance3D.new()
+		blade.mesh = _build_finger_mesh()
+		blade.material_override = finger_mat
+		blade.position = Vector3(0.0, 0.44, 0.0)
+		pivot.add_child(blade)
+		_lens.add_child(pivot)
+		_fingers.append(pivot)
+
+
+func finger_tension() -> float:
+	return _finger_tension
 
 
 func _dress_model() -> void:
@@ -400,8 +428,25 @@ func _pose() -> void:
 		_lens.global_basis = Basis.looking_at(to.normalized(), Vector3.UP if absf(to.normalized().y) < 0.95 else Vector3.FORWARD)
 	var open := 1.5 if braced() else (1.0 + 0.3 * clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 1.0)
 	_lens_glass.scale = Vector3.ONE * open
-	(_lens_glass.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0 if braced() else 1.2
+	(_lens_glass.material_override as StandardMaterial3D).emission_energy_multiplier = FlashGuard.spike(1.2, 3.0) if braced() else 1.2
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	_palm_clock += get_physics_process_delta_time()
+	var warn_u := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
+	_finger_tension = warn_u if phase == Phase.WARN else (-0.45 if braced() else 0.0)
+	for i in _fingers.size():
+		var finger := _fingers[i]
+		if not is_instance_valid(finger):
+			continue
+		var curl := 0.0
+		if phase == Phase.WARN:
+			var tremor := 0.0 if calm else sin(_palm_clock * 24.0 + float(i) * 1.3) * 0.07 * warn_u
+			curl = lerpf(0.12, 0.82, warn_u) + tremor
+		elif braced():
+			curl = -0.58
+		elif not calm:
+			curl = 0.06 * sin(_palm_clock * 2.2 + float(i) * 0.9)
+		finger.rotation.x = curl
 	if phase == Phase.WARN and not _joints.is_empty():
-		(_joints[1] as Node3D).rotation.x = -0.5 * clampf(_t / warn_seconds, 0.0, 1.0)
+		(_joints[1] as Node3D).rotation.x = -0.5 * warn_u
 	elif not _joints.is_empty():
 		(_joints[1] as Node3D).rotation.x = 0.0

@@ -4,6 +4,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const BITE_SPARK_TIME := 0.24
 
 
 const MIN_PX := 5.0
@@ -59,8 +61,13 @@ var events
 
 var cable: MeshInstance3D
 var cable_taut := false
+var cable_tension := 0.0
 var cable_radius := SLACK_RADIUS
 var cable_origin := Vector3.ZERO
+var bite_spark: MeshInstance3D
+var _bite_spark_mat: StandardMaterial3D
+var _bite_spark_age := -1.0
+var _bite_spark_at := Vector3.ZERO
 var _fairlead_yaw := 0.0
 var hanger: MeshInstance3D
 var hanger_from := Vector3.ZERO
@@ -131,6 +138,15 @@ func setup(player_ref, camera_ref: Camera3D, events_ref) -> void:
 	flight_head.name = "FlightHarpoonHead"
 	flight_head.visible = false
 	add_child(flight_head)
+	bite_spark = MeshInstance3D.new()
+	bite_spark.name = "LineBiteSpark"
+	bite_spark.mesh = HarpoonPhysicsRig.bite_spark_mesh()
+	_bite_spark_mat = _material(true)
+	_bite_spark_mat.emission_enabled = true
+	bite_spark.material_override = _bite_spark_mat
+	bite_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bite_spark.visible = false
+	add_child(bite_spark)
 	events.line_state_changed.connect(_on_line_state)
 	if events.has_signal("harpoon_bit"):
 		events.harpoon_bit.connect(_on_harpoon_bit)
@@ -209,6 +225,10 @@ func _advance(delta: float) -> void:
 		_pop_age += delta
 		if _pop_age >= POP_TIME:
 			_pop_age = -1.0
+	if _bite_spark_age >= 0.0:
+		_bite_spark_age += delta
+		if _bite_spark_age >= BITE_SPARK_TIME:
+			_bite_spark_age = -1.0
 	if _state == "locked":
 		_lock_age += delta
 
@@ -250,11 +270,21 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, _cause: String) 
 			_pop_at = at
 
 
-func _on_harpoon_bit(_enemy: Node3D, _at: Vector3) -> void:
+func _on_harpoon_bit(_enemy: Node3D, at: Vector3) -> void:
 	if cable_solver != null:
 		cable_solver.trigger_bite(1.0)
 	if barb is HarpoonPhysicsRig.HarpoonHead:
-		(barb as HarpoonPhysicsRig.HarpoonHead).set_mode("bite", true)
+		(barb as HarpoonPhysicsRig.HarpoonHead).set_mode("bite", true, MotionPrefs.reduced_motion)
+	_trigger_bite_spark(at)
+
+
+func _trigger_bite_spark(at: Vector3) -> void:
+	_bite_spark_age = 0.0
+	_bite_spark_at = at
+
+
+func bite_spark_active() -> bool:
+	return bite_spark != null and bite_spark.visible
 
 
 func _set_rings(links: int) -> void:
@@ -315,28 +345,37 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		var gap: float = centre.distance_to(kit.anchor)
 		var taut: bool = smash or kit.on_body or kit.winching or gap >= kit.rope - TAUT_MARGIN
 		cable_taut = taut
+		cable_tension = 1.0 if (smash or kit.winching) else (0.78 if taut else clampf(gap / maxf(1.0, kit.rope), 0.15, 0.45))
 		cable_radius = TAUT_RADIUS if taut else SLACK_RADIUS
 		var color := live.lightened(TAUT_LIGHTEN) if taut else live.darkened(SLACK_DIM)
 		if smash:
 			color = EventKinds.line_color("smash_committed").lightened(FlashGuard.whiten(1.0 - clampf(_smash_age / SMASH_FLASH, 0.0, 1.0)))
 		var sag: float = 0.0 if taut else minf(maxf(kit.rope - gap, 0.0) * SAG_PER_SLACK, MAX_SAG)
-		if fresh and cable_solver != null:
-			cable_solver.trigger_bite(1.0 if kit.on_body else 0.7)
+		if fresh:
+			_trigger_bite_spark(kit.anchor)
+			if cable_solver != null:
+				cable_solver.trigger_bite(1.0 if kit.on_body else 0.7)
 		if cable_solver != null:
 			cable_solver.step(delta, ball, kit.anchor, taut)
-		_cable_material.albedo_color = color
+		var shimmer := 0.0 if MotionPrefs.reduced_motion else (0.14 * sin(_clock * TAU * FlashGuard.rate(6.0)) * cable_tension)
+		_cable_material.albedo_color = color.lightened(clampf(0.18 * cable_tension + shimmer, 0.0, 0.5))
+		_cable_material.emission_enabled = cable_tension > 0.5
+		_cable_material.emission = color
+		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension)
 		var pts := _solve_points(ball, kit.anchor, sag, taut)
 		_ribbon_points(mesh, pts, cable_radius)
 		if ink_mesh != null:
 			_ribbon_points(ink_mesh, pts, cable_radius * 1.48, 0.014)
 		if not kit.on_body and flight_head != null:
 			if fresh or not flight_head.visible:
-				flight_head.set_mode("world", fresh)
+				flight_head.set_mode("world", fresh, MotionPrefs.reduced_motion)
 			show_flight_head = true
 			flight_tip = kit.anchor
 			flight_dir = kit.anchor - ball
 			flight_live = true
 	elif _broke_age >= 0.0:
+		cable_tension = 0.0
+		_cable_material.emission_enabled = false
 		var t := _broke_age / BROKE_TIME
 		cable_radius = TAUT_RADIUS
 		_cable_material.albedo_color = Color(EventKinds.line_color("broke"), 1.0 - t * 0.5)
@@ -392,7 +431,22 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		flight_head.visible = show_flight_head and cable.visible
 		if flight_head.visible:
 			flight_head.aim_along(flight_tip, flight_dir)
-			flight_head.step_head(delta, flight_live, false, live)
+			flight_head.step_head(delta, flight_live, MotionPrefs.reduced_motion, live, cable_tension)
+	if bite_spark != null and _bite_spark_mat != null:
+		if _bite_spark_age >= 0.0 and _bite_spark_age < BITE_SPARK_TIME:
+			var u := clampf(_bite_spark_age / BITE_SPARK_TIME, 0.0, 1.0)
+			var spark_col := live.lightened(0.35)
+			bite_spark.visible = true
+			bite_spark.global_position = _bite_spark_at
+			var s := 1.15 if MotionPrefs.reduced_motion else lerpf(0.65, 2.25, u)
+			bite_spark.scale = Vector3.ONE * s
+			if not MotionPrefs.reduced_motion:
+				bite_spark.rotate_y(delta * 9.0)
+			_bite_spark_mat.albedo_color = Color(spark_col.r, spark_col.g, spark_col.b, FlashGuard.alpha(1.0 - u))
+			_bite_spark_mat.emission = spark_col
+			_bite_spark_mat.emission_energy_multiplier = FlashGuard.spike(1.0, 3.2 * (1.0 - u * 0.6))
+		else:
+			bite_spark.visible = false
 
 
 func _solve_points(from: Vector3, to: Vector3, sag: float, taut: bool) -> Array[Vector3]:
