@@ -2834,13 +2834,15 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	var special = game.player.abilities.gauge(AbilityState.SPECIAL)
 	if special != null and special.charging:
 		swallowed = true
-	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and game.player.state.grounded \
-			and (_off_line > DROP_MEMORY or (_weak_go and is_instance_valid(_weak_warden) and target == _weak_warden)) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
+	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
+	var ready: bool = game.player.verb_ready("harpoon") if game.player.has_method("verb_ready") else (not swallowed and kit.rewind_left <= 0.0)
+	if ready and kit.aim.get("body") == target and (game.player.state.grounded or weak_target) \
+			and (_off_line > DROP_MEMORY or weak_target) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
 		if _bite_passes(target) and not _chain_takeoff(target):
 			if _pass_bite_blocked(target):
 				return
 			_pass_bite_frame = Engine.get_physics_frames()
-		if not bank_shot:
+		if not bank_shot and not weak_target and game.player.abilities.gauge(AbilityState.LINE) == null:
 			_cast(3)
 		source.press["harpoon_pressed"] = true
 		_harpoon_held = true
@@ -3334,10 +3336,13 @@ func _fight_mind_hand(hand: Node3D, delta: float) -> void:
 	_goal = "mind hand"
 	_weak_go = true
 	_weak_warden = hand
+	if not game.player.kit.hooked and _cast_slot == 3:
+		_cast_phase = ""
 	_harpoon_hand(hand, delta)
 	_act(hand.global_position, hand, delta, hand)
 	source.hold.erase("fire_held")
 	source.press.erase("fire_pressed")
+	source.press.erase("ultimate_pressed")
 
 
 func _open_seat(boss) -> int:
@@ -3352,8 +3357,26 @@ func _open_seat(boss) -> int:
 func _fight_mind_seat(boss, target: Node3D, seat_k: int, delta: float) -> void:
 	var seat_at: Vector3 = boss.seat_position(seat_k)
 	_goal = "seat %d" % seat_k
+	var out_dir := Vector3(seat_at.x - target.global_position.x, 0.0, seat_at.z - target.global_position.z)
+	out_dir = out_dir.normalized() if out_dir.length() > 0.05 else Vector3.RIGHT
+	var ball: Vector3 = game.player.ball_position()
+	var rel := Vector3(ball.x - target.global_position.x, 0.0, ball.z - target.global_position.z)
+	var aligned: bool = rel.length() > 0.5 and (rel / rel.length()).dot(out_dir) >= 0.65
+	if not aligned:
+		if game.player.kit.hooked and game.player.kit.anchor_body == target:
+			source.press["harpoon_released"] = true
+		var stage_pt: Vector3 = target.global_position + out_dir * 10.0
+		stage_pt.y = boss.ground_height_at(stage_pt) + 1.0
+		_act(stage_pt, target, delta, target)
+		return
+	_weak_warden = target
+	if not game.player.kit.hooked and _cast_slot == 3:
+		_cast_phase = ""
 	_harpoon_hand(target, delta)
 	_act(seat_at, target, delta, target)
+	if not game.player.kit.hooked and _cast_phase == "":
+		source.hold.erase("fire_held")
+		source.press.erase("fire_pressed")
 
 
 static func weak_point_go(band_name: String, opened_age: float, roll: float) -> bool:
@@ -4073,7 +4096,8 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 	if not threats.is_empty():
 		if boss_weak_active:
 			source.press.erase("harpoon_pressed")
-			if not mind_weak_active or _imminent_boss_threat:
+			var stake_hooked: bool = player.kit.hooked and is_instance_valid(player.kit.anchor_body) and player.kit.anchor_body.is_in_group(Augments.STAKE_GROUP)
+			if _imminent_boss_threat or (not mind_weak_active and not stake_hooked):
 				if player.kit.hooked:
 					source.press["harpoon_released"] = true
 				_harpoon_held = false
@@ -4120,6 +4144,8 @@ func _threats() -> Array:
 	var live := {}
 	_imminent_boss_threat = false
 	var mind_weak := _is_mind_weak_boss()
+	var flow = game.get("flow")
+	var boss_weak: bool = flow != null and flow.state_name() == "boss" and _boss() != null and _boss().get("ship") == null and _boss().get("weak") != null and _boss().weak.active()
 	for h in _hazards():
 		var id: int = h.get_instance_id()
 		live[id] = true
@@ -4142,7 +4168,7 @@ func _threats() -> Array:
 					hit_now = true
 					break
 		if hit_now:
-			if mind_weak:
+			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= (0.65 if mind_weak else 0.45)):
 				_imminent_boss_threat = true
 			out.append(h)
 			continue
