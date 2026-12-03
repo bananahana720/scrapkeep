@@ -267,7 +267,8 @@ func _hand() -> void:
 	plain.set_physics_process(false)
 	await process_frame
 	var plain_meshes := _visible_meshes(plain)
-	_t.check("with the GLB missing the hand keeps its primitives", plain._model == null and _from_glb(plain_meshes).is_empty()
+	_t.check("with the GLB missing the hand keeps its primitives", plain._model == null
+			and plain_meshes.filter(func(m): return m.mesh != null and not m.mesh.resource_path.is_empty()).is_empty()
 			and plain_meshes.size() >= 8, "model %s, %d meshes" % [plain._model, plain_meshes.size()])
 	plain.free()
 	MindHand.model_path = MindHand.MODEL
