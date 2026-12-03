@@ -29,6 +29,7 @@ import {
   lintL14,
   lintL15,
   lintL16,
+  lintL17,
   lintSketch,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -1337,6 +1338,48 @@ test("L16 blocks FileAccess.get_file_as_string/get_sha256 res://src/ SHA-pinning
 
   assert.deepEqual(
     lintSketch("core-loop").filter((item) => item.rule === "L16"),
+    [],
+  );
+});
+
+test("L17 blocks edit-watcher/session-residue comments, allows present-tense invariants and wrapped prose, and passes core-loop", () => {
+  const file = "sketches/core-loop/src/combat/planted_residue.gd";
+  const badSrc = [
+    "extends RefCounted",
+    "# removed old fallback timer",
+    "var x := 1 # deleted legacy path",
+    "# used to live in combat.gd",
+    "# previously this called reset_all()",
+    "# formerly named old_bar",
+    "# no longer needed after wave 4",
+    "# replaced old loop with sim clock",
+    "# old logic was removed",
+    "",
+  ].join("\n");
+  const bad = lintL17(file, badSrc);
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line}`),
+    ["L17 2", "L17 3", "L17 4", "L17 5", "L17 6", "L17 7", "L17 8", "L17 9"],
+  );
+  assert.match(bad[0].message, /session-residue/);
+
+  const goodSrc = [
+    "extends RefCounted",
+    "# Posture drains at 12 per second after 3 s without a hit.",
+    "# Parts are",
+    "# removed from the pool once taken by the player.",
+    "# Keep the speed cap above cruise so a ram",
+    "# used to break plates stays reachable.",
+    'var note := "# removed old string literal is not a comment"',
+    "func step() -> void:",
+    "\t# Clamp dt to one sim frame so physics stays deterministic.",
+    "\tpass",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL17(file, goodSrc), []);
+
+  assert.deepEqual(
+    lintSketch("core-loop").filter((item) => item.rule === "L17"),
     [],
   );
 });

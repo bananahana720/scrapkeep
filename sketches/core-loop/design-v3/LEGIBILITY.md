@@ -432,6 +432,17 @@ Rules:
 - **Combat numbers keep the two Noto faces** in every hand. A new display face changes what ships, so it needs Andrew's go-ahead; until he gives it, the hands differ by frame, edge, mark and motion.
 - The caption floor (15 px) and 4.5 to 1 contrast hold in every hand, and section 13 binds every word in all four.
 
+## 15. Diegetic craft, status transformations, phase escalation, neutral reactivity and acoustic signatures
+
+Every gameplay state communicates directly through the body, the world, and spatial sound before any HUD word appears:
+
+- **Enemy attack silhouettes:** Every enemy attack telegraphs its geometry on the body before impact. The wind-up pose raises or extends the active tool clear of the chassis silhouette, the committed floor mark matches the live hit footprint, and counterable windows light in live mint (`Palette.live()`) while uninterruptible braces hold solid hazard or brass.
+- **Pilot and ability craft:** Each pilot's weapon and active kit read from physical silhouette, recoil, and motion on the ball, paired with the aim reticle's half-second instrument (section 14.1) and the tube rail (section 14.2) for effects lasting 3 s or more. Armed, spent, cooling, and blocked states each carry a distinct visual and audio answer so a cold player never relies on a tooltip.
+- **Persistent status transformations:** Ongoing statuses transform the affected body itself for their entire duration: frost encrusts edges in ice blue, burn trails slag embers and scorch glow, arc crawls live filaments across seams, soak darkens surfaces and sheds droplets, and daze orbits a high-contrast halo. Status state reads directly on the target in the world.
+- **Boss and Warden phase escalation:** Phase shifts escalate silhouette, posture cracks, arena lighting, and attack cadence together. Jaw plates fracture at posture quarters and splay open in live mint on stagger; Warden and boss phase transitions expose distinct structural targets (cores, service caps, charging rails, or arena hazards) in lockstep with the single-row objective plate.
+- **Neutral reactivity:** Non-hostile world surfaces, destructible cover, water sheets, wind drafts, and ambient crews react physically to the ball's speed, weight, and abilities without borrowing hostile hazard stripes or press-now mint. Neutral reactions stay in sandstone, bone, steel, and offering amber so the player separates live threats from a responsive world at speed.
+- **Acoustic signatures:** Every telegraphed threat, harpoon state, verb refusal, persistent status loop, neutral contact, and boss phase break carries a distinct, spatially localized acoustic signature. Pitch, timbre, and spatial pan reinforce visual cause and effect: warning tones track fill progress, status loops sound only while active, and phase breaks resolve on a dedicated harmonic chord.
+
 ## Changes to the plan
 
 - The fight axis and the harpoon-input axis are gone. There is no `--variant=` row.
