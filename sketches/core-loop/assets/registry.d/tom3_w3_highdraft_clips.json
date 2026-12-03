@@ -1,0 +1,59 @@
+{
+ "assets": [
+  {
+   "id": "line_cutter_clips",
+   "path": "res://assets/models/world_three/clips/line_cutter_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "anchor_crew_clips",
+   "path": "res://assets/models/world_three/clips/anchor_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "kite_drone_clips",
+   "path": "res://assets/models/world_three/clips/kite_drone_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "ballast_heavy_clips",
+   "path": "res://assets/models/world_three/clips/ballast_heavy_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "gap_net_clips",
+   "path": "res://assets/models/world_three/clips/gap_net_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  }
+ ]
+}
