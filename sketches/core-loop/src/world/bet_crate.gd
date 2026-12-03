@@ -74,6 +74,7 @@ func _build_greybox() -> void:
 
 func _build_status_lantern() -> void:
 	_beacon_mat = Palette.solid(Palette.ARC, 1.0)
+	_beacon_mat.vertex_color_use_as_albedo = true
 	var lamp := MeshInstance3D.new()
 	lamp.name = "BetStatusLantern"
 	var cyl := CylinderMesh.new()

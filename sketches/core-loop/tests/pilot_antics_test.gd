@@ -65,7 +65,7 @@ func _moves() -> void:
 	for row in TitleIntros.ROWS:
 		if row.kind == "pilot":
 			_t.check(String(row.pilot) + " has a move", PilotAntics.has_move(String(row.pilot)))
-	_t.eq("six distinct moves", seen.size(), 6)
+	_t.eq("six distinct moves", seen.size(), PilotAntics.MOVES.size())
 
 
 # Each real shell and pilot: out mid-move, back in the pod as it was after.

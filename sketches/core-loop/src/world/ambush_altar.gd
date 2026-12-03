@@ -66,6 +66,7 @@ func _build_greybox() -> void:
 
 func _build_state_fixtures() -> void:
 	_beacon_mat = Palette.solid(Palette.AMBER, 1.1)
+	_beacon_mat.vertex_color_use_as_albedo = true
 	var ring_mesh := MeshInstance3D.new()
 	ring_mesh.name = "AltarBeaconRing"
 	var torus := TorusMesh.new()
@@ -75,7 +76,6 @@ func _build_state_fixtures() -> void:
 	ring_mesh.material_override = _beacon_mat
 	ring_mesh.position = Vector3.UP * 3.92
 	add_child(ring_mesh)
-	_ring = ring_mesh
 	var dial_hub := Node3D.new()
 	dial_hub.name = "AltarTimerGauge"
 	dial_hub.position = Vector3(0.0, 2.35, 0.56)
@@ -86,7 +86,7 @@ func _build_state_fixtures() -> void:
 	_gauge_needle.name = "AltarGaugeNeedle"
 	_gauge_needle.position = Vector3(0.0, 0.0, 0.05)
 	dial_hub.add_child(_gauge_needle)
-	box(Vector3(0.05, 0.24, 0.03), Vector3(0.0, 0.1, 0.0), Palette.solid(Palette.CHARCOAL), false, _gauge_needle)
+	cylinder(0.03, 0.24, Vector3(0.0, 0.1, 0.0), finish(Palette.CHARCOAL), _gauge_needle)
 
 
 static func finish(color: Color) -> StandardMaterial3D:
