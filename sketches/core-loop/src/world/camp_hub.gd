@@ -22,6 +22,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 
 const FEATURES: Array = [
@@ -71,6 +72,13 @@ const CREW_FADE_MARGIN_M := 10.0
 const CREW_IDLE_CLIP := "idle_loop"
 const CREW_TALK_CLIP := "big_cheer"
 const CREW_OFFSET_S := 0.7
+const CREW_LOOK_RADIUS := 8.5
+const PET_LOOK_RADIUS := 11.0
+const CREW_BREATH_RATE := 2.3
+const CREW_BREATH_AMP := 0.014
+const BOOST_REACT_SPEED := 18.0
+const REACT_RADIUS_M := 16.0
+const REACT_COOLDOWN_S := 2.0
 const QUIP_HOLD_S := 2.2
 const QUIP_PER_WORD_S := 0.28
 const QUIP_FADE_S := 0.3
@@ -100,6 +108,7 @@ var root: Node3D
 var built := false
 var walking := false
 var pet_reactions := 0
+var crew_reactions := 0
 var light_count := 0
 var walks := 0
 
@@ -112,10 +121,14 @@ var _prompt_buttons := {}
 var _clock: Label
 var _pet: Node3D
 var _pet_home := Vector3.ZERO
+var _pet_rest_yaw := 0.0
 var _pet_tween: Tween
 var _look_owner: Node3D
 var _spawn := Vector3.ZERO
 var _crew := {}
+var _crew_hop_tweens := {}
+var _react_cooldowns := {}
+var _life_clock := 0.0
 var _quipped := {}
 var _pair_played_this_walk := false
 var _quip: Control
@@ -264,6 +277,8 @@ func press_key(keycode: int) -> bool:
 			var press: Callable = zone["on_press"]
 			if press.is_valid():
 				press.call()
+			if ball != null:
+				trigger_camp_reaction("interact", ball.ball_position())
 			return true
 	return false
 
@@ -274,6 +289,8 @@ func press_station(id: String) -> bool:
 	var press: Callable = _zones[id]["on_press"]
 	if press.is_valid():
 		press.call()
+		if ball != null:
+			trigger_camp_reaction("interact", ball.ball_position())
 		return true
 	return false
 
@@ -408,13 +425,141 @@ func _process(delta: float) -> void:
 		var now_jump := Glyphs.of("jump")
 		if Glyphs.device != _prompt_device or now_interact != _prompt_interact or now_jump != _prompt_jump:
 			_refresh_prompts()
-	if walking and is_instance_valid(_pet) and (_pet_tween == null or not _pet_tween.is_valid()):
-		if EnemyMotion.motion_scale > 0.0:
+	if walking:
+		_life_clock += delta
+		for k in _react_cooldowns.keys():
+			_react_cooldowns[k] = maxf(0.0, float(_react_cooldowns[k]) - delta)
+		_step_camp_life(delta)
+
+
+func _motion_enabled() -> bool:
+	return EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+
+
+func _step_camp_life(delta: float) -> void:
+	var motion_on := _motion_enabled()
+	var ball_pos: Vector3 = ball.ball_position() if ball != null else Vector3.INF
+	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
+	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
+
+	if is_instance_valid(_pet) and (_pet_tween == null or not _pet_tween.is_valid()):
+		if motion_on:
 			_pet_idle += delta
 			var breath := sin(_pet_idle * 3.1) * 0.045 * EnemyMotion.motion_scale
 			_pet.scale = Vector3(1.0 - breath * 0.5, 1.0 + breath, 1.0 - breath * 0.5)
 		else:
 			_pet.scale = Vector3.ONE
+		if ball_pos.is_finite():
+			var to_pet: Vector3 = ball_pos - _pet.global_position
+			to_pet.y = 0.0
+			var pet_dist: float = to_pet.length()
+			if pet_dist <= PET_LOOK_RADIUS and pet_dist > 0.05:
+				var want_pet_yaw := atan2(to_pet.x, to_pet.z)
+				var turn_rate := 5.5 if motion_on else 12.0
+				_pet.rotation.y = lerp_angle(_pet.rotation.y, want_pet_yaw, minf(1.0, delta * turn_rate))
+				if boost_now and float(_react_cooldowns.get("pet", 0.0)) <= 0.0:
+					_react_cooldowns["pet"] = REACT_COOLDOWN_S
+					_pet_react()
+			elif pet_dist > PET_LOOK_RADIUS + 2.0:
+				_pet.rotation.y = lerp_angle(_pet.rotation.y, _pet_rest_yaw, minf(1.0, delta * 2.2))
+
+	for cid in _crew:
+		var figure: Node3D = _crew[cid]
+		if not is_instance_valid(figure) or not figure.visible:
+			continue
+		var hop_tw = _crew_hop_tweens.get(cid)
+		var hopping := hop_tw is Tween and (hop_tw as Tween).is_valid()
+		var pod := figure.get_node_or_null("Pod") as Node3D
+		if pod != null and not hopping:
+			if motion_on:
+				var idx := float(figure.get_meta("crew_index", 0))
+				var phase := _life_clock * CREW_BREATH_RATE + idx * 1.37
+				var breath := sin(phase) * CREW_BREATH_AMP * EnemyMotion.motion_scale
+				pod.scale = Vector3(CREW_SCALE * (1.0 - breath * 0.45), CREW_SCALE * (1.0 + breath), CREW_SCALE * (1.0 - breath * 0.45))
+			else:
+				pod.scale = Vector3.ONE * CREW_SCALE
+		if ball_pos.is_finite():
+			var turn_tw = figure.get_meta("turn") if figure.has_meta("turn") else null
+			var turning := turn_tw is Tween and (turn_tw as Tween).is_valid()
+			var local_to: Vector3 = root.global_basis.inverse() * (ball_pos - figure.global_position)
+			var flat_d := Vector2(local_to.x, local_to.z).length()
+			if not turning:
+				if flat_d <= CREW_LOOK_RADIUS and flat_d > 0.05:
+					var want_yaw := atan2(-local_to.x, -local_to.z)
+					var turn_rate := 4.8 if motion_on else 12.0
+					figure.rotation.y = lerp_angle(figure.rotation.y, want_yaw, minf(1.0, delta * turn_rate))
+				elif flat_d > CREW_LOOK_RADIUS + 2.0 and not _quipped.has(cid):
+					var rest_yaw := float(figure.get_meta("rest_yaw", figure.rotation.y))
+					figure.rotation.y = lerp_angle(figure.rotation.y, rest_yaw, minf(1.0, delta * 2.0))
+			if boost_now and flat_d <= CREW_LOOK_RADIUS + 2.5 and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
+				_react_cooldowns[cid] = REACT_COOLDOWN_S
+				_crew_perk_up(cid, "boost")
+
+
+func notify_purchase(at := Vector3.INF) -> int:
+	var where: Vector3 = at if at.is_finite() else (ball.ball_position() if ball != null else Vector3.INF)
+	return trigger_camp_reaction("purchase", where)
+
+
+func trigger_camp_reaction(kind: String, at: Vector3) -> int:
+	if not walking or not at.is_finite():
+		return 0
+	var count := 0
+	if is_instance_valid(_pet) and Vector2(at.x - _pet.global_position.x, at.z - _pet.global_position.z).length() <= REACT_RADIUS_M:
+		if float(_react_cooldowns.get("pet", 0.0)) <= 0.0 or kind == "purchase":
+			_react_cooldowns["pet"] = REACT_COOLDOWN_S
+			_pet_react()
+			count += 1
+	for cid in _crew:
+		var figure: Node3D = _crew[cid]
+		if not is_instance_valid(figure) or not figure.visible:
+			continue
+		var d := Vector2(at.x - figure.global_position.x, at.z - figure.global_position.z).length()
+		if d <= REACT_RADIUS_M:
+			if float(_react_cooldowns.get(cid, 0.0)) <= 0.0 or kind == "purchase":
+				_react_cooldowns[cid] = REACT_COOLDOWN_S
+				_crew_perk_up(cid, kind)
+				count += 1
+	return count
+
+
+func _crew_perk_up(class_id: String, _kind: String) -> void:
+	var figure: Node3D = _crew.get(class_id)
+	if not is_instance_valid(figure) or not figure.visible:
+		return
+	crew_reactions += 1
+	if ball != null:
+		var to_ball: Vector3 = root.global_basis.inverse() * (ball.ball_position() - figure.global_position)
+		if Vector2(to_ball.x, to_ball.z).length() > 0.05:
+			var want := atan2(-to_ball.x, -to_ball.z)
+			_turn(figure).tween_property(figure, "rotation:y", figure.rotation.y + angle_difference(figure.rotation.y, want), 0.18) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var animator = figure.get_meta("animator") if figure.has_meta("animator") else null
+	if animator is AnimationPlayer and (animator as AnimationPlayer).has_animation(CREW_TALK_CLIP):
+		(animator as AnimationPlayer).play(CREW_TALK_CLIP)
+		if (animator as AnimationPlayer).has_animation(CREW_IDLE_CLIP):
+			(animator as AnimationPlayer).queue(CREW_IDLE_CLIP)
+	var pod := figure.get_node_or_null("Pod") as Node3D
+	var prev_tw = _crew_hop_tweens.get(class_id)
+	if prev_tw is Tween and (prev_tw as Tween).is_valid():
+		(prev_tw as Tween).kill()
+	var base_y := float(figure.get_meta("base_y", figure.position.y))
+	figure.position.y = base_y
+	if _motion_enabled():
+		var tw := figure.create_tween()
+		tw.set_parallel(false)
+		tw.tween_property(figure, "position:y", base_y + 0.34, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if pod != null:
+			tw.parallel().tween_property(pod, "scale", Vector3(CREW_SCALE * 0.92, CREW_SCALE * 1.12, CREW_SCALE * 0.92), 0.12)
+		tw.tween_property(figure, "position:y", base_y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if pod != null:
+			tw.parallel().tween_property(pod, "scale", Vector3(CREW_SCALE * 1.08, CREW_SCALE * 0.93, CREW_SCALE * 1.08), 0.10)
+			tw.tween_property(pod, "scale", Vector3.ONE * CREW_SCALE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_crew_hop_tweens[class_id] = tw
+	elif pod != null:
+		pod.scale = Vector3.ONE * CREW_SCALE
+	if is_instance_valid(root) and _motion_enabled():
+		FxLibrary.burst(root, "brass_spark", figure.global_position + Vector3.UP * 1.6, 5, Palette.BRASS)
 
 
 func _physics_process(_delta: float) -> void:
@@ -551,7 +696,8 @@ func _place_layout() -> void:
 	var pen: Dictionary = Layout.station("pet")
 	var home := socket("camp_pet_pen", "pet_home")
 	_pet_home = to_local_point(home.origin) if has_socket("camp_pet_pen", "pet_home") else pen.at * 0.95
-	_pet = _place("camp_pet", Layout.place(_pet_home, pen.yaw + 0.6))
+	_pet_rest_yaw = pen.yaw + 0.6
+	_pet = _place("camp_pet", Layout.place(_pet_home, _pet_rest_yaw))
 	var toys := ["camp_toy_ball", "camp_toy_wrench", "camp_toy_tire"]
 	for k in toys.size():
 		var at: Vector3 = pen.at * 0.9 + Vector3(2.5 * cos(k * 2.1), 0.0, 2.5 * sin(k * 2.1))
@@ -832,13 +978,14 @@ func _pet_react() -> void:
 	_pet_tween.set_parallel(false)
 	var squashed := Vector3(1.16, 0.82, 1.16)
 	var stretched := Vector3(0.88, 1.18, 0.88)
-	var motion_on := EnemyMotion.motion_scale > 0.0
+	var motion_on := _motion_enabled()
 	_pet_tween.tween_property(_pet, "rotation:y", heading, 0.16)
 	if motion_on:
 		_pet_tween.parallel().tween_property(_pet, "scale", squashed, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	for hop in 2:
 		var land := start + step * float(hop + 1) * 0.5
-		_pet_tween.tween_property(_pet, "position", Vector3(land.x, 0.58, land.z), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var hop_y := 0.58 if motion_on else 0.08
+		_pet_tween.tween_property(_pet, "position", Vector3(land.x, hop_y, land.z), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		if motion_on:
 			_pet_tween.parallel().tween_property(_pet, "scale", stretched, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_pet_tween.tween_property(_pet, "position", Vector3(land.x, 0.0, land.z), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -846,7 +993,7 @@ func _pet_react() -> void:
 			_pet_tween.parallel().tween_property(_pet, "scale", squashed, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if motion_on:
 		_pet_tween.tween_property(_pet, "scale", Vector3.ONE, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if is_instance_valid(root):
+	if is_instance_valid(root) and motion_on:
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
 		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
 	var audio = game.audio()
@@ -913,7 +1060,9 @@ func _build_figure(def, index: int) -> Node3D:
 		view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	holder.set_meta("animator", animator)
 	holder.set_meta("rest_yaw", holder.rotation.y)
+	holder.set_meta("crew_index", index)
 	_stand_on_plaza(holder)
+	holder.set_meta("base_y", holder.position.y)
 	_crew[String(def.id)] = holder
 	add_zone("crew_" + String(def.id), holder.global_position + Vector3.UP, CREW_ZONE_M, _quip_from.bind(String(def.id)))
 	return holder

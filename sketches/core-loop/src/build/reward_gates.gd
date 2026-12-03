@@ -11,6 +11,8 @@ const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 signal chosen(part_id: String)
@@ -60,6 +62,7 @@ var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
+var _mesh_cache := {}
 
 
 func _init() -> void:
@@ -389,41 +392,160 @@ static func prompt_parts(offer: Dictionary) -> Dictionary:
 	return {"title": title, "detail": "\n".join(lines), "icon": "obj_gate"}
 
 
+func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_tangents()
+	var mesh: ArrayMesh = st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+func _gate_post_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_post", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.22, 0.0), Vector3(1.18, 0.44, 1.18), 0.05, 0.5)
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.56, 0.0), Vector3(0.92, 0.26, 0.92), 0.04, 0.5)
+		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT * 0.5, 0.0), Vector3(0.56, HEIGHT - 0.5, 0.62), 0.05, 0.45)
+		for y in [1.8, HEIGHT * 0.52, HEIGHT - 1.2]:
+			CraftMeshes.bevel_box(st, Vector3(0.0, y, 0.0), Vector3(0.76, 0.26, 0.78), 0.035, 0.6)
+		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT - 0.18, 0.0), Vector3(0.96, 0.42, 0.96), 0.05, 0.5)
+		for sx in [-0.42, 0.42]:
+			for sz in [-0.42, 0.42]:
+				CraftMeshes.bevel_cyl(st, Vector3(sx, 0.47, sz), 0.055, 0.05, 0.08, 6, 0.01, 1.0)
+	)
+
+
+func _gate_crossbar_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_crossbar", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH + 1.1, 0.62, 0.72), 0.06, 0.45)
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.36, 0.0), Vector3(WIDTH - 0.4, 0.18, 0.44), 0.035, 0.6)
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.46, 0.0), Vector3(2.1, 0.28, 0.86), 0.045, 0.6)
+		for sx in [-WIDTH * 0.5, WIDTH * 0.5]:
+			CraftMeshes.bevel_box(st, Vector3(sx, -0.34, 0.0), Vector3(0.88, 0.24, 0.82), 0.03, 0.6)
+	)
+
+
+func _gate_status_strips_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_status_strips", func(st: SurfaceTool):
+		for sx: float in [-1.0, 1.0]:
+			var x := sx * (WIDTH * 0.5 - 0.32)
+			CraftMeshes.bevel_box(st, Vector3(x, HEIGHT * 0.52, 0.0), Vector3(0.14, HEIGHT - 1.3, 0.22), 0.025, 0.8)
+		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT - 0.36, 0.0), Vector3(WIDTH - 0.7, 0.14, 0.24), 0.025, 0.8)
+	)
+
+
+func _gate_lock_bar_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_lock_bar", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(WIDTH - 0.4, 0.38, 0.36), 0.04, 0.6)
+		for x in [-WIDTH * 0.32, 0.0, WIDTH * 0.32]:
+			CraftMeshes.bevel_box(st, Vector3(x, 0.0, 0.0), Vector3(0.32, 0.52, 0.44), 0.03, 0.8)
+	)
+
+
+static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
+	var resolved := ItemGen.resolve_rarity(rarity)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match resolved:
+		"rare", "relic", "evolved":
+			var tall := 2.4 if resolved != "rare" else 1.75
+			CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(1.5, tall * 0.55, 0.42), 0.07, 0.7,
+				Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3.ZERO))
+			CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(0.62, tall, 0.54), 0.06, 0.7)
+			CraftMeshes.bevel_cyl(st, Vector3(0.0, -tall * 0.42, 0.0), 0.32, 0.44, 0.24, 8, 0.03, 0.8)
+		_:
+			CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(1.68, 0.52, 0.46), 0.06, 0.7)
+			CraftMeshes.bevel_box(st, Vector3(0.0, 0.0, 0.0), Vector3(1.24, 0.72, 0.34), 0.05, 0.7)
+			for sx in [-0.62, 0.62]:
+				CraftMeshes.bevel_cyl(st, Vector3(sx, 0.0, 0.24), 0.06, 0.05, 0.08, 6, 0.01, 1.0,
+					Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	st.generate_tangents()
+	return st.commit()
+
+
+func _relic_heart_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_relic_heart", func(st: SurfaceTool):
+		CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.42, 0.42, 0.84, 8, 0.12, 0.9)
+	)
+
+
+static func _hotwired_stripe_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.45, 0.22, 0.56), 0.035, 0.8)
+	st.generate_tangents()
+	return st.commit()
+
+
 func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	var gate := Node3D.new()
 	add_child(gate)
 	gate.global_position = at
 	gate.global_basis = Basis.looking_at(facing, Vector3.UP)
 	var tint := rarity_color(offer["rarity"])
-	var mat := Palette.solid(tint, 1.4)
+	var frame := Node3D.new()
+	frame.name = "ArchFrame"
+	gate.add_child(frame)
+	var frame_mat := CraftMeshes.weathered_material(Palette.STEEL.lerp(tint, 0.28), 0.56, 0.42, 0.18, "gate_frame", true)
+	var strip_mat := StandardMaterial3D.new()
+	strip_mat.resource_name = "gate_strip"
+	strip_mat.albedo_color = tint
+	strip_mat.emission_enabled = true
+	strip_mat.emission = tint
+	strip_mat.emission_energy_multiplier = 1.65
+	strip_mat.roughness = 0.3
+
 	for x in [-WIDTH * 0.5, WIDTH * 0.5]:
 		var post := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.5, HEIGHT, 0.5)
-		post.mesh = box
-		post.material_override = mat
-		post.position = Vector3(x, HEIGHT * 0.5, 0.0)
-		gate.add_child(post)
+		post.name = "PostL" if x < 0.0 else "PostR"
+		post.mesh = _gate_post_mesh()
+		post.material_override = frame_mat
+		post.position = Vector3(x, 0.0, 0.0)
+		frame.add_child(post)
 	var bar := MeshInstance3D.new()
-	var bar_box := BoxMesh.new()
-	bar_box.size = Vector3(WIDTH + 0.5, 0.5, 0.5)
-	bar.mesh = bar_box
-	bar.material_override = mat
+	bar.name = "Crossbar"
+	bar.mesh = _gate_crossbar_mesh()
+	bar.material_override = frame_mat
 	bar.position = Vector3(0.0, HEIGHT, 0.0)
-	gate.add_child(bar)
-	var topper := _topper(offer["rarity"], Palette.solid(tint, 2.6))
+	frame.add_child(bar)
+
+	var strips := MeshInstance3D.new()
+	strips.name = "StatusStrips"
+	strips.mesh = _gate_status_strips_mesh()
+	strips.material_override = strip_mat
+	strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.add_child(strips)
+
+	var lock_bar := MeshInstance3D.new()
+	lock_bar.name = "LockBar"
+	lock_bar.mesh = _gate_lock_bar_mesh()
+	lock_bar.material_override = CraftMeshes.weathered_material(Palette.RUST.lerp(Palette.CHARCOAL, 0.45), 0.72, 0.35, 0.0, "gate_lock", true)
+	lock_bar.position = Vector3(0.0, HEIGHT * 0.48, 0.0)
+	lock_bar.visible = false
+	frame.add_child(lock_bar)
+
+	var topper_mat := StandardMaterial3D.new()
+	topper_mat.resource_name = "gate_topper"
+	topper_mat.albedo_color = tint
+	topper_mat.emission_enabled = true
+	topper_mat.emission = tint
+	topper_mat.emission_energy_multiplier = 2.2
+	topper_mat.metallic = 0.35
+	topper_mat.roughness = 0.32
+	var topper := _topper(offer["rarity"], topper_mat)
 	topper.name = "Topper"
-	topper.position = Vector3(0.0, HEIGHT + 1.2, 0.0)
+	topper.position = Vector3(0.0, HEIGHT + 1.35, 0.0)
 	gate.add_child(topper)
 	if offer.get("hotwired", false):
 		topper.add_child(_stripe())
 	if offer["rarity"] == "relic":
 		var heart := MeshInstance3D.new()
-		var core := SphereMesh.new()
-		core.radius = 0.45
-		core.height = 0.9
-		heart.mesh = core
-		heart.material_override = Palette.solid(Palette.ARC, 3.0)
+		heart.name = "RelicHeart"
+		heart.mesh = _relic_heart_mesh()
+		heart.material_override = Palette.solid(Palette.ARC, 2.4)
 		topper.add_child(heart)
 	var ids := glyph_ids(offer)
 	for i in ids.size():
@@ -436,8 +558,89 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 		glyph.position = Vector3((float(i) - (ids.size() - 1) * 0.5) * 1.5, HEIGHT + 2.9, 0.0)
 		gate.add_child(glyph)
 	gate.set_meta("pulse", offer["synergy"] != "")
+	gate.set_meta("state", "ready")
+	gate.set_meta("tint", tint)
+	gate.set_meta("frame_mat", frame_mat)
+	gate.set_meta("strip_mat", strip_mat)
+	gate.set_meta("topper_mat", topper_mat)
+	gate.set_meta("phase", float(absi(hash("%s:%.1f:%.1f" % [String(offer.get("part_id", "")), at.x, at.z])) % 360) * 0.01745)
 	gate.add_child(_name_prompt(offer, tint))
 	return gate
+
+
+func set_gate_state(index: int, state: String) -> void:
+	if index < 0 or index >= _gates.size():
+		return
+	var gate: Node3D = _gates[index]
+	if not is_instance_valid(gate):
+		return
+	var normalized := state if state in ["ready", "locked", "taken"] else "ready"
+	gate.set_meta("state", normalized)
+	_apply_gate_state_look(gate)
+
+
+func gate_state(index: int) -> String:
+	if index < 0 or index >= _gates.size() or not is_instance_valid(_gates[index]):
+		return ""
+	return String(_gates[index].get_meta("state", "ready"))
+
+
+func _apply_gate_state_look(gate: Node3D) -> void:
+	var st := String(gate.get_meta("state", "ready"))
+	var tint: Color = gate.get_meta("tint", Palette.ARC)
+	var frame_mat := gate.get_meta("frame_mat") as StandardMaterial3D if gate.has_meta("frame_mat") else null
+	var strip_mat := gate.get_meta("strip_mat") as StandardMaterial3D if gate.has_meta("strip_mat") else null
+	var topper_mat := gate.get_meta("topper_mat") as StandardMaterial3D if gate.has_meta("topper_mat") else null
+	var lock_bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
+	var topper := gate.get_node_or_null("Topper") as Node3D
+	if lock_bar != null:
+		lock_bar.visible = st == "locked"
+	match st:
+		"locked":
+			if frame_mat != null:
+				frame_mat.albedo_color = Palette.SLATE.darkened(0.35)
+				frame_mat.emission_energy_multiplier = 0.0
+			if strip_mat != null:
+				strip_mat.albedo_color = Palette.RUST.darkened(0.25)
+				strip_mat.emission = Palette.RUST
+				strip_mat.emission_energy_multiplier = 0.25
+			if topper_mat != null:
+				topper_mat.albedo_color = Palette.SLATE
+				topper_mat.emission = Palette.SLATE
+				topper_mat.emission_energy_multiplier = 0.15
+			if topper != null:
+				topper.position.y = HEIGHT + 1.1
+				topper.scale = Vector3.ONE * 0.72
+		"taken":
+			if frame_mat != null:
+				frame_mat.albedo_color = Palette.OLD_VERDIGRIS.lerp(Palette.CHARCOAL, 0.35)
+				frame_mat.emission_energy_multiplier = 0.08
+			if strip_mat != null:
+				strip_mat.albedo_color = Palette.AMBER.darkened(0.3)
+				strip_mat.emission = Palette.AMBER
+				strip_mat.emission_energy_multiplier = 0.45
+			if topper_mat != null:
+				topper_mat.albedo_color = Palette.AMBER
+				topper_mat.emission = Palette.AMBER
+				topper_mat.emission_energy_multiplier = 0.65
+			if topper != null:
+				topper.position.y = HEIGHT + 2.35
+				topper.scale = Vector3.ONE * 0.55
+		_:
+			if frame_mat != null:
+				frame_mat.albedo_color = Palette.STEEL.lerp(tint, 0.28)
+				frame_mat.emission_energy_multiplier = 0.18
+			if strip_mat != null:
+				strip_mat.albedo_color = tint
+				strip_mat.emission = tint
+				strip_mat.emission_energy_multiplier = 1.65
+			if topper_mat != null:
+				topper_mat.albedo_color = tint
+				topper_mat.emission = tint
+				topper_mat.emission_energy_multiplier = 2.2
+			if topper != null:
+				topper.position.y = HEIGHT + 1.35
+				topper.scale = Vector3.ONE
 
 
 static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
@@ -473,25 +676,15 @@ static func _name_prompt(offer: Dictionary, tint: Color) -> Label:
 static func _stripe() -> MeshInstance3D:
 	var band := MeshInstance3D.new()
 	band.name = "Stripe"
-	var box := BoxMesh.new()
-	box.size = Vector3(2.4, 0.18, 0.5)
-	band.mesh = box
+	band.mesh = _hotwired_stripe_mesh()
 	band.rotation = Vector3(0.0, 0.0, deg_to_rad(35.0))
-	band.material_override = Palette.solid(Palette.AMBER, 3.2)
+	band.material_override = Palette.solid(Palette.AMBER, 2.6)
 	return band
 
 
 static func _topper(rarity: String, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	match ItemGen.resolve_rarity(rarity):
-		"rare", "relic", "evolved":
-			var star := PrismMesh.new()
-			star.size = Vector3(1.8, 2.8 if rarity != "rare" else 1.8, 0.4)
-			node.mesh = star
-		_:
-			var slab := BoxMesh.new()
-			slab.size = Vector3(1.6, 0.4, 0.4)
-			node.mesh = slab
+	node.mesh = _gate_topper_mesh(rarity)
 	node.material_override = mat
 	return node
 
@@ -502,13 +695,53 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		_place_names()
 		return
-	_spin += delta * 1.8
+	var motion_on := not MotionPrefs.reduced_motion
+	if motion_on:
+		_spin += delta * 1.8
 	for gate in _gates:
+		if not is_instance_valid(gate):
+			continue
+		var st := String(gate.get_meta("state", "ready"))
 		var topper := gate.get_node_or_null("Topper") as Node3D
+		var frame := gate.get_node_or_null("ArchFrame") as Node3D
+		var strip_mat := gate.get_meta("strip_mat") as StandardMaterial3D if gate.has_meta("strip_mat") else null
+		var phase := float(gate.get_meta("phase", 0.0))
+		if st != "ready":
+			if frame != null:
+				frame.rotation = Vector3.ZERO
+			continue
+		var pull := 0.0
+		var local_dir := Vector3.ZERO
+		if _ball.is_finite():
+			var to_ball := _ball - gate.global_position
+			var dist := Vector2(to_ball.x, to_ball.z).length()
+			pull = clampf(1.0 - dist / 24.0, 0.0, 1.0)
+			if dist > 0.1:
+				local_dir = (gate.global_basis.inverse() * Vector3(to_ball.x, 0.0, to_ball.z)).normalized()
 		if topper != null:
-			topper.rotation = Vector3(0.0, _spin, 0.0)
-			var pulse: float = 1.0 + 0.18 * sin(_spin * 3.0) if gate.get_meta("pulse", false) else 1.0
-			topper.scale = Vector3.ONE * pulse
+			if motion_on:
+				var hum_bob := sin(_spin * 2.2 + phase) * 0.16
+				topper.position.y = HEIGHT + 1.35 + hum_bob + pull * 0.18
+				var lean_x := clampf(local_dir.z * 0.24 * pull, -0.24, 0.24)
+				var lean_z := clampf(-local_dir.x * 0.24 * pull, -0.24, 0.24)
+				topper.rotation = Vector3(lean_x, _spin * (1.0 + 0.65 * pull) + phase, lean_z)
+				var pulse_amp := 0.18 if gate.get_meta("pulse", false) else 0.05
+				var pulse_val := 1.0 + pulse_amp * sin(_spin * 2.6 + phase) + 0.08 * pull
+				topper.scale = Vector3.ONE * pulse_val
+			else:
+				topper.position.y = HEIGHT + 1.35
+				topper.rotation = Vector3.ZERO
+				topper.scale = Vector3.ONE
+		if frame != null:
+			if motion_on and pull > 0.01:
+				frame.rotation = Vector3(clampf(local_dir.z * 0.045 * pull, -0.05, 0.05), 0.0, clampf(-local_dir.x * 0.045 * pull, -0.05, 0.05))
+			else:
+				frame.rotation = Vector3.ZERO
+		if strip_mat != null:
+			var hum := 0.5 + 0.5 * sin(_spin * 2.4 + phase) if motion_on else 0.5
+			var rest_e := 1.45 + 0.35 * pull
+			var peak_e := 1.95 + 0.45 * pull
+			strip_mat.emission_energy_multiplier = lerpf(rest_e, peak_e, hum)
 	_place_names()
 
 
