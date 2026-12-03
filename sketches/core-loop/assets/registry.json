@@ -41860,6 +41860,61 @@
    }
   },
   {
+   "id": "anchor_crew_clips",
+   "path": "res://assets/models/world_three/clips/anchor_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "ballast_heavy_clips",
+   "path": "res://assets/models/world_three/clips/ballast_heavy_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "gap_net_clips",
+   "path": "res://assets/models/world_three/clips/gap_net_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "kite_drone_clips",
+   "path": "res://assets/models/world_three/clips/kite_drone_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
+   "id": "line_cutter_clips",
+   "path": "res://assets/models/world_three/clips/line_cutter_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/highdraft_field_motion.py",
+    "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
+   }
+  },
+  {
    "id": "enemy_anchor_crew",
    "path": "res://assets/models/world_three/enemy_anchor_crew.glb",
    "class": "enemy",
@@ -42188,6 +42243,7 @@
   "anchor_cairn_b",
   "anchor_cairn_c",
   "anchor_collar",
+  "anchor_crew_clips",
   "anchor_eye",
   "anchor_hoodoo_a",
   "anchor_hoodoo_b",
@@ -42213,6 +42269,7 @@
   "ball_look_cutaway_c5",
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
+  "ballast_heavy_clips",
   "barge",
   "barge_detail1",
   "barge_detail2",
@@ -43535,6 +43592,7 @@
   "gallery_wash",
   "gallery_wash_detail1",
   "gallery_wash_detail2",
+  "gap_net_clips",
   "gap_work_deck",
   "gap_work_deck_detail1",
   "gap_work_deck_detail2",
@@ -43625,6 +43683,7 @@
   "kicker_wedge_detail1",
   "kicker_wedge_detail2",
   "kicker_wedge_stripes",
+  "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
   "lamp_straight_module",
@@ -43692,6 +43751,7 @@
   "lift_platform_detail2",
   "lift_platform_glass",
   "lift_platform_pump",
+  "line_cutter_clips",
   "liner_bench2_camp_lane",
   "liner_bench2_east_bank",
   "liner_bench_run_wash",
