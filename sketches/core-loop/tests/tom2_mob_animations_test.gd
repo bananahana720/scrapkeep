@@ -1,0 +1,516 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const WindupPoses := preload("res://src/presentation/windup_poses.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const T := preload("res://tests/support/t.gd")
+
+const W23_KINDS := [
+	"burrower", "drill_crew", "prop_crew", "pit_jaw",
+	"line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net",
+]
+
+var _game
+var _t := T.new("tom2_mob_animations_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _boot() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "slice"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_game.ctx.rng.seed = 17
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	await _frames(3)
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+
+
+func _spawn(kind: String, x := -100.0):
+	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(x, -90.0, 2.0))
+	enemy.hp = 100000.0
+	if "_rest" in enemy:
+		enemy._rest = 999.0
+	return enemy
+
+
+func _transform_delta(a: Transform3D, b: Transform3D) -> float:
+	var pos_d := a.origin.distance_to(b.origin)
+	var rot_d := a.basis.orthonormalized().get_rotation_quaternion().angle_to(b.basis.orthonormalized().get_rotation_quaternion())
+	var scale_d := a.basis.get_scale().distance_to(b.basis.get_scale())
+	return pos_d + rot_d + scale_d
+
+
+func _is_animated_motion(samples: Array[Transform3D]) -> bool:
+	if samples.size() < 2:
+		return false
+	var peak := 0.0
+	for i in range(1, samples.size()):
+		peak = maxf(peak, _transform_delta(samples[0], samples[i]))
+	return peak > 0.01
+
+
+func _is_reduced_still(samples: Array[Transform3D]) -> bool:
+	for xf in samples:
+		if not xf.is_equal_approx(Transform3D.IDENTITY):
+			return false
+	return true
+
+
+func _check_coverage() -> void:
+	var missing_clips: Array[String] = []
+	for kind in WindupRows.ROWS:
+		if not EnemyClips.supports_kind(String(kind)):
+			missing_clips.append(String(kind))
+	_t.check("every roster and rogue kind has clip support", missing_clips.is_empty(),
+		"missing: %s" % [missing_clips])
+
+	var missing_poses: Array[String] = []
+	for id in EventKinds.ATTACK_ROWS:
+		var row: Dictionary = EventKinds.ATTACK_ROWS[id]
+		if row["group"] != "enemy":
+			continue
+		var pose := String(row["pose"])
+		if not WindupPoses.has_pose(pose):
+			missing_poses.append(pose)
+			continue
+		var w := WindupPoses.windup(pose, 0.85, 0.4, 1.0)
+		var r := WindupPoses.release(pose, 0.05, 1.0)
+		if w.is_equal_approx(Basis.IDENTITY) or r.is_equal_approx(Basis.IDENTITY):
+			missing_poses.append(pose + "(identity)")
+	_t.check("every enemy attack has non-identity windup and release poses", missing_poses.is_empty(),
+		"missing: %s" % [missing_poses])
+
+
+func _check_gait_flinch() -> void:
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 1.0
+	var body := Node3D.new()
+	root.add_child(body)
+	var gait := EnemyGait.new()
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+
+	gait.flinch(Vector3.RIGHT, 1.0)
+	var peak_angle := 0.0
+	var peak_x := 0.0
+	var any_y := false
+	for i in 10:
+		gait.step(dt, body, Vector3.ZERO, 0.8, false)
+		peak_angle = maxf(peak_angle, gait.tilt.basis.get_rotation_quaternion().get_angle())
+		peak_x = maxf(peak_x, gait.turn.origin.x)
+		any_y = any_y or absf(gait.turn.origin.y) > 0.0001
+	_t.check("gait flinch produces directional recoil without vertical lift",
+		peak_angle > 0.12 and peak_x > 0.05 and not any_y,
+		"angle %.3f rad, kick_x %.3f m" % [peak_angle, peak_x])
+
+	gait.flinch(Vector3.LEFT, 1.0)
+	gait.step(dt, body, Vector3.ZERO, 0.8, false)
+	gait.step(dt, body, Vector3.ZERO, 0.8, false)
+	_t.check("gait flinch opposes hit direction", gait.turn.origin.x < -0.02,
+		"kick_x %.3f m" % gait.turn.origin.x)
+
+	for i in 30:
+		gait.step(dt, body, Vector3.ZERO, 0.8, false)
+	_t.check("gait flinch settles back to identity",
+		not gait.flinching() and gait.tilt.is_equal_approx(Transform3D.IDENTITY) and gait.turn.origin.is_equal_approx(Vector3.ZERO))
+
+	EnemyMotion.motion_scale = 0.0
+	gait.flinch(Vector3.RIGHT, 1.0)
+	var reduced_ok := true
+	for i in 10:
+		gait.step(dt, body, Vector3.ZERO, 0.8, false)
+		reduced_ok = reduced_ok and gait.tilt.is_equal_approx(Transform3D.IDENTITY) and gait.turn.origin.is_equal_approx(Vector3.ZERO)
+	_t.check("reduced motion silences gait flinch impulse", reduced_ok)
+	EnemyMotion.motion_scale = 1.0
+	body.free()
+
+
+func _check_w23_clips_and_death() -> void:
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 1.0
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+
+	for i in W23_KINDS.size():
+		var kind: String = W23_KINDS[i]
+		var enemy = _spawn(kind, -100.0 + float(i) * 6.0)
+		await _frames(2)
+		var driver = enemy._clips
+		_t.check("%s seats procedural EnemyClips" % kind, driver != null and driver._procedural and is_instance_valid(driver._proc_joint))
+		if driver == null:
+			enemy.free()
+			continue
+		enemy.set_physics_process(false)
+		var idle_samples: Array[Transform3D] = []
+		for f in 24:
+			driver._physics_process(dt)
+			idle_samples.append((driver._proc_joint as Node3D).transform)
+		_t.check("%s idle animates (not static mannequin)" % kind, _is_animated_motion(idle_samples))
+
+		enemy._atk = {"phase": "windup", "progress": 0.85, "tele": null}
+		driver._physics_process(dt)
+		var wind_xf: Transform3D = (driver._proc_joint as Node3D).transform
+		_t.check("%s windup clip engages with distinct pose" % kind,
+			driver.clip == "windup" and not wind_xf.is_equal_approx(Transform3D.IDENTITY))
+
+		enemy._atk = {"phase": "strike", "progress": 1.0, "tele": null}
+		driver._on_attack_phase({"phase": "strike"})
+		driver._physics_process(dt)
+		driver._physics_process(dt)
+		driver._physics_process(dt)
+		var atk_xf: Transform3D = (driver._proc_joint as Node3D).transform
+		_t.check("%s attack clip snaps into follow-through" % kind,
+			driver.clip == "attack" and _transform_delta(wind_xf, atk_xf) > 0.05)
+
+		enemy._atk = {}
+		for f in 30:
+			driver._physics_process(dt)
+		enemy.react("flinch", Vector3.RIGHT)
+		driver._physics_process(dt)
+		driver._physics_process(dt)
+		_t.check("%s hit clip plays on strike" % kind, driver.clip == "hit")
+		enemy.free()
+
+	var death_kinds := ["drill_crew", "kite_drone", "line_cutter", "pit_jaw"]
+	for kind in death_kinds:
+		var enemy = _spawn(kind, -80.0)
+		await _frames(2)
+		var parent: Node = enemy.get_parent()
+		enemy.take_damage(enemy.hp + 1.0)
+		var holder: Node = parent.get_node_or_null("DeathClip")
+		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
+		_t.check("%s death plays mechanical collapse clip before scatter" % kind,
+			holder != null and d_driver != null and d_driver.clip == "death")
+		await _frames(int(ceil(EnemyClips.PROCEDURAL_DEATH_LENGTH * Engine.physics_ticks_per_second)) + 4)
+		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
+			parent.get_node_or_null("DeathScatter") != null and not is_instance_valid(holder))
+		await _frames(4)
+
+
+func _check_articulated_parts() -> void:
+	EnemyClips.headless = false
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 1.0
+
+	var drill = _spawn("drill_crew", -60.0)
+	drill.set_physics_process(false)
+	var rest_basis: Basis = drill._bit.basis
+	drill.phase = drill.Phase.WARN
+	drill._t = drill.warn_seconds * 0.8
+	drill._pose()
+	var warn_rot := rest_basis.get_rotation_quaternion().angle_to(drill._bit.basis.get_rotation_quaternion())
+	_t.check("drill_crew auger revs in WARN", warn_rot > 0.05, "rot %.3f rad" % warn_rot)
+	drill.free()
+
+	var cutter = _spawn("line_cutter", -54.0)
+	cutter.set_physics_process(false)
+	cutter.phase = cutter.Phase.WARN
+	cutter._t = cutter.warn_seconds * 0.75
+	cutter._pose()
+	var disc_spin: float = absf(cutter._disc.rotation.y)
+	cutter.phase = cutter.Phase.LIVE
+	cutter._t = 0.04
+	cutter._pose()
+	var follow_arm: float = cutter._throw_arm.rotation.x
+	_t.check("line_cutter spins blade in WARN and follows through in LIVE",
+		disc_spin > 1.0 and follow_arm > 0.3, "spin %.2f, arm %.2f" % [disc_spin, follow_arm])
+	cutter.free()
+
+	var kite = _spawn("kite_drone", -48.0)
+	kite.set_physics_process(false)
+	var rig: Skeleton3D = kite._windup_rig
+	var wing_bone: int = kite._wing_bones[0]
+	var wing_rest := rig.get_bone_rest(wing_bone).basis.get_rotation_quaternion()
+	kite.phase = kite.Phase.WARN
+	kite._t = kite.warn_seconds
+	kite._pose()
+	var fold_deg := rad_to_deg(wing_rest.angle_to(rig.get_bone_pose_rotation(wing_bone)))
+	_t.check("kite_drone folds wings sharply in WARN", fold_deg > 18.0, "fold %.1f deg" % fold_deg)
+	kite.free()
+
+	var ballast = _spawn("ballast_heavy", -42.0)
+	ballast.set_physics_process(false)
+	var body_rest: float = ballast._body_rest_y
+	ballast.phase = ballast.Phase.WARN
+	ballast._t = ballast.warn_seconds
+	ballast._pose()
+	var hoisted: float = ballast._body.position.y - body_rest if ballast._body != null else 0.0
+	ballast.phase = ballast.Phase.LIVE
+	ballast._t = 0.02
+	ballast._pose()
+	var slammed: float = ballast._body.position.y - body_rest if ballast._body != null else 0.0
+	_t.check("ballast_heavy hoists slab in WARN and slams down in LIVE",
+		hoisted > 0.25 and slammed < -0.05, "hoist %.3f, slam %.3f" % [hoisted, slammed])
+	ballast.free()
+
+	var anchor = _spawn("anchor_crew", -36.0)
+	anchor.set_physics_process(false)
+	anchor.phase = anchor.Phase.WARN
+	anchor._t = anchor.warn_seconds
+	anchor._pose()
+	var pre_reel: float = absf(anchor._reel.rotation.x)
+	anchor.phase = anchor.Phase.LIVE
+	anchor._t = 0.04
+	anchor._pose()
+	var hook_bone: int = anchor._windup_rig.find_bone("HostileHook")
+	var hook_cast: float = anchor._windup_rig.get_bone_pose_position(hook_bone).z - anchor._windup_rig.get_bone_rest(hook_bone).origin.z
+	_t.check("anchor_crew pre-tensions reel in WARN and lunges hook in LIVE",
+		pre_reel > 0.2 and hook_cast > 0.1, "reel %.2f, hook %.2f" % [pre_reel, hook_cast])
+	anchor.free()
+
+	var prop = _spawn("prop_crew", -30.0)
+	prop.set_physics_process(false)
+	var roof_rest_y: float = prop._roof_rest.y
+	prop.phase = prop.Phase.WARN
+	prop._t = prop.warn_seconds
+	prop._pose()
+	var roof_heave: float = prop._roof.position.y - roof_rest_y
+	_t.check("prop_crew heaves overhead canopy in WARN", roof_heave > 0.15, "heave %.3f m" % roof_heave)
+	prop.free()
+
+	var jaw = _spawn("pit_jaw", -24.0)
+	jaw.set_physics_process(false)
+	jaw._jaw.top_level = true
+	jaw._jaw_set = jaw.global_position
+	jaw.phase = jaw.Phase.WARN
+	jaw._t = jaw.warn_seconds * 0.9
+	jaw._pose()
+	var gape_y: float = jaw._jaw.scale.y
+	_t.check("pit_jaw gapes mandibles in WARN", gape_y > 1.4, "scale.y %.2f" % gape_y)
+	jaw.free()
+
+	var burrow = _spawn("burrower", -18.0)
+	burrow.set_physics_process(false)
+	burrow.phase = burrow.Phase.WARN
+	burrow._t = burrow.warn_seconds * 0.8
+	burrow._pose()
+	var marker_swell: float = burrow._marker.scale.y
+	_t.check("burrower marker swells and churns in WARN", marker_swell > 1.1, "scale.y %.2f" % marker_swell)
+	burrow.free()
+
+	var net = _spawn("gap_net", -12.0)
+	net.set_physics_process(false)
+	net.phase = net.Phase.WARN
+	net._t = net.warn_seconds * 0.8
+	net._pose()
+	var batten_lift: float = net._batten.position.y - net._batten_rest.y if net._batten != null else 0.0
+	_t.check("gap_net lifts batten under charge in WARN", batten_lift > 0.08, "lift %.3f m" % batten_lift)
+	net.free()
+
+
+func _check_planted_traps() -> void:
+	# Planted static-mannequin trap: identical transforms must fail _is_animated_motion.
+	var frozen: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY, Transform3D.IDENTITY]
+	_t.check("planted static-mannequin trap fails motion check", not _is_animated_motion(frozen))
+
+	# Reduced motion contract + planted violation trap.
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 0.0
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var drill = _spawn("drill_crew", -70.0)
+	await _frames(2)
+	var driver = drill._clips
+	drill.set_physics_process(false)
+	var reduced_samples: Array[Transform3D] = []
+	for f in 16:
+		driver._physics_process(dt)
+		reduced_samples.append((driver._proc_joint as Node3D).transform)
+	_t.check("reduced motion holds procedural idle joint at identity", _is_reduced_still(reduced_samples))
+	_t.check("reduced motion silences WindupPoses",
+		WindupPoses.windup("e20_bit_lower", 0.8, 0.4, EnemyMotion.motion_scale).is_equal_approx(Basis.IDENTITY)
+		and WindupPoses.release("e20_bit_lower", 0.05, EnemyMotion.motion_scale).is_equal_approx(Basis.IDENTITY))
+	var planted_drift: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D(Basis(Vector3.UP, 0.2), Vector3(0.0, 0.08, 0.0))]
+	_t.check("planted reduced_motion drift trap fails stillness check", not _is_reduced_still(planted_drift))
+	drill.free()
+	EnemyMotion.motion_scale = 1.0
+	EnemyClips.reset_for_tests()
+	EnemyMotion.headless_idle = false
+
+
+func _capture_out_dir() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-out="):
+			return arg.trim_prefix("--capture-out=")
+	return ""
+
+
+func _run_capture(out_dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	await _boot()
+	EnemyClips.headless = true
+	EnemyMotion.headless_idle = true
+	EnemyMotion.motion_scale = 1.0
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var sheets := {
+		"w23_mob_anim_strip_a": ["drill_crew", "ballast_heavy", "line_cutter", "kite_drone"],
+		"w23_mob_anim_strip_b": ["anchor_crew", "prop_crew", "pit_jaw", "burrower"],
+	}
+	var studio := Node3D.new()
+	studio.name = "AnimCaptureStudio"
+	root.add_child(studio)
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.16, 0.18, 0.21)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.80, 0.88)
+	env.ambient_light_energy = 0.85
+	world_env.environment = env
+	studio.add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
+	sun.light_energy = 1.6
+	studio.add_child(sun)
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(24.0, 24.0)
+	floor_mesh.mesh = plane
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.24, 0.26, 0.29)
+	floor_mat.roughness = 0.9
+	floor_mesh.material_override = floor_mat
+	var origin := Vector3(0.0, 220.0, 0.0)
+	floor_mesh.position = origin + Vector3(0.0, -1.1, 0.0)
+	studio.add_child(floor_mesh)
+
+	var vp := SubViewport.new()
+	vp.size = Vector2i(480, 270)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.own_world_3d = false
+	studio.add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	vp.add_child(cam)
+	cam.current = true
+	cam.look_at_from_position(origin + Vector3(3.4, 2.2, 5.2), origin + Vector3(0.0, 0.45, 0.0), Vector3.UP)
+
+	for sheet_name in sheets:
+		var kinds: Array = sheets[sheet_name]
+		var img_1080 := Image.create_empty(1920, 1080, false, Image.FORMAT_RGB8)
+		img_1080.fill(Color(0.08, 0.09, 0.11))
+		for row_idx in kinds.size():
+			var kind := String(kinds[row_idx])
+			var enemy = _game.combat.spawn_enemy(kind, origin)
+			enemy.hp = 100000.0
+			if "_rest" in enemy:
+				enemy._rest = 999.0
+			await _frames(2)
+			enemy.set_physics_process(false)
+			enemy.global_position = origin
+			enemy.rotation = Vector3.ZERO
+			if kind == "burrower":
+				enemy._set_hidden(false)
+			var driver = enemy._clips
+			var cam_pos := origin + Vector3(3.6, 2.4, 5.6)
+			var cam_aim := origin + Vector3(0.0, 0.5, 0.0)
+			if kind == "prop_crew":
+				cam_pos = origin + Vector3(4.8, 3.1, 7.2)
+				cam_aim = origin + Vector3(0.0, 1.3, 0.0)
+			elif kind == "kite_drone":
+				cam_pos = origin + Vector3(3.8, 2.3, 5.8)
+				cam_aim = origin + Vector3(0.0, 0.7, 0.0)
+			cam.look_at_from_position(cam_pos, cam_aim, Vector3.UP)
+
+			for col_idx in 4:
+				match col_idx:
+					0:
+						enemy.phase = enemy.Phase.ROAM
+						enemy._t = 0.0
+						enemy._atk = {}
+						for s in 12:
+							enemy._pose()
+							if driver != null:
+								driver._physics_process(dt)
+							enemy._update_reaction(dt)
+					1:
+						enemy.phase = enemy.Phase.WARN
+						enemy._t = enemy.warn_seconds * 0.88
+						enemy._atk = {"instance": 100 + row_idx, "row": enemy._facts_row(false), "phase": "windup", "progress": 0.88, "tele": null}
+						for s in 8:
+							enemy._pose()
+							if driver != null:
+								driver._physics_process(dt)
+							enemy._update_reaction(dt)
+					2:
+						enemy.phase = enemy.Phase.LIVE
+						enemy._t = 0.03
+						enemy._atk = {"instance": 100 + row_idx, "row": enemy._facts_row(false), "phase": "strike", "progress": 1.0, "tele": null}
+						if driver != null:
+							driver._on_attack_phase({"phase": "strike"})
+						for s in 3:
+							enemy._pose()
+							if driver != null:
+								driver._physics_process(dt)
+							enemy._update_reaction(dt)
+					3:
+						enemy.phase = enemy.Phase.ROAM
+						enemy._t = 0.0
+						enemy._atk = {}
+						for s in 25:
+							if driver != null:
+								driver._physics_process(dt)
+						enemy.react("stagger", Vector3.RIGHT)
+						if enemy._gait != null:
+							enemy._gait.flinch(Vector3.RIGHT, 1.2)
+						for s in 4:
+							enemy._pose()
+							if driver != null:
+								driver._physics_process(dt)
+							enemy._update_reaction(dt)
+				await process_frame
+				await process_frame
+				var cell: Image = vp.get_texture().get_image()
+				if cell.get_format() != Image.FORMAT_RGB8:
+					cell.convert(Image.FORMAT_RGB8)
+				img_1080.blit_rect(cell, Rect2i(0, 0, 480, 270), Vector2i(col_idx * 480, row_idx * 270))
+			enemy.free()
+		var p1080 := out_dir.path_join(sheet_name + "_1080p.png")
+		img_1080.save_png(p1080)
+		var img_720 := img_1080.duplicate()
+		img_720.resize(1280, 720, Image.INTERPOLATE_LANCZOS)
+		var p720 := out_dir.path_join(sheet_name + "_720p.png")
+		img_720.save_png(p720)
+		print("CAPTURED %s and %s" % [p1080, p720])
+	studio.free()
+	EnemyMotion.motion_scale = 1.0
+	EnemyClips.reset_for_tests()
+	EnemyMotion.headless_idle = false
+	_game.free()
+	quit(0)
+
+
+func _run() -> void:
+	var out_dir := _capture_out_dir()
+	if out_dir != "":
+		await _run_capture(out_dir)
+		return
+	_check_coverage()
+	_check_gait_flinch()
+	await _boot()
+	await _check_w23_clips_and_death()
+	_check_articulated_parts()
+	await _check_planted_traps()
+	_game.free()
+	quit(_t.verdict())

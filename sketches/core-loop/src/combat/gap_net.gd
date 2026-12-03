@@ -119,6 +119,9 @@ var _mat_slack: StandardMaterial3D
 var _crackling := false
 var _shock_attack := false
 var _shock_extra: Dictionary = {}
+var _batten: MeshInstance3D
+var _batten_rest := Vector3.ZERO
+var _pose_clock := 0.0
 static var _shared: Array = []
 
 
@@ -155,6 +158,9 @@ func _build_tool() -> void:
 			if part.flash >= 0:
 				mi.set_surface_override_material(part.flash, _material)
 			_visual_parent().add_child(mi)
+			if part.name == "GapNetBatten":
+				_batten = mi
+				_batten_rest = mi.position
 		return
 	var fallback_post := MeshInstance3D.new()
 	fallback_post.name = "GapNetPostFallback"
@@ -372,17 +378,43 @@ func _on_end() -> void:
 
 
 func _pose() -> void:
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	if motion > 0.0:
+		_pose_clock += get_physics_process_delta_time()
 	var charging := phase == Phase.WARN and not is_dead()
 	if not charging:
 		if _crackling:
 			_crackling = false
 			_settle()
+		if _batten != null:
+			if motion > 0.0 and phase == Phase.LIVE:
+				var snap := 1.0 - clampf(_t / 0.25, 0.0, 1.0)
+				_batten.position = _batten_rest + Vector3(0.0, -0.08 * snap * motion, 0.0)
+				_batten.rotation.z = deg_to_rad(6.0 * snap) * motion
+			elif motion > 0.0:
+				_batten.position = _batten_rest + Vector3(0.0, 0.03 * sin(_pose_clock * 2.6) * motion, 0.0)
+				_batten.rotation.z = deg_to_rad(2.5 * sin(_pose_clock * 2.2)) * motion
+			else:
+				_batten.position = _batten_rest
+				_batten.rotation = Vector3.ZERO
+		if motion > 0.0 and not is_dead():
+			var billow := (0.045 if phase == Phase.LIVE else 0.08) * sin(_pose_clock * (6.0 if phase == Phase.LIVE else 2.2)) * motion
+			for net in nets:
+				if net["live"] and is_instance_valid(net["mesh"]):
+					net["mesh"].global_position = (net["origin"] as Vector3) + (net["normal"] as Vector3) * billow
 		return
 	_crackling = true
 	var t := clampf(_warn_progress(), 0.0, 1.0)
 	var beat := fmod(_t * FlashGuard.rate(CRACKLE_RATE + CRACKLE_RATE_GAIN * t), 1.0)
 	var lit := beat < 0.2 + 0.5 * t
 	var shake := sin(_t * 70.0) * CRACKLE_SHAKE * t * EnemyMotion.motion_scale
+	if _batten != null:
+		if motion > 0.0:
+			_batten.position = _batten_rest + Vector3(0.0, 0.14 * t * motion, 0.0)
+			_batten.rotation.z = deg_to_rad(7.0 * t * sin(_pose_clock * 24.0)) * motion
+		else:
+			_batten.position = _batten_rest
+			_batten.rotation = Vector3.ZERO
 	for net in nets:
 		if not net["live"] or not is_instance_valid(net["mesh"]):
 			continue
