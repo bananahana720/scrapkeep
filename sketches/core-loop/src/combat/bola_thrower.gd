@@ -55,7 +55,7 @@ static func _seat() -> Basis:
 
 
 static func _parts() -> Dictionary:
-	return EnemyModelKit.slot_meshes(ModelVariants.path("res://assets/models/world_one/enemy_bola_thrower.glb"), "bola_thrower", {
+	return EnemyModelKit.slot_meshes(ModelVariantPaths.path("res://assets/models/world_one/enemy_bola_thrower.glb"), "bola_thrower", {
 		"accent": Palette.solid(Palette.HAZARD, 0.6),
 	})
 

@@ -409,7 +409,7 @@ func _build_kindness(tier: int) -> void:
 
 
 static func _kindness_pillar_mesh() -> Mesh:
-	var path := ModelVariants.path(KINDNESS_PILLAR_PATH)
+	var path := ModelVariantPaths.path(KINDNESS_PILLAR_PATH)
 	if ResourceLoader.exists(path):
 		var packed := load(path) as PackedScene
 		if packed != null:

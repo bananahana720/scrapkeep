@@ -120,7 +120,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	return EnemyModelKit.slot_meshes(ModelVariants.path("res://assets/models/world_one/enemy_mag_trapper.glb"), "mag_trapper", {
+	return EnemyModelKit.slot_meshes(ModelVariantPaths.path("res://assets/models/world_one/enemy_mag_trapper.glb"), "mag_trapper", {
 		"accent": Palette.solid(Palette.HAZARD, CORE_EMISSION),
 		"track_paint": ["MagDiscs", "MagTopDisc"],
 		"positions": ["MagTopDisc", "MagStack"],
