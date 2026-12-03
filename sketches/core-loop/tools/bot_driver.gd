@@ -2704,7 +2704,8 @@ func _lethal_pulse_soon(target: Node3D) -> bool:
 		return false
 	if _sheet_warden(target) or _is_flume_warden(target) or (target.has_method("staggered") and target.staggered()):
 		return false
-	if ChallengeDials.stage_mult("warden.pulse_damage", int(game.run.stage)) < 10.0:
+	var run = game.get("run")
+	if run == null or ChallengeDials.stage_mult("warden.pulse_damage", int(run.stage)) < 10.0:
 		return false
 	if not (target.has_method("is_charging") and target.is_charging()):
 		return false
