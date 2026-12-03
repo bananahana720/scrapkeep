@@ -44,6 +44,28 @@ static func reset_for_tests() -> void:
 	_cable_ink_mat = null
 
 
+static func bite_spark_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rays := 8
+	for i in rays:
+		var a := TAU * float(i) / float(rays)
+		var dir := Vector3(cos(a), sin(a) * 0.45, sin(a)).normalized()
+		var tip := dir * (0.48 if i % 2 == 0 else 0.32)
+		var up := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
+		var u := dir.cross(up).normalized() * 0.065
+		var v := dir.cross(u).normalized() * 0.065
+		var ring := [u, v, -u, -v]
+		for k in 4:
+			var p0: Vector3 = ring[k]
+			var p1: Vector3 = ring[(k + 1) % 4]
+			var n := (p1 - p0).cross(tip - p0).normalized()
+			for p in [p0, p1, tip]:
+				st.set_normal(n)
+				st.add_vertex(p)
+	return st.commit()
+
+
 static func is_reduced_motion(override_flag := false) -> bool:
 	return override_flag or EnemyMotion.motion_scale <= 0.0
 
@@ -306,7 +328,7 @@ class HarpoonHead extends MeshInstance3D:
 				target_jaw_angle = JAW_ANGLE_RETRACT
 				clamp_impulse = 0.0
 
-	func step_head(delta: float, live: bool, reduced_motion := false, accent_color := Color(-1.0, 0.0, 0.0, 0.0)) -> void:
+	func step_head(delta: float, live: bool, reduced_motion := false, accent_color := Color(-1.0, 0.0, 0.0, 0.0), tension := 0.0) -> void:
 		var dt := clampf(delta, 0.0, 0.05)
 		var calm := reduced_motion or EnemyMotion.motion_scale <= 0.0
 		live_pulse_age += dt
@@ -321,12 +343,15 @@ class HarpoonHead extends MeshInstance3D:
 				clamp_impulse = 0.0
 		_apply_jaws()
 		if _core_mat != null:
+			var t_clamped := clampf(tension, 0.0, 1.0)
 			var base_col := Palette.ARC if accent_color.r < 0.0 else accent_color
-			_core_mat.albedo_color = base_col
-			_core_mat.emission = base_col
-			var pulse := 1.0 if (calm or not live) else (0.85 + 0.15 * sin(live_pulse_age * TAU * 2.0))
+			var lit_col := base_col.lightened(0.28 * t_clamped)
+			_core_mat.albedo_color = lit_col
+			_core_mat.emission = lit_col
+			var pulse := 1.0 if (calm or not live) else (0.85 + 0.15 * sin(live_pulse_age * TAU * FlashGuard.rate(lerpf(2.0, 6.0, t_clamped))))
 			var clamp_boost := 0.0 if calm else FlashGuard.whiten(0.55) * clamp_impulse
-			var energy := (1.15 * pulse + clamp_boost) if live else 0.25
+			var tension_boost := 1.35 * t_clamped
+			var energy := ((1.15 + tension_boost) * pulse + clamp_boost) if live else 0.25
 			_core_mat.emission_energy_multiplier = FlashGuard.info(energy) if FlashGuard.on else energy
 
 	func aim_along(at: Vector3, forward_dir: Vector3) -> void:

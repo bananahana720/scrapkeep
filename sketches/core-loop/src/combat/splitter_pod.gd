@@ -1,6 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const Splitter := preload("res://src/combat/splitter.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BODY := "res://assets/models/world_one/enemy_splitter_piece.glb"
 const WIND_POSE := "e03_leap_spread"
 
@@ -27,6 +28,9 @@ var _glow: StandardMaterial3D
 var _body: Node3D
 var _rig: Node
 var _husk_age := -1.0
+var _fuse_collar: MeshInstance3D
+var _fuse_collar_mat: StandardMaterial3D
+var _fuse_spin := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -77,6 +81,19 @@ func _build_crew() -> void:
 	_base_color = Color.WHITE
 	_material.albedo_color = _base_color
 	_material.vertex_color_use_as_albedo = true
+	_fuse_collar = MeshInstance3D.new()
+	_fuse_collar.name = "FuseCollar"
+	_fuse_collar.mesh = CraftGeo.bevel_ring(BODY_RADIUS * 1.15, 0.14, 0.10, 16)
+	_fuse_collar_mat = Palette.solid(Palette.AMBER, GLOW_IDLE, false)
+	_fuse_collar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_fuse_collar.material_override = _fuse_collar_mat
+	_fuse_collar.position = Vector3(0.0, BODY_HALF * 0.45, 0.0)
+	_fuse_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body.add_child(_fuse_collar)
+
+
+func fuse_collar_scale() -> float:
+	return _fuse_collar.scale.x if _fuse_collar != null else 1.0
 
 
 func _commit(to_ball: Vector3) -> Node3D:
@@ -122,10 +139,27 @@ func _pose() -> void:
 	_wind_up()
 	if spent:
 		_glow.emission_energy_multiplier = GLOW_SPENT
+		if _fuse_collar != null:
+			_fuse_collar.visible = false
 		return
 	var burn := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
-	var blink := 0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(lerpf(3.0, 10.0, burn)))
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var blink := 1.0 if calm else (0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(lerpf(3.0, 10.0, burn))))
+	var col := Palette.AMBER.lerp(Palette.HAZARD, burn)
+	_glow.albedo_color = col
+	_glow.emission = col
 	_glow.emission_energy_multiplier = FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn * blink))
+	if _fuse_collar != null and _fuse_collar_mat != null:
+		_fuse_collar.visible = true
+		var dt := get_physics_process_delta_time()
+		if not calm:
+			_fuse_spin += dt * lerpf(1.6, 12.0, burn)
+			_fuse_collar.rotation.y = _fuse_spin
+		var swell := 1.0 + burn * (0.35 if calm else (0.55 + 0.25 * blink))
+		_fuse_collar.scale = Vector3(swell, 1.0 + burn * 0.4, swell)
+		_fuse_collar_mat.albedo_color = col
+		_fuse_collar_mat.emission = col
+		_fuse_collar_mat.emission_energy_multiplier = FlashGuard.spike(GLOW_IDLE, lerpf(GLOW_IDLE, GLOW_FUSE, burn))
 
 
 func fuse_progress() -> float:

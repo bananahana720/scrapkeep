@@ -5,6 +5,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 
 const HP := 600.0
 const DEFAULT_PLATING := 38.0
@@ -58,6 +59,10 @@ var _core: MeshInstance3D
 var _core_material: StandardMaterial3D
 var _plates: Array = []
 var _halo: MeshInstance3D
+var _rank_crown: MeshInstance3D
+var _rank_crown_mat: StandardMaterial3D
+var _rank_aura: MeshInstance3D
+var _rank_aura_mat: StandardMaterial3D
 var _pose_rig: Skeleton3D
 var _pose_bones := {}
 var _model_plate_material: StandardMaterial3D
@@ -106,6 +111,54 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		placeholder.free()
 	else:
 		_build_armour()
+	_build_rank_signifier()
+
+
+func _build_rank_signifier() -> void:
+	_rank_crown = MeshInstance3D.new()
+	_rank_crown.name = "MinibossRankCrown"
+	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp", 3)
+	_rank_crown_mat = Palette.solid(Palette.BRASS, FlashGuard.spike(1.1, 2.2), false)
+	_rank_crown.material_override = _rank_crown_mat
+	_rank_crown.position = Vector3(0.0, HALF_HEIGHT + 1.55, 0.0)
+	_rank_crown.scale = Vector3.ONE * 1.45
+	_rank_crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual_parent().add_child(_rank_crown)
+	_rank_aura = MeshInstance3D.new()
+	_rank_aura.name = "MinibossAuraRing"
+	_rank_aura.mesh = EliteAffixes.aura_ring_mesh(RADIUS + 1.15)
+	_rank_aura_mat = Palette.solid(Palette.COPPER, FlashGuard.spike(0.8, 1.8), false)
+	_rank_aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_rank_aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_rank_aura_mat.albedo_color = Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, FlashGuard.alpha(0.62))
+	_rank_aura.material_override = _rank_aura_mat
+	_rank_aura.position = Vector3(0.0, -HALF_HEIGHT + 0.16, 0.0)
+	_rank_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual_parent().add_child(_rank_aura)
+
+
+func _step_rank_signifier(delta: float) -> void:
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var weak := state == State.WEAK
+	var telegraphing := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.TURN]
+	var phase_boost := 1.0 + 0.35 * float(maxi(0, phase - 1))
+	var col := Palette.live() if weak else (Palette.HAZARD if telegraphing else (Palette.AMBER if phase >= 2 else Palette.BRASS))
+	if _rank_crown != null and _rank_crown_mat != null:
+		if not calm:
+			_rank_crown.rotate_y(delta * (3.6 if weak else (2.4 if telegraphing else 1.1)) * phase_boost)
+		var crown_s := 1.45 * phase_boost * (1.16 if weak else (1.08 if telegraphing else 1.0))
+		_rank_crown.scale = Vector3.ONE * crown_s
+		_rank_crown_mat.albedo_color = col
+		_rank_crown_mat.emission = col
+		_rank_crown_mat.emission_energy_multiplier = FlashGuard.spike(1.1, (3.2 if weak else 2.2) * phase_boost)
+	if _rank_aura != null and _rank_aura_mat != null:
+		if not calm:
+			_rank_aura.rotate_y(-delta * (1.8 if telegraphing else 0.9) * phase_boost)
+		var aura_s := 1.0 + (0.14 if telegraphing else 0.0) + 0.08 * float(maxi(0, phase - 1))
+		_rank_aura.scale = Vector3(aura_s, 1.0, aura_s)
+		_rank_aura_mat.albedo_color = Color(col.r, col.g, col.b, FlashGuard.alpha(0.75 if (weak or telegraphing) else 0.56))
+		_rank_aura_mat.emission = col
+		_rank_aura_mat.emission_energy_multiplier = FlashGuard.spike(0.8, (2.4 if weak else 1.7) * phase_boost)
 
 
 func state_name() -> String:
@@ -639,6 +692,7 @@ func _pose(delta: float) -> void:
 		_model_pose(delta)
 	else:
 		_primitive_pose(delta)
+	_step_rank_signifier(delta)
 	if not is_instance_valid(target):
 		return
 	if state in [State.STALK, State.CHARGE_BRACE, State.WEAK, State.SLAM_CROUCH, State.TURN, State.CUE]:

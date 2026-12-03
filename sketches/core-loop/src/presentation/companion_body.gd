@@ -4,6 +4,9 @@ const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 const MODEL_DIR := "res://assets/models/companion/assembled/"
 const PART_DIR := "res://assets/models/companion/"
@@ -63,6 +66,108 @@ var _halo: MeshInstance3D
 var _words: Array = []
 var _wired := false
 var assists_shown := 0
+var _expr_clock := 0.0
+var _chirp_lean := 0.0
+var _cheer_impulse := 0.0
+var _startle_impulse := 0.0
+var _bob_offset := 0.0
+
+
+static func reset_for_tests() -> void:
+	_painted_materials.clear()
+	_warned_empty_mesh = false
+
+
+static func _build_fin_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [
+		Vector3(-0.5, -0.5, 0.5), Vector3(0.5, -0.5, 0.5), Vector3(0.0, 0.5, 0.25),
+		Vector3(-0.5, -0.5, -0.5), Vector3(0.5, -0.5, -0.5), Vector3(0.0, 0.5, -0.35),
+	]
+	var tris := [
+		[0, 1, 2], [4, 3, 5],
+		[0, 2, 5], [0, 5, 3],
+		[1, 4, 5], [1, 5, 2],
+		[0, 3, 4], [0, 4, 1],
+	]
+	for tri in tris:
+		var a: Vector3 = pts[tri[0]]
+		var b: Vector3 = pts[tri[1]]
+		var c: Vector3 = pts[tri[2]]
+		var n := (b - a).cross(c - a).normalized()
+		for p in [a, b, c]:
+			st.set_normal(n)
+			st.add_vertex(p)
+	return st.commit()
+
+
+static func _build_exhaust_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 8
+	var tip := Vector3(0.0, 0.30, 0.0)
+	var bot := Vector3(0.0, -0.30, 0.0)
+	var r := 0.09
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var p0 := Vector3(cos(a0) * r, -0.30, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, -0.30, sin(a1) * r)
+		var n := (p1 - p0).cross(tip - p0).normalized()
+		for p in [p0, p1, tip]:
+			st.set_normal(n)
+			st.add_vertex(p)
+		for p in [bot, p1, p0]:
+			st.set_normal(Vector3.DOWN)
+			st.add_vertex(p)
+	return st.commit()
+
+
+static func _build_gem_mesh(r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 10
+	var rings := [[-r, 0.0], [-r * 0.55, r * 0.86], [0.0, r], [r * 0.55, r * 0.86], [r, 0.0]]
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		for k in rings.size() - 1:
+			var y0: float = rings[k][0]
+			var r0: float = rings[k][1]
+			var y1: float = rings[k + 1][0]
+			var r1: float = rings[k + 1][1]
+			var p00 := Vector3(c0 * r0, y0, s0 * r0)
+			var p10 := Vector3(c1 * r0, y0, s1 * r0)
+			var p11 := Vector3(c1 * r1, y1, s1 * r1)
+			var p01 := Vector3(c0 * r1, y1, s0 * r1)
+			var n := (mid * (y1 - y0) + Vector3.UP * (r0 - r1)).normalized()
+			if r0 > 0.0005:
+				for p in [p00, p10, p11]:
+					st.set_normal(n)
+					st.add_vertex(p)
+			if r1 > 0.0005:
+				for p in [p00, p11, p01]:
+					st.set_normal(n)
+					st.add_vertex(p)
+	return st.commit()
+
+
+func expression_bob() -> float:
+	return _bob_offset
+
+
+func expression_lean() -> float:
+	return _chirp_lean
+
+
+func expression_impulse() -> Vector2:
+	return Vector2(_cheer_impulse, _startle_impulse)
 
 
 func setup(ctx_ref) -> void:
@@ -192,6 +297,13 @@ func cue(event: String) -> void:
 	if row.is_empty():
 		return
 	_state = event
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	if not calm:
+		_chirp_lean = 1.0
+		if event in ["escape_acted", "stalled"]:
+			_startle_impulse = 1.0
+		elif event in ["assist_full", "escape_rearm", "assist_rise", "assist"]:
+			_cheer_impulse = 1.0
 	_beat(String(row["clip"]))
 	var audio = get_parent().get("audio") if get_parent() != null else null
 	if audio != null and audio.has_method("chirp"):
@@ -252,9 +364,7 @@ func _fallback() -> Node3D:
 	hull.mesh = box
 	for x in [-0.29, 0.29]:
 		var module := MeshInstance3D.new()
-		var stub := BoxMesh.new()
-		stub.size = Vector3(0.2, 0.3, 0.2)
-		module.mesh = stub
+		module.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.2, 0.3, 0.2))
 		module.position = Vector3(x, 0.38, 0.0)
 		hull.add_child(module)
 	return hull
@@ -296,10 +406,7 @@ func _add_halo(host: Node3D) -> void:
 		return
 	_halo = MeshInstance3D.new()
 	_halo.name = "AssistHalo"
-	var ring := TorusMesh.new()
-	ring.inner_radius = HALO_RADIUS - 0.03
-	ring.outer_radius = HALO_RADIUS
-	_halo.mesh = ring
+	_halo.mesh = EnemyBossCraft.reward_canister_band(HALO_RADIUS, 0.05)
 	_halo.material_override = _halo_material()
 	_halo.position = Vector3(0.0, HALO_LIFT, 0.0)
 	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -402,25 +509,15 @@ func _build_kit(adds: Array) -> void:
 		match add:
 			"fins":
 				for x in [-1.0, 1.0]:
-					_kit_part("Fin", PrismMesh.new(), grey, Vector3(x * 0.62, 0.18, -0.05), Vector3(0.1, 0.28, 0.64), Vector3(0.0, 0.0, -x * 0.5))
+					_kit_part("Fin", _build_fin_mesh(), grey, Vector3(x * 0.62, 0.18, -0.05), Vector3(0.1, 0.28, 0.64), Vector3(0.0, 0.0, -x * 0.5))
 			"double_halo":
-				var outer := TorusMesh.new()
-				outer.inner_radius = HALO_RADIUS + 0.06
-				outer.outer_radius = HALO_RADIUS + 0.09
-				_kit_part("OuterHalo", outer, glow, Vector3(0.0, HALO_LIFT, 0.0), Vector3.ONE, Vector3.ZERO)
+				_kit_part("OuterHalo", EnemyBossCraft.reward_canister_band(HALO_RADIUS + 0.08, 0.05), glow, Vector3(0.0, HALO_LIFT, 0.0), Vector3.ONE, Vector3.ZERO)
 			"exhaust":
 				for x in [-1.0, 1.0]:
-					var cone := CylinderMesh.new()
-					cone.top_radius = 0.0
-					cone.bottom_radius = 0.09
-					cone.height = 0.6
-					_kit_part("Exhaust", cone, glow, Vector3(x * 0.25, 0.05, 0.62), Vector3.ONE, Vector3(PI / 2.0, 0.0, 0.0))
+					_kit_part("Exhaust", _build_exhaust_mesh(), glow, Vector3(x * 0.25, 0.05, 0.62), Vector3.ONE, Vector3(PI / 2.0, 0.0, 0.0))
 			"core_crest":
-				var core := SphereMesh.new()
-				core.radius = 0.16
-				core.height = 0.32
-				_kit_part("Core", core, glow, Vector3(0.0, 0.3, 0.05), Vector3.ONE, Vector3.ZERO)
-				_kit_part("Crest", PrismMesh.new(), grey, Vector3(0.0, 0.62, -0.05), Vector3(0.06, 0.4, 0.3), Vector3.ZERO)
+				_kit_part("Core", _build_gem_mesh(0.16), glow, Vector3(0.0, 0.3, 0.05), Vector3.ONE, Vector3.ZERO)
+				_kit_part("Crest", _build_fin_mesh(), grey, Vector3(0.0, 0.62, -0.05), Vector3(0.06, 0.4, 0.3), Vector3.ZERO)
 
 
 func _show_marks() -> void:
@@ -513,10 +610,7 @@ func _add_lamp(host: Node3D, key: String) -> void:
 		return
 	_lamp = MeshInstance3D.new()
 	_lamp.name = "EscapeLamp"
-	var ball := SphereMesh.new()
-	ball.radius = LAMP_RADIUS
-	ball.height = LAMP_RADIUS * 2.0
-	_lamp.mesh = ball
+	_lamp.mesh = _build_gem_mesh(LAMP_RADIUS)
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
 	_lamp.material_override = mat
@@ -565,14 +659,32 @@ func _follow(delta: float) -> void:
 			_heading = blended.normalized()
 	var ball: Vector3 = player.shown_position()
 	var right := _heading.cross(Vector3.UP).normalized()
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	if calm:
+		_bob_offset = 0.0
+		_chirp_lean = 0.0
+		_cheer_impulse = 0.0
+		_startle_impulse = 0.0
+	else:
+		_expr_clock += delta
+		var bob_freq := 5.2 if _moving else 2.6
+		var bob_amp := 0.11 if _moving else 0.055
+		_bob_offset = sin(_expr_clock * bob_freq) * bob_amp + _cheer_impulse * 0.34 - _startle_impulse * 0.14
+		_chirp_lean = maxf(0.0, _chirp_lean - delta * 2.6)
+		_cheer_impulse = maxf(0.0, _cheer_impulse - delta * 2.4)
+		_startle_impulse = maxf(0.0, _startle_impulse - delta * 3.2)
 	var target := ball - _heading * BEHIND + right * SIDE * _grown
-	target.y = ball.y - Tuning.RADIUS + HULL_LIFT
+	target.y = ball.y - Tuning.RADIUS + HULL_LIFT + _bob_offset
 	if _snap:
 		global_position = target
 		_snap = false
 	else:
 		global_position = global_position.lerp(target, 1.0 - exp(-FOLLOW_RATE * delta))
-	global_basis = Basis.looking_at(_heading, Vector3.UP) * Basis.from_scale(Vector3.ONE * _grown)
+	var pitch := 0.0 if calm else (-0.28 * _chirp_lean - (0.08 if _moving else 0.0) + 0.24 * _startle_impulse)
+	var roll := 0.0 if calm else (sin(_expr_clock * 22.0) * 0.22 * _startle_impulse + sin(_expr_clock * 3.1) * 0.05)
+	var yaw_cheer := 0.0 if calm else (_cheer_impulse * 0.55)
+	var expr_rot := Basis(Vector3.UP, yaw_cheer) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
+	global_basis = Basis.looking_at(_heading, Vector3.UP) * expr_rot * Basis.from_scale(Vector3.ONE * _grown)
 	if not _is_beat():
 		_state = "follow" if _moving else "idle"
 		if _anim != null:

@@ -5,6 +5,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
+const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 const MODEL_DIR := "res://assets/models/grapple/"
@@ -585,9 +589,7 @@ func _build_tally_hardware(muts := {}) -> void:
 	rig_root.add_child(mount_node)
 	var bracket := MeshInstance3D.new()
 	bracket.name = "TallyClipBracket"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.24, 0.18, 0.28)
-	bracket.mesh = bm
+	bracket.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.24, 0.18, 0.28))
 	bracket.material_override = copper_mat
 	bracket.position = Vector3(0.42, 0.08, -0.58)
 	mount_node.add_child(bracket)
@@ -614,19 +616,13 @@ func _build_tally_hardware(muts := {}) -> void:
 		drive_node.name = "GrappleDrive"
 		var spool := MeshInstance3D.new()
 		spool.name = "TallyLeadSpool"
-		var sm := CylinderMesh.new()
-		sm.top_radius = 0.14
-		sm.bottom_radius = 0.14
-		sm.height = 0.12
-		spool.mesh = sm
-		spool.rotation.z = PI * 0.5
+		spool.mesh = HarpoonPhysicsRig.spool_mesh()
+		spool.scale = Vector3.ONE * 0.85
 		spool.material_override = copper_mat
 		drive_node.add_child(spool)
 		var spoke := MeshInstance3D.new()
 		spoke.name = "TallySpoolMarker"
-		var km := BoxMesh.new()
-		km.size = Vector3(0.14, 0.24, 0.04)
-		spoke.mesh = km
+		spoke.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.14, 0.24, 0.04))
 		spoke.material_override = amber_mat
 		drive_node.add_child(spoke)
 	socket_drive.add_child(drive_node)
@@ -638,20 +634,13 @@ func _build_tally_hardware(muts := {}) -> void:
 		line_node.name = "GrappleLine"
 		var lead := MeshInstance3D.new()
 		lead.name = "TallyPatchLead"
-		var lm := CylinderMesh.new()
-		lm.top_radius = 0.045
-		lm.bottom_radius = 0.045
-		lm.height = 1.0
-		lead.mesh = lm
-		lead.rotation.x = PI * 0.5
+		lead.mesh = EnemyBossCraft.dig_cable_segment(0.09, 0.09, 1.0)
 		lead.position = Vector3(0.0, 0.0, -0.5)
 		lead.material_override = sheath_mat
 		line_node.add_child(lead)
 		var stripe := MeshInstance3D.new()
 		stripe.name = "TallyCopperCore"
-		var cm := BoxMesh.new()
-		cm.size = Vector3(0.06, 0.06, 1.0)
-		stripe.mesh = cm
+		stripe.mesh = EnemyBossCraft.dig_cable_segment(0.06, 0.06, 1.0)
 		stripe.position = Vector3(0.0, 0.0, -0.5)
 		stripe.material_override = copper_mat
 		line_node.add_child(stripe)
@@ -665,9 +654,7 @@ func _build_tally_hardware(muts := {}) -> void:
 		head_node.name = "GrappleHead"
 		var boot := MeshInstance3D.new()
 		boot.name = "TallyClampBoot"
-		var boot_m := BoxMesh.new()
-		boot_m.size = Vector3(0.16, 0.14, 0.22)
-		boot.mesh = boot_m
+		boot.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.16, 0.14, 0.22))
 		boot.position = Vector3(0.0, 0.0, -0.10)
 		boot.material_override = amber_mat
 		head_node.add_child(boot)
@@ -676,9 +663,7 @@ func _build_tally_hardware(muts := {}) -> void:
 			jaw.name = "JawTop" if side_sign > 0.0 else "JawBot"
 			jaw.position = Vector3(0.0, side_sign * 0.04, -0.18)
 			var tooth := MeshInstance3D.new()
-			var tm := BoxMesh.new()
-			tm.size = Vector3(0.12, 0.05, 0.28)
-			tooth.mesh = tm
+			tooth.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.12, 0.05, 0.28))
 			tooth.position = Vector3(0.0, 0.0, -0.14)
 			tooth.material_override = copper_mat
 			jaw.add_child(tooth)
@@ -843,7 +828,56 @@ func step(delta: float) -> void:
 	_pose_line(fairlead, head_pos, line_active, span_len)
 	_step_drive(delta, state, line_active, fresh_hook, span_len)
 	_step_actuators(state, line_active)
+	_step_tension_craft(delta, state, fresh_hook, head_pos)
 	_draw_committed_geometry(state, fairlead)
+
+
+var _bite_spark_node: MeshInstance3D
+var _bite_spark_mat: StandardMaterial3D
+var _bite_spark_age := -1.0
+var _tension_glow := 0.0
+
+
+func _step_tension_craft(delta: float, state: Dictionary, fresh_hook: bool, head_pos: Vector3) -> void:
+	var hooked: bool = bool(state.get("hooked", false))
+	var winching: bool = bool(state.get("winching", false)) or int(state.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
+	_tension_glow = 1.0 if (hooked and winching) else (0.72 if hooked else 0.0)
+	if _materials.has("tally_amber"):
+		var amat := _materials["tally_amber"] as StandardMaterial3D
+		if amat != null:
+			amat.emission_energy_multiplier = FlashGuard.spike(0.35, 0.35 + 1.85 * _tension_glow)
+	if fresh_hook:
+		_bite_spark_age = 0.0
+		if _bite_spark_node == null:
+			_bite_spark_node = MeshInstance3D.new()
+			_bite_spark_node.name = "GrappleBiteSpark"
+			_bite_spark_node.mesh = HarpoonPhysicsRig.bite_spark_mesh()
+			_bite_spark_mat = Palette.solid(Palette.ARC, 2.4, false)
+			_bite_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_bite_spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_bite_spark_node.material_override = _bite_spark_mat
+			_bite_spark_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(_bite_spark_node)
+	if _bite_spark_node == null or _bite_spark_mat == null:
+		return
+	if _bite_spark_age >= 0.0:
+		_bite_spark_age += delta
+		var dur := 0.22
+		if _bite_spark_age >= dur:
+			_bite_spark_age = -1.0
+			_bite_spark_node.visible = false
+		else:
+			var u := clampf(_bite_spark_age / dur, 0.0, 1.0)
+			_bite_spark_node.visible = true
+			_bite_spark_node.global_position = head_pos
+			var s := 1.0 if MotionPrefs.reduced_motion else lerpf(0.55, 1.85, u)
+			_bite_spark_node.scale = Vector3.ONE * s
+			if not MotionPrefs.reduced_motion:
+				_bite_spark_node.rotate_y(delta * 8.5)
+			_bite_spark_mat.albedo_color = Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, FlashGuard.alpha(1.0 - u))
+			_bite_spark_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.8 * (1.0 - u * 0.5))
+	else:
+		_bite_spark_node.visible = false
 
 
 func _advance_timers(delta: float) -> void:

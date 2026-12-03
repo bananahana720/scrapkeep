@@ -68,9 +68,7 @@ func _build_tool() -> void:
 		_visual_parent().add_child(body)
 	_plate = MeshInstance3D.new()
 	if parts.is_empty():
-		var box := BoxMesh.new()
-		box.size = Vector3(PLATE_RADIUS * 1.6, 0.18, PLATE_RADIUS * 1.6)
-		_plate.mesh = box
+		_plate.mesh = CraftGeo.bevel_box(Vector3(PLATE_RADIUS * 1.6, 0.18, PLATE_RADIUS * 1.6), 0.06)
 		_plate.material_override = Palette.hazard_stripe()
 	else:
 		_plate.name = "RampPlate"

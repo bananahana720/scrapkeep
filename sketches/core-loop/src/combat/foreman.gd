@@ -3,6 +3,8 @@ extends "res://src/combat/enemy.gd"
 const SPECIAL_CUES := "res://src/combat/special_cues.gd"
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CraftGeo := preload("res://src/combat/elite_affixes.gd")
 
 signal special_tell(moment: String)
 signal wiped(crew: Array)
@@ -62,12 +64,56 @@ var _tether_mesh: ImmediateMesh
 var _tethers: MeshInstance3D
 var _tether_material: StandardMaterial3D
 var _sync_ring: MeshInstance3D
+var _horn_pulse: MeshInstance3D
+var _horn_pulse_mat: StandardMaterial3D
+var _horn_pulse_age := -1.0
+var _mend_beads: Array[MeshInstance3D] = []
+var _mend_bead_mat: StandardMaterial3D
+var _mend_clock := 0.0
 var _reels: Array = []
 static var _shared: Array = []
 static var _sockets: Dictionary = {}
 static var _asset_warned := false
 static var _sync_ring_mesh: ArrayMesh
 static var _sync_ring_material: StandardMaterial3D
+
+
+static func reset_for_tests() -> void:
+	_shared.clear()
+	_sockets.clear()
+	_asset_warned = false
+	_sync_ring_mesh = null
+	_sync_ring_material = null
+
+
+static func _build_horn_bell_mesh() -> ArrayMesh:
+	return CraftGeo.lathe_mesh([
+		[-0.50, 0.58], [-0.42, 0.62], [-0.15, 0.34], [0.25, 0.20], [0.50, 0.15],
+	], 14)
+
+
+static func _build_mend_bead_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := 0.20
+	var h := 0.34
+	var top := Vector3(0.0, h, 0.0)
+	var bot := Vector3(0.0, -h, 0.0)
+	var segs := 6
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var p0 := Vector3(cos(a0) * r, 0.0, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, 0.0, sin(a1) * r)
+		var n_up := (p1 - p0).cross(top - p0).normalized()
+		for p in [p0, p1, top]:
+			st.set_normal(n_up)
+			st.add_vertex(p)
+		var n_dn := (p0 - p1).cross(bot - p1).normalized()
+		for p in [p1, p0, bot]:
+			st.set_normal(n_dn)
+			st.add_vertex(p)
+	return st.commit()
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -125,21 +171,18 @@ func _fallback_body() -> void:
 	_base_color = Palette.RUST
 	_material.vertex_color_use_as_albedo = false
 	_material.albedo_color = _base_color
-	for item in [[Vector3(2.2, 3.4, 2.2), Palette.RUST, Vector3(0.0, -0.3, 0.0)],
-			[Vector3(0.3, 2.6, 0.3), Palette.CHARCOAL, Vector3(0.0, 2.7, 0.0)]]:
-		var mi := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = item[0]
-		mi.mesh = mesh
-		mi.material_override = _material if item[1] == Palette.RUST else Palette.solid(item[1])
-		mi.position = item[2]
-		pivot.add_child(mi)
+	var body := MeshInstance3D.new()
+	body.mesh = CraftGeo.bevel_box(Vector3(2.2, 3.4, 2.2), 0.12)
+	body.material_override = _material
+	body.position = Vector3(0.0, -0.3, 0.0)
+	pivot.add_child(body)
+	var mast := MeshInstance3D.new()
+	mast.mesh = CraftGeo.bevel_box(Vector3(0.32, 2.6, 0.32), 0.04)
+	mast.material_override = Palette.solid(Palette.CHARCOAL)
+	mast.position = Vector3(0.0, 2.7, 0.0)
+	pivot.add_child(mast)
 	var horn := MeshInstance3D.new()
-	var bell := CylinderMesh.new()
-	bell.top_radius = 0.15
-	bell.bottom_radius = 0.6
-	bell.height = 1.0
-	horn.mesh = bell
+	horn.mesh = _build_horn_bell_mesh()
 	_signal_material = Palette.solid(Palette.BRASS, 0.0)
 	horn.material_override = _signal_material
 	horn.position = Vector3(0.0, 4.4, -0.4)
@@ -234,6 +277,32 @@ func _build_tethers() -> void:
 	_sync_ring.position = Vector3(0.0, -half_height + 0.15, 0.0)
 	_sync_ring.visible = false
 	add_child(_sync_ring)
+	_horn_pulse = MeshInstance3D.new()
+	_horn_pulse.name = "ForemanHornPulse"
+	_horn_pulse.mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
+	_horn_pulse_mat = Palette.solid(Palette.AMBER, 2.4, false)
+	_horn_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_horn_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_horn_pulse.material_override = _horn_pulse_mat
+	_horn_pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_horn_pulse.position = _sockets.get("HornMouth", Vector3(0.0, 4.4, -0.8))
+	_horn_pulse.rotation.x = PI * 0.5
+	_horn_pulse.visible = false
+	add_child(_horn_pulse)
+	_mend_bead_mat = Palette.solid(Palette.BRASS, 1.8, false)
+	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+func horn_pulse_active() -> bool:
+	return _horn_pulse != null and _horn_pulse.visible
+
+
+func mend_bead_count() -> int:
+	var shown := 0
+	for bead in _mend_beads:
+		if is_instance_valid(bead) and bead.visible:
+			shown += 1
+	return shown
 
 
 func _physics_process(delta: float) -> void:
@@ -243,6 +312,8 @@ func _physics_process(delta: float) -> void:
 		_claimed = true
 		_claim()
 	_tick_hand(delta)
+	_step_horn_pulse(delta)
+	_mend_clock += delta
 	if not _in_play() or target == null:
 		_draw_tethers()
 		return
@@ -476,11 +547,37 @@ func standing_crew() -> Array:
 
 func _horn() -> void:
 	horns += 1
+	_horn_pulse_age = 0.0
+	if _horn_pulse != null and not _dead:
+		_horn_pulse.visible = true
+		_horn_pulse.scale = Vector3.ONE
 	if ResourceLoader.exists(SPECIAL_CUES):
 		load(SPECIAL_CUES).tell(self)
 	else:
 		special_tell.emit("tell")
 	_snap_formation()
+
+
+func _step_horn_pulse(delta: float) -> void:
+	if _horn_pulse == null or _horn_pulse_mat == null:
+		return
+	if _horn_pulse_age < 0.0 or _dead:
+		_horn_pulse.visible = false
+		return
+	_horn_pulse_age += delta
+	if _horn_pulse_age >= HORN_LEAD:
+		_horn_pulse_age = -1.0
+		_horn_pulse.visible = false
+		return
+	var t := clampf(_horn_pulse_age / HORN_LEAD, 0.0, 1.0)
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var s := 1.4 if calm else lerpf(0.9, 3.6, t)
+	_horn_pulse.scale = Vector3(s, 1.0, s)
+	var col := Palette.HAZARD if _overtime_active else Palette.AMBER
+	_horn_pulse_mat.albedo_color = Color(col.r, col.g, col.b, FlashGuard.alpha(1.0 - t))
+	_horn_pulse_mat.emission = col
+	_horn_pulse_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.8 * (1.0 - t * 0.6))
+	_horn_pulse.visible = true
 
 
 func prime_horn(lead_margin := 0.1) -> void:
@@ -589,13 +686,43 @@ func _draw_tethers() -> void:
 	_tether_mesh.clear_surfaces()
 	var members := standing_crew()
 	if members.is_empty() or _dead:
+		for bead in _mend_beads:
+			if is_instance_valid(bead):
+				bead.visible = false
 		return
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var speed := 1.65 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.75
+	if _mend_bead_mat != null:
+		var col := Palette.HAZARD if _overtime_active else (Palette.AMBER if _horn_pulse_age >= 0.0 else Palette.BRASS)
+		_mend_bead_mat.albedo_color = col
+		_mend_bead_mat.emission = col
+		_mend_bead_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 2.4 if _overtime_active else 1.7)
+	while _mend_beads.size() < members.size():
+		var bead := MeshInstance3D.new()
+		bead.name = "ForemanMendBead%d" % _mend_beads.size()
+		bead.mesh = _build_mend_bead_mesh()
+		bead.material_override = _mend_bead_mat
+		bead.top_level = true
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bead)
+		_mend_beads.append(bead)
 	_tether_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for i in members.size():
 		var reel: Vector3 = _reels[i % _reels.size()] if not _reels.is_empty() else TETHER_FALLBACK
-		_tether_mesh.surface_add_vertex(to_global(reel))
-		_tether_mesh.surface_add_vertex(members[i].global_position + Vector3.UP * 0.5)
+		var from_pt := to_global(reel)
+		var to_pt: Vector3 = members[i].global_position + Vector3.UP * 0.5
+		_tether_mesh.surface_add_vertex(from_pt)
+		_tether_mesh.surface_add_vertex(to_pt)
+		var bead := _mend_beads[i]
+		if is_instance_valid(bead):
+			var u := 0.5 if calm else fposmod(_mend_clock * speed + float(i) * 0.27, 1.0)
+			bead.global_position = from_pt.lerp(to_pt, u)
+			bead.scale = Vector3.ONE * (1.25 if (_overtime_active or _horn_pulse_age >= 0.0) else 0.9)
+			bead.visible = true
 	_tether_mesh.surface_end()
+	for j in range(members.size(), _mend_beads.size()):
+		if is_instance_valid(_mend_beads[j]):
+			_mend_beads[j].visible = false
 
 
 func _die() -> void:
@@ -622,6 +749,11 @@ func _die() -> void:
 		_tethers.visible = false
 	if _sync_ring != null:
 		_sync_ring.visible = false
+	if _horn_pulse != null:
+		_horn_pulse.visible = false
+	for bead in _mend_beads:
+		if is_instance_valid(bead):
+			bead.visible = false
 	super._die()
 
 
