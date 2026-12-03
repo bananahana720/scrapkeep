@@ -490,6 +490,7 @@ func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 		ctx.events.boss_weak_point_hit.emit(id)
 	if bool(answer["broke"]):
 		hands.erase(hand)
+		hand.button_bound = false
 		hand.take_damage(hand.hp + 1.0)
 
 
@@ -610,6 +611,7 @@ func _send_hand() -> void:
 		hands.append(hand)
 		if weak.active():
 			_assign_slot(hand)
+			hand.button_bound = true
 
 
 func _step_husk_takeover(delta: float) -> void:

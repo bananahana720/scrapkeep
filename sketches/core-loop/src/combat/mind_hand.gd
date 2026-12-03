@@ -39,6 +39,7 @@ var takeovers_started := 0
 var takeovers_interrupted := 0
 var takeovers_completed := 0
 var boss_phase := 1
+var button_bound := false
 var _takeover_husk: AllyHusk.HuskUnit = null
 var _takeover_cd := 2.0
 var _lens: Node3D
@@ -69,6 +70,22 @@ func _configure(threat: float) -> void:
 
 func _update_flash(delta: float) -> void:
 	super._update_flash(delta * HIT_FLASH_SPEEDUP)
+
+
+func crushable() -> bool:
+	return not button_bound
+
+
+func takes_no_damage() -> bool:
+	return button_bound
+
+
+func take_damage(amount: float) -> float:
+	if button_bound:
+		if not _dead:
+			flash()
+		return 0.0
+	return super(amount)
 
 
 func braced() -> bool:

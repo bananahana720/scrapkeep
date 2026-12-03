@@ -3346,7 +3346,7 @@ func _fight_mind_hand(hand: Node3D, delta: float) -> void:
 	if not game.player.kit.hooked and _cast_slot == 3:
 		_cast_phase = ""
 	_harpoon_hand(hand, delta)
-	_act(hand.global_position, hand, delta, hand)
+	_act(hand.global_position, hand, delta, null)
 	source.hold.erase("fire_held")
 	source.press.erase("fire_pressed")
 	source.press.erase("ultimate_pressed")
@@ -4120,8 +4120,9 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		var escape := _escape(threats, steer, fight if policy == "camper" else null)
 		_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		_specials(fight, true)
-		_drive(escape, aim, delta)
-		if boss_weak_active and (player.kit.on("claw_pull") or player.kit.on("blink") or player.kit.on("recoil")):
+		var evade_aim = null if (boss_weak_active and (player.kit.on("blink") or player.kit.on("claw_pull"))) else aim
+		_drive(escape, evade_aim, delta)
+		if boss_weak_active and (player.kit.on("claw_pull") or player.kit.on("recoil") or (player.kit.on("blink") and not _blink_safe_in_boss(escape, threats))):
 			source.press.erase("shift_pressed")
 			source.press.erase("movement_pressed")
 			source.hold.erase("shift_held")
@@ -4139,20 +4140,42 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
-	if mind_weak_active and player.kit.on("blink"):
-		var pad_n = _boss().get("pad") if _boss() != null else null
-		var near_edge: bool = is_instance_valid(pad_n) and _flat(player.ball_position(), pad_n.global_position) > float(_boss().PAD_RADIUS) - 12.0
-		var near_fight: bool = fight != null and is_instance_valid(fight) and _flat(player.ball_position(), fight.global_position) < 14.0
-		if near_edge or near_fight:
-			source.press.erase("shift_pressed")
-			source.press.erase("movement_pressed")
-			source.hold.erase("shift_held")
-			_shift_left = 0.0
+	if boss_weak_active and player.kit.on("blink") and not _blink_safe_in_boss(steer, [], fight):
+		source.press.erase("shift_pressed")
+		source.press.erase("movement_pressed")
+		source.hold.erase("shift_held")
+		_shift_left = 0.0
 	if mind_weak_active and class_id() == "tarn" and fight != null and is_instance_valid(fight) and _flat(player.ball_position(), fight.global_position) > 8.5:
 		source.hold.erase("fire_held")
 		source.press.erase("fire_pressed")
 	if brake:
 		source.hold["brake_held"] = true
+
+
+func _blink_safe_in_boss(goal_pt: Vector3, threats: Array, fight: Node3D = null) -> bool:
+	var boss = _boss()
+	if boss == null:
+		return true
+	var ball: Vector3 = game.player.ball_position()
+	var to_goal := Vector3(goal_pt.x - ball.x, 0.0, goal_pt.z - ball.z)
+	if to_goal.length() < 1.0:
+		return false
+	var yaw: float = game.camera.yaw
+	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	if to_goal.normalized().dot(forward) < 0.85:
+		return false
+	var pad_n = boss.get("pad")
+	if is_instance_valid(pad_n) and boss.get("PAD_RADIUS") != null:
+		var safe_r: float = 27.0 if String(boss.name) == "WakingBoss" else float(boss.PAD_RADIUS) - 4.0
+		if Vector2(ball.x + forward.x * 9.0 - pad_n.global_position.x, ball.z + forward.z * 9.0 - pad_n.global_position.z).length() > safe_r:
+			return false
+	var dest := Vector3(ball.x + forward.x * 8.0, boss.ground_height_at(ball + forward * 8.0) + 1.0, ball.z + forward.z * 8.0)
+	for h in threats:
+		if is_instance_valid(h) and h.has_method("contains") and h.contains(dest):
+			return false
+	if fight != null and is_instance_valid(fight) and _flat(dest, fight.global_position) < 3.5:
+		return false
+	return true
 
 
 func _threats() -> Array:
@@ -4187,7 +4210,7 @@ func _threats() -> Array:
 					hit_now = true
 					break
 		if hit_now:
-			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.55):
+			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
 				_imminent_boss_threat = true
 			out.append(h)
 			continue
@@ -4199,7 +4222,7 @@ func _threats() -> Array:
 				for d in [2.5, 5.5]:
 					if d < dist_s and h.contains(ball + dir_s * d):
 						out.append(h)
-						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.55):
+						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
 							_imminent_boss_threat = true
 						break
 	if _seen.size() > 64:
@@ -4533,7 +4556,7 @@ func _line_hands() -> void:
 	if not kit.hooked or not kit.on_body or not is_instance_valid(kit.anchor_body):
 		return
 	var body: Node3D = kit.anchor_body
-	if not body.is_in_group("enemy"):
+	if not body.is_in_group("enemy") or body.get("kind") == "mind_hand":
 		return
 	if not _is_flume_warden(body) and body.has_method("staggered") and body.staggered():
 		return

@@ -731,6 +731,8 @@ func _mind_hands() -> void:
 	_t.check("the hand's button is not a Warden point to the bot or the objective", mod.weak_open().is_empty(), "")
 	mod.ctx.spawner.strike(hand, "ram", 12.0)
 	_t.eq("a plain contact on the braced hand wears nothing", mod.weak.seal_hp("hand_0"), Mind.SEAL_HP)
+	mod.ctx.spawner.strike(hand, "bolt", 500.0)
+	_t.check("a button-bound hand does not die to ordinary damage before its button breaks", not hand.is_dead() and mod.hands.has(hand), "")
 	await physics_frame
 	_brace(mod, hand)
 	var hits := []
