@@ -47,6 +47,9 @@ const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const QuietGun := preload("res://src/presentation/quiet_gun.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -126,6 +129,12 @@ func _run() -> void:
 	Footings.plant_ignore_lines = true
 	RescueSite.model_path = "res://assets/models/__missing_cage__.glb"
 	MusicRows.stem_dir = "user://no_stems"
+	RescueSite.scarf_path = "res://assets/models/__missing_scarf__.glb"
+	HighdraftFx.shader_dir = "res://assets/materials/__missing_highdraft__/"
+	QuietGun.housing_path = "res://assets/models/__missing_housing__.glb"
+	var fx_root := Node3D.new()
+	root.add_child(fx_root)
+	WorldFx.current = fx_root
 
 	# Dirty module-owned statics (W46-T2) and root viewport state.
 	var start_size := root.size
@@ -349,6 +358,10 @@ func _run() -> void:
 	t.check("Footings.plant_ignore_lines resets to false", not Footings.plant_ignore_lines)
 	t.eq("RescueSite.model_path resets to MODEL", RescueSite.model_path, RescueSite.MODEL)
 	t.eq("MusicRows.stem_dir resets to empty", MusicRows.stem_dir, "")
+	t.eq("RescueSite.scarf_path resets to SCARF", RescueSite.scarf_path, RescueSite.SCARF)
+	t.check("WorldFx.current resets to null", typeof(WorldFx.current) == TYPE_NIL)
+	t.eq("HighdraftFx.shader_dir resets to SHADER_DIR", HighdraftFx.shader_dir, HighdraftFx.SHADER_DIR)
+	t.eq("QuietGun.housing_path resets to HOUSING", QuietGun.housing_path, QuietGun.HOUSING)
 
 	# Verify _schedule_next() runs only after process_tweens() drains killed tweens and after
 	# NOTIFICATION_PROCESS finishes, so the next test starts with no root children, no dead
