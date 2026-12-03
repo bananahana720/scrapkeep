@@ -6,6 +6,7 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 const SHELF_COLORS := [Palette.AMBER, Palette.COPPER, Palette.SANDSTONE, Palette.LEDGER]
@@ -13,12 +14,15 @@ const DETENTS := ["Idle", "Cruise", "Full tilt"]
 const SLEEVE_SIZE := Vector2(232.0, 44.0)
 const DECK := 300.0
 const CRATE_H := 360.0
+const OPEN_FADE := 0.12
 
 signal sleeve_chosen(id: String)
 
 var back: Button
 var play_button: Button
 var deck: Turntable
+var audio = null
+var last_audio_cue := ""
 
 var _count: Label
 var _note: Label
@@ -27,6 +31,9 @@ var _detents: Array[Button] = []
 var _sleeves := {}
 var _found := {}
 var _playing := ""
+var _menu_sounds := MenuSounds.new()
+var _open_tween: Tween
+var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -63,7 +70,7 @@ func _init() -> void:
 		for row in TuneRows.on_shelf(shelf):
 			var sleeve := Sleeve.new(row, SHELF_COLORS[shelf])
 			sleeve.pressed.connect(_on_sleeve.bind(String(row["id"])))
-			sleeve.focus_entered.connect(_show_note.bind(String(row["id"])))
+			sleeve.focus_entered.connect(_on_sleeve_focus.bind(String(row["id"])))
 			column.add_child(sleeve)
 			_sleeves[row["id"]] = sleeve
 	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
@@ -76,15 +83,64 @@ func _init() -> void:
 	add_child(buttons)
 	play_button = ChoiceButton.new("play", "key_space", "Play")
 	play_button.focus_mode = Control.FOCUS_NONE
+	play_button.pressed.connect(func(): _play_ui("menu_confirm"))
 	buttons.add_child(play_button)
 	for i in DETENTS.size():
 		var detent := ChoiceButton.new("detent_%d" % i, "key_%d" % (i + 1), DETENTS[i])
 		detent.toggle_mode = true
 		detent.focus_mode = Control.FOCUS_NONE
+		detent.pressed.connect(func(): _play_ui("menu_move"))
 		buttons.add_child(detent)
 		_detents.append(detent)
 	back = ChoiceButton.new("back", "key_esc", "Back")
+	back.pressed.connect(func(): _play_ui("menu_back"))
 	buttons.add_child(back)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
+		_play_open_transition()
+
+
+func _play_open_transition() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if UiTokens.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.78
+	_open_tween = create_tween()
+	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
+
+
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	var node := get_parent()
+	while node != null:
+		var g = node.get("game")
+		if g != null and g.has_method("audio"):
+			var a = g.audio()
+			if a != null and a.has_method("play"):
+				audio = a
+				return audio
+		var direct = node.get("audio")
+		if direct != null and direct.has_method("play"):
+			audio = direct
+			return audio
+		node = node.get_parent()
+	return null
+
+
+func _play_ui(cue: String) -> void:
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target == null:
+		return
+	var pitch := _menu_sounds.tactile_pitch(cue)
+	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 static func reading(profile, playing := "", detent := 2, sitting := false) -> Dictionary:
@@ -124,7 +180,9 @@ func focus_first() -> void:
 		if _found.has(id):
 			first = id
 			break
+	_suppress_focus_audio = true
 	_sleeves[first if first != "" else TuneRows.ids()[0]].grab_focus()
+	_suppress_focus_audio = false
 
 
 func focused_id() -> String:
@@ -152,7 +210,14 @@ func is_found(id: String) -> bool:
 
 
 func _on_sleeve(id: String) -> void:
+	_play_ui("menu_confirm" if _found.has(id) else "menu_back")
 	sleeve_chosen.emit(id)
+
+
+func _on_sleeve_focus(id: String) -> void:
+	_show_note(id)
+	if not _suppress_focus_audio:
+		_play_ui("menu_move")
 
 
 func _show_note(id: String) -> void:
@@ -240,6 +305,14 @@ class Turntable extends Control:
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
+		if UiTokens.reduced_motion:
+			var target_arm := 1.0 if playing() else 0.0
+			var changed := not is_equal_approx(arm, target_arm) or stamp_left > 0.0
+			arm = target_arm
+			stamp_left = maxf(0.0, stamp_left - delta)
+			if changed:
+				queue_redraw()
+			return
 		arm = move_toward(arm, 1.0 if playing() else 0.0, delta * 3.0)
 		if playing() and arm >= 1.0:
 			turn = fmod(turn + delta * TAU * RPM / 60.0, TAU)
@@ -284,7 +357,9 @@ class Turntable extends Control:
 		if stamp_left > 0.0:
 			var a := clampf(stamp_left / STAMP * 1.6, 0.0, 1.0)
 			var at := Vector2(s.x * 0.08, s.y * 0.14)
-			draw_set_transform(at, -0.12, Vector2.ONE * lerpf(1.0, 1.25, a))
+			var rot := 0.0 if UiTokens.reduced_motion else -0.12
+			var scl := Vector2.ONE if UiTokens.reduced_motion else Vector2.ONE * lerpf(1.0, 1.25, a)
+			draw_set_transform(at, rot, scl)
 			draw_string(UiFonts.bold(), Vector2(2, 2), WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Color(Palette.CHARCOAL, a))
 			draw_string(UiFonts.bold(), Vector2.ZERO, WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Color(Palette.AMBER, a))
 			draw_set_transform(Vector2.ZERO)
