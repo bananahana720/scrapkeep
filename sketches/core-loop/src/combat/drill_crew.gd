@@ -39,6 +39,10 @@ var _jet_hit := false
 var _plate: MeshInstance3D
 var _bit: MeshInstance3D
 var _bit_rest := Vector3.ZERO
+var _bit_rest_basis := Basis.IDENTITY
+var _plate_rest := Vector3.ZERO
+var _auger_spin := 0.0
+var _plate_rattle := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -72,14 +76,20 @@ func _build_tool() -> void:
 			_visual_parent().add_child(mi)
 			if part.name == "DrillPlate":
 				_plate = mi
+				_plate_rest = mi.position
 			elif part.name == "DrillBit":
 				_bit = mi
 				_bit_rest = mi.position
+				_bit_rest_basis = mi.basis
 		return
 	_box(Vector3(1.6, 0.9, 1.6), Palette.CHARCOAL, Vector3(0.0, 0.5, 1.3))
 	_plate = _box(Vector3(2.2, 1.8, 0.25), Palette.BRASS, Vector3(0.0, 0.6, -1.0), 0.4)
+	_plate_rest = _plate.position
 	var bit := _cylinder(0.45, 2.4, Palette.HAZARD, Vector3(0.0, 0.5, 2.4), 0.6)
 	bit.rotation.x = PI * 0.5
+	_bit = bit
+	_bit_rest = bit.position
+	_bit_rest_basis = bit.basis
 
 
 static func warm_model() -> void:
@@ -109,6 +119,24 @@ func _pose() -> void:
 		elif phase == Phase.LIVE:
 			withdrawal = 1.0 - clampf(_t / live_seconds, 0.0, 1.0)
 	_bit.position = _bit_rest - Vector3(0.0, 0.0, 0.25 * withdrawal)
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	if motion <= 0.0:
+		_bit.basis = _bit_rest_basis
+		if _plate != null:
+			_plate.position = _plate_rest
+		return
+	var dt := get_physics_process_delta_time()
+	var rpm := 2.4
+	if phase == Phase.WARN:
+		rpm = lerpf(4.0, 26.0, withdrawal * withdrawal)
+	elif phase == Phase.LIVE:
+		rpm = 30.0 * (1.0 - clampf(_t / maxf(live_seconds, 0.05), 0.0, 1.0)) + 4.0
+	_auger_spin = wrapf(_auger_spin + rpm * dt * motion, -PI, PI)
+	_bit.basis = _bit_rest_basis * Basis(Vector3.BACK, _auger_spin)
+	if _plate != null and _plate.visible:
+		_plate_rattle = maxf(0.0, _plate_rattle - dt * 4.0)
+		var buzz := (0.012 * withdrawal + 0.04 * _plate_rattle) * sin(_auger_spin * 5.0) * motion
+		_plate.position = _plate_rest + Vector3(buzz, absf(buzz) * 0.5, 0.0)
 
 
 func absorbs_hit(result: Dictionary) -> bool:
@@ -121,6 +149,9 @@ func _on_end() -> void:
 	live_seconds = PRIMARY_LIVE
 	if _bit != null:
 		_bit.position = _bit_rest
+		_bit.basis = _bit_rest_basis
+	if _plate != null:
+		_plate.position = _plate_rest
 
 
 func _use_core_jet() -> bool:
@@ -237,6 +268,9 @@ func _jet_hit_check() -> void:
 
 
 func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
+	_plate_rattle = 1.0
+	if _gait != null:
+		_gait.flinch(_react_direction, 0.85)
 	if result.get("full", false) and plates > 0:
 		plates -= 1
 		plates_popped += 1

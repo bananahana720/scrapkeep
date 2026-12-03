@@ -20,6 +20,12 @@ const GROUND_MAX := 0.6
 const GLANCE := 0.6
 const HOP_LIFT := 0.14
 const HOP := 0.3
+const FLINCH_RISE := 0.035
+const FLINCH_DURATION := 0.26
+const FLINCH_ANGLE := 0.26
+const FLINCH_KICK := 0.14
+const BANK_GAIN := 0.035
+const BANK_MAX := 0.12
 
 var steps := true
 var tilt := Transform3D.IDENTITY
@@ -37,6 +43,10 @@ var _glance := 0.0
 var _glance_left := 0.0
 var _hop_age := -1.0
 var _ground := Vector3.UP
+var _recoil_dir := Vector3.ZERO
+var _recoil_age := -1.0
+var _recoil_strength := 0.0
+var _bank := 0.0
 
 
 func aim(yaw: float) -> void:
@@ -51,6 +61,19 @@ func glance(yaw: float) -> void:
 
 func hop() -> void:
 	_hop_age = 0.0
+
+
+func flinch(direction: Vector3, strength := 1.0) -> void:
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	if flat.length_squared() < 0.0001:
+		flat = Vector3(sin(_yaw), 0.0, cos(_yaw))
+	_recoil_dir = flat.normalized()
+	_recoil_strength = clampf(strength, 0.15, 1.5)
+	_recoil_age = 0.0
+
+
+func flinching() -> bool:
+	return _recoil_age >= 0.0 and _recoil_age < FLINCH_DURATION
 
 
 func hold() -> void:
@@ -73,6 +96,7 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	if not is_nan(_root_yaw):
 		_yaw = wrapf(_yaw - angle_difference(_root_yaw, root_yaw), -PI, PI)
 	_root_yaw = root_yaw
+	var prev_yaw := _yaw
 	_glance_left = maxf(0.0, _glance_left - delta)
 	if _glance_left > 0.0 and not _catching:
 		_aim = _glance
@@ -84,6 +108,7 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		if absf(_yaw) < 0.001:
 			_yaw = 0.0
 	_aim = NAN
+	var yaw_rate := angle_difference(prev_yaw, _yaw) / delta
 	var spin := Basis(Vector3.UP, _yaw)
 	var scale := EnemyMotion.motion_scale
 	var planar := Vector3(velocity.x, 0.0, velocity.z)
@@ -105,8 +130,33 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		_hop_age += delta
 		if _hop_age >= HOP:
 			_hop_age = -1.0
-	var roll := STEP_ROLL * sin(phase) * _step_mix * scale
-	turn = Transform3D(spin * Basis(Vector3.BACK, roll), Vector3(0.0, lift, 0.0))
+	var target_bank := clampf(-yaw_rate * BANK_GAIN * clampf(speed / WALK_REF, 0.0, 1.0), -BANK_MAX, BANK_MAX) if walking else 0.0
+	_bank = lerpf(_bank, target_bank, 1.0 - exp(-10.0 * delta))
+	if absf(_bank) < 0.0005 and absf(target_bank) < 0.0005:
+		_bank = 0.0
+	var recoil_k := 0.0
+	if _recoil_age >= 0.0:
+		if _recoil_age < FLINCH_RISE:
+			recoil_k = _recoil_age / FLINCH_RISE
+		else:
+			var rem := clampf((_recoil_age - FLINCH_RISE) / (FLINCH_DURATION - FLINCH_RISE), 0.0, 1.0)
+			recoil_k = (1.0 - rem * rem * (3.0 - 2.0 * rem)) - 0.16 * sin(PI * rem) * (1.0 - rem)
+		_recoil_age += delta
+		if _recoil_age >= FLINCH_DURATION:
+			_recoil_age = -1.0
+	var recoil_offset := Vector3.ZERO
+	var recoil_basis := Basis.IDENTITY
+	if absf(recoil_k) > 0.0001 and scale > 0.0 and _recoil_dir.length_squared() > 0.0001:
+		var local_dir := body.global_basis.inverse() * _recoil_dir
+		local_dir.y = 0.0
+		if local_dir.length_squared() > 0.0001:
+			local_dir = local_dir.normalized()
+			recoil_offset = local_dir * (FLINCH_KICK * _recoil_strength * recoil_k * scale)
+			var recoil_axis := Vector3.UP.cross(local_dir)
+			if recoil_axis.length_squared() > 0.0001:
+				recoil_basis = Basis(recoil_axis.normalized(), FLINCH_ANGLE * _recoil_strength * recoil_k * scale)
+	var roll := (STEP_ROLL * sin(phase) * _step_mix + _bank) * scale
+	turn = Transform3D(spin * Basis(Vector3.BACK, roll), Vector3(recoil_offset.x, lift, recoil_offset.z))
 	var pivot := Vector3(0.0, -foot, 0.0)
 	var lay := Basis.IDENTITY
 	var sink := 0.0
@@ -123,8 +173,8 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	if angle > 0.0001:
 		var local := body.global_basis.inverse() * _tilt
 		lean = Basis(Vector3.UP.cross(local).normalized(), angle)
-	if slope > 0.001 or angle > 0.0001:
-		tilt = Transform3D(Basis.IDENTITY, pivot + Vector3.DOWN * sink) * Transform3D(lay * lean, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+	if slope > 0.001 or angle > 0.0001 or recoil_basis != Basis.IDENTITY:
+		tilt = Transform3D(Basis.IDENTITY, pivot + Vector3.DOWN * sink) * Transform3D(lay * lean * recoil_basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
 
 
 func yaw() -> float:

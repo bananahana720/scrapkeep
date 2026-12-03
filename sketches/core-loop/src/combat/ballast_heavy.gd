@@ -53,8 +53,11 @@ var staked := false
 
 var _scan := 0.0
 var _slab: MeshInstance3D
+var _body: MeshInstance3D
+var _body_rest_y := 0.0
 var _brakes: MeshInstance3D
 var _brakes_y := 0.0
+var _pose_clock := 0.0
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
@@ -94,6 +97,9 @@ func _build_tool() -> void:
 			if part.name == "BallastBrakes":
 				_brakes = mi
 				_brakes_y = mi.position.y
+			elif part.name == "BallastBody":
+				_body = mi
+				_body_rest_y = mi.position.y
 		return
 	_slab = _box(SLAB_SIZE, Palette.CHARCOAL, Vector3(0.0, CREW_HALF + 0.6, 0.0), 0.0, _visual_parent())
 	for side in [-1.0, 1.0]:
@@ -158,6 +164,8 @@ func _beach() -> void:
 
 
 func take_damage(amount: float) -> float:
+	if _gait != null and not _dead:
+		_gait.flinch(_react_direction, 0.65)
 	return super(amount if beached else amount * DAMAGE_TAKEN)
 
 
@@ -273,12 +281,32 @@ func _on_end() -> void:
 
 func _pose() -> void:
 	var lift := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	if motion > 0.0:
+		_pose_clock += get_physics_process_delta_time()
 	if _brakes != null:
 		_brakes.position.y = _brakes_y - BRAKE_DROP * lift
+	if _body != null:
+		if motion <= 0.0:
+			_body.position.y = _body_rest_y
+			_body.rotation = Vector3.ZERO
+		elif phase == Phase.WARN:
+			var ease_l := lift * lift * (3.0 - 2.0 * lift)
+			var tremor := 0.025 * lift * sin(_pose_clock * 30.0) if lift > 0.65 else 0.0
+			_body.position.y = _body_rest_y + (0.36 * ease_l + tremor) * motion
+			_body.rotation.x = deg_to_rad(-14.0 * ease_l) * motion
+		elif phase == Phase.LIVE:
+			var slam_u := 1.0 - clampf(_t / maxf(PRIMARY_LIVE, 0.05), 0.0, 1.0)
+			_body.position.y = _body_rest_y - 0.16 * slam_u * motion
+			_body.rotation.x = deg_to_rad(16.0 * slam_u) * motion
+		else:
+			_body.position.y = _body_rest_y + 0.04 * absf(sin(_pose_clock * 2.1)) * motion
+			_body.rotation.x = 0.0
 	if _slab == null or beached:
 		return
-	_slab.position.y = CREW_HALF + 0.6 + 1.0 * lift
-	_slab.rotation.x = -0.3 * lift
+	var slab_slam := -0.22 * (1.0 - clampf(_t / maxf(PRIMARY_LIVE, 0.05), 0.0, 1.0)) * motion if phase == Phase.LIVE and motion > 0.0 else 0.0
+	_slab.position.y = CREW_HALF + 0.6 + 1.0 * lift + slab_slam
+	_slab.rotation.x = -0.3 * lift + (0.28 * (1.0 - clampf(_t / maxf(PRIMARY_LIVE, 0.05), 0.0, 1.0)) * motion if phase == Phase.LIVE else 0.0)
 
 
 func _plant_stake() -> void:

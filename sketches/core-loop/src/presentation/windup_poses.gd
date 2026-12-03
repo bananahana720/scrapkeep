@@ -17,8 +17,28 @@ const POSES := {
 	"e14_lip_raise": {"wind": [18.0, 0.0, 0.0, 0.94], "release": [-14.0, 0.0, 0.0, 1.06]},
 	"e15_cup_splay": {"wind": [0.0, 0.0, 0.0, 0.84], "release": [0.0, 0.0, 0.0, 1.12]},
 	"e16_vents_open": {"wind": [0.0, 0.0, 0.0, 1.10], "release": [0.0, 0.0, 0.0, 0.88]},
+	"e17_rack_bow": {"wind": [-14.0, 0.0, 0.0, 0.88], "release": [18.0, 0.0, 0.0, 1.14]},
 	"e18_elbow_telescope": {"wind": [8.0, 0.0, 0.0, 1.12], "release": [-10.0, 0.0, 0.0, 0.94]},
-	"e31_prop_kicked": {"wind": [10.0, 0.0, 0.0, 0.90], "release": [-12.0, 0.0, 0.0, 1.08]},
+	"e19_mound_rise": {"wind": [14.0, 0.0, 0.0, 0.78], "release": [-16.0, 0.0, 0.0, 1.24]},
+	"e20_bit_lower": {"wind": [18.0, 0.0, -8.0, 0.86], "release": [-16.0, 0.0, 10.0, 1.14]},
+	"e21_lamps_open": {"wind": [12.0, 8.0, 0.0, 1.14], "release": [-10.0, -8.0, 0.0, 0.88]},
+	"e22_disc_cock": {"wind": [12.0, 10.0, 34.0, 0.92], "release": [-10.0, -10.0, -32.0, 1.08]},
+	"e23_hook_swing": {"wind": [18.0, -8.0, 16.0, 0.86], "release": [-14.0, 8.0, -18.0, 1.12]},
+	"e24_wings_fold": {"wind": [24.0, 0.0, 0.0, 1.16], "release": [-28.0, 0.0, 0.0, 0.84]},
+	"e25_pod_glow": {"wind": [0.0, 0.0, 0.0, 1.22], "release": [0.0, 0.0, 0.0, 0.78]},
+	"e26_tube_suck": {"wind": [16.0, 0.0, 0.0, 0.86], "release": [-18.0, 0.0, 0.0, 1.16]},
+	"e27_coil_swell": {"wind": [8.0, 0.0, 0.0, 1.16], "release": [-12.0, 0.0, 0.0, 0.86]},
+	"e30_jaw_part": {"wind": [-10.0, 0.0, 0.0, 0.80], "release": [14.0, 0.0, 0.0, 1.22]},
+	"e31_prop_kicked": {"wind": [16.0, -6.0, 0.0, 0.86], "release": [-16.0, 6.0, 0.0, 1.12]},
+	"e32_claws_brace": {"wind": [22.0, 0.0, 0.0, 1.18], "release": [-24.0, 0.0, 0.0, 0.78]},
+	"e33_net_crackle": {"wind": [10.0, 6.0, 0.0, 1.12], "release": [-10.0, -6.0, 0.0, 0.90]},
+	"e34_hook_swing_out": {"wind": [8.0, 8.0, 26.0, 1.06], "release": [-8.0, -8.0, -24.0, 0.94]},
+	"e35_leaf_hoist": {"wind": [16.0, 0.0, 0.0, 1.16], "release": [-18.0, 0.0, 0.0, 0.84]},
+	"e36_skip_route_brace": {"wind": [-14.0, 0.0, 0.0, 0.88], "release": [10.0, 0.0, 0.0, 1.12]},
+	"e37_bucket_tip": {"wind": [20.0, 0.0, 0.0, 1.12], "release": [-22.0, 0.0, 0.0, 0.88]},
+	"e38_harpoon_run_out": {"wind": [10.0, 0.0, 20.0, 0.94], "release": [-12.0, 0.0, -18.0, 1.08]},
+	"e39_spool_wind": {"wind": [12.0, 10.0, -18.0, 1.08], "release": [-10.0, -10.0, 20.0, 0.92]},
+	"e40_reel_ratchet": {"wind": [12.0, 6.0, 22.0, 1.06], "release": [-12.0, -6.0, -22.0, 0.94]},
 }
 const SHIVER_FROM := 0.75
 const SHIVER_DEGREES := 2.5
@@ -61,4 +81,5 @@ static func release(pose: String, age: float, motion := 1.0) -> Basis:
 		var hit: Array = POSES[pose]["release"]
 		return _basis([lerpf(wind[0], hit[0], k), lerpf(wind[1], hit[1], k), lerpf(wind[2], hit[2], k), lerpf(wind[3], hit[3], k)], motion)
 	var e := (age - RELEASE_SNAP) / (RELEASE_SECONDS - RELEASE_SNAP)
-	return _basis(POSES[pose]["release"], (1.0 - e * e * (3.0 - 2.0 * e)) * motion)
+	var settle := (1.0 - e * e * (3.0 - 2.0 * e)) - 0.14 * sin(PI * e) * (1.0 - e)
+	return _basis(POSES[pose]["release"], settle * motion)
