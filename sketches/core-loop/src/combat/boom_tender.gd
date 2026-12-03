@@ -2,6 +2,11 @@ extends "res://src/combat/counter.gd"
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+
+
+static func reset_for_tests() -> void:
+	PropMeshes.reset_for_tests()
 
 const BODY := "res://assets/models/world_one/enemy_boom_tender.glb"
 const HULL_RADIUS := 1.3
@@ -93,12 +98,8 @@ func _build_tool() -> void:
 	_boom.position.y = -BOOM_DROP
 	dress.add_child(_boom)
 	if parts.is_empty():
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.3
-		cyl.bottom_radius = 0.3
-		cyl.height = 0.9
-		cyl.material = Palette.solid(Palette.RUST)
-		_lay_boom(cyl, Vector3(0.0, 0.85, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
+		var drum := _crafted_fallback_float()
+		_lay_boom(drum, Vector3(0.0, 0.85, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
 		return
 	_crew.free()
 	_crew = null
@@ -127,17 +128,51 @@ func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 		_floats.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(at.x, at.y, -float(FLOAT_OUT[i]))))
 	_buoy_rest_xform = Transform3D(turn.scaled(Vector3.ONE * BUOY_SCALE), Vector3(at.x, at.y, -BUOY_OUT))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
-	var lamp := BoxMesh.new()
-	lamp.size = Vector3(0.14, 0.12, 0.14)
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.vertex_color_use_as_albedo = true
-	lamp.material = glow
+	var lamp := _crafted_lamp_mesh()
 	_lamps = _multimesh("BoomLamps", lamp, FLOAT_OUT.size(), true)
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in FLOAT_OUT.size():
 		_lamps.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, at.y + 0.34, -float(FLOAT_OUT[i]))))
 	_lamp(-1)
+
+
+static func _crafted_fallback_float() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.30, 0.30, 0.90, 10, 0.045, 0.8)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.35, 0.35, 0.18, 10, 0.03, 0.8)
+	st.generate_tangents()
+	var built: ArrayMesh = st.commit()
+	built.surface_set_material(0, Palette.solid(Palette.RUST))
+	return built
+
+
+static func _crafted_lamp_mesh() -> ArrayMesh:
+	var lens_st := SurfaceTool.new()
+	lens_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(lens_st, Vector3(0.0, -0.045, 0.0), 0.095, 0.088, 0.04, 8, 0.008, 1.0)
+	PropMeshes.bevel_cyl(lens_st, Vector3(0.0, 0.01, 0.0), 0.082, 0.072, 0.08, 8, 0.01, 1.0)
+	PropMeshes.bevel_cyl(lens_st, Vector3(0.0, 0.068, 0.0), 0.072, 0.016, 0.045, 8, 0.006, 1.0)
+	var raw_lens := lens_st.commit()
+	var arrays := raw_lens.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in verts.size():
+		st.set_color(Color.WHITE)
+		if i < norms.size():
+			st.set_normal(norms[i])
+		if i < uvs.size():
+			st.set_uv(uvs[i])
+		st.add_vertex(verts[i])
+	var built: ArrayMesh = st.commit()
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	built.surface_set_material(0, glow)
+	return built
 
 
 func _multimesh(node_name: String, mesh: Mesh, count: int, colours: bool) -> MultiMeshInstance3D:
