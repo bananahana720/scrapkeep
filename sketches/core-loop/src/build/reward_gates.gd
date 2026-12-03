@@ -463,7 +463,9 @@ static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 				CraftMeshes.bevel_cyl(st, Vector3(sx, 0.0, 0.24), 0.06, 0.05, 0.08, 6, 0.01, 1.0,
 					Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 	st.generate_tangents()
-	return st.commit()
+	var built: ArrayMesh = st.commit()
+	built.set_meta("topper_shape", "prism" if resolved in ["rare", "relic", "evolved"] else "slab")
+	return built
 
 
 func _relic_heart_mesh() -> ArrayMesh:
