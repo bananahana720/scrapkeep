@@ -5,6 +5,8 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 
 
 const VIEW := Vector2i(300, 240)
@@ -15,6 +17,7 @@ const TAG_HEIGHT := 0.16
 const MARGIN := float(UiTokens.GAP_XL)
 const VIEW_MIN := 0.6
 
+var reduced_motion := false
 var shell
 var lines: Array[String] = []
 var _pivot: Node3D
@@ -121,13 +124,26 @@ func _stand_in(wanted: bool) -> void:
 	if _ball != null:
 		return
 	_ball = MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	_ball.mesh = sphere
-	_ball.material_override = Palette.solid(Palette.CHARCOAL.lerp(Palette.SLATE, 0.4), 0.0)
+	_ball.name = "InspectionCore"
+	_ball.mesh = _craft_inspection_core()
+	_ball.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.SLATE, 0.4), 0.72, 0.28, 0.0, "build_core", true, 2.2)
 	_pivot.add_child(_ball)
 	_pivot.move_child(_ball, 0)
+
+
+static func _craft_inspection_core() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.94, 0.94, 1.74, 16, 0.34, 0.55)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.04, 1.04, 0.24, 16, 0.05, 0.75)
+	for sy in [-0.82, 0.82]:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, sy, 0.0), 0.48, 0.42, 0.18, 12, 0.035, 0.9)
+	for i in 4:
+		var a := PI * 0.5 * float(i)
+		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.94, 0.0, sin(a) * 0.94))
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.18, 0.34, 0.26), 0.035, 1.0, xf)
+	st.generate_tangents()
+	return st.commit()
 
 
 func layout(screen: Vector2, column_left: float) -> void:
@@ -153,5 +169,5 @@ func _line(text: String) -> Label:
 
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
+	if is_visible_in_tree() and not reduced_motion and not HighdraftFx.preferred:
 		_pivot.rotate_y(TURN * delta)

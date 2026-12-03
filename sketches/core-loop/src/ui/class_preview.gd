@@ -11,12 +11,13 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const YARD_KIT := "res://assets/models/world_one/bay_kit.glb"
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
 const LOOP := 3.6
 const MENU_EXPOSURE := 1.75
-const REST := {"pylon_engineer": 0.54, "runner_gunner": 0.3, "demolitions_caster": 0.64, "tarn": 0.3,
-	"remembered_cannon": 0.22, "tally": 0.3}
+const REST := {"pylon_engineer": 0.54, "runner_gunner": 0.3, "demolitions_caster": 0.64, "tarn": 0.48,
+	"remembered_cannon": 0.22, "tally": 0.3, "line_splicer": 0.44, "patch": 0.44}
 const BOB := 0.08
 const REST_SPIN := 2.5
 const FACE_CAMERA := 0.55
@@ -95,6 +96,27 @@ static var _sitting_unlocks := {}
 
 static func reset_for_tests() -> void:
 	_sitting_unlocks.clear()
+	reduced_motion = false
+
+
+const PILOT_ALIASES := {"patch": "line_splicer"}
+const EXTRA_PROP_BUILDERS := {
+	"tarn": &"_build_tarn_props",
+	"line_splicer": &"_build_patch_props",
+}
+const EXTRA_POSE_HANDLERS := {
+	"tarn": &"_tarn",
+	"line_splicer": &"_patch",
+}
+
+
+static func _shell_id(id: String) -> String:
+	return String(PILOT_ALIASES.get(id, id))
+
+
+static func _has_shell(id: String) -> bool:
+	var key := _shell_id(id)
+	return HeroAssets.SHELLS.has(key) or HeroAssets.HIDDEN_SHELLS.has(key)
 
 
 func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0)) -> void:
@@ -109,7 +131,7 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0)) -> vo
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
 	_build_stage()
-	if def != null and HeroAssets.SHELLS.has(def.id):
+	if def != null and _has_shell(def.id):
 		_build_shell()
 		_build_props()
 		clock = _rest_phase() * LOOP
@@ -142,7 +164,7 @@ func reset() -> void:
 		antic.apply(-1.0)
 	seat_pilot()
 	if ball != null:
-		if def != null and HeroAssets.SHELLS.has(def.id):
+		if def != null and _has_shell(def.id):
 			_pose(_rest_phase() - 0.01)
 			_pose(_rest_phase())
 		_follow = ball.position
@@ -165,11 +187,7 @@ func _build_stage() -> void:
 	_camera.environment = env
 	_viewport.add_child(_camera)
 	preview_lights(_viewport, tint, true)
-	var ground := CylinderMesh.new()
-	ground.top_radius = FLOOR
-	ground.bottom_radius = FLOOR
-	ground.height = 0.1
-	_mesh(ground, _mat(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.2), 0.0, 1.0, false), Vector3(0.0, -0.05, 0.0)).name = "TurntableFloor"
+	_mesh(_turntable_floor(), _mat(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.2), 0.0, 1.0, false), Vector3(0.0, -0.05, 0.0)).name = "TurntableFloor"
 	_mesh(_torus(FLOOR - 0.06, FLOOR + 0.02), _mat(tint, 1.0), Vector3.ZERO).name = "TurntableRim"
 
 
@@ -199,7 +217,7 @@ func _build_shell() -> void:
 	ball = Node3D.new()
 	ball.name = "Shell"
 	_viewport.add_child(ball)
-	_shell_rec = _painter.fit_shell_into(ball, def.id, variant, heft_class, _tints())
+	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
 		return
@@ -217,7 +235,7 @@ func _refit_shell() -> void:
 		ball.remove_child(node)
 		node.free()
 	_pilot = null
-	_shell_rec = _painter.fit_shell_into(ball, def.id, variant, heft_class, _tints())
+	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
 		return
@@ -234,7 +252,7 @@ func _sync_variant() -> void:
 	while node != null:
 		var profile = node.get("_profile")
 		if profile != null:
-			var worn := CosmeticWear.worn(profile, def.id, "shell")
+			var worn := CosmeticWear.worn(profile, _shell_id(def.id), "shell")
 			variant = String(Cosmetics.row(worn).get("asset", "")) if worn != "" else ""
 			return
 		node = node.get_parent()
@@ -243,19 +261,19 @@ func _sync_variant() -> void:
 func _tints() -> Dictionary:
 	var tints := {"class": def.color}
 	if paint_id != "" and _painter != null:
-		var tint = _painter.paint_tint(def.id, paint_id)
+		var tint = _painter.paint_tint(_shell_id(def.id), paint_id)
 		if tint != null:
 			tints["paint"] = tint
 	return tints
 
 
 func _fit_pilot() -> void:
-	var fitted: Dictionary = _painter.fit_pilot_into(_pod, def.id, def.color)
+	var fitted: Dictionary = _painter.fit_pilot_into(_pod, _shell_id(def.id), def.color)
 	if fitted.is_empty():
 		return
 	_pilot = fitted.pilot
 	_animator = fitted.get("animator")
-	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, def.id)
+	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
 	seat_pilot()
 
 
@@ -322,10 +340,10 @@ func _resolve_launch() -> void:
 func _build_primitive_shell() -> void:
 	var core := MeshInstance3D.new()
 	core.name = "Core"
-	core.mesh = _sphere(0.98)
+	core.mesh = _shell_silhouette()
 	var mat := _mat(def.color, 0.0, 1.0, false)
 	mat.resource_name = "class_accent"
-	core.mesh.material = mat
+	core.mesh.surface_set_material(0, mat)
 	ball.add_child(core)
 	_core = core
 	_pod = Node3D.new()
@@ -347,57 +365,92 @@ func _paint_shell() -> void:
 func _build_props() -> void:
 	match def.id:
 		"pylon_engineer":
-			var wall := _yard_piece("BayYardWall", Vector3(4.0, 6.0, 1.2), BoxMesh.new(), Palette.SANDSTONE)
-			wall.position = Vector3(WALL_X - 0.6, 3.0, 0.0)
-			wall.rotation.y = PI * 0.5
-			_props["post"] = _yard_piece("BayPost", Vector3(0.48, 0.9, 0.48), CylinderMesh.new(), Palette.VERDIGRIS)
-			_prop("cap", _torus(0.26, 0.4), def.color, 1.8)
-			_prop("tether", _stick(0.05), Palette.SAND.darkened(0.3), 0.0, false)
-			_prop("discharge", _torus(0.9, 1.0), def.color, 1.8)
-			for i in 3:
-				_prop("trail%d" % i, _torus(0.5, 0.62), def.color, 1.4)
-				_prop("dust%d" % i, _sphere(0.5), Palette.SAND, 0.0)
-		"runner_gunner", "tarn":
-			for i in 3:
-				_props["dummy%d" % i] = _yard_piece("BayPin", Vector3(0.55, 1.2, 0.55), CylinderMesh.new(), Palette.RUST)
-				_prop("bolt%d" % i, _stick(0.07), def.color, 2.6)
-				_prop("dust%d" % i, _sphere(0.5), Palette.SANDSTONE, 0.0)
-			for i in 4:
-				_prop("chevron%d" % i, _chevron(), def.color, 1.6)
-			_prop("blast", _torus(0.9, 1.05), def.color, 1.8)
+			_build_sable_props()
+		"runner_gunner":
+			_build_rivet_props()
 		"demolitions_caster":
-			for i in 3:
-				_prop("charge%d" % i, _sphere(0.24), def.color, 2.0)
-				_prop("boom%d" % i, _burst(), def.color, 2.2)
-			for i in 5:
-				_prop("smoke%d" % i, _sphere(0.6), Palette.SAND.darkened(0.25), 0.0)
-			var lane := BoxMesh.new()
-			lane.size = Vector3(1.0, 0.04, 0.9)
-			_prop("lane", lane, def.color, 1.2)
+			_build_kest_props()
 		"remembered_cannon":
-			var lane := BoxMesh.new()
-			lane.size = Vector3(1.0, 0.04, 1.1)
-			_prop("lane", lane, def.color, 1.2)
-			for i in 2:
-				var split := BoxMesh.new()
-				split.size = Vector3(1.0, 0.04, 0.5)
-				_prop("split%d" % i, split, def.color, 1.0)
-			var plate := CylinderMesh.new()
-			plate.top_radius = 1.6
-			plate.bottom_radius = 1.6
-			plate.height = 0.04
-			plate.radial_segments = 3
-			_prop("plate", plate, def.color, 1.2)
-			_prop("ring", _torus(0.9, 1.05), def.color, 1.8)
-			_prop("bolt", _stick(0.09), def.color, 2.6)
+			_build_cannon_props()
 		"tally":
-			for i in 3:
-				var card := BoxMesh.new()
-				card.size = Vector3(1.3, 0.14, 1.1)
-				_prop("plate%d" % i, card, Palette.COPPER, 0.0)
-			_prop("surge", _torus(1.1, 1.25), Palette.AMBER, 1.8)
-			_prop("stamp", _torus(0.75, 0.92), Palette.COPPER, 1.2)
-			_prop("slam", _torus(0.9, 1.05), Palette.AMBER, 1.8)
+			_build_tally_props()
+		_:
+			var builder: StringName = EXTRA_PROP_BUILDERS.get(_shell_id(def.id), &"")
+			if builder != &"":
+				call(builder)
+
+
+func _build_sable_props() -> void:
+	var wall := _yard_piece("BayYardWall", Vector3(4.0, 6.0, 1.2), CraftPropMeshes.cracked_wall_slab(Vector3(4.0, 6.0, 1.2)), Palette.SANDSTONE)
+	wall.position = Vector3(WALL_X - 0.6, 3.0, 0.0)
+	wall.rotation.y = PI * 0.5
+	_props["post"] = _yard_piece("BayPost", Vector3(0.48, 0.9, 0.48), CraftPropMeshes.bevel_prop_post(Vector3(0.48, 0.9, 0.48)), Palette.VERDIGRIS)
+	_prop("cap", _torus(0.26, 0.4), def.color, 1.8)
+	_prop("tether", _stick(0.05), Palette.SAND.darkened(0.3), 0.0, false)
+	_prop("discharge", _torus(0.9, 1.0), def.color, 1.8)
+	for i in 3:
+		_prop("trail%d" % i, _torus(0.5, 0.62), def.color, 1.4)
+		_prop("dust%d" % i, _puff(0.5), Palette.SAND, 0.0)
+
+
+func _build_rivet_props() -> void:
+	for i in 3:
+		_props["dummy%d" % i] = _yard_piece("BayPin", Vector3(0.55, 1.2, 0.55), CraftPropMeshes.bay_pin_mesh(), Palette.RUST)
+		_prop("bolt%d" % i, _stick(0.07), def.color, 2.6)
+		_prop("dust%d" % i, _puff(0.5), Palette.SANDSTONE, 0.0)
+	for i in 4:
+		_prop("chevron%d" % i, _chevron(), def.color, 1.6)
+	_prop("blast", _torus(0.9, 1.05), def.color, 1.8)
+
+
+func _build_tarn_props() -> void:
+	_props["brawl_target"] = _yard_piece("BayPin", Vector3(0.72, 1.35, 0.72), CraftPropMeshes.bay_pin_mesh(), Palette.STEEL)
+	for i in 2:
+		_props["scrap%d" % i] = _yard_piece("BayPin", Vector3(0.52, 1.05, 0.52), CraftPropMeshes.bay_pin_mesh(), Palette.COPPER)
+		_prop("slash%d" % i, _slash_arc(), def.color, 2.2)
+	_prop("claw_line", _stick(0.06), Palette.SAND.darkened(0.22), 0.0, false)
+	_prop("claw_head", _claw_head(), def.color, 1.4)
+	_prop("clamp_ring", _torus(0.72, 0.92), Palette.AMBER, 1.8)
+	_prop("rend_slam", _torus(0.95, 1.15), def.color, 2.0)
+	for i in 3:
+		_prop("dust%d" % i, _puff(0.55), Palette.SANDSTONE, 0.0)
+
+
+func _build_kest_props() -> void:
+	for i in 3:
+		_prop("charge%d" % i, _orb(0.24), def.color, 2.0)
+		_prop("boom%d" % i, _burst(), def.color, 2.2)
+	for i in 5:
+		_prop("smoke%d" % i, _puff(0.6), Palette.SAND.darkened(0.25), 0.0)
+	_prop("lane", _bevel_lane(Vector3(1.0, 0.06, 0.9)), def.color, 1.2)
+
+
+func _build_cannon_props() -> void:
+	_prop("lane", _bevel_lane(Vector3(1.0, 0.06, 1.1)), def.color, 1.2)
+	for i in 2:
+		_prop("split%d" % i, _bevel_lane(Vector3(1.0, 0.06, 0.5)), def.color, 1.0)
+	_prop("plate", _tri_plate(1.6, 0.08), def.color, 1.2)
+	_prop("ring", _torus(0.9, 1.05), def.color, 1.8)
+	_prop("bolt", _stick(0.09), def.color, 2.6)
+
+
+func _build_tally_props() -> void:
+	for i in 3:
+		_prop("plate%d" % i, _tally_card(Vector3(1.3, 0.14, 1.1)), Palette.COPPER, 0.0)
+	_prop("surge", _torus(1.1, 1.25), Palette.AMBER, 1.8)
+	_prop("stamp", _torus(0.75, 0.92), Palette.COPPER, 1.2)
+	_prop("slam", _torus(0.9, 1.05), Palette.AMBER, 1.8)
+
+
+func _build_patch_props() -> void:
+	for i in 2:
+		_props["splice_post%d" % i] = _yard_piece("BayPost", Vector3(0.5, 1.15, 0.5), CraftPropMeshes.bevel_prop_post(Vector3(0.5, 1.15, 0.5)), Palette.VERDIGRIS)
+		_prop("cable%d" % i, _stick(0.055), Palette.TURQUOISE, 1.6)
+		_prop("node_cap%d" % i, _torus(0.24, 0.38), Palette.TURQUOISE, 1.8)
+	_prop("junction", _junction_box(), Palette.BRASS, 0.0, false)
+	_prop("cut_ring", _torus(0.78, 0.96), Palette.AMBER, 2.0)
+	for i in 3:
+		_prop("spark%d" % i, _burst(), Palette.TURQUOISE, 2.2)
 
 
 func _process(delta: float) -> void:
@@ -479,7 +532,7 @@ func _pose(t: float) -> void:
 	match def.id:
 		"pylon_engineer":
 			_sable(t)
-		"runner_gunner", "tarn":
+		"runner_gunner":
 			_rivet(t)
 		"demolitions_caster":
 			_kest(t)
@@ -487,6 +540,10 @@ func _pose(t: float) -> void:
 			_cannon(t)
 		"tally":
 			_tally(t)
+		_:
+			var handler: StringName = EXTRA_POSE_HANDLERS.get(_shell_id(def.id), &"")
+			if handler != &"":
+				call(handler, t)
 	_roll()
 
 
@@ -678,6 +735,128 @@ func _tally(t: float) -> void:
 		_show("slam", slam + Vector3(0.0, -0.8, 0.0), Vector3.ONE * lerpf(0.8, 3.6, struck), 1.0 - struck)
 
 
+func _tarn(t: float) -> void:
+	var start := Vector3(-3.8, 1.0, 0.4)
+	var engage := Vector3(0.2, 1.0, 0.3)
+	var target_home := Vector3(1.5, 0.68, 0.3)
+	var scraps := [Vector3(0.9, 0.52, -0.85), Vector3(1.1, 0.52, 1.35)]
+	if t < 0.22:
+		ball.position = start
+		var cast := _ease_out(_span(t, 0.04, 0.22))
+		var tip := start.lerp(target_home + Vector3(-0.35, 0.25, 0.0), cast)
+		_line("claw_line", start + Vector3(0.6, 0.15, 0.0), tip)
+		_show("claw_head", tip, Vector3.ONE * lerpf(0.7, 1.15, cast), 1.0, Vector3(0.0, 0.0, 0.0))
+	elif t < 0.44:
+		var pull := _ease_in(_span(t, 0.22, 0.44))
+		ball.position = start.lerp(engage, pull)
+		var grip := target_home + Vector3(-0.35, 0.25, 0.0)
+		_line("claw_line", ball.position + Vector3(0.6, 0.15, 0.0), grip)
+		_show("claw_head", grip, Vector3.ONE * 1.1)
+	elif t < 0.68:
+		ball.position = engage
+		var sweep := _span(t, 0.44, 0.68)
+		if not reduced_motion:
+			_pod.rotation.y = _heading + sin(sweep * TAU * 1.5) * 0.65
+		for i in 2:
+			var s_phase := _span(t, 0.45 + 0.10 * i, 0.57 + 0.10 * i)
+			if s_phase > 0.0 and s_phase < 1.0:
+				var side := 1.0 if i == 0 else -1.0
+				_show("slash%d" % i, engage + Vector3(0.95, 0.15, side * 0.15), Vector3.ONE * lerpf(0.8, 1.55, s_phase),
+					1.0 - s_phase, Vector3(side * 0.25, lerpf(-0.9, 0.9, s_phase) * side, side * 0.35))
+	elif t < 0.84:
+		var hop := _span(t, 0.68, 0.78)
+		if hop < 1.0:
+			ball.position = _arc(engage, engage + Vector3(0.55, 0.0, 0.0), 1.65, hop)
+		else:
+			ball.position = engage + Vector3(0.55, 0.0, 0.0)
+	else:
+		ball.position = (engage + Vector3(0.55, 0.0, 0.0)).lerp(start, _span(t, 0.84, 1.0))
+
+	var clamp_k := _span(t, 0.36, 0.68)
+	if clamp_k > 0.0 and clamp_k < 1.0:
+		var pulse := 0.0 if reduced_motion else 0.08 * sin(t * 36.0)
+		_show("clamp_ring", target_home + Vector3(0.0, -0.58, 0.0), Vector3.ONE * (1.0 + pulse), 0.9)
+
+	if t < 0.78:
+		_show("brawl_target", target_home)
+	elif t < 0.94:
+		var fly := _span(t, 0.78, 0.94)
+		_show("brawl_target", target_home + Vector3(2.8 * fly, 2.6 * 4.0 * fly * (1.0 - fly), 0.7 * fly),
+			Vector3.ONE, 1.0, Vector3(fly * 6.0, fly * 4.5, -fly * 5.0))
+	else:
+		_show("brawl_target", target_home, Vector3.ONE * maxf(_span(t, 0.94, 1.0), 0.01))
+
+	for i in 2:
+		var s_hit := _span(t, 0.50 + 0.10 * i, 0.72 + 0.10 * i)
+		if t < 0.50 + 0.10 * i:
+			_show("scrap%d" % i, scraps[i])
+		elif s_hit < 1.0:
+			var side := -1.0 if i == 0 else 1.0
+			_show("scrap%d" % i, scraps[i] + Vector3(2.0 * s_hit, 2.2 * 4.0 * s_hit * (1.0 - s_hit), side * 1.8 * s_hit),
+				Vector3.ONE, 1.0, Vector3(s_hit * 5.5, s_hit * 4.0, side * s_hit * 5.0))
+		elif t > 0.90:
+			_show("scrap%d" % i, scraps[i], Vector3.ONE * maxf(_span(t, 0.90, 0.98), 0.01))
+
+	var slam := _span(t, 0.77, 0.93)
+	if slam > 0.0 and slam < 1.0:
+		var at := engage + Vector3(0.55, -0.82, 0.0)
+		_show("rend_slam", at, Vector3.ONE * lerpf(0.85, 4.1, slam), 1.0 - slam)
+		for i in 3:
+			var a := TAU * float(i) / 3.0 + 0.4
+			var drift := Vector3(cos(a) * 1.8, 0.75 + 0.2 * i, sin(a) * 1.8) * slam
+			_show("dust%d" % i, at + Vector3(0.0, 0.35, 0.0) + drift, Vector3.ONE * lerpf(0.45, 1.3, slam), 0.7 * (1.0 - slam))
+
+
+func _patch(t: float) -> void:
+	var post_a := Vector3(-2.6, 0.58, -0.35)
+	var junction_at := Vector3(0.0, 0.34, 0.15)
+	var post_b := Vector3(2.7, 0.58, -0.25)
+	var start := Vector3(-3.3, 1.0, 0.65)
+	var mid := Vector3(-0.35, 1.0, 0.65)
+	var far := Vector3(2.4, 1.0, 0.65)
+
+	_show("splice_post0", post_a)
+	_show("splice_post1", post_b)
+	_show("junction", junction_at)
+	var pulse := 0.0 if reduced_motion else 0.14 * sin(t * 28.0)
+	_show("node_cap0", post_a + Vector3(0.0, 0.62, 0.0), Vector3.ONE * (1.0 + pulse), 0.95)
+	if t >= 0.44 and t < 0.94:
+		_show("node_cap1", post_b + Vector3(0.0, 0.62, 0.0), Vector3.ONE * (1.0 + pulse), 0.95)
+
+	if t < 0.28:
+		var f := _ease_out(_span(t, 0.0, 0.28))
+		ball.position = start.lerp(mid, f) + Vector3(0.0, 0.55 * sin(f * PI), 0.0)
+		_line("cable0", post_a + Vector3(0.0, 0.60, 0.0), ball.position + Vector3(0.0, 0.1, 0.0))
+	elif t < 0.44:
+		ball.position = mid
+		_line("cable0", post_a + Vector3(0.0, 0.60, 0.0), junction_at + Vector3(0.0, 0.24, 0.0))
+	elif t < 0.72:
+		var f := _span(t, 0.44, 0.72)
+		ball.position = _arc(mid, far, 1.45, f)
+		_line("cable0", post_a + Vector3(0.0, 0.60, 0.0), junction_at + Vector3(0.0, 0.24, 0.0))
+		_line("cable1", junction_at + Vector3(0.0, 0.24, 0.0), ball.position + Vector3(0.0, 0.1, 0.0))
+	elif t < 0.88:
+		var hop := _span(t, 0.72, 0.88)
+		ball.position = far + Vector3(0.0, 0.75 * sin(hop * PI), 0.0)
+		_line("cable0", post_a + Vector3(0.0, 0.60, 0.0), junction_at + Vector3(0.0, 0.24, 0.0))
+		_line("cable1", junction_at + Vector3(0.0, 0.24, 0.0), post_b + Vector3(0.0, 0.60, 0.0))
+	else:
+		ball.position = far.lerp(start, _span(t, 0.88, 1.0))
+		_line("cable0", post_a + Vector3(0.0, 0.60, 0.0), junction_at + Vector3(0.0, 0.24, 0.0))
+
+	var splice_fx := _span(t, 0.28, 0.46)
+	if splice_fx > 0.0 and splice_fx < 1.0:
+		_show("cut_ring", junction_at + Vector3(0.0, 0.12, 0.0), Vector3.ONE * lerpf(0.55, 2.8, splice_fx), 1.0 - splice_fx)
+		for i in 3:
+			var a := TAU * float(i) / 3.0 + 0.5
+			var off := Vector3(cos(a) * 0.9, 0.45 + 0.35 * i, sin(a) * 0.9) * splice_fx
+			_show("spark%d" % i, junction_at + Vector3(0.0, 0.35, 0.0) + off, Vector3.ONE * lerpf(0.35, 1.05, splice_fx),
+				1.0 - splice_fx, Vector3(0.0, splice_fx * 2.2, 0.0))
+	var close_fx := _span(t, 0.72, 0.88)
+	if close_fx > 0.0 and close_fx < 1.0:
+		_show("cut_ring", post_b + Vector3(0.0, 0.55, 0.0), Vector3.ONE * lerpf(0.5, 2.6, close_fx), 1.0 - close_fx)
+
+
 func _roll() -> void:
 	var step := ball.position - _last
 	_last = ball.position
@@ -714,7 +893,7 @@ func _line(id: String, a: Vector3, b: Vector3) -> void:
 	(prop.material_override as StandardMaterial3D).albedo_color.a = 1.0
 
 
-func _yard_piece(part: String, size: Vector3, fallback: PrimitiveMesh, color: Color) -> Node3D:
+func _yard_piece(part: String, size: Vector3, fallback: Mesh, color: Color) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = part
 	_viewport.add_child(holder, true)
@@ -725,7 +904,9 @@ func _yard_piece(part: String, size: Vector3, fallback: PrimitiveMesh, color: Co
 		view.mesh = fallback
 		view.material_override = _mat(color, 0.0, 1.0, false)
 		holder.add_child(view)
-	view.scale = size / view.mesh.get_aabb().size
+	var raw_size := view.mesh.get_aabb().size
+	if raw_size.x > 0.0001 and raw_size.y > 0.0001 and raw_size.z > 0.0001:
+		view.scale = size / raw_size
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
 
@@ -765,26 +946,125 @@ static func _arc(from: Vector3, to: Vector3, height: float, f: float) -> Vector3
 	return from.lerp(to, f) + Vector3(0.0, height * 4.0 * f * (1.0 - f), 0.0)
 
 
-static func _torus(inner: float, outer: float) -> TorusMesh:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = inner
-	mesh.outer_radius = outer
-	return mesh
+static func _torus(inner: float, outer: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := clampf((outer - inner) * 0.75, 0.04, 0.16)
+	var mid := (inner + outer) * 0.5
+	var thickness := maxf(0.02, outer - inner)
+	var segs := 24
+	var seg_len := TAU * mid / float(segs) * 1.08
+	for i in segs:
+		var a := TAU * float(i) / float(segs)
+		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * mid, 0.0, sin(a) * mid))
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(thickness, h, seg_len), minf(0.018, h * 0.3), 0.8, xf)
+	st.generate_tangents()
+	return st.commit()
 
 
-static func _sphere(radius: float) -> SphereMesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	return mesh
+static func _turntable_floor() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, FLOOR, FLOOR * 0.992, 0.12, 32, 0.03, 0.25)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.04, 0.0), FLOOR * 0.95, FLOOR * 0.94, 0.04, 32, 0.012, 0.35)
+	st.generate_tangents()
+	return st.commit()
 
 
-static func _stick(radius: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = 1.0
-	return mesh
+static func _shell_silhouette() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.94, 0.94, 1.72, 16, 0.34, 0.6)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.02, 1.02, 0.26, 16, 0.055, 0.8)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.84, 0.0), 0.48, 0.36, 0.22, 12, 0.04, 0.9)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _orb(radius: float) -> ArrayMesh:
+	return CraftPropMeshes.bay_marble_orb(radius)
+
+
+static func _puff(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, radius * 0.88, radius * 0.82, radius * 1.48, 10, radius * 0.30, 0.8)
+	CraftPropMeshes.bevel_cyl(st, Vector3(radius * 0.24, radius * 0.12, radius * 0.14), radius * 0.54, radius * 0.48, radius * 0.92, 8, radius * 0.18, 0.9)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _stick(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius, 1.0, 8, minf(0.015, radius * 0.3), 1.2)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _bevel_lane(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, size, minf(0.02, size.y * 0.35), 0.6)
+	for sz in [-1.0, 1.0]:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, size.y * 0.45, sz * (size.z * 0.5 - 0.06)), Vector3(size.x, size.y * 0.7, 0.08), 0.012, 0.8)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _tri_plate(radius: float, height: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius * 0.95, height, 3, minf(0.025, height * 0.35), 0.5)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, height * 0.45, 0.0), radius * 0.72, radius * 0.68, height * 0.65, 3, 0.015, 0.6)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _tally_card(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, size, 0.028, 0.6)
+	for sx in [-1.0, 1.0]:
+		CraftPropMeshes.bevel_box(st, Vector3(sx * (size.x * 0.5 - 0.08), size.y * 0.42, 0.0), Vector3(0.10, 0.05, size.z * 0.88), 0.012, 0.8)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, size.y * 0.5, 0.0), 0.16, 0.14, 0.04, 8, 0.01, 1.0)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _claw_head() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.32, 0.24, 0.38), 0.04, 1.0)
+	for sz in [-1.0, 1.0]:
+		var jaw_xf := Transform3D(Basis(Vector3.UP, sz * 0.36), Vector3(0.24, 0.0, sz * 0.16))
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, 0.14, 0.11), 0.022, 1.2, jaw_xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _slash_arc() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var u := (float(i) / 4.0) * 2.0 - 1.0
+		var a := u * 0.85
+		var r := 0.92
+		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * r - 0.55, 0.0, sin(a) * r))
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.20, 0.05, 0.44), 0.012, 1.0, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _junction_box() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.76, 0.56, 0.64), 0.05, 0.7)
+	CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.30, 0.0), Vector3(0.84, 0.08, 0.72), 0.02, 0.8)
+	for sx in [-0.24, 0.24]:
+		CraftPropMeshes.bevel_cyl(st, Vector3(sx, 0.38, 0.0), 0.08, 0.07, 0.14, 8, 0.015, 1.2)
+	st.generate_tangents()
+	return st.commit()
 
 
 static func _chevron() -> ArrayMesh:
