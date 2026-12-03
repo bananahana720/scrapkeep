@@ -23,6 +23,9 @@ const KIND := "quake"
 const SOURCE := "special"
 const ELEMENT := "kinetic"
 const IMPACT := "slam"
+const MODEL_PATH := "res://assets/models/actives/act_quake_knock_hammer.glb"
+
+static var _model_scene: PackedScene
 
 var ctx
 var combat
@@ -30,6 +33,27 @@ var pending: Array = []
 var spent: Array = []
 var knocks := 0
 var _crack_clock := 0.0
+
+
+static func reset_for_tests() -> void:
+	_model_scene = null
+
+
+static func instantiate_model() -> Node3D:
+	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
+		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
+	if _model_scene != null:
+		var inst := _model_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.45
+				sm.roughness = 0.38
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+		return inst
+	return null
 
 
 func setup(context, owner_combat) -> void:
@@ -202,6 +226,10 @@ func _spawn_shock_ring(at: Vector3, radius: float) -> MeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	combat.add_child(node)
 	node.global_position = at + Vector3.UP * 0.06
+	var hammer := instantiate_model()
+	if hammer != null:
+		hammer.name = "QuakeKnockHammer"
+		node.add_child(hammer)
 	return node
 
 

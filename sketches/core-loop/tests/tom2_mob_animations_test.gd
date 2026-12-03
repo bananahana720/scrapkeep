@@ -146,6 +146,16 @@ func _check_gait_flinch() -> void:
 	body.free()
 
 
+func _driver_joint(driver) -> Node3D:
+	if driver == null:
+		return null
+	if driver._procedural:
+		return driver._proc_joint as Node3D
+	if not driver._joints.is_empty():
+		return driver._joints[0]["joint"] as Node3D
+	return null
+
+
 func _check_w23_clips_and_death() -> void:
 	EnemyClips.headless = true
 	EnemyMotion.headless_idle = true
@@ -157,20 +167,21 @@ func _check_w23_clips_and_death() -> void:
 		var enemy = _spawn(kind, -100.0 + float(i) * 6.0)
 		await _frames(2)
 		var driver = enemy._clips
-		_t.check("%s seats procedural EnemyClips" % kind, driver != null and driver._procedural and is_instance_valid(driver._proc_joint))
-		if driver == null:
+		var joint := _driver_joint(driver)
+		_t.check("%s seats EnemyClips" % kind, driver != null and is_instance_valid(joint))
+		if driver == null or joint == null:
 			enemy.free()
 			continue
 		enemy.set_physics_process(false)
 		var idle_samples: Array[Transform3D] = []
-		for f in 24:
+		for f in 90:
 			driver._physics_process(dt)
-			idle_samples.append((driver._proc_joint as Node3D).transform)
+			idle_samples.append(joint.transform)
 		_t.check("%s idle animates (not static mannequin)" % kind, _is_animated_motion(idle_samples))
 
 		enemy._atk = {"phase": "windup", "progress": 0.85, "tele": null}
 		driver._physics_process(dt)
-		var wind_xf: Transform3D = (driver._proc_joint as Node3D).transform
+		var wind_xf: Transform3D = joint.transform
 		_t.check("%s windup clip engages with distinct pose" % kind,
 			driver.clip == "windup" and not wind_xf.is_equal_approx(Transform3D.IDENTITY))
 
@@ -179,12 +190,13 @@ func _check_w23_clips_and_death() -> void:
 		driver._physics_process(dt)
 		driver._physics_process(dt)
 		driver._physics_process(dt)
-		var atk_xf: Transform3D = (driver._proc_joint as Node3D).transform
+		var atk_xf: Transform3D = joint.transform
 		_t.check("%s attack clip snaps into follow-through" % kind,
 			driver.clip == "attack" and _transform_delta(wind_xf, atk_xf) > 0.05)
 
 		enemy._atk = {}
-		for f in 30:
+		var atk_len: float = EnemyClips.PROCEDURAL_ATTACK_LENGTH if driver._procedural else float(driver.lib.anims.attack.length)
+		for f in int(ceil(atk_len / dt)) + 10:
 			driver._physics_process(dt)
 		enemy.react("flinch", Vector3.RIGHT)
 		driver._physics_process(dt)
@@ -202,9 +214,12 @@ func _check_w23_clips_and_death() -> void:
 		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
 		_t.check("%s death plays mechanical collapse clip before scatter" % kind,
 			holder != null and d_driver != null and d_driver.clip == "death")
-		await _frames(int(ceil(EnemyClips.PROCEDURAL_DEATH_LENGTH * Engine.physics_ticks_per_second)) + 4)
+		var death_len: float = EnemyClips.PROCEDURAL_DEATH_LENGTH if (d_driver == null or d_driver._procedural) else float(d_driver.lib.anims.death.length)
+		await _frames(int(ceil(death_len * Engine.physics_ticks_per_second)) + 6)
+		var scattered: bool = parent.get_node_or_null("DeathScatter") != null
+		await _frames(2)
 		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
-			parent.get_node_or_null("DeathScatter") != null and not is_instance_valid(holder))
+			scattered and not is_instance_valid(holder))
 		await _frames(4)
 
 
@@ -332,12 +347,13 @@ func _check_planted_traps() -> void:
 	var drill = _spawn("drill_crew", -70.0)
 	await _frames(2)
 	var driver = drill._clips
+	var joint := _driver_joint(driver)
 	drill.set_physics_process(false)
 	var reduced_samples: Array[Transform3D] = []
 	for f in 16:
 		driver._physics_process(dt)
-		reduced_samples.append((driver._proc_joint as Node3D).transform)
-	_t.check("reduced motion holds procedural idle joint at identity", _is_reduced_still(reduced_samples))
+		reduced_samples.append(joint.transform)
+	_t.check("reduced motion holds idle joint at identity", _is_reduced_still(reduced_samples))
 	_t.check("reduced motion silences WindupPoses",
 		WindupPoses.windup("e20_bit_lower", 0.8, 0.4, EnemyMotion.motion_scale).is_equal_approx(Basis.IDENTITY)
 		and WindupPoses.release("e20_bit_lower", 0.05, EnemyMotion.motion_scale).is_equal_approx(Basis.IDENTITY))

@@ -12,6 +12,30 @@ const TAG_PATH := "res://assets/models/ally_husk/ally_husk_tag.glb"
 const MAST_PATH := "res://assets/models/ally_husk/ally_husk_mast.glb"
 const LEAD_PATH := "res://assets/models/ally_husk/ally_husk_lead.glb"
 const WRECK_PATH := "res://assets/models/ally_husk/ally_husk_wreck.glb"
+const SHACKLE_PATH := "res://assets/models/ally_husk/ally_clamp_shackle.glb"
+
+static var _shackle_scene: PackedScene
+
+
+static func reset_for_tests() -> void:
+	_shackle_scene = null
+
+
+static func instantiate_shackle() -> Node3D:
+	if _shackle_scene == null and ResourceLoader.exists(SHACKLE_PATH):
+		_shackle_scene = ResourceLoader.load(SHACKLE_PATH) as PackedScene
+	if _shackle_scene != null:
+		var inst := _shackle_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.45
+				sm.roughness = 0.38
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+		return inst
+	return null
 
 const ENEMY_CHASSIS := {
 	"chaser": "res://assets/models/world_one/enemy_chaser.glb",
@@ -720,6 +744,12 @@ static func build_takeover_shackle(host: Node3D, body_radius: float, half_height
 		jaw.set_meta("side", float(side[1]))
 		jaw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.add_child(jaw)
+		var shackle := instantiate_shackle()
+		if shackle != null:
+			shackle.name = "ClampShackleMesh"
+			shackle.position = Vector3(float(side[1]) * (inner_r + 0.16), -0.32, 0.0)
+			shackle.rotation.y = 0.0 if float(side[1]) > 0.0 else PI
+			jaw.add_child(shackle)
 
 	var beacon := MeshInstance3D.new()
 	beacon.name = "TakeoverNode"

@@ -22,6 +22,9 @@ const COLOR := Palette.ARC
 const KIND := "lift_pulse"
 const IMPACT := "ram"
 const SOURCE := "special"
+const MODEL_PATH := "res://assets/models/actives/act_lift_pulse_coil.glb"
+
+static var _model_scene: PackedScene
 
 var ctx
 var combat
@@ -30,6 +33,27 @@ var pulses := 0
 var chain_hits := 0
 var last_cone := {}
 var _waves: Array = []
+
+
+static func reset_for_tests() -> void:
+	_model_scene = null
+
+
+static func instantiate_model() -> Node3D:
+	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
+		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
+	if _model_scene != null:
+		var inst := _model_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.45
+				sm.roughness = 0.38
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+		return inst
+	return null
 
 
 func setup(context, owner_combat) -> void:
@@ -42,6 +66,8 @@ func clear() -> void:
 	for w in _waves:
 		if is_instance_valid(w.get("node")):
 			w["node"].queue_free()
+		if is_instance_valid(w.get("coil")):
+			w["coil"].queue_free()
 	_waves.clear()
 
 
@@ -125,6 +151,8 @@ func step(delta: float) -> void:
 			if float(w["left"]) <= 0.0 or not is_instance_valid(node):
 				if is_instance_valid(node):
 					node.queue_free()
+				if is_instance_valid(w.get("coil")):
+					w["coil"].queue_free()
 			else:
 				var f := 1.0 - float(w["left"]) / float(w["span"])
 				var r := lerpf(FAN_RADIUS, float(w["reach"]), smoothstep(0.0, 1.0, f))
@@ -224,4 +252,10 @@ func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad
 	node.global_position = origin + Vector3.UP * 0.2
 	node.rotation.y = atan2(-forward.x, -forward.z)
 	node.scale = Vector3(FAN_RADIUS, 1.0, FAN_RADIUS)
-	_waves.append({"node": node, "left": 0.24, "span": 0.24, "reach": reach})
+	var coil: Node3D = instantiate_model()
+	if coil != null:
+		coil.name = "LiftPulseCoil"
+		combat.add_child(coil)
+		coil.global_position = origin + Vector3.UP * 0.25
+		coil.rotation.y = atan2(-forward.x, -forward.z)
+	_waves.append({"node": node, "coil": coil, "left": 0.24, "span": 0.24, "reach": reach})

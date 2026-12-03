@@ -22,6 +22,9 @@ const CHAIN_FALLOFF := 0.7
 const COLOR := Palette.AMBER
 const KIND := "rocket"
 const SOURCE := "special"
+const MODEL_PATH := "res://assets/models/actives/act_scrap_rocket_pod.glb"
+
+static var _model_scene: PackedScene
 
 var ctx
 var combat
@@ -31,7 +34,24 @@ var _generation := 0
 
 
 static func reset_for_tests() -> void:
-	pass
+	_model_scene = null
+
+
+static func instantiate_model() -> Node3D:
+	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
+		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
+	if _model_scene != null:
+		var inst := _model_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.45
+				sm.roughness = 0.38
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+		return inst
+	return null
 
 
 static func build_rocket_mesh() -> ArrayMesh:
@@ -120,22 +140,30 @@ func fire(_rack, _row: Dictionary, bonus: int) -> int:
 	return count
 
 
-func _spawn_rocket_view(at: Vector3, dir: Vector3) -> MeshInstance3D:
+func _spawn_rocket_view(at: Vector3, dir: Vector3) -> Node3D:
 	if combat == null or not combat.is_inside_tree():
 		return null
-	var view := MeshInstance3D.new()
-	view.name = "ScrapRocketShell"
-	view.mesh = build_rocket_mesh()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.metallic = 0.48
-	mat.roughness = 0.38
-	mat.emission_enabled = true
-	mat.emission = ActiveFx.peak(COLOR)
-	mat.emission_energy_multiplier = 0.55
-	view.material_override = mat
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var view: Node3D
+	var model := instantiate_model()
+	if model != null:
+		view = Node3D.new()
+		view.name = "ScrapRocketShell"
+		view.add_child(model)
+	else:
+		var mi := MeshInstance3D.new()
+		mi.name = "ScrapRocketShell"
+		mi.mesh = build_rocket_mesh()
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.metallic = 0.48
+		mat.roughness = 0.38
+		mat.emission_enabled = true
+		mat.emission = ActiveFx.peak(COLOR)
+		mat.emission_energy_multiplier = 0.55
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view = mi
 	combat.add_child(view)
 	view.global_position = at
 	if dir.length_squared() > 0.0001:

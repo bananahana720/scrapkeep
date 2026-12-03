@@ -19,6 +19,9 @@ const NOTCH_COUNT := 8
 const SHUTTER_OPEN_RAD := 0.92
 const SHUTTER_PULSE_HZ := 2.2
 const SMOKE_COUNT := 4
+const VENT_MODEL_PATH := "res://assets/models/vfx/boss_shutter_vent.glb"
+
+static var _vent_scene: PackedScene
 
 var kind := "waking_part"
 var point_id := ""
@@ -42,7 +45,29 @@ var _clock := 0.0
 
 
 static func reset_for_tests() -> void:
-	pass
+	_vent_scene = null
+
+
+static func instantiate_vent_model() -> Node3D:
+	if _vent_scene == null and ResourceLoader.exists(VENT_MODEL_PATH):
+		_vent_scene = ResourceLoader.load(VENT_MODEL_PATH) as PackedScene
+	if _vent_scene != null:
+		var inst := _vent_scene.instantiate() as Node3D
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m != null and m.get_surface_count() > 0:
+				var sm := StandardMaterial3D.new()
+				sm.vertex_color_use_as_albedo = true
+				sm.metallic = 0.42
+				sm.roughness = 0.46
+				(mi as MeshInstance3D).set_surface_override_material(0, sm)
+				if m.get_surface_count() > 1:
+					var slat := Palette.solid(COVER.darkened(0.18), 0.0, false)
+					slat.roughness = 0.62
+					slat.metallic = 0.35
+					(mi as MeshInstance3D).set_surface_override_material(1, slat)
+		return inst
+	return null
 
 
 func setup(id: String, _facing: Vector3) -> void:
@@ -149,6 +174,13 @@ func _build_cover() -> void:
 		var louver := _part("Louver%d" % louver_i, _bevel_slab(Vector3(2.85, 0.22, 0.12), 0.03), Vector3(0.0, ly, -0.42), seam, _cover)
 		louver.rotation.x = 0.26
 	_part("ClampBar", _bevel_slab(Vector3(0.24, 2.26, 0.16), 0.04), Vector3(0.0, 0.0, -0.46), seam, _cover)
+	var vent := instantiate_vent_model()
+	if vent != null:
+		vent.name = "BossShutterVent"
+		vent.position = Vector3(0.0, 0.0, -0.44)
+		vent.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		vent.scale = Vector3(1.5, 0.85, 1.6)
+		_cover.add_child(vent)
 
 
 func _build_shutters() -> void:
