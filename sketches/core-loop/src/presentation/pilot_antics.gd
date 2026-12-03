@@ -24,7 +24,7 @@ const MOVES := {
 	"remembered_cannon": {"word": "...hello.", "line": "Rises out very slowly. Waves once.",
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 	"line_splicer": {"word": "SNAP!", "line": "Tugs the lead. Splices it live.",
-		"clips": [[0.0, "drop_land", 1.0], [0.2, "cast_line", 0.0], [0.42, "cast_line", 0.0, 0.0], [0.64, "cast_line", 0.0, 0.0], [0.88, "drop_land", 1.0]]},
+		"clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 }
 
 static var reduced_motion := false
@@ -384,7 +384,7 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			var perch := Vector3(0.0, TOP + 0.12, 0.0)
 			pose.at = _hop(SEAT, perch, leave, 0.4).lerp(SEAT, _ease_in(back))
 			var growl := _span(t, 0.22, 0.56) * (1.0 - _span(t, 0.56, 0.6))
-			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * motion
+			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * (0.0 if reduced_motion else 1.0)
 			pose.pitch = (0.15 * growl - 0.11 * takeoff_coil) * motion
 			pose.squash = 1.0 - (0.08 * growl + 0.07 * takeoff_coil) * motion
 			pose.yaw = 0.15

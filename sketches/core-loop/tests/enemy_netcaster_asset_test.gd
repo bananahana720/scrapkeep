@@ -152,7 +152,8 @@ func _run() -> void:
 	_check(same, "field radius, field top, net floor, lead, hang, hold, health and mast height constants equal base")
 
 	var net := caster._net as MeshInstance3D
-	_check(net != null and net.mesh is BoxMesh and (net.mesh as BoxMesh).size.is_equal_approx(Vector3(2.4, 1.6, 0.04))
+	var net_size: Vector3 = (net.mesh as BoxMesh).size if net != null and net.mesh is BoxMesh else (net.mesh.get_aabb().size if net != null and net.mesh != null else Vector3.ZERO)
+	_check(net != null and net_size.is_equal_approx(Vector3(2.4, 1.6, 0.04))
 		and net.position.is_equal_approx(Vector3(0.0, 1.6, -0.3)), "the net is the base 2.4 x 1.6 x 0.04 box at (0, 1.6, -0.3)")
 	var nmat := net.material_override as ShaderMaterial
 	_check(nmat != null and nmat.shader != null

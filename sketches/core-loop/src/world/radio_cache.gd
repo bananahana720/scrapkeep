@@ -150,7 +150,10 @@ func _process(delta: float) -> void:
 	if _dish != null and not calm and not collected:
 		_dish.rotation.y = sin(_age * 1.4) * 0.45
 	if _lamp != null:
-		_lamp.visible = false if collected else FlashGuard.blink(fmod(_age, period) < period * 0.5)
+		if collected:
+			_lamp.visible = false
+		else:
+			_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)
 	if _ring != null:
 		if collected:
 			_ring.visible = false

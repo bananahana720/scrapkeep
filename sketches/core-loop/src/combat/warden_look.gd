@@ -304,7 +304,7 @@ func _update_core(calm: bool) -> void:
 	var pulse := 0.0 if calm else sin(_clock * TAU * 1.4)
 	var pulse_amp := 0.10 if FlashGuard.on else 0.28
 	var phase_boost := 0.0 if _phase == 1 else (0.55 if _phase == 2 else 1.15)
-	var energy: float = FlashGuard.spike(1.2, 1.2 + phase_boost + 2.0 * warden.charge_fraction())
+	var energy: float = FlashGuard.spike(1.2, 1.2 + 2.0 * warden.charge_fraction()) + FlashGuard.spike(0.0, phase_boost)
 	if posture_fight():
 		var live := EventKinds.state_color("open")
 		var shown := live if warden.staggered() else _rest_core_color()
@@ -377,7 +377,7 @@ func _update_guard_seams() -> void:
 		for seam in _seams[level]:
 			(seam as MeshInstance3D).visible = lit
 	var phase_boost := 0.25 * float(_phase - 1)
-	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN + phase_boost, POSTURE_SEAM_GLOW_MAX + phase_boost, clampf(guard / BossPosture.FULL, 0.0, 1.0))
+	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX, clampf(guard / BossPosture.FULL, 0.0, 1.0)) + phase_boost
 
 
 func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:

@@ -1522,7 +1522,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			var pulse := 1.0 + (0.16 * sin(_status_clock * 5.2) if motion_on and not FlashGuard.on else 0.0)
 			var smat := slag_seams.material_override as StandardMaterial3D
 			if smat != null:
-				smat.emission_energy_multiplier = 2.0 * energy_scale * pulse
+				smat.emission_energy_multiplier = FlashGuard.spike(0.8, 2.0 * energy_scale * pulse)
 	if target_chevron != null:
 		target_chevron.visible = slag_on
 		if slag_on:
@@ -1568,7 +1568,7 @@ func _status_pose_transform() -> Transform3D:
 func _ensure_status_rig() -> void:
 	if is_instance_valid(_status_rig):
 		return
-	_status_arc_rng.seed = 0x57A7 + absi(get_instance_id()) % 997
+	_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
 	var rig := Node3D.new()
 	rig.name = "DiegeticStatusRig"
 	var r := maxf(radius, 0.7)
@@ -1716,7 +1716,7 @@ func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -
 	var r := maxf(radius, 0.7) * 1.16
 	var h := maxf(half_height, 0.9) * 0.82
 	if not motion_on:
-		_status_arc_rng.seed = 0x57A7 + absi(get_instance_id()) % 997
+		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
 	_status_arc_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for s in strands:
 		var a0 := TAU * float(s) / float(strands) + (_status_arc_rng.randf_range(-0.35, 0.35) if motion_on else 0.0)

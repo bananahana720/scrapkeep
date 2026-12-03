@@ -380,7 +380,7 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 				mat.albedo_color = Palette.HAZARD
 				mat.emission_enabled = true
 				mat.emission = Palette.HAZARD
-				mat.emission_energy_multiplier = 1.4 + 1.0 * wave
+				mat.emission_energy_multiplier = 1.6
 			"surging":
 				mat.albedo_color = Palette.HAZARD
 				mat.emission_enabled = true
