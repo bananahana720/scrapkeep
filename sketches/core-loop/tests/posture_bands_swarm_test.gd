@@ -160,7 +160,8 @@ func _sweep(t, folder: String) -> Dictionary:
 			var out := folder.path_join("%s-%d" % [arm, run_seed])
 			var args := ["--swarm-hoist=1", "--out=" + out, "--policy=" + String(ARM_ROWS[arm]["policy"]), "--seeds=%d" % run_seed,
 				"--pilot=" + String(PILOTS[run_seed % PILOTS.size()]), "--table=alpha", "--from-stage=%d" % STAGE, "--until=%d" % STAGE,
-				"--ticks=%d" % roundi((RUN_CAP_S + TURN_S) * Engine.physics_ticks_per_second)]
+				"--ticks=%d" % roundi((RUN_CAP_S + TURN_S) * Engine.physics_ticks_per_second),
+				"--tune=mobs.damage_by_stage=2.6/2.5/1/1/1/1,warden.pulse_damage_by_stage=4/4.5/1/1/1/1,hazard.boil_by_stage=2/2/0/0/0/0"]
 			if int(ARM_ROWS[arm]["mass"]) > 0:
 				args.append("--start-mass=%d" % int(ARM_ROWS[arm]["mass"]))
 			jobs.append({"script": "res://tests/posture_bands_swarm_test.gd", "args": args})
