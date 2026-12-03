@@ -2834,15 +2834,17 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	var special = game.player.abilities.gauge(AbilityState.SPECIAL)
 	if special != null and special.charging:
 		swallowed = true
+	var line = game.player.abilities.gauge(AbilityState.LINE)
+	if line != null and line.charging:
+		swallowed = true
 	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
-	var ready: bool = game.player.verb_ready("harpoon") if game.player.has_method("verb_ready") else (not swallowed and kit.rewind_left <= 0.0)
-	if ready and kit.aim.get("body") == target and (game.player.state.grounded or weak_target) \
+	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and (game.player.state.grounded or weak_target) \
 			and (_off_line > DROP_MEMORY or weak_target) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
 		if _bite_passes(target) and not _chain_takeoff(target):
 			if _pass_bite_blocked(target):
 				return
 			_pass_bite_frame = Engine.get_physics_frames()
-		if not bank_shot and not weak_target and game.player.abilities.gauge(AbilityState.LINE) == null:
+		if not bank_shot and not weak_target:
 			_cast(3)
 		source.press["harpoon_pressed"] = true
 		_harpoon_held = true
@@ -4476,6 +4478,8 @@ func _cast_hands() -> void:
 	var name: String = AbilityState.BAR[_cast_slot - 1] if _cast_slot >= 1 else ""
 	match _cast_phase:
 		"click":
+			if _cast_slot == 3 and source.press.get("harpoon_pressed", false) and abilities.gauge(AbilityState.LINE) != null:
+				return
 			if abilities.selected != name:
 				source.press["slot_pick"] = _cast_slot - 1
 			if policy == "traversal":
