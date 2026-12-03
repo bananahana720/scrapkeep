@@ -6,6 +6,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const JAW_COUNT := 4
 const JAW_RADIUS := 3.1
@@ -41,16 +42,25 @@ const JAW_OPEN_DEGREES := 14.0
 const JAW_OPEN_RATE := 9.0
 const JAW_CLOSE_RATE := 4.0
 const OPEN_CORE_GLOW := 2.6
+const PHASE_JAW_FLARE_DEG := [0.0, 6.0, 13.0]
+const PHASE_SHUTTER_DEG := [6.0, 24.0, 42.0]
+const STAGGER_SHUTTER_DEG := 64.0
+const PHASE_CADENCE := [1.0, 1.45, 1.95]
 
 # Godot frees a shader when its last material is freed; hold a session reference.
 static var _seam_shader: Material
+
 var warden
 var body_material: StandardMaterial3D
 var plate_material: StandardMaterial3D
+var _mesh_cache := {}
 
 var _ground := 0.0
 var _jaws: Node3D
+var _core_root: Node3D
 var _core_material: StandardMaterial3D
+var _vent_material: StandardMaterial3D
+var _core_shutters: Array[Node3D] = []
 var _badge: Node3D
 var _segments: Array = []
 var _lit_material: StandardMaterial3D
@@ -62,6 +72,13 @@ var _jaw_plates: Array = []
 var _jaw_bottom := Vector3.ZERO
 var _open := 0.0
 var _outline: MeshInstance3D
+var _phase := 1
+var _shutter_deg := 6.0
+var _clock := 0.0
+
+
+static func reset_for_tests() -> void:
+	pass
 
 
 func build(owner_warden, half_height: float) -> void:
@@ -72,6 +89,7 @@ func build(owner_warden, half_height: float) -> void:
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
 	plate_material = warden.make_plate_material(Enemy.rim_frame_mask())
+	_vent_material = _glow(Palette.AMBER, 0.35)
 	_build_collar()
 	_build_jaws()
 	_build_core()
@@ -110,8 +128,22 @@ func core_material() -> StandardMaterial3D:
 	return _core_material
 
 
-func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": warden != null and warden.has_method("staggered") and bool(warden.staggered()),
+		"jaw_open": _open,
+		"shutter_deg": _shutter_deg,
+		"core_energy": _core_material.emission_energy_multiplier if _core_material != null else 0.0,
+		"vent_energy": _vent_material.emission_energy_multiplier if _vent_material != null else 0.0,
+		"shutter_count": _core_shutters.size(),
+	}
+
+
+func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self, label := "") -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
+	if label != "":
+		instance.name = label
 	instance.mesh = mesh
 	instance.material_override = material
 	instance.position = at
@@ -132,41 +164,29 @@ static func _flat(color: Color, alpha: float) -> StandardMaterial3D:
 
 
 func _build_collar() -> void:
-	var collar := CylinderMesh.new()
-	collar.top_radius = COLLAR_RADIUS - 0.25
-	collar.bottom_radius = COLLAR_RADIUS
-	collar.height = COLLAR_HEIGHT
-	_mesh(collar, body_material, Vector3.UP * (_ground + COLLAR_HEIGHT * 0.5))
-	var deck := CylinderMesh.new()
-	deck.top_radius = COLLAR_RADIUS - 0.2
-	deck.bottom_radius = COLLAR_RADIUS - 0.2
-	deck.height = DECK_HEIGHT - COLLAR_HEIGHT
-	_mesh(deck, body_material, Vector3.UP * (_ground + (COLLAR_HEIGHT + DECK_HEIGHT) * 0.5))
-	var band := TorusMesh.new()
-	band.inner_radius = JAW_RADIUS - 0.35
-	band.outer_radius = JAW_RADIUS + 0.35
-	_mesh(band, body_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3))
+	_mesh(_collar_mesh(), body_material, Vector3.UP * (_ground + COLLAR_HEIGHT * 0.5), self, "WardenCollar")
+	_mesh(_deck_mesh(), body_material, Vector3.UP * (_ground + (COLLAR_HEIGHT + DECK_HEIGHT) * 0.5), self, "WardenDeck")
+	_mesh(_band_mesh(), _vent_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3), self, "WardenVentRing")
 
 
 func _build_jaws() -> void:
 	_jaws = Node3D.new()
 	_jaws.name = "Jaws"
 	add_child(_jaws)
+	var jaw_mesh := _jaw_shield_mesh()
+	var lip_mesh := _jaw_lip_mesh()
 	for i in JAW_COUNT:
 		var angle := TAU * (i + 0.5) / JAW_COUNT
 		var pivot := Node3D.new()
+		pivot.name = "JawPivot%d" % i
 		pivot.rotation.y = -angle
 		_jaws.add_child(pivot)
-		var plate := BoxMesh.new()
-		plate.size = JAW_SIZE
-		var jaw := _mesh(plate, plate_material, Vector3(JAW_RADIUS, _ground + JAW_BOTTOM + JAW_SIZE.y * 0.5, 0.0), pivot)
+		var jaw := _mesh(jaw_mesh, plate_material, Vector3(JAW_RADIUS, _ground + JAW_BOTTOM + JAW_SIZE.y * 0.5, 0.0), pivot, "JawPlate%d" % i)
 		jaw.rotation = Vector3(JAW_TILT, PI * 0.5, 0.0)
 		_jaw_plates.append(jaw)
 		_jaw_bottom = jaw.position - jaw.basis * Vector3(0.0, JAW_SIZE.y * 0.5, 0.0)
 		_build_seams(jaw)
-		var lip := BoxMesh.new()
-		lip.size = Vector3(1.4, 0.6, JAW_SIZE.x + 0.3)
-		_mesh(lip, body_material, Vector3(JAW_RADIUS - 0.2, _ground + JAW_BOTTOM + JAW_SIZE.y + 0.1, 0.0), pivot)
+		_mesh(lip_mesh, body_material, Vector3(JAW_RADIUS - 0.2, _ground + JAW_BOTTOM + JAW_SIZE.y + 0.1, 0.0), pivot, "JawLip%d" % i)
 
 
 func _build_seams(jaw: Node3D) -> void:
@@ -177,11 +197,10 @@ func _build_seams(jaw: Node3D) -> void:
 			_seam_shader.get_rid()
 		for i in SEAM_STROKES.size():
 			_seams.append([])
+	var stroke_mesh := _bevel_mesh("seam_stroke", Vector3(SEAM_WIDTH, SEAM_LENGTH, 0.05), 0.015)
 	for level in SEAM_STROKES.size():
 		for stroke in SEAM_STROKES[level]:
-			var box := BoxMesh.new()
-			box.size = Vector3(SEAM_WIDTH, SEAM_LENGTH, 0.05)
-			var seam := _mesh(box, _seam_material, Vector3(stroke[0], stroke[1], JAW_SIZE.z * 0.5 + 0.03), jaw)
+			var seam := _mesh(stroke_mesh, _seam_material, Vector3(stroke[0], stroke[1], JAW_SIZE.z * 0.5 + 0.03), jaw)
 			seam.rotation.z = stroke[2]
 			seam.visible = false
 			_seams[level].append(seam)
@@ -192,11 +211,25 @@ func _rest_core_color() -> Color:
 
 
 func _build_core() -> void:
+	_core_root = Node3D.new()
+	_core_root.name = "ReactorVentCore"
+	_core_root.position = Vector3.UP * (_ground + CORE_HEIGHT)
+	add_child(_core_root)
 	_core_material = _glow(_rest_core_color(), 1.2)
-	var sphere := SphereMesh.new()
-	sphere.radius = CORE_RADIUS
-	sphere.height = CORE_RADIUS * 2.0
-	_mesh(sphere, _core_material, Vector3.UP * (_ground + CORE_HEIGHT))
+	_mesh(_core_emitter_mesh(), _core_material, Vector3.ZERO, _core_root, "CoreEmitter")
+	_mesh(_core_cage_mesh(), body_material, Vector3.ZERO, _core_root, "CoreManifold")
+	_core_shutters.clear()
+	var leaf_mesh := _shutter_fin_mesh()
+	for i in 4:
+		var angle := TAU * float(i) / 4.0
+		var hinge := Node3D.new()
+		hinge.name = "CoreShutter%d" % i
+		hinge.rotation.y = angle
+		hinge.position = Vector3(cos(angle) * (CORE_RADIUS * 0.94), 0.0, sin(angle) * (CORE_RADIUS * 0.94))
+		_core_root.add_child(hinge)
+		var blade := _mesh(leaf_mesh, plate_material, Vector3(0.14, 0.0, 0.0), hinge, "ShutterLeaf%d" % i)
+		blade.rotation.z = deg_to_rad(PHASE_SHUTTER_DEG[0])
+		_core_shutters.append(blade)
 
 
 func _build_badge() -> void:
@@ -207,17 +240,13 @@ func _build_badge() -> void:
 	var tint := _rest_core_color()
 	_lit_material = _badge_material(tint, 1.0)
 	_dim_material = _badge_material(Palette.CHARCOAL, 0.7)
+	var seg_mesh := _bevel_mesh("badge_seg", Vector3(0.36, TAU * BADGE_RADIUS / BADGE_SEGMENTS * 0.78, 0.12), 0.02)
 	for i in BADGE_SEGMENTS:
 		var angle := PI * 0.5 - TAU * (i + 0.5) / BADGE_SEGMENTS
-		var box := BoxMesh.new()
-		box.size = Vector3(0.36, TAU * BADGE_RADIUS / BADGE_SEGMENTS * 0.78, 0.12)
-		var segment := _mesh(box, _dim_material, Vector3(cos(angle), sin(angle), 0.0) * BADGE_RADIUS, _badge)
+		var segment := _mesh(seg_mesh, _dim_material, Vector3(cos(angle), sin(angle), 0.0) * BADGE_RADIUS, _badge)
 		segment.rotation.z = angle
 		_segments.append(segment)
-	var outline := TorusMesh.new()
-	outline.inner_radius = BADGE_RADIUS + 0.25
-	outline.outer_radius = BADGE_RADIUS + 0.4
-	var ring := _mesh(outline, _badge_material(tint, 0.85), Vector3.ZERO, _badge)
+	var ring := _mesh(_badge_outline_mesh(), _badge_material(tint, 0.85), Vector3.ZERO, _badge)
 	ring.rotation.x = PI * 0.5
 	_outline = ring
 	_marker_material = _badge_material(tint, 0.95)
@@ -238,12 +267,25 @@ func _badge_material(color: Color, alpha: float) -> StandardMaterial3D:
 	return mat
 
 
+func _current_phase() -> int:
+	if warden == null or not warden.has_method("chunks_left"):
+		return 1
+	return clampi(1 + BossPosture.CHUNKS - int(warden.chunks_left()), 1, 3)
+
+
 func update(delta: float) -> void:
 	if warden == null:
 		return
+	var calm := MotionPrefs.reduced_motion
+	_phase = _current_phase()
+	var cadence: float = PHASE_CADENCE[_phase - 1]
+	if warden.staggered():
+		cadence = 0.45
+	if not calm:
+		_clock += delta * cadence
 	_turn_jaws(delta)
 	_update_open(delta)
-	_update_core()
+	_update_core(calm)
 	_update_badge()
 	_update_seams()
 	_update_body_glow()
@@ -254,18 +296,38 @@ func _turn_jaws(delta: float) -> void:
 	if facing.length() < 0.5:
 		return
 	var want := -atan2(facing.z, facing.x)
-	_jaws.rotation.y = lerp_angle(_jaws.rotation.y, want, 1.0 - exp(-TURN_RATE * delta))
+	var rate: float = TURN_RATE * (0.45 if warden.staggered() else float(PHASE_CADENCE[_phase - 1]))
+	_jaws.rotation.y = lerp_angle(_jaws.rotation.y, want, 1.0 - exp(-rate * delta))
 
 
-func _update_core() -> void:
-	var energy: float = FlashGuard.spike(1.2, 1.2 + 2.0 * warden.charge_fraction())
+func _update_core(calm: bool) -> void:
+	var pulse := 0.0 if calm else sin(_clock * TAU * 1.4)
+	var pulse_amp := 0.10 if FlashGuard.on else 0.28
+	var phase_boost := 0.0 if _phase == 1 else (0.55 if _phase == 2 else 1.15)
+	var energy: float = FlashGuard.spike(1.2, 1.2 + phase_boost + 2.0 * warden.charge_fraction())
 	if posture_fight():
 		var live := EventKinds.state_color("open")
-		var shown := live if warden.staggered() else _rest_core_color()
+		var shown := live if warden.staggered() else _rest_core_color().lerp(Palette.AMBER, 0.22 * float(_phase - 1))
 		_core_material.albedo_color = shown
 		_core_material.emission = shown
-		energy = FlashGuard.spike(1.2, OPEN_CORE_GLOW) if warden.staggered() else 1.2
+		if warden.staggered():
+			energy = FlashGuard.spike(1.2, OPEN_CORE_GLOW) * (1.0 + pulse_amp * pulse)
+		else:
+			energy = (1.2 + phase_boost) * (1.0 + pulse_amp * 0.6 * pulse)
 	_core_material.emission_energy_multiplier = energy
+	if _vent_material != null:
+		var vent_col := EventKinds.state_color("open") if warden.staggered() else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		_vent_material.emission = vent_col
+		_vent_material.emission_energy_multiplier = FlashGuard.spike(0.45, 0.35 + 0.75 * float(_phase - 1) + (1.2 if warden.staggered() else 0.0))
+	var want_shutter: float = STAGGER_SHUTTER_DEG if warden.staggered() else float(PHASE_SHUTTER_DEG[_phase - 1])
+	_shutter_deg = want_shutter
+	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.5 * pulse))
+	for blade in _core_shutters:
+		blade.rotation.z = rad
+	if _core_root != null:
+		var slump := -0.24 * _open
+		var tremor := 0.0 if (calm or _phase < 3 or warden.staggered()) else sin(_clock * 28.0) * 0.04
+		_core_root.position = Vector3(tremor, _ground + CORE_HEIGHT + slump, 0.0)
 
 
 func _update_open(delta: float) -> void:
@@ -273,7 +335,8 @@ func _update_open(delta: float) -> void:
 		return
 	var want := 1.0 if warden.staggered() else 0.0
 	_open = move_toward(_open, want, (JAW_OPEN_RATE if want > _open else JAW_CLOSE_RATE) * delta)
-	var tilt := JAW_TILT + deg_to_rad(JAW_OPEN_DEGREES) * _open
+	var phase_flare := deg_to_rad(float(PHASE_JAW_FLARE_DEG[_phase - 1]))
+	var tilt := JAW_TILT + phase_flare + deg_to_rad(JAW_OPEN_DEGREES) * _open
 	for jaw in _jaw_plates:
 		(jaw as Node3D).rotation = Vector3(tilt, PI * 0.5, 0.0)
 		(jaw as Node3D).position = _jaw_bottom + (jaw as Node3D).basis * Vector3(0.0, JAW_SIZE.y * 0.5, 0.0)
@@ -313,4 +376,131 @@ func _update_guard_seams() -> void:
 		var lit := guard >= SEAM_STEP * (level + 1)
 		for seam in _seams[level]:
 			(seam as MeshInstance3D).visible = lit
-	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX, clampf(guard / BossPosture.FULL, 0.0, 1.0))
+	var phase_boost := 0.25 * float(_phase - 1)
+	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN + phase_boost, POSTURE_SEAM_GLOW_MAX + phase_boost, clampf(guard / BossPosture.FULL, 0.0, 1.0))
+
+
+func _cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+func _bevel_mesh(key: String, size: Vector3, _bevel: float) -> ArrayMesh:
+	return _cached_mesh(key, func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, size))
+
+
+func _collar_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_collar", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, COLLAR_RADIUS, COLLAR_RADIUS - 0.25, COLLAR_HEIGHT, 14))
+
+
+func _deck_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_deck", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, COLLAR_RADIUS - 0.18, COLLAR_RADIUS - 0.24, DECK_HEIGHT - COLLAR_HEIGHT, 14))
+
+
+func _band_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_band", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, JAW_RADIUS - 0.35, JAW_RADIUS + 0.35, 0.42, 16))
+
+
+func _jaw_shield_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_jaw_shield", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, JAW_SIZE)
+		_append_box(st, Vector3(0.0, JAW_SIZE.y * 0.30, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22))
+		_append_box(st, Vector3(0.0, -JAW_SIZE.y * 0.28, JAW_SIZE.z * 0.44), Vector3(JAW_SIZE.x * 0.84, 0.34, 0.22)))
+
+
+func _jaw_lip_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_jaw_lip", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(1.4, 0.6, JAW_SIZE.x + 0.3)))
+
+
+func _core_emitter_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_core_emitter", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, CORE_RADIUS * 0.82, CORE_RADIUS * 0.82, CORE_RADIUS * 1.35, 10)
+		_append_ring(st, Vector3(0.0, 0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10)
+		_append_ring(st, Vector3(0.0, -0.38, 0.0), CORE_RADIUS * 0.68, CORE_RADIUS * 0.96, 0.24, 10))
+
+
+func _core_cage_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_core_cage", func(st: SurfaceTool):
+		_append_ring(st, Vector3(0.0, CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12)
+		_append_ring(st, Vector3(0.0, -CORE_RADIUS * 0.72, 0.0), CORE_RADIUS * 0.56, CORE_RADIUS * 1.06, 0.28, 12))
+
+
+func _shutter_fin_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_shutter_fin", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.22, CORE_RADIUS * 1.48, 0.84)))
+
+
+func _badge_outline_mesh() -> ArrayMesh:
+	return _cached_mesh("warden_badge_outline", func(st: SurfaceTool):
+		_append_ring(st, Vector3.ZERO, BADGE_RADIUS + 0.25, BADGE_RADIUS + 0.40, 0.12, 24))
+
+
+static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
+	var h := size * 0.5
+	_q(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
+	_q(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
+	_q(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
+	_q(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
+
+
+static func _append_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var b0 := center + Vector3(cos(a0) * r_bot, -hh, sin(a0) * r_bot)
+		var b1 := center + Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
+		var t1 := center + Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
+		var t0 := center + Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
+		_q(st, b0, b1, t1, t0)
+		_t(st, center + Vector3(0.0, hh, 0.0), t0, t1)
+		_t(st, center + Vector3(0.0, -hh, 0.0), b1, b0)
+
+
+static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
+		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
+		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
+		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
+		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
+		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
+		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
+		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
+		_q(st, ti0, to0, to1, ti1)
+		_q(st, bo0, bi0, bi1, bo1)
+		_q(st, to0, bo0, bo1, to1)
+		_q(st, bi0, ti0, ti1, bi1)
+
+
+static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_t(st, a, b, c)
+	_t(st, a, c, d)
+
+
+static func _t(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	for v in [a, b, c]:
+		st.set_uv(Vector2(v.x, v.y))
+		st.add_vertex(v)

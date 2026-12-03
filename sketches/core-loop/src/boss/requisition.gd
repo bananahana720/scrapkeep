@@ -30,12 +30,14 @@ const MODEL := "res://assets/models/bosses/boss_brindle.glb"
 const SCOOTER_MODEL := "res://assets/models/bosses/boss_brindle_scooter.glb"
 static var model_path := MODEL
 static var scooter_path := SCOOTER_MODEL
+static var _phase_mesh_cache := {}
 
 
 static func reset_for_tests() -> void:
 	drop_ahead()
 	model_path = MODEL
 	scooter_path = SCOOTER_MODEL
+	_phase_mesh_cache.clear()
 const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing",
 	"Armour0", "Armour1", "Armour2", "Armour3"]
 const FITTING_PARTS := ["DrumL0", "DrumL1", "DrumL2", "DrumL3", "DrumR0", "DrumR1", "DrumR2", "DrumR3", "HatchL", "HatchR"]
@@ -79,10 +81,25 @@ var _magnet_visuals: Array = []
 var _magnet_rigs: Array[PropMotionRig] = []
 var _magnet_prev_pos: Array[Vector3] = []
 var _magnet_pos_ready: Array[bool] = []
+var _boss
+var _phase := 1
+var _staggered := false
+var _caps_open := false
+var _phase_clock := 0.0
+var _cap_vent_shutters: Array = []
+var _cap_core_mats: Array[StandardMaterial3D] = []
+var _furnace_louvers: Array[Node3D] = []
+var _furnace_mat: StandardMaterial3D
+var _exposed_core: Node3D
+var _exposed_petals: Array[Node3D] = []
+var _exposed_core_mat: StandardMaterial3D
+var _shutter_deg := 8.0
+var _cadence_scale := 1.0
 
 
 func build(boss) -> void:
 	name = "Requisition"
+	_boss = boss
 	var legacy_box_seam := model_path != MODEL and not ResourceLoader.exists(model_path)
 	hull = Target.new()
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
@@ -151,6 +168,8 @@ func build(boss) -> void:
 		add_child(cable)
 		_cables.append(cable)
 	_dress()
+	if not legacy_box_seam:
+		_build_phase_assemblies()
 	_bind_magnet_rigs()
 	plate = WorldPrompt.new()
 	plate.name = "BrindlePlate"
@@ -159,6 +178,7 @@ func build(boss) -> void:
 	plate.attach(self, Vector3.UP * PLATE_LIFT, PLATE_REACH)
 	add_child(plate)
 	_build_camera_bodies()
+	_apply_phase_visuals(0.0)
 
 
 func _build_camera_bodies() -> void:
@@ -185,6 +205,14 @@ func _physics_process(delta: float) -> void:
 	_follow_drawn_parts()
 	step_magnet_motion(delta)
 	_step_strike_flash(delta)
+	if is_instance_valid(_boss):
+		if _boss.get("phase") != null:
+			var bp := clampi(int(_boss.phase), 1, 3)
+			if bp != _phase:
+				_phase = bp
+		if _boss.has_method("staggered"):
+			_staggered = bool(_boss.staggered())
+	_apply_phase_visuals(delta)
 
 
 func _bind_magnet_rigs() -> void:
@@ -410,10 +438,12 @@ func show_cranes(on: bool) -> void:
 
 
 func open_caps(open: bool) -> void:
+	_caps_open = open
 	for mesh in _cap_meshes:
 		(mesh as MeshInstance3D).position.y = 0.25 if open else 0.0
 	for cap in caps:
 		cap.set_rest_glow(Palette.HAZARD, 1.2 if open else 0.0)
+	_apply_phase_visuals(0.0)
 
 
 func shed_armour() -> void:
@@ -593,7 +623,245 @@ func _resume_idle(clip: StringName) -> void:
 
 
 func cue_phase(phase: int) -> void:
-	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][clampi(phase, 1, 3) - 1], phase)
+	_phase = clampi(phase, 1, 3)
+	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
+	_apply_phase_visuals(0.0)
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": _staggered,
+		"caps_open": _caps_open,
+		"shutter_deg": _shutter_deg,
+		"cadence_scale": _cadence_scale,
+		"furnace_energy": _furnace_mat.emission_energy_multiplier if _furnace_mat != null else 0.0,
+		"core_energy": _exposed_core_mat.emission_energy_multiplier if _exposed_core_mat != null else 0.0,
+		"cap_shutter_count": _cap_vent_shutters.size(),
+	}
+
+
+func _build_phase_assemblies() -> void:
+	var shutter_mat := Palette.solid(Palette.CHARCOAL.lightened(0.08))
+	shutter_mat.roughness = 0.54
+	shutter_mat.metallic = 0.45
+	var blade_mesh := _cached_phase_mesh("cap_shutter_blade", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.18, 0.56, 0.72)))
+	var cap_core_mesh := _cached_phase_mesh("cap_core_emitter", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 0.58, 0.48, 0.46, 10))
+	_cap_vent_shutters.clear()
+	_cap_core_mats.clear()
+	for i in caps.size():
+		var holder := Node3D.new()
+		holder.name = "CapVentAssembly%d" % i
+		holder.position = Vector3(0.0, 0.46, 0.0)
+		caps[i].add_child(holder)
+		var cmat := Palette.solid(Palette.AMBER, 0.35)
+		_cap_core_mats.append(cmat)
+		var core_mi := MeshInstance3D.new()
+		core_mi.name = "CapVentCore%d" % i
+		core_mi.mesh = cap_core_mesh
+		core_mi.material_override = cmat
+		holder.add_child(core_mi)
+		var leaves: Array[Node3D] = []
+		for k in 4:
+			var angle := TAU * float(k) / 4.0
+			var pivot := Node3D.new()
+			pivot.name = "CapShutterPivot%d_%d" % [i, k]
+			pivot.rotation.y = angle
+			pivot.position = Vector3(cos(angle) * 0.78, 0.04, sin(angle) * 0.78)
+			holder.add_child(pivot)
+			var leaf := MeshInstance3D.new()
+			leaf.name = "CapShutterLeaf%d_%d" % [i, k]
+			leaf.mesh = blade_mesh
+			leaf.material_override = shutter_mat
+			leaf.position = Vector3(0.10, 0.08, 0.0)
+			pivot.add_child(leaf)
+			leaves.append(leaf)
+		_cap_vent_shutters.append(leaves)
+	_furnace_mat = Palette.solid(Palette.AMBER, 0.25)
+	_furnace_louvers.clear()
+	var louver_mesh := _cached_phase_mesh("furnace_louver", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.24, 0.85, 2.2)))
+	var glow_strip_mesh := _cached_phase_mesh("furnace_glow_strip", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.16, 1.35, 7.6)))
+	for side in [-1.0, 1.0]:
+		var bank := Node3D.new()
+		bank.name = "FurnaceBankPort" if side < 0.0 else "FurnaceBankStarboard"
+		bank.position = Vector3(side * (HULL.x * 0.5 + 0.06), -0.35, 0.0)
+		hull.add_child(bank)
+		var strip := MeshInstance3D.new()
+		strip.name = "FurnaceGlowStrip"
+		strip.mesh = glow_strip_mesh
+		strip.material_override = _furnace_mat
+		bank.add_child(strip)
+		for k in 3:
+			var slat := MeshInstance3D.new()
+			slat.name = "FurnaceLouver%d" % k
+			slat.mesh = louver_mesh
+			slat.material_override = shutter_mat
+			slat.position = Vector3(side * 0.14, 0.0, -2.5 + float(k) * 2.5)
+			slat.set_meta("side", side)
+			bank.add_child(slat)
+			_furnace_louvers.append(slat)
+	_exposed_core = Node3D.new()
+	_exposed_core.name = "ExposedCoreManifold"
+	_exposed_core.position = Vector3(0.0, DECK + 0.55, -1.2)
+	add_child(_exposed_core)
+	_exposed_core_mat = Palette.solid(Palette.AMBER, 0.3)
+	var core_mesh := _cached_phase_mesh("brindle_dorsal_core", func(st: SurfaceTool):
+		_append_cyl(st, Vector3.ZERO, 1.35, 1.08, 1.25, 12)
+		_append_ring(st, Vector3(0.0, 0.35, 0.0), 0.88, 1.48, 0.24, 12))
+	var dorsal_mi := MeshInstance3D.new()
+	dorsal_mi.name = "DorsalReactorCore"
+	dorsal_mi.mesh = core_mesh
+	dorsal_mi.material_override = _exposed_core_mat
+	_exposed_core.add_child(dorsal_mi)
+	var petal_mesh := _cached_phase_mesh("brindle_core_petal", func(st: SurfaceTool):
+		_append_box(st, Vector3.ZERO, Vector3(0.24, 1.25, 1.15)))
+	_exposed_petals.clear()
+	for k in 4:
+		var angle := TAU * float(k) / 4.0 + PI * 0.25
+		var pivot := Node3D.new()
+		pivot.name = "DorsalPetalPivot%d" % k
+		pivot.rotation.y = angle
+		pivot.position = Vector3(cos(angle) * 1.42, 0.12, sin(angle) * 1.42)
+		_exposed_core.add_child(pivot)
+		var petal := MeshInstance3D.new()
+		petal.name = "DorsalPetal%d" % k
+		petal.mesh = petal_mesh
+		petal.material_override = shutter_mat
+		petal.position = Vector3(0.12, 0.28, 0.0)
+		pivot.add_child(petal)
+		_exposed_petals.append(petal)
+
+
+func _apply_phase_visuals(delta: float) -> void:
+	var calm := MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var base_cadence: float = [1.0, 1.25, 1.55][clampi(_phase, 1, 3) - 1]
+	_cadence_scale = 0.35 if _staggered else (1.0 if calm else base_cadence)
+	if _anim != null:
+		_anim.speed_scale = _cadence_scale
+	if not calm:
+		_phase_clock += delta * _cadence_scale
+	var pulse := 0.0 if calm else sin(_phase_clock * TAU * 1.45)
+	var amp := 0.10 if FlashGuard.on else 0.26
+	var base_shutter: float = float([8.0, 28.0, 54.0][clampi(_phase, 1, 3) - 1])
+	var want_shutter: float = 68.0 if _staggered else minf(base_shutter + (8.0 if _caps_open else 0.0), 60.0)
+	_shutter_deg = want_shutter
+	var shutter_rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.0 * pulse))
+	for i in _cap_vent_shutters.size():
+		var leaves: Array = _cap_vent_shutters[i]
+		for leaf in leaves:
+			(leaf as Node3D).rotation.z = -shutter_rad
+	var cap_col := Palette.ANCIENT if _staggered else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
+	var cap_energy := FlashGuard.spike(1.0, 2.8) if _staggered else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
+	for cmat in _cap_core_mats:
+		cmat.albedo_color = cap_col
+		cmat.emission = cap_col
+		cmat.emission_energy_multiplier = cap_energy * (1.0 + amp * pulse)
+	if _furnace_mat != null:
+		var f_col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
+		var f_energy := FlashGuard.spike(0.6, 2.4) if _staggered else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
+		_furnace_mat.albedo_color = f_col
+		_furnace_mat.emission = f_col
+		_furnace_mat.emission_energy_multiplier = f_energy * (1.0 + amp * pulse)
+	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
+	for slat in _furnace_louvers:
+		var sgn: float = float(slat.get_meta("side"))
+		slat.rotation.z = sgn * louver_rad
+	if _exposed_core != null:
+		var lift := 0.95 if (_phase >= 3 or _staggered) else (0.35 if _phase == 2 else 0.0)
+		_exposed_core.position.y = DECK + 0.25 + lift
+		for petal in _exposed_petals:
+			petal.rotation.z = -shutter_rad
+	if _exposed_core_mat != null:
+		var c_col := Palette.ANCIENT if _staggered else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER)
+		var c_energy := FlashGuard.spike(1.2, 3.4) if _staggered else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
+		_exposed_core_mat.albedo_color = c_col
+		_exposed_core_mat.emission = c_col
+		_exposed_core_mat.emission_energy_multiplier = c_energy * (1.0 + amp * pulse)
+	if model != null and not _bracing:
+		if _staggered:
+			model.position.y = -0.52
+			model.rotation.x = -0.11
+		elif _phase >= 3 and not calm:
+			model.position.y = sin(_phase_clock * 22.0) * 0.04
+			model.rotation.x = 0.0
+		else:
+			model.position.y = 0.0
+			model.rotation.x = 0.0
+
+
+static func _cached_phase_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _phase_mesh_cache.has(key):
+		return _phase_mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_phase_mesh_cache[key] = mesh
+	return mesh
+
+
+static func _append_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
+	var h := size * 0.5
+	_pq(st, center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(-h.x, h.y, h.z))
+	_pq(st, center + Vector3(h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z))
+	_pq(st, center + Vector3(h.x, -h.y, h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(h.x, h.y, h.z))
+	_pq(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(-h.x, -h.y, h.z), center + Vector3(-h.x, h.y, h.z), center + Vector3(-h.x, h.y, -h.z))
+	_pq(st, center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z), center + Vector3(h.x, h.y, -h.z), center + Vector3(-h.x, h.y, -h.z))
+	_pq(st, center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, h.z), center + Vector3(-h.x, -h.y, h.z))
+
+
+static func _append_cyl(st: SurfaceTool, center: Vector3, r_bot: float, r_top: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var b0 := center + Vector3(cos(a0) * r_bot, -hh, sin(a0) * r_bot)
+		var b1 := center + Vector3(cos(a1) * r_bot, -hh, sin(a1) * r_bot)
+		var t1 := center + Vector3(cos(a1) * r_top, hh, sin(a1) * r_top)
+		var t0 := center + Vector3(cos(a0) * r_top, hh, sin(a0) * r_top)
+		_pq(st, b0, b1, t1, t0)
+		_pt(st, center + Vector3(0.0, hh, 0.0), t0, t1)
+		_pt(st, center + Vector3(0.0, -hh, 0.0), b1, b0)
+
+
+static func _append_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int) -> void:
+	var hh := height * 0.5
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var ti0 := center + Vector3(c0 * r_in, hh, s0 * r_in)
+		var to0 := center + Vector3(c0 * r_out, hh, s0 * r_out)
+		var ti1 := center + Vector3(c1 * r_in, hh, s1 * r_in)
+		var to1 := center + Vector3(c1 * r_out, hh, s1 * r_out)
+		var bi0 := center + Vector3(c0 * r_in, -hh, s0 * r_in)
+		var bo0 := center + Vector3(c0 * r_out, -hh, s0 * r_out)
+		var bi1 := center + Vector3(c1 * r_in, -hh, s1 * r_in)
+		var bo1 := center + Vector3(c1 * r_out, -hh, s1 * r_out)
+		_pq(st, ti0, to0, to1, ti1)
+		_pq(st, bo0, bi0, bi1, bo1)
+		_pq(st, to0, bo0, bo1, to1)
+		_pq(st, bi0, ti0, ti1, bi1)
+
+
+static func _pq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_pt(st, a, b, c)
+	_pt(st, a, c, d)
+
+
+static func _pt(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	for v in [a, b, c]:
+		st.set_uv(Vector2(v.x, v.y))
+		st.add_vertex(v)
 
 
 static func dress_scooter(parent: Node3D) -> AnimationPlayer:

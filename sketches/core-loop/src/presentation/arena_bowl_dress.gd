@@ -4,6 +4,8 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const ASSET_DIR := "res://assets/models/bosses"
 const SPILLWAY_DIR := "res://assets/models/world_one"
 const FOUNDRY_PARTS := ["RimRepairs", "CraneRails", "PourSpouts", "CooledSlagPools", "CastFloorSeams", "MastCollars", "BankCopperCourses"]
@@ -43,12 +45,14 @@ const SLOTS := {
 
 static var asset_dir := ASSET_DIR
 static var spillway_dir := SPILLWAY_DIR
+static var _rim_mesh_cache := {}
 
 
 static func reset_for_tests() -> void:
 	drop_ahead()
 	asset_dir = ASSET_DIR
 	spillway_dir = SPILLWAY_DIR
+	_rim_mesh_cache.clear()
 
 
 static var _ahead := {}
@@ -148,17 +152,23 @@ static func build(arena: Node3D) -> Node3D:
 		push_warning("arena_bowl_dress: missing or malformed arena_bowl_yard.glb; Slag Bowl dresses without its Fleet yard")
 	else:
 		builder._yard(dressing, yard)
+	var phase_rim := SlagBowlPhaseRim.new()
+	phase_rim.name = "SlagBowlPhaseRim"
+	dressing.add_child(phase_rim)
+	phase_rim.build(_rim_mesh_cache)
 	arena.add_child(dressing)
 	builder._surfaces(arena)
 	return dressing
 
 
 static func bind_yard(arena: Node3D) -> void:
-	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
-	if yard == null:
-		return
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
-	yard.bind(events)
+	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
+	if yard != null:
+		yard.bind(events)
+	var rim = arena.get_node_or_null("ArenaBowlDress/SlagBowlPhaseRim")
+	if rim != null:
+		rim.bind(events)
 
 
 func _yard(dressing: Node3D, parts: Dictionary) -> void:
@@ -348,3 +358,157 @@ func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	RecipeProps.base("kicker_wedge", holder, Transform3D.IDENTITY)
 	RecipeProps.shells("kicker_wedge", holder, Transform3D.IDENTITY)
 	view.visible = false
+
+
+class SlagBowlPhaseRim extends Node3D:
+	const VENT_COUNT := 8
+	const RIM_R := 65.5
+	const RIM_Y := 10.2
+	const PHASE_SHUTTER_DEG := [6.0, 36.0, 62.0]
+	const STAGGER_SHUTTER_DEG := 70.0
+
+	var _phase := 1
+	var _staggered := false
+	var _clock := 0.0
+	var _shutter_deg := 6.0
+	var _vent_mat: StandardMaterial3D
+	var _shutters: Array[Node3D] = []
+
+	func build(mesh_cache: Dictionary) -> void:
+		var housing_mat := Palette.solid(Palette.CHARCOAL.lightened(0.06))
+		housing_mat.resource_name = "foundry_steel"
+		housing_mat.vertex_color_use_as_albedo = true
+		housing_mat.roughness = 0.62
+		housing_mat.metallic = 0.42
+		_vent_mat = Palette.solid(Palette.AMBER, 0.0)
+		_vent_mat.resource_name = "slag_glow"
+		_vent_mat.vertex_color_use_as_albedo = true
+		var housing_mesh := _cached(mesh_cache, "bowl_crucible_housing", func(st: SurfaceTool):
+			_box(st, Vector3.ZERO, Vector3(3.2, 1.8, 1.4), 0.12))
+		housing_mesh.surface_set_material(0, housing_mat)
+		var core_mesh := _cached(mesh_cache, "bowl_crucible_core", func(st: SurfaceTool):
+			_box(st, Vector3.ZERO, Vector3(2.4, 1.1, 0.45), 0.06))
+		core_mesh.surface_set_material(0, _vent_mat)
+		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
+			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
+		shutter_mesh.surface_set_material(0, housing_mat)
+		_shutters.clear()
+		for i in VENT_COUNT:
+			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
+			var pivot := Node3D.new()
+			pivot.name = "BowlRimVent%d" % i
+			pivot.position = Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)
+			pivot.basis = Basis(Vector3.UP, atan2(-cos(angle), -sin(angle)))
+			add_child(pivot)
+			var body := MeshInstance3D.new()
+			body.name = "Housing"
+			body.mesh = housing_mesh
+			body.material_override = housing_mat
+			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(body)
+			var core := MeshInstance3D.new()
+			core.name = "CrucibleCore"
+			core.mesh = core_mesh
+			core.material_override = _vent_mat
+			core.position = Vector3(0.0, 0.0, 0.55)
+			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(core)
+			for sgn in [-1.0, 1.0]:
+				var leaf := MeshInstance3D.new()
+				leaf.name = "ShutterTop" if sgn > 0.0 else "ShutterBottom"
+				leaf.mesh = shutter_mesh
+				leaf.material_override = housing_mat
+				leaf.position = Vector3(0.0, sgn * 0.48, 0.80)
+				leaf.set_meta("sign", sgn)
+				leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				pivot.add_child(leaf)
+				_shutters.append(leaf)
+		_apply(0.0)
+
+	func bind(events) -> void:
+		if events == null:
+			return
+		if events.has_signal("fight_phase_changed"):
+			events.fight_phase_changed.connect(_on_phase)
+		if events.has_signal("posture_changed"):
+			events.posture_changed.connect(_on_posture)
+		if events.has_signal("boss_defeated"):
+			events.boss_defeated.connect(func(): set_phase_state(1, false))
+
+	func _on_phase(fight_id: String, next: int, _phases: int) -> void:
+		if fight_id != Yard.FIGHT_ID:
+			return
+		set_phase_state(clampi(next, 1, 3), _staggered)
+
+	func _on_posture(_target, _posture, staggered: bool) -> void:
+		set_phase_state(_phase, staggered)
+
+	func set_phase_state(phase_val: int, staggered_val: bool) -> void:
+		_phase = clampi(phase_val, 1, 3)
+		_staggered = staggered_val
+		_apply(0.0)
+
+	func phase_visual_state() -> Dictionary:
+		return {
+			"phase": _phase,
+			"staggered": _staggered,
+			"shutter_deg": _shutter_deg,
+			"vent_energy": _vent_mat.emission_energy_multiplier if _vent_mat != null else 0.0,
+			"vent_count": VENT_COUNT,
+		}
+
+	func _process(delta: float) -> void:
+		if _phase == 1 and not _staggered:
+			return
+		_apply(delta)
+
+	func _apply(delta: float) -> void:
+		var calm := MotionPrefs.reduced_motion
+		if not calm:
+			_clock += delta * (0.6 if _staggered else (1.0 + 0.45 * float(_phase - 1)))
+		var wave := 0.0 if calm else sin(_clock * TAU * 1.3)
+		var amp := 0.10 if FlashGuard.on else 0.26
+		_shutter_deg = STAGGER_SHUTTER_DEG if _staggered else float(PHASE_SHUTTER_DEG[_phase - 1])
+		var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.0 * wave))
+		for leaf in _shutters:
+			var sgn: float = float(leaf.get_meta("sign"))
+			leaf.rotation.x = -sgn * rad
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var lit := _phase > 1 or _staggered
+		var energy := FlashGuard.spike(1.4, 3.4) if _staggered else (0.0 if _phase == 1 else (1.85 if _phase == 2 else FlashGuard.spike(1.8, 3.6)))
+		if _vent_mat != null:
+			_vent_mat.emission_enabled = lit
+			_vent_mat.albedo_color = col
+			_vent_mat.emission = col
+			_vent_mat.emission_energy_multiplier = energy * (1.0 + amp * wave)
+
+	static func _cached(cache: Dictionary, key: String, builder: Callable) -> ArrayMesh:
+		if cache.has(key):
+			return cache[key]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		builder.call(st)
+		st.generate_normals()
+		st.generate_tangents()
+		var mesh := st.commit()
+		cache[key] = mesh
+		return mesh
+
+	static func _box(st: SurfaceTool, center: Vector3, size: Vector3, bevel: float) -> void:
+		var h := size * 0.5
+		var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.3)
+		var xi := h.x - b
+		var yi := h.y - b
+		var zi := h.z - b
+		_q(st, center + Vector3(-xi, -yi, h.z), center + Vector3(xi, -yi, h.z), center + Vector3(xi, yi, h.z), center + Vector3(-xi, yi, h.z))
+		_q(st, center + Vector3(xi, -yi, -h.z), center + Vector3(-xi, -yi, -h.z), center + Vector3(-xi, yi, -h.z), center + Vector3(xi, yi, -h.z))
+		_q(st, center + Vector3(h.x, -yi, zi), center + Vector3(h.x, -yi, -zi), center + Vector3(h.x, yi, -zi), center + Vector3(h.x, yi, zi))
+		_q(st, center + Vector3(-h.x, -yi, -zi), center + Vector3(-h.x, -yi, zi), center + Vector3(-h.x, yi, zi), center + Vector3(-h.x, yi, -zi))
+		_q(st, center + Vector3(-xi, h.y, zi), center + Vector3(xi, h.y, zi), center + Vector3(xi, h.y, -zi), center + Vector3(-xi, h.y, -zi))
+		_q(st, center + Vector3(-xi, -h.y, -zi), center + Vector3(xi, -h.y, -zi), center + Vector3(xi, -h.y, zi), center + Vector3(-xi, -h.y, zi))
+
+	static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+		for v in [a, b, c, a, c, d]:
+			st.set_color(Color("5c5852"))
+			st.set_uv(Vector2(v.x, v.y))
+			st.add_vertex(v)
