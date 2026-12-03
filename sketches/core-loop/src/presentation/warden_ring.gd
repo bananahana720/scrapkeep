@@ -293,7 +293,6 @@ func _build(foot: Vector3) -> void:
 			var q1 := _point(foot, a1, mid + BAND * 0.5)
 			for v in [p0, p1, q1, p0, q1, q0]:
 				tool.add_vertex(v)
-		_append_chevron(tool, foot, (span.x + span.y) * 0.5, mid + BAND * 0.5 + BACKING * 0.5 + CHEVRON_OUTER_OFFSET)
 		_arc_meshes[i].mesh = tool.commit()
 		_backing_meshes[i].mesh = _backing(foot, span, mid)
 		_edge_meshes[i].mesh = _edge(foot, span, mid)
@@ -331,6 +330,7 @@ func _backing(foot: Vector3, span: Vector2, mid: float) -> ArrayMesh:
 		var q1 := _point(foot, a1, mid + BAND * 0.5 + pad)
 		for v in [p0, p1, q1, p0, q1, q0]:
 			tool.add_vertex(v)
+	_append_chevron(tool, foot, (span.x + span.y) * 0.5, mid + BAND * 0.5 + BACKING * 0.5 + CHEVRON_OUTER_OFFSET)
 	return tool.commit()
 
 

@@ -76,6 +76,7 @@ func _build_state_fixtures() -> void:
 	ring_mesh.material_override = _beacon_mat
 	ring_mesh.position = Vector3.UP * 3.92
 	add_child(ring_mesh)
+	_ring = ring_mesh
 	var dial_hub := Node3D.new()
 	dial_hub.name = "AltarTimerGauge"
 	dial_hub.position = Vector3(0.0, 2.35, 0.56)
