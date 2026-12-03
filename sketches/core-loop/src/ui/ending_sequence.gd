@@ -79,6 +79,12 @@ var _crater_serial := false
 var lap := {}
 var prelude := false
 var _opened_at := 0.0
+var _credits_source := CREDITS
+var _credits_pages: PackedStringArray = PackedStringArray()
+
+
+static func reset_for_tests() -> void:
+	_highdraft_skies.clear()
 
 
 func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
@@ -101,8 +107,10 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 		skip_hint.setup(PRELUDE_HINT)
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
+	_credits_source = credits_text(lap) if not lap.is_empty() else CREDITS
+	_credits_pages = _build_credits_pages(_credits_source)
+	_credits.text = _credits_source
 	if not lap.is_empty():
-		_credits.text = credits_text(lap)
 		world_index = 2
 		elapsed = WORLD_SECONDS * 3.0
 		_opened_at = elapsed
@@ -593,11 +601,23 @@ func advance(delta: float) -> void:
 		_world_label.visible = false
 		var credits_at := elapsed - WORLD_SECONDS * 3.0
 		_set_credits_copy(credits_at)
-		var p := credits_at / CREDITS_SECONDS
-		var height := get_viewport_rect().size.y - HINT_BAND
-		_credits.position.y = lerpf(height, -_credits.get_minimum_size().y, p)
+		var p := clampf(credits_at / CREDITS_SECONDS, 0.0, 1.0)
+		var view_h := get_viewport_rect().size.y
+		var height := view_h - HINT_BAND
+		if UiTokens.reduced_motion:
+			var page_count := maxi(1, _credits_pages.size())
+			var page_idx := mini(page_count - 1, int(p * float(page_count)))
+			var page_text := _credits_pages[page_idx] if not _credits_pages.is_empty() else _credits_source
+			if _credits.text != page_text:
+				_credits.text = page_text
+			var safe_h := minf(height, view_h * 0.73)
+			_credits.position.y = maxf(28.0, (safe_h - _credits.get_minimum_size().y) * 0.5)
+		else:
+			if _credits.text != _credits_source:
+				_credits.text = _credits_source
+			_credits.position.y = lerpf(height, -_credits.get_minimum_size().y, p)
 		_cut.color.a = 0.0
-		_show_crater(credits_at / CREDITS_SECONDS)
+		_show_crater(p)
 		return
 	var local := fmod(elapsed, WORLD_SECONDS)
 	if world_index == 2 and local >= 8.0 and not cannon_answered:
@@ -610,9 +630,9 @@ func advance(delta: float) -> void:
 	var lines: Array = Worlds.ENDING.log[int(Worlds.ROWS[world_index].id)]
 	var line := mini(int(maxf(0.0, local - ESTABLISH_SECONDS) / LINE_SECONDS), lines.size() - 1)
 	_copy.text = "" if phase == "flyover" else String(lines[line])
-	_copy.modulate.a = clampf(fmod(maxf(0.0, local - ESTABLISH_SECONDS), LINE_SECONDS) / 0.4, 0.0, 1.0)
+	_copy.modulate.a = 1.0 if UiTokens.reduced_motion else clampf(fmod(maxf(0.0, local - ESTABLISH_SECONDS), LINE_SECONDS) / 0.4, 0.0, 1.0)
 	var p := local / WORLD_SECONDS
-	var sweep := lerpf(5.0, -5.0, smoothstep(0.0, 1.0, p))
+	var sweep := 0.0 if UiTokens.reduced_motion else lerpf(5.0, -5.0, smoothstep(0.0, 1.0, p))
 	if _park_stage:
 		var side := _cam_fwd.cross(Vector3.UP).normalized()
 		var cam_pos := _at - _cam_fwd * 16.0 + side * (sweep * 0.55) + Vector3.UP * 3.8
@@ -633,8 +653,11 @@ func advance(delta: float) -> void:
 	else:
 		camera.position = _at + Vector3(sweep - 20.0, 5.0, -20.0)
 		camera.look_at(_at + Vector3(4.0, 1.0, 30.0))
-	_cut.color.a = maxf(1.0 - local / 0.5, (local - WORLD_SECONDS + 0.5) / 0.5)
-	_cut.color.a = clampf(_cut.color.a, 0.0, 1.0)
+	if UiTokens.reduced_motion:
+		_cut.color.a = 0.0
+	else:
+		_cut.color.a = maxf(1.0 - local / 0.5, (local - WORLD_SECONDS + 0.5) / 0.5)
+		_cut.color.a = clampf(_cut.color.a, 0.0, 1.0)
 	viewport.size = Vector2i(get_viewport_rect().size)
 
 
@@ -645,7 +668,7 @@ func _show_crater(p: float) -> void:
 		return
 	_place_crater()
 	crater.visible = true
-	var drop := smoothstep(0.0, 1.0, clampf(p, 0.0, 1.0))
+	var drop := 1.0 if UiTokens.reduced_motion else smoothstep(0.0, 1.0, clampf(p, 0.0, 1.0))
 	camera.position = CRATER_CAM_FROM.lerp(CRATER_CAM_TO, drop)
 	camera.look_at(CRATER_LOOK)
 
@@ -655,7 +678,23 @@ func _set_credits_copy(credits_at: float) -> void:
 	var slot := int(credits_at / CREDITS_LINE_SECONDS)
 	_copy.visible = true
 	_copy.text = String(close[slot]) if slot < close.size() else String(Worlds.ENDING.sign)
-	_copy.modulate.a = clampf(fmod(credits_at, CREDITS_LINE_SECONDS) / 0.4, 0.0, 1.0) if slot < close.size() else 1.0
+	if UiTokens.reduced_motion:
+		_copy.modulate.a = 1.0
+	else:
+		_copy.modulate.a = clampf(fmod(credits_at, CREDITS_LINE_SECONDS) / 0.4, 0.0, 1.0) if slot < close.size() else 1.0
+
+
+static func _build_credits_pages(source: String) -> PackedStringArray:
+	var blocks := source.split("\n\n", false)
+	var pages := PackedStringArray()
+	var i := 0
+	while i < blocks.size():
+		if i + 1 < blocks.size():
+			pages.append("%s\n\n%s" % [blocks[i], blocks[i + 1]])
+		else:
+			pages.append(blocks[i])
+		i += 2
+	return pages
 
 
 func _world_order() -> Array[int]:

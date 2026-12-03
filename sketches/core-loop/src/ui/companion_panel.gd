@@ -8,12 +8,14 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 signal closed
 
 const LAYER := 6
 const MAX_ROWS := 6
+const OPEN_FADE := 0.12
 const LINE_FULL := "Both sockets are full."
 const LINE_FAMILY := "One of each kind."
 const PIECE_ICONS := {"primer_coil": "cmp_primer_coil", "primer_mesh": "cmp_primer_mesh",
@@ -26,6 +28,8 @@ var model := Companion.new()
 var staged: Array[String] = []
 var cursor := 0
 var message := ""
+var audio = null
+var last_audio_cue := ""
 
 var _open := false
 var _veil: ColorRect
@@ -35,6 +39,8 @@ var _rows: VBoxContainer
 var _effect: Label
 var _line: Label
 var _back: ChoiceButton
+var _menu_sounds := MenuSounds.new()
+var _open_tween: Tween
 
 
 func setup(game_ref) -> void:
@@ -76,6 +82,42 @@ func is_open() -> bool:
 	return _open
 
 
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	if game != null and game.has_method("audio"):
+		var a = game.audio()
+		if a != null and a.has_method("play"):
+			audio = a
+			return audio
+	return null
+
+
+func _play_ui(cue: String) -> void:
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target == null:
+		return
+	var pitch := _menu_sounds.tactile_pitch(cue)
+	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
+
+
+func _play_open_transition() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if not is_inside_tree() or UiTokens.reduced_motion:
+		_veil.modulate.a = 1.0
+		_column.modulate.a = 1.0
+		return
+	_veil.modulate.a = 0.78
+	_column.modulate.a = 0.78
+	_open_tween = create_tween()
+	_open_tween.set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(_veil, "modulate:a", 1.0, OPEN_FADE)
+	_open_tween.tween_property(_column, "modulate:a", 1.0, OPEN_FADE)
+
+
 func open() -> bool:
 	if _open:
 		return true
@@ -88,17 +130,25 @@ func open() -> bool:
 	_open = true
 	visible = true
 	_rebuild()
+	_play_open_transition()
+	_play_ui("menu_confirm")
 	return true
 
 
 func close() -> void:
 	if not _open:
 		return
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	_veil.modulate.a = 1.0
+	_column.modulate.a = 1.0
 	_open = false
 	visible = false
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
+	_play_ui("menu_back")
 	closed.emit()
 
 
@@ -123,6 +173,7 @@ func pick(i: int) -> void:
 			_seat_staged()
 			message = LINE_FAMILY
 	_commit()
+	_play_ui("menu_confirm" if message == "" else "menu_back")
 
 
 func _seat_staged() -> void:
@@ -139,6 +190,7 @@ func empty_sockets() -> void:
 	model.unassemble()
 	message = ""
 	_commit()
+	_play_ui("menu_back")
 
 
 func _commit() -> void:
@@ -187,8 +239,12 @@ func handle(event: InputEvent) -> bool:
 func step(direction: int) -> void:
 	if not _open or model.owned.is_empty():
 		return
-	cursor = clampi(cursor + direction, 0, model.owned.size() - 1)
+	var next := clampi(cursor + direction, 0, model.owned.size() - 1)
+	var moved := next != cursor
+	cursor = next
 	_rebuild()
+	if moved:
+		_play_ui("menu_move")
 
 
 func _rebuild() -> void:
