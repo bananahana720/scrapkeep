@@ -2692,9 +2692,14 @@ func _anchor_hung(target: Node3D) -> bool:
 
 func _anchor_bite(target: Node3D, ball: Vector3) -> void:
 	var kit = game.player.kit
-	var swallowed: bool = game.player.frozen() or kit.slingshot.charging
+	var swallowed: bool = game.player.frozen() or kit.slingshot.charging or game.player.chain.miss_left > 0.0
 	var special = game.player.abilities.gauge(AbilityState.SPECIAL)
 	if special != null and special.charging:
+		swallowed = true
+	var line = game.player.abilities.gauge(AbilityState.LINE)
+	if line != null and line.charging:
+		swallowed = true
+	if game.player.abilities.casting != AbilityState.UNSTARTED:
 		swallowed = true
 	if swallowed or kit.rewind_left > 0.0 or kit.aim.get("body") != target or ball.distance_to(target.global_position) > LATCH_REACH:
 		return
@@ -3355,6 +3360,10 @@ func _fight_mind_hand(hand: Node3D, delta: float) -> void:
 func _open_seat(boss) -> int:
 	if not _weak_go or not boss.has_method("seat_position") or not boss.has_method("weak_open"):
 		return -1
+	if boss.has_method("active_hazards"):
+		for h in boss.active_hazards():
+			if is_instance_valid(h) and String(h.get("attack_id")).begins_with("mind_plate") and not h.is_done():
+				return -1
 	var open: Array = boss.weak_open()
 	if open.is_empty() or not String(open[-1]).begins_with("seat_"):
 		return -1
@@ -4722,7 +4731,10 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		heading = _detour
 	elif player.state.grounded and not _ignore_walls and not _recover_climb:
 		heading = _around_walls(ball, heading)
-	var hold := {"fire_held": _throw_hold(aim)}
+	var hold := {"fire_held": _throw_hold(aim) and player.abilities.selected == AbilityState.WEAPON}
+	if _cast_phase == "" and _cast_click_tick < 0 and policy != "traversal" and player.abilities.selected != AbilityState.WEAPON \
+			and not player.abilities.charging() and not source.press.has("slot_pick"):
+		source.press["slot_pick"] = 0
 	var look_at: Vector3 = ball + heading
 	var aiming := _aim_valid(aim)
 	if aiming:

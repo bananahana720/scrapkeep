@@ -40,7 +40,7 @@ const DEFAULTS := {
 	"waking.tell_mult": 1.0, "waking.punish_mult": 1.0, "waking.combo": 0.0,
 	"waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"waking.weak_points": 1.0, "mind.weak_points": 1.0,
-	"mind.damage_mult": 1.0, "mind.damage_by_phase": [6.5, 9.5, 12.5, 14.5],
+	"mind.damage_mult": 1.0, "mind.damage_by_phase": [6.5, 9.5, 10.5, 11.5],
 	"mind.period_mult": 1.0, "mind.period_by_phase": [1.0, 0.80, 0.74, 0.70],
 	"mind.tell_mult": 1.0, "mind.punish_mult": 1.0, "mind.combo": 0.0,
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
