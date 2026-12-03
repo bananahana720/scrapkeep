@@ -341,7 +341,8 @@ async function checkRulingLetters(docs) {
 const SITTING_KIT_AREAS = "project-guide/handoff/sitting-kit/areas.js";
 const RAW_CLI_FLAG_RE = /--[a-z][a-z0-9-]*=[^\s,;)"'`]*/g;
 const INTERNAL_GD_RE = /\b[a-z][a-z0-9_]*\.gd\b/g;
-const INTERNAL_SYMBOL_RE = /\b(?:Palette|WorldLook)\.[A-Za-z_]+\b|\b[A-Z]{2,}_[A-Z0-9_]{2,}\b|\b[a-z]+_[a-z]+_[a-z_]+\b/g;
+const INTERNAL_SYMBOL_RE =
+  /\b(?:Palette|WorldLook)\.[A-Za-z_]+\b|\b[A-Z]{2,}_[A-Z0-9_]{2,}\b|\b[a-z]+_[a-z]+_[a-z_]+\b/g;
 
 function unquoteJsToken(raw) {
   if (!raw || raw.length < 2) return "";

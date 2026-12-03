@@ -480,7 +480,7 @@ class SlagBowlPhaseRim extends Node3D:
 			_vent_mat.emission_enabled = lit
 			_vent_mat.albedo_color = col
 			_vent_mat.emission = col
-			_vent_mat.emission_energy_multiplier = energy * (1.0 + amp * wave)
+			_vent_mat.emission_energy_multiplier = FlashGuard.spike(energy, energy * (1.0 + amp * wave))
 
 	static func _cached(cache: Dictionary, key: String, builder: Callable) -> ArrayMesh:
 		if cache.has(key):

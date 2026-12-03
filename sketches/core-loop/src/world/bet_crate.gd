@@ -3,6 +3,7 @@ extends "res://src/world/device.gd"
 
 const Altar := preload("res://src/world/ambush_altar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ODDS := 0.5
 const SPIN := 0.9
 const LAND := 0.35
@@ -149,17 +150,17 @@ func _sync_state_visuals() -> void:
 	var st := visual_state()
 	match st:
 		"active":
-			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 2.0)
+			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(2.0))
 			_beacon_mat.albedo_color = Palette.AMBER
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.AMBER
-			_beacon_mat.emission_energy_multiplier = 1.5 + 0.9 * wave
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(1.5, 1.5 + 0.9 * wave)
 		"armed":
 			var breathe := 1.0 if calm else 0.75 + 0.25 * sin(_idle_clock * 3.0)
 			_beacon_mat.albedo_color = Palette.ARC
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.ARC
-			_beacon_mat.emission_energy_multiplier = 1.2 * breathe
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(0.9, 1.2 * breathe)
 		"cooling":
 			_beacon_mat.albedo_color = Palette.SAND.darkened(0.25)
 			_beacon_mat.emission_enabled = true

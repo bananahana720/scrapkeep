@@ -4,6 +4,7 @@ extends "res://src/world/device.gd"
 const Cards := preload("res://src/world/director_cards.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const MAST_HEIGHT := 16.0
 const COIL_RADIUS := 2.2
@@ -166,7 +167,7 @@ func tick(delta: float) -> void:
 	var charging: bool = relay.charging()
 	if charging:
 		glow += 1.5 * relay.progress()
-	_coil_mat.emission_energy_multiplier = glow
+	_coil_mat.emission_energy_multiplier = FlashGuard.spike(0.3 + 0.5 * float(relay.stakes), glow)
 	var calm := MotionPrefs.reduced_motion
 	var prog := float(relay.progress())
 	if _beacon_rotor != null and is_instance_valid(_beacon_rotor) and not calm:
@@ -177,12 +178,12 @@ func tick(delta: float) -> void:
 			_beacon_mat.albedo_color = Palette.CHARCOAL
 			_beacon_mat.emission_enabled = false
 		elif charging:
-			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 1.0)
+			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(1.0))
 			var peak: float = (1.5 + 1.1 * prog) * (0.7 + 0.3 * wave)
 			_beacon_mat.albedo_color = Palette.AMBER
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.AMBER
-			_beacon_mat.emission_energy_multiplier = peak
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike((1.5 + 1.1 * prog) * 0.7, peak)
 		else:
 			_beacon_mat.albedo_color = Palette.ARC
 			_beacon_mat.emission_enabled = true

@@ -603,7 +603,7 @@ func _apply_strike_flash(frac: float) -> void:
 		var prim_energy := maxf(1.6 if _bracing else 0.0, 1.5 * frac * scale)
 		_hull_prim_mat.emission_enabled = prim_energy > 0.001
 		_hull_prim_mat.emission = _strike_flash_color if frac > 0.0 else Palette.HAZARD
-		_hull_prim_mat.emission_energy_multiplier = prim_energy
+		_hull_prim_mat.emission_energy_multiplier = maxf(1.6 if _bracing else 0.0, 1.5 * frac * (0.45 if FlashGuard.on else 1.0))
 
 
 func _cue(clip: String, token: int, tag := "") -> void:
@@ -759,13 +759,13 @@ func _apply_phase_visuals(delta: float) -> void:
 	for cmat in _cap_core_mats:
 		cmat.albedo_color = cap_col
 		cmat.emission = cap_col
-		cmat.emission_energy_multiplier = cap_energy * (1.0 + amp * pulse)
+		cmat.emission_energy_multiplier = FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))
 	if _furnace_mat != null:
 		var f_col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
 		var f_energy := FlashGuard.spike(0.6, 2.4) if _staggered else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
-		_furnace_mat.emission_energy_multiplier = f_energy * (1.0 + amp * pulse)
+		_furnace_mat.emission_energy_multiplier = FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))
 	var louver_rad := deg_to_rad(60.0 if _staggered else float([6.0, 38.0, 58.0][clampi(_phase, 1, 3) - 1]))
 	for slat in _furnace_louvers:
 		var sgn: float = float(slat.get_meta("side"))
@@ -780,7 +780,7 @@ func _apply_phase_visuals(delta: float) -> void:
 		var c_energy := FlashGuard.spike(1.2, 3.4) if _staggered else (0.25 if _phase == 1 else (1.35 if _phase == 2 else FlashGuard.spike(1.5, 3.2)))
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col
-		_exposed_core_mat.emission_energy_multiplier = c_energy * (1.0 + amp * pulse)
+		_exposed_core_mat.emission_energy_multiplier = FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))
 	if model != null and not _bracing:
 		if _staggered:
 			model.position.y = -0.52

@@ -18,6 +18,7 @@ var _clock := 0.0
 
 const ModelKit := preload("res://src/world/model_kit.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MODEL := "res://assets/models/world_one/ambush_altar.glb"
 const REQUIRED := ["AltarPost", "AltarCap", "AltarBand", "AltarRing"]
 
@@ -178,18 +179,18 @@ func _sync_state_visuals() -> void:
 	if _beacon_ring != null and _beacon_mat != null:
 		_beacon_ring.visible = not spent
 		if running:
-			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 1.2)
+			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * FlashGuard.rate(1.2))
 			_beacon_mat.albedo_color = Palette.HAZARD
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.HAZARD
-			_beacon_mat.emission_energy_multiplier = 1.3 + 0.9 * wave
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(1.3, 1.3 + 0.9 * wave)
 			_beacon_ring.scale = Vector3.ONE * (1.0 if calm else 1.0 + 0.08 * wave)
 		elif not spent:
 			var breathe := 1.0 if calm else 0.8 + 0.2 * sin(_clock * 2.4)
 			_beacon_mat.albedo_color = Palette.AMBER
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.AMBER
-			_beacon_mat.emission_energy_multiplier = 1.15 * breathe
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(0.92, 1.15 * breathe)
 			_beacon_ring.scale = Vector3.ONE
 
 

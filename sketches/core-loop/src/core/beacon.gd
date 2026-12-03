@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -419,6 +420,6 @@ func _refresh() -> void:
 		_ring_material.albedo_color = Color(tint, 0.35 + f * 0.6)
 	if f_changed:
 		_last_f = f
-		_core_material.emission_energy_multiplier = 0.5 + f * 6.0
+		_core_material.emission_energy_multiplier = FlashGuard.spike(0.5, 0.5 + f * 6.0)
 		_core.scale = Vector3.ONE * (1.0 + f * 0.6)
 		_ring_material.albedo_color.a = 0.35 + f * 0.6

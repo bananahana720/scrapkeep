@@ -414,13 +414,14 @@ func _step_phase_visuals(warden, delta: float) -> void:
 	_shutter_deg = STAGGER_SHUTTER_DEG if _open else float(PHASE_SHUTTER_DEG[_phase - 1])
 	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.5 * wave))
 	for fin in _shroud_shutters:
-		fin.rotation.z = -rad
+		if is_instance_valid(fin):
+			fin.rotation.z = -rad
 	if _shroud_core_mat != null:
 		var col := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.22 * float(_phase - 1))
 		var base_e := EnemyBossCraft.FlashGuard.spike(2.0, 4.8) if _open else (1.8 if _phase == 1 else (3.0 if _phase == 2 else EnemyBossCraft.FlashGuard.spike(2.2, 4.2)))
 		_shroud_core_mat.albedo_color = col
 		_shroud_core_mat.emission = col
-		_shroud_core_mat.emission_energy_multiplier = base_e * (1.0 + amp * wave)
+		_shroud_core_mat.emission_energy_multiplier = EnemyBossCraft.FlashGuard.spike(base_e, base_e * (1.0 + amp * wave))
 	if is_instance_valid(_crown):
 		if not calm:
 			_crown.rotation.y += _crown_spin_rate * delta

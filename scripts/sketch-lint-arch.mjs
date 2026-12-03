@@ -109,11 +109,16 @@ export function stripGdLineComment(rawLine) {
         i += 1;
         continue;
       }
-      if (ch === quote) quote = null;
+      if (rawLine.startsWith(quote, i)) {
+        i += quote.length - 1;
+        quote = null;
+      }
       continue;
     }
     if (ch === '"' || ch === "'") {
-      quote = ch;
+      const triple = ch.repeat(3);
+      quote = rawLine.startsWith(triple, i) ? triple : ch;
+      i += quote.length - 1;
       continue;
     }
     if (ch === "#") return rawLine.slice(0, i);

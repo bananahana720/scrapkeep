@@ -22,6 +22,8 @@ const WorldFxGrain := preload("res://src/presentation/world_fx/world_fx_grain.gd
 const WorldFxSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
+const Sticky := preload("res://src/combat/sticky.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Density := preload("res://src/presentation/density.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
@@ -473,10 +475,15 @@ func _run() -> void:
 	BossModel._scenes["__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
 	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
+	var _collar_probe := Sticky.build_led_collar_mesh(false)
+	CoreFlashGuard.on = true
 	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())
+	t.check("Sticky caches led collar mesh before reset", _collar_probe != null and not Sticky._led_collar_meshes.is_empty())
 	driver._reset()
 	t.check("BossModel.reset_for_tests clears _scenes and _coloured", BossModel._scenes.is_empty() and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
+	t.check("Sticky.reset_for_tests clears collar mesh cache", Sticky._led_collar_meshes.is_empty())
+	t.check("CoreFlashGuard.reset_for_tests clears on", not CoreFlashGuard.on and not FlashGuard.on)
 
 	quit(t.verdict())
 

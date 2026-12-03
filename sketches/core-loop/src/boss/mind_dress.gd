@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const BASE := "res://assets/models/bosses/boss_mind_base.glb"
 const KIT := "res://assets/models/bosses/boss_mind_kit.glb"
@@ -368,26 +369,28 @@ func _step_phase_visuals(delta: float) -> void:
 	_iris_deg = STAGGER_IRIS_DEG if _open else float(PHASE_IRIS_DEG[idx])
 	var vane_rad := deg_to_rad(_vane_deg + (0.0 if calm else 2.5 * wave))
 	for vane in _crown_vanes:
-		vane.rotation.z = -vane_rad
-	if _crown_halo != null and not calm:
+		if is_instance_valid(vane):
+			vane.rotation.z = -vane_rad
+	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * delta
 		_crown_halo.position.y = -0.35 if _open else (0.25 * float(idx))
 	var iris_rad := deg_to_rad(_iris_deg + (0.0 if calm else 3.0 * wave))
 	for blade in _iris_blades:
-		blade.rotation.y = iris_rad
+		if is_instance_valid(blade):
+			blade.rotation.y = iris_rad
 	if _crown_conduit_mat != null:
 		var col := Palette.ANCIENT if _open else Palette.AMBER.lerp(Palette.HAZARD, 0.28 * float(idx))
-		var e := 2.8 if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else 2.9))
+		var e := FlashGuard.spike(2.0, 2.8) if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else FlashGuard.spike(2.0, 2.9)))
 		_crown_conduit_mat.albedo_color = col
 		_crown_conduit_mat.emission = col
-		_crown_conduit_mat.emission_energy_multiplier = e * (1.0 + amp * wave)
+		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave))
 	if _iris_core_mat != null:
 		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.30 * float(idx))
-		var ie := 3.2 if _open else (1.0 + 0.75 * float(idx))
+		var ie := FlashGuard.spike(2.0, 3.2) if _open else (1.0 + 0.75 * float(idx) if idx < 2 else FlashGuard.spike(1.5, 1.0 + 0.75 * float(idx)))
 		_iris_core_mat.albedo_color = icol
 		_iris_core_mat.emission = icol
-		_iris_core_mat.emission_energy_multiplier = ie * (1.0 + amp * wave)
+		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave))
 
 
 func phase_visual_state() -> Dictionary:

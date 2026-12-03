@@ -34,6 +34,7 @@ import {
   parseBatchDriverRefs,
   parseBatchDriverVars,
   parseTuning,
+  stripGdLineComment,
   syncBaseline,
 } from "./sketch-lint.mjs";
 import {
@@ -1320,7 +1321,7 @@ test("L16 blocks FileAccess.get_file_as_string/get_sha256 res://src/ SHA-pinning
     "extends SceneTree",
     "func _run() -> void:",
     '\tvar d := FileAccess.get_sha256("res://assets/models/props.glb")',
-    '\tvar trace := JSON.stringify([1, 2]).sha256_text()',
+    "\tvar trace := JSON.stringify([1, 2]).sha256_text()",
     "",
   ].join("\n");
   assert.deepEqual(lintL16(file, assetHash), []);
@@ -1382,4 +1383,63 @@ test("L17 blocks edit-watcher/session-residue comments, allows present-tense inv
     lintSketch("core-loop").filter((item) => item.rule === "L17"),
     [],
   );
+});
+
+test("stripGdLineComment preserves # inside quotes and triple quotes, and L14/L15 respect string literals", () => {
+  assert.equal(stripGdLineComment('var s := "# keep" # drop'), 'var s := "# keep" ');
+  assert.equal(stripGdLineComment("var s := '# keep' # drop"), "var s := '# keep' ");
+  assert.equal(stripGdLineComment('var s := "a\\"b#c" # tail'), 'var s := "a\\"b#c" ');
+  assert.equal(
+    stripGdLineComment('var s := """has "inner" and # keep""" # tail'),
+    'var s := """has "inner" and # keep""" ',
+  );
+  assert.equal(
+    stripGdLineComment("var s := '''has 'inner' and # keep''' # tail"),
+    "var s := '''has 'inner' and # keep''' ",
+  );
+
+  const l14File = "sketches/core-loop/src/combat/planted_l14_hash.gd";
+  const l14Rel = "src/combat/planted_l14_hash.gd";
+  const l14Driver = new Set([l14Rel]);
+  const l14Good = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    '\tvar tag := "#"; _cache.clear()',
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL14(l14File, l14Rel, l14Good, l14Driver, new Set()), []);
+
+  const l14CommentOnly = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    "\t# _cache.clear()",
+    "\tpass",
+    "",
+  ].join("\n");
+  assert.equal(lintL14(l14File, l14Rel, l14CommentOnly, l14Driver, new Set()).length, 1);
+
+  const l15File = "sketches/core-loop/tests/planted_l15_hash_test.gd";
+  const l15Rel = "tests/planted_l15_hash_test.gd";
+  const l15BadAfterHash = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    "\tawait physics_frame",
+    '\tvar tag := "#"; var dt := 1.0 / 60.0',
+    "",
+  ].join("\n");
+  const l15Bad = lintL15(l15File, l15Rel, l15BadAfterHash, {});
+  assert.equal(l15Bad.length, 1);
+  assert.equal(l15Bad[0].rule, "L15");
+  assert.equal(l15Bad[0].line, 4);
+
+  const l15GoodInComment = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    "\tawait physics_frame",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second) # not 1.0 / 60.0",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL15(l15File, l15Rel, l15GoodInComment, {}), []);
 });

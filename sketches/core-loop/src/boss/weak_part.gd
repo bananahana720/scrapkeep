@@ -4,6 +4,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const REACH := 2.8
 const GROUP := "weak_part"
@@ -125,13 +126,13 @@ func _process(delta: float) -> void:
 	if not calm:
 		_clock += delta
 	if state == WeakPoints.OPEN:
-		var wave := 0.0 if calm else sin(_clock * TAU * SHUTTER_PULSE_HZ)
+		var wave := 0.0 if calm else sin(_clock * TAU * FlashGuard.rate(SHUTTER_PULSE_HZ))
 		var amp := 0.16
 		var energy := NOTCH_ENERGY * (1.0 + amp * wave)
 		if _notch_material != null:
-			_notch_material.emission_energy_multiplier = energy
+			_notch_material.emission_energy_multiplier = FlashGuard.spike(NOTCH_ENERGY, energy)
 		if _core_material != null:
-			_core_material.emission_energy_multiplier = NOTCH_ENERGY * 1.25 * (1.0 + amp * 0.75 * wave)
+			_core_material.emission_energy_multiplier = FlashGuard.spike(NOTCH_ENERGY * 1.25, NOTCH_ENERGY * 1.25 * (1.0 + amp * 0.75 * wave))
 		if _notches != null and not calm:
 			_notches.rotation.z = sin(_clock * 1.4) * 0.09
 		_pose_shutters(SHUTTER_OPEN_RAD + (0.0 if calm else 0.06 * wave))

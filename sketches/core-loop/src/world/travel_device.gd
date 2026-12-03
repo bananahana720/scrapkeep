@@ -2,6 +2,7 @@ extends "res://src/world/device.gd"
 
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 var banked := 0.0
 var on_fire := Callable()
@@ -120,7 +121,7 @@ func _sync_state_visuals() -> void:
 			_beacon_mat.albedo_color = accent
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = accent
-			_beacon_mat.emission_energy_multiplier = 1.4 if calm else 1.1 + 0.4 * wave
+			_beacon_mat.emission_energy_multiplier = FlashGuard.spike(1.1, 1.4 if calm else 1.1 + 0.4 * wave)
 	var n := _chevron_mats.size()
 	for i in n:
 		var mat := _chevron_mats[i]
@@ -137,4 +138,4 @@ func _sync_state_visuals() -> void:
 			mat.albedo_color = accent
 			mat.emission_enabled = true
 			mat.emission = accent
-			mat.emission_energy_multiplier = 0.75 + 0.95 * wave
+			mat.emission_energy_multiplier = FlashGuard.spike(0.75, 0.75 + 0.95 * wave)

@@ -3,6 +3,8 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const GRAVITY := 26.0
 const CONTACT_REACH := 0.6
@@ -16,6 +18,7 @@ const RING_MIN_RADIUS := 0.45
 const SATCHEL_MODEL_PATH := "res://assets/models/vfx/ordnance_sticky_satchel.glb"
 
 static var _satchel_glb_mesh: ArrayMesh
+static var _led_collar_meshes := {}
 
 var charges: Array = []
 var ledger = null
@@ -28,6 +31,7 @@ signal stuck(at: Vector3)
 
 static func reset_for_tests() -> void:
 	_satchel_glb_mesh = null
+	_led_collar_meshes.clear()
 
 
 static func load_satchel_glb_mesh() -> ArrayMesh:
@@ -124,6 +128,8 @@ static func build_satchel_puck_mesh(mini: bool) -> ArrayMesh:
 
 
 static func build_led_collar_mesh(mini: bool) -> ArrayMesh:
+	if _led_collar_meshes.has(mini):
+		return _led_collar_meshes[mini]
 	var r := 0.28 if mini else 0.42
 	var h := 0.16 if mini else 0.24
 	var st := SurfaceTool.new()
@@ -144,7 +150,9 @@ static func build_led_collar_mesh(mini: bool) -> ArrayMesh:
 		var o1 := d1 * r_out + Vector3(0.0, y_lo, 0.0)
 		_st_quad(st, i0, i1, o1, o0, Color.WHITE)
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+	_led_collar_meshes[mini] = mesh
+	return mesh
 
 
 static func flight_time(origin: Vector3, landing: Vector3) -> float:
@@ -176,7 +184,7 @@ func throw(origin: Vector3, landing: Vector3, damage: float, radius: float, fuse
 	var start := landing if tail_drop else origin
 	var charge := _add({"origin": start, "velocity": vel, "t": 0.0,
 		"flight": flight, "pos": start, "landing": landing, "stuck": tail_drop, "fuse": fuse, "fuse_max": fuse,
-		"age": 0.0, "arm": 0.0, "damage": damage, "radius": radius, "crit": crit, "mini": false,
+		"age": 0.0, "led_phase": 0.0, "arm": 0.0, "damage": damage, "radius": radius, "crit": crit, "mini": false,
 		"reach": reach, "born": born, "ride": ride, "rider": null,
 		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": ""})
 	if tail_drop:
@@ -186,7 +194,7 @@ func throw(origin: Vector3, landing: Vector3, damage: float, radius: float, fuse
 
 func drop(at: Vector3, damage: float, radius: float, fuse: float, arm: float, reach := CONTACT_REACH, born := 0.0) -> Dictionary:
 	return _add({"origin": at, "velocity": Vector3.ZERO, "t": 0.0, "flight": 0.0, "pos": at, "landing": at,
-		"stuck": true, "fuse": fuse, "fuse_max": fuse, "age": 0.0, "arm": arm, "damage": damage, "radius": radius,
+		"stuck": true, "fuse": fuse, "fuse_max": fuse, "age": 0.0, "led_phase": 0.0, "arm": arm, "damage": damage, "radius": radius,
 		"crit": false, "mini": true, "reach": reach, "born": born, "ride": false, "rider": null,
 		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": ""})
 
@@ -250,8 +258,13 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Arr
 			charge["pos"] = rider.global_position + Vector3.UP * 0.6
 		elif not charge["stuck"]:
 			_fly(charge, delta, space)
-		(charge["node"] as Node3D).global_position = charge["pos"]
-		_update_led_collar(charge)
+		var cnode := charge.get("node") as Node3D
+		if is_instance_valid(cnode):
+			if cnode.is_inside_tree():
+				cnode.global_position = charge["pos"]
+			else:
+				cnode.position = charge["pos"]
+		_update_led_collar(charge, delta)
 		if ledger != null:
 			ledger.move(int(charge.get("device_id", 0)), charge["pos"])
 		if charge["fuse"] <= 0.0:
@@ -381,7 +394,10 @@ func _add(charge: Dictionary) -> Dictionary:
 	collar.material_override = led_mat
 	node.add_child(collar)
 	add_child(node)
-	node.global_position = charge["pos"]
+	if node.is_inside_tree():
+		node.global_position = charge["pos"]
+	else:
+		node.position = charge["pos"]
 	charge["node"] = node
 	charge["led_mat"] = led_mat
 	charges.append(charge)
@@ -390,7 +406,7 @@ func _add(charge: Dictionary) -> Dictionary:
 	return charge
 
 
-func _update_led_collar(charge: Dictionary) -> void:
+func _update_led_collar(charge: Dictionary, delta := 0.0) -> void:
 	var led_mat = charge.get("led_mat")
 	if not (led_mat is StandardMaterial3D):
 		return
@@ -401,12 +417,17 @@ func _update_led_collar(charge: Dictionary) -> void:
 	var urgency := 0.0
 	if is_finite(fuse_max) and fuse_max > 0.001 and is_finite(fuse_left):
 		urgency = clampf(1.0 - fuse_left / fuse_max, 0.0, 1.0)
-	var hz := lerpf(1.2, 2.5, urgency)
-	var wave := 0.62 + 0.38 * sin(float(charge.get("age", 0.0)) * TAU * hz)
-	var energy := lerpf(1.4, 2.6, urgency) * wave
+	var calm := MotionPrefs.reduced_motion
+	var hz := FlashGuard.rate(lerpf(1.2, 2.5, urgency))
+	if not calm and delta > 0.0:
+		charge["led_phase"] = fposmod(float(charge.get("led_phase", 0.0)) + delta * hz, 1.0)
+	var osc := 0.0 if calm else sin(float(charge.get("led_phase", 0.0)) * TAU)
+	var wave := 0.62 + 0.38 * osc
+	var base_e := lerpf(1.4, 2.6, urgency)
+	var rest_e := base_e * 0.62
 	mat.albedo_color = col
 	mat.emission = col
-	mat.emission_energy_multiplier = energy
+	mat.emission_energy_multiplier = FlashGuard.spike(rest_e, base_e * wave)
 
 
 func _ensure_ring_view() -> void:

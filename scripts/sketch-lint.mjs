@@ -7,7 +7,9 @@ import {
   ARCH_LIST_RULES,
   isSccSubsetOfAny,
   lintArch,
+  stripGdLineComment,
 } from "./sketch-lint-arch.mjs";
+export { stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
 const root = REPO_ROOT;
@@ -1232,7 +1234,7 @@ function resetMethodText(text) {
   let inReset = false;
   const kept = [];
   for (const raw of text.split("\n")) {
-    const code = raw.replace(/#.*$/, "");
+    const code = stripGdLineComment(raw);
     const fn = code.match(gdFuncDecl);
     if (fn) {
       inReset = resetFuncName.test(fn[1]);
@@ -1365,7 +1367,7 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   const lines = codeLines(text);
   if (!lines.some((line) => physicsTestSignal.test(line.raw))) return [];
   const sites = lines.flatMap((line) =>
-    (line.raw.replace(/#.*$/, "").match(hardcoded60Hz) ?? []).map(() => line),
+    (stripGdLineComment(line.raw).match(hardcoded60Hz) ?? []).map(() => line),
   );
   const listed = baseline[rel] ?? 0;
   if (sites.length <= listed) return [];
@@ -1377,8 +1379,7 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
 }
 
 const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
-const readsSrcString =
-  /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
+const readsSrcString = /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
 const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
 const srcGdConst = /["']res:\/\/src\/[^"'\n]+\.gd["']/;
 const sha256TextCall = /\.sha256_text\s*\(/;
@@ -1398,7 +1399,9 @@ export function lintL16(file, text) {
     }
   }
   const hasSrcRead =
-    lines.some((line) => /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(line.raw)) ||
+    lines.some((line) =>
+      /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(line.raw),
+    ) ||
     (lines.some((line) => readsSrcString.test(line.raw)) &&
       lines.some((line) => !preloadLine.test(line.code) && srcGdConst.test(line.raw)));
   if (hasSrcRead) {

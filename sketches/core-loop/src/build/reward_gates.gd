@@ -13,6 +13,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
 signal chosen(part_id: String)
@@ -743,7 +744,7 @@ func _process(delta: float) -> void:
 			var hum := 0.5 + 0.5 * sin(_spin * 2.4 + phase) if motion_on else 0.5
 			var rest_e := 1.45 + 0.35 * pull
 			var peak_e := 1.95 + 0.45 * pull
-			strip_mat.emission_energy_multiplier = lerpf(rest_e, peak_e, hum)
+			strip_mat.emission_energy_multiplier = FlashGuard.spike(rest_e, lerpf(rest_e, peak_e, hum))
 	_place_names()
 
 

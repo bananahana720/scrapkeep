@@ -3,6 +3,7 @@ extends RefCounted
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
+const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -207,6 +208,7 @@ func _reset() -> void:
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
 	Game.set_motion_statics(false)
+	CoreFlashGuard.reset_for_tests()
 	FlashGuard.on = false
 	Bolts.reduce_flashes = false
 	GraphicsPreset.reset_for_tests()

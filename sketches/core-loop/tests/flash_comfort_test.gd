@@ -3,8 +3,20 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
+const Sticky := preload("res://src/combat/sticky.gd")
+const WeakPart := preload("res://src/boss/weak_part.gd")
+const WeakPoints := preload("res://src/boss/weak_points.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
+const MindDress := preload("res://src/boss/mind_dress.gd")
+const WakingDress := preload("res://src/boss/waking_dress.gd")
+const Beacon := preload("res://src/core/beacon.gd")
+const RelayStake := preload("res://src/world/relay_stake.gd")
+const BetCrate := preload("res://src/world/bet_crate.gd")
+const TravelDevice := preload("res://src/world/travel_device.gd")
+const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const GapNet := preload("res://src/combat/gap_net.gd")
@@ -24,8 +36,11 @@ const T := preload("res://tests/support/t.gd")
 # source text and headless values, not a rendered capture or how it feels at Andrew's screen.
 
 const SRC := "res://src/"
-const SCAN_DIRS := ["res://src/combat/", "res://src/presentation/", "res://src/world/", "res://src/ui/"]
-const TIME_VARYING := "sin\\(|cos\\(|_clock|\\b_t\\b|lerpf\\(|\\.lerp\\(|_flash|pulse|swing|delta|progress|blink|fraction|level|value|charge|\\bage\\b|TIME"
+const SCAN_DIRS := [
+	"res://src/combat/", "res://src/presentation/", "res://src/world/",
+	"res://src/ui/", "res://src/boss/", "res://src/build/", "res://src/core/",
+]
+const TIME_VARYING := "sin\\(|cos\\(|_clock|\\b_t\\b|lerpf\\(|\\.lerp\\(|_flash|pulse|swing|delta|progress|blink|fraction|level|value|charge|\\bage\\b|\\bwave\\b|\\bbreathe\\b|TIME"
 const ASSIGN := "^\\s*(.*?(?:emission_energy_multiplier|light_energy|flash_color))\\s*=[^=]"
 
 # [file under src/, snippet that must stay]
@@ -68,6 +83,28 @@ const SITES := [
 	["game.gd", "ClassCard.reduced_motion = on"],
 	["game.gd", "PilotAntics.reduced_motion = on"],
 	["game.gd", "ClassPreview.reduced_motion = on"],
+	["combat/sticky.gd", "FlashGuard.rate(lerpf(1.2, 2.5, urgency))"],
+	["combat/sticky.gd", "FlashGuard.spike(rest_e, base_e * wave)"],
+	["boss/weak_part.gd", "FlashGuard.rate(SHUTTER_PULSE_HZ)"],
+	["boss/weak_part.gd", "FlashGuard.spike(NOTCH_ENERGY, energy)"],
+	["build/reward_gates.gd", "FlashGuard.spike(rest_e, lerpf(rest_e, peak_e, hum))"],
+	["boss/mind_dress.gd", "FlashGuard.spike(e, e * (1.0 + amp * wave))"],
+	["boss/mind_dress.gd", "FlashGuard.spike(ie, ie * (1.0 + amp * wave))"],
+	["boss/waking_dress.gd", "EnemyBossCraft.FlashGuard.spike(base_e, base_e * (1.0 + amp * wave))"],
+	["boss/requisition.gd", "FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))"],
+	["boss/requisition.gd", "FlashGuard.spike(f_energy, f_energy * (1.0 + amp * pulse))"],
+	["boss/requisition.gd", "FlashGuard.spike(c_energy, c_energy * (1.0 + amp * pulse))"],
+	["world/relay_stake.gd", "FlashGuard.spike(0.3 + 0.5 * float(relay.stakes), glow)"],
+	["world/relay_stake.gd", "FlashGuard.rate(1.0)"],
+	["world/relay_stake.gd", "FlashGuard.spike((1.5 + 1.1 * prog) * 0.7, peak)"],
+	["core/beacon.gd", "FlashGuard.spike(0.5, 0.5 + f * 6.0)"],
+	["world/bet_crate.gd", "FlashGuard.rate(2.0)"],
+	["world/bet_crate.gd", "FlashGuard.spike(1.5, 1.5 + 0.9 * wave)"],
+	["world/travel_device.gd", "FlashGuard.spike(1.1, 1.4 if calm else 1.1 + 0.4 * wave)"],
+	["world/ambush_altar.gd", "FlashGuard.rate(1.2)"],
+	["world/ambush_altar.gd", "FlashGuard.spike(1.3, 1.3 + 0.9 * wave)"],
+	["world/rescue_site.gd", "FlashGuard.spike(0.6, 1.2 + fill * 2.0)"],
+	["presentation/arena_bowl_dress.gd", "FlashGuard.spike(energy, energy * (1.0 + amp * wave))"],
 ]
 
 # Scripts whose static `reduced_motion` Game.set_reduced_motion must reach (check 12b).
@@ -102,6 +139,12 @@ const EXEMPT := {
 		"drawn through ActiveFx.peak, which scales by FlashGuard.info (active_flashes_test covers it)"],
 	"warden_look.gd:_glow()": ["static func _glow(color: Color, energy: float) -> StandardMaterial3D:", "",
 		"", "a material constructor; the seam, core and body glows it builds are guarded or exempt above"],
+	"hero_assets.gd:tool.emission_energy_multiplier": ["lit * 2.0", "", "",
+		"a slow meter of warden charge (0.0 to 2.0), no clock term, so it cannot strobe"],
+	"crew_fitter.gd:_seam_material.emission_energy_multiplier": ["_seam_material.emission_energy_multiplier = energy", "combat/crew_fitter.gd",
+		"lerpf(SEAM_LIT, SEAM_SEALING", "a slow meter of fitting progress, no clock term, so it cannot strobe"],
+	"elite_affixes.gd:cmat.emission_energy_multiplier": ["_spike(1.0, rank_energy(tier)", "combat/elite_affixes.gd",
+		"static func _spike(", "delegates to _spike(), which applies FLASH_SPIKE_SHARE when flash_guarded is passed from PlatedBrute"],
 }
 
 var _t := T.new("flash_comfort_test")
@@ -129,18 +172,63 @@ static func _scripts(dir: String) -> Array:
 	return out
 
 
+static func _resolve_local(rhs: String, local_defs: Dictionary) -> String:
+	var ident := RegEx.create_from_string("\\b([A-Za-z_]\\w*)\\b")
+	var frontier := rhs
+	var expanded := rhs
+	var seen := {}
+	for _hop in 3:
+		var next_parts := []
+		for m in ident.search_all(frontier):
+			var name := m.get_string(1)
+			if seen.has(name) or not local_defs.has(name):
+				continue
+			seen[name] = true
+			var def := String(local_defs[name])
+			expanded += " " + def
+			next_parts.append(def)
+		if next_parts.is_empty():
+			break
+		frontier = " ".join(next_parts)
+	return expanded
+
+
 # "file:lvalue" of every time-varying brightness assignment that skips FlashGuard.
 static func _unguarded(dirs: Array) -> Array:
 	var out := []
 	var assign := RegEx.create_from_string(ASSIGN)
 	var varying := RegEx.create_from_string(TIME_VARYING)
+	var func_re := RegEx.create_from_string("^\\s*(?:static\\s+)?func\\s+")
+	var var_re := RegEx.create_from_string("^\\s*var\\s+([A-Za-z_]\\w*)\\s*(?::[^=]*)?=\\s*(.+)$")
+	var set_re := RegEx.create_from_string("^\\s*([A-Za-z_]\\w*)\\s*(?:\\+|-|\\*|\\/)?=\\s*(.+)$")
+	var pure_cmp := RegEx.create_from_string("^\\s*[\\w.]+\\s*(?:==|!=)\\s*[\\w.]+\\s*$")
 	for dir in dirs:
 		for path in _scripts(dir):
+			var local_defs := {}
 			for line in _text(path).split("\n"):
-				var m := assign.search(line)
-				if m == null or line.contains("FlashGuard."):
+				if func_re.search(line) != null:
+					local_defs.clear()
 					continue
-				if varying.search(line.substr(line.find("=") + 1)) != null:
+				var vm := var_re.search(line)
+				if vm != null:
+					var vname := vm.get_string(1)
+					var vrhs := vm.get_string(2)
+					if pure_cmp.search(vrhs) == null:
+						local_defs[vname] = vrhs
+				else:
+					var sm := set_re.search(line)
+					if sm != null and local_defs.has(sm.get_string(1)):
+						var sname := sm.get_string(1)
+						var srhs := sm.get_string(2)
+						if pure_cmp.search(srhs) == null:
+							local_defs[sname] = String(local_defs[sname]) + " " + srhs
+				var m := assign.search(line)
+				if m == null:
+					continue
+				var resolved := _resolve_local(line.substr(line.find("=") + 1), local_defs)
+				if line.contains("FlashGuard.") or resolved.contains("FlashGuard."):
+					continue
+				if varying.search(resolved) != null:
 					out.append("%s:%s" % [path.get_file(), m.get_string(1).strip_edges()])
 	return out
 
@@ -299,7 +387,276 @@ func _run() -> void:
 	_t.check("12b Game.set_reduced_motion reaches every new reduced_motion static", _set_reaches_statics())
 	bar.free()
 	reticle.free()
+	_probe_sticky_and_world_comfort()
+	await process_frame
 	quit(_t.verdict())
+
+
+func _probe_sticky_and_world_comfort() -> void:
+	# Sticky off-tree safety, collar mesh caching, chirp <= 3.0 Hz, FlashGuard & MotionPrefs.
+	Sticky.reset_for_tests()
+	var m_a := Sticky.build_led_collar_mesh(false)
+	var m_b := Sticky.build_led_collar_mesh(false)
+	_t.check("13 Sticky caches build_led_collar_mesh(false)", m_a != null and m_a == m_b)
+	Sticky.reset_for_tests()
+	var m_c := Sticky.build_led_collar_mesh(false)
+	_t.check("13b Sticky.reset_for_tests clears collar cache", m_c != null and m_c != m_a)
+
+	var off_tree := Sticky.new()
+	var c_drop := off_tree.drop(Vector3(1.0, 0.5, 2.0), 10.0, 2.0, 1.2, 0.1)
+	var c_throw := off_tree.throw(Vector3.ZERO, Vector3(3.0, 0.0, 0.0), 10.0, 2.0, 1.2, false)
+	off_tree.step(0.01, null, [])
+	_t.check("14 Sticky drop/throw/step off-tree places nodes safely",
+		(c_drop["node"] as Node3D).position.is_equal_approx(c_drop["pos"])
+		and c_throw.has("led_mat"))
+	off_tree.clear()
+	off_tree.free()
+
+	# Chirp check: sample full 1.2s fuse at 240 Hz; instantaneous freq must stay <= 2.5 Hz (<= 3 cycles/s).
+	var chirp := Sticky.new()
+	root.add_child(chirp)
+	var sample_dt := 1.0 / 240.0
+	var tail_off := []
+	var tail_on := []
+	for state in [false, true]:
+		FlashGuard.on = state
+		var sc := chirp.drop(Vector3.ZERO, 10.0, 2.0, 1.25, 0.0)
+		for step_i in 300:
+			chirp.step(sample_dt, null, [])
+			if step_i >= 60:
+				var mat := sc["led_mat"] as StandardMaterial3D
+				(tail_on if state else tail_off).append(mat.emission_energy_multiplier)
+		chirp.clear()
+	FlashGuard.on = false
+	_t.check("15 Sticky LED pulse stays <= 3 Hz through detonation (%d cycles in final 1.0s)" % _cycles(tail_off),
+		_cycles(tail_off) <= 3, str(_cycles(tail_off)))
+	_t.check("15b FlashGuard damps Sticky LED spike swing",
+		(tail_on.max() - tail_on.min()) < (tail_off.max() - tail_off.min()) * 0.5)
+
+	MotionPrefs.reduced_motion = true
+	var calm_c := chirp.drop(Vector3.ZERO, 10.0, 2.0, 1.2, 0.0)
+	var calm_ok := true
+	for _i in 30:
+		chirp.step(0.02, null, [])
+		var u := clampf(1.0 - float(calm_c["fuse"]) / float(calm_c["fuse_max"]), 0.0, 1.0)
+		var want_e := lerpf(1.4, 2.6, u) * 0.62
+		var got_e := (calm_c["led_mat"] as StandardMaterial3D).emission_energy_multiplier
+		if not is_zero_approx(float(calm_c.get("led_phase", 0.0))) or not is_equal_approx(got_e, want_e):
+			calm_ok = false
+	MotionPrefs.reduced_motion = false
+	chirp.clear()
+	chirp.free()
+	_t.check("15c MotionPrefs.reduced_motion freezes Sticky LED phase", calm_ok)
+
+	# WeakPart OPEN pulse under FlashGuard and reduced_motion.
+	var wp := WeakPart.new()
+	root.add_child(wp)
+	wp.setup("probe", Vector3.BACK)
+	wp.set_state(WeakPoints.OPEN)
+	wp._clock = 0.25 / WeakPart.SHUTTER_PULSE_HZ
+	FlashGuard.on = false
+	wp._process(0.0)
+	var wp_off := wp._notch_material.emission_energy_multiplier
+	FlashGuard.on = true
+	wp._process(0.0)
+	var wp_on := wp._notch_material.emission_energy_multiplier
+	FlashGuard.on = false
+	MotionPrefs.reduced_motion = true
+	wp._process(0.05)
+	var wp_calm := wp._notch_material.emission_energy_multiplier
+	MotionPrefs.reduced_motion = false
+	wp.free()
+	_t.check("16 WeakPart OPEN pulse damped by FlashGuard and frozen by reduced_motion",
+		wp_on < wp_off and is_equal_approx(wp_calm, WeakPart.NOTCH_ENERGY),
+		"off=%s on=%s calm=%s" % [wp_off, wp_on, wp_calm])
+
+	# RewardGates strip_mat under FlashGuard and reduced_motion.
+	var terrain := _ComfortFlatTerrain.new()
+	var gates := RewardGates.new()
+	root.add_child(gates)
+	gates.setup(terrain)
+	gates.open(["impact_driver"], Vector3(0.0, 0.0, 20.0), Vector3.FORWARD)
+	gates._gates[0].set_meta("phase", 0.0)
+	gates._spin = (PI * 0.5) / 2.4
+	var strip_mat := gates._gates[0].get_meta("strip_mat") as StandardMaterial3D
+	FlashGuard.on = false
+	gates._process(0.0)
+	var rg_off := strip_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	gates._process(0.0)
+	var rg_on := strip_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	MotionPrefs.reduced_motion = true
+	gates._process(0.0)
+	var rg_calm := strip_mat.emission_energy_multiplier
+	MotionPrefs.reduced_motion = false
+	gates.queue_free()
+	_t.check("17 RewardGates strip pulse damped by FlashGuard and steady under reduced_motion",
+		rg_on < rg_off and is_equal_approx(rg_calm, 1.7),
+		"off=%s on=%s calm=%s" % [rg_off, rg_on, rg_calm])
+
+	# Beacon progress glow under FlashGuard.
+	var beacon := Beacon.new()
+	root.add_child(beacon)
+	beacon.setup()
+	beacon.place(Vector3.ZERO, 10.0, 5.0)
+	FlashGuard.on = false
+	beacon.show_progress(10.0)
+	var b_off := beacon._core_material.emission_energy_multiplier
+	beacon.show_progress(0.0)
+	FlashGuard.on = true
+	beacon.show_progress(10.0)
+	var b_on := beacon._core_material.emission_energy_multiplier
+	FlashGuard.on = false
+	beacon.free()
+	_t.check("18 Beacon progress peak damped by FlashGuard", b_on < b_off, "off=%s on=%s" % [b_off, b_on])
+
+	# World devices: RelayStake, BetCrate, TravelDevice, AmbushAltar.
+	var ctx := _ComfortFakeCtx.new()
+	var relay := RelayStake.new()
+	relay.ctx = ctx
+	var fake_relay := _ComfortFakeRelay.new()
+	fake_relay._charging = true
+	fake_relay._progress = 1.0
+	relay.relay = fake_relay
+	root.add_child(relay)
+	relay.build()
+	relay._clock = 0.25
+	FlashGuard.on = false
+	relay.tick(0.0)
+	var rs_off := relay._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	relay.tick(0.0)
+	var rs_on := relay._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	relay.free()
+	_t.check("19 RelayStake beacon pulse damped by FlashGuard", rs_on < rs_off, "off=%s on=%s" % [rs_off, rs_on])
+
+	var bet := BetCrate.new()
+	bet.ctx = ctx
+	root.add_child(bet)
+	bet.build()
+	bet.rolling = true
+	bet._clock = 0.125
+	FlashGuard.on = false
+	bet._sync_state_visuals()
+	var bc_off := bet._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	bet._sync_state_visuals()
+	var bc_on := bet._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	bet.free()
+	_t.check("20 BetCrate active pulse damped by FlashGuard", bc_on < bc_off, "off=%s on=%s" % [bc_off, bc_on])
+
+	var travel := TravelDevice.new()
+	travel.ctx = ctx
+	travel.roll = _ComfortFakeRoll.new()
+	root.add_child(travel)
+	travel.build()
+	travel._clock = 0.25 / 0.65
+	FlashGuard.on = false
+	travel._sync_state_visuals()
+	var td_off := travel._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	travel._sync_state_visuals()
+	var td_on := travel._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	travel.free()
+	_t.check("21 TravelDevice armed beacon damped by FlashGuard", td_on < td_off, "off=%s on=%s" % [td_off, td_on])
+
+	var altar := AmbushAltar.new()
+	altar.ctx = ctx
+	root.add_child(altar)
+	altar.build()
+	altar.running = true
+	altar._clock = 0.25 / 1.2
+	FlashGuard.on = false
+	altar._sync_state_visuals()
+	var aa_off := altar._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	altar._sync_state_visuals()
+	var aa_on := altar._beacon_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	altar.free()
+	_t.check("22 AmbushAltar active ring damped by FlashGuard", aa_on < aa_off, "off=%s on=%s" % [aa_off, aa_on])
+
+	# MindDress & WakingDress phase energy under FlashGuard.
+	var md := MindDress.new()
+	md._open = true
+	md._phase = 3
+	md._clock = 0.25 / 1.35
+	md._crown_conduit_mat = StandardMaterial3D.new()
+	FlashGuard.on = false
+	md._step_phase_visuals(0.0)
+	var md_off := md._crown_conduit_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	md._step_phase_visuals(0.0)
+	var md_on := md._crown_conduit_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	md.free()
+	_t.check("23 MindDress crown conduit damped by FlashGuard", md_on < md_off, "off=%s on=%s" % [md_off, md_on])
+
+	var wd := WakingDress.new()
+	wd._open = true
+	wd._phase = 3
+	wd._clock = 0.25 / 1.4
+	wd._shroud_core_mat = StandardMaterial3D.new()
+	wd.module = _ComfortFakeMod.new()
+	FlashGuard.on = false
+	wd._step_phase_visuals(_ComfortFakeWarden.new(), 0.0)
+	var wd_off := wd._shroud_core_mat.emission_energy_multiplier
+	FlashGuard.on = true
+	wd._step_phase_visuals(_ComfortFakeWarden.new(), 0.0)
+	var wd_on := wd._shroud_core_mat.emission_energy_multiplier
+	FlashGuard.on = false
+	wd.free()
+	_t.check("24 WakingDress shroud core damped by FlashGuard", wd_on < wd_off, "off=%s on=%s" % [wd_off, wd_on])
+
+
+class _ComfortFlatTerrain extends RefCounted:
+	var stage := 1
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+	func drop_point(x: float, z: float, lift: float) -> Vector3:
+		return Vector3(x, lift, z)
+
+
+class _ComfortFakeRelay extends RefCounted:
+	var stakes := 0
+	var _charging := false
+	var _progress := 0.0
+	func charging() -> bool:
+		return _charging
+	func progress() -> float:
+		return _progress
+
+
+class _ComfortFakeRoll extends RefCounted:
+	var heading := Vector3.FORWARD
+	var length := 14.0
+	var half_width := 2.4
+	var mouth_radius := 2.6
+	var mouth := Vector3.ZERO
+
+
+class _ComfortFakeRun extends RefCounted:
+	var bonus_cores := 2
+
+
+class _ComfortFakeCtx extends RefCounted:
+	var run := _ComfortFakeRun.new()
+	var terrain := _ComfortFlatTerrain.new()
+	var spawner = null
+	var calm := false
+
+
+class _ComfortFakeMod extends RefCounted:
+	var phase := 3
+
+
+class _ComfortFakeWarden extends RefCounted:
+	func chunks_left() -> int:
+		return 1
 
 
 func _set_reaches_ui() -> bool:
