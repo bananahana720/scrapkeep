@@ -58,7 +58,7 @@ static func build_shell_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hull := Palette.CHARCOAL.lerp(Palette.STEEL, 0.35)
-	var band := Palette.BRASS
+	var band := Palette.COPPER
 	var nose := Palette.AMBER
 	var sides := 8
 	var profile := [

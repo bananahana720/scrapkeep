@@ -184,7 +184,7 @@ func update(delta: float) -> void:
 	var wave := 0.0 if calm else sin(_clock * TAU * 1.5)
 	var amp := 0.08 if FlashGuard.on else 0.22
 	var base_dim := SEAM_DIM + 0.45 * float(_phase - 1)
-	var target_energy := FlashGuard.spike(SEAM_DIM, SEAM_OPEN) * (1.0 + amp * wave) if open else base_dim * (1.0 + amp * 0.5 * wave)
+	var target_energy := FlashGuard.spike(SEAM_DIM, SEAM_OPEN) if open else base_dim * (1.0 + amp * 0.5 * wave)
 	_seam_material.emission_energy_multiplier = target_energy
 	_shutter_deg = OPEN_SHUTTER_DEG if open else float(PHASE_SHUTTER_DEG[_phase - 1])
 	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.0 * wave))

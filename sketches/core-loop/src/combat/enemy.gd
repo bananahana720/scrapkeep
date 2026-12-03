@@ -1615,10 +1615,10 @@ func _ensure_status_rig() -> void:
 	arc_horns.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
 	arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
 	var arc_mat := StandardMaterial3D.new()
-	arc_mat.albedo_color = Palette.COBALT.lerp(Palette.ANCIENT, 0.35)
+	arc_mat.albedo_color = Palette.ARC.lerp(Palette.ANCIENT, 0.35)
 	arc_mat.roughness = 0.25
 	arc_mat.emission_enabled = true
-	arc_mat.emission = Palette.COBALT.lerp(Palette.ANCIENT, 0.45)
+	arc_mat.emission = Palette.ARC.lerp(Palette.ANCIENT, 0.45)
 	arc_mat.emission_energy_multiplier = 1.8
 	arc_horns.material_override = arc_mat
 	arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1723,7 +1723,7 @@ func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -
 		var a1 := a0 + PI * 0.72 + (_status_arc_rng.randf_range(-0.25, 0.25) if motion_on else 0.0)
 		var y0 := lerpf(-h * 0.45, h * 0.55, float(s) / float(maxi(1, strands - 1)))
 		var y1 := -y0 * 0.65 + h * 0.25
-		var col := (Palette.COBALT if s % 2 == 0 else Palette.ANCIENT)
+		var col := (Palette.ARC if s % 2 == 0 else Palette.ANCIENT)
 		var c := Color(col.r, col.g, col.b, clampf(0.95 * energy_scale, 0.25, 1.0))
 		var prev := Vector3(cos(a0) * r, y0, sin(a0) * r)
 		var steps := 5
