@@ -77,7 +77,8 @@ func _shells() -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(0.0, 1.04, 0.0)
 		stage.add_child(holder)
-		var shell := (load(HeroAssets.SHELLS[id]) as PackedScene).instantiate() as Node3D
+		var shell_path := String(HeroAssets.SHELLS.get(id, HeroAssets.HIDDEN_SHELLS.get(id, "")))
+		var shell := (load(shell_path) as PackedScene).instantiate() as Node3D
 		holder.add_child(shell)
 		var pod := shell.find_child("Pod", true, false) as Node3D
 		var core := shell.find_child("Core", true, false) as Node3D

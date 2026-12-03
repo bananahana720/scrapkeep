@@ -405,7 +405,7 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			pose.yaw = 0.1 * sin(t * 3.0)
 			pose.pitch = -0.08 * sin(rise * PI) * motion
 			pose.squash = 1.0 - 0.05 * takeoff_coil
-		"line_splicer":
+		_:
 			var hop := _span(t, 0.0, 0.24)
 			pose.at = _hop(SEAT, Vector3(0.0, TOP + 0.12, 0.0), hop, 0.35 * motion)
 			if t >= 0.86:
