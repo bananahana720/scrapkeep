@@ -86,6 +86,13 @@ void fragment() {
 """
 
 static var _materials := {}
+static var _quad_meshes := {}
+
+
+static func reset_for_tests() -> void:
+	_materials.clear()
+	_quad_meshes.clear()
+	reduced_motion = false
 
 
 static func facing_of(shape: String) -> int:
@@ -271,12 +278,32 @@ static func build(id: String) -> GPUParticles3D:
 	return p
 
 
+static func _quad_mesh(size: Vector2) -> ArrayMesh:
+	var key := "%.3f:%.3f" % [size.x, size.y]
+	if _quad_meshes.has(key):
+		return _quad_meshes[key]
+	var hw := size.x * 0.5
+	var hh := size.y * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tl := Vector3(-hw, hh, 0.0)
+	var bl := Vector3(-hw, -hh, 0.0)
+	var br := Vector3(hw, -hh, 0.0)
+	var tr := Vector3(hw, hh, 0.0)
+	for vert in [[tl, Vector2(0.0, 0.0)], [tr, Vector2(1.0, 0.0)], [br, Vector2(1.0, 1.0)],
+		[tl, Vector2(0.0, 0.0)], [br, Vector2(1.0, 1.0)], [bl, Vector2(0.0, 1.0)]]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv(vert[1])
+		st.add_vertex(vert[0])
+	var mesh: ArrayMesh = st.commit()
+	_quad_meshes[key] = mesh
+	return mesh
+
+
 static func quad(shape: String, size: Vector2, colour: Color, blend := "mix", alpha := 1.0, near_m := 2.5) -> MeshInstance3D:
-	var mesh := QuadMesh.new()
-	mesh.size = size
-	mesh.material = material(shape, blend, false, 0.0, near_m)
 	var view := MeshInstance3D.new()
-	view.mesh = mesh
+	view.mesh = _quad_mesh(size)
+	view.material_override = material(shape, blend, false, 0.0, near_m)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.set_instance_shader_parameter("tint", Color(colour.r, colour.g, colour.b, alpha))
 	return view

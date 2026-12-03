@@ -4,6 +4,7 @@ const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SEEK_EVERY := 0.25
 const PLACER_READY := 3
@@ -53,12 +54,7 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) -> void:
 	var veil := MeshInstance3D.new()
 	veil.name = "SpillwayMistVeil_%d" % mist_veils.size()
-	var puff := SphereMesh.new()
-	puff.radius = 1.0
-	puff.height = 2.0
-	puff.radial_segments = 16
-	puff.rings = 8
-	veil.mesh = puff
+	veil.mesh = PropMeshes.spillway_mist_veil()
 	veil.scale = Vector3(4.2, 1.35, 2.2)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

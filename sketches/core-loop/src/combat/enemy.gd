@@ -1937,3 +1937,7 @@ static func reset_for_tests() -> void:
 	_slag_seams_mesh_cache = null
 	_target_chevron_mesh_cache = null
 	_heat_wisp_mesh_cache = null
+	_attack_serial = 0
+	_variables_by_script.clear()
+	_plate_shaders.clear()
+	_frame_mask = null

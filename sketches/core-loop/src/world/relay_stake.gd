@@ -107,14 +107,15 @@ func _attach_beacon_collar(height_y: float) -> void:
 	add_child(_beacon_rotor)
 	_beacon_mat = Palette.solid(Palette.ARC, 1.0)
 	var collar := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 1.35
-	torus.outer_radius = 1.65
-	collar.mesh = torus
+	collar.mesh = PropMeshes.relay_beacon_collar()
 	collar.material_override = _beacon_mat
 	_beacon_rotor.add_child(collar)
 	for s in [-1.0, 1.0]:
-		box(Vector3(0.8, 0.22, 0.16), Vector3(s * 1.9, 0.0, 0.0), _beacon_mat, false, _beacon_rotor)
+		var wing := MeshInstance3D.new()
+		wing.mesh = PropMeshes.bevel_prop_box(Vector3(0.8, 0.22, 0.16))
+		wing.material_override = _beacon_mat
+		wing.position = Vector3(s * 1.9, 0.0, 0.0)
+		_beacon_rotor.add_child(wing)
 
 
 func reach_point() -> Vector3:

@@ -91,6 +91,25 @@ static var _special_cues_checked := false
 static var _warmed := false
 
 
+static func reset_for_tests() -> void:
+	_shared.clear()
+	_sockets.clear()
+	_asset_warned = false
+	_packed_model = null
+	_model_checked = false
+	_body_shape = null
+	_deck_shape = null
+	_column_shapes.clear()
+	_mast_meshes.clear()
+	_mast_charcoal = null
+	_mast_rust = null
+	_pod_mesh = null
+	_pod_mat = null
+	_special_cues = null
+	_special_cues_checked = false
+	_warmed = false
+
+
 static func warm_shared() -> void:
 	if _warmed:
 		return

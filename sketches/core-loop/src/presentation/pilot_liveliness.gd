@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const NODE_NAME := "PilotLiveliness"
 
@@ -83,7 +84,7 @@ func is_reduced_motion() -> bool:
 		return true
 	if reduced_motion_override == 0:
 		return false
-	return PilotAntics.reduced_motion
+	return PilotAntics.reduced_motion or MotionPrefs.reduced_motion
 
 
 func profile() -> Dictionary:

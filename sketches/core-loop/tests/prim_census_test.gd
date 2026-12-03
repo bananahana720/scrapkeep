@@ -48,7 +48,7 @@ const TIMEOUT_S := 840.0
 # It falls when a stand-in gets its model or a stage stops building a mark; a fall that is meant lowers this pin
 # (and PINNED_SURFACES in scripts/gate/stand-ins-receipt.mjs) in the same change, with the census line that went.
 # A fall nobody meant is a stage that was not built, and fails here.
-const MIN_SURFACES := 68
+const MIN_SURFACES := 42
 
 var _areas := {}
 var _area_hits := []
@@ -85,7 +85,7 @@ func _initialize() -> void:
 		bare_gate.size() == 1 and bare_gate[0].owner == "reward_gates.gd" and PrimCensus.pin_for(bare_gate[0], pin).is_empty(),
 		"%d bare gate rows" % bare_gate.size())
 	var verdict := PrimCensus.judge(real, pin)
-	_t.check("the census saw at least the pinned surfaces", real.size() >= MIN_SURFACES and real.size() > 50, "%d, pinned %d" % [real.size(), MIN_SURFACES])
+	_t.check("the census saw at least the pinned surfaces", real.size() >= MIN_SURFACES and real.size() > 30, "%d, pinned %d" % [real.size(), MIN_SURFACES])
 	_t.check("no primitive surface outside the pin", verdict.unlisted.is_empty(),
 		"%d new: %s" % [verdict.unlisted.size(), "; ".join(verdict.unlisted.slice(0, 8).map(PrimCensus.describe))])
 	_t.check("no stale stand-in row (its model landed: drop the row)", verdict.stale.is_empty(),

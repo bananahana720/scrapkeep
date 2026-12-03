@@ -280,10 +280,7 @@ static func build_hauler_rig() -> Node3D:
 
 static func gate_ring(ground: Vector3, along: Vector2) -> MeshInstance3D:
 	var g := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = GATE_RADIUS - 0.5
-	torus.outer_radius = GATE_RADIUS
-	g.mesh = torus
+	g.mesh = CraftPropMeshes.surge_gate_ring(GATE_RADIUS)
 	g.material_override = Palette.solid(Palette.SAND, 0.6)
 	g.position = ground + Vector3.UP * (GATE_RADIUS - 1.0)
 	g.basis = Basis.looking_at(Vector3(along.x, 0.0, along.y), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)

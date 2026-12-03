@@ -50,7 +50,7 @@ func _primitive_meshes(scope: Node) -> Array:
 
 func _check_camp_floor_and_turntable() -> void:
 	var screens = _game.screens
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	var hub = _game.camp_hub
 	_t.check("camp walk entered", screens.walk_live() and hub.walking)
@@ -80,7 +80,7 @@ func _check_camp_floor_and_turntable() -> void:
 	_t.check("Customize turntable is a sculpted ArrayMesh pedestal", pedestal != null and pedestal.mesh is ArrayMesh and pedestal.material_override is ShaderMaterial)
 	customize.close()
 	await _frames(2)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(2)
 
 

@@ -250,11 +250,7 @@ func _attach_post_beacon(post: Node3D) -> void:
 	var mat := Palette.solid(Palette.AMBER, 1.2)
 	var cap := MeshInstance3D.new()
 	cap.name = "SurveyBeaconCap"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.14
-	cyl.bottom_radius = 0.18
-	cyl.height = 0.24
-	cap.mesh = cyl
+	cap.mesh = PropMeshes.beacon_cap_dome(0.18, 0.14, 0.24)
 	cap.material_override = mat
 	cap.position = Vector3.UP * (HEIGHT_M + 0.12)
 	post.add_child(cap)

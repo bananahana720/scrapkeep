@@ -66,6 +66,7 @@ static func reset_for_tests() -> void:
 	_trail_mesh = null
 	_trail_mat = null
 	_returned_trail_mat = null
+	_rim_quad = null
 	_held_rim = null
 
 var _age := 0.0

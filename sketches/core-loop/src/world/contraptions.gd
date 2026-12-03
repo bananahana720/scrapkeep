@@ -1160,11 +1160,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 	var beacon_mat := Palette.unshaded(Palette.AMBER)
 	var lamp := MeshInstance3D.new()
 	lamp.name = String(spec["id"]) + "_beacon"
-	var lcyl := CylinderMesh.new()
-	lcyl.top_radius = 0.22
-	lcyl.bottom_radius = 0.26
-	lcyl.height = 0.34
-	lamp.mesh = lcyl
+	lamp.mesh = PropMeshes.beacon_cap_dome(0.26, 0.22, 0.34)
 	lamp.material_override = beacon_mat
 	lamp.position = foot + Vector3.UP * 2.55
 	_range_part(lamp, DIAL_VIEW_END_M)
@@ -1786,11 +1782,7 @@ func _attach_dial_beacon(needle: MeshInstance3D, at: Vector3) -> void:
 	var bmat := Palette.unshaded(Palette.AMBER)
 	var lamp := MeshInstance3D.new()
 	lamp.name = "DialStateBeacon"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.18
-	cyl.bottom_radius = 0.22
-	cyl.height = 0.28
-	lamp.mesh = cyl
+	lamp.mesh = PropMeshes.beacon_cap_dome(0.22, 0.18, 0.28)
 	lamp.material_override = bmat
 	lamp.position = at
 	_range_part(lamp, DIAL_VIEW_END_M)

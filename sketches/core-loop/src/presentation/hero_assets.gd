@@ -56,6 +56,8 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -1493,9 +1495,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		return
 	var driver = _live_weapon_driver()
 	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
-	var reduced := false
-	if profile != null and profile.has_method("get_setting"):
-		reduced = bool(profile.get_setting("reduced_motion", false))
+	var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or (profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false)))
 	rig.step(delta, snap, reduced)
 
 

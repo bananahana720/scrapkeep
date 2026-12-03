@@ -107,6 +107,10 @@ const SiloBattery := preload("res://src/combat/actives/silo_battery.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const Beacon := preload("res://src/core/beacon.gd")
+const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -305,6 +309,10 @@ func _reset() -> void:
 	Sticky.reset_for_tests()
 	AllyHuskLook.reset_for_tests()
 	Contraptions.reset_for_tests()
+	Beacon.reset_for_tests()
+	Dispatcher.reset_for_tests()
+	BakeWarm.reset_for_tests()
+	WorldFxKit.reset_for_tests()
 	Enemy.rim_color = Palette.ARC
 	WorldFx.current = null
 	WorldFxWord.quiet(false)

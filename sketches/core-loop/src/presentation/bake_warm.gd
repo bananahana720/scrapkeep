@@ -53,13 +53,46 @@ const WORLD_KITS := {
 }
 const WORLD_RIGS := {
 	1: [
-		"res://assets/models/world_one/enemy_foreman.glb", "res://assets/models/world_one/enemy_dispatcher.glb",
-		"res://assets/models/world_one/enemy_splitter.glb", "res://assets/models/world_one/enemy_splitter_piece.glb",
+		"res://assets/models/world_one/enemy_foreman.glb",
+		"res://assets/models/world_one/enemy_dispatcher.glb",
+		"res://assets/models/world_one/enemy_splitter.glb",
+		"res://assets/models/world_one/enemy_splitter_piece.glb",
+		"res://assets/models/vfx/ordnance_lobber_mortar.glb",
+		"res://assets/models/vfx/ordnance_sticky_satchel.glb",
+		"res://assets/models/ally_husk/ally_clamp_shackle.glb",
+		"res://assets/models/actives/act_cutting_torch_nozzle.glb",
+		"res://assets/models/actives/act_glass_lance_spear.glb",
+		"res://assets/models/actives/act_lift_pulse_coil.glb",
+		"res://assets/models/actives/act_quake_knock_hammer.glb",
+		"res://assets/models/actives/act_scrap_rocket_pod.glb",
+		"res://assets/models/actives/act_silo_battery_missile.glb",
+	],
+	2: [
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/vfx/ordnance_lobber_mortar.glb",
+		"res://assets/models/vfx/ordnance_sticky_satchel.glb",
+		"res://assets/models/ally_husk/ally_clamp_shackle.glb",
+		"res://assets/models/actives/act_cutting_torch_nozzle.glb",
+		"res://assets/models/actives/act_glass_lance_spear.glb",
+		"res://assets/models/actives/act_lift_pulse_coil.glb",
+		"res://assets/models/actives/act_quake_knock_hammer.glb",
+		"res://assets/models/actives/act_scrap_rocket_pod.glb",
+		"res://assets/models/actives/act_silo_battery_missile.glb",
 	],
 	3: [
 		"res://assets/models/bosses/boss_mind_base.glb",
 		"res://assets/models/bosses/boss_mind_kit.glb",
 		"res://assets/models/bosses/mind_hand.glb",
+		"res://assets/models/vfx/boss_shutter_vent.glb",
+		"res://assets/models/vfx/ordnance_lobber_mortar.glb",
+		"res://assets/models/vfx/ordnance_sticky_satchel.glb",
+		"res://assets/models/ally_husk/ally_clamp_shackle.glb",
+		"res://assets/models/actives/act_cutting_torch_nozzle.glb",
+		"res://assets/models/actives/act_glass_lance_spear.glb",
+		"res://assets/models/actives/act_lift_pulse_coil.glb",
+		"res://assets/models/actives/act_quake_knock_hammer.glb",
+		"res://assets/models/actives/act_scrap_rocket_pod.glb",
+		"res://assets/models/actives/act_silo_battery_missile.glb",
 	],
 }
 const WORLD_FIRST_SHADERS := {
@@ -84,6 +117,17 @@ var _to_stand: Array = []
 var _standing := ""
 var _first_queue: Array = []
 var _shown: Node3D
+
+
+static func reset_for_tests() -> void:
+	settle()
+	_warm.clear()
+	_stood.clear()
+	_held.clear()
+	_loading.clear()
+	_firsts_done = false
+	_kept.clear()
+	_glows.clear()
 
 
 static func hook(ctx_ref) -> void:
