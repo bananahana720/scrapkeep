@@ -35,6 +35,8 @@ var _beams := 1
 var _burn := BURN
 var _heat := {}
 var _glow := {}
+var _beam_mesh: ImmediateMesh
+var _beam_view: MeshInstance3D
 
 
 func setup(context, owner_combat) -> void:
@@ -46,6 +48,10 @@ func clear() -> void:
 	_heat.clear()
 	_glow.clear()
 	_end()
+	if is_instance_valid(_beam_view):
+		_beam_view.queue_free()
+	_beam_view = null
+	_beam_mesh = null
 
 
 func cancel() -> void:
@@ -56,6 +62,8 @@ func _end() -> void:
 	guiding = false
 	beam_left = 0.0
 	_erase()
+	if _beam_mesh != null:
+		_beam_mesh.clear_surfaces()
 
 
 func beams_for() -> int:
@@ -115,6 +123,67 @@ func _commit() -> void:
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
 		if not guiding:
 			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
+	_draw_beams_3d()
+
+
+func _ensure_beam_view() -> void:
+	if _beam_mesh != null and is_instance_valid(_beam_view):
+		return
+	if combat == null or not combat.is_inside_tree():
+		return
+	_beam_mesh = ImmediateMesh.new()
+	_beam_view = MeshInstance3D.new()
+	_beam_view.name = "CuttingTorchBeams"
+	_beam_view.mesh = _beam_mesh
+	_beam_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1
+	_beam_view.material_override = mat
+	_beam_view.top_level = true
+	combat.add_child(_beam_view)
+
+
+func _draw_beams_3d() -> void:
+	_ensure_beam_view()
+	if _beam_mesh == null:
+		return
+	_beam_mesh.clear_surfaces()
+	if lanes.is_empty():
+		return
+	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.35 if guiding else 0.72))
+	var core := ActiveFx.peak(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.55 if guiding else 0.96))
+	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for lane in lanes:
+		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT
+		var b: Vector3 = (lane["to"] as Vector3) + Vector3.UP * LIFT
+		var span := b - a
+		if span.length_squared() < 0.001:
+			continue
+		var side := span.normalized().cross(Vector3.UP)
+		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+		var half_w: float = float(lane["width"]) * 0.5
+		var core_w := half_w * (0.28 if guiding else 0.42)
+		_beam_quad(a - side * half_w, a + side * half_w, b + side * half_w, b - side * half_w, sheath)
+		_beam_quad(a - side * core_w + Vector3.UP * 0.04, a + side * core_w + Vector3.UP * 0.04,
+			b + side * core_w + Vector3.UP * 0.04, b - side * core_w + Vector3.UP * 0.04, core)
+		if not guiding:
+			var up_w := Vector3.UP * (half_w * 0.55)
+			_beam_quad(a - up_w, a + up_w, b + up_w, b - up_w, sheath)
+	_beam_mesh.surface_end()
+
+
+func _beam_quad(a0: Vector3, a1: Vector3, b1: Vector3, b0: Vector3, col: Color) -> void:
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a0)
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a1)
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b1)
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(a0)
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b1)
+	_beam_mesh.surface_set_color(col); _beam_mesh.surface_add_vertex(b0)
 
 
 func _reach(from: Vector3, dir: Vector3) -> Vector3:

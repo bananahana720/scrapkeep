@@ -29,6 +29,7 @@ var echoes: Array = []
 var pulses := 0
 var chain_hits := 0
 var last_cone := {}
+var _waves: Array = []
 
 
 func setup(context, owner_combat) -> void:
@@ -38,6 +39,10 @@ func setup(context, owner_combat) -> void:
 
 func clear() -> void:
 	echoes.clear()
+	for w in _waves:
+		if is_instance_valid(w.get("node")):
+			w["node"].queue_free()
+	_waves.clear()
 
 
 func damage() -> float:
@@ -112,6 +117,20 @@ func _chain(shape: Dictionary, first: Node3D, jumps: int) -> void:
 
 
 func step(delta: float) -> void:
+	if not _waves.is_empty():
+		var live_waves: Array = []
+		for w in _waves:
+			w["left"] = float(w["left"]) - delta
+			var node = w.get("node")
+			if float(w["left"]) <= 0.0 or not is_instance_valid(node):
+				if is_instance_valid(node):
+					node.queue_free()
+			else:
+				var f := 1.0 - float(w["left"]) / float(w["span"])
+				var r := lerpf(FAN_RADIUS, float(w["reach"]), smoothstep(0.0, 1.0, f))
+				(node as Node3D).scale = Vector3(r, 1.0 - 0.35 * f, r)
+				live_waves.append(w)
+		_waves = live_waves
 	if echoes.is_empty():
 		return
 	var waiting: Array = []
@@ -158,3 +177,51 @@ func _draw(shape: Dictionary) -> void:
 		var a := forward.rotated(Vector3.UP, lerpf(-half, half, float(i) / arc_steps))
 		var b := forward.rotated(Vector3.UP, lerpf(-half, half, float(i + 1) / arc_steps))
 		combat.effects.arc(origin + lift + a * reach, origin + lift + b * reach, ActiveFx.peak(COLOR))
+	_spawn_shock_wave(origin, forward, reach, half)
+
+
+static func build_shock_fan_mesh(half_rad: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 14
+	var c_front := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.82))
+	var c_tail := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.12))
+	for i in segs:
+		var a0 := lerpf(-half_rad, half_rad, float(i) / float(segs))
+		var a1 := lerpf(-half_rad, half_rad, float(i + 1) / float(segs))
+		var d0 := Vector3(sin(a0), 0.0, -cos(a0))
+		var d1 := Vector3(sin(a1), 0.0, -cos(a1))
+		var out0 := d0 + Vector3(0.0, 0.38, 0.0)
+		var out1 := d1 + Vector3(0.0, 0.38, 0.0)
+		var in0 := d0 * 0.72 + Vector3(0.0, 0.14, 0.0)
+		var in1 := d1 * 0.72 + Vector3(0.0, 0.14, 0.0)
+		st.set_color(c_tail); st.add_vertex(in0)
+		st.set_color(c_tail); st.add_vertex(in1)
+		st.set_color(c_front); st.add_vertex(out1)
+		st.set_color(c_tail); st.add_vertex(in0)
+		st.set_color(c_front); st.add_vertex(out1)
+		st.set_color(c_front); st.add_vertex(out0)
+	st.generate_normals()
+	return st.commit()
+
+
+func _spawn_shock_wave(origin: Vector3, forward: Vector3, reach: float, half_rad: float) -> void:
+	if combat == null or not combat.is_inside_tree():
+		return
+	var node := MeshInstance3D.new()
+	node.name = "LiftPulseWave"
+	node.mesh = build_shock_fan_mesh(half_rad)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	combat.add_child(node)
+	node.global_position = origin + Vector3.UP * 0.2
+	node.rotation.y = atan2(-forward.x, -forward.z)
+	node.scale = Vector3(FAN_RADIUS, 1.0, FAN_RADIUS)
+	_waves.append({"node": node, "left": 0.24, "span": 0.24, "reach": reach})

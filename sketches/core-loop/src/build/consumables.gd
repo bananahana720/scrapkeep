@@ -199,10 +199,12 @@ const ROWS_W50 := {
 }
 
 static var _packed_cache := {}
+static var _canister_cache := {}
 
 
 static func _reset() -> void:
 	_packed_cache.clear()
+	_canister_cache.clear()
 
 
 static func reset_for_tests() -> void:
@@ -581,6 +583,74 @@ static func apply_vertex_color_materials(root: Node) -> int:
 	return patched
 
 
+static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+
+
+static func _st_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_st_tri(st, a, b, c, col)
+	_st_tri(st, a, c, d, col)
+
+
+static func build_canister_mesh(accent_color := Palette.SAND) -> ArrayMesh:
+	var key := accent_color.to_rgba32()
+	if _canister_cache.has(key):
+		return _canister_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := Palette.STEEL.lerp(Palette.CHARCOAL, 0.35)
+	var strap := Palette.CHARCOAL.lerp(Palette.BRASS, 0.28)
+	var valve := Palette.BRASS
+	var sides := 10
+	var rings := [
+		[-0.24, 0.14, hull],
+		[-0.20, 0.19, hull],
+		[-0.12, 0.19, accent_color],
+		[0.10, 0.19, accent_color],
+		[0.19, 0.19, hull],
+		[0.24, 0.14, hull],
+		[0.29, 0.08, valve],
+	]
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		_st_tri(st, Vector3(0.0, -0.24, 0.0), d0 * 0.14 + Vector3(0.0, -0.24, 0.0), d1 * 0.14 + Vector3(0.0, -0.24, 0.0), hull)
+		_st_tri(st, Vector3(0.0, 0.29, 0.0), d1 * 0.08 + Vector3(0.0, 0.29, 0.0), d0 * 0.08 + Vector3(0.0, 0.29, 0.0), valve)
+		for k in rings.size() - 1:
+			var r0: Array = rings[k]
+			var r1: Array = rings[k + 1]
+			var p00 := d0 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p01 := d1 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p10 := d0 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			var p11 := d1 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			_st_quad(st, p00, p01, p11, p10, r1[2])
+		# Two raised cinch straps around the canister waist.
+		for sy in [-0.11, 0.11]:
+			var s_lo := float(sy) - 0.025
+			var s_hi := float(sy) + 0.025
+			var sr := 0.215
+			_st_quad(st, d0 * sr + Vector3(0.0, s_lo, 0.0), d1 * sr + Vector3(0.0, s_lo, 0.0),
+				d1 * sr + Vector3(0.0, s_hi, 0.0), d0 * sr + Vector3(0.0, s_hi, 0.0), strap)
+	# Side carry lug on +X face.
+	var l0 := Vector3(0.19, -0.06, -0.04)
+	var l1 := Vector3(0.19, -0.06, 0.04)
+	var l2 := Vector3(0.26, 0.06, 0.04)
+	var l3 := Vector3(0.26, 0.06, -0.04)
+	_st_quad(st, l0, l1, l2, l3, valve)
+	_st_quad(st, l3, l2, l1, l0, strap)
+	st.generate_normals()
+	var mesh := st.commit()
+	_canister_cache[key] = mesh
+	return mesh
+
+
 static func _instantiate_with_count(path: String, fallback_color := Palette.SAND) -> Dictionary:
 	var packed: PackedScene = _packed_cache.get(path)
 	if packed == null and ResourceLoader.exists(path):
@@ -596,11 +666,13 @@ static func _instantiate_with_count(path: String, fallback_color := Palette.SAND
 			inst.free()
 	var fallback := Node3D.new()
 	var view := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.45, 0.45, 0.45)
-	view.mesh = box
-	var mat := Palette.solid(fallback_color)
+	view.name = "FieldCanister"
+	view.mesh = build_canister_mesh(fallback_color)
+	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.metallic = 0.42
+	mat.roughness = 0.46
 	view.material_override = mat
 	fallback.add_child(view)
 	return {"node": fallback, "patched": 0}

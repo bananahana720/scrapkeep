@@ -42,6 +42,8 @@ func clear() -> void:
 		_free(entry["ring"])
 	for entry in spent:
 		_free(entry[0])
+		if entry.size() > 2:
+			_free(entry[2])
 	pending.clear()
 	spent.clear()
 
@@ -109,6 +111,8 @@ func step(delta: float) -> void:
 			lingering.append(entry)
 		else:
 			_free(entry[0])
+			if entry.size() > 2:
+				_free(entry[2])
 	spent = lingering
 	if pending.is_empty():
 		return
@@ -153,7 +157,52 @@ func _strike(ring: Node3D, dmg: float) -> void:
 			combat.apply_kit_hit(enemy, KIND, dmg, enemy.global_position - ring.center, {"knock": KNOCK, "source": SOURCE, "impact": IMPACT})
 	_chain(struck, dmg)
 	_shatter(ring)
-	spent.append([ring, LINGER])
+	var shock := _spawn_shock_ring(ring.center, ring.radius)
+	spent.append([ring, LINGER, shock])
+
+
+static func build_shock_ring_mesh(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 24
+	var inner_r := maxf(0.2, radius * 0.82)
+	var c_rim := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.85))
+	var c_in := ActiveFx.peak(Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, 0.25))
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var lift0 := 0.42 if i % 2 == 0 else 0.18
+		var lift1 := 0.42 if (i + 1) % 2 == 0 else 0.18
+		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(c_in); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(c_rim); st.add_vertex(d1 * radius + Vector3(0.0, lift1, 0.0))
+		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(c_rim); st.add_vertex(d1 * radius + Vector3(0.0, lift1, 0.0))
+		st.set_color(c_rim); st.add_vertex(d0 * radius + Vector3(0.0, lift0, 0.0))
+	st.generate_normals()
+	return st.commit()
+
+
+func _spawn_shock_ring(at: Vector3, radius: float) -> MeshInstance3D:
+	if combat == null or not combat.is_inside_tree():
+		return null
+	var node := MeshInstance3D.new()
+	node.name = "QuakeShockRing"
+	node.mesh = build_shock_ring_mesh(radius)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	combat.add_child(node)
+	node.global_position = at + Vector3.UP * 0.06
+	return node
 
 
 func _chain(struck: Array, dmg: float) -> void:

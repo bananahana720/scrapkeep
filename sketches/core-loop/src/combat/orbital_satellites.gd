@@ -56,6 +56,8 @@ const BURDEN_PARTS := ["load_dividend", "debt_collector", "cracked_plating", "th
 const ORBITAL_COLORS: Array[Color] = [Palette.AMBER, Palette.COPPER, Palette.BRASS]
 const VISUAL_COLORS: Array[Color] = [Palette.AMBER, Palette.COPPER, Palette.BRASS, Palette.ARC, Palette.STEEL, Palette.VERDIGRIS, Palette.LEDGER]
 
+var reduced_motion := false
+
 var ctx
 var combat
 
@@ -99,6 +101,85 @@ static func used_colors() -> Array[Color]:
 	return VISUAL_COLORS.duplicate()
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
+static func build_rotor_drone_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull_dark := Color(0.55, 0.56, 0.58)
+	var hull_mid := Color(0.84, 0.84, 0.86)
+	var blade_bright := Color(1.0, 0.98, 0.92)
+	var core_glow := Color(1.0, 0.96, 0.85)
+	var sides := 8
+	var r_outer := 0.30
+	var r_cap := 0.21
+	var y_top := 0.14
+	var y_mid := 0.05
+	var y_bot := -0.11
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var c0 := Vector3(cos(a0), 0.0, sin(a0))
+		var c1 := Vector3(cos(a1), 0.0, sin(a1))
+		var top_c := Vector3(0.0, y_top, 0.0)
+		var bot_c := Vector3(0.0, y_bot, 0.0)
+		var t0 := c0 * r_cap + Vector3(0.0, y_top, 0.0)
+		var t1 := c1 * r_cap + Vector3(0.0, y_top, 0.0)
+		var m0 := c0 * r_outer + Vector3(0.0, y_mid, 0.0)
+		var m1 := c1 * r_outer + Vector3(0.0, y_mid, 0.0)
+		var b0 := c0 * r_outer + Vector3(0.0, -y_mid, 0.0)
+		var b1 := c1 * r_outer + Vector3(0.0, -y_mid, 0.0)
+		var l0 := c0 * r_cap + Vector3(0.0, y_bot, 0.0)
+		var l1 := c1 * r_cap + Vector3(0.0, y_bot, 0.0)
+		_add_tri(st, top_c, t1, t0, core_glow)
+		_add_quad(st, t0, t1, m1, m0, hull_mid)
+		_add_quad(st, m0, m1, b1, b0, hull_dark)
+		_add_quad(st, b0, b1, l1, l0, hull_dark)
+		_add_tri(st, bot_c, l0, l1, hull_dark)
+	# Three swept beveled salvage rotor blades around the hub.
+	for b in 3:
+		var base_a := TAU * float(b) / 3.0
+		var dir := Vector3(cos(base_a), 0.0, sin(base_a))
+		var perp := Vector3(-dir.z, 0.0, dir.x)
+		var r0 := dir * 0.24
+		var r1 := dir * 0.62 + perp * 0.09
+		var lead0 := r0 + perp * 0.10 + Vector3(0.0, 0.04, 0.0)
+		var trail0 := r0 - perp * 0.08 + Vector3(0.0, -0.03, 0.0)
+		var lead1 := r1 + perp * 0.06 + Vector3(0.0, 0.05, 0.0)
+		var trail1 := r1 - perp * 0.05 + Vector3(0.0, -0.02, 0.0)
+		var tip := dir * 0.72 + perp * 0.06 + Vector3(0.0, 0.02, 0.0)
+		_add_quad(st, lead0, lead1, trail1, trail0, blade_bright)
+		_add_quad(st, trail0, trail1, lead1, lead0, hull_mid)
+		_add_tri(st, lead1, tip, trail1, blade_bright)
+		_add_tri(st, trail1, tip, lead1, hull_mid)
+	# Forward prow & rear thruster fin along local Z.
+	var prow_tip := Vector3(0.0, 0.02, 0.56)
+	var prow_l := Vector3(-0.16, 0.02, 0.24)
+	var prow_r := Vector3(0.16, 0.02, 0.24)
+	var prow_t := Vector3(0.0, 0.13, 0.22)
+	_add_tri(st, prow_t, prow_r, prow_tip, blade_bright)
+	_add_tri(st, prow_t, prow_tip, prow_l, blade_bright)
+	_add_tri(st, prow_l, prow_tip, prow_r, hull_dark)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+
+
+static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_add_tri(st, a, b, c, col)
+	_add_tri(st, a, c, d, col)
+
+
 func setup(ctx_ref, combat_ref) -> void:
 	ctx = ctx_ref
 	combat = combat_ref
@@ -111,16 +192,17 @@ func _build_visuals() -> void:
 	_satellite_mm = MultiMesh.new()
 	_satellite_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_satellite_mm.use_colors = true
-	var box := BoxMesh.new()
-	box.size = Vector3(0.55, 0.35, 0.72)
-	_satellite_mm.mesh = box
+	_satellite_mm.mesh = build_rotor_drone_mesh()
 	_satellite_mm.instance_count = MAX_SATELLITES
 	_satellite_mm.visible_instance_count = 0
 	var sat_mat := StandardMaterial3D.new()
-	sat_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sat_mat.vertex_color_use_as_albedo = true
 	sat_mat.vertex_color_is_srgb = true
-	sat_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sat_mat.metallic = 0.55
+	sat_mat.roughness = 0.34
+	sat_mat.emission_enabled = true
+	sat_mat.emission = Palette.AMBER
+	sat_mat.emission_energy_multiplier = 0.45
 	sat_mat.render_priority = 1
 	_satellite_view = MultiMeshInstance3D.new()
 	_satellite_view.name = "OrbitalSatelliteMesh"
@@ -136,6 +218,7 @@ func _build_visuals() -> void:
 	slag_mat.vertex_color_use_as_albedo = true
 	slag_mat.vertex_color_is_srgb = true
 	slag_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	slag_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	slag_mat.render_priority = 1
 	_slag_view = MeshInstance3D.new()
 	_slag_view.name = "MoltenSlagMesh"
@@ -443,9 +526,14 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 		var pos := centre + Vector3(cos(a) * radius, ORBIT_HEIGHT, sin(a) * radius)
 		_satellite_positions.append(pos)
 		if _satellite_mm != null:
-			var rot := Basis(Vector3.UP, -a)
-			_satellite_mm.set_instance_transform(i, Transform3D(rot, pos))
-			var col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
+			var bank := 0.0 if reduced_motion else (0.16 + 0.13 * float(tier))
+			var pitch := 0.0 if reduced_motion else (0.06 + 0.04 * float(tier))
+			var rotor_spin := 0.0 if reduced_motion else (_clock * (3.5 + 2.5 * float(tier)) + float(i) * 1.1)
+			var rot := Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, bank) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.UP, rotor_spin * 0.25)
+			var flare_scale := 1.0 + 0.07 * float(tier)
+			_satellite_mm.set_instance_transform(i, Transform3D(rot.scaled(Vector3.ONE * flare_scale), pos))
+			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
+			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
 		for enemy in enemies:
 			var e := enemy as Node3D
@@ -541,25 +629,54 @@ func _redraw_slag_zones() -> void:
 	_slag_mesh.clear_surfaces()
 	if slag_zones.is_empty():
 		return
-	_slag_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_slag_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for zone in slag_zones:
 		var at: Vector3 = zone["at"]
 		var radius: float = float(zone["radius"])
-		var alpha := clampf(float(zone["left"]) / SLAG_DURATION_S, 0.25, 0.85)
-		var outer := Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, alpha)
-		var inner := Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, alpha * 0.8)
+		var alpha := clampf(float(zone["left"]) / SLAG_DURATION_S, 0.28, 0.86)
+		var crust := Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.45), alpha * 0.85)
+		var molten := Color(Palette.COPPER, alpha * 0.92)
+		var core := Color(Palette.AMBER, alpha)
+		var mid_r := radius * 0.78
+		var inner_r := radius * 0.44
 		for i in SLAG_SEGMENTS:
 			var a0 := TAU * float(i) / float(SLAG_SEGMENTS)
 			var a1 := TAU * float(i + 1) / float(SLAG_SEGMENTS)
-			_slag_mesh.surface_set_color(outer)
-			_slag_mesh.surface_add_vertex(at + Vector3(cos(a0) * radius, 0.0, sin(a0) * radius))
-			_slag_mesh.surface_set_color(outer)
-			_slag_mesh.surface_add_vertex(at + Vector3(cos(a1) * radius, 0.0, sin(a1) * radius))
-			var ir := radius * 0.62
-			_slag_mesh.surface_set_color(inner)
-			_slag_mesh.surface_add_vertex(at + Vector3(cos(a0) * ir, 0.02, sin(a0) * ir))
-			_slag_mesh.surface_set_color(inner)
-			_slag_mesh.surface_add_vertex(at + Vector3(cos(a1) * ir, 0.02, sin(a1) * ir))
+			var d0 := Vector3(cos(a0), 0.0, sin(a0))
+			var d1 := Vector3(cos(a1), 0.0, sin(a1))
+			# Inner molten core disc.
+			_slag_mesh.surface_set_color(core)
+			_slag_mesh.surface_add_vertex(at + Vector3(0.0, 0.03, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * inner_r + Vector3(0.0, 0.025, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d1 * inner_r + Vector3(0.0, 0.025, 0.0))
+			# Mid glowing slag band.
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * inner_r + Vector3(0.0, 0.025, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * mid_r + Vector3(0.0, 0.015, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d1 * mid_r + Vector3(0.0, 0.015, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * inner_r + Vector3(0.0, 0.025, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d1 * mid_r + Vector3(0.0, 0.015, 0.0))
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d1 * inner_r + Vector3(0.0, 0.025, 0.0))
+			# Cooled basalt crust perimeter locked to exact radius.
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * mid_r + Vector3(0.0, 0.015, 0.0))
+			_slag_mesh.surface_set_color(crust)
+			_slag_mesh.surface_add_vertex(at + d0 * radius)
+			_slag_mesh.surface_set_color(crust)
+			_slag_mesh.surface_add_vertex(at + d1 * radius)
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d0 * mid_r + Vector3(0.0, 0.015, 0.0))
+			_slag_mesh.surface_set_color(crust)
+			_slag_mesh.surface_add_vertex(at + d1 * radius)
+			_slag_mesh.surface_set_color(molten)
+			_slag_mesh.surface_add_vertex(at + d1 * mid_r + Vector3(0.0, 0.015, 0.0))
 	_slag_mesh.surface_end()
 
 

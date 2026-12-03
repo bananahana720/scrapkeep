@@ -30,6 +30,44 @@ var _age := 0.0
 var _warn := 0.0
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
+static func build_shell_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := Palette.CHARCOAL.lerp(Palette.STEEL, 0.35)
+	var band := Palette.BRASS
+	var nose := Palette.AMBER
+	var sides := 8
+	var profile := [
+		[-0.85, 0.02, nose],
+		[-0.45, 0.24, hull],
+		[0.05, 0.26, band],
+		[0.20, 0.26, hull],
+		[0.62, 0.20, hull],
+		[0.82, 0.32, band],
+	]
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		for k in profile.size() - 1:
+			var r0: Array = profile[k]
+			var r1: Array = profile[k + 1]
+			var p00 := d0 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p01 := d1 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p10 := d0 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			var p11 := d1 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			var c: Color = r1[2]
+			st.set_color(c); st.add_vertex(p00); st.set_color(c); st.add_vertex(p01); st.set_color(c); st.add_vertex(p11)
+			st.set_color(c); st.add_vertex(p00); st.set_color(c); st.add_vertex(p11); st.set_color(c); st.add_vertex(p10)
+	st.generate_normals()
+	return st.commit()
+
+
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
@@ -39,6 +77,8 @@ func clear() -> void:
 	for entry in rings:
 		if is_instance_valid(entry["ring"]):
 			entry["ring"].queue_free()
+		if is_instance_valid(entry.get("shell_view")):
+			entry["shell_view"].queue_free()
 	rings.clear()
 	falling = -1.0
 
@@ -85,7 +125,29 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	for entry in rings:
 		shells += int(entry["shells"])
 		combat.effects.spark(entry["at"] + Vector3.UP * 6.0, ActiveFx.peak(COLOR))
+		entry["shell_view"] = _spawn_shell_view(entry["at"] + Vector3.UP * 14.0)
 	return shells
+
+
+func _spawn_shell_view(at: Vector3) -> MeshInstance3D:
+	if combat == null or not combat.is_inside_tree():
+		return null
+	var view := MeshInstance3D.new()
+	view.name = "SiloArtilleryShell"
+	view.mesh = build_shell_mesh()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.metallic = 0.52
+	mat.roughness = 0.36
+	mat.emission_enabled = true
+	mat.emission = ActiveFx.peak(COLOR)
+	mat.emission_energy_multiplier = 0.65
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	combat.add_child(view)
+	view.global_position = at
+	return view
 
 
 func step(delta: float) -> void:
@@ -95,6 +157,9 @@ func step(delta: float) -> void:
 	for entry in rings:
 		if is_instance_valid(entry["ring"]):
 			entry["ring"].set_progress(_age / maxf(_warn, 0.001))
+		if falling >= 0.0 and is_instance_valid(entry.get("shell_view")):
+			var f := clampf(1.0 - falling / FALL, 0.0, 1.0)
+			(entry["shell_view"] as Node3D).global_position = (entry["at"] as Vector3) + Vector3.UP * lerpf(14.0, 0.6, f * f)
 	if falling < 0.0:
 		return
 	falling -= delta

@@ -27,6 +27,48 @@ var snaps := 0
 var total_pulled := 0
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
+static func build_buoy_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var coil := Palette.COPPER
+	var core := Palette.ARC
+	var frame := Palette.CHARCOAL.lerp(Palette.STEEL, 0.35)
+	var sides := 8
+	var profile := [
+		[-0.55, 0.08, frame],
+		[-0.36, 0.34, coil],
+		[-0.14, 0.26, core],
+		[0.14, 0.26, core],
+		[0.36, 0.34, coil],
+		[0.55, 0.08, frame],
+	]
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		for k in profile.size() - 1:
+			var r0: Array = profile[k]
+			var r1: Array = profile[k + 1]
+			var p00 := d0 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p01 := d1 * float(r0[1]) + Vector3(0.0, float(r0[0]), 0.0)
+			var p10 := d0 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			var p11 := d1 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
+			var c: Color = r1[2]
+			st.set_color(c); st.add_vertex(p00)
+			st.set_color(c); st.add_vertex(p01)
+			st.set_color(c); st.add_vertex(p11)
+			st.set_color(c); st.add_vertex(p00)
+			st.set_color(c); st.add_vertex(p11)
+			st.set_color(c); st.add_vertex(p10)
+	st.generate_normals()
+	return st.commit()
+
+
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
@@ -36,6 +78,8 @@ func clear() -> void:
 	for b in buoys:
 		if is_instance_valid(b.get("ring")):
 			b["ring"].queue_free()
+		if is_instance_valid(b.get("buoy_node")):
+			b["buoy_node"].queue_free()
 	buoys.clear()
 
 
@@ -66,8 +110,22 @@ func _deploy(bonus: int, scale: float) -> int:
 	ring.set_progress(0.0)
 	combat.effects.ring(ring.center, r, ActiveFx.peak(COLOR))
 	combat.effects.spark(ring.center + Vector3.UP * 1.4, ActiveFx.peak(COLOR))
+	var buoy_node: MeshInstance3D = null
+	if combat != null and combat.is_inside_tree():
+		buoy_node = MeshInstance3D.new()
+		buoy_node.name = "MagnetSlingBuoy"
+		buoy_node.mesh = build_buoy_mesh()
+		var mat := Palette.solid(ActiveFx.peak(COLOR), 1.4, false)
+		mat.vertex_color_use_as_albedo = true
+		mat.metallic = 0.5
+		mat.roughness = 0.35
+		buoy_node.material_override = mat
+		buoy_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		combat.add_child(buoy_node)
+		buoy_node.global_position = ring.center + Vector3.UP * 1.15
 	buoys.append({
 		"ring": ring,
+		"buoy_node": buoy_node,
 		"at": ring.center,
 		"radius": r,
 		"left": PULL_SECONDS,
@@ -88,6 +146,9 @@ func step(delta: float) -> void:
 		b["left"] = float(b["left"]) - delta
 		var progress := clampf(1.0 - maxf(0.0, float(b["left"])) / PULL_SECONDS, 0.0, 1.0)
 		ring.set_progress(progress)
+		var buoy_node = b.get("buoy_node")
+		if is_instance_valid(buoy_node):
+			(buoy_node as Node3D).rotate_y(delta * 5.0)
 		var at: Vector3 = b["at"]
 		var r: float = float(b["radius"])
 		for enemy in combat.get_tree().get_nodes_in_group("enemy"):
@@ -109,6 +170,8 @@ func step(delta: float) -> void:
 		if float(b["left"]) <= 0.0:
 			_snap(b)
 			ring.queue_free()
+			if is_instance_valid(b.get("buoy_node")):
+				b["buoy_node"].queue_free()
 		else:
 			kept.append(b)
 	buoys = kept

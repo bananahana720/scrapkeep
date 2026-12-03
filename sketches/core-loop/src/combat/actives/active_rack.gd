@@ -282,6 +282,55 @@ func _clear_dropped() -> void:
 	dropped.clear()
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
+static func build_drop_pod_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := Color(0.62, 0.64, 0.66)
+	var core := Color(1.0, 1.0, 1.0)
+	var cap := Color(0.45, 0.46, 0.48)
+	var sides := 6
+	var levels := [
+		[-0.68, 0.16, cap],
+		[-0.48, 0.42, hull],
+		[-0.18, 0.54, core],
+		[0.18, 0.54, core],
+		[0.48, 0.42, hull],
+		[0.68, 0.16, cap],
+	]
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		for k in levels.size() - 1:
+			var l0: Array = levels[k]
+			var l1: Array = levels[k + 1]
+			var p00 := d0 * float(l0[1]) + Vector3(0.0, float(l0[0]), 0.0)
+			var p01 := d1 * float(l0[1]) + Vector3(0.0, float(l0[0]), 0.0)
+			var p10 := d0 * float(l1[1]) + Vector3(0.0, float(l1[0]), 0.0)
+			var p11 := d1 * float(l1[1]) + Vector3(0.0, float(l1[0]), 0.0)
+			var c: Color = l1[2]
+			st.set_color(c); st.add_vertex(p00)
+			st.set_color(c); st.add_vertex(p01)
+			st.set_color(c); st.add_vertex(p11)
+			st.set_color(c); st.add_vertex(p00)
+			st.set_color(c); st.add_vertex(p11)
+			st.set_color(c); st.add_vertex(p10)
+		# Top and bottom beveled caps.
+		st.set_color(cap); st.add_vertex(Vector3(0.0, 0.72, 0.0))
+		st.set_color(cap); st.add_vertex(d1 * 0.16 + Vector3(0.0, 0.68, 0.0))
+		st.set_color(cap); st.add_vertex(d0 * 0.16 + Vector3(0.0, 0.68, 0.0))
+		st.set_color(cap); st.add_vertex(Vector3(0.0, -0.72, 0.0))
+		st.set_color(cap); st.add_vertex(d0 * 0.16 + Vector3(0.0, -0.68, 0.0))
+		st.set_color(cap); st.add_vertex(d1 * 0.16 + Vector3(0.0, -0.68, 0.0))
+	st.generate_normals()
+	return st.commit()
+
+
 func _drop_node(id: String, at: Vector3) -> Node3D:
 	if combat == null or not combat.is_inside_tree():
 		return null
@@ -291,12 +340,15 @@ func _drop_node(id: String, at: Vector3) -> Node3D:
 	node.name = "DroppedActive"
 	combat.add_child(node)
 	node.global_position = at + Vector3.UP * 1.2
-	var star := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(1.2, 1.4, 0.3)
-	star.mesh = prism
-	star.material_override = Palette.solid(tint, 2.6)
-	node.add_child(star)
+	var pod := MeshInstance3D.new()
+	pod.name = "ActiveModulePod"
+	pod.mesh = build_drop_pod_mesh()
+	var mat := Palette.solid(tint, 0.55, false)
+	mat.vertex_color_use_as_albedo = true
+	mat.metallic = 0.52
+	mat.roughness = 0.34
+	pod.material_override = mat
+	node.add_child(pod)
 	var label := WorldPrompt.new()
 	label.name = "Prompt"
 	label.text = "%s\n%s" % [row.get("name", ""), ActiveOffers.mark(row)]

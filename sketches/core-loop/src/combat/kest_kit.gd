@@ -466,6 +466,7 @@ func _bound_mines() -> void:
 func peak(at: Vector3) -> void:
 	_hold_cloak()
 	combat.effects.ring(at, 3.0, ClassDef.KEST_COLOR)
+	combat.effects.shockwave(at + Vector3.UP * 0.2, 3.0, ClassDef.KEST_COLOR)
 	if _id != "windhover":
 		_heavy = _drop(_throw_point(at) if _id == "air_raid" else combat.floor_at(at), 30.0 * HEFT_MULT[_heft_index()], 5.0)
 		if _id == "minelayer":
@@ -480,6 +481,7 @@ func landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	var dealt := 0.0
 	_cast["landed"] = true
 	combat.effects.ring(at, radius, ClassDef.KEST_COLOR)
+	combat.effects.shockwave(at + Vector3.UP * 0.15, radius, ClassDef.KEST_COLOR)
 	ctx.break_props(at, radius, "ultimate")
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(enemy) or enemy.is_dead() or enemy.global_position.distance_to(at) > radius:
