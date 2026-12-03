@@ -234,8 +234,8 @@ func _check_rim_and_stall() -> void:
 	var cruise_p1: float = mod.current_attack_period()
 	mod.phase = WakingAttacks.PIT_PHASE
 	var cruise_pit: float = mod.current_attack_period()
-	_t.near("cruise-rolling ball keeps ATTACK_PERIOD 3.4s", cruise_p1, Waking.ATTACK_PERIOD, 0.001)
-	_t.near("cruise-rolling ball keeps PIT_PERIOD 2.6s", cruise_pit, Waking.PIT_PERIOD, 0.001)
+	_t.near("cruise-rolling ball keeps phase-1 attack period", cruise_p1, ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1), 0.001)
+	_t.near("cruise-rolling ball keeps pit attack period", cruise_pit, ChallengeDials.period("waking", Waking.PIT_PERIOD, WakingAttacks.PIT_PHASE), 0.001)
 	player.body().linear_velocity = Vector3(0.0, 0.0, cruise * 0.4)
 	for _i in 40:
 		mod.clock += 0.1
@@ -244,8 +244,8 @@ func _check_rim_and_stall() -> void:
 	var stall_p1: float = mod.current_attack_period()
 	mod.phase = WakingAttacks.PIT_PHASE
 	var stall_pit: float = mod.current_attack_period()
-	_t.check("stalled ball receives tighter Waking cadence in phases 1-3", stall_p1 < cruise_p1 and is_equal_approx(stall_p1, Waking.STALL_ATTACK_PERIOD), "%.2f vs %.2f" % [stall_p1, cruise_p1])
-	_t.check("stalled ball receives tighter Waking cadence in pit phase", stall_pit < cruise_pit and is_equal_approx(stall_pit, Waking.STALL_PIT_PERIOD), "%.2f vs %.2f" % [stall_pit, cruise_pit])
+	_t.check("stalled ball receives tighter Waking cadence in phases 1-3", stall_p1 < cruise_p1 and is_equal_approx(stall_p1, ChallengeDials.period("waking", Waking.STALL_ATTACK_PERIOD, 1)), "%.2f vs %.2f" % [stall_p1, cruise_p1])
+	_t.check("stalled ball receives tighter Waking cadence in pit phase", stall_pit < cruise_pit and is_equal_approx(stall_pit, ChallengeDials.period("waking", Waking.STALL_PIT_PERIOD, WakingAttacks.PIT_PHASE)), "%.2f vs %.2f" % [stall_pit, cruise_pit])
 	var min_warn := INF
 	var escape_ok := true
 	for p in range(1, WakingAttacks.PIT_PHASE + 1):
@@ -264,6 +264,6 @@ func _check_rim_and_stall() -> void:
 		mod.clock += 0.1
 		mod._step_stall(0.1)
 	mod.phase = 1
-	_t.near("returning to cruise restores ATTACK_PERIOD 3.4s", mod.current_attack_period(), Waking.ATTACK_PERIOD, 0.001)
+	_t.near("returning to cruise restores phase-1 attack period", mod.current_attack_period(), ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1), 0.001)
 	game.free()
 	await physics_frame

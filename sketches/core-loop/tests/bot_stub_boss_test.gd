@@ -27,7 +27,7 @@ func _initialize() -> void:
 	SimClock.ticks = true
 	# Weak points off whatever the Waking ships on: BUDGET is a fresh-kit Sable's dial-0 fight. On dial 1 its chipped
 	# body hits run past 195 s; the dial-1 fight's pace is the band table's (challenge:bands), with each band's build.
-	ChallengeDials.set_overrides({"waking.weak_points": 0.0})
+	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.damage_by_phase": [1.0, 1.0, 1.0, 1.0], "waking.period_by_phase": [1.0, 1.0, 1.0, 1.0]})
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

@@ -559,6 +559,9 @@ func _hook(method: String, args: Array) -> void:
 
 
 func _charge_allowed() -> bool:
+	var gate = spec.get("charge_allowed")
+	if gate is Callable and gate.is_valid() and not gate.call():
+		return false
 	if mount_driver == null or not mount_driver.has_method("charge_allowed"):
 		return true
 	return mount_driver.charge_allowed(self) == true

@@ -44,7 +44,9 @@ func _initialize() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
+	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	await _walk()
+	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
 
@@ -100,7 +102,7 @@ func _walk() -> void:
 		await physics_frame
 	_t.check("a ball on the floor is hit once", floor_ring["landed"] and _hits.size() == 1, str(_hits))
 	_t.check("for the family's damage", _hits.size() == 1 and _hits[0][0] == "waking_cave_in"
-			and is_equal_approx(float(_hits[0][1]), WakingAttacks.DAMAGE["cave_in"]), str(_hits))
+			and is_equal_approx(float(_hits[0][1]), ChallengeDials.damage("waking", WakingAttacks.DAMAGE["cave_in"], mod.phase)), str(_hits))
 	mod._clear_attacks()
 	mod._attack_clock = 0.0
 

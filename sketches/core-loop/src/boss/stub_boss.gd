@@ -54,6 +54,21 @@ func active() -> bool:
 	return state == FIGHT
 
 
+func active_hazards() -> Array:
+	var out: Array = []
+	if not weak.active():
+		return out
+	var list = get("attacks")
+	if not (list is Array):
+		return out
+	for attack in list:
+		if attack is Dictionary:
+			for h in attack.get("hazards", []):
+				if is_instance_valid(h) and not h.is_done():
+					out.append(h)
+	return out
+
+
 func enter_arena(entry_velocity: Vector3) -> void:
 	exit_arena()
 	var center := Arena.place(ctx.terrain, ctx.run.stage)

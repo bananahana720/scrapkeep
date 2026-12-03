@@ -4,7 +4,7 @@ extends SceneTree
 const Run := preload("res://src/core/run_state.gd")
 const INDEX_PATH := "res://data/challenge/lib_base_index.json"
 const OUT_PATH := "res://data/challenge/monster_heft.json"
-const SOURCE := "lib-base index.json, scratch/challenge-lib 01a9f50d"
+const SOURCE := "lib-rc index.json, cand/full-alpha-rc 58bbef2cf"
 const STAGES := 6
 const TOP_PERCENTILE := 0.9
 const MIN_BUCKET := 3

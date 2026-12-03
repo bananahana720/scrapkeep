@@ -55,14 +55,13 @@ func _rules() -> void:
 	for key in KEYS:
 		# World 1 mob hits ship at x2.6 on the dam and x2.5 on the flume (W46-S1), W2/3 at identity; its own checks are below.
 		if key == "mobs.damage_by_stage":
-			_t.eq("mobs.damage_by_stage ships x2.6 on the dam and x2.5 on the flume (W46-S1)", ChallengeDials.value(key), [2.6, 2.5, 1.0, 1.0, 1.0, 1.0])
+			_t.eq("mobs.damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [2.6, 2.5, 11.2, 12.5, 1.0, 1.0])
 			continue
-		# World 1's Wardens pulse x4.0 / x4.5 (W46-S1), the flume's on a x0.85 cycle and x4.5 slag; their own checks are below.
 		if key == "warden.pulse_damage_by_stage":
-			_t.eq("warden.pulse_damage_by_stage ships x4.0/x4.5 on world 1 only (W46-S1)", ChallengeDials.value(key), [4.0, 4.5, 1.0, 1.0, 1.0, 1.0])
+			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 32.0, 28.0, 1.0, 1.0])
 			continue
 		if key == "warden.pulse_cycle_by_stage":
-			_t.eq("warden.pulse_cycle_by_stage ships x0.85 on the flume only", ChallengeDials.value(key), [1.0, 0.85, 1.0, 1.0, 1.0, 1.0])
+			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 1.0, 0.62, 1.0, 1.0])
 			continue
 		if key == "warden.slag_damage_by_stage":
 			_t.eq("warden.slag_damage_by_stage ships x4.5 on the flume only (W46-S1)", ChallengeDials.value(key), [1.0, 4.5, 1.0, 1.0, 1.0, 1.0])
@@ -75,7 +74,7 @@ func _rules() -> void:
 		for stage in [-1, 0, 1, 2, 3, 4, 5, 6, 7, 99]:
 			all_one = all_one and ChallengeDials.by_stage(key, stage) == 1.0
 		_t.check("%s reads 1.0 for every stage and out of range" % key, all_one)
-	_t.check("stage_mult is exactly 1.0 at defaults", ChallengeDials.stage_mult("mobs.damage", 3) == 1.0 and ChallengeDials.stage_mult("warden.slag_damage", 0) == 1.0)
+	_t.check("stage_mult is exactly 1.0 at defaults", ChallengeDials.stage_mult("mobs.damage", 5) == 1.0 and ChallengeDials.stage_mult("warden.slag_damage", 0) == 1.0)
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [2, 1, 1, 1, 1, 1], "mobs.damage_mult": 1.5})
 	_t.near("stage_mult multiplies the global mult and the stage entry", ChallengeDials.stage_mult("mobs.damage", 1), 3.0)
 	_t.near("another stage reads the global mult alone", ChallengeDials.stage_mult("mobs.damage", 3), 1.5)
@@ -133,7 +132,7 @@ func _run() -> void:
 	# cycle (the dam keeps 6 s, wave 39), the Dig's is the base; the ring charges the same PULSE_TELEGRAPH seconds everywhere, so no tell is shorter.
 	ChallengeDials.reset()
 	for stage in [1, 2, 3]:
-		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 1.0)
+		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 32.0)
 		_t.near("default stage %d pulse hit" % stage, _pulse_at(stage), Warden.PULSE_DAMAGE * pulse_mult, 0.001)
 		_t.near("default stage %d pulse cycle" % stage, Warden.pulse_cycle(stage), Warden.PULSE_CYCLE * (0.85 if stage == 2 else 1.0), 0.001)
 		_t.near("default stage %d pulse telegraph is the whole PULSE_TELEGRAPH" % stage, Warden.pulse_telegraph(stage), Warden.PULSE_TELEGRAPH, 0.0)

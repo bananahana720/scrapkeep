@@ -135,9 +135,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_stall_s = 0.0
 	_stall_clock_seen = 0.0
 	_dress = WakingDress.attach(self)
-	_arena_dress = ArenaWakingDress.attach(self)
 	if weak.active():
 		_build_parts()
+	_arena_dress = ArenaWakingDress.attach(self)
 
 
 func exit_arena() -> void:
@@ -180,6 +180,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if not active() or not is_instance_valid(warden) or floors == null:
 		return
+	_read_pulse()
 	floors.on_posture(shown_chunks_left())
 	while _queued < mini(floors.shattered, floors.floor_count()):
 		_queued += 1
@@ -212,7 +213,6 @@ func _physics_process(delta: float) -> void:
 		_step_crew()
 		_step_plates(delta)
 		_step_seal_cue(delta)
-	_read_pulse()
 	_read_ball()
 	_step_stall(delta)
 	_open_by_lip()
@@ -294,8 +294,9 @@ func floor_bodies() -> Dictionary:
 func _pulse_due() -> bool:
 	if not is_instance_valid(warden) or warden.staggered() or warden.state_name() == "charging":
 		return false
-	var due: float = Warden.pulse_cycle(warden.stage) - Warden.pulse_telegraph(warden.stage)
-	return warden.pulse_clock() >= due - GAP and warden.pulse_clock() < due + GAP and warden.flat_to_ball().length() <= warden.reach
+	var due: float = warden.cycle_now() - Warden.pulse_telegraph(warden.stage)
+	var pad: float = GAP + get_physics_process_delta_time() * 2.0
+	return warden.pulse_clock() >= due - pad and warden.flat_to_ball().length() <= warden.reach
 
 
 func _read_pulse() -> void:
@@ -667,6 +668,7 @@ func _warden_spec() -> Dictionary:
 		numbers["contact_gain_scale"] = 0.0
 	spec["posture"] = numbers
 	spec["monster_heft"] = MonsterHeft.waking_threshold()
+	spec["charge_allowed"] = func() -> bool: return clock - _last_warn >= GAP - 0.0001
 	return spec
 
 

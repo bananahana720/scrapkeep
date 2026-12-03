@@ -483,158 +483,148 @@
   "file": "s2/demolitions_caster-completionist-9000.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 160,
-  "heft_class": 1,
+  "mass": 643.2222222222222,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "hp": 94,
+  "max_hp": 94
  },
  {
   "file": "s2/demolitions_caster-completionist-9001.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 121,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "mass": 1054,
+  "heft_class": 4,
+  "parts": 2,
+  "hp": 101,
+  "max_hp": 101
  },
  {
   "file": "s2/demolitions_caster-completionist-9002.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 130,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "mass": 1236,
+  "heft_class": 4,
+  "parts": 2,
+  "hp": 106,
+  "max_hp": 106
  },
  {
   "file": "s2/demolitions_caster-completionist-9003.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 149,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 76.6,
-  "max_hp": 80
+  "mass": 826,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 94,
+  "max_hp": 94
  },
  {
   "file": "s2/demolitions_caster-skipper-9000.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 144,
-  "heft_class": 1,
+  "mass": 345,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "hp": 87,
+  "max_hp": 87
  },
  {
   "file": "s2/demolitions_caster-skipper-9001.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 108,
-  "heft_class": 1,
+  "mass": 795,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "hp": 99,
+  "max_hp": 99
  },
  {
   "file": "s2/demolitions_caster-skipper-9002.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 173,
-  "heft_class": 1,
+  "mass": 762,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 80,
-  "max_hp": 80
+  "hp": 94,
+  "max_hp": 94
  },
  {
   "file": "s2/demolitions_caster-skipper-9003.json",
   "stage": 2,
   "pilot": "demolitions_caster",
-  "mass": 145,
-  "heft_class": 1,
+  "mass": 569,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 80,
-  "max_hp": 80
- },
- {
-  "file": "s2/pylon_engineer-completionist-9000.json",
-  "stage": 2,
-  "pilot": "pylon_engineer",
-  "mass": 70,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 94,
+  "max_hp": 94
  },
  {
   "file": "s2/pylon_engineer-completionist-9001.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 143,
-  "heft_class": 1,
+  "mass": 679,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 120,
+  "max_hp": 120
  },
  {
   "file": "s2/pylon_engineer-completionist-9002.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 99,
-  "heft_class": 1,
+  "mass": 716,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 125,
+  "max_hp": 125
  },
  {
   "file": "s2/pylon_engineer-completionist-9003.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 136,
-  "heft_class": 1,
+  "mass": 948,
+  "heft_class": 4,
   "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 130,
+  "max_hp": 130
  },
  {
   "file": "s2/pylon_engineer-skipper-9000.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 147,
-  "heft_class": 1,
+  "mass": 355,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 110,
+  "max_hp": 110
  },
  {
   "file": "s2/pylon_engineer-skipper-9001.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 88,
-  "heft_class": 1,
+  "mass": 546,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 97.33333333333003,
-  "max_hp": 100
+  "hp": 120,
+  "max_hp": 120
  },
  {
   "file": "s2/pylon_engineer-skipper-9002.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 134,
-  "heft_class": 1,
+  "mass": 566,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 100,
-  "max_hp": 100
+  "hp": 120,
+  "max_hp": 120
  },
  {
   "file": "s2/pylon_engineer-skipper-9003.json",
   "stage": 2,
   "pilot": "pylon_engineer",
-  "mass": 125,
-  "heft_class": 1,
+  "mass": 409,
+  "heft_class": 2,
   "parts": 1,
   "hp": 115,
   "max_hp": 115
@@ -643,639 +633,729 @@
   "file": "s2/remembered_cannon-completionist-9000.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 83,
-  "heft_class": 1,
+  "mass": 887,
+  "heft_class": 4,
   "parts": 1,
-  "hp": 120,
-  "max_hp": 120
- },
- {
-  "file": "s2/remembered_cannon-completionist-9001.json",
-  "stage": 2,
-  "pilot": "remembered_cannon",
-  "mass": 50,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 140,
+  "max_hp": 140
  },
  {
   "file": "s2/remembered_cannon-completionist-9002.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 49,
-  "heft_class": 1,
+  "mass": 828.9777777777779,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 125,
+  "max_hp": 125
  },
  {
   "file": "s2/remembered_cannon-completionist-9003.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 180,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 120,
-  "max_hp": 120
+  "mass": 825.8222222222223,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 140,
+  "max_hp": 140
  },
  {
   "file": "s2/remembered_cannon-skipper-9000.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 148,
-  "heft_class": 1,
+  "mass": 586,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 125,
+  "max_hp": 125
  },
  {
   "file": "s2/remembered_cannon-skipper-9001.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 52,
-  "heft_class": 1,
+  "mass": 422,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 115,
+  "max_hp": 115
  },
  {
   "file": "s2/remembered_cannon-skipper-9002.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 48,
-  "heft_class": 1,
+  "mass": 518,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 102.66666666666475,
-  "max_hp": 105
+  "hp": 130,
+  "max_hp": 130
  },
  {
   "file": "s2/remembered_cannon-skipper-9003.json",
   "stage": 2,
   "pilot": "remembered_cannon",
-  "mass": 52,
-  "heft_class": 1,
+  "mass": 741,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 120,
-  "max_hp": 120
+  "hp": 130,
+  "max_hp": 130
  },
  {
   "file": "s2/runner_gunner-completionist-9000.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 81,
-  "heft_class": 1,
+  "mass": 848,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "hp": 144,
+  "max_hp": 144
  },
  {
   "file": "s2/runner_gunner-completionist-9001.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 70,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "mass": 1157,
+  "heft_class": 4,
+  "parts": 2,
+  "hp": 141.64,
+  "max_hp": 151
  },
  {
   "file": "s2/runner_gunner-completionist-9002.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 98,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "mass": 918,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 139,
+  "max_hp": 139
  },
  {
   "file": "s2/runner_gunner-completionist-9003.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 98,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "mass": 691,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 139,
+  "max_hp": 139
  },
  {
   "file": "s2/runner_gunner-skipper-9000.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 75,
-  "heft_class": 1,
+  "mass": 539,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 130,
-  "max_hp": 130
+  "hp": 149,
+  "max_hp": 149
  },
  {
   "file": "s2/runner_gunner-skipper-9001.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 105,
-  "heft_class": 1,
+  "mass": 675,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "hp": 139,
+  "max_hp": 139
  },
  {
   "file": "s2/runner_gunner-skipper-9002.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 156,
-  "heft_class": 1,
+  "mass": 402,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "hp": 132,
+  "max_hp": 132
  },
  {
   "file": "s2/runner_gunner-skipper-9003.json",
   "stage": 2,
   "pilot": "runner_gunner",
-  "mass": 106,
-  "heft_class": 1,
+  "mass": 352,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 115,
-  "max_hp": 115
+  "hp": 127,
+  "max_hp": 127
  },
  {
   "file": "s2/tally-completionist-9000.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 92,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 90,
-  "max_hp": 90
+  "mass": 1060,
+  "heft_class": 4,
+  "parts": 2,
+  "hp": 140,
+  "max_hp": 140
  },
  {
   "file": "s2/tally-completionist-9001.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 68,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "mass": 890,
+  "heft_class": 4,
+  "parts": 2,
+  "hp": 124,
+  "max_hp": 124
  },
  {
   "file": "s2/tally-completionist-9002.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 73,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 90,
-  "max_hp": 90
+  "mass": 722,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 106,
+  "max_hp": 106
  },
  {
   "file": "s2/tally-completionist-9003.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 134,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 90,
-  "max_hp": 90
+  "mass": 700.0666666666668,
+  "heft_class": 3,
+  "parts": 2,
+  "hp": 126,
+  "max_hp": 126
  },
  {
   "file": "s2/tally-skipper-9000.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 108,
-  "heft_class": 1,
+  "mass": 628,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 111,
+  "max_hp": 111
  },
  {
   "file": "s2/tally-skipper-9001.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 104,
-  "heft_class": 1,
+  "mass": 479,
+  "heft_class": 2,
   "parts": 1,
-  "hp": 105,
-  "max_hp": 105
+  "hp": 98,
+  "max_hp": 98
  },
  {
   "file": "s2/tally-skipper-9002.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 84,
-  "heft_class": 1,
+  "mass": 778,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 90,
-  "max_hp": 90
+  "hp": 111,
+  "max_hp": 111
  },
  {
   "file": "s2/tally-skipper-9003.json",
   "stage": 2,
   "pilot": "tally",
-  "mass": 200,
-  "heft_class": 1,
+  "mass": 505,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 90,
-  "max_hp": 90
+  "hp": 121,
+  "max_hp": 121
  },
  {
   "file": "s2/tarn-completionist-9000.json",
   "stage": 2,
   "pilot": "tarn",
-  "mass": 146,
-  "heft_class": 1,
+  "mass": 1122,
+  "heft_class": 4,
   "parts": 1,
-  "hp": 150,
-  "max_hp": 150
- },
- {
-  "file": "s2/tarn-completionist-9001.json",
-  "stage": 2,
-  "pilot": "tarn",
-  "mass": 90,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 150,
-  "max_hp": 150
+  "hp": 185,
+  "max_hp": 185
  },
  {
   "file": "s2/tarn-completionist-9002.json",
   "stage": 2,
   "pilot": "tarn",
-  "mass": 109,
-  "heft_class": 1,
+  "mass": 1177,
+  "heft_class": 4,
   "parts": 1,
-  "hp": 150,
-  "max_hp": 150
- },
- {
-  "file": "s2/tarn-completionist-9003.json",
-  "stage": 2,
-  "pilot": "tarn",
-  "mass": 119,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 150,
-  "max_hp": 150
+  "hp": 180,
+  "max_hp": 180
  },
  {
   "file": "s2/tarn-skipper-9000.json",
   "stage": 2,
   "pilot": "tarn",
-  "mass": 194,
-  "heft_class": 1,
+  "mass": 828.5,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 150,
-  "max_hp": 150
- },
- {
-  "file": "s2/tarn-skipper-9001.json",
-  "stage": 2,
-  "pilot": "tarn",
-  "mass": 77,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 150,
-  "max_hp": 150
- },
- {
-  "file": "s2/tarn-skipper-9002.json",
-  "stage": 2,
-  "pilot": "tarn",
-  "mass": 96,
-  "heft_class": 1,
-  "parts": 1,
-  "hp": 135,
-  "max_hp": 135
+  "hp": 165,
+  "max_hp": 165
  },
  {
   "file": "s2/tarn-skipper-9003.json",
   "stage": 2,
   "pilot": "tarn",
-  "mass": 157,
-  "heft_class": 1,
+  "mass": 505,
+  "heft_class": 3,
   "parts": 1,
-  "hp": 150,
-  "max_hp": 150
+  "hp": 175,
+  "max_hp": 175
+ },
+ {
+  "file": "s3/demolitions_caster-completionist-9000.json",
+  "stage": 3,
+  "pilot": "demolitions_caster",
+  "mass": 193,
+  "heft_class": 2,
+  "parts": 4,
+  "hp": 97,
+  "max_hp": 97
  },
  {
   "file": "s3/demolitions_caster-completionist-9001.json",
   "stage": 3,
   "pilot": "demolitions_caster",
-  "mass": 679.5555555555558,
-  "heft_class": 3,
-  "parts": 5,
-  "hp": 94,
-  "max_hp": 94
+  "mass": 1087.1,
+  "heft_class": 4,
+  "parts": 6,
+  "hp": 111,
+  "max_hp": 111
  },
  {
   "file": "s3/demolitions_caster-completionist-9002.json",
   "stage": 3,
   "pilot": "demolitions_caster",
-  "mass": 892,
-  "heft_class": 3,
-  "parts": 5,
-  "hp": 94,
-  "max_hp": 94
+  "mass": 1287.98,
+  "heft_class": 4,
+  "parts": 7,
+  "hp": 121,
+  "max_hp": 121
  },
  {
   "file": "s3/demolitions_caster-completionist-9003.json",
   "stage": 3,
   "pilot": "demolitions_caster",
-  "mass": 623,
-  "heft_class": 3,
-  "parts": 3,
-  "hp": 94,
-  "max_hp": 94
+  "mass": 2123.3500000000004,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 113,
+  "max_hp": 113
+ },
+ {
+  "file": "s3/demolitions_caster-skipper-9001.json",
+  "stage": 3,
+  "pilot": "demolitions_caster",
+  "mass": 102,
+  "heft_class": 2,
+  "parts": 4,
+  "hp": 35.52333333333346,
+  "max_hp": 102
  },
  {
   "file": "s3/demolitions_caster-skipper-9003.json",
   "stage": 3,
   "pilot": "demolitions_caster",
-  "mass": 569,
-  "heft_class": 3,
-  "parts": 3,
-  "hp": 109,
-  "max_hp": 109
- },
- {
-  "file": "s3/pylon_engineer-completionist-9000.json",
-  "stage": 3,
-  "pilot": "pylon_engineer",
-  "mass": 928,
-  "heft_class": 3,
+  "mass": 136,
+  "heft_class": 2,
   "parts": 4,
-  "hp": 135,
-  "max_hp": 135
+  "hp": 92,
+  "max_hp": 92
  },
  {
   "file": "s3/pylon_engineer-completionist-9001.json",
   "stage": 3,
   "pilot": "pylon_engineer",
-  "mass": 1305,
-  "heft_class": 4,
-  "parts": 5,
-  "hp": 130,
-  "max_hp": 130
- },
- {
-  "file": "s3/pylon_engineer-completionist-9002.json",
-  "stage": 3,
-  "pilot": "pylon_engineer",
-  "mass": 822,
+  "mass": 621.6999999999998,
   "heft_class": 3,
-  "parts": 5,
-  "hp": 120,
-  "max_hp": 120
+  "parts": 8,
+  "hp": 145,
+  "max_hp": 145
  },
  {
   "file": "s3/pylon_engineer-completionist-9003.json",
   "stage": 3,
   "pilot": "pylon_engineer",
-  "mass": 514,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 125,
-  "max_hp": 125
+  "mass": 2153.1,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 150,
+  "max_hp": 150
  },
  {
   "file": "s3/pylon_engineer-skipper-9000.json",
   "stage": 3,
   "pilot": "pylon_engineer",
-  "mass": 693,
+  "mass": 840.5,
   "heft_class": 3,
-  "parts": 3,
-  "hp": 135,
-  "max_hp": 135
+  "parts": 4,
+  "hp": 125,
+  "max_hp": 125
  },
  {
   "file": "s3/pylon_engineer-skipper-9001.json",
   "stage": 3,
   "pilot": "pylon_engineer",
-  "mass": 382,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 125,
-  "max_hp": 125
+  "mass": 1165.7999999999997,
+  "heft_class": 4,
+  "parts": 4,
+  "hp": 140,
+  "max_hp": 140
  },
  {
   "file": "s3/pylon_engineer-skipper-9002.json",
   "stage": 3,
   "pilot": "pylon_engineer",
-  "mass": 744,
+  "mass": 657.2999999999997,
   "heft_class": 3,
-  "parts": 3,
-  "hp": 135,
-  "max_hp": 135
+  "parts": 4,
+  "hp": 120,
+  "max_hp": 120
  },
  {
-  "file": "s3/pylon_engineer-skipper-9003.json",
+  "file": "s3/remembered_cannon-completionist-9000.json",
   "stage": 3,
-  "pilot": "pylon_engineer",
-  "mass": 496,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 125,
-  "max_hp": 125
+  "pilot": "remembered_cannon",
+  "mass": 411.5,
+  "heft_class": 3,
+  "parts": 6,
+  "hp": 145,
+  "max_hp": 145
+ },
+ {
+  "file": "s3/remembered_cannon-completionist-9002.json",
+  "stage": 3,
+  "pilot": "remembered_cannon",
+  "mass": 1612.177777777778,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 145,
+  "max_hp": 145
  },
  {
   "file": "s3/remembered_cannon-completionist-9003.json",
   "stage": 3,
   "pilot": "remembered_cannon",
-  "mass": 806.2222222222222,
-  "heft_class": 3,
-  "parts": 5,
-  "hp": 140,
-  "max_hp": 140
- },
- {
-  "file": "s3/remembered_cannon-skipper-9000.json",
-  "stage": 3,
-  "pilot": "remembered_cannon",
-  "mass": 398,
+  "mass": 80,
   "heft_class": 2,
-  "parts": 3,
-  "hp": 130,
-  "max_hp": 130
+  "parts": 7,
+  "hp": 170,
+  "max_hp": 170
  },
  {
   "file": "s3/remembered_cannon-skipper-9001.json",
   "stage": 3,
   "pilot": "remembered_cannon",
-  "mass": 447,
+  "mass": 298,
   "heft_class": 2,
-  "parts": 3,
-  "hp": 130,
-  "max_hp": 130
+  "parts": 4,
+  "hp": 115,
+  "max_hp": 115
  },
  {
   "file": "s3/remembered_cannon-skipper-9002.json",
   "stage": 3,
   "pilot": "remembered_cannon",
-  "mass": 435,
+  "mass": 289.0999999999999,
   "heft_class": 2,
-  "parts": 3,
-  "hp": 130,
-  "max_hp": 130
+  "parts": 4,
+  "hp": 125,
+  "max_hp": 125
  },
  {
   "file": "s3/remembered_cannon-skipper-9003.json",
   "stage": 3,
   "pilot": "remembered_cannon",
-  "mass": 472,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 145,
-  "max_hp": 145
+  "mass": 10,
+  "heft_class": 1,
+  "parts": 4,
+  "hp": 119.31999999999998,
+  "max_hp": 120
+ },
+ {
+  "file": "s3/runner_gunner-completionist-9000.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 871.5999999999999,
+  "heft_class": 4,
+  "parts": 6,
+  "hp": 176,
+  "max_hp": 176
+ },
+ {
+  "file": "s3/runner_gunner-completionist-9001.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 3117.2,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s3/runner_gunner-completionist-9002.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 639.1999999999999,
+  "heft_class": 3,
+  "parts": 7,
+  "hp": 149,
+  "max_hp": 149
  },
  {
   "file": "s3/runner_gunner-completionist-9003.json",
   "stage": 3,
   "pilot": "runner_gunner",
-  "mass": 155,
-  "heft_class": 1,
-  "parts": 3,
-  "hp": 115,
-  "max_hp": 115
+  "mass": 1606.5,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 193,
+  "max_hp": 193
+ },
+ {
+  "file": "s3/runner_gunner-skipper-9000.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 369.1999999999998,
+  "heft_class": 3,
+  "parts": 4,
+  "hp": 159,
+  "max_hp": 159
+ },
+ {
+  "file": "s3/runner_gunner-skipper-9001.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 637.5,
+  "heft_class": 3,
+  "parts": 4,
+  "hp": 149,
+  "max_hp": 149
+ },
+ {
+  "file": "s3/runner_gunner-skipper-9002.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 368.5,
+  "heft_class": 2,
+  "parts": 4,
+  "hp": 132,
+  "max_hp": 132
+ },
+ {
+  "file": "s3/runner_gunner-skipper-9003.json",
+  "stage": 3,
+  "pilot": "runner_gunner",
+  "mass": 212,
+  "heft_class": 2,
+  "parts": 4,
+  "hp": 132,
+  "max_hp": 132
+ },
+ {
+  "file": "s3/tally-completionist-9000.json",
+  "stage": 3,
+  "pilot": "tally",
+  "mass": 1990.3500000000004,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 187,
+  "max_hp": 187
  },
  {
   "file": "s3/tally-completionist-9001.json",
   "stage": 3,
   "pilot": "tally",
-  "mass": 489.44444444444446,
+  "mass": 195.0999999999999,
   "heft_class": 2,
-  "parts": 4,
-  "hp": 113,
-  "max_hp": 113
+  "parts": 7,
+  "hp": 128,
+  "max_hp": 128
  },
  {
   "file": "s3/tally-completionist-9002.json",
   "stage": 3,
   "pilot": "tally",
-  "mass": 576.3333333333334,
+  "mass": 634,
   "heft_class": 3,
-  "parts": 4,
-  "hp": 106,
-  "max_hp": 106
+  "parts": 6,
+  "hp": 111,
+  "max_hp": 111
+ },
+ {
+  "file": "s3/tally-completionist-9003.json",
+  "stage": 3,
+  "pilot": "tally",
+  "mass": 429.8479447944795,
+  "heft_class": 3,
+  "parts": 6,
+  "hp": 146,
+  "max_hp": 146
  },
  {
   "file": "s3/tally-skipper-9000.json",
   "stage": 3,
   "pilot": "tally",
-  "mass": 568,
-  "heft_class": 3,
-  "parts": 3,
-  "hp": 136,
-  "max_hp": 136
+  "mass": 959,
+  "heft_class": 4,
+  "parts": 4,
+  "hp": 129,
+  "max_hp": 129
+ },
+ {
+  "file": "s3/tally-skipper-9001.json",
+  "stage": 3,
+  "pilot": "tally",
+  "mass": 1617.6,
+  "heft_class": 5,
+  "parts": 4,
+  "hp": 127,
+  "max_hp": 127
  },
  {
   "file": "s3/tally-skipper-9002.json",
   "stage": 3,
   "pilot": "tally",
-  "mass": 420,
+  "mass": 89,
   "heft_class": 2,
-  "parts": 3,
-  "hp": 98,
-  "max_hp": 98
+  "parts": 4,
+  "hp": 103,
+  "max_hp": 103
  },
  {
-  "file": "s3/tally-skipper-9003.json",
+  "file": "s3/tarn-completionist-9000.json",
   "stage": 3,
-  "pilot": "tally",
-  "mass": 457,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 98,
-  "max_hp": 98
+  "pilot": "tarn",
+  "mass": 1441.6999999999998,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 225,
+  "max_hp": 225
  },
  {
   "file": "s3/tarn-completionist-9002.json",
   "stage": 3,
   "pilot": "tarn",
-  "mass": 553,
-  "heft_class": 3,
-  "parts": 4,
-  "hp": 180,
-  "max_hp": 180
- },
- {
-  "file": "s3/tarn-completionist-9003.json",
-  "stage": 3,
-  "pilot": "tarn",
-  "mass": 378,
-  "heft_class": 2,
-  "parts": 3,
-  "hp": 165,
-  "max_hp": 165
+  "mass": 2320.45,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 205,
+  "max_hp": 205
  },
  {
   "file": "s3/tarn-skipper-9000.json",
   "stage": 3,
   "pilot": "tarn",
-  "mass": 752,
-  "heft_class": 3,
-  "parts": 3,
-  "hp": 195,
-  "max_hp": 195
- },
- {
-  "file": "s3/tarn-skipper-9001.json",
-  "stage": 3,
-  "pilot": "tarn",
-  "mass": 537,
+  "mass": 117.6,
   "heft_class": 2,
-  "parts": 3,
-  "hp": 165,
-  "max_hp": 165
- },
- {
-  "file": "s3/tarn-skipper-9002.json",
-  "stage": 3,
-  "pilot": "tarn",
-  "mass": 569,
-  "heft_class": 3,
-  "parts": 3,
-  "hp": 165,
-  "max_hp": 165
- },
- {
-  "file": "s4/demolitions_caster-skipper-9003.json",
-  "stage": 4,
-  "pilot": "demolitions_caster",
-  "mass": 2203,
-  "heft_class": 5,
-  "parts": 4,
-  "hp": 123,
-  "max_hp": 123
- },
- {
-  "file": "s4/pylon_engineer-completionist-9003.json",
-  "stage": 4,
-  "pilot": "pylon_engineer",
-  "mass": 2492.444444444444,
-  "heft_class": 5,
-  "parts": 6,
-  "hp": 170,
-  "max_hp": 170
- },
- {
-  "file": "s4/pylon_engineer-skipper-9000.json",
-  "stage": 4,
-  "pilot": "pylon_engineer",
-  "mass": 1584,
-  "heft_class": 4,
   "parts": 4,
   "hp": 160,
   "max_hp": 160
  },
  {
+  "file": "s3/tarn-skipper-9003.json",
+  "stage": 3,
+  "pilot": "tarn",
+  "mass": 56,
+  "heft_class": 2,
+  "parts": 4,
+  "hp": 109.8099999999978,
+  "max_hp": 165
+ },
+ {
+  "file": "s4/demolitions_caster-completionist-9000.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 1999.4444444444443,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 133,
+  "max_hp": 133
+ },
+ {
+  "file": "s4/demolitions_caster-completionist-9001.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 3065.1,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 138,
+  "max_hp": 138
+ },
+ {
+  "file": "s4/demolitions_caster-completionist-9002.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 3867.98,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 128,
+  "max_hp": 128
+ },
+ {
+  "file": "s4/demolitions_caster-completionist-9003.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 4127.35,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 143,
+  "max_hp": 143
+ },
+ {
+  "file": "s4/demolitions_caster-skipper-9001.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 1770,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 123,
+  "max_hp": 123
+ },
+ {
+  "file": "s4/demolitions_caster-skipper-9003.json",
+  "stage": 4,
+  "pilot": "demolitions_caster",
+  "mass": 1340,
+  "heft_class": 4,
+  "parts": 6,
+  "hp": 106,
+  "max_hp": 106
+ },
+ {
+  "file": "s4/pylon_engineer-completionist-9001.json",
+  "stage": 4,
+  "pilot": "pylon_engineer",
+  "mass": 3052.7,
+  "heft_class": 5,
+  "parts": 12,
+  "hp": 215,
+  "max_hp": 215
+ },
+ {
+  "file": "s4/pylon_engineer-completionist-9003.json",
+  "stage": 4,
+  "pilot": "pylon_engineer",
+  "mass": 4752.1,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 180,
+  "max_hp": 180
+ },
+ {
+  "file": "s4/pylon_engineer-skipper-9000.json",
+  "stage": 4,
+  "pilot": "pylon_engineer",
+  "mass": 2220.5,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 145,
+  "max_hp": 145
+ },
+ {
   "file": "s4/pylon_engineer-skipper-9001.json",
   "stage": 4,
   "pilot": "pylon_engineer",
-  "mass": 2098,
+  "mass": 3591.7999999999997,
   "heft_class": 5,
-  "parts": 4,
+  "parts": 5,
   "hp": 155,
   "max_hp": 155
  },
@@ -1283,270 +1363,960 @@
   "file": "s4/pylon_engineer-skipper-9002.json",
   "stage": 4,
   "pilot": "pylon_engineer",
-  "mass": 2198,
+  "mass": 2344.2999999999997,
   "heft_class": 5,
-  "parts": 4,
-  "hp": 155,
-  "max_hp": 155
+  "parts": 5,
+  "hp": 140,
+  "max_hp": 140
  },
  {
-  "file": "s4/pylon_engineer-skipper-9003.json",
-  "stage": 4,
-  "pilot": "pylon_engineer",
-  "mass": 2220,
-  "heft_class": 5,
-  "parts": 4,
-  "hp": 155,
-  "max_hp": 155
- },
- {
-  "file": "s4/remembered_cannon-skipper-9000.json",
+  "file": "s4/remembered_cannon-completionist-9000.json",
   "stage": 4,
   "pilot": "remembered_cannon",
-  "mass": 1969,
+  "mass": 2052.5,
   "heft_class": 5,
-  "parts": 4,
-  "hp": 175,
-  "max_hp": 175
+  "parts": 9,
+  "hp": 195,
+  "max_hp": 195
+ },
+ {
+  "file": "s4/remembered_cannon-completionist-9002.json",
+  "stage": 4,
+  "pilot": "remembered_cannon",
+  "mass": 3794.177777777778,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 165,
+  "max_hp": 165
+ },
+ {
+  "file": "s4/remembered_cannon-completionist-9003.json",
+  "stage": 4,
+  "pilot": "remembered_cannon",
+  "mass": 1754,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 205,
+  "max_hp": 205
+ },
+ {
+  "file": "s4/remembered_cannon-skipper-9001.json",
+  "stage": 4,
+  "pilot": "remembered_cannon",
+  "mass": 1524,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 145,
+  "max_hp": 145
+ },
+ {
+  "file": "s4/remembered_cannon-skipper-9002.json",
+  "stage": 4,
+  "pilot": "remembered_cannon",
+  "mass": 1850.1,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 155,
+  "max_hp": 155
+ },
+ {
+  "file": "s4/remembered_cannon-skipper-9003.json",
+  "stage": 4,
+  "pilot": "remembered_cannon",
+  "mass": 1466,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 160,
+  "max_hp": 160
+ },
+ {
+  "file": "s4/runner_gunner-completionist-9000.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 2425.6,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 188,
+  "max_hp": 188
+ },
+ {
+  "file": "s4/runner_gunner-completionist-9001.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 4887.2,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s4/runner_gunner-completionist-9002.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 2294.2,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 173,
+  "max_hp": 173
  },
  {
   "file": "s4/runner_gunner-completionist-9003.json",
   "stage": 4,
   "pilot": "runner_gunner",
-  "mass": 2281,
+  "mass": 3538.5,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 208,
+  "max_hp": 208
+ },
+ {
+  "file": "s4/runner_gunner-skipper-9000.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 1398.1999999999998,
   "heft_class": 5,
   "parts": 5,
-  "hp": 163,
-  "max_hp": 163
+  "hp": 183,
+  "max_hp": 183
+ },
+ {
+  "file": "s4/runner_gunner-skipper-9001.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 1831.5,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s4/runner_gunner-skipper-9002.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 1466.5,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 168,
+  "max_hp": 168
+ },
+ {
+  "file": "s4/runner_gunner-skipper-9003.json",
+  "stage": 4,
+  "pilot": "runner_gunner",
+  "mass": 1555,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 168,
+  "max_hp": 168
+ },
+ {
+  "file": "s4/tally-completionist-9000.json",
+  "stage": 4,
+  "pilot": "tally",
+  "mass": 3986.6833333333357,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 187,
+  "max_hp": 187
+ },
+ {
+  "file": "s4/tally-completionist-9001.json",
+  "stage": 4,
+  "pilot": "tally",
+  "mass": 2022.1,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 167,
+  "max_hp": 167
  },
  {
   "file": "s4/tally-completionist-9002.json",
   "stage": 4,
   "pilot": "tally",
-  "mass": 1597.3333333333335,
-  "heft_class": 4,
-  "parts": 6,
-  "hp": 114,
-  "max_hp": 114
+  "mass": 2740,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 127,
+  "max_hp": 127
+ },
+ {
+  "file": "s4/tally-completionist-9003.json",
+  "stage": 4,
+  "pilot": "tally",
+  "mass": 2669.847944794479,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 197,
+  "max_hp": 197
+ },
+ {
+  "file": "s4/tally-skipper-9000.json",
+  "stage": 4,
+  "pilot": "tally",
+  "mass": 2495,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 137,
+  "max_hp": 137
+ },
+ {
+  "file": "s4/tally-skipper-9001.json",
+  "stage": 4,
+  "pilot": "tally",
+  "mass": 2948.6,
+  "heft_class": 5,
+  "parts": 5,
+  "hp": 132,
+  "max_hp": 132
  },
  {
   "file": "s4/tally-skipper-9002.json",
   "stage": 4,
   "pilot": "tally",
-  "mass": 1916,
+  "mass": 1589,
   "heft_class": 5,
-  "parts": 4,
-  "hp": 122,
-  "max_hp": 122
+  "parts": 5,
+  "hp": 127,
+  "max_hp": 127
+ },
+ {
+  "file": "s4/tarn-completionist-9000.json",
+  "stage": 4,
+  "pilot": "tarn",
+  "mass": 3440.7,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 240,
+  "max_hp": 240
  },
  {
   "file": "s4/tarn-completionist-9002.json",
   "stage": 4,
   "pilot": "tarn",
-  "mass": 2257,
+  "mass": 4282.45,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 220,
+  "max_hp": 220
+ },
+ {
+  "file": "s4/tarn-skipper-9000.json",
+  "stage": 4,
+  "pilot": "tarn",
+  "mass": 1326.6,
+  "heft_class": 4,
+  "parts": 5,
+  "hp": 190,
+  "max_hp": 190
+ },
+ {
+  "file": "s4/tarn-skipper-9003.json",
+  "stage": 4,
+  "pilot": "tarn",
+  "mass": 1237,
+  "heft_class": 4,
+  "parts": 5,
+  "hp": 220,
+  "max_hp": 220
+ },
+ {
+  "file": "s5/demolitions_caster-completionist-9001.json",
+  "stage": 5,
+  "pilot": "demolitions_caster",
+  "mass": 6368.1,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 153,
+  "max_hp": 153
+ },
+ {
+  "file": "s5/demolitions_caster-completionist-9002.json",
+  "stage": 5,
+  "pilot": "demolitions_caster",
+  "mass": 7480.98,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 133,
+  "max_hp": 133
+ },
+ {
+  "file": "s5/demolitions_caster-completionist-9003.json",
+  "stage": 5,
+  "pilot": "demolitions_caster",
+  "mass": 6911.35,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 148,
+  "max_hp": 148
+ },
+ {
+  "file": "s5/demolitions_caster-skipper-9001.json",
+  "stage": 5,
+  "pilot": "demolitions_caster",
+  "mass": 4611,
   "heft_class": 5,
   "parts": 6,
-  "hp": 210,
-  "max_hp": 210
+  "hp": 128,
+  "max_hp": 128
  },
  {
   "file": "s5/demolitions_caster-skipper-9003.json",
   "stage": 5,
   "pilot": "demolitions_caster",
-  "mass": 3006,
+  "mass": 3864,
   "heft_class": 5,
-  "parts": 5,
+  "parts": 7,
   "hp": 123,
   "max_hp": 123
+ },
+ {
+  "file": "s5/pylon_engineer-completionist-9001.json",
+  "stage": 5,
+  "pilot": "pylon_engineer",
+  "mass": 5934.7,
+  "heft_class": 5,
+  "parts": 15,
+  "hp": 215,
+  "max_hp": 215
  },
  {
   "file": "s5/pylon_engineer-completionist-9003.json",
   "stage": 5,
   "pilot": "pylon_engineer",
-  "mass": 3188.444444444444,
+  "mass": 7978.1,
   "heft_class": 5,
-  "parts": 7,
-  "hp": 170,
-  "max_hp": 170
+  "parts": 11,
+  "hp": 195,
+  "max_hp": 195
  },
  {
   "file": "s5/pylon_engineer-skipper-9000.json",
   "stage": 5,
   "pilot": "pylon_engineer",
-  "mass": 2707,
+  "mass": 4520.5,
   "heft_class": 5,
   "parts": 6,
-  "hp": 188,
-  "max_hp": 188
+  "hp": 150,
+  "max_hp": 150
  },
  {
   "file": "s5/pylon_engineer-skipper-9001.json",
   "stage": 5,
   "pilot": "pylon_engineer",
-  "mass": 2993,
+  "mass": 6217.799999999999,
   "heft_class": 5,
-  "parts": 5,
-  "hp": 155,
-  "max_hp": 155
+  "parts": 6,
+  "hp": 165,
+  "max_hp": 165
  },
  {
-  "file": "s5/pylon_engineer-skipper-9003.json",
+  "file": "s5/pylon_engineer-skipper-9002.json",
   "stage": 5,
   "pilot": "pylon_engineer",
-  "mass": 3005,
+  "mass": 4309.299999999999,
   "heft_class": 5,
-  "parts": 5,
-  "hp": 155,
-  "max_hp": 155
+  "parts": 6,
+  "hp": 145,
+  "max_hp": 145
  },
  {
-  "file": "s5/remembered_cannon-skipper-9000.json",
+  "file": "s5/remembered_cannon-completionist-9000.json",
   "stage": 5,
   "pilot": "remembered_cannon",
-  "mass": 3001,
+  "mass": 4909.14444444445,
   "heft_class": 5,
-  "parts": 5,
-  "hp": 175,
-  "max_hp": 175
+  "parts": 12,
+  "hp": 197.6,
+  "max_hp": 200
+ },
+ {
+  "file": "s5/remembered_cannon-completionist-9002.json",
+  "stage": 5,
+  "pilot": "remembered_cannon",
+  "mass": 7266.177777777778,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 170,
+  "max_hp": 170
+ },
+ {
+  "file": "s5/remembered_cannon-completionist-9003.json",
+  "stage": 5,
+  "pilot": "remembered_cannon",
+  "mass": 7012,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 220,
+  "max_hp": 220
+ },
+ {
+  "file": "s5/remembered_cannon-skipper-9001.json",
+  "stage": 5,
+  "pilot": "remembered_cannon",
+  "mass": 3740,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 143.4,
+  "max_hp": 145
+ },
+ {
+  "file": "s5/remembered_cannon-skipper-9002.json",
+  "stage": 5,
+  "pilot": "remembered_cannon",
+  "mass": 4362.1,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 160,
+  "max_hp": 160
+ },
+ {
+  "file": "s5/remembered_cannon-skipper-9003.json",
+  "stage": 5,
+  "pilot": "remembered_cannon",
+  "mass": 3749,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 160,
+  "max_hp": 160
+ },
+ {
+  "file": "s5/runner_gunner-completionist-9000.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 5770.6,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 193,
+  "max_hp": 193
+ },
+ {
+  "file": "s5/runner_gunner-completionist-9001.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 7458.2,
+  "heft_class": 5,
+  "parts": 14,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s5/runner_gunner-completionist-9002.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 5533.2,
+  "heft_class": 5,
+  "parts": 10,
+  "hp": 183,
+  "max_hp": 183
  },
  {
   "file": "s5/runner_gunner-completionist-9003.json",
   "stage": 5,
   "pilot": "runner_gunner",
-  "mass": 3250,
+  "mass": 6660.5,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 218,
+  "max_hp": 218
+ },
+ {
+  "file": "s5/runner_gunner-skipper-9000.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 4014.2,
   "heft_class": 5,
   "parts": 6,
-  "hp": 178,
-  "max_hp": 178
+  "hp": 183,
+  "max_hp": 183
+ },
+ {
+  "file": "s5/runner_gunner-skipper-9001.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 3810.5,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s5/runner_gunner-skipper-9002.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 3627.5,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s5/runner_gunner-skipper-9003.json",
+  "stage": 5,
+  "pilot": "runner_gunner",
+  "mass": 4341,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s5/tally-completionist-9000.json",
+  "stage": 5,
+  "pilot": "tally",
+  "mass": 6851.927777777653,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 192,
+  "max_hp": 192
+ },
+ {
+  "file": "s5/tally-completionist-9001.json",
+  "stage": 5,
+  "pilot": "tally",
+  "mass": 5525.1,
+  "heft_class": 5,
+  "parts": 12,
+  "hp": 172,
+  "max_hp": 172
  },
  {
   "file": "s5/tally-completionist-9002.json",
   "stage": 5,
   "pilot": "tally",
-  "mass": 2589.3333333333335,
+  "mass": 5971.155555555584,
   "heft_class": 5,
-  "parts": 7,
-  "hp": 122,
-  "max_hp": 122
+  "parts": 10,
+  "hp": 132,
+  "max_hp": 132
+ },
+ {
+  "file": "s5/tally-completionist-9003.json",
+  "stage": 5,
+  "pilot": "tally",
+  "mass": 6141.843444344434,
+  "heft_class": 5,
+  "parts": 11,
+  "hp": 202,
+  "max_hp": 202
+ },
+ {
+  "file": "s5/tally-skipper-9000.json",
+  "stage": 5,
+  "pilot": "tally",
+  "mass": 5340,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 142,
+  "max_hp": 142
+ },
+ {
+  "file": "s5/tally-skipper-9001.json",
+  "stage": 5,
+  "pilot": "tally",
+  "mass": 5523.6,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 137,
+  "max_hp": 137
  },
  {
   "file": "s5/tally-skipper-9002.json",
   "stage": 5,
   "pilot": "tally",
-  "mass": 2805,
+  "mass": 4288,
   "heft_class": 5,
   "parts": 6,
-  "hp": 122,
-  "max_hp": 122
+  "hp": 134.6,
+  "max_hp": 137
+ },
+ {
+  "file": "s5/tarn-completionist-9000.json",
+  "stage": 5,
+  "pilot": "tarn",
+  "mass": 6658.7,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 240,
+  "max_hp": 240
  },
  {
   "file": "s5/tarn-completionist-9002.json",
   "stage": 5,
   "pilot": "tarn",
-  "mass": 3095,
+  "mass": 7723.45,
   "heft_class": 5,
-  "parts": 7,
+  "parts": 11,
+  "hp": 222.6,
+  "max_hp": 225
+ },
+ {
+  "file": "s5/tarn-skipper-9000.json",
+  "stage": 5,
+  "pilot": "tarn",
+  "mass": 4436.6,
+  "heft_class": 5,
+  "parts": 6,
   "hp": 210,
   "max_hp": 210
+ },
+ {
+  "file": "s5/tarn-skipper-9003.json",
+  "stage": 5,
+  "pilot": "tarn",
+  "mass": 2919,
+  "heft_class": 5,
+  "parts": 6,
+  "hp": 235,
+  "max_hp": 235
+ },
+ {
+  "file": "s6/demolitions_caster-completionist-9001.json",
+  "stage": 6,
+  "pilot": "demolitions_caster",
+  "mass": 9932.1,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 168,
+  "max_hp": 168
+ },
+ {
+  "file": "s6/demolitions_caster-completionist-9002.json",
+  "stage": 6,
+  "pilot": "demolitions_caster",
+  "mass": 10690.98,
+  "heft_class": 5,
+  "parts": 12,
+  "hp": 138,
+  "max_hp": 138
+ },
+ {
+  "file": "s6/demolitions_caster-completionist-9003.json",
+  "stage": 6,
+  "pilot": "demolitions_caster",
+  "mass": 10399.35,
+  "heft_class": 5,
+  "parts": 15,
+  "hp": 153,
+  "max_hp": 153
+ },
+ {
+  "file": "s6/demolitions_caster-skipper-9001.json",
+  "stage": 6,
+  "pilot": "demolitions_caster",
+  "mass": 6566,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 138,
+  "max_hp": 138
  },
  {
   "file": "s6/demolitions_caster-skipper-9003.json",
   "stage": 6,
   "pilot": "demolitions_caster",
-  "mass": 3968,
+  "mass": 6291.555555555564,
   "heft_class": 5,
-  "parts": 6,
+  "parts": 8,
   "hp": 123,
   "max_hp": 123
+ },
+ {
+  "file": "s6/pylon_engineer-completionist-9001.json",
+  "stage": 6,
+  "pilot": "pylon_engineer",
+  "mass": 9639.7,
+  "heft_class": 5,
+  "parts": 18,
+  "hp": 220,
+  "max_hp": 220
  },
  {
   "file": "s6/pylon_engineer-completionist-9003.json",
   "stage": 6,
   "pilot": "pylon_engineer",
-  "mass": 4259.444444444443,
+  "mass": 11259.877777777738,
   "heft_class": 5,
-  "parts": 8,
-  "hp": 170,
-  "max_hp": 170
+  "parts": 14,
+  "hp": 195,
+  "max_hp": 195
  },
  {
   "file": "s6/pylon_engineer-skipper-9000.json",
   "stage": 6,
   "pilot": "pylon_engineer",
-  "mass": 4101,
+  "mass": 6201.5,
   "heft_class": 5,
   "parts": 7,
-  "hp": 188,
-  "max_hp": 188
+  "hp": 150,
+  "max_hp": 150
  },
  {
   "file": "s6/pylon_engineer-skipper-9001.json",
   "stage": 6,
   "pilot": "pylon_engineer",
-  "mass": 4997,
+  "mass": 8100.799999999999,
   "heft_class": 5,
-  "parts": 6,
-  "hp": 155,
-  "max_hp": 155
+  "parts": 7,
+  "hp": 170,
+  "max_hp": 170
  },
  {
-  "file": "s6/pylon_engineer-skipper-9003.json",
+  "file": "s6/pylon_engineer-skipper-9002.json",
   "stage": 6,
   "pilot": "pylon_engineer",
-  "mass": 4045,
+  "mass": 5765.299999999999,
   "heft_class": 5,
-  "parts": 6,
-  "hp": 155,
-  "max_hp": 155
+  "parts": 7,
+  "hp": 145,
+  "max_hp": 145
  },
  {
-  "file": "s6/remembered_cannon-skipper-9000.json",
+  "file": "s6/remembered_cannon-completionist-9000.json",
   "stage": 6,
   "pilot": "remembered_cannon",
-  "mass": 3921,
+  "mass": 8741.14444444445,
   "heft_class": 5,
-  "parts": 6,
-  "hp": 175,
-  "max_hp": 175
+  "parts": 15,
+  "hp": 210,
+  "max_hp": 210
+ },
+ {
+  "file": "s6/remembered_cannon-completionist-9002.json",
+  "stage": 6,
+  "pilot": "remembered_cannon",
+  "mass": 10795.177777777779,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 170,
+  "max_hp": 170
+ },
+ {
+  "file": "s6/remembered_cannon-completionist-9003.json",
+  "stage": 6,
+  "pilot": "remembered_cannon",
+  "mass": 11300,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 220,
+  "max_hp": 220
+ },
+ {
+  "file": "s6/remembered_cannon-skipper-9001.json",
+  "stage": 6,
+  "pilot": "remembered_cannon",
+  "mass": 5831,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 150,
+  "max_hp": 150
+ },
+ {
+  "file": "s6/remembered_cannon-skipper-9002.json",
+  "stage": 6,
+  "pilot": "remembered_cannon",
+  "mass": 6342.1,
+  "heft_class": 5,
+  "parts": 9,
+  "hp": 165,
+  "max_hp": 165
+ },
+ {
+  "file": "s6/remembered_cannon-skipper-9003.json",
+  "stage": 6,
+  "pilot": "remembered_cannon",
+  "mass": 6510,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 165,
+  "max_hp": 165
+ },
+ {
+  "file": "s6/runner_gunner-completionist-9000.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 9820.6,
+  "heft_class": 5,
+  "parts": 12,
+  "hp": 203,
+  "max_hp": 203
+ },
+ {
+  "file": "s6/runner_gunner-completionist-9001.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 10139.2,
+  "heft_class": 5,
+  "parts": 16,
+  "hp": 183,
+  "max_hp": 183
+ },
+ {
+  "file": "s6/runner_gunner-completionist-9002.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 8652.2,
+  "heft_class": 5,
+  "parts": 12,
+  "hp": 193,
+  "max_hp": 193
  },
  {
   "file": "s6/runner_gunner-completionist-9003.json",
   "stage": 6,
   "pilot": "runner_gunner",
-  "mass": 4555,
+  "mass": 9433.5,
+  "heft_class": 5,
+  "parts": 16,
+  "hp": 223,
+  "max_hp": 223
+ },
+ {
+  "file": "s6/runner_gunner-skipper-9000.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 6064.2,
   "heft_class": 5,
   "parts": 8,
-  "hp": 178,
-  "max_hp": 178
+  "hp": 183,
+  "max_hp": 183
+ },
+ {
+  "file": "s6/runner_gunner-skipper-9001.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 5850.5,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s6/runner_gunner-skipper-9002.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 5393.5,
+  "heft_class": 5,
+  "parts": 8,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s6/runner_gunner-skipper-9003.json",
+  "stage": 6,
+  "pilot": "runner_gunner",
+  "mass": 5917,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 173,
+  "max_hp": 173
+ },
+ {
+  "file": "s6/tally-completionist-9000.json",
+  "stage": 6,
+  "pilot": "tally",
+  "mass": 8903.427777777653,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 202,
+  "max_hp": 202
+ },
+ {
+  "file": "s6/tally-completionist-9001.json",
+  "stage": 6,
+  "pilot": "tally",
+  "mass": 9569.1,
+  "heft_class": 5,
+  "parts": 15,
+  "hp": 187,
+  "max_hp": 187
  },
  {
   "file": "s6/tally-completionist-9002.json",
   "stage": 6,
   "pilot": "tally",
-  "mass": 3830.222222222243,
+  "mass": 9802.155555555584,
   "heft_class": 5,
-  "parts": 9,
-  "hp": 122,
-  "max_hp": 122
+  "parts": 12,
+  "hp": 147,
+  "max_hp": 147
+ },
+ {
+  "file": "s6/tally-completionist-9003.json",
+  "stage": 6,
+  "pilot": "tally",
+  "mass": 9750.843444344435,
+  "heft_class": 5,
+  "parts": 13,
+  "hp": 207,
+  "max_hp": 207
+ },
+ {
+  "file": "s6/tally-skipper-9000.json",
+  "stage": 6,
+  "pilot": "tally",
+  "mass": 6594.244444444453,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 142,
+  "max_hp": 142
+ },
+ {
+  "file": "s6/tally-skipper-9001.json",
+  "stage": 6,
+  "pilot": "tally",
+  "mass": 7374.6,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 137,
+  "max_hp": 137
  },
  {
   "file": "s6/tally-skipper-9002.json",
   "stage": 6,
   "pilot": "tally",
-  "mass": 3745,
+  "mass": 6192,
   "heft_class": 5,
   "parts": 7,
-  "hp": 122,
-  "max_hp": 122
+  "hp": 137,
+  "max_hp": 137
+ },
+ {
+  "file": "s6/tarn-completionist-9000.json",
+  "stage": 6,
+  "pilot": "tarn",
+  "mass": 10170.7,
+  "heft_class": 5,
+  "parts": 15,
+  "hp": 245,
+  "max_hp": 245
  },
  {
   "file": "s6/tarn-completionist-9002.json",
   "stage": 6,
   "pilot": "tarn",
-  "mass": 4313.84444444453,
+  "mass": 11550.45,
   "heft_class": 5,
-  "parts": 10,
+  "parts": 14,
+  "hp": 250,
+  "max_hp": 250
+ },
+ {
+  "file": "s6/tarn-skipper-9000.json",
+  "stage": 6,
+  "pilot": "tarn",
+  "mass": 6872.6,
+  "heft_class": 5,
+  "parts": 7,
   "hp": 210,
   "max_hp": 210
+ },
+ {
+  "file": "s6/tarn-skipper-9003.json",
+  "stage": 6,
+  "pilot": "tarn",
+  "mass": 5317,
+  "heft_class": 5,
+  "parts": 7,
+  "hp": 240,
+  "max_hp": 240
  }
 ]

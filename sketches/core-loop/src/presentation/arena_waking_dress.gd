@@ -261,6 +261,7 @@ func _build() -> void:
 			_put(wall_batches, file, Transform3D(Basis(Vector3.UP, angle).scaled(scale_), at))
 	_flush(walls, wall_batches)
 	_works()
+	_dress_weak_parts()
 	_reactor_light = _light_pool.get_node_or_null("ReactorBounce") as OmniLight3D
 	if _reactor_light == null:
 		_reactor_light = OmniLight3D.new()

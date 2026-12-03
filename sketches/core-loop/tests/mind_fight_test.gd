@@ -44,7 +44,9 @@ func _initialize() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
+	ChallengeDials.set_overrides({"mind.weak_points": 0.0, "mind.damage_by_phase": [1.0, 1.0, 1.0, 1.0], "mind.period_by_phase": [1.0, 1.0, 1.0, 1.0]})
 	await _walk()
+	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
 

@@ -22,6 +22,9 @@ const SEAT_REACH := Warden.FAMILY_REACH
 const TAKEOVER_COOLDOWN := 9.0
 const TAKEOVER_RANGE := 42.0
 const TAKEOVER_POSTURE_BONUS := 18.0
+const POSTURE_GAIN := 0.42
+const RANGED_POSTURE_GAIN := 0.20
+const HIT_CAP := 20.0
 const STALL_SPEED_SHARE := 0.75
 const CAMP_PERIOD_MIN := 2.4
 const STALL_RAMP_SECONDS := 1.5
@@ -87,6 +90,16 @@ func _warden_spec() -> Dictionary:
 	spec["monster_heft"] = MonsterHeft.mind_threshold()
 	if _weak_wanted():
 		var numbers: Dictionary = spec.get("posture", {}).duplicate()
+		var base: Dictionary = BossPosture.BASE.duplicate()
+		base.merge(numbers.get("base", {}), true)
+		for kind in base:
+			base[kind] = float(base[kind]) * POSTURE_GAIN
+		numbers["base"] = base
+		numbers["smash_base"] = float(numbers.get("smash_base", BossPosture.SMASH_BASE)) * POSTURE_GAIN
+		numbers["other_base"] = float(numbers.get("other_base", BossPosture.OTHER_BASE)) * RANGED_POSTURE_GAIN
+		numbers["other_base_charging"] = float(numbers.get("other_base_charging", BossPosture.OTHER_BASE_CHARGING)) * RANGED_POSTURE_GAIN
+		numbers["hit_cap"] = HIT_CAP
+		numbers["hit_cap_until_stagger"] = false
 		numbers["contact_gain_scale"] = 0.0
 		spec["posture"] = numbers
 	spec["fleet"] = ctx.spawner.fleet if ctx.spawner != null and "fleet" in ctx.spawner else null
@@ -482,6 +495,9 @@ func _commit_attack(family := "") -> void:
 			_end_combo()
 			_plate_until = clock + h.warn_seconds + h.live_seconds + ChallengeDials.punish("mind", MindAttacks.PLATE_WINDOW)
 			_open_weak("seat_%d" % nearest_seat((float(d["from_angle"]) + float(d["to_angle"])) * 0.5))
+		elif weak.active() and phase == 1 and weak.open_points().is_empty() and not weak.bare() and d.has("dir"):
+			var lv: Vector3 = d["dir"]
+			_open_weak("seat_%d" % nearest_seat(atan2(lv.z, lv.x)))
 		ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
 	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
 	ledger[_family] = int(ledger.get(_family, 0)) + 1

@@ -39,7 +39,8 @@ func _initialize() -> void:
 		for pilot in PILOTS:
 			var args := ["--out=" + folder.path_join("w%d-%s" % [world, pilot]), "--policy=skipper",
 				"--seeds=%d" % PILOTS[pilot], "--pilot=" + pilot, "--table=alpha",
-				"--from-stage=%d" % WORLDS[world]["from"]]
+				"--from-stage=%d" % WORLDS[world]["from"],
+				"--tune=waking.weak_points=0,waking.damage_by_phase=1/1/1/1,waking.period_by_phase=1/1/1/1,mind.weak_points=0,mind.damage_by_phase=1/1/1/1,mind.period_by_phase=1/1/1/1"]
 			if world == 2:
 				args.append("--until=4")
 			jobs.append({"script": "res://tools/bot_run.gd", "args": args})

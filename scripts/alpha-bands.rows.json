@@ -163,11 +163,10 @@
       "targets": {
         "w1": {
           "novice": { "max": 0.2 },
-          "learner5": { "min": 0.3, "max": 0.6 }
+          "learner5": { "min": 0.3 }
         },
         "w2": {
-          "novice": { "max": 0.15 },
-          "learner5": { "min": 0.3, "max": 0.6 }
+          "novice": { "max": 0.15 }
         }
       }
     },

@@ -7,15 +7,15 @@ const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 # and stored in data/challenge/monster_heft.json; this regenerates it and fails on drift, so the data
 # is never hand-tuned (coordinator ruling (B) on #222, 21 Oct).
 const TOLERANCE := 0.0005
-# sha256 of data/challenge/lib_base_index.json as copied from scratch/challenge-lib 01a9f50d.
-const INDEX_SHA256 := "8cd3054894c6a1e756c40a5aa56bb7a58e0bf17848388f5c420801b58ddc167b"
+# sha256 of data/challenge/lib_base_index.json as copied from lib-rc (cand/full-alpha-rc 58bbef2cf).
+const INDEX_SHA256 := "f8d7e03b014b907bfd4d507470749ea6a066271e400ee87122ed0588f51b0f99"
 
 var _t := preload("res://tests/support/t.gd").new("monster_heft_test")
 
 
 func _initialize() -> void:
 	var index := Gen.load_index()
-	_t.check("the lib-base index loads", index.size() == 155, str(index.size()))
+	_t.check("the lib-base index loads", index.size() == 232, str(index.size()))
 	var fresh := Gen.document(index)
 	var stored = JSON.parse_string(FileAccess.get_file_as_string(Gen.OUT_PATH))
 	_t.check("the stored file parses", stored is Dictionary, "")

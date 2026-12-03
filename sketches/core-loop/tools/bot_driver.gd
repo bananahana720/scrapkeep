@@ -361,6 +361,11 @@ var _weak_age := 0.0
 var _weak_roll := 0.0
 var _weak_go := false
 var _weak_warden: Node3D = null
+var _hand_weak_seen := 0
+var _hand_weak_age := 0.0
+var _hand_weak_roll := 0.0
+var _imminent_boss_threat := false
+var _active_steer := Vector3.INF
 var _harpoon_commit := false
 var kite
 var _cruise_hold := false
@@ -3243,6 +3248,24 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	if part != null:
 		_fight_part(part, delta)
 		return
+	var hand := _open_hand(boss, delta)
+	if hand != null:
+		_fight_mind_hand(hand, delta)
+		return
+	var seat_k := _open_seat(boss)
+	if seat_k >= 0:
+		_fight_mind_seat(boss, target, seat_k, delta)
+		return
+	if String(boss.name) == "MindBoss" and boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
+			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.0 and is_instance_valid(boss.get("pad")):
+		var pad_c: Vector3 = boss.pad.global_position
+		var ball_p: Vector3 = game.player.ball_position()
+		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
+		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
+		var orbit := Vector3(pad_c.x + cos(ang) * 22.0, boss.ground_height_at(pad_c) + 1.0, pad_c.z + sin(ang) * 22.0)
+		_goal = "hold orbit"
+		_act(orbit, target, delta, target)
+		return
 	_fight(target, delta)
 
 
@@ -3283,6 +3306,54 @@ func _fight_part(part: Node3D, delta: float) -> void:
 	_weak_warden = part
 	_harpoon_hand(part, delta)
 	_act(part.global_position, part, delta, part)
+
+
+func _open_hand(boss, delta: float) -> Node3D:
+	if boss.get("weak") == null or not boss.weak.active() or not _kit("weak_points") or not (boss.get("hands") is Array):
+		_hand_weak_seen = 0
+		return null
+	var chosen: Node3D = null
+	for h in boss.hands:
+		if is_instance_valid(h) and not (h.has_method("is_dead") and h.is_dead()) and h.has_method("braced") and h.braced():
+			chosen = h
+			break
+	if chosen == null:
+		_hand_weak_seen = 0
+		return null
+	var atk := int(boss.get("attack_count")) if boss.get("attack_count") != null else 0
+	var key: int = chosen.get_instance_id() * 31 + atk / 2
+	if key != _hand_weak_seen:
+		_hand_weak_seen = key
+		_hand_weak_age = 0.0
+		_hand_weak_roll = fposmod(absf(sin(float(key + int(rng.seed)) * 12.9898) * 43758.5453), 1.0)
+	_hand_weak_age += delta
+	return chosen if weak_point_go(band.name if band != null else "expert", _hand_weak_age, _hand_weak_roll) else null
+
+
+func _fight_mind_hand(hand: Node3D, delta: float) -> void:
+	_goal = "mind hand"
+	_weak_go = true
+	_weak_warden = hand
+	_harpoon_hand(hand, delta)
+	_act(hand.global_position, hand, delta, hand)
+	source.hold.erase("fire_held")
+	source.press.erase("fire_pressed")
+
+
+func _open_seat(boss) -> int:
+	if not _weak_go or not boss.has_method("seat_position") or not boss.has_method("weak_open"):
+		return -1
+	var open: Array = boss.weak_open()
+	if open.is_empty() or not String(open[-1]).begins_with("seat_"):
+		return -1
+	return int(String(open[-1]).substr(5))
+
+
+func _fight_mind_seat(boss, target: Node3D, seat_k: int, delta: float) -> void:
+	var seat_at: Vector3 = boss.seat_position(seat_k)
+	_goal = "seat %d" % seat_k
+	_harpoon_hand(target, delta)
+	_act(seat_at, target, delta, target)
 
 
 static func weak_point_go(band_name: String, opened_age: float, roll: float) -> bool:
@@ -3965,10 +4036,23 @@ func _gate_round_props(ball: Vector3, target: Vector3, delta: float) -> Vector3:
 	return target
 
 
+func _is_mind_weak_boss() -> bool:
+	var flow = game.get("flow")
+	var b = _boss() if flow != null and flow.state_name() == "boss" else null
+	return b is Node and String(b.name) == "MindBoss" and b.get("weak") != null and b.weak.active()
+
+
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
 	if policy == "completionist" and _chain_phase != "":
 		_chain_drive(delta)
+		return
+	var flow = game.get("flow")
+	var boss_weak_active: bool = flow != null and flow.state_name() == "boss" and _boss() != null and _boss().get("ship") == null and _boss().get("weak") != null and _boss().weak.active()
+	var mind_weak_active := _is_mind_weak_boss()
+	if mind_weak_active and player.kit.mounted:
+		source.press["mount_pressed"] = true
+		_plant_state = "idle"
 		return
 	if player.kit.mounted:
 		_turret(aim, delta)
@@ -3984,8 +4068,17 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		var within := rings.steer_within(player.ball_position(), steer)
 		brake = within != steer and player.state.grounded and rings.rolling_onto(player.ball_position(), player.state.velocity)
 		steer = within
+	_active_steer = steer
 	var threats := _threats() if evade else []
 	if not threats.is_empty():
+		if boss_weak_active:
+			source.press.erase("harpoon_pressed")
+			if not mind_weak_active or _imminent_boss_threat:
+				if player.kit.hooked:
+					source.press["harpoon_released"] = true
+				_harpoon_held = false
+				_harpoon_commit = false
+				_off_line = 0.0
 		for h in threats:
 			if not _evaded.has(h.get_instance_id()):
 				_evaded[h.get_instance_id()] = true
@@ -3994,8 +4087,16 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		_specials(fight, true)
 		_drive(escape, aim, delta)
+		if mind_weak_active and (player.kit.on("claw_pull") or player.kit.on("blink") or player.kit.on("recoil")):
+			source.press.erase("shift_pressed")
+			source.press.erase("movement_pressed")
+			source.hold.erase("shift_held")
+			_shift_left = 0.0
+		if mind_weak_active and class_id() == "tarn":
+			source.hold.erase("fire_held")
+			source.press.erase("fire_pressed")
 		return
-	if _engineer() and _kit("plant") and fight != null and is_instance_valid(fight):
+	if _engineer() and _kit("plant") and not mind_weak_active and fight != null and is_instance_valid(fight):
 		if _climbing(player.ball_position(), fight.global_position):
 			_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		else:
@@ -4004,15 +4105,21 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 				steer = planted
 	_specials(fight, false)
 	_drive(steer, aim, delta)
+	if mind_weak_active and class_id() == "tarn" and fight != null and is_instance_valid(fight) and _flat(player.ball_position(), fight.global_position) > 8.5:
+		source.hold.erase("fire_held")
+		source.press.erase("fire_pressed")
 	if brake:
 		source.hold["brake_held"] = true
 
 
 func _threats() -> Array:
+	var steer := _active_steer
 	var ball: Vector3 = game.player.ball_position()
 	var ahead: Vector3 = ball + game.player.state.velocity * PREDICT
 	var out: Array = []
 	var live := {}
+	_imminent_boss_threat = false
+	var mind_weak := _is_mind_weak_boss()
 	for h in _hazards():
 		var id: int = h.get_instance_id()
 		live[id] = true
@@ -4028,8 +4135,28 @@ func _threats() -> Array:
 		if not _read.has(id):
 			_read[id] = true
 			_count("telegraph_reads")
-		if h.contains(ball) or h.contains(ahead):
+		var hit_now: bool = h.contains(ball) or h.contains(ahead)
+		if mind_weak and not hit_now:
+			for off in [Vector3(1.2, 0.0, 0.0), Vector3(-1.2, 0.0, 0.0), Vector3(0.0, 0.0, 1.2), Vector3(0.0, 0.0, -1.2)]:
+				if h.contains(ball + off):
+					hit_now = true
+					break
+		if hit_now:
+			if mind_weak:
+				_imminent_boss_threat = true
 			out.append(h)
+			continue
+		if mind_weak and steer != Vector3.INF:
+			var to_s := Vector3(steer.x - ball.x, 0.0, steer.z - ball.z)
+			var dist_s := to_s.length()
+			if dist_s > 1.5:
+				var dir_s := to_s / dist_s
+				for d in [2.5, 5.5]:
+					if d < dist_s and h.contains(ball + dir_s * d):
+						out.append(h)
+						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
+							_imminent_boss_threat = true
+						break
 	if _seen.size() > 64:
 		for id in _seen.keys():
 			if not live.has(id):
@@ -4076,6 +4203,18 @@ func _hazards() -> Array:
 	return out
 
 
+func _boss_hazard_safe(threats: Array, ball: Vector3, at: Vector3, best: Vector3, pad_m: float) -> bool:
+	var mid := ball.lerp(at, 0.5)
+	for h in threats:
+		if h.contains(at) or (pad_m > 0.0 and h.contains(mid)) or h.contains(best):
+			return false
+		if pad_m > 0.0:
+			for off in [Vector3(pad_m, 0.0, 0.0), Vector3(-pad_m, 0.0, 0.0), Vector3(0.0, 0.0, pad_m), Vector3(0.0, 0.0, -pad_m)]:
+				if h.contains(at + off) or h.contains(best + off):
+					return false
+	return true
+
+
 func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 	var ball: Vector3 = game.player.ball_position()
 	var v: Vector3 = game.player.planar_velocity()
@@ -4086,6 +4225,39 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 		line = Vector3.ZERO
 	var boss = _boss() if game.flow.state_name() == "boss" else null
 	var use_boss_arena: bool = boss != null and is_instance_valid(boss.get("arena")) and boss.arena.has_method("ground")
+	var use_boss_ground: bool = not use_boss_arena and boss != null and boss.has_method("ground_height_at") and boss.get("weak") != null and boss.weak.active()
+	var pad_node: Node3D = boss.get("pad") if use_boss_ground and is_instance_valid(boss.get("pad")) else null
+	var pad_r: float = float(boss.get("PAD_RADIUS")) - 2.5 if pad_node != null and boss.get("PAD_RADIUS") != null else INF
+	if use_boss_ground:
+		for pad_m in [1.4, 0.0]:
+			for r_idx in ESCAPE_REACH.size():
+				var reach: float = ESCAPE_REACH[r_idx]
+				var best := Vector3.INF
+				var best_score := -INF
+				for i in ESCAPE_DIRECTIONS:
+					var angle := TAU * i / ESCAPE_DIRECTIONS
+					var dir := Vector3(sin(angle), 0.0, cos(angle))
+					var px := ball.x + dir.x * reach
+					var pz := ball.z + dir.z * reach
+					if pad_node != null and Vector2(px - pad_node.global_position.x, pz - pad_node.global_position.z).length() > pad_r:
+						continue
+					var at := Vector3(px, boss.ground_height_at(Vector3(px, 0.0, pz)) + 1.0, pz)
+					var cand_best := ball + dir * (reach + 6.0)
+					if pad_node != null:
+						var off := Vector2(cand_best.x - pad_node.global_position.x, cand_best.z - pad_node.global_position.z).limit_length(pad_r)
+						cand_best = Vector3(pad_node.global_position.x + off.x, boss.ground_height_at(Vector3(pad_node.global_position.x + off.x, 0.0, pad_node.global_position.z + off.y)) + 1.0, pad_node.global_position.z + off.y)
+					else:
+						cand_best = Vector3(cand_best.x, boss.ground_height_at(Vector3(cand_best.x, 0.0, cand_best.z)) + 1.0, cand_best.z)
+					if not _boss_hazard_safe(threats, ball, at, cand_best, pad_m):
+						continue
+					var score := dir.dot(line) + 0.7 * dir.dot(goal)
+					if score > best_score:
+						best_score = score
+						best = cand_best
+				if best != Vector3.INF:
+					return best
+		source.press["jump_pressed"] = true
+		return ball + (line if line != Vector3.ZERO else goal) * 12.0
 	var batch_heights := PackedFloat64Array()
 	if not use_boss_arena:
 		var pts := PackedVector2Array()
@@ -4106,8 +4278,11 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 			var dir := Vector3(sin(angle), 0.0, cos(angle))
 			var px := ball.x + dir.x * reach
 			var pz := ball.z + dir.z * reach
-			var at := Vector3(px, boss.arena.ground(Vector3(px, 0.0, pz)) + 1.0, pz) if use_boss_arena \
-				else Vector3(px, batch_heights[r_idx * ESCAPE_DIRECTIONS + i] + 1.0, pz)
+			var at: Vector3
+			if use_boss_arena:
+				at = Vector3(px, boss.arena.ground(Vector3(px, 0.0, pz)) + 1.0, pz)
+			else:
+				at = Vector3(px, batch_heights[r_idx * ESCAPE_DIRECTIONS + i] + 1.0, pz)
 			var safe := true
 			for h in threats:
 				if h.contains(at):
@@ -4130,6 +4305,8 @@ func _ground_point(x: float, z: float) -> Vector3:
 	if boss != null and is_instance_valid(boss.get("arena")) and boss.arena.has_method("ground"):
 		var p := Vector3(x, 0.0, z)
 		return Vector3(x, boss.arena.ground(p) + 1.0, z)
+	if boss != null and boss.has_method("ground_height_at") and boss.get("weak") != null and boss.weak.active():
+		return Vector3(x, boss.ground_height_at(Vector3(x, 0.0, z)) + 1.0, z)
 	return game.ctx.terrain.drop_point(x, z, 1.0)
 
 
