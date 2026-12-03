@@ -5,6 +5,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
 const BEAM_HEIGHT := 70.0
@@ -26,9 +28,15 @@ var vault_prompt
 var _arrival_rings: Array[MeshInstance3D] = []
 
 var _offer_nodes: Array[Dictionary] = []
-var _dust_wall: MeshInstance3D
+var _dust_wall: Node3D
+var _dust_materials: Array[ShaderMaterial] = []
+var _surge_materials: Array[ShaderMaterial] = []
 var _base_fog := 0.0009
 var _base_fog_color := Color.WHITE
+
+
+static func reset_for_tests() -> void:
+	CraftPropMeshes.reset_for_tests()
 
 
 func setup(terrain_ref, player_ref = null) -> void:
@@ -44,11 +52,7 @@ func setup(terrain_ref, player_ref = null) -> void:
 	vault_prompt.attach(_vault_anchor, Vector3.ZERO, VAULT_PROMPT_REACH)
 	_vault_anchor.add_child(vault_prompt)
 	record_fog()
-	_dust_wall = MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(420.0, 60.0)
-	_dust_wall.mesh = quad
-	_dust_wall.material_override = Palette.unshaded(Color(FOG_COLOR.r, FOG_COLOR.g, FOG_COLOR.b, 0.45))
+	_dust_wall = _build_dust_wall()
 	_dust_wall.visible = false
 	add_child(_dust_wall)
 
@@ -64,6 +68,7 @@ func rebuild(director_ref) -> void:
 	for entry in _offer_nodes:
 		entry["root"].queue_free()
 	_offer_nodes.clear()
+	_surge_materials.clear()
 	for offer in director.offers:
 		_offer_nodes.append(_build_offer(offer))
 	_apply_fog(0.0)
@@ -74,9 +79,11 @@ func clear() -> void:
 	for entry in _offer_nodes:
 		entry["root"].queue_free()
 	_offer_nodes.clear()
+	_surge_materials.clear()
 	show_arrivals([])
 	set_vault(Vector3.ZERO, false)
-	_dust_wall.visible = false
+	if _dust_wall != null:
+		_dust_wall.visible = false
 	_apply_fog(0.0)
 
 
@@ -129,14 +136,59 @@ func _build_surge(entry: Dictionary, model) -> void:
 		entry["root"].add_child(g)
 		gates.append(g)
 	entry["gates"] = gates
-	var front := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(34.0, 5.0, 3.0)
-	front.mesh = box
-	front.material_override = Palette.water(Palette.VERDIGRIS.lerp(Palette.ARC, 0.5))
+	var front := _build_storm_front()
 	front.visible = false
 	entry["root"].add_child(front)
 	entry["front"] = front
+
+
+func _build_storm_front() -> Node3D:
+	var front := Node3D.new()
+	front.name = "StormFront"
+	var base_tone := Palette.VERDIGRIS.lerp(Palette.ARC, 0.45)
+	var crest_tone := Palette.ARC.lerp(Palette.SAND, 0.35)
+	var layers := [
+		{"name": "SurgeCrest", "mesh": _surge_wave_mesh(34.0, 5.2, 2.8, 0.0), "z": 0.0, "y": 0.0,
+			"alpha": 0.78, "speed": 1.35, "freq": 2.4, "foam": 0.55},
+		{"name": "SurgeRibbonMid", "mesh": _surge_wave_mesh(36.0, 4.4, 2.2, 1.3), "z": 1.8, "y": 0.35,
+			"alpha": 0.56, "speed": 1.85, "freq": 3.6, "foam": 0.42},
+		{"name": "SurgeRibbonSpray", "mesh": _surge_wave_mesh(38.0, 3.6, 1.6, 2.7), "z": 3.4, "y": 0.75,
+			"alpha": 0.36, "speed": 2.35, "freq": 4.8, "foam": 0.30},
+	]
+	for spec in layers:
+		var ribbon := MeshInstance3D.new()
+		ribbon.name = spec.name
+		ribbon.mesh = spec.mesh
+		var mat := _make_surge_material(base_tone, crest_tone, spec.alpha, spec.speed, spec.freq, spec.foam)
+		ribbon.material_override = mat
+		ribbon.position = Vector3(0.0, spec.y, spec.z)
+		front.add_child(ribbon)
+		_surge_materials.append(mat)
+	return front
+
+
+func _build_dust_wall() -> Node3D:
+	var wall := Node3D.new()
+	wall.name = "DustWall"
+	_dust_materials.clear()
+	var layers := [
+		{"name": "DustRibbonFront", "w": 420.0, "h": 62.0, "bow": 18.0, "z": 0.0, "y": 0.0,
+			"alpha": 0.44, "speed": 0.32, "seed": 0.0, "tint": FOG_COLOR},
+		{"name": "DustRibbonMid", "w": 440.0, "h": 54.0, "bow": 26.0, "z": 12.0, "y": 4.0,
+			"alpha": 0.34, "speed": 0.48, "seed": 2.1, "tint": FOG_COLOR.lerp(Palette.SANDSTONE, 0.35)},
+		{"name": "DustRibbonHigh", "w": 460.0, "h": 46.0, "bow": 34.0, "z": 24.0, "y": 9.0,
+			"alpha": 0.24, "speed": 0.65, "seed": 4.3, "tint": FOG_COLOR.lerp(Palette.SAND, 0.35)},
+	]
+	for spec in layers:
+		var ribbon := MeshInstance3D.new()
+		ribbon.name = spec.name
+		ribbon.mesh = _dust_ribbon_mesh(spec.w, spec.h, spec.bow, spec.seed)
+		var mat := _make_dust_material(spec.tint, spec.alpha, spec.speed, spec.seed)
+		ribbon.material_override = mat
+		ribbon.position = Vector3(0.0, spec.y, spec.z)
+		wall.add_child(ribbon)
+		_dust_materials.append(mat)
+	return wall
 
 
 func _build_relay(entry: Dictionary, model) -> void:
@@ -152,44 +204,78 @@ func _build_relay(entry: Dictionary, model) -> void:
 			entry["root"].add_child(dressed)
 			return
 		dressed.free()
-	var mast := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.6
-	cyl.bottom_radius = 1.2
-	cyl.height = 16.0
-	mast.mesh = cyl
-	mast.material_override = Palette.solid(Palette.COPPER)
-	mast.position = foot + Vector3.UP * 8.0
-	entry["root"].add_child(mast)
-	var coil := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 2.2
-	sphere.height = 4.4
-	coil.mesh = sphere
-	coil.material_override = coil_mat
-	coil.position = foot + Vector3.UP * 17.0
-	entry["root"].add_child(coil)
+	var relay := build_relay_tower(coil_mat)
+	relay.position = foot
+	entry["root"].add_child(relay)
+
+
+static func build_relay_tower(coil_mat: Material) -> Node3D:
+	var tower := Node3D.new()
+	tower.name = "RelayTower"
+	var body := MeshInstance3D.new()
+	body.name = "RelayMastStructure"
+	body.mesh = _relay_mast_mesh()
+	body.material_override = CraftPropMeshes.weathered_material(Palette.COPPER.lerp(Palette.RUST, 0.25), 0.72, 0.36, 0.0, "relay_mast")
+	tower.add_child(body)
+
+	var frame := MeshInstance3D.new()
+	frame.name = "RelayInsulatorCage"
+	frame.mesh = _relay_cage_mesh()
+	frame.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.14), 0.66, 0.45, 0.0, "relay_cage")
+	tower.add_child(frame)
+
+	var glow := MeshInstance3D.new()
+	glow.name = "CoilGlow"
+	glow.mesh = _relay_coil_mesh()
+	glow.material_override = coil_mat
+	glow.position = Vector3(0.0, 16.6, 0.0)
+	tower.add_child(glow)
+	return tower
 
 
 func _build_hauler(entry: Dictionary) -> void:
-	var hauler := Node3D.new()
-	var body := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(3.2, 2.4, 5.4)
-	body.mesh = box
-	body.material_override = Palette.striped(Palette.COPPER, Palette.RUST)
-	hauler.add_child(body)
-	var lamp := MeshInstance3D.new()
-	var bulb := SphereMesh.new()
-	bulb.radius = 0.7
-	bulb.height = 1.4
-	lamp.mesh = bulb
-	lamp.material_override = Palette.solid(Palette.AMBER, 3.0)
-	lamp.position = Vector3(0.0, 1.8, 0.0)
-	hauler.add_child(lamp)
+	var hauler := build_hauler_rig()
 	hauler.visible = false
 	entry["root"].add_child(hauler)
 	entry["hauler"] = hauler
+
+
+static func build_hauler_rig() -> Node3D:
+	var hauler := Node3D.new()
+	hauler.name = "ScrapHauler"
+
+	var hull := MeshInstance3D.new()
+	hull.name = "HaulerHull"
+	hull.mesh = _hauler_hull_mesh()
+	hull.material_override = CraftPropMeshes.weathered_material(Palette.COPPER.lerp(Palette.RUST, 0.35), 0.72, 0.32, 0.0, "hauler_hull")
+	hauler.add_child(hull)
+
+	var chassis := MeshInstance3D.new()
+	chassis.name = "HaulerChassis"
+	chassis.mesh = _hauler_chassis_mesh()
+	chassis.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.12), 0.68, 0.44, 0.0, "hauler_chassis")
+	hauler.add_child(chassis)
+
+	var trim := MeshInstance3D.new()
+	trim.name = "HaulerTrim"
+	trim.mesh = _hauler_trim_mesh()
+	trim.material_override = CraftPropMeshes.weathered_material(Palette.BRASS, 0.54, 0.48, 0.0, "hauler_trim")
+	hauler.add_child(trim)
+
+	var lamp_cage := MeshInstance3D.new()
+	lamp_cage.name = "HaulerBeaconCage"
+	lamp_cage.mesh = _hauler_beacon_cage_mesh()
+	lamp_cage.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.16), 0.62, 0.5, 0.0, "hauler_cage")
+	lamp_cage.position = Vector3(0.0, 1.8, 0.0)
+	hauler.add_child(lamp_cage)
+
+	var lamp := MeshInstance3D.new()
+	lamp.name = "HaulerBeaconLens"
+	lamp.mesh = _hauler_beacon_lens_mesh()
+	lamp.material_override = Palette.solid(Palette.AMBER, 3.0)
+	lamp.position = Vector3(0.0, 1.8, 0.0)
+	hauler.add_child(lamp)
+	return hauler
 
 
 static func gate_ring(ground: Vector3, along: Vector2) -> MeshInstance3D:
@@ -206,11 +292,7 @@ static func gate_ring(ground: Vector3, along: Vector2) -> MeshInstance3D:
 
 static func _pillar(color: Color) -> MeshInstance3D:
 	var beam := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.5
-	cyl.bottom_radius = 0.9
-	cyl.height = BEAM_HEIGHT
-	beam.mesh = cyl
+	beam.mesh = CraftPropMeshes.scrap_beacon_column(0.9, 0.5, BEAM_HEIGHT)
 	beam.material_override = Palette.unshaded(Color(color.r, color.g, color.b, PILLAR_ALPHA))
 	beam.add_to_group("sky_pillar")
 	return beam
@@ -249,6 +331,11 @@ static func vault_text(plating: float) -> String:
 
 
 func _process(_delta: float) -> void:
+	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
+	for mat in _dust_materials:
+		mat.set_shader_parameter("motion", motion)
+	for mat in _surge_materials:
+		mat.set_shader_parameter("motion", motion)
 	if director == null:
 		return
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
@@ -322,7 +409,7 @@ func _update_surge(entry: Dictionary, model, live: bool, pulse: float) -> void:
 			mat.albedo_color = EventKinds.color("event_started") if next else Palette.SAND
 			mat.emission = mat.albedo_color
 			mat.emission_energy_multiplier = FlashGuard.spike(1.2, 1.2 + pulse * 2.0) if next else 0.4
-	var front: MeshInstance3D = entry["front"]
+	var front: Node3D = entry["front"]
 	front.visible = live and model.front > 0.0
 	if front.visible:
 		var p: Vector2 = model.front_point()
@@ -374,3 +461,237 @@ static func _label(text: String, color: Color) -> Label3D:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
+
+
+static func _build_mesh(builder: Callable) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _hauler_hull_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.15, 0.25), Vector3(2.95, 1.55, 4.4), 0.16, 0.4)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.85, -1.05), Vector3(2.4, 0.95, 2.05), 0.14, 0.4)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.15, -2.35), Vector3(2.6, 0.95, 0.75), 0.14, 0.4)
+		for sx in [-1.0, 1.0]:
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.48, -0.05, 0.2), Vector3(0.28, 0.75, 4.2), 0.06, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.12, 1.05, 1.05), Vector3(0.32, 0.52, 2.45), 0.05, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 1.02, 2.15), Vector3(2.45, 0.55, 0.34), 0.06, 0.5)
+	)
+
+
+static func _hauler_chassis_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.82, 0.0), Vector3(2.55, 0.42, 5.15), 0.08, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.45, -2.68), Vector3(3.2, 0.68, 0.42), 0.08, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.55, 2.65), Vector3(2.95, 0.48, 0.36), 0.07, 0.5)
+		for sx in [-1.0, 1.0]:
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.42, -0.88, 0.05), Vector3(0.55, 0.64, 4.45), 0.10, 0.5)
+			for z_off in [-1.65, -0.55, 0.55, 1.65]:
+				var xf := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(sx * 1.44, -0.92, z_off))
+				CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.36, 0.36, 0.62, 10, 0.04, 0.6, xf)
+			CraftPropMeshes.bevel_cyl(st, Vector3(sx * 1.05, 1.38, -0.05), 0.14, 0.16, 1.45, 8, 0.02, 0.6)
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.25, 0.55, -1.95), Vector3(0.22, 0.85, 0.22), 0.03, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 1.38, -0.35), Vector3(2.5, 0.16, 0.2), 0.03, 0.5)
+	)
+
+
+static func _hauler_trim_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.32, -2.55), Vector3(2.15, 0.34, 0.18), 0.04, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 1.24, -1.85), Vector3(1.95, 0.22, 0.16), 0.03, 0.5)
+		for sx in [-1.0, 1.0]:
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.56, 0.28, -0.35), Vector3(0.14, 0.24, 2.85), 0.03, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(sx * 1.22, -0.45, -2.82), Vector3(0.42, 0.42, 0.18), 0.04, 0.5)
+	)
+
+
+static func _hauler_beacon_cage_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -0.52, 0.0), 0.84, 0.78, 0.24, 10, 0.03, 0.6)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.62, 0.0), 0.78, 0.56, 0.22, 10, 0.03, 0.6)
+		for k in 6:
+			var a := TAU * float(k) / 6.0
+			CraftPropMeshes.bevel_box(st, Vector3(cos(a) * 0.74, 0.05, sin(a) * 0.74), Vector3(0.09, 1.05, 0.09), 0.02, 0.6)
+	)
+
+
+static func _hauler_beacon_lens_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.05, 0.0), 0.58, 0.52, 0.92, 8, 0.12, 0.6)
+	)
+
+
+static func _relay_mast_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.75, 0.0), 2.35, 1.95, 1.5, 8, 0.12, 0.4)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 8.2, 0.0), 1.15, 0.62, 13.8, 8, 0.06, 0.4)
+		for y in [3.5, 7.2, 10.8, 14.2]:
+			var r := lerpf(1.38, 0.92, (y - 3.5) / 10.7)
+			CraftPropMeshes.bevel_cyl(st, Vector3(0.0, y, 0.0), r, r, 0.34, 8, 0.04, 0.5)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 15.2, 0.0), 1.55, 1.35, 0.52, 8, 0.06, 0.5)
+	)
+
+
+static func _relay_cage_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		for k in 4:
+			var a := PI * 0.25 + k * PI * 0.5
+			var bx := cos(a)
+			var bz := sin(a)
+			CraftPropMeshes.bevel_box(st, Vector3(bx * 1.45, 8.0, bz * 1.45), Vector3(0.24, 14.2, 0.24), 0.04, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(bx * 2.15, 16.6, bz * 2.15), Vector3(0.22, 3.6, 0.22), 0.04, 0.5)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 18.6, 0.0), 2.35, 1.65, 0.45, 8, 0.06, 0.5)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 19.8, 0.0), 0.16, 0.06, 2.2, 8, 0.02, 0.6)
+	)
+
+
+static func _relay_coil_mesh() -> ArrayMesh:
+	return _build_mesh(func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -0.95, 0.0), 1.45, 1.85, 0.72, 10, 0.14, 0.5)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.0, 0.0), 1.92, 1.92, 0.96, 10, 0.18, 0.5)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.95, 0.0), 1.85, 1.45, 0.72, 10, 0.14, 0.5)
+	)
+
+
+static func _surge_wave_mesh(width: float, height: float, depth: float, phase: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 24
+	var rows := 6
+	for r in rows:
+		var v0 := float(r) / float(rows)
+		var v1 := float(r + 1) / float(rows)
+		for c in cols:
+			var u0 := float(c) / float(cols)
+			var u1 := float(c + 1) / float(cols)
+			var p00 := _surge_point(u0, v0, width, height, depth, phase)
+			var p10 := _surge_point(u1, v0, width, height, depth, phase)
+			var p11 := _surge_point(u1, v1, width, height, depth, phase)
+			var p01 := _surge_point(u0, v1, width, height, depth, phase)
+			_emit_uv_quad(st, p00, p10, p11, p01, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1))
+	st.generate_normals()
+	return st.commit()
+
+
+static func _surge_point(u: float, v: float, width: float, height: float, depth: float, phase: float) -> Vector3:
+	var x := (u - 0.5) * width
+	var y := (v - 0.5) * height + sin(u * PI * 3.0 + phase) * 0.45 * v
+	var arch := sin(u * PI)
+	var curl := sin(v * PI * 0.85)
+	var z := -curl * depth * (0.65 + 0.35 * arch) + cos(u * TAU * 2.0 + phase) * 0.35
+	return Vector3(x, y, z)
+
+
+static func _dust_ribbon_mesh(width: float, height: float, bow: float, seed_val: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 20
+	var rows := 4
+	for r in rows:
+		var v0 := float(r) / float(rows)
+		var v1 := float(r + 1) / float(rows)
+		for c in cols:
+			var u0 := float(c) / float(cols)
+			var u1 := float(c + 1) / float(cols)
+			var p00 := _dust_point(u0, v0, width, height, bow, seed_val)
+			var p10 := _dust_point(u1, v0, width, height, bow, seed_val)
+			var p11 := _dust_point(u1, v1, width, height, bow, seed_val)
+			var p01 := _dust_point(u0, v1, width, height, bow, seed_val)
+			_emit_uv_quad(st, p00, p10, p11, p01, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1))
+	st.generate_normals()
+	return st.commit()
+
+
+static func _dust_point(u: float, v: float, width: float, height: float, bow: float, seed_val: float) -> Vector3:
+	var x := (u - 0.5) * width
+	var y := (v - 0.5) * height + sin(u * TAU * 2.0 + seed_val) * 2.4 * v
+	var curve := (u - 0.5) * 2.0
+	var z := curve * curve * bow + sin(v * PI) * 4.5
+	return Vector3(x, y, z)
+
+
+static func _emit_uv_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_uv(ub)
+	st.add_vertex(b)
+	st.set_uv(uc)
+	st.add_vertex(c)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_uv(uc)
+	st.add_vertex(c)
+	st.set_uv(ud)
+	st.add_vertex(d)
+
+
+static func _make_dust_material(tint: Color, base_alpha: float, speed: float, seed_val: float) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+uniform vec3 dust_color : source_color = vec3(0.78, 0.66, 0.47);
+uniform float base_alpha = 0.42;
+uniform float scroll_speed = 0.35;
+uniform float seed_offset = 0.0;
+uniform float motion = 1.0;
+
+void fragment() {
+	float t = TIME * scroll_speed * motion;
+	float edge_x = smoothstep(0.0, 0.16, UV.x) * smoothstep(1.0, 0.84, UV.x);
+	float edge_y = smoothstep(0.0, 0.22, UV.y) * smoothstep(1.0, 0.72, UV.y);
+	float band_a = 0.5 + 0.5 * sin(UV.x * 16.0 - t * 2.6 + sin(UV.y * 9.0 + seed_offset) * 1.4);
+	float band_b = 0.5 + 0.5 * sin(UV.x * 31.0 + t * 1.9 + UV.y * 12.0 + seed_offset * 1.7);
+	float wisp = mix(0.45, 1.0, band_a * 0.62 + band_b * 0.38);
+	vec3 col = mix(dust_color * 0.82, dust_color * 1.15, UV.y * 0.65 + band_a * 0.35);
+	ALBEDO = col;
+	ALPHA = clamp(edge_x * edge_y * wisp * base_alpha, 0.0, 0.85);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("dust_color", tint)
+	mat.set_shader_parameter("base_alpha", base_alpha)
+	mat.set_shader_parameter("scroll_speed", speed)
+	mat.set_shader_parameter("seed_offset", seed_val)
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
+	return mat
+
+
+static func _make_surge_material(base_tone: Color, crest_tone: Color, base_alpha: float, speed: float, freq: float, foam_bias: float) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+uniform vec3 base_color : source_color = vec3(0.32, 0.64, 0.58);
+uniform vec3 crest_color : source_color = vec3(0.65, 0.94, 0.86);
+uniform float base_alpha = 0.72;
+uniform float scroll_speed = 1.4;
+uniform float streak_freq = 3.0;
+uniform float foam_bias = 0.45;
+uniform float motion = 1.0;
+
+void fragment() {
+	float t = TIME * scroll_speed * motion;
+	float edge_x = smoothstep(0.0, 0.12, UV.x) * smoothstep(1.0, 0.88, UV.x);
+	float edge_y = smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.82, UV.y);
+	float streak = 0.5 + 0.5 * sin(UV.x * streak_freq * 8.0 - t * 3.8 + sin(UV.y * 10.0 - t * 2.2));
+	float crest = smoothstep(0.45, 0.96, UV.y + (streak - 0.5) * 0.26);
+	float foam = clamp(crest * 0.75 + streak * foam_bias, 0.0, 1.0);
+	ALBEDO = mix(base_color, crest_color, foam);
+	ALPHA = clamp(edge_x * edge_y * mix(0.65, 1.0, foam) * base_alpha, 0.0, 0.92);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("base_color", base_tone)
+	mat.set_shader_parameter("crest_color", crest_tone)
+	mat.set_shader_parameter("base_alpha", base_alpha)
+	mat.set_shader_parameter("scroll_speed", speed)
+	mat.set_shader_parameter("streak_freq", freq)
+	mat.set_shader_parameter("foam_bias", foam_bias)
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
+	return mat
