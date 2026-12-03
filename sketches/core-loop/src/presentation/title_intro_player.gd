@@ -12,6 +12,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SET_AT := Vector3(600.0, 0.0, 0.0)
 const LAYER := 6
@@ -43,7 +44,13 @@ const DAM_TINT := {"paint": Color.WHITE, "bare_metal": Color("7a7a70"), "rubber"
 const DAM_ROUGHNESS := {"paint": 0.8, "bare_metal": 0.45, "rubber": 0.95}
 const ROLLCALL_AT := Vector3(-300.0, 0.0, 0.0)
 const SKY_ENERGY := 0.5
-const ROLLCALL := [["runner_gunner", "RIVET", "Never misses."], ["demolitions_caster", "KEST", "Still deciding."], ["tarn", "TARN", "Very gentle. Machine isn't."]]
+const ROLLCALL := [
+	["runner_gunner", "RIVET", "Never misses."],
+	["demolitions_caster", "KEST", "Still deciding."],
+	["tarn", "TARN", "Very gentle. Machine isn't."],
+	["tally", "TALLY", "Circuits still live."],
+	["line_splicer", "PATCH", "Definitely asleep."],
+]
 const POSTCARD_SKY_CURVE := 0.45
 const POSTCARD_WATER_COLORS := [Color("1a4d58"), Color("639294")]
 
@@ -254,10 +261,12 @@ func _build_set() -> void:
 		if scooter != null:
 			scooter.position = Vector3(30.0, 0.7, -160.0)
 			scooter.rotation.y = PI
+		var span := float(ROLLCALL.size() - 1) * 0.5
 		for i in ROLLCALL.size():
 			var mate := _shell(String(ROLLCALL[i][0]), "Mate%d" % i)
 			if mate != null:
-				mate.position = ROLLCALL_AT + Vector3(-2.6 + i * 2.6, 1.04, -0.2 * absf(i - 1))
+				var offset := float(i) - span
+				mate.position = ROLLCALL_AT + Vector3(offset * 2.2, 1.04, -0.22 * absf(offset))
 	if _row.has("postcard"):
 		_build_postcard(_row.postcard)
 
@@ -336,11 +345,16 @@ func _postcard_piece(piece: Dictionary) -> void:
 	_postcard.add_child(model)
 
 
+const PILOT_ALIASES := {"patch": "line_splicer"}
+const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
+
+
 func _shell(class_id: String, label: String) -> Node3D:
-	var path: String = HeroAssets.SHELLS.get(class_id, "")
+	var key: String = String(PILOT_ALIASES.get(class_id, class_id))
+	var path: String = String(HeroAssets.SHELLS.get(key, HeroAssets.HIDDEN_SHELLS.get(key, "")))
 	var shell: Node3D = host.visual_scene(path) if path != "" else null
-	var def = ClassDef.by_id(class_id)
-	var color: Color = def.color if def != null else Palette.COPPER
+	var def = ClassDef.by_id(key)
+	var color: Color = def.color if def != null else Color(EXTRA_PILOT_COLORS.get(key, Palette.COPPER))
 	if shell == null:
 		host.warn_missing(path)
 		return _fallback(label, color)
@@ -349,7 +363,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	painter.paint(shell, {"class": color})
 	var fitted := {}
 	if pod != null:
-		fitted = painter.fit_pilot_into(pod, class_id, color)
+		fitted = painter.fit_pilot_into(pod, key, color)
 		if not fitted.is_empty() and fitted.animator != null:
 			fitted.animator.stop()
 	painter.free()
@@ -362,7 +376,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	_props[label] = holder
 	if label == "Subject" and not fitted.is_empty():
 		_antics = PilotAntics.new({"holder": holder, "core": shell.find_child("Core", true, false), "pod": pod,
-			"pilot": fitted.pilot, "animator": fitted.animator}, class_id)
+			"pilot": fitted.pilot, "animator": fitted.animator}, key)
 	return holder
 
 
@@ -424,15 +438,24 @@ func _fallback(label: String, color: Color) -> Node3D:
 	holder.name = label
 	holder.position = Vector3(0.0, 1.04, 0.0)
 	var ball := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.98
-	mesh.height = 1.96
-	ball.mesh = mesh
+	ball.name = "FallbackDisplayHull"
+	ball.mesh = _craft_fallback_silhouette()
 	ball.material_override = _flat(color)
 	holder.add_child(ball)
 	_set.add_child(holder)
 	_props[label] = holder
 	return holder
+
+
+static func _craft_fallback_silhouette() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.94, 0.94, 1.72, 16, 0.34, 0.6)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.02, 1.02, 0.26, 16, 0.055, 0.8)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.84, 0.0), 0.48, 0.36, 0.24, 12, 0.04, 0.9)
+	CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.35, 0.88), Vector3(0.56, 0.28, 0.16), 0.035, 1.0)
+	st.generate_tangents()
+	return st.commit()
 
 
 func _bounds(root: Node) -> AABB:
@@ -501,15 +524,24 @@ func _enter_shot(shot: Dictionary) -> void:
 		"antics":
 			camera.fov = 44.0
 			var pilot := String(_row.get("pilot", ""))
-			_sfx(PilotAntics.word(pilot), Vector2(0.6, 0.1), 6.0, 0.9)
-			_caption(PilotAntics.line(pilot), Vector2(0.04, 0.82))
+			var antic_word := PilotAntics.word(pilot)
+			if antic_word == "":
+				antic_word = String(_row.get("antics_word", "SNIP!"))
+			var antic_line := PilotAntics.line(pilot)
+			if antic_line == "":
+				antic_line = String(_row.get("antics_line", "Checks the splice twice."))
+			_sfx(antic_word, Vector2(0.6, 0.1), 6.0, 0.9)
+			_caption(antic_line, Vector2(0.04, 0.82))
 		"action":
 			camera.fov = 70.0
 			_sfx(String(sfx[1]), Vector2(0.62, 0.08), 8.0, 1.0)
 			_sfx(String(sfx[2]), Vector2(0.06, 0.66), -6.0, 0.95, Palette.HAZARD)
 		"rollcall":
-			for i in ROLLCALL.size():
-				_caption("%s\n%s" % [ROLLCALL[i][1], ROLLCALL[i][2]], Vector2(0.08 + i * 0.31, 0.78))
+			var count := maxi(1, ROLLCALL.size())
+			var step := 0.82 / float(count)
+			for i in count:
+				var row_y := 0.70 if i % 2 == 0 else 0.82
+				_caption("%s\n%s" % [ROLLCALL[i][1], ROLLCALL[i][2]], Vector2(0.03 + i * step, row_y))
 		"collision":
 			environment.background_color = Color("5a1a1c")
 			environment.adjustment_enabled = true
@@ -590,7 +622,7 @@ func _frame_shot(kind: String, t: float) -> void:
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + sin(t * PI) * 3.2
 		"rollcall":
-			at = ROLLCALL_AT + Vector3(0.0, 1.6, 6.2)
+			at = ROLLCALL_AT + Vector3(0.0, 1.9, 8.8)
 			look = ROLLCALL_AT + Vector3(0.0, 1.0, 0.0)
 			at = at.lerp(look, 0.1 * push)
 		"collision":
