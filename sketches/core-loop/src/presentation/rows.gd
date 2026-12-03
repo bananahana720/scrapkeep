@@ -19,7 +19,9 @@ const FALLBACK := {
 }
 
 const ELEMENT_SOUNDS := {"freeze": "ice_form", "ice": "ice_form", "frost": "ice_form", "chill": "ice_form",
-	"electr": "zap_hum", "zap": "zap_hum", "arc": "zap_hum", "shock": "zap_hum", "charge": "zap_hum",
+	"electr": "zap_hum", "zap": "zap_hum", "arc": "zap_hum", "shock": "zap_hum", "charge": "zap_hum", "galvan": "zap_hum",
+	"slag": "slag_sizzle", "molten": "slag_sizzle", "burn": "slag_sizzle", "heat": "slag_sizzle", "plasma": "slag_sizzle", "sizzle": "slag_sizzle",
+	"armor": "armor_crack", "armour": "armor_crack", "plate": "armor_crack", "dent": "armor_crack", "fracture": "armor_crack",
 	"shatter": "shatter", "break": "shatter", "crack": "shatter"}
 
 
@@ -44,7 +46,8 @@ static func heard(entry: Dictionary, context := {}) -> String:
 
 
 static func resolve(id: String, context := {}) -> String:
-	var motif := String(context.get("motif", ""))
+	var raw_motif := String(context.get("motif", ""))
+	var motif := String(SfxBank.PILOT_ALIASES.get(raw_motif, raw_motif))
 	match id:
 		"class_motif":
 			return _baked(motif + "_ready") if motif != "" else ""
@@ -139,7 +142,7 @@ static func sound_ids() -> Array:
 		var id: String = FALLBACK[kind]["sound"]
 		if not id in ids:
 			ids.append(id)
-	for id in ["ice_form", "zap_hum", "shatter", "class_down"]:
+	for id in ["ice_form", "zap_hum", "shatter", "slag_sizzle", "armor_crack", "bat_return_clang", "class_down"]:
 		if not id in ids:
 			ids.append(id)
 	return ids
