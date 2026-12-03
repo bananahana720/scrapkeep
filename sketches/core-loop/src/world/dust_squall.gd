@@ -44,3 +44,12 @@ func fog_density(base: float) -> float:
 
 func accel() -> Vector3:
 	return Vector3(wind.x, 0.0, wind.y) * WIND * intensity()
+
+
+func visual_state() -> String:
+	if not live:
+		return "cooling"
+	var level := intensity()
+	if level >= 0.65:
+		return "active"
+	return "armed" if elapsed < active_seconds * 0.5 else "cooling"

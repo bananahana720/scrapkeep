@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 const CORE_RADIUS_M := 3.0
 const CORE_ALPHA := 0.85
@@ -20,6 +22,7 @@ var top_y := 0.0
 var column: Node3D
 var _layers: Array[ShaderMaterial] = []
 var _alphas: Array[float] = []
+var _clock := 0.0
 
 
 static func make(parent: Node3D, from: Vector3, sight_top_y: float, anchor_y: float) -> Node3D:
@@ -66,13 +69,18 @@ func _build() -> void:
 		column.add_child(view)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clock += delta
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d() if viewport != null else null
 	if camera == null or column == null:
 		return
 	column.global_transform = impostor(camera.global_position, camera.far)
 	fade_for(camera.global_position)
+	if not MotionPrefs.reduced_motion and not FlashGuard.on and _layers.size() >= 2:
+		var shimmer := 0.94 + 0.06 * sin(_clock * 1.8)
+		var base_veil := float(_layers[1].get_shader_parameter("layer_alpha"))
+		_layers[1].set_shader_parameter("layer_alpha", base_veil * shimmer)
 
 
 static func near_alpha(layer_alpha: float, distance_m: float) -> float:

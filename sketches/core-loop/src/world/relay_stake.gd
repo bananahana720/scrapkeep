@@ -2,6 +2,8 @@ extends "res://src/world/device.gd"
 
 
 const Cards := preload("res://src/world/director_cards.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const MAST_HEIGHT := 16.0
 const COIL_RADIUS := 2.2
@@ -14,6 +16,9 @@ var relay
 var _coil_mat: StandardMaterial3D
 var _ring_mats: Array[StandardMaterial3D] = []
 var _needle: Node3D
+var _beacon_rotor: Node3D
+var _beacon_mat: StandardMaterial3D
+var _clock := 0.0
 
 
 func _init() -> void:
@@ -21,6 +26,7 @@ func _init() -> void:
 
 
 func build() -> void:
+	_ring_mats.clear()
 	if ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []
@@ -37,20 +43,50 @@ func build() -> void:
 				_ring_mats.append(mat)
 			_coil_mat = Palette.solid(Palette.ARC, 0.3)
 			glow.material_override = _coil_mat
+			_attach_beacon_collar(MAST_HEIGHT - 1.2)
 			_show_stakes(0)
 			return
 		push_warning("relay_stake: %s lacks a stake ring, the dial needle or the coil; keeping the primitive post" % MODEL)
 		model.free()
 		_needle = null
+	var copper_mat := PropMeshes.weathered_material(Palette.COPPER, 0.58, 0.48, 0.0, "relay_mast")
+	var steel_mat := PropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.08), 0.62, 0.5, 0.0, "relay_collar")
+	var plinth := MeshInstance3D.new()
+	var base_cyl := CylinderMesh.new()
+	base_cyl.top_radius = 1.65
+	base_cyl.bottom_radius = 1.95
+	base_cyl.height = 1.2
+	plinth.mesh = base_cyl
+	plinth.material_override = steel_mat
+	plinth.position = Vector3.UP * 0.6
+	add_child(plinth)
 	var mast := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.6
 	cyl.bottom_radius = 1.2
 	cyl.height = MAST_HEIGHT
 	mast.mesh = cyl
-	mast.material_override = Palette.solid(Palette.COPPER)
+	mast.material_override = copper_mat
 	mast.position = Vector3.UP * MAST_HEIGHT * 0.5
 	add_child(mast)
+	for i in STAKE_RINGS.size():
+		var ring_node := MeshInstance3D.new()
+		ring_node.name = STAKE_RINGS[i]
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.85
+		torus.outer_radius = 1.25
+		ring_node.mesh = torus
+		var rmat := Palette.solid(Palette.ARC, RING_LIT)
+		rmat.albedo_color = Palette.ARC.darkened(0.6)
+		ring_node.material_override = rmat
+		ring_node.position = Vector3.UP * (3.2 + float(i) * 2.4)
+		add_child(ring_node)
+		_ring_mats.append(rmat)
+	_needle = Node3D.new()
+	_needle.name = "StakeNeedle"
+	_needle.position = Vector3(0.0, 2.2, 1.25)
+	add_child(_needle)
+	box(Vector3(0.14, 1.1, 0.08), Vector3(0.0, 0.45, 0.0), steel_mat, false, _needle)
 	var coil := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = COIL_RADIUS
@@ -60,6 +96,25 @@ func build() -> void:
 	coil.material_override = _coil_mat
 	coil.position = Vector3.UP * (MAST_HEIGHT + 1.0)
 	add_child(coil)
+	_attach_beacon_collar(MAST_HEIGHT - 0.8)
+	_show_stakes(0)
+
+
+func _attach_beacon_collar(height_y: float) -> void:
+	_beacon_rotor = Node3D.new()
+	_beacon_rotor.name = "RelayBeaconRotor"
+	_beacon_rotor.position = Vector3.UP * height_y
+	add_child(_beacon_rotor)
+	_beacon_mat = Palette.solid(Palette.ARC, 1.0)
+	var collar := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.35
+	torus.outer_radius = 1.65
+	collar.mesh = torus
+	collar.material_override = _beacon_mat
+	_beacon_rotor.add_child(collar)
+	for s in [-1.0, 1.0]:
+		box(Vector3(0.8, 0.22, 0.16), Vector3(s * 1.9, 0.0, 0.0), _beacon_mat, false, _beacon_rotor)
 
 
 func reach_point() -> Vector3:
@@ -68,6 +123,14 @@ func reach_point() -> Vector3:
 
 func ready_now() -> bool:
 	return relay != null and not spent and not relay.charging()
+
+
+func visual_state() -> String:
+	if spent:
+		return "spent"
+	if relay != null and relay.charging():
+		return "active"
+	return "armed"
 
 
 func terms() -> String:
@@ -93,11 +156,34 @@ func _show_stakes(k: int) -> void:
 		_needle.rotation.z = -STAKE_SWEEP * float(k)
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
+	_clock += delta
 	if relay == null or _coil_mat == null:
 		return
 	_show_stakes(int(relay.stakes))
 	var glow: float = 0.3 + 0.5 * float(relay.stakes)
-	if relay.charging():
+	var charging: bool = relay.charging()
+	if charging:
 		glow += 1.5 * relay.progress()
 	_coil_mat.emission_energy_multiplier = glow
+	var calm := MotionPrefs.reduced_motion
+	var prog := float(relay.progress())
+	if _beacon_rotor != null and is_instance_valid(_beacon_rotor) and not calm:
+		var speed: float = 0.0 if spent else (3.8 * (0.5 + prog) if charging else 0.7 + 0.35 * float(relay.stakes))
+		_beacon_rotor.rotation.y = wrapf(_beacon_rotor.rotation.y + delta * speed, 0.0, TAU)
+	if _beacon_mat != null:
+		if spent:
+			_beacon_mat.albedo_color = Palette.CHARCOAL
+			_beacon_mat.emission_enabled = false
+		elif charging:
+			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 1.0)
+			var peak: float = (1.5 + 1.1 * prog) * (0.7 + 0.3 * wave)
+			_beacon_mat.albedo_color = Palette.AMBER
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.AMBER
+			_beacon_mat.emission_energy_multiplier = peak
+		else:
+			_beacon_mat.albedo_color = Palette.ARC
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.ARC
+			_beacon_mat.emission_energy_multiplier = 0.85 + 0.35 * float(relay.stakes)

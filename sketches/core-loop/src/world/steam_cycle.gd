@@ -93,3 +93,15 @@ func seconds_to_fire() -> float:
 	if phase == HOLDING:
 		return hold - t + sink + charge
 	return 0.0
+
+
+func visual_state() -> String:
+	match phase:
+		READY:
+			return "armed"
+		FIRING, HOLDING:
+			return "active"
+		RETURNING:
+			return "cooling"
+		_:
+			return "cooling" if gauge() < 0.85 else "armed"

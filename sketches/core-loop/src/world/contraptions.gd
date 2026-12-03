@@ -263,6 +263,9 @@ func reset() -> void:
 		v["spin"] = 0.0
 		v["door"].position = v["door_home"]
 		v["wheel"].rotation.z = 0.0
+		var bmat: StandardMaterial3D = v.get("beacon_mat")
+		if bmat != null:
+			bmat.albedo_color = Palette.AMBER
 		if v["plume"] != null:
 			v["plume"].visible = false
 	for s in sluice_valves:
@@ -1110,8 +1113,20 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		plume.visible = false
 		add_child(plume)
 		_dashed_ring(vfoot + Vector3.UP * 0.1, vent["radius"])
+	var beacon_mat := Palette.unshaded(Palette.AMBER)
+	var lamp := MeshInstance3D.new()
+	lamp.name = String(spec["id"]) + "_beacon"
+	var lcyl := CylinderMesh.new()
+	lcyl.top_radius = 0.22
+	lcyl.bottom_radius = 0.26
+	lcyl.height = 0.34
+	lamp.mesh = lcyl
+	lamp.material_override = beacon_mat
+	lamp.position = foot + Vector3.UP * 2.55
+	_range_part(lamp, DIAL_VIEW_END_M)
+	add_child(lamp)
 	return {"spec": spec, "wheel": wheel, "door": door, "door_home": door.position, "plume": plume, "open": false,
-		"sink": 0.0, "spin": 0.0, "at": wheel.position}
+		"sink": 0.0, "spin": 0.0, "at": wheel.position, "beacon_mat": beacon_mat}
 
 
 func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, facts: Array) -> void:
@@ -1136,6 +1151,9 @@ func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, fact
 	v["open"] = true
 	v["spin"] = 0.08
 	v["wheel"].rotation.z = 0.5
+	var bmat: StandardMaterial3D = v.get("beacon_mat")
+	if bmat != null:
+		bmat.albedo_color = Palette.CHARCOAL
 	facts.append({"kind": "fact", "fact": "valve_smashed", "at": at})
 	facts.append({"kind": "fact", "fact": "route_opened", "at": v["door_home"]})
 	_open_cache(v, at, facts)
@@ -1677,6 +1695,7 @@ func _dial(at: Vector3, spec := {}) -> MeshInstance3D:
 		needle.position = at + Vector3.UP * 3.4 + Vector3(0.0, 0.0, 0.12)
 		_range_part(needle, DIAL_VIEW_END_M)
 		add_child(needle)
+		_attach_dial_beacon(needle, at + Vector3.UP * 4.55)
 		return needle
 	var post := MeshInstance3D.new()
 	post.mesh = PropMeshes.dial_post()
@@ -1704,11 +1723,37 @@ func _dial(at: Vector3, spec := {}) -> MeshInstance3D:
 	needle.position = face.position + Vector3(0.0, 0.0, 0.12)
 	_range_part(needle, DIAL_VIEW_END_M)
 	add_child(needle)
+	_attach_dial_beacon(needle, face.position + Vector3.UP * 1.15)
 	return needle
 
 
+func _attach_dial_beacon(needle: MeshInstance3D, at: Vector3) -> void:
+	var bmat := Palette.unshaded(Palette.AMBER)
+	var lamp := MeshInstance3D.new()
+	lamp.name = "DialStateBeacon"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.18
+	cyl.bottom_radius = 0.22
+	cyl.height = 0.28
+	lamp.mesh = cyl
+	lamp.material_override = bmat
+	lamp.position = at
+	_range_part(lamp, DIAL_VIEW_END_M)
+	add_child(lamp)
+	needle.set_meta("beacon_mat", bmat)
+
+
 static func _needle(needle: MeshInstance3D, g: float) -> void:
-	needle.rotation.z = -lerpf(-2.1, 2.1, clampf(g, 0.0, 1.0))
+	var clamped := clampf(g, 0.0, 1.0)
+	needle.rotation.z = -lerpf(-2.1, 2.1, clamped)
+	var bmat: StandardMaterial3D = needle.get_meta("beacon_mat", null)
+	if bmat != null:
+		if clamped >= 0.92:
+			bmat.albedo_color = Palette.ARC
+		elif clamped >= 0.45:
+			bmat.albedo_color = Palette.AMBER
+		else:
+			bmat.albedo_color = Palette.RUST.darkened(0.25)
 
 
 func _puff(at: Vector3, size: float) -> void:

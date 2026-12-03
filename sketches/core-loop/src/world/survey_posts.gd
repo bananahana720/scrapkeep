@@ -213,6 +213,10 @@ func _knock(row: Dictionary, index: int, velocity: Vector3) -> void:
 	row["down"][index] = true
 	row["hit"] += 1
 	var post: Node3D = row["posts"][index]
+	var beacon_mat: StandardMaterial3D = post.get_meta("beacon_mat", null)
+	if beacon_mat != null:
+		beacon_mat.albedo_color = Palette.CHARCOAL
+		beacon_mat.emission_enabled = false
 	var axis := Vector3.UP.cross(velocity.normalized()).normalized()
 	var fallen := Basis(axis, PI * 0.47) * post.global_transform.basis
 	var tween := post.create_tween()
@@ -224,6 +228,7 @@ func _post() -> Node3D:
 	var loaded := ModelKit.whole(STAKE, post)
 	if loaded != null:
 		PropMeshes.weather_node_materials(post, 2.2)
+		_attach_post_beacon(post)
 		return post
 	var pole := MeshInstance3D.new()
 	pole.mesh = PropMeshes.survey_stake_pole(HEIGHT_M)
@@ -237,4 +242,20 @@ func _post() -> Node3D:
 	pennant.material_override = PropMeshes.weathered_material(Palette.AMBER, 0.58, 0.28, 1.1, "survey_pennant", true, 1.8)
 	pennant.position = Vector3(0.76, HEIGHT_M - 0.52, 0.0)
 	post.add_child(pennant)
+	_attach_post_beacon(post)
 	return post
+
+
+func _attach_post_beacon(post: Node3D) -> void:
+	var mat := Palette.solid(Palette.AMBER, 1.2)
+	var cap := MeshInstance3D.new()
+	cap.name = "SurveyBeaconCap"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.14
+	cyl.bottom_radius = 0.18
+	cyl.height = 0.24
+	cap.mesh = cyl
+	cap.material_override = mat
+	cap.position = Vector3.UP * (HEIGHT_M + 0.12)
+	post.add_child(cap)
+	post.set_meta("beacon_mat", mat)

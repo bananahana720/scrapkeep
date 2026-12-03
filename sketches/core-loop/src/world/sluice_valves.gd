@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 class ValveBiteBody extends StaticBody3D:
@@ -263,8 +264,9 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 
 	var sheet := _build_water_sheet(lane_from, dir, length, half_width)
 	_stage_parent().add_child(sheet)
+	var indicators := _build_valve_indicators(holder)
 
-	return {
+	var entry := {
 		"id": id,
 		"spec": spec,
 		"holder": holder,
@@ -274,6 +276,9 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		"socket_bite": bite_socket,
 		"bite_body": bite_body,
 		"sheet": sheet,
+		"gauge_needle": indicators["needle"],
+		"beacon_mat": indicators["beacon_mat"],
+		"indicator_clock": 0.0,
 		"sheet_base_y": lane_from.y,
 		"foot": foot,
 		"lane_from": lane_from,
@@ -302,6 +307,95 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		"props_broken": 0,
 		"last_ball_toss": Vector3.ZERO,
 	}
+	_sync_valve_indicators(entry)
+	return entry
+
+
+func _build_valve_indicators(holder: Node3D) -> Dictionary:
+	var panel := Node3D.new()
+	panel.name = "ValvePressureGauge"
+	panel.position = Vector3(0.95, 2.1, 0.0)
+	holder.add_child(panel)
+	var face := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.34
+	disc.bottom_radius = 0.34
+	disc.height = 0.08
+	face.mesh = disc
+	face.rotation.x = PI * 0.5
+	face.material_override = Palette.solid(Palette.SAND)
+	panel.add_child(face)
+	var needle := Node3D.new()
+	needle.name = "PressureNeedle"
+	needle.position = Vector3(0.0, 0.0, 0.06)
+	panel.add_child(needle)
+	var hand := MeshInstance3D.new()
+	var hand_box := BoxMesh.new()
+	hand_box.size = Vector3(0.06, 0.28, 0.03)
+	hand.mesh = hand_box
+	hand.position = Vector3(0.0, 0.11, 0.0)
+	hand.material_override = Palette.solid(Palette.CHARCOAL)
+	needle.add_child(hand)
+	var beacon_mat := Palette.solid(Palette.ARC, 1.2)
+	var lamp := MeshInstance3D.new()
+	lamp.name = "ValveBeaconLamp"
+	var lcyl := CylinderMesh.new()
+	lcyl.top_radius = 0.2
+	lcyl.bottom_radius = 0.24
+	lcyl.height = 0.34
+	lamp.mesh = lcyl
+	lamp.material_override = beacon_mat
+	lamp.position = Vector3(0.0, 2.75, 0.0)
+	holder.add_child(lamp)
+	return {"needle": needle, "beacon_mat": beacon_mat}
+
+
+func _sync_valve_indicators(v: Dictionary) -> void:
+	var needle: Node3D = v.get("gauge_needle")
+	var mat: StandardMaterial3D = v.get("beacon_mat")
+	var st := String(v["state"])
+	var calm := MotionPrefs.reduced_motion
+	var clock := float(v.get("indicator_clock", 0.0))
+	if needle != null:
+		var frac := 1.0
+		match st:
+			"ready":
+				frac = 1.0
+			"warning", "surging":
+				frac = 1.0 if calm else 0.92 + 0.08 * sin(clock * 22.0)
+			"draining":
+				frac = clampf(float(v["water_level"]), 0.0, 1.0)
+			"charging":
+				frac = clampf(1.0 - float(v["charge_left"]) / maxf(0.1, float(v["charge"])), 0.0, 1.0)
+		needle.rotation.z = lerpf(PI * 0.7, -PI * 0.7, frac)
+	if mat != null:
+		match st:
+			"ready":
+				mat.albedo_color = Palette.ARC
+				mat.emission_enabled = true
+				mat.emission = Palette.ARC
+				mat.emission_energy_multiplier = 1.3
+			"warning":
+				var wave := 1.0 if calm else 0.5 + 0.5 * sin(clock * TAU * 2.0)
+				mat.albedo_color = Palette.HAZARD
+				mat.emission_enabled = true
+				mat.emission = Palette.HAZARD
+				mat.emission_energy_multiplier = 1.4 + 1.0 * wave
+			"surging":
+				mat.albedo_color = Palette.HAZARD
+				mat.emission_enabled = true
+				mat.emission = Palette.HAZARD
+				mat.emission_energy_multiplier = 2.4
+			"draining":
+				mat.albedo_color = Palette.AMBER
+				mat.emission_enabled = true
+				mat.emission = Palette.AMBER
+				mat.emission_energy_multiplier = 0.75
+			_:
+				mat.albedo_color = Palette.AMBER.darkened(0.4)
+				mat.emission_enabled = true
+				mat.emission = Palette.AMBER
+				mat.emission_energy_multiplier = 0.25 + 0.55 * clampf(1.0 - float(v["charge_left"]) / maxf(0.1, float(v["charge"])), 0.0, 1.0)
 
 
 func _build_water_sheet(lane_from: Vector3, dir: Vector3, length: float, half_width: float) -> MeshInstance3D:
@@ -368,8 +462,10 @@ func _reset_valve(v: Dictionary) -> void:
 	v["ball_hits"] = 0
 	v["props_broken"] = 0
 	v["last_ball_toss"] = Vector3.ZERO
+	v["indicator_clock"] = 0.0
 	(v["wheel"] as Node3D).rotation.z = 0.0
 	(v["sheet"] as MeshInstance3D).visible = false
+	_sync_valve_indicators(v)
 
 
 func _drop_hazard(v: Dictionary) -> void:
@@ -418,6 +514,7 @@ func _arm_valve(v: Dictionary) -> bool:
 	v["yanks_triggered"] = int(v["yanks_triggered"]) + 1
 	v["wheel_angle"] = maxf(float(v["wheel_angle"]), YANK_OPEN_RAD)
 	(v["wheel"] as Node3D).rotation.z = float(v["wheel_angle"])
+	_sync_valve_indicators(v)
 	_publish_world_fact("sluice_warning", v["foot"])
 	return true
 
@@ -455,6 +552,7 @@ func _step_valve(v: Dictionary, delta: float, motion: Dictionary, kit, facts: Ar
 	v["hooked"] = hooked_now
 	var wheel: Node3D = v["wheel"]
 	var sheet: MeshInstance3D = v["sheet"]
+	v["indicator_clock"] = float(v.get("indicator_clock", 0.0)) + delta
 
 	match String(v["state"]):
 		"ready":
@@ -538,6 +636,7 @@ func _step_valve(v: Dictionary, delta: float, motion: Dictionary, kit, facts: Ar
 			if left <= 0.0:
 				v["state"] = "ready"
 				v["yank_turn"] = 0.0
+	_sync_valve_indicators(v)
 
 
 func _enter_drain(v: Dictionary) -> void:
