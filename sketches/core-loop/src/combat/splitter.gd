@@ -3,6 +3,8 @@ extends "res://src/combat/counter.gd"
 const CUES := "res://src/combat/special_cues.gd"
 const POD := "splitter_pod"
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 const BODY_GLB := "res://assets/models/world_one/enemy_splitter.glb"
 const PIECE_GLB := "res://assets/models/world_one/enemy_splitter_piece.glb"
 
@@ -224,17 +226,50 @@ class Pop extends Node3D:
 	var offsets: Array[Vector3] = []
 	var _left := POP_DELAY
 	var _shell: MeshInstance3D
+	var _seam_mat: StandardMaterial3D
+
+	static func _build_pop_mesh() -> ArrayMesh:
+		var mesh := ArrayMesh.new()
+		var st_hull := SurfaceTool.new()
+		st_hull.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st_seam := SurfaceTool.new()
+		st_seam.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var r := BODY_RADIUS * 1.1
+		# Tri-lobe pressurized split-spore shell bounded strictly to BODY_RADIUS * 1.1.
+		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, r * 0.62, 0.0), r * 0.66, r * 0.42, r * 0.32, 9, 0.04)
+		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, -r * 0.62, 0.0), r * 0.44, r * 0.66, r * 0.32, 9, 0.04)
+		Projectile.add_bolt_ring(st_hull, Vector3(0.0, r * 0.78, 0.0), r * 0.34, 6, 0.055, 0.05)
+		for i in SPLIT_PODS:
+			var lobe_a := TAU * float(i) / float(SPLIT_PODS)
+			var lobe_xf := Transform3D(Basis(Vector3.UP, lobe_a), Vector3(cos(lobe_a) * r * 0.44, 0.0, sin(lobe_a) * r * 0.44))
+			Projectile.add_bevel_box(st_hull, Vector3.ZERO, Vector3(r * 0.56, r * 1.10, r * 0.68), 0.07, lobe_xf)
+			var seam_a := lobe_a + PI / float(SPLIT_PODS)
+			var seam_xf := Transform3D(Basis(Vector3.UP, seam_a), Vector3(cos(seam_a) * r * 0.56, 0.0, sin(seam_a) * r * 0.56))
+			Projectile.add_bevel_box(st_seam, Vector3.ZERO, Vector3(r * 0.42, r * 0.96, 0.14), 0.03, seam_xf)
+		# Internal aposematic pressure core and equatorial fracture collar.
+		Projectile.add_bevel_cyl(st_seam, Vector3.ZERO, r * 0.54, r * 0.54, r * 1.02, 9, 0.04)
+		Projectile.add_bevel_ring(st_seam, Vector3.ZERO, r * 0.62, r * 0.92, r * 0.22, 9, 0.03)
+		st_hull.generate_tangents()
+		st_hull.commit(mesh)
+		mesh.surface_set_name(0, "spore_hull")
+		st_seam.generate_tangents()
+		st_seam.commit(mesh)
+		mesh.surface_set_name(1, "spore_seam")
+		return mesh
 
 	func _ready() -> void:
 		add_to_group(PENDING)
 		if is_instance_valid(combat) and combat.ctx != null:
 			combat.ctx.events.stage_content_cleared.connect(_on_cleared)
-		var sphere := SphereMesh.new()
-		sphere.radius = BODY_RADIUS * 1.1
-		sphere.height = BODY_RADIUS * 2.2
 		_shell = MeshInstance3D.new()
-		_shell.mesh = sphere
-		_shell.material_override = Palette.solid(SEAM_WHITE, SEAM_FLARE * 2.0)
+		_shell.name = "SplitSporeShell"
+		_shell.mesh = _build_pop_mesh()
+		var hull_mat := Palette.solid(Palette.RUST)
+		hull_mat.roughness = 0.64
+		hull_mat.metallic = 0.32
+		_shell.set_surface_override_material(0, hull_mat)
+		_seam_mat = Palette.solid(SEAM_BRASS, FlashGuard.spike(SEAM_IDLE, SEAM_FLARE))
+		_shell.set_surface_override_material(1, _seam_mat)
 		add_child(_shell)
 
 	func _on_cleared(_reason: String) -> void:
@@ -243,7 +278,16 @@ class Pop extends Node3D:
 
 	func _physics_process(delta: float) -> void:
 		_left -= delta
-		_shell.scale = Vector3.ONE * lerpf(1.0, 1.3, 1.0 - _left / POP_DELAY)
+		var u := clampf(1.0 - _left / POP_DELAY, 0.0, 1.0)
+		var pulse := 0.0 if MotionPrefs.reduced_motion else 0.06 * sin(u * TAU * FlashGuard.rate(4.0))
+		_shell.scale = Vector3.ONE * (lerpf(1.0, 1.28, u) + pulse)
+		if not MotionPrefs.reduced_motion:
+			_shell.rotate_y(TAU * 2.2 * delta)
+		if _seam_mat != null:
+			var hot := SEAM_BRASS.lerp(Palette.HAZARD, u * 0.85).lerp(SEAM_WHITE, FlashGuard.whiten(u * 0.45))
+			_seam_mat.albedo_color = hot
+			_seam_mat.emission = hot
+			_seam_mat.emission_energy_multiplier = FlashGuard.spike(SEAM_IDLE, lerpf(SEAM_IDLE, 1.75, u))
 		if _left > 0.0:
 			return
 		set_physics_process(false)

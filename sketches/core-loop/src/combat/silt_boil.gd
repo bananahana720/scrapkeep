@@ -5,6 +5,10 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 
 const FIGHT_RADIUS := 30.0
 const LOOP_WINDOW := 10.0
@@ -42,6 +46,12 @@ var _sample_clock := 0.0
 var _rest := 0.0
 var _ring: Node3D = null
 var _ring_age := 0.0
+var _vent: Node3D = null
+var _vent_core: MeshInstance3D = null
+var _vent_core_mat: StandardMaterial3D = null
+var _outer_mesh: ArrayMesh
+var _core_mesh: ArrayMesh
+var _outer_mat: StandardMaterial3D
 
 
 func setup(ctx, terrain_ref = null) -> void:
@@ -96,7 +106,9 @@ func step(delta: float, enemies: Array) -> void:
 			quelled.emit(Vector3.ZERO)
 			return
 		_ring_age += delta
-		_ring.set_progress(_ring_age / WARN)
+		var progress := clampf(_ring_age / WARN, 0.0, 1.0)
+		_ring.set_progress(progress)
+		_step_vent(delta, progress)
 		if _ring_age >= WARN:
 			_erupt(k, enemies)
 		return
@@ -105,6 +117,7 @@ func step(delta: float, enemies: Array) -> void:
 		return
 	var at := PackPressure.predict(_ctx.player, WARN)
 	_ring = Telegraph.ring(_ctx.root, _terrain, Threat.Type.INSTANT, at, RADIUS)
+	_spawn_vent(_ring.center)
 	_ring_age = 0.0
 	boils += 1
 	rumbled.emit(at, WARN)
@@ -229,7 +242,105 @@ func _drop_ring() -> void:
 	if is_instance_valid(_ring):
 		_ring.queue_free()
 	_ring = null
+	if is_instance_valid(_vent):
+		_vent.queue_free()
+	_vent = null
+	_vent_core = null
+	_vent_core_mat = null
 	_ring_age = 0.0
+
+
+func _spawn_vent(at: Vector3) -> void:
+	if _ctx == null or _ctx.root == null:
+		return
+	if is_instance_valid(_vent):
+		_vent.queue_free()
+	_ensure_vent_assets()
+	_vent = Node3D.new()
+	_vent.name = "SiltBoilVent"
+	_ctx.root.add_child(_vent)
+	_vent.position = at + Vector3.UP * 0.04
+	var outer := MeshInstance3D.new()
+	outer.name = "BoilPressureRing"
+	outer.mesh = _outer_mesh
+	outer.material_override = _outer_mat
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vent.add_child(outer)
+	_vent_core_mat = Palette.solid(Palette.AMBER, Enemy.FlashGuard.spike(0.4, 0.9))
+	_vent_core = MeshInstance3D.new()
+	_vent_core.name = "BoilCore"
+	_vent_core.mesh = _core_mesh
+	_vent_core.material_override = _vent_core_mat
+	_vent_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vent.add_child(_vent_core)
+	_step_vent(0.0, 0.0)
+
+
+func _step_vent(delta: float, progress: float) -> void:
+	if not is_instance_valid(_vent_core) or _vent_core_mat == null:
+		return
+	var u := clampf(progress, 0.0, 1.0)
+	var pulse := 0.0
+	if not MotionPrefs.reduced_motion:
+		var hz := Enemy.FlashGuard.rate(lerpf(1.5, 4.0, u))
+		pulse = 0.5 + 0.5 * sin(u * TAU * hz)
+		_vent_core.rotate_y(lerpf(0.6, 2.2, u) * delta)
+	var radial := lerpf(0.86, 1.04, u) + 0.04 * pulse
+	var lift := lerpf(0.55, 1.75, u) + 0.18 * pulse
+	_vent_core.scale = Vector3(radial, lift, radial)
+	var tint := Palette.AMBER.lerp(Palette.HAZARD, u)
+	_vent_core_mat.albedo_color = tint
+	_vent_core_mat.emission = tint
+	_vent_core_mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.35, lerpf(0.45, 1.35, u) + 0.25 * pulse)
+
+
+func _ensure_vent_assets() -> void:
+	if _outer_mesh == null:
+		_outer_mesh = _build_outer_mesh()
+	if _core_mesh == null:
+		_core_mesh = _build_core_mesh()
+	if _outer_mat == null:
+		_outer_mat = Palette.solid(Color("4a3a2a"))
+		_outer_mat.roughness = 0.88
+		_outer_mat.metallic = 0.12
+
+
+static func _build_outer_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RADIUS
+	# Layered outer venting pressure collar locked strictly inside RADIUS.
+	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.84, r * 0.99, 0.14, 16, 0.025)
+	Projectile.add_bevel_ring(st, Vector3(0.0, 0.03, 0.0), r * 0.52, r * 0.66, 0.09, 16, 0.02)
+	# Eight angled churning earth crust fins around the pressure perimeter.
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var tilt := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.28)
+		var xf := Transform3D(tilt, Vector3(cos(a) * r * 0.82, 0.10, sin(a) * r * 0.82))
+		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.55, 0.22, 0.95), 0.03, xf)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "boil_pressure_ring")
+	return mesh
+
+
+static func _build_core_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RADIUS
+	# Inner boiling vent ring and fractured central blister cone.
+	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.26, r * 0.44, 0.12, 12, 0.02)
+	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.08, 0.0), r * 0.24, r * 0.10, 0.16, 10, 0.02)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + PI * 0.25
+		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.32, 0.09, sin(a) * r * 0.32))
+		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.28, 0.16, 0.62), 0.02, xf)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "boil_core")
+	return mesh
 
 
 static func set_piece(enemy) -> bool:

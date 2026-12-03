@@ -1,6 +1,10 @@
 extends RefCounted
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Projectile := preload("res://src/combat/projectile.gd")
 
 const CELL := 3.0
 const WINDOW := 14.0
@@ -19,6 +23,7 @@ var _settle_clock := 0.0
 var _cells := {}
 var _last := Vector2i(1 << 30, 1 << 30)
 var _discs := {}
+var _churn_mesh: ArrayMesh
 
 
 func setup(ctx) -> void:
@@ -78,6 +83,28 @@ func step(delta: float) -> void:
 	if _settle_clock >= 1.0:
 		_settle_clock = 0.0
 		_settle()
+	_pulse_patches()
+
+
+func _pulse_patches() -> void:
+	if _discs.is_empty():
+		return
+	var calm := MotionPrefs.reduced_motion or Enemy.FlashGuard.on
+	var hz := Enemy.FlashGuard.rate(2.2)
+	for cell in _discs:
+		var patch: MeshInstance3D = _discs[cell]
+		if not is_instance_valid(patch):
+			continue
+		var rec: Dictionary = _cells.get(cell, {})
+		var level := mini(int(rec.get("passes", 1)) - 1, MAX_LEVEL)
+		if level < 2:
+			continue
+		var base_y := 0.72 + 0.32 * float(level)
+		if calm:
+			patch.scale.y = base_y
+		else:
+			var phase := float(cell.x * 13 + cell.y * 29) * 0.4
+			patch.scale.y = base_y * (1.0 + 0.14 * sin(_clock * TAU * hz + phase))
 
 
 func _cell(at: Vector3) -> Vector2i:
@@ -106,25 +133,35 @@ func _paint(cell: Vector2i, ball: Vector3) -> void:
 		churned_cells += 1
 		if _discs.size() >= MAX_DISCS:
 			_drop_disc(_discs.keys()[0])
+		if _churn_mesh == null:
+			_churn_mesh = _build_churn_mesh()
 		var disc := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = CELL * 0.62
-		mesh.bottom_radius = CELL * 0.62
-		mesh.height = 0.04
-		mesh.radial_segments = 12
-		disc.mesh = mesh
+		disc.name = "ChurnPatch"
+		disc.mesh = _churn_mesh
 		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.roughness = 0.92
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		Palette.surface_grain(mat)
 		disc.material_override = mat
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_ctx.root.add_child(disc)
 		var centre := Vector3((cell.x + 0.5) * CELL, 0.0, (cell.y + 0.5) * CELL)
 		var floor_y: float = _ctx.terrain.height(centre.x, centre.z) if _ctx.terrain != null else ball.y - 0.9
 		disc.global_position = Vector3(centre.x, floor_y + 0.03, centre.z)
+		disc.rotation.y = fmod(absf(float(cell.x * 73 + cell.y * 139)), TAU)
 		_discs[cell] = disc
-	var mat: StandardMaterial3D = _discs[cell].material_override
-	mat.albedo_color = Color(SILT, 0.35 + 0.2 * level)
+	var patch: MeshInstance3D = _discs[cell]
+	var mat: StandardMaterial3D = patch.material_override
+	var ratio := clampf(float(level) / float(MAX_LEVEL), 0.0, 1.0)
+	var tone := SILT.lerp(Palette.RUST.darkened(0.35), ratio * 0.55)
+	mat.albedo_color = Color(tone, 0.45 + 0.17 * level)
+	if level >= 2:
+		mat.emission_enabled = true
+		mat.emission = Palette.RUST.lerp(Palette.AMBER, ratio * 0.45)
+		mat.emission_energy_multiplier = Enemy.FlashGuard.spike(0.06, 0.10 + 0.12 * ratio)
+	else:
+		mat.emission_enabled = false
+	patch.scale = Vector3(1.0, 0.72 + 0.32 * float(level), 1.0)
 
 
 func _drop_disc(cell: Vector2i) -> void:
@@ -133,3 +170,22 @@ func _drop_disc(cell: Vector2i) -> void:
 		if is_instance_valid(disc):
 			disc.queue_free()
 		_discs.erase(cell)
+
+
+static func _build_churn_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := CELL * 0.62
+	# Recessed silt bed, layered venting pressure rings, and churning earth fins locked to CELL * 0.62.
+	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.012, 0.0), r * 0.94, r * 0.90, 0.025, 14, 0.008)
+	Projectile.add_bevel_ring(st, Vector3(0.0, 0.04, 0.0), r * 0.72, r, 0.08, 14, 0.018)
+	Projectile.add_bevel_ring(st, Vector3(0.0, 0.032, 0.0), r * 0.34, r * 0.50, 0.06, 12, 0.014)
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var xf := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.22), Vector3(cos(a) * r * 0.64, 0.055, sin(a) * r * 0.64))
+		Projectile.add_bevel_box(st, Vector3.ZERO, Vector3(0.24, 0.10, r * 0.44), 0.018, xf)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "churn_ground_patch")
+	return mesh

@@ -3,6 +3,7 @@ extends "res://src/combat/counter.gd"
 const Projectile := preload("res://src/combat/projectile.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SPECIAL_CUES := "res://src/combat/special_cues.gd"
 
 signal special_tell(moment: String)
@@ -83,7 +84,7 @@ static var _column_shapes: Dictionary = {}
 static var _mast_meshes: Dictionary = {}
 static var _mast_charcoal: StandardMaterial3D
 static var _mast_rust: StandardMaterial3D
-static var _pod_mesh: CapsuleMesh
+static var _pod_mesh: ArrayMesh
 static var _pod_mat: StandardMaterial3D
 static var _special_cues = null
 static var _special_cues_checked := false
@@ -127,11 +128,9 @@ static func _get_column_shape(height: float) -> BoxShape3D:
 	return _column_shapes[key] as BoxShape3D
 
 
-static func _get_pod_mesh() -> CapsuleMesh:
+static func _get_pod_mesh() -> ArrayMesh:
 	if _pod_mesh == null:
-		_pod_mesh = CapsuleMesh.new()
-		_pod_mesh.radius = POD_RADIUS
-		_pod_mesh.height = POD_RADIUS * 3.0
+		_pod_mesh = EnemyBossCraft.dispatch_pod(POD_RADIUS, POD_RADIUS * 3.0)
 	return _pod_mesh
 
 
@@ -139,6 +138,32 @@ static func _get_pod_mat() -> StandardMaterial3D:
 	if _pod_mat == null:
 		_pod_mat = Palette.solid(Palette.BRASS, 0.6)
 	return _pod_mat
+
+
+static func _apply_flush_pod_materials(pod: MeshInstance3D) -> void:
+	if pod == null:
+		return
+	var hull_mat := EnemyBossCraft.craft_shader_material(
+		"dispatch_flush_hull", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.RUST, 0.56, 0.42, Palette.HAZARD, 0.35
+	)
+	var band_mat := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.35))
+	pod.material_override = null
+	pod.set_surface_override_material(0, hull_mat)
+	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
+		pod.set_surface_override_material(1, band_mat)
+
+
+static func _apply_return_pod_materials(pod: MeshInstance3D) -> void:
+	if pod == null:
+		return
+	var hull_mat := Palette.solid(Palette.AMBER, FlashGuard.spike(0.25, 0.55))
+	hull_mat.metallic = 0.42
+	hull_mat.roughness = 0.38
+	var band_mat := Palette.solid(Palette.SAND, FlashGuard.spike(0.65, 1.25))
+	pod.material_override = null
+	pod.set_surface_override_material(0, hull_mat)
+	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
+		pod.set_surface_override_material(1, band_mat)
 
 
 static func _get_special_cues():
@@ -472,7 +497,7 @@ class ReturningCargoPod extends Node3D:
 		var eased := u * u
 		var pos := from_pos.lerp(to_pos, eased)
 		global_position = pos
-		if is_instance_valid(pod_node):
+		if is_instance_valid(pod_node) and not MotionPrefs.reduced_motion:
 			pod_node.rotate_x(TAU * 3.0 * delta)
 		if _age >= flight:
 			rig._on_cargo_pod_impact()
@@ -516,7 +541,7 @@ func _return_cargo_pod() -> void:
 	if moved_pod.get_parent() != null:
 		moved_pod.get_parent().remove_child(moved_pod)
 	moved_pod.position = Vector3.ZERO
-	moved_pod.material_override = Palette.solid(Palette.AMBER, 1.6)
+	_apply_return_pod_materials(moved_pod)
 	ret.add_child(moved_pod)
 	ret.pod_node = moved_pod
 	_return_pod = ret
@@ -636,7 +661,7 @@ func _pose() -> void:
 		if warn and _flush_active:
 			_signal_material.emission_enabled = true
 			_signal_material.emission = Palette.HAZARD
-			var pulse := 0.5 + 0.5 * sin(_t * TAU * 4.0)
+			var pulse := 0.75 if MotionPrefs.reduced_motion else (0.5 + 0.5 * sin(_t * TAU * FlashGuard.rate(4.0)))
 			_signal_material.emission_energy_multiplier = FlashGuard.spike(0.8, 3.2 * pulse)
 		else:
 			_signal_material.emission_enabled = warn or escalation > 0
@@ -655,10 +680,10 @@ func _pose() -> void:
 	if _pod == null:
 		_pod = MeshInstance3D.new()
 		_pod.name = "DispatchPod"
-		_pod.mesh = EnemyBossCraft.dispatch_pod(POD_RADIUS, POD_RADIUS * 3.0)
+		_pod.mesh = _get_pod_mesh()
 		if _flush_active:
 			_pod.scale = Vector3.ONE * 1.4
-			_pod.material_override = Palette.solid(Palette.HAZARD, 1.0)
+			_apply_flush_pod_materials(_pod)
 		else:
 			EnemyBossCraft.apply_dispatch_pod_materials(_pod)
 		world_root.add_child(_pod)
@@ -673,7 +698,10 @@ func _pose() -> void:
 		var ref := Vector3.RIGHT if absf(y_axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 		var x_axis := y_axis.cross(ref).normalized()
 		var z_axis := x_axis.cross(y_axis).normalized()
-		_pod.global_basis = Basis(x_axis, y_axis, z_axis).scaled(_pod.scale)
+		var flight_basis := Basis(x_axis, y_axis, z_axis)
+		if not MotionPrefs.reduced_motion:
+			flight_basis = flight_basis * Basis(Vector3.UP, s * (7.5 if _flush_active else 4.2))
+		_pod.global_basis = flight_basis.scaled(_pod.scale)
 
 
 func _exit_tree() -> void:
