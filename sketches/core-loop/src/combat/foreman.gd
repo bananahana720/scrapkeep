@@ -76,6 +76,7 @@ static var _sockets: Dictionary = {}
 static var _asset_warned := false
 static var _sync_ring_mesh: ArrayMesh
 static var _sync_ring_material: StandardMaterial3D
+static var _horn_pulse_mesh: ArrayMesh
 
 
 static func reset_for_tests() -> void:
@@ -84,6 +85,7 @@ static func reset_for_tests() -> void:
 	_asset_warned = false
 	_sync_ring_mesh = null
 	_sync_ring_material = null
+	_horn_pulse_mesh = null
 
 
 static func _build_horn_bell_mesh() -> ArrayMesh:
@@ -279,7 +281,9 @@ func _build_tethers() -> void:
 	add_child(_sync_ring)
 	_horn_pulse = MeshInstance3D.new()
 	_horn_pulse.name = "ForemanHornPulse"
-	_horn_pulse.mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
+	if _horn_pulse_mesh == null:
+		_horn_pulse_mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
+	_horn_pulse.mesh = _horn_pulse_mesh
 	_horn_pulse_mat = Palette.solid(Palette.AMBER, 2.4, false)
 	_horn_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_horn_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -295,7 +295,8 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 func _pose() -> void:
 	var delta := get_physics_process_delta_time()
 	if not _flung:
-		_step_lamp_anticipation(delta)
+		if _lamp_rig == null:
+			_step_lamp_anticipation(delta)
 		_pose_lamps()
 		return
 	for i in lamps.size():
