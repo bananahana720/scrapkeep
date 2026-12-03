@@ -133,7 +133,7 @@ func _fight() -> void:
 
 	# Let the next ATTACK_PERIOD run out before the kill, so the commit after the opener
 	# is seen.
-	for _i in int(mod.ATTACK_PERIOD * TICKS) + 10:
+	for _i in int(ChallengeDials.period("mind", mod.ATTACK_PERIOD, 4) * TICKS) + 10:
 		await physics_frame
 	frames = 0
 	while Harness._alive(Harness.target(mod)) and frames < KILL_CAP:
@@ -151,7 +151,7 @@ func _opener_once(mod, first4: int) -> void:
 		_t.check("the plate opener was committed", false, "no phase 4 telegraph")
 		return
 	var opener: Dictionary = _telegraphs[first4]
-	var period := int(mod.ATTACK_PERIOD * TICKS) - 2
+	var period := int(ChallengeDials.period("mind", mod.ATTACK_PERIOD, 4) * TICKS) - 2
 	var plates := 0
 	var next = null
 	for t in _telegraphs.slice(first4):
