@@ -354,83 +354,173 @@ func build_props(parent: Node3D, ground: Callable) -> void:
 	pylon_wall(parent, ground.call(52.0, 80.0, 0.0), 22.0, 8.0, -0.4)
 	var house: Vector3 = ground.call(PUMP_HOUSE.x, PUMP_HOUSE.y, 0.0)
 	box(parent, Vector3(18.0, 10.0, 12.0), house + Vector3.UP * 4.5, concrete)
-	var windows := MeshInstance3D.new()
-	var glow := BoxMesh.new()
-	glow.size = Vector3(18.4, 1.6, 12.4)
-	windows.mesh = glow
-	windows.material_override = Palette.solid(Palette.AMBER, 1.6)
-	windows.position = house + Vector3.UP * 6.5
-	parent.add_child(windows)
+	_control_house_trim(parent, house)
 	_reactor_vent(parent, ground, enamel, light)
 	_swaps(parent, ground)
 
 
 func _landmark(parent: Node3D, ground: Callable, enamel: Material, light: Material, copper: Material, rust: Material) -> void:
+	var pillar_mat := CraftPropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15), 0.68, 0.28, 0.0, "gorge_pillar_enamel")
+	var conduit_mat := CraftPropMeshes.weathered_material(Palette.COPPER, 0.56, 0.44, 0.0, "gorge_conduit_copper")
+	var band_mat := CraftPropMeshes.weathered_material(Palette.RUST, 0.64, 0.38, 0.0, "gorge_band_rust")
 	var foot: Vector3 = ground.call(TOWER.x, TOWER.z, 0.0)
-	cylinder(parent, TOWER_RADIUS, TOWER_HEIGHT, foot + Vector3.UP * TOWER_HEIGHT * 0.5, enamel)
+	_crafted_pillar_body(parent, TOWER_RADIUS, TOWER_HEIGHT, foot + Vector3.UP * TOWER_HEIGHT * 0.5, pillar_mat)
 	_seams(parent, foot, TOWER_RADIUS, TOWER_HEIGHT, light)
 	for s in SATELLITES:
 		var at: Vector2 = s["at"]
 		var f: Vector3 = ground.call(at.x, at.y, 0.0)
-		cylinder(parent, s["radius"], s["height"], f + Vector3.UP * float(s["height"]) * 0.5, enamel)
+		_crafted_pillar_body(parent, s["radius"], s["height"], f + Vector3.UP * float(s["height"]) * 0.5, pillar_mat)
 		_seams(parent, f, s["radius"], s["height"], light)
-		_visual_cylinder(parent, 0.7, float(s["height"]) * 0.8, f + Vector3(float(s["radius"]) + 0.6, float(s["height"]) * 0.4, 0.0), copper)
-		_ring(parent, f + Vector3.UP * float(s["height"]) * 0.6, float(s["radius"]) + 1.4, rust)
+		_visual_cylinder(parent, 0.7, float(s["height"]) * 0.8, f + Vector3(float(s["radius"]) + 0.6, float(s["height"]) * 0.4, 0.0), conduit_mat)
+		_ring(parent, f + Vector3.UP * float(s["height"]) * 0.6, float(s["radius"]) + 1.4, band_mat)
 	for k in 3:
-		_ring(parent, foot + Vector3.UP * (24.0 + k * 22.0), TOWER_RADIUS + 1.6, rust)
+		_ring(parent, foot + Vector3.UP * (24.0 + k * 22.0), TOWER_RADIUS + 1.6, band_mat)
 		_visual_cylinder(parent, 0.9, TOWER_HEIGHT * 0.7, foot + Vector3(cos(k * 2.1) * (TOWER_RADIUS + 0.8), TOWER_HEIGHT * 0.35,
-			sin(k * 2.1) * (TOWER_RADIUS + 0.8)), copper)
-	var lamp := MeshInstance3D.new()
-	var bulb := SphereMesh.new()
-	bulb.radius = 3.2
-	bulb.height = 6.4
-	lamp.mesh = bulb
-	lamp.material_override = light
-	lamp.position = landmark
-	parent.add_child(lamp)
-	var omni := OmniLight3D.new()
-	omni.light_color = ANCIENT
-	omni.light_energy = 3.0
-	omni.omni_range = 60.0
-	omni.position = landmark
-	parent.add_child(omni)
+			sin(k * 2.1) * (TOWER_RADIUS + 0.8)), conduit_mat)
+	_tower_beacon(parent, landmark, enamel, copper, rust)
 
 
-func _seams(parent: Node3D, foot: Vector3, radius: float, height_m: float, light: Material) -> void:
+static func _crafted_pillar_body(parent: Node3D, radius: float, height_m: float, origin: Vector3, mat: Material) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = origin
+	var shape := CollisionShape3D.new()
+	var cyl_shape := CylinderShape3D.new()
+	cyl_shape.radius = radius
+	cyl_shape.height = height_m
+	shape.shape = cyl_shape
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	mesh.name = "MonolithPillarMesh"
+	mesh.mesh = crafted_pillar_mesh(radius, height_m, 12)
+	mesh.material_override = mat
+	mesh.set_meta("crafted_landmark", true)
+	body.add_child(mesh)
+	parent.add_child(body)
+	return body
+
+
+static func _tower_beacon(parent: Node3D, at: Vector3, _enamel: Material, _copper: Material, _rust: Material, add_light := true) -> void:
+	var cage := MeshInstance3D.new()
+	cage.name = "TowerBeaconCage"
+	cage.mesh = crafted_beacon_cage_mesh(3.35)
+	cage.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.35), 0.56, 0.48, 0.0, "tower_beacon_cage")
+	cage.position = at
+	cage.set_meta("crafted_landmark", true)
+	parent.add_child(cage)
+	var core := MeshInstance3D.new()
+	core.name = "TowerBeaconCore"
+	core.mesh = crafted_beacon_core_mesh(2.65)
+	core.material_override = CraftPropMeshes.weathered_material(ANCIENT, 0.32, 0.08, 2.4, "tower_beacon_core", false)
+	core.position = at
+	core.set_meta("crafted_landmark", true)
+	parent.add_child(core)
+	if add_light:
+		var omni := OmniLight3D.new()
+		omni.light_color = ANCIENT
+		omni.light_energy = 3.0
+		omni.omni_range = 60.0
+		omni.position = at
+		parent.add_child(omni)
+
+
+static func _control_house_trim(parent: Node3D, house: Vector3) -> void:
+	var frame := MeshInstance3D.new()
+	frame.name = "ControlHouseCornice"
+	frame.mesh = _control_house_frame_mesh()
+	frame.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.25), 0.62, 0.42, 0.0, "control_house_frame")
+	frame.position = house + Vector3.UP * 4.5
+	frame.set_meta("crafted_landmark", true)
+	parent.add_child(frame)
+	var clerestory := MeshInstance3D.new()
+	clerestory.name = "ControlHouseClerestory"
+	clerestory.mesh = _control_house_clerestory_mesh()
+	clerestory.material_override = CraftPropMeshes.weathered_material(Palette.AMBER, 0.36, 0.08, 1.6, "control_house_glow", false)
+	clerestory.position = house + Vector3.UP * 6.5
+	clerestory.set_meta("crafted_landmark", true)
+	parent.add_child(clerestory)
+
+
+static func _control_house_frame_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_control_house_frame", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 5.15, 0.0), Vector3(19.0, 0.85, 13.0), 0.14, 0.25)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 3.05, 0.0), Vector3(18.6, 0.42, 12.6), 0.08, 0.25)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.95, 0.0), Vector3(18.6, 0.42, 12.6), 0.08, 0.25)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -4.65, 0.0), Vector3(18.8, 0.75, 12.8), 0.12, 0.25)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx * 9.05, 0.2, sz * 6.05), Vector3(0.9, 10.2, 0.9), 0.1, 0.28)
+		for mx in [-4.5, 0.0, 4.5]:
+			for sz in [-1.0, 1.0]:
+				CraftPropMeshes.bevel_box(st, Vector3(mx, 2.0, sz * 6.18), Vector3(0.45, 2.1, 0.45), 0.06, 0.35)
+		for mz in [-2.4, 2.4]:
+			for sx in [-1.0, 1.0]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx * 9.18, 2.0, mz), Vector3(0.45, 2.1, 0.45), 0.06, 0.35)
+	)
+
+
+static func _control_house_clerestory_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_control_house_clerestory", func(st: SurfaceTool) -> void:
+		for bx in [-6.75, -2.25, 2.25, 6.75]:
+			for sz in [-1.0, 1.0]:
+				CraftPropMeshes.bevel_box(st, Vector3(bx, 0.0, sz * 6.12), Vector3(3.6, 1.35, 0.28), 0.05, 0.4)
+		for bz in [-4.1, 0.0, 4.1]:
+			for sx in [-1.0, 1.0]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx * 9.12, 0.0, bz), Vector3(0.28, 1.35, 2.9), 0.05, 0.4)
+	)
+
+
+func _seams(parent: Node3D, foot: Vector3, radius: float, height_m: float, _light: Material) -> void:
+	var ch_mat := CraftPropMeshes.weathered_material(Palette.CHARCOAL, 0.68, 0.35, 0.0, "pillar_seam_channel")
+	var glow_mat := CraftPropMeshes.weathered_material(ANCIENT, 0.32, 0.08, 2.4, "pillar_seam_glow", false)
+	var ch_mesh := crafted_seam_channel_mesh(height_m * 0.86, 0.96, 0.74)
+	var glow_mesh := crafted_seam_glow_mesh(height_m * 0.84, 0.34, 0.28)
 	for k in 4:
 		var a := k * PI * 0.5 + 0.4
 		var at := foot + Vector3(cos(a) * radius, height_m * 0.5, sin(a) * radius)
 		var groove := MeshInstance3D.new()
-		var g := BoxMesh.new()
-		g.size = Vector3(0.9, height_m * 0.86, 0.9)
-		groove.mesh = g
-		groove.material_override = Palette.solid(Palette.CHARCOAL)
+		groove.name = "PillarSeamChannel_%d" % k
+		groove.mesh = ch_mesh
+		groove.material_override = ch_mat
 		groove.position = at
-		parent.add_child(groove)
+		groove.rotation.y = -a
+		groove.set_meta("crafted_landmark", true)
+		parent.add_child(groove, true)
 		var seam := MeshInstance3D.new()
-		var s := BoxMesh.new()
-		s.size = Vector3(0.35, height_m * 0.84, 0.35)
-		seam.mesh = s
-		seam.material_override = light
+		seam.name = "PillarSeamGlow_%d" % k
+		seam.mesh = glow_mesh
+		seam.material_override = glow_mat
 		seam.position = at + Vector3(cos(a), 0.0, sin(a)) * 0.35
-		parent.add_child(seam)
+		seam.rotation.y = -a
+		seam.set_meta("crafted_landmark", true)
+		parent.add_child(seam, true)
 
 
-func _dish(parent: Node3D, _ground: Callable, enamel: Material, copper: Material) -> void:
+func _dish(parent: Node3D, _ground: Callable, _enamel: Material, copper: Material) -> void:
 	var height := func(r: float, a: float) -> float: return dish_profile(r, a)
 	var base := func(_x: float, _z: float) -> float: return DISH.y
 	LocalMesh.polar(parent, "CrownDish", DISH, 0.4, DISH_RADIUS, 16, 48, height, base, Palette.SANDSTONE.lerp(Palette.AMBER, 0.3))
-	var cone := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = DISH_RADIUS
-	c.bottom_radius = 3.0
-	c.height = 7.0
-	cone.mesh = c
-	cone.material_override = enamel
-	cone.position = DISH + Vector3.DOWN * 3.7
-	parent.add_child(cone)
+	var under := MeshInstance3D.new()
+	under.name = "CrownDishUnderTruss"
+	under.mesh = _dish_under_truss_mesh()
+	under.material_override = CraftPropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15), 0.66, 0.32, 0.0, "dish_under_truss")
+	under.position = DISH + Vector3.DOWN * 3.7
+	under.set_meta("crafted_landmark", true)
+	parent.add_child(under)
 	var strut_len := DISH.x - TOWER.x - TOWER_RADIUS
 	box(parent, Vector3(strut_len, 2.0, 3.0), Vector3(TOWER.x + TOWER_RADIUS + strut_len * 0.5, DISH.y - 4.0, DISH.z), copper)
+
+
+static func _dish_under_truss_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_dish_under_truss", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 3.0, DISH_RADIUS, 7.0, 12, 0.28, 0.14)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -3.7, 0.0), 3.6, 3.2, 1.4, 12, 0.18, 0.2)
+		bevel_ring(st, Vector3(0.0, 3.2, 0.0), DISH_RADIUS - 1.1, DISH_RADIUS + 0.55, 1.1, 12, 0.16, 0.18)
+		for k in 6:
+			var a := TAU * float(k) / 6.0
+			var rib_pos := Vector3(cos(a) * (DISH_RADIUS * 0.48), -0.35, sin(a) * (DISH_RADIUS * 0.48))
+			var rib_xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.46), rib_pos)
+			CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(DISH_RADIUS * 0.78, 1.15, 0.95), 0.12, 0.2, rib_xf)
+	)
 
 
 func _bridges(parent: Node3D, mat: Material) -> void:
@@ -490,24 +580,55 @@ func _cable_tower(parent: Node3D, ground: Callable) -> void:
 	grapple_post(parent, ground.call(106.0, -46.0, -0.5), 12.0)
 
 
-func _reactor_vent(parent: Node3D, ground: Callable, enamel: Material, light: Material) -> void:
+func _reactor_vent(parent: Node3D, ground: Callable, _enamel: Material, _light: Material) -> void:
 	var at: Vector3 = ground.call(REACTOR_VENT.x, REACTOR_VENT.y, 0.0)
 	var dome := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 3.0
-	s.height = 3.4
-	dome.mesh = s
-	dome.material_override = enamel
+	dome.name = "ReactorVentHousing"
+	dome.mesh = _reactor_vent_housing_mesh()
+	dome.material_override = CraftPropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15), 0.64, 0.36, 0.0, "reactor_vent_housing")
 	dome.position = at + Vector3.UP * 0.6
+	dome.set_meta("crafted_landmark", true)
 	parent.add_child(dome)
 	var seam := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 2.6
-	t.outer_radius = 2.9
-	seam.mesh = t
-	seam.material_override = light
+	seam.name = "ReactorVentSeam"
+	seam.mesh = _reactor_vent_seam_mesh()
+	seam.material_override = CraftPropMeshes.weathered_material(ANCIENT, 0.32, 0.08, 2.4, "reactor_vent_seam", false)
 	seam.position = at + Vector3.UP * 1.4
+	seam.set_meta("crafted_landmark", true)
 	parent.add_child(seam)
+
+
+static func _reactor_vent_housing_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_reactor_vent_housing", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -0.35, 0.0), 3.35, 3.1, 0.75, 12, 0.12, 0.3)
+		bolt_ring(st, Vector3(0.0, 0.06, 0.0), 3.12, 8, 0.14, 0.16)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.55, 0.0), 2.95, 2.45, 1.15, 12, 0.16, 0.3)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 1.45, 0.0), 2.35, 1.25, 0.85, 12, 0.14, 0.3)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 2.02, 0.0), 1.35, 0.95, 0.36, 8, 0.06, 0.35)
+		for k in 6:
+			var a := TAU * float(k) / 6.0
+			var pos := Vector3(cos(a) * 2.42, 0.95, sin(a) * 2.42)
+			var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.35), pos)
+			CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, 1.75, 0.36), 0.06, 0.4, xf)
+	)
+
+
+static func _reactor_vent_seam_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_reactor_vent_seam", func(st: SurfaceTool) -> void:
+		bevel_ring(st, Vector3.ZERO, 2.52, 2.96, 0.34, 12, 0.06, 0.35)
+	)
+
+
+static func _impact_seam_channel_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_impact_seam_channel", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(5.12, 0.44, 0.48), 0.06, 0.4)
+	)
+
+
+static func _impact_seam_glow_mesh() -> ArrayMesh:
+	return _cached_mesh("gorge_impact_seam_glow", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(5.18, 0.22, 0.32), 0.04, 0.4)
+	)
 
 
 func _swaps(parent: Node3D, ground: Callable) -> void:
@@ -524,11 +645,17 @@ func _swaps(parent: Node3D, ground: Callable) -> void:
 	var chunk_at: Vector3 = ground.call(IMPACT.x - 3.0, IMPACT.y - CRATER_OUT - 3.0, 0.0)
 	var chunk := box(parent, Vector3(5.0, 4.0, 4.0), chunk_at + Vector3.UP * 1.2, Palette.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.2)), 0.5)
 	chunk.name = "ImpactChunk"
+	var channel := MeshInstance3D.new()
+	channel.name = "ImpactChunkSeamChannel"
+	channel.mesh = _impact_seam_channel_mesh()
+	channel.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL, 0.72, 0.3, 0.0, "impact_seam_channel")
+	channel.set_meta("crafted_landmark", true)
+	chunk.add_child(channel)
 	var seam := MeshInstance3D.new()
-	var sb := BoxMesh.new()
-	sb.size = Vector3(5.1, 0.25, 0.3)
-	seam.mesh = sb
-	seam.material_override = Palette.solid(ANCIENT, 2.4)
+	seam.name = "ImpactChunkSeamGlow"
+	seam.mesh = _impact_seam_glow_mesh()
+	seam.material_override = CraftPropMeshes.weathered_material(ANCIENT, 0.32, 0.08, 2.4, "impact_seam_glow", false)
+	seam.set_meta("crafted_landmark", true)
 	chunk.add_child(seam)
 	swaps = {
 		"cave_in": {"before": [plug], "after": [seal]},
@@ -560,35 +687,29 @@ func apply_swap(id: String, changed: bool) -> void:
 
 static func _visual_box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	mesh.mesh = b
+	mesh.mesh = crafted_box_mesh(size, minf(0.14, minf(size.x, minf(size.y, size.z)) * 0.22))
 	mesh.material_override = mat
 	mesh.position = at
+	mesh.set_meta("crafted_landmark", true)
 	parent.add_child(mesh)
 	return mesh
 
 
 static func _visual_cylinder(parent: Node3D, radius: float, height_m: float, at: Vector3, mat: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = height_m
-	mesh.mesh = c
+	mesh.mesh = crafted_conduit_mesh(radius, height_m)
 	mesh.material_override = mat
 	mesh.position = at
+	mesh.set_meta("crafted_landmark", true)
 	parent.add_child(mesh)
 	return mesh
 
 
 static func _ring(parent: Node3D, at: Vector3, radius: float, mat: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = radius - 0.6
-	t.outer_radius = radius
-	mesh.mesh = t
+	mesh.mesh = crafted_band_mesh(radius, 0.72, 0.92)
 	mesh.material_override = mat
 	mesh.position = at
+	mesh.set_meta("crafted_landmark", true)
 	parent.add_child(mesh)
 	return mesh
