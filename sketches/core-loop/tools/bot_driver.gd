@@ -2839,7 +2839,7 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 		swallowed = true
 	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
 	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and (game.player.state.grounded or weak_target) \
-			and (_off_line > DROP_MEMORY or weak_target) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
+			and (_off_line > DROP_MEMORY or (weak_target and _off_line > 0.15)) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
 		if _bite_passes(target) and not _chain_takeoff(target):
 			if _pass_bite_blocked(target):
 				return
@@ -3244,6 +3244,19 @@ func _fight_posture_boss(boss, delta: float) -> void:
 		_goal = "boss wait"
 		_act(game.player.ball_position() + game.player.planar_velocity(), null, delta)
 		return
+	if boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
+			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.2 and is_instance_valid(boss.get("pad")):
+		var pad_c: Vector3 = boss.pad.global_position
+		var ball_p: Vector3 = game.player.ball_position()
+		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
+		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
+		var rad := 12.0 if String(boss.name) == "WakingBoss" else 22.0
+		var ox := pad_c.x + cos(ang) * rad
+		var oz := pad_c.z + sin(ang) * rad
+		var orbit := Vector3(ox, boss.ground_height_at(Vector3(ox, 0.0, oz)) + 1.0, oz)
+		_goal = "hold orbit"
+		_act(orbit, target, delta, target)
+		return
 	var fitter := _open_fitter(boss)
 	if fitter != null:
 		_fight_fitter(fitter, delta)
@@ -3259,16 +3272,6 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	var seat_k := _open_seat(boss)
 	if seat_k >= 0:
 		_fight_mind_seat(boss, target, seat_k, delta)
-		return
-	if String(boss.name) == "MindBoss" and boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
-			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.0 and is_instance_valid(boss.get("pad")):
-		var pad_c: Vector3 = boss.pad.global_position
-		var ball_p: Vector3 = game.player.ball_position()
-		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
-		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
-		var orbit := Vector3(pad_c.x + cos(ang) * 22.0, boss.ground_height_at(pad_c) + 1.0, pad_c.z + sin(ang) * 22.0)
-		_goal = "hold orbit"
-		_act(orbit, target, delta, target)
 		return
 	_fight(target, delta)
 
@@ -3363,11 +3366,13 @@ func _fight_mind_seat(boss, target: Node3D, seat_k: int, delta: float) -> void:
 	out_dir = out_dir.normalized() if out_dir.length() > 0.05 else Vector3.RIGHT
 	var ball: Vector3 = game.player.ball_position()
 	var rel := Vector3(ball.x - target.global_position.x, 0.0, ball.z - target.global_position.z)
-	var aligned: bool = rel.length() > 0.5 and (rel / rel.length()).dot(out_dir) >= 0.65
+	var hooked_to_warden: bool = game.player.kit.hooked and game.player.kit.anchor_body == target
+	var dot_val: float = (rel / rel.length()).dot(out_dir) if rel.length() > 0.5 else 1.0
+	var aligned: bool = dot_val >= (0.15 if hooked_to_warden else 0.70)
 	if not aligned:
-		if game.player.kit.hooked and game.player.kit.anchor_body == target:
+		if hooked_to_warden:
 			source.press["harpoon_released"] = true
-		var stage_pt: Vector3 = target.global_position + out_dir * 10.0
+		var stage_pt: Vector3 = target.global_position + out_dir * 9.0
 		stage_pt.y = boss.ground_height_at(stage_pt) + 1.0
 		_act(stage_pt, target, delta, target)
 		return
@@ -4095,16 +4100,17 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		steer = within
 	_active_steer = steer
 	var threats := _threats() if evade else []
+	if boss_weak_active and player.kit.hooked and not _imminent_boss_threat:
+		threats = []
 	if not threats.is_empty():
-		if boss_weak_active:
-			source.press.erase("harpoon_pressed")
-			var stake_hooked: bool = player.kit.hooked and is_instance_valid(player.kit.anchor_body) and player.kit.anchor_body.is_in_group(Augments.STAKE_GROUP)
-			if _imminent_boss_threat or (not mind_weak_active and not stake_hooked):
-				if player.kit.hooked:
-					source.press["harpoon_released"] = true
-				_harpoon_held = false
-				_harpoon_commit = false
-				_off_line = 0.0
+		if boss_weak_active and _imminent_boss_threat:
+			if source.press.erase("harpoon_pressed"):
+				_count("harpoon_bites", -1.0)
+			if player.kit.hooked:
+				source.press["harpoon_released"] = true
+			_harpoon_held = false
+			_harpoon_commit = false
+			_off_line = 0.0
 		for h in threats:
 			if not _evaded.has(h.get_instance_id()):
 				_evaded[h.get_instance_id()] = true
@@ -4170,11 +4176,11 @@ func _threats() -> Array:
 					hit_now = true
 					break
 		if hit_now:
-			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= (0.65 if mind_weak else 0.45)):
+			if boss_weak and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.55):
 				_imminent_boss_threat = true
 			out.append(h)
 			continue
-		if mind_weak and steer != Vector3.INF:
+		if mind_weak and steer != Vector3.INF and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.70):
 			var to_s := Vector3(steer.x - ball.x, 0.0, steer.z - ball.z)
 			var dist_s := to_s.length()
 			if dist_s > 1.5:
@@ -4182,7 +4188,7 @@ func _threats() -> Array:
 				for d in [2.5, 5.5]:
 					if d < dist_s and h.contains(ball + dir_s * d):
 						out.append(h)
-						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.65):
+						if game.player.kit.hooked and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.55):
 							_imminent_boss_threat = true
 						break
 	if _seen.size() > 64:

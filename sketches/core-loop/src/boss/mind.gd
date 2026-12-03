@@ -497,7 +497,7 @@ func _commit_attack(family := "") -> void:
 			_open_weak("seat_%d" % nearest_seat((float(d["from_angle"]) + float(d["to_angle"])) * 0.5))
 		elif weak.active() and phase == 1 and weak.open_points().is_empty() and not weak.bare() and d.has("dir"):
 			var lv: Vector3 = d["dir"]
-			_open_weak("seat_%d" % nearest_seat(atan2(lv.z, lv.x)))
+			_open_weak("seat_%d" % nearest_seat(atan2(lv.z, lv.x) + PI))
 		ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
 	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
 	ledger[_family] = int(ledger.get(_family, 0)) + 1
