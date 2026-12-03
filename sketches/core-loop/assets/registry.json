@@ -42187,6 +42187,61 @@
    }
   },
   {
+   "id": "burrower_clips",
+   "path": "res://assets/models/world_two/clips/burrower_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "drill_crew_clips",
+   "path": "res://assets/models/world_two/clips/drill_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "lamp_swarm_clips",
+   "path": "res://assets/models/world_two/clips/lamp_swarm_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "pit_jaw_clips",
+   "path": "res://assets/models/world_two/clips/pit_jaw_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
+   "id": "prop_crew_clips",
+   "path": "res://assets/models/world_two/clips/prop_crew_clips.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/presentation/enemy_clips.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_two/dig_field_motion.py",
+    "build_spec": "TOM-3 Wave 3 Track 1: World 2 Dig skeletal clip libraries"
+   }
+  },
+  {
    "id": "enemy_burrower",
    "path": "res://assets/models/world_two/enemy_burrower.glb",
    "class": "enemy",
@@ -42533,6 +42588,7 @@
   "breach_wedge_c_14x10",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
+  "burrower_clips",
   "camp_barrel",
   "camp_bench",
   "camp_call_box",
@@ -43727,6 +43783,7 @@
   "drift_wash",
   "drift_wash_detail1",
   "drift_wash_detail2",
+  "drill_crew_clips",
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
@@ -43905,6 +43962,7 @@
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
   "lamp_straight_module",
+  "lamp_swarm_clips",
   "landmark_dam",
   "landmark_dam_detail1",
   "landmark_dam_detail2",
@@ -44196,6 +44254,7 @@
   "pit_haul_ramp",
   "pit_haul_ramp_detail1",
   "pit_haul_ramp_detail2",
+  "pit_jaw_clips",
   "plate_kicker_10x3x8",
   "plate_kicker_10x3x8_detail1",
   "plate_kicker_10x3x8_detail2",
@@ -44276,6 +44335,7 @@
   "prop_bench",
   "prop_clamp",
   "prop_crate",
+  "prop_crew_clips",
   "prop_fan",
   "prop_lamp_body",
   "prop_lamp_glass",
