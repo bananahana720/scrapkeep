@@ -271,3 +271,11 @@ static func rivet_grind(rail_hit: Dictionary, ball: Vector3, planar_in: float, t
 		ride.cable_from = rail.get("from", start)
 		ride.cable_to = rail.get("to", end)
 	return ride
+
+
+func visual_state() -> String:
+	return "active" if active else "spent"
+
+
+func progress() -> float:
+	return clampf(time / maxf(0.001, flight), 0.0, 1.0) if active else 0.0

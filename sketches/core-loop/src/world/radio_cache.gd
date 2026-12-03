@@ -5,6 +5,7 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const MODEL := "res://assets/models/world_one/radio_cache.glb"
 const REQUIRED := ["RadioMast", "RadioLamp", "RadioPulse"]
 const LAMP_AT := Vector3(0.0, 2.66, 0.05)
@@ -20,7 +21,13 @@ var deck
 var player: Node3D
 var _lamp: MeshInstance3D
 var _ring: MeshInstance3D
+var _dish: Node3D
 var _age := 0.0
+var collected := false
+
+
+static func reset_for_tests() -> void:
+	_parts.clear()
 
 
 static func spots() -> Dictionary:
@@ -89,6 +96,7 @@ func _build_plain() -> void:
 	dish.rotation_degrees = Vector3(-120.0, 0.0, 0.0)
 	dish.material_override = _parts.brass
 	add_child(dish)
+	_dish = dish
 	_lamp = MeshInstance3D.new()
 	_lamp.mesh = _parts.bulb
 	_lamp.position.y = 2.55
@@ -99,6 +107,10 @@ func _build_plain() -> void:
 	_ring.position.y = 2.2
 	_ring.material_override = _parts.ring
 	add_child(_ring)
+
+
+func visual_state() -> String:
+	return "spent" if collected else "armed"
 
 
 static var _parts := {}
@@ -133,12 +145,22 @@ static func _glow(color: Color) -> StandardMaterial3D:
 
 func _process(delta: float) -> void:
 	_age += delta
+	var calm := MotionPrefs.reduced_motion
+	var period := FlashGuard.period(BLINK)
+	if _dish != null and not calm and not collected:
+		_dish.rotation.y = sin(_age * 1.4) * 0.45
 	if _lamp != null:
-		_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)
+		_lamp.visible = false if collected else FlashGuard.blink(fmod(_age, period) < period * 0.5)
 	if _ring != null:
-		var pulse := fmod(_age, BLINK * 2.0) / (BLINK * 2.0)
-		_ring.scale = Vector3.ONE * lerpf(0.4, 2.2, pulse)
-		_ring.transparency = pulse
+		if collected:
+			_ring.visible = false
+		elif calm:
+			_ring.scale = Vector3.ONE * 1.15
+			_ring.transparency = 0.45
+		else:
+			var pulse := fmod(_age, period * 2.0) / (period * 2.0)
+			_ring.scale = Vector3.ONE * lerpf(0.4, 2.2, pulse)
+			_ring.transparency = FlashGuard.alpha(pulse)
 
 
 func _physics_process(_delta: float) -> void:
@@ -152,5 +174,6 @@ func _physics_process(_delta: float) -> void:
 func collect() -> bool:
 	var ok: bool = deck != null and deck.cache_found(take_id)
 	if ok:
+		collected = true
 		queue_free()
 	return ok

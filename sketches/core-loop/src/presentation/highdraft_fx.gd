@@ -66,6 +66,9 @@ var buckets: Array[Dictionary] = []
 var rods: Array[Dictionary] = []
 var gypsum: MultiMeshInstance3D
 var gypsum_rest: Array[Transform3D] = []
+var shear_streaks: MultiMeshInstance3D
+var shear_transforms: Array[Transform3D] = []
+var _shear_seeds: Array[Dictionary] = []
 var bolts: Array[Dictionary] = []
 var beat_offset := Callable()
 var _last_offset := INF
@@ -135,8 +138,44 @@ static func install(scenery: Node3D, presence: Node, map) -> Node3D:
 	fx.clouds = scenery.get_node_or_null("Sky/CloudDeck") as MultiMeshInstance3D
 	fx._clouds()
 	fx._valley(presence)
+	fx._build_shear_streaks()
 	Kit.follow_quality(fx)
 	return fx
+
+
+func _build_shear_streaks() -> void:
+	var count := 24
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = count
+	var ribbon := BoxMesh.new()
+	ribbon.size = Vector3(5.2, 0.08, 0.14)
+	mm.mesh = ribbon
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var view := MultiMeshInstance3D.new()
+	view.name = "HighdraftWindShear"
+	view.multimesh = mm
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x816D
+	_shear_seeds.clear()
+	shear_transforms.clear()
+	for i in count:
+		var origin := Vector3(rng.randf_range(-160.0, 160.0), rng.randf_range(8.0, 44.0), rng.randf_range(-160.0, 160.0))
+		var speed := rng.randf_range(16.0, 32.0)
+		var phase := rng.randf_range(0.0, TAU)
+		_shear_seeds.append({"origin": origin, "speed": speed, "phase": phase})
+		var xf := Transform3D(Basis.IDENTITY, origin)
+		shear_transforms.append(xf)
+		mm.set_instance_transform(i, xf)
+		mm.set_instance_color(i, Color(0.88, 0.94, 0.97, 0.28))
+	add_child(view)
+	shear_streaks = view
 
 
 static func _shader(file: String) -> Shader:
@@ -262,6 +301,7 @@ func step(delta: float, ball: Vector3) -> void:
 		row.material.set_shader_parameter("fx_time", clock)
 	_step_catches(delta)
 	_step_valley(delta)
+	_step_shear_streaks()
 	if ball != Vector3.INF and _map.has_method("net_deck_height"):
 		var contact: float = _map.net_deck_height() + Tuning.RADIUS
 		if _last_ball != Vector3.INF and ball.y <= contact + 0.15 and ball.y >= contact - 0.2 \
@@ -278,6 +318,29 @@ func step(delta: float, ball: Vector3) -> void:
 			xf.origin.z = wrapf(xf.origin.z, -CLOUD_WRAP, CLOUD_WRAP)
 			cloud_placements[i] = xf
 			clouds.multimesh.set_instance_transform(i, xf)
+
+
+func _step_shear_streaks() -> void:
+	if not is_instance_valid(shear_streaks) or shear_streaks.multimesh == null:
+		return
+	var mm := shear_streaks.multimesh
+	var calm := reduced_motion or FlashGuard.on
+	for i in _shear_seeds.size():
+		var row: Dictionary = _shear_seeds[i]
+		var origin: Vector3 = row["origin"]
+		if calm:
+			var rest_xf := Transform3D(Basis.IDENTITY, origin)
+			shear_transforms[i] = rest_xf
+			mm.set_instance_transform(i, rest_xf)
+			continue
+		var phase: float = float(row["phase"])
+		var speed: float = float(row["speed"])
+		var x := wrapf(origin.x + clock * speed, -180.0, 180.0)
+		var y := origin.y + sin(clock * 1.6 + phase) * 0.65
+		var stretch := 1.0 + 0.25 * sin(clock * 2.4 + phase)
+		var next_xf := Transform3D(Basis.IDENTITY.scaled(Vector3(stretch, 1.0, 1.0)), Vector3(x, y, origin.z))
+		shear_transforms[i] = next_xf
+		mm.set_instance_transform(i, next_xf)
 
 
 func catch_at(ball: Vector3) -> void:

@@ -97,9 +97,14 @@ static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 		2:
 			_barricade(b, half, relief, slab_h, gap, recess, base)
 		3:
+			var pilaster := _shade(base, 0.90)
 			for i in tier:
 				var y := _slab_y(i, size.y, slab_h, gap)
 				b.chamfered(Vector3(0.0, y, 0.0), Vector3(half.x, slab_h * 0.5, half.z), bevel, base)
+				for sx in [-1.0, 1.0]:
+					for sz in [-1.0, 1.0]:
+						b.box(Vector3(sx * (half.x - relief * 0.65), y, sz * (half.z - relief * 0.65)),
+							Vector3(relief * 0.65, slab_h * 0.44, relief * 0.65), pilaster)
 				if i < seams:
 					_seam(b, y + slab_h * 0.5 + gap * 0.5, gap, Vector2(half.x, half.z), recess)
 		4:
@@ -124,6 +129,7 @@ static func _seam(b: _Build, y: float, gap: float, footprint: Vector2, recess: f
 
 static func _crate(b: _Build, half: Vector3, relief: float, base: Color) -> void:
 	var post := _shade(base, 0.82)
+	var brace := _shade(base, 0.88)
 	b.box(Vector3.ZERO, Vector3(half.x - relief * 0.6, half.y - relief * 0.4, half.z - relief * 0.6), base)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
@@ -132,10 +138,16 @@ static func _crate(b: _Build, half: Vector3, relief: float, base: Color) -> void
 		for sy in [-1.0, 1.0]:
 			b.box(Vector3(0.0, sy * half.y * 0.55, sz * (half.z - relief * 0.6)),
 				Vector3(half.x - relief * 2.0, relief * 0.5, relief * 0.6), post)
+		var span := Vector2(maxf(half.x - relief * 2.1, 0.08), maxf(half.y * 0.52, 0.08))
+		var diag := span.length() * 0.88
+		var ang := atan2(span.y, span.x)
+		b.tilted_box(Vector3(0.0, 0.0, sz * (half.z - relief * 0.55)),
+			Vector3(diag, relief * 0.36, relief * 0.45), Basis(Vector3.BACK, ang * sz), brace)
 
 
 static func _barricade(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, base: Color) -> void:
 	var batten := _shade(base, 0.78)
+	var gusset := _shade(base, 0.85)
 	var body := Vector2(maxf(half.x - relief * 2.2, 0.1), half.z - relief * 0.6)
 	var count := clampi(int(half.x * 2.0 / 0.9), 2, 5)
 	for i in 2:
@@ -148,11 +160,15 @@ static func _barricade(b: _Build, half: Vector3, relief: float, slab_h: float, g
 	_seam(b, 0.0, gap, Vector2(body.x + recess, body.y), recess)
 	for sx in [-1.0, 1.0]:
 		b.box(Vector3(sx * (half.x - relief * 1.1), 0.0, 0.0), Vector3(relief * 1.1, half.y, half.z - relief * 0.6), batten)
+		for sy in [-1.0, 1.0]:
+			b.box(Vector3(sx * (half.x - relief * 1.1), sy * (half.y - relief * 0.7), 0.0),
+				Vector3(relief * 1.1, relief * 0.65, half.z - relief * 0.3), gusset)
 
 
 static func _housing(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
 	var flange := _shade(Palette.RUST, 0.82)
 	var rivet := Palette.RUST
+	var rib := _shade(base, 0.86)
 	var rivets := clampi(int(half.x * 2.0 / 0.7), 3, 8)
 	for i in 4:
 		var y := _slab_y(i, half.y * 2.0, slab_h, gap)
@@ -161,6 +177,8 @@ static func _housing(b: _Build, half: Vector3, relief: float, slab_h: float, gap
 			b.chamfered(Vector3(0.0, y, 0.0), Vector3(half.x, slab_h * 0.5, half.z), bevel, flange)
 		else:
 			b.chamfered(Vector3(0.0, y, 0.0), Vector3(inner.x, slab_h * 0.5, inner.z), bevel * 0.6, base)
+			for sx in [-1.0, 1.0]:
+				b.box(Vector3(sx * (inner.x + relief * 0.35), y, 0.0), Vector3(relief * 0.35, slab_h * 0.4, inner.z * 0.55), rib)
 			for k in rivets:
 				var margin := minf(0.25, inner.x * 0.5)
 				var x := lerpf(-inner.x + margin, inner.x - margin, (float(k) + 0.5) / float(rivets))
@@ -173,11 +191,14 @@ static func _housing(b: _Build, half: Vector3, relief: float, slab_h: float, gap
 static func _trophy(b: _Build, half: Vector3, relief: float, slab_h: float, gap: float, recess: float, bevel: float, base: Color, inner: Vector3) -> void:
 	var trim := _shade(base, 0.78)
 	var bolt := _shade(base, 0.62)
+	var lug := _shade(base, 0.84)
 	for i in 5:
 		var y := _slab_y(i, half.y * 2.0, slab_h, gap)
 		var edge := i == 0 or i == 4
 		if edge:
 			b.chamfered(Vector3(0.0, y, 0.0), Vector3(half.x, slab_h * 0.5, half.z), bevel, trim)
+			for sx in [-1.0, 1.0]:
+				b.box(Vector3(sx * (half.x - relief * 0.6), y, 0.0), Vector3(relief * 0.55, slab_h * 0.38, half.z * 0.6), lug)
 		else:
 			b.chamfered(Vector3(0.0, y, 0.0), Vector3(inner.x, slab_h * 0.5, inner.z), bevel * 0.6, base)
 			var bx := maxf(inner.x - 0.3, inner.x * 0.5)

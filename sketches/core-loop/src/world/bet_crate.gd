@@ -2,6 +2,7 @@ extends "res://src/world/device.gd"
 
 
 const Altar := preload("res://src/world/ambush_altar.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ODDS := 0.5
 const SPIN := 0.9
 const LAND := 0.35
@@ -12,7 +13,9 @@ var outcome := false
 var rolling := false
 var last := {}
 var _clock := 0.0
+var _idle_clock := 0.0
 var _needle: Node3D
+var _beacon_mat: StandardMaterial3D
 var _landed := false
 
 const ModelKit := preload("res://src/world/model_kit.gd")
@@ -37,18 +40,29 @@ func build() -> void:
 		dial.material_override = Altar.finish(Palette.BRASS)
 		_needle = ModelKit.attach(kit, "OddsNeedle", self)
 		_needle.material_override = Altar.finish(Palette.CHARCOAL)
-		return
-	_build_greybox()
+	else:
+		_build_greybox()
+	_build_status_lantern()
+	_sync_state_visuals()
 
 
 func _build_greybox() -> void:
-	box(Vector3(2.4, 1.8, 2.4), Vector3.UP * 0.9, Palette.solid(Palette.VERDIGRIS))
-	box(Vector3(2.5, 0.35, 2.5), Vector3.UP * 1.2, Palette.solid(Palette.SAND))
-	cylinder(0.15, 2.6, Vector3(0.0, 3.1, 0.0), Palette.solid(Palette.COPPER))
+	var verdigris := Altar.finish(Palette.VERDIGRIS)
+	var sand := Altar.finish(Palette.SAND)
+	var copper := Altar.finish(Palette.COPPER)
+	var brass := Altar.finish(Palette.BRASS)
+	box(Vector3(2.4, 1.8, 2.4), Vector3.UP * 0.9, verdigris)
+	box(Vector3(2.55, 0.32, 2.55), Vector3.UP * 1.2, sand)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			box(Vector3(0.24, 1.86, 0.24), Vector3(sx * 1.18, 0.93, sz * 1.18), brass, false)
+	cylinder(0.18, 2.6, Vector3(0.0, 3.1, 0.0), copper)
 	var dial := Node3D.new()
 	dial.position = Vector3(0.0, 4.6, 0.0)
 	add_child(dial)
-	var face := cylinder(1.2, 0.12, Vector3.ZERO, Palette.solid(Palette.SAND), dial)
+	var bezel := cylinder(1.32, 0.16, Vector3(0.0, 0.0, -0.02), brass, dial)
+	bezel.rotation.x = PI * 0.5
+	var face := cylinder(1.2, 0.12, Vector3.ZERO, sand, dial)
 	face.rotation.x = PI * 0.5
 	box(Vector3(1.1, 2.2, 0.06), Vector3(-0.56, 0.0, 0.08), Palette.solid(Palette.ARC, 0.8), false, dial)
 	box(Vector3(1.1, 2.2, 0.06), Vector3(0.56, 0.0, 0.08), Palette.solid(Palette.RUST), false, dial)
@@ -58,12 +72,34 @@ func _build_greybox() -> void:
 	box(Vector3(0.14, 1.0, 0.05), Vector3(0.0, 0.45, 0.0), Palette.solid(Palette.CHARCOAL), false, _needle)
 
 
+func _build_status_lantern() -> void:
+	_beacon_mat = Palette.solid(Palette.ARC, 1.0)
+	var lamp := MeshInstance3D.new()
+	lamp.name = "BetStatusLantern"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.28
+	cyl.bottom_radius = 0.34
+	cyl.height = 0.36
+	lamp.mesh = cyl
+	lamp.material_override = _beacon_mat
+	lamp.position = Vector3(0.0, 2.02, 0.0)
+	add_child(lamp)
+
+
 func reach_point() -> Vector3:
 	return global_position + Vector3.UP * 1.2
 
 
 func ready_now() -> bool:
-	return not spent and not rolling and ctx.run.bonus_cores >= 1
+	return not spent and not rolling and ctx != null and ctx.run.bonus_cores >= 1
+
+
+func visual_state() -> String:
+	if rolling:
+		return "active"
+	if spent:
+		return "spent_won" if outcome else "spent_lost"
+	return "armed" if ready_now() else "cooling"
 
 
 func gauge() -> float:
@@ -81,24 +117,61 @@ func fire() -> bool:
 	rolling = true
 	_landed = false
 	_clock = 0.0
+	_sync_state_visuals()
 	return false
 
 
 # The needle sweeps TURNS turns and eases onto the middle of the winning half: left
 # (mint) for heads, right (rust) for tails.
 func tick(delta: float) -> void:
+	_idle_clock += delta
 	if not rolling:
+		_sync_state_visuals()
 		return
 	_clock += delta
 	var rest := PI * 0.5 if outcome else -PI * 0.5
 	var t := clampf(_clock / SPIN, 0.0, 1.0)
 	_needle.rotation.z = rest + TAU * TURNS * (1.0 - t) * (1.0 - t)
+	_sync_state_visuals()
 	if not _landed and _clock >= SPIN:
 		_landed = true
 		system.fired(self)
 	if _clock >= SPIN + LAND:
 		rolling = false
 		_resolve()
+
+
+func _sync_state_visuals() -> void:
+	if _beacon_mat == null:
+		return
+	var calm := MotionPrefs.reduced_motion
+	var st := visual_state()
+	match st:
+		"active":
+			var wave := 1.0 if calm else 0.5 + 0.5 * sin(_clock * TAU * 2.0)
+			_beacon_mat.albedo_color = Palette.AMBER
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.AMBER
+			_beacon_mat.emission_energy_multiplier = 1.5 + 0.9 * wave
+		"armed":
+			var breathe := 1.0 if calm else 0.75 + 0.25 * sin(_idle_clock * 3.0)
+			_beacon_mat.albedo_color = Palette.ARC
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.ARC
+			_beacon_mat.emission_energy_multiplier = 1.2 * breathe
+		"cooling":
+			_beacon_mat.albedo_color = Palette.SAND.darkened(0.25)
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.AMBER
+			_beacon_mat.emission_energy_multiplier = 0.35
+		"spent_won":
+			_beacon_mat.albedo_color = Palette.ARC
+			_beacon_mat.emission_enabled = true
+			_beacon_mat.emission = Palette.ARC
+			_beacon_mat.emission_energy_multiplier = 0.75
+		_:
+			_beacon_mat.albedo_color = Palette.CHARCOAL
+			_beacon_mat.emission_enabled = false
 
 
 func _resolve() -> void:
@@ -109,5 +182,6 @@ func _resolve() -> void:
 	else:
 		ctx.run.burn_cores()
 	spent = true
+	_sync_state_visuals()
 	last = {"won": outcome, "stake": stake, "cores": ctx.run.bonus_cores}
 	ctx.events.bet_resolved.emit(id, outcome, stake, at)

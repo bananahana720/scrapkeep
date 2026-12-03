@@ -3,13 +3,17 @@ extends Node3D
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 const SEEK_EVERY := 0.25
 const PLACER_READY := 3
+const MIST_COLOR := Color("dbe7e4")
 
 var stage_root: Node3D
 var landmark_kind := ""
 var placed: Array[Node3D] = []
+var mist_veils: Array[Dictionary] = []
+var _mist_clock := 0.0
 var _rows: Node
 var _wait := 0.0
 
@@ -43,6 +47,51 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y))
 	add_child(a)
 	placed.append(a)
+	_attach_mist_veil(self, a.transform.origin, Vector3(-f["run"].x, 0.0, -f["run"].y))
+
+
+func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) -> void:
+	var veil := MeshInstance3D.new()
+	veil.name = "SpillwayMistVeil_%d" % mist_veils.size()
+	var puff := SphereMesh.new()
+	puff.radius = 1.0
+	puff.height = 2.0
+	puff.radial_segments = 16
+	puff.rings = 8
+	veil.mesh = puff
+	veil.scale = Vector3(4.2, 1.35, 2.2)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(MIST_COLOR, 0.14)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	veil.material_override = mat
+	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	veil.position = origin + Vector3.UP * 1.6
+	parent_node.add_child(veil)
+	var dir := flow_dir.normalized() if flow_dir.length_squared() > 0.001 else Vector3.FORWARD
+	mist_veils.append({"node": veil, "base": veil.position, "dir": dir, "mat": mat, "phase": float(mist_veils.size()) * 1.3})
+
+
+func step_mist(delta: float, reduced_motion := false) -> void:
+	if reduced_motion:
+		for row in mist_veils:
+			var n: MeshInstance3D = row["node"]
+			if is_instance_valid(n):
+				n.position = row["base"]
+		return
+	_mist_clock += delta
+	for row in mist_veils:
+		var n: MeshInstance3D = row["node"]
+		if not is_instance_valid(n):
+			continue
+		var phase: float = float(row["phase"])
+		var drift := sin(_mist_clock * 0.9 + phase) * 1.4
+		var rise := (0.5 + 0.5 * sin(_mist_clock * 1.3 + phase * 0.7)) * 0.65
+		n.position = (row["base"] as Vector3) + (row["dir"] as Vector3) * drift + Vector3.UP * rise
+		var mat: StandardMaterial3D = row["mat"]
+		mat.albedo_color.a = 0.16 + 0.10 * (0.5 + 0.5 * cos(_mist_clock * 1.1 + phase))
 
 
 func _landmark_place() -> Dictionary:

@@ -9,6 +9,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
 const BREAK_SPEED := 18.0
@@ -107,24 +108,27 @@ static func lane_clear(rect: Rect2, at: Vector3, height: Callable) -> bool:
 
 
 func _build_greybox() -> void:
-	var concrete := Palette.striped(Palette.VERDIGRIS, Palette.CHARCOAL)
+	var concrete := PropMeshes.weathered_material(Palette.VERDIGRIS, 0.84, 0.14, 0.0, "cache_concrete")
 	var groove := Palette.solid(Palette.CHARCOAL)
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.6, 0.45, 0.0, "cache_trim")
+	var crack_glow := Palette.solid(Palette.AMBER, 0.95)
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
 	box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5), concrete, true)
 	for s in [-1.0, 1.0]:
 		box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0), concrete, true)
+		box(Vector3(0.45, HEIGHT, 0.65), Vector3(s * (HALF_W + 0.85), HEIGHT * 0.5, HALF_D + 0.75), copper, false)
 	_roof = box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0), concrete, true).get_child(1)
 	box(Vector3(HALF_W * 2.0 + 2.2, 0.35, 0.3), Vector3(0.0, HEIGHT * 0.55, HALF_D + 1.05), groove)
-	_wall = box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5), Palette.striped(Palette.SANDSTONE, Palette.VERDIGRIS), true)
+	_wall = box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5), PropMeshes.weathered_material(Palette.SANDSTONE, 0.88, 0.08, 0.0, "cache_wall"), true)
 	for k in 3:
-		var crack := box(Vector3(HALF_W * 1.3, 0.2, 1.1), Vector3(0.0, -1.2 + k * 1.6, 0.0), groove, false, _wall)
+		var crack := box(Vector3(HALF_W * 1.3, 0.22, 1.12), Vector3(0.0, -1.2 + k * 1.6, 0.0), crack_glow, false, _wall)
 		crack.rotation.z = 0.5 - k * 0.45
 	var chest := Vector3(0.0, 0.0, -HALF_D + 1.2)
 	chest.y = ground_y(chest)
-	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, Palette.solid(Palette.VERDIGRIS))
-	box(Vector3(2.05, 0.18, 1.45), chest + Vector3.UP * 0.8, groove)
-	_lid = box(Vector3(2.1, 0.3, 1.5), chest + Vector3.UP * 1.35, Palette.solid(Palette.VERDIGRIS))
+	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.35, 0.0, "cache_chest"))
+	box(Vector3(2.08, 0.2, 1.48), chest + Vector3.UP * 0.8, copper)
+	_lid = box(Vector3(2.1, 0.3, 1.5), chest + Vector3.UP * 1.35, copper)
 
 
 func _build_pedestals(kit: Array) -> void:
@@ -159,6 +163,18 @@ func reach_point() -> Vector3:
 
 func ready_now() -> bool:
 	return state == OPEN
+
+
+func visual_state() -> String:
+	match state:
+		SEALED:
+			return "armed"
+		OPEN:
+			return "active"
+		PICKING:
+			return "active"
+		_:
+			return "spent"
 
 
 func gauge() -> float:
@@ -320,6 +336,10 @@ func take(index: int) -> void:
 	taken = offers[index]
 	state = TAKEN
 	spent = true
+	if _rim_glow != null:
+		_rim_glow.albedo_color = Palette.CHARCOAL
+		_rim_glow.emission_enabled = false
+		_rim_glow.emission_energy_multiplier = 0.0
 	for p in _pedestals:
 		p["node"].visible = false
 	ctx.run.add_part(taken, "cache")
