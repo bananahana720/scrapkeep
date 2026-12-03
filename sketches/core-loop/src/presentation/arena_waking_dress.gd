@@ -76,7 +76,7 @@ void fragment() {
 	ALBEDO = mix(floor_col, bank_col, bank_mask);
 	float heat_mask = bank_mask * max(coping_band * amber_bay * 0.9, max(rib_seam * 0.55, datum_band * 0.65));
 	vec3 heat_tint = mix(amber_color.rgb, ancient_color.rgb, stagger_open);
-	EMISSION = heat_tint * heat_mask * (phase_heat * 1.45 + stagger_open * 1.65);
+	ALBEDO = mix(ALBEDO, heat_tint * 1.15, clamp(heat_mask * (phase_heat * 0.65 + stagger_open * 0.75), 0.0, 0.85));
 	ROUGHNESS = mix(0.92, 0.64, bank_mask);
 	METALLIC = mix(0.0, 0.28, bank_mask);
 }

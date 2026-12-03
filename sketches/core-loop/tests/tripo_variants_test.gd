@@ -131,7 +131,7 @@ func _check_accept(authored: String) -> void:
 	_check(ModelVariants.only(sibling) == sibling, "--models=tripo-all loads a rejected part shape")
 	ModelVariants.set_rejected()
 	ModelVariants.set_enabled(true)
-	_check(ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants.accepted(sibling) == (not ModelVariants.REJECTED.has(sibling)),
+	_check(ModelVariantPaths._rejected == ModelVariants.REJECTED and ModelVariants.accepted(sibling) == (not ModelVariants.REJECTED.has(sibling)),
 		"the real list is back after the test")
 	var rows := 0
 	var said := {}

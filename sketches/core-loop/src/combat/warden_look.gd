@@ -307,7 +307,7 @@ func _update_core(calm: bool) -> void:
 	var energy: float = FlashGuard.spike(1.2, 1.2 + phase_boost + 2.0 * warden.charge_fraction())
 	if posture_fight():
 		var live := EventKinds.state_color("open")
-		var shown := live if warden.staggered() else _rest_core_color().lerp(Palette.AMBER, 0.22 * float(_phase - 1))
+		var shown := live if warden.staggered() else _rest_core_color()
 		_core_material.albedo_color = shown
 		_core_material.emission = shown
 		if warden.staggered():
