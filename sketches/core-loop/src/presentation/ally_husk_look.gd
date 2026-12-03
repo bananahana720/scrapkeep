@@ -1,6 +1,10 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const CLIP_PATH := "res://assets/models/ally_husk/ally_husk_clip.glb"
@@ -124,9 +128,13 @@ static func update_husk_look(look: Dictionary, shift_fraction: float, overclocke
 	var root = look.get("root")
 	if root == null or not is_instance_valid(root):
 		return
-	look["pulse_clock"] = float(look.get("pulse_clock", 0.0)) + delta * (10.0 if overclocked else 4.0)
+	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	var rate := FlashGuard.rate(10.0 if overclocked else 4.0)
+	look["pulse_clock"] = float(look.get("pulse_clock", 0.0)) + delta * rate
 	var pulse := 0.5 + 0.5 * sin(float(look["pulse_clock"]))
-	var energy := (2.6 + 1.1 * pulse) if overclocked else (1.55 + 0.35 * pulse)
+	var rest_energy := 2.6 if overclocked else 1.55
+	var peak_energy := 3.7 if overclocked else 1.90
+	var energy := lerpf(rest_energy, FlashGuard.spike(rest_energy, peak_energy), pulse)
 	for mat in look.get("amber_mats", []):
 		if mat is StandardMaterial3D:
 			var sm := mat as StandardMaterial3D
@@ -136,7 +144,8 @@ static func update_husk_look(look: Dictionary, shift_fraction: float, overclocke
 	var chassis = look.get("chassis")
 	if chassis != null and is_instance_valid(chassis):
 		var target_pitch := deg_to_rad(-9.0) if overclocked else 0.0
-		var target_y := float(look.get("base_y", 1.0)) - (0.14 if overclocked else 0.0)
+		var breath := sin(float(look["pulse_clock"]) * 0.65) * 0.03 * EnemyMotion.motion_scale if motion_on else 0.0
+		var target_y := float(look.get("base_y", 1.0)) - (0.14 if overclocked else 0.0) + breath
 		chassis.rotation.x = lerpf(chassis.rotation.x, target_pitch, minf(1.0, delta * 12.0))
 		chassis.position.y = lerpf(chassis.position.y, target_y, minf(1.0, delta * 12.0))
 	var pips: Array = look.get("tick_pips", [])
@@ -163,9 +172,7 @@ static func build_wreck_marker(parent: Node3D, at: Vector3, radius := 1.0, elite
 		wreck.queue_free()
 		var body := MeshInstance3D.new()
 		body.name = "WreckFallback"
-		var box := BoxMesh.new()
-		box.size = Vector3(1.1 * s, 0.55 * s, 1.3 * s)
-		body.mesh = box
+		body.mesh = CraftMeshes.bevel_prop_box(Vector3(1.1 * s, 0.55 * s, 1.3 * s))
 		body.position = Vector3(0.0, 0.28 * s, 0.0)
 		body.rotation = Vector3(deg_to_rad(14.0), deg_to_rad(25.0), deg_to_rad(-18.0))
 		body.material_override = Palette.solid(Palette.RUST)
@@ -318,9 +325,7 @@ static func _build_tick_pips(tag: Node3D) -> Array:
 			continue
 		var pip := MeshInstance3D.new()
 		pip.name = "ShiftTickPip_%d" % i
-		var box := BoxMesh.new()
-		box.size = Vector3(0.085, 0.095, 0.085)
-		pip.mesh = box
+		pip.mesh = CraftMeshes.bevel_prop_box(Vector3(0.085, 0.095, 0.085))
 		pip.material_override = Palette.solid(Palette.AMBER, 2.2, false)
 		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sock.add_child(pip)
@@ -600,3 +605,225 @@ static func create_lane_zone(parent: Node3D, from: Vector3, heading: Vector3, la
 	parent.add_child(zone)
 	zone.build_lane(from, heading, lane_length, lane_width, terrain, reach)
 	return zone
+
+
+static func _build_shackle_mesh(builder: Callable) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _add_segmented_ring(st: SurfaceTool, center: Vector3, r_in: float, r_out: float, height: float, segs: int, bevel: float) -> void:
+	var r_mid := (r_in + r_out) * 0.5
+	var thick := r_out - r_in
+	var seg_len := TAU * r_mid / float(segs) * 1.06
+	for i in segs:
+		var a := TAU * (float(i) + 0.5) / float(segs)
+		var xf := Transform3D(Basis(Vector3.UP, -a), center + Vector3(cos(a) * r_mid, 0.0, sin(a) * r_mid))
+		CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(thick, height, seg_len), bevel, 0.85, xf)
+
+
+static func clamp_collar_mesh(inner_r: float) -> ArrayMesh:
+	var r_key := snappedf(inner_r, 0.05)
+	return _build_shackle_mesh(func(st: SurfaceTool):
+		var segs := 16
+		var r_out := r_key + 0.24
+		_add_segmented_ring(st, Vector3(0.0, 0.0, 0.0), r_key, r_out, 0.22, segs, 0.025)
+		_add_segmented_ring(st, Vector3(0.0, 0.14, 0.0), r_key + 0.04, r_out - 0.03, 0.08, segs, 0.015)
+		for i in 4:
+			var a := PI * 0.25 + PI * 0.5 * float(i)
+			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * (r_out + 0.04), 0.04, sin(a) * (r_out + 0.04)))
+			CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.24, 0.28, 0.34), 0.03, 0.9, xf)
+			CraftMeshes.bevel_cyl(st, Vector3(0.0, 0.17, 0.0), 0.055, 0.05, 0.08, 6, 0.01, 1.0, xf)
+	)
+
+
+static func clamp_jaw_mesh(inner_r: float, side_sign: float) -> ArrayMesh:
+	var r_key := snappedf(inner_r, 0.05)
+	return _build_shackle_mesh(func(st: SurfaceTool):
+		var arc_steps := 6
+		var r_mid := r_key + 0.14
+		for i in arc_steps:
+			var t := (float(i) + 0.5) / float(arc_steps)
+			var a := lerpf(-0.62, 0.62, t) if side_sign > 0.0 else lerpf(PI - 0.62, PI + 0.62, t)
+			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * r_mid, 0.0, sin(a) * r_mid))
+			CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.22, 0.34, 0.42), 0.03, 0.9, xf)
+		var lug_x := side_sign * (r_mid + 0.14)
+		CraftMeshes.bevel_box(st, Vector3(lug_x, 0.05, 0.0), Vector3(0.26, 0.42, 0.30), 0.035, 0.9)
+		CraftMeshes.bevel_cyl(st, Vector3(lug_x, 0.29, 0.0), 0.06, 0.055, 0.09, 6, 0.01, 1.0)
+	)
+
+
+static func distress_beacon_cage_mesh() -> ArrayMesh:
+	return _build_shackle_mesh(func(st: SurfaceTool):
+		CraftMeshes.bevel_cyl(st, Vector3(0.0, -0.34, 0.0), 0.38, 0.44, 0.18, 8, 0.025, 0.9)
+		CraftMeshes.bevel_cyl(st, Vector3(0.0, 0.34, 0.0), 0.42, 0.30, 0.18, 8, 0.025, 0.9)
+		_add_segmented_ring(st, Vector3(0.0, 0.0, 0.0), 0.38, 0.46, 0.10, 8, 0.015)
+		for i in 4:
+			var a := PI * 0.25 + PI * 0.5 * float(i)
+			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.40, 0.0, sin(a) * 0.40))
+			CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.09, 0.68, 0.11), 0.018, 1.0, xf)
+	)
+
+
+static func distress_beacon_core_mesh() -> ArrayMesh:
+	return _build_shackle_mesh(func(st: SurfaceTool):
+		CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.26, 0.26, 0.52, 8, 0.05, 1.0)
+	)
+
+
+static func tether_conduit_mesh() -> ArrayMesh:
+	return _build_shackle_mesh(func(st: SurfaceTool):
+		var rot := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+		CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.085, 0.085, 1.0, 6, 0.015, 1.0, rot)
+		for z in [-0.36, 0.0, 0.36]:
+			var collar_xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, z))
+			CraftMeshes.bevel_cyl(st, Vector3.ZERO, 0.135, 0.135, 0.08, 6, 0.015, 1.0, collar_xf)
+	)
+
+
+static func build_takeover_shackle(host: Node3D, body_radius: float, half_height: float, color: Color, warn_seconds: float) -> Node3D:
+	var root_vis := Node3D.new()
+	root_vis.name = "MindTakeoverTelegraph"
+	root_vis.set_meta("color", color)
+	root_vis.set_meta("warn_seconds", warn_seconds)
+	root_vis.set_meta("strain", 0.0)
+	root_vis.set_meta("base_node_y", half_height + 1.4)
+
+	var inner_r := maxf(1.2, body_radius * 1.38)
+	var steel_mat := CraftMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.35), 0.58, 0.45, 0.0, "clamp_steel", true)
+	var band_mat := CraftMeshes.weathered_material(color, 0.42, 0.28, 1.35, "clamp_band", false)
+	var core_mat := StandardMaterial3D.new()
+	core_mat.resource_name = "distress_core"
+	core_mat.albedo_color = color
+	core_mat.emission_enabled = true
+	core_mat.emission = color
+	core_mat.emission_energy_multiplier = 2.2
+	core_mat.roughness = 0.25
+
+	var ring := MeshInstance3D.new()
+	ring.name = "TakeoverRing"
+	ring.mesh = clamp_collar_mesh(inner_r)
+	ring.material_override = band_mat
+	ring.position = Vector3(0.0, 0.24, 0.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_vis.add_child(ring)
+
+	for side in [["ClampJawL", -1.0], ["ClampJawR", 1.0]]:
+		var jaw := MeshInstance3D.new()
+		jaw.name = String(side[0])
+		jaw.mesh = clamp_jaw_mesh(inner_r, float(side[1]))
+		jaw.material_override = steel_mat
+		jaw.position = Vector3(0.0, 0.62, 0.0)
+		jaw.set_meta("side", float(side[1]))
+		jaw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.add_child(jaw)
+
+	var beacon := MeshInstance3D.new()
+	beacon.name = "TakeoverNode"
+	beacon.mesh = distress_beacon_cage_mesh()
+	beacon.material_override = steel_mat
+	beacon.position = Vector3(0.0, half_height + 1.4, 0.0)
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_vis.add_child(beacon)
+
+	var core := MeshInstance3D.new()
+	core.name = "BeaconCore"
+	core.mesh = distress_beacon_core_mesh()
+	core.material_override = core_mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.add_child(core)
+
+	var tether := MeshInstance3D.new()
+	tether.name = "TakeoverTether"
+	tether.mesh = tether_conduit_mesh()
+	tether.material_override = band_mat
+	tether.top_level = true
+	tether.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_vis.add_child(tether)
+
+	host.add_child(root_vis)
+	return root_vis
+
+
+static func update_takeover_shackle(root_vis: Node3D, progress: float, approach_strain: float, clock: float) -> void:
+	if root_vis == null or not is_instance_valid(root_vis):
+		return
+	var p := clampf(progress, 0.0, 1.0)
+	var strain := clampf(approach_strain, 0.0, 1.0)
+	root_vis.set_meta("strain", strain)
+	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	var pulse_hz := FlashGuard.rate(lerpf(3.2, 8.5, maxf(p, strain)))
+	var pulse := 0.5 + 0.5 * sin(clock * TAU * pulse_hz)
+
+	var ring := root_vis.get_node_or_null("TakeoverRing") as MeshInstance3D
+	if ring != null:
+		var s := lerpf(1.32, 0.82, p)
+		var jitter := sin(clock * 42.0) * 0.045 * strain * EnemyMotion.motion_scale if motion_on else 0.0
+		ring.scale = Vector3(s + jitter, 1.0, s - jitter * 0.7)
+		ring.rotation.y = (clock * 0.55 + sin(clock * 28.0) * 0.08 * strain) * EnemyMotion.motion_scale if motion_on else 0.0
+		for jaw_name in ["ClampJawL", "ClampJawR"]:
+			var jaw := ring.get_node_or_null(jaw_name) as MeshInstance3D
+			if jaw != null:
+				var side := float(jaw.get_meta("side", 1.0))
+				var spread := (0.04 + 0.28 * strain) + (absf(sin(clock * 36.0)) * 0.06 * strain if motion_on else 0.0)
+				jaw.position.x = side * spread
+				jaw.rotation.z = -side * (0.05 + 0.16 * strain) if motion_on else -side * 0.05 * strain
+
+	var beacon := root_vis.get_node_or_null("TakeoverNode") as MeshInstance3D
+	if beacon != null:
+		var base_y := float(root_vis.get_meta("base_node_y", beacon.position.y))
+		var bob := sin(clock * 5.2) * (0.08 + 0.08 * strain) * EnemyMotion.motion_scale if motion_on else 0.0
+		beacon.position.y = base_y + bob
+		if motion_on:
+			beacon.rotation.y = clock * lerpf(1.2, 3.6, strain)
+		var b_scale := 1.0 + 0.22 * p + 0.12 * strain * pulse
+		beacon.scale = Vector3.ONE * b_scale
+		var core := beacon.get_node_or_null("BeaconCore") as MeshInstance3D
+		if core != null and core.material_override is StandardMaterial3D:
+			var sm := core.material_override as StandardMaterial3D
+			var rest_e := 1.6 + 0.6 * p
+			var peak_e := 2.8 + 1.4 * maxf(p, strain)
+			sm.emission_energy_multiplier = lerpf(rest_e, FlashGuard.spike(rest_e, peak_e), pulse)
+
+
+static func spawn_clamp_burst(parent: Node3D, at: Vector3, body_radius: float, half_height: float) -> Node3D:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	var burst := Node3D.new()
+	burst.name = "ClampBurstFx"
+	burst.position = at
+	parent.add_child(burst)
+	var inner_r := maxf(1.2, body_radius * 1.38)
+	var steel_mat := CraftMeshes.weathered_material(Palette.BRASS.lerp(Palette.STEEL, 0.45), 0.48, 0.55, 0.35, "clamp_burst", false)
+	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	var dur := 0.42 if motion_on else 0.18
+	var tw := burst.create_tween()
+	tw.set_parallel(true)
+	for side in [["BurstJawL", -1.0], ["BurstJawR", 1.0]]:
+		var jaw := MeshInstance3D.new()
+		jaw.name = String(side[0])
+		jaw.mesh = clamp_jaw_mesh(inner_r, float(side[1]))
+		jaw.material_override = steel_mat
+		jaw.position = Vector3(0.0, 0.85, 0.0)
+		jaw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		burst.add_child(jaw)
+		var sgn := float(side[1])
+		var out_dist := 2.8 if motion_on else 1.1
+		tw.tween_property(jaw, "position", Vector3(sgn * out_dist, 1.55 if motion_on else 1.0, 0.0), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if motion_on:
+			tw.tween_property(jaw, "rotation", Vector3(0.4 * sgn, 0.8 * sgn, -1.35 * sgn), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(jaw, "scale", Vector3.ONE * 0.08, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var cap := MeshInstance3D.new()
+	cap.name = "BurstBeaconCap"
+	cap.mesh = distress_beacon_core_mesh()
+	cap.material_override = Palette.solid(Palette.AMBER, FlashGuard.spike(1.4, 2.8))
+	cap.position = Vector3(0.0, half_height + 1.4, 0.0)
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	burst.add_child(cap)
+	tw.tween_property(cap, "position:y", half_height + (2.9 if motion_on else 1.8), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cap, "scale", Vector3.ONE * 0.05, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(burst.queue_free)
+	return burst

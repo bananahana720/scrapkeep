@@ -1,5 +1,8 @@
 extends Node3D
 
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
 const YARD_PATH := "ArenaBowlDress/FleetYard"
 const FANS := "CrewFans"
 const CLASH_SECONDS := 1.0
@@ -41,6 +44,8 @@ var _clock := 0.0
 var _links := 0
 var _freeze := Callable()
 var _freeze_pending := false
+var _player = null
+var _cheer_boost := 1.0
 
 
 static func build(arena: Node3D) -> Node3D:
@@ -62,7 +67,23 @@ static func bind_bowl(arena: Node3D) -> void:
 		return
 	var presentation = game.get("presentation")
 	var juice = presentation.get("juice") if presentation != null else null
+	crew.set_player(game.get("player"))
 	crew.bind(game.get("events"), Callable(juice, "request_hit_stop") if juice != null else Callable())
+
+
+func set_player(player_ref) -> void:
+	_player = player_ref
+
+
+func reactive_cheer_boost() -> float:
+	if EnemyMotion.motion_scale <= 0.0 or MotionPrefs.reduced_motion:
+		return 1.0
+	var spd := 0.0
+	if _player != null and is_instance_valid(_player) and _player.has_method("planar_velocity"):
+		spd = _player.planar_velocity().length()
+	var speed_bonus := clampf((spd - 12.0) / 28.0, 0.0, 0.35)
+	var link_bonus := clampf(float(_links) * 0.05, 0.0, 0.25)
+	return 1.0 + speed_bonus + link_bonus
 
 
 func bind(events, freeze: Callable) -> void:
@@ -76,7 +97,12 @@ func bind(events, freeze: Callable) -> void:
 	events.line_state_changed.connect(_on_line)
 	events.boss_defeated.connect(_on_rout)
 	events.fight_phase_changed.connect(_wake.unbind(3))
-	events.boss_weak_point_hit.connect(_wake.unbind(1))
+	events.boss_weak_point_hit.connect(_on_weak_hit)
+
+
+func _on_weak_hit(_part = null) -> void:
+	_wake()
+	_start("score", clampi(maxi(_links, 3), 2, SCORE_LINKS_CAP))
 
 
 func reacting() -> String:
@@ -227,6 +253,7 @@ func _length(kind: String) -> float:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_cheer_boost = lerpf(_cheer_boost, reactive_cheer_boost(), minf(1.0, delta * 6.0))
 	_pose_all()
 	if not _live():
 		_beat = {}
@@ -248,9 +275,12 @@ func _held(t: float, i: int) -> Transform3D:
 	var rest := _at(REST, LEAN)
 	if not _live():
 		return rest
+	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	var boost := _cheer_boost if motion_on else 1.0
 	match String(_beat.kind):
 		"clash":
-			var swing := CLASH_SWING * sin(TAU * CLASH_SHAKE_HZ * t + i) * maxf(0.0, 1.0 - t / CLASH_HOLD)
+			var shake_amp := CLASH_SWING * boost if motion_on else 0.0
+			var swing := shake_amp * sin(TAU * CLASH_SHAKE_HZ * t + i) * maxf(0.0, 1.0 - t / CLASH_HOLD)
 			var up := _at(OVERHEAD + Vector3(0.0, 0.0, swing), 0.0, lerpf(IMPACT_SCALE, 1.0, clampf(t / BLEND, 0.0, 1.0)))
 			if t < CLASH_HOLD:
 				return up
@@ -259,8 +289,9 @@ func _held(t: float, i: int) -> Transform3D:
 			var u := t - _delays[i]
 			if u <= 0.0 or u >= SCORE_SECONDS:
 				return rest
-			var reach := minf(1.0, SCORE_LIFT + SCORE_LIFT_PER_LINK * float(_beat.links))
-			return _blend(rest, _at(UP, 0.0), reach * sin(PI * u / SCORE_SECONDS) * absf(sin(TAU * u / SCORE_SECONDS)))
+			var reach := minf(1.0, (SCORE_LIFT + SCORE_LIFT_PER_LINK * float(_beat.links)) * boost)
+			var wave := sin(PI * u / SCORE_SECONDS) * (absf(sin(TAU * u / SCORE_SECONDS)) if motion_on else 0.75)
+			return _blend(rest, _at(UP, 0.0), reach * wave)
 		_:
 			var hide := _at(HIDE, 0.0)
 			var peek := _at(PEEK, -0.12)
