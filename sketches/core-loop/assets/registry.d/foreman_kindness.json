@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "foreman_kindness_pillar",
+   "path": "res://assets/models/props/foreman_kindness_pillar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/stake_devices.gd (_build_kindness when kind == 'healing_ward') through src/presentation/model_variants.gd",
+   "provenance": {
+    "recipe": "src/world/stake_devices.gd:kindness_mesh('healing_ward')",
+    "note": "Authored Foreman's Kindness Old Works seamless cast octagonal shrine pillar exported from StakeDevices.kindness_mesh('healing_ward') via GLTFDocument (116 tris, KindnessBody, kindness_cast slot). sha256 258554630231b844309a662a69f40d402f4d26918fb65bf0bfb4ede81972ddc2"
+   }
+  }
+ ]
+}
