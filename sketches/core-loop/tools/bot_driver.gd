@@ -1059,6 +1059,8 @@ var _leg_clock := 0.0
 func _rogue_fight(delta: float) -> bool:
 	if engage_by <= ENGAGE_BY or _rogue_done or _rogue_seen == null or game.run.stage_time > engage_by:
 		return false
+	if int(game.run.stage) == 1 and float(game.run.stage_time) < 75.0 and (not game.run.has_method("heft") or float(game.run.heft()) < 1.35):
+		return false
 	if not is_instance_valid(_rogue_seen) or _rogue_seen.is_dead():
 		_rogue_done = true
 		return false
@@ -2711,9 +2713,10 @@ func _lethal_pulse_soon(target: Node3D) -> bool:
 
 func _anchor_hung(target: Node3D) -> bool:
 	var at: Vector3 = target.global_position
+	var ball: Vector3 = game.player.ball_position()
 	var floor_y: float = _ground_point(at.x, at.z).y - 1.0
-	var above_ball: float = at.y - game.player.ball_position().y
-	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or above_ball > HUNG_ABOVE) and _anchor_vy > -ANCHOR_MOVING)
+	var in_pit: bool = _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
+	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or in_pit) and _anchor_vy > -ANCHOR_MOVING)
 
 
 func _anchor_bite(target: Node3D, ball: Vector3) -> void:
