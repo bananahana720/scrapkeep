@@ -350,7 +350,6 @@ func _check_world_fx_atmosphere() -> void:
 
 
 func _check_planted_greybox_and_static_traps() -> void:
-	# Planted Trap 1: dead greybox prop with single flat opaque BoxMesh and no state beacon.
 	var dead_greybox := Node3D.new()
 	var bare := MeshInstance3D.new()
 	bare.mesh = BoxMesh.new()
@@ -362,7 +361,6 @@ func _check_planted_greybox_and_static_traps() -> void:
 		DestructibleKit.triangle_count(bare.mesh) <= 48)
 	dead_greybox.free()
 
-	# Planted Trap 2: static unrigged prop shows zero wake displacement.
 	var static_prop := Node3D.new()
 	var start_basis := static_prop.basis
 	var empty_rig := PropMotionRig.new()

@@ -1,17 +1,5 @@
 extends SceneTree
 
-# Track 5 (Cockpit Liveliness, Hit-Confirm Reticle/Kill-Mark Crispness & Combat Word Declutter).
-# Pins:
-#   1. Word classification (HIGH_SIGNAL_WORDS vs FODDER_WORDS) and all 3 prototypes (C-A Dark Cockpit,
-#      C-B 0.55x Peripheral Micro-Words + Bold Kill-Mark winner, C-C Combo-Escalated).
-#   2. Planted clutter trap: live-word self-avoidance prevents concurrent 3D words from overlapping,
-#      and Proto C-B shrinks routine fodder words to 0.55x while keeping high-signal words full-size.
-#   3. AimReticle 90 ms hit-confirm / kill-confirm X-ticks and 140 ms armor-deflect chevrons:
-#      wired to real GameEvents, strictly outside DOT_CLEAR, never brass or mint, obeying reduced_motion.
-#   4. KillMark bold crisp stamp uniform and reduced_motion spin freeze.
-#   5. PilotLiveliness expressive G-force lean, PilotReactions combat impulses, and WeaponRigFx
-#      snappy axial recoil obeying reduced_motion (with planted reduced-motion traps).
-#   6. Static proto reset_for_tests() hygiene for warm-batched --shuffle runs.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -134,8 +122,6 @@ func _check_proto_cb_micro_and_clutter_trap(fx, cam: Camera3D, ball: Vector3) ->
 		and fodder_size < high_size * 0.65,
 		"fodder=%.3f(want %.3f) high=%.3f(want %.3f)" % [fodder_size, expected_fodder, high_size, expected_high])
 
-	# Planted clutter trap: both words were aimed at the exact same spot; live-word self-avoidance
-	# must place their screen rects without intersecting each other.
 	var r1 := PlayerFx._word_rect(cam, fodder_slot["at"], float(fodder_slot["away"]) > 0.0,
 		float(fodder_slot["width_px"]), fodder_size, fodder_slot["node"].pixel_size)
 	var r2 := PlayerFx._word_rect(cam, high_slot["at"], float(high_slot["away"]) > 0.0,
@@ -144,7 +130,6 @@ func _check_proto_cb_micro_and_clutter_trap(fx, cam: Camera3D, ball: Vector3) ->
 		r1.has_area() and r2.has_area() and not r1.intersects(r2),
 		"r1=%s r2=%s" % [r1, r2])
 
-	# Planted clutter contrast: Proto C-C combo escalation grows larger than Proto C-B micro word.
 	PlayerFx.proto_mode = PlayerFx.PROTO_COMBO_KICK
 	_reset_words(fx)
 	fx._combo_word_times = [fx._clock - 0.3, fx._clock - 0.1]
@@ -170,7 +155,6 @@ func _check_reticle_hit_and_deflect() -> void:
 		not hit_col.is_equal_approx(Palette.BRASS) and not hit_col.is_equal_approx(mint)
 		and not def_col.is_equal_approx(Palette.BRASS) and not def_col.is_equal_approx(mint))
 
-	# Real event bus wiring: enemy_struck -> 90 ms hit tick
 	_game.events.enemy_struck.emit(null, "bolt", 15.0)
 	_t.check("enemy_struck triggers 90 ms reticle hit-confirm tick",
 		is_equal_approx(reticle.hit_tick_fraction(), 1.0) and not reticle.hit_tick_is_kill())
@@ -179,21 +163,18 @@ func _check_reticle_hit_and_deflect() -> void:
 	reticle.step(AimReticle.HIT_TICK_S)
 	_t.check("hit-confirm tick expires cleanly after 90 ms", reticle.hit_tick_fraction() == 0.0)
 
-	# Real event bus wiring: enemy_killed -> bolder kill-confirm tick
 	_game.events.enemy_killed.emit("chaser", Vector3.ZERO, 10)
 	_t.check("enemy_killed upgrades reticle tick to kill-confirm",
 		is_equal_approx(reticle.hit_tick_fraction(), 1.0) and reticle.hit_tick_is_kill())
 	reticle.step(AimReticle.HIT_TICK_S + 0.01)
 	_t.check("kill-confirm tick resets kill flag on expiry", not reticle.hit_tick_is_kill())
 
-	# Real event bus wiring: strike_deflected -> 140 ms armor-deflect chevron pip
 	_game.events.strike_deflected.emit(null, "ram", 10.0, 40.0)
 	_t.check("strike_deflected triggers 140 ms armor-deflect chevron pip",
 		is_equal_approx(reticle.deflect_pip_fraction(), 1.0))
 	reticle.step(AimReticle.DEFLECT_PIP_S + 0.01)
 	_t.check("armor-deflect pip expires cleanly after 140 ms", reticle.deflect_pip_fraction() == 0.0)
 
-	# Planted reduced-motion trap on reticle: reduced_motion zeroes dry-fire shake offset
 	AimReticle.reduced_motion = true
 	reticle._shake_left = 0.2
 	reticle._shake_clock = 0.006
@@ -211,7 +192,6 @@ func _check_kill_mark_crisp_and_reduced_motion() -> void:
 	_t.near("KillMark applies bold crispness uniform (1.35 default)",
 		float(mat.get_shader_parameter("crisp")), 1.35, 0.001)
 
-	# Planted reduced-motion trap: reduced_motion freezes KillMark spin
 	var seed_turn: float = float(slot["seed"])
 	mark.reduced_motion = true
 	mark.step(0.12)
@@ -226,7 +206,6 @@ func _check_kill_mark_crisp_and_reduced_motion() -> void:
 
 
 func _check_pilot_and_weapon_rig_liveliness() -> void:
-	# PilotReactions has shot_fired, enemy_killed, strike_deflected impulses
 	_t.check("PilotReactions exposes impulses for shot_fired, enemy_killed, and strike_deflected",
 		not PilotReactions.impulse_for("shot_fired").is_empty()
 		and not PilotReactions.impulse_for("enemy_killed").is_empty()
@@ -246,7 +225,6 @@ func _check_pilot_and_weapon_rig_liveliness() -> void:
 		and float(recoil_snap["recoil"]) > 0.02,
 		"bank=%.3f lean=%.3f recoil=%.3f" % [active_snap["bank"], active_snap["lean"], recoil_snap["recoil"]])
 
-	# Planted reduced-motion trap on PilotLiveliness
 	live.reduced_motion_override = 1
 	live.trigger_recoil(2.0)
 	live.trigger_reaction("shot_fired")
@@ -260,7 +238,6 @@ func _check_pilot_and_weapon_rig_liveliness() -> void:
 		"rm bank=%.4f lean=%.4f recoil=%.4f" % [rm_snap["bank"], rm_snap["lean"], rm_snap["recoil"]])
 	live.free()
 
-	# WeaponRigFx snappy axial recoil + reduced_motion scaling trap
 	var mount := Node3D.new()
 	var weapon := Node3D.new()
 	weapon.name = "Weapon"

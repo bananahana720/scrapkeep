@@ -631,14 +631,12 @@ static func build_canister_mesh(accent_color := Palette.SAND) -> ArrayMesh:
 			var p10 := d0 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
 			var p11 := d1 * float(r1[1]) + Vector3(0.0, float(r1[0]), 0.0)
 			_st_quad(st, p00, p01, p11, p10, r1[2])
-		# Two raised cinch straps around the canister waist.
 		for sy in [-0.11, 0.11]:
 			var s_lo := float(sy) - 0.025
 			var s_hi := float(sy) + 0.025
 			var sr := 0.215
 			_st_quad(st, d0 * sr + Vector3(0.0, s_lo, 0.0), d1 * sr + Vector3(0.0, s_lo, 0.0),
 				d1 * sr + Vector3(0.0, s_hi, 0.0), d0 * sr + Vector3(0.0, s_hi, 0.0), strap)
-	# Side carry lug on +X face.
 	var l0 := Vector3(0.19, -0.06, -0.04)
 	var l1 := Vector3(0.19, -0.06, 0.04)
 	var l2 := Vector3(0.26, 0.06, 0.04)

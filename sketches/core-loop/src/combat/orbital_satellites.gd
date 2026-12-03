@@ -138,7 +138,6 @@ static func build_rotor_drone_mesh() -> ArrayMesh:
 		_add_quad(st, m0, m1, b1, b0, hull_dark)
 		_add_quad(st, b0, b1, l1, l0, hull_dark)
 		_add_tri(st, bot_c, l0, l1, hull_dark)
-	# Three swept beveled salvage rotor blades around the hub.
 	for b in 3:
 		var base_a := TAU * float(b) / 3.0
 		var dir := Vector3(cos(base_a), 0.0, sin(base_a))
@@ -154,7 +153,6 @@ static func build_rotor_drone_mesh() -> ArrayMesh:
 		_add_quad(st, trail0, trail1, lead1, lead0, hull_mid)
 		_add_tri(st, lead1, tip, trail1, blade_bright)
 		_add_tri(st, trail1, tip, lead1, hull_mid)
-	# Forward prow & rear thruster fin along local Z.
 	var prow_tip := Vector3(0.0, 0.02, 0.56)
 	var prow_l := Vector3(-0.16, 0.02, 0.24)
 	var prow_r := Vector3(0.16, 0.02, 0.24)
@@ -644,14 +642,12 @@ func _redraw_slag_zones() -> void:
 			var a1 := TAU * float(i + 1) / float(SLAG_SEGMENTS)
 			var d0 := Vector3(cos(a0), 0.0, sin(a0))
 			var d1 := Vector3(cos(a1), 0.0, sin(a1))
-			# Inner molten core disc.
 			_slag_mesh.surface_set_color(core)
 			_slag_mesh.surface_add_vertex(at + Vector3(0.0, 0.03, 0.0))
 			_slag_mesh.surface_set_color(molten)
 			_slag_mesh.surface_add_vertex(at + d0 * inner_r + Vector3(0.0, 0.025, 0.0))
 			_slag_mesh.surface_set_color(molten)
 			_slag_mesh.surface_add_vertex(at + d1 * inner_r + Vector3(0.0, 0.025, 0.0))
-			# Mid glowing slag band.
 			_slag_mesh.surface_set_color(molten)
 			_slag_mesh.surface_add_vertex(at + d0 * inner_r + Vector3(0.0, 0.025, 0.0))
 			_slag_mesh.surface_set_color(molten)
@@ -664,7 +660,6 @@ func _redraw_slag_zones() -> void:
 			_slag_mesh.surface_add_vertex(at + d1 * mid_r + Vector3(0.0, 0.015, 0.0))
 			_slag_mesh.surface_set_color(molten)
 			_slag_mesh.surface_add_vertex(at + d1 * inner_r + Vector3(0.0, 0.025, 0.0))
-			# Cooled basalt crust perimeter locked to exact radius.
 			_slag_mesh.surface_set_color(molten)
 			_slag_mesh.surface_add_vertex(at + d0 * mid_r + Vector3(0.0, 0.015, 0.0))
 			_slag_mesh.surface_set_color(crust)

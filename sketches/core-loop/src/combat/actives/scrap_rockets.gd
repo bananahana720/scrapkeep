@@ -85,7 +85,6 @@ static func build_rocket_mesh() -> ArrayMesh:
 		st.set_color(hull); st.add_vertex(s0); st.set_color(hull); st.add_vertex(t1); st.set_color(hull); st.add_vertex(t0)
 		st.set_color(exhaust); st.add_vertex(t0); st.set_color(exhaust); st.add_vertex(t1); st.set_color(exhaust); st.add_vertex(n1)
 		st.set_color(exhaust); st.add_vertex(t0); st.set_color(exhaust); st.add_vertex(n1); st.set_color(exhaust); st.add_vertex(n0)
-	# Four swept salvage tail fins.
 	for f in 4:
 		var ang := TAU * float(f) / 4.0
 		var dir := Vector3(cos(ang), sin(ang), 0.0)

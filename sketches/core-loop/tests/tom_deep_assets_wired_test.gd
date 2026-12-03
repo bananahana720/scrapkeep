@@ -21,12 +21,9 @@ const Contraptions := preload("res://src/world/contraptions.gd")
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 
 const FORGED_CLIP_KINDS := [
-	# World 1 Specials (8)
 	"dispatcher", "foreman", "linker", "miniboss",
 	"reactor_relic", "splitter", "swarm_remnant", "vault",
-	# World 2 Dig (5)
 	"burrower", "drill_crew", "lamp_swarm", "pit_jaw", "prop_crew",
-	# World 3 Highdraft (5)
 	"line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net",
 ]
 
@@ -88,7 +85,6 @@ func _check_18_skeletal_clips() -> void:
 		enemy.free()
 
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	# Verify both headless (false) and SpecialRig non-headless (true) modes for W1 specials.
 	for special_mode in [false, true]:
 		EnemyMotion.headless_idle = special_mode
 		var subset := ["dispatcher", "foreman", "splitter", "linker"] if special_mode else FORGED_CLIP_KINDS
@@ -102,27 +98,22 @@ func _check_18_skeletal_clips() -> void:
 				driver != null and not driver._procedural and not driver._joints.is_empty())
 			if driver != null and not driver._procedural:
 				enemy.set_physics_process(false)
-				# idle
 				enemy._atk = {}
 				driver._physics_process(dt)
 				var saw_idle: bool = driver.clip in ["idle", "move"]
-				# move
 				if enemy is CharacterBody3D:
 					enemy.velocity = Vector3(6.0, 0.0, 0.0)
 				driver._physics_process(dt)
 				var saw_move: bool = (driver.clip == "move") if enemy is CharacterBody3D else true
 				if enemy is CharacterBody3D:
 					enemy.velocity = Vector3.ZERO
-				# windup
 				enemy._atk = {"phase": "windup", "progress": 0.5, "tele": null}
 				driver._physics_process(dt)
 				var saw_windup: bool = driver.clip == "windup"
-				# attack
 				enemy._atk = {"phase": "strike", "progress": 1.0, "tele": null}
 				driver._on_attack_phase({"phase": "strike"})
 				driver._physics_process(dt)
 				var saw_attack: bool = driver.clip == "attack"
-				# hit
 				enemy._atk = {}
 				var atk_len := float(driver.lib.anims.attack.length)
 				for _f in int(ceil(atk_len / dt)) + 8:
@@ -130,7 +121,6 @@ func _check_18_skeletal_clips() -> void:
 				driver.hit()
 				driver._physics_process(dt)
 				var saw_hit: bool = driver.clip == "hit"
-				# death
 				var died: bool = driver.die(Vector3.RIGHT)
 				var saw_death: bool = died and driver.clip == "death"
 				_t.check("%s (%s) plays all 6 clips" % [kind, mode_tag],
@@ -160,7 +150,6 @@ func _check_13_bespoke_models() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 
-	# 6 Combat Actives
 	var active_models := {
 		"cutting_torch_nozzle": CuttingTorch.instantiate_model(),
 		"glass_lance_spear": GlassLance.instantiate_model(),
@@ -175,13 +164,11 @@ func _check_13_bespoke_models() -> void:
 			stage.add_child(m)
 		_t.check("active GLB %s instantiates with ArrayMesh" % label, _has_array_mesh(m))
 
-	# 7. Projectile lobber mortar
 	Projectile.reset_for_tests()
 	var mortar_mesh := Projectile._load_mortar_glb_mesh()
 	_t.check("projectile GLB ordnance_lobber_mortar loads 2-surface ArrayMesh",
 		mortar_mesh is ArrayMesh and mortar_mesh.get_surface_count() == 2)
 
-	# 8. Sticky satchel
 	Sticky.reset_for_tests()
 	var sticky := Sticky.new()
 	stage.add_child(sticky)
@@ -191,7 +178,6 @@ func _check_13_bespoke_models() -> void:
 		snode != null and snode.mesh == Sticky.load_satchel_glb_mesh() and snode.find_child("LedCollar", true, false) != null)
 	sticky.clear()
 
-	# 9. Boss shutter vent
 	WeakPart.reset_for_tests()
 	var wp := WeakPart.new()
 	stage.add_child(wp)
@@ -200,7 +186,6 @@ func _check_13_bespoke_models() -> void:
 	_t.check("weak_part GLB boss_shutter_vent mounted under Cover",
 		vent != null and _has_array_mesh(vent))
 
-	# 10. Ally clamp shackle
 	AllyHuskLook.reset_for_tests()
 	var host := Node3D.new()
 	stage.add_child(host)
@@ -210,7 +195,6 @@ func _check_13_bespoke_models() -> void:
 	_t.check("ally_husk_look GLB ally_clamp_shackle mounted on both ClampJaws",
 		_has_array_mesh(shackle_l) and _has_array_mesh(shackle_r))
 
-	# 11-13. Mojulo world landmarks mounted via Contraptions
 	Contraptions.reset_for_tests()
 	var c := Contraptions.new()
 	stage.add_child(c)
@@ -319,7 +303,6 @@ func _run_capture() -> void:
 		var holder: Node3D = st["holder"]
 		var cam: Camera3D = st["cam"]
 
-		# Back row: 3 Mojulo world landmarks
 		var landmarks := [
 			["sluice_gauge_tower", Vector3(-6.2, 0.0, -4.4)],
 			["dig_bore_thumper", Vector3(0.0, 0.0, -4.6)],
@@ -332,7 +315,6 @@ func _run_capture() -> void:
 				n.rotation_degrees.y = 22.0
 				holder.add_child(n)
 
-		# Mid row: BossShutterVent + AllyClampShackle + Mortar + StickySatchel
 		var wp := WeakPart.new()
 		wp.position = Vector3(-3.6, 1.5, -0.8)
 		wp.rotation_degrees.y = 180.0
@@ -369,7 +351,6 @@ func _run_capture() -> void:
 		led.material_override = Palette.solid(Palette.AMBER, 2.4, false)
 		satchel.add_child(led)
 
-		# Front row: 6 Combat Actives
 		var actives := [
 			[CuttingTorch.instantiate_model(), Vector3(-5.0, 0.5, 2.6)],
 			[GlassLance.instantiate_model(), Vector3(-3.0, 0.5, 2.6)],

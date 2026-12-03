@@ -310,10 +310,8 @@ static func _build_outer_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RADIUS
-	# Layered outer venting pressure collar locked strictly inside RADIUS.
 	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.84, r * 0.99, 0.14, 16, 0.025)
 	Projectile.add_bevel_ring(st, Vector3(0.0, 0.03, 0.0), r * 0.52, r * 0.66, 0.09, 16, 0.02)
-	# Eight angled churning earth crust fins around the pressure perimeter.
 	for i in 8:
 		var a := TAU * float(i) / 8.0
 		var tilt := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.28)
@@ -330,7 +328,6 @@ static func _build_core_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RADIUS
-	# Inner boiling vent ring and fractured central blister cone.
 	Projectile.add_bevel_ring(st, Vector3(0.0, 0.05, 0.0), r * 0.26, r * 0.44, 0.12, 12, 0.02)
 	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.08, 0.0), r * 0.24, r * 0.10, 0.16, 10, 0.02)
 	for i in 4:

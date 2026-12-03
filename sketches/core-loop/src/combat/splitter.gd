@@ -235,7 +235,6 @@ class Pop extends Node3D:
 		var st_seam := SurfaceTool.new()
 		st_seam.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := BODY_RADIUS * 1.1
-		# Tri-lobe pressurized split-spore shell bounded strictly to BODY_RADIUS * 1.1.
 		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, r * 0.62, 0.0), r * 0.66, r * 0.42, r * 0.32, 9, 0.04)
 		Projectile.add_bevel_cyl(st_hull, Vector3(0.0, -r * 0.62, 0.0), r * 0.44, r * 0.66, r * 0.32, 9, 0.04)
 		Projectile.add_bolt_ring(st_hull, Vector3(0.0, r * 0.78, 0.0), r * 0.34, 6, 0.055, 0.05)
@@ -246,7 +245,6 @@ class Pop extends Node3D:
 			var seam_a := lobe_a + PI / float(SPLIT_PODS)
 			var seam_xf := Transform3D(Basis(Vector3.UP, seam_a), Vector3(cos(seam_a) * r * 0.56, 0.0, sin(seam_a) * r * 0.56))
 			Projectile.add_bevel_box(st_seam, Vector3.ZERO, Vector3(r * 0.42, r * 0.96, 0.14), 0.03, seam_xf)
-		# Internal aposematic pressure core and equatorial fracture collar.
 		Projectile.add_bevel_cyl(st_seam, Vector3.ZERO, r * 0.54, r * 0.54, r * 1.02, 9, 0.04)
 		Projectile.add_bevel_ring(st_seam, Vector3.ZERO, r * 0.62, r * 0.92, r * 0.22, 9, 0.03)
 		st_hull.generate_tangents()

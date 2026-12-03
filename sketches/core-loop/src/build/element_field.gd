@@ -149,7 +149,6 @@ static func build_rime_slab_mesh(radius: float, thickness: float) -> ArrayMesh:
 		_st_quad(st, t0, t1, m1, m0, bevel_col)
 		_st_quad(st, m0, m1, b1, b0, side_col)
 		_st_tri(st, Vector3(0.0, -half_h, 0.0), b0, b1, side_col)
-		# Small raised rime crystal spur at alternate hex corners.
 		if i % 2 == 0:
 			var spire_base := d0 * (top_r * 0.86) + Vector3(0.0, half_h, 0.0)
 			var spire_tip := d0 * (top_r * 0.96) + Vector3(0.0, half_h + 0.28, 0.0)

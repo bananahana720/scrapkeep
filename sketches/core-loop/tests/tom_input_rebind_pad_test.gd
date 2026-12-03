@@ -77,7 +77,6 @@ func _run() -> void:
 	screens.prologue_enabled = false
 	_game.ctx.calm = true
 
-	# 1. Rebound KBM bindings: cl_interact -> Q, cl_fire -> G.
 	_rebind_key("cl_interact", KEY_Q)
 	_rebind_key("cl_fire", KEY_G)
 	_t.eq("rebound cl_interact resolves to key_q", Glyphs.of("interact"), "key_q")
@@ -86,7 +85,6 @@ func _run() -> void:
 	_t.check("MechanicsDiagram stake reflects Q instead of hardcoded E", Array(stake_diag.drawn_words()).has("Q") and not Array(stake_diag.drawn_words()).has("E"), str(stake_diag.drawn_words()))
 	stake_diag.free()
 
-	# Prologue button wears live cl_interact glyph and advances on rebound key (Q), rejecting old E.
 	screens.prologue_enabled = true
 	screens.call("_begin_prologue")
 	await _frames(2)
@@ -101,7 +99,6 @@ func _run() -> void:
 	screens.end_prologue()
 	screens.prologue_enabled = false
 
-	# Start a run to inspect live HUD bar, ConsumableSlot, Lore pulse cap, and FieldNotes tabs.
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(4)
@@ -113,7 +110,6 @@ func _run() -> void:
 	_t.eq("KBM consumable prompt reads key_c", Glyphs.consumable(), "key_c")
 	_t.eq("KBM notes prompt reads key_tab", Glyphs.notes(), "key_tab")
 
-	# 2. Switch to Gamepad (Glyphs.device = "pad").
 	Glyphs.device = "pad"
 	_game.hud.call("_sync_glyphs")
 	await _frames(2)
@@ -127,14 +123,12 @@ func _run() -> void:
 	_t.eq("Oct 18 radio veto kept: pad_dd stays on racked active, radio next stays key_period",
 		[Glyphs.of("active"), MechanicsDiagram.radio_key("cl_radio_next")], ["pad_dd", "key_period"])
 
-	# Workshop TalkButton & FieldNotes TabStrip reflect pad device cleanly.
 	var talk := Workshop.TalkButton.new()
 	_t.check("Workshop TalkButton draws Y on pad", Array(talk.drawn_words()).has("Y"), str(talk.drawn_words()))
 	_t.check("planted KBM TalkButton trap is false on pad", not Array(talk.drawn_words()).has("T"), str(talk.drawn_words()))
 	talk.free()
 	_t.check("FieldNotes TabStrip hides keyboard Q/E on pad", not Array(_game.notes.get("_tabs").drawn_words()).has("Q") and not Array(_game.notes.get("_tabs").drawn_words()).has("E"), str(_game.notes.get("_tabs").drawn_words()))
 
-	# 3. Switch back to keyboard for Camp Hub tests, then verify Pad vs KBM Camp station prompts.
 	_restore_actions()
 	Glyphs.device = "key"
 	_game.flow.show_title()
@@ -166,14 +160,12 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	await _frames(2)
 
-	# Enter play before testing PauseMenu and FieldNotes.
 	Glyphs.device = "kbm"
 	_game.screens.prologue_enabled = false
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(4)
 
-	# PauseMenu: rebound cl_pause on KBM, live device swap to pad & back, plus quit-ring safety on empty pad key.
 	_rebind_key("cl_pause", KEY_F8)
 	var pause_menu = _game.get_node("PauseMenu")
 	pause_menu.open()
@@ -201,7 +193,6 @@ func _run() -> void:
 	pause_menu.close()
 	await _frames(2)
 
-	# FieldNotes: live device switch while held marks _tabs/_diagram for pad redraw.
 	_game.hold_notes(true)
 	await _frames(2)
 	_t.eq("FieldNotes tracks kbm device when opened", _game.notes._glyph_device, "kbm")
@@ -211,7 +202,6 @@ func _run() -> void:
 	_game.hold_notes(false)
 	await _frames(2)
 
-	# ClassSelect & Screens: cards pre-dealt under KBM must sync to pad on open and on live device toggle.
 	Glyphs.device = "kbm"
 	_game.flow.show_title()
 	await _frames(2)

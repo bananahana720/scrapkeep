@@ -40,7 +40,6 @@ const ROWS := {
 	"catch_trap": {"stride": 1.6, "parts": {"body": ["CatchBody"], "cup": ["CatchCup"]}},
 	"deflector": {"stride": 1.8, "parts": {"body": ["DeflectorBody/Body"], "dish": ["DeflectorBody/DishWall"]}},
 	"gyro_jammer": {"stride": 1.8, "parts": {"body": ["GyroBody"], "aerial": ["GyroAerial"]}},
-	# World 1 Special / Structure enemies (forged Blender skeletal clip libraries)
 	"dispatcher": {"stride": 1.6, "parts": {
 		"body": [
 			["enemy_dispatcher/Dispatcher/DispatcherRig/Skeleton3D/DispatcherBody", "DispatcherBody"],
@@ -71,13 +70,11 @@ const ROWS := {
 	}},
 	"swarm_remnant": {"stride": 2.2, "parts": {"body": ["Slab/RemnantBody"], "seam": ["Slab/RemnantSeam"]}},
 	"vault": {"stride": 1.6, "parts": {"body": ["VaultBody"], "plating": ["VaultPlating"], "lamp": ["VaultLamp"]}},
-	# World 2 Dig enemies (forged Blender skeletal clip libraries)
 	"burrower": {"stride": 1.8, "parts": {"body": ["BurrowBody"]}},
 	"drill_crew": {"stride": 1.6, "parts": {"body": ["DrillCrewBody"], "bit": ["DrillBit"], "plate": ["DrillPlate"]}},
 	"lamp_swarm": {"stride": 1.8, "parts": {"body": ["enemy_lamp_swarm/LampSwarm/LampCrewBody"], "rig": ["enemy_lamp_swarm/LampSwarm/LampRig"]}},
 	"pit_jaw": {"stride": 1.6, "parts": {"frame": ["PitJawFrame"], "jaw_a": ["PitJawA"], "jaw_b": ["PitJawB"]}},
 	"prop_crew": {"stride": 1.6, "parts": {"body": ["PropCrewBody"], "shore": ["PropShore"]}},
-	# World 3 Highdraft enemies (forged Blender skeletal clip libraries)
 	"line_cutter": {"stride": 2.0, "parts": {"body": ["CutterCrewBody"], "arm": ["ThrowArm"], "disc": ["CutterDisc"]}},
 	"anchor_crew": {"stride": 1.6, "parts": {"body": ["AnchorCrewBody", "AnchorWorkingTools"], "reel": ["DeckReel"]},
 		"bones": {"head": ["Skeleton3D", "AnchorHead", "rs"], "clutch": ["Skeleton3D", "WinchClutch", "rs"]}},

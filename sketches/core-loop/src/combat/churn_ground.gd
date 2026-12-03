@@ -177,7 +177,6 @@ static func _build_churn_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := CELL * 0.62
-	# Recessed silt bed, layered venting pressure rings, and churning earth fins locked to CELL * 0.62.
 	Projectile.add_bevel_cyl(st, Vector3(0.0, 0.012, 0.0), r * 0.94, r * 0.90, 0.025, 14, 0.008)
 	Projectile.add_bevel_ring(st, Vector3(0.0, 0.04, 0.0), r * 0.72, r, 0.08, 14, 0.018)
 	Projectile.add_bevel_ring(st, Vector3(0.0, 0.032, 0.0), r * 0.34, r * 0.50, 0.06, 12, 0.014)

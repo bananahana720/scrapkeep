@@ -118,7 +118,6 @@ func _capture_stills(dir: String) -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(bg)
 
-	# 1. RadioPage with active OnAirMeter + highlighted playing TrackRow.
 	UiTokens.reduced_motion = true
 	var radio_page := RadioPage.new()
 	radio_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -136,7 +135,6 @@ func _capture_stills(dir: String) -> void:
 	await _save_shot(dir, "radio_page_%s.png" % tag)
 	radio_page.queue_free()
 
-	# 2. CodexBanner settled cleanly under reduced_motion.
 	var banner := CodexBanner.new()
 	banner.cards = true
 	layer.add_child(banner)
@@ -146,7 +144,6 @@ func _capture_stills(dir: String) -> void:
 	await _save_shot(dir, "codex_banner_%s.png" % tag)
 	banner.queue_free()
 
-	# 3. EndingSequence static credits cut over crater overlook under reduced_motion.
 	var seq := EndingSequence.new()
 	layer.add_child(seq)
 	seq.start(_game, {}, false)
@@ -239,7 +236,6 @@ func _test_ending_sequence() -> void:
 		is_zero_approx(rm_cut_a) and is_equal_approx(rm_copy_a, 1.0),
 		"cut=%s copy=%s" % [rm_cut_a, rm_copy_a])
 
-	# Crater drop and credits scroll under reduced_motion vs normal motion.
 	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 1.0
 	seq.advance(0.0)
 	var rm_crater_a: Vector3 = seq.camera.position

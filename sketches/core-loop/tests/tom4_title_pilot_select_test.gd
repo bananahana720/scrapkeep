@@ -91,7 +91,6 @@ func _check_patch_preview() -> void:
 		_t.eq("%s preview has zero PrimitiveMesh props" % id, _find_primitive_meshes(preview._viewport), [])
 		preview.free()
 
-	# Planted missing-pilot trap: unknown pilot id must produce a blank bay that fails populated checks.
 	var trap_preview := ClassPreview.new(ClassDef.make({"id": "__missing_pilot_trap__", "color": Palette.SAND}))
 	_t.check("planted missing-pilot trap produces blank bay", trap_preview.ball == null and trap_preview._props.is_empty())
 	trap_preview.free()
@@ -126,7 +125,6 @@ func _check_no_raw_primitive_bay_props() -> void:
 		_t.eq("%s bay has zero PrimitiveMesh" % def.id, _find_primitive_meshes(preview._viewport), [])
 		preview.free()
 
-	# Planted greybox trap: raw BoxMesh and SphereMesh must be caught by our PrimitiveMesh detector.
 	var trap_root := Node3D.new()
 	var trap_box := MeshInstance3D.new()
 	trap_box.name = "PlantedGreybox"
@@ -171,7 +169,6 @@ func _check_title_intros_seven_pilots() -> void:
 		rollcall_ids.size() >= 5 and rollcall_ids.has("tally") and rollcall_ids.has("line_splicer"),
 		str(rollcall_ids))
 
-	# Planted missing-pilot intro trap: dropping patch must be detected.
 	var without_patch := TitleIntros.ROWS.filter(func(r): return String(r.get("id", "")) != "patch")
 	_t.eq("planted missing-pilot intro trap catches missing line_splicer", _missing_pilot_intros(without_patch), ["line_splicer"])
 
@@ -240,7 +237,6 @@ func _check_live_stage_and_capture() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(capture.path_join("title_%s.png" % tag))
 
-		# Capture Patch and Tarn Pilot Select preview bays directly on stage
 		var bay_host := Control.new()
 		bay_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var bg := ColorRect.new()
@@ -273,7 +269,6 @@ func _check_live_stage_and_capture() -> void:
 		layer.queue_free()
 		await process_frame
 
-		# Also capture standard Pilot Select screen
 		game.flow.press_start()
 		for _f in 16:
 			await process_frame

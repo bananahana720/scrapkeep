@@ -293,7 +293,6 @@ func _render_showcase_stills(out_dir: String) -> void:
 	stage.add_child(cam)
 	cam.make_current()
 
-	# Shot 1: Gorge & Reach architectural craft showcase
 	var gorge_show := Node3D.new()
 	stage.add_child(gorge_show)
 	var floor_mesh := MeshInstance3D.new()
@@ -340,7 +339,6 @@ func _render_showcase_stills(out_dir: String) -> void:
 	await _snap_resolutions(out_dir, "gorge_reach_landmarks")
 	gorge_show.free()
 
-	# Shot 2: World 2 & 3 Landmark Proxies showcase
 	var proxy_show := Node3D.new()
 	stage.add_child(proxy_show)
 	var specs := [
@@ -360,7 +358,6 @@ func _render_showcase_stills(out_dir: String) -> void:
 	await _snap_resolutions(out_dir, "w23_landmark_proxies")
 	proxy_show.free()
 
-	# Shot 3: Planted negative-control raw greybox primitives (for blind verifier)
 	var control_show := Node3D.new()
 	stage.add_child(control_show)
 	var raw_mat := StandardMaterial3D.new()

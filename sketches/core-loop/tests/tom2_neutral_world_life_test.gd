@@ -107,7 +107,6 @@ func _run_tests() -> void:
 	_test_stand_crew_and_work_machines(t)
 	await _test_camp_crew_and_pet(t)
 
-	# Reset all static/global state cleanly for warm-batched runs.
 	MotionPrefs.reset_for_tests()
 	EnemyMotion.motion_scale = 1.0
 	FlashGuard.on = false
@@ -140,7 +139,6 @@ func _test_ally_husk_clamps(t: T) -> void:
 	var jaw_r := vis.get_node_or_null("TakeoverRing/ClampJawR") as MeshInstance3D
 	t.check("ally_husk: articulated clamp jaws exist", jaw_l != null and jaw_r != null)
 
-	# Far ball -> low strain; approaching ball -> visible clamp strain.
 	unit.takeover_elapsed = 0.4
 	ah._sync_takeover_tether(unit, vis, src, 0.2, Vector3(30.0, 0.0, 0.0))
 	var far_spread := absf(jaw_r.position.x)
@@ -149,11 +147,9 @@ func _test_ally_husk_clamps(t: T) -> void:
 	t.check("ally_husk: clamps visibly strain open as ball approaches", near_spread > far_spread + 0.12,
 		"far=%.3f near=%.3f" % [far_spread, near_spread])
 
-	# Planted static-statue trap: a frozen jaw (spread == far_spread) must fail the strain check.
 	var planted_static := far_spread > far_spread + 0.12
 	t.check("planted static-statue trap: frozen clamp jaws fail strain check", not planted_static)
 
-	# FlashGuard & reduced_motion compliance.
 	FlashGuard.on = true
 	MotionPrefs.reduced_motion = true
 	var ring := vis.get_node_or_null("TakeoverRing") as MeshInstance3D
@@ -162,7 +158,6 @@ func _test_ally_husk_clamps(t: T) -> void:
 	FlashGuard.on = false
 	MotionPrefs.reduced_motion = false
 
-	# Rescue bursts clamps open and preserves exact balance constants.
 	var burst_before := holder.get_node_or_null("ClampBurstFx")
 	t.check("ally_husk: interrupt_takeover rescues and spawns ClampBurstFx", ah.interrupt_takeover(unit, "tap"))
 	var burst_after := holder.get_node_or_null("ClampBurstFx")
@@ -186,7 +181,6 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 	t.check("reward_gates: zero raw primitive meshes in crafted gates", not _has_primitive_mesh(gates))
 	t.check("reward_gates: geometry bounds invariant", is_equal_approx(RewardGates.WIDTH, 8.0) and is_equal_approx(RewardGates.HEIGHT, 7.0))
 
-	# Ready vs locked vs taken state shifts.
 	gates.set_gate_state(0, "ready")
 	gates.set_gate_state(1, "locked")
 	gates.set_gate_state(2, "taken")
@@ -200,7 +194,6 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 	t.check("reward_gates: LockBar visible only on locked gate", not lock0.visible and lock1.visible)
 	t.check("reward_gates: taken gate lifts & shrinks topper", top2.position.y > top0.position.y + 0.5 and top2.scale.x < 0.7)
 
-	# Lively idle hum/spin + magnetic pull lean toward ball.
 	var gate0_pos: Vector3 = gates._gates[0].global_position
 	gates._ball = gate0_pos + Vector3(3.0, 1.0, 8.0)
 	var rot_before := top0.rotation
@@ -210,13 +203,11 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 		rot_after.distance_to(rot_before) > 0.1 and (absf(rot_after.x) > 0.01 or absf(rot_after.z) > 0.01),
 		"before=%s after=%s" % [rot_before, rot_after])
 
-	# Reduced motion trap on reward gates.
 	MotionPrefs.reduced_motion = true
 	gates._process(0.25)
 	t.check("reward_gates: reduced_motion trap holds topper still", top0.rotation.is_equal_approx(Vector3.ZERO))
 	MotionPrefs.reduced_motion = false
 
-	# ScrapField lively hum/spin & magnetic lean + reduced_motion trap.
 	var scrap := ScrapField.new()
 	holder.add_child(scrap)
 	scrap.setup()
@@ -225,7 +216,6 @@ func _test_reward_gates_and_scrap(t: T) -> void:
 	var live_rot := item.rotation
 	t.check("scrap_field: pickup spins and leans toward approaching ball",
 		live_rot.length() > 0.1 and absf(live_rot.z) > 0.05, str(live_rot))
-	# Planted static-statue trap: zero rotation fails the liveliness check.
 	t.check("planted static-statue trap: zero-rotation pickup fails", not (Vector3.ZERO.length() > 0.1))
 
 	MotionPrefs.reduced_motion = true
@@ -247,7 +237,6 @@ func _test_stand_crew_and_work_machines(t: T) -> void:
 	fp.position = Vector3.ZERO
 	holder.add_child(fp)
 
-	# StandCrew reactive cheer boost on player speed + reduced_motion trap.
 	var sc := StandCrew.new()
 	holder.add_child(sc)
 	sc.set_player(fp)
@@ -256,7 +245,6 @@ func _test_stand_crew_and_work_machines(t: T) -> void:
 	t.check("stand_crew: reduced_motion clamps reactive cheer boost to 1.0", is_equal_approx(sc.reactive_cheer_boost(), 1.0))
 	MotionPrefs.reduced_motion = false
 
-	# WorkMachines reactive piston cadence on nearby fast player + reduced_motion trap.
 	var events := GameEvents.new()
 	holder.add_child(events)
 	var mctx := FakeMachineCtx.new()
@@ -304,7 +292,6 @@ func _test_camp_crew_and_pet(t: T) -> void:
 		var breath_scale := pod.scale
 		t.check("camp_hub: crew exhibits gentle idle breathing", not breath_scale.is_equal_approx(Vector3.ONE * CampHub.CREW_SCALE), str(breath_scale))
 
-		# Proximity tracking: move ball beside Rivet (outside quip zone? within CREW_LOOK_RADIUS=8.5m).
 		var yaw_before := rivet.rotation.y
 		var side_at := rivet.global_position + Vector3(6.8, 1.2, 0.0)
 		game.player.reset_to(side_at)
@@ -313,12 +300,10 @@ func _test_camp_crew_and_pet(t: T) -> void:
 			hub._process(0.1)
 		t.check("camp_hub: crew turns to track nearby ball", absf(angle_difference(yaw_before, rivet.rotation.y)) > 0.05)
 
-		# Lively perk-up/hop reaction on purchase / interact.
 		var reacts_before: int = hub.crew_reactions
 		var hit_count: int = hub.notify_purchase(rivet.global_position + Vector3(2.0, 0.0, 0.0))
 		t.check("camp_hub: nearby purchase perks up crew", hit_count >= 1 and hub.crew_reactions > reacts_before)
 
-		# Reduced motion trap on camp crew & pet.
 		MotionPrefs.reduced_motion = true
 		var hop_tw = hub._crew_hop_tweens.get("runner_gunner")
 		if hop_tw is Tween and (hop_tw as Tween).is_valid():
@@ -383,7 +368,6 @@ func _run_capture() -> void:
 		var tag: String = spec["tag"]
 		var sz: Vector2i = spec["size"]
 
-		# 1. Reward gates (ready, locked, taken) + scrap pickups
 		var s1 := _make_stage(sz)
 		var w1: Node3D = s1["world"]
 		var terrain := FlatTerrain.new()
@@ -414,7 +398,6 @@ func _run_capture() -> void:
 		w1.queue_free()
 		await process_frame
 
-		# 2. Ally husk with crafted industrial clamp-lock shackle + distress beacon + wreck
 		var s2 := _make_stage(sz)
 		var w2: Node3D = s2["world"]
 		var ah := AllyHusk.new()

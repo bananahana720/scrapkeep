@@ -579,7 +579,6 @@ static func _core_mesh(sphere_radius: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := sphere_radius
-	# Faceted octagonal pressure-core capsule with equatorial collar locked to sphere_radius.
 	Projectile.add_bevel_cyl(st, Vector3.ZERO, r * 0.88, r * 0.88, r * 1.12, 10, r * 0.12)
 	Projectile.add_bevel_cyl(st, Vector3(0.0, r * 0.72, 0.0), r * 0.76, r * 0.42, r * 0.44, 10, r * 0.06)
 	Projectile.add_bevel_cyl(st, Vector3(0.0, -r * 0.72, 0.0), r * 0.42, r * 0.76, r * 0.44, 10, r * 0.06)

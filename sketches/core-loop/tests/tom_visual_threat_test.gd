@@ -105,7 +105,6 @@ func _check_threat_winner_and_traps() -> void:
 	_report("hostile annulus adds inward teeth without shifting edge", teeth_a > 0 and teeth_before == 0 and edge_a == edge_before,
 		"teeth A=%d before=%d edge A=%d before=%d" % [teeth_a, teeth_before, edge_a, edge_before])
 
-	# Planted failing control: washed_control has zero charcoal keyline and washed-out alpha
 	Threat.visual_proto = "washed_control"
 	var washed_under := _mark(d_a, "edge_under")
 	var washed_rejected := Threat.underlay_width() <= 0.01 and washed_under.is_empty() and Threat.hostile_edge_alpha() < 0.5
@@ -115,14 +114,12 @@ func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
 	_report("reset_for_tests restores visual_proto", Threat.visual_proto == "A", "proto=%s" % Threat.visual_proto)
 
-	# Owned ring must NOT get hostile teeth
 	var owned := Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(30.0, 0.0, 0.0), 6.0, 3.5, Palette.AMBER)
 	var od: Dictionary = owned.descriptor()
 	var owned_teeth: int = _mark(od, "teeth").get("tris", PackedVector3Array()).size()
 	_report("owned ring unaffected by hostile teeth", owned_teeth == 0,
 		"owned teeth tris=%d" % owned_teeth)
 
-	# Hostile lane gets inward teeth without shifting edge bounds
 	var lane := Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 30.0), Vector3.FORWARD, 10.0, 2.4)
 	var ld: Dictionary = lane.descriptor()
 	var lane_teeth: int = _mark(ld, "teeth").get("tris", PackedVector3Array()).size()
@@ -150,7 +147,6 @@ func _check_daze_armour_status() -> void:
 		"tint=%s ring_m=%.2f eff_size=%.2f preprocess=%.2f" % [tint.to_html(), pm.emission_ring_radius, eff_size, p.preprocess])
 	p.free()
 
-	# Planted trap: verify old washed-out amber 0.8 m / 0.6 m spec would fail the pop bar
 	var old_eff := 0.6 * 0.9
 	_report("planted trap: old amber daze_halo fails pop bar", old_eff < 1.0 and not Palette.AMBER.is_equal_approx(Palette.SAND),
 		"old_eff=%.2f (< 1.25)" % old_eff)
@@ -223,7 +219,6 @@ func _check_hud_polish_and_traps() -> void:
 	hud.add_child(hud.ability_bar)
 	root.add_child(hud)
 
-	# 1. Called-shot cue plate uses Palette.AMBER, not Palette.BRASS
 	hud._build_called_shot_cue()
 	var badge: PanelContainer = hud._called_shot_row.get_child(0)
 	var sb: StyleBoxFlat = badge.get_theme_stylebox("panel")
@@ -231,7 +226,6 @@ func _check_hud_polish_and_traps() -> void:
 			and not sb.border_color.is_equal_approx(Palette.BRASS),
 		"border=%s" % sb.border_color.to_html())
 
-	# 2. _on_strike_deflected guards: plating <= 0 or is_guarded() must NOT toast
 	var e := FakeEnemy.new()
 	_world.add_child(e)
 	hud._on_strike_deflected(e, "ram", 10.0, 0.0)
@@ -246,7 +240,6 @@ func _check_hud_polish_and_traps() -> void:
 		"zero_plating_blocked=%s guarded_blocked=%s toasted=%s" % [zero_plating_blocked, guarded_blocked, unguarded_plated_toasted])
 	e.free()
 
-	# 3. _on_verb_failed("harpoon") routing via tip_slot + safe LINE fallback
 	var sable_slots := [
 		{"id": "arc_caster", "slot": "weapon", "key": "key_1"},
 		{"id": "grapple", "slot": "movement", "key": Glyphs.of("harpoon")},

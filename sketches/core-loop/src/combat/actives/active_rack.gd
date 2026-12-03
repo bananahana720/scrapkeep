@@ -320,7 +320,6 @@ static func build_drop_pod_mesh() -> ArrayMesh:
 			st.set_color(c); st.add_vertex(p00)
 			st.set_color(c); st.add_vertex(p11)
 			st.set_color(c); st.add_vertex(p10)
-		# Top and bottom beveled caps.
 		st.set_color(cap); st.add_vertex(Vector3(0.0, 0.72, 0.0))
 		st.set_color(cap); st.add_vertex(d1 * 0.16 + Vector3(0.0, 0.68, 0.0))
 		st.set_color(cap); st.add_vertex(d0 * 0.16 + Vector3(0.0, 0.68, 0.0))

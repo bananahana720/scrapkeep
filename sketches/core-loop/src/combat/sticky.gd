@@ -95,7 +95,6 @@ static func build_satchel_puck_mesh(mini: bool) -> ArrayMesh:
 		_st_quad(st, t0, t1, m1, m0, bevel_col)
 		_st_quad(st, m0, m1, b1, b0, hull_col)
 		_st_tri(st, Vector3(0.0, y_bot, 0.0), b0, b1, hull_col)
-	# Four radial mechanical clamp jaws gripping the satchel puck rim.
 	for j in 4:
 		var ang := TAU * float(j) / 4.0 + PI * 0.25
 		var dir := Vector3(cos(ang), 0.0, sin(ang))
@@ -109,7 +108,6 @@ static func build_satchel_puck_mesh(mini: bool) -> ArrayMesh:
 			outer + side * jaw_w + top_y * 0.6, outer - side * jaw_w + top_y * 0.6, clamp_col)
 		_st_quad(st, outer - side * jaw_w + top_y * 0.6, outer + side * jaw_w + top_y * 0.6,
 			outer + side * jaw_w + bot_y, outer - side * jaw_w + bot_y, clamp_col)
-	# Raised brass detonator cap in the center.
 	var cap_r := r * 0.34
 	var cap_h := y_top + h * 0.34
 	for i in 6:

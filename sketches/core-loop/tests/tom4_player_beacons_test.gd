@@ -77,7 +77,6 @@ func _check_player_augments() -> void:
 		and _tri_count(mast) >= 40 and _tri_count(coils) >= 120 and _tri_count(plate) >= 40,
 		"mast=%d coils=%d plate=%d tris" % [_tri_count(mast), _tri_count(coils), _tri_count(plate)])
 
-	# Planted greybox trap: raw BoxMesh glide fin fails crafted bar
 	var raw_fin := BoxMesh.new()
 	raw_fin.size = Vector3(2.6, 0.12, 1.5)
 	_t.check("planted trap: raw BoxMesh glide fin rejected by craft predicate",
@@ -120,7 +119,6 @@ func _check_beacon_craft() -> void:
 		absf(yaw1 - yaw0) > 0.05 and is_equal_approx(yaw2, yaw1),
 		"yaw0=%.3f yaw1=%.3f yaw2=%.3f" % [yaw0, yaw1, yaw2])
 
-	# Planted greybox trap: raw SphereMesh beacon bulb fails craft predicate
 	var raw_bulb := SphereMesh.new()
 	_t.check("planted trap: raw SphereMesh beacon bulb rejected",
 		_is_raw_primitive(raw_bulb) and not _is_raw_primitive(core.mesh),

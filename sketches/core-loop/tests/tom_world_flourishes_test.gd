@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Track 3 (Worlds 2 & 3 Scott Pilgrim Comic Flourishes) falsifiable test suite.
-# Covers all 8 new World 2 & 3 stage/warden/rescue/handoff flourishes,
-# World 1 SpillwayStory.STINGS invariance, 1920x1080 & 1280x720 layout sweeps,
-# live hooks + SEEN_PREFIX full->short retirement, and planted negative controls.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -125,7 +121,6 @@ func _check_row_contracts() -> void:
 		w3_short += Rows.length(id, true)
 	_t.check("13 World 3 repeat-run short budget <= 10.0 s", w3_short <= 10.0, "%.2f s" % w3_short)
 
-	# Freshness vs TitleIntros cards.
 	var dig_title: Array = TitleIntros.row("dig").card
 	var dig_card: Array = Rows.pieces("dig_cold_open", false).filter(func(p): return p.kind == "card")[0].card
 	_t.eq("14 dig_cold_open card stats fresh vs title reel",
@@ -135,7 +130,6 @@ func _check_row_contracts() -> void:
 	_t.eq("15 highdraft_cold_open card stats fresh vs title reel",
 		hd_card.slice(2).filter(func(f): return f in hd_title.slice(2)), [])
 
-	# Seed determinism & variant diversity.
 	for id in ALL_NEW:
 		_t.eq("16 %s deterministic for same seed" % id, Rows.resolve(id, false, 19), Rows.resolve(id, false, 19))
 	var seen_dig := {}
@@ -153,26 +147,22 @@ func _check_row_contracts() -> void:
 
 
 func _check_planted_traps() -> void:
-	# Trap A: 15-word over-budget line MUST be rejected.
 	var bad_words := Rows.row("dig_cold_open").duplicate(true)
 	bad_words["full"][0]["text"] = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen."
 	var res_a := _validate_row_data("trap_words", bad_words)
 	_t.check("20 trap A 15-word line rejected", not res_a.is_empty(), str(res_a))
 
-	# Trap B: exclamation mark in dry crew line MUST be rejected.
 	var bad_tone := Rows.row("waking_handoff").duplicate(true)
 	bad_tone["full"][1]["text"] = "Next stop the sinkhole!"
 	var res_b := _validate_row_data("trap_tone", bad_tone)
 	_t.check("21 trap B exclamation mark rejected", not res_b.is_empty(), str(res_b))
 
-	# Trap C: over-budget timing (> 6.0 s full, > 2.5 s short) MUST be rejected.
 	var bad_time := Rows.row("swarm_warden_reveal").duplicate(true)
 	bad_time["full"][0]["for"] = 6.5
 	bad_time["short"][0]["for"] = 3.0
 	var res_c := _validate_row_data("trap_time", bad_time)
 	_t.check("22 trap C over-cap duration rejected", res_c.size() >= 2, str(res_c))
 
-	# Trap D: planted HUD collision rectangle MUST be flagged.
 	var screen := Vector2(1280.0, 720.0)
 	var bad_rect := Rect2(Vector2(20.0, 10.0), Vector2(400.0, 120.0))
 	var hits := _rect_hud_clashes("trap_card", bad_rect, screen)
@@ -241,12 +231,10 @@ func _check_live_hooks_and_retirement(player) -> void:
 	player.stop_all()
 	var events = _game.events
 
-	# World 1 safety: rescue_completed("dig") in World 1 plays nothing.
 	_game.run.stage = 1
 	events.rescue_completed.emit("dig")
 	_t.check("40 rescue_completed('dig') in World 1 plays nothing", not player.playing, player.id)
 
-	# World 2: Stage 3 arrival -> dig_cold_open (full -> SEEN_PREFIX -> short).
 	_game.run.stage = 3
 	events.stage_entered.emit(3, false)
 	_t.check("41 Stage 3 arrival plays dig_cold_open in full",
@@ -258,7 +246,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("43 repeat dig_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	# World 2: first Warden sighting -> swarm_warden_reveal; engage stops it; once per run.
 	var w2_stub := Node3D.new()
 	root.add_child(w2_stub)
 	_game.flow.warden = w2_stub
@@ -274,13 +261,11 @@ func _check_live_hooks_and_retirement(player) -> void:
 	w2_stub.free()
 	_game.flow.warden = null
 
-	# World 2: Kest rescue ("dig") plays kest_freed; defers if fight live.
 	events.rescue_completed.emit("dig")
 	_t.eq("47 World 2 rescue_completed('dig') plays kest_freed", player.id, "kest_freed")
 	player.advance(Rows.length("kest_freed", false) + 0.01)
 	_t.check("48 kest_freed marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "kest_freed"), "")
 
-	# World 2: Stage 4 beacon unsealed -> waking_handoff once per run.
 	_game.run.stage = 4
 	events.beacon_unsealed.emit(4)
 	_t.eq("49 Stage 4 beacon unsealed plays waking_handoff", player.id, "waking_handoff")
@@ -288,7 +273,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	events.beacon_unsealed.emit(4)
 	_t.check("50 waking_handoff plays once per run", not player.playing, player.id)
 
-	# World 3: Stage 5 arrival -> highdraft_cold_open (full -> SEEN_PREFIX -> short).
 	_game.run.stage = 5
 	events.stage_entered.emit(5, false)
 	_t.check("51 Stage 5 arrival plays highdraft_cold_open in full",
@@ -300,7 +284,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("53 repeat highdraft_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	# World 3: first Warden sighting -> hand_warden_reveal; engage stops it; once per run.
 	var w3_stub := Node3D.new()
 	root.add_child(w3_stub)
 	_game.flow.warden = w3_stub
@@ -316,7 +299,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	w3_stub.free()
 	_game.flow.warden = null
 
-	# World 3: Tally rescue ("isles") defers inside fight, plays on unseal!
 	var was_engaged: bool = _game.flow._engaged
 	var was_sealed: bool = _game.flow.sealed
 	_game.flow._engaged = true
@@ -330,7 +312,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	player.advance(Rows.length("tally_freed", false) + 0.01)
 	_t.check("59 tally_freed marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "tally_freed"), "")
 
-	# World 3: Stage 6 beacon unsealed -> highdraft_clear plays first, crown_handoff queued and plays next!
 	_game.run.stage = 6
 	events.beacon_unsealed.emit(6)
 	_t.check("60 Stage 6 unseal plays highdraft_clear and queues crown_handoff",
@@ -343,7 +324,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	events.beacon_unsealed.emit(6)
 	_t.check("63 Stage 6 unseal plays once per run", not player.playing, player.id)
 
-	# Retry cleans up active flourish cleanly.
 	player.play("dig_cold_open")
 	events.stage_entered.emit(3, true)
 	_t.check("64 stage retry stops active World 2/3 flourish", not player.playing, player.id)

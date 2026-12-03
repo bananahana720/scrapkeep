@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Track 6 (tom_ceremony_snap_test): verifies 95-120 ms spring-snap focus/reveal/stamp cadences,
-# rarity rim pop, tactile MenuSounds & PanelFx confirmation, 0 ms instant settle under reduced_motion,
-# and visual hierarchy / zero-slop invariants across RewardView, RewardCeremony, TreeCard, ShopTile,
-# MenuSounds, PanelFx, and WhyCallout — with planted negative traps for each cadence invariant.
 
 const RewardView := preload("res://src/ui/reward_view.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
@@ -81,7 +77,6 @@ func _capture(opts: Dictionary) -> void:
 
 
 func _build_upgraded_board(screen: Vector2) -> void:
-	# 1. RewardView reveal card (relic with lit synergy wire & stamped corner).
 	var rv := RewardView.new()
 	rv.now = 1105
 	rv.card = {
@@ -92,7 +87,6 @@ func _build_upgraded_board(screen: Vector2) -> void:
 		"snap_s": 0.18, "seed": 42, "ceremony": false, "find": {},
 	}
 	root.add_child(rv)
-	# 2. WhyCallout snapped synergy equation pill (top-right, clear of RewardView & cards).
 	var piece := WhyCallout.Piece.new()
 	piece.id = "tesla_pylon"
 	piece.shape = "bolt"
@@ -103,7 +97,6 @@ func _build_upgraded_board(screen: Vector2) -> void:
 	piece.size = WhyCallout.SIZE
 	piece.position = Vector2(screen.x - WhyCallout.SIZE.x - 36.0, 40.0)
 	root.add_child(piece)
-	# 3. TreeCard pair: Focused upgrade card + Taken stamped card (centered cleanly below RewardView).
 	var row_a := {"id": "arc_coil", "name": "Arc Coil", "effect": "Shots arc to 2 nearby targets.", "icon": "cat_weapon", "key": "weapon"}
 	var row_b := {"id": "heavy_ram", "name": "Heavy Ram", "effect": "Ram breaks armor +35% faster.", "icon": "cat_armor", "key": "movement"}
 	var card_y := 248.0
@@ -120,7 +113,6 @@ func _build_upgraded_board(screen: Vector2) -> void:
 	root.add_child(c2)
 	c2.mark_taken()
 	c2._process(TreeCard.STAMP_SNAP_S)
-	# 4. ShopTile shelf row (common, rare, focused relic, evolved, unaffordable poor).
 	var tiles := [
 		{"id": "hot_rivets", "name": "Hot Rivets", "kind": "shelf", "rarity": "common", "icon": "cat_weapon", "price": 60, "state": "ok", "key": "key_1"},
 		{"id": "coil_pack", "name": "Coil Pack", "kind": "shelf", "rarity": "rare", "icon": "cat_mobility", "price": 110, "state": "ok", "key": "key_2"},
@@ -143,7 +135,6 @@ func _build_upgraded_board(screen: Vector2) -> void:
 
 
 func _build_control_board(screen: Vector2) -> void:
-	# Planted low-contrast / cluttered control for blind visual verification.
 	var panel := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.36, 0.36, 0.35, 0.92)
@@ -203,7 +194,6 @@ func _check_reward_view_cadence() -> void:
 	_t.check("RV-4 rarity rim pop peaks at land and clears after RIM_POP_S",
 		is_equal_approx(pop_peak, 1.0) and is_equal_approx(pop_after, 0.0),
 		"peak=%.3f after=%.3f" % [pop_peak, pop_after])
-	# Instant 0 ms settle under reduced_motion.
 	UiTokens.reduced_motion = true
 	var rm_snap := RewardView.spring_snap(0.0, RewardView.is_reduced_motion())
 	var rm_stamp := RewardView.stamp_scale(0.0, RewardView.FOCUS_SNAP_S, RewardView.is_reduced_motion())
@@ -212,7 +202,6 @@ func _check_reward_view_cadence() -> void:
 		RewardView.is_reduced_motion() and is_equal_approx(rm_snap, 1.0) and is_equal_approx(rm_stamp, 1.0) and is_equal_approx(rm_pop, 0.0),
 		"snap=%.3f stamp=%.3f pop=%.3f" % [rm_snap, rm_stamp, rm_pop])
 	UiTokens.reduced_motion = false
-	# Planted trap: floaty 350 ms cadence must fail the band check.
 	_t.check("RV-trap floaty 350 ms cadence is rejected", not _in_snap_band(0.35), "0.35 s outside [0.095, 0.120]")
 
 
@@ -237,7 +226,6 @@ func _check_tree_card_snap() -> void:
 	_t.check("TC-3 mark_taken stamp settles cleanly within STAMP_SNAP_S",
 		card.is_taken() and is_equal_approx(card.stamp_progress(), 1.0),
 		"taken=%s stamp=%.3f" % [card.is_taken(), card.stamp_progress()])
-	# Reduced motion: 0 ms instant settle and scale == Vector2.ONE.
 	var rm_card := TreeCard.new(row, "key_2", Palette.AMBER, 1, false, false)
 	root.add_child(rm_card)
 	await process_frame
@@ -248,7 +236,6 @@ func _check_tree_card_snap() -> void:
 	_t.check("TC-4 reduced_motion settles focus and stamp at 0 ms with pop 1.0 and scale 1.0",
 		is_equal_approx(rm_card.focus_lift(), 1.0) and is_equal_approx(rm_card.focus_pop_scale(), 1.0) and rm_card.scale == Vector2.ONE and is_equal_approx(rm_card.stamp_progress(), 1.0),
 		"lift=%.3f pop=%.3f scale=%s stamp=%.3f" % [rm_card.focus_lift(), rm_card.focus_pop_scale(), rm_card.scale, rm_card.stamp_progress()])
-	# Planted trap: a lingering scale or socket pop > 1.0 under reduced_motion must fail.
 	var trap_scale_ok := rm_card.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(rm_card.focus_pop_scale(), 1.0)
 	_t.check("TC-trap reduced_motion has zero decorative scale overshoot", trap_scale_ok, "scale=%s pop=%.3f" % [rm_card.scale, rm_card.focus_pop_scale()])
 	UiTokens.reduced_motion = false
@@ -288,7 +275,6 @@ func _check_shop_tile_snap() -> void:
 
 func _check_menu_sounds_and_panel_fx() -> void:
 	var ms := MenuSounds.new()
-	# Seed focus state.
 	ms.step(false, false, false, true)
 	ms.focus_moved()
 	var c1 := ms.step(true, false, false, true)
@@ -304,7 +290,6 @@ func _check_menu_sounds_and_panel_fx() -> void:
 	_t.check("MS-2 stamp_confirm fires one menu_confirm and resets streak",
 		c3 == ["menu_confirm"] and ms.move_streak() == 0 and ms.last_cue() == "menu_confirm",
 		"c3=%s streak=%d last=%s" % [c3, ms.move_streak(), ms.last_cue()])
-	# Planted trap: refused() suppresses stamp_confirm and accept + stamp_confirm never double-fires.
 	ms.stamp_confirm()
 	ms.refused()
 	var c_ref := ms.step(false, false, false, true)
@@ -313,7 +298,6 @@ func _check_menu_sounds_and_panel_fx() -> void:
 	_t.check("MS-trap refused suppresses confirm and accept+stamp never double-fires",
 		c_ref.is_empty() and c_both == ["menu_confirm"],
 		"refused=%s both=%s" % [c_ref, c_both])
-	# PanelFx settle & pentatonic confirm pitch.
 	_t.check("PF-1 PanelFx settle_s respects normal vs reduced_motion and pentatonic pitch climbs",
 		_in_snap_band(PanelFx.settle_s()) and PanelFx.confirm_pitch(4) > PanelFx.confirm_pitch(0),
 		"settle=%.3f p0=%.3f p4=%.3f" % [PanelFx.settle_s(), PanelFx.confirm_pitch(0), PanelFx.confirm_pitch(4)])

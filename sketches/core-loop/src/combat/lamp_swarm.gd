@@ -353,7 +353,6 @@ static func _build_lure_lamp_mesh() -> ArrayMesh:
 	var st_core := SurfaceTool.new()
 	st_core.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := LAMP_RADIUS
-	# Industrial caged lure lantern locked inside LAMP_RADIUS (0.30 m).
 	Projectile.add_bevel_cyl(st_cage, Vector3(0.0, r * 0.72, 0.0), r * 0.88, r * 0.54, r * 0.36, 8, 0.015)
 	Projectile.add_bevel_cyl(st_cage, Vector3(0.0, -r * 0.72, 0.0), r * 0.56, r * 0.86, r * 0.34, 8, 0.015)
 	Projectile.add_bevel_ring(st_cage, Vector3(0.0, r * 0.36, 0.0), r * 0.70, r * 0.96, r * 0.16, 8, 0.012)
@@ -362,7 +361,6 @@ static func _build_lure_lamp_mesh() -> ArrayMesh:
 		var a := TAU * float(i) / 4.0 + PI * 0.25
 		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.84, 0.0, sin(a) * r * 0.84))
 		Projectile.add_bevel_box(st_cage, Vector3.ZERO, Vector3(0.045, r * 1.32, 0.045), 0.008, xf)
-	# Faceted glowing emitter core inside the lantern cage.
 	Projectile.add_bevel_cyl(st_core, Vector3.ZERO, r * 0.66, r * 0.66, r * 1.05, 8, 0.025)
 	Projectile.add_bevel_ring(st_core, Vector3.ZERO, r * 0.58, r * 0.76, r * 0.28, 8, 0.015)
 	st_cage.generate_tangents()

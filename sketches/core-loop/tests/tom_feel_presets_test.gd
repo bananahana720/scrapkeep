@@ -8,11 +8,6 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Track 4 ("Turn Everything Up to 11"): 3 distinct kinetic feel presets (Comic 0.0, Snap 0.5, Overdrive 1.0),
-# live Settings -> Feel row cycling, basic weapon shot micro-kick rate-limiting, movement/carve/bump feel,
-# heavy slam/dunk/Redline/shatter escalation (45-58 ms hitstop, punchier impact_zoom, peripheral-only rim flash),
-# and strict obedience to comfort("shake") == 0, comfort("hitstop") == 0, FlashGuard, and reduced_motion,
-# with a planted comfort-override mutant proving the comfort gate check is non-vacuous.
 
 var _t := T.new("tom_feel_presets_test")
 var _game
@@ -95,7 +90,6 @@ func _run() -> void:
 	_game.add_child(_enemy)
 	_enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
 
-	# 1. SettingsStore default & punch_mode mapping + persistence.
 	var store = _game.settings_store()
 	_t.near("SettingsStore DEFAULTS comfort punch is 0.5", float(SettingsStore.DEFAULTS["comfort"]["punch"]), 0.5)
 	_t.eq("default punch_mode is snap", store.punch_mode(), "snap")
@@ -103,7 +97,6 @@ func _run() -> void:
 		[SettingsStore.punch_mode_of(0.0), SettingsStore.punch_mode_of(0.5), SettingsStore.punch_mode_of(1.0)],
 		["comic", "snap", "overdrive"])
 
-	# 2. SettingsPages Feel tab 3-way row cycling + live wiring to Juice & ChaseCamera.
 	var pages = _game.get_node("PauseMenu").settings_page()
 	pages.refresh()
 	pages.show_page(3)
@@ -127,7 +120,6 @@ func _run() -> void:
 		and store.punch_mode() == "snap"
 		and _juice.punch_mode() == "snap"
 		and _cam.feel_mode == "snap")
-	# Persistence roundtrip.
 	store.set_comfort("punch", 1.0)
 	var reloaded := SettingsStore.new(_game.storage_dir)
 	_t.eq("reloaded settings keep Overdrive punch preset", reloaded.punch_mode(), "overdrive")
@@ -135,7 +127,6 @@ func _run() -> void:
 	SettingsPages.apply_saved(_game)
 	_t.eq("apply_saved restores Snap on Juice", _juice.punch_mode(), "snap")
 
-	# 3. Basic weapon shot micro-kick + recoil + rumble + ~70ms rate limit (even on 0.0-kick weapon).
 	_reset_motion()
 	_juice.set_comfort("punch", 0.5)
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
@@ -145,17 +136,14 @@ func _run() -> void:
 	_t.check("unlisted rapid primary weapon gets micro-kick, recoil squash, and rumble tick",
 		first_kick >= Juice.SHOT_MICRO_KICK * 0.9 and first_squash >= Juice.SHOT_MICRO_RECOIL * 0.9 and shot_rumbles == 1,
 		"kick=%.4f squash=%.4f rumbles=%d" % [first_kick, first_squash, shot_rumbles])
-	# Rapid burst within same tick must be rate-limited (no stacking drift).
 	var kick_before_burst: float = _cam.kick_offset().length()
 	for _i in 6:
 		_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_t.near("rapid burst inside 70ms cooldown does not stack camera kick", _cam.kick_offset().length(), kick_before_burst, 0.0001)
-	# Advancing past cooldown fires again.
 	_juice._last_shot_feel_ms = SimClock.msec() - 80
 	_game.events.shot_fired.emit("unlisted_rapid_gun", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 	_t.check("shot after cooldown fires again", _cam.kick_offset().length() > kick_before_burst + 0.01)
 
-	# 4. Boosts, carves, launches & small bumps.
 	_reset_motion()
 	_game.events.boosted.emit(Vector3.FORWARD)
 	_t.check("boost snaps FOV, kicks, squashes, and rumbles",
@@ -174,14 +162,12 @@ func _run() -> void:
 		and _juice.rumble_log.any(func(r: Array): return r[0] == "bumped" and bool(r[4])),
 		"squash=%.3f kick=%.3f" % [_juice.squash_amount(), _cam.kick_offset().length()])
 
-	# 5. Preset telemetry comparison: Comic (0.0) vs Snap (0.5) vs Overdrive (1.0).
 	var metrics := {}
 	for pair in [["comic", 0.0], ["snap", 0.5], ["overdrive", 1.0]]:
 		var mode: String = pair[0]
 		var lvl: float = pair[1]
 		_juice.set_comfort("punch", lvl)
 		_reset_motion()
-		# Heavy strike hitstop & impact zoom & peripheral rim flash.
 		_game.events.enemy_struck.emit(_enemy, "ram", 36.0)
 		_juice.flush()
 		var heavy_stop: float = float(_stops[0]) if not _stops.is_empty() else 0.0
@@ -189,13 +175,11 @@ func _run() -> void:
 		var rim_alpha: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
 		var rim_band: float = _juice.vfx.edge.band_fraction() if _juice.vfx != null and _juice.vfx.edge != null else 1.0
 		var rim_notch: bool = _juice.vfx.edge.notch_shown() if _juice.vfx != null and _juice.vfx.edge != null else true
-		# Measure spring overshoot on squash.
 		_juice.squash(0.35, Vector3.UP)
 		var min_squash := 0.35
 		for _step in 40:
 			_juice.step_springs(1.0 / 60.0)
 			min_squash = minf(min_squash, _juice.squash_amount())
-		# Measure boost FOV at low vs high speed (Overdrive speed coupling).
 		_reset_motion()
 		_game.player._rigid.set_velocity_now(Vector3.ZERO)
 		_game.player.state.velocity = Vector3.ZERO
@@ -206,11 +190,9 @@ func _run() -> void:
 		_game.player.state.velocity = Vector3(0.0, 0.0, -32.0)
 		_game.events.boosted.emit(Vector3.FORWARD)
 		var boost_fov_fast: float = _cam.fov_punch()
-		# Shot kick.
 		_reset_motion()
 		_game.events.shot_fired.emit("rapid_laser", Vector3.ZERO, Vector3(0.0, 0.0, -10.0))
 		var shot_kick: float = _cam.kick_offset().length()
-		# Core shatter & Redline blast.
 		_reset_motion()
 		_juice.on_piece_shattered(5, _enemy.global_position)
 		_juice.flush()
@@ -254,7 +236,6 @@ func _run() -> void:
 		_t.check("edge_flash center_clear_rect encloses central 60% play region", clear.encloses(center_box),
 			"clear=%s center=%s" % [clear, center_box])
 
-	# 6. Strict comfort / FlashGuard / reduced_motion invariants + planted comfort-override mutant.
 	for lvl in [0.0, 0.5, 1.0]:
 		_juice.set_comfort("punch", lvl)
 		_juice.set_comfort("shake", 0.0)
@@ -279,7 +260,6 @@ func _run() -> void:
 			and rm_edge <= 0.0001)
 		_juice.set_reduced_motion(false)
 
-	# FlashGuard check.
 	_juice.set_comfort("punch", 0.0)
 	_juice.set_comfort("shake", 1.0)
 	_reset_motion()
@@ -293,12 +273,11 @@ func _run() -> void:
 	# Planted comfort-override mutant: if camera.motion_scale ignores comfort("shake")==0, the gate MUST fail.
 	_juice.set_comfort("punch", 1.0)
 	_juice.set_comfort("shake", 0.0)
-	_cam.motion_scale = 0.5  # planted mutant overriding comfort("shake")==0
+	_cam.motion_scale = 0.5
 	var mutant_caught: bool = not _check_comfort_zero_gate(_cam, _juice)
 	_cam.motion_scale = 0.0
 	_t.check("planted comfort-override mutant is caught by comfort zero gate", mutant_caught)
 
-	# Restore clean defaults.
 	_juice.set_comfort("shake", 1.0)
 	_juice.set_comfort("hitstop", 1.0)
 	_juice.set_comfort("punch", 0.5)

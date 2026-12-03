@@ -335,11 +335,9 @@ func _check_articulated_parts() -> void:
 
 
 func _check_planted_traps() -> void:
-	# Planted static-mannequin trap: identical transforms must fail _is_animated_motion.
 	var frozen: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY, Transform3D.IDENTITY]
 	_t.check("planted static-mannequin trap fails motion check", not _is_animated_motion(frozen))
 
-	# Reduced motion contract + planted violation trap.
 	EnemyClips.headless = true
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 0.0

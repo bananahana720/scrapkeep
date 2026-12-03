@@ -360,19 +360,16 @@ static func _build_mortar_mesh() -> ArrayMesh:
 	var st_band := SurfaceTool.new()
 	st_band.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := SHELL_RADIUS
-	# Main octagonal-bevelled mortar body and tapered nose/tail cones strictly inside 0.75 m radius.
 	add_bevel_cyl(st_body, Vector3(0.0, -0.04, 0.0), r * 0.58, r * 0.60, r * 0.76, 10, 0.04)
 	add_bevel_cyl(st_body, Vector3(0.0, r * 0.52, 0.0), r * 0.56, r * 0.22, r * 0.42, 10, 0.03)
 	add_bevel_cyl(st_body, Vector3(0.0, -r * 0.54, 0.0), r * 0.34, r * 0.54, r * 0.34, 10, 0.03)
 	add_bolt_ring(st_body, Vector3(0.0, r * 0.34, 0.0), r * 0.50, 6, 0.035, 0.035)
-	# Four radial stabilizer fins locked within SHELL_RADIUS.
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * float(i)
 		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.56, -r * 0.34, sin(a) * r * 0.56))
 		add_bevel_box(st_body, Vector3.ZERO, Vector3(r * 0.48, r * 0.40, 0.075), 0.018, xf)
 		var tip_xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * r * 0.76, -r * 0.34, sin(a) * r * 0.76))
 		add_bevel_box(st_band, Vector3.ZERO, Vector3(r * 0.14, r * 0.36, 0.085), 0.015, tip_xf)
-	# Aposematic collar ring and glowing nose fuse cap.
 	add_bevel_ring(st_band, Vector3(0.0, r * 0.18, 0.0), r * 0.52, r * 0.72, r * 0.22, 10, 0.025)
 	add_bevel_cyl(st_band, Vector3(0.0, r * 0.78, 0.0), r * 0.20, r * 0.08, r * 0.20, 10, 0.02)
 	add_bevel_ring(st_band, Vector3(0.0, -r * 0.68, 0.0), r * 0.18, r * 0.32, 0.08, 10, 0.015)

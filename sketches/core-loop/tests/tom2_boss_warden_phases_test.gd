@@ -85,7 +85,6 @@ func _check_weak_part_craft_and_traps() -> void:
 	_t.check("WeakPart.make_plate uses sculpted ArrayMesh", plate.mesh is ArrayMesh and _primitive_meshes(plate).is_empty())
 	plate.free()
 
-	# Planted greybox-weakpart trap: verify detector catches a raw BoxMesh control.
 	var greybox_trap := Node3D.new()
 	var trap_mi := MeshInstance3D.new()
 	trap_mi.name = "PlantedGreyboxWeakPart"
@@ -117,7 +116,6 @@ func _check_weak_part_craft_and_traps() -> void:
 		broken_state["wreck_visible"] and int(broken_state["smoke_count"]) >= 4 and int(broken_state["lit_count"]) == 0, str(broken_state))
 	part.free()
 
-	# Planted static-phase trap: verify escalation check rejects a static phase snapshot.
 	var static_row := {"shutter_deg": 10.0}
 	_t.check("planted trap: static phase control fails escalation check",
 		not _has_phase_escalation(static_row, static_row, static_row, static_row, "shutter_deg"))
@@ -159,7 +157,6 @@ func _check_live_bosses_and_wardens() -> void:
 	game.ctx.calm = true
 	game.ctx.spawner = game.combat
 
-	# 1. Brindle + Slag Bowl Arena
 	BossHarness.start_run(game)
 	BossHarness.enter(game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
@@ -199,7 +196,6 @@ func _check_live_bosses_and_wardens() -> void:
 	game.boss.exit_arena()
 	await physics_frame
 
-	# 2. Waking Pit + ArenaWakingDress
 	Harness.boot(game)
 	Harness.enter_world(game, 2)
 	var wmod = Harness.module(game, 2)
@@ -235,7 +231,6 @@ func _check_live_bosses_and_wardens() -> void:
 	wmod.exit_arena()
 	await physics_frame
 
-	# 3. Mind + ArenaMindDress
 	Harness.enter_world(game, 3)
 	var mmod = Harness.module(game, 3)
 	await physics_frame
@@ -389,19 +384,16 @@ func _capture_brindle_sheet(out_path: String, out_size: Vector2i) -> void:
 	cam.look_at(Vector3(0.0, 3.8, -0.4), Vector3.UP)
 
 	var imgs: Array[Image] = []
-	# Q1: Phase 1
 	ship._phase = 1
 	ship._staggered = false
 	ship.open_caps(false)
 	ship._apply_phase_visuals(0.0)
 	imgs.append(await _snap(st["vp"]))
-	# Q2: Phase 2 (Furnace)
 	ship._phase = 2
 	ship._staggered = false
 	ship.open_caps(true)
 	ship._apply_phase_visuals(0.25)
 	imgs.append(await _snap(st["vp"]))
-	# Q3: Phase 3 (Scuttle)
 	ship._phase = 3
 	ship._staggered = false
 	ship.shed_armour()
@@ -409,7 +401,6 @@ func _capture_brindle_sheet(out_path: String, out_size: Vector2i) -> void:
 	ship.open_caps(true)
 	ship._apply_phase_visuals(0.25)
 	imgs.append(await _snap(st["vp"]))
-	# Q4: Staggered
 	ship._phase = 3
 	ship._staggered = true
 	ship.cockpit_open(true)
@@ -482,7 +473,6 @@ func _capture_weakpart_and_bosses_sheet(out_path: String, out_size: Vector2i) ->
 	part.queue_free()
 	await process_frame
 
-	# Q4: Shuttered Reactor + Hive + Mind WardenKit showcase in Staggered/Open state
 	var mocks := []
 	var fams := [Roster.REACTOR, Roster.SWARM, Roster.MIND]
 	for i in fams.size():

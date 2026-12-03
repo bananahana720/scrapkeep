@@ -10,8 +10,6 @@ const Objectives := preload("res://src/core/objectives.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Theory-of-mind Unit 3: zero silent state transitions + planted failure traps across
-# W1-06, W1-112, W1-151/158, W1-153/159, and W1-68.
 
 class SlateDummy extends Node3D:
 	var tint_state := "slate"
@@ -84,7 +82,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# W1-06: empty contact-refill active slot vs clock cooldown vs verb_failed refusal shake.
 func _check_ability_reasons(hud) -> void:
 	var rack = _game.combat.get("actives")
 	_t.check("W1-06: active rack is present", rack != null)
@@ -115,7 +112,6 @@ func _check_ability_reasons(hud) -> void:
 		"slot=%s refusals=%s" % [active_slot, hud.ability_bar._refusals])
 
 
-# W1-112: timed objective expiry emits event_ended("objective_limit", "lost") + "Pickup expired".
 func _check_timed_objective_expiry(hud) -> void:
 	_ended.clear()
 	_dismiss_launch_card(hud)
@@ -139,7 +135,6 @@ func _check_timed_objective_expiry(hud) -> void:
 	acts.clear()
 
 
-# W1-151 / W1-158: Mend Ward at full hull refuses without spending a core, prompts Full hull without keycap.
 func _check_mend_ward_refusal(hud) -> void:
 	_verb_fails.clear()
 	_dismiss_launch_card(hud)
@@ -182,7 +177,6 @@ func _check_mend_ward_refusal(hud) -> void:
 	ward.queue_free()
 
 
-# W1-153 / W1-159: stocktake_muster (Vector3.INF) persists across toast interrupts & clears on abort.
 func _check_stocktake_waiting_line(hud) -> void:
 	_dismiss_launch_card(hud)
 	hud.edge_markers._incoming.clear()
@@ -210,7 +204,6 @@ func _check_stocktake_waiting_line(hud) -> void:
 	_t.eq("planted W1-153 trap: dome_lightning INF still expires normally", hud.toast_on_screen(), "")
 
 
-# W1-68: first-meet Called Shot cue + deflected-plating toast retire after first completion.
 func _check_retiring_cues(hud) -> void:
 	_dismiss_launch_card(hud)
 	hud.profile.glyph_uses["called_shot"] = 0
@@ -243,7 +236,6 @@ func _check_retiring_cues(hud) -> void:
 		_t.check("planted W1-68 trap: retired Called Shot cue stays hidden on second window", not hud._called_shot_row.visible)
 		cs.clear()
 
-	# Deflected plating toast: fires on slate enemy before first "plate" use, ignores non-slate, retires after.
 	var plain := Node3D.new()
 	root.add_child(plain)
 	_game.events.strike_deflected.emit(plain, "ram", 5.0, 30.0)
