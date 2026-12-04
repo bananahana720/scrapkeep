@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Grip := preload("res://src/movement/grip.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # PF3 (design-v3/POLES-FLAILS.md section 5), through a real Game and real physics. A heavy ball
 # bites a chaser with the pole-flail toggle on and holds the harpoon: the chaser's lunge
@@ -64,6 +65,64 @@ func _bite(body: Node3D) -> void:
 	_source.hold = {"harpoon_held": true}
 
 
+func _grab(kind: String, field: String, value: int, dx: float) -> Node3D:
+	var enemy := _spawn(kind, _point(dx, 20.0, 1.0))
+	if field != "":
+		enemy.set(field, value)
+	if "_rest" in enemy:
+		enemy._rest = 0.0
+	var mark := Node3D.new()
+	root.add_child(mark)
+	enemy._telegraph = mark
+	enemy.add_to_group(AttackBudget.ATTACKING)
+	_combat.flail._take(enemy)
+	return enemy
+
+
+func _release(node: Node3D) -> void:
+	await physics_frame
+	await physics_frame
+	if is_instance_valid(node):
+		node.queue_free()
+	await physics_frame
+
+
+func _drop_cases() -> void:
+	for phase in [1, 2]:
+		var counter := _grab("plated_brute", "phase", phase, -12.0 + 3.0 * phase)
+		_check("a grabbed counter in phase %d staggers" % phase, counter.staggers == 1 and counter.phase == 0 and counter.telegraph() == null,
+			"staggers %d phase %d" % [counter.staggers, counter.phase])
+		await _release(counter)
+	var roaming := _grab("plated_brute", "phase", 0, -12.0)
+	_check("a grabbed roaming counter only loses its telegraph", roaming.staggers == 0 and roaming.phase == 0 and roaming.telegraph() == null,
+		"staggers %d phase %d" % [roaming.staggers, roaming.phase])
+	await _release(roaming)
+	for state in [1, 2, 4]:
+		var striking := _grab("chaser", "state", state, 3.0 * state)
+		_check("a grabbed chaser in state %d goes back to chase and rests" % state,
+			striking.state == 0 and striking._rest > 0.0 and striking.telegraph() == null,
+			"state %d rest %.2f" % [striking.state, striking._rest])
+		_check("a grabbed chaser in state %d is out of the attack budget" % state, not striking.is_in_group(AttackBudget.ATTACKING))
+		await _release(striking)
+	for state in [0, 3]:
+		var idle := _grab("chaser", "state", state, 16.0 + 3.0 * state)
+		_check("a grabbed chaser in state %d keeps its state and only loses its telegraph" % state,
+			idle.state == state and idle._rest == 0.0 and idle.telegraph() == null,
+			"state %d rest %.2f" % [idle.state, idle._rest])
+		await _release(idle)
+	var boss := _grab("miniboss", "", 0, 30.0)
+	_check("a grabbed phase-1 miniboss only loses its telegraph", boss.phase == 1 and boss.telegraph() == null, "phase %d" % boss.phase)
+	await _release(boss)
+	var bare := Node3D.new()
+	root.add_child(bare)
+	bare.set_physics_process(true)
+	bare.add_to_group(AttackBudget.ATTACKING)
+	_combat.flail._take(bare)
+	_check("a grabbed bare node is held and left alone", _combat.flail.holding(bare) and not bare.is_physics_processing()
+		and not bare.is_in_group(AttackBudget.ATTACKING))
+	await _release(bare)
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
@@ -121,6 +180,11 @@ func _run() -> void:
 		"thrown %d hooked %s" % [_combat.flail.thrown, _player.kit.hooked])
 	_check("a thrown flail processes again", not is_instance_valid(flail) or flail.is_physics_processing())
 	_check("the ball took no damage", _game.run.hp >= hp_before, "hp %.1f -> %.1f" % [hp_before, _game.run.hp])
+
+	_source.hold = {}
+	_clear_field()
+	await _sim(0.2)
+	await _drop_cases()
 
 	print("flail_swing_test: %s (%d checks)" % ["PASS" if _failures == 0 else "FAIL (%d)" % _failures, _checks])
 	quit(1 if _failures > 0 else 0)

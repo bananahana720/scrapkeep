@@ -375,11 +375,11 @@ func _check_moss_patch() -> void:
 	var knocked_ok: bool = chaser.knocks > knocks_before and int(res.get("knocked", 0)) >= 1
 	# Incoming hit during 1.5 s grace must deal 0 damage.
 	var hp_during_grace: float = run.hp
-	_combat._on_player_hit(25.0, Vector3(5.0, 0.0, 0.0), "chaser")
+	_combat.hurt_player(25.0, Vector3(5.0, 0.0, 0.0), "chaser")
 	var grace_blocked: bool = is_equal_approx(run.hp, hp_during_grace) and run.consumable_grace_active()
 	# After grace expires, hits land again.
 	run.consumable_grace_left = 0.0
-	_combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
+	_combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 	var post_grace_hit: bool = run.hp < hp_during_grace
 	_t.check("moss_patch heals +35%, knocks enemies within 12 m, and grants 1.5 s grace",
 		healed_ok and knocked_ok and grace_blocked and post_grace_hit,

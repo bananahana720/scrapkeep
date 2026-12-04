@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _watch_footing() -> void:
-	if is_on_floor() and _knocked_speed() < 1.0:
+	if is_on_floor() and knocked_speed() < 1.0:
 		perch_y = global_position.y
 		perch_at = global_position
 	elif perch_y != INF and global_position.y < perch_y - RING_DROP:
