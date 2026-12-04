@@ -24,6 +24,7 @@ const renames = execFileSync("git", ["diff", "--cached", "-M", "--name-status", 
   .split("\n").map((l) => l.split("\t")).filter((c) => /^R/.test(c[0] || "")).map((c) => [c[1], c[2]]);
 const added = [];
 for (const [rule, list] of Object.entries(after)) {
+  if (!Object.hasOwn(before, rule)) continue;
   const had = new Set(entries(before[rule]));
   const kept = new Set(entries(list));
   for (const e of entries(list)) {
