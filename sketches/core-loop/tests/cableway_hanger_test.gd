@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -157,7 +158,7 @@ func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 
 # world.gd pushes the ride to the view after the contraption step, so a fresh ride's hanger is up that tick.
 func _world_order() -> void:
-	var src := FileAccess.get_file_as_string("res://src/world/world.gd")
+	var src := SourceScan.text(_t, "res://src/world/world.gd")
 	var step_at := src.find("contraptions[ctx.flow.stage()].step(")
 	var show_at := src.find("\t_show_ride()\n\tif bay.in_yard")
 	_t.check("world.gd shows the ride after the contraption step", step_at > 0 and show_at > step_at)

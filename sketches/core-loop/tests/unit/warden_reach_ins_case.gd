@@ -27,15 +27,6 @@ const PLANTED := """	warden._look.update(delta)
 """
 
 
-class Recorder:
-	var failed: Array[String] = []
-
-	func check(label: String, ok: bool, _detail: String = "") -> bool:
-		if not ok:
-			failed.append(label)
-		return ok
-
-
 static func private_names(t, owners: Array[String]) -> Array:
 	var declared := SourceScan.captures(t, ["res://src/combat"], SourceScan.DECLARATION + PRIVATE_DECLARED)
 	var names := {}
@@ -59,10 +50,10 @@ static func outside_warden(path: String) -> bool:
 
 
 func run(t) -> void:
-	var rec := Recorder.new()
+	var rec := SourceScan.Recorder.new()
 	t.eq("an owner list that declares nothing fails the name read",
 		[private_names(rec, ["res://src/combat/no_such_owner.gd"]), rec.failed], [[], ["the Warden owners declare private members"]])
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	t.eq("an empty name list fails before it builds a pattern",
 		[reach_pattern(rec, []), rec.failed], ["", ["the reach-in pattern has private names"]])
 
