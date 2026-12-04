@@ -18,6 +18,7 @@ const PRIVATE_PROBE := "has_method\\(\\s*\"(_[A-Za-z0-9_]*)\""
 const SCAN_ROOTS := ["res://src", "res://tests", "res://tools"]
 const CONTACT_DECL := "const\\s+CONTACT_KINDS\\b"
 const CONTACT_READ := "(\\w+|[)\\]])\\.CONTACT_KINDS\\b"
+const SPECIAL_EMIT := "special_tell\\.emit\\(\\s*\"([^\"]*)\""
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed", "consumable_runtime.gd:_tear",
 	"counter.gd:_just_struck", "flail.gd:_clear_telegraph", "flail.gd:_end_attack", "flail.gd:_stagger",
 	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
@@ -148,6 +149,20 @@ func run(t) -> void:
 	_warden_questions(t)
 	_attack_budget_sites(t)
 	_contact_kinds_home(t)
+	_special_tells(t)
+
+
+func _special_tells(t) -> void:
+	var emits := []
+	var found := SourceScan.captures(t, ["res://src"], SPECIAL_EMIT)
+	for path in found:
+		for row in found[path]:
+			emits.append("%s:%s" % [path.trim_prefix("res://src/"), row[1]])
+	emits.sort()
+	t.eq("in src only the Linker emits its own special cue, and no behaviour emits the tell past SpecialCues.tell",
+		emits, ["combat/linker.gd:cut"])
+	_caught(t, "the special-cue emit check sees a tell and a spaced emit", SPECIAL_EMIT,
+		["special_tell" + ".emit(\"tell\")", "\t\tspecial_tell" + ".emit( \"tell\")"])
 
 
 func _contact_kinds_home(t) -> void:
