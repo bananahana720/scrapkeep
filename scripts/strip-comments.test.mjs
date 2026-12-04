@@ -272,15 +272,15 @@ test("a refused file is listed, left untouched, and the run exits 1", () => {
   });
 });
 
-test("a strip that would change code tokens, such as dropping a trailing smoke marker token-diff keeps, is refused", () => {
+test("a strip that would change code tokens, such as gluing a-/* c */-b into a--b, is refused", () => {
   withDir((dir) => {
-    const source = "var x := 1 # smoke: solo\nextends SceneTree\n";
-    const file = path.join(dir, "t.gd");
+    const source = "export const x = a-/* c */-b;\n";
+    const file = path.join(dir, "t.mjs");
     writeFileSync(file, source);
     const result = runIn(dir, ["."]);
     assert.equal(result.code, 1);
     assert.deepEqual(result.lines, [
-      "refused t.gd: stripping would change its code tokens",
+      "refused t.mjs: stripping would change its code tokens",
       "total .: deleted 0 in 0 of 1 files",
       "1 files refused and left untouched",
     ]);
