@@ -274,6 +274,30 @@ test("selection mutation proof: a change that newly calls a method the spine spa
   );
 });
 
+test("selection mutation proof: a changed test whose code runs as on the base is not run for itself, and the test that reads it as text still is", () => {
+  const rel = "tests/posture_bands_test.gd";
+  const reader = "tests/arena_posture_record_test.gd";
+  const index = buildIndex(sketchDir);
+  const head = index.files.get(rel);
+  assert.ok(head?.includes("extends SceneTree"), `expected ${rel} in the tree`);
+  assert.ok(index.files.has(reader), `expected ${reader} in the tree`);
+  const lines = head.split("\n");
+  const spaced = [...lines.slice(0, 5), "", ...lines.slice(5)].join("\n");
+  assert.notEqual(spaced, head);
+  const same = selectTests(index, [rel], { before: new Map([[rel, spaced]]) });
+  assert.deepEqual(same.same, [rel]);
+  assert.equal(same.picked.has(rel), false);
+  assert.equal(same.picked.get(reader)?.why, `reaches the changed test ${rel}`);
+  assert.deepEqual([...same.shards.keys()], []);
+
+  assert.match(lines[0], /^# smoke:.*\btimeout=\d+s\b/, `expected a # smoke: timeout in ${rel}`);
+  const timed = [lines[0].replace(/\btimeout=\d+s\b/, "timeout=61s"), ...lines.slice(1)].join("\n");
+  assert.notEqual(timed, head, `expected ${rel} to time out at other than 61 s`);
+  const kept = selectTests(index, [rel], { before: new Map([[rel, timed]]) });
+  assert.equal(kept.picked.get(rel)?.why, "changed");
+  assert.deepEqual(kept.same, []);
+});
+
 test("selection mutation proof: park data change triggers map-standard PATH_RULES", () => {
   const index = buildIndex(sketchDir);
   const parkSel = selectTests(index, ["src/world/parks/dam.gd"]);

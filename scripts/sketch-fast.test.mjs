@@ -1429,6 +1429,48 @@ test("a changed test also picks the tests that extend it", () => {
   assert.equal(picked.has("tests/other_test.gd"), false);
 });
 
+test("a changed test whose code and runner reads match the base is not run for itself, and the tests that reach it still are", () => {
+  const rel = "tests/kest_kit_test.gd";
+  const extender = "tests/kest_set_piece_test.gd";
+  const head = "extends SceneTree\n# smoke: timeout=300s\n\nfunc _init() -> void:\n\tquit(0)\n";
+  const tree = (text) => ({
+    [rel]: text,
+    [extender]: 'extends "res://tests/kest_kit_test.gd"\n',
+    "tests/other_test.gd": "extends SceneTree\n",
+  });
+  const index = files(tree(head));
+  const against = (base) =>
+    selectTests(index, [rel], { before: new Map([[rel, files(tree(base)).files.get(rel)]]) });
+
+  const skipped = against(
+    "extends SceneTree\n# smoke: timeout=300s\n\n# quits at once\nfunc _init() -> void:\n\tquit(0)\n",
+  );
+  assert.deepEqual(skipped.same, [rel]);
+  assert.equal(skipped.picked.has(rel), false);
+  assert.deepEqual(skipped.picked.get(extender), {
+    tier: 1,
+    why: "reaches the changed test tests/kest_kit_test.gd",
+  });
+  assert.equal(skipped.picked.has("tests/other_test.gd"), false);
+
+  const kept = [
+    ["a changed # smoke: field", head.replace("timeout=300s", "timeout=200s")],
+    ["a trimmed # smoke: line", head.replace("timeout=300s", "timeout=300s (slow under load)")],
+    ["two spaces in the first code line", head.replace("extends SceneTree", "extends  SceneTree")],
+    ["a changed code token", head.replace("quit(0)", "quit(1)")],
+    ["a base that reads empty", ""],
+  ];
+  for (const [label, base] of kept) {
+    assert.notEqual(base, head, label);
+    const selection = against(base);
+    assert.equal(selection.picked.get(rel)?.why, "changed", label);
+    assert.deepEqual(selection.same, [], label);
+  }
+  const unbased = selectTests(index, [rel], { before: new Map() });
+  assert.equal(unbased.picked.get(rel)?.why, "changed");
+  assert.deepEqual(unbased.same, []);
+});
+
 test("a changed test picks a test two steps away, and a loop of references ends", () => {
   const index = files({
     "tests/dress_material_test.gd":
