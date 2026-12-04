@@ -116,7 +116,7 @@ The KF5 body exports these clips in the shape of the boss bodies' clip tables (`
 
 ## 7. Posture bands
 
-**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): grown breaks it in 25 to 45 s, small takes at least `GROWTH` times grown, the camper never breaks it, and live medians stay within 10 percent of `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd`. The stage bands live in `tests/alpha_posture_bands_test.gd`: Spillway skipper 45 to 90 s, Reach skipper 35 to 80 s, Reach completionist at most 1.25 times the skipper (`SPILLWAY_SKIPPER_S`, `REACH_SKIPPER_S` and `REACH_COMPLETIONIST_FACTOR` in `tests/alpha_posture_bands_test.gd`).
+**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): grown breaks it in 25 to 45 s, small takes at least `GROWTH` times grown, the camper never breaks it, and live medians stay within 10 percent of `EXPECT_GROWN_S` and of `EXPECT_SMALL_S`, or `EXPECT_SMALL_S_MAC` on the Mac, in `tests/posture_bands_test.gd`. The stage bands live in `tests/alpha_posture_bands_test.gd`: Spillway skipper 45 to 90 s, Reach skipper 35 to 80 s, Reach completionist at most 1.25 times the skipper (`SPILLWAY_SKIPPER_S`, `REACH_SKIPPER_S` and `REACH_COMPLETIONIST_FACTOR` in `tests/alpha_posture_bands_test.gd`).
 
 **The reactor band** that KF2 adds to `posture_bands_test.gd` (PARK.md:548):
 

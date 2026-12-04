@@ -46,7 +46,7 @@ In order. Nothing here edits `src/`.
 
    If the Eyeshade's draw exception is not wanted, delete the two garter blocks from `tally_eyeshade()` and rebuild: the visor alone is one draw at 360 triangles.
 
-3. **Un-hide.** Remove `outfit_rivet_hood`, `outfit_tally_eyeshade`, `outfit_tarn_steady_cap` and `companion_skin_till_bell` from `PENDING_ART` (`src/core/cosmetics.gd:27`) as each row lands. Then re-pin the tests the briefs' port notes name: `tests/rivet_set_piece_test.gd:849-850` (the hood is live), `tests/tally_set_piece_test.gd:645` and `tests/tarn_set_piece_test.gd:249` (the outfit is live), and run `customization_system_test` and `ui_customize_page_test`, which check that every non-pending row resolves to real art.
+3. **Un-hide.** Remove `outfit_rivet_hood`, `outfit_tally_eyeshade`, `outfit_tarn_steady_cap` and `companion_skin_till_bell` from `PENDING_ART` (`src/core/cosmetics.gd`) as each row lands. Then re-pin the tests the briefs' port notes name: `tests/rivet_set_piece_test.gd` (the hood is live), `tests/tally_set_piece_test.gd` and `tests/tarn_set_piece_test.gd` (the outfit is live), and run `customization_system_test` and `ui_customize_page_test`, which check that every non-pending row resolves to real art.
 
 ## Changes from the briefs
 
