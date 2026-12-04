@@ -429,7 +429,11 @@ export function coveredFiles(text) {
 
 export function citedNames(text) {
   const live = text.split(/^## Sync history[ \t]*$/m)[0];
-  return [...new Set(live.match(/(?<![\w\]>])_+[A-Za-z]\w*/g) ?? [])].sort();
+  const cited = live.split("\n").flatMap((line) => {
+    const at = line.indexOf(`\`${SRC}/`);
+    return at < 0 ? [] : [...line.slice(at).matchAll(/`([a-z][a-z0-9_]*)`/g)].map((m) => m[1]);
+  });
+  return [...new Set([...(live.match(/(?<![\w\]>])_+[A-Za-z]\w*/g) ?? []), ...cited])].sort();
 }
 
 const states = (p) => (p.distinct === null ? "?" : p.distinct.toLocaleString("en-US"));
