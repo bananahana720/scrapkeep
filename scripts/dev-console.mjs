@@ -26,6 +26,7 @@ import {
   whichTool,
 } from "./godot-home.mjs";
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
+import { withoutTeardownNoise } from "./lib/godot-test-runner.mjs";
 import { processLive, runProcess as runChild } from "./lib/proc.mjs";
 import { buildVisualQaPack } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
@@ -133,9 +134,6 @@ export const RECIPES = {
       "calm on; hud off; run 1; wait 90; pick 1; wait 60; freeze; qa_pack visual_qa_pack; assert finite; quit",
   },
 };
-
-const TEARDOWN_NOISE =
-  /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -389,7 +387,7 @@ export function analyzeOutput({
   requireReceipt = true,
 } = {}) {
   const rawCombined = `${stdout}\n${stderr}`;
-  const combined = platform === "darwin" ? rawCombined.replace(TEARDOWN_NOISE, "") : rawCombined;
+  const combined = withoutTeardownNoise(rawCombined, platform);
 
   const lines = combined.split(/\r?\n/);
   const scriptErrors = lines.filter((line) => /\bSCRIPT ERROR\b/.test(line));
