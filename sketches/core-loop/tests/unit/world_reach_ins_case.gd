@@ -11,6 +11,7 @@ const GUARDED := ["world/events/event_ground.gd", "world/park/park_map.gd", "wor
 const PRELOAD_ALIAS := "const\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:?=\\s*preload\\(\"res://src/([a-z0-9_/]+\\.gd)\"\\)"
 const STRING_REACH := "\\.(?:get|get_indexed)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z](?=[\\w:]*[\"']\\s*\\))|\\.(?:set|set_indexed|call|callv|call_deferred|set_deferred|has_method)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z]|Callable\\((?!\\s*self\\s*,)\\s*[^,()]+,\\s*[&^]?[\"']_[a-z]|[\"']_[a-z]\\w*[\"']\\s+(?:not\\s+)?in\\s+(?!self(?![\\w.]))[A-Za-z_]"
 const HOST_REACH := "host\\._[a-z]|\\._sync_dressing\\b"
+const SITES_REACH := "sites\\._[a-z]"
 
 
 func run(t) -> void:
@@ -90,8 +91,11 @@ func run(t) -> void:
 		SourceScan.matching(t, src, "screens\\._press\\b"), [])
 	t.eq("only map_gorge.gd names _polyline_channel in src/",
 		SourceScan.matching(t, src, "_polyline_channel"), ["res://src/world/map_gorge.gd"])
-	t.eq("no sites._cells reach-ins in src/",
-		SourceScan.matching(t, src, "sites\\._cells\\b"), [])
+	t.eq("no sites._ reach-ins in src/",
+		SourceScan.matching(t, src, SITES_REACH), [])
+	t.eq("fixture control: the sites-reach pattern finds a planted sites._cells and sites._keep and passes sites.rows_near and sites.keepouts",
+		SourceScan.search(t, "\tvar near = sites._cells.get(k, [])\n\tc.sites._keep = rows\n\tvar ok = sites.rows_near(p)\n\tvar k = sites.keepouts\n", SITES_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
+		["sites._c", "sites._k"])
 	t.eq("no director._park_families reach-ins in src/",
 		SourceScan.matching(t, src, "director\\._park_families"), [])
 	t.eq("only sim_clock.gd declares threaded_in_bot_runs",
