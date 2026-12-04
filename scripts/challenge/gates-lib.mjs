@@ -401,14 +401,23 @@ export function driverAuditReads(readSketchFile) {
     if (!gd) throw new Error(`${file} read empty`);
     return gd;
   };
-  const driver = read(BOT_DRIVER);
-  const preloads = [
-    ...stripComments(driver).matchAll(/preload\("res:\/\/(tools\/[\w/]+\.gd)"\)/g),
-  ].map((m) => m[1]);
-  if (preloads.length === 0) throw new Error(`${BOT_DRIVER} preloads no tools script`);
-  const files = [BOT_DRIVER, ...preloads];
+  const texts = new Map();
+  const queue = [BOT_DRIVER];
+  while (queue.length > 0) {
+    const file = queue.shift();
+    if (texts.has(file)) continue;
+    const gd = read(file);
+    texts.set(file, gd);
+    const preloads = [
+      ...stripComments(gd).matchAll(/preload\("res:\/\/(tools\/[\w/]+\.gd)"\)/g),
+    ].map((m) => m[1]);
+    if (file === BOT_DRIVER && preloads.length === 0)
+      throw new Error(`${BOT_DRIVER} preloads no tools script`);
+    queue.push(...preloads);
+  }
+  const files = [...texts.keys()];
   const hits = files.flatMap((file) =>
-    driverAudioReads(file === BOT_DRIVER ? driver : read(file)).map((hit) => ({ file, ...hit })),
+    driverAudioReads(texts.get(file)).map((hit) => ({ file, ...hit })),
   );
   return { files, hits };
 }
