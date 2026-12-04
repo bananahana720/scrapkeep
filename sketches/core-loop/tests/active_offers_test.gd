@@ -7,17 +7,6 @@ const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Actives as run loot (design page "Makers and Actives"). A real Game with the first pilot.
-# Covers: the offer pool takes only rare and relic actives the gate's rarities allow and never
-# the racked one; with --actives off no draw spends the rng and a gate shows only parts; on, a
-# gate draw adds one active arch beside the parts, tagged with its maker; rolling through it
-# racks the active, adds no part and drops the old active where the ball stands with its
-# charges; rolling back over the drop swaps them again; a held active (racked or dropped) is never
-# offered; Moss's shelf sells an active in its last slot; a retry rewinds the rack. Two stand-in
-# rows (a relic and a rare) join the authored ones and fire as the rocket rack, so the swap checks
-# hold whichever actives are authored; checks on the draw read the pool, never a fixed count.
-# Evidence limit: rules in a headless run, not feel.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const TORCH := "test_torch"
 const LANCE := "test_lance"
@@ -83,7 +72,6 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = _source
-	# Actives are on by default (24 Oct); the off checks below run with --actives=off.
 	_t.eq("07 --actives defaults on", _game.tuning.option("actives"), "on")
 	_game.tuning.set_option("actives", "off")
 	_game.flow.press_start()
@@ -92,7 +80,6 @@ func _run() -> void:
 	await _sim(0.4)
 	var build = _game.ctx.build
 
-	# --- The pool: rarity and the racked active ------------------------------------------
 	var rows := {"a": {"rarity": "rare"}, "b": {"rarity": "relic"}, "c": {"rarity": "rare"}}
 	_t.eq("01 a common-only draw offers no active", ActiveOffers.pool(rows, ["common"], []), [])
 	_t.eq("02 a common-or-rare draw offers the rare actives", ActiveOffers.pool(rows, ["common", "rare"], []), ["a", "c"])
@@ -121,13 +108,11 @@ func _run() -> void:
 	_t.check("31 the shipping pool holds only authored actives, each rare or relic with a maker, never a stand-in",
 		authored, str(shipping))
 
-	# --- Off: no draw, no rng, parts only -------------------------------------------------
 	var off_rng := _seeded(11)
 	var off_state := off_rng.state
 	_t.check("08 off: build offers no active and spends no rng",
 		build.active_offer("gate", ["rare", "relic"], off_rng) == "" and off_rng.state == off_state)
 
-	# --- On, with two stand-in actives ----------------------------------------------------
 	combat.actives.queue_free()
 	var rack := TestRack.new()
 	combat.add_child(rack)
@@ -145,8 +130,6 @@ func _run() -> void:
 		var got: String = build.active_offer("gate", ["rare", "relic"], on_rng)
 		if got != "":
 			drawn[got] = true
-	# Across 200 draws every un-held rare or relic active turns up (the authored rows plus the two
-	# stand-ins); each draw is still one id, so a gate carries at most one active arch.
 	var expected: Array = ActiveOffers.pool(rack.rows(), ["rare", "relic"], rack.held()).map(func(id): return ActiveOffers.offer_id(id))
 	expected.sort()
 	var got_ids: Array = drawn.keys()
@@ -156,7 +139,6 @@ func _run() -> void:
 	_t.check("11 the racked starter is never drawn", not drawn.has(ActiveOffers.offer_id(ActiveDefs.SCRAP_ROCKET)), str(drawn.keys()))
 	_t.eq("12 a gate with no bonus core (common) offers no active", build.active_offer("gate", ["common"], on_rng), "")
 
-	# --- A gate arch for the active --------------------------------------------------------
 	var gates = build.gates
 	var parts_before: Array = _game.ctx.run.parts.duplicate()
 	var ball: Vector3 = _player.ball_position()
@@ -182,7 +164,6 @@ func _run() -> void:
 			and (rack.dropped[0]["at"] as Vector3).distance_to(ball) < 1.5 and is_instance_valid(rack.dropped[0]["node"]),
 		str(rack.dropped.map(func(e): return [e["id"], e["charges"], e["at"]])))
 
-	# --- The drop: no instant swap back; roll away and back to swap ----------------------
 	await _sim(0.2)
 	_t.eq("20 sitting on the drop does not swap back", rack.active_id, TORCH)
 	_player.reset_to(_ground(12.0) + Vector3.UP)
@@ -195,7 +176,6 @@ func _run() -> void:
 	_t.check("22 and the torch now lies there with its own charges",
 		rack.dropped.size() == 1 and rack.dropped[0]["id"] == TORCH and rack.dropped[0]["charges"] == 2)
 
-	# --- Moss's shelf ---------------------------------------------------------------------
 	var shop = build.shop
 	var shelf: Array = []
 	for i in 40:
@@ -224,8 +204,6 @@ func _run() -> void:
 			and rack.charges == int(row["max_charges"])
 			and rack.dropped.any(func(e): return e["id"] == ActiveDefs.SCRAP_ROCKET), str(bought))
 		_t.eq("26 still no part gained", _game.ctx.run.parts, parts_before)
-		# Bought off the shelf curve, it can never sell back at the shelf's: a racked active is not
-		# a held part, so Moss's sell-back refuses it and the round trip pays nothing.
 		var sell_offer: Dictionary = shop.sell(shelf[at]["part_id"])
 		var sell_active: Dictionary = shop.sell(shelved)
 		_t.check("26b a bought active sold straight back nets nothing", not sell_offer["ok"] and not sell_active["ok"]
@@ -234,7 +212,6 @@ func _run() -> void:
 			"sell %s: %s, %s; net %d cogs" % [shelved, sell_offer["reason"], sell_active["reason"], _game.ctx.run.cogs - wallet_before])
 		shop.inside = false
 
-	# --- Clearing ---------------------------------------------------------------------------
 	_game.events.stage_entered.emit(2, false)
 	_t.check("27 a new stage leaves the drops behind", rack.dropped.is_empty())
 	var at_start: Array = [rack.active_id, rack.charges]

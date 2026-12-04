@@ -1,5 +1,4 @@
 # smoke: bots timeout=1200s (twelve bot runs in child processes at once, each through its world's boss; 195 s alone on 2026-10-12, 546 s at main and 640 s at w17 on a 4-core cloud box at load 7 to 20 on 2026-10-18, same ticks and the same per-child wall, so the 300 s solo cap no longer fits; moved to the bot tier with alpha_posture_bands_test)
-# 2026-10-12, W13 smoke triage: 195.469 s alone; 1.5x rounded up to 10 s is 300 s, inside the 360 s ordinary cap.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -8,21 +7,6 @@ const Stage2 := preload("res://tests/alpha_posture_bands_test.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# World 2 (Dig, stages 3 and 4) and world 3 (Highdraft, stages 5 and 6) Wardens and bosses, played
-# by the skipper on tools/bot_run.gd --table=alpha (tools/posture_sweep.md, "World 2 and 3 Wardens
-# and bosses"). One process per seed and world: --from-stage=3 --until=4 ends as the world 2 boss's
-# victory enters stage 5; --from-stage=5 runs to the end of the run. A fight's seconds are the stage
-# clock at the break less the bot's turn to the Warden, as in the stage-2 test; a boss is its
-# defeated_s on the driver's boss clock (stepped sim time). The bands are fixed, not fit to results:
-# each Warden's median falls within 0.7 x to 1.6 x the stage-2 skipper window, and each boss's
-# median is under BOSS_CAP_S. A Warden that never breaks counts at the driver's stall limit, a boss
-# never beaten at the cap. Medians are the upper median of six, one run per pilot.
-# The bot's own seed mapping (seed % roster size) moves when the roster grows, so each seed names
-# its pilot through --pilot and each run's record must show that pilot played. Seeds 1 to 4 keep
-# the pilots of the 2026-10-04 eight-seed table (Rivet, Kest, Tarn, Sable), so those rows compare
-# directly; Tally and the cannon take seeds 5 and 6. The pins cover the whole roster, so a new
-# pilot without a band seed fails here. The doc carries all eight seeds from a tools run
-# (tools/posture_sweep.md, "World 2 and 3 bands, pilots named, 2026-10-05 (wave 16)").
 const PILOTS := {"runner_gunner": 1, "demolitions_caster": 2, "tarn": 3, "pylon_engineer": 4, "tally": 5, "remembered_cannon": 6}
 const WORLDS := {2: {"from": 3, "stages": [3, 4]}, 3: {"from": 5, "stages": [5, 6]}}
 const WARDEN_BAND_S := Vector2(0.7 * Stage2.REACH_SKIPPER_S.x, 1.6 * Stage2.REACH_SKIPPER_S.y)
@@ -57,7 +41,6 @@ func _record(folder: String, world: int, pilot: String) -> Dictionary:
 	return record if record is Dictionary else {}
 
 
-# One fight's seconds per pilot: the break less the bot's turn to the Warden, or the cap.
 func _fights(folder: String, world: int, stage: int) -> Array:
 	var out := []
 	for pilot in PILOTS:

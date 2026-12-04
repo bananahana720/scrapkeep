@@ -7,20 +7,8 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The shipped stem path mirrors the band engine's fight layering. The engine holds its
-# melodic layers at the section floor (PRESSURE_FLOOR) in every fight: a Warden's build,
-# lift, break and drop (0.55 to 1.0), a miniboss (0.8) and a boss phase (0.8 to 1.0). The
-# Warden's open window is the held breath, where OPEN_GAINS drop every melodic layer. Before
-# this test the ACE melody stem got a floor only in boss fights (#448), so a calm Warden or
-# miniboss fight played with the stem silent.
-#
-# Calm fight (threat 0) on a stub stem pack in user:// (Brindle's anthem manifest, the
-# committed tone as every stem; see ace_arena_release_test), each track forced on the engine.
-
 const MANIFEST := "res://assets/music_ace/anthem_brindle/manifest.json"
-# Made with: ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=2" -ac 2 -c:a libvorbis -q:a 0 tone.ogg
 const TONE := "res://tests/fixtures/ace_stub/tone.ogg"
-# track, section, whether the engine's melody holds a floor there
 const CASES := [
 	["warden", "build", true], ["warden", "lift", true], ["warden", "break", true],
 	["warden", "open", false], ["miniboss", "", true], ["brindle", "2", true], ["level", "", false],
@@ -78,7 +66,6 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 	var bar: int = engine.step_len * Harmony.STEPS_PER_BAR
-	# Let the stage entry's own track actions run before any track is forced.
 	_pump(audio, engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS * 2)
 	for row in CASES:
 		var track: String = row[0]
@@ -102,7 +89,6 @@ func _run() -> void:
 			t.check("%s: melody stem at the band floor" % label, gain >= engine_floor - 1e-6 and gain > 0.0,
 				"other_gain=%.2f band floor=%.2f" % [gain, engine_floor])
 		elif track == "level":
-			# The shelf is the one place the stem does not follow the synth band down (ruling bt).
 			t.check("%s: melody stem holds the shelf floor" % label, absf(gain - Ace.LEAD_FLOOR) < 0.001, "other_gain=%.2f" % gain)
 		else:
 			t.check("%s: melody stem follows the band down" % label, gain == 0.0, "other_gain=%.2f" % gain)

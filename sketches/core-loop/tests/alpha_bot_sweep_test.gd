@@ -1,5 +1,4 @@
 # smoke: bots timeout=1200s (five bot_run children at once on the default table; a loaded machine slows them. On a 4-core cloud box on 2026-10-23 the five children took 140 to 210 s wall side by side and the test 242 to 251 s, so the 170 s cap never fitted there; 600 s cap, moved to the bot tier with alpha_posture_bands_test)
-# Completionist seed 2 dropped after two six-child runs exceeded 150 s (170.50 s, 170.48 s).
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -48,7 +47,6 @@ func _initialize() -> void:
 		print("%s: %s at stage %d, %.2f s game, %.2f s wall, stall_state %s" % [
 			label, record.get("outcome", "missing"), int(record.get("stage_reached", 0)),
 			float(record.get("game_seconds", 0.0)), float(record.get("wall_seconds", 0.0)), stall_state])
-		# The camper never closes by design; once it breaks a Warden it must also avoid a stall.
 		if run["policy"] != "camper" or broke_warden:
 			if run["policy"] == "camper":
 				print(label + " broke a Warden; applying the non-camper outcome rule")

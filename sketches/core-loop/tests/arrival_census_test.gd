@@ -80,8 +80,6 @@ func _finish(ending: String) -> void:
 	quit(t.verdict())
 
 
-# The rider can time a yard out. Exercise each real lock separately, retaining
-# the actual spawned membership of each wave. These are staged, never bot runs.
 func _yard() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
@@ -107,8 +105,6 @@ func _yard() -> void:
 		if not t.eq("%s wave %d" % [role, ordinal], kinds, wave):
 			break
 		var ids := crew.map(func(e): return e.get_instance_id())
-		# Give each wave its share of the lock duration. Preserve missing
-		# observations when we clear survivors to exercise the next wave.
 		var window: float = float(lock.max_s) / lock.waves.size() - float(lock.wave_gap_s) - 1.0
 		var observed := {}
 		for tick in maxi(1, floori(window * Engine.physics_ticks_per_second)):
@@ -166,7 +162,6 @@ func _fixture() -> Dictionary:
 	hidden.spawned(crew, "chaser")
 	hidden.sample(cam, 0.1)
 	t.eq("terrain hides a projected live crew", hidden.reading().seen, 0)
-	# Lower the obstruction until the crown clears it but the origin does not.
 	wall.position.y = -3.5
 	await physics_frame
 	await physics_frame
@@ -193,8 +188,6 @@ func _fixture() -> Dictionary:
 	return {"live_ahead": plant, "ordinary_unseen": mixed}
 
 
-# The qualifying crew is the one that just entered, accumulated the lead and
-# warned. Exercise the same ordinary-ride branch that judges real child runs.
 func _fixture_receipt(measure, ending: String) -> Dictionary:
 	var ride: Dictionary = measure.ordinary_reading(ending)
 	ride["case"] = "skipper"
@@ -221,8 +214,6 @@ func _ordinary_plant(scene: Node3D, cam: Camera3D, measure) -> Dictionary:
 	t.eq("unseen death between samples stays in the ride", [ride.members[1].fate, ride.members[1].observation], ["died", "unseen"])
 	t.check("a qualifying crew cannot cover an unseen death", not mixed.coverage_complete and not mixed.pass)
 	t.check("a rider death still accounts for the missed crew", not _fixture_receipt(measure, "lost").coverage_complete)
-	# Removal without a death and a still-live crew on a partial ride are
-	# distinct fates. Both retain the observation made before the ride ends.
 	var removed := Chaser.new()
 	removed.process_mode = Node.PROCESS_MODE_DISABLED
 	removed.set_meta("arrival_state", "entering")
@@ -289,7 +280,6 @@ func _receipt(rows: Array, complete: bool) -> Dictionary:
 	var minimum = null
 	for row: Dictionary in rows:
 		if row["case"] in ["skipper", "camper"]:
-			# A rider's death ends a measured run. A driver cap is partial.
 			if row.ending not in ["world_1_clear", "lost", "died", "won"]:
 				complete = false
 			var members: Array = row.members

@@ -6,11 +6,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Wave 13 title and summary music: the title plays its own theme over the IDLE bed and
-# keeps it through class select; the summary has a won variant with the victory line
-# and a quieter lost one on the DEAD bed. Engine state after the bus fires, stepped in
-# fixed sample blocks, never wall time.
-
 class FakeCtx:
 	extends RefCounted
 	var events: Node
@@ -34,8 +29,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# A bare Audio node on its own bus, sound marked ready without a bake. Not added to the
-# tree: the test flushes the flow queue itself.
 func _rig() -> Dictionary:
 	var events := GameEvents.new()
 	var ctx := FakeCtx.new()

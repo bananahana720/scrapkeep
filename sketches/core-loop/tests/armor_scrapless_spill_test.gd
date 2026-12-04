@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Scrapless armour run (--scrap=armor --start-mass=200 plus the class screen's scrapless modifier):
-# scrap.step is gated off, so a recovery cluster could never be collected, aged or expired. A hit
-# must destroy and log its spill instead of dropping clusters, and the run's metrics must match.
-# Evidence limit: a fixture on the real Game with a direct run.damage; how it feels is unjudged.
-
 var _failures := 0
 var _game
 

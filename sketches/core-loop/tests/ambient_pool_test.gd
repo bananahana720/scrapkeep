@@ -6,10 +6,6 @@ const AmbientPool := preload("res://src/presentation/ambient_pool.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ambient life's pure pool (ambient_pool.gd): the cap while the player sweeps every park, flee
-# direction, the three combat reactions, the boss lock, the calm return, the hush under a telegraph
-# and determinism. No nodes and no GLBs: the pool is logic only.
-
 const SEED := 20261019
 const DT := 0.1
 const FAR := Vector3(100.0, 0.0, 0.0)
@@ -64,7 +60,6 @@ func _run() -> void:
 	_determinism()
 
 
-# Cap: all six parks, every kind, a player sweeping the play rect; and a crowd of 60 on the player.
 func _cap() -> void:
 	for map_id in ParkSchema.MAP_STAGE:
 		if map_id == "park_test":
@@ -114,7 +109,6 @@ func _flee() -> void:
 					toward += 1
 		var after := Vector2(m.pos.x, m.pos.z).distance_to(Vector2(player.x, player.z))
 		_t.check("%s flees: %.1f -> %.1f m, %d flee steps, %d toward" % [kind, before, after, fleeing, toward], after > before and toward == 0 and fleeing > 0)
-	# A ground kind stops at 2.5 leashes and hides.
 	var toad := _pool([_home("puddle_toad")])
 	_run_for(toad, 3.0, _input(FAR))
 	var leash := float(AmbientKinds.row("puddle_toad")["wander_m"]) * 2.5
@@ -124,7 +118,6 @@ func _flee() -> void:
 		toad.step(DT, _input(Vector3(m.pos.x - 3.0, 0.0, m.pos.z)))
 		worst = maxf(worst, m.home.distance_to(Vector2(m.pos.x, m.pos.z)))
 	_t.check("puddle_toad never passes 2.5 leashes (%.1f of %.1f m)" % [worst, leash], worst <= leash + 1.0 and toad.members[0].state != "flee")
-	# A local has no flee speed: the ball beside it moves nothing.
 	var keeper := _pool([_home("weir_keeper")])
 	_run_for(keeper, 3.0, _input(FAR))
 	var spot := Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)
@@ -146,7 +139,6 @@ func _react() -> void:
 		peak = maxf(peak, m.pos.y - _ground(m.pos.x, m.pos.z))
 	_t.check("scatter kind gains height %.1f -> %.1f m and is still seen" % [rest, peak], peak - rest >= 11.0 and m.fade > 0.9 and m.state == "react")
 	_t.check("scatter wants one react sound", sound)
-	# A row of swifts never wheels in unison: once circling, no two share a radius and a turn rate.
 	var row := _pool([_home("dam_swift", Vector2.ZERO, 4)])
 	_run_for(row, 3.0, _input(Vector3(0.0, 0.0, 100.0)))
 	_run_for(row, 6.0, _input(Vector3(0.0, 0.0, 100.0), threat))
@@ -165,11 +157,8 @@ func _react() -> void:
 	_run_for(keeper, 3.0, _input(Vector3(0.0, 0.0, 100.0), threat))
 	var after := Vector2(keeper.members[0].pos.x, keeper.members[0].pos.z)
 	_t.check("duck kind stays put and hides", spot.distance_to(after) < 0.01 and keeper.members[0].state == "hidden" and keeper.drawn().is_empty())
-	# A hide run never heads at the ball, even with the threat beyond the member (the run from it points at the ball):
-	# straight beyond it (boxed in, the run breaks sideways) and off to one side (the run keeps its sideways part).
 	for case in [[Vector3(8.0, 0.0, 0.0), "straight"], [Vector3(4.0, 0.0, 8.0), "oblique"]]:
 		_hide_away(case[0], case[1])
-	# A threat beyond COMBAT_M changes nothing.
 	var calm := _pool([_home("dusk_quail")])
 	_run_for(calm, 3.0, _input(Vector3(0.0, 0.0, 100.0)))
 	_run_for(calm, 2.0, _input(Vector3(0.0, 0.0, 100.0), [Vector3(AmbientKinds.COMBAT_M + 5.0, 0.0, 0.0)]))
@@ -196,7 +185,6 @@ func _hide_away(threat_at: Vector3, label: String) -> void:
 		_t.check("%s hides away from the ball, threat %s beyond it: %.1f -> %.1f m, %d moving steps, %d toward" % [kind, label, start, end, moved, toward],
 			moved > 0 and toward == 0 and end > start)
 		if label == "straight":
-			# Boxed in on one axis, the run breaks out sideways rather than straight at the threat.
 			var run := r.pos - origin
 			_t.check("%s boxed in breaks sideways: %.1f m across, %.1f m along" % [kind, absf(run.z), run.x], absf(run.z) > absf(run.x))
 
@@ -231,7 +219,6 @@ func _return() -> void:
 	_t.check("calm returns it after %.1f s (6-10)" % calm, calm >= 6.0 - DT and calm <= 10.0 + DT * 2.0)
 	_run_for(pool, 2.0, _input(away))
 	_t.check("and it is back, seen at home", m.fade > 0.95 and m.state != "hidden" and m.state != "react")
-	# A scatter kind flies home.
 	var swift := _pool([_home("dam_swift")])
 	_run_for(swift, 3.0, _input(away))
 	_run_for(swift, 3.0, _input(away, [Vector3(15.0, 0.0, 0.0)]))
@@ -256,7 +243,6 @@ func _hush() -> void:
 		for m in pool.members:
 			calls += int(m.wants_call)
 	_t.check("calls resume once it is gone (%d)" % calls, calls > 0)
-	# Reaction sound: once per kind per 2 s, none while hushed.
 	var crowd := _pool([_home("dusk_quail", Vector2.ZERO, 5)])
 	_run_for(crowd, 3.0, _input(FAR))
 	var sounds := 0

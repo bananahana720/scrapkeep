@@ -15,17 +15,12 @@ var _done := false
 var _failures := 0
 
 
-# The Oggs are gitignored, so a fresh worktree has none: the test SKIPs (exit 0) when the
-# music package holds no Ogg, and still fails when Oggs exist but a track is broken.
-# ACE_MUSIC_DIR overrides the folder searched, so the SKIP path is provable without
-# touching the real package.
 func _oggs_in(dir: String) -> int:
 	var count := 0
 	for file in DirAccess.get_files_at(dir):
 		if file.ends_with(".ogg"):
 			count += 1
 	for sub in DirAccess.get_directories_at(dir):
-		# The single-loop phase packs (flat_pack_test) say nothing about the Warden themes.
 		if FileAccess.file_exists(dir.path_join(sub).path_join("manifest.json")) \
 				and bool(JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(sub).path_join("manifest.json"))).get("flat", false)):
 			continue
@@ -65,7 +60,6 @@ func _physics_process(_delta: float) -> bool:
 	_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
 	_game.events.flow_changed.emit("title")
 	audio._flush_flow()
-	# The sound bible's picks play where their Oggs are on disk, the older packs elsewhere.
 	_selected(audio, _theme(audio.title_now()))
 	var title = audio.ace
 	var pending: Dictionary = title.pending.duplicate() if title != null else {}
@@ -78,7 +72,6 @@ func _physics_process(_delta: float) -> bool:
 		_game.flow.enter_stage(stage, Vector3.ZERO, false)
 		audio._flush_flow()
 		_check("zone %d selects %s" % [stage, ZONES[stage - 1]], audio.ace_manifest.get_base_dir().get_file() == ZONES[stage - 1])
-		# The accepted Spillway Oggs are supplied separately by the coordinator.
 		if stage > 1:
 			_selected(audio, ZONES[stage - 1])
 	for world in range(1, 4):
@@ -86,7 +79,6 @@ func _physics_process(_delta: float) -> bool:
 		audio._flush_flow()
 		_game.flow.enter_boss(Vector3.ZERO)
 		_selected(audio, _theme(PhaseMusic.entry_track(["brindle", "waking", "mind"][world - 1], PhaseMusic.available)))
-		# A one-clip anthem has no pivot: it enters on its main loop.
 		_check("boss entry schedules the pivot", audio.ace != null and audio.ace.mode == "warden" and audio.ace.section == ("main" if audio.ace.flat else "pivot"))
 	_game.events.run_ended.emit(true)
 	audio._flush_flow()

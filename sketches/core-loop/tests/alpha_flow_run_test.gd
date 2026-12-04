@@ -7,24 +7,8 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The default table walked the way a human launches it, unsplit: the title, Space to class
-# select, key 1 to the first stage, then for every world in the table and every stage in it
-# the stage's Warden broken through the real spawner, a gate rolled through, and the launch
-# landing on the next stage; each world's last launch lands in that world's arena, whose
-# module is the one flow names for the world. Brindle falls through the harness defeat seam
-# (boss.gd _defeat); any other boss module's Warden through its TARGET surface (judge_hit,
-# on_struck, take_damage on a shatter). Victory follows each boss; after the last one the
-# summary, run_won, one run_ended, and a run store left as a tombstone that refuses a stale
-# write. Everything is read from ctx.stages, so it holds on any stage count.
-#
-# Evidence limit: a Warden's strikes are the spawner's strike() as a slam with the ball's
-# smash_landing mark set on it, and a stub boss's are TARGET calls, not ball contacts; the
-# gate is rolled through from a placed approach, not steered to. Unsplit: six stages walk
-# in about 20 s.
-
 const STORE_DIR := "user://alpha_flow_run_test"
 const STORE_PATH := STORE_DIR + "/run.json"
-# The 180 s cap, counted in physics frames at the project's 90 ticks per second.
 const FRAME_CAP := 180 * 90
 const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
@@ -47,8 +31,6 @@ var _deaths := 0
 
 
 func _initialize() -> void:
-	# The flow is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
-	# (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out so each Warden falls inside the cap.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_began = Engine.get_physics_frames()
 	_clean_store()
@@ -67,7 +49,6 @@ func _make_game():
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This walk ends on the summary.
 	_game.flow.victory_lap = false
 	await _walk()
 	var frames: int = Engine.get_physics_frames() - _began
@@ -98,8 +79,6 @@ func _walk() -> void:
 	game.screen_key(KEY_1)
 	_t.eq("key 1 starts the run", flow.state_name(), "stage")
 	_t.eq("state order", _states.slice(0, 2), ["class_select", "stage"])
-	# A second store on the same file, loaded at the first entrance: after the run ends it
-	# holds a generation the tombstone has passed, so its write is a stale one.
 	var stale := RunStore.new(STORE_PATH)
 	var stale_doc: Dictionary = stale.load()
 	var worlds: Array = stages.worlds()
@@ -126,8 +105,6 @@ func _clear_stage(s: int) -> bool:
 	var strikes := 0
 	while flow.state_name() in ["stage", "beacon"] and strikes < STRIKE_FRAMES:
 		if is_instance_valid(flow.warden):
-			# A slam landed on the Warden, as the ball marks one: the alpha rows set
-			# ram_shatters false, so only a smash shatters the open core.
 			game.player.smash_landing = flow.warden
 			game.ctx.spawner.strike(flow.warden, "slam", SLAM)
 			game.player.smash_landing = null
@@ -198,7 +175,6 @@ func _beat_boss(w: int) -> bool:
 		"state %s on stage %d, worlds entered %s" % [flow.state_name(), game.run.stage, _worlds])
 
 
-# BossContract.TARGET: the hit judged, applied, and on a shatter the chunk's damage taken.
 func _target_hit(warden) -> void:
 	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
 	warden.on_struck("slam", String(result.get("part", "")), result)

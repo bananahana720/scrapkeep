@@ -1,13 +1,5 @@
 extends SceneTree
 
-# The Slag Bowl's ground query (arena.gd Ground) outlives the arena: a Brindle drone's brass
-# "shift over" tag (enemy_motion.gd ShiftOverTag) holds it after exit_arena frees the bowl.
-#   - while the bowl lives the query reads its ground and its rim;
-#   - once the bowl is freed the query reads no floor (-INF) and contains nothing, with no call on
-#     a freed object;
-#   - a tag popped on that query falls through and frees itself.
-# Found by the wave 46 stage integration review 3.
-
 const Arena := preload("res://src/boss/arena.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const T := preload("res://tests/support/t.gd")

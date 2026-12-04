@@ -6,15 +6,6 @@ const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# INTEGRATION section 1, target two: every musical stinger starts on the next beat, never
-# later than one beat after the ask (349 ms at 172 BPM, 465 ms at 129). The stingers are
-# the event-set files from the bank, asked for mid-beat on both grids, and the check reads
-# the rendered stinger lane, not only the scheduled sample: silent before the beat,
-# sounding from it.
-#
-# Planted control: SOUNDINT_PLANT=offbeat starts each stinger 500 samples after its beat,
-# and the test must then fail. The same plant runs inside every pass against the checker.
-
 const PLANT_OFFSET := 500
 const GRIDS := {"172 bpm": Harmony.STEP, "129 bpm": Harmony.BOSS_STEP}
 
@@ -33,10 +24,8 @@ func _initialize() -> void:
 	for grid in GRIDS:
 		for id in stingers:
 			checked += _check_stinger(grid, int(GRIDS[grid]), id, _plant)
-	# Detector control: the same check on a planted off-beat start must fail.
 	var control := _check_stinger("172 bpm", Harmony.STEP, "stinger_stage", true, true)
 	t.eq("a planted off-beat start is caught", control, 0)
-	# The drop family (drop_now, the unseal drop, the boss-death cadence) books on the beat too.
 	var drops := 0
 	for grid in GRIDS:
 		drops += _check_drops(grid, int(GRIDS[grid]), _plant)
@@ -45,8 +34,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# Returns the number of drop bookings (of 3) that sit on the beat, within one beat of the
-# ask, on this grid. plant shifts each booked sample off the beat before it is judged.
 func _check_drops(grid: String, step: int, plant: bool, silent := false) -> int:
 	var engine := MusicEngine.new()
 	engine.step_len = step
@@ -67,7 +54,6 @@ func _check_drops(grid: String, step: int, plant: bool, silent := false) -> int:
 	return good
 
 
-# Returns 1 when the stinger started on its beat, on this grid, within one beat of the ask.
 func _check_stinger(grid: String, step: int, id: String, plant: bool, silent := false) -> int:
 	var engine := MusicEngine.new()
 	engine.step_len = step
@@ -76,7 +62,6 @@ func _check_stinger(grid: String, step: int, id: String, plant: bool, silent := 
 	var asked := engine.clock
 	var start := engine.schedule_stinger(id)
 	if plant:
-		# A second hit that lands off the beat, standing for a broken quantizer.
 		start += PLANT_OFFSET
 		engine.schedule_stinger_at(id, start)
 	var on_grid := start % beat == 0

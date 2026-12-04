@@ -7,10 +7,6 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The music is a second controller output (INTEGRATION section 2): the drum stem follows
-# rolling speed and the lead stem follows the kill chain. A bot run drives the real
-# feed, and the same values drive the band's faders.
-
 var t := T.new("audio_momentum_test")
 
 
@@ -86,21 +82,18 @@ func _bot_run() -> void:
 	var lo: float = speeds.min() if not speeds.is_empty() else 0.0
 	var hi: float = speeds.max() if not speeds.is_empty() else 0.0
 	t.check("the speed value changes during play", hi - lo > 0.15, "min %.3f max %.3f" % [lo, hi])
-	# The same samples move the drum fader.
 	var seq := _seq()
 	seq.parameters = {"threat": 0.0, "speed": lo}
 	var slow := seq.parameter_gain("drums")
 	seq.parameters = {"threat": 0.0, "speed": hi}
 	var fast := seq.parameter_gain("drums")
 	t.check("the drum fader follows the sampled speeds", fast > slow, "slow %.3f fast %.3f" % [slow, fast])
-	# The chain value follows the player's combo.
 	game.player.chain.combo = 1
 	var one: float = audio.sample_run_parameters().get("chain", -1.0)
 	game.player.chain.combo = 4
 	var four: float = audio.sample_run_parameters().get("chain", -1.0)
 	t.eq("a chain of one feeds zero", one, 0.0)
 	t.eq("a chain of four feeds one", four, 1.0)
-	# The engine passes both through its sampler.
 	audio.engine._sample_parameters()
 	t.check("the engine keeps speed and chain", audio.engine.parameters.has("speed") and audio.engine.parameters.has("chain"))
 	print("MOMENTUM speed min=%.3f max=%.3f samples=%d" % [lo, hi, speeds.size()])

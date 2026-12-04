@@ -3,16 +3,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Core := preload("res://tools/attack_sheet_core.gd")
 
-# The attack sheet generator (tools/attack_sheet.gd) run in-process into a temp dir:
-# - every constant its map names exists (a renamed constant fails here, loudly, naming it);
-# - each boss (Brindle, the Waking, the Mind) has at least three rows;
-# - both output files are written, and the JSON parses back to the same row count;
-# - damage rows carry a hull share and a hit count;
-# - the sheet reads the effective dials (ChallengeDials), so Brindle's rows carry the tuned damage;
-# - HARD: no Brindle attack that deals damage (the sheet's lethal-class definition: damage above 0)
-#   has a tell under 0.6 s at the tuned values. Other groups' LETHAL TELL flags are still reported only;
-# - the per-stage mob dial reaches exactly the groups the hit door scales, and nothing at identity.
-
 
 func _initialize() -> void:
 	var t := T.new("attack_sheet_test")
@@ -54,7 +44,6 @@ func _initialize() -> void:
 		if Core.BOSS_GROUPS.has(row["group"]) and row["flags"].has(Core.LETHAL_FLAG):
 			boss_flagged.append("%s / %s" % [row["group"], row["attack"]])
 	t.eq("no boss attack (Brindle, Waking, Mind) carries LETHAL TELL < 0.6 s", boss_flagged, [])
-	# The sheet follows the dials: a doubled Brindle damage_mult doubles the slag row.
 	ChallengeDials.set_overrides({"brindle.damage_mult": 2.0})
 	var doubled: Dictionary = Core.new().build()
 	ChallengeDials.reset()
@@ -67,9 +56,6 @@ func _initialize() -> void:
 		if row["group"] == "Brindle" and str(row["attack"]).begins_with("slag"):
 			slag_x2 = row["damage"]
 	t.near("the sheet reads the effective dials (damage_mult 2 doubles the slag row)", slag_x2, slag_now * 2.0, 1e-6)
-	# The stage dial: hits in the groups combat's hit door scales (Swarm, Miniboss, Elite affixes, Mobs) carry
-	# each non-identity stage's numbers; Wardens, the Mind's hand and the bosses never do. Set explicitly, so a
-	# retune of the shipped dam value does not move this check.
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [2.0, 1.0, 1.0, 1.0, 1.0, 1.0]})
 	var dialled: Dictionary = Core.new().build()
 	ChallengeDials.reset()

@@ -3,11 +3,6 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A fresh level starts from a clean per-level state: the bay lounge mix and the last heard
-# pressure of the previous level do not reach the restarted stage 1. Driven through
-# start_level directly: a retry undocks without bay_left and the band drops pressure
-# while it is not playing, so the sequencer still holds both facts at the restart.
-
 
 func _initialize() -> void:
 	var t := T.new("ace_restart_state_test")

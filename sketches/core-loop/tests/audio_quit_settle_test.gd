@@ -7,12 +7,6 @@ const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A game with a sound device bakes the band on two workers behind the title, about ten seconds
-# of work. A game that leaves the tree while they run abandons them instead of waiting them
-# out. The proof is not a stopwatch: the band bake renders Brindle's wobbles near its end, so a
-# quit that waited the bake out leaves wobbles in the cache and a quit that abandoned it leaves
-# none. A later bake still renders all of it.
-
 var _t := T.new("audio_quit_settle_test")
 var _step := 0
 var _game
@@ -29,8 +23,6 @@ func _process(_delta: float) -> bool:
 		return false
 	_step += 1
 	if _step == 1:
-		# A headless game has no device and never starts the band bakes: start them as a game
-		# with one does when its bank is baked (Audio._on_ready).
 		_t.check("QS-0 the cache starts without wobbles", _wobbles() == 0, "%d wobbles before the bake" % _wobbles())
 		Audio._start_band_bakes()
 		return false

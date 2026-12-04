@@ -8,15 +8,6 @@ const Director := preload("res://src/world/director.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W18-PACKS: the authored pack tables give every pilot something to meet and something to be
-# spared, so the nemesis lean (nemesis.gd, director.gd _draw_authored) has contrast to act on.
-# Per pilot class id and per stage of worlds 2 and 3: at least one pack presses the pilot's
-# nemesis axis and at least one does not. Kill-first packs (a Foreman or a Dispatcher) are none
-# in stage 1 and a quarter to two fifths of a stage's packs from stage 2 on, rising by world.
-# Every pack must be a purchasable priced group whose size fits the stage's crowd cap and the
-# attacker budget, and whose price does not pass the stage's own elite.
-
-# Park-table kill-first kinds: the park table holds no Linker pack (the alpha table has four), so the Linker is not counted here.
 const KILL_FIRST := ["foreman", "dispatcher"]
 const SHARE_MIN := 0.25
 const SHARE_MAX := 0.40
@@ -40,9 +31,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# The played table (park_defs.gd, KD7) keeps its own copy of the pack lists; stages 1 to 6 must
-# carry the same pack ids and kinds as alpha_defs.gd. The four *_linked packs are alpha-only
-# (the Linker is not on the park table), so they are set aside on both sides.
 func _same_tables() -> void:
 	for stage in range(1, AlphaDefs.COUNT + 1):
 		var a := _comparable(AlphaDefs.of(stage)["packs"])
@@ -61,7 +49,6 @@ func _comparable(packs: Array) -> Array:
 	return out
 
 
-# Whether `packs` holds a pack that presses `class_id`'s axes and one that does not.
 func _has_contrast(class_id: String, packs: Array) -> bool:
 	var presses := 0
 	var spared := 0
@@ -119,9 +106,6 @@ func _kill_first() -> void:
 func _budget() -> void:
 	for stage in range(1, _table.COUNT + 1):
 		var row: Dictionary = _table.of(stage)
-		# The smallest crowd the stage can reach: director.gd _authored_arrival keeps a drawn pack
-		# until the cap has room for all of it, so a pack (or the elite) over the lowest cap any
-		# Breath option gives stops that stage spawning for good.
 		var crowd := 1 << 30
 		for breath in Director.BREATH:
 			var d = Director.new(1)
@@ -142,8 +126,6 @@ func _budget() -> void:
 			ids[pack["id"]] = true
 
 
-# Planted negatives: a table with no pressing pack for Sable, one with no sparing pack, and the
-# shipped table with its plating packs struck must all fail the contrast check.
 func _control() -> void:
 	var no_plating := [
 		{"id": "a", "kinds": ["chaser", "lobber"]},
@@ -159,10 +141,6 @@ func _control() -> void:
 	_t.check(_name + "control: a five-chaser pack exceeds the stage cap and prices infinite", not is_finite(Cards.cost(oversized)))
 
 
-# W18-PLATEPRESS: two plated rigs and a ballast heavy press the plating axis (ENEMY-PRIORITY.md
-# section 5). The pack sits in the Highdraft only: a ninth pack in a Dig stage would drop the
-# alpha table's kill-first share under SHARE_MIN. Plating is the axis of Sable (pylon_engineer)
-# and Tally; Tarn, the Runner (spread), the Caster and the Cannon are spared by it.
 func _plate_press() -> void:
 	var pressed := ["pylon_engineer", "tally"]
 	var spared := ["tarn", "runner_gunner", "demolitions_caster", "remembered_cannon"]
@@ -179,8 +157,6 @@ func _plate_press() -> void:
 			_t.check(_name + "stage %d plate_press presses %s" % [stage, id], Nemesis.pack_presses(id, found["kinds"]))
 		for id in spared:
 			_t.check(_name + "stage %d plate_press spares %s" % [stage, id], not Nemesis.pack_presses(id, found["kinds"]))
-	# Planted negative: the stage-5 table with the pack struck no longer holds a pack of that shape
-	# that presses Sable and spares Tarn, so the same check fails.
 	var struck: Array = _table.of(5)["packs"].filter(func(p): return not String(p["id"]).begins_with("plate_press"))
 	_t.check(_name + "control: a table without the plate_press pack fails the plating-press check for Sable", not _has_press_shape(struck))
 	_t.check(_name + "the shipped stage 5 table passes that check", _has_press_shape(_table.of(5)["packs"]))

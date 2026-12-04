@@ -6,21 +6,7 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The ACE stem player keeps its own copy of the band's release (audio.gd primes it from the
-# engine's committed value, and each phrase commit is a queued "parameters" action). Before
-# this test the arena cleared only the engine's flag, so on the PC checkout with all stems
-# Brindle's other stem (the melody) stayed at 0 for the whole fight after the flume Warden
-# broke (PC run of music_brindle_release_test, 4 of 17 failed).
-#
-# The Oggs are gitignored, so this test builds a stub pack in user://: Brindle's anthem
-# manifest with one committed 2 s tone (tests/fixtures/ace_stub/tone.ogg) as every stem.
-# It installs that player as the live ACE band at the flume, breaks the Warden, queues a
-# release commit, then enters the arena through flow.enter_boss, walks phases 2 and 3 and
-# retries it. The arena is calm (threat 0), as on the PC run where the melody stem sat at
-# 0 with the release cleared: the stems must hold the band engine's boss floor.
-
 const MANIFEST := "res://assets/music_ace/anthem_brindle/manifest.json"
-# Made with: ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=2" -ac 2 -c:a libvorbis -q:a 0 tone.ogg
 const TONE := "res://tests/fixtures/ace_stub/tone.ogg"
 
 var t := T.new("ace_arena_release_test")
@@ -44,15 +30,12 @@ func _stub_pack() -> String:
 	return path
 
 
-# Pumps the real mix (synth band and the live ACE band) so commits are sent and run.
 func _pump(audio, frames: int) -> void:
 	var until: int = audio.engine.clock + frames
 	while audio.engine.clock < until:
 		audio._pump(mini(4096, until - audio.engine.clock))
 
 
-# The calm arena (threat 0, no approach or chain): the melody stem still sits at or above the
-# band engine's boss floor, as the synth band's melodic layers do (music_brindle_release_test).
 func _melody_up(audio, ace, label: String) -> void:
 	var engine = audio.engine
 	var floor_now: float = engine._floor()
@@ -102,7 +85,6 @@ func _run() -> void:
 	_pump(audio, phrase + 1)
 	t.check("flume Warden break releases the stems (control)", stub.parameter_released and stub.parameter_gain("other") == 0.0,
 		"released=%s other=%.2f" % [stub.parameter_released, stub.parameter_gain("other")])
-	# A Warden-break commit still in the queue when the run reaches the arena.
 	stub.commit_parameters(engine.clock + phrase, stub.parameters, true, false, "")
 	t.check("a release commit is queued (control)", _queued_release(stub))
 
@@ -121,11 +103,9 @@ func _run() -> void:
 		audio.ace = stub
 		_pump(audio, phrase * 2)
 		_melody_up(audio, stub, "phase %d" % phase)
-	# Brindle's own pack, when it loads after the arena opens, is primed from the engine.
 	audio._prime_band_parameters()
 	t.check("a newly primed ACE band starts open", not stub.parameter_released)
 
-	# A retry clears it again, from any later release.
 	audio.ace = stub
 	stub.parameter_released = true
 	stub.commit_parameters(stub.clock + phrase, stub.parameters, true, false, "")

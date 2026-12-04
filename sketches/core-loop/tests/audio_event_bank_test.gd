@@ -4,11 +4,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# INTEGRATION section 7, item 2: the 51 event-set WAVs (49, and feedback_set.py's shot and deflect) are registered under their cue
-# keys. Every registered key resolves to a file that exists and decodes, the tiered cues
-# map to the tier and rarity arguments the callers already send, and a registered file
-# is what the bank bakes.
-
 var t := T.new("audio_event_bank_test")
 
 
@@ -35,7 +30,6 @@ func _initialize() -> void:
 		var peak := 0.0
 		for v in raw:
 			peak = maxf(peak, absf(v))
-		# The linear resample from 48 kHz shaves a little off bright peaks; the bank re-normalizes.
 		t.check("%s decodes near its -1 dBFS peak" % id, peak > 0.7 and peak < 0.95, "peak %.3f, %d samples" % [peak, raw.size()])
 		t.check("%s is a bank cue" % id, SfxBank.has_recipe(id))
 		var baked := SfxBank.samples(id)
@@ -54,7 +48,6 @@ func _tiers() -> void:
 		for file in SfxBank.TIER_CUES[base]:
 			t.check("%s is a registered tier of %s" % [file, base], file in SfxBank.EVENT_CUES and SfxBank.base_key(file) == base)
 			t.eq("%s keeps the trim of %s" % [file, base], SfxBank.trim_db(file), SfxBank.trim_db(base))
-	# Scrap pickups and kill chains: the rung in the pitch picks the tier, five of them.
 	for base in ["scrap_tick", "kill_chain_tier"]:
 		for rung in 5:
 			var got := SfxBank.resolve(base, Harmony.ratio(Harmony.pentatonic_step(rung)))
@@ -62,11 +55,9 @@ func _tiers() -> void:
 			t.eq("%s rung %d plays the stepped file as it is" % [base, rung], got["pitch"], 1.0)
 		var beyond := SfxBank.resolve(base, Harmony.ratio(Harmony.pentatonic_step(9)))
 		t.eq("%s past the ladder holds at tier 5" % base, beyond["id"], "%s_5" % base)
-	# Rarity: the rung each rarity rings (common 0, rare 4, relic 5, evolved 7).
 	var rarity := {0: "rarity_bell_common", 4: "rarity_bell_rare", 5: "rarity_bell_epic", 7: "rarity_bell_epic"}
 	for rung in rarity:
 		t.eq("rarity rung %d rings %s" % [rung, rarity[rung]], SfxBank.resolve("rarity_bell", Harmony.ratio(Harmony.pentatonic_step(rung)))["id"], rarity[rung])
-	# A missing tier file plays the base recipe on the caller's rung, pitch kept.
 	var rung3 := Harmony.ratio(Harmony.pentatonic_step(2))
 	SfxBank._file_present["scrap_tick_3"] = false
 	var fallback := SfxBank.resolve("scrap_tick", rung3)

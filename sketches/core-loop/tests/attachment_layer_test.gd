@@ -8,28 +8,14 @@ const BuildReadout := preload("res://src/ui/build_readout.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ11 Weapon-local attachment layer (W13-INTEGRATION-3.md, unit SQ11;
-# comps/roboquest/weapons-and-affixes.md:95, the lab measure). Each pilot's one weapon takes
-# attachments as a weapon-local layer beside the player-global parts; an attachment tier sets
-# the count and the top tier adds a second fire mode, shown before equipping. BIBLE.md:552:
-# the effective result is rebuilt from current selections, so removing equipment stops its
-# contribution and repeated swaps add nothing by accident.
-#
-# DPS on a fixed dummy mirrors combat's weapon path: per-hit damage is pattern.damage times
-# tuning weapon_damage (combat.gd _damage_mod), rate is pattern.rate times tuning weapon_rate
-# clamped at Pattern.MAX_RATE (combat.gd _rate), times bolts per volley. The global perks are
-# real catalogue parts folded through BuildSheet, the same sheet combat's tuning reads.
-#
-# Check count: 8 per pilot weapon (6 weapons), 10 shared checks and the count check = 59. Any other count fails.
-
 const SAMPLES := 1000
 const SEED := 1101
-const SHARE_SPREAD_MAX := 0.15 # comps/roboquest/weapons-and-affixes.md:95 (d), a start value
+const SHARE_SPREAD_MAX := 0.15
 const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
-const DAMAGE_PERK := "slag_rounds" # parts.gd: weapon_damage x1.25 (flat punch never reaches a bolt)
-const RATE_PERK := "double_feed" # parts.gd: weapon_rate x1.25
+const DAMAGE_PERK := "slag_rounds"
+const RATE_PERK := "double_feed"
 const PER_WEAPON_CHECKS := 8
-const SHARED_CHECKS := 11 # ten shared checks plus the count check itself
+const SHARED_CHECKS := 11
 const EXPECTED_CHECKS := PER_WEAPON_CHECKS * 6 + SHARED_CHECKS
 
 
@@ -44,8 +30,6 @@ static func _volley(p: Resource) -> float:
 	return float(p.count) if p.arms <= 1 else 1.0 + float(p.arms) * float(p.count)
 
 
-# Damage per second on a fixed dummy: mods is the sheet's tuning mods, flat a per-hit add
-# used only by the control below.
 static func _dps(p: Resource, mods: Dictionary, flat := 0.0) -> float:
 	var damage: float = (p.damage + flat) * float(mods.get("weapon_damage", 1.0))
 	var rate := minf(p.rate * float(mods.get("weapon_rate", 1.0)), Pattern.MAX_RATE)
@@ -118,7 +102,6 @@ func _initialize() -> void:
 		t.check("%s: no count outside %d to %d" % [wid, Attachments.MIN_COUNT, Attachments.MAX_COUNT], in_count_range, str(counts))
 		t.check("%s: the top tier always carries its second mode, lower tiers never" % wid, top_has_mode, "")
 
-		# Shown before equipping: the tier preview names the second mode from data alone.
 		var mode: Dictionary = Attachments.SECOND_MODES.get(wid, {})
 		var top_words: String = BuildReadout.preview_tier(wid, Attachments.TOP_TIER)
 		t.check("%s: the top-tier preview names its second mode before equipping" % wid,
@@ -128,8 +111,6 @@ func _initialize() -> void:
 			low_ok = low_ok and not BuildReadout.preview_tier(wid, tier).contains("Second mode")
 		t.check("%s: lower-tier previews show no second mode" % wid, low_ok, "")
 
-		# Removal is exact: random equip and unequip runs, each removal compared with a fresh
-		# rebuild from the remaining list, field by field and in DPS.
 		var exact := true
 		var detail := ""
 		for run in 200:

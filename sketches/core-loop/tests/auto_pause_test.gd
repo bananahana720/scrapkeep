@@ -5,22 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const AutoPause := preload("res://src/ui/auto_pause.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The game pauses itself when nobody is at the controls (auto_pause.gd). Focus changes arrive as
-# the engine sends them, propagated from the root; pad drops as Input's joy_connection_changed.
-#   - on the title a focus loss does nothing;
-#   - in play a bot's run (bot_driven) ignores a focus loss;
-#   - a played run opens the pause menu on a focus loss, paused, with Resume focused and no note;
-#   - the focus coming back does not resume, and the click that brings it back is swallowed for
-#     the guard; a click after the guard resumes;
-#   - while the field notes hold the tree, a focus loss leaves the menu shut and the tree paused,
-#     and nothing is owed once the focus is back;
-#   - a held screen that lets go while the focus is still away (a reward ceremony ends on its own
-#     timer) gets the pause it was owed on the next frame, and a rebind waiting on the settings page
-#     does not take the click that brings the window back;
-#   - a spare pad dropping does not pause; the pad in use dropping pauses and says so; a pad
-#     connecting takes the line down and still does not resume; closing clears the line;
-#   - a pad dropping while the keyboard plays does not pause.
-
 const SETTLE := 0.45
 
 var _t := preload("res://tests/support/t.gd").new("auto_pause_test")
@@ -102,7 +86,6 @@ func _process(delta: float) -> bool:
 			_t.check("and gives the run back", not paused and not _menu.is_open() and not _auto.owed(), "paused %s, owed %s" % [paused, _auto.owed()])
 			_next("owed")
 		"owed":
-			# The game's menu_held is what a reward ceremony, the upgrade pick and Moss's counter set.
 			_game.hold_play("menu", true)
 			_focus(false)
 			var shut: bool = not _menu.is_open() and _auto.owed()

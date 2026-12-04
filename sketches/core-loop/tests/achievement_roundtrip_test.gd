@@ -6,11 +6,6 @@ const Progress := preload("res://src/core/progress.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
-# ACHIEVEMENTS-REFRESH save round trip (w20): earn every new content-family row on the real bus,
-# save through the real store, reload into a fresh profile, and find every new id earned with its
-# first-earn time kept and the old ids unchanged. A row that never fired stays unearned after the
-# reload, and a second earn of a kept row does not move its time. Evidence limit: one file on disk.
-
 const NEW_IDS := ["ach_w20_kill_first", "ach_w20_signal_cache", "ach_w20_legend_take", "ach_w20_relay_stake",
 	"ach_w20_maker_set", "ach_w20_overflow"]
 const OLD_IDS := ["first_event", "ach_d7_mushroom"]
@@ -44,7 +39,6 @@ func _run() -> void:
 	_game.add_child(progress)
 	progress.setup(_game.events, null, profile, Callable(self, "_tick"))
 	var ev = _game.events
-	# Old rows first, so the reload has earlier times to keep unchanged.
 	ev.milestone_won.emit("roundtrip_event")
 	ev.world_entered.emit(2)
 	var old_times := {}
@@ -52,7 +46,6 @@ func _run() -> void:
 		old_times[id] = profile.earned_at(id)
 	_t.check("00 the old rows earned", OLD_IDS.all(func(id): return profile.earned(id)), str(old_times))
 
-	# One new row is withheld as the planted control.
 	for i in 3:
 		ev.special_broken.emit("foreman")
 	ev.radio_take_found.emit("rt_cache", "take", "cache")
@@ -80,14 +73,12 @@ func _run() -> void:
 		_t.check("22 old row %s is unchanged" % id, reloaded.earned(id) and reloaded.earned_at(id) == old_times[id], str(reloaded.earned_at(id)))
 	_t.eq("23 no row appears that nothing earned", Achievements.ids().filter(func(id): return reloaded.earned(id) and not profile.earned(id)), [])
 
-	# A second listener over the reloaded profile: a repeat earn keeps the first time.
 	var again := Progress.new()
 	_game.add_child(again)
 	again.setup(ev, null, reloaded, Callable(self, "_tick"))
 	ev.radio_take_found.emit("rt_cache_2", "take", "cache")
 	_t.eq("30 a repeat earn keeps the first time", reloaded.earned_at("ach_w20_signal_cache"), new_times["ach_w20_signal_cache"])
 
-	# A planted control: a profile that earned nothing reloads with none of the new rows.
 	var blank_path := "%s/roundtrip_blank.json" % _game.storage_dir
 	var blank := Profile.new(blank_path)
 	blank.load_profile()

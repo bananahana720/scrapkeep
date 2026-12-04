@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Rule: each zone's enemy camp waits for ring entry, spawns one homogeneous pack,
-# finishes only when all members die, and pays its authored named part plus 180 scrap
-# once per stage entry. A retry rebuilds it unfinished. This checks live headless
-# Game flow, enemies, pickups and signposting; it does not qualify human play feel.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -49,8 +45,6 @@ func _run() -> void:
 		await physics_frame
 	_game.ctx.rng.seed = 11
 	_game.player.source = Intent.Scripted.new()
-	# Isolate the optional camp from timed director reinforcements. The camp still
-	# uses the real combat spawner and enemy death methods.
 	_game.world.set_physics_process(false)
 	_game.world.activities.set_physics_process(false)
 	_game.events.activity_done.connect(func(id: String, _at: Vector3): _done.append(id))
@@ -71,7 +65,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Game.test_mode owns a process-specific user folder; clear that folder before boot.
 func _clear_storage(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:

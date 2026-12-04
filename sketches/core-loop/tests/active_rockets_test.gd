@@ -7,19 +7,9 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Rockets := preload("res://src/combat/actives/scrap_rockets.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The active slot on F and its first active, the Scrap Rocket Rack (design page "Makers and
-# Actives", 17 Oct 2026). A real Game with the first pilot. Covers: --actives is on by default;
-# off, an F press does nothing; on, a run opens racked empty (0 charges, ruling ek) with a valid
-# cooling bar chip on F; a press with a charge fires four homing rockets that strike machines as
-# "rocket" and all burst; the charges spend and a dry press is refused "cooling"; a Jam lock
-# refuses "jammed"; kills pay charge and, with the ultimate meter full, bank overflow rockets;
-# weapon damage mods scale the rockets; a new run clears the rack. Evidence limit: rules in a
-# headless run, not the feel.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 
-# The rocket rack with a 0.5 s wind-up, standing in for the big actives that wind up.
 class WindupRack:
 	extends "res://src/combat/actives/active_rack.gd"
 
@@ -79,7 +69,6 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = _source
-	# Actives are on by default (24 Oct); the off checks below run with --actives=off.
 	_t.eq("01 --actives defaults on", _game.tuning.option("actives"), "on")
 	_game.tuning.set_option("actives", "off")
 	_game.flow.press_start()
@@ -100,13 +89,11 @@ func _run() -> void:
 		if kind == Rockets.KIND:
 			_struck.append(kind))
 
-	# --- Off by default ----------------------------------------------------------------
 	await _press()
 	_t.check("02 off: nothing is racked, F fires nothing and plays no refusal",
 		_rack.active_id == "" and _fired.is_empty() and _fails.is_empty() and _rack.slot_record().is_empty(),
 		"racked '%s' fired %s fails %s" % [_rack.active_id, _fired, _fails])
 
-	# --- On: the starter is racked empty (ruling ek) -------------------------------------
 	_game.tuning.set_option("actives", "on")
 	await _sim(0.1)
 	var cap := int(ActiveDefs.row(ActiveDefs.SCRAP_ROCKET)["max_charges"])
@@ -125,7 +112,6 @@ func _run() -> void:
 	_fails.clear()
 	_fired.clear()
 
-	# --- A press: four homing rockets strike and burst ----------------------------------
 	_rack.charges = cap
 	_rack.progress = 0.0
 	_player.reset_to(_ground(0.0) + Vector3.UP)
@@ -148,7 +134,6 @@ func _run() -> void:
 	var hurt := targets.filter(func(t): return t.hp < 9999.0)
 	_t.check("10 rockets spread over the locked machines", hurt.size() >= 2, "hurt %d of %d" % [hurt.size(), targets.size()])
 
-	# --- Charges, the dry press and Jam -------------------------------------------------
 	_rack.charges = 0
 	_rack.progress = 0.0
 	_fails.clear()
@@ -164,7 +149,6 @@ func _run() -> void:
 	await _sim(0.6)
 	_t.check("14 the lock runs out", not _rack.locked())
 
-	# --- Kills feed the rack; a full meter banks overflow rockets -----------------------
 	kind.clear()
 	_rack.charges = 0
 	_rack.progress = 0.0
@@ -184,12 +168,10 @@ func _run() -> void:
 		ev.enemy_killed.emit("chaser", ball, 1)
 	_t.eq("18 overflow holds at the cap", _rack.bonus, int(ActiveDefs.row(ActiveDefs.SCRAP_ROCKET)["bonus_cap"]))
 
-	# --- A strong build makes stronger rockets ------------------------------------------
 	var base: float = kind.damage()
 	_game.tuning.set_mod("weapon_damage", 2.0)
 	_t.near("19 weapon damage mods scale every rocket", kind.damage(), base * 2.0, 0.01)
 
-	# --- A big active winds up; a Jam during the wind-up cancels it and refunds -------
 	_game.tuning.clear_mods()
 	var slow := WindupRack.new()
 	_combat.add_child(slow)
@@ -215,7 +197,6 @@ func _run() -> void:
 	_t.eq("26 a Jam refund never lifts charges past the cap", slow.charges, cap)
 	slow.queue_free()
 
-	# --- A new run clears the rack -------------------------------------------------------
 	ev.run_started.emit("pylon_engineer")
 	_t.check("20 a new run empties the rack until play racks the starter", _rack.active_id == "" and _rack.bonus == 0 and _rack.fires == 0)
 	quit(_t.verdict())

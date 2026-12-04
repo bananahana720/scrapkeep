@@ -17,8 +17,6 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("-fixture-dir="):
 			_fixture_dir = arg.trim_prefix("-fixture-dir=")
-	# The dressing is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
-	# (mind.gd; tests/boss_phase_hold_test.gd) is multiplied out so the Mind falls inside the frame cap.
 	ChallengeDials.set_overrides({"mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_game = Game.new()
 	_game.test_mode = true
@@ -57,8 +55,6 @@ func _run() -> void:
 	_t.eq("dressing adds no collision shape", dress.find_children("*", "CollisionShape3D", true, false).size(), 0)
 	_surface_checks(dress)
 	_geometry_checks(dress)
-	# 2026-10-17 (one day per run): the crown fight is the run's dusk; its painted panorama is graded
-	# by the time-of-day sky shader with the Mind row's dusk grade.
 	var fight_sky := _game.ctx.terrain.environment.sky.sky_material as ShaderMaterial
 	_t.check("fight sky is a textured Highdraft panorama under the dusk grade", _game.ctx.terrain.environment.sky != saved["sky"]
 		and fight_sky != null and fight_sky.get_shader_parameter("panorama") != null
@@ -84,8 +80,6 @@ func _run() -> void:
 
 	saved = _enter()
 	var restart_seen := {}
-	# The module's earlier run_started handler releases the arena before this observer
-	# and before stage 1 replaces the Highdraft environment.
 	var observe := func(_class_id: String): restart_seen.merge(_environment())
 	_game.ctx.events.run_started.connect(observe)
 	_game.flow.new_run()
@@ -95,10 +89,6 @@ func _run() -> void:
 	await physics_frame
 	_t.eq("new run leaves no summit node", _game.find_children(Dress.NODE_NAME, "Node3D", true, false).size(), 0)
 
-	# 2026-10-09 re-pin (wave 12 VX-LIGHT b089655): every stage entry applies its world look row
-	# (world_look.gd, slot "world") and the Mind's look rides slot "arena" above it, so leaving the
-	# arena for stage 5 lands on stage 5's world row, not on the values _enter() wrote by hand. The
-	# reference is the same stage 6 to stage 5 move with no arena between; the sky stays the saved one.
 	_game.flow.enter_stage(_game.ctx.stages.last_of(3), Vector3.ZERO, false)
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	var stage_look := _environment()
@@ -106,9 +96,6 @@ func _run() -> void:
 	var fight_look := _environment()
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	var after_exit := _environment()
-	# 2026-10-09: re-pinned for the HDRI sky rows (VX-WIRE). Stage 5 is world 3, whose row says
-	# sky "hdri", so stage entry sets the one cached PaletteMaterials.hdri_sky(); the hand-written sky that
-	# _enter() writes is replaced by the row on stage entry, so the old saved["sky"] can never return.
 	_t.check("stage exit restores sky", after_exit["sky"] == stage_look["sky"])
 	_t.check("stage exit lands on the shared HDRI sky, not a rebuilt one", after_exit["sky"] == PaletteMaterials.hdri_sky())
 	_t.check("the fight does not keep the stage's HDRI sky (Mind arena builds its own)", fight_look["sky"] != PaletteMaterials.hdri_sky())
@@ -117,8 +104,6 @@ func _run() -> void:
 			"got %s, want %s, fight %s" % [after_exit[key], stage_look[key], fight_look[key]])
 	_t.eq("stage exit releases the visual node", mod._arena_dress, null)
 
-	# The broken-folder case is also run as an external fixture: the exact same dressing
-	# requirement above must FAIL, while these fallback checks must still PASS.
 	Dress.dir = "res://assets/models/highdraft/__arm_missing__/"
 	saved = _enter()
 	_fallback(mod, saved)
@@ -173,9 +158,7 @@ func _surface_checks(dress: Node3D) -> void:
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# W49-MAPS: the five reused Highdraft parts, the Sky-Deck's edge posts and its inlay sheet.
 	_t.eq("the summit kit uses seven surfaces", surfaces, 7)
-	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
 	_t.eq("materialless mesh rejects safely", dress._rebuild_mesh(null_mat), null)
@@ -217,9 +200,6 @@ func _geometry_checks(dress: Node3D) -> void:
 	_deck_checks(dress)
 
 
-# W49-MAPS Crown Sky-Deck (rubric B6): the inlays lie flush under the telegraph drawing (hazard.gd DRAW_LIFT 0.08)
-# inside the fight circle, in muted copper and iron: never HAZARD-bright, never the Kindness purple, never lit. The
-# posts stand wholly outside the 36 m collider so no ball rolls through one.
 func _deck_checks(dress: Node3D) -> void:
 	var inlays := dress.get_node("DeckInlays") as MeshInstance3D
 	var arrays := inlays.mesh.surface_get_arrays(0)

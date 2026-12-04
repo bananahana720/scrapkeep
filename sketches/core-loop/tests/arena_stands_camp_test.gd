@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Wave 46 E3-02 (concept sheet 03-arena-stands-camp):
-#   - the Slag Bowl has four stands, one to each quarter of the compass (north 270, east 0, south 90, west 180 in the
-#     bowl's bearings), the recipe's STANDS (tools/blender/bosses/arena_bowl_yard.py) and the dress's agree row for row,
-#     each stand draws geometry in its sector and seats crew, all of it behind the rim wall, and the yard GLB keeps inside
-#     its scenery exception (triangles and draws) with the stands in one three-slot part;
-#   - the camp's shift board stands where camp_layout.gd says, which agrees with tools/blender/camp/layout.py row for row;
-#   - a pilot's camp quip hands the call-in's voice length to the caller plate, so its talking bars run as long as the
-#     voice does (a silent call leaves them still);
-#   - a rescue cage shows the keeper's scarf only once it is freed, on its front right post, with no collider and no
-#     group; a retry keeps it on the freed cage and a new run takes it off again.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -31,7 +20,6 @@ var t := T.new("arena_stands_camp_test")
 var game
 
 
-# The call-in, as the hub sees it for one quip: records the call and answers with a voice length.
 class VoiceStub extends RefCounted:
 	var seconds := 0.0
 	var calls: Array = []
@@ -117,8 +105,6 @@ func _yard_budget() -> void:
 	scene.free()
 
 
-# layout.py's DRESSING and camp_layout.gd's agree: the same pieces the same number of times (a run written as a
-# comprehension counts once per bearing), and every row the recipe writes out in numbers is the same row in both.
 func _camp_rows() -> void:
 	var source := FileAccess.get_file_as_string(CAMP_RECIPE)
 	var block := source.get_slice("DRESSING = [", 1).get_slice("\n]", 0)
@@ -172,7 +158,6 @@ func _camp() -> void:
 		t.check("the shift board is solid, like the benches", not board.find_children("*", "CollisionShape3D", true, false).is_empty())
 		var grouped := ([board] + board.find_children("*", "", true, false)).filter(func(n: Node): return not n.get_groups().is_empty())
 		t.check("the shift board is in no group", grouped.is_empty(), str(grouped))
-	# The voice length reaches the plate: the bars run while the voice does, then stop.
 	var real = game.presentation.audio
 	var stub := VoiceStub.new()
 	stub.seconds = VOICE_S

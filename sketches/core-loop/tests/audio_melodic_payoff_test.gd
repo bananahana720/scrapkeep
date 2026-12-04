@@ -11,22 +11,10 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
-# The melodic payoff (AUDIO-V3 section 5), through the real game. A climb never leaves the reward
-# ladder: the chain bite and the multi-kill pop. The tune lands on the band's grid: a kill chain
-# resolves on a chord tone on the next beat (a long one on the bar line under a crash), the near
-# miss's whip notes and the dunk's banked and paid notes land on sixteenths, and a death ends the
-# band, synth or recorded, on the next beat with the fall in time. The contact itself still
-# sounds on its frame. A completed part set's chime plays as its banner comes up: three notes on
-# the band's eighths, an arc set on the clavinet and a frost set on the bell, both ending on the
-# appliance beep's high D, with the band dipped under them; no other banner chimes, and no band
-# means no chime. A long chain is answered by name: the pilot's motif on the sax a beat after the
-# landing, made for the sounding band's step, and not again inside its gap.
-
 var t := T.new("audio_melodic_payoff_test")
 var _clock_ms := 0
 
 
-# The production streak rule on a clock the test steps (audio passes wall time).
 class ClockedStreak extends "res://src/presentation/streak.gd":
 	var now: Callable
 
@@ -99,8 +87,6 @@ func _multi_kill(game: Node, audio) -> void:
 	audio._last_start.clear()
 	juice.flush()
 	var pops: Array = audio.cue_log.filter(func(e: Array): return e[1] == "kill_pop" and e[2] == "now").map(func(e: Array): return _semitones(float(e[4])))
-	# The pop is percussion since 13 November 2026 (SOUND-BIBLE rule 7): the multi-kill adds a louder
-	# pop at its own pitch, never a climb up the ladder.
 	t.check("multi-kill adds an unpitched pop", pops.size() >= 2 and pops.all(func(s): return s == 0),
 		"three kills in a frame: pops at %s semitones, every one at the pop's own pitch" % [pops])
 	audio.kill_streak.reset()
@@ -116,13 +102,11 @@ func _streaks(game: Node, audio) -> void:
 	streak.now = func() -> int: return _clock_ms
 	audio.kill_streak = streak
 	var window: int = streak.window_ms
-	# Two kills: nothing lands.
 	_kills(game, audio, 2)
 	audio.cue_log.clear()
 	_clock_ms += window + 50
 	audio._tend_kill_streak()
 	t.eq("a chain of two just stops", _grid(audio, "enemy_killed").size(), 0)
-	# Three kills: the line falls from G to the chord tone under it, on the next beat, once.
 	_kills(game, audio, 3)
 	audio.cue_log.clear()
 	audio._tend_kill_streak()
@@ -145,11 +129,9 @@ func _streaks(game: Node, audio) -> void:
 	_pump_to(audio, beat + 64)
 	var sounded: Array = engine.stinger_starts.slice(starts_before).filter(func(s: Array): return String(s[0]).begins_with(Bank.GRID_NOTE))
 	t.check("the landing sounds in the stinger lane on its sample", sounded.size() == 2 and sounded.all(func(s: Array): return int(s[1]) == beat), "%s" % [sounded])
-	# Six kills: the last note sounds again on the next sixteenth and the landing takes the bar line under a crash.
 	_kills(game, audio, 6)
 	audio.cue_log.clear()
 	_clock_ms += window + 50
-	# A sixteenth past a bar line, so the hold has room before the next one.
 	_pump_to(audio, engine.next_bar() + engine.step_len + 7)
 	var bar := engine.next_bar()
 	var sixteenth: int = audio.next_grid(4)
@@ -162,7 +144,6 @@ func _streaks(game: Node, audio) -> void:
 	t.check("a long chain restates its last note, then lands on the bar under a crash", held and resolved,
 		"hold %s at %d (next sixteenth %d), landing at %d and crash at %d (next bar %d)" % [long[0][1] if not long.is_empty() else "", int(long[0][3]) if not long.is_empty() else -1, sixteenth,
 			int(long[1][3]) if long.size() > 1 else -1, int(crash[0][3]) if not crash.is_empty() else -1, bar])
-	# No landing is made on its beat. Over the home triad every one is in the boot bake.
 	var home: Array = audio._home_landing_ids()
 	var booted: Array = audio._sound_ids()
 	t.check("the home landings are in the boot bake", home.size() >= 8 and home.all(func(id: String): return id in booted and Bank.cached_at(id, Harmony.STEP)),
@@ -171,7 +152,6 @@ func _streaks(game: Node, audio) -> void:
 	audio._streak_landed_ms = audio.kill_streak.last_ms
 
 
-# Elsewhere (another key here) a worker makes the landing while the chain is live, a window ahead.
 func _landing_ahead(game: Node, audio) -> void:
 	var engine: Music = audio.engine
 	var window: int = audio.kill_streak.window_ms
@@ -209,7 +189,6 @@ func _pilot_quote(game: Node, audio) -> void:
 	var fast: int = Bank.samples_at(id, Harmony.STEP).size()
 	t.check("the quote is made for the step it sounds at", Bank.has_recipe(id) and slow > fast and fast > Harmony.STEP * 8,
 		"%d samples at the roaming step, %d at a step a third longer" % [fast, slow])
-	# The last chain ended and the gap since any earlier quote has passed.
 	_clock_ms += window + 50
 	audio._tend_kill_streak()
 	audio.clock += audio.pilot_quote_gap() + 1.0
@@ -217,7 +196,6 @@ func _pilot_quote(game: Node, audio) -> void:
 	audio.cue_log.clear()
 	_clock_ms += window + 50
 	_pump_to(audio, engine.next_bar() + engine.step_len + 7)
-	# Past the quote the streak checks above booked, so only this chain's can sound.
 	_pump_to(audio, engine.next_bar() + engine.beat_len() + engine.step_len + 7)
 	engine.stinger_starts.clear()
 	var bar := engine.next_bar()
@@ -230,14 +208,12 @@ func _pilot_quote(game: Node, audio) -> void:
 		and sounded == [at] and _grid(audio, "enemy_killed").size() == 3,
 		"%s at %d (bar %d, beat %d), sounded at %s, landing notes %d" % [quotes.map(func(e: Array): return e[1]), at, bar, engine.beat_len(), sounded,
 			_grid(audio, "enemy_killed").size()])
-	# A second long chain inside the gap lands as before and is not answered again.
 	_kills(game, audio, 6)
 	audio.cue_log.clear()
 	_clock_ms += window + 50
 	audio._tend_kill_streak()
 	t.check("no second quote inside eight bars", audio.cue_log.filter(func(e: Array): return e[2] == "quote").is_empty()
 		and _grid(audio, "enemy_killed").size() >= 2 and is_equal_approx(audio.pilot_quote_gap(), 32.0 * engine.beat_len() / Harmony.RATE), "cues %s" % [audio.cue_log.map(func(e: Array): return [e[1], e[2]])])
-	# A short chain is never answered, whatever the gap.
 	audio.clock += audio.pilot_quote_gap() + 1.0
 	_kills(game, audio, 3)
 	audio.cue_log.clear()
@@ -311,11 +287,9 @@ func _set_chime(game: Node, audio) -> void:
 				and started == times and ducked and engine._duck_until >= first + 3 * eighth,
 			"banner '%s' showing %s, notes %s at %s, sounded at %s, play head %d, eighth %d, lead %d, band dipped %s" % [banner.last_title, banner.showing(),
 				ids, times, started, head, eighth, lead, ducked])
-	# A set finished in a fight: the banner is held, and the chime with it.
 	var held: Dictionary = Synergies.ROWS["hair_trigger"]
 	banner.dismiss(true)
 	audio.cue_log.clear()
-	# The screen's one gate holds the card (screen_busy.gd, wave 36): a busy source stands in for the fight.
 	var fight := [true]
 	game.ctx.screen_busy.add_source(func(): return fight[0])
 	game.presentation._on_set_completed("hair_trigger", held["name"], held["text"], held["color"])
@@ -339,14 +313,12 @@ func _set_chime(game: Node, audio) -> void:
 func _death_synth(game: Node, audio) -> void:
 	var engine: Music = audio.engine
 	_pump_to(audio, engine.clock + 2000)
-	# Three kills, then the death inside their window.
 	_kills(game, audio, 3)
 	audio.cue_log.clear()
 	var beat := engine.next_beat()
 	var eighth: int = engine.beat_len() / 2
 	game.events.player_died.emit()
 	audio._flush_flow()
-	# The window closes before the boom's beat, while the band still reads PLAY.
 	_clock_ms += audio.kill_streak.window_ms + 50
 	audio._tend_kill_streak()
 	t.check("a chain the death cut short never lands", engine.mode == Music.PLAY and audio.kill_streak.rung == 2 and _grid(audio, "enemy_killed").is_empty(),
@@ -362,8 +334,6 @@ func _death_synth(game: Node, audio) -> void:
 	t.check("death: the band drops to the keys on that beat", engine.mode == Music.DEAD and engine.events_log.any(func(e: Array): return e[0] == "hit" and int(e[1]) == beat))
 
 
-# The recorded band (its stub tone tree in a checkout without the Oggs): a death that ends the run
-# plays the level pack to the next beat, stops it there, and only then starts the lost summary.
 func _death_recorded() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
@@ -379,7 +349,6 @@ func _death_recorded() -> void:
 	var level = audio.ace
 	var pack: String = audio._ace_from
 	t.check("the level pack owns the grid and the synth band is muted", audio._on_ace_grid() and engine.band_muted)
-	# The chime over the recorded band rides its grid, not the muted synth band's.
 	var head := engine.clock
 	var eighth: int = audio.grid_unit(2)
 	audio.cue_log.clear()
@@ -389,10 +358,7 @@ func _death_recorded() -> void:
 		and times == [first, first + eighth, first + 2 * eighth] and posmod(first - level.origin, eighth) == 0
 		and first - head >= int(audio.SET_CHIME_LEAD_S * Harmony.RATE) and first - head < int(audio.SET_CHIME_LEAD_S * Harmony.RATE) + eighth,
 		"notes at %s, play head %d, the pack's eighth %d (synth eighth %d), origin %d" % [times, head, eighth, engine.beat_len() / 2, level.origin])
-	# Whole beats of the pack, so the death below still falls where it did.
 	_pump_to(audio, head + 8 * audio.grid_unit(1))
-	# The quote over a recorded band is made for that band's sixteenth, not the muted synth band's:
-	# a pack half as slow again gets the slower phrase.
 	var quote: String = Bank.pilot_quote_id(audio._motif)
 	var pack_beat: int = level.grid_beat
 	level.grid_beat = pack_beat * 3 / 2
@@ -410,13 +376,11 @@ func _death_recorded() -> void:
 	var beat := engine.next_beat()
 	t.check("the death falls mid-beat", beat - engine.clock > 2000, "play head %d, next beat %d" % [engine.clock, beat])
 	audio.cue_log.clear()
-	# The real order: audio hears the death, then flow ends the run inside the same frame.
 	game.events.player_died.emit()
 	game.events.run_ended.emit(false)
 	audio._flush_flow()
 	t.check("recorded death: the level pack is still the band", audio.ace == level and level.mode != "off" and audio._ace_from == pack and audio._summary_due == beat,
 		"mode %s, summary due %d (beat %d)" % [level.mode, audio._summary_due, beat])
-	# The synth band un-mutes one ramp before the beat, so read the hold ahead of that.
 	_pump_to(audio, beat - 1000)
 	t.check("recorded death: it plays to the beat", level.mode != "off" and not level.voices.is_empty() and engine.band_muted,
 		"mode %s, %d voices, synth band muted %s" % [level.mode, level.voices.size(), engine.band_muted])

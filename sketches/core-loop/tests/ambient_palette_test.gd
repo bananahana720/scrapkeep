@@ -4,16 +4,8 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ambient life colour law (ambient_kinds.gd): lilac means "harmless and alive". (a) every record colour is in the life band
-# or a declared accent that is neutral or in band; (b) every built ambient GLB paints only band or neutral colours, at most
-# NEUTRAL_SHARE neutral, and carries no emission; (c) no enemy, Warden or boss model paints a saturated colour in the band
-# plus a 10 degree margin; (d) every record colour sits at least MIN_GAP CIE76 from the hazard, amber, arc, ancient, brass,
-# rust and copper colours that carry a verb or a threat. Colours are vertex colour (linear in the GLB, so converted to sRGB
-# the way the other asset tests do) times the material albedo.
-
 const MIN_V := 0.12
 const MIN_GAP := 25.0
-# The enemy-free window around the life band, 240° to 330°: 10° below it, 30° above it toward magenta.
 const ENEMY_MARGIN := Vector2(10.0, 30.0)
 const ENEMY_CLASSES := ["enemy", "warden_base", "warden_kit"]
 const SKIP := ["/companion/", "camp_pet"]
@@ -35,8 +27,6 @@ func _run() -> void:
 	_reserved_gap()
 
 
-# --- (a) the record ---------------------------------------------------------------------------------------------------
-
 func _record() -> void:
 	var colours := 0
 	for id in AmbientKinds.KINDS:
@@ -51,8 +41,6 @@ func _record() -> void:
 				_t.check("%s %s is in the life band" % [id, name], AmbientKinds.in_band(c), _describe(c))
 	_t.check("the record was read", colours > 0, "%d palette colours" % colours)
 
-
-# --- (b) every built ambient GLB --------------------------------------------------------------------------------------
 
 func _ambient_models() -> void:
 	var built := 0
@@ -79,8 +67,6 @@ func _ambient_models() -> void:
 		_t.eq("%s has no emissive material" % id, sample.emissive, 0)
 	print("ambient models read: %d of %d kinds" % [built, AmbientKinds.KINDS.size()])
 
-
-# --- (c) the enemy side -----------------------------------------------------------------------------------------------
 
 func _enemy_side() -> void:
 	var paths := {}
@@ -123,8 +109,6 @@ func _enemy_side() -> void:
 	print("enemy side: nearest saturated hue is %.0f degrees outside %.0f to %.0f" % [nearest, lo, hi])
 
 
-# --- (d) reserved colours ---------------------------------------------------------------------------------------------
-
 func _reserved_gap() -> void:
 	var reserved := {"HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "ARC": Palette.ARC, "ANCIENT": Palette.ANCIENT,
 		"BRASS": Palette.BRASS, "RUST": Palette.RUST, "COPPER": Palette.COPPER}
@@ -146,10 +130,6 @@ func _reserved_gap() -> void:
 	print("reserved colours: closest record colour is %.1f CIE76" % worst)
 
 
-# --- sampling ---------------------------------------------------------------------------------------------------------
-
-# Every distinct vertex colour (vertex colour as sRGB times the surface material's albedo, 8 bits a channel) with its
-# vertex count, ignoring near-black (v < MIN_V). `emissive` counts materials with emission on.
 func _sample(path: String) -> Dictionary:
 	var counts := {}
 	var total := 0

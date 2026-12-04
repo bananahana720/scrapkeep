@@ -7,17 +7,6 @@ const Quake := preload("res://src/combat/actives/quake_knock.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Quake Knock (Waking-made, relic; design page "Makers and Actives", 17 Oct 2026). A real Game
-# with the first pilot and --actives on. Covers: the row is a relic with a 0.5 s wind-up and its
-# own launch sound; a press spends the charge and commits one amber ring at the ball that fills
-# over the wind-up while nothing is hurt; the ring hits when the wind-up ends, striking only the
-# machines its committed geometry contains (a machine just outside it is untouched: damage lands
-# only inside the warning shown); the kinetic blow shatters an ice slab inside the ring and leaves
-# one well outside it; weapon damage mods, punch and banked overflow scale it, including overflow
-# banked during the wind-up; Chain Arc jumps only between machines inside the ring; Cross Split adds an aftershock ring that is
-# shown before it lands and reaches a machine the first ring missed; a Jam mid wind-up drops the
-# ring and refunds the charge. Evidence limit: rules in a headless run, not the feel.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const ID := "quake_knock"
 
@@ -75,7 +64,6 @@ func _press() -> void:
 	await physics_frame
 
 
-# The knock throws machines out of the ring: put the ball and the two inside machines back.
 func _regroup(inner: Node3D, edge: Node3D) -> void:
 	_player.reset_to(_ground(0.0) + Vector3.UP)
 	await _sim(0.2)
@@ -119,7 +107,6 @@ func _run() -> void:
 		if kind == Quake.KIND:
 			_struck.append(enemy))
 
-	# --- The press: a committed ring fills over the wind-up -----------------------------
 	_player.reset_to(_ground(0.0) + Vector3.UP)
 	await _sim(0.2)
 	var ball: Vector3 = _player.ball_position()
@@ -154,7 +141,6 @@ func _run() -> void:
 	_t.check("12 the ring clears after it hits", _kind.pending.is_empty() and _kind.spent.is_empty() and _rings().size() == before,
 		"pending %d spent %d rings %d" % [_kind.pending.size(), _kind.spent.size(), _rings().size()])
 
-	# --- The kinetic blow shatters ice inside the ring ----------------------------------
 	var build = _game.ctx.build
 	var slab_spot := _ground(-3.0, -3.0)
 	_water_at = slab_spot
@@ -181,7 +167,6 @@ func _run() -> void:
 		and build.field.slabs().any(func(sl): return Vector2(sl["at"].x - far_spot.x, sl["at"].z - far_spot.z).length() < 1.0), str(far))
 	_t.near("14c overflow banked during the wind-up still hits harder", inner_hp - inner.hp, _kind.damage(3), 0.5)
 
-	# --- A strong build hits harder -----------------------------------------------------
 	var base: float = _kind.damage()
 	_game.tuning.set_mod("weapon_damage", 2.0)
 	_t.near("15 weapon damage mods scale the knock", _kind.damage(), base * 2.0, 0.01)
@@ -195,7 +180,6 @@ func _run() -> void:
 		punched = build.punch_bonus() > 0.0 and _kind.damage() > base
 	_t.check("17 punch adds to the knock", punched, "punch %.1f damage %.1f base %.1f" % [build.punch_bonus(), _kind.damage(), base])
 
-	# --- Chain Arc: hits jump between machines inside the same ring -------------------
 	_game.run.add_part("chain_arc", "test")
 	await _sim(0.05)
 	await _regroup(inner, edge)
@@ -207,7 +191,6 @@ func _run() -> void:
 		_struck.size() > 2 and _struck.all(func(e): return e == inner or e == edge), "struck %d" % _struck.size())
 	await _sim(0.3)
 
-	# --- Cross Split: an aftershock ring, shown before it lands -------------------------
 	_game.run.add_part("cross_split", "test")
 	await _sim(0.05)
 	_t.check("18 the build carries Cross Split", build.pattern_level("cross_split") >= 1)
@@ -226,7 +209,6 @@ func _run() -> void:
 	await _sim(0.5)
 	_t.check("21 the aftershock reaches the machine the first ring missed", shock in _struck, "struck %d" % _struck.size())
 
-	# --- Jam mid wind-up -----------------------------------------------------------------
 	await _sim(0.4)
 	_fired.clear()
 	_rack.charges = 1

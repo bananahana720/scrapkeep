@@ -10,10 +10,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# An earned pilot unlock is heard: achievement_earned plays achievement_chime once, and
-# several unlocks in one frame play it once. The row is no longer a quiet grammar signal.
-
-# Counts the cues the director starts.
 class CountingAudio extends "res://src/presentation/audio.gd":
 	var started: Array = []
 

@@ -9,15 +9,6 @@ const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 
-# The lead melody stays present (ruling bt). On a level's shelf the recorded band's lead stem
-# never falls below about half level; threat, the approach to a landmark and the chain lift it
-# from there to full. A Warden break's release strips it through the break's held breath only:
-# the kill cadence (the return section) brings it back whole and takes the release off this band, so it stays
-# back on the shelf after it, whatever restarts the band there. Low armour still strips it, and a fight's lead is still the fight floor's.
-#
-# The Oggs are gitignored, so a cloud checkout plays the stub tone tree (tests/support/ace_stub.gd):
-# this proves levels and timing, never how it sounds.
-
 var t := T.new("ace_lead_floor_test")
 
 
@@ -76,8 +67,6 @@ func _table() -> void:
 	t.near("after the cadence the release no longer strips the shelf", seq.parameter_gain("other"), Ace.LEAD_FLOOR, 0.001)
 
 
-# Through the real game on the Spillway pack: roam, break the Warden, and follow the directed
-# piece (break, return, home) back to the shelf.
 func _through_the_break() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
@@ -89,7 +78,6 @@ func _through_the_break() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)
-	# Full armour: a fresh test run reads under the strip line.
 	game.run.mass = 100.0
 	var audio = game.presentation.audio
 	audio.bake_now()
@@ -116,8 +104,6 @@ func _through_the_break() -> void:
 	var entered_return := _pump_until(audio, func() -> bool: return ace.section == "return", phrase * 4)
 	t.check("the kill cadence brings the lead back whole", entered_return and ace.parameter_released and ace.lead_returned and ace.parameter_gain("other") == 1.0 and _lead(ace) > shelf,
 		"section %s, released %s, returned %s, lead gain %.2f, live lead target %.3f (shelf %.3f)" % [ace.section, ace.parameter_released, ace.lead_returned, ace.parameter_gain("other"), _lead(ace), shelf])
-	# The cadence answers the break: the release stops reaching the recorded band. The engine keeps
-	# its own, which still strips the landmark hum and the synth band to the next stage.
 	_pump(audio, 2048)
 	t.check("the cadence takes the release off the recorded band only", engine.parameters_released() and audio._release_answered and not ace.parameter_released and not ace.lead_returned and ace.parameter_gain("other") == 1.0,
 		"engine released %s, answered %s, band released %s, lead gain %.2f" % [engine.parameters_released(), audio._release_answered, ace.parameter_released, ace.parameter_gain("other")])
@@ -125,11 +111,9 @@ func _through_the_break() -> void:
 	t.check("the walk home keeps it whole", entered_home and ace.parameter_gain("other") == 1.0 and _lead(ace) > shelf,
 		"section %s, lead gain %.2f, live lead target %.3f" % [ace.section, ace.parameter_gain("other"), _lead(ace)])
 	var back := _pump_until(audio, func() -> bool: return ace.mode == "level" and ace.section in ["calm", "travel"], phrase * 6)
-	# Two phrases on the shelf: the engine's commits still carry the release and must not land.
 	_pump(audio, phrase * 2 + 1)
 	t.check("back on the shelf the lead stays", back and engine.parameter_committed_released and not ace.parameter_released and ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001 and _lead(ace) > 0.0,
 		"mode %s, section %s, released %s, lead gain %.2f, live lead target %.3f" % [ace.mode, ace.section, ace.parameter_released, ace.parameter_gain("other"), _lead(ace)])
-	# A tune moment, a find or a shop restarts the level's band from the engine's committed state.
 	audio._prime_band_parameters()
 	ace.start_level(engine.clock)
 	_pump(audio, phrase + 1)
@@ -139,7 +123,6 @@ func _through_the_break() -> void:
 	await process_frame
 
 
-# The live lead voice's target level, 0.0 when none sounds.
 func _lead(ace: Ace) -> float:
 	var level := 0.0
 	for v in ace.voices:

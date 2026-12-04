@@ -7,15 +7,6 @@ const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Where the sound bible's picks play (SOUND-INT picks, music thread 17 Oct): each world's
-# roaming take on its zone packs' shelf (cut into the packs, RENDERS.md), never inside a
-# Warden's arena and crossing into it on the drums alone; each boss's picked
-# theme opening its fight; title A until an opening names its theme; the summary pack in won
-# mode on a won run and the ending (PR #12 rebuilds it to open on theme C), lost mode on a
-# loss; the camp take while the camp is open. Every pick not on disk falls back to the older pack. The packs are stood in by
-# title_available, so the slots are checked everywhere; the pivot is heard only where the
-# Oggs are.
-
 const ZONES := ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"]
 const WARDEN_SECTIONS := ["pivot", "build", "telegraph", "open", "drop", "break", "return"]
 
@@ -61,7 +52,6 @@ func _title() -> void:
 
 
 func _summary() -> void:
-	# The summary pack holds theme C with its lift (won) and the jazz-club summary (lost).
 	var c := _rig({"summary": true, "title-c": true})
 	_t.eq("the won-summary slot is the summary pack", Audio.WON_SUMMARY_ROW, "summary")
 	_t.eq("a won run's summary plays the summary pack, theme C with its lift", c.summary_row(true), "summary")
@@ -124,8 +114,6 @@ func _shelf_rows() -> void:
 		_t.check("%s's Warden build is on the 129 grid" % zone, int(pack["clips"]["build"]["bpm"]) == 129)
 
 
-# The pivot from the roaming shelf into the Warden's combat clips crosses on the drums alone:
-# the shelf's bass and lead are silent at the downbeat, so two keys never overlap.
 func _pivot_heard() -> void:
 	var heard := 0
 	for zone in ZONES:

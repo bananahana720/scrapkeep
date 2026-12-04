@@ -88,7 +88,6 @@ func _check_windups(t) -> void:
 			continue
 		enemy.set_physics_process(false)
 		game.presentation.audio.cue_log.clear()
-		# World crews use Counter's real warning entry, which commits and publishes aim.
 		if t.check("windup entry " + kind, enemy.has_method("_warn")):
 			enemy._warn(Vector3.FORWARD)
 			var heard := false

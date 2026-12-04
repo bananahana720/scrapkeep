@@ -3,10 +3,6 @@ extends SceneTree
 const AbilityState := preload("res://src/core/ability_state.gd")
 const T := preload("res://tests/support/t.gd")
 
-# BUGFIX-CORE F003 (2026-10-09): a pressure row's cap belongs to that row. Swapping a slot
-# away from ledger_reader (pressure 3) leaves the slot at 1 plus whatever items and picks
-# added, never the pressure cap. No shipped tree makes this swap yet.
-
 var _t := T.new("ability_swap_pressure_test")
 
 
@@ -34,15 +30,6 @@ func _initialize() -> void:
 	_t.eq("a swap away keeps the pick, drops the pressure", c.slot(w).max_charges, 2)
 	_t.eq("the swapped slot starts full", c.slot(w).charges, 2)
 
-	# Re-pinned 2026-10-10 for the skill bar (SKILL-BAR.md section 1, "Tally's deck, re-cut",
-	# wave P-B unit B1): a row's pool names the slot whose charges it spends, so Tally's slot 2
-	# (gather plate) and slot 3 (link clips) draw from the reader's one pressure pool.
-	# Re-pinned 2026-10-11 for wave P-C unit PC-TALLY (design-v3/pilots/tally.md sections 2 and 3,
-	# Calls): Gather Plate leaves the pressure pool for its own 6 s cooldown and the ledger clip
-	# carries no pool, so slots 2 and 3 spend their own charge and an empty reader leaves them
-	# ready. Measured: [3, 0, 0] after one cast of each, and [true, true, 0] with the reader empty.
-	# No ability row carries a pool after this unit; pool_of stays and the last case still covers
-	# a row without one.
 	var d := AbilityState.new()
 	d.swap(w, "ledger_reader")
 	d.swap(AbilityState.SPECIAL, "gather_plate")

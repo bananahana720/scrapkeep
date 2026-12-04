@@ -3,10 +3,6 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Between start_level and the first commit the section is empty, but the calm that is
-# about to enter already owns the grid: a beat or bar asked in that window lands on it,
-# never on the render head.
-
 
 func _initialize() -> void:
 	var probe := Ace.new()

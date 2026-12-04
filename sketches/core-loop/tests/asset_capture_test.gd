@@ -1,6 +1,5 @@
 extends SceneTree
 
-# tools/asset_capture.gd: black modes, frozen state, camera table and the pair refusal, on a small scene.
 const Cap := preload("res://tools/asset_capture.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
@@ -80,7 +79,6 @@ func _run() -> void:
 	await process_frame
 
 	DirAccess.remove_absolute(TMP.path_join("sheet_moved").path_join("pair-lit.png"))
-	# subject-black: subject meshes black, everything else hidden, effects off.
 	var undo := Cap.apply_mode(scene, root, "subject-black", [subject], [glass])
 	_check(_uses_black(part_a) and _uses_black(part_b) and part_a.visible and part_b.visible, "subject-black: every visible subject mesh has the opaque unshaded black override")
 	_check(not ground.visible and not sign.visible and not lamp.visible, "subject-black: non-subject mesh, label and light are hidden")
@@ -93,7 +91,6 @@ func _run() -> void:
 	Cap.revert(undo)
 	_check(ground.visible and sign.visible and lamp.visible and glass.visible and world.environment == env and part_a.material_override.albedo_texture != null, "revert restores the lit scene")
 
-	# a node the stage step shows after the mode was chosen still gets the mode (the moss bay).
 	var bay := Node3D.new()
 	bay.visible = false
 	var bay_hull := _mesh("BayHull", Vector3(8, 1, 0))
@@ -112,12 +109,10 @@ func _run() -> void:
 	scene.remove_child(bay)
 	bay.free()
 
-	# assembly-black: every visible mesh black.
 	undo = Cap.apply_mode(scene, root, "assembly-black", [subject], [])
 	_check(_uses_black(part_a) and _uses_black(part_b) and _uses_black(glass) and _uses_black(ground) and not lamp.visible and not sign.visible, "assembly-black: every visible mesh is black, non-mesh visuals hidden")
 	Cap.revert(undo)
 
-	# frozen state: an animated node stops at the recorded transform.
 	var spinner := Spinner.new()
 	spinner.name = "Spinner"
 	scene.add_child(spinner)
@@ -139,7 +134,6 @@ func _run() -> void:
 	_check(is_equal_approx(spinner.rotation_degrees.y, 90.0) and spinner.global_position.is_equal_approx(Vector3(1, 2, 3)) and records["/root/Scene/Spinner"]["found"] and not records["/root/Scene/Absent"]["found"], "freeze applies the explicit rotation and position and records a missing node as not found")
 	paused = false
 
-	# camera table.
 	var anchor := Transform3D(Basis(Vector3.UP, 0.7), Vector3(10, 5, 20))
 	var centre := Vector3(10, 7, 20)
 	for id in ["asset-front30", "asset-side30", "asset-rear30", "asset-use6"]:
@@ -166,7 +160,6 @@ func _run() -> void:
 	_check(not Cams.names().any(func(id): return Cams.is_bay(id)), "bay views stay out of the default camera set")
 	_check(Cams.BAY["dock-0"]["barge"] != Cams.BAY["dock-2"]["barge"], "dock views stage different barge positions")
 
-	# pair: matching runs pair, mismatched cameras or frozen state are refused.
 	DirAccess.make_dir_recursive_absolute(TMP)
 	var doc := _doc()
 	var same := _write_run("same_a", doc)
@@ -234,7 +227,6 @@ func _run() -> void:
 	missing["frames"][0]["frozen"]["/root/Scene/Spinner"] = []
 	var missing_result := Cap.compare(doc, missing)
 	_check(missing_result["errors"].is_empty() and not missing_result["notes"].is_empty(), "compare: a node present on one side only is a note, not a refusal")
-	# subject-context-depth: subject black, other meshes flat grey but still drawn (depth), lights hidden.
 	undo = Cap.apply_mode(scene, root, "subject-context-depth", [subject], [glass])
 	var grey := ground.material_override as StandardMaterial3D
 	_check(_uses_black(part_a) and _uses_black(part_b), "subject-context-depth: subject meshes black")
@@ -245,7 +237,6 @@ func _run() -> void:
 	_check(ground.material_override.albedo_texture != null and part_a.material_override.albedo_texture != null, "subject-context-depth: revert restores the lit materials")
 	_check(Cap.MODES.has("subject-context-depth") and Cap.MODES.slice(0, 3) == ["lit", "subject-black", "assembly-black"], "modes: the three original modes keep their place")
 
-	# clay: a lit override on one subtree, flat neutral and shaded, every other mesh left alone.
 	var clay_undo := Cap.apply_clay([subject])
 	var clay := part_a.material_override as StandardMaterial3D
 	_check(clay != null and clay.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and clay.albedo_color == Cap.CLAY and clay.albedo_texture == null \
@@ -254,10 +245,8 @@ func _run() -> void:
 	Cap.revert_clay(clay_undo)
 	_check(part_a.material_override.albedo_texture != null and glass.material_override.albedo_texture != null, "clay: revert restores the materials")
 
-	# --exposure: overrides the scene's lit exposure; absent (-1) keeps it.
 	_check(is_equal_approx(Cap.lit_exposure_for(1.1, 1.0), 1.0) and is_equal_approx(Cap.lit_exposure_for(1.1, -1.0), 1.1), "exposure: the override replaces the scene value; without it the scene value stays")
 
-	# Orthographic family camera and the isolate filter.
 	var box := AABB(Vector3(-175, -20, 60), Vector3(16, 40, 120))
 	var front := Cams.ortho_view("ortho-front", box)
 	var side := Cams.ortho_view("ortho-side", box)

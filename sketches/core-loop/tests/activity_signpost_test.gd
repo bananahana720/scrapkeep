@@ -7,14 +7,6 @@ const Objectives := preload("res://src/core/objectives.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Activities := preload("res://src/world/activities.gd")
 
-# Activity signposting: every unfinished activity site gets one amber edge target in its own
-# row's colour while the Warden fight is not engaged; a finished site gets none; engaging the
-# fight hides them and the Warden target stays; disengaging brings them back. The Warden is the
-# plate's goal from the drop; the find_activity row comes before the Warden rows only when the
-# beacon is sealed, the fight is not engaged and the ball is at a site it has started
-# (activities.gd at_hand), and never in the gates. A finished goal is ticked on the plate for
-# Objectives.Done.SECONDS before the next one shows; a lost relay or surge is crossed.
-
 var _game
 var _t := preload("res://tests/support/t.gd").new("activity_signpost_test")
 
@@ -57,20 +49,14 @@ func _run() -> void:
 		ok = ok and hit
 	_t.check("a_one_amber_target_per_site", ok, "%d targets for %d sites" % [targets.size(), sites.size()])
 
-	# The Warden is the goal from the drop: sites stand, none is started, and the plate gives the
-	# metres to the Warden (second first-timer film, PF-11: the row named whichever site lay ahead,
-	# and changed six times on the dam road with nothing done).
 	var acts = _game.world.activities
 	var home: Vector3 = _game.player.ball_position()
-	# The sites are started and stopped by hand below, so their own watch stands still meanwhile
-	# (a camp started with no pack would finish on its next tick).
 	acts.set_physics_process(false)
 	for site in sites:
 		site.started = false
 	var road: Dictionary = hud.objective_reading()
 	_t.eq("a2_the_warden_is_the_goal_while_sites_stand", [road["id"], road["words"], road["distance"] >= 0, acts.at_hand(home) == null],
 		["find_warden", Objectives.words("find_warden"), true, true])
-	# A site takes the row only while the ball is at one it has started.
 	var site = sites[0]
 	var near: Vector3 = site.global_position + Vector3(Activities.AT_HAND_M * 0.5, 0.0, 0.0)
 	var far: Vector3 = site.global_position + Vector3(Activities.AT_HAND_M + 5.0, 0.0, 0.0)
@@ -84,8 +70,6 @@ func _run() -> void:
 	_t.eq("a3_the_plate_names_the_site_at_hand_with_no_metres", [at_site["id"], at_site["words"], at_site["distance"], at_site["icon"]],
 		["find_activity", Objectives.activity_words(String(site.id), Activities.called(String(site.id))), -1, Objectives.glyph("find_activity")])
 	_t.check("a3_and_the_site_has_its_own_words", at_site["words"] != Objectives.words("find_activity"), "%s reads \"%s\"" % [site.id, at_site["words"]])
-	# The site at hand keeps the row past AT_HAND_M, and lets go at LET_GO_M: the goal never
-	# flickers at the edge of a site's reach.
 	var gone: Vector3 = site.global_position + Vector3(Activities.LET_GO_M + 5.0, 0.0, 0.0)
 	_t.eq("a4_a_held_site_stays_at_hand_until_let_go", [acts.at_hand(far, site) == site, acts.at_hand(gone, site) == null, acts.at_hand(far) == null], [true, true, true])
 	_game.player.reset_to(far)
@@ -114,7 +98,6 @@ func _run() -> void:
 	site.set_meta("find", "x")
 	_t.check("a6_nor_a_field_find", acts.at_hand(near) == null)
 	site.remove_meta("find")
-	# A trade spot is started by standing near it, so it never takes the row.
 	var rule = site.rule
 	_t.check("a6_(premise)_the_site_is_at_hand_by_its_own_rule", acts.at_hand(near) == site)
 	site.rule = Activities.RULES["trade_safe"]
@@ -128,7 +111,6 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	# The done row: a finished goal is ticked in the plate's own place before the next one shows.
 	var step := 1.0 / 90.0
 	var goal: Dictionary = hud.objective_reading()
 	_game.events.activity_done.emit(String(site.id), site.global_position)
@@ -152,8 +134,6 @@ func _run() -> void:
 	_game.events.event_ended.emit("hold_the_relay", "lost")
 	_game.events.event_ended.emit("some_flood", "passed")
 	_t.eq("a8_a_park_event_ending_changes_nothing", hud.plate_shown()["words"], "Relay lost")
-	# What an act opened never covers the act: the yard and the clamp are ticked only on a plate
-	# with no tick on it, and the clamp only in the fight (the road's plate never said it was shut).
 	_game.events.world_fact.emit("arena_unlocked", home)
 	_t.eq("a8_a_fact_leaves_a_tick_that_is_showing", hud.plate_shown()["words"], "Relay lost")
 	hud._done.clear()
@@ -168,7 +148,6 @@ func _run() -> void:
 	hud._engaged = false
 	_game.events.world_fact.emit("warden_gate_pip", home)
 	_t.eq("a8_a_fact_that_finishes_nothing_changes_nothing", hud.plate_shown()["words"], "Clamp open")
-	# The goal under a done row changing again takes the done row down at once.
 	hud._physics_process(step)
 	site.started = true
 	_game.player.reset_to(near)

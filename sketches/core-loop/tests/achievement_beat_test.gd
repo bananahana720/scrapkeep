@@ -6,15 +6,6 @@ const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 
-# ST5-3: every achievement row that unlocks a pilot carries a beat line of at most
-# BEAT_WORDS words, validate refuses a pilot row without one or with one past the cap, the
-# earned toast's text is the name then the beat, and a locked pilot card shows the beat
-# under its condition.
-# 2026-10-10 (w13 B5 fix round, re-pin): a beat-less row with a delivered cosmetic reward
-# toasts its name then "New look: <item>" (CUSTOMIZE section 4); validate now gets the real
-# cosmetic ids, and the beat checks filter on validate's beat messages only, so a reward id
-# that happens to contain "beat" (trail_any_downbeat) is not counted as a beat problem.
-
 var _t := preload("res://tests/support/t.gd").new("achievement_beat_test")
 var _game
 
@@ -30,8 +21,6 @@ func _frames(n: int) -> void:
 
 func _run() -> void:
 	var pilots := 0
-	# 2026-10-17 (crown authored pass): a pilot's "or" rule row (Tally's isles_rescued) opens that pilot too, so it
-	# carries a beat like a pilot reward row; was 5 pilot unlock rows.
 	var or_rows := ClassDef.all().filter(func(d): return d.unlock.has("or")).map(func(d): return ClassDef.unlock_row(String(d.unlock["or"])))
 	for id in Achievements.ids():
 		var row: Dictionary = Achievements.row(id)
@@ -46,7 +35,6 @@ func _run() -> void:
 	_t.eq("pilot unlock rows", pilots, 6)
 	_t.eq("a row without a beat toasts its name first", Achievements.toast_text("kills_100").split("\n")[0], "Hundred Down")
 	_t.eq("a delivered cosmetic reward toasts New look", Achievements.toast_text("kills_100"), "Hundred Down\nNew look: %s" % Cosmetics.row("paint_rivet_forge")["name"])
-	# The pending id is read at runtime, as achievement_rows_case does for PENDING_PILOTS.
 	var pending: Array = Cosmetics.PENDING_ART.filter(func(id): return Achievements.for_cosmetic(id) != "")
 	if pending.is_empty():
 		var rewarded: Array = Achievements.ROWS.keys().filter(func(a): return Achievements.beat_of(a) == "" and String(Achievements.reward_of(a).get("cosmetic", "")) != "")

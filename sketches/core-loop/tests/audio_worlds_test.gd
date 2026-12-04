@@ -19,18 +19,6 @@ const T := preload("res://tests/support/t.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# Music comes from the stage row and the world's boss row, not from stage numbers and the
-# literal "brindle" (src/presentation/audio.gd), so every row in today's game sounds as it
-# did and a later world can name its own. Checked on the director's own picks, no audio
-# output needed:
-#   - the default table, the slice and the two-world double pick their themes and ACE
-#     package from the row;
-#   - a row naming an ACE package the module cannot load plays synth and warns once;
-#   - a world whose boss row names a track the engine lacks plays Brindle's and warns once;
-#   - Brindle's music_state() gives the numbers the reflection gave, at three points of a
-#     real fight.
-
-# The pending six-zone route: no legacy stage music overrides conceal missing rows.
 class SixZones extends RefCounted:
 	const COUNT := 6
 
@@ -44,7 +32,6 @@ class SixZones extends RefCounted:
 		return {"stage": stage, "world": world_of(stage)}
 
 
-# Counts the warnings the director would push.
 class CountingAudio extends "res://src/presentation/audio.gd":
 	var warnings: Array = []
 
@@ -145,10 +132,6 @@ func _row_checks() -> void:
 	_t.eq("missing boss track warns once", arena.warnings.size(), 1)
 
 
-
-# Crossing into a world plays its stinger on the beat, pitched by the bank's step table:
-# one request per emit, a distinct sound per world, in the lane after the run's stinger
-# and before the stage's, and still on a launch whose landing replaces the stage hit.
 func _world_entry_checks() -> void:
 	var row: Dictionary = EventKinds.ROWS["world_entered"]
 	_t.eq("world row names the world stinger", row["sound"], SfxBank.WORLD_STINGER)
@@ -202,7 +185,6 @@ func _world_entry_checks() -> void:
 	audio._disarm_launch()
 
 
-# A stage table whose rows name packages the module does not have.
 class _NopeTable extends RefCounted:
 	func of(stage: int) -> Dictionary:
 		return {"music": {"theme": 0, "ace": "nope"}} if stage <= 2 else {}
@@ -213,13 +195,9 @@ func _fight_checks() -> void:
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	Harness.start_run(_game)
-	# World one's last stage, not COUNT: since 254db18 (six-stage table, 2026-10-04) the
-	# run's last stage closes the Mind's world, and this check reads Brindle.
 	_game.flow.enter_stage(StageDefs.last_of(1), Vector3(0.0, 0.0, 16.0), false)
 	_game.flow._finish_stage()
 	var boss = _game.boss
-	# Repointed 2026-10-04 (F2a fix round): Brindle's health is posture chunks, so
-	# music_state follows the posture bar and the held chunk, not HP floors.
 	_t.check("W5-5 the boss has the rules music_state reads", BossRules.PHASE_MIN_SECONDS.size() == 3 and BossRules.POSTURE.has("curve"),
 		"phase minimums %s, posture %s" % [BossRules.PHASE_MIN_SECONDS, BossRules.POSTURE])
 	_compare("phase 1 start", boss)
@@ -232,8 +210,6 @@ func _fight_checks() -> void:
 	_compare("after a hold", boss)
 
 
-# What music_state must say: the bar's share toward this phase's stagger, 1 and held
-# once the phase's chunk is broken, and the share of the phase's minimum time run.
 func _compare(label: String, boss) -> void:
 	var phase: int = boss.phase
 	var held: bool = BossPosture.CHUNKS - boss.chunks_left() >= phase

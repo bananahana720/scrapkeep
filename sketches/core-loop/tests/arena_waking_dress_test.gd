@@ -27,7 +27,6 @@ func _run() -> void:
 	Harness.boot(_game)
 	var mod = Harness.module(_game, 2)
 	_t.check("arena dressing is absent before entry", mod._arena_dress == null)
-	# Same real arena without dressing supplies the collider and material baseline.
 	Dress.stone_dir = MISSING
 	Harness.enter_world(_game, 2)
 	mod = Harness.module(_game, 2)
@@ -57,7 +56,6 @@ func _run() -> void:
 		_t.check("daylight and sky are absent in the pit", env.background_mode == Environment.BG_COLOR and env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR and _all_daylight_off())
 		_t.check("boss and lamps light the pit", dress.get_node_or_null("ReactorBounce") != null and dress.find_children("LampPool*", "OmniLight3D", true, false).size() == 32)
 		# quirk: The headless server returns identity for instance reads.
-		# together with the live scene transforms; rendered placement needs the GPU capture.
 		var walls: Node3D = dress.get_node("ShaftCutFaces")
 		for view in walls.get_children():
 			for placement: Transform3D in view.get_meta("placements", []):
@@ -107,7 +105,6 @@ func _run() -> void:
 	_t.eq("exit restores daylight immediately", _daylight(), daylight)
 	await process_frame
 	_t.check("exit removes all arena dressing", mod.get_node_or_null("ArenaWakingDress") == null and mod._arena_dress == null)
-	# A preset change inside the arena must not restore stale lighting on exit.
 	var old_preset := GraphicsPreset.current
 	GraphicsPreset.apply("low")
 	var low := _environment(env)

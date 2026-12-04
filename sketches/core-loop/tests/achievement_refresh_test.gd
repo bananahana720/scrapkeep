@@ -9,18 +9,6 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# ACHIEVEMENTS-REFRESH (w20, WHATS-LEFT row 9): the six content-family records.
-#   ach_w20_kill_first   three kill-first specials broken (run_state.record_kill)
-#   ach_w20_signal_cache a Signal cache take filed (radio_deck.cache_found)
-#   ach_w20_legend_take  a legend-tier take filed (radio_deck.find)
-#   ach_w20_relay_stake  a staked relay won (activities.gd, the real 18 s charge)
-#   ach_w20_maker_set    a maker set turned on (build.maker_bonuses refresh)
-#   ach_w20_overflow     an active fired with three overflow pieces (active_rack.press)
-# Each is driven through its real source in a park Game, with a controls pass first: the near
-# misses (a chaser kill, a non-cache take, two overflow pieces) earn nothing through the real source,
-# an unstaked win is a direct relay_stake_paid(0) emit (not a played relay), so the relay-loss branch is untested here,
-# and a row whose signal never fires stays unearned. Evidence limit: headless rules, not feel.
-
 const NOW := 1700000000.0
 const NEW_IDS := ["ach_w20_kill_first", "ach_w20_signal_cache", "ach_w20_legend_take", "ach_w20_relay_stake",
 	"ach_w20_maker_set", "ach_w20_overflow"]
@@ -165,8 +153,6 @@ func _relay() -> void:
 	_t.check("51 an unstaked win (stake 0) earns nothing", not _profile.earned("ach_w20_relay_stake"), str(seen))
 	seen.clear()
 	s.relay.set_stakes(1)
-	# The ball holds still on the pad for the whole charge: world 1's crews hit twice as hard on the dam since
-	# wave 37 (ChallengeDials.MOBS_DAMAGE_W1, ruling cu), enough to end the run first. This row is the payout.
 	_game.run.set_max_hp(99999.0)
 	for frame in int(CHARGE_SECONDS * Engine.physics_ticks_per_second):
 		_game.player.reset_to(at, Vector3.ZERO)

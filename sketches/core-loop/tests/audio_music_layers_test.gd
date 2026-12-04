@@ -5,10 +5,6 @@ const Audio := preload("res://src/presentation/audio.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 
-# v2 W5b: threat_rose, vent_charging/vent_erupted, run_started and bay_entered/bay_left
-# each move one music layer (DESIGN-V2 section 11 audio rulings; SOUND-STORY section 8).
-# Engine state after the bus fires, not ears.
-
 class FakeCtx:
 	extends RefCounted
 	var events: Node
@@ -31,8 +27,6 @@ func _initialize() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# A bare Audio node, wired to a bus of its own, on the dummy driver. Not added to
-# the tree: no bake, no _process, only the setters the bus fires reaching the engine.
 func _rig() -> Dictionary:
 	var events := GameEvents.new()
 	var ctx := FakeCtx.new()

@@ -1,20 +1,8 @@
 extends SceneTree
-# 2026-10-09 (VX-WIRE): the scan also reads .hdr, so the registry row for the Poly Haven sky (assets/sky) is held to "listed and present".
 
-# Alpha R12 AB. Every .glb and texture under assets/ is listed in assets/registry.json with a budget class from
-# assets/asset_budgets.json. A shipped model fails on any triangle, vertex or draw (surface) count over its class,
-# or over its own exception in the registry. Counts are taken after Godot import, the way the per-asset tests take
-# them: surface index count / 3 triangles, surface vertex count, one draw per surface. Env SCRAPKEEP_AB_MEASURE=1
-# prints the table and fails nothing on class caps, for deriving a cap from its members; the w13-PD draw
-# ceiling below still runs in that mode.
 const REGISTRY := "res://assets/registry.json"
 const BUDGETS := "res://assets/asset_budgets.json"
 const ROOT := "res://assets"
-# Draw ceilings (baked-bracket card, MOTION-SPEC row 208, wave 19; coordinator rulings 6348145961, 6348389397 and
-# 6348497831 on #241, and 6348855434 for the five layers). w13-PD (docs/decisions.tsv, 2026-10-10T21:29:13) sets
-# 16 draws for a pilot shell, 2 for a class III layer and 1 for every other layer. An asset over its ceiling passes only when
-# it is named here with its decided figure, and then only at or under that figure. A new entry needs its own
-# docs/decisions.tsv row, not a quiet exception.
 const SHELL_DRAW_CEILING := 16
 const LAYER_DRAW_CEILING_III := 2
 const LAYER_DRAW_CEILING := 1
@@ -43,9 +31,6 @@ func _check(ok: bool, label: String) -> void:
 	print("%s %s" % ["PASS" if ok else "FAIL", label])
 
 
-# The ceiling for an asset id and class, or -1 when none applies. Shells get 16. A shell_<pilot>_c<N> layer gets 2 at
-# class III and 1 at every other N; any other shell_ detail asset gets 1. Outfits and trails share the detail class and
-# are not heft layers.
 func _ceiling(id: String, cls: String) -> int:
 	if cls == "shell":
 		return SHELL_DRAW_CEILING
@@ -57,7 +42,6 @@ func _ceiling(id: String, cls: String) -> int:
 	return -1
 
 
-# True when draws are over the asset's ceiling and the asset is not a named, decided exception that holds them.
 func _over_ceiling(id: String, cls: String, draws: int) -> bool:
 	var ceiling := _ceiling(id, cls)
 	if ceiling < 0 or draws <= ceiling:
@@ -67,7 +51,6 @@ func _over_ceiling(id: String, cls: String, draws: int) -> bool:
 	return true
 
 
-# The cap a registry row resolves to: its budget class with the row's own exception merged over it.
 func _merged_cap(entry: Dictionary, classes: Dictionary) -> Dictionary:
 	var cap: Dictionary = classes[entry["class"]].duplicate()
 	var ex: Dictionary = entry.get("exception", {})
@@ -77,8 +60,6 @@ func _merged_cap(entry: Dictionary, classes: Dictionary) -> Dictionary:
 	return cap
 
 
-# The draw count a row is held to: a shell at its merged cap; a layer at what it draws or at its exception if higher, so the
-# detail class cap of 2 does not loosen the layer rule.
 func _held_draws(entry: Dictionary, classes: Dictionary, measured: int) -> int:
 	var cap := _merged_cap(entry, classes)
 	if entry["class"] == "shell":
@@ -101,7 +82,6 @@ func _self_check_ceiling() -> void:
 	_check(_over_ceiling("shell_tarn_c3", "detail", 4), "ceiling self-check: named shell_tarn_c3 at 4 draws is over")
 	_check(not _over_ceiling("shell_tarn_c4", "detail", 2), "ceiling self-check: named shell_tarn_c4 at 2 draws is not over")
 	_check(_over_ceiling("shell_tarn_c4", "detail", 3), "ceiling self-check: named shell_tarn_c4 at 3 draws is over")
-	# The control goes through the cap-merge code the scan uses: a layer row whose exception raises its draws to 2.
 	var classes: Dictionary = _json(BUDGETS)["classes"]
 	var planted := {"id": "shell_planted_c4", "path": "res://planted.glb", "class": "detail", "exception": {"draws": 2}}
 	_check(_over_ceiling(planted["id"], planted["class"], _held_draws(planted, classes, 1)), "ceiling self-check: an unnamed class IV layer row with a 2-draw exception is over through the cap merge")
@@ -131,8 +111,6 @@ func _measure(path: String) -> Dictionary:
 		var mi := m as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		# A "-col" mesh is the collision trimesh the park loader never draws (park_recipes.gd COL_SUFFIX), so it counts
-		# toward triangles and vertices but not draws, as asset-inspect's collision_nodes (KC-INT, 2026-10-11).
 		var collision := String(mi.name).ends_with("-col")
 		for s in mi.mesh.get_surface_count():
 			draws += 0 if collision else 1

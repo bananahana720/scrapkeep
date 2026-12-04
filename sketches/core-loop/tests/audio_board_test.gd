@@ -2,13 +2,6 @@ extends SceneTree
 
 const Board := preload("res://tools/audio_board.gd")
 
-# The audio board (tools/audio_board.gd) writes every demo: each file exists, reads back
-# as 16-bit stereo at the band's rate, lasts 4 to 40 s, carries real audio and never
-# clips, and was matched to -14 LUFS. Buffers and files, not ears: how the board sounds
-# is Andrew's to judge.
-
-# One folder per process: every worktree shares this project's user:// folder, so two
-# smoke runs at once would otherwise overwrite and read each other's demos.
 const OUT := "user://audio_board_test"
 
 var _failures := 0

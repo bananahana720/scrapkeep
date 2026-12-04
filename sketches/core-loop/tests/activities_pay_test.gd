@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# PARK.md 2.12's pay ladder: every activity kind takes pay.rarities (and pay.named) from its park
-# row's spec, scrap stays PAY_SCRAP, and a park row naming a kind with no RULES row is caught.
-# Sites are built and finished directly on a live game; the paid part's rarity is read from the
-# table, so a named part is judged by its own tier. An ambush altar's authored pack replaces the rule's
-# chaser pack (park_pit's bench3_altar, 2026-10-17), and an empty one keeps it. This does not qualify play feel.
-
 const SEEDS := 20
 const KINDS := ["cracked_cache", "ambush_altar", "hauler_bounty", "enemy_camp"]
 const PARK_DIRS := ["res://src/world/park", "res://assets/park", "res://assets/park/park_test"]
@@ -47,7 +41,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Build the kind with `pay` on its spec, finish it and return the part it offers ("" for none).
 func _paid(kind: String, pay: Dictionary, seed_value: int) -> String:
 	var acts = _game.world.activities
 	acts.clear()
@@ -70,14 +63,12 @@ func _rarities_over_seeds(kind: String, pay: Dictionary) -> Array:
 
 
 func _ladder() -> void:
-	# enemy_camp is left out: its row's named hot_rivets wins over rarities (see _named).
 	for kind in ["cracked_cache", "ambush_altar", "hauler_bounty"]:
 		_t.eq("%s rare ladder" % kind, _rarities_over_seeds(kind, {"rarities": ["rare"]}), ["rare"])
 		_t.eq("%s common ladder" % kind, _rarities_over_seeds(kind, {"rarities": ["common"]}), ["common"])
 
 
 func _defaults() -> void:
-	# No pay key: the rule is the RULES row untouched, so the part rolled is today's roll.
 	for kind in KINDS:
 		var acts = _game.world.activities
 		var s = acts._build(kind, Vector2.ZERO, {"id": kind, "at": Vector2.ZERO})
@@ -100,7 +91,6 @@ func _scrap_ignored() -> void:
 
 
 func _named() -> void:
-	# Named wins over rarities when the table offers it; its own tier is what the ladder reads.
 	for kind in KINDS:
 		var part := _paid(kind, {"named": "hot_rivets", "rarities": ["rare"]}, 300)
 		_t.eq("%s named wins over rarities" % kind, part, "hot_rivets")
@@ -110,8 +100,6 @@ func _named() -> void:
 	_t.eq("enemy_camp default pays hot_rivets as common", Parts.rarity_of(_paid("enemy_camp", {"named": "hot_rivets"}, 301)), "common")
 
 
-# Every activity kind the checked-in park files name must have a RULES row; surge_run has no
-# site in any park file today, so the list is empty.
 func _unruled_kinds() -> void:
 	var unruled := {}
 	var scanned := 0

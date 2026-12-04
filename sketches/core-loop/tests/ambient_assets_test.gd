@@ -3,18 +3,9 @@ extends SceneTree
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every built ambient GLB against its row in ambient_kinds.gd: triangles inside the row's band and the ambient class
-# (800 to 6,000), exactly the three clips idle, move and react on one AnimationPlayer (each 1 to 3 s), no collision object,
-# standing height within 15% of height_m, and one surface with one material (one draw). Kinds whose GLB is not built yet
-# are skipped; the count line says how many were read.
-# The mesh audit (AMBITION-BRIEF, models row) welds positions and asks for no open edge, no edge shared by more than two
-# faces and no face whose winding disagrees with its normals. The loop-seam check (rigs and motion row) samples every
-# track: idle and move end on their first pose, and react's last pose equals its pose at REACT_HOLD_S (the hold loop).
-
 const HEIGHT_TOL := 0.15
 const CLIP_S := Vector2(1.0, 3.0)
 const WELD := 1e5
-# Seam tolerance in metres or radians: one 30 fps key of sampling drift, far under a visible pop.
 const SEAM := 0.002
 const HOLD := 0.003
 
@@ -82,7 +73,6 @@ func _clips(id: String, node: Node) -> void:
 		_t.check("%s %s keys at least one track" % [id, clip], player.get_animation(clip).get_track_count() > 0)
 
 
-# The standing height: the rest pose of every mesh, taken from its bounding box in the scene root's frame.
 func _height(id: String, row: Dictionary, node: Node) -> void:
 	var low := INF
 	var high := -INF
@@ -168,7 +158,6 @@ func _seams(id: String, node: Node) -> void:
 		_t.check("%s react holds from %.1f s without a seam" % [id, AmbientKinds.REACT_HOLD_S], gap <= HOLD, "%.5f" % gap)
 
 
-# The largest difference between two times over every transform track (metres for position and scale, radians for rotation).
 func _gap(anim: Animation, a: float, b: float) -> float:
 	var worst := 0.0
 	for t in anim.get_track_count():

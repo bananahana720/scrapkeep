@@ -7,11 +7,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# Ambient life's view (ambient_life.gd) against a minimal fake context: with no GLB it builds
-# nothing, with stand-in models (a mesh, a stray body, three clips) it draws at most CAP instances
-# that carry no body, no shadow and repeating loops, it hides for the Warden, and neither the
-# view nor the pool can publish an event or deal damage.
-
 const SOURCES := ["res://src/presentation/ambient_life.gd", "res://src/presentation/ambient_pool.gd", "res://src/presentation/ambient_homes.gd"]
 const BANNED := ["emit_signal", ".emit(", "damage", "collision_layer", "collision_mask", "add_to_group", "GameEvents"]
 
@@ -78,7 +73,6 @@ func _bodies(node: Node) -> int:
 	return node.find_children("*", "CollisionObject3D", true, false).size()
 
 
-# A stand-in GLB: one lit mesh that casts shadows, a stray static body, and idle/move/react clips that do not loop.
 func _model() -> PackedScene:
 	var root := Node3D.new()
 	var mesh := MeshInstance3D.new()
@@ -116,7 +110,6 @@ func _run() -> void:
 	var park: Dictionary = ctx.terrain.map.park
 	_t.check("fake park loads", ctx.terrain.map.ok and not park.is_empty())
 
-	# No GLB anywhere (this slice): the node holds no model and no body, and ticking it costs nothing.
 	var bare := AmbientLife.new()
 	root.add_child(bare)
 	bare.setup(ctx)
@@ -127,14 +120,12 @@ func _run() -> void:
 	_t.eq("no CollisionObject3D without models", _bodies(bare), 0)
 	bare.free()
 
-	# Stand-in models for every Spillway kind.
 	var life := AmbientLife.new()
 	for id in AmbientKinds.for_park("park_dam"):
 		life.models[id] = _model()
 	root.add_child(life)
 	life.setup(ctx)
 	_t.check("stand-ins build a pool", life.pool != null and life.pool.members.size() > 0, str(life.pool.members.size() if life.pool else 0))
-	# Stand by the first home: the nearest members go live.
 	var home: Vector2 = life.pool.members[0].home
 	ctx.player.node.global_position = Vector3(home.x + 40.0, 1.0, home.y)
 	var peak := 0
@@ -160,7 +151,6 @@ func _run() -> void:
 	_t.check("an instance plays a loop clip", life.find_children("*", "AnimationPlayer", true, false).any(func(p): return p.is_playing()))
 	_t.check("two audio voices, quiet past FALLOFF_M", life.voices.size() == AmbientKinds.MAX_VOICES and life.voices[0].max_distance == AmbientKinds.FALLOFF_M)
 
-	# The Warden hides everything until the stage is entered again.
 	events.warden_engaged.emit(1)
 	for i in 20:
 		life._process(0.05)
@@ -181,7 +171,6 @@ func _run() -> void:
 
 	await _unfit()
 
-	# Source: nothing here publishes an event, deals damage or opens a collision layer.
 	for path in SOURCES:
 		var code := ""
 		for line in SourceScan.text(_t, path).split("\n"):
@@ -189,14 +178,11 @@ func _run() -> void:
 		for word in BANNED:
 			_t.check("%s has no %s" % [path.get_file(), word], not code.contains(word))
 
-	# A call still playing at quit leaves its wav and playback in the AudioServer ("resources still in
-	# use at exit"). Free the view, which stops its voices, then step frames until no playback holds a stream.
 	var held: Array = life._streams.values().filter(func(s): return s != null)
 	print("ambient voices playing at teardown: %d of %d streams loaded" % [life.voices.filter(func(v): return v.playing).size(), held.size()])
 	life.free()
 	var released := false
 	for frame in 600:
-		# `held` and the lambda's own argument are the two references left once the playbacks are gone.
 		if not held.any(func(s): return s.get_reference_count() > 2):
 			print("ambient streams released after %d frames" % frame)
 			released = true
@@ -205,8 +191,6 @@ func _run() -> void:
 	_t.check("ambient streams released before quit", released)
 
 
-# The build veto: steep ground and a structure over the ground are unfit, flat open ground is fit, and a ceiling
-# perch needs its roof.
 func _unfit() -> void:
 	var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, 1.0 + lift, z)
 	var steep := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, x * 0.8 + lift, z)
