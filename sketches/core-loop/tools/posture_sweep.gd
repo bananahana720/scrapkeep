@@ -418,8 +418,8 @@ func _physics_process(_delta: float) -> bool:
 		_driver = BotDriver.new(_game, String(_arm["policy"]), _run_seed)
 		_driver.stage_limit = _cap * 4.0
 		_driver.fight_limit = _cap
-		_game.presentation.audio.bake_now()
-		_bot_options.apply_audio(_game.presentation.audio)
+		_game.audio().bake_now()
+		_bot_options.apply_audio(_game.audio())
 		_game.events.enemy_struck.connect(_on_struck)
 		_game.run.run_seed_override = _run_seed
 		_driver.start()

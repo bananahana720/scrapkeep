@@ -125,6 +125,7 @@ export const PATH_RULES = [
       "tests/park_field_posts_test.gd",
       "tests/park_dressing_pin_test.gd",
       "tests/park_props_test.gd",
+      "tests/park_schema_test.gd",
       "tests/spillway_finds_test.gd",
     ],
   },
@@ -152,6 +153,11 @@ export const PATH_RULES = [
       "tests/park_scrap_trail_test.gd",
       "tests/dam_incline_yard_test.gd",
     ],
+  },
+  {
+    name: "bot driver parts",
+    match: /^tools\/bot_[a-z0-9_]+\.gd$/,
+    tests: ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"],
   },
 ];
 export const NODE_PATH_RULES = [

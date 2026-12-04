@@ -244,10 +244,10 @@ func _physics_process(delta: float) -> bool:
 		if _settings.has("plant"):
 			_plants = BotPlants.new()
 			_plants.attach(_game, _driver, BotPlants.parse(String(_settings["plant"])))
-		_game.presentation.audio.bake_opening_now()
+		_game.audio().bake_opening_now()
 		if _settings.get("warm-band", "0") == "1":
 			MusicPrebake.prepare_rest()
-			_game.presentation.audio.engine.warm_stingers = true
+			_game.audio().engine.warm_stingers = true
 		_game.run.run_seed_override = _seeds[_index]
 		var run_tier := int(_settings.get("run-tier", "0"))
 		if run_tier != 0:
@@ -274,7 +274,7 @@ func _physics_process(delta: float) -> bool:
 		if _settings.get("bot-audit", "0") == "1":
 			_audit = BotAudit.new()
 			_audit.setup(_game.events, _driver, _out.path_join("events-%d.ndjson" % _seeds[_index]))
-		_bot_options.apply_audio(_game.presentation.audio)
+		_bot_options.apply_audio(_game.audio())
 		_beats = StageBeats.Recorder.new(_game.events, _game.flow)
 		if _settings.get("entry-profile", "0") == "1":
 			_signal_timer = SignalTimer.new()
@@ -426,7 +426,7 @@ func _snapshot(delta: float) -> Dictionary:
 		"velocity": _vector(_game.player.body().linear_velocity), "hp": _game.run.hp,
 		"mass": _game.run.mass, "heft": _game.run.heft(), "scrap": _game.run.scrap, "caught": caught,
 		"field": items, "field_columns": ["position", "caught", "value", "age", "cogs"],
-		"events": events, "music_clock": _game.presentation.audio.engine.clock,
+		"events": events, "music_clock": _game.audio().engine.clock,
 		"bot_rng": str(_driver.rng.state), "run_rng": str(_game.ctx.rng.state),
 		"loot_rng": str(_game.build.loot_rng.state), "director_rng": str(_game.world.director._rng.state),
 		"event_rng": str(director.rng.state) if director != null else null, "tree_rng": str(_driver._tree_rng.state),

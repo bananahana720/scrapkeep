@@ -218,6 +218,46 @@ test("selection mutation proof: park data change triggers map-standard PATH_RULE
   assert.ok(parkSel.picked.has("tests/park_rhythm_test.gd"));
 });
 
+test("selection mutation proof: a change to any park file or a stage page runs the park schema test", () => {
+  const index = buildIndex(sketchDir);
+  const parks = [...index.files.keys()]
+    .filter((file) => /^src\/world\/park\/park_[^/]*\.json$/.test(file))
+    .sort();
+  assert.deepEqual(parks, [
+    "src/world/park/park_crown.json",
+    "src/world/park/park_dam.json",
+    "src/world/park/park_flume.json",
+    "src/world/park/park_islands.json",
+    "src/world/park/park_pit.json",
+    "src/world/park/park_sinkhole.json",
+    "src/world/park/park_test.json",
+  ]);
+  const missing = [...parks, "design-v3/park/stages/1-park_dam.md"].filter(
+    (file) => !selectTests(index, [file]).picked.has("tests/park_schema_test.gd"),
+  );
+  assert.deepEqual(missing, []);
+});
+
+test("selection mutation proof: a change to each part the bot driver preloads runs the bot-run tests", () => {
+  const index = buildIndex(sketchDir);
+  const parts = [
+    ...(index.files.get("tools/bot_driver.gd") ?? "").matchAll(
+      /preload\("res:\/\/(tools\/[^"]+\.gd)"\)/g,
+    ),
+  ].map((match) => match[1]);
+  assert.ok(
+    parts.length >= 6,
+    `expected tools/bot_driver.gd to preload at least six tools scripts, got ${parts.join(", ")}`,
+  );
+  const missing = parts.flatMap((part) => {
+    const { picked } = selectTests(index, [part]);
+    return ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"]
+      .filter((test) => !picked.has(test))
+      .map((test) => `${part} misses ${test}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
 test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
   const index = buildIndex(sketchDir);
   const guards = folderGuards(index);
