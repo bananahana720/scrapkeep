@@ -3,12 +3,6 @@ extends SceneTree
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
-# The rogue director (world/rogue_director.gd) on a fixture sidecar in the scrapkeep-sites/1
-# shape: each world gets its own machine; the same stage seed gives the same site, so a
-# retry replays it; seeds spread over every site; a park without a sidecar, a wrong schema
-# or a world past the table gets no rogue; the trigger opens TRIGGER_PAD_M past the disc.
-# Then every park sidecar on disk plans a rogue whose site is one of its own.
-
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const DOC := {"schema": "scrapkeep-sites/1", "map": "park_test", "miniboss_sites": [
 	{"id": "a", "at": [0, 0], "radius_m": 40, "third": "early"},

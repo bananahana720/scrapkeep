@@ -6,13 +6,6 @@ const T := preload("res://tests/support/t.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const PendingContent := preload("res://tests/support/pending_content.gd")
 
-# The release gate for the default table. A row whose name contains "placeholder" is a
-# stage that cannot ship. While placeholders are expected this test reports each one as a
-# skip and passes; sketch-export runs it with SCRAPKEEP_RELEASE_GATE=1, which makes each
-# one a failure. Every other row's name must equal the title of its map. The same switch makes
-# owed content a failure: every id in CodexEntries.DETECTOR_PENDING, and every map in
-# PendingContent.SIDE_CONTENT_PENDING that a non-placeholder default-table row still uses.
-
 var _t := T.new("release_gate_placeholder_test")
 
 

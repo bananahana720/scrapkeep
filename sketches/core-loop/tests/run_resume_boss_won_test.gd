@@ -6,20 +6,8 @@ const RunStore := preload("res://src/core/run_store.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# PF-55: a quit in the victory beat after a world's boss falls. The run file was written before the
-# arena, so Continue put the player back in a fight already won, with less than he held at the fall.
-# On the two-world table, with the boss's fall signalled by hand:
-#   (a) a quit in the boss fight, before the fall, still continues in the arena;
-#   (b) a quit in the victory beat continues at the next world's entrance with the cogs and parts held at the fall;
-#   (c) a second Continue from the file the first one left does not pay again nor re-enter the arena;
-#   (d) the played launch ends the run won at world 1's boss: a quit in the victory beat and a Continue end the run
-#       won at the summary, bank what an uninterrupted win banks, leave no run file and offer no second Continue;
-#   (e) the boss_defeated listeners that join the bus after flow (progress's ledger grant) change the saved
-#       run's settled ids, so the save waits for them: the file on disk carries the run's settled ids.
-
 const DIR := "user://run_resume_boss_won_test/"
 const PATH := DIR + "run.json"
-# Banked at the fall itself, in the first game, whose test storage a free removes; the win's own banking is what is compared.
 const FALL_BANKED := ["ach.mind_quieted", "ach.waking_stilled"]
 const FLIGHT := Vector3(0.0, 6.0, 30.0)
 
@@ -32,7 +20,6 @@ class TwoWorldGame extends "res://src/game.gd":
 var _game
 var _failures := 0
 var _final := false
-# The worlds announced (world_entered) during the last _resume.
 var _worlds: Array = []
 
 
@@ -88,7 +75,6 @@ func _run() -> void:
 	_game.flow.choose_class(1)
 	await _frames(5)
 	var run = _game.run
-	# Stage 3 closes world one: land its flight in the boss arena.
 	run.enter_stage(3)
 	_game.flow.state = _game.flow.GATES
 	_game.events.launched.emit(FLIGHT)
@@ -105,7 +91,6 @@ func _run() -> void:
 		and _game.flow.state_name() == "boss" and run.stage == 3,
 		"arena %s; resumed %s at stage %d, flow %s" % [in_arena, resumed, run.stage, _game.flow.state_name()])
 
-	# The fall: the boss pays out, then the victory beat starts; quit one second in.
 	run.add_cogs(500)
 	run.add_part("boost_coil", "test")
 	var held_cogs: int = run.cogs
@@ -122,7 +107,6 @@ func _run() -> void:
 		and run.cogs == held_cogs and Array(run.parts) == held_parts and held_cogs > at_entry_cogs,
 		"in beat %s; resumed %s at stage %d, arena %s, flow %s, cogs %d (held %d), parts %s (held %s)" % [in_beat, resumed,
 			run.stage, _game.flow.in_arena, _game.flow.state_name(), run.cogs, held_cogs, Array(run.parts), held_parts])
-	# Entering world 2 is announced once, as on the uninterrupted path; world 1 is not announced again.
 	_report("the resumed run announces world 2 once", _worlds == [2], "worlds announced %s" % [_worlds])
 	_game.free()
 
@@ -153,26 +137,22 @@ func _wipe() -> void:
 			DirAccess.remove_absolute(storage.path_join(name))
 
 
-# What the profile holds on disk after a win: the part a double bank would change.
 func _banked() -> Dictionary:
 	var profile := preload("res://src/core/profile.gd").new("user://test-%d/profile.json" % OS.get_process_id())
 	profile.load_profile()
 	var doc: Dictionary = profile._doc
 	var earned: Array = doc["achievements"].keys().filter(func(id): return not ("ach." + String(id)) in FALL_BANKED)
 	earned.sort()
-	# The ledger leaf is settled at the fall, in the first game, whose test storage a free removes.
 	var settled: Array = doc["settled"].filter(func(id): return not String(id).begins_with("ledger."))
 	settled.sort()
 	var stats := {}
 	for key in doc["stats"]:
-		# Clock readings and per-run ids differ between two plays of the same win.
 		var fall_banked: bool = String(key).begins_with("door.") or String(key).begins_with("ach.crown_mark_") or String(key).begins_with("ach.dig_mark_") or String(key) in FALL_BANKED
 		if not fall_banked and not (String(key).contains("time") or String(key).contains("run_tally") or String(key).contains("-")):
 			stats[key] = doc["stats"][key]
 	return {"stats": stats, "earned": earned, "settled": settled}
 
 
-# Plays to the fall of world 1's boss in a played launch (final world 1) and returns the cogs and parts held.
 func _to_the_fall() -> Dictionary:
 	_game = _boot()
 	await _frames(2)
@@ -196,7 +176,6 @@ func _to_the_fall() -> Dictionary:
 
 func _final_case() -> void:
 	_final = true
-	# The uninterrupted win is the baseline for what a win banks.
 	_wipe()
 	var held: Dictionary = await _to_the_fall()
 	var frames := 0
@@ -207,7 +186,6 @@ func _final_case() -> void:
 	var plain := _banked()
 	_game.free()
 
-	# Quit 1.0 s into the beat, Continue.
 	_wipe()
 	held = await _to_the_fall()
 	var disk: Dictionary = RunStore.new(PATH).load()
@@ -237,7 +215,6 @@ func _final_case() -> void:
 
 	resumed = await _resume()
 	var again := _banked()
-	# A freed game removes its test storage, so the second Continue's profile starts empty: it must stay so.
 	_report("a second Continue finds no run and banks nothing", not resumed and not _game.flow.continue_ready
 		and again["earned"].is_empty() and again["stats"].is_empty(),
 		"resumed %s, continue_ready %s, banked %s" % [resumed, _game.flow.continue_ready, JSON.stringify(again)])

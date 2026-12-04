@@ -1,8 +1,5 @@
 extends SceneTree
 
-# Rule: Cable Reach's authored valve cache stays closed until its own cruise-speed
-# ram (or slam), uses the shared cache pickup/payment once, and rebuilds on retry.
-# Headless real Game flow and contraption ticks; no human discoverability verdict.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -14,9 +11,6 @@ var _gained: Array = []
 var _done: Array = []
 var _prompts: Array = []
 var _facts: Array = []
-# Cogs the first-discovery burst paid (f4fb4c5, 2026-10-04: one cog per scrap unit). The
-# burst announces them on cogs_collected; the cache pays silently, so its payment is the
-# wallet change less these.
 var _burst_cogs := 0
 
 
@@ -77,8 +71,6 @@ func _run() -> void:
 	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append(kind))
 	_game.events.cogs_collected.connect(func(amount: int, _total: int): _burst_cogs += amount)
 	_game.flow.press_start()
-	# Non-mounting pilot: Sable's wall-mount prompt fires prompt_shown("interact") whenever a
-	# _process frame lands while the ball is placed against the valve door or cache pocket walls.
 	_game.flow.choose_class(1)
 	var parked = _game.world.contraptions.get(2)
 	_report("parked Reach has no active cache colliders", parked != null and not _secret(parked).has("cache_site"),
@@ -145,8 +137,6 @@ func _cache(c) -> void:
 	_report("cache pays once", s.pickup_taken and s.pickup == null and _gained == [rolled]
 		and _game.run.parts.size() == parts_before + 1 and _cache_cogs() == cogs_before + Activities.PAY_SCRAP,
 		"one part, %d cogs (burst paid %d apart)" % [Activities.PAY_SCRAP, _burst_cogs])
-	# 2026-10-04 (gate read): the burst itself is pinned, so a duplicate burst cannot hide behind
-	# the subtraction in _cache_cogs. One codex fact, one burst of BURST_PER_STAGE * stage.
 	var burst_want: int = _game.flow.BURST_PER_STAGE * _game.run.stage
 	_report("the discovery burst paid once", _burst_cogs == burst_want, "burst %d, want %d" % [_burst_cogs, burst_want])
 	await _tick(c, at, velocity, 2)

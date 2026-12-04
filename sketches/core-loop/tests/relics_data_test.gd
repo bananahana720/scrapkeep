@@ -1,13 +1,7 @@
-# 2026-10-11 (PC-SABLE): Pit Coil and Storm Crater become line relics; Crater Heart alone keeps the crater.
 extends SceneTree
 
 const Relics := preload("res://src/build/relics.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
-
-# RL1: the relic table is sound. Names are at most three words, effect text at most
-# eight, every row rewrites one slot that exists in each of its pilots' kits, every
-# pilot has at least two relics, and the one-per-slot rule refuses a second relic for a
-# held slot.
 
 var _failures := 0
 var _checks := 0
@@ -39,7 +33,6 @@ func _initialize() -> void:
 	_report("the cannon has its own relics", Relics.eligible("remembered_cannon", {}) == ["kick_spring", "brace_pin", "walking_lane", "rush_wake", "second_kick", "brace_spring", "hot_breech", "twin_plate"], "%s" % [Relics.eligible("remembered_cannon", {})])
 	_report("Sable keeps one crater", Relics.ids().filter(func(id): return Relics.fits(id, "pylon_engineer") and Relics.swap_of(id) == "crater_slam") == ["crater_heart"], "Crater Heart only")
 	_report("two Bank Shot relics", Relics.slot_of("pit_coil") == AbilityState.LINE and Relics.row("pit_coil")["cooldown"] == 0.7 and Relics.slot_of("storm_crater") == AbilityState.LINE and Relics.row("storm_crater")["charges"] == 1, "Pit Coil recharge; Storm Crater stock")
-	# A bad row must be caught.
 	var bad_rows: Dictionary = Relics.ROWS.duplicate(true)
 	bad_rows["quick_fuse"]["slot"] = "nowhere"
 	bad_rows["long_fuse"]["text"] = "one two three four five six seven eight nine"

@@ -4,16 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Arena := preload("res://src/boss/arena.gd")
 
-# Wave 37, ruling cv (one ride through a world): both world 1 launches, dam to flume and flume to the Slag Bowl,
-# through the real flow with a scripted ball. At each cut the ball's heading and the camera's yaw on the last tick of
-# the flight are set beside the first tick after it: the rail turns both in flight to the heading the next place is
-# entered on, so neither moves more than YAW_MAX_DEG at the cut. Horizontal speed after the cut is at least the flight's
-# last reading (the stage entry keeps it exactly; the bowl raises a slow ball to cruise). The flume launch comes down
-# inside the bowl, on landing rings marked at the touchdown.
-#
-# Planted: a second run takes the dam launch with the rail's turn switched off (Launch.aim with no heading); its cut
-# must snap by more than YAW_MAX_DEG, or the measure cannot see a snap.
-
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
 const APPROACH_SPEED := 21.0
@@ -83,7 +73,6 @@ func _start() -> void:
 	_game.flow.choose_class(0)
 
 
-# The ball's heading and the camera's yaw, both as a camera yaw (ChaseCamera.snap: atan2(-x, -z)).
 func _sample() -> Dictionary:
 	var v: Vector3 = _game.player.state.velocity
 	return {"state": _game.flow.state_name(), "stage": _game.flow.stage(), "ball": atan2(-v.x, -v.z),
@@ -120,7 +109,6 @@ func _on_launched(_velocity: Vector3) -> void:
 	_phase = "flight"
 
 
-# True when the run has seen what it came for.
 func _seam(before: Dictionary, after: Dictionary) -> bool:
 	var name := "dam_to_flume" if after["state"] != "boss" else "flume_to_bowl"
 	var row := {"seam": name, "planted": _planted,
@@ -144,7 +132,6 @@ func _seam(before: Dictionary, after: Dictionary) -> bool:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_source.hold = {}
 	if _planted and stage == 1:
-		# The turn switched off: the rail keeps the launch's heading and the cut snaps it.
 		_game.world.launch.aim(Vector3.ZERO)
 	if stage == 1:
 		_phase = "to_beacon"

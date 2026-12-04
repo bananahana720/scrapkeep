@@ -5,12 +5,6 @@ const RunStore := preload("res://src/core/run_store.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SAFE1: a run file that loads as no run names why. A newer-schema file, a file changed on
-# disk into something unreadable and an ended run's tombstone each load with `refusal` set
-# and a player sentence (one line, no path); the file is never deleted or rewritten (the
-# unreadable one is moved aside whole as .bad). A booted Game's continue_refusal() is "" with
-# a good run and with no run, and the sentence for a refused one.
-
 const DIR := "user://run_store_refusal_test/"
 const PATH := DIR + "run.json"
 

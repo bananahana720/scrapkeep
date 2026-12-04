@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for ea699dc.
-# freed pilot clip big_cheer -> unlock in the PE-0 rescue action; cage geometry and timing pins stay.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -130,7 +128,6 @@ func _run() -> void:
 const GAMEPLAY_PINS := {
 	"ready_now()": "0060043e7f67817e46894fe11cf978a3303acd50dceacf9b14670d76a6ef120c",
 	"gauge()": "e06ffece5391077a014123fa855cf6ffc78a569453eb8c59fb73dc2f400a32cb",
-	# 2026-10-08 (wave 10 ST5): terms() reads the site row's prompt.
 	"terms()": "64019d70ab6e4a0d41b327aaabc14544c7e1ffa36f4b937fc4cb8ad6b9d669af",
 	"fire()": "d8de13993e8a10a3e061db6f46b2107a70a7b42e95a382cd57c9387cc07ad150",
 	"tick(delta: float)": "aef639e09a4397398ba5a3c0d1293ab5181c56c57360d9d4b812f578f3fef295",

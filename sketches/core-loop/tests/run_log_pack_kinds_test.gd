@@ -6,9 +6,6 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# Each stage row's packs entry carries the pack's faction and the kinds it spawned, in
-# spawn order, so a run line says what arrived, not only who sent it (EV-0624).
-
 var _game
 var _failures := 0
 var _frames := 0

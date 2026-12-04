@@ -10,28 +10,6 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# E1-11 and E2-07 (ruling ek): the six pilots' timing instruments on the aim reticle
-# (PILOT-CADENCE section 5.3, LEGIBILITY section 14.1). Read from real WeaponDriver snapshots:
-#   - Rivet: a chamber per round, hollow when spent, bone when loaded, copper (and larger) when hot;
-#     while reloading a sweep and a notch that is bracketed while it waits, mint while open, slate
-#     once spent;
-#   - Sable: an empty arc at rest, a fill in her colour (never mint) with the charge, one mint tick
-#     at full while held, empty once the bolt leaves;
-#   - Kest: nothing at rest or waiting, a mint chevron while the snap window is open, a solid bone
-#     chevron edged amber for the hit's flash, a thin slate chevron once spent;
-#   - Tarn: three hollow bars on a cross, filled beat by beat, bar three mint in its window, larger
-#     in his colour on the hit then all clear, slate with the count cleared when spent;
-#   - Tally: a hollow square, a heavier mint square in the PAID window, ledger cream for the PAID
-#     flash, slate once spent;
-#   - the Cannon: open dim brackets at rest, closing while the lane is painted, flush and mint in
-#     the lock, flush bone edged uranium green after the Rail, slate and opening for the Barrage;
-#   - hold_auto draws nothing;
-#   - no mark reaches within DOT_CLEAR px of the aim point, nothing is brass, mint marks only the
-#     press-now moment, every mark thins over the pilot, and the instrument adds no words;
-#   - the six instruments differ by silhouette, and each pilot's states differ without hue;
-#   - the reticle redraws on an instrument change, once more when a hit's flash ends, and goes
-#     still at rest.
-
 const DT := 1.0 / 60.0
 
 var _t := T.new("reticle_cadence_test")
@@ -97,7 +75,6 @@ static func _role_names(marks: Array) -> Array:
 	return out
 
 
-# Every rule a frame of the instrument keeps whatever its state.
 func _frame_rules(label: String, marks: Array, mint_roles: Array) -> void:
 	var nearest := INF
 	var brass := false
@@ -188,7 +165,6 @@ func _rivet() -> void:
 	_t.eq("Rivet notch hit: the first chamber is spent", _roles(marks, "chamber_spent").size(), 1)
 	_frame_rules("Rivet hot", marks, [])
 
-	# A top-up after three hot rounds: the hot rounds fire first, the plain ones after.
 	_step(drv, pat, Weapons.RAPID_LASER, Intent.new(), 14)
 	_step(drv, pat, Weapons.RAPID_LASER, _press())
 	_step(drv, pat, Weapons.RAPID_LASER, Intent.new(), 14)
@@ -200,7 +176,6 @@ func _rivet() -> void:
 	var hot_at: Vector2 = _roles(marks, "chamber_hot")[0]["at"]
 	_t.check("Rivet topped up: the hot rounds are next in line, from twelve", hot_at.y < 0.0 and absf(hot_at.x) < 0.001, str(hot_at))
 
-	# Spend the notch with an early press.
 	drv.reset(pat)
 	for i in 6:
 		_step(drv, pat, Weapons.RAPID_LASER, _press())
@@ -260,9 +235,6 @@ func _sable() -> void:
 	_t.eq("planted: a full charge not held shows no tick", _roles(full_let_go, "full_tick").size(), 0)
 
 
-# Sorts and rounds a frame's readings to their silhouette, with every colour dropped: shape (and a
-# polygon's corners, open or closed), place (to the nearest 45 degrees round the aim point and the
-# nearest px out from it), size and stroke.
 static func _silhouette(marks: Array) -> Array:
 	var out := []
 	for m in marks:
@@ -293,7 +265,6 @@ static func _luma(c: Color) -> float:
 	return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) * c.a
 
 
-# The brightest reading in a frame, in greyscale.
 static func _peak_luma(marks: Array) -> float:
 	var top := 0.0
 	for m in marks:
@@ -474,7 +445,6 @@ func _tally() -> void:
 		"rest %.2f open %.2f paid %.2f spent %.2f" % [_peak_luma(rest), _peak_luma(open), _peak_luma(hit), _peak_luma(spent)])
 
 
-# The inner face of the left bracket, in px from the aim point.
 static func _bracket_gap(marks: Array, role: String) -> float:
 	var left: Array = _roles(marks, role).filter(func(m): return (m["points"] as PackedVector2Array)[1].x < 0.0)
 	return -(left[0]["points"] as PackedVector2Array)[1].x if not left.is_empty() else -1.0
@@ -544,7 +514,6 @@ func _cannon() -> void:
 	_t.eq("Cannon after the Barrage: open brackets", _roles(AimReticle.cadence_marks(drv.state_snapshot(), tint), "bracket_rest").size(), 2)
 
 
-# The six instruments, each in its window-open frame and at rest, part by silhouette alone.
 func _silhouettes() -> void:
 	var frames := {
 		"Rivet": [{"trigger": "press", "mag": 6, "chamber": 6}, {"trigger": "press", "mag": 6, "chamber": 0, "reloading": true,
@@ -632,7 +601,6 @@ class _Player:
 	var kit := _Kit.new()
 
 
-# Over the pilot: every line and backing the instrument draws goes through _thin or _back.
 class _Probe extends AimReticle:
 	var thinned := 0
 	var backed := 0
@@ -707,7 +675,6 @@ func _redraws() -> void:
 	await _frames(1)
 	_t.check("a class colour change redraws", draws.n > before)
 
-	# Kest's snap: one redraw as it lands, one as its flash ends, still between and after.
 	reticle.cadence = {"trigger": "lob_snap", "window": "hit", "snap_token": 4}
 	before = draws.n
 	await _frames(1)

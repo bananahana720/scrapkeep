@@ -11,29 +11,10 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The pilot radio (Andrew 2026-10-17 20:02Z: a persistent HUD radio to switch, auto, skip and
-# turn off, playlists, and collectible tracks scaled to the challenge; design-v3/sound/RADIO.md):
-#   - the catalogue validates against the bus, with more takes than needed, legends, two or more
-#     Signal caches in every park, and at least one take on every content station;
-#   - the model: Live plays the score, Off silences, a fresh tune cuts in, a boss keeps its score
-#     unless the track is pinned, an empty station plays the score with no signal, a found take
-#     airs on its station, skip rotates, the dial wraps through Off, off returns to the last
-#     station, a premiere goes back after one airing, mixtapes keep their limits, and the state
-#     survives a save with unknown ids dropped;
-#   - on the real game in a run: the radio waits out a tune not heard yet, then holds a found
-#     take with the run's own parameters driving the band; Off mutes the music bus alone; a stage
-#     hit keeps the track; a Warden takes the air back unless the track is pinned; a found rule
-#     files, announces and premieres its take; the keys turn the dial; the dial draws on the HUD;
-#     a death hands the music back; the dial and mixtapes save.
-
 var _t := T.new("radio_test")
 var _game
 
 
-# A take plays its own pack once one is packaged at assets/music_ace/<take id>/; with no pack
-# the radio plays its parent record. All 81 takes are packaged, so each resolves to its manifest
-# (the Oggs are gitignored, the manifests are not); an id that is no take has none.
-# Rows that name a pack keep it.
 func _packs() -> void:
 	var ids := RadioTakes.take_ids()
 	var unpackaged := []
@@ -199,7 +180,6 @@ func _run() -> void:
 	deck.radio.track = a
 	deck.plan_now()
 	_t.eq("then the radio holds the take", audio.radio_hold, a)
-	# A packaged take plays its own pack; one with no manifest plays its parent record.
 	var played := a if MusicRows.take_manifest(a) != "" else RadioTakes.record_of(a)
 	_t.eq("the band plays the take's pack, else its record", audio.spinning, played)
 	_t.check("with the run's own parameters", audio.engine.parameter_source == Callable(audio, "sample_run_parameters"))
@@ -277,7 +257,6 @@ func _run() -> void:
 	var spots := {cache_take: [1.0, 2.0, 3.0]}
 	var cache_wanted: Array = RadioCache.wanted("park_dam", func(id): return profile.has_tune(id), spots)
 	_t.eq("a placed cache of the park is wanted", cache_wanted, [[cache_take, Vector3(1.0, 2.0, 3.0)]])
-	# 2026-10-17 (stage/alpha-w16): spots now cover several parks, so count only the dam's cache takes that have one.
 	var dam_spotted := RadioTakes.takes().filter(func(t): return (t["found"].get("on") == "cache" and t["found"].get("park") == "park_dam"
 		and RadioCache.spots().has(String(t["id"])))).size()
 	_t.eq("one with no spot is not", RadioCache.wanted("park_dam", func(id): return false, {}).size(), dam_spotted)
@@ -290,11 +269,8 @@ func _run() -> void:
 	_t.check("caches share their meshes and materials (made once, not per cache on the entry frame)",
 		cache._ring.mesh == twin._ring.mesh and cache._ring.material_override == twin._ring.material_override and cache._lamp.mesh == twin._lamp.mesh)
 	twin.free()
-	# W1-23: the cache draws the crew mast model, no Godot primitive.
 	var plain := cache.find_children("*", "MeshInstance3D", true, false).filter(func(v): return v.mesh is PrimitiveMesh)
 	_t.check("the cache draws its mast model, no plain shapes", cache.get_node_or_null("RadioMast") != null and plain.is_empty(), "%d plain" % plain.size())
-	# The cache is handed the game's own ball, as radio_deck hands it: the PlayerBall node sits at
-	# the origin for the whole run, so reach is measured from the ball, never from that node.
 	var ball: Vector3 = _game.ctx.player.ball_position()
 	_t.check("the ball is away from the PlayerBall node's own origin", ball.distance_to(_game.ctx.player.global_position) > RadioCache.REACH * 4.0, "ball at %s" % ball)
 	cache.player = _game.ctx.player
@@ -302,8 +278,6 @@ func _run() -> void:
 	cache._physics_process(0.0)
 	_t.check("a cache out of the ball's reach stays", not cache.is_queued_for_deletion() and not profile.has_tune(cache_take))
 	cache.global_position = ball - Vector3.UP
-	# A find is made in play. Under the summary or after a death the ball can still roll into a
-	# cache: nothing is filed, announced or premiered, and the cache stands for the next run.
 	var flow = _game.flow
 	var in_play_state: int = flow.state
 	var station_before: String = deck.radio.station

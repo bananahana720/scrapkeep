@@ -7,21 +7,12 @@ const BossPosture := preload("res://src/core/boss_posture.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# What the sitting leaves in the run log (LEGIBILITY): on a live slice game a posture
-# Warden is staggered twice by real rams, loses one chunk to a real harpoon smash, a real
-# reinforcement spawn arrives as a pack and a held synergy fires on a real ram. The line
-# the run leaves carries the table and the stage row's posture, packs and causes, with the
-# numbers the bus itself announced. A local fixture carries the default table id and a
-# posture block on its Warden's row. Contacts are real physics from placed starts;
-# every wait is counted in physics frames.
-
 const OUT := 58.0
 const NEAR := 5.0
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const SYNERGY := "wrecking_ball"
 
-# F6 2026-10-04: the default-table fixture now fights on posture, so its row carries a posture block.
 class PlatingGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -76,8 +67,6 @@ func _matched_force() -> float:
 	return force
 
 
-# One ram whose punch sits under the glance line, so the rule counts a glance: a light
-# ball (the heft override), then the usual one back.
 func _glance() -> void:
 	_combat.heft_override = 0.05
 	var punch: float = _combat.punch_of("ram", 1.0)
@@ -187,8 +176,6 @@ func _run() -> void:
 	await _smash(_top())
 	await _frames(2)
 	var lost: int = left - _warden.chunks_left()
-	# The wrecking ball's own strikes sit under the glance line of a plating of 110 as well, so the
-	# Warden counts more than the one glancing ram; the record must carry the Warden's own count.
 	var glanced: int = _warden.glances()
 	_game.flow.new_run()
 	var line := _last_line()
@@ -212,8 +199,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# A row describes its last attempt: a retry clears the packs and causes with the posture
-# block and counts the attempt, and what fires in the boss arena is not the stage's.
 func _retry_row() -> void:
 	var events = _game.events
 	events.pack_arrived.emit("fleet", Vector3.ZERO, [])

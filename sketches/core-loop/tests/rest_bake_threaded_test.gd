@@ -4,11 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 
-# A live game bakes the rest of the band on a worker (audio.gd's "presentation band bake"), and
-# --warm-band=1 bots then baked it again on the main thread, both cold and in step: a 4080 bot run
-# died in _prepare_wobble (scrapkeep#587). Here the worker bakes from a cold cache while the main
-# thread asks for the same bake: the main thread waits for the worker's pass, never runs beside it.
-
 var _t := T.new("rest_bake_threaded_test")
 
 

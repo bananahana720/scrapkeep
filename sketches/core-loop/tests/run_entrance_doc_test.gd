@@ -3,8 +3,6 @@ extends SceneTree
 const RunState := preload("res://src/core/run_state.gd")
 const Companion := preload("res://src/core/companion.gd")
 
-# The entrance document (RS1): a pure, versioned Dictionary that round-trips through JSON.
-
 var _failures := 0
 
 
@@ -49,8 +47,6 @@ func _companion_doc() -> Dictionary:
 
 
 func _initialize() -> void:
-	# (a) JSON round trip. The companion is a real one: a restore sanitizes it (Companion.sanitize),
-	# so a made-up shape would come back empty.
 	var a := _populated()
 	var doc_a := a.to_entrance_doc()
 	_check(RunState.validate_entrance_doc(doc_a) == "", "fresh doc validates: " + RunState.validate_entrance_doc(doc_a))
@@ -68,7 +64,6 @@ func _initialize() -> void:
 	_check(b.class_id() == "rivet" and b.cogs == 14 and b.companion == _companion_doc(), "class, cogs, companion")
 	_check(b.tree_picks == (["a1", "b2"] as Array[String]) and b.tree_allowed == 3, "tree picks")
 
-	# (b) a wrong-typed field is rejected and nothing changes.
 	var c := _populated()
 	var before := JSON.stringify(c.to_entrance_doc())
 	var bad := doc_a.duplicate(true)
@@ -78,7 +73,6 @@ func _initialize() -> void:
 	_check(not c.from_entrance_doc(bad), "wrong-typed doc rejected")
 	_check(JSON.stringify(c.to_entrance_doc()) == before, "live state unchanged after rejection")
 
-	# (c) newer schema.
 	var newer := doc_a.duplicate(true)
 	newer["schema"] = 99
 	var msg := RunState.validate_entrance_doc(newer)
@@ -86,7 +80,6 @@ func _initialize() -> void:
 	_check(not c.from_entrance_doc(newer), "schema 99 rejected")
 	_check(JSON.stringify(c.to_entrance_doc()) == before, "live state unchanged after schema reject")
 
-	# (d) merge by max.
 	var d := RunState.new(null)
 	d.retries_spent = {1: 3, 2: 1}
 	d.merge_retries_spent({1: 2, 2: 4, 3: 1})
@@ -95,7 +88,6 @@ func _initialize() -> void:
 	d.merge_retries_spent({"1": 0, "2": 2})
 	_check(d.retries_spent == {1: 3, 2: 4, 3: 1}, "merge never decreases")
 
-	# (e) absent cogs and companion.
 	var e_doc := doc_a.duplicate(true)
 	e_doc.erase("cogs")
 	e_doc.erase("companion")
@@ -103,7 +95,6 @@ func _initialize() -> void:
 	_check(e.from_entrance_doc(e_doc), "doc without cogs and companion applies")
 	_check(e.cogs == 0 and e.companion == {}, "absent cogs and companion restore as 0 and {}")
 
-	# (f) unknown key survives.
 	var f_doc = JSON.parse_string(JSON.stringify(doc_a))
 	f_doc["future_thing"] = {"n": 1, "list": ["q"]}
 	var f := RunState.new(null)

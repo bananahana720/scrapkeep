@@ -3,17 +3,6 @@ extends SceneTree
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The reticle does not hide the pilot (finding UF-06, UI principle P1). The pilot rides in view
-# inside the ball, and at the resting camera the aim point sits on them. While it does, the
-# reticle's dark tracks and fills drop away and its lines thin, and the aim point stays whole.
-#   - clear of the pilot the reticle is drawn at full strength;
-#   - on the pilot it is fully "over";
-#   - the change is gradual: it never jumps more than a third in 4 px;
-#   - the lines keep at least half their strength (the readings still read) and the dark
-#     parts keep at most a quarter (the pilot shows through);
-#   - planted: no pilot on screen means never over; a reticle with LINE_OVER 1 and BACK_OVER 1
-#     would not thin at all, and the judge below says so.
-
 var _t := T.new("reticle_over_pilot_test")
 
 

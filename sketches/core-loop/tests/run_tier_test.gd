@@ -1,8 +1,5 @@
 extends SceneTree
 # smoke: bots timeout=1800s
-# 2026-10-15 RT-CAP: a 20-seed whole-run replay (five batches of four child games) ran at 359.5 s
-# of the 360 s solo ceiling on a normal machine and timed out at load 55 to 59, so it moved to the
-# bot tier (npm run sketch:bots; sketch:gate runs both). Every check is unchanged.
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -27,69 +24,6 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const Cards := preload("res://src/core/director_cards.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
-# Re-pinned 2026-10-14 (coordinator): the KD2 flume merge c81cec4a changed stage 2's park data, so every
-# whole run moved. SG10 proved tier 0 equal to the pre-SG10 game on the old pins (b8b6605b passes them);
-# these are tier-0 replays at c81cec4a, without SG11, seeds 0..19, with the same script:
-# $HOME/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
-# --headless --path sketches/core-loop --script $HOME/scratch/w13/sol/sg10-tier-r5/base_replay.gd
-# -- --record-base --section=runtime --seed=N  (log: $HOME/scratch/w13/runtier-repin.log)
-# 2026-10-16 wave-15 re-pin (ruling RT1): the schedule hash now leaves out each park row's presentation
-# fields (recipe, fit); KD1-DRESS's three recipe renames had moved all 20. Whole runs unchanged.
-# 2026-10-16 PARK-WIN re-pin: crown_apron at 730.5 -> 731.5 (PW2) and the islands Warden anchor y
-# 80 -> 66 (PW1) are park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged.
-# 2026-10-17 HIGHDRAFT-ROSTER re-pin (#72): the Highdraft packs (ballast_heavy, gap_net) and the
-# Highdraft elite move the director schedule and the default run; recorded with --record-base.
-# 2026-10-17 stage/alpha-w16 combined re-pin: every admitted director-moving PR together (attack budget,
-# Foreman, specials, Dig and Highdraft rosters, #75 isle skirt); recorded with --record-base --section=runtime.
-# 2026-10-18 stage/alpha-w16 re-pin: cand 6f075df2, crown pass, #65, #73, #79, #96, #97, #98 and #99 together; recorded with --record-base --section=runtime.
-# 2026-10-18 Dig plated elites and Highdraft ring-outs (#69) merged onto stage/alpha-w17; recorded with --record-base --section=runtime.
-# 2026-10-18 stage/alpha-w17 re-record at 04eb0d00 (Gate lane): #125, #127, #129, #139, #140, #106, #142, #144, #105 and the #126
-# flume pass (park rows) together; recorded with --record-base --section=runtime, seeds 0..19 in four-wide batches.
-# 2026-10-19 stage/alpha-w17 re-record at 958bbdcd (Gate lane): the candidate stack's park PRs (#170 crown, #180 pit,
-# #183 islands, #185 dam rim_cache) move park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged.
-# 2026-10-21 headframe leg swing rows (World, #241 6326650261 ruling (a)): two park_pit rows and the headframe_legs route
-# move park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; recorded with --record-base --section=runtime --seed=N.
-# 2026-10-21 merge of stage/alpha-w18 0eb9c897 into claude/systems-b-w18 (after the plate_press removal): pins re-read from this test's own MEASURE lines (schedule0, tier0.hash), seeds 0..19.
-# 2026-10-22 merge of stage/alpha-w18 bc6d4e4b into #214 (World lane, after GPU row 24b PASS): #214's islands rows plus the
-# stage's pit swing rows; all 20 schedules moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), --section=runtime --seed=N.
-# 2026-10-22 (W18-PLATEPRESS on stage fe09d434): plate_press is plated_brute + swatter; pins re-read from this test's MEASURE lines.
-# 2026-10-22 merge of stage/alpha-w18 74682daf with the crown sentinel_50 and sentinel_36 moves (World lane): schedules re-read from this
-# test's own MEASURE lines (schedule0), whole-run hashes checked against BASE_RUN.
-# 2026-10-22 lava_channel_post_21i moved 7 m off the park_sinkhole bend bank (World, #241 6345347272 item 1): a park-row datum in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0).
-# 2026-10-22 merge of stage/alpha-w18 42ed00ee (B8: 21i move) into crowngap (#321): both moves change park-row data;
-# schedules re-read from this test's own MEASURE lines (schedule0), whole-run hashes checked against BASE_RUN.
-# 2026-10-22 main_tube_upper_post_11i and lava_channel_post_13i moved off their park_sinkhole washes (World, #241 comment 6352524432): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-22 merge of stage/alpha-w18 a777720a (B11: #321) into postbanks (#350): both change park-row data; schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-23 lava_channel_12, 13 and 21 reshaped to ease the sinkhole wash elbows A and B (World, #241 6354292643 item 3): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-23 merge of stage/alpha-w18 e564e2c3 (B17: #359 sinkhole elbows) into the drum kicker move (drum_lip_kicker 3.07 m east, World, #241 6357419327): both change park-row data; schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-23 lava_channel_14 and 20 shortened to ease the sinkhole wash elbows 14>15 and 19>20 (World, #241 6356545723): park-row data in the schedule hash; all 20 moved, whole-run hashes unchanged; pins read from this test's own MEASURE lines (schedule0), seeds 0..19.
-# 2026-10-23 merge of stage/alpha-w18 63261606 into #375 (Gate thread): schedules re-read from MEASURE (schedule0), seeds 0..19.
-# 2026-10-24 stage/alpha-w18 re-pin at 7eff47b0 (Gate thread, coordinator ruling): the w18 stack since c0763e81 (#385 rogue fleet, #391 boss
-# phases, #389 tunes, #402 roster, #406 first hour, #407 Cannon, #413 secrets, #416 Slag Bowl, #417, #418 and the rest) moves the
-# schedule and the default run on all 20 seeds; no bisect (ruling d). Pins read from this test's own MEASURE lines (schedule0, tier0.hash).
-# 2026-10-26 stage/alpha-w18 re-pin at 8d7ddd31 (fifteenth line: #480, #481, #483; ruling j integration commit): #481's
-# drum_lip_kicker move (x 256.07 -> 258.0, fit dropped) is park-row data in the schedule hash, so all 20 schedules moved;
-# #483 moves none (2afb6fb5, before #483, records the same 20). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N.
-# 2026-10-26 stage/alpha-w18 re-pin for the eighteenth line (#488, #490; ruling j integration commit): #488's dam park edge
-# (canyon walls, trimmed outskirts post fields, rebake) is park-row data in the schedule hash, so all 20 schedules moved; #490 moves
-# none (a38446ee, before #490, records the same 20). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N.
-# 2026-10-28 stage/alpha-w21 re-pin at b9880234 + #538 (ruling j integration commit): #529's cobalt pool (four catalogue rares join
-# AlphaDefs.PARTS) and #536's Warden-gate and shop cobalt floors move the schedule and the default run on 20 and 20 of 20 seeds.
-# Recorded with --record-base --section=runtime; the BASE lines equal this test's MEASURE lines (schedule0, tier0.hash) on all 20.
-# 2026-10-31 stage/alpha-w29 re-pin at ff9984e0 (ruling ba; ruling j integration commit): #602's flume pier nudges
-# (bend_zip_pier_7 z -144.5 -> -142.0, bluff_ride_pier_15 (172.1, 349.8) -> (174.4, 351.7)) are park-row data in the schedule hash,
-# so all 20 schedules moved; #597 and #600 before it and #601 and #603 after it move none (one-seed record per stack commit,
-# gate/w29-ff9984e0/bots-6.md). Whole-run hashes unchanged. Pins read from this test's own MEASURE lines (schedule0) at ff9984e0.
-# 2026-10-31 stage/alpha-w30 re-pin at 860ee797 (ruling j integration commit): #605's dam crevice fill is park-row data in the
-# schedule hash, so all 20 schedules moved; #608, #609 and #610 move none (the values equal #605's own record at a9c379cb,
-# #607 comment 6539679622). Whole-run hashes unchanged. Recorded with --record-base --section=runtime --seed=N at 860ee797.
-# 2026-11-14 PR 845 (world 1 difficulty stack re-land, merged with stage/alpha-w40 bd5b30f5 at 7077c2ee): the director
-# schedule moves with the stack (a third clock tier on world 1, mobs.clock_tiers_by_stage): all 20 schedules moved;
-# whole-run hashes unchanged. Recorded with --record-base --section=runtime.
-# 2026-11-15 stage/alpha-w41 re-pin at e2770d85 (wave 41 close): PR 957 (the new apron_yard_bowl row, apron_kicker_ramp size 5 -> 3)
-# and PR 1033 (apron_kicker and apron_kicker_ramp moved from (0,448) to (0,476)) are park-row data in the schedule hash, and the
-# pins were recorded for PR 845 on a tree without either: all 20 schedules moved; whole-run hashes unchanged (20 of 20 equal
-# BASE_RUN). Recorded with --record-base --section=runtime.
 const BASE_SCHEDULE := [
 	"bb999f4c53c79e6f9f537a8c186262ba00dfca034cd23955f59899071996fa6d",
 	"3e97fc76c7d8689474b3f6617f92008833864dd3c6d98e8661808c79ed6c6c8d",
@@ -112,20 +46,6 @@ const BASE_SCHEDULE := [
 	"9b032d2ff377f707107a6d816a5d47611c604e087b92824012d687bb9ab4a970",
 	"d6d5ad4004d9fa6a4e4ca5684627918cc1095024c5d0205b8acdee886a898919",
 ]
-# 2026-10-15 wave-14 re-pin at 8b507ffb (SQ9 speed bank, PC-POOL part rows, SQ19 offer weights and
-# the SQ9 free-rest fix move the default run; schedules unchanged): recorded with --record-base.
-# 2026-10-18 stage/alpha-w17 re-record at 04eb0d00: whole runs moved on seeds 3, 7, 12, 14, 15, 16, 17, 18, 19 (9 of 20); the others are
-# unchanged; recorded with BASE_SCHEDULE above.
-# 2026-10-19 answer weighting (Systems, #149: OFFER_WEIGHT 1.5 on the pilot's nemesis answers) merged with stage/alpha-w17
-# 1a7a7299: whole runs moved on all 20 seeds, schedules unchanged; recorded with --record-base --section=runtime, one seed at a time.
-# 2026-10-24 stage/alpha-w18 re-pin at 7eff47b0: whole runs moved on all 20 seeds with the schedules above; read from MEASURE (tier0.hash).
-# 2026-10-24 #445 (world 1 items: park table 45 parts + Spare Frame, actives on) merged with stage/alpha-w18 b3680e56 at d41cf373:
-# schedules and whole runs moved on all 20 seeds (ruling j integration re-pin); read from MEASURE (schedule0, tier0.hash).
-# 2026-10-28 stage/alpha-w21 re-pin at b9880234 + #538: the cobalt pool and floors (#529, #536); see the note above BASE_SCHEDULE.
-# 2026-11-08 invariants pass (#619, seed fixes): each stage's stream now starts from (session seed, run
-# seed, stage), scrap, gates and vaults roll on their own streams, and the shop shelf follows the run and
-# stage; whole runs moved on all 20 seeds, schedules unchanged (ruling ai re-pin row). Read from MEASURE
-# (tier0.hash) with a local 600 s child cap.
 const BASE_RUN := [
 	"8babc00b1e94f8338a027d36da9e0dc7ce6812a07df89244b97550b49f6249d7",
 	"04a345f88bbde7098be10a75a3dbbffdeff692606cbff46cd304ae4b46464b3e",
@@ -148,19 +68,6 @@ const BASE_RUN := [
 	"bb08fa81efda6f0f2d955abf4d3c9168dc3f03b44aa0b0fadf87243055005e1d",
 	"bec5276d1095eca34f2d073bc11a705fc450705f728e3e43a2f7b81abe476f3f",
 ]
-# 2026-11-17 Mac pins (ruling eb: the Mac Studio, Apple M5 Max arm64, Godot 4.7.2, is the gate machine). The Mac repeats
-# its own runs exactly, but Apple's sinf and cosf round differently from glibc's (tests/support/platform_pin.gd), so all
-# 20 schedules and all 20 whole runs hash differently there. These are the Mac values beside the Linux ones above, read
-# from this test's own MEASURE lines (schedule0, tier0.hash), seeds 0..19, on w43/gate-mac-reds at 30c61601 (stage
-# alpha-w43 35e0fc83 plus the gate reds commit; no schedule or run change against the stage). The Linux tables stay as
-# they were; a re-pin records both, one on each platform.
-# 2026-11-17 flume butte gap table (W1-102, branch w44/flume-climb-sites): gap_table and gap_table_kicker are park-row data in
-# the schedule hash, so all 20 Mac schedules moved; whole runs unchanged. Mac values re-read from this test's own MEASURE
-# lines (schedule0), seeds 0..19, on the Mac at the branch head, again after the review fix moved both rows. The Linux BASE_SCHEDULE above was not touched and needs
-# the same re-read on a Linux machine.
-# 2026-11-20 stage/alpha-w44 close at 212fb8e0 (Mac Studio): PR 1147 (W1-135a hook sites) and PR 1148 (W1-141a Spillway regions)
-# updated park-row data in the schedule hash, so all 20 Mac schedules moved; all 20 whole-run hashes (BASE_RUN_MAC) are unchanged.
-# Recorded with --record-base --section=runtime --seed=0..19 on the Mac; Linux BASE_SCHEDULE stays untouched (BACKLOG W1-147).
 const BASE_SCHEDULE_MAC := [
 	"dd75c78d6a7494a3f0b10564f8248d322dab58f150921a67446ecd47cec0bf4a",
 	"cf9a19fcc8d8713be47acd0a8d45c5a8551d7742a1a73b675c04012e2c1a7c2c",
@@ -183,10 +90,6 @@ const BASE_SCHEDULE_MAC := [
 	"05445ca42314c885d65bd068b81385bc161293e0ba222b29101f288b7b1ffd22",
 	"fc7d729d01859ccaab58ffd6aa9b3bed499c2142a20173d5abc125015124043a",
 ]
-# 2026-11-22 stage/alpha-w45 close at aac84da9 (Mac Studio): W45-B1/B2 items and ability mutations, W45-C heft-scaled
-# destructibles, and P2/P3/P5/P7 world/combat units moved all 20 whole-run hashes (BASE_RUN_MAC); all 20 Mac schedules
-# (BASE_SCHEDULE_MAC) are unchanged. Read from this test's own MEASURE lines (tier0.hash), seeds 0..19, on the Mac wave 45
-# gate (w45-aac84da9/scoped/logs/run_tier_test.log); Linux BASE_SCHEDULE and BASE_RUN stay untouched for W1-147 / W46-S1.
 const BASE_RUN_MAC := [
 	"77f791450c1bd44bc77484f8deb2fd879fa37bfe1aa21b97298b2294ac698da8",
 	"415cbc39bb601e9eb4f3203d21bcd828b10135801d0a6944e39c50702542b9e9",
@@ -257,8 +160,6 @@ func _parallel_runtime() -> void:
 			if record:
 				args.append("--record-base")
 			jobs.append({"script": "res://tests/run_tier_test.gd", "args": args})
-		# 300 s per batch of four (70 s before RT-CAP, then 150 s): the cap catches a hang, not a slow machine. A child
-		# runs 83 s alone and 158-164 s four at a time on the w30 gate box, where 150 s killed all 20.
 		var results := ChildRuns.run(jobs, 300.0)
 		for i in results.size():
 			var result: Dictionary = results[i]
@@ -275,10 +176,6 @@ func _hash(value) -> String:
 	digest.update(var_to_bytes(value))
 	return digest.finish().hex_encode()
 
-# 2026-10-16 (ruling RT1): the park rows without their presentation fields. A row's recipe and fit pick
-# the art it draws with and never reach the director, so a dressing swap must not move the schedule pin
-# (KD1-DRESS moved all 20 by renaming three recipes). clear_view is the strip the scenery keeps free of
-# trees behind a row; only src/presentation/spillway_scenery.gd reads it.
 const PRESENTATION_FIELDS := ["recipe", "fit", "clear_view"]
 
 static func _director_rows(rows: Array) -> Array:
@@ -290,9 +187,6 @@ static func _director_rows(rows: Array) -> Array:
 		kept.append(copy)
 	return kept
 
-# 2026-10-17 (SQ2, PR #15): each due spawn carries its arrival's pack number for the attacker
-# budget (attack_budget.gd). It copies a tag the director already drew and moves no spawn, so the
-# schedule pin leaves it out, as RT1 leaves out presentation fields.
 static func _without_pack(due: Array) -> Array:
 	var kept: Array[Dictionary] = []
 	for spawn in due:
@@ -337,15 +231,12 @@ func _component(seed_value: int, tier_value: int) -> Dictionary:
 		var measured := _schedule(d)
 		members += measured.members
 		if not record:
-			# The stage's last clock tier (mobs.clock_tiers_by_stage: +3 on world 1 since wave 37, +2 elsewhere).
 			var last_tier := Director.clock_tiers(d.dial_stage)
 			var cap_expected := mini(Director.HARD_CAP, roundi((6 + 2 * last_tier) * row.threat * row.pressure.pack_scale * config.cap_weight))
-			# The stage's own pace dial (mobs.interval_scale: the flume's 0.7 since W1-31, 1 elsewhere).
 			var stage_pace := ChallengeDials.stage_mult("mobs.interval_scale", d.dial_stage)
 			var interval_expected := maxf(Director.MIN_INTERVAL, (Director.BASE_INTERVAL - 0.7 * last_tier) / row.threat * row.pressure.interval_scale * stage_pace * config.interval_weight)
 			t.eq("independent cap seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.cap, cap_expected)
 			t.near("independent interval seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.interval, interval_expected)
-			# Ruling al: no tier raises enemy health.
 			t.near("health untouched seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], d.hp_scale(), row.threat)
 			t.eq("interval mode retained", d.mode, "interval")
 		var pay := {"kill_scrap": row.kill_scrap, "source_rarities": PartOffers.SOURCE_RARITIES,
@@ -380,7 +271,6 @@ func _stage_pay(seed_value: int, tier_value: int, stage_value: int) -> Dictionar
 	var expected_rare := 0
 	var measured := _schedule(game.world.director, 120)
 	var core_rows := []
-	# Settle committed event-win facts through the world consumer.
 	for win in 8:
 		game.world._publish([{"kind": "milestone", "id": "tier_fixture_%d" % win, "at": Vector2.ZERO}])
 		core_rows.append(game.run.bonus_cores)
@@ -395,7 +285,6 @@ func _stage_pay(seed_value: int, tier_value: int, stage_value: int) -> Dictionar
 	var rare_weight: float = ItemGen.TIER_WEIGHTS.rare * config.rare_weight
 	for draw in DRAWS:
 		expected_rare += int(oracle.randf() * (common_weight + rare_weight) >= common_weight)
-		# A single listed offer consumes the rarity draw and one bucket draw.
 		oracle.randf()
 		var picks: Array = Parts.roll(rng, ["common", "rare"], game.run.class_id(), [], 1)
 		pay_rows.append(picks)
@@ -444,11 +333,9 @@ func _settle_pair(seed_value: int) -> Array:
 		if stage_value == 1 and game.flow.has_method("choose_run_tier"):
 			t.check("production tier choice seed %d" % seed_value, game.flow.choose_run_tier(1))
 		elif game.run.has_method("selected_run_tier"):
-			# Controlled alternate entrance: only the chosen tier differs.
 			game.run._snapshot["run_tier"] = 1
 		game.flow.retry_stage()
 		var hard := _stage_pay(seed_value, 1, stage_value)
-		# Keep the next base stage on the original run's stream.
 		game.ctx.rng.state = stream_before_retry
 		for tier_value in [0, 1]:
 			var measured: Dictionary = base if tier_value == 0 else hard
@@ -497,12 +384,8 @@ func _card() -> void:
 	game.flow.show_start_card()
 	var card = game.flow.start_card
 	t.check("production start card appears", card.is_inside_tree() and card.showing() and card.is_processing_input())
-	# A fresh profile's card offers no mouse-only choice (picks are 1/2/3, the reroll V), so it keeps
-	# mouse look (w22 first-timer red team edge 3).
 	t.check("a fresh profile's start card keeps aim", not card.wants_pointer() and (game.capture_requests.is_empty() or game.capture_requests.back() == true)
 		and not game.menu_held(), "requests %s" % [game.capture_requests])
-	# With no menu held the pause menu can open over the card; while it is open the card's keys and
-	# clicks take nothing.
 	var menu = game.get_node_or_null("PauseMenu")
 	if menu != null:
 		menu.open()
@@ -539,7 +422,6 @@ func _card() -> void:
 	var hard: Dictionary = Cards.RUN_TIERS[1]
 	var expected_threat := "Threat: %d%% more crowd, %d%% shorter intervals, plated elite brutes" % [roundi(100.0 * (hard.cap_weight - 1.0)), roundi(100.0 * (1.0 - hard.interval_weight))]
 	var expected_pay := "Pay: %d%% more event cores and rare weight; gain cap %.1fx" % [roundi(100.0 * (hard.event_core_multiplier - 1.0)), RunTier.PAY_GAIN_CAP]
-	# The ladder is drawn (pips and gauges); the rung looked at writes its threat and pay before the press.
 	card.tier_button(1).grab_focus()
 	t.check("rendered pre-choice threat/pay", expected_threat in card.drawn_words()
 		and expected_pay in card.drawn_words() and game.run.selected_run_tier() == 0, "words %s" % [card.drawn_words()])
@@ -555,7 +437,6 @@ func _card() -> void:
 	game.test_mode = true
 	game.bot_driven = false
 	t.check("start-card clicks do not recapture cursor", game.capture_requests.back() == false)
-	# Esc with the card's cursor free (the pause menu held off) never quits a run.
 	var esc := InputEventKey.new()
 	esc.pressed = true
 	esc.keycode = KEY_ESCAPE
@@ -563,7 +444,6 @@ func _card() -> void:
 	game.test_mode = false
 	game._input(esc)
 	var in_run: int = game.quits
-	# The same Esc on a dead run's screen still quits (the state is set bare and put back).
 	var was: int = game.flow.state
 	game.flow.state = game.flow.DEAD
 	game._input(esc)
@@ -572,7 +452,6 @@ func _card() -> void:
 	game.bot_driven = false
 	t.check("Esc at the start card does not quit the run", in_run == 0 and game.flow.in_play(), "quits %d" % in_run)
 	t.eq("Esc outside play still quits", game.quits, 1)
-	# Click the actual tier button, then use viewport input for a pick.
 	card.tier_button(1).pressed.emit()
 	t.eq("scripted tier click reaches RunState", game.run.selected_run_tier(), 1)
 	t.eq("world director reads selected tier", game.world.director.run_tier(), 1)
@@ -583,8 +462,6 @@ func _card() -> void:
 	key.pressed = true
 	key.keycode = KEY_1
 	key.physical_keycode = KEY_1
-	# The workshop armed as in a launched game (ruling cl): the kit pick takes the screen from the
-	# start card and its own keys; with it closed the card comes back as the briefing and takes 1.
 	host.armed = true
 	host.open_pick()
 	t.check("the kit pick takes the screen from the start card", host.pick.is_open() and not card.showing())
@@ -723,7 +600,6 @@ func _continue_replay() -> void:
 		var hard: Dictionary = Cards.RUN_TIERS[1]
 		var threat := "Threat: %d%% more crowd, %d%% shorter intervals, plated elite brutes" % [roundi(100.0 * (hard.cap_weight - 1.0)), roundi(100.0 * (1.0 - hard.interval_weight))]
 		var pay := "Pay: %d%% more event cores and rare weight; gain cap %.1fx" % [roundi(100.0 * (hard.event_core_multiplier - 1.0)), RunTier.PAY_GAIN_CAP]
-		# The ladder is drawn (pips and gauges); the rung looked at writes its threat and pay before the press.
 		if card.tier_button(1) != null:
 			card.tier_button(1).grab_focus()
 		t.check(label + " visible pre-choice tier disclosure", card.ladder_shown() and "Crowd" in card.drawn_words() and "Pay" in card.drawn_words()
@@ -776,7 +652,6 @@ func _tier_zero_format() -> void:
 func _mouse_tiles() -> void:
 	game.bot_driven = false
 	paused = true
-	# The narrow offer's tiles must stay under the interactive card's 780 px floor, effect lines included.
 	var offers := [["cogs", "hot_rivets", "long_barrel"], ["loose_trigger", "magnet_spool", "spiral_wave"]]
 	for offer_index in offers.size():
 		for pick_index in 3:
@@ -791,7 +666,6 @@ func _mouse_tiles() -> void:
 			var widths := []
 			var total := StartCard.TILE_GAP * (tiles.size() - 1)
 			for tile in tiles:
-				# A tile is as wide as the wider of its name and the effect line under it.
 				var words := maxf(UiFonts.bold().get_string_size(tile.name, HORIZONTAL_ALIGNMENT_LEFT, -1, StartCard.FONT).x,
 					UiFonts.bold().get_string_size(tile.effect, HORIZONTAL_ALIGNMENT_LEFT, -1, StartCard.EFFECT_FONT).x)
 				var width := StartCard.PAD * 2.0 + StartCard.KEY + StartCard.GAP * 2.0 + StartCard.ICON + words
@@ -879,7 +753,6 @@ func _variants() -> void:
 	t.near("reconstruction enhanced effect once", Sheet.from_parts(loaded.parts).mods.get("weapon_rate", 1.0), expected_rate)
 	loaded.restore()
 	t.near("retry enhanced effect once", Sheet.from_parts(loaded.parts).mods.get("weapon_rate", 1.0), expected_rate)
-	# Deliberately attempt a second version through a save boundary.
 	var invalid := doc.duplicate(true)
 	invalid.parts.append("loose_trigger@tier1")
 	t.check("both-version entrance rejected", not loaded.from_entrance_doc(invalid))
@@ -891,7 +764,6 @@ func _variants() -> void:
 func _run() -> void:
 	paused = true
 	if game != null:
-		# Audio processes while paused; this fixture does not measure sound.
 		game.presentation.audio.process_mode = Node.PROCESS_MODE_DISABLED
 	if record or section in ["all", "runtime"]:
 		if only_seed < 0:

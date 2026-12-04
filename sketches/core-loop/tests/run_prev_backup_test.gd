@@ -4,9 +4,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# New run keeps the old save (owner ruling): before the first save of a new run replaces
-# run.json, its bytes are copied to run.json.prev. RunStore.restore_prev swaps it back in.
-
 const DIR := "user://run_prev_backup_test/"
 const PATH := DIR + "run.json"
 
