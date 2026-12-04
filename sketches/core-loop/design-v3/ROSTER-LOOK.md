@@ -354,7 +354,7 @@ The slots are the shared table in `hero_assets.gd:84-99`. Materials come from a 
 
 **The intake coil.** Today's three mint field rings under the seat are not drawn on the mecha (`shell_base.py:194-196`). Section 0.7 allows light only at the working device, and the concept pictures show no coil. Separable extra: a mint coil on the bottom hub, if Andrew misses the magnet read.
 
-**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's paint set is petrol, oxide and bone (`common.PAINT_SET`, `tools/blender/common.py:61`), and `hero_assets_test.gd:172, :205` fails any other paint vertex colour. HOBERMAN-BASE re-pins the test to add the two enamels, with a dated header, and samples the mulberry from Tally's picture.
+**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's paint set is petrol, oxide and bone (`common.PAINT_SET` in `tools/blender/common.py`), and the `paint_set` list in `tests/hero_assets_test.gd` fails any other paint vertex colour. HOBERMAN-BASE re-pins the test to add the two enamels and samples the mulberry from Tally's picture.
 
 **Value-opposite seat.** Lightness (L*) values computed from the hex colours:
 
@@ -429,7 +429,7 @@ The full unit briefs, with GOAL, VERIFY counts, TIMEBOX and merge order, are `P-
 - The `CORE_RADIUS` line from `shell_base.finish()`, at `CORE_LIMIT` once HOBERMAN-BASE lands.
 - The registry fold test.
 - `tools/coordinator/compile_check.sh` and `node scripts/sketch-lint.mjs --sketch core-loop`.
-- The unit's named tests, red then green. Re-pins carry dated headers.
+- The unit's named tests, red then green.
 - A fence check with `git diff --name-status` against SCOPE.
 
 ### Unit HOBERMAN-BASE (runs first)
@@ -452,11 +452,11 @@ The full unit briefs, with GOAL, VERIFY counts, TIMEBOX and merge order, are `P-
   - `cage_contract_test` fails on a shell with a `glass` or `requisition_tag` slot, a light node, or a `material_override`, and passes the neutral shell.
   - Chunks seat within 0.05 m of a hub or strut in a headless build at 36 chunks.
   - The `copper` slot is `Palette.COPPER` (`palette.gd:7`), metallic 0.6, roughness 0.4, and paint never tints it.
-  - `hero_assets_test` is green after the dated re-pin. The look rows boot with a dead-frame pass.
+  - `hero_assets_test` is green after the re-pin. The look rows boot with a dead-frame pass.
 
 ### Unit PD-SABLE
 
-- **SCOPE:** `tools/blender/world_one/shell_sable.py` (rewritten on `sb.hoberman`), a new `tools/blender/world_one/shell_sable_plates.py`, `assets/models/world_one/shell_sable.glb`, `shell_sable_c2.glb` to `_c5.glb` and the earned variant's base (`shell_sable_felt.glb`), the registry row and a layers fragment, and a dated re-pin of `tests/world_one_shell_sable_test.gd`. Forge draft: the gap panels and the rack. Body: the existing pilot GLB, from `rig_pilot.py -- sable` (`PILOT-RIG.md` "Reproduce"), unchanged unless the picture changes the pose.
+- **SCOPE:** `tools/blender/world_one/shell_sable.py` (rewritten on `sb.hoberman`), a new `tools/blender/world_one/shell_sable_plates.py`, `assets/models/world_one/shell_sable.glb`, `shell_sable_c2.glb` to `_c5.glb` and the earned variant's base (`shell_sable_felt.glb`), the registry row and a layers fragment, and a re-pin of `tests/world_one_shell_sable_test.gd`. Forge draft: the gap panels and the rack. Body: the existing pilot GLB, from `rig_pilot.py -- sable` (`PILOT-RIG.md` "Reproduce"), unchanged unless the picture changes the pose.
 - **ACCEPTANCE:**
   - Built from Sable's cleaned concept set; the recipe header names the pictures.
   - The coil mast, node `CoilMast`, rides a gap bracket at 11 o'clock and stands 0.20 m past the lattice (0.25 m at class V, one thicker mast). The spool bulges 0.12 m at 3 o'clock. Nothing breaks the outline at 1 o'clock.
@@ -557,7 +557,7 @@ PD-INT closes the wave: the verifier runs rule 10's greyscale test, the class I 
 8. Each pilot's earned variant (`CUSTOMIZE.md` section 8) shares the heft loader path.
 9. A new `copper` slot, so paint never tints hubs or windings.
 10. Value-opposite seat colours per pilot.
-11. Rivet's charcoal and Tally's mulberry enamels extend the paint set, with a dated re-pin.
+11. Rivet's charcoal and Tally's mulberry enamels extend the paint set, with a re-pin.
 12. Tarn's lattice is oxide, with bone and petrol on panels and seat only.
 13. Sable keeps one coil mast at 11 o'clock and no crown of spikes.
 14. The intake coil leaves the shell.
