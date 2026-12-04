@@ -1,25 +1,11 @@
 extends SceneTree
 # smoke: bots timeout=1200s
-# 2026-10-15 RS-CAP: the whole-flow interrupt replays ran at 131 s at load 3 and about 160 s under
-# load, and hit the 180 s default limit in three smokes, so the test moved to the bot tier
-# (npm run sketch:bots; sketch:gate runs both). Every check is unchanged.
 
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
-
-# Interrupted transitions (RS5): the process dies between two steps of a transition, and a fresh
-# Game loads whatever the files on disk hold. A kill is simulated by driving flow to the point,
-# freeing the Game with no further save, and booting a new one from the files. "Killed before the
-# write" is a store whose save or clear is dropped; "killed after the write" is the plain store.
-# For each step the resumed run must be the pre-step or the post-step entrance, never a mix:
-# stage, world, hp, max_hp, mass, cogs, parts, the earned-save flag and the entry pose all come from one
-# of the two documents. Also: the spent flag never goes back to unspent on disk once written, a profile unlock is never
-# lost once its save returned, nothing the run store leaves behind loads as corrupt, the file's
-# generation never goes down, and each hostile file (unreadable, newer_schema, invalid_run) is
-# named and leaves the title with New run only.
 
 const DIR := "user://run_save_interrupt_test/"
 const PATH := DIR + "run.json"
@@ -31,7 +17,6 @@ class TwoWorldGame extends "res://src/game.gd":
 		return TwoWorld
 
 
-# A store whose writes can be dropped, as if the process died just before them.
 class DropStore extends "res://src/core/run_store.gd":
 	var drop_saves := false
 	var drop_clear := false
@@ -154,13 +139,10 @@ func _bad_files() -> Array:
 	return out
 
 
-# What a fresh store makes of the file left behind: a valid run, or a tombstone/no run, and no
-# sign it judged the file corrupt (no refusal, no error sentence, nothing moved to .bad).
 func _loads_clean() -> bool:
 	var store := RunStore.new(PATH)
 	var doc := store.load()
 	var valid: bool = doc.is_empty() or RunState.validate_entrance_doc(doc) == ""
-	# An ended run's tombstone is a named refusal (run_ended), not damage.
 	var ended := store.refusal == RunStore.REFUSED_ENDED
 	return valid and (ended or (store.refusal == "" and store.last_error == "")) and _bad_files().is_empty()
 
@@ -199,8 +181,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# (1) Stage 2's entrance: the doc is written once the ball is placed. Killed before that write
-# the disk still holds stage 1's entrance; killed after, stage 2's, pose included.
 func _entrance_case(lose: bool) -> void:
 	var label := "entrance, killed %s the write" % ("before" if lose else "after")
 	_wipe()
@@ -214,7 +194,6 @@ func _entrance_case(lose: bool) -> void:
 	var post := _state(_game)
 	_tear(_game)
 	if lose:
-		# A write cut short leaves a half-written temp file beside the whole old one.
 		var tmp := FileAccess.open(PATH + ".4242.tmp", FileAccess.WRITE)
 		tmp.store_string('{"schema": 1, "generation": 9, "run": {"sta')
 		tmp.close()
@@ -231,10 +210,6 @@ func _entrance_case(lose: bool) -> void:
 	_tear(_game)
 
 
-# (2) The earned save spends once and saves the entrance with the flag. Killed before the write the
-# disk holds the unspent entrance (a lost spend, the save is given back); killed after, the spend.
-# The flag on disk never goes back, and a spend that was saved stays spent: the next death ends
-# the run. With the save part held, the lost spend lives on (the next death is saved again).
 func _retry_case(lose: bool) -> void:
 	var label := "earned save spend, killed %s the write" % ("before" if lose else "after")
 	_wipe()
@@ -255,11 +230,9 @@ func _retry_case(lose: bool) -> void:
 	_game = await _boot()
 	var resumed: bool = _game.flow.resume_run()
 	var back := _state(_game)
-	# The entrance is a checkpoint: only the flag differs from pre, whatever the hull did since.
 	var want := pre.duplicate()
 	want["save"] = not lose
 	var spent_after := _save_on_disk()
-	# One more death on the resumed run: a spent save is not handed back.
 	_kill(_game)
 	var ends_after: bool = _game.flow.state_name() == ("stage" if lose else "summary")
 	_report(label, alive and resumed and _same(back, want) and not _same(pre, post) \
@@ -269,9 +242,6 @@ func _retry_case(lose: bool) -> void:
 	_tear(_game)
 
 
-# (3) A boss kill earns the unlock and saves the profile straight away. Killed before that save
-# the profile holds no unlock and loads clean; once the save returned, no later save (the run's
-# end, a stale writer) takes the unlock back, and the run itself resumes at its entrance.
 func _boss_case() -> void:
 	_wipe()
 	var held := _profile_dir + "held.json"
@@ -290,9 +260,7 @@ func _boss_case() -> void:
 	var out := FileAccess.open(_profile_dir + "after.json", FileAccess.WRITE)
 	out.store_buffer(after_bytes)
 	out.close()
-	# The run file as the kill left it, kept before the run goes on and ends.
 	var run_bytes := FileAccess.get_file_as_bytes(PATH)
-	# The run goes on and ends: its profile saves must keep the unlock.
 	_kill(_game)
 	var ended: bool = _game.flow.state_name() == "summary"
 	var end_bytes := FileAccess.get_file_as_bytes(live_profile)
@@ -301,7 +269,6 @@ func _boss_case() -> void:
 	out.close()
 	_tear(_game)
 
-	# Killed before the save returned: the file the boss kill never wrote. A torn temp file beside it.
 	var tmp := FileAccess.open(held + ".4242.tmp", FileAccess.WRITE)
 	tmp.store_string('{"schema": 1, "generation": 9, "pilots": ["ta')
 	tmp.close()
@@ -313,7 +280,6 @@ func _boss_case() -> void:
 	var done := Profile.new(_profile_dir + "end.json")
 	var done_ok := done.load_profile() and done.has_pilot("tarn") and done.generation() >= after.generation()
 
-	# A stale writer that loaded the profile before the unlock saves over it: the merge keeps it.
 	DirAccess.copy_absolute(_profile_dir + "after.json", _profile_dir + "stale.json")
 	var stale := Profile.new(_profile_dir + "stale.json")
 	stale.load_profile()
@@ -339,9 +305,6 @@ func _boss_case() -> void:
 	_tear(_game)
 
 
-# (4) World 1 cleared, world 2's first entrance. Killed before the write the run resumes at the
-# stage-3 entrance with the earned save already spent; killed after, at stage 4 in world 2 with
-# the save still spent.
 func _world_case(lose: bool) -> void:
 	var label := "world transition, killed %s the write" % ("before" if lose else "after")
 	_wipe()
@@ -370,8 +333,6 @@ func _world_case(lose: bool) -> void:
 	_tear(_game)
 
 
-# (5) The run ends: the tombstone replaces the entrance. Killed before the clear the disk still
-# holds the last entrance (the next death ends the run, as it would have); killed after, no run and the title offers none.
 func _end_case(lose: bool) -> void:
 	var label := "run end, killed %s the tombstone" % ("before" if lose else "after")
 	_wipe()
@@ -401,8 +362,6 @@ func _end_case(lose: bool) -> void:
 	_tear(_game)
 
 
-# A crash mid-run after the earned save was spent and then New run (not Continue): the new run does
-# not inherit the old run's spent save, and the generation keeps rising.
 func _new_run_case() -> void:
 	_wipe()
 	_game = await _boot()
@@ -428,8 +387,6 @@ func _write_file(file_path: String, text: String) -> void:
 	file.close()
 
 
-# One hostile file per refusal cause. The store names it on load(), and a booted Game's title
-# (flow.saved_run) offers no Continue, names the same cause, and a New run goes on.
 func _hostile_cases() -> void:
 	_wipe()
 	_game = await _boot()
@@ -463,7 +420,6 @@ func _hostile_cases() -> void:
 		_write_file(PATH, cases[cause])
 		var bytes := FileAccess.get_file_as_bytes(PATH)
 		_game = await _boot()
-		# The boot's title already read the file once; the fields below are what it shows.
 		var cause_shown: String = _game.flow.saved_run_cause
 		var offered: bool = _game.flow.continue_ready
 		var resumed: bool = _game.flow.resume_run() if cause == "newer_schema" else false

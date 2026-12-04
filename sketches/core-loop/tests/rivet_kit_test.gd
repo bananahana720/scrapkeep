@@ -14,12 +14,6 @@ const AudioRows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# PC-RIVET, 2026-10-11 (design-v3/pilots/rivet.md sections 2.3, 9 and 10). Expected: 54 checks,
-# 2026-10-12 (PC-RIVET round 3): arrival preview, early cues, shared guard feedback and cue gain/key.
-# 2026-10-12 (PC-RIVET r4): 45 -> 50, inspect actual PCM cue offsets and duration at key 3.
-# 2026-10-12 (coordinator, KE9 r1 gate): 50 -> 51, a freed target drops its pulse without an error.
-# including the count assertion, so an empty or short run fails. Real game and router, scripted
-# calm shelf with no AI attacks; the kit is stepped by hand so every number is read on its tick.
 const DT := 1.0 / 60.0
 const SHELF := Vector3(-45.0, 122.0, 6.0)
 class TimingAudio:
@@ -31,8 +25,6 @@ class TimingAudio:
 		super._start(kind, sound, stream, volume, pitch, bus)
 
 
-# Read the first nonzero PCM sample after an instrument's silent gap. Convert the
-# sample position through the pitch actually passed to playback, into physical seconds.
 func _sound_time(played: Dictionary, after_seconds: float) -> float:
 	var wav: AudioStreamWAV = played["stream"]
 	for i in range(int(after_seconds * wav.mix_rate), wav.data.size() / 2):
@@ -98,8 +90,6 @@ func _boot() -> void:
 	_player.fit_class(def)
 	await _sim(0.6)
 	_kit = _combat.get_node("RivetKit")
-	# Full Cut lands on its peak tick here, as before the worker carve; rivet_full_cut_late_test
-	# checks the late landing.
 	_kit.cut_ticks = 0
 	_player.set_physics_process(false)
 	_combat.set_physics_process(false)
@@ -220,8 +210,6 @@ func _punch_of(row: Array) -> float:
 	return float(_combat.punch_of(String(row[1]), float(row[2])))
 
 
-# Parks share one Shape3D across many colliders: each placement keeps its own build, so the
-# terrain warm-up does not rebuild every one of them each time (a 100-175 ms tick in a park).
 func _shared_shape_cache() -> void:
 	var cache := TerrainFaces.new()
 	var box := BoxShape3D.new()
@@ -238,9 +226,6 @@ func _shared_shape_cache() -> void:
 	_level_ground_budget()
 
 
-# Andrew's 18 Oct ruling (option B): a Breach on level park ground hits on the landing tick. The
-# kit's landing budget is bigger on level ground, smaller than the shares of a heavy carve, and a
-# lowered late_work lowers both; the threshold is the one the ruling names.
 func _level_ground_budget() -> void:
 	_t.check("level ground: the landing budget is bigger on level ground, a lowered late_work lowers both",
 		_kit.landing_work(true) > _kit.landing_work(false) and _kit.landing_work(false) == Kit.LANDING_WORK and _kit.landing_work(true) == Kit.LEVEL_LANDING_WORK
@@ -272,7 +257,6 @@ func _run() -> void:
 	_t.eq("Line Drive is a tap", _player.abilities.gauge("line"), null)
 	_t.eq("Q is Foundry Cutter", _player.abilities.ultimate_id, "foundry_cutter")
 
-	# The punch at cruise: a ram at 0.6 x 14 = 8.4, the pulse arrives after distance / 150 s.
 	var a := _enemy("chaser", 15.0)
 	_player.state.velocity = Vector3(14.0, 0.0, 0.0)
 	var want: float = _combat.punch_of("ram", 8.4)
@@ -289,7 +273,6 @@ func _run() -> void:
 	_t.check("the line stays latched on the machine", _player.kit.hooked and _player.kit.on_body and _player.kit.anchor_body == a)
 	_t.eq("Line Drive refuses a pick while cooling", _player.abilities.ready("line"), false)
 
-	# A target freed while its pulse runs drops the pulse without a script error (KE9 r1 gate).
 	await _fresh()
 	var gone := _enemy("chaser", 15.0)
 	_cast(gone)
@@ -298,7 +281,6 @@ func _run() -> void:
 	_kit.step(0.2)
 	_t.check("a freed target's pulse is dropped", pending == 1 and _kit.pulses.is_empty(), "%d then %d" % [pending, _kit.pulses.size()])
 
-	# The floor: a slow ball still punches at 8. Chain and sprint multiply.
 	await _fresh()
 	a = _enemy("chaser", 15.0)
 	_cast(a)
@@ -325,7 +307,6 @@ func _run() -> void:
 	_player.kit.sprinting = false
 	_t.near("sprinting punches x1.25", sprint_punch / _combat.punch_of("ram", 8.0), 1.25, 0.001)
 
-	# The drawn arrow is the committed throw; a punched machine pins the one behind it.
 	await _fresh()
 	a = _enemy("chaser", 12.0)
 	var b := _enemy("chaser", 12.0 + 2.0 * _combat.hull_radius(a) + 1.0)
@@ -353,7 +334,6 @@ func _run() -> void:
 	_t.check("the punched machine pins the one 1 m behind", _pinned.has(b.get_instance_id()), str(_pinned))
 	_t.check("the first pinning punch queues the Line Drive card", _kit._cards.has("rivet_line_drive"), str(_kit._cards.keys()))
 
-	# The haul: a world bite drags the ball straight in, crowd control slides off, it lets go short.
 	await _fresh()
 	_player.body().freeze = false
 	var anchor: Vector3 = _player.ball_position() + Vector3(30.0, 0.0, 0.0)
@@ -386,7 +366,6 @@ func _run() -> void:
 	_t.check("the speed is kept", _player.state.velocity.length() >= 24.0 - 0.01, str(_player.state.velocity.length()))
 	_player.body().freeze = true
 
-	# The load: no line loads, the bite carries it; a late bite carries nothing.
 	await _fresh()
 	a = _enemy("chaser", 15.0)
 	_cast()
@@ -427,7 +406,6 @@ func _run() -> void:
 	var body_cues: Array = audio.cue_log.filter(func(row): return row[1] == "rivet_line_punch" and row[2] == "now")
 	_t.check("a chained punch cue uses trim plus priority in the live key", body_cues.size() == 1 and is_equal_approx(float(body_cues[0][5]), Bank.trim_db("rivet_line_punch") + audio.PRIORITY_DB[AudioRows.priority("line_skill_fired")]) and is_equal_approx(float(body_cues[0][4]), Harmony.ratio(audio.live_key())), str(body_cues))
 
-	# A Warden's closed guard takes posture only, capped, and never moves; a boss takes half.
 	await _fresh()
 	var warden := _enemy("warden", 15.0)
 	warden.set_physics_process(false)
@@ -457,7 +435,6 @@ func _run() -> void:
 	_t.near("a boss takes x0.5", _punch_of(_hits(boss)[0]) / _combat.punch_of("ram", 8.0) if _hits(boss).size() == 1 else -1.0, 0.5, 0.001)
 	_t.eq("a boss is not knocked", boss._knock, Vector3.ZERO)
 
-	# Slot 2 through the bar: pick 2, click, release draws and commits the same 12 m ring.
 	await _fresh()
 	_tick({"slot_pick": 1, "fire_pressed": true, "fire_held": true}, 0.0)
 	_tick({"fire_released": true}, 0.0)

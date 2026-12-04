@@ -3,24 +3,11 @@ extends SceneTree
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Wave 19, "No free retry": a death ends the run, so no player-facing line may promise a free
-# stage retry. The guard scans the card's docs (README, CONTRACTS, DESIGN-NOTES), the string
-# literals in src/ui/*.gd (field_notes.gd included) and the radio catalogue for the retired
-# phrasing. Three parts:
-#   (a) a planted positive control: the matcher flags every known-bad line, including the old
-#       README sentence;
-#   (b) a held-out negative set of legitimate current lines (the hold-R restart, the no-free-retry
-#       statement, code names) that must all pass unflagged;
-#   (c) the real files carry no flagged line. There is no allowlist.
-# The phrases are narrow on purpose: internal stage and arena retries still exist in the code and
-# the contracts, so the bare word "retry" is not flagged.
-
 const DOCS := ["res://README.md", "res://CONTRACTS.md", "res://DESIGN-NOTES.md"]
 const CATALOGUE := "res://assets/radio/catalogue.json"
 const UI_DIR := "res://src/ui"
 const LITERAL := "\"(?:[^\"\\\\]|\\\\.)*\""
 
-# Case-insensitive phrases.
 const PHRASES := [
 	"\\bpress r\\b",
 	"back at the stage start",
@@ -33,7 +20,6 @@ const PHRASES := [
 	"death screen offers",
 	"(?<!no )\\bretry the stage\\b",
 ]
-# Case-sensitive: a capitalised Retry as a button or menu label (quoted, bracketed or a table cell).
 const LABELS := [
 	"[\"'\\[|]\\s*Retry\\s*[\"'\\]|]",
 	"(?<!no )\\bRetry (button|menu|stage)\\b",
@@ -118,7 +104,6 @@ func _lines(path: String) -> Array:
 	return Array(SourceScan.text(_t, path).split("\n"))
 
 
-# The string literals on each non-comment line of a script, with the line number kept.
 func _literals(text: String) -> Array:
 	var out: Array = []
 	for line in text.split("\n"):

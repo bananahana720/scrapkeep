@@ -5,19 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 
-# SR10 in the parks: Hold the Relay stands in the Spillway dam (stage 1) and the Highdraft
-# islands (stage 5) as an opt-in activity with a stake post at its mast.
-# (a) each park builds one relay site with a registered stake post, and the word shows the
-#     stake before commit;
-# (b) the post stands outside the ring: a ball at the post is E's target and starts nothing;
-#     holds walk the stake up and the prompt names what the next hold does;
-# (c) on the dam at k = 3, killing what arrives: rolling into the ring starts the event, the
-#     charge completes, the relay buys exactly waves x (1 + k) packs, sends 1 + k minibosses,
-#     never stands more than its attacker budget and keeps every two arrivals pack_gap_s apart;
-# (d) the win leaves one pickup that adds exactly 1 + k parts;
-# (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
-#     loss with the ball still in the ring does not restart it inside retry_s.
-
 const Cards := preload("res://src/core/director_cards.gd")
 
 const SEED := 23
@@ -117,7 +104,6 @@ func _dam() -> void:
 				fresh += 1
 		if fresh > 0:
 			arrivals.append(frame)
-		# Clear the packs each beat so the cap never holds a buy back; minibosses stay.
 		if frame % 30 == 29:
 			for enemy in s.pack + s.minibosses:
 				if is_instance_valid(enemy):
@@ -164,7 +150,6 @@ func _islands() -> void:
 	var budget: int = _game.world.activities.relay_budget(s)
 	_t.check("a k = 4 relay left alone fills its budget and never passes it", peak <= budget and peak > budget - s.rule["pack"].size(),
 		"peak %d budget %d" % [peak, budget])
-	# A loss with the ball still in the ring waits out retry_s before the relay can start again.
 	var starts_before := _started
 	s.relay.elapsed = s.relay.WINDOW - 0.001
 	for frame in 90:

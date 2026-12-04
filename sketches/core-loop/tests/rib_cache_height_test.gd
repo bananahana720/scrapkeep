@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Rib cache panels stand at a readable height over whatever surface is under them, on the real
-# Spillway (park table, calm): stage 1 park_dam and stage 2 park_flume. Each panel sits
-# CACHE_LIFT above the first surface a ray finds straight below it. Red team on f7af1604: the
-# flume's crew_ledges graph node is at y 76.5 under a deck at 77.5, so a lift from the node y
-# left the panel 0.2 m above the deck. Every spot the stage's pool can draw (POOL_DRAWS seeds)
-# has a surface in the placement ray's window, so none falls back to its node y, and that surface
-# is no wall: the dam's (64, -232) node sits on a dome's 72 degree flank, 6 m over the floor.
-# smoke: solo timeout=240s
-
 const WAIT_TICKS := 600
 const CACHE_LIFT := 1.2
 const LIFT_SLACK := 0.15

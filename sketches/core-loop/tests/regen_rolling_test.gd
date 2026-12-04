@@ -7,11 +7,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling cu, call 1: health regenerates only while the ball rolls at cruise or above. World 1 ships
-# pilot.regen_rolling_by_stage on (1/1/0/0/0/0). The rule on a bare run state, then the wiring on the real
-# game: a ball parked on the dam does not heal, and the same parked ball with the dial off (the planted case,
-# the game before this unit) does. The wait after a hit and the rate are what they were.
-
 const REGEN_OFF := {"pilot.regen_rolling_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
 const H := 1.0 / 60.0
 
@@ -23,7 +18,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Hull healed over `seconds` from half health, the last hit long past.
 func _healed(run, seconds: float, rolling: bool) -> float:
 	run.hp = run.max_hp * 0.5
 	run.since_damage = 99.0
@@ -44,7 +38,6 @@ func _rules() -> void:
 	_t.check("04 the dam heals only a rolling ball", run.regen_needs_roll())
 	_t.near("05 a rolling ball heals at the old rate", _healed(run, 2.0, true), RunState.REGEN_RATE * 2.0, 0.2)
 	_t.near("06 a ball below the cruise tier heals nothing", _healed(run, 10.0, false), 0.0)
-	# The wait after a hit runs at any speed: parked through it, then rolling, heals at once.
 	run.hp = run.max_hp * 0.5
 	run.since_damage = 0.0
 	for i in int((RunState.REGEN_DELAY + 1.0) / H):
@@ -57,8 +50,6 @@ func _rules() -> void:
 	run.stage = 3
 	_t.check("09 the Dig inherits the rolling-regen rule", run.regen_needs_roll())
 	_t.near("10 a parked ball does not heal in the Dig", _healed(run, 2.0, false), 0.0)
-	# The planted case: the dial off is the game before this unit; the parked ball on the dam must heal, or
-	# check 06 says nothing about the rule.
 	run.stage = 1
 	ChallengeDials.set_overrides(REGEN_OFF)
 	_t.near("11 planted: with the dial off a parked ball heals on the dam", _healed(run, 2.0, false), RunState.REGEN_RATE * 2.0, 0.2)
@@ -79,14 +70,12 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-# Holds the ball still for `count` frames: the dam's slope would roll a ball that is only let go.
 func _park(count: int) -> void:
 	for i in count:
 		_game.player.set_velocity_now(Vector3.ZERO, "parked")
 		await physics_frame
 
 
-# The real game, a ball parked on the dam: hull gained over three seconds, the last hit long past.
 func _parked_gain() -> float:
 	_game.run.hp = _game.run.max_hp * 0.5
 	_game.run.since_damage = 99.0

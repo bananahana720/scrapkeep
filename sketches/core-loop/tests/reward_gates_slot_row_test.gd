@@ -1,20 +1,9 @@
 extends SceneTree
 
-# A park with one gate slot stands more gates in a row centred on it, across its facing (reward_gates.gd
-# _slot_plan), not at the ordinary placement. The pit and the sinkhole author one slot; a two-gate
-# offer there once used the ordinary placement, and in the sinkhole's bowl every candidate climbs,
-# so seed 6 skipper (row 31's run, #351) got gates on the rim 4 m up a bank and stalled in "gates".
-# Checked on the real park files, from that ball in the bowl (a fixed plan ignores the ball): two and
-# three gates get the slot row; one gate keeps the slot; the pit's row lies across its slot; a
-# three-slot park keeps its slots for three gates. Four gates (W1-62: a quick break's arch beside the
-# first Warden's hot-wired one) stand on the dam's slot row at its spacing; on a Highdraft island a
-# row spot past the slots never stands off the slots' ground (it falls back to the ordinary placement).
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 
-# The seed 6 opening: the ball on the bowl's south slope after the Warden fight, heading north.
 const BOWL_BALL := Vector3(0.226, -101.56, 385.326)
 const BOWL_HEADING := Vector3(0.084, 0.0, -0.996)
 
@@ -28,7 +17,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera, as the game's; without one it prints an error each run.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -63,7 +51,6 @@ func _run() -> void:
 	terrain.use(2)
 	var pit_slot: Vector2 = terrain.map().gate_slots[0]["at"]
 	var pit := _plan(gates, 2, Vector3(0.0, -100.0, 255.0), Vector3.FORWARD)
-	# The pit's slot faces +z, so its row runs along x.
 	t.check("the pit's two gates stand on its slot row", pit.get("fixed", false) and _row(pit, pit_slot, Vector2(-1, 0), 18.0),
 		str(pit.get("spots")))
 
@@ -104,7 +91,6 @@ func _plan(gates, count: int, ball: Vector3, heading: Vector3) -> Dictionary:
 	return gates.choose_placement(ball, heading)
 
 
-# The spots stand in one row through centre along side, gap apart, in order.
 func _row(plan: Dictionary, centre: Vector2, side: Vector2, gap: float) -> bool:
 	var spots: Array = plan.get("spots", [])
 	if spots.is_empty():

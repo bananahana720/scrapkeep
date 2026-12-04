@@ -1,8 +1,4 @@
 extends SceneTree
-# 2026-10-09 (w12 SWAP-BASE): every row of recipe_props.gd ROWS loads, and shells() puts one fading view per shell under
-# a parent with its slot materials. Broken-rule guard: a row whose shell path is missing fails the load check.
-# 2026-10-09 (w12 SWAP-LOADER): rows name their base GLBs and shell list; base() puts one shadowed, unfaded view per base
-# mesh node with every surface in its slot. The seven live alpha objects are rows, the valve as two frames.
 
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -93,8 +89,6 @@ func _check_base(key: String, xform: Transform3D) -> void:
 	parent.free()
 
 
-# 2026-10-10 (w13 LANTERN-SHELLS): the game's beacon carries the base GLB (frame and lens) and both lantern detail shells
-# in the scene tree, each shell with the visibility range of its ROWS row.
 func _check_beacon() -> void:
 	var beacon := Beacon.new()
 	root.add_child(beacon)

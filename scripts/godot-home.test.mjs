@@ -90,7 +90,6 @@ const SPELLS_GODOT_PATH = {
     "a message that says where the cloud installs Godot",
   ".agents/skills/scrapkeep-verify-game/scripts/doctor.sh":
     "a message that says where to install Godot",
-  "sketches/core-loop/tests/run_tier_test.gd": "a dated re-pin note records the command it ran",
   "project-guide/handoff/shared/structure-sweep/pool.tsv":
     "the sweep's task pool quotes the search that found the copies",
 };

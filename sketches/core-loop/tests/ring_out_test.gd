@@ -5,11 +5,6 @@ const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ring-outs (design-v3/WORLD-ROSTERS.md, Andrew's "Ring-outs" tap): in the Highdraft an enemy
-# knocked off an island edge is gone and counts as the pilot's kill. A knock that leaves it on
-# the island, a throw that lands back on it, an enemy that walks off with no knock, and the
-# kept kinds are not rung out. The Spillway keeps its rescue.
-
 class HighdraftGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/highdraft_world_three_defs.gd")
@@ -50,7 +45,6 @@ func _boot(highdraft: bool) -> void:
 	game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): killed.append(kind))
 
 
-# A spot on the spawn island, `out` metres from its centre toward +Z, on its flat top.
 func _on_island(out: float) -> Vector3:
 	var island: Dictionary = Highdraft.ISLANDS["spawn"]
 	var at := Vector3(island["at"].x, 0.0, island["at"].y + out)
@@ -66,7 +60,6 @@ func _spawn(at: Vector3):
 
 
 func _edge() -> void:
-	# The ball sits on the far side of the island, so nothing else reaches the lobber.
 	game.player.reset_to(_on_island(-12.0))
 	var unit = await _spawn(_on_island(15.0))
 	t.check("rings out in the Highdraft", unit.ring_outs_here(), "world %d" % game.ctx.terrain.world())
@@ -81,7 +74,6 @@ func _edge() -> void:
 	t.check("enemy_killed follows the ring-out", killed.has("lobber"), "")
 
 
-# The ball's own ram (player_ball.gd) at its plain strength, on a lobber at the rim.
 func _ram() -> void:
 	rung.clear()
 	var unit = await _spawn(_on_island(17.5))
@@ -93,9 +85,6 @@ func _ram() -> void:
 	t.check("a plain ram rings out a lobber at the rim", rung.has("lobber"), "%d frames" % frames)
 
 
-# A ram straight down a beacon ramp (map_highdraft.gd RAMPS, 14 m over 44 m) slides the
-# enemy downhill, part on its feet and part in a hop over the ramp: it drops metres but the
-# ground under it stays close, so it is not rung out.
 func _ramp() -> void:
 	rung.clear()
 	var line: Dictionary = Highdraft.new().ramp_line(Highdraft.RAMPS[0])
@@ -106,7 +95,6 @@ func _ramp() -> void:
 	var z := spot.y
 	var unit = await _spawn(at)
 	var start: float = unit.global_position.y
-	# A ram at a light enemy's speed: the knock is per weight.
 	unit.knock(Vector3(down.x, 0.0, down.y) + Vector3.UP * 0.35, Augments.RAM_KNOCK * unit.weight)
 	var lowest := start
 	for frame in 150:
@@ -144,7 +132,6 @@ func _walks_off() -> void:
 	var unit = game.combat.spawn_enemy("lobber", past)
 	unit.hp = 100000.0
 	await _frames(5)
-	# A bolt knocks it while it falls: the knock struck it in the air, so it opens nothing.
 	unit.knock(Vector3(0.0, 0.0, 1.0), 30.0 * unit.weight)
 	await _frames(120)
 	t.check("one that drops off with no knock, or is knocked mid-fall, is not rung out", is_instance_valid(unit) and not unit.is_dead() and rung.is_empty(), "y %.1f" % unit.global_position.y)

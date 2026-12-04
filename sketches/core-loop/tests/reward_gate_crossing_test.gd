@@ -1,9 +1,5 @@
 extends SceneTree
 
-# A ball that rolls between a reward arch's posts and under its crossbar takes that arch's part at any
-# height, mid-jump included. Height is its own bound (the crossbar); it never counts as a sideways miss.
-# Free-placed gates count a crossing from the near side only; gates on a map's slots count the far side too.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -103,8 +99,6 @@ func _fab_cross(fabs, height: float, lateral: float, from_far: bool) -> bool:
 	return crossings.size() == 1 and crossings[0] == fab
 
 
-# Opens one gate, then moves the ball through its plane at `height` over the gate's base and `lateral`
-# metres across the way through; returns whether the part was chosen.
 func _cross(gates, height: float, lateral: float, from_far: bool) -> bool:
 	var picked := []
 	var take := func(id: String) -> void: picked.append(id)

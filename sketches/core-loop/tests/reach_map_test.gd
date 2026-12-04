@@ -7,12 +7,6 @@ const Reach := preload("res://src/world/map_reach.gd")
 const TraversalLine := preload("res://tools/traversal_line.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The slice table's Cable Reach (unit Z3): the built terrain has Sable's sweeper and dive, the
-# berm and the kicker at the heights the layout sheet computed (Sable's two re-stated in round two); every post and wall this map
-# adds stands on its ground; a ball-sized sphere swept along each pilot's authored line meets
-# nothing but Rivet's cracked wall; Sable's line has no lip or kerb; and the three-stage
-# game's gorge is untouched.
-
 const HEIGHT_TOLERANCE := 0.5
 const FOOT_DEPTH := 1.5
 const STEP_RISE := 0.3
@@ -29,8 +23,6 @@ const POINTS := [
 	{"at": Vector2(-28.0, 134.0), "h": -6.55, "what": "the bay's cradle"},
 	{"at": Vector2(0.0, -160.0), "h": 57.2, "what": "the spawn"},
 ]
-# Sable's line is walked from the sweeper's first waypoint (index 2) to the merge under the bridges
-# (the first waypoint at or past z 44). No stretch of it is meant to be flown: the dive is a ramp.
 const LINE_FROM := 2
 const MERGE_Z := 44.0
 const FLOWN_STRETCHES := []
@@ -101,9 +93,6 @@ func _check_heights() -> void:
 			"%s: built %.2f, sheet %.2f, within %.1f m" % [p["what"], h, p["h"], HEIGHT_TOLERANCE])
 
 
-# Every post and wall the Reach adds: the collider's bottom is at or below the lowest ground
-# under its footprint edge (nothing floats) and no more than 1.5 m below the highest ground
-# there (nothing is buried). The kept landmark pieces are exempt.
 func _check_footing() -> void:
 	var posts := 0
 	var walls := 0
@@ -152,8 +141,6 @@ func _check_footing() -> void:
 		"worst float %.2f m, worst burial %.2f m (limit %.1f); offenders %s" % [worst_gap, worst_depth, FOOT_DEPTH, bad])
 
 
-# Sable's whole line from the sweeper to the merge: no step of 1 m rises more than 0.3 m, so
-# the ground along it has no lip, kerb or cup. FLOWN_STRETCHES names any stretch left out.
 func _check_line_steps() -> void:
 	var line := TraversalLine.route_of(TraversalLine.load_routes(), "sable")
 	var worst := -INF
@@ -183,12 +170,8 @@ func _check_line_steps() -> void:
 		% [LINE_FROM, MERGE_Z, worst, at, STEP_RISE, FLOWN_STRETCHES])
 
 
-# The spawn launch (unit ZL): from the spawn to each pilot's first ride (waypoint 2), no step of
-# 1 m rises more than 0.3 m, and the built ground on x = 0 under the launch has no face steeper
-# than 30 degrees.
 const FIRST_RIDE := 2
 const FACE_LIMIT_DEG := 30.0
-# The gorge's own rim is a cliff between z -102 and -100 at x = 0; the launch's ground ends before it.
 const FACE_SAMPLE_END := -102.5
 
 
@@ -241,9 +224,6 @@ func _ground_rid() -> RID:
 	return ground.get_rid() if ground != null else RID()
 
 
-# Every static body a ball-sized sphere overlaps at p (the terrain's own body excluded), as
-# {"name", "owner"}: the owner is the node that holds the body, the stage's geometry root for
-# a map prop, "Contraptions" for the wall, anything else for an interactable device.
 func _hits(p: Vector2, lateral := 0.0, along := Vector2.ZERO) -> Array:
 	var at := p
 	if lateral != 0.0:
@@ -268,9 +248,6 @@ func _is_prop(hit: Dictionary) -> bool:
 	return hit["owner"] in ["Stage1", "Contraptions"]
 
 
-# Each pilot's authored line, swept at 1 m steps. A map prop or contraption on it fails the
-# check, Rivet's cracked wall excepted. An interactable device is another unit's (the
-# interactables table), so it is printed as a note and not counted.
 func _check_lines() -> void:
 	var routes := TraversalLine.load_routes()
 	var devices := {}
@@ -300,8 +277,6 @@ func _check_lines() -> void:
 	print("NOTE interactable devices under the authored lines (not counted): %s" % [devices])
 
 
-# The dive's crest is where the old satellite tower stood beside the line: sweep the sweeper's end
-# and the whole dive 4 m to each side and name whatever a ball-sized sphere meets.
 func _check_dive_sides() -> void:
 	var a: Vector2 = Reach.MOUTH + Reach.DIVE_DIR * Reach.DIVE_FROM
 	var b: Vector2 = Reach.MOUTH + Reach.DIVE_DIR * Reach.DIVE_TO

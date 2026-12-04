@@ -4,18 +4,6 @@ const HoldRelay := preload("res://src/world/hold_relay.gd")
 const Cards := preload("res://src/core/director_cards.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SR10 relay risk stack (W13-INTEGRATION-3.md, SR10; comps/ror2/events-and-objectives.md).
-# Before charging, the player may stack the relay k = 0 to 4 times. A stake of k multiplies
-# the relay's pack and miniboss credit by 1 + k and pays 1 + k part rolls, staking no scrap
-# or core.
-#
-# (a) 100 seeds x k = 0 to 4: pack credit and miniboss credit equal base x (1 + k), rewards 1 + k.
-# (b) no price changes: every card's cost reads the same at any stake.
-# (c) the stake clamps to 0 to 4 and stake_up wraps from 4 back to 0.
-# (d) the stake locks once charging starts and frees after a loss.
-# (e) the stake shows before commit: the line names the multiplier and the part rolls.
-# (f) k = 0 keeps today's relay: credit equals base and one part roll.
-
 const SEEDS := 100
 const DT := 1.0 / 60.0
 const EXPECTED_CHECKS := 11

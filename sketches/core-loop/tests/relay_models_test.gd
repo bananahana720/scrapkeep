@@ -4,13 +4,6 @@ const HoldRelay := preload("res://src/world/hold_relay.gd")
 const RelayStake := preload("res://src/world/relay_stake.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The relay's dressed devices (tools/blender/world_one/relay_stake.py, follow-up to SR10).
-# (a) both GLBs load, carry their driven parts and stay inside their registry exceptions.
-# (b) the stake post reads 0 to 4: k stacks light exactly the lowest k rings and turn the dial's
-#     needle k marks; the wrap from 4 back to 0 puts every ring out and the needle home.
-# (c) the post builds from the GLB, not the primitive mast, and stands no collider.
-# (d) the coil orbs sit 17 m up, where the primitive coil sat.
-
 const POST := "res://assets/models/world_one/relay_stake_post.glb"
 const MAST := "res://assets/models/world_one/relay_mast.glb"
 const LIMITS := {POST: [3000, 4800, 9], MAST: [3000, 4800, 3]}

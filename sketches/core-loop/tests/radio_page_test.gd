@@ -5,12 +5,6 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The radio's mixtapes at camp (design-v3/sound/RADIO.md): R on the camp opens the page; the
-# crate shows only found tracks and counts the takes; Space adds the focused crate track to the
-# tape and takes a tape track off; period moves a tape track down; N starts a new tape and 1
-# picks the first again; T tunes the radio to the tape; R goes back to the camp and saves. The
-# pause menu's Radio row turns the radio off and on.
-
 var _t := T.new("radio_page_test")
 var _game
 
@@ -22,7 +16,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# The ball set down in a camp station's zone, 2 m toward the plaza from its centre (camp_hub_test.gd walks them all).
 func _put_in(id: String) -> void:
 	var hub = _game.camp_hub
 	var toward: Vector3 = hub.root.global_position - hub.zone_position(id)
@@ -58,7 +51,6 @@ func _run() -> void:
 	_game.screen_key(KEY_R)
 	_t.check("R opens the mixtapes", screens.radio_open() and not screens.walk_live())
 	var page = screens.radio_page()
-	# The crate lists every found track (two takes and a roam record here), so the count is every track, as the tape header spaces it.
 	var listable: Array = []
 	for station in Radio.dial():
 		for id in RadioTakes.on_station(station):

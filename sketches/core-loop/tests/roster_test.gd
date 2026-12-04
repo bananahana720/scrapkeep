@@ -1,5 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: bd3e0ed added wrapping Tradeoff text; reserve a fixed-height slot above the keys.
-# 2026-10-12 R5: open every pilot and measure the reserved Tradeoff slot and complete wrapped text.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -15,11 +13,6 @@ const ClassCard := preload("res://src/ui/class_card.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The six-pilot roster (wave 15): the rows in the order the kit units landed, nothing
-# pending, a full kit and tree each (R1-R3); the number keys and the D-pad reach the fifth
-# and sixth cards (R4-R5); six cards fit one row of the 1600x900 screen at rest (R6) and
-# rest in 13 words each, 75 on the screen (R7); every key row ends on the card's floor with one bottom edge and one preview height (R8), the preview keeps its 160 px floor (R9), and both four-card layouts fit and level the same way (R10).
 
 const ROSTER := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const REWARDS := {"tarn": "brindle_routed", "tally": "ledger_balanced", "remembered_cannon": "mind_quieted",
@@ -51,8 +44,6 @@ func _settle(seconds: float) -> void:
 		left -= _game.get_process_delta_time()
 
 
-# Pilot select opens on the first pilot the profile can take (PF-40); these checks read the cards at rest, so the
-# focus is let go first.
 func _open_select() -> void:
 	_game.flow.open_class_select()
 	_game.screens._on_flow_changed("class_select")
@@ -146,7 +137,6 @@ func _check_fit(cards: Array) -> void:
 		var label: Label = card.name_label()
 		if label == null or not room.encloses(label.get_global_rect()):
 			names_out.append("%s %s" % [card.def.id, label.get_global_rect() if label != null else null])
-		# The role tag is a detail, hidden at rest, but it still sizes the card's column.
 		var role: Label = card.role_label()
 		if role == null or not room.encloses(role.get_global_rect()):
 			roles_out.append("%s %s" % [card.def.id, role.get_global_rect() if role != null else null])
@@ -159,8 +149,6 @@ func _check_fit(cards: Array) -> void:
 	_t.check("R6 every role tag inside its card", roles_out.is_empty(), "outside: %s" % [roles_out])
 
 
-# The key-row floor (a card's rect less its bottom pad), the spread of the key-cell bottoms
-# across the row, and the preview heights at rest. Returns the verdicts and a detail line.
 func _row_measures(cards: Array) -> Dictionary:
 	var floors_ok := true
 	var lo := INF
@@ -228,7 +216,6 @@ func _check_tradeoffs(cards: Array) -> void:
 	await _settle(0.7)
 
 
-# R9: the preview never gives up more than PREVIEW_H - PREVIEW_MIN, and a zero ask changes nothing.
 func _check_preview_floor() -> void:
 	var tight = ClassCard.new(ClassDef.by_id("tally"), "key_5", 236.0)
 	tight.shrink_preview(500.0)
@@ -242,7 +229,6 @@ func _check_preview_floor() -> void:
 	loose.free()
 
 
-# R10: four cards in one row, both halves of the roster, then the full six again.
 func _check_four() -> void:
 	var all: Array = _game.flow.classes.duplicate()
 	var screen := Rect2(Vector2.ZERO, SCREEN).grow(0.5)
@@ -271,8 +257,6 @@ func _check_four() -> void:
 	_t.check("R10 the six cards come back", _game.screens.class_cards().size() == 6, "%d cards" % _game.screens.class_cards().size())
 
 
-# R11: at a screen wide enough that six cards' natural width passes CARD_MAX, the cap binds and
-# every card is exactly CARD_MAX wide. The 1600 px checks above never reach the cap.
 func _check_wide() -> void:
 	var before := root.content_scale_size
 	var wide := Vector2i(3200, 1800)

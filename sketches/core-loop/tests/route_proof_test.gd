@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Bake a NavigationMesh from the
-# collision shapes of stage 1 (Spillway) and stage 4 (Dig deep) and prove a walkable route from
-# each spawn pad to its beacon. Ground scatter and relief are visual only, so the collision
-# source count and the route must not move. `-- --blocked` drops a wall across the whole
-# map in memory first, so the same assertion must fail (the control).
-
 const Game := preload("res://src/game.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -81,7 +75,6 @@ func _prove(stage: int) -> bool:
 	NavigationServer3D.bake_from_source_geometry_data(nav, data)
 	var polys := nav.get_polygon_count()
 
-	# Control for the parser: visual meshes (informational only).
 	var vnav := NavigationMesh.new()
 	vnav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_MESH_INSTANCES
 	var vdata := NavigationMeshSourceGeometryData3D.new()

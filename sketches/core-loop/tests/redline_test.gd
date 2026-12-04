@@ -4,15 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
-# A machine heavier than a fresh ball, so the ram rebounds.
 const HEAVY_KIND := "plated_brute"
-
-# Heat on the shell (src/combat/redline.gd, docs/design/loops.md Spec 1). The rule on its own
-# (fill, hold, drain, skim, spend, cook-off, the three modes), then the wiring in a real Game:
-# the flag is off by default, a hot shell scales a hit at the run's one damage choke point, a
-# blast strikes inside its radius and not outside it, and a cook-off takes its share of the hull.
-# Evidence limit: the rule and its numbers, not a played run; whether it makes a player stay hot
-# is the kill line's question (loops.md "The prototype").
 
 var _failures := 0
 var _count := 0
@@ -118,7 +110,6 @@ func _start(flags: PackedStringArray) -> void:
 	await _sim(0.6)
 
 
-# The run log's last line after the run ends in a death (run_log.gd writes it on player_died).
 func _log_line() -> Dictionary:
 	var log = _game.run_log
 	_game.ctx.events.player_died.emit()
@@ -140,7 +131,6 @@ func _run() -> void:
 	var red: Redline = _player.redline
 	_check("the flag sets the mode at the run's start", red.mode == Redline.ON, "mode %s" % red.mode)
 
-	# The player's tick fills it at blazing; a near miss at speed is a skim.
 	var ball: Vector3 = _player.ball_position()
 	var blazing: float = _player.tuning.tier_cruise() * 2.6
 	_player.reset_to(_game.ctx.terrain.drop_point(ball.x, ball.z, 1.0), Vector3(blazing, 0.0, 0.0))
@@ -150,7 +140,6 @@ func _run() -> void:
 	_game.ctx.events.near_miss.emit("test", _player.ball_position())
 	_check("a near miss at speed skims", red.skims == skims + 1, "skims %d to %d" % [skims, red.skims])
 
-	# A real ram at redline detonates through the player's contact (a plain chaser, lighter than the ball).
 	var target := _enemy(Vector3(8.0, 0.0, 0.0))
 	var start: Vector3 = _game.ctx.terrain.drop_point(target.global_position.x - 8.0, target.global_position.z, 1.0)
 	_player.reset_to(start, Vector3(blazing, 0.0, 0.0))
@@ -160,7 +149,6 @@ func _run() -> void:
 	_check("a ram at redline detonates", red.detonations == before_det + 1, "detonations %d to %d, value %.1f" % [before_det, red.detonations, red.value])
 	target.queue_free()
 
-	# A ram into a body at least the ball's weight rebounds (player_ball _rebound) and still spends.
 	var heavy := _enemy(Vector3(8.0, 0.0, 0.0), HEAVY_KIND)
 	var rebounds := [0]
 	_game.ctx.events.enemy_rebounded.connect(func(_e: Node3D, _speed: float): rebounds[0] += 1)
@@ -185,8 +173,6 @@ func _run() -> void:
 		"cool hit %s, hot hit %s, hits while hot %d" % [str(_hits[0]) if _hits.size() > 0 else "-",
 			str(_hits[1]) if _hits.size() > 1 else "-", red.hits_hot])
 
-	# The redline buzz runs for COOK_OFF_S, and stops when redline ends without a blast (a stage
-	# change or a death clears the shell).
 	var juice = _game.presentation.juice
 	var wait := 0
 	while juice.rumbling() != "" and wait < 2000:
@@ -204,7 +190,6 @@ func _run() -> void:
 	var near_before: float = near.hp
 	var far_before: float = far.hp
 	red.value = Redline.MAX
-	# The ball stands where the test left it, perhaps in the air; the blast's centre is on the ground under it.
 	var centre := Vector3(_player.ball_position().x, near.global_position.y, _player.ball_position().z)
 	var pads: Array = _game.presentation.juice.rumble_log
 	pads.clear()

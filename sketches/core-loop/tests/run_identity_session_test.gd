@@ -4,11 +4,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The run id's suffix seeds device and activity luck (Interact.luck_seed). It must repeat
-# when the session's global seed repeats (seeded bots and tests call seed() before the game
-# exists) and differ when it does not (a player's session starts from Godot's randomized
-# global stream), while nothing drawn later can move it.
-
 
 func _initialize() -> void:
 	var t := T.new("run_identity_session_test")

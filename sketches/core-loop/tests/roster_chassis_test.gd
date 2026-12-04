@@ -3,15 +3,6 @@ extends SceneTree
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ4, the roster's chassis column (W13-INTEGRATION-3, comps/roboquest/enemy-design-grammar.md
-# "A family is a chassis class plus a movement class plus one read"): every roster row names
-# its chassis class, its movement class and one threat feature that is also its warning.
-# - the three fields exist on the 22 base rows (19 plus the Linker, the jolt layer and the boom tender) and on every declared later-world row;
-# - chassis and movement class come from the closed vocabularies in roster.gd;
-# - a blank threat feature fails the check (a planted blank row proves it);
-# - no two rows share a threat feature, the no-reskins rule at the silhouette level.
-# The blind still test (20 stills, three reviewers) is a human pass; this file holds the data.
-
 const BASE_ROW_COUNT := 22
 const MIN_FEATURE_CHARS := 12
 
@@ -42,7 +33,6 @@ func _run() -> void:
 		_t.check("base row has fields %s" % id, Roster.ROWS.has(id) and Roster.chassis_problems(Roster.ROWS[id]).is_empty())
 	_t.eq("no two rows share a threat feature", features.size(), Roster.ROWS.size())
 	print("chassis counts: %s" % var_to_str(kinds))
-	# Positive control: the validator must flag a blank feature and an unknown class.
 	var blank: Dictionary = Roster.ROWS["chaser"].duplicate()
 	blank["threat_feature"] = "  "
 	_t.check("blank threat feature fails", not Roster.chassis_problems(blank).is_empty())

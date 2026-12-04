@@ -16,53 +16,9 @@ const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 
-# PC-RIVET, 2026-10-11 (design-v3/pilots/rivet.md sections 3, 7, 8, 9 and 10). Expected: 223
-# checks, including the count assertion. Shares the kit test's real-game fixture, never its cases.
-# Rows are called through the framework's _ult_rows dispatch; the landing through _strike.
-# 2026-10-11 (PC-RIVET fix round): 60 -> 67. Full Breach grants on ultimate_landed (CUSTOMIZE.md
-# :356), so its discovery is gone; the three Rivet cards now open in the codex after their
-# framework card, Line True on the tenth punch; the Breach Skid reads player_ball's skid cone.
-# 2026-10-12 (PC-RIVET round 3): exercise the framework's encore transition and both legs' rams.
-# Closed Warden guards remain collidable; a staggered core may be passed.
-# 2026-10-12 (PC-RIVET r4): 75 -> 86, elevated/covered beam fixtures, camera parallax,
-# re-closed guard and independent Breach Skid damage expectation, coordinator rulings.
-# 2026-10-12 (PC-RIVET r5): 86 -> 148, ten real shape dispatches, independent height,
-# terrain and kit-constant expectations, selected geometry versus rendered vertices,
-# and the unchanged centre-based wave limits and Breach Skid inner ring.
-# 2026-10-12 (PC-RIVET r6): 148 -> 198, narrow-wall shadows, terrain formats, exposed hulls
-# and a real-stage dispatch so the normal terrain commitment must complete within smoke's cap.
-
-# 2026-10-12 (PC-RIVET r7): 198 -> 206, captured alpha Reach peak and bowl landing,
-# frozen draw reuse and independent positive damage/terrain controls.
-# 2026-10-12 (PC-RIVET r7): 206 -> 219, actual cylinder ray/shadow controls and the
-# captured bowl peak, whose terrain extractor previously discarded the whole volume.
-# 2026-10-12 (FU-RIVET-SHADOW): 219 -> 223, the empty-shadow subtraction asserted directly
-# (cone meets the cell, cell wholly in front of the contact plane, one part, original geometry),
-# and the class-V fixture mass read from RunState.HEFT_CLASS_AT[4] and HEFT_PER_MASS.
-# 2026-10-12 (FU-RIVET-SHADOW r2): 223 -> 226, the selection path (_in_shape, hull_boundary
-# shadows) checked directly: hulls behind the terrain contact select nothing from the empty-shadow
-# cell, the unshadowed cell selects two of them, and an in-front hull is still selected.
-# 2026-10-16 (BITE-PIN): 226 -> 229. A guard re-closed on the ball, and the landing, hold the
-# exceptions of bodies the ball is inside until it is clear (exception_hold.gd).
-# 2026-10-17 (RIVET-FREEZE): 230 -> 233 (after pilot paint's 229 -> 230). The terrain commit's skipped clips leave parts and
-# shadows byte-identical to a plain subtraction pass.
-# 2026-10-17 (RIVET-FREEZE, "Fewer lines"): 233 -> 237. Coplanar terrain faces merge into convex
-# polygons of the same area, the merged carve keeps the same volume, and the cell boxes select
-# what the plain selection does.
-# 2026-10-17 (RIVET-CURVE): 237 -> 238. A grazing bumpy floor, whose shadows are too thin for a
-# clearance, carves the same points as a plain subtraction pass.
-# 2026-10-18 (RIVET-CURVE, "Beat later" and "Spread every Breach"): 238 -> 243. A heavy Breach
-# carve takes a share per tick and hits once done, never before LATE_TICKS; a light one hits on
-# the landing tick. The carve is byte for byte the one made at once. Frame headroom (same day):
-# a heavy carve hits the tick after its last share, so selection never shares a tick with one.
-
 
 func _initialize() -> void:
 	_t = T.new("rivet_set_piece_test")
-	# 2026-10-16 (pilot paint): Calibrated is live, one check added.
-	# 2026-10-18 (stage/alpha-w17): 238 -> 239, RIVET-CURVE on top of EARNED-COSMETICS' one check;
-	# 239 -> 244 with "Beat later" and "Spread every Breach" (header); 244 -> 255 with the level-ground
-	# Breach (Andrew's 18 Oct ruling, option B).
 	_expected_checks = 255
 	super._initialize()
 
@@ -76,7 +32,6 @@ func _piece(id: String, heading := Vector3.RIGHT, release := 20.0) -> void:
 	ult._plan = {"path": "line", "from": from, "to": to, "flight": 2.4, "seconds": 2.75, "beats": 7,
 		"legs": [{"mode": "line", "to": to, "seconds": 2.4, "beats": 7, "strike": true}]}
 	ult.last_plan = ult._plan
-	# _strike is called after _land advances the index. Most cases dispatch that final strike.
 	ult._leg = 1
 	ult._beats = 7
 	ult._beat_len = 2.4 / 7.0
@@ -113,7 +68,6 @@ func _knob(name: String, value) -> void:
 	_player.tree._knobs[name] = value
 
 
-# Steps the kit's card queue on real physics ticks, as its _physics_process would.
 func _step_cards(ticks: int) -> void:
 	for i in ticks:
 		await physics_frame
@@ -291,7 +245,6 @@ func _terrain_shadow_fixture() -> void:
 		wall.queue_free()
 	await _fresh()
 	_piece("foundry_cutter")
-	# Beyond the 45-degree sweep edge plus its half-width, within the 1 m hull.
 	var exposed := _enemy("chaser", 8.0, 10.5)
 	exposed.set_physics_process(false)
 	var distance := (10.5 - 8.0) / sqrt(2.0) - Weapons.FULL_CUT_WIDTH * 0.5
@@ -300,7 +253,6 @@ func _terrain_shadow_fixture() -> void:
 	_tech("foundry_cutter", 4)
 	_combat.ultimate._peak(_player.ball_position())
 	_t.eq("exposed boundary hull hit exactly once", _damage(exposed), [Weapons.FULL_CUT_DAMAGE])
-	# A narrow wall beyond the sweep may constrain hull forgiveness only in its silhouette.
 	for wall_present in [false, true]:
 		await _fresh()
 		_piece("foundry_cutter")
@@ -365,7 +317,6 @@ func _alpha_terrain_cost_fixture() -> void:
 	var arena := Arena.new()
 	arena.position = Vector3(0.0, 50.75909, 118.0)
 	_game.add_child(arena)
-	# The skipper's traced class III landing, not the stage's spawn point.
 	var arena_at := Vector3(-5.500705, 52.86404, 115.151)
 	var arena_heading := Vector3(0.99119, 0.0, 0.132449).normalized()
 	var prior_mass: float = _game.run.mass
@@ -407,11 +358,6 @@ func _alpha_terrain_cost_fixture() -> void:
 	await _fresh()
 
 
-# Andrew's ruling (18 Oct 2026, option B): a Breach on level park ground hits on its landing tick.
-# A heightfield sheet of 2 m cells with a millimetre of noise is never coplanar, so only merge_level joins
-# it; the same sheet tilted past LEVEL_GROUND_DEG keeps the plain merge and the late path. The
-# carve is byte for byte the same however its work splits, and no merged corner leaves the
-# sheet by more than LEVEL_DEVIATION.
 func _plate(centre: Vector3, tilt_deg: float, noise: float, seed_value: int) -> StaticBody3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -437,7 +383,6 @@ func _plate(centre: Vector3, tilt_deg: float, noise: float, seed_value: int) -> 
 	return body
 
 
-# One landing's carve on the plate: [late carve, shares the landing took, the plate's level flag].
 func _plate_landing(plate: StaticBody3D, work: int) -> Array:
 	var at := plate.global_position + Vector3.UP * 1.0
 	var late: Dictionary = _kit._carve_late("foundry_cutter", at, Vector3.FORWARD, _kit.breach_reach(), 1.0, 0.0)
@@ -449,14 +394,12 @@ func _plate_landing(plate: StaticBody3D, work: int) -> Array:
 func _level_ground_fixture() -> void:
 	await _fresh()
 	var level_deg: float = _kit.LEVEL_GROUND_DEG
-	# The boundary, on two triangles of a known tilt (the face under the landing decides).
 	var tilted := func(deg: float) -> Array:
 		var rise := tan(deg_to_rad(deg)) * 2.0
 		return [[Vector3(-2, 0, -2), Vector3(-2, 0, 2), Vector3(2, rise * 2.0, -2)], [Vector3(2, rise * 2.0, -2), Vector3(-2, 0, 2), Vector3(2, rise * 2.0, 2)]]
 	_t.check("level ground: a face 0.2 degrees under the line is level, 0.2 over is not", _kit.level_ground(tilted.call(level_deg - 0.2), Vector3(0.0, 1.0, 0.0)) and not _kit.level_ground(tilted.call(level_deg + 0.2), Vector3(0.0, 1.0, 0.0)))
 	_t.check("level ground: a landing with no face under it is not level", not _kit.level_ground(tilted.call(1.0), Vector3(30.0, 1.0, 0.0)) and not _kit.level_ground([], Vector3.ZERO))
 	_t.near("level ground: the line is 5 degrees and Andrew's 3.43 stand is under it", level_deg, 5.0)
-	# Level plate, 3.4 degrees like Andrew's stand, 1 mm noise.
 	var flat := _plate(Vector3(0.0, 400.0, 0.0), 3.4, 0.001, 7301)
 	await physics_frame
 	await physics_frame
@@ -478,7 +421,6 @@ func _level_ground_fixture() -> void:
 				if Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), PackedVector2Array(poly.map(func(c): return Vector2(c.x, c.z)))):
 					worst = maxf(worst, absf(n.dot(v - (poly[0] as Vector3))))
 	_t.check("level ground: no face corner under a merged polygon is more than LEVEL_DEVIATION from it", worst <= _kit.LEVEL_DEVIATION + 0.002, "%.4f m" % worst)
-	# However the work splits, the carve is the same bytes.
 	var once: Array = _plate_landing(flat, 1 << 30)
 	var split: Dictionary = _plate_landing(flat, 1)[0]
 	var tick := 0
@@ -486,7 +428,6 @@ func _level_ground_fixture() -> void:
 		_kit._shade_late(split, 7)
 		tick += 1
 	_t.check("level ground: a level carve is the same bytes made at once or in shares", var_to_bytes([once[0]["result"], once[0]["shadows"]]) == var_to_bytes([split["result"], split["shadows"]]) and tick > 1, "%d shares" % tick)
-	# The Breach itself: landing() hits inside the call on the level sheet.
 	var hits_before: int = _kit.carve_stats["breach_hits"]
 	_player.reset_to(flat.global_position + Vector3.UP * 1.0)
 	await physics_frame
@@ -496,7 +437,6 @@ func _level_ground_fixture() -> void:
 	_kit.landing("foundry_cutter", _player.ball_position(), 1.0, 1.0)
 	_t.check("level ground: landing() on the sheet hits in the call and queues nothing", int(_kit.carve_stats["breach_hits"]) == hits_before + 1 and _kit._late.size() == queued and bool(_kit.last_landing["level"]))
 	flat.queue_free()
-	# Slope plate, 12 degrees with 15 cm of noise: the plain merge, the old landing budget, the late path.
 	await _fresh()
 	var slope := _plate(Vector3(0.0, 400.0, 0.0), 12.0, 0.15, 7302)
 	await physics_frame
@@ -524,9 +464,6 @@ func _level_ground_fixture() -> void:
 	await _fresh()
 
 
-# RIVET-FREEZE: the terrain commit skips clips a margin proves cannot change a part. Its parts
-# and shadows must match one plain _subtract_shadow pass per face, byte for byte, across a flat
-# floor grid cutting the slab, a wall, a sliver, faces behind the origin and seeded strays.
 func _shade_identity_fixture() -> void:
 	var origin := Vector3(0.0, 0.3, 0.0)
 	var dir := Vector3(1.0, -0.15, 0.2).normalized()
@@ -572,9 +509,6 @@ func _shade_identity_fixture() -> void:
 	_t.check("shade shadows match a plain subtraction pass byte for byte", var_to_bytes(shadows) == var_to_bytes(plain_shadows), "%d vs %d shadows" % [shadows.size(), plain_shadows.size()])
 
 
-# RIVET-FREEZE ("Fewer lines"): coplanar faces merge before the carve. A tiled square becomes its
-# outline, an L of tiles becomes convex pieces of the same area, and the carve through the merged
-# faces holds the same points as the carve through the triangles.
 func _merge_fixture() -> void:
 	var square: Array = []
 	for x in range(0, 8, 2):
@@ -630,9 +564,6 @@ func _merge_fixture() -> void:
 	_t.eq("cell boxes select exactly what the plain selection does", skipped, 0)
 
 
-# RIVET-CURVE ("Beat later", "Spread every Breach"): the captured bowl landing. A light carve
-# finishes on the landing tick; a heavy one carves a share per tick and hits the tick after,
-# never before LATE_TICKS. Either way the carve is byte for byte the one made at once.
 func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	var reach: float = _kit.breach_reach()
 	var spot: Dictionary = _kit._commit_sector(at, dir, reach, acos(PlayerBall.SKID_CONE), 0.0, Weapons.BREACH_INNER)
@@ -656,7 +587,6 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	for tick in range(now + 1, now + 1000):
 		var next: int = late["next"]
 		_kit._step_late(tick)
-		# A second step in the same tick takes no second share.
 		var after: int = late["next"]
 		_kit._step_late(tick)
 		twice = twice and int(late["next"]) == after
@@ -669,7 +599,6 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 			break
 	var drawn: Dictionary = _kit.volume_indicator.shapes.get("rivet_breach", {})
 	_t.check("late landing: a heavy carve takes one share per tick and hits the tick after its last", twice and shares > _kit.LATE_TICKS and carved_at == now + shares - 1 and hit_at == carved_at + 1 and not drawn.is_empty(), "%d shares, carved at +%d, hit at +%d" % [shares, carved_at - now, hit_at - now])
-	# A carve done in two shares still waits for LATE_TICKS.
 	_kit.late_work = work / 2 + 1
 	var quick: Dictionary = _kit._carve_late("foundry_cutter", at, dir, reach, 1.0, 0.0)
 	_kit._shade_late(quick)
@@ -685,9 +614,6 @@ func _late_landing_fixture(at: Vector3, dir: Vector3) -> void:
 	_t.check("late landing: the late carve is the spot carve byte for byte", var_to_bytes([drawn.get("cells"), drawn.get("shadows")]) == var_to_bytes([spot["cells"], spot["shadows"]]), "%d vs %d parts" % [(drawn.get("cells", []) as Array).size(), (spot["cells"] as Array).size()])
 
 
-# RIVET-CURVE: a landing just above a bumpy floor of small triangles. Their shadows meet at
-# grazing angles, so the carve skips them by the reach of each shadow's frustum; the parts it
-# keeps hold the same points as subtracting every shadow.
 func _grazing_fixture() -> void:
 	var origin := Vector3(0.0, 0.4, 0.0)
 	var up := Vector3.UP
@@ -736,9 +662,6 @@ static func _area(polygon: Array) -> float:
 	return sum.length() * 0.5
 
 
-# FU-RIVET-SHADOW: the empty-shadow case. The silhouette cone meets the cell, but the whole
-# cell lies in front of the terrain contact plane, so the full shadow intersection is empty
-# and the cell must come back whole. Built from its own geometry, not the kit's cell helpers.
 func _empty_shadow_fixture() -> void:
 	var origin := Vector3.ZERO
 	var wall := [Vector3(6.5, -1.0, -1.0), Vector3(6.5, 1.0, -1.0), Vector3(6.5, 1.0, 1.0), Vector3(6.5, -1.0, 1.0)]
@@ -763,7 +686,6 @@ func _empty_shadow_fixture() -> void:
 	var h := Vector3(5.0, -0.5, 0.5)
 	var faces: Array = [[a, b, c, d], [e, f, g, h], [a, e, h, d], [b, f, g, c], [a, e, f, b], [d, h, g, c]]
 	var corners: Array = [a, b, c, d, e, f, g, h]
-	# The six box planes bound the cell for point tests; an empty plane list would count every point as inside.
 	var box_planes: Array = [{"at": Vector3(2.0, 0.0, 0.0), "normal": Vector3.LEFT}, {"at": Vector3(5.0, 0.0, 0.0), "normal": Vector3.RIGHT},
 		{"at": Vector3(0.0, -0.5, 0.0), "normal": Vector3.DOWN}, {"at": Vector3(0.0, 0.5, 0.0), "normal": Vector3.UP},
 		{"at": Vector3(0.0, 0.0, -0.5), "normal": Vector3.FORWARD}, {"at": Vector3(0.0, 0.0, 0.5), "normal": Vector3.BACK}]
@@ -776,10 +698,6 @@ func _empty_shadow_fixture() -> void:
 	var kept: Dictionary = parts[0] if parts.size() == 1 else {}
 	_t.eq("empty shadow keeps the cell's original faces", kept.get("faces", []), faces)
 	_t.eq("empty shadow keeps the cell's original vertices", kept.get("vertices", []), corners)
-	# The selection path (_in_shape, hull forgiveness on) consumes the same shadow with hull_boundary true.
-	# Probes behind the terrain contact select nothing from the empty-shadow cell. The unshadowed cell
-	# does select the two probes that reach it, so the negative is not trivial. The in-front probe is the
-	# positive control that the same shape still selects.
 	var shadowed := {"origin": origin, "kind": "area", "cells": [cell], "shadows": [shadow]}
 	var unshadowed := {"origin": origin, "kind": "area", "cells": [cell]}
 	var behind := [[Vector3(6.6, 0.0, 0.0), 2.0], [Vector3(9.0, 0.0, 0.0), 2.0], [Vector3(6.6, 0.4, 0.4), 2.0]]
@@ -811,8 +729,6 @@ func _cylinder_terrain_fixture() -> void:
 		enemy.set_physics_process(false)
 	await physics_frame
 	await physics_frame
-	# A ray tangent to the circle has this slope. Perpendicular distance to that
-	# tangent independently qualifies the whole-hull negative and exposed-hull positive.
 	var slope := radius / sqrt(distance * distance - radius * radius)
 	var whole_clearance := slope * 9.0 / sqrt(1.0 + slope * slope)
 	var edge_clearance := (slope * 8.0 - 1.6) / sqrt(1.0 + slope * slope)
@@ -835,7 +751,6 @@ func _cylinder_terrain_fixture() -> void:
 
 func _run() -> void:
 	await _boot()
-	# First, so a broken shadow subtraction fails this direct check before a later fixture can stall.
 	_empty_shadow_fixture()
 	_shade_identity_fixture()
 	_merge_fixture()
@@ -848,7 +763,6 @@ func _run() -> void:
 	var ult = _combat.ultimate
 	_t.check("three rows register tech, peak and landing", Kit.SET_PIECES.all(func(id): return ult._ult_rows.has(id) and ult._ult_rows[id].keys() == ["tech", "peak", "landing"]))
 
-	# The beam: the reticle ray, 40 m, the class width, three a beat, on beats only.
 	_piece("foundry_cutter")
 	var on_ray := _enemy("chaser", 10.0)
 	var off_ray := _enemy("chaser", 10.0, 3.0)
@@ -872,7 +786,6 @@ func _run() -> void:
 	_t.eq("ult_volley cuts a fourth", _tech("foundry_cutter", 2), 4)
 	_knob("ult_volley", 0)
 
-	# An elevated reticle ray must not damage its horizontal projection.
 	await _fresh()
 	_piece("prism_cutter")
 	var elevated := _enemy("chaser", 10.0)
@@ -918,7 +831,6 @@ func _run() -> void:
 	_t.eq("the camera-to-weapon query cuts the offset reticle target", _tech("foundry_cutter", 1, Vector3.RIGHT, Vector3(0.0, 0.0, 3.0)), 1)
 	_t.check("the committed beam turns from the weapon toward the camera ray", (_kit.beam_shapes[0]["to"] as Vector3).z > _player.ball_position().z)
 
-	# Full Cut: 90 degrees once, 18 x heft, out to 30 m.
 	await _fresh()
 	_piece("foundry_cutter")
 	var ball: Vector3 = _player.ball_position()
@@ -930,7 +842,6 @@ func _run() -> void:
 	_t.check("and nothing outside 90 degrees", _hits(wide).is_empty() and hits == 2, str(hits))
 	_t.check("the scar is drawn", _kit.volume_indicator.shapes.has("rivet_scar"))
 
-	# The Breach Skid: the forward cone at 1.5 x the class radius and the 2.5 m ring.
 	await _fresh()
 	_piece("foundry_cutter")
 	var ahead := _enemy("chaser", 8.0)
@@ -954,7 +865,6 @@ func _run() -> void:
 	_t.check("the skid cone keeps the Shockwave Skid's 10 m and 1.5 m by default",
 		PlayerBall.in_skid_cone(Vector3(9.9, 0.0, 0.0), Vector3.RIGHT) and not PlayerBall.in_skid_cone(Vector3(10.1, 0.0, 0.0), Vector3.RIGHT)
 		and PlayerBall.in_skid_cone(Vector3(-1.4, 0.0, 0.0), Vector3.RIGHT) and not PlayerBall.in_skid_cone(Vector3(-1.6, 0.0, 0.0), Vector3.RIGHT))
-	# The landing's own scrap raises heft after the strike, so the punch is read at the strike's slam rate.
 	var at_strike := func(rows: Array): return rows.map(func(row): return snappedf(float(row[2]) * slam_rate, 0.01))
 	_t.eq("ahead and inside the ring are hit", [at_strike.call(_hits(ahead)), at_strike.call(_hits(behind_close))], [[snappedf(expected_damage, 0.01)], [snappedf(expected_damage, 0.01)]])
 	_t.check("behind and past the reach are not", _hits(behind).is_empty() and _hits(past).is_empty() and int(landed[0][0]) == 2)
@@ -978,14 +888,12 @@ func _run() -> void:
 	_t.near("ult_radius adds 2 m to the reach", _kit.breach_reach(), 11.0)
 	_knob("ult_radius", 0.0)
 
-	# Class V: the beam is 1.0 m and the cone 15 m.
 	_game.run.mass = (float(RunState.HEFT_CLASS_AT[4]) - 1.0) / RunState.HEFT_PER_MASS + 0.01
 	_t.eq("fixture is heft class V", _game.run.heft_class(), 5)
 	_t.check("class V beam 1.0 m, cone 15 m", is_equal_approx(_kit.beam_width("foundry_cutter"), 1.0) and is_equal_approx(_kit.breach_reach(), 15.0),
 		"%s %s" % [_kit.beam_width("foundry_cutter"), _kit.breach_reach()])
 	_game.run.mass = 0.0
 
-	# Wardens: an open core in the cone shatters; a closed guard takes its posture cap (Ultimate.warden_cap) at most.
 	await _fresh()
 	_piece("foundry_cutter")
 	var warden := _enemy("warden", 6.0)
@@ -1008,7 +916,6 @@ func _run() -> void:
 	_tech("foundry_cutter", 1)
 	_t.eq("a boss takes x0.5 from the beam", _damage(boss), [6.0])
 
-	# Prism Cutter: three beams 15 degrees apart, two a beam; Focus is one 1.5 m beam for 30.
 	await _fresh()
 	_piece("prism_cutter")
 	_tech("prism_cutter", 1)
@@ -1026,7 +933,6 @@ func _run() -> void:
 	ult._peak(_player.ball_position())
 	_t.eq("Focus cuts 30 x heft", _damage(line[2]), [30.0])
 
-	# Juggernaut Drive: each machine rammed once, the bow wave throws outward, no collisions.
 	await _fresh()
 	_piece("juggernaut_drive")
 	var rammed := _enemy("chaser", 1.5)
@@ -1050,7 +956,6 @@ func _run() -> void:
 	_player.exceptions.step(DT)
 	_t.check("the collisions come back once the ball is clear", _player.body().get_collision_exceptions().is_empty())
 
-	# The framework appends the encore before the first strike and emits started only once.
 	await _fresh()
 	_piece("juggernaut_drive")
 	ult._leg = 0
@@ -1091,7 +996,6 @@ func _run() -> void:
 	_player.exceptions.step(DT)
 	_t.check("once clear the guard blocks the ball again", not _player.exceptions.holding(warden) and not _player.body().get_collision_exceptions().has(warden))
 
-	# ult_beats: two more beats in the plan.
 	await _fresh()
 	_combat.ultimate._phase = "idle"
 	var plain: int = ult.plan(_player.ball_position(), {})["beats"]
@@ -1099,7 +1003,6 @@ func _run() -> void:
 	_t.eq("ult_beats adds two beats", int(ult.plan(_player.ball_position(), {})["beats"]) - plain, 2)
 	_knob("ult_beats", 0)
 
-	# The tree: depth 3 swaps, one of each per pair; depth 4 knobs; movement stays with Rivet.
 	var nodes: Array = RivetTree.NODES
 	var pairs_ok := true
 	for i in range(2, 6):
@@ -1136,7 +1039,6 @@ func _run() -> void:
 		var knobs: Array = n["knob"].keys().filter(func(k): return String(k).begins_with("ult_"))
 		return card_line == WorldOneCards.SET_PIECE_LINES.get("runner_gunner:" + String(knobs[0]), WorldOneCards.SET_PIECE_LINES.get(knobs[0], "")) and card_line != ""))
 
-	# Cards and grants: the discoveries are declared, detected in the kit and pay the three items.
 	await _fresh()
 	_piece("foundry_cutter")
 	for x in [5.0, 7.0, 9.0]:
@@ -1155,14 +1057,11 @@ func _run() -> void:
 	for i in Kit.SHRUG_HITS:
 		_game.events.cc_ignored.emit("test")
 	_t.check("the 30th ignored hit queues Shrugged Off", _kit._cards.has("rivet_shrugged"))
-	# The Line Drive card: the pin that follows a punch, on a second machine.
 	var puncher := _enemy("chaser", 20.0)
 	var pinned := _enemy("chaser", 22.0)
 	_kit.last_punch = {"id": puncher.get_instance_id(), "clock": _kit._clock, "punch": 1.0, "dir": Vector3.RIGHT}
 	_game.events.enemy_pinned.emit(pinned, 1.0)
 	_t.check("the pin after a punch queues the Line Drive card", _kit._cards.has("rivet_line_drive"))
-	# B6's rule: a pilot card waits for the framework card it extends, then opens once. The
-	# framework's own landing above opened set_piece; nothing here has opened loaded_line.
 	await _step_cards(4)
 	var log: Array = _combat.discovery_log
 	_t.check("Line Drive waits for loaded_line; Foundry Cutter opens after set_piece",
@@ -1175,7 +1074,6 @@ func _run() -> void:
 	await _step_cards(4)
 	_t.check("then each opens in the codex exactly once", ["rivet_line_drive", "rivet_foundry_cutter", "rivet_shrugged"].all(func(id): return log.count(id) == 1)
 		and _kit._cards.is_empty(), "%s left %s" % [log, _kit._cards.keys()])
-	# Line True: ten Line Drive punches landed in one stage.
 	var target := _enemy("chaser", 6.0)
 	for i in Kit.LINE_TRUE_PUNCHES - 1:
 		_kit._punch(target, 10.0, 1.0, Vector3.RIGHT)
@@ -1199,7 +1097,6 @@ func _run() -> void:
 		and int(breach.get("count", 0)) == 1 and Achievements.reward_of("ach_rivet_full_breach").get("cosmetic", "") == "shell_rivet_calibrated", str(breach))
 	grants["ach_rivet_full_breach"] = "shell_rivet_calibrated"
 	_t.check("every granted item is pending or has a registered, shipping asset", CosmeticArt.unaccounted(grants.values()).is_empty(), str(CosmeticArt.unaccounted(grants.values())))
-	# Negatives: an unregistered id, and a real row whose asset does not ship, are neither.
 	_t.check("a granted id that is neither pending nor shipping fails that rule", not Cosmetics.row(CosmeticArt.NEGATIVE_ROW).is_empty()
 		and not CosmeticArt.shipping_ids().has(String(Cosmetics.row(CosmeticArt.NEGATIVE_ROW).get("asset", "")))
 		and CosmeticArt.unaccounted(CosmeticArt.NEGATIVES).size() == CosmeticArt.NEGATIVES.size(), str(CosmeticArt.unaccounted(CosmeticArt.NEGATIVES)))

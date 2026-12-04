@@ -1,21 +1,5 @@
 extends SceneTree
 
-# PF-22 (wave 42 film): the reward gates' names sat in a detached 2D row below the gates, the row changed
-# from frame to frame, and nothing said which part was taken. A gate now owns its name: a screen prompt
-# (WorldPrompt, owner_placed) that the gate puts at its own projected crossbar point every frame, centred on
-# its column, never slotted, aside or clamped. The speech bubble keeps off the shown names and the launch take
-# stamps the part that was taken.
-#
-#   A  each gate's name: its part's title, centred on its gate, hanging under the crossbar point (even in the top
-#      HUD band), at a type size whose cap height is 14 px or more on a 1280x720 window
-#   B  fit_names with numbers: two rows before hiding, the farther gate hides its name only, ties, hysteresis
-#   C  stability: the ball crosses a symmetric row's centre line and the camera sways a pixel for 120 frames
-#   D  approach: the real dam row spacing (16 m), three and four gates, from 120 m to 20 m
-#   E  keep_clear_rects()
-#   F  the launch take's stamp, in every path
-#   G  through the game: the speech bubble's seat in the workshop's order, and the hand-over from the gate's
-#      event to the take, in both orders and scrapless
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -29,7 +13,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 const FRAMES := 120
-# The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
 const TYPICAL_FROM := {3: 75.0, 4: 75.0}
 const LONGEST_FROM := {3: 45.0, 4: 45.0}
@@ -46,7 +29,6 @@ class StubTerrain:
 		return Vector3(x, 0.0, z)
 
 
-# Stands in for a word that keeps off the plates: one fixed rect in the group.
 class FakeKeepClear:
 	extends Node
 	var rect := Rect2()
@@ -72,19 +54,16 @@ func _entry(index: int, col_x: float, dist: float, w1 := 140.0, was_shown := fal
 		"h1": 30.0, "h2": 62.0, "dw": dw, "dh": 40.0 if dw > 0.0 else 0.0, "was_shown": was_shown, "was_detail": false}
 
 
-# A pair 140 px apart (room 128): the one-row width is 124 and the two-row width 80. `was_rows` says what it was last frame.
 func _two_rows_entry(was_rows: int, w1: float) -> Array:
 	var a := _entry(0, 400.0, 50.0, w1)
 	a["was_rows"] = was_rows
 	return RewardGates.fit_names([a, _entry(1, 540.0, 80.0, w1)])
 
 
-# The room between the top band's end (band_end) and the bottom HUD band, across the whole view.
 func _room(view: Vector2, band_end: float) -> Rect2:
 	return Rect2(0.0, band_end, view.x, ScreenRegions.rect("bottom", view).position.y - band_end)
 
 
-# B. The rule, with numbers.
 func _fit_part() -> void:
 	var lone := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, false, 80.0, 200.0)])
 	_t.check("B. a lone gate shows its name on one row with its effect lines", lone[0]["shown"] and lone[0]["rows"] == 1 and lone[0]["detail"], str(lone))
@@ -95,8 +74,6 @@ func _fit_part() -> void:
 		_t.check("the complete edge offer opens inward from its own arch at x=%s" % x,
 			edge["shown"] and edge["detail"] and rect.position.x <= x and x <= rect.end.x
 			and Rect2(0, 0, 1280, 720).encloses(rect), str(edge))
-	# Two gates 100 px apart: room is 88, the one-row name (140) does not fit, two rows (80) do, so both show.
-	# A crossbar can be inside the screen while its sign falls over the speed and armour readouts.
 	var lower_edge := _entry(0, 24.0, 25.0, 140.0, false, 80.0, 248.0)
 	lower_edge.col.y = 700.0
 	var viewport_size := Vector2(1280, 720)
@@ -108,7 +85,6 @@ func _fit_part() -> void:
 
 	var rows := RewardGates.fit_names([_entry(0, 400.0, 50.0), _entry(1, 520.0, 80.0)])
 	_t.check("B. a name wider than its room takes two rows before anything hides", rows.all(func(r): return r["shown"] and r["rows"] == 2), str(rows))
-	# 40 px apart: two rows still overlap by 40 px, more than the hold: the farther gate hides its name only.
 	var crowd := RewardGates.fit_names([_entry(0, 400.0, 50.0), _entry(1, 440.0, 80.0)])
 	_t.check("B. when two names still overlap, the farther gate hides", crowd[0]["shown"] and not crowd[1]["shown"], str(crowd))
 	var mirror := RewardGates.fit_names([_entry(0, 400.0, 80.0), _entry(1, 440.0, 50.0)])
@@ -116,7 +92,6 @@ func _fit_part() -> void:
 	var tie := RewardGates.fit_names([_entry(0, 400.0, 60.0), _entry(1, 440.0, 60.0)])
 	var tie_swapped := RewardGates.fit_names([_entry(1, 440.0, 60.0), _entry(0, 400.0, 60.0)])
 	_t.check("B. equal distances: the lower index keeps its name, in either list order", tie[0]["shown"] and not tie[1]["shown"] and tie_swapped[1]["shown"] and not tie_swapped[0]["shown"], "%s %s" % [tie, tie_swapped])
-	# Hysteresis: a shown name stays until the overlap exceeds 32 px; a hidden one returns with 32 px clear.
 	var stays := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 480.0, 80.0, 140.0, true)])
 	_t.check("B. a shown name stays while the two do not overlap at all", stays[1]["shown"], str(stays))
 	var goes := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 470.0, 80.0, 140.0, true)])
@@ -125,7 +100,6 @@ func _fit_part() -> void:
 	_t.check("B. a hidden name stays hidden with 20 px clear", not held[1]["shown"], str(held))
 	var back := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, true), _entry(1, 520.0, 80.0, 140.0, false)])
 	_t.check("B. a hidden name returns with 40 px clear", back[1]["shown"], str(back))
-	# The effect lines: only under a one-row name that has room for them, whole or not at all.
 	var wide := RewardGates.fit_names([_entry(0, 400.0, 50.0, 100.0, false, 80.0, 250.0), _entry(1, 700.0, 80.0, 100.0, false, 80.0, 250.0)])
 	_t.check("B. effect lines show when they fit the room", wide.all(func(r): return r["shown"] and r["rows"] == 1 and r["detail"]), str(wide))
 	var narrow := RewardGates.fit_names([_entry(0, 400.0, 50.0, 100.0, false, 80.0, 290.0), _entry(1, 700.0, 80.0, 100.0, false, 80.0, 290.0)])
@@ -133,7 +107,6 @@ func _fit_part() -> void:
 	var split := RewardGates.fit_names([_entry(0, 400.0, 50.0, 140.0, false, 80.0, 60.0), _entry(1, 520.0, 80.0, 140.0, false, 80.0, 60.0)])
 	_t.check("B. no effect lines under a name on two rows", split.all(func(r): return r["rows"] == 2 and not r["detail"]), str(split))
 	_t.check("B. fit_names of nothing is nothing", RewardGates.fit_names([]).is_empty())
-	# Rows: back to one row only with 16 px to spare. Room 128 (140 apart less 12): the one-row name is 120 wide.
 	var rows_one := RewardGates.fit_names([_entry(0, 400.0, 50.0, 120.0), _entry(1, 540.0, 80.0, 120.0)])
 	_t.check("B. a name that fits its room takes one row", rows_one[0]["rows"] == 1, str(rows_one))
 	var rows_kept := _two_rows_entry(2, 120.0)
@@ -142,7 +115,6 @@ func _fit_part() -> void:
 	_t.check("B. and goes back to one row with 16 px to spare", rows_back[0]["rows"] == 1, str(rows_back))
 	var rows_new := _two_rows_entry(1, 120.0)
 	_t.check("B. a name that was on one row stays on one row at the same room", rows_new[0]["rows"] == 1, str(rows_new))
-	# The top band: the name drops straight down its own column to the band's lower edge, and returns below it.
 	var high := Dictionary(_entry(0, 400.0, 50.0))
 	high["col"] = Vector2(400.0, 95.0)
 	var dropped := RewardGates.fit_names([high], Rect2(0.0, 126.0, INF, INF))
@@ -151,8 +123,6 @@ func _fit_part() -> void:
 	low["col"] = Vector2(400.0, 300.0)
 	var kept := RewardGates.fit_names([low], Rect2(0.0, 126.0, INF, INF))
 	_t.check("B. below the band the name hangs at the crossbar point", is_equal_approx((kept[0]["rect"] as Rect2).position.y, 300.0 + RewardGates.NAME_DROP), str(kept[0]["rect"]))
-	# The flip above the crossbar: a name that would run off the room's bottom hangs above, and one pixel either
-	# side of the boundary does not flip it back and forth.
 	var space := Rect2(0.0, 126.0, 1280.0, 400.0)
 	var edge_y := space.end.y - RewardGates.NAME_DROP - 30.0
 	var hang := Dictionary(_entry(0, 400.0, 50.0))
@@ -202,7 +172,6 @@ func _gates_part() -> void:
 	gates.setup(StubTerrain.new())
 	var view := Vector2(root.get_visible_rect().size)
 
-	# A. Each gate's name.
 	var ids := ["impact_driver", "brace_frame", "chain_arc"]
 	gates.open(ids, Vector3.ZERO, Vector3.FORWARD)
 	await process_frame
@@ -231,7 +200,6 @@ func _gates_part() -> void:
 	var cap := _font_cap_px(WorldPrompt.SIGN_NAME_SIZE) * WINDOW_SCALE
 	print("reward_gate_nameplate_test: measured cap height of the name font at size %d: %.2f canvas px, %.2f px on a 1280x720 window" % [WorldPrompt.SIGN_NAME_SIZE, cap / WINDOW_SCALE, cap])
 	_t.check("A. the name font's measured cap height is at least 14 px on a 1280x720 window", cap >= 14.0, "%.2f px" % cap)
-	# In the top HUD band the name drops straight down its own gate's column to the band's lower edge.
 	_stand(gates, [-9.0, 0.0, 9.0], 24.0, -38.0)
 	await process_frame
 	var top_ok := true
@@ -251,7 +219,6 @@ func _gates_part() -> void:
 		back_ok = back_ok and absf(_name_of(gate).position.y - (col.y + RewardGates.NAME_DROP)) < 0.6 and col.y > band_end
 	_t.check("A. and returns to the crossbar point once that is below the band", back_ok)
 
-	# E. keep_clear_rects.
 	await process_frame
 	var rects := gates.keep_clear_rects()
 	var same := rects.size() == 3 and gates._gates.all(func(g): return rects.has(Rect2(_name_of(g).position, _name_of(g).size)))
@@ -267,8 +234,6 @@ func _gates_part() -> void:
 	_cam.rotation.y = 0.0
 	gates.close()
 
-	# C. Stability on a layout where names do hide: the dam row's 16 m spacing at 100 m with the longest names. The ball
-	# crosses the row's centre line once while the camera sways a pixel.
 	var long4 := _longest_parts(4)
 	gates.open(long4, Vector3.ZERO, Vector3.FORWARD)
 	_stand(gates, [-24.0, -8.0, 8.0, 24.0], 0.0, -100.0)
@@ -296,8 +261,6 @@ func _gates_part() -> void:
 	_t.check("C. at least one gate is named throughout", sets.all(func(s): return not s.is_empty()), str(sets))
 	gates.close()
 
-	# C. Holding a distance where a name's return threshold sits: the ball comes in until the named set first
-	# changes, then holds there with the camera dollying a fraction of a pixel's worth back and forth.
 	gates.open(long4, Vector3.ZERO, Vector3.FORWARD)
 	_stand(gates, [-24.0, -8.0, 8.0, 24.0], 0.0, -100.0)
 	_cam.rotation.y = 0.0
@@ -331,8 +294,6 @@ func _gates_part() -> void:
 	_t.check("C. holding a distance at a name's threshold with the camera moving about a pixel, the named set changes at most once", found > 0.0 and held_changes <= 1, "threshold at %.2f m, %d changes, sets %s" % [found, held_changes, held_sets])
 	gates.close()
 
-	# C. A pause keeps the names: walk out from close until the next step would hide a name, so the last shown name has
-	# only a few px clear, then pause and unpause. The same set shows on the first frame back.
 	gates.open(long4, Vector3.ZERO, Vector3.FORWARD)
 	_stand(gates, [-24.0, -8.0, 8.0, 24.0], 0.0, -100.0)
 	_cam.rotation.y = 0.0
@@ -367,7 +328,6 @@ func _gates_part() -> void:
 	_t.check("C. a pause hides every name and the unpause brings the same set back on the first frame, with a name shown on a few px clear", before_pause.size() > 0 and before_pause.size() < 4 and while_paused.is_empty() and after_pause == before_pause, "at %.2f m before %s, paused %s, after %s" % [edge_d, before_pause, while_paused, after_pause])
 	gates.close()
 
-	# D. Approach on the dam row's spacing (16 m), three and four gates: typical names, then the longest there are.
 	var typical := ["impact_driver", "brace_frame", "chain_arc", "rime_rounds"]
 	for count in [3, 4]:
 		var got := await _approach(gates, typical, count)
@@ -380,9 +340,6 @@ func _gates_part() -> void:
 	await process_frame
 
 
-# The ball from 120 m to 20 m before a row of `count` gates 16 m apart (the dam's spacing): which gates are named,
-# on how many rows (r) and with effect lines (+), every 10 m. Returns the nearest distance from which all are
-# named without a break, and the frame count.
 func _approach(gates: Node3D, ids: Array, count: int) -> Dictionary:
 	var xs := []
 	for i in count:
@@ -416,7 +373,6 @@ func _approach(gates: Node3D, ids: Array, count: int) -> Dictionary:
 	return {"from": all_named_from, "frames": frames}
 
 
-# The font's own cap height in canvas px at a size: the height of the glyph H's outline.
 func _font_cap_px(size: int) -> float:
 	var font: Font = preload("res://src/ui/ui_fonts.gd").bold()
 	var ts := TextServerManager.get_primary_interface()
@@ -436,11 +392,6 @@ func _named_at(gates: Node3D, d: float) -> Array:
 	return _named(gates)
 
 
-# The ids a gate can offer, longest on two rows first (the width of the longer row at the name size). A gate's
-# parts come from Parts.roll_gate over offer_pool, which reads every row with no stage filter, plus a hot-wired
-# part (build._hotwire_gate_ids); each name is cut to three words by prompt_parts. Parts.roll rolls a generated
-# recipe (ItemGen name) 25% of the time only on a table that does not list its parts (Parts.listed_only); the alpha,
-# park and slice tables all list theirs, so no generated name reaches a world 1 gate and none is measured.
 func _longest_parts(count: int) -> Array:
 	var ids: Array = Parts.ids().duplicate()
 	for id in Parts.HOTWIRED:
@@ -478,7 +429,6 @@ func _take_part() -> void:
 	var unknown := _stamp_at_cover(take, "no_such_part")
 	_t.check("F. an id that names no part stays wordless", not unknown["visible"], str(unknown))
 	_stamp_at_cover(take, "impact_driver")
-	# play() after a stamped take shows the run-start word, not the last part's name.
 	var ran := [false]
 	take.play(func(): ran[0] = true)
 	var guard := 0
@@ -561,14 +511,12 @@ func _game_part() -> void:
 	var bubble = workshop.bubble
 	var base_y := view.y * Workshop.BUBBLE_Y
 
-	# G. The workshop's order: the line is said, then the bubble is placed. Its seat is the 30 percent line.
 	bubble._say("Pump crew: mind the gates", "moss_beat", "bark", 0.0, false, "")
 	workshop._place_bubble()
 	await process_frame
 	_t.check("G. said first and placed second, as the workshop does: the bubble sits at the 30 percent line", is_equal_approx(bubble.position.y, base_y), "y %.1f, seat %.1f" % [bubble.position.y, base_y])
 	await process_frame
 	_t.check("G. and it stays there", is_equal_approx(bubble.position.y, base_y), "y %.1f" % bubble.position.y)
-	# A rect planted in its seat: it eases down below it, clear of it, and comes back up when the rect goes.
 	var fake := FakeKeepClear.new()
 	fake.rect = Rect2(0.0, base_y, 500.0, 80.0)
 	fake.add_to_group("speech_keep_clear")
@@ -584,8 +532,6 @@ func _game_part() -> void:
 	for _i in 40:
 		await process_frame
 	_t.check("G. it comes back to its seat when the rect goes", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
-	# What sound words keep off (the reticle, the ball, target tags) is not the bubble's business: a rect
-	# only in the sound words' group leaves the bubble in its seat.
 	var other := FakeKeepClear.new()
 	other.rect = Rect2(0.0, base_y, 500.0, 80.0)
 	other.add_to_group("word_keep_clear")
@@ -595,12 +541,10 @@ func _game_part() -> void:
 	_t.check("G. a rect only in the sound words' group does not move the bubble", is_equal_approx(bubble.position.y, base_y), "y %.1f seat %.1f" % [bubble.position.y, base_y])
 	other.queue_free()
 	await process_frame
-	# Gates open: the bubble is clear of the shown names.
 	var names: Array[Rect2] = gates.keep_clear_rects()
 	var box := Rect2(bubble.position, bubble.size)
 	_t.check("G. the real gates are open and show names", gates.is_open() and not names.is_empty(), "%d names" % names.size())
 	_t.check("G. the bubble is clear of the shown names while gates are open", not names.any(func(r): return r.intersects(box)), "bubble %s names %s" % [box, names])
-	# A rect so low the bubble cannot clear it before the prompts band: it moved, then stopped at the band.
 	var low := FakeKeepClear.new()
 	low.rect = Rect2(0.0, base_y, 500.0, view.y)
 	low.add_to_group("speech_keep_clear")
@@ -613,7 +557,6 @@ func _game_part() -> void:
 	low.queue_free()
 	await process_frame
 
-	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.
 	var showing := _named(gates).size()
 	game.flow._set_state(game.flow.DEAD)
 	for _i in 3:
@@ -630,8 +573,6 @@ func _game_part() -> void:
 	game.get_tree().paused = false
 	_t.check("G. a pause (a menu over the world) hides the names", paused_named == 0, "%d named while paused" % paused_named)
 
-	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
-	# take's stamp is the part's name.
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
 	game.events.reward_chosen.emit("impact_driver")
@@ -640,7 +581,6 @@ func _game_part() -> void:
 		"busy %s word %s" % [game.launch_take.busy(), natural_word])
 	game.free()
 	await process_frame
-	# World first: the launch happens, then flow hears the choice.
 	game = await _boot()
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
@@ -651,7 +591,6 @@ func _game_part() -> void:
 		"wordless at launch %s, word %s wordless %s" % [first_wordless, game.launch_take._word.text, game.launch_take._wordless])
 	game.free()
 	await process_frame
-	# Flow first: the choice is heard, then the launch.
 	game = await _boot()
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)
@@ -661,8 +600,6 @@ func _game_part() -> void:
 		"word %s wordless %s" % [game.launch_take._word.text, game.launch_take._wordless])
 	game.free()
 	await process_frame
-	# A retry in the launch flight restores the run without the part: the swipe must not stamp it. The same for a run
-	# that ends in the flight, and for a new run begun in the flight (a held R, the pause menu's Restart).
 	for how in ["retry", "run end", "new run"]:
 		game = await _boot()
 		game.launch_take.force_live = true
@@ -681,7 +618,6 @@ func _game_part() -> void:
 			"named first %s, snapshot %s, busy %s, word %s wordless %s" % [named_first, had_snapshot, game.launch_take.busy(), game.launch_take._word.text, game.launch_take._wordless])
 		game.free()
 		await process_frame
-	# A finished run leaves no id behind: the run's last gate launches no take, and the next run, scrapless, starts clean.
 	game = await _boot()
 	var last_stage := 1
 	while not game.ctx.stages.is_run_last(last_stage) and last_stage < 40:
@@ -702,7 +638,6 @@ func _game_part() -> void:
 		"last stage %d, scrapless %s, busy %s, word %s wordless %s" % [last_stage, game.build.scrapless(), game.launch_take.busy(), game.launch_take._word.text, game.launch_take._wordless])
 	game.free()
 	await process_frame
-	# Scrapless: no part is granted, so the take stays wordless.
 	game = await _boot(true)
 	game.launch_take.force_live = true
 	game.flow._set_state(game.flow.GATES)

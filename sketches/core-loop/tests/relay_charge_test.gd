@@ -5,22 +5,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SR9 relay charge rule (W13-INTEGRATION-3.md, SR9; comps/ror2/events-and-objectives.md:116).
-# The opt-in hold relay charges by a data rule: charge rate is share^s, where share is the
-# occupied fraction of the living; an empty ring drains at the discharge rate (0 keeps the
-# old pause); the ring follows charge down to a floor; and the convergence part trades a
-# tighter ring for a faster charge, capped at three copies.
-#
-# (a) 100 seeded runs with 1 to 4 occupants of 4 living, s drawn from 0.5 to 1.5: the charge
-#     time equals T / share^s within 1%.
-# (b) with discharge above 0 an empty ring drains to 0; with discharge 0 the charge pauses.
-# (c) the ring never falls under its floor while it follows charge, and stays fixed by default.
-# (d) the convergence part at counts 1 to 3: radius base / (2 x count) and charge
-#     T / (1 + 0.3 x count), each within 1%.
-# (e) count 4 gives exactly the count 3 numbers.
-# (f) the convergence row is a capped stack of three in the parts catalogue.
-# (g) the convergence row is never offered until its seam relay.convergence is set.
-
 const ROW_ID := "relay_convergence"
 const SEAM := "relay.convergence"
 const SEEDS := 100

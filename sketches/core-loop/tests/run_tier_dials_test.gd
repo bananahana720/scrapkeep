@@ -1,6 +1,5 @@
 extends SceneTree
-# smoke: timeout=300s (92-129 s in a gate chunk on the w31 and w32 boxes, 158 s alone on w30's, where the
-# default 180 s cap killed it in the chunk)
+# smoke: timeout=300s
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
@@ -26,7 +25,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var constants: Dictionary = load("res://src/core/run_tier.gd").get_script_constant_map()
 	var stage_constants: Dictionary = load("res://src/core/stage_defs.gd").get_script_constant_map()
-	# Ruling al (HARD ladder): no run tier raises enemy health, so health has no cap and no world step.
 	limits = {"health": 1.0,
 		"damage": constants.get("DAMAGE_DIAL_CAP", 1.3),
 		"aggression": constants.get("REST_DIAL_FLOOR", 0.75)}
@@ -47,7 +45,6 @@ func _run() -> void:
 func _same(label: String, got, want) -> void:
 	t.check(label, var_to_bytes(got) == var_to_bytes(want), "byte equality")
 
-# The oracle reads only the approved data, never a Director accessor.
 func _expected(world: int, tier_value: int, dial_steps: Dictionary) -> Array:
 	if tier_value == 0:
 		return [1.0, 1.0, 1.0]
@@ -120,8 +117,6 @@ func _boundaries_and_base() -> void:
 		previous_world = int(row.world)
 		_same("tier annotation preserves stage lists", RunTier.stage_row(row, 0), row)
 		if base._park_map != null:
-			# Directors share one parsed map per id (director.gd read_park), so each tier's rows are
-			# held against a fresh parse of the park file: a tier that edited the shared rows fails here.
 			var fresh = load("res://src/world/park/park_map.gd").new("res://src/world/park/%s.json" % String(row.map))
 			_same("routes and pockets identical stage %d tier 0" % row.stage, base._park_map.park, fresh.park)
 			_same("routes and pockets identical stage %d tier 1" % row.stage, hard._park_map.park, fresh.park)
@@ -162,7 +157,6 @@ func _production() -> void:
 			e._begin_windup(Vector3.FORWARD)
 			e._check_hit(e._telegraph)
 			var damage_want: float = Chaser.DAMAGE if tier_value == 0 else Chaser.DAMAGE * want[1]
-			# The stage's challenge dial rides on top of the tier (the dam ships mob hits at x2).
 			damage_want *= ChallengeDials.stage_mult("mobs.damage", int(row.stage))
 			_same("production delivered hit tier %d stage %d" % [tier_value, row.stage], hits, [[damage_want, "chaser"]])
 			_same("production ball health after hit", game.run.hp, 100.0 - damage_want)

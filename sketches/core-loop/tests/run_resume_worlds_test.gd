@@ -6,19 +6,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Game := preload("res://src/game.gd")
 
-# Continue from the entrances of worlds 2 and 3 on the game's default table, with a store.
-#   (a) for the first stage of world 2 and of world 3: enter it, free the Game, boot a new one
-#       on the same path; Continue is offered and resume_run() lands on that stage with
-#       world == world_of(stage), the stage's world built, the ball at the saved entry pose
-#       just above the ground, and hp, parts, relics, tree picks, the spent earned-save flag and
-#       retries_spent (a dead field since wave 19, still read so an old save loads) as saved.
-#       Both entrance docs validate.
-#   (b) the profile (worlds, pilots, settled ids) and the run doc's worlds_cleared survive the
-#       save and the reload, and the next entrance save still carries worlds_cleared;
-#   (c) migration: a schema-1 doc written before world was wired (world 0) and a v0 store file
-#       (no schema, retries_spent as [world, count] pairs) both resume with the world
-#       recomputed from the stage, and the v0 file is kept as .v0 on the first save.
-
 const DIR := "user://run_resume_worlds_test/"
 const PATH := DIR + "run.json"
 const PROFILE := DIR + "profile.keep.json"
@@ -40,7 +27,6 @@ func _clean() -> void:
 		DirAccess.remove_absolute(DIR + name)
 
 
-# The run file and its backups; the carried profile stays.
 func _clean_run() -> void:
 	for name in DirAccess.get_files_at(DIR):
 		if name.begins_with("run.json"):
@@ -93,17 +79,12 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 		and a["relics"] == b["relics"] and a["picks"] == b["picks"] and a["spent"] == b["spent"] and a["save"] == b["save"]
 
 
-# Picks the tree's first offer when one is owed; true when a pick landed.
 func _pick() -> bool:
 	var tree = _game.player.tree
 	var offer: Array = tree.offered(tree.class_id, tree.picks.size() + 1)
 	return tree.pending() and not offer.is_empty() and tree.pick(offer[0]["id"])
 
 
-# Frees the Game when one is live, boots a new one on the same path and Continues. A test-mode
-# Game wipes its storage_dir on exit, so the profile is carried across by hand, the way a real
-# user:// directory would keep it, and loaded before Continue. Returns what the new Game
-# offered and whether it resumed, plus whether the stage's world was built before the resume.
 func _reboot_and_continue(stage: int) -> Dictionary:
 	if is_instance_valid(_game):
 		DirAccess.copy_absolute(_game.ctx.profile.path, PROFILE)
@@ -152,14 +133,12 @@ func _run() -> void:
 	var w3: int = stages.first_of(3)
 	var v := Vector3(0.0, 0.0, 14.0)
 
-	# The profile's unlocks, saved before the run.
 	var profile = _game.ctx.profile
 	profile.unlock_world("dig")
 	profile.unlock_pilot("runner_gunner")
 	profile.settle("resume_worlds_grant")
 	var profile_saved: bool = profile.save()
 
-	# (a) world 2's entrance.
 	await _start_run()
 	_game.run.add_part("boost_coil", "test")
 	var relic_ids: Array = Relics.eligible(_game.run.class_id(), Relics.held(_game.run.parts))
@@ -177,7 +156,6 @@ func _run() -> void:
 		"profile saved %s, relic %s, tree pick %s, worlds_cleared on disk %s" % [profile_saved, relic_added, picked, doc2.get("worlds_cleared")])
 	await _resume_case(w2, saved2, doc2)
 
-	# (b) the profile and worlds_cleared after the reload.
 	profile = _game.ctx.profile
 	_report("profile survives the reload", profile.has_world("dig") and profile.has_pilot("runner_gunner") and profile.is_settled("resume_worlds_grant") \
 			and _game.run.settled.has("resume_worlds_grant"),
@@ -185,7 +163,6 @@ func _run() -> void:
 	_report("worlds_cleared survives the reload", _game.run.extra.get("worlds_cleared", []) == [1],
 		"run extra %s" % [_game.run.extra])
 
-	# (a) world 3's entrance, from the resumed run: more picked up on the way.
 	_game.run.add_part("boost_coil", "test")
 	_game.run.damage(5.0, "test")
 	_game.run.retries_spent[2] = 1
@@ -201,7 +178,6 @@ func _run() -> void:
 			and profile.is_settled("resume_worlds_grant") and _game.run.extra.get("worlds_cleared", []) == [1],
 		"worlds %s pilot %s settled %s, worlds_cleared %s" % [profile.has_world("dig"), profile.has_pilot("runner_gunner"), profile.is_settled("resume_worlds_grant"), _game.run.extra.get("worlds_cleared")])
 
-	# (c) a schema-1 doc from before world was wired: world 0 on a world-3 stage.
 	var old: Dictionary = doc3.duplicate(true)
 	old["world"] = 0
 	old.erase("worlds_cleared")
@@ -213,7 +189,6 @@ func _run() -> void:
 		"offered %s resumed %s, stage %d world %d (world_of %d), saved world %s" \
 			% [r["offered"], r["resumed"], _game.run.stage, _game.run.world, stages.world_of(w3), _disk().get("world")])
 
-	# (c) a v0 store file: no schema or generation, retries_spent as pairs, world 0, world 2's stage.
 	var v0: Dictionary = doc2.duplicate(true)
 	v0["world"] = 0
 	v0["retries_spent"] = [[1, 1]]

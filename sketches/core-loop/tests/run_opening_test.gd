@@ -9,28 +9,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling bw: a run's opening is said one voice at a time (src/presentation/opening.gd). A first
-# stage used to put the stage card, the shift card, Moss's hello (under the shift card), a tip
-# and an unlock plate up together, some of it under the launch take's panel.
-#   B1     a run that does not come through a live launch take (a bot's, a test's) has no
-#          opening: the cold open starts with the stage, and Moss's hello follows its words
-#          as it follows any comic beat's (bubble_gives_way_test).
-#   P1     without the take too, Moss holds his hello while a screen pauses the drop (the
-#          briefing on a restart), and says it when the screen closes.
-#   T1-T2  through the take, nothing of the title shows under its panel; the stage card and
-#          the cold open start when the panel has gone.
-#   M1-M2  Moss waits for a first run's cold open (the shift card sits where his bubble goes),
-#          then says his hello.
-#   U1-U2  an unlock plate waits for Moss and for PLATE_AFTER seconds of rolling.
-#   O1     the turns came in order, each once.
-#   X1     a screen that pauses the drop on the frame the take ends (the briefing) holds every
-#          turn until it closes.
-#   S1     the next run's cold open is the short form: Moss speaks as the panel clears.
-#   W1     a Warden fight ends the opening and every voice still waiting hears its turn.
-#   R1     a restart while the opening still holds everything goes straight in: the opening
-#          ends without a word, and the new run's stage card, cold open and Moss start at once.
-#   V1     an opening begun for a run the flow refused ends on the next frame.
-
 const STEP := 1.0 / 30.0
 
 var _t := T.new("run_opening_test")
@@ -40,8 +18,6 @@ var holding_stamp := false
 
 
 func _initialize() -> void:
-	# One physics tick a frame, as on an idle box: a loaded box otherwise packs several ticks into one
-	# frame and the frame-paced checks drift (w33 gate, red only under load). The game just runs slower.
 	Engine.max_physics_steps_per_frame = 1
 	_game = Game.new()
 	_game.test_mode = true
@@ -75,14 +51,12 @@ func _start_run() -> void:
 	_game.player.source = Intent.Scripted.new()
 
 
-# Pilot select through the launch take, stepped by hand until the run has started under the panel.
 func _take_run() -> void:
 	var take = _game.launch_take
 	_game.flow.show_title()
 	await _frames(2)
 	_game.presentation.flourish.stop_all()
 	_game.hud.clear_achievement_toasts()
-	# The last run's stage card may still be in its hold.
 	_game.hud.launch_card.visible = false
 	_game.flow.press_start()
 	await _frames(2)
@@ -113,7 +87,6 @@ func _run() -> void:
 	var hud = _game.hud
 	opening.turned.connect(func(voice: String): _turns.append(voice))
 
-	# PF-08: the stage's name line keeps its contrast against the outline ink, in the card's own tint.
 	var tint: Color = EventKinds.color("stage_entered")
 	var ink := Color(0.0, 0.0, 0.0, 1.0)
 	_t.check("C1 the stage name line is lightened and heavily outlined: contrast at least %.1f to 1" % LaunchCard.MIN_CONTRAST,
@@ -124,7 +97,6 @@ func _run() -> void:
 	await _frames(3)
 	var cold_open: bool = flourish.playing and flourish.id == "cold_open"
 	var under_card: bool = _moss_up()
-	# Stopped, not read to its end: a cold open read through is the short form from then on.
 	flourish.stop_all()
 	await _frames(3)
 	_t.check("B1 a run that does not come through the take has no opening: the cold open starts with the stage and Moss's hello follows its words",
@@ -140,8 +112,6 @@ func _run() -> void:
 	paused = true
 	_game.player.source = Intent.Scripted.new()
 	await _frames(3)
-	# The cold open's card would hold the hello too (B1), so it goes first and the bubble is
-	# asked again: what holds the hello now is the pause alone.
 	flourish.stop_all()
 	_bubble()._process(0.0)
 	var hushed: bool = flow.in_stage() and not opening.live and not _game.presentation.reading() and not _moss_up()
@@ -150,7 +120,6 @@ func _run() -> void:
 	await _frames(3)
 	_t.check("P1 without the take, Moss holds his hello while a screen pauses the drop", hushed and _moss_up(), "held %s, then Moss %s" % [hushed, _moss_up()])
 
-	# A hand on the controls, through the launch take.
 	_game.bot_driven = false
 	var take = _game.launch_take
 	take.force_live = true
@@ -185,7 +154,6 @@ func _run() -> void:
 		"held %s, live %s, plate %s" % [held, opening.live, _plate_up()])
 	_t.eq("O1 the turns came in order, each once", _turns, Opening.VOICES)
 
-	# The next run: a pause over the drop, the short cold open, a Warden fight.
 	_turns.clear()
 	await _take_run()
 	take.finished.connect(func(): paused = true, CONNECT_ONE_SHOT)
@@ -194,8 +162,6 @@ func _run() -> void:
 	var holds: bool = not take.busy() and opening.live and opening.turn() == "" and not flourish.playing and not hud.launch_card.showing() and not _moss_up()
 	paused = false
 	_game.player.set_velocity_now(Vector3.ZERO)
-	# Control is the flow's play state with the ball unfrozen; nothing in the opening gates it, so it
-	# is read on the release frame itself: 0 on the base and after the change.
 	var control_at := 0 if flow.in_play() and _game.player.get("_frozen") != true else -1
 	var start_frame := Engine.get_physics_frames()
 	var together := 0
@@ -238,7 +204,6 @@ func _run() -> void:
 	_t.check("W1 a Warden fight ends the opening, and every voice has heard its turn", waiting and not opening.live and not opening.waits("plate")
 			and _turns == Opening.VOICES, "waiting %s, live %s, turns %s" % [waiting, opening.live, _turns])
 
-	# A restart under the take's panel, with the title, the cold open and Moss all held.
 	_turns.clear()
 	flourish.stop_all()
 	await _take_run()

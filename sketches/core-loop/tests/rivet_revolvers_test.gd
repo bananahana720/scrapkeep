@@ -1,27 +1,4 @@
 extends SceneTree
-# E1-09 (wave 46, ruling ek): Rivet's twin rivet revolvers, rivet_revolvers.glb, mounted by
-# hero_assets.gd under the shell's WeaponRing in place of the laser pods (wave 46 3D blueprint
-# sections 2.1, 2.2 and 3.1; 3D review sections 1.3 to 1.5). E1-09b (ruling en): the same file and
-# rig carry side-sponson rotary cannons at 3 and 9 o'clock, reach up to 1.75 m.
-#
-# What it checks:
-#   tree       RivetRevolvers > RevolverRig > Skeleton3D (Godot's import of the armature) > Revolvers,
-#              one skinned mesh.
-#   bones      mount > tool.L/R > slide.L/R and crane.L/R > drum.L/R, nine bones, every vertex
-#              weighted whole to one bone, and each piece on its bone (the copper breech block on
-#              slide; the rotary cluster, forward of the yoke round the cluster axis, on drum).
-#   budget     2 draws (paint, copper), triangles in TRIS and the detail class cap.
-#   paint      every paint vertex carries alpha 0, so an equipped paint never recolours the tools.
-#   reach      no vertex past REACH from the ball centre (3D review section 1.3).
-#   closed     every edge of the welded mesh is shared by exactly two triangles.
-#   mirror     the two tools mirror across the centre line, bones and vertices.
-#   muzzles    shell_rivet.glb's LaserMuzzle_L/R sit on the hub crowns, bores forward, mirrored.
-#   mount      fit_shell_into mounts the file under WeaponRing; Rivet draws 16 in play with it
-#              (base and Calibrated); the muzzles stay on the tips with the ring yawed 30 degrees;
-#              the carrier bank's ring hull holds the revolvers' furthest point.
-#   heft       no heft layer (c2 to c5) reaches into the revolvers at any class: Pod and Core
-#              layers stay inside the saddles' sweep, a WeaponRing layer out of both tools.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const T := preload("res://tests/support/t.gd")
@@ -37,12 +14,9 @@ const SLOTS := ["copper", "paint"]
 const REACH := 1.75
 const DRAW_CAP := 16
 const MIRROR := 0.001
-# The rotary cluster (rivet_revolvers.py): forward of the yoke (DRUM_Y[0], Godot -Z) and within
-# the drum band's radius of the cluster axis; the breech block stands over the receiver's straps.
 const CLUSTER_FROM := 0.353
 const CLUSTER_R := 0.23
 const BREECH_OVER := 0.20
-# Bone -> parent, as Godot imports them (bone names keep their dots; node names do not).
 const BONES := {
 	"mount": "", "tool.L": "mount", "slide.L": "tool.L", "crane.L": "tool.L", "drum.L": "crane.L",
 	"tool.R": "mount", "slide.R": "tool.R", "crane.R": "tool.R", "drum.R": "crane.R",
@@ -91,8 +65,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# --- helpers -------------------------------------------------------------------------------------
-
 static func _load(path: String) -> Node3D:
 	var packed := load(path) as PackedScene
 	return packed.instantiate() as Node3D if packed != null else null
@@ -103,7 +75,6 @@ static func slot_of(mesh: Mesh, surface: int) -> String:
 	return mat.resource_name if mat != null else ""
 
 
-# Vertices of a mesh in `top`'s frame (rest pose for a skinned mesh), optionally one slot.
 static func points(mi: MeshInstance3D, top: Node3D, slot := "") -> PackedVector3Array:
 	var xf := top.global_transform.affine_inverse() * mi.global_transform
 	var out := PackedVector3Array()
@@ -115,8 +86,6 @@ static func points(mi: MeshInstance3D, top: Node3D, slot := "") -> PackedVector3
 	return out
 
 
-# Open and non-manifold edges of a mesh after welding by position (as check_manifold.py does):
-# Vector2i(open, non-manifold). A closed mesh is (0, 0).
 static func open_edges(mesh: Mesh) -> Vector2i:
 	var uses := {}
 	for s in mesh.get_surface_count():
@@ -143,7 +112,6 @@ static func open_edges(mesh: Mesh) -> Vector2i:
 	return Vector2i(open, many)
 
 
-# Each vertex's one bone (rigid weights), in surface order; -1 where a vertex blends bones.
 static func vertex_bones(skel: Skeleton3D, mi: MeshInstance3D) -> Array:
 	var out := []
 	for s in mi.mesh.get_surface_count():
@@ -162,7 +130,6 @@ static func vertex_bones(skel: Skeleton3D, mi: MeshInstance3D) -> Array:
 				elif w > 0.001:
 					whole += 10
 			var joint := bone if whole == 1 else -1
-			# Skin binds map to skeleton bones by name or index.
 			if joint >= 0 and mi.skin != null and joint < mi.skin.get_bind_count():
 				var bind_name := mi.skin.get_bind_name(joint)
 				joint = skel.find_bone(bind_name) if bind_name != "" else mi.skin.get_bind_bone(joint)
@@ -170,13 +137,10 @@ static func vertex_bones(skel: Skeleton3D, mi: MeshInstance3D) -> Array:
 	return out
 
 
-# Rest positions of a skeleton's bones in `top`'s frame.
 static func bone_at(skel: Skeleton3D, top: Node3D, bone: String) -> Vector3:
 	var i := skel.find_bone(bone)
 	return (top.global_transform.affine_inverse() * skel.global_transform * skel.get_bone_global_rest(i)).origin if i >= 0 else Vector3.INF
 
-
-# --- the model ---------------------------------------------------------------------------------
 
 func _bones(skel: Skeleton3D) -> void:
 	var got := {}
@@ -191,9 +155,6 @@ func _weights(skel: Skeleton3D, mesh: MeshInstance3D) -> void:
 	var blended := per_vertex.filter(func(b): return b < 0).size()
 	_t.check("every vertex weighted whole to one bone", not per_vertex.is_empty() and blended == 0,
 		"%d of %d vertices blend or carry no bone" % [blended, per_vertex.size()])
-	# Each piece rides its bone: everything round the cluster axis forward of the yoke (the fluted
-	# drum, barrels, collars and hub) is drum; copper on the receiver's back over its straps, beside
-	# the breech bone, is the breech block (slide).
 	var top := skel.get_parent() as Node3D
 	var wrong := []
 	var drums := 0
@@ -265,8 +226,6 @@ func _mirror(skel: Skeleton3D, mesh: MeshInstance3D) -> void:
 		"bone offset %.5f m, %d unmatched of %d / %d vertex positions" % [off, unmatched, left.size(), right.size()])
 
 
-# Each cluster hub's crown centre (the furthest-forward copper on the cluster axis) in the model's
-# frame.
 func _barrel_tips(skel: Skeleton3D, mesh: MeshInstance3D) -> Dictionary:
 	var top := skel.get_parent() as Node3D
 	var tips := {}
@@ -304,8 +263,6 @@ func _muzzles(_skel: Skeleton3D, tips: Dictionary) -> void:
 		and fire.size() == 2 and fire.all(func(f): return f.dot(Vector3(0, 0, -1)) > 0.9999), "%s, firing %s" % [at, fire])
 	shell.queue_free()
 
-
-# --- mounted as the game mounts it -------------------------------------------------------------
 
 func _mounted(variant: String) -> void:
 	var label := variant if variant != "" else "shell_rivet"
@@ -353,8 +310,6 @@ func _mounted(variant: String) -> void:
 	hook.free()
 
 
-# Aimed 30 degrees off the heading, each muzzle still sits 1 cm past its barrel's crown, read from
-# the mounted mesh's world vertices.
 func _yawed(hook: Node, pod: Node3D, ring: Node3D, guns: MeshInstance3D) -> void:
 	var want := deg_to_rad(30.0)
 	hook.steer_weapon_ring(pod, Vector3(-sin(want), 0.0, -cos(want)), 10.0)
@@ -389,12 +344,6 @@ func _yawed(hook: Node, pod: Node3D, ring: Node3D, guns: MeshInstance3D) -> void
 		"%.4f m off, ring yaw %.1f degrees" % [off, yaw])
 
 
-# --- heft layers -------------------------------------------------------------------------------
-
-# Pod and Core layers turn with the heading, the revolvers with the aim, so a Pod or Core vertex
-# must stay inside the horizontal radius the revolvers never come within (the saddles' inner face)
-# or below or above the revolvers' height band. A layer's WeaponRing rides the base ring, so its
-# vertices only stay out of either tool's box.
 func _heft(mesh: MeshInstance3D) -> void:
 	var top := mesh.get_parent().get_parent() as Node3D
 	var inner := INF
