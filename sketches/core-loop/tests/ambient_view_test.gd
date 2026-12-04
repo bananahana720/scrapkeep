@@ -5,6 +5,7 @@ const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 # Ambient life's view (ambient_life.gd) against a minimal fake context: with no GLB it builds
 # nothing, with stand-in models (a mesh, a stray body, three clips) it draws at most CAP instances
@@ -183,7 +184,7 @@ func _run() -> void:
 	# Source: nothing here publishes an event, deals damage or opens a collision layer.
 	for path in SOURCES:
 		var code := ""
-		for line in FileAccess.get_file_as_string(path).split("\n"):
+		for line in SourceScan.text(_t, path).split("\n"):
 			code += line.split("#")[0] + "\n"
 		for word in BANNED:
 			_t.check("%s has no %s" % [path.get_file(), word], not code.contains(word))

@@ -7,6 +7,7 @@ const RECOMMITS := 4
 const RECOMMIT_STRIDE := 104729
 const SEARCH_STEP := 0.5
 const SEARCH_BEARINGS := 72
+const CONTACT_KINDS := ["stomp", "ram", "slam"]
 
 
 static func exposed(families: Array, phase: int, removed := []) -> Array:

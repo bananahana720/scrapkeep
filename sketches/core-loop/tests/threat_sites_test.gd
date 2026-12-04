@@ -81,7 +81,7 @@ const AUDIT := {
 }
 # Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {
-	"res://src/boss/mind_attacks.gd": ["INSTANT", "WAVE", "LANE"],
+	"res://src/combat/mind_attacks.gd": ["INSTANT", "WAVE", "LANE"],
 }
 const FACTORIES := {
 	"res://src/combat/telegraph.gd": ["ring", "lane", "wedge"],
@@ -228,7 +228,7 @@ func _check_combat() -> void:
 	miniboss._begin_attack(ball - miniboss.global_position)
 	tags["miniboss charge"] = miniboss.telegraph()
 	var warden: Node3D = ctx.spawner.spawn_enemy("warden", ball + Vector3(0.0, 0.0, 12.0))
-	warden._pulse_clock = Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH)
 	warden._step_pulse(DT, true)
 	tags["warden pulse"] = warden.telegraph()
 	tags["warden core"] = warden.get("_core_ring")

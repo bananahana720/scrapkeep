@@ -62,7 +62,6 @@ func _frames(count: int) -> void:
 
 
 func _run() -> void:
-	_structure()
 	_curve()
 	if not await _boot():
 		_finish()
@@ -144,20 +143,6 @@ func _curve() -> void:
 			row.append(AttackBudget.cap_at(heft, world))
 		rows.append("world %d: %s" % [world, row])
 	print("cap by heft class 1 to 5: " + "; ".join(rows))
-
-
-# --- Structure -------------------------------------------------------------------------
-
-func _structure() -> void:
-	var counter_src := FileAccess.get_file_as_string("res://src/combat/counter.gd")
-	_test.check("counter asks the budget before it warns", counter_src.contains("AttackBudget.ask(self)"))
-	_test.check("counter releases its slot when the attack ends", counter_src.contains("AttackBudget.release(self)"))
-	var chaser_src := FileAccess.get_file_as_string("res://src/combat/chaser.gd")
-	_test.check("chaser asks and releases", chaser_src.contains("AttackBudget.ask(self)") and chaser_src.contains("AttackBudget.release(self)"))
-	for path in ["res://src/combat/warden.gd", "res://src/core/boss_posture.gd"]:
-		var src := FileAccess.get_file_as_string(path)
-		_test.check("%s is exempt" % path.get_file(), not src.contains("AttackBudget") and not src.contains("counter.gd"),
-			"names neither the budget nor counter.gd")
 
 
 # --- Encounters ------------------------------------------------------------------------

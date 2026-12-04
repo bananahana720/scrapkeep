@@ -2,7 +2,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 

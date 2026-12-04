@@ -118,14 +118,14 @@ func _velocity() -> Vector3:
 
 # Hold the pulse clock at zero while no charge runs, so a long run sees no new charge.
 func _quiet(warden: Node3D) -> void:
-	if not warden._charging:
-		warden._pulse_clock = 0.0
+	if not warden.is_charging():
+		warden.set_pulse_clock(0.0)
 
 
 # Start a charge on the next tick and wait for its pulse; true when it came.
 func _pulse_now(warden: Node3D) -> bool:
 	var before: int = warden.pulses
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	for i in _seconds(warden.PULSE_TELEGRAPH + 0.5):
 		_player.reset_to(_ground(warden.global_position + BALL_OUT))
 		await physics_frame
@@ -170,7 +170,7 @@ func _cycles(warden: Node3D, driver) -> void:
 	var gates_before: int = driver.gates_opened
 	var pulses_before: int = warden.pulses
 	for i in _seconds(3.0 * warden.PULSE_CYCLE + SHEET_SECONDS + 0.5):
-		if _player.ball_position().distance_to(spot) > 3.0 and not warden._charging:
+		if _player.ball_position().distance_to(spot) > 3.0 and not warden.is_charging():
 			_player.reset_to(spot)
 		var pulses: int = warden.pulses
 		var gates: int = driver.gates_opened
@@ -189,9 +189,9 @@ func _cycles(warden: Node3D, driver) -> void:
 		elif live_ticks > 0:
 			lives.append(live_ticks)
 			live_ticks = -1
-		if warden._charging and not was_charging and driver.sheet_live():
+		if warden.is_charging() and not was_charging and driver.sheet_live():
 			live_at_charge += 1
-		was_charging = warden._charging
+		was_charging = warden.is_charging()
 	var want := _seconds(SHEET_SECONDS)
 	_t.check("dam_face: the gates open on every pulse's tick", pulses_seen >= 3 and gate_on_pulse == pulses_seen
 			and driver.gates_opened - gates_before == warden.pulses - pulses_before,
@@ -209,11 +209,11 @@ func _cycles(warden: Node3D, driver) -> void:
 func _sheet_dies_with_charge(warden: Node3D, driver) -> void:
 	var pulsed := await _pulse_now(warden)
 	var live_after: bool = driver.sheet_live()
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	var dead_on_charge := false
 	for i in 4:
 		await physics_frame
-		if warden._charging:
+		if warden.is_charging():
 			dead_on_charge = not driver.sheet_live()
 			break
 	_t.check("dam_face: the next charge ends a running sheet", pulsed and live_after and dead_on_charge,
@@ -318,9 +318,9 @@ func _flume() -> void:
 	warden.attack_phase.connect(func(facts: Dictionary): phases.append([String(facts["row"]), String(facts["phase"])]))
 	for n in 3:
 		var lanes: int = warden.slag_lanes.size()
-		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+		warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 		for i in _seconds(warden.PULSE_TELEGRAPH + 0.3):
-			if not warden._charging:
+			if not warden.is_charging():
 				_player.reset_to(_ground(warden.global_position + BALL_OUT))
 			await physics_frame
 			moved = maxf(moved, warden.global_position.distance_to(home))
@@ -416,7 +416,7 @@ class Recorder:
 			inner.step(warden, delta)
 		sample(warden)
 		ticks += 1
-		if stagger_on_landing and not forced and warden._charging and not warden.staggered() \
+		if stagger_on_landing and not forced and warden.is_charging() and not warden.staggered() \
 				and warden._charge_time + delta >= warden._charge_len:
 			forced = true
 			strike.call(warden)
@@ -470,9 +470,9 @@ func _per_tick(warden: Node3D, driver) -> void:
 	# A full cycle: charge, pulse, the lane laid from the pour channel, the lane's fill.
 	var pulses: int = warden.pulses
 	var lanes: int = warden.slag_lanes.size()
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	for i in _seconds(warden.PULSE_TELEGRAPH + 0.5):
-		if not warden._charging:
+		if not warden.is_charging():
 			_player.reset_to(_ground(warden.global_position + BALL_OUT))
 		await physics_frame
 		recorder.sample(warden)
@@ -494,10 +494,10 @@ func _per_tick(warden: Node3D, driver) -> void:
 	recorder.reset()
 	recorder.stagger_on_landing = true
 	pulses = warden.pulses
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	var after := -1
 	for i in _seconds(warden.PULSE_TELEGRAPH + 1.5):
-		if not warden._charging and not recorder.forced:
+		if not warden.is_charging() and not recorder.forced:
 			_player.reset_to(_ground(warden.global_position + BALL_OUT))
 		await physics_frame
 		recorder.sample(warden)

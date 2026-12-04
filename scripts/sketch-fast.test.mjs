@@ -1660,8 +1660,8 @@ test("batchable reads code and machine-read headers, never another comment", () 
   assert.equal(batchable("# only comments\n"), false);
   assert.equal(batchable(""), false);
   assert.throws(
-    () => batchable('extends SceneTree\nvar a := "open\n'),
-    /a test: an unclosed string/,
+    () => batchable('extends SceneTree\nvar a := "open\n', "tests/x_test.gd"),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string/,
   );
   assert.throws(() => batchable("extends SceneTree\r\n"), /carriage return/);
 });

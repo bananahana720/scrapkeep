@@ -29,7 +29,6 @@ const CLASH_PUNCH := 150.0
 const CLASH_STUN := 2.0
 const WALL_STUN := 3.0
 const CAP_MULT := 1.5
-const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]
 const CAP_REACH := 2.6
 const OPEN_PLATING := 0.01

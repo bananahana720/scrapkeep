@@ -286,7 +286,7 @@ func _end_pose(anim: Animation, bone: String, at := -1.0) -> Quaternion:
 func _pulse(label: String, case: Dictionary, warden: Node3D) -> void:
 	var from := _seen.size()
 	var pulses: int = warden.pulses
-	warden._pulse_clock = WardenScript.PULSE_CYCLE - WardenScript.PULSE_TELEGRAPH - 0.05
+	warden.set_pulse_clock(WardenScript.PULSE_CYCLE - WardenScript.PULSE_TELEGRAPH - 0.05)
 	var guard := 0
 	while warden.state_name() != "charging" and guard < _ticks(6.0):
 		_sit_ball_if_strayed(warden)

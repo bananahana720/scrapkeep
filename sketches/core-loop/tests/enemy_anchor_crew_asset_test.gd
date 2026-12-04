@@ -4,6 +4,7 @@ extends SceneTree
 
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_three/enemy_anchor_crew.glb"
 const BASE_CONSTANTS := {"LANE_LENGTH": 18.0, "LANE_WIDTH": 2.4, "PULL": 6.0,
 	"DOWN": 14.0, "WINCH": 2.0, "NEAR": 1.5, "POST_HEIGHT": 1.2, "HP": 60.0}
@@ -200,7 +201,7 @@ func _run() -> void:
 	var asset := packed.instantiate()
 	fixture.add_child(asset)
 	var raw := _measure(asset)
-	var source := FileAccess.get_file_as_string("res://src/combat/anchor_crew.gd")
+	var source := SourceScan.text(t, "res://src/combat/anchor_crew.gd")
 	for method in GAMEPLAY:
 		var text := source.get_slice("func " + method + "(", 1).get_slice("\n\n", 0)
 		t.check("base gameplay source " + method, text.sha256_text() == GAMEPLAY[method])
