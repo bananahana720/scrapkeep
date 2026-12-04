@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -45,7 +46,7 @@ func _settings() -> void:
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 	_game.settings_store().load_saved()
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 
 	# RF-1: off by default.
 	_t.check("RF-1 off by default", not _game.settings_store().reduce_flashes() and not FlashGuard.on, "store and guard")
@@ -62,7 +63,7 @@ func _settings() -> void:
 	# RF-3: round trip through the saved file, and launch applies it.
 	_t.check("RF-3 the setting round-trips through save and load", SettingsStore.new(dir).reduce_flashes(), "reloaded")
 	FlashGuard.on = false
-	_game.apply_saved_display(["--preset=high"])
+	_game.display.apply_saved_display(["--preset=high"])
 	_t.check("RF-3 launch applies the saved setting", FlashGuard.on, "guard after launch")
 	page.press("reduce_flashes")
 	_t.check("RF-3 off again", not FlashGuard.on and not SettingsStore.new(dir).reduce_flashes(), "restored")
@@ -76,23 +77,23 @@ func _sites() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 
 	# RF-4: the hit edge flash keeps the information share, still visible.
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
 	var full: float = edge.alpha
-	_game.set_reduce_flashes(true)
+	_game.display.set_reduce_flashes(true)
 	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
 	_t.near("RF-4 edge flash keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
-	_game.set_reduced_motion(true)
+	_game.display.set_reduced_motion(true)
 	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
 	_t.check("RF-4 with reduced motion too, the lower share wins and the hit still reads", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
-	_game.set_reduced_motion(false)
+	_game.display.set_reduced_motion(false)
 	_notch(edge)
 
 	# RF-5: a pop glyph drops to the decorative share, a reach ring to the information share.
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 	var pop_off: float = vfx.glyph("sticky_detonated", ball, 1.0, 4.0, 0.5, Vector3.ZERO, "flash").get("alpha", 0.0)
 	var ring_off: float = vfx.glyph("slammed", ball, 1.0, 4.0, 0.5, Vector3.UP, "ring").get("alpha", 0.0)
-	_game.set_reduce_flashes(true)
+	_game.display.set_reduce_flashes(true)
 	var pop_on: float = vfx.glyph("sticky_detonated", ball, 1.0, 4.0, 0.5, Vector3.ZERO, "flash").get("alpha", 0.0)
 	var ring_on: float = vfx.glyph("slammed", ball, 1.0, 4.0, 0.5, Vector3.UP, "ring").get("alpha", 0.0)
 	_t.check("RF-5 a pop glyph keeps the decorative share", pop_off > 0.0 and absf(pop_on - pop_off * FlashGuard.ALPHA_SHARE) < 0.001, "%f -> %f" % [pop_off, pop_on])
@@ -104,7 +105,7 @@ func _sites() -> void:
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	var lit := {}
 	for mode in [false, true]:
-		_game.set_reduce_flashes(mode)
+		_game.display.set_reduce_flashes(mode)
 		enemy.flash()
 		enemy._update_flash(0.0)
 		var mat: StandardMaterial3D = enemy._material
@@ -121,10 +122,10 @@ func _sites() -> void:
 	var holds = _game.ctx.spawner.fleet.holds
 	holds.immune_left = 5.0
 	holds._clock = 0.8 / holds.FLICKER_HZ
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 	holds._draw_bracket(ball)
 	var blinked_off: bool = not holds._bracket.visible
-	_game.set_reduce_flashes(true)
+	_game.display.set_reduce_flashes(true)
 	holds._draw_bracket(ball)
 	_t.check("RF-7 the bracket blinks off normally and holds steady with the toggle", blinked_off and holds._bracket.visible, "off-phase visible %s" % holds._bracket.visible)
 	holds.immune_left = 0.0
@@ -134,7 +135,7 @@ func _sites() -> void:
 	var mfx = _game.presentation.machine_fx
 	var faces := {}
 	for mode in [false, true]:
-		_game.set_reduce_flashes(mode)
+		_game.display.set_reduce_flashes(mode)
 		for w in pfx._words:
 			w["t"] = 1.0
 			(w["node"] as Label3D).visible = false
@@ -156,7 +157,7 @@ func _sites() -> void:
 
 	# RF-8: no repeating pulse over 3 Hz.
 	_t.check("RF-8 the rate cap is 3 Hz", FlashGuard.rate(20.0) <= 3.0 and FlashGuard.rate(2.0) == 2.0 and FlashGuard.blink(false), "cap")
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 	_t.check("RF-8 off, every helper returns its input", FlashGuard.rate(20.0) == 20.0 and not FlashGuard.blink(false) and FlashGuard.alpha(0.8) == 0.8 \
 		and FlashGuard.info(0.8) == 0.8 and FlashGuard.spike(1.0, 4.0) == 4.0 and FlashGuard.whiten(0.6) == 0.6 and FlashGuard.period(0.05) == 0.05, "identity")
 
@@ -166,7 +167,7 @@ func _distance(a: Color, b: Color) -> float:
 
 
 func _finish() -> void:
-	_game.set_reduce_flashes(false)
+	_game.display.set_reduce_flashes(false)
 	quit(_t.verdict())
 
 
@@ -176,15 +177,15 @@ func _finish() -> void:
 func _notch(edge) -> void:
 	var shown := []
 	for mode in [[false, false], [true, false], [false, true], [true, true]]:
-		_game.set_reduce_flashes(mode[0])
-		_game.set_reduced_motion(mode[1])
+		_game.display.set_reduce_flashes(mode[0])
+		_game.display.set_reduced_motion(mode[1])
 		edge.flash(Vector2.LEFT, Color.RED, 0.3, 0.4)
 		edge._process(EdgeFlash.NOTCH_S - 0.05)
 		var held: bool = edge.notch_shown()
 		edge._process(0.06)
 		shown.append([held, edge.notch_shown()])
-	_game.set_reduce_flashes(false)
-	_game.set_reduced_motion(false)
+	_game.display.set_reduce_flashes(false)
+	_game.display.set_reduced_motion(false)
 	_t.eq("RF-4b the notch holds NOTCH_S in every mode, then clears", shown, [[true, false], [true, false], [true, false], [true, false]])
 	edge.flash(Vector2.ZERO, Color.RED, 0.3, 0.4)
 	_t.check("RF-4b an unknown source draws no notch", not edge.notch_shown())

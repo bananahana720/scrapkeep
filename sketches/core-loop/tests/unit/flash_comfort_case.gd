@@ -27,7 +27,7 @@ const SITES := [
 	["ui/ability_bar.gd", "if Comfort.reduced_motion or _refusals.get(slot, 0.0) <= 0.0:"],
 	["ui/aim_reticle.gd", "if Comfort.reduced_motion or _shake_left <= 0.0:"],
 	["ui/heft_dial.gd", "FlashGuard.info(_flash / FLASH_SECONDS)"],
-	["game.gd", "Comfort.reduced_motion = on"],
+	["presentation/display.gd", "Comfort.reduced_motion = on"],
 	["combat/gap_net.gd", "FlashGuard.rate(CRACKLE_RATE + CRACKLE_RATE_GAIN * t)"],
 	["combat/gap_net.gd", "* CRACKLE_SHAKE * t * Comfort.motion_scale()"],
 	["world/event_view.gd", "FlashGuard.spike(0.4, 0.4 + (pulse * 2.4 if armed else 0.0))"],
