@@ -24,7 +24,7 @@ import {
 import { filterFormatTargets } from "../ci/format-changed.mjs";
 import { datedRecordPaths } from "../dated-records.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
-import { isMain } from "../lib/cli.mjs";
+import { flagValue, isMain } from "../lib/cli.mjs";
 import { REPO_ROOT, cwdDecidesRepository, git, nulSeparated } from "../lib/git.mjs";
 import { processLive } from "../lib/proc.mjs";
 import {
@@ -510,10 +510,7 @@ export function parseHookArgs(argv) {
   const opts = { base: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--base") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--base requires a ref");
-      }
-      opts.base = argv[++i];
+      opts.base = flagValue(argv, ++i, "a ref");
     } else {
       throw new Error(`unknown argument: ${argv[i]}`);
     }

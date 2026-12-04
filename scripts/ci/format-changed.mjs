@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMain } from "../lib/cli.mjs";
+import { flagValue, isMain } from "../lib/cli.mjs";
 import { git, nulSeparated } from "../lib/git.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -34,10 +34,7 @@ export function parseFormatArgs(argv) {
     } else if (arg === "--") {
       rest = true;
     } else if (arg === "--base") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--base requires a ref");
-      }
-      opts.base = argv[++i];
+      opts.base = flagValue(argv, ++i, "a ref");
     } else if (arg === "--write") {
       opts.write = true;
     } else if (arg.startsWith("-")) {

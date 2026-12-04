@@ -3,7 +3,7 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMain } from "./lib/cli.mjs";
+import { flagValue, isMain } from "./lib/cli.mjs";
 import { git, gitOptional, nulSeparated } from "./lib/git.mjs";
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -635,15 +635,9 @@ export function parseTokenDiffArgs(argv) {
     if (arg === "--staged") {
       opts.staged = true;
     } else if (arg === "--base") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--base requires a ref");
-      }
-      opts.base = argv[++i];
+      opts.base = flagValue(argv, ++i, "a ref");
     } else if (arg === "--root") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--root requires a directory");
-      }
-      opts.root = path.resolve(argv[++i]);
+      opts.root = path.resolve(flagValue(argv, ++i, "a directory"));
     } else if (arg.startsWith("-")) {
       throw new Error(`unknown argument: ${arg}`);
     } else if (opts.base === null) {
