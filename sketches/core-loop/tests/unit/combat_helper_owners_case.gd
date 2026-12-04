@@ -15,6 +15,9 @@ const RETIRED := "_(nearest_list|heat|post_consumable_buff|clear_buff|synergy_co
 const APPLY_POSTURE := "(?<![A-Za-z0-9_])_apply_posture(?![A-Za-z0-9_])"
 const POSTURE_FIGHT := "(?:\\bfight\\(\\)|\\bcall\\(\"fight\"\\))\\s*[!=]=\\s*\"posture\""
 const PRIVATE_PROBE := "has_method\\(\\s*\"(_[A-Za-z0-9_]*)\""
+const SCAN_ROOTS := ["res://src", "res://tests", "res://tools"]
+const CONTACT_DECL := "const\\s+CONTACT_KINDS\\b"
+const CONTACT_READ := "(\\w+|[)\\]])\\.CONTACT_KINDS\\b"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed", "consumable_runtime.gd:_tear",
 	"counter.gd:_just_struck", "flail.gd:_clear_telegraph", "flail.gd:_end_attack", "flail.gd:_stagger",
 	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
@@ -144,6 +147,25 @@ func run(t) -> void:
 	_plating_after_shred(t)
 	_warden_questions(t)
 	_attack_budget_sites(t)
+	_contact_kinds_home(t)
+
+
+func _contact_kinds_home(t) -> void:
+	t.eq("only BossAttacks and the Warden declare a contact-kind list",
+		SourceScan.matching(t, SCAN_ROOTS, DECL + CONTACT_DECL),
+		["res://src/combat/boss_attacks.gd", "res://src/combat/warden.gd"])
+	_caught(t, "the contact-kind declaration check sees a top-level and an inner-class list", DECL + CONTACT_DECL,
+		["const " + "CONTACT_KINDS := [\"stomp\", \"ram\", \"slam\"]", "\tconst " + "CONTACT_KINDS := Combat.VERBS"])
+	var readers := {}
+	var reads := SourceScan.captures(t, SCAN_ROOTS, CONTACT_READ)
+	for path in reads:
+		for row in reads[path]:
+			readers[row[1]] = true
+	var owners := readers.keys()
+	owners.sort()
+	t.eq("every contact-kind read goes through BossAttacks", owners, ["BossAttacks"])
+	_caught(t, "the contact-kind read check sees a read off an object, a nested object and a call", CONTACT_READ,
+		["kind in combat." + "CONTACT_KINDS", "ctx.spawner." + "CONTACT_KINDS", "_spawner()." + "CONTACT_KINDS"])
 
 
 func _attack_budget_sites(t) -> void:
