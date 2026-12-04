@@ -379,9 +379,12 @@ test(
     const dir = tmp();
     const groups = fakeGroups(t, dir);
     const pidFile = path.join(dir, "pid");
-    const before = readdirSync(os.tmpdir()).filter((n) =>
-      n.startsWith("scrapkeep-rc-home-"),
-    ).length;
+    const prior = process.env.TMPDIR;
+    process.env.TMPDIR = dir;
+    t.after(() => {
+      if (prior === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = prior;
+    });
     const ready = fake(
       dir,
       "ready.sh",
@@ -404,9 +407,10 @@ test(
     assert.equal(result.output.match(/data=(\S+)/)[1], path.join(home, ".local/share"));
     assert.match(result.output, /godot=\n/);
     assert.equal(existsSync(home), false);
-    assert.equal(
-      readdirSync(os.tmpdir()).filter((n) => n.startsWith("scrapkeep-rc-home-")).length,
-      before,
+    assert.equal(path.dirname(home), dir);
+    assert.deepEqual(
+      readdirSync(dir).filter((n) => n.startsWith("scrapkeep-rc-home-")),
+      [],
     );
     assert.equal(alive(Number(readFileSync(pidFile, "utf8"))), false);
   },
