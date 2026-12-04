@@ -221,7 +221,7 @@
       "source": {
         "sheet": "design-v3/pilots/rivet.md",
         "row": "ult_windup",
-        "contract": "design-v3/PILOT-CLIPS.md:1.1,1.3"
+        "contract": "design-v3/PILOT-CLIPS.md sections 1.1 and 1.3"
       },
       "keys": [
         {
@@ -2232,7 +2232,7 @@
         "axis": "y",
         "deg_s": 180.0
       },
-      "source": "design-v3/pilots/rivet.md:257 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "At a full ultimate meter, turn the cone about local +Y at the ready speed; phase motion takes precedence.",
       "limitation": "Current spin scales with meter_fill and is additive with the phase row. Full-meter threshold and phase precedence need shared-driver support.",
       "missing_node": false
@@ -2249,7 +2249,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:257 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Spin up about local +Y during wind-up, hold full speed through flight and peak, then spin down on landing or cancellation; never bore the ground.",
       "limitation": "Current spin reaches 8 revolutions/s during windup and flight without a ramp. A 0.35 s spin-up and 0.6 s spin-down need shared-driver support.",
       "missing_node": false
@@ -2266,7 +2266,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:257,263 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Raise lens emission during wind-up and flight, flash at peak, then return to the unlit lens; the beam originates at this empty.",
       "limitation": "DrillTip is an empty, not GeometryInstance3D. This param requires P-D lens geometry and a shader consuming ultimate_fill; peak flash is deferred.",
       "missing_node": false
@@ -2283,7 +2283,7 @@
           "peak"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:258",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "missing_node": true,
       "note": "Open the left half of the cooling-fin V only at peak and fold it flat afterward; requires a separate fin node.",
       "limitation": "Fin.L is fused into Core; P-D must separate it. The runtime phase is flight at the ultimate_peak signal, so a peak-only row needs shared-driver support."
@@ -2300,7 +2300,7 @@
           "peak"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:258",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "missing_node": true,
       "note": "Open the right half of the cooling-fin V only at peak and fold it flat afterward; requires a separate fin node.",
       "limitation": "Fin.R is fused into Core; P-D must separate it. The runtime phase is flight at the ultimate_peak signal, so a peak-only row needs shared-driver support."
@@ -2313,7 +2313,7 @@
         "param": "ready_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:259,263 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Breathe copper at the exhaust mouth when the ultimate meter is full; active set-piece emission takes precedence.",
       "limitation": "Exhaust.L is an empty. P-D emission geometry and ready_fill shader are required; 1 Hz breathing is not implemented by the current param driver.",
       "missing_node": false
@@ -2330,7 +2330,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:259,263 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Keep the exhaust mouth lit during the set piece and give one emission puff on landing; the stack stays fixed.",
       "limitation": "Exhaust.L emission geometry and ultimate_fill shader are required; landing puff is deferred.",
       "missing_node": false
@@ -2343,7 +2343,7 @@
         "param": "haul_fill",
         "scale": 0.0
       },
-      "source": "design-v3/pilots/rivet.md:259",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Light the exhaust mouth during an active world-anchor haul, then extinguish it; a loaded line alone must not light it.",
       "limitation": "Disabled with scale 0: line_load means a loaded skill, not an active haul. Preserve a dark mouth until a shared driver reads the existing haul state.",
       "missing_node": false
@@ -2356,7 +2356,7 @@
         "param": "ready_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:259,263 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Breathe copper at the exhaust mouth when the ultimate meter is full; active set-piece emission takes precedence.",
       "limitation": "Exhaust.R is an empty. P-D emission geometry and ready_fill shader are required; 1 Hz breathing is not implemented by the current param driver.",
       "missing_node": false
@@ -2373,7 +2373,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:259,263 (section 3 item 8 at 135)",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\") and section 3 item 8",
       "note": "Keep the exhaust mouth lit during the set piece and give one emission puff on landing; the stack stays fixed.",
       "limitation": "Exhaust.R emission geometry and ultimate_fill shader are required; landing puff is deferred.",
       "missing_node": false
@@ -2386,7 +2386,7 @@
         "param": "haul_fill",
         "scale": 0.0
       },
-      "source": "design-v3/pilots/rivet.md:259",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Light the exhaust mouth during an active world-anchor haul, then extinguish it; a loaded line alone must not light it.",
       "limitation": "Disabled with scale 0: line_load means a loaded skill, not an active haul. Preserve a dark mouth until a shared driver reads the existing haul state.",
       "missing_node": false
@@ -2398,7 +2398,7 @@
       "start": {
         "rate": 14.0
       },
-      "source": "design-v3/pilots/rivet.md:251,260",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Keep the ring level and yaw it to the live aim so both barrels remain parallel to the committed beam.",
       "missing_node": false
     },
@@ -2412,7 +2412,7 @@
         "throw_s": 0.06,
         "return_s": 0.06
       },
-      "source": "design-v3/pilots/rivet.md:261,263",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Squeeze the yoke trigger once per permitted shot pulse, then release.",
       "limitation": "Zero duplicate throw: MechaMotion.shot owns the 12-degree squeeze, 0.06 s return and 0.12 s limit. A second machinery pulse would overwrite it.",
       "missing_node": false
@@ -2427,7 +2427,7 @@
         "deg": 0.0,
         "rate": 12.0
       },
-      "source": "design-v3/pilots/rivet.md:261,263",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Special-slot consumption drives the slot-2 lever throw at cast_special.contact; readiness alone must not throw it. Return after the throw.",
       "limitation": "Zero readiness rotation: the real slot_cast special row calls MechaMotion.cast at cast_special.contact, with 35 degrees, 0.08 s throw and 0.25 s return.",
       "missing_node": false
@@ -2442,7 +2442,7 @@
         "deg": 0.0,
         "rate": 12.0
       },
-      "source": "design-v3/pilots/rivet.md:261,263",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Line-slot consumption drives the slot-3 winch-lever pull at cast_line.contact; readiness alone must not throw it. Return after the pull.",
       "limitation": "Zero readiness rotation: line_skill_fired calls MechaMotion.cast at cast_line.contact. slot_cast line never plays a clip or throws the lever.",
       "missing_node": false
@@ -2460,7 +2460,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/rivet.md:261",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Machinery: the drill nose, the fins, the stacks, the weapon ring and the cockpit\")",
       "note": "Haul the two-handed copper lap bar back during wind-up and retain it through flight; return on landing or cancellation.",
       "limitation": "Zero duplicate rotation: MechaMotion.ultimate_started/ultimate_ended owns the held -25-degree bar throw. A machinery turn would compete with it.",
       "missing_node": false
@@ -2473,7 +2473,7 @@
         "param": "extra_steps",
         "scale": 2.0
       },
-      "source": "design-v3/pilots/rivet.md:271,275",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "note": "Use the three-step cone at class I and the five-step heavy form at class V; intermediate classes retain the base cone until their layer specifies otherwise.",
       "limitation": "Extra cone steps require P-D heft geometry. Current Drill mesh has no extra_steps shader; this param cannot change topology.",
       "missing_node": false
@@ -2486,7 +2486,7 @@
         "scale": 1.6666666666666667,
         "rate": 12.0
       },
-      "source": "design-v3/pilots/rivet.md:275,277",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "note": "Grow the lens diameter with the heft layer; the corresponding beam width uses the same class fact.",
       "limitation": "Diameter ratio is 0.20/0.12. DrillTip is an empty; scaling it cannot enlarge the fused lens geometry. P-D must supply scalable lens geometry.",
       "missing_node": false
@@ -2499,7 +2499,7 @@
         "param": "heft_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:267,272",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "missing_node": true,
       "note": "Slam this chevron panel layer into its assigned gaps on class gain and fling it out on class loss; layer holder is absent from the inspected base recipe.",
       "limitation": "P-D owns layer holder visibility and 0.18 s in / 1.2 overshoot / 0.45 s out. heft_fill is metadata until a layer shader consumes it."
@@ -2512,7 +2512,7 @@
         "param": "heft_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:267,273",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "missing_node": true,
       "note": "Slam this chevron panel layer into its assigned gaps on class gain and fling it out on class loss; layer holder is absent from the inspected base recipe.",
       "limitation": "P-D owns layer holder visibility and 0.18 s in / 1.2 overshoot / 0.45 s out. heft_fill is metadata until a layer shader consumes it."
@@ -2525,7 +2525,7 @@
         "param": "heft_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:267,274",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "missing_node": true,
       "note": "Slam this chevron panel layer into its assigned gaps on class gain and fling it out on class loss; layer holder is absent from the inspected base recipe.",
       "limitation": "P-D owns layer holder visibility and 0.18 s in / 1.2 overshoot / 0.45 s out. heft_fill is metadata until a layer shader consumes it."
@@ -2538,7 +2538,7 @@
         "param": "heft_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/rivet.md:267,275",
+      "source": "design-v3/pilots/rivet.md section 5 (\"Gap panels across heft classes\")",
       "missing_node": true,
       "note": "Slam this chevron panel layer into its assigned gaps on class gain and fling it out on class loss; layer holder is absent from the inspected base recipe.",
       "limitation": "P-D owns layer holder visibility and 0.18 s in / 1.2 overshoot / 0.45 s out. heft_fill is metadata until a layer shader consumes it."

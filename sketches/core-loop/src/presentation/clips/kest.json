@@ -1750,7 +1750,7 @@
         "deg": 90,
         "rate": 8
       },
-      "source": "design-v3/pilots/kest.md:325,337-338",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Rotate the vent about local Y from folded to open while gliding; fold when gliding ends, unless a ready or set-piece state overrides it."
     },
     {
@@ -1761,7 +1761,7 @@
         "param": "smoke_rate",
         "scale": 2
       },
-      "source": "design-v3/pilots/kest.md:339",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Emit smoke through the vent louvres twice per second while cloaked; the louvres have no separate moving node. P-D shader/effects hook required for two puffs per second; param does not emit particles."
     },
     {
@@ -1772,7 +1772,7 @@
         "param": "ready_open_deg",
         "scale": 30
       },
-      "source": "design-v3/pilots/kest.md:341",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "At full meter, crack the vent to 30 degrees and breathe around that position; exact breathe amplitude needs tuning. P-D state aggregation required for full-only opening and 1 Hz breathing; kept off the glide rotation channel."
     },
     {
@@ -1787,7 +1787,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/kest.md:342-344",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Windup snaps the vent open; flight holds it open with trailing smoke; landing slams it folded on the boom. P-D state aggregation required for the 0.12 s snap, smoke trail and landing close; kept off the glide rotation channel."
     },
     {
@@ -1799,7 +1799,7 @@
         "deg": -90,
         "rate": 8
       },
-      "source": "design-v3/pilots/kest.md:325,337-338",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Rotate the vent about local Y from folded to open while gliding; fold when gliding ends, unless a ready or set-piece state overrides it."
     },
     {
@@ -1810,7 +1810,7 @@
         "param": "smoke_rate",
         "scale": 2
       },
-      "source": "design-v3/pilots/kest.md:339",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Emit smoke through the vent louvres twice per second while cloaked; the louvres have no separate moving node. P-D shader/effects hook required for two puffs per second; param does not emit particles."
     },
     {
@@ -1821,7 +1821,7 @@
         "param": "ready_open_deg",
         "scale": -30
       },
-      "source": "design-v3/pilots/kest.md:341",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "At full meter, crack the vent to 30 degrees and breathe around that position; exact breathe amplitude needs tuning. P-D state aggregation required for full-only opening and 1 Hz breathing; kept off the glide rotation channel."
     },
     {
@@ -1836,7 +1836,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/kest.md:342-344",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Windup snaps the vent open; flight holds it open with trailing smoke; landing slams it folded on the boom. P-D state aggregation required for the 0.12 s snap, smoke trail and landing close; kept off the glide rotation channel."
     },
     {
@@ -1847,7 +1847,7 @@
         "param": "cloaked",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:339",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Switch the fuse-tip class_accent emission off while cloaked. P-D shader hook required to suppress only fuse-tip emission."
     },
     {
@@ -1858,7 +1858,7 @@
         "param": "line_loaded",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:340",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "When Cable Charge is loaded, blink one fuse tip; both tips currently share the class_accent surface, so independent tip selection needs shader support. P-D shader hook required for single-tip selection and 2 Hz blink."
     },
     {
@@ -1869,7 +1869,7 @@
         "param": "ready_pitch_deg",
         "scale": 20
       },
-      "source": "design-v3/pilots/kest.md:341",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "At full meter, light both fuse tips and pitch the launcher tubes upward 20 degrees. P-D aggregation required for full-only 20-degree tilt and fuse lighting; kept off the ultimate rotation channel."
     },
     {
@@ -1879,7 +1879,7 @@
       "start": {
         "rate": 14
       },
-      "source": "design-v3/pilots/kest.md:326,333",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Yaw the level weapon ring toward the aim so both forward-facing launcher mouths face the charge landing point."
     },
     {
@@ -1890,7 +1890,7 @@
         "param": "ready_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:341,360",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\" and \"Heft accretion, Kest's part\")",
       "note": "At full meter, light the satchel bands using the ring surface lit_count shader parameter. WeaponRing is a Node3D holder; P-D must bind satchel-band lighting on its geometry using this fact."
     },
     {
@@ -1905,7 +1905,7 @@
           "flight"
         ]
       },
-      "source": "design-v3/pilots/kest.md:342-344",
+      "source": "design-v3/pilots/kest.md section 5 (\"One fact, every part of the mecha\")",
       "note": "Windup keeps the satchel bands lit; flight darkens one band per throw; landing refills the bands over 0.4 seconds. P-D owns per-volley depletion and 0.4 s refill; current fact has phase only, not a volley counter."
     },
     {
@@ -1916,7 +1916,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:354-360",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "Set the visible satchel-band count to three at classes I through III and four at IV and V; dropping below IV removes the fourth band with the top layer. P-D owns three bands at I-III and four at IV-V; current row exposes normalized heft, not a count."
     },
     {
@@ -1927,7 +1927,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:355,360",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "The shell loader supplies and selects this heft layer at its class threshold. P-D owns placement, 0.18 s arrival and 0.45 s fling. Expose normalized heft without overriding the loader visibility; a param on this Node3D holder is currently inert."
     },
     {
@@ -1938,7 +1938,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:356,360",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "The shell loader supplies and selects this heft layer at its class threshold. P-D owns placement, 0.18 s arrival and 0.45 s fling. Expose normalized heft without overriding the loader visibility; a param on this Node3D holder is currently inert."
     },
     {
@@ -1949,7 +1949,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:357,360",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "The shell loader supplies and selects this heft layer at its class threshold. P-D owns placement, 0.18 s arrival and 0.45 s fling. Expose normalized heft without overriding the loader visibility; a param on this Node3D holder is currently inert."
     },
     {
@@ -1960,7 +1960,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:358,360",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "The shell loader supplies and selects this heft layer at its class threshold. P-D owns placement, 0.18 s arrival and 0.45 s fling. Expose normalized heft without overriding the loader visibility; a param on this Node3D holder is currently inert."
     },
     {
@@ -1971,7 +1971,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:356",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "At class III and above, show the thicker tread-cap geometry on the tumbling hubs through the heft variant; the cap dimensions come from the heft recipe, not pilot keys. P-D owns class III tread-cap geometry; never hide the rolling Core."
     },
     {
@@ -1982,7 +1982,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:358",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "At class V, show the wide vent geometry while keeping the hinge and the V silhouette clear; this is a heft-variant change. P-D heft variant owns wide-vent geometry at class V; no clip changes geometry."
     },
     {
@@ -1993,7 +1993,7 @@
         "param": "heft_fill",
         "scale": 1
       },
-      "source": "design-v3/pilots/kest.md:358",
+      "source": "design-v3/pilots/kest.md section 5 (\"Heft accretion, Kest's part\")",
       "note": "At class V, show the wide vent geometry while keeping the hinge and the V silhouette clear; this is a heft-variant change. P-D heft variant owns wide-vent geometry at class V; no clip changes geometry."
     },
     {
