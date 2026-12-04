@@ -274,12 +274,14 @@ test(
           error.message.startsWith(`git fetch passed its ${limit} ms limit`),
           error.message,
         );
-        if (signal === "SIGTERM") assert.ok(ms < limit + grace, `the stop took ${ms} ms`);
-        else
+        if (signal === "SIGTERM") assert.ok(ms < limit + grace - early, `the stop took ${ms} ms`);
+        else {
           assert.ok(
             ms >= limit + grace - early,
             `the kill came after ${ms} ms, more than ${early} ms before the grace ended`,
           );
+          assert.ok(ms < limit + 2 * grace, `the kill came after ${ms} ms, a grace or more late`);
+        }
         const pid = Number(readFileSync(path.join(bin, "pid"), "utf8"));
         assert.ok(Number.isInteger(pid) && pid > 0, "the stand-in wrote no process id");
         assert.equal(processLive(pid), false);
