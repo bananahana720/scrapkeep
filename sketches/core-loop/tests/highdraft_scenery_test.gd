@@ -39,6 +39,9 @@ class FakeCtx extends RefCounted:
 	var root = null
 	var player = null
 
+	func audio():
+		return null
+
 
 var _t := T.new("highdraft_scenery_test")
 

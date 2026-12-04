@@ -18,6 +18,9 @@ static var _prop_materials := {}
 
 static func reset_for_tests() -> void:
 	prop_shader_path = PROP_SHADER_PATH
+	_prop_shaders.clear()
+	_prop_warnings.clear()
+	_prop_materials.clear()
 	set_water_calm(false)
 
 
