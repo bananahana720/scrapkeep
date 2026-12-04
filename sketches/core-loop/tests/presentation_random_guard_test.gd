@@ -25,7 +25,7 @@ func _initialize() -> void:
 	for arm in 2:
 		var folder := base.path_join(str(arm))
 		var results := ChildRuns.run([{"script": "res://tests/trees/presentation_random_child.gd", "home": folder, "args": [
-			"--out=" + folder, "--policy=completionist", "--seeds=11", "--pilot=remembered_cannon",
+			"--out=" + folder, "--policy=skipper", "--seeds=11", "--pilot=remembered_cannon",
 			"--from-stage=4", "--trace-ticks=1", "--ticks=%d" % TICKS,
 			"--presentation-draws=%d" % (17 if arm == 1 else 0)]}], 180.0)
 		var result: Dictionary = results[0]
