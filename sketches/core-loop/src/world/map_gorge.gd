@@ -1,7 +1,6 @@
 extends "res://src/world/stage_map.gd"
 
 const Features := preload("res://src/world/features.gd")
-const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 const LocalMesh := preload("res://src/world/local_mesh.gd")
 
 
@@ -60,7 +59,6 @@ const REACTOR_RING := 6.0
 var landmark := Vector3.ZERO
 var contraptions: Array = []
 var terrain_sites := {}
-var swaps := {}
 var start_overlays: Array[String] = ["cave_in_before"]
 var marble_path: Array = []
 
@@ -527,19 +525,6 @@ func _swaps(parent: Node3D, ground: Callable) -> void:
 		for node in swaps[id]["before"]:
 			node.set_meta("home", node.position)
 		apply_swap(id, false)
-
-
-func apply_swap(id: String, changed: bool) -> void:
-	if not swaps.has(id):
-		return
-	for node in swaps[id]["after"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, not changed)
-		node.visible = changed
-	for node in swaps[id]["before"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, changed)
-		node.visible = not changed
 
 
 static func _visual_box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
