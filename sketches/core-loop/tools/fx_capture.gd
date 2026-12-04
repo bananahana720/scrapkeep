@@ -153,7 +153,7 @@ func _spec_shot(id: String) -> void:
 	await process_frame
 
 
-func _burst_shot(vfx, kind: String) -> void:
+func _burst_shot(vfx: Vfx, kind: String) -> void:
 	var spec: Dictionary = Vfx.BURSTS[kind]
 	for p in vfx._bursts[kind]:
 		p.preprocess = float(spec["life"]) * freeze
@@ -168,7 +168,7 @@ func _burst_shot(vfx, kind: String) -> void:
 	await create_timer(float(spec["life"]) + 0.1).timeout
 
 
-func _moment_shot(vfx, id: String) -> void:
+func _moment_shot(vfx: Vfx, id: String) -> void:
 	var at := Vector3(0.0, 0.6, 0.0)
 	var used: Array = []
 	for pool in vfx._fx.values():
