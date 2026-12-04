@@ -338,7 +338,7 @@ func _check_six_secret_rooms() -> void:
 		maps_seen[map_id] = maps_seen.get(map_id, 0) + 1
 		worlds[int(room["world"])] = worlds.get(int(room["world"]), 0) + 1
 		var log_words: int = String(room["log"]).split(" ", false).size()
-		_t.check("%s log within 40-word cap" % id, log_words > 0 and log_words <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(log_words))
+		_t.check("%s log within 40-word cap" % id, log_words > 0 and log_words <= ContentRegistry.FIELD_NOTE_WORD_CAP, str(log_words))
 		for marker in PLACEHOLDER_MARKERS:
 			_t.check("%s carries no %s" % [id, marker], not (String(room["log"]) + String(room["name"])).to_lower().contains(marker))
 
@@ -526,7 +526,7 @@ func _check_planted_controls() -> void:
 	for i in 41:
 		long_words.append("word")
 	var too_long_log := " ".join(long_words)
-	_t.check("planted: 41-word secret log exceeds LOG_WORD_CAP", too_long_log.split(" ", false).size() > Secrets.LOG_WORD_CAP)
+	_t.check("planted: 41-word secret log exceeds the field-note cap", too_long_log.split(" ", false).size() > ContentRegistry.FIELD_NOTE_WORD_CAP)
 	var bad_doc := {"3": {"sites": [{"interior": "nonexistent_pocket", "node": 0, "at": [0, 0], "turn": 0}]}}
 	_t.check("planted: unknown interior fails PocketDraw.validate_doc", PocketDraw.validate_doc(bad_doc, 3) != "")
 	_t.check("planted: 400m breather radius fails RADIUS bounds", not (400.0 >= BreatherRows.RADIUS.x and 400.0 <= BreatherRows.RADIUS.y))

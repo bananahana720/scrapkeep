@@ -53,7 +53,7 @@ func _table() -> void:
 		per_map[f["map"]] = per_map.get(f["map"], []) + [f["kind"]]
 		_t.check("%s has two spots" % id, (f["spots"] as Array).size() == 2)
 		var words: int = String(f["log"]).split(" ", false).size()
-		_t.check("%s log fits a field note" % id, words <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(words))
+		_t.check("%s log fits a field note" % id, words <= ContentRegistry.FIELD_NOTE_WORD_CAP, str(words))
 		var c: Dictionary = f["codex"]
 		_t.eq("%s codex row is a world row" % id, c.get("category"), "world")
 		for key in ["id", "name", "hint", "clue", "text"]:
