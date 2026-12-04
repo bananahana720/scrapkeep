@@ -21,7 +21,7 @@ Not dressed, and why:
                stay greybox pending a coordinator ruling (extending the "Edges are ground" ruling to full-rect bands).
 
 Each piece is a sheet of the baked ground: one vertex per 2 m ground node, triangulated on the b-c diagonal the game's
-Terrain._grid_height uses, so every vertex sits OFF above the surface the ball rolls on and the sheet is exact between
+Terrain.grid_height uses, so every vertex sits OFF above the surface the ball rolls on and the sheet is exact between
 vertices. y offset per vertex 0.04 to 0.08 m (a soft hand-laid relief: at least MIN_LIFT 0.03 so it never z-fights, at most FLUSH 0.12);
 colours by cell: pale slickrock or ochre on the flats, a darker varnished band on the cliff cells, a few bone guide strokes.
 No texture, no light, no mesh from any other source. One "enamel" slot, one draw, landform class.
@@ -108,7 +108,7 @@ def node(x, z):
 
 
 def ground_db(x, z):
-    """Terrain._grid_height: the 2 m cell split on its b-c diagonal (a, d the corners off it)."""
+    """Terrain.grid_height: the 2 m cell split on its b-c diagonal (a, d the corners off it)."""
     g = ground()
     fx = min(max((x + HALF) / STEP, 0.0), N - 1 - 0.001)
     fz = min(max((z + HALF) / STEP, 0.0), N - 1 - 0.001)
