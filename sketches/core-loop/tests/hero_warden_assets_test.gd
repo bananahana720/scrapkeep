@@ -36,7 +36,7 @@ func _initialize() -> void:
 
 
 func check(label: String, ok: bool) -> void:
-	print("[%s] %s" % [label, "PASS" if ok else "FAIL"])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 	if not ok:
 		failures += 1
 

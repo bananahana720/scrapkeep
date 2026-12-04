@@ -50,6 +50,10 @@ var _lens_bones: Array[int] = []
 static var _painted: StandardMaterial3D
 
 
+static func reset_for_tests() -> void:
+	_painted = null
+
+
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4
