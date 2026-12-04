@@ -2526,7 +2526,7 @@ test("L25 flags a .md line pointer in code, data and comments and passes a secti
   );
 });
 
-test("lintSketch runs L25 on src code and data and on tools, and L17 on tests and tools scripts", () => {
+test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17 in tests and tools scripts, L3 in tests, tools and scripts/, L18 in the repository it is given", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-fixture-"));
   try {
     const put = (rel, text) => {
@@ -2544,29 +2544,52 @@ test("lintSketch runs L25 on src code and data and on tools, and L17 on tests an
     put("src/pointer.tres", "[resource]\n; PARK.md:73\n");
     put("src/pointer.gdshader", "// PARK.md:73\n");
     put("src/pointer.gdshaderinc", "// PARK.md:73\n");
-    put("tests/home_test.gd", 'const HOME := "/home/andrew/x"\n');
+    put("tests/home_test.gd", 'const HOME := "/home/andrew/x --bogus=1"\n');
     put("tests/home.py", 'HOME = "/home/andrew/x"\n');
     put("tests/home.sh", "HOME=/home/andrew/x\n");
     put("tools/home.py", 'HOME = "/home/andrew/x"  # PARK.md:73\n');
+    put("tools/home.sh", "HOME=/home/andrew/x --bogus=1  # PARK.md:73\n");
+    put("tools/home.gd", 'const HOME := "/home/andrew/x"  # PARK.md:73\n');
+    put("tools/pointer.mjs", "// PARK.md:73\n");
+    put("tools/pointer.js", "// PARK.md:73\n");
+    put("tools/pointer.gdshaderinc", "// PARK.md:73\n");
     put("tools/pointer.json", '{"source": "PARK.md:73"}\n');
+    mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "scripts", "launch.mjs"),
+      'const args = ["--flags", "--bogus=1"];\n',
+    );
     git(["init", "-q"], { cwd: tmp });
+    git(["add", "sketches/fixture/src/pointer.gd"], { cwd: tmp });
+    const rules = new Set(["L3", "L17", "L18", "L25"]);
     const rows = lintSketch("fixture", tmp)
-      .filter((item) => item.rule === "L17" || item.rule === "L25")
+      .filter((item) => rules.has(item.rule))
       .map((item) => `${item.rule} ${item.path}:${item.line}`)
       .sort();
     assert.deepEqual(rows, [
       "L17 sketches/fixture/tests/home.py:1",
       "L17 sketches/fixture/tests/home.sh:1",
       "L17 sketches/fixture/tests/home_test.gd:1",
+      "L17 sketches/fixture/tools/home.gd:1",
       "L17 sketches/fixture/tools/home.py:1",
+      "L17 sketches/fixture/tools/home.sh:1",
+      "L18 sketches/fixture/src/pointer.gd:1",
       "L25 sketches/fixture/src/pointer.gd:1",
       "L25 sketches/fixture/src/pointer.gdshader:1",
       "L25 sketches/fixture/src/pointer.gdshaderinc:1",
       "L25 sketches/fixture/src/pointer.json:1",
       "L25 sketches/fixture/src/pointer.tres:2",
       "L25 sketches/fixture/src/pointer.tscn:1",
+      "L25 sketches/fixture/tools/home.gd:1",
       "L25 sketches/fixture/tools/home.py:1",
+      "L25 sketches/fixture/tools/home.sh:1",
+      "L25 sketches/fixture/tools/pointer.gdshaderinc:1",
+      "L25 sketches/fixture/tools/pointer.js:1",
       "L25 sketches/fixture/tools/pointer.json:1",
+      "L25 sketches/fixture/tools/pointer.mjs:1",
+      "L3 scripts/launch.mjs:1",
+      "L3 sketches/fixture/tests/home_test.gd:1",
+      "L3 sketches/fixture/tools/home.sh:1",
     ]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
