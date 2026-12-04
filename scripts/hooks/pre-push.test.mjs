@@ -770,6 +770,52 @@ test("the default-branch base of a landing push fails when git fails or gives no
   assert.equal(mainBase(gate, { cwd: work }), null, "no default branch known: no main comparison");
 });
 
+function gatePushPasses(work, localSha, remoteSha) {
+  const pushed = pushedChanges(
+    parsePushStdin(`refs/heads/local ${localSha} refs/heads/entropy/gate ${remoteSha}`),
+    { cwd: work },
+  );
+  assert.equal(pushed[0].mainBase, null);
+  const errors = [];
+  const ran = runPushed(work, pushed, {
+    spawn: () => ({ status: 0 }),
+    errLog: (line) => errors.push(line),
+  });
+  assert.deepEqual({ ok: ran.ok, errors }, { ok: true, errors: [] });
+}
+
+test("a landing push with no single merge base with the default branch says in one line that it skipped that comparison, and passes", () => {
+  const { work, g, change, landed } = landingRepo();
+  const said = [];
+  const errLog = (line) => said.push(line);
+  const gate = { localSha: landed, remoteRef: "refs/heads/entropy/gate", remoteSha: landed };
+  assert.equal(mainBase(gate, { cwd: work, errLog }), landed);
+  for (const remoteRef of ["refs/heads/feature", "refs/heads/main", "refs/tags/stage/x"])
+    assert.equal(mainBase({ ...gate, remoteRef }, { cwd: work, errLog }), null, remoteRef);
+  assert.deepEqual(said, [], "a compared push and a push to no landing line say nothing");
+  g("checkout", "-q", "--orphan", "lonely");
+  const lonely = change("no history shared with main", LISTED);
+  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work, errLog }), null);
+  assert.deepEqual(said, [
+    `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`,
+  ]);
+  gatePushPasses(work, lonely, landed);
+});
+
+test("a landing push when the remote names no default branch says in one line that it skipped that comparison, and passes", () => {
+  const { work, g, write, commit, landed } = landingRepo();
+  g("remote", "set-head", "origin", "--delete");
+  write("tools/run.sh", "echo next\n");
+  const next = commit("a push that leaves the lists alone");
+  const said = [];
+  const gate = { localSha: next, remoteRef: "refs/heads/entropy/gate", remoteSha: landed };
+  assert.equal(mainBase(gate, { cwd: work, errLog: (line) => said.push(line) }), null);
+  assert.deepEqual(said, [
+    `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`,
+  ]);
+  gatePushPasses(work, next, landed);
+});
+
 test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {
   const { g, change, landed, pushBaseline } = landingRepo();
   g("checkout", "-q", "-b", "feature");
