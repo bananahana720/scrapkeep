@@ -19,13 +19,20 @@ const SOCKET_KINDS := [
 	SOCKET_SIGHTLINE_LANDMARK,
 ]
 
+const TRAVERSAL_RAIL_GROUP := &"socket_traversal_rail"
+const JUMP_PAD_GROUP := &"socket_jump_pad"
+const HARPOON_ANCHOR_GROUP := &"socket_harpoon_anchor"
+const SETPIECE_TRIGGER_GROUP := &"socket_setpiece_trigger"
+const COVER_SLOT_GROUP := &"socket_cover_slot"
+const SIGHTLINE_LANDMARK_GROUP := &"socket_sightline_landmark"
+
 const GROUP_BY_KIND := {
-	SOCKET_TRAVERSAL_RAIL: &"socket_traversal_rail",
-	SOCKET_JUMP_PAD: &"socket_jump_pad",
-	SOCKET_HARPOON_ANCHOR: &"socket_harpoon_anchor",
-	SOCKET_SETPIECE_TRIGGER: &"socket_setpiece_trigger",
-	SOCKET_COVER_SLOT: &"socket_cover_slot",
-	SOCKET_SIGHTLINE_LANDMARK: &"socket_sightline_landmark",
+	SOCKET_TRAVERSAL_RAIL: TRAVERSAL_RAIL_GROUP,
+	SOCKET_JUMP_PAD: JUMP_PAD_GROUP,
+	SOCKET_HARPOON_ANCHOR: HARPOON_ANCHOR_GROUP,
+	SOCKET_SETPIECE_TRIGGER: SETPIECE_TRIGGER_GROUP,
+	SOCKET_COVER_SLOT: COVER_SLOT_GROUP,
+	SOCKET_SIGHTLINE_LANDMARK: SIGHTLINE_LANDMARK_GROUP,
 }
 
 const META_KIND := "socket_kind"

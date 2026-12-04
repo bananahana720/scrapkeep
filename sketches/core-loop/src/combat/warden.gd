@@ -183,6 +183,10 @@ func set_pulse_clock(seconds: float) -> void:
 	_pulse_clock = seconds
 
 
+func carry_clock_into_charge() -> void:
+	_charge_time = maxf(0.0, _pulse_clock - (cycle_now() - _charge_len))
+
+
 func visual_rig() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if _look != null:

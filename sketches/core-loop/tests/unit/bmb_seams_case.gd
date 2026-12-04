@@ -42,16 +42,20 @@ const BALL_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\
 const PROBE_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe"
 const BALL_PLANT := "\tvar body = ball._" + "rigid\n\tvar look = ball.get(\"_" + "visual_root\")\n\tvar n = ball._rigid_count\n\t# ball._" + "rigid\n"
 const PROBE_PLANT := "\tball._" + "probe(Vector3.DOWN)\n\tvar p = ball.get(\"_" + "probe\")\n\t# ball._" + "probe()\n"
-const WARDEN_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock)\\b"
-const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\t# warden._" + "charging\n"
+const WARDEN_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock|charge_time|charge_len)\\b"
+const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\tvar spent = warden._" + "charge_time\n\tvar span = warden.get(\"_" + "charge_len\")\n\tvar spans = warden._charge_times\n\t# warden._" + "charging\n"
 const WARDEN_ALLOWED := {
 	"res://tests/flume_line_posture_test.gd": ["charging", "charging"],
 	"res://tests/landing_shockwave_test.gd": ["charging"],
-	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charging"],
+	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charge_time", "charge_time", "charging"],
 	"res://tests/park_reactor_rhythm_test.gd": ["charging"],
 	"res://tests/player_fx_test.gd": ["charging"],
-	"res://tests/warden_mantle_surface_test.gd": ["charging"],
-	"res://tests/windup_rows_test.gd": ["charging", "charging", "charging"],
+	"res://tests/warden_bodies_test.gd": ["charge_time"],
+	"res://tests/warden_mantle_surface_test.gd": ["charging", "charge_time"],
+	"res://tests/warden_posture_test.gd": ["charge_time"],
+	"res://tests/warden_reactor_test.gd": ["charge_time"],
+	"res://tests/windup_rows_test.gd": ["charging", "charge_time", "charging", "charging"],
+	"res://tools/bot_driver.gd": ["charge_len"],
 }
 
 
@@ -169,7 +173,7 @@ func _check_closed_reach_ins(t) -> void:
 					hits.append("%s:%d %s" % [path, i + 1, bad])
 	t.eq("zero unallowed cross-file ._ reach-ins across src", hits, [])
 	t.eq("a planted dotted and quoted Warden charge read is caught",
-		SourceScan.search(t, WARDEN_PLANT, WARDEN_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["charging", "pulse_clock"])
+		SourceScan.search(t, WARDEN_PLANT, WARDEN_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["charging", "pulse_clock", "charge_time", "charge_len"])
 	var warden_rows := SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], WARDEN_REACH)
 	var warden_reaches := {}
 	for path: String in warden_rows:
