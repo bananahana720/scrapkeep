@@ -218,6 +218,13 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	_t.eq("boss leaves 0 wrecks", _husks.wrecks.size(), 0)
 	boss.queue_free()
 
+	var ringed := _spawn("chaser", 3.0)
+	ringed.ringed_out = true
+	_husks.record_wreck(ringed)
+	_t.eq("ringed-out chaser leaves 0 wrecks", _husks.wrecks.size(), 0)
+	ringed.remove_from_group("enemy")
+	ringed.queue_free()
+
 	# Ordinary Fleet chaser leaves 6 s wreck that expires after 6.01 s.
 	var c := _spawn("chaser", 3.0)
 	_kill_enemy(c)
