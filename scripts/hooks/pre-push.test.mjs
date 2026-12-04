@@ -743,7 +743,12 @@ test("the default-branch base of a landing push fails when git fails or gives no
   assert.equal(mainBase({ ...gate, remoteRef: "refs/tags/stage/x" }, { cwd: work }), null);
   g("checkout", "-q", "--orphan", "lonely");
   const lonely = change("no history shared with main", LISTED);
-  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work }), null);
+  const said = [];
+  const errLog = (line) => said.push(line);
+  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work, errLog }), null);
+  assert.deepEqual(said.splice(0), [
+    `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`,
+  ]);
   assert.throws(
     () => mainBase({ ...gate, localSha: "f".repeat(40) }, { cwd: work }),
     /git merge-base --all f+ .*failed/,
@@ -767,15 +772,24 @@ test("the default-branch base of a landing push fails when git fails or gives no
     /git merge-base .*failed: fatal: odd/,
   );
   g("remote", "set-head", "origin", "--delete");
-  assert.equal(mainBase(gate, { cwd: work }), null, "no default branch known: no main comparison");
+  assert.equal(
+    mainBase(gate, { cwd: work, errLog }),
+    null,
+    "no default branch known: no main comparison",
+  );
+  assert.deepEqual(said, [
+    `pre-push: did not compare the lint lists of ${landed} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`,
+  ]);
 });
 
-function gatePushPasses(work, localSha, remoteSha) {
+function gatePushPasses(work, localSha, remoteSha, skipped) {
+  const said = [];
   const pushed = pushedChanges(
     parsePushStdin(`refs/heads/local ${localSha} refs/heads/entropy/gate ${remoteSha}`),
-    { cwd: work },
+    { cwd: work, errLog: (line) => said.push(line) },
   );
   assert.equal(pushed[0].mainBase, null);
+  assert.deepEqual(said, [skipped]);
   const errors = [];
   const ran = runPushed(work, pushed, {
     spawn: () => ({ status: 0 }),
@@ -796,10 +810,9 @@ test("a landing push with no single merge base with the default branch says in o
   g("checkout", "-q", "--orphan", "lonely");
   const lonely = change("no history shared with main", LISTED);
   assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work, errLog }), null);
-  assert.deepEqual(said, [
-    `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`,
-  ]);
-  gatePushPasses(work, lonely, landed);
+  const skipped = `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`;
+  assert.deepEqual(said, [skipped]);
+  gatePushPasses(work, lonely, landed, skipped);
 });
 
 test("a landing push when the remote names no default branch says in one line that it skipped that comparison, and passes", () => {
@@ -810,10 +823,9 @@ test("a landing push when the remote names no default branch says in one line th
   const said = [];
   const gate = { localSha: next, remoteRef: "refs/heads/entropy/gate", remoteSha: landed };
   assert.equal(mainBase(gate, { cwd: work, errLog: (line) => said.push(line) }), null);
-  assert.deepEqual(said, [
-    `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`,
-  ]);
-  gatePushPasses(work, next, landed);
+  const skipped = `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`;
+  assert.deepEqual(said, [skipped]);
+  gatePushPasses(work, next, landed, skipped);
 });
 
 test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {

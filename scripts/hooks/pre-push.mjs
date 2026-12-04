@@ -172,7 +172,10 @@ export function rangeBase(range, { cwd = root, spawn = spawnSync } = {}) {
   return oldest ? `${oldest}^` : localSha;
 }
 
-export function pushedChanges(ranges, { cwd = root, spawn = spawnSync } = {}) {
+export function pushedChanges(
+  ranges,
+  { cwd = root, spawn = spawnSync, errLog = console.error } = {},
+) {
   return ranges.map((range) => {
     const tree = treeFiles(range.localSha, { cwd, spawn, env: cwdDecidesRepository() });
     const files = changedFilesForRange(range, { cwd, spawn });
@@ -180,7 +183,7 @@ export function pushedChanges(ranges, { cwd = root, spawn = spawnSync } = {}) {
     return {
       ...planHookChecks(files, exists),
       base: rangeBase(range, { cwd, spawn }),
-      mainBase: mainBase(range, { cwd, spawn }),
+      mainBase: mainBase(range, { cwd, spawn, errLog }),
       head: range.localSha,
       files,
       exists,
