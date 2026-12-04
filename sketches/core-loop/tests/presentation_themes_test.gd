@@ -229,7 +229,7 @@ func _cpu_ms() -> float:
 	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
 	if f == null:
 		return -1.0
-	# procfs reports a size of 0, so read a line rather than the "whole file".
+	# quirk: procfs reports a size of 0, so read a line rather than the "whole file".
 	var line := f.get_line()
 	var fields := line.substr(line.rfind(")") + 2).split(" ")
 	if fields.size() < 13:

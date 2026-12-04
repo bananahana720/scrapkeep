@@ -174,7 +174,7 @@ func check_rig(pilot: Node3D, raw: Dictionary) -> void:
 	check("one imported skin", skins.size() == 1)
 	check("one rigid weight per vertex", rigid)
 	check("pilot root identity", pilot.transform.is_equal_approx(Transform3D.IDENTITY))
-	# Godot retains the glTF axis conversion in the root bone's neutral pose.
+	# quirk: Godot retains the glTF axis conversion in the root bone's neutral pose.
 	var neutral := []
 	player.play("drop_land")
 	player.seek(0, true)
