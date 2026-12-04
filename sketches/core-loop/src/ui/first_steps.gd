@@ -1,6 +1,7 @@
 extends Control
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/core/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -136,7 +137,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 
 func _settled(enemy: Node3D, kind: String, force: float) -> Dictionary:
 	var spawner = game.ctx.spawner if game.get("ctx") != null else null
-	if spawner == null or not spawner.has_method("resolve") or not kind in spawner.CONTACT_KINDS:
+	if spawner == null or not spawner.has_method("resolve") or not kind in BossAttacks.CONTACT_KINDS:
 		return {}
 	return spawner.resolve(enemy, kind, force)
 

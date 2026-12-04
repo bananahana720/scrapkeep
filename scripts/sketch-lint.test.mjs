@@ -1208,6 +1208,22 @@ test("L14 credits a reset made through a same-file call with a fixed argument", 
     "\t_relay(1.0)\nstatic func _relay(v: float) -> void:\n\tpublish(v)\n",
   );
   assert.deepEqual(found(twoLevels), [`L14 ${key("last")} 1`]);
+
+  const paramReassign =
+    "static var _count := 0\nstatic func reset_for_tests() -> void:\n\t_zero(_count)\nstatic func _zero(n: int) -> void:\n\tn = 0\n";
+  assert.deepEqual(found(paramReassign), [`L14 ${key("_count")} 1`]);
+  const paramClear =
+    "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\t_wipe(_cache)\nstatic func _wipe(d: Dictionary) -> void:\n\td.clear()\n";
+  assert.deepEqual(found(paramClear), []);
+
+  const innerClass =
+    "static var last := 1.0\nclass Row:\n\tfunc publish(value: float, scale: float) -> void:\n\t\tpass\nstatic func reset_for_tests() -> void:\n\tpublish(1.0, 0.5)\nstatic func publish(scale: float, value: float) -> void:\n\tlast = value\n";
+  assert.deepEqual(found(innerClass), [`L14 ${key("last")} 1`]);
+  assert.deepEqual(found(innerClass.replace("publish(1.0, 0.5)", "publish(0.5, 1.0)")), []);
+
+  const nested =
+    "static var _paused := false\nstatic var flow := 1.0\nstatic func reset_for_tests() -> void:\n\t_paused = false\n\tset_calm(false)\nstatic func set_calm(on: bool) -> void:\n\tflow = 0.35 if _paused else 2.0 if on else 1.0\n";
+  assert.deepEqual(found(nested), [`L14 ${key("flow")} 2`]);
 });
 
 test("L14 and L21 list no static lock beside a listed dictionary, and report a reset that replaces the lock", () => {

@@ -11,9 +11,10 @@ func _initialize() -> void:
 	for enemy in ENEMIES:
 		var script = load("res://src/combat/%s.gd" % enemy)
 		var text := SourceScan.text(t, "res://src/combat/%s.gd" % enemy)
-		var regex := RegEx.new()
-		regex.compile("res://assets/models/[^\"]+\\.glb")
-		var path := regex.search(text).get_string()
+		var found := SourceScan.search(t, text, "res://assets/models/[^\"]+\\.glb")
+		if not t.check(enemy + " names its model", not found.is_empty(), "res://src/combat/%s.gd" % enemy):
+			continue
+		var path := found[0].get_string()
 		var original := load(path) as PackedScene
 		var scene := original.instantiate()
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):

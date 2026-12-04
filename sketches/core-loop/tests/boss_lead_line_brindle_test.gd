@@ -1,6 +1,5 @@
 extends "res://tests/boss_lead_line_test.gd"
 # smoke: timeout=300s
-# fast-lane sources: res://src/game.gd res://src/boss/boss_rules.gd res://src/movement/tuning.gd res://src/combat/pack_pressure.gd
 
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")

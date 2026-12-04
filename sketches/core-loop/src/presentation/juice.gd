@@ -35,7 +35,7 @@ const IMPACT_ZOOM := {
 	"enemy_rebounded": -2.8,
 }
 const BITE_STOP_MS := 40.0
-const CONTACT_KINDS := ["ram", "stomp", "slam"]
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const THROW_LO := 11.0
 const THROW_STOP_MS := [22.0, 58.0]
 const THROW_SHAKE := [0.2, 0.5]
@@ -428,7 +428,7 @@ func _impact_key(enemy: Node3D, kind: String) -> String:
 
 
 func _throw_of(kind: String, force: float) -> float:
-	if not kind in CONTACT_KINDS:
+	if not kind in BossAttacks.CONTACT_KINDS:
 		return -1.0
 	var heft := 1.0
 	if ctx != null and ctx.spawner != null and ctx.spawner.has_method("heft"):

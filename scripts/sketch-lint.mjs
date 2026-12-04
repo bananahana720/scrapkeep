@@ -977,7 +977,8 @@ export function lintL13(file, rel, text, allowed = L13_ALLOWED) {
 }
 
 const staticVarDecl = /^static\s+var\s+([A-Za-z_]\w*)\b/;
-const declPrefix = "^\\s*((?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*)";
+const declMods = "((?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*)";
+const declPrefix = `^\\s*${declMods}`;
 const anyVarDecl = new RegExp(`${declPrefix}var\\s+([A-Za-z_]\\w*)\\b(.*)$`);
 const anyFuncDecl = new RegExp(`${declPrefix}func\\s+([A-Za-z_]\\w*)\\s*\\(`);
 const gdFuncDecl = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
@@ -1147,7 +1148,7 @@ function strictResets(text, rel, driver) {
       for (const [target, value] of assigned(code)) resetValue(values, target, value);
   for (const [name, args] of bound) {
     const params = (
-      text.match(new RegExp(`${declPrefix}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? ""
+      text.match(new RegExp(`^${declMods}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? ""
     )
       .split(",")
       .map((param) => param.trim().match(/^[A-Za-z_]\w*/)?.[0]);
@@ -1155,20 +1156,23 @@ function strictResets(text, rel, driver) {
       const slots = new Map(
         params.flatMap((param, index) => (param && index < args.length ? [[param, index]] : [])),
       );
-      const substituted = slots.size
-        ? code.replace(
-            new RegExp(`(?<![\\w.])(${[...slots.keys()].join("|")})(?!\\w)`, "g"),
-            (word) => args[slots.get(word)],
-          )
-        : code;
-      for (const [target, value] of assigned(substituted))
+      const bind = (part) =>
+        slots.size
+          ? part.replace(
+              new RegExp(`(?<![\\w.])(${[...slots.keys()].join("|")})(?!\\w)`, "g"),
+              (word) => args[slots.get(word)],
+            )
+          : part;
+      for (const [target, value] of assigned(code)) {
+        if (slots.has(target) && value !== ".clear()") continue;
+        const given = bind(value);
+        const ternary = given.match(/^(.*?)\s+if\s+(true|false)\s+else\s+(.*)$/);
         resetValue(
           values,
-          target,
-          value
-            .replace(/^(.*?)\s+if\s+true\s+else\s.*$/, "$1")
-            .replace(/^.*?\s+if\s+false\s+else\s+(.*)$/, "$1"),
+          slots.has(target) ? args[slots.get(target)] : target,
+          ternary && !/\bif\b/.test(ternary[1]) ? ternary[ternary[2] === "true" ? 1 : 3] : given,
         );
+      }
     }
   }
   return values;

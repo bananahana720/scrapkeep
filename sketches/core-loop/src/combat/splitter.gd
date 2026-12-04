@@ -1,6 +1,6 @@
 extends "res://src/combat/counter.gd"
 
-const CUES := "res://src/combat/special_cues.gd"
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const POD := "splitter_pod"
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
 const BODY_GLB := "res://assets/models/world_one/enemy_splitter.glb"
@@ -70,10 +70,7 @@ func _physics_process(delta: float) -> void:
 		_bud_clock -= delta
 		if _bud_clock <= 0.0 and _pods.size() < POD_CAP:
 			_flare_left = POP_DELAY
-			if ResourceLoader.exists(CUES):
-				load(CUES).tell(self)
-			else:
-				special_tell.emit("tell")
+			SpecialCues.tell(self)
 
 
 func _bud() -> void:

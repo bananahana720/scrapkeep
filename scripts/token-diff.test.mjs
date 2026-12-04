@@ -18,7 +18,7 @@ function git(cwd, ...args) {
   });
 }
 
-test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
+test("lexGd strips comments, keeps # smoke: (column 0 of lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
   const a = [
     "# smoke: solo  timeout=60s",
     "# regular header comment",
@@ -56,6 +56,22 @@ test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and
     "var e = 5",
   ].join("\n");
   assert.equal(diffTokenStreams(lexGd(smokeBeyond5), lexGd(smokeRemovedBeyond5)).changed, false);
+
+  for (const offColumn of ["var x := 1 # smoke: solo\n", "extends SceneTree\n\t# smoke: solo\n"])
+    assert.equal(
+      diffTokenStreams(lexGd(offColumn), lexGd(offColumn.replace(/\s*# smoke: solo/, ""))).changed,
+      false,
+      offColumn,
+    );
+  for (const atColumn0 of [
+    "# smoke: solo\nvar a = 1\n",
+    "var a = 1\nvar b = 2\nvar c = 3\nvar d = 4\n# smoke: solo\n",
+  ])
+    assert.equal(
+      diffTokenStreams(lexGd(atColumn0), lexGd(atColumn0.replace("# smoke: solo\n", ""))).changed,
+      true,
+      atColumn0,
+    );
 
   const missingPragma = b.replace("# lint: route seed", "");
   assert.equal(diffTokenStreams(lexGd(b), lexGd(missingPragma)).changed, true);
