@@ -1,7 +1,9 @@
 extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -11,13 +13,10 @@ static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
 	probe.shape = shape
 	probe.target_position = Vector3(0.0, -(Tuning.RADIUS * 0.08 + Tuning.SKIN + 0.06), 0.0)
 	probe.max_results = 6
-	probe.collision_mask = 0
-	probe.set_collision_mask_value(1, true)
-	probe.set_collision_mask_value(3, true)
+	probe.collision_mask = PhysicsLayers.NONE
+	probe.set_collision_mask_value(PhysicsLayers.WORLD_LAYER, true)
+	probe.set_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)
 	probe.add_exception(owner_body)
-	# The cast must point at the world's down, not the ball's: as a plain child of the
-	# rolling body it turned with the spin and found the ground on only 38% of ticks
-	# rolling on flat ground. The owner places it every step instead.
 	probe.top_level = true
 	return probe
 
@@ -103,7 +102,7 @@ static func grip_contact(state, tuning, body_state: PhysicsDirectBodyState3D, ta
 		_set_ground(state, found)
 
 
-# PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
+# quirk: PhysicsServer3D lists contacts in worker-thread order, so tie-break deterministically.
 static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 	if other == null:
 		return true
@@ -115,7 +114,7 @@ static func _faced_first(n: Vector3, other, velocity: Vector3) -> bool:
 
 
 static func world_face(collider) -> bool:
-	return collider is StaticBody3D and not (collider as Node).is_in_group("enemy")
+	return collider is StaticBody3D and not (collider as Node).is_in_group(Groups.ENEMY)
 
 
 static func _set_ground(state, normal) -> void:
@@ -163,14 +162,6 @@ static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
 	if wish == Vector3.ZERO:
 		return Vector3.ZERO
 	return wish * tuning.f("drive_accel") * drive_head(state, tuning, wish) * drive_scale(state, tuning, intent)
-
-
-static func slope_gravity(state, tuning) -> Vector3:
-	var g: Vector3 = Vector3.DOWN * tuning.f("gravity")
-	if not state.grounded:
-		return g
-	var n: Vector3 = state.contact_normal
-	return g - n * g.dot(n)
 
 
 static func resistance(state, tuning, intent, delta: float) -> Vector3:

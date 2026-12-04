@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 # The post grade's contract (Grading lane, wave 18). The grade probe (tools/grade_probe.gd) measures
 # what each look does to the meaning colours on the render bench; this test pins what holds
 # without a display:
@@ -119,13 +120,13 @@ func _process(_delta: float) -> bool:
 		_game.flow.choose_class(0)
 	elif _step == 6:
 		var env: Environment = _game.ctx.terrain.environment
-		_game.set_reduce_flashes(false)
+		_game.display.set_reduce_flashes(false)
 		for key in GRADE_KEYS:
 			_t.check("WG-4 %s is an Environment field" % key, key in env, key)
 		var before := _grade(env)
-		_game.set_reduce_flashes(true)
+		_game.display.set_reduce_flashes(true)
 		var on := _grade(env)
-		_game.set_reduce_flashes(false)
+		_game.display.set_reduce_flashes(false)
 		var after := _grade(env)
 		for key in GRADE_KEYS:
 			_t.check("WG-4 reduce flashes leaves %s alone" % key, before[key] == on[key] and on[key] == after[key], "%s / %s / %s" % [before[key], on[key], after[key]])

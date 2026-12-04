@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -143,7 +144,7 @@ func _releases(t) -> void:
 # must have a row in ATTACKS, and the four publish sites are all that exist (the slag id is computed
 # and its three values are the three slag entries).
 func _attack_sites(t) -> void:
-	var text := FileAccess.get_file_as_string("res://src/boss/boss.gd")
+	var text := SourceScan.text(t, "res://src/boss/boss.gd")
 	var sites := 0
 	var at := text.find("_publish(\"boss_attack_telegraphed\"")
 	while at >= 0:

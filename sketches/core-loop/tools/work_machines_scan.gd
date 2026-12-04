@@ -8,7 +8,7 @@ func _main() -> void:
 	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
 	var park: Dictionary = map.park
 	var lines := _lines(park)
-	var heights := ParkTerrain._read_zstd(ParkTerrain.bake_dir(map_id) + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+	var heights := ParkTerrain.baked_heights(map_id)
 	_scatter = _scatter_of(map_id, map, heights)
 	var out := []
 	for x in range(-700, 700, 20):

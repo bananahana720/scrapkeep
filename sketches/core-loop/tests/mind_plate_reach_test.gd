@@ -2,9 +2,10 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const Rules := preload("res://src/boss/boss_rules.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -64,8 +65,8 @@ func _rules() -> void:
 	var bad: Array = []
 	for family in MindAttacks.FAMILIES:
 		for s in SEEDS:
-			var four: Array = MindAttacks.commit(family, s, BALL, CENTER, 4)
-			var three: Array = MindAttacks.commit(family, s, BALL, CENTER, 3)
+			var four: Array = MindAttacks.commit(family, s, BALL, CENTER, 4, Arena.FLOOR_R)
+			var three: Array = MindAttacks.commit(family, s, BALL, CENTER, 3, Arena.FLOOR_R)
 			for i in four.size():
 				var w := float(four[i]["warn"])
 				if w < MindAttacks.WARN_FLOOR or i >= three.size() or not is_equal_approx(w, float(three[i]["warn"])):
@@ -113,7 +114,7 @@ func _fight() -> void:
 	_t.check("the first telegraph of phase 4 is mind_plate_0 within %d frames of entry" % ENTRY_FRAMES,
 			not opener.is_empty() and opener["id"] == "mind_plate_0" and absi(int(opener["frame"]) - phase4_frame) <= ENTRY_FRAMES,
 			"first %s, phase 4 seen at frame %d" % [opener, phase4_frame])
-	_t.check("the plate braces a contact verb", mod._plate_verb in Rules.CONTACT_KINDS, "verb '%s'" % mod._plate_verb)
+	_t.check("the plate braces a contact verb", mod._plate_verb in BossAttacks.CONTACT_KINDS, "verb '%s'" % mod._plate_verb)
 	var text: String = mod.objective_text()
 	_t.check("the objective names the plate", text.contains("plate"), "'%s'" % text)
 

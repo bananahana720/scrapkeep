@@ -234,7 +234,7 @@ func _clear() -> void:
 		enemy.queue_free()
 	_game.combat.enemies.clear() if _game.combat.get("enemies") is Array else null
 	_stops.clear()
-	_game.presentation.juice.reset_stops()
+	_game.presentation.juice.hit_stops.reset()
 
 
 func _drop(x: float, z: float) -> Vector3:
@@ -255,7 +255,7 @@ func _roll_in(speed: float, watch: Array) -> void:
 	var start: Vector3 = _drop(_base.x - 7.0, _base.z) + Vector3.UP * 0.2
 	_game.player.reset_to(start, Vector3(speed, 0.0, 0.0))
 	for i in 60:
-		_game.player._rigid.set_velocity_now(Vector3(speed, _game.player._rigid.linear_velocity.y, 0.0))
+		_game.player.body().set_velocity_now(Vector3(speed, _game.player.body().linear_velocity.y, 0.0))
 		await physics_frame
 		if watch.any(func(e): return not is_instance_valid(e) or e.knocks > 0 or e.is_dead()):
 			return

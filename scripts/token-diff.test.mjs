@@ -6,25 +6,16 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { diffTokenStreams, lexGd, lexJsLike } from "./token-diff.mjs";
+import { diffTokenStreams, lexGd, lexJsLike, parseTokenDiffArgs } from "./token-diff.mjs";
+import { git as runGit } from "./lib/git.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const scriptPath = path.join(repoRoot, "scripts", "token-diff.mjs");
 
 function git(cwd, ...args) {
-  const ran = spawnSync("git", args, {
+  return runGit(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], {
     cwd,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "Test",
-      GIT_AUTHOR_EMAIL: "test@example.invalid",
-      GIT_COMMITTER_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.invalid",
-    },
   });
-  assert.equal(ran.status, 0, ran.stderr);
-  return ran.stdout.trim();
 }
 
 test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
@@ -74,7 +65,24 @@ test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and
   assert.equal(indentDiff.changed, true);
 });
 
-test("lexJsLike handles templates, regex vs division, and strips // and /* */ except // lint:", () => {
+test("parseTokenDiffArgs reads --base and --root and refuses a missing, empty or flag-shaped value", () => {
+  for (const argv of [["--base"], ["--base", "--staged"], ["--base", ""]])
+    assert.throws(() => parseTokenDiffArgs(argv), /^Error: --base requires a ref$/, argv.join(" "));
+  for (const argv of [["--root"], ["--root", "-x"]])
+    assert.throws(
+      () => parseTokenDiffArgs(argv),
+      /^Error: --root requires a directory$/,
+      argv.join(" "),
+    );
+  assert.throws(() => parseTokenDiffArgs(["-x"]), /^Error: unknown argument: -x$/);
+  assert.deepEqual(parseTokenDiffArgs(["--base", "main", "--root", "/tmp/x"]), {
+    base: "main",
+    staged: false,
+    root: path.resolve("/tmp/x"),
+  });
+});
+
+test("lexJsLike handles templates, regex vs division, and strips // and /* */, // lint: among them", () => {
   const a = [
     "// top comment",
     "/* block",
@@ -101,7 +109,21 @@ test("lexJsLike handles templates, regex vs division, and strips // and /* */ ex
   assert.equal(diff.headLine, 1);
 
   const removedLint = b.replace("// lint: keep this", "");
-  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, true);
+  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, false);
+  assert.equal(
+    lexJsLike(b).some((token) => token.kind === "PRAGMA"),
+    false,
+  );
+
+  const shaderLint = "shader_type spatial;\nuniform float f; // lint: keep\n";
+  const shaderBare = "shader_type spatial;\nuniform float f;\n";
+  assert.equal(
+    diffTokenStreams(
+      lexJsLike(shaderLint, { allowRegex: false }),
+      lexJsLike(shaderBare, { allowRegex: false }),
+    ).changed,
+    false,
+  );
 
   const shaderA =
     "shader_type spatial;\n// comment\nvoid fragment() { ALBEDO = vec3(1.0) / 2.0; }\n";
@@ -153,6 +175,31 @@ test("token-diff CLI exits 0 on comment-only edits, 1 with file:baseLine:headLin
       encoding: "utf8",
     });
     assert.equal(errRun.status, 2);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("token-diff CLI reads a shader include: a comment edit passes and a code edit fails", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "token-diff-include-"));
+  try {
+    mkdirSync(path.join(tmp, "src"), { recursive: true });
+    git(tmp, "init", "-q");
+    writeFileSync(
+      path.join(tmp, "src", "mark.gdshaderinc"),
+      "// header\nfloat mark() { return 1.0; }\n",
+    );
+    git(tmp, "add", ".");
+    git(tmp, "commit", "-q", "-m", "base");
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 1.0; }\n");
+    const clean = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(clean.status, 0, clean.stderr);
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 2.0; }\n");
+    const dirty = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(dirty.status, 1, dirty.stdout + dirty.stderr);
+    assert.match(dirty.stdout, /^src\/mark\.gdshaderinc:2:1 /m);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

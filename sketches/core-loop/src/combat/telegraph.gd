@@ -1,7 +1,9 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Groups := preload("res://src/core/groups.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 
 const PRIORITY := Threat.PRIORITY
@@ -176,10 +178,6 @@ func contains(point: Vector3) -> bool:
 	return (flat - dir * along).length() <= width * 0.5
 
 
-func end_point() -> Vector3:
-	return center + dir * length
-
-
 func front_radius() -> float:
 	if type != Threat.Type.WAVE or age < warn_seconds:
 		return -1.0
@@ -287,7 +285,7 @@ func _cut_bound() -> void:
 
 
 func _build() -> void:
-	add_to_group("telegraph")
+	add_to_group(Groups.TELEGRAPH)
 	if is_hostile():
 		add_to_group(Threat.GROUP)
 	global_position = center + Vector3.UP * LIFT
@@ -339,7 +337,7 @@ func _repaint() -> void:
 
 
 static func material(alpha: float, tint := Palette.HAZARD) -> StandardMaterial3D:
-	var mat := Palette.unshaded(Color(tint, alpha))
+	var mat := PaletteMaterials.unshaded(Color(tint, alpha))
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.no_depth_test = true
 	mat.render_priority = PRIORITY

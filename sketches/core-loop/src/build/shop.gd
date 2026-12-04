@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Items := preload("res://src/build/items.gd")
@@ -112,6 +113,8 @@ var history := {}
 var neglected := false
 var talks := {"beat": -1, "used": {}, "loops": 0, "relented": false}
 var leaves_this_visit: Array = []
+var return_leaves := Callable()
+var leaves_returned := Callable()
 var stocked_for: Array = []
 var stocks := 0
 var _stage_stocks := {}
@@ -144,7 +147,7 @@ func reset_run() -> void:
 	_left_empty = false
 	talks = {"beat": -1, "used": {}, "loops": 0, "relented": false}
 	if ctx != null and ctx.run != null:
-		Fabricators.reset_ingots(ctx.run)
+		ctx.run.reset_ingots()
 
 
 static func line(line_id: String) -> Dictionary:
@@ -162,7 +165,8 @@ func enter() -> Dictionary:
 	var greeting: Dictionary = greeting_line()
 	leaves_this_visit = _return_leaves()
 	if not leaves_this_visit.is_empty():
-		greeting = line("moss.ledger.%d" % clampi(ctx.progress.leaves_returned(), 1, 3))
+		var returned: int = int(leaves_returned.call()) if leaves_returned.is_valid() else leaves_this_visit.size()
+		greeting = line("moss.ledger.%d" % clampi(returned, 1, 3))
 	neglected = false
 	return greeting
 
@@ -197,7 +201,7 @@ func _stock_stage(here: Array) -> void:
 		"consumables": consumable_stock.duplicate(true),
 		"tri_terminal": tri_terminal.duplicate(true),
 		"tri_terminal_closed": tri_terminal_closed,
-		"ingots": Fabricators.ingots_to_doc(ctx.run),
+		"ingots": ctx.run.ingots_to_doc(),
 		"top": top.duplicate(true),
 		"rng": _rng.state,
 	}
@@ -233,7 +237,7 @@ func rewind_stage() -> void:
 	tri_terminal = (kept.get("tri_terminal", []) as Array).duplicate(true)
 	tri_terminal_closed = bool(kept.get("tri_terminal_closed", false))
 	if kept.has("ingots"):
-		Fabricators.ingots_from_doc(ctx.run, kept["ingots"])
+		ctx.run.ingots_from_doc(kept["ingots"])
 	top = kept["top"].duplicate(true)
 	_rng.state = kept["rng"]
 
@@ -246,9 +250,9 @@ func leave() -> Dictionary:
 
 
 func _return_leaves() -> Array:
-	if ctx.progress == null or not ctx.progress.has_method("return_leaves"):
+	if not return_leaves.is_valid():
 		return []
-	return ctx.progress.return_leaves(ctx.player.ball_position() if ctx.player != null else Vector3.ZERO)
+	return return_leaves.call(ctx.player.ball_position() if ctx.player != null else Vector3.ZERO)
 
 
 func clock_paused() -> bool:
@@ -649,14 +653,14 @@ func _stock() -> Array:
 						focused_out.append({"part_id": fill_id, "sold": false, "odds": focused_odds})
 				return focused_out
 	var stage: int = int(ctx.run.stage) if ctx != null and ctx.run != null else 1
-	var deep_world := stage >= Parts.WORLD_ESCALATION_STAGE_W2
+	var deep_world := stage >= PartOffers.WORLD_ESCALATION_STAGE_W2
 	var near_set := deep_world and _set_near_complete()
 	var set_pick: String = _set_pick() if (last_call() or near_set) else ""
 	var floor_pick: Array = [set_pick] if set_pick != "" else (
 		Parts.roll_high_impact(_rng, FLOOR_RARITIES, ctx.run.class_id(), ctx.run.parts, 1, [], {}, stage, false)
 		if deep_world else Parts.roll(_rng, FLOOR_RARITIES, ctx.run.class_id(), ctx.run.parts, 1))
-	var picks: Array = Parts.roll_for_stage(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts,
-		SHELF_SIZE - floor_pick.size(), stage, floor_pick) if deep_world \
+	var picks: Array = PartOffers.roll_for_stage(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts,
+		SHELF_SIZE - floor_pick.size(), stage, floor_pick, {}, false, Parts.offer_ops()) if deep_world \
 		else Parts.roll(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, SHELF_SIZE - floor_pick.size(), floor_pick)
 	var out: Array = []
 	for part_id in floor_pick:
@@ -739,13 +743,9 @@ func _set_pool(maker: String, exclude: Array) -> Array:
 func brew_offer() -> Dictionary:
 	if not last_call():
 		return {}
-	var pours := _pours()
+	var pours: int = ctx.run.brews()
 	return {"pours": pours, "cap": BREW_PRICES.size(), "share": BREW_SHARE,
 		"price": -1 if pours >= BREW_PRICES.size() else int(round(BREW_PRICES[pours] * _price_scale()))}
-
-
-func _pours() -> int:
-	return ctx.run.brew if ctx.run.brew_stage == ctx.run.stage else 0
 
 
 func buy_brew() -> Dictionary:
@@ -758,14 +758,13 @@ func buy_brew() -> Dictionary:
 		return _result(false, CAPPED)
 	if not ctx.run.spend_cogs(int(offer["price"])):
 		return _result(false, CANT_AFFORD, "moss.bark.cant_afford", "", int(offer["price"]))
-	ctx.run.brew = _pours() + 1
-	ctx.run.brew_stage = ctx.run.stage
+	ctx.run.add_brew()
 	bought_this_visit += 1
 	return _result(true, OK, "", "", int(offer["price"]))
 
 
 func pour_brew() -> float:
-	return _pours() * BREW_SHARE * UltimateMeter.CAP
+	return ctx.run.brews() * BREW_SHARE * UltimateMeter.CAP
 
 
 func _rack():
@@ -782,7 +781,7 @@ func _roll_one(rarities: Array, exclude: Array = []) -> String:
 	var picks: Array = Parts.roll(_rng, rarities, ctx.run.class_id(), ctx.run.parts, 1, exclude)
 	if not picks.is_empty():
 		return picks[0]
-	if Parts.listed_only():
+	if PartOffers.listed_only():
 		var any: Array = Parts.roll(_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, 1, exclude)
 		return any[0] if not any.is_empty() else ""
 	return ItemGen.roll_id(_rng, rarities[0])
@@ -790,10 +789,10 @@ func _roll_one(rarities: Array, exclude: Array = []) -> String:
 
 func _roll_hook(exclude: Array = []) -> Dictionary:
 	var stage: int = int(ctx.run.stage) if ctx != null and ctx.run != null else 1
-	if Parts.listed_only() and not Parts.offer_pool(ctx.run.class_id(), TOP_RARITIES).is_empty():
+	if PartOffers.listed_only() and not Parts.offer_pool(ctx.run.class_id(), TOP_RARITIES).is_empty():
 		for table in [TOP_RARITIES, TOP_FALLBACK]:
 			var picks: Array = Parts.roll_high_impact(_rng, table, ctx.run.class_id(), ctx.run.parts, 1, exclude, {}, stage, false) \
-				if table == TOP_FALLBACK and stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+				if table == TOP_FALLBACK and stage >= PartOffers.WORLD_ESCALATION_STAGE_W2 \
 				else Parts.roll(_rng, table, ctx.run.class_id(), ctx.run.parts, 1, exclude)
 			if not picks.is_empty():
 				return {"part_id": picks[0], "table": table}
@@ -831,7 +830,7 @@ func _refund(amount: int) -> void:
 
 
 func ingot_counts() -> Dictionary:
-	return Fabricators.scrap_ingots(ctx.run if ctx != null else null)
+	return ctx.run.scrap_ingots() if ctx != null and ctx.run != null else {}
 
 
 func scrap_to_ingot(part_id: String) -> Dictionary:
@@ -843,7 +842,6 @@ func scrap_to_ingot(part_id: String) -> Dictionary:
 		return _result(false, NOT_HELD if reason in ["empty", "not_held"] else WELDED, "", part_id)
 	var out := _result(true, OK, "moss.bark.sell", part_id, 0)
 	out["tier"] = int(res["tier"])
-	out["rarity"] = String(res["rarity"])
 	out["ingots"] = int(res["ingots"])
 	return out
 
@@ -866,8 +864,8 @@ func press_duplicate(target_part_id: String) -> Dictionary:
 
 func _stock_tri_terminal() -> Array:
 	var stage: int = int(ctx.run.stage) if ctx != null and ctx.run != null else 1
-	var picks: Array = Parts.roll_for_stage(_tri_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, TRI_TERMINAL_SIZE, stage) \
-		if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+	var picks: Array = PartOffers.roll_for_stage(_tri_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, TRI_TERMINAL_SIZE, stage, [], {}, false, Parts.offer_ops()) \
+		if stage >= PartOffers.WORLD_ESCALATION_STAGE_W2 \
 		else Parts.roll(_tri_rng, SHELF_RARITIES, ctx.run.class_id(), ctx.run.parts, TRI_TERMINAL_SIZE)
 	var out: Array = []
 	for i in picks.size():
@@ -923,7 +921,7 @@ func audit_reroll(rng: RandomNumberGenerator = null) -> Dictionary:
 		var old_id := String(shelf[i]["part_id"])
 		if ActiveOffers.is_offer(old_id):
 			continue
-		var old_tier := Fabricators.tier_of(old_id)
+		var old_tier := Fabricators.tier_of(old_id, ctx.run)
 		before_tiers.append(old_tier)
 		var rarities: Array = ["rare", "relic"] if old_tier >= 2 else ["common", "rare"]
 		var candidates: Array = Parts.offer_pool(ctx.run.class_id(), rarities).filter(func(pid):
@@ -938,7 +936,7 @@ func audit_reroll(rng: RandomNumberGenerator = null) -> Dictionary:
 			var picked := String(candidates[roll_rng.randi_range(0, candidates.size() - 1)])
 			shelf[i]["part_id"] = picked
 			used.append(picked)
-			after_tiers.append(Fabricators.tier_of(picked))
+			after_tiers.append(Fabricators.tier_of(picked, ctx.run))
 			rerolled += 1
 		else:
 			after_tiers.append(old_tier)

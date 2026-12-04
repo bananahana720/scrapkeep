@@ -1,7 +1,6 @@
 extends "res://src/combat/counter.gd"
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const PLATE_RADIUS := 3.6
 const LEAD := 0.9
@@ -38,8 +37,6 @@ var _ratchet_sparked := false
 var _turbo_used := false
 var _jump_bus: Node
 
-static var _shared: Dictionary = {}
-
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -73,7 +70,7 @@ func _build_tool() -> void:
 		var craft = load("res://src/presentation/craft/enemy_boss_craft.gd")
 		_plate.name = "RampPlate"
 		_plate.mesh = craft.ramp_flipper_plate(Vector3(PLATE_RADIUS * 1.6, 0.18, PLATE_RADIUS * 1.6))
-		_plate.material_override = Palette.hazard_stripe()
+		_plate.material_override = PaletteMaterials.hazard_stripe()
 	else:
 		_plate.name = "RampPlate"
 		_plate.mesh = parts["plate"]
@@ -85,41 +82,36 @@ func _build_tool() -> void:
 static var _warned_asset := false
 
 
+static func reset_for_tests() -> void:
+	_warned_asset = false
+
+
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	if not ResourceLoader.exists("res://assets/models/world_one/enemy_ramp_flipper.glb"):
-		return {}
-	var packed := load("res://assets/models/world_one/enemy_ramp_flipper.glb") as PackedScene
-	if packed == null:
-		return {}
-	var scene := packed.instantiate()
-	var painted := Palette.solid(Color.WHITE)
-	painted.vertex_color_use_as_albedo = true
-	painted.metallic = 0.22
-	Palette.surface_grain(painted)
-	var body: Mesh = (scene.find_child("RampBody", true, false) as MeshInstance3D).mesh.duplicate()
-	var plate: Mesh = (scene.find_child("RampPlate", true, false) as MeshInstance3D).mesh.duplicate()
-	var flash := -1
-	for i in body.get_surface_count():
-		var surface_material := body.surface_get_material(i)
-		if surface_material == null and not _warned_asset:
-			_warned_asset = true
-			push_warning("ramp_flipper: surface has no material; using default finish")
-		if surface_material != null and surface_material.resource_name == "fleet_paint":
-			flash = i
-		body.surface_set_material(i, painted)
-	for i in plate.get_surface_count():
-		plate.surface_set_material(i, painted)
-	if flash < 0:
-		scene.free()
-		if not _warned_asset:
-			_warned_asset = true
-			push_warning("ramp_flipper: fleet_paint missing; keeping greybox crew and plate")
-		return {}
-	_shared = {"body": body, "plate": plate, "flash": flash}
-	scene.free()
-	return _shared
+	var cast := func(scene: Node) -> Dictionary:
+		var painted := PaletteMaterials.solid(Color.WHITE)
+		painted.vertex_color_use_as_albedo = true
+		painted.metallic = 0.22
+		PaletteMaterials.surface_grain(painted)
+		var body: Mesh = (scene.find_child("RampBody", true, false) as MeshInstance3D).mesh.duplicate()
+		var plate: Mesh = (scene.find_child("RampPlate", true, false) as MeshInstance3D).mesh.duplicate()
+		var flash := -1
+		for i in body.get_surface_count():
+			var surface_material := body.surface_get_material(i)
+			if surface_material == null and not _warned_asset:
+				_warned_asset = true
+				push_warning("ramp_flipper: surface has no material; using default finish")
+			if surface_material != null and surface_material.resource_name == "fleet_paint":
+				flash = i
+			body.surface_set_material(i, painted)
+		for i in plate.get_surface_count():
+			plate.surface_set_material(i, painted)
+		if flash < 0:
+			if not _warned_asset:
+				_warned_asset = true
+				push_warning("ramp_flipper: fleet_paint missing; keeping greybox crew and plate")
+			return {}
+		return {"body": body, "plate": plate, "flash": flash}
+	return ModelFile.held("res://assets/models/world_one/enemy_ramp_flipper.glb", "ramp_flipper", cast, {})
 
 
 func _approaching_fast(to_ball: Vector3) -> bool:
@@ -158,14 +150,14 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	_plate.scale = Vector3.ONE
 	_plate.global_position = ring.center + Vector3.UP * 0.1
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 10)
+		burst(world_root, "slam_dust", _plate.global_position, 10)
 	return ring
 
 
 func _go_live() -> void:
 	if world_root != null and is_inside_tree() and _plate != null:
-		FxLibrary.burst(world_root, "brass_spark", _plate.global_position + Vector3.UP * 0.4, 10)
-		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 8)
+		burst(world_root, "brass_spark", _plate.global_position + Vector3.UP * 0.4, 10)
+		burst(world_root, "slam_dust", _plate.global_position, 8)
 	if _turbo_used:
 		broken_by = "jump"
 		return
@@ -258,8 +250,8 @@ func _turbo_launch() -> void:
 		player.state.velocity = launch_vel
 		player.state.tier = SpeedTier.BLAZING
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", _real_ball(), 16)
-		FxLibrary.burst(world_root, "steam_puff", _plate.global_position if _plate != null else global_position, 10)
+		burst(world_root, "brass_spark", _real_ball(), 16)
+		burst(world_root, "steam_puff", _plate.global_position if _plate != null else global_position, 10)
 	if fleet != null:
 		fleet.discover("flap_ride", _real_ball())
 
@@ -283,7 +275,7 @@ func _on_end() -> void:
 		_plate.position = Vector3(0.0, CREW_HALF + 0.4, -0.4)
 		_plate.rotation = Vector3.ZERO
 		_plate.scale = Vector3.ONE * 0.4
-		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 else 0.0
+		_fold_t = FOLD_S if not Comfort.reduced_motion else 0.0
 
 
 func _exit_tree() -> void:
@@ -319,7 +311,7 @@ func _pose() -> void:
 			else:
 				if not _ratchet_sparked and world_root != null and is_inside_tree():
 					_ratchet_sparked = true
-					FxLibrary.burst(world_root, "brass_spark", _plate.global_position + Vector3.UP * 0.3, 8)
+					burst(world_root, "brass_spark", _plate.global_position + Vector3.UP * 0.3, 8)
 				var b := (u - 0.55) / 0.45
 				tilt = lerpf(0.26, 0.56, b * b * (3.0 - 2.0 * b))
 		elif phase == Phase.LIVE:

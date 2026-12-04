@@ -6,7 +6,7 @@ extends SceneTree
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/director.gd")
-const Cards := preload("res://src/world/director_cards.gd")
+const Cards := preload("res://src/core/director_cards.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
@@ -24,6 +24,7 @@ const Relics := preload("res://src/build/relics.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WORLD_ONE_PARKS := ["res://src/world/park/park_dam.json", "res://src/world/park/park_flume.json"]
@@ -55,7 +56,7 @@ func _label(table) -> String:
 	return "park" if table == ParkDefs else "alpha"
 
 
-# combat.gd reads CLIP_CAP[_heft_index()], rivet_kit.gd CUTTER_WIDTH[class - 1] and
+# combat.gd reads CLIP_CAP[ultimate.heft_index()], rivet_kit.gd CUTTER_WIDTH[class - 1] and
 # warden_reactor.gd HEFT_CLASS_AT[class - 1]: one entry per heft class, or class V crashes.
 func _heft_tables() -> void:
 	var classes: int = RunState.HEFT_CLASS_AT.size()
@@ -195,8 +196,9 @@ func _look_textures() -> void:
 	# Ids passed through a variable: the hero shells pick a map by slot, and the arena warms its
 	# neutral looks from a list.
 	var held := RegEx.create_from_string("\\bmap = \"([A-Za-z0-9_.-]+)\"")
-	for path in _scripts("res://src"):
-		var text := FileAccess.get_file_as_string(path)
+	var texts := SourceScan.sources(_t, ["res://src"])
+	for path in texts:
+		var text: String = texts[path]
 		for m in re.search_all(text):
 			ids[m.get_string(1)] = path
 		if text.contains("look_texture(map"):
@@ -213,23 +215,14 @@ func _look_textures() -> void:
 			ResourceLoader.exists("res://assets/textures/%s.webp" % id))
 
 
-func _scripts(dir: String) -> Array:
-	var out := []
-	for file in DirAccess.get_files_at(dir):
-		if file.ends_with(".gd"):
-			out.append(dir.path_join(file))
-	for sub in DirAccess.get_directories_at(dir):
-		out.append_array(_scripts(dir.path_join(sub)))
-	return out
-
-
 # panels.gd folds pct and add rows into sheet.mods / sheet.adds under the row's stat key; a key no
 # script reads gives a panel that drops, stacks and does nothing.
 func _panel_readers() -> void:
 	var sources := {}
-	for path in _scripts("res://src"):
+	var texts := SourceScan.sources(_t, ["res://src"])
+	for path in texts:
 		if path.get_file() != "panels.gd":
-			sources[path] = FileAccess.get_file_as_string(path)
+			sources[path] = texts[path]
 	for id in Panels.ROWS:
 		var row: Dictionary = Panels.ROWS[id]
 		if not String(row["kind"]) in ["pct", "add"]:

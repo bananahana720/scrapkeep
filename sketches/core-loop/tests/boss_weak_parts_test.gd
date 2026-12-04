@@ -8,13 +8,13 @@ const T := preload("res://tests/support/t.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const Mind := preload("res://src/boss/mind.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
 # The physical weak points of the Waking and the Mind's dial-1 judge (#241 step 2a). Hatch and override parts
@@ -232,8 +232,8 @@ func _real_landing(mod, id: String) -> float:
 	player.kit.on_body = true
 	player.kit.anchor_body = part
 	player.kit.line_state = Augments.LINE_SMASH
-	player._rigid.recent_velocities.clear()
-	player._rigid.recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
+	player.body().recent_velocities.clear()
+	player.body().recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
 	mod._touching.clear()
 	mod._step_parts()
 	return mod.warden.posture()
@@ -466,8 +466,8 @@ func _reachable() -> void:
 	flyer.kit.anchor_body = null
 	_empty_bar(mod)
 	_place_ball(mod, mod.weak_part("hatch_1").global_position + Vector3(2.0, 0.0, 0.0))
-	flyer._rigid.recent_velocities.clear()
-	flyer._rigid.recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
+	flyer.body().recent_velocities.clear()
+	flyer.body().recent_velocities.append(Vector3(-RAM, 0.0, 0.0))
 	mod._touching.clear()
 	mod._step_parts()
 	_t.near("a ball flying past a shut hatch with no line on it pays nothing", mod.warden.posture(), 0.0, 0.0001)

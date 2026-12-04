@@ -1,10 +1,9 @@
 extends "res://src/combat/counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
@@ -41,8 +40,6 @@ var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
 
-static var _shared: Array = []
-
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -71,7 +68,7 @@ func _build_tool() -> void:
 	else:
 		_crew.free()
 		_crew = null
-		Palette.surface_grain(_material)
+		PaletteMaterials.surface_grain(_material)
 		for part in parts:
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
@@ -102,9 +99,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts(BODY, "pit_jaw")
-	return _shared
+	return EnemyCasting.parts(BODY, "pit_jaw")
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -247,7 +242,6 @@ func _pose() -> void:
 		return
 	if not _jaw.top_level:
 		if _jaw_rig != null:
-			_jaw_rig.reduced_motion = UiTokens.reduced_motion or EnemyMotion.motion_scale <= 0.0
 			_jaw_rig.step(get_physics_process_delta_time(), Vector3.ZERO)
 		return
 	if _jaw_rig != null:

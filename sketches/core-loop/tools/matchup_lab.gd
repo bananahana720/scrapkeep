@@ -1157,8 +1157,8 @@ func _physics_process(delta: float) -> bool:
 		_driver._dodge_rng.seed = hash(["dodge", _run_seed])
 		_driver.stage_limit = INF
 		_game.flow.beacon_seconds_override = BEACON_PIN_S
-		_game.presentation.audio.bake_now()
-		_bot_options.apply_audio(_game.presentation.audio)
+		_game.audio().bake_now()
+		_bot_options.apply_audio(_game.audio())
 		_game.events.player_hit.connect(func(amount: float, _source: String):
 			if _spawned:
 				_hits += 1
@@ -1210,11 +1210,11 @@ func _physics_process(delta: float) -> bool:
 	var t := _duel_s()
 	if not over and (_game.run.stage != _spawn_stage or _game.run.stage_time < _start_s):
 		_stage_changed = true
-		_driver._end("stage_changed")
+		_driver.finish("stage_changed")
 		over = true
 	if not over and _pocket != "" and _spawned and _real_max_hull > 0.0 and _hull_lost() >= _real_max_hull:
 		_hull_out = true
-		_driver._end("hull_out")
+		_driver.finish("hull_out")
 		over = true
 	if _pack_mode:
 		if _pocket != "":
@@ -1235,10 +1235,10 @@ func _physics_process(delta: float) -> bool:
 	if not over and _cleared():
 		if _pack_mode and _kill_s < 0.0:
 			_kill_s = t
-		_driver._end("killed")
+		_driver.finish("killed")
 		over = true
 	if not over and t >= _cap:
-		_driver._end("capped")
+		_driver.finish("capped")
 		over = true
 	if not over:
 		return false

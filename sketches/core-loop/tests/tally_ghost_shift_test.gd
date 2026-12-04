@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const TreeProblems := preload("res://tests/support/tree_problems.gd")
 const TallyTree := preload("res://src/core/trees/tally.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
@@ -19,9 +20,7 @@ const T := preload("res://tests/support/t.gd")
 
 # W47-TALLY-B-CODE Ghost Shift end-to-end verification:
 # - Tree placement zero-churn invariants (all 30 tl_* IDs & binary heap unchanged,
-#   effects <= 8 words, UpgradeTree.problems empty, tl_corner_plate / tl_plate_rack / tl_return_slip ops).
-# - Eligibility & zero "Spare Shift" boss fallback husks (6 s ordinary Fleet wrecks only;
-#   never Wardens, bosses, Rogues, ancients, or Fleet spectators).
+#   effects <= 8 words, TreeProblems.problems empty, tl_corner_plate / tl_plate_rack / tl_return_slip ops).
 # - Raising via gather_plate & link_clips drive-by; 12 s shift; 60% base damage;
 #   seat caps 2 (Heft I), 3 (III), 4 (V), Elites = 2 seats, tl_plate_rack +1 seat.
 # - Kit synergies: stamp_slam refreshes 12 s timers; flywheel_surge overclocks +50% speed/rate for 3 s;
@@ -94,7 +93,7 @@ func _fresh() -> void:
 		enemy.remove_from_group("enemy")
 		enemy.queue_free()
 	_husks._reset()
-	_combat._reset_cards()
+	_combat.tally_kit.reset()
 	_player.tree.world_one = false
 	_player.tree.max_depth = 4
 	_player.tree.reset("tally")
@@ -155,8 +154,8 @@ func _check_tree_invariants() -> void:
 	var nodes := UpgradeTree.nodes("tally")
 	var ids: Array = nodes.map(func(n): return String(n["id"]))
 	_t.eq("all 30 tl_* IDs and heap indices unchanged", ids, EXPECTED_TL_IDS)
-	_t.eq("UpgradeTree.problems(tally) is empty", UpgradeTree.problems("tally"), [])
-	_t.eq("UpgradeTree.problems(tally, world_one) is empty", UpgradeTree.problems("tally", true), [])
+	_t.eq("TreeProblems.problems(tally) is empty", TreeProblems.problems("tally"), [])
+	_t.eq("TreeProblems.problems(tally, world_one) is empty", TreeProblems.problems("tally", true), [])
 	_t.eq("UpgradeTree.safe_growth_problems(tally) is empty", UpgradeTree.safe_growth_problems("tally"), [])
 	var max_words := 0
 	for n in nodes:
@@ -194,16 +193,14 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	_t.eq("Ghost Shift unlocked after drafting tl_corner_plate", _combat.ghost_shift_unlocked(), true)
 
 	# Zero "Spare Shift" boss-room fallback husks: empty room beacon raises 0 husks.
-	_combat._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
+	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	_t.eq("ZERO Spare Shift fallback husks in empty/boss room", _husks.active_count(), 0)
 
-	# Non-eligible enemies never leave wrecks: Warden, boss piece, Rogue, ancient, spectator.
 	_t.eq("warden ineligible", AllyHusk.can_leave_husk("warden"), false)
 	_t.eq("boss piece brindle_hull ineligible", AllyHusk.can_leave_husk("brindle_hull"), false)
 	_t.eq("rogue_crane ineligible", AllyHusk.can_leave_husk("rogue_crane"), false)
 	_t.eq("ancient reactor_relic ineligible", AllyHusk.can_leave_husk("reactor_relic"), false)
-	_t.eq("spectator ineligible", AllyHusk.can_leave_husk("chaser", false, true), false)
-	_t.eq("ring-out ineligible", AllyHusk.can_leave_husk("chaser", true, false), false)
+	_t.eq("ring-out ineligible", AllyHusk.can_leave_husk("chaser", true), false)
 	_t.eq("ordinary Fleet chaser eligible", AllyHusk.can_leave_husk("chaser"), true)
 	_t.eq("ordinary Fleet plated_brute eligible", AllyHusk.can_leave_husk("plated_brute"), true)
 	_t.eq("ordinary Fleet lobber eligible", AllyHusk.can_leave_husk("lobber"), true)
@@ -216,10 +213,17 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	boss.max_hp = 1.0
 	_game.add_child(boss)
 	boss.global_position = _player.ball_position() + Vector3(3.0, 0.0, 0.0)
-	_t.eq("boss instance is_fleet_husk_eligible false", boss.is_fleet_husk_eligible(), false)
+	_t.eq("boss instance can_leave_husk false", AllyHusk.can_leave_husk(boss.kind, boss.ringed_out), false)
 	_husks.record_wreck(boss)
 	_t.eq("boss leaves 0 wrecks", _husks.wrecks.size(), 0)
 	boss.queue_free()
+
+	var ringed := _spawn("chaser", 3.0)
+	ringed.ringed_out = true
+	_husks.record_wreck(ringed)
+	_t.eq("ringed-out chaser leaves 0 wrecks", _husks.wrecks.size(), 0)
+	ringed.remove_from_group("enemy")
+	ringed.queue_free()
 
 	# Ordinary Fleet chaser leaves 6 s wreck that expires after 6.01 s.
 	var c := _spawn("chaser", 3.0)
@@ -246,14 +250,14 @@ func _check_raise_caps_and_elites() -> void:
 	for offset in [Vector3(5.0, 0.0, 0.0), Vector3(6.0, 0.0, 1.0), Vector3(7.0, 0.0, -1.0)]:
 		_kill_enemy(_spawn("chaser", offset.x, offset.z))
 	_t.eq("3 wrecks recorded", _husks.wrecks.size(), 3)
-	_combat._run_gather(beacon_pt, true)
+	_combat.tally_kit._run_gather(beacon_pt, true)
 	_t.eq("Heft I cap clamps active seats to 2", [_husks.active_count(), _husks.seats_used()], [2, 2])
 	_t.near("raised husk lives 12.0 s", float(_husks.husks[0].shift_left), AllyHusk.SHIFT_SECONDS, 0.05)
 	_t.near("raised chaser deals 60% of base 9.0 = 5.4", float(_husks.husks[0].damage), 5.4, 0.01)
 
 	# Elite wreck costs 2 seats (evicts older husks cleanly at Heft I cap=2).
 	_kill_enemy(_spawn("plated_brute", 6.0, 0.0, true))
-	_combat._run_gather(beacon_pt, true)
+	_combat.tally_kit._run_gather(beacon_pt, true)
 	_t.eq("Elite brute occupies 2 seats within cap 2", [_husks.active_count(), _husks.seats_used(), _husks.husks[0].elite], [1, 2, true])
 
 	# Depth-3 tl_plate_rack adds +1 seat (Heft I -> 3, Heft III -> 4, Heft V -> 5).
@@ -261,7 +265,7 @@ func _check_raise_caps_and_elites() -> void:
 	_t.eq("tl_plate_rack gives +1 extra seat", _combat.ghost_shift_extra_seats(), 1)
 	_t.eq("Heft I with tl_plate_rack cap is 3", _husks.seat_cap(), 3)
 	_kill_enemy(_spawn("chaser", 6.0, 1.0))
-	_combat._run_gather(beacon_pt, true)
+	_combat.tally_kit._run_gather(beacon_pt, true)
 	_t.eq("Elite (2) + ordinary (1) fit in 3 seats", [_husks.active_count(), _husks.seats_used()], [2, 3])
 
 	# Heft III -> 3 base + 1 tl_plate_rack = 4 seats; Heft V -> 4 + 1 = 5 seats.
@@ -276,7 +280,7 @@ func _check_raise_caps_and_elites() -> void:
 	_husks._reset()
 	var anchor: Vector3 = _player.ball_position() + Vector3(10.0, 0.0, 0.0)
 	_kill_enemy(_spawn("chaser", 10.5, 0.0))
-	_combat._link_clips_world(anchor, 1.0, 1.0)
+	_combat.tally_kit.link_clips_world(anchor, 1.0, 1.0)
 	_t.eq("link_clips world latch drive-by raises husk", _husks.active_count(), 1)
 
 
@@ -287,7 +291,7 @@ func _check_kit_synergies() -> void:
 	_draft(["tl_steam_bank", "tl_corner_plate"])
 	var pt: Vector3 = _player.ball_position() + Vector3(3.0, 0.0, 0.0)
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
-	_combat._run_gather(pt, true)
+	_combat.tally_kit._run_gather(pt, true)
 	_t.eq("1 husk raised for kit synergy test", _husks.active_count(), 1)
 	var h = _husks.husks[0]
 
@@ -307,10 +311,10 @@ func _check_kit_synergies() -> void:
 
 	# plate_return flight beats raise passed wrecks & landing commands husks to charge landing.
 	_kill_enemy(_spawn("chaser", 4.0, 2.0))
-	_combat.tally_tech("plate_return", 1, _player.ball_position(), Vector3.RIGHT, 1.0)
+	_combat.tally_kit.tally_tech("plate_return", 1, _player.ball_position(), Vector3.RIGHT, 1.0)
 	_t.eq("plate_return flight beat auto-raises passed wreck", _husks.active_count(), 2)
 	var landing_pt: Vector3 = _player.ball_position() + Vector3(14.0, 0.0, 0.0)
-	_combat.tally_landing("plate_return", landing_pt, 1.0, 1.0)
+	_combat.tally_kit.tally_landing("plate_return", landing_pt, 1.0, 1.0)
 	_t.check("plate_return landing commands all active husks to charge landing",
 		_husks.husks.all(func(u): return u.charge_left > 3.0 and Vector2(u.charge_target.x - landing_pt.x, u.charge_target.z - landing_pt.z).length() < 0.2))
 
@@ -325,7 +329,7 @@ func _check_depth3_severance_and_shot_bits() -> void:
 
 	# Severance Blast on shift expiry deals AMBER damage to nearby enemy.
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
-	_combat._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
+	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	var target := _spawn("chaser", 4.5, 0.0)
 	target.hp = 500.0
 	target.max_hp = 500.0
@@ -341,7 +345,7 @@ func _check_depth3_severance_and_shot_bits() -> void:
 
 	# Severance Blast on Tally high-speed ram-through.
 	_kill_enemy(_spawn("chaser", 1.0, 0.0))
-	_combat._run_gather(_player.ball_position() + Vector3(1.0, 0.0, 0.0), true)
+	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(1.0, 0.0, 0.0), true)
 	var h2 = _husks.husks[0]
 	h2.age = 0.5
 	_player.state.velocity = Vector3(18.0, 0.0, 0.0)
@@ -378,7 +382,7 @@ func _check_ally_attack_budget_and_b6() -> void:
 	var pt: Vector3 = _player.ball_position() + Vector3(4.0, 0.0, 0.0)
 	for dx in [3.0, 4.0, 5.0]:
 		_kill_enemy(_spawn("chaser", dx, 0.0))
-	_combat._run_gather(pt, true)
+	_combat.tally_kit._run_gather(pt, true)
 	_t.eq("3 raised husks active for budget test", _husks.active_count(), 3)
 
 	# B6 (c): W47-TALLY-B-3D overlays attached cleanly onto every raised husk.
@@ -445,7 +449,7 @@ func _check_clean_reset() -> void:
 	_draft(["tl_steam_bank", "tl_corner_plate"])
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
 	_kill_enemy(_spawn("chaser", 10.0, 0.0))
-	_combat._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
+	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	_t.check("setup has 1 active husk and 1 wreck", _husks.active_count() == 1 and _husks.wrecks.size() == 1)
 
 	_combat._on_player_died()
@@ -453,7 +457,7 @@ func _check_clean_reset() -> void:
 		[_husks.active_count(), _husks.wrecks.size(), AttackBudget.ally_attackers(_game.get_tree())], [0, 0, 0])
 
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
-	_combat._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
+	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	_combat._start_attempt()
 	_t.eq("attempt boundary clears all husks, wrecks, and ally budget",
 		[_husks.active_count(), _husks.wrecks.size(), AttackBudget.ally_attackers(_game.get_tree())], [0, 0, 0])

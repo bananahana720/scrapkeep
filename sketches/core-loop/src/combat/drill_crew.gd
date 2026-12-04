@@ -1,7 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const PLATING := 22.0
 const HP := 90.0
@@ -38,8 +38,6 @@ var _jet_hit := false
 var _plate: MeshInstance3D
 var _bit: MeshInstance3D
 var _bit_rest := Vector3.ZERO
-static var _warned_asset := false
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -84,35 +82,26 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_two/enemy_drill_crew.glb"
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	return ModelFile.held("res://assets/models/world_two/enemy_drill_crew.glb", "drill_crew", func(root: Node) -> Array: return _cast(root), [])
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var flash := -1
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("drill_crew: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "drill_crew")
 			if slot == "fleet_paint":
 				flash = i
-			var painted := Palette.solid(Color.WHITE)
+			var painted := PaletteMaterials.solid(Color.WHITE)
 			painted.vertex_color_use_as_albedo = true
 			painted.metallic = 0.45 if slot == "working_tool" else (0.25 if slot == "part_state" else 0.0)
 			painted.roughness = 0.5 if slot == "working_tool" else 0.82
 			mesh.surface_set_material(i, painted)
-		_shared.append({"name": mi.name, "mesh": mesh, "xform": mi.transform, "flash": flash})
-	scene.free()
-	return _shared
+		out.append({"name": mi.name, "mesh": mesh, "xform": mi.transform, "flash": flash})
+	return out
 
 
 func _pose() -> void:
@@ -179,27 +168,6 @@ func _open_rubble_shortcuts() -> int:
 			dist += JET_SAMPLE_STEP
 		if destructibles.has_method("break_order"):
 			opened += maxi(0, destructibles.break_order().size() - before)
-	if is_inside_tree():
-		for wall in get_tree().get_nodes_in_group("rubble_wall"):
-			if not is_instance_valid(wall) or not (wall is Node3D) or wall.get_meta("shortcut_opened", false):
-				continue
-			var rel: Vector3 = (wall as Node3D).global_position - _jet_origin
-			rel.y = 0.0
-			var along := rel.dot(_jet_dir)
-			if along < -1.0 or along > JET_LENGTH + 1.5:
-				continue
-			if (rel - _jet_dir * along).length() <= JET_WIDTH * 0.5 + 1.8:
-				wall.set_meta("shortcut_opened", true)
-				if wall.has_method("open_shortcut"):
-					wall.open_shortcut("drill_core_jet")
-				elif wall.has_method("shatter"):
-					wall.shatter()
-				else:
-					wall.visible = false
-					if wall is CollisionObject3D:
-						(wall as CollisionObject3D).collision_layer = 0
-						(wall as CollisionObject3D).collision_mask = 0
-				opened += 1
 	return opened
 
 
@@ -266,7 +234,6 @@ func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
 		_end()
 
 
-# The popped plate took that hit whole: the body is untouched this once.
 func _die() -> void:
 	bore_fact = {"breached": true, "kind": "drill_crew", "id": "drill_%d" % get_instance_id(),
 		"at": global_position, "radius": BORE_RADIUS, "last_bore": last_bore}

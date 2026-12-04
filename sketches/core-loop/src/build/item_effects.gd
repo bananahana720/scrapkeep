@@ -1,7 +1,9 @@
 extends RefCounted
 
 const Triggers := preload("res://src/build/triggers.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartMutations := preload("res://src/build/part_mutations.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -127,8 +129,8 @@ func refresh(held: Array) -> void:
 	_held_parts = held.duplicate()
 	var index := 0
 	for part_id in order:
-		if Parts.MICRO_MUTATIONS.has(part_id) or Parts.FLAT_MICRO_MUTATIONS.has(part_id):
-			micro_mutations[part_id] = Parts.micro_mutation(part_id)
+		if PartMutations.MICRO_MUTATIONS.has(part_id) or PartMutations.FLAT_MICRO_MUTATIONS.has(part_id):
+			micro_mutations[part_id] = PartMutations.micro_mutation(part_id)
 		var d: Resource = Parts.def(part_id)
 		if d == null:
 			continue
@@ -190,7 +192,7 @@ func micro_mutation(part_id: String) -> Dictionary:
 
 
 func active_micro_mutations() -> Array:
-	return Parts.active_micro_mutations(_held_parts)
+	return PartMutations.active_micro_mutations(_held_parts)
 
 
 func active_grapple_mutations() -> Dictionary:
@@ -198,16 +200,12 @@ func active_grapple_mutations() -> Dictionary:
 
 
 func has_grapple_mutation(mut_id: String) -> bool:
-	return grapple_mutation_ids.has(Parts.grapple_mutation_id_of(mut_id))
+	return grapple_mutation_ids.has(PartMutations.grapple_mutation_id_of(mut_id))
 
 
 func grapple_mutation(mut_id: String) -> Dictionary:
-	var mid := Parts.grapple_mutation_id_of(mut_id)
+	var mid := PartMutations.grapple_mutation_id_of(mut_id)
 	return (grapple_mutation_ids.get(mid, {}) as Dictionary).duplicate(true)
-
-
-func grapple_mutation_for_slot(slot: String) -> Dictionary:
-	return (grapple_mutations.get(slot, {}) as Dictionary).duplicate(true)
 
 
 static func part_synergy_info(part_id: String) -> Dictionary:
@@ -217,16 +215,8 @@ static func part_synergy_info(part_id: String) -> Dictionary:
 	return {"tags": d.tags, "bits": d.bits}
 
 
-func cross_synergies(context := {}) -> Array:
-	return Synergies.cross_system_active(_held_parts, Callable(self, "part_synergy_info"), context)
-
-
 func has_cross_synergy(id: String, context := {}) -> bool:
 	return Synergies.cross_system_awake(id, _held_parts, Callable(self, "part_synergy_info"), context)
-
-
-func cross_synergy_row(id: String) -> Dictionary:
-	return Synergies.cross_system_row(id)
 
 
 func part_copies(part_id: String) -> int:
@@ -773,7 +763,7 @@ func _ping(target: String) -> bool:
 	var at := Vector3.INF
 	if target == "vault":
 		var best := INF
-		for node in build.get_tree().get_nodes_in_group("enemy"):
+		for node in build.get_tree().get_nodes_in_group(Groups.ENEMY):
 			if node is Node3D and is_instance_valid(node) and node.get("kind") == "vault":
 				var dist: float = node.global_position.distance_to(ctx.player.ball_position())
 				if dist < best:

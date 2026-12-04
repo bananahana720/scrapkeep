@@ -4,7 +4,8 @@ const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Groups := preload("res://src/core/groups.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -23,7 +24,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #   5. ParkFlood.tla compliance: even with a ball parked dead-still inside the lane, full water
 #      is NEVER held indefinitely; the cycle always drains back to 0.0 and recharges cleanly.
 #   6. Dam (apron_sluice, pump_yard_sluice) and Flume (wasteway_sluice, forecourt_sluice) specs
-#      load cleanly via sync_stage and reset cleanly.
+#      load cleanly via build_from_specs and reset cleanly.
 
 const CRUISE := 14.0
 const DT := 1.0 / 60.0
@@ -112,7 +113,7 @@ func _check_glb_and_sockets() -> void:
 		bite.collision_layer == Augments.WORLD_MASK
 		and bite.is_in_group(Augments.WORLD_ANCHOR_GROUP)
 		and bite.is_in_group(Augments.ANCHOR_GROUP)
-		and bite.is_in_group(SluiceValves.BITE_GROUP),
+		and bite.is_in_group(Groups.SLUICE_VALVE_BITE),
 		"layer=%d" % bite.collision_layer)
 	sv.free()
 

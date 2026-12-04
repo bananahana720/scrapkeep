@@ -1,7 +1,6 @@
 extends Node3D
 
 const FightPhases := preload("res://src/combat/fight_phases.gd")
-const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 
 const FIGHT_ID := "brindle"
@@ -153,13 +152,7 @@ func _set_melt(row: Dictionary) -> void:
 
 func _weather_yard_surfaces() -> void:
 	if melt_material != null:
-		Palette.surface_grain(melt_material)
-		if melt_material.albedo_texture == null:
-			var melt_tex := Palette.look_texture("rusted-salvaged-plate-worn", true)
-			if melt_tex != null:
-				melt_material.albedo_texture = melt_tex
-				melt_material.uv1_triplanar = true
-				melt_material.uv1_scale = Vector3.ONE / 5.5
+		PropMeshes.weather_existing_material(melt_material, 5.5)
 	PropMeshes.weather_node_materials(self, 4.5)
 	for crowd in crowds:
 		if crowd != null and crowd.multimesh != null and crowd.multimesh.mesh != null:

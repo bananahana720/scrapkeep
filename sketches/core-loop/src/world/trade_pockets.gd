@@ -264,7 +264,7 @@ static func validate_doc(doc, entrance: int) -> String:
 			return "invalid trade timestamp: " + key
 	if not doc.get("seen") is Array or not doc.get("offers") is Dictionary or not doc.get("decisions") is Dictionary:
 		return "invalid trade history"
-	if not preload("res://src/world/hull_mark.gd").doc_ok(doc):
+	if not preload("res://src/core/hull_mark.gd").doc_ok(doc):
 		return "invalid hull mark"
 	var seen := {}
 	for offer in doc.seen:
@@ -315,10 +315,10 @@ static func _contract_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.stash.get(CONTRACT_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		raw = {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
-		run.set_meta(CONTRACT_META, raw)
+		run.stash[CONTRACT_META] = raw
 	return raw
 
 
@@ -326,7 +326,7 @@ static func contract_status(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.stash.get(CONTRACT_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		return {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	return {
@@ -377,8 +377,7 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var floor_hp: float = ceilf(float(run.max_hp) * float(row["floor_share"]))
 	var want_loss: float = round(float(run.max_hp) * float(row["penalty_hp_share"]))
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
-	run.hp = maxf(floor_hp, float(run.hp) - actual_loss)
-	run.since_damage = 0.0
+	run.pay_hull(actual_loss, floor_hp)
 	return {"ok": true, "won": false, "cogs_paid": 0, "hp_lost": actual_loss, "floor_hp": floor_hp}
 
 

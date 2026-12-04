@@ -1,6 +1,7 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -36,6 +37,8 @@ const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 
 
 var ctx
+var label_font: Font
+var screen_band: Callable
 var audio
 var juice
 var vfx
@@ -73,6 +76,12 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Presentation"
+	if label_font == null:
+		push_error("presentation: no label font was handed in; the run's words use the engine's fallback font")
+		label_font = ThemeDB.fallback_font
+	if not screen_band.is_valid():
+		push_error("presentation: no screen bands were handed in; the run's words sit against the whole screen")
+		screen_band = func(_region: String, size: Vector2) -> Rect2: return Rect2(Vector2.ZERO, size)
 	audio = Audio.new()
 	add_child(audio)
 	audio.setup(ctx)
@@ -83,12 +92,15 @@ func setup(ctx_ref) -> void:
 	add_child(vfx)
 	vfx.setup(ctx)
 	machine_fx = MachineFx.new()
+	machine_fx.screen_band = screen_band
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
 	machine_fx.kill_mark = vfx.kill_mark
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
 	player_fx.setup(ctx, vfx)
+	player_fx.machine_candy = machine_fx.candy_words
+	machine_fx.word_room = player_fx
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -112,6 +124,7 @@ func setup(ctx_ref) -> void:
 	add_child(companion_body)
 	companion_body.setup(ctx)
 	title_stage = TitleStage.new()
+	title_stage.label_font = label_font
 	add_child(title_stage)
 	title_stage.setup(ctx)
 	var layer := CanvasLayer.new()
@@ -119,12 +132,13 @@ func setup(ctx_ref) -> void:
 	layer.layer = 40
 	add_child(layer)
 	banner = CodexBanner.new()
+	banner.screen_band = screen_band
 	layer.add_child(banner)
 	banner.came_up.connect(_on_banner_up)
 	var codex = ctx.get("codex")
 	if ctx.tuning != null and ctx.tuning.option(Tuning.DISCOVERY_KEY) == "cards" and codex != null:
 		banner.cards = true
-		banner.storage_dir = codex.storage_dir
+		banner.profile = ctx.ui_profile
 	ceremony = RewardCeremony.new()
 	add_child(ceremony)
 	ceremony.setup(ctx, audio, juice, vfx)
@@ -132,6 +146,9 @@ func setup(ctx_ref) -> void:
 	add_child(panel_fx)
 	panel_fx.setup(ctx, audio)
 	flourish = FlourishPlayer.new()
+	flourish.label_font = label_font
+	flourish.screen_band = screen_band
+	flourish.word_room = player_fx
 	add_child(flourish)
 	flourish.setup(ctx)
 	spillway_story = SpillwayStory.new()
@@ -153,7 +170,7 @@ func setup(ctx_ref) -> void:
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.connect(_on_node_added)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
 
@@ -246,7 +263,7 @@ func _physics_process(_delta: float) -> void:
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
 	var active := {}
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():
 			continue
 		for facts in WindupRows.state_facts(enemy):
@@ -376,7 +393,7 @@ func hide_ui() -> void:
 		node.visible = false
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	if is_instance_valid(set_dressing):
 		set_dressing.free()
 	set_dressing = null

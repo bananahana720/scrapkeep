@@ -37,7 +37,7 @@ func _initialize() -> void:
 func _sim(seconds: float) -> void:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		if is_instance_valid(_warden):
-			_warden._pulse_clock = 0.0
+			_warden.set_pulse_clock(0.0)
 			_warden._charging = false
 		await physics_frame
 

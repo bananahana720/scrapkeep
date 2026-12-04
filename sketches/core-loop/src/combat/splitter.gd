@@ -4,7 +4,6 @@ const CUES := "res://src/combat/special_cues.gd"
 const POD := "splitter_pod"
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
 const BODY_GLB := "res://assets/models/world_one/enemy_splitter.glb"
-const PIECE_GLB := "res://assets/models/world_one/enemy_splitter_piece.glb"
 
 signal special_tell(moment: String)
 
@@ -109,7 +108,7 @@ func _build_crew() -> void:
 	radius = BODY_RADIUS
 	half_height = BODY_HALF
 	_add_capsule(BODY_RADIUS, BODY_HALF * 2.0, Palette.RUST).free()
-	_seam_material = Palette.solid(SEAM_BRASS, SEAM_IDLE)
+	_seam_material = PaletteMaterials.solid(SEAM_BRASS, SEAM_IDLE)
 	var parts := body_parts()
 	var model := SpecialRig.seat(self, _visual_parent(), BODY_GLB, "splitter")
 	for part in parts["meshes"]:
@@ -129,19 +128,13 @@ func _build_crew() -> void:
 	_material.vertex_color_use_as_albedo = true
 
 
-static var _parts := {}
-
-
 static func parts(path: String) -> Dictionary:
-	if not _parts.has(path):
-		_parts[path] = _read(path)
-	return _parts[path]
+	return ModelFile.held(path, "splitter", func(root: Node) -> Dictionary: return _read(root))
 
 
-static func _read(path: String) -> Dictionary:
+static func _read(scene: Node) -> Dictionary:
 	var out := {"meshes": [], "sockets": {}}
-	var scene := (load(path) as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	for node in scene.find_children("*", "", true, false):
 		if node is MeshInstance3D:
@@ -153,16 +146,11 @@ static func _read(path: String) -> Dictionary:
 			out["meshes"].append({"name": String(node.name), "mesh": mesh, "xform": node.transform, "paint": paint})
 		elif node is Node3D:
 			out["sockets"][String(node.name)] = (node as Node3D).transform
-	scene.free()
 	return out
 
 
 static func body_parts() -> Dictionary:
 	return parts(BODY_GLB)
-
-
-static func piece_parts() -> Dictionary:
-	return parts(PIECE_GLB)
 
 
 func pod_offsets() -> Array[Vector3]:
@@ -234,7 +222,7 @@ class Pop extends Node3D:
 		sphere.height = BODY_RADIUS * 2.2
 		_shell = MeshInstance3D.new()
 		_shell.mesh = sphere
-		_shell.material_override = Palette.solid(SEAM_WHITE, SEAM_FLARE * 2.0)
+		_shell.material_override = PaletteMaterials.solid(SEAM_WHITE, SEAM_FLARE * 2.0)
 		add_child(_shell)
 
 	func _on_cleared(_reason: String) -> void:

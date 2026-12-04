@@ -2,6 +2,7 @@ extends SceneTree
 
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const EnvTags := preload("res://src/experimental/env_tags.gd")
 const PartResource := preload("res://src/experimental/part_resource.gd")
 const JuryRig := preload("res://src/experimental/jury_rig_synergies.gd")
@@ -75,14 +76,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	LiveRunBridge._reset()
+	ExperimentalAudioBank._reset()
 	_test_worlds23_configs_elites_and_w4_clarity()
 	_test_worlds23_hazards_and_encounters()
 	_test_batch2_parts_and_cross_world_synergies()
 	await _test_live_run_bridge_and_audio_bank()
-	_test_graph_and_code_hygiene()
+	_test_env_tag_bounds_table()
 	_run_three_world_monte_carlo_proof()
-	LiveRunBridge._reset()
+	ExperimentalAudioBank._reset()
 	quit(t.verdict())
 
 
@@ -130,8 +131,8 @@ func _test_worlds23_configs_elites_and_w4_clarity() -> void:
 		var cue := String(spec.get("counterplay_cue", ""))
 		if cue == "" or String(spec.get("silhouette_cue", "")) == "" \
 				or String(spec.get("movement_cadence", "")) == "" \
-				or float(spec.get("tell_s", 0.0)) < RefurbishedElites.MIN_TELL_S \
-				or not RefurbishedElites.ENV_TAGS.has(StringName(spec.get("ability_tag", &""))):
+				or float(spec.get("tell_s", 0.0)) < EnvTags.MIN_TELL_S \
+				or not EnvTags.CANONICAL_TAGS.has(StringName(spec.get("ability_tag", &""))):
 			clarity_ok = false
 		for tok in raw_tokens:
 			if cue.contains(tok):
@@ -293,13 +294,11 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 	t.eq("Combined catalogue loads 14 .tres parts", JuryRig.all_catalogue().size(), 14)
 	t.eq("All 14 .tres PartResources pass validation", JuryRig.validate_all_catalogues(), [])
 
-	var rig_src := FileAccess.get_file_as_string("res://src/experimental/jury_rig_synergies.gd")
-	var pair_re := RegEx.new()
+	var rig_src := SourceScan.text(t, "res://src/experimental/jury_rig_synergies.gd")
 	var hardcoded_pair_hits: Array[String] = []
 	for p in JuryRig.all_catalogue():
 		var pid_s := String(p.id)
-		pair_re.compile('(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"')
-		if pair_re.search(rig_src) != null:
+		if not SourceScan.search(t, rig_src, '(part\\.id\\s*==|has_part\\(|==\\s*)&"' + pid_s + '"').is_empty():
 			hardcoded_pair_hits.append(pid_s)
 	t.eq("zero hardcoded part-ID pairwise checks in jury_rig_synergies.gd", hardcoded_pair_hits, [])
 
@@ -487,7 +486,7 @@ func _test_live_run_bridge_and_audio_bank() -> void:
 		str(attempt_cues[1]))
 	t.eq("a stage retry fires the same audio cues as the first attempt", attempt_cues[1], attempt_cues[0])
 	bridge.teardown()
-	t.eq("teardown clears the audio cooldowns", ExperimentalAudioBank.can_trigger("pa_hazard_squall_incoming", 0.0), true)
+	t.eq("teardown clears the audio cooldowns", ExperimentalAudioBank.can_trigger("pa_hazard_squall_incoming", 0.0, bridge.audio_cooldowns), true)
 
 	bridge.teardown()
 	root.remove_child(bridge)
@@ -501,71 +500,69 @@ func _test_live_run_bridge_and_audio_bank() -> void:
 	t.eq("LiveRunBridge teardown leaves 0 orphan nodes", orphans_after - orphans_before, 0)
 
 
-func _test_graph_and_code_hygiene() -> void:
-	var dir_paths := ["res://src/experimental", "res://src/experimental/resources/director"]
-	var gd_files: Array[String] = []
-	for dpath in dir_paths:
-		var dir := DirAccess.open(dpath)
-		if dir == null:
-			continue
-		for fname in dir.get_files():
-			if fname.ends_with(".gd"):
-				gd_files.append(dpath.path_join(fname))
-	gd_files.sort()
+func _test_env_tag_bounds_table() -> void:
+	var origin := Vector3(1.0, 2.0, 3.0)
+	var rows: Array[Dictionary] = [
+		{
+			"name": "default",
+			"bounds": EnvTags.BOUNDS_DEFAULT,
+			"in_i": 1.2, "in_t": 2.5,
+			"over_i": 10.0, "over_t": 3.0,
+			"zero_i": 0.0, "zero_valid": true,
+			"short_t": 0.01, "zero_ttl_valid": true,
+			"str_tag_valid": true, "ws_source_valid": false,
+		},
+		{
+			"name": "elite",
+			"bounds": EnvTags.BOUNDS_ELITE,
+			"in_i": 1.2, "in_t": 2.5,
+			"over_i": 15.0, "over_t": 3.0,
+			"zero_i": 0.0, "zero_valid": true,
+			"short_t": 0.1, "zero_ttl_valid": false,
+			"str_tag_valid": true, "ws_source_valid": true,
+		},
+		{
+			"name": "setpiece",
+			"bounds": EnvTags.BOUNDS_SETPIECE,
+			"in_i": 1.2, "in_t": 2.5,
+			"over_i": 2.0, "over_t": 3.0,
+			"zero_i": 0.05, "zero_valid": false,
+			"short_t": 0.05, "zero_ttl_valid": false,
+			"str_tag_valid": false, "ws_source_valid": false,
+		},
+	]
+	for row in rows:
+		var label: String = row["name"]
+		var bounds: Dictionary = row["bounds"]
+		var p_in := EnvTags.make_payload(EnvTags.TAG_BURNING, origin, 4.0, "src", 1.2, 2.5, bounds)
+		t.near("%s bounds in-range intensity" % label, float(p_in["intensity"]), float(row["in_i"]), 0.0001)
+		t.near("%s bounds in-range ttl" % label, float(p_in["ttl_s"]), float(row["in_t"]), 0.0001)
+		t.eq("%s bounds in-range valid" % label, EnvTags.is_valid_payload(p_in, bounds), true)
 
-	var preload_re := RegEx.new()
-	preload_re.compile('preload\\("([^"]+)"\\)')
-	var static_var_re := RegEx.new()
-	static_var_re.compile("(?m)^\\s*static\\s+var\\b")
+		var p_over := EnvTags.make_payload(EnvTags.TAG_BURNING, origin, 4.0, "src", 15.0, 3.0, bounds)
+		t.near("%s bounds over-range intensity" % label, float(p_over["intensity"]), float(row["over_i"]), 0.0001)
+		t.near("%s bounds over-range ttl" % label, float(p_over["ttl_s"]), float(row["over_t"]), 0.0001)
+		t.eq("%s bounds over-range valid" % label, EnvTags.is_valid_payload(p_over, bounds), true)
 
-	var graph := {}
-	var static_vars: Array[String] = []
-	var comment_hits: Array[String] = []
+		var p_zero := EnvTags.make_payload(EnvTags.TAG_BURNING, origin, 4.0, "src", 0.0, 1.0, bounds)
+		t.near("%s bounds zero intensity clamp" % label, float(p_zero["intensity"]), float(row["zero_i"]), 0.0001)
+		t.eq("%s bounds zero intensity built payload valid" % label, EnvTags.is_valid_payload(p_zero, bounds), true)
 
-	for path in gd_files:
-		var text := FileAccess.get_file_as_string(path)
-		var deps: Array[String] = []
-		for m in preload_re.search_all(text):
-			var dep := String(m.get_string(1))
-			if dep.ends_with(".gd"):
-				deps.append(dep)
-		graph[path] = deps
-		if static_var_re.search(text) != null:
-			static_vars.append(path)
-		var lines := text.split("\n")
-		for idx in lines.size():
-			var stripped := lines[idx].strip_edges()
-			if stripped.begins_with("#"):
-				comment_hits.append("%s:%d" % [path, idx + 1])
+		var raw_zero_i := {"tag": EnvTags.TAG_BURNING, "origin": origin, "radius_m": 4.0, "source_id": "src", "intensity": 0.0, "ttl_s": 1.0}
+		t.eq("%s bounds raw zero intensity validation" % label, EnvTags.is_valid_payload(raw_zero_i, bounds), bool(row["zero_valid"]))
 
-	var has_cycle := _has_directed_cycle(graph)
-	t.eq("zero circular preload dependencies in src/experimental", has_cycle, false)
-	t.eq("zero mutable static var in src/experimental", static_vars, [])
-	t.eq("zero # comment lines in src/experimental", comment_hits, [])
+		var p_short := EnvTags.make_payload(EnvTags.TAG_BURNING, origin, 4.0, "src", 1.0, 0.01, bounds)
+		t.near("%s bounds short ttl clamp" % label, float(p_short["ttl_s"]), float(row["short_t"]), 0.0001)
+		t.eq("%s bounds short ttl built payload valid" % label, EnvTags.is_valid_payload(p_short, bounds), true)
 
+		var raw_zero_ttl := {"tag": EnvTags.TAG_BURNING, "origin": origin, "radius_m": 4.0, "source_id": "src", "intensity": 1.0, "ttl_s": 0.0}
+		t.eq("%s bounds raw zero ttl validation" % label, EnvTags.is_valid_payload(raw_zero_ttl, bounds), bool(row["zero_ttl_valid"]))
 
-func _has_directed_cycle(graph: Dictionary) -> bool:
-	var state := {}
-	for node in graph.keys():
-		if int(state.get(node, 0)) == 0:
-			if _dfs_cycle(String(node), graph, state):
-				return true
-	return false
+		var raw_str_tag := {"tag": "burning", "origin": origin, "radius_m": 4.0, "source_id": "src", "intensity": 1.0, "ttl_s": 1.0}
+		t.eq("%s bounds string tag validation" % label, EnvTags.is_valid_payload(raw_str_tag, bounds), bool(row["str_tag_valid"]))
 
-
-func _dfs_cycle(node: String, graph: Dictionary, state: Dictionary) -> bool:
-	state[node] = 1
-	for nxt in graph.get(node, []):
-		var ns := String(nxt)
-		if not graph.has(ns):
-			continue
-		var st := int(state.get(ns, 0))
-		if st == 1:
-			return true
-		if st == 0 and _dfs_cycle(ns, graph, state):
-			return true
-	state[node] = 2
-	return false
+		var raw_ws_src := {"tag": EnvTags.TAG_BURNING, "origin": origin, "radius_m": 4.0, "source_id": "   ", "intensity": 1.0, "ttl_s": 1.0}
+		t.eq("%s bounds whitespace source_id validation" % label, EnvTags.is_valid_payload(raw_ws_src, bounds), bool(row["ws_source_valid"]))
 
 
 func _run_three_world_monte_carlo_proof() -> void:

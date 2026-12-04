@@ -1,19 +1,11 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveGodotBinary, scratchGodotEnv } from "./godot-home.mjs";
 import * as testRunner from "./lib/godot-test-runner.mjs";
+import { acquireSlot } from "./lib/machine-lock.mjs";
 import { pool, runProcess as runChild } from "./lib/proc.mjs";
 import { runnerReceiptPath, writeJsonReceipt } from "./lib/receipt.mjs";
 import {
@@ -24,6 +16,8 @@ import {
   median,
   summarizeRun,
 } from "./checkpoint.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { isMain } from "./lib/cli.mjs";
 
 export const MAX_WALL_MS = 60 * 60_000;
 export const MAX_FLAKE_RATE = 0.01;
@@ -518,13 +512,7 @@ export async function runNightly(
 }
 
 function gitState() {
-  const git = (args) => {
-    const r = spawnSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      timeout: 10_000,
-    });
-    return r.status === 0 ? r.stdout.trim() : null;
-  };
+  const git = (args) => gitOptional(args, { cwd: root, timeout: 10_000 });
   const status = git(["status", "--porcelain"]);
   return {
     head: git(["rev-parse", "HEAD"]),
@@ -534,28 +522,16 @@ function gitState() {
   };
 }
 
-async function acquireMachine(deadline) {
-  const lock = path.join(process.env.SCRAPKEEP_LOCK_DIR || "/tmp", "scrapkeep-sketch-smoke.lock");
-  while (Date.now() < deadline) {
-    try {
-      mkdirSync(lock);
-      writeFileSync(path.join(lock, "pid"), String(process.pid));
-      return () => rmSync(lock, { recursive: true, force: true });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      let alive = true;
-      try {
-        process.kill(Number(readFileSync(path.join(lock, "pid"), "utf8")), 0);
-      } catch (error) {
-        alive = error.code !== "ESRCH";
-      }
-      if (!alive) rmSync(lock, { recursive: true, force: true });
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.max(0, Math.min(2000, deadline - Date.now()))),
-      );
-    }
-  }
-  throw new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+export async function acquireNightlySlot(deadline, options = {}) {
+  const lease = await acquireSlot({
+    ...options,
+    sleep: (ms) => {
+      if (Date.now() >= deadline)
+        throw new Error("nightly wall budget exhausted waiting for the smoke machine lock");
+      return new Promise((resolve) => setTimeout(resolve, Math.min(ms, deadline - Date.now())));
+    },
+  });
+  return lease.release;
 }
 
 export function writeReceipt(receipt) {
@@ -579,7 +555,7 @@ async function main() {
   let release;
   let outcome;
   try {
-    release = await acquireMachine(started + MAX_WALL_MS - FINISH_RESERVE_MS);
+    release = await acquireNightlySlot(started + MAX_WALL_MS - FINISH_RESERVE_MS);
     process.once("exit", release);
     outcome = await runNightly(options, {
       plan,
@@ -625,7 +601,7 @@ async function main() {
   process.exitCode = outcome.exit;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
+if (isMain(import.meta.url))
   main().catch((error) => {
     console.error(`sketch:nightly: ${error.message}`);
     process.exitCode = 2;

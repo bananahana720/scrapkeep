@@ -8,6 +8,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Director := preload("res://src/world/director.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
+const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 
 
 const Flow := preload("res://src/core/flow.gd")
@@ -183,7 +184,7 @@ func _initialize() -> void:
 	if _native:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	# A window that cannot draw (headless) sleeps this long per frame by default (6900 us),
+	# quirk: A window that cannot draw (headless) sleeps this long per frame by default (6900 us).
 	OS.low_processor_usage_mode_sleep_usec = 0
 	_render_rid = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_render_rid, true)
@@ -221,7 +222,7 @@ func _process(delta: float) -> bool:
 	match _phase:
 		"boot":
 			if _off.has("no-music"):
-				_game.presentation.audio.engine = SilentBand.new()
+				_game.audio().engine = SilentBand.new()
 			_driver = BotDriver.new(_game, "skipper", RIVET_SEED)
 			if _pilot != "":
 				var index: int = BotDriver.class_index_for(RIVET_SEED, _pilot)
@@ -241,7 +242,7 @@ func _process(delta: float) -> bool:
 				_phase = "settle"
 				_phase_usec = begin
 		"settle":
-			if _sound_ready_s < 0.0 and _game.presentation.audio.sound_ready:
+			if _sound_ready_s < 0.0 and _game.audio().sound_ready:
 				_sound_ready_s = _seconds_since(_start_usec)
 			if _seconds_since(_phase_usec) > 2.0 and _sound_ready_s >= 0.0:
 				_prebake_band()
@@ -338,12 +339,12 @@ func _process_end() -> void:
 func _prebake_band() -> void:
 	if _off.has("cold-band"):
 		return
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	if audio.live_output:
 		audio.finish_band_bakes()
 	else:
-		MusicEngine.prepare_opening()
-		MusicEngine.prepare_rest()
+		MusicPrebake.prepare_opening()
+		MusicPrebake.prepare_rest()
 
 
 func _grant() -> void:
@@ -826,7 +827,7 @@ func _wake_warden(ball: Vector3, fwd: Vector3) -> void:
 	warden.global_position = at
 	warden.max_hp = 1000000.0
 	warden.hp = warden.max_hp
-	warden.set("_pulse_clock", Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH)
+	warden.set_pulse_clock(Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH)
 	_warden_note = "moved to 16 m ahead, pulse charge started, HP raised"
 
 
@@ -890,7 +891,7 @@ func _check_load() -> void:
 
 func _apply_ablations() -> void:
 	var presentation = _game.presentation
-	var audio = presentation.audio
+	var audio = _game.audio()
 	var vfx = presentation.vfx
 	if _off.has("no-audio"):
 		audio.process_mode = Node.PROCESS_MODE_DISABLED
@@ -969,7 +970,7 @@ func _listeners_of(owner: Object) -> int:
 
 
 func _checks() -> Dictionary:
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	var vfx = _game.presentation.vfx
 	var effects = _game.combat.effects
 	var engine = audio.engine

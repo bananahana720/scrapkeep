@@ -1,8 +1,12 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -38,8 +42,6 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
-const KEEP_CLEAR_GROUP := "word_keep_clear"
-const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
 
 var offers: Array = []
 var mark_for: Callable
@@ -64,8 +66,8 @@ var _fixed := false
 
 
 func _init() -> void:
-	add_to_group(KEEP_CLEAR_GROUP)
-	add_to_group(SPEECH_KEEP_CLEAR_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
+	add_to_group(Groups.SPEECH_KEEP_CLEAR)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -191,7 +193,7 @@ func reroll_offers(rng: RandomNumberGenerator, class_id: String, held: Array) ->
 			var pd: Resource = Parts.def(id)
 			return pd != null and int(pd.tier) >= min_tier and not (id in used) and not Parts.maxed(id, held))
 		if min_tier >= 2:
-			var impact_pool: Array = pool.filter(func(id): return Parts.is_high_impact(id))
+			var impact_pool: Array = pool.filter(func(id): return PartOffers.is_high_impact(id, Parts.def))
 			if not impact_pool.is_empty():
 				pool = impact_pool
 		if not pool.is_empty():
@@ -350,7 +352,7 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	sphere.radius = PROBE_RADIUS
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
-	query.collision_mask = 1
+	query.collision_mask = PhysicsLayers.WORLD_MASK
 	query.exclude = exclude
 	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = to - from
@@ -363,10 +365,10 @@ static func rarity_color(rarity: String) -> Color:
 
 
 static func roll_cobalt_boss_picks(rng: RandomNumberGenerator, class_id: String, held: Array, count := 2, stage := 1) -> Array:
-	var plain: Array = Parts.offer_pool(class_id, ["rare"]).filter(func(key): return not Parts.changes_behaviour(key))
-	var picks: Array = Parts.roll_for_stage(rng, ["rare"], class_id, held, count, stage, plain, {}, true)
+	var plain: Array = Parts.offer_pool(class_id, ["rare"]).filter(func(key): return not PartOffers.changes_behaviour(key, Parts.def))
+	var picks: Array = PartOffers.roll_for_stage(rng, ["rare"], class_id, held, count, stage, plain, {}, true, Parts.offer_ops())
 	if picks.size() < count:
-		var more: Array = Parts.roll_for_stage(rng, ["rare"], class_id, held, count - picks.size(), stage, picks, {}, true)
+		var more: Array = PartOffers.roll_for_stage(rng, ["rare"], class_id, held, count - picks.size(), stage, picks, {}, true, Parts.offer_ops())
 		picks.append_array(more)
 	return picks
 
@@ -396,7 +398,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	gate.global_position = at
 	gate.global_basis = Basis.looking_at(facing, Vector3.UP)
 	var tint := rarity_color(offer["rarity"])
-	var mat := Palette.solid(tint, 1.4)
+	var mat := PaletteMaterials.solid(tint, 1.4)
 	for x in [-WIDTH * 0.5, WIDTH * 0.5]:
 		var post := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -412,7 +414,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	bar.material_override = mat
 	bar.position = Vector3(0.0, HEIGHT, 0.0)
 	gate.add_child(bar)
-	var topper := _topper(offer["rarity"], Palette.solid(tint, 2.6))
+	var topper := _topper(offer["rarity"], PaletteMaterials.solid(tint, 2.6))
 	topper.name = "Topper"
 	topper.position = Vector3(0.0, HEIGHT + 1.2, 0.0)
 	gate.add_child(topper)
@@ -424,7 +426,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 		core.radius = 0.45
 		core.height = 0.9
 		heart.mesh = core
-		heart.material_override = Palette.solid(Palette.ARC, 3.0)
+		heart.material_override = PaletteMaterials.solid(Palette.ARC, 3.0)
 		topper.add_child(heart)
 	var ids := glyph_ids(offer)
 	for i in ids.size():
@@ -478,7 +480,7 @@ static func _stripe() -> MeshInstance3D:
 	box.size = Vector3(2.4, 0.18, 0.5)
 	band.mesh = box
 	band.rotation = Vector3(0.0, 0.0, deg_to_rad(35.0))
-	band.material_override = Palette.solid(Palette.AMBER, 3.2)
+	band.material_override = PaletteMaterials.solid(Palette.AMBER, 3.2)
 	return band
 
 

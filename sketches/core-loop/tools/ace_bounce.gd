@@ -59,12 +59,11 @@ func _now() -> float:
 func _physics_process(delta: float) -> bool:
 	if _game == null or _game.flow == null or _game.presentation == null:
 		return false
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	if _driver == null:
 		audio.cue_log_cap = 0
 		if not audio.sound_ready:
 			audio.live_output = true
-			# audio.gd chose the engine's warming from the Dummy driver; a recording warms like live
 			if audio.engine != null:
 				audio.engine.warm_stingers = true
 			if _record == null:
@@ -140,7 +139,7 @@ func _slow_window() -> void:
 
 
 func _on_player_died() -> void:
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	var ace = audio.ace
 	_facts.append([_now(), "player_died", audio.engine.clock - _base_sample,
 		ace.origin - _base_sample if ace != null else null, ace.grid_beat if ace != null else null])
@@ -180,7 +179,7 @@ func _finish() -> void:
 		_slowing = false
 		_game.slow_motion(1.0)
 		_facts.append([_now(), "slow_motion", false])
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	_record.set_recording_active(false)
 	var wav: AudioStreamWAV = _record.get_recording()
 	var out: String = _settings["out"]

@@ -3,15 +3,7 @@ extends "res://src/combat/enemy.gd"
 const Roster := preload("res://src/combat/roster.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# One swarm-remnant drone (DESIGN-V2 section 10): a small flat cast triangle, the only
-# identical things in the game on purpose (VISUAL-LANGUAGE section 11). Alone it is
-# weak: low health, light enough to crush, harmless to touch. Its formation (swarm.gd)
-# decides where it flies and when it dives; a hard knock on any drone of a forming or
-# locked rack scatters the whole rack (a diving drone meeting the ball does not). While the rack is scattered it follows the ball with its blue seam dark
-# (C11), and a follower that reaches another enemy launches into it as a pin carrier.
-
 const HP := 12.0
-# At rest the drone sits on the ground (its box's half height), so its shadow touches it.
 const HOVER := 0.3
 const HOVER_HIGH := 3.4
 const CLIMB := 6.0
@@ -26,11 +18,8 @@ const SCATTER_FORCE := 5.0
 const PIN_REACH := 2.2
 const PIN_LAUNCH := 4.0
 const SIZE := 0.75
-# Scattered drones keep SPREAD metres apart, so a broken rack reads as broken, not stacked.
 const SPREAD := 1.5
 const SPREAD_GAIN := 16.0
-# The slab stands SLAB_HEIGHT tall on the floor of its box; the faces toward its heading
-# carry the threat stripe. Scattered, each tilts by its own angle and the inlay dims.
 const SLAB_HEIGHT := 0.42
 const LEADING := 0.3
 const SCATTER_TILT := [16.0, 23.0, 30.0]
@@ -46,8 +35,6 @@ var _body: MeshInstance3D
 var _slab: Node3D
 var _seam_material: StandardMaterial3D
 var _seamless := false
-static var _shared: Array = []
-static var _asset_warned := false
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -76,8 +63,6 @@ func knock(direction: Vector3, force: float) -> void:
 		swarm.scatter(global_position)
 
 
-# The seam goes dark while the drone follows: hue alone never flips a hostile into an
-# ally, so its edge stays and only the ancient light leaves it.
 func set_seamless(on: bool) -> void:
 	_seamless = on
 	if _seam_material != null:
@@ -125,7 +110,6 @@ func _physics_process(delta: float) -> void:
 	_hover(delta, desired)
 
 
-# At the ball's heels: its speed, plus FOLLOW_CLOSE a metre of gap still to close.
 func _follow(ball: Vector3, speed: float) -> Vector3:
 	var to := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
 	if to.length() <= FOLLOW_GAP:
@@ -158,12 +142,10 @@ func _dive_check(ball: Vector3) -> void:
 	swarm.end_dive()
 
 
-# A follower that reaches another enemy launches into it, fast enough for combat's pin
-# rule to count it: the ball led the drone there.
 func _lead_into_pin() -> void:
 	if _knocked_speed() > Weapons.PIN_MIN_SPEED:
 		return
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(GROUP):
 		if enemy == self or enemy.get("kind") == "swarm_remnant" or not is_instance_valid(enemy) or enemy.is_dead():
 			continue
 		var to: Vector3 = enemy.global_position - global_position
@@ -204,11 +186,11 @@ func _build_body() -> void:
 	var parts := _parts()
 	if not parts.is_empty():
 		_base_color = Color.WHITE
-		_material = Palette.solid(Color.WHITE)
+		_material = PaletteMaterials.solid(Color.WHITE)
 		_material.vertex_color_use_as_albedo = true
 		_material.roughness = 0.42
 		_material.metallic = 0.14
-		Palette.surface_grain(_material)
+		PaletteMaterials.surface_grain(_material)
 		for part in parts:
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
@@ -226,10 +208,10 @@ func _build_body() -> void:
 		return
 	var craft = load("res://src/presentation/craft/enemy_boss_craft.gd")
 	_base_color = Roster.ANCIENT_ENAMEL
-	_material = Palette.solid(Roster.ANCIENT_ENAMEL)
+	_material = PaletteMaterials.solid(Roster.ANCIENT_ENAMEL)
 	_material.roughness = 0.42
 	_material.metallic = 0.14
-	Palette.surface_grain(_material)
+	PaletteMaterials.surface_grain(_material)
 	_body = MeshInstance3D.new()
 	_body.name = "RemnantBody"
 	_body.mesh = craft.swarm_remnant_body(SIZE, 0.22)
@@ -238,73 +220,64 @@ func _build_body() -> void:
 	_seam = MeshInstance3D.new()
 	_seam.name = "RemnantSeam"
 	_seam.mesh = craft.swarm_remnant_seam(SIZE * 0.55, 0.24)
-	_seam_material = Palette.solid(Roster.ANCIENT_LIGHT, SEAM_LIT)
+	_seam_material = PaletteMaterials.solid(Roster.ANCIENT_LIGHT, SEAM_LIT)
 	_seam.material_override = _seam_material
 	_seam.position = Vector3.UP * 0.02
 	_slab.add_child(_seam)
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_one/enemy_swarm_remnant.glb"
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
-		_asset_warning()
-		return []
-	var scene := packed.instantiate()
+	var parts: Array = ModelFile.held("res://assets/models/world_one/enemy_swarm_remnant.glb", "swarm_remnant", func(root: Node) -> Array: return _cast(root), [])
+	if parts.is_empty():
+		ModelFile.warn("swarm_remnant", "swarm_remnant: missing or malformed model; using cast triangle fallback")
+	return parts
+
+
+static func _cast(scene: Node) -> Array:
 	var parts: Array = []
 	var names := []
-	var valid := scene != null
+	var valid := true
 	var low := INF
 	var high := -INF
-	if scene != null:
-		for node in scene.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			valid = false
+			continue
+		var mesh: Mesh = mi.mesh.duplicate()
+		var flash := -1
+		var slots := []
+		for i in mesh.get_surface_count():
+			var source := mesh.surface_get_material(i)
+			if source == null:
 				valid = false
 				continue
-			var mesh: Mesh = mi.mesh.duplicate()
-			var flash := -1
-			var slots := []
-			for i in mesh.get_surface_count():
-				var source := mesh.surface_get_material(i)
-				if source == null:
-					valid = false
-					continue
-				var slot := source.resource_name
-				slots.append(slot)
-				if slot == "ancient_enamel":
-					flash = i
-				var mat := Palette.solid(Roster.ANCIENT_LIGHT, SEAM_LIT) if slot == "ancient_light" else Palette.solid(Color.WHITE)
-				mat.vertex_color_use_as_albedo = slot == "paint"
-				mesh.surface_set_material(i, mat)
-			valid = valid and ((mi.name == "RemnantBody" and slots.size() == 2 and "ancient_enamel" in slots and "paint" in slots)
-				or (mi.name == "RemnantSeam" and slots == ["ancient_light"]))
-			var xform := mi.transform
-			var ancestor := mi.get_parent()
-			while ancestor != scene and ancestor is Node3D:
-				xform = ancestor.transform * xform
-				ancestor = ancestor.get_parent()
-			if valid and mi.name == "RemnantBody":
-				var bounds: AABB = xform * mesh.get_aabb()
-				low = bounds.position.y
-				high = bounds.end.y
-				mesh = _leading_split(mesh, slots)
-				flash = 0
-			names.append(String(mi.name))
-			parts.append({"name": mi.name, "mesh": mesh, "xform": xform, "flash": flash})
-		scene.free()
+			var slot := source.resource_name
+			slots.append(slot)
+			if slot == "ancient_enamel":
+				flash = i
+			var mat := PaletteMaterials.solid(Roster.ANCIENT_LIGHT, SEAM_LIT) if slot == "ancient_light" else PaletteMaterials.solid(Color.WHITE)
+			mat.vertex_color_use_as_albedo = slot == "paint"
+			mesh.surface_set_material(i, mat)
+		valid = valid and ((mi.name == "RemnantBody" and slots.size() == 2 and "ancient_enamel" in slots and "paint" in slots)
+			or (mi.name == "RemnantSeam" and slots == ["ancient_light"]))
+		var xform := ModelFile.relative(mi, scene)
+		if valid and mi.name == "RemnantBody":
+			var bounds: AABB = xform * mesh.get_aabb()
+			low = bounds.position.y
+			high = bounds.end.y
+			mesh = _leading_split(mesh, slots)
+			flash = 0
+		names.append(String(mi.name))
+		parts.append({"name": mi.name, "mesh": mesh, "xform": xform, "flash": flash})
 	names.sort()
 	if not valid or names != ["RemnantBody", "RemnantSeam"] or high <= low:
-		_asset_warning()
 		return []
 	var stand := SLAB_HEIGHT / (high - low)
 	var lift := Transform3D(Basis.from_scale(Vector3(1.0, stand, 1.0)), Vector3.UP * (-0.3 - low * stand))
 	for part in parts:
 		part.xform = lift * part.xform
-	_shared = parts
-	return _shared
+	return parts
 
 
 static func _leading_split(mesh: Mesh, slots: Array) -> ArrayMesh:
@@ -328,18 +301,12 @@ static func _leading_split(mesh: Mesh, slots: Array) -> ArrayMesh:
 				tool.set_normal(ns[v])
 				tool.set_color(enamel if slots[i] == "ancient_enamel" or cs == null else cs[v])
 				tool.add_vertex(vs[v])
-	var painted := Palette.solid(Color.WHITE)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	painted.roughness = 0.42
 	painted.metallic = 0.14
-	Palette.surface_grain(painted)
+	PaletteMaterials.surface_grain(painted)
 	hull.set_material(painted)
 	edge.set_material(Threat.Painter.hazard_stripe())
 	var out := hull.commit()
 	return edge.commit(out)
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("swarm_remnant: missing or malformed model; using cast triangle fallback")

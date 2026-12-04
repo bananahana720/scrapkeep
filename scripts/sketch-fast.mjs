@@ -6,7 +6,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -14,14 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  expiredLine,
-  expiredQuarantine,
-  quarantineNote,
-  quarantineRecord,
-  readQuarantineEntries,
-  spawnCollect,
-} from "./sketch-smoke.mjs";
+import { spawnCollect } from "./sketch-smoke.mjs";
 import {
   ROOT_FILES_ALLOWED,
   SKILL_LINK,
@@ -40,6 +32,7 @@ import {
   BATCH_TEST_MAX_MS,
   IMPORT_TRIES,
   batchable,
+  batchableText,
   countChecks,
   evaluateBatchOutput,
   globToRegExp,
@@ -47,23 +40,26 @@ import {
   isBot,
   isSolo,
   judge,
+  linuxLeakLines,
   matchesGlob,
   runGodotBatch,
   scriptErrorCount,
   splitBatch,
-  takeBatch,
   takeBatchPacked,
   testFixedFps,
   testTimeoutMs,
 } from "./lib/godot-test-runner.mjs";
+import { codeOf, judgedKind } from "./lib/comment-lines.mjs";
 import { acquireMachine } from "./lib/machine-lock.mjs";
 import { killGroup, runProcess } from "./lib/proc.mjs";
 import { runnerReceiptBaseName, runnerReceiptPath, writeJsonReceipt } from "./lib/receipt.mjs";
-import { readLedger } from "./known-failing.mjs";
+import { mainRedLedger, readLedger, readMainReds, runFailure } from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
-import { resolveTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
+import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
+import { git, gitOptional } from "./lib/git.mjs";
+import { flagValue, isMain } from "./lib/cli.mjs";
 
 const binary = resolveGodotBinary();
 
@@ -83,7 +79,6 @@ export {
   placeholderIncrease,
   removedChecks,
   splitBatch,
-  takeBatch,
   takeBatchPacked,
 };
 
@@ -94,6 +89,17 @@ const RECEIPT_SCHEMA = "scrapkeep-fast-receipt/1";
 export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
+const SOURCE_READER = "res://tests/support/source_scan.gd";
+const FOLDER_SCAN = /\.(?:sources|matching|captures)\s*\(|&?["'](?:sources|matching|captures)["']/;
+const FOLDER_LISTER = new RegExp(
+  `\\bDirAccess\\s*\\.\\s*(?:open|get_files_at|get_directories_at)\\s*\\(|${FOLDER_SCAN.source}`,
+);
+const SCANNED_SCRIPT = /^(?:src|tools)\/.+\.gd$/;
+const STAND_IN_FILE = /^tests\/(?:doubles|support)\/[^/]+\.gd$/;
+const TOP_FUNC = /^(?:static\s+|@[a-z0-9_]+(?:\([^)]*\))?\s+)*func\s+([A-Za-z_]\w*)/gm;
+const RES_EXTENDS = /^extends\s+["']res:\/\/([^"']+)["']/m;
+const INNER_CLASS = /^class\s+[A-Za-z_]\w*(?:\s+extends\s+["']res:\/\/([^"']+)["'])?/;
+const CALLED = /\.([A-Za-z]\w*)\s*\(/g;
 export const CANARY_COUNT = 4;
 export const ALWAYS = [
   "tests/unit_suite_test.gd",
@@ -102,6 +108,8 @@ export const ALWAYS = [
   "tests/app_shell_test.gd",
   "tests/identity_value_lint_test.gd",
   "tests/asset_registry_test.gd",
+  "tests/test_tool_owners_test.gd",
+  "tests/every_script_compiles_test.gd",
 ];
 export const PATH_RULES = [
   {
@@ -117,6 +125,7 @@ export const PATH_RULES = [
       "tests/park_field_posts_test.gd",
       "tests/park_dressing_pin_test.gd",
       "tests/park_props_test.gd",
+      "tests/park_schema_test.gd",
       "tests/spillway_finds_test.gd",
     ],
   },
@@ -145,6 +154,11 @@ export const PATH_RULES = [
       "tests/dam_incline_yard_test.gd",
     ],
   },
+  {
+    name: "bot driver parts",
+    match: /^tools\/bot_[a-z0-9_]+\.gd$/,
+    tests: ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"],
+  },
 ];
 export const NODE_PATH_RULES = [
   {
@@ -153,10 +167,27 @@ export const NODE_PATH_RULES = [
     tests: ["scripts/far-faults.test.mjs"],
   },
   {
+    name: "asset budget audit",
+    match:
+      /^(tools\/budget_audit\.mjs|assets\/asset_budgets\.json|assets\/registry\.json)$|^assets\/models\//,
+    tests: ["scripts/budget-audit.test.mjs"],
+  },
+  {
     name: "palette",
     match:
-      /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/palette_gd\.py|tools\/icons\/)/,
-    tests: ["scripts/palette-gd.test.mjs"],
+      /^(src\/core\/palette\.gd|tools\/blender\/common\.py|tools\/blender\/park\/props\/kit\.py|tools\/palette_gd\.py|tools\/icons\/)/,
+    tests: ["scripts/palette-gd.test.mjs", "tests/palette-kit.test.js"],
+  },
+  {
+    name: "asset registry refs",
+    match:
+      /^assets\/registry(?:\.d\/|\.json$)|^tools\/fold_registry\.py$|^src\/(?:boss|build|combat|presentation|world)\/.+\.gd$/,
+    tests: ["scripts/registry-refs.test.mjs"],
+  },
+  {
+    name: "teardown noise",
+    match: /^tests\/support\/teardown_noise\.gd$/,
+    tests: ["scripts/lib/godot-test-runner.test.mjs"],
   },
 ];
 
@@ -197,6 +228,10 @@ export function resolveNamedTests(allTests, patterns) {
     .sort();
 }
 
+export function unmatchedTestPatterns(allTests, patterns) {
+  return patterns.filter((pattern) => resolveNamedTests(allTests, [pattern]).length === 0);
+}
+
 export function parseArgs(argv) {
   const options = {
     base: "origin/main",
@@ -216,11 +251,14 @@ export function parseArgs(argv) {
   let explicitBaseCheck = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
-    else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
+    if (arg === "--base") options.base = flagValue(argv, ++i, "a value, a ref such as origin/main");
+    else if (arg === "--budget")
+      options.budgetS = Number(flagValue(argv, ++i, "a value, seconds such as 900"));
     else if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
-    else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
+    else if (arg === "--receipt")
+      options.receipt = flagValue(argv, ++i, "a value, a label such as fast");
+    else if (arg === "--width")
+      options.width = Number(flagValue(argv, ++i, "a value, a lane count such as 4"));
     else if (arg === "--base-check") explicitBaseCheck = true;
     else if (arg === "--no-base-check") explicitBaseCheck = false;
     else if (arg === "--no-batch") options.batch = false;
@@ -244,10 +282,7 @@ export function parseArgs(argv) {
       }
       options.shard = { index, total };
     } else if (arg === "--test") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--test requires a test name or glob");
-      }
-      options.tests.push(argv[++i]);
+      options.tests.push(flagValue(argv, ++i, "a test name or glob"));
     } else if (arg === "--seed") {
       if (i + 1 >= argv.length) throw new Error("--seed requires a value");
       const raw = argv[++i];
@@ -255,7 +290,14 @@ export function parseArgs(argv) {
         throw new Error(`--seed must be a finite number; got "${raw}"`);
       }
       options.seed = Math.trunc(Number(raw)) >>> 0;
-    } else if (arg === "--pre" && argv[i + 1]) options.pre.push(argv[++i].replace(/^#/, ""));
+    } else if (arg === "--pre")
+      options.pre.push(flagValue(argv, ++i, "a value, a PR number such as 1283").replace(/^#/, ""));
+    else {
+      throw new Error(
+        `unknown argument "${arg}"; pass each flag and each value as its own argument, ` +
+          "one --test <name> per test",
+      );
+    }
   }
   options.baseCheck = explicitBaseCheck ?? options.tests.length === 0;
   if (!Number.isFinite(options.budgetS) || options.budgetS <= 0)
@@ -295,29 +337,68 @@ function walk(directory, base, out) {
   return out;
 }
 
-export function buildIndex(sketchDir) {
+function sketchFiles(sketchDir) {
   const files = new Map();
   for (const rel of walk(sketchDir, sketchDir, []))
     files.set(rel, readFileSync(path.join(sketchDir, rel), "utf8"));
-  return indexFromFiles(files);
+  return files;
+}
+
+export function buildIndex(sketchDir) {
+  return indexFromFiles(sketchFiles(sketchDir));
+}
+
+function codeOfFile(rel, text) {
+  const kind = judgedKind(rel);
+  return kind ? codeOf(text, kind, rel) : text;
+}
+
+function indexOf(files) {
+  return {
+    files,
+    tests: [...files.keys()].filter(isTopLevelTest).sort(),
+    names: null,
+    standIns: null,
+  };
 }
 
 export function indexFromFiles(files) {
-  const tests = [...files.keys()].filter(isTopLevelTest).sort();
-  return { files, tests, cache: new Map() };
+  return indexOf(new Map([...files].map(([rel, text]) => [rel, codeOfFile(rel, text)])));
+}
+
+function holders(map, key, file) {
+  if (!map.has(key)) map.set(key, new Set());
+  map.get(key).add(file);
+}
+
+function namesOf(index) {
+  if (index.names) return index.names;
+  const paths = new Map();
+  const quoted = new Map();
+  const tails = new Map();
+  for (const [file, text] of index.files) {
+    for (let at = text.indexOf("res://"); at !== -1; at = text.indexOf("res://", at + 1))
+      for (let end = at + "res://".length; ; end++) {
+        const ch = text[end] ?? "";
+        if (!/[\w.]/.test(ch)) holders(paths, text.slice(at, end), file);
+        if (ch === "" || /[\s"'`()[\]{},;]/.test(ch)) break;
+      }
+    if (!file.endsWith(".gd")) continue;
+    for (const quote of ['"', "'"]) {
+      const pieces = text.split(quote);
+      pieces.slice(0, -1).forEach((piece, at) => {
+        if (at > 0) holders(quoted, piece, file);
+        const slash = piece.lastIndexOf("/");
+        if (slash !== -1) holders(tails, piece.slice(slash + 1), file);
+      });
+    }
+  }
+  index.names = { paths, quoted, tails };
+  return index.names;
 }
 
 export function referrers(index, rel) {
-  if (index.cache.has(rel)) return index.cache.get(rel);
-  const needle = "res://" + rel;
-  const found = [];
-  for (const [file, text] of index.files) {
-    if (file === rel) continue;
-    const at = text.indexOf(needle);
-    if (at >= 0 && !/[\w.]/.test(text[at + needle.length] ?? "")) found.push(file);
-  }
-  index.cache.set(rel, found);
-  return found;
+  return [...(namesOf(index).paths.get(`res://${rel}`) ?? [])].filter((file) => file !== rel);
 }
 
 function stemTests(index, rel) {
@@ -331,11 +412,245 @@ function expand(index, globs) {
   return index.tests.filter((test) => patterns.some((pattern) => pattern.test(test)));
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
+function loaders(index, rel) {
+  const { quoted, tails } = namesOf(index);
+  const dir = `res://${path.posix.dirname(rel)}`;
+  const base = path.posix.basename(rel);
+  const top = `res://${rel.split("/")[0]}/`;
+  const listing = [...(quoted.get(dir) ?? []), ...(quoted.get(`${dir}/`) ?? [])].filter((file) =>
+    FOLDER_LISTER.test(index.files.get(file)),
+  );
+  const named = [...(quoted.get(base) ?? []), ...(tails.get(base) ?? [])].filter((file) =>
+    index.files.get(file).includes(top),
+  );
+  const found = new Set([...referrers(index, rel), ...listing, ...named]);
+  found.delete(rel);
+  return found;
+}
+
+export function folderGuards(index) {
+  const queue = [...index.files.keys()].filter((rel) => {
+    if (!/^tests\/.+\.gd$/.test(rel) || `res://${rel}` === SOURCE_READER) return false;
+    const text = index.files.get(rel);
+    return text.includes(path.posix.basename(SOURCE_READER)) && FOLDER_SCAN.test(text);
+  });
+  const reached = new Set(queue);
+  while (queue.length > 0)
+    for (const file of loaders(index, queue.shift()))
+      if (!reached.has(file)) {
+        reached.add(file);
+        queue.push(file);
+      }
+  const guards = [...reached].filter(isTopLevelTest).sort();
+  if (guards.length === 0)
+    throw new Error(
+      `no top-level test scans folders through ${SOURCE_READER}, so a changed script would run no folder guard`,
+    );
+  return guards;
+}
+
+function lineage(index, text, parent) {
+  const methods = new Set([...text.matchAll(TOP_FUNC)].map((match) => match[1]));
+  const chain = [];
+  let at = parent;
+  while (at && index.files.has(at) && !chain.includes(at)) {
+    chain.push(at);
+    const own = index.files.get(at);
+    for (const match of own.matchAll(TOP_FUNC)) methods.add(match[1]);
+    at = RES_EXTENDS.exec(own)?.[1];
+  }
+  return { methods, chain };
+}
+
+function classBodies(text) {
+  const inner = [];
+  let open = null;
+  for (const line of text.split("\n")) {
+    const opened = INNER_CLASS.exec(line);
+    if (opened) inner.push((open = { lines: [], parent: opened[1] }));
+    else if (open && (line.trim() === "" || /^\s/.test(line)))
+      open.lines.push(line.replace(/^\t/, ""));
+    else open = null;
+  }
+  return [
+    { text, parent: RES_EXTENDS.exec(text)?.[1] },
+    ...inner.map(({ lines, parent }) => {
+      const body = lines.join("\n");
+      return { text: body, parent: parent ?? RES_EXTENDS.exec(body)?.[1] };
+    }),
+  ];
+}
+
+function standIns(index) {
+  if (index.standIns) return index.standIns;
+  const scripts = [...index.files.keys()].filter((rel) => SCANNED_SCRIPT.test(rel));
+  const methodsOf = new Map(
+    scripts.map((rel) => {
+      const text = index.files.get(rel);
+      return [rel, lineage(index, text, RES_EXTENDS.exec(text)?.[1]).methods];
+    }),
+  );
+  const found = [];
+  for (const [file, text] of index.files) {
+    if (!STAND_IN_FILE.test(file)) continue;
+    let tests = null;
+    for (const body of classBodies(text)) {
+      const { methods, chain } = lineage(index, body.text, body.parent);
+      const shown = [...methods].filter((name) => !name.startsWith("_"));
+      const fakes = scripts.filter(
+        (rel) =>
+          chain.includes(rel) ||
+          (shown.length >= 2 && shown.every((name) => methodsOf.get(rel).has(name))),
+      );
+      if (fakes.length === 0) continue;
+      if (!tests) {
+        const reached = new Set([file]);
+        const queue = [file];
+        while (queue.length > 0)
+          for (const next of referrers(index, queue.shift()))
+            if (!reached.has(next)) {
+              reached.add(next);
+              queue.push(next);
+            }
+        tests = [...reached].filter(isTopLevelTest).sort();
+      }
+      found.push({
+        file,
+        methods,
+        faked: new Set(fakes.flatMap((rel) => [...methodsOf.get(rel)])),
+        tests,
+      });
+    }
+  }
+  if (found.length === 0)
+    throw new Error(
+      "no class body under tests/doubles or tests/support fakes a src or tools script, so a newly called method would pick no stand-in test",
+    );
+  index.standIns = found;
+  return found;
+}
+
+function calledNames(text) {
+  return new Set([...text.matchAll(CALLED)].map((match) => match[1]));
+}
+
+export function baseTexts(diffBase, rels, options = {}) {
+  const texts = new Map();
+  if (rels.length === 0) return texts;
+  const diff = git(
+    [
+      "-c",
+      "diff.suppressBlankEmpty=false",
+      "-c",
+      "core.quotePath=false",
+      "diff",
+      "--no-renames",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "-U999999",
+      diffBase,
+      "HEAD",
+      "--",
+      ...rels.map((rel) => `${SKETCH}/${rel}`),
+    ],
+    { ...options, trim: false },
+  );
+  let entry = null;
+  const close = () => {
+    if (!entry?.lines || !entry.based || entry.rel === null) return;
+    const text = entry.lines.join("\n") + (entry.open || entry.lines.length === 0 ? "" : "\n");
+    texts.set(entry.rel, codeOfFile(entry.rel, text));
+  };
+  for (const line of diff === "" ? [] : diff.replace(/\n$/, "").split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      close();
+      entry = { rel: null, based: true, lines: null, last: "", open: false };
+    } else if (entry === null) {
+      throw new Error(`git diff printed ${JSON.stringify(line)} before any file header`);
+    } else if (entry.lines === null) {
+      if (line === "--- /dev/null") entry.based = false;
+      else if (line.startsWith("+++ b/")) {
+        const file = line.slice("+++ b/".length).replace(/\t$/, "");
+        if (!file.startsWith(`${SKETCH}/`))
+          throw new Error(`git diff named ${file}, which is not under ${SKETCH}/`);
+        entry.rel = file.slice(SKETCH.length + 1);
+      } else if (line.startsWith("@@ ")) entry.lines = [];
+    } else if (line.startsWith(" ") || line.startsWith("-")) {
+      entry.lines.push(line.slice(1));
+      entry.last = line[0];
+    } else if (line.startsWith("+")) entry.last = "+";
+    else if (line.startsWith("\\")) entry.open ||= entry.last !== "+";
+    else
+      throw new Error(
+        `git diff printed ${JSON.stringify(line)} inside the hunk of ${entry.rel ?? "a file"}, so its base text cannot be read`,
+      );
+  }
+  close();
+  return texts;
+}
+
+export function commentReaders(files) {
+  const tests = [...files.keys()].filter((rel) => /^tests\/.+\.gd$/.test(rel)).sort();
+  if (tests.length === 0) throw new Error("the tree holds no tests/*.gd file to measure");
+  const known = { paths: new Set(), quoted: new Set(), tails: new Set() };
+  for (const rel of files.keys()) {
+    const dir = `res://${path.posix.dirname(rel)}`;
+    known.paths.add(`res://${rel}`);
+    known.quoted.add(path.posix.basename(rel)).add(dir).add(`${dir}/`);
+    known.tails.add(path.posix.basename(rel));
+  }
+  const own = (file, name) => name === `res://${file}` || name === path.posix.basename(file);
+  const read = (index) => {
+    const named = new Map(tests.map((test) => [test, new Set()]));
+    for (const [kind, map] of Object.entries(namesOf(index)))
+      for (const [name, holders] of map)
+        if (known[kind].has(name))
+          for (const file of holders) if (!own(file, name)) named.get(file)?.add(name);
+    return { named, guards: new Set(folderGuards(index)) };
+  };
+  const asIs = read(indexOf(files));
+  const code = read(indexFromFiles(files));
+  return tests.map((test) => {
+    const before = asIs.named.get(test);
+    const after = code.named.get(test);
+    return {
+      test,
+      lost: [...before].filter((name) => !after.has(name)).sort(),
+      gained: [...after].filter((name) => !before.has(name)).sort(),
+      batch: [batchableText(files.get(test)), batchable(files.get(test), test)],
+      guard: [asIs.guards.has(test), code.guards.has(test)],
+    };
+  });
+}
+
+export function commentReadersReport(rows) {
+  const lines = [];
+  let differ = 0;
+  for (const row of rows) {
+    const names = row.lost.length + row.gained.length === 0;
+    const same = names && row.batch[0] === row.batch[1] && row.guard[0] === row.guard[1];
+    if (!same) differ++;
+    lines.push(
+      `${same ? "same" : "DIFFERS"} ${row.test} names ${names ? "same" : "differ"} batch ${row.batch.join("/")} guard ${row.guard.join("/")}`,
+      ...row.lost.map((name) => `  - ${name}`),
+      ...row.gained.map((name) => `  + ${name}`),
+    );
+  }
+  lines.push(
+    `comment readers: ${differ} of ${rows.length} tests read differently once their comments are gone`,
+  );
+  return { lines, differ };
+}
+
+export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map() } = {}) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
   const shards = new Map();
+  let guards = null;
   const add = (test, tier, why) => {
     const prior = picked.get(test);
     if (!prior || prior.tier > tier) picked.set(test, { tier, why });
@@ -346,6 +661,8 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     for (const rule of PATH_RULES)
       if (rule.match.test(rel))
         for (const test of expand(index, rule.tests)) add(test, 0, `${rule.name}: ${rel}`);
+    if (SCANNED_SCRIPT.test(rel))
+      for (const test of (guards ??= folderGuards(index))) add(test, 0, `folder guard: ${rel}`);
     for (const rule of SHARD_RULES)
       if (rule.match.test(rel))
         for (const test of expand(index, rule.tests))
@@ -366,7 +683,8 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct) add(test, 1, `names ${rel}`);
+    for (const test of direct)
+      add(test, index.files.get(test).includes(SOURCE_READER) ? 0 : 1, `names ${rel}`);
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;
@@ -383,6 +701,15 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
       !PATH_RULES.some((rule) => rule.match.test(rel))
     )
       unmapped.push(rel);
+    if (!before.has(rel) || !index.files.has(rel)) continue;
+    const called = calledNames(before.get(rel));
+    const fresh = [...calledNames(index.files.get(rel))].filter((name) => !called.has(name));
+    if (fresh.length === 0) continue;
+    for (const standIn of standIns(index))
+      for (const name of fresh)
+        if (standIn.faked.has(name) && !standIn.methods.has(name))
+          for (const test of standIn.tests)
+            add(test, 2, `${rel} newly calls ${name}, which the stand-in ${standIn.file} lacks`);
   }
   for (const test of shards.keys()) picked.delete(test);
   return { picked, hubs, unmapped, shards };
@@ -571,13 +898,6 @@ export function selectStage1NodeTests({
   return combined.filter((file) => !covered.has(file));
 }
 
-function git(args, cwd = root) {
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
-  if (result.status !== 0 || result.error)
-    throw new Error(`git ${args.join(" ")}: ${(result.stderr || "").trim()}`);
-  return result.stdout.trim();
-}
-
 function readTimings() {
   try {
     return JSON.parse(readFileSync(TIMINGS_FILE, "utf8")).tests ?? {};
@@ -609,6 +929,7 @@ async function spawnText(command, args, { cwd = root, timeoutMs = 120_000 } = {}
     status: res.exit,
     stdout: res.stdout,
     stderr: res.error ? res.stderr + String(res.error.message ?? res.error) : res.stderr,
+    ms: res.ms,
   };
 }
 
@@ -691,6 +1012,81 @@ export function failedRunLogName(test, where, attempt) {
     .replaceAll("/", "__")}.${where}-${attempt}.log`;
 }
 
+export function redRunKeeper({ records, directory, root, head, base, log }) {
+  const attempts = new Map();
+  return (where) =>
+    ({ output, ...run }) => {
+      if (run.ok || run.killed) return run;
+      const key = `${run.test} ${where}`;
+      const attempt = (attempts.get(key) ?? 0) + 1;
+      attempts.set(key, attempt);
+      const file = path.join(directory, failedRunLogName(run.test, where, attempt));
+      const kept = {
+        test: run.test,
+        where,
+        attempt,
+        exit: run.exit,
+        signal: run.signal,
+        timed_out: run.timedOut,
+        ms: run.ms,
+        reason: run.reason,
+        log: null,
+      };
+      try {
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(
+          file,
+          failedRunLog({ ...run, where, attempt, head: where === "base" ? base : head, output }),
+        );
+        kept.log = path.relative(root, file);
+        log(`  log of this red run of ${run.test}: ${kept.log}`);
+      } catch (error) {
+        log(
+          `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
+        );
+      }
+      records.push(kept);
+      return run;
+    };
+}
+
+const TESTS_STAGE_PARTS = new Set(["parallel lanes", "solo tests"]);
+
+export function longestStages(stages, count = 3) {
+  if (!Array.isArray(stages) || stages.length === 0)
+    throw new TypeError("longestStages needs the receipt's stage rows; got none");
+  for (const row of stages)
+    if (typeof row?.name !== "string" || !Number.isFinite(row.stage_ms))
+      throw new TypeError(
+        `longestStages: a stage row has no name or no stage_ms: ${JSON.stringify(row)}`,
+      );
+  const split = stages.some((row) => TESTS_STAGE_PARTS.has(row.name));
+  return `longest stages: ${stages
+    .filter((row) => !(split && row.name === "tests"))
+    .sort((a, b) => b.stage_ms - a.stage_ms)
+    .slice(0, count)
+    .map((row) => `${row.name} ${(row.stage_ms / 1000).toFixed(1)}s`)
+    .join(", ")}`;
+}
+
+const SHA = /^[0-9a-f]{40}$/;
+
+export function nothingCompared({ head, comparedTo, base, pre = [], namedMode, baseCheck }) {
+  if (!SHA.test(head ?? "") || !SHA.test(comparedTo ?? ""))
+    throw new TypeError(
+      `nothingCompared needs the full SHA of the head and of the commit it compares against; got "${head}" and "${comparedTo}"`,
+    );
+  if (typeof base !== "string" || base === "")
+    throw new TypeError("nothingCompared needs the --base ref");
+  if (typeof namedMode !== "boolean" || typeof baseCheck !== "boolean")
+    throw new TypeError("nothingCompared needs namedMode and baseCheck as true or false");
+  if (namedMode && !baseCheck)
+    return `Nothing compared: --test without --base-check runs the named tests on the head ${head.slice(0, 8)} alone and checks out no base, so a test red on the head gets no base verdict.`;
+  if (comparedTo !== head) return null;
+  const plus = pre.length ? ` plus ${pre.map((pr) => "#" + pr).join(", ")}` : "";
+  return `Nothing compared: ${base}${plus} already contains the head ${head.slice(0, 8)}, so the commit it compares against is the head itself: no file counts as changed and a test red on the head is red on that base too.`;
+}
+
 export function receiptBaseName(label, head, startedAt) {
   return runnerReceiptBaseName(label, head, startedAt);
 }
@@ -738,8 +1134,11 @@ async function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps
   } finally {
     if (spawned) running.delete(spawned);
   }
-  const killed = spawned?.killedByLane === true;
-  const verdict = judge({ test: "res://" + test, status: res.exit, output: res.output });
+  return godotRun(test, res, { started, killed: spawned?.killedByLane === true });
+}
+
+export function godotRun(test, res, { started, killed, platform = process.platform }) {
+  const verdict = judge({ test: "res://" + test, status: res.exit, output: res.output, platform });
   const reason =
     res.exit === null && !res.timedOut && !killed ? signalReason(res.signal) : verdict.reason;
   return {
@@ -755,6 +1154,8 @@ async function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps
     killed,
     timedOut: res.timedOut,
     output: res.output,
+    linuxLeak: verdict.linuxLeak,
+    failure: verdict.ok ? null : runFailure(test, res.output, platform),
   };
 }
 
@@ -764,15 +1165,10 @@ export function interpretBatchOutput(
   { code = 0, signal = null, killed = false, platform = process.platform } = {},
 ) {
   const parsed = evaluateBatchOutput(output, tests, { code, signal, platform });
-  if (parsed.tainted) {
-    return {
-      runs: [],
-      unfinished: [...tests],
-      killed,
-      outsideError: parsed.outsideError,
-      unexpectedExit: parsed.unexpectedExit,
-    };
-  }
+  const errorInBatch = [
+    ...parsed.done,
+    ...(parsed.cut === null ? [] : [{ test: parsed.cut, output: parsed.cutOutput }]),
+  ].some((row) => runFailure(row.test, row.output, platform).errorLine);
   const runs = parsed.done.map((row) => {
     const verdict = judge({
       test: "res://" + row.test,
@@ -794,15 +1190,74 @@ export function interpretBatchOutput(
       timedOut: false,
       output: row.output,
       batched: true,
+      failure: verdict.ok
+        ? null
+        : { ...runFailure(row.test, row.output, platform), errorLine: errorInBatch },
     };
   });
+  const earlier = {};
+  if (parsed.cut !== null)
+    earlier[parsed.cut] = [
+      {
+        test: parsed.cut,
+        ok: false,
+        exit: null,
+        signal,
+        reason: "the warm batch ended while it ran",
+        batched: true,
+        failure: null,
+        discarded:
+          "the warm batch ended while it ran, before its BATCH END line, so this run cannot speak for the test",
+      },
+    ];
+  if (parsed.tainted) {
+    const why = parsed.outsideError
+      ? "an error line outside every test's part"
+      : "an unexpected exit";
+    for (const { output: _output, ...run } of runs)
+      earlier[run.test] = [
+        {
+          ...run,
+          failure: run.failure && { ...run.failure, errorLine: true },
+          discarded: `its warm batch was discarded (${why}), so this run cannot speak for the test`,
+        },
+      ];
+    return {
+      runs: [],
+      unfinished: [...tests],
+      earlier,
+      killed,
+      outsideError: parsed.outsideError,
+      unexpectedExit: parsed.unexpectedExit,
+    };
+  }
   return {
     runs,
     unfinished: parsed.cut ? [parsed.cut, ...parsed.rest] : parsed.rest,
+    earlier,
     killed,
     outsideError: false,
     unexpectedExit: false,
+    linuxLeak: parsed.linuxLeak,
   };
+}
+
+export function requeuedRows(rows, batch) {
+  return batch.unfinished.map((test) => {
+    const row = rows.find((candidate) => candidate.test === test);
+    if (!row) throw new Error(`requeuedRows: ${test} came back from a batch it was not in`);
+    return {
+      ...row,
+      alone: true,
+      earlier: [...(row.earlier ?? []), ...(batch.earlier[test] ?? [])],
+    };
+  });
+}
+
+export function runsToSettle(earlier, first, confirmed) {
+  if (!Array.isArray(earlier) || !Array.isArray(confirmed?.reruns))
+    throw new TypeError("runsToSettle needs the earlier runs and confirm's reruns as arrays");
+  return [...earlier, first, ...confirmed.reruns];
 }
 
 async function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = null) {
@@ -870,7 +1325,7 @@ export async function runBootTask({ inLane, shouldStop, run, onStop, stage }) {
     if (shouldStop()) return { ok: true, killed: true };
     const boot = await run();
     if (boot.killed) return { ok: true, killed: true };
-    const ok = stage("boot", boot.ok, { note: boot.reason ?? "300 frames" });
+    const ok = stage("boot", boot.ok, { note: boot.reason ?? "300 frames" }, boot.ms);
     if (!ok) onStop();
     return { ok, killed: false };
   });
@@ -960,7 +1415,13 @@ function sourceOf(sketchDir, test) {
 }
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2));
+  let options;
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(`sketch:fast: ${error.message}`);
+    process.exit(2);
+  }
   const startedAt = new Date().toISOString();
   const started = Date.now();
   const sketchDir = path.join(root, SKETCH);
@@ -970,10 +1431,7 @@ async function main() {
     namedMode && !options.baseCheck ? headSha : git(["merge-base", options.base, "HEAD"]);
   for (const pr of options.pre) {
     git(["fetch", "-q", "origin", `+refs/pull/${pr}/head:refs/remotes/pr/${pr}`]);
-    if (
-      spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", `refs/remotes/pr/${pr}`, "HEAD"])
-        .status !== 0
-    ) {
+    if (gitOptional(["merge-base", "--is-ancestor", `refs/remotes/pr/${pr}`, "HEAD"]) === null) {
       console.error(
         `--pre ${pr}: the head does not contain PR #${pr} at its current head. Merge it first: git merge --no-edit refs/remotes/pr/${pr}`,
       );
@@ -993,15 +1451,36 @@ async function main() {
   const receiptDirectory = path.join(root, "artifacts", "local", "receipts");
   const receiptName = receiptBaseName(options.receipt, receipt.head, startedAt);
   const log = (line) => console.log(line);
-  const stage = (name, ok, detail = {}) => {
-    receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
+  let mark = started;
+  const timing = (name, ok, detail, stageMs) => {
+    receipt.stages.push({ name, ok, ms: Date.now() - started, stage_ms: stageMs, ...detail });
+    mark = Date.now();
+  };
+  const stage = (name, ok, detail = {}, stageMs = Date.now() - mark) => {
+    timing(name, ok, detail, stageMs);
     log(`${ok ? "PASS" : "FAIL"} ${name}${detail.note ? ` (${detail.note})` : ""}`);
     if (!ok) receipt.ok = false;
     return ok;
   };
   let baseTree = null;
+  const removeBaseTree = () => {
+    const target = baseTree;
+    baseTree = null;
+    if (target) gitOptional(["worktree", "remove", "--force", target]);
+  };
+  process.once("exit", removeBaseTree);
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    const onSignal = () => {
+      stopRunning();
+      removeBaseTree();
+      process.removeListener(signal, onSignal);
+      process.kill(process.pid, signal);
+    };
+    process.on(signal, onSignal);
+  }
   const baseDir = () => {
     if (baseTree) return baseTree;
+    const checkoutStarted = Date.now();
     baseTree = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-base-"));
     rmSync(baseTree, { recursive: true, force: true });
     git(["worktree", "add", "--detach", baseTree, mergeBase]);
@@ -1017,16 +1496,32 @@ async function main() {
           "--no-edit",
           `refs/remotes/pr/${pr}`,
         ],
-        baseTree,
+        { cwd: baseTree },
       );
+    timing(
+      "base checkout",
+      true,
+      { note: `git worktree add of ${mergeBase.slice(0, 8)}` },
+      Date.now() - checkoutStarted,
+    );
     return baseTree;
   };
-  const diffBase = options.pre.length > 0 ? git(["rev-parse", "HEAD"], baseDir()) : mergeBase;
+  const diffBase =
+    options.pre.length > 0 ? git(["rev-parse", "HEAD"], { cwd: baseDir() }) : mergeBase;
   const changedPaths = namedMode
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
   receipt.diff_base = diffBase;
+  receipt.nothing_compared = nothingCompared({
+    head: headSha,
+    comparedTo: diffBase,
+    base: options.base,
+    pre: options.pre,
+    namedMode,
+    baseCheck: options.baseCheck,
+  });
+  if (receipt.nothing_compared) log(`sketch:fast: ${receipt.nothing_compared}`);
   receipt.pre = options.pre;
   receipt.changed = changedPaths.length;
   if (options.ciGodotOnly) receipt.ci_godot_only = true;
@@ -1034,15 +1529,16 @@ async function main() {
   if (namedMode) receipt.named_tests = options.tests;
   const finish = (code) => {
     receipt.wall_ms = Date.now() - started;
-    if (baseTree) spawnSync("git", ["-C", root, "worktree", "remove", "--force", baseTree]);
     const file = writeJsonReceipt(
       runnerReceiptPath(root, options.receipt, receipt.head, startedAt),
       receipt,
     );
     log(`receipt ${file}`);
     log(
-      `sketch:fast ${receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
+      `sketch:fast ${receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.${receipt.nothing_compared ? ` ${receipt.nothing_compared}` : ""}`,
     );
+    log(longestStages(receipt.stages));
+    if (receipt.main_red?.line) log(receipt.main_red.line);
     process.exit(code ?? (receipt.ok ? 0 : 1));
   };
 
@@ -1060,9 +1556,7 @@ async function main() {
         baseTop,
       ),
       ...bridgeFindings(
-        spawnSync("git", ["-C", root, "show", "HEAD:sketches/core-loop/project.godot"], {
-          encoding: "utf8",
-        }).stdout ?? "",
+        gitOptional(["show", "HEAD:sketches/core-loop/project.godot"], { trim: false }) ?? "",
       ),
     ];
     if (
@@ -1075,13 +1569,7 @@ async function main() {
       !options.dryRun
     )
       finish();
-    const show = (ref, file) => {
-      const r = spawnSync("git", ["-C", root, "show", `${ref}:${file}`], {
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      return r.status === 0 ? r.stdout : null;
-    };
+    const show = (ref, file) => gitOptional(["show", `${ref}:${file}`], { trim: false });
     receipt.checks_removed = checksRemoved(
       git(["diff", "--name-status", "-M", diffBase, "HEAD"]).split("\n"),
       show,
@@ -1113,9 +1601,7 @@ async function main() {
       .map((line) => line.split(" "))
       .filter(
         ([, , second]) =>
-          second &&
-          spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", second, mergeBase])
-            .status !== 0,
+          second && gitOptional(["merge-base", "--is-ancestor", second, mergeBase]) === null,
       )
       .map(([merge, , carried]) => ({
         merge,
@@ -1145,22 +1631,18 @@ async function main() {
     };
     if (merges.length > 0) {
       const heads = { prHeads: new Map(), branchHeads: new Map() };
-      const remote = spawnSync(
-        "git",
-        ["-C", root, "ls-remote", "origin", "refs/pull/*/head", "refs/heads/*"],
-        { encoding: "utf8", timeout: 60_000 },
-      );
-      for (const line of (remote.stdout || "").split("\n")) {
+      const remote = gitOptional(["ls-remote", "origin", "refs/pull/*/head", "refs/heads/*"], {
+        timeout: 60_000,
+      });
+      for (const line of (remote ?? "").split("\n")) {
         const pull = /^([0-9a-f]{40})\trefs\/pull\/(\d+)\/head$/.exec(line);
         if (pull) heads.prHeads.set(pull[2], pull[1]);
         const branch = /^([0-9a-f]{40})\trefs\/heads\/(.+)$/.exec(line);
         if (branch) heads.branchHeads.set(branch[2], branch[1]);
       }
       const isAncestor = (sha) => {
-        spawnSync("git", ["-C", root, "fetch", "-q", "origin", sha]);
-        return (
-          spawnSync("git", ["-C", root, "merge-base", "--is-ancestor", sha, "HEAD"]).status === 0
-        );
+        gitOptional(["fetch", "-q", "origin", sha]);
+        return gitOptional(["merge-base", "--is-ancestor", sha, "HEAD"]) !== null;
       };
       const carried = carriedPrs(merges, heads, isAncestor);
       receipt.carried = carried;
@@ -1200,11 +1682,12 @@ async function main() {
   let selection;
   let lanePlan;
   if (namedMode) {
-    const matched = resolveNamedTests(index.tests, options.tests);
-    if (matched.length === 0) {
-      console.error(`sketch:fast: no tests/*.gd matched ${options.tests.join(", ")}`);
+    const unmatched = unmatchedTestPatterns(index.tests, options.tests);
+    if (unmatched.length > 0) {
+      console.error(`sketch:fast: no tests/*.gd matched ${unmatched.join(", ")}`);
       process.exit(2);
     }
+    const matched = resolveNamedTests(index.tests, options.tests);
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
     selection = { picked, hubs: [], unmapped: [], shards: new Map() };
     lanePlan = plan({
@@ -1217,7 +1700,12 @@ async function main() {
       allowBots: true,
     });
   } else {
-    selection = selectTests(index, changed.godot);
+    selection = selectTests(index, changed.godot, {
+      before: baseTexts(
+        diffBase,
+        changed.godot.filter((rel) => SCANNED_SCRIPT.test(rel) && index.files.has(rel)),
+      ),
+    });
     if (changed.godot.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
@@ -1284,8 +1772,7 @@ async function main() {
       let coveredByCi = [];
       if (options.ciGodotOnly) {
         try {
-          const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          coveredByCi = resolveTestFiles(pkg.scripts?.test ?? "", root);
+          coveredByCi = discoverTestFiles(root);
         } catch {
           coveredByCi = [];
         }
@@ -1304,6 +1791,7 @@ async function main() {
       changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard)
         ? path.join(baseDir(), SKETCH)
         : null;
+    const checksStarted = Date.now();
     [lint, placeholderPair, docs, node] = await Promise.all([
       options.ciGodotOnly
         ? Promise.resolve(null)
@@ -1311,12 +1799,14 @@ async function main() {
             path.join(root, "scripts", "sketch-lint.mjs"),
             "--sketch",
             "core-loop",
+            "--base",
+            mergeBase,
           ]),
       baseSketchForPlaceholders
         ? Promise.all([
             placeholderRowsAsync(baseSketchForPlaceholders),
             placeholderRowsAsync(sketchDir),
-          ])
+          ]).then((rows) => ({ rows, ms: Date.now() - checksStarted }))
         : Promise.resolve(null),
       !options.ciGodotOnly && changed.docs.length > 0
         ? spawnText(process.execPath, [path.join(root, "scripts", "check-docs.mjs")])
@@ -1328,31 +1818,50 @@ async function main() {
   }
   if (
     lint &&
-    !stage("sketch-lint", lint.status === 0, { note: (lint.stdout || "").trim().split("\n").pop() })
+    !stage(
+      "sketch-lint",
+      lint.status === 0,
+      { note: (lint.stdout || "").trim().split("\n").pop() },
+      lint.ms,
+    )
   ) {
     log(lint.stdout + lint.stderr);
     finish();
   }
   if (placeholderPair) {
-    const grew = placeholderIncrease(placeholderPair[0], placeholderPair[1]);
+    const grew = placeholderIncrease(placeholderPair.rows[0], placeholderPair.rows[1]);
     if (
-      !stage("placeholders no higher than base", grew.length === 0, {
-        note: grew.length ? grew.slice(0, 5).join("; ") : "no group grew",
-        grew,
-      })
+      !stage(
+        "placeholders no higher than base",
+        grew.length === 0,
+        { note: grew.length ? grew.slice(0, 5).join("; ") : "no group grew", grew },
+        placeholderPair.ms,
+      )
     )
       finish();
   }
   if (docs) {
     if (
-      !stage("check:docs", docs.status === 0, { note: (docs.stdout || "").trim().split("\n")[0] })
+      !stage(
+        "check:docs",
+        docs.status === 0,
+        { note: (docs.stdout || "").trim().split("\n")[0] },
+        docs.ms,
+      )
     ) {
       log(docs.stdout + docs.stderr);
       finish();
     }
   }
   if (node) {
-    if (!stage("node tests", node.status === 0, { note: nodeTests.join(" "), tests: nodeTests })) {
+    if (
+      !stage(
+        "node tests",
+        node.status === 0,
+        { note: nodeTests.join(" "), tests: nodeTests },
+        node.ms,
+      )
+    ) {
       log(
         (node.stdout || "")
           .split("\n")
@@ -1372,18 +1881,6 @@ async function main() {
     finish();
   }
 
-  const quarantineEntries = readQuarantineEntries(sketchDir);
-  const quarantine = new Set(quarantineEntries.map((entry) => entry.test));
-  const expired = expiredQuarantine(quarantineEntries);
-  for (const entry of expired) log(expiredLine(entry));
-  if (
-    !stage("quarantine", expired.length === 0, {
-      note: expired.length
-        ? `${expired.length} expired: ${expired.map((entry) => entry.test).join(", ")}`
-        : `${quarantineEntries.length} rows, none expired`,
-    })
-  )
-    finish();
   const runBootHere = shouldRunBoot(options);
   if (!runBootHere && lanePlan.parallel.length + lanePlan.solo.length === 0) {
     stage("tests", true, {
@@ -1398,7 +1895,8 @@ async function main() {
     stage("godot", false, { note: "no Godot binary, so no test ran" });
     finish(2);
   }
-  await acquireMachine();
+  const slotWaitMs = await acquireMachine();
+  timing("machine slot", true, { note: "wait for a free machine slot" }, slotWaitMs);
   const base = ["--headless", "--path", sketchDir];
   const stampOk =
     process.env.SMOKE_FORCE_IMPORT !== "1" &&
@@ -1440,7 +1938,12 @@ async function main() {
   const flaky = [];
   const ledgerFlaky = [];
   const flakeRows = ledgerFlakes((await readLedger(root))?.rows ?? []);
+  const mainRed = mainRedLedger(
+    options.baseCheck ? [] : readMainReds(options.base, { cwd: root, log }),
+    { log },
+  );
   const baseRed = [];
+  const linuxLeaks = [];
   let prRed = null;
   let bootFailed = false;
   const shouldStop = () => Boolean(prRed || bootFailed);
@@ -1457,52 +1960,14 @@ async function main() {
     timedOut: false,
   });
   receipt.failed_runs = [];
-  const redRuns = new Map();
-  const keepRed =
-    (where) =>
-    ({ output, ...run }) => {
-      if (run.ok || run.killed) return run;
-      const key = `${run.test} ${where}`;
-      const attempt = (redRuns.get(key) ?? 0) + 1;
-      redRuns.set(key, attempt);
-      const file = path.join(
-        receiptDirectory,
-        `${receiptName}-logs`,
-        failedRunLogName(run.test, where, attempt),
-      );
-      const kept = {
-        test: run.test,
-        where,
-        attempt,
-        exit: run.exit,
-        signal: run.signal,
-        timed_out: run.timedOut,
-        ms: run.ms,
-        reason: run.reason,
-        log: null,
-      };
-      try {
-        mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(
-          file,
-          failedRunLog({
-            ...run,
-            where,
-            attempt,
-            head: where === "base" ? diffBase : receipt.head,
-            output,
-          }),
-        );
-        kept.log = path.relative(root, file);
-        log(`  log of this red run of ${run.test}: ${kept.log}`);
-      } catch (error) {
-        log(
-          `  log of this red run of ${run.test} not written (${error.message}); the verdict still stands`,
-        );
-      }
-      receipt.failed_runs.push(kept);
-      return run;
-    };
+  const keepRed = redRunKeeper({
+    records: receipt.failed_runs,
+    directory: path.join(receiptDirectory, `${receiptName}-logs`),
+    root,
+    head: receipt.head,
+    base: diffBase,
+    log,
+  });
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -1538,18 +2003,29 @@ async function main() {
     const baseSketch = path.join(baseDir(), SKETCH);
     if (!existsSync(path.join(baseSketch, test))) return null;
     if (cancel.cancelled || shouldStop()) return null;
-    baseImport ??= inLane(async () => {
-      if (shouldStop()) return false;
-      seedBaseGodot(sketchDir, baseSketch);
-      const args = ["--headless", "--path", baseSketch];
-      for (let attempt = 1; attempt <= IMPORT_TRIES; attempt++) {
+    if (!baseImport) {
+      const importStarted = Date.now();
+      baseImport = inLane(async () => {
         if (shouldStop()) return false;
-        if ((await importAsync(args)) === 0) return true;
-        if (attempt < IMPORT_TRIES)
-          log(`${SKETCH} (base) import try ${attempt} of ${IMPORT_TRIES} failed; trying again`);
-      }
-      return false;
-    });
+        seedBaseGodot(sketchDir, baseSketch);
+        const args = ["--headless", "--path", baseSketch];
+        for (let attempt = 1; attempt <= IMPORT_TRIES; attempt++) {
+          if (shouldStop()) return false;
+          if ((await importAsync(args)) === 0) return true;
+          if (attempt < IMPORT_TRIES)
+            log(`${SKETCH} (base) import try ${attempt} of ${IMPORT_TRIES} failed; trying again`);
+        }
+        return false;
+      }).then((imported) => {
+        timing(
+          "base import",
+          imported,
+          { note: "a free lane, then the merge base's Godot import" },
+          Date.now() - importStarted,
+        );
+        return imported;
+      });
+    }
     if (!(await baseImport)) {
       log(`  ${test} on the merge base: no verdict (the base import failed ${IMPORT_TRIES} times)`);
       return null;
@@ -1606,7 +2082,7 @@ async function main() {
       }
       baseRun = await basePending;
     }
-    if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
+    if (rerun.killed) return { kind: "stopped", newChecks: [], reruns: [rerun] };
     baseRun = usableBaseRun(rerun, baseRun);
     const baseOk = rerun.ok || !baseRun ? null : baseRun.ok;
     const baseChecks = rerun.ok || !baseRun ? [] : baseRun.checks;
@@ -1618,7 +2094,7 @@ async function main() {
       baseCached: Boolean(baseRun?.cached),
     });
     if (verdict.kind !== "pr-red" || !flakeRows.has(path.posix.basename(first.test, ".gd")))
-      return { ...verdict, rerun };
+      return { ...verdict, reruns: [rerun] };
     const more = [];
     while (more.length < LEDGER_FLAKE_RUNS && !more.some((run) => run.ok || run.killed)) {
       log(
@@ -1626,11 +2102,10 @@ async function main() {
       );
       more.push(await godot(sketchDir, first.test, timeoutMs));
     }
-    return { ...settleLedgerFlake(verdict, more), rerun };
+    return { ...settleLedgerFlake(verdict, more), reruns: [rerun, ...more] };
   }
 
-  async function handle(result) {
-    const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
+  async function handle(result, earlier = []) {
     results.push({
       test: result.test,
       ok: result.ok,
@@ -1639,23 +2114,23 @@ async function main() {
       failing: (result.checks ?? []).length,
       ms: result.ms,
       reason: result.reason,
-      quarantined,
     });
     log(
-      `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s${quarantined ? " (quarantined)" : ""}`,
+      `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s`,
     );
-    if (!result.ok && quarantined) {
-      const entry = quarantineEntries.find(
-        (row) => row.test === path.posix.basename(result.test, ".gd"),
-      );
-      log(`  ${quarantineNote(entry)}`);
-    }
-    if (result.ok || quarantined || result.killed) return;
-    const { kind, newChecks, ledger, ledgerRuns } = await confirm(result);
+    if (result.linuxLeak) linuxLeaks.push([result.test]);
+    if (result.ok) mainRed.passed(result.test);
+    if (result.ok || result.killed) return;
+    const confirmed = await confirm(result);
+    const { kind, newChecks, ledger, ledgerRuns } = mainRed.settle(
+      result.test,
+      confirmed,
+      runsToSettle(earlier, result, confirmed),
+    );
     log(
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
-    if (kind === "stopped") return;
+    if (kind === "stopped" || kind === "main-red") return;
     if (kind === "flaky") {
       flaky.push(result.test);
       if (ledger) ledgerFlaky.push(result.test);
@@ -1689,7 +2164,7 @@ async function main() {
     options.batch &&
     !row.alone &&
     row.ms <= BATCH_TEST_MAX_MS &&
-    batchable(sourceOf(sketchDir, row.test));
+    batchable(sourceOf(sketchDir, row.test), row.test);
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
     const timeoutMs = rows.reduce(
@@ -1703,6 +2178,7 @@ async function main() {
     );
     receipt.batch.batches++;
     receipt.batch.tests += batch.runs.length;
+    if (batch.linuxLeak) linuxLeaks.push(tests);
     if (!batch.killed && (batch.outsideError || batch.unexpectedExit)) {
       log(
         `  warm batch hit ${batch.outsideError ? "an outside-batch error" : "an unexpected exit"}; rerunning ${batch.unfinished.length} test(s) alone`,
@@ -1714,15 +2190,13 @@ async function main() {
         await handle(run);
         continue;
       }
-      keepRed("batch")(run);
+      const batched = keepRed("batch")(run);
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
       const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
-      await handle(alone);
+      await handle(alone, [batched]);
     }
-    if (!batch.killed && !shouldStop())
-      for (const test of batch.unfinished.reverse())
-        queue.unshift({ ...rows.find((row) => row.test === test), alone: true });
+    if (!batch.killed && !shouldStop()) queue.unshift(...requeuedRows(rows, batch));
   }
   async function worker() {
     while (queue.length > 0 && !shouldStop()) {
@@ -1737,7 +2211,7 @@ async function main() {
       }
       const row = rows[0] ?? queue.shift();
       const result = await godot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test)));
-      await handle(result);
+      await handle(result, row.earlier ?? []);
     }
   }
   const bootPromise = runBootHere
@@ -1752,10 +2226,18 @@ async function main() {
         stage,
       })
     : Promise.resolve({ ok: true, killed: false });
+  const testsStarted = Date.now();
   await Promise.all([
     bootPromise,
     ...Array.from({ length: Math.min(width, queue.length) }, worker),
   ]);
+  const lanesEnded = Date.now();
+  timing(
+    "parallel lanes",
+    !prRed && !bootFailed,
+    { note: `${width} lanes: the boot and the parallel tests with their reruns and base runs` },
+    lanesEnded - testsStarted,
+  );
   if (bootFailed) finish();
   for (const row of lanePlan.solo) {
     if (shouldStop()) break;
@@ -1765,33 +2247,41 @@ async function main() {
       ),
     );
   }
+  timing(
+    "solo tests",
+    !prRed,
+    { note: `${lanePlan.solo.length} tests one at a time, each with its reruns and base run` },
+    Date.now() - lanesEnded,
+  );
   receipt.results = results;
-  receipt.quarantined = results
-    .filter((row) => row.quarantined)
-    .map((row) =>
-      quarantineRecord(
-        quarantineEntries.find((entry) => entry.test === path.posix.basename(row.test, ".gd")),
-        { ok: row.ok, exit: row.exit, signal: row.signal, failing: row.failing },
-      ),
-    );
   receipt.flaky = flaky;
   receipt.ledger_flaky = ledgerFlaky;
   receipt.base_red = baseRed;
+  receipt.main_red = mainRed.report(prRed ? [prRed.test] : []);
   if (prRed) {
     log(prRed.tail);
-    stage("tests", false, {
-      note: `${prRed.test} is the PR's red: ${prRed.reason}`,
-      pr_red: prRed.test,
-    });
+    stage(
+      "tests",
+      false,
+      { note: `${prRed.test} is the PR's red: ${prRed.reason}`, pr_red: prRed.test },
+      Date.now() - testsStarted,
+    );
   } else {
-    stage("tests", true, {
-      note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
-    });
+    stage(
+      "tests",
+      !receipt.main_red.only_known_reds,
+      {
+        note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red, ${receipt.main_red.known.length} known red on main`,
+      },
+      Date.now() - testsStarted,
+    );
   }
   if (flaky.length)
     log(`flaky (red then green on rerun; make deterministic, never skip): ${flaky.join(", ")}`);
   if (baseRed.length)
     log(`base-red (red on the merge base too; not this PR): ${baseRed.join(", ")}`);
+  receipt.linux_leaks = linuxLeaks;
+  for (const line of linuxLeakLines(linuxLeaks)) log(line);
   if (receipt.selection.bot_shards.length)
     log(
       `bot shards to run: ${receipt.selection.bot_shards.map((test) => path.posix.basename(test, ".gd")).join(" ")}`,
@@ -1801,7 +2291,7 @@ async function main() {
   finish();
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   if (process.argv[2] === "--fold-timings") {
     const files = process.argv.slice(3);
     if (files.length === 0)
@@ -1822,5 +2312,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     console.log(
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
+  } else if (process.argv[2] === "--comment-readers") {
+    try {
+      if (process.argv.length > 3) throw new Error("it takes no other argument");
+      const report = commentReadersReport(commentReaders(sketchFiles(path.join(root, SKETCH))));
+      for (const line of report.lines) console.log(line);
+      process.exitCode = report.differ === 0 ? 0 : 1;
+    } catch (error) {
+      console.error(`sketch:fast --comment-readers: ${error.message}`);
+      process.exitCode = 2;
+    }
   } else main();
 }

@@ -29,6 +29,10 @@ const PartDef := preload("res://src/build/part_def.gd")
 
 const RULES := ["well_formed", "references", "reachable", "minimum_rows", "golden_hash"]
 const NUMBER := -1
+const EXCHANGE_LINE_WORD_CAP := 14
+const FIELD_NOTE_WORD_CAP := 40
+const INTRO_LINE_WORD_CAP := 12
+const CALL_LINE_WORD_CAP := 12
 const EVENT_SCHEMA := {"group": TYPE_STRING, "color": TYPE_COLOR, "shape": TYPE_STRING,
 	"sound": TYPE_STRING, "hud": TYPE_STRING, "objective": TYPE_STRING, "priority": TYPE_INT}
 const STATE_SCHEMA := {"color": TYPE_STRING, "motion": TYPE_STRING, "shape": TYPE_STRING,
@@ -71,7 +75,7 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "2fe66bab0c3ad97443d08468976d42efe9a837880a997861530bee798893485e",
 	"cosmetics.ROWS": "2230dc95ee1c1fc6033e8ff830be418a43a7618288b62bbafddc9ad2d7769359",
-	"event_kinds.ROWS": "2230d79b9085adb5057d5dbcc34b5c7d289740816b9cc783630c69f0a2939bf8",
+	"event_kinds.ROWS": "93dbd24ce202521707e54731ae4d19195ae0a64507eab35e1d59254e40c3c8ae",
 	"event_kinds.LINE_ROWS": "f4a74391a5a9053d404b6ed61a11599d0eace6ae64fd4156611bdbd5daf8d15f",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "9d20bee7f3e2a23dd09db3c08ab99e3fa0aab0f99d4373ef3398fff8601e0812",
@@ -127,6 +131,11 @@ static func snapshot() -> Dictionary:
 
 static var _pass_depth := 0
 static var _pass := {}
+
+
+static func reset_for_tests() -> void:
+	_pass_depth = 0
+	_pass.clear()
 
 
 static func _begin_pass() -> void:
@@ -317,12 +326,12 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 		"lore":
 			_ref(issues, name, id, "kind", row.kind, ["exchange", "field_note", "intro"])
 			_ref(issues, name, id, "zone", row.zone, ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"])
-			var cap: int = Lore.FIELD_NOTE_WORD_CAP
+			var cap: int = FIELD_NOTE_WORD_CAP
 			if row.kind == "exchange":
-				cap = Lore.EXCHANGE_LINE_WORD_CAP
+				cap = EXCHANGE_LINE_WORD_CAP
 				_shape(name, id, row, {"exchange": TYPE_STRING, "speaker": TYPE_STRING, "skippable": TYPE_BOOL}, issues)
 			elif row.kind == "intro":
-				cap = Lore.INTRO_LINE_WORD_CAP
+				cap = INTRO_LINE_WORD_CAP
 				_ref(issues, name, id, "subject", row.get("subject", ""), ["warden"] + Worlds.BOSSES.keys())
 				_intro_zone(issues, name, id, row)
 			_words(issues, name, id, row.text, 1, cap)
@@ -330,7 +339,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			_ref(issues, name, id, "theme", row.synth_theme, range(Music.THEME_COUNT))
 			_ref(issues, name, id, "music id", id, ["default", "title", "title-a", "title-b", "title-c", "camp", "summary", "1-1", "1-2", "2-1", "2-2", "3-1", "3-2"] + Worlds.BOSSES.keys()
 				+ PhaseMusic.TRACKS + PhaseMusic.PICKED.values() + TuneMoments.TUNES.keys())
-			if row.ace_manifest != "" and not (row.ace_manifest.begins_with("res://assets/music_ace/") and row.ace_manifest.ends_with("/manifest.json") and not ".." in row.ace_manifest):
+			if row.ace_manifest != "" and not (row.ace_manifest.begins_with(Music.ACE_ROOT) and row.ace_manifest.ends_with("/manifest.json") and not ".." in row.ace_manifest):
 				_issue(issues, name, "references", id, "manifest outside optional ACE pack root")
 		"windup":
 			_ref(issues, name, id, "roster", id, Roster.ROWS.keys() + Rogue.ROWS.keys())

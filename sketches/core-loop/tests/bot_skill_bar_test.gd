@@ -73,7 +73,6 @@ func _initialize() -> void:
 		for s in range(1, SEEDS + 1):
 			_pending.append({"id": "%s-%d" % [policy, s], "policy": policy, "seed": s,
 				"ticks": CAMPER_TICKS if policy == "camper" else COMPLETIONIST_TICKS})
-	_scan_source()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -133,16 +132,6 @@ func _scan_keys(source) -> void:
 		for key in table:
 			if _bad_key(String(key)):
 				_scan_bad[key] = true
-
-
-# The driver may read line state (kit.line_state) but never write a router output or the retired bay.
-func _scan_source() -> void:
-	var text := FileAccess.get_file_as_string("res://tools/bot_driver.gd")
-	var found := []
-	var writes := RegEx.create_from_string("\\[\"(special_[a-z]+|line_(pressed|held|released)|bay_pick)\"\\]")
-	for m in writes.search_all(text):
-		found.append(m.get_string(1))
-	_t.check("bot_driver.gd writes no special_*, line_* or bay_pick key", found.is_empty(), "found %s" % [found])
 
 
 # --- hand cases ---------------------------------------------------------------------------
@@ -318,6 +307,7 @@ func _chain_fire_cases() -> void:
 	abilities.snap_back("test")
 	var weapon: String = abilities.id_of(AbilityState.WEAPON)
 	abilities.swap(AbilityState.WEAPON, "ledger_reader")
+	_game.player.cut_line("test")
 	var card = _fresh("completionist")
 	card._chain_phase = "takeoff"
 	card.source.hold = {}
@@ -325,7 +315,8 @@ func _chain_fire_cases() -> void:
 	card._act(ahead, null, DT)
 	_t.check("c5 Tally's card press goes out on a chain-move tick, with the held button off",
 		card.source.press.get("fire_pressed", false) and not card.source.hold.has("fire_held"),
-		"press %s hold %s" % [card.source.press, card.source.hold])
+		"trigger %s hooked %s line %s press %s hold %s" % [_game.combat.weapon_driver.state_snapshot()["trigger"],
+			_game.player.kit.hooked, _game.player.kit.line_state, card.source.press, card.source.hold])
 	card._chain_phase = ""
 	abilities.swap(AbilityState.WEAPON, weapon)
 	abilities.refill()

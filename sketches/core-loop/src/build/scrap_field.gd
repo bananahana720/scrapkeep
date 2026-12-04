@@ -1,10 +1,11 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
@@ -13,7 +14,6 @@ static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
 static var model_path := PICKUP_GLB
-static var _pickup_assets := {}
 
 
 static func reset_for_tests() -> void:
@@ -21,7 +21,6 @@ static func reset_for_tests() -> void:
 	_pickup_mesh_cache.clear()
 	_recovery_mesh_cache.clear()
 	_cog_model = null
-	_pickup_assets.clear()
 	_ground_plates.clear()
 
 
@@ -94,21 +93,21 @@ var _spin := 0.0
 
 
 func setup() -> void:
-	_material = Palette.solid(Palette.ARC, 1.6)
+	_material = PaletteMaterials.solid(Palette.ARC, 1.6)
 	_mesh = BoxMesh.new()
 	_mesh.size = Vector3(0.8, 0.8, 0.8)
-	_cluster_material = Palette.solid(Palette.AMBER, 2.2)
+	_cluster_material = PaletteMaterials.solid(Palette.AMBER, 2.2)
 	_cluster_mesh = PropMeshes.bevel_prop_box(Vector3(1.4, 1.4, 1.4))
-	_cog_material = Palette.solid(Palette.STEEL, 1.8)
+	_cog_material = PaletteMaterials.solid(Palette.STEEL, 1.8)
 	_cog_mesh = PropMeshes.lore_plate_face(0.45, 0.18)
 	_panel_mesh = PropMeshes.bevel_prop_box(Vector3(0.9, 0.16, 0.7))
-	_panel_material = Palette.solid(Palette.SLATE, 0.9)
+	_panel_material = PaletteMaterials.solid(Palette.SLATE, 0.9)
 	_panel_column = PropMeshes.scrap_beacon_column(0.16, 0.06, PANEL_COLUMN)
 	_panel_column_material = _beacon_material()
 	_cache_column = PropMeshes.scrap_beacon_column(0.20, 0.03, CACHE_COLUMN)
 	if not _pickup_meshes().is_empty():
-		_material = _pickup_material(Palette.ARC)
-		_cluster_material = _pickup_material(Palette.AMBER)
+		_material = pickup_material(Palette.ARC)
+		_cluster_material = pickup_material(Palette.AMBER)
 		_material.resource_name = "field"
 		_cluster_material.resource_name = "field"
 	if _cog_model != null:
@@ -116,7 +115,7 @@ func setup() -> void:
 		_cog_material = _cog_glow()
 
 
-static func _pickup_material(color: Color) -> ShaderMaterial:
+static func pickup_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/pickup.gdshader")
 	material.set_shader_parameter("glow_color", color)
@@ -131,7 +130,7 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 
 
 static func _cog_glow() -> ShaderMaterial:
-	var material := _pickup_material(Palette.SAND)
+	var material := pickup_material(Palette.SAND)
 	material.set_shader_parameter("face_energy", 0.08)
 	material.set_shader_parameter("rim_energy", 1.35)
 	material.set_shader_parameter("emission_ceiling", 1.35)
@@ -157,7 +156,7 @@ static func warm_views() -> Array[Node3D]:
 	var meshes: Array[Mesh] = _pickup_meshes()
 	if meshes.is_empty():
 		return views
-	var material := _pickup_material(Palette.ARC)
+	var material := pickup_material(Palette.ARC)
 	for mesh in meshes + _recovery_mesh_cache:
 		var view := MeshInstance3D.new()
 		view.mesh = mesh
@@ -172,46 +171,42 @@ static func warm_views() -> Array[Node3D]:
 
 
 static func _pickup_meshes() -> Array[Mesh]:
-	if _pickup_assets.has(model_path):
-		_pickup_mesh_cache = _pickup_assets[model_path]["meshes"]
-		_recovery_mesh_cache = _pickup_assets[model_path]["recovery"]
-		_cog_model = _pickup_assets[model_path]["cog"]
-		return _pickup_mesh_cache
-	_pickup_mesh_cache = []
-	_recovery_mesh_cache = []
-	_cog_model = null
-	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene != null:
-			var parts := scene.find_children("*", "MeshInstance3D", true, false)
-			if parts.size() == PICKUP_VARIANTS.size() + 1:
-				for variant in PICKUP_VARIANTS:
-					var part := scene.find_child(variant, true, false) as MeshInstance3D
-					if not _valid_pickup(part):
-						_pickup_mesh_cache.clear()
-						break
-					_pickup_mesh_cache.append(part.mesh)
-				var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
-				_cog_model = cog.mesh if _valid_pickup(cog) else null
-			scene.free()
+	var got: Dictionary = ModelFile.held(model_path, "scrap_field", _read_pickups, {})
+	_pickup_mesh_cache = got.get("meshes", [] as Array[Mesh])
+	_recovery_mesh_cache = got.get("recovery", [] as Array[Mesh])
+	_cog_model = got.get("cog")
 	if _cog_model == null:
-		push_warning("scrap field: missing or malformed cog model; using cog disc fallback")
+		ModelFile.warn(model_path + "#cog", "scrap field: missing or malformed cog model; using cog disc fallback")
 	if _pickup_mesh_cache.is_empty():
-		push_warning("scrap field: missing or malformed model; using scrap box fallback")
-	else:
-		for mesh in _pickup_mesh_cache:
-			var arrays := mesh.surface_get_arrays(0)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i in vertices.size():
-				vertices[i] *= 1.75
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			var cluster := ArrayMesh.new()
-			cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			cluster.surface_set_material(0, mesh.surface_get_material(0))
-			_recovery_mesh_cache.append(cluster)
-	_pickup_assets[model_path] = {"meshes": _pickup_mesh_cache, "recovery": _recovery_mesh_cache, "cog": _cog_model}
+		ModelFile.warn(model_path + "#pickups", "scrap field: missing or malformed model; using scrap box fallback")
 	return _pickup_mesh_cache
+
+
+static func _read_pickups(scene: Node) -> Dictionary:
+	var meshes: Array[Mesh] = []
+	var recovery: Array[Mesh] = []
+	var cog_mesh: Mesh = null
+	var parts := scene.find_children("*", "MeshInstance3D", true, false)
+	if parts.size() == PICKUP_VARIANTS.size() + 1:
+		for variant in PICKUP_VARIANTS:
+			var part := scene.find_child(variant, true, false) as MeshInstance3D
+			if not _valid_pickup(part):
+				meshes.clear()
+				break
+			meshes.append(part.mesh)
+		var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
+		cog_mesh = cog.mesh if _valid_pickup(cog) else null
+	for mesh in meshes:
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in vertices.size():
+			vertices[i] *= 1.75
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		var cluster := ArrayMesh.new()
+		cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		cluster.surface_set_material(0, mesh.surface_get_material(0))
+		recovery.append(cluster)
+	return {"meshes": meshes, "recovery": recovery, "cog": cog_mesh}
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:
@@ -256,17 +251,11 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 				_add_cog(terrain.drop_point(gear.x, gear.y, 1.4), COG_LINE_VALUE)
 
 
-# Scrap along a map's trail, laid to the beat (ruling cd): one piece every spacing_m of ground rolled, in phrases of
-# `phrase` pieces with `rest` empty beats between, so a ball holding its speed takes them in time and the pickup ladder
-# climbs once a phrase. Adds to what lay_out laid. It draws no rng and lays no gears: the same stage always has the same
-# trail. A piece is a pickup like any other (1 scrap and 1 mass, and it fires the on-pickup procs), so a whole trail is
-# about 100 mass, a fifth of a heft step: something to follow and hear far more than power.
 func lay_trail(terrain, trail: Dictionary) -> void:
 	for spot in trail_spots(trail, func(x: float, z: float) -> float: return terrain.height(x, z)):
 		_trail[_add(spot + Vector3.UP * TRAIL_OVER_GROUND)] = true
 
 
-# Where the trail's pieces still on the field float, in the order laid.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for item in _items:
@@ -275,14 +264,6 @@ func trail_points() -> Array[Vector3]:
 	return out
 
 
-# Where a trail's pieces stand on the ground, in line order. The line is walked in TRAIL_STEP_M steps and measured over
-# the ground it crosses (ground: Callable (x, z) -> height), so a slope keeps the same rolled distance between pieces.
-# The beats keep counting where no piece can stand, and that beat stays empty:
-#   a ledge   a step steeper than TRAIL_DROP is flown, not rolled: its run counts only up to a step short of the next
-#             beat, so no piece stands on its face and the piece due there stands a step past its foot instead (the
-#             beat slips by that much, and a long face holds one beat, not several);
-#   a gap     trail["gaps"], [from, to] in metres of plan distance along the line: a built ramp over the ground.
-# Beat 0 is the line's start and stays empty (the drop-in); a phrase the line ends inside is left out whole.
 static func trail_spots(trail: Dictionary, ground: Callable) -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	var points: PackedVector2Array = trail.get("points", PackedVector2Array())
@@ -338,7 +319,6 @@ func clear() -> void:
 	_trail.clear()
 
 
-# Scrap pieces and recovery clusters on the field; gears and panels are counted apart.
 func count() -> int:
 	return _items.size() - _cogs.size() - _panels.size()
 
@@ -347,8 +327,6 @@ func panel_count() -> int:
 	return _panels.size()
 
 
-# Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
-# marking them caught so the normal magnet pull completes collection without exposing _items/_caught.
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
 	var pulled := 0
 	for item in _items:
@@ -363,7 +341,6 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
-# One grey panel dropped at `at`, waiting for the ball like a gear: the panel's own kit plate, lying flat.
 func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false) -> void:
 	var plate := ground_plate(panel_id)
 	var item := _add(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
@@ -389,8 +366,6 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		item.add_child(chime)
 
 
-# The kit plate panel_shell.gd bolts onto the ball for this panel, GROUND_PLATE times larger with its own two
-# materials; null when the plate does not load (panel_shell reports that), and the field draws its slate box.
 static func ground_plate(panel_id: String) -> Mesh:
 	var silhouette: String = Panels.ROWS[panel_id]["silhouette"] if Panels.ROWS.has(panel_id) else "tile"
 	if _ground_plates.has(silhouette):
@@ -411,13 +386,10 @@ static func ground_plate(panel_id: String) -> Mesh:
 	return plate
 
 
-# The rib caches still waiting on the ground.
 func cache_count() -> int:
 	return _caches.size()
 
 
-# Where each waiting rib cache stands, with its panel id: [{at, foot, id, item}], foot the ground it was
-# dropped on, which stays put while the magnet pulls the panel.
 func caches() -> Array:
 	var out := []
 	for item in _caches:
@@ -425,7 +397,6 @@ func caches() -> Array:
 	return out
 
 
-# Takes back every rib cache still waiting (a retry places the stage's caches again).
 func clear_caches() -> void:
 	for item in _caches.keys():
 		if is_instance_valid(item):
@@ -439,7 +410,6 @@ func cog_count() -> int:
 	return _cogs.size()
 
 
-# The cogs the field's gears hold.
 func cog_value() -> int:
 	var total := 0
 	for v in _cogs.values():
@@ -447,7 +417,6 @@ func cog_value() -> int:
 	return total
 
 
-# `amount` 1-cog gears in a ring around `at`, placed without the rng.
 func drop_cogs(at: Vector3, amount: int) -> void:
 	for i in amount:
 		var angle := TAU * i / float(maxi(1, amount))
@@ -455,7 +424,6 @@ func drop_cogs(at: Vector3, amount: int) -> void:
 	_fold_gears()
 
 
-# A Warden's cogs along the same line as its scrap, offset to one side.
 func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -> void:
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	var side := flat.cross(Vector3.UP).normalized() * COG_LINE_SIDE
@@ -465,7 +433,6 @@ func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -
 	_fold_gears()
 
 
-# Live recovery clusters, and the scrap they hold.
 func recovery_count() -> int:
 	return _value.size()
 
@@ -477,8 +444,6 @@ func recovery_value() -> int:
 	return total
 
 
-# Lays `amount` out as at most `count` valued clusters ahead of and beside `heading`, on
-# the ground. Never touches the ball: a spill is something to roll through, not a stop.
 func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count: int, rng: RandomNumberGenerator) -> void:
 	var n := clampi(mini(count, RECOVERY_MAX_CLUSTERS), 0, amount)
 	if n <= 0:
@@ -505,7 +470,6 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 	_fold_pieces()
 
 
-# The heft part of the reach, monotonic in heft and capped at 18 m.
 func heft_reach() -> float:
 	return minf(MAGNET_CAP, MAGNET_PER_ROOT_HEFT * sqrt(maxf(1.0, heft)) * magnet_scale)
 
@@ -514,12 +478,10 @@ func magnet_reach(ball_speed: float) -> float:
 	return heft_reach() + MAGNET_PER_SPEED * ball_speed
 
 
-# Pull scales by the same factor as the reach.
 func pull_scale() -> float:
 	return heft_reach() / MAGNET_PER_ROOT_HEFT
 
 
-# Scrap scattered along a line, for a Warden's payout thrown toward the gates.
 func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator) -> void:
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	for i in amount:
@@ -528,7 +490,6 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 	_fold_pieces()
 
 
-# Returns where each piece was taken this tick; the run state owns the total.
 func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_spin += delta * 2.4
 	recovered_values.clear()
@@ -584,15 +545,12 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				side = side.normalized() * float(_caught[item]) if side.length() > 0.01 else Vector3.ZERO
 				item.global_position += (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
 				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
-			# A panel turns upright so its light column stays a column.
 			if distance <= SPIN_RANGE or is_caught:
 				item.rotation = Vector3(0.0 if _panels.has(item) else _spin * 0.7, _spin, 0.0)
 		i -= 1
 	return taken
 
 
-# The swirl side of a caught piece: the bot's sign when it set one, else this field's catch serial,
-# so the sign alternates +1, -1, ... in catch order. Runtime identity never reaches the side.
 func _catch_side(item: MeshInstance3D) -> float:
 	if item.has_meta("bot_side"):
 		return float(item.get_meta("bot_side"))
@@ -611,12 +569,10 @@ func _forget(item: MeshInstance3D) -> void:
 	_trail.erase(item)
 
 
-# Loose scrap pieces: no recovery cluster, no gear.
 func _piece_total() -> int:
 	return _items.size() - _cogs.size() - _value.size() - _panels.size()
 
 
-# Folds the oldest uncaught loose pieces into the newest until the field is at the cap.
 func _fold_pieces() -> void:
 	var over := _piece_total() - max_pieces
 	var newest: MeshInstance3D = null
@@ -640,7 +596,6 @@ func _fold_pieces() -> void:
 		over -= 1
 
 
-# The same for gears: the folded gear's cogs add to the newest gear's value.
 func _fold_gears() -> void:
 	var over := _cogs.size() - max_gears
 	var newest: MeshInstance3D = null

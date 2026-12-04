@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -44,7 +45,7 @@ func _process(_delta: float) -> bool:
 		_game.flow.choose_class(0)
 	elif _step == 6:
 		_bodies()
-		_game.toggle_interpolation()
+		_game.display.toggle_interpolation()
 	elif _step == 12:
 		# A stage entry, a boss intro and a rescue place the ball this way: one reset_to, and the
 		# ball reads at the new spot at once so the lens can snap in the same breath.
@@ -72,7 +73,7 @@ func _process(_delta: float) -> bool:
 		if _ticks >= 12:
 			_t.check("FS-6 between ticks a rolling ball is drawn off its body", _frame_gap > 0.01, "largest gap %.4f m" % _frame_gap)
 			_t.check("FS-6 inside a tick the drawn place is the body's place", _tick_gap == 0.0, "largest gap %.4f m" % _tick_gap)
-			_game.toggle_interpolation()
+			_game.display.toggle_interpolation()
 			quit(_t.verdict())
 	return false
 
@@ -94,11 +95,11 @@ func _settings() -> void:
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 	_game.settings_store().load_saved()
-	_game.apply_saved_display(["--preset=high"])
+	_game.display.apply_saved_display(["--preset=high"])
 
 	# FS-1: wanted by default, and a test's tree stays as the bots run it.
-	_t.check("FS-1 on by default in the store and as the game's wish", _game.settings_store().frame_smoothing() and _game.frame_smoothing, "store %s wish %s" % [_game.settings_store().frame_smoothing(), _game.frame_smoothing])
-	_t.check("FS-1 a test's tree does not interpolate", not _game.interpolating() and not physics_interpolation, "tree %s" % physics_interpolation)
+	_t.check("FS-1 on by default in the store and as the game's wish", _game.settings_store().frame_smoothing() and _game.display.frame_smoothing, "store %s wish %s" % [_game.settings_store().frame_smoothing(), _game.display.frame_smoothing])
+	_t.check("FS-1 a test's tree does not interpolate", not _game.display.interpolating() and not physics_interpolation, "tree %s" % physics_interpolation)
 
 	# FS-2: the Display row saves the wish and reads it back.
 	var page = _game.get_node("PauseMenu").settings_page()
@@ -106,22 +107,22 @@ func _settings() -> void:
 	_t.eq("FS-2 the row reads on", page.read("frame_smoothing"), {"label": "Frame smoothing", "value": "", "pip": 1})
 	page.press("frame_smoothing")
 	_t.eq("FS-2 the row reads off", page.read("frame_smoothing"), {"label": "Frame smoothing", "value": "", "pip": 0})
-	_t.check("FS-2 the store and the game hold it", not _game.settings_store().frame_smoothing() and not _game.frame_smoothing, "store")
+	_t.check("FS-2 the store and the game hold it", not _game.settings_store().frame_smoothing() and not _game.display.frame_smoothing, "store")
 	_t.check("FS-2 off round-trips through save and load", not SettingsStore.new(dir).frame_smoothing(), "reloaded")
-	_game.frame_smoothing = true
-	_game.apply_saved_display(["--preset=high"])
-	_t.check("FS-2 launch applies the saved wish", not _game.frame_smoothing, "wish after launch")
+	_game.display.frame_smoothing = true
+	_game.display.apply_saved_display(["--preset=high"])
+	_t.check("FS-2 launch applies the saved wish", not _game.display.frame_smoothing, "wish after launch")
 	page.press("frame_smoothing")
-	_t.check("FS-2 on again, and the test's tree still does not interpolate", SettingsStore.new(dir).frame_smoothing() and _game.frame_smoothing and not _game.interpolating(), "restored")
+	_t.check("FS-2 on again, and the test's tree still does not interpolate", SettingsStore.new(dir).frame_smoothing() and _game.display.frame_smoothing and not _game.display.interpolating(), "restored")
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 
 	# FS-3: the session switch (F3 under --dev) turns the tree's interpolation on and off, and
 	# the engine's jitter fix rests while it is on.
 	var jitter := Engine.physics_jitter_fix
-	_t.check("FS-3 the switch turns it on", _game.toggle_interpolation() and physics_interpolation, "tree %s" % physics_interpolation)
+	_t.check("FS-3 the switch turns it on", _game.display.toggle_interpolation() and physics_interpolation, "tree %s" % physics_interpolation)
 	_t.near("FS-3 the jitter fix rests while smoothing is on", Engine.physics_jitter_fix, 0.0)
-	_t.check("FS-3 the switch turns it off", not _game.toggle_interpolation() and not physics_interpolation, "tree %s" % physics_interpolation)
+	_t.check("FS-3 the switch turns it off", not _game.display.toggle_interpolation() and not physics_interpolation, "tree %s" % physics_interpolation)
 	_t.near("FS-3 the jitter fix is back", Engine.physics_jitter_fix, jitter)
 
 
@@ -133,5 +134,5 @@ func _bodies() -> void:
 	for node: Node3D in _game.find_children("*", "Node3D", true, false):
 		if node.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_ON:
 			asking.append(String(_game.get_path_to(node)))
-	_t.eq("FS-4 only the ball's body asks for interpolation", asking, [String(_game.get_path_to(_game.player._rigid))])
-	_t.check("FS-4 the ball's body is interpolated and the lens is not", _game.player._rigid.is_physics_interpolated() and not _game.camera.is_physics_interpolated() and not _game.camera.cam.is_physics_interpolated(), "modes")
+	_t.eq("FS-4 only the ball's body asks for interpolation", asking, [String(_game.get_path_to(_game.player.body()))])
+	_t.check("FS-4 the ball's body is interpolated and the lens is not", _game.player.body().is_physics_interpolated() and not _game.camera.is_physics_interpolated() and not _game.camera.cam.is_physics_interpolated(), "modes")

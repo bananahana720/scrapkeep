@@ -3,7 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 # KF3 (wardens/swarm.md sections 3 and 4): the swarm's two mountings through its driver,
 # src/combat/warden_swarm.gd, in a stepped headless fight on the alpha table, counted in
@@ -141,7 +141,7 @@ func _attach() -> Object:
 		return null
 	_warden.set_harpoon_anchor(true)
 	_warden.set_mount_driver(script.new())
-	_warden._pulse_clock = 0.0
+	_warden.set_pulse_clock(0.0)
 	return _warden.mount_driver
 
 
@@ -237,7 +237,7 @@ func _hoist_cycle(driver) -> void:
 	var classes: Array = []
 	var top := 0.0
 	var pulses: int = _warden.pulses
-	var charging: bool = _warden._charging
+	var charging: bool = _warden.is_charging()
 	var pulse_phases: Array = []
 	var charge_phases: Array = []
 	for i in _ticks(2.0 * (2.0 * (DWELL + MOVE)) + 0.5):
@@ -250,9 +250,9 @@ func _hoist_cycle(driver) -> void:
 		if _warden.pulses > pulses:
 			pulses = _warden.pulses
 			pulse_phases.append(float(driver.clock))
-		if _warden._charging and not charging:
+		if _warden.is_charging() and not charging:
 			charge_phases.append(float(driver.clock))
-		charging = _warden._charging
+		charging = _warden.is_charging()
 	var runs := _runs(classes)
 	var lows := []
 	var highs := []
@@ -343,7 +343,7 @@ func _ride(_driver) -> void:
 		_player.reset_to(stand)
 		_quiet()
 		await physics_frame
-	_warden._pulse_clock = 0.0
+	_warden.set_pulse_clock(0.0)
 	_facts.clear()
 	_player.grapple_to(_warden.hardpoint_at(0), Vector3.UP, _warden)
 	_source.hold = {"harpoon_held": true}
@@ -386,7 +386,7 @@ func _snip(driver) -> void:
 		_quiet()
 		await physics_frame
 		guard += 1
-	_warden._pulse_clock = _warden.PULSE_CYCLE
+	_warden.set_pulse_clock(_warden.PULSE_CYCLE)
 	var hang: Vector3 = _warden.hardpoint_at(0) + Vector3.DOWN * 6.0
 	_player.reset_to(hang, _side * 6.0)
 	_player.grapple_to(_warden.hardpoint_at(0), Vector3.UP, _warden)

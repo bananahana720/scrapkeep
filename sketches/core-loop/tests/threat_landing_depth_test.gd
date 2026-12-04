@@ -2,7 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # PF-52: a hostile landing's flash, crack ring and dust (TINTED_LAYERS) drew with no depth test in

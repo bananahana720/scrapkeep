@@ -5,6 +5,7 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const Game := preload("res://src/game.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 # W16-1: shots aim from the lens rest. Camera kick, shake jitter and the comfort Screen
 # shake row move the picture, never where a shot lands. Part a measures the stand-in rig
@@ -197,6 +198,6 @@ func _real_game() -> void:
 	var at_lens: Vector3 = Hitscan.aim(space, lens, forward, ball, REACH)["point"]
 	_t.check("b3 the shot lands where the rest aims", at_origin.is_equal_approx(at_rest), "point %s rest point %s" % [at_origin, at_rest])
 	_t.check("b3 the shaken lens would have moved the shot", at_lens.distance_to(at_rest) > SHOT_LEAK, "lens point moved %.4f m" % at_lens.distance_to(at_rest))
-	var source := FileAccess.get_file_as_string("res://src/game.gd")
+	var source := SourceScan.text(_t, "res://src/game.gd")
 	_t.check("b4 the harpoon aim reads the camera's aim functions", source.contains("aim_along(camera.aim_origin(), camera.aim_forward())"))
 	_t.check("b4 the harpoon aim no longer reads the shaken lens", not source.contains("aim_along(camera.cam.global_position"))

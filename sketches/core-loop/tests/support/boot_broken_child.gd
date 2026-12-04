@@ -1,15 +1,5 @@
 extends SceneTree
 
-# boot_card_test's build whose game does not load, run in its own process because the boot's answer
-# is an error line and an exit code. The first user argument picks the case:
-#   sync     no card; the game scene's script does not parse
-#   missing  no card; the game scene is not there
-#   play     the card, then its button
-#   close    the card, then a window close
-# The broken scene is written under user:// at run time (a script that does not parse cannot live in
-# the repository), in a folder named for this process because user:// is shared by every worktree.
-# The process leaves with the boot's own exit code; 3 means the boot never answered.
-
 const BOOT_SCENE := "res://src/boot/boot.tscn"
 const FRAMES_MAX := 2000
 
@@ -21,8 +11,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# The watchdog counts frames here, not at the end of _run: a boot that goes wrong can end that
-# coroutine, and the process would then never leave.
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames == FRAMES_MAX:
@@ -49,7 +37,6 @@ func _run() -> void:
 		return
 	while is_instance_valid(boot) and boot._play.text != "Quit":
 		await process_frame
-	# A card that never said so is left to the watchdog: its button would start a game that is not there.
 	if not is_instance_valid(boot):
 		return
 	print("BOOT_CHILD play=%s disabled=%s focus=%s game=%s status=%s" % [boot._play.text, boot._play.disabled, boot._play.has_focus(), root.get_node_or_null("Game") != null, boot._status.text])

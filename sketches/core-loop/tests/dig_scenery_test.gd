@@ -84,7 +84,7 @@ func _check_tyres(scenery: Node) -> void:
 	var packed := load(CART + "ore_cart_body.glb") as PackedScene
 	var body_scene := packed.instantiate()
 	for socket: Node3D in body_scene.find_children("socket_wheel_*", "Node3D", true, false):
-		sockets.append(Scenery._relative(socket, body_scene))
+		sockets.append(ModelFile.relative(socket, body_scene))
 	body_scene.free()
 	t.eq("(1) ore cart body carries four wheel sockets", sockets.size(), 4)
 	# A headless renderer keeps no instance buffer, so placements come from the batch's origins:
@@ -235,7 +235,7 @@ func _run() -> void:
 	Preset.apply("target")
 	t.check("(4) the target look keeps the Dig stone slot resource (GraphicsPreset skips prebuilt slots)", ground_view.material_override == stone, str(ground_view.material_override))
 	ground_view.material_override = null
-	(stage_root.find_child("GroundBeds", true, false) as Node)._sync_dressing()
+	(stage_root.find_child("GroundBeds", true, false) as Node).sync_dressing()
 	t.check("(4) the beds stand in under the target preset too", ground_view.material_override == stone, str(ground_view.material_override))
 	Preset.apply(before)
 	t.check("(4) beds return after the target preset", ground_view.material_override == stone, str(ground_view.material_override))

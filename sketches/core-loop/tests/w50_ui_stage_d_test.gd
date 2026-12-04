@@ -21,13 +21,12 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const LogbookPage := preload("res://src/ui/logbook_page.gd")
-const MetaPage := preload("res://src/ui/meta_page.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const Push := preload("res://tests/workshop/push.gd")
+const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("w50_ui_stage_d_test")
@@ -79,7 +78,7 @@ func _run() -> void:
 	await _check_hud_consumable_carousel_and_shop_faces()
 	_check_settings_and_callers_and_slop_guards()
 
-	Consumables.reset_for_tests()
+	ModelFile.reset_for_tests()
 	_game.queue_free()
 	quit(_t.verdict())
 
@@ -140,13 +139,6 @@ func _check_work_orders_licenses_overrides() -> void:
 	page.show_tab("overrides")
 	_t.check("unlocked override code toggles ON", page.press_override("code_glass_rail") and "code_glass_rail" in MetaOptions.active_overrides(profile))
 	_t.check("unlocked override code toggles OFF", page.press_override("code_glass_rail") and MetaOptions.active_overrides(profile).is_empty())
-
-	# Standalone MetaPage also exposes override rows cleanly while keeping legacy rows/level_text intact.
-	var meta := MetaPage.new()
-	meta.refresh(profile)
-	_t.eq("MetaPage keeps legacy rows keys", meta.rows.keys(), MetaOptions.ids())
-	_t.eq("MetaPage adds all 6 override_rows", meta.override_rows.size(), MetaOptions.OVERRIDE_CODES.size())
-	meta.free()
 
 	# Escape closes Work Orders cleanly back to title.
 	Push.key(root, KEY_ESCAPE)
@@ -427,14 +419,20 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	# Switch to "fab" face: Scrapper + Part Press.
 	ws.counter.set_face("fab")
 	await _frames(2)
+	var readout := []
+	for i in 3:
+		var ingot_tile = ws.counter.tile_for("ingot_readout", i)
+		readout.append([ingot_tile.rec["tier"], ingot_tile.rec["rarity"], ingot_tile.rec["name"]] if ingot_tile != null else null)
+	_t.eq("the ingot readout shows each tier's rarity and name in tier order", readout, [[1, "common", "Common ingots"], [2, "rare", "Rare ingots"], [3, "relic", "Relic ingots"]])
+	_t.check("the ingot readout has no fourth tile", ws.counter.tile_for("ingot_readout", 3) == null)
 	var scrap0 = ws.counter.tile_for("scrap", 0)
 	var press0 = ws.counter.tile_for("press", 0)
 	_t.check("Shop fab face shows Scrapper and Part Press tiles", scrap0 != null and press0 != null)
 	var scrapped_id := String(scrap0.rec["part_id"])
 	ws.counter.press(scrap0)
 	await _frames(1)
-	var t_scrapped := Fabricators.tier_of(scrapped_id)
-	_t.check("Scrapper tile converts part to rarity-matched Scrap Ingot", Fabricators.ingot_count(run, t_scrapped) >= 1)
+	var t_scrapped := Fabricators.tier_of(scrapped_id, run)
+	_t.check("Scrapper tile converts part to rarity-matched Scrap Ingot", run.ingot_count(t_scrapped) >= 1)
 	var press_target = ws.counter.tile_for("press", 0)
 	if press_target != null:
 		var target_id := String(press_target.rec["part_id"])

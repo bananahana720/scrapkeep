@@ -2,8 +2,9 @@ extends SceneTree
 
 const Warden := preload("res://src/combat/warden.gd")
 const Reactor := preload("res://src/combat/warden_reactor.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 # W1-67, the Wardens escalate (gameplay critique finding 5). The pulse cycle shrinks by the stage's
 # ratchet (challenge dial warden.pulse_ratchet_by_stage) for each chunk lost, the tell never shrinks,
@@ -35,10 +36,13 @@ class Mount extends Node3D:
 	var fleet = null
 	var world_root: Node = null
 	var lost := 0
-	var _charging := false
-	var _pulse_clock := 0.0
+	var charging := false
 	var _charge_time := 0.0
 	var _posture = Reactor.DamPosture.new({})
+	func is_charging() -> bool:
+		return charging
+	func pulse_clock() -> float:
+		return 0.0
 	func chunks_lost() -> int:
 		return lost
 	func cycle_now() -> float:
@@ -47,6 +51,8 @@ class Mount extends Node3D:
 		return home + Vector3.UP * 5.0
 	func flat_to_ball() -> Vector3:
 		return Vector3.FORWARD
+	func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> void:
+		FxLibrary.burst(parent, id, at, count, tint, toward, isolate)
 
 
 var _t := T.new("warden_ratchet_test")
@@ -123,7 +129,7 @@ func _lanes() -> void:
 	_t.check("the whole sheet carries both sides", d.in_sheet(m, mid + right * 8.0) and d.in_sheet(m, mid - right * 8.0))
 	for lost in [1, 2, 3]:
 		m.lost = lost
-		m._charging = true
+		m.charging = true
 		d.on_charge(m, 2.0)
 		_t.check("%d lost: one half opens" % lost, d.lane in [1, -1], str(d.lane))
 		var drawn := _drawn(root)
@@ -157,7 +163,7 @@ func _drawn(root: Node) -> Array:
 func _cancelled(d, m, root) -> bool:
 	d.sheet_left = 0.0
 	d.on_charge(m, 2.0)
-	m._charging = false
+	m.charging = false
 	d.step(m, 1.0 / 90.0)
 	return not is_instance_valid(d._sheet_view)
 

@@ -1,6 +1,6 @@
 extends "res://src/combat/counter.gd"
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
@@ -66,8 +66,6 @@ var _swoop_dir := Vector3.FORWARD
 var _swoop_hit := false
 var _swoop_ridden := false
 var _wake_mesh: Node3D = null
-static var _warned_asset := false
-static var _shared: Dictionary = {}
 var _windup_rig: Skeleton3D
 var _wing_bones: Array[int] = []
 var _paw_bones: Array[int] = []
@@ -124,56 +122,35 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_three/enemy_kite_drone.glb"
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	return ModelFile.held("res://assets/models/world_three/enemy_kite_drone.glb", "kite_drone", func(root: Node) -> Dictionary: return _cast(root), {})
+
+
+static func _cast(root: Node) -> Dictionary:
+	var rig := root.find_child("Skeleton3D", true, false) as Skeleton3D
 	if rig == null:
-		scene.free()
-		return _shared
+		return {}
 	var meshes := []
-	var painted := Palette.solid(Color.WHITE)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	preload("res://src/presentation/world23_chunk_craft.gd").enrich_standard_pbr(painted, 0.34, 0.35)
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	preload("res://src/presentation/craft/craft_lookdev.gd").enrich_standard_pbr(painted, 0.34, 0.35)
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var source := node as MeshInstance3D
 		var mesh: Mesh = source.mesh.duplicate()
 		var flash := []
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("kite_drone: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "kite_drone") == "fleet_paint":
 				flash.append(i)
 			mesh.surface_set_material(i, painted)
 		meshes.append({"name": source.name, "mesh": mesh, "skin": source.skin,
-			"xform": _asset_transform(source, scene), "flash": flash})
-	rig.transform = _asset_transform(rig, scene)
+			"xform": ModelFile.relative(source, root), "flash": flash})
+	rig.transform = ModelFile.relative(rig, root)
 	for child in rig.get_children():
 		child.free()
 	rig.get_parent().remove_child(rig)
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"rig": packed_rig, "meshes": meshes}
-	scene.free()
-	return _shared
-
-
-static func _asset_transform(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var parent := node.get_parent() as Node3D
-	while parent != null and parent != scene:
-		xform = parent.transform * xform
-		parent = parent.get_parent() as Node3D
-	return xform
+	return {"rig": packed_rig, "meshes": meshes}
 
 
 func _pose() -> void:

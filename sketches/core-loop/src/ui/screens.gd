@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const OddsReadout := preload("res://src/ui/odds_readout.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const Palette := preload("res://src/core/palette.gd")
 const SummaryRows := preload("res://src/ui/summary_rows.gd")
@@ -34,6 +34,7 @@ const DeathTips := preload("res://src/core/death_tips.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ChasePlate := preload("res://src/ui/chase_plate.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 
 const FADE_IN := 0.3
@@ -114,6 +115,7 @@ var _settings
 var _camp
 var _jukebox
 var _radio
+var _pages: Array[Control] = []
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
@@ -141,7 +143,7 @@ func setup(game_ref) -> void:
 	game = game_ref
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
 	_veil = ColorRect.new()
 	_veil.color = Color(Palette.CHARCOAL, 0.84)
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -201,7 +203,7 @@ func setup(game_ref) -> void:
 	_help = HelpPage.new()
 	_help.tuning = game.tuning
 	_help.visible = false
-	_help.back.pressed.connect(_press.bind("key_h"))
+	_help.back.pressed.connect(press_key.bind("key_h"))
 	_content.add_child(_help)
 	_achievements = AchievementsPage.new()
 	_achievements.visible = false
@@ -223,40 +225,41 @@ func setup(game_ref) -> void:
 	_settings.back_requested.connect(toggle_settings)
 	_content.add_child(_settings)
 	_breath_row = ChoiceButton.new("breath", "key_b", "")
-	_breath_row.pressed.connect(_press.bind("key_b"))
+	_breath_row.pressed.connect(press_key.bind("key_b"))
 	_breath_row.visible = false
 	_breath_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_breath_row)
 	_camp = CampMenu.new()
 	_camp.visible = false
-	_camp.button_for("launch").pressed.connect(_press.bind("key_space"))
+	_camp.button_for("launch").pressed.connect(press_key.bind("key_space"))
 	_camp.button_for("work_orders").pressed.connect(toggle_work_orders)
 	_camp.button_for("logbook").pressed.connect(toggle_logbook)
-	_camp.button_for("achievements").pressed.connect(_press.bind("key_a"))
-	_camp.button_for("settings").pressed.connect(_press.bind("key_s"))
-	_camp.back.pressed.connect(_press.bind("key_k"))
+	_camp.button_for("achievements").pressed.connect(press_key.bind("key_a"))
+	_camp.button_for("settings").pressed.connect(press_key.bind("key_s"))
+	_camp.back.pressed.connect(press_key.bind("key_k"))
 	_camp.companion_button().pressed.connect(walk_companion)
-	_camp.button_for("jukebox").pressed.connect(_press.bind("key_j"))
+	_camp.button_for("jukebox").pressed.connect(press_key.bind("key_j"))
 	_content.add_child(_camp)
 	_camp.customize.back_requested.connect(_sync_walk)
 	_jukebox = JukeboxPage.new()
 	_jukebox.visible = false
-	_jukebox.sleeve_chosen.connect(_spin_toggle)
-	_jukebox.play_button.pressed.connect(_press.bind("key_space"))
+	_jukebox.game = game
+	_jukebox.play_button.pressed.connect(press_key.bind("key_space"))
 	for i in 3:
-		_jukebox.detent_button(i).pressed.connect(_press.bind("key_%d" % (i + 1)))
-	_jukebox.back.pressed.connect(_press.bind("key_j"))
+		_jukebox.detent_button(i).pressed.connect(press_key.bind("key_%d" % (i + 1)))
+	_jukebox.back.pressed.connect(press_key.bind("key_j"))
 	_content.add_child(_jukebox)
-	_camp.button_for("radio").pressed.connect(_press.bind("key_r"))
+	_camp.button_for("radio").pressed.connect(press_key.bind("key_r"))
 	_radio = RadioPage.new()
 	_radio.visible = false
-	_radio.track_chosen.connect(_radio_track)
+	_radio.track_chosen.connect(_radio_press)
 	_radio.tape_chosen.connect(func(i: int): radio_key(KEY_1 + i))
-	_radio.new_button.pressed.connect(_press.bind("key_n"))
-	_radio.shuffle_button.pressed.connect(_press.bind("key_x"))
-	_radio.tune_button.pressed.connect(_press.bind("key_t"))
-	_radio.back.pressed.connect(_press.bind("key_r"))
+	_radio.new_button.pressed.connect(press_key.bind("key_n"))
+	_radio.shuffle_button.pressed.connect(press_key.bind("key_x"))
+	_radio.tune_button.pressed.connect(press_key.bind("key_t"))
+	_radio.back.pressed.connect(press_key.bind("key_r"))
 	_content.add_child(_radio)
+	_pages = [_help, _achievements, _work_orders, _logbook, _settings, _camp, _jukebox, _radio]
 	_ending = VBoxContainer.new()
 	_ending.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ending.add_theme_constant_override("separation", 24)
@@ -374,14 +377,8 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
-	_help.visible = false
-	_achievements.visible = false
-	_work_orders.visible = false
-	_logbook.visible = false
-	_settings.visible = false
-	_camp.visible = false
-	_jukebox.visible = false
-	_radio.visible = false
+	for page in _pages:
+		page.visible = false
 	_ending.visible = false
 	_ending_left = 0.0
 	_prologue_line = -1
@@ -646,24 +643,32 @@ func _prologue_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func toggle_help() -> void:
+func _other_page_open(except: Array) -> bool:
+	return _pages.any(func(page: Control) -> bool: return page.visible and not page in except)
+
+
+func _toggle_page(page: Control, except: Array, opened: Callable, closed: Callable) -> void:
 	_close_camp_silently()
-	if _state != "title" or _achievements.visible or _settings.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _other_page_open(except):
 		return
-	var opening: bool = not _help.visible
-	if opening:
+	if not page.visible:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
-		_help.visible = true
-		_help.page_button.grab_focus()
+		page.visible = true
+		opened.call()
 	else:
-		_help.visible = false
+		page.visible = false
 		_actions.visible = true
+		closed.call()
+	_fade(true)
+
+
+func toggle_help() -> void:
+	_toggle_page(_help, [_help, _camp, _jukebox, _radio], func() -> void: _help.page_button.grab_focus(), func() -> void:
 		_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
 		var help_button = button_for("help")
 		if help_button != null:
-			help_button.grab_focus()
-	_fade(true)
+			help_button.grab_focus())
 
 
 func help_open() -> bool:
@@ -671,60 +676,24 @@ func help_open() -> bool:
 
 
 func toggle_achievements() -> void:
-	_close_camp_silently()
-	if _state != "title" or _help.visible or _settings.visible or _work_orders.visible or _logbook.visible:
-		return
-	var opening: bool = not _achievements.visible
-	if opening:
-		_actions.visible = false
-		_show("", Palette.AMBER, "")
-		_achievements.visible = true
+	_toggle_page(_achievements, [_achievements, _camp, _jukebox, _radio], func() -> void:
 		_achievements.refresh(game.ctx.profile, game.progress, game.tuning != null and game.tuning.sitting())
 		_achievements.back.set_key("key_esc")
-		_sync_walk()
-	else:
-		_achievements.visible = false
-		_actions.visible = true
-		_back_to_base()
-	_fade(true)
+		_sync_walk(), _back_to_base)
 
 
 func toggle_work_orders() -> void:
-	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _logbook.visible:
-		return
-	var opening: bool = not _work_orders.visible
-	if opening:
-		_actions.visible = false
-		_show("", Palette.AMBER, "")
-		_work_orders.visible = true
+	_toggle_page(_work_orders, [_work_orders, _camp, _jukebox, _radio], func() -> void:
 		_work_orders.refresh(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 		_sync_walk()
-		_work_orders.focus_first()
-	else:
-		_work_orders.visible = false
-		_actions.visible = true
-		_back_to_base()
-	_fade(true)
+		_work_orders.focus_first(), _back_to_base)
 
 
 func toggle_logbook() -> void:
-	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _work_orders.visible:
-		return
-	var opening: bool = not _logbook.visible
-	if opening:
-		_actions.visible = false
-		_show("", Palette.AMBER, "")
-		_logbook.visible = true
+	_toggle_page(_logbook, [_logbook, _camp, _jukebox, _radio], func() -> void:
 		_logbook.refresh(game.ctx.codex, game.ctx.profile, game.tuning != null and game.tuning.sitting(), _journal_pages())
 		_sync_walk()
-		_logbook.focus_first()
-	else:
-		_logbook.visible = false
-		_actions.visible = true
-		_back_to_base()
-	_fade(true)
+		_logbook.focus_first(), _back_to_base)
 
 
 func _open_work_orders_from_achievements() -> void:
@@ -747,28 +716,17 @@ func _journal_pages() -> Array:
 
 
 func toggle_settings() -> void:
-	_close_camp_silently()
-	if _state != "title" or _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible:
-		return
-	var opening: bool = not _settings.visible
-	if opening:
-		_actions.visible = false
-		_show("", Palette.AMBER, "")
-		_settings.visible = true
+	_toggle_page(_settings, [_settings, _camp, _jukebox, _radio], func() -> void:
 		_settings.refresh()
 		_settings.focus("fullscreen")
 		refresh_lab_row()
-		_sync_walk()
-	else:
-		_settings.visible = false
-		_actions.visible = true
+		_sync_walk(), func() -> void:
 		_breath_row.visible = false
-		_back_to_base()
-	_fade(true)
+		_back_to_base())
 
 
 func toggle_camp() -> void:
-	if _state != "title" or _help.visible or _achievements.visible or _settings.visible or _work_orders.visible or _logbook.visible:
+	if _state != "title" or _other_page_open([_camp, _jukebox, _radio]):
 		return
 	if _walking:
 		if not walk_live():
@@ -835,7 +793,7 @@ func walk_live() -> bool:
 
 
 func page_open() -> bool:
-	if _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _settings.visible or _jukebox.visible or _radio.visible:
+	if _other_page_open([_camp]):
 		return true
 	if _camp.customize != null and _camp.customize.visible:
 		return true
@@ -980,7 +938,7 @@ func toggle_jukebox() -> void:
 		return
 	_camp.visible = false
 	_jukebox.visible = true
-	_refresh_jukebox()
+	_jukebox.redraw()
 	_show("MOSS'S JUKEBOX", Palette.AMBER, "")
 	_jukebox.focus_first()
 	_sync_walk()
@@ -1003,38 +961,10 @@ func jukebox_page():
 
 
 func jukebox_key(key: int) -> bool:
-	match key:
-		KEY_J, KEY_ESCAPE:
-			toggle_jukebox()
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			var id: String = _jukebox.focused_id()
-			var audio = _audio()
-			if audio != null and audio.spinning != "" and not _jukebox.is_found(id):
-				id = audio.spinning
-			_spin_toggle(id)
-		KEY_1, KEY_2, KEY_3:
-			var audio = _audio()
-			if audio != null:
-				audio.set_spin_detent(key - KEY_1)
-			_refresh_jukebox()
-	return true
-
-
-func _spin_toggle(id: String) -> void:
-	var audio = _audio()
-	if audio == null or id == "":
-		return
-	if audio.spinning == id:
-		audio.stop_spin()
-	elif _jukebox.is_found(id) and audio.spin(id):
-		audio.play("bay_jukebox", 0.0, 1.0, "UI")
-	_refresh_jukebox()
-
-
-func _refresh_jukebox() -> void:
-	var audio = _audio()
-	var sitting: bool = game.tuning != null and game.tuning.sitting()
-	_jukebox.refresh(game.ctx.profile, audio.spinning if audio != null else "", audio.spin_detent if audio != null else 2, sitting)
+	if key == KEY_J or key == KEY_ESCAPE:
+		toggle_jukebox()
+		return true
+	return _jukebox.press(key)
 
 
 func _audio():
@@ -1075,51 +1005,19 @@ func radio_page():
 
 
 func radio_key(key: int) -> bool:
-	var radio = game.radio_deck.radio
 	var focused: String = _radio.focused_id()
-	match key:
-		KEY_R, KEY_ESCAPE:
-			toggle_radio()
-			return true
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if focused != "":
-				_radio_track(focused.substr(2), focused[0] == "t")
-			return true
-		KEY_COMMA, KEY_PERIOD:
-			if focused.begins_with("t:"):
-				radio.nudge(radio.mixtape, focused.substr(2), -1 if key == KEY_COMMA else 1)
-		KEY_N:
-			var made: int = radio.new_mixtape()
-			if made >= 0:
-				radio.pick_mixtape(made)
-		KEY_X:
-			var rng := RandomNumberGenerator.new()
-			rng.randomize()
-			radio.shuffle_mixtape(radio.mixtape, rng)
-		KEY_T:
-			radio.tune(radio.MIXTAPE)
-		_:
-			if key >= KEY_1 and key < KEY_1 + radio.mixtapes.size():
-				radio.pick_mixtape(key - KEY_1)
-			else:
-				return true
-	_radio.refresh(game.ctx.profile, radio)
-	if focused != "":
-		_radio.focus(focused[0] == "t", focused.substr(2))
+	if key == KEY_R or key == KEY_ESCAPE:
+		toggle_radio()
+	else:
+		_radio_press(focused.substr(2), focused.begins_with("t:"), key)
 	return true
 
 
-func _radio_track(id: String, on_tape: bool) -> void:
-	var radio = game.radio_deck.radio
-	if on_tape:
-		radio.remove_from(radio.mixtape, id)
-	elif not radio.add_to(radio.mixtape, id):
-		radio.remove_from(radio.mixtape, id)
-	var audio = _audio()
-	if audio != null:
-		audio.play("flow_changed", 0.0, 1.0, "UI")
-	_radio.refresh(game.ctx.profile, radio)
-	_radio.focus(on_tape, id)
+func _radio_press(id: String, on_tape: bool, key := KEY_SPACE) -> void:
+	if game.radio_deck.press(key, id, on_tape):
+		_radio.refresh(game.ctx.profile, game.radio_deck.radio)
+		if id != "":
+			_radio.focus(on_tape, id)
 
 
 func _save_radio() -> void:
@@ -1187,7 +1085,7 @@ func refresh_lab_row() -> void:
 
 
 func overlay_open() -> bool:
-	return _help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _camp.visible or _walking or _jukebox.visible or _radio.visible or ending_open()
+	return _other_page_open([_settings]) or _walking or ending_open()
 
 
 func ending_open() -> bool:
@@ -1340,7 +1238,7 @@ func _input(event: InputEvent) -> void:
 	var quit := button_for("quit")
 	if code == KEY_C and _state == "summary":
 		if not game.workshop().companion_panel.is_open():
-			_press("key_c")
+			press_key("key_c")
 	elif code == KEY_O and _state == "title" and not overlay_open() and not _settings.visible:
 		toggle_work_orders()
 	elif code == KEY_L and _state == "title" and not overlay_open() and not _settings.visible:
@@ -1409,7 +1307,7 @@ func _action(id: String, key: String, words: String) -> void:
 	if id == "quit":
 		button.pressed.connect(func(): if not game.test_mode: get_tree().quit())
 	else:
-		button.pressed.connect(_press.bind(key))
+		button.pressed.connect(press_key.bind(key))
 	if id == "start":
 		_make_primary(button)
 	else:
@@ -1446,7 +1344,7 @@ func _companion_action() -> void:
 	_actions.add_child(button)
 
 
-func _press(key: String) -> void:
+func press_key(key: String) -> void:
 	var code := OS.find_keycode_from_string(Keycap.label(key))
 	game._screen_key(KEY_SPACE if _state == "summary" and code == KEY_C else code)
 
@@ -1627,7 +1525,7 @@ func _stat_cell(chip: Array) -> VBoxContainer:
 func _stamp(target: Label = null) -> void:
 	if target == null:
 		target = _title
-	if game.camera != null and game.camera.reduced_motion:
+	if Comfort.reduced_motion:
 		return
 	_stamp_tween = create_tween()
 	_stamp_tween.tween_callback(func():
@@ -1689,7 +1587,7 @@ func _fade(show: bool) -> void:
 
 
 func _layout_backdrop() -> void:
-	var title_deck: bool = _state == "title" and not (_help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _settings.visible or _camp.visible or _walking or _jukebox.visible or _radio.visible)
+	var title_deck: bool = _state == "title" and not (_other_page_open([]) or _walking)
 	_veil.anchor_left = 0.0
 	_veil.anchor_top = 0.0
 	_veil.anchor_right = 1.0
@@ -1860,7 +1758,7 @@ func _deal_card() -> bool:
 		return false
 	var def = classes[_deck.size()]
 	var card := ClassCard.new(def, "key_%d" % (_deck.size() + 1), width)
-	card.pressed.connect(_press.bind(card.key))
+	card.pressed.connect(press_key.bind(card.key))
 	_deck.append(card)
 	_lock_card(card)
 	return true
@@ -1912,7 +1810,7 @@ func _queue_level() -> void:
 		get_tree().process_frame.connect(_level_cards)
 
 
-# Godot Containers sort after physics ticks or at frame end, so on tickless frames process_frame fires before first layout.
+# quirk: Godot Containers sort after physics ticks or at frame end, so on tickless frames process_frame fires before first layout.
 func _level_cards() -> void:
 	var row := class_cards()
 	var ready: bool = not row.is_empty() and row.all(func(c): return c.laid_out())

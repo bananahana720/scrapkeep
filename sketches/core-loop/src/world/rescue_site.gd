@@ -4,10 +4,11 @@ extends Node3D
 const Interactables := preload("res://src/world/interactables.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
@@ -20,8 +21,6 @@ const POSE_BLEND := 0.15
 const FREE_MOVE := 0.45
 static var model_path := MODEL
 static var scarf_path := SCARF
-static var _shared := {}
-static var _warned := {}
 
 
 const BREAK_SECONDS := 2.0
@@ -225,7 +224,7 @@ class Cage extends "res://src/world/device.gd":
 			return
 		var rest := Vector3(0.0, 1.6, 2.1)
 		if _pilot.position.is_equal_approx(rest) or not _freed_now or not is_inside_tree() \
-				or EnemyMotion.motion_scale <= 0.0:
+				or Comfort.reduced_motion:
 			_pilot.position = rest
 			_pilot.rotation.y = PI
 			return
@@ -264,17 +263,15 @@ class Cage extends "res://src/world/device.gd":
 		owner_site.complete(quest)
 
 
+static func reset_for_tests() -> void:
+	model_path = MODEL
+	scarf_path = SCARF
+
+
 static func _scarf() -> Node3D:
-	var packed: PackedScene
-	if _shared.has(scarf_path):
-		packed = _shared[scarf_path]
-	elif ResourceLoader.exists(scarf_path):
-		packed = load(scarf_path) as PackedScene
-		_shared[scarf_path] = packed
+	var packed := ModelFile.kept(scarf_path)
 	if packed == null:
-		if not _warned.has(scarf_path):
-			_warned[scarf_path] = true
-			push_warning("rescue_site: %s missing; freed cages stand without the scarf" % scarf_path)
+		ModelFile.warn(scarf_path, "rescue_site: %s missing; freed cages stand without the scarf" % scarf_path)
 		return null
 	var scene := packed.instantiate()
 	var holder := Node3D.new()
@@ -295,59 +292,47 @@ static func _scarf() -> Node3D:
 
 
 static func _parts() -> Array:
-	if _shared.has(model_path):
-		return _shared[model_path]
-	var parts := []
-	var packed: PackedScene
-	if ResourceLoader.exists(model_path):
-		packed = load(model_path) as PackedScene
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene == null:
-			_shared[model_path] = []
-			_warned[model_path] = true
-			push_warning("rescue_site: %s cannot instantiate; keeping greybox" % model_path)
-			return []
-		var valid := scene is Node3D
-		var found := {}
-		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if view.mesh == null or view.mesh.get_surface_count() != 1:
-				valid = false
-				break
-			var source := view.mesh.surface_get_material(0)
-			var arrays := view.mesh.surface_get_arrays(0)
-			if source == null or source.resource_name not in ["cage_steel", "cage_signal"] \
-					or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_VERTEX] == null \
-					or arrays[Mesh.ARRAY_VERTEX].is_empty() \
-					or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
-				valid = false
-				break
-			var mesh := view.mesh.duplicate() as Mesh
-			var mat := Palette.solid(Color.WHITE)
-			mat.resource_name = source.resource_name
-			mat.vertex_color_use_as_albedo = true
-			mat.roughness = 0.72
-			mat.metallic = 0.25
-			mesh.surface_set_material(0, mat)
-			var xf := Transform3D.IDENTITY
-			var walk: Node = view
-			while walk != scene and walk != null:
-				if walk is Node3D:
-					xf = walk.transform * xf
-				walk = walk.get_parent()
-			found[String(view.name)] = true
-			parts.append({"name": String(view.name), "mesh": mesh, "xform": xf})
-		for required in REQUIRED:
-			valid = valid and found.has(required)
-		valid = valid and parts.size() == REQUIRED.size()
-		scene.free()
-		if not valid:
-			parts.clear()
-	_shared[model_path] = parts
-	if parts.is_empty() and not _warned.has(model_path):
-		_warned[model_path] = true
-		push_warning("rescue_site: %s missing or malformed; keeping greybox" % model_path)
+	var kit: Dictionary = ModelFile.held(model_path, "rescue_site", _cage, {})
+	var parts: Array = kit.get("parts", [])
+	if parts.is_empty() and not kit.get("broken", false):
+		ModelFile.warn(model_path, "rescue_site: %s missing or malformed; keeping greybox" % model_path)
 	return parts
+
+
+static func _cage(scene: Node) -> Dictionary:
+	if scene == null:
+		push_warning("rescue_site: %s cannot instantiate; keeping greybox" % model_path)
+		return {"parts": [], "broken": true}
+	var parts := []
+	var valid := scene is Node3D
+	var found := {}
+	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or view.mesh.get_surface_count() != 1:
+			valid = false
+			break
+		var source := view.mesh.surface_get_material(0)
+		var arrays := view.mesh.surface_get_arrays(0)
+		if source == null or source.resource_name not in ["cage_steel", "cage_signal"] \
+				or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_VERTEX] == null \
+				or arrays[Mesh.ARRAY_VERTEX].is_empty() \
+				or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
+			valid = false
+			break
+		var mesh := view.mesh.duplicate() as Mesh
+		var mat := PaletteMaterials.solid(Color.WHITE)
+		mat.resource_name = source.resource_name
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.72
+		mat.metallic = 0.25
+		mesh.surface_set_material(0, mat)
+		found[String(view.name)] = true
+		parts.append({"name": String(view.name), "mesh": mesh, "xform": ModelFile.relative(view, scene)})
+	for required in REQUIRED:
+		valid = valid and found.has(required)
+	valid = valid and parts.size() == REQUIRED.size()
+	if not valid:
+		parts.clear()
+	return {"parts": parts}
 
 
 func setup(ctx_ref, interact_ref) -> void:

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -26,7 +26,7 @@ const GLOW_LIMIT := 0.3
 const WELD := 0.0001
 const _CUSTOM := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2 | Mesh.ARRAY_FORMAT_CUSTOM3
 
-# Godot skins NORMAL and TANGENT, never CUSTOM0; skinned welded normals use the N/T frame (CUSTOM0.w > 0.5).
+# quirk: Godot skins NORMAL and TANGENT, never CUSTOM0; skinned welded normals use the N/T frame (CUSTOM0.w > 0.5).
 const SHADER := """shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled, skip_vertex_transform;
 uniform vec4 ink : source_color = vec4(0.08, 0.09, 0.11, 1.0);
@@ -224,7 +224,7 @@ static func drawable(mesh: Mesh, surface: int, mat: Material) -> bool:
 			return false
 		if base.emission_enabled and base.emission.get_luminance() * base.emission_energy_multiplier > GLOW_LIMIT:
 			return false
-		return not (mat == Palette.hazard_stripe() or (base.albedo_texture != null and base.albedo_texture == Threat.Painter.stripe_texture()))
+		return not (mat == PaletteMaterials.hazard_stripe() or (base.albedo_texture != null and base.albedo_texture == Threat.Painter.stripe_texture()))
 	if mat is ShaderMaterial:
 		var shader := (mat as ShaderMaterial).shader
 		if shader == null:

@@ -1,8 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const Projectile := preload("res://src/combat/projectile.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const SPECIAL_CUES := "res://src/combat/special_cues.gd"
 
 signal special_tell(moment: String)
@@ -72,19 +71,9 @@ var _flush_active := false
 var _pod_returned := false
 var _siren_fx_t := 0.0
 var _return_pod: Node3D
-static var _shared: Array = []
-static var _sockets: Dictionary = {}
-static var _asset_warned := false
-static var _packed_model: PackedScene
-static var _model_checked := false
 static var _body_shape: BoxShape3D
 static var _deck_shape: BoxShape3D
 static var _column_shapes: Dictionary = {}
-static var _mast_meshes: Dictionary = {}
-static var _mast_charcoal: StandardMaterial3D
-static var _mast_rust: StandardMaterial3D
-static var _pod_mesh: CapsuleMesh
-static var _pod_mat: StandardMaterial3D
 static var _special_cues = null
 static var _special_cues_checked := false
 static var _warmed := false
@@ -98,9 +87,7 @@ static func warm_shared() -> void:
 	_get_body_shape()
 	_get_deck_shape()
 	_get_column_shape(PERCH_HEIGHT)
-	_get_mast_meshes(PERCH_HEIGHT)
-	_get_pod_mesh()
-	_get_pod_mat()
+	PaletteMaterials.solid(Palette.BRASS, 0.6)
 	_get_special_cues()
 
 
@@ -127,89 +114,12 @@ static func _get_column_shape(height: float) -> BoxShape3D:
 	return _column_shapes[key] as BoxShape3D
 
 
-static func _get_pod_mesh() -> CapsuleMesh:
-	if _pod_mesh == null:
-		_pod_mesh = CapsuleMesh.new()
-		_pod_mesh.radius = POD_RADIUS
-		_pod_mesh.height = POD_RADIUS * 3.0
-	return _pod_mesh
-
-
-static func _get_pod_mat() -> StandardMaterial3D:
-	if _pod_mat == null:
-		_pod_mat = Palette.solid(Palette.BRASS, 0.6)
-	return _pod_mat
-
-
 static func _get_special_cues():
 	if not _special_cues_checked:
 		_special_cues_checked = true
 		if ResourceLoader.exists(SPECIAL_CUES):
 			_special_cues = load(SPECIAL_CUES)
 	return _special_cues
-
-
-static func _append_box(st: SurfaceTool, size: Vector3, center: Vector3) -> void:
-	var h := size * 0.5
-	var corners := [
-		center + Vector3(-h.x, -h.y, -h.z),
-		center + Vector3(h.x, -h.y, -h.z),
-		center + Vector3(h.x, h.y, -h.z),
-		center + Vector3(-h.x, h.y, -h.z),
-		center + Vector3(-h.x, -h.y, h.z),
-		center + Vector3(h.x, -h.y, h.z),
-		center + Vector3(h.x, h.y, h.z),
-		center + Vector3(-h.x, h.y, h.z),
-	]
-	var quads := [
-		[0, 1, 2, 3, Vector3(0, 0, -1)],
-		[5, 4, 7, 6, Vector3(0, 0, 1)],
-		[4, 0, 3, 7, Vector3(-1, 0, 0)],
-		[1, 5, 6, 2, Vector3(1, 0, 0)],
-		[3, 2, 6, 7, Vector3(0, 1, 0)],
-		[4, 5, 1, 0, Vector3(0, -1, 0)],
-	]
-	for q in quads:
-		st.set_normal(q[4])
-		st.add_vertex(corners[q[0]])
-		st.add_vertex(corners[q[1]])
-		st.add_vertex(corners[q[2]])
-		st.add_vertex(corners[q[0]])
-		st.add_vertex(corners[q[2]])
-		st.add_vertex(corners[q[3]])
-
-
-static func _get_mast_meshes(height: float) -> Dictionary:
-	var key := roundi(height * 10.0)
-	if _mast_meshes.has(key):
-		return _mast_meshes[key]
-	if _mast_charcoal == null:
-		_mast_charcoal = Palette.solid(Palette.CHARCOAL)
-	if _mast_rust == null:
-		_mast_rust = Palette.solid(Palette.RUST)
-	var h := float(key) * 0.1
-	var leg_at := MAST_WIDTH * 0.5 - 0.1
-	var st_frame := SurfaceTool.new()
-	st_frame.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in [-leg_at, leg_at]:
-		for z in [-leg_at, leg_at]:
-			_append_box(st_frame, Vector3(0.18, h, 0.18), Vector3(x, -h * 0.5, z))
-	_append_box(st_frame, DECK_SIZE, Vector3(0.0, -DECK_SIZE.y * 0.5, 0.0))
-	var st_rungs := SurfaceTool.new()
-	st_rungs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rungs := int(h / 1.6)
-	for i in rungs:
-		var y := -h + 0.8 + i * 1.6
-		_append_box(st_rungs, Vector3(MAST_WIDTH, 0.1, 0.1), Vector3(0.0, y, leg_at))
-		_append_box(st_rungs, Vector3(MAST_WIDTH, 0.1, 0.1), Vector3(0.0, y, -leg_at))
-		_append_box(st_rungs, Vector3(0.1, 0.1, MAST_WIDTH), Vector3(leg_at, y, 0.0))
-		_append_box(st_rungs, Vector3(0.1, 0.1, MAST_WIDTH), Vector3(-leg_at, y, 0.0))
-	var entry := {
-		"frame": st_frame.commit(),
-		"rungs": st_rungs.commit() if rungs > 0 else null,
-	}
-	_mast_meshes[key] = entry
-	return entry
 
 
 func _configure(threat: float) -> void:
@@ -238,7 +148,7 @@ func _build_crew() -> void:
 	shape.shape = _get_body_shape()
 	add_child(shape)
 	_base_color = Color.WHITE
-	_material = Palette.solid(_base_color)
+	_material = PaletteMaterials.solid(_base_color)
 	_material.vertex_color_use_as_albedo = true
 	_crew = null
 
@@ -261,14 +171,14 @@ func _build_tool() -> void:
 			"DispatcherBody":
 				mi.material_override = _material
 			"DispatcherSignal":
-				_signal_material = Palette.solid(Palette.BRASS, 0.0)
+				_signal_material = PaletteMaterials.solid(Palette.BRASS, 0.0)
 				_signal_material.vertex_color_use_as_albedo = true
 				mi.material_override = _signal_material
 			"DispatcherRadar":
 				mi.material_override = _material
 				if model == null:
 					_radar = mi
-	_mouth = _sockets.get("drop_mouth", _mouth)
+	_mouth = _model().sockets.get("drop_mouth", _mouth)
 
 
 func _fallback_body() -> void:
@@ -288,52 +198,37 @@ func _fallback_body() -> void:
 	var lamp := MeshInstance3D.new()
 	lamp.name = "DispatcherFallbackLamp"
 	lamp.mesh = EnemyBossCraft.brindle_cockpit_console(Vector3(0.5, 0.5, 0.5))
-	_signal_material = Palette.solid(Palette.BRASS, 0.0)
+	_signal_material = PaletteMaterials.solid(Palette.BRASS, 0.0)
 	lamp.material_override = _signal_material
 	lamp.position = Vector3(0.0, 1.6, 0.0)
 	pivot.add_child(lamp)
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	if not _model_checked:
-		_model_checked = true
-		_packed_model = load(MODEL) as PackedScene if ResourceLoader.exists(MODEL) else null
-	if _packed_model == null:
-		_asset_warning()
-		return []
-	var scene := _packed_model.instantiate() as Node3D
+	return _model().parts
+
+
+static func _model() -> Dictionary:
+	var model: Dictionary = ModelFile.held(MODEL, "dispatcher", func(root: Node) -> Dictionary: return _cast(root), {})
+	if model.is_empty():
+		ModelFile.warn("dispatcher", "dispatcher: missing or malformed model; using fallback body")
+		return {"parts": [], "sockets": {}}
+	return model
+
+
+static func _cast(root: Node) -> Dictionary:
 	var parts: Array = []
 	for part in ["DispatcherBody", "DispatcherRadar", "DispatcherSignal"]:
-		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		var mi := root.find_child(part, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
-			scene.free()
-			_asset_warning()
-			return []
-		parts.append({"name": part, "mesh": mi.mesh, "xform": _in_scene(mi, scene)})
+			return {}
+		parts.append({"name": part, "mesh": mi.mesh, "xform": ModelFile.relative(mi, root)})
+	var sockets := {}
 	for socket in ["drop_mouth", "Beacon", "RadarPivot", "perch_foot"]:
-		var node := scene.find_child(socket, true, false) as Node3D
+		var node := root.find_child(socket, true, false) as Node3D
 		if node != null:
-			_sockets[socket] = _in_scene(node, scene).origin
-	scene.free()
-	_shared = parts
-	return _shared
-
-
-static func _in_scene(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var ancestor := node.get_parent()
-	while ancestor != scene and ancestor is Node3D:
-		xform = (ancestor as Node3D).transform * xform
-		ancestor = ancestor.get_parent()
-	return xform
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("dispatcher: missing or malformed model; using fallback body")
+			sockets[socket] = ModelFile.relative(node, root).origin
+	return {"parts": parts, "sockets": sockets}
 
 
 func _perch() -> void:
@@ -350,8 +245,8 @@ func _perch() -> void:
 func _build_mast(height: float) -> void:
 	mast = StaticBody3D.new()
 	mast.name = "DispatchMast"
-	mast.collision_layer = 1
-	mast.collision_mask = 0
+	mast.collision_layer = PhysicsLayers.WORLD_MASK
+	mast.collision_mask = PhysicsLayers.NONE
 	add_child(mast)
 	mast.position = Vector3(0.0, -FLOOR_DROP, 0.0)
 	var column := CollisionShape3D.new()
@@ -435,7 +330,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_pod_from = to_global(_mouth)
 	ring.set_flight(_pod_from, Threat.lob_bump(GRAVITY, flight_s))
 	if _flush_active and world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "steam_puff", _pod_from, 10)
+		burst(world_root, "steam_puff", _pod_from, 10)
 	return ring
 
 
@@ -516,13 +411,13 @@ func _return_cargo_pod() -> void:
 	if moved_pod.get_parent() != null:
 		moved_pod.get_parent().remove_child(moved_pod)
 	moved_pod.position = Vector3.ZERO
-	moved_pod.material_override = Palette.solid(Palette.AMBER, 1.6)
+	moved_pod.material_override = PaletteMaterials.solid(Palette.AMBER, 1.6)
 	ret.add_child(moved_pod)
 	ret.pod_node = moved_pod
 	_return_pod = ret
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", pod_pos, 16)
-		FxLibrary.burst(world_root, "steam_puff", pod_pos, 8)
+		burst(world_root, "brass_spark", pod_pos, 16)
+		burst(world_root, "steam_puff", pod_pos, 8)
 	cargo_returned.emit(self)
 	_end()
 
@@ -534,9 +429,9 @@ func _on_cargo_pod_impact() -> void:
 	if fleet != null:
 		fleet.discover("stream_cut", global_position)
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "plate_chunks", global_position, 14)
-		FxLibrary.burst(world_root, "brass_spark", global_position, 16)
-		FxLibrary.burst(world_root, "steam_puff", global_position, 10)
+		burst(world_root, "plate_chunks", global_position, 14)
+		burst(world_root, "brass_spark", global_position, 16)
+		burst(world_root, "steam_puff", global_position, 10)
 	take_damage(maxf(hp, max_hp) + 100.0)
 
 
@@ -559,8 +454,8 @@ func _go_live() -> void:
 			var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
 			hit_player.emit(FLUSH_DAMAGE, dir * FLUSH_SHOVE + Vector3.UP * 4.0)
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "slam_dust", landing, 14)
-			FxLibrary.burst(world_root, "brass_spark", landing + Vector3.UP * 0.4, 12)
+			burst(world_root, "slam_dust", landing, 14)
+			burst(world_root, "brass_spark", landing + Vector3.UP * 0.4, 12)
 		if standing_adds() < ADD_CAP:
 			var add: Node3D = fleet.combat.spawn_enemy("chaser", landing + Vector3.UP * 1.2)
 			if add != null:
@@ -646,7 +541,7 @@ func _pose() -> void:
 		_siren_fx_t += get_physics_process_delta_time()
 		if _siren_fx_t >= 0.35 and world_root != null and is_inside_tree():
 			_siren_fx_t = 0.0
-			FxLibrary.burst(world_root, "steam_puff", to_global(_mouth), 6)
+			burst(world_root, "steam_puff", to_global(_mouth), 6)
 	if not warn or _t < suck_s or _pod_returned:
 		return
 	var ring := telegraph()
@@ -658,7 +553,7 @@ func _pose() -> void:
 		_pod.mesh = EnemyBossCraft.dispatch_pod(POD_RADIUS, POD_RADIUS * 3.0)
 		if _flush_active:
 			_pod.scale = Vector3.ONE * 1.4
-			_pod.material_override = Palette.solid(Palette.HAZARD, 1.0)
+			_pod.material_override = PaletteMaterials.solid(Palette.HAZARD, 1.0)
 		else:
 			EnemyBossCraft.apply_dispatch_pod_materials(_pod)
 		world_root.add_child(_pod)

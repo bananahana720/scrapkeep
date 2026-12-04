@@ -8,14 +8,15 @@ const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -334,8 +335,8 @@ func _check_highdraft_ghost_shift_husks() -> void:
 	mgr._reset()
 	for kind in RosterHighdraft.HIGHDRAFT_KINDS:
 		_t.check("AllyHusk has Highdraft profile for %s" % kind, AllyHusk.PROFILES.has(kind))
-		_t.check("%s eligible for Ghost Shift wreck (not ringed out)" % kind, AllyHusk.can_leave_husk(kind, false, false))
-		_t.check("%s ringed out leaves no husk" % kind, not AllyHusk.can_leave_husk(kind, true, false))
+		_t.check("%s eligible for Ghost Shift wreck (not ringed out)" % kind, AllyHusk.can_leave_husk(kind, false))
+		_t.check("%s ringed out leaves no husk" % kind, not AllyHusk.can_leave_husk(kind, true))
 	var at := Vector3(0.0, _ground(0.0, 120.0), 120.0)
 	var dummy := CharacterBody3D.new()
 	dummy.set_script(preload("res://src/combat/line_cutter.gd"))
@@ -497,7 +498,7 @@ func _check_full_alpha_and_brindle_cobalt() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	var picks := RewardGates.roll_cobalt_boss_picks(rng, "pylon_engineer", [], 2)
-	var all_rare: bool = picks.size() == 2 and picks.all(func(id): return Parts.rung_of(id) >= Parts.RUNG_FLOOR)
+	var all_rare: bool = picks.size() == 2 and picks.all(func(id): return PartOffers.rung_of(id, Parts.def) >= PartOffers.RUNG_FLOOR)
 	_t.check("RewardGates.roll_cobalt_boss_picks returns 2 guaranteed rare/cobalt parts",
 		all_rare, "picks=%s" % [str(picks)])
 
@@ -512,7 +513,7 @@ func _check_full_alpha_and_brindle_cobalt() -> void:
 	var has_offers: bool = _game.boss.brindle_cobalt_offers.size() == 2
 	var pending_id: String = String(_game.ctx.run.extra.get("brindle_cobalt_pending", ""))
 	_t.check("Brindle defeat on full-alpha run keeps admirals_crest and opens cobalt pick",
-		has_crest and has_offers and pending_id != "" and Parts.rung_of(pending_id) >= Parts.RUNG_FLOOR,
+		has_crest and has_offers and pending_id != "" and PartOffers.rung_of(pending_id, Parts.def) >= PartOffers.RUNG_FLOOR,
 		"crest=%s offers=%s pending=%s" % [str(has_crest), str(_game.boss.brindle_cobalt_offers), pending_id])
 	# Fallback settle grants the cobalt pick exactly once (idempotent on second call / Continue).
 	var count_before: int = _game.ctx.run.parts.size()

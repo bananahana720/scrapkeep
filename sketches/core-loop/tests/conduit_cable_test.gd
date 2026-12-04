@@ -16,12 +16,13 @@ extends SceneTree
 # Planted: a mesh with one triangle removed is not closed, so the closed check can fail.
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 const MAP := "park_dam"
 const FLOAT_MAX_M := 2.0
@@ -86,7 +87,7 @@ func _run() -> void:
 	markers.free()
 	await process_frame
 	t.eq("freeing the cable node leaves no orphan node", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), orphans_before)
-	var source := FileAccess.get_file_as_string("res://src/presentation/conduit_cable.gd")
+	var source := SourceScan.text(t, "res://src/presentation/conduit_cable.gd")
 	t.check("conduit_cable.gd keeps no static state", not source.contains("static var"))
 	ctx.events.queue_free()
 	await process_frame
@@ -193,10 +194,10 @@ func _pips(cable, ctx, markers) -> void:
 func _motion(cable) -> void:
 	var live: ShaderMaterial = cable.cables()[0]["view"].material_override
 	t.near("the beads run", float(live.get_shader_parameter("speed")), ConduitCable.BEAD_SPEED)
-	UiTokens.reduced_motion = true
+	Comfort.reduced_motion = true
 	await process_frame
 	t.near("reduced motion: the beads stand still", float(live.get_shader_parameter("speed")), 0.0)
-	UiTokens.reduced_motion = false
+	Comfort.reduced_motion = false
 	await process_frame
 	t.near("motion back on: the beads run again", float(live.get_shader_parameter("speed")), ConduitCable.BEAD_SPEED)
 

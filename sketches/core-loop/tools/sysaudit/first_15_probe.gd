@@ -3,7 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
 
 const MINUTES := 15
@@ -119,7 +119,7 @@ func _start() -> void:
 	_driver = BotDriver.new(_game, String(_settings.get("policy", "skipper")), run_seed)
 	if _settings.has("pilot"):
 		_driver.class_index = BotDriver.class_index_for(run_seed, String(_settings["pilot"]))
-	_game.presentation.audio.bake_now()
+	_game.audio().bake_now()
 	_game.run.run_seed_override = run_seed
 	_driver.start(false)
 

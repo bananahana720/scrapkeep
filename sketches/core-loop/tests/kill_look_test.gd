@@ -10,7 +10,7 @@ const Vfx := preload("res://src/presentation/vfx.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -29,9 +29,7 @@ func _vfx() -> Vfx:
 	vfx.root = Node3D.new()
 	root.add_child(vfx)
 	root.add_child(vfx.root)
-	vfx._build_glyphs()
-	vfx._build_bursts()
-	vfx._build_fx()
+	vfx.build_effects()
 	return vfx
 
 

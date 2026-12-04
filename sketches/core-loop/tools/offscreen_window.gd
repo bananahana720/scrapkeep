@@ -1,7 +1,6 @@
 extends RefCounted
 
-# The launcher selects the embedded display before Godot initializes its main window.
-# A script cannot move a normal Cocoa window in time to prevent the startup flash.
+# quirk: A script cannot move a normal Cocoa window in time to prevent the startup flash.
 static func apply(root_window: Window) -> void:
 	if OS.get_environment("SCRAPKEEP_OFFSCREEN") != "1":
 		return

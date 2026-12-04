@@ -155,8 +155,8 @@ func _keep_quiet() -> void:
 		_ride_ticks += 1
 	else:
 		_riding = false
-	if is_instance_valid(_warden) and not _warden._charging:
-		_warden._pulse_clock = 0.0
+	if is_instance_valid(_warden) and not _warden.is_charging():
+		_warden.set_pulse_clock(0.0)
 
 
 func _new_game() -> void:
@@ -549,11 +549,11 @@ func _shrug(family: String, hoist) -> void:
 	var shrugs: int = _warden.shrugs
 	var pulses: int = _warden.pulses
 	_ends.clear()
-	_warden._pulse_clock = _warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH
+	_warden.set_pulse_clock(_warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH)
 	var ring_start := Vector3.ZERO
 	var body_start: Vector3 = _warden.global_position
 	await _frames(2)
-	var charging: bool = _warden._charging
+	var charging: bool = _warden.is_charging()
 	var ring = _warden.telegraph()
 	if ring != null:
 		ring_start = ring.center
@@ -562,7 +562,7 @@ func _shrug(family: String, hoist) -> void:
 	var held := true
 	for tick in _seconds(1.5):
 		await physics_frame
-		flared = flared and _warden.shrug_flare() > 0.0
+		flared = flared and _warden._flaring >= 0
 		held = held and _held()
 	hoist.velocity = Vector3.ZERO
 	var ring_now = _warden.telegraph()
@@ -621,16 +621,15 @@ func _rebite(family: String) -> void:
 	var first_bite: Vector3 = _kit().anchor_offset
 	var shrugs: int = _warden.shrugs
 	var pulses: int = _warden.pulses
-	_warden._pulse_clock = _warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH
+	_warden.set_pulse_clock(_warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH)
 	await _frames(_seconds(0.3))
-	var flared_first: int = _warden.flaring_hardpoint()
-	var lit: float = _warden.shrug_flare()
+	var flared_first: int = _warden._flaring
 	await _release()
-	var dark_after_release: bool = _warden.shrug_flare() == 0.0 and _warden.flaring_hardpoint() == -1
+	var dark_after_release: bool = _warden._flaring == -1
 	_report("%s: the flare goes out when its line is let go mid-charge" % family, latched and first == 0
-			and flared_first == 0 and lit > 0.0 and dark_after_release and _warden._charging,
-		"bit hardpoint %d, flaring %d at %.2f, after the release flaring %d at %.2f, charging %s" % [first,
-			flared_first, lit, _warden.flaring_hardpoint(), _warden.shrug_flare(), _warden._charging])
+			and flared_first == 0 and dark_after_release and _warden.is_charging(),
+		"bit hardpoint %d, flaring %d, after the release flaring %d, charging %s" % [first,
+			flared_first, _warden._flaring, _warden.is_charging()])
 	var again := await _latch(_warden.global_position + _side * 9.0 + Vector3.UP * 3.0)
 	var second: int = _warden.lined_hardpoint()
 	var second_bite: Vector3 = _kit().anchor_offset
@@ -638,7 +637,7 @@ func _rebite(family: String) -> void:
 	var held := again
 	for tick in _seconds(_warden.PULSE_TELEGRAPH + _warden.shrug_delay + 0.5):
 		await physics_frame
-		stayed_dark = stayed_dark and _warden.shrug_flare() == 0.0
+		stayed_dark = stayed_dark and _warden._flaring < 0
 		held = held and _held()
 	_report("%s: a re-bite onto another hardpoint is not shrugged" % family, again and second == 1 and _warden.pulses > pulses
 			and held and stayed_dark and _warden.shrugs == shrugs,

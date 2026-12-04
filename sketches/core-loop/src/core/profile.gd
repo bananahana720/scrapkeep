@@ -103,6 +103,12 @@ func save() -> bool:
 	return saved
 
 
+func save_if_allowed() -> bool:
+	if not can_save:
+		return true
+	return save()
+
+
 func disable_saving(reason: String) -> void:
 	can_save = false
 	_refusal = "not saving: %s" % reason
@@ -547,6 +553,16 @@ func camp() -> Dictionary:
 
 func set_camp(doc: Dictionary) -> void:
 	_doc["camp"] = doc.duplicate(true)
+
+
+func camp_value(key: String, fallback: Variant) -> Variant:
+	return camp().get(key, fallback)
+
+
+func set_camp_value(key: String, value: Variant) -> void:
+	var doc := camp()
+	doc[key] = value
+	set_camp(doc)
 
 
 func rewards_settled() -> bool:

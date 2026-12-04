@@ -2,12 +2,12 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 

@@ -3,8 +3,10 @@ extends SceneTree
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
@@ -63,7 +65,7 @@ func _run() -> void:
 	var env := Environment.new()
 	if look.sky == "hdri":
 		env.background_mode = Environment.BG_SKY
-		env.sky = Palette.hdri_sky()
+		env.sky = PaletteMaterials.hdri_sky()
 	else:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = look.background
@@ -103,7 +105,7 @@ func _run() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 1.0, 1.0)
 	crate.mesh = box
-	crate.material_override = Palette.solid(Palette.VERDIGRIS)
+	crate.material_override = PaletteMaterials.solid(Palette.VERDIGRIS)
 	crate.position = Vector3(2.2, 0.5, -1.5)
 	stage.add_child(crate)
 	camera = Camera3D.new()
@@ -121,15 +123,13 @@ func _run() -> void:
 	vfx.root = Node3D.new()
 	stage.add_child(vfx)
 	stage.add_child(vfx.root)
-	vfx._build_bursts()
+	vfx.build_effects()
 	for kind in Vfx.BURSTS:
 		var id: String = "burst_" + kind
 		if only.is_empty() or id in only:
 			await _burst_shot(vfx, kind)
 	vfx.camera = Eye.new()
 	vfx.camera.cam = camera
-	vfx._build_glyphs()
-	vfx._build_fx()
 	for id in ["moment_hit", "moment_crit", "moment_kill", "moment_kill_elite"]:
 		if only.is_empty() or id in only:
 			await _moment_shot(vfx, id)
@@ -153,7 +153,7 @@ func _spec_shot(id: String) -> void:
 	await process_frame
 
 
-func _burst_shot(vfx, kind: String) -> void:
+func _burst_shot(vfx: Vfx, kind: String) -> void:
 	var spec: Dictionary = Vfx.BURSTS[kind]
 	for p in vfx._bursts[kind]:
 		p.preprocess = float(spec["life"]) * freeze
@@ -168,7 +168,7 @@ func _burst_shot(vfx, kind: String) -> void:
 	await create_timer(float(spec["life"]) + 0.1).timeout
 
 
-func _moment_shot(vfx, id: String) -> void:
+func _moment_shot(vfx: Vfx, id: String) -> void:
 	var at := Vector3(0.0, 0.6, 0.0)
 	var used: Array = []
 	for pool in vfx._fx.values():
@@ -183,7 +183,7 @@ func _moment_shot(vfx, id: String) -> void:
 			var crit := id == "moment_crit"
 			var force := 30.0 if crit else 10.0
 			vfx.glyph(ROW_KIND, at, 0.4, clampf(0.8 + force * 0.03, 0.8, 1.6), 0.14)
-			var colour: Color = EventKinds.juice(ROW_KIND)["crit"]["color"] if crit else copper
+			var colour: Color = EventJuice.juice(ROW_KIND)["crit"]["color"] if crit else copper
 			vfx.play_fx(ROW_KIND, at, colour, "crit" if crit else "")
 		_:
 			var shown: Color = tint if tint.a > 0.0 else copper

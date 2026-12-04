@@ -1,6 +1,7 @@
 extends Node3D
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const Groups := preload("res://src/core/groups.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TRAIL_LIMIT := 24
@@ -84,7 +85,7 @@ func _process(delta: float) -> void:
 
 func _apply_companion_skin(row: Dictionary) -> void:
 	var body = hero.get_parent().get_node_or_null("CompanionBody")
-	var model = body.get("_model") if body != null else null
+	var model = body.body_model() if body != null else null
 	var key: String = row.get("asset", "")
 	if _skin.get("model") == model and _skin.get("key", "") == key:
 		return
@@ -176,7 +177,7 @@ func _apply_decal(rec: Dictionary, row: Dictionary) -> void:
 			_decal["surfaces"].append({"mesh": mesh, "surface": surface, "material": mesh.get_surface_override_material(surface)})
 			mesh.set_surface_override_material(surface, mat)
 	if _decal["surfaces"].is_empty():
-		resolver._warn(key)
+		resolver.warn(key)
 
 
 func decal_material(placement: String, row: Dictionary) -> ShaderMaterial:
@@ -235,7 +236,7 @@ func _meshes(node: Node) -> Array[MeshInstance3D]:
 
 func _apply_companion(row: Dictionary) -> void:
 	var body = hero.get_parent().get_node_or_null("CompanionBody")
-	var model = body.get("_model") if body != null else null
+	var model = body.body_model() if body != null else null
 	var key: String = row.get("asset", "")
 	if _companion.get("model") == model and _companion.get("key", "") == key:
 		return
@@ -280,7 +281,7 @@ void fragment() {
 			var original: Material = mesh.get_active_material(surface)
 			var paint := original != null and original.resource_name == "paint"
 			if paint and arrays[Mesh.ARRAY_COLOR] == null:
-				resolver._warn(key)
+				resolver.warn(key)
 				paint = false
 			if paint:
 				var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR].duplicate()
@@ -311,7 +312,7 @@ void fragment() {
 		mesh.mesh = copy
 		_companion["meshes"].append(saved)
 	if _companion["meshes"].is_empty():
-		resolver._warn(key)
+		resolver.warn(key)
 
 
 func _clear_cards() -> void:
@@ -390,12 +391,12 @@ func _take_card(row: Dictionary, key: String) -> Dictionary:
 	var packed := row["resource"] as PackedScene
 	var node := packed.instantiate() as Node3D
 	if node == null:
-		resolver._warn(key)
+		resolver.warn(key)
 		return {}
 	var meshes := _meshes(node)
 	if meshes.is_empty() or not node.find_children("*", "CollisionObject3D", true, false).is_empty():
 		node.free()
-		resolver._warn(key)
+		resolver.warn(key)
 		return {}
 	trail.add_child(node)
 	for mesh in meshes:
@@ -411,7 +412,7 @@ func _take_card(row: Dictionary, key: String) -> Dictionary:
 
 func _threat_points() -> Array[Vector3]:
 	_threats.clear()
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy is Node3D:
 			_threats.append(enemy.global_position)
 	return _threats

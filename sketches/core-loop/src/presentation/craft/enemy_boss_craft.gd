@@ -2,10 +2,12 @@ class_name EnemyBossCraft
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 
 static var _mesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
@@ -267,7 +269,7 @@ static func _add_strut(st: SurfaceTool, p0: Vector3, p1: Vector3, thickness: flo
 
 
 static func craft_shader_material(key: String, preset_id: String, base_col: Color, secondary_col: Color, roughness := 0.68, metallic := 0.28, emissive_col := Palette.ARC, emissive_energy := 0.0) -> ShaderMaterial:
-	var cache_key := "%s:%s:%s:%.2f" % [key, preset_id, base_col.to_html(false), emissive_energy]
+	var cache_key := [key, preset_id, base_col, secondary_col, roughness, metallic, emissive_col, emissive_energy]
 	if _mat_cache.has(cache_key):
 		var cached := _mat_cache[cache_key] as ShaderMaterial
 		cached.set_shader_parameter("reduce_flashes", FlashGuard.on)
@@ -295,12 +297,7 @@ static func brindle_armour_material(base_color: Color) -> StandardMaterial3D:
 	mat.albedo_color = base_color
 	mat.roughness = 0.62
 	mat.metallic = 0.34
-	Palette.surface_grain(mat)
-	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
-	if plate != null:
-		mat.albedo_texture = plate
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / 2.8
+	PropMeshes.weather_existing_material(mat, 2.8)
 	mat.detail_enabled = true
 	mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 	mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -680,7 +677,7 @@ static func reward_bone_band_material() -> StandardMaterial3D:
 	mat.albedo_color = Palette.SAND
 	mat.roughness = 0.56
 	mat.metallic = 0.08
-	Palette.surface_grain(mat)
+	PaletteMaterials.surface_grain(mat)
 	mat.next_pass = BakeLook.edge_lift()
 	_mat_cache[cache_key] = mat
 	return mat
@@ -999,7 +996,7 @@ static func waking_enamel_material(base_mat: StandardMaterial3D, is_brass_overri
 	else:
 		updated.roughness = 0.48
 		updated.metallic = maxf(updated.metallic, 0.14)
-	Palette.surface_grain(updated)
+	PaletteMaterials.surface_grain(updated)
 	if updated.next_pass == null:
 		updated.next_pass = BakeLook.edge_lift()
 	return updated

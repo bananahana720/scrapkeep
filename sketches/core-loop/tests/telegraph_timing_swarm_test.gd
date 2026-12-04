@@ -97,7 +97,7 @@ func _start(stage: int) -> bool:
 	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append({"kind": kind, "frame": Engine.get_physics_frames()}))
 	_warden.set_harpoon_anchor(true)
 	_warden.set_mount_driver(load(DRIVER_PATH).new())
-	_warden._pulse_clock = 0.0
+	_warden.set_pulse_clock(0.0)
 	await _frames(2)
 	return true
 
@@ -193,9 +193,9 @@ func _pulse() -> void:
 		# physics_frame resumes this loop before the nodes' step on the new frame, so what it
 		# reads happened on the frame before (the frame a hit_player inside the step records).
 		var frame := Engine.get_physics_frames() - 1
-		if _warden._charging and not charging:
+		if _warden.is_charging() and not charging:
 			charges.append(frame)
-		charging = _warden._charging
+		charging = _warden.is_charging()
 		var ring = _warden.telegraph()
 		if ring != null and not cued:
 			cues.append(frame)

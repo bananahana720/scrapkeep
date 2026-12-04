@@ -1,7 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 
 const SHOWN_SECONDS := 0.55
@@ -23,7 +23,7 @@ func setup(ctx_ref, vfx_ref) -> void:
 	ctx = ctx_ref
 	vfx = vfx_ref
 	name = "StatusMarks"
-	add_to_group(PlayerFx.MARKS_GROUP)
+	add_to_group(Groups.FOE_MARKS)
 	if ctx.events.has_signal("enemy_spawned") and not ctx.events.is_connected("enemy_spawned", _on_spawned):
 		ctx.events.connect("enemy_spawned", _on_spawned)
 

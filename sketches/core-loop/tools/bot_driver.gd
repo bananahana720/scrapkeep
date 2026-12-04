@@ -8,16 +8,18 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
-const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const BrindleRings := preload("res://tools/bot_brindle_rings.gd")
+const BotClimb := preload("res://tools/bot_climb.gd")
+const BotCadence := preload("res://tools/bot_cadence.gd")
+const BotGateProps := preload("res://tools/bot_gate_props.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "traversal", "orbit", "terrain"]
@@ -100,15 +102,11 @@ const WAYPOINT_REACHED := 9.0
 const WAYPOINT_SECONDS := 14.0
 const GATE_HOP_SECONDS := 6.0
 const GATE_HOP_EVERY := 1.5
-const GATE_PROBE := 9.0
 const GATE_PROBE_NEAR := 30.0
-const GATE_TURN := 30.0
-const GATE_MARGIN := 4.0
 const GATE_RUNUP_AFTER := 14.0
 const GATE_RUNUP_BACK := 70.0
 const GATE_RUNUP_SECONDS := 12.0
 const GATE_CHARGE_SECONDS := 10.0
-const GATE_DETOUR_SECONDS := 6.0
 const GATE_SWITCH_FALLS := 2
 const GATE_SWITCH_SECONDS := 40.0
 const GATE_CALM_RANGE := 25.0
@@ -188,18 +186,10 @@ const CAMP_LAST := 1000.0
 const FIND_LEG_M := 24.0
 const FIND_NEAR_M := 120.0
 const FIND_LEG_SECONDS := 10.0
-const CLIMB_STEP := 4.0
-const CLIMB_PAD := 100.0
-const CLIMB_SLOPE := 0.5
-const CLIMB_SLOPE_RETRY := [0.6, 0.75]
-const SLOPE_SLACK := 0.001
-const KICKER_LAUNCH := 8.0
 const KICKER_JUMP_AT := 3.0
 const CLIMB_REACHED := 6.0
 const ROUTE_REACHED := 15.0
-const CABLE_CLEAR := 2.0
 const FIGHT_CLIMB_REPLAN := 6.0
-const CLIMB_LEVEL := 1.5
 const ENGAGE_BY := 140.0
 const CAST_GAP := 0.1
 const LINE_CAST_REACH := 15.0
@@ -259,8 +249,7 @@ var _offers: Array = []
 var _gate_pick := -1
 var _gate_time := 0.0
 var _gate_hop := 0.0
-var _gate_detour := Vector3.ZERO
-var _gate_detour_left := 0.0
+var _gate_props: BotGateProps
 var _gate_run := ""
 var _gate_run_clock := 0.0
 var _gate_on_top := false
@@ -322,7 +311,7 @@ var _fight_climb_clock := 0.0
 var _fight_climb_held := 0.0
 var _fight_climb_tick := -1
 var _mind_slope_spent := false
-var _route_lips: Array[Vector3] = []
+var _climber: BotClimb
 var _plate_hand := {}
 var _ignore_walls := false
 var _seen := {}
@@ -395,16 +384,7 @@ var _cast_click_tick := -1
 var _ult_wait := 0.0
 var _active_wait := 0.0
 var _sheet_hold_fire := false
-var _cadence_index := 0
-var _cadence_reload_rolled := false
-var _cadence_reload_hit := false
-var _cadence_reload_pressed := false
-var _cadence_window_rolled := false
-var _cadence_window_hit := false
-var _cadence_window_pressed := false
-var _cadence_lock_late := false
-var _cadence_lob_reach_m := 0.0
-var _cadence_lob_flight_s := 0.0
+var _cadence: BotCadence
 var _traverse_point := Vector3.INF
 var hands: Array[String] = []
 var _glide_held := false
@@ -434,11 +414,14 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 
 func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	game = game_ref
+	_climber = BotClimb.new(game, Callable(self, "_ground_point"))
+	_gate_props = BotGateProps.new(game, Callable(self, "_count"))
 	game.bot_driven = true
 	profile = policy_name if policy_name in PROFILES else ""
 	var named: String = PROFILES.get(policy_name, policy_name)
 	policy = named if named in POLICIES else "skipper"
 	seed_value = seed_number
+	_cadence = BotCadence.new(game, source, seed_value, _totals)
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
 	_tree_rng.seed = hash(["tree", seed_number])
@@ -467,19 +450,19 @@ func wire(connect_tree := true) -> void:
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
 	events.reward_chosen.connect(func(_id: String): _offers = [])
-	events.player_died.connect(func(): _end("died"))
-	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
+	events.player_died.connect(func(): finish("died"))
+	events.run_ended.connect(func(won: bool): finish("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):
-		_note_set("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
 		_punch_seen = float(game.flow.punch_now()))
 	events.beacon_unsealed.connect(func(_s: int):
-		_note_set("warden_broken_s", snappedf(game.run.stage_time, 0.01))
+		set_note("warden_broken_s", snappedf(game.run.stage_time, 0.01))
 		if _haul_made:
 			_count("latch_chunks")
-			_note_set("latch_break", true)
+			set_note("latch_break", true)
 			if _haul_above:
 				_count("drop_chunks")
-				_note_set("drop_break", true)
+				set_note("drop_break", true)
 			_haul_made = false
 		if _warden_hp_at >= 0.0:
 			_settle_warden_damage(0.0))
@@ -614,13 +597,11 @@ func _throw_hold(aim) -> bool:
 	var snap: Dictionary = combat.weapon_driver.state_snapshot() if combat != null and combat.get("weapon_driver") != null else {}
 	if String(snap.get("trigger", "")) == Pattern.TRIGGER_LOB_SNAP:
 		if reach <= 3.5:
-			_cadence_lob_reach_m = 0.0
-			_cadence_lob_flight_s = 0.0
+			_cadence.aim_lob(0.0)
 			return false
 		var tail_frac := Weapons.STICKY_TAIL_HOLD_S / Weapons.STICKY_CHARGE_MAX
 		var want_lob := clampf(reach / float(Weapons.BASE[Weapons.STICKY_CHARGE]["range_m"]), tail_frac + 0.02, 1.0)
-		_cadence_lob_reach_m = reach
-		_cadence_lob_flight_s = clampf(reach / 22.0, 0.35, 1.1)
+		_cadence.aim_lob(reach)
 		return gauge.fraction() < want_lob
 	var want := clampf((reach - Weapons.STICKY_THROW_MIN) / (Weapons.BASE[Weapons.STICKY_CHARGE]["range_m"] - Weapons.STICKY_THROW_MIN), 0.0, 1.0)
 	return gauge.fraction() < want
@@ -635,17 +616,17 @@ func tick(delta: float) -> bool:
 	var state: String = flow.state_name()
 	match state:
 		"dead":
-			_end("died")
+			finish("died")
 			return true
 		"summary":
-			_end("won" if flow.run_won else "lost")
+			finish("won" if flow.run_won else "lost")
 			return true
 		"victory":
 			source.hold = {}
 			return false
 		"boss":
 			if _boss() == null:
-				_end("boss")
+				finish("boss")
 				return true
 	if not flow.in_play():
 		source.hold = {}
@@ -655,13 +636,13 @@ func tick(delta: float) -> bool:
 	if policy == "completionist" and state not in ["stage", "beacon"]:
 		_clear_chain_hand()
 	if flow.in_stage() and game.run.stage_time > _stage_cap():
-		_note_set("stall_state", state)
-		_end("stalled")
+		set_note("stall_state", state)
+		finish("stalled")
 		return true
 	var fight_start = fight_start_of(_note)
 	if fight_limit > 0.0 and fight_start != null and _note.get("warden_broken_s") == null \
 			and game.run.stage_time - float(fight_start) > fight_limit:
-		_end("fight_capped")
+		finish("fight_capped")
 		return true
 	if loops == null and game.ctx.tuning != null and (game.ctx.tuning.sitting() or game.ctx.tuning.sitting_earned()):
 		loops = BotLoops.new(self, game)
@@ -712,7 +693,7 @@ func tick(delta: float) -> bool:
 		"boss":
 			_boss_clock += delta
 			if _boss_clock > BOSS_LIMIT:
-				_end("boss_stalled")
+				finish("boss_stalled")
 				return true
 			_fight_boss(delta)
 		"lap":
@@ -781,7 +762,7 @@ func warden_broken() -> bool:
 	return _note.get("warden_broken_s") != null
 
 
-func _end(why: String) -> void:
+func finish(why: String) -> void:
 	if outcome != "":
 		return
 	outcome = why
@@ -805,15 +786,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_clear_chain_hand()
 	_active_wait = 0.0
 	_sheet_hold_fire = false
-	_cadence_reload_rolled = false
-	_cadence_reload_hit = false
-	_cadence_reload_pressed = false
-	_cadence_window_rolled = false
-	_cadence_window_hit = false
-	_cadence_window_pressed = false
-	_cadence_lock_late = false
-	_cadence_lob_reach_m = 0.0
-	_cadence_lob_flight_s = 0.0
+	_cadence.reset()
 	_close_note()
 	_window_hits = []
 	_stage = stage
@@ -861,7 +834,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_cache_phase = "runup"
 	_cache_clock = 0.0
 	_climb = []
-	_route_lips.clear()
+	_climber.route_lips.clear()
 	_climb_for = ""
 	_route.clear()
 	_fight_climb = []
@@ -887,9 +860,17 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
 
 
-func _note_set(key: String, value) -> void:
+func noted(key: String, fallback = null):
+	return _note.get(key, fallback)
+
+
+func set_note(key: String, value) -> void:
 	if not _note.is_empty():
 		_note[key] = value
+
+
+func open_note(fields: Dictionary) -> void:
+	_note = fields.duplicate()
 
 
 func _note_add(key: String, value) -> void:
@@ -1324,11 +1305,11 @@ func _gate_foe() -> Node3D:
 	if gate == null or policy == "traversal":
 		return null
 	if gate.lock_active() and _note.get("lock_s") == null:
-		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
-		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
+		set_note("unlock_s", snappedf(game.run.stage_time, 0.01))
 	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
+		set_note("gate_open_s", snappedf(game.run.stage_time, 0.01))
 	var ball: Vector3 = game.player.ball_position()
 	if gate.lock_active():
 		return gate.foe_for(ball)
@@ -1840,169 +1821,8 @@ func _route_to(s, ball: Vector3) -> Array[Vector3]:
 	return out.slice(nearest)
 
 
-func _climb_route(from: Vector3, to: Vector3, slope := CLIMB_SLOPE) -> Array[Vector3]:
-	var terrain = game.ctx.terrain
-	var lo := Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE * CLIMB_PAD
-	var hi := Vector2(maxf(from.x, to.x), maxf(from.z, to.z)) + Vector2.ONE * CLIMB_PAD
-	var nx := int(ceilf((hi.x - lo.x) / CLIMB_STEP)) + 1
-	var nz := int(ceilf((hi.y - lo.y) / CLIMB_STEP)) + 1
-	var hx := 2 * nx - 1
-	var legacy := _mind_slope()
-	var graph := AStar2D.new()
-	graph.reserve_space(nx * nz)
-	var half := PackedFloat32Array()
-	half.resize(hx * (2 * nz - 1))
-	var kickers := _kickers_within(lo, hi)
-	for j in 2 * nz - 1:
-		for i in hx:
-			var p := lo + Vector2(i, j) * CLIMB_STEP * 0.5
-			half[j * hx + i] = maxf(terrain.height(p.x, p.y), _kicker_height(kickers, p))
-	for j in nz:
-		for i in nx:
-			graph.add_point(j * nx + i, lo + Vector2(i, j) * CLIMB_STEP)
-	for j in nz:
-		for i in nx:
-			var a := j * nx + i
-			for step in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
-				var bi: int = i + step.x
-				var bj: int = j + step.y
-				if bi < 0 or bi >= nx or bj >= nz:
-					continue
-				var b := bj * nx + bi
-				var ha: float = half[2 * j * hx + 2 * i]
-				var hm: float = half[(2 * j + step.y) * hx + 2 * i + step.x]
-				var hb: float = half[2 * bj * hx + 2 * bi]
-				var run := Vector2(step).length() * CLIMB_STEP * 0.5
-				var up := maxf(hm - ha, hb - hm) / run
-				var down := maxf(ha - hm, hm - hb) / run
-				var drop := absf(hb - ha) / CLIMB_STEP
-				var high := a if ha > hb else b
-				graph.set_point_weight_scale(high, maxf(graph.get_point_weight_scale(high), 1.0 + drop))
-				if legacy:
-					up = (hb - ha) / (run * 2.0)
-					if absf(up) <= slope:
-						graph.connect_points(a, b)
-					elif up > 0.0:
-						graph.connect_points(b, a, false)
-					else:
-						graph.connect_points(a, b, false)
-				elif up <= slope + SLOPE_SLACK and down <= slope + SLOPE_SLACK:
-					graph.connect_points(a, b)
-				elif up <= slope + SLOPE_SLACK:
-					graph.connect_points(a, b, false)
-				elif down <= slope + SLOPE_SLACK:
-					graph.connect_points(b, a, false)
-	var lifted := {}
-	var lips := {}
-	for k in kickers:
-		var lip: Vector3 = k["lip"]
-		var land2: Vector2 = Vector2(lip.x, lip.z) + Vector2(k["dir"].x, k["dir"].z) * KICKER_LAUNCH
-		var land_y: float = terrain.height(land2.x, land2.y)
-		if land_y > lip.y + CLIMB_LEVEL:
-			continue
-		var lip_id := graph.get_available_point_id()
-		graph.add_point(lip_id, Vector2(lip.x, lip.z))
-		var land_id := graph.get_available_point_id()
-		graph.add_point(land_id, land2)
-		graph.connect_points(lip_id, land_id, false)
-		lifted[lip_id] = lip.y
-		lifted[land_id] = land_y
-		lips[lip_id] = true
-		for j in nz:
-			for i in nx:
-				var c := lo + Vector2(i, j) * CLIMB_STEP
-				var hc: float = half[2 * j * hx + 2 * i]
-				var to_lip := c.distance_to(Vector2(lip.x, lip.z))
-				if to_lip <= CLIMB_STEP * 1.5 and lip.y - hc <= (slope + SLOPE_SLACK) * maxf(to_lip, 0.01) \
-						and hc - lip.y <= slope * maxf(to_lip, 0.01):
-					graph.connect_points(j * nx + i, lip_id, false)
-				var to_land := c.distance_to(land2)
-				if to_land <= CLIMB_STEP * 1.5 and absf(hc - land_y) <= slope * maxf(to_land, 0.01):
-					graph.connect_points(land_id, j * nx + i)
-	var start := graph.get_closest_point(Vector2(from.x, from.z))
-	var goal := graph.get_closest_point(Vector2(to.x, to.z))
-	for mouth in _cable_mouths():
-		var reach: float = mouth["radius"] + CABLE_CLEAR
-		var top: Vector3 = mouth["at"]
-		for j in range(maxi(0, floori((top.z - reach - lo.y) / CLIMB_STEP)), mini(nz, ceili((top.z + reach - lo.y) / CLIMB_STEP) + 1)):
-			for i in range(maxi(0, floori((top.x - reach - lo.x) / CLIMB_STEP)), mini(nx, ceili((top.x + reach - lo.x) / CLIMB_STEP) + 1)):
-				var id := j * nx + i
-				var c := lo + Vector2(i, j) * CLIMB_STEP
-				if id != start and id != goal and Vector3(c.x, half[2 * j * hx + 2 * i] + 1.0, c.y).distance_to(top) <= reach:
-					graph.set_point_disabled(id)
-	var ids := graph.get_id_path(start, goal)
-	var out: Array[Vector3] = []
-	_route_lips.clear()
-	var ramp := []
-	for id in ids:
-		var at := graph.get_point_position(id)
-		ramp.append(not lifted.has(id) and _kicker_height(kickers, at) > terrain.height(at.x, at.y) + CLIMB_LEVEL)
-	for k in range(1, ids.size()):
-		var id: int = ids[k]
-		var at := graph.get_point_position(id)
-		if lifted.has(id):
-			out.append(Vector3(at.x, float(lifted[id]) + 1.0, at.y))
-			if lips.has(id):
-				_route_lips.append(out.back())
-		elif k % 2 == 1 or ramp[k] or (k + 1 < ids.size() and ramp[k + 1]):
-			out.append(_ground_point(at.x, at.y))
-	return out
-
-
-func _cable_mouths() -> Array:
-	var out := []
-	var map = game.ctx.terrain.map()
-	if map == null or not "contraptions" in map:
-		return out
-	for spec in map.contraptions:
-		if spec["kind"] == "cable":
-			out.append({"at": spec["from"], "radius": float(spec["radius"])})
-	return out
-
-
 func _climb_route_any(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var out := _climb_route(from, to)
-	for slope in CLIMB_SLOPE_RETRY:
-		if not out.is_empty():
-			break
-		out = _climb_route(from, to, slope)
-	return out
-
-
-func _kickers_within(lo: Vector2, hi: Vector2) -> Array:
-	var out := []
-	var terrain = game.ctx.terrain
-	var map = terrain.map()
-	if map == null or not "park" in map or not terrain.has_method("geometry_root"):
-		return out
-	var root: Node3D = terrain.geometry_root(terrain.stage)
-	if root == null:
-		return out
-	for row in map.park.get("park_rows", []):
-		if row.get("element") != "kicker":
-			continue
-		var node := root.find_child("Park_" + String(row["id"]), true, false) as Node3D
-		if node == null:
-			continue
-		var xf: Transform3D = node.global_transform
-		var half_len := float(row["size"][0]) * 0.5
-		var reach := Vector2(float(row["size"][0]), float(row["size"][2])).length() * 0.5
-		var at := Vector2(xf.origin.x, xf.origin.z)
-		if at.x + reach < lo.x or at.x - reach > hi.x or at.y + reach < lo.y or at.y - reach > hi.y:
-			continue
-		out.append({"xf": xf, "hw": float(row["size"][2]) * 0.5, "hl": half_len, "rise": float(row["size"][1]),
-			"dir": xf.basis.z.normalized(), "lip": xf * Vector3(0.0, float(row["size"][1]), half_len)})
-	return out
-
-
-static func _kicker_height(kickers: Array, p: Vector2) -> float:
-	var top := -INF
-	for k in kickers:
-		var xf: Transform3D = k["xf"]
-		var local: Vector3 = xf.affine_inverse() * Vector3(p.x, xf.origin.y, p.y)
-		if absf(local.x) <= float(k["hw"]) and absf(local.z) <= float(k["hl"]):
-			top = maxf(top, xf.origin.y + float(k["rise"]) * (local.z + float(k["hl"])) / (2.0 * float(k["hl"])))
-	return top
+	return _climber.route_any(from, to, _mind_slope())
 
 
 func _activity_rushed() -> bool:
@@ -2300,11 +2120,11 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		var live: bool = sheet.sheet_live()
 		if kit.hooked:
 			source.press["harpoon_released"] = true
-		var until_pulse: float = target._charge_len - target._charge_time if target._charging else target.cycle_now() - target._pulse_clock
+		var until_pulse: float = target._charge_len - target._charge_time if target.is_charging() else target.cycle_now() - target.pulse_clock()
 		if live and sheet.entered_sheet_cycle == sheet.gates_opened and game.player.body().get_colliding_bodies().has(target):
 			_fight_phase = "sheet return %d" % sheet.gates_opened
 		var rammed: bool = _fight_phase == "sheet return %d" % sheet.gates_opened
-		var launching: bool = (live and (not rammed or staggered)) or (not live and target._charging and until_pulse <= DROP_WAIT)
+		var launching: bool = (live and (not rammed or staggered)) or (not live and target.is_charging() and until_pulse <= DROP_WAIT)
 		var timed := _sheet_timed()
 		if not timed:
 			if not live:
@@ -2392,11 +2212,11 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 	if staggered:
 		_anchor_open(target, short, ball, delta)
 		return
-	var finish := _line_finish(target)
-	if not _anchor_hung(target) and not finish:
+	var line_finish := _line_finish(target)
+	if not _anchor_hung(target) and not line_finish:
 		_ground_fight(target, short, delta)
 		return
-	_goal = "latch %s%s" % [target.get("kind"), " finish" if finish else ""]
+	_goal = "latch %s%s" % [target.get("kind"), " finish" if line_finish else ""]
 	if not kit.hooked:
 		_anchor_bite(target, ball)
 	var away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
@@ -2404,7 +2224,7 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		away = Vector3.FORWARD
 	var dy := maxf(0.0, at.y - ball.y)
 	var reach_cap := sqrt(maxf(0.0, (LATCH_REACH - 3.0) * (LATCH_REACH - 3.0) - dy * dy))
-	var standoff := clampf(dy * LATCH_STANDOFF, LINE_FINISH_STANDOFF if finish else 0.0, minf(LATCH_STANDOFF_MAX, reach_cap))
+	var standoff := clampf(dy * LATCH_STANDOFF, LINE_FINISH_STANDOFF if line_finish else 0.0, minf(LATCH_STANDOFF_MAX, reach_cap))
 	_act(at + away.normalized() * standoff, target, delta, target)
 
 
@@ -2860,13 +2680,13 @@ func _way_clear(from: Vector3, to: Vector3) -> bool:
 func _climbing(ball: Vector3, at: Vector3) -> bool:
 	if at.y - ball.y > LEVEL_BAND:
 		return true
-	return not _fight_climb.is_empty() and _ground_point(at.x, at.z).y - _ground_point(ball.x, ball.z).y > CLIMB_LEVEL
+	return not _fight_climb.is_empty() and _ground_point(at.x, at.z).y - _ground_point(ball.x, ball.z).y > BotClimb.CLIMB_LEVEL
 
 
 func _dips(ball: Vector3, at: Vector3) -> bool:
 	var terrain = game.ctx.terrain
 	var low := minf(terrain.height(ball.x, ball.z), terrain.height(at.x, at.z)) - LEVEL_BAND
-	var steps := int(_flat(ball, at) / CLIMB_STEP)
+	var steps := int(_flat(ball, at) / BotClimb.CLIMB_STEP)
 	for k in range(1, steps):
 		var p := ball.lerp(at, float(k) / steps)
 		if terrain.height(p.x, p.z) < low:
@@ -2894,7 +2714,7 @@ func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
 func _kicker_jump(ball: Vector3) -> void:
 	if not game.player.state.grounded or not game.player.verb_ready("jump"):
 		return
-	for lip in _route_lips:
+	for lip in _climber.route_lips:
 		if _flat(ball, lip) < KICKER_JUMP_AT and ball.y > lip.y - KICKER_JUMP_AT:
 			source.press["jump_pressed"] = true
 			return
@@ -3288,183 +3108,12 @@ func _ring_hold(boss, arena, ball: Vector3) -> Vector3:
 	return arena.point_at(arena.angle_of(ball) + 0.5, safe if rings.covers_radius(r) else r)
 
 
-class CuedRing:
-	extends RefCounted
-	var preview: Node3D
-	var reach: float
-
-	func _init(of: Node3D, height: float) -> void:
-		preview = of
-		reach = height
-
-	func band() -> Vector2:
-		return Vector2(preview.r_in, preview.r_out)
-
-	func centre() -> Vector3:
-		return preview.centre
-
-	func contains(point: Vector3) -> bool:
-		if not is_instance_valid(preview):
-			return false
-		var above: float = point.y - preview.ground_at(point)
-		if above > reach or above < -2.0:
-			return false
-		var r := Vector2(point.x - preview.centre.x, point.z - preview.centre.z).length()
-		return r >= preview.r_in and r <= preview.r_out
-
-
-class BrindleRings:
-	extends RefCounted
-	const Rules := preload("res://src/boss/boss_rules.gd")
-	const EDGE := 2.0
-	const PATH_STEP := 1.0
-	const GAP_TURN := 0.3
-	const BRAKE_LOOK := 0.4
-	var known: Array[Dictionary] = []
-	var _tick := -1
-	var _first := {}
-	var _cue: CuedRing = null
-	var _cue_known := {}
-
-	func cue_of(boss) -> CuedRing:
-		var preview = boss.reprise_preview() if boss != null and boss.has_method("reprise_preview") else null
-		if preview == null or not is_instance_valid(preview):
-			_cue = null
-			return null
-		if _cue == null or _cue.preview != preview:
-			_cue = CuedRing.new(preview, Rules.SLAG_REACH)
-		return _cue
-
-	func read(boss, now: int, reaction_s: float, tps: int, band) -> void:
-		if now == _tick:
-			return
-		_tick = now
-		known.clear()
-		var up := {}
-		var bands := {}
-		var cue := cue_of(boss)
-		if cue != null:
-			var id := cue.get_instance_id()
-			up[id] = true
-			bands[_key(cue.band())] = true
-			if _seen_for(id, now, reaction_s, tps) and (band == null or band.reads(id)):
-				_cue_known[_key(cue.band())] = true
-				known.append({"band": cue.band(), "centre": cue.centre(), "state": "cued"})
-		var hazards: Array = boss.active_hazards() if boss != null and boss.has_method("active_hazards") else []
-		for h in hazards:
-			if not is_instance_valid(h) or not String(h.attack_id).begins_with("slag_ring"):
-				continue
-			var id: int = h.get_instance_id()
-			var b := Vector2(h.r_in, h.r_out)
-			up[id] = true
-			bands[_key(b)] = true
-			var seen: bool = _seen_for(id, now, reaction_s, tps) and (band == null or band.reads(id))
-			if seen or _cue_known.has(_key(b)):
-				known.append({"band": b, "centre": h.centre, "state": "live" if h.is_live() else "warned"})
-		for id in _first.keys():
-			if not up.has(id):
-				_first.erase(id)
-		for k in _cue_known.keys():
-			if not bands.has(k):
-				_cue_known.erase(k)
-
-	func close_known() -> bool:
-		for ring in known:
-			if (ring["band"] as Vector2).y <= Rules.FURNACE_CLOSE_BAND.y + 0.5:
-				return true
-		return false
-
-	func safe_radius() -> float:
-		var r := Rules.FURNACE_CLOSE_BAND.y + EDGE + 0.5
-		for _pass in known.size() + 1:
-			var moved := false
-			for ring in known:
-				var b: Vector2 = ring["band"]
-				if r >= b.x - EDGE and r <= b.y + EDGE:
-					r = b.y + EDGE + 0.5
-					moved = true
-			if not moved:
-				break
-		return r
-
-	func covers(point: Vector3) -> bool:
-		for ring in known:
-			var c: Vector3 = ring["centre"]
-			var r := Vector2(point.x - c.x, point.z - c.z).length()
-			var b: Vector2 = ring["band"]
-			if r >= b.x - EDGE and r <= b.y + EDGE:
-				return true
-		return false
-
-	func crosses(from: Vector3, to: Vector3) -> bool:
-		if known.is_empty():
-			return false
-		var length := Vector2(to.x - from.x, to.z - from.z).length()
-		var steps := maxi(1, ceili(length / PATH_STEP))
-		for i in range(1, steps + 1):
-			if covers(from.lerp(to, float(i) / float(steps))):
-				return true
-		return false
-
-	func steer_within(ball: Vector3, steer: Vector3) -> Vector3:
-		if known.is_empty() or not crosses(ball, steer):
-			return steer
-		var c: Vector3 = known[0]["centre"]
-		var r_ball := Vector2(ball.x - c.x, ball.z - c.z).length()
-		var lo := 0.0
-		var hi := INF
-		for ring in known:
-			var b: Vector2 = ring["band"]
-			if r_ball >= b.x and r_ball <= b.y:
-				return steer
-			if b.y < r_ball:
-				lo = maxf(lo, b.y + EDGE)
-			else:
-				hi = minf(hi, b.x - EDGE)
-		if hi - lo < 2.0 * EDGE:
-			return steer
-		var a_ball := atan2(ball.z - c.z, ball.x - c.x)
-		var a_steer := atan2(steer.z - c.z, steer.x - c.x)
-		var a := a_ball + clampf(wrapf(a_steer - a_ball, -PI, PI), -GAP_TURN, GAP_TURN)
-		var r := clampf(Vector2(steer.x - c.x, steer.z - c.z).length(), lo + EDGE * 0.5, hi - EDGE * 0.5)
-		return Vector3(c.x + cos(a) * r, steer.y, c.z + sin(a) * r)
-
-	func rolling_onto(ball: Vector3, velocity: Vector3) -> bool:
-		if known.is_empty() or _on_ring(ball):
-			return false
-		return _on_ring(ball + Vector3(velocity.x, 0.0, velocity.z) * BRAKE_LOOK)
-
-	func _on_ring(point: Vector3) -> bool:
-		for ring in known:
-			var c: Vector3 = ring["centre"]
-			var r := Vector2(point.x - c.x, point.z - c.z).length()
-			var b: Vector2 = ring["band"]
-			if r >= b.x and r <= b.y:
-				return true
-		return false
-
-	func covers_radius(r: float) -> bool:
-		for ring in known:
-			var b: Vector2 = ring["band"]
-			if r >= b.x - EDGE and r <= b.y + EDGE:
-				return true
-		return false
-
-	func _seen_for(id: int, now: int, reaction_s: float, tps: int) -> bool:
-		if not _first.has(id):
-			_first[id] = now
-		return float(now - int(_first[id])) / float(tps) >= reaction_s
-
-	static func _key(b: Vector2) -> String:
-		return "%.1f:%.1f" % [b.x, b.y]
-
-
 func _on_offers(offers: Array) -> void:
 	_offers = offers
 	_gate_pick = _choose_gate(offers)
 	_gate_time = 0.0
 	_gate_hop = 0.0
-	_gate_detour_left = 0.0
+	_gate_props.cancel_detour()
 	_gate_run = ""
 	_gate_run_clock = 0.0
 	_gate_on_top = false
@@ -3526,9 +3175,9 @@ func _to_gate(delta: float) -> void:
 		_fight_climb.clear()
 		_fight_climb_clock = 0.0
 	if rel.length() < GATE_PROBE_NEAR:
-		target = _gate_round_props(ball_at, target, delta)
+		target = _gate_props.round_props(ball_at, target, delta, _island_gates)
 	else:
-		_gate_detour_left = 0.0
+		_gate_props.cancel_detour()
 	if _fight_climb.is_empty() or not _island_gates:
 		target = _gate_runup(at, facing, rel, ball_at, target, delta)
 	else:
@@ -3542,7 +3191,7 @@ func _to_gate(delta: float) -> void:
 		source.press["jump_pressed"] = true
 	if not game.player.state.grounded and game.player.state.air_actions > 0 and game.player.state.velocity.y < 0.0 \
 			and game.player.verb_ready("jump"):
-		for lip in _route_lips:
+		for lip in _climber.route_lips:
 			if _flat(ball_at, lip) < 12.0 and ball_at.y < lip.y + 2.5 and ball_at.y > lip.y - 2.0:
 				source.press["jump_pressed"] = true
 				_count("gate_air_jumps")
@@ -3569,7 +3218,7 @@ func _switch_gate() -> void:
 	_gate_falls = 0
 	_gate_time = 0.0
 	_gate_run = ""
-	_gate_detour_left = 0.0
+	_gate_props.cancel_detour()
 	if _offers.size() > 1:
 		_gate_pick = (_gate_pick + 1) % _offers.size()
 		_count("gate_switches")
@@ -3597,105 +3246,6 @@ func _gate_runup(at: Vector3, facing: Vector3, rel: Vector3, ball: Vector3, targ
 	if _gate_run == "runup":
 		return start
 	return at + facing * 10.0
-
-
-func _gate_probe(from: Vector3, heading: Vector3, length: float) -> Dictionary:
-	var origin := from + Vector3.UP * 0.5
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + heading * length)
-	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return {}
-	var node := hit["collider"] as Node
-	if "/Ground" in str(node.get_path()):
-		return {}
-	return hit
-
-
-func _body_shapes(body: Node) -> Array:
-	var out: Array = []
-	var body_3d := body as CollisionObject3D
-	if body_3d == null:
-		return out
-	for owner_id in body_3d.get_shape_owners():
-		var at := body_3d.global_transform * body_3d.shape_owner_get_transform(owner_id)
-		for i in body_3d.shape_owner_get_shape_count(owner_id):
-			out.append({"shape": body_3d.shape_owner_get_shape(owner_id, i), "global_transform": at})
-	return out
-
-
-func _prop_footprint(body: Node) -> Rect2:
-	var owner_node: Node = body.get_parent()
-	var shapes: Array = []
-	if owner_node != null and owner_node.get_child_count() <= 12:
-		for child in owner_node.get_children():
-			if child is CollisionObject3D:
-				shapes.append_array(_body_shapes(child))
-	if shapes.is_empty():
-		shapes = _body_shapes(body)
-	var box := Rect2()
-	var first := true
-	for cs in shapes:
-		var bs := cs.shape as BoxShape3D
-		if bs == null:
-			continue
-		for sx in [-0.5, 0.5]:
-			for sz in [-0.5, 0.5]:
-				var corner: Vector3 = cs.global_transform * Vector3(bs.size.x * sx, 0.0, bs.size.z * sz)
-				if first:
-					box = Rect2(Vector2(corner.x, corner.z), Vector2.ZERO)
-					first = false
-				else:
-					box = box.expand(Vector2(corner.x, corner.z))
-	return box
-
-
-func _gate_round_props(ball: Vector3, target: Vector3, delta: float) -> Vector3:
-	_gate_detour_left -= delta
-	if _gate_detour_left > 0.0 and _flat(ball, _gate_detour) > 3.0:
-		return _gate_detour
-	var line := target - ball
-	line.y = 0.0
-	if line.length() < 1.0:
-		return target
-	var reach := minf(line.length(), GATE_PROBE)
-	line = line.normalized()
-	var hit := _gate_probe(ball, line, reach)
-	if hit.is_empty():
-		return target
-	var walls := _prop_footprint(hit["collider"])
-	if _island_gates and walls.has_point(Vector2(ball.x, ball.z)):
-		_gate_detour = ball - line * (walls.size.length() * 0.5 + GATE_MARGIN)
-		_gate_detour_left = GATE_DETOUR_SECONDS
-		_count("gate_backouts")
-		return _gate_detour
-	var box := walls.grow(GATE_MARGIN)
-	var best_cost := INF
-	var best := Vector3.ZERO
-	if box.has_area():
-		for corner in [box.position, box.position + Vector2(box.size.x, 0.0), box.position + Vector2(0.0, box.size.y), box.end]:
-			var at := Vector3(corner.x, ball.y, corner.y)
-			var way := at - ball
-			way.y = 0.0
-			if way.length() < 1.0 or not _gate_probe(ball, way.normalized(), way.length()).is_empty():
-				continue
-			var cost := way.length() + _flat(at, target)
-			if cost < best_cost:
-				best_cost = cost
-				best = at
-	if best_cost < INF:
-		_gate_detour = best
-		_gate_detour_left = GATE_DETOUR_SECONDS
-		_count("gate_detours")
-		return best
-	for step in range(1, 7):
-		for side in [1.0, -1.0]:
-			var heading := line.rotated(Vector3.UP, deg_to_rad(GATE_TURN * step * side))
-			if _gate_probe(ball, heading, GATE_PROBE).is_empty():
-				_gate_detour = ball + heading * GATE_PROBE
-				_gate_detour_left = 1.0
-				_count("gate_detours")
-				return _gate_detour
-	return target
 
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
@@ -4256,216 +3806,10 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 	_cast_hands()
 
 
-func _roll_cadence_window() -> bool:
-	var idx := _cadence_index
-	_cadence_index += 1
-	if band != null:
-		return band.hits_window(idx)
-	return SkillBand.roll_window(seed_value, idx, float(SkillBand.BANDS["expert"]["window_last"]))
-
-
 func _cadence_fire_hand() -> void:
 	if _cast_phase != "" or policy == "traversal" or _chain_driving or _set_piece_up() or _sheet_hold_fire:
 		return
-	var player = game.get("player")
-	var abilities = player.get("abilities") if player != null else null
-	if abilities != null and abilities.selected != AbilityState.WEAPON:
-		return
-	var combat = game.get("combat")
-	if combat == null or combat.get("weapon_driver") == null:
-		return
-	var snap: Dictionary = combat.weapon_driver.state_snapshot()
-	var wid: String = String(snap.get("weapon", ""))
-	if wid == "" and combat.has_method("active_weapon"):
-		wid = combat.active_weapon()
-	var pat: Resource = combat.pattern(wid) if wid != "" and combat.has_method("pattern") else null
-	var trig: String = String(snap.get("trigger", ""))
-	if trig != Pattern.TRIGGER_PRESS and trig != Pattern.TRIGGER_TAP_CHARGE \
-			and trig != Pattern.TRIGGER_LOB_SNAP and trig != Pattern.TRIGGER_BEATS \
-			and trig != Pattern.TRIGGER_STAMP and trig != Pattern.TRIGGER_LOCK:
-		if pat != null:
-			trig = String(pat.trigger)
-	var want_fire: bool = bool(source.hold.get("fire_held", false))
-	if trig == Pattern.TRIGGER_PRESS:
-		var fan_hold: bool = pat != null and bool(pat.fan)
-		if not bool(snap.get("reloading", false)):
-			_cadence_reload_rolled = false
-			_cadence_reload_hit = false
-			_cadence_reload_pressed = false
-			if want_fire and not fan_hold and bool(snap.get("ready", false)):
-				source.press["fire_pressed"] = true
-			return
-		if not want_fire:
-			return
-		if not _cadence_reload_rolled:
-			if bool(snap.get("window_spent", false)):
-				return
-			_cadence_reload_rolled = true
-			_cadence_reload_pressed = false
-			_cadence_reload_hit = _roll_cadence_window()
-			_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-		if _cadence_reload_hit and not _cadence_reload_pressed and bool(snap.get("window_open", false)):
-			source.press["fire_pressed"] = true
-			_cadence_reload_pressed = true
-			_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-		return
-	if trig == Pattern.TRIGGER_TAP_CHARGE:
-		if not want_fire:
-			if bool(snap.get("charge_armed", false)) and bool(snap.get("charging", false)) and float(snap.get("charge", 0.0)) >= 0.25:
-				source.press["fire_released"] = true
-			source.hold.erase("fire_held")
-			return
-		if bool(snap.get("charge_armed", false)):
-			if float(snap.get("charge", 0.0)) >= 0.9999:
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-				_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			else:
-				source.hold["fire_held"] = true
-		elif bool(snap.get("ready", false)):
-			var hit := _roll_cadence_window()
-			_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			source.press["fire_pressed"] = true
-			if hit:
-				source.hold["fire_held"] = true
-			else:
-				source.hold.erase("fire_held")
-		else:
-			source.hold.erase("fire_held")
-		return
-	if trig == Pattern.TRIGGER_LOB_SNAP:
-		if bool(snap.get("lob_charging", false)):
-			_cadence_window_rolled = false
-			_cadence_window_hit = false
-			_cadence_window_pressed = false
-			return
-		var win: String = String(snap.get("window", WeaponDriver.WINDOW_IDLE))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			source.hold.erase("fire_held")
-			if not want_fire or _cadence_lob_reach_m > 14.5:
-				return
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit and not _cadence_window_pressed and win == WeaponDriver.WINDOW_OPEN:
-				var win_range: Vector2 = snap.get("window_range", Vector2.ZERO)
-				var snap_at: float = clampf(_cadence_lob_flight_s - 0.02, win_range.x, maxf(win_range.x, win_range.y - 0.03))
-				if float(snap.get("window_t", 0.0)) >= snap_at - 0.001:
-					source.press["fire_pressed"] = true
-					_cadence_window_pressed = true
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if bool(snap.get("snap_locked", false)):
-			source.hold.erase("fire_held")
-			return
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		else:
-			source.hold.erase("fire_held")
-		return
-	if trig == Pattern.TRIGGER_BEATS:
-		var win: String = String(snap.get("window", WeaponDriver.WINDOW_IDLE))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			if not want_fire:
-				return
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit:
-				if not _cadence_window_pressed and win == WeaponDriver.WINDOW_OPEN:
-					source.press["fire_pressed"] = true
-					_cadence_window_pressed = true
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			elif not _cadence_window_pressed and win == WeaponDriver.WINDOW_WAITING:
-				source.press["fire_pressed"] = true
-				_cadence_window_pressed = true
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		return
-	if trig == Pattern.TRIGGER_STAMP:
-		source.hold.erase("fire_held")
-		var win: String = String(snap.get("window", "idle"))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			if not want_fire:
-				return
-			if win == WeaponDriver.WINDOW_WAITING and _cadence_window_pressed and _cadence_window_hit:
-				_cadence_window_rolled = false
-				_cadence_window_hit = false
-				_cadence_window_pressed = false
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit:
-				if bool(snap.get("window_open", false)) and bool(snap.get("ready", false)):
-					source.press["fire_pressed"] = true
-					if not _cadence_window_pressed:
-						_cadence_window_pressed = true
-						_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			elif not _cadence_window_pressed and win == WeaponDriver.WINDOW_WAITING:
-				source.press["fire_pressed"] = true
-				_cadence_window_pressed = true
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		return
-	if trig == Pattern.TRIGGER_LOCK:
-		var painted: bool = bool(snap.get("painted", false))
-		if not painted:
-			_cadence_window_rolled = false
-			_cadence_window_hit = false
-			_cadence_window_pressed = false
-			if want_fire and bool(snap.get("ready", false)):
-				_cadence_window_rolled = true
-				_cadence_window_hit = _roll_cadence_window()
-				_cadence_lock_late = (_cadence_index % 2) == 0
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-				source.press["fire_pressed"] = true
-				source.hold["fire_held"] = true
-			else:
-				source.hold.erase("fire_held")
-			return
-		var win_open: bool = bool(snap.get("window_open", false))
-		var win_spent: bool = bool(snap.get("window_spent", false))
-		var win_range: Vector2 = snap.get("window_range", Vector2.ZERO)
-		if not want_fire:
-			source.hold.erase("fire_held")
-			source.press["fire_released"] = true
-			if win_open:
-				_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			return
-		if _cadence_window_hit:
-			if win_open or win_spent or (win_range.y <= win_range.x and float(snap.get("hold", 0.0)) >= 0.30):
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-				if win_open:
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			else:
-				source.hold["fire_held"] = true
-		elif _cadence_lock_late:
-			if win_spent or float(snap.get("hold", 0.0)) > maxf(win_range.y, 0.46) + 0.02:
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-			else:
-				source.hold["fire_held"] = true
-		else:
-			source.hold.erase("fire_held")
-			source.press["fire_released"] = true
+	_cadence.fire(band)
 
 
 const TALLY_PLATE_REACH := 45.0
@@ -4495,15 +3839,15 @@ func _card_hands() -> void:
 
 func _tally_gather_hands() -> void:
 	var combat = game.get("combat")
-	if combat == null or _cast_phase != "" or _set_piece_up() or not combat.has_method("_card_aim"):
+	if combat == null or _cast_phase != "" or _set_piece_up() or combat.get("tally_kit") == null:
 		return
-	var aim: Dictionary = combat._card_aim()
+	var aim: Dictionary = combat.tally_kit.card_aim()
 	if not aim["valid"]:
 		return
 	var ordinary := 0
 	for node in game.get_tree().get_nodes_in_group("enemy"):
 		if node is Node3D and is_instance_valid(node) and not (node.has_method("is_dead") and node.is_dead()) \
-				and combat._ordinary(node) and node.global_position.distance_to(aim["point"]) <= TALLY_GATHER_RADIUS:
+				and combat.is_ordinary(node) and node.global_position.distance_to(aim["point"]) <= TALLY_GATHER_RADIUS:
 			ordinary += 1
 	if ordinary >= TALLY_PLATE_CROWD:
 		_cast(2)
@@ -4515,7 +3859,7 @@ func _tally_plate_hands() -> void:
 		return
 	if String(game.player.abilities.ultimate().get("state", "")) != AbilityState.READY:
 		return
-	var plate: Dictionary = combat.get("plate") if combat.get("plate") != null else {}
+	var plate: Dictionary = combat.tally_kit.plate if combat.get("tally_kit") != null else {}
 	if plate.is_empty() or game.player.ball_position().distance_to(plate["at"]) > TALLY_PLATE_REACH:
 		return
 	if _enemies_within(plate["at"], TALLY_PLATE_RADIUS) < TALLY_PLATE_CROWD:

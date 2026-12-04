@@ -7,7 +7,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -194,13 +194,12 @@ func _check_cues() -> void:
 		_t.check(cue + " admitted at trim plus priority in the live key", notes.size() == 1
 			and is_equal_approx(float(notes[0][5]), Bank.trim_db(sound) + Audio.PRIORITY_DB[Rows.priority(String(row["kind"]))])
 			and is_equal_approx(float(notes[0][4]), Harmony.ratio(audio.live_key())), str(notes))
-	var clean := Bank.tally_recipe("clip_tally", 62)
-	var old_transpose := Synth.score_transpose
-	Synth.score_transpose = 3
-	var shifted := Bank.tally_recipe("clip_tally", 62)
-	var restored := Synth.score_transpose
-	Synth.score_transpose = old_transpose
-	_t.check("direct Tally notes isolate and restore the background bank transpose", clean == shifted and restored == 3)
+	var clean := Bank.new().tally_recipe("clip_tally", 62)
+	var keyed := Bank.new(Harmony.STEP, 3)
+	var keyed_note := keyed.tally_recipe("clip_tally")
+	var shifted := Bank.new().tally_recipe("clip_tally", 62)
+	_t.check("direct Tally notes render at home whatever key another bake holds, and that bake keeps its key",
+		clean == shifted and keyed_note != Bank.new().tally_recipe("clip_tally") and keyed.tally_recipe("clip_tally") == keyed_note)
 	audio.free()
 
 
@@ -222,10 +221,10 @@ func _as_class(id: String) -> void:
 	_player.kit.rewind_left = 0.0
 	_player.chain.reset()
 	_player.abilities.refill()
-	_combat._reset_cards()
+	_combat.tally_kit.reset()
 	_combat._line_load = {}
 	_combat._bite_pending = false
-	_combat._cooldown = 0.0
+	_combat.weapon_driver.set_cooldown_s(0.0)
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_stage_pitch(0.0)
 
@@ -408,13 +407,13 @@ func _gather_start() -> void:
 
 func _gather_planted() -> void:
 	_check_plate_cues("Gather Plate admits exactly one plate cue", 1)
-	_t.check("gather plants the plate", not _combat.plate.is_empty(), str(_combat.plate))
+	_t.check("gather plants the plate", not _combat.tally_kit.plate.is_empty(), str(_combat.tally_kit.plate))
 	_t.eq("gather costs no pressure", _charges(), 3)
 	_t.eq("gather spends slot 2's own charge", _player.abilities.ready(AbilityState.SPECIAL), false)
 	_t.eq("the gather tap snaps the pick home", _player.abilities.selected, AbilityState.WEAPON)
-	if _combat.plate.is_empty():
+	if _combat.tally_kit.plate.is_empty():
 		return
-	var at: Vector3 = _combat.plate["at"]
+	var at: Vector3 = _combat.tally_kit.plate["at"]
 	var side := _aim_flat().cross(Vector3.UP).normalized()
 	var a := _tough(_spawn("chaser", _planar(at) + side * 2.0))
 	var b := _tough(_spawn("chaser", _planar(at) - side * 3.5))
@@ -436,7 +435,7 @@ func _check_gather() -> void:
 	if not _record.has("a"):
 		_t.check("gather pulled", false, "no plate")
 		return
-	var at: Vector3 = _combat.plate["at"]
+	var at: Vector3 = _combat.tally_kit.plate["at"]
 	for key in ["a", "b"]:
 		var enemy: Node3D = _record[key]
 		var d := _planar(enemy.global_position - at).length()
@@ -453,7 +452,7 @@ func _check_gather() -> void:
 func _gather_again_press() -> void:
 	_record["cue_from"] = _game.presentation.audio.cue_log_total
 	_fails.clear()
-	_record["plate"] = _combat.plate.duplicate()
+	_record["plate"] = _combat.tally_kit.plate.duplicate()
 	_press_slot(1)
 
 
@@ -461,7 +460,7 @@ func _check_gather_again() -> void:
 	_check_plate_cues("a cooling Gather Plate pick admits no plate cue", 0)
 	# The pick is refused, so the click stays on slot 1 (Balance Due may fire there).
 	_t.eq("a gather pick inside its cooldown is refused (cooling) and keeps the plate",
-		[_fails.has(["select", "cooling"]), _combat.plate.get("until"), _player.abilities.selected],
+		[_fails.has(["select", "cooling"]), _combat.tally_kit.plate.get("until"), _player.abilities.selected],
 		[true, _record["plate"].get("until"), AbilityState.WEAPON])
 
 
@@ -473,14 +472,14 @@ func _invalid_start() -> void:
 
 
 func _invalid_press() -> void:
-	_record = {"cooldown": _combat._cooldown}
+	_record = {"cooldown": _combat.weapon_driver.cooldown_s()}
 	_press_slot(0)
 
 
 func _check_invalid() -> void:
 	_t.eq("an aim at the sky spends nothing", _charges(), 3)
-	_t.check("an aim at the sky starts no recovery", _combat._cooldown <= float(_record["cooldown"]),
-		"cooldown %.2f" % _combat._cooldown)
+	_t.check("an aim at the sky starts no recovery", _combat.weapon_driver.cooldown_s() <= float(_record["cooldown"]),
+		"cooldown %.2f" % _combat.weapon_driver.cooldown_s())
 	_stage_pitch(0.0)
 
 
@@ -499,7 +498,7 @@ func _invalid_tap_press() -> void:
 func _check_invalid_tap() -> void:
 	_check_plate_cues("an invalid Gather Plate aim admits no plate cue", 0)
 	_t.eq("a gather tap at the sky spends nothing and answers no_target",
-		[_charges(), _fails.has(["fire", "no_target"]), _player.abilities.selected, _combat.plate.is_empty(),
+		[_charges(), _fails.has(["fire", "no_target"]), _player.abilities.selected, _combat.tally_kit.plate.is_empty(),
 			_player.abilities.ready(AbilityState.SPECIAL)],
 		[3, true, AbilityState.SPECIAL, true, true])
 	_stage_pitch(0.0)
@@ -565,14 +564,14 @@ func _check_link() -> void:
 	_t.eq("the load spends slot 3's own charge", _record["line_ready"], false)
 	_t.eq("the bite fires line_skill_fired exactly once, on the body", _fired, [["link_clips", "body"]])
 	_player.release_grapple()
-	var ids: Array = _combat.link_group.get("ids", [])
-	_t.check("the ledger clip clips three", ids.size() == 3 and ids.has(_record["c0_id"]), "group %s" % [_combat.link_group])
+	var ids: Array = _combat.tally_kit.link_group.get("ids", [])
+	_t.check("the ledger clip clips three", ids.size() == 3 and ids.has(_record["c0_id"]), "group %s" % [_combat.tally_kit.link_group])
 	_t.eq("three clips pay three pressure", _charges(), 3)
 	var from := _struck.size()
 	_combat.strike(_record["c0"], "ram", 30.0)
 	var arcs := [_struck_by(_record["c1_id"], "ledger", from).size(), _struck_by(_record["c2_id"], "ledger", from).size()]
 	_t.eq("a direct hit arcs once to each other clip", arcs, [1, 1])
-	_t.check("the group is spent", bool(_combat.link_group.get("spent", false)), str(_combat.link_group))
+	_t.check("the group is spent", bool(_combat.tally_kit.link_group.get("spent", false)), str(_combat.tally_kit.link_group))
 	from = _struck.size()
 	_combat.strike(_record["c0"], "ram", 30.0)
 	_t.eq("a second hit arcs nothing", _struck.slice(from).filter(func(s): return s[1] == "ledger").size(), 0)
@@ -601,13 +600,13 @@ func _clip_once(combo: int, charges: int) -> float:
 func _check_clip_direct() -> void:
 	var plain := _clip_once(1, 2)
 	_t.eq("three clips from 2 pressure stop at the cap", _charges(), 3)
-	_t.near("the group stores the multiplier at the cast", float(_combat.link_group.get("mult", 0.0)), 1.0)
+	_t.near("the group stores the multiplier at the cast", float(_combat.tally_kit.link_group.get("mult", 0.0)), 1.0)
 	var linked := _clip_once(3, 0)
-	_t.near("a chain of 3 stores x1.6", float(_combat.link_group.get("mult", 0.0)), 1.6)
+	_t.near("a chain of 3 stores x1.6", float(_combat.tally_kit.link_group.get("mult", 0.0)), 1.6)
 	_t.check("the arc pays the stored multiplier", plain > 0.0 and absf(linked / plain - 1.6) < 0.01,
 		"plain %.2f linked %.2f" % [plain, linked])
 	_player.chain.combo = 1
-	_combat._link_from(_record["row"][0])
+	_combat.tally_kit._link_from(_record["row"][0])
 	_player.chain.reset()
 	var from := _struck.size()
 	_combat.strike(_record["row"][0], "ram", 30.0)
@@ -624,7 +623,7 @@ func _post_start() -> void:
 func _check_post() -> void:
 	var aim := _aim_flat()
 	var side := aim.cross(Vector3.UP).normalized()
-	var anchor: Vector3 = _combat._floor_at(_player.ball_position() + aim * 12.0 + Vector3.UP * 4.0)
+	var anchor: Vector3 = _combat.floor_at(_player.ball_position() + aim * 12.0 + Vector3.UP * 4.0)
 	_player.grapple_to(anchor, Vector3.UP, null)
 	var body: RigidBody3D = _player.body()
 	body.linear_velocity = Vector3.ZERO
@@ -633,24 +632,24 @@ func _check_post() -> void:
 	_combat._fire_line_skill("link_clips", 1.0)
 	var burst := body.linear_velocity.dot((anchor - body.global_position).normalized())
 	_t.near("a world latch adds the reel burst toward the anchor", burst, _combat.REEL_BURST, 0.1)
-	_t.eq("a world latch plants the clip post", [_fired, _combat.clip_post.is_empty()], [[["link_clips", "world"]], false])
+	_t.eq("a world latch plants the clip post", [_fired, _combat.tally_kit.clip_post.is_empty()], [[["link_clips", "world"]], false])
 	var inside: Array = []
 	for offset in [side * 1.0, -side * 1.5, aim * 1.0, -aim * 2.0]:
 		inside.append(_still(_spawn("chaser", _planar(anchor) + offset)))
 	var outside := _still(_spawn("chaser", _planar(anchor) + side * 8.0))
-	_combat._step_clip_post()
-	var ids: Array = _combat.link_group.get("ids", [])
+	_combat.tally_kit._step_clip_post()
+	var ids: Array = _combat.tally_kit.link_group.get("ids", [])
 	_t.eq("the post clips the first three passers and pays three", [ids.size(), _charges()], [Weapons.CLIP_POST_MAX, 3])
 	_t.check("the post never clips outside its ring", not ids.has(outside.get_instance_id()))
-	_t.check("a full post closes", _combat.clip_post.is_empty(), str(_combat.clip_post))
+	_t.check("a full post closes", _combat.tally_kit.clip_post.is_empty(), str(_combat.tally_kit.clip_post))
 	# A fresh post that runs out its 4 s clips nothing after.
 	_clear_enemies()
-	_combat._link_clips_world(anchor, 1.0, 1.0)
+	_combat.tally_kit.link_clips_world(anchor, 1.0, 1.0)
 	_combat._clock += Weapons.CLIP_POST_SECONDS + 0.01
 	var late := _still(_spawn("chaser", _planar(anchor) + side * 1.0))
-	_combat._step_clip_post()
-	_t.check("a post past 4 s clips nothing", not (_combat.link_group.get("ids", []) as Array).has(late.get_instance_id())
-		and _combat.clip_post.is_empty())
+	_combat.tally_kit._step_clip_post()
+	_t.check("a post past 4 s clips nothing", not (_combat.tally_kit.link_group.get("ids", []) as Array).has(late.get_instance_id())
+		and _combat.tally_kit.clip_post.is_empty())
 	_player.kit.drop_line("reset")
 
 
@@ -673,7 +672,7 @@ func _check_load_timing() -> void:
 	var row: Array = _record["row"]
 	_player.grapple_to(row[0].global_position, Vector3.UP, row[0])
 	_combat._step_line(intent, 0.0)
-	_t.eq("a bite at 3.99 s clips", [_fired, (_combat.link_group.get("ids", []) as Array).size()], [[["link_clips", "body"]], 3])
+	_t.eq("a bite at 3.99 s clips", [_fired, (_combat.tally_kit.link_group.get("ids", []) as Array).size()], [[["link_clips", "body"]], 3])
 	_player.kit.drop_line("reset")
 	_player.abilities.refill()
 	_fired.clear()
@@ -693,7 +692,7 @@ func _warden_arc_start() -> void:
 
 
 func _group(enemies: Array) -> void:
-	_combat.link_group = {"ids": enemies.map(func(e): return e.get_instance_id()), "until": _combat._clock + 4.0,
+	_combat.tally_kit.link_group = {"ids": enemies.map(func(e): return e.get_instance_id()), "until": _combat._clock + 4.0,
 		"spent": false, "mult": 1.0}
 
 
@@ -734,8 +733,8 @@ func _check_warden_arc() -> void:
 	# Balance Due on a boss deals half of its plain damage (tally.md:377).
 	_set_charges(1)
 	hp_before = float(boss.hp)
-	var cast: bool = _combat._run_balance(boss.global_position, true)
-	var due: float = float(_combat.last_card.get("damage", 0.0))
+	var cast: bool = _combat.tally_kit.run_balance(boss.global_position, true)
+	var due: float = float(_combat.tally_kit.last_card.get("damage", 0.0))
 	boss_took = hp_before - float(boss.hp)
 	_t.check("Balance Due on a boss deals half", cast and due > 0.0 and absf(boss_took - due * 0.5) <= due * 0.05,
 		"due %.2f boss %.2f" % [due, boss_took])
@@ -763,11 +762,11 @@ func _balance_start() -> void:
 	var target := _still(_spawn("chaser", _ball_flat() + _aim_flat() * 10.0))
 	_record = {"t": target, "t_id": target.get_instance_id(), "from": _struck.size()}
 	var before := [false, _game.camera.pitch, _aim_frame]
-	var cooldown: float = _combat._cooldown
-	_combat._cooldown = 1.0
+	var cooldown: float = _combat.weapon_driver.cooldown_s()
+	_combat.weapon_driver.set_cooldown_s(1.0)
 	var ready := _balance_aim_ready()
 	_t.eq("Balance Due readiness observes without steering", [ready, _game.camera.pitch, _aim_frame], before)
-	_combat._cooldown = cooldown
+	_combat.weapon_driver.set_cooldown_s(cooldown)
 	_aim_at(target.global_position)
 
 
@@ -810,7 +809,7 @@ func _check_balance() -> void:
 	# reaching full 22.0 weight at 14 m/s cruise (gain 14.0 from standstill 8.0, capped at 22.0).
 	var a: float = _record["a"]
 	var b := _balance_force(_record["from"])
-	var want: float = (Weapons.STAMP_MAX - Weapons.STAMP_BASE) * _combat._damage_mod(Weapons.LEDGER_READER)
+	var want: float = (Weapons.STAMP_MAX - Weapons.STAMP_BASE) * _combat.damage_mod(Weapons.LEDGER_READER)
 	_t.check("balance due grows with speed", a > 0.0 and b > a and absf((b - a) - want) <= want * 0.1,
 		"at rest %.2f, at %.1f m/s %.2f, gain %.2f, want %.2f" % [a, _record["speed"], b, b - a, want])
 
@@ -828,7 +827,7 @@ func _check_contact_restores() -> void:
 	_combat.strike(target, "ram", 30.0)
 	_t.eq("a ram restores one pressure", _charges(), 1)
 	_set_charges(0)
-	_combat._restored_frame = {}
+	_combat.tally_kit._restored_frame = {}
 	_combat.strike(target, "ram", 30.0)
 	_combat.strike(target, "ram", 30.0)
 	_t.eq("two rams in one frame restore one", _charges(), 1)
@@ -840,7 +839,7 @@ func _check_contact_restores() -> void:
 func _roll_start() -> void:
 	_as_class("tally")
 	_set_charges(1)
-	_combat._roll_clock = 0.0
+	_combat.tally_kit._roll_clock = 0.0
 	_keep_rolling()
 
 
@@ -874,7 +873,7 @@ func _check_warden() -> void:
 	posture.stagger_left = 5.0
 	posture.staggers += 1
 	var before: int = warden.chunks_left()
-	_combat._run_balance(warden.global_position, true)
+	_combat.tally_kit.run_balance(warden.global_position, true)
 	_t.eq("balance due never shatters a chunk", warden.chunks_left(), before)
 	var cruise: float = _game.ctx.tuning.f("cruise")
 	_t.check("balance due reached the warden", not _struck_by(warden.get_instance_id(), "ledger", _record["from"]).is_empty(), "no ledger strike")
@@ -976,9 +975,9 @@ func _balance_aim_ready() -> bool:
 	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
 	var sight := Hitscan.aim(space, _game.ctx.aim_origin(), _game.ctx.aim_forward(),
 		_player.ball_position(), Weapons.CARD_REACH + _combat.AIM_SLACK)
-	var aim: Dictionary = _combat._card_aim()
+	var aim: Dictionary = _combat.tally_kit.card_aim()
 	if bool(sight["on_enemy"]) and bool(aim["valid"]) and _player.abilities.selected == AbilityState.WEAPON \
-			and _player.abilities.ready(AbilityState.WEAPON) and _combat._cooldown <= 0.0:
+			and _player.abilities.ready(AbilityState.WEAPON) and _combat.weapon_driver.cooldown_s() <= 0.0:
 		return true
 	return false
 
@@ -990,8 +989,8 @@ func _balance_shot_arrived() -> bool:
 func _balance_state() -> String:
 	return str({"wait_start": _wait_start_frame, "physics_frame": Engine.get_physics_frames(),
 		"deadline": _wait_start_frame + 2 * Engine.physics_ticks_per_second,
-		"aim": _combat._card_aim(), "selected": _player.abilities.selected,
+		"aim": _combat.tally_kit.card_aim(), "selected": _player.abilities.selected,
 		"ready": _player.abilities.ready(AbilityState.WEAPON), "charges": _charges(),
-		"cooldown": _combat._cooldown, "forward": _game.ctx.aim_forward(),
+		"cooldown": _combat.weapon_driver.cooldown_s(), "forward": _game.ctx.aim_forward(),
 		"shots": _shots.slice(_record.get("shots_from", _shots.size())),
 		"refusals": _fails.slice(_record.get("fails_from", _fails.size()))})

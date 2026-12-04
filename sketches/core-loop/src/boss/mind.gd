@@ -3,9 +3,9 @@ extends "res://src/boss/stub_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
@@ -306,10 +306,8 @@ func _step_hand_timers(delta: float, accel: float) -> void:
 			continue
 		if "rest_seconds" in hand:
 			hand.rest_seconds = lerpf(HAND_REST_DEFAULT, HAND_REST_STALL, p)
-		if "_rest" in hand and float(hand._rest) > 0.0:
-			hand._rest = maxf(0.0, float(hand._rest) - bonus)
-		if "_takeover_cd" in hand and float(hand._takeover_cd) > 0.0:
-			hand._takeover_cd = maxf(0.0, float(hand._takeover_cd) - bonus)
+		if hand.has_method("reset_rest"):
+			hand.reset_rest(bonus)
 	if is_instance_valid(warden):
 		warden.advance_choir_clock(bonus)
 
@@ -347,7 +345,7 @@ static func nearest_seat(bearing: float) -> int:
 	return best
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	var parts := []
 	for k in 3:
 		parts.append({"id": "seat_%d" % k, "seal_hp": SEAL_HP, "removes": ""})
@@ -373,7 +371,7 @@ func _weak_position(id: String) -> Vector3:
 
 
 func _weak_point_for(part: String, kind: String) -> String:
-	if not is_instance_valid(warden) or (kind != "" and not kind in Rules.CONTACT_KINDS):
+	if not is_instance_valid(warden) or (kind != "" and not kind in BossAttacks.CONTACT_KINDS):
 		return ""
 	var ball: Vector3 = ctx.player.ball_position()
 	var best := ""
@@ -429,7 +427,7 @@ func _assign_slot(hand: Node3D) -> void:
 func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 	var key: int = hand.get_instance_id()
 	var id := "hand_%d" % int(_hand_slots[key])
-	if state != FIGHT or not hand.braced() or not kind in Rules.CONTACT_KINDS:
+	if state != FIGHT or not hand.braced() or not kind in BossAttacks.CONTACT_KINDS:
 		return
 	var frame := Engine.get_physics_frames()
 	var reel := _is_reel_impact(hand, kind)
@@ -518,7 +516,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	if state != FIGHT or enemy != warden or not warden.staggered() or clock > _plate_until:
 		return
-	if kind in Rules.CONTACT_KINDS and kind != _plate_verb:
+	if kind in BossAttacks.CONTACT_KINDS and kind != _plate_verb:
 		_discover(CodexEntries.MIND_PLATE, ctx.player.ball_position())
 
 

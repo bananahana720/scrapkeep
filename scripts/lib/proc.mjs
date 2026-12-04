@@ -14,6 +14,28 @@ export function killGroup(child, signal = "SIGKILL") {
   } catch {}
 }
 
+const MAX_PROCESS_ID = 2 ** 31 - 1;
+
+export function processId(value) {
+  const text = typeof value === "number" ? String(value) : value;
+  if (typeof text !== "string" || !/^[1-9]\d*$/.test(text)) return null;
+  const id = Number(text);
+  return Number.isSafeInteger(id) && id > 1 && id <= MAX_PROCESS_ID ? id : null;
+}
+
+export function processLive(value, { kill = process.kill } = {}) {
+  const id = processId(value);
+  if (id === null) return null;
+  try {
+    kill(id, 0);
+    return true;
+  } catch (error) {
+    if (error?.code === "ESRCH") return false;
+    if (error?.code === "EPERM") return true;
+    throw error;
+  }
+}
+
 export function groupLive(pgid) {
   if (!Number.isInteger(pgid) || pgid <= 0) return false;
   try {
@@ -92,39 +114,9 @@ export function runProcess(
     const started = Date.now();
     const detached = Boolean(reapGroup && process.platform !== "win32");
     let child;
-    try {
-      child = spawn(command, args, { cwd, env, stdio, detached });
-    } catch (error) {
-      const msg = String(error?.message ?? error);
-      resolve({
-        pid: null,
-        exit: null,
-        signal: null,
-        stdout: "",
-        stderr: msg,
-        output: msg,
-        timedOut: false,
-        aborted: false,
-        interrupted: undefined,
-        error,
-        ms: Date.now() - started,
-      });
-      return;
-    }
-
-    onChild?.(child);
-
-    let stdout = "";
-    let stderr = "";
-    let output = "";
-    const chunksOut = [];
-    let timedOut = false;
-    let aborted = false;
     let interrupted;
     let stopping = null;
     let killTimer = null;
-    let drainTimer = null;
-    let done = false;
 
     const sendSig = (sig) => {
       if (detached) killGroup(child, sig);
@@ -151,21 +143,63 @@ export function runProcess(
       }
     };
 
-    const onAbort = () => {
-      aborted = true;
-      terminate(true);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-
     const onSignal = (sig) => {
       interrupted = sig === "SIGINT" ? 130 : 143;
       process.exitCode = interrupted;
       terminate(true);
     };
-    if (forwardSignals) {
-      process.on("SIGINT", onSignal);
-      process.on("SIGTERM", onSignal);
+    const forward = (listen) => {
+      if (!forwardSignals) return;
+      for (const sig of ["SIGINT", "SIGTERM"]) {
+        if (listen) process.on(sig, onSignal);
+        else process.off(sig, onSignal);
+      }
+    };
+    forward(true);
+    try {
+      child = spawn(command, args, { cwd, env, stdio, detached });
+    } catch (error) {
+      forward(false);
+      const msg = String(error?.message ?? error);
+      resolve({
+        pid: null,
+        exit: null,
+        signal: null,
+        stdout: "",
+        stderr: msg,
+        output: msg,
+        timedOut: false,
+        aborted: false,
+        interrupted: undefined,
+        error,
+        ms: Date.now() - started,
+      });
+      return;
     }
+
+    try {
+      onChild?.(child);
+    } catch (error) {
+      child.on("error", () => {});
+      forward(false);
+      terminate(true);
+      throw error;
+    }
+
+    let stdout = "";
+    let stderr = "";
+    let output = "";
+    const chunksOut = [];
+    let timedOut = false;
+    let aborted = false;
+    let drainTimer = null;
+    let done = false;
+
+    const onAbort = () => {
+      aborted = true;
+      terminate(true);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     if (child.stdout) {
       if (binaryOutput) {
@@ -204,10 +238,7 @@ export function runProcess(
       if (timer) clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
       if (drainTimer) clearTimeout(drainTimer);
-      if (forwardSignals) {
-        process.off("SIGINT", onSignal);
-        process.off("SIGTERM", onSignal);
-      }
+      forward(false);
       signal?.removeEventListener("abort", onAbort);
       if (reapOnClose && !error) {
         if (stopping) await stopping;

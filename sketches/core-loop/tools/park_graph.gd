@@ -1,69 +1,12 @@
 extends SceneTree
 
-# The stage graph (design-v3/PARK.md 2.11 and 2.12, K-UNITS KB8): the bake's second step. Reads
-# the park file and the bake's ground.bin, holes.bin and under.bin and writes
-# assets/park/<map_id>/:
-#
-#   graph.bin    the graph src/world/park/park_graph.gd loads (nodes, edges, flags, d_landmark,
-#                d_spawn), zstd
-#   graph.json   schema, map, the park file's, bake.json's, the tool's and graph.bin's sha256,
-#                the counts, and the ruling: route connectivity, the spawn check and the pocket
-#                table (every distance a path distance on this graph, PARK.md 2.12 readings;
-#                per pocket door_m, the path from the nearest line node to the door, and
-#                detour_m, the path from the nearest line node to the pay point),
-#                each pocket's pay.rarities against the 2.12 pay ladder, and full_visit_ratio:
-#                spawn through all four doors in the best order to the beacon, over spawn to
-#                beacon (reported, start target at most 3.0), reward_ratio: the median
-#                spawn-to-pocket path over the spawn-to-beacon path (printed for information, no
-#                target since ruling ac), and the targets array that marks a target missed
-#
-# The park file stays the authored truth: the graph checks the spawn, the landmark and the
-# activities and never moves them. Two runs on one park and bake give identical bytes.
-#
-#   godot --headless --path sketches/core-loop --script res://tools/park_graph.gd -- --map=park_test
-#
-# Zones (SQ13). graph.bin also carries the landform zones and their crossings, and graph.json a
-# zones block: the counts, the anchors ranked by path distance and the hidden pocket's border
-# (rules in src/world/park/park_graph.gd). `--jitter` (or `--jitter=<seeds>`, 1,000 by default)
-# adds the guaranteed-pocket draw over that many seeds, prints it against its thresholds and exits
-# 1 when the two costliest anchors take under 95% of seeds, the re-roll rate passes 20% or the
-# hidden pocket borders fewer than 3 zones. It is slow, so a bake leaves it off.
-#
-# Rules, each a starting value (PARK.md 2.11):
-#   Ground edge  8-neighbours on the 8 m lattice. a -> b exists when the highest of the four 2 m
-#                vertices from a toward b (b included) is at most CLIMB_M above a, so a wall
-#                thinner than the lattice still blocks, and any drop is one-way down.
-#   Deck         a park row with y set gets its own 8 m lattice along and across its yaw at y,
-#                8-neighbour edges inside it, and its border nodes link to any other node within
-#                LINK_M horizontally by the same climb rule (drop off any side, step on within 4 m).
-#   Ride edges   read from the rows, tagged with the row id, length the straight 3D distance:
-#                kicker (verb launch): takeoff, the node under its far end (at + half its length
-#                along its yaw), to the nearest node of the place after it in each route's
-#                from-via-to sequence; launcher: its start node to the node nearest `target`;
-#                cable: `from` to `to`; thermal and lift: from the lowest node within 8 m of `at`
-#                (its site row's deck when the site has y) up to the node nearest the column top
-#                (at, start y + height or rise) among nodes more than CLIMB_M and at most the
-#                column above the start; grind row (verb grind, grind_line or rail): its two end
-#                nodes, each way the line is clear (on the ground no sample along it rises more
-#                than CLIMB_M above where the ride starts; raised, the ground stays under the
-#                rail), so a wall across a ground-level lip blocks it; glide row: its start end
-#                one-way to the ground under its far end.
-#   open         not a hole cell and no deck row's footprint more than 2 m above the node.
-#   line         within LINE_M (3D) of the shortest path spawn -> waymarks in order -> beacon; a
-#                park-row waymark is reached at its nearest node by path, an activity waymark at
-#                its door node.
-#   sight_ok     a line node, or a clear ray over ground.bin from EYE_M above the node to EYE_M
-#                above a line node within SIGHT_M; up to SIGHT_TRIES line nodes are tried, nearest
-#                first and then spread evenly over the rest. Holes do not open the ray: a tunnel's
-#                roof stands where the ground was.
-
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
+const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -86,7 +29,6 @@ const DIRS := [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, 
 const Placement := preload("res://src/world/park/park_placement.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-# Placement rules live in park_placement.gd (the game draws pockets with them); kept here under their old names.
 const DOOR_SPAWN_M := Placement.DOOR_SPAWN_M
 const DOOR_BEACON_M := Placement.DOOR_BEACON_M
 const DOOR_DOOR_M := Placement.DOOR_DOOR_M
@@ -96,17 +38,12 @@ const DETOUR_MAX_M := Placement.DETOUR_MAX_M
 const HIDDEN_ROUTES := Placement.HIDDEN_ROUTES
 const BEACON_DISC_SHARE := Placement.BEACON_DISC_SHARE
 const BEACON_FLAT_M := Placement.BEACON_FLAT_M
-# A lattice node on a footprint's edge counts as on it (_in_footprint): yaw turns leave it a hair outside.
 const FOOTPRINT_EPS_M := 0.01
 const FULL_VISIT_RATIO_MAX := Placement.FULL_VISIT_RATIO_MAX
 const ONLINE_KINDS := Placement.ONLINE_KINDS
 const REWARD_KINDS := Placement.REWARD_KINDS
 const RISK_KINDS := Placement.RISK_KINDS
-# Opt-in events a park stands beside its four pockets (W13 SR10; the flume's surge course, unit 11): not counted as a
-# pocket, but their door keeps the sight and clear-ring rules.
 const EVENT_KINDS := ["hold_the_relay", "surge_run"]
-# The completionist card's extra activity (card 2, default: two more activities a park) may add a second reward or
-# risk pocket; every distance rule still holds for it, and the pay ladder still ranks the first pair (PARK.md 2.12).
 const OFFLINE_MAX := 2
 const HIDDEN_KINDS := Placement.HIDDEN_KINDS
 const DESTRUCTIVE_EVENTS := Placement.DESTRUCTIVE_EVENTS
@@ -177,7 +114,6 @@ func _initialize() -> void:
 		quit(1)
 		return
 	if jitter_seeds > 0:
-		# The jitter needs the graph as the loader reads it, zones included.
 		var graph = ParkGraph.read(dir + "/graph.bin")
 		var park: Dictionary = ParkSchema.load_park(park_path)["data"]
 		var drawn := jitter(graph, jitter_seeds)
@@ -190,10 +126,10 @@ func _initialize() -> void:
 	quit(0)
 
 
-# Builds the graph of park_path on the bake in bake_dir and writes graph.bin and graph.json to
-# out_dir. Returns {"ok", "errors", "info"} with info the graph.json content. A waymark the
-# graph cannot reach still writes both files and the report, and is not ok.
 static func run(park_path: String, bake_dir: String, out_dir: String) -> Dictionary:
+	var tool_sha := tool_sha256()
+	if tool_sha.is_empty():
+		return {"ok": false, "errors": ["the graph tool's sources do not read: %s" % [TOOL_FILES]], "info": {}}
 	var read := ParkSchema.load_park(park_path)
 	if not read["errors"].is_empty():
 		return {"ok": false, "errors": ["%s fails the park schema: %s" % [park_path, ParkSchema.describe(read["errors"])]], "info": {}}
@@ -218,7 +154,7 @@ static func run(park_path: String, bake_dir: String, out_dir: String) -> Diction
 	info["map"] = String(park["map"])
 	info["park_sha256"] = FileAccess.get_sha256(park_path)
 	info["bake_sha256"] = FileAccess.get_sha256(bake_dir + "/bake.json")
-	info["tool_sha256"] = tool_sha256()
+	info["tool_sha256"] = tool_sha
 	info["graph_sha256"] = FileAccess.get_sha256(bin_path)
 	info["bytes"] = FileAccess.get_file_as_bytes(bin_path).size()
 	info["line_errors"] = built["line_errors"]
@@ -231,7 +167,6 @@ static func run(park_path: String, bake_dir: String, out_dir: String) -> Diction
 	return {"ok": built["line_errors"].is_empty(), "errors": built["line_errors"], "info": info}
 
 
-# What makes the graph in graph_dir stale for park_path and the bake in bake_dir; empty is fresh.
 static func freshness(park_path: String, bake_dir: String, graph_dir: String) -> Array:
 	var json_path := graph_dir + "/graph.json"
 	if not FileAccess.file_exists(json_path):
@@ -248,20 +183,30 @@ static func freshness(park_path: String, bake_dir: String, graph_dir: String) ->
 		if got.is_empty() or info.get(check[0]) != got:
 			stale.append("%s: graph.json has %s, %s is %s; rerun tools/park_graph.gd" % [check[0], info.get(check[0]), check[1], got])
 	var tool_sha := tool_sha256()
-	if info.get("tool_sha256") != tool_sha:
+	if tool_sha.is_empty() or info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: graph.json has %s, the tool is %s; rerun" % [info.get("tool_sha256"), tool_sha])
 	return stale
 
 
 static func tool_sha256() -> String:
+	return sources_sha256(TOOL_FILES, var_to_str([WardenSwarm.HEADFRAME, WardenSwarm.SINKHOLE, WardenSwarm.POOL_OFFSET,
+		WardenSwarm.POOL_BELOW_NEST, WardenSwarm.POOL_RADIUS]))
+
+
+static func sources_sha256(files: Array, text: String) -> String:
+	if files.is_empty() or text.is_empty():
+		return ""
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	for path in TOOL_FILES:
-		ctx.update(FileAccess.get_file_as_bytes(path))
+	for path in files:
+		var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+		if bytes.is_empty():
+			return ""
+		ctx.update(bytes)
+	ctx.update(text.to_utf8_buffer())
 	return ctx.finish().hex_encode()
 
 
-# The three bake files the graph reads. {"ground", "holes", "under", "errors"}.
 static func load_bake(dir: String) -> Dictionary:
 	var out := {"errors": []}
 	var raw := FileAccess.open_compressed(dir + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
@@ -281,9 +226,6 @@ static func load_bake(dir: String) -> Dictionary:
 	return out
 
 
-# Builds the graph. opts {"sight": false} skips the sight flag (the planted-route tests).
-# Returns {"graph", "errors", "line_errors", "line_path", "ride_edges"}: a waymark the graph
-# cannot reach is a line error (the line stops there), not a build error.
 static func build(park: Dictionary, bake: Dictionary, opts := {}) -> Dictionary:
 	var b := Builder.new()
 	b.park = park
@@ -346,15 +288,6 @@ class Builder:
 		if sight:
 			_sight()
 
-	# --- Zones (SQ13; the rules are in src/world/park/park_graph.gd) ---
-
-	# Cuts the nodes into zones and joins them by crossings. Labels first: a deck row's lattice is
-	# its row; a ground node inside landform rows takes the one with the smallest footprint (the
-	# later row on a tie); any other ground node is open ground. A zone is one connected piece of
-	# one label (ground edges only, either way), so a wall across the plain makes two open zones
-	# and a landform cut in two by another row makes two zones of it. A piece under
-	# ZONE_FRAGMENT_NODES that is not the largest piece of its label joins the zone it shares most
-	# edges with. Zones are numbered by their lowest node.
 	func _zones() -> void:
 		var n := g.node_count()
 		var lattice := SIDE * SIDE
@@ -383,7 +316,6 @@ class Builder:
 				label[o] = g.node_rows[o]
 			elif label[o] < 0:
 				label[o] = open_label
-		# Union by lowest node index: a piece's root is its lowest node.
 		var parent := PackedInt32Array()
 		parent.resize(n)
 		for o in n:
@@ -447,7 +379,6 @@ class Builder:
 				"door_ok": doors, "d_spawn": snappedf(d_spawn, 0.01) if d_spawn < INF else -1.0,
 				"d_landmark": snappedf(d_land, 0.01) if d_land < INF else -1.0,
 				"degree": 0, "openings": 0, "drops": 0, "entrances": [], "exits": []})
-		# Crossings: ground edges counted per ordered zone pair, ride edges per row.
 		var zc: int = zone_label.size()
 		var ground := {}
 		var rides := {}
@@ -519,9 +450,6 @@ class Builder:
 		g.zone_table = table
 		g.crossing_table = crossings
 
-	# A piece under ZONE_FRAGMENT_NODES that is not the largest piece of its label joins the piece
-	# it shares most ground edges with (the lower root on a tie). Pieces go in node order, so a
-	# fragment that borders only another fragment follows it.
 	func _merge_fragments(parent: PackedInt32Array, label: PackedInt32Array) -> void:
 		var n := parent.size()
 		var size := {}
@@ -570,7 +498,6 @@ class Builder:
 			o = next
 		return r
 
-	# Vertex heights: the ground, or on a hole cell the under.bin floor.
 	func _heights() -> void:
 		vh = ground.duplicate()
 		var k := 0
@@ -665,7 +592,6 @@ class Builder:
 					if a == 0 or w == 0 or a == na - 1 or w == nc - 1:
 						_link(me, k)
 
-	# Border deck node `me` of row k to every node of another kind within LINK_M horizontally.
 	func _link(me: int, k: int) -> void:
 		var p: Vector3 = g.position(me)
 		var c := ParkGraph.lattice_index(p.x, p.z)
@@ -685,7 +611,6 @@ class Builder:
 			if k2 == k or deck_count[k2] == 0:
 				continue
 			for o in range(deck_start[k2], deck_start[k2] + deck_count[k2]):
-				# Each pair once: the lower row links both ways.
 				if k2 < k and _is_border(o, k2):
 					continue
 				if Vector2(g.px[o] - p.x, g.pz[o] - p.z).length() <= LINK_M:
@@ -704,7 +629,6 @@ class Builder:
 		if g.py[b] - g.py[a] <= CLIMB_M:
 			_edge(a, b, -1)
 
-	# The nodes that stand for a place a route or waymark names.
 	func place_nodes(id: String) -> PackedInt32Array:
 		if id == ParkSchema.DROP_IN:
 			return PackedInt32Array([g.spawn_node])
@@ -727,12 +651,10 @@ class Builder:
 	func ring_nodes(at: Array, radius: float) -> PackedInt32Array:
 		return g.disc_nodes(Vector2(float(at[0]), float(at[1])), radius)
 
-	# The door node for a point on a site row: the site's deck when it has y, else the ground.
 	func door_node(at: Array, site: String) -> int:
 		return g.site_node(park, row_index, deck_start, deck_count, Vector2(float(at[0]), float(at[1])), site)
 
 	func _ride_edges() -> void:
-		# Kickers: to the place after them in each route's from-via-to sequence.
 		for k in rows.size():
 			var row: Dictionary = rows[k]
 			if row["verb"] != "launch":
@@ -740,9 +662,6 @@ class Builder:
 			var f := Stamps.frame(row)
 			var lip: Vector2 = f["at"] + f["along"] * (f["length"] * 0.5)
 			var takeoff := door_node([lip.x, lip.y], String(row["id"]))
-			# A lip snapped up a face the graph cannot climb (> CLIMB_M) takes off from the kicker's own node. A lip
-			# on its footprint's edge holds the node over the face's top itself, with its neighbours along the edge
-			# (drum_lip_kicker on the terrace edge): it takes off from the nearest own node below the face.
 			var own := row_nodes(k)
 			if not own.is_empty() and not own.has(takeoff):
 				var near := g.nearest_in(own, Vector3(lip.x, g.position(takeoff).y, lip.y))
@@ -765,7 +684,6 @@ class Builder:
 					if land >= 0 and not landed.has(land):
 						landed.append(land)
 						_edge(takeoff, land, k)
-		# Grind rows both ways along their line; glide rows one-way down along their yaw.
 		for k in rows.size():
 			var row: Dictionary = rows[k]
 			var grind: bool = row["verb"] == "grind" or row["element"] == "grind_line" or row["element"] == "rail"
@@ -801,9 +719,6 @@ class Builder:
 					if top >= 0:
 						_edge(start, top, base + c)
 
-	# A grind line rides along its line, so what stands across it blocks it: on the ground (y
-	# null) no 2 m sample from start to end rises more than CLIMB_M above the start, as a ground
-	# edge; raised (y set) the ground never rises above the rail.
 	func _grind_clear(from: Vector2, dest: Vector2, y, start_y: float) -> bool:
 		var steps := maxi(1, ceili(from.distance_to(dest) / 2.0))
 		for s in range(1, steps + 1):
@@ -825,8 +740,6 @@ class Builder:
 	func _v3(a: Array) -> Vector3:
 		return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
-	# A lift or thermal starts from its site's deck when the site has y, else from the lowest
-	# node within START_REACH_M of `at` (the floor it rises from).
 	func _lowest_near(at: Array, site: String) -> int:
 		var p := Vector2(float(at[0]), float(at[1]))
 		if row_index.has(site) and rows[row_index[site]]["y"] != null:
@@ -918,8 +831,6 @@ class Builder:
 				f |= ParkGraph.WARDEN
 			g.node_flags[o] = f
 
-	# The line: spawn -> each middle waymark -> beacon, shortest by path, then every node within
-	# LINE_M of it.
 	func _line() -> void:
 		var current := g.spawn_node
 		line_path = PackedInt32Array([current])
@@ -1024,7 +935,6 @@ class Builder:
 				return false
 		return true
 
-	# The ground under (x, z), bilinear over the 2 m grid of ground.bin (holes ignored).
 	func _terrain(x: float, z: float) -> float:
 		var fx := clampf((x + HALF) / 2.0, 0.0, BAKE_SIDE - 1.001)
 		var fz := clampf((z + HALF) / 2.0, 0.0, BAKE_SIDE - 1.001)
@@ -1047,10 +957,6 @@ class Builder:
 		return p.distance_to(a + ab * t)
 
 
-# --- The ruling: what the graph says about the park (PARK.md 2.11 and 2.12). ---
-
-# Per route, the steps where the graph does not connect it: [] when connected. Each step goes
-# from the nodes reached so far to the next place's nodes; only the nodes reached carry on.
 static func route_steps(graph, park: Dictionary) -> Dictionary:
 	var index := Index.new(graph, park)
 	var out := {}
@@ -1084,8 +990,6 @@ static func route_breaks(graph, park: Dictionary) -> Array:
 	return out
 
 
-# The spawn's d_landmark against the open nodes: ok when at most a quarter of the open nodes
-# with a path to the beacon lie farther (PARK.md 2.11).
 static func spawn_check(graph, park: Dictionary) -> Dictionary:
 	var at: Array = park["spawn"]["at"]
 	var spawn: int = graph.nearest(Vector2(float(at[0]), float(at[1])))
@@ -1102,19 +1006,6 @@ static func spawn_check(graph, park: Dictionary) -> Dictionary:
 	return {"ok": d < INF and share <= 0.25, "d_landmark": d, "farther_share": share, "open": open}
 
 
-# SR15: is the beacon on an objective-fit node. The disc is read from the park file's beacon and
-# reach_m on the graph's ground lattice, so a planted beacon is judged where it stands. Returns
-# {"ok", "radius_m", "nodes", "rise_m", "closed", "decks", "reasons"}: closed counts disc nodes
-# that are not open (a roof, a hole), decks the deck nodes inside the disc, rise_m the largest
-# height difference from the beacon's node.
-# A sinkhole mounting whose pit takes the swarm's pool slab (the ground under the pool centre at
-# or below the first floor, warden_swarm.gd's own test) has a rising floor of its own: the pool's
-# nodes count for open but not for rise, and the rise is the spread of the disc's nodes outside
-# the pool. "pool" in the result is that pool, {} when the plain rule ran.
-# A headframe mounting fights over floors its landmark's model dresses (rows whose recipe is "landmark": the collar
-# dish round the shaft and the tipple deck the drop finisher lands from, park/stages/3-park_pit.md section 2): their
-# ground nodes do not count for rise, ground they roof is not closed, their deck nodes are no second floor, and the
-# rise is the spread of the disc's other nodes. "floors" in the result names those rows, [] when the plain rule ran.
 static func beacon_check(graph, park: Dictionary) -> Dictionary:
 	var at := Vector2(float(park["landmark"]["beacon"][0]), float(park["landmark"]["beacon"][1]))
 	var radius := float(park["landmark"]["reach_m"]) * BEACON_DISC_SHARE
@@ -1148,8 +1039,6 @@ static func beacon_check(graph, park: Dictionary) -> Dictionary:
 	if not (pool.is_empty() and floors.is_empty()) and lip_high >= lip_low:
 		rise = lip_high - lip_low
 	var floor_ids := floors.map(func(row: Dictionary) -> String: return String(row["id"]))
-	# A deck row inside the disc (a ledge, a bridge) is a floor of its own: the beacon is then
-	# on a ledge or under one, and the fight has two floors.
 	for o in range(SIDE * SIDE, graph.node_count()):
 		if Vector2(graph.px[o], graph.pz[o]).distance_to(at) <= radius and not floor_ids.has(graph.node_row(o)):
 			decks += 1
@@ -1165,8 +1054,6 @@ static func beacon_check(graph, park: Dictionary) -> Dictionary:
 		"closed": closed, "decks": decks, "reasons": reasons, "pool": pool, "floors": floor_ids}
 
 
-# The rows a headframe mounting fights over (beacon_check): the park rows its landmark's model dresses. [] for any
-# other mounting.
 static func _mounting_floors(park: Dictionary) -> Array:
 	var w = park["landmark"].get("warden", {})
 	if not w is Dictionary or w.get("mounting") != WardenSwarm.HEADFRAME:
@@ -1174,7 +1061,6 @@ static func _mounting_floors(park: Dictionary) -> Array:
 	return park["park_rows"].filter(func(row: Dictionary) -> bool: return row.get("recipe") == ParkRecipes.LANDMARK_DRESSED)
 
 
-# Whether p lies on a row's footprint: size[0] along the row's facing (yaw_deg, 0 faces +z), size[2] across it.
 static func _in_footprint(row: Dictionary, p: Vector2) -> bool:
 	var d := p - Vector2(float(row["at"][0]), float(row["at"][1]))
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -1183,9 +1069,6 @@ static func _in_footprint(row: Dictionary, p: Vector2) -> bool:
 	return absf(along) <= float(row["size"][0]) * 0.5 + FOOTPRINT_EPS_M and absf(across) <= float(row["size"][2]) * 0.5 + FOOTPRINT_EPS_M
 
 
-# The swarm pool a sinkhole mounting fights over, placed as warden_swarm.gd places it (spec
-# pool_centre and pool_floor, else POOL_OFFSET and POOL_BELOW_NEST from the nest anchor), when the
-# ground under its centre takes the slab: {"centre" (Vector2), "floor_y", "radius_m"}, else {}.
 static func _beacon_pool(graph, park: Dictionary) -> Dictionary:
 	var w = park["landmark"].get("warden", {})
 	if not w is Dictionary or w.get("mounting") != WardenSwarm.SINKHOLE or not w.get("anchor") is Array:
@@ -1200,9 +1083,6 @@ static func _beacon_pool(graph, park: Dictionary) -> Dictionary:
 	return {"centre": Vector2(c.x, c.z), "floor_y": floor_y, "radius_m": WardenSwarm.POOL_RADIUS}
 
 
-# SR15: the stage rules in order, the beacon before the spawn (the spawn rule measures from the
-# beacon, so it means nothing when the beacon is off). Stops at the first failure and names it:
-# {"ok", "checked", "first_failed", "beacon", "spawn"}; a rule not run is absent from "checked".
 static func stage_checks(graph, park: Dictionary) -> Dictionary:
 	var out := {"ok": false, "checked": [], "first_failed": "", "beacon": {}, "spawn": {}}
 	out["checked"].append("beacon_ok")
@@ -1219,8 +1099,6 @@ static func stage_checks(graph, park: Dictionary) -> Dictionary:
 	return out
 
 
-# The four pockets (PARK.md 2.12): roles, door nodes, distances and breaches.
-# rows_only returns the same pocket selection before the node and distance evaluation.
 static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 	var rows := []
 	var breaches := []
@@ -1239,8 +1117,6 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 		var role := "extra"
 		if act["id"] == online_id:
 			role = "online"
-		# A cache whose wall bar is a speed tier (activities.gd BARS, W1-76) is a skill ask that stands on a
-		# fast line on purpose, not a detour reward: role "skill" keeps the sight and clear-ring checks only.
 		elif act.has("bar"):
 			role = "skill"
 		elif REWARD_KINDS.has(act["activity"]):
@@ -1252,8 +1128,6 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 		var pay := _pay(act.get("pay", {}))
 		rows.append({"id": String(act["id"]), "role": role, "kind": String(act["activity"]),
 			"site": String(act["site"]), "at": act["at"], "pay_at": act["at"], "pay_rarities": pay["rarities"], "pay_named": pay["named"]})
-	# The hidden pocket: the first valve or cracked_wall that seals a cache (the stage 1 draft's
-	# gallery_valve shape), else the first valve or cracked_wall.
 	var hidden := _hidden_row(park)
 	if not hidden.is_empty():
 		var at: Array = hidden["door"]["at"] if hidden.has("door") else hidden["at"]
@@ -1278,9 +1152,6 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 			breaches.append(_breach(row["id"], "count", "a %s is none of on-line, reward or risk" % row["kind"]))
 
 	var beacon_d: float = graph.d_from[graph.beacon_node]
-	# Two distances, two points (PARK.md 2.12): door_m from the nearest line node to the door
-	# node, detour_m from the nearest line node to the pay point's node (the activity row's at,
-	# the hidden pocket's cache, else its door). An activity row has one at, so its two coincide.
 	var line_nodes := PackedInt32Array()
 	for o in graph.node_count():
 		if graph.node_flags[o] & ParkGraph.LINE != 0:
@@ -1367,8 +1238,6 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 		"reward_ratio": reward_ratio, "targets": targets}
 
 
-# The hidden pocket's contraption row: the first valve or cracked_wall that seals a cache, else the
-# first valve or cracked_wall; {} when there is none.
 static func _hidden_row(park: Dictionary) -> Dictionary:
 	var hidden := {}
 	for c in park["contraption_rows"]:
@@ -1377,9 +1246,6 @@ static func _hidden_row(park: Dictionary) -> Dictionary:
 	return hidden
 
 
-# The median spawn-to-pocket path over the spawn-to-beacon path, across the off-line pockets
-# (reward, risk, hidden: the pockets that pay for a detour). INF when a door or the beacon is out
-# of reach or there is no such pocket.
 static func _reward_ratio(rows: Array, beacon_d: float) -> float:
 	var d := []
 	for row in rows:
@@ -1393,7 +1259,6 @@ static func _reward_ratio(rows: Array, beacon_d: float) -> float:
 	return median / beacon_d
 
 
-# One printable line per target, out of target marked: "full_visit_ratio 1.712 (target at most 3.0): in target".
 static func target_lines(ruling_rows: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	for row in ruling_rows.get("targets", []):
@@ -1405,15 +1270,13 @@ static func target_lines(ruling_rows: Dictionary) -> PackedStringArray:
 
 
 static func _pay(pay: Dictionary) -> Dictionary:
-	return Placement._pay(pay)
+	return Placement.pay(pay)
 
 
 static func _within(rarities: Array, allowed: Array) -> bool:
-	return Placement._within(rarities, allowed)
+	return Placement.within(rarities, allowed)
 
 
-# The pay ladder over the activity rows. The off-line pair is ranked by detour, the reward taken
-# as the larger on a tie (detour_order already logs the tie).
 static func _pay_ladder(rows: Array) -> Array:
 	var out := []
 	for row in rows:
@@ -1447,9 +1310,6 @@ static func _rarity_text(row: Dictionary) -> String:
 	return text if row["pay_named"] == "" else "%s (%s)" % [text, row["pay_named"]]
 
 
-# The shortest path from the spawn through every pocket door, in any order, to the beacon
-# (K-UNITS KB8, reported): d_spawn to the first door, door to door by forward search, d_landmark
-# from the last. INF when no order has a path.
 static func _full_visit(graph, rows: Array, forward: Dictionary) -> float:
 	if rows.is_empty():
 		return INF
@@ -1486,8 +1346,6 @@ static func _site_routes(park: Dictionary, index, site: String) -> int:
 	return park["park_rows"][index.row_index[site]]["routes"].size()
 
 
-# What stands within RING_M of the door by path, either way: home sites, destructive event
-# sites, hazard contraptions.
 static func _ring(graph, park: Dictionary, index, door: int) -> PackedStringArray:
 	var out_d: PackedFloat32Array = graph.search(PackedInt32Array([door]), false, RING_M)
 	var in_d: PackedFloat32Array = graph.search(PackedInt32Array([door]), true, RING_M)
@@ -1528,7 +1386,6 @@ static func _json_m(d: float) -> int:
 	return -1 if d == INF else roundi(d)
 
 
-# graph.json's ruling: counts, the spawn-to-beacon share, routes, spawn and pockets.
 static func ruling(graph, park: Dictionary, built: Dictionary) -> Dictionary:
 	var counts := {"open": 0, "line": 0, "door_ok": 0, "sight_ok": 0, "deck": 0, "under": 0}
 	for o in graph.node_count():
@@ -1575,9 +1432,6 @@ static func ruling(graph, park: Dictionary, built: Dictionary) -> Dictionary:
 	}
 
 
-# The graph's longest shortest path, estimated (a lower bound) by two sweeps: the largest
-# finite d_spawn and d_landmark, and the eccentricity of the node farthest from the beacon and
-# of the node farthest from the spawn.
 static func _longest(graph) -> float:
 	var best := 0.0
 	var far_land := -1
@@ -1604,7 +1458,6 @@ static func _max_finite(d: PackedFloat32Array) -> float:
 	return best
 
 
-# The pocket table a KD unit pastes (Markdown), and the breaches under it.
 static func pocket_table(ruling_rows: Dictionary) -> String:
 	var lines := PackedStringArray()
 	lines.append("| pocket | role | door [x, z] | d_spawn m | d_landmark m | door_m (line to door) | detour_m (line to pay) | sight_ok | clear ring 40 m | nearest door m | pay.rarities |")
@@ -1634,7 +1487,6 @@ static func pocket_table(ruling_rows: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-# reward_ratio as information only (ruling ac, 26 Oct; park_placement.gd).
 static func reward_line(value) -> String:
 	var text: String = value if value is String else ("unreachable" if (value == INF or value < 0.0) else "%.3f" % value)
 	return "reward_ratio %s (information only, no target: ruling ac, the beacon is the park's far end)" % text
@@ -1679,24 +1531,13 @@ static func report_text(info: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-# --- Zone anchors, the hidden-pocket border and the guaranteed-pocket jitter (SQ13) ---
-#
-# The jitter models the draw the pocket unit (SQ14) makes. The two guaranteed pockets, reward and
-# risk, go to the two costliest viable off-route anchors by cost. order_ok checks anchors()
-# rank against that cost order. Each door is drawn at random among the anchor's door_ok nodes
-# that also keep the pocket rules a node can keep alone: at least DOOR_SPAWN_M from the spawn and DOOR_BEACON_M from the beacon by path.
-# A draw whose two doors are less than DOOR_DOOR_M apart by path (the shorter way) is a re-roll;
-# a pair gets JITTER_DRAWS draws before the draw falls back to the next pair of anchors, costliest
-# first. Per seed: `top2` when the first pair places, `reroll` when its first draw fails.
 const JITTER_SEEDS := 1000
 const JITTER_TOP2_MIN := 0.95
 const REROLL_MAX := 0.20
 const JITTER_DRAWS := 8
-# comps/isaac/floor-generation.md:107 (c): a hidden pocket borders at least 3 zones.
 const HIDDEN_ZONES_MIN := 3
 
 
-# The door_ok nodes of an anchor a guaranteed pocket may stand on.
 static func anchor_doors(graph, zone: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for o in graph.zone_door_nodes(zone):
@@ -1705,11 +1546,7 @@ static func anchor_doors(graph, zone: int) -> PackedInt32Array:
 	return out
 
 
-# opts: "anchors" (an anchors() list to draw from), "door_door_m", "draws".
 static func jitter(graph, seeds := JITTER_SEEDS, opts := {}) -> Dictionary:
-	# The order comes from the cost, never from the order or the rank anchors() hands back: the
-	# pair this measures is the viable off-route anchors with doors, costliest first, ties by
-	# zone id. A wrong sort or rank in anchors() then shows as order_ok false.
 	var given: Array = opts.get("anchors", graph.anchors())
 	var ranked := []
 	for a in given:
@@ -1768,7 +1605,6 @@ static func jitter(graph, seeds := JITTER_SEEDS, opts := {}) -> Dictionary:
 		"order_ok": order_ok, "rerolls": rerolled, "reroll_share": float(rerolled) / maxf(1.0, seeds)}
 
 
-# The --jitter gate: the reasons the zone anchors are out of target, [] when they are in.
 static func zone_gate(drawn: Dictionary, border: Array) -> Array:
 	var misses := []
 	if not drawn["order_ok"]:
@@ -1794,10 +1630,6 @@ static func _doors_apart(graph, a: int, b: int, metres: float, cache: Dictionary
 	return cache[key] >= metres
 
 
-# W13 coordinator ruling, 2026-10-12: a zone borders a hidden pocket when it holds a graph
-# node within one lattice step (ParkGraph.STEP_M) of the sealed footprint: its wall frame
-# plus its door and cache or pay points. The wall uses the runtime box's X/Z size and Y turn.
-# Measure every hidden pocket reported by pockets(), without a door-radius override.
 static func hidden_border(graph, park: Dictionary) -> Array:
 	var by_id := {}
 	for row in park["contraption_rows"]:
@@ -1820,7 +1652,6 @@ static func hidden_border(graph, park: Dictionary) -> Array:
 		var seen := {}
 		for o in graph.node_count():
 			var p := Vector2(graph.px[o], graph.pz[o])
-			# Inverse of the wall's rotation about Y, projected onto the X/Z plane.
 			var local := (p - centre).rotated(turn)
 			var outside := Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.y) - half.y, 0.0))
 			var distance := outside.length()
@@ -1836,7 +1667,6 @@ static func hidden_border(graph, park: Dictionary) -> Array:
 	return out
 
 
-# graph.json's zones block: counts, the anchor list and the hidden pocket's border.
 static func zone_summary(graph, park: Dictionary) -> Dictionary:
 	var crossings := {"walk": 0, "ride": 0, "drop": 0}
 	for c in graph.crossings():
@@ -1868,8 +1698,6 @@ static func jitter_text(result: Dictionary) -> String:
 		"in target" if result["reroll_share"] <= REROLL_MAX else "OUT OF TARGET"]
 
 
-# Permissive envelope of every quantized entrance offset, including lattice rounding.
-# This deliberately ignores footprint, route, ring and terrain restrictions.
 static func draw_detour_bound(graph, from_line: PackedFloat32Array) -> Dictionary:
 	var Library = load("res://src/world/pockets/pocket_library.gd")
 	var reach := 0.0
@@ -1897,7 +1725,6 @@ static func draw_detour_bound(graph, from_line: PackedFloat32Array) -> Dictionar
 	return {"min": low, "max": high, "ratio": high / low}
 
 
-# SQ14 runs on the committed graphs; this arm never rebakes or rewrites them.
 static func draw_arm(map_id: String, seeds := 1000, placement_seeds := 200) -> Dictionary:
 	var Park = load("res://src/core/park_defs.gd")
 	var Map = load("res://src/world/park/park_map.gd")
@@ -1932,8 +1759,6 @@ static func draw_arm(map_id: String, seeds := 1000, placement_seeds := 200) -> D
 		row.detour_bound = envelope.ratio
 		row.detour_bound_min = envelope.min
 		row.detour_bound_max = envelope.max
-		# Both the level-ground rule (TIDY) and authored-site keep-out rings trim the permissive probe's
-		# envelope, so the detour floor reads the anchors the draw may actually place on.
 		row.anchor_bound = row.detour_bound
 		if not prepared.anchors.is_empty():
 			row.anchor_bound = minf(row.detour_bound, prepared.from_line[prepared.anchors.back().node] / prepared.from_line[prepared.anchors.front().node])
@@ -1997,7 +1822,6 @@ static func draw_arm(map_id: String, seeds := 1000, placement_seeds := 200) -> D
 			row.detour_ratio = row.detour_p90 / row.detour_p10
 		if row.chance_opportunities > 0:
 			row.chance_rate = float(row.chance_hits) / row.chance_opportunities
-		# The union of all 200 placement samples is a stronger route check than each separately.
 		var cut = ParkGraph.from_bytes(graph.to_bytes())
 		cut.off = PackedInt32Array([0])
 		cut.to.clear()
@@ -2012,7 +1836,6 @@ static func draw_arm(map_id: String, seeds := 1000, placement_seeds := 200) -> D
 						cut.ride.append(graph.ride[e])
 			cut.off.append(cut.to.size())
 		row.route_cuts = route_breaks(cut, map.park).size()
-		# Every stage draws since ruling bu (2026-11-09); D8's stage 1 exemption is retired.
 		if row.distinct_sets < 8 or row.counts_in_3_to_8 < seeds * 0.95 or row.detour_ratio < row.detour_floor:
 			result.errors.append("variety/count/detour requirement: " + id)
 		if row.chance_opportunities == 0 or absf(row.chance_rate - 0.25) > 0.03:
@@ -2037,7 +1860,6 @@ static func draw_arm(map_id: String, seeds := 1000, placement_seeds := 200) -> D
 	return result
 
 
-# The generated-set rules use the same owners as park_pockets_test, without calling the draw.
 static func drawn_rules(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat32Array, index, ring_cache: Dictionary) -> Array:
 	var Library = load("res://src/world/pockets/pocket_library.gd")
 	var Trade = load("res://src/world/trade_pockets.gd")

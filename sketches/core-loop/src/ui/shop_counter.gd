@@ -323,12 +323,12 @@ func _build_stock() -> void:
 func _build_fab() -> void:
 	var ingots: Dictionary = shop.ingot_counts()
 	var ingot_row := _row()
-	for spec in [[1, "common", Palette.STEEL], [2, "rare", Palette.COBALT], [3, "relic", Palette.AMBER]]:
-		var tier: int = spec[0]
+	for tier: int in RunState.INGOT_TIERS:
+		var rarity: String = Fabricators.INGOT_RARITY[tier]
 		var count: int = int(ingots.get(tier, 0))
 		_tile(ingot_row, {
-			"kind": "ingot_readout", "tier": tier, "rarity": spec[1], "count": count,
-			"name": "%s ingots" % String(spec[1]).capitalize(), "color": spec[2], "price": -1, "state": "ok" if count > 0 else "poor",
+			"kind": "ingot_readout", "tier": tier, "rarity": rarity, "count": count,
+			"name": "%s ingots" % rarity.capitalize(), "price": -1, "state": "ok" if count > 0 else "poor",
 		}, Vector2(96.0, 56.0))
 	var scrap_row := _row()
 	var seen_scrap := {}
@@ -338,7 +338,7 @@ func _build_fab() -> void:
 		seen_scrap[part_id] = true
 		var can := Fabricators.can_scrap(part_id, game.run)
 		var rec := _part_rec("scrap", part_id, -1, "ok" if can else "welded")
-		rec["tier"] = Fabricators.tier_of(part_id)
+		rec["tier"] = Fabricators.tier_of(part_id, game.run)
 		_tile(scrap_row, rec, SELL_TILE)
 	var press_row := _row()
 	var seen_press := {}
@@ -349,12 +349,12 @@ func _build_fab() -> void:
 		var d: Resource = Parts.def(part_id)
 		if d == null or Relics.is_relic(part_id) or String(d.rarity) == "relic":
 			continue
-		var tier := Fabricators.tier_of(part_id)
+		var tier := Fabricators.tier_of(part_id, game.run)
 		var has_ingot: bool = int(ingots.get(tier, 0)) > 0
 		var has_spare := false
 		for held_id in game.run.parts:
 			var sid := String(held_id)
-			if sid != part_id and Fabricators.tier_of(sid) == tier and Fabricators.can_scrap(sid, game.run):
+			if sid != part_id and Fabricators.tier_of(sid, game.run) == tier and Fabricators.can_scrap(sid, game.run):
 				has_spare = true
 				break
 		var capped := Parts.maxed(part_id, game.run.parts) or Parts.stacked_out(part_id, game.run.parts)

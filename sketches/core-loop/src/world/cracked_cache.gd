@@ -6,10 +6,8 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 
 const BREAK_SPEED := 18.0
@@ -108,8 +106,8 @@ static func lane_clear(rect: Rect2, at: Vector3, height: Callable) -> bool:
 
 
 func _build_greybox() -> void:
-	var concrete := Palette.striped(Palette.VERDIGRIS, Palette.CHARCOAL)
-	var groove := Palette.solid(Palette.CHARCOAL)
+	var concrete := PaletteMaterials.striped(Palette.VERDIGRIS, Palette.CHARCOAL)
+	var groove := PaletteMaterials.solid(Palette.CHARCOAL)
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
 	box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5), concrete, true)
@@ -117,15 +115,15 @@ func _build_greybox() -> void:
 		box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0), concrete, true)
 	_roof = box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0), concrete, true).get_child(1)
 	box(Vector3(HALF_W * 2.0 + 2.2, 0.35, 0.3), Vector3(0.0, HEIGHT * 0.55, HALF_D + 1.05), groove)
-	_wall = box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5), Palette.striped(Palette.SANDSTONE, Palette.VERDIGRIS), true)
+	_wall = box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5), PaletteMaterials.striped(Palette.SANDSTONE, Palette.VERDIGRIS), true)
 	for k in 3:
 		var crack := box(Vector3(HALF_W * 1.3, 0.2, 1.1), Vector3(0.0, -1.2 + k * 1.6, 0.0), groove, false, _wall)
 		crack.rotation.z = 0.5 - k * 0.45
 	var chest := Vector3(0.0, 0.0, -HALF_D + 1.2)
 	chest.y = ground_y(chest)
-	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, Palette.solid(Palette.VERDIGRIS))
+	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, PaletteMaterials.solid(Palette.VERDIGRIS))
 	box(Vector3(2.05, 0.18, 1.45), chest + Vector3.UP * 0.8, groove)
-	_lid = box(Vector3(2.1, 0.3, 1.5), chest + Vector3.UP * 1.35, Palette.solid(Palette.VERDIGRIS))
+	_lid = box(Vector3(2.1, 0.3, 1.5), chest + Vector3.UP * 1.35, PaletteMaterials.solid(Palette.VERDIGRIS))
 
 
 func _build_pedestals(parts: Array) -> void:
@@ -136,7 +134,7 @@ func _build_pedestals(parts: Array) -> void:
 		pedestal.visible = false
 		add_child(pedestal)
 		if parts.is_empty():
-			cylinder(0.8, 0.6, Vector3.UP * 0.3, Palette.solid(Palette.CHARCOAL), pedestal)
+			cylinder(0.8, 0.6, Vector3.UP * 0.3, PaletteMaterials.solid(Palette.CHARCOAL), pedestal)
 		else:
 			ModelKit.attach_part(parts, "CachePedestal", pedestal)
 		var gem := Node3D.new()
@@ -174,7 +172,6 @@ func broken() -> bool:
 	return state != SEALED
 
 
-# The ball's speed into the wall's outer face, in m/s.
 func _approach() -> float:
 	var v: Vector3 = ctx.player.state.velocity
 	return -v.dot(global_basis.z)
@@ -221,7 +218,7 @@ func crumble() -> void:
 func fire() -> bool:
 	state = PICKING
 	var lid_target := _lid.position + Vector3(0.0, 0.6, -0.4)
-	var animate := EnemyMotion.motion_scale > 0.0 and is_inside_tree()
+	var animate := not Comfort.reduced_motion and is_inside_tree()
 	if animate:
 		_lid.rotation.x = -0.06
 		var tw := _lid.create_tween()
@@ -233,8 +230,8 @@ func fire() -> bool:
 		_lid.rotation.x = -0.9
 	if is_inside_tree():
 		var lid_at := _lid.global_position + Vector3.UP * 0.5
-		FxLibrary.burst(self, "brass_spark", lid_at, 14, Palette.BRASS)
-		FxLibrary.burst(self, "steam_puff", lid_at, 6)
+		ctx.burst(self, "brass_spark", lid_at, 14, Palette.BRASS)
+		ctx.burst(self, "steam_puff", lid_at, 6)
 	offers = Parts.roll(system.luck(id), PICK_RARITIES, ctx.run.class_id(), ctx.run.parts, PICKS)
 	var relic := _relic_offer()
 	if relic != "":
@@ -267,26 +264,21 @@ func fire() -> bool:
 	return true
 
 
-# A pedestal gem is its rarity's mark (TierMark): the rung's shape in the rung's colour.
 static func _set_gem(holder: Node3D, rarity: String) -> void:
 	for child in holder.get_children():
 		holder.remove_child(child)
 		child.queue_free()
-	var mark := TierMark.mark(rarity, Palette.solid(gem_color(rarity), 2.0))
-	# Device surfaces take colour from the mesh (device_props_asset_test); primitives read white.
+	var mark := TierMark.mark(rarity, PaletteMaterials.solid(gem_color(rarity), 2.0))
 	for m: MeshInstance3D in mark.find_children("*", "MeshInstance3D", true, false):
 		m.material_override.vertex_color_use_as_albedo = true
 	holder.add_child(mark)
 
 
-# A pedestal gem wears its rarity's rung of the item ladder, the colour the reward card uses.
 static func gem_color(rarity: String) -> Color:
 	var id := ItemGen.resolve_rarity(rarity)
 	return ItemGen.RARITY[id if id != "" else "common"]["color"]
 
 
-# The relic part this cache holds, or "". Only a relic of this stage's world the pilot can use
-# for an empty slot.
 func _relic_offer() -> String:
 	var tree = ctx.player.tree if ctx.player != null else null
 	var pool := Relics.eligible(ctx.run.class_id(), Relics.held(ctx.run.parts), tree, ctx.stages.world_of(ctx.run.stage), true)
@@ -305,8 +297,6 @@ func _on(p: Dictionary, ball: Vector3) -> bool:
 	return Vector2(ball.x - at.x, ball.z - at.z).length() <= PEDESTAL_REACH and absf(ball.y - at.y) < 3.0
 
 
-# A pedestal takes the ball that rolls onto it, not one already standing there when
-# the chest opened, so opening never picks for you.
 func _watch_pedestals() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	for i in offers.size():
@@ -411,7 +401,7 @@ func _on_world_fact(kind: String, at: Vector3) -> void:
 	_drop_consumable()
 	if flag != null:
 		return
-	flag = raise_flag(self, to_global(Vector3(-HALF_W + 1.2, HEIGHT + 1.0, HALF_D - 0.6)), UiTokens.reduced_motion)
+	flag = raise_flag(self, to_global(Vector3(-HALF_W + 1.2, HEIGHT + 1.0, HALF_D - 0.6)), Comfort.reduced_motion)
 
 
 func _on_interact_fired(fam: String, device_id: String, _at: Vector3) -> void:
@@ -423,9 +413,9 @@ func _drop_consumable() -> void:
 	if consumable_dropped != "" or system == null:
 		return
 	consumable_dropped = Consumables.roll_id(system.luck(id + ":consumable"))
-	if consumable_dropped != "" and ctx != null and ctx.spawner != null and ctx.spawner.has_method("drop_consumable"):
+	if consumable_dropped != "" and ctx != null and ctx.spawner != null and ctx.spawner.get("consumables") != null:
 		var drop_local := Vector3(0.0, ground_y(Vector3(0.0, 0.0, 0.5)), 0.5)
-		ctx.spawner.drop_consumable(consumable_dropped, to_global(drop_local))
+		ctx.spawner.consumables.drop_consumable(consumable_dropped, to_global(drop_local))
 
 
 func _exit_tree() -> void:
@@ -434,7 +424,7 @@ func _exit_tree() -> void:
 
 
 static func raise_flag(parent: Node3D, at: Vector3, still := false) -> Node3D:
-	var packed: PackedScene = load(FLAG_MODEL) as PackedScene if ResourceLoader.exists(FLAG_MODEL) else null
+	var packed := ModelFile.scene(FLAG_MODEL)
 	var raised: Node3D = packed.instantiate() as Node3D if packed != null else null
 	if raised == null:
 		return null

@@ -2,16 +2,7 @@ extends RefCounted
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
-
-# The fight the word-budget tests share (playtest entry 7: "so much words";
-# design-v3/LEGIBILITY.md section 4), on the slice table: a stage-1 fight with a posture Warden
-# engaged, a boss plate mounted (a stand-in Control that reports two words), two prompts, one
-# named callout and a part name on screen. The words a player can read on the HUD must stay at
-# or under the budget. repeat_find primes the ceremony and the banner so the pickup is a
-# repeat find and no reveal card is held; without it the pickup is a first find, whose card
-# waits for the fight to end. World signs (Label3D, owned by other modules) are counted and
-# reported beside it.
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 const BUDGET := 25
 const SETTLE_TICKS := 300
@@ -52,7 +43,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# One physics frame of the walk; true once the verdict line is printed and the tree is told to quit.
 func tick() -> bool:
 	if game.flow == null:
 		return false
@@ -80,9 +70,6 @@ func tick() -> bool:
 	return false
 
 
-# The Warden woken by a real ram; the plate mounted; the two prompts the ball can have in a
-# fight (the winch on a body and the boost) stepped from a scripted view; a synergy's named
-# callout fired; a part gained.
 func _stage_fight() -> void:
 	var hud = game.hud
 	var combat = game.ctx.spawner

@@ -1,6 +1,7 @@
 extends Node
 
 const DevCommands := preload("res://src/dev/dev_commands.gd")
+const Groups := preload("res://src/core/groups.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -132,6 +133,20 @@ func sample_perf(sample_count := PERF_DEFAULT_SAMPLES) -> Dictionary:
 	return _summarize_perf(samples)
 
 
+func frame_ms_ring() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_perf_ring.size())
+	for i in _perf_ring.size():
+		out[i] = float(_perf_ring[i].get("frame_ms", 0.0))
+	return out
+
+
+func latest_draws() -> int:
+	if _perf_ring.is_empty():
+		return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	return int(roundf(float(_perf_ring[-1].get("draws", 0.0))))
+
+
 func _topic_data(topic: String, extra: Array[String] = []) -> Variant:
 	match topic:
 		"state":
@@ -240,7 +255,7 @@ func _snap_enemies() -> Array:
 	if not is_inside_tree() or not is_instance_valid(game):
 		return out
 	var ball_pos: Vector3 = game.player.ball_position() if game.player != null else Vector3.ZERO
-	for e in get_tree().get_nodes_in_group("enemy"):
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(e) or e.is_queued_for_deletion():
 			continue
 		var pos: Vector3 = e.global_position if e is Node3D else Vector3.ZERO
@@ -287,8 +302,8 @@ func _snap_telegraphs() -> Array:
 		return out
 	var ball_pos: Vector3 = game.player.ball_position() if game.player != null else Vector3.ZERO
 	var seen := {}
-	var nodes: Array = get_tree().get_nodes_in_group("telegraph")
-	if Threat.GROUP != "telegraph":
+	var nodes: Array = get_tree().get_nodes_in_group(Groups.TELEGRAPH)
+	if Threat.GROUP != Groups.TELEGRAPH:
 		nodes = nodes + get_tree().get_nodes_in_group(Threat.GROUP)
 	for node in nodes:
 		if not is_instance_valid(node) or node.is_queued_for_deletion():
@@ -833,12 +848,12 @@ func _snap_anomalies() -> Dictionary:
 		var cam := get_viewport().get_camera_3d()
 		if is_instance_valid(cam) and not cam.global_position.is_finite():
 			items.append({"kind": "non_finite", "who": "camera.global_position"})
-		for e in get_tree().get_nodes_in_group("enemy"):
+		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 			if is_instance_valid(e) and not e.is_queued_for_deletion() and e is Node3D and not e.global_position.is_finite():
 				items.append({"kind": "non_finite", "who": "enemy:%s" % String(e.kind if "kind" in e else e.name)})
 		var seen := {}
-		var teles: Array = get_tree().get_nodes_in_group("telegraph")
-		if Threat.GROUP != "telegraph":
+		var teles: Array = get_tree().get_nodes_in_group(Groups.TELEGRAPH)
+		if Threat.GROUP != Groups.TELEGRAPH:
 			teles = teles + get_tree().get_nodes_in_group(Threat.GROUP)
 		for t in teles:
 			if not is_instance_valid(t) or t.is_queued_for_deletion() or seen.has(t.get_instance_id()):
@@ -864,7 +879,7 @@ func _cmd_inspect(args: Array[String]):
 		if not pmode in ["default", "full", "greybox"]:
 			return {"ok": false, "text": "!unknown prims mode '%s' (default|full|greybox)" % pmode, "data": null}
 	var data: Variant = snapshot("all") if topic == "all" else _topic_data(topic, extra)
-	return {"ok": true, "text": _summarize(topic, data), "data": data}
+	return {"ok": true, "text": summarize(topic, data), "data": data}
 
 
 func _cmd_events(args: Array[String]):
@@ -1092,7 +1107,7 @@ func _push_event(sig_name: String, raw_args: Array) -> void:
 		_events.pop_front()
 
 
-static func _summarize(topic: String, data: Variant) -> String:
+static func summarize(topic: String, data: Variant) -> String:
 	match topic:
 		"state":
 			if data is Dictionary:

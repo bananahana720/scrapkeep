@@ -1,10 +1,7 @@
 extends Control
 
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const UiProfile := preload("res://src/ui/ui_profile.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 
@@ -26,11 +23,11 @@ const GLYPH_PERIOD := 1.2
 const DEFAULT_KIND := "synergy_discovered"
 const TINT_KICKER_LIFT := 0.35
 
+var screen_band: Callable
 var shown := 0
 var last_title := ""
 var cards := false
 var profile = null
-var storage_dir := ""
 var last_style := ""
 var cards_shown := 0
 var now_ms: Callable = Callable(Time, "get_ticks_msec")
@@ -149,8 +146,6 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 	var key := id if id != "" else "%s:%s" % [category, title]
 	if cards:
 		style = "auto"
-		if profile == null and storage_dir != "":
-			profile = UiProfile.new(storage_dir)
 		if _queue.any(func(item: Array): return item[6] == key):
 			return
 		if every_time:
@@ -301,7 +296,7 @@ func _process(delta: float) -> void:
 	if _started_ms < 0:
 		_next()
 		return
-	if WhyCallout.warden_fight_live(_flow):
+	if _flow != null and _flow.warden_fight_live():
 		dismiss(false)
 		return
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0
@@ -328,7 +323,7 @@ func _place(slide: float) -> void:
 
 func rest_position() -> Vector2:
 	var screen := _screen()
-	var band := ScreenRegions.rect("toasts", screen)
+	var band: Rect2 = screen_band.call("toasts", screen)
 	var panel := _panel.get_combined_minimum_size()
 	var x := screen.x - MARGIN - panel.x
 	var beside := x >= (screen.x + TOAST_COLUMN) * 0.5 + MARGIN and panel.y <= band.size.y

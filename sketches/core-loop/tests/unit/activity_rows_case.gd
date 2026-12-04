@@ -5,10 +5,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 
-# The standing activities' tables (LEGIBILITY section 9, wave R3): every site the Reach stands has
-# a rule and a row, every rule names a pay, surge_run has a row and no site, and neither new source
-# file carries a colour literal, so the amber on the beam is the row's and no other.
-
 const SOURCES := ["res://src/world/activities.gd", "res://src/world/activity_view.gd"]
 const PAY_FIELDS := ["rarities", "source", "where", "scrap"]
 const RULE_FIELDS := ["starts", "finishes", "pay", "ring"]
@@ -47,15 +43,12 @@ func run(t) -> void:
 	t.check("no pay source is a ceremony source, so none pauses the game", ceremony.is_empty(), "ceremony sources: %s" % [ceremony])
 
 	var row_ids: Array = EventKinds.ACTIVITY_ROWS.keys()
-	# SQ5 (coordinator, 2026-10-13): a pocket kind borrows its sight and sound from an existing row
-	# through cue.view, so a rule resolves through its own row or the row its view names.
 	var orphan_rules: Array = Activities.RULES.keys().filter(func(id):
 		var view := String(Activities.RULES[id].get("cue", {}).get("view", id))
 		return not row_ids.has(id) and not row_ids.has(view))
 	t.check("every rule has a row", orphan_rules.is_empty(), "rules without a row: %s" % [orphan_rules])
 	t.check("surge_run has a row and no site", EventKinds.ACTIVITY_ROWS.has("surge_run") and not site_ids.has("surge_run"),
 		"row %s, sites %s" % [EventKinds.ACTIVITY_ROWS.has("surge_run"), site_ids])
-	# Flume pass two: surge_run is built only where a park activity row names it with a route (surge_course.gd).
 	t.check("surge_run's rule is the park surge course: a ring start and a surge finish",
 		Activities.RULES.get("surge_run", {}).get("starts") == "ring" and Activities.RULES.get("surge_run", {}).get("finishes") == "surge",
 		"rule %s" % [Activities.RULES.get("surge_run", {})])

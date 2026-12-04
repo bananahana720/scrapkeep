@@ -14,7 +14,7 @@ static func read() -> Dictionary:
 	return _stamp
 
 
-# macOS codesign refuses data files in Contents/MacOS, so exported .app bundles place BUILD.txt in Contents/Resources.
+# quirk: macOS codesign refuses data files in Contents/MacOS, so exported .app bundles place BUILD.txt in Contents/Resources.
 static func read_from(exe_dir: String, project_dir: String) -> Dictionary:
 	var rows := parse(_text(exe_dir.path_join(FILE)))
 	if rows.is_empty() and project_dir == "" and exe_dir.simplify_path().ends_with(".app/Contents/MacOS"):

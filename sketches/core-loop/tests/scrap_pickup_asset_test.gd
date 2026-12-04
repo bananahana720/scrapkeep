@@ -19,7 +19,7 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 # lay_out, magnet, collection, value, timing and every near spin unchanged.
 # Re-pinned 2026-11-21 (W45 perf unit 4): step() skips length() sqrt on uncaught pickups past max(reach, SPIN_RANGE, COLLECT);
 # lay_out, magnet, collection, recovery expiry, value, timing and near spins unchanged.
-const LOGIC_SHA := "27e6686084cfb46ee4508fc9a8edf564e60aa2794406524a2eff3a280591804d"
+const LOGIC_SHA := "76454afb6bbaf0444d5a8d9e15300656005df4d89a0e3a68b98b3ba97af8e45e"
 
 var failures: Array[String] = []
 var game

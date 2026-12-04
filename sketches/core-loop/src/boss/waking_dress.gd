@@ -3,6 +3,7 @@ extends Node3D
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
@@ -60,7 +61,7 @@ static func attach(owner_module):
 	dress.name = "WakingDress"
 	dress.module = owner_module
 	owner_module.add_child(dress)
-	dress.global_position = owner_module._center
+	dress.global_position = owner_module.arena_center()
 	dress.setup(base_scene, kit_scene)
 	return dress
 
@@ -136,8 +137,8 @@ func _attach_drill_crown() -> void:
 			var src := view.mesh.surface_get_material(s)
 			var slot := String(src.resource_name) if src != null else ""
 			if slot == "ancient_light":
-				var glow := Palette.solid(Palette.ANCIENT, 2.8, false)
-				Palette.surface_grain(glow)
+				var glow := PaletteMaterials.solid(Palette.ANCIENT, 2.8, false)
+				PaletteMaterials.surface_grain(glow)
 				view.set_surface_override_material(s, glow)
 			else:
 				var enamel := EnemyBossCraft.waking_enamel_material(null, false)
@@ -206,13 +207,13 @@ func _physics_process(delta: float) -> void:
 		if open != _open:
 			_open = open
 			BossModel.play(_core_anim, "core_open", not open)
-		var charging: bool = warden._charging
+		var charging: bool = warden.is_charging()
 		if charging != _charging:
 			_charging = charging
 			var pulse := "pulse_warn" if charging else "pulse"
 			BossModel.play(_pulse_base_anim, pulse)
 			BossModel.play(_pulse_kit_anim, pulse)
-	var dropping: int = module._dropping
+	var dropping: int = module.is_dropping()
 	if dropping != _dropping:
 		if dropping != 0:
 			_both(FLOOR_CLIPS[dropping - 1][0])

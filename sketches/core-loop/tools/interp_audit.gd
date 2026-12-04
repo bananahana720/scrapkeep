@@ -59,7 +59,7 @@ func _initialize() -> void:
 	_game.test_mode = true
 	_game.run_store_path = _out.path_join("entrance.json")
 	root.add_child(_game)
-	# Headless never draws, so frame_pre_draw never fires: a node that processes last stands in.
+	# quirk: Headless never draws, so frame_pre_draw never fires: a node that processes last stands in.
 	var late := Late.new()
 	late.audit = self
 	late.process_priority = 2147483647
@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> bool:
 		_game.run_log.storage_dir = _out
 		_game.run_moments.storage_dir = _out
 		_driver = BotDriver.new(_game, _policy, _seed)
-		_game.presentation.audio.bake_opening_now()
+		_game.audio().bake_opening_now()
 		_game.run.run_seed_override = _seed
 		physics_interpolation = _interp
 		_driver.start(false)

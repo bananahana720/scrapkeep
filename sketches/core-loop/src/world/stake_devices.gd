@@ -1,8 +1,7 @@
 extends "res://src/world/device.gd"
 
-const Altar := preload("res://src/world/ambush_altar.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
-const HullMark := preload("res://src/world/hull_mark.gd")
+const HullMark := preload("res://src/core/hull_mark.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -58,10 +57,10 @@ static func challenge_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 	var cur_stage := int(run.stage)
-	var raw = run.get_meta(CHALLENGE_META) if run.has_meta(CHALLENGE_META) else null
+	var raw = run.stash.get(CHALLENGE_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur_stage:
 		raw = {"stage": cur_stage, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
-		run.set_meta(CHALLENGE_META, raw)
+		run.stash[CHALLENGE_META] = raw
 	return raw
 
 
@@ -103,7 +102,7 @@ static func stack_challenge(run, at := Vector3.ZERO) -> Dictionary:
 static func reset_challenge_stakes(run) -> void:
 	if run == null:
 		return
-	run.set_meta(CHALLENGE_META, {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP})
+	run.stash[CHALLENGE_META] = {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 
 
 static func make_offer(device_kind: String, tier: int, pay: String, run, rng: RandomNumberGenerator, marks := false) -> Dictionary:
@@ -191,15 +190,15 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 	var cost: int = o["cost"]
 	match String(o["cost_kind"]):
 		"hp":
-			run.hp -= float(cost)
-			run.since_damage = 0.0
+			run.pay_hull(float(cost), float(o["floor"]))
 			if o.get("marks", false):
 				HullMark.stake(run, float(cost))
 		"cogs":
 			if not run.spend_cogs(cost):
 				return {"ok": false, "charged": 0}
 		"cores":
-			run.bonus_cores -= cost
+			if not run.spend_cores(cost):
+				return {"ok": false, "charged": 0}
 	match String(o["win_kind"]):
 		"part":
 			run.add_part(String(o["win"]), String(o["kind"]))
@@ -262,19 +261,19 @@ func build() -> void:
 		return
 	match kind:
 		"blood_shrine":
-			_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", true, 2.6), "ShrineBody")
+			_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", 2.6), "ShrineBody")
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
-			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
+			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", 1.8), "ShrineBasin")
 			basin.position = Vector3.UP * 2.55
 		"healing_ward":
-			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", true, 2.2), "WardPillar")
-			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", true, 2.0), "WardLantern")
+			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", 2.2), "WardPillar")
+			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", 2.0), "WardLantern")
 			lantern.position = Vector3.UP * 2.9
 			ground_ring(float(offer.get("radius", WARD_RADIUS_BASE)), Palette.ARC)
 		_:
-			_dress(PropMeshes.stake_chest_body(), PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.30, 0.0, "chest_body", true, 2.4), "ChestBody")
+			_dress(PropMeshes.stake_chest_body(), PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.30, 0.0, "chest_body", 2.4), "ChestBody")
 			_solid_box(Vector3(2.2, 1.3, 1.5), Vector3.UP * 0.65)
-			var lid := _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", true, 2.0), "ChestLid")
+			var lid := _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", 2.0), "ChestLid")
 			lid.position = Vector3.UP * 1.45
 	var stud_mat := bolt_material()
 	var stud_mesh := PropMeshes.stake_tier_rivet()
@@ -348,7 +347,7 @@ func _offer_made() -> void:
 	var motif := ""
 	if ctx != null and ctx.run != null and ctx.run.class_def != null:
 		motif = String(ctx.run.class_def.motif)
-	var audio = _audio()
+	var audio = ctx.audio() if ctx != null else null
 	if EventKinds.world_row(KINDNESS_FACT).is_empty() and audio != null and SfxBank.has_recipe(KINDNESS_CHIME + motif):
 		audio.play_at("world_fact", at, 0.0, 1.0, "SFX", KINDNESS_CHIME + motif)
 	_swell()
@@ -366,11 +365,6 @@ func _swell() -> void:
 	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_PULSE, PULSE_S * 0.25).set_ease(Tween.EASE_OUT)
 	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_GLOW, PULSE_S * 0.75).set_ease(Tween.EASE_IN)
 	_pulse.finished.connect(func(): view.material_override = glow_material())
-
-
-func _audio():
-	var root = ctx.get("root") if ctx != null else null
-	return root.audio() if root != null and root.has_method("audio") else null
 
 
 func offered() -> bool:
@@ -524,7 +518,7 @@ static func glow_material() -> StandardMaterial3D:
 
 static func bolt_material() -> StandardMaterial3D:
 	if _bolt == null:
-		_bolt = Palette.solid(Palette.BRASS, 0.0, false)
+		_bolt = PaletteMaterials.solid(Palette.BRASS, 0.0, false)
 		_bolt.resource_name = "gamble_bolt"
 	return _bolt
 

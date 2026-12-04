@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const LocalMesh := preload("res://src/world/local_mesh.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const BayLap := preload("res://src/world/bay_lap.gd")
@@ -9,6 +11,7 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const KIT := "res://assets/models/world_one/bay_kit.glb"
 const KIT_PARTS := ["BayCabin", "BayBellFrame", "BayBell", "BayMarbleToy", "BayYardWall", "BayPost", "BayPin", "CradleCup", "CradleMast"]
@@ -58,7 +61,7 @@ var visits := 0
 var jukebox := 0
 var lap := BayLap.new([Vector2(0.0, -(TRACK_R - 1.0)), Vector2(TRACK_L + TRACK_R - 1.0, 0.0),
 	Vector2(0.0, TRACK_R - 1.0), Vector2(-(TRACK_L + TRACK_R - 1.0), 0.0)])
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 var cruise := 14.0
 
 var _barge: Node3D
@@ -175,7 +178,7 @@ func _blocked(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	box.size = Vector3(DECK_U * 2.0, 12.0, DECK_V * 2.0)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = box
-	q.collision_mask = 1
+	q.collision_mask = PhysicsLayers.WORLD_MASK
 	q.transform = Transform3D(Basis(facing, Vector3.UP, facing.cross(Vector3.UP).normalized()), at + Vector3.UP * 2.0)
 	var own: Array[RID] = []
 	for body in _barge.find_children("*", "CollisionObject3D", true, false):
@@ -374,7 +377,7 @@ func _build_deck() -> void:
 		var jet := Vector3(corner.x * (DECK_U - 6.0), -4.5, corner.y * (DECK_V - 5.0))
 		var steam := MeshInstance3D.new()
 		steam.mesh = PropMeshes.fluted_plume_column(4.0, 2.4, 6.0)
-		steam.material_override = Palette.unshaded(Color(Palette.SAND, 0.25))
+		steam.material_override = PaletteMaterials.unshaded(Color(Palette.SAND, 0.25))
 		steam.position = jet + Vector3.DOWN * 4.5
 		_barge.add_child(steam)
 	var line := MeshInstance3D.new()
@@ -598,7 +601,7 @@ func _visual(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 
 
 func _bay_mat(color: Color, emit := 0.0) -> Material:
-	return Palette.solid(color, emit) if emit > 0.0 else _paint(color)
+	return PaletteMaterials.solid(color, emit) if emit > 0.0 else _paint(color)
 
 
 func _paint(color: Color, kind := 1, size := Vector3.ZERO, original: Material = null) -> Material:

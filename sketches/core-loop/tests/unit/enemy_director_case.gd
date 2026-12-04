@@ -4,18 +4,6 @@ const Director := preload("res://src/world/director.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# Pack composition respects the clock (DESIGN-V2 sections 10.5 and 15.4-15.5), stepped
-# headless like the stage steps it:
-# - tick 0 spawns only chasers and lobbers; reinforcement packs begin at tick 1;
-# - the reinforcement weight rises with each tick, and again with each tick past the
-#   Warden break (the spike);
-# - counters unlock as the ticks rise and a later stage starts with more; every pack
-#   composed uses only counters unlocked at that moment;
-# - every tagged pack pairs a roster controller with a roster punisher;
-# - the stage's ancient family arrives as its own pack;
-# - weighting tests the build fairly: an air build draws the air packs more often and
-#   every other open pack still comes.
-
 const H := 1.0 / 60.0
 const DRAWS := 3000
 
@@ -135,8 +123,6 @@ func _build_tilt() -> void:
 		"air packs drawn %d of %d for a tree tagged air twice, %d with no build read" % [tree_count, DRAWS, plain_air])
 
 
-# CLASS-TILT: the class id fleet.gd build_read() sends is ClassDef.id, so every real pilot id
-# must resolve to an axis and, alone (no habits, no tags), tilt that axis's packs up.
 func _class_tilt() -> void:
 	var plain := _draw({})
 	var ids: Array = []

@@ -106,5 +106,5 @@ const GUILLOTINE := {"id": "t_guillotine", "name": "Guillotine", "effect": "Slow
 	"pattern": {"claw_sweep": {"set": {"beat_floors_s": [0.60, 0.70], "beat_window_s": 0.90,
 		"window_s": [0.40, 0.64], "recover_s": 0.60, "beat_mults": [1.0, 22.0 / 18.0, 60.0 / 18.0],
 		"beat_speed_mult": 0.8 / 18.0, "beat_knock_mult": 3.0, "beat_range_mult": 1.4, "beat_breaks_props": true}}}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [SAW_FLURRY, GUILLOTINE, NODES[0], NODES[3], NODES[1], NODES[5]] + NODES.slice(6)

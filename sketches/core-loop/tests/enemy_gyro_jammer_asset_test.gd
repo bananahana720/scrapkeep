@@ -21,7 +21,6 @@ const BASE_GAMEPLAY := """func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
-	# The drift phase comes from where the jammer stands, never from its runtime identity.
 	var p := global_position
 	_phase0 = fposmod(p.x * 0.37 + p.z * 0.61, TAU)
 

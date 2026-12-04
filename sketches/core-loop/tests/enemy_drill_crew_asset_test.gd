@@ -5,13 +5,14 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
 # 2026-11-25 (W48-COMBAT): re-pinned _commit and _go_live for Horizontal Core-Jet secondary attack.
 const GAMEPLAY_HASHES := {
 	"_configure": "15276464b7bf2dc3f157684f0ed2225a2139a67e528604e2209cf0fcd4779388",
 	"_commit": "ebd17a45cf6dc5cf5860c891f26abc7cb8b4e3e79f3dfb9f1004955172219a44",
 	"_go_live": "e1262573d32cd047ff4dad23b60bff2ffa277db48576957746360b32e2aa7ff7",
-	"on_struck": "1266591caea08b7f3e0069996dec12035cd1a7cc5c4b8dc56c737b2aa9c846e1",
+	"on_struck": "b0bdd67be64132bdce63554d624553a979c30565e2fae439b2e2223fcc6bad6a",
 	"take_damage": "da8f0da2090fa2316550164b6eb7518ef16d2aaf524dd88a2fc90365a292f603",
 	"_die": "6fe86d1077f6f165709184282a397ce2ffaa9542f30990cf6cd1658c463792ea",
 }
@@ -183,8 +184,8 @@ func _geometry(scene: Node3D) -> void:
 
 
 func _baseline() -> void:
-	var source := FileAccess.get_file_as_string("res://src/combat/drill_crew.gd")
-	var counter_source := FileAccess.get_file_as_string("res://src/combat/counter.gd")
+	var source := SourceScan.text(t, "res://src/combat/drill_crew.gd")
+	var counter_source := SourceScan.text(t, "res://src/combat/counter.gd")
 	for name in GAMEPLAY_HASHES:
 		var re := RegEx.new()
 		re.compile("(?ms)^func " + name + ".*?(?=^(?:static )?func |\\z)")

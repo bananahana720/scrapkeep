@@ -4,7 +4,9 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Clearance := preload("res://tests/lantern_beacon_clearance_test.gd")
 
 # F6 2026-10-04: caps, magnet, brace, tint and shred checks are gone; the weak point opens on a stagger.
@@ -34,7 +36,7 @@ func _initialize() -> void:
 
 
 func check(label: String, ok: bool) -> void:
-	print("[%s] %s" % [label, "PASS" if ok else "FAIL"])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 	if not ok:
 		failures += 1
 
@@ -45,7 +47,7 @@ func _physics_process(_delta: float) -> bool:
 	ticks += 1
 	if ticks == 1:
 		check_chunk_asset(game.presentation.hero_assets)
-		lantern = game.flow.beacon.clamp_seat()
+		lantern = game.flow.beacon.look.clamp_seat()
 		if lantern != null:
 			frame_original = frame_snapshot()
 		for child in game.flow.beacon.get_children():
@@ -125,7 +127,7 @@ func check_family() -> void:
 	check_geometry(rec.base, rec.base)
 	check_stroke_surfaces(rec)
 	check_ink(rec, "clamp " + warden.family)
-	var authored: Node3D = hook._warden_scene(hook.WARDEN_BASE)
+	var authored: Node3D = hook._warden_scene(WardenDress.BASE)
 	# The dressed jaw draws the ink line's welded copy of the authored mesh, one copy every Warden shares.
 	check("jaw meshes and hinges unchanged", InkOutline.hull(authored.get_node("JawL").mesh) == rec.base.get_node("JawL").mesh
 		and authored.get_node("JawR").transform == rec.base.get_node("JawR").transform)
@@ -298,7 +300,7 @@ func check_mast(hook, warden) -> void:
 				check("original taper at segment end", absf((cylinder.bottom_radius if y < 0 else cylinder.top_radius) - expected) < 0.00001)
 	print("MAST_CLEARANCE ", warden.family, " ", minimum)
 	check("entire support outside fixed sphere", minimum >= Warden.FAMILY_POINT_RADIUS and segments == 2 and rails == 6)
-	check("lamp and ring retained", game.flow.beacon._core.is_inside_tree() and game.flow.beacon._core.layers != 0 and game.flow.beacon._ring.is_inside_tree() and game.flow.beacon._ring.layers != 0)
+	check("lamp and ring retained", game.flow.beacon.look._core.is_inside_tree() and game.flow.beacon.look._core.layers != 0 and game.flow.beacon.look._ring.is_inside_tree() and game.flow.beacon.look._ring.layers != 0)
 
 
 func check_lantern(hook, warden) -> void:
@@ -312,7 +314,7 @@ func check_lantern(hook, warden) -> void:
 	var clearance: float = Clearance.surface_clearance(warden.family_point_at(), Clearance.triangles(beacon.get_node("LanternFrame")))
 	print("LANTERN_CLEARANCE ", warden.family, " ", snappedf(clearance, 0.001))
 	check("weak point clears the lantern frame", clearance >= Warden.FAMILY_POINT_RADIUS)
-	check("lamp and ring retained", beacon._core.is_inside_tree() and beacon._core.layers != 0 and beacon._ring.is_inside_tree() and beacon._ring.layers != 0)
+	check("lamp and ring retained", beacon.look._core.is_inside_tree() and beacon.look._core.layers != 0 and beacon.look._ring.is_inside_tree() and beacon.look._ring.layers != 0)
 
 
 # Every node under the lantern frame with its mesh, material, transform, layers and shadow: a runtime cut or
@@ -330,7 +332,7 @@ func frame_snapshot() -> Array:
 
 
 func check_chunk_asset(hook) -> void:
-	var base: Node3D = hook._warden_scene(hook.WARDEN_BASE)
+	var base: Node3D = hook._warden_scene(WardenDress.BASE)
 	root.add_child(base)
 	var minimum := Vector3(INF, INF, INF)
 	var maximum := Vector3(-INF, -INF, -INF)
@@ -381,7 +383,7 @@ func check_chunk_asset(hook) -> void:
 
 # A body only the chase camera sees: its layer is the camera bit and it masks nothing.
 func _camera_only(body) -> bool:
-	return body is PhysicsBody3D and body.collision_layer == ChaseCamera.CAMERA_BODY_BIT and body.collision_mask == 0
+	return body is PhysicsBody3D and body.collision_layer == PhysicsLayers.CAMERA_MASK and body.collision_mask == 0
 
 
 # The camera drum follows what is drawn: its radius and height are within 0.3 m of the dressed body's own
@@ -423,7 +425,7 @@ func check_shell(warden, body: Node3D, label: String) -> void:
 	var probe := SphereShape3D.new()
 	probe.radius = ChaseCamera.PROBE_RADIUS
 	query.shape = probe
-	query.collision_mask = ChaseCamera.CAMERA_BODY_BIT
+	query.collision_mask = PhysicsLayers.CAMERA_MASK
 	for i in 16:
 		var angle := TAU * i / 16.0
 		query.transform = Transform3D(Basis.IDENTITY, warden.global_position + Vector3(cos(angle), 0.0, sin(angle)) * (Warden.RADIUS + 1.0) + Vector3(0.0, shell.position.y, 0.0))

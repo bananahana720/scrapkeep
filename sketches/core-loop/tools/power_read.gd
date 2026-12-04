@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
@@ -83,7 +83,7 @@ func _measure(row: Dictionary) -> String:
 	_park()
 	var juice = _game.presentation.juice
 	juice.set_comfort("shake", 0.0)
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	for i in SOUND_WAIT_FRAMES:
 		if audio.sound_ready:
 			break

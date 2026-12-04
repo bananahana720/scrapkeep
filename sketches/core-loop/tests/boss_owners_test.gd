@@ -1,12 +1,13 @@
 extends SceneTree
 
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const StubBoss := preload("res://src/boss/stub_boss.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("boss_owners_test")
@@ -21,24 +22,27 @@ func _initialize() -> void:
 
 func _src_files(dir_path: String) -> Array[String]:
 	var out: Array[String] = []
-	for file in DirAccess.get_files_at(dir_path):
-		if file.ends_with(".gd"):
-			out.append(dir_path.path_join(file))
-	out.sort()
+	out.assign(SourceScan.sources(_t, [dir_path]).keys())
+	return out
+
+
+func _boss_files() -> Array[String]:
+	var out := _src_files("res://src/boss")
+	out.append_array(["res://src/combat/hazard.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/mind_attacks.gd"])
 	return out
 
 
 func _owners_of(token: String, paths: Array[String]) -> Array[String]:
 	var found: Array[String] = []
 	for path in paths:
-		if FileAccess.get_file_as_string(path).contains(token):
+		if SourceScan.text(_t, path).contains(token):
 			found.append(path)
 	return found
 
 
 func _check_waking_mind_boundary() -> void:
 	var forbidden := [
-		"res://src/boss/mind_attacks.gd",
+		"res://src/combat/mind_attacks.gd",
 		"res://src/boss/mind_dress.gd",
 		"res://src/boss/mind.gd",
 	]
@@ -46,7 +50,7 @@ func _check_waking_mind_boundary() -> void:
 	for path in _src_files("res://src/boss"):
 		if not path.get_file().begins_with("waking"):
 			continue
-		var text := FileAccess.get_file_as_string(path)
+		var text := SourceScan.text(_t, path)
 		for target in forbidden:
 			if text.contains(target):
 				hits.append("%s -> %s" % [path, target])
@@ -54,10 +58,10 @@ func _check_waking_mind_boundary() -> void:
 
 
 func _check_attack_owners() -> void:
-	var boss_files := _src_files("res://src/boss")
-	_t.eq("Hazard.from_def has one definition in src/boss/",
-		_owners_of("func from_def(", boss_files), ["res://src/boss/hazard.gd"])
-	var attack_files: Array[String] = ["res://src/boss/mind_attacks.gd", "res://src/boss/waking_attacks.gd"]
+	var boss_files := _boss_files()
+	_t.eq("Hazard.from_def has one definition among the boss files",
+		_owners_of("func from_def(", boss_files), ["res://src/combat/hazard.gd"])
+	var attack_files: Array[String] = ["res://src/combat/mind_attacks.gd", "res://src/boss/waking_attacks.gd"]
 	_t.eq("MindAttacks and WakingAttacks do not define build()",
 		_owners_of("func build(", attack_files), [])
 	for token in [
@@ -68,13 +72,13 @@ func _check_attack_owners() -> void:
 		"func rng(",
 		"func flat(",
 	]:
-		_t.eq("%s has one definition in src/boss/" % token,
-			_owners_of(token, boss_files), ["res://src/boss/boss_attacks.gd"])
+		_t.eq("%s has one definition among the boss files" % token,
+			_owners_of(token, boss_files), ["res://src/combat/boss_attacks.gd"])
 	for old_token in ["func _bearing(", "func _rng(", "static func _flat("]:
-		_t.eq("%s does not reappear in src/boss/" % old_token,
+		_t.eq("%s does not reappear among the boss files" % old_token,
 			_owners_of(old_token, boss_files), [])
 	_t.eq("func _flat( does not reappear in attack or hazard scripts",
-		_owners_of("func _flat(", ["res://src/boss/mind_attacks.gd", "res://src/boss/waking_attacks.gd", "res://src/boss/hazard.gd"]), [])
+		_owners_of("func _flat(", ["res://src/combat/mind_attacks.gd", "res://src/boss/waking_attacks.gd", "res://src/combat/hazard.gd"]), [])
 
 	_t.eq("BossAttacks.flat zeroes y", BossAttacks.flat(Vector3(3.0, 9.0, -4.0)), Vector3(3.0, 0.0, -4.0))
 	_t.eq("MindAttacks.choose matches BossAttacks.choose",
@@ -101,10 +105,10 @@ func _check_attack_owners() -> void:
 
 
 func _check_dress_and_cleanup_owners() -> void:
-	var boss_files := _src_files("res://src/boss")
-	_t.eq("has_parts has one definition in src/boss/",
+	var boss_files := _boss_files()
+	_t.eq("has_parts has one definition among the boss files",
 		_owners_of("func has_parts(", boss_files), ["res://src/boss/boss_model.gd"])
-	_t.eq("_has_parts does not reappear in src/boss/",
+	_t.eq("_has_parts does not reappear among the boss files",
 		_owners_of("func _has_parts(", boss_files), [])
 	var dress_files: Array[String] = ["res://src/boss/mind_dress.gd", "res://src/boss/waking_dress.gd"]
 	for token in ["func _card_layer(", "func _fade(", "func _label("]:
@@ -117,9 +121,9 @@ func _check_dress_and_cleanup_owners() -> void:
 	for token in ["CanvasLayer.new()", "StyleBoxFlat.new()", 'event.is_action_pressed("ui_accept")']:
 		_t.eq("%s lives only in boss_model.gd among boss dress scripts" % token,
 			_owners_of(token, card_files), ["res://src/boss/boss_model.gd"])
-	_t.eq("_free_hazards has one definition in src/boss/",
+	_t.eq("_free_hazards has one definition among the boss files",
 		_owners_of("func _free_hazards(", boss_files), ["res://src/boss/stub_boss.gd"])
-	_t.eq("_is_reel_impact has one definition in src/boss/",
+	_t.eq("_is_reel_impact has one definition among the boss files",
 		_owners_of("func _is_reel_impact(", boss_files), ["res://src/boss/stub_boss.gd"])
 	var mod_files: Array[String] = ["res://src/boss/mind.gd", "res://src/boss/waking.gd"]
 	_t.eq("mind.gd and waking.gd do not duplicate spawner.is_reel_impact fallback",

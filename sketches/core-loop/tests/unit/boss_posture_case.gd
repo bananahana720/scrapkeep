@@ -1,12 +1,8 @@
 extends RefCounted
 
-const Posture := preload("res://src/combat/boss_posture.gd")
+const Posture := preload("res://src/core/boss_posture.gd")
 const Sweep := preload("res://tools/posture_sweep.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
-
-# The Warden's posture rule on the bare rule object (LEGIBILITY section 4): gain, one gain
-# per frame from contacts, the glance floor, the stagger, the open core, one chunk per
-# stagger, the drain and a pure judge.
 
 const PLATING := 45.0
 const HP := 800.0
@@ -71,7 +67,6 @@ func _gain(t) -> void:
 	t.near("a rule never told a class starts at the ordinary 1.5 ceiling", strong.mult_max, 1.5)
 	strong.set_monster(true)
 	_hit("ram", PLATING * 4.0, strong)
-	# Andrew's tap "Lift the ceiling" (17 Oct 22:04Z): the cap is 3.0, was 1.5.
 	t.near("a monster build caps at MULT_MAX 3.0", strong.posture, 90.0)
 	var unknown := Posture.new()
 	unknown.set_monster(false)
@@ -217,10 +212,6 @@ func _pure(t) -> void:
 	t.check("judge twenty times changes nothing and answers the same", same and after == snapshot, "before %s after %s" % [snapshot, after])
 
 
-# The kinds and ratios of 20 hits, each answered with the rule's original formula (base times
-# the ratio clamped to 0.2-1.5, the ordinary ceiling a rule never told a class holds, gain only outside a stagger, a core hit shattering for a smash or a ram of
-# tier 2 or better) written out here. A stagger filled on a hit whose index is a multiple of 3 stays open for the next hit, and the
-# gun hits at i = 4 and 14 are charging.
 func _defaults_unchanged(t) -> void:
 	var kinds := ["ram", "stomp", "slam", "ram", "runner"]
 	var ratios := [1.5, 1.3, 2.5, 1.0, 0.9, 0.2, 0.5, 0.05]
@@ -318,10 +309,6 @@ func _ram_shatters(t) -> void:
 	t.check("with ram_shatters false the crack still pays off in the next stagger", second["shatter"] and rule.chunks == 3, "result %s" % second)
 
 
-
-# The stage 3 hive's heavy stagger (heavy_ratio): a stagger a ram opens at or above the ratio lets a
-# smashing ram take two chunks; any other opener, a lighter ram, another smash, a crack payoff or the
-# last chunk takes one.
 func _heavy(t) -> void:
 	var rule := Posture.new({"heavy_ratio": 0.7})
 	_stagger(rule)
@@ -395,7 +382,6 @@ func _base_override(t) -> void:
 	t.check("the constant table is not changed by an override", Posture.BASE["ram"] == 30.0, "BASE ram %s" % Posture.BASE["ram"])
 
 
-# A made-up stage note stands in for a run: the sweep reads what the driver noted and nothing else.
 func _sweep_record(t) -> void:
 	var camper := {"warden_engaged_s": 14.0, "warden_fight_s": null, "warden_broken_s": 60.0}
 	var run: Dictionary = Sweep.measure(camper, 240.0)

@@ -1,9 +1,9 @@
 extends RefCounted
 
-# Godot loads the configured icon from the raw SVG, which an exported .pck omits; apply() sets it from the imported texture.
+# quirk: Godot loads the configured icon from the raw SVG, which an exported .pck omits; apply() sets it from the imported texture.
 
 
-# Godot's headless dummy renderer has non-thread-safe mesh RIDs, so callers check headless() to keep mesh loads on the main thread.
+# quirk: Godot's headless dummy renderer has non-thread-safe mesh RIDs, so callers check headless() to keep mesh loads on the main thread.
 static func headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 

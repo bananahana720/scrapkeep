@@ -166,14 +166,14 @@ func _recorded() -> void:
 	_t.eq("step runs every physics tick (90 frames)", rec.steps - before, 90)
 	# charge_allowed false: the pulse clock runs, no charge starts.
 	rec.allow = false
-	warden._pulse_clock = 0.0
+	warden.set_pulse_clock(0.0)
 	rec.charges.clear()
 	for i in _seconds(warden.pulse_cycle(warden.stage) - warden.PULSE_TELEGRAPH + 1.0):
 		_hold_ball(warden)
 		await physics_frame
-	_t.check("charge_allowed false starts no charge while the clock runs", rec.charges.is_empty() and not warden._charging
-			and warden._pulse_clock >= warden.pulse_cycle(warden.stage) - warden.PULSE_TELEGRAPH,
-		"charges %d, charging %s, pulse clock %.2f s" % [rec.charges.size(), warden._charging, warden._pulse_clock])
+	_t.check("charge_allowed false starts no charge while the clock runs", rec.charges.is_empty() and not warden.is_charging()
+			and warden.pulse_clock() >= warden.pulse_cycle(warden.stage) - warden.PULSE_TELEGRAPH,
+		"charges %d, charging %s, pulse clock %.2f s" % [rec.charges.size(), warden.is_charging(), warden.pulse_clock()])
 	var gated_at: int = Engine.get_physics_frames()
 	rec.allow = true
 	await _frames(2)
@@ -254,7 +254,7 @@ func _drop(warden: Node3D) -> bool:
 func _bare() -> void:
 	var warden := _spawn({"harpoon_anchor": true, "mount_driver": Bare.new()}, AWAY)
 	_sit_ball(warden)
-	warden._pulse_clock = warden.pulse_cycle(warden.stage) - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.pulse_cycle(warden.stage) - warden.PULSE_TELEGRAPH)
 	await _frames(_seconds(warden.PULSE_TELEGRAPH + 0.2))
 	var pulsed: int = warden.pulses
 	var opened := await _stagger(warden)

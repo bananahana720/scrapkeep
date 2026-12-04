@@ -5,9 +5,10 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const Warden := preload("res://src/combat/warden.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Director := preload("res://src/world/director.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -380,7 +381,7 @@ func _mind_punish() -> void:
 	ChallengeDials.set_overrides({"mind.punish_mult": 2.0, "mind.combo": 2.0})
 	var ball: Vector3 = _game.ctx.player.ball_position()
 	var center: Vector3 = mod.pad.global_position if is_instance_valid(mod.pad) else mod.warden.global_position
-	var plate: Array = MindAttacks.plate(1, ball, center, 4)
+	var plate: Array = MindAttacks.plate(1, ball, center, 4, Arena.FLOOR_R)
 	_t.near("plate descriptor weak_window is PLATE_WINDOW x2", float(plate[0]["weak_window"]), MindAttacks.PLATE_WINDOW * 2.0)
 	mod._combo_left = 2
 	mod.clock = 100.0

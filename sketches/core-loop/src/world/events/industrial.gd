@@ -1,16 +1,16 @@
 extends Node3D
 
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Groups := preload("res://src/core/groups.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 const FALLOUT_EYE_FRACTION := 0.4
 const SHAPES := {
@@ -32,7 +32,7 @@ var _hits_enemies := false
 func setup(world_ref) -> void:
 	world = world_ref
 	name = "IndustrialEvents"
-	add_to_group("world_telegraphs")
+	add_to_group(Groups.WORLD_TELEGRAPHS)
 	_hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
 	for site in world.terrain.map().park.park_rows:
 		_sites[site.id] = site
@@ -116,7 +116,7 @@ func _spawn_plume(row: Dictionary, state: Dictionary) -> void:
 	var at: Vector3 = state.at
 	var size: Array = row.effect.hazard_m
 	var spawned: Array = []
-	var count_scale := 0.5 if EnemyMotion.motion_scale <= 0.0 else 1.0
+	var count_scale := 0.5 if Comfort.reduced_motion else 1.0
 	if SHAPES.get(kind, {}).get("form", "") == "cone":
 		var axis := -deg_to_rad(float(site.yaw_deg))
 		var dir := Vector3(cos(axis), 0.0, sin(axis)).normalized()
@@ -124,11 +124,11 @@ func _spawn_plume(row: Dictionary, state: Dictionary) -> void:
 		for frac in [0.18, 0.5, 0.82]:
 			var pt := at + dir * (length * float(frac)) + Vector3.UP * 0.9
 			var tint := Palette.AMBER if kind == "burner_flare" else Color.TRANSPARENT
-			var p := FxLibrary.burst(self, "steam_puff", pt, maxi(3, int(round(10.0 * count_scale))), tint)
+			var p: GPUParticles3D = world.ctx.burst(self, "steam_puff", pt, maxi(3, int(round(10.0 * count_scale))), tint)
 			if p != null:
 				spawned.append(p)
 			if kind == "arc_steam_cone" or kind == "burner_flare":
-				var sp := FxLibrary.burst(self, "arc_fizz" if kind == "arc_steam_cone" else "brass_spark",
+				var sp: GPUParticles3D = world.ctx.burst(self, "arc_fizz" if kind == "arc_steam_cone" else "brass_spark",
 					pt, maxi(4, int(round(12.0 * count_scale))), tint)
 				if sp != null:
 					spawned.append(sp)
@@ -138,10 +138,10 @@ func _spawn_plume(row: Dictionary, state: Dictionary) -> void:
 		for k in 6:
 			var a := TAU * float(k) / 6.0
 			var pt := at + Vector3(cos(a) * mid_r, 0.8, sin(a) * mid_r)
-			var p := FxLibrary.burst(self, "steam_puff", pt, maxi(3, int(round(8.0 * count_scale))))
+			var p: GPUParticles3D = world.ctx.burst(self, "steam_puff", pt, maxi(3, int(round(8.0 * count_scale))))
 			if p != null:
 				spawned.append(p)
-			var d := FxLibrary.burst(self, "crack_debris", pt, maxi(4, int(round(8.0 * count_scale))))
+			var d: GPUParticles3D = world.ctx.burst(self, "crack_debris", pt, maxi(4, int(round(8.0 * count_scale))))
 			if d != null:
 				spawned.append(d)
 	state["vfx"] = spawned

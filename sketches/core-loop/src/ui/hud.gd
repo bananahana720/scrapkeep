@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -26,7 +27,6 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
-const UiProfile := preload("res://src/ui/ui_profile.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
@@ -35,15 +35,14 @@ const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
-const HullMark := preload("res://src/world/hull_mark.gd")
+const HullMark := preload("res://src/core/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 
@@ -214,8 +213,7 @@ var _plate_rogue := 0
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
-var _detour_site = null
-var _detour_ticked = null
+var _detour := Objectives.Detour.new()
 var _detour_done := Objectives.Done.new()
 var _site = null
 const ARMOR_BAR := 120.0
@@ -390,8 +388,8 @@ var layout_runs := 0
 func setup(game_ref) -> void:
 	game = game_ref
 	layer = 1
-	add_to_group(PlayerFx.KEEP_GROUP)
-	profile = UiProfile.new(game.storage_dir)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
+	profile = game.ctx.ui_profile
 
 	edge_markers = EdgeMarkers.new()
 	add_child(edge_markers)
@@ -458,6 +456,7 @@ func setup(game_ref) -> void:
 	consumable_slot = ConsumableSlot.new()
 	add_child(consumable_slot)
 	damage_numbers = DamageNumbers.new()
+	damage_numbers.number_font = UiFonts.mono()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
 		return {"ring": [reticle.rect(), _ball_rect()], "tags": edge_markers.tag_rects()}
@@ -913,8 +912,7 @@ func _brindle_hull():
 
 func _arena_phases():
 	var boss = game.ctx.boss
-	var phases = boss.get("_phases") if boss != null else null
-	return phases if phases is FightPhases else null
+	return boss.fight_phases() if boss != null and boss.has_method("fight_phases") else null
 
 
 func _exit_tree() -> void:
@@ -1041,7 +1039,7 @@ func _on_world_entered(world: int) -> void:
 	var row := Worlds.row(world)
 	if row.is_empty():
 		return
-	launch_card.show_card("obj_beacon", String(row["name"]), EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, game.run.stage, game.ctx.profile))
+	launch_card.show_card("obj_beacon", String(row["name"]), EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, game.run.stage, _foreman_memo(game.run.stage)))
 	_world_card_at = Time.get_ticks_msec()
 
 
@@ -1050,8 +1048,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_begin_engagement(false)
 	_done.clear()
 	_detour_done.clear()
-	_detour_site = null
-	_detour_ticked = null
+	_detour.clear()
 	_site = null
 	if retry:
 		return
@@ -1099,9 +1096,15 @@ func _step_curse() -> void:
 
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
-	launch_card.show_card("obj_beacon", game.ctx.stages.of(stage)["name"], EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile))
+	launch_card.show_card("obj_beacon", game.ctx.stages.of(stage)["name"], EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, stage, _foreman_memo(stage)))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
+
+
+func _foreman_memo(stage: int) -> String:
+	if game.ctx.profile == null or game.run == null:
+		return ""
+	return PilotStory.foreman_stage_memo(int(game.run.run_seed), stage, game.ctx.profile, [], game.run)
 
 
 func _label(font_size: int) -> Label:
@@ -1371,46 +1374,22 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	if game.world == null:
 		return {}
 	var goal_id := String(goal.get("id", ""))
-	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
+	var held_run: bool = is_instance_valid(_detour.site) and _detour.site == _site
 	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
 		return _held_detour(held_run)
 	if not Objectives.detour_shown(goal_id):
 		return {}
-	var ball: Vector3 = game.player.shown_position()
 	var rescue = game.world.get("rescue")
-	if rescue != null:
-		for waiting in rescue.waiting():
-			var cage = rescue.cage(String(waiting["quest"]))
-			return {"what": "cage", "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
-				"words": Objectives.cage_words(cage.terms() if cage != null else ""),
-				"distance": int(ball.distance_to(waiting["at"]))}
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	var best = null
-	var best_m := INF
-	for site in edge_markers.unfinished_sites():
-		if site.started or site.failed:
-			continue
-		if warden != null and not _ahead_of(ball, site.global_position, warden.global_position):
-			continue
-		var m := ball.distance_to(site.global_position)
-		if m < best_m:
-			best = site
-			best_m = m
-	if is_instance_valid(_detour_site) and _detour_site.started and not _detour_site.done and not _detour_site.failed \
-			and _detour_site.rule.finishes != "trade":
-		var to_kept: Vector3 = _detour_site.global_position - ball
-		if _detour_site.surge_live or Vector2(to_kept.x, to_kept.z).length() <= game.world.activities.LET_GO_M:
-			return _site_row(_detour_site, int(to_kept.length()))
-	_detour_site = best
-	if best == null:
+	var pick := _detour.pick(game.player.shown_position(), rescue.waiting() if rescue != null else [], edge_markers.unfinished_sites(),
+		warden.global_position if warden != null else null, game.world.activities.LET_GO_M)
+	if pick.has("cage"):
+		var cage = rescue.cage(String(pick["cage"]["quest"]))
+		return {"what": "cage", "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
+			"words": Objectives.cage_words(cage.terms() if cage != null else ""), "distance": pick["metres"]}
+	if pick.is_empty():
 		return {}
-	return _site_row(best, int(best_m))
-
-
-static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
-	var to_point := Vector2(point.x - ball.x, point.z - ball.z)
-	var to_goal := Vector2(goal.x - ball.x, goal.z - ball.z)
-	return to_point.dot(to_goal) > 0.0
+	return _site_row(pick["site"], pick["metres"])
 
 
 func _site_row(site, metres: int, words := "") -> Dictionary:
@@ -1423,17 +1402,15 @@ func _site_row(site, metres: int, words := "") -> Dictionary:
 func _held_detour(running: bool) -> Dictionary:
 	if running or (_done.showing() and _done.words == _detour_done.words):
 		return {}
-	var row := _site_row(_detour_site, -1, _detour_done.words) if is_instance_valid(_detour_site) else {"what": "", "icon": "", "words": _detour_done.words, "color": Color.WHITE, "distance": -1}
+	var row := _site_row(_detour.site, -1, _detour_done.words) if is_instance_valid(_detour.site) else {"what": "", "icon": "", "words": _detour_done.words, "color": Color.WHITE, "distance": -1}
 	row["color"] = EventKinds.color("activity_done") if _detour_done.won else Palette.RUST
 	row["done"] = "won" if _detour_done.won else "lost"
 	return row
 
 
 func _note_detour(id: String, good: bool) -> void:
-	if not Objectives.detour_site_matches(_detour_site, id, good, _detour_ticked):
+	if not _detour.note(id, good):
 		return
-	if good:
-		_detour_ticked = _detour_site
 	var text := Objectives.done_words(id, game.world.activities.called(id)) if good else Objectives.lost_words(id)
 	_detour_done.note(text, good)
 

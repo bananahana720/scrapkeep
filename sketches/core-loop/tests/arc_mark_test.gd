@@ -22,7 +22,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BIG := 1.0e9
@@ -171,7 +171,7 @@ func _run_instant_checks() -> void:
 
 	# 7: the plate exposure keeps its numbers and its reach.
 	var plated := _dummy(Vector3(0.0, 0.0, 9.0))
-	_combat._cannon_expose(plated, 99.0, "ram")
+	_combat.cannon_expose(plated, 99.0, "ram")
 	var ram_base := _dealt(plain, "ram", 20.0, "")
 	var ram_plate := _dealt(plated, "ram", 20.0, "")
 	var shot_base := _dealt(plain, "runner", 10.0, "weapon")
@@ -237,7 +237,7 @@ func _watch_frame() -> bool:
 		var r: float = float(row.get("radius", -1.0))
 		var gs: Vector3 = mark.global_basis.get_scale()
 		var flat := Vector2(mark.global_position.x - _watched.global_position.x, mark.global_position.z - _watched.global_position.z)
-		radius_ok = is_equal_approx(r, _combat._hull(_watched)) and absf(gs.x - r) < TOL and absf(gs.z - r) < TOL and flat.length() < TOL
+		radius_ok = is_equal_approx(r, _combat.hull_radius(_watched)) and absf(gs.x - r) < TOL and absf(gs.z - r) < TOL and flat.length() < TOL
 	if drawn != live or not radius_ok or absf(mult - (_mult() if live else 1.0)) > TOL:
 		if _mismatch.size() < 5:
 			_mismatch.append("frame %d live %s drawn %s radius_ok %s mult %.4f" % [_frames, live, drawn, radius_ok, mult])

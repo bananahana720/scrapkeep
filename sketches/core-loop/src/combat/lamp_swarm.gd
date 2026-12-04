@@ -1,12 +1,13 @@
 extends "res://src/combat/counter.gd"
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const HP := 35.0
 const LAMP_COUNT := 3
 const LAMP_RING := 1.3
 const LAMP_HEIGHT := 1.6
 const LAMP_RADIUS := 0.3
+const LAMP_FLING_GRAVITY := 9.8
 const BLOOM_RADIUS := 9.0
 const BLOOM_SPEED := 6.0
 const BLOOM_REACH := 3.0
@@ -46,9 +47,11 @@ var _lamp_rig: Skeleton3D
 var _lamp_bones: Array[int] = []
 var _shutter_bones: Array[int] = []
 var _lens_bones: Array[int] = []
-static var _warned_asset := false
-static var _shared: PackedScene
 static var _painted: StandardMaterial3D
+
+
+static func reset_for_tests() -> void:
+	_painted = null
 
 
 func _configure(threat: float) -> void:
@@ -75,11 +78,7 @@ func _build_tool() -> void:
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
 			for surface in mi.mesh.get_surface_count():
-				var surface_material := mi.mesh.surface_get_material(surface)
-				if surface_material == null and not _warned_asset:
-					_warned_asset = true
-					push_warning("lamp_swarm: surface has no material; using default finish")
-				var slot := surface_material.resource_name if surface_material != null else ""
+				var slot := ModelFile.slot(mi.mesh.surface_get_material(surface), "lamp_swarm")
 				mi.set_surface_override_material(surface, _material if slot == "fleet_paint" else _painted)
 		var rigs := model.find_children("*", "Skeleton3D", true, false)
 		_lamp_rig = rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -108,16 +107,11 @@ func _build_tool() -> void:
 
 
 static func _parts() -> PackedScene:
-	if _shared != null:
-		return _shared
-	var path := "res://assets/models/world_two/enemy_lamp_swarm.glb"
-	if not ResourceLoader.exists(path):
-		return null
-	_shared = load(path) as PackedScene
-	if _shared != null:
-		_painted = Palette.solid(Color.WHITE)
+	var packed := ModelFile.kept("res://assets/models/world_two/enemy_lamp_swarm.glb")
+	if packed != null and _painted == null:
+		_painted = PaletteMaterials.solid(Color.WHITE)
 		_painted.vertex_color_use_as_albedo = true
-	return _shared
+	return packed
 
 
 func _lamp_rest(index: int) -> Vector3:
@@ -187,7 +181,7 @@ func _pay_warden_posture() -> float:
 	if not is_inside_tree():
 		return 0.0
 	var paid := 0.0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(GROUP):
 		if not is_instance_valid(enemy) or String(enemy.get("kind")) != "warden":
 			continue
 		if enemy.has_method("is_dead") and enemy.is_dead():
@@ -281,7 +275,7 @@ func _pose() -> void:
 		return
 	var delta := get_physics_process_delta_time()
 	for i in lamps.size():
-		_fling[i] += Vector3.DOWN * 9.8 * delta
+		_fling[i] += Vector3.DOWN * LAMP_FLING_GRAVITY * delta
 		lamps[i].position += _fling[i] * delta
 	_pose_lamps()
 

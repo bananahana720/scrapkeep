@@ -106,6 +106,8 @@ Known gaps in the save points:
 - `Checkpoint` writes the run's current settled list. `_on_death_saved` (`sketches/core-loop/src/core/flow.gd:555-562`) rewrites the stored `_entrance` document, which was built at the last entrance or cleared save and can predate an earn, so in the code that save may carry an older settled list than the model's. It can only drop a key from the run file, which makes a loss need a later save point; it adds no path.
 - `_save_cleared` (`sketches/core-loop/src/core/flow.gd:1163-1168`) is folded into `Checkpoint` with the other `_save` callers.
 
+## Sync history
+
 Prior anchors: `747c6bda4` (`e362998b2`..`df87700dd` across `sketches/core-loop/src/core/flow.gd` and `sketches/core-loop/src/game.gd` — shift variants, `_owed_entrance`, and test-batch resets changed no settle, grant, reconcile, or profile save) and `01ada29a0` (W50-SYNC updating `sketches/core-loop/src/core/run_state.gd`; profile, progress, run_store, safe_store, and reward save paths unchanged).
 
 Sync commit: 4657692058523576912f6adeaf30d560a6ffa8c9 (25 November 2026, Phase 3 formal maintenance: updated all shifted line citations after Phase 2 `/no-comments` and W50 WorkOrders (`6a9142191`, `0a640b1ae`); profile.gd adds only a monotonic `rewards_settled` assert in `merge()`, progress.gd adds W50 WorkOrders/Maker Licenses (`order:*`/`license:*` skipped beside `reward:*` in `reconcile_settled`), and run_store.gd / safe_store.gd have 0 substantive hunks; achievement reward earn/grant/backfill/settle/reconcile/save semantics are unchanged)

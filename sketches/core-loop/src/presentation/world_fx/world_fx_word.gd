@@ -1,7 +1,7 @@
 extends Label3D
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const LIFE := 0.75
 const LIFT_M := 2.6
@@ -12,6 +12,11 @@ static var _live: Array = []
 
 var _age := 0.0
 var _drift := Vector3.ZERO
+
+
+static func reset_for_tests() -> void:
+	_hushed = false
+	_live.clear()
 
 
 static func stamp(parent: Node, word: String, at: Vector3, fill := Palette.LEDGER) -> Label3D:

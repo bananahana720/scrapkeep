@@ -7,17 +7,6 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# The prompt rules of design-v3/LEGIBILITY.md section 5 over a scripted view of the ball: a
-# prompt shows only on a tick its verb is ready, two at most and the higher ball state first,
-# it retires after three successes (five for the smash), returns after a failed press, after 90 s
-# unused and at the first availability of each run, each return lasting 3 s of ready ticks, and
-# HOOK and SMASH ride it until the first bite and the first smash on the profile. The haul prompt
-# wears the reel on a world line and the smash glyph on a body, E and the slingshot come through
-# the same table. LET GO (the RMB keycap, a fling arrow and the words) rides a line standing on the
-# world for the first three world latches of a profile only, counts toward the two-prompt limit and
-# sorts below the Ctrl winch prompt. These are rule checks over a scripted view; the link from the player's
-# verb_ready to the view is checked in harpoon_canon_test.
-
 const DT := 1.0 / 60.0
 
 
@@ -190,7 +179,6 @@ static func _words(t, glyphs, profile, game) -> void:
 	glyphs.step(2.0, _view(["haul"], "world"))
 	t.check("the world-line haul prompt never carries SMASH", not "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
 
-	# E and Space say what the key does where the ball is, before and after the prompt first retires (PF-03).
 	_fresh(glyphs, profile)
 	t.eq("E says MOUNT off the pylon", glyphs.word_for("interact", "", Bindings.ball_state("", false, false, false)), "MOUNT")
 	t.eq("Space says JUMP on the ground", glyphs.word_for("jump", "", Bindings.ball_state("", false, false, false)), "JUMP")
@@ -216,8 +204,6 @@ static func _haul_waits(t, glyphs) -> void:
 	t.eq("a Ctrl press restarts the wait", glyphs.shown_verbs(), [])
 
 
-# A return counts down only on ticks the verb is ready; the first-availability and 90 s returns
-# last at most 3 s of ready ticks, so a ready-almost-always verb does not sit on screen.
 static func _returns_count_ready_ticks(t, glyphs, profile) -> void:
 	_fresh(glyphs, profile)
 	for i in 3:

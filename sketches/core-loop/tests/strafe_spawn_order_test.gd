@@ -11,6 +11,7 @@ extends SceneTree
 
 const Counter := preload("res://src/combat/counter.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const COUNT := 6
 const EXPECTED_CHECKS := 9  # content checks before the count check itself, which makes 10 printed lines
 
@@ -43,7 +44,7 @@ func _initialize() -> void:
 	orphan.free()
 
 	# Identity may still key a hold (an equality test inside one run), but never the strafe sign.
-	var source := FileAccess.get_file_as_string("res://src/combat/counter.gd")
+	var source := SourceScan.text(t, "res://src/combat/counter.gd")
 	var strafe_lines := []
 	for line in source.split("\n"):
 		if line.contains("_strafe =") or line.contains("counter_spawn_serial"):

@@ -1,18 +1,19 @@
 extends Control
 
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Groups := preload("res://src/core/groups.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const BOOST_WAIT_MAX := 20.0
 
 const PROMPT_VERBS := ["haul", "interact", "jump", "harpoon", "boost", "ultimate"]
@@ -158,7 +159,7 @@ static func ultimate_ready(player) -> bool:
 	var abilities = player.get("abilities")
 	if abilities == null or not abilities.has_method("ultimate"):
 		return false
-	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and player.get("_frozen") != true
+	return String(abilities.ultimate().get("state", "")) == AbilityState.READY and not player.frozen()
 
 
 static func view_of(player) -> Dictionary:
@@ -269,7 +270,7 @@ func step(delta: float, view: Dictionary) -> void:
 func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and enemy.has_method("vault_anchor"):
 			var at: Vector3 = enemy.vault_anchor()
 			if at != Vector3.INF:

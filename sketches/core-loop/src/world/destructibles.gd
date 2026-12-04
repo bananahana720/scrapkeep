@@ -4,14 +4,16 @@ const Interact := preload("res://src/world/interact.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const Groups := preload("res://src/core/groups.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 signal piece_shattered(bounds: AABB)
 
 const CELL_M := 12.0
 const BUILD_SLICE_USEC := 3000
-const WORLD_LAYER := 1
 const BALL_RADIUS := 1.0
 const WALL_REACH := 3.0
 const WALL_SPEED := 8.0
@@ -541,8 +543,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	p.intact = false
 	_breaks.append(p.id)
 	if p.body != null and is_instance_valid(p.body):
-		p.body.collision_layer = 0
-		p.body.collision_mask = 0
+		p.body.collision_layer = PhysicsLayers.NONE
+		p.body.collision_mask = PhysicsLayers.NONE
 	if p.shape != null and is_instance_valid(p.shape):
 		p.shape.set_deferred("disabled", true)
 	if p.mesh != null and is_instance_valid(p.mesh):
@@ -673,8 +675,8 @@ func _pay(p: Piece) -> void:
 		var cons_id := Consumables.roll_for_destructible(_seed, _run_id, _stage, p.id, p.tier)
 		if cons_id != "":
 			_consumables_paid += 1
-			if _combat != null and _combat.has_method("drop_consumable"):
-				_combat.drop_consumable(cons_id, spot)
+			if _combat != null and _combat.get("consumables") != null:
+				_combat.consumables.drop_consumable(cons_id, spot)
 
 
 func _closest(p: Piece, point: Vector3) -> Vector3:
@@ -758,8 +760,8 @@ func _register(row: Dictionary) -> Piece:
 func _build_collider(p: Piece) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Destructible_" + p.id
-	body.collision_layer = 1 << (WORLD_LAYER - 1)
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.WORLD_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	body.set_meta("destructible_id", p.id)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -800,8 +802,8 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
-	Palette.surface_grain(_material)
-	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+	PaletteMaterials.surface_grain(_material)
+	var plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 	if plate != null:
 		_material.albedo_texture = plate
 		_material.uv1_triplanar = true
@@ -913,7 +915,7 @@ func _run_fx(delta: float) -> void:
 				_finish(s)
 				continue
 			if not s.puff:
-				s.vel.y -= PropKicks.GRAVITY * delta
+				s.vel.y -= Tuning.GRAVITY * delta
 				s.pos += s.vel * delta
 				if s.pos.y <= s.ground + SHARD_SIZE * 0.5 and s.vel.y < 0.0:
 					s.pos.y = s.ground + SHARD_SIZE * 0.5
@@ -974,9 +976,8 @@ func _sfx_of(ctx: Variant) -> Callable:
 	var given: Variant = _ctx_get(ctx, "sfx", null)
 	if given is Callable:
 		return given
-	var audio: Variant = _chain(ctx, ["presentation", "audio"], null)
-	if audio == null:
-		audio = _chain(ctx, ["root", "presentation", "audio"], null)
+	var root: Variant = _ctx_get(ctx, "root", null)
+	var audio: Variant = (root as Object).call("audio") if root is Object and (root as Object).has_method("audio") else null
 	if audio is Object and (audio as Object).has_method("play_at"):
 		return func(id: String, at: Vector3) -> void: (audio as Object).call("play_at", "destructible_shatter", at, 0.0, 1.0, "SFX", id)
 	if audio is Object and (audio as Object).has_method("play"):
@@ -1031,7 +1032,7 @@ static func _chain(ctx: Variant, path: Array, fallback: Variant) -> Variant:
 func _enemy_list() -> Array:
 	if _enemies.is_valid():
 		return _enemies.call()
-	return get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	return get_tree().get_nodes_in_group(Groups.ENEMY) if is_inside_tree() else []
 
 
 static func _vec(v: Variant) -> Vector3:

@@ -142,23 +142,23 @@ func _pulse_and_sheet() -> void:
 		# Let any sheet run out, then start the next charge.
 		for i in _seconds(0.2):
 			_hold(spot)
-			if not warden._charging:
-				warden._pulse_clock = 0.0
+			if not warden.is_charging():
+				warden.set_pulse_clock(0.0)
 			await physics_frame
 		while driver != null and driver.sheet_live():
 			_hold(spot)
-			warden._pulse_clock = 0.0
+			warden.set_pulse_clock(0.0)
 			await physics_frame
 		var pulses: int = warden.pulses
 		var gates: int = driver.gates_opened if driver != null else 0
-		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+		warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 		var row := {"charge": -1, "ring": -1, "vent": -1, "pulse": -1, "gates": -1}
 		vents.clear()
 		erupted.clear()
 		for i in _seconds(warden.PULSE_TELEGRAPH + 0.5):
 			_hold(spot)
 			await physics_frame
-			if row["charge"] < 0 and warden._charging:
+			if row["charge"] < 0 and warden.is_charging():
 				row["charge"] = _frame()
 			if row["ring"] < 0 and warden.telegraph() != null:
 				row["ring"] = _frame()
@@ -173,7 +173,7 @@ func _pulse_and_sheet() -> void:
 		# The sheet's life, counted while nothing else charges.
 		var live := 0
 		while driver != null and driver.sheet_live() and live < _seconds(10.0):
-			warden._pulse_clock = 0.0
+			warden.set_pulse_clock(0.0)
 			_hold(spot)
 			await physics_frame
 			live += 1
@@ -228,13 +228,13 @@ func _slag() -> void:
 	_damage.clear()
 	for run in RUNS:
 		var pulses: int = warden.pulses
-		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+		warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 		for i in _seconds(warden.PULSE_TELEGRAPH + warden.SLAG_WARN + 0.6):
 			_hold(spot)
 			await physics_frame
 	for i in _seconds(warden.SLAG_SECONDS + 0.5):
 		_hold(spot)
-		warden._pulse_clock = 0.0
+		warden.set_pulse_clock(0.0)
 		await physics_frame
 	var lanes: Array = phases.values()
 	var warn := _seconds(warden.SLAG_WARN)
@@ -275,7 +275,7 @@ func _shake() -> void:
 	for i in _seconds(HIT_SECONDS) + gap:
 		if not is_instance_valid(warden):
 			break
-		warden._pulse_clock = 0.0
+		warden.set_pulse_clock(0.0)
 		if i % gap == 0 and i / gap < HITS:
 			_combat.strike(warden, "ram", force)
 		await physics_frame

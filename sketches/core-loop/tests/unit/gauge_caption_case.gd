@@ -2,10 +2,6 @@ extends RefCounted
 
 const Gauge := preload("res://src/ui/gauge.gd")
 
-# The HUD gauge's caption (ui/gauge.gd): one word under a bar, counted in the gauge's words and
-# its extent, with the icon and bar still on the line a caller centres on. A blind read of one
-# still found no reader who took the amber bar for armour without its word.
-
 
 func run(t) -> void:
 	var plain = Gauge.new("res_health", 150.0, true)

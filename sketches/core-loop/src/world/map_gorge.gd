@@ -50,12 +50,6 @@ const SKYLIGHT_DEPTH := 6.0
 const BRIDGES := [Vector2(30.0, 38.0), Vector2(46.0, 54.0)]
 
 const IMPACT := Vector2(112.0, 0.0)
-const CRATER_FLOOR := 3.0
-const CRATER_RIM := 16.0
-const CRATER_OUT := 22.0
-const CRATER_HEIGHT := 5.5
-const RUBBLE_RADIUS := 7.0
-const RUBBLE_HEIGHT := 11.0
 const VAULT := Vector2(120.0, -76.0)
 const PLINTH := {"top": 6.0, "foot": 20.0, "height": 3.0}
 const PUMP_HOUSE := Vector2(118.0, 58.0)
@@ -65,7 +59,6 @@ const REACTOR_RING := 6.0
 var landmark := Vector3.ZERO
 var contraptions: Array = []
 var terrain_sites := {}
-var swaps := {}
 var start_overlays: Array[String] = ["cave_in_before"]
 var marble_path: Array = []
 
@@ -100,11 +93,11 @@ func _init() -> void:
 	_specs()
 	terrain_sites = {
 		"cave_in": {"lead": 3.0, "first": Vector2(30.0, 45.0),
-			"footprint": [{"centre": _tunnel_mid("w1"), "radius": RUBBLE_RADIUS}],
-			"ride": {"centre": _tunnel_mid("w2"), "radius": RUBBLE_RADIUS + 1.0, "inner": 0.0}},
+			"footprint": [{"centre": _tunnel_mid("w1"), "radius": GroundProfiles.RUBBLE_RADIUS}],
+			"ride": {"centre": _tunnel_mid("w2"), "radius": GroundProfiles.RUBBLE_RADIUS + 1.0, "inner": 0.0}},
 		"impact": {"lead": 4.0, "first": Vector2(55.0, 75.0),
-			"footprint": [{"centre": IMPACT, "radius": CRATER_OUT}],
-			"ride": {"centre": IMPACT, "radius": CRATER_RIM, "inner": CRATER_FLOOR + 1.0}},
+			"footprint": [{"centre": IMPACT, "radius": GroundProfiles.CRATER_OUT}],
+			"ride": {"centre": IMPACT, "radius": GroundProfiles.CRATER_RIM, "inner": GroundProfiles.CRATER_FLOOR + 1.0}},
 	}
 
 
@@ -183,8 +176,12 @@ func _tint(x: float, z: float, h: float, ride: float) -> Color:
 	return tint.lerp(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.45), ride * 0.9)
 
 
+func in_marble_chute(x: float, z: float) -> bool:
+	return _polyline_channel(x, z, marble_path, MARBLE_HALF, MARBLE_WALL)[1] > 0.5
+
+
 func material_at(x: float, z: float) -> String:
-	if _polyline_channel(x, z, marble_path, MARBLE_HALF, MARBLE_WALL)[1] > 0.5:
+	if in_marble_chute(x, z):
 		return "concrete"
 	if absf(x - SKYLIGHT_X) < SKYLIGHT_DEPTH and z > SKYLIGHT_Z.x and z < SKYLIGHT_Z.y:
 		return "concrete"
@@ -257,29 +254,17 @@ func overlay_height(id: String, x: float, z: float, ground: float) -> float:
 			return _mound(x, z, _tunnel_mid("w1"), ground)
 		"impact_after":
 			var r := Vector2(x, z).distance_to(IMPACT)
-			if r > CRATER_OUT:
+			if r > GroundProfiles.CRATER_OUT:
 				return -INF
-			return ground + crater_profile(r)
+			return ground + GroundProfiles.crater_profile(r)
 	return -INF
 
 
 static func _mound(x: float, z: float, centre: Vector2, ground: float) -> float:
 	var r := Vector2(x, z).distance_to(centre)
-	if r > RUBBLE_RADIUS:
+	if r > GroundProfiles.RUBBLE_RADIUS:
 		return -INF
-	return ground + rubble_profile(r)
-
-
-static func rubble_profile(r: float) -> float:
-	return RUBBLE_HEIGHT * (1.0 - pow(clampf(r / RUBBLE_RADIUS, 0.0, 1.0), 2.0))
-
-
-static func crater_profile(r: float) -> float:
-	if r <= CRATER_FLOOR:
-		return 0.0
-	if r <= CRATER_RIM:
-		return CRATER_HEIGHT * pow((r - CRATER_FLOOR) / (CRATER_RIM - CRATER_FLOOR), 2.0)
-	return CRATER_HEIGHT * (1.0 - smoothstep(CRATER_RIM, CRATER_OUT, r))
+	return ground + GroundProfiles.rubble_profile(r)
 
 
 static func dish_profile(r: float, angle: float) -> float:
@@ -331,12 +316,12 @@ func _tunnel_turn(id: String) -> float:
 
 
 func build_props(parent: Node3D, ground: Callable) -> void:
-	var rust := Palette.solid(Palette.RUST)
-	var copper := Palette.solid(Palette.COPPER)
-	var enamel := Palette.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15))
-	var light := Palette.solid(ANCIENT, 2.4)
-	var concrete := Palette.striped(Palette.CHARCOAL, Palette.VERDIGRIS)
-	box(parent, Vector3(18.0, 1.0, 10.0), ground.call(spawn.x, spawn.y - 6.0, -0.3), Palette.striped(Palette.AMBER, Palette.CHARCOAL))
+	var rust := PaletteMaterials.solid(Palette.RUST)
+	var copper := PaletteMaterials.solid(Palette.COPPER)
+	var enamel := PaletteMaterials.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.15))
+	var light := PaletteMaterials.solid(ANCIENT, 2.4)
+	var concrete := PaletteMaterials.striped(Palette.CHARCOAL, Palette.VERDIGRIS)
+	box(parent, Vector3(18.0, 1.0, 10.0), ground.call(spawn.x, spawn.y - 6.0, -0.3), PaletteMaterials.striped(Palette.AMBER, Palette.CHARCOAL))
 	_landmark(parent, ground, enamel, light, copper, rust)
 	_dish(parent, ground, enamel, copper)
 	_bridges(parent, concrete)
@@ -358,7 +343,7 @@ func build_props(parent: Node3D, ground: Callable) -> void:
 	var glow := BoxMesh.new()
 	glow.size = Vector3(18.4, 1.6, 12.4)
 	windows.mesh = glow
-	windows.material_override = Palette.solid(Palette.AMBER, 1.6)
+	windows.material_override = PaletteMaterials.solid(Palette.AMBER, 1.6)
 	windows.position = house + Vector3.UP * 6.5
 	parent.add_child(windows)
 	_reactor_vent(parent, ground, enamel, light)
@@ -404,7 +389,7 @@ func _seams(parent: Node3D, foot: Vector3, radius: float, height_m: float, light
 		var g := BoxMesh.new()
 		g.size = Vector3(0.9, height_m * 0.86, 0.9)
 		groove.mesh = g
-		groove.material_override = Palette.solid(Palette.CHARCOAL)
+		groove.material_override = PaletteMaterials.solid(Palette.CHARCOAL)
 		groove.position = at
 		parent.add_child(groove)
 		var seam := MeshInstance3D.new()
@@ -478,7 +463,7 @@ func _skylight_roof(parent: Node3D, ground: Callable, mat: Material) -> void:
 		var top := at.y - 0.05
 		for side in [-1.0, 1.0]:
 			box(parent, Vector3(SKYLIGHT_DEPTH + 1.0, 1.2, 12.0), Vector3(SKYLIGHT_X + side * (SKYLIGHT_DEPTH * 0.5 + 1.0), top - 0.6, z), mat)
-	var grate := Palette.striped(Palette.CHARCOAL, Palette.SAND)
+	var grate := PaletteMaterials.striped(Palette.CHARCOAL, Palette.SAND)
 	for z in SKYLIGHT_ROOFS:
 		var at: Vector3 = ground.call(SKYLIGHT_X + SKYLIGHT_DEPTH + 3.0, z, 0.0)
 		_visual_box(parent, Vector3(2.0, 0.2, 12.0), Vector3(SKYLIGHT_X, at.y - 0.3, z), grate)
@@ -513,22 +498,22 @@ func _reactor_vent(parent: Node3D, ground: Callable, enamel: Material, light: Ma
 func _swaps(parent: Node3D, ground: Callable) -> void:
 	var base := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
 	var rubble_tint := Palette.SANDSTONE.lerp(Palette.RUST, 0.35)
-	var mound := func(r: float, _a: float) -> float: return rubble_profile(r)
+	var mound := func(r: float, _a: float) -> float: return GroundProfiles.rubble_profile(r)
 	var w1 := _tunnel_mid("w1")
 	var w2 := _tunnel_mid("w2")
-	var seal := LocalMesh.polar(parent, "CaveInSeal", Vector3(w1.x, 0.0, w1.y), 0.4, RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
-	var plug := LocalMesh.polar(parent, "CaveInPlug", Vector3(w2.x, 0.0, w2.y), 0.4, RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
-	var crater_fn := func(r: float, _a: float) -> float: return crater_profile(r)
-	var crater := LocalMesh.polar(parent, "ImpactCrater", Vector3(IMPACT.x, 0.0, IMPACT.y), 0.4, CRATER_OUT, 14, 48, crater_fn, base,
+	var seal := LocalMesh.polar(parent, "CaveInSeal", Vector3(w1.x, 0.0, w1.y), 0.4, GroundProfiles.RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
+	var plug := LocalMesh.polar(parent, "CaveInPlug", Vector3(w2.x, 0.0, w2.y), 0.4, GroundProfiles.RUBBLE_RADIUS, 6, 24, mound, base, rubble_tint)
+	var crater_fn := func(r: float, _a: float) -> float: return GroundProfiles.crater_profile(r)
+	var crater := LocalMesh.polar(parent, "ImpactCrater", Vector3(IMPACT.x, 0.0, IMPACT.y), 0.4, GroundProfiles.CRATER_OUT, 14, 48, crater_fn, base,
 		Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.25))
-	var chunk_at: Vector3 = ground.call(IMPACT.x - 3.0, IMPACT.y - CRATER_OUT - 3.0, 0.0)
-	var chunk := box(parent, Vector3(5.0, 4.0, 4.0), chunk_at + Vector3.UP * 1.2, Palette.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.2)), 0.5)
+	var chunk_at: Vector3 = ground.call(IMPACT.x - 3.0, IMPACT.y - GroundProfiles.CRATER_OUT - 3.0, 0.0)
+	var chunk := box(parent, Vector3(5.0, 4.0, 4.0), chunk_at + Vector3.UP * 1.2, PaletteMaterials.solid(Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.2)), 0.5)
 	chunk.name = "ImpactChunk"
 	var seam := MeshInstance3D.new()
 	var sb := BoxMesh.new()
 	sb.size = Vector3(5.1, 0.25, 0.3)
 	seam.mesh = sb
-	seam.material_override = Palette.solid(ANCIENT, 2.4)
+	seam.material_override = PaletteMaterials.solid(ANCIENT, 2.4)
 	chunk.add_child(seam)
 	swaps = {
 		"cave_in": {"before": [plug], "after": [seal]},
@@ -540,22 +525,6 @@ func _swaps(parent: Node3D, ground: Callable) -> void:
 		for node in swaps[id]["before"]:
 			node.set_meta("home", node.position)
 		apply_swap(id, false)
-
-
-const SWAP_PARK := 400.0
-
-
-func apply_swap(id: String, changed: bool) -> void:
-	if not swaps.has(id):
-		return
-	for node in swaps[id]["after"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = home if changed else home + Vector3.DOWN * SWAP_PARK
-		node.visible = changed
-	for node in swaps[id]["before"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = home + Vector3.DOWN * SWAP_PARK if changed else home
-		node.visible = not changed
 
 
 static func _visual_box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:

@@ -1,6 +1,9 @@
 extends CharacterBody3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -8,15 +11,18 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
+const _Tuning := preload("res://src/movement/tuning.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const _Roster := preload("res://src/combat/roster.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
-const GRAVITY := 26.0
+const GROUP := Groups.ENEMY
+const GRAVITY := _Tuning.GRAVITY
 const KNOCK_DECAY := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
@@ -40,7 +46,6 @@ const GLANCE_BEATS := 2.0
 const GLANCE_PEAK := 4.0
 const RIM_CELL := 8
 const RIM_EDGE := 2
-static var rim_color := Palette.ARC
 
 signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
@@ -66,6 +71,7 @@ var target
 var terrain
 var world_root: Node3D
 var live := Callable()
+var burst_fx := Callable()
 var spec := {}
 var hp := 40.0
 var max_hp := 40.0
@@ -101,7 +107,7 @@ var _material: StandardMaterial3D
 var _base_color := Palette.RUST
 var _telegraph: Node3D
 var _tint_materials: Array = []
-# Godot BaseMaterial3D frees its shader when its last material is freed (~12-15 ms compile hitch on stage swap).
+# quirk: Godot BaseMaterial3D frees its shader when its last material is freed (~12-15 ms compile hitch on stage swap).
 static var _plate_shaders: Array[Material] = []
 var _cracks: Array = []
 var _rim_clock := 0.0
@@ -163,14 +169,6 @@ var _ordinary_cached := true
 
 static func is_ordinary_kind(enemy_kind: String) -> bool:
 	return not _NON_ORDINARY.has(enemy_kind) and not _Roster.is_boss_piece(enemy_kind)
-
-
-func is_fleet_husk_eligible() -> bool:
-	if ringed_out or is_in_group("spectator"):
-		return false
-	if not is_ordinary_kind(kind):
-		return false
-	return _Roster.has(kind) and _Roster.faction_of(kind) == _Roster.FLEET
 
 
 func _ordinary_reaction() -> bool:
@@ -333,7 +331,7 @@ func _update_idle(delta: float) -> void:
 		if _ease_age >= POSE_EASE:
 			_ease_age = -1.0
 	if _release_age >= 0.0:
-		_idle_pose = WindupPoses.release(_posed, _release_age, EnemyMotion.motion_scale)
+		_idle_pose = WindupPoses.release(_posed, _release_age, Comfort.motion_scale())
 		_release_age += delta
 		if _release_age >= WindupPoses.RELEASE_SECONDS:
 			_release_age = -1.0
@@ -363,7 +361,7 @@ func _attack_pose() -> Basis:
 	var live := tele != null and is_instance_valid(tele)
 	var progress: float = tele.progress if live else float(_atk["progress"])
 	_posed_struck = _posed_struck or String(_atk["phase"]) != PHASE_WINDUP or progress >= 1.0
-	return WindupPoses.windup(pose, progress, tele.age if live else 0.0, EnemyMotion.motion_scale)
+	return WindupPoses.windup(pose, progress, tele.age if live else 0.0, Comfort.motion_scale())
 
 
 func winding_up() -> bool:
@@ -382,6 +380,11 @@ func _death_direction() -> Vector3:
 	return away.normalized() if away.length_squared() > 0.0001 else Vector3.ZERO
 
 
+func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> void:
+	if burst_fx.is_valid():
+		burst_fx.call(parent, id, at, count, tint, toward, isolate)
+
+
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
 	target = target_ref
 	terrain = terrain_ref
@@ -392,11 +395,11 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	if _reaction_bus != null:
 		_reaction_bus.line_state_changed.connect(_on_reaction_line)
 		_reaction_bus.enemy_struck.connect(_on_reaction_hit)
-	add_to_group("enemy")
-	collision_layer = 0
-	collision_mask = 0
-	set_collision_layer_value(3, true)
-	set_collision_mask_value(1, true)
+	add_to_group(GROUP)
+	collision_layer = PhysicsLayers.NONE
+	collision_mask = PhysicsLayers.NONE
+	set_collision_layer_value(PhysicsLayers.ENEMY_LAYER, true)
+	set_collision_mask_value(PhysicsLayers.WORLD_LAYER, true)
 	floor_max_angle = deg_to_rad(60.0)
 	if has_signal("released"):
 		connect("released", _facts_on_released)
@@ -419,6 +422,10 @@ func knock(direction: Vector3, force: float) -> void:
 
 func flash() -> void:
 	_flash = 1.0
+
+
+func flash_level() -> float:
+	return _flash
 
 
 func is_dead() -> bool:
@@ -513,8 +520,8 @@ func _die() -> void:
 	_rally_left = 0.0
 	_settle_look()
 	_facts_end(true)
-	collision_layer = 0
-	collision_mask = 0
+	collision_layer = PhysicsLayers.NONE
+	collision_mask = PhysicsLayers.NONE
 	_clear_telegraph()
 	var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
 	if ringed_out or not (is_instance_valid(_clips) and _clips.die(_death_direction(), land)):
@@ -784,7 +791,7 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	shape.shape = capsule
 	add_child(shape)
 	_base_color = color
-	_material = Palette.solid(color)
+	_material = PaletteMaterials.solid(color)
 	var mesh := MeshInstance3D.new()
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = capsule_radius
@@ -798,7 +805,7 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 func _accent(mesh: Mesh, color: Color, energy: float, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.material_override = Palette.solid(color, energy)
+	instance.material_override = PaletteMaterials.solid(color, energy)
 	instance.position = at
 	(_visual_parent() if parent == self else parent).add_child(instance)
 	return instance
@@ -807,7 +814,7 @@ func _accent(mesh: Mesh, color: Color, energy: float, at: Vector3, parent: Node3
 func _plate_material(rim_mask: Texture2D = null) -> StandardMaterial3D:
 	if rim_mask == null and not _plates_are_round():
 		rim_mask = rim_frame_mask()
-	var mat := Palette.solid(PLATE_CLOSED, 0.0, false)
+	var mat := PaletteMaterials.solid(PLATE_CLOSED, 0.0, false)
 	mat.metallic = 0.6
 	mat.roughness = 0.4
 	mat.emission_texture = rim_mask if rim_mask != null else mask_texture([Color.BLACK], 1)
@@ -890,10 +897,10 @@ static func rim_frame_mask() -> ImageTexture:
 	return _frame_mask
 
 
-func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
+func add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	var glyph := Node3D.new()
 	glyph.position = at
-	var mat := Palette.unshaded(EventKinds.state_color("will_break"))
+	var mat := PaletteMaterials.unshaded(EventKinds.state_color("will_break"))
 	for i in 3:
 		var stroke := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -908,6 +915,10 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	parent.add_child(glyph)
 	_cracks.append(glyph)
 	return glyph
+
+
+func remove_crack(glyph: Node3D) -> void:
+	_cracks.erase(glyph)
 
 
 func _notification(what: int) -> void:
@@ -951,7 +962,7 @@ func owned_materials() -> Array:
 	return out
 
 
-# Godot get_property_list() walks every engine property (~0.4-0.6 ms/spawn), so cache per script.
+# quirk: Godot get_property_list() walks every engine property (~0.4-0.6 ms/spawn), so cache per script.
 func _script_variables() -> PackedStringArray:
 	var script: Script = get_script()
 	if not _variables_by_script.has(script):
@@ -967,6 +978,14 @@ func attack_facts() -> Dictionary:
 	if _atk.is_empty():
 		return {}
 	return _facts_dict(String(_atk["phase"]))
+
+
+func attack_state() -> Dictionary:
+	if _atk.is_empty():
+		return {}
+	var tele = _atk.get("tele")
+	var progress := float(tele.progress) if tele != null and is_instance_valid(tele) else float(_atk.get("progress", 0.0))
+	return {"phase": String(_atk.get("phase", "")), "progress": progress}
 
 
 func _facts_row(is_lane: bool) -> String:

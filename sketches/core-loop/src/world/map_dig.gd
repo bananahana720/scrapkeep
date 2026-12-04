@@ -10,7 +10,6 @@ const CLIFF_HALF := 2.0
 const RAMP_Z := Vector2(-30.0, 30.0)
 const RAMP_HALF := 12.0
 const RAMP_BLEND := 6.0
-const SWAP_PARK := 400.0
 const PIT_WALL := 2.0
 
 const BREACH_PLATES := [
@@ -20,7 +19,6 @@ const BREACH_PLATES := [
 ]
 
 var start_overlays: Array[String] = []
-var swaps := {}
 var contraptions: Array = []
 var rescue_sites: Array = []
 var breach_plates: Array = []
@@ -107,23 +105,10 @@ func build_props(parent: Node3D, _ground: Callable) -> void:
 		var top := _cover_top(plate)
 		var c := r.get_center()
 		var cover := box(parent, Vector3(r.size.x, top - drop_to, r.size.y),
-			Vector3(c.x, (top + drop_to) * 0.5, c.y), Palette.striped(Palette.RUST, Palette.CHARCOAL))
+			Vector3(c.x, (top + drop_to) * 0.5, c.y), PaletteMaterials.striped(Palette.RUST, Palette.CHARCOAL))
 		cover.name = "BreachPlate_%s" % plate["id"]
 		cover.set_meta("home", cover.position)
 		swaps[plate["id"]] = {"before": [cover], "after": []}
-
-
-func apply_swap(id: String, changed: bool) -> void:
-	if not swaps.has(id):
-		return
-	for node in swaps[id]["after"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = home if changed else home + Vector3.DOWN * SWAP_PARK
-		node.visible = changed
-	for node in swaps[id]["before"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = home + Vector3.DOWN * SWAP_PARK if changed else home
-		node.visible = not changed
 
 
 func _plate_at(x: float, z: float):

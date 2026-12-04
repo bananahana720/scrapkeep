@@ -1,16 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   COMMIT_SHA_RE,
@@ -20,6 +12,7 @@ import {
   runReceiptCliSync,
 } from "./receipt-cli.mjs";
 import { isPass, planHead, tallyRows } from "./tally.mjs";
+import { isMain } from "../lib/cli.mjs";
 
 export const COMMIT = COMMIT_SHA_RE;
 export { commitsMatch };
@@ -34,10 +27,15 @@ export function plantRedShard(planText) {
   return { mutated: lines.join("\n"), shard: target.shard };
 }
 
-export function runTally(planPath, { cwd = root } = {}) {
+export function runTally(planPath, { cwd = root, today } = {}) {
   const res = spawnSync(
     process.execPath,
-    [path.join(cwd, "scripts", "gate", "tally.mjs"), "--plan", planPath],
+    [
+      path.join(cwd, "scripts", "gate", "tally.mjs"),
+      "--plan",
+      planPath,
+      ...(today != null ? ["--today", today] : []),
+    ],
     { cwd, encoding: "utf8", maxBuffer: 1 << 24 },
   );
   return {
@@ -64,7 +62,7 @@ export function gradeTallyRun(run) {
   return { ok, status: run?.status ?? 1, problems, cleanLine, releaseLine, summaryLine };
 }
 
-export function produce({ planPath, head, cwd = root, run = runTally } = {}) {
+export function produce({ planPath, head, cwd = root, run = runTally, today } = {}) {
   if (!planPath) throw new Error("--plan <gate-plan.md> is required");
   if (typeof head !== "string" || !COMMIT.test(head)) {
     throw new Error(`--head requires 7 to 40 lowercase hex characters; got "${head ?? ""}"`);
@@ -83,7 +81,7 @@ export function produce({ planPath, head, cwd = root, run = runTally } = {}) {
     headProblems.push(`plan gates ${gated}, judging ${head.slice(0, 12)}`);
   }
 
-  const mainGrade = gradeTallyRun(run(planPath, { cwd }));
+  const mainGrade = gradeTallyRun(run(planPath, { cwd, today }));
 
   let plantCaught = false;
   let plantShard = null;
@@ -95,7 +93,7 @@ export function produce({ planPath, head, cwd = root, run = runTally } = {}) {
     try {
       const tempPlan = path.join(tmp, path.basename(planPath));
       writeFileSync(tempPlan, planted.mutated);
-      const plantGrade = gradeTallyRun(run(tempPlan, { cwd }));
+      const plantGrade = gradeTallyRun(run(tempPlan, { cwd, today }));
       const sawPlantedProblem = plantGrade.problems.some(
         (p) => p.includes(`"${plantShard}"`) && p.includes("does not open with PASS"),
       );
@@ -126,13 +124,14 @@ export function produce({ planPath, head, cwd = root, run = runTally } = {}) {
 
 export function parseArgs(argv) {
   const args = parseReceiptArgs(argv, {
-    valueFlags: { "--plan": { key: "planPath" } },
-    defaults: { planPath: null, head: null, out: null },
+    valueFlags: { "--plan": { key: "planPath" }, "--today": { key: "today" } },
+    defaults: { planPath: null, head: null, out: null, today: null },
     head: "optional",
+    rejectEmptyEquals: true,
   });
   if (!args.planPath || !args.head) {
     throw new Error(
-      "usage: release-gate-receipt.mjs --plan <gate-plan.md> --head <sha> [--out <file>]",
+      "usage: release-gate-receipt.mjs --plan <gate-plan.md> --head <sha> [--today YYYY-MM-DD] [--out <file>]",
     );
   }
   return args;
@@ -145,6 +144,6 @@ function main(argv) {
   });
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

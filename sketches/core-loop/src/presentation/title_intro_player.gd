@@ -6,7 +6,6 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
@@ -46,6 +45,7 @@ const ROLLCALL := [["runner_gunner", "RIVET", "Never misses."], ["demolitions_ca
 const POSTCARD_SKY_CURVE := 0.45
 const POSTCARD_WATER_COLORS := [Color("1a4d58"), Color("639294")]
 
+var label_font: Font
 var host: Node
 var camera: Camera3D
 var environment: Environment
@@ -70,7 +70,7 @@ var _overlay: Control
 var _lines: Control
 var _saved := {}
 var _tweens: Array[Tween] = []
-# Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
+# quirk: Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
 static var _finishes := {}
 var _catcher: Node
 var _antics
@@ -90,7 +90,7 @@ func play(intro_id: String, picture: Texture2D) -> bool:
 	id = intro_id
 	theme = String(_row.theme)
 	camera = host.camera
-	environment = host._environment
+	environment = host.environment
 	_shots = TitleIntros.shots(intro_id)
 	_starts.clear()
 	var at := 0.0
@@ -318,9 +318,9 @@ func _build_postcard(spec: Dictionary) -> void:
 func _postcard_model(path: String) -> Node3D:
 	var model: Node3D = host.visual_scene(path, true)
 	if model == null:
-		host._warn(path)
+		host.warn(path)
 		return null
-	host._freeze_visual(model)
+	host.freeze_visual(model)
 	dress(model, path)
 	return model
 
@@ -341,7 +341,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	var def = ClassDef.by_id(class_id)
 	var color: Color = def.color if def != null else Palette.COPPER
 	if shell == null:
-		host._warn(path)
+		host.warn(path)
 		return _fallback(label, color)
 	var pod := shell.find_child("Pod", true, false) as Node3D
 	var painter := HeroAssets.new()
@@ -357,7 +357,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	holder.position = Vector3(0.0, 1.04, 0.0)
 	_set.add_child(holder)
 	holder.add_child(shell)
-	host._freeze_visual(shell)
+	host.freeze_visual(shell)
 	_props[label] = holder
 	if label == "Subject" and not fitted.is_empty():
 		_antics = PilotAntics.new({"holder": holder, "core": shell.find_child("Core", true, false), "pod": pod,
@@ -368,13 +368,13 @@ func _shell(class_id: String, label: String) -> Node3D:
 func _model(path: String, label: String, fit: float) -> Node3D:
 	var model: Node3D = host.visual_scene(path)
 	if model == null:
-		host._warn(path)
+		host.warn(path)
 		return null
 	var holder := Node3D.new()
 	holder.name = label
 	_set.add_child(holder)
 	holder.add_child(model)
-	host._freeze_visual(model)
+	host.freeze_visual(model)
 	dress(model, path)
 	var box := _bounds(model)
 	var side := maxf(box.size.x, maxf(box.size.y, box.size.z))
@@ -624,7 +624,7 @@ func _frame_shot(kind: String, t: float) -> void:
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + t * 22.0
 		"slam":
-			host._frame()
+			host.frame()
 			return
 	camera.position = SET_AT + at
 	camera.look_at(SET_AT + look, Vector3.UP)
@@ -706,7 +706,7 @@ func _screen() -> Vector2:
 func _label(text: String, font_size: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_override("font", label_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:

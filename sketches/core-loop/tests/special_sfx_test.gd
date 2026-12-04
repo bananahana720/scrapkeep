@@ -2,6 +2,7 @@ extends SceneTree
 
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The kill-first specials' 17 rendered cues and the hype drop (INTEGRATION.md section 7,
@@ -21,7 +22,8 @@ func _initialize() -> void:
 		var buf: PackedFloat32Array = SfxBank.samples(id)
 		_t.check("%s is not silent" % id, Synth.peak(buf) > 0.5, "peak %.2f, %d samples" % [Synth.peak(buf), buf.size()])
 		_t.check("%s is under 4 s" % id, buf.size() < Synth.seconds(4.0))
-	for name in SfxBank.SPECIALS:
+	_t.eq("the four specials each loop a presence", SpecialCues.SPECIALS.keys(), ["foreman", "dispatcher", "splitter", "linker"])
+	for name in SpecialCues.SPECIALS:
 		var loop: PackedFloat32Array = SfxBank.samples(name + "_presence")
 		var expect := roundi(8.0 * 60.0 / 129.0 * 44100.0)
 		_t.check("%s_presence is two bars at 129 BPM" % name, absi(loop.size() - expect) <= 2, "%d samples, want %d" % [loop.size(), expect])

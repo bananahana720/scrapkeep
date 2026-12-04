@@ -1,17 +1,6 @@
 extends RefCounted
 
-# One test double that drives any boss module answering BossContract.MODULE to victory,
-# headless, through flow's own seams: a run started, a world's last stage entered, the
-# world's module entered with flow.enter_boss, and its TARGET struck once per physics frame
-# until it falls. Waking-fight, mind-fight and the bands measure through this instead of
-# each rediscovering flow. Brindle's own fight stays in boss_harness.gd.
-#
-# Evidence limit: a hit is the TARGET calls (judge_hit, on_struck, take_damage on a
-# shatter), not a ball contact; frames are counted, never timed.
 
-
-# What the bus said during a fight. Connect it before entering the world so the arena entry
-# is counted.
 class Counter extends RefCounted:
 	var posture_changed := 0
 	var points: Array = []
@@ -41,7 +30,6 @@ static func counter(game) -> Counter:
 	return c
 
 
-# World w's last stage, then its arena, as a launch off that stage lands there.
 static func enter_world(game, w: int) -> void:
 	game.flow.enter_stage(game.ctx.stages.last_of(w), Vector3.ZERO, false)
 	game.flow.enter_boss(Vector3.ZERO)
@@ -51,7 +39,6 @@ static func module(game, w: int) -> Node:
 	return game.flow._module_for(w)
 
 
-# The body a hit lands on: the stub family's Warden, else a module's own target().
 static func target(mod):
 	if mod == null:
 		return null
@@ -66,7 +53,6 @@ static func _alive(body) -> bool:
 	return body != null and is_instance_valid(body) and not body.is_dead()
 
 
-# BossContract.TARGET: the hit judged, applied, and on a shatter the chunk's damage taken.
 static func hit(mod) -> void:
 	var body = target(mod)
 	if not _alive(body):
@@ -77,9 +63,6 @@ static func hit(mod) -> void:
 		body.take_damage(float(result.get("dealt", 0.0)))
 
 
-# One hit per physics frame while the target lives and frames stay under the cap. points are
-# the weak_point_opened ids seen during the fight; victory_state is flow's state on the
-# frame the fight ended.
 static func fight(game, mod, frame_cap: int, c: Counter = null) -> Dictionary:
 	var tree: SceneTree = game.get_tree()
 	var seen := c if c != null else counter(game)

@@ -13,8 +13,8 @@ Terms used once and kept: a **bench** is one step of the pit (a flat **tread** y
 | Field | Value |
 | --- | --- |
 | Stage, world | 3, The Dig (world 2) |
-| Map id, display name | `park_pit`, "The Dig: the open pit" (today `dig`, "Dig: the upper bench", `src/core/alpha_defs.gd:81`) |
-| Warden | kind `swarm` (the swarm remnant), mounting `headframe`, variant `""` (today reactor with `meltdown`, `alpha_defs.gd:81`, `:90`; KF0 changes it, PARK.md section 7) |
+| Map id, display name | `park_pit`, "The Dig: the open pit" (today `dig`, "Dig: the upper bench", the stage 3 row of `DEFS` in `src/core/alpha_defs.gd`) |
+| Warden | kind `swarm` (the swarm remnant), mounting `headframe`, variant `""` (the stage 3 row of `DEFS` in `alpha_defs.gd` since KF0, PARK.md section 7) |
 | Time of day | `noon` (fixed) |
 | Weather | heat shimmer always; dust devils from clock tier 2 |
 | Landmark | the headframe, 120 m tall, on the pit floor at (0, 255) |
@@ -47,9 +47,9 @@ The canal is the one smooth, level line in a park of steps. It is a grind line t
 
 **The mounting (`headframe`).** The swarm remnant's hive hangs on the hoist rope inside the frame. It rides a 12 s cycle (start): 4 s parked at the collar (low, centre y -96, rammable from the floor), 2 s rising 30 m, 4 s parked high just under the tipple deck (centre y -66), 2 s falling. The two pulses of each cycle land at the end of each dwell. A stagger brakes the hoist and drops the hive to the collar in 1.0 s with its queen cell open for 4 s. The kind sheet ([swarm.md](../../wardens/swarm.md) section 3) holds the full mechanism. The landmark row's `warden.path` is the two dwell points; `reach_m` is 42 so the engage ring is larger than the hive's path.
 
-**Fight floor.** The floor around the collar is a shallow dish 10 m deep (part of the pit row) that a ball pumps for speed between rams. The tipple deck (`tipple_deck`) is the drop-finisher platform; a ball reaches it by riding the hive up, by the sump geyser (`sump_geyser`), by the tipple lift (`tipple_lift`), along the conveyor gallery, or from the hoist house roof after the boiler blows. Without harpoon or contraption, a slam or stomp on the open queen at the collar still finishes (`src/combat/warden.gd:231-235`), so the floor line can win.
+**Fight floor.** The floor around the collar is a shallow dish 10 m deep (part of the pit row) that a ball pumps for speed between rams. The tipple deck (`tipple_deck`) is the drop-finisher platform; a ball reaches it by riding the hive up, by the sump geyser (`sump_geyser`), by the tipple lift (`tipple_lift`), along the conveyor gallery, or from the hoist house roof after the boiler blows. Without harpoon or contraption, a slam or stomp on the open queen at the collar still finishes (`contact_part()` in `src/combat/warden.gd`), so the floor line can win.
 
-**Bay and gates.** Gate slot (60, 280) on the floor, facing +z as today's gates do (`src/world/map_dig.gd:75`). The bay docks at (60, 300), behind and above the gate within the gates' 110 m hold (`src/world/bay.gd:21-23`).
+**Bay and gates.** Gate slot (60, 280) on the floor, facing +z as today's gates do (`gate_slots` in `src/world/map_dig.gd`). The bay docks at (60, 300), behind and above the gate within the gates' 110 m hold (`dock()` in `src/world/bay.gd`).
 
 ## 3. Region sketch
 
@@ -134,7 +134,7 @@ The three activities are signposted from the drop-in: the cache sits on the nort
 
 Polylines (x, z): `dump_wash` (-540, -640) to (-500, -540) to (-380, -470); `haul_road_west` (-140, -215), (-260, -110), (-330, 60), (-300, 260), (-150, 330), (-60, 320); `mill_launder` (600, -560) to (470, -310).
 
-**Breach plates become winze caps.** Today's three Dig plates (`map_dig.gd:28-32`) are slam-to-break covers over pits. Here each winze is a capped shaft on a bench tread; a slam breaks the cap and drops the ball 20 m to the bench below through a short adit. That keeps the slam verb and the existing breach tests' meaning. The cap and its `drop_to` need a schema home (section 14).
+**Breach plates become winze caps.** Today's three Dig plates (`BREACH_PLATES` in `map_dig.gd`) are slam-to-break covers over pits. Here each winze is a capped shaft on a bench tread; a slam breaks the cap and drops the ball 20 m to the bench below through a short adit. That keeps the slam verb and the existing breach tests' meaning. The cap and its `drop_to` need a schema home (section 14).
 
 **Anchors for the 40 m gap rule.** Trolley poles every 35 m along the haul road and the bench 1 and 2 lips are part of the `pit_haul_ramp` and `bench_coping` recipes (start). Saguaros, the canal lip, the conveyor trestles and the headframe legs cover the rest.
 
@@ -142,7 +142,7 @@ Polylines (x, z): `dump_wash` (-540, -640) to (-500, -540) to (-380, -470); `hau
 
 ## 5. `event_rows` draft
 
-Five rows, all four families. Trigger tiers: tier 1 at 45 s, tier 2 at 90 s (`src/world/director.gd:83-85`, as cited in PARK.md section 5); tiers 3 and 4 need veto item 16 (`MAX_TIME_TIERS` raised to 4).
+Five rows, all four families. Trigger tiers: tier 1 at 45 s, tier 2 at 90 s (`TIER_SECONDS` in `src/world/director.gd`, as cited in PARK.md section 5); tiers 3 and 4 need veto item 16 (`MAX_TIME_TIERS` raised to 4).
 
 | Id | Kind, family | Site | Trigger | Telegraph | Effect | Route change | Music |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -158,16 +158,16 @@ Five rows, all four families. Trigger tiers: tier 1 at 45 s, tier 2 at 90 s (`sr
 
 | Id | Enemy | Site (landform) | Advantage | Counter | Reinforce | Break | Stops kind |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `tailings_burrowers` | burrower | `tailings_bench_east` (tailings_bench) | soft wet tailings swallow the burrow mound, and Rivet's and Tally's lines cross the pond at speed | the pond is flat and pale, so the dark 1.6 m marker (`src/combat/burrower.gd:11`) reads from 40 m; slam it while hidden (`burrower.gd:5-6`) | tier 1, every 20 s, max 4, `dig_shallow` | slam, 60 hp, 12 scrap | yes |
-| `adit_drill_crews` | drill_crew | `adit_east` (adit) | the adit opens onto the bench 3 tread the Tarn and Cannon lines dive onto, so the rig's 0.8 s lead ring (`src/combat/drill_crew.gd:11-12`) lands where the ball lands | the adit roof is the bench 2 tread: drop on the rig mid-bore (`src/combat/codex_entries.gd:75-78`) | tier 1, every 25 s, max 2, `dig_bore` | smash, 80 hp, 14 scrap | no (the barge also brings them) |
-| `winze_lamps` | lamp_swarm | `winze_west` (shaft) | the winze collar sits in the bench face's noon shadow, so the 9 m lure bloom (`src/combat/lamp_swarm.gd:17`) reads bright and bends a slow ball toward the cap | boost straight through at cruise (`lamp_swarm.gd:7-9`), or slam the cap and drop a bench out of the bloom | tier 0, every 22 s, max 3, `dig_lamps` | ram at tier 2, 50 hp, 10 scrap | yes |
+| `tailings_burrowers` | burrower | `tailings_bench_east` (tailings_bench) | soft wet tailings swallow the burrow mound, and Rivet's and Tally's lines cross the pond at speed | the pond is flat and pale, so the dark 1.6 m marker (`MARKER_RADIUS` in `src/combat/burrower.gd`) reads from 40 m; slam it while hidden (`_on_slammed()` in `burrower.gd`) | tier 1, every 20 s, max 4, `dig_shallow` | slam, 60 hp, 12 scrap | yes |
+| `adit_drill_crews` | drill_crew | `adit_east` (adit) | the adit opens onto the bench 3 tread the Tarn and Cannon lines dive onto, so the rig's 0.8 s lead ring (`LEAD` in `src/combat/drill_crew.gd`) lands where the ball lands | the adit roof is the bench 2 tread: drop on the rig mid-bore (`bore_breach` in `src/combat/codex_entries.gd`) | tier 1, every 25 s, max 2, `dig_bore` | smash, 80 hp, 14 scrap | no (the barge also brings them) |
+| `winze_lamps` | lamp_swarm | `winze_west` (shaft) | the winze collar sits in the bench face's noon shadow, so the 9 m lure bloom (`BLOOM_RADIUS` in `src/combat/lamp_swarm.gd`) reads bright and bends a slow ball toward the cap | boost straight through at cruise (`_is_boosting_or_fast()` in `lamp_swarm.gd`), or slam the cap and drop a bench out of the bloom | tier 0, every 22 s, max 3, `dig_lamps` | ram at tier 2, 50 hp, 10 scrap | yes |
 | `barge_drill_crew` | drill_crew | `barge_apron` (open_pit) | the barge deck stands 6 m over bench 3 and its mast bores the haul road below, out of a ram's reach | the stern ramp is a kicker aimed at the mast; ram at tier 2 or shoot the mast | tier 2, every 30 s, max 2, `dig_bore` | damage, 150 hp, 20 scrap | yes; dormant until the barge lands |
 
-The authored pass (section 15) adds three cut homes, `powder_cut_lamps` (lamp_swarm, `dig_lamps`), `barge_cut_burrowers` (burrower, `dig_shallow`) and `collar_cut_rigs` (drill_crew, `dig_bore`); their advantage and counter text is in `park_pit.json`. Every pack is one of the stage's own (`alpha_defs.gd:86-89`). The elite pack still arrives as the third arrival (`alpha_defs.gd:47-49`).
+The authored pass (section 15) adds three cut homes, `powder_cut_lamps` (lamp_swarm, `dig_lamps`), `barge_cut_burrowers` (burrower, `dig_shallow`) and `collar_cut_rigs` (drill_crew, `dig_bore`); their advantage and counter text is in `park_pit.json`. Every pack is one of the stage's own (the stage 3 row of `DEFS` in `alpha_defs.gd`). The elite pack still arrives as the third arrival (`ELITE_ARRIVAL` in `alpha_defs.gd`).
 
 ## 7. `contraption_rows` draft
 
-Spec keys are today's (`src/world/contraptions.gd:86-101`; shapes as in `src/world/map_gorge.gd:345-372`).
+Spec keys are today's (`build_next()` in `src/world/contraptions.gd`; shapes as in `_specs()` in `src/world/map_gorge.gd`).
 
 | Id | Kind, recipe | Site | Spec (start) | What it is for |
 | --- | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ Spec keys are today's (`src/world/contraptions.gd:86-101`; shapes as in `src/wor
 | `adit_valve` | valve, `gauge` | `adit_back_door` | at (94, -374), door at (88, -368), 10 by 5 by 1 m, turn 2.16 | the hidden pocket: opens the adit's back door on the north rim; its tell is the `back_door_portal` row, an 8 by 6 m timbered portal 18 m behind the gauge |
 | `sealed_portal` | cracked_wall, `""` | `deep_adit` | at (262.5, 400), 12 by 7 by 1.4 m, turn 1.24 | decorative: smash the seal before the eruption to see the green seam early; 70 m off the eruption site (R3) |
 | `dust_devil_east` | thermal, `""` | `tailings_bench_east` | at (400, -60), radius 5, height 62 | a visible dust devil over hot tailings: a lift lane, never a push |
-| `dust_devil_floor` | thermal, `""` | `pit` | at (-30, 160), radius 12, height 60 | Kest's lift on the floor, on his line from the west winze cable to the collar (only a gliding ball rides a thermal, `contraptions.gd:251-253`; at radius 5 a ball at cruise left the column before the glide engaged and no `thermal_ride` fired, so the fix round widened it to 12) |
+| `dust_devil_floor` | thermal, `""` | `pit` | at (-30, 160), radius 12, height 60 | Kest's lift on the floor, on his line from the west winze cable to the collar (only a gliding ball rides a thermal, `step()` in `contraptions.gd`; at radius 5 a ball at cruise left the column before the glide engaged and no `thermal_ride` fired, so the fix round widened it to 12) |
 
 **Why five cables (KD3).** The greybox pass was cut on a head where the runtime placed no recipe row, so each pilot line rides at least one cable and drops a bench by a kicker lip. Since KB9 (in the fix-round base) a park stage places every row that names a recipe at runtime, and its ride sensor fires on entry (`park_recipes.gd` `_sensor`): the fix-round runs show `ride_chute` (the washes, the haul road), `ride_bowl` (the east bank, the tailings terrace, the collar dish) and `thermal_ride` (Kest) besides the cables and kickers. A row without a recipe is a terrain stamp only and fires nothing. Every bench drop a line takes has a kicker row whose lip sits on the crest, and 60 m crest windrows (3 m safety berms, a real haul-road feature) either side of a 50 m gap, so the harpoon always has a face within its 45 m reach.
 
@@ -199,7 +199,7 @@ The dust devils are the weather's dust devils made into marked lanes, as PARK.md
 
 Both rows carry `handling: "none"`.
 
-**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list, `design-v3/HANDOFF.md:17`) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage adds no light pool, no light shaft and no warm OmniLight3D. Lamp lines on the bench faces keep white, unpooled lenses (`src/presentation/dig_scenery.gd:404-405`). Winze caps carry no light under them. The only coloured light on the floor is a telegraph or the hive's green seams.
+**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list, `design-v3/HANDOFF.md:17`) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage adds no light pool, no light shaft and no warm OmniLight3D. Lamp lines on the bench faces keep white, unpooled lenses (`_lamp_lines()` in `src/presentation/dig_scenery.gd`). Winze caps carry no light under them. The only coloured light on the floor is a telegraph or the hive's green seams.
 
 ## 9. Traversal lines
 
@@ -262,11 +262,11 @@ Two pieces of geometry were moved to clear dead stops. The canal channel is 16 m
 
 ## 10. Music arc
 
-The stage keeps its band: synth theme 1 and the ACE track `dig_upper` (`alpha_defs.gd:81`, `src/presentation/music_rows.gd:10`). Cue ids are the `CUES` table unit KE8 adds; the new ones are named in section 14.
+The stage keeps its band: synth theme 1 and the ACE track `dig_upper` (`DEFS` in `alpha_defs.gd`, `ROWS` in `src/presentation/music_rows.gd`). Cue ids are the `CUES` table unit KE8 adds; the new ones are named in section 14.
 
 | Where or when | What the music does | Why |
 | --- | --- | --- |
-| Dump top, the first 3 s | bed only, and a two-knock rim figure with a gap | the Dig crew's rule "knock twice before drilling" (`src/core/lore_rows.gd:140`); the second knock is the downbeat of the drop |
+| Dump top, the first 3 s | bed only, and a two-knock rim figure with a gap | the Dig crew's rule "knock twice before drilling" (row `lore.dig_entry.note.2` of `ROWS` in `src/core/lore_rows.gd`); the second knock is the downbeat of the drop |
 | Dump face | the groove enters on the first landing downbeat | drop-in equals music drop |
 | Arroyo and canal | full groove; the canal grind adds one held lead note | the one smooth line gets the one held note |
 | Rim haul ramp | a 2-bar riser while you climb nothing and see the rim come up | the pit reveal is the stage's big drop, on the crest |
@@ -280,7 +280,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_upper` (`alpha_de
 
 ## 11. Codex fragments
 
-Short field notes in the Dig's existing voice (`src/core/lore_rows.gd:114-170`). Ids are new; unit B6 or the KD3 unit adds them to the codex tables.
+Short field notes in the Dig's existing voice (the `lore.dig_entry` rows of `ROWS` in `src/core/lore_rows.gd`). Ids are new; unit B6 or the KD3 unit adds them to the codex tables.
 
 | Id | Found at | Text (draft) |
 | --- | --- | --- |
@@ -304,23 +304,23 @@ Short field notes in the Dig's existing voice (`src/core/lore_rows.gd:114-170`).
 | `mining_collar_cut` | `haul_road_west_4` | Collar cut: last grade to the floor. Rigs parked nose to the wall at shift end. By morning they face the road. |
 | `mining_drift_chalk` | `west_drift_1` | Drift chalk: one drift holed through per cut, four in all. Count them on the way down. Five on the way up. |
 
-The `ref_` fragment describes the work and the water it managed and speaks for no living people (PARK.md section 4). The existing codex entries this stage teaches stay: `burrow_lane`, `bore_breach`, `lure_bloom` and `awaiting_operator` (`src/combat/codex_entries.gd:59-60`, `69-84`, `162-166`).
+The `ref_` fragment describes the work and the water it managed and speaks for no living people (PARK.md section 4). The existing codex entries this stage teaches stay: `burrow_lane`, `bore_breach`, `lure_bloom` and `awaiting_operator` (their rows of `ENTRIES` and `DETECTORS` in `src/combat/codex_entries.gd`).
 
 ## 12. What stays from today's stage
 
 | Kept | Where it lives | Note |
 | --- | --- | --- |
-| Packs `dig_shallow`, `dig_bore`, `dig_lamps`; elite plated brute and winch drone as the third arrival | `alpha_defs.gd:86-90`, `:47-49` | homes reinforce from these packs only |
-| Pressure row 3 (pack 1.20, interval 0.90, elite 1.00, posture 1.05, boss 1.15) | `alpha_defs.gd:59-66` | unchanged |
-| Warden plating 130, health 950, posture curve 2.0 x 1.05, `ram_shatters` false, beacon 25 s | `alpha_defs.gd:81-85` | the kind changes, the numbers stay until KF3 re-measures |
-| Music theme 1, ACE `dig_upper` | `alpha_defs.gd:81`, `music_rows.gd:10` | the arc in section 10 rides it |
-| Kest's rescue on this stage, quest `dig` | `map_dig.gd:84` | moves to (-144, 110) as `rescue_rows` kest_cage |
-| Breach plates as a slam verb | `map_dig.gd:28-32` | become winze caps |
-| Camp pay `rivet_plating`, cache, altar | `map_dig.gd:78-82` | the camp pack becomes Dig kinds (veto item 6) |
+| Packs `dig_shallow`, `dig_bore`, `dig_lamps`; elite plated brute and winch drone as the third arrival | the stage 3 row of `DEFS`, `ELITE` and `ELITE_ARRIVAL` in `alpha_defs.gd` | homes reinforce from these packs only |
+| Pressure row 3 (pack 1.20, interval 0.90, elite 1.00, posture 1.05, boss 1.15) | row 3 of `PRESSURE` in `alpha_defs.gd` | unchanged |
+| Warden plating 130, health 950, posture curve 2.0 x 1.05, `ram_shatters` false, beacon 25 s | the stage 3 row of `DEFS` in `alpha_defs.gd` | the kind changes, the numbers stay until KF3 re-measures |
+| Music theme 1, ACE `dig_upper` | `DEFS` in `alpha_defs.gd`, `ROWS` in `music_rows.gd` | the arc in section 10 rides it |
+| Kest's rescue on this stage, quest `dig` | `rescue_sites` in `map_dig.gd` | moves to (-144, 110) as `rescue_rows` kest_cage |
+| Breach plates as a slam verb | `BREACH_PLATES` in `map_dig.gd` | become winze caps |
+| Camp pay `rivet_plating`, cache, altar | `activity_sites` in `map_dig.gd` | the camp pack becomes Dig kinds (veto item 6) |
 
-**Warden band timings.** Today's stage 3 Warden (reactor, meltdown) breaks at a median of 62.67 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`tests/alpha_posture_bands_w23_test.gd:27`, from `tests/alpha_posture_bands_test.gd:32`). The swarm on the headframe will fight differently, so KF0 re-measures and re-pins stage 3 with a dated header. The kind sheet predicts 60 to 85 s, because the hive spends 8 of every 12 s out of ram reach.
+**Warden band timings.** On 2026-10-05, before KF0, the stage 3 Warden (reactor, meltdown) broke at a median of 62.67 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`, from `REACH_SKIPPER_S` in `tests/alpha_posture_bands_test.gd`). KF0 made it the swarm remnant and measured 53.5 s (its 2026-10-10 note at the head of `tests/alpha_posture_bands_test.gd`), and the w23 test holds it to the same band (PARK.md:502). The kind sheet predicts 60 to 85 s, because the hive spends 8 of every 12 s out of ram reach.
 
-**Tests to re-pin (by name in `tests/`; the KD3 unit greps each for `dig`, the stage number and the plate ids first):** `dig_zone_test.gd`, `dig_rescue_test.gd`, `dig_scenery_test.gd`, `dig_fx_test.gd`, `breach_plate_test.gd`, `breach_attack_test.gd`, `bot_dig_breach_test.gd`, `probe_dig_floor_drop_test.gd`, `alpha_posture_bands_w23_test.gd`, `warden_variants_test.gd`, `warden_meltdown_slag_test.gd`, `run_log_posture_stages_test.gd`. `src/presentation/hero_assets.gd:11-12` mounts the meltdown mantle on stage 3 by stage number and mounts nothing on a family mismatch, so after KF0 the mantle silently disappears; KF8 removes or re-keys the row.
+**Tests to re-pin (by name in `tests/`; the KD3 unit greps each for `dig`, the stage number and the plate ids first):** `dig_zone_test.gd`, `dig_rescue_test.gd`, `dig_scenery_test.gd`, `dig_fx_test.gd`, `breach_plate_test.gd`, `breach_attack_test.gd`, `bot_dig_breach_test.gd`, `probe_dig_floor_drop_test.gd`, `alpha_posture_bands_w23_test.gd`, `warden_variants_test.gd`, `warden_meltdown_slag_test.gd`, `run_log_posture_stages_test.gd`. `_mount_mantle()` in `src/presentation/hero_assets.gd` mounts by stage number and mounts nothing on a family mismatch, and `MANTLES` in `src/presentation/warden_dress.gd` keys the meltdown mantle to stage 2, so stage 3 mounts none.
 
 ## 13. Storyboard frames
 
@@ -385,14 +385,14 @@ The anchor and ride-fact rows of sections 7 and 9 are new. These draft gaps stay
 3. The hoist's low dwell is the contact window and its high dwell is the latch window; the drop finisher comes from the tipple deck at 40 m, because the sheave wheels at 120 m are outside the 45 m rope.
 4. Today's breach plates become winze caps: slam to drop one bench.
 5. Kest's cage moves to the sump floor at the foot of bench 4 west, (-144, 110).
-6. The enemy camp fields Dig kinds (burrower, burrower, drill crew), not today's world 1 kinds (`map_dig.gd:79`); the pay stays `rivet_plating`.
+6. The enemy camp fields Dig kinds (burrower, burrower, drill crew), not today's world 1 kinds (the `enemy_camp` row of `activity_sites` in `map_dig.gd`); the pay stays `rivet_plating`.
 7. The Hohokam canal is a grind line the haul road bends around; it hosts nothing hostile and nothing breaks it.
 8. No ancient beam on this stage.
 9. Bench treads are about two bars wide at flowing speed, so dives land on the downbeat.
 
 **Open questions for K1, KD3 and the coordinator.**
 
-1. The park schema has no field for rescue sites, the vault, the relic spot or breach covers, all of which today's map carries (`map_dig.gd:35-45`, `57`, `84`). Proposal: top-level `rescue_rows` (`{id, quest, prompt, at, face}`), `vault` and `relic_spot` (`[x, z]`), and a `breach` object on `drop` rows (`{drop_to}`).
+1. The park schema has no field for rescue sites, the vault, the relic spot or breach covers, all of which today's map carries (`rescue_sites`, `breach_plates`, `relic_spot` and `vault` in `map_dig.gd`). Proposal: top-level `rescue_rows` (`{id, quest, prompt, at, face}`), `vault` and `relic_spot` (`[x, z]`), and a `breach` object on `drop` rows (`{drop_to}`).
 2. The `terrace` stamp needs a bench schedule: this pit wants faces at radius 450, 360, 280, 200, 130 m, each 20 m. Either a `steps` field on the row or a rule that derives steps from `size[1]` / 20 m.
 3. Routes named in an event's `opens` must start closed, or "opens" means nothing. Proposal: `park_map.gd` derives that from the event table.
 4. The overlap cap (two ground-changing events live at once) should count only events in their telegraph or landing window; otherwise a permanent change (`live_s` 0) blocks every later one.
@@ -402,7 +402,7 @@ The anchor and ride-fact rows of sections 7 and 9 are new. These draft gaps stay
 
 ## 15. Authored pass, 2026-10-17: the West Workings
 
-**The skill.** Andrew's ruling (one skill per park, relayed 22:15Z 17 Oct): the pit tests **abilities in close quarters**. The landforms stay. Enemy placement and the jungle-gym lines change so the pit reads as that test. The Dig's world theme is Plate: armour shrugs hits and is weak to abilities. The drill crew's plate takes the first breaking hit whole (`drill_crew.gd:5-6`).
+**The skill.** Andrew's ruling (one skill per park, relayed 22:15Z 17 Oct): the pit tests **abilities in close quarters**. The landforms stay. Enemy placement and the jungle-gym lines change so the pit reads as that test. The Dig's world theme is Plate: armour shrugs hits and is weak to abilities. The drill crew's plate takes the first breaking hit whole (`absorbs_hit()` in `drill_crew.gd`).
 
 **What was wrong.** The west haul road (`haul_road_west_1` to `_4`) was four dead-end slots. Each ramp cut 40 m wide into its bench tread and fell 20 m. But its foot sat 17.5 m short of the next bench's edge, so a ball reached the bottom of a 20 m pit with walls on three sides (measured on the bake: the foot cell at -40, -60, -80 or -100, the strip beyond it still at the bench above). The `main` and `west_swing` routes named a road no ball could use, and no pilot line went there. The quiet west side was a third of the pit with nothing to do.
 
@@ -585,9 +585,9 @@ Generated from the tables above and checked for enums, id references, home landf
   {"id": "hoist_boiler", "kind": "boiler_burst", "family": "industrial", "site": "hoist_house", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "hoist_house_roof_ramp"}, "route_change": {"closes": ["hoist_yard"], "opens": ["hoist_roof_line"]}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_industrial"}}
  ],
  "home_rows": [
-  {"id": "tailings_burrowers", "enemy": "burrower", "site": "tailings_bench_east", "landform": "tailings_bench", "advantage": "Soft wet tailings swallow the burrow mound, so only the flat surface marker shows, and Rivet's and Tally's lines cross the pond at speed.", "counter": "The pond is dead flat and pale, so the dark 1.6 m marker reads from 40 m; slam it while hidden (burrower.gd:5-6) or roll off the bulging lane.", "reinforce": {"from_tier": 1, "every_s": 20.0, "max_alive": 4, "pack": "dig_shallow"}, "break": {"by": "slam", "hp": 60, "scrap": 12}, "stops_kind": true, "dormant": false},
-  {"id": "adit_drill_crews", "enemy": "drill_crew", "site": "adit_east", "landform": "adit", "advantage": "The adit opens onto the bench 3 tread that the Tarn and Cannon lines dive onto, so a rig bores where a ball coming down the face will land.", "counter": "The adit roof is the bench 2 tread above: drop onto the rig mid-bore and the bore stops (codex bore_breach, codex_entries.gd:75-78).", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 2, "pack": "dig_bore"}, "break": {"by": "smash", "hp": 80, "scrap": 14}, "stops_kind": false, "dormant": false},
-  {"id": "winze_lamps", "enemy": "lamp_swarm", "site": "winze_west", "landform": "shaft", "advantage": "The winze collar sits in the bench face's noon shadow, so the lure bloom reads bright and bends a slow ball toward the capped shaft.", "counter": "Boost straight through at cruise or faster (lamp_swarm.gd:7-9), or slam the cap under them and drop a bench out of the bloom.", "reinforce": {"from_tier": 0, "every_s": 22.0, "max_alive": 3, "pack": "dig_lamps"}, "break": {"by": "ram", "hp": 50, "scrap": 10}, "stops_kind": true, "dormant": false},
+  {"id": "tailings_burrowers", "enemy": "burrower", "site": "tailings_bench_east", "landform": "tailings_bench", "advantage": "Soft wet tailings swallow the burrow mound, so only the flat surface marker shows, and Rivet's and Tally's lines cross the pond at speed.", "counter": "The pond is dead flat and pale, so the dark 1.6 m marker reads from 40 m; slam it while hidden (burrower.gd _on_slammed) or roll off the bulging lane.", "reinforce": {"from_tier": 1, "every_s": 20.0, "max_alive": 4, "pack": "dig_shallow"}, "break": {"by": "slam", "hp": 60, "scrap": 12}, "stops_kind": true, "dormant": false},
+  {"id": "adit_drill_crews", "enemy": "drill_crew", "site": "adit_east", "landform": "adit", "advantage": "The adit opens onto the bench 3 tread that the Tarn and Cannon lines dive onto, so a rig bores where a ball coming down the face will land.", "counter": "The adit roof is the bench 2 tread above: drop onto the rig mid-bore and the bore stops (codex bore_breach).", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 2, "pack": "dig_bore"}, "break": {"by": "smash", "hp": 80, "scrap": 14}, "stops_kind": false, "dormant": false},
+  {"id": "winze_lamps", "enemy": "lamp_swarm", "site": "winze_west", "landform": "shaft", "advantage": "The winze collar sits in the bench face's noon shadow, so the lure bloom reads bright and bends a slow ball toward the capped shaft.", "counter": "Boost straight through at cruise or faster (lamp_swarm.gd _is_boosting_or_fast), or slam the cap under them and drop a bench out of the bloom.", "reinforce": {"from_tier": 0, "every_s": 22.0, "max_alive": 3, "pack": "dig_lamps"}, "break": {"by": "ram", "hp": 50, "scrap": 10}, "stops_kind": true, "dormant": false},
   {"id": "barge_drill_crew", "enemy": "drill_crew", "site": "barge_apron", "landform": "open_pit", "advantage": "The barge deck stands 6 m over bench 3 and its drill mast bores the haul road below, out of a ram's reach from the road.", "counter": "The stern ramp the landing drops is a kicker aimed at the mast: ram it at speed tier 2, or shoot the mast.", "reinforce": {"from_tier": 2, "every_s": 30.0, "max_alive": 2, "pack": "dig_bore"}, "break": {"by": "damage", "hp": 150, "scrap": 20}, "stops_kind": true, "dormant": true}
  ],
  "contraption_rows": [

@@ -1,5 +1,5 @@
-// A persistent JXA sampler. Send only process IDs and timing to the parent. Core Graphics uses
-// a top-left origin on the primary screen; NSScreen uses a bottom-left origin, in the same points.
+// quirk: Core Graphics uses a top-left origin on the primary screen; NSScreen uses a bottom-left
+// origin, in the same points.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 

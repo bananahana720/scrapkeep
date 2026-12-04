@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> bool:
 		var route: Array[Vector3] = _driver._climb_route_any(start, _target)
 		var end_y: float = _game.ctx.terrain.height(route.back().x, route.back().z) if not route.is_empty() else -INF
 		print("basin route from %s to %s: %d points, ends at ground %.1f (shelf %.1f), strict plan %d points: %s" % [
-			start, _target, route.size(), end_y, _shelf_y, _driver._climb_route(start, _target).size(), route])
+			start, _target, route.size(), end_y, _shelf_y, _driver._climber.route(start, _target, false).size(), route])
 		_t.check("a climb route to the Warden exists", not route.is_empty(), "%d points" % route.size())
 		_t.check("the route ends at the shelf's level", _shelf_y - end_y <= BotDriver.LEVEL_BAND, "ground %.1f, shelf %.1f" % [end_y, _shelf_y])
 		_driver._fight_climb.clear()

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 const KINDS := ["option", "discovery", "pocket_key"]
 const FIELDS := ["name", "text", "kind", "effect", "grant"]
@@ -144,10 +145,6 @@ static func level(profile) -> int:
 	return ROWS.keys().filter(func(id): return profile.has_option(id)).size()
 
 
-static func _words(s: String) -> int:
-	return s.split(" ", false).size()
-
-
 static func _keys(value, out: Array) -> Array:
 	if value is Dictionary:
 		for key in value:
@@ -175,10 +172,10 @@ static func validate(rows: Dictionary, grants: Dictionary) -> Array:
 				if key.contains(word):
 					problems.append("%s: key %s names a %s" % [id, key, word])
 		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
+		if title == "" or WordBudget.words_in(title) > NAME_WORDS:
 			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
 		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
+		if text == "" or WordBudget.words_in(text) > TEXT_WORDS:
 			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
 		if not KINDS.has(r.get("kind", "")):
 			problems.append("%s: kind %s is not one of %s" % [id, r.get("kind", ""), KINDS])
@@ -206,27 +203,6 @@ static func validate(rows: Dictionary, grants: Dictionary) -> Array:
 			elif granted.get(grant, "") != target:
 				problems.append("%s: pays node %s but is not that node's grant" % [grant, target])
 	return problems
-
-
-static func _camp_get(profile, key: String, fallback: Variant) -> Variant:
-	if profile == null:
-		return fallback
-	if profile.has_method("camp_get"):
-		var got = profile.camp_get(key)
-		return got if got != null else fallback
-	var doc: Dictionary = profile.camp()
-	return doc.get(key, fallback)
-
-
-static func _camp_set(profile, key: String, value: Variant) -> void:
-	if profile == null:
-		return
-	if profile.has_method("camp_set"):
-		profile.camp_set(key, value)
-		return
-	var doc: Dictionary = profile.camp()
-	doc[key] = value
-	profile.set_camp(doc)
 
 
 static func _unlock_met(unlock: Dictionary, profile, sitting := false) -> bool:
@@ -281,7 +257,7 @@ static func active_overrides(profile, bot_driven := false, sitting := false) -> 
 	var out: Array[String] = []
 	if bot_driven or profile == null:
 		return out
-	var box = _camp_get(profile, CAMP_OVERRIDES_KEY, {})
+	var box = profile.camp_value(CAMP_OVERRIDES_KEY, {})
 	if not (box is Dictionary):
 		return out
 	var raw = box.get("active", [])
@@ -296,7 +272,7 @@ static func active_overrides(profile, bot_driven := false, sitting := false) -> 
 static func toggle_override(profile, id: String, sitting := false) -> bool:
 	if profile == null or not override_open(id, profile, sitting):
 		return false
-	var box_raw = _camp_get(profile, CAMP_OVERRIDES_KEY, {})
+	var box_raw = profile.camp_value(CAMP_OVERRIDES_KEY, {})
 	var box: Dictionary = (box_raw as Dictionary).duplicate(true) if box_raw is Dictionary else {}
 	var active: Array = []
 	if box.get("active") is Array:
@@ -309,7 +285,7 @@ static func toggle_override(profile, id: String, sitting := false) -> bool:
 	else:
 		active.append(id)
 	box["active"] = active
-	_camp_set(profile, CAMP_OVERRIDES_KEY, box)
+	profile.set_camp_value(CAMP_OVERRIDES_KEY, box)
 	return true
 
 
@@ -336,10 +312,10 @@ static func validate_overrides(order_ids: Array, grant_ids: Array, rows_to_check
 				if key.contains(word):
 					problems.append("%s: key %s names banned word %s" % [id, key, word])
 		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
+		if title == "" or WordBudget.words_in(title) > NAME_WORDS:
 			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
 		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
+		if text == "" or WordBudget.words_in(text) > TEXT_WORDS:
 			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
 		var upside := str(r.get("upside", ""))
 		if upside == "":
@@ -348,7 +324,7 @@ static func validate_overrides(order_ids: Array, grant_ids: Array, rows_to_check
 		if downside == "":
 			problems.append("%s: downside must be non-empty" % id)
 		var downside_text := str(r.get("downside_text", ""))
-		if downside_text == "" or _words(downside_text) > TEXT_WORDS:
+		if downside_text == "" or WordBudget.words_in(downside_text) > TEXT_WORDS:
 			problems.append("%s: downside_text must be 1 to %d words" % [id, TEXT_WORDS])
 		_validate_unlock(String(id), r.get("unlock"), order_ids, grant_ids, problems)
 	return problems
@@ -375,7 +351,7 @@ static func alt_loadout_open(id: String, profile, sitting := false) -> bool:
 static func equipped_alt_loadouts(profile, pilot_id: String, bot_driven := false, sitting := false) -> Dictionary:
 	if bot_driven or profile == null or pilot_id == "":
 		return {}
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	if not (all_raw is Dictionary):
 		return {}
 	var mine = all_raw.get(pilot_id, {})
@@ -398,19 +374,19 @@ static func equip_alt_loadout(profile, alt_id: String, sitting := false) -> bool
 	var r: Dictionary = ALT_LOADOUTS[alt_id]
 	var pilot_id := String(r["pilot"])
 	var slot := String(r["slot"])
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	var all_map: Dictionary = (all_raw as Dictionary).duplicate(true) if all_raw is Dictionary else {}
 	var mine: Dictionary = (all_map[pilot_id] as Dictionary).duplicate(true) if all_map.get(pilot_id) is Dictionary else {}
 	mine[slot] = alt_id
 	all_map[pilot_id] = mine
-	_camp_set(profile, CAMP_ALT_LOADOUTS_KEY, all_map)
+	profile.set_camp_value(CAMP_ALT_LOADOUTS_KEY, all_map)
 	return true
 
 
 static func clear_alt_loadout(profile, pilot_id: String, slot: String) -> void:
 	if profile == null or pilot_id == "" or slot == "":
 		return
-	var all_raw = _camp_get(profile, CAMP_ALT_LOADOUTS_KEY, {})
+	var all_raw = profile.camp_value(CAMP_ALT_LOADOUTS_KEY, {})
 	if not (all_raw is Dictionary) or not all_raw.has(pilot_id):
 		return
 	var all_map: Dictionary = (all_raw as Dictionary).duplicate(true)
@@ -421,7 +397,7 @@ static func clear_alt_loadout(profile, pilot_id: String, slot: String) -> void:
 			all_map.erase(pilot_id)
 		else:
 			all_map[pilot_id] = mine
-		_camp_set(profile, CAMP_ALT_LOADOUTS_KEY, all_map)
+		profile.set_camp_value(CAMP_ALT_LOADOUTS_KEY, all_map)
 
 
 static func validate_alt_loadouts(relic_rows: Dictionary, pilot_ids: Array, order_ids: Array, grant_ids: Array, rows_to_check: Dictionary = ALT_LOADOUTS) -> Array[String]:
@@ -439,10 +415,10 @@ static func validate_alt_loadouts(relic_rows: Dictionary, pilot_ids: Array, orde
 				if key.contains(word):
 					problems.append("%s: key %s names banned word %s" % [id, key, word])
 		var title := str(r.get("name", ""))
-		if title == "" or _words(title) > NAME_WORDS:
+		if title == "" or WordBudget.words_in(title) > NAME_WORDS:
 			problems.append("%s: name must be 1 to %d words" % [id, NAME_WORDS])
 		var text := str(r.get("text", ""))
-		if text == "" or _words(text) > TEXT_WORDS:
+		if text == "" or WordBudget.words_in(text) > TEXT_WORDS:
 			problems.append("%s: text must be 1 to %d words" % [id, TEXT_WORDS])
 		var pilot := str(r.get("pilot", ""))
 		if not pilot_ids.has(pilot):

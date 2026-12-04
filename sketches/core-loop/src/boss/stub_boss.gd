@@ -3,12 +3,13 @@ extends Node
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Arena := preload("res://src/boss/arena.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
 const PAD_RADIUS := 36.0
@@ -62,6 +63,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden = Warden.new()
 	ctx.root.add_child(warden)
 	warden.global_position = center
+	warden.burst_fx = ctx.burst
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
@@ -76,7 +78,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_hold_capped = false
 	latch_monster()
 	_weak_opened.clear()
-	var parts := _weak_parts()
+	var parts := _weak_specs()
 	weak = WeakPoints.new(parts) if _weak_dial_on() and not parts.is_empty() else WeakPoints.off()
 	_reel_frame.clear()
 	_touching.clear()
@@ -96,7 +98,7 @@ func exit_arena() -> void:
 		warden.queue_free()
 	warden = null
 	if is_instance_valid(pad):
-		pad.collision_layer = 0
+		pad.collision_layer = PhysicsLayers.NONE
 		pad.queue_free()
 	pad = null
 	if state != DEFEATED:
@@ -119,7 +121,7 @@ func _hold_boss() -> String:
 	return ""
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	return []
 
 
@@ -136,7 +138,7 @@ func _weak_dial_on() -> bool:
 
 
 func _weak_wanted() -> bool:
-	return _weak_dial_on() and not _weak_parts().is_empty()
+	return _weak_dial_on() and not _weak_specs().is_empty()
 
 
 func _open_weak(id: String, quiet := false) -> bool:
@@ -164,6 +166,10 @@ func weak_open() -> Array:
 func weak_part(id: String) -> Node3D:
 	var part = _part_nodes.get(id)
 	return part if is_instance_valid(part) else null
+
+
+func weak_parts() -> Dictionary:
+	return _part_nodes
 
 
 func _weak_point_for(part: String, _kind: String) -> String:
@@ -229,7 +235,7 @@ func _free_part(id: String) -> void:
 	if is_instance_valid(part):
 		if ctx.player.kit.anchor_body == part:
 			ctx.player.release_grapple()
-		part.collision_layer = 0
+		part.collision_layer = PhysicsLayers.NONE
 		if part.get_parent() != null:
 			part.get_parent().remove_child(part)
 		part.queue_free()
@@ -376,8 +382,8 @@ func _warden_spec() -> Dictionary:
 func _build_pad(center: Vector3) -> void:
 	pad = StaticBody3D.new()
 	pad.name = "StubBossPad"
-	pad.collision_layer = 1
-	pad.collision_mask = 0
+	pad.collision_layer = PhysicsLayers.WORLD_MASK
+	pad.collision_mask = PhysicsLayers.NONE
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = PAD_RADIUS

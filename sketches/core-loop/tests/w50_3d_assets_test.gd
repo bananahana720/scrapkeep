@@ -58,6 +58,32 @@ const NEW_ICONS := [
 var _t := T.new("w50_3d_assets_test")
 
 
+class RackStandIn:
+	var shown := {}
+
+	func kinds() -> Dictionary:
+		return shown
+
+
+class SwapsStandIn:
+	var shown := {}
+
+	func augers() -> Array:
+		return shown["augers"]
+
+	func orbit_halo() -> Dictionary:
+		return shown["orbit_halo"]
+
+	func halos() -> Array:
+		return shown["halos"]
+
+	func snares() -> Array:
+		return shown["snares"]
+
+	func mortars() -> Array:
+		return shown["mortars"]
+
+
 func _initialize() -> void:
 	_check_glbs_and_budgets()
 	_check_icons()
@@ -254,21 +280,20 @@ func _check_live_actives_and_relic_swaps() -> void:
 	hooks._vfx_root = Node3D.new()
 	hooks.add_child(hooks._vfx_root)
 	# Exercise exact runtime dict shapes from slag_mortar.gd and relic_swaps.gd.
-	var fake_combat := {
-		"actives": {
-			"_kinds": {
-				"magnet_sling": {"buoys": [{"at": Vector3(8.0, 0.0, -4.0)}]},
-				"slag_mortar": {"pending": {"at": Vector3(12.0, 1.0, -8.0), "warn": 0.40, "age": 0.15}},
-			},
-		},
-		"relic_swaps": {
-			"_augers": [{"at": Vector3(3.0, 0.0, 5.0)}],
-			"_orbit_halo": {},
-			"_halos": [{"pos": Vector3(5.0, 1.0, 7.0), "radius": 2.5}],
-			"_snares": [{"apex": Vector3(-4.0, 6.0, 9.0)}],
-			"_mortars": [{"at": Vector3(-10.0, 0.0, 2.0), "left": 0.25}],
-		},
+	var rack := RackStandIn.new()
+	rack.shown = {
+		"magnet_sling": {"buoys": [{"at": Vector3(8.0, 0.0, -4.0)}]},
+		"slag_mortar": {"pending": {"at": Vector3(12.0, 1.0, -8.0), "warn": 0.40, "age": 0.15}},
 	}
+	var swaps := SwapsStandIn.new()
+	swaps.shown = {
+		"augers": [{"at": Vector3(3.0, 0.0, 5.0)}],
+		"orbit_halo": {},
+		"halos": [{"pos": Vector3(5.0, 1.0, 7.0), "radius": 2.5}],
+		"snares": [{"apex": Vector3(-4.0, 6.0, 9.0)}],
+		"mortars": [{"at": Vector3(-10.0, 0.0, 2.0), "left": 0.25}],
+	}
+	var fake_combat := {"actives": rack, "relic_swaps": swaps}
 	hooks._sync_actives(fake_combat)
 	hooks._sync_relic_swaps(fake_combat)
 

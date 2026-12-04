@@ -5,7 +5,7 @@ extends SceneTree
 # the live age, and the fill's tint swings with it (threat_grammar.gd fill_tint). Only the tint
 # moves: warning seconds, live seconds and the ring's contains() are the committed numbers.
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 

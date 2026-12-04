@@ -1,21 +1,15 @@
 extends RefCounted
 
 const Juice := preload("res://src/presentation/juice.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
-
-# The ball's swell on a pickup (presentation/juice.gd pulse): one pickup swells it as it always did,
-# and a pile landing together cannot swell it past a fifth. The kicks used to add with no ceiling:
-# twelve pieces in one frame doubled the ball (2.04), thirty over a quarter second tripled it.
+const EventJuice := preload("res://src/presentation/event_juice.gd")
 
 const FRAME := 1.0 / 60.0
-# What one kick did before the limits, to a thousandth: a piece at the streak's cap, a part, a loss.
 const ONE_PIECE := 1.086
 const ONE_PART := 1.065
 const ONE_LOSS := 0.881
 const MOST := 1.2
 
 
-# The shell's highest and lowest size over three seconds: kicks[frame] is that frame's pulses.
 func _swing(kicks: Dictionary) -> Vector2:
 	var juice = Juice.new()
 	var reach := Vector2(1.0, 1.0)
@@ -29,8 +23,8 @@ func _swing(kicks: Dictionary) -> Vector2:
 
 
 func run(t) -> void:
-	var piece := float(EventKinds.juice("scrap_collected")["pulse_cap"])
-	var loss := float(EventKinds.juice("scrap_lost")["pulse"])
+	var piece := float(EventJuice.juice("scrap_collected")["pulse_cap"])
+	var loss := float(EventJuice.juice("scrap_lost")["pulse"])
 	var one := _swing({0: [piece]})
 	var part := _swing({0: [0.12]})
 	var lost := _swing({0: [loss]})

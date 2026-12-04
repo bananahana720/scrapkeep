@@ -243,8 +243,8 @@ describe("resolveGodotBinary", () => {
       env: { GODOT_BIN: "/custom/godot" },
       platform: "darwin",
       homeDir: "/Users/someone",
-      existsFn: () => false,
-      whichFn: () => null,
+      exists: () => false,
+      which: () => null,
     });
     assert.equal(resolved, "/custom/godot");
   });
@@ -262,8 +262,8 @@ describe("resolveGodotBinary", () => {
       env: {},
       platform: "darwin",
       homeDir: "/Users/realuser",
-      existsFn: (p) => p === expected,
-      whichFn: () => null,
+      exists: (p) => p === expected,
+      which: () => null,
     });
     assert.equal(resolved, expected);
   });
@@ -274,8 +274,8 @@ describe("resolveGodotBinary", () => {
         resolveGodotBinary({
           env: {},
           platform: "linux",
-          existsFn: () => false,
-          whichFn: () => null,
+          exists: () => false,
+          which: () => null,
         }),
       /GODOT_BIN/,
     );
@@ -398,7 +398,6 @@ describe("diffPngBuffers", () => {
     const height = 2;
     const a = new Uint8Array(width * height * 4).fill(100);
     const b = new Uint8Array(a);
-    // Modify 1 pixel: R +40, G -20 (total abs delta = 60 across 4*4 = 16 channels -> mean = 3.75)
     b[0] = 140;
     b[1] = 80;
     const pngA = encodeSyntheticPng(width, height, a, { colorType: 6, filterType: 1 });

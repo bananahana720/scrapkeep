@@ -3,7 +3,10 @@ extends RefCounted
 const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const Groups := preload("res://src/core/groups.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
 const GRAPPLE := "grapple"
 const PYLON := "pylon"
@@ -39,8 +42,8 @@ const AIM_BODY := 3
 const AIM_CAST := 90.0
 const ASSIST_RINGS := [0.34, 0.67, 1.0]
 const ASSIST_SPOKES := 16
-const WORLD_MASK := 1
-const STAKE_MASK := 128
+const WORLD_MASK := PhysicsLayers.WORLD_MASK
+const STAKE_MASK := PhysicsLayers.STAKE_MASK
 const STAKE_GROUP := "sable_stake"
 
 const MIN_ROPE := 2.5
@@ -77,15 +80,13 @@ const MOUNT_REPEL_KNOCK := 20.0
 
 const SLINGSHOT_CHARGE := 0.8
 const SLINGSHOT_FULL := 1.3
-const VAULT_GAIN := 1.8
-const ENEMY_MASK := 4
+const ENEMY_MASK := PhysicsLayers.ENEMY_MASK
 const VAULT_CAP := 45.0
 const MASS_FULL := 990.0
 const MASS_BONUS := 8.0
 const MASS_HEFT_DIVISOR := 450.0
 const MASS_GAP := 1.0
 const LAUNCH_CEILING := 45.0
-const VAULT_FACE_COOLDOWN := 1.5
 const SPRINT_CRUISE := 1.25
 const BLINK_DISTANCE := 8.0
 const BLINK_BACKOFF := 0.5
@@ -96,7 +97,6 @@ const SURGE_MIN_SPEED := 2.0
 const SURGE_SCALE := 1.3
 const RECOIL_SCALE := 1.3
 const RECOIL_LIFT := 1.5
-const SKID_KEEP := 0.6
 
 const KEST_AIR_DRAW_GRAVITY := 0.45
 const KEST_AIR_DRAW_MAX_S := 1.2
@@ -155,7 +155,7 @@ static func mass_spend(kit, speed: float) -> float:
 	return add
 
 
-static func vault_exit(incoming: float, jump_speed: float, gain := VAULT_GAIN) -> float:
+static func vault_exit(incoming: float, jump_speed: float, gain := UpgradeTree.VAULT_GAIN) -> float:
 	return minf(VAULT_CAP, maxf(jump_speed, incoming * gain))
 
 
@@ -167,7 +167,7 @@ static func face_key(point: Vector3, normal: Vector3) -> String:
 static func _vault(kit, state, tuning, aim: Basis, body_state) -> void:
 	if not kit.on(VAULT) or state.grounded or kit.hooked:
 		return
-	var mask := WORLD_MASK | (ENEMY_MASK if kit.knob("vault_enemies") else 0)
+	var mask := WORLD_MASK | (ENEMY_MASK if kit.knob("vault_enemies") else PhysicsLayers.NONE)
 	var face := _steepest_face(body_state, mask)
 	if face.is_empty():
 		return
@@ -411,7 +411,7 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 	var centre := _hook_ray(space, from, forward, ball, reach, mask, walkable)
 	if not centre.is_empty():
 		var body = centre["collider"]
-		if mask != WORLD_MASK and body is Node3D and (body.is_in_group("enemy") or body.is_in_group(STAKE_GROUP)):
+		if mask != WORLD_MASK and body is Node3D and (body.is_in_group(Groups.ENEMY) or body.is_in_group(STAKE_GROUP)):
 			return {"state": AIM_BODY, "point": centre["position"], "normal": centre["normal"], "body": body}
 		return _world_aim(AIM_REACH, centre)
 	if assist_deg <= 0.0:
@@ -449,7 +449,7 @@ static func _world_aim(state: int, hit: Dictionary) -> Dictionary:
 
 
 static func hookable_body(body) -> bool:
-	return body is CollisionObject3D and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
+	return body is CollisionObject3D and body.is_in_group(Groups.ENEMY) and (body.collision_layer & ENEMY_MASK) != 0 \
 		and not (body.has_method("is_dead") and body.is_dead())
 
 
@@ -470,7 +470,7 @@ static func _hook_ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vect
 		hit = {}
 	if hit.is_empty() or (hit["position"] as Vector3).distance_to(ball) > reach:
 		return {}
-	if hit["collider"] is Node3D and (hit["collider"] as Node3D).is_in_group("enemy"):
+	if hit["collider"] is Node3D and (hit["collider"] as Node3D).is_in_group(Groups.ENEMY):
 		return hit if hookable_body(hit["collider"]) else {}
 	if not walkable and (hit["normal"] as Vector3).y > WALKABLE_Y and not (hit["collider"] as Node3D).is_in_group(STAKE_GROUP):
 		return {}
@@ -483,7 +483,7 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		and state.air_actions <= 0 and v.y < 0.0 and not kit.slamming
 	if not kit.gliding:
 		return
-	# The engine has already pulled a full step of gravity into the velocity, so hand
+	# quirk: The engine has already pulled a full step of gravity into the velocity, so hand
 	# part of it back instead of fighting it with an opposing force.
 	v.y += tuning.f("gravity") * (1.0 - tuning.f("glide_gravity")) * step
 	var trade: float = maxf(0.0, -v.y) * clampf(tuning.f("glide_lift") * step, 0.0, 1.0)

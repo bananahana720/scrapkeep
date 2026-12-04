@@ -8,19 +8,13 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# The legibility grammar's rows (design-v3/LEGIBILITY.md sections 1 to 3): every colour is one
-# of the five roles, words stay short, the live colour stays clear of every other meaning, no
-# id is dressed by two tables, and the verb and intent names the rows point at exist.
-
 const MIN_LIVE_DISTANCE := 35.0
 const MIN_SLATE_DISTANCE := 35.0
-# Slate ink against worn steel, the nearest other meaning on the HUD (the cog and money chip): 11.5 apart today.
 const MIN_INK_STEEL_DISTANCE := 10.0
 const VOCAB_TABLES := {"LINE_ROWS": EventKinds.LINE_ROWS, "STATE_ROWS": EventKinds.STATE_ROWS,
 	"CAUSE_ROWS": EventKinds.CAUSE_ROWS, "ACTIVITY_ROWS": EventKinds.ACTIVITY_ROWS}
 const OTHER_TABLES := {"ROWS": EventKinds.ROWS, "UI_ROWS": EventKinds.UI_ROWS, "LOOT_ROWS": EventKinds.LOOT_ROWS,
 	"WORLD_ROWS": EventKinds.WORLD_ROWS, "THREAT_ROWS": EventKinds.THREAT_ROWS}
-# Older rows may wear the live colour only where it is not a "your verb works" cue on the slice.
 const LIVE_ALLOWED := {
 	"beacon_charge_changed": "the default table's plating Warden badge; the posture Warden reads neutral",
 	"shot_fired": "vfx draws the pilot's own shots in the class colour",
@@ -29,14 +23,10 @@ const LIVE_ALLOWED := {
 	"grapple_fired": "Sable's own move in her class colour; vfx draws it in the pilot's class colour",
 	"vault_kicked": "Sable's own move in her class colour",
 	"arc_slammed": "Sable's own move in her class colour",
-	# 2026-10-11 (w13 coordinator, B3 merged): the ultimate's three live rows are named on purpose. SKILL-BAR.md
-	# section 4 "Ready cue: one fact, every layer" makes the rim turn live mint at full, "your verb works now"
-	# (LEGIBILITY.md:23), and the set piece in flight and at its peak is that verb working (section 7 rows).
 	"ultimate_ready": "the meter's ready cue by design: live mint means the ultimate works now (SKILL-BAR.md section 4)",
 	"ultimate_started": "the set piece in flight, the ultimate verb working (SKILL-BAR.md section 7, unit B3)",
 	"ultimate_peak": "the set piece's peak, the same verb (SKILL-BAR.md section 7, unit B3)",
 }
-# Scrap, rewards and rides: the world offering or paying.
 const PAYING := {"ROWS": ["scrap_collected", "core_gained", "stage_cleared", "run_ended", "beacon_unsealed", "launched"],
 	"UI_ROWS": ["callout_scrap"], "LOOT_ROWS": ["shop_charge", "armor_reclaim"]}
 
@@ -157,9 +147,6 @@ func run(t) -> void:
 		if String(row.get("fail", "")) == "":
 			missing_fields.append("%s has no fail cue" % id)
 	t.check("every VERBS intent field exists on Intent", missing_fields.is_empty(), "unknown fields: %s" % [missing_fields])
-	# 2026-10-11 (w13 coordinator, B1 and B3 merged): nine to eleven. select (caps 1, 2, 3) and ultimate (Q)
-	# joined the table and the retired special keeps its row (SKILL-BAR.md section 6; bindings_table_test.gd header).
-	# 2026-10-17 (item tiers and actives): the active on F makes twelve.
 	t.check("twelve verbs", Bindings.VERBS.size() == 12, "%d verbs" % Bindings.VERBS.size())
 
 	var states: Array = EventKinds.LINE_ROWS.keys()

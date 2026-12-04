@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BowlDress := preload("res://src/presentation/arena_bowl_dress.gd")
 const StandCrew := preload("res://src/presentation/stand_crew.gd")
@@ -119,7 +121,7 @@ static func drop_ahead() -> void:
 	_ahead_bowl = null
 	Requisition.drop_ahead()
 	BowlDress.drop_ahead()
-	Palette.drop_checkers()
+	PaletteMaterials.drop_checkers()
 	_looks_warm = false
 
 
@@ -130,11 +132,11 @@ static func reset_for_tests() -> void:
 static func warm_looks() -> bool:
 	if not _looks_warm:
 		for pair in CHECKERS:
-			Palette.checker_texture(pair[0], pair[1], 4, 64)
+			PaletteMaterials.checker_texture(pair[0], pair[1], 4, 64)
 		_looks_warm = true
 		return false
 	for id in NEUTRAL_LOOKS:
-		if not Palette.warm_look(id):
+		if not PaletteMaterials.warm_look(id):
 			return false
 	return true
 
@@ -267,7 +269,7 @@ func _show_crust(vent: int, on: bool) -> void:
 	var mid := deg_to_rad(VENT_ANGLES[vent])
 	for band in [RING_A, RING_B]:
 		_add_band(st, band, mid - VENT_SPAN, mid + VENT_SPAN, 10, 0.12)
-	var mat := Palette.unshaded(Color(0.42, 0.4, 0.38, 0.95))
+	var mat := PaletteMaterials.unshaded(Color(0.42, 0.4, 0.38, 0.95))
 	mat.no_depth_test = true
 	mat.render_priority = 38
 	_crusts[vent] = _mesh_node(st, mat, "Crust_%d" % vent)
@@ -308,8 +310,8 @@ func build_step() -> bool:
 		0:
 			_body = StaticBody3D.new()
 			_body.name = "Bowl"
-			_body.collision_layer = 1
-			_body.collision_mask = 0
+			_body.collision_layer = PhysicsLayers.WORLD_MASK
+			_body.collision_mask = PhysicsLayers.NONE
 			add_child(_body)
 			_bowl_floor(_body)
 		1:
@@ -397,7 +399,7 @@ func _bowl_wall(body: StaticBody3D) -> void:
 
 
 func _solid_part(body: StaticBody3D, st: SurfaceTool, checker: int, label: String) -> void:
-	var node := _mesh_node(st, Palette.striped(CHECKERS[checker][0], CHECKERS[checker][1]), label)
+	var node := _mesh_node(st, PaletteMaterials.striped(CHECKERS[checker][0], CHECKERS[checker][1]), label)
 	var shape := CollisionShape3D.new()
 	var trimesh: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
 	trimesh.backface_collision = true
@@ -406,7 +408,7 @@ func _solid_part(body: StaticBody3D, st: SurfaceTool, checker: int, label: Strin
 
 
 func _bowl_channels() -> void:
-	var chan_mat := PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", true, 3.0)
+	var chan_mat := PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", 3.0)
 	for band in [RING_A, RING_B]:
 		var groove := SurfaceTool.new()
 		groove.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -436,7 +438,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		pole_mesh.mesh = PropMeshes.crane_mast(MAST_HEIGHT)
 		add_child(pole_mesh)
 	pole_mesh.set_meta("bowl_surface", "Mast")
-	pole_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.66, 0.38, 0.0, "crane_mast_copper", true, 3.0)
+	pole_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.66, 0.38, 0.0, "crane_mast_copper", 3.0)
 	pole_mesh.position = pole.position
 	var bar_mesh := ModelKit.part(KIT, KIT_PARTS, "CraneBoom", self)
 	if bar_mesh == null:
@@ -444,7 +446,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		bar_mesh.mesh = PropMeshes.crane_boom(box.size)
 		add_child(bar_mesh)
 	bar_mesh.set_meta("bowl_surface", "Crossbar")
-	bar_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", true, 2.8)
+	bar_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", 2.8)
 	bar_mesh.position = bar.position
 	bar_mesh.rotation = bar.rotation
 
@@ -467,7 +469,7 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 	_quad(st, points[4], points[5], points[3], points[2])
 	for p in [points[0], points[4], points[2], points[1], points[3], points[5]]:
 		st.add_vertex(p)
-	var node := _mesh_node(st, Palette.striped(CHECKERS[3][0], CHECKERS[3][1]), label)
+	var node := _mesh_node(st, PaletteMaterials.striped(CHECKERS[3][0], CHECKERS[3][1]), label)
 	node.set_meta(WEDGE_FRAME, Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), foot))
 
 
@@ -481,7 +483,7 @@ func _vent(angle: float) -> void:
 	var grate := MeshInstance3D.new()
 	grate.name = "QuenchGrate"
 	grate.mesh = PropMeshes.quench_vent_grate(Rules.VENT_REACH)
-	grate.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", true, 2.4)
+	grate.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", 2.4)
 	grate.position = Vector3.UP * 0.015
 	pad.add_child(grate)
 	var nozzle := ModelKit.part(KIT, KIT_PARTS, "VentNozzle", self)

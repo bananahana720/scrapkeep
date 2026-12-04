@@ -6,11 +6,10 @@ const BotProfile := preload("res://tools/bot_profile.gd")
 const BotAudit := preload("res://tools/bot_audit.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 const BotOptions := preload("res://tools/bot_options.gd")
-const MusicEngine := preload("res://src/presentation/music_engine.gd")
+const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
-const StageBeats := preload("res://src/core/stage_beats.gd")
+const StageBeats := preload("res://src/world/stage_beats.gd")
 const SignalTimer := preload("res://tools/signal_timer.gd")
 const PhysicsProbe := preload("res://tools/physics_probe.gd")
 const FrameSplit := preload("res://tools/frame_split.gd")
@@ -54,7 +53,7 @@ var _qa
 func _initialize() -> void:
 	_settings = _parse(OS.get_cmdline_user_args())
 	SimClock.ticks = _settings.get("wall-clock", "0") != "1"
-	Terrain.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
+	SimClock.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
 	StageLocks.active = _settings.get("locks", "1") != "0"
 	_bot_options = BotOptions.new(_settings, self)
 	BotProfile.enabled = _settings.get("bot-profile", "0") == "1"
@@ -245,10 +244,10 @@ func _physics_process(delta: float) -> bool:
 		if _settings.has("plant"):
 			_plants = BotPlants.new()
 			_plants.attach(_game, _driver, BotPlants.parse(String(_settings["plant"])))
-		_game.presentation.audio.bake_opening_now()
+		_game.audio().bake_opening_now()
 		if _settings.get("warm-band", "0") == "1":
-			MusicEngine.prepare_rest()
-			_game.presentation.audio.engine.warm_stingers = true
+			MusicPrebake.prepare_rest()
+			_game.audio().engine.warm_stingers = true
 		_game.run.run_seed_override = _seeds[_index]
 		var run_tier := int(_settings.get("run-tier", "0"))
 		if run_tier != 0:
@@ -275,7 +274,7 @@ func _physics_process(delta: float) -> bool:
 		if _settings.get("bot-audit", "0") == "1":
 			_audit = BotAudit.new()
 			_audit.setup(_game.events, _driver, _out.path_join("events-%d.ndjson" % _seeds[_index]))
-		_bot_options.apply_audio(_game.presentation.audio)
+		_bot_options.apply_audio(_game.audio())
 		_beats = StageBeats.Recorder.new(_game.events, _game.flow)
 		if _settings.get("entry-profile", "0") == "1":
 			_signal_timer = SignalTimer.new()
@@ -323,13 +322,13 @@ func _physics_process(delta: float) -> bool:
 		_inject_at = Time.get_ticks_msec()
 		OS.delay_msec(_inject_ms)
 	if not over and _settings.has("ticks") and _driver.ticks >= int(_settings["ticks"]):
-		_driver._end("ticks_done")
+		_driver.finish("ticks_done")
 		over = true
 	if not over and _settings.has("stages") and _game.run.stage > int(_settings["stages"]):
-		_driver._end("stages_done")
+		_driver.finish("stages_done")
 		over = true
 	if not over and _settings.has("until") and _game.run.stage > int(_settings["until"]):
-		_driver._end("until")
+		_driver.finish("until")
 		over = true
 	if not over:
 		return false
@@ -427,7 +426,7 @@ func _snapshot(delta: float) -> Dictionary:
 		"velocity": _vector(_game.player.body().linear_velocity), "hp": _game.run.hp,
 		"mass": _game.run.mass, "heft": _game.run.heft(), "scrap": _game.run.scrap, "caught": caught,
 		"field": items, "field_columns": ["position", "caught", "value", "age", "cogs"],
-		"events": events, "music_clock": _game.presentation.audio.engine.clock,
+		"events": events, "music_clock": _game.audio().engine.clock,
 		"bot_rng": str(_driver.rng.state), "run_rng": str(_game.ctx.rng.state),
 		"loot_rng": str(_game.build.loot_rng.state), "director_rng": str(_game.world.director._rng.state),
 		"event_rng": str(director.rng.state) if director != null else null, "tree_rng": str(_driver._tree_rng.state),

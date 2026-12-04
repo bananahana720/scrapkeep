@@ -1,8 +1,6 @@
 extends Node
 
-# A stand-in for the camp hub's API (hub.root, piece, socket, add_station, ball, game) so the
-# camp features run against the real GLB collision at 90 physics ticks with no Game. The ball
-# is a plain RigidBody3D on layer 2 that mirrors the player ball's size, mass and gravity.
+const CampRecords := preload("res://src/core/camp_records.gd")
 
 signal walk_entered
 signal walk_left
@@ -10,6 +8,7 @@ signal walk_left
 var root: Node3D
 var ball
 var game = null
+var camp_records = CampRecords.new()
 var pieces := {}
 var stations: Array = []
 
@@ -58,7 +57,6 @@ func _init() -> void:
 	root.add_child(ball)
 
 
-# Loads res://assets/models/camp/<stem>.glb at a transform; its imported -col body is solid.
 func place(stem: String, at: Vector3, yaw := 0.0) -> Node3D:
 	var node: Node3D = load("res://assets/models/camp/%s.glb" % stem).instantiate()
 	root.add_child(node)

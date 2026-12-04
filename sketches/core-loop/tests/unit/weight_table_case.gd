@@ -2,20 +2,20 @@ extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Juice := preload("res://src/presentation/juice.gd")
+const EventJuice := preload("res://src/presentation/event_juice.gd")
+const HitStopBudget := preload("res://src/core/hit_stop_budget.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Windup := preload("res://src/presentation/windup_rows.gd")
-const Posture := preload("res://src/combat/boss_posture.gd")
+const Posture := preload("res://src/core/boss_posture.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CLASSES := ["none", "hit", "heavy", "massive", "climax"]
 const FIELDS := ["stop_ms", "shake", "kick", "punch_fov", "fx_scale", "body", "body_st"]
 const EXPECTED_CHECKS := 36
-# The shared slam's body floor: 967af1e4's band held it within 3 dB of the slam_boom recipe
-# (rms -10.97 dB), so about -13.97; fixed here on 2026-10-17 when slam_boom became a file.
 const SLAM_RMS_FLOOR_DB := -14.0
 const OWNER := {
 	"enemy_struck": "neutral", "enemy_killed": "neutral", "gauge_released": "neutral",
@@ -45,7 +45,7 @@ class AudioCtx:
 	var spawner = null
 	var calm := false
 
-var event_script: Script = EventKinds
+var event_script: Script = Rows
 var _measure_cache := {}
 const PRESENTATION := ["juice", "vfx", "audio"]
 const RULES := ["strike", "death_parts", "amount", "gauge", "posture"]
@@ -70,9 +70,9 @@ func run(t) -> void:
 	t.eq("weight fields", bad_fields, [])
 	var band_ok: bool = weights.hit.stop_ms == "hit" and weights.heavy.stop_ms == "heavy"
 	for damage in [0.0, 10.0, 30.0, 60.0]:
-		band_ok = band_ok and is_equal_approx(_record("hit", damage).stop_ms, Juice.stop_ms_for(damage))
-		band_ok = band_ok and is_equal_approx(_record("heavy", damage).stop_ms, Juice.stop_ms_for(damage, false, true))
-	t.check("stops resolve through Juice", band_ok, "hit and heavy delegate at damage 0, 10, 30, 60")
+		band_ok = band_ok and is_equal_approx(_record("hit", damage).stop_ms, EventJuice.stop_ms_for(damage))
+		band_ok = band_ok and is_equal_approx(_record("heavy", damage).stop_ms, EventJuice.stop_ms_for(damage, false, true))
+	t.check("stops resolve through EventJuice", band_ok, "hit and heavy delegate at damage 0, 10, 30, 60")
 	t.check("strict stop order", _stop_order(weights), "none < hit < heavy < massive < climax <= 60")
 	t.check("strict shake order", _scalar_order(weights, "shake", Juice.SHAKE_CAP), "none through climax within SHAKE_CAP")
 	t.check("strict fx order", _scalar_order(weights, "fx_scale"), "fx_scale increases through all five classes")
@@ -108,7 +108,7 @@ func run(t) -> void:
 	var listeners := connected_signals()
 	var uncovered := uncovered_listeners(listeners, facts, exemptions)
 	t.eq("presentation listener coverage", uncovered, [])
-	t.eq("grammar has no presentation listener", constants.GRAMMAR_SIGNALS.filter(func(fact): return fact in listeners), [])
+	t.eq("grammar has no presentation listener", EventKinds.GRAMMAR_SIGNALS.filter(func(fact): return fact in listeners), [])
 	var planted := facts.duplicate(true)
 	planted["planted_impact"] = {"class": "none", "allegiance": "player", "visual": ""}
 	t.eq("coverage positive control", coverage(planted, weights), ["planted_impact"])
@@ -140,10 +140,6 @@ func run(t) -> void:
 	t.check("harpoon smash frame cues", frame.ok, str(frame))
 	var shared_slam := _measure(Rows.sound("slammed"))
 	var kest_slam := _measure("slam_boom")
-	# 2026-10-17 SOUND-INT: slam_boom is now the event-set file (rms -15.3 dB), not the recipe
-	# 967af1e4 wrote this check against (rms -11.0 dB, so a floor of about -14 dB). The shared
-	# slam is held to that fixed floor (SLAM_RMS_FLOOR_DB), not to the file, so re-rendering
-	# slam_boom cannot loosen it, and a heavier shared slam (added layers) passes.
 	t.check("shared slam acoustic weight", _slam_weight_ok(shared_slam), str([shared_slam, kest_slam]))
 	var light_body := shared_slam.duplicate()
 	light_body.rms_db = _measure("ui_tick").get("rms_db", 0.0)
@@ -197,7 +193,6 @@ func _harpoon_smash_frame() -> Dictionary:
 	audio.setup(ctx)
 	audio.sound_ready = true
 	var frame := Engine.get_process_frames()
-	# player_ball._finish_landing emits these three facts synchronously in this order.
 	events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 	events.harpoon_smashed.emit(null, Vector3.ZERO, 30.0)
 	events.line_state_changed.emit("smash_lands", null, Vector3.ZERO, "")
@@ -219,7 +214,7 @@ func _record(key: String, damage := 0.0) -> Dictionary:
 
 func _stop(row: Dictionary, damage: float) -> float:
 	if row.get("stop_ms") is String:
-		return Juice.stop_ms_for(damage, false, row.stop_ms == "heavy")
+		return EventJuice.stop_ms_for(damage, false, row.stop_ms == "heavy")
 	return float(row.get("stop_ms", -1.0))
 
 
@@ -228,7 +223,7 @@ func _stop_order(weights: Dictionary) -> bool:
 		var previous := -1.0
 		for key in CLASSES:
 			var stop := _stop(weights.get(key, {}), damage)
-			if stop <= previous or stop > Juice.SPINE_CAP_MS or (key == "none" and stop != 0.0):
+			if stop <= previous or stop > HitStopBudget.SPINE_CAP_MS or (key == "none" and stop != 0.0):
 				return false
 			previous = stop
 	return true
@@ -392,7 +387,6 @@ func _rule_classes(rule: String) -> Array:
 	return []
 
 
-# Read direct connections, optional helpers and the arrays used by dynamic listeners.
 func connected_signals(source_overrides := {}) -> Array:
 	var found := []
 	for node in PRESENTATION:

@@ -5,7 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The difficulty dials on the real Brindle (boss.gd) and on combat's enemy-hit door. Each wire

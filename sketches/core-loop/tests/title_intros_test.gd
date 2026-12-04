@@ -225,7 +225,7 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 			var postcard := set_root.get_node_or_null("Postcard") as Node3D
 			var subject := set_root.get_node("Subject") as Node3D
 			_t.check("Sable's hero shot leaves the dam set and dawn behind", postcard != null and not postcard.visible
-				and display.camera.environment == display._environment)
+				and display.camera.environment == display.environment)
 			_t.check("Sable's hero shot restores the normal subject pose", subject.position.is_equal_approx(Vector3.UP * 1.04)
 				and subject.scale.is_equal_approx(Vector3.ONE))
 		if capture != "":

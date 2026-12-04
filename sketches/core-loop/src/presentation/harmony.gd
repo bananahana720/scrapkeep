@@ -108,7 +108,7 @@ const CLASS_MOTIFS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 
 
 static func family_note(family: String) -> int:
-	var index := preload("res://src/boss/mind_attacks.gd").FAMILIES.find(family)
+	var index := preload("res://src/combat/mind_attacks.gd").FAMILIES.find(family)
 	return int(MOTIFS["cannon"]["cells"][index][1]) if index >= 0 else -1
 
 

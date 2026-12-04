@@ -2,6 +2,7 @@ extends SceneTree
 
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const PilotStoryCheck := preload("res://tests/support/pilot_story_check.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
@@ -10,7 +11,7 @@ const Panels := preload("res://src/build/panels.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Profile := preload("res://src/core/profile.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -58,23 +59,23 @@ func _tone_issues(text: String, max_words: int, forbid_colon := false) -> Array[
 	if forbid_colon and text.contains(":"):
 		issues.append("colon")
 	var lower := text.to_lower()
-	for phrase in PilotStory.BANNED_PHRASES:
+	for phrase in PilotStoryCheck.BANNED_PHRASES:
 		if lower.contains(phrase):
 			issues.append("phrase '%s'" % phrase)
 	for raw_tok in lower.split(" ", false):
-		var tok := PilotStory._strip_punct(raw_tok)
-		if tok in PilotStory.BANNED_WORDS:
+		var tok := PilotStoryCheck.strip_punct(raw_tok)
+		if tok in PilotStoryCheck.BANNED_WORDS:
 			issues.append("word '%s'" % tok)
 	return issues
 
 
 func _check_word_caps_unweakened() -> void:
-	_t.eq("CALL_LINE_WORD_CAP == 12", LoreRows.CALL_LINE_WORD_CAP, 12)
-	_t.eq("INTRO_LINE_WORD_CAP == 12", LoreRows.INTRO_LINE_WORD_CAP, 12)
-	_t.eq("EXCHANGE_LINE_WORD_CAP == 14", LoreRows.EXCHANGE_LINE_WORD_CAP, 14)
-	_t.eq("FIELD_NOTE_WORD_CAP == 40", LoreRows.FIELD_NOTE_WORD_CAP, 40)
-	_t.eq("STAGE_MEMO_WORD_CAP == 8", PilotStory.STAGE_MEMO_WORD_CAP, 8)
-	_t.eq("LOSS_MEMO_WORD_CAP == 14", PilotStory.LOSS_MEMO_WORD_CAP, 14)
+	_t.eq("CALL_LINE_WORD_CAP == 12", ContentRegistry.CALL_LINE_WORD_CAP, 12)
+	_t.eq("INTRO_LINE_WORD_CAP == 12", ContentRegistry.INTRO_LINE_WORD_CAP, 12)
+	_t.eq("EXCHANGE_LINE_WORD_CAP == 14", ContentRegistry.EXCHANGE_LINE_WORD_CAP, 14)
+	_t.eq("FIELD_NOTE_WORD_CAP == 40", ContentRegistry.FIELD_NOTE_WORD_CAP, 40)
+	_t.eq("STAGE_MEMO_WORD_CAP == 8", PilotStoryCheck.STAGE_MEMO_WORD_CAP, 8)
+	_t.eq("LOSS_MEMO_WORD_CAP == 14", PilotStoryCheck.LOSS_MEMO_WORD_CAP, 14)
 
 
 func _check_world_calls_coverage() -> void:
@@ -97,7 +98,7 @@ func _check_world_calls_coverage() -> void:
 		var lines: Array = row.get("text", [])
 		_t.check("%s has 2..3 variants" % cid, lines.size() >= 2 and lines.size() <= 3, str(lines.size()))
 		for line in lines:
-			var iss := _tone_issues(String(line), LoreRows.CALL_LINE_WORD_CAP, false)
+			var iss := _tone_issues(String(line), ContentRegistry.CALL_LINE_WORD_CAP, false)
 			_t.eq("%s tone clean" % cid, iss, [])
 		if world == 2:
 			w2_rows += 1
@@ -116,12 +117,12 @@ func _check_world_calls_coverage() -> void:
 	for row in LoreRows.CALLS:
 		var cid := String(row["id"])
 		for line in row.get("text", []):
-			_t.eq("W1 %s tone clean" % cid, _tone_issues(String(line), LoreRows.CALL_LINE_WORD_CAP, false), [])
+			_t.eq("W1 %s tone clean" % cid, _tone_issues(String(line), ContentRegistry.CALL_LINE_WORD_CAP, false), [])
 
 	_t.check("PATCH_CAMP_QUIPS has >= 4 quips", LoreRows.PATCH_CAMP_QUIPS.size() >= 4, str(LoreRows.PATCH_CAMP_QUIPS.size()))
 	for i in LoreRows.PATCH_CAMP_QUIPS.size():
 		var q := LoreRows.patch_quip_text(i)
-		_t.eq("patch camp quip %d clean" % i, _tone_issues(q, LoreRows.CALL_LINE_WORD_CAP, false), [])
+		_t.eq("patch camp quip %d clean" % i, _tone_issues(q, ContentRegistry.CALL_LINE_WORD_CAP, false), [])
 
 
 func _check_patch_and_pilot_call_selection() -> void:
@@ -175,17 +176,17 @@ func _check_foreman_satire_memos() -> void:
 		_t.check("%s has >= 3 loss_memos" % axis, (arow["loss_memos"] as Array).size() >= 3)
 		_t.check("%s has >= 2 crown_lines" % axis, (arow["crown_lines"] as Array).size() >= 2)
 		for m in arow["stage_memos"]:
-			_t.eq("%s stage_memo clean" % axis, _tone_issues(String(m), PilotStory.STAGE_MEMO_WORD_CAP, true), [])
+			_t.eq("%s stage_memo clean" % axis, _tone_issues(String(m), PilotStoryCheck.STAGE_MEMO_WORD_CAP, true), [])
 		for m in arow["loss_memos"]:
-			_t.eq("%s loss_memo clean" % axis, _tone_issues(String(m), PilotStory.LOSS_MEMO_WORD_CAP, true), [])
+			_t.eq("%s loss_memo clean" % axis, _tone_issues(String(m), PilotStoryCheck.LOSS_MEMO_WORD_CAP, true), [])
 		for m in arow["crown_lines"]:
-			_t.eq("%s crown_line clean" % axis, _tone_issues(String(m), PilotStory.CALL_WORD_CAP, true), [])
+			_t.eq("%s crown_line clean" % axis, _tone_issues(String(m), PilotStoryCheck.CALL_WORD_CAP, true), [])
 
 	var cids: Array = ClassDef.all().map(func(d): return String(d.id))
 	var sigs: Array = []
 	for s in GameEvents.signal_names():
 		sigs.append(String(s))
-	_t.eq("PilotStory.validate clean", PilotStory.validate(cids, sigs, LoreRows.SPEAKERS.keys()), [])
+	_t.eq("PilotStoryCheck.validate clean", PilotStoryCheck.validate(cids, sigs, LoreRows.SPEAKERS.keys()), [])
 
 
 func _check_codex_flavour_and_hashes() -> void:

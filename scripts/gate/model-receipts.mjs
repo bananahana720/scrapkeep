@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { parseReceiptArgs, writeJsonReceipt } from "./receipt-cli.mjs";
+import { git, nulSeparated } from "../lib/git.mjs";
+import { isMain } from "../lib/cli.mjs";
 
 const SKILL = ".agents/skills/scrapkeep-verify-formal";
 const SRC = "sketches/core-loop/src";
@@ -251,7 +252,7 @@ export const ROWS = {
     coverage: "references/deferred-coverage.md",
     gaps: [
       "each queue holds one waiting item, one bolt lineage is followed through a split and one enemy carries the exposure marks; MAX_LIVE eviction, seconds and geometry are left to tests/w45_combat_formal_fixes_test.gd",
-      "the upgrade tree's own procs are kept from leading back to their trigger by UpgradeTree.problems at build time, which the model does not check; it checks only that the verb items and shot bits named here stay at depth 1",
+      "the upgrade tree's own procs are kept from leading back to their trigger by TreeProblems.problems in the tree tests, which the model does not check; it checks only that the verb items and shot bits named here stay at depth 1",
       "Backwash's strip is laid on a dash or boost fact without an in_play check; the model lets the ball dash only in play (its input is frozen otherwise)",
     ],
   },
@@ -274,7 +275,7 @@ export const ROWS = {
     ],
     coverage: "references/brindlereel-coverage.md",
     gaps: [
-      "the model steps in 1 s ticks over the three hull phases with shortened phase floors (12 s vs 28/24/22 s) and tracks commit cadence, transition beats, stuns, cued promises and reel gaps; 3D geometry, aim lead, physics knockback and the chase scooter are checked by tests/brindle_reel_test.gd, tests/boss_telegraph_test.gd and tests/boss_lead_line_test.gd",
+      "the model steps in 1 s ticks over the three hull phases with shortened phase floors (12 s vs 28/24/22 s) and tracks commit cadence, transition beats, stuns, cued promises and reel gaps; 3D geometry, aim lead, physics knockback and the chase scooter are checked by tests/brindle_reel_test.gd, tests/boss_telegraph_test.gd, tests/boss_lead_line_brindle_test.gd and tests/boss_lead_line_brindle_ram_test.gd",
       "the Phase 1 reel-entry clamp under a raised brindle.period_mult dial is not modelled (the model's crane cadence is fixed); tests/brindle_reel_test.gd checks it",
     ],
   },
@@ -426,6 +427,11 @@ export function coveredFiles(text) {
   return [...new Set(text.match(new RegExp(`${SRC}/[A-Za-z0-9_/]+\\.gd`, "g")) ?? [])].sort();
 }
 
+export function citedNames(text) {
+  const live = text.split(/^## Sync history[ \t]*$/m)[0];
+  return [...new Set(live.match(/(?<![\w\]>])_+[A-Za-z]\w*/g) ?? [])].sort();
+}
+
 const states = (p) => (p.distinct === null ? "?" : p.distinct.toLocaleString("en-US"));
 const said = (p) =>
   p.outcome === "clean"
@@ -462,12 +468,6 @@ export function buildReceipt({ head, real, plants, drift, gaps = [] }) {
   else if (drift.files.length)
     measured = `model not synced: ${drift.files.join(", ")} changed since ${drift.sync}; ${measured}`;
   return { head, pass: clean && caught && synced, measured, plant_caught: caught };
-}
-
-function git(root, args) {
-  const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.trim()}`);
-  return r.stdout.trim();
 }
 
 export function findJar(arg) {
@@ -522,9 +522,12 @@ export function produce(id, { root, head, java, jar, workers, minutes, log = () 
   const files =
     sync === null
       ? []
-      : git(root, ["diff", "--name-only", sync, "--", ...coveredFiles(page)])
-          .split("\n")
-          .filter(Boolean);
+      : nulSeparated(
+          git(["diff", "--name-only", "-z", sync, "--", ...coveredFiles(page)], {
+            cwd: root,
+            trim: false,
+          }),
+        );
   const check = (cfg) => {
     log(`${id}: TLC ${row.spec} ${cfg}`);
     return runTlc({ java, jar, workers, minutes, models, spec: row.spec, cfg });
@@ -559,15 +562,17 @@ function main(argv) {
     console.error(usage);
     return 2;
   }
-  const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
-  const dirty = git(root, ["status", "--porcelain", "--untracked-files=all", "--", SKILL, SRC]);
+  const root = git(["rev-parse", "--show-toplevel"], { cwd: process.cwd() });
+  const dirty = git(["status", "--porcelain", "--untracked-files=all", "--", SKILL, SRC], {
+    cwd: root,
+  });
   if (dirty) {
     console.error(
       `model-receipts: uncommitted changes under ${SKILL} or ${SRC}; commit them first, the receipt names a commit:\n${dirty}`,
     );
     return 2;
   }
-  const head = git(root, ["rev-parse", "HEAD"]);
+  const head = git(["rev-parse", "HEAD"], { cwd: root });
   const java = process.env.JAVA || "java";
   const jar = findJar(args.jar);
   const javaOk = spawnSync(java, ["-version"], { encoding: "utf8" }).status === 0;
@@ -600,5 +605,4 @@ function main(argv) {
   return ok ? 0 : 1;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

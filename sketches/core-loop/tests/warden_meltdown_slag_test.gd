@@ -71,7 +71,7 @@ func _run() -> void:
 
 
 func _place_ball(at: Vector3) -> void:
-	_game.player._rigid.global_position = at
+	_game.player.body().global_position = at
 	_game.player.state.grounded = true
 
 

@@ -2,6 +2,7 @@ extends Node3D
 
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
@@ -108,13 +109,13 @@ static func attach(owner_module):
 	dress.name = "ArenaWakingDress"
 	dress.module = owner_module
 	owner_module.add_child(dress)
-	dress.global_position = owner_module._center
+	dress.global_position = owner_module.arena_center()
 	dress._build()
 	GraphicsPreset.register_dressing_host(dress)
 	return dress
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	_core_key.shadow_enabled = true
 	_core_key.spot_angle = LIGHTS.core_key_low.angle if GraphicsPreset.current == "low" else LIGHTS.core_key.angle
 
@@ -159,7 +160,7 @@ func _prepare() -> bool:
 		material.vertex_color_use_as_albedo = slot != "ancient_light"
 		material.roughness = 0.62 if slot == "steel" else (0.50 if slot == "ancient_enamel" else 0.78)
 		material.metallic = 0.36 if slot == "steel" else (0.24 if slot == "ancient_enamel" else 0.08)
-		Palette.surface_grain(material)
+		PaletteMaterials.surface_grain(material)
 		if slot == "glass":
 			material.roughness = 0.28
 			material.metallic = 0.0
@@ -208,7 +209,7 @@ func _build_coping_ring_mesh() -> ArrayMesh:
 func _load_parts(path: String) -> bool:
 	if not ResourceLoader.exists(path):
 		return false
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return false
 	var scene := packed.instantiate()
@@ -227,7 +228,7 @@ func _load_parts(path: String) -> bool:
 				valid = false
 				break
 			mesh.surface_set_material(surface, _materials[String(source.resource_name)])
-		parts.append({"mesh": mesh, "local": DigScenery._relative(view, scene)})
+		parts.append({"mesh": mesh, "local": ModelFile.relative(view, scene)})
 	scene.free()
 	if not valid or parts.is_empty():
 		return false
@@ -242,8 +243,8 @@ func _build() -> void:
 		_light_pool.name = "WakingLightPool"
 		module.ctx.root.add_child(_light_pool)
 	_floor(module.pad, "PitDressing")
-	for k in module._floor_bodies:
-		_floor(module._floor_bodies[k], "FloorDressing")
+	for k in module.floor_bodies():
+		_floor(module.floor_bodies()[k], "FloorDressing")
 	var walls := Node3D.new()
 	walls.name = "ShaftCutFaces"
 	add_child(walls)
@@ -286,7 +287,7 @@ func _build() -> void:
 	for light in find_children("*", "Light3D", true, false):
 		_dress_lights.append(light)
 		lights.append(_lighting_entry(light))
-	for body in [module.pad] + module._floor_bodies.values():
+	for body in [module.pad] + module.floor_bodies().values():
 		for light in body.find_children("RimPool*", "OmniLight3D", true, false):
 			lights.append(_lighting_entry(light))
 	for light in module.ctx.root.find_children("*", "DirectionalLight3D", true, false):
@@ -498,9 +499,7 @@ func _dress_weak_parts() -> void:
 	var hatch_parts: Array = _parts.get(HATCH_FRAME_FILE, [])
 	if hatch_parts.is_empty() or module == null or not is_instance_valid(module):
 		return
-	var nodes = module.get("_part_nodes")
-	if not (nodes is Dictionary):
-		return
+	var nodes: Dictionary = module.weak_parts()
 	for id in nodes:
 		var part = nodes[id]
 		if not is_instance_valid(part):

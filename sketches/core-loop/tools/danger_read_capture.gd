@@ -8,7 +8,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Arena := preload("res://src/boss/arena.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -141,7 +141,7 @@ func _run() -> void:
 		await _quiet()
 		if _wanted("slag"):
 			boss.jump_to_phase(2)
-			boss._next_lobber = INF
+			boss.suppress_lobbers()
 			var parked := 0
 			while parked < WAIT_TICKS and _flat_length(boss.ship.global_position - centre) > 0.3:
 				parked += 1

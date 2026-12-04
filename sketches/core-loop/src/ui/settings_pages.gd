@@ -6,7 +6,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const BuildStamp := preload("res://src/core/build_stamp.gd")
 const VolumeRow := preload("res://src/ui/volume_row.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -66,6 +66,10 @@ var _tabs := {}
 var _page_index := 0
 var _capturing := ""
 var _taken := ""
+
+
+static func reset_for_tests() -> void:
+	last_page = 0
 
 
 func _init() -> void:
@@ -558,32 +562,32 @@ func press(id: String) -> void:
 		"fullscreen":
 			var on: bool = not _store().fullscreen()
 			_store().set_comfort(SettingsStore.FULLSCREEN, 1.0 if on else 0.0)
-			_game.set_fullscreen(on)
+			_game.display.set_fullscreen(on)
 			_show_toggle("fullscreen", on)
 		"quality":
 			var level: int = 1 - _store().quality()
 			_store().set_comfort(SettingsStore.QUALITY, float(level))
-			_game.set_quality(level)
+			_game.display.set_quality(level)
 			_show_quality(level == 1)
 		"reduced_motion":
 			var calm: bool = not _store().reduced_motion()
 			_store().set_comfort(SettingsStore.REDUCED_MOTION, 1.0 if calm else 0.0)
-			_game.set_reduced_motion(calm)
+			_game.display.set_reduced_motion(calm)
 			_show_toggle("reduced_motion", calm)
 		"reduce_flashes":
 			var dim: bool = not _store().reduce_flashes()
 			_store().set_comfort(SettingsStore.REDUCE_FLASHES, 1.0 if dim else 0.0)
-			_game.set_reduce_flashes(dim)
+			_game.display.set_reduce_flashes(dim)
 			_show_toggle("reduce_flashes", dim)
 		"frame_smoothing":
 			var smooth: bool = not _store().frame_smoothing()
 			_store().set_comfort(SettingsStore.FRAME_SMOOTHING, 1.0 if smooth else 0.0)
-			_game.set_frame_smoothing(smooth)
+			_game.display.set_frame_smoothing(smooth)
 			_show_toggle("frame_smoothing", smooth)
 		"wide_picture":
 			var wide: bool = not _store().wide_picture()
 			_store().set_comfort(SettingsStore.WIDE_PICTURE, 1.0 if wide else 0.0)
-			_game.set_wide_picture(wide)
+			_game.display.set_wide_picture(wide)
 			_show_toggle("wide_picture", wide)
 		"reset":
 			_game.reset_bindings()

@@ -45,7 +45,7 @@ func _ready() -> void:
 	add_child(_mesh)
 
 
-# Palette vertex colors are sRGB; without vertex_color_is_srgb Forward+ reads them as linear light.
+# quirk: Palette vertex colors are sRGB; without vertex_color_is_srgb Forward+ reads them as linear light.
 static func material(aim: bool) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -66,7 +66,7 @@ static func is_aim(shape: Dictionary) -> bool:
 	return bool(shape.get("aim", false))
 
 
-# ImmediateMesh errors if a surface ends with zero vertices.
+# quirk: ImmediateMesh errors if a surface ends with zero vertices.
 static func draws(shape: Dictionary) -> bool:
 	match String(shape.get("kind", "")):
 		"ring", "line", "cone":

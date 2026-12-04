@@ -1,5 +1,4 @@
 extends SceneTree
-# (PLAYER-FX.md, the capture note; Godot prints that volumetric fog needs Forward+). The numbers
 const Game := preload("res://src/game.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")

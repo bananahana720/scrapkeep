@@ -5,10 +5,9 @@ signal started(id: String)
 
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const Comfort := preload("res://src/core/comfort.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -16,7 +15,6 @@ const SEEN_SHARE := 0.6
 const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
-const AVOID_GROUP := "flourish_avoid"
 const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
@@ -37,9 +35,11 @@ const INSET_VIEW := Rect2(0.715, 0.295, 0.25, 0.32)
 const INSET_TILT := 2.0
 const BASE_HEIGHT := 1080.0
 
-static var reduced_motion := false
 
 var ctx
+var label_font: Font
+var screen_band: Callable
+var word_room = null
 var playing := false
 var id := ""
 var short := false
@@ -62,7 +62,7 @@ var _tweens: Array[Tween] = []
 
 func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
-	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(Groups.WORD_KEEP_CLEAR)
 	ctx = ctx_ref
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_layer = CanvasLayer.new()
@@ -309,7 +309,7 @@ func _mark_seen(key: String) -> void:
 	var profile = _profile()
 	if profile == null or not profile.mark_seen(key):
 		return
-	if profile.get("can_save") and not profile.save():
+	if not profile.save_if_allowed():
 		push_warning("flourish: profile not saved: %s" % profile.last_error)
 
 
@@ -342,9 +342,8 @@ func _yield_words(node: Control) -> void:
 
 
 func _room_changed() -> void:
-	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
-	if room != null:
-		room.keep_clear_changed()
+	if is_instance_valid(word_room):
+		word_room.keep_clear_changed()
 
 
 func _screen() -> Vector2:
@@ -378,7 +377,7 @@ func _build(piece: Dictionary) -> Node:
 		"inset":
 			return _inset(piece)
 		"speed_lines":
-			if reduced_motion:
+			if Comfort.reduced_motion:
 				return null
 			_lines.set("mode", "speed")
 			var line_colour: Color = _colour(String(piece.get("colour", ""))) if piece.has("colour") else Color.WHITE
@@ -401,7 +400,7 @@ func _column_at(slot: String) -> Vector2:
 func _label(text: String, font_size: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_override("font", label_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:
@@ -496,7 +495,7 @@ func _panels(texts: Array) -> Control:
 		panel.add_child(_wrapped(String(texts[i]), int(22 * s)))
 		panel.rotation_degrees = [-1.5, 1.0, -0.5][i % 3]
 		strip.add_child(panel)
-		if i > 0 and not reduced_motion:
+		if i > 0 and not Comfort.reduced_motion:
 			panel.modulate.a = 0.0
 	_seat(strip, _column_at("left_top"))
 	return strip
@@ -521,13 +520,13 @@ func _inset(piece: Dictionary) -> Control:
 	var screen := _screen()
 	var inset := Inset.new()
 	inset.name = "FlourishInset"
-	inset.add_to_group(AVOID_GROUP)
+	inset.add_to_group(Groups.FLOURISH_AVOID)
 	_overlay.add_child(inset)
 	inset.frame(subject, rests, toward.global_position if toward != null else rests + Vector3.BACK,
 		INSET_VIEW.size * screen, maxi(3, int(6 * _scale())))
 	inset.position = INSET_VIEW.position * screen
 	inset.rotation_degrees = INSET_TILT
-	inset.still = reduced_motion
+	inset.still = Comfort.reduced_motion
 	_pop(inset, 1.2)
 	return inset
 
@@ -536,8 +535,8 @@ func _seat(node: Control, at: Vector2) -> void:
 	node.reset_size()
 	var screen := _screen()
 	var tilt_y := node.size.x * absf(sin(deg_to_rad(node.rotation_degrees))) + 2.0
-	var floor_y := ScreenRegions.rect("prompts", screen).position.y - 8.0 * _scale() - tilt_y
-	var ceiling := ScreenRegions.rect("toasts", screen).end.y + tilt_y
+	var floor_y: float = screen_band.call("prompts", screen).position.y - 8.0 * _scale() - tilt_y
+	var ceiling: float = screen_band.call("toasts", screen).end.y + tilt_y
 	node.position = Vector2(at.x, maxf(ceiling, minf(at.y, floor_y - node.size.y)))
 
 
@@ -567,7 +566,7 @@ func _avoid_rects() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
-	for node in get_tree().get_nodes_in_group(AVOID_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.FLOURISH_AVOID):
 		if node is Control and node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out
@@ -581,7 +580,7 @@ func _avoid_right() -> float:
 	var screen := _screen()
 	var right := INF
 	var top: float = screen.y * SLOT_Y.left_top
-	var band := Rect2(0.0, top, screen.x, ScreenRegions.rect("prompts", screen).position.y - top)
+	var band := Rect2(0.0, top, screen.x, screen_band.call("prompts", screen).position.y - top)
 	for rect in _avoid_rects():
 		if rect.intersects(band) and rect.position.x > screen.x * COLUMN_X:
 			right = minf(right, rect.position.x - AVOID_GAP * _scale())
@@ -633,7 +632,6 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 	var gap := AVOID_GAP * _scale()
 	var spots: Array[Vector2] = [asked, asked + Vector2(0.0, -label.size.y - gap), asked + Vector2(0.0, label.size.y + gap),
 		asked + Vector2(label.size.x + gap, 0.0), asked - Vector2(label.size.x + gap, 0.0)]
-	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
 	var avoid := _avoid_rects()
 	for i in spots.size():
 		var at := Vector2(clampf(spots[i].x, view.position.x, maxf(view.position.x, view.end.x - label.size.x)),
@@ -641,7 +639,7 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 		var rect := Rect2(at, label.size)
 		if avoid.any(func(r): return r.intersects(rect)):
 			continue
-		if room != null and not room.spot_free(rect):
+		if is_instance_valid(word_room) and not word_room.spot_free(rect):
 			continue
 		label.position = at
 		return true
@@ -649,7 +647,7 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 
 
 func _pop(node: Control, from: float) -> void:
-	if reduced_motion or not is_inside_tree():
+	if Comfort.reduced_motion or not is_inside_tree():
 		return
 	node.pivot_offset = node.size * 0.5
 	node.scale = Vector2.ONE * from

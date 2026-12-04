@@ -7,7 +7,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Radio := preload("res://src/core/radio.gd")
 const Companion := preload("res://src/core/companion.gd")
-const CampRecords := preload("res://src/world/camp_records.gd")
+const CampRecords := preload("res://src/core/camp_records.gd")
 const DefenceBars := preload("res://tests/support/defence_bars.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_brindle_model_fit()
 	_fire_rate_floor()
 	_reward_targets()
+	_core_and_hull_spends()
 	quit(_t.verdict())
 
 
@@ -180,6 +181,21 @@ func _fire_rate_floor() -> void:
 	p.rate = -3.0
 	p._clamp()
 	_t.check("a pattern's rate never reaches zero", p.rate >= Pattern.MIN_RATE, str(p.rate))
+
+
+func _core_and_hull_spends() -> void:
+	var run := RunState.new(null, 7)
+	run.bonus_cores = 2
+	_t.check("a core spend short or negative is refused and spends nothing",
+		not run.spend_cores(3) and not run.spend_cores(-1) and run.bonus_cores == 2, str(run.bonus_cores))
+	_t.check("a core spend of exactly what is held empties it", run.spend_cores(2) and run.bonus_cores == 0, str(run.bonus_cores))
+	run.hp = 50.0
+	run.since_damage = 9.0
+	run.pay_hull(20.0, 5.0)
+	_t.near("a hull payment takes its exact price", run.hp, 30.0)
+	_t.near("a hull payment restarts the since-damage clock", run.since_damage, 0.0)
+	run.pay_hull(40.0, 5.0)
+	_t.near("a hull payment stops at its floor", run.hp, 5.0)
 
 
 # A reward row pays each target once: the same target never twice, a changed target once more,

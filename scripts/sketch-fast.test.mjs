@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import "./lib/receipt.test.mjs";
 import { shuffleFiles } from "./ci/node-tests.mjs";
+import { mainRedLedger, parseLedger } from "./known-failing.mjs";
 import {
+  godotRun,
   interpretBatchOutput,
   nodeTestsForPaths,
   defaultWidth,
@@ -16,6 +28,9 @@ import {
   bridgeFindings,
   canaries,
   classify,
+  commentReaders,
+  commentReadersReport,
+  folderGuards,
   cacheableBaseRun,
   settleBaseEntry,
   trustedBaseEntry,
@@ -31,17 +46,18 @@ import {
   parseArgs,
   batchable,
   resolveNamedTests,
+  unmatchedTestPatterns,
   runBootTask,
   seedBaseGodot,
   shardLanePlan,
   shouldRunBoot,
   splitBatch,
-  takeBatch,
   takeBatchPacked,
   placeholderIncrease,
   plan,
   referrers,
   selectTests,
+  baseTexts,
   timingsFromReceipt,
   DEFAULT_ESTIMATE_MS,
   usableBaseRun,
@@ -50,21 +66,27 @@ import {
   cappedLog,
   failedRunLog,
   failedRunLogName,
+  redRunKeeper,
+  requeuedRows,
+  runsToSettle,
   receiptBaseName,
   signalReason,
   checkLabels,
   removedChecks,
   checksRemoved,
+  nothingCompared,
+  longestStages,
 } from "./sketch-fast.mjs";
-import {
-  IMPORT_TRIES,
-  importTry,
-  importWithRetry,
-  quarantineRecord,
-  scriptErrorCount,
-} from "./sketch-smoke.mjs";
+import { IMPORT_TRIES, importTry, importWithRetry, scriptErrorCount } from "./sketch-smoke.mjs";
+import { cwdDecidesRepository, git } from "./lib/git.mjs";
+import { runProcess } from "./lib/proc.mjs";
 
 const files = (entries) => indexFromFiles(new Map(Object.entries(entries)));
+const READER = 'const SourceScan := preload("res://tests/support/source_scan.gd")\n';
+const GUARD = {
+  "tests/support/source_scan.gd": "",
+  "tests/folder_guard_test.gd": READER + 'SourceScan.sources(_t, ["res://src"])',
+};
 
 test("classify splits sketch, node and docs paths and folds .uid onto its script", () => {
   const out = classify([
@@ -91,8 +113,118 @@ test("referrers match a whole res:// path, not a longer one", () => {
   assert.deepEqual(referrers(index, "src/a.gd"), ["src/b.gd"]);
 });
 
+test("selection reads code and machine-read headers: a name or a folder scan said only in a comment picks nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/a.gd": "extends Node\n",
+    "src/b.gd": "extends Node # once loaded res://src/a.gd\n",
+    "tests/said_test.gd": "extends SceneTree\n# leans on res://src/a.gd\n",
+    "tests/header_test.gd": "extends SceneTree\n# fast-lane sources: res://src/a.gd\n",
+    "tests/code_test.gd": 'extends SceneTree\nconst A := preload("res://src/a.gd")\n',
+    "tests/scan_said_test.gd": "extends SceneTree\n# source_scan.gd .matching( once lived here\n",
+    "tests/quirk_test.gd": "extends SceneTree\n# quirk: Godot reads res://src/a.gd early\n",
+    "addons/x/y.gd": 'const L := "res://src/a.gd" # an addon is read as written\nvar s := "o\n',
+  });
+  assert.deepEqual(referrers(index, "src/a.gd").sort(), [
+    "addons/x/y.gd",
+    "tests/code_test.gd",
+    "tests/header_test.gd",
+  ]);
+  assert.deepEqual(folderGuards(index), ["tests/folder_guard_test.gd"]);
+  assert.throws(
+    () => files({ ...GUARD, "src/open.gd": 'var a := "open\n' }),
+    /cannot judge the comments of src\/open\.gd/,
+  );
+});
+
+const COMMENTED = {
+  ...GUARD,
+  "src/a.gd": "extends Node\n",
+  "tests/clean_test.gd": 'extends SceneTree\nconst A := preload("res://src/a.gd")\n# plain words\n',
+  "tests/said_test.gd": "extends SceneTree\n# leans on res://src/a.gd and a warm cache\n",
+  "tests/tail_test.gd": "extends SceneTree\n# it's src/a.gd's reader\nconst P := 'res://src/'\n",
+  "tests/scan_said_test.gd":
+    "extends SceneTree\n# a source_scan.gd .sources( call once lived here\nconst P := 'res://src/'\n",
+  "tests/header_test.gd": "extends SceneTree\n# fast-lane sources: res://src/a.gd\n",
+};
+
+test("commentReaders shows each name, batch verdict and folder guard a test loses with its comments", () => {
+  const rows = commentReaders(new Map(Object.entries(COMMENTED)));
+  const by = Object.fromEntries(rows.map((row) => [row.test, row]));
+  assert.deepEqual(Object.keys(by), [
+    "tests/clean_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/header_test.gd",
+    "tests/said_test.gd",
+    "tests/scan_said_test.gd",
+    "tests/support/source_scan.gd",
+    "tests/tail_test.gd",
+  ]);
+  const same = { lost: [], gained: [], batch: [true, true], guard: [false, false] };
+  assert.deepEqual(by["tests/clean_test.gd"], { test: "tests/clean_test.gd", ...same });
+  assert.deepEqual(by["tests/header_test.gd"], { test: "tests/header_test.gd", ...same });
+  assert.deepEqual(by["tests/folder_guard_test.gd"].guard, [true, true]);
+  assert.deepEqual(by["tests/said_test.gd"], {
+    test: "tests/said_test.gd",
+    lost: ["res://src/a.gd"],
+    gained: [],
+    batch: [false, true],
+    guard: [false, false],
+  });
+  assert.deepEqual(by["tests/tail_test.gd"].lost, ["a.gd"]);
+  assert.deepEqual(by["tests/scan_said_test.gd"].guard, [true, false]);
+  const report = commentReadersReport(rows);
+  assert.equal(report.differ, 3);
+  assert.deepEqual(report.lines.slice(-5), [
+    "DIFFERS tests/scan_said_test.gd names same batch true/true guard true/false",
+    "same tests/support/source_scan.gd names same batch false/false guard false/false",
+    "DIFFERS tests/tail_test.gd names differ batch true/true guard false/false",
+    "  - a.gd",
+    "comment readers: 3 of 7 tests read differently once their comments are gone",
+  ]);
+});
+
+test("commentReaders fails when it has no test to measure or a file it cannot judge", () => {
+  assert.throws(() => commentReaders(new Map()), /no tests\/\*\.gd file/);
+  assert.throws(
+    () => commentReaders(new Map(Object.entries({ "src/a.gd": "extends Node\n" }))),
+    /no tests\/\*\.gd file/,
+  );
+  assert.throws(
+    () =>
+      commentReaders(new Map(Object.entries({ ...GUARD, "tests/x_test.gd": 'var a := "open\n' }))),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string/,
+  );
+  assert.throws(
+    () => commentReaders(new Map(Object.entries({ "tests/x_test.gd": "extends SceneTree\n" }))),
+    /no top-level test scans folders/,
+  );
+  const addon = { ...GUARD, "tests/x_test.gd": "extends SceneTree\n", "addons/a/b.gd": 'x = "o\n' };
+  assert.equal(commentReaders(new Map(Object.entries(addon))).length, 3);
+});
+
+test("the --comment-readers mode prints one row a test and refuses another argument", () => {
+  const script = path.join(import.meta.dirname, "sketch-fast.mjs");
+  const extra = spawnSync(process.execPath, [script, "--comment-readers", "x"], {
+    encoding: "utf8",
+  });
+  assert.equal(extra.status, 2);
+  assert.match(extra.stderr, /--comment-readers: it takes no other argument/);
+  const run = spawnSync(process.execPath, [script, "--comment-readers"], { encoding: "utf8" });
+  assert.notEqual(run.status, 2, run.stderr);
+  const lines = run.stdout.trim().split("\n");
+  const rows = lines.filter((line) => /^(same|DIFFERS) tests\//.test(line));
+  const total = /^comment readers: (\d+) of (\d+) tests/.exec(lines.at(-1));
+  assert.ok(total, lines.at(-1));
+  assert.ok(rows.length > 1000, `${rows.length} rows`);
+  assert.equal(Number(total[2]), rows.length);
+  assert.equal(Number(total[1]), rows.filter((line) => line.startsWith("DIFFERS")).length);
+  assert.equal(run.status, Number(total[1]) === 0 ? 0 : 1);
+});
+
 test("selection takes changed tests, direct and stem-named tests, and one step through non-hub files", () => {
   const index = files({
+    ...GUARD,
     "src/core/leaf.gd": "",
     "src/core/mid.gd": 'preload("res://src/core/leaf.gd")',
     "tests/changed_test.gd": "",
@@ -117,18 +249,243 @@ test("selection takes changed tests, direct and stem-named tests, and one step t
 });
 
 test("a hub's own tests are selected but nothing is reached through a hub", () => {
-  const entries = { "src/leaf.gd": "", "src/hub.gd": 'preload("res://src/leaf.gd")' };
+  const entries = { ...GUARD, "src/leaf.gd": "", "src/hub.gd": 'preload("res://src/leaf.gd")' };
   for (let i = 0; i < 4; i++) entries[`tests/h${i}_test.gd`] = 'preload("res://src/hub.gd")';
   const index = files(entries);
   const throughHub = selectTests(index, ["src/leaf.gd"], { hub: 3 });
-  assert.equal(throughHub.picked.size, 0);
+  assert.deepEqual([...throughHub.picked.keys()], ["tests/folder_guard_test.gd"]);
   const hubChanged = selectTests(index, ["src/hub.gd"], { hub: 3 });
-  assert.equal(hubChanged.picked.size, 4);
+  assert.deepEqual([...hubChanged.picked.keys()].sort(), [
+    "tests/folder_guard_test.gd",
+    "tests/h0_test.gd",
+    "tests/h1_test.gd",
+    "tests/h2_test.gd",
+    "tests/h3_test.gd",
+  ]);
   assert.deepEqual(hubChanged.hubs, ["src/hub.gd"]);
+});
+
+test("a changed script under src/ or tools/ picks every top-level test that scans folders through the shared reader", () => {
+  const index = files({
+    ...GUARD,
+    "tests/ui_guard_test.gd": READER + 'SourceScan.matching(_t, ["res://src/ui"], PATTERN)',
+    "tests/rows_guard_test.gd": READER + 'SourceScan.captures(_t, ["res://src/core"], PATTERN)',
+    "tests/one_file_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.gd")',
+    "tests/other_sources_test.gd": "var all := Library.sources(_t)",
+    "tests/unit/deep_case.gd": READER + 'SourceScan.sources(_t, ["res://src"])',
+    "src/world/anything.gd": "",
+    "tools/anything_tool.gd": "",
+  });
+  const guards = [
+    "tests/folder_guard_test.gd",
+    "tests/rows_guard_test.gd",
+    "tests/ui_guard_test.gd",
+  ];
+  for (const rel of [
+    "src/world/anything.gd",
+    "tools/anything_tool.gd",
+    "src/world/new_unreferenced.gd",
+  ]) {
+    const { picked } = selectTests(index, [rel]);
+    assert.deepEqual([...picked.keys()].sort(), guards, rel);
+    assert.equal(picked.get("tests/ui_guard_test.gd").why, `folder guard: ${rel}`, rel);
+  }
+  for (const rel of [
+    "assets/models/x.glb",
+    "src/world/park/park_dam.json",
+    "tests/one_file_test.gd",
+  ])
+    assert.equal(selectTests(index, [rel]).picked.has("tests/ui_guard_test.gd"), false, rel);
+});
+
+test("the folder guards and the tests that read a changed file's source are tier 0, so a tight budget defers only behaviour picks", () => {
+  const index = files({
+    ...GUARD,
+    "tests/ui_guard_test.gd": READER + 'SourceScan.matching(_t, ["res://src/ui"], PATTERN)',
+    "tests/one_file_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.gd")',
+    "tests/behaviour_test.gd": 'preload("res://src/core/flow.gd")',
+    "tests/said_reader_test.gd":
+      'preload("res://src/core/flow.gd")\n# once read through res://tests/support/source_scan.gd\n',
+    "src/core/flow.gd": "",
+  });
+  const { picked } = selectTests(index, ["src/core/flow.gd"]);
+  assert.deepEqual(Object.fromEntries([...picked].map(([test, row]) => [test, row.tier])), {
+    "tests/folder_guard_test.gd": 0,
+    "tests/ui_guard_test.gd": 0,
+    "tests/one_file_test.gd": 0,
+    "tests/behaviour_test.gd": 1,
+    "tests/said_reader_test.gd": 1,
+  });
+  assert.equal(picked.get("tests/one_file_test.gd").why, "names src/core/flow.gd");
+  assert.equal(picked.get("tests/ui_guard_test.gd").why, "folder guard: src/core/flow.gd");
+  const out = plan({
+    picked,
+    timings: { "tests/behaviour_test.gd": 1000, "tests/said_reader_test.gd": 1000 },
+    budgetMs: 1000,
+    width: 1,
+  });
+  assert.deepEqual(
+    out.deferred.map((row) => row.test),
+    ["tests/behaviour_test.gd", "tests/said_reader_test.gd"],
+  );
+  assert.deepEqual(out.parallel.map((row) => row.test).sort(), [
+    "tests/folder_guard_test.gd",
+    "tests/one_file_test.gd",
+    "tests/ui_guard_test.gd",
+  ]);
+});
+
+test("a test that reads a changed file other than a script through the shared reader is tier 0 too", () => {
+  const index = files({
+    ...GUARD,
+    "tests/rows_reader_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.json")',
+    "tests/rows_behaviour_test.gd": 'var rows := load("res://src/core/flow.json")',
+    "src/core/flow.json": "{}",
+  });
+  const { picked } = selectTests(index, ["src/core/flow.json"]);
+  assert.deepEqual(Object.fromEntries([...picked].map(([test, row]) => [test, row.tier])), {
+    "tests/rows_reader_test.gd": 0,
+    "tests/rows_behaviour_test.gd": 1,
+  });
+});
+
+test("a top-level test that reaches a folder scan through one other test file is a folder guard", () => {
+  const index = files({
+    ...GUARD,
+    "tests/support/scanner.gd": READER + 'SourceScan.sources(t, ["res://src/world"])',
+    "tests/through_helper_test.gd": 'const Scanner := preload("res://tests/support/scanner.gd")',
+    "tests/through_guard_test.gd": 'const Guard := preload("res://tests/folder_guard_test.gd")',
+    "tests/support/one_file.gd": READER + 'SourceScan.text(t, "res://src/core/flow.gd")',
+    "tests/through_one_file_test.gd": 'const One := preload("res://tests/support/one_file.gd")',
+  });
+  const { picked } = selectTests(index, ["src/world/anything.gd"]);
+  assert.deepEqual([...picked.keys()].sort(), [
+    "tests/folder_guard_test.gd",
+    "tests/through_guard_test.gd",
+    "tests/through_helper_test.gd",
+  ]);
+  assert.equal(
+    picked.get("tests/through_helper_test.gd").why,
+    "folder guard: src/world/anything.gd",
+  );
+});
+
+test("a top-level test that reaches a folder scan through two other test files is a folder guard", () => {
+  const index = files({
+    ...GUARD,
+    "tests/support/scanner.gd": READER + 'SourceScan.captures(t, ["res://src"], PATTERN)',
+    "tests/support/rows.gd": 'const Scanner := preload("res://tests/support/scanner.gd")',
+    "tests/two_hops_test.gd": 'const Rows := preload("res://tests/support/rows.gd")',
+    "tests/unrelated_test.gd": "",
+  });
+  const { picked } = selectTests(index, ["tools/anything_tool.gd"]);
+  assert.deepEqual([...picked.keys()].sort(), [
+    "tests/folder_guard_test.gd",
+    "tests/two_hops_test.gd",
+  ]);
+});
+
+test("a folder guard is also a test that lists a folder of scanning helpers, builds a path from parts, or calls the reader by a string name", () => {
+  const scan = 'SourceScan.sources(t, ["res://src"])';
+  const index = files({
+    "tests/support/source_scan.gd": "",
+    "tests/unit/scan_case.gd": READER + scan,
+    "tests/suite_test.gd":
+      'const CASE_DIR := "res://tests/unit/"\nfunc _run() -> void:\n\tfor file in DirAccess.get_files_at(CASE_DIR):\n\t\tload(CASE_DIR + file)',
+    "tests/checks/scanner.gd": READER + scan,
+    "tests/parts_test.gd": 'var s = load("res://tests/" + "checks/scanner.gd")',
+    "tests/built_reader_test.gd":
+      'const S := preload("res://tests/support/" + "source_scan.gd")\nvar all = S.sources(t, ["res://src"])',
+    "tests/by_name_test.gd": READER + 'var rows = SourceScan.call("captures", t, ["res://src"], P)',
+    "tests/plain_test.gd":
+      'const T := preload("res://tests/support/t.gd")\nvar s := "my_scanner.gd"',
+    "tests/one_file_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.gd")',
+  });
+  assert.deepEqual([...selectTests(index, ["src/world/a.gd"]).picked.keys()].sort(), [
+    "tests/built_reader_test.gd",
+    "tests/by_name_test.gd",
+    "tests/parts_test.gd",
+    "tests/suite_test.gd",
+  ]);
+});
+
+test("a test that only mentions a folder of scanning tests is not a folder guard; one that lists it is", () => {
+  const index = (extra) =>
+    files({
+      ...GUARD,
+      "tests/note_test.gd": `const HOME := "res://tests/"\nconst HINT := 'res://tests'\nfunc _run() -> void:\n\tprint("run the tests under %s" % HOME)\n${extra}`,
+    });
+  const picked = (extra) => [...selectTests(index(extra), ["src/world/a.gd"]).picked.keys()].sort();
+  assert.deepEqual(picked(""), ["tests/folder_guard_test.gd"]);
+  assert.deepEqual(picked("\tvar names := DirAccess.get_files_at(HOME)\n"), [
+    "tests/folder_guard_test.gd",
+    "tests/note_test.gd",
+  ]);
+  assert.deepEqual(picked("\tvar dir := DirAccess.open(HINT)\n"), [
+    "tests/folder_guard_test.gd",
+    "tests/note_test.gd",
+  ]);
+});
+
+test("no row a warm batch takes carries earlier runs: plan's rows carry none, and a row handed back from a batch runs alone", () => {
+  const { parallel } = plan({
+    picked: new Map([
+      ["tests/a_test.gd", { tier: 0, why: "changed" }],
+      ["tests/b_test.gd", { tier: 1, why: "direct" }],
+    ]),
+    timings: {},
+    budgetMs: 900_000,
+    width: 2,
+  });
+  assert.equal(parallel.length, 2);
+  for (const row of parallel) assert.equal(Object.hasOwn(row, "earlier"), false, row.test);
+  const back = requeuedRows(parallel, {
+    unfinished: ["tests/a_test.gd", "tests/b_test.gd"],
+    earlier: { "tests/a_test.gd": [{ test: "tests/a_test.gd", ok: false }] },
+  });
+  for (const row of back) assert.equal(row.alone, true, row.test);
+});
+
+test("the folder-guard selection fails when no top-level test scans folders through the shared reader", () => {
+  const index = files({
+    "tests/support/source_scan.gd": "",
+    "tests/one_file_test.gd": READER + 'SourceScan.text(_t, "res://src/core/flow.gd")',
+    "tests/other_sources_test.gd": "var all := Library.sources(_t)",
+    "tests/unit/deep_case.gd": READER + 'SourceScan.sources(_t, ["res://src"])',
+    "src/core/flow.gd": "",
+  });
+  for (const rel of ["src/core/flow.gd", "tools/anything_tool.gd"])
+    assert.throws(() => selectTests(index, [rel]), /no top-level test scans folders/, rel);
+  assert.throws(() => selectTests(files({}), ["src/a.gd"]), /no top-level test scans folders/);
+  assert.equal(selectTests(index, ["assets/x.bin"]).picked.size, 0);
+});
+
+test("the folder-guard search reads the index the same number of times however many files it reaches", () => {
+  const reads = (hops) => {
+    const entries = { ...GUARD };
+    for (let at = 0; at < hops; at++)
+      entries[`tests/support/hop_${at}.gd`] =
+        `const N := preload("res://${at === 0 ? "tests/folder_guard_test.gd" : `tests/support/hop_${at - 1}.gd`}")`;
+    entries["tests/chain_test.gd"] = `const N := preload("res://tests/support/hop_${hops - 1}.gd")`;
+    const counted = new Map(Object.entries(entries));
+    let walks = 0;
+    for (const name of ["entries", "keys", "values", Symbol.iterator]) {
+      const own = counted[name].bind(counted);
+      counted[name] = () => {
+        walks++;
+        return own();
+      };
+    }
+    const guards = selectTests(indexFromFiles(counted), ["src/world/a.gd"]).picked;
+    assert.ok(guards.has("tests/chain_test.gd"), `chain of ${hops}`);
+    return walks;
+  };
+  assert.equal(reads(40), reads(2));
 });
 
 test("unit_suite always runs, park data pulls every park test, and movement changes name shard proofs", () => {
   const index = files({
+    ...GUARD,
     "src/movement/ball.gd": "",
     "assets/park/park_dam/bake.json": "",
     "tests/unit_suite_test.gd": "",
@@ -174,6 +531,250 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   assert.equal(picked.has("tests/posture_bands_reactor_test.gd"), false);
   assert.deepEqual(unmapped, ["src/movement/ball.gd"]);
   assert.equal(selectTests(index, []).picked.size, 0);
+});
+
+const STAND_INS = {
+  ...GUARD,
+  "src/actor.gd": "extends Node3D\n\nfunc flash() -> void:\n\tpass\n",
+  "src/enemy.gd":
+    'extends "res://src/actor.gd"\n\nfunc is_dead() -> bool:\n\treturn false\n\n\n@warning_ignore("unused_parameter") func knock(force: float) -> void:\n\tpass\n\n\nstatic func charging() -> bool:\n\treturn false\n',
+  "tests/doubles/enemy_double.gd":
+    "extends Node\n\nvar spawned := 0\n\n\nclass Fake:\n\textends Node3D\n\n\tfunc is_dead() -> bool:\n\t\treturn false\n\n\tstatic func flash() -> void:\n\t\tpass\n\n\tfunc _private() -> void:\n\t\tpass\n\n\nfunc spawn() -> Node3D:\n\treturn Fake.new()\n",
+  "tests/doubles/sub_double.gd":
+    'extends "res://src/enemy.gd"\n\nfunc spawned_by_test() -> void:\n\tpass\n',
+  "tests/doubles/lone_double.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc _hidden() -> void:\n\tpass\n",
+  "tests/support/top_fake.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc knock(_force: float) -> void:\n\tpass\n",
+  "tests/support/harness.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/direct_test.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/through_test.gd": 'const H := preload("res://tests/support/harness.gd")\n',
+  "tests/namer_test.gd":
+    'const D := preload("res://tests/doubles/enemy_double.gd")\nconst R := preload("res://src/rows.gd")\n',
+  "tests/sub_test.gd": 'const S := preload("res://tests/doubles/sub_double.gd")\n',
+  "tests/lone_test.gd": 'const L := preload("res://tests/doubles/lone_double.gd")\n',
+  "tests/top_test.gd": 'const T := preload("res://tests/support/top_fake.gd")\n',
+  "tests/unrelated_test.gd": "extends SceneTree\n",
+};
+const ROWS = "extends Node\n\nfunc read(enemy) -> void:\n\tenemy.flash()\n";
+const rowsPicks = (head, before, extra = {}) => {
+  const index = files({ ...STAND_INS, "src/rows.gd": head, ...extra });
+  const options = before === undefined ? {} : { before: new Map([["src/rows.gd", before]]) };
+  return selectTests(index, ["src/rows.gd"], options).picked;
+};
+const keys = (picked) => [...picked.keys()].sort();
+
+test("a changed script that newly calls a method a stand-in lacks picks every test that loads the stand-in at tier 2", () => {
+  const head = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(head, ROWS);
+  const why =
+    "src/rows.gd newly calls charging, which the stand-in tests/doubles/enemy_double.gd lacks";
+  for (const test of ["tests/direct_test.gd", "tests/through_test.gd"])
+    assert.deepEqual(picked.get(test), { tier: 2, why }, test);
+  assert.deepEqual(picked.get("tests/top_test.gd"), {
+    tier: 2,
+    why: "src/rows.gd newly calls charging, which the stand-in tests/support/top_fake.gd lacks",
+  });
+  assert.deepEqual(picked.get("tests/namer_test.gd"), { tier: 1, why: "names src/rows.gd" });
+  assert.deepEqual(keys(picked), [
+    "tests/direct_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/namer_test.gd",
+    "tests/through_test.gd",
+    "tests/top_test.gd",
+  ]);
+  assert.equal(
+    rowsPicks(ROWS + "\tenemy.knock(1.0)\n", ROWS).get("tests/direct_test.gd")?.why,
+    "src/rows.gd newly calls knock, which the stand-in tests/doubles/enemy_double.gd lacks",
+  );
+});
+
+test("a fresh call the stand-in defines, a call the base already made, or no base text picks only today's tests", () => {
+  const today = ["tests/folder_guard_test.gd", "tests/namer_test.gd"];
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  assert.deepEqual(keys(rowsPicks(ROWS + "\tenemy.is_dead()\n", ROWS)), today);
+  assert.deepEqual(keys(rowsPicks(ROWS + "\tenemy.unknown()\n", ROWS)), today);
+  assert.deepEqual(keys(rowsPicks(charging, charging)), today);
+  assert.deepEqual(keys(rowsPicks(charging)), today);
+  const index = files({ ...STAND_INS, "src/rows.gd": charging });
+  assert.deepEqual(
+    [...selectTests(index, ["src/rows.gd"], { before: new Map([["src/other.gd", ROWS]]) }).picked],
+    [...selectTests(index, ["src/rows.gd"]).picked],
+  );
+});
+
+test("a stand-in fakes a script through that script's res:// parent, and a double that extends the script never lacks what it inherits", () => {
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(charging, ROWS);
+  assert.equal(picked.has("tests/direct_test.gd"), true);
+  assert.equal(picked.has("tests/sub_test.gd"), false);
+  assert.equal(picked.has("tests/lone_test.gd"), false);
+  const orphaned = rowsPicks(charging, ROWS, {
+    "src/enemy.gd": STAND_INS["src/enemy.gd"].replace(
+      'extends "res://src/actor.gd"',
+      "extends Node",
+    ),
+  });
+  assert.equal(orphaned.has("tests/direct_test.gd"), false);
+});
+
+test("a fresh call with no stand-in in the tree fails rather than picking nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/enemy.gd": STAND_INS["src/enemy.gd"],
+    "src/rows.gd": ROWS + "\tenemy.knock(1.0)\n",
+    "tests/doubles/lone_double.gd": STAND_INS["tests/doubles/lone_double.gd"],
+  });
+  assert.throws(
+    () => selectTests(index, ["src/rows.gd"], { before: new Map([["src/rows.gd", ROWS]]) }),
+    /no class body under tests\/doubles or tests\/support fakes a src or tools script/,
+  );
+  assert.deepEqual(keys(selectTests(index, ["src/rows.gd"]).picked), [
+    "tests/folder_guard_test.gd",
+  ]);
+});
+
+test("baseTexts reads each changed script's base code from one git diff and skips new, moved and unchanged scripts", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-texts-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    const put = (rel, text) => {
+      mkdirSync(path.dirname(path.join(dir, "sketches/core-loop", rel)), { recursive: true });
+      writeFileSync(path.join(dir, "sketches/core-loop", rel), text);
+    };
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    const open = "extends Node\n\nfunc a() -> void:\n\tpass";
+    const dashes =
+      "extends Node\n-- not a header\n+++ not one either\nvar kept := 1\nvar gone := 2\n";
+    const noted = "extends Node\nvar x := 1 # an old note\n";
+    put("src/open.gd", open);
+    put("src/dashes.gd", dashes);
+    put("src/noted.gd", noted);
+    put("src/old.gd", "extends Node\nfunc moved() -> void:\n\tpass\n");
+    put("src/same.gd", "extends Node\n");
+    put("src/uid_only.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://aaaa\n");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    put("src/open.gd", open + "\n\nfunc b() -> void:\n\tpass\n");
+    put(
+      "src/dashes.gd",
+      dashes
+        .replace("-- not a header\n", "++ added at the top\n")
+        .replace("var gone := 2\n", "var added := 3"),
+    );
+    put("src/noted.gd", noted + "var y := 2\n");
+    put("src/new.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://bbbb\n");
+    run("mv", "sketches/core-loop/src/old.gd", "sketches/core-loop/src/moved.gd");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "head");
+    const rels = [
+      "src/open.gd",
+      "src/dashes.gd",
+      "src/noted.gd",
+      "src/new.gd",
+      "src/moved.gd",
+      "src/same.gd",
+      "src/uid_only.gd",
+    ];
+    const diffs = git(["diff", "--no-renames", "-U999999", base, "HEAD"], { cwd: dir });
+    assert.match(diffs, /^--- not a header$/m);
+    assert.match(diffs, /^\+\+\+ added at the top$/m);
+    let calls = 0;
+    const texts = baseTexts(base, rels, {
+      cwd: dir,
+      spawn: (...args) => {
+        calls++;
+        return spawnSync(...args);
+      },
+    });
+    assert.equal(calls, 1);
+    const code = (rel, text) => indexFromFiles(new Map([[rel, text]])).files.get(rel);
+    assert.deepEqual(
+      [...texts].sort(([a], [b]) => a.localeCompare(b)),
+      [
+        ["src/dashes.gd", code("src/dashes.gd", dashes)],
+        ["src/noted.gd", code("src/noted.gd", noted)],
+        ["src/open.gd", code("src/open.gd", open)],
+      ],
+    );
+    assert.equal(texts.get("src/open.gd").endsWith("\tpass"), true);
+    assert.equal(texts.get("src/noted.gd").includes("an old note"), false);
+    assert.equal(baseTexts("no-such-ref", []).size, 0);
+    assert.throws(
+      () => baseTexts("no-such-ref", rels, { cwd: dir }),
+      /git -c diff\.suppressBlankEmpty=false -c core\.quotePath=false diff .* failed/,
+    );
+    const outside = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-no-repo-"));
+    try {
+      assert.throws(
+        () => baseTexts(base, rels, { cwd: outside }),
+        /git -c diff\.suppressBlankEmpty=false -c core\.quotePath=false diff .* failed/,
+      );
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("baseTexts reads base text past a user's blank-line setting and a path git would quote or tab-end", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-settings-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    const put = (rel, text) => {
+      mkdirSync(path.dirname(path.join(dir, "sketches/core-loop", rel)), { recursive: true });
+      writeFileSync(path.join(dir, "sketches/core-loop", rel), text);
+    };
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    run("config", "diff.suppressBlankEmpty", "true");
+    run("config", "core.quotePath", "true");
+    const rels = ["src/a.gd", "src/two words.gd", "src/café.gd"];
+    const text = "extends Node\n\nfunc a() -> void:\n\tpass\n";
+    for (const rel of rels) put(rel, text);
+    run("add", "sketches");
+    run("commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    for (const rel of rels) put(rel, text + "\nfunc b() -> void:\n\tpass\n");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "head");
+    const code = (rel) => indexFromFiles(new Map([[rel, text]])).files.get(rel);
+    assert.deepEqual(
+      [...baseTexts(base, rels, { cwd: dir })].sort(([a], [b]) => a.localeCompare(b)),
+      rels.toSorted((a, b) => a.localeCompare(b)).map((rel) => [rel, code(rel)]),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("baseTexts fails on a diff it cannot read rather than guessing a base text", () => {
+  const printed = (stdout) => () => ({ status: 0, stdout, stderr: "" });
+  const header =
+    "diff --git a/x b/x\n--- a/sketches/core-loop/src/a.gd\n+++ b/sketches/core-loop/src/a.gd\n";
+  for (const [stdout, error] of [
+    ["stray line\n", /before any file header/],
+    [`${header}@@ -1 +1 @@\n-a\n+b\n@@ -9 +9 @@\n-c\n`, /inside the hunk of src\/a\.gd/],
+    [`${header}@@ -1 +1 @@\n-a\n\n+b\n`, /inside the hunk of src\/a\.gd/],
+    [
+      "diff --git a/x b/x\n--- a/other/a.gd\n+++ b/other/a.gd\n@@ -1 +1 @@\n-a\n+b\n",
+      /not under sketches\/core-loop\//,
+    ],
+  ])
+    assert.throws(() => baseTexts("base", ["src/a.gd"], { spawn: printed(stdout) }), error, stdout);
+  assert.deepEqual(
+    [...baseTexts("base", ["src/a.gd"], { spawn: printed(`${header}@@ -1 +1 @@\n-a\n+b\n`) })],
+    [["src/a.gd", "a\n"]],
+  );
 });
 
 test("canaries are the cheapest timed tests that load the whole game", () => {
@@ -522,7 +1123,12 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
-  assert.throws(() => parseArgs(["--test"]), /--test requires/);
+  assert.throws(() => parseArgs(["--test"]), /^Error: --test requires a test name or glob$/);
+  assert.throws(
+    () => parseArgs(["--test", "--base-check"]),
+    /^Error: --test requires a test name or glob$/,
+  );
+  assert.throws(() => parseArgs(["--test", "-x"]), /^Error: --test requires a test name or glob$/);
 });
 
 test("import: an engine crash or a script error is tried again, up to three tries, and only the last try decides", async () => {
@@ -765,29 +1371,6 @@ test("planted head red: a cached base red never hides a head-only red", () => {
   );
 });
 
-test("a fast-lane quarantine receipt entry carries owner, reason, deadline and the run's result", () => {
-  const entry = {
-    test: "a_test",
-    owner: "Systems",
-    reason: "why",
-    added: "2026-10-22",
-    deadline: "2026-10-29",
-  };
-  assert.deepEqual(
-    quarantineRecord(entry, { ok: false, exit: null, signal: "SIGABRT", failing: 0 }),
-    {
-      test: "a_test",
-      owner: "Systems",
-      reason: "why",
-      deadline: "2026-10-29",
-      result: "red",
-      exit: null,
-      signal: "SIGABRT",
-      failing_checks: 0,
-    },
-  );
-});
-
 test("a changed test also picks the tests that extend it", () => {
   const index = files({
     "tests/kest_kit_test.gd": "extends SceneTree\n",
@@ -972,8 +1555,8 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   let peak = 0;
   let stopped = false;
   const stages = [];
-  const stage = (name, ok, detail) => {
-    stages.push({ name, ok, detail });
+  const stage = (name, ok, detail, stageMs) => {
+    stages.push({ name, ok, detail, stageMs });
     return ok;
   };
   const bootPass = runBootTask({
@@ -984,7 +1567,7 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
       peak = Math.max(peak, live);
       await new Promise((r) => setTimeout(r, 25));
       live--;
-      return { ok: true, killed: false, reason: null };
+      return { ok: true, killed: false, reason: null, ms: 25 };
     },
     onStop: () => {
       stopped = true;
@@ -1002,9 +1585,10 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
   assert.equal(bootRes.ok, true);
   assert.equal(testRes, "ran");
   assert.equal(peak, 2, "boot and parallel test must overlap in the lane pool");
-  assert.deepEqual(stages, [{ name: "boot", ok: true, detail: { note: "300 frames" } }]);
+  assert.deepEqual(stages, [
+    { name: "boot", ok: true, detail: { note: "300 frames" }, stageMs: 25 },
+  ]);
 
-  // Boot failure stops queued lanes before they start
   const failPool = lanePool(2);
   let failStopped = false;
   let stopCalls = 0;
@@ -1044,7 +1628,6 @@ test("runBootTask overlaps with parallel tests in lanePool and stops queued work
     { name: "boot", ok: false, detail: { note: "the test exited with code 1" } },
   ]);
 
-  // Killed boot (due to another test's prRed) does not record a false boot failure
   const killStages = [];
   const killedBoot = await runBootTask({
     inLane: lanePool(2),
@@ -1064,11 +1647,26 @@ test("a plain SceneTree test batches; a timed, solo or extended one does not", (
   assert.equal(batchable("extends SceneTree\n\nfunc _initialize():\n\tquit(0)\n"), true);
   assert.equal(batchable('extends "res://tests/rivet_kit_test.gd"\n'), false);
   assert.equal(batchable("extends SceneTree\nvar t := Time.get_ticks_msec()\n"), false);
-  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), false);
+  assert.equal(batchable("extends SceneTree\nvar warm := true\n"), false);
   assert.equal(batchable("extends SceneTree\nfunc f():\n\tOS.execute('x', [])\n"), false);
 });
 
-test("takeBatch takes consecutive batchable rows within the test and time caps", () => {
+test("batchable reads code and machine-read headers, never another comment", () => {
+  assert.equal(batchable("extends SceneTree\n# the warm cache\n"), true);
+  assert.equal(batchable("extends SceneTree\nvar a := 1 # get_ticks_msec, cold, hitch\n"), true);
+  assert.equal(batchable('extends SceneTree\nvar s := "a warm string"\n'), false);
+  assert.equal(batchable("# narration\n# smoke: solo\nextends SceneTree\n"), false);
+  assert.equal(batchable("# a header\n\n\textends SceneTree\n"), true);
+  assert.equal(batchable("# only comments\n"), false);
+  assert.equal(batchable(""), false);
+  assert.throws(
+    () => batchable('extends SceneTree\nvar a := "open\n', "tests/x_test.gd"),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string/,
+  );
+  assert.throws(() => batchable("extends SceneTree\r\n"), /carriage return/);
+});
+
+test("takeBatchPacked packs batchable rows past a solo row within the test and time caps", () => {
   const rows = (list) => list.map(([test, ms, ok = true]) => ({ test, ms, ok }));
   const can = (row) => row.ok;
   const q1 = rows([
@@ -1078,25 +1676,29 @@ test("takeBatch takes consecutive batchable rows within the test and time caps",
     ["d", 1],
   ]);
   assert.deepEqual(
-    takeBatch(q1, can).map((row) => row.test),
-    ["a", "b"],
+    takeBatchPacked(q1, can).map((row) => row.test),
+    ["a", "b", "d"],
   );
   assert.deepEqual(
     q1.map((row) => row.test),
-    ["c", "d"],
+    ["c"],
   );
-  assert.deepEqual(takeBatch(q1, can), []);
+  assert.deepEqual(takeBatchPacked(q1, can), []);
   const q2 = rows([
     ["a", 100_000],
     ["b", 30_000],
     ["c", 1],
   ]);
   assert.deepEqual(
-    takeBatch(q2, can).map((row) => row.test),
+    takeBatchPacked(q2, can).map((row) => row.test),
     ["a"],
   );
+  assert.deepEqual(
+    q2.map((row) => row.test),
+    ["b", "c"],
+  );
   const q3 = rows(Array.from({ length: 10 }, (_, i) => [`t${i}`, 1]));
-  assert.equal(takeBatch(q3, can).length, 8);
+  assert.equal(takeBatchPacked(q3, can).length, 8);
 });
 
 test("splitBatch gives each test its own output and names a cut-off test", () => {
@@ -1120,21 +1722,70 @@ test("splitBatch gives each test its own output and names a cut-off test", () =>
 
 test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault check, other sketch paths do not", () => {
   assert.deepEqual(nodeTestsForPaths(["assets/models/park/props/dam/cable_drum_a_lod2.glb"]), [
+    "scripts/budget-audit.test.mjs",
     "scripts/far-faults.test.mjs",
   ]);
   assert.deepEqual(nodeTestsForPaths(["tools/blender/park/props/kit.py", "src/game.gd"]), [
     "scripts/far-faults.test.mjs",
+    "scripts/palette-gd.test.mjs",
+    "tests/palette-kit.test.js",
   ]);
   assert.deepEqual(nodeTestsForPaths(["tools/model_audit.py"]), ["scripts/far-faults.test.mjs"]);
-  assert.deepEqual(nodeTestsForPaths(["src/core/palette.gd"]), ["scripts/palette-gd.test.mjs"]);
+  assert.deepEqual(nodeTestsForPaths(["tests/support/teardown_noise.gd"]), [
+    "scripts/lib/godot-test-runner.test.mjs",
+  ]);
+  assert.deepEqual(nodeTestsForPaths(["tests/support/teardown_noise.gd.uid"]), []);
+  assert.deepEqual(nodeTestsForPaths(["src/core/palette.gd"]), [
+    "scripts/palette-gd.test.mjs",
+    "tests/palette-kit.test.js",
+  ]);
   assert.deepEqual(
     nodeTestsForPaths(["tools/icons/generate_icons.py", "tools/blender/common.py"]),
-    ["scripts/palette-gd.test.mjs"],
+    ["scripts/palette-gd.test.mjs", "tests/palette-kit.test.js"],
   );
   assert.deepEqual(
     nodeTestsForPaths(["src/world/park/park_dam.json", "assets/models/world_one/ambush_altar.glb"]),
-    [],
+    ["scripts/budget-audit.test.mjs"],
   );
+  assert.deepEqual(nodeTestsForPaths(["src/world/park/park_dam.json", "src/game.gd"]), []);
+});
+
+test("nodeTestsForPaths: the budget audit tool, the budgets and the registry face the budget audit test", () => {
+  for (const file of [
+    "tools/budget_audit.mjs",
+    "assets/asset_budgets.json",
+    "assets/models/pilot_patch_anim.glb",
+    "assets/models/world_one/ambush_altar.glb.import",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/budget-audit.test.mjs"]);
+  assert.deepEqual(nodeTestsForPaths(["assets/registry.json"]), [
+    "scripts/budget-audit.test.mjs",
+    "scripts/registry-refs.test.mjs",
+  ]);
+  assert.deepEqual(nodeTestsForPaths(["assets/registry.json.bak", "tools/budget_audit.py"]), []);
+});
+
+test("nodeTestsForPaths: a registry fragment, the fold and a loader script face the registry check", () => {
+  for (const file of [
+    "assets/registry.d/hero.json",
+    "tools/fold_registry.py",
+    "src/presentation/hero_assets.gd",
+    "src/combat/vault.gd",
+    "src/boss/boss.gd",
+    "src/build/consumables.gd",
+    "src/world/contraptions.gd",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/registry-refs.test.mjs"], file);
+  for (const file of [
+    "assets/registry.json.bak",
+    "assets/registry.d",
+    "tools/fold_registry.pyc",
+    "src/game.gd",
+    "src/core/palette.gd",
+    "src/world/park/park_dam.json",
+    "src/presentation/hero_assets.gd.uid",
+  ])
+    assert.ok(!nodeTestsForPaths([file]).includes("scripts/registry-refs.test.mjs"), file);
 });
 
 test("removedChecks names the labels a changed test no longer checks", () => {
@@ -1229,6 +1880,296 @@ test("seedBaseGodot copies head .godot into base without scrapkeep-import.json",
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("parseArgs refuses an argument it does not know, and a flag with no value", () => {
+  assert.throws(
+    () => parseArgs(["--test fx_library_test --test machine_fx_test"]),
+    /unknown argument "--test fx_library_test --test machine_fx_test".*one --test <name> per test/,
+  );
+  assert.throws(() => parseArgs(["fx_library_test"]), /unknown argument "fx_library_test"/);
+  assert.throws(() => parseArgs(["--tests", "fx_library_test"]), /unknown argument "--tests"/);
+  assert.throws(() => parseArgs(["--shuffle", "--base=origin/main"]), /unknown argument/);
+  for (const flag of ["--base", "--budget", "--receipt", "--width", "--pre"]) {
+    assert.throws(() => parseArgs([flag]), new RegExp(`${flag} requires a value`));
+  }
+  for (const flag of ["--base", "--budget", "--receipt", "--width", "--pre"]) {
+    assert.throws(() => parseArgs([flag, "--shuffle"]), new RegExp(`${flag} requires a value`));
+    assert.throws(() => parseArgs([flag, ""]), new RegExp(`${flag} requires a value`));
+  }
+  assert.equal(parseArgs(["--budget", "600", "--width", "3", "--pre", "#12"]).width, 3);
+  assert.deepEqual(parseArgs(["--test", "fx_library_test", "--test", "machine_fx_*"]).tests, [
+    "fx_library_test",
+    "machine_fx_*",
+  ]);
+});
+
+test("sketch:fast prints one line and exits 2 on an argument it does not know", () => {
+  const ran = spawnSync(
+    process.execPath,
+    [path.join(import.meta.dirname, "sketch-fast.mjs"), "--tests", "fx_library_test"],
+    { encoding: "utf8" },
+  );
+  assert.equal(ran.status, 2);
+  assert.equal(ran.stdout, "");
+  assert.match(ran.stderr, /^sketch:fast: unknown argument "--tests"[^\n]*\n$/);
+});
+
+test("sketch:fast prints one line and exits 2 on --budget, --width or --pre with no value", () => {
+  for (const args of [
+    ["--budget", "--dry-run"],
+    ["--width", "--dry-run"],
+    ["--pre", "--dry-run"],
+    ["--dry-run", "--budget"],
+  ]) {
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "sketch-fast.mjs"), ...args],
+      { encoding: "utf8" },
+    );
+    const flag = args.find((arg) => arg !== "--dry-run");
+    assert.equal(ran.status, 2, args.join(" "));
+    assert.equal(ran.stdout, "", args.join(" "));
+    assert.match(ran.stderr, new RegExp(`^sketch:fast: ${flag} requires a value[^\\n]*\\n$`));
+  }
+});
+
+function scratchFastRepo() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-pre-"));
+  try {
+    return scratchFastRepoIn(dir);
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+function scratchFastRepoIn(dir) {
+  const work = path.join(dir, "work");
+  const remote = path.join(dir, "remote.git");
+  const tmp = path.join(dir, "tmp");
+  const marker = path.join(dir, "checkouts");
+  mkdirSync(tmp);
+  git(["init", "-q", "--bare", remote], { cwd: dir });
+  git(["init", "-q", "-b", "main", work], { cwd: dir });
+  for (const [key, value] of [
+    ["user.email", "test@example.invalid"],
+    ["user.name", "Test"],
+    ["commit.gpgsign", "false"],
+  ])
+    git(["config", key, value], { cwd: work });
+  mkdirSync(path.join(work, "sketches/core-loop/tests"), { recursive: true });
+  writeFileSync(
+    path.join(work, "sketches/core-loop/tests/fx_library_test.gd"),
+    "extends SceneTree\n",
+  );
+  git(["add", "sketches"], { cwd: work });
+  git(["commit", "-q", "-m", "initial"], { cwd: work });
+  git(["remote", "add", "origin", remote], { cwd: work });
+  git(["push", "-q", "origin", "HEAD:refs/pull/7/head"], { cwd: work });
+  writeFileSync(
+    path.join(work, ".git/hooks/post-checkout"),
+    [
+      "#!/bin/sh",
+      `pwd >> "${marker}"`,
+      '[ "$SKETCH_FAST_TEST_STOP" = 1 ] || exit 0',
+      "pid=$PPID",
+      'while [ "${pid:-1}" -gt 1 ]; do',
+      '  case "$(ps -o command= -p "$pid")" in *sketch-fast.mjs*) kill -TERM "$pid"; exit 0;; esac',
+      "  pid=$(ps -o ppid= -p \"$pid\" | tr -d ' ')",
+      "done",
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  cpSync(import.meta.dirname, path.join(work, "scripts"), { recursive: true });
+  const run = (args, env = {}) =>
+    spawnSync(process.execPath, [path.join(work, "scripts", "sketch-fast.mjs"), ...args], {
+      cwd: work,
+      encoding: "utf8",
+      env: { ...cwdDecidesRepository(), TMPDIR: tmp, ...env },
+    });
+  return { dir, work, tmp, marker, run };
+}
+
+test("the scratch checkout of --pre is gone after an unmatched --test, a plan-only run and a stop signal", () => {
+  const { dir, work, tmp, marker, run } = scratchFastRepo();
+  try {
+    const ways = [
+      {
+        args: ["--test", "no_such_test"],
+        status: 2,
+        stderr: /no tests\/\*\.gd matched no_such_test/,
+      },
+      { args: ["--test", "fx_library_test", "--dry-run"], status: 0, stderr: /^$/ },
+      { args: ["--base", "main"], stop: true, signal: "SIGTERM" },
+    ];
+    for (const way of ways) {
+      rmSync(marker, { force: true });
+      const ran = run(["--pre", "7", ...way.args], way.stop ? { SKETCH_FAST_TEST_STOP: "1" } : {});
+      const label = way.args.join(" ") + (way.stop ? " (stopped)" : "");
+      assert.equal(ran.signal, way.signal ?? null, `${label}: ${ran.stderr}`);
+      assert.equal(ran.status, way.status ?? null, `${label}: ${ran.stderr}`);
+      if (way.stderr) assert.match(ran.stderr, way.stderr, label);
+      const made = readFileSync(marker, "utf8").trim().split("\n");
+      assert.equal(made.length, 1, `${label}: one scratch checkout was made`);
+      assert.equal(existsSync(made[0]), false, `${label}: ${made[0]} is still on disk`);
+      assert.deepEqual(readdirSync(tmp), [], label);
+      assert.deepEqual(
+        git(["worktree", "list", "--porcelain"], { cwd: work })
+          .split("\n")
+          .filter((line) => line.startsWith("worktree ")).length,
+        1,
+        `${label}: git worktree list still names the scratch checkout`,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a finished run gives every stage row its own length, prints its three longest stages and says when it compares nothing", () => {
+  const { dir, work, run } = scratchFastRepo();
+  try {
+    const ran = run(["--base", "main", "--pre", "7", "--ci-godot-only"]);
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    const head = git(["rev-parse", "HEAD"], { cwd: work });
+    const sentence = `Nothing compared: main plus #7 already contains the head ${head.slice(0, 8)}, so the commit it compares against is the head itself: no file counts as changed and a test red on the head is red on that base too.`;
+    const lines = ran.stdout.trim().split("\n");
+    assert.equal(lines[0], `sketch:fast: ${sentence}`);
+    assert.match(lines.at(-2), /^sketch:fast pass in \d+s on /);
+    assert.ok(lines.at(-2).endsWith(` ${sentence}`), lines.at(-2));
+    assert.match(
+      lines.at(-1),
+      /^longest stages: (?:base checkout|tree hygiene|godot) \d+\.\ds, (?:base checkout|tree hygiene|godot) \d+\.\ds, (?:base checkout|tree hygiene|godot) \d+\.\ds$/,
+    );
+    const receiptDir = path.join(work, "artifacts/local/receipts");
+    const files = readdirSync(receiptDir).filter((file) => file.endsWith(".json"));
+    assert.equal(files.length, 1, files.join(", "));
+    const receipt = JSON.parse(readFileSync(path.join(receiptDir, files[0]), "utf8"));
+    assert.equal(receipt.nothing_compared, sentence);
+    assert.deepEqual(
+      receipt.stages.map((row) => row.name),
+      ["base checkout", "tree hygiene", "godot"],
+    );
+    let end = 0;
+    for (const row of receipt.stages) {
+      assert.ok(Number.isInteger(row.stage_ms) && row.stage_ms >= 0, JSON.stringify(row));
+      assert.ok(Number.isInteger(row.ms) && row.ms >= end, JSON.stringify(row));
+      assert.ok(row.stage_ms <= row.ms, JSON.stringify(row));
+      end = row.ms;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("nothingCompared names a base that already contains the head and the --test form with no base, and stays quiet once the head has merged the base", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-shapes-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    const commit = (file) => {
+      writeFileSync(path.join(dir, file), file);
+      run("add", file);
+      run("commit", "-q", "-m", file);
+    };
+    commit("a");
+    run("switch", "-q", "-c", "feat");
+    commit("f");
+    run("switch", "-q", "main");
+    commit("b");
+    run("switch", "-q", "feat");
+    run("merge", "-q", "--no-edit", "main");
+    const head = run("rev-parse", "HEAD");
+    const ask = (more) => ({ head, base: "main", namedMode: false, baseCheck: true, ...more });
+
+    const mergedBase = run("merge-base", "main", "HEAD");
+    assert.notEqual(mergedBase, head);
+    assert.equal(nothingCompared(ask({ comparedTo: mergedBase })), null);
+
+    run("switch", "-q", "main");
+    run("merge", "-q", "--no-edit", "feat");
+    run("switch", "-q", "feat");
+    const containing = run("merge-base", "main", "HEAD");
+    assert.equal(containing, head);
+    assert.equal(
+      nothingCompared(ask({ comparedTo: containing })),
+      `Nothing compared: main already contains the head ${head.slice(0, 8)}, so the commit it compares against is the head itself: no file counts as changed and a test red on the head is red on that base too.`,
+    );
+    assert.match(
+      nothingCompared(ask({ comparedTo: containing, namedMode: true, pre: ["12", "34"] })),
+      /^Nothing compared: main plus #12, #34 already contains the head /,
+    );
+    assert.equal(
+      nothingCompared(ask({ comparedTo: head, namedMode: true, baseCheck: false })),
+      `Nothing compared: --test without --base-check runs the named tests on the head ${head.slice(0, 8)} alone and checks out no base, so a test red on the head gets no base verdict.`,
+    );
+
+    for (const bad of [
+      { comparedTo: undefined },
+      { comparedTo: "" },
+      { comparedTo: head.slice(0, 8) },
+      { comparedTo: head, head: undefined },
+      { comparedTo: head, base: "" },
+      { comparedTo: head, base: undefined },
+      { comparedTo: head, namedMode: undefined },
+      { comparedTo: head, baseCheck: "yes" },
+    ])
+      assert.throws(() => nothingCompared(ask(bad)), TypeError, JSON.stringify(bad));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("longestStages names the three longest stage rows by their own length, leaves out the tests row when its two parts are listed, and refuses rows it cannot read", () => {
+  const receipt = {
+    stages: [
+      { name: "tree hygiene", ok: true, ms: 400, stage_ms: 400 },
+      { name: "machine slot", ok: true, ms: 90_400, stage_ms: 90_000 },
+      { name: "import", ok: true, ms: 150_400, stage_ms: 60_000 },
+      { name: "boot", ok: true, ms: 170_000, stage_ms: 19_600 },
+      { name: "base import", ok: true, ms: 400_000, stage_ms: 249_600 },
+      { name: "parallel lanes", ok: true, ms: 600_400, stage_ms: 450_000 },
+      { name: "solo tests", ok: true, ms: 4_200_400, stage_ms: 3_600_000 },
+      { name: "tests", ok: true, ms: 4_200_400, stage_ms: 4_050_000 },
+    ],
+  };
+  assert.equal(
+    longestStages(receipt.stages),
+    "longest stages: solo tests 3600.0s, parallel lanes 450.0s, base import 249.6s",
+  );
+  assert.equal(
+    longestStages(receipt.stages.filter((row) => !/^(parallel|solo) /.test(row.name))),
+    "longest stages: tests 4050.0s, base import 249.6s, machine slot 90.0s",
+  );
+  assert.equal(
+    longestStages(receipt.stages.slice(0, 2)),
+    "longest stages: machine slot 90.0s, tree hygiene 0.4s",
+  );
+  for (const bad of [
+    undefined,
+    null,
+    [],
+    {},
+    [{ name: "import", ms: 5 }],
+    [{ stage_ms: 5 }],
+    [null],
+  ])
+    assert.throws(() => longestStages(bad), TypeError, JSON.stringify(bad));
+});
+
+test("unmatchedTestPatterns names each pattern that matches no test, even beside one that does", () => {
+  const allTests = ["tests/fx_library_test.gd", "tests/machine_fx_test.gd"];
+  assert.deepEqual(unmatchedTestPatterns(allTests, ["fx_library_test", "machine_fx_*"]), []);
+  assert.deepEqual(
+    unmatchedTestPatterns(allTests, ["fx_library_test", "fx_libary_test", "tests/kill_*"]),
+    ["fx_libary_test", "tests/kill_*"],
+  );
+  assert.deepEqual(unmatchedTestPatterns(allTests, []), []);
 });
 
 test("resolveNamedTests strips prefixes/suffixes, matches globs, and plan allowBots keeps bot/solo tests direct", () => {
@@ -1397,7 +2338,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     solo: (t) => t.includes("solo_"),
   });
 
-  // 1/1 is identical to unsharded
   const single = shardLanePlan(base, { index: 1, total: 1 }, 4);
   assert.deepEqual(
     single.parallel.map((r) => r.test),
@@ -1408,7 +2348,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     base.solo.map((r) => r.test),
   );
 
-  // Check union == exact original set, disjointness, balance, and deterministic order across N=2,3,4
   for (const total of [2, 3, 4]) {
     const shards = Array.from({ length: total }, (_, i) =>
       shardLanePlan(base, { index: i + 1, total }, 4),
@@ -1424,7 +2363,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
         assert.equal(seenSolo.has(row.test), false, `duplicate solo ${row.test}`);
         seenSolo.add(row.test);
       }
-      // Tier 0 tests stay ahead of tier > 0 tests inside each shard's parallel slice
       let seenNonZero = false;
       for (const row of s.parallel) {
         if (row.tier === 0) assert.equal(seenNonZero, false);
@@ -1443,7 +2381,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     );
   }
 
-  // Balance check on 2 shards: both parallel and solo ms should be closely balanced
   const s1 = shardLanePlan(base, { index: 1, total: 2 }, 4);
   const s2 = shardLanePlan(base, { index: 2, total: 2 }, 4);
   const pSum = (s) => s.parallel.reduce((a, r) => a + r.ms, 0);
@@ -1453,7 +2390,6 @@ test("shardLanePlan partitions parallel and solo tests disjointly, balances esti
     Math.abs(soloSum(s1) - soloSum(s2)) <= 15_000,
     `solo sums ${soloSum(s1)} vs ${soloSum(s2)}`,
   );
-  // Shard 1/2 determinism
   assert.deepEqual(
     shardLanePlan(base, { index: 1, total: 2 }, 4).parallel.map((r) => r.test),
     s1.parallel.map((r) => r.test),
@@ -1484,7 +2420,7 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
     "scripts/palette-gd.test.mjs": "",
     "scripts/far-faults.test.mjs": "",
   };
-  const coveredByCi = ["scripts/sketch-lint.test.mjs"];
+  const coveredByCi = ["scripts/sketch-lint.test.mjs", "tests/palette-kit.test.js"];
   const args = {
     changedNode: ["scripts/sketch-lint.mjs", "scripts/audio-gate.mjs"],
     changedGodot: ["src/core/palette.gd", "assets/models/park/props/dam/barrel.glb"],
@@ -1494,12 +2430,15 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
   };
   assert.deepEqual(selectStage1NodeTests({ ...args, ciGodotOnly: false }), [
     "scripts/audio-gate.test.mjs",
+    "scripts/budget-audit.test.mjs",
     "scripts/far-faults.test.mjs",
     "scripts/palette-gd.test.mjs",
     "scripts/sketch-lint.test.mjs",
+    "tests/palette-kit.test.js",
   ]);
   assert.deepEqual(selectStage1NodeTests({ ...args, ciGodotOnly: true, isPrimaryShard: true }), [
     "scripts/audio-gate.test.mjs",
+    "scripts/budget-audit.test.mjs",
     "scripts/far-faults.test.mjs",
     "scripts/palette-gd.test.mjs",
   ]);
@@ -1507,4 +2446,416 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
     selectStage1NodeTests({ ...args, ciGodotOnly: true, isPrimaryShard: false }),
     [],
   );
+});
+
+test("interpretBatchOutput keeps a macOS batch whose exit lines hold the resources line and flags it for the leak warning", () => {
+  const tests = ["tests/a_test.gd", "tests/b_test.gd"];
+  const output = [
+    "BATCH START tests/a_test.gd",
+    "a_test: PASS (1 checks)",
+    "BATCH END tests/a_test.gd exit=0 ms=15",
+    "BATCH START tests/b_test.gd",
+    "b_test: PASS (1 checks)",
+    "BATCH END tests/b_test.gd exit=0 ms=18",
+    "BATCH DONE 2 tests",
+    "ERROR: 1 resources still in use at exit (run with --verbose for details).",
+  ].join("\n");
+  const onMac = interpretBatchOutput(output, tests, { code: 0, platform: "darwin" });
+  assert.deepEqual([onMac.runs.length, onMac.outsideError, onMac.linuxLeak], [2, false, true]);
+  const onLinux = interpretBatchOutput(output, tests, { code: 0, platform: "linux" });
+  assert.deepEqual([onLinux.runs.length, onLinux.outsideError], [0, true]);
+  assert.deepEqual(onLinux.unfinished, tests);
+  const quiet = interpretBatchOutput(output.replace(/\nERROR: .*$/, ""), tests, {
+    code: 0,
+    platform: "darwin",
+  });
+  assert.equal(quiet.linuxLeak, false);
+});
+
+test("a red run keeps what the known-red rule needs after its log is dropped, as keepRed drops it before confirm", () => {
+  const ledger = [
+    "test\tkind\tcause\towner\tadded\treview\tcheck",
+    "a_test\tred\tred on main at 0d422144b on 2026-11-28: why\tcoordinator\t2026-11-28\t2026-12-05\tstage 1: draw matches",
+  ].join("\n");
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-keep-red-"));
+  try {
+    keptRedShapes(tmp, ledger);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+function keptRedShapes(tmp, ledger) {
+  writeFileSync(path.join(tmp, "not-a-folder"), "");
+  const settle = (res, folder = "logs") => {
+    const records = [];
+    const said = [];
+    const keepRed = redRunKeeper({
+      records,
+      directory: path.join(tmp, folder),
+      root: tmp,
+      head: "a".repeat(40),
+      base: "b".repeat(40),
+      log: (line) => said.push(line),
+    });
+    const run = godotRun("tests/a_test.gd", res, {
+      started: Date.now(),
+      killed: false,
+      platform: "linux",
+    });
+    assert.equal(typeof run.output, "string");
+    const kept = keepRed("head")(run);
+    assert.equal("output" in kept, false, "keepRed drops the log from the run it hands on");
+    assert.equal(records.length, 1);
+    if (folder === "logs") {
+      assert.equal(records[0].log, `logs/a_test.head-1.log`);
+      assert.match(readFileSync(path.join(tmp, records[0].log), "utf8"), /-> FAIL/);
+    } else {
+      assert.equal(records[0].log, null);
+      assert.match(said[0], /not written .*; the verdict still stands$/);
+    }
+    return mainRedLedger(parseLedger(ledger).rows, { today: "2026-11-30" }).settle(
+      "tests/a_test.gd",
+      { kind: "pr-red", newChecks: [] },
+      [kept],
+    ).kind;
+  };
+  const red = "[stage 1: draw matches] got 1 -> FAIL\na_test: FAIL (1 of 9 checks)\n";
+  assert.equal(settle({ exit: 1, signal: null, timedOut: false, output: red }), "main-red");
+  assert.equal(
+    settle({ exit: 1, signal: null, timedOut: false, output: red }, "not-a-folder/logs"),
+    "main-red",
+    "a log that cannot be written leaves the failure record",
+  );
+  assert.equal(
+    settle({ exit: null, signal: "SIGSEGV", timedOut: false, output: red }),
+    "pr-red",
+    "a crash after the covered check",
+  );
+  assert.equal(
+    settle({ exit: 1, signal: null, timedOut: false, output: `FAIL: abandoned\n${red}` }),
+    "pr-red",
+    "a FAIL line the row does not name",
+  );
+  assert.equal(
+    settle({ exit: 1, signal: null, timedOut: false, output: red.replace(/a_test: FAIL.*\n/, "") }),
+    "pr-red",
+    "no verdict line",
+  );
+  const green = godotRun(
+    "tests/a_test.gd",
+    { exit: 0, signal: null, timedOut: false, output: "a_test: PASS (9 checks)\n" },
+    { started: Date.now(), killed: false, platform: "linux" },
+  );
+  assert.deepEqual([green.ok, green.failure], [true, null]);
+}
+
+test("a listed test is a known red only when every run of it qualifies, its first run in a warm batch included", () => {
+  const ledger = [
+    "test\tkind\tcause\towner\tadded\treview\tcheck",
+    "a_test\tred\tred on main at 0d422144b on 2026-11-28: why\tcoordinator\t2026-11-28\t2026-12-05\tstage 1: draw matches",
+  ].join("\n");
+  const settle = (runs) => {
+    const lines = [];
+    const kind = mainRedLedger(parseLedger(ledger).rows, {
+      log: (line) => lines.push(line),
+      today: "2026-11-30",
+    }).settle("tests/a_test.gd", { kind: "pr-red", newChecks: [] }, runs).kind;
+    return { kind, said: lines.at(-1) };
+  };
+  const alone = (output, res = {}) =>
+    godotRun(
+      "tests/a_test.gd",
+      { exit: 1, signal: null, timedOut: false, output, ...res },
+      { started: Date.now(), killed: false, platform: "linux" },
+    );
+  const listed = "[stage 1: draw matches] got 1 -> FAIL\na_test: FAIL (1 of 9 checks)\n";
+  const other = "[stage 2: draw matches] got 1 -> FAIL\na_test: FAIL (1 of 9 checks)\n";
+  const green = "[b] ok -> PASS\nb_test: PASS (1 checks)\n";
+  const batch = (...sections) =>
+    interpretBatchOutput(
+      [
+        ...sections.flatMap(([test, body, exit]) => [
+          `BATCH START ${test}`,
+          ...body.trimEnd().split("\n"),
+          `BATCH END ${test} exit=${exit} ms=10`,
+        ]),
+        `BATCH DONE ${sections.length} tests`,
+      ].join("\n"),
+      sections.map(([test]) => test),
+      { code: Math.max(...sections.map(([, , exit]) => exit)), platform: "linux" },
+    ).runs.find((run) => run.test === "tests/a_test.gd");
+
+  const both = settle([alone(listed), alone(listed)]);
+  assert.equal(both.kind, "main-red");
+  assert.match(both.said, /^ {2}known red on main: a_test /);
+  for (const [why, bad, said] of [
+    ["a check its row does not name", alone(other), /does not name: stage 2: draw matches;/],
+    ["a crash", alone(listed, { exit: null, signal: "SIGSEGV" }), /stopped \(SIGSEGV\)/],
+    ["a kill at its limit", alone(listed, { exit: null, timedOut: true }), /stopped \(time-out\)/],
+    ["an error line", alone(`SCRIPT ERROR: x\n${listed}`), /does not name: ERROR-LINE;/],
+  ]) {
+    const firstBad = settle([bad, alone(listed)]);
+    assert.equal(firstBad.kind, "pr-red", `the first run bad: ${why}`);
+    assert.match(firstBad.said, /counts as this change's red: run 1 of 2: /, why);
+    assert.match(firstBad.said, said, why);
+    const rerunBad = settle([alone(listed), bad]);
+    assert.equal(rerunBad.kind, "pr-red", `the rerun bad: ${why}`);
+    assert.match(rerunBad.said, /counts as this change's red: run 2 of 2: /, why);
+    assert.match(rerunBad.said, said, why);
+  }
+
+  const inBatch = batch(["tests/a_test.gd", listed, 1], ["tests/b_test.gd", green, 0]);
+  assert.deepEqual(inBatch.failure, {
+    labels: ["stage 1: draw matches"],
+    errorLine: false,
+    failVerdict: true,
+  });
+  assert.equal(
+    batch(["tests/a_test.gd", green.replaceAll("b_test", "a_test"), 0]).failure,
+    null,
+    "a green batch run carries no failure",
+  );
+  assert.equal(settle([inBatch, alone(listed), alone(listed)]).kind, "main-red");
+  for (const [why, first, said] of [
+    [
+      "a check its row does not name",
+      batch(["tests/a_test.gd", other, 1], ["tests/b_test.gd", green, 0]),
+      /does not name: stage 2: draw matches;/,
+    ],
+    [
+      "an error line in its own part of the batch",
+      batch(["tests/a_test.gd", `ERROR: x\n${listed}`, 1]),
+      /does not name: ERROR-LINE;/,
+    ],
+    [
+      "an error line in another test's part, which may be this test's",
+      batch(["tests/a_test.gd", listed, 1], ["tests/b_test.gd", `SCRIPT ERROR: y\n${green}`, 0]),
+      /does not name: ERROR-LINE;/,
+    ],
+    [
+      "no FAIL verdict line",
+      batch(["tests/a_test.gd", listed.replace(/a_test: FAIL.*\n/, ""), 1]),
+      /ended without its FAIL verdict line/,
+    ],
+    ["an exit code the driver gave", batch(["tests/a_test.gd", listed, 70]), /exit code 70/],
+  ]) {
+    const result = settle([first, alone(listed), alone(listed)]);
+    assert.equal(result.kind, "pr-red", why);
+    assert.match(result.said, /counts as this change's red: run 1 of 3 \(in a warm batch\): /, why);
+    assert.match(result.said, said, why);
+  }
+});
+
+test("a warm-batch run that was cut short or thrown away reaches the known-red rule with the test's later runs, and never qualifies", async () => {
+  const ledger = [
+    "test\tkind\tcause\towner\tadded\treview\tcheck",
+    "a_test\tred\tred on main at 0d422144b on 2026-11-28: why\tcoordinator\t2026-11-28\t2026-12-05\tstage 1: draw matches",
+    "b_test\tred\tred on main at 0d422144b on 2026-11-28: why\tcoordinator\t2026-11-28\t2026-12-05\tstage 1: draw matches",
+  ].join("\n");
+  const listed = "[stage 1: draw matches] got 1 -> FAIL\na_test: FAIL (1 of 9 checks)";
+  const green = (name) => `[ok] fine -> PASS\n${name}: PASS (1 checks)`;
+  const alone = (output = listed) =>
+    godotRun(
+      "tests/a_test.gd",
+      { exit: 1, signal: null, timedOut: false, output },
+      { started: Date.now(), killed: false, platform: "linux" },
+    );
+  const tests = ["tests/a_test.gd", "tests/b_test.gd", "tests/c_test.gd"];
+  const rows = tests.map((test) => ({ test, ms: 100 }));
+  const part = (test, body, exit) => [
+    `BATCH START ${test}`,
+    body,
+    ...(exit === undefined ? [] : [`BATCH END ${test} exit=${exit} ms=10`]),
+  ];
+  const interpret = (lines, options) =>
+    interpretBatchOutput(lines.join("\n"), tests, { platform: "linux", ...options });
+  const settleRequeued = (batch, test = "tests/a_test.gd") => {
+    const row = requeuedRows(rows, batch).find((entry) => entry.test === test);
+    assert.equal(row.alone, true);
+    const lines = [];
+    const first = alone();
+    const kind = mainRedLedger(parseLedger(ledger).rows, {
+      log: (line) => lines.push(line),
+      today: "2026-11-30",
+    }).settle(
+      test,
+      { kind: "pr-red", newChecks: [] },
+      runsToSettle(row.earlier, first, { reruns: [alone()] }),
+    ).kind;
+    return { kind, said: lines.at(-1), earlier: row.earlier };
+  };
+
+  const crashed = interpret(
+    [...part("tests/b_test.gd", green("b_test"), 0), ...part("tests/a_test.gd", listed)],
+    { code: null, signal: "SIGSEGV" },
+  );
+  assert.deepEqual(crashed.unfinished, tests, "a crash throws the whole batch away");
+  const cut = settleRequeued(crashed);
+  assert.equal(
+    cut.kind,
+    "pr-red",
+    "the listed test crashed the batch, then failed only its check twice",
+  );
+  assert.match(
+    cut.said,
+    /counts as this change's red: run 1 of 3 \(in a warm batch\): the warm batch ended while it ran, before its BATCH END line, so this run cannot speak for the test$/,
+  );
+  assert.equal(
+    requeuedRows(rows, crashed).find((row) => row.test === "tests/c_test.gd").earlier.length,
+    0,
+    "a test that had not started did not run, so it carries nothing",
+  );
+  const passedThenRed = settleRequeued(crashed, "tests/b_test.gd");
+  assert.equal(passedThenRed.kind, "pr-red", "green in a thrown-away batch, then red alone");
+  assert.match(
+    passedThenRed.said,
+    /run 1 of 3 \(in a warm batch\): its warm batch was discarded \(an unexpected exit\)/,
+  );
+
+  const keptCut = interpret(
+    [...part("tests/b_test.gd", green("b_test"), 0), ...part("tests/a_test.gd", listed)],
+    { code: 0 },
+  );
+  assert.deepEqual(
+    [keptCut.outsideError, keptCut.unexpectedExit, keptCut.runs.map((run) => run.test)],
+    [false, false, ["tests/b_test.gd"]],
+    "the batch is kept: it exited 0 and its finished test passed",
+  );
+  assert.deepEqual(keptCut.unfinished, ["tests/a_test.gd", "tests/c_test.gd"]);
+  const cutInKept = settleRequeued(keptCut);
+  assert.equal(
+    cutInKept.kind,
+    "pr-red",
+    "the listed test was cut from a kept batch, then failed only its check twice",
+  );
+  assert.match(
+    cutInKept.said,
+    /counts as this change's red: run 1 of 3 \(in a warm batch\): the warm batch ended while it ran, before its BATCH END line, so this run cannot speak for the test$/,
+  );
+  assert.deepEqual(
+    cutInKept.earlier.map((run) => [run.test, run.batched, run.failure]),
+    [["tests/a_test.gd", true, null]],
+  );
+
+  const sleeper = [
+    `console.log(${JSON.stringify(part("tests/a_test.gd", listed, 1).join("\n"))});`,
+    `console.log(${JSON.stringify(part("tests/b_test.gd", "[ok] begun -> PASS").join("\n"))});`,
+    "setTimeout(() => {}, 60000);",
+  ].join("\n");
+  const limited = await runProcess(process.execPath, ["-e", sleeper], { timeoutMs: 1500 });
+  assert.equal(limited.timedOut, true, "the batch ran past its total time limit");
+  const stopped = interpret(limited.output.split("\n"), {
+    code: limited.exit,
+    signal: limited.signal,
+  });
+  assert.equal(
+    stopped.unexpectedExit,
+    true,
+    `a batch stopped at its time limit: exit ${limited.exit} ${limited.signal}`,
+  );
+  assert.deepEqual(
+    [stopped.runs, stopped.unfinished],
+    [[], tests],
+    "the stopped batch is thrown away whole",
+  );
+  const redBeforeStop = settleRequeued(stopped);
+  assert.equal(
+    redBeforeStop.kind,
+    "pr-red",
+    "red in a batch stopped at its time limit, then red alone",
+  );
+  assert.match(
+    redBeforeStop.said,
+    /run 1 of 3 \(in a warm batch\): its warm batch was discarded \(an unexpected exit\)/,
+  );
+  const runningAtStop = settleRequeued(stopped, "tests/b_test.gd");
+  assert.equal(runningAtStop.kind, "pr-red");
+  assert.match(
+    runningAtStop.said,
+    /run 1 of 3 \(in a warm batch\): the warm batch ended while it ran, before its BATCH END line/,
+  );
+
+  const outside = interpret(
+    [...part("tests/a_test.gd", listed, 1), "BATCH DONE 1 tests", "SCRIPT ERROR: leaked timer"],
+    { code: 1 },
+  );
+  assert.equal(outside.outsideError, true);
+  const tainted = settleRequeued(outside);
+  assert.equal(tainted.kind, "pr-red", "red in a batch tainted by an error outside every part");
+  assert.match(
+    tainted.said,
+    /run 1 of 3 \(in a warm batch\): its warm batch was discarded \(an error line outside every test's part\), so this run cannot speak for the test$/,
+  );
+  assert.equal(tainted.earlier[0].failure.errorLine, true);
+  assert.equal("output" in tainted.earlier[0], false);
+
+  const zeroes = interpret(
+    [...part("tests/a_test.gd", listed, 0), ...part("tests/b_test.gd", green("b_test"), 0)],
+    { code: 1 },
+  );
+  assert.equal(zeroes.unexpectedExit, true);
+  const unexpected = settleRequeued(zeroes);
+  assert.equal(unexpected.kind, "pr-red", "the batch exited 1 while every finished test exited 0");
+  assert.match(unexpected.said, /its warm batch was discarded \(an unexpected exit\)/);
+
+  const errorInCut = interpret(
+    [...part("tests/a_test.gd", listed, 1), ...part("tests/b_test.gd", "SCRIPT ERROR: y")],
+    { code: 1 },
+  );
+  assert.deepEqual([errorInCut.outsideError, errorInCut.unexpectedExit], [false, false]);
+  assert.equal(errorInCut.runs[0].failure.errorLine, true, "an error line in the cut part counts");
+  assert.deepEqual(errorInCut.unfinished, ["tests/b_test.gd", "tests/c_test.gd"]);
+  const inCut = mainRedLedger(parseLedger(ledger).rows, { today: "2026-11-30" }).settle(
+    "tests/a_test.gd",
+    { kind: "pr-red", newChecks: [] },
+    runsToSettle([errorInCut.runs[0]], alone(), { reruns: [alone()] }),
+  ).kind;
+  assert.equal(inCut, "pr-red");
+
+  const clean = interpret(
+    [
+      ...part("tests/a_test.gd", listed, 1),
+      ...part("tests/b_test.gd", green("b_test"), 0),
+      ...part("tests/c_test.gd", green("c_test"), 0),
+      "BATCH DONE 3 tests",
+    ],
+    { code: 1 },
+  );
+  assert.deepEqual([clean.unfinished, clean.earlier], [[], {}]);
+  assert.equal(
+    mainRedLedger(parseLedger(ledger).rows, { today: "2026-11-30" }).settle(
+      "tests/a_test.gd",
+      { kind: "pr-red", newChecks: [] },
+      runsToSettle([clean.runs[0]], alone(), { reruns: [alone()] }),
+    ).kind,
+    "main-red",
+    "a clean batch with the listed check only, then alone and rerun listed",
+  );
+
+  const twice = requeuedRows(
+    rows.map((row) => ({ ...row, earlier: [{ test: row.test, first: true }] })),
+    crashed,
+  ).find((row) => row.test === "tests/a_test.gd");
+  assert.deepEqual(
+    twice.earlier.map((run) => (run.first ? "first" : run.discarded ? "cut" : "?")),
+    ["first", "cut"],
+    "a test requeued again keeps every earlier run",
+  );
+  assert.throws(
+    () => requeuedRows([rows[0]], crashed),
+    /tests\/b_test\.gd came back from a batch it was not in/,
+  );
+  for (const bad of [
+    [undefined, { reruns: [] }],
+    [[], {}],
+    [[], undefined],
+  ])
+    assert.throws(() => runsToSettle(bad[0], alone(), bad[1]), TypeError);
+  assert.deepEqual(runsToSettle(["batch"], "first", { reruns: ["rerun", "more"] }), [
+    "batch",
+    "first",
+    "rerun",
+    "more",
+  ]);
 });

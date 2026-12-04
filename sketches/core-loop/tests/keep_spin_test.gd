@@ -65,14 +65,14 @@ func _run() -> void:
 	_spawn(Vector3(0.0, 400.0, 0.0))
 	for i in 6:
 		await physics_frame
-	_player._rigid.angular_velocity = SPIN
+	_player.body().angular_velocity = SPIN
 	for i in 3:
 		await physics_frame
-	var held_before: Vector3 = _player._rigid.angular_velocity
+	var held_before: Vector3 = _player.body().angular_velocity
 	_player.set_velocity_now(LAUNCH)
 	await physics_frame
 	await physics_frame
-	var body_after: Vector3 = _player._rigid.angular_velocity
+	var body_after: Vector3 = _player.body().angular_velocity
 	var across: Dictionary = await _spin_over(10)
 	t.check("body spin before the set is the injected yaw", held_before.dot(Vector3.UP) > 6.0, "got %s" % held_before)
 	t.check("body still takes the forced floor-roll spin (physics untouched)", body_after.dot(Vector3.UP) < 2.0 and body_after.length() > 3.0,
@@ -85,7 +85,7 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	t.check("fixture is grounded", _player.state.grounded, "grounded=%s" % _player.state.grounded)
-	_player._rigid.angular_velocity = SPIN
+	_player.body().angular_velocity = SPIN
 	_player.set_velocity_now(Vector3(5.0, 0.0, 0.0))
 	t.check("grounded set starts no carried spin", not _player._spin_on, "spin_on=%s" % _player._spin_on)
 	await _more()
@@ -101,7 +101,7 @@ func _airborne_spin() -> void:
 	_spawn(Vector3(0.0, 400.0, 0.0))
 	for i in 6:
 		await physics_frame
-	_player._rigid.angular_velocity = SPIN
+	_player.body().angular_velocity = SPIN
 	for i in 3:
 		await physics_frame
 
@@ -109,7 +109,7 @@ func _airborne_spin() -> void:
 func _more() -> void:
 	# A direct body set (the rivet line haul and the reactor ride call this, not the player's).
 	await _airborne_spin()
-	_player._rigid.set_velocity_now(LAUNCH)
+	_player.body().set_velocity_now(LAUNCH)
 	await physics_frame
 	await physics_frame
 	var direct: Dictionary = await _spin_over(10)
@@ -146,7 +146,7 @@ func _more() -> void:
 	_spawn(Vector3(0.0, 3.0, 0.0))
 	for i in 4:
 		await physics_frame
-	_player._rigid.angular_velocity = SPIN
+	_player.body().angular_velocity = SPIN
 	_player.set_velocity_now(Vector3(0.0, 0.0, 0.0))
 	await process_frame
 	_player._spin_basis = Basis(Vector3(1.0, 1.0, 0.0).normalized(), 2.0)
@@ -182,7 +182,7 @@ func _more() -> void:
 	var gap := 0.0
 	for i in 40:
 		await process_frame
-		gap = _turn(_player._rigid.global_transform.basis, _player.shown_transform().basis)
+		gap = _turn(_player.body().global_transform.basis, _player.shown_transform().basis)
 		if gap > 0.02:
 			break
 	_player._keep_spin()

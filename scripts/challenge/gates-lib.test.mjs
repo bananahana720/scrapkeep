@@ -8,6 +8,7 @@ import {
   SEEDS,
   STAGES,
   driverAudioReads,
+  driverAuditReads,
   evaluateGates,
   gate1,
   gate2,
@@ -475,6 +476,74 @@ test("tools/bot_driver.gd makes no audio or beat reads", () => {
     "utf8",
   );
   assert.deepEqual(driverAudioReads(kite), []);
+  const sketch = new URL("../../sketches/core-loop/", import.meta.url);
+  const audit = driverAuditReads((file) => readFileSync(new URL(file, sketch), "utf8"));
+  assert.deepEqual(audit.files, [
+    "tools/bot_driver.gd",
+    "tools/bot_kite.gd",
+    "tools/bot_fairness.gd",
+    "tools/bot_loops.gd",
+    "tools/bot_brindle_rings.gd",
+    "tools/bot_climb.gd",
+    "tools/bot_cadence.gd",
+    "tools/bot_gate_props.gd",
+    "tools/skill_band.gd",
+  ]);
+  assert.deepEqual(audit.hits, []);
+});
+
+test("the driver audit reads each tools script the driver preloads and fails on what it cannot read", () => {
+  const driver = [
+    'const A := preload("res://tools/bot_a.gd")',
+    '# const B := preload("res://tools/bot_b.gd")',
+    'const C := preload("res://src/c.gd")',
+  ].join("\n");
+  const sources = {
+    "tools/bot_driver.gd": driver,
+    "tools/bot_a.gd": "var o = game.presentation.audio.beat_offset_s()\n",
+  };
+  const read = (file) => {
+    if (!(file in sources)) throw new Error(`ENOENT ${file}`);
+    return sources[file];
+  };
+  const audit = driverAuditReads(read);
+  assert.deepEqual(audit.files, ["tools/bot_driver.gd", "tools/bot_a.gd"]);
+  assert.ok(audit.hits.length >= 1);
+  assert.deepEqual([...new Set(audit.hits.map((hit) => hit.file))], ["tools/bot_a.gd"]);
+  assert.throws(() => driverAuditReads(() => ""), /tools\/bot_driver\.gd read empty/);
+  assert.throws(
+    () => driverAuditReads((file) => (file === "tools/bot_driver.gd" ? driver : "")),
+    /tools\/bot_a\.gd read empty/,
+  );
+  assert.throws(
+    () => driverAuditReads(() => 'const C := preload("res://src/c.gd")\n'),
+    /preloads no tools script/,
+  );
+  assert.throws(
+    () => driverAuditReads((file) => read(file === "tools/bot_a.gd" ? "tools/missing.gd" : file)),
+    /ENOENT tools\/missing\.gd/,
+  );
+});
+
+test("the driver audit follows preloads past the first level, reads each script once and fails on an empty read at depth two", () => {
+  const sources = {
+    "tools/bot_driver.gd": 'const A := preload("res://tools/bot_a.gd")\n',
+    "tools/bot_a.gd": 'const B := preload("res://tools/bot_b.gd")\n',
+    "tools/bot_b.gd":
+      'const A := preload("res://tools/bot_a.gd")\nvar o = game.presentation.audio.beat_offset_s()\n',
+  };
+  const read = (file) => {
+    if (!(file in sources)) throw new Error(`ENOENT ${file}`);
+    return sources[file];
+  };
+  const audit = driverAuditReads(read);
+  assert.deepEqual(audit.files, ["tools/bot_driver.gd", "tools/bot_a.gd", "tools/bot_b.gd"]);
+  assert.ok(audit.hits.length >= 1);
+  assert.deepEqual([...new Set(audit.hits.map((hit) => hit.file))], ["tools/bot_b.gd"]);
+  assert.throws(
+    () => driverAuditReads((file) => (file === "tools/bot_b.gd" ? "" : read(file))),
+    /tools\/bot_b\.gd read empty/,
+  );
 });
 
 test("gate 4 sizes a stage by the runs a seed was given, and is parked", () => {

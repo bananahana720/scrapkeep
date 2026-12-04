@@ -2,12 +2,12 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 
 const PRIORITY := 1
-const WORLD_MASK := 1
 const TRACER_LIFE := 0.24
 const TRACER_CAP := 12
 const RING_SEGMENTS := 36
@@ -140,7 +140,7 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3, 
 		var yaw_ang := u * half_rad
 		var pitch_ang := -0.08 + 0.04 * absf(u)
 		var dir := (fwd * cos(yaw_ang) + right * sin(yaw_ang) + up * pitch_ang).normalized()
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * max_range, WORLD_MASK))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * max_range, PhysicsLayers.WORLD_MASK))
 		if hit.is_empty():
 			continue
 		var pt: Vector3 = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * SURFACE_LIFT
@@ -197,7 +197,7 @@ static func scan_kest_sightline(space: PhysicsDirectSpaceState3D, eye: Vector3, 
 				continue
 			var seam_at := centre
 			var toward := (centre - eye).normalized()
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, centre + toward * 0.5, WORLD_MASK))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, centre + toward * 0.5, PhysicsLayers.WORLD_MASK))
 			if not hit.is_empty() and hit.get("collider") == own_body:
 				seam_at = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * SURFACE_LIFT
 			(result["destructible_seams"] as Array).append({
@@ -218,7 +218,7 @@ static func _has_line_of_sight(space: PhysicsDirectSpaceState3D, eye: Vector3, t
 	var dist := eye.distance_to(target)
 	if dist <= 0.15:
 		return true
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, target, WORLD_MASK))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, target, PhysicsLayers.WORLD_MASK))
 	if hit.is_empty():
 		return true
 	if allow_collider != null and hit.get("collider") == allow_collider:

@@ -1,6 +1,7 @@
 extends Node
 
 const Terrain := preload("res://src/world/terrain.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
@@ -21,7 +22,6 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -29,7 +29,7 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const WARDEN_FIGHT := "warden"
 
 
@@ -271,9 +271,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions()
 	var m = terrain.map()
 	_host_destructibles(m)
-	if "swaps" in m:
-		for id in m.swaps:
-			m.apply_swap(id, false)
+	for id in m.swaps:
+		m.apply_swap(id, false)
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
@@ -445,10 +444,10 @@ func _physics_process(delta: float) -> void:
 			ctx.events.pressure_changed.emit(0.0)
 	if not calm_bay:
 		events.set_clock_tier(director.effective_tier())
+		var sound = ctx.audio()
 		_publish(events.advance(delta, ball, velocity, {
 			"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
-		}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-			if ctx.root.get("presentation") != null else {})))
+		}.merged(sound.park_transport(events.stage_time + delta) if sound != null else {})))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
@@ -640,7 +639,7 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 
 func _breach_strike(opened: Array[String], at: Vector3, strength: float) -> void:
 	const Augments := preload("res://src/movement/augments.gd")
-	var enemies := get_tree().get_nodes_in_group("enemy").filter(func(e):
+	var enemies := get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e):
 		return is_instance_valid(e) and not (e.has_method("is_dead") and e.is_dead()) and e.global_position.y < at.y - 2.0)
 	var force := Augments.SLAM_KNOCK * strength
 	for i in breach.under(opened, enemies.map(func(e): return e.global_position)):
@@ -686,20 +685,20 @@ func _author_director(def := {}) -> void:
 
 
 func director_alive() -> int:
-	return maxi(0, get_tree().get_nodes_in_group("enemy").size() - activities.standing())
+	return maxi(0, get_tree().get_nodes_in_group(Groups.ENEMY).size() - activities.standing())
 
 
 func _dismiss_left_packs() -> void:
 	var at: Vector3 = ctx.player.ball_position()
 	var ball := Vector2(at.x, at.z)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not enemy is Node3D or not enemy.has_meta("pack_seq") or enemy.has_meta("elite_pack") or enemy.has_meta("yard_crew"):
 			continue
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		if Director.leaves(Vector2(enemy.global_position.x, enemy.global_position.z), ball):
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
+			enemy.remove_from_group(Groups.ENEMY)
+			enemy.remove_from_group(Groups.ENEMY_SHOT)
 			enemy.queue_free()
 
 
@@ -708,7 +707,7 @@ func director_held() -> int:
 	var ball := Vector2(at.x, at.z)
 	var held := 0
 	var total := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not enemy is Node3D or activities.keeps(enemy):
 			continue
 		total += 1
@@ -875,7 +874,7 @@ func _watch_layer(delta: float, ball: Vector3) -> void:
 	_chute_clock = maxf(0.0, _chute_clock - delta)
 	_skylight_clock = maxf(0.0, _skylight_clock - delta)
 	_glide_clock = maxf(0.0, _glide_clock - delta)
-	if "marble_path" in m and m._polyline_channel(ball.x, ball.z, m.marble_path, m.MARBLE_HALF, m.MARBLE_WALL)[1] > 0.5:
+	if "marble_path" in m and m.in_marble_chute(ball.x, ball.z):
 		_chute_clock = 3.0
 	if absf(ball.x - m.SKYLIGHT_X) < m.SKYLIGHT_DEPTH and ball.z > m.SKYLIGHT_Z.x and ball.z < m.SKYLIGHT_Z.y:
 		_skylight_clock = 3.0
@@ -938,7 +937,7 @@ func _open_pick(stage: int) -> void:
 		_picks_waiting.append(stage)
 		return
 	tree.open_checkpoint()
-	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+	ctx.run.mark_pick_opened(stage)
 
 
 func _first_of_world(stage: int) -> bool:
@@ -954,7 +953,7 @@ func _on_class_rise(heft_class: int, _heft: float) -> void:
 
 
 func _deliver_class_picks() -> void:
-	if _class_picks_owed <= 0 or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
+	if _class_picks_owed <= 0 or not _pick_calm() or (ctx.flow != null and ctx.flow.warden_fight_live()):
 		return
 	var tree = ctx.player.tree if "tree" in ctx.player else null
 	if tree == null:
@@ -977,5 +976,5 @@ func _deliver_waiting_picks() -> void:
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:
 		tree.open_checkpoint()
-		ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+		ctx.run.mark_pick_opened(stage)
 	_picks_waiting.clear()

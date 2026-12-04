@@ -397,15 +397,15 @@ func _test_combat_cleanup_p0_3() -> void:
 	var combat = game.combat
 
 	# (a) stage_content_cleared resets cards, escape state, and line_load.
-	combat.plate = {"at": Vector3.ZERO, "until": combat._clock + 5.0}
-	combat.link_group = {"ids": [1], "until": combat._clock + 5.0, "spent": false}
-	combat.clip_post = {"at": Vector3.ZERO, "until": combat._clock + 5.0, "shape": {}}
+	combat.tally_kit.plate = {"at": Vector3.ZERO, "until": combat._clock + 5.0}
+	combat.tally_kit.link_group = {"ids": [1], "until": combat._clock + 5.0, "spent": false}
+	combat.tally_kit.clip_post = {"at": Vector3.ZERO, "until": combat._clock + 5.0, "shape": {}}
 	combat._escape = {"piece": "test", "style": "lane", "until": combat._clock + 5.0}
 	combat.escape_lane = {"from": Vector3.ZERO, "dir": Vector3.FORWARD, "length": 10.0, "half_width": 2.0, "friction": 0.1, "hold": 10.0, "until": combat._clock + 5.0}
 	combat._line_load = {"id": "line_reel", "fraction": 1.0, "left": 4.0}
 	game.events.stage_content_cleared.emit("arena")
 	_t.check("P0 #3a: stage_content_cleared clears cards, escape, escape_lane, line_load",
-		combat.plate.is_empty() and combat.link_group.is_empty() and combat.clip_post.is_empty()
+		combat.tally_kit.plate.is_empty() and combat.tally_kit.link_group.is_empty() and combat.tally_kit.clip_post.is_empty()
 		and combat._escape.is_empty() and combat.escape_lane.is_empty() and combat._line_load.is_empty())
 
 	# (b) player_died clears _strips, _bells, _aftershocks, _rakes, _line_load, _cast_pending, _bite_pending.
@@ -451,7 +451,7 @@ func _test_combat_door_caps_mark_free_p0_4() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
 	var enemy := _spawn_chaser(game, game.player.ball_position() + Vector3(0.0, 0.0, -5.0))
-	combat._cannon_expose(enemy, 0.5, "plate")
+	combat.cannon_expose(enemy, 0.5, "plate")
 	var id := enemy.get_instance_id()
 	var mark: Node = enemy.get_node_or_null("CannonExposure")
 	_t.check("P0 #4 precondition: CannonExposure attached and tracked", mark != null and combat._exposed.has(id))
@@ -480,9 +480,9 @@ func _test_combat_second_bell_p0_5() -> void:
 	game.run.parts.assign(["second_bell"])
 	game.build.recompute()
 	game.tuning.set_mod("weapon_damage", 1.5)
-	var shape: Dictionary = combat._plate_geometry(1.0)
+	var shape: Dictionary = combat.cannon.plate_geometry(1.0)
 	var mark: Dictionary = combat._bell_mark()
-	combat._fire_plate(1.0, shape)
+	combat.cannon.fire_plate(1.0, shape)
 	var want_plate_dmg: float = Weapons.PLATE_DAMAGE_MAX * 1.5
 	_t.near("P0 #5a: _fire_plate last_burst damage includes _damage_mod(CANNON_LANE)",
 		float(combat.last_burst.get("damage", 0.0)), want_plate_dmg, 0.001)
@@ -501,9 +501,9 @@ func _test_combat_second_bell_p0_5() -> void:
 	game.player.fit_class(kest_def)
 	game.run.parts.assign(["second_bell"])
 	game.build.recompute()
-	var line_shape: Dictionary = combat._line_geometry(1.0)
+	var line_shape: Dictionary = combat.line_geometry(1.0)
 	var mark_empty: Dictionary = combat._bell_mark()
-	combat._fire_line(1.0, line_shape)
+	combat.fire_line(1.0, line_shape)
 	_t.eq("P0 #5b: _fire_line with 0 caught charges sets breaks_props = false", combat.last_burst.get("breaks_props"), false)
 	combat._ring_bell("detonation_line", line_shape, mark_empty)
 	_t.eq("P0 #5b: bell inherits breaks = false", combat._bells[0]["breaks"], false)
@@ -512,7 +512,7 @@ func _test_combat_second_bell_p0_5() -> void:
 	var mid: Vector3 = (line_shape["from"] as Vector3).lerp(line_shape["to"], 0.5)
 	combat.sticky.drop(mid, 10.0, 2.0, 5.0, 0.0, 0.0, combat._clock)
 	var mark_caught: Dictionary = combat._bell_mark()
-	combat._fire_line(1.0, line_shape)
+	combat.fire_line(1.0, line_shape)
 	_t.eq("P0 #5b: _fire_line with caught charge sets breaks_props = true", combat.last_burst.get("breaks_props"), true)
 	combat._ring_bell("detonation_line", line_shape, mark_caught)
 	_t.eq("P0 #5b: bell inherits breaks = true without break_order diffing", combat._bells[0]["breaks"], true)
@@ -553,19 +553,19 @@ func _test_combat_polish_p1_p2() -> void:
 	var cannon_def: Resource = ClassDef.by_id("remembered_cannon")
 	game.run.class_def = cannon_def
 	game.player.fit_class(cannon_def)
-	combat._free_cannon()
+	combat.cannon.free_cannon()
 	game.events.slammed.emit(game.player.ball_position(), 0.01, 1.0)
-	_t.eq("P1/P2: _on_cannon_slammed ignores strength < 0.05", combat._cannon.size(), 0)
+	_t.eq("P1/P2: _on_cannon_slammed ignores strength < 0.05", combat.cannon._cannon.size(), 0)
 	game.events.slammed.emit(game.player.ball_position(), 1.0, 1.0)
-	_t.eq("P1/P2 planted control: strength 1.0 commits cannon rush", combat._cannon.size(), 1)
-	combat._free_cannon()
+	_t.eq("P1/P2 planted control: strength 1.0 commits cannon rush", combat.cannon._cannon.size(), 1)
+	combat.cannon.free_cannon()
 
 	# (b) Cached evolution flags update across _rebuild_patterns().
 	var sable_def: Resource = ClassDef.by_id("pylon_engineer")
 	game.run.class_def = sable_def
 	game.player.fit_class(sable_def)
 	game.run.parts.clear()
-	combat._rebuild_patterns()
+	combat.rebuild_patterns()
 	_t.eq("P1/P2: cached evolution flags start false", [combat._has_grapeshot, combat._has_hoar, combat._has_fault], [false, false, false])
 	game.run.add_part("cross_split", "test")
 	game.run.add_part("pin_setter", "test")

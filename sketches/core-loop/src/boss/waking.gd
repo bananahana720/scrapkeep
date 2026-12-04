@@ -3,13 +3,14 @@ extends "res://src/boss/stub_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Spoil", "Seam", "Bedrock"]
@@ -239,9 +240,23 @@ func _end_combo() -> void:
 	_combo_left = -1
 
 
+func arena_center() -> Vector3:
+	return _center
+
+
+func floor_bodies() -> Dictionary:
+	return _floor_bodies
+
+
+func is_dropping() -> int:
+	return _dropping
+
+
 func _planar_speed() -> float:
 	if ctx == null or ctx.player == null:
 		return 0.0
+	if ctx.player.has_method("body_planar_speed"):
+		return float(ctx.player.body_planar_speed())
 	var body = ctx.player.body() if ctx.player.has_method("body") else null
 	if body == null:
 		return 0.0
@@ -283,7 +298,8 @@ func _pulse_due() -> bool:
 	if not is_instance_valid(warden) or warden.staggered() or warden.state_name() == "charging":
 		return false
 	var due: float = Warden.pulse_cycle(warden.stage) - Warden.pulse_telegraph(warden.stage)
-	return warden._pulse_clock >= due - GAP and warden._pulse_clock < due + GAP and warden.flat_to_ball().length() <= warden.reach
+	var pc: float = warden.pulse_clock()
+	return pc >= due - GAP and pc < due + GAP and warden.flat_to_ball().length() <= warden.reach
 
 
 func _read_pulse() -> void:
@@ -455,7 +471,7 @@ func _open_by_lip() -> void:
 	_lip_seen = lip
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	var parts := []
 	for k in WakingAttacks.FAMILIES.size():
 		parts.append({"id": "hatch_%d" % (k + 1), "seal_hp": SEAL_HP, "removes": WakingAttacks.FAMILIES[k]})
@@ -572,7 +588,7 @@ func _add_bank(body: StaticBody3D) -> void:
 	material.albedo_color = BANK_COLOR
 	material.roughness = 0.64
 	material.metallic = 0.22
-	Palette.surface_grain(material)
+	PaletteMaterials.surface_grain(material)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	surface.set_material(material)
 	var mesh := MeshInstance3D.new()
@@ -583,7 +599,7 @@ func _add_bank(body: StaticBody3D) -> void:
 
 func _free_body(body) -> void:
 	if is_instance_valid(body):
-		body.collision_layer = 0
+		body.collision_layer = PhysicsLayers.NONE
 		body.queue_free()
 
 
@@ -762,7 +778,7 @@ func _step_crew() -> void:
 
 
 func _note_weak() -> void:
-	for p in _weak_parts():
+	for p in _weak_specs():
 		var id: String = p["id"]
 		var n: int = weak.fit_seals(id)
 		var sealed: int = n - int(_seals_seen.get(id, 0))
@@ -814,7 +830,7 @@ func _crew_struck(f: Node3D, kind: String) -> void:
 	for c in _crew:
 		if c["node"] != f:
 			continue
-		if state != FIGHT or f.fit_state != f.State.FITTING or not kind in Rules.CONTACT_KINDS:
+		if state != FIGHT or f.fit_state != f.State.FITTING or not kind in BossAttacks.CONTACT_KINDS:
 			return
 		if not _is_reel_impact(f, kind):
 			return
@@ -923,8 +939,7 @@ func _step_seal_cue(delta: float) -> void:
 	_seal_cue_left = lerpf(SEAL_GAP_SLOW, SEAL_GAP_FAST, progress)
 	var pitch := lerpf(SEAL_PITCH_LOW, SEAL_PITCH_HIGH, progress)
 	seal_cue_log.append([progress, pitch])
-	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.audio if presentation != null else null
+	var audio = ctx.audio() if ctx != null else null
 	if audio != null:
 		audio.play(SEAL_CUE_KIND, -6.0, pitch, "SFX", SEAL_SOUND)
 

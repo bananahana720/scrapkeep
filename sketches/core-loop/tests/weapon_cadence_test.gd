@@ -8,7 +8,7 @@ const Items := preload("res://src/build/items.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
@@ -1084,7 +1084,7 @@ func _run_live() -> void:
 		"plain=%.2f pierce=%.2f" % [float(plain_res["dealt"]), float(pierce_res["dealt"])])
 
 	# 3. Overdrive shortens Rivet floor to 0.125 s (0.20 / 1.6) and posts Overdrive row to BuffLedger.
-	combat._boost(Weapons.OVERDRIVE_SECONDS)
+	combat.add_overdrive(Weapons.OVERDRIVE_SECONDS)
 	var od_ctx: Dictionary = combat._weapon_step_context(Weapons.RAPID_LASER, combat._patterns[Weapons.RAPID_LASER], combat._rate(Weapons.RAPID_LASER))
 	_t.near("Overdrive rate_mult is 1.6 (0.125 s floor)", float(od_ctx["rate_mult"]), 1.6, 0.001)
 	var od_row: Dictionary = _find_buff(_game.ctx.buffs.active_rows(), "overdrive")
@@ -1093,25 +1093,25 @@ func _run_live() -> void:
 
 	# 4. Spring, cloak, and Slag Pike rows post to BuffLedger with lawful tones and clear on attempt boundary.
 	combat._spring_until = combat._clock + combat.SPRING_WINDOW
-	combat._post_buff("spring", {"icon": "spring", "tone": Palette.AMBER, "kind": BuffLedger.KIND_TIMER,
+	combat.post_buff("spring", {"icon": "spring", "tone": Palette.AMBER, "kind": BuffLedger.KIND_TIMER,
 		"duration_s": combat.SPRING_WINDOW, "left_s": combat.SPRING_WINDOW})
 	var spring_row: Dictionary = _find_buff(_game.ctx.buffs.active_rows(), "spring")
 	_t.check("Spring posts visible timer row to BuffLedger with lawful tone",
 		not spring_row.is_empty() and _lawful_tone(spring_row["tone"]), str(spring_row))
 
 	# Cloak: Kest's 1.5 s cloak is filtered below the 3 s rail minimum, and becomes visible when >= 3 s.
-	combat._post_buff("cloak", {"icon": "cloak", "tone": Palette.STEEL, "kind": BuffLedger.KIND_TIMER,
+	combat.post_buff("cloak", {"icon": "cloak", "tone": Palette.STEEL, "kind": BuffLedger.KIND_TIMER,
 		"duration_s": Weapons.CLOAK_SECONDS, "left_s": Weapons.CLOAK_SECONDS})
 	_t.check("Cloak 1.5 s row is filtered below 3 s rail minimum",
 		_find_buff(_game.ctx.buffs.active_rows(), "cloak").is_empty(), "")
-	combat._post_buff("cloak", {"icon": "cloak", "tone": Palette.STEEL, "kind": BuffLedger.KIND_TIMER,
+	combat.post_buff("cloak", {"icon": "cloak", "tone": Palette.STEEL, "kind": BuffLedger.KIND_TIMER,
 		"duration_s": 4.0, "left_s": 4.0})
 	var cloak_row: Dictionary = _find_buff(_game.ctx.buffs.active_rows(), "cloak")
 	_t.check("Extended Cloak posts visible row with lawful tone",
 		not cloak_row.is_empty() and _lawful_tone(cloak_row["tone"]), str(cloak_row))
 
 	# Slag Pike counter row.
-	combat._post_buff("pike", {"icon": "pike", "tone": Palette.AMBER, "kind": BuffLedger.KIND_COUNT, "stacks": 3, "max_stacks": 5})
+	combat.post_buff("pike", {"icon": "pike", "tone": Palette.AMBER, "kind": BuffLedger.KIND_COUNT, "stacks": 3, "max_stacks": 5})
 	var pike_row: Dictionary = _find_buff(_game.ctx.buffs.active_rows(), "pike")
 	_t.check("Slag Pike posts counter row with stacks=3 and lawful tone",
 		not pike_row.is_empty() and int(pike_row["stacks"]) == 3 and _lawful_tone(pike_row["tone"]), str(pike_row))
@@ -1294,7 +1294,7 @@ func _run_live() -> void:
 			combat._physics_process(DT)
 		var hp_before_line: float = line_dummy.hp
 		var line_shape := {"from": line_from, "to": line_from + line_dir * 12.0, "width": Weapons.LINE_WIDTH}
-		combat._fire_line(0.5, line_shape)
+		combat.fire_line(0.5, line_shape)
 		_t.eq("Detonation Line consumes open-window charge and marks window HIT",
 			[combat.sticky.live().size(), String(combat.weapon_driver.state_snapshot()["window"])],
 			[0, WeaponDriver.WINDOW_HIT])
@@ -1302,7 +1302,7 @@ func _run_live() -> void:
 
 	# 7d. Kest proc detonation stays plain (11.0 dmg, 3.0 m) and never touches weapon_driver.
 	var proc_before: Dictionary = combat.weapon_driver.state_snapshot()
-	var proc_dummy: Node3D = combat.spawn_enemy("chaser", combat._floor_at(_game.player.ball_position()) + Vector3(1.5, 0.0, 0.0))
+	var proc_dummy: Node3D = combat.spawn_enemy("chaser", combat.floor_at(_game.player.ball_position()) + Vector3(1.5, 0.0, 0.0))
 	proc_dummy.set_physics_process(false)
 	proc_dummy.hp = 200.0
 	proc_dummy.max_hp = 200.0
@@ -1329,7 +1329,7 @@ func _run_live() -> void:
 	_game.player.set_physics_process(false)
 	combat._start_attempt()
 	var tarn_origin: Vector3 = _game.player.ball_position()
-	var tarn_spot: Vector3 = tarn_origin + combat._flat_aim() * 3.0
+	var tarn_spot: Vector3 = tarn_origin + combat.aim_heading() * 3.0
 	var tarn_dummy: Node3D = combat.spawn_enemy("chaser", tarn_spot)
 	tarn_dummy.set_physics_process(false)
 	tarn_dummy.hp = 500.0
@@ -1375,7 +1375,7 @@ func _run_live() -> void:
 	# Beat 3 at standstill deals 43.0 damage and 2.0x knock impulse (enough to throw into a pin)!
 	tarn_dummy.velocity = Vector3.ZERO
 	tarn_dummy.global_position = tarn_spot
-	var pin_victim: Node3D = combat.spawn_enemy("chaser", tarn_spot + combat._flat_aim() * 1.4)
+	var pin_victim: Node3D = combat.spawn_enemy("chaser", tarn_spot + combat.aim_heading() * 1.4)
 	pin_victim.set_physics_process(false)
 	pin_victim.hp = 200.0
 	pin_victim.max_hp = 200.0
@@ -1469,10 +1469,10 @@ func _run_live() -> void:
 	tally_ab.slot(tally_ab.WEAPON).charges = 0
 	_game.player.state.grounded = true
 	_game.player.state.velocity = tally_aim_dir * 14.0
-	combat._step_roll_restore(1.0)
+	combat.tally_kit._step_roll_restore(1.0)
 	_t.near("live Tally continuous cruise refill restores 0.5 pressure in 1.0 s", tally_ab.pressure_of(tally_ab.WEAPON), 0.5, 0.01)
 	_game.player.state.velocity = Vector3.ZERO
-	combat._step_roll_restore(1.0)
+	combat.tally_kit._step_roll_restore(1.0)
 	_t.near("live Tally slow ball refills 0.0 pressure", tally_ab.pressure_of(tally_ab.WEAPON), 0.5, 0.01)
 
 	# Opener (plain 22.0 at cruise, spends 1.0 -> 2.0), then PAID stamp at 0.40 s (26.4, refunds 0.5 -> 1.5),
@@ -1487,7 +1487,7 @@ func _run_live() -> void:
 	combat._physics_process(DT)
 	_t.near("live Tally opener at cruise deals 22.0", hp_a0 - t_dummy_a.hp, 22.0, 0.2)
 	_t.near("live Tally opener spends 1.0 pressure (3.0 -> 2.0)", tally_ab.pressure_of(tally_ab.WEAPON), 2.0, 0.005)
-	combat.link_group = {"ids": [t_dummy_a.get_instance_id(), t_dummy_b.get_instance_id()],
+	combat.tally_kit.link_group = {"ids": [t_dummy_a.get_instance_id(), t_dummy_b.get_instance_id()],
 		"until": combat._clock + 4.0, "spent": false, "mult": 1.0, "jumped": false, "double": false}
 	_game.player.intent.clear()
 	for _i in 24: # 0.40 s -> window opens
@@ -1499,8 +1499,8 @@ func _run_live() -> void:
 	_t.near("live Tally PAID stamp at cruise deals 26.4", hp_a1 - t_dummy_a.hp, 26.4, 0.2)
 	_t.near("live Tally PAID stamp spends 1.0 and refunds 0.5 (2.0 -> 1.5)", tally_ab.pressure_of(tally_ab.WEAPON), 1.5, 0.005)
 	_t.check("live Tally PAID stamp copies to Link Clips as a direct hit",
-		bool(combat.link_group["spent"]) and t_dummy_b.hp < hp_b1, "b hp %.1f -> %.1f" % [hp_b1, t_dummy_b.hp])
-	var stamp_col: Color = combat.last_card.get("stamp_color", Color.BLACK)
+		bool(combat.tally_kit.link_group["spent"]) and t_dummy_b.hp < hp_b1, "b hp %.1f -> %.1f" % [hp_b1, t_dummy_b.hp])
+	var stamp_col: Color = combat.tally_kit.last_card.get("stamp_color", Color.BLACK)
 	_t.check("live Tally PAID stamp cue is ledger cream and never mint",
 		stamp_col.is_equal_approx(Palette.LEDGER_CREAM) and not stamp_col.is_equal_approx(Palette.ARC), str(stamp_col))
 	# Tally proc isolation: _proc_volley fires plain Balance Due without touching pressure or weapon_driver.
@@ -1531,7 +1531,7 @@ func _run_live() -> void:
 	_game.player.intent.fire_pressed = true
 	_game.player.intent.fire_held = true
 	combat._physics_process(DT)
-	var paint_pulse: Dictionary = combat.last_cannon_paint.duplicate()
+	var paint_pulse: Dictionary = combat.cannon.last_cannon_paint.duplicate()
 	_t.check("live Cannon press paints ground lane immediately in Cannon colour",
 		not paint_pulse.is_empty() and String(paint_pulse["stage"]) == WeaponDriver.SHOT_PULSE
 		and (paint_pulse["color"] as Color).is_equal_approx(ClassDef.CANNON_COLOR)
@@ -1540,7 +1540,7 @@ func _run_live() -> void:
 	_game.player.intent.fire_held = true
 	for _i in 20: # 0.333 s -> lock window open
 		combat._physics_process(DT)
-	var paint_rail: Dictionary = combat.last_cannon_paint.duplicate()
+	var paint_rail: Dictionary = combat.cannon.last_cannon_paint.duplicate()
 	_t.check("live Cannon brackets close flush (0.0) and turn mint inside lock window",
 		String(paint_rail["stage"]) == WeaponDriver.SHOT_RAIL
 		and (paint_rail["color"] as Color).is_equal_approx(Palette.ARC)
@@ -1549,7 +1549,7 @@ func _run_live() -> void:
 	_game.player.intent.clear()
 	_game.player.intent.fire_released = true
 	combat._physics_process(DT)
-	var rail_entry: Dictionary = combat._cannon.back()
+	var rail_entry: Dictionary = combat.cannon._cannon.back()
 	var rail_h = rail_entry["hazards"][0]
 	_t.check("live Cannon Rail release matches painted geometry exactly, draws bone, clears paint, and adds zero recoil",
 		is_equal_approx(rail_h.length, float(paint_rail["ahead"]))
@@ -1559,7 +1559,7 @@ func _run_live() -> void:
 		and not _game.player.indicator.shapes.has("cannon_paint")
 		and _game.player.state.velocity == vel_before_rail, str(paint_rail))
 	# Rail pierce chip against plated_brute: 50% chip vs 20% normal, outer plate still holds (full == false).
-	var c_brute: Node3D = combat.spawn_enemy("plated_brute", _game.player.ball_position() + combat._flat_aim() * 8.0)
+	var c_brute: Node3D = combat.spawn_enemy("plated_brute", _game.player.ball_position() + combat.aim_heading() * 8.0)
 	c_brute.set_physics_process(false)
 	c_brute.hp = 500.0
 	c_brute.max_hp = 500.0
@@ -1580,22 +1580,22 @@ func _run_live() -> void:
 	_game.player.intent.fire_held = true
 	for _i in 32: # 0.533 s -> Barrage
 		combat._physics_process(DT)
-	var paint_barrage: Dictionary = combat.last_cannon_paint.duplicate()
+	var paint_barrage: Dictionary = combat.cannon.last_cannon_paint.duplicate()
 	_t.check("live Cannon paint past 0.46 s turns slate with reopened brackets",
 		String(paint_barrage["stage"]) == WeaponDriver.SHOT_BARRAGE
 		and (paint_barrage["color"] as Color).is_equal_approx(Palette.SLATE)
 		and float(paint_barrage["bracket_gap"]) > 0.0, str(paint_barrage))
 	# Proc mid-paint fires plain Pulse (16.0) without touching painted lane or weapon_driver.
 	var c_snap_pre: Dictionary = combat.weapon_driver.state_snapshot()
-	var c_count_pre: int = combat._cannon.size()
+	var c_count_pre: int = combat.cannon._cannon.size()
 	combat._proc_volley(1.0)
-	var proc_lane: Dictionary = combat._cannon.back()
+	var proc_lane: Dictionary = combat.cannon._cannon.back()
 	_t.check("live Cannon item_proc fires plain Pulse (16.0) without touching painted lane or weapon_driver",
-		combat._cannon.size() == c_count_pre + 1 and is_equal_approx(float(proc_lane["damage"]), 16.0)
+		combat.cannon._cannon.size() == c_count_pre + 1 and is_equal_approx(float(proc_lane["damage"]), 16.0)
 		and not bool(proc_lane["options"].get("pierce_chip", false))
 		and combat.weapon_driver.state_snapshot() == c_snap_pre, str(proc_lane))
 	# Ultimate interrupt clears painted lane and indicator with zero shot fired.
-	var c_count_ult: int = combat._cannon.size()
+	var c_count_ult: int = combat.cannon._cannon.size()
 	_game.events.ultimate_started.emit("cannon_fire_mission", "arc", _game.player.ball_position(), _game.player.ball_position(), 1.0)
 	_game.player.intent.clear()
 	_game.player.intent.fire_released = true
@@ -1603,7 +1603,7 @@ func _run_live() -> void:
 	_t.check("live Cannon ultimate interrupt clears painted lane & indicator with zero shot fired",
 		not bool(combat.weapon_driver.state_snapshot()["painted"])
 		and not _game.player.indicator.shapes.has("cannon_paint")
-		and combat._cannon.size() == c_count_ult, str(combat.weapon_driver.state_snapshot()))
+		and combat.cannon._cannon.size() == c_count_ult, str(combat.weapon_driver.state_snapshot()))
 	_game.events.run_ended.emit(false)
 	_t.check("WC-1: run_ended returns Cannon to rest",
 		_is_at_rest(combat.weapon_driver.state_snapshot(), 0) and not bool(combat.weapon_driver.state_snapshot()["painted"]),

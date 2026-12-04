@@ -48,16 +48,16 @@ func _caps() -> void:
 	_t.eq("default cap, park stage", driver._stage_cap(), BotDriver.STAGE_LIMIT)
 	spy.run.stage = 6
 	_t.eq("default cap, the Mind's crown", driver._stage_cap(), BotDriver.PARK_MIND_LIMIT)
-	driver._note["warden_broken_s"] = 100.0
+	driver.open_note({"warden_broken_s": 100.0})
 	_t.eq("default cap after a break on the crown", driver._stage_cap(), maxf(BotDriver.STAGE_LIMIT, 100.0 + BotDriver.GATE_LIMIT))
 	spy.run.stage = 1
-	driver._note["warden_broken_s"] = 200.0
+	driver.set_note("warden_broken_s", 200.0)
 	_t.eq("default cap after a late break", driver._stage_cap(), 200.0 + BotDriver.GATE_LIMIT)
-	driver._note.erase("warden_broken_s")
+	driver.set_note("warden_broken_s", null)
 	driver.engage_by = 520.0
 	var stretch := 520.0 - BotDriver.ENGAGE_BY
 	_t.eq("explore cap, park stage", driver._stage_cap(), BotDriver.STAGE_LIMIT + stretch)
-	driver._note["warden_broken_s"] = 500.0
+	driver.set_note("warden_broken_s", 500.0)
 	_t.eq("explore cap after a break", driver._stage_cap(), 500.0 + BotDriver.GATE_LIMIT + stretch)
 	driver.stage_limit = 900.0
 	_t.eq("a sweep's own stage_limit still wins", driver._stage_cap(), 900.0)

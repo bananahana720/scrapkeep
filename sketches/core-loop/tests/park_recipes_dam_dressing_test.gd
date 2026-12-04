@@ -6,9 +6,6 @@ extends SceneTree
 # class (landform 8,000 triangles, park_large 16,000 for the rows whose registry class says so) and each shell inside the detail
 # class's 1,500 (the builder holds 1,000, three unwelded vertices a triangle inside the class's 3,000 vertices). No GLB carries
 # a -col mesh except the Eye's arch and the spillway portal, and no shell ever does.
-# (b) Placed through park_recipes.gd place_row with the real baked ground (assets/park/park_dam/ground.bin read as terrain.gd
-# _grid_height reads it), every drawn vertex, triangle centre and edge midpoint of a drape's base and both shells stands
-# between 0 and FLUSH (0.12 m) over the ground under it. The arch meshes (`<id>_arch`) are the two exceptions.
 # (c) The node of a dressed row stands at the height of the greybox stand-in it replaces (seat(): ground less the row's own
 # stamp's raise, rounded to 0.01 m), and its ride sensor is the same box at the same place.
 # (d) The Eye's arch clears the ramp floor by 18 m everywhere over the ramp's footprint and stands on the two fins outside the
@@ -30,7 +27,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARK := "res://src/world/park/park_dam.json"
-const BAKE_DIR := "res://assets/park/park_dam"
 const DIR := "res://assets/models/park/"
 const FLUSH := 0.12
 const FLUSH_SLACK := 0.0005
@@ -62,8 +58,8 @@ func _run() -> void:
 	if not _t.check("the park file parses", park is Dictionary):
 		quit(_t.verdict())
 		return
-	var heights := ParkTerrain._read_zstd(BAKE_DIR + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
-	var ground := func(x: float, z: float) -> float: return Terrain._grid_height(heights, x, z)
+	var heights := ParkTerrain.baked_heights("park_dam")
+	var ground := func(x: float, z: float) -> float: return Terrain.grid_height(heights, x, z)
 	var rows := {}
 	var dressed: Array = []
 	var gated: Array = []

@@ -2,7 +2,7 @@ extends "res://src/combat/counter.gd"
 
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const HP := 70.0
 const RIM_DROP := 4.0
@@ -79,7 +79,7 @@ class ElectricAura extends Node3D:
 		player.set_meta("electric_aura_left", left)
 		if not is_inside_tree():
 			return
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		for enemy in get_tree().get_nodes_in_group(GROUP):
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 				continue
 			var id := enemy.get_instance_id()
@@ -119,7 +119,6 @@ var _mat_slack: StandardMaterial3D
 var _crackling := false
 var _shock_attack := false
 var _shock_extra: Dictionary = {}
-static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
@@ -136,8 +135,8 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	_mat_live = Palette.unshaded(Color(Palette.HAZARD, 0.55))
-	_mat_slack = Palette.unshaded(Color(Palette.SAND, 0.18))
+	_mat_live = PaletteMaterials.unshaded(Color(Palette.HAZARD, 0.55))
+	_mat_slack = PaletteMaterials.unshaded(Color(Palette.SAND, 0.18))
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -382,7 +381,7 @@ func _pose() -> void:
 	var t := clampf(_warn_progress(), 0.0, 1.0)
 	var beat := fmod(_t * FlashGuard.rate(CRACKLE_RATE + CRACKLE_RATE_GAIN * t), 1.0)
 	var lit := beat < 0.2 + 0.5 * t
-	var shake := sin(_t * 70.0) * CRACKLE_SHAKE * t * EnemyMotion.motion_scale
+	var shake := sin(_t * 70.0) * CRACKLE_SHAKE * t * Comfort.motion_scale()
 	for net in nets:
 		if not net["live"] or not is_instance_valid(net["mesh"]):
 			continue
@@ -469,9 +468,7 @@ static func _span() -> Dictionary:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_three/enemy_gap_net_curtain.glb", "gap_net")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_three/enemy_gap_net_curtain.glb", "gap_net")
 
 
 func _roam(_to_ball: Vector3) -> Vector3:

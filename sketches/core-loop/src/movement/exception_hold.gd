@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Bodies are tracked here and checked with is_instance_valid, never read back from the physics
+# quirk: Bodies are tracked here and checked with is_instance_valid, never read back from the physics
 # server: get_collision_exceptions() errors once an excepted body has been freed.
 
 const MARGIN := 0.25
@@ -8,7 +8,7 @@ const FALLBACK := 1.5
 
 var _ball: RigidBody3D
 var _radius: float
-# instance id -> {"body", "rid"}: the RID ends an exception whose body has been freed, which the
+# quirk: instance id -> {"body", "rid"}: the RID ends an exception whose body has been freed, which the
 # physics server would otherwise keep.
 var _held := {}
 var _pending := {}

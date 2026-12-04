@@ -3,14 +3,14 @@ extends RefCounted
 
 const PATHS := {
 	"rules": "res://src/boss/boss_rules.gd",
-	"hazard": "res://src/boss/hazard.gd",
+	"hazard": "res://src/combat/hazard.gd",
 	"wa": "res://src/boss/waking_attacks.gd",
 	"waking": "res://src/boss/waking.gd",
-	"ma": "res://src/boss/mind_attacks.gd",
+	"ma": "res://src/combat/mind_attacks.gd",
 	"mind": "res://src/boss/mind.gd",
 	"hand": "res://src/combat/mind_hand.gd",
 	"wmind": "res://src/combat/warden_mind.gd",
-	"posture": "res://src/combat/boss_posture.gd",
+	"posture": "res://src/core/boss_posture.gd",
 	"mini": "res://src/combat/miniboss.gd",
 	"rec": "res://src/combat/telegraph_record.gd",
 	"events": "res://src/core/event_kinds.gd",

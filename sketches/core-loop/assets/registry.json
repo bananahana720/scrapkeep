@@ -774,7 +774,7 @@
    "path": "res://assets/models/bosses/boss_pickup.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/boss/boss.gd:440",
+   "loader": "src/boss/boss.gd:_spawn_pickup",
    "provenance": {
     "recipe": "tools/blender/bosses/boss_pickup.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -1320,7 +1320,10 @@
    "path": "res://assets/models/chunks.glb",
    "class": "chunk",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:43"
+   "loader": "src/presentation/hero_assets.gd:dress_chunk",
+   "provenance": {
+    "recipe": "tools/blender/chunks.py"
+   }
   },
   {
    "id": "escape_rail__primer_coil",
@@ -2169,7 +2172,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_cut.py",
+    "recipe": "tools/blender/dig_stone/bed_cut.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2180,7 +2184,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_floor.py",
+    "recipe": "tools/blender/dig_stone/bed_floor.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2191,7 +2196,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_recess.py",
+    "recipe": "tools/blender/dig_stone/bed_recess.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2202,7 +2208,8 @@
    "ships": false,
    "loader": "look-reference study (dig_stone manifest); not placed",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/bed_rubble.py",
+    "recipe": "tools/blender/dig_stone/bed_rubble.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2213,7 +2220,8 @@
    "ships": false,
    "loader": "offline study, not fitted to the P-R6 12x12 / 14x10 breach rectangles",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/breach_socket.py",
+    "recipe": "tools/blender/dig_stone/breach_socket.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2235,7 +2243,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/cut_face_long.py",
+    "recipe": "tools/blender/dig_stone/cut_face_long.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2246,7 +2255,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/cut_face_scoop.py",
+    "recipe": "tools/blender/dig_stone/cut_face_scoop.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -2268,7 +2278,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd",
    "provenance": {
-    "recipe": "tools/blender/dig_stone/rubble_cluster.py",
+    "recipe": "tools/blender/dig_stone/rubble_cluster.py, run by tools/blender/dig_stone/build.py",
+    "helper": "tools/blender/dig_stone/stone_surface.py main()",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
    }
   },
@@ -3300,7 +3311,7 @@
    "path": "res://assets/models/item_panels/panel_bracket.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3312,7 +3323,7 @@
    "path": "res://assets/models/item_panels/panel_bumper.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3324,7 +3335,7 @@
    "path": "res://assets/models/item_panels/panel_collar.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3336,7 +3347,7 @@
    "path": "res://assets/models/item_panels/panel_drum.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3348,7 +3359,7 @@
    "path": "res://assets/models/item_panels/panel_fin.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3360,7 +3371,7 @@
    "path": "res://assets/models/item_panels/panel_louvre.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3372,7 +3383,7 @@
    "path": "res://assets/models/item_panels/panel_rivet.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3384,7 +3395,7 @@
    "path": "res://assets/models/item_panels/panel_sight.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/PROMPTS.md (Range Sight, written spec)",
@@ -3396,7 +3407,7 @@
    "path": "res://assets/models/item_panels/panel_skirt.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3408,7 +3419,7 @@
    "path": "res://assets/models/item_panels/panel_spool.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3420,7 +3431,7 @@
    "path": "res://assets/models/item_panels/panel_tank.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -3432,7 +3443,7 @@
    "path": "res://assets/models/item_panels/panel_tile.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/build/panel_shell.gd:226",
+   "loader": "src/build/panel_shell.gd:plate_mesh",
    "provenance": {
     "recipe": "tools/blender/item_panels.py",
     "concept_reference": "docs/art/reference/item_panels/ details sheet (#387)",
@@ -4044,7 +4055,7 @@
    "path": "res://assets/models/lantern_beacon_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 60 m with its margin; beacon.gd _lantern)",
+   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 60 m with its margin; src/presentation/beacon_look.gd:_lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail1.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
@@ -4073,7 +4084,7 @@
    "path": "res://assets/models/lantern_beacon_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 35 m with its margin; beacon.gd _lantern)",
+   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 35 m with its margin; src/presentation/beacon_look.gd:_lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail2.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/detail-beacon/ref/beacon_pass2.png",
@@ -4102,7 +4113,7 @@
    "path": "res://assets/models/lantern_beacon_frame.glb",
    "class": "landmark",
    "ships": false,
-   "loader": "none (route proof, wave 12 RECIPE-CART; today's beacon stays code-built in src/core/beacon.gd until the owner swaps it)",
+   "loader": "src/presentation/beacon_look.gd:FRAME_PATH (route proof, wave 12 RECIPE-CART)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
@@ -4131,7 +4142,7 @@
    "path": "res://assets/models/lantern_beacon_lens.glb",
    "class": "landmark",
    "ships": false,
-   "loader": "none (route proof, wave 12 RECIPE-CART; placed at lantern_beacon_frame's socket_lens)",
+   "loader": "src/presentation/beacon_look.gd:LENS_PATH (route proof, wave 12 RECIPE-CART; placed at lantern_beacon_frame's socket_lens)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
@@ -4327,19 +4338,25 @@
    "path": "res://assets/models/moss_shelter.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:1257"
+   "loader": "src/presentation/hero_assets.gd:_dress_shelter",
+   "provenance": {
+    "recipe": "tools/blender/moss_shelter.py"
+   }
   },
   {
    "path": "res://assets/models/moss_workshop.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:1280",
+   "loader": "src/presentation/hero_assets.gd:_dress_bay",
    "exception": {
     "tris": 4400,
     "verts": 7900,
     "draws": 3
    },
-   "exception_why": "recipe assert tris < 6,500"
+   "exception_why": "recipe assert tris < 6,500",
+   "provenance": {
+    "recipe": "tools/blender/moss_workshop.py"
+   }
   },
   {
    "id": "ore_cart_body",
@@ -5197,7 +5214,7 @@
    "path": "res://assets/models/park/contraptions/barge.glb",
    "class": "landform",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/barge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 e05494df10ab112c25fb3cfd99023c4a7798010513a249f3a8dddfe8729230fe"
@@ -5208,7 +5225,7 @@
    "path": "res://assets/models/park/contraptions/barge_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/barge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 6f4be04f77e67f9476c49ed535193eb06168e585bee5b6cb18dc4c3c3e391bd2"
@@ -5219,7 +5236,7 @@
    "path": "res://assets/models/park/contraptions/barge_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/barge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 7d1ae6385f97d984533a592d008f8d2dc7e1344d22b172d24afbf67e2193ccec"
@@ -5230,7 +5247,7 @@
    "path": "res://assets/models/park/contraptions/cannon.glb",
    "class": "landform",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/cannon.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 c4d60d68cd0084d6f085111434b18f6975bf10c208165df14fa68f0ec5a01254"
@@ -5241,7 +5258,7 @@
    "path": "res://assets/models/park/contraptions/cannon_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/cannon.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 f4e60c40d9b6dfd1a00cdec63f0eec2020f0be19bf13c916ed0c440026b42b09"
@@ -5252,7 +5269,7 @@
    "path": "res://assets/models/park/contraptions/cannon_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/cannon.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 e6f218857d3280b5a8401a105064c4bdec7875f3e4e7580b313633532c870a33"
@@ -5263,7 +5280,7 @@
    "path": "res://assets/models/park/contraptions/gauge.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/gauge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 cbd061d32c36aaa6156eab9a7cc3e5568ea05e6648013e7db0017a343e8c28ac"
@@ -5274,7 +5291,7 @@
    "path": "res://assets/models/park/contraptions/gauge_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/gauge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 295c6175c2488bab6ff96ec469a945b70eccf180acf6fa384b2c70be917e9f39"
@@ -5285,7 +5302,7 @@
    "path": "res://assets/models/park/contraptions/gauge_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/gauge.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 9b28f33c7f7c43418fe1f7db091edbebc647068bbc579e14ef438bf2471de284"
@@ -5296,7 +5313,7 @@
    "path": "res://assets/models/park/contraptions/geyser_vent.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/geyser_vent.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 0de12a446137bf6927fb2ad3a67307c39ba5a3d25f731973e48f9982abd06dad"
@@ -5307,7 +5324,7 @@
    "path": "res://assets/models/park/contraptions/geyser_vent_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/geyser_vent.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 62489cc9ffa5c40f4a4bad4c7ad66ae4b9e3b9786a6b5bd40869c02ab998e352"
@@ -5318,7 +5335,7 @@
    "path": "res://assets/models/park/contraptions/geyser_vent_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/geyser_vent.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 e3bb8a635f8b5c94cabe5c520189da74c375e3138b0007a17fb23e037d1ac129"
@@ -5329,7 +5346,7 @@
    "path": "res://assets/models/park/contraptions/lift_platform.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/lift_platform.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 3f447909376d3f2c090db80b69e9409049b3bc44f99c40a0f4bb3de985a62dd4"
@@ -5340,7 +5357,7 @@
    "path": "res://assets/models/park/contraptions/lift_platform_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/lift_platform.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 2eb780fc795a5457c495f87f42dad9e845db71cf10757f09ecff4a2025c605da"
@@ -5351,7 +5368,7 @@
    "path": "res://assets/models/park/contraptions/lift_platform_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/lift_platform.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 75e41f5ef02368cd4bf813f6d8b4f7791f8979fd0ffeb7b2330b553e6d0af405"
@@ -5362,7 +5379,7 @@
    "path": "res://assets/models/park/contraptions/trebuchet.glb",
    "class": "landform",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/trebuchet.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 3a460831e5728c44390989a6c90e2db5280f263c088d125902742c429fbe338e"
@@ -5373,7 +5390,7 @@
    "path": "res://assets/models/park/contraptions/trebuchet_arm.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/trebuchet.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 94eea342a645121f86896d4c58fcb4abf168a4bedeb555f8d25a19058d7aabc5"
@@ -5384,7 +5401,7 @@
    "path": "res://assets/models/park/contraptions/trebuchet_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/trebuchet.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 cee2e22cf0a92ec0384bc77e255fb063660667d85a6e652c8219fe834257c9f1"
@@ -5395,7 +5412,7 @@
    "path": "res://assets/models/park/contraptions/trebuchet_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "contraptions.gd _skin_views (a contraption row's recipe key; PARK.md section 4)",
+   "loader": "src/world/contraptions.gd:_skin_views (a contraption row's recipe key; PARK.md section 4)",
    "provenance": {
     "recipe": "tools/blender/park/contraptions/trebuchet.py",
     "notes": "KC9 contraption skin, wave 13. Authored procedurally in this repository from kit.Surface parts (tools/blender/park/contraptions/_park.py); no imported mesh, texture or scan. Arizona palette: dam-era concrete, dark iron, copper, desert varnish. sha256 9fc070e1c8b1db38bcedfc7217ccf9ba5b439aee1bdacafcdf9d5564f370c967"
@@ -39513,7 +39530,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_cannon.py",
+    "recipe": "tools/blender/pilot_cannon.py, then tools/blender/pilot_clips.py cannon",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39533,7 +39550,10 @@
    "path": "res://assets/models/pilot_kest_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:17"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py kest, then tools/blender/pilot_clips.py kest"
+   }
   },
   {
    "id": "pilot_kest_anim_tripo",
@@ -39554,7 +39574,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd (HIDDEN_PILOTS['line_splicer'], Ruling dl hidden 7th pilot Patch)",
    "provenance": {
-    "recipe": "tools/blender/pilot_patch.py",
+    "recipe": "tools/build_patch_glbs.py",
     "spec": "design-v3/pilots/patch.md & Ruling dl",
     "note": "Patch, the Line Splicer (hidden 7th pilot): Virginia opossum in verdigris harness holding glowing test-card pink #ea7fa0 telemetry pad with curled pink tail. Closed watertight procedural bmesh."
    }
@@ -39563,7 +39583,10 @@
    "path": "res://assets/models/pilot_rivet_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:15"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_rivet_drop.py, then tools/blender/pilot_clips.py rivet"
+   }
   },
   {
    "id": "pilot_rivet_anim_tripo",
@@ -39581,7 +39604,10 @@
    "path": "res://assets/models/pilot_sable_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:16"
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py sable, then tools/blender/pilot_clips.py sable"
+   }
   },
   {
    "id": "pilot_sable_anim_tripo",
@@ -39602,7 +39628,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_tally.py",
+    "recipe": "tools/blender/pilot_tally.py, then tools/blender/pilot_clips.py tally",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39625,7 +39651,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd",
    "provenance": {
-    "recipe": "tools/blender/pilot_tarn.py",
+    "recipe": "tools/blender/pilot_tarn.py, then tools/blender/pilot_clips.py tarn",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D6/out/BUILD-SPEC.md"
    }
   },
@@ -39645,7 +39671,10 @@
    "path": "res://assets/models/reward_gate.glb",
    "class": "gate",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:44"
+   "loader": "src/presentation/hero_assets.gd:_dress_gate",
+   "provenance": {
+    "recipe": "tools/blender/reward_gate.py"
+   }
   },
   {
    "id": "rogue_cable_tender",
@@ -39704,19 +39733,28 @@
    "path": "res://assets/models/shell_kest.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_kest.py"
+   }
   },
   {
    "path": "res://assets/models/shell_rivet.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_rivet.py"
+   }
   },
   {
    "path": "res://assets/models/shell_sable.glb",
    "class": "shell",
    "ships": false,
-   "loader": "none (no loader in src/; the loaded shells are under world_one/)"
+   "loader": "none (no loader in src/; the loaded shells are under world_one/)",
+   "provenance": {
+    "recipe": "tools/blender/shell_sable.py"
+   }
   },
   {
    "id": "prop_scrap_ingot",
@@ -39953,25 +39991,37 @@
    "path": "res://assets/models/warden_clamp_base.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:6"
+   "loader": "src/presentation/warden_dress.gd:BASE (loaded by src/presentation/hero_assets.gd:_dress_warden)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_hive.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_mind.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "path": "res://assets/models/warden_kit_reactor.glb",
    "class": "warden_kit",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:663 (format string warden_kit_%s.glb)"
+   "loader": "src/presentation/hero_assets.gd:_dress_warden (format string warden_kit_%s.glb)",
+   "provenance": {
+    "recipe": "tools/blender/warden_clamp.py"
+   }
   },
   {
    "id": "warden_mantle_brood",
@@ -40046,7 +40096,7 @@
    "path": "res://assets/models/warden_mind.glb",
    "class": "warden_base",
    "ships": true,
-   "loader": "none yet (KF8 wires it through src/presentation/hero_assets.gd; rows in artifacts/local/alpha/push/w13/wardens/mind/hero_assets_rows.txt)",
+   "loader": "src/presentation/warden_dress.gd:BODIES (loaded by src/presentation/hero_assets.gd:_dress_warden_body)",
    "provenance": {
     "recipe": "tools/blender/warden_mind.py",
     "build_spec": "design-v3/wardens/mind.md sections 1, 5 and 9 (unit KF7)"
@@ -40388,7 +40438,10 @@
    "path": "res://assets/models/world_one/clutter_kit.glb",
    "class": "clutter",
    "ships": true,
-   "loader": "src/presentation/set_dressing.gd:9"
+   "loader": "src/presentation/set_dressing.gd:KIT_PATH",
+   "provenance": {
+    "recipe": "tools/blender/world_one/clutter_kit.py"
+   }
   },
   {
    "id": "cracked_cache",
@@ -40411,26 +40464,32 @@
    "path": "res://assets/models/world_one/dam.glb",
    "class": "scenery",
    "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd:218",
+   "loader": "src/presentation/spillway_scenery.gd:DAM_PATH",
    "exception": {
     "tris": 2400,
     "verts": 4600,
     "draws": 3
    },
-   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
+   "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dam.py"
+   }
   },
   {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/bola_thrower.gd (load of this path)"
+   "loader": "src/combat/bola_thrower.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_bola_thrower.py"
+   }
   },
   {
    "id": "enemy_boom_tender",
    "path": "res://assets/models/world_one/enemy_boom_tender.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/boom_tender.gd:123",
+   "loader": "src/combat/boom_tender.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_boom_tender.py",
     "build_spec": "sketches/core-loop/design-v3/SPILLWAY-ROSTER.md, the boom tender; sheets docs/art/reference/enemies/boom_tender/"
@@ -40453,7 +40512,7 @@
    "path": "res://assets/models/world_one/enemy_catch_trap.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/catch_trap.gd:65, src/combat/catch_trap.gd:67",
+   "loader": "src/combat/catch_trap.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_catch_trap.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40468,7 +40527,10 @@
    "exception": {
     "draws": 5
    },
-   "exception_why": "chaser test ceiling 5 draws"
+   "exception_why": "chaser test ceiling 5 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_chaser.py"
+   }
   },
   {
    "id": "enemy_chaser_tripo",
@@ -40490,7 +40552,10 @@
    "path": "res://assets/models/world_one/enemy_deflector.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/deflector.gd (load of this path)"
+   "loader": "src/combat/deflector.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_deflector.py"
+   }
   },
   {
    "id": "enemy_dispatcher",
@@ -40519,7 +40584,7 @@
    "path": "res://assets/models/world_one/enemy_gyro_jammer.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/gyro_jammer.gd:57",
+   "loader": "src/combat/gyro_jammer.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_gyro_jammer.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40530,7 +40595,10 @@
    "path": "res://assets/models/world_one/enemy_hooker.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/hooker.gd (load of this path)"
+   "loader": "src/combat/hooker.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_hooker.py"
+   }
   },
   {
    "id": "enemy_hooker_tripo",
@@ -40549,7 +40617,7 @@
    "path": "res://assets/models/world_one/enemy_jolt_layer.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/jolt_layer.gd:66",
+   "loader": "src/combat/jolt_layer.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_jolt_layer.py",
     "note": "Procedural bmesh world-one recipe for the fields-and-casts first slice."
@@ -40574,7 +40642,10 @@
    "exception": {
     "draws": 5
    },
-   "exception_why": "lobber test ceiling 5 draws"
+   "exception_why": "lobber test ceiling 5 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_lobber.py"
+   }
   },
   {
    "id": "enemy_lobber_tripo",
@@ -40600,14 +40671,17 @@
    "exception": {
     "draws": 6
    },
-   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces)"
+   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_mag_trapper.py"
+   }
   },
   {
    "id": "enemy_miniboss",
    "path": "res://assets/models/world_one/enemy_miniboss.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/miniboss.gd:66",
+   "loader": "src/combat/miniboss.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_miniboss.py",
     "design": "artifacts/local/dress-preview/PMB/DESIGN.md",
@@ -40619,7 +40693,10 @@
    "path": "res://assets/models/world_one/enemy_netcaster.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/netcaster.gd (load of this path)"
+   "loader": "src/combat/netcaster.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_netcaster.py"
+   }
   },
   {
    "id": "enemy_netcaster_tripo",
@@ -40637,14 +40714,17 @@
    "path": "res://assets/models/world_one/enemy_plated_brute.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/plated_brute.gd (load of this path)"
+   "loader": "src/combat/plated_brute.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_plated_brute.py"
+   }
   },
   {
    "id": "enemy_ramp_flipper",
    "path": "res://assets/models/world_one/enemy_ramp_flipper.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/ramp_flipper.gd:63, src/combat/ramp_flipper.gd:65",
+   "loader": "src/combat/ramp_flipper.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_ramp_flipper.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40656,7 +40736,7 @@
    "path": "res://assets/models/world_one/enemy_reactor.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/reactor_relic.gd:115",
+   "loader": "src/combat/reactor_relic.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_reactor.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40679,7 +40759,7 @@
    "path": "res://assets/models/world_one/enemy_splitter_piece.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/splitter.gd:piece_parts",
+   "loader": "src/combat/splitter_pod.gd:_build_crew",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_splitter_piece.py",
     "build_spec": "sketches/core-loop/design-v3/ENEMY-PRIORITY.md section 4a (PR #23) for the spec; bodies in PR #24"
@@ -40690,7 +40770,7 @@
    "path": "res://assets/models/world_one/enemy_swarm_remnant.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/swarm_remnant.gd:205",
+   "loader": "src/combat/swarm_remnant.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_swarm_remnant.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40702,7 +40782,7 @@
    "path": "res://assets/models/world_one/enemy_swatter.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/swatter.gd:66",
+   "loader": "src/combat/swatter.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_swatter.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40726,7 +40806,7 @@
    "path": "res://assets/models/world_one/enemy_vault.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/vault.gd:87",
+   "loader": "src/combat/vault.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_one/enemy_vault.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md",
@@ -40741,14 +40821,17 @@
    "exception": {
     "draws": 4
    },
-   "exception_why": "winch drone test ceiling 4 draws"
+   "exception_why": "winch drone test ceiling 4 draws",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_winch_drone.py"
+   }
   },
   {
    "id": "find_kit",
    "path": "res://assets/models/world_one/find_kit.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/world/find_kit.gd",
+   "loader": "src/world/activities.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/find_kit.py",
     "note": "Procedural vertex-coloured field-find dressing (W1-22): notice board frame and plate, radio aerial, seep streak."
@@ -41258,7 +41341,7 @@
    "path": "res://assets/models/world_one/scrap_pickups.glb",
    "class": "chunk",
    "ships": true,
-   "loader": "src/build/scrap_field.gd:101",
+   "loader": "src/build/scrap_field.gd:_pickup_meshes",
    "provenance": {
     "recipe": "tools/blender/world_one/scrap_pickups.py",
     "note": "Four procedural salvage variants and the cog (the money, W1-21), one opaque vertex-colour surface each. Each part meets prop caps of 270 triangles, 610 imported vertices, one draw. Aggregate registered as a chunk kit. No external assets."
@@ -41442,7 +41525,7 @@
    "ships": true,
    "loader": "src/presentation/hero_assets.gd (HIDDEN_SHELLS['line_splicer'], Ruling dl + Ruling en cutaway-first heroic ball)",
    "provenance": {
-    "recipe": "tools/blender/pilot_patch.py",
+    "recipe": "tools/build_patch_glbs.py",
     "spec": "design-v3/pilots/patch.md, Ruling dl & Ruling en",
     "note": "Patch cutaway-first heroic Hoberman ball shell (3916T 7D reach=1.70m pod_minZ=-0.37m): rear wok-cut satellite dish, right Patch-Cable splice reel cannon, left Pointer emitter + twin antennae. Closed watertight procedural bmesh."
    }
@@ -41529,7 +41612,7 @@
    "path": "res://assets/models/world_one/shell_sable.glb",
    "class": "shell",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd:38-40",
+   "loader": "src/presentation/hero_assets.gd:SHELLS",
    "exception": {
     "draws": 16
    },
@@ -41818,7 +41901,10 @@
    "path": "res://assets/models/world_one/water_edges.glb",
    "class": "scenery",
    "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd:204"
+   "loader": "src/presentation/spillway_scenery.gd:_water_edge_mesh",
+   "provenance": {
+    "recipe": "tools/blender/world_one/water_edges.py"
+   }
   },
   {
    "id": "works_conveyor",
@@ -41864,7 +41950,7 @@
    "path": "res://assets/models/world_three/enemy_anchor_crew.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/anchor_crew.gd:67",
+   "loader": "src/combat/anchor_crew.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_anchor_crew.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -41908,7 +41994,7 @@
    "path": "res://assets/models/world_three/enemy_kite_drone.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/kite_drone.gd:80",
+   "loader": "src/combat/kite_drone.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_kite_drone.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -41919,7 +42005,7 @@
    "path": "res://assets/models/world_three/enemy_line_cutter.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/line_cutter.gd:69",
+   "loader": "src/combat/line_cutter.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_three/enemy_line_cutter.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -41930,7 +42016,7 @@
    "path": "res://assets/models/world_two/enemy_burrower.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/burrower.gd:90",
+   "loader": "src/combat/burrower.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_burrower.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -41941,7 +42027,7 @@
    "path": "res://assets/models/world_two/enemy_drill_crew.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/drill_crew.gd:75",
+   "loader": "src/combat/drill_crew.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_drill_crew.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -41952,7 +42038,7 @@
    "path": "res://assets/models/world_two/enemy_lamp_swarm.glb",
    "class": "enemy",
    "ships": true,
-   "loader": "src/combat/lamp_swarm.gd:92",
+   "loader": "src/combat/lamp_swarm.gd:_parts",
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_lamp_swarm.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D3/out/BUILD-SPEC.md"
@@ -42044,7 +42130,7 @@
    "path": "res://assets/textures/packed-sand-floor.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "id": "salvage_corrosive_brine_mask.png",
@@ -42071,19 +42157,19 @@
    "path": "res://assets/textures/riveted-gyro-metal.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/rusted-salvaged-plate-worn.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/rusted-salvaged-plate.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "class": "texture",
@@ -42144,13 +42230,13 @@
    "path": "res://assets/textures/sandstone-strata.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   },
   {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
-   "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
+   "loader": "src/presentation/palette_materials.gd:look_texture (format string textures/%s.webp)"
   }
  ],
  "fragment_ids": [
@@ -44020,9 +44106,43 @@
   "relic_halo_orb",
   "relic_snare_beacon",
   "relic_voltaic_halo",
+  "res://assets/models/chunks.glb",
+  "res://assets/models/moss_shelter.glb",
+  "res://assets/models/moss_workshop.glb",
+  "res://assets/models/pilot_kest_anim.glb",
+  "res://assets/models/pilot_rivet_anim.glb",
+  "res://assets/models/pilot_sable_anim.glb",
+  "res://assets/models/reward_gate.glb",
+  "res://assets/models/shell_kest.glb",
+  "res://assets/models/shell_rivet.glb",
+  "res://assets/models/shell_sable.glb",
+  "res://assets/models/warden_clamp_base.glb",
+  "res://assets/models/warden_kit_hive.glb",
+  "res://assets/models/warden_kit_mind.glb",
+  "res://assets/models/warden_kit_reactor.glb",
+  "res://assets/models/world_one/clutter_kit.glb",
+  "res://assets/models/world_one/dam.glb",
+  "res://assets/models/world_one/enemy_bola_thrower.glb",
+  "res://assets/models/world_one/enemy_chaser.glb",
+  "res://assets/models/world_one/enemy_deflector.glb",
+  "res://assets/models/world_one/enemy_hooker.glb",
+  "res://assets/models/world_one/enemy_lobber.glb",
+  "res://assets/models/world_one/enemy_mag_trapper.glb",
+  "res://assets/models/world_one/enemy_netcaster.glb",
+  "res://assets/models/world_one/enemy_plated_brute.glb",
+  "res://assets/models/world_one/enemy_winch_drone.glb",
   "res://assets/models/world_one/kest_clacker.glb",
   "res://assets/models/world_one/rivet_revolvers.glb",
+  "res://assets/models/world_one/shell_kest.glb",
   "res://assets/models/world_one/shell_rivet.glb",
+  "res://assets/models/world_one/shell_sable.glb",
+  "res://assets/models/world_one/water_edges.glb",
+  "res://assets/textures/packed-sand-floor.webp",
+  "res://assets/textures/riveted-gyro-metal.webp",
+  "res://assets/textures/rusted-salvaged-plate-worn.webp",
+  "res://assets/textures/rusted-salvaged-plate.webp",
+  "res://assets/textures/sandstone-strata.webp",
+  "res://assets/textures/wet-spill-stone.webp",
   "rescue_cage",
   "rescue_keeper_scarf",
   "return_ramp_skin",
@@ -44116,6 +44236,7 @@
   "sluice_valve_body",
   "sluice_valve_wheel",
   "spil9",
+  "spil9_marks",
   "spillway_tunnel",
   "spillway_tunnel_detail1",
   "spillway_tunnel_detail2",

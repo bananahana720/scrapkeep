@@ -71,7 +71,7 @@ func _fresh() -> void:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
 		enemy.queue_free()
-	_claw._clear()
+	_claw.release_all()
 	_claw._cards.clear()
 	_claw._dragged.clear()
 	_claw._holds = 0

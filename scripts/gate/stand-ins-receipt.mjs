@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { cleanHead, parseReceiptArgs, root, runReceiptCliSync } from "./receipt-cli.mjs";
 import { runAlone } from "./solo-run.mjs";
+import { isMain } from "../lib/cli.mjs";
 
 export const TEST = "prim_census_test";
-export const PINNED_SURFACES = 68;
+export const PINNED_SURFACES = 67;
 export const PLANT_ENV = { PRIM_PLANT: "dam_box" };
 export const PLANT_NAME = "PlantedStandIn";
 export const PIN = "sketches/core-loop/tools/prim_census_pin.tsv";
@@ -195,5 +195,4 @@ function main(argv) {
   });
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

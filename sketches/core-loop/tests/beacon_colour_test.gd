@@ -43,10 +43,10 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _parts(beacon) -> Dictionary:
-	var parts := {"ring": beacon._ring_material.albedo_color, "bulb": beacon._core_material.albedo_color,
-		"bulb glow": beacon._core_material.emission}
+	var parts := {"ring": beacon.look._ring_material.albedo_color, "bulb": beacon.look._core_material.albedo_color,
+		"bulb glow": beacon.look._core_material.emission}
 	# The lantern frame's ring and cap: the steel state key wears the instance's state_tint.
-	for view: MeshInstance3D in beacon._state_views:
+	for view: MeshInstance3D in beacon.look._state_views:
 		parts["lantern " + String(view.name)] = view.get_instance_shader_parameter("state_tint")
 	return parts
 
@@ -69,7 +69,7 @@ func _run() -> void:
 	root.add_child(markers)
 	markers.setup(_game)
 	_t.check("the Warden seals the stage", flow.sealed and beacon.sealed and flow.state_name() == "stage", "sealed %s, beacon %s" % [flow.sealed, beacon.sealed])
-	_t.check("the lantern frame carries the steel state key", beacon._state_views.size() > 0, "%d steel views" % beacon._state_views.size())
+	_t.check("the lantern frame carries the steel state key", beacon.look._state_views.size() > 0, "%d steel views" % beacon.look._state_views.size())
 	var not_yet := EventKinds.role_color("slate")
 	var offering := EventKinds.role_color("amber")
 	for name in _parts(beacon):

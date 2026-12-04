@@ -267,7 +267,7 @@ func _solo(id: String, world: int) -> void:
 					inside += tele.dir * tele.length * 0.5
 				inside.y = Telegraph.ground_under(game.combat.ground, inside) + 1.05
 				game.player.reset_to(inside)
-				game.player._rigid.global_position = inside
+				game.player.body().global_position = inside
 				enemy._go_live()
 				if damage.size() == 1 and damage[0][0] == Affixes.row(id).damage and tele.contains(inside):
 					hits += 1
@@ -356,14 +356,14 @@ func _boundaries(id: String, world: int, spawn_index: int, enemy, tele, damage: 
 		var nearby: Vector3 = pair[2]
 		t.check("negative probe outside tele.contains " + label, not tele.contains(outside))
 		game.player.reset_to(outside)
-		game.player._rigid.global_position = outside
+		game.player.body().global_position = outside
 		var before := damage.size()
 		enemy._go_live()
 		if t.eq("boundary no damage " + label, damage.size(), before):
 			misses += 1
 		t.check("nearby positive inside tele.contains " + label, tele.contains(nearby))
 		game.player.reset_to(nearby)
-		game.player._rigid.global_position = nearby
+		game.player.body().global_position = nearby
 		before = damage.size()
 		enemy._go_live()
 		if t.check("nearby positive damage " + label, damage.size() == before + 1 and damage[before][0] == 10.0):

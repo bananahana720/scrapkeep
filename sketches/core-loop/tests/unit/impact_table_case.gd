@@ -1,17 +1,11 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Rows := preload("res://src/presentation/rows.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 
-# The IMPACT table is the one place a hit's shove, lift, stop, shake and reaction live
-# (event_kinds.gd): every row carries exactly the fields with allowed words, every kind
-# combat hits with and every contact kind juice knows has a row, the ram and slam rows
-# match the numbers augments.gd still holds, and weapons.gd reads its knocks from it.
-
-# The strike kinds combat passes to _hit, and the sources that throw differently under a
-# kind another hit shares (the discharge, the overdrive blast, a spill, a blink cut).
 const HIT_SOURCES := ["burst", "overdrive", "spill", "proc"]
 
 
@@ -61,7 +55,7 @@ func run(t) -> void:
 	for kind in impact:
 		var row: Dictionary = impact[kind]
 		var weight: String = row["stop"]
-		var center := float(EventKinds.WEIGHT[weight]["shake"])
+		var center := float(Rows.WEIGHT[weight]["shake"])
 		var low := 0.0 if weight == "none" else center * 0.5
 		var high := center * 1.5
 		if float(row["shake"]) < low or float(row["shake"]) > high:

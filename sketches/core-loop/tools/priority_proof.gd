@@ -403,8 +403,8 @@ func _physics_process(delta: float) -> bool:
 		_driver.dodge = float(_settings.get("dodge", str(DODGE)))
 		_driver._dodge_rng.seed = hash(["dodge", _run_seed])
 		_driver.stage_limit = INF
-		_game.presentation.audio.bake_now()
-		_bot_options.apply_audio(_game.presentation.audio)
+		_game.audio().bake_now()
+		_bot_options.apply_audio(_game.audio())
 		_game.events.player_hit.connect(func(amount: float, _source: String):
 			if _spawned:
 				_hits += 1
@@ -427,10 +427,10 @@ func _physics_process(delta: float) -> bool:
 		_special_dead_s = t
 	if not over and _cleared():
 		_cleared_s = t
-		_driver._end("cleared")
+		_driver.finish("cleared")
 		over = true
 	if not over and t >= _cap:
-		_driver._end("capped")
+		_driver.finish("capped")
 		over = true
 	if not over:
 		return false
@@ -521,8 +521,7 @@ func _step_model(delta: float) -> void:
 		_wipes += 1
 		for enemy in _driver.crew:
 			if PriorityDriver.alive(enemy):
-				_game.combat._shred.erase(enemy.get_instance_id())
-				_game.combat._show_shred(enemy, 0.0)
+				_game.combat.wipe_shred(enemy)
 	if model.has("spawn_every") and _model_clock >= float(_settings.get("spawn-every", model["spawn_every"])):
 		_model_clock = 0.0
 		var standing := 0

@@ -2,7 +2,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 
@@ -18,6 +18,10 @@ var fallen := false
 var notes: Array = []
 var _fall_time := 0.0
 var _rest_basis := Basis.IDENTITY
+
+
+static func reset_for_tests() -> void:
+	housing_path = HOUSING
 
 
 static func make(pilot: String):
@@ -36,7 +40,7 @@ static func make(pilot: String):
 	gun.barrel.position.y = 0.7
 	var housing: Node3D
 	if ResourceLoader.exists(housing_path):
-		var scene: Node = load(housing_path).instantiate()
+		var scene: Node = ModelFile.scene(housing_path).instantiate()
 		var source := scene.find_child("BarrelHousing", true, false)
 		if source != null:
 			housing = source.duplicate()
@@ -106,8 +110,7 @@ func step(delta: float) -> void:
 
 
 func _audio():
-	var presentation = module.ctx.root.get("presentation") if module != null else null
-	return presentation.audio if presentation != null else null
+	return module.ctx.audio() if module != null else null
 
 
 func light_next() -> void:

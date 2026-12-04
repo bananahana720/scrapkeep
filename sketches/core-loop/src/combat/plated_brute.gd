@@ -3,7 +3,6 @@ extends "res://src/combat/counter.gd"
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const PLATING_SCALE := 0.6
 const SLAM_RADIUS := 6.0
@@ -95,9 +94,6 @@ func _configure(threat: float) -> void:
 		set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
 
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
 const GLYPH_SIZE := 1.5
 
@@ -122,38 +118,33 @@ func _build_tool() -> void:
 	_plate.mesh = parts["plates"]
 	_plate.material_override = _plate_material(_rim_mask())
 	_visual_parent().add_child(_plate)
-	_add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
+	add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held("res://assets/models/world_one/enemy_plated_brute.glb", "plated_brute", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("plated_brute: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "plated_brute")
 			if slot == "fleet_paint":
 				flash = i
 			mesh.surface_set_material(i, painted if slot == "paint" else charcoal)
 		meshes[node.name] = mesh
 	if flash < 0:
-		if not _warned_asset:
-			_warned_asset = true
-			push_warning("enemy_plated_brute.glb has no fleet_paint surface; using default finish")
+		ModelFile.warn("plated_brute", "enemy_plated_brute.glb has no fleet_paint surface; using default finish")
 		flash = 0
 	meshes["BrutePlates"] = _mask_uvs(meshes["BrutePlates"])
-	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
-	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
+	var rig := root.find_child("Skeleton3D", true, false) as Skeleton3D
+	var source := root.find_child("BruteBody", true, false) as MeshInstance3D
 	var skin := source.skin
 	for child in rig.get_children():
 		child.free()
@@ -161,9 +152,7 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	packed_rig.pack(rig)
 	rig.free()
-	_shared = {"body": meshes["BruteBody"], "plates": meshes["BrutePlates"], "flash": flash, "rig": packed_rig, "skin": skin}
-	scene.free()
-	return _shared
+	return {"body": meshes["BruteBody"], "plates": meshes["BrutePlates"], "flash": flash, "rig": packed_rig, "skin": skin}
 
 
 static var _mask: ImageTexture
@@ -222,7 +211,7 @@ func is_bounty() -> bool:
 
 func carry_bounty(home: Vector3, color: Color) -> void:
 	bounty_home = home
-	var glow := Palette.solid(color, 1.6)
+	var glow := PaletteMaterials.solid(color, 1.6)
 	_crate = CrackedCache.model_part("CacheChest", self)
 	if _crate != null:
 		_crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3(0.0, 2.35, -0.5))
@@ -338,7 +327,7 @@ func _go_live() -> void:
 		charges += 1
 		landed_attack = "shield_charge"
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "steam_puff", global_position, 6)
+			burst(world_root, "steam_puff", global_position, 6)
 		return
 	if _affix_attack:
 		affix_attacks += 1
@@ -418,7 +407,7 @@ func _try_break_destructible() -> bool:
 func _try_crash_brute() -> bool:
 	if not is_inside_tree():
 		return false
-	for other in get_tree().get_nodes_in_group("enemy"):
+	for other in get_tree().get_nodes_in_group(GROUP):
 		if other == self or not is_instance_valid(other) or other.is_dead() or other.kind != "plated_brute":
 			continue
 		var to_other: Vector3 = other.global_position - global_position
@@ -476,13 +465,13 @@ func _on_charge_crash(cause: String) -> void:
 	stun_left = maxf(stun_left, STAGGER_WINDOW)
 	staggers += 1
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", global_position + _charge_dir * 1.2, 16)
-		FxLibrary.burst(world_root, "steam_puff", global_position, 8)
+		burst(world_root, "brass_spark", global_position + _charge_dir * 1.2, 16)
+		burst(world_root, "steam_puff", global_position, 8)
 
 
 class FlungPlate extends Node3D:
 	const LIFE := 0.72
-	const GRAVITY := 24.0
+	const HURL_GRAVITY := 24.0
 	var vel := Vector3.ZERO
 	var spin := Vector3.ZERO
 	var floor_y := -INF
@@ -490,14 +479,14 @@ class FlungPlate extends Node3D:
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
-		vel.y -= GRAVITY * delta
+		vel.y -= HURL_GRAVITY * delta
 		global_position += vel * delta
 		if global_position.y < floor_y:
 			global_position.y = floor_y
 			vel.y = absf(vel.y) * 0.35
 			vel.x *= 0.65
 			vel.z *= 0.65
-		rotation += spin * delta * EnemyMotion.motion_scale
+		rotation += spin * delta * Comfort.motion_scale()
 		var fade := clampf((_t - LIFE * 0.55) / (LIFE * 0.45), 0.0, 1.0)
 		var s := maxf(0.01, 1.0 - fade)
 		scale = Vector3.ONE * s
@@ -509,8 +498,8 @@ func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
 	var at := _plate.global_position
-	FxLibrary.burst(world_root, "brass_spark", at, 14)
-	FxLibrary.burst(world_root, "plate_chunks", at, 10)
+	burst(world_root, "brass_spark", at, 14)
+	burst(world_root, "plate_chunks", at, 10)
 	if _plate.mesh == null or _plate.mesh is PrimitiveMesh:
 		return
 	var flung := FlungPlate.new()

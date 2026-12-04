@@ -99,7 +99,6 @@ func _run_live() -> void:
 	_game.combat.ultimate.set_physics_process(false)
 
 	_check_unbanded_equals_expert_rolls()
-	_check_tarn_deaf_bot_source()
 	_check_rivet_cadence_hand()
 	_check_sable_cadence_hand(Weapons.ARC_CASTER)
 	_check_sable_cadence_hand(Weapons.PYLON_TURRET)
@@ -132,7 +131,7 @@ func _check_unbanded_equals_expert_rolls() -> void:
 	var expert = _make_driver("expert", 1, 19)
 	var match_all := true
 	for _i in 500:
-		if plain._roll_cadence_window() != expert._roll_cadence_window():
+		if plain._cadence.roll_window(plain.band) != expert._cadence.roll_window(expert.band):
 			match_all = false
 			break
 	_t.check("unbanded and expert drivers make identical cadence window rolls", match_all)
@@ -566,39 +565,6 @@ func _check_active_hand() -> void:
 	rack.reset()
 
 
-func _check_tarn_deaf_bot_source() -> void:
-	# Mirrors scripts/challenge/gates-lib.mjs AUDIO_READS \bbeat\b rule over non-comment code.
-	var src: String = FileAccess.get_file_as_string("res://tools/bot_driver.gd")
-	var re := RegEx.new()
-	re.compile("(?i)\\bbeat\\b")
-	var hits: Array[String] = []
-	var lines := src.split("\n")
-	for idx in lines.size():
-		var code := _strip_gd_comment(lines[idx])
-		if re.search(code) != null:
-			hits.append("L%d: %s" % [idx + 1, code.strip_edges()])
-	_t.check("tools/bot_driver.gd has zero non-comment beat reads (deaf-bot instrument)",
-		hits.is_empty(), "found %s" % [hits])
-
-
-static func _strip_gd_comment(line: String) -> String:
-	var quote := ""
-	var i := 0
-	while i < line.length():
-		var ch := line[i]
-		if quote != "":
-			if ch == "\\":
-				i += 1
-			elif ch == quote:
-				quote = ""
-		elif ch == "\"" or ch == "'":
-			quote = ch
-		elif ch == "#":
-			return line.substr(0, i)
-		i += 1
-	return line
-
-
 func _apply_keystone_pattern(pilot: String, keystone_id: String, wid: String) -> Resource:
 	var tree = _game.player.tree
 	tree.world_one = true
@@ -607,7 +573,7 @@ func _apply_keystone_pattern(pilot: String, keystone_id: String, wid: String) ->
 	tree.open_checkpoint()
 	var ok: bool = tree.pick(keystone_id)
 	_t.check("keystone %s applies cleanly for %s" % [keystone_id, pilot], ok)
-	_game.combat._rebuild_patterns()
+	_game.combat.rebuild_patterns()
 	return _game.combat.pattern(wid)
 
 
@@ -700,7 +666,7 @@ func _check_depth1_keystones_cadence() -> void:
 				"nov kinds %s" % [nov_k])
 	# Restore clean tree & patterns.
 	_game.player.tree.reset("pylon_engineer")
-	_game.combat._rebuild_patterns()
+	_game.combat.rebuild_patterns()
 
 
 func _check_world_one_tree_pair_picks() -> void:
@@ -754,7 +720,7 @@ func _check_world_one_tree_pair_picks() -> void:
 	_t.check("unrecognized tree_policy leaves pending offer untouched",
 		tree.pending() and bad_drv.tree_picks.is_empty(), "pending=%s picks=%s" % [tree.pending(), bad_drv.tree_picks])
 	tree.reset("pylon_engineer")
-	_game.combat._rebuild_patterns()
+	_game.combat.rebuild_patterns()
 
 
 func _check_mixed_roster_depth1_coverage() -> void:
@@ -788,7 +754,7 @@ func _check_mixed_roster_depth1_coverage() -> void:
 	_t.check("default mixed-roster seeds 0..11 exercise all 12 World-1 Depth-1 keystones once each",
 		all_once, "counts=%s" % [counts])
 	tree.reset("pylon_engineer")
-	_game.combat._rebuild_patterns()
+	_game.combat.rebuild_patterns()
 
 
 func _check_world_one_resume_preserves_saved_tree() -> void:

@@ -45,8 +45,8 @@
    "enemy": "winch_drone",
    "site": "east_bench_flats",
    "landform": "slickrock",
-   "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd:13), out of ram reach, and winch a ball crossing to the canal lips toward the crew.",
-   "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd:20); the canal lips' grind carries that speed, and a jump snaps it too.",
+   "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd HOVER), out of ram reach, and winch a ball crossing to the canal lips toward the crew.",
+   "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd SNAP_SPEED); the canal lips' grind carries that speed, and a jump snaps it too.",
    "reinforce": {
     "from_tier": 1,
     "every_s": 30.0,
@@ -885,7 +885,7 @@
    "site": "bench_landing",
    "landform": "slickrock",
    "advantage": "A landed crew pits the bench a light ball crosses to reach the hauler.",
-   "counter": "Grow past the rating, or jump and smash the disc (mag_trapper.gd:6-9).",
+   "counter": "Grow past the rating, or jump and smash the disc (mag_trapper.gd RATING_BASE).",
    "reinforce": {
     "from_tier": 1,
     "every_s": 35.0,

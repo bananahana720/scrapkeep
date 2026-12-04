@@ -5,13 +5,14 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Cutter := preload("res://src/combat/line_cutter.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_three/enemy_line_cutter.glb"
 # 2026-10-18 (w17 fix): re-pin for 3059e90 (Highdraft line cutter: gap-only cut, re-bite, grown landing
 # throw, RING_REACH 40.0). _commit was 9c7b7d6b, _live was f50d2057, RING_REACH was 6.0; the disc now
 # flies to _target (the predicted point) instead of the ring centre.
 # _live re-pinned for FX-26 (12 Nov 2026): one display-only ring.land() as the disc arrives.
 # W49-COMBAT re-pin: primary warn_seconds floor 0.75 s and Boomerang Rim-Slice secondary attack.
-const GAMEPLAY_HASHES := {"_configure": "db59d0f8a712b24626d6ccc067d8c23d37f483bf2f7562f515c18decd09d76c2", "_wants_attack": "b843e7c2cde7c63fe9e8733ab5ad2ef6fa32a7bd46a50e7b86ba4afc9570e5d3", "_commit": "092e94109440f0aac8dae2580d7f2097034ebdd9fcfc6ba505a7f99d3d4f8309", "_warn_progress": "a4f133b9c6623dc807158da687bc519cdfe48d7ef888189b0c583251fdb293c6", "_go_live": "b48c5a203c92e8808916aedef2fa85986393bb0378ebb490c41e891152db95eb", "_live": "f7a09fce77f96a32fc4694c2bee5be96c45a308d7cbdd7bb251ba9037a8e3b12", "_on_end": "ebacebd4af88841033c31417698ebd62dc672fecd55fbbf6b8f74c5810054548", "_rest_disc": "be6103f0498890eba09f9880718efd36de6f401ec2504b715e47a4ff92502d32"}
+const GAMEPLAY_HASHES := {"_configure": "db59d0f8a712b24626d6ccc067d8c23d37f483bf2f7562f515c18decd09d76c2", "_wants_attack": "b843e7c2cde7c63fe9e8733ab5ad2ef6fa32a7bd46a50e7b86ba4afc9570e5d3", "_commit": "7865a6256398fa5eb0c269f9b31cc8adf4f49fdd2da0967b882d5dde16bb1d20", "_warn_progress": "a4f133b9c6623dc807158da687bc519cdfe48d7ef888189b0c583251fdb293c6", "_go_live": "b48c5a203c92e8808916aedef2fa85986393bb0378ebb490c41e891152db95eb", "_live": "721a38451e0d9444e90411b41e809e61a653845f498f491779e449dabb7e8d94", "_on_end": "ebacebd4af88841033c31417698ebd62dc672fecd55fbbf6b8f74c5810054548", "_rest_disc": "be6103f0498890eba09f9880718efd36de6f401ec2504b715e47a4ff92502d32"}
 
 var t := T.new("enemy_line_cutter_asset_test")
 var game
@@ -106,7 +107,7 @@ func _run() -> void:
 	_measure(scene)
 	_geometry(scene)
 	scene.free()
-	var source := FileAccess.get_file_as_string("res://src/combat/line_cutter.gd")
+	var source := SourceScan.text(t, "res://src/combat/line_cutter.gd")
 	for name in GAMEPLAY_HASHES:
 		t.check("unchanged gameplay " + name, _source_function(source, name).sha256_text() == GAMEPLAY_HASHES[name])
 	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).

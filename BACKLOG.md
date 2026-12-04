@@ -12,6 +12,19 @@ The initial authorization covered preparation documents. Andrew subsequently aut
 
 ## Navigation
 
+### Active alpha jump table
+
+Active alpha work lives near the bottom of this file; live execution state stays in [STATE.md](project-guide/handoff/STATE.md) and remaining work order in [ROADMAP.md](project-guide/handoff/ROADMAP.md).
+
+| Area | Section |
+| --- | --- |
+| World 1 & scaling overview | [World 1 and scaling backlog (12 November 2026)](#world-1-and-scaling-backlog-12-november-2026) |
+| Ready World 1 rows | [World 1 now: ready to build](#world-1-now-ready-to-build) |
+| Gameplay critique & look rebuilds | [World 1 now: from the gameplay critique (12 November 2026)](#world-1-now-from-the-gameplay-critique-12-november-2026), [World 1 look rebuilds: before the sitting](#world-1-look-rebuilds-before-the-sitting) |
+| Routes, life & points of interest | [World 1 now: routes and life (13 November 2026)](#world-1-now-routes-and-life-13-november-2026), [World 1 now: points of interest (13 November 2026)](#world-1-now-points-of-interest-13-november-2026) |
+| Scaling & Worlds 2–3 groundwork | [Scaling groundwork: ready now, world 1 unchanged](#scaling-groundwork-ready-now-world-1-unchanged), [Scaling: the area blueprint for worlds 2 and 3 (19 November 2026)](#scaling-the-area-blueprint-for-worlds-2-and-3-19-november-2026) |
+| World 1 promises & recent wave audits | [World 1 promises (17 November 2026)](#world-1-promises-17-november-2026), [From the wave 44 audit (19 November 2026)](#from-the-wave-44-audit-19-november-2026), [Wave 45 rulings and the parked area blueprint (21 November 2026)](#wave-45-rulings-and-the-parked-area-blueprint-21-november-2026), [Wave 46 World 1 Demo Catalysts & Sitting Cut (21 November 2026)](#wave-46-world-1-demo-catalysts--sitting-cut-21-november-2026) |
+
 - [Proposed first sprint](#proposed-first-sprint)
 - [Task catalogue](#task-catalogue) and individual cards, including the [asset production cards](#asset-production-cards-16-september-2026)
 - [World 1 and scaling backlog](#world-1-and-scaling-backlog-12-november-2026): the buildable rows for world 1 now and the groundwork for more stages, worlds and features
@@ -6504,13 +6517,13 @@ Every card leaves alone the files another thread or an open pull request holds; 
 
 **Card revision:** 1 · **Owner:** a new thread · **Size:** S · **Lane:** Systems audit (docs only)
 
-**Source and inputs:** BIBLE.md section 1 (the three pillars and their decision tests) and section 6; `BIBLE_DECISIONS.md`; TADR-007 (sketch promotion), TADR-011 (crew); STORY-MAP.md sections 4 and 5; systems-map.md (`docs/systems-audit/systems-map.md`); PLAN.md (`docs/systems-audit/PLAN.md`) section 2; the candidate mechanics from the thread "Design loops you can't put down" (Heat, Reservoir, Called Shot; `docs/design/loops.md` on draft pull request 763), judged beside this pass's own three. Andrew accepted those three on 11 Nov 2026 at 18:42Z and wants them in before the sitting (ruling da, [DECISIONS.md](project-guide/handoff/DECISIONS.md)), so feature-fit.md logs them as Andrew-approved, not as NEEDS ANDREW; the loops thread builds them behind flags and owns their files.
+**Source and inputs:** BIBLE.md section 1 (the three pillars and their decision tests) and section 6; `BIBLE_DECISIONS.md`; TADR-007 (sketch promotion), TADR-013 (crew); STORY-MAP.md sections 4 and 5; systems-map.md (`docs/systems-audit/systems-map.md`); PLAN.md (`docs/systems-audit/PLAN.md`) section 2; the candidate mechanics from the thread "Design loops you can't put down" (Heat, Reservoir, Called Shot; `docs/design/loops.md` on draft pull request 763), judged beside this pass's own three. Andrew accepted those three on 11 Nov 2026 at 18:42Z and wants them in before the sitting (ruling da, [DECISIONS.md](project-guide/handoff/DECISIONS.md)), so feature-fit.md logs them as Andrew-approved, not as NEEDS ANDREW; the loops thread builds them behind flags and owns their files.
 
 **Dependencies:** [SA-A](#sa-a). **Blocking questions:** None.
 
 **Files touched:** `docs/systems-audit/feature-fit.md` only.
 
-**Definition of done:** a table of feature, pillar served, player cost to learn, dev cost to maintain, verdict (keep, merge, cut, defer); three new mechanics that extend rules already in the game, each naming the rule it extends and the new decision it creates; every cut, merge and new mechanic sent to Andrew as NEEDS ANDREW; change requests for where the Bible and the game differ (the crew of TADR-011, the four slots, the respec opportunity).
+**Definition of done:** a table of feature, pillar served, player cost to learn, dev cost to maintain, verdict (keep, merge, cut, defer); three new mechanics that extend rules already in the game, each naming the rule it extends and the new decision it creates; every cut, merge and new mechanic sent to Andrew as NEEDS ANDREW; change requests for where the Bible and the game differ (the crew of TADR-013, the four slots, the respec opportunity).
 
 **Verification and evidence:** each verdict cites a file, a receipt or a ledger row; `npm run check:docs`.
 
@@ -6764,7 +6777,7 @@ Read from the code on `stage/alpha-w38` (48f62bf9), 12 November 2026. Adding a w
 | FD-07 | Staged story beats in worlds 2 and 3, as world 1 has (cold open, Rivet, the reveal, the clear card) | story rows, `design-v3/STORY-MAP.md` | M per world | phase 2 | ROADMAP phase 2, item 3 |
 | FD-08 | World 2 stuck spots fixed before world 2 is played: the sinkhole pin (PF-41), the Dig Warden that never breaks (PF-42) and the broken Warden with no exit gate (PF-43), each replayed first | world 2 maps and bots | M each | phase 2 | PF-41 to PF-43 |
 | FD-09 | The set director's sections and the boss phase tracks per world: folding `phase_music.gd`'s per-boss dictionaries and the engine's per-boss sections into music rows, so a world's music is rows and recordings | `src/presentation/phase_music.gd`, `music_engine.gd`, `music_rows.gd` | M | owned by "Make music follow game states" | SOUND-BIBLE "Adding a world" |
-| FD-10 | Bible questions to settle before world 2: the scrap-bot crew of TADR-011 (defer or schedule), and a respec opportunity (a world 2 rescue reward) | change requests 1 and 2 in feature-fit.md | S each | NEEDS ANDREW, after the sitting | feature-fit.md "Change requests" |
+| FD-10 | Bible questions to settle before world 2: the scrap-bot crew of TADR-013 (defer or schedule), and a respec opportunity (a world 2 rescue reward) | change requests 1 and 2 in feature-fit.md | S each | NEEDS ANDREW, after the sitting | feature-fit.md "Change requests" |
 | FD-11 | Every world's lock rings carry that world's lesson kinds in their late waves, not only its two most generic kinds | each world's `lock_rows.gd` rows | S per world | with each world's design card | [gameplay critique](project-guide/handoff/shared/world1/gameplay-critique.md) "For future worlds" (W1-65) |
 | FD-12 | Every world's Wardens escalate per chunk lost, as mini-bosses with phases | `warden.gd` dials per stage | S per world | with each world's design card | [gameplay critique](project-guide/handoff/shared/world1/gameplay-critique.md) "For future worlds" (W1-67) |
 | FD-13 | Every boss's phase floors pay their overflow: a chunk broken before the floor buys a reel, never a wait | the boss's rules, after W1-61 proves the pattern on Brindle | M per boss | phase 2 | [gameplay critique](project-guide/handoff/shared/world1/gameplay-critique.md) "For future worlds" (W1-61) |

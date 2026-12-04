@@ -1,7 +1,7 @@
 extends SceneTree
 
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const StubBoss := preload("res://src/boss/stub_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 

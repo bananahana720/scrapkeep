@@ -23,6 +23,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("w50_isaac_economy_test")
@@ -64,7 +65,7 @@ func _run() -> void:
 	await _check_isaac_consumables_and_trade_contracts()
 	await _check_salvage_magnet_companion()
 
-	Consumables.reset_for_tests()
+	ModelFile.reset_for_tests()
 	_game.free()
 	quit(_t.verdict())
 
@@ -74,7 +75,7 @@ func _run() -> void:
 func _check_scrapper_press_and_tri_terminal() -> void:
 	var run = _game.ctx.run
 	var shop: Shop = _build.shop
-	Fabricators.reset_ingots(run)
+	run.reset_ingots()
 	run.parts.clear()
 
 	# Planted negative control: empty inventory & welded/relic parts cannot be scrapped or pressed.
@@ -90,23 +91,23 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	_t.check("planted: welded pattern part and relic refuse scrapping",
 		not bool(welded_scrap["ok"]) and welded_scrap["reason"] == "welded"
 		and not bool(relic_scrap["ok"]) and relic_scrap["reason"] == "welded"
-		and Fabricators.ingot_count(run, 1) == 0 and Fabricators.ingot_count(run, 2) == 0 and Fabricators.ingot_count(run, 3) == 0)
+		and run.ingot_count(1) == 0 and run.ingot_count(2) == 0 and run.ingot_count(3) == 0)
 
 	# Scrap an ordinary tier-1 part into a Common Scrap Ingot, then press a guaranteed duplicate.
 	run.add_part("hot_rivets", "test")
 	run.add_part("light_frame", "test")
-	var t1 := Fabricators.tier_of("light_frame")
+	var t1 := Fabricators.tier_of("light_frame", run)
 	var scrapped := Fabricators.scrap_part(run, "light_frame", _build)
 	_t.check("scrapper removes ordinary part and mints rarity-matched ingot",
 		bool(scrapped["ok"]) and not run.parts.has("light_frame")
-		and int(scrapped["tier"]) == t1 and Fabricators.ingot_count(run, t1) == 1)
+		and int(scrapped["tier"]) == t1 and run.ingot_count(t1) == 1)
 
 	# Press using matching-tier ingot first.
 	var hr_before: int = run.parts.count("hot_rivets")
 	var pressed_ingot := Fabricators.press_part(run, "hot_rivets", null, _build)
 	_t.check("part press spends matching-tier ingot first for guaranteed duplicate stack",
 		bool(pressed_ingot["ok"]) and pressed_ingot["paid_kind"] == "ingot"
-		and Fabricators.ingot_count(run, t1) == 0 and run.parts.count("hot_rivets") == hr_before + 1)
+		and run.ingot_count(t1) == 0 and run.parts.count("hot_rivets") == hr_before + 1)
 
 	# Press fallback: sacrifices a random held same-tier ordinary part (never target itself).
 	run.add_part("light_frame", "test")
@@ -126,14 +127,14 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	# Save safety: ingots doc round-trip & malformed doc rejection.
 	run.add_part("light_frame", "test")
 	Fabricators.scrap_part(run, "light_frame", _build)
-	var doc := Fabricators.ingots_to_doc(run)
+	var doc: Dictionary = run.ingots_to_doc()
 	_t.check("planted: malformed ingot doc is rejected atomically",
-		not Fabricators.ingots_from_doc(run, {"1": -2, "2": 0, "3": 0}) and Fabricators.ingot_count(run, t1) == 1)
-	Fabricators.reset_ingots(run)
-	_t.check("ingot doc round-trip restores counts", Fabricators.ingots_from_doc(run, doc) and Fabricators.ingot_count(run, t1) == 1)
+		not run.ingots_from_doc({"1": -2, "2": 0, "3": 0}) and run.ingot_count(t1) == 1)
+	run.reset_ingots()
+	_t.check("ingot doc round-trip restores counts", run.ingots_from_doc(doc) and run.ingot_count(t1) == 1)
 
 	# World Part Press station node + Bay Tri-Terminal multi-choice shelf.
-	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame")
+	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame", run)
 	var use_res: Dictionary = _build.fabricators.use_press(press_station, run, rng, _build)
 	_t.check("world part press node mints target and increments uses",
 		bool(use_res["ok"]) and int(press_station["uses"]) == 1 and run.parts.has("light_frame"))
@@ -174,6 +175,12 @@ func _check_challenge_stakes_and_quick_breaks() -> void:
 		not bool(cap_hit["ok"]) and cap_hit["reason"] == "capped"
 		and StakeDevices.challenge_stacks(run) == StakeDevices.CHALLENGE_STAKE_CAP
 		and is_equal_approx(float(cap_hit["hp_mult"]), 1.0))
+	var next := RunState.new(null, 7)
+	next.begin(run.class_def)
+	StakeDevices.stack_challenge(next, Vector3.ZERO)
+	_t.eq("a stake lands on a fresh run", StakeDevices.challenge_stacks(next), 1)
+	next.begin(run.class_def)
+	_t.eq("begin() clears the challenge stakes", StakeDevices.challenge_stacks(next), 0)
 
 	# Advancing stage resets per-stage challenge stakes.
 	var prev_stage: int = run.stage
@@ -372,7 +379,7 @@ func _check_new_actives() -> void:
 
 func _check_isaac_consumables_and_trade_contracts() -> void:
 	var run = _game.ctx.run
-	_combat._clear_consumables_runtime()
+	_combat.consumables.reset()
 	run.clear_consumables()
 	run.expand_consumable_belt(2)
 
@@ -385,7 +392,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	var rerolls_before: int = shop.rerolls_left
 	var cogs_before: int = run.cogs
 	run.add_consumable(Consumables.SCRAP_DICE)
-	var dice_res: Dictionary = _combat.use_consumable()
+	var dice_res: Dictionary = _combat.consumables.use_consumable()
 	var before_tiers: Array = dice_res.get("before_tiers", [])
 	var after_tiers: Array = dice_res.get("after_tiers", [])
 	var tiers_non_decreasing := before_tiers.size() > 0 and before_tiers.size() == after_tiers.size()
@@ -401,7 +408,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	run.clear_consumables()
 	run.bonus_cores = 0
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
-	var dup_res: Dictionary = _combat.use_consumable()
+	var dup_res: Dictionary = _combat.consumables.use_consumable()
 	_t.check("duplicator_spool arms 12 s clone window",
 		bool(dup_res.get("armed", false)) and Consumables.duplicator_armed(run)
 		and is_equal_approx(float(dup_res.get("duration_s", 0.0)), 12.0))
@@ -413,7 +420,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 
 	# Planted negative control: expired duplicator window (> 12 s) clones nothing.
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
-	_combat.use_consumable()
+	_combat.consumables.use_consumable()
 	Consumables.step_w50(_game.ctx, 12.5)
 	var expired_clone := Consumables.try_clone_pickup(_game.ctx, _combat, "core", 1, _player.ball_position())
 	_t.check("planted: expired duplicator_spool window clones nothing",
@@ -425,7 +432,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	rack.charges = 2
 	var echo_before: int = rack.echo_fires
 	run.add_consumable(Consumables.OVERLOAD_FUSE)
-	var fuse_res: Dictionary = _combat.use_consumable()
+	var fuse_res: Dictionary = _combat.consumables.use_consumable()
 	_t.check("overload_fuse arms 0.75x single echo", bool(fuse_res.get("armed", false)) and Consumables.overload_armed(run))
 	rack.press()
 	var after_first_echo: int = rack.echo_fires
@@ -440,7 +447,7 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	ult_e.max_hp = 500.0
 	ult_e.set_physics_process(false)
 	run.add_consumable(Consumables.OVERLOAD_FUSE)
-	_combat.use_consumable()
+	_combat.consumables.use_consumable()
 	var ult1 := Consumables.echo_ultimate(_game.ctx, _combat, 40.0, _player.ball_position(), 8.0)
 	var ult2 := Consumables.echo_ultimate(_game.ctx, _combat, 40.0, _player.ball_position(), 8.0)
 	_t.check("overload_fuse Ultimate echo deals 0.75x item_proc strictly once",
@@ -513,13 +520,13 @@ func _check_salvage_magnet_companion() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
 	var prints := 0
-	var first_yard := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng)
-	var second_yard := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng)
+	var first_yard := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng, Consumables.roll_id)
+	var second_yard := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng, Consumables.roll_id)
 	_t.check("cartridge_caddy prints on 2nd cleared yard (not 1st)",
 		not bool(first_yard["printed"]) and bool(second_yard["printed"]) and Consumables.is_valid(String(second_yard["consumable_id"])))
 	prints += 1
 	for _y in 10:
-		var yr := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng)
+		var yr := Companion.on_yard_cleared(run, _combat, _player.ball_position(), rng, Consumables.roll_id)
 		if bool(yr["printed"]):
 			prints += 1
 	_t.eq("planted: cartridge_caddy respects per-stage bounded cap", prints, Companion.CADDY_STAGE_CAP)
