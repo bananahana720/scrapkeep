@@ -72,9 +72,12 @@ func run(t) -> void:
 		"res://src/combat/warden_swarm.gd": 1,
 		"res://src/presentation/bake_warm.gd": 1,
 	})
-	t.eq("fixture control: the string-reach pattern finds a planted get and set and passes a tween and a dictionary has",
-		SourceScan.search(t, "\tvar nodes = module.get(\"_part_nodes\")\n\tdrop.set(&\"_cartridge_node\", model)\n\ttween.tween_property(self, \"_pop\", 1.0, 0.2)\n\tif row.has(\"_meta\"):\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
-		[".get(\"_p", ".set(&\"_c"])
+	t.eq("fixture control: the string-reach pattern finds a planted get, set, Callable on another object, in, not in, get_indexed, set_indexed, single-quoted call and single-quoted get, and passes a tween, a dictionary has, a Callable on self, an in on a list and a dictionary get with a default",
+		SourceScan.search(t, "\tvar nodes = module.get(\"_part_nodes\")\n\tdrop.set(&\"_cartridge_node\", model)\n\ttween.tween_property(self, \"_pop\", 1.0, 0.2)\n\tif row.has(\"_meta\"):\n"
+			+ "\tvar hit := Callable(fleet.combat, \"_on_player_hit\")\n\tif \"_rest\" in ally:\n\tif \"_rest\" not in ally:\n\tvar p = node.get_indexed(\"_pose:origin\")\n"
+			+ "\tnode.set_indexed(^\"_pose:origin\", v)\n\tnode.call('_tear')\n\tvar r = node.get('_rest')\n"
+			+ "\tvar own := Callable(self, \"_hit_ball\")\n\tif \"_x\" in [\"_x\"]:\n\tif layout.get(\"_closure_key\", []) != key:\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
+		[".get(\"_p", ".set(&\"_c", "Callable(fleet.combat, \"_o", "\"_rest\" in a", "\"_rest\" not in a", ".get_indexed(\"_p", ".set_indexed(^\"_p", ".call('_t", ".get('_r"])
 	t.eq("no host._ or ._sync_dressing reach-ins in src/",
 		SourceScan.matching(t, src, HOST_REACH), [])
 	t.eq("fixture control: the host-reach pattern finds a planted host._ and ._sync_dressing and passes the public names",
