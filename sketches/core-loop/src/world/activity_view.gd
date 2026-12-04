@@ -2,6 +2,7 @@ extends Node3D
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PresentationRows := preload("res://src/presentation/rows.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 
@@ -52,11 +53,11 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	column.material_override = _column_material(color)
 	column.position = Vector3.UP * COLUMN_HEIGHT * 0.5
 	add_child(column)
-	glyph = _glyph(String(row.get("shape", "none")), color)
+	glyph = shape_glyph(String(row.get("shape", "none")), color)
 	glyph.name = "Glyph"
 	glyph.position = Vector3.UP * (COLUMN_HEIGHT + GLYPH_SIZE)
 	add_child(glyph)
-	ring = _ring(ring_radius, color)
+	ring = dashed_ring(ring_radius, color)
 	ring.name = "Ring"
 	add_child(ring)
 	word = Label3D.new()
@@ -119,7 +120,7 @@ func lit() -> bool:
 	return shown and column.visible and glyph.visible and ring.visible
 
 
-static func _glyph(shape: String, color: Color) -> Node3D:
+static func shape_glyph(shape: String, color: Color) -> Node3D:
 	var root := Node3D.new()
 	var mat := _solid(color, GLYPH_ENERGY)
 	var view := MeshInstance3D.new()
@@ -144,21 +145,21 @@ static func _veil(color: Color, alpha: float) -> Color:
 static func _solid(color: Color, emit: float) -> StandardMaterial3D:
 	var key := "solid:%s:%s" % [color.to_html(), emit]
 	if not _shared.has(key):
-		_shared[key] = Palette.solid(color, emit)
+		_shared[key] = PaletteMaterials.solid(color, emit)
 	return _shared[key]
 
 
 static func _unshaded(color: Color) -> StandardMaterial3D:
 	var key := "unshaded:%s" % color.to_html()
 	if not _shared.has(key):
-		_shared[key] = Palette.unshaded(color)
+		_shared[key] = PaletteMaterials.unshaded(color)
 	return _shared[key]
 
 
 static func _column_material(color: Color) -> StandardMaterial3D:
 	var key := "column:%s" % color.to_html()
 	if not _shared.has(key):
-		var mat := Palette.unshaded(_veil(color, COLUMN_ALPHA))
+		var mat := PaletteMaterials.unshaded(_veil(color, COLUMN_ALPHA))
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		mat.distance_fade_min_distance = COLUMN_FADE.x
 		mat.distance_fade_max_distance = COLUMN_FADE.y
@@ -166,7 +167,7 @@ static func _column_material(color: Color) -> StandardMaterial3D:
 	return _shared[key]
 
 
-static func _ring(radius: float, color: Color) -> Node3D:
+static func dashed_ring(radius: float, color: Color) -> Node3D:
 	var out := Node3D.new()
 	var mat := _solid(color, COLUMN_ENERGY)
 	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2))
@@ -188,7 +189,7 @@ static func gem(id_ref: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Pay"
 	var color := EventKinds.activity_color(id_ref)
-	var stone := _glyph(String(EventKinds.activity_row(id_ref).get("shape", "none")), color)
+	var stone := shape_glyph(String(EventKinds.activity_row(id_ref).get("shape", "none")), color)
 	stone.scale = Vector3.ONE * 0.35
 	stone.position = Vector3.UP * 1.4
 	root.add_child(stone)

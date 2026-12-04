@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, realpathSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { appendFileSync } from "node:fs";
+import { isMain } from "../lib/cli.mjs";
 
 export function parseBudgetArgs(argv) {
   let label = null;
@@ -38,7 +37,8 @@ export function evaluateBudget({ label, budgetS, elapsedMs, exitCode, signal }) 
   const exactS = elapsedMs / 1000;
   const childOk = exitCode === 0 && !signal;
   const overBudget = exactS > budgetS;
-  const status = !childOk ? "FAIL" : overBudget ? "OVER_BUDGET" : "PASS";
+  const status =
+    [!childOk && "FAIL", overBudget && "OVER_BUDGET"].filter(Boolean).join("+") || "PASS";
   const ok = childOk && !overBudget;
   const elapsedDisplay =
     overBudget && exactS.toFixed(2) === budgetS.toFixed(2) ? exactS.toFixed(3) : exactS.toFixed(2);
@@ -91,28 +91,14 @@ export function runWithBudget(
       appendFileSync(summaryPath, formatSummaryRow(result));
     } catch {}
   }
-  if (!result.ok) {
-    if (result.overBudget && result.exitCode === 0 && !result.signal) {
-      errLog(
-        `budget[${result.label}]: exceeded budget (${result.elapsedDisplay}s > ${result.budgetS}s)`,
-      );
-      return { exit: 1, result };
-    }
-    return { exit: result.exitCode || 1, result };
-  }
-  return { exit: 0, result };
+  if (result.overBudget)
+    errLog(
+      `budget[${result.label}]: exceeded budget (${result.elapsedDisplay}s > ${result.budgetS}s)`,
+    );
+  return { exit: result.ok ? 0 : result.exitCode || 1, result };
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   try {
     const { exit } = runWithBudget(process.argv.slice(2));
     process.exitCode = exit;

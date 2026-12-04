@@ -33,12 +33,12 @@ func _initialize() -> void:
 	_t.eq("heard with one special", SpecialAudio.heard({7: 1.0}), [7])
 	_t.eq("heard with none", SpecialAudio.heard({}), [])
 	_t.eq("a tie goes to the lower id", SpecialAudio.heard({4: 3.0, 2: 3.0, 9: 3.0}), [2, 4])
-	_t.eq("foreman break", SpecialAudio.cue("foreman", "break"), "foreman_break")
-	_t.eq("splitter rammed", SpecialAudio.cue("splitter", "break", true), "splitter_break_split")
-	_t.eq("splitter clean", SpecialAudio.cue("splitter", "break", false), "splitter_break_clean")
-	_t.eq("linker tell", SpecialAudio.cue("linker", "tell"), "linker_tell")
-	_t.check("a chaser is no special", not SpecialAudio.is_special("chaser"))
-	_t.check("the dispatcher is", SpecialAudio.is_special("dispatcher"))
+	_t.eq("foreman break", SpecialCues.sound("foreman", "break"), "foreman_break")
+	_t.eq("splitter rammed", SpecialCues.sound("splitter", "break_split"), "splitter_break_split")
+	_t.eq("splitter clean", SpecialCues.sound("splitter", "break_clean"), "splitter_break_clean")
+	_t.eq("linker tell", SpecialCues.sound("linker", SpecialCues.TELL), "linker_tell")
+	_t.check("a chaser is no special", "chaser" not in SpecialCues.SPECIALS)
+	_t.check("the dispatcher is", "dispatcher" in SpecialCues.SPECIALS)
 
 
 func _process(_delta: float) -> bool:
@@ -73,8 +73,8 @@ func _process(_delta: float) -> bool:
 	_t.check("the loop has its own player, not the combat pool", enemies[0].get_node("SpecialPresence").stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
 
 	# The Dispatcher's drop: its rendered spawn cue answers on the next beat, no new loop, the cap holds.
-	_t.eq("the drop answer is the rendered spawn cue", SpecialAudio.cue("dispatcher", "drop"), "dispatcher_spawn")
-	_t.check("that cue is a rendered file", SfxBank.FILE_SOUNDS.has(SpecialAudio.cue("dispatcher", "drop")))
+	_t.eq("the drop answer is the rendered spawn cue", SpecialCues.sound("dispatcher", SpecialCues.SPAWN), "dispatcher_spawn")
+	_t.check("that cue is a rendered file", SfxBank.FILE_SOUNDS.has(SpecialCues.sound("dispatcher", SpecialCues.SPAWN)))
 	audio.cue_log.clear()
 	enemies[1].dispatched.emit(null)
 	var drop_cue: Array = audio.cue_log[0] if not audio.cue_log.is_empty() else []
@@ -127,9 +127,15 @@ func _process(_delta: float) -> bool:
 	var real_agree := true
 	for split in [true, false]:
 		var sp := Splitter.new()
+		sp.kind = "splitter"
 		sp.set_meta("split", split)
-		real_agree = real_agree and SpecialAudio.rammed(sp) == SpecialCues.rammed(sp) and SpecialAudio.rammed(sp) == split
-		real_cues.append(SpecialAudio.cue("splitter", "break", SpecialAudio.rammed(sp)))
+		audio.special_spawned(sp, "splitter")
+		audio._last_start.clear()
+		audio.cue_log.clear()
+		audio.special_broken(sp)
+		var sounded: String = audio.cue_log[0][1] if not audio.cue_log.is_empty() else ""
+		real_agree = real_agree and SpecialCues.rammed(sp) == split and sounded == SpecialCues.sound("splitter", SpecialCues.break_moment(sp))
+		real_cues.append(sounded)
 		sp.free()
 	_t.eq("a real Splitter breaks by its split meta", real_cues, ["splitter_break_split", "splitter_break_clean"])
 	_t.check("sound and cue agree on a real Splitter", real_agree)

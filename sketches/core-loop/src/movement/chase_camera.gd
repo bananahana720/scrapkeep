@@ -1,7 +1,9 @@
 extends Node3D
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const BallState := preload("res://src/movement/ball_state.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Comfort := preload("res://src/core/comfort.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
@@ -28,7 +30,6 @@ const TIGHT_ARM := 4.0
 const TIGHT_FULL := 1.5
 const TIGHT_LIFT := 0.6
 const MAX_ARM_PITCH := -1.5
-const CAMERA_BODY_BIT := 8
 const PROBE_RADIUS := 0.3
 const LIFT_GAIN := 0.3
 const CONTACT_RANGE := 40.0
@@ -59,7 +60,6 @@ var aim_assist := 0.5
 var shoulder_target := 0.0
 var shoulder_blend := 0.0
 var motion_scale := 1.0
-var reduced_motion := false
 
 var arm: SpringArm3D
 var cam: Camera3D
@@ -91,8 +91,8 @@ var _glance_drift := 0.0
 static func camera_body() -> AnimatableBody3D:
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
-	body.collision_layer = CAMERA_BODY_BIT
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.CAMERA_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	return body
 
 
@@ -106,7 +106,7 @@ func setup(target_ref, tuning_ref) -> void:
 	_query.shape = probe
 	arm.spring_length = 8.0
 	arm.margin = 0.25
-	arm.collision_mask = 1 | CAMERA_BODY_BIT
+	arm.collision_mask = PhysicsLayers.WORLD_MASK | PhysicsLayers.CAMERA_MASK
 	_query.collision_mask = arm.collision_mask
 	add_child(arm)
 	# The arm rewrites its direct child's transform every physics tick, so shake and
@@ -287,7 +287,7 @@ func _free_arm(arm_pitch: float, reach := TIGHT_ARM, ignore_floor := true) -> fl
 	_query.transform = Transform3D(Basis.IDENTITY, global_position + dir * reach * fractions[1])
 	_query.motion = Vector3.ZERO
 	var rest := space.get_rest_info(_query)
-	if not rest.is_empty() and (rest["normal"] as Vector3).y > BallState.MAX_SLOPE_DOT:
+	if not rest.is_empty() and (rest["normal"] as Vector3).y > Tuning.MAX_SLOPE_DOT:
 		return reach
 	return fractions[0] * reach
 
@@ -330,7 +330,7 @@ func aim_forward() -> Vector3:
 
 
 func _comfort_scale() -> float:
-	return 0.0 if reduced_motion else motion_scale
+	return 0.0 if Comfort.reduced_motion else motion_scale
 
 
 func shake_amplitude() -> float:

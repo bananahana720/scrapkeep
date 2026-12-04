@@ -6,6 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { git as runGit } from "../scripts/lib/git.mjs";
 
 const execFileAsync = promisify(execFile);
 const CONCURRENCY = Math.max(2, Math.min(os.availableParallelism(), 8));
@@ -81,6 +82,33 @@ const contentCases = [
     status: 1,
   },
   {
+    name: "a path whose name holds a newline, a leading space and a quote as itself",
+    paths: ['docs/ odd "name"\nline.md'],
+    scope: "documentation-only",
+    commands: ["npm run check:docs", "npm run check:project"],
+    noBuild: true,
+    status: 0,
+    count: 1,
+  },
+  {
+    name: "a root file and a scripts file whose names hold a newline as tooling that needs no build",
+    paths: ["odd\nname.md", "scripts/odd\nname.mjs"],
+    scope: "tooling-no-build",
+    commands: ["npm test", "npm run check:docs", "npm run check:project"],
+    noBuild: true,
+    status: 0,
+    count: 2,
+  },
+  {
+    name: "a root file named only a newline as an unclassified path",
+    paths: ["\n"],
+    scope: "other",
+    commands: ["npm run verify"],
+    noBuild: true,
+    status: 1,
+    count: 1,
+  },
+  {
     name: "documentation-only",
     paths: ["docs/design/loops.md", "README.md"],
     scope: "documentation-only",
@@ -110,18 +138,9 @@ const contentCases = [
 ];
 
 async function git(cwd, ...args) {
-  const { stdout } = await execFileAsync("git", args, {
+  return runGit(["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", ...args], {
     cwd,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "fixture",
-      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-      GIT_COMMITTER_NAME: "fixture",
-      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    },
   });
-  return stdout.trim();
 }
 
 async function commit(cwd, message) {
@@ -176,6 +195,8 @@ describe("check-scope", { concurrency: CONCURRENCY }, () => {
             "expected command " + command + "\n" + child.stdout,
           );
         for (const file of scenario.paths) assert.ok(child.stdout.includes(file));
+        if (scenario.count !== undefined)
+          assert.match(child.stdout, new RegExp(`\\(${scenario.count} changed paths\\)`));
         if (scenario.status === 1) assert.match(child.stdout, /refused: --no-build was given/);
         if (scenario.paths.length === 0) assert.match(child.stdout, /none \(no changed paths\)/);
       } finally {

@@ -1,7 +1,5 @@
 extends "res://src/combat/counter.gd"
 
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-
 const LANE_LENGTH := 24.0
 const LANE_WIDTH := 2.4
 const POST_HEIGHT := 4.2
@@ -89,10 +87,6 @@ func _unbind_whip_bus() -> void:
 			_reaction_bus.grapple_fired.disconnect(_on_player_grapple_whip)
 
 
-func is_whipping() -> bool:
-	return _whipping or _whip_armed
-
-
 func in_whip_crest() -> bool:
 	if _whip_armed:
 		return _whip_clock >= WHIP_WARN * WHIP_CREST_START
@@ -109,9 +103,6 @@ func telegraph() -> Node3D:
 
 const COCK := 0.45
 const THRUST := 0.3
-
-static var _warned_asset := false
-static var _shared: Dictionary = {}
 
 var _harpoon: MeshInstance3D
 var _rest_z := 0.0
@@ -138,30 +129,24 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb")) as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb"), "hooker", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("hooker: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "hooker") == "fleet_paint":
 				flash = i
 			mesh.surface_set_material(i, painted)
 		meshes[node.name] = mesh
-	var pivot := scene.find_child("HookerHarpoonMesh", true, false) as Node3D
-	_shared = {"body": meshes["HookerBody"], "harpoon": meshes["HookerHarpoonMesh"], "flash": flash,
+	var pivot := root.find_child("HookerHarpoonMesh", true, false) as Node3D
+	return {"body": meshes["HookerBody"], "harpoon": meshes["HookerHarpoonMesh"], "flash": flash,
 		"pivot": pivot.position + (pivot.get_parent() as Node3D).position}
-	scene.free()
-	return _shared
 
 
 func _pose() -> void:
@@ -318,14 +303,14 @@ func _arm_tether_whip() -> void:
 	AttackBudget.mark_warn(self)
 	live_seconds = maxf(live_seconds, _t + WHIP_WARN + 0.15)
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "steam_puff", anchor(), 6)
+		burst(world_root, "steam_puff", anchor(), 6)
 
 
 func _strike_whip(wedge: Node3D) -> void:
 	whips += 1
 	landed_attack = "reel_whip"
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", anchor(), 10)
+		burst(world_root, "brass_spark", anchor(), 10)
 	var ball := _real_ball()
 	if wedge == null or not is_instance_valid(wedge) or not wedge.contains(ball):
 		return
@@ -396,8 +381,8 @@ func _grant_catapult(method: String) -> void:
 	stun_left = maxf(stun_left, STAGGER_WINDOW)
 	staggers += 1
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", anchor(), 16)
-		FxLibrary.burst(world_root, "spark_core", _real_ball(), 12, Palette.SAND)
+		burst(world_root, "brass_spark", anchor(), 16)
+		burst(world_root, "spark_core", _real_ball(), 12, Palette.SAND)
 
 
 func _on_end() -> void:

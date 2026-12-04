@@ -4,6 +4,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contact := preload("res://src/movement/contact.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 signal enemy_touched(enemy: Node3D, normal: Vector3)
 signal slammed(at: Vector3, speed: float, flatness: float)
@@ -58,11 +60,11 @@ func setup(tuning_ref, state_ref) -> void:
 	physics_material.friction = 0.9
 	physics_material.bounce = 0.25
 	physics_material_override = physics_material
-	collision_layer = 0
-	collision_mask = 0
-	set_collision_layer_value(2, true)
-	set_collision_mask_value(1, true)
-	set_collision_mask_value(3, true)
+	collision_layer = PhysicsLayers.NONE
+	collision_mask = PhysicsLayers.NONE
+	set_collision_layer_value(PhysicsLayers.BALL_LAYER, true)
+	set_collision_mask_value(PhysicsLayers.WORLD_LAYER, true)
+	set_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = Tuning.RADIUS
@@ -77,9 +79,16 @@ func set_active(active: bool) -> void:
 	_active = active
 	_carve_s = 0.0
 	freeze = not active
-	set_collision_layer_value(2, active)
+	set_collision_layer_value(PhysicsLayers.BALL_LAYER, active)
 	_probe.enabled = active
 	sleeping = false
+
+
+func probe_grounded() -> bool:
+	for i in _probe.get_collision_count():
+		if _probe.get_collision_normal(i).y > Tuning.MAX_SLOPE_DOT:
+			return true
+	return false
 
 
 static func _finite(v: Vector3) -> Vector3:
@@ -146,7 +155,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var delta := body_state.step
-	gravity_scale = tuning.f("gravity") / 9.8
+	gravity_scale = tuning.f("gravity") / Tuning.ENGINE_GRAVITY
 	state.velocity = body_state.linear_velocity
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)
@@ -287,7 +296,7 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	_told.clear()
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
-		if not (body is Node3D and body.is_in_group("enemy")) or now.has(body.get_instance_id()):
+		if not (body is Node3D and body.is_in_group(Groups.ENEMY)) or now.has(body.get_instance_id()):
 			continue
 		now[body.get_instance_id()] = true
 		if not _touching.has(body.get_instance_id()):
@@ -303,7 +312,7 @@ func _on_body_entered(body: Node) -> void:
 	if not _told.has(body.get_instance_id()) and not met.has(body):
 		met.append(body)
 	for enemy in met:
-		if not _active or not is_instance_valid(enemy) or not enemy.is_in_group("enemy"):
+		if not _active or not is_instance_valid(enemy) or not enemy.is_in_group(Groups.ENEMY):
 			continue
 		_told[enemy.get_instance_id()] = true
 		enemy_touched.emit(enemy, Contact.normal_between(global_position, enemy.global_position))

@@ -39,10 +39,6 @@ func _configure(threat: float) -> void:
 	rest_seconds = 2.5
 
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
@@ -67,29 +63,24 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_deflector.glb") as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held("res://assets/models/world_one/enemy_deflector.glb", "deflector", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	preload("res://src/presentation/world23_chunk_craft.gd").enrich_standard_pbr(painted, 0.34, 0.35)
+	preload("res://src/presentation/craft/craft_lookdev.gd").enrich_standard_pbr(painted, 0.34, 0.35)
 	var flash := 0
-	var mesh: Mesh = (scene.find_child("DeflectorBody", true, false) as MeshInstance3D).mesh.duplicate()
+	var mesh: Mesh = (root.find_child("DeflectorBody", true, false) as MeshInstance3D).mesh.duplicate()
 	for i in mesh.get_surface_count():
-		var surface_material := mesh.surface_get_material(i)
-		if surface_material == null and not _warned_asset:
-			_warned_asset = true
-			push_warning("deflector: surface has no material; using default finish")
-		if surface_material != null and surface_material.resource_name == "fleet_paint":
+		if ModelFile.slot(mesh.surface_get_material(i), "deflector") == "fleet_paint":
 			flash = i
 		mesh.surface_set_material(i, painted)
-	var wall := scene.find_child("DishWall", true, false) as MeshInstance3D
+	var wall := root.find_child("DishWall", true, false) as MeshInstance3D
 	var wall_mesh: Mesh = wall.mesh.duplicate()
 	for i in wall_mesh.get_surface_count():
 		wall_mesh.surface_set_material(i, painted)
-	_shared = {"body": mesh, "flash": flash, "wall": wall_mesh, "wall_transform": wall.transform}
-	scene.free()
-	return _shared
+	return {"body": mesh, "flash": flash, "wall": wall_mesh, "wall_transform": wall.transform}
 
 
 func _pose() -> void:
@@ -132,7 +123,7 @@ func _build_rim(wall_mesh: Mesh) -> void:
 	normal[thin] = 1.0
 	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var radius := 0.5 * float(sizes.max())
-	_rim_material = craft.make_weathered_pbr(
+	_rim_material = preload("res://src/presentation/craft/craft_lookdev.gd").make_weathered_pbr(
 		EventKinds.state_color("will_break"), 0.36, 0.42,
 		EventKinds.state_color("will_break"), PLATE_GLOW_LIVE, 0.5, 0.34
 	)

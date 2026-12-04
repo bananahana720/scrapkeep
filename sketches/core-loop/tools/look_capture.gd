@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 var game
 var out := ""
 var camera: Camera3D
@@ -12,7 +13,7 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
-	if out.is_empty() or DisplayServer.get_name() == "headless":
+	if out.is_empty() or AppShell.headless():
 		quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(out)
@@ -90,10 +91,10 @@ func _shot(id: String, eye: Vector3, target: Vector3, fov: float) -> void:
 
 func _pose(at: Vector3) -> void:
 	game.player.reset_to(at)
-	game.player._visual_root.global_position = at
+	game.player.place_drawn(at)
 
 func _hashes() -> Dictionary:
 	var result := {}
-	for path in ["src/world/terrain.gd", "src/core/palette.gd", "src/presentation/hero_assets.gd", "src/presentation/spillway_scenery.gd", "src/presentation/graphics_preset.gd", "tools/look_capture.gd"]:
+	for path in ["src/world/terrain.gd", "src/core/palette.gd", "src/presentation/palette_materials.gd", "src/presentation/hero_assets.gd", "src/presentation/spillway_scenery.gd", "src/presentation/graphics_preset.gd", "tools/look_capture.gd"]:
 		result[path] = FileAccess.get_sha256("res://" + path)
 	return result

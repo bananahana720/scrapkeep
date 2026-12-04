@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
 
 const CLIP_PATH := "res://assets/models/ally_husk/ally_husk_clip.glb"
@@ -168,7 +170,7 @@ static func build_wreck_marker(parent: Node3D, at: Vector3, radius := 1.0, elite
 		body.mesh = box
 		body.position = Vector3(0.0, 0.28 * s, 0.0)
 		body.rotation = Vector3(deg_to_rad(14.0), deg_to_rad(25.0), deg_to_rad(-18.0))
-		body.material_override = Palette.solid(Palette.RUST)
+		body.material_override = PaletteMaterials.solid(Palette.RUST)
 		root.add_child(body)
 
 	var ring := _build_ring_mesh(maxf(1.2, radius * 1.35), 0.10, Palette.COPPER, 0.85, 34)
@@ -193,7 +195,7 @@ static func _fallback_anchor(body_radius: float, half_height: float) -> Dictiona
 static func _build_chassis(kind: String, body_radius: float, half_height: float) -> Node3D:
 	var path := String(ENEMY_CHASSIS.get(kind, ""))
 	if path != "" and ResourceLoader.exists(path):
-		var packed := load(path) as PackedScene
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var inst := packed.instantiate()
 			_dress_husk_chassis(inst)
@@ -205,15 +207,15 @@ static func _build_chassis(kind: String, body_radius: float, half_height: float)
 	cyl.bottom_radius = body_radius * 0.95
 	cyl.height = half_height * 1.8
 	mi.mesh = cyl
-	mi.material_override = Palette.solid(Palette.RUST)
+	mi.material_override = PaletteMaterials.solid(Palette.RUST)
 	fallback.add_child(mi)
 	return fallback
 
 
 static func _dress_husk_chassis(root: Node) -> void:
-	var oxide := Palette.solid(Palette.RUST)
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var steel := Palette.solid(Palette.STEEL)
+	var oxide := PaletteMaterials.solid(Palette.RUST)
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	var steel := PaletteMaterials.solid(Palette.STEEL)
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:
@@ -240,7 +242,7 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 	holder.name = node_name
 	if not ResourceLoader.exists(path):
 		return holder
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return holder
 	var inst := packed.instantiate()
@@ -321,7 +323,7 @@ static func _build_tick_pips(tag: Node3D) -> Array:
 		var box := BoxMesh.new()
 		box.size = Vector3(0.085, 0.095, 0.085)
 		pip.mesh = box
-		pip.material_override = Palette.solid(Palette.AMBER, 2.2, false)
+		pip.material_override = PaletteMaterials.solid(Palette.AMBER, 2.2, false)
 		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sock.add_child(pip)
 		pips.append(pip)
@@ -443,7 +445,7 @@ class AllyZone extends Node3D:
 		terrain = terrain_ref
 		center = at
 		position = center + Vector3(0.0, ZONE_LIFT, 0.0)
-		add_to_group("ally_zone")
+		add_to_group(Groups.ALLY_ZONE)
 		var key := _ring_mesh(radius, 0.28, PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
 		key.position.y = -0.02
 		add_child(key)
@@ -466,7 +468,7 @@ class AllyZone extends Node3D:
 		center = from
 		position = center + Vector3(0.0, ZONE_LIFT, 0.0)
 		basis = Basis.looking_at(dir, Vector3.UP)
-		add_to_group("ally_zone")
+		add_to_group(Groups.ALLY_ZONE)
 		var hw := width * 0.5
 		var key_mat := _mat(PaletteRef.CHARCOAL, 0.90, ZONE_PRIORITY - 1)
 		var rim_mat := _mat(PaletteRef.AMBER, 0.96, ZONE_PRIORITY + 1)

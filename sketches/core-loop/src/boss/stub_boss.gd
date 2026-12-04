@@ -3,12 +3,13 @@ extends Node
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Arena := preload("res://src/boss/arena.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
 const PAD_RADIUS := 36.0
@@ -38,6 +39,7 @@ var _touching := {}
 var _paying := ""
 var _paid_frame := -1
 var _reel_frame := {}
+var attacks: Array = []
 
 
 func setup(ctx_ref) -> void:
@@ -61,6 +63,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden = Warden.new()
 	ctx.root.add_child(warden)
 	warden.global_position = center
+	warden.burst_fx = ctx.burst
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
@@ -95,7 +98,7 @@ func exit_arena() -> void:
 		warden.queue_free()
 	warden = null
 	if is_instance_valid(pad):
-		pad.collision_layer = 0
+		pad.collision_layer = PhysicsLayers.NONE
 		pad.queue_free()
 	pad = null
 	if state != DEFEATED:
@@ -228,7 +231,7 @@ func _free_part(id: String) -> void:
 	if is_instance_valid(part):
 		if ctx.player.kit.anchor_body == part:
 			ctx.player.release_grapple()
-		part.collision_layer = 0
+		part.collision_layer = PhysicsLayers.NONE
 		if part.get_parent() != null:
 			part.get_parent().remove_child(part)
 		part.queue_free()
@@ -375,8 +378,8 @@ func _warden_spec() -> Dictionary:
 func _build_pad(center: Vector3) -> void:
 	pad = StaticBody3D.new()
 	pad.name = "StubBossPad"
-	pad.collision_layer = 1
-	pad.collision_mask = 0
+	pad.collision_layer = PhysicsLayers.WORLD_MASK
+	pad.collision_mask = PhysicsLayers.NONE
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = PAD_RADIUS
@@ -417,6 +420,25 @@ func _on_warden_died(_at: Vector3, _scrap: int) -> void:
 func _discover(id: String, at: Vector3) -> void:
 	if ctx.codex != null and ctx.codex.has_method("mark_discovered"):
 		ctx.codex.mark_discovered(id, at)
+
+
+func _clear_attacks() -> void:
+	for attack in attacks:
+		_free_hazards(attack)
+	attacks.clear()
+
+
+func _free_hazards(attack: Dictionary) -> void:
+	for h in attack["hazards"]:
+		if is_instance_valid(h):
+			h.queue_free()
+
+
+func _is_reel_impact(target: Node3D, kind: String) -> bool:
+	var smash: bool = ctx.player.smash_landing == target
+	if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact"):
+		return ctx.spawner.is_reel_impact(kind, smash)
+	return smash or (ctx.player.kit.hooked and ctx.player.kit.winching)
 
 
 func _top() -> float:

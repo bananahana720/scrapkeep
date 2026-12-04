@@ -1,9 +1,10 @@
 extends Node3D
 
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const Relics := preload("res://src/build/relics.gd")
-const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -25,10 +26,8 @@ const SPACING := 40.0
 const ALONG_LINE := 0.55
 const PROMPT_REACH := 45.0
 
-const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
 const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic Scrap Ingot"}
-const INGOT_META := "w50_scrap_ingots"
 
 var _rng: RandomNumberGenerator
 var _class_id := ""
@@ -104,8 +103,8 @@ func clear() -> void:
 	_presses.clear()
 
 
-static func tier_of(part_id: String) -> int:
-	return clampi(_tier(part_id), INGOT_TIERS[0], INGOT_TIERS[-1])
+static func tier_of(part_id: String, run) -> int:
+	return clampi(_tier(part_id), run.INGOT_TIERS[0], run.INGOT_TIERS[-1])
 
 
 static func can_scrap(part_id: String, run) -> bool:
@@ -115,55 +114,6 @@ static func can_scrap(part_id: String, run) -> bool:
 	return d != null and d.patterns.is_empty() and not Relics.is_relic(part_id) and String(d.rarity) != "relic"
 
 
-static func _ingot_store(run) -> Dictionary:
-	if run == null:
-		return {1: 0, 2: 0, 3: 0}
-	var raw = run.get_meta(INGOT_META) if run.has_meta(INGOT_META) else null
-	if not (raw is Dictionary):
-		raw = {1: 0, 2: 0, 3: 0}
-		run.set_meta(INGOT_META, raw)
-	for t in INGOT_TIERS:
-		if not raw.has(t):
-			raw[t] = 0
-	return raw
-
-
-static func scrap_ingots(run) -> Dictionary:
-	var store := _ingot_store(run)
-	return {1: int(store.get(1, 0)), 2: int(store.get(2, 0)), 3: int(store.get(3, 0))}
-
-
-static func ingot_count(run, tier: int) -> int:
-	if not tier in INGOT_TIERS:
-		return 0
-	return int(_ingot_store(run).get(tier, 0))
-
-
-static func reset_ingots(run) -> void:
-	if run == null:
-		return
-	run.set_meta(INGOT_META, {1: 0, 2: 0, 3: 0})
-
-
-static func ingots_to_doc(run) -> Dictionary:
-	var counts := scrap_ingots(run)
-	return {"1": int(counts[1]), "2": int(counts[2]), "3": int(counts[3])}
-
-
-static func ingots_from_doc(run, doc) -> bool:
-	if run == null or not (doc is Dictionary):
-		return false
-	var next := {}
-	for t in INGOT_TIERS:
-		var raw = doc.get(str(t), doc.get(t, 0))
-		if not (typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT) or not is_finite(float(raw)) \
-				or float(raw) < 0.0 or float(raw) != floorf(float(raw)):
-			return false
-		next[t] = int(raw)
-	run.set_meta(INGOT_META, next)
-	return true
-
-
 static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 	if run == null or part_id == "" or run.parts.is_empty():
 		return {"ok": false, "reason": "empty", "part_id": part_id}
@@ -171,11 +121,10 @@ static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 		return {"ok": false, "reason": "not_held", "part_id": part_id}
 	if not can_scrap(part_id, run):
 		return {"ok": false, "reason": "welded", "part_id": part_id}
-	var tier := tier_of(part_id)
+	var tier := tier_of(part_id, run)
 	if not run.remove_part(part_id):
 		return {"ok": false, "reason": "not_held", "part_id": part_id}
-	var store := _ingot_store(run)
-	store[tier] = int(store.get(tier, 0)) + 1
+	run.add_ingots(tier, 1)
 	if build != null and build.has_method("recompute"):
 		build.recompute()
 	return {
@@ -185,7 +134,7 @@ static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 		"tier": tier,
 		"rarity": String(INGOT_RARITY.get(tier, "common")),
 		"ingot_name": String(INGOT_NAMES.get(tier, "Scrap Ingot")),
-		"ingots": int(store[tier]),
+		"ingots": run.ingot_count(tier),
 	}
 
 
@@ -197,10 +146,9 @@ static func press_part(run, target_part_id: String, rng: RandomNumberGenerator =
 		return {"ok": false, "reason": "invalid_target", "part_id": target_part_id}
 	if Parts.stacked_out(target_part_id, run.parts) or Parts.maxed(target_part_id, run.parts):
 		return {"ok": false, "reason": "capped", "part_id": target_part_id}
-	var tier := tier_of(target_part_id)
-	var store := _ingot_store(run)
-	if int(store.get(tier, 0)) > 0:
-		store[tier] = int(store[tier]) - 1
+	var tier := tier_of(target_part_id, run)
+	if run.ingot_count(tier) > 0:
+		run.add_ingots(tier, -1)
 		run.add_part(target_part_id, "part_press")
 		if build != null and build.has_method("recompute"):
 			build.recompute()
@@ -211,12 +159,12 @@ static func press_part(run, target_part_id: String, rng: RandomNumberGenerator =
 			"tier": tier,
 			"paid_kind": "ingot",
 			"sacrificed": "",
-			"ingots_left": int(store[tier]),
+			"ingots_left": run.ingot_count(tier),
 		}
 	var fuel: Array[String] = []
 	for held_id in run.parts:
 		var sid := String(held_id)
-		if sid != target_part_id and tier_of(sid) == tier and can_scrap(sid, run):
+		if sid != target_part_id and tier_of(sid, run) == tier and can_scrap(sid, run):
 			fuel.append(sid)
 	if fuel.is_empty():
 		return {"ok": false, "reason": "no_fuel", "part_id": target_part_id, "tier": tier}
@@ -234,7 +182,7 @@ static func press_part(run, target_part_id: String, rng: RandomNumberGenerator =
 		"tier": tier,
 		"paid_kind": "part",
 		"sacrificed": sacrificed,
-		"ingots_left": int(store.get(tier, 0)),
+		"ingots_left": run.ingot_count(tier),
 	}
 
 
@@ -250,20 +198,16 @@ func add_scrapper_at(at: Vector3, facing := Vector3.FORWARD) -> Dictionary:
 	return rec
 
 
-func add_press_at(at: Vector3, facing: Vector3, part_id: String) -> Dictionary:
+func add_press_at(at: Vector3, facing: Vector3, part_id: String, run) -> Dictionary:
 	var node := Node3D.new()
 	node.name = "WorldPartPress"
 	add_child(node)
 	node.global_position = at
 	if facing.length_squared() > 0.001:
 		node.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
-	var rec := {"kind": "part_press", "part_id": part_id, "tier": tier_of(part_id), "at": at, "facing": facing, "node": node, "uses": 0}
+	var rec := {"kind": "part_press", "part_id": part_id, "tier": tier_of(part_id, run), "at": at, "facing": facing, "node": node, "uses": 0}
 	_presses.append(rec)
 	return rec
-
-
-func scrappers() -> Array[Dictionary]:
-	return _scrappers
 
 
 func presses() -> Array[Dictionary]:
@@ -302,20 +246,11 @@ func _add(at: Vector3, facing: Vector3, held: Array, part_id := "") -> Dictionar
 func _roll(held: Array) -> String:
 	if _rng == null:
 		_rng = RandomNumberGenerator.new()
-	var rarities := Parts.source_rarities("fabricator", _stage)
-	var picks: Array = Parts.roll_for_stage(_rng, rarities, _class_id, held, 1, _stage, [], {}, _stage >= Parts.WORLD_ESCALATION_STAGE_W3) \
-		if _stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+	var rarities := PartOffers.source_rarities("fabricator", _stage)
+	var picks: Array = PartOffers.roll_for_stage(_rng, rarities, _class_id, held, 1, _stage, [], {}, _stage >= PartOffers.WORLD_ESCALATION_STAGE_W3, Parts.offer_ops()) \
+		if _stage >= PartOffers.WORLD_ESCALATION_STAGE_W2 \
 		else Parts.roll(_rng, rarities, _class_id, held, 1)
 	return picks[0] if not picks.is_empty() else "hot_rivets"
-
-
-func roll_press_target(held: Array, stage := -1) -> String:
-	if _rng == null:
-		_rng = RandomNumberGenerator.new()
-	var at_stage := _stage if stage < 0 else stage
-	var rarities: Array = ["rare"] if at_stage >= Parts.WORLD_ESCALATION_STAGE_W2 else ["common", "rare"]
-	var picks: Array = Parts.roll_high_impact(_rng, rarities, _class_id, held, 1, [], {}, at_stage, false)
-	return String(picks[0]) if not picks.is_empty() else "hot_rivets"
 
 
 func step(ball: Vector3, delta: float, cogs: int, held: Array) -> Array[Dictionary]:
@@ -355,7 +290,7 @@ func _build_hoop(fab: Dictionary) -> void:
 		var prism := PrismMesh.new()
 		prism.size = Vector3(2.4, 1.6, 0.12)
 		chevron.mesh = prism
-		chevron.material_override = Palette.unshaded(Color(Palette.AMBER, 0.7))
+		chevron.material_override = PaletteMaterials.unshaded(Color(Palette.AMBER, 0.7))
 		chevron.rotation = Vector3(-PI * 0.5 * dir, 0.0, 0.0)
 		chevron.position = Vector3(0.0, 0.15, -3.5 * dir)
 		node.add_child(chevron)
@@ -380,16 +315,11 @@ func _build_hoop(fab: Dictionary) -> void:
 func _refresh_glyph(fab: Dictionary) -> void:
 	var d: Resource = Parts.def(fab["part_id"])
 	var rarity: String = d.rarity if d != null else "common"
-	var color: Color = _rarity_color(rarity)
+	var color: Color = RewardGates.rarity_color(rarity)
 	var glyph: MeshInstance3D = fab["glyph"]
-	glyph.material_override = Palette.solid(color, 2.4)
+	glyph.material_override = PaletteMaterials.solid(color, 2.4)
 	glyph.visible = fab["restock"] <= 0.0
 	fab["text"] = ""
-
-
-static func _rarity_color(rarity: String) -> Color:
-	var id := ItemGen.resolve_rarity(rarity)
-	return ItemGen.RARITY[id if id != "" else "common"]["color"]
 
 
 func _refresh_label(fab: Dictionary, cogs: int, held: Array) -> void:

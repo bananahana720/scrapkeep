@@ -1,8 +1,9 @@
 extends RefCounted
 
+const Tuning := preload("res://src/movement/tuning.gd")
+
 const KICK_SPEED := 4.0
 const FLY_HEIGHT_M := 1.8
-const GRAVITY := 26.0
 const CELL_M := 6.0
 const LIVE_CAP := 24
 const FLY_CARRY := 0.75
@@ -143,7 +144,7 @@ func _run(id: int, delta: float, height: Callable) -> bool:
 		"fly":
 			var v: Vector3 = move["v"]
 			var p: Vector3 = move["p"]
-			v.y -= GRAVITY * delta
+			v.y -= Tuning.GRAVITY * delta
 			p += v * delta
 			var ground: float = height.call(p.x, p.z)
 			var lie := minf(float(prop["reach"]), float(prop["height"]) * 0.3)

@@ -75,6 +75,13 @@ func braced() -> bool:
 	return phase == Phase.LIVE and habit != ""
 
 
+func reset_rest(bonus: float) -> void:
+	if _rest > 0.0:
+		_rest = maxf(0.0, _rest - bonus)
+	if _takeover_cd > 0.0:
+		_takeover_cd = maxf(0.0, _takeover_cd - bonus)
+
+
 func lens_point() -> Vector3:
 	return _lens.global_position if _lens != null else global_position + Vector3.UP * ARM_HEIGHT
 
@@ -237,7 +244,7 @@ func _build_crew() -> void:
 		bone.position = Vector3(0.0, 0.8, 0.0)
 		joint.add_child(bone)
 		if i == 1:
-			_add_crack(bone, Vector3(0.0, 0.0, 0.2), 0.7)
+			add_crack(bone, Vector3(0.0, 0.0, 0.2), 0.7)
 		_seam(Vector3(0.4, 0.06, 0.4), Vector3.ZERO, joint)
 		at += Vector3.UP * 1.6
 	_lens = Node3D.new()
@@ -248,7 +255,7 @@ func _build_crew() -> void:
 	glass.height = LENS_RADIUS * 2.0
 	_lens_glass = MeshInstance3D.new()
 	_lens_glass.mesh = glass
-	_lens_glass.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 1.2)
+	_lens_glass.material_override = PaletteMaterials.solid(Roster.ANCIENT_LIGHT, 1.2)
 	_lens.add_child(_lens_glass)
 	for side in [-1.0, 1.0]:
 		var small := SphereMesh.new()
@@ -256,7 +263,7 @@ func _build_crew() -> void:
 		small.height = 0.5
 		var eye := MeshInstance3D.new()
 		eye.mesh = small
-		eye.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 0.8)
+		eye.material_override = PaletteMaterials.solid(Roster.ANCIENT_LIGHT, 0.8)
 		eye.position = Vector3(side * 0.75, -0.2, 0.2)
 		_lens.add_child(eye)
 	_icon = Sprite3D.new()

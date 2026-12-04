@@ -1,6 +1,6 @@
-extends RefCounted
+extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -24,17 +24,10 @@ const SOURCE := "special"
 const ELEMENT := "kinetic"
 const IMPACT := "slam"
 
-var ctx
-var combat
 var pending: Array = []
 var spent: Array = []
 var knocks := 0
 var _crack_clock := 0.0
-
-
-func setup(context, owner_combat) -> void:
-	ctx = context
-	combat = owner_combat
 
 
 func clear() -> void:
@@ -65,10 +58,7 @@ func radius_for(bonus: int) -> float:
 
 
 func damage(bonus := 0) -> float:
-	var punch := 0.0
-	if ctx.build != null and ctx.build.has_method("punch_bonus"):
-		punch = float(ctx.build.punch_bonus())
-	return (BASE_DAMAGE + punch) * (1.0 + BONUS_DAMAGE * bonus) * ctx.tuning.mod("weapon_damage")
+	return (BASE_DAMAGE + punch_bonus()) * (1.0 + BONUS_DAMAGE * bonus) * weapon_damage_mult()
 
 
 func begin(rack, row: Dictionary) -> void:
@@ -94,7 +84,7 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	var dmg := maxf(float(first["damage"]), damage(bonus))
 	var hit := dmg
 	var radius: float = ring.radius
-	for level in _pattern("cross_split"):
+	for level in pattern_level("cross_split"):
 		radius += AFTERSHOCK_GROW
 		dmg *= AFTERSHOCK_SCALE
 		var warn := AFTERSHOCK_WARN * (level + 1)
@@ -145,22 +135,22 @@ func _commit(at: Vector3, radius: float) -> Node3D:
 func _strike(ring: Node3D, dmg: float) -> void:
 	knocks += 1
 	ring.set_progress(1.0)
-	combat.effects.ring(ring.center, ring.radius, ActiveFx.peak(COLOR))
+	combat.effects.ring(ring.center, ring.radius, FlashGuard.peak(COLOR))
 	ctx.break_props(ring.center, ring.radius, "quake_knock")
 	var struck: Array = []
-	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
+	for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not enemy.is_dead() and ring.contains(enemy.global_position):
 			struck.append(enemy)
 	for enemy in struck:
 		if is_instance_valid(enemy) and not enemy.is_dead():
-			combat._hit(enemy, KIND, dmg, enemy.global_position - ring.center, KNOCK, "", SOURCE, IMPACT)
+			combat.deal_hit(enemy, KIND, dmg, enemy.global_position - ring.center, KNOCK, "", SOURCE, IMPACT)
 	_chain(struck, dmg)
 	_shatter(ring)
 	spent.append([ring, LINGER])
 
 
 func _chain(struck: Array, dmg: float) -> void:
-	var jumps := _pattern("chain_arc")
+	var jumps := pattern_level("chain_arc")
 	if jumps < 1 or struck.size() < 2:
 		return
 	for from in struck:
@@ -181,8 +171,8 @@ func _chain(struck: Array, dmg: float) -> void:
 			if next == null:
 				break
 			visited.append(next)
-			combat.effects.arc(at, next.global_position, ActiveFx.peak(COLOR))
-			combat._hit(next, KIND, hit, next.global_position - at, KNOCK * 0.5, "", SOURCE, IMPACT)
+			combat.effects.arc(at, next.global_position, FlashGuard.peak(COLOR))
+			combat.deal_hit(next, KIND, hit, next.global_position - at, KNOCK * 0.5, "", SOURCE, IMPACT)
 			at = next.global_position
 
 
@@ -206,21 +196,15 @@ func _cracks(ring: Node3D, progress: float) -> void:
 	var seed := float(knocks) * 2.39996
 	for i in CRACKS:
 		var a := seed + TAU * i / CRACKS
-		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, ActiveFx.peak(COLOR))
+		combat.effects.arc(center, center + Vector3(cos(a), 0.0, sin(a)) * reach, FlashGuard.peak(COLOR))
 	var rim := ceili(CRACKS * 2 * progress)
 	for i in rim:
 		var a0 := seed + TAU * i / (CRACKS * 2)
 		var a1 := seed + TAU * (i + 1) / (CRACKS * 2)
 		combat.effects.arc(center + Vector3(cos(a0), 0.0, sin(a0)) * ring.radius,
-			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, ActiveFx.peak(COLOR))
+			center + Vector3(cos(a1), 0.0, sin(a1)) * ring.radius, FlashGuard.peak(COLOR))
 
 
 func _free(ring) -> void:
 	if is_instance_valid(ring):
 		ring.queue_free()
-
-
-func _pattern(id: String) -> int:
-	if ctx.build != null and ctx.build.has_method("pattern_level"):
-		return int(ctx.build.pattern_level(id))
-	return ctx.run.parts.count(id) if ctx.run != null else 0

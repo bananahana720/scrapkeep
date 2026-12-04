@@ -1,11 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { cueFindings } from "./audio-gate.mjs";
+import { isMain } from "./lib/cli.mjs";
+import { REPO_ROOT } from "./lib/git.mjs";
+import { walkSync } from "./lib/walk.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 
 export const PARK_MAPS_FILE = "src/core/park_defs.gd";
+const ICONS_FILE = "src/ui/icons.gd";
 export const GREYBOX = "greybox:";
 export const PLAIN_SLOPES = ["bank", "drop", "ground", "sky_island"];
 export const LANDMARK_DRESSED = "landmark";
@@ -297,13 +300,10 @@ export function standInAbilities(source) {
   return found;
 }
 
-function walk(dir, ext, base = dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return walk(full, ext, base);
-    return ext.some((e) => entry.name.endsWith(e)) ? [path.relative(base, full)] : [];
-  });
+function walk(dir, ext) {
+  return walkSync(dir, {
+    filter: (entry) => ext.some((e) => entry.name.endsWith(e)),
+  }).map((entry) => entry.rel);
 }
 
 export function scan(project) {
@@ -311,8 +311,16 @@ export function scan(project) {
   const has = (rel) => existsSync(path.join(project, rel));
   const res = (p) => p.replace(/^res:\/\//, "");
   const findings = [];
+  const unread = (where, what) => findings.push({ kind: "input", where, what });
+  const need = (rel, empty = "") => {
+    if (has(rel)) return read(rel);
+    unread(rel, "is missing, so every check that reads it checked nothing");
+    return empty;
+  };
 
-  const parkDefs = has(PARK_MAPS_FILE) ? read(PARK_MAPS_FILE) : "";
+  const parkDefs = need(PARK_MAPS_FILE);
+  if (has(PARK_MAPS_FILE) && mapIds(parkDefs).length === 0)
+    unread(PARK_MAPS_FILE, "names no park map, so no park was checked");
   for (const map of mapIds(parkDefs)) {
     const file = `src/world/park/${map}.json`;
     if (!has(file)) {
@@ -332,8 +340,11 @@ export function scan(project) {
     rel: "src/" + rel,
     text: read("src/" + rel),
   }));
-  const icons = has("src/ui/icons.gd") ? read("src/ui/icons.gd") : "";
-  const abilities = has("src/core/ability_state.gd") ? read("src/core/ability_state.gd") : "";
+  if (sources.length === 0) unread("src", "holds no .gd script, so no script was checked");
+  const icons = need(ICONS_FILE);
+  if (has(ICONS_FILE) && dictKeys(icons, "IDS").length === 0)
+    unread(ICONS_FILE, "holds no IDS row, so no icon was checked");
+  const abilities = need("src/core/ability_state.gd");
   const ids = iconIds(
     icons,
     sources.map((s) => s.text),
@@ -344,39 +355,33 @@ export function scan(project) {
   const pending = sources.flatMap((s) => pendingEntries(s.text, s.rel));
   findings.push(...pending);
 
-  const registry = has("assets/registry.json")
-    ? JSON.parse(read("assets/registry.json"))
-    : { assets: [] };
-  const manifest = has("assets/cosmetics/cua_manifest.json")
-    ? JSON.parse(read("assets/cosmetics/cua_manifest.json"))
-    : {};
-  if (has("src/core/cosmetics.gd"))
-    findings.push(
-      ...cosmeticsWithoutArt(
-        cosmeticRows(read("src/core/cosmetics.gd")),
-        assetPaths(registry, manifest),
-        (p) => has(res(p)),
-        pending.map((p) => p.what),
-      ),
-    );
+  const registry = JSON.parse(need("assets/registry.json", '{"assets": []}'));
+  const manifest = JSON.parse(need("assets/cosmetics/cua_manifest.json", "{}"));
+  findings.push(
+    ...cosmeticsWithoutArt(
+      cosmeticRows(need("src/core/cosmetics.gd")),
+      assetPaths(registry, manifest),
+      (p) => has(res(p)),
+      pending.map((p) => p.what),
+    ),
+  );
   findings.push(...unwiredAssets(registry));
 
-  if (has("src/core/event_kinds.gd"))
-    findings.push(...openAttackRows(read("src/core/event_kinds.gd")));
-  if (has("src/core/class_def.gd"))
-    findings.push(...standInAbilities(read("src/core/class_def.gd")));
+  findings.push(...openAttackRows(need("src/core/event_kinds.gd")));
+  findings.push(...standInAbilities(need("src/core/class_def.gd")));
 
   for (const s of sources) findings.push(...markedText(s.text, s.rel));
   for (const rel of [
     "main.tscn",
     ...walk(path.join(project, "src"), [".tscn"]).map((r) => "src/" + r),
   ])
-    if (has(rel)) findings.push(...sceneText(read(rel), rel));
+    findings.push(...sceneText(need(rel), rel));
   findings.push(...cueFindings(project).map((f) => ({ ...f, kind: "audio" })));
   return findings;
 }
 
 export const KIND_TITLES = {
+  input: "Files the gate could not read",
   park: "Greybox park rows",
   icon: "Icons drawn as placeholder glyphs",
   pending: "Content lists still owing art or content",
@@ -469,4 +474,4 @@ function main() {
   process.exitCode = findings.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

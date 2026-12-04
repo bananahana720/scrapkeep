@@ -2,6 +2,7 @@ extends Node3D
 
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
@@ -159,7 +160,7 @@ func _prepare() -> bool:
 		material.vertex_color_use_as_albedo = slot != "ancient_light"
 		material.roughness = 0.62 if slot == "steel" else (0.50 if slot == "ancient_enamel" else 0.78)
 		material.metallic = 0.36 if slot == "steel" else (0.24 if slot == "ancient_enamel" else 0.08)
-		Palette.surface_grain(material)
+		PaletteMaterials.surface_grain(material)
 		if slot == "glass":
 			material.roughness = 0.28
 			material.metallic = 0.0
@@ -208,7 +209,7 @@ func _build_coping_ring_mesh() -> ArrayMesh:
 func _load_parts(path: String) -> bool:
 	if not ResourceLoader.exists(path):
 		return false
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	if packed == null:
 		return false
 	var scene := packed.instantiate()
@@ -227,7 +228,7 @@ func _load_parts(path: String) -> bool:
 				valid = false
 				break
 			mesh.surface_set_material(surface, _materials[String(source.resource_name)])
-		parts.append({"mesh": mesh, "local": DigScenery._relative(view, scene)})
+		parts.append({"mesh": mesh, "local": ModelFile.relative(view, scene)})
 	scene.free()
 	if not valid or parts.is_empty():
 		return false

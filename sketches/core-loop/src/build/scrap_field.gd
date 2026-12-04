@@ -1,10 +1,11 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
@@ -13,7 +14,6 @@ static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
 static var model_path := PICKUP_GLB
-static var _pickup_assets := {}
 
 
 static func reset_for_tests() -> void:
@@ -21,7 +21,6 @@ static func reset_for_tests() -> void:
 	_pickup_mesh_cache.clear()
 	_recovery_mesh_cache.clear()
 	_cog_model = null
-	_pickup_assets.clear()
 	_ground_plates.clear()
 
 
@@ -94,21 +93,21 @@ var _spin := 0.0
 
 
 func setup() -> void:
-	_material = Palette.solid(Palette.ARC, 1.6)
+	_material = PaletteMaterials.solid(Palette.ARC, 1.6)
 	_mesh = BoxMesh.new()
 	_mesh.size = Vector3(0.8, 0.8, 0.8)
-	_cluster_material = Palette.solid(Palette.AMBER, 2.2)
+	_cluster_material = PaletteMaterials.solid(Palette.AMBER, 2.2)
 	_cluster_mesh = PropMeshes.bevel_prop_box(Vector3(1.4, 1.4, 1.4))
-	_cog_material = Palette.solid(Palette.STEEL, 1.8)
+	_cog_material = PaletteMaterials.solid(Palette.STEEL, 1.8)
 	_cog_mesh = PropMeshes.lore_plate_face(0.45, 0.18)
 	_panel_mesh = PropMeshes.bevel_prop_box(Vector3(0.9, 0.16, 0.7))
-	_panel_material = Palette.solid(Palette.SLATE, 0.9)
+	_panel_material = PaletteMaterials.solid(Palette.SLATE, 0.9)
 	_panel_column = PropMeshes.scrap_beacon_column(0.16, 0.06, PANEL_COLUMN)
 	_panel_column_material = _beacon_material()
 	_cache_column = PropMeshes.scrap_beacon_column(0.20, 0.03, CACHE_COLUMN)
 	if not _pickup_meshes().is_empty():
-		_material = _pickup_material(Palette.ARC)
-		_cluster_material = _pickup_material(Palette.AMBER)
+		_material = pickup_material(Palette.ARC)
+		_cluster_material = pickup_material(Palette.AMBER)
 		_material.resource_name = "field"
 		_cluster_material.resource_name = "field"
 	if _cog_model != null:
@@ -116,7 +115,7 @@ func setup() -> void:
 		_cog_material = _cog_glow()
 
 
-static func _pickup_material(color: Color) -> ShaderMaterial:
+static func pickup_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/pickup.gdshader")
 	material.set_shader_parameter("glow_color", color)
@@ -131,7 +130,7 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 
 
 static func _cog_glow() -> ShaderMaterial:
-	var material := _pickup_material(Palette.SAND)
+	var material := pickup_material(Palette.SAND)
 	material.set_shader_parameter("face_energy", 0.08)
 	material.set_shader_parameter("rim_energy", 1.35)
 	material.set_shader_parameter("emission_ceiling", 1.35)
@@ -157,7 +156,7 @@ static func warm_views() -> Array[Node3D]:
 	var meshes: Array[Mesh] = _pickup_meshes()
 	if meshes.is_empty():
 		return views
-	var material := _pickup_material(Palette.ARC)
+	var material := pickup_material(Palette.ARC)
 	for mesh in meshes + _recovery_mesh_cache:
 		var view := MeshInstance3D.new()
 		view.mesh = mesh
@@ -172,46 +171,42 @@ static func warm_views() -> Array[Node3D]:
 
 
 static func _pickup_meshes() -> Array[Mesh]:
-	if _pickup_assets.has(model_path):
-		_pickup_mesh_cache = _pickup_assets[model_path]["meshes"]
-		_recovery_mesh_cache = _pickup_assets[model_path]["recovery"]
-		_cog_model = _pickup_assets[model_path]["cog"]
-		return _pickup_mesh_cache
-	_pickup_mesh_cache = []
-	_recovery_mesh_cache = []
-	_cog_model = null
-	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene != null:
-			var parts := scene.find_children("*", "MeshInstance3D", true, false)
-			if parts.size() == PICKUP_VARIANTS.size() + 1:
-				for variant in PICKUP_VARIANTS:
-					var part := scene.find_child(variant, true, false) as MeshInstance3D
-					if not _valid_pickup(part):
-						_pickup_mesh_cache.clear()
-						break
-					_pickup_mesh_cache.append(part.mesh)
-				var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
-				_cog_model = cog.mesh if _valid_pickup(cog) else null
-			scene.free()
+	var got: Dictionary = ModelFile.held(model_path, "scrap_field", _read_pickups, {})
+	_pickup_mesh_cache = got.get("meshes", [] as Array[Mesh])
+	_recovery_mesh_cache = got.get("recovery", [] as Array[Mesh])
+	_cog_model = got.get("cog")
 	if _cog_model == null:
-		push_warning("scrap field: missing or malformed cog model; using cog disc fallback")
+		ModelFile.warn(model_path + "#cog", "scrap field: missing or malformed cog model; using cog disc fallback")
 	if _pickup_mesh_cache.is_empty():
-		push_warning("scrap field: missing or malformed model; using scrap box fallback")
-	else:
-		for mesh in _pickup_mesh_cache:
-			var arrays := mesh.surface_get_arrays(0)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i in vertices.size():
-				vertices[i] *= 1.75
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			var cluster := ArrayMesh.new()
-			cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			cluster.surface_set_material(0, mesh.surface_get_material(0))
-			_recovery_mesh_cache.append(cluster)
-	_pickup_assets[model_path] = {"meshes": _pickup_mesh_cache, "recovery": _recovery_mesh_cache, "cog": _cog_model}
+		ModelFile.warn(model_path + "#pickups", "scrap field: missing or malformed model; using scrap box fallback")
 	return _pickup_mesh_cache
+
+
+static func _read_pickups(scene: Node) -> Dictionary:
+	var meshes: Array[Mesh] = []
+	var recovery: Array[Mesh] = []
+	var cog_mesh: Mesh = null
+	var parts := scene.find_children("*", "MeshInstance3D", true, false)
+	if parts.size() == PICKUP_VARIANTS.size() + 1:
+		for variant in PICKUP_VARIANTS:
+			var part := scene.find_child(variant, true, false) as MeshInstance3D
+			if not _valid_pickup(part):
+				meshes.clear()
+				break
+			meshes.append(part.mesh)
+		var cog := scene.find_child(COG_PART, true, false) as MeshInstance3D
+		cog_mesh = cog.mesh if _valid_pickup(cog) else null
+	for mesh in meshes:
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in vertices.size():
+			vertices[i] *= 1.75
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		var cluster := ArrayMesh.new()
+		cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		cluster.surface_set_material(0, mesh.surface_get_material(0))
+		recovery.append(cluster)
+	return {"meshes": meshes, "recovery": recovery, "cog": cog_mesh}
 
 
 static func _valid_pickup(part: MeshInstance3D) -> bool:

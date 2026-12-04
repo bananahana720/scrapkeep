@@ -3,14 +3,14 @@ extends Node3D
 const ActivityView := preload("res://src/world/activity_view.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Cards := preload("res://src/world/director_cards.gd")
+const Cards := preload("res://src/core/director_cards.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
 const RelayStake := preload("res://src/world/relay_stake.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -25,10 +25,9 @@ const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
-const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
@@ -43,6 +42,8 @@ const PAY_RARITIES := ["common", "rare"]
 const PAY_SCRAP := 180
 const POCKET_KIT := "res://assets/models/world_one/pocket_kit.glb"
 const POCKET_PARTS := ["PocketBlock", "PocketPost"]
+const FIND_KIT := "res://assets/models/world_one/find_kit.glb"
+const FIND_PARTS := ["FindBoardFrame", "FindBoard", "FindAerial", "FindSeep"]
 const POCKET_BLOCK := Vector3(4.0, 3.0, 4.0)
 const SITE_VIEW_END_M := 420.0
 const PROP_VIEW_END_M := 360.0
@@ -173,6 +174,9 @@ const AT_HAND_M := 80.0
 const LET_GO_M := 100.0
 
 var ctx
+var room_sites := Callable()
+var door_sites := Callable()
+var settle := Callable()
 var sites: Array = []
 var _keep_map
 var _keep_rows: Array = []
@@ -373,7 +377,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
-	Palette.look_texture("rusted-salvaged-plate-worn", true)
+	PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 	BakeLook.ramp()
 	_prepare_stage(1)
 
@@ -545,11 +549,11 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 	if _graph_map != "":
 		var tuning = ctx.get("tuning")
 		var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
-		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
+		for room_spec in (room_sites.call(_graph_map, sitting) if room_sites.is_valid() else []):
 			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
 		for find_spec in Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"])):
 			out.append({"kind": "find", "id": "cracked_cache", "at": find_spec["at"], "spec": find_spec, "find": String(find_spec["find"])})
-		for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
+		for door_spec in (door_sites.call(_graph_map) if door_sites.is_valid() else []):
 			out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
 		for wire_spec in Secrets.patch_wire_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "patch_wires"]), ctx.get("codex")):
 			out.append({"kind": "patch_wire", "id": "cracked_cache", "at": wire_spec["at"], "spec": wire_spec, "patch_wire": String(wire_spec["patch_wire"])})
@@ -655,7 +659,7 @@ func _on_flow_changed(state: String) -> void:
 
 
 func _start_ahead(stage: int) -> void:
-	if ctx.terrain == null or not ctx.terrain.has_method("_worker_builds") or not ctx.terrain._worker_builds():
+	if ctx.terrain == null or not ctx.terrain.has_method("worker_builds") or not ctx.terrain.worker_builds():
 		return
 	if not "maps" in ctx.terrain or stage > ctx.terrain.maps.size() or not ctx.terrain.is_ready(stage):
 		return
@@ -1124,7 +1128,7 @@ func _seep_tell(s: Site) -> void:
 	var wet := _find_wet
 	for k in FIND_SEEP_STREAKS.size():
 		var streak: Vector3 = FIND_SEEP_STREAKS[k]
-		var mark: Node3D = FindKit.part("FindSeep", s.wall)
+		var mark: Node3D = ModelKit.part(FIND_KIT, FIND_PARTS, "FindSeep", s.wall)
 		if mark != null:
 			mark.position = Vector3(streak.x, streak.y, 0.52)
 			mark.scale = Vector3(streak.z, WALL_HEIGHT * 0.8, 1.0)
@@ -1176,7 +1180,7 @@ func _dress_door(s: Site) -> void:
 
 
 func _radio_tell(s: Site) -> void:
-	var aerial: Node3D = FindKit.part("FindAerial", s)
+	var aerial: Node3D = ModelKit.part(FIND_KIT, FIND_PARTS, "FindAerial", s)
 	if aerial != null:
 		aerial.position = Vector3(WALL_HALF_W + 0.5, WALL_HEIGHT, -1.0)
 	else:
@@ -1211,8 +1215,8 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 func _hang_board(s: Site, site_name: String, title: String, text: String) -> void:
 	s.name = site_name
 	var board_z := -WALL_DEPTH + 0.06
-	var frame: Node3D = FindKit.part("FindBoardFrame", s)
-	var board: Node3D = FindKit.part("FindBoard", s)
+	var frame: Node3D = ModelKit.part(FIND_KIT, FIND_PARTS, "FindBoardFrame", s)
+	var board: Node3D = ModelKit.part(FIND_KIT, FIND_PARTS, "FindBoard", s)
 	if frame != null and board != null:
 		frame.position = Vector3(0.0, ROOM_LOG_HEIGHT, board_z - 0.04)
 		board.position = frame.position
@@ -1581,7 +1585,7 @@ func _cue(s: Site, phase: String) -> void:
 			presentation.audio.activity_cue(s.id, phase)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
+	s.phase_view = ActivityView.shape_glyph(String(row.shape), row.color)
 	s.add_child(s.phase_view)
 	s.phase_view.position = Vector3.UP * 2.0
 	if s.view.word != null:
@@ -2261,8 +2265,8 @@ func _found_patch_wire(s: Site) -> void:
 		ctx.codex.mark_discovered(wire_id, s.pedestal)
 	ctx.events.world_fact.emit(wire_id, s.pedestal)
 	ctx.events.world_fact.emit("patch_wire_found", s.pedestal)
-	if ctx.get("progress") != null and ctx.progress.has_method("settle"):
-		ctx.progress.settle(wire_id)
+	if settle.is_valid():
+		settle.call(wire_id)
 
 
 func _found(s: Site) -> void:
@@ -2307,8 +2311,8 @@ func pay_table(s: Site) -> Dictionary:
 func stand_odds(s: Site) -> Dictionary:
 	var table := pay_table(s)
 	var odds: Array = ItemGen.odds(table["rarities"]) if table["named"] != "" \
-			else OddsReadout.odds_for(table["rarities"], ctx.run.class_id())
-	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": OddsReadout.text(odds)}
+			else Parts.odds_for(table["rarities"], ctx.run.class_id())
+	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": ItemGen.odds_text(odds)}
 	if s.rule.has("bundle"):
 		var picks: Array = s.reward_parts
 		var rung := 0

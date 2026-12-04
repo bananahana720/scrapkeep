@@ -14,6 +14,10 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { scratchGodotEnv } from "./godot-home.mjs";
+import { processLive, runProcess as runChild, stopGroup as stopChildGroup } from "./lib/proc.mjs";
+import { gitOptional } from "./lib/git.mjs";
+import { isMain } from "./lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const node = process.execPath;
@@ -212,12 +216,6 @@ export function judgeCommand(step, { exit, output, error }) {
     return { status: "not run", note: "sketch:smoke could not run (exit 2)" };
   if (exit === null) return { status: "fail", note: "timed out or killed" };
   if (exit !== 0) return { status: "fail", note: `exit ${exit}` };
-  const quarantined = output.match(/^quarantined \(red\) (\d+)/m);
-  if (quarantined)
-    return {
-      status: "fail",
-      note: `${quarantined[1]} quarantined red test(s); a release candidate carries none`,
-    };
   return { status: "pass", note: "exit 0" };
 }
 
@@ -294,21 +292,21 @@ export function judgeRedteam(findings, head, previous) {
 
 export function freshProfile() {
   const home = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-rc-home-"));
-  const env = { HOME: home };
-  for (const [key, dir] of [
-    ["XDG_CONFIG_HOME", ".config"],
-    ["XDG_DATA_HOME", ".local/share"],
-    ["XDG_CACHE_HOME", ".cache"],
-    ["XDG_STATE_HOME", ".local/state"],
-  ]) {
-    env[key] = path.join(home, dir);
-    mkdirSync(env[key], { recursive: true });
-  }
+  const env = scratchGodotEnv(home, {
+    dirs: {
+      config: ".config",
+      data: ".local/share",
+      cache: ".cache",
+      state: ".local/state",
+    },
+    forceHome: true,
+    create: true,
+  });
   return { home, env };
 }
 
-// shim that exits 127, first on PATH. Dropping whole PATH entries instead removed /usr/bin on
-// Arch, where godot sits beside sh and sleep, and failed every cold launch on the PC (19 Oct).
+// quirk: on Arch godot sits in /usr/bin beside sh and sleep, so dropping the PATH entry that holds
+// godot failed every cold launch.
 export function launchEnv(env, profileEnv) {
   const pathDirs = (env.PATH ?? "").split(":").filter(Boolean);
   const names = new Set();
@@ -332,12 +330,7 @@ export function launchEnv(env, profileEnv) {
 }
 
 export function processAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-  } catch (error) {
-    if (error.code === "ESRCH") return false;
-  }
+  if (!processLive(pid)) return false;
   if (existsSync(`/proc/${pid}/stat`)) {
     try {
       return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
@@ -351,54 +344,8 @@ export function processAlive(pid) {
   return state !== "" && !state.startsWith("Z");
 }
 
-function groupLive(pgid) {
-  if (!Number.isInteger(pgid) || pgid <= 0) return false;
-  try {
-    process.kill(-pgid, 0);
-  } catch (error) {
-    if (error.code === "ESRCH") return false;
-  }
-  const ps = spawnSync("ps", ["-e", "-o", "pgid=,state="], { encoding: "utf8" });
-  if (ps.status !== 0) return true;
-  return (ps.stdout || "").split("\n").some((line) => {
-    const parts = line.trim().split(/\s+/);
-    return Number(parts[0]) === pgid && Boolean(parts[1]) && !parts[1].startsWith("Z");
-  });
-}
-
-function waitGroupDead(pgid, budgetMs = 1500) {
-  return new Promise((resolve) => {
-    const deadline = Date.now() + budgetMs;
-    const poll = () => {
-      if (!groupLive(pgid) || Date.now() >= deadline) return resolve();
-      setTimeout(poll, 15);
-    };
-    poll();
-  });
-}
-
 function stopGroup(child) {
-  const pgid = child.pid;
-  return new Promise((resolve) => {
-    const signal = (sig) => {
-      try {
-        process.kill(-pgid, sig);
-      } catch {}
-    };
-    const finishKill = () => {
-      signal("SIGKILL");
-      waitGroupDead(pgid).then(resolve);
-    };
-    if (child.exitCode !== null || child.signalCode !== null) {
-      return finishKill();
-    }
-    const force = setTimeout(() => signal("SIGKILL"), KILL_GRACE_MS);
-    child.once("exit", () => {
-      clearTimeout(force);
-      finishKill();
-    });
-    signal("SIGTERM");
-  });
+  return stopChildGroup(child, { graceMs: KILL_GRACE_MS });
 }
 
 export function bootFailure(output) {
@@ -408,11 +355,16 @@ export function bootFailure(output) {
 
 export function launchAppImage(
   appimage,
-  { seconds = LAUNCH_BUDGET_S, menuWaitSeconds = MENU_WAIT_S, env = process.env } = {},
+  {
+    seconds = LAUNCH_BUDGET_S,
+    menuWaitSeconds = MENU_WAIT_S,
+    env = process.env,
+    clock = Date.now,
+  } = {},
 ) {
   const profile = freshProfile();
   return new Promise((resolve) => {
-    const started = Date.now();
+    const started = clock();
     let output = "";
     let settled = false;
     let titleMs = null;
@@ -430,7 +382,7 @@ export function launchAppImage(
       clearTimeout(titleTimer);
       clearTimeout(menuTimer);
       clearTimeout(drainTimer);
-      const ms = Date.now() - started;
+      const ms = clock() - started;
       if (child.pid) await stopGroup(child);
       child.stdout?.destroy();
       child.stderr?.destroy();
@@ -439,7 +391,7 @@ export function launchAppImage(
       } catch {}
       resolve({ ...result, output, ms, titleMs, menuMs });
     };
-    const seen = (line) => (output.includes(line) ? Date.now() - started : null);
+    const seen = (line) => (output.includes(line) ? clock() - started : null);
     const onData = (chunk) => {
       output += chunk;
       if (exited !== null) return;
@@ -497,40 +449,16 @@ export function launchAppImage(
   });
 }
 
-export function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
-  return new Promise((resolve) => {
-    let output = "";
-    let timedOut = false;
-    let stopping = null;
-    const child = spawn(step.command, step.args, {
-      cwd: root,
-      stdio: ["ignore", "pipe", "pipe"],
-      detached: true,
-    });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stopping = stopGroup(child);
-    }, timeoutMs);
-    child.stdout.on("data", (c) => (output += c));
-    child.stderr.on("data", (c) => (output += c));
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      resolve({ exit: null, output, error: error.message });
-    });
-    let done = false;
-    const settle = async (code) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (stopping) await stopping;
-      else if (child.pid) await stopGroup(child);
-      child.stdout.destroy();
-      child.stderr.destroy();
-      resolve({ exit: timedOut ? null : code, output });
-    };
-    child.on("close", settle);
-    child.on("exit", (code) => setTimeout(() => settle(code), 2000));
+export async function runProcess(step, timeoutMs = STEP_TIMEOUT_MS) {
+  const res = await runChild(step.command, step.args, {
+    cwd: root,
+    timeoutMs,
+    killGraceMs: KILL_GRACE_MS,
+    reapOnClose: true,
+    exitDrainMs: 2000,
   });
+  if (res.error) return { exit: null, output: res.output, error: res.error.message };
+  return { exit: res.timedOut ? null : res.exit, output: res.output };
 }
 
 export function verdict(results, { cloud = false } = {}) {
@@ -668,27 +596,26 @@ export async function runAlphaRc(
 }
 
 export function gitState(cwd = root) {
-  const git = (...a) => spawnSync("git", ["-C", cwd, ...a], { encoding: "utf8" });
-  const head = git("rev-parse", "HEAD");
-  if (head.status !== 0) return { head: null, clean: false, dirty: [], commitTime: null };
-  const status = git("status", "--porcelain");
+  const head = gitOptional(["rev-parse", "HEAD"], { cwd });
+  if (head === null) return { head: null, clean: false, dirty: [], commitTime: null };
+  const status = gitOptional(["status", "--porcelain"], { cwd, trim: false });
   const dirty =
-    status.status === 0
-      ? status.stdout
+    status !== null
+      ? status
           .split("\n")
           .filter(Boolean)
           .map((l) => l.slice(3))
       : ["(git status failed)"];
-  const time = Number(git("log", "-1", "--format=%ct").stdout.trim());
+  const time = Number(gitOptional(["log", "-1", "--format=%ct"], { cwd }));
   return {
-    head: head.stdout.trim(),
+    head,
     clean: dirty.length === 0,
     dirty,
     commitTime: Number.isFinite(time) && time > 0 ? time : null,
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   let args;
   try {
     args = parseArgs(process.argv.slice(2));

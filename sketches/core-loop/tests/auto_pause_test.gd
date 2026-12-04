@@ -3,7 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AutoPause := preload("res://src/ui/auto_pause.gd")
-const Push := preload("res://tests/workshop/push.gd")
+const Push := preload("res://tests/support/push.gd")
 
 # The game pauses itself when nobody is at the controls (auto_pause.gd). Focus changes arrive as
 # the engine sends them, propagated from the root; pad drops as Input's joy_connection_changed.
@@ -103,10 +103,10 @@ func _process(delta: float) -> bool:
 			_next("owed")
 		"owed":
 			# The game's menu_held is what a reward ceremony, the upgrade pick and Moss's counter set.
-			_game.set_menu_held(true)
+			_game.hold_play("menu", true)
 			_focus(false)
 			var shut: bool = not _menu.is_open() and _auto.owed()
-			_game.set_menu_held(false)
+			_game.hold_play("menu", false)
 			_t.check("a held screen leaves the pause owed", shut, "menu open %s, owed %s" % [_menu.is_open(), _auto.owed()])
 			_next("owed_paid")
 		"owed_paid":

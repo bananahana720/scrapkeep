@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Banner := preload("res://src/presentation/codex_banner.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 # Every card must rest fully on screen, at each supported size, and a repeat of it shows
 # nothing, not even after the card or after another repeat.
@@ -35,6 +36,7 @@ func _initialize() -> void:
 		root.add_child(view)
 		await process_frame
 		var banner = Banner.new()
+		banner.screen_band = ScreenRegions.rect
 		banner.cards = true
 		view.add_child(banner)
 		var seen := banner.get_viewport_rect().size

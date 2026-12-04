@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -9,7 +10,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 
@@ -26,6 +26,7 @@ const PAYOFF_BY_MOD := {"weapon_rate": "shot_fired", "weapon_range": "shot_fired
 const MAX_HELD := 3
 const FIND_CARD := "part:"
 const CLOSE_SCREENS := ["title", "class_select", "summary", "dead"]
+const HOLD := ["pause", "input", "velocity"]
 
 var ctx
 var audio
@@ -49,9 +50,6 @@ var _active := {}
 var _calm_since := -1
 var _armed: Array = []
 var _paid := {}
-var _held_velocity := Vector3.ZERO
-var _held_state_velocity := Vector3.ZERO
-var _holding := false
 
 
 func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
@@ -371,13 +369,13 @@ func calm() -> bool:
 	if not st.grounded and absf(st.velocity.y) > float(row["fall_speed"]):
 		return false
 	var at: Vector3 = ctx.player.ball_position()
-	for node in get_tree().get_nodes_in_group("threat"):
+	for node in get_tree().get_nodes_in_group(Groups.THREAT):
 		if not node.has_method("threat_at") and not node is Node3D:
 			continue
 		var where: Vector3 = node.threat_at() if node.has_method("threat_at") else (node as Node3D).global_position
 		if where.distance_to(at) < float(row["threat_m"]):
 			return false
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and enemy.is_inside_tree() and not enemy.is_queued_for_deletion() \
 				and not (enemy.has_method("is_dead") and enemy.is_dead()) \
 				and (enemy as Node3D).global_position.distance_to(at) < float(row["enemy_m"]):
@@ -406,7 +404,7 @@ func _process(delta: float) -> void:
 		_step_queue(now)
 	if view.card.is_empty() and not _cards.is_empty() and _active.is_empty():
 		_next_card()
-	if not view.card.is_empty() and not view.card.get("ceremony", false) and WhyCallout.warden_fight_live(ctx.flow):
+	if not view.card.is_empty() and not view.card.get("ceremony", false) and ctx.flow != null and ctx.flow.warden_fight_live():
 		_release_slot()
 		view.card = {}
 	if not view.card.is_empty() and not view.card.get("ceremony", false):
@@ -461,7 +459,7 @@ func _begin(find: Dictionary) -> void:
 	var now := int(now_ms.call())
 	var burst := now + int((float(row["in_s"]) + float(row["build_s"])) * 1000.0)
 	_active = {"find": find, "phase": "build", "start": now, "burst": burst}
-	_hold(true)
+	ctx.root.hold_play("ceremony", true, HOLD)
 	var hull: Array = []
 	for part in (find["held"] as Array):
 		var icon := icon_of(part)
@@ -485,8 +483,6 @@ func _begin(find: Dictionary) -> void:
 
 
 func _step_ceremony(now: int) -> void:
-	if _holding and not get_tree().paused:
-		get_tree().paused = true
 	match String(_active["phase"]):
 		"build":
 			if now >= int(_active["burst"]):
@@ -525,7 +521,7 @@ func _close(now: int) -> void:
 	_active["phase"] = "out"
 	_active["close"] = now
 	view.ceremony["close_ms"] = now
-	_hold(false)
+	ctx.root.hold_play("ceremony", false)
 	_arm(_active["find"])
 
 
@@ -551,37 +547,6 @@ func _input(event: InputEvent) -> void:
 	if pressed:
 		skip()
 		get_viewport().set_input_as_handled()
-
-
-func _hold(on: bool) -> void:
-	var game = ctx.root
-	var body: RigidBody3D = ctx.player.body()
-	if on:
-		_holding = true
-		_held_velocity = body.linear_velocity
-		_held_state_velocity = ctx.player.state.velocity
-		get_tree().paused = true
-		if game != null:
-			game.set_menu_held(true)
-			if game.get("keyboard") != null:
-				game.keyboard.enabled = false
-		return
-	if not _holding:
-		return
-	_holding = false
-	if game != null:
-		game.set_menu_held(false)
-		get_tree().paused = game.pause_toggled() or game.notes_held() if game.has_method("pause_toggled") else false
-		if game.get("keyboard") != null:
-			game.keyboard.enabled = ctx.flow.in_play()
-	else:
-		get_tree().paused = false
-	if body.linear_velocity != _held_velocity or ctx.player.state.velocity != _held_state_velocity:
-		ctx.player.set_velocity_now(_held_velocity)
-
-
-func held_velocity() -> Vector3:
-	return _held_velocity
 
 
 func _arm(find: Dictionary) -> void:
@@ -694,7 +659,7 @@ func _reset(new_run: bool) -> void:
 	_calm_since = -1
 	if not _active.is_empty():
 		_release_crate(_active["find"])
-		_hold(false)
+		ctx.root.hold_play("ceremony", false)
 		_active = {}
 		audio.stop(String(EventKinds.reward_row("ceremony")["sound"]))
 	view.set_ceremony({})

@@ -6,7 +6,7 @@ extends SceneTree
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/director.gd")
-const Cards := preload("res://src/world/director_cards.gd")
+const Cards := preload("res://src/core/director_cards.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
@@ -55,7 +55,7 @@ func _label(table) -> String:
 	return "park" if table == ParkDefs else "alpha"
 
 
-# combat.gd reads CLIP_CAP[_heft_index()], rivet_kit.gd CUTTER_WIDTH[class - 1] and
+# combat.gd reads CLIP_CAP[ultimate.heft_index()], rivet_kit.gd CUTTER_WIDTH[class - 1] and
 # warden_reactor.gd HEFT_CLASS_AT[class - 1]: one entry per heft class, or class V crashes.
 func _heft_tables() -> void:
 	var classes: int = RunState.HEFT_CLASS_AT.size()

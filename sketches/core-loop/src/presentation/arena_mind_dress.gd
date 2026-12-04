@@ -2,7 +2,7 @@ extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const DIR := "res://assets/models/highdraft/"
@@ -84,7 +84,7 @@ static func warm_kit() -> bool:
 static func _take(path: String) -> Resource:
 	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return ResourceLoader.load_threaded_get(path)
-	return load(path)
+	return ModelFile.scene(path)
 
 
 static func attach(module):
@@ -176,7 +176,6 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial3D:
 	if slot not in ["stone", "M1_stone", "steel", "glass"]:
 		return null
-	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var material := StandardMaterial3D.new()
 	material.resource_name = slot
 	material.vertex_color_use_as_albedo = true
@@ -190,7 +189,7 @@ static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial
 		material.albedo_color = Color(1.0, 1.0, 1.0, 0.62)
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	else:
-		craft.enrich_standard_pbr(material, 0.42 if slot == "steel" else 0.34, 0.18)
+		preload("res://src/presentation/craft/craft_lookdev.gd").enrich_standard_pbr(material, 0.42 if slot == "steel" else 0.34, 0.18)
 	return material
 
 
@@ -287,7 +286,7 @@ func _inlays(radius: float) -> void:
 	material.roughness = 0.34
 	material.metallic = 0.58
 	material.metallic_specular = 0.72
-	preload("res://src/presentation/world23_chunk_craft.gd").enrich_standard_pbr(material, 0.36, 0.25)
+	preload("res://src/presentation/craft/craft_lookdev.gd").enrich_standard_pbr(material, 0.36, 0.25)
 	mesh.surface_set_material(0, material)
 	var view := MeshInstance3D.new()
 	view.name = "DeckInlays"
@@ -375,7 +374,7 @@ func _apply_environment(terrain, root: Node) -> void:
 			break
 	var look: Dictionary = WorldLook.ARENAS.mind
 	if _sky_material == null:
-		_sky_material = Palette.time_sky_material(_make_panorama())
+		_sky_material = PaletteMaterials.time_sky_material(_make_panorama())
 		var graded := WorldLook.grade(look)
 		for key in graded:
 			_sky_material.set(key, graded[key])

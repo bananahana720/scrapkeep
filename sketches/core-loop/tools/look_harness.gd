@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Subjects := preload("res://tools/look_subjects.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 const SIZE := Vector2i(1920, 1080)
 const METRIC_SIZE := Vector2i(480, 270)
@@ -74,7 +75,7 @@ func _initialize() -> void:
 		baseline_root = ProjectSettings.globalize_path("res://").path_join("../../artifacts/local/alpha/baselines").simplify_path()
 	if not baseline.is_empty():
 		out = baseline_root.path_join(baseline)
-	if DisplayServer.get_name() == "headless":
+	if AppShell.headless():
 		printerr("look_harness: needs a native display (run through gpu_queue.sh --display)")
 		quit(2)
 		return
@@ -954,6 +955,7 @@ func _warden_bodies() -> void:
 		warden.global_position = Vector3(b.x + 50.0 + 60.0 * i, 0.0, b.z + 40.0)
 		var spec: Dictionary = game.ctx.spawner.fleet.dress("warden", {"family": r[1], "stage": r[2], "plating": 90.0, "hp": 650.0, "reach": 30.0})
 		spec.merge({"harpoon_anchor": true, "family": r[1], "mounting": r[3], "variant": ""}, true)
+		warden.burst_fx = game.ctx.burst
 		warden.setup(game.player, game.ctx.terrain, game.ctx.root, Callable(game.flow, "in_play"), 1.0, spec)
 		warden.global_position.y += r[4]
 		warden.home = warden.global_position
@@ -1266,7 +1268,7 @@ func _ending() -> void:
 
 
 func _customize() -> void:
-	const Push := preload("res://tests/workshop/push.gd")
+	const Push := preload("res://tests/support/push.gd")
 	seed(SEED)
 	game = Game.new()
 	game.test_mode = true

@@ -30,7 +30,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARK := "res://src/world/park/park_dam.json"
-const BAKE_DIR := "res://assets/park/park_dam"
 const DIR := "res://assets/models/park/"
 const FLUSH := 0.12
 const FLUSH_SLACK := 0.0005
@@ -62,8 +61,8 @@ func _run() -> void:
 	if not _t.check("the park file parses", park is Dictionary):
 		quit(_t.verdict())
 		return
-	var heights := ParkTerrain._read_zstd(BAKE_DIR + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
-	var ground := func(x: float, z: float) -> float: return Terrain._grid_height(heights, x, z)
+	var heights := ParkTerrain.baked_heights("park_dam")
+	var ground := func(x: float, z: float) -> float: return Terrain.grid_height(heights, x, z)
 	var rows := {}
 	var dressed: Array = []
 	var gated: Array = []

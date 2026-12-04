@@ -33,9 +33,6 @@ const SPIN := 0.25
 const WIND_SPIN := 0.35
 const SEAT_AXIS := Vector3(0.6, 0.53, 0.6)
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 
 func _build_tool() -> void:
 	_crew.free()
@@ -59,30 +56,25 @@ static func _seat() -> Basis:
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_bola_thrower.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held("res://assets/models/world_one/enemy_bola_thrower.glb", "bola_thrower", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	var hazard := Palette.solid(Palette.HAZARD, 0.6)
+	var hazard := PaletteMaterials.solid(Palette.HAZARD, 0.6)
 	var flash := 0
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("bola_thrower: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "bola_thrower")
 			if slot == "fleet_paint":
 				flash = i
 			mesh.surface_set_material(i, hazard if slot == "class_accent" else (painted if slot == "paint" else charcoal))
 		meshes[node.name] = mesh
-	_shared = {"body": meshes["BolaThrowerBody"], "loop": meshes["BolaLoop"], "flash": flash}
-	scene.free()
-	return _shared
+	return {"body": meshes["BolaThrowerBody"], "loop": meshes["BolaLoop"], "flash": flash}
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

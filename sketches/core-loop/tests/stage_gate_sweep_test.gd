@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
 # DESIGN-NOTES #39 carried into the gorge: a reward gate never opens across a prop's
 # approach. The Spillway sweep (build_gate_props_test) proved the kerbs; the gorge adds
@@ -189,7 +190,7 @@ func _check_swaps_seen() -> void:
 		# The rubble is a mound the ball rolls onto, so the probe drops onto its crown.
 		var crown := Vector3(seal.global_position.x, _game.ctx.terrain.height(seal.global_position.x, seal.global_position.z), seal.global_position.z)
 		_through("cave-in rubble", crown + Vector3.UP * 2.0, Vector3.DOWN, 3.0, seen, missed)
-	var rim := Vector3(Gorge.IMPACT.x + Gorge.CRATER_RIM, 0.0, Gorge.IMPACT.y)
+	var rim := Vector3(Gorge.IMPACT.x + GroundProfiles.CRATER_RIM, 0.0, Gorge.IMPACT.y)
 	rim.y = _game.ctx.terrain.height(rim.x, rim.z)
 	_through("impact crater rim", rim + Vector3.UP * 2.0, Vector3.DOWN, 3.0, seen, missed)
 	_report("the probe sees the swapped-in terrain", missed.is_empty(),

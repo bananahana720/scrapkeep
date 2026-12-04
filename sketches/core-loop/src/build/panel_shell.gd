@@ -2,6 +2,7 @@ extends Node3D
 
 const Panels := preload("res://src/build/panels.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const MathUtil := preload("res://src/core/math_util.gd")
 
 
 const SOCKETS := 32
@@ -23,7 +24,6 @@ var _order: Array = []
 var _twist: Array = []
 var _multimeshes := {}
 var _pop := {}
-static var _meshes := {}
 static var _sockets: Array[Vector3] = []
 
 
@@ -107,7 +107,7 @@ func seat(index: int, scale_by := 1.0) -> Transform3D:
 	var course := index / SOCKETS
 	var slot: int = _order[index % SOCKETS]
 	var dir: Vector3 = (_twist[course % _twist.size()] as Basis) * sockets()[slot] if course > 0 else sockets()[slot]
-	var basis := _facing(dir) * Basis(Vector3.UP, float(slot) * 0.7)
+	var basis := MathUtil.basis_up(dir) * Basis(Vector3.UP, float(slot) * 0.7)
 	return Transform3D(basis * Basis.from_scale(Vector3(PLATE_FACE * scale_by, 1.0, PLATE_FACE * scale_by)), dir * course_radius(course))
 
 
@@ -169,32 +169,23 @@ func _view(silhouette: String) -> MultiMeshInstance3D:
 	return view
 
 
-static func _facing(dir: Vector3) -> Basis:
-	var up := dir.normalized()
-	var side := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	side = (side - up * side.dot(up)).normalized()
-	return Basis(side, up, side.cross(up))
-
-
 static func plate_mesh(silhouette: String) -> Mesh:
-	if _meshes.has(silhouette):
-		return _meshes[silhouette]
 	var path := PLATE_GLB % silhouette
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
+	if not ResourceLoader.exists(path):
 		push_error("panel_shell: kit plate %s does not load" % path)
 		return null
-	var scene := packed.instantiate()
+	return ModelFile.held(path, "panel_shell", func(scene: Node) -> Mesh: return _plate(scene, path))
+
+
+static func _plate(scene: Node, path: String) -> Mesh:
 	var found := scene.find_children("*", "MeshInstance3D", true, false)
 	var mesh: ArrayMesh = (found[0] as MeshInstance3D).mesh.duplicate() if found.size() == 1 else null
-	scene.free()
 	if mesh == null:
 		push_error("panel_shell: %s holds %d meshes, want one" % [path, found.size()])
 		return null
 	for surface in mesh.get_surface_count():
 		var hardware := String(mesh.surface_get_material(surface).resource_name) == "panel_hardware"
 		mesh.surface_set_material(surface, _plate_material(0.7 if hardware else 0.0, 0.42 if hardware else 0.72))
-	_meshes[silhouette] = mesh
 	return mesh
 
 

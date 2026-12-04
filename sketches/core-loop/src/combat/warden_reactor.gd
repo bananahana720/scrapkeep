@@ -4,11 +4,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Run := preload("res://src/core/run_state.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 static var _sheet_shader: Shader
 
 const SHEET_SECONDS := 3.0
@@ -27,7 +24,7 @@ const LANE_TELL_ALPHA := 0.2
 const LANE_PAST_CORE := 2.0
 const MOUNTED_POSTURE := {"sheet_ram_breaks": 3, "heft_curve": 1.0}
 
-class DamPosture extends "res://src/combat/boss_posture.gd":
+class DamPosture extends "res://src/core/boss_posture.gd":
 	var mounted_warden: WeakRef
 	func judge(hit: Dictionary) -> Dictionary:
 		var result := super.judge(hit)
@@ -52,7 +49,7 @@ class DamPosture extends "res://src/combat/boss_posture.gd":
 			stagger_left = 0.0
 			shatter_frame = frame
 
-class FlumePosture extends "res://src/combat/boss_posture.gd":
+class FlumePosture extends "res://src/core/boss_posture.gd":
 	var mounted_warden: WeakRef
 	var line_held := false
 	func judge(hit: Dictionary) -> Dictionary:
@@ -64,6 +61,7 @@ class FlumePosture extends "res://src/combat/boss_posture.gd":
 
 const Weapons := preload("res://src/combat/weapons.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 static var _line_reference := -1.0
 const LINE_REFERENCE_HEFT := 1.5
 const LINE_REFERENCE_WEAPON := "rapid_laser"
@@ -338,7 +336,7 @@ func _ride(warden, delta: float) -> void:
 	if along > top:
 		var base: float = warden.terrain.height(ball.x, ball.z) + Tuning.RADIUS if warden.terrain != null else ball.y
 		rise = maxf(0.0, core - base) * 2.0 * (1.0 - t) / (SHEET_RUN - top) * closing
-	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else 9.8
+	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else Tuning.ENGINE_GRAVITY
 	var lift_cap := sqrt(2.0 * gravity * maxf(0.0, core + RIDE_TOP_MARGIN - ball.y)) if mounted else INF
 	var want_vy := minf(rise + RIDE_GAIN * (height - ball.y), lift_cap)
 	var up := (want_vy - v.y) / delta + gravity
@@ -369,15 +367,15 @@ func _show_sheet(warden, alpha := SHEET_ALPHA) -> void:
 			+ sheet_dir.cross(Vector3.UP) * lane_offset()
 	var ground: float = warden.terrain.height(mid.x, mid.z) if warden.terrain != null else warden.home.y
 	view.global_transform = Transform3D(Basis.looking_at(-sheet_dir, Vector3.UP), Vector3(mid.x, ground + 0.2, mid.z))
-	if is_live and EnemyMotion.motion_scale > 0.0 and not UiTokens.reduced_motion and view.is_inside_tree():
+	if is_live and not Comfort.reduced_motion and view.is_inside_tree():
 		view.scale = Vector3(1.0, 1.0, 0.15)
 		var tw := view.create_tween()
 		tw.tween_property(view, "scale:z", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		var foot: Vector3 = warden.home + sheet_dir * SHEET_RUN + sheet_dir.cross(Vector3.UP) * lane_offset()
 		var foot_y: float = warden.terrain.height(foot.x, foot.z) if warden.terrain != null else ground
 		var at := Vector3(foot.x, foot_y + 0.4, foot.z)
-		FxLibrary.burst(view, "steam_puff", at, 10, Color("e8efe9"), Vector3.ZERO, true)
-		FxLibrary.burst(view, "slam_dust", at, 8, Color.TRANSPARENT, Vector3.ZERO, true)
+		warden.burst(view, "steam_puff", at, 10, Color("e8efe9"), Vector3.ZERO, true)
+		warden.burst(view, "slam_dust", at, 8, Color.TRANSPARENT, Vector3.ZERO, true)
 	_sheet_view = view
 
 
@@ -425,7 +423,7 @@ void fragment() {
 	mat.shader = _sheet_shader
 	mat.set_shader_parameter("opacity", clampf(alpha + (0.22 if is_live else 0.08), 0.0, 0.92))
 	mat.set_shader_parameter("live", 1.0 if is_live else 0.0)
-	mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or EnemyMotion.motion_scale <= 0.0 or UiTokens.reduced_motion else 1.0)
+	mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or Comfort.reduced_motion else 1.0)
 	return mat
 
 

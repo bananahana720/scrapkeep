@@ -1,12 +1,11 @@
-import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { isMain } from "../lib/cli.mjs";
+import { REPO_ROOT, git as runGit, nulSeparated } from "../lib/git.mjs";
 import { buildIndex, isTopLevelTest, referrers } from "../sketch-fast.mjs";
 import { gateLists } from "./shard.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = REPO_ROOT;
 const SKETCH = "sketches/core-loop";
 
 export function sortChanges(paths, sketch = SKETCH) {
@@ -53,9 +52,7 @@ export function place(name, lists) {
 }
 
 function git(...args) {
-  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  return result.stdout.trim();
+  return runGit(args, { cwd: root });
 }
 
 function main() {
@@ -64,7 +61,9 @@ function main() {
     throw new Error("usage: node scripts/gate/carry.mjs <head the rows were read on> [<new head>]");
   if (git("rev-parse", to) !== git("rev-parse", "HEAD"))
     throw new Error(`check out ${to} first; the test files are read from the working tree`);
-  const changed = git("diff", "--name-only", from, to).split("\n").filter(Boolean);
+  const changed = nulSeparated(
+    runGit(["diff", "--name-only", "-z", from, to], { cwd: root, trim: false }),
+  );
   const { game, tests, other } = sortChanges(changed);
   console.log(
     `${git("rev-parse", "--short=8", from)} to ${git("rev-parse", "--short=8", to)}: ${changed.length} files changed.`,
@@ -93,7 +92,7 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main();
   } catch (error) {

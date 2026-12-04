@@ -187,7 +187,7 @@ func cut_cable(how: String) -> void:
 func _find_partner() -> Node3D:
 	var best: Node3D = null
 	var best_score := -INF
-	for node in get_tree().get_nodes_in_group("enemy"):
+	for node in get_tree().get_nodes_in_group(GROUP):
 		var enemy := node as Node3D
 		if enemy == null or enemy == self or not _alive(enemy) or not _can_partner(enemy):
 			continue
@@ -264,10 +264,10 @@ func _build_tool() -> void:
 
 
 func _build_model() -> void:
-	_model = (load(MODEL) as PackedScene).instantiate()
+	_model = ModelFile.scene(MODEL, "linker").instantiate()
 	_model.name = "LinkerModel"
 	_visual_parent().add_child(_model)
-	var painted := Palette.solid(Color.WHITE)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	for found in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := found as MeshInstance3D
@@ -279,7 +279,7 @@ func _build_model() -> void:
 			if slot == "fleet_paint":
 				mesh.set_surface_override_material(i, _material)
 			elif slot == "requisition_tag" and mesh.name == "LinkerCable":
-				_cable_material = Palette.solid(Palette.BRASS)
+				_cable_material = PaletteMaterials.solid(Palette.BRASS)
 				mesh.set_surface_override_material(i, _cable_material)
 			else:
 				mesh.set_surface_override_material(i, painted)
@@ -369,7 +369,7 @@ func _light_cable(on: bool) -> void:
 
 func _ease_clips() -> void:
 	for clip in IDLE_CLIPS:
-		if _anim.has_animation(clip) and EnemyMotion.motion_scale > 0.0:
+		if _anim.has_animation(clip) and not Comfort.reduced_motion:
 			_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	for from in BLENDS:
 		for to in BLENDS[from]:

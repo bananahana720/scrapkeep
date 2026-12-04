@@ -3,9 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const Flow := preload("res://src/core/flow.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
@@ -139,7 +138,7 @@ func _unseen_both(part: String) -> bool:
 
 
 func _rare_stops() -> int:
-	return _game.presentation.juice.hit_stop_log.filter(func(s: Array): return s[2] == "reward_rare").size()
+	return _game.presentation.juice.hit_stops.entries.filter(func(s: Array): return s[2] == "reward_rare").size()
 
 
 func _engage() -> void:

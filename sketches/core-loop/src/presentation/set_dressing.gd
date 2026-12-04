@@ -1,6 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -278,11 +280,11 @@ static func _quad(size: Vector2) -> QuadMesh:
 
 func _kit_meshes() -> Dictionary:
 	if _kit.is_empty():
-		var scene := (load(KIT_PATH) as PackedScene).instantiate()
+		var scene := ModelFile.scene(KIT_PATH).instantiate()
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			var mesh := view.mesh.duplicate() as ArrayMesh
 			for surface in mesh.get_surface_count():
-				var material := Palette.target_clutter_material(view.mesh.surface_get_material(surface))
+				var material := PaletteMaterials.target_clutter_material(view.mesh.surface_get_material(surface))
 				if material not in _kit_materials:
 					_kit_materials.append(material)
 				mesh.surface_set_material(surface, material)
@@ -571,8 +573,8 @@ func _update_protection(camera: Camera3D = null) -> void:
 	if camera == null:
 		camera = _active_camera()
 	var rects: Array[Vector4] = []
-	var objects := get_tree().get_nodes_in_group("enemy")
-	objects.append_array(get_tree().get_nodes_in_group("telegraph"))
+	var objects := get_tree().get_nodes_in_group(Groups.ENEMY)
+	objects.append_array(get_tree().get_nodes_in_group(Groups.TELEGRAPH))
 	objects.append(ctx.player.body())
 	var scrap := []
 	if ctx.build != null and ctx.build.get("scrap") != null:
@@ -620,7 +622,7 @@ func _update_protection(camera: Camera3D = null) -> void:
 func _add_rect(rects: Array[Vector4], camera: Camera3D, object: Node) -> void:
 	if not object is Node3D or not object.is_visible_in_tree():
 		return
-	if object.is_in_group("telegraph"):
+	if object.is_in_group(Groups.TELEGRAPH):
 		_add_telegraph(rects, camera, object)
 		return
 	var area := protection_rect(camera, object.global_position, 2.5)

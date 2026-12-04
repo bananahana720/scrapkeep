@@ -7,8 +7,8 @@ const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 
@@ -170,6 +170,31 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 
 func state_name() -> String:
 	return "charging" if _charging else "idle"
+
+
+func is_charging() -> bool:
+	return _charging
+
+
+func pulse_clock() -> float:
+	return _pulse_clock
+
+
+func visual_rig() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if _look != null:
+		out.append(_look)
+	if _kit != null:
+		out.append(_kit)
+	return out
+
+
+func look() -> Node3D:
+	return _look
+
+
+func kit() -> Node3D:
+	return _kit
 
 
 func knock(_direction: Vector3, _force: float) -> void:
@@ -594,10 +619,10 @@ static func _driver_or_null(driver):
 
 
 func lined_hardpoint() -> int:
-	var kit = target.get("kit") if target != null else null
-	if kit == null or not kit.hooked or not kit.on_body or kit.anchor_body != self:
+	var ball_kit = target.get("kit") if target != null else null
+	if ball_kit == null or not ball_kit.hooked or not ball_kit.on_body or ball_kit.anchor_body != self:
 		return -1
-	if kit.line_state != Augments.LINE_LATCHED or _bitten >= hardpoints.size():
+	if ball_kit.line_state != Augments.LINE_LATCHED or _bitten >= hardpoints.size():
 		return -1
 	return _bitten
 
@@ -621,7 +646,7 @@ static func hardpoints_for(spec_in: Dictionary) -> Array:
 	var offsets: Array = []
 	if offsets_in is Array:
 		for entry in offsets_in:
-			var point = _offset_of(entry)
+			var point = parse_point(entry)
 			if point != null:
 				offsets.append(point)
 	if offsets.is_empty():
@@ -629,7 +654,7 @@ static func hardpoints_for(spec_in: Dictionary) -> Array:
 	return offsets
 
 
-static func _offset_of(entry):
+static func parse_point(entry):
 	if entry is Vector3:
 		return entry
 	if entry is Array and entry.size() == 3:

@@ -1,11 +1,14 @@
 extends Node
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const ActiveBase := preload("res://src/combat/actives/active_base.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const GROUP := "ally_husk"
 const WRECK_SECONDS := 6.0
@@ -277,13 +280,13 @@ func record_wreck(enemy: Node3D) -> Dictionary:
 	else:
 		var k := String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var ro := bool(enemy.get("ringed_out")) if enemy.get("ringed_out") != null else false
-		if not can_leave_husk(k, ro, enemy.is_in_group("spectator")):
+		if not can_leave_husk(k, ro, enemy.is_in_group(Groups.SPECTATOR)):
 			return {}
 	var kind := String(enemy.get("kind"))
 	var elite := bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix")
 	var pos := _ground_point(enemy.global_position)
 	var prof := profile_for(kind)
-	var radius := float(enemy.get("radius")) if enemy.get("radius") != null else float(prof["radius"])
+	var radius := ActiveBase.enemy_girth(enemy, float(prof["radius"]))
 	var hh := float(enemy.get("half_height")) if enemy.get("half_height") != null else float(prof["half_height"])
 	var marker := AllyHuskLook.build_wreck_marker(ctx.root, pos, radius, elite)
 	var entry := {
@@ -679,14 +682,6 @@ func first_takeover_target(origin: Vector3, max_range := 26.0) -> HuskUnit:
 	return best
 
 
-func active_takeovers() -> Array:
-	var out: Array = []
-	for h in husks:
-		if is_instance_valid(h) and h.takeover_active:
-			out.append(h)
-	return out
-
-
 func begin_takeover(h: HuskUnit, source: Node, duration := TAKEOVER_WARN_SECONDS) -> bool:
 	assert(TAKEOVER_COLOR == Palette.HAZARD)
 	if h == null or not is_instance_valid(h) or h.takeover_active or not husks.has(h):
@@ -748,7 +743,7 @@ func _build_takeover_visual(h: HuskUnit, source: Node) -> Node3D:
 	torus.inner_radius = maxf(1.2, h.body_radius * 1.4)
 	torus.outer_radius = torus.inner_radius + 0.22
 	ring.mesh = torus
-	ring.material_override = Palette.unshaded(TAKEOVER_COLOR)
+	ring.material_override = PaletteMaterials.unshaded(TAKEOVER_COLOR)
 	ring.position = Vector3(0.0, 0.2, 0.0)
 	root_vis.add_child(ring)
 
@@ -758,7 +753,7 @@ func _build_takeover_visual(h: HuskUnit, source: Node) -> Node3D:
 	sphere.radius = 0.55
 	sphere.height = 1.1
 	node_orb.mesh = sphere
-	node_orb.material_override = Palette.solid(TAKEOVER_COLOR, 2.2)
+	node_orb.material_override = PaletteMaterials.solid(TAKEOVER_COLOR, 2.2)
 	node_orb.position = Vector3(0.0, h.half_height + 1.4, 0.0)
 	root_vis.add_child(node_orb)
 
@@ -767,7 +762,7 @@ func _build_takeover_visual(h: HuskUnit, source: Node) -> Node3D:
 	var beam := BoxMesh.new()
 	beam.size = Vector3(0.14, 0.14, 1.0)
 	tether.mesh = beam
-	tether.material_override = Palette.unshaded(TAKEOVER_COLOR)
+	tether.material_override = PaletteMaterials.unshaded(TAKEOVER_COLOR)
 	tether.top_level = true
 	root_vis.add_child(tether)
 

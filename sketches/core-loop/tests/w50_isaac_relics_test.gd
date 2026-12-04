@@ -11,12 +11,11 @@ const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
-const Grip := preload("res://src/movement/grip.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RelicSwaps := preload("res://src/combat/relic_swaps.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -107,7 +106,7 @@ func _check_table_and_controls() -> void:
 	_t.eq("World 1 total kit swaps raised 9 -> 15", Relics.swap_ids(1).size(), 15)
 	_t.eq("World 2 & 3 transformational alt loadouts count", Relics.alt_loadouts().size(), 6)
 	# Symmetry check: every pilot has >= 2 W1 swaps and exactly 1 W2/W3 alt loadout.
-	for pilot in Relics.PILOTS:
+	for pilot in Relics.pilots():
 		var w1_swaps: Array = Relics.swap_ids(1).filter(func(id): return Relics.fits(id, pilot))
 		var alt_loadout: Array = Relics.alt_loadouts(pilot)
 		_t.check("%s has >= 2 W1 swaps and 1 W2/W3 alt loadout" % pilot,
@@ -125,7 +124,7 @@ func _check_table_and_controls() -> void:
 			and name_words >= 1 and name_words <= Relics.MAX_NAME_WORDS
 			and text_words >= 1 and text_words <= Relics.MAX_TEXT_WORDS
 			and int(r["world"]) in [1, 2, 3]
-			and String(r["maker"]) in Relics.VALID_MAKERS
+			and String(r["maker"]) in Relics.valid_makers()
 			and AbilityState.ABILITIES.has(swap)
 			and ClassKit.WORDS.has(swap)
 			and icon.ends_with(String(Relics.SUFFIX[slot]))
@@ -246,8 +245,8 @@ func _as_pilot(pilot_id: String) -> void:
 	_player.abilities.refill()
 	_combat.bolts.clear()
 	_combat.sticky.clear()
-	_combat._reset_cards()
-	_combat._free_cannon()
+	_combat.tally_kit.reset()
+	_combat.cannon.free_cannon()
 	_swaps.reset(true)
 	_game.camera.snap(Vector3(0.0, 0.0, -1.0))
 	_game.camera.pitch = 0.0
@@ -256,7 +255,7 @@ func _as_pilot(pilot_id: String) -> void:
 
 func _equip(slot: String, ability_id: String) -> void:
 	_player.abilities.swap(slot, ability_id)
-	_player._refit()
+	_player.refit()
 
 
 func _spawn(kind: String, flat: Vector3, hp := 100000.0) -> Node3D:
@@ -274,7 +273,7 @@ func _ball_flat() -> Vector3:
 
 
 func _aim_flat() -> Vector3:
-	return _combat._flat_aim()
+	return _combat.aim_heading()
 
 
 func _step_swaps(ticks: int, dt := 1.0 / 60.0) -> void:
@@ -488,7 +487,7 @@ func _check_tape_loop() -> void:
 	_equip(AbilityState.WEAPON, "ledger_echo")
 	var target := _spawn("chaser", _ball_flat() + _aim_flat() * 5.0)
 	_player.abilities.slot(AbilityState.WEAPON).charges = 3
-	var cast_ok: bool = _combat._run_balance(target.global_position, true, {}, "weapon")
+	var cast_ok: bool = _combat.tally_kit.run_balance(target.global_position, true, {}, "weapon")
 	_t.check("ledger_echo casts Balance Due", cast_ok, "")
 	_t.eq("queues exactly 1 splice echo at 0.3 s", _swaps._tape_echoes.size(), 1)
 	_t.near("echo delay is 0.3 s", float(_swaps._tape_echoes[0]["left"]), 0.3, 0.001)
@@ -504,7 +503,7 @@ func _check_tape_loop() -> void:
 	_t.eq("echo spends zero extra pressure", _player.abilities.slot(AbilityState.WEAPON).charges, charges_after_cast)
 	# Planted control: plain ledger_reader queues zero echoes.
 	_equip(AbilityState.WEAPON, "ledger_reader")
-	_combat._run_balance(target.global_position, true, {}, "weapon")
+	_combat.tally_kit.run_balance(target.global_position, true, {}, "weapon")
 	_t.eq("planted: plain ledger_reader queues no echo", _swaps._tape_echoes.size(), 0)
 
 
@@ -516,12 +515,12 @@ func _check_siege_mortar() -> void:
 	var shape: Dictionary = row["geometry"].call(1.0)
 	_t.eq("siege_mortar draws committed ring geometry", shape["kind"], "ring")
 	row["fire"].call(1.0, shape)
-	_t.eq("shell 1 commits immediately, 2 staggered shells queued", [_combat._cannon.size(), _swaps._mortars.size()], [1, 2])
+	_t.eq("shell 1 commits immediately, 2 staggered shells queued", [_combat.cannon._cannon.size(), _swaps._mortars.size()], [1, 2])
 	_step_swaps(40)
-	_t.eq("all 3 barrage shells committed", _combat._cannon.size(), 3)
-	var sources: Array = _combat._cannon.map(func(e): return e["source"])
+	_t.eq("all 3 barrage shells committed", _combat.cannon._cannon.size(), 3)
+	var sources: Array = _combat.cannon._cannon.map(func(e): return e["source"])
 	_t.eq("shell 1 is special, shells 2-3 are item_proc", sources, ["special", "item_proc", "item_proc"])
-	var all_safe: bool = _combat._cannon.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))
+	var all_safe: bool = _combat.cannon._cannon.all(func(e): return RelicSwaps.player_color_safe(e["hazards"][0].color))
 	_t.check("all mortar hazards use player-safe colour (never HAZARD)", all_safe, "")
 	_t.check("ball velocity untouched", _player.state.velocity == vel_before, "")
 

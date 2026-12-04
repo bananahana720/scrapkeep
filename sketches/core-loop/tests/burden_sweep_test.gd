@@ -8,8 +8,9 @@ const ItemEffects := preload("res://src/build/item_effects.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Codex := preload("res://src/core/codex.gd")
-const Registry := preload("res://src/core/content_registry.gd")
+const Registry := preload("res://tests/support/content_registry.gd")
 
 # SG5, comps/gunfire/scrolls-and-synergies.md:86: measure real item strikes through
 # Build.item_hit against one fixed target. This is a headless model, not a feel verdict.
@@ -185,6 +186,7 @@ func _edges(id: String, d: Resource) -> void:
 func _card(id: String, d: Resource) -> void:
 	var cap_text := "up to +%d%%" % roundi(d.stack_cap * 100.0)
 	var banner = CodexBanner.new()
+	banner.screen_band = ScreenRegions.rect
 	root.add_child(banner)
 	banner.cards = true
 	var p = Presentation.new()

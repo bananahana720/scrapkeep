@@ -2,7 +2,7 @@ extends Node3D
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 
 
@@ -280,10 +280,6 @@ func half_width(radius: float, depth: float) -> float:
 
 func focal_px() -> float:
 	return camera.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
-
-
-func projected_px(radius: float, depth: float) -> float:
-	return half_width(radius, depth) * 2.0 * focal_px() / depth
 
 
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:

@@ -1,3 +1,4 @@
+# smoke: solo
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -5,8 +6,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const Secrets := preload("res://src/core/secrets.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
-const Push := preload("res://tests/workshop/push.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
+const Push := preload("res://tests/support/push.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -103,7 +104,7 @@ func _run() -> void:
 	# 2026-10-19 (w20 ACHIEVEMENTS-REFRESH): six reward-free content-family rows; was 44.
 	# 2026-10-24 merge of #406 (world 1 unit 16, shift board: six brindle_mark_* rows) onto #402's
 	# five ach_w19_* rows: 50 + 5 + 6.
-	_t.eq("P3-3 sixty-one rows today", PilotBlocks.shared(rows.keys(), "res://src/core/achievements.gd").size(), 61)
+	_t.eq("P3-3 sixty-one rows today", PilotBlocks.shared(_t, rows.keys(), "res://src/core/achievements.gd").size(), 61)
 	await _frames(2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
 	await _reach_rows(page)

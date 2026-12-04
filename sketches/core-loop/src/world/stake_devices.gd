@@ -1,8 +1,7 @@
 extends "res://src/world/device.gd"
 
-const Altar := preload("res://src/world/ambush_altar.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
-const HullMark := preload("res://src/world/hull_mark.gd")
+const HullMark := preload("res://src/core/hull_mark.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Parts := preload("res://src/build/parts.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -524,7 +523,7 @@ static func glow_material() -> StandardMaterial3D:
 
 static func bolt_material() -> StandardMaterial3D:
 	if _bolt == null:
-		_bolt = Palette.solid(Palette.BRASS, 0.0, false)
+		_bolt = PaletteMaterials.solid(Palette.BRASS, 0.0, false)
 		_bolt.resource_name = "gamble_bolt"
 	return _bolt
 

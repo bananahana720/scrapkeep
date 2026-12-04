@@ -18,6 +18,7 @@ import {
   brokeRule,
   buildReceipt,
   cfgRules,
+  citedNames,
   coveredFiles,
   findJar,
   parseTlc,
@@ -227,6 +228,58 @@ test("the covered files are every source file the coverage page cites", () => {
   }
 });
 
+const REPO = new URL("../../", import.meta.url);
+const readSome = (url) => {
+  const text = readFileSync(url, "utf8");
+  assert.ok(text.trim().length > 0, `${fileURLToPath(url)} is empty`);
+  return text;
+};
+
+function unhomedNames({ spec, page, files }) {
+  const names = [...new Set([...citedNames(spec), ...citedNames(page)])].sort();
+  assert.ok(names.length > 0, "the spec and the page cite no underscore-led name");
+  assert.ok(files.length > 0, "the page names no covered file");
+  return names.filter((n) => !files.some((t) => new RegExp(`(?<!\\w)${n}(?!\\w)`).test(t)));
+}
+
+test("every underscore-led name a model's spec or coverage page cites lives in one of its covered files", () => {
+  const missing = [];
+  assert.equal(Object.keys(ROWS).length, 11);
+  for (const [id, row] of Object.entries(ROWS)) {
+    const page = readSome(new URL(row.coverage, SKILL));
+    assert.equal(page.match(/^## Sync history[ \t]*$/gm)?.length, 1, `${row.coverage} heading`);
+    const spec = readSome(new URL(`models/${row.spec}`, SKILL));
+    const files = coveredFiles(page).map((f) => readSome(new URL(f, REPO)));
+    for (const name of unhomedNames({ spec, page, files })) missing.push(`${id} ${name}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("the name check fails on a name no covered file holds, skips the sync history and TLA's own underscores, and refuses an empty read", () => {
+  const spec =
+    "Spec == Init /\\ [][Next]_vars /\\ WF_vars(Step)\n\\* combat.gd _step_home, a>_angle\n";
+  const page =
+    "`_step_home` and `_gone`.\n\n## Sync history\n\n`_moved_away` left in `9f8e7d6c5`\n";
+  assert.deepEqual(citedNames(spec), ["_step_home"]);
+  assert.deepEqual(citedNames("combat._step_home(ctx)"), ["_step_home"]);
+  assert.deepEqual(citedNames(page), ["_gone", "_step_home"]);
+  assert.equal(syncCommit(page), "9f8e7d6c5");
+  const home = "func _step_home() -> void:\n\tpass\nfunc _gone_soon() -> void:\n\tpass\n";
+  assert.deepEqual(unhomedNames({ spec, page, files: [home] }), ["_gone"]);
+  assert.deepEqual(unhomedNames({ spec, page, files: [home, "var _gone := 0\n"] }), []);
+  assert.throws(() => unhomedNames({ spec, page, files: [] }), /names no covered file/);
+  assert.throws(() => unhomedNames({ spec: "", page: "", files: [home] }), /cite no/);
+  assert.throws(() => readSome(new URL("models/Missing.tla", SKILL)), /ENOENT/);
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-names-"));
+  try {
+    const empty = path.join(tmp, "empty.gd");
+    writeFileSync(empty, "\n");
+    assert.throws(() => readSome(new URL(`file://${empty}`)), /is empty/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("the rewards receipt checks the old-key route and two games, fails on a break in either, and names what it cannot see", () => {
   const rw = ROWS["rewards-banked-once"];
   assert.deepEqual(
@@ -373,6 +426,7 @@ test("the destructibles row's pin and plants match captured TLC output, and its 
     "core/run_state.gd",
     "build/build.gd",
     "build/scrap_field.gd",
+    "combat/consumable_runtime.gd",
   ])
     assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
 });
@@ -502,6 +556,8 @@ test("the deferred effects row holds on the code and every plant breaks its rule
       "combat/combat.gd",
       "combat/bolts.gd",
       "combat/effects.gd",
+      "combat/cannon_kit.gd",
+      "combat/grapple_mutations.gd",
       "core/flow.gd",
       "build/shot_bits.gd",
     ],
@@ -510,6 +566,11 @@ test("the deferred effects row holds on the code and every plant breaks its rule
   assert.match(held.measured, /deferred-today: no break in 9,955,877 distinct states/);
   assert.match(held.measured, /deferred-broken-ungated broke NoEchoAcrossAttempt/);
   assert.match(held.measured, /deferred-broken-nestproc broke ProcDepthOne/);
+});
+
+test("the brindle row's JSON copy equals the row", () => {
+  const copy = JSON.parse(readSome(new URL("models/brindlereel.rows.json", SKILL)));
+  assert.deepEqual(copy["brindle-presses"], ROWS["brindle-presses"]);
 });
 
 test("the sound arbiter row's pin and plants match captured TLC output, and its page covers the code it models", () => {
@@ -576,8 +637,11 @@ test("the weapon cadence row covers all six pilots, pins 12,415 states, and wire
   assert.ok(wc.gaps.every((g) => !/phase E2 modes/.test(g)));
   const covered = coveredFiles(readFileSync(new URL(wc.coverage, SKILL), "utf8"));
   assert.deepEqual(covered, [
+    "sketches/core-loop/src/combat/cannon_kit.gd",
     "sketches/core-loop/src/combat/combat.gd",
+    "sketches/core-loop/src/combat/tally_kit.gd",
     "sketches/core-loop/src/combat/weapon_driver.gd",
+    "sketches/core-loop/src/core/flow.gd",
   ]);
 });
 
@@ -635,7 +699,6 @@ test("every *-broken-*.cfg plant on disk matches ROWS.plants (zero unregistered,
     `scripts/gate/model-receipts.mjs references missing broken cfgs: ${live.missingOnDisk.join(", ")}`,
   );
 
-  // Proof the completeness check fails on the real past omission (deferred-broken-nestproc.cfg).
   const omitted = structuredClone(ROWS);
   omitted["deferred-effects-safe"].plants = omitted["deferred-effects-safe"].plants.filter(
     (p) => p.cfg !== "deferred-broken-nestproc.cfg",

@@ -3,7 +3,7 @@ extends SceneTree
 const Banner := preload("res://src/presentation/codex_banner.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -44,6 +44,7 @@ func _flag(args: Array) -> String:
 
 func _banner(cards: bool, profile) -> Control:
 	var banner = Banner.new()
+	banner.screen_band = ScreenRegions.rect
 	banner.now_ms = func() -> int: return _fake_ms
 	banner.cards = cards
 	banner.profile = profile

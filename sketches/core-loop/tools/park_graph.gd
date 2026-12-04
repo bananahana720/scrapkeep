@@ -63,7 +63,7 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd", "res://src/combat/warden_swarm.gd"]
+const TOOL_FILES := ["res://tools/park_graph.gd", "res://src/world/park/park_graph.gd", "res://src/world/park/park_placement.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -194,6 +194,9 @@ func _initialize() -> void:
 # out_dir. Returns {"ok", "errors", "info"} with info the graph.json content. A waymark the
 # graph cannot reach still writes both files and the report, and is not ok.
 static func run(park_path: String, bake_dir: String, out_dir: String) -> Dictionary:
+	var tool_sha := tool_sha256()
+	if tool_sha.is_empty():
+		return {"ok": false, "errors": ["the graph tool's sources do not read: %s" % [TOOL_FILES]], "info": {}}
 	var read := ParkSchema.load_park(park_path)
 	if not read["errors"].is_empty():
 		return {"ok": false, "errors": ["%s fails the park schema: %s" % [park_path, ParkSchema.describe(read["errors"])]], "info": {}}
@@ -218,7 +221,7 @@ static func run(park_path: String, bake_dir: String, out_dir: String) -> Diction
 	info["map"] = String(park["map"])
 	info["park_sha256"] = FileAccess.get_sha256(park_path)
 	info["bake_sha256"] = FileAccess.get_sha256(bake_dir + "/bake.json")
-	info["tool_sha256"] = tool_sha256()
+	info["tool_sha256"] = tool_sha
 	info["graph_sha256"] = FileAccess.get_sha256(bin_path)
 	info["bytes"] = FileAccess.get_file_as_bytes(bin_path).size()
 	info["line_errors"] = built["line_errors"]
@@ -248,16 +251,27 @@ static func freshness(park_path: String, bake_dir: String, graph_dir: String) ->
 		if got.is_empty() or info.get(check[0]) != got:
 			stale.append("%s: graph.json has %s, %s is %s; rerun tools/park_graph.gd" % [check[0], info.get(check[0]), check[1], got])
 	var tool_sha := tool_sha256()
-	if info.get("tool_sha256") != tool_sha:
+	if tool_sha.is_empty() or info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: graph.json has %s, the tool is %s; rerun" % [info.get("tool_sha256"), tool_sha])
 	return stale
 
 
 static func tool_sha256() -> String:
+	return sources_sha256(TOOL_FILES, var_to_str([WardenSwarm.HEADFRAME, WardenSwarm.SINKHOLE, WardenSwarm.POOL_OFFSET,
+		WardenSwarm.POOL_BELOW_NEST, WardenSwarm.POOL_RADIUS]))
+
+
+static func sources_sha256(files: Array, text: String) -> String:
+	if files.is_empty() or text.is_empty():
+		return ""
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	for path in TOOL_FILES:
-		ctx.update(FileAccess.get_file_as_bytes(path))
+	for path in files:
+		var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+		if bytes.is_empty():
+			return ""
+		ctx.update(bytes)
+	ctx.update(text.to_utf8_buffer())
 	return ctx.finish().hex_encode()
 
 
@@ -1405,11 +1419,11 @@ static func target_lines(ruling_rows: Dictionary) -> PackedStringArray:
 
 
 static func _pay(pay: Dictionary) -> Dictionary:
-	return Placement._pay(pay)
+	return Placement.pay(pay)
 
 
 static func _within(rarities: Array, allowed: Array) -> bool:
-	return Placement._within(rarities, allowed)
+	return Placement.within(rarities, allowed)
 
 
 # The pay ladder over the activity rows. The off-line pair is ranked by detour, the reward taken

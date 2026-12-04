@@ -8,8 +8,6 @@ const INV_RATE := 1.0 / Harmony.RATE
 
 static var _notes := {}
 static var _lock := Mutex.new()
-static var score_step := Harmony.STEP
-static var score_transpose := 0
 const HOLD := 90000
 
 
@@ -802,6 +800,18 @@ static func wob(midi: int, period: int, vowel := "wub") -> PackedFloat32Array:
 	return buf
 
 
+static func steam_whistle(midi: int, n: int) -> PackedFloat32Array:
+	var buf := buffer(n)
+	var phase := 0.0
+	var step_hz := TAU * Harmony.hz(midi) / Harmony.RATE
+	var bend := Harmony.ratio(2)
+	var rng := _rng(0x57EA)
+	for i in n:
+		phase += step_hz * lerpf(1.0, bend, float(i) / n)
+		buf[i] = sin(phase) + 0.12 * rng.randf_range(-1.0, 1.0)
+	return buf
+
+
 static func choir(midi: int, vowel: String, n: int) -> PackedFloat32Array:
 	var buf := buffer(n)
 	var f := Harmony.hz(midi)
@@ -908,8 +918,7 @@ static func choke() -> PackedFloat32Array:
 	return declick(normalize(buf, 0.7), 4, 64)
 
 
-static func render_score(score: Array, tail_seconds := 1.0) -> PackedFloat32Array:
-	var step := score_step
+static func render_score(score: Array, tail_seconds := 1.0, step := Harmony.STEP, transpose := 0) -> PackedFloat32Array:
 	var last := 0
 	for event in score:
 		last = maxi(last, (int(event[0]) + int(event[2])) * step)
@@ -921,7 +930,7 @@ static func render_score(score: Array, tail_seconds := 1.0) -> PackedFloat32Arra
 		if instrument in DRUMS:
 			add_into(buf, drum(instrument), start, gain)
 			continue
-		var source := note(instrument, int(event[1]) + score_transpose)
+		var source := note(instrument, int(event[1]) + transpose)
 		var length := mini(source.size(), int(event[2]) * step + seconds(0.25))
 		var count := mini(length, buf.size() - start)
 		var release := mini(1200, count)

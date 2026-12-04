@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { FACTS_HEADING, parseWaveFacts } from "./wave-state.mjs";
+import { isMain } from "./lib/cli.mjs";
+import { git, gitAsync, gitOptional } from "./lib/git.mjs";
 
 export const BACKLOG_FILE = "BACKLOG.md";
 export const STATE_FILE = "project-guide/handoff/STATE.md";
@@ -247,6 +248,28 @@ function sh(command, args, { cwd, timeoutMinutes, input } = {}) {
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
+export function failureText(error) {
+  return String(error?.stderr ?? "").trim() || String(error?.message ?? error);
+}
+
+function gitStep(args) {
+  try {
+    git(args, { cwd: process.cwd() });
+    return { ok: true, stderr: "" };
+  } catch (error) {
+    return { ok: false, stderr: failureText(error) };
+  }
+}
+
+async function remoteStep(args, { cwd = process.cwd() } = {}) {
+  try {
+    await gitAsync(args, { cwd, timeout: 5 * 60_000 });
+    return { ok: true, stderr: "" };
+  } catch (error) {
+    return { ok: false, stderr: failureText(error) };
+  }
+}
+
 export function claudeJson(stdout, capUsd) {
   try {
     const parsed = JSON.parse(stdout.trim().split("\n").pop());
@@ -277,7 +300,7 @@ export function reviewPrompt(card, diff) {
   ].join("\n");
 }
 
-function runCard(card, planned, { stage, cardsRoot, receipts }) {
+async function runCard(card, planned, { stage, cardsRoot, receipts }) {
   const worktree = path.resolve(cardsRoot, card.id.toLowerCase());
   const receipt = {
     id: card.id,
@@ -305,12 +328,12 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     return receipt;
   };
 
-  const fetched = sh("git", ["fetch", "-q", "origin", stage], { timeoutMinutes: 5 });
-  if (fetched.status !== 0) {
+  const fetched = await remoteStep(["fetch", "-q", "origin", stage]);
+  if (!fetched.ok) {
     note("base", false, `fetch failed: ${fetched.stderr}`);
     return finish("stopped: could not fetch the stage");
   }
-  const base = sh("git", [
+  const base = gitStep([
     "worktree",
     "add",
     "-q",
@@ -319,13 +342,10 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     worktree,
     `origin/${stage}`,
   ]);
-  note(
-    "base",
-    base.status === 0,
-    base.stderr || sh("git", ["-C", worktree, "rev-parse", "HEAD"]).stdout.trim(),
-  );
-  if (base.status !== 0) return finish("stopped at base");
-  const baseHead = sh("git", ["-C", worktree, "rev-parse", "HEAD"]).stdout.trim();
+  const headOf = () => gitOptional(["rev-parse", "HEAD"], { cwd: worktree }) ?? "";
+  note("base", base.ok, base.stderr || headOf());
+  if (!base.ok) return finish("stopped at base");
+  const baseHead = headOf();
 
   const write = sh(
     "claude",
@@ -349,9 +369,9 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   const writer = claudeJson(write.stdout, planned.budget.usd);
   receipt.cost += writer.cost;
   receipt.writer = writer.text;
-  const head = sh("git", ["-C", worktree, "rev-parse", "HEAD"]).stdout.trim();
+  const head = headOf();
   const onBranch =
-    sh("git", ["-C", worktree, "branch", "--show-current"]).stdout.trim() === planned.branch;
+    (gitOptional(["branch", "--show-current"], { cwd: worktree }) ?? "") === planned.branch;
   note(
     "write",
     write.status === 0 && head !== baseHead,
@@ -378,7 +398,12 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   note("gate", gate.status === 0, gateLine);
   if (gate.status !== 0) return finish("fast lane red; branch kept local");
 
-  const diff = sh("git", ["-C", worktree, "diff", `origin/${stage}...HEAD`]).stdout;
+  const diff =
+    gitOptional(["diff", `origin/${stage}...HEAD`], {
+      cwd: worktree,
+      trim: false,
+      maxBuffer: 256 * 1024 * 1024,
+    }) ?? "";
   const review = sh(
     "claude",
     [
@@ -400,18 +425,15 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   note("review", verdict === "PASS", `${verdict}, $${reviewer.cost.toFixed(2)}`);
   if (verdict !== "PASS") return finish("review did not pass; branch kept local");
 
-  const push = sh(
-    "git",
-    ["-C", worktree, "push", "-q", "-u", "origin", `HEAD:refs/heads/${planned.branch}`],
-    { timeoutMinutes: 5 },
+  const push = await remoteStep(
+    ["push", "-q", "-u", "origin", `HEAD:refs/heads/${planned.branch}`],
+    { cwd: worktree },
   );
-  note("push", push.status === 0, push.stderr || planned.branch);
-  return finish(
-    push.status === 0 ? "pushed; caller opens the draft PR and posts READY" : "push failed",
-  );
+  note("push", push.ok, push.stderr || planned.branch);
+  return finish(push.ok ? "pushed; caller opens the draft PR and posts READY" : "push failed");
 }
 
-export function runQueue(
+export async function runQueue(
   result,
   cards,
   { cardsRoot = "../scrapkeep-cards", maxTotalUsd = 20 } = {},
@@ -430,7 +452,7 @@ export function runQueue(
       });
       continue;
     }
-    const receipt = runCard(
+    const receipt = await runCard(
       cards.find((card) => card.id === planned.id),
       planned,
       { stage: result.stage, cardsRoot, receipts },
@@ -464,13 +486,13 @@ function parseArgs(argv) {
   return options;
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   const backlog = readFileSync(BACKLOG_FILE, "utf8");
   const result = plan({ backlog, state: readFileSync(STATE_FILE, "utf8"), ...options });
   if (options.run) {
     process.stdout.write(`${render(result).replace("Nothing was run.", "Running.")}\n`);
-    const { spent } = runQueue(result, parseCards(backlog), options);
+    const { spent } = await runQueue(result, parseCards(backlog), options);
     process.stdout.write(`spent $${spent.toFixed(2)}; receipts in artifacts/local/card-runner/\n`);
     return;
   }
@@ -479,12 +501,9 @@ function main() {
   );
 }
 
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
+if (isMain(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch (error) {
     process.stderr.write(`card-runner: ${error.message}\n`);
     process.exit(2);

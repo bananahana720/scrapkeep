@@ -1,7 +1,5 @@
 extends "res://src/combat/counter.gd"
 
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-
 const SWEEP_RADIUS := 7.5
 const SWEEP_HALF_DEG := 55.0
 const PADDLE_REACH := 1.6
@@ -38,7 +36,6 @@ var _sky_spank := false
 var _sky_primed := 0.0
 var _sky_vaulted := false
 var _sky_spiked := false
-static var _shared: Array = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -89,36 +86,24 @@ func _build_tool() -> void:
 	_box(Vector3(0.32, 0.18, 1.62), Palette.HAZARD, Vector3(0.0, 0.62, 5.4), 0.6, _paddle)
 
 
-static var _warned_asset := false
-
-
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb")
-	if not ResourceLoader.exists(path):
-		return _shared
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return _shared
-	var scene := packed.instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb"), "swatter", func(root: Node) -> Array: return _cast(root), [])
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := -1
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("swatter: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "swatter") == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, painted)
-		_shared.append({"mesh": mesh, "xform": mi.transform, "body": body, "paddle": mi.name.begins_with("SwatterPaddle")})
-	scene.free()
-	return _shared
+		out.append({"mesh": mesh, "xform": mi.transform, "body": body, "paddle": mi.name.begins_with("SwatterPaddle")})
+	return out
 
 
 func _commit(to_ball: Vector3) -> Node3D:
@@ -191,15 +176,15 @@ func _go_live() -> void:
 		sky_spanks += 1
 		if world_root != null and is_inside_tree():
 			var tip := _paddle.to_global(Vector3(0.0, 2.4, 2.2)) if is_instance_valid(_paddle) else global_position + Vector3.UP * 2.8
-			FxLibrary.burst(world_root, "brass_spark", tip, 12)
-			FxLibrary.burst(world_root, "steam_puff", tip, 6)
+			burst(world_root, "brass_spark", tip, 12)
+			burst(world_root, "steam_puff", tip, 6)
 		_step_sky_spank()
 		return
 	swats += 1
 	if world_root != null and is_inside_tree():
 		var tip := _paddle.to_global(Vector3(0.0, 0.3, 3.2)) if is_instance_valid(_paddle) else global_position + _sweep_dir * 2.5 + Vector3.UP * 0.9
-		FxLibrary.burst(world_root, "brass_spark", tip, 10)
-		FxLibrary.burst(world_root, "steam_puff", tip, 5)
+		burst(world_root, "brass_spark", tip, 10)
+		burst(world_root, "steam_puff", tip, 5)
 	var wedge := telegraph()
 	if wedge == null or not wedge.contains(_real_ball()):
 		broken_by = "missed"
@@ -249,16 +234,16 @@ func _springboard_vault() -> void:
 		player.refresh_air()
 	if world_root != null and is_inside_tree():
 		var at := global_position + Vector3.UP * 1.6
-		FxLibrary.burst(world_root, "brass_spark", at, 14, Palette.BRASS)
-		FxLibrary.burst(world_root, "steam_puff", at, 8)
-		FxLibrary.burst(world_root, "slam_ring", at, 16)
+		burst(world_root, "brass_spark", at, 14, Palette.BRASS)
+		burst(world_root, "steam_puff", at, 8)
+		burst(world_root, "slam_ring", at, 16)
 	_stagger()
 	stun_left = maxf(stun_left, SKY_STUN_S)
 	_rest = maxf(_rest, SKY_STUN_S)
 
 
 func _on_end() -> void:
-	_return_t = RETURN_S if EnemyMotion.motion_scale > 0.0 else 0.0
+	_return_t = RETURN_S if not Comfort.reduced_motion else 0.0
 	_sky_spank = false
 	_sky_vaulted = false
 	_sky_spiked = false
@@ -307,7 +292,7 @@ func _pose() -> void:
 	elif _return_t > 0.0:
 		_return_t = maxf(0.0, _return_t - get_physics_process_delta_time())
 		var r := _return_t / RETURN_S
-		swing = 1.25 * (r * r) * cos((1.0 - r) * PI * 0.65 * EnemyMotion.motion_scale)
+		swing = 1.25 * (r * r) * cos((1.0 - r) * PI * 0.65 * Comfort.motion_scale())
 	_paddle.rotation.y = swing * (1.0 if _strafe > 0.0 else -1.0)
 
 

@@ -1,9 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "./lib/cli.mjs";
+import { REPO_ROOT, git as runGit, nulSeparated } from "./lib/git.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = REPO_ROOT;
 const SRC = "sketches/core-loop/src/";
 const TOOLS = "sketches/core-loop/tools/";
 const WIDE_PARAMS = 6;
@@ -13,8 +12,19 @@ const GIANT_GROWTH = 100;
 const LEAK_FILES = 3;
 const KEY_OWNERS = [`${SRC}core/event_kinds.gd`];
 
-const git = (...args) =>
-  execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const git = (...args) => runGit(args, { cwd: root, maxBuffer: 256 * 1024 * 1024, trim: false });
+
+export function sourceFiles(head, { cwd = root } = {}) {
+  const files = nulSeparated(
+    runGit(["ls-tree", "-r", "--name-only", "-z", head, SRC], {
+      cwd,
+      maxBuffer: 256 * 1024 * 1024,
+      trim: false,
+    }),
+  ).filter((file) => file.endsWith(".gd"));
+  if (files.length === 0) throw new Error(`git ls-tree lists no .gd file under ${SRC} at ${head}`);
+  return files;
+}
 
 const strip = (line) => line.replace(/#.*$/, "").trimEnd();
 
@@ -153,11 +163,18 @@ export function addedLines(diff) {
   return files;
 }
 
-function defaultBase(head) {
-  const parents = git("rev-list", "--parents", "-n", "1", head).trim().split(" ");
-  if (parents.length < 3)
-    throw new Error(`${head} is not a merge; pass --base <last promoted main>`);
-  return parents[1];
+export function defaultBase(head, run = git) {
+  const parents = run("rev-list", "--parents", "-n", "1", head).trim().split(/\s+/);
+  if (parents.length >= 3) return parents[1];
+  let base = "";
+  try {
+    base = run("merge-base", head, "origin/main").trim();
+  } catch {
+    base = "";
+  }
+  if (base && base !== parents[0]) return base;
+  if (parents.length >= 2) return parents[1];
+  throw new Error(`${head} has no parent; pass --base <commit>`);
 }
 
 export function sweep({ base, head, read, diff, listSrc, linesAt }) {
@@ -250,20 +267,17 @@ function main(argv) {
   };
   const linesAt = (ref, file) => {
     try {
-      return execFileSync("git", ["show", `${ref}:${file}`], {
+      return runGit(["show", `${ref}:${file}`], {
         cwd: root,
-        encoding: "utf8",
         maxBuffer: 256 * 1024 * 1024,
+        trim: false,
         stdio: ["ignore", "pipe", "ignore"],
       }).split("\n").length;
     } catch {
       return 0;
     }
   };
-  const listSrc = () =>
-    git("ls-tree", "-r", "--name-only", head, SRC)
-      .split("\n")
-      .filter((f) => f.endsWith(".gd"));
+  const listSrc = () => sourceFiles(head);
   const diff = git("diff", "--unified=0", "--no-color", base, head, "--", SRC, TOOLS);
   const text = report({
     base,
@@ -275,5 +289,4 @@ function main(argv) {
   else process.stdout.write(text);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

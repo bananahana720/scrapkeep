@@ -2,31 +2,20 @@ extends SceneTree
 
 const Driver := preload("res://tools/test_batch_driver.gd")
 const Game := preload("res://src/game.gd")
-const AbilityBar := preload("res://src/ui/ability_bar.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const BossPlate := preload("res://src/ui/boss_plate.gd")
-const CallerTile := preload("res://src/ui/caller_tile.gd")
-const ClassCard := preload("res://src/ui/class_card.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
-const MossBubble := preload("res://src/ui/moss_bubble.gd")
-const RewardView := preload("res://src/ui/reward_view.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
-const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
-const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
-const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
-const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const WorldFxGrain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
-const WorldFxSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Density := preload("res://src/presentation/density.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
@@ -48,22 +37,19 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
-const Enemy := preload("res://src/combat/enemy.gd")
-const Palette := preload("res://src/core/palette.gd")
-const Synth := preload("res://src/presentation/synth.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
@@ -72,9 +58,21 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
+const ModelFile := preload("res://src/core/model_file.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
+const BotProfile := preload("res://tools/bot_profile.gd")
+const SkillBand := preload("res://tools/skill_band.gd")
+const TraversalLine := preload("res://tools/traversal_line.gd")
+const BotFairness := preload("res://tools/bot_fairness.gd")
+const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
+const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
+const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
 # W46-T1: tools/test_batch_driver.gd _reset() clears reduced-motion and other process-wide
@@ -104,15 +102,8 @@ func _run() -> void:
 	var t := T.new("test_batch_reset_test")
 	var driver := Driver.new(self, [])
 
-	# Game.set_motion_statics(true) flips every reduced-motion static, including CallerTile and EnemyMotion.
 	Game.set_motion_statics(true)
-	t.check("Game.set_motion_statics(true) sets every reduced-motion static",
-		is_zero_approx(EnemyMotion.motion_scale)
-		and HighdraftFx.preferred and WorldFx.preferred and WorldFxKit.reduced_motion
-		and AbilityBar.reduced_motion and UiTokens.reduced_motion and AimReticle.reduced_motion
-		and RewardView.reduced_motion and MossBubble.reduced_motion and CallerTile.reduced_motion
-		and ClassCard.reduced_motion and PilotAntics.reduced_motion and ClassPreview.reduced_motion
-		and BossPlate.reduced_motion and FlourishPlayer.reduced_motion)
+	t.check("Game.set_motion_statics(true) sets Comfort", Comfort.reduced_motion and is_zero_approx(Comfort.motion_scale()))
 
 	# Dirty other single-field process-wide statics that tests in the repo flip.
 	FlashGuard.on = true
@@ -121,14 +112,17 @@ func _run() -> void:
 	Glyphs.device = "pad"
 	SettingsPages.last_page = 2
 	StageLocks.active = false
-	Synergies.table = AlphaDefs
+	Synergies.set_table(AlphaDefs)
 	EnemyMotion.headless_idle = true
 	EnemyClips.headless = true
-	Enemy.rim_color = Color.RED
 	WorldFxWord.quiet(true)
 	var hushed_word := WorldFxWord.stamp(root, "QUIET", Vector3.ZERO)
 	t.check("WorldFxWord.quiet(true) hides newly stamped words", not hushed_word.visible)
-	Synth.score_transpose = 3
+	SfxBank.bake_cancel = true
+	VoiceSynth.unknown_callers["probe_caller"] = true
+	VoiceSynth.set_voice_sidecar(true, {"sable|probe": "res://missing.wav"})
+	MusicEngine._park_tasks["probe"] = -1
+	MusicEngine._park_warm["probe"] = PackedFloat32Array([0.1])
 	Footings.plant_ignore_lines = true
 	RescueSite.model_path = "res://assets/models/__missing_cage__.glb"
 	MusicRows.stem_dir = "user://no_stems"
@@ -141,7 +135,6 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(1920, 1080)
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	WorldFxGrain.run_seed = 4242
-	WorldFxSound.audio = root
 	Density.live().force(0.85)
 	UiFonts.face(UiTokens.Hand.ROGUE, true)
 	t.check("UiFonts holds a loaded face before reset", not UiFonts._faces.is_empty())
@@ -149,10 +142,10 @@ func _run() -> void:
 	var fake_hud := _FakeHud.new()
 	PickQuiet.hush(_FakeHost.new(fake_hud))
 	t.check("PickQuiet.hush marks hud quiet and raises holds", fake_hud.is_quiet and PickQuiet._total == 1)
-	Parts.maker_nudge_on = false
-	Parts.answer_nudge_on = false
-	Parts.seams = {"spawner.extend_cloak": true}
-	Parts.opened_items = {"strike_pocket": true}
+	PartOffers.maker_nudge_on = false
+	PartOffers.answer_nudge_on = false
+	Parts.set_seams({"spawner.extend_cloak": true})
+	Parts.set_opened_items({"strike_pocket": true})
 	WarningBound.test_pad_scale = 0.0
 	WarningBound.test_skip_hazard_merge = true
 	DigScenery.stone_dir = "res://missing_stone/"
@@ -196,7 +189,7 @@ func _run() -> void:
 	StageMap.surface_shader_path = "res://assets/materials/__missing_workshop__.gdshader"
 	StageMap._surface_materials["fake"] = StandardMaterial3D.new()
 	StageMap._surface_warnings["fake"] = true
-	Terrain.threaded_in_bot_runs = true
+	SimClock.threaded_in_bot_runs = true
 	Screens._ready_announced = true
 	ArenaMindDress.dir = "res://assets/models/__missing_mind__/"
 	ArenaMindDress._sky_material = null
@@ -228,7 +221,7 @@ func _run() -> void:
 	ScrapField._pickup_mesh_cache = [BoxMesh.new()]
 	ScrapField._recovery_mesh_cache = [BoxMesh.new()]
 	ScrapField._cog_model = BoxMesh.new()
-	ScrapField._pickup_assets["fake"] = {}
+	ModelFile._held["scrap_field#fake"] = {}
 	ScrapField._ground_plates["fake"] = BoxMesh.new()
 	ModelVariants.set_enabled(true, true)
 	ModelVariants.set_rejected({})
@@ -237,8 +230,8 @@ func _run() -> void:
 	var stray_tween := stray_node.create_tween()
 	stray_tween.tween_property(stray_node, "position", Vector3.UP, 10.0)
 	t.check("stray tween registered before reset", get_processed_tweens().size() >= 1)
-	Palette.workshop_sky_later()
-	t.check("Palette sky paint active or cached before reset", Palette._sky_task >= 0 or Palette._sky_texture != null)
+	PaletteMaterials.workshop_sky_later()
+	t.check("Palette sky paint active or cached before reset", PaletteMaterials._sky_task >= 0 or PaletteMaterials._sky_texture != null)
 	var test_dir := "user://test-%d" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(test_dir)
 	var marker_path := test_dir.path_join("leaked_profile.json")
@@ -254,7 +247,6 @@ func _run() -> void:
 	t.eq("root.content_scale_size resets to startup size", root.content_scale_size, start_scale_size)
 	t.eq("root.content_scale_aspect resets to startup aspect", root.content_scale_aspect, start_aspect)
 	t.eq("WorldFxGrain.run_seed resets to 0", WorldFxGrain.run_seed, 0)
-	t.eq("WorldFxSound.audio resets to null", WorldFxSound.audio, null)
 	t.check("WorldFxAnchor.live clears on reset", WorldFxAnchor.live.is_empty())
 	t.check("Density governor resets value and hold", is_zero_approx(Density.live().value) and not Density.live().hold)
 	t.near("Density.last_published resets to 1.0", Density.last_published, 1.0)
@@ -263,7 +255,7 @@ func _run() -> void:
 		and not GraphicsPreset._target_server_active and GraphicsPreset._lighting.is_empty()
 		and GraphicsPreset._dressing_hosts.is_empty() and GraphicsPreset._worlds.is_empty())
 	t.check("PickQuiet clears holds and restores hud", PickQuiet._holds.is_empty() and PickQuiet._total == 0 and not fake_hud.is_quiet)
-	t.check("Parts resets nudges, seams and opened_items", Parts.maker_nudge_on and Parts.answer_nudge_on
+	t.check("Parts resets nudges, seams and opened_items", PartOffers.maker_nudge_on and PartOffers.answer_nudge_on
 		and Parts.seams.is_empty() and Parts.opened_items.is_empty())
 	t.check("WarningBound resets test overrides", is_equal_approx(WarningBound.test_pad_scale, 1.0) and not WarningBound.test_skip_hazard_merge)
 	t.check("DigScenery resets all three dirs", DigScenery.stone_dir == DigScenery.STONE_DIR
@@ -300,7 +292,7 @@ func _run() -> void:
 	t.check("StageMap resets shader path, material cache and warnings",
 		StageMap.surface_shader_path == StageMap.SURFACE_SHADER_PATH
 		and StageMap._surface_materials.is_empty() and StageMap._surface_warnings.is_empty())
-	t.check("Terrain.threaded_in_bot_runs resets to false", not Terrain.threaded_in_bot_runs)
+	t.check("SimClock.threaded_in_bot_runs resets to false", not SimClock.threaded_in_bot_runs)
 	t.check("Screens._ready_announced resets to false", not Screens._ready_announced)
 	t.check("ArenaMindDress resets dir, sky material, panorama task and kit cache",
 		ArenaMindDress.dir == ArenaMindDress.DIR and ArenaMindDress._sky_material == null
@@ -323,30 +315,18 @@ func _run() -> void:
 	t.check("Harmony.unknown_warned clears on reset", Harmony.unknown_warned.is_empty())
 	t.check("ScrapField resets model_path and pickup mesh caches", ScrapField.model_path == ScrapField.PICKUP_GLB
 		and ScrapField._pickup_mesh_cache.is_empty() and ScrapField._recovery_mesh_cache.is_empty()
-		and ScrapField._cog_model == null and ScrapField._pickup_assets.is_empty()
+		and ScrapField._cog_model == null and not ModelFile._held.has("scrap_field#fake")
 		and ScrapField._ground_plates.is_empty())
 	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariants._on == -1
 		and ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants._stamp == 0)
-	t.check("Palette sky cache and task reset cleanly", Palette._sky_task == -1 and Palette._sky_texture == null
-		and Palette._sky_waiting.is_empty() and Palette._sky_out.is_empty() and Palette._hdri_sky == null)
+	t.check("Palette sky cache and task reset cleanly", PaletteMaterials._sky_task == -1 and PaletteMaterials._sky_texture == null
+		and PaletteMaterials._sky_waiting.is_empty() and PaletteMaterials._sky_out.is_empty() and PaletteMaterials._hdri_sky == null)
 	t.check("processed tweens are killed on reset", get_processed_tweens().all(func(tw): return not tw.is_valid()))
 	t.check("user://test-<pid> is cleared on reset", not FileAccess.file_exists(marker_path))
 
-	t.near("EnemyMotion.motion_scale resets to 1.0", EnemyMotion.motion_scale, 1.0)
-	t.check("HighdraftFx.preferred resets to false", not HighdraftFx.preferred)
-	t.check("WorldFx.preferred resets to false", not WorldFx.preferred)
-	t.check("WorldFxKit.reduced_motion resets to false", not WorldFxKit.reduced_motion)
-	t.check("AbilityBar.reduced_motion resets to false", not AbilityBar.reduced_motion)
-	t.check("UiTokens.reduced_motion resets to false", not UiTokens.reduced_motion)
-	t.check("AimReticle.reduced_motion resets to false", not AimReticle.reduced_motion)
-	t.check("RewardView.reduced_motion resets to false", not RewardView.reduced_motion)
-	t.check("MossBubble.reduced_motion resets to false", not MossBubble.reduced_motion)
-	t.check("CallerTile.reduced_motion resets to false", not CallerTile.reduced_motion)
-	t.check("ClassCard.reduced_motion resets to false", not ClassCard.reduced_motion)
-	t.check("PilotAntics.reduced_motion resets to false", not PilotAntics.reduced_motion)
-	t.check("ClassPreview.reduced_motion resets to false", not ClassPreview.reduced_motion)
-	t.check("BossPlate.reduced_motion resets to false", not BossPlate.reduced_motion)
-	t.check("FlourishPlayer.reduced_motion resets to false", not FlourishPlayer.reduced_motion)
+	t.check("Comfort.reduced_motion resets to false", not Comfort.reduced_motion)
+	t.near("Comfort.motion_scale() resets to 1.0", Comfort.motion_scale(), 1.0)
+	t.near("SpillwayScenery.flow_scale resets to 1.0", SpillwayScenery.flow_scale, 1.0)
 
 	t.check("FlashGuard.on resets to false", not FlashGuard.on)
 	t.eq("GraphicsPreset.current resets to high", GraphicsPreset.current, "high")
@@ -357,11 +337,15 @@ func _run() -> void:
 	t.eq("Synergies.table resets to null", Synergies.table, null)
 	t.check("EnemyMotion.headless_idle resets to false", not EnemyMotion.headless_idle)
 	t.check("EnemyClips.headless resets to false", not EnemyClips.headless)
-	t.eq("Enemy.rim_color resets to Palette.ARC", Enemy.rim_color, Palette.ARC)
 	var after_word := WorldFxWord.stamp(root, "LOUD", Vector3.ZERO)
 	t.check("WorldFxWord un-hushes after reset", after_word.visible)
 	after_word.free()
-	t.eq("Synth.score_transpose resets to 0", Synth.score_transpose, 0)
+	t.check("SfxBank.reset_for_tests lowers bake_cancel", not SfxBank.bake_cancel)
+	t.check("VoiceSynth.reset_for_tests clears caller and sidecar statics",
+		VoiceSynth.unknown_callers.is_empty() and not VoiceSynth._voice_tts
+		and VoiceSynth._voice_clips.is_empty() and VoiceSynth._samples.is_empty())
+	t.check("MusicEngine.reset_for_tests clears stinger and park warm state",
+		MusicEngine._stinger_tasks.is_empty() and MusicEngine._park_tasks.is_empty() and MusicEngine._park_warm.is_empty())
 	t.check("Footings.plant_ignore_lines resets to false", not Footings.plant_ignore_lines)
 	t.eq("RescueSite.model_path resets to MODEL", RescueSite.model_path, RescueSite.MODEL)
 	t.eq("MusicRows.stem_dir resets to empty", MusicRows.stem_dir, "")
@@ -466,13 +450,74 @@ func _run() -> void:
 	driver._reset()
 	t.check("WorldLook.reset_for_tests clears cached park fog", WorldLook._park_fog.is_empty())
 
-	BossModel._scenes["__probe__"] = PackedScene.new()
+	ModelFile._held["#__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
 	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
-	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())
+	t.check("BossModel holds cached scenes before reset", ModelFile._held.has("#__probe__") and not BossModel._coloured.is_empty())
 	driver._reset()
-	t.check("BossModel.reset_for_tests clears _scenes and _coloured", BossModel._scenes.is_empty() and BossModel._coloured.is_empty())
+	t.check("BossModel's held scenes in ModelFile and its _coloured clear on reset", not ModelFile._held.has("#__probe__") and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
+
+	BotProfile.enabled = true
+	BotProfile._stack.append({"children": 1})
+	BotProfile._totals["probe"] = 1
+	BotProfile._samples["probe"] = {"ticks": [1], "usec": [1]}
+	BotProfile._tick_start = 10
+	BotProfile._tick_count = 2
+	BotProfile._physics_end = 5
+	BotProfile._pending = true
+	BotProfile._monitors["probe"] = [1.0]
+	SkillBand.quiet = true
+	SkillBand.last_refusal = "probe"
+	TraversalLine.graph_notes = 3
+	TraversalLine._graphs["__probe__"] = true
+	var stage1_map_before := TraversalLine.map_of(1)
+	t.check("TraversalLine.use_fixture swaps park defs in memory before reset",
+		stage1_map_before != TraversalLine.FIXTURE_MAP
+		and TraversalLine.use_fixture()
+		and TraversalLine._park_defs_source != ""
+		and TraversalLine.map_of(1) == TraversalLine.FIXTURE_MAP)
+	var fairness_before := BotFairness.config()
+	t.check("BotFairness.config loads before reset", not fairness_before.is_empty())
+	driver._reset()
+	t.check("BotProfile.reset_for_tests clears profiler statics",
+		not BotProfile.enabled and BotProfile._stack.is_empty() and BotProfile._totals.is_empty()
+		and BotProfile._samples.is_empty() and BotProfile._tick_start == 0 and BotProfile._tick_count == 0
+		and BotProfile._physics_end == 0 and not BotProfile._pending and BotProfile._monitors.is_empty())
+	t.check("SkillBand.reset_for_tests clears quiet and last_refusal",
+		not SkillBand.quiet and SkillBand.last_refusal == "")
+	t.check("TraversalLine.reset_for_tests restores park defs and clears graph_notes, _park_defs_source, and _graphs",
+		TraversalLine.graph_notes == 0 and TraversalLine._park_defs_source == "" and TraversalLine._graphs.is_empty()
+		and TraversalLine.map_of(1) == stage1_map_before)
+	var fairness_after := BotFairness.config()
+	t.check("BotFairness.reset_for_tests reloads config cleanly",
+		not fairness_after.is_empty() and not is_same(fairness_before, fairness_after))
+
+	t.check("RampFlipper._parts holds its model in ModelFile before reset", not RampFlipper._parts().is_empty() and not ModelFile._held.is_empty())
+	RampFlipper._warned_asset = true
+	ModelFile.warn("test_batch_reset_test", "test_batch_reset_test: a warning ModelFile must forget")
+	driver._reset()
+	t.check("ModelFile's held models and warnings, and RampFlipper's warning, reset cleanly",
+		ModelFile._held.is_empty() and ModelFile._warned.is_empty() and not RampFlipper._warned_asset)
+
+	var shipping_before := CosmeticArt.shipping_ids()
+	t.check("CosmeticArt.shipping_ids populates _shipping before reset", not shipping_before.is_empty())
+	TeardownNoise.is_noise("ERROR: 1 resources still in use at exit")
+	t.check("TeardownNoise compiles _line before reset", TeardownNoise._line != null)
+	ContentRegistry._pass_depth = 2
+	ContentRegistry._pass["__probe__"] = true
+	driver._reset()
+	t.check("CosmeticArt.reset_for_tests clears _shipping", CosmeticArt._shipping.is_empty())
+	var shipping_after := CosmeticArt.shipping_ids()
+	t.check("CosmeticArt.shipping_ids refills cleanly after reset",
+		shipping_after == shipping_before and not is_same(shipping_before, shipping_after))
+	t.check("TeardownNoise.reset_for_tests clears _line", TeardownNoise._line == null)
+	var noise_line := "ERROR: 1 resources still in use at exit"
+	t.eq("TeardownNoise.is_noise recompiles after reset",
+		TeardownNoise.is_noise(noise_line), OS.get_name() == "macOS")
+	t.check("TeardownNoise._line is compiled again after use", TeardownNoise._line != null)
+	t.check("ContentRegistry.reset_for_tests clears _pass_depth and _pass",
+		ContentRegistry._pass_depth == 0 and ContentRegistry._pass.is_empty())
 
 	quit(t.verdict())
 

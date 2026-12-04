@@ -13,8 +13,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { userDataEnv } from "./godot-home.mjs";
-import { holdQuietSync } from "./sketch-smoke.mjs";
+import { GODOT_VERSION, resolveGodotBinary, scratchGodotEnv, userDataEnv } from "./godot-home.mjs";
+import { holdQuietSync } from "./lib/machine-lock.mjs";
+import { isMain } from "./lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const exportRoot = path.join(root, "artifacts/local/core-loop-export");
@@ -89,12 +90,12 @@ export function gameArgv(args) {
   return [...engine, "--", "--self-play", ...args.selfPlayArgs, ...args.gameArgs];
 }
 
-export function selfPlayXdg(outDir) {
-  const data = path.join(outDir, "xdg-data");
-  const config = path.join(outDir, "xdg-config");
-  mkdirSync(data, { recursive: true });
-  mkdirSync(config, { recursive: true });
-  return { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config };
+export function selfPlayXdg(outDir, platform = process.platform) {
+  return scratchGodotEnv(outDir, {
+    dirs: { data: "xdg-data", config: "xdg-config" },
+    create: true,
+    platform,
+  });
 }
 
 export function parseSelfPlay(text, warmup = 0) {
@@ -144,7 +145,6 @@ export function findOnPath(name, envPath = process.env.PATH ?? "") {
   return null;
 }
 
-// the engine's own log on macOS, where MangoHud does not exist.
 export function captureMode(args, platform = process.platform, envPath = process.env.PATH ?? "") {
   if (args.capture) return args.capture;
   if (findOnPath("mangohud", envPath)) return "mangohud";
@@ -212,8 +212,8 @@ export function resolveTarget({ exe, dataHome, exports = exportRoot }) {
   );
 }
 
-// MangoHud reads MANGOHUD_CONFIG as comma-separated key=value pairs, so a comma in the folder
-// would split it. log_interval=0 logs every frame; vsync=1 means off (Vulkan only), matching
+// quirk: MangoHud reads MANGOHUD_CONFIG as comma-separated key=value pairs, and its vsync=1 means
+// vsync off (Vulkan only).
 export function mangohudConfig({ outDir, seconds, warmup, keepVsync, hud }) {
   if (outDir.includes(","))
     throw new FrametimeError("the output folder cannot contain a comma: " + outDir);
@@ -228,8 +228,8 @@ export function mangohudConfig({ outDir, seconds, warmup, keepVsync, hud }) {
   return pairs.join(",");
 }
 
-// MangoHud's CSV opens with a system block (os,cpu,gpu,...), then a header row naming
-// frametime, then one row per frame. Frame time is milliseconds in current MangoHud; a median
+// quirk: MangoHud's CSV opens with a system block (os,cpu,gpu,...) before the header row naming
+// frametime, and current MangoHud logs frame time in milliseconds.
 export function parseLog(text) {
   const lines = text.split(/\r?\n/);
   const headerAt = lines.findIndex((line) =>
@@ -419,7 +419,11 @@ export function main(
     `Logging starts ${args.warmup} s after launch and runs ${args.seconds} s. Play normally for about ${minutes} min, then quit.`,
   );
   const launch = {
-    env: { ...env, MANGOHUD_CONFIG: config, ...(args.selfPlay ? selfPlayXdg(outDir) : {}) },
+    env: {
+      ...env,
+      MANGOHUD_CONFIG: config,
+      ...(args.selfPlay ? selfPlayXdg(outDir, platform) : {}),
+    },
   };
   const run = launchQuiet(quiet, () =>
     spawnSync(
@@ -481,10 +485,10 @@ function launchQuiet(quiet, launch) {
 function engineCapture(args, env, outDir, platform, quiet) {
   if (args.hud)
     throw new FrametimeError("--hud is MangoHud's overlay; the engine capture has none");
-  const godotBin = env.GODOT_BIN;
+  const godotBin = resolveGodotBinary({ env, requireExplicit: true });
   if (!args.exe && !(godotBin && existsSync(godotBin))) {
     console.error(
-      "The engine capture needs GODOT_BIN set to the Godot 4.7.2 editor binary, or --exe=<a packed build's binary>.",
+      `The engine capture needs GODOT_BIN set to the Godot ${GODOT_VERSION} editor binary, or --exe=<a packed build's binary>.`,
     );
     return 2;
   }
@@ -522,7 +526,7 @@ function engineCapture(args, env, outDir, platform, quiet) {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main(
       undefined,

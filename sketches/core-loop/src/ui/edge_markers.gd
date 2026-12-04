@@ -5,7 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
@@ -529,7 +529,7 @@ func avoid_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not is_inside_tree():
 		return out
-	for node in get_tree().get_nodes_in_group(FlourishPlayer.AVOID_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.FLOURISH_AVOID):
 		if node is Control and node.is_visible_in_tree():
 			out.append(node.get_global_rect().grow(AVOID_GROW))
 	return out
@@ -619,7 +619,7 @@ static func mark_rect(box: Rect2, tag: String, under := false, shift := 0.0) -> 
 
 
 static func tag_rect(box: Rect2, tag: String, under := false, shift := 0.0) -> Rect2:
-	var chip := Vector2(UiDraw.width(tag, TAG_FONT), UiFonts.bold().get_height(TAG_FONT)) + TAG_PAD * 2.0
+	var chip := Vector2(UiFonts.width(tag, TAG_FONT), UiFonts.bold().get_height(TAG_FONT)) + TAG_PAD * 2.0
 	var off := maxf(box.size.x, box.size.y) * 0.5 * MARK_PULSE + MARK_STROKE + TAG_GAP
 	var top := box.end.y + off if under else box.position.y - off - chip.y
 	return Rect2(Vector2(box.get_center().x - chip.x * 0.5 + shift, top), chip)

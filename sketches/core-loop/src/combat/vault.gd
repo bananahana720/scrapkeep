@@ -3,8 +3,6 @@ extends "res://src/combat/enemy.gd"
 const HALF_HEIGHT := 1.3
 const RADIUS := 1.7
 const SIZE := Vector3(3.2, 2.6, 3.2)
-static var _shared: Array = []
-static var _asset_warned := false
 var _lamp_material: StandardMaterial3D
 var _hatches: Array[Node3D] = []
 var _hatch_model: MeshInstance3D
@@ -28,7 +26,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.COPPER
-	_material = Palette.solid(_base_color, 0.2)
+	_material = PaletteMaterials.solid(_base_color, 0.2)
 	_build_visual()
 
 
@@ -50,7 +48,7 @@ func _build_visual() -> void:
 			elif part.name == "VaultPlating":
 				mi.material_override = band_mat
 			elif part.name == "VaultLamp":
-				_lamp_material = Palette.solid(Palette.AMBER, 1.4)
+				_lamp_material = PaletteMaterials.solid(Palette.AMBER, 1.4)
 				mi.material_override = _lamp_material
 			_visual_parent().add_child(mi)
 		_add_hatches()
@@ -113,7 +111,7 @@ func _add_hatches() -> void:
 	_hatch_model = MeshInstance3D.new()
 	_hatch_model.name = "VaultHatches"
 	_hatch_model.mesh = surface.commit()
-	_hatch_model.material_override = Palette.solid(Palette.CHARCOAL)
+	_hatch_model.material_override = PaletteMaterials.solid(Palette.CHARCOAL)
 	_visual_parent().add_child(_hatch_model)
 
 
@@ -129,52 +127,36 @@ func _die() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var path := "res://assets/models/world_one/enemy_vault.glb"
-	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if packed == null:
-		_asset_warning()
-		return []
-	var scene := packed.instantiate()
+	var parts: Array = ModelFile.held("res://assets/models/world_one/enemy_vault.glb", "vault", func(root: Node) -> Array: return _cast(root), [])
+	if parts.is_empty():
+		ModelFile.warn("vault", "vault: missing or malformed model; using cache fallback")
+	return parts
+
+
+static func _cast(scene: Node) -> Array:
 	var parts: Array = []
 	var names := []
-	var valid := scene != null
+	var valid := true
 	var expected := {"VaultBody": "fleet_paint", "VaultPlating": "part_state", "VaultLamp": "working_tool"}
-	if scene != null:
-		for node in scene.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi.mesh == null or mi.mesh.get_surface_count() != 1:
-				valid = false
-				continue
-			var source := mi.mesh.surface_get_material(0)
-			if source == null or source.resource_name != expected.get(String(mi.name), ""):
-				valid = false
-				continue
-			var mesh: Mesh = mi.mesh.duplicate()
-			var mat := Palette.solid(Palette.SAND, 0.35) if mi.name == "VaultLamp" else Palette.solid(Color.WHITE)
-			mat.vertex_color_use_as_albedo = mi.name == "VaultBody"
-			mesh.surface_set_material(0, mat)
-			var xform := mi.transform
-			var ancestor := mi.get_parent()
-			while ancestor != scene and ancestor is Node3D:
-				xform = ancestor.transform * xform
-				ancestor = ancestor.get_parent()
-			names.append(String(mi.name))
-			parts.append({"name": mi.name, "mesh": mesh, "xform": xform})
-		scene.free()
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() != 1:
+			valid = false
+			continue
+		var source := mi.mesh.surface_get_material(0)
+		if source == null or source.resource_name != expected.get(String(mi.name), ""):
+			valid = false
+			continue
+		var mesh: Mesh = mi.mesh.duplicate()
+		var mat := PaletteMaterials.solid(Palette.SAND, 0.35) if mi.name == "VaultLamp" else PaletteMaterials.solid(Color.WHITE)
+		mat.vertex_color_use_as_albedo = mi.name == "VaultBody"
+		mesh.surface_set_material(0, mat)
+		names.append(String(mi.name))
+		parts.append({"name": mi.name, "mesh": mesh, "xform": ModelFile.relative(mi, scene)})
 	names.sort()
 	if not valid or names != ["VaultBody", "VaultLamp", "VaultPlating"]:
-		_asset_warning()
 		return []
-	_shared = parts
-	return _shared
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("vault: missing or malformed model; using cache fallback")
+	return parts
 
 
 func knock(_direction: Vector3, _force: float) -> void:

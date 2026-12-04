@@ -119,6 +119,7 @@ func _run() -> void:
 
 	var prior_hook: Callable = game.run.defend_hook
 	console.run("god on")
+	_t.eq("god on leaves defend_hook untouched", game.run.defend_hook, prior_hook)
 	var hp: float = game.run.hp
 	game.run.damage(25.0, "dev_console_test")
 	_t.near("god mode takes no hull", game.run.hp, hp)
@@ -172,17 +173,17 @@ func _run() -> void:
 	_t.check("opening keeps the console's own input", console.is_processing_input(), "")
 	console.set_open(false)
 	_t.check("closing gives input back", game.is_processing_input(), "")
-	game.set_menu_held(true)
+	game.hold_play("menu", true)
 	console.set_open(true)
 	_t.check("the console holds the menu while open", game.menu_held(), "")
-	game.set_menu_held(false)
+	game.hold_play("menu", false)
 	console.set_open(false)
 	_t.check("a menu that closed while the console was open stays closed", not game.menu_held(), "")
 	console.set_open(true)
-	game.set_menu_held(true)
+	game.hold_play("menu", true)
 	console.set_open(false)
 	_t.check("a menu that opened while the console was open stays held", game.menu_held(), "")
-	game.set_menu_held(false)
+	game.hold_play("menu", false)
 
 	var late := Node.new()
 	game.add_child(late)

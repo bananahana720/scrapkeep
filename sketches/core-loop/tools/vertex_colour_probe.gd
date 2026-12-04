@@ -7,8 +7,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const Bars := preload("res://src/core/defence_bars.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Bars := preload("res://tests/support/defence_bars.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 const KINDS := ["chaser", "lobber", "mag_trapper", "jolt_layer", "catch_trap", "hooker", "ramp_flipper", "boom_tender", "plated_brute",
 	"splitter", "linker", "foreman", "dispatcher", "miniboss"]
@@ -31,10 +32,10 @@ const MARK_SITES := [
 	{"mark": "attack lines and rings", "file": "res://src/combat/effects.gd", "material": MAT_LINE,
 		"colour": ["func _line(a", "_mesh.surface_set_color(color)"], "source": "the caller's colour (arc, ring, spark, beam, shockwave)", "tone": Palette.VERDIGRIS, "add": false},
 	{"mark": "trail", "file": "res://src/presentation/vfx.gd", "material": MAT_LINE,
-		"colour": ["func _draw_trail(", "mesh.surface_set_color("], "source": "SpeedTier.COLORS[tier] (src/movement/speed_tier.gd)",
+		"colour": ["func _draw_trail(", "mesh.surface_set_color("], "source": "SpeedTier.COLORS[tier] (src/core/speed_tier.gd)",
 		"tone": SpeedTier.COLORS[2], "add": true},
 	{"mark": "speed lines", "file": "res://src/presentation/vfx.gd", "material": MAT_LINE,
-		"colour": ["func _draw_lines(", "mesh.surface_set_color("], "source": "SpeedTier.COLORS[tier] (src/movement/speed_tier.gd)",
+		"colour": ["func _draw_lines(", "mesh.surface_set_color("], "source": "SpeedTier.COLORS[tier] (src/core/speed_tier.gd)",
 		"tone": SpeedTier.COLORS[1], "add": true},
 	{"mark": "aura motes", "file": "res://src/presentation/player_fx.gd", "material": MAT_LINE,
 		"colour": ["", "mm.set_instance_color(i, c.lerp(Color.WHITE"], "source": "heat_tint(part_color()): ELEMENT_COLORS, leaning to HEAT_COLOR", "tone": Palette.ARC, "add": false},
@@ -83,14 +84,14 @@ func _initialize() -> void:
 		quit(_print_sites())
 		return
 	if marks:
-		if out.is_empty() or DisplayServer.get_name() == "headless":
+		if out.is_empty() or AppShell.headless():
 			push_error("usage: --marks=1 --out=/abs/dir [--plant-mark=<mark>], on a display")
 			quit(2)
 			return
 		DirAccess.make_dir_recursive_absolute(out)
 		_marks_only.call_deferred()
 		return
-	if out.is_empty() or DisplayServer.get_name() == "headless":
+	if out.is_empty() or AppShell.headless():
 		push_error("usage: --script res://tools/vertex_colour_probe.gd -- --out=/abs/dir [--boss=0] [--plant=1], on a display")
 		quit(2)
 		return

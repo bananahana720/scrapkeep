@@ -1,6 +1,9 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -199,15 +202,6 @@ const ROWS_W50 := {
 	},
 }
 
-static var _packed_cache := {}
-
-
-static func _reset() -> void:
-	_packed_cache.clear()
-
-
-static func reset_for_tests() -> void:
-	_reset()
 
 
 static func all_order() -> Array[String]:
@@ -417,8 +411,8 @@ static func fire_w50(cid: String, ctx, combat, at: Vector3) -> Dictionary:
 		DUPLICATOR_SPOOL:
 			st["duplicator_armed"] = true
 			st["duplicator_left"] = DUPLICATOR_WINDOW_S
-			if combat != null and combat.has_method("post_consumable_buff"):
-				combat.post_consumable_buff("consumable_duplicator_spool", icon_of(cid), row["color"], DUPLICATOR_WINDOW_S)
+			if combat != null and combat.get("consumables") != null:
+				combat.consumables.post_consumable_buff("consumable_duplicator_spool", icon_of(cid), row["color"], DUPLICATOR_WINDOW_S)
 			if combat != null and combat.get("effects") != null:
 				combat.effects.ring(at, 4.0, row.get("color", Palette.AMBER))
 			return {"duration_s": DUPLICATOR_WINDOW_S, "armed": true}
@@ -439,42 +433,14 @@ static func _audit_reroll_gates(ctx) -> int:
 		return 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.run.run_seed, ctx.run.stage, "scrap_dice_gates", offers.size()])
-	if gates.has_method("reroll_offers"):
-		var changed: int = gates.reroll_offers(rng, ctx.run.class_id(), ctx.run.parts)
-		if changed > 0:
-			if ctx.build.has_method("note_offered"):
-				for o in gates.offers:
-					if o is Dictionary and o.has("part_id"):
-						ctx.build.note_offered(String(o["part_id"]))
-			if ctx.events != null and ctx.events.has_signal("reward_offered"):
-				ctx.events.reward_offered.emit(gates.offers)
-		return changed
-	var PartsScript = load("res://src/build/parts.gd")
-	var changed := 0
-	var used: Array = []
-	for o in offers:
-		if o is Dictionary and o.has("part_id"):
-			used.append(String(o["part_id"]))
-	for o in offers:
-		if not (o is Dictionary) or not o.has("part_id"):
-			continue
-		var pid := String(o["part_id"])
-		var d: Resource = PartsScript.def(pid)
-		if d == null:
-			continue
-		var min_tier := int(d.tier)
-		var rarities: Array = ["rare", "relic"] if min_tier >= 2 else ["common", "rare"]
-		var pool: Array = PartsScript.offer_pool(ctx.run.class_id(), rarities).filter(func(id):
-			var pd: Resource = PartsScript.def(id)
-			return pd != null and int(pd.tier) >= min_tier and not (id in used) and not PartsScript.maxed(id, ctx.run.parts))
-		if not pool.is_empty():
-			pool.sort()
-			var picked := String(pool[rng.randi_range(0, pool.size() - 1)])
-			o["part_id"] = picked
-			o["name"] = PartsScript.display_name(picked)
-			o["tier"] = int(PartsScript.def(picked).tier)
-			used.append(picked)
-			changed += 1
+	var changed: int = gates.reroll_offers(rng, ctx.run.class_id(), ctx.run.parts)
+	if changed > 0:
+		if ctx.build.has_method("note_offered"):
+			for o in gates.offers:
+				if o is Dictionary and o.has("part_id"):
+					ctx.build.note_offered(String(o["part_id"]))
+		if ctx.events != null and ctx.events.has_signal("reward_offered"):
+			ctx.events.reward_offered.emit(gates.offers)
 	return changed
 
 
@@ -504,8 +470,8 @@ static func try_clone_pickup(ctx, combat, kind: String, payload, at := Vector3.Z
 	match kind:
 		"consumable":
 			var cid := String(payload)
-			if not ctx.run.add_consumable(cid) and combat != null and combat.has_method("drop_consumable"):
-				combat.drop_consumable(cid, at + Vector3(3.2, 0.0, 0.0))
+			if not ctx.run.add_consumable(cid) and combat != null and combat.get("consumables") != null:
+				combat.consumables.drop_consumable(cid, at + Vector3(3.2, 0.0, 0.0))
 		"core":
 			ctx.run.add_core("duplicator_spool", at)
 		"part":
@@ -524,7 +490,7 @@ static func echo_ultimate(ctx, combat, base_damage: float, at: Vector3, radius :
 		return {"echoed": false, "hits": 0}
 	var dmg := maxf(1.0, base_damage * OVERLOAD_ECHO_MULT)
 	var hits := 0
-	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
+	for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and not enemy.is_dead() and enemy.global_position.distance_to(at) <= radius:
 			combat.deal_proc_hit(enemy, "ultimate_echo", dmg, enemy.global_position - at, 6.0, "", "item_proc", "cannon")
 			hits += 1
@@ -611,11 +577,7 @@ static func apply_vertex_color_materials(root: Node) -> int:
 
 
 static func _instantiate_with_count(path: String, fallback_color := Palette.SAND) -> Dictionary:
-	var packed: PackedScene = _packed_cache.get(path)
-	if packed == null and ResourceLoader.exists(path):
-		packed = load(path) as PackedScene
-		if packed != null:
-			_packed_cache[path] = packed
+	var packed := ModelFile.kept(path)
 	if packed != null:
 		var inst := packed.instantiate()
 		if inst is Node3D:
@@ -628,7 +590,7 @@ static func _instantiate_with_count(path: String, fallback_color := Palette.SAND
 	var box := BoxMesh.new()
 	box.size = Vector3(0.45, 0.45, 0.45)
 	view.mesh = box
-	var mat := Palette.solid(fallback_color)
+	var mat := PaletteMaterials.solid(fallback_color)
 	mat.vertex_color_use_as_albedo = true
 	view.material_override = mat
 	fallback.add_child(view)
@@ -736,7 +698,7 @@ class AnchorBalloon:
 		_base_y = at.y
 		patched_surfaces = patched
 		collision_layer = Augments.STAKE_MASK
-		collision_mask = 0
+		collision_mask = PhysicsLayers.NONE
 		add_to_group(Augments.STAKE_GROUP)
 		add_to_group(Augments.ANCHOR_GROUP)
 		add_to_group(BALLOON_GROUP)

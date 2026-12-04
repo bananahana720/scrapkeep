@@ -6,7 +6,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
@@ -70,6 +70,13 @@ const STALLED_PATH_M := 1.0
 static var graph_notes := 0
 static var _park_defs_source := ""
 static var _graphs := {}
+
+
+static func reset_for_tests() -> void:
+	restore_park_defs()
+	graph_notes = 0
+	_park_defs_source = ""
+	_graphs.clear()
 
 
 class Sampler:

@@ -1,7 +1,6 @@
 extends "res://src/combat/counter.gd"
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const BODY := "res://assets/models/world_one/enemy_boom_tender.glb"
 const HULL_RADIUS := 1.3
@@ -64,8 +63,6 @@ var _buoy_pos := Vector3.ZERO
 var _buoy_return_from := Vector3.ZERO
 var _buoy_return_t := 0.0
 
-static var _shared: Array = []
-
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
@@ -100,7 +97,7 @@ func _build_tool() -> void:
 		cyl.top_radius = 0.3
 		cyl.bottom_radius = 0.3
 		cyl.height = 0.9
-		cyl.material = Palette.solid(Palette.RUST)
+		cyl.material = PaletteMaterials.solid(Palette.RUST)
 		_lay_boom(cyl, Vector3(0.0, 0.85, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
 		return
 	_crew.free()
@@ -165,9 +162,7 @@ func _pop_float(i: int) -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts(BODY, "boom_tender", true)
-	return _shared
+	return EnemyCasting.parts(BODY, "boom_tender", true)
 
 
 func _burst_count() -> int:
@@ -211,7 +206,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	if is_buoy:
 		_buoy_pos = global_position + _heading * 2.0 + Vector3.UP * 0.65
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "brass_spark", global_position + Vector3.UP * 1.4, 8)
+			burst(world_root, "brass_spark", global_position + Vector3.UP * 1.4, 8)
 	var lane_len := BUOY_RANGE if is_buoy else LANE_LENGTH
 	var lane_w := BUOY_WIDTH if is_buoy else LANE_WIDTH
 	return _commit_lane(Threat.Type.LANE, global_position, _heading, lane_len, lane_w)
@@ -222,7 +217,7 @@ func _go_live() -> void:
 		buoy_throws += 1
 		_buoy_pos = _origin + _heading * 2.0 + Vector3.UP * 0.65
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "steam_puff", _origin + Vector3.UP * 1.4, 6)
+			burst(world_root, "steam_puff", _origin + Vector3.UP * 1.4, 6)
 
 
 func _live(delta: float) -> bool:
@@ -267,9 +262,9 @@ func _live_buoy(delta: float) -> bool:
 			buoy_knockouts += 1
 			scrap_value = BASE_SCRAP * 2
 			if world_root != null and is_inside_tree():
-				FxLibrary.burst(world_root, "plate_chunks", global_position + Vector3.UP * 0.8, 14)
-				FxLibrary.burst(world_root, "brass_spark", global_position + Vector3.UP * 1.0, 16, Palette.BRASS)
-				FxLibrary.burst(world_root, "steam_puff", global_position + Vector3.UP * 0.8, 8)
+				burst(world_root, "plate_chunks", global_position + Vector3.UP * 0.8, 14)
+				burst(world_root, "brass_spark", global_position + Vector3.UP * 1.0, 16, Palette.BRASS)
+				burst(world_root, "steam_puff", global_position + Vector3.UP * 0.8, 8)
 			take_damage(hp)
 			return false
 		return true
@@ -295,8 +290,8 @@ func _live_buoy(delta: float) -> bool:
 				live_seconds = _t + BUOY_RETURN_S + 0.1
 				_clear_telegraph()
 				if world_root != null and is_inside_tree():
-					FxLibrary.burst(world_root, "brass_spark", _buoy_pos, 14, Palette.BRASS)
-					FxLibrary.burst(world_root, "steam_puff", _buoy_pos, 6)
+					burst(world_root, "brass_spark", _buoy_pos, 14, Palette.BRASS)
+					burst(world_root, "steam_puff", _buoy_pos, 6)
 				return true
 			if not _buoy_hit_player:
 				_buoy_hit_player = true
@@ -308,7 +303,7 @@ func _place_buoy_visual(world_at: Vector3, spin: float) -> void:
 	if _floats == null or _boom == null or not _boom.is_inside_tree():
 		return
 	var local_at := _boom.to_local(world_at)
-	var rot := Basis(Vector3.RIGHT, spin * EnemyMotion.motion_scale) * Basis.from_scale(Vector3.ONE * (BUOY_SCALE * BUOY_THROW_SCALE))
+	var rot := Basis(Vector3.RIGHT, spin * Comfort.motion_scale()) * Basis.from_scale(Vector3.ONE * (BUOY_SCALE * BUOY_THROW_SCALE))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), Transform3D(rot, local_at))
 
 
@@ -324,9 +319,9 @@ func _bowl_through(ball: Vector3) -> void:
 		_pops_live += 1
 		_pop_float(i)
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "plate_chunks", at + Vector3.UP * 0.5, 8)
-			FxLibrary.burst(world_root, "brass_spark", at + Vector3.UP * 0.6, 10)
-			FxLibrary.burst(world_root, "steam_puff", at + Vector3.UP * 0.5, 5)
+			burst(world_root, "plate_chunks", at + Vector3.UP * 0.5, 8)
+			burst(world_root, "brass_spark", at + Vector3.UP * 0.6, 10)
+			burst(world_root, "steam_puff", at + Vector3.UP * 0.5, 5)
 		_pay(at)
 		if fleet != null:
 			fleet.discover("boom_pop", at)
@@ -334,8 +329,8 @@ func _bowl_through(ball: Vector3) -> void:
 		_pops_live = 0
 		strikes += 1
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "brass_spark", ball + Vector3.UP * 1.2, 16, Palette.BRASS)
-			FxLibrary.burst(world_root, "steam_puff", ball + Vector3.UP * 0.8, 8)
+			burst(world_root, "brass_spark", ball + Vector3.UP * 1.2, 16, Palette.BRASS)
+			burst(world_root, "steam_puff", ball + Vector3.UP * 0.8, 8)
 		if fleet != null:
 			fleet.discover("boom_strike", ball)
 

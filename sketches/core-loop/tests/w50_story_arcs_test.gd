@@ -5,6 +5,7 @@ extends SceneTree
 # CampLines 3rd-arg backward compatibility, and PrologueRows W2/W3 act notes.
 
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const PilotStoryCheck := preload("res://tests/support/pilot_story_check.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const CampLines := preload("res://src/core/camp_lines.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
@@ -12,12 +13,12 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Codex := preload("res://src/core/codex.gd")
-const ContentRegistry := preload("res://src/core/content_registry.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const WorldCodex := preload("res://src/world/codex_world.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("w50_story_arcs_test")
@@ -88,7 +89,7 @@ func _test_schema_and_rule8() -> void:
 	var cids := _class_ids()
 	var sigs := _signal_names()
 	var spks := LoreRows.SPEAKERS.keys()
-	var issues := PilotStory.validate(cids, sigs, spks)
+	var issues := PilotStoryCheck.validate(cids, sigs, spks)
 	_t.eq("P1 PilotStory.validate clean", issues, [])
 	_t.eq("P1 8 casts", PilotStory.CAST_ORDER.size(), 8)
 	_t.eq("P1 40 chapters", PilotStory.CHAPTERS.size(), 40)
@@ -113,7 +114,7 @@ func _test_planted_negative_controls() -> void:
 	# (a) 13-word call-in MUST be rejected.
 	var bad_calls: Array = LoreRows.WORLD_CALLS.duplicate(true)
 	bad_calls[0]["text"] = ["One two three four five six seven eight nine ten eleven twelve thirteen."]
-	var res_a := PilotStory.validate_tables(
+	var res_a := PilotStoryCheck.validate_tables(
 		PilotStory.CHAPTERS, PilotStory.PAIRS, PilotStory.PATCH_TRAIL, PilotStory.FOREMAN_AXES,
 		bad_calls, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER, cids, sigs, spks
 	)
@@ -122,7 +123,7 @@ func _test_planted_negative_controls() -> void:
 	# (b) 9-word Foreman stage memo MUST be rejected.
 	var bad_axes: Dictionary = PilotStory.FOREMAN_AXES.duplicate(true)
 	bad_axes["chronic_gambler"]["stage_memos"] = ["One two three four five six seven eight nine."]
-	var res_b := PilotStory.validate_tables(
+	var res_b := PilotStoryCheck.validate_tables(
 		PilotStory.CHAPTERS, PilotStory.PAIRS, PilotStory.PATCH_TRAIL, bad_axes,
 		LoreRows.WORLD_CALLS, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER, cids, sigs, spks
 	)
@@ -131,7 +132,7 @@ func _test_planted_negative_controls() -> void:
 	# (c) Self-pair and missing pair MUST be rejected.
 	var bad_pairs_missing: Dictionary = PilotStory.PAIRS.duplicate(true)
 	bad_pairs_missing.erase("rivet_sable")
-	var res_c1 := PilotStory.validate_tables(
+	var res_c1 := PilotStoryCheck.validate_tables(
 		PilotStory.CHAPTERS, bad_pairs_missing, PilotStory.PATCH_TRAIL, PilotStory.FOREMAN_AXES,
 		LoreRows.WORLD_CALLS, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER, cids, sigs, spks
 	)
@@ -139,7 +140,7 @@ func _test_planted_negative_controls() -> void:
 
 	var bad_pairs_self: Dictionary = PilotStory.PAIRS.duplicate(true)
 	bad_pairs_self["rivet_sable"]["pilots"] = ["pylon_engineer", "pylon_engineer"]
-	var res_c2 := PilotStory.validate_tables(
+	var res_c2 := PilotStoryCheck.validate_tables(
 		PilotStory.CHAPTERS, bad_pairs_self, PilotStory.PATCH_TRAIL, PilotStory.FOREMAN_AXES,
 		LoreRows.WORLD_CALLS, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER, cids, sigs, spks
 	)
@@ -150,7 +151,7 @@ func _test_planted_negative_controls() -> void:
 	for row in bad_chapters:
 		if String(row["id"]) == "tally.ch2":
 			row["note"] = "Tally stamped PAID across the whole dispatch form."
-	var res_d := PilotStory.validate_tables(
+	var res_d := PilotStoryCheck.validate_tables(
 		bad_chapters, PilotStory.PAIRS, PilotStory.PATCH_TRAIL, PilotStory.FOREMAN_AXES,
 		LoreRows.WORLD_CALLS, LoreRows.CAMP_EXCHANGES, LoreRows.CAMP_QUIPS_BY_CHAPTER, cids, sigs, spks
 	)

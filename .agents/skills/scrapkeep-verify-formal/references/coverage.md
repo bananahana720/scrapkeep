@@ -50,7 +50,7 @@ Each action in the model (`RunFlow.tla`, in the `models` folder beside this one)
 - No seconds. The only fact about time is `StageOutlastsSwipe`.
 - Part ids are one fresh id per run and stage. Which part, its rarity and its drawing are not modelled.
 
-## Sync commit
+## Sync history
 
 The model was last confirmed to describe the code at:
 

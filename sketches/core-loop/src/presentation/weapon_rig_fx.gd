@@ -1,10 +1,12 @@
 extends Node3D
 
 
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const CraftedGear := preload("res://src/presentation/crafted_ball_gear.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 
@@ -121,6 +123,16 @@ func spin_rate() -> float:
 func sync_build(shot_bits_mask: int, part_ids: Array) -> void:
 	var tags := tags_from_parts(part_ids)
 	set_build_mods(shot_bits_mask, tags)
+
+
+func dress_cutaway() -> void:
+	if _cutaway_dressed:
+		return
+	var ring_mount := get_node_or_null("RingMount")
+	if ring_mount != null:
+		BallLooks.cut_kit(ring_mount, "")
+		InkOutline.apply(ring_mount, "pilot")
+	_cutaway_dressed = true
 
 
 func set_build_mods(shot_bits_mask: int, tags: Array) -> void:
@@ -275,11 +287,11 @@ func _build_mod(mod_id: String) -> Node3D:
 
 
 func _mat(color: Color, metal := 0.36, rough := 0.64, emit := 0.0, heat_reactive := false) -> StandardMaterial3D:
-	var m := Palette.solid(color, emit)
+	var m := PaletteMaterials.solid(color, emit)
 	m.metallic = metal
 	m.roughness = rough
 	m.metallic_specular = 0.32
-	m.albedo_texture = Palette.painted_texture(128)
+	m.albedo_texture = PaletteMaterials.painted_texture(128)
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * 3.2
 	m.vertex_color_use_as_albedo = true

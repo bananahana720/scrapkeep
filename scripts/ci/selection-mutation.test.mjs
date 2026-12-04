@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALWAYS, buildIndex, canaries, plan, selectTests } from "../sketch-fast.mjs";
+import { ALWAYS, buildIndex, canaries, folderGuards, plan, selectTests } from "../sketch-fast.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sketchDir = path.join(root, "sketches", "core-loop");
@@ -40,6 +40,63 @@ test("selection mutation proof: GDScript change reaches ALWAYS pins, direct test
   for (const pin of ALWAYS) {
     assert.ok(ranTests.has(pin), `expected ALWAYS pin ${pin} to stay inside 120s PR budget`);
   }
+});
+
+test("selection mutation proof: a changed world script runs the folder guards that scan src/world", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  for (const guard of ["tests/profile_purity_test.gd", "tests/context_heading_test.gd"])
+    assert.ok(picked.has(guard), `expected ${guard} for src/world/camp_sandbox.gd`);
+});
+
+test("selection mutation proof: a changed world script runs a test that scans src through another test", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  assert.ok(
+    picked.has("tests/sound_own_recipes_test.gd"),
+    "expected tests/sound_own_recipes_test.gd, which scans src through tests/sound_twins_test.gd",
+  );
+});
+
+test("selection mutation proof: the unit suite, which lists tests/unit/, is a folder guard because its cases scan src", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  assert.equal(picked.get("tests/unit_suite_test.gd")?.tier, 0, "unit_suite always runs");
+  assert.ok(
+    folderGuards(index).includes("tests/unit_suite_test.gd"),
+    "expected tests/unit_suite_test.gd among the folder guards: it runs every case under tests/unit/",
+  );
+});
+
+test("selection mutation proof: the folder guards are exactly today's list", () => {
+  assert.deepEqual(
+    [...folderGuards(buildIndex(sketchDir))].sort(),
+    [
+      "tests/active_flashes_test.gd",
+      "tests/app_shell_test.gd",
+      "tests/boss_owners_test.gd",
+      "tests/colour_meanings_test.gd",
+      "tests/context_heading_test.gd",
+      "tests/craft_mesh_helper_owners_test.gd",
+      "tests/dev_boundaries_owners_test.gd",
+      "tests/every_script_compiles_test.gd",
+      "tests/identity_value_lint_test.gd",
+      "tests/movement_owners_test.gd",
+      "tests/new_world_cost_test.gd",
+      "tests/presentation_random_lint_test.gd",
+      "tests/profile_purity_test.gd",
+      "tests/retired_retry_text_test.gd",
+      "tests/sound_own_recipes_test.gd",
+      "tests/sound_render_pin_test.gd",
+      "tests/sound_twins_test.gd",
+      "tests/spine_event_kinds_test.gd",
+      "tests/test_tool_owners_test.gd",
+      "tests/threat_sites_test.gd",
+      "tests/ui_tokens_test.gd",
+      "tests/unit_suite_test.gd",
+    ],
+    "the folder guards changed: a guard runs on every change to the folders it scans, so if you added or removed one on purpose, update this list in the same change; if you did not, the search in scripts/sketch-fast.mjs now finds a guard it should not, or misses one",
+  );
 });
 
 test("selection mutation proof: park data change triggers map-standard PATH_RULES", () => {

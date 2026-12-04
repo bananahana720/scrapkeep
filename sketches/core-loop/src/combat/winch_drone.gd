@@ -43,10 +43,6 @@ func _configure(threat: float) -> void:
 	row["breaks"] = (row["breaks"] as Array) + ["speed"]
 
 
-static var _warned_asset := false
-static var _shared: Array = []
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
@@ -75,26 +71,23 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_winch_drone.glb") as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held("res://assets/models/world_one/enemy_winch_drone.glb", "winch_drone", func(root: Node) -> Array: return _cast(root))
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := 0
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("winch_drone: surface has no material; using default finish")
-			if surface_material != null and surface_material.resource_name == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "winch_drone") == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, painted)
-		_shared.append({"mesh": mesh, "xform": mi.transform, "body": body, "rotor": mi.name.begins_with("WinchRotor"), "drum": mi.name.begins_with("WinchDrum")})
-	scene.free()
-	return _shared
+		out.append({"mesh": mesh, "xform": mi.transform, "body": body, "rotor": mi.name.begins_with("WinchRotor"), "drum": mi.name.begins_with("WinchDrum")})
+	return out
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -142,7 +135,7 @@ func strain() -> float:
 func pack_centre() -> Vector3:
 	var sum := Vector3.ZERO
 	var count := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(GROUP):
 		if enemy == self or not is_instance_valid(enemy) or enemy.is_dead():
 			continue
 		if enemy.global_position.distance_to(global_position) <= PACK_REACH:

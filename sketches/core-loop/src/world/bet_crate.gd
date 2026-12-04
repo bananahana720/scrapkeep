@@ -2,6 +2,7 @@ extends "res://src/world/device.gd"
 
 
 const Altar := preload("res://src/world/ambush_altar.gd")
+const ModelKit := preload("res://src/world/model_kit.gd")
 const ODDS := 0.5
 const SPIN := 0.9
 const LAND := 0.35
@@ -17,8 +18,6 @@ var _landed := false
 
 const MODEL := "res://assets/models/world_one/bet_crate.glb"
 const REQUIRED := ["BetHousing", "OddsDial", "OddsNeedle"]
-static var _shared: Array = []
-static var _loaded := false
 
 
 func _init() -> void:
@@ -28,31 +27,35 @@ func _init() -> void:
 func build() -> void:
 	var parts := _parts()
 	if not parts.is_empty():
-		var housing := _model_part(parts, "BetHousing")
+		var housing := ModelKit.attach_part(parts, "BetHousing", self)
 		housing.material_override = Altar.finish(Palette.VERDIGRIS)
-		var dial := _model_part(parts, "OddsDial")
+		var dial := ModelKit.attach_part(parts, "OddsDial", self)
 		dial.material_override = Altar.finish(Palette.BRASS)
-		_needle = _model_part(parts, "OddsNeedle")
+		_needle = ModelKit.attach_part(parts, "OddsNeedle", self)
 		_needle.material_override = Altar.finish(Palette.CHARCOAL)
 		return
 	_build_greybox()
 
 
+static func _parts() -> Array:
+	return ModelKit.device_parts(MODEL, REQUIRED, "bet_crate")
+
+
 func _build_greybox() -> void:
-	box(Vector3(2.4, 1.8, 2.4), Vector3.UP * 0.9, Palette.solid(Palette.VERDIGRIS))
-	box(Vector3(2.5, 0.35, 2.5), Vector3.UP * 1.2, Palette.solid(Palette.SAND))
-	cylinder(0.15, 2.6, Vector3(0.0, 3.1, 0.0), Palette.solid(Palette.COPPER))
+	box(Vector3(2.4, 1.8, 2.4), Vector3.UP * 0.9, PaletteMaterials.solid(Palette.VERDIGRIS))
+	box(Vector3(2.5, 0.35, 2.5), Vector3.UP * 1.2, PaletteMaterials.solid(Palette.SAND))
+	cylinder(0.15, 2.6, Vector3(0.0, 3.1, 0.0), PaletteMaterials.solid(Palette.COPPER))
 	var dial := Node3D.new()
 	dial.position = Vector3(0.0, 4.6, 0.0)
 	add_child(dial)
-	var face := cylinder(1.2, 0.12, Vector3.ZERO, Palette.solid(Palette.SAND), dial)
+	var face := cylinder(1.2, 0.12, Vector3.ZERO, PaletteMaterials.solid(Palette.SAND), dial)
 	face.rotation.x = PI * 0.5
-	box(Vector3(1.1, 2.2, 0.06), Vector3(-0.56, 0.0, 0.08), Palette.solid(Palette.ARC, 0.8), false, dial)
-	box(Vector3(1.1, 2.2, 0.06), Vector3(0.56, 0.0, 0.08), Palette.solid(Palette.RUST), false, dial)
+	box(Vector3(1.1, 2.2, 0.06), Vector3(-0.56, 0.0, 0.08), PaletteMaterials.solid(Palette.ARC, 0.8), false, dial)
+	box(Vector3(1.1, 2.2, 0.06), Vector3(0.56, 0.0, 0.08), PaletteMaterials.solid(Palette.RUST), false, dial)
 	_needle = Node3D.new()
 	_needle.position = Vector3(0.0, 0.0, 0.16)
 	dial.add_child(_needle)
-	box(Vector3(0.14, 1.0, 0.05), Vector3(0.0, 0.45, 0.0), Palette.solid(Palette.CHARCOAL), false, _needle)
+	box(Vector3(0.14, 1.0, 0.05), Vector3(0.0, 0.45, 0.0), PaletteMaterials.solid(Palette.CHARCOAL), false, _needle)
 
 
 func reach_point() -> Vector3:
@@ -108,76 +111,3 @@ func _resolve() -> void:
 	spent = true
 	last = {"won": outcome, "stake": stake, "cores": ctx.run.bonus_cores}
 	ctx.events.bet_resolved.emit(id, outcome, stake, at)
-
-
-static func _slot_material(slot: String) -> StandardMaterial3D:
-	if slot not in ["device_concrete", "device_metal", "device_marks"]:
-		return null
-	var mat := Palette.solid(Color.WHITE)
-	mat.resource_name = slot
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95 if slot == "device_concrete" else 0.85
-	if slot == "device_metal":
-		mat.roughness = 0.68
-		mat.metallic = 0.28
-	return mat
-
-
-static func _parts() -> Array:
-	if _loaded:
-		return _shared
-	_loaded = true
-	var packed: PackedScene
-	if ResourceLoader.exists(MODEL):
-		packed = load(MODEL) as PackedScene
-	if packed != null:
-		var scene := packed.instantiate()
-		if scene == null:
-			push_warning("bet_crate: %s cannot instantiate; keeping greybox" % MODEL)
-			return _shared
-		var valid := scene is Node3D
-		var found := {}
-		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-			if view.mesh == null or view.mesh.get_surface_count() == 0:
-				valid = false
-				break
-			var mesh := view.mesh.duplicate() as Mesh
-			for s in mesh.get_surface_count():
-				var source := mesh.surface_get_material(s)
-				var mat := _slot_material(String(source.resource_name)) if source != null else null
-				var arrays := mesh.surface_get_arrays(s)
-				if (mat == null or arrays.size() != Mesh.ARRAY_MAX
-					or arrays[Mesh.ARRAY_VERTEX] == null or arrays[Mesh.ARRAY_VERTEX].is_empty()
-					or arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size()):
-					valid = false
-					break
-				mesh.surface_set_material(s, mat)
-			var xf := Transform3D.IDENTITY
-			var walk: Node = view
-			while walk != scene and walk != null:
-				if walk is Node3D:
-					xf = (walk as Node3D).transform * xf
-				walk = walk.get_parent()
-			found[String(view.name)] = true
-			_shared.append({"name": String(view.name), "mesh": mesh, "xform": xf})
-		valid = valid and found.size() == REQUIRED.size()
-		for required in REQUIRED:
-			valid = valid and found.has(required)
-		scene.free()
-		if not valid:
-			_shared.clear()
-	if _shared.is_empty():
-		push_warning("bet_crate: %s missing or malformed; keeping greybox" % MODEL)
-	return _shared
-
-
-func _model_part(parts: Array, part_name: String, parent: Node3D = self) -> MeshInstance3D:
-	for part in parts:
-		if part.name == part_name:
-			var view := MeshInstance3D.new()
-			view.name = part.name
-			view.mesh = part.mesh
-			view.transform = part.xform
-			parent.add_child(view)
-			return view
-	return null

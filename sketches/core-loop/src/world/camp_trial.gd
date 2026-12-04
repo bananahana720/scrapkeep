@@ -2,13 +2,13 @@ extends Node3D
 
 
 const Palette := preload("res://src/core/palette.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const Records := preload("res://src/world/camp_records.gd")
+const Records := preload("res://src/core/camp_records.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 
 const TRACK := "camp_trial_track"
 const ARCH := "camp_trial_arch"
-const BALL_LAYER := 2
 
 const CHECKPOINTS := 4
 const CHECK_RADIUS := 6.5
@@ -168,7 +168,7 @@ static func crossed(prev: Vector3, cur: Vector3, line: Vector3) -> float:
 
 func setup(hub_ref, records_ref = null) -> void:
 	hub = hub_ref
-	records = records_ref if records_ref != null else Records.new(_profile())
+	records = records_ref if records_ref != null else hub.camp_records
 	var track: Node3D = hub.piece(TRACK)
 	_inv = track.global_transform.affine_inverse()
 	_line = _inv * hub.socket(TRACK, "start").origin
@@ -184,16 +184,12 @@ func setup(hub_ref, records_ref = null) -> void:
 		hub.walk_left.connect(_on_walk_left)
 
 
-func _profile():
-	return hub.get("camp_store") if hub != null else null
-
-
 func _sensor(socket: String) -> Area3D:
 	var area := Area3D.new()
 	area.name = "Sensor_" + socket
-	area.collision_layer = 0
-	area.collision_mask = 0
-	area.set_collision_mask_value(BALL_LAYER, true)
+	area.collision_layer = PhysicsLayers.NONE
+	area.collision_mask = PhysicsLayers.NONE
+	area.set_collision_mask_value(PhysicsLayers.BALL_LAYER, true)
 	area.monitorable = false
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()

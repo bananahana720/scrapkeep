@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -501,7 +502,7 @@ static func set_water_calm(on: bool) -> void:
 
 
 static func _water_edge_mesh(node_name: String, fallback: Mesh) -> Mesh:
-	var packed := load("res://assets/models/world_one/water_edges.glb") as PackedScene
+	var packed := ModelFile.scene("res://assets/models/world_one/water_edges.glb")
 	if packed == null:
 		return fallback
 	var scene := packed.instantiate()
@@ -519,7 +520,7 @@ const DAM_ROUGHNESS := {"paint": 0.8, "bare_metal": 0.45, "rubber": 0.95}
 
 
 static func _dam_detail(parent: Node3D) -> void:
-	var packed := load(DAM_PATH) as PackedScene
+	var packed := ModelFile.scene(DAM_PATH)
 	if packed == null:
 		push_warning("spillway_scenery: dam.glb missing, the dam face stays bare")
 		return
@@ -538,8 +539,8 @@ static func _dam_detail(parent: Node3D) -> void:
 			material.albedo_color = DAM_TINT.get(slot, Color.WHITE)
 			material.roughness = DAM_ROUGHNESS.get(slot, 1.0)
 			material.vertex_color_use_as_albedo = true
-			Palette.surface_grain(material)
-			var dam_plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+			PaletteMaterials.surface_grain(material)
+			var dam_plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 			if dam_plate != null:
 				material.albedo_texture = dam_plate
 				material.uv1_triplanar = true
@@ -608,7 +609,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	material.albedo_color = tint
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
-	material.albedo_texture = Palette.look_texture("sandstone-strata")
+	material.albedo_texture = PaletteMaterials.look_texture("sandstone-strata")
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE / 6.0
@@ -650,7 +651,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	view.mesh = importer.get_mesh()
 	view.material_override = material
 	if label == "SandstoneShoulders":
-		view.material_override = Palette.rock_material()
+		view.material_override = PaletteMaterials.rock_material()
 	elif label in ["SpillSheets", "Tailrace"]:
 		var flowing := ShaderMaterial.new()
 		flowing.shader = preload("res://src/presentation/spill_water.gdshader")
@@ -703,7 +704,7 @@ static func _placed_rock(rock: ArrayMesh, placement: Transform3D) -> ArrayMesh:
 static func _unit_bevel_block() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes._bevel_box(st, Vector3.ZERO, Vector3.ONE, 0.055, 0.5)
+	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3.ONE, 0.055, 0.5)
 	st.index()
 	return st.commit()
 
@@ -711,7 +712,7 @@ static func _unit_bevel_block() -> ArrayMesh:
 static func _insignia_medallion() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes._bevel_cyl(st, Vector3.ZERO, 0.96, 0.96, 1.5, 8, 0.24, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.96, 0.96, 1.5, 8, 0.24, 0.6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 	st.index()
 	return st.commit()
 

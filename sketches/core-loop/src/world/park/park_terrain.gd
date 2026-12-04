@@ -6,7 +6,7 @@ signal built
 static var draw_regions := true
 
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
@@ -223,6 +223,10 @@ static func bake_dir(id: String) -> String:
 	return "res://assets/park/%s" % id
 
 
+static func baked_heights(id: String) -> PackedFloat32Array:
+	return _read_zstd(bake_dir(id) + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+
+
 static func has_bake(id: String) -> bool:
 	return FileAccess.file_exists(bake_dir(id) + "/bake.json")
 
@@ -292,7 +296,7 @@ static func ground_assets() -> Object:
 	for i in ids.size():
 		var asset: Object = ClassDB.instantiate("Terrain3DTextureAsset")
 		asset.name = ids[i]
-		asset.albedo_texture = Palette.look_texture(ids[i])
+		asset.albedo_texture = PaletteMaterials.look_texture(ids[i])
 		asset.uv_scale = 2.0 / float(metres[i])
 		assets.set_texture(i, asset)
 	return assets
@@ -411,7 +415,7 @@ static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, 
 func _load() -> void:
 	var dir := bake_dir(map_id)
 	if baked:
-		heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
+		heights = baked_heights(map_id)
 		_apron = _read_zstd(dir + "/apron.bin", (APRON_SIDE * APRON_SIDE - (SIDE * 2 - 1) * (SIDE * 2 - 1)) * 4).to_float32_array()
 		holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()

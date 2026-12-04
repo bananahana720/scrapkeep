@@ -3,6 +3,8 @@ extends Node3D
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const MathUtil := preload("res://src/core/math_util.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
@@ -28,10 +30,9 @@ const RARITY_COLORS := {
 	"relic": Palette.AMBER,
 	"evolved": Palette.ANCIENT,
 }
-const ICE := Color("c8f0ff")
 const PART_GLB := "res://assets/models/item_parts/part_%s_tripo.glb"
 const TAG_COLORS := {
-	"frost": ICE, "arc": Palette.ARC, "kinetic": Palette.COPPER, "split": Palette.SAND,
+	"frost": Palette.ICE, "arc": Palette.ARC, "kinetic": Palette.COPPER, "split": Palette.SAND,
 	"spiral": Palette.AMBER, "chain": Palette.ARC, "anchor": Palette.VERDIGRIS,
 	"speed": Palette.AMBER, "mass": Palette.RUST,
 }
@@ -46,16 +47,15 @@ var _flung: Array[Dictionary] = []
 var _shell_class := 1
 var lattice := false
 static var _layout := {}
-static var _part_meshes := {}
 
 
 func setup() -> void:
 	name = "Accretion"
 	_chunk_mesh = CraftedGear.chunk_mesh(0)
-	_chunk_material = Palette.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
+	_chunk_material = PaletteMaterials.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
 	_chunk_material.metallic = 0.34
 	_chunk_material.roughness = 0.62
-	_chunk_material.albedo_texture = Palette.painted_texture(128)
+	_chunk_material.albedo_texture = PaletteMaterials.painted_texture(128)
 	_chunk_material.uv1_triplanar = true
 	_chunk_material.uv1_scale = Vector3.ONE * 3.0
 	_chunk_material.vertex_color_use_as_albedo = true
@@ -76,7 +76,7 @@ func set_lattice(on: bool) -> void:
 	for i in _chunks.size():
 		var pt := chunk_point(i)
 		_chunks[i].position = pt
-		_chunks[i].basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(i) * 1.3)
+		_chunks[i].basis = MathUtil.basis_up(pt.normalized()) * Basis(Vector3.UP, float(i) * 1.3)
 
 
 func chunk_point(index: int) -> Vector3:
@@ -211,7 +211,7 @@ func _add_chunk(index: int) -> void:
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pt := chunk_point(index)
 	chunk.position = pt
-	chunk.basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3)
+	chunk.basis = MathUtil.basis_up(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3)
 	chunk.scale = Vector3.ONE * POP_SCALE
 	InkOutline.apply(chunk, "pilot")
 	add_child(chunk)
@@ -237,7 +237,7 @@ func _rebuild_pieces(parts: Array) -> void:
 		var dir := _clear_piece_dir(i, chunk_dirs, piece_dirs)
 		piece_dirs.append(dir)
 		piece.position = dir * (LATTICE_SEAT if lattice else 0.99)
-		piece.basis = _facing(dir)
+		piece.basis = MathUtil.basis_up(dir)
 		if i == shown - 1:
 			piece.scale = Vector3.ONE * POP_SCALE
 		add_child(piece)
@@ -269,11 +269,6 @@ static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs:
 			best_score = score
 			best = cand
 	return best
-static func _facing(dir: Vector3) -> Basis:
-	var up := dir.normalized()
-	var side := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	side = (side - up * side.dot(up)).normalized()
-	return Basis(side, up, side.cross(up))
 
 
 func _piece(part_id: String) -> Node3D:
@@ -283,10 +278,10 @@ func _piece(part_id: String) -> Node3D:
 	if rarity == "":
 		rarity = "common"
 	var color: Color = RARITY_COLORS.get(rarity, Palette.COPPER)
-	var mat := Palette.solid(color, 1.4 if rarity != "common" else 0.4)
+	var mat := PaletteMaterials.solid(color, 1.4 if rarity != "common" else 0.4)
 	mat.metallic = 0.36
 	mat.roughness = 0.60
-	mat.albedo_texture = Palette.painted_texture(128)
+	mat.albedo_texture = PaletteMaterials.painted_texture(128)
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE * 3.0
 	mat.vertex_color_use_as_albedo = true
@@ -304,10 +299,10 @@ func _piece(part_id: String) -> Node3D:
 	crafted.mesh = CraftedGear.part_mesh(part_id, family)
 	var piece_mat := mat
 	if part_id not in ["cross_split", "spiral_wave", "chain_arc"] and family in ["class", "milestone"]:
-		piece_mat = Palette.solid(color, 3.0)
+		piece_mat = PaletteMaterials.solid(color, 3.0)
 		piece_mat.metallic = 0.38
 		piece_mat.roughness = 0.54
-		piece_mat.albedo_texture = Palette.painted_texture(128)
+		piece_mat.albedo_texture = PaletteMaterials.painted_texture(128)
 		piece_mat.uv1_triplanar = true
 		piece_mat.uv1_scale = Vector3.ONE * 3.0
 		piece_mat.vertex_color_use_as_albedo = true
@@ -324,24 +319,26 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	var path := ModelVariants.only(PART_GLB % part_id)
 	if path == "":
 		return null
-	if not _part_meshes.has(path):
-		var packed := load(path) as PackedScene
-		var mesh: Mesh = null
-		if packed != null:
-			var scene := packed.instantiate()
-			var found := scene.find_children("*", "MeshInstance3D", true, false)
-			mesh = (found[0] as MeshInstance3D).mesh if found.size() == 1 else null
-			scene.free()
-		if mesh == null:
-			push_error("accretion: %s must load and hold one mesh" % path)
-		_part_meshes[path] = mesh
-	if _part_meshes[path] == null:
+	var got: Array = ModelFile.held(path, "accretion", func(scene: Node) -> Array: return [_one_mesh(scene, path)], [])
+	if got.is_empty():
+		push_error("accretion: %s must load and hold one mesh" % path)
+		return null
+	var mesh: Mesh = got[0]
+	if mesh == null:
 		return null
 	var shape := MeshInstance3D.new()
 	shape.name = "Own"
-	shape.mesh = _part_meshes[path]
+	shape.mesh = mesh
 	shape.material_override = mat
 	return shape
+
+
+static func _one_mesh(scene: Node, path: String) -> Mesh:
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	if found.size() == 1:
+		return (found[0] as MeshInstance3D).mesh
+	push_error("accretion: %s must load and hold one mesh" % path)
+	return null
 
 
 func _build_halo(synergy_id: String) -> Node3D:
@@ -349,14 +346,14 @@ func _build_halo(synergy_id: String) -> Node3D:
 	halo.name = "Halo_" + synergy_id
 	var index: int = Synergies.ROWS.keys().find(synergy_id)
 	var tag: String = Synergies.ROWS[synergy_id]["tags"][0]
-	var mat := Palette.unshaded(TAG_COLORS.get(tag, Palette.SAND))
+	var mat := PaletteMaterials.unshaded(TAG_COLORS.get(tag, Palette.SAND))
 	var rings: Array = [Vector3(0.35 * index, 0.9 * index, 0.25)]
 	var inner := 1.3 + 0.05 * index
 	var outer := inner + 0.07
 	if synergy_id == "storm_lattice":
 		rings = [Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5)]
 	elif synergy_id == "thermal_shock":
-		mat = Palette.solid(ICE, 2.0)
+		mat = PaletteMaterials.solid(Palette.ICE, 2.0)
 		inner = 1.1
 		outer = 1.28
 	var ring_mesh := CraftedGear.synergy_ring_mesh(inner, outer)

@@ -26,7 +26,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
-const WordBudget := preload("res://src/ui/word_budget.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FIVE := ["backwash", "barbed_reel", "faultline_cap", "second_bell", "long_leash"]
@@ -189,7 +189,7 @@ func _as(pilot: String) -> void:
 	_player.chain.reset()
 	_player.abilities.refill()
 	_combat._start_attempt()
-	_combat._reset_cards()
+	_combat.tally_kit.reset()
 	_combat._line_load = {}
 	_combat.last_bell = {}
 	_combat.last_strip = {}
@@ -210,7 +210,7 @@ func _hold(parts: Array) -> void:
 
 func _equip(slot: String, id: String) -> void:
 	_player.abilities.swap(slot, id)
-	_player._refit()
+	_player.refit()
 
 
 func _clear_machines() -> void:
@@ -327,7 +327,7 @@ func _check_backwash() -> void:
 	_t.eq("it is the record the indicator draws", is_same(_player.indicator.last_shape.get(strip["layer"], {}), shape), true)
 	_t.eq("drawn in the pilot's colour", shape.get("color"), _player.class_color())
 	_t.eq("it strikes as item_proc with no shot bits", [strip["source"], strip["bits"], strip["item"]], ["item_proc", 0, "dash_wake"])
-	var weapon_hit: float = _combat._weapon_hit()
+	var weapon_hit: float = _combat.weapon_hit()
 	_t.check("precondition: a weapon hit is worth something", weapon_hit > 0.0, str(weapon_hit))
 	_t.near("the strip's damage is 0.4 of a weapon hit", float(strip["damage"]), 0.4 * weapon_hit, 0.0001)
 	_t.eq("the chaser behind is struck once at that damage", (wake["behind_hits"] as Array).size(), 1)
@@ -484,7 +484,7 @@ func _check_faultline_props() -> void:
 	_game.events.slammed.emit(at, 1.0, 1.0)
 	var cracks: Array = spy.blasts.filter(func(b): return b["source"] == "faultline_cap")
 	_t.eq("three blasts down the crack", cracks.size(), 3)
-	var ground: Vector3 = _combat._ground_under(at)
+	var ground: Vector3 = _combat.ground_under(at)
 	var spots: Array = cracks.map(func(b): return snappedf(Vector2(b["at"].x - ground.x, b["at"].z - ground.z).length(), 0.001))
 	_t.eq("at 2.0, 4.5 and 7.0 m ahead", spots, [2.0, 4.5, 7.0])
 	_t.check("each 2.5 m round at a +1 bonus", cracks.all(func(b): return is_equal_approx(float(b["radius"]), 2.5) and int(b["bonus"]) == 1), str(cracks))
@@ -586,14 +586,14 @@ func _check_bell_gather() -> void:
 	var outside := _spawn(p + _side() * 3.2)
 	await physics_frame
 	var charges_before: int = _special_charges()
-	_combat._tap(AbilityState.SPECIAL, "gather_plate", _combat._tap_gather, func(): return {"point": p, "valid": true})
+	_combat._tap(AbilityState.SPECIAL, "gather_plate", _combat.tally_kit.tap_gather, func(): return {"point": p, "valid": true})
 	await _sim(0.4)
-	_t.check("the gather plate landed", not _combat.plate.is_empty() and _special_used.has("gather_plate"), str(_combat.plate))
+	_t.check("the gather plate landed", not _combat.tally_kit.plate.is_empty() and _special_used.has("gather_plate"), str(_combat.tally_kit.plate))
 	_t.eq("one bell waits", _combat._bells.size(), 1)
-	if _combat._bells.is_empty() or _combat.plate.is_empty():
+	if _combat._bells.is_empty() or _combat.tally_kit.plate.is_empty():
 		return
 	var bell: Dictionary = _combat._bells[0]
-	var plate: Dictionary = _combat.plate.duplicate()
+	var plate: Dictionary = _combat.tally_kit.plate.duplicate()
 	_t.eq("a gather bell at half the radius, on the plate", [bell["mode"], float(bell["shape"]["radius"]), bell["shape"]["centre"]],
 		["gather", Weapons.GATHER_RADIUS * 0.5, plate["at"]])
 	_t.eq("its ring is lit as the committed record", is_same(_player.indicator.shapes.get(bell["layer"], {}), bell["shape"]), true)
@@ -610,13 +610,13 @@ func _check_bell_gather() -> void:
 	var rings: Array = _combat.effects._rings
 	var drawn := rings.slice(rings_before).filter(func(r): return is_equal_approx(float(r["radius"]), Weapons.GATHER_RADIUS * 0.5))
 	_t.eq("its half ring is drawn in Tally's colour", drawn.size() == 1 and drawn[0]["color"] == ClassDef.TALLY_COLOR, true)
-	_t.eq("the live plate is never moved, reset or shortened", [_combat.plate.get("at"), _combat.plate.get("until")], [plate["at"], plate["until"]])
+	_t.eq("the live plate is never moved, reset or shortened", [_combat.tally_kit.plate.get("at"), _combat.tally_kit.plate.get("until")], [plate["at"], plate["until"]])
 	_t.eq("the repeat spends and refills nothing", _special_charges(), charges)
 	_t.eq("the repeat publishes no second special", _special_used.size(), 1)
 	# Planted control: replaying the gather tap itself would reset the plate's clock.
-	var until: float = float(_combat.plate["until"])
-	_combat._run_gather(p, true)
-	_t.check("planted control: a naive repeat through _run_gather resets the plate", float(_combat.plate["until"]) > until, "")
+	var until: float = float(_combat.tally_kit.plate["until"])
+	_combat.tally_kit._run_gather(p, true)
+	_t.check("planted control: a naive repeat through _run_gather resets the plate", float(_combat.tally_kit.plate["until"]) > until, "")
 
 
 func _check_bell_echo() -> void:

@@ -1,11 +1,14 @@
 extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 
@@ -16,7 +19,6 @@ class ValveBiteBody extends StaticBody3D:
 
 const BODY_PATH := "res://assets/models/grapple/sluice_valve_body.glb"
 const WHEEL_PATH := "res://assets/models/grapple/sluice_valve_wheel.glb"
-const BITE_GROUP := "sluice_valve_bite"
 const WASH_SOURCE := "grapple_sluice"
 
 const BITE_RADIUS := 1.15
@@ -58,39 +60,13 @@ var _stage_root: Node3D = null
 
 func _ready() -> void:
 	name = "SluiceValves"
-	if not is_in_group("world_telegraphs"):
-		add_to_group("world_telegraphs")
+	if not is_in_group(Groups.WORLD_TELEGRAPHS):
+		add_to_group(Groups.WORLD_TELEGRAPHS)
 
 
 func _exit_tree() -> void:
 	_disconnect_events()
 	clear_valves()
-
-
-func sync_stage(ctx_ref) -> void:
-	clear_valves()
-	ctx = ctx_ref
-	if ctx == null:
-		return
-	_connect_events()
-	if ctx.get("tuning") != null:
-		cruise = float(ctx.tuning.f("cruise"))
-	var terrain = ctx.get("terrain")
-	if terrain == null or not terrain.has_method("map"):
-		return
-	var m = terrain.map()
-	if m == null or not ("contraptions" in m):
-		return
-	var specs: Array = []
-	for spec in m.contraptions:
-		if String(spec.get("kind", "")) == "sluice_valve":
-			specs.append(spec)
-	if specs.is_empty():
-		return
-	var stage: int = int(ctx.flow.stage()) if ctx.get("flow") != null else 1
-	var g_call: Callable = terrain.ground_callable(stage) if terrain.has_method("ground_callable") else Callable()
-	build_from_specs(specs, g_call, cruise, ctx)
-	_hide_legacy_wheels(stage)
 
 
 func build_from_specs(specs: Array, ground_fn: Callable, cruise_speed := 14.0, ctx_ref = null) -> void:
@@ -99,8 +75,8 @@ func build_from_specs(specs: Array, ground_fn: Callable, cruise_speed := 14.0, c
 	cruise = maxf(1.0, cruise_speed)
 	_ground = ground_fn
 	_connect_events()
-	if not is_in_group("world_telegraphs"):
-		add_to_group("world_telegraphs")
+	if not is_in_group(Groups.WORLD_TELEGRAPHS):
+		add_to_group(Groups.WORLD_TELEGRAPHS)
 	_stage_root = Node3D.new()
 	_stage_root.name = "StageValves"
 	add_child(_stage_root)
@@ -179,23 +155,6 @@ func _on_harpoon_bit(body: Node3D, _at: Vector3) -> void:
 	v["hooked"] = true
 
 
-func _hide_legacy_wheels(stage: int) -> void:
-	if ctx == null or ctx.get("world") == null:
-		return
-	var contraptions_map = ctx.world.get("contraptions")
-	if not (contraptions_map is Dictionary) or not contraptions_map.has(stage):
-		return
-	var c = contraptions_map[stage]
-	if c == null or not is_instance_valid(c):
-		return
-	for v in valves:
-		var legacy := (c as Node).get_node_or_null(String(v["id"])) as Node3D
-		if legacy == null:
-			continue
-		for child in legacy.find_children("valve_wheel*", "MeshInstance3D", true, false):
-			(child as MeshInstance3D).visible = false
-
-
 func _build_valve(spec: Dictionary) -> Dictionary:
 	var id := String(spec.get("id", "sluice_%d" % valves.size()))
 	var at_2d := _vec2(spec.get("at", Vector2.ZERO))
@@ -247,11 +206,11 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 
 	var bite_body := ValveBiteBody.new()
 	bite_body.name = id + "_bite"
-	bite_body.collision_layer = Augments.WORLD_MASK
-	bite_body.collision_mask = 0
+	bite_body.collision_layer = PhysicsLayers.WORLD_MASK
+	bite_body.collision_mask = PhysicsLayers.NONE
 	bite_body.add_to_group(Augments.ANCHOR_GROUP)
 	bite_body.add_to_group(Augments.WORLD_ANCHOR_GROUP)
-	bite_body.add_to_group(BITE_GROUP)
+	bite_body.add_to_group(Groups.SLUICE_VALVE_BITE)
 	bite_body.set_meta("sluice_valve_id", id)
 	var col := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -306,7 +265,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 
 func _build_water_sheet(lane_from: Vector3, dir: Vector3, length: float, half_width: float) -> MeshInstance3D:
 	if _water_mat == null:
-		_water_mat = Palette.water(Palette.water_tone())
+		_water_mat = PaletteMaterials.water(Palette.water_tone())
 	var sheet := MeshInstance3D.new()
 	sheet.name = "FloodWashSheet"
 	var quad := PlaneMesh.new()
@@ -326,7 +285,7 @@ func _instantiate_glb(path: String, label: String, slot_name: String, fallback_c
 	var root: Node3D = null
 	if ResourceLoader.exists(path):
 		if not _scene_cache.has(path):
-			_scene_cache[path] = load(path)
+			_scene_cache[path] = ModelFile.scene(path)
 		var packed := _scene_cache[path] as PackedScene
 		if packed != null:
 			root = packed.instantiate() as Node3D
@@ -335,7 +294,7 @@ func _instantiate_glb(path: String, label: String, slot_name: String, fallback_c
 	root.name = label
 	var slot_mat: Material = RecipeProps.slot_material(slot_name) if RecipeProps.is_slot_role(slot_name) else null
 	if slot_mat == null:
-		slot_mat = Palette.solid(fallback_color)
+		slot_mat = PaletteMaterials.solid(fallback_color)
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:

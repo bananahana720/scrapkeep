@@ -4,7 +4,9 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Clearance := preload("res://tests/lantern_beacon_clearance_test.gd")
 
 # F6 2026-10-04: caps, magnet, brace, tint and shred checks are gone; the weak point opens on a stagger.
@@ -125,7 +127,7 @@ func check_family() -> void:
 	check_geometry(rec.base, rec.base)
 	check_stroke_surfaces(rec)
 	check_ink(rec, "clamp " + warden.family)
-	var authored: Node3D = hook._warden_scene(hook.WARDEN_BASE)
+	var authored: Node3D = hook._warden_scene(WardenDress.BASE)
 	# The dressed jaw draws the ink line's welded copy of the authored mesh, one copy every Warden shares.
 	check("jaw meshes and hinges unchanged", InkOutline.hull(authored.get_node("JawL").mesh) == rec.base.get_node("JawL").mesh
 		and authored.get_node("JawR").transform == rec.base.get_node("JawR").transform)
@@ -330,7 +332,7 @@ func frame_snapshot() -> Array:
 
 
 func check_chunk_asset(hook) -> void:
-	var base: Node3D = hook._warden_scene(hook.WARDEN_BASE)
+	var base: Node3D = hook._warden_scene(WardenDress.BASE)
 	root.add_child(base)
 	var minimum := Vector3(INF, INF, INF)
 	var maximum := Vector3(-INF, -INF, -INF)
@@ -381,7 +383,7 @@ func check_chunk_asset(hook) -> void:
 
 # A body only the chase camera sees: its layer is the camera bit and it masks nothing.
 func _camera_only(body) -> bool:
-	return body is PhysicsBody3D and body.collision_layer == ChaseCamera.CAMERA_BODY_BIT and body.collision_mask == 0
+	return body is PhysicsBody3D and body.collision_layer == PhysicsLayers.CAMERA_MASK and body.collision_mask == 0
 
 
 # The camera drum follows what is drawn: its radius and height are within 0.3 m of the dressed body's own
@@ -423,7 +425,7 @@ func check_shell(warden, body: Node3D, label: String) -> void:
 	var probe := SphereShape3D.new()
 	probe.radius = ChaseCamera.PROBE_RADIUS
 	query.shape = probe
-	query.collision_mask = ChaseCamera.CAMERA_BODY_BIT
+	query.collision_mask = PhysicsLayers.CAMERA_MASK
 	for i in 16:
 		var angle := TAU * i / 16.0
 		query.transform = Transform3D(Basis.IDENTITY, warden.global_position + Vector3(cos(angle), 0.0, sin(angle)) * (Warden.RADIUS + 1.0) + Vector3(0.0, shell.position.y, 0.0))

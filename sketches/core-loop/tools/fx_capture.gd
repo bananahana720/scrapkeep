@@ -3,9 +3,12 @@ extends SceneTree
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 
 const SIZE := Vector2i(640, 400)
@@ -45,7 +48,7 @@ func _initialize() -> void:
 			tint = Color(arg.trim_prefix("--tint="))
 		elif arg.begins_with("--only="):
 			only = Array(arg.trim_prefix("--only=").split(","))
-	if out.is_empty() or DisplayServer.get_name() == "headless":
+	if out.is_empty() or AppShell.headless():
 		quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(out)
@@ -62,7 +65,7 @@ func _run() -> void:
 	var env := Environment.new()
 	if look.sky == "hdri":
 		env.background_mode = Environment.BG_SKY
-		env.sky = Palette.hdri_sky()
+		env.sky = PaletteMaterials.hdri_sky()
 	else:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = look.background
@@ -102,7 +105,7 @@ func _run() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 1.0, 1.0)
 	crate.mesh = box
-	crate.material_override = Palette.solid(Palette.VERDIGRIS)
+	crate.material_override = PaletteMaterials.solid(Palette.VERDIGRIS)
 	crate.position = Vector3(2.2, 0.5, -1.5)
 	stage.add_child(crate)
 	camera = Camera3D.new()
@@ -182,7 +185,7 @@ func _moment_shot(vfx, id: String) -> void:
 			var crit := id == "moment_crit"
 			var force := 30.0 if crit else 10.0
 			vfx.glyph(ROW_KIND, at, 0.4, clampf(0.8 + force * 0.03, 0.8, 1.6), 0.14)
-			var colour: Color = EventKinds.juice(ROW_KIND)["crit"]["color"] if crit else copper
+			var colour: Color = EventJuice.juice(ROW_KIND)["crit"]["color"] if crit else copper
 			vfx.play_fx(ROW_KIND, at, colour, "crit" if crit else "")
 		_:
 			var shown: Color = tint if tint.a > 0.0 else copper

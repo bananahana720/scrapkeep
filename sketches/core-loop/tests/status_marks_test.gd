@@ -211,7 +211,6 @@ func _crack_colours(node: Node) -> Array:
 
 
 func _plate_checks() -> void:
-	Enemy.rim_color = CLASS_COLOUR
 	var live := EventKinds.state_color("will_break")
 	var slate := EventKinds.role_color("slate")
 	var brute: Node3D = _ctx.spawner.spawn_enemy("plated_brute", Vector3(0, 30, 0))
@@ -328,7 +327,7 @@ func _scan_check() -> void:
 		"enemy set_tint": _body(enemy, "func set_tint("),
 		"enemy _paint_plate": _body(enemy, "static func _paint_plate("),
 		"enemy _pulse_rim": _body(enemy, "func _pulse_rim("),
-		"enemy _add_crack": _body(enemy, "func _add_crack("),
+		"enemy add_crack": _body(enemy, "func add_crack("),
 		"vfx _on_deflected": _body("res://src/presentation/vfx.gd", "func _on_deflected("),
 	}
 	var bad: Array = []

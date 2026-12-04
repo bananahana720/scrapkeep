@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const SEED := 280928
 const SAMPLE_FRAMES := 240
 const WARMUP_FRAMES := 180
@@ -32,7 +33,7 @@ func _initialize() -> void:
 			ball_arg = _pair(arg.trim_prefix("--ball="))
 		if arg.begins_with("--face="):
 			face_arg = _pair(arg.trim_prefix("--face="))
-	if out.is_empty() or DisplayServer.get_name() == "headless" or not Preset.PRESETS.has(preset):
+	if out.is_empty() or AppShell.headless() or not Preset.PRESETS.has(preset):
 		quit(2)
 		return
 	if DirAccess.make_dir_recursive_absolute(out) != OK:
@@ -125,7 +126,7 @@ func _stage() -> void:
 	var xz: Vector2 = ball_arg if ball_arg != null else play.ball_xz
 	play_ball = game.ctx.terrain.drop_point(xz.x, xz.y, play.clearance)
 	game.player.reset_to(play_ball)
-	game.player._visual_root.global_position = play_ball
+	game.player.place_drawn(play_ball)
 	for spot in play.enemies_xz:
 		game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(spot.x, spot.y, 1.2))
 	game.flow.warden._look._badge.visible = false
@@ -179,7 +180,7 @@ static func _pair(text: String) -> Vector2:
 
 func _hashes() -> Dictionary:
 	var result := {}
-	for path in ["src/world/terrain.gd", "src/core/palette.gd", "src/presentation/hero_assets.gd",
+	for path in ["src/world/terrain.gd", "src/core/palette.gd", "src/presentation/palette_materials.gd", "src/presentation/hero_assets.gd",
 		"src/presentation/spillway_scenery.gd", "src/presentation/graphics_preset.gd",
 		"tools/capture_cameras.gd", "tools/target_capture.gd", "project.godot",
 		"assets/shaders/target_dam.gdshader", "assets/shaders/target_surface.gdshaderinc",

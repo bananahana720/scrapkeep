@@ -10,11 +10,11 @@ const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const Reactor := preload("res://src/combat/warden_reactor.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossHarness := preload("res://tests/doubles/boss_harness.gd")
+const Comfort := preload("res://src/core/comfort.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 var t := T.new("step5_enemy_boss_craft_test")
 
@@ -25,13 +25,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	EnemyBossCraft.reset_for_tests()
-	UiTokens.reduced_motion = false
-	EnemyMotion.motion_scale = 1.0
+	Comfort.reduced_motion = false
 	_check_craft_library()
 	_check_arena_and_vents()
 	await _check_live_boss_dispatcher_miniboss_reactor()
-	UiTokens.reduced_motion = false
-	EnemyMotion.motion_scale = 1.0
+	Comfort.reduced_motion = false
 	EnemyBossCraft.reset_for_tests()
 	quit(t.verdict())
 
@@ -151,6 +149,28 @@ func _check_craft_library() -> void:
 	EnemyBossCraft.reset_for_tests()
 	var after := EnemyBossCraft.dispatch_pod(0.55, 1.65)
 	t.check("EnemyBossCraft.reset_for_tests clears cache", before != after)
+	var first := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	var second := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.5)
+	t.check("craft_shader_material hands the same call the same material", first != null and first == second)
+	var variants := [
+		["secondary colour", [Palette.CHARCOAL, Palette.COPPER, 0.6, 0.3, Palette.AMBER, 0.5]],
+		["roughness", [Palette.CHARCOAL, Palette.RUST, 0.61, 0.3, Palette.AMBER, 0.5]],
+		["metallic", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.301, Palette.AMBER, 0.5]],
+		["emissive colour", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.ARC, 0.5]],
+		["emissive energy", [Palette.CHARCOAL, Palette.RUST, 0.6, 0.3, Palette.AMBER, 0.501]],
+	]
+	var seen: Array = [first]
+	for row in variants:
+		var a: Array = row[1]
+		var mat := EnemyBossCraft.craft_shader_material("cache_probe", "oil_slicked_iron", a[0], a[1], a[2], a[3], a[4], a[5])
+		t.check("the same key with another %s builds its own material" % row[0], mat != null and not seen.has(mat))
+		seen.append(mat)
+		if mat == null:
+			continue
+		var got := [mat.get_shader_parameter("base_albedo"), mat.get_shader_parameter("secondary_albedo"), mat.get_shader_parameter("base_roughness"),
+			mat.get_shader_parameter("base_metallic"), mat.get_shader_parameter("emissive_color"), mat.get_shader_parameter("emissive_energy")]
+		t.eq("the material for another %s carries its own arguments" % row[0], got, a)
+	t.eq("the first material keeps its own secondary colour", first.get_shader_parameter("secondary_albedo"), Palette.RUST)
 
 
 func _check_arena_and_vents() -> void:
@@ -228,12 +248,12 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 		and is_equal_approx(mag_target.radius, mag_radius) and is_equal_approx(mag_target.half_height, mag_hh),
 		"tilt=%.4f rad pos_ok=%s" % [tilt_angle, mag_target.global_position.is_equal_approx(moved_pos)])
 
-	UiTokens.reduced_motion = true
+	Comfort.reduced_motion = true
 	ship.step_magnet_motion(1.0 / 60.0)
 	var calm_basis: Basis = rig.part("magnet_0").node.basis
-	t.check("Brindle crane magnet pendulum resets cleanly under UiTokens.reduced_motion",
+	t.check("Brindle crane magnet pendulum resets cleanly under Comfort.reduced_motion",
 		rest_basis.get_rotation_quaternion().angle_to(calm_basis.get_rotation_quaternion()) < 0.001)
-	UiTokens.reduced_motion = false
+	Comfort.reduced_motion = false
 	game.boss.exit_arena()
 	await physics_frame
 
@@ -274,7 +294,7 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 	var rig_skel: Skeleton3D = mb._pose_rig
 	var body_bone := rig_skel.find_bone("MinibossBody")
 	var fist_bone := rig_skel.find_bone("MinibossFistLeft")
-	UiTokens.reduced_motion = true
+	Comfort.reduced_motion = true
 	mb.state = Miniboss.State.STALK
 	mb._clock = 0.0
 	mb._model_pose(0.0)
@@ -284,10 +304,10 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 		mb._model_pose(1.0 / 60.0)
 	var calm_body_y := rig_skel.get_bone_pose_position(body_bone).y
 	var calm_fist_pos := rig_skel.get_bone_pose_position(fist_bone)
-	t.check("Miniboss secondary breathing stays frozen under UiTokens.reduced_motion",
+	t.check("Miniboss secondary breathing stays frozen under Comfort.reduced_motion",
 		is_equal_approx(calm_body_y, base_body_y) and calm_fist_pos.is_equal_approx(base_fist_pos))
 
-	UiTokens.reduced_motion = false
+	Comfort.reduced_motion = false
 	var max_body_delta := 0.0
 	var max_fist_delta := 0.0
 	for _k in 45:
@@ -324,11 +344,11 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 		and sheet_aabb.size.y > 0.45 and sheet_cols.is_empty() and sheet.material_override is ShaderMaterial,
 		"aabb=%s cols=%d" % [sheet_aabb, sheet_cols.size()])
 	_check_basis_det_positive("ReactorSheet", w_root)
-	UiTokens.reduced_motion = true
+	Comfort.reduced_motion = true
 	var calm_sheet_mat := Reactor._make_sheet_material(Reactor.SHEET_ALPHA, true)
-	t.check("ReactorSheet shader respects UiTokens.reduced_motion",
+	t.check("ReactorSheet shader respects Comfort.reduced_motion",
 		is_equal_approx(float(calm_sheet_mat.get_shader_parameter("motion")), 0.0))
-	UiTokens.reduced_motion = false
+	Comfort.reduced_motion = false
 	driver._close_sheet()
 	w_root.free()
 	fake_warden.free()
@@ -339,3 +359,6 @@ class _MockReactorWarden extends RefCounted:
 	var world_root: Node3D
 	var home := Vector3.ZERO
 	var terrain = null
+
+	func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> void:
+		FxLibrary.burst(parent, id, at, count, tint, toward, isolate)

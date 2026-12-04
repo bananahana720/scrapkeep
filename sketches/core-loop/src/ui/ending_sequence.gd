@@ -6,6 +6,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
@@ -109,8 +110,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	advance(0.0)
 	var audio = game.audio()
 	if audio != null:
-		audio._flush_flow()
-		audio.engine.menu_theme("summary", true)
+		audio.play_ending_summary()
 
 
 func _build_view() -> void:
@@ -139,7 +139,7 @@ func _build_view() -> void:
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_SKY
 	_environment.sky = Sky.new()
-	_environment.sky.sky_material = Palette.workshop_sky()
+	_environment.sky.sky_material = PaletteMaterials.workshop_sky()
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_energy = WorldLook.ENDING.energy
 	_environment.fog_enabled = true
@@ -306,7 +306,7 @@ func _place_crater() -> bool:
 	if _crater_serial:
 		_crater_placed = true
 		for path in _crater_requests:
-			var scene := load(path) as PackedScene
+			var scene := ModelFile.scene(path)
 			if scene != null:
 				_crater_files.append(scene)
 			else:
@@ -420,7 +420,7 @@ func _build_uncached(holder: Node3D, stage: int, world: int) -> void:
 	surface.generate_normals()
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = surface.commit()
-	mesh.material_override = Palette.ground_material()
+	mesh.material_override = PaletteMaterials.ground_material()
 	ground.add_child(mesh)
 	_dress_world(holder, stage, world)
 
@@ -463,8 +463,7 @@ func _load_park_heights(stage: int, map_id: String) -> PackedFloat32Array:
 			_park_heights[stage] = pg.heights
 			return pg.heights
 	if ParkTerrain.has_bake(map_id):
-		var dir := ParkTerrain.bake_dir(map_id)
-		var arr := ParkTerrain._read_zstd(dir + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+		var arr := ParkTerrain.baked_heights(map_id)
 		_park_heights[stage] = arr
 		return arr
 	return PackedFloat32Array()
@@ -519,7 +518,7 @@ func _build_park_ground(holder: Node3D, stage: int, world: int, map_id: String) 
 	holder.add_child(ground)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = surface.commit()
-	mesh.material_override = Palette.ground_material()
+	mesh.material_override = PaletteMaterials.ground_material()
 	ground.add_child(mesh)
 
 
@@ -556,7 +555,7 @@ func _build_crew() -> void:
 		_snapshot(body, companion, true)
 	else:
 		var path := CompanionBody.model_path(["ram_prow", "escape_rail"])
-		var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		var packed := ModelFile.scene(path)
 		if packed != null:
 			var model := packed.instantiate()
 			CompanionBody.dress_model(model)
@@ -709,7 +708,7 @@ func _enter_world(index: int) -> void:
 		return
 	_environment.ambient_light_color = Palette.SAND
 	_environment.fog_light_color = Palette.SAND
-	_environment.sky.sky_material = Palette.workshop_sky()
+	_environment.sky.sky_material = PaletteMaterials.workshop_sky()
 	_sun.light_color = Color(1.0, 0.95, 0.80)
 	_sun.rotation_degrees = Vector3(-38.0, 118.0, 0.0)
 
@@ -718,7 +717,7 @@ func _highdraft_light(stage: int) -> void:
 	var look := WorldLook.stage_look(stage, 3) if stage > 0 else WorldLook.row(3).merged(WorldLook.TIME_ROWS.dusk, true)
 	var time: String = look.get("time", "dusk")
 	if not _highdraft_skies.has(time):
-		var material := Palette.time_sky_material(HighdraftScenery._sky_material().panorama)
+		var material := PaletteMaterials.time_sky_material(HighdraftScenery._sky_material().panorama)
 		var graded := WorldLook.grade(look)
 		for key in graded:
 			material.set(key, graded[key])

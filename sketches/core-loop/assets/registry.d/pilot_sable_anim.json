@@ -1,0 +1,13 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/pilot_sable_anim.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd:PILOTS",
+   "provenance": {
+    "recipe": "tools/blender/anim_pilot_drop.py sable, then tools/blender/pilot_clips.py sable"
+   }
+  }
+ ]
+}

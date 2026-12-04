@@ -4,7 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const RunLog := preload("res://src/core/run_log.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 var t := T.new("pipe_vault_wall_test")
 
 # PARK-PIPEVAULT. A stage-5 floor run (SQ9 round 5) crossed the pipe vault's corner at 20 m/s and
@@ -80,7 +80,7 @@ func _run() -> void:
 # Rolls the ball at the face from `degrees` off its normal. The ball's centre meets the face
 # plane a radius out, at the face point. Scores the 0.15 s after the first contact.
 func _strike(face: Vector3, normal: Vector3, degrees: float) -> Dictionary:
-	var ball = game.player.active_body()
+	var ball = game.player.body()
 	var along := normal.cross(Vector3.UP)
 	var direction := (-normal * cos(deg_to_rad(degrees)) + along * sin(deg_to_rad(degrees))).normalized()
 	var velocity := direction * SPEED

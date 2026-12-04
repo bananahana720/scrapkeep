@@ -1,6 +1,7 @@
 extends Node3D
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -54,7 +55,7 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	if not _shown.has(key) and _stamp(enemy, String(READ_STATES.get(read, ""))):
 		_shown[key] = true
 	if known(armour):
-		for other in get_tree().get_nodes_in_group("enemy"):
+		for other in get_tree().get_nodes_in_group(Groups.ENEMY):
 			if other is Node3D and DamageFamilies.armour_of(other) == armour:
 				_badge(other)
 

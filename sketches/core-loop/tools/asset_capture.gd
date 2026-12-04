@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const PARK_MODELS := "res://assets/models/park/"
 
 const VERSION := 1
@@ -95,7 +96,7 @@ func _initialize() -> void:
 			return
 		quit(pair(base_dir, head_dir, out))
 		return
-	if out.is_empty() or subject_path.is_empty() or DisplayServer.get_name() == "headless":
+	if out.is_empty() or subject_path.is_empty() or AppShell.headless():
 		printerr("capture needs --out, --subject and a native display")
 		quit(2)
 		return
@@ -324,7 +325,7 @@ func _stage(id: String) -> void:
 	if id == "launch":
 		ball = terrain.drop_point(-53.85, -39.07, 3.0)
 	game.player.reset_to(ball)
-	game.player._visual_root.global_position = ball
+	game.player.place_drawn(ball)
 	var bay = game.world.bay
 	if Cams.is_bay(id):
 		var row: Dictionary = Cams.BAY[id]
@@ -333,7 +334,7 @@ func _stage(id: String) -> void:
 		bay._barge.position = Cams.BAY_HOME + row["barge"]
 		if row["ball"] != null:
 			game.player.reset_to(row["ball"])
-			game.player._visual_root.global_position = row["ball"]
+			game.player.place_drawn(row["ball"])
 	elif id == "moss":
 		bay.visible = true
 		bay._barge.visible = true
@@ -352,7 +353,7 @@ func _first_environment() -> Environment:
 
 func _hashes() -> Dictionary:
 	var result := {}
-	for path in ["tools/asset_capture.gd", "tools/capture_cameras.gd", "src/presentation/hero_assets.gd", "src/presentation/recipe_props.gd", "src/presentation/material_slots.gd", "src/presentation/bake_look.gd", "src/presentation/spillway_scenery.gd", "src/world/terrain.gd", "src/core/palette.gd"]:
+	for path in ["tools/asset_capture.gd", "tools/capture_cameras.gd", "src/presentation/hero_assets.gd", "src/presentation/recipe_props.gd", "src/presentation/material_slots.gd", "src/presentation/bake_look.gd", "src/presentation/spillway_scenery.gd", "src/world/terrain.gd", "src/core/palette.gd", "src/presentation/palette_materials.gd"]:
 		result[path] = FileAccess.get_sha256("res://" + path)
 	return result
 

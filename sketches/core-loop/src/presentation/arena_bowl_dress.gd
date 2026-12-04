@@ -2,6 +2,7 @@ extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
@@ -99,7 +100,7 @@ static func _read(path: String):
 	if not ResourceLoader.exists(path):
 		return null
 	if AppShell.headless():
-		return load(path) as PackedScene
+		return ModelFile.scene(path)
 	var status := ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
@@ -242,7 +243,7 @@ func _sign(parent: Node3D, font: Font, row: Dictionary) -> Label3D:
 
 
 func _parts(path: String, required: Array) -> Dictionary:
-	var reading := _open(path, load(path) as PackedScene if ResourceLoader.exists(path) else null, required)
+	var reading := _open(path, ModelFile.scene(path), required)
 	if reading.is_empty():
 		return {}
 	for view in reading.views:
@@ -276,23 +277,13 @@ func _take(view: MeshInstance3D, scene: Node, result: Dictionary) -> bool:
 		if arrays[Mesh.ARRAY_COLOR] == null or arrays[Mesh.ARRAY_COLOR].size() != arrays[Mesh.ARRAY_VERTEX].size():
 			return false
 		mesh.surface_set_material(surface, _slot_material(String(source.resource_name)))
-	result[String(view.name)] = {"mesh": mesh, "local": _relative(view, scene)}
+	result[String(view.name)] = {"mesh": mesh, "local": ModelFile.relative(view, scene)}
 	return true
 
 
 static func _close(reading: Dictionary, required: Array) -> Dictionary:
 	reading.scene.free()
 	return reading.result if reading.ok and reading.result.size() == required.size() else {}
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var transform := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			transform = walk.transform * transform
-		walk = walk.get_parent()
-	return transform
 
 
 func _slot_material(slot: String) -> StandardMaterial3D:
@@ -303,7 +294,7 @@ func _slot_material(slot: String) -> StandardMaterial3D:
 	material.metallic = SLOTS[slot].y
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if slot in ["foundry_steel", "foundry_copper"]:
-		material.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
+		material.albedo_texture = PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 		material.uv1_triplanar = true
 		material.uv1_scale = Vector3.ONE / 4.0
 	elif slot == "slag_glow":
@@ -323,10 +314,10 @@ func _surfaces(arena: Node3D) -> void:
 	var floor_mat := _slot_material("foundry_steel")
 	floor_mat.resource_name = "bowl_cast_floor"
 	floor_mat.albedo_color = Color("56594f")
-	floor_mat.albedo_texture = Palette.look_texture("riveted-gyro-metal", true)
+	floor_mat.albedo_texture = PaletteMaterials.look_texture("riveted-gyro-metal", true)
 	floor_mat.roughness = 0.93
 	floor_mat.uv1_scale = Vector3.ONE / 9.0
-	var bank_mat := Palette.ground_material().duplicate() as ShaderMaterial
+	var bank_mat := PaletteMaterials.ground_material().duplicate() as ShaderMaterial
 	bank_mat.resource_name = "bowl_sandstone_bank"
 	bank_mat.set_shader_parameter("cliff_only", true)
 	bank_mat.set_shader_parameter("local_pattern", true)

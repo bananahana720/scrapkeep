@@ -2,13 +2,14 @@
 extends SceneTree
 
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const TreeProblems := preload("res://tests/support/tree_problems.gd")
 const Tarn := preload("res://src/core/trees/tarn.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Triggers := preload("res://src/build/triggers.gd")
-const Registry := preload("res://src/core/content_registry.gd")
+const Registry := preload("res://tests/support/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
 # PC-TARN, 2026-10-11. Expected: 511 checks. Tree nodes are one-copy capped picks;
@@ -20,7 +21,7 @@ func _initialize() -> void:
 	var t := T.new("tarn_tree_depths_test")
 	var nodes: Array = Tarn.NODES
 	t.eq("30 nodes retain heap order", nodes.size(), 30)
-	t.eq("Tarn tree has no structural or proc-loop problems", UpgradeTree.problems("tarn"), [])
+	t.eq("Tarn tree has no structural or proc-loop problems", TreeProblems.problems("tarn"), [])
 	t.eq("Tarn has no unsafe route", UpgradeTree.safe_growth_problems("tarn"), [])
 	t.eq("proc chain cap remains one", Triggers.MAX_CHAIN_DEPTH, 1)
 	for n in nodes:
