@@ -29,7 +29,8 @@ const SHAPES := [
 	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
 	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
 		"file": 3, "name": 2, "list": 1},
-	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`", "file": 1, "name": 2},
+	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?! in `))*)",
+		"file": 1, "name": 2, "list": 3},
 ]
 const MIN_CITATIONS := 230
 
@@ -75,10 +76,20 @@ func _check_plants(t, sources: Dictionary) -> void:
 	t.eq("a list of names parses one citation per name", listed.size(), 3)
 	t.eq("symbol rule checks every name of a list", _missing(t, listed, sources),
 		["plant: src/world/terrain.gd _no_such_list_name (no such symbol)"] as Array[String])
+	var tail := _citations(t, "plant", "`src/world/terrain.gd` `grid_height`, `_no_such_tail_name` and `drop_point()`")
+	t.eq("a file then a list of names parses one citation per name", tail.size(), 3)
+	t.eq("symbol rule checks every name after a file", _missing(t, tail, sources),
+		["plant: src/world/terrain.gd _no_such_tail_name (no such symbol)"] as Array[String])
+	var own := _citations(t, "plant", "`terrain.gd` `grid_height`, `ROWS` in `src/presentation/music_rows.gd`")
+	t.eq("a name followed by its own file is not read into the list after a file", own.size(), 2)
+	t.eq("symbol rule checks that name in its own file", _missing(t, own, sources), [] as Array[String])
 	var commented := _citations(t, "plant", "(comment_only.gd only_in_comment) (comment_only.gd declared)")
 	var source := {"res://plant/comment_only.gd": "# only_in_comment\nfunc declared() -> void:\n\tpass\n"}
 	t.eq("symbol rule refuses a name found only in a comment", _missing(t, commented, source),
 		["plant: comment_only.gd only_in_comment (no such symbol)"] as Array[String])
+	var twins := {"res://plant/a/twin.gd": "const ONLY_A := 1\n", "res://plant/b/twin.gd": "const ONLY_B := 1\n"}
+	t.eq("symbol rule refuses a file name that more than one source holds", _missing(t, _citations(t, "plant", "(twin.gd ONLY_A) (a/twin.gd ONLY_A)"), twins),
+		["plant: twin.gd ONLY_A (2 files)"] as Array[String])
 
 
 func _check_read_failures(t) -> void:
@@ -114,14 +125,17 @@ func _citations(t, page: String, text: String) -> Array:
 func _missing(t, citations: Array, sources: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for citation in citations:
-		var why := "no such file"
+		var paths: Array[String] = []
 		for path: String in sources:
-			if not path.ends_with("/" + citation["file"]):
-				continue
+			if path.ends_with("/" + citation["file"]):
+				paths.append(path)
+		var why := ""
+		if paths.is_empty():
+			why = "no such file"
+		elif paths.size() > 1:
+			why = "%d files" % paths.size()
+		elif SourceScan.search(t, sources[paths[0]], "(?m)^[^#\\n]*\\b%s\\b" % citation["name"]).is_empty():
 			why = "no such symbol"
-			if not SourceScan.search(t, sources[path], "(?m)^[^#\\n]*\\b%s\\b" % citation["name"]).is_empty():
-				why = ""
-				break
 		if why != "":
 			out.append("%s: %s %s (%s)" % [citation["page"], citation["file"], citation["name"], why])
 	out.sort()
