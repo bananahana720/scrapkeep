@@ -4,6 +4,7 @@ extends SceneTree
 
 const Lamp := preload("res://src/combat/lamp_swarm.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_lamp_swarm.glb"
 # 2026-11-25 (W48-COMBAT): re-pinned _commit, _go_live, _live, on_struck for Flash-Focus Beam secondary attack.
 const BASE_FUNCTIONS := {
@@ -226,7 +227,7 @@ func _check_base(unit: Node3D) -> void:
 	var constants: Dictionary = unit.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		t.check("base constant " + key, constants.has(key) and is_equal_approx(constants[key], BASE_CONSTS[key]))
-	var source := FileAccess.get_file_as_string("res://src/combat/lamp_swarm.gd")
+	var source := SourceScan.text(t, "res://src/combat/lamp_swarm.gd")
 	for name in BASE_FUNCTIONS:
 		var block: String = "func " + name + source.get_slice("func " + name, 1).get_slice("\n\n", 0)
 		t.check("base gameplay " + name, block.strip_edges().sha256_text() == BASE_FUNCTIONS[name])

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
@@ -337,7 +338,7 @@ func _reticle(player) -> void:
 
 func _colours() -> void:
 	for path in SOURCES + ["res://src/ui/aim_reticle.gd"]:
-		var text := FileAccess.get_file_as_string(path)
+		var text := SourceScan.text(_t, path)
 		var literal := RegEx.create_from_string("Color\\(\\s*[0-9.]+\\s*,|Color\\(\"|Color\\(0x")
 		var offenders := 0
 		for line in text.split("\n"):
