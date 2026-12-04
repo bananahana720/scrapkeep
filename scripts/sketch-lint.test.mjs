@@ -2264,6 +2264,11 @@ test("baselineGrowth lets an offence move with a file split inside one directory
   );
   assert.deepEqual(baselineGrowth({ L16: ["src/a.gd"] }, { L16: ["src/b.gd"] }), []);
   assert.equal(baselineGrowth({ L16: ["src/a.gd"] }, { L16: ["src/b.gd", "src/c.gd"] }).length, 1);
+  assert.equal(baselineGrowth({ L1: ["moved/b.gd"] }, { L1: ["b.gd"] }).length, 1);
+  assert.deepEqual(
+    baselineGrowth({ L1: ["moved/b.gd"] }, { L1: ["b.gd"] }, new Map([["b.gd", "moved/b.gd"]])),
+    [],
+  );
 });
 
 test("baselineGrowth fails a list that holds one entry twice, even when a split excuses it, and a new rule's list too", () => {
