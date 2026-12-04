@@ -57,7 +57,7 @@ func sync_grapple_mutations() -> void:
 	var build_mod = ctx.build
 	var fx = build_mod.get("effects") if build_mod != null else null
 	if fx != null and fx.has_method("active_grapple_mutations") and ctx.run != null:
-		if fx.get("_held_parts") != ctx.run.parts:
+		if fx.held_parts != ctx.run.parts:
 			fx.refresh(ctx.run.parts)
 		slots = fx.active_grapple_mutations()
 	elif ctx.run != null:

@@ -56,7 +56,7 @@ var verbs := {}
 var micro_mutations := {}
 var grapple_mutations := {}
 var grapple_mutation_ids := {}
-var _held_parts: Array = []
+var held_parts: Array = []
 var procs := {}
 
 var _clock := 0.0
@@ -126,7 +126,7 @@ func refresh(held: Array) -> void:
 	for slot in grapple_mutations:
 		var gm: Dictionary = grapple_mutations[slot]
 		grapple_mutation_ids[String(gm["id"])] = gm
-	_held_parts = held.duplicate()
+	held_parts = held.duplicate()
 	var index := 0
 	for part_id in order:
 		if PartMutations.MICRO_MUTATIONS.has(part_id) or PartMutations.FLAT_MICRO_MUTATIONS.has(part_id):
@@ -192,7 +192,7 @@ func micro_mutation(part_id: String) -> Dictionary:
 
 
 func active_micro_mutations() -> Array:
-	return PartMutations.active_micro_mutations(_held_parts)
+	return PartMutations.active_micro_mutations(held_parts)
 
 
 func active_grapple_mutations() -> Dictionary:
@@ -216,7 +216,7 @@ static func part_synergy_info(part_id: String) -> Dictionary:
 
 
 func has_cross_synergy(id: String, context := {}) -> bool:
-	return Synergies.cross_system_awake(id, _held_parts, Callable(self, "part_synergy_info"), context)
+	return Synergies.cross_system_awake(id, held_parts, Callable(self, "part_synergy_info"), context)
 
 
 func part_copies(part_id: String) -> int:
@@ -382,7 +382,7 @@ func reset_run() -> void:
 	micro_mutations = {}
 	grapple_mutations = {}
 	grapple_mutation_ids = {}
-	_held_parts = []
+	held_parts = []
 
 
 func magnet_boost() -> float:

@@ -318,7 +318,7 @@ func _live(_delta: float) -> bool:
 				_grant_electric_aura(player, net)
 				_tear_all_shock()
 				return false
-			_tear(net)
+			tear(net)
 			continue
 		var n: Vector3 = net["normal"]
 		var out: Vector3 = v - n * v.dot(n) * (1.0 + SLING_KEEP)
@@ -395,7 +395,7 @@ func _settle() -> void:
 			net["mesh"].global_position = net["origin"]
 
 
-func _tear(net: Dictionary) -> void:
+func tear(net: Dictionary) -> void:
 	net["live"] = false
 	torn += 1
 	if is_instance_valid(net["mesh"]):
