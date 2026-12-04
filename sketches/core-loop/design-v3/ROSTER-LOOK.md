@@ -354,7 +354,7 @@ The slots are the shared table in `hero_assets.gd:84-99`. Materials come from a 
 
 **The intake coil.** Today's three mint field rings under the seat are not drawn on the mecha (`shell_base.py:194-196`). Section 0.7 allows light only at the working device, and the concept pictures show no coil. Separable extra: a mint coil on the bottom hub, if Andrew misses the magnet read.
 
-**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's paint set is petrol, oxide and bone (`common.PAINT_SET` in `tools/blender/common.py`), and the `paint_set` list in `tests/hero_assets_test.gd` fails any other paint vertex colour. HOBERMAN-BASE re-pins the test to add the two enamels and samples the mulberry from Tally's picture.
+**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's Blender paint set is petrol, oxide and bone (`common.PAINT_SET` in `tools/blender/common.py`). The `paint_set` list in `_check_models` (`tests/hero_assets_test.gd`) also holds the two enamels, `Palette.CHARCOAL` and the `MULBERRY` sampled from Tally's picture (the PD-0 re-pin of 10 October 2026), and fails any other paint vertex colour.
 
 **Value-opposite seat.** Lightness (L*) values computed from the hex colours:
 
