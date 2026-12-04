@@ -20,6 +20,7 @@ const BrindleRings := preload("res://tools/bot_brindle_rings.gd")
 const BotClimb := preload("res://tools/bot_climb.gd")
 const BotCadence := preload("res://tools/bot_cadence.gd")
 const BotGateProps := preload("res://tools/bot_gate_props.gd")
+const BotTreePicks := preload("res://tools/bot_tree_picks.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "traversal", "orbit", "terrain"]
@@ -212,9 +213,7 @@ var class_index := 0
 var rng := RandomNumberGenerator.new()
 var source := Intent.Scripted.new()
 var trace := false
-var tree_policy := "world_one"
-var tree_picks: Array[String] = []
-var late_offer_policy := ""
+var tree_picker: BotTreePicks
 var relay_stake := 0
 var loops
 var hands_off: Array = []
@@ -234,8 +233,6 @@ var _ram_tries := {}
 const RELAY_ARM_SECONDS := 150.0
 var _relay_clock := 0.0
 var _relay_closed := {}
-var late_offer_counts := {"offered": 0, "taken": 0, "declined": 0}
-var _tree_rng := RandomNumberGenerator.new()
 
 var stage_limit := STAGE_LIMIT
 var fight_limit := 0.0
@@ -424,18 +421,18 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	_cadence = BotCadence.new(game, source, seed_value, _totals)
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
-	_tree_rng.seed = hash(["tree", seed_number])
+	tree_picker = BotTreePicks.new(game, policy, seed_value)
 
 
 func start(resume := false) -> void:
 	wire(not resume)
 	if resume and game.flow.resume_run():
 		if game.player != null and game.player.tree != null:
-			tree_picks.assign(game.player.tree.path())
-		_wire_tree()
+			tree_picker.picks.assign(game.player.tree.path())
+		tree_picker.wire()
 		return
 	if resume:
-		_wire_tree()
+		tree_picker.wire()
 	game.flow.press_start()
 	game.flow.choose_class(class_index)
 
@@ -508,71 +505,10 @@ func wire(connect_tree := true) -> void:
 		_fair.loss(cause, float(amount))
 		if cause == "crane":
 			_boss_set("stolen", int(boss_note.get("stolen", 0)) + amount))
-	if late_offer_policy != "":
+	if tree_picker.late_offer_policy != "":
 		game.player.tree.late_offer = true
 	if connect_tree:
-		_wire_tree()
-
-
-func _wire_tree() -> void:
-	if tree_policy == "random":
-		_connect_optional("tree_offered", _on_tree_offered)
-		_answer_pending_tree()
-	elif tree_policy == "world_one" and policy != "traversal":
-		_connect_optional("tree_offered", _on_world_one_tree_offered)
-		_answer_pending_tree()
-
-
-func _on_world_one_tree_offered(for_class: String, depth: int, choices: Array) -> void:
-	if game.player != null and game.player.tree != null and game.player.tree.world_one:
-		_on_tree_offered(for_class, depth, choices)
-
-
-func _on_tree_offered(_class_id: String, depth: int, choices: Array) -> void:
-	if choices.is_empty():
-		return
-	var tree = game.player.tree
-	if late_offer_policy != "" and tree.offer_kind(depth) == tree.OFFER_TAKE_OR_SKIP:
-		late_offer_counts["offered"] += 1
-		if late_offer_policy == "skip":
-			if tree.skip():
-				late_offer_counts["declined"] += 1
-			return
-		if tree.pick(String(choices[0])):
-			tree_picks.append(String(choices[0]))
-			late_offer_counts["taken"] += 1
-		return
-	var choice := ""
-	if tree.world_one and depth == 1 and choices.size() == 2:
-		var roster_n := maxi(ClassDef.all().size(), 1)
-		choice = String(choices[posmod(seed_value + floori(float(seed_value) / float(roster_n)), choices.size())])
-	else:
-		choice = String(choices[_tree_rng.randi() % choices.size()])
-	if tree.pick(choice):
-		tree_picks.append(choice)
-
-
-func _answer_pending_tree() -> void:
-	if tree_policy not in ["random", "world_one"] or (tree_policy == "world_one" and policy == "traversal"):
-		return
-	var player = game.get("player") if game != null else null
-	var tree = player.get("tree") if player != null else null
-	if tree == null or not tree.pending():
-		return
-	if tree_policy == "world_one" and not tree.world_one:
-		return
-	var guard := 0
-	while tree.pending() and guard < 8:
-		guard += 1
-		var depth: int = tree.picks.size() + 1
-		var offered: Array = tree.offered(tree.class_id, depth)
-		if offered.is_empty():
-			break
-		var ids: Array = offered.map(func(n): return String(n["id"]))
-		var before: int = tree.picks.size()
-		_on_tree_offered(tree.class_id, depth, ids)
-		if tree.picks.size() == before:
-			break
+		tree_picker.wire()
 
 
 func _connect_optional(signal_name: String, handler: Callable) -> void:
@@ -631,8 +567,7 @@ func tick(delta: float) -> bool:
 	if not flow.in_play():
 		source.hold = {}
 		return false
-	if tree_policy in ["random", "world_one"] and game.player != null and game.player.tree != null and game.player.tree.pending():
-		_answer_pending_tree()
+	tree_picker.answer_pending()
 	if policy == "completionist" and state not in ["stage", "beacon"]:
 		_clear_chain_hand()
 	if flow.in_stage() and game.run.stage_time > _stage_cap():
@@ -4035,13 +3970,13 @@ func record(wall_seconds: float) -> Dictionary:
 		"shots": _totals["shots"], "kills": game.run.kills, "ultimates": _totals["ultimates"], "ult_presses": _totals["ult_presses"],
 		"cadence_windows": _totals["cadence_windows"], "cadence_hits": _totals["cadence_hits"],
 		"active_presses": _totals["active_presses"],
-		"tree_picks": tree_picks.duplicate(),
+		"tree_picks": tree_picker.picks.duplicate(),
 		"ult_fill_s": _fills, "play_s": snappedf(_play_clock, 0.01),
 		"ult_sources": _meter_sources(), "ult_sources_first_fill": _first_fill_sources,
 	}
-	if late_offer_policy != "":
-		row["late_offer"] = {"policy": late_offer_policy, "tree_picks": tree_picks.size()}
-		row["late_offer"].merge(late_offer_counts)
+	if tree_picker.late_offer_policy != "":
+		row["late_offer"] = {"policy": tree_picker.late_offer_policy, "tree_picks": tree_picker.picks.size()}
+		row["late_offer"].merge(tree_picker.late_offer_counts)
 	var dials := ChallengeDials.describe()
 	if not dials.is_empty():
 		row["dials"] = dials

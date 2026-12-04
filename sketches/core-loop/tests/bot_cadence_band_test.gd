@@ -687,38 +687,37 @@ func _check_world_one_tree_pair_picks() -> void:
 			tree.max_depth = UpgradeTree.WORLD_ONE_DEPTHS
 			tree.reset(pilot)
 			var drv = _make_driver("expert", 1, sd)
-			drv.tree_policy = "world_one"
+			drv.tree_picker.policy = "world_one"
 			tree.open_checkpoint()
-			drv._answer_pending_tree()
+			drv.tree_picker.answer_pending()
 			_t.check("%s seed %d Depth-1 pick clears pending" % [pilot, sd],
-				not tree.pending() and drv.tree_picks.size() == 1 and tree.picks.size() == 1,
-				"pending=%s picks=%s" % [tree.pending(), drv.tree_picks])
-			if drv.tree_picks.size() >= 1:
-				var d1: String = drv.tree_picks[0]
+				not tree.pending() and drv.tree_picker.picks.size() == 1 and tree.picks.size() == 1,
+				"pending=%s picks=%s" % [tree.pending(), drv.tree_picker.picks])
+			if drv.tree_picker.picks.size() >= 1:
+				var d1: String = drv.tree_picker.picks[0]
 				seen_d1[d1] = true
 			tree.open_checkpoint()
-			drv._answer_pending_tree()
+			drv.tree_picker.answer_pending()
 			_t.check("%s seed %d Depth-2 moved perk clears pending and follows valid World-1 path" % [pilot, sd],
-				not tree.pending() and drv.tree_picks.size() == 2
-				and UpgradeTree.path_to(pilot, drv.tree_picks[1], true) == drv.tree_picks,
-				"picks=%s path=%s" % [drv.tree_picks, UpgradeTree.path_to(pilot, drv.tree_picks[1], true) if drv.tree_picks.size() >= 2 else []])
-			if drv.tree_picks.size() >= 2:
-				seen_d2[drv.tree_picks[1]] = true
+				not tree.pending() and drv.tree_picker.picks.size() == 2
+				and UpgradeTree.path_to(pilot, drv.tree_picker.picks[1], true) == drv.tree_picker.picks,
+				"picks=%s path=%s" % [drv.tree_picker.picks, UpgradeTree.path_to(pilot, drv.tree_picker.picks[1], true) if drv.tree_picker.picks.size() >= 2 else []])
+			if drv.tree_picker.picks.size() >= 2:
+				seen_d2[drv.tree_picker.picks[1]] = true
 		var want: Array = expected_pairs[pilot]
 		_t.check("%s exercises both opposite-feel Depth-1 keystones %s" % [pilot, want],
 			seen_d1.has(want[0]) and seen_d1.has(want[1]), "seen %s" % [seen_d1.keys()])
 		_t.check("%s navigates Depth-2 moved perks cleanly" % pilot,
 			seen_d2.size() >= 2, "seen depth-2 %s" % [seen_d2.keys()])
-	# Unrecognized non-empty tree_policy must not answer pending offers.
 	tree.world_one = true
 	tree.max_depth = UpgradeTree.WORLD_ONE_DEPTHS
 	tree.reset("runner_gunner")
 	tree.open_checkpoint()
 	var bad_drv = _make_driver("expert", 1, 1)
-	bad_drv.tree_policy = "bogus_policy"
-	bad_drv._answer_pending_tree()
+	bad_drv.tree_picker.policy = "bogus_policy"
+	bad_drv.tree_picker.answer_pending()
 	_t.check("unrecognized tree_policy leaves pending offer untouched",
-		tree.pending() and bad_drv.tree_picks.is_empty(), "pending=%s picks=%s" % [tree.pending(), bad_drv.tree_picks])
+		tree.pending() and bad_drv.tree_picker.picks.is_empty(), "pending=%s picks=%s" % [tree.pending(), bad_drv.tree_picker.picks])
 	tree.reset("pylon_engineer")
 	_game.combat.rebuild_patterns()
 
@@ -736,11 +735,11 @@ func _check_mixed_roster_depth1_coverage() -> void:
 		tree.max_depth = UpgradeTree.WORLD_ONE_DEPTHS
 		tree.reset(pilot)
 		var drv = _make_driver("expert", 1, sd)
-		drv.tree_policy = "world_one"
+		drv.tree_picker.policy = "world_one"
 		tree.open_checkpoint()
-		drv._answer_pending_tree()
-		if drv.tree_picks.size() == 1:
-			var k := String(drv.tree_picks[0])
+		drv.tree_picker.answer_pending()
+		if drv.tree_picker.picks.size() == 1:
+			var k := String(drv.tree_picker.picks[0])
 			counts[k] = int(counts.get(k, 0)) + 1
 	var all_twelve := [
 		"r_fan_hammer", "r_big_iron", "s_static_flutter", "s_rail_lance",
@@ -805,10 +804,10 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 		drv.start(true)
 		var tree = rg.player.tree
 		var no_warn: bool = not rg.flow._warned.has("resume_pick")
-		var kept: bool = tree.path() == want_picks and drv.tree_picks == want_picks and not tree.pending()
+		var kept: bool = tree.path() == want_picks and drv.tree_picker.picks == want_picks and not tree.pending()
 		_t.check("seed %d start(true) preserves saved World-1 Stage 2 tree without warnings" % sd,
 			no_warn and kept and rg.run.stage == 2,
-			"stage=%d warned=%s tree=%s drv=%s pending=%s" % [rg.run.stage, rg.flow._warned.keys(), tree.path(), drv.tree_picks, tree.pending()])
+			"stage=%d warned=%s tree=%s drv=%s pending=%s" % [rg.run.stage, rg.flow._warned.keys(), tree.path(), drv.tree_picker.picks, tree.pending()])
 		rg.free()
 
 	# Also verify a resumed entrance with an unpaid owed Depth-2 checkpoint preserves Depth 1
@@ -854,9 +853,9 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 	_t.check("start(true) with owed Depth-2 checkpoint preserves Depth 1 and answers Depth 2 cleanly",
 		not org.flow._warned.has("resume_pick") and not otree.pending()
 		and otree.path().size() == 2 and otree.path()[0] == "t_saw_flurry"
-		and odrv.tree_picks == otree.path()
+		and odrv.tree_picker.picks == otree.path()
 		and UpgradeTree.path_to("tarn", otree.path()[1], true) == otree.path(),
-		"warned=%s tree=%s drv=%s pending=%s" % [org.flow._warned.keys(), otree.path(), odrv.tree_picks, otree.pending()])
+		"warned=%s tree=%s drv=%s pending=%s" % [org.flow._warned.keys(), otree.path(), odrv.tree_picker.picks, otree.pending()])
 	org.free()
 
 	for p in [save_path, save_path + ".prev", save_path + ".bak", owed_save_path, owed_save_path + ".prev", owed_save_path + ".bak"]:
