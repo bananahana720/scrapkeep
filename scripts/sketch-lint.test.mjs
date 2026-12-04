@@ -45,6 +45,7 @@ import {
   lintL20,
   lintL23,
   lintL25,
+  lintL27,
   lintPreloadedTestSupport,
   lintSketch,
   lintTrackedUids,
@@ -744,6 +745,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L22: [],
     L23: [],
     L24: [],
+    L27: [],
   });
 });
 
@@ -2172,6 +2174,139 @@ test("L23 passes the checked-out tree against its list, which holds the one core
       () => true,
     ).map((item) => `${item.rule} ${item.path}`),
     [`L23 ${l23Core}/palette.gd`],
+  );
+});
+
+const l27Src = "sketches/core-loop/src";
+
+test("L27 fails a script under src/movement, build, combat, boss or world that names a screen widget as a constructor, a base class, a type, a typed array or a cast", () => {
+  const forms = {
+    "movement/constructor.gd": "extends RefCounted\nvar l := Label.new()\n",
+    "build/base.gd": "extends Control\n",
+    "combat/type.gd": "extends RefCounted\nvar layer: CanvasLayer\n",
+    "boss/typed_array.gd": "extends RefCounted\nvar rows: Array[VBoxContainer] = []\n",
+    "world/cast.gd": "extends RefCounted\nvar box = style as StyleBoxFlat\n",
+  };
+  const files = Object.entries(forms).map(([name, text]) => ({
+    path: `${l27Src}/${name}`,
+    text,
+  }));
+  assert.deepEqual(
+    lintL27(files).map((item) => `${item.rule} ${item.path.slice(l27Src.length + 1)}:${item.line}`),
+    [
+      "L27 movement/constructor.gd:2",
+      "L27 build/base.gd:1",
+      "L27 combat/type.gd:2",
+      "L27 boss/typed_array.gd:2",
+      "L27 world/cast.gd:2",
+    ],
+  );
+  assert.equal(
+    lintL27(files)[0].message,
+    "names Label, which only screen code needs; src/movement sits below presentation and ui (adr/TADR-014-source-layer-order.md).\n    Build the widget in presentation or ui and hand in what it needs, or move the script up; never list the file",
+  );
+  const every = [
+    "Theme",
+    "StyleBoxFlat",
+    "Font",
+    "FontFile",
+    "FontVariation",
+    "SystemFont",
+    "Control",
+    "HBoxContainer",
+    "Button",
+    "CheckButton",
+    "CheckBox",
+    "Label",
+    "RichTextLabel",
+    "Panel",
+    "ColorRect",
+    "LineEdit",
+    "TextEdit",
+    "TextureProgressBar",
+    "HSlider",
+    "VSeparator",
+    "SpinBox",
+    "CanvasLayer",
+  ];
+  assert.deepEqual(
+    lintL27([
+      {
+        path: `${l27Src}/world/every.gd`,
+        text: `extends RefCounted\n${every.map((name, at) => `var w${at}: ${name}`).join("\n")}\n`,
+      },
+    ]).map((item) => item.message.split(", which")[0].slice("names ".length)),
+    every,
+  );
+});
+
+test("L27 passes meshes, materials and drawing classes in those layers, widget names in strings and comments, and widgets built under src/core, presentation, ui and the top layer", () => {
+  const files = [
+    {
+      path: `${l27Src}/world/meshes.gd`,
+      text: "extends Node3D\nvar node := MeshInstance3D.new()\nvar mat := StandardMaterial3D.new()\nvar box := BoxMesh.new()\nvar tool := SurfaceTool.new()\nvar tag := Label3D.new()\nvar tex := ImageTexture.create_from_image(img)\nvar dot: Node2D\nfunc seen(n: Node) -> bool:\n\treturn n is CanvasItem\n",
+    },
+    {
+      path: `${l27Src}/boss/quoted.gd`,
+      text: 'extends RefCounted\n# builds a Label and a Control\nconst NOTE := """\nA Panel and a Theme\n"""\nconst KIND := "Label.new()"\nvar _label := ""\nvar _panel_count := 0\nfunc f(n: Node) -> Array:\n\treturn n.find_children("*", "Label")\n',
+    },
+    ...["core", "presentation", "ui", "boot", "dev", "experimental"].map((dir) => ({
+      path: `${l27Src}/${dir}/widget.gd`,
+      text: "extends Control\nvar l := Label.new()\n",
+    })),
+    { path: `${l27Src}/game.gd`, text: "extends Node\nvar l := Label.new()\n" },
+  ];
+  assert.deepEqual(lintL27(files), []);
+});
+
+test("L27 fails when it reads no script under src/movement, build, combat, boss or world", () => {
+  for (const files of [
+    [],
+    [
+      { path: `${l27Src}/core/run.gd`, text: "extends RefCounted\n" },
+      { path: `${l27Src}/ui/hud.gd`, text: "extends Control\n" },
+      { path: "sketches/core-loop/tests/world/camp_test.gd", text: "extends Control\n" },
+    ],
+  ])
+    assert.deepEqual(
+      lintL27(files).map((item) => formatFinding(item)),
+      [
+        "L27 sketches/core-loop/src:1 read no scripts under src/movement, src/build, src/combat, src/boss, src/world, so L27 checked nothing; run the lint from a full checkout",
+      ],
+    );
+});
+
+test("L27 passes the checked-out tree against its list, which holds the nine scripts between core and presentation that build or name screen widgets, and fails a tenth", () => {
+  const baseline = JSON.parse(
+    readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
+  );
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L27");
+  assert.deepEqual(
+    baselineFrom(raw).L27,
+    [
+      "boss/boss_card.gd",
+      "boss/mind_dress.gd",
+      "boss/waking_dress.gd",
+      "build/fabricators.gd",
+      "build/reward_gates.gd",
+      "world/camp_hub.gd",
+      "world/camp_sandbox.gd",
+      "world/device.gd",
+      "world/victory_lap.gd",
+    ].map((rel) => `${l27Src}/${rel}`),
+  );
+  assert.deepEqual(baseline.L27, baselineFrom(raw).L27);
+  assert.deepEqual(
+    applyBaseline(raw, { L27: baseline.L27 }, () => true),
+    [],
+  );
+  assert.deepEqual(
+    applyBaseline(
+      [...raw, { ...raw[0], path: `${l27Src}/world/bay.gd` }],
+      { L27: baseline.L27 },
+      () => true,
+    ).map((item) => `${item.rule} ${item.path}`),
+    [`L27 ${l27Src}/world/bay.gd`],
   );
 });
 
