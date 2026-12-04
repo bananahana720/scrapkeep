@@ -10,9 +10,9 @@ You drop in at dawn onto a survey deck on the top shelf, 1.3 km north of the dam
 
 ## 2. Arizona landform and society layer
 
-**Landforms** (PARK.md:73). Slickrock domes and a ramped top shelf; two slot canyons and a lined arroyo cut into a 100 m plateau; a river canyon and an east side gorge (`river_canyon`, a landform this pass adds to PARK.md 2.2 so the horseshoe bend stays stage 2's); a mesa-rim west wall; the dam face and its plunge pool (`dam_face`); a spillway tunnel through the west abutment. The canyon floor sits near y 0, the plateau at y 100, the top shelf at y 150 on its north edge. A `ramp` or `drop` stamp falls by its height from its start to its end along its yaw (a convention this draft proposes for the bake, PARK.md:236 leaves it open).
+**Landforms** (PARK.md section 2.2). Slickrock domes and a ramped top shelf; two slot canyons and a lined arroyo cut into a 100 m plateau; a river canyon and an east side gorge (`river_canyon`, a landform this pass adds to PARK.md 2.2 so the horseshoe bend stays stage 2's); a mesa-rim west wall; the dam face and its plunge pool (`dam_face`); a spillway tunnel through the west abutment. The canyon floor sits near y 0, the plateau at y 100, the top shelf at y 150 on its north edge. A `ramp` or `drop` stamp falls by its height from its start to its end along its yaw (a convention this draft proposes for the bake, PARK.md section 3 leaves it open).
 
-**Society layers** (PARK.md:74, 301).
+**Society layers** (PARK.md sections 2.2 and 4).
 
 | Society | Where | What it left |
 | --- | --- | --- |
@@ -23,13 +23,13 @@ You drop in at dawn onto a survey deck on the top shelf, 1.3 km north of the dam
 | `ancient` | the Eye's carved marks, the vent pits at the dam's east toe, the relic itself | uranium-glass green (#9dff3c) seams; the thing that woke |
 | `fleet` | nothing at start; a dropship lands on the east bench at tier 1 | a crew home |
 
-The guardrail holds: the cliff rooms house no home, are no event's site, and carry only `ref_` fragments. The canal lips are dam-era concrete, so world 1 shows each real culture once: the cliff builders here, the canal builders on stage 2. The lobbers live on the dam-era service ledge, not in the rooms (PARK.md:589).
+The guardrail holds: the cliff rooms house no home, are no event's site, and carry only `ref_` fragments. The canal lips are dam-era concrete, so world 1 shows each real culture once: the cliff builders here, the canal builders on stage 2. The lobbers live on the dam-era service ledge, not in the rooms (PARK.md section 13, item 1).
 
 ## 3. The hero landmark and the Warden's mounting
 
-**The spillway dam** (`landmark_dam`, `hero_landmark` budget, PARK.md:490). A curved concrete arch 320 m along the crest and 120 m tall, centred at [0, 620], facing -z (yaw 180) toward the whole park. Its crest sits at y 121, above the plateau's y 100, so the crest line and its two gate towers break the skyline from every open cell on the plateau. `sight_top` is [0, 141, 640], the gate tower tops. `light` is `ancient_beam`: a uranium-glass green column rises from the relic past the crest, so the dam reads through the monsoon haze at tier 2.
+**The spillway dam** (`landmark_dam`, `hero_landmark` budget, PARK.md section 9). A curved concrete arch 320 m along the crest and 120 m tall, centred at [0, 620], facing -z (yaw 180) toward the whole park. Its crest sits at y 121, above the plateau's y 100, so the crest line and its two gate towers break the skyline from every open cell on the plateau. `sight_top` is [0, 141, 640], the gate tower tops. `light` is `ancient_beam`: a uranium-glass green column rises from the relic past the crest, so the dam reads through the monsoon haze at tier 2.
 
-**The mounting, `dam_face`** (PARK.md:424). The relic clamps to the face's centreline, anchor [0, 22, 590], 22 m above the toe apron. The face is a quarter pipe: it curves from flat at the toe (z 560) to vertical at about 30 m up. The engage ring is centred on the toe apron at [0, 575] with `reach_m` 30, the same radius as today's `beacon_radius` (the stage 1 row of `DEFS` in `alpha_defs.gd`), so the pulse ring and the posture bands keep today's geometry.
+**The mounting, `dam_face`** (PARK.md section 7). The relic clamps to the face's centreline, anchor [0, 22, 590], 22 m above the toe apron. The face is a quarter pipe: it curves from flat at the toe (z 560) to vertical at about 30 m up. The engage ring is centred on the toe apron at [0, 575] with `reach_m` 30, the same radius as today's `beacon_radius` (the stage 1 row of `DEFS` in `alpha_defs.gd`), so the pulse ring and the posture bands keep today's geometry.
 
 **What the mounting adds.** On every pulse the two spillway gates over the relic open and a 24 m wide water sheet runs down the face for 3 s. The sheet is a ride, not a push: a ball that enters it from the apron rides up the face along the sheet to the relic's core height, keeping its planar speed. Missing the sheet costs nothing, because the dry face is still a quarter pipe. The full rule lives in `design-v3/wardens/reactor.md`.
 
@@ -216,7 +216,7 @@ The shipped rows are in `src/world/park/park_dam.json`; this table follows that 
 
 `toe_vent_pits` moved 25 m east to [190, 430] in round 3. Its 50 by 50 m footprint has 10.448 m of clearance from Cannon, the nearest pilot or floor corridor. `park_events_test.gd` requires `toe_vents_wake` to announce, telegraph and land once with all seven corridors present.
 
-Both floods hold 1.2 m of water, the depth a ball rolls out of (PARK.md section 2.4), so the pool and the wash slow a ball and never trap it. `dome_lightning` waits for tier 3, which exists only with veto item 16 (PARK.md:588). World 1 fields no deflector.
+Both floods hold 1.2 m of water, the depth a ball rolls out of (PARK.md section 2.4), so the pool and the wash slow a ball and never trap it. `dome_lightning` waits for tier 3, which exists only with veto item 16 (PARK.md section 11). World 1 fields no deflector.
 
 ## 7. `home_rows` (5 homes, one per kind)
 
@@ -328,7 +328,7 @@ The shipped pilot lines (`assets/park/park_dam/lines.json`):
 
 ## 10. Music arc
 
-The stage keeps its row: theme 0, `spillway` (the stage 1 row of `DEFS` in `alpha_defs.gd`; `THEMES` in `harmony.gd`), the 172 BPM D Dorian band (MUSIC-GEMS.md:11). Cue ids are proposals for the `CUES` table KE8 adds (PARK.md:540).
+The stage keeps its row: theme 0, `spillway` (the stage 1 row of `DEFS` in `alpha_defs.gd`; `THEMES` in `harmony.gd`), the 172 BPM D Dorian band (MUSIC-GEMS.md:11). Cue ids are proposals for the `CUES` table KE8 adds (PARK.md section 10).
 
 | Where or when | What the music does |
 | --- | --- |
@@ -338,7 +338,7 @@ The stage keeps its row: theme 0, `spillway` (the stage 1 row of `DEFS` in `alph
 | The Eye | A one-bar low-pass dip inside the tunnel, opening on the far side (cue `eye_filter`) |
 | Leaving the Eye's south mouth, once per run | The Mind's first musical quote (Andrew's Q9), `layer_mind_quote_spillway` from row `eye_mouth` (section 16); the file renders on #12. On its first beat the crest crane's empty jib swings round toward the Eye |
 | The canyon floor, first touch | The B section lands as the ball first reaches y 10 or lower (cue `canyon_floor`) |
-| Flood, flash flood | Stage-band riser over the lead, `drop_flood` on the landing (PARK.md:310) |
+| Flood, flash flood | Stage-band riser over the lead, `drop_flood` on the landing (PARK.md section 5) |
 | Lightning | A stinger on the beat |
 | Dropship | Brindle's anvil and brass, one layer (SOUND-STORY.md:74) |
 | Vent pits wake | The reactor's Ab pedal under the band while the vent charges, the Geiger tick speeding toward the eruption (SOUND-STORY.md:59, 140). The first time the player hears the Warden's colour |
@@ -351,7 +351,7 @@ The stage keeps its row: theme 0, `spillway` (the stage 1 row of `DEFS` in `alph
 
 ## 11. Codex fragments from the society layer
 
-Draft text for the lore pass, in the tone of `SOUND-STORY.md:212`. Fragment ids are new; KD1 adds them through whatever fragment table the codex unit picks. The `ref_` texts describe technique only and need a fact check before they ship (PARK.md:301).
+Draft text for the lore pass, in the tone of `SOUND-STORY.md:212`. Fragment ids are new; KD1 adds them through whatever fragment table the codex unit picks. The `ref_` texts describe technique only and need a fact check before they ship (PARK.md section 4).
 
 | Id | Found at | Draft text |
 | --- | --- | --- |
@@ -376,13 +376,13 @@ Draft text for the lore pass, in the tone of `SOUND-STORY.md:212`. Fragment ids 
 
 ## 12. What stays from today's stage, and what has no table yet
 
-**Stays on the stage row** (the stage 1 row of `DEFS` in `alpha_defs.gd`): stage 1, world 1, `warden_family` `reactor`, `ancient` `reactor_relic`, plating 105, hp 650, `beacon_seconds` 25, posture curve 2.0 with `ram_shatters` false, `PRESSURE[0]`, `PACKS` and `ELITE` (`PRESSURE`, `PACKS` and `ELITE` in `alpha_defs.gd`). The display name changes to "Spillway: the dam" and the map id to `park_dam` at KD7 (PARK.md:428, 586, 631). Music stays theme 0, `spillway`.
+**Stays on the stage row** (the stage 1 row of `DEFS` in `alpha_defs.gd`): stage 1, world 1, `warden_family` `reactor`, `ancient` `reactor_relic`, plating 105, hp 650, `beacon_seconds` 25, posture curve 2.0 with `ram_shatters` false, `PRESSURE[0]`, `PACKS` and `ELITE` (`PRESSURE`, `PACKS` and `ELITE` in `alpha_defs.gd`). The display name changes to "Spillway: the dam" and the map id to `park_dam` at KD7 (PARK.md sections 6, 10 and 11). Music stays theme 0, `spillway`.
 
 **Warden band timing.** `SPILLWAY_SKIPPER_S` is 45 to 90 s (`SPILLWAY_SKIPPER_S` in `tests/alpha_posture_bands_test.gd`), measured as stage clock at the break less the bot's turn to the Warden (`_fights()` in `alpha_posture_bands_test.gd`). The face mounting changes how the ball reaches the core, so KF2 re-measures it on `--table=park` and re-pins with a dated header; the window stays unless the median leaves it. The slice cell in `PICK`, `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd` is untouched by this stage.
 
 **Tests to re-pin** (names from the `tests/` listing; KD1 confirms which pin stage 1 values): `alpha_posture_bands_test.gd`, `world_one_wardens_test.gd`, `world_warden_flow_test.gd`, `stage_bay_test.gd`, `warden_ring_test.gd`, `hero_warden_assets_test.gd`, and the win proof on `--table=park`.
 
-**Fields today's map carries that the park file has no table for** (park_map fills only the list at PARK.md:216):
+**Fields today's map carries that the park file has no table for** (park_map fills only the list in PARK.md section 2.9):
 
 | Field | Today | Proposal |
 | --- | --- | --- |
@@ -614,7 +614,7 @@ The shipped park file:
 
 ## 14. Storyboard
 
-Board `park-1-park_dam`, panels per PARK.md:406. `p1_overhead` was planned to be plotted from section 13 by `tools/park_plot.py` (an unbuilt helper not in this checkout); the rest are generated. The concept board `artifacts/local/alpha/push/w13/concepts/boards/park-w1.json` carries three vista subjects for this stage.
+Board `park-1-park_dam`, panels per PARK.md section 6.1. `p1_overhead` was planned to be plotted from section 13 by `tools/park_plot.py` (an unbuilt helper not in this checkout); the rest are generated. The concept board `artifacts/local/alpha/push/w13/concepts/boards/park-w1.json` carries three vista subjects for this stage.
 
 | Panel | Frame |
 | --- | --- |
@@ -643,7 +643,7 @@ Board `park-1-park_dam`, panels per PARK.md:406. `p1_overhead` was planned to be
 
 ## 15. Dressing pass, KD1-DRESS (2026-10-16)
 
-The dressing pilot for PARK.md:581's "then recipes swapped in and the bands met again". Base `cand/alpha-w15` at `e357a8c8`. Evidence: `/home/andrew/scratch/w15/kd1dress/` (scripts, logs and per-seed JSON; local, not committed).
+The dressing pilot for PARK.md section 10's "then recipes swapped in and the bands met again". Base `cand/alpha-w15` at `e357a8c8`. Evidence: `/home/andrew/scratch/w15/kd1dress/` (scripts, logs and per-seed JSON; local, not committed).
 
 **The rule applied.** A row swaps from `greybox:<element>` to a landform recipe only when both hold. First, this page or the PARK.md section 4 family names that recipe for the row's element and landform. Second, the recipe's GLB seats on the stage as placed today: `park_recipes.gd` puts a GLB row's node on the ground at the row's centre (`row_transform`, `place_row`'s `seat`) and its origin on the entry lip (`ride_frame`), and it never scales the GLB to the row's `size`. The read-only probe `swap_probe.gd` measured every named candidate against the committed bake and the seven lines (`swap_probe.log`). No footprint, stamp, ride, line or Warden number changed; the bake and graph moved only by the park file's hash (the graph does not read `recipe`).
 

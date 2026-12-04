@@ -29,7 +29,7 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 **The real place.** The sandstone buttes and spires of the Colorado Plateau's monument country, with hoodoo fields, goosenecks, tight meanders that flash floods cut into the rock, and summer monsoon storms that build every afternoon. The park takes the forms and the weather, not a real name (PARK.md veto 18, `BIBLE.md:979`).
 
-**The park disguise.** The bajada is one huge ramp: the whole stage falls 80 m toward the Crown. Buttes are banks and drops; hoodoo fields and needle fields are harpoon anchor fields (PARK.md:379); washes and the gooseneck are half-pipes; spires are swing posts. The animals' net returns once, slung between the two Gauntlet buttes.
+**The park disguise.** The bajada is one huge ramp: the whole stage falls 80 m toward the Crown. Buttes are banks and drops; hoodoo fields and needle fields are harpoon anchor fields (PARK.md section 6); washes and the gooseneck are half-pipes; spires are swing posts. The animals' net returns once, slung between the two Gauntlet buttes.
 
 **Who built what.**
 
@@ -41,7 +41,7 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 | `ancient` | the lens spire west of the needles; the three perch spires; the Crown itself | a lens seat, perch wear, a count | the Mind's hands, the eruption, the Warden |
 | the animals (no society id; filed under `none`) | the Gauntlet net and its balloon lift | net mends | the east fan's air route |
 
-**The guardrail, checked.** `alcove_ledge` is the only `ancestral_puebloan` row. It has no `home`, its fragment is `ref_alcove_masonry`, and no event row names it as a site (PARK.md:230). The anchors for that stretch are the natural rock horns above the alcove (`alcove_horns`, society `none`); the masonry carries no hardpoint or post. In game the alcove builders are a fictional people; the reference fragment describes the building technique only.
+**The guardrail, checked.** `alcove_ledge` is the only `ancestral_puebloan` row. It has no `home`, its fragment is `ref_alcove_masonry`, and no event row names it as a site (PARK.md section 2.10). The anchors for that stretch are the natural rock horns above the alcove (`alcove_horns`, society `none`); the masonry carries no hardpoint or post. In game the alcove builders are a fictional people; the reference fragment describes the building technique only.
 
 **Material read.** Red-orange sandstone going violet as the light fails; pale hoodoo caps; wet slickrock that mirrors the lightning. The Fleet in brass and soot. The ancients only in dull petrol enamel with uranium-glass green (#9dff3c) seams (`src/combat/warden_kit.gd`), which glow brighter as the sky darkens.
 
@@ -49,9 +49,9 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 **The Crown Spire.** A single sandstone spire, 330 m tall and 50 m across at its base, standing in a scoured slickrock bowl at the park's north end. A uranium-glass green beam rises from its tip (`light: "ancient_beam"`), and the storm's lightning prefers it. A Fleet lightning collector stands east of the Crown at [145,470], 64 m high. Its deck footprint stays outside the engage disc. The Fleet is harvesting the storm.
 
-**Why 330 m and not PARK.md's 300 m.** The sight rule asks for 85% of open cells (PARK.md:474). The bajada is open, but the Alcove, Signal and Gauntlet buttes cast shadows. With the buttes turned so their long axes point at the Crown and slimmed to 90 to 120 m wide, a 300 m spire reached about 0.85 in my rough model and 330 m reached 0.854 over 774 cells. The margin is thin. If KD6's real test misses, the first fix is lowering the Signal Butte; the second is 360 m.
+**Why 330 m and not PARK.md's 300 m.** The sight rule asks for 85% of open cells (PARK.md section 8). The bajada is open, but the Alcove, Signal and Gauntlet buttes cast shadows. With the buttes turned so their long axes point at the Crown and slimmed to 90 to 120 m wide, a 300 m spire reached about 0.85 in my rough model and 330 m reached 0.854 over 774 cells. The margin is thin. If KD6's real test misses, the first fix is lowering the Signal Butte; the second is 360 m.
 
-**The mounting, `spires`.** Three perch spires stand in the bowl, 45 m from the Crown's axis and 78 m from each other, their tops 12 m above the bowl rim (24 m above its floor). The hand perches on one, its lens at 18 m, and every 8 s it flies to the next (today's choir cycle, `ADAPT_CYCLE` in `src/combat/warden.gd`; PARK.md:429). The flight is a 3 s arc that peaks 15 m above the perches, so a latched ball is dragged at about 28 m/s, the blazing tier. The open lens seat is the current perch. A stagger stops the flight clock (`_step_choir()` in `warden.gd`); a stagger in flight knocks the hand down to the bowl floor (kind sheet section 3.2) and braces the hand against the ball's top habit (`_begin_stagger()` in `warden.gd`).
+**The mounting, `spires`.** Three perch spires stand in the bowl, 45 m from the Crown's axis and 78 m from each other, their tops 12 m above the bowl rim (24 m above its floor). The hand perches on one, its lens at 18 m, and every 8 s it flies to the next (today's choir cycle, `ADAPT_CYCLE` in `src/combat/warden.gd`; PARK.md section 7). The flight is a 3 s arc that peaks 15 m above the perches, so a latched ball is dragged at about 28 m/s, the blazing tier. The open lens seat is the current perch. A stagger stops the flight clock (`_step_choir()` in `warden.gd`); a stagger in flight knocks the hand down to the bowl floor (kind sheet section 3.2) and braces the hand against the ball's top habit (`_begin_stagger()` in `warden.gd`).
 
 **The arena.** The bowl is 600 m across and 12 m deep. The grading row is ground with a bowl stamp, so its footprint does not suppress the physical anchor posts. Its central 120 m engage disc rises only 1.916 m from the centre. The three perch anchors keep their original 45 m path and 18 m lens height. The perch rows build physical posts with no ground stamp, so their tips stay at 12 m while the fight floor remains continuous. The perch spires and the Crown are anchor fields: from the bowl floor beside a perch, its top is 24 to 33 m away, inside the 45 m rope (`SPECS` in `src/movement/tuning.gd`). The collector catwalk at [145,470], 64 m high, is outside the engage disc. A perch line remains the direct drop-finisher anchor over the hand. The `crown_updraft` thermal rises 120 m on the bowl's west side for a pilot who glides.
 
@@ -59,7 +59,7 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 **Shipped apron (PW2, 2026-10-16): `crown_apron` at [0, 731.5].** At [0, 730.5] the apron plateau and `crown_exit_bank` both claimed the 2 m bake row z=660: a stamp edge counts as inside (`offset()` in `src/world/park/park_stamps.gd`) and the bake adds offsets (`_stamp_ground()` in `tools/park_bake.gd`), so a 30 m high, 2 m thick wall stood 10 m before all three gates (terrain 52.9 m at z=660 against 21.9 and 22.9 m beside it). Moving the apron 1 m north leaves that row to the bank alone; `park_bake_spike_test` now fails any baked map with a one-cell wall like it.
 
-**After the break.** The hand drops off its perch into the bowl and goes dark; the three lens seats go dark with it. The beam stays. No event starts in the next 20 s (PARK.md:311). The gates lead on to the Mind's own arena, which stays authored and small (PARK.md:381; `src/boss/mind.gd`), and after the Mind to the ending bowl (PARK.md veto 13).
+**After the break.** The hand drops off its perch into the bowl and goes dark; the three lens seats go dark with it. The beam stays. No event starts in the next 20 s (PARK.md section 5). The gates lead on to the Mind's own arena, which stays authored and small (PARK.md section 6; `src/boss/mind.gd`), and after the Mind to the ending bowl (PARK.md veto 13).
 
 ## 3. Historical region design sketch
 
@@ -133,7 +133,7 @@ Read it as three fans between four waymarks. The Watch Butte's drop ramp funnels
 
 The following 29-row table is the original design draft. Current shipped rows are recorded in section 13; current measurements are in the round-7 qualification below. Conventions in the original design: `size` h of a stamped row is its height above the local ground: the bajada for most rows, the base plain at 0 m north of z 330. The `bajada` row is the ramp stamp everything else stands on. Rows that hang (the alcove ledge and horns, the Gauntlet net, the collector) carry an absolute `y`. These are 29 rows; KD6 grows them toward PARK.md 2.2's 40 to 70 with detail rows.
 
-**Anchor cover.** The max anchor gap is 40 m (PARK.md:464), and walkable ground is not a target (`design-v3/TRAVERSAL.md:14`). The bajada is wide open, so `bajada_blocks` scatters fallen sandstone blocks 8 to 12 m tall on an 80 m jittered lattice across it: each block is a target, and no point on the fan is more than about 45 m from one. Elsewhere the hoodoos, needles, spires and butte faces carry the anchors. The blocks are what the buttes shed, so the anchors explain themselves.
+**Anchor cover.** The max anchor gap is 40 m (PARK.md section 8), and walkable ground is not a target (`design-v3/TRAVERSAL.md:14`). The bajada is wide open, so `bajada_blocks` scatters fallen sandstone blocks 8 to 12 m tall on an 80 m jittered lattice across it: each block is a target, and no point on the fan is more than about 45 m from one. Elsewhere the hoodoos, needles, spires and butte faces carry the anchors. The blocks are what the buttes shed, so the anchors explain themselves.
 
 | id | element / landform | society | at, y | size l x h x w, yaw | verb, ride fact | stamp, budget | routes | home | fragment |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -292,7 +292,7 @@ The park file declares `dusk`. The native, headless checks below do not qualify 
 | cannon | S, meander, B | 1519 | 1070 | 1.42 | 490, 471, 557 | 58 to 76 s | 24 s, 24 s, 28 s |
 | floor | S, meander, C | 1291 | 1070 | 1.21 | 490, 471, 329 | 50 to 65 s | 24 s, 24 s, 16 s |
 
-The original design estimated every pilot line inside PARK.md's ratio band of 1.3 to 2.0 (PARK.md:466). The floor line is held to its own bar: reach the Warden within twice the pilot median (PARK.md:467). Segments run 16 to 38 s at 20 m/s, inside 12 to 45 s; the shortest is the centre finish (329 m), which a fast Rivet runs in about 13 s. At 26 m/s the Cannon's and Kest's lines finish just under 60 s; if the bot averages that fast, the fix is a longer carve in the last fan.
+The original design estimated every pilot line inside PARK.md's ratio band of 1.3 to 2.0 (section 8). The floor line is held to its own bar: reach the Warden within twice the pilot median (PARK.md section 8). Segments run 16 to 38 s at 20 m/s, inside 12 to 45 s; the shortest is the centre finish (329 m), which a fast Rivet runs in about 13 s. At 26 m/s the Cannon's and Kest's lines finish just under 60 s; if the bot averages that fast, the fix is a longer carve in the last fan.
 
 **Current fixed pilot routes and their verbs.**
 
@@ -303,7 +303,7 @@ The original design estimated every pilot line inside PARK.md's ratio band of 1.
 - **Tally (surge): east wash, then shelf approach.** Follow the east middle waypoints to the split spire, then [80,120] and [150,305] into the landmark. The measured line uses the shelf approach rather than the original elevated Gauntlet-net design.
 - **The Cannon (recoil): east wash, then shelf approach.** Its first east waypoint is [110,-350], followed by [170,-290], [230,-110], [140,-40] and [40,-8]. Past the split spire it takes [80,120] and [150,305] into the landmark. The shelf bots ride the cable landing rather than the cannon mouth.
 
-**Against the bands** (PARK.md:452-468), as designed and before any bot run:
+**Against the bands** (PARK.md section 8), as designed and before any bot run:
 
 | Band | How this park meets it |
 | --- | --- |
@@ -512,7 +512,7 @@ The shipped greybox changes the map id to `park_crown`, the heading to +z and th
 | `tests/crown_warden_bot_test.gd` | the skipper breaks the stage 6 choir Warden | pending KF8-WIRE: this candidate measures the base mind/choir encounter |
 | `tests/warden_mind_brace_test.gd` | the hand's brace is bounded | unchanged rule; add a case with the hand in flight |
 | `tests/warden_variants_test.gd` | variants reach the Warden | `choir` stays on stage 6 only |
-| `tests/alpha_posture_bands_w23_test.gd` | stage 6 inside the world 3 band | re-measured. PARK.md:444 lists stages 2, 3 and 5; the spires mounting changes stage 6's fight too, so add it |
+| `tests/alpha_posture_bands_w23_test.gd` | stage 6 inside the world 3 band | re-measured. PARK.md section 7 lists stages 2, 3 and 5; the spires mounting changes stage 6's fight too, so add it |
 | The ending fly-over | copies the Highdraft terrain and hides its grid floor (`_hide_grid_floor()` in `src/ui/ending_sequence.gd`) | reads the park terrain; checked in KD7 |
 
 ## 14. Storyboard frames
