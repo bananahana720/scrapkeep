@@ -50,6 +50,10 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")
+const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
+const CraftedBallGear := preload("res://src/presentation/crafted_ball_gear.gd")
+const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -346,6 +350,7 @@ func _run() -> void:
 	t.eq("Synergies.table resets to null", Synergies.table, null)
 	t.check("EnemyMotion.headless_idle resets to false", not EnemyMotion.headless_idle)
 	t.check("EnemyClips.headless resets to false", not EnemyClips.headless)
+	t.check("WorldFxWord.reset_for_tests clears _live and _hushed", WorldFxWord._live.is_empty() and not WorldFxWord._hushed)
 	var after_word := WorldFxWord.stamp(root, "LOUD", Vector3.ZERO)
 	t.check("WorldFxWord un-hushes after reset", after_word.visible)
 	after_word.free()
@@ -470,6 +475,45 @@ func _run() -> void:
 	driver._reset()
 	t.check("BossModel's held scenes in ModelFile and its _coloured clear on reset", not ModelFile._held.has("#__probe__") and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
+
+	HarpoonPhysicsRig._body_mesh = ArrayMesh.new()
+	HarpoonPhysicsRig._core_mesh = ArrayMesh.new()
+	HarpoonPhysicsRig._jaw_mesh = ArrayMesh.new()
+	HarpoonPhysicsRig._spool_mesh = ArrayMesh.new()
+	HarpoonPhysicsRig._metal_mat = StandardMaterial3D.new()
+	HarpoonPhysicsRig._spool_mat = StandardMaterial3D.new()
+	HarpoonPhysicsRig._ink_mat = StandardMaterial3D.new()
+	HarpoonPhysicsRig._cable_ink_mat = StandardMaterial3D.new()
+	DeckFx._cache["__probe__"] = PackedVector2Array()
+	CraftedBallGear._mesh_cache["__probe__"] = ArrayMesh.new()
+	WeaponRigFx._mesh_cache["__probe__"] = ArrayMesh.new()
+	var held_tag := Node3D.new()
+	EnemyMotion._live_tags.append(held_tag)
+	EnemyMotion._tag_mesh = ArrayMesh.new()
+	EnemyMotion._tag_material = StandardMaterial3D.new()
+	EnemyMotion._enemy_script = GDScript.new()
+	var held_word := Label3D.new()
+	WorldFxWord._hushed = true
+	WorldFxWord._live.append(held_word)
+	t.check("DeckFx, EnemyMotion and WorldFxWord hold cached entries before reset",
+		DeckFx.cache_size() == 1 and EnemyMotion.live_tag_count() == 1
+		and WorldFxWord._live.size() == 1 and WorldFxWord._hushed)
+	driver._reset()
+	t.check("HarpoonPhysicsRig.reset_for_tests drops its meshes and materials",
+		HarpoonPhysicsRig._body_mesh == null and HarpoonPhysicsRig._core_mesh == null
+		and HarpoonPhysicsRig._jaw_mesh == null and HarpoonPhysicsRig._spool_mesh == null
+		and HarpoonPhysicsRig._metal_mat == null and HarpoonPhysicsRig._spool_mat == null
+		and HarpoonPhysicsRig._ink_mat == null and HarpoonPhysicsRig._cable_ink_mat == null)
+	t.eq("DeckFx.clear_cache empties the cache", DeckFx.cache_size(), 0)
+	t.check("CraftedBallGear.clear_cache empties its mesh cache", CraftedBallGear._mesh_cache.is_empty())
+	t.check("WeaponRigFx.clear_cache empties its mesh cache", WeaponRigFx._mesh_cache.is_empty())
+	t.eq("EnemyMotion.reset_for_tests forgets live tags", EnemyMotion.live_tag_count(), 0)
+	t.check("EnemyMotion.reset_for_tests drops its tag mesh, material and enemy script",
+		EnemyMotion._tag_mesh == null and EnemyMotion._tag_material == null and EnemyMotion._enemy_script == null)
+	t.check("WorldFxWord.reset_for_tests clears _live and _hushed directly",
+		WorldFxWord._live.is_empty() and not WorldFxWord._hushed)
+	held_tag.free()
+	held_word.free()
 
 	BotProfile.enabled = true
 	BotProfile._stack.append({"children": 1})

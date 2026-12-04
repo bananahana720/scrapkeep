@@ -52,6 +52,10 @@ static var _enemy_script: GDScript
 
 static func reset_for_tests() -> void:
 	headless_idle = false
+	_tag_mesh = null
+	_tag_material = null
+	_live_tags.clear()
+	_enemy_script = null
 
 
 class ShiftOverTag extends Node3D:
