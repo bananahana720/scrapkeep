@@ -1,6 +1,7 @@
 extends Node3D
 
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossCard := preload("res://src/boss/boss_card.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -157,9 +158,9 @@ func _show_intro_card() -> void:
 	if module != null and module.ctx != null and module.ctx.get("pilot_id") != null:
 		pilot_id = String(module.ctx.pilot_id)
 	var threat := LoreRows.waking_intro_line(pilot_id)
-	_intro_layer = BossModel.card_layer(self, "WakingIntroCard")
+	_intro_layer = BossCard.card_layer(self, "WakingIntroCard")
 	_intro_root = _intro_layer.get_child(0) as Control
-	var panel := BossModel.card_panel(Color(Palette.CHARCOAL, 0.88), Palette.ANCIENT, 20.0)
+	var panel := BossCard.card_panel(Color(Palette.CHARCOAL, 0.88), Palette.ANCIENT, 20.0)
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_left = 48.0
 	panel.offset_right = -48.0
@@ -167,8 +168,8 @@ func _show_intro_card() -> void:
 	panel.offset_bottom = -172.0
 	_intro_root.add_child(panel)
 	var box: VBoxContainer = panel.get_child(0)
-	box.add_child(BossModel.card_label("%s  —  %s" % [String(card["title"]), String(card["subtitle"])], 24, Palette.ANCIENT))
-	var line := BossModel.card_label(threat, 17, Palette.SAND)
+	box.add_child(BossCard.card_label("%s  —  %s" % [String(card["title"]), String(card["subtitle"])], 24, Palette.ANCIENT))
+	var line := BossCard.card_label(threat, 17, Palette.SAND)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(line)
 	_intro_left = float(card["duration_s"])
@@ -176,7 +177,7 @@ func _show_intro_card() -> void:
 
 func dismiss_intro_card() -> void:
 	_intro_left = 0.0
-	BossModel.dismiss_card(_intro_layer)
+	BossCard.dismiss_card(_intro_layer)
 	_intro_layer = null
 	_intro_root = null
 
@@ -186,7 +187,7 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _intro_left > 0.0 and BossModel.is_card_dismiss(event):
+	if _intro_left > 0.0 and BossCard.is_card_dismiss(event):
 		dismiss_intro_card()
 
 
@@ -195,7 +196,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if _intro_left > 0.0:
-		_intro_left = BossModel.step_card(_intro_layer, _intro_left, delta)
+		_intro_left = BossCard.step_card(_intro_layer, _intro_left, delta)
 		if _intro_left <= 0.0:
 			_intro_layer = null
 			_intro_root = null

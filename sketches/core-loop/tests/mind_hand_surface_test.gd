@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const T := preload("res://tests/support/t.gd")
 

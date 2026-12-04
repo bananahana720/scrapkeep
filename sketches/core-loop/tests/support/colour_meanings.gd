@@ -37,7 +37,7 @@ const DOMAINS := {
 	"enemy": {
 		"extends": ["res://src/combat/enemy.gd", "res://src/boss/stub_boss.gd"],
 		"dirs": [],
-		"files": ["res://src/combat/enemy.gd", "res://src/boss/boss.gd", "res://src/boss/boss_model.gd",
+		"files": ["res://src/combat/enemy.gd", "res://src/boss/boss.gd", "res://src/combat/boss_model.gd",
 			"res://src/boss/stub_boss.gd", "res://src/boss/requisition.gd", "res://src/boss/weak_part.gd",
 			"res://src/boss/boss_target.gd"],
 	},
