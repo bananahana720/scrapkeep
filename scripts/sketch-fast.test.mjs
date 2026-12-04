@@ -57,6 +57,7 @@ import {
   plan,
   referrers,
   selectTests,
+  baseTexts,
   timingsFromReceipt,
   DEFAULT_ESTIMATE_MS,
   usableBaseRun,
@@ -530,6 +531,110 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   assert.equal(picked.has("tests/posture_bands_reactor_test.gd"), false);
   assert.deepEqual(unmapped, ["src/movement/ball.gd"]);
   assert.equal(selectTests(index, []).picked.size, 0);
+});
+
+test("baseTexts reads each changed script's base code from one git diff and skips new, moved and unchanged scripts", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-texts-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    const put = (rel, text) => {
+      mkdirSync(path.dirname(path.join(dir, "sketches/core-loop", rel)), { recursive: true });
+      writeFileSync(path.join(dir, "sketches/core-loop", rel), text);
+    };
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    const open = "extends Node\n\nfunc a() -> void:\n\tpass";
+    const dashes =
+      "extends Node\n-- not a header\n+++ not one either\nvar kept := 1\nvar gone := 2\n";
+    const noted = "extends Node\nvar x := 1 # an old note\n";
+    put("src/open.gd", open);
+    put("src/dashes.gd", dashes);
+    put("src/noted.gd", noted);
+    put("src/old.gd", "extends Node\nfunc moved() -> void:\n\tpass\n");
+    put("src/same.gd", "extends Node\n");
+    put("src/uid_only.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://aaaa\n");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    put("src/open.gd", open + "\n\nfunc b() -> void:\n\tpass\n");
+    put(
+      "src/dashes.gd",
+      dashes
+        .replace("-- not a header\n", "++ added at the top\n")
+        .replace("var gone := 2\n", "var added := 3"),
+    );
+    put("src/noted.gd", noted + "var y := 2\n");
+    put("src/new.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://bbbb\n");
+    run("mv", "sketches/core-loop/src/old.gd", "sketches/core-loop/src/moved.gd");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "head");
+    const rels = [
+      "src/open.gd",
+      "src/dashes.gd",
+      "src/noted.gd",
+      "src/new.gd",
+      "src/moved.gd",
+      "src/same.gd",
+      "src/uid_only.gd",
+    ];
+    const diffs = git(["diff", "--no-renames", "-U999999", base, "HEAD"], { cwd: dir });
+    assert.match(diffs, /^--- not a header$/m);
+    assert.match(diffs, /^\+\+\+ added at the top$/m);
+    let calls = 0;
+    const texts = baseTexts(base, rels, {
+      cwd: dir,
+      spawn: (...args) => {
+        calls++;
+        return spawnSync(...args);
+      },
+    });
+    assert.equal(calls, 1);
+    const code = (rel, text) => indexFromFiles(new Map([[rel, text]])).files.get(rel);
+    assert.deepEqual(
+      [...texts].sort(([a], [b]) => a.localeCompare(b)),
+      [
+        ["src/dashes.gd", code("src/dashes.gd", dashes)],
+        ["src/noted.gd", code("src/noted.gd", noted)],
+        ["src/open.gd", code("src/open.gd", open)],
+      ],
+    );
+    assert.equal(texts.get("src/open.gd").endsWith("\tpass"), true);
+    assert.equal(texts.get("src/noted.gd").includes("an old note"), false);
+    assert.equal(baseTexts("no-such-ref", []).size, 0);
+    assert.throws(() => baseTexts("no-such-ref", rels, { cwd: dir }), /git diff .* failed/);
+    const outside = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-no-repo-"));
+    try {
+      assert.throws(() => baseTexts(base, rels, { cwd: outside }), /git diff .* failed/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("baseTexts fails on a diff it cannot read rather than guessing a base text", () => {
+  const printed = (stdout) => () => ({ status: 0, stdout, stderr: "" });
+  const header =
+    "diff --git a/x b/x\n--- a/sketches/core-loop/src/a.gd\n+++ b/sketches/core-loop/src/a.gd\n";
+  for (const [stdout, error] of [
+    ["stray line\n", /before any file header/],
+    [`${header}@@ -1 +1 @@\n-a\n+b\n@@ -9 +9 @@\n-c\n`, /inside the hunk of src\/a\.gd/],
+    [`${header}@@ -1 +1 @@\n-a\n\n+b\n`, /inside the hunk of src\/a\.gd/],
+    [
+      "diff --git a/x b/x\n--- a/other/a.gd\n+++ b/other/a.gd\n@@ -1 +1 @@\n-a\n+b\n",
+      /not under sketches\/core-loop\//,
+    ],
+  ])
+    assert.throws(() => baseTexts("base", ["src/a.gd"], { spawn: printed(stdout) }), error, stdout);
+  assert.deepEqual(
+    [...baseTexts("base", ["src/a.gd"], { spawn: printed(`${header}@@ -1 +1 @@\n-a\n+b\n`) })],
+    [["src/a.gd", "a\n"]],
+  );
 });
 
 test("canaries are the cheapest timed tests that load the whole game", () => {
