@@ -100,12 +100,20 @@ func _ratchet() -> void:
 	w.left = 4
 	w._cycle_lost = w.chunks_lost()
 	_t.near("a drained bar keeps the tighter cycle", w.cycle_now(), tight)
-	for flat in [1, 3]:
+	for flat in [1, 5, 6]:
 		w.stage = flat
 		w._lost_peak = 0
 		w.left = 1
 		w._cycle_lost = w.chunks_lost()
 		_t.near("stage %d (the dam, and past world 1) stays flat" % flat, w.cycle_now(), Warden.pulse_cycle(flat))
+	w.stage = 3
+	w._lost_peak = 0
+	w.left = 3
+	w._cycle_lost = w.chunks_lost()
+	_t.near("stage 3 (pit, calibrated 0.85 ratchet) tightens after 1 lost", w.cycle_now(), Warden.pulse_cycle(3) * 0.85, 0.0001)
+	w.left = 1
+	w._cycle_lost = w.chunks_lost()
+	_t.near("stage 3 floors at tell + REST_FLOOR after 3 lost", w.cycle_now(), Warden.pulse_telegraph(3) + Warden.REST_FLOOR, 0.0001)
 	ChallengeDials.set_overrides({"warden.pulse_ratchet_by_stage": [0.1, 0.1, 1.0, 1.0, 1.0, 1.0]})
 	w.stage = 1
 	w._lost_peak = 0
