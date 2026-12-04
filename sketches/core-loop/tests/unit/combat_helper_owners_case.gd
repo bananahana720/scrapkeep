@@ -143,6 +143,19 @@ func run(t) -> void:
 
 	_plating_after_shred(t)
 	_warden_questions(t)
+	_attack_budget_sites(t)
+
+
+func _attack_budget_sites(t) -> void:
+	var counter_src := SourceScan.text(t, "res://src/combat/counter.gd")
+	t.check("counter asks the budget before it warns", counter_src.contains("AttackBudget.ask(self)"))
+	t.check("counter releases its slot when the attack ends", counter_src.contains("AttackBudget.release(self)"))
+	var chaser_src := SourceScan.text(t, "res://src/combat/chaser.gd")
+	t.check("chaser asks and releases", chaser_src.contains("AttackBudget.ask(self)") and chaser_src.contains("AttackBudget.release(self)"))
+	for path in ["res://src/combat/warden.gd", "res://src/core/boss_posture.gd"]:
+		var src := SourceScan.text(t, path)
+		t.check("%s is exempt" % path.get_file(), not src.contains("AttackBudget") and not src.contains("counter.gd"),
+			"names neither the budget nor counter.gd")
 
 
 func _caught(t, label: String, pattern: String, planted: Array) -> void:
