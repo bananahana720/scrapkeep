@@ -9,7 +9,7 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const GUARDED := ["world/events/event_ground.gd", "world/park/park_map.gd", "world/park/park_schema.gd", "world/park/park_recipes.gd", "world/park/park_placement.gd",
 	"world/activity_view.gd", "world/event_director.gd", "world/park/park_terrain.gd", "presentation/park_sites.gd"]
 const PRELOAD_ALIAS := "const\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:?=\\s*preload\\(\"res://src/([a-z0-9_/]+\\.gd)\"\\)"
-const STRING_REACH := "\\.(?:get|get_indexed)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z](?=[\\w:]*[\"']\\s*\\))|\\.(?:set|set_indexed|call|callv|call_deferred|set_deferred|has_method)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z]|Callable\\(\\s*(?!self\\s*,)[^,()]+,\\s*[&^]?[\"']_[a-z]|[\"']_[a-z]\\w*[\"']\\s+(?:not\\s+)?in\\s+(?!\\[)[A-Za-z_]"
+const STRING_REACH := "\\.(?:get|get_indexed)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z](?=[\\w:]*[\"']\\s*\\))|\\.(?:set|set_indexed|call|callv|call_deferred|set_deferred|has_method)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z]|Callable\\((?!\\s*self\\s*,)\\s*[^,()]+,\\s*[&^]?[\"']_[a-z]|[\"']_[a-z]\\w*[\"']\\s+(?:not\\s+)?in\\s+(?!self(?![\\w.]))[A-Za-z_]"
 const HOST_REACH := "host\\._[a-z]|\\._sync_dressing\\b"
 
 
@@ -78,6 +78,9 @@ func run(t) -> void:
 			+ "\tnode.set_indexed(^\"_pose:origin\", v)\n\tnode.call('_tear')\n\tvar r = node.get('_rest')\n"
 			+ "\tvar own := Callable(self, \"_hit_ball\")\n\tif \"_x\" in [\"_x\"]:\n\tif layout.get(\"_closure_key\", []) != key:\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
 		[".get(\"_p", ".set(&\"_c", "Callable(fleet.combat, \"_o", "\"_rest\" in a", "\"_rest\" not in a", ".get_indexed(\"_p", ".set_indexed(^\"_p", ".call('_t", ".get('_r"])
+	t.eq("fixture control: the string-reach pattern finds a NodePath get, a NodePath set and an in on self.combat, and passes a spaced Callable on self and an in on self",
+		SourceScan.search(t, "\tvar own := Callable( self, \"_hit_ball\")\n\tif \"_x\" in self:\n\tvar q = node.get(NodePath(\"_pose\"))\n\tnode.set(NodePath(\"_pose\"), v)\n\tif \"_y\" in self.combat:\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
+		[".get(NodePath(\"_p", ".set(NodePath(\"_p", "\"_y\" in s"])
 	t.eq("no host._ or ._sync_dressing reach-ins in src/",
 		SourceScan.matching(t, src, HOST_REACH), [])
 	t.eq("fixture control: the host-reach pattern finds a planted host._ and ._sync_dressing and passes the public names",
