@@ -1470,13 +1470,16 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
 		return
-	_ensure_status_rig()
+	var frost_on := bool(_status_active.get("frost", false))
+	var arc_on := bool(_status_active.get("arc", false))
+	var slag_on := bool(_status_active.get("slag", false))
+	var stagger_on := bool(_status_active.get("stagger", false))
+	_ensure_status_rig(frost_on, arc_on, slag_on, stagger_on)
 	_status_rig.visible = true
 	var dense := _status_dense
 	var energy_scale := FlashGuard.info(1.0)
 	var motion_on := EnemyMotion.active()
 
-	var frost_on := bool(_status_active.get("frost", false))
 	var frost_collar: MeshInstance3D = _status_parts.get("frost_collar")
 	var frost_glaze: MeshInstance3D = _status_parts.get("frost_glaze")
 	if frost_collar != null:
@@ -1492,7 +1495,6 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if gmat != null:
 				gmat.emission_energy_multiplier = 0.65 * energy_scale
 
-	var arc_on := bool(_status_active.get("arc", false))
 	var arc_horns: MeshInstance3D = _status_parts.get("arc_horns")
 	var arc_lines: MeshInstance3D = _status_parts.get("arc_lines")
 	if arc_horns != null:
@@ -1512,7 +1514,6 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		elif _status_arc_mesh != null and _status_arc_mesh.get_surface_count() > 0:
 			_status_arc_mesh.clear_surfaces()
 
-	var slag_on := bool(_status_active.get("slag", false))
 	var slag_seams: MeshInstance3D = _status_parts.get("slag_seams")
 	var target_chevron: MeshInstance3D = _status_parts.get("target_chevron")
 	var heat_wisp: MeshInstance3D = _status_parts.get("heat_wisp")
@@ -1537,7 +1538,6 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			heat_wisp.position.y = half_height * 0.55 + rise
 			heat_wisp.rotation.y = _status_clock * 0.9 if motion_on else 0.0
 
-	var stagger_on := bool(_status_active.get("stagger", false))
 	var stagger_fracture: MeshInstance3D = _status_parts.get("stagger_fracture")
 	if stagger_fracture != null:
 		stagger_fracture.visible = stagger_on
@@ -1565,147 +1565,149 @@ func _status_pose_transform() -> Transform3D:
 	return Transform3D(rot, offset)
 
 
-func _ensure_status_rig() -> void:
-	if is_instance_valid(_status_rig):
-		return
-	_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
-	var rig := Node3D.new()
-	rig.name = "DiegeticStatusRig"
+func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, stagger_on := false) -> void:
+	if not is_instance_valid(_status_rig):
+		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
+		var rig := Node3D.new()
+		rig.name = "DiegeticStatusRig"
+		_visual_parent().add_child(rig)
+		_status_rig = rig
+		_status_parts = {}
+		_status_arc_mesh = null
 	var r := maxf(radius, 0.7)
 	var h := maxf(half_height, 0.9)
 
-	var frost_collar := MeshInstance3D.new()
-	frost_collar.name = "FrostRimeCollar"
-	frost_collar.mesh = _frost_collar_mesh()
-	frost_collar.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
-	frost_collar.position = Vector3(0.0, h * 0.34, 0.0)
-	var frost_mat := StandardMaterial3D.new()
-	frost_mat.albedo_color = Palette.ICE.lerp(Palette.LEDGER_CREAM, 0.32)
-	frost_mat.roughness = 0.24
-	frost_mat.metallic = 0.14
-	frost_mat.emission_enabled = true
-	frost_mat.emission = Palette.ICE
-	frost_mat.emission_energy_multiplier = 0.75
-	frost_collar.material_override = frost_mat
-	frost_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	frost_collar.visible = false
-	rig.add_child(frost_collar)
+	if frost_on and not _status_parts.has("frost_collar"):
+		var frost_collar := MeshInstance3D.new()
+		frost_collar.name = "FrostRimeCollar"
+		frost_collar.mesh = _frost_collar_mesh()
+		frost_collar.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
+		frost_collar.position = Vector3(0.0, h * 0.34, 0.0)
+		var frost_mat := StandardMaterial3D.new()
+		frost_mat.albedo_color = Palette.ICE.lerp(Palette.LEDGER_CREAM, 0.32)
+		frost_mat.roughness = 0.24
+		frost_mat.metallic = 0.14
+		frost_mat.emission_enabled = true
+		frost_mat.emission = Palette.ICE
+		frost_mat.emission_energy_multiplier = 0.75
+		frost_collar.material_override = frost_mat
+		frost_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_collar.visible = false
+		_status_rig.add_child(frost_collar)
 
-	var frost_glaze := MeshInstance3D.new()
-	frost_glaze.name = "FrostRimGlaze"
-	frost_glaze.mesh = _frost_glaze_mesh()
-	frost_glaze.scale = Vector3(r * 1.14, h * 0.96, r * 1.14)
-	frost_glaze.position = Vector3(0.0, 0.0, 0.0)
-	var glaze_mat := StandardMaterial3D.new()
-	glaze_mat.albedo_color = Color(Palette.ICE.r, Palette.ICE.g, Palette.ICE.b, 0.28)
-	glaze_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glaze_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	glaze_mat.roughness = 0.15
-	glaze_mat.emission_enabled = true
-	glaze_mat.emission = Palette.ICE
-	glaze_mat.emission_energy_multiplier = 0.65
-	frost_glaze.material_override = glaze_mat
-	frost_glaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	frost_glaze.visible = false
-	rig.add_child(frost_glaze)
+		var frost_glaze := MeshInstance3D.new()
+		frost_glaze.name = "FrostRimGlaze"
+		frost_glaze.mesh = _frost_glaze_mesh()
+		frost_glaze.scale = Vector3(r * 1.14, h * 0.96, r * 1.14)
+		frost_glaze.position = Vector3(0.0, 0.0, 0.0)
+		var glaze_mat := StandardMaterial3D.new()
+		glaze_mat.albedo_color = Color(Palette.ICE.r, Palette.ICE.g, Palette.ICE.b, 0.28)
+		glaze_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glaze_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		glaze_mat.roughness = 0.15
+		glaze_mat.emission_enabled = true
+		glaze_mat.emission = Palette.ICE
+		glaze_mat.emission_energy_multiplier = 0.65
+		frost_glaze.material_override = glaze_mat
+		frost_glaze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frost_glaze.visible = false
+		_status_rig.add_child(frost_glaze)
+		_status_parts["frost_collar"] = frost_collar
+		_status_parts["frost_glaze"] = frost_glaze
 
-	var arc_horns := MeshInstance3D.new()
-	arc_horns.name = "GalvanicSparks"
-	arc_horns.mesh = _arc_horns_mesh()
-	arc_horns.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
-	arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
-	var arc_mat := StandardMaterial3D.new()
-	arc_mat.albedo_color = Palette.ARC.lerp(Palette.ANCIENT, 0.35)
-	arc_mat.roughness = 0.25
-	arc_mat.emission_enabled = true
-	arc_mat.emission = Palette.ARC.lerp(Palette.ANCIENT, 0.45)
-	arc_mat.emission_energy_multiplier = 1.8
-	arc_horns.material_override = arc_mat
-	arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	arc_horns.visible = false
-	rig.add_child(arc_horns)
+	if arc_on and not _status_parts.has("arc_horns"):
+		var arc_horns := MeshInstance3D.new()
+		arc_horns.name = "GalvanicSparks"
+		arc_horns.mesh = _arc_horns_mesh()
+		arc_horns.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
+		arc_horns.position = Vector3(0.0, h * 0.12, 0.0)
+		var arc_mat := StandardMaterial3D.new()
+		arc_mat.albedo_color = Palette.ARC.lerp(Palette.ANCIENT, 0.35)
+		arc_mat.roughness = 0.25
+		arc_mat.emission_enabled = true
+		arc_mat.emission = Palette.ARC.lerp(Palette.ANCIENT, 0.45)
+		arc_mat.emission_energy_multiplier = 1.8
+		arc_horns.material_override = arc_mat
+		arc_horns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_horns.visible = false
+		_status_rig.add_child(arc_horns)
 
-	var arc_lines := MeshInstance3D.new()
-	arc_lines.name = "ArcFilaments"
-	_status_arc_mesh = ImmediateMesh.new()
-	arc_lines.mesh = _status_arc_mesh
-	var line_mat := StandardMaterial3D.new()
-	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line_mat.vertex_color_use_as_albedo = true
-	line_mat.vertex_color_is_srgb = true
-	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	line_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	arc_lines.material_override = line_mat
-	arc_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	arc_lines.visible = false
-	rig.add_child(arc_lines)
+		var arc_lines := MeshInstance3D.new()
+		arc_lines.name = "ArcFilaments"
+		_status_arc_mesh = ImmediateMesh.new()
+		arc_lines.mesh = _status_arc_mesh
+		var line_mat := StandardMaterial3D.new()
+		line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		line_mat.vertex_color_use_as_albedo = true
+		line_mat.vertex_color_is_srgb = true
+		line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		line_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		arc_lines.material_override = line_mat
+		arc_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc_lines.visible = false
+		_status_rig.add_child(arc_lines)
+		_status_parts["arc_horns"] = arc_horns
+		_status_parts["arc_lines"] = arc_lines
 
-	var slag_seams := MeshInstance3D.new()
-	slag_seams.name = "SlagMoltenSeams"
-	slag_seams.mesh = _slag_seams_mesh()
-	slag_seams.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
-	slag_seams.position = Vector3(0.0, 0.0, 0.0)
-	var slag_mat := StandardMaterial3D.new()
-	slag_mat.albedo_color = Palette.HAZARD.lerp(Palette.AMBER, 0.30)
-	slag_mat.roughness = 0.28
-	slag_mat.emission_enabled = true
-	slag_mat.emission = Palette.HAZARD.lerp(Palette.AMBER, 0.45)
-	slag_mat.emission_energy_multiplier = 2.0
-	slag_seams.material_override = slag_mat
-	slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	slag_seams.visible = false
-	rig.add_child(slag_seams)
+	if slag_on and not _status_parts.has("slag_seams"):
+		var slag_seams := MeshInstance3D.new()
+		slag_seams.name = "SlagMoltenSeams"
+		slag_seams.mesh = _slag_seams_mesh()
+		slag_seams.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
+		slag_seams.position = Vector3(0.0, 0.0, 0.0)
+		var slag_mat := StandardMaterial3D.new()
+		slag_mat.albedo_color = Palette.HAZARD.lerp(Palette.AMBER, 0.30)
+		slag_mat.roughness = 0.28
+		slag_mat.emission_enabled = true
+		slag_mat.emission = Palette.HAZARD.lerp(Palette.AMBER, 0.45)
+		slag_mat.emission_energy_multiplier = 2.0
+		slag_seams.material_override = slag_mat
+		slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slag_seams.visible = false
+		_status_rig.add_child(slag_seams)
 
-	var target_chevron := MeshInstance3D.new()
-	target_chevron.name = "ExposedTargetChevron"
-	target_chevron.mesh = _target_chevron_mesh()
-	target_chevron.scale = Vector3.ONE * clampf(r * 0.72, 0.65, 1.35)
-	target_chevron.position = Vector3(0.0, h + 0.78, 0.0)
-	var chev_mat := Palette.unshaded(Palette.SODIUM.lerp(Palette.AMBER, 0.35))
-	target_chevron.material_override = chev_mat
-	target_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	target_chevron.visible = false
-	rig.add_child(target_chevron)
+		var target_chevron := MeshInstance3D.new()
+		target_chevron.name = "ExposedTargetChevron"
+		target_chevron.mesh = _target_chevron_mesh()
+		target_chevron.scale = Vector3.ONE * clampf(r * 0.72, 0.65, 1.35)
+		target_chevron.position = Vector3(0.0, h + 0.78, 0.0)
+		var chev_mat := Palette.unshaded(Palette.SODIUM.lerp(Palette.AMBER, 0.35))
+		target_chevron.material_override = chev_mat
+		target_chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		target_chevron.visible = false
+		_status_rig.add_child(target_chevron)
 
-	var heat_wisp := MeshInstance3D.new()
-	heat_wisp.name = "SlagHeatWisp"
-	heat_wisp.mesh = _heat_wisp_mesh()
-	heat_wisp.scale = Vector3(r * 0.85, h * 0.65, r * 0.85)
-	heat_wisp.position = Vector3(0.0, h * 0.55, 0.0)
-	var wisp_mat := StandardMaterial3D.new()
-	wisp_mat.albedo_color = Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.42)
-	wisp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wisp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	wisp_mat.emission_enabled = true
-	wisp_mat.emission = Palette.AMBER
-	wisp_mat.emission_energy_multiplier = 0.9
-	heat_wisp.material_override = wisp_mat
-	heat_wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	heat_wisp.visible = false
-	rig.add_child(heat_wisp)
+		var heat_wisp := MeshInstance3D.new()
+		heat_wisp.name = "SlagHeatWisp"
+		heat_wisp.mesh = _heat_wisp_mesh()
+		heat_wisp.scale = Vector3(r * 0.85, h * 0.65, r * 0.85)
+		heat_wisp.position = Vector3(0.0, h * 0.55, 0.0)
+		var wisp_mat := StandardMaterial3D.new()
+		wisp_mat.albedo_color = Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.42)
+		wisp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wisp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		wisp_mat.emission_enabled = true
+		wisp_mat.emission = Palette.AMBER
+		wisp_mat.emission_energy_multiplier = 0.9
+		heat_wisp.material_override = wisp_mat
+		heat_wisp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		heat_wisp.visible = false
+		_status_rig.add_child(heat_wisp)
+		_status_parts["slag_seams"] = slag_seams
+		_status_parts["target_chevron"] = target_chevron
+		_status_parts["heat_wisp"] = heat_wisp
 
-	var stagger_fracture := MeshInstance3D.new()
-	stagger_fracture.name = "StaggerFractureChevron"
-	stagger_fracture.mesh = _crack_fracture_mesh()
-	stagger_fracture.scale = Vector3.ONE * clampf(r * 1.15, 0.95, 1.75)
-	stagger_fracture.position = Vector3(0.0, h * 0.95, -r * 0.65)
-	stagger_fracture.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
-	stagger_fracture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	stagger_fracture.visible = false
-	rig.add_child(stagger_fracture)
-
-	_visual_parent().add_child(rig)
-	_status_rig = rig
-	_status_parts = {
-		"frost_collar": frost_collar,
-		"frost_glaze": frost_glaze,
-		"arc_horns": arc_horns,
-		"arc_lines": arc_lines,
-		"slag_seams": slag_seams,
-		"target_chevron": target_chevron,
-		"heat_wisp": heat_wisp,
-		"stagger_fracture": stagger_fracture,
-	}
+	if stagger_on and not _status_parts.has("stagger_fracture"):
+		var stagger_fracture := MeshInstance3D.new()
+		stagger_fracture.name = "StaggerFractureChevron"
+		stagger_fracture.mesh = _crack_fracture_mesh()
+		stagger_fracture.scale = Vector3.ONE * clampf(r * 1.15, 0.95, 1.75)
+		stagger_fracture.position = Vector3(0.0, h * 0.95, -r * 0.65)
+		stagger_fracture.material_override = Palette.unshaded(EventKinds.state_color("will_break"))
+		stagger_fracture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stagger_fracture.visible = false
+		_status_rig.add_child(stagger_fracture)
+		_status_parts["stagger_fracture"] = stagger_fracture
 
 
 func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -> void:

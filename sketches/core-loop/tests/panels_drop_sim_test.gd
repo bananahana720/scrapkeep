@@ -120,7 +120,7 @@ func _paces(runs: Array) -> void:
 
 
 func _pity() -> void:
-	var row: Dictionary = Panels.DROP_BY_WORLD[1]
+	var row: Dictionary = Panels.drop_row(1)
 	var dropper = Panels.Dropper.new()
 	dropper.world = 1
 	var never := RandomNumberGenerator.new()

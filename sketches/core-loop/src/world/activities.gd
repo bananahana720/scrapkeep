@@ -568,7 +568,7 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 				entry_data.layout = PocketDraw.prepare_world(_graph, map)
 			_draw_layout = entry_data.layout
 		modifier = StageModifier.for_stage(ctx.run, ctx.terrain, ctx.run.stage)
-		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true):
+		for drawn_spec in PocketDraw.stage_sites(_graph, map, ctx.run, ctx.rng.seed, trade_spec, _draw_layout, modifier, true, ctx.stages):
 			if crates_shut and String(drawn_spec.id) == "cracked_cache":
 				continue
 			if not ctx.calm or RULES[drawn_spec.id].finishes == "wall_broken":

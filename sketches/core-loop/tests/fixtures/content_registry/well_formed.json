@@ -110,6 +110,34 @@
       "op": "bad_row"
     },
     {
+      "table": "worlds.ROWS",
+      "op": "bad_row"
+    },
+    {
+      "table": "worlds.BOSSES",
+      "op": "bad_row"
+    },
+    {
+      "table": "alpha_defs.DEFS",
+      "op": "bad_row"
+    },
+    {
+      "table": "park_defs.DEFS",
+      "op": "bad_row"
+    },
+    {
+      "table": "slice_defs.DEFS",
+      "op": "bad_row"
+    },
+    {
+      "table": "roster.ROWS",
+      "op": "bad_row"
+    },
+    {
+      "table": "pockets.ROWS",
+      "op": "bad_row"
+    },
+    {
       "table": "lore_rows.ROWS",
       "op": "duplicate"
     },
@@ -227,6 +255,34 @@
     },
     {
       "table": "item_gen.RARITY",
+      "op": "erase_field"
+    },
+    {
+      "table": "worlds.ROWS",
+      "op": "erase_field"
+    },
+    {
+      "table": "worlds.BOSSES",
+      "op": "erase_field"
+    },
+    {
+      "table": "alpha_defs.DEFS",
+      "op": "erase_field"
+    },
+    {
+      "table": "park_defs.DEFS",
+      "op": "erase_field"
+    },
+    {
+      "table": "slice_defs.DEFS",
+      "op": "erase_field"
+    },
+    {
+      "table": "roster.ROWS",
+      "op": "erase_field"
+    },
+    {
+      "table": "pockets.ROWS",
       "op": "erase_field"
     }
   ]

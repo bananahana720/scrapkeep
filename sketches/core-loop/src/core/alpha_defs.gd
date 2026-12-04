@@ -9,6 +9,11 @@ const SYNERGIES := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom"
 	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front",
 	"glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral"]
 
+# Curated 71-part drop-pool whitelist (`alpha_defs.gd` sits in `src/core/`, so `L11b` forbids importing
+# `src/build/parts.gd`). Excludes `BURDEN_PARTS`, `EXPANSION_PARTS`, `ParkDefs.EARNED_PARTS`,
+# `milestone_only` relics, `shop_only` cells, `ShiftBoard`/`WorkOrders` earned unlocks, and
+# `RETIRED_PARTS` (legacy/parked items). `ContentRegistry` cross-validates every `Parts.rows()` key
+# against `PARTS` and these explicit exclusion sets.
 const PARTS := [
 	"double_feed", "focus_lens", "spiral_wave", "cross_split", "arc_coil",
 	"hot_rivets", "loose_trigger", "rivet_plating",
@@ -48,13 +53,19 @@ const EXPANSION_PARTS := [
 	"storm_capacitor",
 ]
 
-const PICK_ON_CLASS_UP := true
-
-const PACKS := [
-	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
-	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
+const RETIRED_PARTS := [
+	"anchor_spring",
+	"boost_coil",
+	"dash_vane",
+	"feedback_loop",
+	"frost_vane",
+	"long_spool",
+	"relay_convergence",
+	"tread_plating",
+	"vault_battery",
 ]
-const ELITE := {"id": "elite", "kinds": ["plated_brute", "winch_drone"]}
+
+const PACKS := COMMON_PACKS
 const PACKS_DAM := [
 	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
 	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
@@ -70,13 +81,43 @@ const PACKS_FLUME := [
 	{"id": "weir_strung", "kinds": ["dispatcher", "hooker", "chaser"]},
 	{"id": "flap_line", "kinds": ["ramp_flipper", "ramp_flipper", "lobber"]},
 ]
+const PACKS_DIG_BASE := [
+	{"id": "dig_shallow", "kinds": ["burrower", "burrower", "lamp_swarm"]},
+	{"id": "dig_bore", "kinds": ["drill_crew", "burrower", "prop_crew"]},
+	{"id": "dig_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "drill_crew"]},
+	{"id": "dig_shift", "kinds": ["foreman", "drill_crew", "drill_crew", "burrower"]},
+	{"id": "dig_jaws", "kinds": ["pit_jaw", "pit_jaw", "burrower"]},
+	{"id": "dig_rig", "kinds": ["plated_brute", "catch_trap", "splitter"]},
+	{"id": "dig_dispatch", "kinds": ["dispatcher", "lobber", "burrower"]},
+]
+const PACKS_DEEP_BASE := [
+	{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
+	{"id": "deep_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
+	{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
+	{"id": "deep_shift", "kinds": ["foreman", "drill_crew", "drill_crew", "burrower"]},
+	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
+	{"id": "deep_guard", "kinds": ["deflector", "mag_trapper", "dispatcher"]},
+	{"id": "deep_haul", "kinds": ["winch_drone", "splitter", "lamp_swarm"]},
+]
+const PACKS_DRAFT_BASE := [
+	{"id": "draft_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
+	{"id": "draft_anchor", "kinds": ["ballast_heavy", "line_cutter"]},
+	{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
+	{"id": "draft_plate", "kinds": ["foreman", "plated_brute", "catch_trap"]},
+	{"id": "draft_dispatch", "kinds": ["dispatcher", "gap_net", "ballast_heavy"]},
+	{"id": "plate_press_draft", "kinds": ["plated_brute", "swatter"]},
+]
+const PACKS_CROWN_BASE := [
+	{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
+	{"id": "crown_anchor", "kinds": ["ballast_heavy", "ballast_heavy", "line_cutter"]},
+	{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
+	{"id": "crown_guard", "kinds": ["dispatcher", "deflector", "gap_net"]},
+	{"id": "crown_trap", "kinds": ["foreman", "mag_trapper", "mag_trapper", "ballast_heavy"]},
+	{"id": "plate_press_crown", "kinds": ["plated_brute", "swatter"]},
+]
 const ELITE_SPILLWAY := {"id": "elite", "kinds": ["hooker", "jolt_layer", "plated_brute"]}
 const DIG_ELITE := {"id": "dig_elite", "kinds": ["drill_crew", "drill_crew", "pit_jaw"]}
 const ELITE_HIGHDRAFT := {"id": "elite_highdraft", "kinds": ["ballast_heavy", "kite_drone", "kite_drone"]}
-const ELITE_ARRIVAL := 3
-
-const POSTURE_CURVE := 2.0
-const HIVE_HEAVY_RATIO := 0.7
 const PRESSURE := [
 	{"pack_scale": 1.03, "interval_scale": 0.95, "elite_rate": 0.60, "posture_curve": 1.00, "boss_phase_scale": 1.00},
 	{"pack_scale": 1.04, "interval_scale": 0.92, "elite_rate": 0.80, "posture_curve": 1.00, "boss_phase_scale": 1.10},
@@ -105,14 +146,9 @@ const DEFS := [
 		"warden_plating": 130.0, "warden_hp": 950.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[2]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "heavy_ratio": HIVE_HEAVY_RATIO}, "pressure": PRESSURE[2], "warden_hint": "Bowl through its guard rack, then smash the core.",
 		"packs": [
-			{"id": "dig_shallow", "kinds": ["burrower", "burrower", "lamp_swarm"]},
-			{"id": "dig_bore", "kinds": ["drill_crew", "burrower", "prop_crew"]},
-			{"id": "dig_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "drill_crew"]},
+			PACKS_DIG_BASE[0], PACKS_DIG_BASE[1], PACKS_DIG_BASE[2],
 			{"id": "dig_linked", "kinds": ["linker", "drill_crew", "burrower"]},
-			{"id": "dig_shift", "kinds": ["foreman", "drill_crew", "drill_crew", "burrower"]},
-			{"id": "dig_jaws", "kinds": ["pit_jaw", "pit_jaw", "burrower"]},
-			{"id": "dig_rig", "kinds": ["plated_brute", "catch_trap", "splitter"]},
-			{"id": "dig_dispatch", "kinds": ["dispatcher", "lobber", "burrower"]},
+			PACKS_DIG_BASE[3], PACKS_DIG_BASE[4], PACKS_DIG_BASE[5], PACKS_DIG_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": ""},
 	{"stage": 4, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": "Dig: the deep works", "map": "dig_deep", "threat": 1.2,
 		"unlock_base": 4, "ancient": "swarm_remnant",
@@ -120,14 +156,9 @@ const DEFS := [
 		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[3]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55}, "pressure": PRESSURE[3], "warden_hint": "Bowl through its guard rack, then smash the core.",
 		"packs": [
-			{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
-			{"id": "deep_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
-			{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
+			PACKS_DEEP_BASE[0], PACKS_DEEP_BASE[1], PACKS_DEEP_BASE[2],
 			{"id": "deep_linked", "kinds": ["linker", "drill_crew", "lamp_swarm"]},
-			{"id": "deep_shift", "kinds": ["foreman", "drill_crew", "drill_crew", "burrower"]},
-			{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
-			{"id": "deep_guard", "kinds": ["deflector", "mag_trapper", "dispatcher"]},
-			{"id": "deep_haul", "kinds": ["winch_drone", "splitter", "lamp_swarm"]},
+			PACKS_DEEP_BASE[3], PACKS_DEEP_BASE[4], PACKS_DEEP_BASE[5], PACKS_DEEP_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": "brood"},
 	{"stage": 5, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": "Highdraft", "map": "highdraft", "threat": 1.3,
 		"unlock_base": 2, "ancient": "mind_hand",
@@ -135,13 +166,9 @@ const DEFS := [
 		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
-			{"id": "draft_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
-			{"id": "draft_anchor", "kinds": ["ballast_heavy", "line_cutter"]},
-			{"id": "draft_kites", "kinds": ["kite_drone", "kite_drone", "gap_net"]},
+			PACKS_DRAFT_BASE[0], PACKS_DRAFT_BASE[1], PACKS_DRAFT_BASE[2],
 			{"id": "draft_linked", "kinds": ["linker", "ballast_heavy", "kite_drone"]},
-			{"id": "draft_plate", "kinds": ["foreman", "plated_brute", "catch_trap"]},
-			{"id": "draft_dispatch", "kinds": ["dispatcher", "gap_net", "ballast_heavy"]},
-			{"id": "plate_press_draft", "kinds": ["plated_brute", "swatter"]},
+			PACKS_DRAFT_BASE[3], PACKS_DRAFT_BASE[4], PACKS_DRAFT_BASE[5],
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
 	{"stage": 6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": "Highdraft: the crown", "map": "highdraft_crown", "threat": 1.4,
 		"unlock_base": 4, "ancient": "mind_hand",
@@ -149,13 +176,9 @@ const DEFS := [
 		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
-			{"id": "crown_cut", "kinds": ["line_cutter", "kite_drone", "gap_net"]},
-			{"id": "crown_anchor", "kinds": ["ballast_heavy", "ballast_heavy", "line_cutter"]},
-			{"id": "crown_kites", "kinds": ["kite_drone", "kite_drone", "gap_net", "ballast_heavy"]},
+			PACKS_CROWN_BASE[0], PACKS_CROWN_BASE[1], PACKS_CROWN_BASE[2],
 			{"id": "crown_linked", "kinds": ["linker", "ballast_heavy", "line_cutter", "kite_drone"]},
-			{"id": "crown_guard", "kinds": ["dispatcher", "deflector", "gap_net"]},
-			{"id": "crown_trap", "kinds": ["foreman", "mag_trapper", "mag_trapper", "ballast_heavy"]},
-			{"id": "plate_press_crown", "kinds": ["plated_brute", "swatter"]},
+			PACKS_CROWN_BASE[3], PACKS_CROWN_BASE[4], PACKS_CROWN_BASE[5],
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"},
 ]
 
@@ -197,7 +220,7 @@ static func is_run_last(stage: int) -> bool:
 
 
 static func synergy_in_play(synergy_id: String) -> bool:
-	return synergy_id in SYNERGIES
+	return _in_lists(synergy_id, [SYNERGIES])
 
 
 static func part_in_play(part_id: String) -> bool:
@@ -206,7 +229,3 @@ static func part_in_play(part_id: String) -> bool:
 
 static func packs() -> Array:
 	return PACKS
-
-
-static func elite() -> Dictionary:
-	return ELITE

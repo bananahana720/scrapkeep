@@ -9,6 +9,7 @@ const Nemesis := preload("res://src/combat/nemesis.gd")
 const Relics := preload("res://src/build/relics.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 const BURDEN_PAYOUT_CAP := 0.75
@@ -730,8 +731,6 @@ const NEUTRAL_REPEAT_CAP := 2
 const BURDEN_HP := 4.0
 const BURDEN_SCRAP_LOSS := 0.05
 const BURDEN_MAGNET_LOSS := 0.10
-const HOTWIRE_CAP_WORLD_ONE := 1
-const HOTWIRE_CAP_LATER := 2
 const HOTWIRED := {
 	"riveted_shell": {"name": "Riveted Shell", "tags": ["mass"], "maker": "fleet_surplus", "needs_armor": true, "recycle_commons": 2,
 		"label": "{armor} armour. Air steering \u2212{steer}%.",
@@ -1150,7 +1149,7 @@ static func hotwire_offer(armor_mode: bool, held: Array = [], world := 1) -> Arr
 
 
 static func hotwire_cap(world: int) -> int:
-	return HOTWIRE_CAP_WORLD_ONE if world <= 1 else HOTWIRE_CAP_LATER
+	return Worlds.hotwire_cap(world)
 
 
 static func is_burden(part_id: String) -> bool:

@@ -4,7 +4,7 @@ The air, landmarks, events and ceremonies of Scrapkeep, as one data table and th
 
 | File | Owns |
 | --- | --- |
-| `world_fx_specs.gd` | Every effect (`SPECS`), what each place plays (`SETS`), weather and modifier air (`OVERLAYS`), game moments (`HOOKS`), run grain (`GRAIN`), the Spillway's placements (`SPILL_PLACES`), world dressing quality and colours (`DRESSING`), budgets |
+| `world_fx_specs.gd` | Every effect (`SPECS`), what each place plays (`SETS`), weather and modifier air (`OVERLAYS`), game moments (`HOOKS`), run grain (`GRAIN`), per-park air sets and Spillway placements (`for_park()`, `places_for_park()`, `spill_places()`, from `assets/park/<map_id>/world_fx.json`), world dressing quality and colours (`DRESSING`), budgets |
 | `world_fx_grain.gd` | Run grain: each run rolls every effect's dials once from the run seed |
 | `world_fx_kit.gd` | Builds an emitter from a spec; the one shader (soft puff, streak, paper, ring, glint, rainbow); the clear zone |
 | `world_fx.gd` | The runtime: a world's ambient air, overlays, hooks, anchor ranking |
@@ -39,7 +39,7 @@ Each rolled emitter also takes its own particle seed, so the scatter differs too
 
 ## The Spillway in its parks
 
-`spillway_fx.gd` stands world 1's anchor sets from `SPILL_PLACES` when a Spillway park's scenery builds: the powerhouse and weir gatehouse steam on their roofs (`spill_powerhouse`), the weir apron's falls (`spill_falls`), the dam's spray curtain and foot mist at its gate leaves (`landmark_dam`, once the landmark has built) and the penstock tower's vent (`landmark_penstock_tower`). They rank into `ANCHOR_SLOTS` like every anchor.
+`spillway_fx.gd` stands world 1's anchor sets from `Specs.places_for_park(fx.map_id)` (backed by `assets/park/<map_id>/world_fx.json`) when a Spillway park's scenery builds: the powerhouse and weir gatehouse steam on their roofs (`spill_powerhouse`), the weir apron's falls (`spill_falls`), the dam's spray curtain and foot mist at its gate leaves (`landmark_dam`, once the landmark has built) and the penstock tower's vent (`landmark_penstock_tower`). They rank into `ANCHOR_SLOTS` like every anchor.
 
 Water (the Spillway only, `WAKE_WORLDS` and `natural.gd` `FOAM_PARKS`): `WorldFx` reads the terrain's material under the ball 15 times a second. Rolling through standing water throws the wake (`spill_wake`: spray thrown back off the ball, foam rings), thicker with speed; a fast entry or a drop fires `ball_splash` once. A rising flood carries foam (`spill_flood`, hung by `natural.gd` on the water in up to four pieces along its footprint, each on its own surface height), thick while it climbs and calmer once full. `tests/spillway_fx_test.gd` checks the placements in both parks; `tools/spillway_fx_capture.gd` renders stills.
 

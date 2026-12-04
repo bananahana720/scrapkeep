@@ -601,7 +601,7 @@ func _clear_attacks() -> void:
 
 
 func _in_transition() -> bool:
-	return _phases != null and _phases.in_transition()
+	return _phases != null and phase <= FightPhases.BOSS_MAX and _phases.in_transition()
 
 
 func preview() -> Node3D:
@@ -628,6 +628,8 @@ func _enter_phase(next: int) -> void:
 		_phases.enter(phase, clock)
 		_clear_attacks()
 		_show_preview(phase)
+	else:
+		_clear_preview()
 
 
 func _show_preview(next: int) -> void:

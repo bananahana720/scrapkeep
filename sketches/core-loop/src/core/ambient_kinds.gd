@@ -25,7 +25,7 @@ const FALLOFF_M := 30.0
 
 const KINDS := {
 	"dusk_quail": {
-		"world": 1, "parks": ["park_dam", "park_flume"], "role": "critter",
+		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "dusk_quail.glb", "height_m": 0.32, "tris": [1200, 3000],
 		"palette": {"body": Color("8f84b3"), "wing": Color("74699a"), "plume": Color("5e4a80"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "dusk_quail_call.wav", "react": SOUND_DIR + "dusk_quail_react.wav"},
@@ -36,7 +36,7 @@ const KINDS := {
 			"societies": [], "perch": "ground", "count": [3, 4], "group": [3, 5]},
 	},
 	"dam_swift": {
-		"world": 1, "parks": ["park_dam", "park_flume"], "role": "critter",
+		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.22, "tris": [900, 4000],
 		"palette": {"body": Color("7d70a8"), "wing": Color("5e4a80"), "cream": Color("ece4f1"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "dam_swift_call.wav", "react": SOUND_DIR + "dam_swift_react.wav"},
@@ -47,7 +47,7 @@ const KINDS := {
 			"perch": "rim", "count": [2, 3], "group": [3, 5]},
 	},
 	"puddle_toad": {
-		"world": 1, "parks": ["park_dam", "park_flume"], "role": "critter",
+		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "puddle_toad.glb", "height_m": 0.24, "tris": [900, 4000],
 		"palette": {"body": Color("8a79c8"), "spots": Color("6e5ea8"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "puddle_toad_call.wav", "react": SOUND_DIR + "puddle_toad_react.wav"},
@@ -58,7 +58,7 @@ const KINDS := {
 			"societies": [], "perch": "water", "count": [2, 3], "group": [1, 3]},
 	},
 	"weir_keeper": {
-		"world": 1, "parks": ["park_dam", "park_flume"], "role": "local",
+		"world": 1, "role": "local",
 		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [2500, 6000],
 		"palette": {"overalls": Color("9a7fc0"), "hat": Color("6e5a8c"), "tail": Color("5b4a78"), "bucket": Color("7c6fa6"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "weir_keeper_call.wav", "react": SOUND_DIR + "weir_keeper_react.wav"},
@@ -71,7 +71,7 @@ const KINDS := {
 				"washday", "camp_corner", "sluice_station", "head_gate_crew", "crane_yard", "skiff_shore"]},
 	},
 	"pit_burro": {
-		"world": 2, "parks": ["park_pit", "park_sinkhole"], "role": "critter",
+		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "pit_burro.glb", "height_m": 1.3, "tris": [2500, 6000],
 		"palette": {"body": Color("8d82a3"), "mane": Color("5e4a80"), "hoof": Color("4f3d6e"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "pit_burro_call.wav", "react": SOUND_DIR + "pit_burro_react.wav"},
@@ -82,7 +82,7 @@ const KINDS := {
 			"societies": [], "perch": "ground", "count": [2, 3], "group": [1, 3]},
 	},
 	"tube_bat": {
-		"world": 2, "parks": ["park_pit", "park_sinkhole"], "role": "critter",
+		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "tube_bat.glb", "height_m": 0.2, "tris": [900, 4000],
 		"palette": {"body": Color("5a4470"), "wing": Color("6e5a8c"), "cream": Color("e8e0ee"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "tube_bat_call.wav", "react": SOUND_DIR + "tube_bat_react.wav"},
@@ -93,7 +93,7 @@ const KINDS := {
 			"perch": "ceiling", "count": [3, 3], "group": [3, 6]},
 	},
 	"horned_lizard": {
-		"world": 2, "parks": ["park_pit", "park_sinkhole"], "role": "critter",
+		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "horned_lizard.glb", "height_m": 0.14, "tris": [900, 4000],
 		"palette": {"body": Color("9c86a8"), "nubs": Color("7d6890"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "horned_lizard_call.wav", "react": SOUND_DIR + "horned_lizard_react.wav"},
@@ -104,7 +104,7 @@ const KINDS := {
 			"societies": [], "perch": "ground", "count": [3, 3], "group": [1, 2]},
 	},
 	"prospector": {
-		"world": 2, "parks": ["park_pit", "park_sinkhole"], "role": "local",
+		"world": 2, "role": "local",
 		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [2500, 6000],
 		"palette": {"shirt": Color("7c5ea8"), "hat": Color("5e4a80"), "pan": Color("8d82a3"), "stripe": Color("4f3d6e"), "cream": Color("e8e2ea"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "prospector_call.wav", "react": SOUND_DIR + "prospector_react.wav"},
@@ -115,7 +115,7 @@ const KINDS := {
 			"societies": ["mining"], "perch": "ground", "count": [2, 2], "group": [1, 1]},
 	},
 	"bighorn_lamb": {
-		"world": 3, "parks": ["park_islands", "park_crown"], "role": "critter",
+		"world": 3, "role": "critter",
 		"model": MODEL_DIR + "bighorn_lamb.glb", "height_m": 0.7, "tris": [1500, 5000],
 		"palette": {"wool": Color("c9b8e0"), "face": Color("6e5a8c"), "horn": Color("8d82a3"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "bighorn_lamb_call.wav", "react": SOUND_DIR + "bighorn_lamb_react.wav"},
@@ -126,7 +126,7 @@ const KINDS := {
 			"societies": [], "perch": "rim", "count": [3, 3], "group": [2, 3]},
 	},
 	"canyon_wren": {
-		"world": 3, "parks": ["park_islands", "park_crown"], "role": "critter",
+		"world": 3, "role": "critter",
 		"model": MODEL_DIR + "canyon_wren.glb", "height_m": 0.18, "tris": [900, 4000],
 		"palette": {"body": Color("a07fb8"), "wing": Color("7c5ea8"), "tail": Color("5e4a80"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "canyon_wren_call.wav", "react": SOUND_DIR + "canyon_wren_react.wav"},
@@ -137,7 +137,7 @@ const KINDS := {
 			"societies": ["net_weaver"], "perch": "ground", "count": [3, 3], "group": [2, 4]},
 	},
 	"net_weaver": {
-		"world": 3, "parks": ["park_islands", "park_crown"], "role": "local",
+		"world": 3, "role": "local",
 		"model": MODEL_DIR + "net_weaver.glb", "height_m": 0.95, "tris": [2500, 6000],
 		"palette": {"smock": Color("8e72b8"), "rings": Color("5b4a78"), "net": Color("b4a4cc"), "sash": Color("6e5a8c"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
 		"sound": {"call": SOUND_DIR + "net_weaver_call.wav", "react": SOUND_DIR + "net_weaver_react.wav"},
@@ -149,18 +149,32 @@ const KINDS := {
 	},
 }
 
+static var _by_park := {}
+
+
+static func reset_for_tests() -> void:
+	_by_park.clear()
+
 
 static func row(id: String) -> Dictionary:
 	return KINDS.get(id, {})
 
 
 static func for_park(map_id: String) -> Array:
+	if _by_park.has(map_id):
+		return (_by_park[map_id] as Array).duplicate()
+	var path := "res://assets/park/%s/ambient.json" % map_id
+	if not FileAccess.file_exists(path):
+		return []
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		return []
 	var ids := []
-	for id in KINDS:
-		if (KINDS[id].parks as Array).has(map_id):
-			ids.append(id)
+	for id in parsed.get("kinds", []):
+		ids.append(String(id))
 	ids.sort()
-	return ids
+	_by_park[map_id] = ids
+	return ids.duplicate()
 
 
 static func worlds() -> Array:
@@ -181,5 +195,5 @@ static func is_neutral(c: Color) -> bool:
 	return c.s < NEUTRAL_SAT
 
 
-const FIELDS := ["world", "parks", "role", "model", "height_m", "tris", "palette", "sound", "voice", "call_every",
+const FIELDS := ["world", "role", "model", "height_m", "tris", "palette", "sound", "voice", "call_every",
 	"volume_db", "motion", "speed", "flee_speed", "flee_m", "react", "wander_m", "sleep", "homes"]

@@ -1,0 +1,43 @@
+{
+  "map": "park_flume",
+  "world": 1,
+  "air_set": "spillway",
+  "sets": {
+    "spillway": [
+      "spill_mist",
+      "spill_midges"
+    ]
+  },
+  "places": [
+    {
+      "set": "spill_powerhouse",
+      "rows": [
+        "weir_gatehouse"
+      ],
+      "lift": 0.5
+    },
+    {
+      "set": "spill_falls",
+      "rows": [
+        "weir_deck"
+      ],
+      "lift": 0.0,
+      "foot": true
+    },
+    {
+      "set": "landmark_penstock_tower",
+      "landmark": "penstock_tower",
+      "nodes": [],
+      "local": [
+        0,
+        74,
+        58
+      ],
+      "offset": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

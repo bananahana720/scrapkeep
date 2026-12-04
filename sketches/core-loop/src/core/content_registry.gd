@@ -26,6 +26,14 @@ const Synergies := preload("res://src/build/synergies.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const PartDef := preload("res://src/build/part_def.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const SliceDefs := preload("res://src/core/slice_defs.gd")
+const ShiftBoard := preload("res://src/core/shift_board.gd")
+const WorkOrders := preload("res://src/core/work_orders.gd")
+
+const POCKET_ROOTS := ["res://src/world/pockets/w1/", "res://src/world/pockets/w2/", "res://src/world/pockets/w3/"]
+const POCKET_FOOTPRINTS := ["small", "medium", "large"]
 
 const RULES := ["well_formed", "references", "reachable", "minimum_rows", "golden_hash"]
 const NUMBER := -1
@@ -66,6 +74,13 @@ const TABLES := {
 	"boss.codex_entries.MIND": {"kind": "codex", "minimum": 4, "schema": {"id": TYPE_STRING, "name": TYPE_STRING, "hint": TYPE_STRING, "clue": TYPE_STRING, "text": TYPE_STRING}},
 	"parts.rows": {"kind": "parts", "minimum": 1, "schema": {"name": TYPE_STRING, "text": TYPE_STRING, "verb": TYPE_STRING, "rarity": TYPE_STRING, "tier": TYPE_INT, "family": TYPE_STRING, "tags": TYPE_ARRAY}},
 	"item_gen.RARITY": {"kind": "rarity", "minimum": 4, "schema": {"color": TYPE_COLOR, "weight": NUMBER, "stamp": TYPE_STRING, "rung": TYPE_INT, "tier": TYPE_INT, "affix": NUMBER}},
+	"worlds.ROWS": {"kind": "worlds", "minimum": 3, "schema": {"id": TYPE_INT, "name": TYPE_STRING, "boss": TYPE_STRING, "final": TYPE_BOOL, "scenery": TYPE_STRING, "world_one_rules": TYPE_BOOL, "ending_log": TYPE_ARRAY, "hotwire_cap": TYPE_INT, "panel_drop": TYPE_DICTIONARY}},
+	"worlds.BOSSES": {"kind": "bosses", "minimum": 3, "schema": {"name": TYPE_STRING, "title": TYPE_STRING, "script": TYPE_STRING, "kind": TYPE_STRING, "music": TYPE_STRING, "built": TYPE_BOOL, "victory": TYPE_STRING, "epitaph": TYPE_STRING}},
+	"alpha_defs.DEFS": {"kind": "stages", "minimum": 6, "schema": {"stage": TYPE_INT, "world": TYPE_INT, "music": TYPE_DICTIONARY, "warden_family": TYPE_STRING, "name": TYPE_STRING, "map": TYPE_STRING, "threat": NUMBER, "packs": TYPE_ARRAY, "elite": TYPE_DICTIONARY}},
+	"park_defs.DEFS": {"kind": "stages", "minimum": 6, "schema": {"stage": TYPE_INT, "world": TYPE_INT, "music": TYPE_DICTIONARY, "warden_family": TYPE_STRING, "name": TYPE_STRING, "map": TYPE_STRING, "threat": NUMBER, "packs": TYPE_ARRAY, "elite": TYPE_DICTIONARY}},
+	"slice_defs.DEFS": {"kind": "stages", "minimum": 1, "schema": {"stage": TYPE_INT, "world": TYPE_INT, "music": TYPE_DICTIONARY, "warden_family": TYPE_STRING, "name": TYPE_STRING, "map": TYPE_STRING, "threat": NUMBER}},
+	"roster.ROWS": {"kind": "roster", "minimum": 10, "schema": {"faction": TYPE_STRING, "role": TYPE_STRING, "mechanic": TYPE_STRING, "telegraph": TYPE_INT, "holds": TYPE_BOOL, "breaks": TYPE_ARRAY, "tests": TYPE_STRING, "line": TYPE_STRING}},
+	"pockets.ROWS": {"kind": "pockets", "minimum": 25, "schema": {"id": TYPE_STRING, "kind": TYPE_STRING, "activity": TYPE_STRING, "footprint": TYPE_STRING, "ring": NUMBER, "difficulty": NUMBER, "weight": NUMBER, "pack": TYPE_ARRAY}},
 }
 
 const GOLDEN_HASHES := {
@@ -96,11 +111,33 @@ const GOLDEN_HASHES := {
 	"boss.codex_entries.MIND": "6acfd19449f8802b806ba76093fe15bd0c938c0a2f110230d9d38a5cbd004d87",
 	"parts.rows": "6e06ff9132fb53cb33ab9e4cd200ebb86473e7cd792f5fb6b190b00663d06b81",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
+	"worlds.ROWS": "aab17e9340ec39b559dffc8ee77e1f63e01f633ae35e85ce4458dc02b3ac9e92",
+	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
+	"alpha_defs.DEFS": "9add66e4692d2d69c1745b557e4cca3a2d4ea6c51fd6b34f5e9ad8f260d04207",
+	"park_defs.DEFS": "de5b10a83228fa1b417c5f688d0515caac6d9447d97f68c73c190f2f90b094a1",
+	"slice_defs.DEFS": "fe305bd994533d30d794ac51478f4d9af46899cf33fbf369a152421c28d13db3",
+	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
+	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
 }
 
 
 static func _static_init() -> void:
 	assert(TABLES.size() == GOLDEN_HASHES.size(), "ContentRegistry TABLES and GOLDEN_HASHES must match")
+
+
+static func _load_pockets() -> Array:
+	var out := []
+	for dir_path in POCKET_ROOTS:
+		var dir := DirAccess.open(dir_path)
+		if dir == null:
+			continue
+		var files := Array(dir.get_files()).filter(func(f): return String(f).ends_with(".json"))
+		files.sort()
+		for file_name in files:
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string(dir_path.path_join(String(file_name))))
+			if parsed is Dictionary:
+				out.append(parsed)
+	return out
 
 
 static func snapshot() -> Dictionary:
@@ -122,6 +159,10 @@ static func snapshot() -> Dictionary:
 		"boss.codex_entries.ENTRIES": BossCodex.ENTRIES, "boss.codex_entries.WAKING": BossCodex.WAKING,
 		"boss.codex_entries.MIND": BossCodex.MIND, "parts.rows": Parts.rows(),
 		"item_gen.RARITY": ItemGen.RARITY,
+		"worlds.ROWS": Worlds.ROWS, "worlds.BOSSES": Worlds.BOSSES,
+		"alpha_defs.DEFS": AlphaDefs.DEFS, "park_defs.DEFS": ParkDefs.DEFS,
+		"slice_defs.DEFS": SliceDefs.DEFS, "roster.ROWS": Roster.ROWS,
+		"pockets.ROWS": _load_pockets(),
 	}.duplicate(true)
 
 
@@ -153,6 +194,16 @@ static func _bus() -> Dictionary:
 	return _cached("bus", func(): return Achievements.bus_signals())
 
 
+static func _stage_zones() -> Array:
+	return _cached("stage_zones", func():
+		var zones := []
+		for row in StageDefs.DEFS:
+			var s := int(row["stage"])
+			zones.append("%d-%d" % [StageDefs.world_of(s), StageDefs.local(s)])
+		return zones
+	)
+
+
 static func validate(tables: Dictionary, check_hashes := true) -> Array:
 	_begin_pass()
 	var issues := []
@@ -182,7 +233,7 @@ static func _validate_table(name: String, rows, tables: Dictionary, check_hash: 
 		_issue(issues, name, "well_formed", "table", "expected a row dictionary or array")
 		_issue(issues, name, "minimum_rows", "table", "registered table is absent")
 		return issues
-	var array_table: bool = spec.kind in ["lore", "codex"]
+	var array_table: bool = spec.kind in ["lore", "codex", "worlds", "stages", "pockets"]
 	if (rows is Array) != array_table:
 		_issue(issues, name, "well_formed", "table", "wrong table container")
 		return issues
@@ -191,18 +242,23 @@ static func _validate_table(name: String, rows, tables: Dictionary, check_hash: 
 	if spec.kind in ["trees", "world_one_trees"]:
 		_validate_trees(name, rows, spec, issues)
 	else:
+		var int_key: bool = spec.kind in ["worlds", "stages"]
+		var id_field := "stage" if spec.kind == "stages" else "id"
 		var seen := {}
 		for key in rows.size() if rows is Array else rows.keys():
 			var row = rows[key]
-			var id = row.get("id", "") if array_table and row is Dictionary else key
-			if not (id is String) or id.strip_edges() == "" or seen.has(id):
-				_issue(issues, name, "well_formed", str(key), "missing, non-string or repeated id")
+			var id = row.get(id_field, 0 if int_key else "") if array_table and row is Dictionary else key
+			var valid_id: bool = (id is int and id > 0) if int_key else (id is String and id.strip_edges() != "")
+			if not valid_id or seen.has(id):
+				_issue(issues, name, "well_formed", str(key), "missing, non-%s or repeated id" % ("int" if int_key else "string"))
 			seen[id] = true
 			if not _shape(name, str(id), row, spec.schema, issues):
 				continue
 			_validate_row(name, str(id), row, spec.kind, tables, issues)
 		if spec.kind == "music" and not rows.has("default"):
 			_issue(issues, name, "reachable", "default", "resolver requires a fallback row")
+		if spec.kind == "parts" and not rows.is_empty() and rows.values().all(func(r): return r is Dictionary):
+			_validate_parts_whitelist(name, rows, issues)
 	if check_hash and digest(rows) != GOLDEN_HASHES.get(name, ""):
 		_issue(issues, name, "golden_hash", "table", "observed %s" % digest(rows))
 	return issues
@@ -316,7 +372,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 				_issue(issues, name, "reachable", id, "chooser cannot select this id")
 		"lore":
 			_ref(issues, name, id, "kind", row.kind, ["exchange", "field_note", "intro"])
-			_ref(issues, name, id, "zone", row.zone, ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"])
+			_ref(issues, name, id, "zone", row.zone, _stage_zones())
 			var cap: int = Lore.FIELD_NOTE_WORD_CAP
 			if row.kind == "exchange":
 				cap = Lore.EXCHANGE_LINE_WORD_CAP
@@ -328,7 +384,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			_words(issues, name, id, row.text, 1, cap)
 		"music":
 			_ref(issues, name, id, "theme", row.synth_theme, range(Music.THEME_COUNT))
-			_ref(issues, name, id, "music id", id, ["default", "title", "title-a", "title-b", "title-c", "camp", "summary", "1-1", "1-2", "2-1", "2-2", "3-1", "3-2"] + Worlds.BOSSES.keys()
+			_ref(issues, name, id, "music id", id, ["default", "title", "title-a", "title-b", "title-c", "camp", "summary"] + _stage_zones() + Worlds.BOSSES.keys()
 				+ PhaseMusic.TRACKS + PhaseMusic.PICKED.values() + TuneMoments.TUNES.keys())
 			if row.ace_manifest != "" and not (row.ace_manifest.begins_with("res://assets/music_ace/") and row.ace_manifest.ends_with("/manifest.json") and not ".." in row.ace_manifest):
 				_issue(issues, name, "references", id, "manifest outside optional ACE pack root")
@@ -357,6 +413,107 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 		"rarity":
 			_ref(issues, name, id, "rarity", id, ItemGen.RARITIES)
 			_nonnegative(issues, name, id, row, ["weight", "rung", "tier", "affix"])
+		"worlds":
+			_ref(issues, name, id, "boss", row.boss, _ids(tables.get("worlds.BOSSES", {})))
+			if String(row.scenery).strip_edges() == "" or int(row.hotwire_cap) < 1:
+				_issue(issues, name, "well_formed", id, "needs scenery id and positive hotwire_cap")
+			var drop: Dictionary = row.panel_drop
+			if not drop.has("chance") or not drop.has("pity") or not _type_matches(drop["chance"], NUMBER) or not _type_matches(drop["pity"], NUMBER) or float(drop["chance"]) < 0.0 or float(drop["pity"]) < 0.0:
+				_issue(issues, name, "well_formed", id, "panel_drop needs nonnegative chance and pity")
+		"bosses":
+			_ref(issues, name, id, "music", row.music, _ids(tables.get("music_rows.ROWS", {})))
+			if bool(row.built) and not ResourceLoader.exists(String(row.script)):
+				_issue(issues, name, "reachable", id, "built boss script missing: %s" % row.script)
+		"stages":
+			var world_rows = tables.get("worlds.ROWS", [])
+			var world_ids := []
+			if world_rows is Array:
+				for w in world_rows:
+					if w is Dictionary and w.has("id"):
+						world_ids.append(int(w["id"]))
+			_ref(issues, name, id, "world", int(row.world), world_ids)
+			_ref(issues, name, id, "warden_family", row.warden_family, Roster.WARDEN_FAMILIES)
+			if float(row.threat) <= 0.0:
+				_issue(issues, name, "well_formed", id, "threat must be positive")
+			var roster_ids := _ids(tables.get("roster.ROWS", {}))
+			for pack in row.get("packs", []):
+				if not pack is Dictionary or not (pack.get("kinds") is Array):
+					_issue(issues, name, "well_formed", id, "pack must be a dictionary with kinds array")
+					continue
+				for k in pack["kinds"]:
+					_ref(issues, name, id, "pack kind", k, roster_ids)
+			var elite = row.get("elite", {})
+			if elite is Dictionary and elite.get("kinds") is Array:
+				for k in elite["kinds"]:
+					_ref(issues, name, id, "elite kind", k, roster_ids)
+		"roster":
+			_ref(issues, name, id, "faction", row.faction, Roster.FACTIONS.keys())
+			if String(row.role).strip_edges() == "" or String(row.mechanic).strip_edges() == "" or String(row.line).strip_edges() == "":
+				_issue(issues, name, "well_formed", id, "needs role, mechanic, and line")
+		"pockets":
+			_ref(issues, name, id, "kind", row.kind, ["arena", "secret", "trade"])
+			if not (String(row.footprint) in POCKET_FOOTPRINTS):
+				_issue(issues, name, "well_formed", id, "unknown footprint %s" % str(row.footprint))
+			if float(row.difficulty) < 0.0 or float(row.weight) <= 0.0:
+				_issue(issues, name, "well_formed", id, "difficulty must be >= 0 and weight > 0")
+			var roster_ids := _ids(tables.get("roster.ROWS", {}))
+			for k in row.pack:
+				_ref(issues, name, id, "pack kind", k, roster_ids)
+			if row.has("assigned") and row.assigned is Dictionary and row.assigned.has("map"):
+				var map_ids := []
+				for s_name in ["park_defs.DEFS", "alpha_defs.DEFS"]:
+					var s_rows = tables.get(s_name, [])
+					if s_rows is Array:
+						for sr in s_rows:
+							if sr is Dictionary and sr.has("map") and not map_ids.has(sr["map"]):
+								map_ids.append(sr["map"])
+				_ref(issues, name, id, "assigned.map", row.assigned["map"], map_ids)
+
+
+static func _board_unlock_items() -> Dictionary:
+	return _cached("board_unlock_items", func():
+		var out := {}
+		for r in ShiftBoard.all_rungs().values():
+			var it := String(r.get("pays", {}).get("item", ""))
+			if it != "":
+				out[it] = true
+		for c in ShiftBoard.CARDS + ShiftBoard.WORLD_CARDS:
+			var it := String(c.get("pays", {}).get("item", ""))
+			if it != "":
+				out[it] = true
+		for r in WorkOrders.CREW_ORDERS.values():
+			var it := String(r.get("pays", {}).get("item", ""))
+			if it != "":
+				out[it] = true
+		for m in WorkOrders.LICENSES.values():
+			for t in m.values():
+				var it := String(t.get("pays", {}).get("item", ""))
+				if it != "":
+					out[it] = true
+		return out
+	)
+
+
+static func _validate_parts_whitelist(name: String, rows: Dictionary, issues: Array) -> void:
+	var seen := {}
+	for part_id in AlphaDefs.PARTS:
+		if seen.has(part_id):
+			_issue(issues, name, "well_formed", part_id, "duplicate in AlphaDefs.PARTS")
+		seen[part_id] = true
+		if not rows.has(part_id):
+			_issue(issues, name, "references", part_id, "AlphaDefs.PARTS entry missing from parts.rows")
+			continue
+		var r: Dictionary = rows[part_id]
+		if bool(r.get("milestone_only", false)) or bool(r.get("shop_only", false)) or String(r.get("rarity", "")) == "relic" or part_id in AlphaDefs.BURDEN_PARTS:
+			_issue(issues, name, "well_formed", part_id, "AlphaDefs.PARTS cannot include milestone_only/shop_only/relic/burden")
+	var unlocked := _board_unlock_items()
+	for id in rows:
+		var r: Dictionary = rows[id]
+		if seen.has(id) or id in AlphaDefs.BURDEN_PARTS or id in AlphaDefs.EXPANSION_PARTS or id in ParkDefs.EARNED_PARTS or id in AlphaDefs.RETIRED_PARTS:
+			continue
+		if bool(r.get("milestone_only", false)) or bool(r.get("shop_only", false)) or unlocked.has(id):
+			continue
+		_issue(issues, name, "reachable", str(id), "parts.rows item is neither in AlphaDefs.PARTS nor a documented excluded category")
 
 
 static func _validate_trees(name: String, rows: Dictionary, spec: Dictionary, issues: Array) -> void:

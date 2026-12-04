@@ -58,9 +58,15 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const Opening := preload("res://src/presentation/opening.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
+const SCENERY := {
+	"spillway_scenery": SpillwayScenery,
+	"dig_scenery": DigScenery,
+	"highdraft_scenery": HighdraftScenery,
+}
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
@@ -269,12 +275,12 @@ func _ready() -> void:
 	_boot("modules")
 	world = _module(World)
 	_boot("world")
-	for row in ctx.stages.DEFS:
-		if row["map"] == "spillway":
-			SpillwayScenery.build(ctx.terrain.geometry_root(row["stage"]))
-	SpillwayScenery.hook(ctx)
-	DigScenery.hook(ctx)
-	HighdraftScenery.hook(ctx)
+	var hooked_scenery := {}
+	for w in ctx.stages.worlds():
+		var key := Worlds.scenery_of(int(w))
+		if key != "" and not hooked_scenery.has(key) and SCENERY.has(key):
+			hooked_scenery[key] = true
+			SCENERY[key].hook(ctx)
 	WorldLook.hook(ctx)
 	WorldFx.hook(ctx)
 	BakeWarm.hook(ctx)

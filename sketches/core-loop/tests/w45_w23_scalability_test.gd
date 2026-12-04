@@ -19,6 +19,7 @@ const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Panels := preload("res://src/build/panels.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
@@ -304,8 +305,8 @@ func _check_boss_immunity_and_panels() -> void:
 		dropper.dry = 1
 		_t.near("Dropper world %d pity matches drop_row()" % w,
 			dropper.chance(false, 1.0, false), float(Panels.drop_row(w)["chance"]) + float(Panels.drop_row(w)["pity"]), 0.00001)
-	_t.check("Panels.DROP_BY_WORLD has explicit rows for worlds 2 and 3",
-		Panels.DROP_BY_WORLD.has(2) and Panels.DROP_BY_WORLD.has(3))
+	_t.check("Worlds.panel_drop has explicit rows for worlds 2 and 3",
+		not Worlds.panel_drop(2).is_empty() and not Worlds.panel_drop(3).is_empty())
 	_t.eq("Panels.drop_row(99) falls back to DROP", Panels.drop_row(99), Panels.DROP)
 	_t.check("Panels.NO_DROP_KINDS excludes waking and mind",
 		"waking" in Panels.NO_DROP_KINDS and "mind" in Panels.NO_DROP_KINDS)

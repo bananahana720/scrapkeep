@@ -1,7 +1,7 @@
 # smoke: solo timeout=300s (enters the dam and the flume)
 extends SceneTree
 
-# The Spillway parks' anchored effects (spillway_fx.gd, Specs.SPILL_PLACES; unit 14): on the dam the
+# The Spillway parks' anchored effects (spillway_fx.gd, Specs.places_for_park(); unit 14): on the dam the
 # powerhouse steams and the dam's spray curtain stands at its gate leaves once the landmark is built;
 # on the flume the weir gatehouse steams, the weir falls spray and the penstock tower vents. Every set
 # names a real place in its park, the anchors go through WorldFx's ranking, and the run's seed reaches
@@ -44,6 +44,13 @@ func _run() -> void:
 	await physics_frame
 	var terrain = game.ctx.terrain
 	var looks := {}
+	var all_sets := Specs.all_sets()
+	var dam_places := Specs.places_for_park("park_dam")
+	var dam_offset := Vector3.ZERO
+	for place in dam_places:
+		if String(place.get("set", "")) == "landmark_dam":
+			dam_offset = place["offset"]
+			break
 	for stage in WANT:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -64,7 +71,7 @@ func _run() -> void:
 		_t.eq("stage %d: the run's seed reaches the effects" % stage, Grain.run_seed, int(game.ctx.run.run_seed))
 		for a: Node3D in fx.placed:
 			_t.check("stage %d %s is in the tree and ranked by WorldFx" % [stage, a.name], a.is_inside_tree()
-				and WorldFx.current != null and a.emitters.size() == Specs.SETS[a.set_id].size())
+				and WorldFx.current != null and a.emitters.size() == all_sets[a.set_id].size())
 			_t.check("stage %d %s stands inside the park" % [stage, a.name], terrain.map_for(stage).play_rect.grow(400.0).has_point(Vector2(a.global_position.x, a.global_position.z)),
 				str(a.global_position))
 			for p: GPUParticles3D in a.emitters:
@@ -74,7 +81,7 @@ func _run() -> void:
 				var gates: Array = ["gate_l", "gate_r"].map(func(n): return lm.get_node_or_null(n))
 				if gates.all(func(n): return n != null):
 					var mid: Vector3 = (gates[0].position + gates[1].position) * 0.5
-					_t.check("the dam's curtain stands at its gate leaves", a.position.is_equal_approx(mid + Specs.SPILL_PLACES[2]["offset"]), "%s vs %s" % [a.position, mid])
+					_t.check("the dam's curtain stands at its gate leaves", a.position.is_equal_approx(mid + dam_offset), "%s vs %s" % [a.position, mid])
 		var steam: Array = fx.placed.filter(func(a): return a.set_id == "spill_powerhouse")
 		if not steam.is_empty():
 			var ground: float = terrain.height(steam[0].global_position.x, steam[0].global_position.z)
@@ -100,16 +107,17 @@ func _run() -> void:
 
 
 func _table() -> void:
-	for place in Specs.SPILL_PLACES:
-		_t.check("place row %s names an anchor set" % place["set"], Specs.SETS.has(place["set"])
-			and Specs.SETS[place["set"]].all(func(id): return Specs.SPECS[id]["attach"] == "anchor"))
+	var all_sets := Specs.all_sets()
+	for place in Specs.spill_places():
+		_t.check("place row %s names an anchor set" % place["set"], all_sets.has(place["set"])
+			and all_sets[place["set"]].all(func(id): return Specs.SPECS[id]["attach"] == "anchor"))
 	for name in ["park_dam", "park_flume"]:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % name))
 		var ids := {}
 		for row in park["park_rows"]:
 			ids[row["id"]] = true
 		var named := 0
-		for place in Specs.SPILL_PLACES:
+		for place in Specs.places_for_park(name):
 			for id in place.get("rows", []):
 				named += int(ids.has(id))
 		_t.check("%s carries at least one place row" % name, named >= 1, str(named))

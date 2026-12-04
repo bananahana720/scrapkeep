@@ -12,6 +12,7 @@ const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Game := preload("res://src/game.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 # The Highdraft's dress: the game builds the real kit models (islands, bridges, ramps, barges,
 # vents, air, net, anchors, props, sky) on the greybox the map and contraptions already built,
@@ -272,7 +273,7 @@ func _hook_and_environment() -> void:
 	Scenery.restore_environment(terrain)
 	_t.check("restore: the shared sky and ambient come back", env.sky == before and env.ambient_light_color.is_equal_approx(ambient))
 	var source := FileAccess.get_file_as_string("res://src/game.gd")
-	_t.check("game.gd hooks the Highdraft dress", source.contains("highdraft_scenery.gd\"") and source.contains("HighdraftScenery.hook(ctx)"))
+	_t.check("game.gd hooks the Highdraft dress", source.contains("highdraft_scenery.gd\"") and Game.SCENERY.get(Worlds.scenery_of(3)) == Scenery)
 	# hook() binds ctx into a connection on ctx.events; dropping the bus ends that cycle so the
 	# terrain, its environment and the shared HDRI sky are freed before the engine exits.
 	ctx.events = null

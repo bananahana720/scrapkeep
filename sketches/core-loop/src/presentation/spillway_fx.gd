@@ -11,6 +11,7 @@ const PLACER_READY := 3
 const MIST_COLOR := Color("dbe7e4")
 
 var stage_root: Node3D
+var map_id := ""
 var landmark_kind := ""
 var placed: Array[Node3D] = []
 var mist_veils: Array[Dictionary] = []
@@ -23,12 +24,13 @@ static func place(parent: Node3D, stage_root_ref: Node3D, map, sites: ParkSites)
 	var fx: Node3D = load("res://src/presentation/spillway_fx.gd").new()
 	fx.name = "SpillwayFx"
 	fx.stage_root = stage_root_ref
+	fx.map_id = String(map.park.get("map", ""))
 	fx.landmark_kind = String(map.park.get("landmark", {}).get("kind", ""))
 	parent.add_child(fx)
 	var rows := {}
 	for row in map.park["park_rows"]:
 		rows[String(row["id"])] = row
-	for row_place in Specs.SPILL_PLACES:
+	for row_place in Specs.places_for_park(fx.map_id):
 		for id in row_place.get("rows", []):
 			if rows.has(id):
 				fx._stand(row_place, rows[id], sites)
@@ -91,7 +93,7 @@ func step_mist(delta: float, reduced_motion := false) -> void:
 
 
 func _landmark_place() -> Dictionary:
-	for spot in Specs.SPILL_PLACES:
+	for spot in Specs.places_for_park(map_id):
 		if String(spot.get("landmark", "")) == landmark_kind and landmark_kind != "":
 			return spot
 	return {}

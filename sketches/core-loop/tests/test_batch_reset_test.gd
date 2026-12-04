@@ -21,6 +21,8 @@ const WorldFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const WorldFxGrain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFxSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
@@ -484,6 +486,14 @@ func _run() -> void:
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
 	t.check("Sticky.reset_for_tests clears collar mesh cache", Sticky._led_collar_meshes.is_empty())
 	t.check("CoreFlashGuard.reset_for_tests clears on", not CoreFlashGuard.on and not FlashGuard.on)
+
+	AmbientKinds.for_park("park_dam")
+	WorldFxSpecs.for_park("park_dam")
+	t.check("AmbientKinds and WorldFxSpecs populate caches before reset",
+		not AmbientKinds._by_park.is_empty() and not WorldFxSpecs._park_fx.is_empty())
+	driver._reset()
+	t.check("AmbientKinds and WorldFxSpecs reset_for_tests clear caches",
+		AmbientKinds._by_park.is_empty() and WorldFxSpecs._park_fx.is_empty())
 
 	quit(t.verdict())
 

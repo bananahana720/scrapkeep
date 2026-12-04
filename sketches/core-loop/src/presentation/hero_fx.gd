@@ -47,6 +47,8 @@ var _tally_locks: Array = []
 var _cannon_blasts: Array = []
 var _patch_filaments: Array = []
 var _clock := 0.0
+var _line_open := false
+var _ribbon_open := false
 
 
 func _is_calm() -> bool:
@@ -421,7 +423,7 @@ func _process(delta: float) -> void:
 	if not _has_active_fx():
 		set_process(false)
 		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_line_open = false
 	for t in _tracers:
 		_draw_tracer_lines(t)
 	if not _pylon_ring.is_empty():
@@ -436,10 +438,12 @@ func _process(delta: float) -> void:
 		_draw_cannon_blast_lines(bl)
 	for sp in _patch_filaments:
 		_draw_patch_filament_lines(sp)
-	_mesh.surface_end()
+	if _line_open:
+		_mesh.surface_end()
+		_line_open = false
 
 	if _ribbon_mesh != null:
-		_ribbon_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_ribbon_open = false
 		for t in _tracers:
 			_draw_tracer_ribbons(t)
 		if not _pylon_ring.is_empty():
@@ -454,10 +458,15 @@ func _process(delta: float) -> void:
 			_draw_cannon_blast_ribbons(bl)
 		for sp in _patch_filaments:
 			_draw_patch_filament_ribbons(sp)
-		_ribbon_mesh.surface_end()
+		if _ribbon_open:
+			_ribbon_mesh.surface_end()
+			_ribbon_open = false
 
 
 func _line(a: Vector3, b: Vector3, color: Color) -> void:
+	if not _line_open:
+		_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+		_line_open = true
 	_mesh.surface_set_color(color)
 	_mesh.surface_add_vertex(a)
 	_mesh.surface_set_color(color)
@@ -465,6 +474,9 @@ func _line(a: Vector3, b: Vector3, color: Color) -> void:
 
 
 func _quad(a0: Vector3, a1: Vector3, b1: Vector3, b0: Vector3, ca: Color, cb: Color) -> void:
+	if not _ribbon_open:
+		_ribbon_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_ribbon_open = true
 	_ribbon_mesh.surface_set_color(ca)
 	_ribbon_mesh.surface_add_vertex(a0)
 	_ribbon_mesh.surface_set_color(ca)

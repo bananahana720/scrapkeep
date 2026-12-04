@@ -1,0 +1,9 @@
+{
+  "map": "park_dam",
+  "kinds": [
+    "dam_swift",
+    "dusk_quail",
+    "puddle_toad",
+    "weir_keeper"
+  ]
+}

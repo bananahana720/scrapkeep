@@ -89,7 +89,7 @@ func build(owner_warden, half_height: float) -> void:
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
 	plate_material = warden.make_plate_material(Enemy.rim_frame_mask())
-	_vent_material = _glow(Palette.AMBER, 0.35)
+	_vent_material = _glow(_rest_core_color() if posture_fight() else Palette.AMBER, 0.35)
 	_build_collar()
 	_build_jaws()
 	_build_core()
@@ -126,6 +126,14 @@ func lit_levels() -> int:
 
 func core_material() -> StandardMaterial3D:
 	return _core_material
+
+
+func owned_materials() -> Array:
+	var out: Array = []
+	for mat in [body_material, plate_material, _core_material, _vent_material, _seam_material, _lit_material, _dim_material, _marker_material]:
+		if is_instance_valid(mat):
+			out.append(mat)
+	return out
 
 
 func phase_visual_state() -> Dictionary:
@@ -311,12 +319,14 @@ func _update_core(calm: bool) -> void:
 		_core_material.albedo_color = shown
 		_core_material.emission = shown
 		if warden.staggered():
-			energy = FlashGuard.spike(1.2, OPEN_CORE_GLOW) * (1.0 + pulse_amp * pulse)
+			energy = FlashGuard.spike(1.2, OPEN_CORE_GLOW)
 		else:
 			energy = (1.2 + phase_boost) * (1.0 + pulse_amp * 0.6 * pulse)
 	_core_material.emission_energy_multiplier = energy
 	if _vent_material != null:
-		var vent_col := EventKinds.state_color("open") if warden.staggered() else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var rest_vent := _rest_core_color() if posture_fight() else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var vent_col := EventKinds.state_color("open") if warden.staggered() else rest_vent
+		_vent_material.albedo_color = vent_col
 		_vent_material.emission = vent_col
 		_vent_material.emission_energy_multiplier = FlashGuard.spike(0.45, 0.35 + 0.75 * float(_phase - 1) + (1.2 if warden.staggered() else 0.0))
 	var want_shutter: float = STAGGER_SHUTTER_DEG if warden.staggered() else float(PHASE_SHUTTER_DEG[_phase - 1])

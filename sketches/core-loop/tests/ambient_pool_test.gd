@@ -66,7 +66,7 @@ func _run() -> void:
 
 # Cap: all six parks, every kind, a player sweeping the play rect; and a crowd of 60 on the player.
 func _cap() -> void:
-	for map_id in ParkSchema.MAP_STAGE:
+	for map_id in ParkSchema.map_stage():
 		if map_id == "park_test":
 			continue
 		var park: Dictionary = ParkSchema.load_park("res://src/world/park/%s.json" % map_id)["data"]

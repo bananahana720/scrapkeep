@@ -5,6 +5,8 @@ const Worlds := preload("res://src/core/worlds.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Panels := preload("res://src/build/panels.gd")
 
 # The world helpers on the three tables, and the world and boss rows in worlds.gd.
 
@@ -67,9 +69,23 @@ func _double(t) -> void:
 func _rows(t) -> void:
 	t.eq("three worlds", Worlds.ROWS.size(), 3)
 	for r in Worlds.ROWS:
+		var world_id := int(r["id"])
 		var boss := String(r["boss"])
-		t.check("world %d boss %s has a row" % [int(r["id"]), boss], Worlds.BOSSES.has(boss))
-		t.check("world %d boss_of resolves" % int(r["id"]), not Worlds.boss_of(int(r["id"])).is_empty())
+		t.check("world %d boss %s has a row" % [world_id, boss], Worlds.BOSSES.has(boss))
+		t.check("world %d boss_of resolves" % world_id, not Worlds.boss_of(world_id).is_empty())
+		t.check("world %d has final, scenery, world_one_rules, ending_log, hotwire_cap, panel_drop" % world_id,
+			r.has("final") and r.has("scenery") and r.has("world_one_rules") and r.has("ending_log")
+			and r.has("hotwire_cap") and r.has("panel_drop"))
+		t.eq("world %d ending_log matches ENDING.log" % world_id, r["ending_log"], Worlds.ENDING["log"][world_id])
+		t.eq("world %d Parts.hotwire_cap delegates to Worlds" % world_id, Parts.hotwire_cap(world_id), Worlds.hotwire_cap(world_id))
+		t.eq("world %d Panels.drop_row delegates to Worlds" % world_id, Panels.drop_row(world_id), Worlds.panel_drop(world_id))
+	t.check("is_final matches world 3 only", not Worlds.is_final(1) and not Worlds.is_final(2) and Worlds.is_final(3))
+	t.eq("scenery_of world 1", Worlds.scenery_of(1), "spillway_scenery")
+	t.eq("scenery_of world 2", Worlds.scenery_of(2), "dig_scenery")
+	t.eq("scenery_of world 3", Worlds.scenery_of(3), "highdraft_scenery")
+	t.check("uses_world_one_rules matches world 1 only", Worlds.uses_world_one_rules(1) and not Worlds.uses_world_one_rules(2) and not Worlds.uses_world_one_rules(3))
+	t.eq("Parts.hotwire_cap fallback out-of-range", Parts.hotwire_cap(99), 2)
+	t.eq("Panels.drop_row fallback out-of-range", Panels.drop_row(99), Panels.DROP)
 	for id in Worlds.BOSSES:
 		var b: Dictionary = Worlds.BOSSES[id]
 		if b["built"]:

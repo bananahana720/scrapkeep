@@ -30,6 +30,7 @@ static var preferred: bool:
 		Kit.reduced_motion = on
 
 var world := -1
+var _air_set := ""
 var low := false
 var reduced_motion := false
 var ambient: Array[GPUParticles3D] = []
@@ -96,7 +97,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	_build_ambient()
-	for id in Specs.SETS[WAKE_SET]:
+	for id in Specs.all_sets()[WAKE_SET]:
 		wake.append(_add(id))
 	var spot := Node3D.new()
 	spot.name = "WakeSound"
@@ -108,17 +109,20 @@ func _build_ambient() -> void:
 	for p in ambient:
 		p.queue_free()
 	ambient.clear()
-	var set_id: String = Specs.WORLD_SETS.get(world, "")
-	for id in Specs.SETS.get(set_id, []):
+	var set_id: String = _air_set if _air_set != "" else String(Specs.world_sets().get(world, ""))
+	_air_set = set_id
+	for id in Specs.all_sets().get(set_id, []):
 		ambient.append(_add(id))
 	_sync()
 	_follow()
 
 
-func enter_world(world_index: int) -> void:
-	if world_index == world:
+func enter_world(world_index: int, set_id := "") -> void:
+	var resolved := set_id if set_id != "" else String(Specs.world_sets().get(world_index, ""))
+	if world_index == world and resolved == _air_set:
 		return
 	world = world_index
+	_air_set = resolved
 	_build_ambient()
 
 
@@ -127,7 +131,12 @@ func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	WorldSound.audio = ctx.root.call("audio") if ctx.get("root") != null and ctx.root.has_method("audio") else null
 	_last_ball = Vector3.INF
 	set_run_seed(int(ctx.run.run_seed) if ctx.get("run") != null else 0)
-	enter_world(ctx.stages.world_of(stage))
+	var next_world: int = ctx.stages.world_of(stage)
+	var air_set := ""
+	if ctx.stages != null and ctx.stages.has_method("of"):
+		var row: Dictionary = ctx.stages.of(stage)
+		air_set = Specs.air_set_for_park(String(row.get("map", "")))
+	enter_world(next_world, air_set)
 	set_overlay("")
 	if is_instance_valid(_relay):
 		_relay.queue_free()

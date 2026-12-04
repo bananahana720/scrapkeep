@@ -1,6 +1,13 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+
+static var _park_fx := {}
+
+
+static func reset_for_tests() -> void:
+	_park_fx.clear()
 
 
 const KIT := {
@@ -284,7 +291,6 @@ const SPECS := {
 }
 
 const SETS := {
-	"spillway": ["spill_mist", "spill_midges"],
 	"dig": ["dig_haze", "dig_lamp_specks"],
 	"highdraft": ["hd_wind_streaks", "hd_cloud_wisps", "hd_ice_glints"],
 	"spill_falls": ["spill_falls_spray", "spill_falls_mist"],
@@ -316,8 +322,6 @@ const SETS := {
 const EXTRAS := {
 	"landmark_dam": [{"shape": "arc", "size": Vector2(70, 70), "colour": "MIST", "alpha": 0.3, "at": Vector3(0, -26, 22)}],
 }
-
-const WORLD_SETS := {1: "spillway", 2: "dig", 3: "highdraft"}
 
 const DRESSING := {
 	"dig_lamp_motion": {"low": 0.0},
@@ -382,16 +386,75 @@ const SOUNDS := {
 	"spill_flood": {"file": "flood_foam", "play": "loop", "db": 0.0, "quiet_db": -10.0, "unit_m": 14.0, "reach_m": 100.0},
 }
 
-const SPILL_PLACES := [
-	{"set": "spill_powerhouse", "rows": ["powerhouse", "weir_gatehouse"], "lift": 0.5},
-	{"set": "spill_falls", "rows": ["weir_deck"], "lift": 0.0, "foot": true},
-	{"set": "landmark_dam", "landmark": "dam", "nodes": ["gate_l", "gate_r"], "local": Vector3(0, 44, -8), "offset": Vector3(0, -3, 5)},
-	{"set": "landmark_penstock_tower", "landmark": "penstock_tower", "nodes": [], "local": Vector3(0, 74, 58), "offset": Vector3.ZERO},
-]
-
 const AMBIENT_CEILING := 330
 const ANCHOR_SLOTS := 6
 const ANCHOR_CEILING := 760
+
+
+static func _hydrate_place(raw: Dictionary) -> Dictionary:
+	var out := raw.duplicate(true)
+	for key in ["local", "offset"]:
+		if out.get(key) is Array and (out[key] as Array).size() == 3:
+			var a: Array = out[key]
+			out[key] = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return out
+
+
+static func for_park(map_id: String) -> Dictionary:
+	if map_id == "":
+		return {}
+	if _park_fx.has(map_id):
+		return (_park_fx[map_id] as Dictionary).duplicate(true)
+	var path := "res://assets/park/%s/world_fx.json" % map_id
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		return {}
+	var out := (parsed as Dictionary).duplicate(true)
+	var places := []
+	for p in out.get("places", []):
+		if p is Dictionary:
+			places.append(_hydrate_place(p))
+	out["places"] = places
+	_park_fx[map_id] = out
+	return out.duplicate(true)
+
+
+static func air_set_for_park(map_id: String) -> String:
+	return String(for_park(map_id).get("air_set", ""))
+
+
+static func places_for_park(map_id: String) -> Array:
+	return for_park(map_id).get("places", [])
+
+
+static func world_sets() -> Dictionary:
+	var out := {}
+	for row in ParkDefs.DEFS:
+		var w := int(row["world"])
+		if out.has(w):
+			continue
+		var s := air_set_for_park(String(row["map"]))
+		if s != "":
+			out[w] = s
+	return out
+
+
+static func all_sets() -> Dictionary:
+	var out := SETS.duplicate(true)
+	for row in ParkDefs.DEFS:
+		var park_sets: Dictionary = for_park(String(row["map"])).get("sets", {})
+		for set_id in park_sets:
+			out[set_id] = park_sets[set_id]
+	return out
+
+
+static func spill_places() -> Array:
+	var out := []
+	for row in ParkDefs.DEFS:
+		out.append_array(places_for_park(String(row["map"])))
+	return out
 
 
 static func colour(name: String) -> Color:

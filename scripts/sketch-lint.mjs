@@ -473,7 +473,6 @@ export const ID_COMPARE_LEGACY = {
   "src/combat/rivet_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/tarn_claw.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/core/pilot_story.gd": { sites: 7, why: "pre-MG-16 pilot story branches" },
-  "src/game.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/movement/player_ball.gd": { sites: 4, why: "pre-MG-16 pilot/map branches" },
   "src/presentation/audio.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
   "src/presentation/dig_scenery.gd": { sites: 3, why: "pre-MG-16 dig map checks" },

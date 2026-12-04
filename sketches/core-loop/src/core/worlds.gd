@@ -4,10 +4,23 @@ extends RefCounted
 const FULL_ALPHA := true
 const BRINDLE_COBALT_PICK := true
 
+const ENDING_LOG_1 := [
+	"Shift log: Brindle routed. Head house drum turns without anyone on the handwheel.",
+	"Intake clear. Old flood marks inside the housing are one hand higher.",
+]
+const ENDING_LOG_2 := [
+	"Shift board: the Waking is stilled. Nobody has knocked since.",
+	"Pit inspected. Seven lamps back on the rack. We only issued six.",
+]
+const ENDING_LOG_3 := [
+	"Highdraft watch: the Mind is quiet. We hear a washer rolling across the deck.",
+	"West cable holds its note. Nobody answers from the next island.",
+]
+
 const ROWS := [
-	{"id": 1, "name": "Spillway Works", "boss": "brindle"},
-	{"id": 2, "name": "The Dig", "boss": "waking"},
-	{"id": 3, "name": "The Highdraft", "boss": "mind"},
+	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
+	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
 ]
 
 const BOSSES := {
@@ -40,18 +53,9 @@ static func boss_finale_lift(boss_id: String) -> int:
 const ENDING := {
 	"title": "RETURN TRIP ENTERED",
 	"log": {
-		1: [
-			"Shift log: Brindle routed. Head house drum turns without anyone on the handwheel.",
-			"Intake clear. Old flood marks inside the housing are one hand higher.",
-		],
-		2: [
-			"Shift board: the Waking is stilled. Nobody has knocked since.",
-			"Pit inspected. Seven lamps back on the rack. We only issued six.",
-		],
-		3: [
-			"Highdraft watch: the Mind is quiet. We hear a washer rolling across the deck.",
-			"West cable holds its note. Nobody answers from the next island.",
-		],
+		1: ENDING_LOG_1,
+		2: ENDING_LOG_2,
+		3: ENDING_LOG_3,
 	},
 	"close": [
 		"Moss has a needle through my glove. Says supper won't mend it.",
@@ -66,6 +70,26 @@ static func row(world: int) -> Dictionary:
 		if int(r["id"]) == world:
 			return r
 	return {}
+
+
+static func is_final(world: int) -> bool:
+	return bool(row(world).get("final", false))
+
+
+static func scenery_of(world: int) -> String:
+	return String(row(world).get("scenery", ""))
+
+
+static func uses_world_one_rules(world: int) -> bool:
+	return bool(row(world).get("world_one_rules", false))
+
+
+static func hotwire_cap(world: int) -> int:
+	return int(row(world).get("hotwire_cap", int(ROWS[0]["hotwire_cap"]) if world <= int(ROWS[0]["id"]) else int(ROWS.back()["hotwire_cap"])))
+
+
+static func panel_drop(world: int) -> Dictionary:
+	return row(world).get("panel_drop", {})
 
 
 static func boss_of(world: int) -> Dictionary:

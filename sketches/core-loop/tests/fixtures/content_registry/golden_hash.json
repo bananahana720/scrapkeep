@@ -166,6 +166,48 @@
       "op": "set",
       "field": "affix",
       "value": 1.13
+    },
+    {
+      "table": "worlds.ROWS",
+      "op": "set",
+      "field": "name",
+      "value": "Fixture"
+    },
+    {
+      "table": "worlds.BOSSES",
+      "op": "set",
+      "field": "name",
+      "value": "Fixture"
+    },
+    {
+      "table": "alpha_defs.DEFS",
+      "op": "set",
+      "field": "name",
+      "value": "Fixture"
+    },
+    {
+      "table": "park_defs.DEFS",
+      "op": "set",
+      "field": "name",
+      "value": "Fixture"
+    },
+    {
+      "table": "slice_defs.DEFS",
+      "op": "set",
+      "field": "name",
+      "value": "Fixture"
+    },
+    {
+      "table": "roster.ROWS",
+      "op": "set",
+      "field": "role",
+      "value": "Fixture"
+    },
+    {
+      "table": "pockets.ROWS",
+      "op": "set",
+      "field": "activity",
+      "value": "Fixture"
     }
   ]
 }

@@ -188,6 +188,15 @@ func posture_model() -> BossPosture:
 	return _posture
 
 
+func owned_materials() -> Array:
+	var out := super()
+	if _look != null and _look.has_method("owned_materials"):
+		out.append_array(_look.owned_materials())
+	if _kit != null and _kit.has_method("seam_material") and is_instance_valid(_kit.seam_material()):
+		out.append(_kit.seam_material())
+	return out
+
+
 func look_node() -> Node3D:
 	return _look
 

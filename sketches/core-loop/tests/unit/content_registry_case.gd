@@ -5,7 +5,7 @@ extends RefCounted
 # must fail its named rule; deleting any registered table must fail minimum_rows.
 const Registry := preload("res://src/core/content_registry.gd")
 const FIXTURES := "res://tests/fixtures/content_registry/"
-const TABLE_COUNT := 27
+const TABLE_COUNT := 34
 # These two content pins exclude the stage table; unrelated registry pins stay canonical.
 const CONTENT_HASHES := {
 	"lore_rows.ROWS": "5d8ad2b4450a20aadfa841794e5370ed26f93ec06cb06b8228da11cd6df61882",

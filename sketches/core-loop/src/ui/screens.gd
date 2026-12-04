@@ -1236,8 +1236,8 @@ func _open_ending() -> void:
 	_ending_title.text = String(Worlds.ENDING["title"])
 	_ending_title.add_theme_color_override("font_color", EventKinds.color("run_ended"))
 	var ending_lines := PackedStringArray()
-	for world_id in [1, 2, 3]:
-		ending_lines.append_array(PackedStringArray(Worlds.ENDING["log"][world_id]))
+	for row in Worlds.ROWS:
+		ending_lines.append_array(PackedStringArray(row.get("ending_log", [])))
 	ending_lines.append_array(PackedStringArray(Worlds.ENDING["close"]))
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true

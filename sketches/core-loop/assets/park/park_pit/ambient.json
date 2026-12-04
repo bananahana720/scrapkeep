@@ -1,0 +1,9 @@
+{
+  "map": "park_pit",
+  "kinds": [
+    "horned_lizard",
+    "pit_burro",
+    "prospector",
+    "tube_bat"
+  ]
+}

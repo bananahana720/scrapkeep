@@ -112,6 +112,8 @@ const Beacon := preload("res://src/core/beacon.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
+const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -315,6 +317,8 @@ func _reset() -> void:
 	Dispatcher.reset_for_tests()
 	BakeWarm.reset_for_tests()
 	WorldFxKit.reset_for_tests()
+	WorldFxSpecs.reset_for_tests()
+	AmbientKinds.reset_for_tests()
 	Enemy.rim_color = Palette.ARC
 	WorldFx.current = null
 	WorldFxWord.quiet(false)
