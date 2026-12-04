@@ -181,7 +181,7 @@ Every pilot today rolls in the same clear bubble. `shell_base.spherical()` in `t
 - **One shared base.** Every pilot gets the same petrol band at Z -0.29, the same rubber puck and three mint intake rings, the same seat and the same gyro hoop.
 - **A decal on glass.** Cosmetic decals print onto the Core's glass or paint at local z 0.35 and up (`src/presentation/cosmetic_presentation.gd:89-112`).
 
-**What the player sees.** The chase camera sits 7.5 m back at rest and 10.5 m at speed (`src/movement/chase_camera.gd:224`). At 7.5 m and a 65 degree lens, the 2 m ball is about 252 px tall at 1080p and the pilot's head is about 51 px. At 10.5 m and 80 degrees the ball is 147 px and the head 29 px. The pilot is the only shape with character. The glass rim and the shared band are the same for all six. That is the Super Monkey Ball read: a creature in a clear ball.
+**What the player sees.** The chase camera sits 7.5 m back at rest and 10.5 m at speed (`speed_arm` in `_process`, `src/movement/chase_camera.gd`). At 7.5 m and a 65 degree lens, the 2 m ball is about 252 px tall at 1080p and the pilot's head is about 51 px. At 10.5 m and 80 degrees the ball is 147 px and the head 29 px. The pilot is the only shape with character. The glass rim and the shared band are the same for all six. That is the Super Monkey Ball read: a creature in a clear ball.
 
 **What the mecha changes.** The lattice outline replaces the glass rim as the "ball" read. Each pilot's machinery moves from behind the glass to the outside of the outline, on the weapon ring and on level carriers (§2, §4), where it shows. The pilot sits at half the ball's height, centred, seen through open gaps and not through glass.
 
@@ -224,7 +224,7 @@ Section 0.1 sets the layers. This section sets what each part is made of, so P-D
 
 ## 3. Silhouette rules at chase distance
 
-**The camera.** At rest the arm is 7.5 m, rising to 10.5 m at speed (`chase_camera.gd:224`). The falling and boss profiles push it to 12 m (`chase_camera.gd:27-29`), and the shoulder view pulls it in to 4.2 m (`:11`). Pitch starts at 0.30 rad, about 17 degrees down (`:36`). The lens is 65 degrees at rest and 80 degrees fast (`:19-20`).
+**The camera.** At rest the arm is 7.5 m, rising to 10.5 m at speed (`speed_arm` in `chase_camera.gd`). The falling and boss profiles push it to 12 m (`PROFILES`), and the shoulder view pulls it in to 4.2 m (`SHOULDER_ARM`). Pitch starts at 0.30 rad, about 17 degrees down (`pitch`). The lens is 65 degrees at rest and 80 degrees fast (`FOV_REST` and `FOV_FAST`).
 
 **On-screen sizes at 1080p** (measured as angle over vertical lens):
 
