@@ -342,6 +342,15 @@ static func reset_for_tests() -> void:
 	_look_jobs.clear()
 	_target_surfaces.clear()
 	_target_clutter.clear()
+	_checkers.clear()
+	_painted_textures.clear()
+	_look_textures.clear()
+	_slot_materials.clear()
+	_wear = null
+	_oxide = null
+	_grain_normal = null
+	_grain_rough = null
+	_grime = null
 
 
 static func _sky_material(texture: Texture2D) -> PanoramaSkyMaterial:
