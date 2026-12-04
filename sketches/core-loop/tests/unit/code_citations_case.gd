@@ -29,7 +29,7 @@ const SHAPES := [
 	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
 	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
 		"file": 3, "name": 2, "list": 1},
-	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?! in `))*)",
+	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?+(?! in `))*)",
 		"file": 1, "name": 2, "list": 3},
 ]
 const MIN_CITATIONS := 230
@@ -83,6 +83,9 @@ func _check_plants(t, sources: Dictionary) -> void:
 	var own := _citations(t, "plant", "`terrain.gd` `grid_height`, `ROWS` in `src/presentation/music_rows.gd`")
 	t.eq("a name followed by its own file is not read into the list after a file", own.size(), 2)
 	t.eq("symbol rule checks that name in its own file", _missing(t, own, sources), [] as Array[String])
+	var own_call := _citations(t, "plant", "`terrain.gd` `grid_height`, `ROWS`() in `src/presentation/music_rows.gd`")
+	t.eq("a name with () after its backticks, followed by its own file, is not read into the list after a file", own_call.size(), 2)
+	t.eq("symbol rule checks that called name in its own file", _missing(t, own_call, sources), [] as Array[String])
 	var commented := _citations(t, "plant", "(comment_only.gd only_in_comment) (comment_only.gd declared)")
 	var source := {"res://plant/comment_only.gd": "# only_in_comment\nfunc declared() -> void:\n\tpass\n"}
 	t.eq("symbol rule refuses a name found only in a comment", _missing(t, commented, source),
