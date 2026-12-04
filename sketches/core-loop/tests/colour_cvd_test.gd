@@ -88,6 +88,7 @@ func _initialize() -> void:
 	_t.check("the player's own ring edge is dashed where a hostile ring's is solid (%.2f against %.2f m2)" % [own_area, hostile_area],
 		hostile_area > 0.0 and own_area > 0.0 and own_area < hostile_area * 0.8)
 	Threat.reset_for_tests()
+	await process_frame
 	var world := Node3D.new()
 	root.add_child(world)
 	var hostile_stripes := _striped_layers(world, Palette.HAZARD)
