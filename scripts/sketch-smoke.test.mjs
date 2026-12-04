@@ -1026,15 +1026,15 @@ test("acquireMachine claims a slot and records wait duration", async () => {
 test("independent runs share slots and reclaim a killed holder", { timeout: 10_000 }, async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-process-slots-"));
   const children = [];
-  const source = `
+  const source = (pollMs) => `
     import { acquireMachine } from ${JSON.stringify(new URL("./sketch-smoke.mjs", import.meta.url).href)};
     console.log = () => process.send({ kind: "waiting" });
     process.on("message", () => process.exit(0));
-    const waitMs = await acquireMachine(Number(process.argv[1]));
+    const waitMs = await acquireMachine(${pollMs});
     process.send({ kind: "acquired", waitMs });
   `;
   const start = (pollMs = 5) => {
-    const child = spawn(process.execPath, ["--input-type", "module", "-e", source, `${pollMs}`], {
+    const child = spawn(process.execPath, ["--input-type", "module", "-e", source(pollMs)], {
       env: {
         ...process.env,
         SCRAPKEEP_LOCK_DIR: directory,
