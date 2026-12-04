@@ -2116,23 +2116,23 @@ function walk(directory) {
   return walkSync(directory, { includeDirs: true });
 }
 
-function sources(directory, extensions) {
+function sources(directory, extensions, repoRoot = root) {
   return walk(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
     .map((entry) => ({
-      path: path.relative(root, entry.full).split(path.sep).join("/"),
+      path: path.relative(repoRoot, entry.full).split(path.sep).join("/"),
       text: readFileSync(entry.full, "utf8"),
     }));
 }
 
-export function lintSketch(sketch) {
-  const directory = path.join(root, "sketches", sketch);
+export function lintSketch(sketch, repoRoot = root) {
+  const directory = path.join(repoRoot, "sketches", sketch);
   const relative = `sketches/${sketch}`;
   const tuning = parseTuning(
     readFileSync(path.join(directory, "src", "movement", "tuning.gd"), "utf8"),
   );
   const findings = [];
-  const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
+  const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]), repoRoot);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     findings.push(...lintL17(file.path, file.text));
@@ -2143,7 +2143,7 @@ export function lintSketch(sketch) {
     }
   }
   if (sketch === "core-loop") findings.push(...lintL19(testFiles, relative));
-  for (const file of sources(path.join(directory, "tests"), new Set([".py", ".sh"]))) {
+  for (const file of sources(path.join(directory, "tests"), new Set([".py", ".sh"]), repoRoot)) {
     findings.push(...lintL17(file.path, file.text));
   }
   const lit = new Set();
@@ -2153,7 +2153,7 @@ export function lintSketch(sketch) {
       ? readFileSync(batchDriverPath, "utf8")
       : "";
   const driver = parseBatchDriver(driverText);
-  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
+  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]), repoRoot);
   for (const file of srcFiles) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
@@ -2171,7 +2171,11 @@ export function lintSketch(sketch) {
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(...lintL14(file.path, rel, file.text, driver));
   }
-  for (const file of sources(path.join(directory, "src"), new Set([".json"]))) {
+  for (const file of sources(
+    path.join(directory, "src"),
+    new Set([".json", ".tscn", ".tres", ".gdshader", ".gdshaderinc"]),
+    repoRoot,
+  )) {
     findings.push(...lintL25(file.path, file.text));
   }
   const graph = buildScriptGraph(srcFiles);
@@ -2189,7 +2193,7 @@ export function lintSketch(sketch) {
     findings.words = { read: words.read, total: words.total };
   }
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
+  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS, repoRoot);
   for (const file of toolFiles) {
     findings.push(...lintL25(file.path, file.text));
     if (HOME_SCRIPT_EXTENSIONS.has(path.extname(file.path))) {
@@ -2199,20 +2203,23 @@ export function lintSketch(sketch) {
       findings.push(...lintL13(file.path, file.path.slice(relative.length + 1), file.text));
     }
   }
+  for (const file of sources(path.join(directory, "tools"), new Set([".json"]), repoRoot)) {
+    findings.push(...lintL25(file.path, file.text));
+  }
   if (sketch === "core-loop") {
     findings.push(...lintPreloadedTestSupport(testFiles, toolFiles, relative, driver));
   }
   const flagFiles = [
     ...testFiles,
     ...toolFiles,
-    ...sources(path.join(root, "scripts"), SOURCE_EXTENSIONS).filter(
+    ...sources(path.join(repoRoot, "scripts"), SOURCE_EXTENSIONS, repoRoot).filter(
       (file) => !lintSelf.has(file.path) && launchesGame.test(file.text),
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
   const tests = walk(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
-  findings.push(...lintTrackedUids(relative));
+  findings.push(...lintTrackedUids(relative, repoRoot));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");
   if (existsSync(quarantine)) {
     const names = new Set(
