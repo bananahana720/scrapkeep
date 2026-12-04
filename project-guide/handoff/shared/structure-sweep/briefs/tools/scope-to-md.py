@@ -10,9 +10,21 @@ if isinstance(rows, str):
     rows = json.loads(rows)
 
 
+def wrap(word):
+    core = word.rstrip(".,;:")
+    return f"`{core}`" + word[len(core):]
+
+
 def defuse(text):
     parts = str(text).split("`")
-    return "`".join(part if k % 2 else part.replace("](", "]\\(") for k, part in enumerate(parts))
+    out = []
+    for k, part in enumerate(parts):
+        if k % 2 == 0 and "](" in part:
+            part = " ".join(wrap(w) if "](" in w else w for w in part.split(" "))
+        out.append(part)
+    done = "`".join(out)
+    assert done.replace("`", "") == str(text).replace("`", ""), "defuse changed text other than backticks"
+    return done
 
 
 def bullets(items):
