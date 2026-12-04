@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -65,8 +65,8 @@ func _deploy(bonus: int, scale: float) -> int:
 	var r := radius_for(bonus)
 	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
 	ring.set_progress(0.0)
-	combat.effects.ring(ring.center, r, ActiveFx.peak(COLOR))
-	combat.effects.spark(ring.center + Vector3.UP * 1.4, ActiveFx.peak(COLOR))
+	combat.effects.ring(ring.center, r, FlashGuard.peak(COLOR))
+	combat.effects.spark(ring.center + Vector3.UP * 1.4, FlashGuard.peak(COLOR))
 	buoys.append({
 		"ring": ring,
 		"at": ring.center,
@@ -106,7 +106,7 @@ func step(delta: float) -> void:
 				enemy.global_position += to_center.normalized() * move
 				b["pulled"] = int(b["pulled"]) + 1
 				total_pulled += 1
-				combat.effects.arc(at + Vector3.UP * 0.8, enemy.global_position + Vector3.UP * 0.6, ActiveFx.peak(COLOR))
+				combat.effects.arc(at + Vector3.UP * 0.8, enemy.global_position + Vector3.UP * 0.6, FlashGuard.peak(COLOR))
 		if float(b["left"]) <= 0.0:
 			_snap(b)
 			ring.queue_free()
@@ -121,8 +121,8 @@ func _snap(b: Dictionary) -> void:
 	var at: Vector3 = b["at"]
 	var r: float = float(b["radius"])
 	var dmg: float = float(b["damage"])
-	combat.effects.ring(at, r, ActiveFx.peak(COLOR))
-	combat.effects.spark(at + Vector3.UP * 1.2, ActiveFx.peak(COLOR))
+	combat.effects.ring(at, r, FlashGuard.peak(COLOR))
+	combat.effects.spark(at + Vector3.UP * 1.2, FlashGuard.peak(COLOR))
 	for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
 		if is_instance_valid(enemy) and not enemy.is_dead() and ring.contains((enemy as Node3D).global_position):
 			var inward: Vector3 = at - (enemy as Node3D).global_position

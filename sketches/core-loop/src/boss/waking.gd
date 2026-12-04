@@ -9,7 +9,7 @@ const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd"
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Spoil", "Seam", "Bedrock"]
@@ -239,9 +239,19 @@ func _end_combo() -> void:
 	_combo_left = -1
 
 
+func arena_center() -> Vector3:
+	return _center
+
+
+func is_dropping() -> int:
+	return _dropping
+
+
 func _planar_speed() -> float:
 	if ctx == null or ctx.player == null:
 		return 0.0
+	if ctx.player.has_method("body_planar_speed"):
+		return float(ctx.player.body_planar_speed())
 	var body = ctx.player.body() if ctx.player.has_method("body") else null
 	if body == null:
 		return 0.0
@@ -283,7 +293,8 @@ func _pulse_due() -> bool:
 	if not is_instance_valid(warden) or warden.staggered() or warden.state_name() == "charging":
 		return false
 	var due: float = Warden.pulse_cycle(warden.stage) - Warden.pulse_telegraph(warden.stage)
-	return warden._pulse_clock >= due - GAP and warden._pulse_clock < due + GAP and warden.flat_to_ball().length() <= warden.reach
+	var pc: float = warden.pulse_clock()
+	return pc >= due - GAP and pc < due + GAP and warden.flat_to_ball().length() <= warden.reach
 
 
 func _read_pulse() -> void:
@@ -572,7 +583,7 @@ func _add_bank(body: StaticBody3D) -> void:
 	material.albedo_color = BANK_COLOR
 	material.roughness = 0.64
 	material.metallic = 0.22
-	Palette.surface_grain(material)
+	PaletteMaterials.surface_grain(material)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	surface.set_material(material)
 	var mesh := MeshInstance3D.new()
@@ -583,7 +594,7 @@ func _add_bank(body: StaticBody3D) -> void:
 
 func _free_body(body) -> void:
 	if is_instance_valid(body):
-		body.collision_layer = 0
+		body.collision_layer = PhysicsLayers.NONE
 		body.queue_free()
 
 

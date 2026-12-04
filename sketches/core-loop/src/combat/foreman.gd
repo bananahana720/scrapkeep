@@ -2,7 +2,6 @@ extends "res://src/combat/enemy.gd"
 
 const SPECIAL_CUES := "res://src/combat/special_cues.gd"
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 signal special_tell(moment: String)
 signal wiped(crew: Array)
@@ -63,9 +62,6 @@ var _tethers: MeshInstance3D
 var _tether_material: StandardMaterial3D
 var _sync_ring: MeshInstance3D
 var _reels: Array = []
-static var _shared: Array = []
-static var _sockets: Dictionary = {}
-static var _asset_warned := false
 static var _sync_ring_mesh: ArrayMesh
 static var _sync_ring_material: StandardMaterial3D
 
@@ -86,7 +82,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.position = BODY_CENTER
 	add_child(shape)
 	_base_color = Color.WHITE
-	_material = Palette.solid(_base_color)
+	_material = PaletteMaterials.solid(_base_color)
 	_material.vertex_color_use_as_albedo = true
 	_build_body()
 	_build_tethers()
@@ -97,7 +93,7 @@ func _build_body() -> void:
 	if parts.is_empty():
 		_fallback_body()
 		return
-	_signal_material = Palette.solid(Palette.BRASS, 0.0)
+	_signal_material = PaletteMaterials.solid(Palette.BRASS, 0.0)
 	_signal_material.vertex_color_use_as_albedo = true
 	var model := SpecialRig.seat(self, _visual_parent(), MODEL, "foreman")
 	for part in parts:
@@ -115,9 +111,10 @@ func _build_body() -> void:
 				mi.material_override = _signal_material
 		if part.name == "ForemanHand" and model == null:
 			_hand = mi
+	var sockets: Dictionary = _model().sockets
 	for socket in ["tether_a", "tether_b", "tether_c", "tether_d"]:
-		if _sockets.has(socket):
-			_reels.append(_sockets[socket])
+		if sockets.has(socket):
+			_reels.append(sockets[socket])
 
 
 func _fallback_body() -> void:
@@ -131,7 +128,7 @@ func _fallback_body() -> void:
 		var mesh := BoxMesh.new()
 		mesh.size = item[0]
 		mi.mesh = mesh
-		mi.material_override = _material if item[1] == Palette.RUST else Palette.solid(item[1])
+		mi.material_override = _material if item[1] == Palette.RUST else PaletteMaterials.solid(item[1])
 		mi.position = item[2]
 		pivot.add_child(mi)
 	var horn := MeshInstance3D.new()
@@ -140,7 +137,7 @@ func _fallback_body() -> void:
 	bell.bottom_radius = 0.6
 	bell.height = 1.0
 	horn.mesh = bell
-	_signal_material = Palette.solid(Palette.BRASS, 0.0)
+	_signal_material = PaletteMaterials.solid(Palette.BRASS, 0.0)
 	horn.material_override = _signal_material
 	horn.position = Vector3(0.0, 4.4, -0.4)
 	horn.rotation.x = PI * 0.5
@@ -148,43 +145,30 @@ func _fallback_body() -> void:
 
 
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var packed := load(MODEL) as PackedScene if ResourceLoader.exists(MODEL) else null
-	if packed == null:
-		_asset_warning()
-		return []
-	var scene := packed.instantiate() as Node3D
+	return _model().parts
+
+
+static func _model() -> Dictionary:
+	var model: Dictionary = ModelFile.held(MODEL, "foreman", func(root: Node) -> Dictionary: return _cast(root), {})
+	if model.is_empty():
+		ModelFile.warn("foreman", "foreman: missing or malformed model; using fallback body")
+		return {"parts": [], "sockets": {}}
+	return model
+
+
+static func _cast(root: Node) -> Dictionary:
 	var parts: Array = []
 	for part in ["ForemanBody", "ForemanHand", "ForemanSignal"]:
-		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		var mi := root.find_child(part, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
-			scene.free()
-			_asset_warning()
-			return []
-		parts.append({"name": part, "mesh": mi.mesh.duplicate(), "xform": _in_scene(mi, scene)})
+			return {}
+		parts.append({"name": part, "mesh": mi.mesh.duplicate(), "xform": ModelFile.relative(mi, root)})
+	var sockets := {}
 	for socket in ["HornMouth", "ClockFace", "tether_a", "tether_b", "tether_c", "tether_d", "SteamValve"]:
-		var node := scene.find_child(socket, true, false) as Node3D
+		var node := root.find_child(socket, true, false) as Node3D
 		if node != null:
-			_sockets[socket] = _in_scene(node, scene).origin
-	scene.free()
-	_shared = parts
-	return _shared
-
-
-static func _in_scene(node: Node3D, scene: Node3D) -> Transform3D:
-	var xform := node.transform
-	var ancestor := node.get_parent()
-	while ancestor != scene and ancestor is Node3D:
-		xform = (ancestor as Node3D).transform * xform
-		ancestor = ancestor.get_parent()
-	return xform
-
-
-static func _asset_warning() -> void:
-	if not _asset_warned:
-		_asset_warned = true
-		push_warning("foreman: missing or malformed model; using fallback body")
+			sockets[socket] = ModelFile.relative(node, root).origin
+	return {"parts": parts, "sockets": sockets}
 
 
 static func _ring_mesh() -> ArrayMesh:
@@ -211,7 +195,7 @@ static func _ring_mesh() -> ArrayMesh:
 
 static func _ring_material() -> StandardMaterial3D:
 	if _sync_ring_material == null:
-		_sync_ring_material = Palette.unshaded(Palette.BRASS)
+		_sync_ring_material = PaletteMaterials.unshaded(Palette.BRASS)
 	return _sync_ring_material
 
 
@@ -222,7 +206,7 @@ func _build_tethers() -> void:
 	_tethers.mesh = _tether_mesh
 	_tethers.top_level = true
 	_tethers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tether_material = Palette.solid(Palette.CABLE, 0.0, false)
+	_tether_material = PaletteMaterials.solid(Palette.CABLE, 0.0, false)
 	_tether_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tethers.material_override = _tether_material
 	add_child(_tethers)
@@ -314,10 +298,11 @@ func _injured_ally() -> Node3D:
 func _steam_blast_fx() -> void:
 	if world_root == null or not is_inside_tree():
 		return
-	var valve: Vector3 = to_global(_sockets.get("SteamValve", Vector3(0.0, 3.6, 0.0)))
-	var mouth: Vector3 = to_global(_sockets.get("HornMouth", Vector3(0.0, 5.2, -0.4)))
-	FxLibrary.burst(world_root, "steam_puff", valve, 10)
-	FxLibrary.burst(world_root, "brass_spark", mouth, 8)
+	var sockets: Dictionary = _model().sockets
+	var valve: Vector3 = to_global(sockets.get("SteamValve", Vector3(0.0, 3.6, 0.0)))
+	var mouth: Vector3 = to_global(sockets.get("HornMouth", Vector3(0.0, 5.2, -0.4)))
+	burst(world_root, "steam_puff", valve, 10)
+	burst(world_root, "brass_spark", mouth, 8)
 
 
 func _start_overtime(ally: Node3D) -> void:
@@ -369,7 +354,7 @@ func _complete_overtime() -> void:
 				ally.stun_left = 0.0
 		ally.set_meta("overtime_boosted", true)
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "brass_spark", ally.global_position + Vector3.UP * 0.8, 12)
+			burst(world_root, "brass_spark", ally.global_position + Vector3.UP * 0.8, 12)
 		overtime_primed.emit(ally)
 
 
@@ -402,8 +387,8 @@ func _interrupt_overtime() -> void:
 		if member.has_method("flash"):
 			member.flash()
 		if world_root != null and is_inside_tree():
-			FxLibrary.burst(world_root, "plate_chunks", member.global_position + Vector3.UP * 0.8, 10)
-			FxLibrary.burst(world_root, "brass_spark", member.global_position + Vector3.UP * 0.8, 8)
+			burst(world_root, "plate_chunks", member.global_position + Vector3.UP * 0.8, 10)
+			burst(world_root, "brass_spark", member.global_position + Vector3.UP * 0.8, 8)
 		shattered.append(member)
 		if had_plate:
 			overtime_shattered += 1

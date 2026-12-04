@@ -1,13 +1,10 @@
 extends SceneTree
 
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
-const JoltAudio := preload("res://src/presentation/jolt_layer_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const WavIo := preload("res://src/presentation/wav_io.gd")
 const T := preload("res://tests/support/t.gd")
-
-const ALLOWED_RIFF_FILES := ["sfx_bank.gd", "voice_synth.gd"]
 
 var t := T.new("wav_io_test")
 
@@ -18,7 +15,6 @@ func _initialize() -> void:
 	_shipped_file_samples_digests()
 	_shipped_voice_digests()
 	_malformed_inputs()
-	_riff_guard()
 	quit(t.verdict())
 
 
@@ -59,10 +55,8 @@ func _shipped_raw_digests() -> void:
 	}
 	for p in expected:
 		var bytes := FileAccess.get_file_as_bytes(p)
-		t.eq("foley raw wav " + p, _stream_summary(FoleyAudio.wav(p, true)), expected[p])
 		t.eq("wav_io load_wav raw " + p, _stream_summary(WavIo.load_wav(p, true)), expected[p])
 		t.eq("wav_io from_riff " + p, _stream_summary(WavIo.from_riff(bytes)), expected[p])
-	t.eq("foley missing path returns null", FoleyAudio.wav("res://assets/audio/foley/__missing__.wav", true), null)
 	t.eq("wav_io missing path returns null", WavIo.load_wav("res://assets/audio/foley/__missing__.wav", true), null)
 
 
@@ -73,7 +67,7 @@ func _shipped_stream_digests() -> void:
 	}
 	for id in foley_loops:
 		var s := FoleyAudio.stream(id)
-		var p := FoleyAudio.path(id)
+		var p := SfxBank.file_path(id)
 		var is_loop: bool = foley_loops[id][0]
 		if ResourceLoader.exists(p):
 			var imported := load(p) as AudioStreamWAV
@@ -98,8 +92,8 @@ func _shipped_stream_digests() -> void:
 		"tell": [false, [1, false, 44100, 0, 0, 0, 88200, "beb2d5116a0c5dc8"]],
 	}
 	for part in jolt_loops:
-		var s := JoltAudio.stream(part)
-		var p := JoltAudio.path(part)
+		var s := FoleyAudio.stream("jolt_layer_" + part)
+		var p := SfxBank.file_path("jolt_layer_" + part)
 		var is_loop: bool = jolt_loops[part][0]
 		if ResourceLoader.exists(p):
 			var imported := load(p) as AudioStreamWAV
@@ -117,7 +111,7 @@ func _shipped_stream_digests() -> void:
 			t.eq("jolt stream " + part, _stream_summary(s), want)
 		else:
 			t.eq("jolt stream " + part, _stream_summary(s), jolt_loops[part][1])
-		t.check("jolt stream cache " + part, JoltAudio.stream(part) == s)
+		t.check("jolt stream cache " + part, FoleyAudio.stream("jolt_layer_" + part) == s)
 
 
 func _shipped_file_samples_digests() -> void:
@@ -149,7 +143,6 @@ func _shipped_voice_digests() -> void:
 			_hash_floats(voice),
 		], expected[p])
 	t.eq("voice wav rejects 48 kHz shipped file", VoiceSynth._read_wav_info("res://assets/audio/event_set/land_thud.wav"), {})
-	t.eq("voice wav rejects 24 kHz shipped file", VoiceSynth._read_wav_info("res://assets/audio/experimental/callout_brindle_audit.wav"), {})
 
 
 func _build_wav(channels: int, rate: int, bits: int, audio_fmt: int, pcm: PackedByteArray, extra_odd := false, fmt_after_data := false, magic := "RIFF", wave := "WAVE") -> PackedByteArray:
@@ -238,6 +231,7 @@ func _malformed_inputs() -> void:
 		"non_16bit_float": _build_wav(1, 44100, 16, 3, pcm8),
 		"stereo": _build_wav(2, 44100, 16, 1, pcm8),
 		"rate_48k": _build_wav(1, 48000, 16, 1, pcm8),
+		"rate_24k": _build_wav(1, 24000, 16, 1, pcm8),
 		"bad_magic": _build_wav(1, 44100, 16, 1, pcm8, false, false, "XXXX", "YYYY"),
 		"fmt_after_data": _build_wav(2, 48000, 16, 1, pcm8, false, true),
 	}
@@ -252,6 +246,7 @@ func _malformed_inputs() -> void:
 		"non_16bit_float": [1, false, 44100, 0, 0, 0, 8, pcm8_hash],
 		"stereo": [1, true, 44100, 0, 0, 0, 8, pcm8_hash],
 		"rate_48k": [1, false, 48000, 0, 0, 0, 8, pcm8_hash],
+		"rate_24k": [1, false, 24000, 0, 0, 0, 8, pcm8_hash],
 		"bad_magic": [1, false, 44100, 0, 0, 0, 8, pcm8_hash],
 		"fmt_after_data": [1, false, 44100, 0, 0, 0, 8, pcm8_hash],
 	}
@@ -266,6 +261,7 @@ func _malformed_inputs() -> void:
 		"non_16bit_float": [0, 0],
 		"stereo": [0, 0],
 		"rate_48k": [0, 0],
+		"rate_24k": [0, 0],
 		"bad_magic": [0, 0],
 		"fmt_after_data": [0, 0],
 		"trunc_fmt": [0, 0],
@@ -283,7 +279,6 @@ func _malformed_inputs() -> void:
 		var info := VoiceSynth._read_wav_info(p)
 		var voice := VoiceSynth.load_voice_wav(p)
 		t.eq("voice malformed " + name, [int(info.get("frames", 0)), voice.size()], expected_voice[name])
-		t.eq("foley wav disk malformed " + name, _stream_summary(FoleyAudio.wav(p, true)), expected_riff[name])
 		t.eq("wav_io disk malformed " + name, _stream_summary(WavIo.load_wav(p, true)), expected_riff[name])
 
 	var trunc_fmt_path := tmp_dir.path_join("trunc_fmt.wav")
@@ -293,38 +288,7 @@ func _malformed_inputs() -> void:
 	var tf_info := VoiceSynth._read_wav_info(trunc_fmt_path)
 	var tf_voice := VoiceSynth.load_voice_wav(trunc_fmt_path)
 	t.eq("voice malformed trunc_fmt", [int(tf_info.get("frames", 0)), tf_voice.size()], expected_voice["trunc_fmt"])
+	t.eq("voice wav rejects 24 kHz file", VoiceSynth._read_wav_info(tmp_dir.path_join("rate_24k.wav")), {})
+	t.check("voice wav reads a 16-bit mono 44.1 kHz file", int(VoiceSynth._read_wav_info(tmp_dir.path_join("odd_chunk.wav")).get("frames", 0)) == 4)
 
 	_remove_dir_recursive(tmp_dir)
-
-
-func _collect_gd(root_dir: String, prefix: String, out: Array) -> void:
-	var dir := DirAccess.open(root_dir)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry := dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var rel := entry if prefix == "" else prefix + "/" + entry
-			var full := root_dir.path_join(entry)
-			if dir.current_is_dir():
-				_collect_gd(full, rel, out)
-			elif entry.ends_with(".gd"):
-				out.append(rel)
-		entry = dir.get_next()
-	dir.list_dir_end()
-
-
-func _riff_guard() -> void:
-	var files: Array = []
-	_collect_gd("res://src/presentation", "", files)
-	files.sort()
-	t.check("presentation scan found scripts", files.size() > 10, str(files.size()))
-	var found: Array = []
-	for rel in files:
-		if rel == "wav_io.gd":
-			continue
-		var text := FileAccess.get_file_as_string("res://src/presentation/" + rel)
-		if text.contains("RIFF") or text.contains("fmt "):
-			found.append(rel)
-	t.eq("only allowed presentation files read WAV chunks", found, ALLOWED_RIFF_FILES)

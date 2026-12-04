@@ -122,7 +122,7 @@ func _driver(explore: bool) -> Array:
 	var driver := Driver.new(spy, "completionist", 3)
 	if explore:
 		driver.engage_by = 520.0
-	driver._note = {"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
+	driver.open_note({"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0})
 	return [spy, driver]
 
 
@@ -160,13 +160,13 @@ func _rogue() -> void:
 	spy.world.rogue = rogue
 	spy.world.rogue_plan = {}
 	driver._content_scan()
-	_t.eq("the wake is noted", driver._note["rogue_woke_s"], 10.0)
+	_t.eq("the wake is noted", driver.noted("rogue_woke_s"), 10.0)
 	_t.check("a woken rogue is fought", driver._rogue_fight(0.1) and driver.fought == rogue)
 	rogue.dead = true
 	spy.run.stage_time = 30.0
 	driver._content_scan()
 	driver._content_scan()
-	_t.eq("a beaten rogue counts once", driver._note["rogues_beaten"], 1)
+	_t.eq("a beaten rogue counts once", driver.noted("rogues_beaten"), 1)
 	_t.check("a beaten rogue is let go", not driver._rogue_fight(0.1))
 	rogue.queue_free()
 
@@ -181,12 +181,12 @@ func _rogue_freed() -> void:
 	root.add_child(rogue)
 	spy.world.rogue = rogue
 	driver._content_scan()
-	_t.eq("freed: the wake is noted", driver._note["rogue_woke_s"], 10.0)
+	_t.eq("freed: the wake is noted", driver.noted("rogue_woke_s"), 10.0)
 	rogue.free()
 	spy.run.stage_time = 25.0
 	driver._content_scan()
-	_t.eq("freed: a rogue freed between scans counts beaten", driver._note["rogues_beaten"], 1)
-	_t.eq("freed: at the scan that found it gone", driver._note["rogue_beaten_s"], 25.0)
+	_t.eq("freed: a rogue freed between scans counts beaten", driver.noted("rogues_beaten"), 1)
+	_t.eq("freed: at the scan that found it gone", driver.noted("rogue_beaten_s"), 25.0)
 
 
 func _ribs() -> void:
@@ -209,16 +209,16 @@ func _note_rows() -> void:
 	var far := _cache(Vector3(200, 0, 0))
 	spy.build.scrap.rows = [near, far]
 	driver._content_scan()
-	_t.eq("both caches are noted placed", driver._note["rib_caches_placed"], 2)
+	_t.eq("both caches are noted placed", driver.noted("rib_caches_placed"), 2)
 	spy.build.scrap.rows = []
 	driver._content_scan()
-	_t.eq("only the one under the ball counts taken", driver._note["rib_caches_taken"], 1)
-	_t.check("no pockets are named before the world has its sites", not driver._note.has("pockets_drawn"))
+	_t.eq("only the one under the ball counts taken", driver.noted("rib_caches_taken"), 1)
+	_t.check("no pockets are named before the world has its sites", driver.noted("pockets_drawn") == null)
 	spy.world.activities = SpyActivities.new()
 	spy.world.activities.sites = [SpySite.new("cracked_cache", false), SpySite.new("enemy_camp", false, "runner_yard"),
 		SpySite.new("cracked_cache", true, "rim_vault"), SpySite.new("enemy_camp", true, "dome_camp")]
 	driver._content_scan()
-	_t.eq("the drawn pockets are named by library id; the stage's own cache and its own camp in a library room are not", driver._note["pockets_drawn"], ["rim_vault", "dome_camp"])
+	_t.eq("the drawn pockets are named by library id; the stage's own cache and its own camp in a library room are not", driver.noted("pockets_drawn"), ["rim_vault", "dome_camp"])
 	spy.world.activities.sites = []
 	driver._content_scan()
-	_t.eq("read once a stage: a later scan keeps the first reading", driver._note["pockets_drawn"], ["rim_vault", "dome_camp"])
+	_t.eq("read once a stage: a later scan keeps the first reading", driver.noted("pockets_drawn"), ["rim_vault", "dome_camp"])

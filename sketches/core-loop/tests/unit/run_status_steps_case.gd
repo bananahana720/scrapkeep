@@ -2,10 +2,6 @@ extends RefCounted
 
 const RunStatus := preload("res://src/ui/run_status.gd")
 
-# The difficulty steps on the run plate (ui/run_status.gd): a ramp of rising steps, the lowest
-# always lit and one more per threat tier, inside the plate. It was a filled red bar, and six
-# of six blind readers of one still took that bar for their health.
-
 
 func run(t) -> void:
 	var plate = RunStatus.new()
@@ -22,7 +18,6 @@ func run(t) -> void:
 	var last_top := INF
 	for i in RunStatus.steps():
 		var step := RunStatus.step_points(i, origin)
-		# foot left, top left, top right, foot right
 		rising = rising and step[2].y < step[1].y and step[1].y < step[0].y and step[2].y < last_top
 		apart = apart and step[0].x > last_right
 		for point in step:

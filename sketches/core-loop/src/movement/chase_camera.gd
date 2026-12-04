@@ -1,7 +1,9 @@
 extends Node3D
 
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Comfort := preload("res://src/core/comfort.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
@@ -28,7 +30,6 @@ const TIGHT_ARM := 4.0
 const TIGHT_FULL := 1.5
 const TIGHT_LIFT := 0.6
 const MAX_ARM_PITCH := -1.5
-const CAMERA_BODY_BIT := 8
 const PROBE_RADIUS := 0.3
 const LIFT_GAIN := 0.3
 const CONTACT_RANGE := 40.0
@@ -59,7 +60,6 @@ var aim_assist := 0.5
 var shoulder_target := 0.0
 var shoulder_blend := 0.0
 var motion_scale := 1.0
-var reduced_motion := false
 
 var arm: SpringArm3D
 var cam: Camera3D
@@ -91,8 +91,8 @@ var _glance_drift := 0.0
 static func camera_body() -> AnimatableBody3D:
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
-	body.collision_layer = CAMERA_BODY_BIT
-	body.collision_mask = 0
+	body.collision_layer = PhysicsLayers.CAMERA_MASK
+	body.collision_mask = PhysicsLayers.NONE
 	return body
 
 
@@ -106,10 +106,10 @@ func setup(target_ref, tuning_ref) -> void:
 	_query.shape = probe
 	arm.spring_length = 8.0
 	arm.margin = 0.25
-	arm.collision_mask = 1 | CAMERA_BODY_BIT
+	arm.collision_mask = PhysicsLayers.WORLD_MASK | PhysicsLayers.CAMERA_MASK
 	_query.collision_mask = arm.collision_mask
 	add_child(arm)
-	# The arm rewrites its direct child's transform every physics tick, so shake and
+	# quirk: The arm rewrites its direct child's transform every physics tick, so shake and
 	# roll go on a grandchild; writing them on the arm's child snapped the camera to
 	# the pivot on every frame between ticks.
 	var mount := Node3D.new()
@@ -120,8 +120,6 @@ func setup(target_ref, tuning_ref) -> void:
 	cam.current = true
 	mount.add_child(cam)
 	global_position = target.shown_position()
-	# The camera is placed per frame from the ball's shown (interpolated) position, so
-	# the renderer must not interpolate it a second time.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -330,7 +328,7 @@ func aim_forward() -> Vector3:
 
 
 func _comfort_scale() -> float:
-	return 0.0 if reduced_motion else motion_scale
+	return 0.0 if Comfort.reduced_motion else motion_scale
 
 
 func shake_amplitude() -> float:
@@ -356,7 +354,7 @@ func shake(amount: float, time := 0.4) -> void:
 func _process(delta: float) -> void:
 	if target == null:
 		return
-	# Godot scales _process delta by frame-start Engine.time_scale; cap the unscaled step when slow-mo begins.
+	# quirk: Godot scales _process delta by frame-start Engine.time_scale; cap the unscaled step when slow-mo begins.
 	_step_glance(minf(delta / maxf(Engine.time_scale, 0.01), GLANCE_STEP_CAP))
 	var velocity: Vector3 = target.state.velocity
 	var fraction := SpeedTier.fraction(velocity.length(), tuning.f("cruise"))

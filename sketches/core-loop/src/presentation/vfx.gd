@@ -1,9 +1,12 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Groups := preload("res://src/core/groups.gd")
+const MathUtil := preload("res://src/core/math_util.gd")
+const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -12,7 +15,7 @@ const Density := preload("res://src/presentation/density.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const PopGate := preload("res://src/presentation/pop_gate.gd")
@@ -82,8 +85,7 @@ var _found_wired := false
 var _fusion_wired := false
 var _bursts := {}
 var _burst_next := {}
-var _fx := {}
-var _fx_next := {}
+var _fx := FxLibrary.Pools.new()
 var _roll: GPUParticles3D
 var _pips: Array = []
 var _pip_mat: Material
@@ -329,13 +331,12 @@ func play_fusion(key: String, at: Vector3, radius := 4.5) -> Dictionary:
 	var scale_m := clampf(radius * 0.72, 2.4, 5.2) * (1.0 + MIGHT_GLYPH * might)
 	var governed := Density.live().apply("P4", 1.0, 1.0, 1.0)
 	if kill_mark != null:
-		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.fusion_burst(at + Vector3.UP * 0.9, scale_m, primary, accent, int(sig["style"]), governed)
 	glyph("fusion_glyph", at + Vector3.UP * 0.7, 0.8, maxf(2.4, radius * 0.7), life, Vector3.ZERO, String(shapes[0]), primary, "P4")
 	glyph("fusion_glyph", at + Vector3.UP * 0.22, 0.9, maxf(2.8, radius), life * 0.92, Vector3.UP, String(shapes[1]), accent, "P4")
 	burst(String(sig["burst"]), at + Vector3.UP * 0.5, accent if String(sig["burst"]) != "debris" else Palette.CHARCOAL, int(sig["burst_count"]))
 	for fx_id in sig["fx"]:
-		if _fx.has(fx_id):
+		if _fx.has(String(fx_id)):
 			_fire_fx(String(fx_id), "enemy_struck", 16, at + Vector3.UP * 0.6, primary)
 	spawned["fusion_" + canonical] = int(spawned.get("fusion_" + canonical, 0)) + 1
 	return sig
@@ -351,7 +352,6 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 	var radius := lerpf(2.8, 5.4, intensity) * (1.0 + MIGHT_GLYPH * might)
 	var governed := Density.live().apply(Density.class_of_kind("slammed"), 1.0, 1.0, 1.0)
 	if kill_mark != null:
-		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.shockwave(at + axis * 0.25, radius, primary, accent, governed)
 	glyph("shockwave_glyph", at + axis * 0.14, 0.9, radius * 1.15, lerpf(0.24, 0.36, intensity), axis, "ring", primary)
 	glyph("shockwave_glyph", at + axis * 0.65, 0.5, radius * 0.65, lerpf(0.18, 0.28, intensity), Vector3.ZERO, "star", accent)
@@ -441,7 +441,7 @@ func _build_glyphs() -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = GLYPH_SHADER
 		mat.render_priority = GLYPH_PRIORITY
-		mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+		mat.set_shader_parameter(FxLibrary.INK, Palette.CHARCOAL)
 		mat.set_shader_parameter("tint", Color.WHITE)
 		mat.set_shader_parameter("alpha", 0.0)
 		mat.set_shader_parameter("heat", 0.0)
@@ -585,11 +585,9 @@ func _facing_basis(silhouette: String, facing: Vector3) -> Basis:
 		if camera != null and camera.cam != null:
 			return camera.cam.global_basis
 		return Basis.IDENTITY
-	var dir := facing.normalized()
 	if silhouette in ["ring", "wave"]:
-		var right := Vector3.RIGHT if absf(dir.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-		right = (right - dir * right.dot(dir)).normalized()
-		return Basis(right, dir, right.cross(dir))
+		return MathUtil.basis_up(facing)
+	var dir := facing.normalized()
 	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	return Basis.looking_at(dir, up)
 
@@ -902,18 +900,8 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 
 
 func _build_fx() -> void:
-	for id in FxLibrary.SPECS:
-		if FxLibrary.SPECS[id].get("owner", "vfx") != "vfx":
-			continue
-		var pool: Array = []
-		for i in int(FxLibrary.SPECS[id]["pool"]):
-			var p := FxLibrary.build(id)
-			p.name = "%s_%d" % [p.name, i]
-			root.add_child(p)
-			pool.append(p)
-		_fx[id] = pool
-		_fx_next[id] = 0
-	_roll = _fx["roll_dust"][0]
+	_fx = FxLibrary.pools(root, "vfx")
+	_roll = _fx.list("roll_dust")[0]
 	_roll.set_instance_shader_parameter(FxLibrary.TINT, FxLibrary.colour("roll_dust", "rolling"))
 
 
@@ -928,11 +916,8 @@ func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := ""
 
 
 func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO) -> void:
-	var pool: Array = _fx[id]
-	var p: GPUParticles3D = pool[_fx_next[id]]
-	_fx_next[id] = (_fx_next[id] + 1) % pool.size()
-	FxLibrary.fire(p, id, kind, count, at, tint, toward)
-	spawned["fx_" + id] = spawned.get("fx_" + id, 0) + 1
+	if _fx.fire(id, kind, count, at, tint, toward) != null:
+		spawned["fx_" + id] = spawned.get("fx_" + id, 0) + 1
 
 
 func _on_world_fact_fx(kind: String, at: Vector3) -> void:
@@ -943,15 +928,13 @@ func _on_world_fact_fx(kind: String, at: Vector3) -> void:
 
 
 func stop_embers() -> void:
-	for id in ["cache_ember", "cache_wisp"]:
-		for p: GPUParticles3D in _fx[id]:
-			p.emitting = false
+	_fx.stop(["cache_ember", "cache_wisp"])
 
 
 func _roll_dust() -> void:
 	if _roll == null:
 		return
-	var row := EventKinds.juice("rolling")
+	var row := EventJuice.juice("rolling")
 	var speed: float = player.planar_velocity().length()
 	var floor_speed: float = row["min_speed"]
 	var on: bool = player.state.grounded and speed >= floor_speed
@@ -979,14 +962,13 @@ func _emit_pops() -> void:
 
 
 func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
-	var row := EventKinds.juice("enemy_killed")
+	var row := EventJuice.juice("enemy_killed")
 	scale *= 1.0 + MIGHT_GLYPH * might
 	if root == null or not root.is_inside_tree():
 		return
 	var tint := (pilot if pilot.a > 0.0 else kill_tint()).lerp(HEAT_GLYPH, heat)
 	var cap := float(maxi(1, int(row.get("chain_cap", 7))))
 	var punch := clampf(float(_chain_rung) / cap, 0.0, 1.0)
-	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	kill_mark.fire(at + Vector3.UP * 0.8, KILL_MARK_M * scale, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
@@ -997,12 +979,11 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 
 
 func shift_over_kill(at: Vector3, scale := 1.0, pilot := Color.TRANSPARENT) -> void:
-	var row := EventKinds.juice("enemy_killed")
+	var row := EventJuice.juice("enemy_killed")
 	scale *= 1.0 + MIGHT_GLYPH * might
 	if root == null or not root.is_inside_tree():
 		return
 	var tint := (pilot if pilot.a > 0.0 else kill_tint()).lerp(HEAT_GLYPH, heat)
-	kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	kill_mark.shift_over(at + Vector3.UP * 0.85, KILL_MARK_M * scale, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0))
 	var fx := FxLibrary.effects("enemy_killed")
@@ -1029,7 +1010,7 @@ func _count_density() -> float:
 			alive += 1
 	var tree := get_tree()
 	return Density.raw(Density.count_in_view(cam, tree.get_nodes_in_group(Threat.GROUP)), alive,
-		Density.count_in_view(cam, tree.get_nodes_in_group("enemy")))
+		Density.count_in_view(cam, tree.get_nodes_in_group(Groups.ENEMY)))
 
 
 static func burst_ceiling() -> int:
@@ -1045,7 +1026,7 @@ func _build_pips() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = GLYPH_SHADER
 	mat.render_priority = GLYPH_PRIORITY
-	mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+	mat.set_shader_parameter(FxLibrary.INK, Palette.CHARCOAL)
 	mat.set_shader_parameter("tint", EventKinds.color("enemy_killed"))
 	mat.set_shader_parameter("alpha", 0.96)
 	mat.set_shader_parameter("heat", 0.0)
@@ -1077,7 +1058,7 @@ func chain_pips() -> int:
 
 func _draw_pips(delta: float) -> void:
 	_pip_pop = maxf(0.0, _pip_pop - delta * 5.0)
-	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
+	var top := float(EventJuice.juice("enemy_killed").get("chain_cap", 7))
 	var charge := clampf(_chain_rung / top, 0.0, 1.0)
 	var pip_tint := EventKinds.color("enemy_killed").lerp(EventKinds.color("part_gained"), minf(charge * 1.6, 1.0)).lerp(Palette.LEDGER_CREAM, maxf(0.0, charge - 0.7) * 2.0)
 	if _pip_mat is ShaderMaterial:

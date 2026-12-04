@@ -4,9 +4,10 @@ const Interact := preload("res://src/world/interact.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Groups := preload("res://src/core/groups.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 signal piece_shattered(bounds: AABB)
@@ -674,8 +675,8 @@ func _pay(p: Piece) -> void:
 		var cons_id := Consumables.roll_for_destructible(_seed, _run_id, _stage, p.id, p.tier)
 		if cons_id != "":
 			_consumables_paid += 1
-			if _combat != null and _combat.has_method("drop_consumable"):
-				_combat.drop_consumable(cons_id, spot)
+			if _combat != null and _combat.get("consumables") != null:
+				_combat.consumables.drop_consumable(cons_id, spot)
 
 
 func _closest(p: Piece, point: Vector3) -> Vector3:
@@ -801,8 +802,8 @@ func _slice(budget_usec: int) -> void:
 
 func _make_material() -> void:
 	_material = Kit.material()
-	Palette.surface_grain(_material)
-	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+	PaletteMaterials.surface_grain(_material)
+	var plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 	if plate != null:
 		_material.albedo_texture = plate
 		_material.uv1_triplanar = true
@@ -914,7 +915,7 @@ func _run_fx(delta: float) -> void:
 				_finish(s)
 				continue
 			if not s.puff:
-				s.vel.y -= PropKicks.GRAVITY * delta
+				s.vel.y -= Tuning.GRAVITY * delta
 				s.pos += s.vel * delta
 				if s.pos.y <= s.ground + SHARD_SIZE * 0.5 and s.vel.y < 0.0:
 					s.pos.y = s.ground + SHARD_SIZE * 0.5

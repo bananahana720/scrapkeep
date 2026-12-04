@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { isMain } from "../lib/cli.mjs";
+import { git, nulSeparated } from "../lib/git.mjs";
 
 export const KNOWN_FAILING_LEDGER = "project-guide/handoff/KNOWN-FAILING.tsv";
 const WEB_PATTERN =
@@ -29,12 +30,15 @@ export const isPackagePath = (file) => PACKAGE_PATTERN.test(file);
 export const isHandoffDocPath = (file) => HANDOFF_DOC_PATTERN.test(file);
 export const isSkillPath = (file) => SKILL_PATTERN.test(file);
 export const isAgentConfigPath = (file) => AGENT_CONFIG_PATTERN.test(file);
-export const isDocsPath = (file) =>
-  isHandoffDocPath(file) || isAgentConfigPath(file) || DOCS_SCRIPT_PATTERN.test(file);
+export const isDocsPath = (file, exists = () => true) =>
+  isHandoffDocPath(file) ||
+  isAgentConfigPath(file) ||
+  DOCS_SCRIPT_PATTERN.test(file) ||
+  !exists(file);
 export const isNodePath = (file) => NODE_PATTERN.test(file);
 export const isWorkflowPath = (file) => WORKFLOW_PATTERN.test(file);
 
-export function classifyAffected(changedFiles, { full = false } = {}) {
+export function classifyAffected(changedFiles, { full = false, exists } = {}) {
   const files = [...new Set(changedFiles.filter(Boolean))];
   if (full || files.length === 0) {
     return {
@@ -60,7 +64,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
   const godot_shards = godotWide ? 2 : 1;
   const godot_matrix = godot_shards > 1 ? "[1, 2]" : "[1]";
   const node = workflowTouched || godot || web || files.some(isNodePath);
-  const docs = workflowTouched || files.some(isDocsPath);
+  const docs = workflowTouched || files.some((file) => isDocsPath(file, exists));
   return {
     full: false,
     lint: true,
@@ -75,16 +79,38 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
 }
 
 export function diffFiles(baseRef, { cwd = process.cwd(), spawn = spawnSync } = {}) {
-  const ran = spawn("git", ["diff", "--name-only", `${baseRef}...HEAD`], { cwd, encoding: "utf8" });
-  if (ran.status !== 0) {
+  return nulSeparated(
+    git(["diff", "--no-renames", "--name-only", "-z", `${baseRef}...HEAD`], {
+      cwd,
+      spawn,
+      trim: false,
+    }),
+  );
+}
+
+export function treeFiles(ref, { cwd = process.cwd(), spawn = spawnSync, env = process.env } = {}) {
+  if (typeof ref !== "string" || ref === "") throw new Error("treeFiles needs a commit");
+  const ran = spawn("git", ["ls-tree", "-r", "-z", ref], {
+    cwd,
+    env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (ran.error || ran.status !== 0) {
     throw new Error(
-      `git diff against ${baseRef} failed: ${(ran.stderr || ran.stdout || "").trim()}`,
+      `git ls-tree ${ref} failed: ${ran.error?.message || (ran.stderr || ran.stdout || "").trim()}`,
     );
   }
-  return ran.stdout
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const files = new Map();
+  for (const entry of nulSeparated(ran.stdout)) {
+    const [, mode, file] =
+      entry.match(/^(\d{6}) [a-z]+ (?:[0-9a-f]{40}|[0-9a-f]{64})\t([^]+)$/) ?? [];
+    if (mode === undefined)
+      throw new Error(`git ls-tree ${ref} gave an entry it cannot read: ${JSON.stringify(entry)}`);
+    files.set(file, mode);
+  }
+  if (files.size === 0) throw new Error(`git ls-tree ${ref} lists no files`);
+  return files;
 }
 
 function parseArgs(argv) {
@@ -130,7 +156,11 @@ if (isMain(import.meta.url)) {
         full = true;
       }
     }
-    const result = classifyAffected(files, { full });
+    const head = full ? null : treeFiles("HEAD");
+    const result = classifyAffected(files, {
+      full,
+      exists: head ? (file) => head.has(file) : undefined,
+    });
     console.log(JSON.stringify(result));
     if (opts.githubOutput) {
       const lines =

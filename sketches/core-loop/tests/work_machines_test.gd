@@ -140,7 +140,7 @@ func _placement(map_id: String) -> void:
 	var park: Dictionary = map.park
 	var lines := _lines(park)
 	_t.check("%s has pilot lines" % map_id, lines.size() >= 4, str(lines.size()))
-	var heights := ParkTerrain._read_zstd(ParkTerrain.bake_dir(map_id) + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+	var heights := ParkTerrain.baked_heights(map_id)
 	_scatter = _scatter_of(map_id, map, heights)
 	var rows := WorkMachines.rows_for(map_id)
 	_t.check("%s stands two or three machines (%d)" % [map_id, rows.size()], rows.size() >= 2 and rows.size() <= 3)

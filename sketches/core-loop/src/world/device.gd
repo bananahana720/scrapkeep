@@ -1,18 +1,10 @@
 extends Node3D
 
 const Interactables := preload("res://src/world/interactables.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Palette := preload("res://src/core/palette.gd")
-
-# One interactable (LOOP-REDESIGN section 9). The interact system (interact.gd) picks
-# the device Interact reaches, runs its consent (roll, hold or press) and calls fire(); the
-# device owns its greybox, its own rules and its prompt. A subclass overrides ready_now,
-# gauge, terms, fire and tick. Travel devices also carry a RollThrough in `roll`.
-#
-# The prompt grammar, shared by every device: from GLYPH_REACH the family glyph alone;
-# when Interact would reach it, its bound keycap, the glyph and at most PROMPT_WORDS words; a
-# device that is not ready shows its gauge round the glyph and never the keycap.
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
 var ctx
 var system
@@ -44,7 +36,6 @@ func build() -> void:
 	pass
 
 
-# The point E measures reach and facing from, and the prompt hangs over.
 func reach_point() -> Vector3:
 	return global_position + Vector3.UP
 
@@ -53,12 +44,10 @@ func ready_now() -> bool:
 	return not spent
 
 
-# A not-ready device's fill, 0 to 1, drawn round its glyph; -1 draws none.
 func gauge() -> float:
 	return -1.0
 
 
-# The words after the family verb.
 func terms() -> String:
 	return ""
 
@@ -67,8 +56,6 @@ func words() -> String:
 	return Interactables.prompt(family, terms())
 
 
-# Acts on consent. True when the device acted now; false when it will call
-# system.fired(self) after its own beat.
 func fire() -> bool:
 	return true
 
@@ -77,8 +64,6 @@ func tick(_delta: float) -> void:
 	pass
 
 
-# E can lock it: within LOCK_REACH and inside FACING_DEG of where the camera looks. A
-# travel device locks anywhere in its lane instead.
 func acquirable(ball: Vector3, forward: Vector3) -> bool:
 	if roll != null:
 		return roll.in_lane(ball)
@@ -92,15 +77,12 @@ func acquirable(ball: Vector3, forward: Vector3) -> bool:
 	return absf(rad_to_deg(flat.angle_to(look))) <= Interactables.FACING_DEG
 
 
-# A lock, once made, holds while this is true, facing or not: the ball may pass the
-# device mid-hold. A travel lock holds while the ball is in the lane.
 func holds_lock(ball: Vector3) -> bool:
 	if roll != null:
 		return roll.in_lane(ball)
 	return ball.distance_to(reach_point()) <= Interactables.RELEASE_REACH
 
 
-# Close enough to win E over a steep face Sable could mount.
 func near(ball: Vector3) -> bool:
 	return roll != null or ball.distance_to(reach_point()) <= Interactables.REACH
 
@@ -120,7 +102,6 @@ func stand_down() -> void:
 	pass
 
 
-# A greybox box, optionally solid. Every device shape reuses these primitives.
 func box(size: Vector3, at: Vector3, mat: Material, solid := false, parent: Node3D = self) -> Node3D:
 	var mesh := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -156,11 +137,10 @@ func cylinder(radius: float, height: float, at: Vector3, mat: Material, parent: 
 	return mesh
 
 
-# The family's ring on the ground, dashed like the event ring, in the family colour.
 func ground_ring(radius: float, color: Color, parent: Node3D = self) -> Node3D:
 	var ring := Node3D.new()
 	parent.add_child(ring)
-	var mat := Palette.solid(color, 1.4)
+	var mat := PaletteMaterials.solid(color, 1.4)
 	for k in 20:
 		var a := TAU * k / 20.0
 		var dash := MeshInstance3D.new()
@@ -174,7 +154,6 @@ func ground_ring(radius: float, color: Color, parent: Node3D = self) -> Node3D:
 	return ring
 
 
-# The ground height under a point near the device, in the device's own frame.
 func ground_y(local: Vector3) -> float:
 	var world := global_transform * local
 	return ctx.terrain.height(world.x, world.z) - global_position.y if ctx != null and ctx.terrain != null else 0.0

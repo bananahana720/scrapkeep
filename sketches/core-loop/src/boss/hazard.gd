@@ -312,6 +312,8 @@ func _paint(reshaped: bool) -> void:
 	if _painter == null:
 		return
 	_painter.visible = state != DONE
+	if state == DONE:
+		return
 	var d := descriptor()
 	if reshaped:
 		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)

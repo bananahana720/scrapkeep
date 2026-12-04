@@ -54,7 +54,7 @@ func _build_crew() -> void:
 	radius = BODY_RADIUS
 	half_height = BODY_HALF
 	_add_capsule(BODY_RADIUS, BODY_HALF * 2.0, Palette.RUST).free()
-	_glow = Palette.solid(Palette.AMBER, GLOW_IDLE)
+	_glow = PaletteMaterials.solid(Palette.AMBER, GLOW_IDLE)
 	_body = Node3D.new()
 	_body.name = "PodBody"
 	_visual_parent().add_child(_body)
@@ -135,11 +135,11 @@ func fuse_progress() -> float:
 func wind_basis() -> Basis:
 	var tele := telegraph()
 	var age: float = tele.age if tele != null and is_instance_valid(tele) else _t
-	return WindupPoses.windup(WIND_POSE, fuse_progress(), age, EnemyMotion.motion_scale)
+	return WindupPoses.windup(WIND_POSE, fuse_progress(), age, Comfort.motion_scale())
 
 
 func release_basis() -> Basis:
-	return WindupPoses.release(WIND_POSE, _husk_age, EnemyMotion.motion_scale)
+	return WindupPoses.release(WIND_POSE, _husk_age, Comfort.motion_scale())
 
 
 func _wind_up() -> void:

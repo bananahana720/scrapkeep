@@ -311,19 +311,10 @@ func set_mutation(mut_id: String) -> void:
 	_sync_pilot()
 
 
-func clear_mutation_override() -> void:
-	_mutation_override.clear()
-	_sync_pilot()
-
-
 func swapped_slots() -> Array:
 	var keys := active_mutations.keys()
 	keys.sort()
 	return keys
-
-
-func mutation_for(slot: String) -> String:
-	return String(active_mutations.get(slot, ""))
 
 
 func _desired_mutations(state: Dictionary) -> Dictionary:
@@ -693,7 +684,7 @@ func _instantiate_glb(path: String, label: String) -> Node3D:
 		push_warning("grapple_rig: missing GLB %s" % path)
 		return null
 	if not _scene_cache.has(path):
-		_scene_cache[path] = load(path)
+		_scene_cache[path] = ModelFile.scene(path)
 	var packed := _scene_cache[path] as PackedScene
 	if packed == null:
 		return null

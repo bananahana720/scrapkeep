@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import "./lib/cli.test.mjs";
+import { git } from "./lib/git.mjs";
 import "./lib/game-defs.test.mjs";
 import "./lib/git.test.mjs";
 import "./lib/walk.test.mjs";
@@ -13,11 +14,14 @@ import {
   BASELINE_RULES,
   FAULT_SWITCHES,
   L13_ALLOWED,
+  LAYERS,
   applyBaseline,
   baselineFrom,
   baselineGrowth,
+  baselineText,
   buildScriptGraph,
   formatFinding,
+  layerReport,
   lintL1,
   lintL2,
   lintL3,
@@ -37,12 +41,19 @@ import {
   lintL16,
   lintL17,
   lintL18,
+  lintL19,
+  lintL20,
+  lintL23,
+  lintPreloadedTestSupport,
   lintSketch,
-  parseBatchDriverRefs,
-  parseBatchDriverVars,
-  parseTuning,
+  lintTrackedUids,
+  parseBatchDriver,
+  parseLayerOrder,
   parseLintArgs,
+  parseTuning,
+  preloadedTestSupportFiles,
   readBaselineAt,
+  renamesSince,
   stronglyConnectedComponents,
 } from "./sketch-lint.mjs";
 import {
@@ -725,7 +736,25 @@ test("the baseline silences listed offenders and shrinks only", () => {
     W7: {},
     S8: {},
     L18: [],
+    L19: [],
+    L20: [],
+    L21: [],
+    L22: [],
+    L23: [],
+    L24: [],
   });
+});
+
+test("every list rule that builds its own entry key also says which files the key names, so a rename or split is read through it", () => {
+  const keyed = Object.entries(BASELINE_RULES).filter(([, spec]) => spec.keyOf);
+  assert.ok(
+    keyed.length > 0,
+    "BASELINE_RULES holds no rule with a keyOf, so this test checked nothing",
+  );
+  for (const [rule, spec] of keyed) {
+    assert.equal(typeof spec.filesOf, "function", `${rule} has a keyOf and no filesOf`);
+    assert.equal(spec.shape, "keys", `${rule} has a keyOf on a ${spec.shape} list`);
+  }
 });
 
 test("unified baseline registry round-trips baselineFrom -> applyBaseline and catches stale entries for L11, L14, and L15", () => {
@@ -1055,19 +1084,185 @@ test("words: the count baseline holds a file at its count, fails it above, and a
 
 test("L14 passes the checked-out core-loop src tree against baseline and parses test_batch_driver refs", () => {
   const driverText = readFileSync(path.join(sketchDir, "tools", "test_batch_driver.gd"), "utf8");
-  const refs = parseBatchDriverRefs(driverText);
+  const { refs, resets } = parseBatchDriver(driverText);
   assert.ok(refs.size >= 80, `expected >= 80 driver refs, got ${refs.size}`);
   assert.ok(refs.has("src/build/parts.gd"));
   assert.ok(refs.has("src/core/challenge_dials.gd"));
+  assert.ok(resets.size >= 80, `expected >= 80 scripts reset in _reset(), got ${resets.size}`);
+  assert.ok(resets.get("src/build/parts.gd").calls.has("reset_for_tests"));
+  assert.deepEqual(resets.get("src/core/sim_clock.gd").values.get("ticks"), ["false"]);
+  assert.ok(resets.get("src/presentation/w50_asset_hooks.gd").calls.has("reset_for_tests"));
+  assert.deepEqual(resets.get("src/world/rescue_site.gd").values.get("model_path"), ["MODEL"]);
   const baseline = JSON.parse(
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );
   assert.ok(baseline.L14.length > 0);
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L14");
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L14" || item.rule === "L21");
   assert.deepEqual(
-    applyBaseline(raw, { L14: baseline.L14 }, () => true),
+    applyBaseline(raw, { L14: baseline.L14, L21: baseline.L21 }, () => true),
     [],
   );
+});
+
+test("L21 fails a static var that only looks reset, for each of the five forms L14 let pass", () => {
+  const file = "sketches/core-loop/src/core/planted.gd";
+  const rel = "src/core/planted.gd";
+  const preload = 'const Planted := preload("res://src/core/planted.gd")\n';
+  const driverOf = (body) => parseBatchDriver(`${preload}\nfunc _reset() -> void:\n${body}\n`);
+  const calls = driverOf("\tPlanted.reset_for_tests()");
+  const found = (text, driver = calls) =>
+    lintL14(file, rel, text, driver).map((item) => `${item.rule} ${item.key} ${item.line}`);
+  const key = (name) => `${file}:${name}`;
+
+  const annotated =
+    '@warning_ignore("unused") static var _hidden := {}\nstatic func reset_for_tests() -> void:\n\tpass\n';
+  assert.deepEqual(found(annotated), [`L21 ${key("_hidden")} 1`]);
+  assert.deepEqual(found(annotated.replace("\tpass", "\t_hidden = {}")), []);
+
+  const unCalled =
+    "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\tpass\nstatic func reset_cache() -> void:\n\t_cache = {}\n";
+  assert.deepEqual(found(unCalled), [`L21 ${key("_cache")} 1`]);
+  assert.deepEqual(found(unCalled, driverOf("\tPlanted.reset_cache()")), []);
+  const throughHelper =
+    "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\t_drop()\nstatic func _drop() -> void:\n\t_cache = {}\n";
+  assert.deepEqual(found(throughHelper), []);
+
+  const compared =
+    "static var _mode := 0\nstatic func reset_for_tests() -> void:\n\tif _mode == 2:\n\t\tprint(_mode)\n";
+  assert.deepEqual(found(compared), [`L21 ${key("_mode")} 1`]);
+
+  const wrongValue =
+    "static var on := true\nstatic func reset_for_tests() -> void:\n\ton = false\n";
+  const wrong = lintL14(file, rel, wrongValue, calls);
+  assert.deepEqual(
+    wrong.map((item) => `${item.rule} ${item.key}`),
+    [`L21 ${key("on")}`],
+  );
+  assert.match(wrong[0].message, /on is reset to false, not to its declared true/);
+  assert.deepEqual(found(wrongValue.replace("on = false", "on = true")), []);
+  const typed =
+    "static var _rows: Dictionary[String, int] = {}\nstatic var _node: Node3D\nstatic var _list := [\n\t1,\n\t2,\n]\nstatic func reset_for_tests() -> void:\n\t_rows.clear()\n\t_node = null\n\t_list = [1, 2]\n";
+  assert.deepEqual(found(typed), []);
+  assert.deepEqual(found(typed.replace("_list = [1, 2]", "_list = []")), [`L21 ${key("_list")} 3`]);
+
+  const strayMention = parseBatchDriver(
+    `# res://src/core/planted.gd is reset elsewhere\nconst NOTE := "res://src/core/planted.gd"\nfunc _reset() -> void:\n\tpass\n`,
+  );
+  const resetNamed =
+    "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\t_cache.clear()\n";
+  assert.deepEqual(found(resetNamed, strayMention), [`L21 ${key("_cache")} 1`]);
+  assert.deepEqual(found(resetNamed), []);
+  const preloadedOnly = parseBatchDriver(`${preload}func _reset() -> void:\n\tpass\n`);
+  assert.deepEqual(found(resetNamed, preloadedOnly), [`L21 ${key("_cache")} 1`]);
+
+  const direct = parseBatchDriver(
+    `${preload}const OTHER_PATH := "res://src/core/other.gd"\nfunc _reset() -> void:\n\tPlanted.flag = Planted.DEFAULT\n\tvar hooks := load(OTHER_PATH)\n\thooks.reset_for_tests()\n`,
+  );
+  assert.deepEqual(direct.resets.get(rel).values.get("flag"), ["DEFAULT"]);
+  assert.ok(direct.resets.get("src/core/other.gd").calls.has("reset_for_tests"));
+  assert.deepEqual(found("static var flag := DEFAULT\n", direct), []);
+  assert.deepEqual(found("static var flag := 3\n", direct), [`L21 ${key("flag")} 1`]);
+});
+
+test("L14 and L21 list no static lock beside a listed dictionary, and report a reset that replaces the lock", () => {
+  const file = "sketches/core-loop/src/core/planted.gd";
+  const rel = "src/core/planted.gd";
+  const preload = 'const Planted := preload("res://src/core/planted.gd")\n';
+  const registered = parseBatchDriver(
+    `${preload}func _reset() -> void:\n\tPlanted.reset_for_tests()\n`,
+  );
+  const unregistered = parseBatchDriver("extends RefCounted\n");
+  const found = (text, driver) =>
+    lintL14(file, rel, text, driver).map((item) => `${item.rule} ${item.key} ${item.line}`);
+  const key = (name) => `${file}:${name}`;
+  const locks = [
+    "static var _cache := {}",
+    "static var _lock := Mutex.new()",
+    "static var _gate: Semaphore = Semaphore.new()",
+    '@warning_ignore("unused") static var _rw := RWLock.new()',
+  ].join("\n");
+
+  assert.deepEqual(found(`${locks}\n`, unregistered), [`L14 ${key("_cache")} 1`]);
+  const resetOutside = `${locks}\nstatic func reset_for_tests() -> void:\n\tpass\n`;
+  assert.deepEqual(found(resetOutside, registered), [`L14 ${key("_cache")} 1`]);
+  const resetNamed = resetOutside.replace("\tpass", "\tif _cache:\n\t\t_cache.erase(1)");
+  assert.deepEqual(found(resetNamed, registered), [`L21 ${key("_cache")} 1`]);
+  const underLock = `${locks}\nstatic func reset_for_tests() -> void:\n\t_lock.lock()\n\t_cache.clear()\n\t_lock.unlock()\n`;
+  assert.deepEqual(found(underLock, registered), []);
+  assert.deepEqual(found(underLock, unregistered), [`L14 ${key("_cache")} 1`]);
+
+  const replaced = underLock.replace(
+    "\t_lock.unlock()\n",
+    "\t_lock.unlock()\n\t_lock = Mutex.new()\n",
+  );
+  const out = lintL14(file, rel, replaced, registered);
+  assert.deepEqual(
+    out.map((item) => `${item.rule} ${item.key} ${item.line}`),
+    [`L14 ${key("_lock")} 2`],
+  );
+  assert.match(
+    out[0].message,
+    /static lock _lock is replaced in a reset: keep the one lock, and in the reset take it, clear what it guards and release it/,
+  );
+  assert.deepEqual(found(replaced, unregistered), [
+    `L14 ${key("_cache")} 1`,
+    `L14 ${key("_lock")} 2`,
+  ]);
+  const byDriver = parseBatchDriver(
+    `${preload}func _reset() -> void:\n\tPlanted.reset_for_tests()\n\tPlanted._gate = Semaphore.new()\n`,
+  );
+  assert.deepEqual(found(underLock, byDriver), [`L14 ${key("_gate")} 3`]);
+  const throughHelper = underLock.replace(
+    "\t_lock.unlock()\n",
+    "\t_lock.unlock()\n\t_fresh()\nstatic func _fresh() -> void:\n\t_rw = RWLock.new()\n",
+  );
+  assert.deepEqual(found(throughHelper, registered), [`L14 ${key("_rw")} 4`]);
+  assert.deepEqual(
+    found(
+      underLock.replace("\t_cache.clear()", "\tif _lock == null:\n\t\tpass\n\t_cache.clear()"),
+      registered,
+    ),
+    [],
+  );
+
+  const untyped = "static var _lock: Mutex\nstatic func reset_for_tests() -> void:\n\tpass\n";
+  assert.deepEqual(found(untyped, registered), [`L14 ${key("_lock")} 1`]);
+  assert.deepEqual(found(untyped.replace("\tpass", "\t_lock = null"), registered), []);
+  assert.deepEqual(found("static var _lock := make_lock()\n", unregistered), [
+    `L14 ${key("_lock")} 1`,
+  ]);
+});
+
+test("L21 fails when the batch driver holds no _reset() it can read", () => {
+  const support = [
+    {
+      path: "sketches/core-loop/tests/a_test.gd",
+      text: 'const H := preload("res://tests/support/h.gd")\nconst T := preload("res://tools/t.gd")\n',
+    },
+    { path: "sketches/core-loop/tests/support/h.gd", text: "extends RefCounted\n" },
+  ];
+  const tools = [{ path: "sketches/core-loop/tools/t.gd", text: "extends RefCounted\n" }];
+  for (const text of [
+    "",
+    'const A := preload("res://src/core/a.gd")\n',
+    "func _reset() -> void:\n\tpass\n",
+  ]) {
+    const out = lintPreloadedTestSupport(
+      support,
+      tools,
+      "sketches/core-loop",
+      parseBatchDriver(text),
+    );
+    assert.deepEqual(
+      out.map((item) => `${item.rule} ${item.path}`),
+      ["L21 sketches/core-loop/tools/test_batch_driver.gd"],
+    );
+    assert.match(out[0].message, /read no script reset in the batch driver's _reset\(\)/);
+  }
+  const live = parseBatchDriver(
+    'const A := preload("res://src/core/a.gd")\nfunc _reset() -> void:\n\tA.reset_for_tests()\n',
+  );
+  assert.deepEqual(lintPreloadedTestSupport(support, tools, "sketches/core-loop", live), []);
 });
 
 test("L14 blocks a new unwired static var and fails when a registered file adds a second unreset static var", () => {
@@ -1083,8 +1278,8 @@ test("L14 blocks a new unwired static var and fails when a registered file adds 
     "\t_leaked_cache.clear()",
     "",
   ].join("\n");
-  const emptyRefs = parseBatchDriverRefs("extends RefCounted\n");
-  const bad = lintL14(file, rel, srcWithReset, emptyRefs, new Set());
+  const empty = parseBatchDriver("extends RefCounted\n");
+  const bad = lintL14(file, rel, srcWithReset, empty, new Set());
   assert.equal(bad.length, 1);
   assert.equal(bad[0].rule, "L14");
   assert.equal(bad[0].line, 3);
@@ -1093,10 +1288,9 @@ test("L14 blocks a new unwired static var and fails when a registered file adds 
   assert.match(bad[0].message, /clear _leaked_cache in the script's reset method/);
 
   const driverWithPath =
-    'const Planted := preload("res://src/presentation/planted_craft_cache.gd")\n';
-  const wiredRefs = parseBatchDriverRefs(driverWithPath);
-  const wiredVars = parseBatchDriverVars(driverWithPath);
-  assert.deepEqual(lintL14(file, rel, srcWithReset, wiredRefs, new Set(), wiredVars), []);
+    'const Planted := preload("res://src/presentation/planted_craft_cache.gd")\nfunc _reset() -> void:\n\tPlanted.reset_for_tests()\n';
+  const wired = parseBatchDriver(driverWithPath);
+  assert.deepEqual(lintL14(file, rel, srcWithReset, wired, new Set()), []);
 
   const srcSecondLeak = [
     "extends RefCounted",
@@ -1107,7 +1301,7 @@ test("L14 blocks a new unwired static var and fails when a registered file adds 
     "\t_leaked_cache.clear()",
     "",
   ].join("\n");
-  const secondBad = lintL14(file, rel, srcSecondLeak, wiredRefs, new Set(), wiredVars);
+  const secondBad = lintL14(file, rel, srcSecondLeak, wired, new Set());
   assert.equal(secondBad.length, 1);
   assert.equal(secondBad[0].rule, "L14");
   assert.equal(secondBad[0].line, 4);
@@ -1118,25 +1312,153 @@ test("L14 blocks a new unwired static var and fails when a registered file adds 
   );
   assert.match(secondBad[0].message, /clear _second_leak in the script's reset method/);
 
-  const driverDirect = `${driverWithPath}func _reset() -> void:\n\tPlanted._second_leak = {}\n`;
+  const driverDirect = `${driverWithPath}\tPlanted._second_leak = {}\n`;
   assert.deepEqual(
-    lintL14(
-      file,
-      rel,
-      srcSecondLeak,
-      parseBatchDriverRefs(driverDirect),
-      new Set(),
-      parseBatchDriverVars(driverDirect),
-    ),
+    lintL14(file, rel, srcSecondLeak, parseBatchDriver(driverDirect), new Set()),
     [],
   );
 
   const baselined = new Set([`${rel}:_leaked_cache`]);
-  assert.deepEqual(lintL14(file, rel, srcWithReset, emptyRefs, baselined), []);
+  assert.deepEqual(lintL14(file, rel, srcWithReset, empty, baselined), []);
   assert.deepEqual(
-    lintL14(file, rel, "# static var _commented := {}\nvar ok := 1\n", emptyRefs, new Set()),
+    lintL14(file, rel, "# static var _commented := {}\nvar ok := 1\n", empty, new Set()),
     [],
   );
+});
+
+test("L14 covers tools/ and tests/support/ libraries preloaded by tests (clean, failing, and live tree)", () => {
+  const testFiles = [
+    {
+      path: "sketches/core-loop/tests/sample_test.gd",
+      text: [
+        'extends "res://tools/runner.gd"',
+        'const Helper := preload("res://tests/support/helper.gd")',
+        '# const Ignored := preload("res://tools/commented.gd")',
+        "",
+      ].join("\n"),
+    },
+    {
+      path: "sketches/core-loop/tests/support/helper.gd",
+      text: [
+        "extends RefCounted",
+        "static var _cached := {}",
+        "static func reset_for_tests() -> void:",
+        "\t_cached.clear()",
+        "",
+      ].join("\n"),
+    },
+  ];
+  const toolFiles = [
+    {
+      path: "sketches/core-loop/tools/runner.gd",
+      text: 'const Shared := preload("res://tools/shared_state.gd")\n',
+    },
+    {
+      path: "sketches/core-loop/tools/shared_state.gd",
+      text: [
+        "extends RefCounted",
+        "static var flag := false",
+        "static func reset_for_tests() -> void:",
+        "\tflag = false",
+        "",
+      ].join("\n"),
+    },
+    {
+      path: "sketches/core-loop/tools/unused_tool.gd",
+      text: "extends RefCounted\nstatic var unreached := 0\n",
+    },
+    {
+      path: "sketches/core-loop/tools/commented.gd",
+      text: "extends RefCounted\nstatic var commented_only := 0\n",
+    },
+  ];
+  const reached = preloadedTestSupportFiles(testFiles, toolFiles, "sketches/core-loop");
+  assert.deepEqual(
+    reached.map((file) => file.rel),
+    ["tests/support/helper.gd", "tools/runner.gd", "tools/shared_state.gd"],
+  );
+
+  const unwired = parseBatchDriver(
+    'const Other := preload("res://src/core/other.gd")\nfunc _reset() -> void:\n\tOther.reset_for_tests()\n',
+  );
+  const failing = lintPreloadedTestSupport(testFiles, toolFiles, "sketches/core-loop", unwired);
+  assert.deepEqual(
+    failing.map((item) => item.key),
+    [
+      "sketches/core-loop/tests/support/helper.gd:_cached",
+      "sketches/core-loop/tools/shared_state.gd:flag",
+    ],
+  );
+
+  const wired = parseBatchDriver(
+    [
+      'const Helper := preload("res://tests/support/helper.gd")',
+      'const Shared := preload("res://tools/shared_state.gd")',
+      "func _reset() -> void:",
+      "\tHelper.reset_for_tests()",
+      "\tShared.reset_for_tests()",
+      "",
+    ].join("\n"),
+  );
+  assert.deepEqual(lintPreloadedTestSupport(testFiles, toolFiles, "sketches/core-loop", wired), []);
+
+  const noTools = lintPreloadedTestSupport(testFiles, [], "sketches/core-loop", wired);
+  assert.deepEqual(
+    noTools.map((item) => `${item.rule} ${item.path}`),
+    ["L14 sketches/core-loop/tools"],
+  );
+  assert.match(noTools[0].message, /sketches\/core-loop\/tools/);
+
+  const noSupport = lintPreloadedTestSupport(
+    [testFiles[0]],
+    toolFiles,
+    "sketches/core-loop",
+    wired,
+  );
+  assert.deepEqual(
+    noSupport.map((item) => `${item.rule} ${item.path}`),
+    ["L14 sketches/core-loop/tests/support"],
+  );
+  assert.match(noSupport[0].message, /sketches\/core-loop\/tests\/support/);
+
+  const neither = lintPreloadedTestSupport(
+    [{ path: "sketches/core-loop/tests/plain_test.gd", text: "extends SceneTree\n" }],
+    toolFiles,
+    "sketches/core-loop",
+    wired,
+  );
+  assert.deepEqual(
+    neither.map((item) => `${item.rule} ${item.path}`),
+    ["L14 sketches/core-loop/tools", "L14 sketches/core-loop/tests/support"],
+  );
+
+  const liveDriver = readFileSync(path.join(sketchDir, "tools", "test_batch_driver.gd"), "utf8");
+  const live = parseBatchDriver(liveDriver);
+  for (const rel of [
+    "tools/bot_profile.gd",
+    "tools/skill_band.gd",
+    "tools/traversal_line.gd",
+    "tools/bot_fairness.gd",
+    "tests/support/content_registry.gd",
+    "tests/support/cosmetic_art.gd",
+    "tests/support/teardown_noise.gd",
+  ]) {
+    assert.ok(live.refs.has(rel), `expected ${rel} in driver refs`);
+    assert.ok(
+      live.resets.get(rel).calls.has("reset_for_tests"),
+      `expected _reset() to reset ${rel}`,
+    );
+  }
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L14");
+  const toolOrSupport = raw
+    .map((item) => item.key)
+    .filter(
+      (key) =>
+        key.startsWith("sketches/core-loop/tools/") ||
+        key.startsWith("sketches/core-loop/tests/support/"),
+    )
+    .sort();
+  assert.deepEqual(toolOrSupport, []);
 });
 
 test("L15 passes the checked-out core-loop tests tree against baseline and blocks a second 60 Hz literal in find_in_fight_test.gd", () => {
@@ -1357,6 +1679,408 @@ test("L16 reports one finding per file in a cycle with size and in-loop neighbou
   assert.match(after[1].message, /L16 no longer offends: remove from baseline/);
 });
 
+const layerTree = (texts) =>
+  Object.entries(texts).map(([rel, text]) => ({ path: `sketches/core-loop/src/${rel}`, text }));
+
+test("the layer report counts pairs between directories, the upward pairs of an order, the files that carry them and the fewest over every order", () => {
+  const files = layerTree({
+    "low/a.gd":
+      'const T := preload("res://src/top/t.gd")\nconst U := preload("res://src/top/u.gd")\n',
+    "low/b.gd":
+      'const T := preload("res://src/top/t.gd")\nconst A := preload("res://src/low/a.gd")\n',
+    "top/t.gd": "class_name TopThing\nextends RefCounted\n",
+    "top/u.gd": 'const B := preload("res://src/low/b.gd")\n',
+    "game.gd": "var t := TopThing.new()\n",
+  });
+  const report = layerReport(files, parseLayerOrder("low,top,game.gd"));
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.lines, [
+    "layer order, bottom first: low < top < game.gd",
+    "5 scripts, 6 dependencies; each cell counts the pairs of files where a file in the row's directory depends on a file in the column's",
+    "from \\ to low       top       game.gd",
+    "low                 3",
+    "top       1",
+    "game.gd             1",
+    "upward pairs: 3 in 2 files; the files with the most:",
+    "    2 src/low/a.gd",
+    "    1 src/low/b.gd",
+    "fewest upward pairs over every order of these 3 layers: 1, top < low < game.gd",
+  ]);
+  assert.match(
+    layerReport(files, parseLayerOrder("low+top,game.gd")).lines.at(-2),
+    /^upward pairs: 0 in 0 files/,
+  );
+  const ten = Array.from({ length: 10 }, (_, index) => `d${index}`);
+  assert.equal(
+    layerReport(
+      layerTree(Object.fromEntries(ten.map((dir) => [`${dir}/x.gd`, "extends RefCounted\n"]))),
+      ten.map((dir) => [dir]),
+    ).lines.at(-1),
+    "10 layers are too many to try every order; name 9 or fewer",
+  );
+});
+
+test("the layer report fails on an empty read, a directory the order leaves out and a name the tree lacks, and refuses a malformed order", () => {
+  assert.deepEqual(layerReport([], [["core"]]), {
+    ok: false,
+    lines: [
+      "read no scripts under src/, so there is nothing to measure",
+      "the order names core, which holds no script",
+    ],
+  });
+  const files = layerTree({
+    "low/a.gd": "extends RefCounted\n",
+    "top/t.gd": "extends RefCounted\n",
+  });
+  assert.deepEqual(layerReport(files, [["low"], ["gone"]]), {
+    ok: false,
+    lines: ["src/top is in no layer of the order", "the order names gone, which holds no script"],
+  });
+  assert.throws(() => parseLayerOrder("low,,top"), /name each layer's directories/);
+  assert.throws(() => parseLayerOrder("low,top+"), /name each layer's directories/);
+  assert.throws(() => parseLayerOrder("low,top,low"), /low is named twice/);
+  assert.equal(parseLintArgs(["--layers"]).layers, LAYERS);
+  assert.deepEqual(parseLintArgs(["--layers", "--sketch", "core-loop"]), {
+    sketch: "core-loop",
+    writeBaseline: false,
+    base: null,
+    layers: LAYERS,
+  });
+  assert.deepEqual(parseLintArgs(["--layers", "a,b+c"]).layers, [["a"], ["b", "c"]]);
+});
+
+const l20Src = "sketches/core-loop/src";
+const l20Up = `${l20Src}/core/low.gd -> ${l20Src}/ui/high.gd`;
+const l20Tree = (texts) =>
+  layerTree({
+    ...Object.fromEntries(
+      LAYERS.flat().map((dir) => [
+        dir.endsWith(".gd") ? dir : `${dir}/stub.gd`,
+        "extends RefCounted\n",
+      ]),
+    ),
+    ...texts,
+  });
+
+test("L20 fails an upward load that is not listed, naming both files, both layers, the record and the ways out", () => {
+  const files = l20Tree({
+    "core/low.gd": 'extends RefCounted\n\nconst HIGH := preload("res://src/ui/high.gd")\n',
+    "ui/high.gd": "extends RefCounted\n",
+  });
+  const findings = lintL20(files);
+  assert.deepEqual(
+    findings.map((item) => `${item.rule} ${item.path} ${item.key}`),
+    [`L20 ${l20Src}/core/low.gd ${l20Up}`],
+  );
+  assert.equal(
+    formatFinding(applyBaseline(findings, { L20: [] }, () => true)[0]),
+    `L20 ${l20Src}/core/low.gd:3 loads src/ui/high.gd, a script in a higher layer: core is layer 1 and ui is layer 8 (adr/TADR-014-source-layer-order.md).\n    Hand the value or a callable in from the script above, move a pure data file down to core, or move the fact to its owner in core; never list the pair`,
+  );
+  assert.deepEqual(
+    applyBaseline(findings, { L20: [l20Up] }, () => true),
+    [],
+  );
+  assert.deepEqual(baselineFrom(findings).L20, [l20Up]);
+  assert.throws(
+    () => lintL20(files, new Map(buildScriptGraph(files))),
+    /L20 has no line for the load/,
+  );
+});
+
+test("L20 fails a listed pair that no longer points up and asks for its entry to be removed", () => {
+  const files = l20Tree({
+    "core/low.gd": "extends RefCounted\n",
+    "ui/high.gd": 'const LOW := preload("res://src/core/low.gd")\n',
+  });
+  assert.deepEqual(lintL20(files), []);
+  assert.deepEqual(
+    applyBaseline(lintL20(files), { L20: [l20Up] }, () => true).map((item) => formatFinding(item)),
+    [`BASELINE ${l20Src}/core/low.gd:1 L20 (${l20Up}) no longer offends: remove from baseline`],
+  );
+});
+
+test("L20 fails a script in a directory with no layer, and the list cannot excuse it", () => {
+  const files = l20Tree({
+    "camp/hub.gd": 'const LOW := preload("res://src/core/low.gd")\n',
+    "core/low.gd": "extends RefCounted\n",
+  });
+  const findings = lintL20(files);
+  assert.deepEqual(
+    findings.map((item) => formatFinding(item)),
+    [
+      `L20 ${l20Src}/camp/hub.gd:1 src/camp is in no layer; place it in LAYERS in scripts/sketch-lint.mjs and in adr/TADR-014-source-layer-order.md before it can land`,
+    ],
+  );
+  assert.deepEqual(baselineFrom(findings).L20, []);
+  assert.equal(
+    applyBaseline(findings, { L20: [`${l20Src}/camp/hub.gd`] }, () => true).filter(
+      (item) => item.rule === "L20",
+    ).length,
+    1,
+  );
+  assert.equal(
+    lintL20(l20Tree({ "loose.gd": "extends Node\n" }))[0].message.split(";")[0],
+    "src/loose.gd is in no layer",
+  );
+});
+
+test("L20 passes loads inside one layer, between the peers of a shared layer, and downward", () => {
+  const files = l20Tree({
+    "combat/a.gd":
+      'const B := preload("res://src/combat/b.gd")\nconst LOW := preload("res://src/core/low.gd")\n',
+    "combat/b.gd": 'const A := preload("res://src/combat/a.gd")\n',
+    "core/low.gd": "class_name LowThing\nextends RefCounted\n",
+    "ui/high.gd": "var low := LowThing.new()\n",
+    "game.gd": 'const DEV := preload("res://src/dev/console.gd")\n',
+    "dev/console.gd":
+      'const GAME := preload("res://src/game.gd")\nconst UI := preload("res://src/ui/high.gd")\n',
+    "boot/boot.gd": 'const DEV := preload("res://src/dev/console.gd")\n',
+  });
+  assert.equal(buildScriptGraph(files).get(`${l20Src}/dev/console.gd`).length, 2);
+  assert.deepEqual(lintL20(files), []);
+});
+
+test("L20 fails a layer name that holds no script, and the list cannot excuse it", () => {
+  const files = layerTree({
+    "core/low.gd": "extends RefCounted\n",
+    "ui/high.gd": "extends Node\n",
+  });
+  const findings = lintL20(files, buildScriptGraph(files), [["core"], ["gone"], ["ui"]]);
+  assert.deepEqual(
+    findings.map((item) => formatFinding(item)),
+    [
+      `L20 ${l20Src}/gone:1 LAYERS names gone, which holds no script; take it out of LAYERS in scripts/sketch-lint.mjs and adr/TADR-014-source-layer-order.md, or restore its scripts`,
+    ],
+  );
+  assert.deepEqual(baselineFrom(findings).L20, []);
+  assert.equal(applyBaseline(findings, { L20: [] }, () => true).length, 1);
+  assert.deepEqual(
+    lintL20(files)
+      .map((item) => item.path)
+      .sort(),
+    LAYERS.flat()
+      .filter((dir) => dir !== "core" && dir !== "ui")
+      .map((dir) => `${l20Src}/${dir}`)
+      .sort(),
+  );
+});
+
+const recordLayers = (text) => {
+  const section = text.split("\n## The order\n")[1]?.split("\n## ")[0] ?? "";
+  return section
+    .split("\n")
+    .filter((line) => /^\| \d+ \|/.test(line))
+    .map((line) => [...line.split("|")[2].matchAll(/`([^`]+)`/g)].map((match) => match[1]).sort());
+};
+
+test("the layer order written in TADR-014 is the order L20 holds in LAYERS", () => {
+  const record = readFileSync(
+    new URL("../adr/TADR-014-source-layer-order.md", import.meta.url),
+    "utf8",
+  );
+  const written = recordLayers(record);
+  assert.ok(
+    written.length > 0,
+    "read no rows of the order table in adr/TADR-014-source-layer-order.md",
+  );
+  assert.deepEqual(
+    written,
+    LAYERS.map((layer) => [...layer].sort()),
+    "the order table in adr/TADR-014-source-layer-order.md and LAYERS in scripts/sketch-lint.mjs disagree",
+  );
+  const swapped = record
+    .replace("| 4 | `combat` |", "| 4 | `boss` |")
+    .replace("| 5 | `boss` |", "| 5 | `combat` |");
+  assert.notEqual(swapped, record);
+  assert.notDeepEqual(recordLayers(swapped), written);
+  assert.deepEqual(recordLayers(record.replace("\n## The order\n", "\n## Order\n")), []);
+});
+
+test("L20 fails when it reads no scripts", () => {
+  assert.deepEqual(
+    lintL20([]).map((item) => formatFinding(item)),
+    [
+      "L20 sketches/core-loop/src:1 read no scripts under src/, so L20 checked nothing; run the lint from a full checkout",
+    ],
+  );
+});
+
+test("L20 passes the checked-out tree against its list, which the write command writes in a stable order, and fails when one entry is removed", () => {
+  const baselineFile = new URL("./sketch-lint.baseline.json", import.meta.url);
+  const committed = readFileSync(baselineFile, "utf8");
+  const baseline = JSON.parse(committed);
+  assert.equal(baselineText(baseline), committed);
+  assert.deepEqual(LAYERS.flat().sort(), [
+    "boot",
+    "boss",
+    "build",
+    "combat",
+    "core",
+    "dev",
+    "experimental",
+    "game.gd",
+    "movement",
+    "presentation",
+    "ui",
+    "world",
+  ]);
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L20");
+  assert.ok(raw.length > 0);
+  assert.deepEqual(baselineFrom(raw).L20, baseline.L20);
+  assert.deepEqual(
+    applyBaseline(raw, { L20: baseline.L20 }, () => true),
+    [],
+  );
+  const dropped = baseline.L20.find((key) => key.startsWith(`${l20Src}/core/run_state.gd -> `));
+  assert.ok(dropped);
+  assert.deepEqual(
+    applyBaseline(raw, { L20: baseline.L20.filter((key) => key !== dropped) }, () => true).map(
+      (item) => `${item.rule} ${item.key}`,
+    ),
+    [`L20 ${dropped}`],
+  );
+});
+
+const l23Core = "sketches/core-loop/src/core";
+
+test("L23 fails a script under src/core that names a screen or drawing class as a type, a constructor, a base class, a static call or a type test", () => {
+  const forms = {
+    "constructor.gd": "var theme := Theme.new()",
+    "type.gd": "var box: StyleBoxFlat",
+    "base.gd": "extends Control",
+    "static.gd": "var tex := ImageTexture.create_from_image(img)",
+    "test.gd": "func pick(node: Node) -> bool:\n\treturn node is Label",
+    "returns.gd": "static func ring() -> TorusMesh:\n\treturn null",
+    "typed_array.gd": "var rows: Array[VBoxContainer] = []",
+    "cast.gd": "var layer = node as CanvasLayer",
+    "builder.gd": "var tool := SurfaceTool.new()",
+  };
+  const files = Object.entries(forms).map(([name, text]) => ({
+    path: `${l23Core}/${name}`,
+    text: `extends RefCounted\n${text}\n`,
+  }));
+  files[2].text = `${forms["base.gd"]}\n`;
+  assert.deepEqual(
+    lintL23(files).map((item) => `${item.path.slice(l23Core.length + 1)}:${item.line}`),
+    [
+      "constructor.gd:2",
+      "type.gd:2",
+      "base.gd:1",
+      "static.gd:2",
+      "test.gd:3",
+      "returns.gd:2",
+      "typed_array.gd:2",
+      "cast.gd:2",
+      "builder.gd:2",
+    ],
+  );
+  const [first] = lintL23(files);
+  assert.equal(first.rule, "L23");
+  assert.equal(
+    first.message,
+    "names Theme, which only screen or drawing code needs; src/core holds the facts and the state every part of the game shares (adr/TADR-014-source-layer-order.md).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file",
+  );
+});
+
+test("L23 fails a script under src/core that builds a MeshInstance3D or a material, and passes the same classes named only as a type or a type test", () => {
+  const built = [
+    "var node := MeshInstance3D.new()",
+    "var mat := StandardMaterial3D .new()",
+    "var mat := ORMMaterial3D.new()",
+    "var mat := ShaderMaterial.new()",
+    "var mat := CanvasItemMaterial.new()",
+    "var mat := ParticleProcessMaterial.new()",
+    "var mat := FogMaterial.new()",
+    "var sky := ProceduralSkyMaterial.new()",
+  ];
+  const files = built.map((text, at) => ({
+    path: `${l23Core}/built_${at}.gd`,
+    text: `extends RefCounted\n${text}\n`,
+  }));
+  assert.deepEqual(
+    lintL23(files).map((item) => item.message.split(", which")[0]),
+    [
+      "names MeshInstance3D.new()",
+      "names StandardMaterial3D.new()",
+      "names ORMMaterial3D.new()",
+      "names ShaderMaterial.new()",
+      "names CanvasItemMaterial.new()",
+      "names ParticleProcessMaterial.new()",
+      "names FogMaterial.new()",
+      "names ProceduralSkyMaterial.new()",
+    ],
+  );
+  assert.deepEqual(
+    lintL23([
+      {
+        path: `${l23Core}/kinds.gd`,
+        text: 'extends RefCounted\nvar node: MeshInstance3D\nvar mat: StandardMaterial3D = null\nvar phys := PhysicsMaterial.new()\nconst NOTE := "MeshInstance3D.new()"\n# ShaderMaterial.new()\nfunc ok(r) -> bool:\n\treturn r is MeshInstance3D or r is ShaderMaterial\n',
+      },
+    ]),
+    [],
+  );
+});
+
+test("L23 passes a colour constant, a plain data table, class names in strings and comments, the classes it leaves out, and scripts outside src/core", () => {
+  const files = [
+    {
+      path: `${l23Core}/palette.gd`,
+      text: 'extends RefCounted\nconst AMBER := Color(1.0, 0.72, 0.2)\nconst TINTS := {"panel": Color.WHITE}\n',
+    },
+    {
+      path: `${l23Core}/table.gd`,
+      text: 'extends RefCounted\nconst ROWS := [{"id": "label", "name": "Label", "size": Vector2(4, 2)}]\nvar _label := ""\nvar _panel_count := 0\n',
+    },
+    {
+      path: `${l23Core}/quoted.gd`,
+      text: 'extends RefCounted\n# builds a Theme and a Label\nconst NOTE := """\nA Control and a Panel\n"""\nvar kind := "CanvasLayer"\nfunc f(n: Node) -> Array:\n\treturn n.find_children("*", "Label")\n',
+    },
+    {
+      path: `${l23Core}/facts.gd`,
+      text: "extends RefCounted\nvar pad: InputEventJoypadButton\nvar mouse: InputEventMouseButton\nfunc ok(r) -> bool:\n\treturn r is MeshInstance3D or r is StandardMaterial3D or r is Texture2D or r is Image\n",
+    },
+    {
+      path: "sketches/core-loop/src/ui/hud.gd",
+      text: "extends Control\nvar label := Label.new()\n",
+    },
+  ];
+  assert.deepEqual(lintL23(files), []);
+});
+
+test("L23 fails when it reads no script under src/core", () => {
+  for (const files of [
+    [],
+    [{ path: "sketches/core-loop/src/ui/hud.gd", text: "extends Control\n" }],
+  ])
+    assert.deepEqual(
+      lintL23(files).map((item) => formatFinding(item)),
+      [
+        "L23 sketches/core-loop/src/core:1 read no scripts under src/core, so L23 checked nothing; run the lint from a full checkout",
+      ],
+    );
+});
+
+test("L23 passes the checked-out tree against its list, which holds the two core scripts that build or read screen and drawing objects", () => {
+  const baseline = JSON.parse(
+    readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
+  );
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L23");
+  assert.deepEqual(baselineFrom(raw).L23, [`${l23Core}/beacon.gd`, `${l23Core}/word_budget.gd`]);
+  assert.deepEqual(baseline.L23, baselineFrom(raw).L23);
+  assert.deepEqual(
+    applyBaseline(raw, { L23: baseline.L23 }, () => true),
+    [],
+  );
+  assert.deepEqual(
+    applyBaseline(
+      [...raw, { ...raw[0], path: `${l23Core}/palette.gd` }],
+      { L23: baseline.L23 },
+      () => true,
+    ).map((item) => `${item.rule} ${item.path}`),
+    [`L23 ${l23Core}/palette.gd`],
+  );
+});
+
 test("L17 flags hardcoded /home/andrew paths in scripts and passes HOME-based paths", () => {
   const clean = [
     "from pathlib import Path",
@@ -1386,6 +2110,9 @@ test("L17 flags hardcoded /home/andrew paths in scripts and passes HOME-based pa
   assert.deepEqual(realL17, []);
 });
 
+const splitLine =
+  "\n    An offence that moved with a split file passes only when it stays inside one directory, or goes where git renamed its file";
+
 test("baselineGrowth fails a rule whose list gained an entry and names the rule, both counts, the new entry and the fix", () => {
   const base = { L1: ["a.gd", "b.gd"], L14: ["s.gd:_x"], L15: { "c.gd": 2 } };
   const [grew, ...rest] = baselineGrowth(base, { ...base, L1: ["a.gd", "b.gd", "d.gd"] });
@@ -1394,15 +2121,18 @@ test("baselineGrowth fails a rule whose list gained an entry and names the rule,
   assert.equal(grew.path, "scripts/sketch-lint.baseline.json");
   assert.equal(
     grew.message,
-    "L1 list grew from 2 to 3 entries (new: d.gd): fix the offence instead of listing it",
+    `L1 list grew from 2 to 3 entries (new: d.gd): fix the offence instead of listing it${splitLine}`,
   );
   assert.match(
     formatFinding(baselineGrowth(base, { ...base, L14: ["s.gd:_x", "t.gd:_y"] })[0]),
     /L14 list grew from 1 to 2 entries \(new: t\.gd:_y\): register a reset in sketches\/core-loop\/tools\/test_batch_driver\.gd/,
   );
-  assert.equal(
-    baselineGrowth(base, { ...base, L1: ["a.gd", "b.gd", "b.gd"] })[0].message,
-    "L1 list grew from 2 to 3 entries (new: b.gd): fix the offence instead of listing it",
+  assert.deepEqual(
+    baselineGrowth(base, { ...base, L1: ["a.gd", "b.gd", "b.gd"] }).map((item) => item.message),
+    [
+      "L1 list holds b.gd more than once: write the lists again with node scripts/sketch-lint.mjs --sketch core-loop --write-baseline",
+      `L1 list grew from 2 to 3 entries (new: b.gd): fix the offence instead of listing it${splitLine}`,
+    ],
   );
   assert.equal(
     baselineGrowth(base, { ...base, L15: { "c.gd": 3 } })[0].message,
@@ -1412,17 +2142,377 @@ test("baselineGrowth fails a rule whose list gained an entry and names the rule,
 
 test("baselineGrowth passes a moved or removed entry, fails a rule with an empty list that gains one, and allows a new rule's first list", () => {
   const base = { L1: ["a.gd", "b.gd"], L2: [], L15: { "c.gd": 2 }, W1: {} };
-  assert.deepEqual(baselineGrowth(base, { ...base, L1: ["a.gd", "moved/b.gd"] }), []);
-  assert.deepEqual(baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }), []);
+  assert.deepEqual(
+    baselineGrowth(
+      base,
+      { ...base, L1: ["a.gd", "moved/b.gd"] },
+      new Map([["moved/b.gd", "b.gd"]]),
+    ),
+    [],
+  );
+  assert.equal(
+    baselineGrowth(base, { ...base, L1: ["a.gd", "moved/b.gd"] })[0].message,
+    `L1 list has 1 entry the base list lacks, and no file it names was renamed (new: moved/b.gd): fix the offence instead of listing it${splitLine}`,
+  );
+  assert.deepEqual(
+    baselineGrowth(base, { ...base, L15: { "moved/c.gd": 2 } }, new Map([["moved/c.gd", "c.gd"]])),
+    [],
+  );
+  for (const rule of ["L11", "L15", "W6"]) {
+    const counted = { [rule]: { "c.gd": 2 } };
+    assert.deepEqual(
+      baselineGrowth(counted, { [rule]: { "moved/c.gd": 2 } }, new Map([["moved/c.gd", "c.gd"]])),
+      [],
+      `${rule} with a rename`,
+    );
+    assert.deepEqual(
+      baselineGrowth(counted, { [rule]: { "moved/c.gd": 2 } }),
+      [],
+      `${rule} without a rename`,
+    );
+  }
   assert.deepEqual(baselineGrowth(base, { ...base, L1: ["a.gd"], L15: {} }), []);
   assert.deepEqual(baselineGrowth(base, { ...base, L99: ["new.gd"] }), []);
   assert.deepEqual(
     baselineGrowth(base, { ...base, L2: ["x.gd"], W1: { "y.gd": 1 } }).map((item) => item.message),
     [
-      "L2 list grew from 0 to 1 entries (new: x.gd): fix the offence instead of listing it",
+      `L2 list grew from 0 to 1 entries (new: x.gd): fix the offence instead of listing it${splitLine}`,
       "W1 list grew from 0 to 1 entries (new: y.gd (0 to 1)): fix the offence instead of listing it",
     ],
   );
+});
+
+test("baselineGrowth fails a keyed list that swaps one entry for another, and passes the swap when git renamed a file the entry names", () => {
+  const up = (from, to) => `src/${from}.gd -> src/${to}.gd`;
+  const base = {
+    L16: ["src/a.gd", "src/b.gd"],
+    L19: ["tests/a_test.gd"],
+    L20: [up("core/a", "ui/x"), up("core/b", "ui/y")],
+    L14: ["src/s.gd:_x"],
+  };
+  const swapped = {
+    L16: ["src/a.gd", "src/other/c.gd"],
+    L19: ["tests/unit/b_case.gd"],
+    L20: [up("core/a", "ui/x"), up("world/c", "ui/y")],
+    L14: ["src/other/s.gd:_x"],
+  };
+  assert.deepEqual(
+    baselineGrowth(base, swapped).map((item) => item.message),
+    [
+      `L16 list has 1 entry the base list lacks, and no file it names was renamed (new: src/other/c.gd): fix the offence instead of listing it${splitLine}`,
+      `L19 list has 1 entry the base list lacks, and no file it names was renamed (new: tests/unit/b_case.gd): fix the offence instead of listing it${splitLine}`,
+      `L20 list has 1 entry the base list lacks, and no file it names was renamed (new: ${up("world/c", "ui/y")}): fix the offence instead of listing it${splitLine}`,
+      `L14 list has 1 entry the base list lacks, and no file it names was renamed (new: src/other/s.gd:_x): register a reset in sketches/core-loop/tools/test_batch_driver.gd instead of listing it${splitLine}`,
+    ],
+  );
+  const renamed = new Map([
+    ["src/other/c.gd", "src/b.gd"],
+    ["tests/unit/b_case.gd", "tests/a_test.gd"],
+    ["src/world/c.gd", "src/core/b.gd"],
+    ["src/other/s.gd", "src/s.gd"],
+  ]);
+  assert.deepEqual(baselineGrowth(base, swapped, renamed), []);
+  const highMoved = { ...base, L20: [up("core/a", "ui/x"), up("core/b", "presentation/z")] };
+  assert.equal(baselineGrowth(base, highMoved).length, 1);
+  assert.deepEqual(
+    baselineGrowth(base, highMoved, new Map([["src/presentation/z.gd", "src/ui/y.gd"]])),
+    [],
+  );
+  assert.equal(
+    baselineGrowth(base, { ...base, L20: [...base.L20, up("core/c", "ui/y")] }, renamed).length,
+    1,
+  );
+  assert.deepEqual(baselineGrowth(base, { ...base, L20: [up("core/a", "ui/x")] }), []);
+});
+
+test("baselineGrowth lets an offence move with a file split inside one directory, one for one, and fails every other new entry", () => {
+  const up = (from, to) => `src/${from}.gd -> src/${to}.gd`;
+  const base = { L20: [up("combat/combat", "presentation/x"), up("core/a", "ui/y")] };
+  const grow = (L20, renamed) =>
+    baselineGrowth(base, { L20 }, renamed).map((item) => item.message.split(" (new: ")[1]);
+  assert.deepEqual(grow([up("combat/grapple", "presentation/x"), up("core/a", "ui/y")]), []);
+  assert.deepEqual(grow([up("combat/combat", "presentation/x"), up("core/a", "ui/y_part")]), []);
+  assert.deepEqual(grow([up("combat/grapple", "presentation/x_part"), up("core/a", "ui/y")]), [
+    `${up("combat/grapple", "presentation/x_part")}): fix the offence instead of listing it${splitLine}`,
+  ]);
+  assert.deepEqual(grow([up("world/grapple", "presentation/x"), up("core/a", "ui/y")]), [
+    `${up("world/grapple", "presentation/x")}): fix the offence instead of listing it${splitLine}`,
+  ]);
+  assert.deepEqual(
+    grow(
+      [up("world/grapple", "presentation/x"), up("core/a", "ui/y")],
+      new Map([["src/world/grapple.gd", "src/combat/combat.gd"]]),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    grow([
+      up("combat/grapple", "presentation/x"),
+      up("combat/hooks", "presentation/x"),
+      up("core/a", "ui/y"),
+    ]),
+    [`${up("combat/hooks", "presentation/x")}): fix the offence instead of listing it${splitLine}`],
+  );
+
+  const paths = { L19: ["tests/a_test.gd", "tests/b_test.gd"] };
+  assert.deepEqual(baselineGrowth(paths, { L19: ["tests/a_test.gd", "tests/b_part_test.gd"] }), []);
+  assert.equal(
+    baselineGrowth(paths, { L19: ["tests/a_test.gd", "tests/unit/b_case.gd"] }).length,
+    1,
+  );
+  assert.deepEqual(baselineGrowth({ L16: ["src/a.gd"] }, { L16: ["src/b.gd"] }), []);
+  assert.equal(baselineGrowth({ L16: ["src/a.gd"] }, { L16: ["src/b.gd", "src/c.gd"] }).length, 1);
+});
+
+test("baselineGrowth fails a list that holds one entry twice, even when a split excuses it, and a new rule's list too", () => {
+  const base = { L20: ["src/c/a.gd -> src/p/x.gd"], L1: ["a.gd"] };
+  const split = "src/c/b.gd -> src/p/x.gd";
+  assert.deepEqual(baselineGrowth(base, { L20: [split] }), []);
+  const twice = (rule, key) =>
+    `${rule} list holds ${key} more than once: write the lists again with node scripts/sketch-lint.mjs --sketch core-loop --write-baseline`;
+  assert.deepEqual(
+    baselineGrowth(base, { L20: [split, split] }).map((item) => item.message),
+    [twice("L20", split)],
+  );
+  assert.deepEqual(
+    baselineGrowth(base, { L1: ["a.gd", "a.gd"], L22: ["t.gd", "t.gd"], L11: { "x.gd": 2 } }).map(
+      (item) => item.message,
+    ),
+    [
+      twice("L1", "a.gd"),
+      `L1 list grew from 1 to 2 entries (new: a.gd): fix the offence instead of listing it${splitLine}`,
+      twice("L22", "t.gd"),
+    ],
+  );
+});
+
+test("baselineGrowth says a renamed file did not excuse an entry when it names one", () => {
+  const base = { L19: ["tests/unit/a_case.gd"] };
+  const renamed = new Map([["tests/b_test.gd", "tests/old_test.gd"]]);
+  assert.deepEqual(
+    baselineGrowth(base, { L19: ["tests/b_test.gd"] }, renamed).map(
+      (item) => item.message.split(" (new: ")[0],
+    ),
+    [
+      "L19 list has 1 entry the base list lacks; 1 of them names a renamed file, and the base list lacks it under the old name too",
+    ],
+  );
+  assert.deepEqual(
+    baselineGrowth(base, { L19: ["tests/b_test.gd", "tests/c_test.gd"] }, renamed).map(
+      (item) => item.message.split(" (new: ")[0],
+    ),
+    ["L19 list grew from 1 to 2 entries"],
+  );
+  assert.deepEqual(
+    baselineGrowth(
+      { L19: ["tests/unit/a_case.gd", "tests/unit/z_case.gd"] },
+      { L19: ["tests/b_test.gd", "tests/c_test.gd"] },
+      renamed,
+    ).map((item) => item.message.split(" (new: ")[0]),
+    [
+      "L19 list has 2 entries the base list lacks; 1 of them names a renamed file, and the base list lacks it under the old name too",
+    ],
+  );
+});
+
+test("baselineGrowth matches split entries one for one in an order that does not change the answer", () => {
+  const either = "src/c/a.gd -> src/p/z.gd";
+  const only = "src/c/b.gd -> src/p/x.gd";
+  const base = { L20: ["src/c/a.gd -> src/p/x.gd", "src/c/a.gd -> src/p/y.gd"] };
+  assert.deepEqual(baselineGrowth(base, { L20: [either, only] }), []);
+  assert.deepEqual(baselineGrowth(base, { L20: [only, either] }), []);
+  assert.deepEqual(baselineGrowth({ L20: [...base.L20].reverse() }, { L20: [only, either] }), []);
+});
+
+test("baselineGrowth follows a file moved to another directory under every entry form, and says so when the move does not excuse an entry", () => {
+  const forms = {
+    L14: (file) => `${file}:_cache`,
+    L19: (file) => file,
+    L20: (file) => `${file} -> src/ui/top.gd`,
+    L21: (file) => `${file}:_line`,
+  };
+  for (const [rule, entry] of Object.entries(forms)) {
+    const base = { [rule]: [entry("src/core/old.gd")] };
+    const moved = { [rule]: [entry("src/world/new.gd")] };
+    const renamed = new Map([["src/world/new.gd", "src/core/old.gd"]]);
+    assert.deepEqual(baselineGrowth(base, moved, renamed), [], rule);
+    assert.match(
+      baselineGrowth(base, moved)[0]?.message ?? "",
+      new RegExp(`^${rule} list has 1 entry the base list lacks, and no file it names was renamed`),
+      rule,
+    );
+    const other = { [rule]: [entry("src/world/new.gd"), entry("src/world/more.gd")] };
+    assert.deepEqual(
+      baselineGrowth(base, { [rule]: [entry("src/boss/more.gd")] }, renamed).map(
+        (item) => item.message.split(" (new: ")[0],
+      ),
+      [`${rule} list has 1 entry the base list lacks, and no file it names was renamed`],
+      rule,
+    );
+    assert.equal(baselineGrowth(base, other, renamed).length, 1, rule);
+    const renamedButNew = { [rule]: [entry("src/world/new.gd")] };
+    assert.deepEqual(
+      baselineGrowth({ [rule]: [entry("src/boss/else.gd")] }, renamedButNew, renamed).map(
+        (item) => item.message.split(" (new: ")[0],
+      ),
+      [
+        `${rule} list has 1 entry the base list lacks; 1 of them names a renamed file, and the base list lacks it under the old name too`,
+      ],
+      rule,
+    );
+  }
+  const target = { L20: ["src/core/a.gd -> src/ui/old.gd"] };
+  assert.deepEqual(
+    baselineGrowth(
+      target,
+      { L20: ["src/core/a.gd -> src/presentation/new.gd"] },
+      new Map([["src/presentation/new.gd", "src/ui/old.gd"]]),
+    ),
+    [],
+  );
+});
+
+test("baselineGrowth holds L14 and L21 entries exact: a split inside one directory keeps the variable's name, and a renamed variable or a swapped offence fails", () => {
+  for (const rule of ["L14", "L21"]) {
+    const base = { [rule]: ["src/core/a.gd:_x", "src/core/b.gd:_y"] };
+    const grow = (list, renamed) =>
+      baselineGrowth(base, { [rule]: list }, renamed).map(
+        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
+      );
+    assert.deepEqual(grow(["src/core/a_part.gd:_x", "src/core/b.gd:_y"]), [], rule);
+    assert.deepEqual(grow(["src/core/a.gd:_z", "src/core/b.gd:_y"]), ["src/core/a.gd:_z"], rule);
+    assert.deepEqual(grow(["src/world/a.gd:_x", "src/core/b.gd:_y"]), ["src/world/a.gd:_x"], rule);
+    assert.deepEqual(grow(["src/core/a.gd:_x", "src/core/c.gd:_q"]), ["src/core/c.gd:_q"], rule);
+    assert.deepEqual(grow(["src/core/b.gd:_x", "src/core/b.gd:_y"]), [], rule);
+  }
+});
+
+test("baselineGrowth holds a count list by the rule's total: a rise in one file covered by a fall anywhere passes, and a rise of the total names each file that rose", () => {
+  for (const rule of ["L11", "L15", "W6"]) {
+    const base = { [rule]: { "src/core/a.gd": 2, "src/world/b.gd": 1 } };
+    const grow = (now, renamed) =>
+      baselineGrowth(base, { [rule]: now }, renamed).map((item) => item.message);
+    assert.deepEqual(grow({ "src/core/a.gd": 2, "src/world/b.gd": 1 }), [], rule);
+    assert.deepEqual(grow({ "src/core/a.gd": 1, "src/world/b.gd": 1 }), [], rule);
+    assert.deepEqual(grow({ "src/core/a.gd": 1, "src/world/b.gd": 2 }), [], rule);
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 1, "src/boss/c.gd": 1, "src/world/b.gd": 1 }),
+      [],
+      rule,
+    );
+    assert.deepEqual(grow({ "src/boss/c.gd": 3 }), [], rule);
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 2, "src/world/b.gd": 1, "src/boss/c.gd": 1 }),
+      [
+        `${rule} list grew from 3 to 4 entries (new: src/boss/c.gd (0 to 1)): fix the offence instead of listing it`,
+      ],
+      rule,
+    );
+    assert.deepEqual(
+      grow({ "src/core/a.gd": 1, "src/ui/b.gd": 3 }, new Map([["src/ui/b.gd", "src/world/b.gd"]])),
+      [
+        `${rule} list grew from 3 to 4 entries (new: src/ui/b.gd (1 to 3)): fix the offence instead of listing it`,
+      ],
+      rule,
+    );
+  }
+});
+
+test("baselineGrowth lets an exact entry split off a file that git renamed into another directory, and fails a split into an unrelated third directory", () => {
+  for (const rule of ["L14", "L19", "L21"]) {
+    const entry = rule === "L19" ? (file) => file : (file) => `${file}:_x`;
+    const base = { [rule]: [entry("src/core/old.gd")] };
+    const renamed = new Map([["src/world/new.gd", "src/core/old.gd"]]);
+    assert.deepEqual(
+      baselineGrowth(base, { [rule]: [entry("src/world/new_part.gd")] }, renamed),
+      [],
+      rule,
+    );
+    assert.deepEqual(
+      baselineGrowth(base, { [rule]: [entry("src/boss/new_part.gd")] }, renamed).map(
+        (item) => item.message.split(" (new: ")[1]?.split("): ")[0],
+      ),
+      [entry("src/boss/new_part.gd")],
+      rule,
+    );
+  }
+});
+
+test("renamesSince maps each renamed file to its old name between two commits and in the working tree, and fails on a ref git cannot read", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-renames-"));
+  try {
+    const run = (...args) => git(args, { cwd: tmp });
+    const commit = (message) => {
+      run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message);
+      return run("rev-parse", "HEAD");
+    };
+    run("init", "-q");
+    mkdirSync(path.join(tmp, "src"));
+    const body = Array.from({ length: 20 }, (_, index) => `var line_${index} := ${index}`).join(
+      "\n",
+    );
+    writeFileSync(path.join(tmp, "src", "old.gd"), `${body}\n`);
+    writeFileSync(path.join(tmp, "src", "kept.gd"), `${body}\nvar kept := true\n`);
+    run("add", "src");
+    const base = commit("base");
+    run("mv", "src/old.gd", "src/new.gd");
+    const head = commit("rename");
+    assert.deepEqual(
+      renamesSince(base, head, { cwd: tmp }),
+      new Map([["src/new.gd", "src/old.gd"]]),
+    );
+    assert.deepEqual(renamesSince(head, head, { cwd: tmp }), new Map());
+    run("mv", "src/kept.gd", "src/moved.gd");
+    assert.deepEqual(
+      renamesSince(base, null, { cwd: tmp }),
+      new Map([
+        ["src/moved.gd", "src/kept.gd"],
+        ["src/new.gd", "src/old.gd"],
+      ]),
+    );
+    assert.throws(() => renamesSince("no-such-ref-q2", null, { cwd: tmp }), /git diff .* failed/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a counted file put back on disk at the path git calls renamed does not hide the copy's count", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-put-back-"));
+  try {
+    const run = (...args) => git(args, { cwd: tmp });
+    run("init", "-q");
+    mkdirSync(path.join(tmp, "src", "moved"), { recursive: true });
+    const body = Array.from({ length: 20 }, (_, index) => `var line_${index} := ${index}`).join(
+      "\n",
+    );
+    writeFileSync(path.join(tmp, "src", "c.gd"), `${body}\n`);
+    run("add", "src");
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    run("mv", "src/c.gd", "src/moved/c.gd");
+    writeFileSync(path.join(tmp, "src", "c.gd"), `${body}\n`);
+    const renamed = renamesSince(base, null, { cwd: tmp });
+    assert.deepEqual(renamed, new Map([["src/moved/c.gd", "src/c.gd"]]));
+    const was = { L15: { "src/c.gd": 2 } };
+    assert.deepEqual(
+      baselineGrowth(was, { L15: { "src/c.gd": 2, "src/moved/c.gd": 2 } }, renamed).map(
+        (item) => item.message,
+      ),
+      [
+        "L15 list grew from 2 to 4 entries (new: src/moved/c.gd (0 to 2)): fix the offence instead of listing it",
+      ],
+    );
+    assert.deepEqual(baselineGrowth(was, { L15: { "src/moved/c.gd": 2 } }, renamed), []);
+    assert.deepEqual(
+      baselineGrowth(was, { L15: { "src/moved/c.gd": 3 } }, renamed).map((item) => item.message),
+      [
+        "L15 list grew from 2 to 3 entries (new: src/moved/c.gd (2 to 3)): fix the offence instead of listing it",
+      ],
+      "a count list reports a rise as growth and never names a rename",
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("readBaselineAt reads the committed baseline at a commit and refuses a ref that is not one", () => {
@@ -1446,16 +2536,54 @@ test("L18 flags a script with no uid file and a uid file with no script, naming 
     ],
   );
   assert.equal(BASELINE_RULES.L18.shape, "keys");
+
+  const emptyFolders = [
+    "sketches/core-loop/addons",
+    "sketches/core-loop/src",
+    "sketches/core-loop/tests",
+    "sketches/core-loop/tools",
+  ];
+  for (const input of [[], ["sketches/core-loop/src/notes.md"]]) {
+    const emptyFindings = lintL18(input, emptyFolders);
+    assert.equal(emptyFindings.length, 1);
+    assert.equal(emptyFindings[0].rule, "L18");
+    for (const folder of emptyFolders) {
+      assert.ok(emptyFindings[0].message.includes(folder), folder);
+    }
+  }
+
+  const repoRoot = path.resolve(sketchDir, "..", "..");
+  const gitDir = git(["rev-parse", "--git-dir"], { cwd: repoRoot });
+  assert.ok(gitDir.length > 0);
+
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-l18-"));
+  const prevGitDir = process.env.GIT_DIR;
+  try {
+    const run = (cwd, ...args) => git(args, { cwd });
+    const scratchSrc = path.join(tmp, "sketches", "core-loop", "src");
+    mkdirSync(scratchSrc, { recursive: true });
+    writeFileSync(path.join(scratchSrc, "missing_uid.gd"), "extends RefCounted\n");
+    run(tmp, "init", "-q");
+    run(tmp, "add", "sketches/core-loop/src/missing_uid.gd");
+    run(tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "missing uid");
+
+    process.env.GIT_DIR = path.resolve(repoRoot, gitDir);
+    const hooked = lintTrackedUids("sketches/core-loop", tmp);
+    assert.deepEqual(
+      hooked.map((item) => `${item.rule} ${item.path}`),
+      ["L18 sketches/core-loop/src/missing_uid.gd"],
+    );
+  } finally {
+    if (prevGitDir === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = prevGitDir;
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("readBaselineAt throws when a blob-less clone cannot fetch the base copy, and returns {} when the commit has no baseline file", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-partial-"));
   try {
-    const run = (cwd, ...args) => {
-      const ran = spawnSync("git", args, { cwd, encoding: "utf8" });
-      assert.equal(ran.status, 0, ran.stderr);
-      return ran.stdout.trim();
-    };
+    const run = (cwd, ...args) => git(args, { cwd });
     const source = path.join(tmp, "source");
     mkdirSync(path.join(source, "scripts"), { recursive: true });
     run(source, "init", "-q");
@@ -1492,6 +2620,7 @@ test("parseLintArgs refuses a --base with no ref and a flag it does not know", (
     sketch: "core-loop",
     writeBaseline: false,
     base: "origin/main",
+    layers: null,
   });
   assert.throws(() => parseLintArgs(["--sketch", "core-loop", "--base"]), /--base requires a ref/);
   assert.throws(() => parseLintArgs(["--base", ""]), /--base requires a ref/);
@@ -1499,5 +2628,381 @@ test("parseLintArgs refuses a --base with no ref and a flag it does not know", (
   assert.throws(
     () => parseLintArgs(["--base=origin/main"]),
     /unknown argument --base=origin\/main/,
+  );
+});
+
+test("parseLintArgs refuses a bare argument and a --sketch with no name, and the command exits 2 on each", () => {
+  assert.throws(
+    () => parseLintArgs(["core-loop"]),
+    /^Error: unknown argument core-loop; use --sketch NAME/,
+  );
+  assert.throws(() => parseLintArgs(["--sketch", "core-loop", "extra"]), /unknown argument extra/);
+  assert.throws(() => parseLintArgs(["--sketch"]), /^Error: --sketch requires a name/);
+  assert.throws(
+    () => parseLintArgs(["--sketch", "--write-baseline"]),
+    /--sketch requires a name, as in --sketch core-loop/,
+  );
+  const lint = fileURLToPath(new URL("./sketch-lint.mjs", import.meta.url));
+  for (const [args, said] of [
+    [["core-loop"], "sketch-lint: unknown argument core-loop;"],
+    [["--sketch"], "sketch-lint: --sketch requires a name, as in --sketch core-loop"],
+    [["--sketch", "--base", "HEAD"], "sketch-lint: --sketch requires a name"],
+    [["--sketch", "core-loop", "--base"], "sketch-lint: --base requires a ref"],
+  ]) {
+    const ran = spawnSync(process.execPath, [lint, ...args], { encoding: "utf8" });
+    assert.equal(ran.status, 2, `${args.join(" ")}: ${ran.stderr}`);
+    assert.ok(ran.stderr.startsWith(said), `${args.join(" ")}: ${ran.stderr}`);
+    assert.equal(ran.stdout, "");
+  }
+});
+
+const l19Root = "sketches/core-loop";
+const l19Reader = {
+  path: `${l19Root}/tests/support/source_scan.gd`,
+  text: "static func text(t, path) -> String:\n\treturn FileAccess.get_file_as_string(path)\n",
+};
+const l19 = (rel, text) =>
+  lintL19([l19Reader, { path: `${l19Root}/${rel}`, text }], l19Root).map((item) =>
+    formatFinding(item),
+  );
+const l19Message =
+  "reads script source by hand; read script source through tests/support/source_scan.gd";
+
+test("L19 flags a test that reads a script by hand and names the shared reader as the fix", () => {
+  assert.deepEqual(
+    l19(
+      "tests/unit/a_case.gd",
+      'func run(t) -> void:\n\tvar text := FileAccess.get_file_as_string("res://src/core/flow.gd")\n',
+    ),
+    [`L19 ${l19Root}/tests/unit/a_case.gd:2 ${l19Message}`],
+  );
+  assert.equal(
+    l19(
+      "tests/b_test.gd",
+      'func _initialize() -> void:\n\tvar f := FileAccess.open("res://tools/bot_run.gd", FileAccess.READ)\n',
+    ).length,
+    1,
+  );
+  assert.equal(
+    l19(
+      "tests/c_test.gd",
+      'const OWNER := "res://tests/support/t.gd"\n\nfunc _initialize() -> void:\n\tvar text := FileAccess.get_file_as_string(OWNER)\n',
+    ).length,
+    1,
+  );
+  assert.equal(
+    l19(
+      "tests/d_test.gd",
+      'const SOURCES := [\n\t"res://src/ui/a.gd",\n\t"res://src/ui/b.gd",\n]\n\nfunc _initialize() -> void:\n\tfor path in SOURCES:\n\t\tvar text := FileAccess.get_file_as_string(path)\n',
+    ).length,
+    1,
+  );
+  assert.equal(
+    l19(
+      "tests/e_test.gd",
+      'func _initialize() -> void:\n\tfor path in ["res://src/ui/a.gd", "res://src/ui/b.gd"]:\n\t\tvar src := FileAccess.get_file_as_string(path)\n',
+    ).length,
+    1,
+  );
+  assert.equal(
+    l19(
+      "tests/f_test.gd",
+      'func _initialize() -> void:\n\tvar path := "res://src/presentation/%s.gd" % node\n\tvar src := FileAccess.get_file_as_string(path)\n',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    l19(
+      "tests/unit/g_case.gd",
+      'const UI_DIR := "res://src/ui/"\n\nfunc run(t) -> void:\n\tfor file in DirAccess.get_files_at(UI_DIR):\n\t\tif file.ends_with(".gd"):\n\t\t\tvar text := FileAccess.get_file_as_string(UI_DIR + file)\n',
+    ).map((line) => line.split(" ")[1]),
+    [`${l19Root}/tests/unit/g_case.gd:4`, `${l19Root}/tests/unit/g_case.gd:6`],
+  );
+  assert.deepEqual(
+    l19(
+      "tests/h_test.gd",
+      'func _initialize() -> void:\n\t_purity("res://src/core/cosmetics.gd")\n\n\nfunc _purity(path: String) -> void:\n\tvar source := FileAccess.get_file_as_string(path)\n',
+    ).map((line) => line.split(" ")[1]),
+    [`${l19Root}/tests/h_test.gd:6`],
+  );
+});
+
+test("L19 flags a loop over an inline list of constants", () => {
+  const consts =
+    'const MODULE := "res://src/combat/combat.gd"\nconst BOLTS := "res://src/build/bolts.gd"\n\nfunc _initialize() -> void:\n';
+  assert.deepEqual(
+    l19(
+      "tests/i_test.gd",
+      consts +
+        "\tfor path in [MODULE, BOLTS]:\n\t\tvar text := FileAccess.get_file_as_string(path)\n",
+    ),
+    [`L19 ${l19Root}/tests/i_test.gd:6 ${l19Message}`],
+  );
+  assert.deepEqual(
+    l19(
+      "tests/j_test.gd",
+      consts +
+        "\tfor path in [\n\t\tMODULE,\n\t\tBOLTS,\n\t]:\n\t\tvar text := FileAccess.get_file_as_string(path)\n",
+    ),
+    [`L19 ${l19Root}/tests/j_test.gd:9 ${l19Message}`],
+  );
+});
+
+test("L19 flags a helper that opens its parameter for reading", () => {
+  assert.deepEqual(
+    l19(
+      "tests/k_test.gd",
+      'func _initialize() -> void:\n\t_read("res://src/core/flow.gd")\n\n\nfunc _read(path: String) -> String:\n\tvar file := FileAccess.open(path, FileAccess.READ)\n\treturn file.get_as_text()\n',
+    ),
+    [`L19 ${l19Root}/tests/k_test.gd:6 ${l19Message}`],
+  );
+});
+
+test("L22 flags each by-hand read L19 cannot see, and a file L19 flags stays under L19", () => {
+  const consts = 'const A := "res://src/a.gd"\nconst B := "res://src/b.gd"\n';
+  const read = "FileAccess.get_file_as_string";
+  for (const [form, text, line] of [
+    [
+      "a constant list of constants",
+      `${consts}const SOURCES := [A, B]\n\nfunc _initialize() -> void:\n\tfor path in SOURCES:\n\t\tvar text := ${read}(path)\n`,
+      7,
+    ],
+    [
+      "a dictionary constant",
+      `const SOURCES := {\n\t"res://src/a.gd": ["_x"],\n}\n\nfunc _initialize() -> void:\n\tfor path in SOURCES:\n\t\tvar text := ${read}(path)\n`,
+      7,
+    ],
+    [
+      "a typed loop over a wrapped list",
+      `const SOURCES := PackedStringArray(["res://src/a.gd"])\n\nfunc _initialize() -> void:\n\tfor path: String in SOURCES:\n\t\tvar text := ${read}(path)\n`,
+      5,
+    ],
+    [
+      "a lambda bound to a variable",
+      `func _initialize() -> void:\n\tvar take := func(p: String) -> String: return ${read}(p)\n\ttake.call("res://src/a.gd")\n`,
+      2,
+    ],
+    [
+      "a lambda over a list",
+      `const SOURCES := ["res://src/a.gd"]\n\nfunc _initialize() -> void:\n\tvar texts = SOURCES.map(func(p):\n\t\treturn ${read}(p))\n`,
+      5,
+    ],
+    [
+      "a helper called through self",
+      `func _initialize() -> void:\n\tself._take("res://src/a.gd")\n\n\nfunc _take(path: String) -> String:\n\treturn ${read}(path)\n`,
+      6,
+    ],
+    [
+      "a converted parameter",
+      `func _initialize() -> void:\n\t_take("res://src/a.gd")\n\n\nfunc _take(path) -> String:\n\treturn ${read}(ProjectSettings.globalize_path(str(path)))\n`,
+      6,
+    ],
+    [
+      "a parameter copied to a local",
+      `func _initialize() -> void:\n\t_take("res://src/a.gd")\n\n\nfunc _take(path: String) -> String:\n\tvar p := path\n\treturn ${read}(p)\n`,
+      7,
+    ],
+  ])
+    assert.deepEqual(
+      l19("tests/x_test.gd", text),
+      [`L22 ${l19Root}/tests/x_test.gd:${line} ${l19Message}`],
+      form,
+    );
+
+  const both = `const SOURCES := {"res://src/a.gd": 1}\n\nfunc _initialize() -> void:\n\tvar t := ${read}("res://src/b.gd")\n\tfor path in SOURCES:\n\t\tvar u := ${read}(path)\n`;
+  assert.deepEqual(l19("tests/y_test.gd", both), [
+    `L19 ${l19Root}/tests/y_test.gd:4 ${l19Message}`,
+  ]);
+});
+
+test("L22 flags a helper in another test file that reads what its caller passes, through a preload or extends", () => {
+  const helper = {
+    path: `${l19Root}/tests/support/take.gd`,
+    text: "extends RefCounted\n\nstatic func take(path: String) -> String:\n\treturn FileAccess.get_file_as_string(path)\n",
+  };
+  const run = (text) =>
+    lintL19([l19Reader, helper, { path: `${l19Root}/tests/z_test.gd`, text }], l19Root).map(
+      (item) => formatFinding(item),
+    );
+  const flagged = [`L22 ${l19Root}/tests/support/take.gd:4 ${l19Message}`];
+  assert.deepEqual(
+    run(
+      'const Take := preload("res://tests/support/take.gd")\n\nfunc _initialize() -> void:\n\tTake.take("res://src/core/flow.gd")\n',
+    ),
+    flagged,
+  );
+  assert.deepEqual(
+    run(
+      'extends "res://tests/support/take.gd"\n\nfunc _initialize() -> void:\n\ttake("res://src/core/flow.gd")\n',
+    ),
+    flagged,
+  );
+  assert.deepEqual(
+    run(
+      'const Take := preload("res://tests/support/take.gd")\n\nfunc _initialize() -> void:\n\tTake.take("res://tests/fixtures/rows.json")\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    run(
+      'const Other := preload("res://tests/support/other.gd")\n\nfunc _initialize() -> void:\n\tOther.take("res://src/core/flow.gd")\n',
+    ),
+    [],
+  );
+});
+
+test("L24 flags a script's text read through source_code and a script read as bytes, which L19 and L22 cannot see", () => {
+  for (const [form, text, line] of [
+    [
+      "a loaded script cast to GDScript",
+      'func _initialize() -> void:\n\tvar text := (load("res://src/a.gd") as GDScript).source_code\n',
+      2,
+    ],
+    [
+      "a path from a loop",
+      'func _initialize() -> void:\n\tfor path in ["res://src/a.gd"]:\n\t\tvar text := (load(path) as GDScript).source_code\n',
+      3,
+    ],
+    [
+      "a preloaded script in a list",
+      'func _initialize() -> void:\n\tvar A := preload("res://src/a.gd")\n\tfor script in [A]:\n\t\tprint(script.source_code.contains("x"))\n',
+      4,
+    ],
+    [
+      "a class cast to GDScript",
+      'func _initialize() -> void:\n\tvar has := (ParkRecipes as GDScript).source_code.contains("func ")\n',
+      2,
+    ],
+    [
+      "a node's script",
+      'func _paths(node: Node) -> void:\n\tvar script := node.get_script() as Script\n\tfor line in script.source_code.split("\\n"):\n\t\tprint(line)\n',
+      3,
+    ],
+    [
+      "a compare",
+      'func _initialize() -> void:\n\tprint(load("res://src/a.gd").source_code == "")\n',
+      2,
+    ],
+    [
+      "a script read as bytes",
+      'func _initialize() -> void:\n\tvar bytes := FileAccess.get_file_as_bytes("res://src/a.gd")\n',
+      2,
+    ],
+    [
+      "a helper that reads its parameter as bytes",
+      'func _initialize() -> void:\n\t_take("res://src/a.gd")\n\n\nfunc _take(path: String) -> PackedByteArray:\n\treturn FileAccess.get_file_as_bytes(path)\n',
+      6,
+    ],
+  ])
+    assert.deepEqual(
+      l19("tests/x_test.gd", text),
+      [`L24 ${l19Root}/tests/x_test.gd:${line} ${l19Message}`],
+      form,
+    );
+  for (const [form, text] of [
+    [
+      "a stub given its source",
+      'func _initialize() -> void:\n\tvar script := GDScript.new()\n\tscript.source_code = "extends Node\\n"\n\tscript.reload()\n',
+    ],
+    [
+      "a stub given its source on several lines",
+      'func _initialize() -> void:\n\tvar script := GDScript.new()\n\tscript.source_code = """extends Node\nvar x := 1\n"""\n',
+    ],
+    [
+      "a mention in a comment or a string",
+      'func _initialize() -> void:\n\t# script.source_code holds the text\n\tprint("script.source_code")\n',
+    ],
+    [
+      "data read as bytes",
+      'func _initialize() -> void:\n\tvar bytes := FileAccess.get_file_as_bytes("res://assets/park/holes.bin")\n',
+    ],
+  ])
+    assert.deepEqual(l19("tests/x_test.gd", text), [], form);
+  const strict = `const SOURCES := {"res://src/a.gd": 1}\n\nfunc _initialize() -> void:\n\tvar t := (load("res://src/b.gd") as GDScript).source_code\n\tfor path in SOURCES:\n\t\tvar u := FileAccess.get_file_as_string(path)\n`;
+  assert.deepEqual(l19("tests/y_test.gd", strict), [
+    `L22 ${l19Root}/tests/y_test.gd:6 ${l19Message}`,
+  ]);
+});
+
+test("L19 passes data reads, writes, other roots, comments, the reader itself and files outside tests/", () => {
+  for (const text of [
+    'const README := "res://README.md"\nconst NOTES := "res://DESIGN-NOTES.md"\n\nfunc _initialize() -> void:\n\tfor path in [README, NOTES]:\n\t\tvar text := FileAccess.get_file_as_string(path)\n',
+    'func _initialize() -> void:\n\t_write("res://src/core/flow.gd")\n\n\nfunc _write(path: String) -> void:\n\tvar file := FileAccess.open(path, FileAccess.WRITE)\n',
+    'func _initialize() -> void:\n\tvar park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))\n',
+    'func _initialize() -> void:\n\tvar f := FileAccess.open("res://tests/fixtures/x.gd", FileAccess.WRITE)\n',
+    'func _initialize() -> void:\n\tvar text := FileAccess.get_file_as_string("res://assets/x.gd")\n',
+    'func _initialize() -> void:\n\t# var text := FileAccess.get_file_as_string("res://src/core/flow.gd")\n\tpass\n',
+    'const PARK_DIR := "res://src/world/park"\n\nfunc _initialize() -> void:\n\tfor name in DirAccess.get_files_at(PARK_DIR):\n\t\tif name.ends_with(".json"):\n\t\t\tvar text := FileAccess.get_file_as_string(PARK_DIR.path_join(name))\n',
+    'const CASE_DIR := "res://tests/unit/"\n\nfunc _initialize() -> void:\n\tfor file in DirAccess.get_files_at(CASE_DIR):\n\t\tvar script = load(CASE_DIR + file)\n',
+    'func _initialize() -> void:\n\tfor file in DirAccess.get_files_at("res://src/combat"):\n\t\tif file.ends_with(".gd"):\n\t\t\tvar table = load("res://src/combat/" + file)\n',
+    'const DOCS := ["res://README.md"]\n\nfunc _initialize() -> void:\n\tfor path in DOCS:\n\t\tvar text := FileAccess.get_file_as_string(path)\n',
+    'const ROWS := {"res://tests/fixtures/a.json": 1}\n\nfunc _initialize() -> void:\n\tfor path: String in ROWS:\n\t\tvar text := FileAccess.get_file_as_string(path)\n',
+    'func _initialize() -> void:\n\tvar take := func(p): return FileAccess.get_file_as_string(p)\n\ttake.call("res://tests/fixtures/a.json")\n',
+    'func _initialize() -> void:\n\tself._take("res://README.md")\n\n\nfunc _take(path) -> String:\n\treturn FileAccess.get_file_as_string(str(path))\n',
+    'const ROWS := ["res://tests/fixtures/a.json"]\n\nfunc _initialize() -> void:\n\tvar texts = ROWS.map(func(p): return FileAccess.get_file_as_string(p))\n',
+  ])
+    assert.deepEqual(l19("tests/ok_test.gd", text), [], text);
+  const direct =
+    'func _x() -> void:\n\tvar text := FileAccess.get_file_as_string("res://src/core/flow.gd")\n';
+  assert.deepEqual(lintL19([{ ...l19Reader, text: l19Reader.text + direct }], l19Root), []);
+  assert.deepEqual(
+    lintL19([l19Reader, { path: `${l19Root}/src/core/x.gd`, text: direct }], l19Root),
+    [],
+  );
+});
+
+test("L19 fails when the test scripts it reads do not include the shared reader", () => {
+  for (const files of [[], [{ path: `${l19Root}/tests/a_test.gd`, text: "extends SceneTree\n" }]])
+    assert.deepEqual(
+      lintL19(files, l19Root).map((item) => formatFinding(item)),
+      [
+        `L19 ${l19Root}/tests/support/source_scan.gd:1 the shared source reader is not among the test scripts read, so L19 checked nothing; restore tests/support/source_scan.gd`,
+      ],
+    );
+});
+
+test("L19 passes the checked-out core-loop tests against its list, and its list only shrinks", () => {
+  assert.equal(BASELINE_RULES.L19.shape, "keys");
+  const baseline = JSON.parse(
+    readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
+  );
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L19");
+  assert.ok(raw.length > 0);
+  const strict = lintSketch("core-loop").filter((item) => item.rule === "L22");
+  assert.deepEqual(
+    applyBaseline([...raw, ...strict], { L19: baseline.L19, L22: baseline.L22 }, () => true),
+    [],
+  );
+  const planted = {
+    rule: "L19",
+    path: `${l19Root}/tests/planted_test.gd`,
+    line: 3,
+    message: l19Message,
+  };
+  assert.deepEqual(
+    applyBaseline([...raw, planted], { L19: baseline.L19 }, () => true).map((item) =>
+      formatFinding(item),
+    ),
+    [`L19 ${l19Root}/tests/planted_test.gd:3 ${l19Message}`],
+  );
+  assert.deepEqual(
+    baselineGrowth({ L19: baseline.L19 }, { L19: [...baseline.L19, planted.path] }).map(
+      (item) => item.message,
+    ),
+    [
+      `L19 list grew from ${baseline.L19.length} to ${baseline.L19.length + 1} entries (new: ${planted.path}): fix the offence instead of listing it${splitLine}`,
+    ],
+  );
+  const [fixed, ...kept] = baseline.L19;
+  assert.deepEqual(baselineGrowth({ L19: baseline.L19 }, { L19: kept }), []);
+  assert.match(
+    formatFinding(
+      applyBaseline(
+        raw.filter((item) => item.path !== fixed),
+        { L19: baseline.L19 },
+        () => true,
+      )[0],
+    ),
+    /L19 no longer offends: remove from baseline/,
   );
 });

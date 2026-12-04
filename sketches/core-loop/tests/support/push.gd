@@ -1,8 +1,5 @@
 extends RefCounted
 
-# Real input for the workshop tests: mouse motion and clicks at a control's centre, and
-# key presses, pushed into the viewport the way a player's would arrive.
-
 
 static func hover(root: Window, control: Control) -> void:
 	if control == null:
@@ -37,7 +34,6 @@ static func key(root: Window, code: Key) -> void:
 		root.push_input(event)
 
 
-# A pad button press and release, pushed into the viewport as a real pad would send it.
 static func pad(root: Window, button: int) -> void:
 	for pressed in [true, false]:
 		var event := InputEventJoypadButton.new()

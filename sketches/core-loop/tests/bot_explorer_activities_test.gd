@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> bool:
 		if _game.world != null and _game.world.activities != null:
 			for s in _game.world.activities.sites:
 				_site_ids.append(s.id)
-	var finished: Array = _driver._note.get("activities_finished", [])
+	var finished: Array = _driver.noted("activities_finished", [])
 	if over or _ticks > TICK_LIMIT or (_first_goal != "" and not finished.is_empty()):
 		_finish(over)
 		return true
@@ -64,11 +64,11 @@ func _finish(over: bool) -> void:
 	_t.check("the first target is an activity site, not the Warden",
 		_first_target in _site_ids and _first_goal.begins_with("activity "),
 		"first target '%s', first goal '%s', sites %s" % [_first_target, _first_goal, _site_ids])
-	var entered: Array = _driver._note.get("activities_entered", [])
-	var finished: Array = _driver._note.get("activities_finished", [])
+	var entered: Array = _driver.noted("activities_entered", [])
+	var finished: Array = _driver.noted("activities_finished", [])
 	_t.check("one activity entered and finished inside the budget", not entered.is_empty() and not finished.is_empty(),
 		"entered %s, finished %s after %.1f s (outcome '%s')" % [entered, finished, float(_ticks) / 90.0, _driver.outcome])
-	_t.check("the Warden is not engaged yet", _driver._note.get("warden_engaged_s") == null and not over,
-		"engaged at %s" % [_driver._note.get("warden_engaged_s")])
+	_t.check("the Warden is not engaged yet", _driver.noted("warden_engaged_s") == null and not over,
+		"engaged at %s" % [_driver.noted("warden_engaged_s")])
 	_game.free()
 	quit(_t.verdict())

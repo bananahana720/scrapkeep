@@ -2,7 +2,6 @@ extends "res://src/combat/enemy.gd"
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const CYCLE := 3.6
 const TELEGRAPH := 1.3
@@ -72,8 +71,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.VERDIGRIS
-	_material = Palette.solid(BODY_PAINT)
-	_muzzle_material = Palette.solid(Palette.HAZARD, 0.2)
+	_material = PaletteMaterials.solid(BODY_PAINT)
+	_muzzle_material = PaletteMaterials.solid(Palette.HAZARD, 0.2)
 	var dressing := Node3D.new()
 	dressing.name = "LobberBody"
 	_visual_parent().add_child(dressing)
@@ -97,31 +96,23 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 				_barrel_rest = mi.transform
 
 
-static var _warned_asset := false
-static var _shared: Array = []
-
-
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb"), "lobber", func(root: Node) -> Array: return _cast(root))
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := 0
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("lobber: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
-			if slot == "fleet_paint":
+			if ModelFile.slot(mesh.surface_get_material(i), "lobber") == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, charcoal)
-		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body, "bulb": mi.name.begins_with("LobberBulb")})
-	scene.free()
-	return _shared
+		out.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body, "bulb": mi.name.begins_with("LobberBulb")})
+	return out
 
 
 func _apply_rest_look() -> void:
@@ -237,7 +228,7 @@ func _begin_cluster(to_ball: Vector3) -> void:
 	_cluster_tele.owner_voice = "clank"
 	_cluster_tele.mechanic_tag = "vault_rise"
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 6)
+		burst(world_root, "steam_puff", muzzle_point(), 6)
 
 
 func _step_cluster(delta: float) -> void:
@@ -288,7 +279,7 @@ func _fire_cluster() -> void:
 		var watcher := ClusterWatcher.new()
 		watcher.name = "BungClusterWatcher"
 		world_root.add_child(watcher)
-		watcher.bind(self, bungs, target, world_root)
+		watcher.bind(self, bungs, target, world_root, burst_fx)
 
 
 func _cancel_cluster() -> void:
@@ -312,12 +303,14 @@ class ClusterWatcher extends Node:
 	var _bungs: Array = []
 	var _target
 	var _root: Node
+	var _burst_fx: Callable
 	var _chained := false
 
-	func bind(owner_lobber: Node3D, bungs: Array, target_ref, root_ref: Node) -> void:
+	func bind(owner_lobber: Node3D, bungs: Array, target_ref, root_ref: Node, burst_ref: Callable) -> void:
 		_lobber = weakref(owner_lobber)
 		_target = target_ref
 		_root = root_ref
+		_burst_fx = burst_ref
 		for b in bungs:
 			_bungs.append(weakref(b))
 
@@ -363,9 +356,9 @@ class ClusterWatcher extends Node:
 		if not is_inside_tree():
 			return
 		var at: Vector3 = shell.landing if "landing" in shell else shell.global_position
-		if _root != null and is_instance_valid(_root):
-			FxLibrary.burst(_root, "brass_spark", at, 12)
-			FxLibrary.burst(_root, "spark_core", at, 12, Palette.AMBER)
+		if _root != null and is_instance_valid(_root) and _burst_fx.is_valid():
+			_burst_fx.call(_root, "brass_spark", at, 12)
+			_burst_fx.call(_root, "spark_core", at, 12, Palette.AMBER)
 		var combat = _target.get("combat") if _target != null and "combat" in _target else null
 		for enemy in get_tree().get_nodes_in_group(GROUP):
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):

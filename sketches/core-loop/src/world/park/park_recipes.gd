@@ -5,7 +5,6 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
 const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
@@ -151,9 +150,6 @@ static var _budgets := {}
 static var _origins := {}
 static var _origins_read := false
 static var _origins_lock := Mutex.new()
-static var _ends := {}
-static var _tiles := {}
-static var _anchor_meshes := {}
 const ANCHOR_FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 static var _anchor_fit := {}
 static var _anchor_fit_read := false
@@ -222,11 +218,11 @@ static func authored_ends(scene: Node, lip: bool) -> Dictionary:
 	var exit = null
 	for n: Node3D in scene.find_children("*", "Node3D", true, false):
 		if n.name == SOCKET_ENTRY:
-			entry = relative_transform(n, scene).origin
+			entry = ModelFile.relative(n, scene).origin
 		elif n.name == SOCKET_EXIT:
-			exit = relative_transform(n, scene).origin
+			exit = ModelFile.relative(n, scene).origin
 		elif n is MeshInstance3D and String(n.name).ends_with(COL_SUFFIX) and (n as MeshInstance3D).mesh != null:
-			var box: AABB = relative_transform(n, scene) * (n as MeshInstance3D).mesh.get_aabb()
+			var box: AABB = ModelFile.relative(n, scene) * (n as MeshInstance3D).mesh.get_aabb()
 			col = box if col == null else (col as AABB).merge(box)
 	if col == null:
 		return {}
@@ -238,12 +234,9 @@ static func authored_ends(scene: Node, lip: bool) -> Dictionary:
 
 
 static func recipe_ends(recipe: String) -> Dictionary:
-	if not _ends.has(recipe):
-		var scenes := load_glb(GLB_DIR + recipe + ".glb")
-		_ends[recipe] = authored_ends(scenes[0], origin(recipe) == ORIGIN_ENTRY_LIP) if not scenes.is_empty() else {}
-		for scene: Node in scenes:
-			scene.free()
-	return _ends[recipe]
+	var lip := origin(recipe) == ORIGIN_ENTRY_LIP
+	var got: Dictionary = ModelFile.held(GLB_DIR + recipe + ".glb", "park_ends", func(scene: Node) -> Dictionary: return {"ends": authored_ends(scene, lip)}, {})
+	return got.get("ends", {})
 
 
 static func seat_refusal(row: Dictionary, ends: Dictionary) -> String:
@@ -381,7 +374,7 @@ static func col_faces(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh != null and String(source.name).ends_with(COL_SUFFIX):
-			out.append_array(relative_transform(source, scene) * _trimesh(source).get_faces())
+			out.append_array(ModelFile.relative(source, scene) * _trimesh(source).get_faces())
 	return out
 
 
@@ -430,12 +423,9 @@ static func tile_ends(scene: Node, lip: bool) -> Dictionary:
 
 
 static func recipe_tile(recipe: String) -> Dictionary:
-	if not _tiles.has(recipe):
-		var scenes := load_glb(GLB_DIR + recipe + ".glb")
-		_tiles[recipe] = tile_ends(scenes[0], origin(recipe) == ORIGIN_ENTRY_LIP) if not scenes.is_empty() else {}
-		for scene: Node in scenes:
-			scene.free()
-	return _tiles[recipe]
+	var lip := origin(recipe) == ORIGIN_ENTRY_LIP
+	var got: Dictionary = ModelFile.held(GLB_DIR + recipe + ".glb", "park_tiles", func(scene: Node) -> Dictionary: return {"tile": tile_ends(scene, lip)}, {})
+	return got.get("tile", {})
 
 
 static func tile_count(length: float, authored: float) -> int:
@@ -610,25 +600,16 @@ static func _tip_shape(row: Dictionary) -> CollisionShape3D:
 				out = CollisionShape3D.new()
 				out.name = "TipShape"
 				out.shape = _trimesh(source)
-				out.transform = Transform3D(Basis.IDENTITY, ride_frame(row)["origin"]) * relative_transform(source, scene)
+				out.transform = Transform3D(Basis.IDENTITY, ride_frame(row)["origin"]) * ModelFile.relative(source, scene)
 		scene.free()
 	return out
 
-
-static var _beam_roots := {}
 
 static func _beam_root(path: String):
-	if _beam_roots.has(path):
-		return _beam_roots[path]
-	var scenes := load_glb(path)
-	var out = null
-	for scene: Node in scenes:
+	var got: Array = ModelFile.held(path, "park_beam", func(scene: Node) -> Array:
 		var found := scene.find_child(BEAM_ROOT, true, false)
-		if out == null and found is Node3D:
-			out = relative_transform(found, scene).origin
-		scene.free()
-	_beam_roots[path] = out
-	return out
+		return [ModelFile.relative(found, scene).origin if found is Node3D else null], [])
+	return got[0] if not got.is_empty() else null
 
 
 static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, ground := Callable(), publish := Callable(), ridden := Callable()) -> Node3D:
@@ -845,7 +826,7 @@ static func attach_views(scene: Node, node: Node3D, body: StaticBody3D, at_origi
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null:
 			continue
-		var xf := at_origin * relative_transform(source, scene)
+		var xf := at_origin * ModelFile.relative(source, scene)
 		if String(source.name).ends_with(COL_SUFFIX):
 			var shape := CollisionShape3D.new()
 			var trimesh := _trimesh(source)
@@ -874,7 +855,7 @@ static func attach_views(scene: Node, node: Node3D, body: StaticBody3D, at_origi
 	return out
 
 
-# Godot 4.7.2 imports "<name>-col" GLTF nodes as MeshInstance3D with a StaticBody3D child holding ConcavePolygonShape3D.
+# quirk: Godot 4.7.2 imports "<name>-col" GLTF nodes as MeshInstance3D with a StaticBody3D child holding ConcavePolygonShape3D.
 static func _trimesh(source: MeshInstance3D) -> ConcavePolygonShape3D:
 	for child in source.find_children("*", "CollisionShape3D", true, false):
 		if (child as CollisionShape3D).shape is ConcavePolygonShape3D:
@@ -980,20 +961,8 @@ static func _wedge_mesh(p: PackedVector3Array) -> ArrayMesh:
 
 
 static func load_glb(path: String) -> Array:
-	if not ResourceLoader.exists(path):
-		return []
-	var packed := load(path) as PackedScene
+	var packed := ModelFile.scene(path)
 	return [packed.instantiate()] if packed != null else []
-
-
-static func relative_transform(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 static func placed_rows(park: Dictionary) -> Array:
@@ -1702,9 +1671,10 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 
 
 static func _anchor_mesh(path: String) -> Array:
-	if _anchor_meshes.has(path):
-		return _anchor_meshes[path]
-	var scene := (load(path) as PackedScene).instantiate()
+	return ModelFile.held(path, "park_anchor", _anchor_read, [null, null])
+
+
+static func _anchor_read(scene: Node) -> Array:
 	var out: Array = [null, null]
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null or String(source.name).ends_with(COL_SUFFIX):
@@ -1715,8 +1685,6 @@ static func _anchor_mesh(path: String) -> Array:
 		if RecipeProps.is_slot_role(slot):
 			out[1] = RecipeProps.slot_material(slot)
 		break
-	scene.free()
-	_anchor_meshes[path] = out
 	return out
 
 
@@ -1860,7 +1828,7 @@ class Placer extends Node3D:
 				var slot: Dictionary = Slots.row(role)
 				if String(slot.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot["path"])) and not wanted.has(slot["path"]):
 					wanted.append(String(slot["path"]))
-		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
+		# quirk: Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
 		var headless := AppShell.headless()
 		for path: String in (wanted if threaded and not headless else []):
 			if ResourceLoader.load_threaded_request(path) == OK:

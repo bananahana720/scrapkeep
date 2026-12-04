@@ -175,7 +175,7 @@ func _beat_boss(w: int) -> bool:
 			"state %s, in_arena %s, ctx.boss is the world's module %s (%s)" % [flow.state_name(), flow.in_arena, game.ctx.boss == module, path]):
 		return false
 	var hits := 0
-	if path == flow.SCENE_BOSS:
+	if path == game.BOSS_PATH:
 		Harness.defeat(game)
 		hits = 1
 	else:

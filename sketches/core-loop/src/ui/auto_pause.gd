@@ -22,7 +22,7 @@ func setup(game_ref) -> void:
 	Input.joy_connection_changed.connect(pad_changed)
 
 
-# Deferred because Godot focus notifications can arrive while parent children are locked.
+# quirk: Deferred because Godot focus notifications can arrive while parent children are locked.
 func _stay_last() -> void:
 	if get_parent() == game:
 		game.move_child(self, -1)

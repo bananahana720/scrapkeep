@@ -1,38 +1,16 @@
 extends SceneTree
 
-# Water flow stills on the real renderer: the spillway scenery (spill_water.gdshader) shot through an
-# orthographic camera, at the spill sheets (side on, from the arena) and at the tailrace (from above).
-# Needs a window, so run it only through scripts/water-flow-stills.mjs (scripts/gate/display-run.mjs).
-#   --out=<absolute dir>        where the PNGs and stats.json go (outside the scratch home)
-#   --shader=<absolute file>    shoot with this shader source instead (the stage's old water, for "before")
-#   --calm                      water_flow_scale 0.35 (reduced motion), as SpillwayScenery.set_water_calm sets it
-# It writes two overview stills (all the sheets; the whole tailrace) and, for one close view of a sheet and one of
-# the tailrace: <view>_ground.png (water hidden), <view>_a.png and <view>_b.png (STEP_S apart) and a sequence
-# <view>_seq<k>.png (SEQ_GAP_S apart). In each close view it measures, inside the water mask (pixels the water
-# changes against the ground) and outside it, the share of pixels that changed between a and b; and the pattern's
-# shift along the expected flow on screen (the projected downhill, or the tailrace's drift), found as the best
-# match of the later still against the earlier one moved along that axis. Positive is with the flow, negative is
-# uphill. The speed is the median over the a-b pair and each sequence pair, in metres a second on the surface.
-# Exit 0 when each close view moves inside the water, holds still outside it and every pair shifts with the flow; 1 otherwise.
-# SCRAPKEEP_WATER_FLOW_PLANT=freeze sets water_flow_scale to 0, so the water stands still and the run must exit 1.
-# What it cannot show: whether the water looks good, and frame cost (no frame-time reading is taken).
-
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const SIZE := Vector2i(1280, 720)
-# Gaps short enough that a sheet's fall (2.4 m/s, about 86 px/s in the close view) moves its 3.9 m
-# light bands (about 141 px) by well under half a band between two stills, inside SEARCH_PX, so no pair
-# can match the wrong band. Each still adds about 4 frames to the gap.
 const STEP_S := 0.25
 const SEQ := 6
 const SEQ_GAP_S := 0.15
-# The close views are this many metres tall; a spill sheet is about this half wide.
 const VIEW_M := 25.0
 const SHEET_HALF_M := 5.0
-# A pixel changed when its luminance moved more than this (of 255); it is water when the water moves it this far.
 const CHANGED := 2
 const WATER_DIFF := 4
 const MOVES_IN := 0.15
@@ -97,14 +75,12 @@ func _shoot() -> void:
 	var drift = (tailrace.material_override as ShaderMaterial).get_shader_parameter("drift")
 	print("water_flow_stills: shader %s, water_flow_scale %.2f, plant %s, tailrace drift %s" % [
 		"stage file" if not shader_file.is_empty() else "branch", scale, plant if plant != "" else "none", drift])
-	# Overview stills, not measured: all the sheets side on, the whole tailrace from above.
 	var box := sheets.global_transform * sheets.mesh.get_aabb()
 	_side_on(box.get_center(), box.size.y * 1.15, box.size.z)
 	(await _still()).save_png(out.path_join("overview_sheets.png"))
 	var tail_box := tailrace.global_transform * tailrace.mesh.get_aabb()
 	_from_above(tail_box.get_center(), maxf(tail_box.size.z, tail_box.size.x * SIZE.y / float(SIZE.x)) * 1.1, tail_box.size.y)
 	(await _still()).save_png(out.path_join("overview_tailrace.png"))
-	# Close views: the spill sheet nearest the middle, and the middle of the tailrace.
 	var mid := box.get_center().x
 	var nearest := INF
 	for v in sheets.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -229,7 +205,6 @@ func _measure(ground: PackedByteArray, a: PackedByteArray, b: PackedByteArray, a
 		else:
 			out_px += 1
 			out_changed += int(changed)
-	# Best match of b against a moved s pixels along the axis: mean |b(p + s*axis) - a(p)| over water pixels.
 	var costs := {}
 	for s in range(-SEARCH_PX, SEARCH_PX + 1):
 		var dx := int(round(axis.x * s))

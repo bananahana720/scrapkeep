@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Worlds := preload("res://src/core/worlds.gd")
+
 const CATEGORY := "enemy"
 const OWNER := "A combat"
 
@@ -349,10 +351,10 @@ const DETECTORS := {
 	"tarn_redjaw_rend": {"kind": "", "script": "res://src/combat/tarn_claw.gd"},
 	"tarn_dragged": {"kind": "", "script": "res://src/combat/tarn_claw.gd"},
 	"tarn_hold_still": {"kind": "", "script": "res://src/combat/tarn_claw.gd"},
-	"tally_skim": {"kind": "", "script": "res://src/combat/combat.gd"},
-	"tally_books_balanced": {"kind": "", "script": "res://src/combat/combat.gd"},
-	"tally_punch_tape": {"kind": "", "script": "res://src/combat/combat.gd"},
-	"tally_eyeshade": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"tally_skim": {"kind": "", "script": "res://src/combat/tally_kit.gd"},
+	"tally_books_balanced": {"kind": "", "script": "res://src/combat/tally_kit.gd"},
+	"tally_punch_tape": {"kind": "", "script": "res://src/combat/tally_kit.gd"},
+	"tally_eyeshade": {"kind": "", "script": "res://src/combat/tally_kit.gd"},
 	"shell_return": {"kind": "lobber", "script": "res://src/combat/combat.gd"},
 	"counter_ram": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
 	"chain": {"kind": "", "script": "res://src/combat/combat.gd"},
@@ -366,7 +368,7 @@ const DETECTORS := {
 	"boom_strike": {"kind": "boom_tender", "script": "res://src/combat/boom_tender.gd"},
 	"shield_vault": {"kind": "deflector", "script": "res://src/combat/deflector.gd"},
 	"awaiting_operator": {"kind": "swarm_remnant", "script": "res://src/combat/fleet.gd"},
-	"plate_drop": {"kind": "crew_fitter", "script": "res://src/boss/waking.gd"},
+	"plate_drop": {"kind": "crew_fitter", "script": Worlds.BOSSES["waking"]["script"]},
 	"what_it_learned": {"kind": "mind_hand", "script": "res://src/combat/fleet.gd"},
 	"burrow_lane": {"kind": "burrower", "script": "res://src/combat/burrower.gd"},
 	"bore_breach": {"kind": "drill_crew", "script": "res://src/combat/drill_crew.gd"},
@@ -399,14 +401,14 @@ const DETECTORS := {
 	"set_piece_breakout": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"armour_plated": {"kind": "drill_crew", "script": "res://src/combat/combat.gd"},
 	"armour_wet": {"kind": "chaser", "script": "res://src/combat/combat.gd"},
-	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"cannon_lane_charge": {"kind": "", "script": "res://src/combat/cannon_kit.gd"},
 	"cannon_fire_mission": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"cannon_creeping_barrage": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"cannon_plate_mortar": {"kind": "", "script": "res://src/combat/ultimate.gd"},
-	"cannon_recital": {"kind": "", "script": "res://src/combat/combat.gd"},
+	"cannon_recital": {"kind": "", "script": "res://src/combat/cannon_kit.gd"},
 	"cannon_time_on_target": {"kind": "", "script": "res://src/combat/ultimate.gd"},
-	"cannon_old_tune": {"kind": "", "script": "res://src/boss/mind.gd"},
-	"mind_quiet_gun": {"kind": "", "script": "res://src/boss/mind.gd"},
+	"cannon_old_tune": {"kind": "", "script": Worlds.BOSSES["mind"]["script"]},
+	"mind_quiet_gun": {"kind": "", "script": Worlds.BOSSES["mind"]["script"]},
 	"kest_cable_charge": {"kind": "", "script": "res://src/combat/kest_kit.gd"},
 	"kest_windhover": {"kind": "", "script": "res://src/combat/kest_kit.gd"},
 	"kest_blast_vault": {"kind": "", "script": "res://src/combat/kest_kit.gd"},

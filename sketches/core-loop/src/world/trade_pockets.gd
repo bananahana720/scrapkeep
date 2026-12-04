@@ -264,7 +264,7 @@ static func validate_doc(doc, entrance: int) -> String:
 			return "invalid trade timestamp: " + key
 	if not doc.get("seen") is Array or not doc.get("offers") is Dictionary or not doc.get("decisions") is Dictionary:
 		return "invalid trade history"
-	if not preload("res://src/world/hull_mark.gd").doc_ok(doc):
+	if not preload("res://src/core/hull_mark.gd").doc_ok(doc):
 		return "invalid hull mark"
 	var seen := {}
 	for offer in doc.seen:
@@ -377,8 +377,7 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var floor_hp: float = ceilf(float(run.max_hp) * float(row["floor_share"]))
 	var want_loss: float = round(float(run.max_hp) * float(row["penalty_hp_share"]))
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
-	run.hp = maxf(floor_hp, float(run.hp) - actual_loss)
-	run.since_damage = 0.0
+	run.pay_hull(actual_loss, floor_hp)
 	return {"ok": true, "won": false, "cogs_paid": 0, "hp_lost": actual_loss, "floor_hp": floor_hp}
 
 

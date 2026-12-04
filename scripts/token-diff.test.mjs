@@ -7,24 +7,15 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { diffTokenStreams, lexGd, lexJsLike } from "./token-diff.mjs";
+import { git as runGit } from "./lib/git.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const scriptPath = path.join(repoRoot, "scripts", "token-diff.mjs");
 
 function git(cwd, ...args) {
-  const ran = spawnSync("git", args, {
+  return runGit(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], {
     cwd,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "Test",
-      GIT_AUTHOR_EMAIL: "test@example.invalid",
-      GIT_COMMITTER_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.invalid",
-    },
   });
-  assert.equal(ran.status, 0, ran.stderr);
-  return ran.stdout.trim();
 }
 
 test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
@@ -153,6 +144,31 @@ test("token-diff CLI exits 0 on comment-only edits, 1 with file:baseLine:headLin
       encoding: "utf8",
     });
     assert.equal(errRun.status, 2);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("token-diff CLI reads a shader include: a comment edit passes and a code edit fails", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "token-diff-include-"));
+  try {
+    mkdirSync(path.join(tmp, "src"), { recursive: true });
+    git(tmp, "init", "-q");
+    writeFileSync(
+      path.join(tmp, "src", "mark.gdshaderinc"),
+      "// header\nfloat mark() { return 1.0; }\n",
+    );
+    git(tmp, "add", ".");
+    git(tmp, "commit", "-q", "-m", "base");
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 1.0; }\n");
+    const clean = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(clean.status, 0, clean.stderr);
+
+    writeFileSync(path.join(tmp, "src", "mark.gdshaderinc"), "float mark() { return 2.0; }\n");
+    const dirty = spawnSync(process.execPath, [scriptPath, "--root", tmp], { encoding: "utf8" });
+    assert.equal(dirty.status, 1, dirty.stdout + dirty.stderr);
+    assert.match(dirty.stdout, /^src\/mark\.gdshaderinc:2:1 /m);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

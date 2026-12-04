@@ -22,7 +22,6 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -30,7 +29,7 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const WARDEN_FIGHT := "warden"
 
 
@@ -939,7 +938,7 @@ func _open_pick(stage: int) -> void:
 		_picks_waiting.append(stage)
 		return
 	tree.open_checkpoint()
-	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+	ctx.run.mark_pick_opened(stage)
 
 
 func _first_of_world(stage: int) -> bool:
@@ -955,7 +954,7 @@ func _on_class_rise(heft_class: int, _heft: float) -> void:
 
 
 func _deliver_class_picks() -> void:
-	if _class_picks_owed <= 0 or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
+	if _class_picks_owed <= 0 or not _pick_calm() or (ctx.flow != null and ctx.flow.warden_fight_live()):
 		return
 	var tree = ctx.player.tree if "tree" in ctx.player else null
 	if tree == null:
@@ -978,5 +977,5 @@ func _deliver_waiting_picks() -> void:
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:
 		tree.open_checkpoint()
-		ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
+		ctx.run.mark_pick_opened(stage)
 	_picks_waiting.clear()

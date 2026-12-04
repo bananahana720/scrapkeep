@@ -1,7 +1,7 @@
 extends "res://src/combat/counter.gd"
 
 const FloorRule := preload("res://src/combat/floor_rule.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 const HP := 45.0
@@ -42,7 +42,6 @@ var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
-static var _shared: Array = []
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -81,7 +80,7 @@ func _build_marker() -> void:
 	marker_mat.albedo_color = Palette.CHARCOAL
 	marker_mat.roughness = 0.72
 	marker_mat.metallic = 0.24
-	Palette.surface_grain(marker_mat)
+	PaletteMaterials.surface_grain(marker_mat)
 	_marker.material_override = marker_mat
 	_marker.position.y = -half_height
 	_marker.top_level = false
@@ -99,16 +98,14 @@ func _build_tool() -> void:
 			_base_color = Color.WHITE
 			_material.albedo_color = _base_color
 			_material.vertex_color_use_as_albedo = true
-			Palette.surface_grain(_material)
+			PaletteMaterials.surface_grain(_material)
 			_crew.set_surface_override_material(part.flash, _material)
 			_visual_parent().add_child(_crew)
 			return
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
 
 
 func _pose() -> void:
@@ -128,7 +125,6 @@ func _set_hidden(value: bool) -> void:
 		_marker.visible = value
 
 
-# It only goes for a ball it can reach: on the floor and under cruise.
 func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state) or player.speed_tier() >= SpeedTier.CRUISE:
@@ -170,8 +166,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return ring
 
 
-# It tunnelled to the ring during the wind-up and breaks the floor there; on Wall-Skim
-# Eruption it vaults airborne down its committed lane, exposed to an airborne slam pin.
 func _go_live() -> void:
 	if _wall_skim:
 		_set_hidden(false)

@@ -442,7 +442,7 @@ func _visual_bodies(blockers: Array) -> Array:
 	return made
 
 
-# reads them), else per instance. The headless dummy renderer keeps no instance data: run under xvfb-run with
+# quirk: The headless dummy renderer keeps no instance data: run under xvfb-run with
 # --rendering-driver opengl3, or every instance reads as the identity and drawn posts look missing.
 func _instances(view: MultiMeshInstance3D) -> Array:
 	var mm := view.multimesh

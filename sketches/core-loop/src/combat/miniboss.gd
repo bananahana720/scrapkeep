@@ -3,7 +3,6 @@ extends "res://src/combat/enemy.gd"
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 const HP := 600.0
@@ -71,8 +70,6 @@ var _core_scale_cur := 0.8
 var _core_lean_cur := 0.0
 var _core_color_cur := Palette.VERDIGRIS
 var _core_energy_cur := 0.0
-static var _shared: Dictionary = {}
-static var _asset_warned := false
 const POSES := {
 	"stalk": {"body": 0.0, "lean": 0.0, "splay": 0.0, "tuck": 0.0, "shield_in": 0.0, "shield_drop": 0.0, "hazard": false},
 	"slam_crouch": {"body": -0.3, "lean": 0.0, "splay": 0.6, "tuck": 0.0, "shield_in": 0.45, "shield_drop": 0.0, "hazard": false},
@@ -221,7 +218,6 @@ func _enter(next: int) -> void:
 func _begin_attack(to_ball: Vector3) -> void:
 	attacks += 1
 	if _next_attack == 0:
-		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
 		_commit_ring(Threat.Type.PROJECTILE, at, SLAM_RADIUS, 4.0)
@@ -309,7 +305,7 @@ func _build_model() -> bool:
 	_material.vertex_color_use_as_albedo = true
 	_model_plate_material = _plate_material()
 	_model_plate_material.next_pass = BakeLook.edge_lift()
-	_core_material = Palette.solid(Palette.VERDIGRIS)
+	_core_material = PaletteMaterials.solid(Palette.VERDIGRIS)
 	for part in parts.meshes:
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
@@ -351,78 +347,56 @@ func _init_motion_rig() -> void:
 
 
 static func _asset_fallback() -> Dictionary:
-	if not _asset_warned:
-		push_warning("miniboss: missing or malformed " + MODEL_PATH + "; using primitive fallback")
-		_asset_warned = true
+	ModelFile.warn("miniboss", "miniboss: missing or malformed " + MODEL_PATH + "; using primitive fallback")
 	return {}
 
 
-static func _scene_transform(node: Node3D, scene: Node3D) -> Transform3D:
-	var result := node.transform
-	var parent := node.get_parent()
-	while parent != scene and parent is Node3D:
-		result = (parent as Node3D).transform * result
-		parent = parent.get_parent()
-	return result
-
-
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	if not ResourceLoader.exists(MODEL_PATH):
-		return _asset_fallback()
-	var packed := load(MODEL_PATH) as PackedScene
-	if packed == null:
-		return _asset_fallback()
-	var instance := packed.instantiate()
-	if not instance is Node3D:
-		instance.free()
-		return _asset_fallback()
-	var scene := instance as Node3D
+	var parts: Dictionary = ModelFile.held(MODEL_PATH, "miniboss", func(root: Node) -> Dictionary: return _cast(root), {})
+	return parts if not parts.is_empty() else _asset_fallback()
+
+
+static func _cast(root: Node) -> Dictionary:
+	if not root is Node3D:
+		return {}
+	var scene := root as Node3D
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	if rig == null:
-		scene.free()
-		return _asset_fallback()
+		return {}
 	for bone_name in MODEL_BONES:
 		if rig.find_bone(bone_name) < 0:
-			scene.free()
-			return _asset_fallback()
+			return {}
 	var meshes := []
 	for part_name in MODEL_PARTS:
 		var mi := scene.find_child(part_name, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() != 1:
-			scene.free()
-			return _asset_fallback()
+			return {}
 		var material := mi.mesh.surface_get_material(0)
 		var slot: String = {"MinibossHull": "fleet_paint", "MinibossArmour": "part_state", "MinibossCore": "core_state"}[part_name]
 		if material == null or material.resource_name != slot or (part_name != "MinibossCore" and mi.skin == null):
-			scene.free()
-			return _asset_fallback()
+			return {}
 		var mesh := mi.mesh.duplicate() as ArrayMesh
 		if mesh == null:
-			scene.free()
-			return _asset_fallback()
+			return {}
 		if part_name == "MinibossArmour":
 			var arrays := mesh.surface_get_arrays(0)
 			if arrays[Mesh.ARRAY_COLOR] == null:
-				scene.free()
-				return _asset_fallback()
+				return {}
 			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 			if colors.size() != (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
-				scene.free()
-				return _asset_fallback()
+				return {}
 			var uvs := PackedVector2Array()
 			for color in colors:
 				uvs.append(Vector2(0.5 / 24.0 if color.r < 0.01 else 1.0 / 6.0, 0.25))
 			arrays[Mesh.ARRAY_TEX_UV] = uvs
 			mesh = ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var painted := Palette.solid(Color.WHITE)
+		var painted := PaletteMaterials.solid(Color.WHITE)
 		painted.vertex_color_use_as_albedo = true
 		mesh.surface_set_material(0, painted)
 		meshes.append({"name": part_name, "mesh": mesh, "skin": mi.skin,
-			"xform": _scene_transform(mi, scene)})
-	var rig_transform := _scene_transform(rig, scene)
+			"xform": ModelFile.relative(mi, scene)})
+	var rig_transform := ModelFile.relative(rig, scene)
 	for child in rig.get_children():
 		child.free()
 	rig.get_parent().remove_child(rig)
@@ -430,11 +404,9 @@ static func _parts() -> Dictionary:
 	var packed_rig := PackedScene.new()
 	var error := packed_rig.pack(rig)
 	rig.free()
-	scene.free()
 	if error != OK:
-		return _asset_fallback()
-	_shared = {"meshes": meshes, "rig": packed_rig}
-	return _shared
+		return {}
+	return {"meshes": meshes, "rig": packed_rig}
 
 
 func _model_pose(delta: float) -> void:
@@ -471,7 +443,7 @@ func _model_pose(delta: float) -> void:
 			fists = Vector3(0.0, 0.2, -0.5) * t
 	var drop: float = lift if state == State.SLAM_LEAP else float(row.body) * HALF_HEIGHT * t + (lift if state == State.TURN else 0.0)
 	var body_basis := Basis(Vector3.RIGHT, float(row.lean) * t)
-	var calm := UiTokens.reduced_motion or EnemyMotion.motion_scale <= 0.0
+	var calm := Comfort.reduced_motion
 	var body_sec_pos := Vector3.ZERO
 	var body_sec_basis := Basis.IDENTITY
 	var fist_l_pos := Vector3.ZERO
@@ -481,7 +453,6 @@ func _model_pose(delta: float) -> void:
 	var shutter_l_basis := Basis.IDENTITY
 	var shutter_r_basis := Basis.IDENTITY
 	if _motion_rig != null:
-		_motion_rig.reduced_motion = calm
 		if delta > 0.0:
 			if not calm and _prev_pose_state != -1 and _prev_pose_state != state:
 				if _prev_pose_state == State.SLAM_LEAP and (state == State.WEAK or state == State.CUE):
@@ -590,7 +561,7 @@ func _leap_clearance() -> float:
 
 
 func _build_armour() -> void:
-	_core_material = Palette.solid(Palette.SAND, 0.4)
+	_core_material = PaletteMaterials.solid(Palette.SAND, 0.4)
 	_core = MeshInstance3D.new()
 	_core.mesh = EnemyBossCraft.brindle_vent_cap(1.0, 2.0)
 	_core.material_override = _core_material
@@ -607,7 +578,7 @@ func _build_armour() -> void:
 		_plates.append({"node": plate, "side": side})
 	_halo = MeshInstance3D.new()
 	_halo.mesh = EnemyBossCraft.reward_canister_band(1.8, 0.4)
-	_halo.material_override = Palette.unshaded(Palette.SAND)
+	_halo.material_override = PaletteMaterials.unshaded(Palette.SAND)
 	_halo.position = Vector3.UP * (HALF_HEIGHT + 1.4)
 	_halo.visible = false
 	_visual_parent().add_child(_halo)

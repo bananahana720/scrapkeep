@@ -2,10 +2,6 @@ extends RefCounted
 
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 
-# The danger mark's own rules (ui/danger_mark.gd): it shows only for a run of 0 to 1, its fill
-# grows foot first to the whole diamond, it stands over the ball's top edge and steps up
-# over the box it is told to avoid.
-
 
 func run(t) -> void:
 	var mark = DangerMark.new()

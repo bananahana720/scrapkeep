@@ -1,11 +1,9 @@
 extends Node
 
-const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
 const RewardGates := preload("res://src/build/reward_gates.gd")
-const Icons := preload("res://src/ui/icons.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 enum { IDLE, WIND, COVER, HOLD, REVEAL }
 
@@ -21,6 +19,9 @@ const LAYER := 120
 signal covered
 signal finished
 
+var word_font: Font
+var icon_texture: Callable
+var icon_tint: Callable
 var live := false
 var force_live := false
 var reduced_motion := false
@@ -67,9 +68,10 @@ func _ready() -> void:
 	_word.add_theme_color_override("font_color", Palette.CHARCOAL)
 	_word.add_theme_color_override("font_outline_color", Palette.AMBER)
 	_word.add_theme_constant_override("outline_size", 18)
-	var font: Font = UiFonts.bold()
-	if font != null:
-		_word.add_theme_font_override("font", font)
+	if word_font == null:
+		push_error("launch_take: no word font was handed in; the word keeps the theme's font")
+	else:
+		_word.add_theme_font_override("font", word_font)
 	_word.rotation = -0.12
 	_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_word)
@@ -89,7 +91,7 @@ func busy() -> bool:
 
 
 func play(on_cover: Callable, wind := Callable(), ready_check := Callable()) -> bool:
-	return _begin(on_cover, wind, ready_check, Callable(), 0.0 if HighdraftFx.preferred else WIND_S, false)
+	return _begin(on_cover, wind, ready_check, Callable(), 0.0 if Comfort.reduced_motion else WIND_S, false)
 
 
 func play_over_flight(on_cover: Callable, cover_gate: Callable, ready_check := Callable(), flight_s := 0.0, taken_part := "") -> bool:
@@ -103,7 +105,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 		on_cover.call()
 		finished.emit()
 		return false
-	reduced_motion = HighdraftFx.preferred
+	reduced_motion = Comfort.reduced_motion
 	_on_cover = on_cover
 	_ready_check = ready_check
 	_cover_gate = cover_gate
@@ -134,15 +136,22 @@ func _dress_word(taken_part: String) -> bool:
 	_word.add_theme_color_override("font_color", color)
 	_word.add_theme_color_override("font_outline_color", Palette.CHARCOAL if not look.is_empty() else Palette.AMBER)
 	var icon := String(look.get("icon", ""))
-	_glyph.visible = icon != ""
-	if icon != "":
+	_glyph.visible = icon != "" and _has_icons()
+	if _glyph.visible:
 		var side := 96.0
-		_glyph.texture = Icons.texture(icon)
-		_glyph.modulate = Icons.tint(icon, color)
+		_glyph.texture = icon_texture.call(icon)
+		_glyph.modulate = icon_tint.call(icon, color)
 		_glyph.size = Vector2(side, side)
 		var extent := _word.get_minimum_size()
 		_glyph.position = Vector2(-side - 16.0, (extent.y - side) * 0.5)
 	return not look.is_empty()
+
+
+func _has_icons() -> bool:
+	if icon_texture.is_valid() and icon_tint.is_valid():
+		return true
+	push_error("launch_take: no icon lookup was handed in; the taken part shows its name without its glyph")
+	return false
 
 
 func _process(delta: float) -> void:

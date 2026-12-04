@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const RANGE := 10.0
@@ -98,8 +98,8 @@ func _chain(shape: Dictionary, first: Node3D, jumps: int) -> void:
 		if next == null:
 			return
 		visited.append(next)
-		combat.effects.arc(at, next.global_position, ActiveFx.peak(COLOR))
-		combat._hit(next, KIND, dmg, next.global_position - at, float(shape["knock"]) * 0.3, "", SOURCE, IMPACT)
+		combat.effects.arc(at, next.global_position, FlashGuard.peak(COLOR))
+		combat.deal_hit(next, KIND, dmg, next.global_position - at, float(shape["knock"]) * 0.3, "", SOURCE, IMPACT)
 		chain_hits += 1
 		at = next.global_position
 
@@ -129,7 +129,7 @@ func _pulse(shape: Dictionary, share: float) -> Array:
 		away.y = 0.0
 		if away.length() < 0.01:
 			away = shape["forward"]
-		combat._hit(enemy, KIND, float(shape["damage"]) * share, away, float(shape["knock"]) * share, "", SOURCE, IMPACT)
+		combat.deal_hit(enemy, KIND, float(shape["damage"]) * share, away, float(shape["knock"]) * share, "", SOURCE, IMPACT)
 		struck.append(enemy)
 	return struck
 
@@ -139,15 +139,15 @@ func _draw(shape: Dictionary) -> void:
 	var forward: Vector3 = shape["forward"]
 	var reach: float = shape["range"]
 	var half := deg_to_rad(float(shape["half_angle"]))
-	combat.effects.ring(origin, FAN_RADIUS, ActiveFx.peak(COLOR))
+	combat.effects.ring(origin, FAN_RADIUS, FlashGuard.peak(COLOR))
 	var lift := Vector3.UP * 0.4
 	for side in [-1.0, 1.0]:
 		var edge := forward.rotated(Vector3.UP, half * side)
 		var steps := ceili(reach / EDGE_STEP)
 		for i in steps:
-			combat.effects.arc(origin + lift + edge * reach * float(i) / steps, origin + lift + edge * reach * float(i + 1) / steps, ActiveFx.peak(COLOR))
+			combat.effects.arc(origin + lift + edge * reach * float(i) / steps, origin + lift + edge * reach * float(i + 1) / steps, FlashGuard.peak(COLOR))
 	var arc_steps := maxi(2, ceili(reach * half * 2.0 / EDGE_STEP))
 	for i in arc_steps:
 		var a := forward.rotated(Vector3.UP, lerpf(-half, half, float(i) / arc_steps))
 		var b := forward.rotated(Vector3.UP, lerpf(-half, half, float(i + 1) / arc_steps))
-		combat.effects.arc(origin + lift + a * reach, origin + lift + b * reach, ActiveFx.peak(COLOR))
+		combat.effects.arc(origin + lift + a * reach, origin + lift + b * reach, FlashGuard.peak(COLOR))

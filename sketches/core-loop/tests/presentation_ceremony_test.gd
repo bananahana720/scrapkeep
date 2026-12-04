@@ -67,13 +67,13 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 
 func _check_slice_hints() -> void:
-	Synergies.table = SliceDefs
+	Synergies.set_table(SliceDefs)
 	var leaks: Array = []
 	for part_id in Parts.ids():
 		var fed: Array = Ceremony._fed(part_id, [])
 		if not fed.is_empty() and not Synergies.in_play(fed[0]):
 			leaks.append("%s -> %s" % [part_id, fed[0]])
-	Synergies.table = null
+	Synergies.set_table(null)
 	_report("slice never hints a cut synergy", leaks.is_empty() and Synergies.in_play("storm_lattice"),
 		"on the slice table no part feeds a cut synergy; leaks %s" % [leaks])
 
@@ -250,11 +250,11 @@ func _physics_process(_delta: float) -> bool:
 		"short":
 			if _elapsed() > FIND_MS:
 				_ceremony.short = true
-				_game.presentation.juice.reset_stops()
-				var before: int = _game.presentation.juice.hit_stop_log.size()
+				_game.presentation.juice.hit_stops.reset()
+				var before: int = _game.presentation.juice.hit_stops.entries.size()
 				_game.run.add_part("tempest_core", "gate")
 				var last: Array = _ceremony.presented.back()
-				var stops: Array = _game.presentation.juice.hit_stop_log.slice(before).filter(func(s: Array): return s[2] == "reward_rare")
+				var stops: Array = _game.presentation.juice.hit_stops.entries.slice(before).filter(func(s: Array): return s[2] == "reward_rare")
 				var row := EventKinds.reward_row("rare")
 				_report("short is rare", last[1] == "rare" and _ceremony.queued() == 0 and not _ceremony.active() and not paused
 						and stops.size() == 1 and float(stops[0][1]) <= float(row["stop_ms"]) / 1000.0 + 0.0001,

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runProcess } from "./proc.mjs";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const DEFAULT_MAX_BUFFER = 64 * 1024 * 1024;
@@ -18,42 +19,94 @@ export function cwdDecidesRepository(env = process.env) {
   return out;
 }
 
-export function git(
-  args,
-  { cwd = REPO_ROOT, maxBuffer = DEFAULT_MAX_BUFFER, trim = true, spawn = spawnSync, stdio } = {},
-) {
-  const ran = spawn("git", args, {
+function kind(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "an array";
+  if (typeof value === "object") {
+    const name = value.constructor?.name;
+    return !name || name === "Object" ? "an object" : `a ${name}`;
+  }
+  return `a ${typeof value}`;
+}
+
+function checked(name, options) {
+  if (options === undefined) return {};
+  const proto = typeof options === "object" && options !== null && Object.getPrototypeOf(options);
+  if (proto !== Object.prototype && proto !== null)
+    throw new TypeError(
+      `${name}(args, options): options must be an object such as { cwd }, got ${kind(options)}`,
+    );
+  return options;
+}
+
+function checkedCwd(name, cwd) {
+  if (typeof cwd !== "string")
+    throw new TypeError(
+      `${name}(cwd, options): cwd must be a folder path string, got ${kind(cwd)}`,
+    );
+}
+
+function start(args, { cwd = REPO_ROOT, maxBuffer = DEFAULT_MAX_BUFFER, spawn, stdio, timeout }) {
+  return spawn("git", args, {
     cwd,
-    env: cwdDecidesRepository(),
+    env: { ...cwdDecidesRepository(), ...(timeout ? { GIT_OPTIONAL_LOCKS: "0" } : {}) },
     encoding: "utf8",
     maxBuffer,
     ...(stdio ? { stdio } : {}),
+    ...(timeout ? { timeout, killSignal: "SIGKILL" } : {}),
+  });
+}
+
+export const GIT_STOP_GRACE_MS = 5000;
+
+export async function gitAsync(args, options) {
+  const { cwd = REPO_ROOT, timeout, graceMs = GIT_STOP_GRACE_MS } = checked("gitAsync", options);
+  const ran = await runProcess("git", args, {
+    cwd,
+    env: cwdDecidesRepository(),
+    timeoutMs: timeout,
+    killGraceMs: graceMs,
+    reapGroup: false,
   });
   if (ran.error) throw ran.error;
+  if (ran.timedOut || ran.exit !== 0)
+    throw Object.assign(
+      new Error(
+        `git ${args.join(" ")} ${ran.timedOut ? `passed its ${timeout} ms limit` : "failed"}: ${(ran.stderr || ran.stdout).trim()}`,
+      ),
+      { status: ran.exit, signal: ran.signal, stdout: ran.stdout, stderr: ran.stderr },
+    );
+  return ran.stdout.trim();
+}
+
+export function nulSeparated(text) {
+  return text.split("\0").filter(Boolean);
+}
+
+export function git(args, options) {
+  const { trim = true, spawn = spawnSync, ...rest } = checked("git", options);
+  const ran = start(args, { spawn, ...rest });
+  if (ran.error) throw ran.error;
   if (ran.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${(ran.stderr || ran.stdout || "").trim()}`);
+    throw Object.assign(
+      new Error(`git ${args.join(" ")} failed: ${(ran.stderr || ran.stdout || "").trim()}`),
+      { status: ran.status, stdout: ran.stdout ?? "", stderr: ran.stderr ?? "" },
+    );
   }
   const stdout = ran.stdout ?? "";
   return trim ? stdout.trim() : stdout;
 }
 
-export function gitOptional(
-  args,
-  { cwd = REPO_ROOT, maxBuffer = DEFAULT_MAX_BUFFER, trim = true, spawn = spawnSync, stdio } = {},
-) {
-  const ran = spawn("git", args, {
-    cwd,
-    env: cwdDecidesRepository(),
-    encoding: "utf8",
-    maxBuffer,
-    ...(stdio ? { stdio } : {}),
-  });
+export function gitOptional(args, options) {
+  const { trim = true, spawn = spawnSync, ...rest } = checked("gitOptional", options);
+  const ran = start(args, { spawn, ...rest });
   if (ran.error || ran.status !== 0) return null;
   const stdout = ran.stdout ?? "";
   return trim ? stdout.trim() : stdout.replace(/\r?\n$/, "");
 }
 
 export function gitState(cwd = REPO_ROOT, { spawn = spawnSync } = {}) {
+  checkedCwd("gitState", cwd);
   const top = gitOptional(["rev-parse", "--show-toplevel"], { cwd, spawn });
   if (top === null) return null;
   const head = gitOptional(["rev-parse", "HEAD"], { cwd, spawn });
@@ -72,19 +125,17 @@ export function gitState(cwd = REPO_ROOT, { spawn = spawnSync } = {}) {
 }
 
 export function cleanHead(cwd = REPO_ROOT, { spawn = spawnSync } = {}) {
-  const tracked = spawn("git", ["status", "--porcelain", "--untracked-files=no"], {
+  checkedCwd("cleanHead", cwd);
+  const tracked = git(["status", "--porcelain", "--untracked-files=no"], {
     cwd,
-    encoding: "utf8",
-    maxBuffer: DEFAULT_MAX_BUFFER,
+    trim: false,
+    spawn,
   });
-  if (tracked.error) throw tracked.error;
-  if (tracked.status !== 0) throw new Error(`git status failed: ${tracked.stderr}`);
-  if (tracked.stdout.trim())
+  if (tracked.trim())
     throw new Error(
-      `refusing: uncommitted changes to tracked files, the check would judge no commit:\n${tracked.stdout}`,
+      `refusing: uncommitted changes to tracked files, the check would judge no commit:\n${tracked}`,
     );
-  const loose = spawn(
-    "git",
+  const loose = git(
     [
       "status",
       "--porcelain",
@@ -93,13 +144,11 @@ export function cleanHead(cwd = REPO_ROOT, { spawn = spawnSync } = {}) {
       "sketches/core-loop/src",
       "sketches/core-loop/assets",
     ],
-    { cwd, encoding: "utf8", maxBuffer: DEFAULT_MAX_BUFFER },
+    { cwd, trim: false, spawn },
   );
-  if (loose.error) throw loose.error;
-  if (loose.status !== 0) throw new Error(`git status failed: ${loose.stderr}`);
-  if (loose.stdout.trim())
+  if (loose.trim())
     throw new Error(
-      `refusing: untracked files under the game's src or assets, the check would judge no commit:\n${loose.stdout}`,
+      `refusing: untracked files under the game's src or assets, the check would judge no commit:\n${loose}`,
     );
   return git(["rev-parse", "HEAD"], { cwd, spawn });
 }

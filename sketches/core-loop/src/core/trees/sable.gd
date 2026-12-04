@@ -89,5 +89,5 @@ const RAIL_LANCE := {"id": "s_rail_lance", "name": "Rail Lance", "effect": "Long
 	}}
 const FACE_RUNNER_WORLD_ONE := {"id": "s_face_runner", "name": "Face Runner", "effect": "Vault kicks refill your air jump", "key": "movement",
 	"icon": "ab_sable_vault", "tags": ["air", "mobility"], "knob": {"vault_air": true}}
-# A static var, not a const: GDScript cannot fold Array.slice into a constant.
+# quirk: A static var, not a const: GDScript cannot fold Array.slice into a constant.
 static var NODES_WORLD_ONE: Array = [STATIC_FLUTTER, RAIL_LANCE, NODES[0], FACE_RUNNER_WORLD_ONE, NODES[1], NODES[5]] + NODES.slice(6)

@@ -1,6 +1,7 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Groups := preload("res://src/core/groups.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -12,10 +13,10 @@ const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 class SluicePayDevice extends "res://src/world/device.gd":
@@ -114,7 +115,7 @@ const PART_VIEW_MARGIN_M := 30.0
 var map
 var ground: Callable
 var cruise := 14.0
-var gravity := 26.0
+var gravity := Tuning.GRAVITY
 
 const CABLE_HANG := 1.3
 const CABLE_LAND_CLEAR := 1.05
@@ -171,13 +172,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float) -> void
 	cruise = cruise_speed
 	gravity = g
 	name = "Contraptions"
-	_gauge_mat = Palette.solid(Palette.SAND)
-	_needle_mat = Palette.solid(Palette.CHARCOAL)
-	_rust_mat = Palette.solid(Palette.RUST)
-	_copper_mat = Palette.solid(Palette.COPPER)
-	_ring_mat = Palette.solid(Palette.AMBER, 0.8)
-	_hook_mat = Palette.solid(Palette.AMBER, 1.2)
-	_steam_mat = Palette.unshaded(Color(Palette.SAND, 0.55))
+	_gauge_mat = PaletteMaterials.solid(Palette.SAND)
+	_needle_mat = PaletteMaterials.solid(Palette.CHARCOAL)
+	_rust_mat = PaletteMaterials.solid(Palette.RUST)
+	_copper_mat = PaletteMaterials.solid(Palette.COPPER)
+	_ring_mat = PaletteMaterials.solid(Palette.AMBER, 0.8)
+	_hook_mat = PaletteMaterials.solid(Palette.AMBER, 1.2)
+	_steam_mat = PaletteMaterials.unshaded(Color(Palette.SAND, 0.55))
 	_unbuilt = map.contraptions.duplicate()
 
 
@@ -366,8 +367,6 @@ func telegraphs(ball: Vector3) -> Array:
 	if not _sluice_active():
 		return out
 	for s in sluice_valves:
-		if _delegated_to_grapple_sluice(String(s["spec"]["id"])):
-			continue
 		var h: Hazard = s["hazard"]
 		if h != null and is_instance_valid(h) and not h.is_done():
 			out.append({"id": h.get_instance_id(), "cause": SURGE_SOURCE, "covers": h.contains(ball)})
@@ -376,19 +375,6 @@ func telegraphs(ball: Vector3) -> Array:
 
 func _sluice_active() -> bool:
 	return live and is_inside_tree() and is_visible_in_tree()
-
-
-func _delegated_to_grapple_sluice(id: String) -> bool:
-	var world_ref = _ctx_field("world")
-	if world_ref == null or not is_instance_valid(world_ref):
-		return false
-	var flood_ref = world_ref.get("flood")
-	if flood_ref == null or not is_instance_valid(flood_ref):
-		return false
-	var sv = flood_ref.get("sluice_valves")
-	if sv == null or not is_instance_valid(sv) or not sv.has_method("valve_of"):
-		return false
-	return not (sv.valve_of(id) as Dictionary).is_empty()
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false) -> Array:
@@ -674,7 +660,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			return out
 	var ranges := ParkRecipes.ranges(String(row["budget"]))
 	for entry: Array in files:
-		var packed := load(SKIN_DIR + String(entry[0]) + ".glb") as PackedScene
+		var packed := ModelFile.scene(SKIN_DIR + String(entry[0]) + ".glb")
 		if packed == null:
 			continue
 		var scene := packed.instantiate()
@@ -693,7 +679,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
 			parent.add_child(view)
-			view.transform = xform * _node_in(source, scene)
+			view.transform = xform * ModelFile.relative(source, scene)
 			var shell_index: int = int(entry[1])
 			if shell_index == 0:
 				view.visibility_range_end = float(ranges.get("base_end", 0.0))
@@ -709,16 +695,6 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			out.append(view)
 		scene.free()
 	return out
-
-
-static func _node_in(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 static func _aim_basis(aim: Vector3) -> Basis:
@@ -859,7 +835,7 @@ func _build_lift(spec: Dictionary) -> Dictionary:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_lathe(st, outline)
 		plate.mesh = st.commit()
-		plate.material_override = Palette.striped(Palette.COPPER, Palette.CHARCOAL)
+		plate.material_override = PaletteMaterials.striped(Palette.COPPER, Palette.CHARCOAL)
 		body.add_child(plate)
 	body.add_child(_drum_view(drum_r, drum_top, drum_len))
 	add_child(body)
@@ -1106,7 +1082,7 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		var vfoot: Vector3 = ground.call(vat.x, vat.y, 0.0)
 		plume = MeshInstance3D.new()
 		plume.mesh = PropMeshes.fluted_plume_column(1.4, 3.0, 18.0)
-		plume.material_override = Palette.unshaded(Color(Palette.ANCIENT, 0.35))
+		plume.material_override = PaletteMaterials.unshaded(Color(Palette.ANCIENT, 0.35))
 		plume.position = vfoot + Vector3.UP * 9.0
 		plume.visible = false
 		add_child(plume)
@@ -1288,7 +1264,7 @@ func _drop_sluice_hazard(s: Dictionary) -> void:
 
 
 func _try_pay_sluice(s: Dictionary, run_ref: Variant, facts: Array) -> bool:
-	if not _sluice_active() or s["state"] != "ready" or _delegated_to_grapple_sluice(String(s["spec"]["id"])):
+	if not _sluice_active() or s["state"] != "ready":
 		return false
 	var price: int = int(s["price"])
 	if price <= 0:
@@ -1299,7 +1275,7 @@ func _try_pay_sluice(s: Dictionary, run_ref: Variant, facts: Array) -> bool:
 
 
 func _arm_sluice(s: Dictionary, facts: Array, paid: bool) -> bool:
-	if s["state"] != "ready" or _delegated_to_grapple_sluice(String(s["spec"]["id"])):
+	if s["state"] != "ready":
 		return false
 	_drop_sluice_hazard(s)
 	var h := Hazard.new()
@@ -1333,18 +1309,6 @@ func _arm_sluice(s: Dictionary, facts: Array, paid: bool) -> bool:
 
 
 func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: Array) -> void:
-	if _delegated_to_grapple_sluice(String(s["spec"]["id"])):
-		_drop_sluice_hazard(s)
-		var delegated_dev = s.get("device")
-		if delegated_dev != null and is_instance_valid(delegated_dev) and delegated_dev.system != null \
-				and is_instance_valid(delegated_dev.system) and delegated_dev.system.has_method("unregister"):
-			delegated_dev.system.unregister(delegated_dev)
-			delegated_dev.system = null
-		s["device"] = null
-		var ring = s.get("pay_ring")
-		if ring != null and is_instance_valid(ring):
-			(ring as MeshInstance3D).visible = false
-		return
 	var live_dev = s.get("device")
 	if live_dev != null and is_instance_valid(live_dev) and live_dev.system == null:
 		_register_sluice_device(s)
@@ -1384,8 +1348,8 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 			if is_inside_tree():
 				for frac in [0.1, 0.38, 0.68, 0.94]:
 					var spot := lane_from + lane_dir * (lane_len * float(frac)) + Vector3.UP * 0.9
-					FxLibrary.burst(self, "steam_puff", spot, 8, Color("e8efe9"))
-					FxLibrary.burst(self, "slam_dust", spot, 6)
+					_burst("steam_puff", spot, 8, Color("e8efe9"))
+					_burst("slam_dust", spot, 6)
 			_apply_surge(s, h, motion)
 			if h.is_done():
 				_enter_sluice_charge(s)
@@ -1471,6 +1435,12 @@ func _break_lane_props(h: Hazard) -> int:
 	return maxi(0, before - int(props.intact_count()))
 
 
+func _burst(id: String, at: Vector3, count: int, tint := Color.TRANSPARENT) -> void:
+	var c: Variant = _resolve_ctx()
+	if c is Object and (c as Object).has_method("burst"):
+		c.burst(self, id, at, count, tint)
+
+
 func _resolve_ctx() -> Variant:
 	if _ctx != null:
 		return _ctx
@@ -1502,8 +1472,6 @@ func _sluice_by_id(id: String) -> Dictionary:
 
 
 func sluice_pay_read(id: String) -> Dictionary:
-	if _delegated_to_grapple_sluice(id):
-		return {"active": false, "can_pay": false, "gauge": -1.0}
 	var active := _sluice_active()
 	var s := _sluice_by_id(id)
 	if s.is_empty():
@@ -1548,13 +1516,6 @@ func _register_sluice_devices() -> void:
 func _register_sluice_device(s: Dictionary) -> void:
 	var dev: Node3D = s.get("device")
 	if dev == null or not is_instance_valid(dev):
-		return
-	if _delegated_to_grapple_sluice(String(s["spec"]["id"])):
-		if dev.system != null and is_instance_valid(dev.system) and dev.system.has_method("unregister"):
-			dev.system.unregister(dev)
-			dev.system = null
-		if s.get("pay_ring") != null:
-			(s["pay_ring"] as MeshInstance3D).visible = false
 		return
 	var interact = _resolve_interact()
 	if interact == null or not is_instance_valid(interact) or not interact.has_method("register"):
@@ -1659,7 +1620,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
 	var column := MeshInstance3D.new()
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, float(spec["height"]))
-	column.material_override = Palette.unshaded(Color(Palette.SAND, 0.12))
+	column.material_override = PaletteMaterials.unshaded(Color(Palette.SAND, 0.12))
 	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
 	add_child(column)
 	var grate := MeshInstance3D.new()
@@ -1721,7 +1682,7 @@ func _puff(at: Vector3, size: float) -> void:
 	add_child(node)
 	_puffs.append({"node": node, "left": PUFF_SECONDS, "size": size})
 	if is_inside_tree():
-		FxLibrary.burst(self, "steam_puff", at, 8)
+		_burst("steam_puff", at, 8)
 
 
 func _dashed_ring(at: Vector3, radius: float) -> void:

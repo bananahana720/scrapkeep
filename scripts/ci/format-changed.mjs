@@ -5,34 +5,23 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "../lib/cli.mjs";
+import { git, nulSeparated } from "../lib/git.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const JS_FILE = /^(?:src|server|scripts|tests|tools)\/.*\.(?:js|mjs|cjs)$|^vite\.config\.js$/;
+const JS_FILE = /^(?:src|server|scripts|tests|tools)\/.*\.(?:js|mjs|cjs)$|^vite\.config\.js$/s;
 
 export function filterFormatTargets(files, exists = (file) => existsSync(path.join(root, file))) {
-  return [
-    ...new Set(files.map((f) => f.trim()).filter((f) => JS_FILE.test(f) && exists(f))),
-  ].sort();
+  return [...new Set(files.filter((f) => JS_FILE.test(f) && exists(f)))].sort();
 }
 
 export function changedFilesSince(baseRef, { cwd = root, spawn = spawnSync } = {}) {
-  const ran = spawn(
-    "git",
-    ["diff", "--no-renames", "--name-only", "--diff-filter=ACM", `${baseRef}...HEAD`],
-    {
+  return nulSeparated(
+    git(["diff", "--no-renames", "--name-only", "-z", "--diff-filter=ACM", `${baseRef}...HEAD`], {
       cwd,
-      encoding: "utf8",
-    },
+      spawn,
+      trim: false,
+    }),
   );
-  if (ran.error || ran.status !== 0) {
-    throw new Error(
-      `git diff against ${baseRef} failed: ${ran.error?.message || (ran.stderr || ran.stdout || "").trim()}`,
-    );
-  }
-  return ran.stdout
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 }
 
 export function parseFormatArgs(argv) {

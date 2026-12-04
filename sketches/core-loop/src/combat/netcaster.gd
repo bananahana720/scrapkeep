@@ -1,7 +1,6 @@
 extends "res://src/combat/counter.gd"
 
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const FIELD_RADIUS := 5.5
 const FIELD_TOP := 10.0
@@ -66,10 +65,6 @@ func _configure(threat: float) -> void:
 	attack_range = 24.0
 
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
-
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
@@ -120,29 +115,24 @@ void fragment() {
 	mat.set_shader_parameter("brass_col", Palette.BRASS)
 	mat.set_shader_parameter("ink_col", Palette.CHARCOAL)
 	mat.set_shader_parameter("charge", 0.35)
-	mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or EnemyMotion.motion_scale <= 0.0 else 1.0)
+	mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or Comfort.reduced_motion else 1.0)
 	return mat
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb")) as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb"), "netcaster", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
-	var mesh: Mesh = (scene.find_child("NetcasterBody", true, false) as MeshInstance3D).mesh.duplicate()
+	var mesh: Mesh = (root.find_child("NetcasterBody", true, false) as MeshInstance3D).mesh.duplicate()
 	for i in mesh.get_surface_count():
-		var surface_material := mesh.surface_get_material(i)
-		if surface_material == null and not _warned_asset:
-			_warned_asset = true
-			push_warning("netcaster: surface has no material; using default finish")
-		if surface_material != null and surface_material.resource_name == "fleet_paint":
+		if ModelFile.slot(mesh.surface_get_material(i), "netcaster") == "fleet_paint":
 			flash = i
 		mesh.surface_set_material(i, painted)
-	_shared = {"body": mesh, "flash": flash}
-	scene.free()
-	return _shared
+	return {"body": mesh, "flash": flash}
 
 
 func _physics_process(delta: float) -> void:
@@ -186,10 +176,10 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	if world_root != null and is_inside_tree():
 		var top := _net.global_position + Vector3.UP * 0.8 if is_instance_valid(_net) else global_position + Vector3(0.0, MAST_HEIGHT - 0.5, -0.3)
 		if is_drop:
-			FxLibrary.burst(world_root, "arc_fizz", top, 12)
-			FxLibrary.burst(world_root, "brass_spark", top, 10)
+			burst(world_root, "arc_fizz", top, 12)
+			burst(world_root, "brass_spark", top, 10)
 		else:
-			FxLibrary.burst(world_root, "brass_spark", top, 8)
+			burst(world_root, "brass_spark", top, 8)
 	return ring
 
 
@@ -199,12 +189,12 @@ func _go_live() -> void:
 		if world_root != null and is_inside_tree():
 			var field := telegraph()
 			if field != null:
-				FxLibrary.burst(world_root, "arc_fizz", field.center + Vector3.UP * 0.6, 10)
+				burst(world_root, "arc_fizz", field.center + Vector3.UP * 0.6, 10)
 
 
 func _on_broken(method: String) -> void:
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "arc_fizz", _real_ball() + Vector3.UP * 0.6, 10)
+		burst(world_root, "arc_fizz", _real_ball() + Vector3.UP * 0.6, 10)
 	if _dropping and not _emp_triggered and (method == "smash" or method == "boost"):
 		var field := telegraph()
 		_trigger_emp(field.center if field != null else _real_ball())
@@ -310,9 +300,9 @@ func _trigger_emp(origin: Vector3) -> void:
 			if is_ordinary_kind(other_kind) and node.has_method("take_damage") and not node.is_dead():
 				node.take_damage(EMP_DAMAGE)
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "arc_fizz", origin + Vector3.UP * 0.8, 16)
-		FxLibrary.burst(world_root, "phase_ring", origin + Vector3.UP * 0.5, 24, Palette.BRASS)
-		FxLibrary.burst(world_root, "brass_spark", origin + Vector3.UP * 0.8, 12)
+		burst(world_root, "arc_fizz", origin + Vector3.UP * 0.8, 16)
+		burst(world_root, "phase_ring", origin + Vector3.UP * 0.5, 24, Palette.BRASS)
+		burst(world_root, "brass_spark", origin + Vector3.UP * 0.8, 12)
 	if holds != null and holds.held(self):
 		_release("smash")
 	if phase != Phase.ROAM:
@@ -340,7 +330,7 @@ func _pose() -> void:
 				lean = 0.24 * (u * u * (3.0 - 2.0 * u))
 			elif phase == Phase.LIVE:
 				lean = 0.24
-			_body_node.transform = Transform3D(Basis(Vector3.RIGHT, lean * EnemyMotion.motion_scale), Vector3.ZERO)
+			_body_node.transform = Transform3D(Basis(Vector3.RIGHT, lean * Comfort.motion_scale()), Vector3.ZERO)
 		else:
 			_body_node.transform = Transform3D.IDENTITY
 	if _net_mat != null:
@@ -350,7 +340,7 @@ func _pose() -> void:
 		elif phase == Phase.WARN:
 			charge = lerpf(0.35, 1.0, clampf(_t / warn_seconds, 0.0, 1.0))
 		_net_mat.set_shader_parameter("charge", charge)
-		_net_mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or EnemyMotion.motion_scale <= 0.0 else 1.0)
+		_net_mat.set_shader_parameter("motion", 0.0 if FlashGuard.on or Comfort.reduced_motion else 1.0)
 
 
 func _exit_tree() -> void:

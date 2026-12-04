@@ -3,8 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 # Reach's posture guard rack pays one fixed quarter-bar burst for the ram that
 # scatters it at cruise or above. Guns and later hits on following drones pay nothing;
@@ -43,7 +43,6 @@ func _rack() -> void:
 
 func _hit(kind: String, force: float) -> void:
 	var drone: Node3D = _warden.guard.alive()[0]
-	# player_ball._on_enemy_touched and combat._hit both knock before strike.
 	drone.knock(Vector3.RIGHT, 6.0 * float(drone.weight))
 	_combat.strike(drone, kind, force)
 
@@ -136,7 +135,7 @@ func _run() -> void:
 	_game.player.reset_to(contact.global_position - Vector3(2.0, 0.0, 0.0))
 	_game.player.set_velocity_now(Vector3(cruise, 0.0, 0.0))
 	# The contact handler reads the solver's incoming history, before the bounce.
-	_game.player._rigid.recent_velocities.assign([Vector3(cruise, 0.0, 0.0)])
+	_game.player.body().recent_velocities.assign([Vector3(cruise, 0.0, 0.0)])
 	_game.player._on_enemy_touched(contact, Vector3.LEFT)
 	_report("player ram contact earns the burst", _warden.guard.following()
 		and is_equal_approx(_warden.posture(), Warden.GUARD_RACK_POSTURE), "posture %.1f" % _warden.posture())

@@ -1,13 +1,15 @@
 extends Node3D
 
 
-const Palette := preload("res://src/core/palette.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const EnvTags := preload("res://src/experimental/env_tags.gd")
 const ChunkSockets := preload("res://src/experimental/arena_chunk_socket.gd")
 const SetpieceCraft := preload("res://src/presentation/craft/experimental_setpiece_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Comfort := preload("res://src/core/comfort.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 
 signal env_tag_emitted(payload: Dictionary)
 signal cover_relocated(from_slot: String, to_slot: String, world_pos: Vector3)
@@ -15,26 +17,6 @@ signal slag_berms_changed(active_count: int)
 signal prop_interaction_triggered(prop_id: String, interaction: String, world_origin: Vector3)
 
 
-const TAG_ELECTRIFIED := &"electrified"
-const TAG_BURNING := &"burning"
-const TAG_SLAG_COATED := &"slag_coated"
-const TAG_MAGNETIC := &"magnetic"
-const TAG_COOLANT_BRITTLE := &"coolant_brittle"
-const TAG_SOAKED_CONDUCTIVE := &"soaked_conductive"
-
-const ENV_TAGS := [
-	TAG_ELECTRIFIED,
-	TAG_BURNING,
-	TAG_SLAG_COATED,
-	TAG_MAGNETIC,
-	TAG_COOLANT_BRITTLE,
-	TAG_SOAKED_CONDUCTIVE,
-]
-
-
-const WORLD_LAYER := 1
-const MIN_WARN_FLOOR_S := 0.6
-const DEFAULT_CRUISE_MPS := 14.0
 const BALL_CLEAR_HOLD_M := 4.6
 const MAX_ACTIVE_TAGS := 32
 
@@ -76,7 +58,7 @@ const COMPACTOR_STALL_BALL_DMG := 14.0
 
 const PAD_TRIGGER_RADIUS_M := 2.4
 const PAD_TRIGGER_HEIGHT_M := 2.6
-const PAD_BODY_MASK := 7
+const PAD_BODY_MASK := PhysicsLayers.WORLD_MASK | PhysicsLayers.BALL_MASK | PhysicsLayers.ENEMY_MASK
 const PAD_REARM_S := 0.45
 const PAD_MIN_UP_MPS := 16.5
 const PAD_APEX_CLEAR_M := 1.4
@@ -85,7 +67,7 @@ const PAD_FLIGHT_MAX_S := 3.0
 const PAD_DECK_CLEAR_M := 0.1
 const PAD_DEFAULT_BODY_RADIUS_M := 1.0
 
-var cruise_speed := DEFAULT_CRUISE_MPS
+var cruise_speed := Tuning.CRUISE_MPS
 var _rng := RandomNumberGenerator.new()
 var _berm_phase_offset := 0.0
 var _active_tags: Array[Dictionary] = []
@@ -100,46 +82,6 @@ var _pads: Array[Dictionary] = []
 var _pad_decks: Array[StaticBody3D] = []
 var _pad_flights: Array[Dictionary] = []
 var _pad_facts: Array[Dictionary] = []
-
-
-
-static func make_env_tag(
-		tag: StringName,
-		origin: Vector3,
-		radius_m: float,
-		source_id: String,
-		intensity: float = 1.0,
-		ttl_s: float = 1.0
-) -> Dictionary:
-	return {
-		"tag": tag,
-		"origin": origin,
-		"radius_m": maxf(0.1, radius_m),
-		"source_id": source_id,
-		"intensity": clampf(intensity, 0.05, 2.0),
-		"ttl_s": maxf(0.05, ttl_s),
-	}
-
-
-static func validate_env_tag(payload: Dictionary) -> String:
-	for req in ["tag", "origin", "radius_m", "source_id", "intensity", "ttl_s"]:
-		if not payload.has(req):
-			return "missing key: " + req
-	var tag_val: Variant = payload["tag"]
-	if not (tag_val is StringName) or not (tag_val in ENV_TAGS):
-		return "unknown env tag: " + str(tag_val)
-	if not (payload["origin"] is Vector3):
-		return "origin must be Vector3"
-	if float(payload["radius_m"]) <= 0.0:
-		return "radius_m must be positive"
-	if String(payload["source_id"]).strip_edges() == "":
-		return "source_id must be non-empty"
-	if float(payload["intensity"]) <= 0.0:
-		return "intensity must be positive"
-	if float(payload["ttl_s"]) <= 0.0:
-		return "ttl_s must be positive"
-	return ""
-
 
 
 func _to_local_point(world_pos: Vector3) -> Vector3:
@@ -163,7 +105,7 @@ func setup_from_chunk(chunk_root: Node, opts: Dictionary = {}) -> Dictionary:
 	teardown()
 	_exiting = false
 	name = "DynamicSetpieces"
-	cruise_speed = float(opts.get("cruise_speed", DEFAULT_CRUISE_MPS))
+	cruise_speed = float(opts.get("cruise_speed", Tuning.CRUISE_MPS))
 	_rng.seed = int(opts.get("seed", 20261126))
 	_berm_phase_offset = _rng.randf() * (PI / 3.0)
 
@@ -271,8 +213,8 @@ func _exit_tree() -> void:
 
 static func _disable_colliders_recursive(node: Node) -> void:
 	if node is CollisionObject3D:
-		(node as CollisionObject3D).collision_layer = 0
-		(node as CollisionObject3D).collision_mask = 0
+		(node as CollisionObject3D).collision_layer = PhysicsLayers.NONE
+		(node as CollisionObject3D).collision_mask = PhysicsLayers.NONE
 	elif node is CollisionShape3D:
 		(node as CollisionShape3D).disabled = true
 	for child in node.get_children():
@@ -318,7 +260,7 @@ func strike_crane_magnet(actors: Array = [], ball_pos: Vector3 = Vector3(9999.0,
 	var hb: StaticBody3D = _crane["hull_body"]
 	var hs: CollisionShape3D = _crane["hull_shape"]
 	hb.position = Vector3(drop_local.x, CARGO_HULL_SIZE.y * 0.5, drop_local.z)
-	hb.collision_layer = 1 << (WORLD_LAYER - 1)
+	hb.collision_layer = PhysicsLayers.WORLD_MASK
 	hs.disabled = false
 	_crane["hull_origin"] = drop_local
 	(_crane["telegraph_mesh"] as MeshInstance3D).visible = false
@@ -347,7 +289,7 @@ func strike_crane_magnet(actors: Array = [], ball_pos: Vector3 = Vector3(9999.0,
 					"position": drop_world,
 				})
 
-	_publish_tag(TAG_ELECTRIFIED, drop_local + Vector3.UP * 1.0, CRANE_DROP_CRUSH_RADIUS_M, "crane_magnet_drop:" + String(_crane["id"]), 1.2, 0.6, facts)
+	_publish_tag(EnvTags.TAG_ELECTRIFIED, drop_local + Vector3.UP * 1.0, CRANE_DROP_CRUSH_RADIUS_M, "crane_magnet_drop:" + String(_crane["id"]), 1.2, 0.6, facts)
 	prop_interaction_triggered.emit(String(_crane["id"]), "magnet_drop", drop_world)
 	facts.append({
 		"kind": "harpoon_bridge_closed",
@@ -376,8 +318,8 @@ func rupture_cryo_pipe(pipe_id := "") -> Array[Dictionary]:
 		var origin_local: Vector3 = pipe["origin"]
 		var origin_world := _to_world_point(origin_local)
 		var pid := String(pipe["id"])
-		_publish_tag(TAG_COOLANT_BRITTLE, origin_local, CRYO_PIPE_RADIUS_M, "cryo_pipe:" + pid, 1.2, CRYO_PIPE_TAG_TTL_S, facts)
-		var world_payload := make_env_tag(TAG_COOLANT_BRITTLE, origin_world, CRYO_PIPE_RADIUS_M, "cryo_pipe:" + pid, 1.2, CRYO_PIPE_TAG_TTL_S)
+		_publish_tag(EnvTags.TAG_COOLANT_BRITTLE, origin_local, CRYO_PIPE_RADIUS_M, "cryo_pipe:" + pid, 1.2, CRYO_PIPE_TAG_TTL_S, facts)
+		var world_payload := EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, origin_world, CRYO_PIPE_RADIUS_M, "cryo_pipe:" + pid, 1.2, CRYO_PIPE_TAG_TTL_S, EnvTags.BOUNDS_SETPIECE)
 		var reactions := apply_external_tag(world_payload)
 		facts.append_array(reactions)
 		prop_interaction_triggered.emit(pid, "cryo_rupture", origin_world)
@@ -392,7 +334,7 @@ func rupture_cryo_pipe(pipe_id := "") -> Array[Dictionary]:
 
 func apply_external_tag(payload: Dictionary) -> Array[Dictionary]:
 	var facts: Array[Dictionary] = []
-	if validate_env_tag(payload) != "":
+	if not EnvTags.is_valid_payload(payload, EnvTags.BOUNDS_SETPIECE):
 		return facts
 	var tag: StringName = payload["tag"]
 	var world_origin: Vector3 = payload["origin"]
@@ -401,7 +343,7 @@ func apply_external_tag(payload: Dictionary) -> Array[Dictionary]:
 	_upsert_active_tag(payload)
 
 	if not _furnace.is_empty() and String(_furnace["state"]) == "molten_pour" and not bool(_furnace["quenched_this_cycle"]):
-		if tag == TAG_COOLANT_BRITTLE or tag == TAG_SOAKED_CONDUCTIVE:
+		if tag == EnvTags.TAG_COOLANT_BRITTLE or tag == EnvTags.TAG_SOAKED_CONDUCTIVE:
 			var f_local: Vector3 = _furnace["origin"]
 			var dist := Vector2(local_origin.x - f_local.x, local_origin.z - f_local.z).length()
 			if dist <= SLAG_BASIN_RADIUS_M + radius:
@@ -416,7 +358,7 @@ func apply_external_tag(payload: Dictionary) -> Array[Dictionary]:
 				})
 
 	if not _crane.is_empty() and String(_crane["state"]) == "sweep_active" and not bool(_crane["supercharged_this_cycle"]):
-		if tag == TAG_ELECTRIFIED:
+		if tag == EnvTags.TAG_ELECTRIFIED:
 			var trolley_local: Vector3 = _crane["trolley_pos"]
 			var dist := Vector2(local_origin.x - trolley_local.x, local_origin.z - trolley_local.z).length()
 			if dist <= CRANE_MAGNET_RADIUS_M + radius:
@@ -596,7 +538,7 @@ func _build_jump_pad(socket: Dictionary, local_by_id: Dictionary) -> void:
 
 	var area := Area3D.new()
 	area.name = "JumpPadTrigger_" + id
-	area.collision_layer = 0
+	area.collision_layer = PhysicsLayers.NONE
 	area.collision_mask = PAD_BODY_MASK
 	area.monitorable = false
 	area.position = Vector3(origin.x, origin.y + PAD_TRIGGER_HEIGHT_M * 0.5 - 0.3, origin.z)
@@ -627,7 +569,7 @@ static func _body_radius(body: RigidBody3D) -> float:
 
 
 static func _body_gravity(body: RigidBody3D) -> float:
-	var base := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	var base := Tuning.ENGINE_GRAVITY
 	return maxf(0.5, base * body.gravity_scale)
 
 
@@ -762,8 +704,8 @@ func _build_crane(id: String, origin_local: Vector3, cover_slots: Array[Dictiona
 	var first_pos: Vector3 = cover_slots[0]["position"]
 	var hull_body := StaticBody3D.new()
 	hull_body.name = "SalvageCargoHull"
-	hull_body.collision_layer = 1 << (WORLD_LAYER - 1)
-	hull_body.collision_mask = 0
+	hull_body.collision_layer = PhysicsLayers.WORLD_MASK
+	hull_body.collision_mask = PhysicsLayers.NONE
 	hull_body.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 	hull_body.position = Vector3(first_pos.x, first_pos.y + CARGO_HULL_SIZE.y * 0.5, first_pos.z)
 	var hull_shape := CollisionShape3D.new()
@@ -782,7 +724,6 @@ func _build_crane(id: String, origin_local: Vector3, cover_slots: Array[Dictiona
 	root.add_child(hull_body)
 
 	var cargo_rig := PropMotionRig.new()
-	cargo_rig.reduced_motion = UiTokens.reduced_motion
 	cargo_rig.add_part("cargo_hull", hull_pivot, {
 		"sway": true,
 		"sway_stiffness": 18.0,
@@ -926,11 +867,10 @@ func _on_cargo_touchdown(impulse_strength: float) -> void:
 	if not (rig is PropMotionRig):
 		return
 	var pr := rig as PropMotionRig
-	pr.reduced_motion = UiTokens.reduced_motion
 	var part := pr.part("cargo_hull")
 	if part != null:
 		part.sway_ambient_amp = 0.0
-	if UiTokens.reduced_motion:
+	if Comfort.reduced_motion:
 		pr.reset()
 	else:
 		pr.apply_impulse(Vector3.DOWN, impulse_strength, "cargo_hull")
@@ -968,8 +908,6 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 	var to_p: Vector3 = slots[next_idx]["position"]
 
 	var rig: PropMotionRig = _crane.get("motion_rig") as PropMotionRig
-	if rig != null:
-		rig.reduced_motion = UiTokens.reduced_motion
 
 	match String(_crane["state"]):
 		"idle":
@@ -990,7 +928,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 				rig.step(delta, Vector3.ZERO)
 			_crane["warn_elapsed"] = float(_crane["warn_elapsed"]) + delta
 			_crane["timer"] = float(_crane["timer"]) - delta
-			if float(_crane["timer"]) <= 0.0 and float(_crane["warn_elapsed"]) >= MIN_WARN_FLOOR_S:
+			if float(_crane["timer"]) <= 0.0 and float(_crane["warn_elapsed"]) >= EnvTags.MIN_TELL_S:
 				_crane["state"] = "sweep_active"
 				_crane["timer"] = CRANE_SWEEP_S
 				_crane["tag_cooldown"] = 0.0
@@ -1003,7 +941,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 				(_crane["bridge_mesh"] as MeshInstance3D).visible = true
 				var hb: StaticBody3D = _crane["hull_body"]
 				var hs: CollisionShape3D = _crane["hull_shape"]
-				hb.collision_layer = 0
+				hb.collision_layer = PhysicsLayers.NONE
 				hs.disabled = true
 				_update_crane_hoist_rigging()
 				facts.append({
@@ -1032,7 +970,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 			if float(_crane["tag_cooldown"]) <= 0.0:
 				_crane["tag_cooldown"] = 0.4
 				var intensity := 1.5 if bool(_crane["supercharged_this_cycle"]) else 1.0
-				_publish_tag(TAG_MAGNETIC, Vector3(sweep_xz.x, 1.0, sweep_xz.z), CRANE_MAGNET_RADIUS_M, "em_crane:" + String(_crane["id"]), intensity, 0.55, facts)
+				_publish_tag(EnvTags.TAG_MAGNETIC, Vector3(sweep_xz.x, 1.0, sweep_xz.z), CRANE_MAGNET_RADIUS_M, "em_crane:" + String(_crane["id"]), intensity, 0.55, facts)
 
 			var pull_mult := 1.4 if bool(_crane["supercharged_this_cycle"]) else 1.0
 			for actor in actors:
@@ -1058,7 +996,7 @@ func _step_crane(delta: float, ball_local: Vector3, actors: Array, facts: Array[
 				var hb: StaticBody3D = _crane["hull_body"]
 				var hs: CollisionShape3D = _crane["hull_shape"]
 				hb.position = Vector3(to_p.x, to_p.y + CARGO_HULL_SIZE.y * 0.5, to_p.z)
-				hb.collision_layer = 1 << (WORLD_LAYER - 1)
+				hb.collision_layer = PhysicsLayers.WORLD_MASK
 				hs.disabled = false
 				_crane["hull_origin"] = to_p
 				(_crane["telegraph_mesh"] as MeshInstance3D).visible = false
@@ -1155,8 +1093,8 @@ func _spawn_slag_berms(tier: int, facts: Array[Dictionary]) -> void:
 		)
 		var body := StaticBody3D.new()
 		body.name = "SlagBerm_%d_%d" % [cycle_idx, i]
-		body.collision_layer = 1 << (WORLD_LAYER - 1)
-		body.collision_mask = 0
+		body.collision_layer = PhysicsLayers.WORLD_MASK
+		body.collision_mask = PhysicsLayers.NONE
 		body.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 		body.set_meta("heft_tier", tier)
 		body.position = pos
@@ -1199,8 +1137,8 @@ func _clear_slag_berms() -> void:
 		var body: StaticBody3D = berm.get("body")
 		var cs: CollisionShape3D = berm.get("shape")
 		if body != null and is_instance_valid(body):
-			body.collision_layer = 0
-			body.collision_mask = 0
+			body.collision_layer = PhysicsLayers.NONE
+			body.collision_mask = PhysicsLayers.NONE
 			body.visible = false
 		if cs != null and is_instance_valid(cs):
 			cs.disabled = true
@@ -1220,8 +1158,8 @@ func _shatter_slag_berm(berm: Dictionary, by: String, facts: Array[Dictionary]) 
 	var cs: CollisionShape3D = berm["shape"]
 	var mi: MeshInstance3D = berm["mesh"]
 	if body != null and is_instance_valid(body):
-		body.collision_layer = 0
-		body.collision_mask = 0
+		body.collision_layer = PhysicsLayers.NONE
+		body.collision_mask = PhysicsLayers.NONE
 	if cs != null and is_instance_valid(cs):
 		cs.disabled = true
 	if mi != null and is_instance_valid(mi):
@@ -1276,8 +1214,8 @@ func _step_furnace(
 			_furnace["tag_cooldown"] = float(_furnace["tag_cooldown"]) - delta
 			if float(_furnace["tag_cooldown"]) <= 0.0:
 				_furnace["tag_cooldown"] = 0.5
-				_publish_tag(TAG_SLAG_COATED, origin, SLAG_BASIN_RADIUS_M, "slag_furnace:" + String(_furnace["id"]), 1.0, 0.7, facts)
-				_publish_tag(TAG_BURNING, origin, SLAG_BASIN_RADIUS_M, "slag_furnace:" + String(_furnace["id"]), 1.0, 0.7, facts)
+				_publish_tag(EnvTags.TAG_SLAG_COATED, origin, SLAG_BASIN_RADIUS_M, "slag_furnace:" + String(_furnace["id"]), 1.0, 0.7, facts)
+				_publish_tag(EnvTags.TAG_BURNING, origin, SLAG_BASIN_RADIUS_M, "slag_furnace:" + String(_furnace["id"]), 1.0, 0.7, facts)
 			var horiz := Vector2(ball_local.x - origin.x, ball_local.z - origin.z).length()
 			if horiz <= SLAG_BASIN_RADIUS_M and ball_local.y <= origin.y + 1.8 and not fast_enough:
 				facts.append({
@@ -1321,8 +1259,8 @@ func _build_compactor(id: String, origin_local: Vector3) -> void:
 
 	var ram := StaticBody3D.new()
 	ram.name = "CompactorRamGate"
-	ram.collision_layer = 1 << (WORLD_LAYER - 1)
-	ram.collision_mask = 0
+	ram.collision_layer = PhysicsLayers.WORLD_MASK
+	ram.collision_mask = PhysicsLayers.NONE
 	ram.set_meta(ChunkSockets.META_COVER_KIND, "hard")
 	ram.position = Vector3(origin_local.x, origin_local.y + 2.0, origin_local.z)
 	var cs := CollisionShape3D.new()
@@ -1383,8 +1321,8 @@ func _step_compactor(
 	match String(_compactor["state"]):
 		"sealed":
 			_compactor["timer"] = float(_compactor["timer"]) - delta
-			if ram.collision_layer == 0 and not _inside_compactor(ball_local, origin):
-				ram.collision_layer = 1 << (WORLD_LAYER - 1)
+			if ram.collision_layer == PhysicsLayers.NONE and not _inside_compactor(ball_local, origin):
+				ram.collision_layer = PhysicsLayers.WORLD_MASK
 				cs.disabled = false
 				mi.visible = true
 			if float(_compactor["timer"]) <= 0.0:
@@ -1394,7 +1332,7 @@ func _step_compactor(
 			if float(_compactor["timer"]) <= 0.0:
 				_compactor["state"] = "high_speed_open"
 				_compactor["timer"] = COMPACTOR_OPEN_S
-				ram.collision_layer = 0
+				ram.collision_layer = PhysicsLayers.NONE
 				cs.disabled = true
 				mi.visible = false
 				tele.visible = false
@@ -1431,7 +1369,7 @@ func _step_compactor(
 				_compactor["timer"] = COMPACTOR_CRUSH_S
 				tele.visible = false
 				if not _inside_compactor(ball_local, origin):
-					ram.collision_layer = 1 << (WORLD_LAYER - 1)
+					ram.collision_layer = PhysicsLayers.WORLD_MASK
 					cs.disabled = false
 					mi.visible = true
 		"crush_snap":
@@ -1466,13 +1404,13 @@ func _step_compactor(
 							"setpiece_id": _compactor["id"],
 							"accel": _to_world_dir(eject_local * (COMPACTOR_BOOST_ACCEL * 1.5)),
 						})
-			elif ram.collision_layer == 0 and not _inside_compactor(ball_local, origin):
-				ram.collision_layer = 1 << (WORLD_LAYER - 1)
+			elif ram.collision_layer == PhysicsLayers.NONE and not _inside_compactor(ball_local, origin):
+				ram.collision_layer = PhysicsLayers.WORLD_MASK
 				cs.disabled = false
 				mi.visible = true
 			if float(_compactor["timer"]) <= 0.0:
 				if not _inside_compactor(ball_local, origin):
-					ram.collision_layer = 1 << (WORLD_LAYER - 1)
+					ram.collision_layer = PhysicsLayers.WORLD_MASK
 					cs.disabled = false
 					mi.visible = true
 				_compactor["state"] = "sealed"
@@ -1496,7 +1434,7 @@ func _publish_tag(
 		facts: Array[Dictionary]
 ) -> void:
 	var world_origin := _to_world_point(origin_local)
-	var payload := make_env_tag(tag, world_origin, radius_m, source_id, intensity, ttl_s)
+	var payload := EnvTags.make_payload(tag, world_origin, radius_m, source_id, intensity, ttl_s, EnvTags.BOUNDS_SETPIECE)
 	_upsert_active_tag(payload)
 	env_tag_emitted.emit(payload)
 	facts.append({

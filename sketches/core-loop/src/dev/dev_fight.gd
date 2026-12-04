@@ -1,6 +1,7 @@
 extends Node
 
 const Combat := preload("res://src/combat/combat.gd")
+const Groups := preload("res://src/core/groups.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -90,7 +91,7 @@ func spawn(kind: String, count := 1, affix := "") -> String:
 
 
 func living() -> Array:
-	return game.get_tree().get_nodes_in_group("enemy").filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
+	return game.get_tree().get_nodes_in_group(Groups.ENEMY).filter(func(e): return is_instance_valid(e) and not e.is_queued_for_deletion())
 
 
 func clear(hard := false) -> String:
@@ -546,8 +547,9 @@ func _cmd_relic(args: Array[String]):
 		id = _resolve_id(args[0], _relic_ids())
 	if id == "" or not Relics.has(id):
 		return "!unknown relic '%s'" % args[0]
-	if not game.run.add_relic(id, "dev"):
+	if not Relics.can_hold(id, game.run.class_id(), game.run.relics):
 		return "!relic '%s' cannot be held by pilot '%s' (slot '%s')" % [id, game.run.class_id(), Relics.slot_of(id)]
+	game.run.hold_relic(id, Relics.slot_of(id), Relics.part_of(id), "dev")
 	game.build.sync_relics()
 	return {"ok": true, "text": "added relic %s" % id,
 		"data": {"relic": id, "slot": Relics.slot_of(id)}}
@@ -561,7 +563,7 @@ func _cmd_tune(args: Array[String]):
 		for spec in Tuning.SPECS:
 			keys.append(String(spec["key"]))
 		return {"ok": true, "text": "tuning (%d keys): %s" % [keys.size(), ", ".join(keys.slice(0, 12))],
-			"data": {"keys": keys, "interpolating": game.interpolating()}}
+			"data": {"keys": keys, "interpolating": game.display.interpolating()}}
 	var sub := args[0].to_lower()
 	if sub == "reset":
 		game.tuning.reset()
@@ -572,11 +574,11 @@ func _cmd_tune(args: Array[String]):
 			return "!tuning dump failed"
 		return {"ok": true, "text": "tuning dumped -> %s" % saved, "data": {"path": saved}}
 	if sub == "interp":
-		var want := DevCommands.flag(args, 1, game.interpolating())
-		if want != game.interpolating():
-			game.toggle_interpolation()
-		return {"ok": true, "text": "interpolation %s" % ("on" if game.interpolating() else "off"),
-			"data": {"interpolating": game.interpolating()}}
+		var want := DevCommands.flag(args, 1, game.display.interpolating())
+		if want != game.display.interpolating():
+			game.display.toggle_interpolation()
+		return {"ok": true, "text": "interpolation %s" % ("on" if game.display.interpolating() else "off"),
+			"data": {"interpolating": game.display.interpolating()}}
 	var found := false
 	for spec in Tuning.SPECS:
 		if String(spec["key"]) == args[0]:

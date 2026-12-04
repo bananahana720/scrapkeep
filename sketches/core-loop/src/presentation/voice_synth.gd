@@ -59,8 +59,6 @@ static func reset_for_tests() -> void:
 	_cache_lock.unlock()
 	_lock.lock()
 	_lock.unlock()
-	_lock = Mutex.new()
-	_cache_lock = Mutex.new()
 
 
 static func has_recipe(id: String) -> bool:
@@ -320,6 +318,111 @@ static func reset_voice_sidecar() -> void:
 	set_voice_sidecar(false, {})
 
 
+static func load_voice_sidecar(dirs: Array) -> bool:
+	var clips := {}
+	var loaded := false
+	for base in dirs:
+		var base_dir := String(base)
+		if base_dir == "":
+			continue
+		var manifest_path := ""
+		var clip_root := base_dir
+		if base_dir.ends_with(".json") and FileAccess.file_exists(base_dir):
+			manifest_path = base_dir
+			clip_root = base_dir.get_base_dir()
+		elif FileAccess.file_exists(base_dir.path_join("manifest.json")):
+			manifest_path = base_dir.path_join("manifest.json")
+			clip_root = base_dir
+		elif FileAccess.file_exists(base_dir.path_join("voice").path_join("manifest.json")):
+			manifest_path = base_dir.path_join("voice").path_join("manifest.json")
+			clip_root = base_dir
+		elif FileAccess.file_exists(base_dir.get_base_dir().path_join("manifest.json")):
+			manifest_path = base_dir.get_base_dir().path_join("manifest.json")
+			clip_root = base_dir.get_base_dir()
+		if manifest_path == "":
+			continue
+		var raw := FileAccess.get_file_as_string(manifest_path)
+		if raw.strip_edges() == "":
+			continue
+		var parsed = JSON.parse_string(raw)
+		if parsed is Array:
+			_voice_entries(clips, parsed, clip_root, base_dir)
+			loaded = true
+			break
+		if parsed is Dictionary:
+			_voice_manifest(clips, parsed, clip_root, base_dir)
+			loaded = true
+			break
+	set_voice_sidecar(true, clips)
+	return loaded
+
+
+static func _voice_entries(clips: Dictionary, items: Array, clip_root: String, base_dir: String) -> void:
+	for entry in items:
+		if not entry is Dictionary:
+			continue
+		if bool(entry.get("audition_only", false)):
+			continue
+		var speaker := String(entry.get("speaker", entry.get("caller", ""))).strip_edges().to_lower()
+		var text := String(entry.get("text", entry.get("line", "")))
+		var file := String(entry.get("file", entry.get("path", entry.get("wav", ""))))
+		_voice_clip(clips, speaker, text, file, clip_root, base_dir)
+
+
+static func _voice_manifest(clips: Dictionary, data: Dictionary, clip_root: String, base_dir: String) -> void:
+	for list_key in ["clips", "entries", "lines"]:
+		var items = data.get(list_key)
+		if items is Array:
+			_voice_entries(clips, items, clip_root, base_dir)
+		elif items is Dictionary:
+			for k in items:
+				var key_s := String(k)
+				var val = items[k]
+				if val is String and key_s.begins_with(SAY):
+					var parts := parse_said(key_s)
+					_voice_clip(clips, String(parts[0]).to_lower(), String(parts[1]), val, clip_root, base_dir)
+				elif val is Dictionary:
+					for line_text in val:
+						_voice_clip(clips, key_s.to_lower(), String(line_text), String(val[line_text]), clip_root, base_dir)
+	var speakers = data.get("speakers")
+	if speakers is Dictionary:
+		for speaker_key in speakers:
+			var sp := String(speaker_key).strip_edges().to_lower()
+			var lines = speakers[speaker_key]
+			if lines is Dictionary:
+				for line_text in lines:
+					_voice_clip(clips, sp, String(line_text), String(lines[line_text]), clip_root, base_dir)
+
+
+static func _voice_clip(clips: Dictionary, speaker: String, text: String, file: String, clip_root: String, base_dir: String) -> void:
+	if speaker == "" or file == "" or speaker in SYNTH_ONLY_SPEAKERS:
+		return
+	var resolved := _voice_file(file, clip_root, base_dir)
+	if resolved == "":
+		return
+	var key_text := "*" if text == "" or text == "*" else text
+	clips[_clip_key(speaker, key_text)] = resolved
+	if key_text != "*":
+		clips[_clip_key(speaker, _norm_voice_text(key_text))] = resolved
+
+
+static func _voice_file(file: String, clip_root: String, base_dir: String) -> String:
+	if file.is_absolute_path() or file.begins_with("res://") or file.begins_with("user://"):
+		return file if FileAccess.file_exists(file) else ""
+	for root_dir in [clip_root, clip_root.get_base_dir(), base_dir, base_dir.get_base_dir(), clip_root.path_join("voice")]:
+		var root_s := String(root_dir)
+		if root_s == "":
+			continue
+		var candidate := root_s.path_join(file)
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return ""
+
+
+static func _clip_key(speaker: String, text: String) -> String:
+	return "%s|%s" % [speaker, text]
+
+
 static func _norm_voice_text(text: String) -> String:
 	return text.strip_edges().to_lower()
 
@@ -330,9 +433,9 @@ static func voice_clip_path(speaker: String, text: String) -> String:
 	var path := ""
 	_cache_lock.lock()
 	if not _voice_clips.is_empty():
-		var exact := "%s|%s" % [speaker, text]
-		var norm := "%s|%s" % [speaker, _norm_voice_text(text)]
-		var wild := "%s|*" % speaker
+		var exact := _clip_key(speaker, text)
+		var norm := _clip_key(speaker, _norm_voice_text(text))
+		var wild := _clip_key(speaker, "*")
 		if _voice_clips.has(exact):
 			path = String(_voice_clips[exact])
 		elif _voice_clips.has(norm):
@@ -463,14 +566,13 @@ static func _moss_call(text: String) -> Array:
 	return [blips, CALL_TALK_S + float(laid[1])]
 
 
-static func _say(speaker: String, text: String, step := -1, shift := 0) -> PackedFloat32Array:
+static func _say(speaker: String, text: String, step := Harmony.STEP, shift := 0) -> PackedFloat32Array:
 	var clip := voice_clip_path(speaker, text)
 	if clip != "":
 		var loaded := load_voice_wav(clip)
 		if not loaded.is_empty():
 			return loaded
-	var use_step := Synth.score_step if step < 0 else step
-	var plan := _say_plan(speaker, text, use_step)
+	var plan := _say_plan(speaker, text, step)
 	var row := _caller(speaker)
 	var buf := Synth.buffer(roundi((float(plan[1]) + 0.3) * Harmony.RATE))
 	for blip in plan[0]:

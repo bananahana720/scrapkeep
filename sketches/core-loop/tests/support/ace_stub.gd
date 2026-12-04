@@ -1,10 +1,5 @@
 extends RefCounted
 
-# A stub ACE stem tree for cloud runs: the Oggs are gitignored, so a cloud checkout has
-# manifests and no audio. install() writes the committed 2 s tone as every stem STEMS.sha256
-# lists, under user://<dir>/<pack>/<file>, and points MusicRows.stem_dir at it. The tone is
-# not the music; tests that need real stems still say so.
-
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 
 const TONE := "res://tests/fixtures/ace_stub/tone.ogg"

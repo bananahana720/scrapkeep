@@ -1,8 +1,5 @@
 extends "res://tools/dam_look_capture.gd"
 
-# One fixed station from a real capture tool: the dam yard, seed 280928, High. The Gate's
-# reference and the embedded run draw via the same parent implementation. A separate
-# headless invocation measures saved PNGs and cannot create a reference window.
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 const Harness := preload("res://tools/look_harness.gd")
 const Subjects := preload("res://tools/look_subjects.gd")

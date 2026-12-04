@@ -166,7 +166,7 @@ static func observe(v: Vector3, cruise := 0.0) -> void:
 		return
 	var fresh := frame != _frame + 1
 	_frame = frame
-	# Godot _physics_process ticks at physics_ticks_per_second under Engine.time_scale, so scale dt by time_scale.
+	# quirk: Godot _physics_process ticks at physics_ticks_per_second under Engine.time_scale, so scale dt by time_scale.
 	observe_tick(v, Engine.time_scale / float(Engine.physics_ticks_per_second), cruise, fresh)
 
 

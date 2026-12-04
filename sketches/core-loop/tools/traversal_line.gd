@@ -6,7 +6,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
@@ -70,6 +70,13 @@ const STALLED_PATH_M := 1.0
 static var graph_notes := 0
 static var _park_defs_source := ""
 static var _graphs := {}
+
+
+static func reset_for_tests() -> void:
+	restore_park_defs()
+	graph_notes = 0
+	_park_defs_source = ""
+	_graphs.clear()
 
 
 class Sampler:
@@ -279,7 +286,7 @@ class Sampler:
 
 	func _record_tick(player, ball: Vector3, grounded: bool) -> void:
 		var contacts: Array = []
-		for body in player._rigid.get_colliding_bodies():
+		for body in player.body().get_colliding_bodies():
 			contacts.append(_contact_path(body))
 		contacts.sort()
 		var velocity: Vector3 = player.state.velocity
@@ -689,7 +696,7 @@ class AnchorContacts:
 			closest_surface = near["surface"]
 		if float(near["corner"]["dist"]) < float(closest_corner["dist"]):
 			closest_corner = near["corner"]
-		var rigid = game.player._rigid
+		var rigid = game.player.body()
 		var v: Vector3 = rigid.linear_velocity
 		var touch := {}
 		for body in rigid.get_colliding_bodies():
@@ -1290,7 +1297,7 @@ func _physics_process(delta: float) -> bool:
 		return false
 	var over: bool = _driver.tick(delta)
 	if not over and _settings.has("ticks") and _driver.ticks >= int(_settings["ticks"]):
-		_driver._end("ticks_done")
+		_driver.finish("ticks_done")
 		over = true
 	if _floor:
 		var hands := floor_hands(_driver.source.hold, _driver.source.press)

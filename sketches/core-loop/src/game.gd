@@ -1,6 +1,7 @@
 extends Node3D
 
 const GameEvents := preload("res://src/core/game_events.gd")
+const Groups := preload("res://src/core/groups.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Context := preload("res://src/core/context.gd")
@@ -9,6 +10,11 @@ const Flow := preload("res://src/core/flow.gd")
 const SittingNotes := preload("res://src/core/sitting_notes.gd")
 const FrameLog := preload("res://src/core/frame_log.gd")
 const Beacon := preload("res://src/core/beacon.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const RosterDig := preload("res://src/combat/roster_dig.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Codex := preload("res://src/core/codex.gd")
 const RunLog := preload("res://src/core/run_log.gd")
@@ -32,37 +38,35 @@ const Grip := preload("res://src/movement/grip.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Screens := preload("res://src/ui/screens.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const StartPickCard := preload("res://src/ui/start_pick_card.gd")
+const UiProfile := preload("res://src/ui/ui_profile.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const TuningPanel := preload("res://src/ui/tuning_panel.gd")
 const World := preload("res://src/world/world.gd")
+const VictoryLap := preload("res://src/world/victory_lap.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
+const Arena := preload("res://src/boss/arena.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Build := preload("res://src/build/build.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const Bindings := preload("res://src/core/bindings.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
-const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
+const Display := preload("res://src/presentation/display.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
-const AbilityBar := preload("res://src/ui/ability_bar.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
-const BossPlate := preload("res://src/ui/boss_plate.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
-const RewardView := preload("res://src/ui/reward_view.gd")
-const MossBubble := preload("res://src/ui/moss_bubble.gd")
-const ClassCard := preload("res://src/ui/class_card.gd")
-const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
-const ClassPreview := preload("res://src/ui/class_preview.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const MetRecord := preload("res://src/core/met_record.gd")
+const CampRecords := preload("res://src/core/camp_records.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const RadioDeck := preload("res://src/presentation/radio_deck.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Opening := preload("res://src/presentation/opening.gd")
 const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
-	"res://src/ui/camp_enemy_picker.gd",
+	"",
 	"res://src/ui/workshop.gd",
 	"res://src/ui/pause_menu.gd",
 ]
@@ -146,6 +150,9 @@ var _settings_store
 
 var _pause_toggled := false
 var _notes_held := false
+var _holds := {}
+var _held_velocity := Vector3.ZERO
+var _held_state_velocity := Vector3.ZERO
 var _restart_held := 0.0
 var _restart_latched := false
 var summary_latched := false
@@ -155,8 +162,7 @@ var _stop_ticks_left := -1
 var _scale_before_stop := 1.0
 var _slow := 1.0
 var last_device := "kbm"
-var frame_smoothing := true
-var wide_picture := true
+var display = Display.new(self)
 const SELF_PLAY := "res://tools/self_play.gd"
 const HELD_UNNAMED := "held"
 const EXPERIMENTAL_BRIDGE := "res://src/experimental/live_run_bridge.gd"
@@ -203,9 +209,9 @@ func _ready() -> void:
 	beacon = Beacon.new()
 	beacon.name = "Beacon"
 	add_child(beacon)
-	beacon.setup()
+	beacon.setup(PaletteMaterials, MaterialSlots, RecipeProps, Dispatcher, RosterDig)
 
-	ctx = Context.new(hit_stop)
+	ctx = Context.new(hit_stop, FxLibrary.burst)
 	ctx.dev = dev
 	ctx.stages = _chosen_table()
 	ctx.events = events
@@ -238,7 +244,7 @@ func _ready() -> void:
 	camera.apply_look_settings(settings_store())
 	codex = Codex.new()
 	add_child(codex)
-	codex.setup(events, run, flow, storage_dir)
+	codex.setup(events, run, flow, storage_dir, func(id: String) -> bool: var d: Resource = Parts.def(id); return d != null and d.rarity == "relic")
 	codex.declare_story_entries(PilotStory.codex_declarations())
 	codex.set_story_hooks(PilotStory.entry_visible, PilotStory.synthesis_margin)
 	ctx.codex = codex
@@ -248,7 +254,7 @@ func _ready() -> void:
 	ctx.run_log = run_log
 	run_moments = RunMoments.new()
 	add_child(run_moments)
-	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
+	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir, func(id: String) -> Dictionary: var d: Resource = Parts.def(id); return {"tier": d.tier if d != null else 1, "name": Parts.display_name(id)}, preload("res://src/combat/roster.gd").warden_name)
 	ctx.profile = Profile.new(storage_dir.path_join("profile.json"))
 	if not ctx.profile.load_profile():
 		push_warning("profile: %s" % ctx.profile.last_error)
@@ -262,6 +268,9 @@ func _ready() -> void:
 
 	_boot("modules")
 	world = _module(World)
+	world.activities.room_sites = func(map_id: String, sitting: bool) -> Array: return Secrets.stage_room_sites(map_id, ctx.profile, sitting)
+	world.activities.door_sites = func(map_id: String) -> Array: return Secrets.door_sites(map_id, ctx.profile)
+	world.activities.settle = progress.settle
 	_boot("world")
 	for row in ctx.stages.DEFS:
 		if row["map"] == "spillway":
@@ -276,6 +285,8 @@ func _ready() -> void:
 	combat = _module(Combat)
 	_boot("combat")
 	build = _module(Build)
+	build.shop.return_leaves = progress.return_leaves
+	build.shop.leaves_returned = progress.leaves_returned
 	events.run_started.connect(_apply_player_run_options)
 	if ResourceLoader.exists(BOSS_PATH):
 		boss = _module(load(BOSS_PATH))
@@ -283,9 +294,14 @@ func _ready() -> void:
 	ctx.screen_busy = ScreenBusy.new()
 	add_child(ctx.screen_busy)
 	ctx.screen_busy.setup(ctx)
-	presentation = _module(Presentation)
+	ctx.ui_profile = UiProfile.new(storage_dir)
+	presentation = Presentation.new()
+	presentation.label_font = UiFonts.bold()
+	presentation.screen_band = ScreenRegions.rect
+	add_child(presentation)
+	presentation.setup(ctx)
 	_boot("presentation")
-	apply_saved_display()
+	display.apply_saved_display()
 	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
 	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
 	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
@@ -295,7 +311,7 @@ func _ready() -> void:
 			return false
 		return ctx.spawner.would_crush(enemy, kind, force)
 
-	flow.setup(ctx, beacon)
+	flow.setup(ctx, beacon, Build.Panels.draw, VictoryLap, Arena, EventDirector, BOSS_PATH, StartPickCard.mount)
 	if not test_mode or run_store_path != "":
 		flow.store = RunStore.new(run_store_path if run_store_path != "" else storage_dir.path_join("run.json"))
 	events.flow_changed.connect(_on_flow_changed)
@@ -315,6 +331,9 @@ func _ready() -> void:
 	add_child(radio_deck)
 	radio_deck.setup(self)
 	launch_take = LaunchTake.new()
+	launch_take.word_font = UiFonts.bold()
+	launch_take.icon_texture = Icons.texture
+	launch_take.icon_tint = Icons.tint
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	notes = FieldNotes.new()
@@ -392,9 +411,9 @@ func _menu_step_once() -> void:
 			camp_hub = hub
 			add_child(hub)
 			hub.setup(self)
-			hub.camp_store = ctx.profile
+			hub.camp_records = CampRecords.new(ctx.profile)
 		1:
-			script.watch(self)
+			MetRecord.watch(self)
 		2:
 			add_child(script.new())
 		3:
@@ -404,6 +423,8 @@ func _menu_step_once() -> void:
 
 func _menu_script(step: int) -> Script:
 	var path: String = MENU_PATHS[step]
+	if path == "":
+		return null
 	if _menu_requested == step:
 		_menu_requested = -1
 		var threaded: Script = ResourceLoader.load_threaded_get(path)
@@ -417,7 +438,7 @@ func workshop() -> Node:
 	return get_node("Workshop")
 
 
-# Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
+# quirk: Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
@@ -428,7 +449,7 @@ func _step_menu_modules_later() -> void:
 		if _menu_wait > 0:
 			return
 		_menu_requested = _menu_step
-		if ResourceLoader.load_threaded_request(MENU_PATHS[_menu_step], "", false) != OK:
+		if MENU_PATHS[_menu_step] == "" or ResourceLoader.load_threaded_request(MENU_PATHS[_menu_step], "", false) != OK:
 			_menu_requested = -1
 			_menu_step_once()
 			_menu_wait = MENU_MODULES_FRAMES_APART
@@ -536,11 +557,11 @@ func sitting_save_guard() -> void:
 
 
 func open_board_items() -> void:
-	Parts.opened_items = {}
-	if bot_driven or ctx.profile == null:
-		return
-	for id in ShiftBoard.opened_items(ctx.profile):
-		Parts.opened_items[id] = true
+	var opened := {}
+	if not bot_driven and ctx.profile != null:
+		for id in ShiftBoard.opened_items(ctx.profile):
+			opened[id] = true
+	Parts.set_opened_items(opened)
 
 
 func _apply_player_run_options(class_id: String) -> void:
@@ -552,7 +573,7 @@ func _apply_player_run_options(class_id: String) -> void:
 		run.extra["overrides"] = overrides
 		if run.override_on("hull_half"):
 			run.set_max_hp(run.base_max_hp())
-			run.hp = run.max_hp
+			run.heal(run.max_hp)
 	var equipped: Dictionary = MetaOptions.equipped_alt_loadouts(ctx.profile, class_id, bot_driven, sitting)
 	if not equipped.is_empty():
 		for slot in equipped:
@@ -657,12 +678,12 @@ func restart_hold_fraction() -> float:
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	player.kit.aim = Harpoon.target(player.kit, tuning, get_world_3d().direct_space_state,
-		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
+		get_tree().get_nodes_in_group(Groups.ENEMY), from, forward, player.ball_position())
 	Grip.mark(player.kit.aim, player.heft(), player.enemy_heft(player.kit.aim.get("body")), tuning.pole_flail())
 	return player.kit.aim
 
 
-# Godot reads Engine.time_scale once per frame, so tick-based hit-stop precision requires one tick per frame.
+# quirk: Godot reads Engine.time_scale once per frame, so tick-based hit-stop precision requires one tick per frame.
 func hit_stop(seconds: float) -> void:
 	if _hit_stopped or seconds <= 0.0 or not flow.in_play():
 		return
@@ -699,15 +720,6 @@ func slow_motion(scale: float) -> void:
 		audio().slowed(scale < 1.0)
 
 
-func toggle_interpolation() -> bool:
-	_smooth(not interpolating())
-	return interpolating()
-
-
-func interpolating() -> bool:
-	return get_tree().physics_interpolation
-
-
 func dump_tuning() -> String:
 	var values := {}
 	var mods := {}
@@ -720,7 +732,7 @@ func dump_tuning() -> String:
 		"class": run.class_id(),
 		"stage": run.stage,
 		"parts": run.parts,
-		"physics_interpolation": interpolating(),
+		"physics_interpolation": display.interpolating(),
 		"tuning": values,
 		"part_mods": mods,
 		"boost_cooldown_scale": tuning.boost_cooldown_scale,
@@ -764,17 +776,46 @@ func notes_held() -> bool:
 
 
 func _apply_pause() -> void:
-	get_tree().paused = _pause_toggled or _notes_held or _dev_frozen
+	get_tree().paused = pause_wanted() or _dev_frozen
 
 
 func pause_wanted() -> bool:
-	var shop := get_node_or_null("Workshop")
-	return _pause_toggled or _notes_held or (shop != null and shop.pausing())
+	return _pause_toggled or _notes_held or _holding("pause")
 
 
 func freeze_for_dev(on: bool) -> void:
 	_dev_frozen = on
-	get_tree().paused = on or pause_wanted()
+	_apply_pause()
+
+
+func hold_play(who: String, on: bool, effects: Array = []) -> void:
+	if on and _holds.has(who) and _holds[who] == effects:
+		return
+	var had_input := _holding("input")
+	var had_mouse := _holding("mouse")
+	var had_velocity := _holding("velocity")
+	if on:
+		_holds[who] = effects
+	elif not _holds.erase(who):
+		return
+	if _holding("velocity") and not had_velocity:
+		_held_velocity = player.body().linear_velocity
+		_held_state_velocity = player.state.velocity
+	_apply_pause()
+	if keyboard != null and _holding("input") != had_input:
+		keyboard.enabled = had_input and flow.in_play()
+	if _holding("mouse") != had_mouse:
+		capture_mouse(had_mouse and flow.in_play())
+	if had_velocity and not _holding("velocity"):
+		if player.body().linear_velocity != _held_velocity or player.state.velocity != _held_state_velocity:
+			player.set_velocity_now(_held_velocity)
+
+
+func _holding(effect: String) -> bool:
+	for effects in _holds.values():
+		if effect in effects:
+			return true
+	return false
 
 
 func hold_for_dev(on: bool) -> void:
@@ -792,9 +833,9 @@ func _on_flow_changed(_state: String) -> void:
 	if playing and not launch_take.busy():
 		_say_first_control()
 	if keyboard != null:
-		keyboard.enabled = playing
+		keyboard.enabled = playing and not _holding("input")
 		keyboard.walk = false
-	capture_mouse(playing)
+	capture_mouse(playing and not _holding("mouse"))
 	if playing:
 		var holder := get_viewport().gui_get_focus_owner()
 		if holder != null:
@@ -803,9 +844,9 @@ func _on_flow_changed(_state: String) -> void:
 
 func walk_input(live: bool) -> void:
 	if keyboard != null:
-		keyboard.enabled = live
+		keyboard.enabled = live and not _holding("input")
 		keyboard.walk = live
-	capture_mouse(live)
+	capture_mouse(live and not _holding("mouse"))
 
 
 func _take_live() -> bool:
@@ -1032,120 +1073,6 @@ func settings_store():
 	return _settings_store
 
 
-func apply_saved_display(args: Array = []) -> void:
-	var launch: Array = args if not args.is_empty() else Array(CliFlags.args())
-	var saved = settings_store()
-	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and GraphicsPreset.PRESETS.has(String(arg).trim_prefix("--preset="))):
-		set_quality(saved.quality())
-	if launches_fullscreen(saved.fullscreen(), Array(CliFlags.args(true))):
-		set_fullscreen(true)
-	set_reduced_motion(saved.reduced_motion())
-	set_reduce_flashes(saved.reduce_flashes())
-	set_frame_smoothing(saved.frame_smoothing())
-	set_wide_picture(saved.wide_picture())
-
-
-func set_quality(level: int) -> void:
-	var preset := "low" if level == 1 else "high"
-	if GraphicsPreset.current != preset:
-		GraphicsPreset.apply(preset)
-
-
-static func set_motion_statics(on: bool) -> void:
-	EnemyMotion.motion_scale = 0.0 if on else 1.0
-	HighdraftFx.preferred = on
-	AbilityBar.reduced_motion = on
-	UiTokens.reduced_motion = on
-	AimReticle.reduced_motion = on
-	RewardView.reduced_motion = on
-	MossBubble.reduced_motion = on
-	preload("res://src/ui/caller_tile.gd").reduced_motion = on
-	ClassCard.reduced_motion = on
-	PilotAntics.reduced_motion = on
-	ClassPreview.reduced_motion = on
-	BossPlate.reduced_motion = on
-	WorldFx.preferred = on
-	preload("res://src/presentation/spillway_scenery.gd").set_water_calm(on)
-	preload("res://src/presentation/flourish_player.gd").reduced_motion = on
-
-
-func set_reduced_motion(on: bool) -> void:
-	set_motion_statics(on)
-	if is_instance_valid(WorldFx.current):
-		WorldFx.current.set_quality(WorldFx.current.low, on)
-	if presentation != null and presentation.get("juice") != null:
-		presentation.juice.set_reduced_motion(on)
-		presentation.player_fx.reduced_motion = on
-	elif camera != null:
-		camera.reduced_motion = on
-	for node in find_children("*", "Node3D", true, false):
-		if node.get_script() == HighdraftFx:
-			node.reduced_motion = on
-
-
-func set_reduce_flashes(on: bool) -> void:
-	FlashGuard.on = on
-	if is_inside_tree():
-		for p in get_tree().get_nodes_in_group(FxLibrary.HEAT_GROUP):
-			FxLibrary.set_heat(p)
-
-
-func set_frame_smoothing(on: bool) -> void:
-	frame_smoothing = on
-	var smooth := on and not test_mode and _windowed()
-	for raw in CliFlags.values_of("--smoothing=", true):
-		if raw == "0" or raw == "1":
-			smooth = raw == "1"
-	_smooth(smooth)
-
-
-func set_wide_picture(on: bool) -> void:
-	wide_picture = on
-	if not is_inside_tree():
-		return
-	var window := get_tree().root
-	if not window.size_changed.is_connected(_fit_picture):
-		window.size_changed.connect(_fit_picture)
-	_fit_picture()
-
-
-func _fit_picture() -> void:
-	var window := get_tree().root
-	var fill := wide_fills(wide_picture, not test_mode and _windowed(), Array(CliFlags.args(true)), window.size)
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if fill else Window.CONTENT_SCALE_ASPECT_KEEP
-
-
-static func wide_fills(wish: bool, played_window: bool, args: Array, size: Vector2i) -> bool:
-	var fill := wish and played_window
-	for arg in args:
-		if arg == "--wide=0" or arg == "--wide=1":
-			fill = arg == "--wide=1"
-	return fill and size.y > 0 and size.x * 9 > size.y * 16
-
-
-func _smooth(on: bool) -> void:
-	if not is_inside_tree() or get_tree().physics_interpolation == on:
-		return
-	get_tree().physics_interpolation = on
-	Engine.physics_jitter_fix = 0.0 if on else float(ProjectSettings.get_setting("physics/common/physics_jitter_fix", 0.5))
-	reset_physics_interpolation()
-
-
-func set_fullscreen(on: bool) -> void:
-	if not _windowed():
-		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
-
-
-# Godot consumes --windowed before user args reach GDScript, so --fullscreen=0 overrides the saved setting.
-func launches_fullscreen(wanted: bool, args: Array) -> bool:
-	if "--fullscreen=0" in args or "--fullscreen=1" in args:
-		return args.rfind("--fullscreen=1") > args.rfind("--fullscreen=0")
-	if test_mode or _launch_flag("--self-play"):
-		return false
-	return wanted
-
-
 func pad_screen_key(event: InputEvent) -> int:
 	if not (event is InputEventJoypadButton) or not event.pressed:
 		return KEY_NONE
@@ -1210,11 +1137,7 @@ func mouse_captured() -> bool:
 
 
 func menu_held() -> bool:
-	return _dev_held or get_meta("menu_held", false)
-
-
-func set_menu_held(held: bool) -> void:
-	set_meta("menu_held", held)
+	return _dev_held or not _holds.is_empty()
 
 
 func recapture_mouse() -> void:
@@ -1262,7 +1185,7 @@ func _dev_key(key: int) -> bool:
 		return false
 	match key:
 		KEY_F3:
-			toggle_interpolation()
+			display.toggle_interpolation()
 			return true
 		KEY_F4:
 			var saved := dump_tuning()
@@ -1270,7 +1193,7 @@ func _dev_key(key: int) -> bool:
 			return true
 		KEY_F1:
 			panel.visible = not panel.visible
-			capture_mouse(not panel.visible and flow.in_play())
+			capture_mouse(not panel.visible and flow.in_play() and not _holding("mouse"))
 			return true
 	return false
 

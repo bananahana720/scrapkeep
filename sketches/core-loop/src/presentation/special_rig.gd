@@ -1,6 +1,7 @@
 extends Node
 
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 const CLIPS := {
 	"foreman": {"loop": "idle", "tell": "tell", "break": "break"},
 	"dispatcher": {"loop": "idle", "tell": "tell", "break": "break"},
@@ -46,7 +47,7 @@ static func attach(enemy: Node, model: Node, special: String) -> Node:
 static func seat(enemy: Node, pivot: Node3D, path: String, special: String) -> Node3D:
 	if not EnemyMotion.active() or not ResourceLoader.exists(path):
 		return null
-	var model := (load(path) as PackedScene).instantiate() as Node3D
+	var model := ModelFile.scene(path).instantiate() as Node3D
 	pivot.add_child(model)
 	if attach(enemy, model, special) == null:
 		pivot.remove_child(model)
@@ -74,7 +75,7 @@ func _play(clip: String, loop: bool) -> void:
 	if loop:
 		_loop = clip
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-		if EnemyMotion.motion_scale <= 0.0:
+		if Comfort.reduced_motion:
 			_ease_to_rest()
 			return
 	_ease_left = 0.0

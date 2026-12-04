@@ -9,6 +9,7 @@ const Push := preload("res://tests/support/push.gd")
 const CampSkee := preload("res://src/world/camp_skee.gd")
 const CampTrial := preload("res://src/world/camp_trial.gd")
 const CampSandbox := preload("res://src/world/camp_sandbox.gd")
+const MetRecord := preload("res://src/core/met_record.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The walkable camp (camp_hub.gd) on the real title:
@@ -114,19 +115,18 @@ func _run() -> void:
 	_t.check("the hub is not built before the first walk", not _hub.built, "")
 	_t.check("the title ball is frozen", player.frozen(), "")
 	# A run marks kinds as met before the camp is ever opened (the listener is wired at setup, once).
-	var Picker := preload("res://src/ui/camp_enemy_picker.gd")
-	_t.check("nothing is met before any spawn", not Picker.met_of(_game).has("chaser"), str(Picker.met_of(_game)))
+	_t.check("nothing is met before any spawn", not MetRecord.met_of(_game, CampSandbox.kinds()).has("chaser"), str(MetRecord.met_of(_game, CampSandbox.kinds())))
 	# Spawners add a body to the tree before announcing it; so do these stand-ins.
 	var ghost := Node3D.new()
 	_game.add_child(ghost)
 	_game.events.enemy_spawned.emit(ghost, "chaser")
-	_t.check("an enemy_spawned before any camp visit marks it met", Picker.met_of(_game).has("chaser") and not _hub.built, str(Picker.met_of(_game)))
-	Picker.watch(_game)
+	_t.check("an enemy_spawned before any camp visit marks it met", MetRecord.met_of(_game, CampSandbox.kinds()).has("chaser") and not _hub.built, str(MetRecord.met_of(_game, CampSandbox.kinds())))
+	MetRecord.watch(_game)
 	var called := Node3D.new()
 	called.set_meta("sandbox_slot", 0)
 	_game.add_child(called)
 	_game.events.enemy_spawned.emit(called, "lobber")
-	_t.check("watch is idempotent and a sandbox call marks nothing", not Picker.met_of(_game).has("lobber"), str(Picker.met_of(_game)))
+	_t.check("watch is idempotent and a sandbox call marks nothing", not MetRecord.met_of(_game, CampSandbox.kinds()).has("lobber"), str(MetRecord.met_of(_game, CampSandbox.kinds())))
 	ghost.free()
 	called.free()
 
@@ -171,6 +171,13 @@ func _run() -> void:
 		var top: float = _hub.plaza_top(Vector2(holder.position.x, holder.position.z))
 		_t.near("%s stands on the plaza's top" % toy, foot, top, 0.01)
 	_t.check("the settings console has a socket", _hub.has_socket("camp_settings_console", "interact"), "")
+	for feature_name in ["CampSkee", "CampTrial", "CampRing"]:
+		var feature: Node = _hub.root.get_node_or_null(feature_name)
+		_t.check("%s keeps its bests in the game's profile" % feature_name, feature != null and feature.records.profile == _game.ctx.profile, "")
+	_t.check("the hub reads the game's profile through its camp records", _hub.camp_records.profile == _game.ctx.profile
+		and _hub.camp_records.tune_ids() == _game.ctx.profile.tune_ids(), "")
+	_hub.camp_records.settle("camp_hub_test.settled")
+	_t.check("a camp settle marks the game's profile", _game.ctx.profile.is_settled("camp_hub_test.settled"), "")
 	# Every socket a camp feature reads: socket() answers IDENTITY for a missing one, which puts the
 	# station or sensor at the world origin, about 4 km from the camp, without an error.
 	var wanted := {"camp_skee_lane": ["interact", "score", "start", "return_exit"],

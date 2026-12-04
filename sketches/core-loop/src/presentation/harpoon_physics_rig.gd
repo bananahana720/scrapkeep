@@ -1,8 +1,9 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 
 const DEFAULT_SEGMENTS := 20
@@ -45,13 +46,12 @@ static func reset_for_tests() -> void:
 
 
 static func is_reduced_motion(override_flag := false) -> bool:
-	return override_flag or EnemyMotion.motion_scale <= 0.0
+	return override_flag or Comfort.reduced_motion
 
 
 
 class CableSolver extends RefCounted:
 	var segments: int = DEFAULT_SEGMENTS
-	var reduced_motion := false
 
 	var phase: int = PHASE_IDLE
 	var phase_age := 0.0
@@ -131,7 +131,7 @@ class CableSolver extends RefCounted:
 		_was_taut = false
 
 	func _calm() -> bool:
-		return EnemyMotion.motion_scale <= 0.0 or reduced_motion
+		return Comfort.reduced_motion
 
 	func step(delta: float, from: Vector3, to: Vector3, taut: bool) -> void:
 		var dt := clampf(delta, 0.0, 0.05)
@@ -260,7 +260,7 @@ class HarpoonHead extends MeshInstance3D:
 		core_node = MeshInstance3D.new()
 		core_node.name = "LiveCore"
 		core_node.mesh = c_mesh
-		_core_mat = Palette.solid(Palette.ARC, 1.35)
+		_core_mat = PaletteMaterials.solid(Palette.ARC, 1.35)
 		_core_mat.roughness = 0.25
 		_core_mat.metallic = 0.2
 		core_node.material_override = _core_mat
@@ -292,16 +292,16 @@ class HarpoonHead extends MeshInstance3D:
 				clamp_impulse = 0.0
 			"bite":
 				target_jaw_angle = JAW_ANGLE_BITE
-				if trigger_clamp and not (reduced_motion or EnemyMotion.motion_scale <= 0.0):
+				if trigger_clamp and not (reduced_motion or Comfort.reduced_motion):
 					clamp_impulse = 1.0
-				elif reduced_motion or EnemyMotion.motion_scale <= 0.0:
+				elif reduced_motion or Comfort.reduced_motion:
 					jaw_angle = JAW_ANGLE_BITE
 					clamp_impulse = 0.0
 			"world":
 				target_jaw_angle = JAW_ANGLE_WORLD
-				if trigger_clamp and not (reduced_motion or EnemyMotion.motion_scale <= 0.0):
+				if trigger_clamp and not (reduced_motion or Comfort.reduced_motion):
 					clamp_impulse = 0.7
-				elif reduced_motion or EnemyMotion.motion_scale <= 0.0:
+				elif reduced_motion or Comfort.reduced_motion:
 					jaw_angle = JAW_ANGLE_WORLD
 					clamp_impulse = 0.0
 			_:
@@ -310,7 +310,7 @@ class HarpoonHead extends MeshInstance3D:
 
 	func step_head(delta: float, live: bool, reduced_motion := false, accent_color := Color(-1.0, 0.0, 0.0, 0.0)) -> void:
 		var dt := clampf(delta, 0.0, 0.05)
-		var calm := reduced_motion or EnemyMotion.motion_scale <= 0.0
+		var calm := reduced_motion or Comfort.reduced_motion
 		live_pulse_age += dt
 		if calm:
 			jaw_angle = target_jaw_angle
@@ -393,7 +393,7 @@ static func make_spool() -> FairleadSpool:
 
 static func metal_material() -> StandardMaterial3D:
 	if _metal_mat == null:
-		_metal_mat = Palette.solid(Color.WHITE, 0.0)
+		_metal_mat = PaletteMaterials.solid(Color.WHITE, 0.0)
 		_metal_mat.vertex_color_use_as_albedo = true
 		_metal_mat.roughness = 0.42
 		_metal_mat.metallic = 0.58
@@ -405,7 +405,7 @@ static func metal_material() -> StandardMaterial3D:
 
 static func spool_material() -> StandardMaterial3D:
 	if _spool_mat == null:
-		_spool_mat = Palette.solid(Color.WHITE, 0.0)
+		_spool_mat = PaletteMaterials.solid(Color.WHITE, 0.0)
 		_spool_mat.vertex_color_use_as_albedo = true
 		_spool_mat.roughness = 0.46
 		_spool_mat.metallic = 0.52

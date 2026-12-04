@@ -3,7 +3,6 @@ extends "res://src/combat/enemy.gd"
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
@@ -105,32 +104,25 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 			mi.set_surface_override_material(part.body, _material)
 
 
-static var _warned_asset := false
-static var _shared: Array = []
-
-
 static func _parts() -> Array:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var visor := Palette.solid(ACCENT, 3.0)
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb"), "chaser", func(root: Node) -> Array: return _cast(root))
+
+
+static func _cast(root: Node) -> Array:
+	var out: Array = []
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	var visor := PaletteMaterials.solid(ACCENT, 3.0)
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := -1
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("chaser: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "chaser")
 			if slot == "fleet_paint":
 				body = i
 			mesh.surface_set_material(i, visor if slot == "requisition_tag" else charcoal)
-		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body})
-	scene.free()
-	return _shared
+		out.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body})
+	return out
 
 
 static func stage_speed(stage: int) -> float:
@@ -206,7 +198,7 @@ func _physics_process(delta: float) -> void:
 				if _vaulting:
 					velocity = _vault_launch
 					if world_root != null and is_inside_tree():
-						FxLibrary.burst(world_root, "steam_puff", global_position, 5)
+						burst(world_root, "steam_puff", global_position, 5)
 		State.LUNGE:
 			var tele := telegraph()
 			if tele == null:
@@ -436,8 +428,8 @@ func _air_parry(kill_now: bool) -> void:
 		if player.has_method("refresh_air"):
 			player.refresh_air()
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", global_position, 14)
-		FxLibrary.burst(world_root, "spark_core", global_position, 10, Palette.SAND)
+		burst(world_root, "brass_spark", global_position, 14)
+		burst(world_root, "spark_core", global_position, 10, Palette.SAND)
 	if kill_now:
 		take_damage(hp + 1.0)
 

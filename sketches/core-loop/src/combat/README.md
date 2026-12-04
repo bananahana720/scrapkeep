@@ -8,6 +8,12 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 | --- | --- |
 | `combat.gd` | the entry script: the spawner API, the pattern API for parts, the fire and special loop, the shoulder hook, the stage reset |
 | `weapon_driver.gd` | the weapon trigger, cadence, magazine/reload, charge/beat/window state machine and read-only reticle snapshot owned by `combat.gd` |
+| `hero_hooks.gd` | Sable's kinetic orbit pylon and vault-kick charge, Rivet's sixth hot round ricochet and Kest's fuse-spark trace, owned by `combat.gd` as `hero_hooks` |
+| `consumable_runtime.gd` | the consumables in play: dropped cartridges, the C-key use, Nitro Siphon, Overclock Card, Foreman Memo, Anchor Flare balloons and the counter-kill drop roll, owned by `combat.gd` as `consumables` |
+| `tally_kit.gd` | Tally's kit: the cards and their pressure, the gather plate, the ledger clips and clip post, the stamp ink, the three set pieces and their settles, and the kit's discovery cards, owned by `combat.gd` as `tally_kit` |
+| `cannon_kit.gd` | the Remembered Cannon's kit: the committed lanes and set-piece calls, the walk, the wake, the recital, the lane paint, the Lane Charge line, the recoil surf and the piton stake, owned by `combat.gd` as `cannon` |
+| `micro_mutations.gd` | the parts' micro-mutations (tread plating, long spool, dash vane, boost coil, loose trigger, long barrel) and the cross-system synergies (ricochet canyon, demolition derby, pendulum tesla, thermobaric dunk, gravity ledger, catalyst cartridge), with their counts, owned by `combat.gd` as `micro_mutations` |
+| `grapple_mutations.gd` | the grapple mutations: the hot wire, the det cord, the live bus, the tether slam, the dragnet siphon, the wrecking flail and the sonic snap sling, owned by `combat.gd` as `grapple_muts` |
 | `pattern.gd` | the emission pattern Resource and the transformer catalogue |
 | `weapons.gd` | the base pattern per weapon, strike kinds, colours, overdrive and the pylon discharge |
 | `hitscan.gd` | the shared aim query every weapon reads |
@@ -23,7 +29,7 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 
 ## Spawner API
 
-`spawn_enemy(kind, at) -> Node3D` adds the enemy under `ctx.root` at `at`, wires its committed hits to `run.damage(amount, kind)` and its death to `run.record_kill(kind, at, scrap)`, then emits `enemy_spawned`. Pass a point with clearance, for example `ctx.terrain.drop_point(x, z, 3.6)` for the miniboss. The spawner does not check `ctx.calm`; a caller that spawns on its own schedule checks it, as the director does.
+`spawn_enemy(kind, at) -> Node3D` adds the enemy under `ctx.root` at `at`, wires its committed hits to `run.damage(amount, kind)` and its death to `run.record_kill(kind, at, scrap, source, tags)` (a fuse kill records none), then emits `enemy_spawned`. Pass a point with clearance, for example `ctx.terrain.drop_point(x, z, 3.6)` for the miniboss. The spawner does not check `ctx.calm`; a caller that spawns on its own schedule checks it, as the director does.
 
 On `stage_content_cleared` (reason `arena` on arena entry, `arena_retry` on every arena retry, handled alike, before the boss module's `enter_arena`) combat frees every node in `enemy`, `enemy_shot` and `telegraph`, out of its group at once; a boss module spawns its adds after that call. The class kit's fire cooldown, special cooldown and overdrive reset there too, as they do on a stage retry, so a special on cooldown at death is ready in the retried fight.
 
@@ -65,7 +71,7 @@ A weapon's volley is a `pattern.gd` Resource. Parts never touch weapon code; the
 
 - `ctx.spawner.register_part(part_id, transformer_ids: Array)` says a part applies these transformers. Call it from `build.setup(ctx)`, since combat is set up first. A part whose id is itself a transformer id needs no registration.
 - Each entry in `run.parts` applies its transformers once, so a part taken twice applies twice. Combat recomputes every pattern from `run.parts` on `part_gained`, `run_started` and `stage_entered`. The recompute is idempotent, so a retry restores the build exactly. Do not apply transformers yourself.
-- `transformer_ids()` lists the ids. `transformer_info(id)` returns `{label, text}` for gate and fabricator wording.
+- `transformer_ids()` lists the ids.
 - `pattern(weapon_id)` returns a copy of a weapon's current pattern. `active_transformers()` returns the ids the current parts apply.
 
 | Id | Label | Effect per stack |

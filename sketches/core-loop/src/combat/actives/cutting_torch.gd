@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 
@@ -108,7 +108,7 @@ func _commit() -> void:
 		lanes.append(lane)
 		ctx.player.indicator.set_shape(LAYER % i, ctx.player.yours(lane.duplicate()))
 		if not guiding:
-			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, ActiveFx.peak(COLOR))
+			combat.effects.arc(from + Vector3.UP * LIFT, lane["to"] + Vector3.UP * LIFT, FlashGuard.peak(COLOR))
 
 
 func _reach(from: Vector3, dir: Vector3) -> Vector3:
@@ -127,8 +127,8 @@ func _cut(delta: float) -> void:
 		var bite := maxf(CUT_DAMAGE * _burn / BURN, _plate(enemy))
 		if heat >= bite:
 			cuts += 1
-			combat.effects.spark(enemy.global_position + Vector3.UP, ActiveFx.peak(COLOR))
-			combat._hit(enemy, KIND, heat, enemy.global_position - ctx.player.ball_position(), KNOCK, "", SOURCE, IMPACT)
+			combat.effects.spark(enemy.global_position + Vector3.UP, FlashGuard.peak(COLOR))
+			combat.deal_hit(enemy, KIND, heat, enemy.global_position - ctx.player.ball_position(), KNOCK, "", SOURCE, IMPACT)
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
@@ -143,8 +143,8 @@ func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	_glow[id] = shown
 	var hot := float(shown) / HEAT_STEPS
 	var at := enemy.global_position
-	combat.effects.ring(at + Vector3.UP * 0.3, enemy_girth(enemy, DEFAULT_GIRTH) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
-	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	combat.effects.ring(at + Vector3.UP * 0.3, enemy_girth(enemy, DEFAULT_GIRTH) + GLOW_REACH * (1.0 - hot), FlashGuard.peak(GLOW_COLD.lerp(COLOR, hot)))
+	combat.effects.spark(at + Vector3.UP, FlashGuard.peak(GLOW_COLD.lerp(COLOR, hot)))
 	ctx.events.active_heat.emit(ID, at, hot)
 
 
@@ -157,11 +157,9 @@ func _in_lanes(enemy: Node3D) -> bool:
 
 
 func _plate(enemy: Node3D) -> float:
-	if enemy.has_method("fight") and enemy.fight() == "posture":
+	if combat.fights_posture(enemy):
 		return 0.0
-	if enemy.has_method("plating_for"):
-		return maxf(0.0, enemy.plating_for(KIND, "") - combat.shred_of(enemy))
-	return 0.0
+	return combat.plating_after_shred(enemy, KIND, "")
 
 
 func _erase() -> void:

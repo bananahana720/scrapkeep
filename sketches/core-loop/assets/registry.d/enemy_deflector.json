@@ -1,0 +1,13 @@
+{
+ "assets": [
+  {
+   "path": "res://assets/models/world_one/enemy_deflector.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/deflector.gd (load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/enemy_deflector.py"
+   }
+  }
+ ]
+}

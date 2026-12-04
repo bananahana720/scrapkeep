@@ -66,7 +66,7 @@ const FREE_SLICE_USEC := 1500
 const MERGE_CHUNK := 4
 
 static var file_overrides := {}
-# Main thread only: Godot headless Dummy rasterizer mesh RIDs are not thread-safe.
+# quirk: Main thread only: Godot headless Dummy rasterizer mesh RIDs are not thread-safe.
 static var _meshes := {}
 static var _cache_owner := ""
 static var _requested := {}
@@ -153,7 +153,7 @@ class Context:
 		var what: String = SetDressing.blocked(sites._keepouts, p, margin)
 		if what != "":
 			return what
-		for row: Dictionary in sites._cells.get(ParkSites._cell(p), []):
+		for row: Dictionary in sites.rows_near(p):
 			if blocks_props(row) and not ground_rows.has(row.get("id")) and not (low_ok and low_rows.has(row.get("id"))) and ParkMap.footprint_contains(row, p, margin):
 				return "built row " + String(row.get("id", "?"))
 		for row: Dictionary in stamped:
@@ -198,7 +198,7 @@ static func stage_of(id: String) -> int:
 static func world_for(id: String) -> Dictionary:
 	var map := ParkMap.new("res://src/world/park/%s.json" % id)
 	var dir := ParkTerrain.bake_dir(id)
-	var heights := ParkTerrain._read_zstd(dir + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
+	var heights := ParkTerrain.baked_heights(id)
 	var holes := FileAccess.get_file_as_bytes(dir + "/holes.bin")
 	var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 	var under := PackedFloat32Array()
@@ -286,7 +286,7 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 			var lightning: bool = String(ev.get("kind", "")) == "lightning"
 			var hazard_m = effect.get("hazard_m")
 			c.events.append({"id": String(ev.get("id", event_site)), "site": site, "half": half,
-				"box": not lightning or EventDirector._park_ground(ev),
+				"box": not lightning or EventDirector.holds_ground(ev),
 				"strike": maxf(0.0, float(effect.get("strike_m", 0.0))) if lightning else -1.0,
 				"hazard": maxf(0.0, float(hazard_m[0])) if hazard_m is Array and not (hazard_m as Array).is_empty() else -1.0,
 				"hold": maxf(0.0, float(ev.get("hold_clear_m", 0.0)))})
@@ -1347,7 +1347,7 @@ static func _batch(holder: Node3D, label: String, mesh: Mesh, members: Array, fi
 	_ranges(view, [begin_end[0], float(begin_end[1]) + spread], margin)
 	_tag(view, first, lod, false)
 	view.set_meta("dress_count", members.size())
-	# Godot headless Dummy renderer keeps no MultiMesh transforms for readback.
+	# quirk: Godot headless Dummy renderer keeps no MultiMesh transforms for readback.
 	view.set_meta("dress_members", members)
 	holder.add_child(view)
 
@@ -1474,7 +1474,7 @@ static func _mesh(path: String) -> Mesh:
 	if _meshes.has(path):
 		return _meshes[path]
 	var mesh: Mesh = null
-	var packed = ResourceLoader.load_threaded_get(_requested[path]) if _requested.has(path) else load(ModelVariants.path(path))
+	var packed = ResourceLoader.load_threaded_get(_requested[path]) if _requested.has(path) else ModelFile.scene(ModelVariants.path(path))
 	_requested.erase(path)
 	if packed is PackedScene:
 		var scene: Node = (packed as PackedScene).instantiate()
@@ -1489,7 +1489,7 @@ static func _mesh(path: String) -> Mesh:
 	return mesh
 
 
-# Godot imports glTF COLOR_0 with an albedo-white material that ignores vertex color; copying meshes stalls on renderer readback.
+# quirk: Godot imports glTF COLOR_0 with an albedo-white material that ignores vertex color; copying meshes stalls on renderer readback.
 static func style_view(view: GeometryInstance3D) -> void:
 	view.material_override = _vertex_material()
 
@@ -1684,7 +1684,7 @@ func _take() -> void:
 	_reads = _uncached(out["paths"])
 
 
-# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
+# quirk: Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func _uncached(paths: Array) -> Array:
 	var out := paths.filter(func(path: String): return not _meshes.has(path))
 	if not AppShell.headless():

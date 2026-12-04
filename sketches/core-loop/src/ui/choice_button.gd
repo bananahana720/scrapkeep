@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 
 const KEY_H := 26.0
@@ -32,7 +33,7 @@ func _init(action_id := "", key_id := "", words := "") -> void:
 	_name_for_readers()
 
 
-# Godot enables _process automatically when defined; keep it off unless waiting.
+# quirk: Godot enables _process automatically when defined; keep it off unless waiting.
 func _ready() -> void:
 	set_process(waiting)
 
@@ -135,4 +136,4 @@ func _draw_dots() -> void:
 
 
 func _less_motion() -> bool:
-	return UiTokens.reduced_motion
+	return Comfort.reduced_motion

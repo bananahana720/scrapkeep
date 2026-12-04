@@ -2,6 +2,7 @@ extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Devices := preload("res://src/core/devices.gd")
@@ -54,7 +55,7 @@ func setup(ctx_ref, combat_ref, ultimate_ref) -> void:
 	ultimate = ultimate_ref
 	name = "SableStakes"
 	_body_mesh = _dressed(PropMeshes.sable_stake_body(), PropMeshes.salvage_wear_material(Palette.COPPER, Palette.BRASS.lightened(0.18), Palette.ARC, 0.56, 0.48, 1.35, "sable_stake", 1.2))
-	_ring_mesh = _dressed(PropMeshes.sable_stake_ring(), Palette.unshaded(Palette.ARC))
+	_ring_mesh = _dressed(PropMeshes.sable_stake_ring(), PaletteMaterials.unshaded(Palette.ARC))
 	ctx.events.grapple_fired.connect(_on_hooked)
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): fold())
 	ctx.events.stage_content_cleared.connect(func(_reason: String): fold())
@@ -156,14 +157,14 @@ func _on_hooked(_at: Vector3) -> void:
 	rec["stakes_hooked"] = hooked
 	ctx.run.set_meta("ultimate_record", rec)
 	if ctx.run_log != null:
-		ctx.run_log._close_ultimate()
+		ctx.run_log.close_ultimate()
 
 
 func arc(at: Vector3, targets: int, damage: float, radius := 10.0) -> int:
 	var picks: Array = combat.nearest_enemies(at, radius, targets)
 	for enemy in picks:
 		combat.effects.arc(at, enemy.global_position, Palette.ARC)
-		combat._ult_hit(enemy, "arc", damage, at, false)
+		combat.ult_hit(enemy, "arc", damage, at, false)
 	return picks.size()
 
 
@@ -217,7 +218,7 @@ func step(delta: float) -> void:
 func _sentry_volley() -> void:
 	var picks: Array = []
 	for stake in nodes:
-		var target = combat._nearest(stake.global_position, SENTRY_REACH, [])
+		var target = combat.nearest_enemy(stake.global_position, SENTRY_REACH, [])
 		if target != null:
 			picks.append([stake.global_position.distance_to(target.global_position), stake, target])
 	picks.sort_custom(func(a, b): return a[0] < b[0])

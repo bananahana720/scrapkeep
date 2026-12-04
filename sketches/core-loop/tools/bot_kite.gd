@@ -23,7 +23,7 @@ const PARK_LINE_ELEMENTS := ["grind_line", "elevated_line", "flow_line", "rail"]
 var driver
 var _target: Node3D = null
 var _anchor := Vector3.INF
-var _note_ref = null
+var _note_seen = null
 var _dir := 1.0
 var _state := "circle"
 var _state_clock := 0.0
@@ -45,7 +45,7 @@ func _init(driver_ref) -> void:
 
 
 func _count_ride() -> void:
-	var first_contact = driver._note.get("first_contact_s")
+	var first_contact = driver.noted("first_contact_s")
 	if first_contact != null and float(driver.game.run.stage_time) - float(first_contact) <= driver.CONTACT_WINDOW_S:
 		driver._count("line_rides")
 
@@ -63,14 +63,15 @@ func step(delta: float, terrain: bool) -> void:
 	var game = driver.game
 	driver._welcome_ring_at = Vector3.INF
 	var ball: Vector3 = game.player.ball_position()
-	if not is_same(_note_ref, driver._note):
-		_note_ref = driver._note
+	var note_seen := [driver.stage_notes.size(), driver.noted("stage")]
+	if _note_seen != note_seen:
+		_note_seen = note_seen
 		_anchor = Vector3.INF
 		_state = "circle"
 		_circle_clock = 0.0
 	if not is_instance_valid(_target) or (_target.has_method("is_dead") and _target.is_dead()):
 		_target = _pick(ball)
-	var first_contact = driver._note.get("first_contact_s")
+	var first_contact = driver.noted("first_contact_s")
 	if _anchor == Vector3.INF and first_contact != null:
 		_anchor = _make_anchor(ball)
 	if _anchor == Vector3.INF:
@@ -97,8 +98,8 @@ func step(delta: float, terrain: bool) -> void:
 		if _circle_gap > CIRCLE_GAP_S:
 			_circle_clock = 0.0
 	if terrain:
-		if driver._note.get("lines_in_reach") == null:
-			driver._note["lines_in_reach"] = 0
+		if driver.noted("lines_in_reach") == null:
+			driver.set_note("lines_in_reach", 0)
 		_line_gap -= delta
 		if _terrain(delta, ball, at):
 			return
@@ -140,8 +141,8 @@ func _make_anchor(ball: Vector3) -> Vector3:
 			best_rise = rise
 		if rise < RING_RISE:
 			break
-	driver._note["anchor_rise"] = snappedf(best_rise, 0.1)
-	driver._note["anchor_off"] = snappedf(driver._flat(best, want), 0.1)
+	driver.set_note("anchor_rise", snappedf(best_rise, 0.1))
+	driver.set_note("anchor_off", snappedf(driver._flat(best, want), 0.1))
 	return driver._ground_point(best.x, best.z)
 
 
@@ -177,7 +178,7 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 				return false
 			var line := _nearest_line(ball)
 			if not line.is_empty():
-				driver._note["lines_in_reach"] = maxi(int(driver._note["lines_in_reach"]), 1)
+				driver.set_note("lines_in_reach", maxi(int(driver.noted("lines_in_reach")), 1))
 				_line_goal = line["at"]
 				_line_kind = line["kind"]
 				_state = "line"
@@ -210,7 +211,7 @@ func _terrain(delta: float, ball: Vector3, at: Vector3) -> bool:
 					_hook_counted = true
 					_swung = true
 					_count_ride()
-					driver._note["lines_in_reach"] = maxi(int(driver._note["lines_in_reach"]), 1)
+					driver.set_note("lines_in_reach", maxi(int(driver.noted("lines_in_reach")), 1))
 			else:
 				_hook_counted = false
 			if _state_clock <= 0.0 and not kit.hooked:

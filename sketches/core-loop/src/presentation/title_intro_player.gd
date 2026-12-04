@@ -6,7 +6,6 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
@@ -46,6 +45,7 @@ const ROLLCALL := [["runner_gunner", "RIVET", "Never misses."], ["demolitions_ca
 const POSTCARD_SKY_CURVE := 0.45
 const POSTCARD_WATER_COLORS := [Color("1a4d58"), Color("639294")]
 
+var label_font: Font
 var host: Node
 var camera: Camera3D
 var environment: Environment
@@ -70,7 +70,7 @@ var _overlay: Control
 var _lines: Control
 var _saved := {}
 var _tweens: Array[Tween] = []
-# Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
+# quirk: Shared session-wide: freeing per-opening material copies tripped Godot headless renderer.
 static var _finishes := {}
 var _catcher: Node
 var _antics
@@ -706,7 +706,7 @@ func _screen() -> Vector2:
 func _label(text: String, font_size: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiFonts.bold())
+	label.add_theme_font_override("font", label_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:

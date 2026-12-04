@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { processId, processLive } from "./proc.mjs";
 
 function slotRoot() {
   return path.join(process.env.SCRAPKEEP_LOCK_DIR || "/tmp", "scrapkeep-sketch-smoke.slots");
@@ -24,7 +25,6 @@ export function machineSlotCount(env = process.env) {
   return slots;
 }
 
-export const FOREIGN_CLAIM_MAX_MS = 3 * 60 * 60 * 1000;
 export const HEARTBEAT_MS = 15_000;
 export const STALE_CLAIM_MS = 90_000;
 
@@ -32,14 +32,9 @@ function slotOwner(slot) {
   try {
     const owner = readdirSync(slot).find((name) => name.startsWith("claim-"));
     if (!owner) return null;
-    const pid = Number(readFileSync(path.join(slot, owner), "utf8"));
-    if (!Number.isSafeInteger(pid) || pid < 1) throw new Error(`invalid slot pid in ${slot}`);
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if (error.code === "ESRCH") return { owner, alive: false };
-      if (error.code !== "EPERM") throw error;
-    }
+    const live = processLive(readFileSync(path.join(slot, owner), "utf8"));
+    if (live === null) throw new Error(`invalid slot pid in ${slot}`);
+    if (!live) return { owner, alive: false };
     const age = Date.now() - statSync(path.join(slot, owner)).mtimeMs;
     return { owner, alive: age < STALE_CLAIM_MS };
   } catch (error) {
@@ -70,17 +65,25 @@ function touch(target) {
   }
 }
 
-function sweepStaleWaiters(directory, own) {
+const TICKET = /^claim-\d+-([1-9]\d*)-\d+-./;
+
+function slotsAhead(directory, own) {
+  let ahead = 0;
   for (const name of readdirSync(directory)) {
     if (!name.startsWith("claim-") || name === own) continue;
     const dir = path.join(directory, name);
     try {
-      if (Date.now() - statSync(dir).mtimeMs < STALE_CLAIM_MS) continue;
+      if (Date.now() - statSync(dir).mtimeMs < STALE_CLAIM_MS) {
+        if (name < own && processLive(readFileSync(path.join(dir, name), "utf8")) === true)
+          ahead = Math.max(ahead, Number(TICKET.exec(name)?.[1] ?? Infinity));
+        continue;
+      }
       releaseSlot(dir, name);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
   }
+  return ahead;
 }
 
 export const QUIET_HOLD = "scrapkeep-quiet-hold";
@@ -94,16 +97,10 @@ function quietRoot() {
 export function quietHolder(directory = quietRoot()) {
   const file = path.join(directory, QUIET_HOLD);
   try {
-    const pid = Number(readFileSync(file, "utf8"));
-    if (!Number.isSafeInteger(pid) || pid < 1) return null;
+    const pid = processId(readFileSync(file, "utf8"));
+    if (pid === null) return null;
     if (Date.now() - statSync(file).mtimeMs > QUIET_MAX_MS) return null;
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if (error.code === "ESRCH") return null;
-      if (error.code !== "EPERM") throw error;
-    }
-    return pid;
+    return processLive(pid) ? pid : null;
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -127,7 +124,7 @@ export function holdQuietSync({
   const late = () => Date.now() - started > timeoutMs;
   const release = () => {
     try {
-      if (Number(readFileSync(file, "utf8")) === pid) unlinkSync(file);
+      if (processId(readFileSync(file, "utf8")) === pid) unlinkSync(file);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
@@ -215,7 +212,7 @@ export async function acquireSlot({
     throw new Error("slots must be a positive integer");
   mkdirSync(directory, { recursive: true });
   const started = Date.now();
-  const claim = mkdtempSync(path.join(directory, `claim-${process.pid}-`));
+  const claim = mkdtempSync(path.join(directory, `claim-${Date.now()}-${slots}-${process.pid}-`));
   const owner = path.basename(claim);
   let told = false;
   let toldQuiet = false;
@@ -233,10 +230,10 @@ export async function acquireSlot({
   try {
     writeFileSync(path.join(claim, owner), String(process.pid));
     for (;;) {
-      sweepStaleWaiters(directory, owner);
+      const ahead = slotsAhead(directory, owner);
       touch(claim);
       if (await quietWait()) continue;
-      for (let index = 0; index < slots; index++) {
+      for (let index = ahead; index < slots; index++) {
         const slot = path.join(directory, `slot-${index}`);
         const holder = slotOwner(slot);
         if (holder && !holder.alive) releaseSlot(slot, holder.owner);
@@ -280,18 +277,6 @@ export async function acquireSlot({
 
 export async function acquireMachine(pollMs = 2000) {
   const lease = await acquireSlot({ pollMs });
-  process.once("exit", lease.release);
-  return lease.waitMs;
-}
-
-export function namedRunMustWait({ directory = slotRoot(), slots = machineSlotCount() } = {}) {
-  return Array.from({ length: slots }, (_, index) =>
-    slotOwner(path.join(directory, `slot-${index}`)),
-  ).every((holder) => holder?.alive);
-}
-
-export async function waitForMachine(options = {}) {
-  const lease = await acquireSlot(options);
   process.once("exit", lease.release);
   return lease.waitMs;
 }

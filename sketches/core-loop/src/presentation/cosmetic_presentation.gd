@@ -1,6 +1,7 @@
 extends Node3D
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const Groups := preload("res://src/core/groups.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TRAIL_LIMIT := 24
@@ -411,7 +412,7 @@ func _take_card(row: Dictionary, key: String) -> Dictionary:
 
 func _threat_points() -> Array[Vector3]:
 	_threats.clear()
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if enemy is Node3D:
 			_threats.append(enemy.global_position)
 	return _threats

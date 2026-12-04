@@ -1,10 +1,7 @@
 extends RefCounted
 
 const RunLog := preload("res://src/core/run_log.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-
-# The traversal detector on synthetic traces (design-v3/TRAVERSAL.md). Cruise 14 m/s, so
-# tier 1 starts at 7.7 m/s and tier 2 at 16.1. One sample per tick at 90 ticks a second.
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const TPS := 90
 const CRUISE := 14.0
@@ -82,8 +79,6 @@ func _ramp(tracker: RunLog.Traversal, from: float, to: float, ticks: int, brakin
 		tracker.step(SpeedTier.of(speed, CRUISE), speed, braking, false)
 
 
-# Down from a fast roll to just inside tier 1, slowly enough that the speed never falls
-# under half of its peak within the last 0.1 s, so only the held crawl that follows can count.
 func _approach(tracker: RunLog.Traversal) -> void:
 	_run(tracker, FAST, 30, false)
 	_ramp(tracker, FAST, 7.8, 90, false)

@@ -8,9 +8,8 @@ const SkillBand := preload("res://tools/skill_band.gd")
 const BotOptions := preload("res://tools/bot_options.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
-const StageBeats := preload("res://src/core/stage_beats.gd")
+const StageBeats := preload("res://src/world/stage_beats.gd")
 const SignalTimer := preload("res://tools/signal_timer.gd")
 const PhysicsProbe := preload("res://tools/physics_probe.gd")
 const FrameSplit := preload("res://tools/frame_split.gd")
@@ -54,7 +53,7 @@ var _qa
 func _initialize() -> void:
 	_settings = _parse(OS.get_cmdline_user_args())
 	SimClock.ticks = _settings.get("wall-clock", "0") != "1"
-	Terrain.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
+	SimClock.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
 	StageLocks.active = _settings.get("locks", "1") != "0"
 	_bot_options = BotOptions.new(_settings, self)
 	BotProfile.enabled = _settings.get("bot-profile", "0") == "1"
@@ -323,13 +322,13 @@ func _physics_process(delta: float) -> bool:
 		_inject_at = Time.get_ticks_msec()
 		OS.delay_msec(_inject_ms)
 	if not over and _settings.has("ticks") and _driver.ticks >= int(_settings["ticks"]):
-		_driver._end("ticks_done")
+		_driver.finish("ticks_done")
 		over = true
 	if not over and _settings.has("stages") and _game.run.stage > int(_settings["stages"]):
-		_driver._end("stages_done")
+		_driver.finish("stages_done")
 		over = true
 	if not over and _settings.has("until") and _game.run.stage > int(_settings["until"]):
-		_driver._end("until")
+		_driver.finish("until")
 		over = true
 	if not over:
 		return false

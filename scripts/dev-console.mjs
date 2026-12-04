@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -9,14 +9,12 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   unlinkSync,
   watch as watchFs,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -25,11 +23,13 @@ import {
   GODOT_VERSION,
   resolveGodotBinary as resolveSharedGodotBinary,
   scratchGodotEnv,
+  whichTool,
 } from "./godot-home.mjs";
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
-import { runProcess as runChild } from "./lib/proc.mjs";
+import { processLive, runProcess as runChild } from "./lib/proc.mjs";
 import { buildVisualQaPack } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
+import { isMain } from "./lib/cli.mjs";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SKETCH_DIR = path.join(REPO_ROOT, "sketches", "core-loop");
@@ -169,29 +169,8 @@ export function parseSize(sizeText = "1280x720") {
   return { width, height, text: `${width}x${height}` };
 }
 
-export function whichTool(toolName, env = process.env) {
-  const found = spawnSync("which", [toolName], { env, encoding: "utf8" });
-  if (found.status === 0) {
-    const resolved = found.stdout.trim().split(/\r?\n/)[0];
-    if (resolved) return resolved;
-  }
-  return null;
-}
-
-export function resolveGodotBinary({
-  env = process.env,
-  platform = process.platform,
-  homeDir = os.homedir(),
-  existsFn = existsSync,
-  whichFn = (name) => whichTool(name, env),
-} = {}) {
-  const found = resolveSharedGodotBinary({
-    env,
-    platform,
-    homeDir,
-    exists: existsFn,
-    which: whichFn,
-  });
+export function resolveGodotBinary(options = {}) {
+  const found = resolveSharedGodotBinary(options);
   if (!found) {
     throw new Error(
       `Could not locate Godot binary. Set GODOT_BIN or install Godot ${GODOT_VERSION} before running dev-console.`,
@@ -308,7 +287,6 @@ export function buildGodotLaunchSpec({
     };
   }
 
-  // Silent offscreen-only visual mode (--drawn)
   if (platform === "darwin") {
     return {
       command: godotBin,
@@ -658,16 +636,6 @@ export function diffPngBuffers(bufA, bufB) {
   };
 }
 
-export function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error?.code === "EPERM";
-  }
-}
-
 export function sessionPaths(sessionName = "default", repoRoot = REPO_ROOT) {
   const safe = validateSessionName(sessionName);
   const dir = path.join(repoRoot, "artifacts", "local", "dev-console", "sessions", safe);
@@ -696,7 +664,7 @@ export function readJsonSafe(filePath) {
   }
 }
 
-export function cleanStaleReady(inboxDir, { isAlive = isPidAlive } = {}) {
+export function cleanStaleReady(inboxDir, { isAlive = processLive } = {}) {
   const readyFile = path.join(inboxDir, "ready.json");
   if (!existsSync(readyFile)) {
     return { cleaned: false, alive: false, ready: null, stalePid: null };
@@ -718,7 +686,7 @@ function sleep(ms) {
 
 export async function waitForReady(
   inboxDir,
-  { timeoutMs = 30_000, pid = null, isAlive = isPidAlive, pollMs = 25 } = {},
+  { timeoutMs = 30_000, pid = null, isAlive = processLive, pollMs = 25 } = {},
 ) {
   const readyFile = path.join(inboxDir, "ready.json");
   const deadline = Date.now() + timeoutMs;
@@ -740,7 +708,7 @@ let requestSeq = 0;
 export async function sendMailboxRequest(
   inboxDir,
   cmd,
-  { timeoutMs = 30_000, isAlive = isPidAlive, removeResponse = true, pollMs = 15 } = {},
+  { timeoutMs = 30_000, isAlive = processLive, removeResponse = true, pollMs = 15 } = {},
 ) {
   const ready = readJsonSafe(path.join(inboxDir, "ready.json"));
   if (!ready || ready.ready !== true) {
@@ -815,7 +783,6 @@ export async function sendMailboxRequest(
         return;
       }
       if (!isAlive(pid)) {
-        // One final check in case response landed right before exit (e.g. quit)
         const parsed = readJsonSafe(resFile);
         if (parsed !== null) {
           if (removeResponse) {
@@ -1308,7 +1275,7 @@ function cmdStatus({ flags }) {
   const ready = readJsonSafe(paths.readyFile);
   const meta = readJsonSafe(paths.metaFile);
   const pid = Number(ready?.pid ?? meta?.pid);
-  const alive = isPidAlive(pid);
+  const alive = Boolean(processLive(pid));
   const stale = Boolean((ready || meta) && !alive);
   const payload = {
     session: paths.name,
@@ -1335,7 +1302,7 @@ async function cmdStop({ flags, silent = false }) {
   const ready = readJsonSafe(paths.readyFile);
   const meta = readJsonSafe(paths.metaFile);
   const pid = Number(ready?.pid ?? meta?.pid);
-  const wasAlive = isPidAlive(pid);
+  const wasAlive = processLive(pid);
 
   if (!wasAlive) {
     cleanStaleReady(paths.inbox);
@@ -1356,20 +1323,20 @@ async function cmdStop({ flags, silent = false }) {
   }
 
   const deadline = Date.now() + 5000;
-  while (Date.now() < deadline && isPidAlive(pid)) {
+  while (Date.now() < deadline && processLive(pid)) {
     await sleep(50);
   }
 
-  if (isPidAlive(pid)) {
+  if (processLive(pid)) {
     quitMethod = "sigterm";
     try {
       process.kill(pid, "SIGTERM");
     } catch {}
     const killDeadline = Date.now() + 1500;
-    while (Date.now() < killDeadline && isPidAlive(pid)) {
+    while (Date.now() < killDeadline && processLive(pid)) {
       await sleep(50);
     }
-    if (isPidAlive(pid)) {
+    if (processLive(pid)) {
       quitMethod = "sigkill";
       try {
         process.kill(pid, "SIGKILL");
@@ -1380,7 +1347,7 @@ async function cmdStop({ flags, silent = false }) {
 
   cleanStaleReady(paths.inbox);
   if (meta?.sandbox_dir) releaseSlotLock(meta.sandbox_dir, { expectedPid: pid });
-  const stillAlive = isPidAlive(pid);
+  const stillAlive = processLive(pid);
   const payload = {
     ok: !stillAlive,
     session: paths.name,
@@ -1716,16 +1683,7 @@ export async function main(argv = process.argv.slice(2)) {
   return 2;
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
-  } catch {
-    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-  }
-}
-
-if (isMain()) {
+if (isMain(import.meta.url)) {
   main()
     .then((code) => {
       process.exitCode = code;

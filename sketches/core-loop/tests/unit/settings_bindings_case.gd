@@ -3,9 +3,6 @@ extends RefCounted
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 
-# Bindings ride in settings.json beside volumes and comfort: absent when empty, kept for
-# actions this build does not know, and read back through the codec.
-
 
 func _dir(name: String) -> String:
 	var dir := "user://settings-bindings-%d-%s" % [OS.get_process_id(), name]
@@ -42,7 +39,6 @@ func _text(dir: String) -> String:
 
 
 func run(t) -> void:
-	# S2-1: an older file has no bindings and saves none.
 	var a := _dir("old")
 	_write(a.path_join(SettingsStore.FILE), '{"volumes": {"music": 0.2}, "comfort": {"shake": 0.3}}')
 	var old = SettingsStore.new(a)
@@ -51,7 +47,6 @@ func run(t) -> void:
 	t.check("S2-1: it saves with no bindings key", not JSON.parse_string(_text(a)).has("bindings"), _text(a))
 	_cleanup(a)
 
-	# S2-2: a binding survives a fresh store; clearing it drops the key.
 	var b := _dir("roundtrip")
 	var store = SettingsStore.new(b)
 	store.set_binding("cl_jump", [_key(KEY_G)])
@@ -63,7 +58,6 @@ func run(t) -> void:
 	t.check("S2-2: clearing leaves no bindings key", not JSON.parse_string(_text(b)).has("bindings"), _text(b))
 	_cleanup(b)
 
-	# S2-3: the codec round-trips every default.
 	var all_ok := true
 	var bad := ""
 	var actions := Bindings.actions()

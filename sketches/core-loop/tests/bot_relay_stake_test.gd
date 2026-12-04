@@ -6,7 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const BotOptions := preload("res://tools/bot_options.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
-const Cards := preload("res://src/world/director_cards.gd")
+const Cards := preload("res://src/core/director_cards.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The bot's SR10 arm (bot_run --relay-stake=0..4, bot_driver.gd _relay_arm).
@@ -154,7 +154,7 @@ func _staked_game(k: int) -> void:
 		if s.done:
 			break
 	_t.check("k=%d: the charge started, won, and the stake was locked at k" % k, s.done and locked_ok and late_ok, "done %s locked %s late %s" % [s.done, locked_ok, late_ok])
-	var rows: Array = driver._note.get("relay_stakes", [])
+	var rows: Array = driver.noted("relay_stakes", [])
 	var row: Dictionary = rows[0] if rows.size() == 1 else {}
 	var base: float = activities.relay_pack_cost(s) * int(s.rule["waves"])
 	_t.eq("k=%d: one relay_stakes row, stage 1, k" % k, [rows.size(), row.get("stage"), row.get("k")], [1, 1, k])

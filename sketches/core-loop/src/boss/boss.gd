@@ -5,23 +5,22 @@ const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const CHARGE_REACH := 1.5
 const CHARGE_RIM_CLEAR := 1.0
 const CHARGE_MIN_LANE := 4.0
 const PICKUP_HULL_MARGIN := 0.25
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Field := preload("res://src/build/scrap_field.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
-const RewardGates := preload("res://src/build/reward_gates.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 enum { IDLE, FIGHT, EJECT, DEFEATED }
 const STATE_NAMES := ["idle", "fight", "eject", "defeated"]
@@ -31,7 +30,6 @@ const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
-static var _pickup_mesh: Mesh
 
 var ctx
 var state := IDLE
@@ -600,22 +598,12 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 	ctx.player.crowd_control("brindle_tug", (Vector3.UP * Rules.TUG_LIFT + pull * Rules.TUG_PULL) / step, false)
 
 
-# Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
 func _shove_ball(kind: String, dv: Vector3, interrupts := true) -> void:
-	if not dv.is_finite() or dv == Vector3.ZERO:
-		return
-	if not ctx.player.crowd_control(kind, Vector3.ZERO, interrupts):
-		return
-	var body = ctx.player.body() if ctx.player.has_method("body") else null
-	if body == null or (body is RigidBody3D and body.freeze):
-		return
-	var kit = ctx.player.get("kit")
-	if kit != null and (bool(kit.get("mounted")) or float(kit.get("plant_time")) > 0.0):
-		return
-	if body.has_method("set_velocity_now"):
-		body.set_velocity_now(ctx.player.state.velocity + dv)
-	elif body is RigidBody3D:
-		body.apply_central_impulse(dv * body.mass)
+	ctx.player.shove_now(dv, interrupts, kind)
+
+
+func suppress_lobbers() -> void:
+	_next_lobber = INF
 
 
 func _drip(c: Dictionary) -> void:
@@ -698,6 +686,17 @@ func _clear_of_hull(at: Vector3, floor_only: bool) -> Vector3:
 	return Vector3(best.x, arena.ground(best) + 0.9, best.z)
 
 
+static func _pickup_part(scene: Node) -> Mesh:
+	var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
+	if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
+		var mat := part.mesh.surface_get_material(0)
+		if mat != null and mat.resource_name == "field":
+			return part.mesh
+	var fallback := BoxMesh.new()
+	fallback.size = Vector3.ONE * 0.7
+	return fallback
+
+
 func _place_pickup(at: Vector3, value: int, source: String) -> void:
 	_spawn_pickup(_clear_of_hull(at, source in ["shed", "reel"]), value, source)
 
@@ -705,28 +704,17 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	var node := Node3D.new()
 	node.name = "BrindleReward"
-	if _pickup_mesh == null:
-		var packed := load("res://assets/models/bosses/boss_pickup.glb") as PackedScene
-		var scene := packed.instantiate() if packed != null else null
-		var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
-		if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
-			var mat := part.mesh.surface_get_material(0)
-			if mat != null and mat.resource_name == "field":
-				_pickup_mesh = part.mesh
-		if scene != null:
-			scene.free()
-	if _pickup_mesh == null:
-		var fallback := BoxMesh.new()
-		fallback.size = Vector3.ONE * 0.7
-		_pickup_mesh = fallback
+	var pickup_mesh: Mesh = ModelFile.held("res://assets/models/bosses/boss_pickup.glb", "boss_pickup", _pickup_part)
+	if pickup_mesh == null:
+		pickup_mesh = _pickup_part(null)
 	if not _pickup_materials.has("reward"):
-		var made: ShaderMaterial = Field._pickup_material(Palette.AMBER)
+		var made: ShaderMaterial = Field.pickup_material(Palette.AMBER)
 		made.resource_name = "field"
 		_pickup_materials["reward"] = made
 	var reward_material: ShaderMaterial = _pickup_materials["reward"]
 	var core := MeshInstance3D.new()
 	core.name = "ScrapCore"
-	core.mesh = _pickup_mesh
+	core.mesh = pickup_mesh
 	core.scale = Vector3.ONE * 0.14
 	core.position.y = 0.12
 	core.material_override = reward_material
@@ -758,7 +746,7 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	band_mesh.height = 0.12
 	band_mesh.radial_segments = 12
 	band.mesh = band_mesh
-	band.material_override = Palette.solid(Palette.SAND)
+	band.material_override = PaletteMaterials.solid(Palette.SAND)
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)
@@ -1077,7 +1065,7 @@ func _clear_arc(from: Vector3, launch: Vector3) -> bool:
 	sphere.radius = Tuning.RADIUS * 0.95
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
-	query.collision_mask = 1 | 4
+	query.collision_mask = PhysicsLayers.WORLD_AND_ENEMIES_MASK
 	query.exclude = [ctx.player.body().get_rid()]
 	var g: float = ctx.tuning.f("gravity")
 	var at := from
@@ -1340,7 +1328,7 @@ func _begin_eject() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(2.0, 1.0, 2.8)
 		body.mesh = box
-		body.material_override = Palette.solid(Palette.BRASS, 0.8)
+		body.material_override = PaletteMaterials.solid(Palette.BRASS, 0.8)
 	else:
 		body.name = "ScooterHullCraft"
 		body.mesh = EnemyBossCraft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
@@ -1405,8 +1393,8 @@ func _step_scooter(delta: float) -> void:
 			BossModel.play(_scooter_anim, "chase")
 			scooter.set_solid(true)
 			if is_instance_valid(arena):
-				FxLibrary.burst(arena, "slam_dust", to, 14)
-				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
+				ctx.burst(arena, "slam_dust", to, 14)
+				ctx.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
 			var ball_angle: float = arena.angle_of(ctx.player.ball_position())
 			_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
 			if _eject["dir"] == 0.0:
@@ -1417,13 +1405,13 @@ func _step_scooter(delta: float) -> void:
 	var at: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
-	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
+	var roll := sin(clock * 24.0) * 0.14 * Comfort.motion_scale() if slowed else 0.0
 	scooter.global_transform = Transform3D(Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll), at)
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0
 		var tail := at - ahead.normalized() * 1.6 + Vector3.UP * 0.5
-		FxLibrary.burst(arena, "steam_puff", tail, 4)
+		ctx.burst(arena, "steam_puff", tail, 4)
 
 
 func scooter_speed() -> float:
@@ -1445,7 +1433,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	else:
 		_eject["slow_until"] = clock + Rules.SCOOTER_SLOW_SECONDS
 		if is_instance_valid(arena):
-			FxLibrary.burst(arena, "brass_spark", scooter.global_position + Vector3.UP * 0.6, 12)
+			ctx.burst(arena, "brass_spark", scooter.global_position + Vector3.UP * 0.6, 12)
 
 
 func _defeat(kind: String, at: Vector3, source := "") -> void:
@@ -1477,7 +1465,7 @@ func _offer_cobalt_pick() -> void:
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
 	brindle_cobalt_picked = ""
-	if not Worlds.BRINDLE_COBALT_PICK or ctx == null or ctx.flow == null or ctx.run == null:
+	if ctx == null or ctx.flow == null or ctx.run == null:
 		return
 	if ctx.flow.run_ends_after(ctx.run.stage):
 		return
@@ -1485,23 +1473,20 @@ func _offer_cobalt_pick() -> void:
 		return
 	if String(ctx.run.extra.get("brindle_cobalt_picked", "")) != "":
 		return
+	if ctx.build == null or not ctx.build.has_method("roll_cobalt_boss_picks"):
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed if ctx.rng != null else 0, ctx.flow.run_key(), ctx.run.stage, "brindle_cobalt"])
 	var class_id: String = ctx.run.class_id() if ctx.run.has_method("class_id") else ""
-	var picks := RewardGates.roll_cobalt_boss_picks(rng, class_id, ctx.run.parts, 2)
+	var picks: Array = ctx.build.roll_cobalt_boss_picks(rng, class_id, ctx.run.parts, 2)
 	if picks.is_empty():
 		return
 	brindle_cobalt_offers = picks
 	ctx.run.extra["brindle_cobalt_pending"] = String(picks[0])
 	if is_instance_valid(arena):
-		_cobalt_gates = RewardGates.new()
-		_cobalt_gates.name = "BrindleCobaltGates"
-		arena.add_child(_cobalt_gates)
-		_cobalt_gates.setup(arena.ground_query())
-		_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
 		var heading: Vector3 = ctx.player.planar_velocity()
 		heading = heading.normalized() if heading.length() > 0.5 else ctx.heading()
-		_cobalt_gates.open(picks, ctx.player.ball_position(), heading, ctx.run.parts)
+		_cobalt_gates = ctx.build.open_cobalt_boss_gates(arena, arena.ground_query(), picks, ctx.player.ball_position(), heading, ctx.run.parts, _on_cobalt_pick_chosen)
 
 
 func _on_cobalt_pick_chosen(part_id: String) -> void:

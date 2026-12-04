@@ -1,7 +1,7 @@
 extends Control
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const FRAMES := 3
 const HEAT_COLOR := Color(1.0, 0.5, 0.12)
@@ -13,7 +13,7 @@ const WEDGE_WIDTH_MIN := 5.0
 const WEDGE_WIDTH_MAX := 16.0
 const YIELD_MARGIN_PX := WEDGE_WIDTH_MAX
 const MAX_RECTS := 64
-# Godot FRAGCOORD varies with window origin/scale under canvas_items; varying VERTEX stays in Control px.
+# quirk: Godot FRAGCOORD varies with window origin/scale under canvas_items; varying VERTEX stays in Control px.
 const YIELD_SHADER := """
 shader_type canvas_item;
 uniform vec4 rects[64];

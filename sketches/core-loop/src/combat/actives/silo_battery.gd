@@ -1,6 +1,6 @@
 extends "res://src/combat/actives/active_base.gd"
 
-const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -77,7 +77,7 @@ func fire(rack, row: Dictionary, bonus: int) -> int:
 	var shells := 0
 	for entry in rings:
 		shells += int(entry["shells"])
-		combat.effects.spark(entry["at"] + Vector3.UP * 6.0, ActiveFx.peak(COLOR))
+		combat.effects.spark(entry["at"] + Vector3.UP * 6.0, FlashGuard.peak(COLOR))
 	return shells
 
 
@@ -103,7 +103,7 @@ func _land() -> void:
 		if not is_instance_valid(ring):
 			continue
 		var at: Vector3 = entry["at"]
-		combat.effects.ring(at, RADIUS, ActiveFx.peak(COLOR))
+		combat.effects.ring(at, RADIUS, FlashGuard.peak(COLOR))
 		ctx.break_props(at, RADIUS, "silo_battery")
 		var inside: Array = []
 		for enemy in combat.get_tree().get_nodes_in_group(Groups.ENEMY):
@@ -114,10 +114,10 @@ func _land() -> void:
 			for enemy in inside:
 				if enemy.is_dead():
 					continue
-				combat._hit(enemy, KIND, dmg, enemy.global_position - at, KNOCK, "", SOURCE, IMPACT)
+				combat.deal_hit(enemy, KIND, dmg, enemy.global_position - at, KNOCK, "", SOURCE, IMPACT)
 				if jumps > 0:
-					combat._chain(enemy, enemy.global_position, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
-						"chain_falloff": CHAIN_FALLOFF, "color": ActiveFx.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})
+					combat.chain_hit(enemy, enemy.global_position, {"damage": dmg, "chain_jumps": jumps, "chain_range": CHAIN_RANGE,
+						"chain_falloff": CHAIN_FALLOFF, "color": FlashGuard.peak(COLOR), "kind": KIND, "knock": KNOCK, "source": SOURCE})
 	clear()
 
 

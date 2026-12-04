@@ -1,16 +1,19 @@
 extends Node
 
 const Companion := preload("res://src/core/companion.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
-const HullMark := preload("res://src/world/hull_mark.gd")
+const HullMark := preload("res://src/core/hull_mark.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartOffers := preload("res://src/build/part_offers.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
@@ -32,6 +35,7 @@ const PanelShell := preload("res://src/build/panel_shell.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
+const RelicSync := preload("res://src/build/relic_sync.gd")
 
 
 const GATE_CHOICES := 2
@@ -158,7 +162,7 @@ var _declared := false
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Build"
-	Synergies.table = ctx.stages
+	Synergies.set_table(ctx.stages)
 	sheet = stat_cache.sync([])
 	scrap = ScrapField.new()
 	scrap.name = "Scrap"
@@ -228,7 +232,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.enemy_struck.connect(_on_tread_struck)
 	ctx.events.player_died.connect(func(): shop.note_death(ctx.run.cogs))
 	ctx.events.core_gained.connect(_on_core_gained)
-	ctx.events.activity_done.connect(func(_id: String, at: Vector3): Companion.on_yard_cleared(ctx.run, ctx.spawner, at))
+	ctx.events.activity_done.connect(func(_id: String, at: Vector3): Companion.on_yard_cleared(ctx.run, ctx.spawner, at, null, Consumables.roll_id))
 	ctx.events.stage_cleared.connect(_on_stage_cleared_contracts)
 	ctx.events.world_fact.connect(_on_world_fact_overrides)
 	makers.setup()
@@ -420,13 +424,13 @@ func clock_paused() -> bool:
 func _refresh_seams() -> void:
 	var spawner = ctx.spawner
 	var patterns: PackedStringArray = spawner.transformer_ids() if spawner != null and spawner.has_method("transformer_ids") else PackedStringArray()
-	Parts.seams = {
+	Parts.set_seams({
 		"spawner.extend_cloak": spawner != null and spawner.has_method("extend_cloak"),
 		"spawner.fan_spread": "fan_spread" in patterns,
 		"spawner.helix_drill": "helix_drill" in patterns,
 		"player.set_vault_cooldown_scale": ctx.player.has_method("set_vault_cooldown_scale"),
 		"player.set_vault_charges": ctx.player.has_method("set_vault_charges"),
-	}
+	})
 
 
 func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0) -> void:
@@ -757,9 +761,23 @@ func _declare() -> void:
 			"hint": card["hint"], "clue": String(card.get("clue", "")), "text": card["text"]})
 
 
+func roll_cobalt_boss_picks(rng: RandomNumberGenerator, class_id: String, held: Array, count := 2) -> Array:
+	return RewardGates.roll_cobalt_boss_picks(rng, class_id, held, count)
+
+
+func open_cobalt_boss_gates(parent: Node, ground_query, picks: Array, at: Vector3, heading: Vector3, held: Array, on_chosen: Callable) -> Node3D:
+	var cobalt_gates := RewardGates.new()
+	cobalt_gates.name = "BrindleCobaltGates"
+	parent.add_child(cobalt_gates)
+	cobalt_gates.setup(ground_query)
+	cobalt_gates.chosen.connect(on_chosen)
+	cobalt_gates.open(picks, at, heading, held)
+	return cobalt_gates
+
+
 func _exit_tree() -> void:
 	if Synergies.table == ctx.stages:
-		Synergies.table = null
+		Synergies.set_table(null)
 
 
 func _on_synergy_live(synergy_id: String) -> void:
@@ -866,7 +884,7 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
-	_relic_fx.clear()
+	_relic_sync.reset()
 	_live = []
 	_armed.clear()
 	_fired.clear()
@@ -982,14 +1000,14 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	if kind == "vault":
 		_vaults_paid += 1
 		var stage: int = ctx.flow.stage()
-		var vault_rarities := Parts.source_rarities("vault", stage)
+		var vault_rarities := PartOffers.source_rarities("vault", stage)
 		var vault_rng := _offer_rng("vault_%d" % _vaults_paid)
 		var tree = ctx.player.tree if ctx.player != null else null
-		var picks: Array = Parts.roll_high_impact(vault_rng, vault_rarities, _class_id(), ctx.run.parts, 1, [], _offered, stage, stage >= Parts.WORLD_ESCALATION_STAGE_W2, tree)
+		var picks: Array = Parts.roll_high_impact(vault_rng, vault_rarities, _class_id(), ctx.run.parts, 1, [], _offered, stage, stage >= PartOffers.WORLD_ESCALATION_STAGE_W2, tree)
 		if not picks.is_empty() and not scrapless():
 			ctx.run.add_part(picks[0], "vault")
 		ctx.run.add_core("vault", at)
-		var active := active_offer_for_channel("vault", vault_rarities, vault_rng, stage >= Parts.WORLD_ESCALATION_STAGE_W2)
+		var active := active_offer_for_channel("vault", vault_rarities, vault_rng, stage >= PartOffers.WORLD_ESCALATION_STAGE_W2)
 		if active != "" and not scrapless():
 			active_rack().take(active, ctx.player.ball_position())
 
@@ -1019,7 +1037,7 @@ func yard_cleared(at: Vector3) -> void:
 	if kill_log.size() < KILL_LOG_CAP:
 		kill_log.append([ctx.flow.stage(), "yard_clear", false, 1.0, false, true, false])
 	scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
-	Companion.on_yard_cleared(ctx.run, ctx.spawner, at)
+	Companion.on_yard_cleared(ctx.run, ctx.spawner, at, null, Consumables.roll_id)
 
 
 func overtime_paid(at: Vector3, rings: int) -> void:
@@ -1096,7 +1114,7 @@ const CACHE_SLIDE_BEARINGS := 8
 
 func _cache_ground(at: Vector3):
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * CACHE_RAY_UP, at + Vector3.DOWN * CACHE_RAY_DOWN, 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * CACHE_RAY_UP, at + Vector3.DOWN * CACHE_RAY_DOWN, PhysicsLayers.WORLD_MASK))
 	if hit.is_empty():
 		return null
 	if hit["normal"].y >= CACHE_STAND_NORMAL:
@@ -1107,7 +1125,7 @@ func _cache_ground(at: Vector3):
 		for k in CACHE_SLIDE_BEARINGS:
 			var a := TAU * k / CACHE_SLIDE_BEARINGS
 			var side := at + Vector3(cos(a), 0.0, sin(a)) * r
-			var query := PhysicsRayQueryParameters3D.create(side + Vector3.UP * CACHE_RAY_UP, side + Vector3.DOWN * CACHE_SLIDE_DOWN, 1)
+			var query := PhysicsRayQueryParameters3D.create(side + Vector3.UP * CACHE_RAY_UP, side + Vector3.DOWN * CACHE_SLIDE_DOWN, PhysicsLayers.WORLD_MASK)
 			query.hit_back_faces = false
 			var low := space.intersect_ray(query)
 			if not low.is_empty() and low["normal"].y >= CACHE_STAND_NORMAL and (best.is_empty() or low["normal"].y > best["normal"].y):
@@ -1143,7 +1161,7 @@ func active_offer_for_channel(source: String, rarities: Array, rng: RandomNumber
 	if ids.is_empty():
 		return ""
 	var base_share := float(ActiveOffers.SHARE.get(source, 0.0))
-	var spell_lean := Parts.dominant_archetype(ctx.run.parts) == "spell_cast"
+	var spell_lean := PartOffers.dominant_archetype(ctx.run.parts, Parts.maker_of) == "spell_cast"
 	var counted := maker_counts()
 	var set_ids: Array = []
 	for aid in ids:
@@ -1177,20 +1195,20 @@ func _on_flow_changed(state: String) -> void:
 	var picks: Array
 	if call_met:
 		picks = Parts.roll_high_impact(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, [], _offered, stage, "relic" in rarities, tree)
-	elif stage >= Parts.WORLD_ESCALATION_STAGE_W2:
-		picks = Parts.roll_for_stage(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, [], _offered, false)
+	elif stage >= PartOffers.WORLD_ESCALATION_STAGE_W2:
+		picks = PartOffers.roll_for_stage(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, [], _offered, false, Parts.offer_ops())
 	else:
-		picks = Parts.roll_gate(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, _offered)
-	picks = Parts.floor_gate(gate_rng, picks, _class_id(), ctx.run.parts, _offered, GATE_CHOICES)
+		picks = PartOffers.roll_gate(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, _offered, Parts.offer_ops())
+	picks = PartOffers.floor_gate(gate_rng, picks, _class_id(), ctx.run.parts, _offered, GATE_CHOICES, Parts.offer_ops())
 	var quick: Array = []
 	if clock.quick_break():
-		quick = Parts.roll_for_stage(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, stage, picks, _offered, stage >= Parts.WORLD_ESCALATION_STAGE_W2) \
-			if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
+		quick = PartOffers.roll_for_stage(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, stage, picks, _offered, stage >= PartOffers.WORLD_ESCALATION_STAGE_W2, Parts.offer_ops()) \
+			if stage >= PartOffers.WORLD_ESCALATION_STAGE_W2 \
 			else Parts.roll(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, picks, _offered)
 		picks += quick
 	var stake_rolls := StakeDevices.warden_gate_bonus_rolls(ctx.run)
 	if stake_rolls > 0:
-		var stake_rarities: Array = ["rare", "relic"] if stake_rolls >= 2 or stage >= Parts.WORLD_ESCALATION_STAGE_W2 else ["rare"]
+		var stake_rarities: Array = ["rare", "relic"] if stake_rolls >= 2 or stage >= PartOffers.WORLD_ESCALATION_STAGE_W2 else ["rare"]
 		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, _offered, stage, stake_rolls >= 2, tree)
 	if ctx.run.override_on("warden_extra_cobalt"):
 		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, _offered, stage, false, tree)
@@ -1225,8 +1243,8 @@ func _on_gate_chosen(part_id: String) -> void:
 				ctx.run.expand_consumable_belt()
 			else:
 				var cid := Consumables.offer_consumable_id(part_id)
-				if cid != "" and not ctx.run.add_consumable(cid) and ctx.spawner != null and ctx.spawner.has_method("drop_consumable"):
-					ctx.spawner.drop_consumable(cid, ctx.player.ball_position())
+				if cid != "" and not ctx.run.add_consumable(cid) and ctx.spawner != null and ctx.spawner.get("consumables") != null:
+					ctx.spawner.consumables.drop_consumable(cid, ctx.player.ball_position())
 	elif not scrapless():
 		ctx.run.add_part(part_id, "gate")
 	ctx.events.reward_chosen.emit(part_id)
@@ -1234,7 +1252,7 @@ func _on_gate_chosen(part_id: String) -> void:
 
 func _on_milestone_won(event_id: String) -> void:
 	if not scrapless():
-		ctx.run.add_part(Parts.milestone_for(event_id, ctx.run.parts), "milestone")
+		ctx.run.add_part(PartOffers.milestone_for(event_id, ctx.run.parts), "milestone")
 
 
 func _on_scrap_lost(_amount: int, at: Vector3, _total: int, _cause: String) -> void:
@@ -1474,10 +1492,6 @@ func _grant_evolutions() -> void:
 		ctx.run.add_part(part_id, "evolution")
 
 
-func synergy_read() -> Array:
-	return sheet.synergies.map(func(key): return {"id": key, "name": Synergies.ROWS[key]["name"], "maker": Synergies.ROWS[key]["maker"]})
-
-
 func _step_synergies(ball: Vector3, delta: float) -> void:
 	for at in _rams:
 		field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
@@ -1550,7 +1564,7 @@ func _lightning_rod(ball: Vector3) -> void:
 
 func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	var near: Array[Node3D] = []
-	for node in get_tree().get_nodes_in_group("enemy"):
+	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var enemy := node as Node3D
 		if enemy != null and is_instance_valid(enemy) and enemy.global_position.distance_to(at) <= radius:
 			near.append(enemy)
@@ -1570,7 +1584,11 @@ func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
 	_fire(synergy_id, enemy, enemy.global_position)
 
 
-var _relic_fx := {}
+var _relic_sync := RelicSync.new()
+
+
+func relic_fx() -> Dictionary:
+	return _relic_sync.fx
 
 
 func _on_relic_gained(_part_id: String, _source: String) -> void:
@@ -1578,61 +1596,4 @@ func _on_relic_gained(_part_id: String, _source: String) -> void:
 
 
 func sync_relics() -> void:
-	var abilities = ctx.player.get("abilities") if ctx.player != null else null
-	if abilities == null:
-		return
-	_adopt_saved_relics()
-	var held := Relics.held(ctx.run.parts)
-	var touched := false
-	for slot in AbilityState.SLOTS:
-		var want: String = held.get(slot, "")
-		if not Relics.has(want):
-			want = ""
-		var fx: Dictionary = _relic_fx.get(slot, {})
-		if String(fx.get("relic", "")) == want:
-			continue
-		if not fx.is_empty():
-			_relic_undo(abilities, slot, fx)
-			_relic_fx.erase(slot)
-		if want != "":
-			_relic_fx[slot] = _relic_apply(abilities, slot, want)
-		touched = true
-	if touched and ctx.player.has_method("_refit"):
-		ctx.player._refit()
-
-
-func _adopt_saved_relics() -> void:
-	if ctx.run.relics.is_empty():
-		return
-	for slot in ctx.run.relics:
-		var part_id := Relics.part_of(String(ctx.run.relics[slot]))
-		if part_id != "" and not part_id in ctx.run.parts:
-			ctx.run.parts.append(part_id)
-	ctx.run.relics.clear()
-	recompute()
-
-
-func _relic_apply(abilities, slot: String, relic_id: String) -> Dictionary:
-	var row := Relics.row(relic_id)
-	var fx := {"relic": relic_id, "prev": abilities.id_of(slot), "swapped": false,
-		"cooldown": float(row.get("cooldown", 1.0)), "charges": int(row.get("charges", 0))}
-	if Relics.swap_of(relic_id) != "":
-		abilities.swap(slot, Relics.swap_of(relic_id))
-		fx["swapped"] = true
-	var s = abilities.slot(slot)
-	abilities.set_cooldown_scale(slot, s.cooldown_scale * fx["cooldown"])
-	if fx["charges"] > 0:
-		abilities.set_max_charges(slot, s.max_charges + fx["charges"])
-		abilities.grant(slot, fx["charges"])
-	return fx
-
-
-func _relic_undo(abilities, slot: String, fx: Dictionary) -> void:
-	var s = abilities.slot(slot)
-	if fx["charges"] > 0:
-		abilities.set_max_charges(slot, s.max_charges - fx["charges"])
-	abilities.set_cooldown_scale(slot, s.cooldown_scale / fx["cooldown"])
-	var tree = ctx.player.tree if ctx.player != null else null
-	var tree_owns: bool = tree != null and tree.gives_swap(slot, Relics.swap_of(fx["relic"]))
-	if fx["swapped"] and abilities.id_of(slot) == Relics.swap_of(fx["relic"]) and not tree_owns:
-		abilities.swap(slot, fx["prev"])
+	_relic_sync.sync(self)

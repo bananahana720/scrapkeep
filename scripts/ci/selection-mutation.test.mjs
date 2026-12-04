@@ -3,7 +3,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALWAYS, buildIndex, canaries, plan, selectTests } from "../sketch-fast.mjs";
+import { codeRefs, GENERATORS, LOADER, registryRows } from "../registry-refs.mjs";
+import {
+  ALWAYS,
+  buildIndex,
+  canaries,
+  folderGuards,
+  indexFromFiles,
+  isTopLevelTest,
+  nodeTestsForPaths,
+  plan,
+  referrers,
+  selectTests,
+} from "../sketch-fast.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sketchDir = path.join(root, "sketches", "core-loop");
@@ -42,9 +54,179 @@ test("selection mutation proof: GDScript change reaches ALWAYS pins, direct test
   }
 });
 
+test("selection mutation proof: a changed world script runs the folder guards that scan src/world", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  for (const guard of ["tests/profile_purity_test.gd", "tests/context_heading_test.gd"])
+    assert.ok(picked.has(guard), `expected ${guard} for src/world/camp_sandbox.gd`);
+});
+
+test("selection mutation proof: a changed world script runs a test that scans src through another test", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  assert.ok(
+    picked.has("tests/sound_own_recipes_test.gd"),
+    "expected tests/sound_own_recipes_test.gd, which scans src through tests/sound_twins_test.gd",
+  );
+});
+
+test("selection mutation proof: the unit suite, which lists tests/unit/, is a folder guard because its cases scan src", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
+  assert.equal(picked.get("tests/unit_suite_test.gd")?.tier, 0, "unit_suite always runs");
+  assert.ok(
+    folderGuards(index).includes("tests/unit_suite_test.gd"),
+    "expected tests/unit_suite_test.gd among the folder guards: it runs every case under tests/unit/",
+  );
+});
+
+test("selection mutation proof: the actives' firing test runs for an active, not for every combat script", () => {
+  const index = buildIndex(sketchDir);
+  const effects = selectTests(index, ["src/combat/effects.gd"]).picked;
+  assert.ok(
+    effects.has("tests/unit_suite_test.gd"),
+    "expected src/combat/effects.gd to pick tests/unit_suite_test.gd",
+  );
+  assert.ok(
+    !effects.has("tests/active_flashes_test.gd"),
+    "expected src/combat/effects.gd not to pick tests/active_flashes_test.gd: its source scan lives in tests/unit/active_flashes_case.gd",
+  );
+  const torch = selectTests(index, ["src/combat/actives/cutting_torch.gd"]).picked;
+  assert.equal(
+    torch.get("tests/active_flashes_test.gd")?.tier,
+    2,
+    "expected src/combat/actives/cutting_torch.gd to pick tests/active_flashes_test.gd at tier 2",
+  );
+});
+
+test("selection mutation proof: the folder guards are exactly today's list", () => {
+  assert.deepEqual(
+    [...folderGuards(buildIndex(sketchDir))].sort(),
+    [
+      "tests/app_shell_test.gd",
+      "tests/boss_owners_test.gd",
+      "tests/colour_meanings_test.gd",
+      "tests/context_heading_test.gd",
+      "tests/craft_mesh_helper_owners_test.gd",
+      "tests/dev_boundaries_owners_test.gd",
+      "tests/every_script_compiles_test.gd",
+      "tests/identity_value_lint_test.gd",
+      "tests/movement_owners_test.gd",
+      "tests/new_world_cost_test.gd",
+      "tests/presentation_random_lint_test.gd",
+      "tests/profile_purity_test.gd",
+      "tests/retired_retry_text_test.gd",
+      "tests/sound_own_recipes_test.gd",
+      "tests/sound_render_pin_test.gd",
+      "tests/sound_twins_test.gd",
+      "tests/spine_event_kinds_test.gd",
+      "tests/table_invariants_test.gd",
+      "tests/test_tool_owners_test.gd",
+      "tests/threat_sites_test.gd",
+      "tests/ui_tokens_test.gd",
+      "tests/unit_suite_test.gd",
+    ],
+    "the folder guards changed: a guard runs on every change to the folders it scans, so if you added or removed one on purpose, update this list in the same change; if you did not, the search in scripts/sketch-fast.mjs now finds a guard it should not, or misses one",
+  );
+});
+
+test("selection mutation proof: a change that newly calls a method the spine spawner's stand-in enemy lacks runs every test that loads that stand-in", () => {
+  const standIn = "tests/doubles/spine_spawner_double.gd";
+  const windup = "src/presentation/windup_rows.gd";
+  const real = buildIndex(sketchDir);
+  const files = new Map(real.files);
+  const text = files.get(standIn);
+  const lacking = text.replace("\tfunc is_charging() -> bool:\n\t\treturn false\n\n", "");
+  assert.notEqual(lacking, text, `expected ${standIn} to define is_charging() for this proof`);
+  files.set(standIn, lacking);
+  const c11 = indexFromFiles(files);
+  const head = c11.files.get(windup);
+  assert.equal(head.split("enemy.is_charging()").length, 2, "expected one is_charging call");
+  const before = new Map([[windup, head.replace("enemy.is_charging()", 'enemy.get("_charging")')]]);
+  const loaders = referrers(c11, standIn).filter(isTopLevelTest);
+  assert.ok(loaders.length > 0, `expected top-level tests that load ${standIn}`);
+  const { picked } = selectTests(c11, [windup], { before });
+  for (const test of loaders)
+    assert.ok(picked.get(test)?.tier <= 2, `expected ${test} at tier 2 or lower`);
+
+  const names = (selection) => [...selection.picked.values()].map((row) => row.why);
+  const unchanged = names(selectTests(c11, [windup], { before: new Map([[windup, head]]) }));
+  assert.deepEqual(
+    unchanged.filter((why) => why.includes(standIn)),
+    [],
+  );
+  const present = names(selectTests(real, [windup], { before }));
+  assert.ok(
+    present.some((why) => why.includes("newly calls is_charging")),
+    "expected the lever to fire on the real tree through a stand-in that lacks is_charging",
+  );
+  assert.deepEqual(
+    present.filter((why) => why.includes(standIn)),
+    [],
+  );
+});
+
 test("selection mutation proof: park data change triggers map-standard PATH_RULES", () => {
   const index = buildIndex(sketchDir);
   const parkSel = selectTests(index, ["src/world/parks/dam.gd"]);
   assert.ok(parkSel.picked.has("tests/park_fight_bowl_test.gd"));
   assert.ok(parkSel.picked.has("tests/park_rhythm_test.gd"));
+});
+
+test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
+  const index = buildIndex(sketchDir);
+  const guards = folderGuards(index);
+  const { picked } = selectTests(index, ["src/build/consumables.gd"]);
+  assert.equal(picked.get("tests/movement_owners_test.gd")?.tier, 0);
+  const { parallel, solo, deferred } = plan({
+    picked,
+    timings: realTimings,
+    budgetMs: 1,
+    width: 1,
+  });
+  assert.ok(guards.length > 0, "expected the live tree to hold folder guards");
+  assert.ok(deferred.length > 0, "expected a one-millisecond budget to defer some picks");
+  const kept = new Set([...parallel, ...solo].map((row) => row.test));
+  for (const guard of guards) assert.ok(kept.has(guard), `expected ${guard} to be kept`);
+  assert.ok(kept.has("tests/movement_owners_test.gd"));
+  assert.deepEqual(
+    deferred.filter((row) => row.tier === 0).map((row) => row.test),
+    [],
+  );
+});
+
+test("selection mutation proof: every file the registry names with a function or constant runs the registry check when it changes", () => {
+  const named = new Set();
+  for (const { row } of registryRows(sketchDir))
+    for (const keys of [["path"], LOADER, ...GENERATORS])
+      for (const ref of codeRefs(keys.reduce((value, key) => value?.[key], row)))
+        if (ref.name !== null) named.add(path.posix.normalize(ref.file));
+  assert.ok(named.size > 0, "expected the registry to name at least one function or constant");
+  const outside = [...named]
+    .filter((file) => !nodeTestsForPaths([file]).includes("scripts/registry-refs.test.mjs"))
+    .sort();
+  assert.deepEqual(
+    outside,
+    [],
+    "these files are named with a function or constant by a registry row, so a rename there breaks the registry; widen the asset registry refs rule of NODE_PATH_RULES in scripts/sketch-fast.mjs to cover them",
+  );
+});
+
+test("selection mutation proof: every test a change outside tests/ plans at tier 0 has a timing row", () => {
+  const index = buildIndex(sketchDir);
+  const { picked } = selectTests(
+    index,
+    [...index.files.keys()].filter((file) => !file.startsWith("tests/")),
+  );
+  const tierZero = [...picked].filter(([, row]) => row.tier === 0).map(([test]) => test);
+  assert.ok(
+    tierZero.length > 0,
+    "expected a change outside tests/ to plan at least one tier 0 pick",
+  );
+  const missing = tierZero.filter((test) => typeof realTimings[test] !== "number").sort();
+  assert.deepEqual(
+    missing,
+    [],
+    "these tests run at tier 0 and have no row in scripts/sketch-fast.timings.json, so each is charged 180 s against the budget and defers the other picks; add a row for each to scripts/sketch-fast.timings.json by hand, or fold a passing receipt that ran it with node scripts/sketch-fast.mjs --fold-timings <receipt>",
+  );
 });

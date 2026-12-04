@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> bool:
 	else:
 		# Controlled steering target; the real ball and slam input must break the floor.
 		_driver._act(_target, null, delta, null, false)
-	var reached: bool = _driver._note.get("warden_fight_s") != null
+	var reached: bool = _driver.noted("warden_fight_s") != null
 	var breached: bool = _game.world.breach.breached("plate_east")
 	var below: bool = _game.player.ball_position().y < 6.0
 	if (_case == "spawn" and (reached or over or _seconds >= 150.0)) or (_case != "spawn" and _seconds >= 20.0) \
@@ -81,14 +81,14 @@ func _physics_process(delta: float) -> bool:
 		_t.check("bot driven", _game.bot_driven)
 		if _case == "spawn":
 			_t.check("seed %d reaches warden_fight_s within 150 simulated seconds" % _seed, reached and _seconds <= 150.0,
-				"warden_fight_s %s" % _driver._note.get("warden_fight_s"))
+				"warden_fight_s %s" % _driver.noted("warden_fight_s"))
 		elif _case == "plate":
-			_t.check("plate_east breached by slam", breached and _driver._note["plate_slams"] >= 1,
-				"slams %s" % _driver._note["plate_slams"])
+			_t.check("plate_east breached by slam", breached and _driver.noted("plate_slams") >= 1,
+				"slams %s" % _driver.noted("plate_slams"))
 			_t.check("ball drops below 6 m", below, "y %.3f" % _game.player.ball_position().y)
 		else:
 			_t.check("same tier leaves every plate intact", _game.world.breach.broken.is_empty(), str(_game.world.breach.broken))
-			_t.eq("same tier has no plate slams", _driver._note["plate_slams"], 0)
+			_t.eq("same tier has no plate slams", _driver.noted("plate_slams"), 0)
 		print("Dig %s seed %d: simulated %.3f s, wall %.3f s" % [_case, _seed, _seconds, (_wall_msec() - _started) / 1000.0])
 		_game.free()
 		quit(_t.verdict())

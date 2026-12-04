@@ -1,16 +1,11 @@
 extends RefCounted
 
-# A park's baked ground as a (x, z) -> float Callable, read from assets/park/<map>/ without a Terrain or a scene
-# (the same heights terrain.gd's height() reads: park_terrain.gd's ground.bin, hole floors from under.bin).
-# Also the pack points the director's ring would draw around a ball on the park's authored lines.
-
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Director := preload("res://src/world/director.gd")
 
 
-# The ground Callable of park map `id` (e.g. "park_dam"), or an invalid Callable when it has no bake.
 static func ground(id: String) -> Callable:
 	if not ParkTerrain.has_bake(id):
 		return Callable()
@@ -37,10 +32,6 @@ static func _zstd(path: String, size: int) -> PackedByteArray:
 	return bytes
 
 
-# `count` pack points: a ball is put at a seeded spot on a seeded authored line (the park's lane legs:
-# the waymark chain and every route leg), and the director's ring is drawn around it as spawn_spot draws
-# it (director.gd AHEAD_SHARE, AHEAD_CONE, AHEAD_RANGE and FLANK_RANGE, heading along the leg, clamped
-# to the play rect, at least MIN_GAP from the ball). [Vector3] at y 0.
 static func pack_points(park: Dictionary, count: int, seed_value := 1) -> Array:
 	var legs: Array = []
 	for zone: Dictionary in ParkRecipes.clear_zones(park):

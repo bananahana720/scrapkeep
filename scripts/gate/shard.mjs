@@ -1,12 +1,4 @@
-import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +9,7 @@ import {
   judgeFailures,
   parseLedger,
   uncoveredChecks,
+  whatFailed,
 } from "../known-failing.mjs";
 import { WEEKLY_FILE, weeklyNames as readWeeklyNames } from "./weekly.mjs";
 
@@ -31,7 +24,6 @@ import {
   testScripts,
   testTimeoutMs,
   timeScale,
-  withoutTeardownNoise,
 } from "../lib/godot-test-runner.mjs";
 import { runProcess } from "../lib/proc.mjs";
 import {
@@ -42,6 +34,8 @@ import {
   writeImportStamp,
 } from "../import-stamp.mjs";
 import { resolveGodotBinary, withScratchGodotEnv } from "../godot-home.mjs";
+import { git } from "../lib/git.mjs";
+import { isMain } from "../lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SKETCH = "sketches/core-loop";
@@ -266,39 +260,6 @@ function callFailure(test, soloResults, ledgerRows) {
   };
 }
 
-export function failedChecks(text) {
-  const labels = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/^\s*(?:>> )?/, "").trimEnd();
-    if (
-      (!/-> FAIL\b/.test(line) && !/^FAIL\b/.test(line)) ||
-      line.lastIndexOf("-> PASS") > line.lastIndexOf("-> FAIL")
-    )
-      continue;
-    const label = line.match(/^\[(.+?)\] .*-> FAIL\b/)?.[1] ?? `unlabelled failing line: ${line}`;
-    if (!labels.includes(label)) labels.push(label);
-  }
-  return labels;
-}
-
-export function whatFailed(runs, platform = process.platform) {
-  const failed = runs.filter((run) => !run.ok);
-  const labels = [];
-  for (const run of failed) {
-    for (const label of run.text === null ? ["a failed run left no log"] : failedChecks(run.text))
-      if (!labels.includes(label)) labels.push(label);
-  }
-  return {
-    labels,
-    timedOut: failed.some((run) => run.timedOut),
-    errorLine: failed.some(
-      (run) =>
-        run.text !== null &&
-        /^(?:SCRIPT ERROR|ERROR)\b/m.test(withoutTeardownNoise(run.text, platform)),
-    ),
-  };
-}
-
 export function soloTests(failed, ledgerRows, firstRun) {
   const red = new Set(ledgerRows.filter((row) => row.kind === "red").map((row) => row.test));
   return failed.filter((test) => {
@@ -487,12 +448,6 @@ function parseArguments(argv) {
   return options;
 }
 
-function git(...args) {
-  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  return result.stdout.trim();
-}
-
 function boxLine() {
   const cpus = os.cpus();
   return `${cpus.length} vCPU ${cpus[0]?.model ?? "unknown CPU"}, ${Math.round(os.totalmem() / 2 ** 30)} GB`;
@@ -555,16 +510,13 @@ function soloOutcome(out, name, logDir, test) {
 
 function checkoutGuard(head) {
   const problem = () => {
-    if (git("rev-parse", "HEAD") !== head) return "the checkout moved during the run";
-    if (git("status", "--porcelain", "--untracked-files=no"))
+    if (git(["rev-parse", "HEAD"], { cwd: root }) !== head)
+      return "the checkout moved during the run";
+    if (git(["status", "--porcelain", "--untracked-files=no"], { cwd: root }))
       return "the checkout has uncommitted changes; a gate shard runs a clean head";
     const extra = git(
-      "status",
-      "--porcelain",
-      "--untracked-files=all",
-      "--",
-      `${SKETCH}/tests`,
-      WEEKLY_FILE,
+      ["status", "--porcelain", "--untracked-files=all", "--", `${SKETCH}/tests`, WEEKLY_FILE],
+      { cwd: root },
     )
       .split("\n")
       .filter((line) => /^\?\? .*\.(gd|tsv)$/.test(line))
@@ -749,7 +701,7 @@ async function runRetime(options) {
       `not in the ${options.bots ? "bot" : "non-bot"} gate lists: ${unknown.join(", ")}`,
     );
   const godot = godotBinary();
-  const head = git("rev-parse", "HEAD");
+  const head = git(["rev-parse", "HEAD"], { cwd: root });
   const refuse = checkoutGuard(head);
   refuse();
   const threads = os.availableParallelism();
@@ -793,7 +745,7 @@ async function run(options) {
   );
   const godot = godotBinary();
   const scale = timeScale();
-  const head = git("rev-parse", "HEAD");
+  const head = git(["rev-parse", "HEAD"], { cwd: root });
   const refuse = checkoutGuard(head);
   refuse();
   const ledger = parseLedger(readFileSync(path.join(root, LEDGER_FILE), "utf8"));
@@ -1080,7 +1032,7 @@ async function main() {
   return run(options);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = await main();
   } catch (error) {

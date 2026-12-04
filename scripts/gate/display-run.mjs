@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { watchDrawnRun } from "./window-watch.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -9,6 +8,7 @@ import { resolveGodotBinary, scratchGodotEnv } from "../godot-home.mjs";
 import { acquireSlot } from "../lib/machine-lock.mjs";
 import { runProcess } from "../lib/proc.mjs";
 import { REPO_ROOT as root } from "../lib/git.mjs";
+import { isMain } from "../lib/cli.mjs";
 
 export const SKETCH = "sketches/core-loop";
 export const TIMEOUT_MS = 600_000;
@@ -166,20 +166,20 @@ const watchedTools = new Map([
     "res://tools/water_flow_stills.gd",
     {
       "tools/water_flow_stills.gd":
-        "3a606ba0778a513dcf081cd947d0a09099eed2306731a97241b03169f08f8f9f",
+        "ad222784e5e2bf3d10c0e94ea7986de5b9fe9851740196e222432fad852a8ae3",
       "tools/offscreen_window.gd":
-        "c9da9cb92150ed33095b65a3c2f0dce419b6c2c4736990743226a8f9efd83f4d",
+        "ff202f350c8c7147d27b22d0cce0972bacccc0219ec4dca1467f34907cce465d",
     },
   ],
   [
     PROBE,
     {
       "tools/offscreen_probe.gd":
-        "e033ff58cb10c3e4f1ce622b4913e6f0beb4df9b69b84ff34df0940e0a688282",
+        "0092a93c7ec1f5672207863110d3760b5a2c130f5a697895cb9171c9161fc0b1",
       "tools/dam_look_capture.gd":
         "e05fe9d30f1cdfcdbc3c008adb766e48a09ac9db44897d1b94306fe6f7d28940",
       "tools/offscreen_window.gd":
-        "c9da9cb92150ed33095b65a3c2f0dce419b6c2c4736990743226a8f9efd83f4d",
+        "ff202f350c8c7147d27b22d0cce0972bacccc0219ec4dca1467f34907cce465d",
     },
   ],
 ]);
@@ -328,7 +328,7 @@ async function macCapture(
   });
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   try {
     const [mode, name, separator, ...args] = process.argv.slice(2);
     if (mode === "--measure") {

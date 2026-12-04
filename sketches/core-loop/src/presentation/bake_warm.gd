@@ -1,9 +1,10 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const Groups := preload("res://src/core/groups.gd")
+const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const Director := preload("res://src/world/director.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
@@ -80,7 +81,7 @@ static func hook(ctx_ref) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
-	if SimClock.ticks and not Terrain.threaded_in_bot_runs:
+	if SimClock.ticks and not SimClock.threaded_in_bot_runs:
 		return
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
@@ -194,11 +195,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			var panel := MindDress.build_takeover_panel()
 			views = [panel]
 		"hero_chunks":
-			# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
+			# quirk: Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 			var path := HeroAssets.CHUNKS_PATH
 			if ResourceLoader.exists(path) and not _held.has(path) and not _loading.has(path):
 				if AppShell.headless():
-					_held[path] = load(path)
+					_held[path] = ModelFile.scene(path)
 				elif ResourceLoader.load_threaded_request(path) == OK:
 					_loading.append(path)
 		_ when first.begins_with("machine_words:"):
@@ -239,13 +240,13 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 	holder.add_child(enemy)
 	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": kind_of(kit)})
 	enemy.position = Vector3.ZERO
-	enemy.remove_from_group("enemy")
+	enemy.remove_from_group(Groups.ENEMY)
 	var bodies: Array = enemy.find_children("*", "CollisionObject3D", true, false)
 	bodies.append(enemy)
 	for body in bodies:
 		if body is CollisionObject3D:
-			body.collision_layer = 0
-			body.collision_mask = 0
+			body.collision_layer = PhysicsLayers.NONE
+			body.collision_mask = PhysicsLayers.NONE
 
 
 static func death_warm(holder: Node3D) -> int:
@@ -328,7 +329,7 @@ static func warm(item) -> void:
 		for mesh in meshes(item.call("_parts")):
 			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
-		var scene := load(item) as PackedScene
+		var scene := ModelFile.scene(item)
 		_held[item] = scene
 		var model := scene.instantiate()
 		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

@@ -5,7 +5,7 @@ extends RefCounted
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 const Lookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 
 const SHOWCASE_SCENE_PATH := "res://src/presentation/craft/craft_showcase_arena.tscn"
@@ -312,21 +312,6 @@ static func apply_quality_tier(arena: Node3D, tier: String) -> Dictionary:
 		we.environment.glow_bloom = 0.0
 		we.environment.glow_hdr_threshold = maxf(we.environment.glow_hdr_threshold, SELECTIVE_GLOW_THRESHOLD_MIN)
 	return result
-
-
-static func sync_accessibility(arena: Node3D, reduced_motion_on: bool) -> void:
-	Lookdev.sync_flash_guard(FlashGuard.on)
-	for mat in [_copper_coil_mat, _vista_masonry_mat, _vista_stack_mat, _gantry_column_mat, _gantry_truss_mat]:
-		if mat != null:
-			mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
-	if arena == null:
-		return
-	var rig := arena.get_node_or_null("VistaAtmosphereRig")
-	if rig != null and rig.has_method("apply_accessibility"):
-		rig.apply_accessibility(reduced_motion_on)
-	var vistas := arena.get_node_or_null("VistaMegastructures")
-	if vistas != null and vistas.has_method("apply_accessibility"):
-		vistas.apply_accessibility(reduced_motion_on)
 
 
 static func _upgrade_gantry_and_catwalks(arena: Node3D, gantry_root: Node) -> int:

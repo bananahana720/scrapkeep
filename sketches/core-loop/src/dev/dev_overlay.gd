@@ -2,7 +2,8 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Groups := preload("res://src/core/groups.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -261,7 +262,7 @@ func _frame_camera() -> bool:
 
 func _nearby(ball: Vector3) -> Array:
 	var found: Array = []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not (enemy is Node3D):
 			continue
 		var far: float = enemy.global_position.distance_to(ball)
@@ -274,7 +275,7 @@ func _nearby(ball: Vector3) -> Array:
 func _draw_telegraphs(player, shown: Vector3) -> void:
 	var ball: Vector3 = player.ball_position()
 	var under_ball := false
-	for tele in get_tree().get_nodes_in_group("telegraph"):
+	for tele in get_tree().get_nodes_in_group(Groups.TELEGRAPH):
 		if not is_instance_valid(tele) or tele.is_queued_for_deletion() or not tele.has_method("descriptor") or not tele.has_method("contains"):
 			continue
 		var d: Dictionary = tele.descriptor()
@@ -617,8 +618,8 @@ func _sample_frame() -> void:
 	var worst := 0.0
 	for ms in ring:
 		worst = maxf(worst, ms)
-	var tele := get_tree().get_nodes_in_group("telegraph").size()
-	var foes := get_tree().get_nodes_in_group("enemy").size()
+	var tele := get_tree().get_nodes_in_group(Groups.TELEGRAPH).size()
+	var foes := get_tree().get_nodes_in_group(Groups.ENEMY).size()
 	_perf_text.text = "%d fps | %.1f ms | %d draws | %d/%d" % [Engine.get_frames_per_second(), worst,
 		src.latest_draws(), foes, tele]
 	_spark.queue_redraw()

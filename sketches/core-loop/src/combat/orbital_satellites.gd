@@ -5,7 +5,7 @@ const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
 
@@ -310,17 +310,6 @@ func has_w50_cross_synergy(id: String, extra := {}) -> bool:
 		return false
 	var context := w50_synergy_context(extra)
 	return Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "part_synergy_info"), context)
-
-
-func active_w50_cross_synergies(extra := {}) -> Array:
-	if ctx == null or ctx.run == null:
-		return []
-	var context := w50_synergy_context(extra)
-	var out: Array = []
-	for id in Synergies.CROSS_SYSTEM_W50:
-		if Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "part_synergy_info"), context):
-			out.append(id)
-	return out
 
 
 static func part_synergy_info(part_id: String) -> Dictionary:

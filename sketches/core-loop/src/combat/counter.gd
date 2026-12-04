@@ -414,7 +414,7 @@ func _exit_tree() -> void:
 
 
 func _enamel() -> StandardMaterial3D:
-	var mat := Palette.solid(Roster.ANCIENT_ENAMEL)
+	var mat := PaletteMaterials.solid(Roster.ANCIENT_ENAMEL)
 	mat.metallic = 0.2
 	mat.roughness = 0.35
 	return mat
@@ -441,10 +441,6 @@ func _build_crew() -> void:
 	var tag := BoxMesh.new()
 	tag.size = TAG_SIZE
 	_accent(tag, Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
-
-
-func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMaterial3D:
-	return Palette.solid(color, energy)
 
 
 func _box(size: Vector3, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:

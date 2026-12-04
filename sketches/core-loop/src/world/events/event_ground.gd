@@ -1,9 +1,10 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const Gorge := preload("res://src/world/map_gorge.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
 
 class Surface:
@@ -59,14 +60,14 @@ class OverlayMap:
 		if not swaps.has(id):
 			return
 		var entry: Dictionary = swaps[id]
-		entry.body.position = entry.home if changed else entry.home + Vector3.DOWN * Gorge.SWAP_PARK
+		entry.body.position = GroundProfiles.parked(entry.home, not changed)
 		entry.body.visible = changed
 		if is_instance_valid(entry.before):
-			entry.before.position = entry.before_home + Vector3.DOWN * Gorge.SWAP_PARK if changed else entry.before_home
+			entry.before.position = GroundProfiles.parked(entry.before_home, changed)
 			entry.before.visible = false if changed else entry.before_visible
 		for hidden in entry.get("hidden", []):
 			if is_instance_valid(hidden.node):
-				hidden.node.position = hidden.home + Vector3.DOWN * Gorge.SWAP_PARK if changed else hidden.home
+				hidden.node.position = GroundProfiles.parked(hidden.home, changed)
 				hidden.node.visible = false if changed else hidden.visible
 		moved()
 	func cave_height(x: float, z: float) -> float:
@@ -370,7 +371,7 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	var collider := CollisionShape3D.new()
 	var origin := faces[0]
-	# Cell-local meshes keep Jolt's compressed vertices aligned on shared grid edges.
+	# quirk: Cell-local meshes keep Jolt's compressed vertices aligned on shared grid edges.
 	var local := PackedVector3Array()
 	for vertex in faces:
 		local.append(vertex - origin)
@@ -386,7 +387,7 @@ static func roof_body(owner: Node, surface: Surface, single_collider := true) ->
 	var body := StaticBody3D.new()
 	var view := MeshInstance3D.new()
 	view.mesh = surface.mesh
-	view.material_override = Palette.ground_material()
+	view.material_override = PaletteMaterials.ground_material()
 	body.add_child(view)
 	if single_collider:
 		var collider := CollisionShape3D.new()
@@ -398,7 +399,7 @@ static func roof_body(owner: Node, surface: Surface, single_collider := true) ->
 
 const TRIMESH_SNAP := Vector3(0.0001, 0.0001, 0.0001)
 
-# Mesh.create_trimesh_shape() stalls real GPUs waiting on in-flight frames; build ConcavePolygonShape3D with Godot's 0.1 mm trimesh snap instead.
+# quirk: Mesh.create_trimesh_shape() stalls real GPUs waiting on in-flight frames; build ConcavePolygonShape3D with Godot's 0.1 mm trimesh snap instead.
 static func trimesh(surface: Surface) -> ConcavePolygonShape3D:
 	if surface.vertices.is_empty():
 		return null
@@ -512,7 +513,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	body.name = "Natural_" + row.id
 	var view := MeshInstance3D.new()
 	view.mesh = surface.mesh
-	view.material_override = Palette.ground_material()
+	view.material_override = PaletteMaterials.ground_material()
 	var collider := CollisionShape3D.new()
 	collider.shape = prepared.get("shape", null) if prepared.has("shape") else trimesh(surface)
 	if not prepared.is_empty():
@@ -531,7 +532,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	if kind == "collapse":
 		overlay_map.swaps[id].target = prepared.target if prepared.has("target") else collapse_target.call(row, geometry, surface)
 	overlay_map.profiles[id + "_after"] = {"site": site, "surface": surface}
-	body.position += Vector3.DOWN * Gorge.SWAP_PARK
+	body.position = GroundProfiles.parked(body.position, true)
 	body.visible = false
 	record.overlay = body
 	record.swap = id
@@ -549,8 +550,8 @@ static func overlay_surface(world, kind: String, geometry: Dictionary, deferred 
 		var world_xz := Vector2(x, z).rotated(-yaw) + Vector2(at.x, at.z)
 		var base: float = terrain.height(world_xz.x, world_xz.y)
 		if kind == "impact":
-			return base + maxf(0.0, Gorge.crater_profile(Vector2(x, z).length() * Gorge.CRATER_OUT / radius))
-		return base + Gorge.rubble_profile(Vector2(x, z).length() * Gorge.RUBBLE_RADIUS / radius)
+			return base + maxf(0.0, GroundProfiles.crater_profile(Vector2(x, z).length() * GroundProfiles.CRATER_OUT / radius))
+		return base + GroundProfiles.rubble_profile(Vector2(x, z).length() * GroundProfiles.RUBBLE_RADIUS / radius)
 	return project_surface(world, geometry, [rectangle(-half, half)],
 		Callable() if kind == "collapse" else func(local, base): return float(height.call(local.x, local.y)) - base,
 		false, null, null, null, deferred)

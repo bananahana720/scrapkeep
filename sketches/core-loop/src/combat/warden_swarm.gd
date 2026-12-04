@@ -2,9 +2,8 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
-const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 const HEADFRAME := "headframe"
@@ -244,7 +243,7 @@ func _build_slab(warden) -> void:
 	parent.add_child(body)
 	body.global_position = Vector3(pool_centre.x, pool_floor - POOL_THICKNESS * 0.5, pool_centre.z)
 	_slab = body
-	SignalLifetime.listen(body, warden.tree_exiting, func():
+	SignalWire.listen_until_exit(body, warden.tree_exiting, func():
 		if not is_instance_valid(body):
 			return
 		var broken: bool = is_instance_valid(warden) and warden.has_method("chunks_left") and int(warden.chunks_left()) <= 0
@@ -266,17 +265,17 @@ func _persist_slab(warden, body: Node3D) -> void:
 		var events = fleet.events()
 		if events != null:
 			if events.has_signal("stage_content_cleared"):
-				SignalLifetime.listen(body, events.stage_content_cleared, func(_reason = ""):
+				SignalWire.listen_until_exit(body, events.stage_content_cleared, func(_reason = ""):
 					if is_instance_valid(body):
 						body.queue_free())
 			if events.has_signal("stage_entered"):
-				SignalLifetime.listen(body, events.stage_entered, func(_next_stage = 0, _retry = false):
+				SignalWire.listen_until_exit(body, events.stage_entered, func(_next_stage = 0, _retry = false):
 					if is_instance_valid(body):
 						body.queue_free())
 	var terrain = warden.get("terrain")
 	var own_stage := int(warden.get("stage")) if warden.get("stage") != null else -1
 	if terrain != null and terrain.has_signal("stage_freed"):
-		SignalLifetime.listen(body, terrain.stage_freed, func(freed_stage: int):
+		SignalWire.listen_until_exit(body, terrain.stage_freed, func(freed_stage: int):
 			if (own_stage < 0 or freed_stage == own_stage) and is_instance_valid(body):
 				body.queue_free())
 
@@ -319,14 +318,6 @@ func _step_pool_rise(target, delta: float) -> void:
 		_slab.global_position.y = pool_floor - POOL_THICKNESS * 0.5
 
 
-func swell_fraction() -> float:
-	return clampf(1.0 - swell_left / SWELL_SECONDS, 0.0, 1.0) if swell_left >= 0.0 else 0.0
-
-
-func _ball_on_pool(warden) -> bool:
-	return _ball_on_pool_target(warden.target)
-
-
 func _ball_on_pool_target(target) -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
@@ -336,10 +327,6 @@ func _ball_on_pool_target(target) -> bool:
 	var ball: Vector3 = target.ball_position() if target.has_method("ball_position") else target.global_position
 	return Vector2(ball.x - pool_centre.x, ball.z - pool_centre.z).length() <= pool_radius \
 			and ball.y - pool_floor <= POOL_ON_FLOOR
-
-
-func _lift(warden, delta: float) -> void:
-	_lift_target(warden.target, delta)
 
 
 func _lift_target(target, delta: float) -> void:
@@ -352,7 +339,7 @@ func _listen(warden) -> void:
 	if _listening or warden.fleet == null:
 		return
 	_listening = true
-	SignalLifetime.listen(warden, warden.fleet.events().enemy_struck, func(enemy: Node3D, hit_kind: String, force: float):
+	SignalWire.listen_until_exit(warden, warden.fleet.events().enemy_struck, func(enemy: Node3D, hit_kind: String, force: float):
 		if hit_kind != "ram" or enemy == null or enemy != _lamp or not is_instance_valid(warden) or not is_instance_valid(warden.target):
 			return
 		if SpeedTier.of(force, warden.target.tuning.tier_cruise()) >= SpeedTier.CRUISE:
@@ -376,11 +363,7 @@ func _step_lamp(warden) -> void:
 	_lamp_paid = true
 	if Engine.get_physics_frames() - _lamp_ram_frame <= LAMP_RAM_FRAMES:
 		lamp_pays += 1
-		warden._apply_posture(warden.judge_hit("guard_rack", 0.0, false, 0))
-
-
-func snip_progress(warden) -> float:
-	return warden.shrug_flare() if warden.flaring_hardpoint() >= 0 else 0.0
+		warden.apply_posture_hit(warden.judge_hit("guard_rack", 0.0, false, 0))
 
 
 func _fact(warden, kind: String, at: Vector3) -> void:

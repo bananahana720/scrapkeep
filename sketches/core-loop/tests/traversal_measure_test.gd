@@ -66,10 +66,20 @@ const SLICE_RIDE_FACTS := ["ride_grapple_line", "ride_chute", "ride_skylight", "
 # A map id with no assets/park/<id>/graph.bin: the planted missing graph.
 const MISSING_GRAPH_MAP := "kb7b_planted_missing_graph"
 
-# A stand-in for Game: observe reads game.player._rigid and game.run.stage_time, collect walks its children.
+class FakePlayer:
+	extends RefCounted
+	var _rigid: RigidBody3D
+
+	func _init(ball: RigidBody3D) -> void:
+		_rigid = ball
+
+	func body() -> RigidBody3D:
+		return _rigid
+
+
 class FakeGame:
 	extends Node3D
-	var player := {}
+	var player: FakePlayer
 	var run := {"stage_time": 0.0}
 
 
@@ -529,7 +539,7 @@ func _start_contact() -> void:
 		for c: Vector2 in top["poly"]:
 			centre += Vector3(c.x, 0.0, c.y) / float((top["poly"] as Array).size())
 	_ball.global_position = Vector3(centre.x, float(top["y1"]) + 1.5, centre.z)
-	_fake.player = {"_rigid": _ball}
+	_fake.player = FakePlayer.new(_ball)
 	_rec = TraversalLine.AnchorContacts.new("park_contact", 1, {}, [_contact_row])
 
 

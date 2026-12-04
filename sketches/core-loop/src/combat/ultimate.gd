@@ -9,6 +9,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
+const Groups := preload("res://src/core/groups.gd")
 
 const IDLE := "idle"
 const WINDUP := "windup"
@@ -47,7 +48,6 @@ const WARDEN_VOLLEY := 0.5
 const BOSS_MULT := 0.5
 const CONTACT_GAP := 0.5
 const BLOCKED := 2.5
-const GRAVITY := 26.0
 
 var ctx
 var combat
@@ -67,18 +67,18 @@ var _ult_rows := {
 	"vice_leap": {"tech": func(beat, ball, aim, mult): return combat.get_node("TarnClaw").tech("vice_leap", beat, ball, aim, mult),
 		"peak": func(at): combat.get_node("TarnClaw").peak("vice_leap", at),
 		"landing": func(at, heft, chain): return combat.get_node("TarnClaw").landing("vice_leap", at, heft, chain)},
-	"plate_return": {"target": func(ball, aim): return combat.tally_target("plate_return", ball, aim),
-		"tech": func(beat, ball, aim, mult): return combat.tally_tech("plate_return", beat, ball, aim, mult),
-		"peak": func(at): combat.tally_peak("plate_return", at),
-		"landing": func(at, heft, chain): return combat.tally_landing("plate_return", at, heft, chain)},
-	"plate_audit": {"target": func(ball, aim): return combat.tally_target("plate_audit", ball, aim),
-		"tech": func(beat, ball, aim, mult): return combat.tally_tech("plate_audit", beat, ball, aim, mult),
-		"peak": func(at): combat.tally_peak("plate_audit", at),
-		"landing": func(at, heft, chain): return combat.tally_landing("plate_audit", at, heft, chain)},
-	"plate_flywheel": {"target": func(ball, aim): return combat.tally_target("plate_flywheel", ball, aim),
-		"tech": func(beat, ball, aim, mult): return combat.tally_tech("plate_flywheel", beat, ball, aim, mult),
-		"peak": func(at): combat.tally_peak("plate_flywheel", at),
-		"landing": func(at, heft, chain): return combat.tally_landing("plate_flywheel", at, heft, chain)},
+	"plate_return": {"target": func(ball, aim): return combat.tally_kit.tally_target("plate_return", ball, aim),
+		"tech": func(beat, ball, aim, mult): return combat.tally_kit.tally_tech("plate_return", beat, ball, aim, mult),
+		"peak": func(at): combat.tally_kit.tally_peak("plate_return", at),
+		"landing": func(at, heft, chain): return combat.tally_kit.tally_landing("plate_return", at, heft, chain)},
+	"plate_audit": {"target": func(ball, aim): return combat.tally_kit.tally_target("plate_audit", ball, aim),
+		"tech": func(beat, ball, aim, mult): return combat.tally_kit.tally_tech("plate_audit", beat, ball, aim, mult),
+		"peak": func(at): combat.tally_kit.tally_peak("plate_audit", at),
+		"landing": func(at, heft, chain): return combat.tally_kit.tally_landing("plate_audit", at, heft, chain)},
+	"plate_flywheel": {"target": func(ball, aim): return combat.tally_kit.tally_target("plate_flywheel", ball, aim),
+		"tech": func(beat, ball, aim, mult): return combat.tally_kit.tally_tech("plate_flywheel", beat, ball, aim, mult),
+		"peak": func(at): combat.tally_kit.tally_peak("plate_flywheel", at),
+		"landing": func(at, heft, chain): return combat.tally_kit.tally_landing("plate_flywheel", at, heft, chain)},
 	"cannon_fire_mission": {"tech": _cannon_tech, "peak": _cannon_peak, "landing": _cannon_landing},
 	"cannon_creeping_barrage": {"tech": _cannon_tech, "peak": _cannon_peak, "landing": _cannon_landing},
 	"cannon_plate_mortar": {"target": _cannon_mortar_target, "tech": _cannon_tech, "peak": _cannon_peak, "landing": _cannon_landing},
@@ -188,8 +188,6 @@ func leg_state() -> Dictionary:
 		total_remaining += float(legs[i]["seconds"])
 	return {
 		"has_leg": has_leg,
-		"index": _leg,
-		"count": legs.size(),
 		"is_last": has_leg and _leg == legs.size() - 1,
 		"elapsed": _leg_time,
 		"remaining": (float(leg["seconds"]) - float(_leg_time)) if has_leg else 0.0,
@@ -660,7 +658,7 @@ func _carrier(from: Vector3, leg: Dictionary):
 		ride.velocity = (to - from) / seconds
 	else:
 		ride.mode = RideRail.ARC
-		var g := GRAVITY
+		var g := BallTuning.GRAVITY
 		if String(leg["mode"]) == "hop":
 			g = 8.0 * HOP_HEIGHT / (seconds * seconds)
 		if _id.begins_with("cannon_"):
@@ -774,7 +772,7 @@ func report_landing(record: Dictionary, id: String, at: Vector3, result: Array) 
 func _encore_target(at: Vector3):
 	var best = null
 	var gap := ENCORE_REACH
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var d: float = enemy.global_position.distance_to(at)
@@ -843,7 +841,7 @@ func _sable_damage(at: Vector3, radius: float, damage: float, limit := 64, landi
 	var hits := 0
 	var dealt := 0.0
 	for enemy in combat.nearest_enemies(at, radius, limit):
-		dealt += combat._ult_hit(enemy, "arc", damage, at, landing)
+		dealt += combat.ult_hit(enemy, "arc", damage, at, landing)
 		hits += 1
 	return [hits, dealt]
 
@@ -879,7 +877,7 @@ func _lightning_peak(at: Vector3) -> void:
 
 
 func _lightning_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
-	ctx.player._tag_faces(at)
+	ctx.player.tag_faces(at)
 	ctx.player.state.air_actions = 1
 	return _landing_damage(at, landing_radius() + 3.0, LANDING_DAMAGE * heft_mult * chain_mult * (0.5 if _leg > 1 else 1.0))
 
@@ -1005,7 +1003,7 @@ func _cannon_projection(ball: Vector3) -> Vector3:
 func _cannon_target(centre: Vector3, aim: Vector3, reach: float) -> Vector3:
 	var found := centre + Vector3(aim.x, 0.0, aim.z).normalized() * 8.0
 	var best := reach
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var to: Vector3 = enemy.global_position - centre
@@ -1021,17 +1019,17 @@ func _cannon_call(family: String, at: Vector3, target: Vector3, due: float, heft
 	var cap := Weapons.CALL_CAP if _cannon_peak_done else Weapons.CALL_CAP - 4
 	if _cannon_calls >= cap:
 		return false
-	var floor = combat._cannon_floor(at)
+	var floor = combat.cannon.cannon_floor(at)
 	if floor == null:
 		return false
-	var overrides := {"warn": maxf(0.0, due - combat._clock), "live_at": due,
+	var overrides := {"warn": maxf(0.0, due - combat.clock_now()), "live_at": due,
 		"budget": _cannon_budget, "record": _cannon_record}
 	overrides.merge(options, true)
-	combat._commit_cannon(family, target, floor, Weapons.ZONE_REACH, Weapons.ZONE_DAMAGE * heft,
+	combat.cannon.commit_cannon(family, target, floor, Weapons.ZONE_REACH, Weapons.ZONE_DAMAGE * heft,
 		"special", family == "plate", overrides)
 	_cannon_calls += 1
 	_cannon_record["zones"] = int(_cannon_record.get("zones", 0)) + 1
-	var audio = combat._cannon_audio()
+	var audio = combat.cannon.cannon_audio()
 	if audio != null:
 		audio.cannon_family(family, false, "cannon_call")
 	return true
@@ -1041,7 +1039,7 @@ func _cannon_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	if beat >= _beats:
 		return 0
 	if _cannon_due < 0.0:
-		_cannon_due = combat._clock + maxf(0.0, float(_plan["legs"][_leg]["seconds"]) - _leg_time)
+		_cannon_due = combat.clock_now() + maxf(0.0, float(_plan["legs"][_leg]["seconds"]) - _leg_time)
 	var centre := _cannon_projection(ball)
 	var middle := ceili(_beats / 2.0)
 	if _cannon_id == "cannon_fire_mission":
@@ -1059,13 +1057,13 @@ func _cannon_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 			side = Vector3.RIGHT
 		for i in 1 + int(knob("ult_volley", 0)):
 			var at := ahead + velocity.normalized() * 6.0 * i
-			_cannon_call("lane", at - side * 12.2, at + side * 12.2, combat._clock + _beat_len, heft)
+			_cannon_call("lane", at - side * 12.2, at + side * 12.2, combat.clock_now() + _beat_len, heft)
 	else:
 		for i in 1 + int(knob("ult_volley", 0)):
 			var target := _cannon_target(centre, aim, 16.0)
 			if i > 0:
 				target = centre * 2.0 - target
-			_cannon_call("plate", centre, target, combat._clock + _beat_len, heft)
+			_cannon_call("plate", centre, target, combat.clock_now() + _beat_len, heft)
 	return 0
 
 
@@ -1078,7 +1076,7 @@ func _cannon_peak(_at: Vector3) -> void:
 			_cannon_call(family, at, _cannon_target(at, ctx.aim_forward(), Weapons.ZONE_REACH), _cannon_due, heft)
 	elif _cannon_id == "cannon_creeping_barrage":
 		var ball := _cannon_projection(ctx.player.ball_position())
-		_cannon_call("split_lane", ball, ball + _ride.heading * 10.0, combat._clock + _beat_len, heft)
+		_cannon_call("split_lane", ball, ball + _ride.heading * 10.0, combat.clock_now() + _beat_len, heft)
 	else:
 		var target := _cannon_target(at, ctx.aim_forward(), 16.0)
 		var radius := Vector2(target.x - at.x, target.z - at.z).length()
@@ -1087,17 +1085,17 @@ func _cannon_peak(_at: Vector3) -> void:
 
 
 func _cannon_landing(at: Vector3, heft: float, chain: float) -> Array:
-	combat._step_cannon(0.0)
+	combat.cannon.step_cannon(0.0)
 	var mortar := _cannon_id == "cannon_plate_mortar"
 	var hits := 0
 	var damage := 0.0
 	var scale := 0.5 if _cannon_encore else 1.0
 	combat.effects.ring(at, landing_radius(), Palette.ANCIENT)
 	ctx.break_props(at, landing_radius(), "ultimate")
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()) or enemy.global_position.distance_to(at) > landing_radius():
 			continue
-		damage += combat._cannon_set_piece_hit(enemy, LANDING_DAMAGE * heft * chain * scale, at, true, mortar, _cannon_budget)
+		damage += combat.cannon_set_piece_hit(enemy, LANDING_DAMAGE * heft * chain * scale, at, true, mortar, _cannon_budget)
 		hits += 1
 	var discovery := _cannon_id
 	if ctx.codex != null and ctx.codex.known("set_piece"):
@@ -1112,7 +1110,7 @@ func _cannon_landing(at: Vector3, heft: float, chain: float) -> Array:
 		combat.discover("cannon_time_on_target", at)
 	if _cannon_id == "cannon_creeping_barrage":
 		var heading: Vector3 = _ride.heading if _ride != null else Vector3.FORWARD
-		_cannon_call("lane", at, at + heading * 24.4, combat._clock + _beat_len, heft)
+		_cannon_call("lane", at, at + heading * 24.4, combat.clock_now() + _beat_len, heft)
 	if _leg < _plan["legs"].size():
 		var leg: Dictionary = _plan["legs"][_leg]
 		leg["mode"] = "line" if _cannon_id == "cannon_creeping_barrage" else "arc"

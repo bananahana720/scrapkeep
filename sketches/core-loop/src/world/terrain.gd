@@ -3,6 +3,7 @@ extends RefCounted
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
@@ -105,7 +106,7 @@ static func _read_parks_together(table) -> Dictionary:
 	var ids: Array = paths.keys()
 	var read := []
 	read.resize(ids.size())
-	# Godot 4.7.2 caches untyped operators lazily without locking; warm ParkMap once before WorkerThreadPool reads it.
+	# quirk: Godot 4.7.2 caches untyped operators lazily without locking; warm ParkMap once before WorkerThreadPool reads it.
 	read[0] = ParkMap.new(paths[ids[0]])
 	var task := WorkerThreadPool.add_group_task(func(n: int): read[n + 1] = ParkMap.new(paths[ids[n + 1]]), ids.size() - 1, -1, true, "park files")
 	WorkerThreadPool.wait_for_group_task_completion(task)
@@ -136,6 +137,11 @@ static func _park_map(id: String, stage_number: int) -> RefCounted:
 
 func map() -> RefCounted:
 	return maps[stage - 1]
+
+
+func beacon_reach(fallback: float) -> float:
+	var current = map()
+	return current.reach_m if current is ParkMap and current.ok else fallback
 
 
 func world() -> int:
@@ -188,14 +194,7 @@ func prepare(index: int) -> void:
 
 
 static func worker_builds() -> bool:
-	return threaded_in_bot_runs or not SimClock.ticks
-
-
-static var threaded_in_bot_runs := false
-
-
-static func reset_for_tests() -> void:
-	threaded_in_bot_runs = false
+	return SimClock.threaded_in_bot_runs or not SimClock.ticks
 
 
 func _build_stage(i: int) -> void:
@@ -395,7 +394,7 @@ class Reaper extends Node:
 			var node: Node = root.get_child(root.get_child_count() - 1)
 			while node.get_child_count() > 0 and not node is CollisionObject3D:
 				node = node.get_child(node.get_child_count() - 1)
-			# Godot locks scripted nodes with pending calls against synchronous free(); detach and queue_free them.
+			# quirk: Godot locks scripted nodes with pending calls against synchronous free(); detach and queue_free them.
 			if node.get_script() != null:
 				node.get_parent().remove_child(node)
 				node.queue_free()
@@ -971,7 +970,7 @@ func _build_ground(parent: Node3D, m: RefCounted) -> PackedFloat32Array:
 	var relief: Dictionary = scatter.get("relief", {})
 	var view := MeshInstance3D.new()
 	view.mesh = _relief_mesh(relief, heights, colors) if not relief.is_empty() else mesh
-	view.material_override = Palette.ground_material()
+	view.material_override = PaletteMaterials.ground_material()
 	preload("res://src/presentation/graphics_preset.gd").register_ground(view)
 	var body := StaticBody3D.new()
 	body.name = "Ground"
@@ -1052,7 +1051,7 @@ static func _relief_mesh(row: Dictionary, heights: PackedFloat32Array, coarse: P
 
 
 func _build_sky(parent: Node3D) -> void:
-	var sky_material := Palette.workshop_sky_later()
+	var sky_material := PaletteMaterials.workshop_sky_later()
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	environment = Environment.new()
@@ -1066,7 +1065,7 @@ func _build_sky(parent: Node3D) -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = environment
 	parent.add_child(world_env)
-	Palette.settle_sky_on_exit(world_env)
+	PaletteMaterials.settle_sky_on_exit(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38.0, 118.0, 0.0)

@@ -1,7 +1,5 @@
 extends "res://src/combat/counter.gd"
 
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-
 const PIT_RADIUS := 4.5
 const PIT_REACH := 1.4
 const LEAD := 0.7
@@ -74,9 +72,6 @@ const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
 
-static var _warned_asset := false
-static var _shared: Dictionary = {}
-
 
 func _build_tool() -> void:
 	_crew.free()
@@ -97,7 +92,7 @@ func _build_tool() -> void:
 	var discs := MeshInstance3D.new()
 	discs.name = "MagDiscs"
 	discs.mesh = parts["discs"]
-	_disc_material = Palette.solid(Color.WHITE)
+	_disc_material = PaletteMaterials.solid(Color.WHITE)
 	_disc_material.vertex_color_use_as_albedo = true
 	discs.set_surface_override_material(parts["disc_paint"], _disc_material)
 	_stack.add_child(discs)
@@ -117,30 +112,27 @@ func _build_tool() -> void:
 	_top_link = MeshInstance3D.new()
 	_top_link.name = "MagTopLink"
 	_top_link.mesh = mast
-	_top_link.material_override = Palette.solid(Palette.CHARCOAL)
+	_top_link.material_override = PaletteMaterials.solid(Palette.CHARCOAL)
 	_stack.add_child(_top_link)
 
 
 static func _parts() -> Dictionary:
-	if not _shared.is_empty():
-		return _shared
-	var scene := (load("res://assets/models/world_one/enemy_mag_trapper.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var painted := Palette.solid(Color.WHITE)
+	return ModelFile.held("res://assets/models/world_one/enemy_mag_trapper.glb", "mag_trapper", func(root: Node) -> Dictionary: return _cast(root))
+
+
+static func _cast(root: Node) -> Dictionary:
+	var charcoal := PaletteMaterials.solid(Palette.CHARCOAL)
+	var painted := PaletteMaterials.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
-	var core := Palette.solid(Palette.HAZARD, CORE_EMISSION)
+	var core := PaletteMaterials.solid(Palette.HAZARD, CORE_EMISSION)
 	var flash := 0
 	var disc_paint := 0
 	var top_paint := 0
 	var meshes := {}
-	for node in scene.find_children("*", "MeshInstance3D", true, false):
+	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh.duplicate()
 		for i in mesh.get_surface_count():
-			var surface_material := mesh.surface_get_material(i)
-			if surface_material == null and not _warned_asset:
-				_warned_asset = true
-				push_warning("mag_trapper: surface has no material; using default finish")
-			var slot := surface_material.resource_name if surface_material != null else ""
+			var slot := ModelFile.slot(mesh.surface_get_material(i), "mag_trapper")
 			if slot == "fleet_paint":
 				flash = i
 			elif slot == "paint" and node.name == "MagDiscs":
@@ -149,12 +141,10 @@ static func _parts() -> Dictionary:
 				top_paint = i
 			mesh.surface_set_material(i, core if slot == "class_accent" else (painted if slot == "paint" else charcoal))
 		meshes[node.name] = mesh
-	_shared = {"body": meshes["MagTrapperBody"], "discs": meshes["MagDiscs"], "flash": flash, "disc_paint": disc_paint,
+	return {"body": meshes["MagTrapperBody"], "discs": meshes["MagDiscs"], "flash": flash, "disc_paint": disc_paint,
 		"top": meshes["MagTopDisc"], "top_paint": top_paint,
-		"top_position": (scene.find_child("MagTopDisc", true, false) as Node3D).position,
-		"pivot": (scene.find_child("MagStack", true, false) as Node3D).position}
-	scene.free()
-	return _shared
+		"top_position": (root.find_child("MagTopDisc", true, false) as Node3D).position,
+		"pivot": (root.find_child("MagStack", true, false) as Node3D).position}
 
 
 func _update_flash(delta: float) -> void:
@@ -230,7 +220,7 @@ func _start_polarity_flip(pit: Node3D) -> void:
 	polarity_flips += 1
 	live_seconds = maxf(live_seconds, _t + REPULSE_WARN + 0.15)
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "brass_spark", center + Vector3.UP * 0.4, 12)
+		burst(world_root, "brass_spark", center + Vector3.UP * 0.4, 12)
 
 
 class PuntedDisc extends Node3D:
@@ -240,6 +230,7 @@ class PuntedDisc extends Node3D:
 	var terrain_ref
 	var combat_ref
 	var root_ref: Node3D
+	var burst_fx: Callable
 	var speed := 36.0
 	var blast_radius := 7.0
 	var hit_radius := 2.4
@@ -255,7 +246,7 @@ class PuntedDisc extends Node3D:
 		_visual = MeshInstance3D.new()
 		_visual.name = "PuntedDiscMesh"
 		_visual.mesh = disc_mesh
-		_visual.material_override = Palette.solid(Palette.AMBER, 1.4)
+		_visual.material_override = PaletteMaterials.solid(Palette.AMBER, 1.4)
 		_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_visual)
 
@@ -299,9 +290,9 @@ class PuntedDisc extends Node3D:
 					enemy.take_damage(damage)
 				if enemy.has_method("knock"):
 					enemy.knock(dir + Vector3.UP * 0.25, knock_force)
-		if root_ref != null and is_instance_valid(root_ref):
-			FxLibrary.burst(root_ref, "brass_spark", global_position + Vector3.UP * 0.3, 18)
-			FxLibrary.burst(root_ref, "slam_dust", global_position, 14)
+		if root_ref != null and is_instance_valid(root_ref) and burst_fx.is_valid():
+			burst_fx.call(root_ref, "brass_spark", global_position + Vector3.UP * 0.3, 18)
+			burst_fx.call(root_ref, "slam_dust", global_position, 14)
 		var trapper = owner_ref.get_ref() if owner_ref != null else null
 		if trapper != null and is_instance_valid(trapper):
 			trapper.last_punt_hits = hits
@@ -341,6 +332,7 @@ func _punt_disc() -> void:
 		puck.terrain_ref = terrain
 		puck.combat_ref = fleet.combat if fleet != null and is_instance_valid(fleet) else null
 		puck.root_ref = world_root
+		puck.burst_fx = burst_fx
 		puck.speed = PUNT_SPEED
 		puck.blast_radius = PUNT_BLAST_RADIUS
 		puck.hit_radius = PUNT_HIT_RADIUS
@@ -360,7 +352,7 @@ func _punt_disc() -> void:
 		world_root.add_child(puck)
 		puck.global_position = _flip_center + Vector3.UP * 0.35
 		puck.setup_visual(_top_disc.mesh if _top_disc != null else null)
-		FxLibrary.burst(world_root, "brass_spark", _flip_center + Vector3.UP * 0.4, 14)
+		burst(world_root, "brass_spark", _flip_center + Vector3.UP * 0.4, 14)
 	if fleet != null:
 		fleet.discover("heavy_roll", _real_ball())
 
@@ -399,8 +391,8 @@ func _live(delta: float) -> bool:
 				var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
 				hit_player.emit(REPULSE_DAMAGE, dir * REPULSE_SHOVE + Vector3.UP * 4.0)
 			if world_root != null and is_inside_tree():
-				FxLibrary.burst(world_root, "brass_spark", pit.center + Vector3.UP * 0.4, 16)
-				FxLibrary.burst(world_root, "slam_dust", pit.center, 12)
+				burst(world_root, "brass_spark", pit.center + Vector3.UP * 0.4, 16)
+				burst(world_root, "slam_dust", pit.center, 12)
 			return false
 		return true
 	if not pit.contains(ball) or player.heft() >= rating:

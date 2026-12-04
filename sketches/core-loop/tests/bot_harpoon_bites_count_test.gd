@@ -36,7 +36,7 @@ func _report(label: String, ok: bool, detail: String) -> void:
 
 func _bites(swallow: String) -> int:
 	var player = _game.player
-	_driver._note = {"stage": 1}
+	_driver.open_note({"stage": 1})
 	_driver._off_line = 99.0
 	_game.player.set_frozen(false)
 	player.kit.slingshot.charging = false
@@ -61,7 +61,7 @@ func _bites(swallow: String) -> int:
 		special.charging = false
 	player.kit.slingshot.charging = false
 	player.set_frozen(false)
-	return int(_driver._note.get("harpoon_bites", 0))
+	return int(_driver.noted("harpoon_bites", 0))
 
 
 func _physics_process(_delta: float) -> bool:

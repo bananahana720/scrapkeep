@@ -1,11 +1,12 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const JAW_COUNT := 4
 const JAW_RADIUS := 3.1
@@ -42,7 +43,7 @@ const JAW_OPEN_RATE := 9.0
 const JAW_CLOSE_RATE := 4.0
 const OPEN_CORE_GLOW := 2.6
 
-# Godot frees a shader when its last material is freed; hold a session reference.
+# quirk: Godot frees a shader when its last material is freed; hold a session reference.
 static var _seam_shader: Material
 var warden
 var body_material: StandardMaterial3D
@@ -68,12 +69,12 @@ func build(owner_warden, half_height: float) -> void:
 	warden = owner_warden
 	name = "WardenLook"
 	_ground = -half_height
-	body_material = Palette.solid(Palette.CHARCOAL)
+	body_material = PaletteMaterials.solid(Palette.CHARCOAL)
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
 	plate_material = warden._plate_material(Enemy.rim_frame_mask())
 	_build_collar()
-	_build_jaws()
+	build_jaws()
 	_build_core()
 	_build_badge()
 
@@ -86,16 +87,16 @@ func jaw_open() -> float:
 	return _open
 
 
-func lit_levels() -> int:
-	var count := 0
-	for level in _seams.size():
-		if not _seams[level].is_empty() and (_seams[level][0] as MeshInstance3D).visible:
-			count += 1
-	return count
-
-
 func core_material() -> StandardMaterial3D:
 	return _core_material
+
+
+func jaws() -> Node3D:
+	return _jaws
+
+
+func seam_rows() -> Array:
+	return _seams
 
 
 func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -108,12 +109,12 @@ func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self) -
 
 
 static func _glow(color: Color, energy: float) -> StandardMaterial3D:
-	var mat := Palette.solid(color, energy)
+	var mat := PaletteMaterials.solid(color, energy)
 	return mat
 
 
 static func _flat(color: Color, alpha: float) -> StandardMaterial3D:
-	var mat := Palette.unshaded(Color(color, alpha))
+	var mat := PaletteMaterials.unshaded(Color(color, alpha))
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
@@ -136,7 +137,7 @@ func _build_collar() -> void:
 	_mesh(band, body_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3))
 
 
-func _build_jaws() -> void:
+func build_jaws() -> void:
 	_jaws = Node3D.new()
 	_jaws.name = "Jaws"
 	add_child(_jaws)

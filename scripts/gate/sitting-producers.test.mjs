@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { REPO_ROOT as root } from "../lib/git.mjs";
+import { REPO_ROOT as root, git as runGit } from "../lib/git.mjs";
 import {
   buildReceipt as installedBuildReceipt,
   defaultAppImage,
@@ -69,10 +69,7 @@ function withTempDir(prefix, fn) {
 
 function initTempGitRepo(dir, files = { "sketches/core-loop/src/a.gd": "extends Node\n" }) {
   const git = (...args) =>
-    spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-      cwd: dir,
-      encoding: "utf8",
-    });
+    runGit(["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
   git("init", "-q");
   for (const [rel, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -80,7 +77,7 @@ function initTempGitRepo(dir, files = { "sketches/core-loop/src/a.gd": "extends 
   }
   git("add", ".");
   git("commit", "-q", "-m", "init");
-  return { git, head: git("rev-parse", "HEAD").stdout.trim() };
+  return { git, head: git("rev-parse", "HEAD") };
 }
 
 function runCli(scriptRel, argv) {
@@ -434,10 +431,9 @@ const RELEASE_GATE_ROW = {
   producer: "node scripts/gate/release-gate-receipt.mjs",
 };
 
-function makeFullReleasePlan({
-  today = new Date().toISOString().slice(0, 10),
-  shardOverride = {},
-} = {}) {
+const GATE_DAY = "2026-11-28";
+
+function makeFullReleasePlan({ today = GATE_DAY, shardOverride = {} } = {}) {
   const lists = gateLists(path.join(root, "sketches", "core-loop"));
   const testCount = lists.tests.length;
   const botCount = lists.bots.length;
@@ -468,22 +464,29 @@ function makeFullReleasePlan({
 }
 
 test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN plan, and catches planted RED shard", () => {
-  const actualHead = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
-    encoding: "utf8",
-  }).stdout.trim();
+  const actualHead = runGit(["rev-parse", "HEAD"], { cwd: root });
   const shortHead = actualHead.slice(0, 8);
 
   withTempDir("release-gate-real-", (dir) => {
     const planPath = path.join(dir, `w46-${shortHead}-gate-plan.md`);
     writeFileSync(planPath, makeFullReleasePlan());
 
-    const r = releaseGateProduce({ planPath, head: actualHead, cwd: root });
+    const r = releaseGateProduce({ planPath, head: actualHead, cwd: root, today: GATE_DAY });
     assert.equal(r.pass, true, r.measured);
     assert.equal(r.plant_caught, true, r.measured);
     assert.deepEqual(receiptRow(RELEASE_GATE_ROW, r, actualHead), {
       measured: r.measured,
       pass: true,
     });
+
+    const dayBefore = releaseGateProduce({
+      planPath,
+      head: actualHead,
+      cwd: root,
+      today: "2026-11-27",
+    });
+    assert.equal(dayBefore.pass, false, dayBefore.measured);
+    assert.match(dayBefore.measured, /is dated 2026-11-28, which is after today/);
 
     const deferredPath = path.join(dir, `w46-${shortHead}-gate-plan.md`);
     writeFileSync(
@@ -492,11 +495,21 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
         shardOverride: { "bands A": "DEFERRED, last read in receipt w45/bands-a.md" },
       }),
     );
-    const deferred = releaseGateProduce({ planPath: deferredPath, head: actualHead, cwd: root });
+    const deferred = releaseGateProduce({
+      planPath: deferredPath,
+      head: actualHead,
+      cwd: root,
+      today: GATE_DAY,
+    });
     assert.equal(deferred.pass, false);
     assert.equal(deferred.plant_caught, true);
 
-    const wrongHead = releaseGateProduce({ planPath, head: OTHER_HEAD, cwd: root });
+    const wrongHead = releaseGateProduce({
+      planPath,
+      head: OTHER_HEAD,
+      cwd: root,
+      today: GATE_DAY,
+    });
     assert.equal(wrongHead.pass, false);
     assert.match(wrongHead.measured, /plan gates/);
 
@@ -507,6 +520,8 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
       planPath,
       "--head",
       actualHead,
+      "--today",
+      GATE_DAY,
       "--out",
       outFile,
     ]);
@@ -518,6 +533,8 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
       planPath,
       "--head",
       OTHER_HEAD,
+      "--today",
+      GATE_DAY,
     ]);
     assert.equal(missCli.status, 1);
 
@@ -528,6 +545,25 @@ test("release-gate: runs real scripts/gate/tally.mjs (no --wave), passes CLEAN p
       actualHead,
     ]);
     assert.equal(badCli.status, 2);
+  });
+});
+
+test("release-gate: tally.mjs refuses a --today that is not a real YYYY-MM-DD day with exit 2", () => {
+  withTempDir("release-gate-day-", (dir) => {
+    const planPath = path.join(dir, `w46-${HEAD.slice(0, 8)}-gate-plan.md`);
+    writeFileSync(planPath, makeFullReleasePlan());
+    for (const day of [
+      ["2026-13-01"],
+      ["2026-02-30"],
+      ["2026-1-01"],
+      ["2026-11-28T00:00:00Z"],
+      [],
+    ]) {
+      const cli = runCli("scripts/gate/tally.mjs", ["--plan", planPath, "--today", ...day]);
+      assert.equal(cli.status, 2, `${day}: ${cli.stdout}${cli.stderr}`);
+      assert.match(cli.stderr, /--today takes a date written YYYY-MM-DD/);
+      assert.equal(cli.stdout, "");
+    }
   });
 });
 

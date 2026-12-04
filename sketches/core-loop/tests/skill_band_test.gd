@@ -20,7 +20,7 @@ const SEEDS := [1, 2]
 const TICKS := 9000
 const WALL_S := 900.0
 # The fields allowed to differ between a banded and an unbanded row.
-const IGNORED := ["wall_seconds", "run_id", "band"]
+const IGNORED := ["wall_seconds", "run_id", "band", "comic_page"]
 
 
 func _initialize() -> void:

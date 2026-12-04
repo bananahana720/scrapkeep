@@ -1,8 +1,10 @@
 extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -23,7 +25,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const BossPosture := preload("res://src/core/boss_posture.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Companion := preload("res://src/core/companion.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
@@ -39,6 +41,7 @@ const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
 const SpecialAudio := preload("res://src/presentation/special_audio.gd")
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 var _menu_sounds := MenuSounds.new()
 var _specials := {}
@@ -147,7 +150,7 @@ var _ace_task := -1
 var _ace_slot: Array = []
 var _ace_loaded_from := ""
 var _ring_capacity := 0
-# Godot headless Dummy audio driver pulls 4096 frames per period.
+# quirk: Godot headless Dummy audio driver pulls 4096 frames per period.
 var queue_target := AceSequencer.QUEUE_TARGET
 var _skips_seen := 0
 var _ace_pumped_usec := 0
@@ -165,7 +168,7 @@ var _character_wired := {}
 var _optional_listeners := {}
 var _motif := ""
 var _babble := {}
-# Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls.
+# quirk: Serialized because GDScript lazy operator cache is not thread-safe on concurrent cold calls.
 var _babble_job := {}
 var _babble_queue: Array = []
 var _babble_asked := {}
@@ -180,7 +183,7 @@ var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
 var muted := false
-# False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
+# quirk: False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
 var live_output := true
 var bakes_ahead := true
 
@@ -416,7 +419,7 @@ static func _sound_ids() -> Array:
 
 static func _home_landing_ids() -> Array:
 	var ids: Array = []
-	var cap := int(EventKinds.juice("enemy_killed").get("chain_cap", 9))
+	var cap := int(EventJuice.juice("enemy_killed").get("chain_cap", 9))
 	for rung in range(STREAK_LAND_RUNG, cap + 1):
 		for id in _landing_ids(rung, HOME_TRIAD):
 			if not id in ids:
@@ -1035,7 +1038,7 @@ func _fade_in_band(from: int, frames: int, landmark := PackedVector2Array()) -> 
 	engine.out_music = band
 
 
-# Godot audio buffer (512-1024 frames) is under half the queue.
+# quirk: Godot audio buffer (512-1024 frames) is under half the queue.
 func _gap_is_stall(gap_usec: int) -> bool:
 	return gap_usec * Harmony.RATE * 2 > queue_target * 1000000
 
@@ -1969,7 +1972,7 @@ func _on_node_added(node: Node) -> void:
 
 
 func _warn_threat(node: Node) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group("threat"):
+	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group(Groups.THREAT):
 		return
 	var kind: String = node.threat_kind()
 	var row: Dictionary = EventKinds.THREAT_ROWS.get(kind, {})
@@ -2946,7 +2949,7 @@ func _on_cogs(amount: int, _total: int) -> void:
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
-	if SpecialAudio.is_special(kind):
+	if kind in SpecialCues.SPECIALS:
 		special_spawned(enemy, kind)
 		return
 	if enemy != null and enemy.get("affix") is Dictionary and not (enemy.get("affix") as Dictionary).is_empty():
@@ -2966,7 +2969,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 
 
 func special_spawned(enemy: Node3D, name: String) -> void:
-	if enemy == null or not is_instance_valid(enemy) or not SpecialAudio.is_special(name):
+	if enemy == null or not is_instance_valid(enemy) or name not in SpecialCues.SPECIALS:
 		return
 	var id := enemy.get_instance_id()
 	if _specials.has(id):
@@ -2976,7 +2979,7 @@ func special_spawned(enemy: Node3D, name: String) -> void:
 		player = SpecialAudio.presence_player(name)
 		enemy.add_child(player)
 	_specials[id] = {"node": enemy, "name": name, "player": player}
-	on_beat("special_spawn", 0.0, false, 1, SpecialAudio.cue(name, "spawn"))
+	on_beat("special_spawn", 0.0, false, 1, SpecialCues.sound(name, SpecialCues.SPAWN))
 	if enemy.has_signal("special_tell"):
 		enemy.connect("special_tell", func(moment: String): if moment == "tell": special_tell(enemy))
 	if enemy.has_signal("dispatched"):
@@ -2990,14 +2993,14 @@ func special_tell(enemy: Node3D) -> bool:
 	var row: Dictionary = _specials.get(enemy.get_instance_id(), {})
 	if row.is_empty():
 		return false
-	return play("special_tell", 0.0, 1.0, "SFX", SpecialAudio.cue(row["name"], "tell"))
+	return play("special_tell", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], SpecialCues.TELL))
 
 
 func special_drop(enemy: Node3D) -> int:
 	var row: Dictionary = _specials.get(enemy.get_instance_id(), {})
 	if row.is_empty():
 		return -1
-	return on_beat("special_drop", SpecialAudio.DROP_DB, false, 1, SpecialAudio.cue(row["name"], "drop"))
+	return on_beat("special_drop", SpecialAudio.DROP_DB, false, 1, SpecialCues.sound(row["name"], SpecialCues.SPAWN))
 
 
 func special_broken(enemy: Node3D) -> bool:
@@ -3009,7 +3012,10 @@ func special_broken(enemy: Node3D) -> bool:
 	var player = row["player"]
 	if player != null and is_instance_valid(player):
 		player.stop()
-	return play("special_break", 0.0, 1.0, "SFX", SpecialAudio.cue(row["name"], "break", SpecialAudio.rammed(enemy)))
+	var moment := "break"
+	if row["name"] == "splitter":
+		moment = "break_split" if SpecialCues.rammed(enemy) else "break_clean"
+	return play("special_break", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], moment))
 
 
 func _special_gone(id: int) -> void:
@@ -3379,7 +3385,7 @@ func _on_miniboss_gone(enemy: Node) -> void:
 
 
 func _miniboss_survivor() -> Node3D:
-	for enemy in get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []:
+	for enemy in get_tree().get_nodes_in_group(Groups.ENEMY) if is_inside_tree() else []:
 		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
 			return enemy
 	return null
@@ -4269,7 +4275,7 @@ func sample_run_parameters() -> Dictionary:
 		return {}
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
-	var enemies: Array = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	var enemies: Array = get_tree().get_nodes_in_group(Groups.ENEMY) if is_inside_tree() else []
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)
@@ -4738,7 +4744,6 @@ func _on_rivet_line_drive(id: String, _target: Node3D, _at: Vector3, on: String)
 	if _admit("line_skill_fired", RIVET_LINE["arrive"], pitch):
 		_start("line_skill_fired", RIVET_LINE["arrive"], Synth.to_wav(Synth.normalize(samples)),
 			SfxBank.trim_db(RIVET_LINE["arrive"]) + PRIORITY_DB[Rows.priority("line_skill_fired")], pitch, "SFX")
-const TALLY_SOUNDS := {"plate": "plate_tally", "clip": "clip_tally", "stroke": "stroke_tally", "settle": "settle_tally"}
 const TALLY_CUES := {
 	"tally_plate": {"kind": "special_used", "sound": "plate_tally", "steps": [-12]},
 	"tally_clip": {"kind": "line_skill_fired", "sound": "clip_tally", "steps": [0, 2, 3]},
@@ -4762,7 +4767,7 @@ func _wire_tally(events) -> void:
 		if not id in ["link_clips", "link_double"]:
 			return
 		var combat = ctx.get("spawner") if ctx != null else null
-		var clips: int = int(combat.last_card.get("hits", 1)) if combat != null else 1
+		var clips: int = int(combat.tally_kit.last_card.get("hits", 1)) if combat != null else 1
 		var lift := clampi(int(ctx.player.chain.combo) - 1, 0, CHAIN_STEPS)
 		for i in clampi(clips, 1, TALLY_CUES["tally_clip"]["steps"].size()):
 			_tally_cue("tally_clip", i, lift, i))
@@ -4775,7 +4780,7 @@ func _wire_tally(events) -> void:
 			return
 		_tally_cue("tally_total", 0)
 		var combat = ctx.get("spawner") if ctx != null else null
-		var settles: int = int(combat.tally_last_settle.get("settles", 0)) if combat != null else 0
+		var settles: int = int(combat.tally_kit.tally_last_settle.get("settles", 0)) if combat != null else 0
 		for i in mini(settles, TALLY_CUES["tally_settle"]["steps"].size()):
 			_tally_cue("tally_settle", i, 0, i + 1))
 
@@ -4800,9 +4805,9 @@ func _tally_cue(cue: String, step: int, lift := 0, slot := 0) -> void:
 
 func _tend_tally() -> void:
 	var combat = ctx.get("spawner") if ctx != null else null
-	if combat != null and combat.get("ultimate") != null and combat.get("tally_piece") != null:
+	if combat != null and combat.get("ultimate") != null and combat.get("tally_kit") != null:
 		var ult = combat.ultimate
-		if ult.phase() == "flight" and String(combat.tally_piece) != "":
+		if ult.phase() == "flight" and String(combat.tally_kit.tally_piece) != "":
 			var beat: int = ult.current_beat()
 			if beat != _tally_beat and beat > 0:
 				_tally_cue("tally_stroke", beat - 1)
@@ -4826,7 +4831,7 @@ func _tally_play(note: Array) -> void:
 		return
 	var key := "%s:%d:%s" % [sound, int(note[3]), bool(note[4])]
 	if not _tally_streams.has(key):
-		_tally_streams[key] = Synth.to_wav(SfxBank.tally_recipe(sound, int(note[3]), bool(note[4])))
+		_tally_streams[key] = Synth.to_wav(SfxBank.new().tally_recipe(sound, int(note[3]), bool(note[4])))
 	_start(kind, sound, _tally_streams[key], SfxBank.trim_db(sound) + PRIORITY_DB[Rows.priority(kind)], pitch, "SFX")
 
 
@@ -4840,7 +4845,6 @@ var _set_overtime := false
 var _set_incoming_at := -1.0
 var _set_answer := ""
 var _set_answer_at := -1
-const SET_ANSWER_YIELDS := ["open", "drop", "break"]
 
 
 func set_director_on() -> bool:
@@ -4964,7 +4968,6 @@ var _visited_sites_seen := {}
 var _cable_flips := 0
 var voice_mode := VOICE_SYNTH
 var voice_dir := ""
-var _voice_clips := {}
 var _voice_manifest_loaded := false
 
 
@@ -5157,13 +5160,11 @@ func _configure_voice_from_args() -> void:
 func set_voice_mode(mode: String, dir := "") -> void:
 	voice_mode = VOICE_TTS if mode.strip_edges().to_lower() == VOICE_TTS else VOICE_SYNTH
 	voice_dir = dir.strip_edges()
-	_voice_clips.clear()
 	_voice_manifest_loaded = false
 	if voice_mode != VOICE_TTS:
 		VoiceSynth.set_voice_sidecar(false, {})
 		return
-	_load_voice_manifest()
-	VoiceSynth.set_voice_sidecar(true, _voice_clips)
+	_voice_manifest_loaded = VoiceSynth.load_voice_sidecar(_voice_candidate_dirs())
 
 
 func voice_manifest_loaded() -> bool:
@@ -5189,99 +5190,3 @@ func _voice_candidate_dirs() -> Array[String]:
 		else:
 			out.append(repo_abs.path_join(sub))
 	return out
-
-
-func _load_voice_manifest() -> void:
-	for base_dir in _voice_candidate_dirs():
-		if base_dir == "":
-			continue
-		var manifest_path := ""
-		var clip_root := base_dir
-		if base_dir.ends_with(".json") and FileAccess.file_exists(base_dir):
-			manifest_path = base_dir
-			clip_root = base_dir.get_base_dir()
-		elif FileAccess.file_exists(base_dir.path_join("manifest.json")):
-			manifest_path = base_dir.path_join("manifest.json")
-			clip_root = base_dir
-		elif FileAccess.file_exists(base_dir.path_join("voice").path_join("manifest.json")):
-			manifest_path = base_dir.path_join("voice").path_join("manifest.json")
-			clip_root = base_dir
-		elif FileAccess.file_exists(base_dir.get_base_dir().path_join("manifest.json")):
-			manifest_path = base_dir.get_base_dir().path_join("manifest.json")
-			clip_root = base_dir.get_base_dir()
-		if manifest_path == "":
-			continue
-		var raw := FileAccess.get_file_as_string(manifest_path)
-		if raw.strip_edges() == "":
-			continue
-		var parsed = JSON.parse_string(raw)
-		if parsed is Array:
-			_ingest_voice_entries(parsed, clip_root, base_dir)
-			_voice_manifest_loaded = true
-			return
-		if parsed is Dictionary:
-			_ingest_voice_manifest(parsed, clip_root, base_dir)
-			_voice_manifest_loaded = true
-			return
-
-
-func _ingest_voice_entries(items: Array, clip_root: String, base_dir: String) -> void:
-	for entry in items:
-		if not entry is Dictionary:
-			continue
-		if bool(entry.get("audition_only", false)):
-			continue
-		var speaker := String(entry.get("speaker", entry.get("caller", ""))).strip_edges().to_lower()
-		var text := String(entry.get("text", entry.get("line", "")))
-		var file := String(entry.get("file", entry.get("path", entry.get("wav", ""))))
-		_register_voice_clip(speaker, text, file, clip_root, base_dir)
-
-
-func _ingest_voice_manifest(data: Dictionary, clip_root: String, base_dir: String) -> void:
-	for list_key in ["clips", "entries", "lines"]:
-		var items = data.get(list_key)
-		if items is Array:
-			_ingest_voice_entries(items, clip_root, base_dir)
-		elif items is Dictionary:
-			for k in items:
-				var key_s := String(k)
-				var val = items[k]
-				if val is String and key_s.begins_with(VoiceSynth.SAY):
-					var parts := VoiceSynth.parse_said(key_s)
-					_register_voice_clip(String(parts[0]).to_lower(), String(parts[1]), val, clip_root, base_dir)
-				elif val is Dictionary:
-					for line_text in val:
-						_register_voice_clip(key_s.to_lower(), String(line_text), String(val[line_text]), clip_root, base_dir)
-	var speakers = data.get("speakers")
-	if speakers is Dictionary:
-		for speaker_key in speakers:
-			var sp := String(speaker_key).strip_edges().to_lower()
-			var lines = speakers[speaker_key]
-			if lines is Dictionary:
-				for line_text in lines:
-					_register_voice_clip(sp, String(line_text), String(lines[line_text]), clip_root, base_dir)
-
-
-func _register_voice_clip(speaker: String, text: String, file: String, clip_root: String, base_dir: String) -> void:
-	if speaker == "" or file == "" or speaker in VoiceSynth.SYNTH_ONLY_SPEAKERS:
-		return
-	var resolved := _resolve_voice_file(file, clip_root, base_dir)
-	if resolved == "":
-		return
-	var key_text := "*" if text == "" or text == "*" else text
-	_voice_clips["%s|%s" % [speaker, key_text]] = resolved
-	if key_text != "*":
-		_voice_clips["%s|%s" % [speaker, key_text.strip_edges().to_lower()]] = resolved
-
-
-static func _resolve_voice_file(file: String, clip_root: String, base_dir: String) -> String:
-	if file.is_absolute_path() or file.begins_with("res://") or file.begins_with("user://"):
-		return file if FileAccess.file_exists(file) else ""
-	for root_dir in [clip_root, clip_root.get_base_dir(), base_dir, base_dir.get_base_dir(), clip_root.path_join("voice")]:
-		var root_s := String(root_dir)
-		if root_s == "":
-			continue
-		var candidate := root_s.path_join(file)
-		if FileAccess.file_exists(candidate):
-			return candidate
-	return ""

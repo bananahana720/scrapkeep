@@ -5,13 +5,10 @@ signal page_ready(page: Dictionary)
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const Roster := preload("res://src/combat/roster.gd")
-const Parts := preload("res://src/build/parts.gd")
-const SafeStore := preload("res://src/core/safe_store.gd")
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 
 const SCHEMA := 1
 const DIR := "scrapbook"
-const STORE_PATH := "res://src/core/scrapbook_store.gd"
 const MIN_PANELS := 4
 const MAX_PANELS := 6
 const SHOT_WIDTH := 480
@@ -67,9 +64,11 @@ var _opening_due := false
 var _shot_wait := 0.0
 var _grabs_pending := 0
 var _top_speed := 0.0
+var _part_info_fn := Callable()
+var _warden_name_fn := Callable()
 
 
-func setup(events_ref, run_ref, player_ref, flow_ref, stages_ref, dir: String) -> void:
+func setup(events_ref, run_ref, player_ref, flow_ref, stages_ref, dir: String, part_info_fn := Callable(), warden_name_fn := Callable()) -> void:
 	name = "RunMoments"
 	events = events_ref
 	run = run_ref
@@ -77,6 +76,8 @@ func setup(events_ref, run_ref, player_ref, flow_ref, stages_ref, dir: String) -
 	flow = flow_ref
 	stages = stages_ref
 	storage_dir = dir
+	_part_info_fn = part_info_fn
+	_warden_name_fn = warden_name_fn
 	events.run_started.connect(func(_class_id: String): _reset())
 	events.stage_entered.connect(_on_stage_entered)
 	events.enemy_struck.connect(_on_enemy_struck)
@@ -156,9 +157,10 @@ func _on_player_died() -> void:
 
 
 func _on_part(part_id: String, evolved: int) -> void:
-	var d: Resource = Parts.def(part_id)
-	var tier: int = d.tier if d != null else 1
-	_offer("key_item", float(tier + evolved * 3), {"part": part_id, "name": Parts.display_name(part_id), "tier": tier, "evolved": evolved == 1})
+	var info: Dictionary = _part_info_fn.call(part_id) if _part_info_fn.is_valid() else {}
+	var tier: int = int(info.get("tier", 1))
+	var label := String(info.get("name", part_id.replace("_", " ").capitalize()))
+	_offer("key_item", float(tier + evolved * 3), {"part": part_id, "name": label, "tier": tier, "evolved": evolved == 1})
 
 
 func _on_posture_changed(enemy: Node3D, _posture: float, staggered: bool) -> void:
@@ -269,42 +271,22 @@ func saved_path() -> String:
 
 func _save_later(page: Dictionary) -> void:
 	saved_path()
-	var store = load(STORE_PATH).new(storage_dir) if ResourceLoader.exists(STORE_PATH) else null
+	var store := ScrapbookStore.new(storage_dir)
 	var copy := page.duplicate(true)
 	var out := {}
 	_save_out = out
-	_save_task = WorkerThreadPool.add_task(func(): out["path"] = save(copy, store), false, "run_moments save")
+	_save_task = WorkerThreadPool.add_task(func(): out["path"] = _save(copy, store), false, "run_moments save")
 
 
 func _exit_tree() -> void:
 	saved_path()
 
 
-func save(page: Dictionary, store = null) -> String:
-	if store == null and ResourceLoader.exists(STORE_PATH):
-		store = load(STORE_PATH).new(storage_dir)
-	if store != null:
-		var saved := String(store.save(page))
-		if saved == "":
-			push_warning("run_moments: scrapbook refused the page: %s" % store.last_error)
-		return saved
-	var id := String(page.get("run_id", "")).validate_filename()
-	var dir := storage_dir.path_join(DIR)
-	if id == "" or DirAccess.make_dir_recursive_absolute(dir) != OK:
-		push_warning("run_moments: could not save page %s in %s" % [id, dir])
-		return ""
-	var doc := page.duplicate(true)
-	for i in doc["panels"].size():
-		var panel: Dictionary = doc["panels"][i]
-		var shot = page["panels"][i].get("shot")
-		panel["shot"] = ""
-		if shot is Image and (shot as Image).save_png(dir.path_join("%s_%d.png" % [id, i])) == OK:
-			panel["shot"] = "%s_%d.png" % [id, i]
-	var path := dir.path_join(id + ".json")
-	if SafeStore.write_atomic(path, JSON.stringify(doc, "\t")) != OK:
-		push_warning("run_moments: could not write %s" % path)
-		return ""
-	return path
+func _save(page: Dictionary, store: ScrapbookStore) -> String:
+	var saved := String(store.save(page))
+	if saved == "":
+		push_warning("run_moments: scrapbook refused the page: %s" % store.last_error)
+	return saved
 
 
 func _offer(kind: String, score: float, facts: Dictionary, rare := false) -> void:
@@ -387,10 +369,10 @@ func _stagger_name(enemy: Node3D, boss: bool) -> String:
 	if boss:
 		return _boss_name()
 	var family = enemy.get("family")
-	if family == null or String(family) == "":
+	if family == null or String(family) == "" or not _warden_name_fn.is_valid():
 		return "The Warden"
 	var variant = enemy.get("variant")
-	return "The %s" % Roster.warden_name(String(family), String(variant) if variant != null else "")
+	return "The %s" % String(_warden_name_fn.call(String(family), String(variant) if variant != null else ""))
 
 
 func _boss_name() -> String:

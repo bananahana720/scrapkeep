@@ -3,9 +3,8 @@ extends RefCounted
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-
-# The achievement table reads the real bus, pilots and cosmetics, and each rule is shown
-# able to fail on a row built here.
+const SourceScan := preload("res://tests/support/source_scan.gd")
+const FORBIDDEN := "\\bNode\\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)"
 
 
 func _pilots() -> Array:
@@ -58,8 +57,6 @@ func run(t) -> void:
 	_bad(t, "bad: two reward kinds are refused", {"reward": {"cosmetic": "paint_any_salt", "world": "gorge"}}, "at most one kind")
 	_bad(t, "bad: an unknown cosmetic reward is refused", {"reward": {"cosmetic": "nope"}}, "does not resolve")
 	_bad(t, "bad: an unknown pilot reward is refused", {"reward": {"pilot": "nobody"}}, "does not resolve")
-	# The pending id is read at runtime, so these two cases hold whichever pilots are still
-	# pending, and still count their checks once every pending pilot has its class row.
 	var pending_ids: Array = Achievements.PENDING_PILOTS.duplicate()
 	if pending_ids.is_empty():
 		_bad(t, "bad: with no pending pilots, a pilot with no class row is refused", {"reward": {"pilot": "no_class_row"}}, "does not resolve")
@@ -90,7 +87,7 @@ func run(t) -> void:
 			short_named = true
 	t.check("bad: a short table is refused", short_named, "problems %s" % [short])
 
-	var source := FileAccess.get_file_as_string("res://src/core/achievements.gd")
-	var forbidden := RegEx.create_from_string("\bNode\b|[Pp]rofile|res://src/(movement|combat|build|world|boss)")
-	var hit := forbidden.search(source)
-	t.check("achievements.gd references no node, profile or stat module", hit == null and source != "", "found %s" % [hit.get_string() if hit != null else "empty file"])
+	t.eq("fixture control: the purity pattern finds a planted Node", SourceScan.search(t, "var n: Node\n", FORBIDDEN).size(), 1)
+	var source := SourceScan.text(t, "res://src/core/achievements.gd")
+	var hits := SourceScan.search(t, source, FORBIDDEN)
+	t.check("achievements.gd references no node, profile or stat module", hits.is_empty() and source != "", "found %s" % [hits.map(func(m: RegExMatch) -> String: return m.get_string())])

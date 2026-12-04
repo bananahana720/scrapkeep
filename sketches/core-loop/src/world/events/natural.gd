@@ -1,22 +1,23 @@
 extends Node3D
 
 const EventGround := preload("res://src/world/events/event_ground.gd")
+const Groups := preload("res://src/core/groups.gd")
 const WaterSurface := EventGround.Surface
 const OverlayMap := EventGround.OverlayMap
 
 const Kinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
-const Gorge := preload("res://src/world/map_gorge.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
 const FOAM_PIECE_M := 30.0
@@ -66,7 +67,7 @@ class WaterView:
 		surface = projected
 		_plane = MeshInstance3D.new()
 		_plane.mesh = projected.mesh
-		_plane.material_override = Palette.water(Palette.water_tone())
+		_plane.material_override = PaletteMaterials.water(Palette.water_tone())
 		add_child(_plane)
 	func in_basin(point: Vector3) -> bool:
 		query_xz = Vector2(point.x, point.z)
@@ -102,7 +103,7 @@ class WaterField:
 func setup(world_ref) -> void:
 	world = world_ref
 	name = "NaturalEvents"
-	add_to_group("world_telegraphs")
+	add_to_group(Groups.WORLD_TELEGRAPHS)
 	_original_map = world.terrain.map()
 	_original_flood = world.terrain.flood
 	for site in _original_map.park.park_rows:
@@ -685,10 +686,10 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var crack := MeshInstance3D.new()
 		crack.name = "CrawlingCrack"
 		crack.mesh = surfaces.CrawlingCrack.mesh
-		crack.material_override = Palette.unshaded(spec.color)
+		crack.material_override = PaletteMaterials.unshaded(spec.color)
 		mark.add_child(crack)
 	mesh.mesh = surfaces.Style.mesh
-	mesh.material_override = Palette.unshaded(spec.color)
+	mesh.material_override = PaletteMaterials.unshaded(spec.color)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
@@ -696,7 +697,7 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		mark.add_child(boundary)
 		var outline := MeshInstance3D.new()
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = Palette.unshaded(spec.color)
+		outline.material_override = PaletteMaterials.unshaded(spec.color)
 		boundary.add_child(outline)
 	return mark
 

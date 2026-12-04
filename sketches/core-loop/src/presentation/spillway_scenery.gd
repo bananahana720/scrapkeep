@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -446,7 +447,7 @@ static func _cottonwood_group(stage_root: Node3D, trees: Array) -> Node3D:
 		var batch := MultiMeshInstance3D.new()
 		batch.name = source.name
 		batch.multimesh = multi
-		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
+		# quirk: Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
 		batch.set_meta("origins", origins)
 		batch.cast_shadow = source.cast_shadow
 		group.add_child(batch)
@@ -494,14 +495,14 @@ static func tailrace_drift(sheets: Mesh, tailrace: Mesh) -> Vector2:
 	return away.normalized() * TAILRACE_DRIFT if away.length() > 0.01 else Vector2.ZERO
 
 
-# Godot headless Dummy renderer stores no shader globals for readback.
+# quirk: Godot headless Dummy renderer stores no shader globals for readback.
 static func set_water_calm(on: bool) -> void:
 	flow_scale = CALM_FLOW if on else 1.0
 	RenderingServer.global_shader_parameter_set("water_flow_scale", flow_scale)
 
 
 static func _water_edge_mesh(node_name: String, fallback: Mesh) -> Mesh:
-	var packed := load("res://assets/models/world_one/water_edges.glb") as PackedScene
+	var packed := ModelFile.scene("res://assets/models/world_one/water_edges.glb")
 	if packed == null:
 		return fallback
 	var scene := packed.instantiate()
@@ -519,7 +520,7 @@ const DAM_ROUGHNESS := {"paint": 0.8, "bare_metal": 0.45, "rubber": 0.95}
 
 
 static func _dam_detail(parent: Node3D) -> void:
-	var packed := load(DAM_PATH) as PackedScene
+	var packed := ModelFile.scene(DAM_PATH)
 	if packed == null:
 		push_warning("spillway_scenery: dam.glb missing, the dam face stays bare")
 		return
@@ -538,8 +539,8 @@ static func _dam_detail(parent: Node3D) -> void:
 			material.albedo_color = DAM_TINT.get(slot, Color.WHITE)
 			material.roughness = DAM_ROUGHNESS.get(slot, 1.0)
 			material.vertex_color_use_as_albedo = true
-			Palette.surface_grain(material)
-			var dam_plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
+			PaletteMaterials.surface_grain(material)
+			var dam_plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 			if dam_plate != null:
 				material.albedo_texture = dam_plate
 				material.uv1_triplanar = true
@@ -608,7 +609,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	material.albedo_color = tint
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
-	material.albedo_texture = Palette.look_texture("sandstone-strata")
+	material.albedo_texture = PaletteMaterials.look_texture("sandstone-strata")
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE / 6.0
@@ -650,7 +651,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	view.mesh = importer.get_mesh()
 	view.material_override = material
 	if label == "SandstoneShoulders":
-		view.material_override = Palette.rock_material()
+		view.material_override = PaletteMaterials.rock_material()
 	elif label in ["SpillSheets", "Tailrace"]:
 		var flowing := ShaderMaterial.new()
 		flowing.shader = preload("res://src/presentation/spill_water.gdshader")

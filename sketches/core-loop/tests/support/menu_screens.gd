@@ -1,11 +1,5 @@
 extends RefCounted
 
-# Shared by menu_reach_test and menu_size_test (rows UA-05 and UA-09 in BACKLOG.md): builds every menu
-# screen in turn on a real Game and hands each one to a check while it is on show.
-# visit() calls check.call(name, scope_node, showing) once per screen. `showing` is true only when the
-# game's own state says that screen is the one up, so a screen that failed to open is never scanned
-# under another name. `uncovered` lists the stick menus this helper does not open yet.
-
 const Game := preload("res://src/game.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 
@@ -25,8 +19,6 @@ func _frames(count: int) -> void:
 		await tree.process_frame
 
 
-# Steps frames until the game has been handed this much frame time (the click guard and the card's opening
-# both run on frame time).
 func _wait(seconds: float) -> void:
 	var left := seconds
 	while left > 0.0:
@@ -34,7 +26,6 @@ func _wait(seconds: float) -> void:
 		left -= tree.root.get_process_delta_time()
 
 
-# Builds the game at the project's base resolution (1600x900, project.godot).
 func start(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	tree.root.size = Vector2i(1600, 900)
@@ -52,7 +43,6 @@ func finish() -> void:
 	await _frames(1)
 
 
-# The screens' click guard (screens.CLICK_GUARD, 0.5 s) keeps buttons disabled just after a screen opens.
 func _settle() -> void:
 	await _wait(0.6)
 	await _frames(2)
@@ -88,7 +78,6 @@ func visit(check: Callable) -> int:
 	screens.toggle_achievements()
 	await _frames(1)
 
-	# The paint swatch shows only for a pilot whose paint the profile owns, so own one for pilot 1.
 	var profile = game.ctx.profile
 	var first_pilot = game.flow.classes[0]
 	for id in Cosmetics.for_slot("paint", first_pilot.id):
@@ -97,7 +86,7 @@ func visit(check: Callable) -> int:
 			break
 	game.flow.open_class_select()
 	await _settle()
-	await _wait(1.0)  # the focused pilot card opens, which shows its paint swatch
+	await _wait(1.0)
 	count += await _emit(check, "pilot select", screens, game.flow.state_name() == "class_select" and screens._state == "class_select")
 
 	game.flow.show_title()
@@ -111,7 +100,6 @@ func visit(check: Callable) -> int:
 		await _settle()
 		count += await _emit(check, state, screens, screens._state == state)
 
-	# Moss's jukebox and the radio, opened from the camp page as J and the radio button do.
 	screens._on_flow_changed("title")
 	await _frames(2)
 	screens._camp.visible = true
@@ -130,7 +118,6 @@ func visit(check: Callable) -> int:
 	screens._on_flow_changed("title")
 	await _frames(2)
 
-	# The pause menu and its settings pages (the same pages as the title's, in the pause host).
 	game.flow.show_title()
 	game.flow.press_start()
 	game.pick_pilot(0)
@@ -178,9 +165,6 @@ func _emit(check: Callable, name: String, scope: Node, showing: bool) -> int:
 	return 1
 
 
-# One stick push through the engine's input path (Input.parse_input_event, as menu_structure_test sends Esc), pressed then released, as the pad's left stick sends it (the
-# default map gives ui_up, ui_down, ui_left and ui_right to the left stick). The game's own handlers
-# (settings pages, pause menu, achievements page) and the engine's focus search both see it.
 func push(action: String) -> void:
 	var axis := JOY_AXIS_LEFT_Y if action in ["ui_up", "ui_down"] else JOY_AXIS_LEFT_X
 	var value := 1.0 if action in ["ui_down", "ui_right"] else -1.0
@@ -192,8 +176,6 @@ func push(action: String) -> void:
 		Input.flush_buffered_events()
 
 
-# Controls in `all` that the stick never takes focus to when `start` has focus and every control
-# reached is pushed up, down, left and right in turn. Returns the names.
 func unreached(start: Control, all: Array) -> Array:
 	var seen := {start: true}
 	var queue := [start]
@@ -211,8 +193,6 @@ func unreached(start: Control, all: Array) -> Array:
 	return all.filter(func(c): return not seen.has(c))
 
 
-# The control the game focused when the screen opened; with nothing focused, one ui_down as a player
-# would send it. Returns {"start": Control or null, "pushed": bool}.
 func first_focus() -> Dictionary:
 	var owner = tree.root.gui_get_focus_owner()
 	if owner != null:
@@ -221,7 +201,6 @@ func first_focus() -> Dictionary:
 	return {"start": tree.root.gui_get_focus_owner(), "pushed": true}
 
 
-# Every visible, enabled control under `scope` that takes focus.
 static func focusables(scope: Node, found: Array = []) -> Array:
 	for child in scope.get_children():
 		if child is CanvasItem and not (child as CanvasItem).visible:
@@ -235,8 +214,6 @@ static func focusables(scope: Node, found: Array = []) -> Array:
 	return found
 
 
-# True when a control takes mouse clicks through its own gui_input handler (a script's _gui_input or a
-# connection to the gui_input signal) while it is neither a button nor focusable.
 static func clicks_by_hand(c: Control) -> bool:
 	if c.mouse_filter == Control.MOUSE_FILTER_IGNORE:
 		return false
@@ -249,7 +226,6 @@ static func clicks_by_hand(c: Control) -> bool:
 	return not c.get_signal_connection_list("gui_input").is_empty()
 
 
-# Every visible button, focusable control or hand-made click target under `scope`, for the size check.
 static func targets(scope: Node, found: Array = []) -> Array:
 	for child in scope.get_children():
 		if child is CanvasItem and not (child as CanvasItem).visible:

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { withScratchGodotEnv } from "../godot-home.mjs";
+import { codeOf } from "./comment-lines.mjs";
 import { runProcess } from "./proc.mjs";
 
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
@@ -10,6 +11,29 @@ const TEARDOWN_NOISE =
 
 export const withoutTeardownNoise = (output, platform = process.platform) =>
   platform === "darwin" ? output.replace(TEARDOWN_NOISE, "") : output;
+
+const RESOURCES_IN_USE = /^ERROR: \d+ resources still in use at exit\b/m;
+
+export function linuxOnlyLeak(output, platform = process.platform) {
+  if (typeof output !== "string")
+    throw new TypeError(`linuxOnlyLeak(output): output must be text, got ${typeof output}`);
+  return platform === "darwin" && RESOURCES_IN_USE.test(output);
+}
+
+export function linuxLeakLines(leaks) {
+  if (!Array.isArray(leaks)) throw new TypeError("linuxLeakLines(leaks): leaks must be an array");
+  const lines = leaks.map((tests) =>
+    tests.length === 1
+      ? `WARN linux leak: ${tests[0]} printed "resources still in use at exit"; macOS drops that line, the Linux CI fails the test on it`
+      : `WARN linux leak: a warm batch of ${tests.join(", ")} printed "resources still in use at exit"; macOS drops that line, the Linux CI fails the test that printed it (run each with --test to find it)`,
+  );
+  if (lines.length === 0) return [];
+  const count = leaks.reduce((sum, tests) => sum + (tests.length === 1 ? 1 : 0), 0);
+  return [
+    ...lines,
+    `linux leaks: ${count} test${count === 1 ? "" : "s"} and ${leaks.length - count} batch${leaks.length - count === 1 ? "" : "es"} printed the exit leak line the Linux CI fails on (some clean tests print it on macOS only)`,
+  ];
+}
 
 export const TIMEOUT_MS = 180_000;
 const NAMED_WIDTH = 2;
@@ -141,28 +165,17 @@ export function smokeBatchSize(env = process.env) {
   return size;
 }
 
-export function batchable(source) {
+export function batchableText(text) {
   const firstCode =
-    source
+    text
       .split("\n")
       .map((line) => line.replace(/\r$/, "").trim())
       .find((line) => line !== "" && !line.startsWith("#")) ?? "";
-  return /^extends SceneTree$/.test(firstCode) && !isSolo(source) && !BATCH_SOLO.test(source);
+  return /^extends SceneTree$/.test(firstCode) && !isSolo(text) && !BATCH_SOLO.test(text);
 }
 
-export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
-  const batch = [];
-  let ms = 0;
-  while (
-    queue.length > 0 &&
-    batch.length < maxTests &&
-    canBatch(queue[0]) &&
-    (batch.length === 0 || ms + (queue[0].ms ?? 0) <= maxMs)
-  ) {
-    ms += queue[0].ms ?? 0;
-    batch.push(queue.shift());
-  }
-  return batch;
+export function batchable(source) {
+  return batchableText(codeOf(source, ".gd", "a test"));
 }
 
 export function takeBatchPacked(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -208,6 +221,7 @@ export function splitBatch(output, tests) {
   return {
     done,
     cut: open,
+    cutOutput: open === null ? null : lines.join("\n"),
     rest: tests.filter((test) => !ended.has(test) && test !== open),
     outside: outsideLines.join("\n"),
   };
@@ -223,18 +237,20 @@ export function evaluateBatchOutput(
   tests,
   { code = 0, signal = null, platform = process.platform } = {},
 ) {
-  const { done, cut, rest, outside } = splitBatch(output, tests);
+  const { done, cut, cutOutput, rest, outside } = splitBatch(output, tests);
   const outsideError = batchHasOutsideError(outside, platform);
   const unexpectedExit =
     signal !== null || code === null || (code !== 0 && done.every((row) => row.exit === 0));
   return {
     done,
     cut,
+    cutOutput,
     rest,
     outside,
     outsideError,
     unexpectedExit,
     tainted: outsideError || unexpectedExit,
+    linuxLeak: linuxOnlyLeak(outside, platform),
   };
 }
 
@@ -355,7 +371,7 @@ export function judge({ test, status, output: raw, platform = process.platform }
   else if (missing) reason = MISSING_VERDICT;
   else if (failVerdict) reason = "the test printed a FAIL verdict";
   else if (errorLine.test(output)) reason = "the test printed an error line";
-  return { ok, verdict, skips, missing, reason };
+  return { ok, verdict, skips, missing, reason, linuxLeak: linuxOnlyLeak(raw, platform) };
 }
 
 const FAILING_LINE = /-> FAIL\b|^\s*(?:SCRIPT ERROR|ERROR|FAIL)\b|\btimed[ _]out\b/;

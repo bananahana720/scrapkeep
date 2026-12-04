@@ -64,7 +64,6 @@ func _physics_process(delta: float) -> bool:
 		audio.cue_log_cap = 0
 		if not audio.sound_ready:
 			audio.live_output = true
-			# audio.gd chose the engine's warming from the Dummy driver; a recording warms like live
 			if audio.engine != null:
 				audio.engine.warm_stingers = true
 			if _record == null:

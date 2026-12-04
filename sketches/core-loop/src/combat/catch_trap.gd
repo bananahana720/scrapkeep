@@ -10,8 +10,6 @@ const HP := 35.0
 var cupped := 0
 var _cup: MeshInstance3D
 
-static var _shared: Array = []
-
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
@@ -32,7 +30,7 @@ func _build_tool() -> void:
 		mesh.bottom_radius = 0.7
 		mesh.height = 0.8
 		_cup.mesh = mesh
-		_cup.material_override = Palette.solid(Palette.CHARCOAL.lightened(0.1), 0.0)
+		_cup.material_override = PaletteMaterials.solid(Palette.CHARCOAL.lightened(0.1), 0.0)
 		_visual_parent().add_child(_cup)
 		_cylinder(1.25, 0.1, Palette.HAZARD, Vector3(0.0, 0.42, 0.0), 0.7, _cup)
 	else:
@@ -52,9 +50,7 @@ func _build_tool() -> void:
 
 
 static func _parts() -> Array:
-	if _shared.is_empty():
-		_shared = EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
-	return _shared
+	return EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
 
 
 func _commit(_to_ball: Vector3) -> Node3D:

@@ -184,7 +184,7 @@ func _initialize() -> void:
 	if _native:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	# A window that cannot draw (headless) sleeps this long per frame by default (6900 us),
+	# quirk: A window that cannot draw (headless) sleeps this long per frame by default (6900 us).
 	OS.low_processor_usage_mode_sleep_usec = 0
 	_render_rid = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_render_rid, true)

@@ -2,10 +2,6 @@ extends RefCounted
 
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 
-# A grey panel's pop (presentation/panel_fx.gd): one that lands while the last is still up takes
-# the row above it, and while every row is held the next pop waits for one to clear, so a cleared
-# camp's handful of panels never prints two pops on top of each other.
-
 
 func run(t) -> void:
 	var fx = PanelFx.new()
@@ -19,7 +15,6 @@ func run(t) -> void:
 	t.check("the other row is still held", fx.next_pop_row() < 0, "")
 	fx._process(PanelFx.POP_LIFE + 0.1)
 	t.eq("a pop after every pop has gone takes the bottom row again", fx.next_pop_row(), 0)
-	# Pickups queue: three at once show two now and the third when a row clears.
 	var queued = PanelFx.new()
 	for i in 3:
 		queued._waiting.append(["louvre", false])

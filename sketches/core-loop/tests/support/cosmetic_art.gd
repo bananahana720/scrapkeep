@@ -1,16 +1,14 @@
 extends RefCounted
-# One rule for every test that checks a granted cosmetic id: it is either in Cosmetics.PENDING_ART
-# or its row's asset is registered in assets/registry.json with ships true, or it is a paint,
-# which is a tint and needs no art. No test names which ids are pending, so delivering art never
-# breaks a grant test.
 
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const REGISTRY := "res://assets/registry.json"
 
 static var _shipping := {}
 
-# Ids the rule must refuse: an unregistered id, and a real ROWS id whose asset has no ships:true
-# registry entry. A rule that only asks "is it a row" accounts the second and fails.
+
+static func reset_for_tests() -> void:
+	_shipping = {}
+
 const NEGATIVE_ROW := "companion_paint_night"
 const NEGATIVES := ["trail_unregistered_probe", NEGATIVE_ROW]
 
@@ -34,6 +32,5 @@ static func accounted(id: String) -> bool:
 	return shipping_ids().has(String(row.get("asset", "-")))
 
 
-# The ids in `ids` that are neither pending nor shipping; empty means the rule holds.
 static func unaccounted(ids: Array) -> Array:
 	return ids.filter(func(id): return not accounted(String(id)))

@@ -2,30 +2,6 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 
-# The interact key's vocabulary (LOOP-REDESIGN section 9). One key is interact everywhere, and
-# every interactable belongs to one of five families. A family is one shape, one colour,
-# one sound register and one prompt verb, so the player learns five things, not fifty.
-# The device builders, the world prompt, the reticle's hold ring, audio and VFX all read
-# the family row here, so a family looks, sounds and reads the same wherever it stands.
-#
-# icon       Icons id the prompt draws (the family glyph at 30 m and beside the keycap).
-# shape      event_kinds silhouette VFX uses for the family's facts.
-# color      the family colour: the prompt glyph, the ground ring, the VFX.
-# accent     the second colour its greybox wears (a cap, a stripe, a seam).
-# consent    roll: E inside the amber lane, the device fires as the ball crosses its
-#            mouth. hold: E held HOLD_SECONDS; a tap does nothing. press: E once, for
-#            what costs nothing and is where the player stops on purpose.
-# verb       the prompt's first word. A device adds its own terms, PROMPT_WORDS in all.
-# arm, fire  the sound register: `sound` is a baked stand-in, `sound_next` the cue W5 is
-#            to bake (SOUND-STORY registers). won and lost voice an outcome.
-# cost       what a device of the family may charge: "none", "cores" (this stage's bonus
-#            cores) or "scrap" (wallet scrap through run.spend_scrap(), which keeps mass,
-#            so paying never shrinks heft; only a telegraphed theft does).
-
-# E locks the nearest ready device inside FACING_DEG of the look and within LOCK_REACH,
-# so a ball at 40 m/s has about 0.45 s between the lock and the device. The lock holds
-# until the device is RELEASE_REACH away, so a hold may finish after the ball has passed.
-# A lock beyond REACH yields to a steep face Sable could mount; within REACH it wins.
 const REACH := 6.0
 const LOCK_REACH := 18.0
 const RELEASE_REACH := 24.0
@@ -62,12 +38,6 @@ const FAMILIES := {
 		"lost": {"sound": "womp", "sound_next": "dry_refusal"}},
 }
 
-# Where each map's interactables stand, in that map's x and z, keyed by the stage row's
-# map id: a stage on another map gets none of them. The Spillway's lab set: an ambush
-# altar beside the east chute's head (the long line), a cracked wall behind the vault
-# plinth with a cache in its pocket, and a double-or-nothing crate on the bowl's south
-# bank, the rim where the loop leaves the bowl for the return. The lift (travel) is
-# writer L1's and registers itself through Interact.register().
 const PLACEMENTS := {
 	"spillway": [
 		{"id": "east_altar", "device": "ambush_altar", "at": Vector2(78.0, -96.0), "face": Vector2(-1.0, 0.0)},
@@ -85,14 +55,10 @@ static func color(family: String) -> Color:
 	return row(family)["color"]
 
 
-# The sound entry for one beat of a family's register ("arm", "fire", "won", "lost"),
-# in the event_kinds row schema so presentation resolves it with Rows.heard().
 static func sound(family: String, beat: String) -> Dictionary:
 	return row(family).get(beat, {})
 
 
-# A device's prompt: the family verb, then its own terms. Words past PROMPT_WORDS are
-# cut, so no device can grow the prompt past the rule.
 static func prompt(family: String, terms: String) -> String:
 	var words := (String(row(family)["verb"]) + ": " + terms).split(" ", false)
 	return " ".join(words.slice(0, PROMPT_WORDS))

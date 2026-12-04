@@ -3,12 +3,6 @@ extends RefCounted
 const Sweep := preload("res://tools/posture_sweep.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 
-# The posture sweep swaps its own Table into ctx.stages, so the game asks that Table every
-# question it would ask the slice table. A lookup the Table lacks crashes stage entry and the
-# bot run waits until its wall limit; posture_bands_test then times out instead of failing.
-# - the Table answers every static function the slice table has;
-# - each forwarded answer equals the slice table's for the slice's stage and world.
-
 
 func run(t) -> void:
 	var table = Sweep.Table.new()

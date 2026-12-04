@@ -5,19 +5,8 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 
-# The slice's packs come from one list on the stage table (slice_defs.gd), drawn by a
-# director given them and nothing else:
-# - every arrival is exactly one authored pack, and only the six slice kinds appear;
-# - no pack repeats back to back, nor on either side of the elite; the third arrival is the
-#   elite, and it comes once;
-# - a pack never arrives when the cap lacks room for all of it, and waits instead;
-# - the default table answers "no packs" and a director without them draws as before:
-#   the arrival counts and positions below were recorded at the base for two seeds.
-
 const H := 1.0 / 60.0
 const SLICE_KINDS := ["chaser", "lobber", "mag_trapper", "deflector", "plated_brute", "winch_drone"]
-# Recorded at the base before this unit: seed, arrivals in 240 s with the beacon spike on
-# after 100 s, a position checksum (x + 2y summed), and the first kinds drawn.
 const BASE := [
 	{"seed": 7, "count": 68, "checksum": 5530.557, "first": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1]},
 	{"seed": 20260922, "count": 68, "checksum": 3945.007, "first": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
@@ -48,7 +37,6 @@ func _tables() -> void:
 		SliceDefs.packs().size() == 3 and SliceDefs.elite()["id"] == "elite" and SliceDefs.elite_arrival() == 3 and not SliceDefs.has_vault(),
 		"%d packs, elite arrival %d" % [SliceDefs.packs().size(), SliceDefs.elite_arrival()])
 	_t.check("table: the slice has no timed events", SliceDefs.of(1)["event_mix"].is_empty(), "event_mix %s" % [SliceDefs.of(1)["event_mix"]])
-	# 2026-10-04: the default table answers from AlphaDefs, so it carries the alpha packs and elite and no vault.
 	_t.check("table: the default table answers as the alpha table (packs, elite, no vault)",
 		StageDefs.packs() == AlphaDefs.packs() and StageDefs.elite() == AlphaDefs.elite() and not StageDefs.has_vault(), "default answers follow AlphaDefs")
 
@@ -63,8 +51,6 @@ func _arrivals() -> void:
 	var seen := 0
 	var t := 0.0
 	while d.packs.size() < 200 and t < 20000.0:
-		# Two of every three 7 s spans the live count is low; the third it sits three under the
-		# cap, so a pack of four does not fit and ignoring the room rule would overshoot.
 		var phase := int(t / 7.0) % 3
 		var alive := d.cap() - 3 if phase == 2 else phase
 		d.advance(H, alive, Vector2.ZERO, Vector2(0.0, 14.0), Vector2(0.0, 1.0))
@@ -120,8 +106,6 @@ func _row_of(id: String) -> Dictionary:
 	return {}
 
 
-# With the live count at the cap minus two, no pack of three or four fits: nothing
-# arrives, and the same pack goes out as soon as room opens.
 func _waits_for_room() -> void:
 	var d := _slice_director(5)
 	var tight := 0

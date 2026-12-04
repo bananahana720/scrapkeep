@@ -16,7 +16,7 @@ enum { WAITING, ANNOUNCED, ARMED, LIVE, COOLDOWN, DONE }
 enum { SQUALL_CALM, SQUALL_WARNING, SQUALL_LIVE }
 
 const PHASE_NAMES := ["waiting", "announced", "armed", "live", "cooldown", "done"]
-const PARTICIPATORY := ["scrap_stampede", "surge_run", "hold_the_relay"]
+const PARTICIPATORY := EventKinds.PARTICIPATORY
 const OFFER_LEAD := 4.0
 const FIRST_OFFER := Vector2(6.0, 10.0)
 const OFFER_GAP := Vector2(16.0, 24.0)
@@ -576,12 +576,12 @@ func _park_weight(state: Dictionary) -> float:
 	return weight
 
 
-static func _park_ground(row: Dictionary) -> bool:
+static func holds_ground(row: Dictionary) -> bool:
 	return row.kind in ParkSchema.GROUND_KINDS or row.family in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
 
 
 func _park_capacity(candidate: Dictionary) -> bool:
-	var ground := int(not candidate.weather and _park_ground(candidate.row))
+	var ground := int(not candidate.weather and holds_ground(candidate.row))
 	var family := 1
 	for state in _park_states:
 		if state == candidate or state.phase != LIVE:
@@ -596,7 +596,7 @@ func _park_capacity(candidate: Dictionary) -> bool:
 			elif state.row.kind != "drain" and (state.row.kind in ["flood_fill", "flash_flood"] or state.row.effect.get("material") == "water"):
 				progress_s = state.rise_s
 			var settled := float(state.row.live_s) == 0.0 and progress_s >= maxf(0.0, float(state.row.effect.get("fill_s", 0.0)))
-			ground += int(_park_ground(state.row) and not settled)
+			ground += int(holds_ground(state.row) and not settled)
 			family += int(state.row.family == candidate.row.family)
 	if candidate.weather:
 		return true
@@ -727,7 +727,7 @@ func _park_clear(state: Dictionary, ball: Vector3, velocity: Vector3, context: D
 	var point := Vector2(ball.x, ball.z)
 	if _park_rising(state) and context.grounded and _park_in_footprint(state, ball):
 		return false
-	if not _park_ground(state.row):
+	if not holds_ground(state.row):
 		return true
 	var end := point + Vector2(velocity.x, velocity.z) * PARK_TRAVEL_S
 	var margin := maxf(0.0, float(state.row.hold_clear_m))

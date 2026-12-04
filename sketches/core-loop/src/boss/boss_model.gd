@@ -7,18 +7,10 @@ const CARD_LAYER := 40
 const CARD_FADE_S := 0.45
 
 
-static var _scenes := {}
-
-
 static func load_scene(path: String, dressed := true) -> Node3D:
-	if not ResourceLoader.exists(path):
-		return null
-	var packed := _scenes.get(path) as PackedScene
+	var packed := ModelFile.kept(path)
 	if packed == null:
-		packed = load(path) as PackedScene
-		if packed == null:
-			return null
-		_scenes[path] = packed
+		return null
 	var scene := packed.instantiate() as Node3D
 	if scene != null and dressed:
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -29,7 +21,6 @@ static func load_scene(path: String, dressed := true) -> Node3D:
 
 
 static func reset_for_tests() -> void:
-	_scenes.clear()
 	_coloured.clear()
 
 
@@ -137,10 +128,10 @@ static func hide_warden_body(warden: Node) -> void:
 	var hero := warden.get_node_or_null("HeroWarden") as Node3D
 	if hero != null:
 		hero.visible = false
-	for key in ["_look", "_kit"]:
-		var part = warden.get(key)
-		if part is Node3D:
-			(part as Node3D).visible = false
+	if warden.has_method("visual_rig"):
+		for part in warden.visual_rig():
+			if part is Node3D:
+				(part as Node3D).visible = false
 
 
 const FALLBACK_BLEND := 0.12
@@ -163,7 +154,7 @@ static func blend_for(clip: String) -> float:
 	return float(BLENDS.get(clip, FALLBACK_BLEND))
 
 
-# Untyped: Godot throws a runtime type error if a freed AnimationPlayer is passed to a typed parameter.
+# quirk: Untyped: Godot throws a runtime type error if a freed AnimationPlayer is passed to a typed parameter.
 static func play(player, clip: String, backwards := false, blend := -1.0, speed := 1.0) -> bool:
 	if not is_instance_valid(player) or not player.has_animation(clip):
 		return false
@@ -172,7 +163,7 @@ static func play(player, clip: String, backwards := false, blend := -1.0, speed 
 	if player.assigned_animation == clip and player.is_playing():
 		if player.current_animation_position <= 0.0 and (player.get_playing_speed() < 0.0) == backwards:
 			return true
-		# Godot AnimationPlayer.play() restarts instead of crossfading when re-playing an already-running clip.
+		# quirk: Godot AnimationPlayer.play() restarts instead of crossfading when re-playing an already-running clip.
 		seconds = 0.0
 		if (player.get_playing_speed() < 0.0) != backwards:
 			from = player.current_animation_position

@@ -1,11 +1,12 @@
 extends Node
 
 const Palette := preload("res://src/core/palette.gd")
+const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Redline := preload("res://src/combat/redline.gd")
@@ -14,6 +15,7 @@ const Pattern := preload("res://src/combat/pattern.gd")
 const ImpactFrame := preload("res://src/presentation/impact_frame.gd")
 const PauseGuard := preload("res://src/presentation/pause_guard.gd")
 const Particles := preload("res://src/presentation/player_fx_particles.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 
 const SOFT_CAP_MPS := 60.0
@@ -79,9 +81,6 @@ const FOE_REACH_M := 25.0
 const FOE_MIN_PX := 24.0
 const SPOT_BESIDE := 0.32
 const SPOT_DROP := 0.22
-const MARKS_GROUP := "foe_marks"
-const KEEP_GROUP := "word_keep_clear"
-const ROOM_GROUP := "word_room"
 static var rect_tests := 0
 
 
@@ -109,7 +108,6 @@ var camera
 var vfx
 var root: Node3D
 var _word_root: Node3D
-var reduced_motion := false
 var spawned := {}
 
 var might := 0.0
@@ -158,7 +156,6 @@ func setup(ctx_ref, vfx_ref = null) -> void:
 	ctx = ctx_ref
 	vfx = vfx_ref
 	name = "PlayerFx"
-	add_to_group(ROOM_GROUP)
 	player = ctx.player
 	camera = ctx.camera
 	_rng.seed = 1717
@@ -504,7 +501,7 @@ func on_beat_hit(enemy: Node3D, kind: String) -> void:
 	_on_beat_word.call_deferred(enemy, kind, _clock)
 
 
-# Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
+# quirk: Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
 func _on_beat_word(enemy, _kind: String, at_clock: float) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
 	for w in _words:
@@ -610,13 +607,8 @@ func words_alive() -> int:
 
 func candy_room() -> bool:
 	var n := words_alive()
-	if not is_instance_valid(_machine) and is_inside_tree():
-		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
-			if other != self and other.has_method("candy_alive"):
-				_machine = other
-				break
-	if is_instance_valid(_machine):
-		n += _machine.candy_alive()
+	if machine_candy.is_valid():
+		n += machine_candy.call()
 	return n < WORDS_ALIVE
 
 
@@ -628,7 +620,7 @@ func spot_free(r: Rect2) -> bool:
 	return true
 
 
-var _machine = null
+var machine_candy: Callable
 var _keep_frame := -1
 
 
@@ -645,7 +637,7 @@ func _keep_rects() -> Array[Rect2]:
 	_keep_cache = []
 	if not is_inside_tree():
 		return _keep_cache
-	for node in get_tree().get_nodes_in_group(KEEP_GROUP):
+	for node in get_tree().get_nodes_in_group(Groups.WORD_KEEP_CLEAR):
 		if not node.has_method("keep_clear_rects"):
 			continue
 		for r in node.keep_clear_rects():
@@ -654,7 +646,7 @@ func _keep_rects() -> Array[Rect2]:
 	return _keep_cache
 
 
-# Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
+# quirk: Untyped: Godot rejects a freed instance for a typed parameter before validity checks run.
 func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bool:
 	if not WORDS.has(id) or root == null or not root.is_inside_tree():
 		return false
@@ -769,7 +761,7 @@ static func stack_rect(foe: Node3D, cam: Camera3D) -> Rect2:
 func _marked(foe) -> bool:
 	if foe == null or not is_instance_valid(foe) or get_tree() == null:
 		return false
-	for owner_node in get_tree().get_nodes_in_group(MARKS_GROUP):
+	for owner_node in get_tree().get_nodes_in_group(Groups.FOE_MARKS):
 		if owner_node.marked(foe):
 			return true
 	return false
@@ -838,7 +830,7 @@ func _fight_rects() -> Array[Rect2]:
 	var view := cam.get_viewport().get_visible_rect()
 	var focal := view.size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
 	var forward := -cam.global_transform.basis.z
-	for node in get_tree().get_nodes_in_group("enemy"):
+	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if not (node is Node3D) or not node.is_visible_in_tree():
 			continue
 		var depth: float = (node.global_position - cam.global_position).dot(forward)
@@ -1009,7 +1001,7 @@ func _draw_word(slot: Dictionary) -> void:
 	var scale := 1.0
 	var slide := 0.0
 	var alpha := 1.0
-	if not reduced_motion:
+	if not Comfort.reduced_motion:
 		if t < WORD_STAMP_S * 0.5:
 			scale = lerpf(1.7, 0.9, t / (WORD_STAMP_S * 0.5))
 		elif t < WORD_STAMP_S:
@@ -1018,7 +1010,7 @@ func _draw_word(slot: Dictionary) -> void:
 	if t > exit_from:
 		var u := (t - exit_from) / WORD_EXIT_S
 		alpha = 1.0 - u
-		slide = 0.0 if reduced_motion else u * u * 1.4
+		slide = 0.0 if Comfort.reduced_motion else u * u * 1.4
 	var basis := Basis.IDENTITY
 	var at: Vector3 = slot["at"]
 	var metres := size
@@ -1039,7 +1031,7 @@ func _draw_word(slot: Dictionary) -> void:
 
 
 func impact_frame(at: Vector3, strength: float) -> bool:
-	if reduced_motion or _frame == null or _clock - _last_frame < FRAME_GAP_S:
+	if Comfort.reduced_motion or _frame == null or _clock - _last_frame < FRAME_GAP_S:
 		return false
 	if camera == null or camera.cam == null or camera.cam.is_position_behind(at):
 		return false
@@ -1596,7 +1588,6 @@ func _draw_weapon_fx(delta: float) -> void:
 	elif _halo != null and _halo.charging():
 		_halo.cancel()
 	if _halo != null:
-		_halo.reduced_motion = reduced_motion
 		_halo.step(delta)
 	_step_flashes(delta)
 	_step_casings(delta)
@@ -1618,7 +1609,7 @@ func _rivet_shot(from: Vector3, dir: Vector3) -> void:
 		frame = Basis.looking_at(ahead, Vector3.UP if absf(ahead.y) < 0.95 else Vector3.RIGHT)
 		at = from + frame.x * outboard * SIDE_M
 	_flash(side, at)
-	if on_side % CASING_EVERY == 0 and not reduced_motion:
+	if on_side % CASING_EVERY == 0 and not Comfort.reduced_motion:
 		_eject(at + frame * Vector3(DRUM_GAP.x * outboard, DRUM_GAP.y, DRUM_GAP.z), frame, outboard)
 
 
@@ -1702,7 +1693,7 @@ func casings_alive() -> int:
 	return _casing_age.filter(func(a: float) -> bool: return a >= 0.0).size()
 
 
-# Godot headless Dummy renderer keeps no readback.
+# quirk: Godot headless Dummy renderer keeps no readback.
 func flash_at(slot: int) -> Vector3:
 	return _flash_pos[slot]
 

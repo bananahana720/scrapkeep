@@ -4,9 +4,6 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 
-# The [at, end] of each riser piece the engine logs for a warning of `lead` frames from `start`.
-# A stage with a rendered riser plays synth cells over lead minus the file, then the file, which
-# ends on the landing; a stage without one spreads the synth cells over the whole lead.
 static func pieces(id: String, options: Dictionary, lead: int, start: int) -> Array:
 	var row := MusicRows.cue(id, options)
 	var synth := MusicRows.synth_cue(id, options)
@@ -34,8 +31,6 @@ static func starts(id: String, options: Dictionary, lead: int, start: int) -> Ar
 	return pieces(id, options, lead, start).map(func(p): return p[0])
 
 
-# The cue id a park_dam event row names for `key` ("telegraph" or "land"), so a test follows the
-# row's own sound rather than a family id it once shared.
 static func dam_cue(event_id: String, key: String) -> String:
 	var park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
 	for row in park.event_rows:

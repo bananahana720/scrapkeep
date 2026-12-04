@@ -3,14 +3,14 @@ extends Node3D
 const ActivityView := preload("res://src/world/activity_view.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Cards := preload("res://src/world/director_cards.gd")
+const Cards := preload("res://src/core/director_cards.gd")
 const HoldRelay := preload("res://src/world/hold_relay.gd")
 const RelayStake := preload("res://src/world/relay_stake.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
-const OddsReadout := preload("res://src/ui/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -27,7 +27,7 @@ const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const SpeedTier := preload("res://src/core/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
@@ -174,6 +174,9 @@ const AT_HAND_M := 80.0
 const LET_GO_M := 100.0
 
 var ctx
+var room_sites := Callable()
+var door_sites := Callable()
+var settle := Callable()
 var sites: Array = []
 var _keep_map
 var _keep_rows: Array = []
@@ -374,7 +377,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
-	Palette.look_texture("rusted-salvaged-plate-worn", true)
+	PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
 	BakeLook.ramp()
 	_prepare_stage(1)
 
@@ -546,11 +549,11 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 	if _graph_map != "":
 		var tuning = ctx.get("tuning")
 		var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
-		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
+		for room_spec in (room_sites.call(_graph_map, sitting) if room_sites.is_valid() else []):
 			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
 		for find_spec in Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"])):
 			out.append({"kind": "find", "id": "cracked_cache", "at": find_spec["at"], "spec": find_spec, "find": String(find_spec["find"])})
-		for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
+		for door_spec in (door_sites.call(_graph_map) if door_sites.is_valid() else []):
 			out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
 		for wire_spec in Secrets.patch_wire_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "patch_wires"]), ctx.get("codex")):
 			out.append({"kind": "patch_wire", "id": "cracked_cache", "at": wire_spec["at"], "spec": wire_spec, "patch_wire": String(wire_spec["patch_wire"])})
@@ -1582,7 +1585,7 @@ func _cue(s: Site, phase: String) -> void:
 			presentation.audio.activity_cue(s.id, phase)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
+	s.phase_view = ActivityView.shape_glyph(String(row.shape), row.color)
 	s.add_child(s.phase_view)
 	s.phase_view.position = Vector3.UP * 2.0
 	if s.view.word != null:
@@ -2262,8 +2265,8 @@ func _found_patch_wire(s: Site) -> void:
 		ctx.codex.mark_discovered(wire_id, s.pedestal)
 	ctx.events.world_fact.emit(wire_id, s.pedestal)
 	ctx.events.world_fact.emit("patch_wire_found", s.pedestal)
-	if ctx.get("progress") != null and ctx.progress.has_method("settle"):
-		ctx.progress.settle(wire_id)
+	if settle.is_valid():
+		settle.call(wire_id)
 
 
 func _found(s: Site) -> void:
@@ -2308,8 +2311,8 @@ func pay_table(s: Site) -> Dictionary:
 func stand_odds(s: Site) -> Dictionary:
 	var table := pay_table(s)
 	var odds: Array = ItemGen.odds(table["rarities"]) if table["named"] != "" \
-			else OddsReadout.odds_for(table["rarities"], ctx.run.class_id())
-	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": OddsReadout.text(odds)}
+			else Parts.odds_for(table["rarities"], ctx.run.class_id())
+	var result := {"named": table["named"], "rarities": table["rarities"], "odds": odds, "text": ItemGen.odds_text(odds)}
 	if s.rule.has("bundle"):
 		var picks: Array = s.reward_parts
 		var rung := 0
@@ -2386,7 +2389,7 @@ func _pay_piece() -> void:
 	var id := Companion.next_drop(ctx.run.companion)
 	if id == "":
 		return
-	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
+	ctx.run.add_companion_piece(id)
 	_piece_paid = true
 
 

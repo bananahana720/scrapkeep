@@ -3,8 +3,7 @@ extends RefCounted
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
-const DigScenery := preload("res://src/presentation/dig_scenery.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 const COIL_RADIUS := 0.38
@@ -53,11 +52,11 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		var view := MultiMeshInstance3D.new()
 		view.name = "Scatter_%s" % row["seed"]
 		view.multimesh = multi
-		# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
+		# quirk: Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 		view.set_meta("instance_buffer", buffer)
 		view.set_meta("origins", origins)
 		view.set_meta("verts_per_instance", source["verts"])
-		view.material_override = Palette.slot_material(row["slot"])
+		view.material_override = PaletteMaterials.slot_material(row["slot"])
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(view)
 	parent.add_child(holder)
@@ -301,7 +300,6 @@ class Chunked extends Node3D:
 	const ParkMapScript := preload("res://src/world/park/park_map.gd")
 	const Rows := preload("res://src/world/scatter_rows.gd")
 	const Tiles := preload("res://src/world/park/park_terrain.gd")
-	const Colours := preload("res://src/core/palette.gd")
 	const ATTACH_BUDGET_USEC := 6000
 	const CHUNKS_PER_FRAME := 8
 	const WORKERS := 4
@@ -337,7 +335,7 @@ class Chunked extends Node3D:
 
 	func start(map, ground: Callable, rows: Array, threaded: bool) -> void:
 		var t0 := Time.get_ticks_usec()
-		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
+		# quirk: Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
 		var loader := threaded and not AppShell.headless()
 		_map = map
 		_ground = ground
@@ -359,7 +357,7 @@ class Chunked extends Node3D:
 					threaded_loads += 1
 			if not group.has("path"):
 				group["source"] = Self._source(spec)
-			var slot_row: Dictionary = Colours.SLOT_TABLE.row(group["slot"])
+			var slot_row: Dictionary = PaletteMaterials.SLOT_TABLE.row(group["slot"])
 			if loader and String(slot_row.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot_row["path"])):
 				if ResourceLoader.load_threaded_request(String(slot_row["path"]), "Material") == OK:
 					group["material_path"] = String(slot_row["path"])
@@ -513,13 +511,13 @@ class Chunked extends Node3D:
 			view.multimesh = multi
 			view.visibility_range_end = float(Rows.RANGE.get(data["kind"], 0.0))
 			view.set_meta("kind", data["kind"])
-			# Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
+			# quirk: Godot's headless dummy server has no MultiMesh buffer readback; retain buffer metadata for tests.
 			view.set_meta("instance_buffer", buffer)
 			view.set_meta("origins", data["origins"])
 			view.set_meta("grounds", data["grounds"])
 			view.set_meta("bounds", data["bounds"])
 			view.set_meta("verts_per_instance", group["source"]["verts"])
-			view.material_override = group["material"] if group.get("material") != null else Colours.slot_material(group["slot"])
+			view.material_override = group["material"] if group.get("material") != null else PaletteMaterials.slot_material(group["slot"])
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			chunk.add_child(view)
 		add_child(chunk)
@@ -561,7 +559,7 @@ static func _source(spec: String) -> Dictionary:
 		var path := spec.trim_prefix("glb:")
 		if not ResourceLoader.exists(path):
 			return {}
-		return _scene_source(load(path) as PackedScene)
+		return _scene_source(ModelFile.scene(path))
 	return {}
 
 
@@ -572,7 +570,7 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	var found := {}
 	for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh != null and view.mesh.get_surface_count() > 0:
-			found = _found(view.mesh, DigScenery._relative(view, scene))
+			found = _found(view.mesh, ModelFile.relative(view, scene))
 			break
 	scene.free()
 	return found

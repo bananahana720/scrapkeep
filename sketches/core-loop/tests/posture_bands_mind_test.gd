@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> bool:
 	_attach()
 	var over: bool = _driver.tick(delta)
 	if not over and _driver.warden_broken():
-		_driver._end("broken")
+		_driver.finish("broken")
 		over = true
 	if not over:
 		return false

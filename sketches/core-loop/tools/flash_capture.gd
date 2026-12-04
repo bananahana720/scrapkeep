@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
@@ -67,7 +67,7 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	if settings.get("guard", "") == "on":
-		_game.set_reduce_flashes(true)
+		_game.display.set_reduce_flashes(true)
 
 
 func _process(delta: float) -> bool:
@@ -104,7 +104,7 @@ func _plan() -> void:
 	_enemy = _game.ctx.spawner.spawn_enemy("chaser", _ahead(6.0))
 	_enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	for mode in ["off", "on"]:
-		_at(1, func(): _game.set_reduce_flashes(mode == "on"))
+		_at(1, func(): _game.display.set_reduce_flashes(mode == "on"))
 		for site in SITES:
 			_at(SETTLE_FRAMES, func():
 				paused = true
@@ -155,7 +155,7 @@ func _calm(site: String) -> void:
 
 
 func _burst(mode: String, part: String) -> void:
-	_game.set_reduce_flashes(mode == "on")
+	_game.display.set_reduce_flashes(mode == "on")
 	_burst_mode = mode
 	var ceremony = _game.presentation.ceremony
 	ceremony.pause_armed = true

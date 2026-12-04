@@ -7,23 +7,22 @@ const Layout := preload("res://src/world/camp_layout.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
+const Glyphs := preload("res://src/core/glyphs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
-const PilotStory := preload("res://src/core/pilot_story.gd")
+const CampRecords := preload("res://src/core/camp_records.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
+const Comfort := preload("res://src/core/comfort.gd")
 
 const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
@@ -97,7 +96,7 @@ signal pilot_quipped(speaker: String, row_id: String, words: String)
 
 var game
 var ball
-var camp_store
+var camp_records := CampRecords.new()
 var root: Node3D
 var built := false
 var walking := false
@@ -404,9 +403,9 @@ func _process(delta: float) -> void:
 		if Glyphs.device != _prompt_device or now_interact != _prompt_interact:
 			_refresh_prompts()
 	if walking and is_instance_valid(_pet) and (_pet_tween == null or not _pet_tween.is_valid()):
-		if EnemyMotion.motion_scale > 0.0:
+		if not Comfort.reduced_motion:
 			_pet_idle += delta
-			var breath := sin(_pet_idle * 3.1) * 0.045 * EnemyMotion.motion_scale
+			var breath := sin(_pet_idle * 3.1) * 0.045 * Comfort.motion_scale()
 			_pet.scale = Vector3(1.0 - breath * 0.5, 1.0 + breath, 1.0 - breath * 0.5)
 		else:
 			_pet.scale = Vector3.ONE
@@ -478,7 +477,7 @@ func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> N
 		var marker := Marker3D.new()
 		marker.name = node.name
 		markers.add_child(marker)
-		marker.transform = Recipes.relative_transform(node, scene)
+		marker.transform = ModelFile.relative(node, scene)
 	scene.free()
 	if ON_PLAZA.has(stem):
 		Recipes.lift_drawn(holder, Recipes.SURFACE_LAYER_M)
@@ -826,7 +825,7 @@ func _pet_react() -> void:
 	_pet_tween.set_parallel(false)
 	var squashed := Vector3(1.16, 0.82, 1.16)
 	var stretched := Vector3(0.88, 1.18, 0.88)
-	var motion_on := EnemyMotion.motion_scale > 0.0
+	var motion_on := not Comfort.reduced_motion
 	_pet_tween.tween_property(_pet, "rotation:y", heading, 0.16)
 	if motion_on:
 		_pet_tween.parallel().tween_property(_pet, "scale", squashed, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -841,8 +840,8 @@ func _pet_react() -> void:
 	if motion_on:
 		_pet_tween.tween_property(_pet, "scale", Vector3.ONE, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(root):
-		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
-		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
+		game.ctx.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
+		game.ctx.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
 	var audio = game.audio()
 	if audio != null:
 		audio.chirp("primer_set")
@@ -933,7 +932,7 @@ func _quip_from(class_id: String) -> void:
 	var codex = game.get("codex") if game != null else null
 	var pair_blocked: bool = _pair_played_this_walk or (game != null and game.get("bot_driven") == true)
 	var pages := _journal_pages()
-	var beat := PilotStory.pick_camp_beat(flying_id, class_id, crew_standing(), camp_store, codex, pages, walks, pair_blocked)
+	var beat := camp_records.camp_beat(flying_id, class_id, crew_standing(), codex, pages, walks, pair_blocked)
 	if beat.is_empty():
 		return
 	_quipped[class_id] = true
@@ -943,8 +942,8 @@ func _quip_from(class_id: String) -> void:
 		if cid != "" and codex != null and codex.has_method("mark_known"):
 			codex.mark_known(cid)
 		var skey := String(beat.get("settle_key", ""))
-		if skey != "" and camp_store != null and camp_store.has_method("settle"):
-			camp_store.settle(skey)
+		if skey != "":
+			camp_records.settle(skey)
 	var lines: Array = beat.get("lines", [])
 	var speaker := String(beat.get("speaker", lines[0]["speaker"] if not lines.is_empty() else ""))
 	var words := String(beat.get("text", lines[0]["text"] if not lines.is_empty() else ""))
@@ -1096,7 +1095,7 @@ func _multi(node_name: String, mesh: Mesh, material: Material, parent: Node3D) -
 
 
 func found_b_sides() -> Array:
-	var ids: Array = camp_store.tune_ids() if camp_store != null and camp_store.has_method("tune_ids") else []
+	var ids: Array = camp_records.tune_ids()
 	return ids.filter(func(id): return String(RadioTakes.track(String(id)).get("tier", "")) == "b-side")
 
 
@@ -1155,7 +1154,7 @@ static func sleeve_mesh() -> ArrayMesh:
 		for face in [1.0, -1.0]:
 			RecipeProps.add_hull(st, RecipeProps.bevel_box(Vector3(-s * 0.5 + 0.002, s * 0.58, face * t * 0.5 - 0.001), Vector3(s * 0.5 - 0.002, s * 0.7, face * t * 0.5 + 0.001), 0.0), Color(0.55, 0.55, 0.55))
 		var disc := RecipeProps.prism(Vector3.ZERO, 16, s * 0.46, s * 0.46, -0.004, 0.004)
-		RecipeProps.add_hull(st, disc, Color(0.07, 0.07, 0.08), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, s * 0.6, 0.0))))
+		RecipeProps.add_hull(st, disc, Palette.INK_DEEP, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, s * 0.6, 0.0))))
 
 
 static func _record_material(material_name: String, sleeve: bool) -> StandardMaterial3D:
