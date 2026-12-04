@@ -64,7 +64,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	await _settle(0.6)
 	var screens = _game.screens
-	_game._screen_key(KEY_S)
+	_game.screen_key(KEY_S)
 	await _settle(0.4)
 	_page = screens.settings_page()
 
@@ -169,7 +169,7 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("Esc closes the page", not screens.settings_open(), "open")
 	_t.eq("the last page is kept", SettingsPages.last_page, 2)
-	_game._screen_key(KEY_S)
+	_game.screen_key(KEY_S)
 	await _frames(2)
 	_t.check("the title's page reopens on Look with its first row focused", screens.settings_open() and _page.current_page() == "look" and _page.focused_id() == "stick_sensitivity", "page %s focus %s" % [_page.current_page(), _page.focused_id()])
 	Push.key(root, KEY_Q)

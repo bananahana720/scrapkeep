@@ -8,7 +8,7 @@
   Overturned by: —
 - **VFM-02** · status: provisional · since: 2026-11-16 · origin: the first runs of the run-flow model
   A break is a candidate until it replays on the real game, one model step per call. A step that cannot be made is a guard the model lacks, and it goes into the model as a named constant, not out of it.
-  Evidence: `PickHeard` broke by pressing Escape and Space under the swipe; `sketches/core-loop/src/game.gd` `_screen_key` and `sketches/core-loop/src/ui/screens.gd` `_input` swallow those keys, so the path was a modelling error (now `SwipeOwnsKeys`). `TakeNamesHeldPart` replayed with `replay/new_run_under_swipe.gd` and is finding F-1.
+  Evidence: `PickHeard` broke by pressing Escape and Space under the swipe; `sketches/core-loop/src/game.gd` `screen_key` and `sketches/core-loop/src/ui/screens.gd` `_input` swallow those keys, so the path was a modelling error (now `SwipeOwnsKeys`). `TakeNamesHeldPart` replayed with `replay/new_run_under_swipe.gd` and is finding F-1.
   Overturned by: —
 - **VFM-03** · status: provisional · since: 2026-11-16 · origin: the first runs of the run-flow model
   A broken variant starts from the config with every guard in place, turns one guard off and checks the one rule that guards it. Built on a config that already fails, every variant fails the same way and shows nothing.

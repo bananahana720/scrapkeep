@@ -129,13 +129,13 @@ func _physics_process(_delta: float) -> bool:
 			_wait = 0
 		"victory":
 			if flow.state_name() == "summary" and not _s.has("summary_first"):
-				_s["summary_first"] = _game._screen_key(KEY_SPACE)
+				_s["summary_first"] = _game.screen_key(KEY_SPACE)
 				_s["after_early_space"] = flow.state_name()
 				held_release()
 				if _game.screens.ending_open():
 					_game.screens._close_ending()
 				_game.summary_latched = false
-				_game._screen_key(KEY_SPACE)
+				_game.screen_key(KEY_SPACE)
 				_s["after_late_space"] = flow.state_name()
 				_report("summary guard", _s["after_early_space"] == "summary" and _s["after_late_space"] == "class_select",
 					"Space the moment the summary appeared left flow in %s; after the latch opened Space went to %s"

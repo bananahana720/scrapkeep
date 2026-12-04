@@ -115,7 +115,7 @@ func _run() -> void:
 		_t.check("%s: the ball is in the zone" % id, _hub.inside(id), str(_hub.inside_ids()))
 		_t.check("%s: the prompt shows" % id, _hub.prompts_shown() and _hub.card_for(id) != null, str(_hub.prompt_words()))
 		var state_before: String = flow.state_name()
-		_game._screen_key(keycode)
+		_game.screen_key(keycode)
 		await _frames(3)
 		var activity := _activity()
 		var left: bool = flow.state_name() != state_before

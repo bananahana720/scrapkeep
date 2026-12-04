@@ -1,7 +1,8 @@
 extends SceneTree
 
 const BossAttacks := preload("res://src/combat/boss_attacks.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossCard := preload("res://src/boss/boss_card.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const StubBoss := preload("res://src/boss/stub_boss.gd")
@@ -28,7 +29,7 @@ func _src_files(dir_path: String) -> Array[String]:
 
 func _boss_files() -> Array[String]:
 	var out := _src_files("res://src/boss")
-	out.append_array(["res://src/combat/hazard.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/mind_attacks.gd"])
+	out.append_array(["res://src/combat/hazard.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/mind_attacks.gd", "res://src/combat/boss_model.gd"])
 	return out
 
 
@@ -107,20 +108,21 @@ func _check_attack_owners() -> void:
 func _check_dress_and_cleanup_owners() -> void:
 	var boss_files := _boss_files()
 	_t.eq("has_parts has one definition among the boss files",
-		_owners_of("func has_parts(", boss_files), ["res://src/boss/boss_model.gd"])
+		_owners_of("func has_parts(", boss_files), ["res://src/combat/boss_model.gd"])
 	_t.eq("_has_parts does not reappear among the boss files",
 		_owners_of("func _has_parts(", boss_files), [])
 	var dress_files: Array[String] = ["res://src/boss/mind_dress.gd", "res://src/boss/waking_dress.gd"]
 	for token in ["func _card_layer(", "func _fade(", "func _label("]:
 		_t.eq("%s does not reappear in dress scripts" % token, _owners_of(token, dress_files), [])
 	var card_files: Array[String] = [
-		"res://src/boss/boss_model.gd",
+		"res://src/boss/boss_card.gd",
+		"res://src/combat/boss_model.gd",
 		"res://src/boss/mind_dress.gd",
 		"res://src/boss/waking_dress.gd",
 	]
 	for token in ["CanvasLayer.new()", "StyleBoxFlat.new()", 'event.is_action_pressed("ui_accept")']:
-		_t.eq("%s lives only in boss_model.gd among boss dress scripts" % token,
-			_owners_of(token, card_files), ["res://src/boss/boss_model.gd"])
+		_t.eq("%s lives only in boss_card.gd among boss dress scripts" % token,
+			_owners_of(token, card_files), ["res://src/boss/boss_card.gd"])
 	_t.eq("_free_hazards has one definition among the boss files",
 		_owners_of("func _free_hazards(", boss_files), ["res://src/boss/stub_boss.gd"])
 	_t.eq("_is_reel_impact has one definition among the boss files",
@@ -138,18 +140,18 @@ func _check_dress_and_cleanup_owners() -> void:
 	parent.free()
 
 	var host := Node3D.new()
-	var layer := BossModel.card_layer(host, "ProbeCard")
-	var panel := BossModel.card_panel(Color(0.1, 0.1, 0.1, 0.9), Color.WHITE, 18.0)
+	var layer := BossCard.card_layer(host, "ProbeCard")
+	var panel := BossCard.card_panel(Color(0.1, 0.1, 0.1, 0.9), Color.WHITE, 18.0)
 	var card_root: Control = layer.get_child(0)
 	card_root.add_child(panel)
-	panel.get_child(0).add_child(BossModel.card_label("Test", 18, Color.WHITE))
-	_t.check("BossModel.card_layer sets layer 40 and ignores mouse",
-		layer.layer == BossModel.CARD_LAYER and card_root.mouse_filter == Control.MOUSE_FILTER_IGNORE
+	panel.get_child(0).add_child(BossCard.card_label("Test", 18, Color.WHITE))
+	_t.check("BossCard.card_layer sets layer 40 and ignores mouse",
+		layer.layer == BossCard.CARD_LAYER and card_root.mouse_filter == Control.MOUSE_FILTER_IGNORE
 		and panel.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	var left := BossModel.step_card(layer, BossModel.CARD_FADE_S, BossModel.CARD_FADE_S * 0.5)
-	_t.near("BossModel.step_card fades alpha over CARD_FADE_S", card_root.modulate.a, 0.5, 0.001)
-	left = BossModel.step_card(layer, left, BossModel.CARD_FADE_S)
-	_t.check("BossModel.step_card queues free when timer expires", left == 0.0 and layer.is_queued_for_deletion())
+	var left := BossCard.step_card(layer, BossCard.CARD_FADE_S, BossCard.CARD_FADE_S * 0.5)
+	_t.near("BossCard.step_card fades alpha over CARD_FADE_S", card_root.modulate.a, 0.5, 0.001)
+	left = BossCard.step_card(layer, left, BossCard.CARD_FADE_S)
+	_t.check("BossCard.step_card queues free when timer expires", left == 0.0 and layer.is_queued_for_deletion())
 	host.free()
 
 	var stub := StubBoss.new()

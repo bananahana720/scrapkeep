@@ -86,7 +86,7 @@ func _take_run() -> void:
 	_game.hud.launch_card.visible = false
 	_game.flow.press_start()
 	await _frames(2)
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	take.set_process(false)
 	while take.phase in [LaunchTake.WIND, LaunchTake.COVER]:
 		take.advance(STEP)

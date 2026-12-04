@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")

@@ -24,7 +24,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 
 var _t := T.new("ink_outline_test")

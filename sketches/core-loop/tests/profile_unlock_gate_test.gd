@@ -58,7 +58,7 @@ func _process(_delta: float) -> bool:
 	_wait = 0
 	match STEPS[_step]:
 		"key_locked":
-			_game._screen_key(KEY_2)
+			_game.screen_key(KEY_2)
 			_t.check("P2-2 locked key starts nothing", flow.state_name() == "class_select" and not flow.in_play(), "state %s" % flow.state_name())
 		"click_locked":
 			var cards: Array = _game.screens.class_cards()
@@ -72,7 +72,7 @@ func _process(_delta: float) -> bool:
 		"die_a":
 			_game.run.damage(99999.0, "test")
 		"back_a":
-			_game._screen_key(KEY_C)
+			_game.screen_key(KEY_C)
 			_t.eq("P2-2 back at class select", flow.state_name(), "class_select")
 			_game.ctx.profile.unlock_pilot(_locked.id)
 		"key_unlocked":
@@ -81,10 +81,10 @@ func _process(_delta: float) -> bool:
 		"die_b":
 			_game.run.damage(99999.0, "test")
 		"back_b":
-			_game._screen_key(KEY_C)
+			_game.screen_key(KEY_C)
 			_t.eq("P2-2 back at class select again", flow.state_name(), "class_select")
 		"key_starter":
-			_game._screen_key(KEY_1)
+			_game.screen_key(KEY_1)
 			_t.check("P2-2 starter key starts", flow.in_play() and _game.run.class_def == flow.classes[0], "state %s" % flow.state_name())
 			_p4()
 			_game.queue_free()

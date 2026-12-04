@@ -159,7 +159,7 @@ func _camp() -> void:
 	var profile = game.ctx.profile
 	profile.unlock_pilot("runner_gunner")
 	profile.unlock_pilot("tally")
-	game._screen_key(KEY_K)
+	game.screen_key(KEY_K)
 	await _frames(5)
 	var hub = game.camp_hub
 	t.check("K enters the camp walk", hub.walking and hub.built)

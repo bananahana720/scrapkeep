@@ -81,14 +81,14 @@ func _walk() -> void:
 	_t.check("fresh profile has no Brindle row", not profile.earned(ROW), ROW)
 	_t.check("fresh profile has no Tarn", not profile.has_pilot(TARN), TARN)
 	_t.eq("boots on the title", flow.state_name(), "title")
-	game._screen_key(KEY_SPACE)
+	game.screen_key(KEY_SPACE)
 	if not await _settle_select("fresh"):
 		return
 	_t.eq("fresh: Sable only selectable, Tarn not", _selectable(), [SABLE])
 	_t.check("fresh: Tarn's card is locked", _card(TARN) != null and _card(TARN).locked, str(_card(TARN)))
-	game._screen_key(KEY_1 + _index(TARN))
+	game.screen_key(KEY_1 + _index(TARN))
 	_t.check("fresh: Tarn's key starts nothing", flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
-	game._screen_key(KEY_1 + _index(SABLE))
+	game.screen_key(KEY_1 + _index(SABLE))
 	if not _t.check("key starts a Sable run on stage 1", flow.state_name() == "stage" and game.run.stage == 1 and game.run.class_def.id == SABLE,
 			"%s on stage %d" % [flow.state_name(), game.run.stage]):
 		return
@@ -202,7 +202,7 @@ func _end_by_death() -> void:
 		game.run.damage(99999.0, "test")
 		await _until(func(): return flow.state_name() == "dead" or flow.state_name() == "summary")
 		if flow.state_name() == "dead":
-			game._screen_key(KEY_N)
+			game.screen_key(KEY_N)
 	await _frames(5)
 	_t.eq("the run ends on the summary", flow.state_name(), "summary")
 	var screens = game.screens
@@ -216,7 +216,7 @@ func _after_run() -> void:
 	var profile = game.ctx.profile
 	var frames := 0
 	while flow.state_name() == "summary" and frames < STATE_FRAMES:
-		game._screen_key(KEY_SPACE)
+		game.screen_key(KEY_SPACE)
 		frames += 1
 		await physics_frame
 	if not await _settle_select("after the run"):
@@ -228,7 +228,7 @@ func _after_run() -> void:
 	var reloaded := Profile.new(profile.path)
 	_t.check("reload succeeds", reloaded.load_profile(), reloaded.last_error)
 	_t.check("reloaded profile holds the Brindle row and Tarn", reloaded.earned(ROW) and reloaded.has_pilot(TARN), profile.path)
-	game._screen_key(KEY_1 + _index(TARN))
+	game.screen_key(KEY_1 + _index(TARN))
 	_t.check("Tarn's key starts a Tarn run", flow.in_play() and game.run.class_def.id == TARN, flow.state_name())
 
 

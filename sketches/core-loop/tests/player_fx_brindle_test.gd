@@ -13,7 +13,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 
 # Close enough that the 5 m above the placeholder box is taller on screen than a word.
 const CAM_M := 26.0

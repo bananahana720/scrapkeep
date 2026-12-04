@@ -7,19 +7,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# S5: a gamepad gets through every menu. Pad events are pushed into the viewport as the other
-# menu tests push keys (the game skips its own _input in test mode, so the title, dead and
-# summary screens' keys are read from pad_screen_key and fed to _screen_key).
-#   S5-1 ui_accept holds pad A and the three keys, ui_cancel pad B and Escape;
-#   S5-2 no Control holds focus in play, and a pad A there presses no button;
-#   S5-3 title: d-pad then A presses the focused button, A with nothing focused starts the
-#        run, B closes help or achievements and A does not start a run;
-#   S5-4 class select by pad: d-pad, A picks (a locked card only shakes), X cycles the paint;
-#   S5-5 dead and summary: Y class select, X replay, B new run (summary: A new run, B class select);
-#   S5-6 workshop: Y talks while the counter is open; the upgrade pick's first A picks
-#        nothing and the second picks, unless the d-pad moved focus first;
-#   S5-7 field notes: Back held shows them, d-pad right turns a page, release hides them.
-
 var _t := T.new("input_pad_menus_test")
 var _game
 
@@ -167,21 +154,21 @@ func _run() -> void:
 	_t.eq("S5-5 B on death is still N", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_N)
 	_t.eq("S5-5 X on death is T", _game.pad_screen_key(_pad(JOY_BUTTON_X)), KEY_T)
 	_t.eq("S5-5 Y on death is C", _game.pad_screen_key(_pad(JOY_BUTTON_Y)), KEY_C)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_Y)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_Y)))
 	_t.eq("S5-5 Y opens class select", flow.state_name(), "class_select")
 	flow.classes[1] = rivet
 	flow.choose_class(0)
 	await _frames(3)
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await _frames(3)
 	_t.check("S5-2 no focus after a new run from the death screen", flow.in_play() and _focus() == null, "state %s focus %s" % [flow.state_name(), _focus()])
 	flow._set_state(flow.SUMMARY)
 	_game.summary_latched = false
 	_t.eq("S5-5 B on the summary is Space", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_SPACE)
 	_t.eq("S5-5 A on the summary is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	_t.check("S5-5 A on the summary starts a new run", flow.in_play(), "state %s" % flow.state_name())
 	_t.check("S5-2 no focus after a new run", _focus() == null, "focus %s" % _focus())
 	# S5-6: the upgrade pick and the counter's talk.

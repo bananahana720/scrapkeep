@@ -289,7 +289,7 @@ func _check_pad_interact_in_camp(game) -> void:
 		return
 	pad_interact.pressed = true
 	_t.eq("pad interact on the plain title presses nothing", game.pad_screen_key(pad_interact), KEY_NONE)
-	game._screen_key(KEY_K)
+	game.screen_key(KEY_K)
 	await _physics(2)
 	_t.check("K starts the camp walk", game.screens.walk_live())
 	_t.eq("pad interact outside a station presses nothing", game.pad_screen_key(pad_interact), KEY_NONE)
@@ -304,7 +304,7 @@ func _check_pad_interact_in_camp(game) -> void:
 	await _physics(4)
 	_t.eq("pad interact at a station presses that station", game.pad_screen_key(pad_interact), hub.confirm_key())
 	_t.eq("the settings station's key is S", hub.confirm_key(), KEY_S)
-	game._screen_key(KEY_K)
+	game.screen_key(KEY_K)
 	await _physics(2)
 	_t.check("K ends the camp walk on the title", not game.screens.walk_live() and game.flow.state_name() == "title")
 
