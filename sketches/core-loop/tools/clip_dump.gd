@@ -140,7 +140,7 @@ func _moving(n: Node) -> bool:
 	while at != null and at != game:
 		if at is RigidBody3D or at is CharacterBody3D or at is VehicleBody3D:
 			return true
-		if at.is_in_group("enemies") or at.is_in_group("enemy"):
+		if at.is_in_group("enemy"):
 			return true
 		at = at.get_parent()
 	return false

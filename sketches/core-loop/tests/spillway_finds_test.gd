@@ -11,7 +11,7 @@ const CampMenu := preload("res://src/ui/camp_menu.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -53,7 +53,7 @@ func _table() -> void:
 		per_map[f["map"]] = per_map.get(f["map"], []) + [f["kind"]]
 		_t.check("%s has two spots" % id, (f["spots"] as Array).size() == 2)
 		var words: int = String(f["log"]).split(" ", false).size()
-		_t.check("%s log fits a field note" % id, words <= mini(Secrets.LOG_WORD_CAP, LoreRows.FIELD_NOTE_WORD_CAP), str(words))
+		_t.check("%s log fits a field note" % id, words <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(words))
 		var c: Dictionary = f["codex"]
 		_t.eq("%s codex row is a world row" % id, c.get("category"), "world")
 		for key in ["id", "name", "hint", "clue", "text"]:

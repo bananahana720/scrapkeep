@@ -33,7 +33,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Profile := preload("res://src/core/profile.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const FightReach := preload("res://tests/support/fight_reach.gd")
 const Breath := preload("res://tests/park_breath_test.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
@@ -338,7 +338,7 @@ func _check_six_secret_rooms() -> void:
 		maps_seen[map_id] = maps_seen.get(map_id, 0) + 1
 		worlds[int(room["world"])] = worlds.get(int(room["world"]), 0) + 1
 		var log_words: int = String(room["log"]).split(" ", false).size()
-		_t.check("%s log within 40-word cap" % id, log_words > 0 and log_words <= mini(Secrets.LOG_WORD_CAP, LoreRows.FIELD_NOTE_WORD_CAP), str(log_words))
+		_t.check("%s log within 40-word cap" % id, log_words > 0 and log_words <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(log_words))
 		for marker in PLACEHOLDER_MARKERS:
 			_t.check("%s carries no %s" % [id, marker], not (String(room["log"]) + String(room["name"])).to_lower().contains(marker))
 

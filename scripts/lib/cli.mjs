@@ -54,14 +54,14 @@ export function parseCliArgs(
     const inlineValue = eq > 0 ? arg.slice(eq + 1) : null;
 
     if (Object.hasOwn(values, flagName)) {
-      const value = inlineValue !== null ? inlineValue : argv[++i];
-      if (value === undefined || value === "") throw new Error(`${flagName} requires a value`);
+      const value = inlineValue ?? flagValue(argv, ++i, "a value");
+      if (value === "") throw new Error(`${flagName} requires a value`);
       opts[values[flagName]] = value;
       continue;
     }
     if (Object.hasOwn(multi, flagName)) {
-      const value = inlineValue !== null ? inlineValue : argv[++i];
-      if (value === undefined || value === "") throw new Error(`${flagName} requires a value`);
+      const value = inlineValue ?? flagValue(argv, ++i, "a value");
+      if (value === "") throw new Error(`${flagName} requires a value`);
       opts[multi[flagName]].push(value);
       continue;
     }

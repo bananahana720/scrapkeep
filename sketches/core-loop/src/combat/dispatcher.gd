@@ -75,8 +75,6 @@ static var _body_shape: BoxShape3D
 static var _deck_shape: BoxShape3D
 static var _column_shapes: Dictionary = {}
 static var _mast_meshes: Dictionary = {}
-static var _mast_charcoal: StandardMaterial3D
-static var _mast_rust: StandardMaterial3D
 static var _pod_mesh: CapsuleMesh
 static var _pod_mat: StandardMaterial3D
 static var _special_cues = null
@@ -177,10 +175,6 @@ static func _get_mast_meshes(height: float) -> Dictionary:
 	var key := roundi(height * 10.0)
 	if _mast_meshes.has(key):
 		return _mast_meshes[key]
-	if _mast_charcoal == null:
-		_mast_charcoal = PaletteMaterials.solid(Palette.CHARCOAL)
-	if _mast_rust == null:
-		_mast_rust = PaletteMaterials.solid(Palette.RUST)
 	var h := float(key) * 0.1
 	var leg_at := MAST_WIDTH * 0.5 - 0.1
 	var st_frame := SurfaceTool.new()

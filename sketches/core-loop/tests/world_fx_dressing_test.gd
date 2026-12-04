@@ -11,6 +11,7 @@ const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const Context := preload("res://src/core/context.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
@@ -85,9 +86,12 @@ func _one_store() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var events := GameEvents.new()
+	var ctx := Context.new()
+	ctx.root = holder
+	ctx.events = events
 	for on in [true, false]:
 		Comfort.reduced_motion = on
-		var fx: Node3D = WorldFx.hook({"root": holder, "events": events})
+		var fx: Node3D = WorldFx.hook(ctx)
 		_t.check("WorldFx takes its setting from Comfort (%s)" % on, fx.reduced_motion == on)
 		fx.free()
 	Comfort.reduced_motion = was
