@@ -1090,9 +1090,11 @@ test("L14 passes the checked-out core-loop src tree against baseline and parses 
   assert.ok(refs.has("src/core/challenge_dials.gd"));
   assert.ok(resets.size >= 80, `expected >= 80 scripts reset in _reset(), got ${resets.size}`);
   assert.ok(resets.get("src/build/parts.gd").calls.has("reset_for_tests"));
-  assert.deepEqual(resets.get("src/core/sim_clock.gd").values.get("ticks"), ["false"]);
+  assert.ok(resets.get("src/core/sim_clock.gd").calls.has("reset_for_tests"));
+  assert.equal(resets.get("src/core/sim_clock.gd").values.size, 0);
   assert.ok(resets.get("src/presentation/w50_asset_hooks.gd").calls.has("reset_for_tests"));
-  assert.deepEqual(resets.get("src/world/rescue_site.gd").values.get("model_path"), ["MODEL"]);
+  assert.ok(resets.get("src/world/rescue_site.gd").calls.has("reset_for_tests"));
+  assert.equal(resets.get("src/world/rescue_site.gd").values.size, 0);
   const baseline = JSON.parse(
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );

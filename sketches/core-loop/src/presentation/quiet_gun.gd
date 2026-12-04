@@ -20,6 +20,10 @@ var _fall_time := 0.0
 var _rest_basis := Basis.IDENTITY
 
 
+static func reset_for_tests() -> void:
+	housing_path = HOUSING
+
+
 static func make(pilot: String):
 	var gun = new()
 	gun.name = "QuietGun"

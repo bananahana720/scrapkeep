@@ -82,6 +82,10 @@ var _tint_seconds := 0.0
 var _events
 
 
+static func reset_for_tests() -> void:
+	shader_dir = SHADER_DIR
+
+
 func bind_events(events) -> void:
 	if _events == events or events == null:
 		return

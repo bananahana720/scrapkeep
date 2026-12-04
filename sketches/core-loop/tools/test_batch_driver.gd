@@ -80,6 +80,10 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 const CraftShowcaseAssembly := preload("res://src/presentation/craft/craft_showcase_assembly.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
+const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
+const CraftedBallGear := preload("res://src/presentation/crafted_ball_gear.gd")
+const WeaponRigFx := preload("res://src/presentation/weapon_rig_fx.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
@@ -187,8 +191,8 @@ func _reset() -> void:
 	Engine.max_fps = max_fps
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
-	Comfort.reduced_motion = false
-	FlashGuard.on = false
+	Comfort.reset_for_tests()
+	FlashGuard.reset_for_tests()
 	GraphicsPreset.reset_for_tests()
 	Density.reset_for_tests()
 	PickQuiet.reset_for_tests()
@@ -252,9 +256,13 @@ func _reset() -> void:
 	BossModel.reset_for_tests()
 	CampCraftMeshes.reset_for_tests()
 	ParkRecipes._reset()
-	World23ChunkCraft._reset()
+	World23ChunkCraft.reset_for_tests()
 	CraftShowcaseAssembly.reset_for_tests()
 	CraftLookdev.reset_for_tests()
+	HarpoonPhysicsRig.reset_for_tests()
+	DeckFx.clear_cache()
+	CraftedBallGear.clear_cache()
+	WeaponRigFx.clear_cache()
 	BotProfile.reset_for_tests()
 	SkillBand.reset_for_tests()
 	TraversalLine.reset_for_tests()
@@ -264,22 +272,20 @@ func _reset() -> void:
 	TeardownNoise.reset_for_tests()
 	ContentRegistry.reset_for_tests()
 	_clear_dir("user://test-%d" % OS.get_process_id())
-	SimClock.ticks = false
-	SimClock.threaded_in_bot_runs = false
-	Glyphs.device = "kbm"
-	SettingsPages.last_page = 0
-	StageLocks.active = true
+	SimClock.reset_for_tests()
+	Glyphs.reset_for_tests()
+	SettingsPages.reset_for_tests()
+	StageLocks.reset_for_tests()
 	Synergies.reset_for_tests()
-	EnemyMotion.headless_idle = false
-	EnemyClips.headless = false
-	WorldFx.current = null
-	WorldFxWord.quiet(false)
-	Footings.plant_ignore_lines = false
-	RescueSite.model_path = RescueSite.MODEL
-	RescueSite.scarf_path = RescueSite.SCARF
-	MusicRows.stem_dir = ""
-	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
-	QuietGun.housing_path = QuietGun.HOUSING
+	EnemyMotion.reset_for_tests()
+	EnemyClips.reset_for_tests()
+	WorldFx.reset_for_tests()
+	WorldFxWord.reset_for_tests()
+	Footings.reset_for_tests()
+	RescueSite.reset_for_tests()
+	MusicRows.reset_for_tests()
+	HighdraftFx.reset_for_tests()
+	QuietGun.reset_for_tests()
 	SfxBank.reset_for_tests()
 	MusicEngine.reset_for_tests()
 	MusicPrebake.reset_for_tests()

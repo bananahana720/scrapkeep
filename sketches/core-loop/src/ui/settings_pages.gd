@@ -68,6 +68,10 @@ var _capturing := ""
 var _taken := ""
 
 
+static func reset_for_tests() -> void:
+	last_page = 0
+
+
 func _init() -> void:
 	name = "SettingsPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER

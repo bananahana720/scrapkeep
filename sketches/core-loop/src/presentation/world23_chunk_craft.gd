@@ -131,10 +131,6 @@ func _ready() -> void:
 		dress_chunk(self)
 
 
-static func _reset() -> void:
-	reset_for_tests()
-
-
 static func reset_for_tests() -> void:
 	_mesh_cache.clear()
 	_mat_cache.clear()
