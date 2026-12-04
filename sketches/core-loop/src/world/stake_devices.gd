@@ -347,7 +347,7 @@ func _offer_made() -> void:
 	var motif := ""
 	if ctx != null and ctx.run != null and ctx.run.class_def != null:
 		motif = String(ctx.run.class_def.motif)
-	var audio = _audio()
+	var audio = ctx.audio() if ctx != null else null
 	if EventKinds.world_row(KINDNESS_FACT).is_empty() and audio != null and SfxBank.has_recipe(KINDNESS_CHIME + motif):
 		audio.play_at("world_fact", at, 0.0, 1.0, "SFX", KINDNESS_CHIME + motif)
 	_swell()
@@ -365,11 +365,6 @@ func _swell() -> void:
 	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_PULSE, PULSE_S * 0.25).set_ease(Tween.EASE_OUT)
 	_pulse.tween_property(own, "emission_energy_multiplier", KINDNESS_GLOW, PULSE_S * 0.75).set_ease(Tween.EASE_IN)
 	_pulse.finished.connect(func(): view.material_override = glow_material())
-
-
-func _audio():
-	var root = ctx.get("root") if ctx != null else null
-	return root.audio() if root != null and root.has_method("audio") else null
 
 
 func offered() -> bool:
