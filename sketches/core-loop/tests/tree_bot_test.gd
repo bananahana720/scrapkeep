@@ -109,3 +109,4 @@ func _check_world_one_pairs() -> int:
 # it shares a core, so the cap is about time.
 static func _parallel() -> int:
 	return clampi(OS.get_processor_count() - 1, 1, SEEDS.size())
+
