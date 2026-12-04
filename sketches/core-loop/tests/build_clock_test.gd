@@ -119,7 +119,7 @@ func _check_scrapless() -> void:
 	var field_before: int = _build.scrap.count()
 	run.record_kill("chaser", _game.player.ball_position() + Vector3(3.0, 0.0, 0.0), 12)
 	var dropped: int = _build.scrap.count() - field_before
-	_report("scrapless", _build.run_tags() == ["scrapless"] and run.get_meta("run_tags", []) == ["scrapless"]
+	_report("scrapless", _build.run_tags() == ["scrapless"]
 			and run.parts.size() == before and _chosen == ["hot_rivets"] and dropped == 0 and not _build.clock_record()["par"]["on"],
 		"tags %s; a gate added %d parts and still published reward_chosen %s; a 12-scrap kill dropped %d pieces"
 			% [_build.run_tags(), run.parts.size() - before, _chosen, dropped])

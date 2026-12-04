@@ -563,7 +563,7 @@ Build owns the items, their triggers, the run and difficulty clocks, and Moss's 
 | `trigger_stats()` | `{passes, fired, refused, max_same_kind, leaked}` |
 | `has_perk(id)` | `lens` (hint marks name the synergy) or `par` (the par ghost) |
 | `set_modifiers({"scrapless": bool, "par": bool})` | the class screen calls it before `choose_class`; it applies at `run_started` |
-| `run_tags()`, `scrapless()` | the run's modifier tags; also on `ctx.run.get_meta("run_tags")` |
+| `run_tags()`, `scrapless()` | the run's modifier tags |
 | `clock_record()` | the clock record below |
 | `clock_paused()` | true while the ball is in Moss's bay |
 | `shop` | the shop economy below |
@@ -621,7 +621,7 @@ These rows are for shop and item facts that are not bus signals: `shop_entered`,
 ### Requested shared-file changes (W4 handback — partial integration)
 
 1. **`run_state.gd`.** `remove_part(part_id, reason)` has landed (`run_state.gd`); `refund_scrap(amount)` and `part_lost` remain pending (shop still skips selling pattern parts where noted).
-2. **`run_log.gd` / `build.gd`.** `build.run_tags()` / `run_tags` metadata is wired on `build.gd`; check `run_log.gd` serialization when extending logging.
+2. **`run_log.gd` / `build.gd`.** `build.run_tags()` is wired on `build.gd`; check `run_log.gd` serialization when extending logging.
 3. **World's director.** `shop.clock_paused()` / `build.clock_paused()` landed; confirm director pause integration alongside `ctx.world` if modifying clocks.
 4. **Combat.** `pattern.gd` transformer rows `fan_spread` and `helix_drill` have landed; `spawner.extend_cloak(seconds)` remains unimplemented (guarded by `has_method("extend_cloak")` in `build.gd` / `item_effects.gd`).
 5. **Movement.** `player.set_vault_cooldown_scale(s)` and `player.set_vault_charges(n)` remain unimplemented (guarded by `has_method` checks in `build.gd`). Five parts wait on unbuilt seams (`extend_cloak`, `set_vault_*`) and stay gated until they exist.
