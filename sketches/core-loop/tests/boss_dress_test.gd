@@ -7,23 +7,8 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Brindle's dress (card BOSS-DRESS). Two pins:
-#
-# 1. The posture ring sits round the ship the player sees. It is the hull's posture chunks
-#    on the ground (warden_ring.gd), so it must centre on the Requisition, not wherever the
-#    hull's physics body was left, and its inner edge must clear the hull's footprint so the
-#    hull never hides an arc.
-# 2. Hazard stripes sit on the bow's ram lip only. The arenas sheet limits Brindle's stripes
-#    to the magnet underside, the throats and the bow; a full-face bow stripe read as striped
-#    hull sides at rest (wave 10 judges, w10-arenas.md:33). The BowRam's signal surface is a
-#    low band, never the whole plate.
-#
-# Evidence limit: the ring is read through its node and accessors, the stripe through the
-# imported mesh's bounds, not through pixels.
-
 const MODEL := "res://assets/models/bosses/boss_brindle.glb"
 const SIGNAL := "M4_signal_surface"
-# The ram lip: at most this tall, and wholly in the lower half of the bow plate.
 const LIP_MAX := 1.0
 
 var _game
@@ -120,8 +105,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# W49-MAPS: the Mind's dress shows the Foreman's call-in and the HIRED stamp as cards that never
-# pause the tree or catch the mouse, and freeing the dress leaves neither behind.
 func _mind_cards() -> void:
 	var dress = MindDress.new()
 	root.add_child(dress)
@@ -139,7 +122,6 @@ func _mind_cards() -> void:
 	root.remove_child(dress)
 	dress.free()
 	_report("freeing the dress frees both cards", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
-	# W49-MAPS B6: strictly one flat non-emissive Palette.KINDNESS (#D936B0) takeover panel on Mind casting.
 	var panel := MindDress.build_takeover_panel()
 	var plate := panel.get_node_or_null("Plate") as MeshInstance3D
 	var mat := plate.material_override as StandardMaterial3D if plate != null else null

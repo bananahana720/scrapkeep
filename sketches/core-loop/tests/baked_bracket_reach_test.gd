@@ -1,33 +1,4 @@
 extends SceneTree
-# 2026-10-22 (MOTION-SPEC row 208, wave 19 baked bracket parts): the carrier bank tilts the WeaponRing and the
-# named BRACKET_PARTS, but geometry baked into a Pod mesh (a split port, a claw hook, a mast, a satchel plate)
-# stays level with the pod and can stand past the 1.0 m ball on a wall. carrier_bank_test measures only the
-# ring and the CarrierBank holders; this measures EVERY visible mesh vertex in the pod visual tree.
-#
-# For each of the six shells and each heft class 1 to 5 (the layers show cumulatively), the hero is fitted the
-# way the game fits it (fit_shell_into), posed on a vertical wall and a wall 30 degrees off vertical, and the
-# bank applied (the ring aimed four ways). The support distance along -normal of every vertex of every visible
-# MeshInstance3D under the pod is taken from the pod's centre:
-#   - banked nodes (under WeaponRing, CarrierBank or Fairlead) are measured as drawn, over the four aims and 16
-#     pod yaws (the pod yaws freely against a wall; each pose settles its own bank), reporting the worst yaw and
-#     the bank angle there. The coarse worst pose of each banked node at 0.95 m or more is then refined locally
-#     (yaw +-11.25 deg in 2.25 deg steps, ring bearing +-45 deg in 7.5 deg steps, the bank re-settled at each
-#     pose). Refinement runs once per distinct set of visible banked node paths in a shell; a class with the
-#     same set as an earlier class is judged on its coarse sweep alone, which holds while heft layers toggle
-#     holders and never swap a banked node's mesh in place;
-#   - baked nodes do not bank, so the pod's yaw alone moves them; their worst case over EVERY pod yaw is exact
-#     and closed form (|n horizontal| * horizontal radius - n.y * height), and is the number reported. A
-#     posed measurement at pod yaw 0 cross-checks the formula (POD_YAW feeds only the rigid-pod check).
-# The max per node, and for nodes past LIMIT the vertices clustered by pod-frame angle (0 = forward, -Z; positive
-# toward +X), are printed. KNOWN_BAKED lists today's over-limit nodes with their measured reach: a node past
-# the limit that is not listed fails (something new pokes out), a listed node that grows fails, and the
-# follow-up fix's acceptance is deleting rows until the table is empty. A listed node that no longer
-# reaches past the limit prints as CLEARED and fails (delete its row), and a listed node more than TOL below its
-# value fails as improved (lower its value), so the list tracks the truth.
-# The cosmetic shell variants (VARIANTS: each swaps in its own base pod; classes 2 to 5 borrow the default
-# layers) are measured at heft class 1 only, keyed by the variant's cosmetics id in the pilot field.
-# Meshes hidden by a heft Replace (VisualInstance3D layers 0) are skipped. Only the base pod's Fairlead counts
-# as banked (update_carrier_bank poses that one alone). Vertex arrays are cached per fit across classes.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -39,9 +10,7 @@ const CLASSES := [1, 2, 3, 4, 5]
 const DT := 1.0 / 60.0
 const FRAMES := 40
 const SLACK := 0.002
-# Banked nodes are swept over this many evenly spaced pod yaws; each pose settles its own bank.
 const YAWS := 16
-# Local refinement around each banked node's coarse worst pose (nodes at REFINE_FROM or more), in degrees.
 const REFINE_FROM := 0.95
 const YAW_SPAN := 11.25
 const YAW_STEP := 2.25
@@ -49,20 +18,16 @@ const AIM_SPAN := 45.0
 const AIM_STEP := 7.5
 const VARIANTS := ["shell_sable_felt", "shell_rivet_calibrated", "shell_kest_roost", "shell_tarn_redjaw_teeth",
 	"shell_tally_abacus", "shell_cannon_choir"]
-# A listed node may read this much above its measured value before it counts as worse.
 const TOL := 0.003
 const POD_YAW := 0.7
 const AIMS := [0.0, PI * 0.5, PI, -PI * 0.5]
-# Nodes below this reach are summarised, not listed, in the printed table.
 const LIST_FROM := 0.9
-# Vertices more than this many degrees apart (in the pod frame) belong to different clusters.
 const GAP := 20.0
 const WALLS := {
 	"vertical wall": Vector3(1.0, 0.0, 0.0),
 	"wall 30 degrees off vertical": Vector3(0.8660254, 0.5, 0.0),
 }
 
-# "pilot|heft class|node path under the pod" -> reach in metres measured 2026-10-22 on the base 26ac844b.
 const KNOWN_BAKED := {
 }
 
@@ -110,7 +75,6 @@ func _shell(label: String, pilot: String, variant: String, classes: Array) -> vo
 		return
 	var pod: Node3D = rec.pod
 	pod.rotation.y = POD_YAW
-	# The closed form for baked nodes needs the pod at the ball centre with an orthonormal, unit-scale basis.
 	var b := pod.global_basis
 	var rigid := absf(b.x.length() - 1.0) < 1e-4 and absf(b.y.length() - 1.0) < 1e-4 and absf(b.z.length() - 1.0) < 1e-4 \
 		and absf(b.x.dot(b.y)) < 1e-4 and absf(b.y.dot(b.z)) < 1e-4 and absf(b.x.dot(b.z)) < 1e-4 and b.determinant() > 0.0
@@ -123,7 +87,6 @@ func _shell(label: String, pilot: String, variant: String, classes: Array) -> vo
 	hook.free()
 
 
-# Under a node the bank moves: the ring, the bracket holder, the fairlead carriage.
 static func _banked(pod: Node3D, node: Node) -> bool:
 	var at := node
 	while at != null and at != pod:
@@ -132,9 +95,6 @@ static func _banked(pod: Node3D, node: Node) -> bool:
 		at = at.get_parent()
 	return false
 
-# One pose: the pod at `yaw` degrees, the ring aimed at bearing `aim` degrees, the bank settled for the wall;
-# the reach of every vertex of the nodes in `recs` is folded in. Banked nodes are always folded in; baked ones
-# are skipped when `skip_baked` is true (their worst case is closed form, so one pose per wall covers them).
 func _pose(hook, pod: Node3D, recs: Array, label: String, yaw: float, aim: float, skip_baked: bool) -> void:
 	var normal: Vector3 = WALLS[label]
 	pod.rotation.y = deg_to_rad(yaw)
@@ -174,9 +134,6 @@ func _pose(hook, pod: Node3D, recs: Array, label: String, yaw: float, aim: float
 			r["wall"] = label
 
 
-# Local refinement of the coarse sweep: around each banked node's worst coarse pose per wall (nodes at
-# REFINE_FROM or more), the pod yaw +-YAW_SPAN in YAW_STEP degrees and the ring bearing +-AIM_SPAN in
-# AIM_STEP degrees, the bank re-settled at every pose. Poses shared by several nodes are posed once.
 func _refine(hook, pod: Node3D, recs: Array, pilot: String, cls: int) -> void:
 	var centres := {}
 	var watch: Array = []
@@ -201,7 +158,6 @@ func _refine(hook, pod: Node3D, recs: Array, pilot: String, cls: int) -> void:
 func _hold(hook, pod: Node3D, normal: Vector3, aim_yaw: float) -> void:
 	var aim := Vector3(-sin(aim_yaw), 0.0, -cos(aim_yaw))
 	pod.set_meta("bank_normal", normal)
-	# The ring turns toward the aim from its last bearing; the bank depends only on the settled pose.
 	for i in FRAMES:
 		hook.steer_weapon_ring(pod, aim, DT)
 	for i in 2:
@@ -210,7 +166,6 @@ func _hold(hook, pod: Node3D, normal: Vector3, aim_yaw: float) -> void:
 
 func _measure(hook, pod: Node3D, pilot: String, cls: int) -> void:
 	var recs: Array = []
-	# The pod is itself a mesh in the shipped shells (the base Pod geometry), so it is measured too.
 	var nodes: Array = [pod]
 	nodes.append_array(pod.find_children("*", "MeshInstance3D", true, false))
 	for node in nodes:
@@ -237,7 +192,6 @@ func _measure(hook, pod: Node3D, pilot: String, cls: int) -> void:
 	for label in WALLS:
 		for yi in range(YAWS):
 			for aim_yaw in AIMS:
-				# Baked nodes need one pose per wall (their worst yaw is closed form); banked ones every pose.
 				var skip_baked: bool = yi > 0 or aim_yaw != AIMS[0]
 				_pose(hook, pod, recs, label, rad_to_deg(TAU * yi / YAWS), rad_to_deg(aim_yaw), skip_baked)
 	var signature := ""
@@ -269,7 +223,6 @@ func _measure(hook, pod: Node3D, pilot: String, cls: int) -> void:
 				print("      cluster at %+6.1f deg yaw: %d verts, max %.4f m, height %.3f to %.3f, radius up to %.3f" % [c["at"], c["n"], c["max"], c["lo"], c["hi"], c["rad"]])
 			_verdict(pilot, cls, r["path"], peak)
 	print("  %d quieter meshes, worst %.4f m" % [quiet, worst_quiet])
-	# The banked parts must stay inside the limit (carrier_bank_test's contract, over everything banked).
 	for r in recs:
 		if r["banked"]:
 			_t.check("%s class %d %s: banked part inside the limit" % [pilot, cls, r["path"]], r["max"] <= CarrierBank.LIMIT + SLACK,
@@ -290,12 +243,10 @@ func _verdict(pilot: String, cls: int, path: String, peak: float) -> void:
 			"reach %.4f m, listed %.4f m; improved: lower its KNOWN_BAKED value to %.4f" % [peak, known, peak])
 
 
-# The furthest this pod-frame point can reach along -normal over every pod yaw.
 static func _worst_yaw(p: Vector3, normal: Vector3) -> float:
 	return Vector2(normal.x, normal.z).length() * Vector2(p.x, p.z).length() - normal.y * p.y
 
 
-# Over-limit vertices of a record, clustered by pod-frame angle (circular, gaps over GAP degrees).
 static func _clusters(r: Dictionary) -> Array:
 	var best: Array = r["best"]
 	var ang: Array = r["ang"]

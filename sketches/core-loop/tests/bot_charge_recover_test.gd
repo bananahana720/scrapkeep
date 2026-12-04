@@ -3,12 +3,6 @@ extends SceneTree
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Warden charge's progress watch in bot_driver.gd _ram_laps: a ball that keeps moving but
-# gains no ground on the Warden for CHARGE_WINDOW enters a bounded recovery (retreat, side-step,
-# then charge again, or back off and over a wall ahead), at most RECOVER_LIMIT times per stage;
-# a ball closing on it never does. The player, the harpoon hand, the climb, the ground, the wall
-# probes and the stick are stubbed so only the watch and the escape are under test.
-
 const WARDEN := Vector3(20.0, 1.6, 90.0)
 const POCKET := Vector3(-99.0, 13.0, -93.0)
 const STEP := 1.0 / 90.0
@@ -38,8 +32,6 @@ class FakeGame:
 	var flow := FakeFlow.new()
 
 
-# Walls are two planes across the bearing from POCKET to the Warden: one wall_ahead metres
-# toward it, one wall_behind metres away from it. INF means open ground.
 class Probe extends BotDriver:
 	var counts := {}
 	var steered := Vector3.INF
@@ -92,7 +84,6 @@ func _process(_delta: float) -> bool:
 	root.add_child(warden)
 	warden.global_position = WARDEN
 
-	# Oscillating in the pocket at 6 m/s (above STUCK_SPEED): no ground gained on the Warden.
 	var bearing := Vector3(WARDEN.x - POCKET.x, 0.0, WARDEN.z - POCKET.z).normalized()
 	var game := FakeGame.new()
 	game.flow.warden = warden
@@ -113,7 +104,6 @@ func _process(_delta: float) -> bool:
 	t.check("stuck: recovery steers away from the Warden", stuck.steered != WARDEN and _flat(stuck.steered, WARDEN) > _flat(POCKET, WARDEN), str(stuck.steered))
 	t.eq("stuck: recovery presses jump", stuck.source.press.get("jump_pressed", false), true)
 
-	# The legs time out while the ball stays put, and the charge resumes.
 	var legs := 0.0
 	while stuck._fight_phase == "recover" and legs < 2.0 * BotDriver.RECOVER_LEG_SECONDS + 1.0:
 		stuck._ram_laps(warden, null, STEP)
@@ -122,14 +112,12 @@ func _process(_delta: float) -> bool:
 	t.check("stuck: each leg is held to its cap", legs >= 2.0 * BotDriver.RECOVER_LEG_SECONDS - 0.1 and legs <= 2.0 * BotDriver.RECOVER_LEG_SECONDS + 0.1, str(legs))
 	t.check("open ground: no wall climb", not stuck._recover_wall and not stuck.climb_seen, str(stuck._recover_wall))
 
-	# Still stuck: recoveries stop at the cap so the stage watchdog ends a hopeless run.
 	var spent := 0.0
 	while spent < 120.0:
 		stuck._ram_laps(warden, null, STEP)
 		spent += STEP
 	t.eq("stuck: recoveries capped per target", stuck.counts.get("charge_recoveries", 0), BotDriver.RECOVER_LIMIT)
 
-	# A new target (_fight) resets the watch but not the stage's cap: no fourth recovery.
 	stuck._reset_charge_watch()
 	t.eq("reset: no legs held", stuck._recover_legs.size(), 0)
 	t.eq("reset: the cap survives a target swap", stuck._recoveries, BotDriver.RECOVER_LIMIT)
@@ -139,8 +127,6 @@ func _process(_delta: float) -> bool:
 		spent += STEP
 	t.eq("reset: still no recovery past the cap", stuck.counts.get("charge_recoveries", 0), BotDriver.RECOVER_LIMIT)
 
-	# A pit: a wall 4 m ahead toward the Warden, 9 m of floor behind. The recovery backs off to
-	# RECOVER_JUMP_AT short of the far wall, then rolls over the near one with walls not dodged.
 	var pgame := FakeGame.new()
 	pgame.flow.warden = warden
 	var pit := Probe.new(pgame)
@@ -159,7 +145,6 @@ func _process(_delta: float) -> bool:
 	t.check("pit: backs off to the room behind", absf(back_by - (9.0 - BotDriver.RECOVER_JUMP_AT)) < 0.6, str(back_by))
 	var over_by := Vector3(pit._recover_legs[1].x - POCKET.x, 0.0, pit._recover_legs[1].z - POCKET.z).dot(bearing) if pit._recover_legs.size() == 2 else 0.0
 	t.check("pit: the climb leg ends past the wall", over_by > 4.0 + BotDriver.RECOVER_OVER - 0.6, str(over_by))
-	# Reach the back point, then roll at the wall.
 	pgame.player.at = pit._recover_legs[0]
 	pit.source.press.clear()
 	pit._ram_laps(warden, null, STEP)
@@ -178,7 +163,6 @@ func _process(_delta: float) -> bool:
 	pit._ram_laps(warden, null, STEP)
 	t.eq("pit: no air jump while still rising", pit.source.press.get("jump_pressed", false), false)
 
-	# Control: closing on the Warden at 8 m/s never recovers.
 	var cgame := FakeGame.new()
 	cgame.flow.warden = warden
 	var closing := Probe.new(cgame)
@@ -197,7 +181,6 @@ func _process(_delta: float) -> bool:
 	t.check("control: a closing charge never recovers", not seen_recover, closing._fight_phase)
 	t.eq("control: no recovery counted", closing.counts.get("charge_recoveries", 0), 0)
 
-	# Control: a non-Warden target (a boss hull) is never watched.
 	var hull := Node3D.new()
 	root.add_child(hull)
 	hull.global_position = WARDEN

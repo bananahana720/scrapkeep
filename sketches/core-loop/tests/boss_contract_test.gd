@@ -4,17 +4,6 @@ const Game := preload("res://src/game.gd")
 const BossContract := preload("res://src/boss/boss_contract.gd")
 const StubBoss := preload("res://src/boss/stub_boss.gd")
 
-# The frozen boss contract (src/boss/boss_contract.gd): the posture Warden built on the
-# slice table conforms to TARGET and each method answers its declared type; a double
-# missing one method is named; two module doubles satisfy MODULE side by side without
-# touching ctx.boss; describe() names every method once. Brindle (F2a) is live: his hull
-# conforms to TARGET and his module to MODULE, each answering its declared type in the
-# arena. The later-world stub (stub_boss.gd, F5) is live too: its module conforms to MODULE
-# and its posture Warden to TARGET, each answering its declared type, and setting it up
-# leaves ctx.boss on Brindle.
-#
-# Evidence limit: this checks the surface and return types, not the fight's behaviour.
-
 const TARGET_COUNT := 18
 const PROPERTY_COUNT := 6
 const MODULE_COUNT := 6
@@ -23,7 +12,6 @@ var _game
 var _failures := 0
 
 
-# A TARGET double that answers everything except what it is told to drop.
 class TargetDouble:
 	extends RefCounted
 	var plating := 0.0
@@ -51,13 +39,11 @@ class TargetDouble:
 	func on_struck(_kind: String, _part: String, _result: Dictionary) -> void: pass
 
 
-# A double that lacks the properties combat reads.
 class NoPropsDouble:
 	extends RefCounted
 	func fight() -> String: return "posture"
 
 
-# The same, with judge_hit: the full conforming double.
 class FullDouble:
 	extends TargetDouble
 	func judge_hit(_kind: String, _punch: float, _smash: bool, _tier: int) -> Dictionary: return {}
@@ -107,7 +93,6 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# (a) the posture Warden conforms, and each call returns the declared type.
 	var missing: Array = BossContract.conforms(warden, BossContract.TARGET)
 	_report("warden conforms to TARGET", missing.is_empty(), "missing %s" % [missing])
 	var args := {"judge_hit": ["ram", 0.0, false, 0], "take_damage": [0.0], "plating_for": ["ram", ""],
@@ -124,7 +109,6 @@ func _run() -> void:
 			wrong.append("%s %d" % [row[0], typeof(got)])
 	_report("warden returns the declared types", typed, "wrong %s" % [wrong])
 
-	# (b) a double missing judge_hit is named; the full double conforms.
 	var short_missing: Array = BossContract.conforms(TargetDouble.new(), BossContract.TARGET)
 	_report("double without judge_hit is named", short_missing == ["judge_hit"], "missing %s" % [short_missing])
 	var no_props: Array = BossContract.conforms(NoPropsDouble.new(), BossContract.TARGET)
@@ -135,7 +119,6 @@ func _run() -> void:
 	_report("full double conforms", BossContract.conforms(FullDouble.new(), BossContract.TARGET).is_empty(), "")
 	_report("null conforms to nothing", BossContract.conforms(null, BossContract.MODULE).size() == MODULE_COUNT, "")
 
-	# (c) two module doubles side by side leave ctx.boss alone.
 	var before = _game.ctx.boss if "boss" in _game.ctx else _game.ctx.get_meta("boss", null)
 	var one := ModuleDouble.new()
 	var two := ModuleDouble.new()
@@ -145,8 +128,6 @@ func _run() -> void:
 			and BossContract.conforms(two, BossContract.MODULE).is_empty(), "")
 	_report("two modules stand side by side", one.active() and not two.active() and after == before, "ctx.boss unchanged %s" % [after == before])
 
-	# (e) Brindle, live in the arena: the hull conforms to TARGET, the module to MODULE.
-	# The slice table routes no world boss through flow, so the module is entered directly.
 	var brindle = _game.ctx.boss if "boss" in _game.ctx else _game.ctx.get_meta("boss", null)
 	if brindle != null:
 		brindle.enter_arena(Vector3.ZERO)
@@ -175,8 +156,6 @@ func _run() -> void:
 	_report("brindle module conforms to MODULE", module_missing.is_empty() and module_wrong.is_empty(),
 		"missing %s, wrong %s" % [module_missing, module_wrong])
 
-	# (f) the later-world stub, live on its pad: the module conforms to MODULE, its Warden to
-	# TARGET, and neither setup nor entry claims ctx.boss.
 	if brindle != null:
 		brindle.exit_arena()
 	var stub := StubBoss.new()
@@ -211,7 +190,6 @@ func _run() -> void:
 	_report("the stub leaves ctx.boss on Brindle", slot == brindle, "")
 	stub.exit_arena()
 
-	# (d) describe() names every method once, and the lists keep their size.
 	var text: String = BossContract.describe()
 	var once := true
 	for row in BossContract.TARGET + BossContract.MODULE:

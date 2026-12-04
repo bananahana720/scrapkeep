@@ -7,20 +7,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The world-native events under real bot play on the park table (design-v3/WORLD-ROSTERS.md).
-# Each child jumps a completionist bot to one Dig or Highdraft stage and plays it to its exit
-# or the driver's stage limit, logging what the events did:
-# - the stage's arrival (the Dig's lift cage, the Highdraft's zipline drop) announced, landed,
-#   and was answered (cage slammed down, line cut);
-# - Dig stages: cave-ins over surfacing burrowers, and how many hit the ball; and a prop
-#   crew dropped next to the first pack the director sends, to see whether a bot's own rams
-#   bring its roof down on the pack;
-# - every event's ball contact never set the ball's speed to zero (events never stop it).
-# The parent checks the facts every child must show; the rest is printed for the read.
-#
-# Evidence limit: two seeds, one pilot, one policy per park, on the cloud's headless build.
-# It says nothing about feel, Andrew's read of the cage or the zipline, or the GPU budget.
-
 const STAGES := [3, 4, 5, 6]
 const SEEDS := [1, 2]
 const WALL_BUDGET := 1440.0
@@ -136,8 +122,6 @@ var _last_speed := 0.0
 var _ball_stops := 0
 
 
-# An event that set the ball dead still would show as a moving ball at zero the next tick
-# while an event's hazard or arrival was live. The bot never parks, so any such tick counts.
 func _watch_ball() -> void:
 	var speed: float = _game.player.state.velocity.length()
 	var fleet = _fleet()
@@ -152,7 +136,6 @@ func _fleet():
 	return families.get("fleet") if families is Dictionary else null
 
 
-# A prop crew beside the first living enemy at least 30 m from the ball.
 func _place_prop() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	for enemy in get_nodes_in_group("enemy"):

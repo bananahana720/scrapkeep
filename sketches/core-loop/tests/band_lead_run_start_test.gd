@@ -7,12 +7,6 @@ const Rows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
-# W1-43: the recorded band keeps its lead line when a run starts. A Warden's break leaves the
-# music engine's release set to the next stage, and a death at low armour leaves the last
-# armour reading in the engine's committed values; a new run's first stage must not read either.
-# The Oggs are gitignored, so a cloud checkout plays the stub tone tree: this proves levels and
-# timing, never how the lead sounds.
-
 var t := T.new("band_lead_run_start_test")
 
 

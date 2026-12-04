@@ -41,7 +41,6 @@ func _check(label: String, ok: bool) -> void:
 func _run() -> void:
 	_scene = Node3D.new()
 	root.add_child(_scene)
-	# The real reward callback, with flat ground and no obstacle query, isolates map bounds.
 	_space_root = Node3D.new()
 	_world = World.new()
 	_world.ctx = {"flow": GateFlow.new(), "root": _space_root}

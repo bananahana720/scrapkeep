@@ -7,17 +7,6 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The ball looks (ball_looks.gd, --ball-look): the switch is the cutaway by default, and a
-# preview's painter draws that default. A painter under "today" or with no tuning swaps no shell
-# and dresses nothing. Under a look a painter fits that look for every pilot and dresses it itself. The gyro and the bell
-# swap the whole shell. The cutaway keeps each pilot's own shell (kit, weapon ring, hub mounts)
-# and plates its rolling part: every heft class has plating inside the collider, the lattice's
-# gap panels are hidden, the window is on every surface of the rolling part, class accents
-# included, an equipped paint reaches the plating, nothing new blends, and what rides the ball
-# (scrap, panel plates) takes the window without touching a mesh another ball shares. What
-# hero_assets swaps onto a dressed shell later (Kest's bands and fuse, the ready glow) keeps the
-# window and the ink line.
-
 const CORE_LIMIT := 0.985
 const PILOTS: Array = ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 
@@ -67,8 +56,6 @@ func _painter(tuning) -> HeroAssets:
 	return painter
 
 
-# A painter with no look fits the pilot's own shell at the heaviest heft class exactly as a
-# painter with no tuning does: the same meshes, the same ones drawing, hero_assets' materials.
 func _unchanged(label: String, tuning) -> void:
 	var plain := _painter(null)
 	var painter := _painter(tuning)
@@ -92,8 +79,6 @@ func _unchanged(label: String, tuning) -> void:
 	plain.free()
 
 
-# Every mesh of a fitted shell with the render layers it draws on, in tree order.
-# How many of a pilot's surfaces take light through from their far side.
 func _backlit(pilot: Node) -> int:
 	var count := 0
 	for view in _views(pilot):
@@ -126,7 +111,6 @@ func _look(look: String) -> void:
 	painter.free()
 
 
-# A plated look: each pilot's own shell at the heaviest heft class, with its rolling part plated.
 func _plated(look: String) -> void:
 	var plain := _painter(null)
 	var painter := _painter(_tuning(look))
@@ -226,7 +210,6 @@ func _plated(look: String) -> void:
 	plain.free()
 
 
-# What rides the rolling ball takes the window under a plated look, and only then.
 func _riders() -> void:
 	var roll := Node3D.new()
 	root.add_child(roll)
@@ -294,9 +277,6 @@ func _riders() -> void:
 	roll.free()
 
 
-# A swap hero_assets makes after the fit keeps the surface's window and ink line: Kest's satchel
-# bands on the weapon ring (gated as the bands gate their satchels), Kest's mortar fuse, and the
-# ready glow on and off on Cannon's barrel seams. Under today's look the swaps are as they were.
 func _kept() -> void:
 	var painter := _painter(_tuning("cutaway"))
 	var paint := Color(0.85, 0.3, 0.55)
@@ -386,14 +366,11 @@ func _inked(mat: Material) -> bool:
 	return mat != null and mat.next_pass != null and mat.next_pass.get_meta("ink_role", "") == "pilot"
 
 
-# Stands in for the player where the game's own pilot fitting asks for the class colour.
 class _Rider:
 	func class_color() -> Color:
 		return Color.WHITE
 
 
-# The pilot's glance back at the camera (pilot_glance.gd): only at rest, only toward a camera
-# behind, over the shoulder on the camera's side, and gone the moment the ball moves.
 func _glance() -> void:
 	var painter := _painter(_tuning("cutaway"))
 	var ball := Node3D.new()
@@ -421,7 +398,6 @@ func _glance() -> void:
 	var rests := {}
 	for bone_name in PilotGlance.SHARES:
 		rests[bone_name] = skeleton.get_bone_pose_rotation(skeleton.find_bone(bone_name))
-	# The way the face points, in the head bone's own axes; the pilot faces -Z at rest.
 	var face: Vector3 = skeleton.get_bone_global_pose(head).basis.orthonormalized().inverse() * Vector3.FORWARD
 	glance._process_modification()
 	var faces: Vector3 = skeleton.get_bone_global_pose(head).basis.orthonormalized() * face

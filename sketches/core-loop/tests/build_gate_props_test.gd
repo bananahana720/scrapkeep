@@ -3,18 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Regression for the Spillway kerb (map_spillway.gd build_props, CHUTES[2]): a reward
-# gate opened at (-31.9, 15.2, 13.2) facing +X with a 2 x 2.4 x 16 m kerb box at x -34,
-# z 9 to 25, sitting 2 m before the arch across its approach line. A player rolling
-# straight at the arch hit the kerb: an unforeseen stop (momentum is sacred).
-#
-# reward_gates.gd's choose_placement/_candidate only checked terrain climb, never
-# static props, so this test sweeps a ball-sized sphere (radius 1.0 m, the ball's own
-# probe) along every gate's approach line and its 6 m run-out past the arch, and fails
-# if either crosses a StaticBody3D other than the terrain's own "Ground" body. The
-# check is independent of reward_gates.gd's own probe: it asks the physics world
-# directly, the same ground truth the ball rolls on.
-
 const PROBE_RADIUS := 1.0
 const RUN_OUT := 6.0
 const SEEDS := 20
@@ -56,8 +44,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# The active stage's own terrain body: the one StaticBody3D every gate placement must
-# be allowed to stand on (terrain.gd _build_ground names it "Ground").
 func _ground_rid(stage: int) -> RID:
 	var holder: Node3D = _game.ctx.terrain.geometry_root(stage)
 	if holder == null:
@@ -66,11 +52,6 @@ func _ground_rid(stage: int) -> RID:
 	return ground.get_rid() if ground != null else RID()
 
 
-# Every collider of the other built stages. terrain.use() parks an idle stage by moving its
-# root down, but the physics server only sees the move once the transform notifications
-# flush at the next frame, and this test swaps stages and sweeps within one tick, so a
-# parked stage's ground still stands at the origin (seed 10's stage 5 approach hit the
-# stage 6 crown's Ground at (10.0, 13.9, -82.4)).
 func _parked_rids(stage: int) -> Array:
 	var terrain = _game.ctx.terrain
 	var rids := []
@@ -82,9 +63,6 @@ func _parked_rids(stage: int) -> Array:
 	return rids
 
 
-# True when a ball-sized sphere swept from from_xz to to_xz (both raised to the
-# ground's own height plus the probe radius) hits anything on the world layer other
-# than the excluded ground body.
 func _blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
 	var terrain = _game.ctx.terrain
@@ -101,8 +79,6 @@ func _blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	return space.cast_motion(query)[1] < 1.0
 
 
-# Places the ball, opens the gates on the given stage, and appends a description of
-# every blocked approach or run-out to bad.
 func _open_and_check(label: String, stage: int, ball_xz: Vector3, heading: Vector3, bad: Array) -> void:
 	var terrain = _game.ctx.terrain
 	var build = _game.ctx.build
@@ -129,8 +105,6 @@ func _open_and_check(label: String, stage: int, ball_xz: Vector3, heading: Vecto
 	build.gates.close()
 
 
-# The traced repro: the ball on the -X side of the chute-2 kerb (x -34, z 9 to 25),
-# heading +X straight at the arch that used to land beside it.
 func _check_repro() -> void:
 	var bad: Array = []
 	_open_and_check("stage 1 chute-2 kerb repro", 1, Vector3(-44.0, 0.0, 13.0), Vector3(1.0, 0.0, 0.0), bad)
@@ -138,8 +112,6 @@ func _check_repro() -> void:
 		"ball at x -44, z 13, heading +X, toward the kerb at x -34: %s" % [bad])
 
 
-# 2026-10-04: 20 seeded approaches on the two alpha maps. Reach gates are fixed,
-# so approach starts belong to their authored south bowl, not the retired gorge rectangle.
 func _check_sweep() -> void:
 	var bad: Array = []
 	var rng := RandomNumberGenerator.new()
@@ -153,8 +125,6 @@ func _check_sweep() -> void:
 		var angle := rng.randf_range(0.0, TAU)
 		var heading := Vector3(cos(angle), 0.0, sin(angle))
 		if not map.gate_slots.is_empty():
-			# Approach each occupied slot from 8-24 m north in its clear corridor.
-			# 2026-10-04 (wave 9): the Dig and Highdraft have fewer than three gate slots.
 			var slot: Dictionary = map.gate_slots[0 if seed_value % 4 == 1 else mini(2, map.gate_slots.size() - 1)]
 			x = slot["at"].x + rng.randf_range(-3.0, 3.0)
 			z = slot["at"].y - rng.randf_range(8.0, 24.0)

@@ -70,7 +70,6 @@ func _physics_process(delta: float) -> bool:
 	if _case == "spawn":
 		over = _driver.tick(delta)
 	else:
-		# Controlled steering target; the real ball and slam input must break the floor.
 		_driver._act(_target, null, delta, null, false)
 	var reached: bool = _driver.noted("warden_fight_s") != null
 	var breached: bool = _game.world.breach.breached("plate_east")
@@ -95,7 +94,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# Wall time is receipt data only; case budgets always use physics delta.
 func _wall_msec() -> int:
 	var ticking := SimClock.ticks
 	SimClock.ticks = false

@@ -5,15 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 
-# Every Brindle attack is announced at least 1.0 s before it can land, and it lands only
-# inside the geometry it drew. The ball is put inside each new threat the moment it is
-# committed, so a hit that came early or outside its drawing would show up. Covers the
-# crane sweeps, the slag rings and the charges. Driven tick by tick.
-#
-# A cued follow-up (fight_phases.gd: the Furnace reprise, the Scuttle hook turn) draws a
-# short tell, at least FightPhases.CUED_WARN, after its ratchet cue; its 1.0 s is counted
-# from the cue, which is announced on attack_cued.
-
 const DT := 1.0 / 90.0
 const MIN_WARN := 1.0
 const PHASE_SECONDS := [26.0, 26.0, 30.0]
@@ -26,7 +17,6 @@ var _started := false
 var _hits := {"crane": [], "slag": [], "charge": []}
 var _announced: Array = []
 var _seen := {}
-# attack id -> [boss clock at the cue, seconds it announced]; cued -> the follow-ups seen.
 var _cues := {}
 var _cued := {"slag": 0, "charge": 0}
 var _short_cued := 0
@@ -75,7 +65,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# The newest threat decides where the ball sits: inside it from the tick it is drawn.
 func _expose() -> void:
 	var newest = null
 	for h in _boss.active_hazards():
@@ -116,8 +105,6 @@ func _record(source: String) -> void:
 	_hits[family].append(drawn)
 
 
-# Seconds from the first warning to the hit: the bus's own, or, for a follow-up its cue
-# announced within CUE_LEAD, the cue's own lead.
 func _ahead(id: String, seconds: float) -> float:
 	for key in _cues:
 		var since: float = _boss.clock - float(_cues[key][0])

@@ -8,15 +8,6 @@ const BossPosture := preload("res://src/core/boss_posture.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# The fix wave's rules, tick by tick: pieces that cannot die are never crushable; the
-# rim rescue keeps the ball's direction round the ring; drones arrive on a marked pad
-# clear of the ball and aim at the arena's ground; the crust draws under telegraphs and
-# the slag leaves the quenched span open; a landing needs the ball on top; the chase
-# pays drone scrap; the clash preview counts ram punch only; and the boss publishes a
-# live objective and plating for the HUD. Repointed 2026-10-04 (F2a fix round): Brindle
-# is a posture body, so a cap landing and a stunned hull are measured as posture gain
-# on the hull's bar, not as HP lost from a pool.
-
 const DT := 1.0 / 90.0
 const DRONE_CLEAR := 8.0
 
@@ -79,7 +70,6 @@ func _advance(seconds: float, ball = null) -> void:
 func _live_objective_checks(expected_phase: int) -> void:
 	var text: String = _boss.objective_text() if _has("objective_text") else ""
 	var plating: float = _boss.live_plating() if _has("live_plating") else -1.0
-	# Re-pinned 2026-10-15 (BRINDLE-SCUTTLE): hull plating 120 to 110 in boss_rules.gd.
 	_report("objective phase %d" % expected_phase, text.contains("crane magnets") and text.contains("plating 110") and plating == Rules.HULL_PLATING and _game.flow.boss_plating == Rules.HULL_PLATING,
 		"objective \"%s\", live plating %.0f, flow.boss_plating %.0f" % [text, plating, _game.flow.boss_plating])
 
@@ -163,7 +153,6 @@ func _furnace_checks() -> void:
 	before = _boss.posture()
 	_double.strike(cap, "synergy", 48.0)
 	var synergy_on_top: float = _boss.posture() - before
-	# A landing meets the open cap: the rule's slam base at its top ratio.
 	var landing_gain: float = BossPosture.BASE["slam"] * pow(float(Rules.POSTURE.get("mult_max", BossPosture.MULT_MAX)), float(Rules.POSTURE["curve"]))
 	_report("synergy is not a landing", synergy_on_top == 0.0 and _boss.chunks_left() == chunks,
 		"a synergy strike of 48 on a cap with the ball on top, short of the hull's plating, moved the bar %.1f" % synergy_on_top)
@@ -246,8 +235,6 @@ func _chase_checks() -> void:
 		"a slam-kind strike with the ball 7 m away left the boss %s; with the ball on the scooter it was %s" % [after_far, _boss.state_name()])
 
 
-# R on the boss death screen publishes stage_content_cleared("arena_retry") and enters
-# again: the fight must start fresh, with nothing carried from the attempt that died.
 func _retry_checks() -> void:
 	var reasons: Array = []
 	_game.events.stage_content_cleared.connect(func(reason: String): reasons.append(reason))

@@ -3,15 +3,6 @@ extends SceneTree
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Red team w15 sweep b1, completionist seed 35118 (Pylon): the stage-6 Warden broke at 230.67 s
-# and the run ended "stalled" at 240.01 s with stall_state "gates", on its way up to gate 1. The
-# stage clock (STAGE_LIMIT) counted the gate leg against the Warden's time. Pins: before a break
-# the limit is stage_limit; after one it is at least GATE_LIMIT past the break, so a gate the bot
-# cannot reach still stalls.
-#
-# Evidence limit: the limit's arithmetic only; whether the bot then reaches the gate is the
-# 35118 replay in redteam/w15/warden-stall/DIAGNOSIS.md.
-
 
 class FakeRun:
 	var stage := 1

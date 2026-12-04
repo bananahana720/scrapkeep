@@ -7,16 +7,6 @@ const Hazard := preload("res://src/combat/hazard.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# Brindle's charge is a lane threat: its hum sounds on the frame the lane is drawn and holds,
-# and its tear plays on the frame the lane goes live, which is the tick the hull starts to
-# run; the held hum stops there, so there is no silent gap between hum and tear. The tear
-# means fire (SOUND-STORY section 7), so its offset from the charge is zero for the full
-# tell (CHARGE_WARN) and for the cued hook turn (FightPhases.CUED_WARN) alike. Before this
-# test the tear sat 0.42 s into a one-shot hum: about 1 s early on a full charge and 0.18 s
-# early on a hook turn (Codex review of main d561e6eb, top ten #8).
-#
-# Driven tick by tick in phase 3, one frame per tick so the deferred warning runs.
-
 const DT := 1.0 / 90.0
 const SECONDS := 40.0
 
@@ -25,8 +15,6 @@ var _boss
 var _audio
 var _failures := 0
 var _started := false
-# hazard id -> {"drawn": clock, "warn": s, "cued": bool, "hum": clock, "tear": clock, "live": clock, "run": bool,
-#   "held": the hum was still held on the tick before live, "cut": it stopped on the live tick}
 var _charges := {}
 
 

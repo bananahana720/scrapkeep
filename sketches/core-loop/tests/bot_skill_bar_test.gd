@@ -1,7 +1,4 @@
 # smoke: bots timeout=1720s (in-process hand cases, then 32 capped bot runs in child processes, 16 at a time)
-# 2026-10-12, W13 smoke triage: PASS in 674.124 s alone; 1.5x rounded up to 10 s is 1020 s, beyond the 360 s ordinary cap.
-# 2026-10-24, w18 shard 5 on 3d466be2: PASS in 1146.0 s solo on a 4-core cloud box; 1.5x rounded up to 10 s is 1720 s,
-# under the 1800 s bot ceiling. Only the cap changes.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -13,37 +10,11 @@ const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# The bot's skill-bar adapter (SKILL-BAR.md section 8, unit B4 in section 10).
-#
-# Hand cases, on one real game in this process:
-#   - The driver's source never names special_*, line_* or bay_pick: a scan of its text, and
-#     every key it sends over SCAN_TICKS of a skipper run.
-#   - _cast(2) sends the pick and the click on one tick and the router turns them into the
-#     special's press; a slot already picked gets the click alone (a second pick is the undo);
-#     a cast that did not commit sends 1 on the release tick; a cooling slot is not cast.
-#   - The traversal pilot sends the pick through its press gate and the click CAST_GAP later,
-#     one verb in press_ticks; the gate keeps slot_pick's int (0 is slot 1, not false).
-#   - Q goes at a full meter with ULT_CROWD enemies within ULT_CROWD_RADIUS and not with one fewer;
-#     while the set piece runs the hands send neither Space nor Q and cast nothing.
-#
-# Fill bands (section 4, "target fill times, checked by bots in B4"), over seeds 1 to 16 on the
-# default table: the completionist's median first fill is at least COMPLETIONIST_FLOOR_S and at
-# most COMPLETIONIST_MEDIAN_S of play, the camper's at least CAMPER_MEDIAN_S. Runs are capped, so a
-# completionist that has not filled by its cap counts above the band. Where a run fired a set
-# piece, its run log row carries fill_seconds.
-# 2026-11-25 (Phase 2 red fix, docs/decisions.tsv): under W46-W50 stop-tax difficulty, campers that
-# brake in place can die before filling (7/16 seeds at 56.7 to 179.8 s with 22 to 74 of 100 meter,
-# 0.29 to 0.49 pts/s); for an unfilled camper lost after >= 30 s, _first_fill projects fill pace
-# play_s * (CAP / ult_sources) so early stop-tax deaths do not mask as fast fills, while a fast
-# meter rate or an early crash (< 30 s) still fails CAMPER_MEDIAN_S (pinned by planted controls).
 const SCAN_TICKS := 1800
 const SEEDS := 16
 const COMPLETIONIST_MEDIAN_S := 90.0
-# 2026-10-11 (wave 13 B4 fix round): the floor under the completionist's median, section 4's
-# chaining-player floor; the band was one-sided before.
 const COMPLETIONIST_FLOOR_S := 45.0
 const CAMPER_MEDIAN_S := 180.0
-# Ticks per capped run: the completionist past its band, the camper past its own.
 const COMPLETIONIST_TICKS := 9000
 const CAMPER_TICKS := 16650
 const PARALLEL := 16
@@ -68,7 +39,6 @@ func _initialize() -> void:
 		suffix += 1
 	_folder += "-%d" % suffix
 	DirAccess.make_dir_recursive_absolute(_folder)
-	# Campers first: they run longest.
 	for policy in ["camper", "completionist"]:
 		for s in range(1, SEEDS + 1):
 			_pending.append({"id": "%s-%d" % [policy, s], "policy": policy, "seed": s,
@@ -87,7 +57,6 @@ func _physics_process(delta: float) -> bool:
 			_driver.start()
 			_phase = "scan"
 		"scan":
-			# The bot sends before the game's nodes read, as in tools/bot_run.gd.
 			_driver.tick(delta)
 			_scan_keys(_driver.source)
 			_scan_ticks += 1
@@ -106,7 +75,6 @@ func _physics_process(delta: float) -> bool:
 			_launch()
 			_phase = "children"
 		"children":
-			# Every child is capped by --ticks; the smoke runner's timeout bounds the whole test.
 			_reap()
 			_launch()
 			if not _active.is_empty() or not _pending.is_empty():
@@ -121,8 +89,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# --- the keys -----------------------------------------------------------------------------
-
 static func _bad_key(key: String) -> bool:
 	return key.begins_with("special_") or key.begins_with("line_") or key == "bay_pick"
 
@@ -134,15 +100,12 @@ func _scan_keys(source) -> void:
 				_scan_bad[key] = true
 
 
-# --- hand cases ---------------------------------------------------------------------------
-
 func _fresh(policy: String):
 	var driver := BotDriver.new(_game, policy, 1)
 	driver.game.player.source = driver.source
 	return driver
 
 
-# The driver's constant, read through the script so a driver without it fails a check, not the parse.
 static func _const(name: String, fallback):
 	return (BotDriver as Script).get_script_constant_map().get(name, fallback)
 
@@ -161,10 +124,6 @@ func _hand_cases() -> void:
 	_game.ctx.calm = true
 	abilities.refill()
 	abilities.snap_back("test")
-	# 1. Pick and click on one tick reach the router as the special's press.
-	# 2026-10-11 (wave 13 B4 fix round): re-pinned from "click up" to "click down". A mouse
-	# reports a click as pressed and held on the tick it goes down; the tap lets it up on the
-	# release tick (case 03). The click-up press stalled demolitions seed 4 at Brindle.
 	driver.source.hold = {}
 	driver.source.press = {}
 	var cast_ok: bool = driver._cast(2)
@@ -178,7 +137,6 @@ func _hand_cases() -> void:
 	_t.check("02 the router turns the pick and click into special_pressed and keeps it off the weapon",
 		player.intent.special_pressed and not player.intent.fire_pressed, "special_pressed %s fire_pressed %s selected %s" % [
 			player.intent.special_pressed, player.intent.fire_pressed, abilities.selected])
-	# 3. With slot 2 still picked (no combat tick ran, so no cast committed), the release tick sends 1.
 	driver._cast_hands()
 	_t.check("03 a cast that did not commit sends 1 and lets the click up on the release tick", driver.source.press.get("slot_pick", -1) == 0
 		and driver._cast_phase == "" and not driver.source.hold.get("fire_held", false),
@@ -186,7 +144,6 @@ func _hand_cases() -> void:
 	driver.source.poll(player.intent)
 	player._route_slots(DT)
 	_t.eq("04 the 1 sends the pick home", abilities.selected, AbilityState.WEAPON)
-	# 5. A slot already picked gets the click alone.
 	abilities.select(AbilityState.SPECIAL)
 	driver.source.press = {}
 	driver._cast(2)
@@ -195,12 +152,10 @@ func _hand_cases() -> void:
 		"press %s" % [driver.source.press])
 	driver._cast_phase = ""
 	abilities.snap_back("test")
-	# 6. A cooling slot is not cast.
 	abilities.spend(AbilityState.LINE)
 	driver.source.press = {}
 	_t.check("06 a cooling slot 3 is not cast", not driver._cast(3) and driver.source.press.is_empty(), "state %s" % abilities.state_of(AbilityState.LINE))
 	abilities.refill()
-	# 7. A held cast keeps the click down, then lets it up.
 	driver.source.hold = {}
 	driver._cast(3, 2.0 * DT)
 	driver._cast_hands()
@@ -251,9 +206,6 @@ func _traversal_cases() -> void:
 	_t.check("11 slot_pick 0 (slot 1) passes the gate as a press", driver.source.press.get("slot_pick", -1) == 0, "press %s" % [driver.source.press])
 
 
-# E1-06b: Rivet's press and Sable's tap-charge turn the bot's held fire into presses. The traversal
-# pilot never fires (its cast clicks go out after the press gate) and the completionist's chain move
-# fires nothing; a skipper tick on the same trigger is the control that the hand is armed.
 func _cadence_fire_cases() -> void:
 	var drv = _game.combat.weapon_driver
 	var ball: Vector3 = _game.player.ball_position()
@@ -285,9 +237,6 @@ func _cadence_fire_cases() -> void:
 	drv.reset(_game.combat.pattern(_game.combat.active_weapon()))
 
 
-# E1-06b fix round 1: the chain move drops only its own fire. Every other hand's fire_pressed goes out
-# as before E1-06: the slot-3 click on a two-hook takeoff (_harpoon_hand casts, starts the chain,
-# then _act drives it on the same tick) and Tally's card press.
 func _chain_fire_cases() -> void:
 	var abilities = _game.player.abilities
 	var ahead: Vector3 = _game.player.ball_position() + Vector3.FORWARD * 20.0
@@ -328,7 +277,6 @@ func _ultimate_cases() -> void:
 	var ult = _game.combat.ultimate
 	var driver = _fresh("skipper")
 	ult.meter.refund(UltimateMeter.CAP)
-	# The stage's own enemies leave the count, so the crowd is exactly the staged bodies.
 	for node in get_nodes_in_group("enemy"):
 		node.remove_from_group("enemy")
 	var near := []
@@ -338,8 +286,6 @@ func _ultimate_cases() -> void:
 		body.add_to_group("enemy")
 		root.add_child(body)
 		near.append(body)
-	# The crowd rule alone. The earlier cases cast beside the stage Warden, whose open core is the other reason Q
-	# goes (_core_open): its posture can stand staggered here. The ball stands out of the core's reach first.
 	var warden = _game.flow.warden
 	if is_instance_valid(warden):
 		var away: Vector3 = player.ball_position() - warden.global_position
@@ -351,7 +297,6 @@ func _ultimate_cases() -> void:
 	var ball: Vector3 = player.ball_position()
 	for i in near.size():
 		near[i].global_position = ball + Vector3(6.0 + 2.0 * i, 0.0, 0.0)
-	# One of the crowd outside the radius: one fewer than ULT_CROWD.
 	near[0].global_position = ball + Vector3(float(_const("ULT_CROWD_RADIUS", 20.0)) + 5.0, 0.0, 0.0)
 	driver.source.press = {}
 	driver._ultimate_hands(null)
@@ -361,7 +306,6 @@ func _ultimate_cases() -> void:
 	_t.check("12 Q goes at a full meter with ULT_CROWD enemies near, not with one fewer",
 		not short_crowd and driver.source.press.get("ultimate_pressed", false), "state %s, short crowd %s, press %s" % [
 			player.abilities.ultimate()["state"], short_crowd, driver.source.press])
-	# 13. The set piece up: no Space, no Q, no cast.
 	var refusal: String = ult.press()
 	driver.source.press = {"jump_pressed": true, "ultimate_pressed": true}
 	driver._set_piece_hands()
@@ -374,8 +318,6 @@ func _ultimate_cases() -> void:
 	for body in near:
 		body.free()
 
-
-# --- fill bands ---------------------------------------------------------------------------
 
 func _launch() -> void:
 	while _active.size() < PARALLEL and not _pending.is_empty():
@@ -451,8 +393,6 @@ func _bands() -> void:
 			continue
 		var fill := _first_fill(bot, trial["policy"])
 		(by[trial["policy"]] as Array).append(fill)
-		# 2026-10-11 (wave 13 B4 fix round): each row names the meter's points by source at the first
-		# fill and over the run, so a red band says which source drove it (SKILL-BAR section 4).
 		lines.append("%s %s: first fill %.1f s (%s), play %.1f s, fills %s, set pieces %d, casts %s, outcome %s, first-fill sources %s, run sources %s" % [trial["id"], bot.get("class", ""),
 			fill, "filled" if not (bot.get("ult_fill_s", []) as Array).is_empty() else "never", float(bot.get("play_s", 0.0)),
 			bot.get("ult_fill_s", []), int(bot.get("ultimates", 0)), bot.get("slot_casts", {}), bot.get("outcome", ""),
@@ -470,8 +410,6 @@ func _bands() -> void:
 	var camp: Array = by["camper"]
 	_t.check("the completionist's median first fill over %d seeds is at most %.0f s of play" % [SEEDS, COMPLETIONIST_MEDIAN_S],
 		comp.size() == SEEDS and _median(comp) <= COMPLETIONIST_MEDIAN_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
-	# 2026-10-11 (wave 13 B4 fix round, SKILL-BAR section 4 "a chaining player 45 to 60 s"): the
-	# completionist band gets a floor, so a meter that fills in seconds cannot pass it.
 	_t.check("the completionist's median first fill over %d seeds is at least %.0f s of play" % [SEEDS, COMPLETIONIST_FLOOR_S],
 		comp.size() == SEEDS and _median(comp) >= COMPLETIONIST_FLOOR_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
 	_t.check("the camper's median first fill over %d seeds is at least %.0f s of play" % [SEEDS, CAMPER_MEDIAN_S],

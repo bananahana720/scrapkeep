@@ -26,8 +26,6 @@ func _initialize() -> void:
 		t.eq("child %d state tick count" % i, rows.size(), TICKS)
 		var first = JSON.parse_string(rows[0]) if not rows.is_empty() else null
 		var last = JSON.parse_string(rows[-1]) if not rows.is_empty() else null
-		# Heft must rise somewhere in the trace, not on the last tick: the dam fight can spend a
-		# pickup just before the end (coordinator, 2026-10-14, at the DET-HEFT merge).
 		var grew := false
 		for row in rows:
 			if not grew and row.contains("\"heft\":") and float(JSON.parse_string(row).heft) > 1.0:

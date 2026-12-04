@@ -1,13 +1,8 @@
-# 2026-10-12 FIXTURE-ADAPT: 38addaa made bot hands read kit.hooked and player.abilities; keep them idle here.
 extends SceneTree
 
 const AbilityState := preload("res://src/core/ability_state.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The engineer's plant precedence in bot_driver.gd _act: while the fight climb is on, the climb
-# waypoint is the steer; off the climb, a plant face can still replace it. The kit, threats
-# and the stick are stubbed so only _act's choice is under test.
 
 const CLIMB_STEP := Vector3(10.0, 24.0, -62.0)
 const FACE := Vector3(4.0, 30.0, -76.0)

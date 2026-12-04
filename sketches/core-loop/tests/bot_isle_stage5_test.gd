@@ -1,12 +1,4 @@
 # smoke: bots timeout=1200s (one bot child: Tarn completionist through stage 5, about 9 to 14 min wall)
-# 2026-10-17 ISLE-SKIRT: red team w16 sweep b0, seed 36003 completionist tarn --late-offer=take,
-# stalled in the stage-5 beacon state at 768 s on 692fa3ff: engaged at 37.3 s, never broken. From
-# t=100 s the ball ran up and down the east skirt of the Hanging Isle's ramp (x 14 to 17, z -7 to
-# -24, the ramp at x 6 to 12) while every replan pointed it up the skirt's side face. Stage 5 then
-# planned with the end-height slope test (MIND-ROUTE, 035829c8), which reads that skirt as one gentle
-# step; with the two-half test the other stages use the same run wins at 73003 ticks. The stall
-# needs the whole run's path: a calm climb from the stall points and a --from-stage=5 resume both
-# clear stage 5 either way, so this test replays the run from the start.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")

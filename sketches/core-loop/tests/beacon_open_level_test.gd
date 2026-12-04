@@ -6,10 +6,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
-# W1-42: the beacon-open chime rides the unseal stinger's downbeat BEACON_OPEN_DB under it, and
-# stays under it when world 1's story sting holds the moment and ducks the stinger (the sting is
-# the moment's voice, audio.gd STORY_DUCKED). Read from the engine's booked stinger actions.
-
 var t := T.new("beacon_open_level_test")
 
 
@@ -40,8 +36,6 @@ func _unseal(story: bool) -> void:
 	audio._flush_flow()
 	var engine = audio.engine
 	engine.track = "warden"
-	# choose_class(0) enters stage 1 and plays cold_open, which opens a 2.5 s real-clock story duck;
-	# in a warm batch bake_now() finishes inside that window, so the plain case clears it explicitly.
 	audio._story_until_ms = 1 << 62 if story else 0
 	game.flow._unseal()
 	audio._flush_flow()

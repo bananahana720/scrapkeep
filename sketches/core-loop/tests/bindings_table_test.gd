@@ -10,39 +10,6 @@ const Icons := preload("res://src/ui/icons.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# C1: the game's keys come from one table of nine verbs (src/core/bindings.gd).
-# Table checks read the table, the source or the screens' data and never run a player: the
-# table, the state walk (_states), the cut-key source scan, the dev keys' gate and the readers.
-# Player-driven checks are in harpoon_canon_test (a scripted ball on a world line and on a body
-# line pressing Ctrl, and the HUD's prompts against verb_ready); this file has none. The cut
-# keys' source scan (the source names no Q, wheel or C handler) is the check that fails if one
-# comes back; the intent check below fails if the keyboard source reads one.
-#   - every verb has an action with a key or a button, no key serves two verbs, the InputMap
-#     holds the table's actions and no others, and glyph() answers for all nine;
-#   - the cut keys (the Q reel, the mouse-wheel reel, the C dash) have no handler in play: the
-#     source names none of them, and pressing them moves no intent field;
-#   - over every combination of ball states, each key reads as exactly one verb in the highest
-#     state that holds;
-#   - F1, F3 and F4 do nothing without --dev and work with it;
-#   - the field notes, class cards, controls diagram and ability bar name only the table's keys.
-# Re-pinned 2026-10-10 for the skill bar (design-v3/SKILL-BAR.md sections 1 and 6, wave P-B
-# unit B1): the table holds eleven rows, ten live verbs plus the retired special, whose
-# cl_special keeps no key. 2026-10-17: the active joined as the twelfth row and holds F. select owns 1, 2 and 3 (the old card
-# bays) and ultimate owns Q, so Q is no longer a cut key: pressing it fills ultimate_pressed
-# and nothing else, and the source still names no KEY_Q (the key comes from the table). The
-# set_piece state sits above the rest, and the bar shows 1, 2, 3 on its slots and Shift and
-# Ctrl on its chips. The field-notes row count stays nine until the HUD unit (B2) re-pins it.
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): the field notes list ten verbs,
-# the special row retired and select (caps 1, 2, 3) and ultimate (Q) added; Q names the ultimate's
-# row and no cut key. The class kit's movement record is found by its slot, since the card now
-# leads with the bar row (1, 2, 3, Q) before the chips.
-# Re-pinned 2026-10-10 for the set piece (wave P-B unit B3): SKILL-BAR sections 2 and 4 let Q
-# through during the set piece as recall (a full refund in the wind-up), so in set_piece the
-# roll, Space (bail) and Q (recall) read, and nothing else.
-# Re-pinned 2026-11-26: C returned in Bindings.EXTRA_ACTIONS["cl_consumable"] for held
-# consumables (never cl_dash), so FieldNotes may list "C" only for consumables while cl_dash
-# stays banned and KEY_C still changes no movement Intent field.
-
 const CUT_NAMES := ["cl_reel", "cl_dash", "KEY_Q", "WHEEL"]
 const MENU_GLYPHS := ["key_tab", "key_p", "key_r"]
 
@@ -110,7 +77,6 @@ func _table() -> void:
 	_t.eq("twelve rows, the special the one retired", [Bindings.VERBS.size(), retired], [12, ["special"]])
 	_t.eq("1, 2, 3 are select and Q is ultimate", [Bindings.VERBS["select"]["actions"].keys(), Bindings.VERBS["ultimate"]["actions"].keys(),
 		Bindings.VERBS["ultimate"]["actions"]["cl_ultimate"]["keys"]], [["cl_bay_1", "cl_bay_2", "cl_bay_3"], ["cl_ultimate"], [KEY_Q]])
-	# 2026-10-17 (item tiers and actives): F came back as the active's key, never the special's.
 	_t.check("F is the active's key: cl_special has no event and only cl_active holds F",
 		InputMap.has_action("cl_special") and InputMap.action_get_events("cl_special").is_empty() and seen_keys.get(KEY_F, "") == "active",
 		"cl_special events %d, F bound to %s" % [InputMap.action_get_events("cl_special").size() if InputMap.has_action("cl_special") else -1, seen_keys.get(KEY_F, "")])
@@ -151,8 +117,6 @@ func _table() -> void:
 	_t.eq("the keyboard source reads only the table's actions", read_actions, [])
 
 
-# Every combination of line, charge, mount and air: the state is the highest that holds, and
-# each key of the table reads as exactly one verb in it.
 func _states() -> void:
 	var keys: Array = []
 	var buttons: Array = []
@@ -180,7 +144,6 @@ func _states() -> void:
 					for button in buttons:
 						if Bindings.verbs_on(state, 0, button).size() != 1:
 							ambiguous.append("button %d in %s" % [button, state])
-	# The set piece sits above every other state; in it only the roll, Space (bail) and Q (recall) read.
 	var live_in_set_piece: Array = []
 	for line in ["", "body", "world"]:
 		for charging in [false, true]:
@@ -254,7 +217,6 @@ func _cut_keys() -> void:
 		if info["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE != 0 and intent.get(name) != quiet.get(name):
 			changed.append(name)
 	_t.eq("C and the wheel change no intent field", changed, [])
-	# Q last: a just-pressed key reads as pressed until the frame turns over.
 	var q_intent := Intent.new()
 	_press(_key(KEY_Q, true))
 	keyboard.poll(q_intent)
@@ -302,13 +264,10 @@ static func _tuning_files() -> Array:
 	return Array(DirAccess.get_files_at("user://")).filter(func(file: String) -> bool: return file.begins_with("tuning-"))
 
 
-# The screens that name keys read the table: the field notes' list, the class cards' kit rows,
-# the controls diagram and the ability bar's slot keys.
 func _readers() -> void:
 	var glyphs: Array = []
 	for verb in Bindings.VERBS:
 		glyphs.append(Bindings.glyph(verb))
-	# select is one verb on three keys; its row's glyph is key_1, and 2 and 3 are its own too.
 	glyphs.append_array(["key_2", "key_3"])
 	var allowed: Array = glyphs.duplicate()
 	allowed.append_array(MENU_GLYPHS)

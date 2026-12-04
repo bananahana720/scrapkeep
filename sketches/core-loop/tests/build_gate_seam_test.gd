@@ -4,27 +4,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# The reward gates' seams, over a scripted run of all three stages:
-#   - Build opens the gates on flow's "gates" state, never on the charge reading
-#     (spine review finding B1). A beacon_charge_changed(1.0) arriving while flow is
-#     still in "beacon" opens nothing.
-#   - Gates stand downhill of the ball (writer D's integration finding: gates up the
-#     beacon bowl's bank cost 20 -> 13 m/s). On every stage, each gate spot is at or
-#     below the ground under the ball when the gates appear, within 0.75 m.
-#   - Rolling through a gate at 20 m/s loses at most 15% of horizontal speed (a gain
-#     is fine).
-# ctx.calm keeps enemies out, so the speed check measures the gates alone. The spine's
-# boss double stands in for the arena after stage 3, and its defeat() ends the run
-# whether or not the real boss module is present.
-
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
 const TOLERANCE := 0.15
 const CLIMB_TOLERANCE := 0.75
 const SETTLE_TICKS := 9
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
