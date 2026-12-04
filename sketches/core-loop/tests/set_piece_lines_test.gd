@@ -2,6 +2,7 @@ extends SceneTree
 
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 
@@ -14,7 +15,7 @@ const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "Cannon"]
 
 func _initialize() -> void:
 	var t := T.new("set_piece_lines_test")
-	var src := FileAccess.get_file_as_string("res://src/core/trees/world_one_cards.gd")
+	var src := SourceScan.text(t, "res://src/core/trees/world_one_cards.gd")
 	var rows_at := src.find("const ROWS")
 	var table_at := src.find("const SET_PIECE_LINES")
 	t.check("1 SET_PIECE_LINES follows ROWS", table_at > rows_at and rows_at >= 0, "")

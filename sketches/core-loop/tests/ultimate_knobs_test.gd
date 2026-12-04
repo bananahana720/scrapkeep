@@ -4,6 +4,7 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const TreeProblems := preload("res://tests/support/tree_problems.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 class PlayerFixture extends RefCounted:
 
@@ -44,7 +45,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var player := PlayerFixture.new()
 	var fixture_tree := GDScript.new()
-	fixture_tree.source_code = FileAccess.get_file_as_string("res://src/core/upgrade_tree.gd").replace("const TREES :=", "static var TREES :=")
+	fixture_tree.source_code = SourceScan.text(_t, "res://src/core/upgrade_tree.gd").replace("const TREES :=", "static var TREES :=")
 	if not _t.eq("fixture tree compiles", fixture_tree.reload(), OK):
 		quit(_t.verdict())
 		return

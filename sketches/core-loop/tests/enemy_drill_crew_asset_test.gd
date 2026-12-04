@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
 # 2026-11-25 (W48-COMBAT): re-pinned _commit and _go_live for Horizontal Core-Jet secondary attack.
 const GAMEPLAY_HASHES := {
@@ -183,8 +184,8 @@ func _geometry(scene: Node3D) -> void:
 
 
 func _baseline() -> void:
-	var source := FileAccess.get_file_as_string("res://src/combat/drill_crew.gd")
-	var counter_source := FileAccess.get_file_as_string("res://src/combat/counter.gd")
+	var source := SourceScan.text(t, "res://src/combat/drill_crew.gd")
+	var counter_source := SourceScan.text(t, "res://src/combat/counter.gd")
 	for name in GAMEPLAY_HASHES:
 		var re := RegEx.new()
 		re.compile("(?ms)^func " + name + ".*?(?=^(?:static )?func |\\z)")
