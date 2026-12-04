@@ -499,7 +499,7 @@ The three variants keep their codex entries (`slag_hop`, `brood_dark`, `choir_sw
 | 5 | mind | mind | mind_hand | mind_hand | choir | **`""`** | `under_island` |
 | 6 | mind | mind | mind_hand | mind_hand | choir | choir | `spires` |
 
-`Roster.warden_family(stage)` indexes by stage (`roster.gd:185-186`), not world; KF0 changes it to read the world, so a row without the key still gets its world's kind. The posture bands were calibrated per stage with the old families (`tests/alpha_posture_bands_test.gd`); stages 2, 3 and 5 are re-measured and re-pinned with dated headers. The Mind boss keeps its own choir Warden (`src/boss/mind.gd:58`).
+`Roster.warden_family(stage)` indexes by stage (`roster.gd:185-186`), not world; KF0 changes it to read the world, so a row without the key still gets its world's kind. The posture bands were calibrated per stage with the old families (`tests/alpha_posture_bands_test.gd`); stages 2, 3 and 5 are re-measured and re-pinned. The Mind boss keeps its own choir Warden (`src/boss/mind.gd:58`).
 
 ## 8. Traversal acceptance
 
