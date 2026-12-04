@@ -70,10 +70,10 @@ func _tone_issues(text: String, max_words: int, forbid_colon := false) -> Array[
 
 
 func _check_word_caps_unweakened() -> void:
-	_t.eq("CALL_LINE_WORD_CAP == 12", LoreRows.CALL_LINE_WORD_CAP, 12)
-	_t.eq("INTRO_LINE_WORD_CAP == 12", LoreRows.INTRO_LINE_WORD_CAP, 12)
-	_t.eq("EXCHANGE_LINE_WORD_CAP == 14", LoreRows.EXCHANGE_LINE_WORD_CAP, 14)
-	_t.eq("FIELD_NOTE_WORD_CAP == 40", LoreRows.FIELD_NOTE_WORD_CAP, 40)
+	_t.eq("CALL_LINE_WORD_CAP == 12", ContentRegistry.CALL_LINE_WORD_CAP, 12)
+	_t.eq("INTRO_LINE_WORD_CAP == 12", ContentRegistry.INTRO_LINE_WORD_CAP, 12)
+	_t.eq("EXCHANGE_LINE_WORD_CAP == 14", ContentRegistry.EXCHANGE_LINE_WORD_CAP, 14)
+	_t.eq("FIELD_NOTE_WORD_CAP == 40", ContentRegistry.FIELD_NOTE_WORD_CAP, 40)
 	_t.eq("STAGE_MEMO_WORD_CAP == 8", PilotStoryCheck.STAGE_MEMO_WORD_CAP, 8)
 	_t.eq("LOSS_MEMO_WORD_CAP == 14", PilotStoryCheck.LOSS_MEMO_WORD_CAP, 14)
 
@@ -98,7 +98,7 @@ func _check_world_calls_coverage() -> void:
 		var lines: Array = row.get("text", [])
 		_t.check("%s has 2..3 variants" % cid, lines.size() >= 2 and lines.size() <= 3, str(lines.size()))
 		for line in lines:
-			var iss := _tone_issues(String(line), LoreRows.CALL_LINE_WORD_CAP, false)
+			var iss := _tone_issues(String(line), ContentRegistry.CALL_LINE_WORD_CAP, false)
 			_t.eq("%s tone clean" % cid, iss, [])
 		if world == 2:
 			w2_rows += 1
@@ -117,12 +117,12 @@ func _check_world_calls_coverage() -> void:
 	for row in LoreRows.CALLS:
 		var cid := String(row["id"])
 		for line in row.get("text", []):
-			_t.eq("W1 %s tone clean" % cid, _tone_issues(String(line), LoreRows.CALL_LINE_WORD_CAP, false), [])
+			_t.eq("W1 %s tone clean" % cid, _tone_issues(String(line), ContentRegistry.CALL_LINE_WORD_CAP, false), [])
 
 	_t.check("PATCH_CAMP_QUIPS has >= 4 quips", LoreRows.PATCH_CAMP_QUIPS.size() >= 4, str(LoreRows.PATCH_CAMP_QUIPS.size()))
 	for i in LoreRows.PATCH_CAMP_QUIPS.size():
 		var q := LoreRows.patch_quip_text(i)
-		_t.eq("patch camp quip %d clean" % i, _tone_issues(q, LoreRows.CALL_LINE_WORD_CAP, false), [])
+		_t.eq("patch camp quip %d clean" % i, _tone_issues(q, ContentRegistry.CALL_LINE_WORD_CAP, false), [])
 
 
 func _check_patch_and_pilot_call_selection() -> void:

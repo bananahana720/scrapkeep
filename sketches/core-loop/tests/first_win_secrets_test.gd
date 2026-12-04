@@ -13,7 +13,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CustomizePage := preload("res://src/ui/customize_page.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const LoreRows := preload("res://src/core/lore_rows.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -103,7 +103,7 @@ func _table() -> void:
 		var room: Dictionary = Secrets.ROOMS[id]
 		worlds[int(room["world"])] = worlds.get(int(room["world"]), 0) + 1
 		var log_text := String(room["log"])
-		_t.check("%s log fits a field note" % id, log_text.split(" ", false).size() <= mini(Secrets.LOG_WORD_CAP, LoreRows.FIELD_NOTE_WORD_CAP), str(log_text.split(" ", false).size()))
+		_t.check("%s log fits a field note" % id, log_text.split(" ", false).size() <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(log_text.split(" ", false).size()))
 		for word in MARKERS:
 			_t.check("%s text carries no %s" % [id, word], not (log_text + String(room["name"])).to_lower().contains(word))
 	_t.eq("one room in each world", worlds, {1: 1, 2: 1, 3: 1})
