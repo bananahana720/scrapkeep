@@ -63,7 +63,7 @@ func _build_greybox() -> void:
 		box(Vector3(0.14, 2.5, 0.14), Vector3(s * 0.46, 1.65, 0.0), brass, false)
 		box(Vector3(0.14, 2.5, 0.14), Vector3(0.0, 1.65, s * 0.46), brass, false)
 	_cap = box(Vector3(1.4, 0.6, 1.4), Vector3.UP * 3.5, brass)
-	box(Vector3(BAND_SIZE, 0.14, BAND_SIZE), Vector3.UP * 3.22, _bone_material(false), false)
+	box(Vector3(BAND_SIZE, 0.12, BAND_SIZE), Vector3.UP * 3.22, _bone_material(false), false)
 	_ring = null
 
 
