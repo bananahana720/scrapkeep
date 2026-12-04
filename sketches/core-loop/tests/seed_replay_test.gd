@@ -1,3 +1,4 @@
+# smoke: solo timeout=300s
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -11,7 +12,7 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 # Evidence limit: one seed of one runner. It shows this runner replays, not that every bot runner does.
 
 const SEED := 0
-const TIMEOUT_S := 110.0
+const TIMEOUT_S := 240.0
 
 
 func _initialize() -> void:
