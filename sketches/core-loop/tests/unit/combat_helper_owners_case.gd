@@ -22,7 +22,8 @@ const CONTACT_KIND := "&?[\"'](?:ram|stomp|slam)[\"']"
 const CONTACT_LITERAL := "\\[\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,?\\s*\\]" \
 	+ "|(?:[!=]=\\s*" + CONTACT_KIND + "[^\\n]*?(?:\\bor\\b|\\band\\b|\\|\\||&&)[^\\n]*?){2}[!=]=\\s*" + CONTACT_KIND
 const CONTACT_NAME := "[\"']CONTACT_KINDS[\"']"
-const SPECIAL_EMIT := "(?:(?<![A-Za-z0-9_])special_tell\\s*\\.\\s*emit\\s*\\(|(?<![A-Za-z0-9_])emit_signal\\s*\\(\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
+const SPECIAL_EMIT := "(?<![A-Za-z0-9_])(?:(?:special_tell|Signal\\(\\s*[^,\\n]+,\\s*&?[\"']special_tell[\"']\\s*\\))\\s*\\.\\s*emit\\s*\\(" \
+	+ "|(?:emit_signal\\s*\\(|call(?:v|_deferred)?\\s*\\(\\s*&?[\"']emit_signal[\"']\\s*,\\s*\\[?)\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed",
 	"flail.gd:_clear_telegraph", "flail.gd:_end_attack",
 	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
@@ -167,9 +168,12 @@ func _special_tells(t) -> void:
 		emits, ["combat/linker.gd:cut", "combat/special_cues.gd:TELL"])
 	_caught(t, "the special-cue emit check sees a tell and a spaced emit", SPECIAL_EMIT,
 		["special_tell" + ".emit(\"tell\")", "\t\tspecial_tell" + ".emit( \"tell\")"])
-	_caught(t, "the special-cue emit check sees an emit_signal by name and an emit of a name", SPECIAL_EMIT,
+	_caught(t, "the special-cue emit check sees an emit_signal by name, an emit of a name, a Signal emit and an emit_signal by call, callv and call_deferred", SPECIAL_EMIT,
 		["\tenemy.emit_signal(\"special_" + "tell\", TELL)", "special_tell" + ".emit(TELL)",
-			"emit_signal(&\"special_" + "tell\", \"tell\")"])
+			"emit_signal(&\"special_" + "tell\", \"tell\")", "Signal(enemy, &\"special_" + "tell\").emit(TELL)",
+			"enemy.call(\"emit_signal\", \"special_" + "tell\", \"tell\")",
+			"enemy.callv(\"emit_signal\", [\"special_" + "tell\", \"tell\"])",
+			"call_deferred(&\"emit_signal\", \"special_" + "tell\", TELL)"])
 
 
 func _contact_kinds_home(t) -> void:
