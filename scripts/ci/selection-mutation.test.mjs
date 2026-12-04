@@ -155,10 +155,38 @@ test("selection mutation proof: a change that newly calls a method the spine spa
     unchanged.filter((why) => why.includes(standIn)),
     [],
   );
-  const present = names(selectTests(real, [windup], { before }));
+  const planted = "tests/doubles/lacks_is_charging_double.gd";
+  const plantedIndex = indexFromFiles(
+    new Map([
+      ...real.files,
+      [
+        planted,
+        [
+          "extends RefCounted",
+          "",
+          "class Dummy:",
+          "\textends Node3D",
+          "",
+          '\tfunc take_damage(amount: float, _source := "") -> float:',
+          "\t\treturn amount",
+          "",
+          "\tfunc is_dead() -> bool:",
+          "\t\treturn false",
+          "",
+        ].join("\n"),
+      ],
+      [
+        "tests/lacks_is_charging_test.gd",
+        `extends SceneTree\n\nconst Double := preload("res://${planted}")\n`,
+      ],
+    ]),
+  );
+  const present = names(selectTests(plantedIndex, [windup], { before }));
   assert.ok(
-    present.some((why) => why.includes("newly calls is_charging")),
-    "expected the lever to fire on the real tree through a stand-in that lacks is_charging",
+    present.some((why) =>
+      why.includes(`newly calls is_charging, which the stand-in ${planted} lacks`),
+    ),
+    `expected the lever to fire on the real tree through the planted stand-in ${planted}`,
   );
   assert.deepEqual(
     present.filter((why) => why.includes(standIn)),
