@@ -468,6 +468,13 @@ func _end_attack(next: int) -> void:
 	AttackBudget.release(self)
 
 
+func drop_attack() -> void:
+	if state in [State.WINDUP, State.LUNGE, State.CALL]:
+		_end_attack(State.CHASE)
+	else:
+		super()
+
+
 func _pose() -> void:
 	if _mesh == null:
 		return

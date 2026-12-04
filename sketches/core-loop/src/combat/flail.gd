@@ -8,6 +8,7 @@ const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 
 const HANG := 5.0
 const YANK_SPEED := 16.0
@@ -86,7 +87,8 @@ func _take(node: Node3D) -> void:
 	if ctx.player.chain.combo == 0:
 		_linked.clear()
 	_flying = _flying.filter(func(f): return f["body"] != node)
-	_cancel_attack(node)
+	if node is EnemyBase:
+		node.drop_attack()
 	node.set_physics_process(false)
 	_budgeted = node.is_in_group(AttackBudget.ATTACKING)
 	if _budgeted:
@@ -96,17 +98,6 @@ func _take(node: Node3D) -> void:
 		node.collision_layer = PhysicsLayers.NONE
 	if node is CharacterBody3D:
 		node.velocity = Vector3.ZERO
-
-
-static func _cancel_attack(node: Node3D) -> void:
-	var phase = node.get("phase")
-	if phase != null and int(phase) != 0 and node.has_method("stagger"):
-		node.stagger()
-	elif node.has_method("_end_attack") and node.get("state") != null and (int(node.get("state")) in [1, 2] \
-			or (node.has_method("state_name") and node.state_name() == "call")):
-		node._end_attack(0)
-	elif node.has_method("_clear_telegraph"):
-		node._clear_telegraph()
 
 
 func _carry(delta: float, player) -> void:

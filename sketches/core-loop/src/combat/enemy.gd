@@ -542,6 +542,10 @@ func _exit_tree() -> void:
 	_clear_telegraph()
 
 
+func drop_attack() -> void:
+	_clear_telegraph()
+
+
 func _clear_telegraph() -> void:
 	_facts_end(false)
 	if is_instance_valid(_telegraph):

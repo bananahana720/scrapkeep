@@ -295,6 +295,13 @@ func stagger() -> void:
 	_stagger()
 
 
+func drop_attack() -> void:
+	if phase == Phase.ROAM:
+		super()
+	else:
+		stagger()
+
+
 func prime_attack() -> void:
 	_rest = 0.0
 	recover_left = 0.0

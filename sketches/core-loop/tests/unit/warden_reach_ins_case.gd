@@ -13,7 +13,6 @@ const PRIVATE_DECLARED := "(?:var|func|const|signal)\\s+(_[A-Za-z0-9_]+)"
 const CLOSE_CALL := "(?<![A-Za-z0-9_])_close_ultimate\\s*\\("
 const REACH_LEFT := {
 	"res://src/combat/combat.gd": ["_knocked_speed"],
-	"res://src/combat/flail.gd": ["_clear_telegraph"],
 	"res://src/combat/tarn_claw.gd": ["_knock"],
 }
 const PLANTED := """	warden._look.update(delta)
