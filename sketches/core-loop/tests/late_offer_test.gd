@@ -93,7 +93,7 @@ func _driver_at_four(pilot: String, late_policy: String) -> Array:
 	var game := StubGame.new()
 	game.player.tree = tree
 	var driver = BotDriver.new(game, "skipper", 1)
-	driver.late_offer_policy = late_policy
+	driver.tree_picker.late_offer_policy = late_policy
 	return [driver, tree]
 
 
@@ -294,27 +294,27 @@ func _initialize() -> void:
 	# bot_run --late-offer (L3): the driver answers only the take_or_skip offer by its policy.
 	var dt: Array = _driver_at_four("tarn", "take")
 	var take_late: String = String(dt[1].late_item().get("id", ""))
-	dt[0]._on_tree_offered("tarn", 4, [take_late])
+	dt[0].tree_picker.on_offered("tarn", 4, [take_late])
 	t.check("9 driver --late-offer=take takes the late item as the fourth pick",
-		take_late != "" and dt[1].picks.size() == 4 and dt[1].picks[3] == take_late and dt[0].tree_picks == [take_late] \
-		and dt[0].late_offer_counts == {"offered": 1, "taken": 1, "declined": 0}, "picks %s, counts %s" % [dt[1].picks, dt[0].late_offer_counts])
+		take_late != "" and dt[1].picks.size() == 4 and dt[1].picks[3] == take_late and dt[0].tree_picker.picks == [take_late] \
+		and dt[0].tree_picker.late_offer_counts == {"offered": 1, "taken": 1, "declined": 0}, "picks %s, counts %s" % [dt[1].picks, dt[0].tree_picker.late_offer_counts])
 	var ds: Array = _driver_at_four("tarn", "skip")
 	var skip_late: String = String(ds[1].late_item().get("id", ""))
 	var skip_kids: Array = _depth_three_children(ds[1])
-	ds[0]._on_tree_offered("tarn", 4, [skip_late])
-	var declined: bool = ds[1].late_skipped() and ds[1].picks.size() == 3 and ds[0].tree_picks.is_empty()
+	ds[0].tree_picker.on_offered("tarn", 4, [skip_late])
+	var declined: bool = ds[1].late_skipped() and ds[1].picks.size() == 3 and ds[0].tree_picker.picks.is_empty()
 	var forced: Array = _ids(ds[1].offered("tarn", 4))
-	ds[0]._on_tree_offered("tarn", 4, forced)
+	ds[0].tree_picker.on_offered("tarn", 4, forced)
 	t.check("10 driver --late-offer=skip declines, then takes the forced sibling",
 		skip_late != "" and declined and forced.size() == 1 and forced[0] in skip_kids and forced[0] != skip_late \
 		and ds[1].picks.size() == 4 and ds[1].picks[3] == forced[0] and skip_late not in ds[1].picks \
-		and ds[0].late_offer_counts == {"offered": 1, "taken": 0, "declined": 1}, "picks %s, forced %s, counts %s" % [ds[1].picks, forced, ds[0].late_offer_counts])
+		and ds[0].tree_picker.late_offer_counts == {"offered": 1, "taken": 0, "declined": 1}, "picks %s, forced %s, counts %s" % [ds[1].picks, forced, ds[0].tree_picker.late_offer_counts])
 	var dd: Array = _driver_at_four("tarn", "")
 	var choices: Array = _ids(dd[1].offered("tarn", 4))
-	dd[0]._on_tree_offered("tarn", 4, choices)
+	dd[0].tree_picker.on_offered("tarn", 4, choices)
 	t.check("11 driver without --late-offer keeps its plain pick and counts nothing",
-		choices.size() == 1 and dd[1].picks.size() == 4 and dd[0].tree_picks == [choices[0]] and not dd[1].late_skipped() \
-		and dd[0].late_offer_counts == {"offered": 0, "taken": 0, "declined": 0}, "picks %s, counts %s" % [dd[1].picks, dd[0].late_offer_counts])
+		choices.size() == 1 and dd[1].picks.size() == 4 and dd[0].tree_picker.picks == [choices[0]] and not dd[1].late_skipped() \
+		and dd[0].tree_picker.late_offer_counts == {"offered": 0, "taken": 0, "declined": 0}, "picks %s, counts %s" % [dd[1].picks, dd[0].tree_picker.late_offer_counts])
 	# Per pilot: two named policies, 200 draws each, on the same 200 seeded paths.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
