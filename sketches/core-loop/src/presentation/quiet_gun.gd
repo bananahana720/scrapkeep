@@ -110,8 +110,7 @@ func step(delta: float) -> void:
 
 
 func _audio():
-	var presentation = module.ctx.root.get("presentation") if module != null else null
-	return presentation.audio if presentation != null else null
+	return module.ctx.audio() if module != null else null
 
 
 func light_next() -> void:
