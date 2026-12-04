@@ -273,15 +273,10 @@ func active_count() -> int:
 func record_wreck(enemy: Node3D) -> Dictionary:
 	if enemy == null or not is_instance_valid(enemy) or ctx == null or ctx.root == null:
 		return {}
-	if enemy.has_method("is_fleet_husk_eligible"):
-		if not enemy.is_fleet_husk_eligible():
-			return {}
-	else:
-		var k := String(enemy.get("kind")) if enemy.get("kind") != null else ""
-		var ro := bool(enemy.get("ringed_out")) if enemy.get("ringed_out") != null else false
-		if not can_leave_husk(k, ro):
-			return {}
-	var kind := String(enemy.get("kind"))
+	var kind := String(enemy.get("kind")) if enemy.get("kind") != null else ""
+	var ro := bool(enemy.get("ringed_out")) if enemy.get("ringed_out") != null else false
+	if not can_leave_husk(kind, ro):
+		return {}
 	var elite := bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix")
 	var pos := _ground_point(enemy.global_position)
 	var prof := profile_for(kind)

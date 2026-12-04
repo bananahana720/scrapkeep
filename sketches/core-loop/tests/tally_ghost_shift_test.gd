@@ -213,7 +213,7 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	boss.max_hp = 1.0
 	_game.add_child(boss)
 	boss.global_position = _player.ball_position() + Vector3(3.0, 0.0, 0.0)
-	_t.eq("boss instance is_fleet_husk_eligible false", boss.is_fleet_husk_eligible(), false)
+	_t.eq("boss instance can_leave_husk false", AllyHusk.can_leave_husk(boss.kind, boss.ringed_out), false)
 	_husks.record_wreck(boss)
 	_t.eq("boss leaves 0 wrecks", _husks.wrecks.size(), 0)
 	boss.queue_free()
