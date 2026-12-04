@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 # 2026-10-09 re-pin (VX-LIGHT): every stage enters its world look row (world_look.gd), owned by the
 # stage root's WorldLook node, so a live game always holds one "world" row; leaving the pit
 # restores the Dig's row (measured: background, ambient, energy and saturation differ from stage 1).
@@ -30,7 +31,7 @@ func _run() -> void:
 	_t.eq("two environments have independent lighting owners", Preset._lighting.size(), 2)
 	first.free()
 	Probe.check_lighting(_t, "disposing Highdraft leaves the other game's pit intact", second, pit)
-	second.set_quality(1)
+	second.display.set_quality(1)
 	Probe.check_lighting(_t, "remaining pit survives preset synchronization", second, pit)
 	Harness.module(second, 2).exit_arena()
 	Probe.check_lighting(_t, "remaining pit exit restores its own world", second, dig)
