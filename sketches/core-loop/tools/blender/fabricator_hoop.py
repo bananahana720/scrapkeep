@@ -6,7 +6,7 @@ splayed feet with pale pads.
 Same route as lantern_beacon.py: kit.Surface parts, COLOR_0 vertex colour, materials named for dig_scenery.gd SLOTS.
 Two draws, class "landmark" in assets/asset_budgets.json: steel (ring, crown nut, feet and pads) and enamel (footings
 and their plates). The ring is painted the steel shader's state key, so each instance shows its live state through
-`state_tint` (mint when the part is affordable, slate when not, LEGIBILITY.md:24,263); the nut and feet stay brass.
+`state_tint` (mint when the part is affordable, slate when not, LEGIBILITY.md, The colour law and section 10 item 47); the nut and feet stay brass.
 
 Footprint over picture (src/build/fabricators.gd:17-18,147-160): the ball rolls through the ring, whose centre sits
 RING - SINK = 3.5 m up with its lower arc buried, so the picture's single pedestal under the ring would block the lane.

@@ -13,7 +13,7 @@ CONVENTION, the same for the whole family (Godot axes, metres):
   spillway_tunnel [90, 9, 11]. The ride sensor is built from the row's size, so a row copies these numbers.
   Mouths face along the fall line. Every tube's roof lip bevels back 3 m: the hull is the interior profile pushed out by
   min(thickness, distance from the nearest end), so the face a ball in flight meets slopes at 40 to 50 degrees instead of
-  standing as a wall (TRAVERSAL.md:110). The -col mesh holds the clean interior, the bevelled hull and nothing else; ribs,
+  standing as a wall (TRAVERSAL.md, On the admitted line). The -col mesh holds the clean interior, the bevelled hull and nothing else; ribs,
   timbers, rails and rubble are drawn only. hole is true at the mouths; the stage cuts it, the recipe supplies the surface under it.
   Materials: one vertex-colour material named "enamel" (the runtime slot that turns vertex colour on), no textures. Draws: the drawn mesh plus the -col mesh is 2, the park_large
   ceiling; each shell is 1 draw in the detail class. Arizona palette: basalt and scoria for the lava tube, sandstone and iron oxide

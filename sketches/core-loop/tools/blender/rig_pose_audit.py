@@ -205,7 +205,7 @@ DELIBERATE = {
         "grip_falter": {"pairs": [("Stalk*", "*"), ("LensMount", "*"), ("Lens", "*")],
                         "cite": "wm:740-746 Stalk1, Stalk2 and LensMount drop DROP/3, the lens swells"},
         **{c: {"pairs": [("Knuckle*", "*")],
-               "cite": "wm:728-734 the knuckle flicks out along its dome normal and swells 25%; design-v3/wardens/mind.md:127 'shrug: the flared knuckle flicks outward'"}
+               "cite": "wm:728-734 the knuckle flicks out along its dome normal and swells 25%; design-v3/wardens/mind.md section 5, shrug row, 'shrug: the flared knuckle flicks outward'"}
            for c in ("shrug", "shrug_1", "shrug_2")},
         "knocked_down": {"pairs": [("Hand", "*"), ("Palm", "*"), ("Finger*", "*"), ("Stalk*", "Lens"), ("LensMount", "Lens")],
                          "cite": "wm:769-775 the hand tumbles over and the fingers splay; wm:979 'tumble the hand (knocked_down)'; wm:773 the lens swells 1.3x over the last sleeve end"},

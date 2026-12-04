@@ -6,7 +6,7 @@ and V) and hero.png; design: ROSTER-LOOK sections 0.3, 2 and 5, pilots/cannon.md
 
   blender --background --threads 2 --python-exit-code 1 \
     --python world_one/shell_cannon_plates.py -- [--outdir <dir>] [--count-only] [--ring-scrap]
-under prlimit's 12 GiB address-space cap (tools/blender/PILOT-RIG.md:72).
+under prlimit's 12 GiB address-space cap (tools/blender/PILOT-RIG.md, Evidence and limits).
 
 Writes world_one/shell_cannon_c2.glb to shell_cannon_c5.glb. Each layer has the base's Core and
 Pod split (CUSTOMIZE section 6): Pod is an empty holding one mesh, Carapace, on ancient_enamel
