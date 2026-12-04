@@ -35,7 +35,8 @@ Find only problems that would make a careful writer do the wrong thing or get st
 - a done item that contradicts a part;
 - a check command the brief names that does not exist (an npm script, a test file, a flag).
 - a part that deletes or renames a function, constant or file while a later part moves its callers (the rules page says every caller moves in the same commit), so a commit in between does not run;
-- a check the brief asks for that cannot pass at that commit for a reason outside the unit (for example a command already red on the base).
+- a check the brief asks for that cannot pass at that commit for a reason outside the unit (for example a command already red on the base);
+- a search the brief names that can pass while the old form is still there: a pattern that matches unrelated lines (run it at that commit and count), a path set that takes in a dated or frozen page the writer may not edit, or \`git grep -w\` with an alternation of names where one is a prefix of another (\`-w\` takes the first alternative and misses the longer name; ask for \`-P '\\b(a|b)\\b'\`).
 Verify every claim you report against the code at ${CODE}. Do not report style, wording, or things the brief already settles. Put each blocking problem in \`blocking\` as one plain sentence with the fix; put smaller points in \`notes\`. Set unit to "${u.toUpperCase()}".`
 phase('Check')
 const results = await parallel(UNITS.map(u => () => agent(prompt(u), { label: `check:${u}`, phase: 'Check', schema: SCHEMA })))
