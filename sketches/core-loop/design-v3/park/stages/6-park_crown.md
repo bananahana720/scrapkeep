@@ -6,8 +6,8 @@
 | --- | --- |
 | Stage and world | 6, The Highdraft (world 3), the last stage before the Mind |
 | Map id and display name | `park_crown`, "Highdraft: the crown" |
-| Warden | `mind` (the Mind's hand) on `spires`, variant `choir` (kept, `src/core/alpha_defs.gd:120`) |
-| Time of day | `dusk` (today a morning light, `src/presentation/world_look.gd:35`) |
+| Warden | `mind` (the Mind's hand) on `spires`, variant `choir` (kept, `DEFS` in `src/core/alpha_defs.gd`) |
+| Time of day | `dusk` (today a morning light, `src/presentation/world_look.gd`) |
 | Kind sheet | `design-v3/wardens/mind.md` |
 | Boards | stage board `park-6-park_crown` (panels p1 to p6); key art in the concept board `park-w3` |
 
@@ -43,7 +43,7 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 **The guardrail, checked.** `alcove_ledge` is the only `ancestral_puebloan` row. It has no `home`, its fragment is `ref_alcove_masonry`, and no event row names it as a site (PARK.md:230). The anchors for that stretch are the natural rock horns above the alcove (`alcove_horns`, society `none`); the masonry carries no hardpoint or post. In game the alcove builders are a fictional people; the reference fragment describes the building technique only.
 
-**Material read.** Red-orange sandstone going violet as the light fails; pale hoodoo caps; wet slickrock that mirrors the lightning. The Fleet in brass and soot. The ancients only in dull petrol enamel with uranium-glass green (#9dff3c) seams (`src/combat/warden_kit.gd:8-9`), which glow brighter as the sky darkens.
+**Material read.** Red-orange sandstone going violet as the light fails; pale hoodoo caps; wet slickrock that mirrors the lightning. The Fleet in brass and soot. The ancients only in dull petrol enamel with uranium-glass green (#9dff3c) seams (`src/combat/warden_kit.gd`), which glow brighter as the sky darkens.
 
 ## 2. The hero landmark and the Warden's mounting
 
@@ -51,13 +51,13 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 **Why 330 m and not PARK.md's 300 m.** The sight rule asks for 85% of open cells (PARK.md:474). The bajada is open, but the Alcove, Signal and Gauntlet buttes cast shadows. With the buttes turned so their long axes point at the Crown and slimmed to 90 to 120 m wide, a 300 m spire reached about 0.85 in my rough model and 330 m reached 0.854 over 774 cells. The margin is thin. If KD6's real test misses, the first fix is lowering the Signal Butte; the second is 360 m.
 
-**The mounting, `spires`.** Three perch spires stand in the bowl, 45 m from the Crown's axis and 78 m from each other, their tops 12 m above the bowl rim (24 m above its floor). The hand perches on one, its lens at 18 m, and every 8 s it flies to the next (today's choir cycle, `src/combat/warden.gd:63`; PARK.md:429). The flight is a 3 s arc that peaks 15 m above the perches, so a latched ball is dragged at about 28 m/s, the blazing tier. The open lens seat is the current perch. A stagger stops the flight clock (`warden.gd:349`); a stagger in flight knocks the hand down to the bowl floor (kind sheet section 3.2) and braces the hand against the ball's top habit (`warden.gd:535-540`).
+**The mounting, `spires`.** Three perch spires stand in the bowl, 45 m from the Crown's axis and 78 m from each other, their tops 12 m above the bowl rim (24 m above its floor). The hand perches on one, its lens at 18 m, and every 8 s it flies to the next (today's choir cycle, `ADAPT_CYCLE` in `src/combat/warden.gd`; PARK.md:429). The flight is a 3 s arc that peaks 15 m above the perches, so a latched ball is dragged at about 28 m/s, the blazing tier. The open lens seat is the current perch. A stagger stops the flight clock (`_step_choir()` in `warden.gd`); a stagger in flight knocks the hand down to the bowl floor (kind sheet section 3.2) and braces the hand against the ball's top habit (`_begin_stagger()` in `warden.gd`).
 
-**The arena.** The bowl is 600 m across and 12 m deep. The grading row is ground with a bowl stamp, so its footprint does not suppress the physical anchor posts. Its central 120 m engage disc rises only 1.916 m from the centre. The three perch anchors keep their original 45 m path and 18 m lens height. The perch rows build physical posts with no ground stamp, so their tips stay at 12 m while the fight floor remains continuous. The perch spires and the Crown are anchor fields: from the bowl floor beside a perch, its top is 24 to 33 m away, inside the 45 m rope (`src/movement/tuning.gd:18`). The collector catwalk at [145,470], 64 m high, is outside the engage disc. A perch line remains the direct drop-finisher anchor over the hand. The `crown_updraft` thermal rises 120 m on the bowl's west side for a pilot who glides.
+**The arena.** The bowl is 600 m across and 12 m deep. The grading row is ground with a bowl stamp, so its footprint does not suppress the physical anchor posts. Its central 120 m engage disc rises only 1.916 m from the centre. The three perch anchors keep their original 45 m path and 18 m lens height. The perch rows build physical posts with no ground stamp, so their tips stay at 12 m while the fight floor remains continuous. The perch spires and the Crown are anchor fields: from the bowl floor beside a perch, its top is 24 to 33 m away, inside the 45 m rope (`SPECS` in `src/movement/tuning.gd`). The collector catwalk at [145,470], 64 m high, is outside the engage disc. A perch line remains the direct drop-finisher anchor over the hand. The `crown_updraft` thermal rises 120 m on the bowl's west side for a pilot who glides.
 
-**Gates and bay.** The exit bank runs from z590 to z660, outside the engage disc, replacing the apron's 30 m vertical face. The high apron starts at z660 and the gates remain at z670.  The Crown Apron, a slickrock shelf north of the bowl at 30 m. Gates at z 670 facing +z. Moss's bay docks at [0, 600], 70 m behind the gates and inside their 110 m hold (`src/world/bay.gd:21-23`).
+**Gates and bay.** The exit bank runs from z590 to z660, outside the engage disc, replacing the apron's 30 m vertical face. The high apron starts at z660 and the gates remain at z670.  The Crown Apron, a slickrock shelf north of the bowl at 30 m. Gates at z 670 facing +z. Moss's bay docks at [0, 600], 70 m behind the gates and inside their 110 m hold (`src/world/bay.gd`).
 
-**Shipped apron (PW2, 2026-10-16): `crown_apron` at [0, 731.5].** At [0, 730.5] the apron plateau and `crown_exit_bank` both claimed the 2 m bake row z=660: a stamp edge counts as inside (`src/world/park/park_stamps.gd:127`) and the bake adds offsets (`tools/park_bake.gd:205`), so a 30 m high, 2 m thick wall stood 10 m before all three gates (terrain 52.9 m at z=660 against 21.9 and 22.9 m beside it). Moving the apron 1 m north leaves that row to the bank alone; `park_bake_spike_test` now fails any baked map with a one-cell wall like it.
+**Shipped apron (PW2, 2026-10-16): `crown_apron` at [0, 731.5].** At [0, 730.5] the apron plateau and `crown_exit_bank` both claimed the 2 m bake row z=660: a stamp edge counts as inside (`offset()` in `src/world/park/park_stamps.gd`) and the bake adds offsets (`_stamp_ground()` in `tools/park_bake.gd`), so a 30 m high, 2 m thick wall stood 10 m before all three gates (terrain 52.9 m at z=660 against 21.9 and 22.9 m beside it). Moving the apron 1 m north leaves that row to the bank alone; `park_bake_spike_test` now fails any baked map with a one-cell wall like it.
 
 **After the break.** The hand drops off its perch into the bowl and goes dark; the three lens seats go dark with it. The beam stays. No event starts in the next 20 s (PARK.md:311). The gates lead on to the Mind's own arena, which stays authored and small (PARK.md:381; `src/boss/mind.gd`), and after the Mind to the ending bowl (PARK.md veto 13).
 
@@ -420,7 +420,7 @@ Actual current win-log scan: 3/3 logs inspected, 0 get_rid lines. Ruling 26 PASS
 
 ## 11. The music arc
 
-The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`src/core/alpha_defs.gd:111`; `src/presentation/music_rows.gd:13`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md:280`).
+The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md:280`).
 
 | Where or what | What you hear | Rule |
 | --- | --- | --- |
@@ -430,10 +430,10 @@ The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`src/
 | Each needle strike | its land cue is a kick and crash on the bar the bolt lands on | G9, `on_bar` |
 | The cloudburst | `layer_rain_hats`: sixteenth hats while it holds | weather `music_layer` |
 | The Gauntlet, while a crew is live | the Fleet's anvil and brass | `SOUND-STORY.md:74` |
-| The landmark approach | the landmark hum under the band; the beam's hum rises as you near | `src/core/event_kinds.gd:847` |
+| The landmark approach | the landmark hum under the band; the beam's hum rises as you near | `landmark_hum`, a row of `WORLD_ROWS` in `src/core/event_kinds.gd` |
 | Engage | the Warden pivot | G3 |
 | Each charge | only the quote's wrong last note, held on sine for the 2 s charge; the occupied perch hums under it | kind sheet section 6 |
-| A stagger | the quote again, now naming the habit it braced (the choir's brace) | `src/combat/warden.gd:535-540` |
+| A stagger | the quote again, now naming the habit it braced (the choir's brace) | `_begin_stagger()` in `src/combat/warden.gd` |
 | Half broken; three quarters | the key lift; the sinister break | G7 |
 | The break | the unseal drop, then the rice-cooker clear | G2, G9 |
 | The hoodoo forest | `layer_crown_hoodoos` (stand-in tick; the music thread renders `music_layer_crown_hoodoos`) | row `music_layer`, section 17 |
@@ -487,19 +487,19 @@ Draft copy, one line each, in the voice of the lore lines (`SOUND-STORY.md:212-2
 
 The last thirteen rows are the authored pass of 17 October (section 17): the net-weavers and the Fleet's mooring crew as society rows, Andrew's "Now, light" (no new systems).
 
-Today's 3-2 lore lines (`src/core/lore_rows.gd:291-299`, "Tie your tools before the crown takes them" at `:295`) stay; the Crown is now literal.
+Today's 3-2 lore lines (`ROWS` in `src/core/lore_rows.gd`, "Tie your tools before the crown takes them") stay; the Crown is now literal.
 
 ## 13. What stays from today's stage
 
 | Kept | Where it lives |
 | --- | --- |
-| Packs `crown_cut`, `crown_anchor`, `crown_kites` | `src/core/alpha_defs.gd:116-120` |
-| Warden plating 190, health 1,400, posture curve 2.0 x 1.10, ram does not shatter | `alpha_defs.gd:114-115`, pressure row `alpha_defs.gd:65` |
-| Variant `choir`: the open lens moves every 8 s and a stagger braces against the top habit | `alpha_defs.gd:120`; `src/combat/warden.gd:32-34`, `:63-65`, `:535-540` |
-| Beacon seconds 25; scrap density 1.0; kill scrap 5 | `alpha_defs.gd:113` |
-| Music theme 2, ACE `highdraft_crown` | `alpha_defs.gd:111`; `music_rows.gd:13` |
-| The world 3 Warden band, 24.5 to 128 s | `tests/alpha_posture_bands_w23_test.gd:26-27` |
-| The Mind boss and its arena | `src/boss/mind.gd` (its own choir Warden, `:58`) |
+| Packs `crown_cut`, `crown_anchor`, `crown_kites` | `DEFS` in `src/core/alpha_defs.gd` |
+| Warden plating 190, health 1,400, posture curve 2.0 x 1.10, ram does not shatter | `DEFS` in `alpha_defs.gd`, pressure row `PRESSURE` in `alpha_defs.gd` |
+| Variant `choir`: the open lens moves every 8 s and a stagger braces against the top habit | `DEFS` in `alpha_defs.gd`; `src/combat/warden.gd`, `ADAPT_CYCLE` and `_begin_stagger()` in `warden.gd` |
+| Beacon seconds 25; scrap density 1.0; kill scrap 5 | `DEFS` in `alpha_defs.gd` |
+| Music theme 2, ACE `highdraft_crown` | `DEFS` in `alpha_defs.gd`; `ROWS` in `music_rows.gd` |
+| The world 3 Warden band, 24.5 to 128 s | `WORLDS` and `WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd` |
+| The Mind boss and its arena | `src/boss/mind.gd` (its own choir Warden, `_warden_spec()` in `mind.gd`) |
 
 The shipped greybox changes the map id to `park_crown`, the heading to +z and the authored time of day to dusk. The authored Warden requests the spires mounting and `reach_m` 120. KF8-WIRE owns the runtime mounting and ring connection. This greybox record judges traversal and engagement; it does not qualify the flying-hand mechanism or Warden duration.
 
@@ -507,13 +507,13 @@ The shipped greybox changes the map id to `park_crown`, the heading to +z and th
 
 | Test | What it pins today | After |
 | --- | --- | --- |
-| `tests/highdraft_crown_zone_test.gd` | slots, the net deck, islands at least NET_H + 24 (`:11`) | replaced by `tests/park_park_crown_test.gd` (KD6, shipped 11 October 2026: bake and graph freshness, waymark order, pocket roles and pay, the landmark and Warden rows, the toppled route, the lines file) |
+| `tests/highdraft_crown_zone_test.gd` | slots, the net deck, islands at least NET_H + 24 | replaced by `tests/park_park_crown_test.gd` (KD6, shipped 11 October 2026: bake and graph freshness, waymark order, pocket roles and pay, the landmark and Warden rows, the toppled route, the lines file) |
 | `tests/park_table_test.gd` | valid map type for each landed park file | fixed upstream at 1f09581; the named smoke checks this candidate without a KD6 edit |
-| `tests/crown_warden_bot_test.gd` | the skipper breaks the stage 6 choir Warden (`:10`) | pending KF8-WIRE: this candidate measures the base mind/choir encounter |
-| `tests/warden_mind_brace_test.gd` | the hand's brace is bounded (`:8`) | unchanged rule; add a case with the hand in flight |
-| `tests/warden_variants_test.gd` | variants reach the Warden (`:7`) | `choir` stays on stage 6 only |
+| `tests/crown_warden_bot_test.gd` | the skipper breaks the stage 6 choir Warden | pending KF8-WIRE: this candidate measures the base mind/choir encounter |
+| `tests/warden_mind_brace_test.gd` | the hand's brace is bounded | unchanged rule; add a case with the hand in flight |
+| `tests/warden_variants_test.gd` | variants reach the Warden | `choir` stays on stage 6 only |
 | `tests/alpha_posture_bands_w23_test.gd` | stage 6 inside the world 3 band | re-measured. PARK.md:444 lists stages 2, 3 and 5; the spires mounting changes stage 6's fight too, so add it |
-| The ending fly-over | copies the Highdraft terrain and hides its grid floor (`src/ui/ending_sequence.gd:233-234`) | reads the park terrain; checked in KD7 |
+| The ending fly-over | copies the Highdraft terrain and hides its grid floor (`_hide_grid_floor()` in `src/ui/ending_sequence.gd`) | reads the park terrain; checked in KD7 |
 
 ## 14. Storyboard frames
 
