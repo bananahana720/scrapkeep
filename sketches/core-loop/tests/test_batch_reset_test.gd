@@ -77,6 +77,8 @@ const SkillBand := preload("res://tools/skill_band.gd")
 const TraversalLine := preload("res://tools/traversal_line.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
+const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
@@ -194,7 +196,16 @@ func _run() -> void:
 	Threat.set_look("classic")
 	Threat.Painter._held_looks["plain"] = StandardMaterial3D.new()
 	Threat.Painter._warmed = true
+	Projectile._shell_mesh = SphereMesh.new()
+	Projectile._shell_material = StandardMaterial3D.new()
+	Projectile._rim_quad = QuadMesh.new()
 	Projectile._held_rim = StandardMaterial3D.new()
+	AmbientLife._painted[StandardMaterial3D.new()] = StandardMaterial3D.new()
+	WorkMachines._painted[BoxMesh.new()] = BoxMesh.new()
+	t.check("WorkMachines.rows_for reads the park_dam rows before reset", not WorkMachines.rows_for("park_dam").is_empty())
+	t.check("AmbientLife, WorkMachines and Projectile hold their caches before reset",
+		not AmbientLife._painted.is_empty() and not WorkMachines._painted.is_empty() and not WorkMachines._rows.is_empty()
+		and Projectile._shell_mesh != null and Projectile._shell_material != null and Projectile._rim_quad != null)
 	# Dirty W46-T3 statics: world, screens, background-task caches, arena ahead builds, warnings and overrides.
 	HazardHits.plants = ["skip_enemies"]
 	ParkTerrain.draw_regions = false
@@ -299,6 +310,10 @@ func _run() -> void:
 		and Threat.Painter._held_looks.is_empty() and Threat.Painter._materials.is_empty()
 		and Threat.Painter.materials_built == 0 and not Threat.Painter._warmed)
 	t.eq("Projectile._held_rim resets to null", Projectile._held_rim, null)
+	t.check("Projectile.reset_for_tests drops its shell mesh, shell material and rim quad",
+		Projectile._shell_mesh == null and Projectile._shell_material == null and Projectile._rim_quad == null)
+	t.check("AmbientLife.reset_for_tests clears _painted", AmbientLife._painted.is_empty())
+	t.check("WorkMachines.reset_for_tests clears _rows and _painted", WorkMachines._rows.is_empty() and WorkMachines._painted.is_empty())
 	t.check("HazardHits.plants clears on reset", HazardHits.plants.is_empty())
 	t.check("ParkTerrain resets draw_regions and build_tasks", ParkTerrain.draw_regions
 		and ParkTerrain.build_tasks == maxi(1, OS.get_processor_count() / 2))

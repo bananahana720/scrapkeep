@@ -347,6 +347,10 @@ static func prepare(node: Node) -> void:
 static var _painted := {}
 
 
+static func reset_for_tests() -> void:
+	_painted.clear()
+
+
 static func _vertex_painted(mat: BaseMaterial3D) -> BaseMaterial3D:
 	if not _painted.has(mat):
 		var copy := mat.duplicate() as BaseMaterial3D
