@@ -232,7 +232,8 @@ func _check_closed_reach_ins(t) -> void:
 func _check_ball_reach_ins(t) -> void:
 	t.eq("a planted dotted and quoted ball read is caught",
 		SourceScan.search(t, BALL_PLANT, BALL_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["rigid", "visual_root"])
-	t.eq("a planted probe read is caught", SourceScan.search(t, PROBE_PLANT, PROBE_REACH).size(), 2)
+	t.eq("a planted probe read is caught",
+		SourceScan.search(t, PROBE_PLANT, PROBE_REACH).map(func(m: RegExMatch): return m.get_string()), ["\tball._" + "probe", "\tvar p = ball.get(\"_" + "probe"])
 	var roots := ["res://src", "res://tests", "res://tools"]
 	var rows := SourceScan.captures(t, roots, BALL_REACH)
 	var hits: Array = []
