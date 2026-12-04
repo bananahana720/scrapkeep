@@ -185,7 +185,7 @@ Every pilot today rolls in the same clear bubble. `shell_base.spherical()` build
 
 **What the mecha changes.** The lattice outline replaces the glass rim as the "ball" read. Each pilot's machinery moves from behind the glass to the outside of the outline, on the weapon ring and on level carriers (§2, §4), where it shows. The pilot sits at half the ball's height, centred, seen through open gaps and not through glass.
 
-The tests pin the glass too. `tests/hero_assets_test.gd:190-198` requires a radius 0.98 glass hull of more than 500 vertices, so unit HOBERMAN-BASE re-pins it (§9).
+The tests pin the glass too. The `<shell> sphere` check in `_check_models` (`tests/hero_assets_test.gd`) requires a radius 0.98 glass hull of more than 500 vertices on the three VD-01 glass shells, and HOBERMAN-BASE (PD-0) added the `<shell> lattice` and `neutral lattice` checks for Hoberman shells (§9).
 
 ## 2. Build rules
 
@@ -440,7 +440,7 @@ The full unit briefs, with GOAL, VERIFY counts, TIMEBOX and merge order, are `P-
   - `src/presentation/hero_assets.gd`: the `copper` row in `SLOTS`, and in `_steer_pod` the WeaponRing yaw to the aim and the gimbal counter-tilt.
   - `src/build/accretion.gd`: chunk slot snap and `SHELL_PER_CLASS` for Hoberman shells.
   - `tools/look_subjects.gd`: 18 rows.
-  - `tests/hero_assets_test.gd:180-204`: re-pin the glass-hull check (`:190-198`) to a lattice check (Core outer radius 0.95 to 0.985, no `glass` slot; Pod > Gyro and Pod > Dome > Pilot kept), and widen the paint-colour check (`:172, :205`) for §6's enamels.
+  - `tests/hero_assets_test.gd` (`_check_models`): re-pin the glass-hull check (`<shell> sphere`) to a lattice check (`_lattice_ok`: Core outer radius 0.95 to 0.985, no `glass` slot; Pod > Gyro and Pod > Dome > Pilot kept), and widen `paint_set` for §6's enamels.
   - A new `tests/cage_contract_test.gd`. The name stays so `P-UNITS.md` and `CUSTOMIZE.md` keep their references.
 - **ACCEPTANCE:**
   - The neutral shell built by `hoberman()` passes `asset:inspect` under `shell` (11,000 tris, 10 draws). The REPORT gives its tri count at 2, 3 and the §0.7 density of X-pairs per link, and the pairs per link that fit the 6,600 target (§5 budget check).
