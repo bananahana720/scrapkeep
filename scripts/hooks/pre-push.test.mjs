@@ -756,13 +756,10 @@ test("the default-branch base of a landing push fails when git fails or gives no
   const nowhere = mkdtempSync(path.join(os.tmpdir(), "pre-push-no-repo-"));
   scratchDirs.push(nowhere);
   assert.throws(() => mainBase(gate, { cwd: nowhere }), /git for-each-ref .* failed/);
-  const fakeGit = (mergeBase) => (_cmd, args) =>
-    args[0] === "for-each-ref"
-      ? {
-          status: 0,
-          stdout: "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n",
-        }
-      : mergeBase;
+  const fakeGit =
+    (reply, refs = "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n") =>
+    (_cmd, args) =>
+      args[0] === "for-each-ref" ? { status: 0, stdout: refs } : reply;
   assert.throws(
     () => mainBase(gate, { spawn: fakeGit({ status: 0, stdout: "\n" }) }),
     /git merge-base gave no commit id/,
@@ -771,6 +768,18 @@ test("the default-branch base of a landing push fails when git fails or gives no
     () => mainBase(gate, { spawn: fakeGit({ status: 1, stdout: "", stderr: "fatal: odd" }) }),
     /git merge-base .*failed: fatal: odd/,
   );
+  for (const [reply, wrong] of [
+    [{ status: 0, stdout: "\n" }, /git symbolic-ref gave no ref for origin\/HEAD: ""/],
+    [
+      { status: 1, stdout: "", stderr: "fatal: odd" },
+      /git symbolic-ref -q refs\/remotes\/origin\/HEAD failed: fatal: odd/,
+    ],
+    [
+      { status: 128, stdout: "", stderr: "fatal: not a git repository" },
+      /git symbolic-ref -q refs\/remotes\/origin\/HEAD failed: fatal: not a git repository/,
+    ],
+  ])
+    assert.throws(() => mainBase(gate, { spawn: fakeGit(reply, ""), errLog: assert.fail }), wrong);
   g("remote", "set-head", "origin", "--delete");
   assert.equal(
     mainBase(gate, { cwd: work, errLog }),
@@ -815,7 +824,7 @@ test("a landing push with no single merge base with the default branch says in o
   gatePushPasses(work, lonely, landed, skipped);
 });
 
-test("a landing push when the remote names no default branch says in one line that it skipped that comparison, and passes", () => {
+test("a landing push when the remote names no default branch, or one this clone lacks, says in one line that it skipped that comparison and why, and passes", () => {
   const { work, g, write, commit, landed } = landingRepo();
   g("remote", "set-head", "origin", "--delete");
   write("tools/run.sh", "echo next\n");
@@ -826,6 +835,13 @@ test("a landing push when the remote names no default branch says in one line th
   const skipped = `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`;
   assert.deepEqual(said, [skipped]);
   gatePushPasses(work, next, landed, skipped);
+
+  g("remote", "set-head", "origin", "main");
+  g("update-ref", "-d", "refs/remotes/origin/main");
+  assert.equal(mainBase(gate, { cwd: work, errLog: (line) => said.push(line) }), null);
+  const dangling = `pre-push: did not compare the lint lists of ${next} with the remote's default branch: origin/HEAD names refs/remotes/origin/main, which this clone does not have (git fetch origin, or git remote set-head origin --auto)`;
+  assert.deepEqual(said, [skipped, dangling]);
+  gatePushPasses(work, next, landed, dangling);
 });
 
 test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {
