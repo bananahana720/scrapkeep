@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Dig probe (ALPHA-PLAN P1): a raised overlay floor drops with the ball on it. The ball
-# settles on the overlay and agrees with terrain.height; the overlay is erased and its
-# collider follows it the cave-in way (a finished body parked, map_gorge.gd apply_swap);
-# the ball reaches the lower floor within 120 physics frames and agrees again.
 # Evidence limit: headless physics on a probe map; no camera or feel claim.
 
 const Terrain := preload("res://src/world/terrain.gd")
