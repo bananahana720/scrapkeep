@@ -417,13 +417,8 @@ func _lay_wake(landing: Vector3) -> void:
 	commit_cannon("lane", landing + back * 10.0, landing, reach, Weapons.LANE_DAMAGE * WAKE_DAMAGE, "item_proc")
 
 
-func cannon_audio():
-	var presentation = ctx.root.get("presentation")
-	return presentation.audio if presentation != null else null
-
-
 func _cannon_note(entry: Dictionary) -> void:
-	var audio = cannon_audio()
+	var audio = ctx.audio()
 	if audio != null:
 		var kind: String = {"weapon": "cannon_weapon", "line": "cannon_line_live", "drop_or_slam": "cannon_smash"}.get(entry["source"], "cannon_live")
 		if entry["family"] == "split_lane" and entry["source"] == "special" and not entry["options"].has("budget"):
@@ -475,7 +470,7 @@ func _cannon_line_fire(fraction: float, mult: float, target: Node3D) -> void:
 		{"warn": Weapons.LANE_CHARGE_WARN, "live": Weapons.LANE_CHARGE_LIVE,
 		"from": from, "dir": (to - from).normalized(), "ahead": from.distance_to(to), "forced": target,
 		"discovery": "cannon_lane_charge"})
-	var audio = cannon_audio()
+	var audio = ctx.audio()
 	if audio != null:
 		audio.cannon_line(ctx.player.chain.combo)
 
@@ -502,7 +497,7 @@ func _cannon_recital(family: String, at: Vector3) -> void:
 	if _recital_index == MindAttacks.FAMILIES.size():
 		_recital_index = 0
 		combat.discover("cannon_recital", at)
-		var audio = cannon_audio()
+		var audio = ctx.audio()
 		if audio != null:
 			audio.cannon_motif("cannon_recital", true)
 

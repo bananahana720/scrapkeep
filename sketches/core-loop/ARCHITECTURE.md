@@ -83,7 +83,7 @@ Every `var` declared on `src/core/context.gd` (checked by `npm run check:docs`):
 | `_hit_stop` | `Callable` | `Context._init()` | Private callback from `game.gd` backing `hit_stop(seconds)`. |
 | `_burst` | `Callable` | `Context._init()` | Private callback from `game.gd` (`FxLibrary.burst`) backing `burst(...)`. |
 
-Helper methods on `Context`: `build_module()`, `aim_origin()`, `aim_forward()`, `heading()`, `can_spawn()`, `break_props(at, radius, source)`, `hit_stop(seconds)`, and `burst(parent, id, at, count, tint, toward, isolate)`.
+Helper methods on `Context`: `build_module()`, `audio()`, `aim_origin()`, `aim_forward()`, `heading()`, `can_spawn()`, `break_props(at, radius, source)`, `hit_stop(seconds)`, and `burst(parent, id, at, count, tint, toward, isolate)`.
 
 ## `GameEvents` signal groups
 

@@ -217,8 +217,7 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 func _ring_ready() -> void:
 	var hud := get_parent()
 	var game = hud.get("game") if hud != null else null
-	var presentation = game.get("presentation") if game != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	var audio = game.audio() if game != null else null
 	if audio != null and audio.has_method("play"):
 		audio.play("ability_ready", 0.0, 1.0, "UI")
 

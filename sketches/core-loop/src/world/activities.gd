@@ -885,8 +885,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rotation.y = -spec.get("turn", 0) * PI * 0.5
 	s.view = ActivityView.new()
 	s.add_child(s.view)
-	var presentation: Node = ctx.root.get_node_or_null("Presentation")
-	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null
+	var tell_audio = ctx.audio() if not s.interior.is_empty() else null
 	s.view.build(String(s.rule.cue.view) if s.rule.has("cue") else id, float(s.rule["ring"]), spec.get("tell", {}), tell_audio)
 	if s.rule.has("bundle"):
 		_build_pocket(s, spec)
@@ -1578,11 +1577,11 @@ func _advance_hazards(s: Site, delta: float, ball: Vector3) -> void:
 func _cue(s: Site, phase: String) -> void:
 	var kind := String(s.rule.cue[phase])
 	var row := EventKinds.row(kind)
-	var presentation: Node = ctx.root.get_node_or_null("Presentation")
-	if presentation != null:
-		presentation.audio.play(kind)
-		if presentation.audio.has_method("activity_cue"):
-			presentation.audio.activity_cue(s.id, phase)
+	var audio = ctx.audio()
+	if audio != null:
+		audio.play(kind)
+		if audio.has_method("activity_cue"):
+			audio.activity_cue(s.id, phase)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
 	s.phase_view = ActivityView.shape_glyph(String(row.shape), row.color)
@@ -2607,9 +2606,9 @@ func _raise_guard(w: MendWard, ball: Vector3) -> void:
 
 
 func _ward_cue(kind: String) -> void:
-	var presentation: Node = ctx.root.get_node_or_null("Presentation")
-	if presentation != null:
-		presentation.audio.play(kind)
+	var audio = ctx.audio()
+	if audio != null:
+		audio.play(kind)
 
 
 func _watch_plate(p: LorePlate, ball: Vector3) -> void:
@@ -2634,7 +2633,7 @@ func read_plate(p: LorePlate) -> bool:
 	var codex = ctx.get("codex")
 	if codex == null or not codex.file_note(p.note):
 		return false
-	var presentation: Node = ctx.root.get_node_or_null("Presentation")
-	if presentation != null:
-		presentation.audio.play("interaction_found", 0.0, 1.0, "SFX", "lore_found")
+	var audio = ctx.audio()
+	if audio != null:
+		audio.play("interaction_found", 0.0, 1.0, "SFX", "lore_found")
 	return true

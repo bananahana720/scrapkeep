@@ -481,8 +481,7 @@ func _end_voice() -> void:
 
 
 func _audio():
-	var presentation = _game.get("presentation") if _game != null else null
-	return presentation.get("audio") if presentation != null else null
+	return _game.audio() if _game != null else null
 
 
 func _present(speaker: String, words: String, voice_s: float) -> void:

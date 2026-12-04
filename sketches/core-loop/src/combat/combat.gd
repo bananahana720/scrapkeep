@@ -1803,8 +1803,7 @@ static func fused_bits(bits: int) -> int:
 
 
 func _pike_cue() -> void:
-	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	var audio = ctx.audio() if ctx != null else null
 	if audio != null:
 		audio.play("shot_pierce", 0.0, 1.0, "SFX", String(ShotBits.TABLE["pierce"]["sound"]))
 
@@ -2294,8 +2293,7 @@ func _bit_tell(acts: int, bolt: Dictionary, point: Vector3) -> void:
 	var bit_name := String(ShotBits.names(acts)[0])
 	effects.bit_hit(bit_name, point, bolt["dir"], _bit_aim(bit_name, bolt, point),
 		float(bolt.get("split_angle_deg", Bolts.SPLIT_ANGLE_DEG)))
-	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	var audio = ctx.audio() if ctx != null else null
 	if audio != null:
 		audio.play("shot_" + String(ShotBits.names(acts)[0]), 0.0, 1.0, "SFX", sound)
 

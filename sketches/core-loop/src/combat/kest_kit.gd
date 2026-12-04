@@ -591,7 +591,7 @@ func _step_payloads(delta: float) -> void:
 		if roll_log.size() >= LOG_CAP:
 			roll_log.pop_front()
 		roll_log.append({"at": roll["at"], "index": roll["index"]})
-		var audio = ctx.root.presentation.audio if ctx.root.get("presentation") != null else null
+		var audio = ctx.audio()
 		if audio != null:
 			audio.kest_roll(NOTES[posmod(roll_log.size() - 1, NOTES.size())])
 		_rolls.erase(roll)
@@ -639,7 +639,7 @@ func kest_cage_state() -> Dictionary:
 
 
 func _sound(sound: String, grid := true, pitch := 1.0) -> void:
-	var audio = ctx.root.presentation.audio if ctx.root.get("presentation") != null else null
+	var audio = ctx.audio()
 	if audio == null:
 		return
 	var kind := "line_skill_fired" if sound.begins_with("cable_") else "ultimate_peak"

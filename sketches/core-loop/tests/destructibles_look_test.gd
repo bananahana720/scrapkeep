@@ -50,6 +50,9 @@ class FakePres extends RefCounted:
 class FakeRoot extends Node3D:
 	var presentation: FakePres
 
+	func audio():
+		return presentation.audio
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -343,7 +346,7 @@ func _module_sounds() -> void:
 	real_ctx.root = stub_root
 	var wired := _make(_rows(2, func(i: int) -> int: return i + 1), {"ctx": real_ctx, "root": stub_root})
 	wired.on_blast(Vector3(3.0, 2.0, 0.0), 60.0, "test", 1, 5)
-	t.check("F: the game's audio plays via ctx.root.presentation.audio when no sfx key is given", audio.heard.size() == 2 and "destructible_wood" in audio.heard and "destructible_scrap" in audio.heard, str(audio.heard))
+	t.check("F: the game's audio plays via ctx.root.audio() when no sfx key is given", audio.heard.size() == 2 and "destructible_wood" in audio.heard and "destructible_scrap" in audio.heard, str(audio.heard))
 	wired.queue_free()
 	stub_root.queue_free()
 

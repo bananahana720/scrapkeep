@@ -90,6 +90,16 @@ func run(t) -> void:
 	t.eq("src declares bus name constants only in mix_rows.gd", bus_const_hits, [])
 	t.eq("src writes res://assets/music_ace/ only in music_rows.gd", ace_root_hits, [])
 
+	var audio_lookup := "presentation\\.audio\\b|get\\(\"audio\"\\)|\"presentation\", \"audio\"|get_node_or_null\\(\"Presentation\"\\)"
+	var audio_lookup_files := SourceScan.matching(t, ["res://src"], audio_lookup)
+	audio_lookup_files.sort()
+	t.eq("src reaches the audio node only through Game.audio(), ctx.audio() and Presentation's children", audio_lookup_files, [
+		"res://src/game.gd",
+		"res://src/presentation/companion_body.gd",
+		"res://src/presentation/spillway_story.gd",
+		"res://src/presentation/title_stage.gd",
+	])
+
 	var presentation := "res://src/presentation/"
 	var riff_files: Array = []
 	for path in src_files:

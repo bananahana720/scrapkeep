@@ -66,6 +66,10 @@ func build_module() -> Node:
 	return get_meta("build") if has_meta("build") else null
 
 
+func audio():
+	return root.audio() if root != null and root.has_method("audio") else null
+
+
 func aim_origin() -> Vector3:
 	return camera.aim_origin()
 

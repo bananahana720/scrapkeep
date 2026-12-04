@@ -79,6 +79,7 @@ For the complete, lint-checked inventory of all `Context` fields (including `buf
 | `heading()` | `Vector3` | the level direction the player faces (the view's yaw, no pitch, unit length); the read side of `camera.snap(heading)`. Simulation code calls this, never the camera's basis |
 | `hit_stop(seconds)` | method | a short freeze for weight; capped at 60 ms, never stacks, only in play |
 | `burst(parent, id, at, count, tint, toward, isolate)` | method | one particle burst from the effect library, spawned at once under `parent`; returns the node, or `null` with no library handed in (a headless test). Combat, the boss and the world call this, or `Enemy.burst`, which combat hands `ctx.burst`, instead of loading `presentation/fx_library.gd` |
+| `audio()` | method | the game's audio node through `root.audio()`, or `null` when the root is not a game (a headless test) or before the game has built its presentation. Code that holds a ctx calls this; code that holds the game calls `game.audio()` |
 
 Flow states, as `state_name()` returns them: `title`, `class_select`, `stage`, `beacon`, `gates`, `launch`, `boss`, `victory`, `summary` and `dead`. `in_play()` is true for `stage`, `beacon`, `gates`, `launch` and `boss`.
 
@@ -727,7 +728,7 @@ A slot's charge cap and cooldown scale take two layers: upgrade-tree picks chang
 - **armed.** `workshop.armed` is false in test mode, so no screen opens and nothing is held unless a test sets it.
 - **The pick.** Opens deferred on `tree_offered` while in play, for `tree.path().size() + 1`. It calls `tree.pick(id)` and nothing else; a pending next depth reopens at once. `pick.chosen(index)` and `pick.later` are its signals; `workshop.open_pick()` opens a pending pick on demand (the counter's pick plate).
 - **The counter.** Opens when `should_open_counter(shop.inside, near_moss, speed)` holds (in reach, under `PULL_UP` 4 m/s, re-armed after leaving reach). It parks the ball with `player.set_frozen(true)` and releases it on leave, a retry or leaving play. `counter.acted(fact, record)` carries every verb's result record with its `LOOT_ROWS` fact; a refusal of any verb is `shop_refused`.
-- **Sound.** Shop facts play their `LOOT_ROWS` stand-in through `presentation.audio.play(fact, 0, pitch, "UI", row.sound)` when that method exists. A talk beat's pitch is its babble `root` relative to D3.
+- **Sound.** Shop facts play their `LOOT_ROWS` stand-in through `game.audio().play(fact, 0, pitch, "UI", row.sound)` when that method exists. A talk beat's pitch is its babble `root` relative to D3.
 - **Words.** The calm-screen budget is 40 words per screen, counted by `word_budget.gd` over the workshop layer. The fight HUD budget (25) is unchanged.
 - **Tests.** `ui_workshop_pick_test`, `ui_workshop_shop_test` and `ui_workshop_bay_test`; the input helper is `tests/support/push.gd`.
 
