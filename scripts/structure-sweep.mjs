@@ -15,6 +15,7 @@ const UNIT_ID = /(?<![A-Za-z0-9-])[A-Z][0-9]{1,2}(?![A-Za-z0-9])/g;
 const LINE_CITATION = /\blines? [0-9]+|\.[a-z]{2,4}:[0-9]+|#L[0-9]+/i;
 const ITEM_CITATION = /\bitems? [0-9]+/i;
 const BLOCKS = ["counts", "rounds"];
+const KIND_TABLE = "The kind letters";
 const FIX = "node scripts/structure-sweep.mjs --write";
 const NO_LINES =
   "a line number goes stale when another unit lands, so name the function or give a `git grep` pattern instead";
@@ -48,6 +49,17 @@ function poolRowsOf(unit, pool) {
   return pool
     .filter((row) => unitsNamed(row.unit).includes(unit))
     .map((row) => (row.unit === unit ? row.id : `${row.id} (part)`));
+}
+
+function kindLetters(page) {
+  const start = page.indexOf(KIND_TABLE);
+  if (start < 0) return null;
+  const rows = [];
+  for (const line of page.slice(start).split("\n").slice(1)) {
+    if (line.startsWith("|")) rows.push(line);
+    else if (rows.length) break;
+  }
+  return new Set(rows.map((line) => /^\| ([A-Z]) \|/.exec(line)?.[1]).filter(Boolean));
 }
 
 export function render(pool, units) {
@@ -85,6 +97,7 @@ export function check({ page, pool, units }) {
   const findings = [];
   const fail = (file, line, message) => findings.push({ level: "failure", file, line, message });
   const stageOf = new Map(units.map((unit) => [unit.unit, unit.stage]));
+  const kinds = kindLetters(page);
   const handWritten = BLOCKS.reduce((text, name) => text.replace(blockPattern(name), ""), page);
   const repeated = (rows, key, file) => {
     const seen = new Set();
@@ -159,6 +172,12 @@ export function check({ page, pool, units }) {
         `${row.id} is "${row.status}" and ${PAGE} does not name it outside the generated blocks; give its reason there`,
       );
     }
+    if (kinds && !row.kind.split("+").every((letter) => kinds.has(letter)))
+      fail(
+        POOL,
+        row.line,
+        `${row.id} has kind "${row.kind}"; use the letters of the kind table on ${PAGE}, joined with + for two kinds`,
+      );
     const cited = row.id.startsWith("LEAD-") && LINE_CITATION.exec(row.finding);
     if (cited) fail(POOL, row.line, `${row.id} says "${cited[0]}"; ${NO_LINES}`);
   }
@@ -174,6 +193,13 @@ export function check({ page, pool, units }) {
         `the "${name}" block does not match pool.tsv and units.tsv; run ${FIX}`,
       );
   }
+
+  if (!kinds)
+    fail(
+      PAGE,
+      1,
+      `the page has no table after a line starting "${KIND_TABLE}"; it defines the pool's kinds`,
+    );
 
   page.split("\n").forEach((line, index) => {
     const found = LINE_CITATION.exec(line);

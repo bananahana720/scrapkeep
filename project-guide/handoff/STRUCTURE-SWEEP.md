@@ -137,7 +137,7 @@ Twelve read-only surveys, each of one part of the repository at commit `23e93551
 
 [pool.tsv](shared/structure-sweep/pool.tsv) has one row for each of the 218 findings and one for each lead a review or a writer raised since (ids that start with `LEAD-`): its id, its survey file, its kind, its risk, its status, the unit once it has one, and the finding in one line. A finding of two kinds joins their letters with `+`. The status is one of `open`, `in flight` (a unit that has not landed is working on it), `landed`, `closed` or `waits on Andrew`; a row that is closed or waits on Andrew has its reason on this page. The unit cell names every unit that worked on the row, in a few words when units did parts of it. It is the one place a finding's status lives; change the row in the same turn as the work. [units.tsv](shared/structure-sweep/units.tsv) has one row for each unit: what it did, its writer, its pull request, its stage (`with writer`, `in review` or `landed`) and notes; a pull request number lives there and nowhere in the pool. A lead is as true as it was when it was raised: confirm it with `git grep` before acting on it. A lead names a function or gives a `git grep` pattern and never a line number, because a line number goes stale when the next unit lands; the check refuses one. For the same reason this page never cites a place in one of its own lists by number: it names the finding or the decision, and the check refuses a numbered citation.
 
-The kind letters, used in the surveys and the pool:
+The kind letters, used in the surveys and the pool (the check refuses a pool row whose kind is not a letter of this table):
 
 | Letter | Means |
 | --- | --- |
