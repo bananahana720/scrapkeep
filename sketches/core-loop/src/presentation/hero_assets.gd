@@ -5,6 +5,7 @@ const Groups := preload("res://src/core/groups.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const BeaconLook := preload("res://src/presentation/beacon_look.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
@@ -2797,14 +2798,14 @@ func _dress_mast(warden) -> void:
 	var beacon = ctx.flow.beacon
 	if not is_instance_valid(beacon):
 		return
-	if beacon.clamp_seat() != null:
-		_clamp_lantern(warden, beacon.clamp_seat())
+	if beacon.look.clamp_seat() != null:
+		_clamp_lantern(warden, beacon.look.clamp_seat())
 		return
 	for child in beacon.get_children():
 		if not child is MeshInstance3D or not child.mesh is CylinderMesh:
 			continue
 		var cylinder: CylinderMesh = child.mesh
-		if not is_equal_approx(cylinder.height, beacon.MAST_HEIGHT):
+		if not is_equal_approx(cylinder.height, BeaconLook.MAST_HEIGHT):
 			continue
 		var centre: Vector3 = child.to_local(warden.family_point_at())
 		if Vector2(centre.x, centre.z).length() > 0.001 or not child.global_basis.get_scale().is_equal_approx(Vector3.ONE):

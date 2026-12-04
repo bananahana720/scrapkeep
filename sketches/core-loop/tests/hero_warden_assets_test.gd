@@ -47,7 +47,7 @@ func _physics_process(_delta: float) -> bool:
 	ticks += 1
 	if ticks == 1:
 		check_chunk_asset(game.presentation.hero_assets)
-		lantern = game.flow.beacon.clamp_seat()
+		lantern = game.flow.beacon.look.clamp_seat()
 		if lantern != null:
 			frame_original = frame_snapshot()
 		for child in game.flow.beacon.get_children():
@@ -300,7 +300,7 @@ func check_mast(hook, warden) -> void:
 				check("original taper at segment end", absf((cylinder.bottom_radius if y < 0 else cylinder.top_radius) - expected) < 0.00001)
 	print("MAST_CLEARANCE ", warden.family, " ", minimum)
 	check("entire support outside fixed sphere", minimum >= Warden.FAMILY_POINT_RADIUS and segments == 2 and rails == 6)
-	check("lamp and ring retained", game.flow.beacon._core.is_inside_tree() and game.flow.beacon._core.layers != 0 and game.flow.beacon._ring.is_inside_tree() and game.flow.beacon._ring.layers != 0)
+	check("lamp and ring retained", game.flow.beacon.look._core.is_inside_tree() and game.flow.beacon.look._core.layers != 0 and game.flow.beacon.look._ring.is_inside_tree() and game.flow.beacon.look._ring.layers != 0)
 
 
 func check_lantern(hook, warden) -> void:
@@ -314,7 +314,7 @@ func check_lantern(hook, warden) -> void:
 	var clearance: float = Clearance.surface_clearance(warden.family_point_at(), Clearance.triangles(beacon.get_node("LanternFrame")))
 	print("LANTERN_CLEARANCE ", warden.family, " ", snappedf(clearance, 0.001))
 	check("weak point clears the lantern frame", clearance >= Warden.FAMILY_POINT_RADIUS)
-	check("lamp and ring retained", beacon._core.is_inside_tree() and beacon._core.layers != 0 and beacon._ring.is_inside_tree() and beacon._ring.layers != 0)
+	check("lamp and ring retained", beacon.look._core.is_inside_tree() and beacon.look._core.layers != 0 and beacon.look._ring.is_inside_tree() and beacon.look._ring.layers != 0)
 
 
 # Every node under the lantern frame with its mesh, material, transform, layers and shadow: a runtime cut or

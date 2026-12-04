@@ -2062,12 +2062,12 @@ test("L23 fails when it reads no script under src/core", () => {
     );
 });
 
-test("L23 passes the checked-out tree against its list, which holds the two core scripts that build or read screen and drawing objects", () => {
+test("L23 passes the checked-out tree against its list, which holds the one core script that builds or reads screen and drawing objects", () => {
   const baseline = JSON.parse(
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );
   const raw = lintSketch("core-loop").filter((item) => item.rule === "L23");
-  assert.deepEqual(baselineFrom(raw).L23, [`${l23Core}/beacon.gd`, `${l23Core}/word_budget.gd`]);
+  assert.deepEqual(baselineFrom(raw).L23, [`${l23Core}/word_budget.gd`]);
   assert.deepEqual(baseline.L23, baselineFrom(raw).L23);
   assert.deepEqual(
     applyBaseline(raw, { L23: baseline.L23 }, () => true),

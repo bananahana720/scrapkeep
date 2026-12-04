@@ -7,7 +7,7 @@ const DECLARATION := "(?m)^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*(?
 const DECLARED := {
 	"src/build/tier_mark.gd": ["_torus"],
 	"src/combat/dispatcher.gd": ["_append_box"],
-	"src/core/beacon.gd": ["_torus_mesh"],
+	"src/presentation/beacon_look.gd": ["_torus_mesh"],
 	"src/presentation/craft/camp_craft_meshes.gd": ["add_bevel_box"],
 	"src/presentation/craft/enemy_boss_craft.gd": ["_bevel_box", "_bevel_cyl", "_bevel_ring"],
 	"src/presentation/craft/hero_kitbash_sculptor.gd": ["add_beveled_annulus", "add_chamfered_plate", "add_chamfered_prism"],

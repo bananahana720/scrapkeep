@@ -10,11 +10,7 @@ const WardenKit := preload("res://src/combat/warden_kit.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Game := preload("res://src/game.gd")
 const Beacon := preload("res://src/core/beacon.gd")
-const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
-const Dispatcher := preload("res://src/combat/dispatcher.gd")
-const RosterDig := preload("res://src/combat/roster_dig.gd")
+const BeaconLook := preload("res://src/presentation/beacon_look.gd")
 const T := preload("res://tests/support/t.gd")
 const FRAME := "res://assets/models/lantern_beacon_frame.glb"
 const LENS := "res://assets/models/lantern_beacon_lens.glb"
@@ -67,16 +63,15 @@ func _run_mast() -> void:
 	if warden == null:
 		return
 	var lantern_beacon = _game.flow.beacon
-	_t.check("the game's beacon is the lantern", lantern_beacon.clamp_seat() != null)
+	_t.check("the game's beacon is the lantern", lantern_beacon.look.clamp_seat() != null)
 	var mast_beacon := Beacon.new()
-	mast_beacon.authored = false
 	_game.add_child(mast_beacon)
-	mast_beacon.setup(PaletteMaterials, MaterialSlots, RecipeProps, Dispatcher, RosterDig)
-	_t.check("an unauthored beacon builds the mast and no lantern", mast_beacon.clamp_seat() == null and mast_beacon.get_node_or_null("LanternFrame") == null)
+	mast_beacon.look = BeaconLook.new(mast_beacon, false)
+	_t.check("an unauthored beacon builds the mast and no lantern", mast_beacon.look.clamp_seat() == null and mast_beacon.get_node_or_null("LanternFrame") == null)
 	mast_beacon.global_position = Vector3(500, 0, 500)
 	_game.flow.beacon = mast_beacon
 	hook._restore_mast()
-	warden.global_position = mast_beacon.global_position + Vector3.UP * Beacon.MAST_HEIGHT * 0.5
+	warden.global_position = mast_beacon.global_position + Vector3.UP * BeaconLook.MAST_HEIGHT * 0.5
 	hook._dress_mast(warden)
 	_t.check("the mast branch ran for this Warden", not hook._mast.is_empty() and hook._mast.owner == warden.get_instance_id() and hook._mast.root != null)
 	if hook._mast.is_empty() or hook._mast.root == null:
