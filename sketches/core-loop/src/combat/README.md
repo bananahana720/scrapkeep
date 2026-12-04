@@ -23,6 +23,7 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 | `threat_grammar.gd` | the four attack types (instant, wave, projectile, lane) and how each draws, shared with the boss's hazards; the stance a tint gives (hostile, the player's own, harmless) |
 | `hazard.gd` | the committed warned ground a boss or a stage event both draws and damages with, drawn through `threat_grammar.gd` |
 | `boss_attacks.gd` | what the boss attack decks share: the family pick, the safe commit, the escape point, the coverage test and the bearing, seed and flatten helpers; also the contact kinds (stomp, ram, slam) that the boss, combat, presentation and the UI read |
+| `boss_model.gd` | the boss and ancient model load, dress and clip helpers the boss scripts and the Mind's hand share |
 | `mind_attacks.gd` | the Mind's attack deck the Remembered Cannon also fires: the four families, their warns, live times and widths, the plate's brace and verb |
 | `ground.gd` | the ground enemies, telegraphs and shells stand on: the terrain, or the boss floor in the arena |
 | `enemy.gd` | what every enemy shares: health, plating, weak points, weight, knock, flash, tint, death, telegraph |

@@ -2,7 +2,6 @@ extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Comfort := preload("res://src/core/comfort.gd")

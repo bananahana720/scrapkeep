@@ -2,7 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const WakingBoss := preload("res://src/boss/waking.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const WardenCls := preload("res://src/combat/warden.gd")

@@ -1,7 +1,8 @@
 extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
+const BossCard := preload("res://src/boss/boss_card.gd")
+const BossModel := preload("res://src/combat/boss_model.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -33,8 +34,6 @@ const WARN_SPEED_MAX := 2.0
 const CALL_IN_NODE := "ForemanCallIn"
 const HIRED_NODE := "HiredStamp"
 const TAKEOVER_NODE := "TakeoverPanel"
-const CARD_LAYER := BossModel.CARD_LAYER
-const CARD_FADE_S := BossModel.CARD_FADE_S
 const STAMP_TILT_DEG := -8.0
 const STAMP_LAND_SCALE := 1.35
 const STAMP_LAND_S := 0.1
@@ -262,27 +261,27 @@ func show_call_in() -> void:
 	dismiss_call_in()
 	var card := LoreRows.FOREMAN_CALL_IN
 	var words := UiFonts.face(UiTokens.Hand.OLD_WORKS)
-	_call_in = BossModel.card_layer(self, CALL_IN_NODE)
-	var panel := BossModel.card_panel(Color(Palette.CHARCOAL, 0.9), Palette.SLATE_INK, 18.0)
+	_call_in = BossCard.card_layer(self, CALL_IN_NODE)
+	var panel := BossCard.card_panel(Color(Palette.CHARCOAL, 0.9), Palette.SLATE_INK, 18.0)
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	panel.offset_left = -378.0
 	panel.offset_right = -18.0
 	panel.offset_top = 132.0
 	_call_in.get_child(0).add_child(panel)
 	var box: VBoxContainer = panel.get_child(0)
-	box.add_child(BossModel.card_label(String(card["title"]), 26, Palette.LEDGER_CREAM, words))
-	var line := BossModel.card_label(String(card["line"]), 16, Palette.SAND, words)
+	box.add_child(BossCard.card_label(String(card["title"]), 26, Palette.LEDGER_CREAM, words))
+	var line := BossCard.card_label(String(card["line"]), 16, Palette.SAND, words)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(line)
 	for stat in card["stats"] + [card["likes"]]:
-		box.add_child(BossModel.card_label("%s: %s" % [stat[0], stat[1]], 15, Palette.SLATE_INK, words))
+		box.add_child(BossCard.card_label("%s: %s" % [stat[0], stat[1]], 15, Palette.SLATE_INK, words))
 	_call_in_left = float(card["duration_s"])
 
 
 func show_hired() -> void:
 	dismiss_hired()
 	var card := LoreRows.HIRED_CEREMONY
-	_hired = BossModel.card_layer(self, HIRED_NODE)
+	_hired = BossCard.card_layer(self, HIRED_NODE)
 	var root: Control = _hired.get_child(0)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
@@ -291,13 +290,13 @@ func show_hired() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
-	var stamp := BossModel.card_label(String(card["stamp"]), 132, Palette.RUST, UiFonts.face(UiTokens.Hand.KEEPER))
+	var stamp := BossCard.card_label(String(card["stamp"]), 132, Palette.RUST, UiFonts.face(UiTokens.Hand.KEEPER))
 	stamp.name = "Stamp"
 	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stamp.add_theme_color_override("font_outline_color", Palette.LEDGER_CREAM)
 	stamp.add_theme_constant_override("outline_size", 6)
 	box.add_child(stamp)
-	var memo := BossModel.card_label(String(card["memo"]), 18, Palette.LEDGER_CREAM, UiFonts.face(UiTokens.Hand.OLD_WORKS))
+	var memo := BossCard.card_label(String(card["memo"]), 18, Palette.LEDGER_CREAM, UiFonts.face(UiTokens.Hand.OLD_WORKS))
 	memo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	memo.add_theme_color_override("font_outline_color", Palette.CHARCOAL)
 	memo.add_theme_constant_override("outline_size", 5)
@@ -312,13 +311,13 @@ func show_hired() -> void:
 
 func dismiss_call_in() -> void:
 	_call_in_left = 0.0
-	BossModel.dismiss_card(_call_in)
+	BossCard.dismiss_card(_call_in)
 	_call_in = null
 
 
 func dismiss_hired() -> void:
 	_hired_left = 0.0
-	BossModel.dismiss_card(_hired)
+	BossCard.dismiss_card(_hired)
 	_hired = null
 
 
@@ -328,17 +327,17 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if (_call_in_left > 0.0 or _hired_left > 0.0) and BossModel.is_card_dismiss(event):
+	if (_call_in_left > 0.0 or _hired_left > 0.0) and BossCard.is_card_dismiss(event):
 		dismiss_call_in()
 		dismiss_hired()
 
 
 func _step_cards(delta: float) -> void:
 	if _call_in_left > 0.0:
-		_call_in_left = BossModel.step_card(_call_in, _call_in_left, delta)
+		_call_in_left = BossCard.step_card(_call_in, _call_in_left, delta)
 		if _call_in_left <= 0.0:
 			_call_in = null
 	if _hired_left > 0.0:
-		_hired_left = BossModel.step_card(_hired, _hired_left, delta)
+		_hired_left = BossCard.step_card(_hired, _hired_left, delta)
 		if _hired_left <= 0.0:
 			_hired = null
