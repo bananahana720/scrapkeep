@@ -645,6 +645,19 @@ export function commentReadersReport(rows) {
   return { lines, differ };
 }
 
+function testsReaching(index, test) {
+  const reached = new Set([test]);
+  const queue = [test];
+  while (queue.length > 0)
+    for (const reader of referrers(index, queue.shift()).filter(isTopLevelTest))
+      if (!reached.has(reader)) {
+        reached.add(reader);
+        queue.push(reader);
+      }
+  reached.delete(test);
+  return reached;
+}
+
 export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map() } = {}) {
   const picked = new Map();
   const hubs = [];
@@ -669,22 +682,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
           if (!shards.has(test)) shards.set(test, `${rule.name}: ${rel}`);
     if (isTopLevelTest(rel)) {
       if (index.files.has(rel)) add(rel, 0, "changed");
-      const reached = new Set([rel]);
-      const queue = [rel];
-      while (queue.length > 0) {
-        for (const test of referrers(index, queue.shift()).filter(isTopLevelTest)) {
-          if (reached.has(test)) continue;
-          reached.add(test);
-          queue.push(test);
-          add(test, 1, `reaches the changed test ${rel}`);
-        }
-      }
+      for (const test of testsReaching(index, rel)) add(test, 1, `reaches the changed test ${rel}`);
       continue;
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct)
+    for (const test of direct) {
       add(test, index.files.get(test).includes(SOURCE_READER) ? 0 : 1, `names ${rel}`);
+      for (const reader of testsReaching(index, test))
+        add(reader, 1, `reaches ${test}, which names ${rel}`);
+    }
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;

@@ -70,6 +70,25 @@ test("selection mutation proof: a changed world script runs a test that scans sr
   );
 });
 
+test("selection mutation proof: a change to the shared source reader runs every top-level test that loads a test naming it", () => {
+  const index = buildIndex(sketchDir);
+  const reader = "tests/support/source_scan.gd";
+  const namers = referrers(index, reader).filter(isTopLevelTest);
+  const loaders = [
+    ...new Set(namers.flatMap((namer) => referrers(index, namer).filter(isTopLevelTest))),
+  ].sort();
+  assert.ok(
+    loaders.includes("tests/sound_own_recipes_test.gd"),
+    `expected tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, among the tests that load a namer of ${reader}; got ${loaders.join(", ")}`,
+  );
+  const { picked } = selectTests(index, [reader]);
+  assert.deepEqual(
+    loaders.filter((test) => !picked.has(test)),
+    [],
+    `selectTests must follow a top-level test that loads a test naming ${reader}`,
+  );
+});
+
 test("selection mutation proof: each park file sound_twins_test reads runs sound_own_recipes_test, which reads them through it", () => {
   const index = buildIndex(sketchDir);
   const parks = [...index.files.keys()].filter(
