@@ -7,6 +7,7 @@ const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculpto
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 
 static var _mesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
@@ -296,12 +297,7 @@ static func brindle_armour_material(base_color: Color) -> StandardMaterial3D:
 	mat.albedo_color = base_color
 	mat.roughness = 0.62
 	mat.metallic = 0.34
-	PaletteMaterials.surface_grain(mat)
-	var plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
-	if plate != null:
-		mat.albedo_texture = plate
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE / 2.8
+	PropMeshes.weather_existing_material(mat, 2.8)
 	mat.detail_enabled = true
 	mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 	mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
