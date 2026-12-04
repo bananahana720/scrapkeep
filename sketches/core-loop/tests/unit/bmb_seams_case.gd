@@ -57,6 +57,8 @@ const WARDEN_ALLOWED := {
 	"res://tests/windup_rows_test.gd": ["charging", "charge_time", "charging", "charging"],
 	"res://tools/bot_driver.gd": ["charge_len", "charge_time"],
 }
+const CLOSED_REACH := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
+const CLOSED_PLANT := "\tx._pickup_material\n\tx._rest = 1\n\tx._takeover_cd\n\tx._refit()\n\tx._center\n\tx._dropping\n\tx.get(\"_look\")\n\tx.get(\"_kit\")\n\t# x._rest\n\tx.rest\n"
 const SETTER_WRITE := "(?m)^[^#\\n]*?((?:Parts\\.(?:seams|opened_items)|Synergies\\.table)(?:\\[[^\\]]+\\])?)\\s*=(?!=)"
 const SETTER_PLANT := "\tParts." + "seams = {}\n\tParts." + "opened_items[\"x\"] = true\n\tSynergies." + "table = {}\n\tif Parts.seams == {}:\n\tParts.set_seams({})\n\t# Parts." + "seams = {}\n\tvar a = 1 # Parts." + "seams = {}\n"
 
@@ -159,8 +161,9 @@ func _check_closed_reach_ins(t) -> void:
 			"res://src/combat/foreman.gd",
 		],
 	}
-	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
-	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
+	t.eq("a planted closed reach-in of each kind is caught",
+		SourceScan.search(t, CLOSED_PLANT, CLOSED_REACH).map(func(m: RegExMatch): return m.get_string(1)), forbidden)
+	var candidates := SourceScan.matching(t, ["res://src"], CLOSED_REACH)
 	t.eq("the src reach-in scan finds exactly the allowed ._rest writers", candidates, allowed["._rest"])
 	var hits: Array = []
 	for path in candidates:
