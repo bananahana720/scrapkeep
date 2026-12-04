@@ -268,7 +268,7 @@ Against the draft: the rope fan, eight tube vents and six lower-tube ropes keep 
 
 Both rows carry `handling: "none"`. The monsoon changes the view and the sound: rain curtains through the skylights and thin waterfalls down the sinkhole walls. It never changes the handling.
 
-**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list, `design-v3/HANDOFF.md:17`) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage keeps that rule underground, where it matters most:
+**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage keeps that rule underground, where it matters most:
 
 - Skylights get no volumetric light shaft and no light pool. They show the sky colour through the hole and raise the ambient level in a 20 m radius (start), nothing more.
 - No warm OmniLight3D anywhere; drift lamps keep white, unpooled lenses (`_lamp_lines` in `src/presentation/dig_scenery.gd`).
@@ -387,7 +387,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_deep` (`alpha_def
 | Great room | the filter half-opens and the reverb widens to the cavern | a big room sounds big |
 | Lower tubes | a 2-bar riser as the tube's end brightens | the sinkhole is the stage's big drop |
 | Gallery ring | the filter opens fully on the downbeat you burst onto the ring; the light column's `landmark_hum` sits under the band | sky, sound and landmark arrive together |
-| Warden engaged | the lamp guard's own sound, then the swarm's G5 buzz locking into D5 G5 C6 F6 on each pulse (`SOUND-STORY.md:60`); the swarm never enters the band (`SOUND-STORY.md:69`, `280`) | the enemy's music is its own sound |
+| Warden engaged | the lamp guard's own sound, then the swarm's G5 buzz locking into D5 G5 C6 F6 on each pulse (`SOUND-STORY.md` section 2, the swarm row); the swarm never enters the band (`SOUND-STORY.md` section 7, W5 audio) | the enemy's music is its own sound |
 | Each chunk lost | the pool rises one step with a low water swell, and the locked chord loses its top voice | progress you can hear and see |
 | Break | the pool floods to the ring; the chord breaks into single detuned notes and stops; the band's next downbeat is the drop | the drop lands on the break |
 | Events | cave-in: low sub riser into a rock hit; barge: Brindle's anvil and brass (PARK.md section 5 rule 4); eruption: the swarm buzz rising; drain: a falling gurgle; boiler: the steam whistle into a percussion hit | one family, one sound |
@@ -433,7 +433,7 @@ The `ref_` fragment describes the work and speaks for no living people (PARK.md 
 
 The ambush altar (`map_dig_deep.gd` `activity_sites`) gives way to the hauler bounty, so the world's two stages offer different activity sets (stage 3: cache, camp, altar; stage 4: bounty, camp, cache).
 
-**Historical Warden band timings, superseded by the round-4 proof below.** The earlier stage 4 Warden broke at a median of 39.66 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`tests/alpha_posture_bands_w23_test.gd:27`). The rising pool makes each later chunk quicker, but the first stagger must now come from the pool floor 21 m below the nest, so the kind sheet predicts 45 to 70 s. KF3 re-measures and re-pins stage 4 with a dated header.
+**Historical Warden band timings, superseded by the round-4 proof below.** The earlier stage 4 Warden broke at a median of 39.66 s over eight seeds (the median row of the wave 16 World 2 and 3 bands in `tools/posture_sweep.md`), inside the world 2 band of 24.5 to 128 s (`tests/alpha_posture_bands_w23_test.gd:27`). The rising pool makes each later chunk quicker, but the first stagger must now come from the pool floor 21 m below the nest, so the kind sheet predicts 45 to 70 s. KF3 re-measures and re-pins stage 4 with a dated header.
 
 **Tests to re-pin (by name in `tests/`; the KD4 unit greps each for `dig_deep`, `brood` and the stage number first):** `dig_deep_zone_test.gd`, `dig_scenery_test.gd`, `warden_variants_test.gd`, `alpha_posture_bands_w23_test.gd`, `world_sites_test.gd`, `relics_per_world_test.gd`, `scatter_rows_test.gd`, `terrain_lazy_world_test.gd`, `world_table_test.gd`, `alpha_table_test.gd`. The music tests (`ace_tracks_test.gd`, `music_rows_test.gd`, `audio_music_rows_test.gd`) re-pin only if the map id becomes a music key.
 

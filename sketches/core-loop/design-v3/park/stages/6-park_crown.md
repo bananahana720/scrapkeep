@@ -27,7 +27,7 @@ The run's last park. You drop off a butte at dusk under a building thunderstorm 
 
 ## 1. The Arizona landform and the society layer
 
-**The real place.** The sandstone buttes and spires of the Colorado Plateau's monument country, with hoodoo fields, goosenecks, tight meanders that flash floods cut into the rock, and summer monsoon storms that build every afternoon. The park takes the forms and the weather, not a real name (PARK.md veto 18, `BIBLE.md:979`).
+**The real place.** The sandstone buttes and spires of the Colorado Plateau's monument country, with hoodoo fields, goosenecks, tight meanders that flash floods cut into the rock, and summer monsoon storms that build every afternoon. The park takes the forms and the weather, not a real name (PARK.md veto 18; `BIBLE.md` Appendix B, Landscape references).
 
 **The park disguise.** The bajada is one huge ramp: the whole stage falls 80 m toward the Crown. Buttes are banks and drops; hoodoo fields and needle fields are harpoon anchor fields (PARK.md section 6); washes and the gooseneck are half-pipes; spires are swing posts. The animals' net returns once, slung between the two Gauntlet buttes.
 
@@ -133,7 +133,7 @@ Read it as three fans between four waymarks. The Watch Butte's drop ramp funnels
 
 The following 29-row table is the original design draft. Current shipped rows are recorded in section 13; current measurements are in the round-7 qualification below. Conventions in the original design: `size` h of a stamped row is its height above the local ground: the bajada for most rows, the base plain at 0 m north of z 330. The `bajada` row is the ramp stamp everything else stands on. Rows that hang (the alcove ledge and horns, the Gauntlet net, the collector) carry an absolute `y`. These are 29 rows; KD6 grows them toward PARK.md 2.2's 40 to 70 with detail rows.
 
-**Anchor cover.** The max anchor gap is 40 m (PARK.md section 8), and walkable ground is not a target (`design-v3/TRAVERSAL.md:14`). The bajada is wide open, so `bajada_blocks` scatters fallen sandstone blocks 8 to 12 m tall on an 80 m jittered lattice across it: each block is a target, and no point on the fan is more than about 45 m from one. Elsewhere the hoodoos, needles, spires and butte faces carry the anchors. The blocks are what the buttes shed, so the anchors explain themselves.
+**Anchor cover.** The max anchor gap is 40 m (PARK.md section 8), and walkable ground is not a target (`design-v3/TRAVERSAL.md`, Definitions, max anchor gap). The bajada is wide open, so `bajada_blocks` scatters fallen sandstone blocks 8 to 12 m tall on an 80 m jittered lattice across it: each block is a target, and no point on the fan is more than about 45 m from one. Elsewhere the hoodoos, needles, spires and butte faces carry the anchors. The blocks are what the buttes shed, so the anchors explain themselves.
 
 | id | element / landform | society | at, y | size l x h x w, yaw | verb, ride fact | stamp, budget | routes | home | fragment |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -420,7 +420,7 @@ Actual current win-log scan: 3/3 logs inspected, 0 get_rid lines. Ruling 26 PASS
 
 ## 11. The music arc
 
-The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md:280`).
+The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md` section 7, W5 audio).
 
 | Where or what | What you hear | Rule |
 | --- | --- | --- |
@@ -429,7 +429,7 @@ The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS
 | The meander or the east wash | the bass line's pump layer joins | G10, add a layer |
 | Each needle strike | its land cue is a kick and crash on the bar the bolt lands on | G9, `on_bar` |
 | The cloudburst | `layer_rain_hats`: sixteenth hats while it holds | weather `music_layer` |
-| The Gauntlet, while a crew is live | the Fleet's anvil and brass | `SOUND-STORY.md:74` |
+| The Gauntlet, while a crew is live | the Fleet's anvil and brass | `SOUND-STORY.md` section 2, item 2 |
 | The landmark approach | the landmark hum under the band; the beam's hum rises as you near | `landmark_hum`, a row of `WORLD_ROWS` in `src/core/event_kinds.gd` |
 | Engage | the Warden pivot | G3 |
 | Each charge | only the quote's wrong last note, held on sine for the 2 s charge; the occupied perch hums under it | kind sheet section 6 |
@@ -446,7 +446,7 @@ Event cues (proposed ids for KE8's `CUES` table): `riser_natural` into `drop_lig
 
 ## 12. Codex fragments from the society layer
 
-Draft copy, one line each, in the voice of the lore lines (`SOUND-STORY.md:212-219`). Ids match the `fragment` fields.
+Draft copy, one line each, in the voice of the lore lines (the codex fragments in `SOUND-STORY.md` section 5). Ids match the `fragment` fields.
 
 | Id | Found at | Text (draft) |
 | --- | --- | --- |

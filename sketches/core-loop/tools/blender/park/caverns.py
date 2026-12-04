@@ -6,7 +6,7 @@ Convention (the same for every park recipe family): +Y up, the ride direction is
 entry lip at the ground centre (x 0, y 0, z 0), so a park row places the recipe with its position, size and yaw. The recipe
 runs from z 0 (entry ring) to z LENGTH (exit ring) and spans x -WIDTH/2 .. WIDTH/2 around the centre line. Floors lie at
 or below y 0; a pool is a dip in a flat shelf with the water sheet at the shelf's level, so its depth is the dip: at most
-POOL_DEPTH (1.1 m), under the 1.2 m a ball rolls out of (PARK.md:294, :357).
+POOL_DEPTH (1.1 m), under the 1.2 m a ball rolls out of (PARK.md section 13, item 3).
 
   recipe          nominal L x H x W (m)   stage row it matches                         ride
   cenote_pool     70 x 20 x 60            park_sinkhole west_cenote (70, 20, 60)       scree ramp, pool, falling runout

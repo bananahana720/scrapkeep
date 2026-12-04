@@ -199,7 +199,7 @@ The dust devils are the weather's dust devils made into marked lanes, as PARK.md
 
 Both rows carry `handling: "none"`.
 
-**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list, `design-v3/HANDOFF.md:17`) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage adds no light pool, no light shaft and no warm OmniLight3D. Lamp lines on the bench faces keep white, unpooled lenses (`_lamp_lines()` in `src/presentation/dig_scenery.gd`). Winze caps carry no light under them. The only coloured light on the floor is a telegraph or the hive's green seams.
+**The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage adds no light pool, no light shaft and no warm OmniLight3D. Lamp lines on the bench faces keep white, unpooled lenses (`_lamp_lines()` in `src/presentation/dig_scenery.gd`). Winze caps carry no light under them. The only coloured light on the floor is a telegraph or the hive's green seams.
 
 ## 9. Traversal lines
 
@@ -272,7 +272,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_upper` (`DEFS` in
 | Rim haul ramp | a 2-bar riser while you climb nothing and see the rim come up | the pit reveal is the stage's big drop, on the crest |
 | Benches | a fill on each kicker launch; landings fall on downbeats (treads are two bars long) | form mirrors function: bench width is tempo |
 | Floor | bass forward; the headframe's `landmark_hum` fades in under the band | the landmark has a voice before the fight |
-| Warden engaged | the swarm's own G5 buzz plays over the band and locks into the quartal chord D5 G5 C6 F6 on each pulse (`SOUND-STORY.md:60`; kind sheet section 9) | the swarm never enters the band: its chord is its own sound (`SOUND-STORY.md:69`, `280`) |
+| Warden engaged | the swarm's own G5 buzz plays over the band and locks into the quartal chord D5 G5 C6 F6 on each pulse (`SOUND-STORY.md` section 2, the swarm row; kind sheet section 9) | the swarm never enters the band: its chord is its own sound (`SOUND-STORY.md` section 7, W5 audio) |
 | Each chunk lost | the locked chord loses its top voice (four chunks, four voices); the boiler's whistle rises into a hit on chunk 2 | progress you can hear |
 | Break | the chord breaks into single detuned notes and stops; the band's next downbeat is the drop | the drop lands on the break |
 | Events | slump: low sub riser into a dust hit; barge: Brindle's anvil and brass (PARK.md section 5 rule 4); eruption: the buzz rising; flood: a rising filtered pad | one family, one sound |
@@ -318,7 +318,7 @@ The `ref_` fragment describes the work and the water it managed and speaks for n
 | Breach plates as a slam verb | `BREACH_PLATES` in `map_dig.gd` | become winze caps |
 | Camp pay `rivet_plating`, cache, altar | `activity_sites` in `map_dig.gd` | the camp pack becomes Dig kinds (veto item 6) |
 
-**Warden band timings.** On 2026-10-05, before KF0, the stage 3 Warden (reactor, meltdown) broke at a median of 62.67 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`, from `REACH_SKIPPER_S` in `tests/alpha_posture_bands_test.gd`). KF0 made it the swarm remnant and measured 53.5 s (its 2026-10-10 note at the head of `tests/alpha_posture_bands_test.gd`), and the w23 test holds it to the same band (PARK.md section 7). The kind sheet predicts 60 to 85 s, because the hive spends 8 of every 12 s out of ram reach.
+**Warden band timings.** On 2026-10-05, before KF0, the stage 3 Warden (reactor, meltdown) broke at a median of 62.67 s over eight seeds (the median row of the wave 16 World 2 and 3 bands in `tools/posture_sweep.md`), inside the world 2 band of 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`, from `REACH_SKIPPER_S` in `tests/alpha_posture_bands_test.gd`). KF0 made it the swarm remnant and measured 53.5 s (its 2026-10-10 note at the head of `tests/alpha_posture_bands_test.gd`), and the w23 test holds it to the same band (PARK.md section 7). The kind sheet predicts 60 to 85 s, because the hive spends 8 of every 12 s out of ram reach.
 
 **Tests to re-pin (by name in `tests/`; the KD3 unit greps each for `dig`, the stage number and the plate ids first):** `dig_zone_test.gd`, `dig_rescue_test.gd`, `dig_scenery_test.gd`, `dig_fx_test.gd`, `breach_plate_test.gd`, `breach_attack_test.gd`, `bot_dig_breach_test.gd`, `probe_dig_floor_drop_test.gd`, `alpha_posture_bands_w23_test.gd`, `warden_variants_test.gd`, `warden_meltdown_slag_test.gd`, `run_log_posture_stages_test.gd`. `_mount_mantle()` in `src/presentation/hero_assets.gd` mounts by stage number and mounts nothing on a family mismatch, and `MANTLES` in `src/presentation/warden_dress.gd` keys the meltdown mantle to stage 2, so stage 3 mounts none.
 
