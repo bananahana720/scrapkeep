@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Burrower := preload("res://src/combat/burrower.gd")
 const DrillCrew := preload("res://src/combat/drill_crew.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 const LampSwarm := preload("res://src/combat/lamp_swarm.gd")
 const PropCrew := preload("res://src/combat/prop_crew.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
@@ -164,11 +165,15 @@ func _check_drill_crew_secondary(base: Vector3) -> void:
 	d._rest = 99.0
 	await _settle(d)
 	d.set_physics_process(false)
-	var wall := StaticBody3D.new()
-	wall.name = "TestRubbleWall"
-	wall.add_to_group("rubble_wall")
-	_game.add_child(wall)
-	wall.global_position = base + Vector3(6.0, 0.5, 0.0)
+	var lane_at := Vector3(base.x + 6.0, d.global_position.y, base.z)
+	var rubble := Destructibles.new()
+	rubble.build({"destructible_rows": [{"id": "jet_lane_rubble", "tier": Destructibles.TIER_MAX,
+		"at": [lane_at.x, lane_at.y, lane_at.z], "size": [1.0, 2.0, 1.0], "yaw_deg": 0.0}]},
+		{"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
+	rubble.finish_build()
+	var map_destructibles: Node = _game.ctx.destructibles
+	_game.ctx.destructibles = rubble
+	_t.eq("drill_crew fixture: the lane rubble starts intact", rubble.state_of("jet_lane_rubble"), "intact")
 	_clear_budget_gap()
 	d.next_attack = "core_jet"
 	d._rest = 0.0
@@ -184,11 +189,13 @@ func _check_drill_crew_secondary(base: Vector3) -> void:
 	var hits := [0]
 	d.hit_player.connect(func(_dmg, _imp): hits[0] += 1)
 	_step_node(d, d.warn_seconds + 0.15)
-	_t.check("drill_crew core-jet baited into rubble wall opens shortcut",
-		d.shortcuts_opened >= 1 and not wall.visible and wall.collision_layer == 0,
-		"opened=%d vis=%s layer=%d" % [d.shortcuts_opened, str(wall.visible), wall.collision_layer])
+	_t.check("drill_crew core-jet baited into lane rubble shatters it and opens a shortcut",
+		d.shortcuts_opened >= 1 and rubble.state_of("jet_lane_rubble") == "shattered",
+		"opened=%d state=%s" % [d.shortcuts_opened, rubble.state_of("jet_lane_rubble")])
 	_t.eq("drill_crew core-jet does not stop a fast moving ball (ruling cu)", hits[0], 0)
-	wall.free()
+	_game.ctx.destructibles = map_destructibles
+	rubble.teardown()
+	rubble.queue_free()
 	if is_instance_valid(d):
 		d.free()
 	await physics_frame

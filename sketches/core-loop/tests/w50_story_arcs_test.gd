@@ -90,7 +90,7 @@ func _test_schema_and_rule8() -> void:
 	var sigs := _signal_names()
 	var spks := LoreRows.SPEAKERS.keys()
 	var issues := PilotStoryCheck.validate(cids, sigs, spks)
-	_t.eq("P1 PilotStory.validate clean", issues, [])
+	_t.eq("P1 PilotStoryCheck.validate clean", issues, [])
 	_t.eq("P1 8 casts", PilotStory.CAST_ORDER.size(), 8)
 	_t.eq("P1 40 chapters", PilotStory.CHAPTERS.size(), 40)
 	_t.eq("P1 15 pilot pairs", PilotStory.pair_ids().size(), 15)

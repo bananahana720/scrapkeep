@@ -3,7 +3,6 @@ extends "res://src/combat/counter.gd"
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-const RUBBLE_WALL_GROUP := "rubble_wall"
 const PLATING := 22.0
 const HP := 90.0
 const LEAD := 0.8
@@ -169,27 +168,6 @@ func _open_rubble_shortcuts() -> int:
 			dist += JET_SAMPLE_STEP
 		if destructibles.has_method("break_order"):
 			opened += maxi(0, destructibles.break_order().size() - before)
-	if is_inside_tree():
-		for wall in get_tree().get_nodes_in_group(RUBBLE_WALL_GROUP):
-			if not is_instance_valid(wall) or not (wall is Node3D) or wall.get_meta("shortcut_opened", false):
-				continue
-			var rel: Vector3 = (wall as Node3D).global_position - _jet_origin
-			rel.y = 0.0
-			var along := rel.dot(_jet_dir)
-			if along < -1.0 or along > JET_LENGTH + 1.5:
-				continue
-			if (rel - _jet_dir * along).length() <= JET_WIDTH * 0.5 + 1.8:
-				wall.set_meta("shortcut_opened", true)
-				if wall.has_method("open_shortcut"):
-					wall.open_shortcut("drill_core_jet")
-				elif wall.has_method("shatter"):
-					wall.shatter()
-				else:
-					wall.visible = false
-					if wall is CollisionObject3D:
-						(wall as CollisionObject3D).collision_layer = PhysicsLayers.NONE
-						(wall as CollisionObject3D).collision_mask = PhysicsLayers.NONE
-				opened += 1
 	return opened
 
 
