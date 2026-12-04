@@ -8,10 +8,10 @@ const WARN_GAP := 0.2
 
 const ONES6 := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 const ZEROS6 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-const PULSE_DAMAGE_W1 := [4.0, 4.5, 32.0, 28.0, 1.0, 1.0]
+const PULSE_DAMAGE_W1 := [4.0, 4.5, 36.0, 34.0, 1.0, 1.0]
 const SLAG_DAMAGE_W1 := [1.0, 4.5, 1.0, 1.0, 1.0, 1.0]
-const PULSE_CYCLE_W1 := [1.0, 0.85, 1.0, 0.62, 1.0, 1.0]
-const PULSE_RATCHET_W1 := [1.0, 0.9, 1.0, 0.85, 1.0, 1.0]
+const PULSE_CYCLE_W1 := [1.0, 0.85, 0.78, 0.52, 1.0, 1.0]
+const PULSE_RATCHET_W1 := [1.0, 0.9, 0.85, 0.78, 1.0, 1.0]
 const SILT_W1 := [2.0, 2.0, 0.0, 0.0, 0.0, 0.0]
 const BOIL_BY_STAGE := [2.0, 2.0, 3.2, 3.3, 0.0, 0.0]
 const LEAD_W1 := [0.7, 0.5, 0.5, 0.5, 0.5, 0.5]

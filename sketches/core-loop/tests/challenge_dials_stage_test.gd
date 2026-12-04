@@ -58,10 +58,10 @@ func _rules() -> void:
 			_t.eq("mobs.damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [2.6, 2.5, 11.2, 12.5, 1.0, 1.0])
 			continue
 		if key == "warden.pulse_damage_by_stage":
-			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 32.0, 28.0, 1.0, 1.0])
+			_t.eq("warden.pulse_damage_by_stage ships calibrated W1/W2 values and W3 identity", ChallengeDials.value(key), [4.0, 4.5, 36.0, 34.0, 1.0, 1.0])
 			continue
 		if key == "warden.pulse_cycle_by_stage":
-			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 1.0, 0.62, 1.0, 1.0])
+			_t.eq("warden.pulse_cycle_by_stage ships calibrated W1/W2 values", ChallengeDials.value(key), [1.0, 0.85, 0.78, 0.52, 1.0, 1.0])
 			continue
 		if key == "warden.slag_damage_by_stage":
 			_t.eq("warden.slag_damage_by_stage ships x4.5 on the flume only (W46-S1)", ChallengeDials.value(key), [1.0, 4.5, 1.0, 1.0, 1.0, 1.0])
@@ -132,9 +132,9 @@ func _run() -> void:
 	# cycle (the dam keeps 6 s, wave 39), the Dig's is the base; the ring charges the same PULSE_TELEGRAPH seconds everywhere, so no tell is shorter.
 	ChallengeDials.reset()
 	for stage in [1, 2, 3]:
-		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 32.0)
+		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 36.0)
 		_t.near("default stage %d pulse hit" % stage, _pulse_at(stage), Warden.PULSE_DAMAGE * pulse_mult, 0.001)
-		_t.near("default stage %d pulse cycle" % stage, Warden.pulse_cycle(stage), Warden.PULSE_CYCLE * (0.85 if stage == 2 else 1.0), 0.001)
+		_t.near("default stage %d pulse cycle" % stage, Warden.pulse_cycle(stage), Warden.PULSE_CYCLE * (1.0 if stage == 1 else (0.85 if stage == 2 else 0.78)), 0.001)
 		_t.near("default stage %d pulse telegraph is the whole PULSE_TELEGRAPH" % stage, Warden.pulse_telegraph(stage), Warden.PULSE_TELEGRAPH, 0.0)
 		_t.near("default stage %d pulse charged that long on the Warden" % stage, _last_charge, Warden.PULSE_TELEGRAPH, DT + 0.0001)
 	# The planted case: the lists at identity are the game before this unit; the same reads must give the

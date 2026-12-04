@@ -2749,6 +2749,18 @@ func _anchor_open(target: Node3D, short: bool, ball: Vector3, delta: float) -> v
 			_drop_jumped = true
 		_anchor_bite(target, ball)
 		return
+	if target.get("mounting") == "spires" and beyond_jump and grounded and not _drop_jumped:
+		var at: Vector3 = target.global_position
+		var away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+		if away.length() < 0.5:
+			away = Vector3.FORWARD
+		var dy := maxf(0.0, at.y - ball.y)
+		var reach_cap := sqrt(maxf(0.0, (LATCH_REACH - 3.0) * (LATCH_REACH - 3.0) - dy * dy))
+		var standoff := clampf(dy * LATCH_STANDOFF, 16.0, minf(LATCH_STANDOFF_MAX, reach_cap))
+		_act(at + away.normalized() * standoff, target, delta, target)
+		_goal = "drop climb"
+		_anchor_bite(target, ball)
+		return
 	var bite := (not grounded and ball.y > point.y + DROP_ABOVE) or spent or (grounded and _drop_jumped) or beyond_jump
 	_ground_fight(target, short, delta)
 	_goal = "drop climb"
@@ -3494,6 +3506,8 @@ func _fight_boss(delta: float) -> void:
 		return
 	var pickup := _nearest_pickup(boss, ball)
 	if hull.has_method("fight") and hull.fight() == "posture":
+		if phase >= 3 and not hull.staggered() and _charge_plan(boss, hull, ball, punch, delta):
+			return
 		if pickup != Vector3.INF and not hull.staggered():
 			_goal = "boss pickup"
 			if game.player.kit.hooked:
@@ -3509,8 +3523,6 @@ func _fight_boss(delta: float) -> void:
 					source.press["jump_pressed"] = true
 				else:
 					source.hold["brake_held"] = true
-			return
-		if phase == 3 and _charge_plan(boss, hull, ball, punch, delta):
 			return
 		_fight(hull, delta)
 		return
@@ -4796,7 +4808,9 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		if _cruise_hold and change.length() < 0.5:
 			hold["move"] = Vector2.ZERO
 		var lined: float = v.normalized().dot(dir) if v.length() > 0.5 else 1.0
-		if _boost_clock <= 0.0 and lined > 0.9 and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
+		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
+		var pull_back: bool = player.kit.on("claw_pull") and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
+		if _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
 			_boost_clock = BOOST_GAP
 			_shift_left = SHIFT_HOLD
 			source.press["shift_pressed"] = true
