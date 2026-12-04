@@ -82,7 +82,7 @@ test("parseTokenDiffArgs reads --base and --root and refuses a missing, empty or
   });
 });
 
-test("lexJsLike handles templates, regex vs division, and strips // and /* */ except // lint:", () => {
+test("lexJsLike handles templates, regex vs division, and strips // and /* */, // lint: among them", () => {
   const a = [
     "// top comment",
     "/* block",
@@ -109,7 +109,21 @@ test("lexJsLike handles templates, regex vs division, and strips // and /* */ ex
   assert.equal(diff.headLine, 1);
 
   const removedLint = b.replace("// lint: keep this", "");
-  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, true);
+  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, false);
+  assert.equal(
+    lexJsLike(b).some((token) => token.kind === "PRAGMA"),
+    false,
+  );
+
+  const shaderLint = "shader_type spatial;\nuniform float f; // lint: keep\n";
+  const shaderBare = "shader_type spatial;\nuniform float f;\n";
+  assert.equal(
+    diffTokenStreams(
+      lexJsLike(shaderLint, { allowRegex: false }),
+      lexJsLike(shaderBare, { allowRegex: false }),
+    ).changed,
+    false,
+  );
 
   const shaderA =
     "shader_type spatial;\n// comment\nvoid fragment() { ALBEDO = vec3(1.0) / 2.0; }\n";
