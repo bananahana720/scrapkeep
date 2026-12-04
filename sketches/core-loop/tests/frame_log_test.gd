@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const FrameLog := preload("res://src/core/frame_log.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -16,7 +17,14 @@ var _t := T.new("frame_log_test")
 
 
 func _initialize() -> void:
-	_t.check("no --frame-log flag, no log wanted", not FrameLog.wanted(), "user args %s" % [OS.get_cmdline_user_args()])
+	var user_args := OS.get_cmdline_user_args()
+	if user_args.has("--child-empty"):
+		_run_child_empty()
+		return
+	if user_args.has("--child-clamped"):
+		_run_child_clamped()
+		return
+	_t.check("no --frame-log flag, no log wanted", not FrameLog.wanted(), "user args %s" % [user_args])
 	var file := OS.get_user_data_dir().path_join("frame-log-test-%d.csv" % OS.get_process_id())
 	var frame_log = FrameLog.new()
 	frame_log.path = file
@@ -35,4 +43,82 @@ func _initialize() -> void:
 	_t.eq("one row a logged frame, in ms, none after the end", Array(lines.slice(3)), ["10.000", "16.700", "60.000", "10.000", "10.000"])
 	DirAccess.remove_absolute(file)
 	frame_log.free()
+
+	# warmup_s == 0.0: first frame records baseline without emitting a row; second frame emits delta ms.
+	var zero_file := OS.get_user_data_dir().path_join("frame-log-zero-%d.csv" % OS.get_process_id())
+	var zero_log := FrameLog.new()
+	zero_log.path = zero_file
+	zero_log.warmup_s = 0.0
+	zero_log.seconds = 0.025
+	zero_log.frame(1000)
+	_t.check("warmup_s == 0.0: first frame records baseline without emitting row",
+		zero_log._frames.is_empty() and zero_log._last_usec == 1000 and not zero_log.written)
+	zero_log.frame(17000)
+	_t.check("warmup_s == 0.0: second frame emits 16.0 ms",
+		zero_log._frames.size() == 1 and absf(zero_log._frames[0] - 16.0) < 0.001 and not zero_log.written)
+	zero_log.frame(27000)
+	var zero_lines := FileAccess.get_file_as_string(zero_file).split("\n", false) if FileAccess.file_exists(zero_file) else PackedStringArray()
+	_t.eq("warmup_s == 0.0: writes 16.000 and 10.000 rows", Array(zero_lines.slice(3)), ["16.000", "10.000"])
+	DirAccess.remove_absolute(zero_file)
+	zero_log.free()
+
+	# Child runs for CLI flags: FrameLog.wanted(), empty --frame-log= guard, clamping, and disconnect.
+	var base := OS.get_user_data_dir().path_join("frame-log-children-%d" % OS.get_process_id())
+	var empty_home := base.path_join("home-empty")
+	ChildRuns.ensure_home_dirs(empty_home)
+	var project := ProjectSettings.globalize_path("res://")
+	var empty_args: Array = ChildRuns.home_env(empty_home) + [OS.get_executable_path(), "--headless", "--path", project,
+		"--script", "res://tests/frame_log_test.gd", "--", "--child-empty", FrameLog.FLAG]
+	var empty_out := []
+	var empty_code := OS.execute("env", PackedStringArray(empty_args), empty_out, true)
+	var empty_log := "".join(empty_out)
+	_t.check("empty --frame-log= child passed", empty_code == 0, "code=%s" % empty_code)
+	_t.check("empty --frame-log= logs path error", empty_log.contains("frame_log: --frame-log= needs a path"), "missing path error")
+
+	var clamped_csv := base.path_join("clamped.csv")
+	var results := ChildRuns.run([
+		{"script": "res://tests/frame_log_test.gd", "home": base.path_join("home-clamped"),
+			"args": ["--child-clamped", FrameLog.FLAG + clamped_csv, FrameLog.WARMUP_FLAG + "-1", FrameLog.SECONDS_FLAG + "0"]},
+	], 30.0)
+	var clamped_res: Dictionary = results[0]
+	_t.check("clamped --frame-log child ran clean",
+		clamped_res["code"] == 0 and not clamped_res["timed_out"] and ChildRuns.summary(clamped_res)["errors"].is_empty(),
+		"code=%s errors=%s" % [clamped_res["code"], ChildRuns.summary(clamped_res)["errors"]])
+	_t.check("clamped child wrote CSV", FileAccess.file_exists(clamped_csv), clamped_csv)
+	ChildRuns.remove_tree(base)
 	quit(_t.verdict())
+
+
+func _run_child_empty() -> void:
+	var t := T.new("frame_log_child_empty")
+	t.check("wanted() is true even with --frame-log=", FrameLog.wanted())
+	var fl := FrameLog.new()
+	root.add_child(fl)
+	await process_frame
+	t.check("empty path sets written = true", fl.written)
+	t.check("empty path does not connect frame_post_draw", not RenderingServer.frame_post_draw.is_connected(fl._on_frame_drawn))
+	fl.free()
+	quit(t.verdict())
+
+
+func _run_child_clamped() -> void:
+	var t := T.new("frame_log_child_clamped")
+	t.check("wanted() is true when --frame-log=path is given", FrameLog.wanted())
+	var fl := FrameLog.new()
+	root.add_child(fl)
+	await process_frame
+	t.eq("negative --frame-log-warmup clamps to 0.0", fl.warmup_s, 0.0)
+	t.near("zero --frame-log-seconds clamps to 0.001", fl.seconds, 0.001)
+	t.check("_ready connects RenderingServer.frame_post_draw", RenderingServer.frame_post_draw.is_connected(fl._on_frame_drawn))
+	fl.write()
+	t.check("write() disconnects RenderingServer.frame_post_draw", not RenderingServer.frame_post_draw.is_connected(fl._on_frame_drawn))
+	fl.free()
+
+	var fl2 := FrameLog.new()
+	root.add_child(fl2)
+	await process_frame
+	t.check("second FrameLog connects RenderingServer.frame_post_draw", RenderingServer.frame_post_draw.is_connected(fl2._on_frame_drawn))
+	root.remove_child(fl2)
+	t.check("_exit_tree() disconnects RenderingServer.frame_post_draw", not RenderingServer.frame_post_draw.is_connected(fl2._on_frame_drawn))
+	fl2.free()
+	quit(t.verdict())

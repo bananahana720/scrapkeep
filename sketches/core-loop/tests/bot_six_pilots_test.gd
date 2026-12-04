@@ -32,7 +32,7 @@ func _initialize() -> void:
 	var base := OS.get_user_data_dir().path_join("bot-six-%s-%d" % [pilot, OS.get_process_id()])
 	var jobs := []
 	for s in SEEDS:
-		jobs.append({"script": "res://tools/bot_run.gd", "args": ["--out=" + base.path_join(str(s)),
+		jobs.append({"script": "res://tools/bot_run.gd", "home": base.path_join("home-%d" % s), "args": ["--out=" + base.path_join(str(s)),
 			"--policy=skipper", "--seeds=%d" % s, "--pilot=" + pilot, "--trace=1"]})
 	var results := ChildRuns.run(jobs, CHILD_CAP_S)
 	var wins := 0

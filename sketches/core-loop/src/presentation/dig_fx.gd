@@ -87,9 +87,7 @@ func _build_subterranean_motes() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.instance_count = count
-	var box := BoxMesh.new()
-	box.size = Vector3(0.18, 0.18, 0.18)
-	mm.mesh = box
+	mm.mesh = _mote_box_mesh(Vector3(0.18, 0.18, 0.18))
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -116,6 +114,28 @@ func _build_subterranean_motes() -> void:
 		mm.set_instance_color(i, col)
 	add_child(view)
 	subterranean_motes = view
+
+
+static func _mote_box_mesh(size: Vector3) -> ArrayMesh:
+	var h := size * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box_faces := [
+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
+	]
+	for f: Array in box_faces:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		var corners: Array[Vector3] = []
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append((n + u * s.x + v * s.y) * h)
+		for idx in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.add_vertex(corners[idx])
+	return st.commit()
 
 
 func bind_context(ctx, stage: int) -> void:

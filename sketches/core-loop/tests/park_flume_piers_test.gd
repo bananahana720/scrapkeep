@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant -> [flume_weir_reach seats every exposed foot]
+# PLANT --plant-lines -> [the foundations leave every open step of the authored lines open]
 # W1-123. Check the real, placed level, including both sides of the piers and the shared
 # foundations at the tile seams. --plant removes the foundations from the physics world, and
 # --plant-lines makes the footings ignore the authored lines, so the line check goes red.

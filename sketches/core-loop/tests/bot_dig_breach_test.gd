@@ -30,11 +30,12 @@ func _initialize() -> void:
 			_seed = int(arg.trim_prefix("--seed="))
 	if _case.is_empty():
 		var started := _wall_msec()
+		var home_base := OS.get_user_data_dir().path_join("bot-dig-breach-%d" % OS.get_process_id())
 		var jobs := []
 		for n in [1, 2, 3]:
-			jobs.append({"script": "res://tests/bot_dig_breach_test.gd", "args": ["--case=spawn", "--seed=%d" % n]})
+			jobs.append({"script": "res://tests/bot_dig_breach_test.gd", "home": home_base.path_join("spawn-%d" % n), "args": ["--case=spawn", "--seed=%d" % n]})
 		for name in ["plate", "same-tier"]:
-			jobs.append({"script": "res://tests/bot_dig_breach_test.gd", "args": ["--case=" + name]})
+			jobs.append({"script": "res://tests/bot_dig_breach_test.gd", "home": home_base.path_join(name), "args": ["--case=" + name]})
 		var results := ChildRuns.run(jobs, 100.0)
 		for i in results.size():
 			var result: Dictionary = results[i]
@@ -42,6 +43,7 @@ func _initialize() -> void:
 			_t.check("isolated case %s" % [jobs[i]["args"]], result["code"] == 0 and not result["timed_out"]
 				and ChildRuns.summary(result)["errors"].is_empty())
 		print("bot_dig_breach_test wall: %.3f s" % ((_wall_msec() - started) / 1000.0))
+		ChildRuns.remove_tree(home_base)
 		_done = true
 		quit(_t.verdict())
 		return

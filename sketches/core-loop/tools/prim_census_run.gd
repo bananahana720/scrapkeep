@@ -12,10 +12,11 @@ var _planted_gate := false
 var _due := []
 var _young := {}
 var _young_frame := -1
+var _last_scan_tick := -1
 
 
 func _physics_process(delta: float) -> bool:
-	if not _due.is_empty():
+	if not _due.is_empty() and _game != null:
 		var due := _due
 		_due = []
 		if _settings.get("prim-plant", "0") == "1" and not _planted_gate:
@@ -29,6 +30,24 @@ func _physics_process(delta: float) -> bool:
 	_due = [_ticks, int(_game.run.stage) if _game.get("run") != null else 0]
 	_listen(true)
 	return out
+
+
+func _before_game_free() -> void:
+	if _game == null:
+		_due.clear()
+		_listen(false)
+		return
+	if not _due.is_empty():
+		var due := _due
+		_due = []
+		if _settings.get("prim-plant", "0") == "1" and not _planted_gate:
+			_plant_bare_gate()
+		_scan(due[0], due[1], true)
+	if _last_scan_tick != _ticks:
+		var stage := int(_game.run.stage) if _game.get("run") != null else 0
+		_scan(_ticks, stage, true)
+	_due.clear()
+	_listen(false)
 
 
 func _listen(on: bool) -> void:
@@ -53,19 +72,22 @@ func _settling(node: Node) -> bool:
 	return node != null and _young_frame == Engine.get_process_frames() and _young.has(node.get_instance_id())
 
 
-func _scan(tick: int, stage: int) -> void:
+func _scan(tick: int, stage: int, flush_settling := false) -> void:
+	if _game == null:
+		return
+	_last_scan_tick = tick
 	var settling := false
 	for row in PrimCensus.new().scan(root, tick, stage):
 		if _listed.has(row.key):
 			continue
-		if _settling(root.get_node_or_null(NodePath(row.path))):
+		if not flush_settling and _settling(root.get_node_or_null(NodePath(row.path))):
 			settling = true
 			continue
 		_listed[row.key] = true
 		var p := PrimCensus.pin_for(row, _pin)
 		var verdict := "NEW" if p.is_empty() else ("code" if p.kind == "code" else "%s:%s" % [p.kind, p.row])
 		print("PRIM\t%d\t%d\t%s\t%s\t%s\t%s\t%s" % [row.tick, row.stage, verdict, row.owner, row.mesh, row.shape, row.path])
-	if settling and _due.is_empty():
+	if settling and not flush_settling and _due.is_empty():
 		_due = [tick, stage]
 	_listen(not _due.is_empty())
 

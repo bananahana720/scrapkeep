@@ -212,6 +212,9 @@ func _spawn(job: Dictionary) -> void:
 		var key: String = "XDG_%s_HOME" % kind
 		previous[key] = OS.get_environment(key)
 		OS.set_environment(key, home.path_join("state-" + kind.to_lower()))
+	if OS.get_name() == "macOS":
+		previous["HOME"] = OS.get_environment("HOME")
+		OS.set_environment("HOME", home.path_join("state-data"))
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	for key in previous:
 		if previous[key].is_empty():

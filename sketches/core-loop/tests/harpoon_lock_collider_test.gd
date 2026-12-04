@@ -31,6 +31,8 @@ class FakeBoss:
 		return a
 	func charging() -> bool:
 		return false
+	func staggered() -> bool:
+		return false
 
 
 var _failures := 0

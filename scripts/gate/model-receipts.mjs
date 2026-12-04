@@ -422,6 +422,23 @@ export function syncCommit(text) {
   return line.match(/\b[0-9a-f]{7,40}\b/)?.[0] ?? null;
 }
 
+export function syncMovesWithoutFixtures({ changedPaths, readBase, readHead, rows = ROWS }) {
+  const hasFixtureChange = changedPaths.some(
+    (file) => file.startsWith("scripts/gate/fixtures/tlc/") && file.endsWith(".out"),
+  );
+  const unbacked = [];
+  for (const row of Object.values(rows)) {
+    const rel = `${SKILL}/${row.coverage}`;
+    if (!changedPaths.includes(rel)) continue;
+    const baseSync = syncCommit(readBase(rel) ?? "");
+    const headSync = syncCommit(readHead(rel) ?? "");
+    if (headSync !== baseSync && !hasFixtureChange) {
+      unbacked.push(rel);
+    }
+  }
+  return { ok: unbacked.length === 0, unbacked, hasFixtureChange };
+}
+
 export function coveredFiles(text) {
   return [...new Set(text.match(new RegExp(`${SRC}/[A-Za-z0-9_/]+\\.gd`, "g")) ?? [])].sort();
 }

@@ -34,6 +34,7 @@ const ANCHOR := Vector3(-2.45, 3.4, 0.0)
 const TETHER := 2.7
 
 static var reduced_motion := false
+static var freeze_idle_for_capture := false
 
 var def: Resource
 var open := 0.0
@@ -97,6 +98,7 @@ static var _sitting_unlocks := {}
 static func reset_for_tests() -> void:
 	_sitting_unlocks.clear()
 	reduced_motion = false
+	freeze_idle_for_capture = false
 
 
 const PILOT_ALIASES := {"patch": "line_splicer"}
@@ -455,6 +457,9 @@ func _build_patch_props() -> void:
 
 func _process(delta: float) -> void:
 	if ball == null:
+		return
+	if freeze_idle_for_capture:
+		_frame(smoothstep(0.0, 1.0, open))
 		return
 	_time += delta
 	_step_antic()

@@ -61,11 +61,12 @@ func _initialize() -> void:
 		return
 	var enforce := OS.get_environment("SCRAPKEEP_RELEASE_GATE") == "1"
 	_judge_rules()
+	_last_tick_scan()
 	var pin := PrimCensus.load_pin()
 	var bad: Array = pin.filter(func(p): return p.has("error"))
 	_t.check("the pin reads", not pin.is_empty() and bad.is_empty(), "; ".join(bad.map(func(p): return "line %d: %s" % [p.line, p.error])))
 	var out := OS.get_user_data_dir().path_join("prim-census-%d" % OS.get_process_id())
-	var result: Dictionary = ChildRuns.run([{"script": "res://tools/prim_census_run.gd", "args": ["--out=" + out, "--table=park",
+	var result: Dictionary = ChildRuns.run([{"script": "res://tools/prim_census_run.gd", "home": out.path_join("home"), "args": ["--out=" + out, "--table=park",
 		"--policy=skipper", "--pilot=" + PILOT, "--seeds=%d" % SEED, "--until=2", "--prim-plant=1"]}], TIMEOUT_S)[0]
 	var log := String(result["log"])
 	var errors: Array = ChildRuns.summary(result)["errors"]
@@ -133,6 +134,25 @@ func _judge_rules() -> void:
 	var read := PrimCensus.load_pin("user://prim_census_bad_pin.tsv")
 	_t.check("pin: a stand-in with no BACKLOG row is an error", read.size() == 2 and not read[0].has("error") and read[1].has("error"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://prim_census_bad_pin.tsv"))
+
+
+func _last_tick_scan() -> void:
+	var out := OS.get_user_data_dir().path_join("prim-census-last-%d" % OS.get_process_id())
+	var res_exact: Dictionary = ChildRuns.run([{"script": "res://tools/prim_census_run.gd", "home": out.path_join("home-exact"),
+		"args": ["--out=" + out.path_join("exact"), "--table=park", "--policy=skipper", "--pilot=" + PILOT,
+			"--seeds=%d" % SEED, "--ticks=30", "--census-every=30"]}], 120.0)[0]
+	var rows_exact := _rows(String(res_exact["log"]))
+	_t.check("final-tick scan with --ticks=30 --census-every=30 emits PRIM rows",
+		res_exact["code"] == 0 and not rows_exact.is_empty() and rows_exact.any(func(r): return r.tick >= 30),
+		"code=%s rows=%d" % [res_exact["code"], rows_exact.size()])
+	var res_final: Dictionary = ChildRuns.run([{"script": "res://tools/prim_census_run.gd", "home": out.path_join("home-final"),
+		"args": ["--out=" + out.path_join("final"), "--table=park", "--policy=skipper", "--pilot=" + PILOT,
+			"--seeds=%d" % SEED, "--ticks=30", "--census-every=9999"]}], 120.0)[0]
+	var rows_final := _rows(String(res_final["log"]))
+	_t.check("final-tick hook emits PRIM rows before _game is freed even with --census-every=9999",
+		res_final["code"] == 0 and not rows_final.is_empty(),
+		"code=%s rows=%d" % [res_final["code"], rows_final.size()])
+	_remove_tree(out)
 
 
 func _rows(log: String) -> Array[Dictionary]:

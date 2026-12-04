@@ -175,6 +175,7 @@ var cue_log_total: int = 0
 var cue_log_cap: int = LOG_CAP
 var last_play_frame := -1
 var _logged_pitch := -1.0
+var _last_start_ok := true
 var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
@@ -1716,9 +1717,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
-	if _is_telegraph(kind, sound):
-		_focus()
-	elif priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
+	var telegraph := _is_telegraph(kind, sound)
+	if not telegraph and priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
 		db += MixRows.crowd_db(_live_sfx_voices(), priority)
 	var asked := pitch
 	pitch = float(tier["pitch"])
@@ -1726,8 +1726,13 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		pitch *= Harmony.ratio(live_key())
 		asked *= Harmony.ratio(live_key())
 	_logged_pitch = asked if tier["id"] != sound else -1.0
+	_last_start_ok = true
 	_start(kind, sound, SfxBank.stream(tier["id"]), SfxBank.trim_db(tier["id"]) + PRIORITY_DB[priority] + db, pitch, bus)
 	_logged_pitch = -1.0
+	if not _last_start_ok:
+		return false
+	if telegraph:
+		_focus()
 	if bus == "SFX":
 		_live_sfx += 1
 		if MixRows.MAKE_ROOM.has(sound):
@@ -1919,6 +1924,7 @@ func _admit(kind: String, sound: String, pitch: float) -> bool:
 
 
 func _start(kind: String, sound: String, stream: AudioStream, volume: float, pitch: float, bus: String) -> void:
+	_last_start_ok = true
 	var playback := _ui if bus == "UI" else _sfx
 	if playback != null:
 		var cls := SfxBudget.voice_class(kind, _is_telegraph(kind, sound), bus)
@@ -1930,15 +1936,18 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 			playback.stop_stream(live.pop_front())
 		var room := _room_offset(sound, false) if playback == _sfx else 0.0
 		var id := playback.play_stream(stream, 0.0, volume + room, pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
-		if id != AudioStreamPlaybackPolyphonic.INVALID_ID:
-			live.append(id)
-			_sfx_budget.record(cls, id)
-			if playback == _sfx:
-				_voice_db[id] = [sound, volume, engine.clock]
-				if room != 0.0:
-					_roomed[id] = volume
-					_log_gain(kind, sound, "duck", engine.clock, room)
 		_voices[sound] = live
+		if id == AudioStreamPlaybackPolyphonic.INVALID_ID:
+			_log_cue([kind, sound, "skip", -1, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
+			_last_start_ok = false
+			return
+		live.append(id)
+		_sfx_budget.record(cls, id)
+		if playback == _sfx:
+			_voice_db[id] = [sound, volume, engine.clock]
+			if room != 0.0:
+				_roomed[id] = volume
+				_log_gain(kind, sound, "duck", engine.clock, room)
 	last_play_frame = Engine.get_process_frames()
 	_log_cue([kind, sound, "now", engine.clock, pitch if _logged_pitch < 0.0 else _logged_pitch, volume])
 
@@ -2478,9 +2487,12 @@ func _start_hum() -> void:
 	if not sound_ready:
 		return
 	if not hum_on:
-		hum_on = true
 		if _sfx != null:
 			_hum_voice = _sfx.play_stream(SfxBank.stream("line_hum"), 0.0, SfxBank.trim_db("line_hum") + HUM_DB, 1.0, AudioServer.PLAYBACK_TYPE_DEFAULT, "SFX")
+			if _hum_voice == AudioStreamPlaybackPolyphonic.INVALID_ID:
+				_log_cue(["line_state_changed", "line_hum", "skip", -1, 1.0])
+				return
+		hum_on = true
 		_log_cue(["line_state_changed", "line_hum", "now", engine.clock, 1.0])
 	_tend_hum()
 

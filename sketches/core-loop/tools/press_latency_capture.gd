@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const ClassPreview := preload("res://src/ui/class_preview.gd")
 
 const SIZE := Vector2i(1280, 720)
 const SMALL := Vector2i(256, 144)
@@ -88,9 +89,49 @@ static func unknown_cases(names: Array) -> Array:
 	return names.filter(func(n): return not known.has(n))
 
 
+static func _resolve_links(p: String) -> String:
+	var cur := p.simplify_path()
+	if cur == "" or not cur.is_absolute_path():
+		return cur
+	var resolved := "/"
+	var parts := Array(cur.trim_prefix("/").split("/", false))
+	var hops := 0
+	var i := 0
+	while i < parts.size():
+		var part: String = String(parts[i])
+		if part == "" or part == ".":
+			i += 1
+			continue
+		if part == "..":
+			resolved = resolved.get_base_dir() if resolved != "/" else "/"
+			i += 1
+			continue
+		var da := DirAccess.open(resolved)
+		if da != null and da.is_link(part):
+			hops += 1
+			if hops > 32:
+				return ""
+			var target := da.read_link(part)
+			var tail := parts.slice(i + 1)
+			if target.is_absolute_path():
+				resolved = "/"
+				parts = Array(target.simplify_path().trim_prefix("/").split("/", false)) + tail
+			else:
+				parts = Array(target.split("/", false)) + tail
+			i = 0
+			continue
+		resolved = resolved.path_join(part)
+		i += 1
+	return resolved
+
+
 static func scratch_user_dir(user_dir: String, repo_root: String) -> bool:
-	var scratch := repo_root.simplify_path().path_join("artifacts/local") + "/"
-	return (user_dir.simplify_path() + "/").begins_with(scratch)
+	var scratch_base := _resolve_links(repo_root.path_join("artifacts/local"))
+	var resolved_user := _resolve_links(user_dir)
+	if scratch_base == "" or resolved_user == "":
+		return false
+	var scratch := scratch_base.rstrip("/") + "/"
+	return (resolved_user.rstrip("/") + "/").begins_with(scratch)
 
 
 static func false_changes(frames: Array, min_px: int) -> int:
@@ -99,6 +140,18 @@ static func false_changes(frames: Array, min_px: int) -> int:
 		if int(f["px"]) >= min_px or int(f["cues"]) > 0:
 			n += 1
 	return n
+
+
+static func cards_settled(opennesses: Array, eps := 0.001) -> bool:
+	for raw in opennesses:
+		var v := float(raw)
+		if v > eps and v < 1.0 - eps:
+			return false
+	return true
+
+
+static func ball_settled(grounded: bool, linear_speed: float, angular_speed: float, speed_eps := 0.05) -> bool:
+	return grounded and linear_speed <= speed_eps and angular_speed <= speed_eps
 
 
 static func summarize(results: Array, controls: Array, line_ms: float) -> Dictionary:
@@ -251,6 +304,7 @@ func _boot_game(played: bool) -> void:
 
 
 func _drop_game() -> void:
+	ClassPreview.freeze_idle_for_capture = false
 	if game != null:
 		game.queue_free()
 		game = null
@@ -315,13 +369,22 @@ func _rest_ball() -> bool:
 			if k == 0:
 				_let_go()
 				await _frames(8)
+				var still := 0
+				for _j in 60:
+					await physics_frame
+					var ok := ball_settled(bool(game.player.state.grounded), body.linear_velocity.length(), body.angular_velocity.length())
+					still = still + 1 if ok else 0
+					if still >= 3:
+						break
 		return true
 	body.freeze = false
 	var landed := 0
 	for i in 2400:
 		await physics_frame
 		var p: Vector3 = game.player.ball_position()
-		landed = landed + 1 if p.y - Telegraph.ground_under(game.ctx.spawner.ground, p) < LANDED else 0
+		var near_ground: bool = p.y - Telegraph.ground_under(game.ctx.spawner.ground, p) < LANDED
+		var ok: bool = near_ground and ball_settled(bool(game.player.state.grounded), body.linear_velocity.length(), body.angular_velocity.length())
+		landed = landed + 1 if ok else 0
 		if landed >= 30:
 			body.freeze = true
 			_rest_pose = body.global_transform
@@ -413,18 +476,33 @@ func _focus_play() -> bool:
 
 
 func _title_idle() -> bool:
+	await _wait_cards_settled()
 	await _frames(20)
 	return true
+
+
+func _wait_cards_settled(max_frames := 120) -> void:
+	if game == null or game.get("screens") == null:
+		return
+	for _i in max_frames:
+		var cards: Array = game.screens.class_cards()
+		var opennesses := cards.map(func(c): return float(c.openness))
+		if cards_settled(opennesses):
+			break
+		await physics_frame
+	await _frames(2)
 
 
 func _pilot_move_case() -> void:
 	game.flow.press_start()
 	await _frames(60)
+	await _wait_cards_settled()
 	var cards: Array = game.screens.class_cards()
 	if cards.is_empty():
 		cases.append(_dead_case("pilot_move", "menu", "no pilot cards"))
 		return
 	await _case({"name": "pilot_move", "kind": "alternate", "codes": [KEY_RIGHT, KEY_LEFT], "focus": cards[0]}, "menu", Callable(self, "_title_idle"))
+	ClassPreview.freeze_idle_for_capture = false
 	game.flow.show_title()
 	await _frames(30)
 
@@ -446,7 +524,10 @@ func _pilot_confirm_case() -> void:
 			await _drop_game()
 			continue
 		cards[0].grab_focus()
+		await _wait_cards_settled()
 		await _frames(30)
+		ClassPreview.freeze_idle_for_capture = true
+		await _frames(4)
 		var control := await _window(spec, false, 0)
 		var tries := 0
 		windows += 1
@@ -458,6 +539,7 @@ func _pilot_confirm_case() -> void:
 			control = await _window(spec, false, 0)
 		controls.append(false_changes(control["frames"], _min_px))
 		var trial := await _window(spec, true, 0)
+		ClassPreview.freeze_idle_for_capture = false
 		results.append(trial["result"])
 		_keep_worst(keep, trial)
 		await _drop_game()
@@ -482,6 +564,11 @@ func _case(spec: Dictionary, group: String, settle: Callable) -> void:
 		if spec.has("setup_key"):
 			await _tap(spec["setup_key"])
 			await _frames(40)
+			if group == "menu":
+				await _wait_cards_settled()
+		if group == "menu":
+			ClassPreview.freeze_idle_for_capture = true
+			await _frames(4)
 		var control := await _window(shape, false, 0)
 		var tries := 0
 		windows += 1
@@ -490,11 +577,18 @@ func _case(spec: Dictionary, group: String, settle: Callable) -> void:
 			noisy += 1
 			windows += 1
 			await settle.call()
+			if group == "menu":
+				ClassPreview.freeze_idle_for_capture = true
+				await _frames(4)
 			control = await _window(shape, false, 0)
 		controls.append(false_changes(control["frames"], _min_px))
 		await settle.call()
 		var hold := PLANT_HOLD_US if plant == "slow" and spec["name"] == PLANT_CASE else 0
+		if group == "menu":
+			ClassPreview.freeze_idle_for_capture = true
+			await _frames(2)
 		var trial := await _window(shape, true, hold)
+		ClassPreview.freeze_idle_for_capture = false
 		results.append(trial["result"])
 		_keep_worst(keep, trial)
 		if spec.has("undo"):
@@ -534,9 +628,18 @@ func _add_case(name: String, group: String, results: Array, controls: Array, kee
 		cue_names.append(r.get("cue", ""))
 	rec["cues"] = cue_names
 	var gaps: Array = []
+	var answering: Array = []
 	for r in results:
 		gaps.append(snappedf(float(r.get("gap_us", 0)) / 1000.0, 0.01))
+		answering.append({
+			"us": int(r.get("us", -1)),
+			"by": String(r.get("by", "none")),
+			"px": int(r.get("px", 0)),
+			"cues": int(r.get("cues", 0)),
+			"cue": String(r.get("cue", "")),
+		})
 	rec["longest_frame_gap_ms"] = gaps
+	rec["answering_frames"] = answering
 	for k in ["median_ms", "worst_ms"]:
 		if rec[k] != null:
 			rec[k] = snappedf(float(rec[k]), 0.01)
@@ -599,6 +702,7 @@ func _window(spec: Dictionary, press: bool, hold_us: int) -> Dictionary:
 	var injected := not press
 	while window_open(Time.get_ticks_usec() - t0, grabs.size(), WINDOW_US, hold_us):
 		if press and not injected and Time.get_ticks_usec() - t0 >= hold_us:
+			ClassPreview.freeze_idle_for_capture = false
 			Input.parse_input_event(_event(spec, true))
 			injected = true
 		await RenderingServer.frame_post_draw
@@ -635,6 +739,10 @@ func _window(spec: Dictionary, press: bool, hold_us: int) -> Dictionary:
 		result["gap_us"] = gap
 		result["cue_rows"] = logged
 		if result["answered"]:
+			var f_idx := int(result["frame"])
+			if f_idx >= 0 and f_idx < frames.size():
+				result["px"] = int(frames[f_idx]["px"])
+				result["cues"] = int(frames[f_idx]["cues"])
 			result["cue"] = str(rows[0][1]) if not rows.is_empty() else ""
 	return {"frames": frames, "result": result, "before": before, "after": after if after != null else before}
 

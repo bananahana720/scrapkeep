@@ -245,7 +245,7 @@ func _check_underpass(tower: Node3D, space: PhysicsDirectSpaceState3D, ground: C
 		if absf(candidate[i] - stock[i]) >= EPS:
 			changed.append(queries[i].transform.origin.y)
 	if queries.is_empty():
-		_t.skip("%s footing leaves its crossings as the terrain has them" % tower.name, "no ball height fits between the ground and the underside, so no crossing was swept")
+		_t.known_failure("%s footing leaves its crossings as the terrain has them" % tower.name, false, "no ball height fits between the ground and the underside, so no crossing was swept")
 	else:
 		_t.check("%s footing leaves each of its %d crossings as the terrain has them" % [tower.name, queries.size()], changed.is_empty(), "changed at y %s" % [changed])
 	var wall := StaticBody3D.new()
@@ -264,7 +264,7 @@ func _check_underpass(tower: Node3D, space: PhysicsDirectSpaceState3D, ground: C
 		if space.cast_motion(queries[i])[0] < stock[i] - 0.2:
 			passed += 1
 	if open.is_empty():
-		_t.skip("control: filling the full tower footprint obstructs the open crossings of %s" % tower.name, "no crossing is open, so the control had nothing to stop")
+		_t.known_failure("control: filling the full tower footprint obstructs the open crossings of %s" % tower.name, false, "no crossing is open, so the control had nothing to stop")
 	else:
 		_t.check("control: filling the full tower footprint obstructs every open crossing of %s" % tower.name, passed == open.size(), "%d of %d" % [passed, open.size()])
 	wall.free()

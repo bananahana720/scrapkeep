@@ -64,7 +64,7 @@ func _initialize() -> void:
 	var outs := []
 	for run_seed in SEEDS:
 		var out := folder.path_join("seed-%d" % run_seed)
-		jobs.append({"script": "res://tests/bot_latch_arm_test.gd", "args": ["--latch-arm=1", "--out=" + out, "--policy=skipper",
+		jobs.append({"script": "res://tests/bot_latch_arm_test.gd", "home": out.path_join("home"), "args": ["--latch-arm=1", "--out=" + out, "--policy=skipper",
 			"--seeds=%d" % run_seed, "--pilot=" + String(PILOTS[run_seed % PILOTS.size()]), "--table=alpha",
 			"--from-stage=%d" % STAGE, "--until=%d" % STAGE, "--start-mass=%d" % MASS,
 			"--ticks=%d" % roundi((RUN_CAP_S + TURN_S) * Engine.physics_ticks_per_second)]})

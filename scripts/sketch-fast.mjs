@@ -32,6 +32,7 @@ import {
   quarantineNote,
   quarantineRecord,
   readQuarantineEntries,
+  skipLines,
   splitBatch,
   takeBatch,
   takeBatchPacked,
@@ -498,6 +499,49 @@ export function failingChecks(output) {
   ].sort();
 }
 
+export function parsePlantDirectives(source) {
+  const plants = [];
+  for (const raw of String(source ?? "").split("\n")) {
+    const match = /^\s*#\s*PLANT\s+(\S+)(?:\s*->\s*\[([^\]]+)\])?\s*$/.exec(raw);
+    if (!match) continue;
+    plants.push({ flag: match[1], check: match[2] ?? null });
+  }
+  return plants;
+}
+
+export function judgePlantRun(run, checkLabel = null) {
+  if (run.timedOut) return { caught: false, reason: "uncaught plant: timed out" };
+  if (run.ok || run.exit !== 1)
+    return {
+      caught: false,
+      reason: `uncaught plant: expected exit 1, got ok=${run.ok} exit=${run.exit}`,
+    };
+  if (scriptErrorCount(run.output ?? "") > 0)
+    return { caught: false, reason: "uncaught plant: script error" };
+  if (checkLabel && !(run.checks ?? []).includes(checkLabel))
+    return {
+      caught: false,
+      reason: `uncaught plant: expected failing check [${checkLabel}], got ${JSON.stringify(run.checks ?? [])}`,
+    };
+  return { caught: true, reason: null };
+}
+
+export function parseSkipsAndXfails(output) {
+  const clean = String(output ?? "").replace(/\r/g, "");
+  const lines = clean.split("\n").map((line) => line.trim());
+  const skipEntries = lines.filter((line) => /^SKIP\b/.test(line));
+  const skips = skipEntries.length > 0 ? skipEntries : skipLines(clean);
+  const xfails = [];
+  const xpasses = [];
+  for (const line of lines) {
+    const xf = /^XFAIL\s+\[([^\]]+)\]/.exec(line);
+    if (xf) xfails.push(xf[1]);
+    const xp = /^XPASS\s+\[([^\]]+)\]/.exec(line);
+    if (xp) xpasses.push(xp[1]);
+  }
+  return { skips, xfails, xpasses };
+}
+
 export function checkLabels(source) {
   const labels = new Set();
   for (const raw of source.split("\n")) {
@@ -787,15 +831,16 @@ function fixedFpsFor(sketchDir, test) {
   }
 }
 
-function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = null) {
+function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = null, userArgs = []) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-fast-"));
     const fps = fixedFps ?? fixedFpsFor(sketchDir, test);
     const fpsArgs = fps ? ["--fixed-fps", String(fps)] : [];
+    const extra = userArgs.length > 0 ? ["--", ...userArgs] : [];
     const child = spawn(
       binary,
-      ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test],
+      ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test, ...extra],
       {
         env: { ...process.env, ...userDataEnv(dataHome) },
       },
@@ -1691,8 +1736,18 @@ async function main() {
     return { ...settleLedgerFlake(verdict, more), rerun };
   }
 
+  const changedTests = new Set(
+    namedMode
+      ? [...lanePlan.parallel, ...lanePlan.solo].map((row) => row.test)
+      : changed.godot.filter((rel) => /^tests\/.*_test\.gd$/.test(rel)),
+  );
+  const notesByTest = new Map();
+
   async function handle(result) {
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
+    if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
+      notesByTest.set(result.test, parseSkipsAndXfails(result.output));
+    }
     results.push({
       test: result.test,
       ok: result.ok,
@@ -1834,6 +1889,31 @@ async function main() {
   receipt.flaky = flaky;
   receipt.ledger_flaky = ledgerFlaky;
   receipt.base_red = baseRed;
+  receipt.changed_notes = [...notesByTest.entries()]
+    .filter(
+      ([test, notes]) =>
+        changedTests.has(test) &&
+        (notes.skips.length > 0 || notes.xfails.length > 0 || notes.xpasses.length > 0),
+    )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([test, notes]) => ({ test, ...notes }));
+  for (const row of receipt.changed_notes)
+    log(
+      `  notes for ${row.test}: ${row.skips.length} skipped, ${row.xfails.length} xfail, ${row.xpasses.length} xpass`,
+    );
+  receipt.newly_passing_xfails = [...notesByTest.entries()]
+    .filter(([, notes]) => notes.xpasses.length > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([test, notes]) => ({ test, xpasses: notes.xpasses }));
+  if (receipt.newly_passing_xfails.length > 0) {
+    const detail = receipt.newly_passing_xfails
+      .map((row) => `${row.test}: ${row.xpasses.join(", ")}`)
+      .join("; ");
+    stage("xfails", false, {
+      note: `newly passing xfail reported: ${detail}`,
+      xpasses: receipt.newly_passing_xfails,
+    });
+  }
   if (prRed) {
     log(prRed.tail);
     stage("tests", false, {
@@ -1844,6 +1924,53 @@ async function main() {
     stage("tests", true, {
       note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
     });
+  }
+  if (!shouldStop() && (!options.shard || options.shard.index === 1)) {
+    const plantJobs = [];
+    for (const test of [...changedTests].sort()) {
+      const full = path.join(sketchDir, test);
+      if (!existsSync(full)) continue;
+      for (const directive of parsePlantDirectives(sourceOf(sketchDir, test))) {
+        plantJobs.push({ test, ...directive });
+      }
+    }
+    if (plantJobs.length > 0) {
+      const plantResults = await Promise.all(
+        plantJobs.map((job) =>
+          inLane(async () => {
+            const run = await runGodot(
+              sketchDir,
+              job.test,
+              testTimeoutMs(sourceOf(sketchDir, job.test)),
+              () => {},
+              null,
+              [job.flag],
+            );
+            const judged = judgePlantRun(run, job.check);
+            log(
+              `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`,
+            );
+            return {
+              test: job.test,
+              flag: job.flag,
+              check: job.check,
+              caught: judged.caught,
+              exit: run.exit,
+              ms: run.ms,
+              reason: judged.reason,
+            };
+          }),
+        ),
+      );
+      receipt.plants = plantResults;
+      const uncaught = plantResults.filter((row) => !row.caught);
+      stage("plants caught", uncaught.length === 0, {
+        note: uncaught.length
+          ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
+          : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
+        plants: plantResults,
+      });
+    }
   }
   if (flaky.length)
     log(`flaky (red then green on rerun; make deterministic, never skip): ${flaky.join(", ")}`);

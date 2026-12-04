@@ -372,6 +372,7 @@ func _physics_process(delta: float) -> bool:
 		for row in _physics_probe.rows:
 			file.store_line(JSON.stringify(row))
 		_physics_probe = null
+	_before_game_free()
 	_game.free()
 	if _settings.get("bot-no-pilot-tracks", "0") == "1":
 		print("bot_run: %d cosmetic pilot tracks disabled; playback retained" % _bot_options.pilot_tracks_skipped)
@@ -382,6 +383,10 @@ func _physics_process(delta: float) -> bool:
 	Engine.time_scale = 1.0
 	_next_pending = true
 	return false
+
+
+func _before_game_free() -> void:
+	pass
 
 
 static func _vector(v: Vector3) -> Array:

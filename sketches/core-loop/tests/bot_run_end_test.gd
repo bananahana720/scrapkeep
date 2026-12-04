@@ -46,7 +46,7 @@ func _run() -> void:
 				args.append("--pilot=" + run["pilot"])
 			if world != StageDefs.worlds().back():
 				args.append("--until=%d" % StageDefs.last_of(world))
-			jobs.append({"script": "res://tools/bot_run.gd", "args": args})
+			jobs.append({"script": "res://tools/bot_run.gd", "home": folders[jobs.size()].path_join("home-w%d" % world), "args": args})
 		var results := ChildRuns.run(jobs, 420.0)
 		for i in RUNS.size():
 			var result: Dictionary = results[i]

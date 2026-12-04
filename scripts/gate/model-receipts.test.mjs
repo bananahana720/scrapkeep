@@ -22,8 +22,11 @@ import {
   findJar,
   parseTlc,
   syncCommit,
+  syncMovesWithoutFixtures,
   timedOut,
 } from "./model-receipts.mjs";
+import { REPO_ROOT } from "../lib/cli.mjs";
+import { gitLines, gitOptional, gitRun } from "../lib/git.mjs";
 import { receiptRow } from "../world1-bands.mjs";
 
 const HEAD = "3adc2fd0e8563b13c87f921b2ae85763467fec03";
@@ -664,5 +667,100 @@ test("every .tla spec has an executable make-*-configs.sh generator", () => {
     const full = path.join(modelsDir, generator);
     const mode = statSync(full).mode;
     assert.ok((mode & 0o111) !== 0, `${generator} must exist and be executable for ${spec}`);
+  }
+});
+
+test("all rewards fixtures (including rewards-today-two-lost 19,042,013 pin and 3 broken plants) match ROWS", () => {
+  const rw = ROWS["rewards-banked-once"];
+  for (const r of rw.real) {
+    const parsed = parseTlc(fixture(r.cfg.replace(".cfg", "")));
+    assert.equal(parsed.outcome, "clean", r.cfg);
+    assert.ok(parsed.distinct >= r.minStates, `${r.cfg}: ${parsed.distinct} < ${r.minStates}`);
+  }
+  const real = rw.real.map((r) => ({
+    ...r,
+    parsed: parseTlc(fixture(r.cfg.replace(".cfg", ""))),
+  }));
+  const plants = rw.plants.map((p) => ({
+    ...p,
+    rules: cfg(p.cfg),
+    parsed: parseTlc(fixture(p.cfg.replace(".cfg", ""))),
+  }));
+  for (const p of plants) {
+    assert.equal(brokeRule(p.parsed, p.rules, p.rule), true, `${p.cfg} breaks ${p.rule}`);
+  }
+  const receipt = buildReceipt({ head: HEAD, real, plants, drift: synced, gaps: rw.gaps });
+  assert.equal(receipt.pass, true);
+  assert.equal(receipt.plant_caught, true);
+  assert.match(receipt.measured, /19,042,013 distinct states/);
+});
+
+test("syncMovesWithoutFixtures fails when a coverage sync line moves without a fixture change", () => {
+  const cov = ".agents/skills/scrapkeep-verify-formal/references/rewards-coverage.md";
+  const baseText = "Notes\n\nSync commit: 1111111\n";
+  const movedText = "Notes\n\nSync commit: 2222222\n";
+  const proseText = "Updated prose\n\nSync commit: 1111111\n";
+
+  const syncOnly = syncMovesWithoutFixtures({
+    changedPaths: [cov],
+    readBase: () => baseText,
+    readHead: () => movedText,
+  });
+  assert.equal(syncOnly.ok, false, "sync-only edit fails");
+  assert.deepEqual(syncOnly.unbacked, [cov]);
+
+  const proseOnly = syncMovesWithoutFixtures({
+    changedPaths: [cov],
+    readBase: () => baseText,
+    readHead: () => proseText,
+  });
+  assert.equal(proseOnly.ok, true, "prose-only edit passes");
+
+  const withFixture = syncMovesWithoutFixtures({
+    changedPaths: [cov, "scripts/gate/fixtures/tlc/rewards-today-two-lost.out"],
+    readBase: () => baseText,
+    readHead: () => movedText,
+  });
+  assert.equal(withFixture.ok, true, "sync move backed by a fixture passes");
+});
+
+test("live repo check: working tree and tip commit never move a coverage sync line without a fixture", () => {
+  const dirtyChanged = [
+    ...new Set([
+      ...gitLines(["diff", "--name-only", "HEAD"], { cwd: REPO_ROOT }),
+      ...gitLines(["ls-files", "--others", "--exclude-standard"], { cwd: REPO_ROOT }),
+    ]),
+  ];
+  if (dirtyChanged.length > 0) {
+    const dirtyCheck = syncMovesWithoutFixtures({
+      changedPaths: dirtyChanged,
+      readBase: (rel) => gitOptional(["show", `HEAD:${rel}`], { cwd: REPO_ROOT }) ?? "",
+      readHead: (rel) => {
+        const full = path.join(REPO_ROOT, rel);
+        return statSync(full, { throwIfNoEntry: false })?.isFile()
+          ? readFileSync(full, "utf8")
+          : "";
+      },
+    });
+    assert.equal(
+      dirtyCheck.ok,
+      true,
+      `uncommitted sync-only move without fixture: ${dirtyCheck.unbacked.join(", ")}`,
+    );
+  }
+  if (gitRun(["rev-parse", "--verify", "-q", "HEAD^1"], { cwd: REPO_ROOT }).status === 0) {
+    const tipChanged = gitLines(["diff", "--name-only", "HEAD^1", "HEAD"], { cwd: REPO_ROOT });
+    if (tipChanged.length > 0) {
+      const tipCheck = syncMovesWithoutFixtures({
+        changedPaths: tipChanged,
+        readBase: (rel) => gitOptional(["show", `HEAD^1:${rel}`], { cwd: REPO_ROOT }) ?? "",
+        readHead: (rel) => gitOptional(["show", `HEAD:${rel}`], { cwd: REPO_ROOT }) ?? "",
+      });
+      assert.equal(
+        tipCheck.ok,
+        true,
+        `tip commit moved coverage sync without fixture: ${tipCheck.unbacked.join(", ")}`,
+      );
+    }
   }
 });
