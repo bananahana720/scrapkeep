@@ -103,7 +103,7 @@ func _table() -> void:
 		var room: Dictionary = Secrets.ROOMS[id]
 		worlds[int(room["world"])] = worlds.get(int(room["world"]), 0) + 1
 		var log_text := String(room["log"])
-		_t.check("%s log fits a field note" % id, log_text.split(" ", false).size() <= mini(Secrets.LOG_WORD_CAP, ContentRegistry.FIELD_NOTE_WORD_CAP), str(log_text.split(" ", false).size()))
+		_t.check("%s log fits a field note" % id, log_text.split(" ", false).size() <= ContentRegistry.FIELD_NOTE_WORD_CAP, str(log_text.split(" ", false).size()))
 		for word in MARKERS:
 			_t.check("%s text carries no %s" % [id, word], not (log_text + String(room["name"])).to_lower().contains(word))
 	_t.eq("one room in each world", worlds, {1: 1, 2: 1, 3: 1})

@@ -419,6 +419,12 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	# Switch to "fab" face: Scrapper + Part Press.
 	ws.counter.set_face("fab")
 	await _frames(2)
+	var readout := []
+	for i in 3:
+		var ingot_tile = ws.counter.tile_for("ingot_readout", i)
+		readout.append([ingot_tile.rec["tier"], ingot_tile.rec["rarity"], ingot_tile.rec["name"]] if ingot_tile != null else null)
+	_t.eq("the ingot readout shows each tier's rarity and name in tier order", readout, [[1, "common", "Common ingots"], [2, "rare", "Rare ingots"], [3, "relic", "Relic ingots"]])
+	_t.check("the ingot readout has no fourth tile", ws.counter.tile_for("ingot_readout", 3) == null)
 	var scrap0 = ws.counter.tile_for("scrap", 0)
 	var press0 = ws.counter.tile_for("press", 0)
 	_t.check("Shop fab face shows Scrapper and Part Press tiles", scrap0 != null and press0 != null)

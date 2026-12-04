@@ -323,12 +323,12 @@ func _build_stock() -> void:
 func _build_fab() -> void:
 	var ingots: Dictionary = shop.ingot_counts()
 	var ingot_row := _row()
-	for spec in [[1, "common", Palette.STEEL], [2, "rare", Palette.COBALT], [3, "relic", Palette.AMBER]]:
-		var tier: int = spec[0]
+	for tier: int in RunState.INGOT_TIERS:
+		var rarity: String = Fabricators.INGOT_RARITY[tier]
 		var count: int = int(ingots.get(tier, 0))
 		_tile(ingot_row, {
-			"kind": "ingot_readout", "tier": tier, "rarity": spec[1], "count": count,
-			"name": "%s ingots" % String(spec[1]).capitalize(), "color": spec[2], "price": -1, "state": "ok" if count > 0 else "poor",
+			"kind": "ingot_readout", "tier": tier, "rarity": rarity, "count": count,
+			"name": "%s ingots" % rarity.capitalize(), "price": -1, "state": "ok" if count > 0 else "poor",
 		}, Vector2(96.0, 56.0))
 	var scrap_row := _row()
 	var seen_scrap := {}

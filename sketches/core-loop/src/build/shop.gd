@@ -842,7 +842,6 @@ func scrap_to_ingot(part_id: String) -> Dictionary:
 		return _result(false, NOT_HELD if reason in ["empty", "not_held"] else WELDED, "", part_id)
 	var out := _result(true, OK, "moss.bark.sell", part_id, 0)
 	out["tier"] = int(res["tier"])
-	out["rarity"] = String(res["rarity"])
 	out["ingots"] = int(res["ingots"])
 	return out
 

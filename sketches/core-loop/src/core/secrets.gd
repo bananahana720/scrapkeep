@@ -2,7 +2,6 @@ extends RefCounted
 
 
 const UNLOCK := "first_win"
-const LOG_WORD_CAP := 40
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
 const ROOMS := {
