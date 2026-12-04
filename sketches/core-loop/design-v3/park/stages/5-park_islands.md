@@ -5,7 +5,7 @@
 **Over-greybox pieces, 2026-10-19.** The four rows `ore_adit`, `tram_head`, `keel_rib_w` and `keel_rib_e` now draw World-2's #183 pieces (`isle_adit_portal`, `isle_tram_head`, `isle_keel_rib`) over their unchanged greybox colliders, ride sensors and stamp marks (`place_over_greybox`, pinned by `park_over_greybox_test`); `ore_adit` also gains the portal posts' own `PieceCollider`, outside the lane (|x| >= 9.225). The keel rows' budget moves from `detail` to `landform` as World-2's 03:35Z table recommends, so they draw to landform range; the `isle_keel_rib` asset itself (about 3,700 tris) stays inside the detail class's 4,000 cap, and its registry class still reads `detail` (World-2's file).
 
 
-**Ride-surface sheet, 2026-10-21.** `cloud_wash_west` draws `isle_ride_wash_west` (`tools/blender/park/isle_ride_pieces.py`, landform class, 4,672 triangles, one draw, no `-col`) over its unchanged stamped ground, as an OVER_GREYBOX recipe: node, seat, `ride_chute` sensor and stamp mark are the greybox's own and the stamp still replaces the box. It covers the whole wash (x -226..-194, z 110..410) less a hole round `cloud_cannon_west`'s mouth, every vertex 0.04 to 0.08 m over the ground the ball rolls on (`--check` and `park_over_greybox_test` fail outside +0.03 to +0.12 m, #183). The sheet lies inside `isle_shed`'s impact overlay (the game builds it over the whole `west_wing` footprint, x -270..-150, z 100..420), which only raises ground (`event_ground.gd:236`), so where the crater rim rises the sheet is buried under the raised ground and never floats. The `.bin` files (`ground.bin`, `graph.bin`) do not move; the park-file hash pins in `bake.json` and `graph.json` do, as in the earlier over-greybox swap. Left greybox: `fin_chute`, wholly inside `twin_fins`' footprint, where `fin_rim_collapse` drops the ground 8 m and hides only `Park_twin_fins`, so a sheet would hang in the air after the collapse; and `slickrock_run`, `fan_band`, `net_carve` and `isle_apron`, full-rect stamped bands 1,600 m across the play rect, whose full dressing at 2 m cells is 136k to 283k triangles against the landform cap of 8,000, so no over-greybox piece can honestly dress them (pending a coordinator ruling).
+**Ride-surface sheet, 2026-10-21.** `cloud_wash_west` draws `isle_ride_wash_west` (`tools/blender/park/isle_ride_pieces.py`, landform class, 4,672 triangles, one draw, no `-col`) over its unchanged stamped ground, as an OVER_GREYBOX recipe: node, seat, `ride_chute` sensor and stamp mark are the greybox's own and the stamp still replaces the box. It covers the whole wash (x -226..-194, z 110..410) less a hole round `cloud_cannon_west`'s mouth, every vertex 0.04 to 0.08 m over the ground the ball rolls on (`--check` and `park_over_greybox_test` fail outside +0.03 to +0.12 m, #183). The sheet lies inside `isle_shed`'s impact overlay (the game builds it over the whole `west_wing` footprint, x -270..-150, z 100..420), which only raises ground (`project_surface()` in `event_ground.gd`), so where the crater rim rises the sheet is buried under the raised ground and never floats. The `.bin` files (`ground.bin`, `graph.bin`) do not move; the park-file hash pins in `bake.json` and `graph.json` do, as in the earlier over-greybox swap. Left greybox: `fin_chute`, wholly inside `twin_fins`' footprint, where `fin_rim_collapse` drops the ground 8 m and hides only `Park_twin_fins`, so a sheet would hang in the air after the collapse; and `slickrock_run`, `fan_band`, `net_carve` and `isle_apron`, full-rect stamped bands 1,600 m across the play rect, whose full dressing at 2 m cells is 136k to 283k triangles against the landform cap of 8,000, so no over-greybox piece can honestly dress them (pending a coordinator ruling).
 
 ## Round 5 measurement, 2026-10-13
 
@@ -231,8 +231,8 @@ Unit KD5, wave 13, continued 12 October 2026. The park file, bake and graph are 
 | --- | --- |
 | Stage and world | 5, The Highdraft (world 3) |
 | Map id and display name | `park_islands`, "Highdraft: the sky islands" |
-| Warden | `mind` (the Mind's hand) on `under_island`, variant `""` (today `choir`, `src/core/alpha_defs.gd:110`; PARK.md:441 drops it) |
-| Time of day | `golden` (today a morning light, `src/presentation/world_look.gd:35`) |
+| Warden | `mind` (the Mind's hand) on `under_island`, variant `""` (today `choir`, `DEFS` in `src/core/alpha_defs.gd`; PARK.md:441 drops it) |
+| Time of day | `golden` (today a morning light, `src/presentation/world_look.gd`) |
 | Kind sheet | `design-v3/wardens/mind.md` |
 | Boards | stage board `park-5-park_islands` (panels p1 to p6); key art in the concept board `park-w3` |
 
@@ -269,7 +269,7 @@ You drop off a pine-topped mountain at golden hour and ride a downhill park of m
 
 No `hohokam` or `ancestral_puebloan` row sits on this stage, so the guardrail in PARK.md section 4 has nothing to check here.
 
-**Material read.** Sandstone tan and slickrock pink, warm in low sun. The animals' rope in ochre. Mining in rust and timber grey. The Fleet in brass and soot. The ancients only in dull petrol enamel with uranium-glass green (#9dff3c) seams (`src/combat/warden_kit.gd:8-9`).
+**Material read.** Sandstone tan and slickrock pink, warm in low sun. The animals' rope in ochre. Mining in rust and timber grey. The Fleet in brass and soot. The ancients only in dull petrol enamel with uranium-glass green (#9dff3c) seams (`src/combat/warden_kit.gd`).
 
 ## 2. The hero landmark and the Warden's mounting
 
@@ -277,17 +277,17 @@ No `hohokam` or `ancestral_puebloan` row sits on this stage, so the guardrail in
 
 **Why 400 m and not PARK.md's 260 m.** The landmark must be seen from 85% of open cells (PARK.md:474). With the floor at 60 m and mesas up to 220 m, a 260 m top reached about 0.72 in my rough model; a 400 m top with slimmer, lower occluders reaches about 0.88. Keeping the tip low (82 m) keeps the whole fight inside rope range. KD5's real sight test decides; the fallback is lowering the West Shelf and the Ore Bench further, not raising the floor.
 
-**The mounting, `under_island`.** The Mind's hand cups the tip from beneath and holds the mountain up. The hand is 16 m from wrist to fingertip, the same body as on the Crown's perches. Its palm cups the tip at 82 m and its fingers curl up the rock; three knuckle hardpoints sit at 88 m, 6 m off the axis; the wrist stalk hangs below with the lens cluster at 72 m (`anchor` [0, 80, 520] as drafted). The lens follows the ball, as the mind kit does today (`src/combat/warden_kit.gd:15-16`).
+**The mounting, `under_island`.** The Mind's hand cups the tip from beneath and holds the mountain up. The hand is 16 m from wrist to fingertip, the same body as on the Crown's perches. Its palm cups the tip at 82 m and its fingers curl up the rock; three knuckle hardpoints sit at 88 m, 6 m off the axis; the wrist stalk hangs below with the lens cluster at 72 m (`anchor` [0, 80, 520] as drafted). The lens follows the ball, as the mind kit does today (`src/combat/warden_kit.gd`).
 
-**Shipped anchor (PW1, 2026-10-16): `anchor` [0, 66, 520].** At 80 m the hand hung over a 43 to 45 m floor where no ground point within 120 m held it inside the 45 m rope (`src/movement/tuning.gd:18`) at a pitch the chase camera can lock (`src/movement/chase_camera.gd`, 0.55 rad, 10 degree cone); the PARK-BOSS probe found 0 lockable points. At 66 m it locks from the ground. The hand now hangs about 14 m under the island tip; closing that gap is a dressing job, and this change adds no tether or other visual.
+**Shipped anchor (PW1, 2026-10-16): `anchor` [0, 66, 520].** At 80 m the hand hung over a 43 to 45 m floor where no ground point within 120 m held it inside the 45 m rope (`SPECS` in `src/movement/tuning.gd`) at a pitch the chase camera can lock (`src/movement/chase_camera.gd`, 0.55 rad, 10 degree cone); the PARK-BOSS probe found 0 lockable points. At 66 m it locks from the ground. The hand now hangs about 14 m under the island tip; closing that gap is a dressing job, and this change adds no tether or other visual.
 
-**The arena.** The net bowl under the isle: a 200 m net slung from the 60 m deck down to a 44 m floor. Three knuckle buttes stand in it 60 m from the axis (west, east, north), tops at 80 m, each with a banked spiral up its outside. The south side is open: that is where you arrive. From a knuckle top to the nearest hardpoint is about 37 m, inside the 45 m rope (`src/movement/tuning.gd:18`). From the bowl floor to the lens is 28 m. The engage ring (`reach_m` 120) covers the bowl; the pulse ring stays the kind sheet's 30 m.
+**The arena.** The net bowl under the isle: a 200 m net slung from the 60 m deck down to a 44 m floor. Three knuckle buttes stand in it 60 m from the axis (west, east, north), tops at 80 m, each with a banked spiral up its outside. The south side is open: that is where you arrive. From a knuckle top to the nearest hardpoint is about 37 m, inside the 45 m rope (`SPECS` in `src/movement/tuning.gd`). From the bowl floor to the lens is 28 m. The engage ring (`reach_m` 120) covers the bowl; the pulse ring stays the kind sheet's 30 m.
 
 **Shipped arena (KD5 fix round, 2026-10-12).** SR15's `beacon_ok` (tools/park_graph.gd BEACON_FLAT_M 2.5) wants every ground node within `reach_m` of the beacon within 2.5 m of the beacon's height, and the drafted bowl with its knuckles rose 27.7 m inside that disc. The shipped arena is therefore flat: the apron north of the carve's last step (z 406) is one 6 m `terrace` bench cut, floor 44 m (the kind sheet's floor), from x -800 to 800 and z 406 to 760; `net_bowl` is a 2 m dish 260 m across centred on the beacon (the net's sag, about 1.7 m inside the disc); the beacon moves 10 m north to [0, 530] so the disc (z 410 to 650) clears the 20 m step at z 406. The three knuckle buttes stand just outside the disc, 142 m from the beacon: west [-142, 530], east [142, 530] and north-west [-100, 630] (north is the bay dock's place). A knuckle top is now about 140 m from its hardpoint, outside the 45 m rope, so the "latch a knuckle" read is the thermals' job: `bowl_thermal` (east) and `bowl_thermal_w` (west, new) lift beside the knuckles, and two keel ribs (`keel_rib_w`, `keel_rib_e`, 50 m long, 12 m tall, unstamped greybox walls lying radially 45 to 95 m from the beacon) are the harpoon anchors on the floor. Andrew's stage board should see this; the kind sheet's section 3.1 arena sentence needs the same change (follow-up for the coordinator).
 
 **The one mechanism: the pendulum tilt.** On each pulse the hand tips the island 10 degrees toward the ball (PARK.md:428). Because the island pivots high, the tip and the hand swing about 21 m away from the ball over 1.2 s, then back over 2.8 s. A camper loses the lens. A ball latched to a knuckle rides the swing and is thrown at its far end. The kind sheet has the numbers.
 
-**Gates and bay.** The Keel Bench, north of the bowl at 80 m. Gates at z 720 facing +z. Moss's bay docks at [0, 650], 70 m behind the gates and inside the gates' 110 m hold (`src/world/bay.gd:21-23`).
+**Gates and bay.** The Keel Bench, north of the bowl at 80 m. Gates at z 720 facing +z. Moss's bay docks at [0, 650], 70 m behind the gates and inside the gates' 110 m hold (`src/world/bay.gd`).
 
 **After the break.** The hand opens, goes dark and sinks into the bowl net. The island stays up, held by its own beam. No event starts in the next 20 s (PARK.md:311). You roll up the bowl's north bank onto the Keel Bench and the gates.
 
@@ -365,7 +365,7 @@ Read it as three fans between four waymarks. The drop-in fan runs from the Looko
 
 Conventions on this stage. `size` h of a stamped row is its top above the base plain at y = 0, because the bake raises the stamp by h. Rows that hang (nets, the chute, the grind) carry an absolute `y`. The `net_deck` row is one recipe at 60 m under the whole play rect. It sags up to 14 m between mesa feet, so every fall lands on rope (PARK.md veto 10). These are 30 rows; KD5 grows them toward PARK.md 2.2's 40 to 70 with detail rows (posts, pine stands, scrap).
 
-**Anchor cover.** The bar is a max anchor gap of 40 m (PARK.md:464), and walkable ground is not a target (`design-v3/TRAVERSAL.md:14`). Open net and flat mesa tops are walkable. So the animals' posts carry the anchors: the `net_deck` recipe stands a 16 m post (today's post height, `src/world/map_highdraft.gd:46`) on an 80 m lattice, and every mesa top that a line crosses carries a relict pine stand with a trunk within 45 m of any point. The posts are what the nets and balloons hang from, so the anchors explain themselves.
+**Anchor cover.** The bar is a max anchor gap of 40 m (PARK.md:464), and walkable ground is not a target (`design-v3/TRAVERSAL.md:14`). Open net and flat mesa tops are walkable. So the animals' posts carry the anchors: the `net_deck` recipe stands a 16 m post (today's post height, `POST_HEIGHT` in `src/world/map_highdraft.gd`) on an 80 m lattice, and every mesa top that a line crosses carries a relict pine stand with a trunk within 45 m of any point. The posts are what the nets and balloons hang from, so the anchors explain themselves.
 
 | id | element / landform | society | at, y | size l x h x w, yaw | verb, ride fact | stamp, budget | routes | home | fragment |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -405,7 +405,7 @@ Row notes:
 - `lookout_mesa`: the drop-in. Its flat top carries the relict pines and the two dam-era pieces. Three ways off it: the Slickrock Run north, the stair west, the fire lookout swing east.
 - `saddle`: the first waymark. A bank 220 m wide between the Lookout and the Fins; every line carves it.
 - `twin_fins` and `fin_chute`: two parallel fins of rock with a 40 m half-pipe between them, floor at 128 m. The `fin_nose_kicker` at their north end throws you over 80 m of air onto the net short of the Anvil.
-- `anvil_rock`: the second waymark and the ambush altar. A 72 m stub rising 12 m out of the net, with a 0.3 grade ramp on its south side (today's ramp grade, `src/world/map_highdraft.gd:38`), so the floor line climbs it.
+- `anvil_rock`: the second waymark and the ambush altar. A 72 m stub rising 12 m out of the net, with a 0.3 grade ramp on its south side (today's ramp grade, `RAMP_GRADE` in `src/world/map_highdraft.gd`), so the floor line climbs it.
 - `ore_adit`: the stage's one tunnel. Mouths face along the fall line and the roof lips bevel back 3 m (PARK.md section 4, `design-v3/TRAVERSAL.md:110`).
 - `west_wing` and `east_wing`: long low mesas that carry the cloud washes and the cannons into the arena.
 - `knuckle_w`, `knuckle_e`, `knuckle_n`: the arena's launch towers; their spirals are `bank` rides.
@@ -583,7 +583,7 @@ Every pilot line sits inside PARK.md's ratio band of 1.3 to 2.0 (PARK.md:466). T
 
 ## 11. The music arc
 
-The stage keeps today's music: theme 2 with the `highdraft` ACE set (`src/core/alpha_defs.gd:101`; `src/presentation/music_rows.gd:12`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The Mind never enters the band (`SOUND-STORY.md:280`); its quote is a cue on the game frame (`SOUND-STORY.md:72`).
+The stage keeps today's music: theme 2 with the `highdraft` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The Mind never enters the band (`SOUND-STORY.md:280`); its quote is a cue on the game frame (`SOUND-STORY.md:72`).
 
 | Where or what | What you hear | Rule |
 | --- | --- | --- |
@@ -593,7 +593,7 @@ The stage keeps today's music: theme 2 with the `highdraft` ACE set (`src/core/a
 | The fin nose flight | the longest build on the stage: the A7b9 holds through the air, the net landing resolves it | G2, G9 |
 | The Moorings, while a crew is live | the Fleet's anvil and brass, one layer per difficulty tick | `SOUND-STORY.md:74` |
 | The cloud rise | `layer_cloud_pad` while it holds | weather `music_layer` |
-| The landmark approach | the landmark hum under the band (`landmark_hum`, `src/core/event_kinds.gd:847`) | |
+| The landmark approach | the landmark hum under the band (`landmark_hum`, a row of `WORLD_ROWS` in `src/core/event_kinds.gd`) | |
 | Engage | the Warden pivot | G3 |
 | Engage | the Mind's quote, once: your class motif inverted, last note flat, on sine, on the frame | `SOUND-STORY.md:61`; kind sheet section 6 |
 | Each charge | only the quote's wrong last note, held on sine for the 2 s charge, landing on the pulse as the island tips | kind sheet section 6 |
@@ -669,35 +669,35 @@ Ridden with `tools/traversal_line.gd --table=park --stage=5 --pilot=rivet --line
 | `take-islands-kite-chime` | among the kite anchors on the kite roost, the far west island | `{"stage": 5, "x": -455.0, "z": 490.0, "drop": 250.0}` | ride `roost_thermal` up 50 m and land on the roost |
 | `take-highdraft-first-light` (legend) | above the highest kite tether, 12 m over `roost_line`'s top anchor, above the cloud deck | `{"stage": 5, "x": -420.0, "z": 470.0, "at": 185.0}` | top out the roost thermal, then glide back onto a point 31 m above the roost with no surface under it |
 
-Today's 3-1 lore lines (`src/core/lore_rows.gd:232-288`, the post docket at `:274` and the beacon watch at `:278`) stay; they still fit a park of posts and a lens.
+Today's 3-1 lore lines (`ROWS` in `src/core/lore_rows.gd`, the post docket `lore.highdraft_deck.note.6` and the beacon watch `lore.highdraft_deck.note.7`) stay; they still fit a park of posts and a lens.
 
 ## 13. What stays from today's stage
 
 | Kept | Where it lives |
 | --- | --- |
-| Packs `draft_cut`, `draft_anchor`, `draft_kites` | `src/core/alpha_defs.gd:106-110` |
-| Warden plating 170, health 1,250, posture curve 2.0 x 1.10, ram does not shatter | `alpha_defs.gd:104-105`, pressure row `alpha_defs.gd:64` |
-| Beacon seconds 25; scrap density 1.0; kill scrap 5 | `alpha_defs.gd:103` |
-| Music theme 2, ACE `highdraft` | `alpha_defs.gd:101`; `music_rows.gd:12` |
-| The world 3 Warden band: 0.7 x 35 to 1.6 x 80 s, so 24.5 to 128 s | `tests/alpha_posture_bands_w23_test.gd:26-27` |
-| Line cutter, anchor crew, kite drone, Mind's hand, unchanged | `src/combat/line_cutter.gd:3-16`, `anchor_crew.gd:3-16`, `kite_drone.gd:5-18`, `mind_hand.gd:7-28` |
+| Packs `draft_cut`, `draft_anchor`, `draft_kites` | `DEFS` in `src/core/alpha_defs.gd` |
+| Warden plating 170, health 1,250, posture curve 2.0 x 1.10, ram does not shatter | `DEFS` in `alpha_defs.gd`, pressure row `PRESSURE` in `alpha_defs.gd` |
+| Beacon seconds 25; scrap density 1.0; kill scrap 5 | `DEFS` in `alpha_defs.gd` |
+| Music theme 2, ACE `highdraft` | `DEFS` in `alpha_defs.gd`; `ROWS` in `music_rows.gd` |
+| The world 3 Warden band: 0.7 x 35 to 1.6 x 80 s, so 24.5 to 128 s | `WORLDS` and `WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd` |
+| Line cutter, anchor crew, kite drone, Mind's hand, unchanged | `src/combat/line_cutter.gd`, `anchor_crew.gd`, `kite_drone.gd`, `mind_hand.gd` |
 
-What changes: the map id (`highdraft` to `park_islands`), the heading (today -z, `src/world/map_highdraft.gd:68`; the park runs +z), the variant (`choir` to `""`), the time of day, and `beacon_radius` 30 becomes the landmark's `reach_m` 120.
+What changes: the map id (`highdraft` to `park_islands`), the heading (today -z, `_init()` in `src/world/map_highdraft.gd`; the park runs +z), the variant (`choir` to `""`), the time of day, and `beacon_radius` 30 becomes the landmark's `reach_m` 120.
 
 **Tests to re-pin, each with a dated header.**
 
 | Test | What it pins today | After |
 | --- | --- | --- |
-| `tests/highdraft_zone_test.gd` | slots, the 10 m net deck, the bridge route (`:10`) | replaced by `tests/park_park_islands_test.gd` (KD5) |
-| `tests/highdraft_lift_test.gd` | posts on island rims, three thermals (`:11`) | the post lattice and the contraption rows |
+| `tests/highdraft_zone_test.gd` | slots, the 10 m net deck, the bridge route | replaced by `tests/park_park_islands_test.gd` (KD5) |
+| `tests/highdraft_lift_test.gd` | posts on island rims, three thermals | the post lattice and the contraption rows |
 | `tests/bot_highdraft_lift_test.gd` | a bot rides the Lift | the bot rides `fin_thermal` |
-| `tests/highdraft_warden_bot_test.gd` | the skipper breaks the stage 5 choir Warden (`:10`) | re-measured on `under_island`, variant `""` |
-| `tests/highdraft_gate_bot_test.gd` | the skipper reaches the gates (`:10`) | the Keel Bench gates |
-| `tests/highdraft_light_test.gd` | the morning light and cream cloud deck (`:7`) | the `golden` row |
-| `tests/highdraft_scenery_test.gd`, `highdraft_materials_test.gd`, `highdraft_fx_test.gd`, `highdraft_tone_test.gd` | today's island kit (`highdraft_scenery_test.gd:16`, `highdraft_materials_test.gd:9`) | retire with the old map at KD7; the recipe tests replace them |
-| `tests/warden_variants_test.gd` | variants reach the Warden (`:7`) | stage 5 now has none |
+| `tests/highdraft_warden_bot_test.gd` | the skipper breaks the stage 5 choir Warden | re-measured on `under_island`, variant `""` |
+| `tests/highdraft_gate_bot_test.gd` | the skipper reaches the gates | the Keel Bench gates |
+| `tests/highdraft_light_test.gd` | the morning light and cream cloud deck | the `golden` row |
+| `tests/highdraft_scenery_test.gd`, `highdraft_materials_test.gd`, `highdraft_fx_test.gd`, `highdraft_tone_test.gd` | today's island kit (`highdraft_scenery_test.gd`, `highdraft_materials_test.gd`) | retire with the old map at KD7; the recipe tests replace them |
+| `tests/warden_variants_test.gd` | variants reach the Warden | stage 5 now has none |
 | `tests/alpha_posture_bands_w23_test.gd` | stage 5 inside the world 3 band | re-measured and re-pinned (PARK.md:444) |
-| The ending fly-over | copies the Highdraft terrain and hides its grid floor (`src/ui/ending_sequence.gd:233-234`) | reads the park terrain; checked in KD7 |
+| The ending fly-over | copies the Highdraft terrain and hides its grid floor (`_hide_grid_floor()` in `src/ui/ending_sequence.gd`) | reads the park terrain; checked in KD7 |
 
 **Shipped (KD5 greybox, 2026-10-11).** `tests/park_park_islands_test.gd` is in: it pins the bake and graph freshness, the waymark order, the four pocket roles and their 2.12 distances, the landmark and the mind Warden's `under_island` row, and that every named waypoint of the seven lines resolves, each pin with a planted copy that must fail. The `highdraft_*` tests keep pinning today's map, which `--table=alpha` still plays, until KD7 retires it; the packs, Warden numbers, beacon seconds and music rows above are unchanged by the park file.
 
