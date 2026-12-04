@@ -406,7 +406,7 @@ func _start() -> void:
 		_driver.class_index = BotDriver.class_index_for(_seed, _pilot)
 	game.run.run_seed_override = _seed
 	_driver.hands_off = _hands_off
-	_driver.tree_policy = "random"
+	_driver.tree_picker.policy = "random"
 	if _plant_limit > 0.0:
 		_driver.stage_limit = _plant_limit
 	if _plant_end:
@@ -430,7 +430,7 @@ func _start() -> void:
 			return
 		_leave_saved_picks()
 		if _eyes:
-			_driver.tree_policy = ""
+			_driver.tree_picker.policy = ""
 		_driver.wire()
 		if _eyes:
 			game.bot_driven = false
@@ -450,7 +450,7 @@ func _start() -> void:
 
 func _leave_saved_picks() -> void:
 	if _continue:
-		_driver.tree_policy = ""
+		_driver.tree_picker.policy = ""
 
 
 func _why_refused() -> String:
