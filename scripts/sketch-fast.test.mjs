@@ -915,6 +915,24 @@ test("failing checks are named by their bracket label, so measured values do not
   ]);
 });
 
+test("failing checks keep the brackets inside their label (LEAD-356)", () => {
+  const output = [
+    "[CK-5 rock_a / rock_b normalized proportions [0.1, 0.2, 0.3] / [0.4, 0.5, 0.6] differ by over 15%] -> FAIL",
+    "[d: the control word is placed over the title's place ([P: (1.0, 2.0), S: (3.0, 4.0)] vs [P: (0.0, 0.0), S: (8.0, 2.0)])]  -> FAIL",
+    "[relic x cooldown in (0, 1]] 0.0 -> FAIL",
+    "  [pin within 2 s] got [1, 2] want [3] -> FAIL",
+    "[] got 3 -> FAIL",
+    "",
+  ].join("\n");
+  assert.deepEqual(failingChecks(output), [
+    "CK-5 rock_a / rock_b normalized proportions [0.1, 0.2, 0.3] / [0.4, 0.5, 0.6] differ by over 15%",
+    "[] got 3",
+    "d: the control word is placed over the title's place ([P: (1.0, 2.0), S: (3.0, 4.0)] vs [P: (0.0, 0.0), S: (8.0, 2.0)])",
+    "pin within 2 s",
+    "relic x cooldown in (0, 1]",
+  ]);
+});
+
 test("hygiene fails added symlinks, root files and new top-level folders only", () => {
   const z = "0".repeat(40);
   const raw = [
