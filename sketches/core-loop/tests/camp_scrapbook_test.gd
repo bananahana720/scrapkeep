@@ -6,14 +6,6 @@ const ComicPage := preload("res://src/ui/comic_page.gd")
 const CampScrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The scrapbook, its shelf and the camp line:
-#   S1 save/load_all round-trips a page and its shots, newest first;
-#   S2 the shelf keeps the newest 60, deleting older JSON and PNGs together;
-#   S3 a page with no run_id is refused; an empty shelf loads as [];
-#   L1 every case yields a line, at least 40 distinct lines exist, the choice is deterministic;
-#   C1 the comic page draws 0, 1, 4, 5 and 6 panels with and without shots, and its layout never overlaps;
-#   B1 the scrapbook shows an empty line, turns pages and stops at the ends.
-
 var _t := T.new("camp_scrapbook_test")
 
 
@@ -52,7 +44,6 @@ func _initialize() -> void:
 	_t.check("S2 kept json stays", FileAccess.file_exists(dir.path_join("scrapbook/run-062.json")))
 	_t.check("S2 kept png stays", FileAccess.file_exists(dir.path_join("scrapbook/run-003_0.png")))
 
-	# Camp lines.
 	_t.check("L1 at least 40 lines", CampLines.all_lines().size() >= 40, str(CampLines.all_lines().size()))
 	var unique := {}
 	for line in CampLines.all_lines():
@@ -77,9 +68,8 @@ func _initialize() -> void:
 	_t.check("L1 ledger from stats", CampLines.line_for([], {"deaths": 3.0}) in CampLines.LEDGER)
 	_t.check("L1 streak routes", CampLines.line_for(cases["streak loss"]) in CampLines.STREAK_LOSS and CampLines.line_for(cases["streak win"]) in CampLines.STREAK_WIN)
 	_t.check("L1 world routes", CampLines.line_for(cases["loss2"]) in CampLines.LOSS_2 and CampLines.line_for(cases["loss3"]) in CampLines.LOSS_3)
-	_t.check("L1 outcome field wins over won flag", CampLines.is_won({"outcome": "lost", "won": true}) == false and CampLines.is_won({"outcome": "won"}) and CampLines.is_won({"won": true}))
+	_t.check("L1 outcome field wins over won flag", Store.is_won({"outcome": "lost", "won": true}) == false and Store.is_won({"outcome": "won"}) and Store.is_won({"won": true}))
 
-	# Comic page.
 	for n in [0, 1, 4, 5, 6, 9]:
 		for shot in [false, true]:
 			var cp := ComicPage.new()
@@ -102,7 +92,6 @@ func _initialize() -> void:
 		_t.check("C1 layout %d no overlap" % n, ok and area > 400.0 * 600.0 * 0.6)
 	_t.check("C1 melodrama only on loss", ComicPage.melodrama({"won": true}) == "" and ComicPage.melodrama({"run_id": "a"}) != "")
 
-	# Scrapbook.
 	var book := CampScrapbook.new()
 	root.add_child(book)
 	book.show_pages([])
@@ -115,17 +104,14 @@ func _initialize() -> void:
 	_t.eq("B1 last page", book.index, 59)
 	var card := CampScrapbook.show_line(book, "A line.")
 	_t.check("B1 line card ignores input", card.mouse_filter == Control.MOUSE_FILTER_IGNORE and card.focus_mode == Control.FOCUS_NONE)
-	# Outcome-only pages read the same everywhere.
 	var only_won := {"run_id": "w1", "outcome": "won", "pilot_name": "Rivet", "world_name": "Spillway"}
 	var only_lost := {"run_id": "l1", "outcome": "lost"}
-	_t.check("O1 is_won on outcome alone", Store.is_won(only_won) and not Store.is_won(only_lost) and CampLines.is_won(only_won))
+	_t.check("O1 is_won on outcome alone", Store.is_won(only_won) and not Store.is_won(only_lost))
 	_t.eq("O1 melodrama is empty for outcome won", ComicPage.melodrama(only_won), "")
 	_t.check("O1 melodrama shows for outcome lost", ComicPage.melodrama(only_lost) != "")
-	# Ruling cx: one plain sentence with pilot, world and (for a loss) the outcome.
 	_t.eq("O1 subtitle reads outcome won", ComicPage.subtitle_text(only_won), "Rivet in Spillway.")
 	_t.eq("O1 subtitle reads outcome lost", ComicPage.subtitle_text(only_lost), "Hull not returned.")
 
-	# The light read decodes no picture; a page's shots load on request.
 	var light := store.summaries()
 	var any_shot := false
 	var any_file := false
@@ -142,14 +128,11 @@ func _initialize() -> void:
 	_t.check("P1 load_shots fills one page", with_shot["panels"][0]["shot"] is Image)
 	_t.check("P1 load_all(false) is the light read", store.load_all(false)[0]["panels"][0]["shot"] == null)
 
-	# Prune matches exactly <id>_<digits>.png.
 	_t.check("R1 a_0.png and a_12.png belong to a", Store._is_shot_of("a_0.png", "a") and Store._is_shot_of("a_12.png", "a"))
 	_t.check("R1 a_b_0.png does not belong to a", not Store._is_shot_of("a_b_0.png", "a") and not Store._is_shot_of("a_x.png", "a")
 		and not Store._is_shot_of("a_.png", "a") and not Store._is_shot_of("a_1.png.png", "a"))
-	# Clean up the shelf.
 	for file in DirAccess.get_files_at(dir.path_join("scrapbook")):
 		DirAccess.remove_absolute(dir.path_join("scrapbook").path_join(file))
-	# A hand-edited shot name cannot reach another file.
 	var dir2 := "user://test-scrapbook-evil-%d" % OS.get_process_id()
 	var evil := Store.new(dir2)
 	var good := _page(7, false, 1, "runner_gunner", 4, true)

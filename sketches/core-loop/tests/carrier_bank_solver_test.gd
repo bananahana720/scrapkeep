@@ -1,11 +1,4 @@
 extends SceneTree
-# 2026-10-22 (issue #241, option a): CarrierBank.solve reports {angle, reach, clears} at the angle the old
-# bisection returned (MAX_ANGLE when no midpoint clears), so a hull no bank clears is visible. Planted
-# hulls: five points at radius 1.2, 60 degrees apart in the bank plane (some point always sits inside the
-# 34 degree window that reaches past 0.99), which no bank clears; two points whose midpoints all fail but
-# MAX_ANGLE clears; a hull at 0.8 that clears level. Regression: the shipped shells' hulls give the old
-# angle bit for bit. Through update_carrier_bank: a shell on a wall leaves bank_residual 0, a planted
-# bracket hull sets it and bank_warned.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -30,12 +23,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A point at `radius` in the bank plane, `deg` off the -normal direction (toward the wall side).
 static func _pt(radius: float, deg: float) -> Vector3:
 	return Vector3(-cos(deg_to_rad(deg)), sin(deg_to_rad(deg)), 0.0) * radius
 
 
-# The pre-fix algorithm, kept as the reference.
 static func _old_angle(ring: PackedVector3Array, yaw: float, brackets: PackedVector3Array, normal: Vector3) -> float:
 	if CarrierBank.UP.cross(normal).length() < CarrierBank.FLAT:
 		return 0.0
@@ -55,7 +46,6 @@ static func _old_angle(ring: PackedVector3Array, yaw: float, brackets: PackedVec
 
 func _unclearable() -> void:
 	var none := PackedVector3Array()
-	# F1: every midpoint fails (88.6 degrees reaches about 0.9995) but MAX_ANGLE clears.
 	var edge := PackedVector3Array([_pt(1.2, 0.0), _pt(1.2, -55.0), _pt(0.5, 90.0), _pt(0.5, 180.0)])
 	var e := CarrierBank.solve(edge, 0.0, none, WALL)
 	_t.check("midpoints fail, MAX_ANGLE clears: angle MAX_ANGLE, clears true", e["angle"] == CarrierBank.MAX_ANGLE and e["clears"] == true and e["reach"] <= CarrierBank.LIMIT,
@@ -143,7 +133,6 @@ func _through_update() -> void:
 	hook.free()
 
 
-# A bracket holder with five far boxes (radius 1.2, 60 degrees apart in the bank plane) that no bank clears.
 func _planted_update() -> void:
 	var pod := Node3D.new()
 	var holder := Node3D.new()
@@ -169,7 +158,6 @@ func _planted_update() -> void:
 	for i in 10:
 		HeroAssets.update_carrier_bank(pod, WALL, 1.0 / 60.0)
 	_t.check("same hull key: bank_warned unchanged (one warning)", pod.get_meta("bank_warned", null) == warned, "key '%s'" % pod.get_meta("bank_warned", "unset"))
-	# Pull the boxes in to 0.8 and refresh the hull: it clears, residual 0, the warning re-arms.
 	for box in boxes:
 		box.position *= 0.8 / 1.2
 	pod.remove_meta("bank_hull")

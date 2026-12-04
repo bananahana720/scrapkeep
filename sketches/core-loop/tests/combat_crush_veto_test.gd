@@ -2,11 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# The crush veto: an enemy that cannot die at its current HP says so through
-# crushable(), and would_crush() never lets the spine pass the ball through it. The
-# double stands in for Brindle's stunned hull (plating 0, HP held at a phase floor).
-# A plain unplated enemy with the same HP and the same ram is the control.
-
 const FLOOR_HP := 240.0
 const RAM_FORCE := 200.0
 

@@ -2,7 +2,6 @@ extends SceneTree
 
 const PATH := "res://assets/models/world_one/clutter_kit.glb"
 const Palette := preload("res://src/core/palette.gd")
-# Longest side, triangle cap, minimum height/longest side.
 const LIMITS := {
 	"rock_a": [0.25, 0.6, 40, 0.15], "rock_b": [0.25, 0.6, 40, 0.15],
 	"rock_c": [0.25, 0.6, 40, 0.15], "slab_a": [0.6, 1.2, 50, 0.08],
@@ -66,7 +65,6 @@ func _run() -> void:
 			continue
 		var a: Vector3 = proportions[pair[0]]
 		var b: Vector3 = proportions[pair[1]]
-		# Also compare sorted dimensions, so rotating a clone cannot make it a new silhouette.
 		var aa := [a.x, a.y, a.z]
 		var bb := [b.x, b.y, b.z]
 		aa.sort()
@@ -126,7 +124,6 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 			colour_ok = not colors.is_empty()
 			for col in colors:
 				colour_ok = colour_ok and _luma(col) <= sand_luma + 0.0001 and col.a > 0.999
-				# Dry earth and straw keep R >= G >= B; KC-2 measures gameplay colour distance.
 				colour_ok = colour_ok and col.r >= col.g and col.g >= col.b
 		_check(colour_ok, "CK-3 %s surface %d stays below sand brightness in muted earth/metal colours" % [node.name, surface])
 		for v in pos:
@@ -209,8 +206,6 @@ func _parallel_cap_gap(face: Array, triangles: Array) -> float:
 			var second: Vector3 = face[1] - other[order[1]]
 			var third: Vector3 = face[2] - other[order[2]]
 			if delta.distance_to(second) < 0.00001 and delta.distance_to(third) < 0.00001:
-				# Corresponding corners share one translation, so the normal gap is constant
-				# over the entire paired facet, including a locally thinned corner.
 				return absf(delta.dot(normal))
 	return 0.0
 

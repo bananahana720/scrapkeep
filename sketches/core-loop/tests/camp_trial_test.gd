@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Rule: the camp time trial's clock runs from the start line to the finish line through
-# checkpoint_0..3 in order, and a skipped checkpoint is no finish. Lap times earn bronze,
-# silver or gold from thresholds derived from a measured bot lap. The best lap's path is
-# recorded at 10 Hz, kept compactly in the profile and replayed as a ghost. One check runs the
-# scripted bot (Intent.Scripted, steering along the authored line toward the next checkpoint)
-# around the committed track on the game's own ball at 90 ticks, so the medal thresholds are
-# tied to a lap that is run here and not only written in a comment. Physics evidence only;
-# it does not qualify how the lap feels.
 const T := preload("res://tests/support/t.gd")
 const FakeHub := preload("res://tests/support/camp_fake_hub.gd")
 const Game := preload("res://src/game.gd")
@@ -19,8 +11,6 @@ const Profile := preload("res://src/core/profile.gd")
 var _t := T.new("camp_trial_test")
 
 
-# A profile with the camp key: what profile.json holds, written to text and read back on each
-# access so nothing survives that JSON would drop.
 class DiskProfile:
 	extends RefCounted
 	var text := "{}"
@@ -81,7 +71,6 @@ func _order() -> void:
 		skipped.checkpoint(i)
 	_t.check("a lap that skipped checkpoint 1 does not finish", not skipped.finish())
 
-	# The line: behind to ahead only, and only across the track.
 	var line := Vector3(-16, 1, 8)
 	_t.check("crossing heading -Z", Trial.crossed(Vector3(-16, 1, 8.5), Vector3(-16, 1, 7.5), line) >= 0.0)
 	_t.near("the crossing's lead", Trial.crossed(Vector3(-16, 1, 8.5), Vector3(-16, 1, 7.5), line), 0.5)
@@ -107,7 +96,6 @@ func _medals() -> void:
 
 
 func _ghost() -> void:
-	# Sampling: one point per 0.1 s of lap time, then the finish.
 	var rec := Trial.Recorder.new()
 	rec.begin(Vector3.ZERO)
 	var time := 0.0
@@ -118,7 +106,6 @@ func _ghost() -> void:
 	_t.check("3 s at 10 Hz is 30 samples after the first, plus the finish", rec.points.size() in [31, 32], str(rec.points.size()))
 	_t.near("sample 10 is a second in", rec.points[10].x, 10.0, 0.15)
 
-	# Compact encoding and the round trip through profile text.
 	var path := PackedVector3Array()
 	for i in 400:
 		path.append(Vector3(sin(i * 0.05) * 16.0, 1.0 + 0.5 * cos(i * 0.2), -i * 0.31))
@@ -141,14 +128,12 @@ func _ghost() -> void:
 	_t.eq("a ragged delta list decodes to nothing", Records.decode_ghost({"p0": [0, 0, 0], "d": "1,2"}).size(), 0)
 	_t.eq("a missing ghost decodes to nothing", Records.decode_ghost({}).size(), 0)
 
-	# Playback.
 	var line := PackedVector3Array([Vector3.ZERO, Vector3(10, 0, 0), Vector3(10, 0, 10)])
 	_t.check("start of lap", Trial.ghost_at(line, 0.0, 4.0).is_equal_approx(Vector3.ZERO))
 	_t.check("halfway through the lap is the middle point", Trial.ghost_at(line, 2.0, 4.0).is_equal_approx(Vector3(10, 0, 0)))
 	_t.check("a quarter in is between", Trial.ghost_at(line, 1.0, 4.0).is_equal_approx(Vector3(5, 0, 0)))
 	_t.check("past the end holds the finish", Trial.ghost_at(line, 9.0, 4.0).is_equal_approx(Vector3(10, 0, 10)))
 
-	# Records through a profile that has the camp key: best only, ghost kept, survives text.
 	var profile := DiskProfile.new()
 	var records := Records.new(profile)
 	_t.eq("no best yet", records.trial_best_ms(), 0)
@@ -164,8 +149,6 @@ func _ghost() -> void:
 	_t.check("a skee best sits beside it", records.submit_skee(120) and Records.new(profile).skee_best() == 120)
 	_t.eq("the trial best is untouched by it", Records.new(profile).trial_best_ms(), 14100)
 
-	# The real profile, once it carries the camp key; before that, records fall back and the
-	# check is skipped.
 	var real := Profile.new("user://test-camp-trial-%d.json" % OS.get_process_id())
 	if real.has_method("camp"):
 		var stored := Records.new(real)
@@ -185,7 +168,6 @@ func _long(n: int) -> PackedVector3Array:
 	return out
 
 
-# The node end to end with the real ball and a bot.
 func _lap() -> void:
 	var game = Game.new()
 	game.test_mode = true
@@ -276,7 +258,6 @@ func _lap() -> void:
 	_t.eq("the earned lamps are lit", lit, Trial.lamps_for(trial.last_result["medal"]).size())
 	_t.check("the disk text stays small", disk.text.length() < 40000, "%d bytes" % disk.text.length())
 
-	# A new session: the ghost is replayed, the guide line is gone and the lamps stay lit.
 	trial.run.state = Trial.State.IDLE
 	var again := Trial.new()
 	hub.root.add_child(again)

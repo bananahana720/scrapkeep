@@ -1,12 +1,4 @@
 extends SceneTree
-# 2026-10-22 (MOTION-SPEC row 208): the carrier bank. The six shells, one per pilot, are posed on a
-# vertical wall, a wall 30 degrees off vertical and a 30 degree slope, with the weapon ring aimed four
-# ways, and the furthest reach of the WeaponRing and the bracket modules along the face normal is measured
-# from every vertex of the posed meshes (not the hull the solver uses). Controls: a flat floor banks 0 and
-# leaves the carrier level, the same wall with the bank switched off reaches past 0.99 (so the check can
-# fail), the bank follows the smoothed normal without a pop, it returns to 0 in the air, the aim still
-# applies, the pod stays level, and the fairlead's RopeExit leaves from the banked carrier.
-# SCRAPKEEP_BANK_OUT=<abs path> also writes the per-shell angles as JSON.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -16,7 +8,6 @@ const T := preload("res://tests/support/t.gd")
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const DT := 1.0 / 60.0
 const FRAMES := 120
-# The hull is exact for the solver; the measured meshes get this much slack for float noise only.
 const SLACK := 0.002
 const AIMS := [0.0, PI * 0.5, PI, -PI * 0.5]
 
@@ -66,7 +57,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Holds `normal` for FRAMES steps with the aim at `aim_yaw` (-Z faces yaw 0).
 func _hold(hook, pod: Node3D, normal: Vector3, aim_yaw: float, frames := FRAMES) -> void:
 	var aim := Vector3(-sin(aim_yaw), 0.0, -cos(aim_yaw))
 	for i in frames:
@@ -78,8 +68,6 @@ static func _angle(pod: Node3D) -> float:
 	return HeroAssets.carrier_bank(pod).get_rotation_quaternion().get_angle()
 
 
-# The furthest reach, from the pod's centre along -normal, of every vertex of the ring and the bracket
-# modules as drawn now, and of the bracket mounts' origins.
 static func _reach(pod: Node3D, normal: Vector3, layers := false) -> float:
 	var best := -INF
 	var centre := pod.global_position
@@ -125,7 +113,6 @@ func _wall(hook, pod: Node3D, pilot: String, label: String, normal: Vector3) -> 
 		_hold(hook, pod, normal, aim_yaw)
 		worst = maxf(worst, _reach(pod, normal))
 		angle = maxf(angle, _angle(pod))
-		# The aim still applies: the bank taken out, the ring faces the aim.
 		var forward := HeroAssets.carrier_bank(pod).inverse() * (-(pod.get_node("WeaponRing") as Node3D).global_basis.z)
 		off = maxf(off, absf(angle_difference(atan2(-forward.x, -forward.z), aim_yaw)))
 	_angles["%s | %s" % [pilot, label]] = snappedf(rad_to_deg(angle), 0.1)
@@ -141,7 +128,6 @@ func _wall(hook, pod: Node3D, pilot: String, label: String, normal: Vector3) -> 
 			"up to %.1f deg about a horizontal axis (y %.4f); the carrier up leans %.3f toward the face (sin of the last bank %.3f)" % [rad_to_deg(angle), axis.y, lean, sin(_angle(pod))])
 		_t.check("%s %s: pod stays level" % [pilot, label], absf(pod.global_basis.y.normalized().dot(Vector3.UP) - 1.0) < 0.00001,
 			"pod up dot %.6f" % pod.global_basis.y.normalized().dot(Vector3.UP))
-		# Negative control: the same pose with the bank off must reach past 0.99.
 		pod.set_meta("bank_normal", Vector3.UP)
 		_hold(hook, pod, Vector3.UP, 0.0, 2)
 		var level := _reach(pod, normal)
@@ -190,12 +176,6 @@ func _fairlead(hook, pod: Node3D, pilot: String) -> void:
 	_hold(hook, pod, Vector3.UP, 0.0, 240)
 
 
-# --- heft layers ---------------------------------------------------------------------------------
-# Some shipped layer glbs carry BRACKET_PARTS meshes of their own (Tally's HeavyDrums, Tarn's ClawHooks;
-# heft_slam_bank_test and baked_bracket_reach_test cover those), but the pylon layers used here bake
-# theirs into the layer Pod mesh, so these use a fixture layer that carries one: an Exhaust_L box 1.25 m
-# out toward the wall, in classes 2 and 3.
-
 func _layer_scene() -> PackedScene:
 	var layer := Node3D.new()
 	var core := Node3D.new()
@@ -243,7 +223,6 @@ func _heft(_unused) -> void:
 	var low := _fit(true, 1)
 	var holders := HeroAssets._holders(with_layers[2].pod, false)
 	_t.check("heft fixture: layer holders found", holders.size() >= 3, "%d CarrierBank holders under the pod (base, the two fixture layers, and the shipped c4 and c5 layers; a holder exists whether or not its layer carries banked parts)" % holders.size())
-	# 1. Heft 3: every holder is posed, and the layer brackets reach 0.99 or less.
 	var pod: Node3D = with_layers[2].pod
 	_hold(with_layers[0], pod, wall, 0.0)
 	var reach := _reach(pod, wall, true)
@@ -253,7 +232,6 @@ func _heft(_unused) -> void:
 		h.basis = Basis.IDENTITY
 	var unposed := _reach(pod, wall, true)
 	_t.check("heft 3 control: layer holders left level reach past 0.99", unposed > CarrierBank.LIMIT + 0.05, "reach %.4f m" % unposed)
-	# 2. Heft 1: the hidden layers' parts do not tilt the carrier; heft 3 tilts it more; back to 1 settles back.
 	var want_pod: Node3D = plain[2].pod
 	_hold(plain[0], want_pod, wall, 0.0)
 	var visible_need := _angle(want_pod)

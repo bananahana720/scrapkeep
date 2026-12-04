@@ -6,13 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The chase camera lifts its arm near Brindle's ship and near the dam-face Warden only while those fights are on.
-# Seen through the camera's arm angle in the real game: lifted when the ball is close to the body, level again once
-# the arena is left, Brindle is beaten, or the Warden is beaten or freed.
-
-# The arm is raised more than this over the player's pitch when the contact lift is on (it reaches
-# ChaseCamera.CONTACT_LIFT_MAX) and less when it is off. The ball falls out of the freed arena, and the camera's
-# "falling" row tips the arm by 0.21 with no lift, so the line sits between that and the lift.
 const LIFT_SEEN := 0.3
 const SETTLE_FRAMES := 90
 const DAM_LOOK_UP := 0.5
@@ -37,7 +30,6 @@ func _settle(game) -> void:
 		await process_frame
 
 
-# How far the arm is raised over the player's own pitch.
 func _raised(game) -> float:
 	var cam = game.ctx.camera
 	return cam.pitch - cam.arm.rotation.x
@@ -94,7 +86,6 @@ func _dam(ending: String) -> void:
 		await physics_frame
 	var at: Vector3 = warden.global_position + Vector3(0.0, 0.0, 6.0)
 	Harness.put_ball(game, game.ctx.terrain.drop_point(at.x, at.z, Tuning.RADIUS))
-	# The Warden stands high on the dam face, so the lift acts as it does for a player who looks up at it.
 	var to_warden: Vector3 = warden.global_position - game.player.ball_position()
 	game.ctx.camera.snap(Vector3(to_warden.x, 0.0, to_warden.z).normalized(), DAM_LOOK_UP)
 	await _settle(game)

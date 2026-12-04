@@ -9,13 +9,6 @@ const Effects := preload("res://src/combat/effects.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# The visual-clarity caps under the heaviest stack a run can reach: spiral wave and two
-# cross splits on the runner's laser, with every rate and range tier that makes bolts
-# pile up. Held fire into open sky for SECONDS must never put more than
-# Bolts.MAX_LIVE bolts on screen, must keep firing at full rate (the cap retires old
-# bolts, it never stalls the trigger), and every draw-order rule that keeps our own
-# effects under enemy telegraphs must hold.
-
 const SECONDS := 3.0
 const STACK := ["spiral_wave", "cross_split", "cross_split", "rate_tier", "rate_tier", "rate_tier", "range_tier", "range_tier"]
 
@@ -58,11 +51,9 @@ func _physics_process(delta: float) -> bool:
 		_game.run.set_max_hp(99999.0)
 		for part in STACK:
 			_game.run.add_part(part, "test")
-		# Cap test saturates Bolts.MAX_LIVE via continuous hold_auto volley stress (PILOT-CADENCE §4).
 		combat._patterns[Weapons.RAPID_LASER].trigger = Pattern.TRIGGER_HOLD_AUTO
 		_source.hold = {"fire_held": true}
 		return false
-	# Look up into open sky so every bolt flies its full range.
 	_game.camera.pitch = 0.45
 	_clock += delta
 	_peak = maxi(_peak, combat.live_projectiles())

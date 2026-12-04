@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Run-found companion pieces (ALPHA-PLAN:68): the first activity finished in a stage entry adds
-# the next Companion.DROP_ORDER piece to the run, acquired and never seated; a retry does not
-# re-arm it, a new stage entry does, and the run's end writes the pieces to the profile.
-# Calling activities._finish and activities._on_stage_entered directly is the accepted test seam.
-# No clock; waits are in frames.
-
 var _t := T.new("companion_drop_test")
 var _game
 

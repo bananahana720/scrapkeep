@@ -6,16 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling BL2 (card BOT-LINE): a remembered-cannon weapon lane fired while the ball's line holds a body
-# strikes that body when the lane's footprint covers it, however high the body hangs. The lane itself
-# reaches only 3 m over the ground (hazard.gd reach), and the stage-2 flume relic hangs 12 m over the
-# drum floor, so on 540a55a4 latched lanes landed 0 of about 80 on the park table.
-# Here a held chaser stands HANG m over the ground, LEAD m down the aim, and one held-fire tick commits
-# one lane at it:
-#   latched   the line holds the chaser: the lane strikes it once (kind "cannon") and it loses HP.
-#             Red at cac3f3de: no strike.
-#   control   the same lane at a second chaser in the same place with no line on it: no strike.
-
 const HANG := 12.0
 const LEAD := 10.0
 const WAIT_S := 2.5
@@ -65,7 +55,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# One lane at a fresh chaser HANG m over the ground LEAD m down the aim, the line on it or not.
 func _lane_at(latched: bool) -> Dictionary:
 	var player = _game.player
 	var ball: Vector3 = player.ball_position()
@@ -114,7 +103,6 @@ func _unlatch() -> void:
 	kit.line_state = Augments.LINE_IDLE
 
 
-# One held-fire tick with the line on a fresh chaser HANG_M over the ground; reports whether the lane entry forces it.
 func _forced_at(hang_m: float) -> Dictionary:
 	var player = _game.player
 	var ball: Vector3 = player.ball_position()

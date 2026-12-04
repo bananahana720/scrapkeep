@@ -1,11 +1,5 @@
 extends SceneTree
 
-# PF-29 and PF-22. A card says what its part really does, in words a first-timer knows.
-# Walks every part and item card (Parts.rows(), the hot-wired rows and the burdens):
-#  - the word "armour" (or "armor") sits only on a card whose part fills the ARMOUR bar, which
-#    is a hot-wired row that needs armour mode; no catalogue row changes that bar;
-#  - a card whose effect is maximum health says "health" in its verb or text;
-#  - the game-term reward lines the first-timer film could not read are gone.
 const Parts := preload("res://src/build/parts.gd")
 
 const GONE_LINES := ["Bank a bigger plant", "Rebounds deal a weapon hit"]
@@ -25,8 +19,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 		print("[%s] %s -> FAIL" % [label, detail])
 
 
-# Every word a card shows for a catalogue row: verb, pitch, text and each level's text.
-# The caller adds the display name, so a part named "Armor" that fills no armour bar fails too.
 func _words(row: Dictionary) -> Array:
 	var out: Array = []
 	for key in ["verb", "pitch", "text", "label"]:
@@ -60,7 +52,6 @@ func _run() -> void:
 		words.append(Parts.display_name(key))
 		for gone in GONE_LINES:
 			_report(key + " lines", not _says(words, gone.to_lower()), "%s still says \"%s\"" % [key, gone])
-		# No catalogue or item row fills the ARMOUR bar, so none may use the word.
 		var fills_armour := row.has("armor") or row.has("armour") or row.has("armor_bonus")
 		var uses_word := _says(words, "armour") or _says(words, "armor")
 		_report(key + " armour", fills_armour or not uses_word, "%s says armour but changes no armour value" % key)
@@ -79,7 +70,6 @@ func _run() -> void:
 			"%s says armour but needs no armour mode" % key)
 		if _changes_max_health(part):
 			_report(key + " hot-wired health", _says(texts, "health"), "%s changes max health but never says health" % key)
-	# The brief's own case: Rivet Plating's name line and panel say the same true thing.
 	var rivet: Dictionary = rows["rivet_plating"]
 	_report("rivet plating", "health" in String(rivet["verb"]).to_lower() and not _says(_words(rivet), "armour"),
 		"Rivet Plating's verb is \"%s\"" % rivet["verb"])

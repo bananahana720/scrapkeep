@@ -6,17 +6,6 @@ const ClassPreview := preload("res://src/ui/class_preview.gd")
 const T := preload("res://tests/support/t.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 
-# The class card's preview seats the same animated pilot the game does: for every row
-# with a hero shell, an "AnimatedPilot" under the preview Pod instanced from
-# HeroAssets.PILOTS[id] (checked by its scene_file_path), and the shell's embedded
-# "Pilot" placeholder hidden the way hide_placeholder hides it.
-#
-# Two checks added 2026-10-11 (PE-0, PILOT-CLIPS sections 1.4 and 3 rule 9), on synthetic clips
-# where the GLB lacks them (Sable ships idle_loop since 2026-10-18, not unlock): the preview pilot
-# plays idle_loop when the GLB has it, and
-# under --profile=sitting the first focus of a launch plays unlock, then idle_loop, and a second
-# focus plays nothing new.
-
 const SABLE_PILOT := "res://assets/models/pilot_sable_anim.glb"
 
 var _t := T.new("class_preview_pilot_test")
@@ -45,7 +34,6 @@ func _check_row(def: Resource) -> void:
 	var placeholders: Array = []
 	if pod != null:
 		for node in pod.find_children("Pilot", "GeometryInstance3D", true, false):
-			# The pilot glb's own body mesh is also named Pilot; only the shell's is a placeholder.
 			if pilot == null or not pilot.is_ancestor_of(node):
 				placeholders.append(node)
 	var shown: Array = []
@@ -53,11 +41,9 @@ func _check_row(def: Resource) -> void:
 		var gi := node as GeometryInstance3D
 		if gi.layers != 0 or gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			shown.append(str(gi.get_path()))
-	# The bespoke Tarn, Tally and cannon shells model no seated placeholder to hide.
 	var bespoke: bool = def.id in ["tarn", "tally", "remembered_cannon"]
 	_t.check(def.id + " placeholder present", placeholders.size() >= 1 or bespoke, "%d found" % placeholders.size())
 	_t.eq(def.id + " placeholder hidden (%d found)" % placeholders.size(), shown, [])
-	# The animated pilot's own body mesh must stay visible; only the shell's placeholder hides.
 	var own_hidden: Array = []
 	if pilot != null:
 		for node in pilot.find_children("*", "GeometryInstance3D", true, false):
@@ -75,7 +61,6 @@ func _check_clips() -> void:
 		_t.check("preview pilot has an animator", false)
 		preview.free()
 		return
-	# Sable's GLB ships a real idle_loop (2026-10-18): the preview must already be playing it.
 	var seated_still := (animator.is_playing() and animator.current_animation == "idle_loop") \
 		if animator.has_animation("idle_loop") else not animator.is_playing()
 	Trigger.add_synthetic_clips(animator, "pylon_engineer")

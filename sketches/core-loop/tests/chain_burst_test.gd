@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Chain := preload("res://src/combat/chain.gd")
 
-# W1-74: a paid chain of 3 or more bursts scrap at its landing, stepped by combo; an unpaid end
-# or a short chain pays nothing. The test writes player.chain.finished as the player does before
-# it publishes chain_end, then reads how many scrap pieces build dropped. Pass: every label
-# prints PASS, exit 0.
-
 var _game
 var _failures := 0
 var _wait := 0
@@ -26,7 +21,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# Ends a chain at `combo` and returns the scrap pieces it dropped.
 func _end(combo: int, paid: bool) -> int:
 	var before: int = _game.build.scrap.count()
 	_game.player.chain.finished.append({"links": combo, "pivots": 0, "combo": combo, "paid": paid, "cause": "paid" if paid else "ground"})
@@ -55,7 +49,6 @@ func _physics_process(_delta: float) -> bool:
 	chain.finished = [{"links": 5, "pivots": 0, "combo": 5, "paid": false, "cause": "ground"}]
 	_report("(b) unpaid pays nothing", chain.last_burst() == 0, "unpaid combo 5 -> %d" % chain.last_burst())
 	_report("(c) in stage", _game.flow.in_stage(), "flow in a stage after choose_class")
-	# A burst scales as a kill's scrap does: the sheet's kill_scrap times the stage row's.
 	var kill_scrap: float = _game.build.sheet.kill_scrap * float(_game.flow.stage_def().get("kill_scrap", 1.0))
 	var short: int = _end(2, true)
 	_report("(d) combo 2 drops nothing", short == 0, "dropped %d" % short)

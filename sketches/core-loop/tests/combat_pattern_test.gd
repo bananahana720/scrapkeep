@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# The pattern system parts transform. Pure layout checks first: a transformer changes
-# how many bolts a volley throws and at what angles, stat tiers scale the numbers,
-# the caps hold whatever stacks, and the base pattern is never mutated. Then the same
-# thing through a live game: a part registered by id changes the volley the weapon
-# actually fires, and a stage retry that restores the part list restores the pattern.
-
 const FORWARD := Vector3(0.3, 0.1, -1.0)
 
 var _game
@@ -38,7 +32,6 @@ static func _angle_deg(a: Vector3, b: Vector3) -> float:
 	return rad_to_deg(a.normalized().angle_to(b.normalized()))
 
 
-# The roll of a direction about the forward axis, in degrees, for comparing arms.
 static func _roll_deg(dir: Vector3, forward: Vector3) -> float:
 	var fwd := forward.normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
@@ -124,7 +117,6 @@ func _physics_process(delta: float) -> bool:
 			_game.camera.pitch = 0.3
 			_step = 1
 		1:
-			# A part id B might use, registered to two transformers.
 			combat.register_part("test_prism", ["cross_split", "chain_arc"])
 			_game.run.add_part("test_prism", "gate")
 			var laser: Resource = combat.pattern(Weapons.RAPID_LASER)

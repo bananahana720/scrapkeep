@@ -119,10 +119,6 @@ func crack_color() -> Color:
 	return BossPlate.crack_color_for(open_now())
 
 
-func crack_backing() -> Color:
-	return BossPlate.crack_backing()
-
-
 func shown_arc_color(i: int) -> Color:
 	return _arc_materials[i].albedo_color
 
@@ -167,7 +163,7 @@ func _sync() -> void:
 		_build(foot)
 	elif global_position != foot:
 		global_position = foot
-	_backing_material.albedo_color = crack_backing()
+	_backing_material.albedo_color = BossPlate.crack_backing()
 	for i in ARCS:
 		_arc_materials[i].albedo_color = arc_color(i)
 		_arc_meshes[i].visible = lit(i)
@@ -178,7 +174,7 @@ func _sync() -> void:
 		_build_crack()
 	_crack_back.visible = cracked >= 0
 	_crack_mark.visible = cracked >= 0
-	_back_material.albedo_color = crack_backing()
+	_back_material.albedo_color = BossPlate.crack_backing()
 	_mark_material.albedo_color = crack_color()
 
 

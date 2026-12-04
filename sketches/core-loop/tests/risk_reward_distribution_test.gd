@@ -274,7 +274,7 @@ func _run_live() -> void:
 	run.add_part("quick_spool", "test")
 	run.add_part("cap_relay", "test")
 	shop.enter()
-	var set_shown: bool = shop.shelf.any(func(e): return MakerSets.maker_of(String(e["part_id"])) == MakerDefs.SPILLWAY)
+	var set_shown: bool = shop.shelf.any(func(e): return Parts.maker_of(String(e["part_id"])) == MakerDefs.SPILLWAY)
 	_t.check("W2 shop surfaces completing 3rd Spillway piece when 2 held", set_shown, str(shop.shelf))
 	shop.leave()
 

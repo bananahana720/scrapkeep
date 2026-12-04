@@ -13,14 +13,6 @@ const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# MOTION-SPEC cableway row (wave 20): the grapple-line ride hangs the ball under the cable and the
-# line view draws a hanger from the collar fairlead up to a trolley clamp on the cable. It builds the
-# Cable Reach's real cable through contraptions.gd, boards it at three banked speeds from two starts,
-# and walks the held path at the world's 90 Hz while the view steps with it. Checks, per speed:
-# the ball centre stays under the cable with the ball clear of it; the hanger's two ends meet the
-# fairlead and the cable within GAP; the landing end keeps the centre 1 m over the ground. The control
-# rides the old target (the cable end itself) and must fail the clearance check.
-
 const TICK := 1.0 / 90.0
 const GAP := 0.05
 const SPEEDS := [8.0, 24.0, 60.0]
@@ -111,7 +103,6 @@ func _run() -> void:
 			view.step(TICK)
 			_t.check("the hanger hides on release (%s)" % tag, not view.hanger.visible)
 			c.cables[0]["rest"] = 0.0
-	# Control: the old target, the cable end itself, puts the cable through the ball.
 	var old = RideRail.line("grapple_line", Vector3(from.x, Gorge.flank(from.z) + 1.0, from.z), to, 24.0, 18.0)
 	old.cable_from = from
 	old.cable_to = to
@@ -131,7 +122,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A cable end 1.5 m over the ground: the guard cuts the hang so the landing centre keeps 1.05 m.
 func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 	var low: Dictionary = spec.duplicate()
 	var end := Vector3(to.x, Gorge.flank(to.z) + 1.5, to.z)
@@ -156,7 +146,6 @@ func _guard(map, spec: Dictionary, from: Vector3, to: Vector3) -> void:
 	world.free()
 
 
-# world.gd pushes the ride to the view after the contraption step, so a fresh ride's hanger is up that tick.
 func _world_order() -> void:
 	var src := SourceScan.text(_t, "res://src/world/world.gd")
 	var step_at := src.find("contraptions[ctx.flow.stage()].step(")
@@ -164,8 +153,6 @@ func _world_order() -> void:
 	_t.check("world.gd shows the ride after the contraption step", step_at > 0 and show_at > step_at)
 
 
-# Every park map's cables, on the map's baked ground: the guarded landing keeps 1.05 m, and the hang is cut
-# only where the ground is close. A map with no bake is skipped.
 func _census() -> void:
 	var rows := 0
 	for id in ["park_crown", "park_dam", "park_flume", "park_islands", "park_pit", "park_sinkhole", "park_test"]:
@@ -208,7 +195,6 @@ func _ride(ride, view, player, start: Vector3, from: Vector3, to: Vector3, hero 
 		out["ticks"] += 1
 		var on_cable := LineView.clamp_on_cable(from, to, ball)
 		out["min_clear"] = minf(out["min_clear"], ball.distance_to(on_cable))
-		# Height of the cable straight over the ball's ground position, against the ball centre.
 		var ab := Vector2(to.x - from.x, to.z - from.z)
 		var f := clampf(Vector2(ball.x - from.x, ball.z - from.z).dot(ab) / ab.length_squared(), 0.0, 1.0)
 		out["max_over"] = maxf(out["max_over"], ball.y - lerpf(from.y, to.y, f))
@@ -231,5 +217,4 @@ func _ride(ride, view, player, start: Vector3, from: Vector3, to: Vector3, hero 
 	return out
 
 
-# The hanger ribbon's vertex count: two per point, SEGMENTS + 1 points.
 const SEGMENTS_VERTS := (LineView.SEGMENTS + 1) * 2

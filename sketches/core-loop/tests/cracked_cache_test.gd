@@ -1,17 +1,5 @@
 extends SceneTree
 
-# The keeper flag a spent cracked cache puts up (W46 E1-15, design-v3/WAYFINDING.md section 4; CrackedCache.raise_flag,
-# raised by the cache device's take() and, for the park's cracked pockets, by site_markers.gd on their activity_done):
-#   (a) the flag is the keeper_flag model: a spring pole and one cloth, no collider, no light, no shadow;
-#   (b) colour law: the cloth is SAND and the pole iron and copper, saturation at most 0.65, never the live mint;
-#   (c) it springs up from its coil and settles at FLAG_SCALE within FLAG_SETTLE_S (plus a frame), and its cloth sways;
-#       under reduced motion it stands at once and its cloth is still;
-#   (d) the device: take() raises one flag over the cache's roof; another cache's spent fact raises none on it;
-#   (e) site markers: a cracked_cache activity_done raises one flag on the pocket's roof line and marks the site visited
-#       (kind cache, mark flag); a repeat raises none; another activity raises none; leaving the stage (cleared or
-#       entry) frees every flag, and freeing the markers leaves no orphan.
-# Planted: a flag raised under a parent freed at once is gone, so the "frees every flag" read can fail.
-
 const T := preload("res://tests/support/t.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -21,7 +9,6 @@ const Palette := preload("res://src/core/palette.gd")
 var t := T.new("cracked_cache_test")
 
 
-# Flat at 2 m with a cliff (20 m) everywhere north of z 395: a pocket at z 400 cut into its face opens south.
 class FakeTerrain extends RefCounted:
 	func height(_x: float, z: float) -> float:
 		return 2.0 if z > 395.0 else 20.0
@@ -100,7 +87,6 @@ func _settle() -> void:
 	t.check("it starts low on its coil", flag.scale.y < CrackedCache.FLAG_SCALE * 0.5, "%.2f" % flag.scale.y)
 	var cloth: MeshInstance3D = flag.find_child(CrackedCache.FLAG_CLOTH, true, false)
 	t.near("its cloth sways", float((cloth.material_override as ShaderMaterial).get_shader_parameter("sway")), 1.0)
-	# Step frames on the tree's own process delta (the clock the tween runs on) past the settle time.
 	var stepped := 0.0
 	while stepped < CrackedCache.FLAG_SETTLE_S + 0.1:
 		await process_frame

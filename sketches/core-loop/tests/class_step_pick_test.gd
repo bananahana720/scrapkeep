@@ -4,23 +4,11 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# On the slice table each heft class the run reaches for the first time opens one upgrade
-# tree pick, once the ball is on the ground and no Warden fight is live. The run keeps the
-# highest class rewarded: a drop and a re-rise open nothing, a new run resets it and a retry
-# keeps it, as it keeps the tree. The legacy table opens none on a rise; the default (alpha) table opens one. Mass is set through
-# the real run state (scrap pickups and thefts), so the class moves by the real heft rule:
-# 225 mass is class II, 540 class III, 990 class IV. The workshop screen is not under test;
-# the tree's own pick allowance is. The tree stops at four depths, or two under the
-# world-one build flag, which defaults on; the climb checks turn it off so four are
-# reachable, and the last slice check leaves it on to show the two-depth cap holds.
-
 const II := 225
 const III := 540
 const IV := 990
 
 
-# A Warden that is awake and standing, as far as the fight test reads it.
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

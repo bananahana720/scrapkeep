@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-# A target that only a ram can beat says so through tint_verb() == "ram", and the tint
-# then compares its plating with ram_punch_now(), not with punch_now(). The double is
-# Brindle charging at plating 150. The build fires 160-damage bolts and the ball rolls
-# below cruise, so punch_now() is 160 but a ram has no punch: the charging hull reads
-# slate, and the same hull not charging reads amber.
-
 const PLATING := 150.0
 const BOLT := 160.0
 

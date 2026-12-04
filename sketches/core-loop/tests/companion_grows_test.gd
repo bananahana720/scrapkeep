@@ -1,15 +1,5 @@
 extends SceneTree
 
-# COMPANION-GROWS (Andrew's taps 16:36Z "Grow SPIL-9", "Clearly mightier" and 16:44Z "Next
-# ram", 17 Oct 2026). Rules:
-# - One seated piece is a legal companion; two need different families, as before.
-# - Each heft class is a mark: scale 1.0 to 1.4 and one more add-on, cumulative.
-# - Every family set calls one named assist; class 5 is 2x the area and 2x the knockback of
-#   class 1, with 2 sound layers growing to 4.
-# - Landed hits fill the gauge (a hull hit faster); with it full, the next ram calls the
-#   assist at the struck foe, empties the gauge, and the assist's own damage never refills it.
-# - The body shows the bare chassis, one seated piece, and the grown mark and kit.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -209,7 +199,6 @@ func _check_combat() -> void:
 	_t.eq("class 1 radius", a["radius"], Companion.ASSIST_RADIUS)
 	_t.eq("one assist this run", combat.assists, 1)
 
-	# A grown run: class 5 rings 2x the area, and the same ram on an empty gauge only charges.
 	combat.strike(target, "ram", RAM)
 	_t.eq("an empty gauge does not call it", _assisted.size(), 1)
 	_t.near("that ram charged instead", combat.assist_charge, Companion.ASSIST_PER_CONTACT)
@@ -223,7 +212,6 @@ func _check_combat() -> void:
 		_t.eq("grown mark", _assisted[1]["mark"], 5)
 		_t.eq("grown layers", _assisted[1]["layers"], 4)
 
-	# Bare: Bonk hits only the nearest foe. A slick assist leaves a live escape lane alone.
 	_seat([])
 	var before := _assisted.size()
 	combat.assist_charge = Companion.ASSIST_FULL
@@ -240,14 +228,12 @@ func _check_combat() -> void:
 	_t.near("the assist's own hits leave the gauge empty", combat.assist_charge, 0.0)
 	combat.escape_lane = {}
 
-	# A hull hit charges; a new attempt clears the gauge.
 	combat.assist_charge = 0.0
 	combat._charge_assist("hull")
 	_t.near("hull hit charges", combat.assist_charge, Companion.ASSIST_PER_HULL_HIT)
 	combat._start_attempt()
 	_t.near("attempt clears the gauge", combat.assist_charge, 0.0)
 
-	# No companion, no gauge.
 	_game.ctx.run.companion = {}
 	combat.strike(target, "pin", RAM)
 	_t.near("no companion, no charge", combat.assist_charge, 0.0)
@@ -264,15 +250,11 @@ func _check_body() -> void:
 	_t.eq("grown body is mark 5", body.mark(), 5)
 	_t.near("grown body scale", body.grown(), 1.4)
 	var kit: Array = body.kit_parts()
-	# The shipped spil9_marks GLB must seat on the Hull bone in a real run; the seven greybox
-	# stand-ins are only the fallback for a missing GLB (spil9_marks is now in the registry as shipped).
 	_t.check("mk V seats the real marks", kit == ["Mk2Fins", "Mk3Halo", "Mk4Exhaust", "Mk5CoreCrest"], str(kit))
 	_t.check("key of bare", body.key_of([]) == "bare" and body.key_of([], false) == "")
 	_t.eq("key of one", body.key_of(["ram_prow"]), "ram_prow")
 
 
-# Physics ticks can outrun process frames on a loaded runner, so the body takes one frame
-# step of its own before it is read.
 func _step(body) -> void:
 	body._process(0.0)
 

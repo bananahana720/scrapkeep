@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule: a seated Ram Prow shoves a rammed foe out of its wind-up whatever its weight, once
-# per foe per PROW_STAGGER s, and leaves posture fighters alone. A seated Brace Spring is
-# armed by a ram that deals damage; the next weapon volley inside SPRING_WINDOW deals
-# SPRING_MULT and disarms it. Item procs neither take nor spend it. Owned but unseated
-# pieces do nothing, a new attempt or a new run clears both, and a kill drops the foe's entry.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -20,7 +14,6 @@ var _game
 var _ticks := 0
 var _spawned: Array = []
 var _weapon := ""
-# The wind-up pair struck on one tick and read two ticks later.
 var _seated_chaser: Node3D
 var _unseated_chaser: Node3D
 var _unseated_knocks := 0
@@ -98,7 +91,6 @@ func _clear() -> void:
 	_spawned.clear()
 
 
-# Seats `pair` from a real Companion; `extra` pieces are owned but left unseated.
 func _seat(pair: Array, extra: Array = []) -> void:
 	var c := Companion.new()
 	for id in pair + extra:
@@ -110,7 +102,6 @@ func _seat(pair: Array, extra: Array = []) -> void:
 	for id in extra:
 		_t.check("owned %s unseated" % id, (doc["owned"] as Array).has(id) and not (doc["sockets"] as Array).has(id))
 	_game.ctx.run.companion = doc
-	# A spring armed by an earlier check would leak into this one.
 	_spawner()._spring_until = -1.0
 
 

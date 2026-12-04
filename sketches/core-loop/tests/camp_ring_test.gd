@@ -9,9 +9,6 @@ const Sandbox := preload("res://src/world/camp_sandbox.gd")
 const MetRecord := preload("res://src/core/met_record.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The camp ring (camp_ring.gd): the best count per pilot in the camp's records, and the ring
-# itself against a real Game on the title state and the real camp hub's practice yard.
-
 var _t := T.new("camp_ring_test")
 var _kills := 0
 var _deaths := 0
@@ -56,7 +53,6 @@ func _ring() -> void:
 	_t.check("the ring is a feature of the camp", ring != null, "CampRing")
 	if ring == null:
 		return
-	# Records of this test's own, so the saved best cannot colour it.
 	ring.records = Records.new(null)
 	var yard: Vector3 = hub.piece("camp_sandbox_yard").global_position
 	var box: Vector3 = hub.socket("camp_call_box", "interact").origin
@@ -84,7 +80,6 @@ func _ring() -> void:
 	sandbox.met_override = []
 	var met_before: Array = MetRecord.met_kinds(game.ctx.profile, Sandbox.kinds())
 	ring.begin()
-	# The gap between counts is the rule's; a short one keeps the test short.
 	var short: Dictionary = SurvivalCount.RULE.duplicate(true)
 	short["gate_s"] = 0.05
 	ring.count.rule = short
@@ -100,7 +95,6 @@ func _ring() -> void:
 	ring.begin()
 	_t.eq("the post does nothing mid-count", ring.count.count, 1)
 
-	# Clear the floor: the count is cleared, and the next climbs in after the gap.
 	for enemy in sandbox.live.duplicate():
 		enemy.queue_free()
 	await _frames(4)
@@ -109,7 +103,6 @@ func _ring() -> void:
 	_t.check("the lamp on the post is lit", ring.get("_lamp") != null and ring._lamp.is_visible_in_tree(), "lamp")
 	_t.check("the next count climbs in on its own", ring.count.count == 2 and ring.board.text == "2" and (sandbox.live_count() > 0 or not ring._owed.is_empty()), ring.board.text)
 
-	# Wrecked: the ring ends, the best is the last count cleared, the yard is empty and whole.
 	sandbox.hurt(1000.0)
 	await _frames(3)
 	_t.check("a wreck ends the ring", not ring.running(), "wreck")
@@ -117,7 +110,6 @@ func _ring() -> void:
 	_t.eq("the quiet board shows it", ring.board.text, "BEST 1")
 	_t.check("the yard is empty and the hull whole", sandbox.live_count() == 0 and sandbox.hull == sandbox.HULL, "%d up" % sandbox.live_count())
 
-	# The call box's page can clear the yard, so opening it ends the count with what was cleared.
 	await _put(game, yard + Vector3.UP * 1.5)
 	ring.begin()
 	sandbox.open_picker()
@@ -127,7 +119,6 @@ func _ring() -> void:
 	await _frames(2)
 	_t.eq("and no count is cleared by it", ring.best(), 1)
 
-	# Emptying the yard by anything but kills ends the count too, however the page was reached.
 	ring.begin()
 	await _frames(40)
 	sandbox.clear()
@@ -135,14 +126,12 @@ func _ring() -> void:
 	_t.check("a yard emptied without kills ends the ring", not ring.running(), "clear()")
 	_t.eq("and that clears no count either", ring.best(), 1)
 
-	# Count 6 on: more health, the same tools.
 	var plain: Node3D = sandbox.stand("mag_trapper", yard + Vector3(6.0, 0.0, 0.0))
 	var strong: Node3D = sandbox.stand("mag_trapper", yard + Vector3(-6.0, 0.0, 0.0), 2.0)
 	_t.check("a stronger machine has more health", strong.max_hp > plain.max_hp * 1.9, "%.0f against %.0f" % [strong.max_hp, plain.max_hp])
 	sandbox.clear()
 	await _frames(2)
 
-	# Leaving the yard ends it too, and a lower count leaves the best alone.
 	await _put(game, yard + Vector3.UP * 1.5)
 	ring.begin()
 	_t.check("the post starts it again", ring.running(), "again")

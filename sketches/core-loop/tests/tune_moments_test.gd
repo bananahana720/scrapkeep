@@ -2,6 +2,7 @@ extends SceneTree
 
 const Audio := preload("res://src/presentation/audio.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
@@ -67,7 +68,7 @@ func _registry() -> void:
 		_t.check("%s is wired or listed unwired with its hook" % id, wired != TuneMoments.UNWIRED.has(id))
 		_t.eq("%s bpm matches tunes.json" % id, int(TuneMoments.TUNES[id].bpm), int(row.bpm))
 		_t.check("%s is hidden exactly when tunes.json says" % id, TuneMoments.is_hidden(id) == bool(row.hidden))
-		_t.check("%s has a music row on its own pack" % id, MusicRows.ROWS.has(id) and String(MusicRows.ROWS[id]["ace_manifest"]).ends_with("/%s/manifest.json" % TuneMoments.theme_of(id)))
+		_t.check("%s has a music row on its own pack" % id, MusicRows.ROWS.has(id) and String(MusicRows.ROWS[id]["ace_manifest"]).ends_with("/%s/manifest.json" % PhaseMusic.theme_of(id)))
 	_t.eq("the table holds exactly the tunes.json ids", TuneMoments.TUNES.keys().size(), ids.size())
 	_t.eq("one tune waits on a hook", TuneMoments.UNWIRED.keys(), ["camp-course"])
 

@@ -11,11 +11,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Game := preload("res://src/game.gd")
 
-# The class movement kits on the real rigid ball in a small fixture world: two facing
-# walls, a heavy post and open floor. Sable's vault kick exit speed, cap and per-face
-# lock; the bowling-ball rebound off something heavier, its refresh and what it may cost;
-# Rivet's sprint shutting the crowd-control door; Kest's blink; Sable's RMB grapple.
-
 const WALL_A := -30.0
 const WALL_B := -10.0
 const POST := Vector3(40.0, 1.0, 0.0)
@@ -25,8 +20,6 @@ const SHOVE := Vector3(6.0, 0.0, 0.0)
 const SHOVE_AT := OPEN + Vector3(0.0, 40.0, -60.0)
 
 
-# An enemy stand-in heavy enough to bounce the ball: it only has to weigh something and
-# take a shove.
 class Post:
 	extends CharacterBody3D
 
@@ -154,12 +147,10 @@ func _fit(id: String) -> void:
 	_player.fit_class(ClassDef.by_id(id))
 
 
-# Moves the ball without the reset's kit clear, so face locks and charges survive.
 func _place(at: Vector3, velocity: Vector3) -> void:
 	_player.body().teleport(at, velocity)
 
 
-# In the air 1.8 m off a wall's face, flying into it at speed, Space pressed.
 func _vault_at(speed: float, face_x: float, side: float) -> void:
 	_fit("pylon_engineer")
 	_player.reset_to(Vector3(face_x + side * 1.8, 15.0, 0.0), Vector3(-side * speed, 0.0, 0.0))
@@ -216,8 +207,6 @@ func _check_unlocked() -> void:
 	_report("face unlocks", kicks == 3, "after %.1f s face A kicks again (%d kicks in all)" % [UpgradeTree.VAULT_FACE_COOLDOWN, kicks])
 
 
-# Kest rolls into the heavy post with her blink spent and no air jump left: the rebound
-# must hand both back and cost no more than restitution keeps.
 func _rebound_start() -> void:
 	_fit("demolitions_caster")
 	var at := Vector3(POST.x - 12.0, 1.0, 0.0)
@@ -228,7 +217,6 @@ func _rebound_start() -> void:
 	_events.enemy_rebounded.connect(_on_rebound, CONNECT_ONE_SHOT)
 
 
-# The velocity going in (the one the ball uses to size a contact) and the one handed back.
 func _on_rebound(_enemy: Node3D, _speed: float) -> void:
 	_record["in"] = _player.pre_contact_velocity(Vector3.RIGHT)
 	_record["out"] = _player.state.velocity

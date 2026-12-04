@@ -138,10 +138,6 @@ static func card_words(part_id: String) -> String:
 	return " ".join(words.slice(0, mini(words.size(), limit)))
 
 
-static func relic_of(part_id: String) -> String:
-	return Relics.relic_of(part_id)
-
-
 static func icon_of(part_id: String) -> String:
 	var d: Resource = Parts.def(part_id)
 	return "cat_" + String(d.icon_category) if d != null and d.icon_category != "" else "cat_utility"
@@ -340,7 +336,7 @@ func card_state(find: Dictionary, start: int, in_ceremony: bool) -> Dictionary:
 		stamp = "%s %s" % [stamps["first"], stamp]
 	stamp = String(Parts.token(find["part"]).get("stamp", stamp))
 	var element := String(d.element) if d != null else ""
-	var relic := relic_of(find["part"])
+	var relic := Relics.relic_of(find["part"])
 	var title: String = Relics.name_of(relic) if relic != "" else Parts.display_name(find["part"])
 	var body: String = String(Relics.row(relic).get("text", "")) if relic != "" else card_words(find["part"])
 	return {"part": find["part"], "name": title, "verb": body, "stamp": stamp,

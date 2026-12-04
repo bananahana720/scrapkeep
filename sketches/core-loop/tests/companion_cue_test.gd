@@ -8,10 +8,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The companion pip and chirps (ALPHA-PLAN:68): the HUD reads the escape charge from
-# run.companion, shows it as the companion_ready / companion_spent UI row, and chirps once
-# per change between ready and spent. No pip and no chirp without a seated escape corridor.
-
 var _t := T.new("companion_cue_test")
 var _game
 

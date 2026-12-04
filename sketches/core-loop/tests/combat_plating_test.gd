@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The plating rule (DEMO-SPEC Rules): one resolve() behind strike(), punch_now(),
-# plating_of(), would_crush() and the tint. A plating-30 dummy takes a cruise ram in
-# full and chips a 14-damage bolt with exactly one deflection; punch_now() reads a ram
-# at the ball's speed times heft; would_crush() predicts the kill in 20 of 20 contacts;
-# and the amber/slate tint flips on the tick punch_now() crosses the plating.
-
 const FAR := 70.0
 const CONTACTS := 20
 
@@ -56,7 +50,6 @@ func _physics_process(_delta: float) -> bool:
 		4:
 			_tint_before = _tint_dummy.tint_state
 			_tint_punch_before = _combat.punch_now()
-			# Crossing the line: a damage tier lifts the laser from 12 to 15 against plating 13.
 			_game.run.add_part("damage_tier", "test")
 		5:
 			var after: String = _tint_dummy.tint_state
@@ -108,7 +101,6 @@ func _check_hits() -> void:
 			% [bolt_dealt, counted, "the bus (strike_deflected)" if _bus_has_deflect else "combat.deflections (this spine has no strike_deflected yet)"])
 
 
-# The ball rolling at 20 m/s; punch_now() is read on the next tick.
 func _start_speed() -> void:
 	_combat.heft_override = 2.0
 	var ctx = _game.ctx
@@ -130,8 +122,6 @@ func _check_speed() -> void:
 	_combat.heft_override = 1.0
 
 
-# Twenty unplated chasers, twenty contacts of mixed kind and force, each predicted
-# before it lands.
 func _check_crush() -> void:
 	var matches := 0
 	var kills := 0
@@ -160,7 +150,6 @@ func _start_tint() -> void:
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
 	_tint_dummy = _spawn_far(PI)
-	# 13, not 8: Rivet's press round is 12 since E1-06 (PILOT-CADENCE.md section 3.1), so it must sit under the plating.
 	_tint_dummy.plating = 13.0
 
 

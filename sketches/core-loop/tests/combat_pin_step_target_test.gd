@@ -3,9 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 
-# A Brindle piece in combat's enemy array has no weight and is never pinnable: _pin_step
-# skips it, leaves it where it is, and still pins a real enemy that lies behind it.
-
 
 class FakeBoss:
 	var hp := 100.0

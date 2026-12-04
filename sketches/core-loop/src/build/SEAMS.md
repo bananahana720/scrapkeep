@@ -47,7 +47,7 @@ Read them with `build.pattern_level(id) -> int`, `build.patterns() -> Dictionary
 
 - `build.apply_element(element_id, at: Vector3, source := "") -> Dictionary` resolves the table once at `at` and leaves the result in the world. It returns `{element, material, behaviour, at, source, ...}`, or `{}` when the pair does nothing.
 - `build.material_at(point) -> Dictionary` returns `{material, surface_y}` or `{}`.
-- `build.resolve(element_id, material_id) -> Dictionary` is the pure table row, with nothing applied.
+- `Elements.resolve(element_id, material_id) -> Dictionary` in `src/build/elements.gd` is the pure table row, with nothing applied.
 - `build.register_material(material_id, provider: Callable)`: `provider(point: Vector3) -> Dictionary` returns `{"surface_y": float}` when the point is over that material, else `{}`.
 
 Elements are `frost`, `arc` and `kinetic`. Every slam carries kinetic. Materials are `water` and `ice` (ice is created by frost on water). The rows are:

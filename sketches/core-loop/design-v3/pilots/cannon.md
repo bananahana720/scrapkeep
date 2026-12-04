@@ -500,9 +500,9 @@ The framework's five rows stay B6's (SKILL-BAR.md:456-464). The Cannon adds thes
 
 ## 9. Tests and bot checks
 
-Headless proofs that fail loud, in the style of `tests/cannon_kit_test.gd` (the real game, calm, stage 1, targets held in place, `:18-23`):
+Headless proofs that fail loud, in the style of `tests/cannon_kit_test.gd` (the real game, calm, stage 1, targets held in place):
 
-1. **`tests/cannon_kit_test.gd`**, re-pinned with a dated header. Its steps a to j stay and must pass unchanged (`:81-97`). New steps: Lane Charge on a body latch goes live within 0.1 s plus one tick, runs 12 m past the target and strikes it and one bystander inside once each at 28 x the chain multiplier; on a wall latch it runs out along the normal; a load bites and fires; the chain count is unchanged and the ball stays airborne.
+1. **`tests/cannon_kit_test.gd`**, re-pinned with a dated header. Its existing `_steps` checks stay and must pass unchanged. New steps: Lane Charge on a body latch goes live within 0.1 s plus one tick, runs 12 m past the target and strikes it and one bystander inside once each at 28 x the chain multiplier; on a wall latch it runs out along the normal; a load bites and fires; the chain count is unchanged and the ball stays airborne.
 2. **`tests/cannon_ultimate_test.gd`**, new. The path order is arc, line, rail, then the hop. Calls follow lane, split, rush, plate; the middle beat calls all four; the cap is 12. Every call goes live on the landing beat, within one physics tick of the drop, and none earlier. A bail keeps the schedule. A void call is skipped. Damage follows the heft table; bosses take x0.5; a closed guard gets 45 posture at most from the whole set piece; an open core shatters.
 3. **`tests/cannon_ultimate_variants_test.gd`**, new. Each depth-3 pick swaps to its variant. Creeping lanes go live one beat before the ball crosses them. Mortar reach is half, the flight is 6 beats, its plates expose, its landing deals x1.4 to the exposed. Each knob does what section 3.6 says.
 4. **`tests/mind_quiet_gun_test.gd`**, new. One band per phase; notes B3, E4, G4, D5 in order; the motif whole on the fall; never the hazard or brass colour; no collider; absent with the Cannon as pilot, which shows the empty cradle; the Cannon's answer follows each `mind_adapted` by one beat; `mind_quiet_gun` and `cannon_old_tune` discovered once each.
@@ -575,7 +575,7 @@ Headless proofs that fail loud, in the style of `tests/cannon_kit_test.gd` (the 
 - The Cannon answers each `mind_adapted` quote one beat after it ends, never before.
 - The ending shows the gun in the Highdraft frame and plays its motif once at 8.0 s plus or minus one beat.
 - The three cosmetics validate and each grants once from its discovery.
-- `tests/cannon_kit_test.gd` steps a to j pass unchanged; every test in section 9 passes or is re-pinned with a dated header.
+- `tests/cannon_kit_test.gd`'s existing `_steps` checks pass unchanged; every test in section 9 passes or is re-pinned with a dated header.
 - `bot_six_remembered_cannon_test` wins world one with at least one Lane Charge and one Fire Mission per winning run.
 - With the Cannon, each grown Warden breaks at 25 s or more after its turn: `tools/bot_run.gd -- --policy=skipper --seeds=6 --pilot=remembered_cannon --table=alpha --from-stage=3 --until=4`, then `--from-stage=5`. `alpha_posture_bands_test` does not sample the Cannon (gate note, 2026-10-12). First measured at merge: 27.54 s and 31.04 s.
 - `git diff --name-status` shows only the SCOPE files.

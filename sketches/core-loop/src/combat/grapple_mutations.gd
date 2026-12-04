@@ -8,6 +8,7 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const Groups := preload("res://src/core/groups.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartMutations := preload("res://src/build/part_mutations.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 var ctx
@@ -68,7 +69,7 @@ func sync_grapple_mutations() -> void:
 
 
 func has_grapple_mutation(mut_id: String) -> bool:
-	var mid := Parts.grapple_mutation_id_of(mut_id)
+	var mid := PartMutations.grapple_mutation_id_of(mut_id)
 	if mid == "":
 		return false
 	for slot in _active_grapple_slots:
@@ -79,7 +80,7 @@ func has_grapple_mutation(mut_id: String) -> bool:
 
 
 func _grapple_mut_row(mut_id: String) -> Dictionary:
-	var mid := Parts.grapple_mutation_id_of(mut_id)
+	var mid := PartMutations.grapple_mutation_id_of(mut_id)
 	for slot in _active_grapple_slots:
 		var row: Variant = _active_grapple_slots[slot]
 		if row is Dictionary and String((row as Dictionary).get("id", "")) == mid:
@@ -88,7 +89,7 @@ func _grapple_mut_row(mut_id: String) -> Dictionary:
 
 
 func grapple_mut_count(mut_id: String) -> int:
-	return int(_grapple_mut_counts.get(Parts.grapple_mutation_id_of(mut_id), 0))
+	return int(_grapple_mut_counts.get(PartMutations.grapple_mutation_id_of(mut_id), 0))
 
 
 func live_bus_charged() -> bool:

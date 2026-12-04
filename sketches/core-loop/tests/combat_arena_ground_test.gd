@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 
-# In the arena, combat's telegraphs and the lobber's aim stand on the boss module's
-# floor, not on the parked stage terrain under it. The double is a boss whose
-# ground_height_at(point) answers a flat floor 30 m above the terrain, with a collider
-# there so the ball and a drone lobber rest on it. A shell's ring centres on that floor,
-# the shell hits the ball resting there, and the lobber aims its landing at that floor.
-
 const LIFT := 30.0
 const TIMEOUT := 4.0
 

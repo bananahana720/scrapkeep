@@ -7,19 +7,6 @@ const ShopCounter := preload("res://src/ui/shop_counter.gd")
 const Companion := preload("res://src/core/companion.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 
-# Carry a core in SPIL-9 (docs/systems-audit/feature-fit.md, new mechanic 3; Andrew 11 Nov 2026
-# 19:24Z: one carried core, only into SPIL-9), in the running game as Rivet in calm:
-#   - flag off: no plate on Moss's counter, the verb is shut, and the entrance doc has no key;
-#   - flag on: the plate shows the piece it unseats, stows one of this stage's cores, a full
-#     SPIL-9 gives up its last piece (still owned), and a second stow is refused;
-#   - the ride is run state, never the companion doc: the panel cannot refill the held socket and
-#     its save keeps the ride, a found piece keeps it, and the profile gets the whole companion;
-#   - a retry's rewind returns the core and reseats the piece;
-#   - the next stage entry turns the ride into one of that stage's cores (the gate counts it)
-#     and reseats the piece; that core cannot ride again, a Continue to that stage's entrance
-#     keeps it, and the stage after drops it;
-#   - a death ends the ride: from the title SPIL-9 has both sockets and no stale piece returns.
-
 const RIVET := 1
 
 var _game
@@ -96,8 +83,6 @@ func _run_checks() -> void:
 	_check("one only", not bool(again["ok"]) and again["reason"] == Shop.CAPPED and counter.tile_for("stow").state() == "spent",
 		"second stow: %s" % again["reason"])
 
-	# The companion panel during the ride: the held socket shows the core, a piece cannot fill it,
-	# and the panel's save leaves the ride as it was.
 	var panel := CompanionPanel.new()
 	panel.setup(_game)
 	_game.hud.add_child(panel)
@@ -106,22 +91,18 @@ func _run_checks() -> void:
 	panel.close()
 	_check("panel", panel.socket_icons()[1] == "res_core" and run.companion.get("sockets", []) == ["primer_coil"] and run.carried_core == 1 and run.core_seat == "escape_vent",
 		"after a panel pick: sockets %s, carried %d, icons %s" % [run.companion.get("sockets"), run.carried_core, panel.socket_icons()])
-	# A found piece rewrites the doc (activities.gd _pay_piece); the ride is untouched.
 	run.add_companion_piece("primer_mesh")
 	_check("found piece", run.carried_core == 1 and run.core_seat == "escape_vent", "carried %d, seat %s" % [run.carried_core, run.core_seat])
-	# The profile keeps the whole companion, never the ride.
 	_game.flow._persist_companion()
 	var kept: Dictionary = _game.ctx.profile.companion() if _game.ctx.profile != null else {}
 	_check("profile whole", (kept.get("sockets", []) as Array) == ["primer_coil", "escape_vent"],
 		"profile sockets %s" % [kept.get("sockets")])
 
-	# A retry rewinds the stow.
 	run.restore()
 	_check("retry rewinds", run.carried_core == 0 and run.bonus_cores == 2 and run.core_seat == ""
 		and (run.companion.get("sockets", []) as Array) == ["primer_coil", "escape_vent"],
 		"after restore: carried %d, cores %d, sockets %s" % [run.carried_core, run.bonus_cores, run.companion.get("sockets")])
 
-	# Stow again and cross into the next stage.
 	shop.enter()
 	shop.stow_core()
 	run.enter_stage(stage + 1)
@@ -134,7 +115,6 @@ func _run_checks() -> void:
 	run.add_core("test", Vector3.ZERO)
 	_check("own core rides", run.can_stow_core(), "a core of this stage can still ride")
 
-	# A Continue to this stage's entrance keeps the arrived core.
 	run.bonus_cores = 1
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	var doc: Dictionary = JSON.parse_string(JSON.stringify(run.to_entrance_doc()))
@@ -145,12 +125,9 @@ func _run_checks() -> void:
 	_check("continue keeps", loaded and run.validate_entrance_doc(doc) == "" and int(doc.get("arrived_core", 0)) == 1 and run.bonus_cores == 1 and run.arrived_core == 1,
 		"loaded %s: doc arrived %s, cores %d" % [loaded, doc.get("arrived_core"), run.bonus_cores])
 
-	# The stage after, with nothing riding, starts with no core.
 	run.enter_stage(run.stage + 1)
 	_check("stage after", run.bonus_cores == 0 and run.arrived_core == 0, "stage %d: cores %d" % [run.stage, run.bonus_cores])
 
-	# Death with a core riding: the ride ends with the run, and SPIL-9 edits from the title
-	# with both sockets (the title loads the profile's companion into the run).
 	run.add_core("test", Vector3.ZERO)
 	shop.enter()
 	shop.stow_core()

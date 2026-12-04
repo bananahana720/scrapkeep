@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 
-# A bolt hits and kills, for each class, through the live game. The camera is aimed at
-# a chaser the way a player would aim, fire is held, and the test watches the bus:
-# the shot is sent at the point under the reticle, the bolts strike with the class's
-# kind, the chaser dies once, and the kill publishes its scrap. For the engineer a
-# second chaser stands beside the first, and the arc caster's chain must reach it.
-
 const AHEAD := 16.0
 const BESIDE := 5.0
 const TIMEOUT := 6.0
@@ -67,7 +61,6 @@ func _physics_process(delta: float) -> bool:
 	_source.press = {}
 	if _phase == "runner":
 		_check("runner", "runner")
-		# Die on purpose, then start a new run as the engineer.
 		_game.run.damage(99999.0, "test")
 		_game.flow.open_class_select()
 		_game.flow.choose_class(0)
@@ -144,7 +137,6 @@ func _check(label: String, kind: String) -> void:
 		"chaser killed %d time(s) with 3 scrap each, %.2f s after fire began (limit %.0f)" % [chaser_kills, _clock, TIMEOUT])
 
 
-# The shot's committed point, compared with the target under the reticle.
 func _on_shot(_weapon: String, _from: Vector3, _to: Vector3) -> void:
 	_shots += 1
 	if not is_instance_valid(_target):
@@ -155,7 +147,6 @@ func _on_shot(_weapon: String, _from: Vector3, _to: Vector3) -> void:
 		_on_target += 1
 
 
-# Turns the camera so its centre ray passes through the point, as a player's mouse would.
 func _aim_at(point: Vector3) -> void:
 	var cam = _game.camera
 	var d: Vector3 = (point - cam.aim_origin()).normalized()
@@ -199,8 +190,6 @@ func _check_muzzle_origin() -> void:
 	root.add_child(bolts)
 	bolts.setup()
 
-	# 1. Explicit draw_origin starts at the side muzzle at travelled == 0, eases monotonically
-	# toward the true line, and matches the true line identically (0.0 m offset) at travelled >= 4.0 m.
 	var origin := Vector3(0.0, 2.0, 0.0)
 	var dir := Vector3.FORWARD
 	var side_muzzle := Vector3(-0.75, 2.17, 0.0)
@@ -245,7 +234,6 @@ func _check_muzzle_origin() -> void:
 	_report("muzzle_explicit_merge", start_ok and mono_ok and merge_ok,
 		"start=%s mono=%s merge=%s head_dists=%s xf_dists=%s" % [start_ok, mono_ok, merge_ok, head_dists, xf_dists])
 
-	# 2. Rivet (rapid_laser) shots alternate left (-RIVET_MUZZLE_SIDE_M, -1.26 m) and right (+1.26 m); clear() resets to left.
 	bolts.clear()
 	var rivet_xs: Array[float] = []
 	for i in 4:
@@ -267,13 +255,11 @@ func _check_muzzle_origin() -> void:
 	_report("muzzle_rivet_alternation", alt_ok,
 		"shots=%s after_clear=%s other_off=%.4f" % [rivet_xs, after_clear_xs, Bolts.drawn_position(other_b).distance_to(origin)])
 
-	# 3. item_proc bolts, child() split bolts, and _glance() bounced bolts carry zero side-muzzle offset.
 	bolts.clear()
 	var proc_b := _make_bolt(origin, dir, "rapid_laser", "item_proc")
 	bolts.fire(proc_b)
 	var proc_zero := Bolts.drawn_position(proc_b).distance_to(origin) < 1e-6 \
 		and (proc_b["draw_offset"] as Vector3).length() < 1e-6
-	# Firing an item_proc bolt must not advance Rivet's weapon alternation counter (next shot stays left).
 	var parent_b := _make_bolt(origin, dir, "rapid_laser", "weapon",
 		{"bits": ShotBits.bit("split") | ShotBits.bit("bounce"), "draw_origin": side_muzzle})
 	bolts.fire(parent_b)
@@ -287,11 +273,9 @@ func _check_muzzle_origin() -> void:
 		kids_ok = kids_ok and not kid.has("draw_origin") \
 			and (kid["draw_offset"] as Vector3).length() < 1e-6 \
 			and Bolts.drawn_position(kid).distance_to(hit_pt) < 1e-6
-	# Next Rivet weapon shot after proc + explicit draw_origin + split children is still shot 0 (left).
 	var next_rivet := _make_bolt(origin, dir, "rapid_laser", "weapon")
 	bolts.fire(next_rivet)
 	var phase_preserved := is_equal_approx(Bolts.drawn_position(next_rivet).x - origin.x, -side_m)
-	# Bounce inside the 4 m window clears draw_offset and draw_origin so the reflected bolt starts on the wall.
 	var bounce_b := _make_bolt(origin, dir, "rapid_laser", "weapon",
 		{"bits": ShotBits.bit("bounce"), "draw_origin": side_muzzle})
 	bolts.fire(bounce_b)
@@ -303,8 +287,6 @@ func _check_muzzle_origin() -> void:
 	_report("muzzle_zero_proc_split_bounce", proc_zero and kids_ok and phase_preserved and bounce_ok,
 		"proc=%s kids=%s phase=%s bounce=%s" % [proc_zero, kids_ok, phase_preserved, bounce_ok])
 
-	# 4. Hit-detection & world-stop parity: firing inside the 4 m merge zone with and without
-	# draw_origin / Rivet side offset produces exact identical hit enemy, point, part, and world stop.
 	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
 	var spawn_pt: Vector3 = _game.ctx.terrain.spawn_point(1)
 	var sky_origin := spawn_pt + Vector3(0.0, 12.0, 0.0)
@@ -335,7 +317,6 @@ func _check_muzzle_origin() -> void:
 			bolts.step(1.0 / 90.0, space, [dummy])
 		hit_results.append(rec)
 
-	# Body hit (aim below weak point so it hits the capsule body, not weak point).
 	var body_origin := sky_origin + Vector3(0.0, -0.5, 0.0)
 	var body_results: Array = []
 	for entry in [
@@ -355,7 +336,6 @@ func _check_muzzle_origin() -> void:
 			bolts.step(1.0 / 90.0, space, [dummy])
 		body_results.append(rec)
 
-	# World-stop parity against real terrain inside the 4 m merge window.
 	var ground_y: float = _game.ctx.terrain.height(spawn_pt.x, spawn_pt.z)
 	var floor_origin := Vector3(spawn_pt.x, ground_y + 1.5, spawn_pt.z + 1.5)
 	var floor_dir := Vector3(0.0, -1.0, -1.0).normalized()

@@ -6,6 +6,7 @@ const MODEL := "res://src/world/pockets/pocket_draw.gd"
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const Map := preload("res://src/world/park/park_map.gd")
+const Placement := preload("res://src/world/park/park_placement.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const Rules := preload("res://tools/park_graph.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
@@ -201,7 +202,7 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 			for row in hidden:
 				var secret := Vector2(row.at[0], row.at[1])
 				t.check("world 1 pocket clear of a secret's spot", Vector2(clampf(secret.x, box.position.x, box.end.x), clampf(secret.y, box.position.y, box.end.y)).distance_to(secret) > Rules.RING_M, "%s at %s, secret at %s" % [entry.id, spec.at, secret])
-		var pay: Dictionary = Rules._pay(spec.pay)
+		var pay: Dictionary = Placement.pay(spec.pay)
 		var allowed: Array = Rules.PAY_FAR if spec == sorted.back() else Rules.PAY_NEAR
 		t.check("drawn set pay ladder", not pay.rarities.is_empty() and pay.rarities.all(func(r): return r in allowed))
 

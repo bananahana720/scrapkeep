@@ -1,20 +1,5 @@
 extends SceneTree
 
-# Command cables (W46 E1-15, design-v3/WAYFINDING.md section 3, src/presentation/conduit_cable.gd), read on the real
-# Dam park file and its baked ground through a stand-in context (terrain, events bus and gate), so the test drives the
-# cable's own public calls and signals without booting the game:
-#   (a) one cable per cable_rows row, in pip order, each one MeshInstance3D with one surface and one material (one draw),
-#       no shadow, no collider, laid on the ground (no point floats over it or sinks past its sink);
-#   (b) the tube is closed (every edge of every triangle shared by exactly two, castings and caps included), RADIUS
-#       thick, SIDES sided; the severed cable is closed too, in more pieces;
-#   (c) colour law: charcoal jacket, ANCIENT beads, never the live mint, saturation at most 0.65 on the jacket;
-#   (d) the gate's pips_lit() kills cables in pip order: a dead cable takes the severed mesh and the plain material and is
-#       marked visited ("cable:<id>", kind cable) on the site markers once; a lower count (retry) brings it back;
-#   (e) reduced motion stops the beads, and lifting it starts them again;
-#   (f) cleared drops every cable, entry (retry) rebuilds them all alive, and freeing the node leaves no orphan;
-#       the script keeps no static state.
-# Planted: a mesh with one triangle removed is not closed, so the closed check can fail.
-
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
@@ -120,9 +105,6 @@ func _built(cable, rows: Array, ctx) -> void:
 			var below: float = v.y - ctx.terrain.height(v.x, v.z)
 			worst_float = maxf(worst_float, below)
 			worst_sink = minf(worst_sink, below)
-		# A casting stands CASTING.y - CAST_BURY_M over the ground; nothing of a cable stands much higher (a slope under
-		# a casting adds its fall across the casting, a convex edge between two samples a little), nor sinks deeper than
-		# its end's sink and casting bury.
 		t.check("%s floats nowhere over the ground" % id, worst_float <= FLOAT_MAX_M, "%.2f m" % worst_float)
 		t.check("%s sinks nowhere past its ends" % id, worst_sink >= -(ConduitCable.SINK_M + ConduitCable.CAST_BURY_M + 2.0), "%.2f m" % worst_sink)
 
@@ -137,7 +119,6 @@ func _closed(cable) -> void:
 	var planted := live.get_faces()
 	planted.resize(planted.size() - 3)
 	t.check("planted: a cable missing one triangle is not closed", _open_edges(planted) > 0)
-	# Its thickness: on the flat ground a mid-span slice of the tube stands LIFT_M - RADIUS to LIFT_M + RADIUS.
 	var lo := INF
 	var hi := -INF
 	for v: Vector3 in live.get_faces():
@@ -214,7 +195,6 @@ func _lifecycle(cable, ctx, rows: Array) -> void:
 	t.eq("retry: one view per cable, no leftovers", cable.get_child_count(), rows.size())
 
 
-# Edges of a triangle soup (positions rounded to a millimetre) used by other than exactly two triangles.
 func _open_edges(faces: PackedVector3Array) -> int:
 	var count := {}
 	for k in range(0, faces.size(), 3):
