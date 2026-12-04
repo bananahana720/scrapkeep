@@ -89,7 +89,7 @@ export function git(args, options) {
   if (ran.error) throw ran.error;
   if (ran.status !== 0) {
     throw Object.assign(
-      new Error(`git ${args.join(" ")} failed: ${(ran.stderr || ran.stdout || "").trim()}`),
+      new Error(`git ${args.join(" ")} failed: ${String(ran.stderr || ran.stdout || "").trim()}`),
       { status: ran.status, stdout: ran.stdout ?? "", stderr: ran.stderr ?? "" },
     );
   }
