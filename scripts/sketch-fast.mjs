@@ -531,6 +531,10 @@ export function baseTexts(diffBase, rels, options = {}) {
   if (rels.length === 0) return texts;
   const diff = git(
     [
+      "-c",
+      "diff.suppressBlankEmpty=false",
+      "-c",
+      "core.quotePath=false",
       "diff",
       "--no-renames",
       "--no-ext-diff",
@@ -561,7 +565,7 @@ export function baseTexts(diffBase, rels, options = {}) {
     } else if (entry.lines === null) {
       if (line === "--- /dev/null") entry.based = false;
       else if (line.startsWith("+++ b/")) {
-        const file = line.slice("+++ b/".length);
+        const file = line.slice("+++ b/".length).replace(/\t$/, "");
         if (!file.startsWith(`${SKETCH}/`))
           throw new Error(`git diff named ${file}, which is not under ${SKETCH}/`);
         entry.rel = file.slice(SKETCH.length + 1);

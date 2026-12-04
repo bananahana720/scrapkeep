@@ -706,13 +706,52 @@ test("baseTexts reads each changed script's base code from one git diff and skip
     assert.equal(texts.get("src/open.gd").endsWith("\tpass"), true);
     assert.equal(texts.get("src/noted.gd").includes("an old note"), false);
     assert.equal(baseTexts("no-such-ref", []).size, 0);
-    assert.throws(() => baseTexts("no-such-ref", rels, { cwd: dir }), /git diff .* failed/);
+    assert.throws(
+      () => baseTexts("no-such-ref", rels, { cwd: dir }),
+      /git -c diff\.suppressBlankEmpty=false -c core\.quotePath=false diff .* failed/,
+    );
     const outside = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-no-repo-"));
     try {
-      assert.throws(() => baseTexts(base, rels, { cwd: outside }), /git diff .* failed/);
+      assert.throws(
+        () => baseTexts(base, rels, { cwd: outside }),
+        /git -c diff\.suppressBlankEmpty=false -c core\.quotePath=false diff .* failed/,
+      );
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("baseTexts reads base text past a user's blank-line setting and a path git would quote or tab-end", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-settings-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    const put = (rel, text) => {
+      mkdirSync(path.dirname(path.join(dir, "sketches/core-loop", rel)), { recursive: true });
+      writeFileSync(path.join(dir, "sketches/core-loop", rel), text);
+    };
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    run("config", "diff.suppressBlankEmpty", "true");
+    run("config", "core.quotePath", "true");
+    const rels = ["src/a.gd", "src/two words.gd", "src/café.gd"];
+    const text = "extends Node\n\nfunc a() -> void:\n\tpass\n";
+    for (const rel of rels) put(rel, text);
+    run("add", "sketches");
+    run("commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    for (const rel of rels) put(rel, text + "\nfunc b() -> void:\n\tpass\n");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "head");
+    const code = (rel) => indexFromFiles(new Map([[rel, text]])).files.get(rel);
+    assert.deepEqual(
+      [...baseTexts(base, rels, { cwd: dir })].sort(([a], [b]) => a.localeCompare(b)),
+      rels.toSorted((a, b) => a.localeCompare(b)).map((rel) => [rel, code(rel)]),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
