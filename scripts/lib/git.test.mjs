@@ -247,22 +247,34 @@ test(
   { timeout: 60_000 },
   async () => {
     assert.equal(GIT_STOP_GRACE_MS, 5000);
-    const [limit, grace, early] = [300, 1500, 50];
+    const [grace, early] = [1500, 50];
     for (const [body, signal] of [
-      ["exec /bin/sleep 30", "SIGTERM"],
-      ['trap "" TERM\nexec /bin/sleep 30', "SIGKILL"],
+      [": > ready\nexec /bin/sleep 30", "SIGTERM"],
+      ['trap "" TERM\n: > ready\nexec /bin/sleep 30', "SIGKILL"],
     ]) {
       const bin = fakeGit(body);
       await withPath(bin, async () => {
-        const started = Date.now();
-        const error = await gitAsync(["fetch"], { cwd: bin, timeout: limit, graceMs: grace }).then(
-          () => assert.fail("a call past its limit returned"),
-          (error) => error,
-        );
-        const ms = Date.now() - started;
+        const ready = path.join(bin, "ready");
+        let limit = 300;
+        let error;
+        let ms;
+        for (;;) {
+          const started = Date.now();
+          error = await gitAsync(["fetch"], { cwd: bin, timeout: limit, graceMs: grace }).then(
+            () => assert.fail("a call past its limit returned"),
+            (error) => error,
+          );
+          ms = Date.now() - started;
+          if (existsSync(ready) || limit === 4800) break;
+          limit *= 4;
+        }
+        assert.ok(existsSync(ready), "the stand-in never reached its sleep before the limit");
         assert.equal(error.signal, signal);
-        assert.match(error.message, /^git fetch passed its 300 ms limit/);
-        if (signal === "SIGTERM") assert.ok(ms < grace, `the stop took ${ms} ms`);
+        assert.ok(
+          error.message.startsWith(`git fetch passed its ${limit} ms limit`),
+          error.message,
+        );
+        if (signal === "SIGTERM") assert.ok(ms < limit + grace, `the stop took ${ms} ms`);
         else
           assert.ok(
             ms >= limit + grace - early,
