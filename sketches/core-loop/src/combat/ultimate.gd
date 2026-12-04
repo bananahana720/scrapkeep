@@ -1029,7 +1029,7 @@ func _cannon_call(family: String, at: Vector3, target: Vector3, due: float, heft
 		"special", family == "plate", overrides)
 	_cannon_calls += 1
 	_cannon_record["zones"] = int(_cannon_record.get("zones", 0)) + 1
-	var audio = combat.cannon.cannon_audio()
+	var audio = ctx.audio()
 	if audio != null:
 		audio.cannon_family(family, false, "cannon_call")
 	return true

@@ -934,8 +934,7 @@ func _step_seal_cue(delta: float) -> void:
 	_seal_cue_left = lerpf(SEAL_GAP_SLOW, SEAL_GAP_FAST, progress)
 	var pitch := lerpf(SEAL_PITCH_LOW, SEAL_PITCH_HIGH, progress)
 	seal_cue_log.append([progress, pitch])
-	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.audio if presentation != null else null
+	var audio = ctx.audio() if ctx != null else null
 	if audio != null:
 		audio.play(SEAL_CUE_KIND, -6.0, pitch, "SFX", SEAL_SOUND)
 

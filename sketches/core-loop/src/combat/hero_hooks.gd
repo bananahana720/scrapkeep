@@ -48,11 +48,6 @@ func hero_fx():
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
-func _h1_audio():
-	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	return pres.get("audio") if pres != null else null
-
-
 func plant_beachhead_pylon(at: Vector3) -> void:
 	_beachhead_pylon = {
 		"at": at,
@@ -330,7 +325,7 @@ func _pick_ricochet_target(origin: Vector3, exclude: Array) -> Dictionary:
 
 
 func _play_rivet_klang_ping(at: Vector3) -> void:
-	var audio = _h1_audio()
+	var audio = ctx.audio() if ctx != null else null
 	if audio == null:
 		return
 	audio.play_at("ricochet_klang", at, -1.0, 1.05, "SFX", "clank")
