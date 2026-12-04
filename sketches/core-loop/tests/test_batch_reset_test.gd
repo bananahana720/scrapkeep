@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Driver := preload("res://tools/test_batch_driver.gd")
-const Game := preload("res://src/game.gd")
+const Display := preload("res://src/presentation/display.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -109,8 +109,8 @@ func _run() -> void:
 	var t := T.new("test_batch_reset_test")
 	var driver := Driver.new(self, [])
 
-	Game.set_motion_statics(true)
-	t.check("Game.set_motion_statics(true) sets Comfort", Comfort.reduced_motion and is_zero_approx(Comfort.motion_scale()))
+	Display.set_motion_statics(true)
+	t.check("Display.set_motion_statics(true) sets Comfort", Comfort.reduced_motion and is_zero_approx(Comfort.motion_scale()))
 
 	# Dirty other single-field process-wide statics that tests in the repo flip.
 	FlashGuard.on = true

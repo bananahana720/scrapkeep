@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Probe := preload("res://tests/support/lighting_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -17,7 +18,7 @@ func _run() -> void:
 		game.free()
 		quit(_t.verdict())
 		return
-	game.set_quality(0)
+	game.display.set_quality(0)
 	var before := Probe.lighting(game)
 	game.flow.enter_stage(5, Vector3.ZERO, false)
 	_cycle(game, "Highdraft")
@@ -48,7 +49,7 @@ func _cycle(game, label: String) -> void:
 		if preset == "target":
 			Preset.apply(preset)
 		else:
-			game.set_quality(1 if preset == "low" else 0)
+			game.display.set_quality(1 if preset == "low" else 0)
 		Probe.check_lighting(_t, "HL03 %s lighting survives %s preset" % [label, preset], game, lighting)
 		_t.eq("HL03 %s %s applies SSAO quality" % [label, preset], game.ctx.terrain.environment.ssao_enabled, preset != "low")
 		_t.eq("HL03 %s %s applies MSAA quality" % [label, preset], root.msaa_3d, Viewport.MSAA_2X if preset == "low" else Viewport.MSAA_4X)

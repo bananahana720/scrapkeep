@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -270,14 +271,14 @@ func _dev_keys() -> void:
 	_t.check("the game launched without --dev is not in dev mode", not _game.dev and not Game._launch_flag("--dev"), "dev %s" % _game.dev)
 	var before := _tuning_files()
 	var panel_before: bool = _game.panel.visible
-	var interpolating_before: bool = _game.interpolating()
+	var interpolating_before: bool = _game.display.interpolating()
 	_game.test_mode = false
 	for code in [KEY_F1, KEY_F3, KEY_F4]:
 		_game._input(_key(code, true))
 	_game.test_mode = true
 	_t.check("F1, F3 and F4 do nothing without --dev",
-		_game.panel.visible == panel_before and _game.interpolating() == interpolating_before and _tuning_files() == before,
-		"panel %s, interpolation %s, new tuning files %s" % [_game.panel.visible, _game.interpolating(), _tuning_files().size() - before.size()])
+		_game.panel.visible == panel_before and _game.display.interpolating() == interpolating_before and _tuning_files() == before,
+		"panel %s, interpolation %s, new tuning files %s" % [_game.panel.visible, _game.display.interpolating(), _tuning_files().size() - before.size()])
 
 	_game.dev = true
 	_game.test_mode = false
@@ -285,7 +286,7 @@ func _dev_keys() -> void:
 	var panel_toggled: bool = _game.panel.visible != panel_before
 	_game._input(_key(KEY_F1, true))
 	_game._input(_key(KEY_F3, true))
-	var interpolation_toggled: bool = _game.interpolating() != interpolating_before
+	var interpolation_toggled: bool = _game.display.interpolating() != interpolating_before
 	_game._input(_key(KEY_F3, true))
 	_game._input(_key(KEY_F4, true))
 	_game.test_mode = true

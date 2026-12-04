@@ -563,7 +563,7 @@ func _cmd_tune(args: Array[String]):
 		for spec in Tuning.SPECS:
 			keys.append(String(spec["key"]))
 		return {"ok": true, "text": "tuning (%d keys): %s" % [keys.size(), ", ".join(keys.slice(0, 12))],
-			"data": {"keys": keys, "interpolating": game.interpolating()}}
+			"data": {"keys": keys, "interpolating": game.display.interpolating()}}
 	var sub := args[0].to_lower()
 	if sub == "reset":
 		game.tuning.reset()
@@ -574,11 +574,11 @@ func _cmd_tune(args: Array[String]):
 			return "!tuning dump failed"
 		return {"ok": true, "text": "tuning dumped -> %s" % saved, "data": {"path": saved}}
 	if sub == "interp":
-		var want := DevCommands.flag(args, 1, game.interpolating())
-		if want != game.interpolating():
-			game.toggle_interpolation()
-		return {"ok": true, "text": "interpolation %s" % ("on" if game.interpolating() else "off"),
-			"data": {"interpolating": game.interpolating()}}
+		var want := DevCommands.flag(args, 1, game.display.interpolating())
+		if want != game.display.interpolating():
+			game.display.toggle_interpolation()
+		return {"ok": true, "text": "interpolation %s" % ("on" if game.display.interpolating() else "off"),
+			"data": {"interpolating": game.display.interpolating()}}
 	var found := false
 	for spec in Tuning.SPECS:
 		if String(spec["key"]) == args[0]:

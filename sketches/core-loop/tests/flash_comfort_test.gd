@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -138,8 +139,8 @@ func _run() -> void:
 	FlashGuard.on = false
 	_t.check("11 Reduce flashes: the refusal wash keeps INFO_SHARE of its alpha", full_alpha > 0.0 and is_equal_approx(dim_alpha, full_alpha * FlashGuard.INFO_SHARE),
 		"%s -> %s" % [full_alpha, dim_alpha])
-	_t.check("12 Game.set_reduced_motion stills both", _set_reaches_ui(bar, reticle))
-	_t.check("12b Game.set_reduced_motion sets the one owner, Comfort", _set_reaches_owner())
+	_t.check("12 Display.set_reduced_motion stills both", _set_reaches_ui(bar, reticle))
+	_t.check("12b Display.set_reduced_motion sets the one owner, Comfort", _set_reaches_owner())
 	bar.free()
 	reticle.free()
 	quit(_t.verdict())
@@ -147,14 +148,14 @@ func _run() -> void:
 
 func _set_reaches_ui(bar, reticle) -> bool:
 	var saved: bool = Comfort.reduced_motion
-	_game.set_reduced_motion(true)
+	_game.display.set_reduced_motion(true)
 	var still: bool = bar.shake_offset("line") == Vector2.ZERO and reticle.shake_offset() == Vector2.ZERO
-	_game.set_reduced_motion(saved)
+	_game.display.set_reduced_motion(saved)
 	return still and not Comfort.reduced_motion and bar.shake_offset("line") != Vector2.ZERO and reticle.shake_offset() != Vector2.ZERO
 
 
 func _set_reaches_owner() -> bool:
-	_game.set_reduced_motion(true)
+	_game.display.set_reduced_motion(true)
 	var on: bool = Comfort.reduced_motion and Comfort.motion_scale() == 0.0
-	_game.set_reduced_motion(false)
+	_game.display.set_reduced_motion(false)
 	return on and not Comfort.reduced_motion and Comfort.motion_scale() == 1.0
