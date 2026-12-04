@@ -145,8 +145,6 @@ func _check_closed_reach_ins(t) -> void:
 			"res://src/combat/flail.gd",
 			"res://src/combat/foreman.gd",
 		],
-		"._charging": ["res://src/combat/warden_reactor.gd"],
-		"._pulse_clock": ["res://src/combat/warden_reactor.gd"],
 	}
 	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping|_charging|_pulse_clock)|\\._refit\\(|\"_look\"|\"_kit\"|\"_charging\"|\"_pulse_clock\")"
 	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
