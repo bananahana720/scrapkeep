@@ -3,7 +3,7 @@ extends SceneTree
 const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const StubBoss := preload("res://src/boss/stub_boss.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
@@ -28,7 +28,7 @@ func _src_files(dir_path: String) -> Array[String]:
 
 func _boss_files() -> Array[String]:
 	var out := _src_files("res://src/boss")
-	out.append_array(["res://src/combat/hazard.gd", "res://src/combat/boss_attacks.gd"])
+	out.append_array(["res://src/combat/hazard.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/mind_attacks.gd"])
 	return out
 
 
@@ -42,7 +42,7 @@ func _owners_of(token: String, paths: Array[String]) -> Array[String]:
 
 func _check_waking_mind_boundary() -> void:
 	var forbidden := [
-		"res://src/boss/mind_attacks.gd",
+		"res://src/combat/mind_attacks.gd",
 		"res://src/boss/mind_dress.gd",
 		"res://src/boss/mind.gd",
 	]
@@ -61,7 +61,7 @@ func _check_attack_owners() -> void:
 	var boss_files := _boss_files()
 	_t.eq("Hazard.from_def has one definition among the boss files",
 		_owners_of("func from_def(", boss_files), ["res://src/combat/hazard.gd"])
-	var attack_files: Array[String] = ["res://src/boss/mind_attacks.gd", "res://src/boss/waking_attacks.gd"]
+	var attack_files: Array[String] = ["res://src/combat/mind_attacks.gd", "res://src/boss/waking_attacks.gd"]
 	_t.eq("MindAttacks and WakingAttacks do not define build()",
 		_owners_of("func build(", attack_files), [])
 	for token in [
@@ -78,7 +78,7 @@ func _check_attack_owners() -> void:
 		_t.eq("%s does not reappear among the boss files" % old_token,
 			_owners_of(old_token, boss_files), [])
 	_t.eq("func _flat( does not reappear in attack or hazard scripts",
-		_owners_of("func _flat(", ["res://src/boss/mind_attacks.gd", "res://src/boss/waking_attacks.gd", "res://src/combat/hazard.gd"]), [])
+		_owners_of("func _flat(", ["res://src/combat/mind_attacks.gd", "res://src/boss/waking_attacks.gd", "res://src/combat/hazard.gd"]), [])
 
 	_t.eq("BossAttacks.flat zeroes y", BossAttacks.flat(Vector3(3.0, 9.0, -4.0)), Vector3(3.0, 0.0, -4.0))
 	_t.eq("MindAttacks.choose matches BossAttacks.choose",

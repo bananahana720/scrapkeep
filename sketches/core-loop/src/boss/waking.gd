@@ -3,6 +3,7 @@ extends "res://src/boss/stub_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
@@ -829,7 +830,7 @@ func _crew_struck(f: Node3D, kind: String) -> void:
 	for c in _crew:
 		if c["node"] != f:
 			continue
-		if state != FIGHT or f.fit_state != f.State.FITTING or not kind in Rules.CONTACT_KINDS:
+		if state != FIGHT or f.fit_state != f.State.FITTING or not kind in BossAttacks.CONTACT_KINDS:
 			return
 		if not _is_reel_impact(f, kind):
 			return
