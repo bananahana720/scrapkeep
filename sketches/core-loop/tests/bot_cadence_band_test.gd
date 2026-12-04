@@ -132,7 +132,7 @@ func _check_unbanded_equals_expert_rolls() -> void:
 	var expert = _make_driver("expert", 1, 19)
 	var match_all := true
 	for _i in 500:
-		if plain._roll_cadence_window() != expert._roll_cadence_window():
+		if plain._cadence.roll_window(plain.band) != expert._cadence.roll_window(expert.band):
 			match_all = false
 			break
 	_t.check("unbanded and expert drivers make identical cadence window rolls", match_all)
