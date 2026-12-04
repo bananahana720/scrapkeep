@@ -57,10 +57,10 @@ static func challenge_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 	var cur_stage := int(run.stage)
-	var raw = run.get_meta(CHALLENGE_META) if run.has_meta(CHALLENGE_META) else null
+	var raw = run.stash.get(CHALLENGE_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur_stage:
 		raw = {"stage": cur_stage, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
-		run.set_meta(CHALLENGE_META, raw)
+		run.stash[CHALLENGE_META] = raw
 	return raw
 
 
@@ -102,7 +102,7 @@ static func stack_challenge(run, at := Vector3.ZERO) -> Dictionary:
 static func reset_challenge_stakes(run) -> void:
 	if run == null:
 		return
-	run.set_meta(CHALLENGE_META, {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP})
+	run.stash[CHALLENGE_META] = {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 
 
 static func make_offer(device_kind: String, tier: int, pay: String, run, rng: RandomNumberGenerator, marks := false) -> Dictionary:

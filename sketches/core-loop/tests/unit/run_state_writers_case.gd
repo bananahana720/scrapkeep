@@ -39,6 +39,7 @@ const BAGS: Array[String] = [
 	"core/work_orders.gd extra",
 	"game.gd extra",
 	"world/pockets/pocket_draw.gd pocket_draw_cache",
+	"world/stake_devices.gd stash",
 	"world/trade_pockets.gd stash",
 ]
 const AHEAD_PLAN: Array[String] = [
