@@ -74,11 +74,6 @@ var _return_pod: Node3D
 static var _body_shape: BoxShape3D
 static var _deck_shape: BoxShape3D
 static var _column_shapes: Dictionary = {}
-static var _mast_meshes: Dictionary = {}
-static var _mast_charcoal: StandardMaterial3D
-static var _mast_rust: StandardMaterial3D
-static var _pod_mesh: CapsuleMesh
-static var _pod_mat: StandardMaterial3D
 static var _special_cues = null
 static var _special_cues_checked := false
 static var _warmed := false
@@ -92,9 +87,7 @@ static func warm_shared() -> void:
 	_get_body_shape()
 	_get_deck_shape()
 	_get_column_shape(PERCH_HEIGHT)
-	_get_mast_meshes(PERCH_HEIGHT)
-	_get_pod_mesh()
-	_get_pod_mat()
+	PaletteMaterials.solid(Palette.BRASS, 0.6)
 	_get_special_cues()
 
 
@@ -121,89 +114,12 @@ static func _get_column_shape(height: float) -> BoxShape3D:
 	return _column_shapes[key] as BoxShape3D
 
 
-static func _get_pod_mesh() -> CapsuleMesh:
-	if _pod_mesh == null:
-		_pod_mesh = CapsuleMesh.new()
-		_pod_mesh.radius = POD_RADIUS
-		_pod_mesh.height = POD_RADIUS * 3.0
-	return _pod_mesh
-
-
-static func _get_pod_mat() -> StandardMaterial3D:
-	if _pod_mat == null:
-		_pod_mat = PaletteMaterials.solid(Palette.BRASS, 0.6)
-	return _pod_mat
-
-
 static func _get_special_cues():
 	if not _special_cues_checked:
 		_special_cues_checked = true
 		if ResourceLoader.exists(SPECIAL_CUES):
 			_special_cues = load(SPECIAL_CUES)
 	return _special_cues
-
-
-static func _append_box(st: SurfaceTool, size: Vector3, center: Vector3) -> void:
-	var h := size * 0.5
-	var corners := [
-		center + Vector3(-h.x, -h.y, -h.z),
-		center + Vector3(h.x, -h.y, -h.z),
-		center + Vector3(h.x, h.y, -h.z),
-		center + Vector3(-h.x, h.y, -h.z),
-		center + Vector3(-h.x, -h.y, h.z),
-		center + Vector3(h.x, -h.y, h.z),
-		center + Vector3(h.x, h.y, h.z),
-		center + Vector3(-h.x, h.y, h.z),
-	]
-	var quads := [
-		[0, 1, 2, 3, Vector3(0, 0, -1)],
-		[5, 4, 7, 6, Vector3(0, 0, 1)],
-		[4, 0, 3, 7, Vector3(-1, 0, 0)],
-		[1, 5, 6, 2, Vector3(1, 0, 0)],
-		[3, 2, 6, 7, Vector3(0, 1, 0)],
-		[4, 5, 1, 0, Vector3(0, -1, 0)],
-	]
-	for q in quads:
-		st.set_normal(q[4])
-		st.add_vertex(corners[q[0]])
-		st.add_vertex(corners[q[1]])
-		st.add_vertex(corners[q[2]])
-		st.add_vertex(corners[q[0]])
-		st.add_vertex(corners[q[2]])
-		st.add_vertex(corners[q[3]])
-
-
-static func _get_mast_meshes(height: float) -> Dictionary:
-	var key := roundi(height * 10.0)
-	if _mast_meshes.has(key):
-		return _mast_meshes[key]
-	if _mast_charcoal == null:
-		_mast_charcoal = PaletteMaterials.solid(Palette.CHARCOAL)
-	if _mast_rust == null:
-		_mast_rust = PaletteMaterials.solid(Palette.RUST)
-	var h := float(key) * 0.1
-	var leg_at := MAST_WIDTH * 0.5 - 0.1
-	var st_frame := SurfaceTool.new()
-	st_frame.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in [-leg_at, leg_at]:
-		for z in [-leg_at, leg_at]:
-			_append_box(st_frame, Vector3(0.18, h, 0.18), Vector3(x, -h * 0.5, z))
-	_append_box(st_frame, DECK_SIZE, Vector3(0.0, -DECK_SIZE.y * 0.5, 0.0))
-	var st_rungs := SurfaceTool.new()
-	st_rungs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rungs := int(h / 1.6)
-	for i in rungs:
-		var y := -h + 0.8 + i * 1.6
-		_append_box(st_rungs, Vector3(MAST_WIDTH, 0.1, 0.1), Vector3(0.0, y, leg_at))
-		_append_box(st_rungs, Vector3(MAST_WIDTH, 0.1, 0.1), Vector3(0.0, y, -leg_at))
-		_append_box(st_rungs, Vector3(0.1, 0.1, MAST_WIDTH), Vector3(leg_at, y, 0.0))
-		_append_box(st_rungs, Vector3(0.1, 0.1, MAST_WIDTH), Vector3(-leg_at, y, 0.0))
-	var entry := {
-		"frame": st_frame.commit(),
-		"rungs": st_rungs.commit() if rungs > 0 else null,
-	}
-	_mast_meshes[key] = entry
-	return entry
 
 
 func _configure(threat: float) -> void:

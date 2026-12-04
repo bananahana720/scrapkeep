@@ -16,6 +16,7 @@ extends SceneTree
 # Planted: a mesh with one triangle removed is not closed, so the closed check can fail.
 
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -86,7 +87,7 @@ func _run() -> void:
 	markers.free()
 	await process_frame
 	t.eq("freeing the cable node leaves no orphan node", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), orphans_before)
-	var source := FileAccess.get_file_as_string("res://src/presentation/conduit_cable.gd")
+	var source := SourceScan.text(t, "res://src/presentation/conduit_cable.gd")
 	t.check("conduit_cable.gd keeps no static state", not source.contains("static var"))
 	ctx.events.queue_free()
 	await process_frame

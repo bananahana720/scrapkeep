@@ -434,6 +434,12 @@ func clear() -> void:
 		_heft_class = int(ctx.run.heft_class())
 
 
+func build_effects() -> void:
+	_build_glyphs()
+	_build_bursts()
+	_build_fx()
+
+
 func _build_glyphs() -> void:
 	_build_meshes()
 	for i in POOL:

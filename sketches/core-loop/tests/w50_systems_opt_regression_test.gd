@@ -114,6 +114,7 @@ func _test_run_state_ingots_and_overrides() -> void:
 	var run := RunState.new(ev, 42)
 	var def = preload("res://src/core/class_def.gd").by_id("pylon_engineer")
 	run.begin(def)
+	_t.eq("every ingot tier has a rarity word", Fabricators.INGOT_RARITY.keys(), RunState.INGOT_TIERS)
 	var normal_hp := run.base_max_hp()
 	run.extra["overrides"] = ["code_glass_rail"]
 	_check(run.override_on("hull_half") and run.override_on("impact_force_2x"),

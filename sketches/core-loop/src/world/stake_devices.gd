@@ -57,10 +57,10 @@ static func challenge_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 	var cur_stage := int(run.stage)
-	var raw = run.get_meta(CHALLENGE_META) if run.has_meta(CHALLENGE_META) else null
+	var raw = run.stash.get(CHALLENGE_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur_stage:
 		raw = {"stage": cur_stage, "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
-		run.set_meta(CHALLENGE_META, raw)
+		run.stash[CHALLENGE_META] = raw
 	return raw
 
 
@@ -102,7 +102,7 @@ static func stack_challenge(run, at := Vector3.ZERO) -> Dictionary:
 static func reset_challenge_stakes(run) -> void:
 	if run == null:
 		return
-	run.set_meta(CHALLENGE_META, {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP})
+	run.stash[CHALLENGE_META] = {"stage": int(run.stage), "stacks": 0, "cap": CHALLENGE_STAKE_CAP}
 
 
 static func make_offer(device_kind: String, tier: int, pay: String, run, rng: RandomNumberGenerator, marks := false) -> Dictionary:
@@ -261,19 +261,19 @@ func build() -> void:
 		return
 	match kind:
 		"blood_shrine":
-			_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", true, 2.6), "ShrineBody")
+			_dress(PropMeshes.stake_shrine_body(), PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", 2.6), "ShrineBody")
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
-			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
+			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", 1.8), "ShrineBasin")
 			basin.position = Vector3.UP * 2.55
 		"healing_ward":
-			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", true, 2.2), "WardPillar")
-			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", true, 2.0), "WardLantern")
+			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", 2.2), "WardPillar")
+			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", 2.0), "WardLantern")
 			lantern.position = Vector3.UP * 2.9
 			ground_ring(float(offer.get("radius", WARD_RADIUS_BASE)), Palette.ARC)
 		_:
-			_dress(PropMeshes.stake_chest_body(), PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.30, 0.0, "chest_body", true, 2.4), "ChestBody")
+			_dress(PropMeshes.stake_chest_body(), PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.30, 0.0, "chest_body", 2.4), "ChestBody")
 			_solid_box(Vector3(2.2, 1.3, 1.5), Vector3.UP * 0.65)
-			var lid := _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", true, 2.0), "ChestLid")
+			var lid := _dress(PropMeshes.stake_chest_lid(), PropMeshes.weathered_material(Palette.COPPER, 0.52, 0.48, 0.0, "chest_lid", 2.0), "ChestLid")
 			lid.position = Vector3.UP * 1.45
 	var stud_mat := bolt_material()
 	var stud_mesh := PropMeshes.stake_tier_rivet()

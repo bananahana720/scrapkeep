@@ -18,8 +18,8 @@ static func reset_for_tests() -> void:
 
 
 
-static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", use_plate := true, tile_m := 3.2) -> StandardMaterial3D:
-	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%s:%.2f" % [color.to_html(true), roughness, metallic, emission_energy, tag, str(use_plate), tile_m]
+static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", tile_m := 3.2) -> StandardMaterial3D:
+	var key := "mat:%s:%.2f:%.2f:%.2f:%s:%.2f" % [color.to_html(true), roughness, metallic, emission_energy, tag, tile_m]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var mat := StandardMaterial3D.new()
@@ -27,10 +27,7 @@ static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24
 	mat.albedo_color = color
 	mat.roughness = roughness
 	mat.metallic = metallic
-	if use_plate:
-		weather_existing_material(mat, tile_m)
-	else:
-		PaletteMaterials.surface_grain(mat)
+	weather_existing_material(mat, tile_m)
 	if emission_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = Color(color.r, color.g, color.b, 1.0)

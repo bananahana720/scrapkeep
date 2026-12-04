@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { diffTokenStreams, lexGd, lexJsLike } from "./token-diff.mjs";
+import { diffTokenStreams, lexGd, lexJsLike, parseTokenDiffArgs } from "./token-diff.mjs";
 import { git as runGit } from "./lib/git.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -18,7 +18,7 @@ function git(cwd, ...args) {
   });
 }
 
-test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
+test("lexGd strips comments, keeps # smoke: (column 0 of lines 1-5) and # lint: pragmas, and emits INDENT/DEDENT/NEWLINE", () => {
   const a = [
     "# smoke: solo  timeout=60s",
     "# regular header comment",
@@ -57,6 +57,22 @@ test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and
   ].join("\n");
   assert.equal(diffTokenStreams(lexGd(smokeBeyond5), lexGd(smokeRemovedBeyond5)).changed, false);
 
+  for (const offColumn of ["var x := 1 # smoke: solo\n", "extends SceneTree\n\t# smoke: solo\n"])
+    assert.equal(
+      diffTokenStreams(lexGd(offColumn), lexGd(offColumn.replace(/\s*# smoke: solo/, ""))).changed,
+      false,
+      offColumn,
+    );
+  for (const atColumn0 of [
+    "# smoke: solo\nvar a = 1\n",
+    "var a = 1\nvar b = 2\nvar c = 3\nvar d = 4\n# smoke: solo\n",
+  ])
+    assert.equal(
+      diffTokenStreams(lexGd(atColumn0), lexGd(atColumn0.replace("# smoke: solo\n", ""))).changed,
+      true,
+      atColumn0,
+    );
+
   const missingPragma = b.replace("# lint: route seed", "");
   assert.equal(diffTokenStreams(lexGd(b), lexGd(missingPragma)).changed, true);
 
@@ -65,7 +81,24 @@ test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and
   assert.equal(indentDiff.changed, true);
 });
 
-test("lexJsLike handles templates, regex vs division, and strips // and /* */ except // lint:", () => {
+test("parseTokenDiffArgs reads --base and --root and refuses a missing, empty or flag-shaped value", () => {
+  for (const argv of [["--base"], ["--base", "--staged"], ["--base", ""]])
+    assert.throws(() => parseTokenDiffArgs(argv), /^Error: --base requires a ref$/, argv.join(" "));
+  for (const argv of [["--root"], ["--root", "-x"]])
+    assert.throws(
+      () => parseTokenDiffArgs(argv),
+      /^Error: --root requires a directory$/,
+      argv.join(" "),
+    );
+  assert.throws(() => parseTokenDiffArgs(["-x"]), /^Error: unknown argument: -x$/);
+  assert.deepEqual(parseTokenDiffArgs(["--base", "main", "--root", "/tmp/x"]), {
+    base: "main",
+    staged: false,
+    root: path.resolve("/tmp/x"),
+  });
+});
+
+test("lexJsLike handles templates, regex vs division, and strips // and /* */, // lint: among them", () => {
   const a = [
     "// top comment",
     "/* block",
@@ -92,7 +125,21 @@ test("lexJsLike handles templates, regex vs division, and strips // and /* */ ex
   assert.equal(diff.headLine, 1);
 
   const removedLint = b.replace("// lint: keep this", "");
-  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, true);
+  assert.equal(diffTokenStreams(lexJsLike(b), lexJsLike(removedLint)).changed, false);
+  assert.equal(
+    lexJsLike(b).some((token) => token.kind === "PRAGMA"),
+    false,
+  );
+
+  const shaderLint = "shader_type spatial;\nuniform float f; // lint: keep\n";
+  const shaderBare = "shader_type spatial;\nuniform float f;\n";
+  assert.equal(
+    diffTokenStreams(
+      lexJsLike(shaderLint, { allowRegex: false }),
+      lexJsLike(shaderBare, { allowRegex: false }),
+    ).changed,
+    false,
+  );
 
   const shaderA =
     "shader_type spatial;\n// comment\nvoid fragment() { ALBEDO = vec3(1.0) / 2.0; }\n";

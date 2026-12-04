@@ -1,9 +1,5 @@
 extends RefCounted
 
-const EXCHANGE_LINE_WORD_CAP := 14
-const FIELD_NOTE_WORD_CAP := 40
-const INTRO_LINE_WORD_CAP := 12
-const CALL_LINE_WORD_CAP := 12
 const CALL_FRESH_S := 4.0
 const CALL_GAP_S := 20.0
 const CALL_LOW_HULL := 0.3

@@ -230,7 +230,7 @@ def score(repo):
     for w, b in BOSSES.items():
         files = {"brindle": ["src/boss/boss.gd", "src/boss/requisition.gd"],
                  "waking": ["src/boss/waking.gd", "src/boss/waking_floors.gd", "src/boss/waking_dress.gd"],
-                 "mind": ["src/boss/mind.gd", "src/boss/mind_attacks.gd", "src/boss/mind_dress.gd"]}[b]
+                 "mind": ["src/boss/mind.gd", "src/combat/mind_attacks.gd", "src/boss/mind_dress.gd"]}[b]
         dress = {"brindle": "arena_bowl_dress.gd", "waking": "arena_waking_dress.gd", "mind": "arena_mind_dress.gd"}[b]
         codex = re.findall(r'"(%s_[a-z_]+)"' % b, read(os.path.join(game, "src/boss/codex_entries.gd")))
         bosses[b] = {

@@ -156,7 +156,7 @@ func _direct_damage() -> void:
 # Player within the core ring, pulse clock set so a charge starts on the next tick.
 func _prime_charge() -> void:
 	_player.reset_to(_ground(NEAR))
-	_warden._pulse_clock = _warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH
+	_warden.set_pulse_clock(_warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH)
 	await _frames(3)
 
 
@@ -164,7 +164,7 @@ func _charge_lands() -> void:
 	_hits = 0
 	var pulses: int = _warden.pulses
 	await _prime_charge()
-	var charging: bool = _warden._charging
+	var charging: bool = _warden.is_charging()
 	await _seconds(2.4)
 	_report("control: an undisturbed charge lands", charging and _warden.pulses == pulses + 1 and _hits == 1,
 		"charging %s, pulses %d to %d, hit_player %d times" % [charging, pulses, _warden.pulses, _hits])
@@ -178,13 +178,13 @@ func _charge_cancelled() -> void:
 	await _seconds(0.3)
 	await _prime_charge()
 	var ring: Node3D = _warden.telegraph()
-	var was_charging: bool = _warden._charging and is_instance_valid(ring)
+	var was_charging: bool = _warden.is_charging() and is_instance_valid(ring)
 	_player.reset_to(_ground(NEAR))
 	await _fill()
 	await _frames(2)
-	_report("a stagger cancels the charge", was_charging and _warden.staggered() and not _warden._charging and _warden._charge_time == 0.0 \
-			and _warden._pulse_clock == 0.0 and not is_instance_valid(ring) and _warden.telegraph() == null and _warden._core_ring == null,
-		"was charging %s, staggered %s, charging now %s, clock %.2f, ring freed %s" % [was_charging, _warden.staggered(), _warden._charging, _warden._pulse_clock, not is_instance_valid(ring)])
+	_report("a stagger cancels the charge", was_charging and _warden.staggered() and not _warden.is_charging() and _warden._charge_time == 0.0 \
+			and _warden.pulse_clock() == 0.0 and not is_instance_valid(ring) and _warden.telegraph() == null and _warden._core_ring == null,
+		"was charging %s, staggered %s, charging now %s, clock %.2f, ring freed %s" % [was_charging, _warden.staggered(), _warden.is_charging(), _warden.pulse_clock(), not is_instance_valid(ring)])
 	var lift_before: bool = _warden.last_pulse_lifted
 	await _seconds(2.6)
 	_report("nothing lands from the cancelled charge", _hits == 0 and _warden.pulses == pulses and _warden.last_pulse_lifted == lift_before,
@@ -197,7 +197,7 @@ func _charge_cancelled() -> void:
 
 
 func _bar_and_stagger() -> void:
-	_warden._pulse_clock = 1.0
+	_warden.set_pulse_clock(1.0)
 	_posture_events = 0
 	_opened.clear()
 	_player.reset_to(_ground(OUT))
@@ -209,10 +209,10 @@ func _bar_and_stagger() -> void:
 	var before_bolt: float = _warden.posture()
 	_combat.strike(_warden, "runner", PLATING)
 	_report("a gun bolt adds 1.5", absf(_warden.posture() - before_bolt - 1.5) < 0.01, "a bolt added %.2f" % (_warden.posture() - before_bolt))
-	_warden._pulse_clock = 1.5
+	_warden.set_pulse_clock(1.5)
 	_player.reset_to(_ground(NEAR))
 	await _frames(2)
-	var running: float = _warden._pulse_clock
+	var running: float = _warden.pulse_clock()
 	await _ram()
 	_report("the fourth ram staggers it", _warden.staggered() and _warden.posture() == 100.0 and _warden.stagger_left() > 3.5,
 		"staggered %s, posture %.1f, %.2f s left" % [_warden.staggered(), _warden.posture(), _warden.stagger_left()])
@@ -222,8 +222,8 @@ func _bar_and_stagger() -> void:
 	_report("the core is the weak point", _warden.family_open() and points.size() == 1 and points[0]["id"] == "core", "points %s" % [points.map(func(p): return p["id"])])
 	var posture_events := _posture_events
 	await _seconds(1.0)
-	_report("the pulse clock stops", running > 1.5 and _warden._pulse_clock == 0.0 and not _warden._charging,
-		"clock %.2f before, %.2f after a second in reach" % [running, _warden._pulse_clock])
+	_report("the pulse clock stops", running > 1.5 and _warden.pulse_clock() == 0.0 and not _warden.is_charging(),
+		"clock %.2f before, %.2f after a second in reach" % [running, _warden.pulse_clock()])
 	var removed: float = _warden.take_damage(9999.0)
 	_report("a direct take_damage in a stagger removes nothing", removed == 0.0 and _warden.hp == HP and _warden.chunks_left() == 4,
 		"removed %.1f, hp %.1f" % [removed, _warden.hp])

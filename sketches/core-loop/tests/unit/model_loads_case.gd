@@ -23,15 +23,6 @@ const LEFT := {
 }
 
 
-class Recorder:
-	var failed: Array[String] = []
-
-	func check(label: String, ok: bool, _detail: String = "") -> bool:
-		if not ok:
-			failed.append(label)
-		return ok
-
-
 static func reads(t, roots: Array, pattern := READ) -> Dictionary:
 	var out := {}
 	var hits: Dictionary = SourceScan.captures(t, roots, pattern)
@@ -103,12 +94,6 @@ static func _call(rest: String) -> Dictionary:
 	return {"args": [], "tail": ""}
 
 
-func _write(path: String, text: String) -> void:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(text)
-	file.close()
-
-
 func run(t) -> void:
 	var found := reads(t, ["res://src"])
 	var unexpected: Array[String] = []
@@ -132,16 +117,16 @@ func run(t) -> void:
 	var plain := tmp.path_join("plain")
 	for dir in [good, bare, blank, plain]:
 		DirAccess.make_dir_recursive_absolute(dir)
-	_write(good.path_join("a.gd"), "const KIT := \"res://k.glb\"\nconst LOOK := \"res://l.tres\"\nstatic var kit_path := KIT\n\nfunc f(path):\n\tload(kit_path)\n\tload(LOOK)\n\tload(path) as Material\n\tload(path) as PackedScene\n\tResourceLoader.load_threaded_request(path, \"Material\")\n\tResourceLoader.load_threaded_request(path)\n\tpreload(\"res://k.glb\")\n\tthing.load(path)\n")
-	_write(good.path_join("b.gd"), "func g():\n\tload(\"res://src/x.gd\").new()\n\tload(\"res://m.glb\")\n")
-	_write(good.path_join("c.gd"), "func h(path):\n\tvar a := (load(path) as PackedScene).instantiate()\n\tload(path)\n\tload(\"res://s.tscn\") as PackedScene\n")
-	_write(good.path_join("d.gd"), "func d(path):\n\tResourceLoader.load(path, \"PackedScene\")\n\tResourceLoader.load(path, \"PackedScene\", ResourceLoader.CACHE_MODE_IGNORE)\n\tResourceLoader.load(path, \"Material\")\n\tResourceLoader.load(path, \"\")\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n")
-	_write(good.path_join("e.gd"), "func e(path):\n\tModelFile.scene(path)\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n\tload(path) as Material\n\tResourceLoader.load(path, \"Texture2D\")\n\tResourceLoader.load_threaded_request(path, \"Material\")\n\tload(\"res://s.tscn\")\n")
-	_write(good.path_join("g.gd"), "const KIT := \"res://k.glb\"\n\nfunc g(path, hint):\n\tResourceLoader.load(path, hint) as PackedScene\n\tResourceLoader.load(path, hint)\n\tResourceLoader.load(path, hint) as Material\n")
-	_write(plain.path_join("f.gd"), "func f(path):\n\tload(path)\n\tthing.ModelFile.scene(path)\n")
-	_write(bare.path_join("notes.txt"), "load(\"res://k.glb\")\n")
-	_write(blank.path_join("blank.gd"), "")
-	var rec := Recorder.new()
+	SourceScan.write(good.path_join("a.gd"), "const KIT := \"res://k.glb\"\nconst LOOK := \"res://l.tres\"\nstatic var kit_path := KIT\n\nfunc f(path):\n\tload(kit_path)\n\tload(LOOK)\n\tload(path) as Material\n\tload(path) as PackedScene\n\tResourceLoader.load_threaded_request(path, \"Material\")\n\tResourceLoader.load_threaded_request(path)\n\tpreload(\"res://k.glb\")\n\tthing.load(path)\n")
+	SourceScan.write(good.path_join("b.gd"), "func g():\n\tload(\"res://src/x.gd\").new()\n\tload(\"res://m.glb\")\n")
+	SourceScan.write(good.path_join("c.gd"), "func h(path):\n\tvar a := (load(path) as PackedScene).instantiate()\n\tload(path)\n\tload(\"res://s.tscn\") as PackedScene\n")
+	SourceScan.write(good.path_join("d.gd"), "func d(path):\n\tResourceLoader.load(path, \"PackedScene\")\n\tResourceLoader.load(path, \"PackedScene\", ResourceLoader.CACHE_MODE_IGNORE)\n\tResourceLoader.load(path, \"Material\")\n\tResourceLoader.load(path, \"\")\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n")
+	SourceScan.write(good.path_join("e.gd"), "func e(path):\n\tModelFile.scene(path)\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n\tload(path) as Material\n\tResourceLoader.load(path, \"Texture2D\")\n\tResourceLoader.load_threaded_request(path, \"Material\")\n\tload(\"res://s.tscn\")\n")
+	SourceScan.write(good.path_join("g.gd"), "const KIT := \"res://k.glb\"\n\nfunc g(path, hint):\n\tResourceLoader.load(path, hint) as PackedScene\n\tResourceLoader.load(path, hint)\n\tResourceLoader.load(path, hint) as Material\n")
+	SourceScan.write(plain.path_join("f.gd"), "func f(path):\n\tload(path)\n\tthing.ModelFile.scene(path)\n")
+	SourceScan.write(bare.path_join("notes.txt"), "load(\"res://k.glb\")\n")
+	SourceScan.write(blank.path_join("blank.gd"), "")
+	var rec := SourceScan.Recorder.new()
 	var scratch := reads(rec, [good])
 	t.eq("a scratch scan records no failure", rec.failed, [])
 	t.eq("a read through a var that names a glb constant, a scene read and a bare threaded request in a file naming a glb count; a read cast to another type, a non-glb constant, preload and another object's load do not", scratch.get(good.path_join("a.gd"), 0), 3)
@@ -150,24 +135,24 @@ func run(t) -> void:
 	t.eq("a load whose type argument is PackedScene counts in a file naming no model; another type, an empty type, a bare threaded read and a bare load do not", scratch.get(good.path_join("d.gd"), 0), 2)
 	t.eq("in a file that calls ModelFile, a bare threaded request, its get and a bare load count; another type, a cast to another type and a named non-glb scene do not", scratch.get(good.path_join("e.gd"), 0), 3)
 	t.eq("an unquoted type argument leaves the cast alone: in a file naming a glb, a scene cast and a bare load count, a cast to another type does not", scratch.get(good.path_join("g.gd"), 0), 2)
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	scratch = reads(rec, [plain])
 	t.check("a scan that finds no file naming a model fails", rec.failed.has("the model read scan finds files that name a model"), str(rec.failed))
 	t.eq("another object's ModelFile does not name a model, so a bare read there does not count", scratch, {})
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	scratch = reads(rec, [blank])
 	t.check("an empty read fails the model read scan", rec.failed.has("source scan reads " + blank.path_join("blank.gd")), str(rec.failed))
 	t.check("a scan that finds no load call fails", rec.failed.has("the model read scan finds load calls"), str(rec.failed))
 	t.eq("an empty read finds no reader", scratch, {})
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	scratch = reads(rec, [bare])
 	t.check("a root with no script fails the model read scan", rec.failed.has("source scan finds scripts under " + bare), str(rec.failed))
 	var missing := tmp.path_join("missing")
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	scratch = reads(rec, [missing])
 	t.check("a root that does not open fails the model read scan", rec.failed.has("source scan opens " + missing), str(rec.failed))
 	t.eq("a root that does not open finds no reader", scratch, {})
-	rec = Recorder.new()
+	rec = SourceScan.Recorder.new()
 	scratch = reads(rec, [good], "(")
 	t.check("a pattern that does not compile fails the model read scan", rec.failed.has("source scan pattern compiles"), str(rec.failed))
 	t.eq("a pattern that does not compile finds no reader", scratch, {})

@@ -39,6 +39,7 @@ const BAGS: Array[String] = [
 	"core/work_orders.gd extra",
 	"game.gd extra",
 	"world/pockets/pocket_draw.gd pocket_draw_cache",
+	"world/stake_devices.gd stash",
 	"world/trade_pockets.gd stash",
 ]
 const AHEAD_PLAN: Array[String] = [
@@ -65,15 +66,6 @@ const MARKS: Array[String] = [
 ]
 
 
-class Recorder:
-	var failed: Array[String] = []
-
-	func check(label: String, ok: bool, _detail: String = "") -> bool:
-		if not ok:
-			failed.append(label)
-		return ok
-
-
 func _fields(t, owners: Array[String]) -> Array[String]:
 	var out: Array[String] = []
 	for owner in owners:
@@ -95,7 +87,7 @@ func run(t) -> void:
 	t.eq("fixture control: the write pattern reads assignments, mutators and set()",
 		SourceScan.search(t, "\tctx.run.hp = 1.0\n\tif run.hp == 2.0:\n\tgame.run.parts.append(id)\n\t_run.settled.erase(id)\n\tmy_run.hp = 3.0\n\trun.set(\"over\", true)\n", _write_pattern(plant)).map(func(m: RegExMatch) -> String: return m.get_string(1)),
 		["hp", "parts", "settled", "over"])
-	var rec := Recorder.new()
+	var rec := SourceScan.Recorder.new()
 	t.eq("an owner that does not open yields no field", _fields(rec, ["core/no_such_owner.gd"]), [] as Array[String])
 	t.eq("an owner that does not open fails the read", rec.failed, ["source scan reads " + SRC + "core/no_such_owner.gd"])
 	var fields := _fields(t, OWNERS)

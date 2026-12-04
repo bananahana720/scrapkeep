@@ -454,11 +454,11 @@ func _step_tether_slam(ball: Vector3, anchor: Vector3, kit, enemies: Array) -> v
 			_detonate_tether_slam_midpoint(meet_at, enemies)
 
 
-func _trigger_tether_slam() -> Dictionary:
+func _trigger_tether_slam() -> void:
 	if ctx == null or ctx.player == null or ctx.player.kit == null or not ctx.player.kit.hooked:
-		return {}
+		return
 	if not has_grapple_mutation("tether_slam"):
-		return {}
+		return
 	var kit = ctx.player.kit
 	var row := _grapple_mut_row("tether_slam")
 	var ball: Vector3 = ctx.player.ball_position()
@@ -489,9 +489,7 @@ func _trigger_tether_slam() -> Dictionary:
 		"mult": float(row.get("crush_mult", 2.0)),
 	}
 	combat.effects.ring(mid, 3.0, Palette.COPPER)
-	var result := {"mid": mid, "yanked_target": yanked_target, "mult": float(_tether_slam_armed["mult"])}
 	_note_grapple_mut("tether_slam", {"stage": "yank", "mid": mid, "yanked_target": yanked_target})
-	return result
 
 
 func _detonate_tether_slam_midpoint(at: Vector3, enemies: Array) -> void:

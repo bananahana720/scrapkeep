@@ -11,10 +11,12 @@ const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const Context := preload("res://src/core/context.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 const READERS := ["res://src/presentation/dig_fx.gd", "res://src/presentation/highdraft_fx.gd"]
 
@@ -61,7 +63,7 @@ func _same_as_before() -> void:
 func _rows_and_readers() -> void:
 	var source := ""
 	for path in READERS:
-		source += FileAccess.get_file_as_string(path)
+		source += SourceScan.text(_t, path)
 	for id in Specs.DRESSING:
 		_t.check("dressing row %s is read" % id, source.contains("\"%s\"" % id), id)
 	var re := RegEx.new()
@@ -75,7 +77,7 @@ func _rows_and_readers() -> void:
 				Specs.KIT.has(row.colour) or (Palette as GDScript).get_script_constant_map().get(row.colour) is Color, row.colour)
 	# No world dressing file reads the preset or the palette on its own any more.
 	for path in READERS:
-		var text := FileAccess.get_file_as_string(path)
+		var text := SourceScan.text(_t, path)
 		_t.check("%s reads quality only through the kit" % path, not text.contains(".current ==") and not text.contains("register_dressing_host"), path)
 		_t.check("%s takes no palette colour of its own" % path, not text.contains("Palette."), path)
 
@@ -85,9 +87,12 @@ func _one_store() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var events := GameEvents.new()
+	var ctx := Context.new()
+	ctx.root = holder
+	ctx.events = events
 	for on in [true, false]:
 		Comfort.reduced_motion = on
-		var fx: Node3D = WorldFx.hook({"root": holder, "events": events})
+		var fx: Node3D = WorldFx.hook(ctx)
 		_t.check("WorldFx takes its setting from Comfort (%s)" % on, fx.reduced_motion == on)
 		fx.free()
 	Comfort.reduced_motion = was

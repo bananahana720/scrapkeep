@@ -5,13 +5,6 @@ const Effects := preload("res://src/combat/effects.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Run and Gun's wear trail obeys Reduce flashes (red team, wave 16 close, WEAR-TRAIL.md). It sits
-# outside src/combat/actives, so active_flashes_test never reads it. A bare trail with one patch
-# runs its LIFE at 60 Hz, off then on, and the alpha combat.effects would draw each ring and arc
-# at is read through the drawer's own functions. Off: the pulse runs every PULSE and peaks above
-# the information share. On: no mark draws above INFO_SHARE of full and the pulse is no faster
-# than FlashGuard's 3 Hz. Evidence limit: drawn vertex alpha in a headless run, not a capture.
-
 const TICK := 1.0 / 60.0
 const EPS := 0.001
 

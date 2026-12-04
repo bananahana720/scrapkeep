@@ -61,8 +61,9 @@ test("changedFilesSince uses --no-renames and surfaces spawn errors", () => {
 
 test("parseFormatArgs validates --base and requires input", () => {
   assert.throws(() => parseFormatArgs([]), /pass --base/);
-  assert.throws(() => parseFormatArgs(["--base"]), /--base requires/);
-  assert.throws(() => parseFormatArgs(["--base", "--write"]), /--base requires/);
+  assert.throws(() => parseFormatArgs(["--base"]), /^Error: --base requires a ref$/);
+  assert.throws(() => parseFormatArgs(["--base", "--write"]), /^Error: --base requires a ref$/);
+  assert.throws(() => parseFormatArgs(["--base", "-x"]), /^Error: --base requires a ref$/);
   assert.deepEqual(parseFormatArgs(["--base", "origin/main", "--write"]), {
     base: "origin/main",
     write: true,

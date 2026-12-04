@@ -70,6 +70,69 @@ test("selection mutation proof: a changed world script runs a test that scans sr
   );
 });
 
+test("selection mutation proof: a change to the shared source reader runs every top-level test that loads a test naming it", () => {
+  const index = buildIndex(sketchDir);
+  const reader = "tests/support/source_scan.gd";
+  const namers = referrers(index, reader).filter(isTopLevelTest);
+  const loaders = [
+    ...new Set(namers.flatMap((namer) => referrers(index, namer).filter(isTopLevelTest))),
+  ].sort();
+  assert.ok(
+    loaders.includes("tests/sound_own_recipes_test.gd"),
+    `expected tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, among the tests that load a namer of ${reader}; got ${loaders.join(", ")}`,
+  );
+  const { picked } = selectTests(index, [reader]);
+  assert.deepEqual(
+    loaders.filter((test) => !picked.has(test)),
+    [],
+    `selectTests must follow a top-level test that loads a test naming ${reader}`,
+  );
+});
+
+test("selection mutation proof: each park file sound_twins_test reads runs sound_own_recipes_test, which reads them through it", () => {
+  const index = buildIndex(sketchDir);
+  const parks = [...index.files.keys()].filter(
+    (file) =>
+      /^src\/world\/park\/[^/]+\.json$/.test(file) &&
+      referrers(index, file).includes("tests/sound_twins_test.gd"),
+  );
+  assert.ok(parks.length > 0, "expected tests/sound_twins_test.gd to name at least one park file");
+  assert.deepEqual(
+    parks.filter(
+      (file) => !selectTests(index, [file]).picked.has("tests/sound_own_recipes_test.gd"),
+    ),
+    [],
+    "selectTests must follow tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, a test naming each of these",
+  );
+  assert.ok(
+    index.files.has("src/world/park/park_pit.json"),
+    "expected src/world/park/park_pit.json in the index",
+  );
+  assert.ok(
+    !selectTests(index, ["src/world/park/park_pit.json"]).picked.has(
+      "tests/sound_own_recipes_test.gd",
+    ),
+    "expected src/world/park/park_pit.json, which sound_twins_test does not read, not to pick tests/sound_own_recipes_test.gd",
+  );
+});
+
+test("selection mutation proof: a change to interact.gd or interactables.gd runs device_props_asset_test, which pins their source", () => {
+  const index = buildIndex(sketchDir);
+  const pinned = ["src/world/interact.gd", "src/world/interactables.gd"];
+  assert.deepEqual(
+    pinned.filter((file) => !index.files.has(file)),
+    [],
+    "expected both pinned files in the index",
+  );
+  assert.deepEqual(
+    pinned.filter(
+      (file) => !selectTests(index, [file]).picked.has("tests/device_props_asset_test.gd"),
+    ),
+    [],
+    "each needs its whole res:// path in INHERITED_PINS of tests/device_props_asset_test.gd",
+  );
+});
+
 test("selection mutation proof: a display change runs the tests that reach display settings only through the game", () => {
   const { picked } = selectTests(buildIndex(sketchDir), ["src/presentation/display.gd"]);
   const reached = [
@@ -297,16 +360,16 @@ test("selection mutation proof: every file the registry names with a function or
   );
 });
 
-test("selection mutation proof: every test a change outside tests/ plans at tier 0 has a timing row", () => {
+test("selection mutation proof: every test a change to anything but a top-level test plans at tier 0 has a timing row", () => {
   const index = buildIndex(sketchDir);
   const { picked } = selectTests(
     index,
-    [...index.files.keys()].filter((file) => !file.startsWith("tests/")),
+    [...index.files.keys()].filter((file) => !isTopLevelTest(file)),
   );
   const tierZero = [...picked].filter(([, row]) => row.tier === 0).map(([test]) => test);
   assert.ok(
     tierZero.length > 0,
-    "expected a change outside tests/ to plan at least one tier 0 pick",
+    "expected a change to anything but a top-level test to plan at least one tier 0 pick",
   );
   const missing = tierZero.filter((test) => typeof realTimings[test] !== "number").sort();
   assert.deepEqual(

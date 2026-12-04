@@ -26,7 +26,7 @@ const Ground := preload("res://src/combat/ground.gd")
 const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const Devices := preload("res://src/core/devices.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -1583,8 +1583,7 @@ func _bat_by_ball(shells: Array) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	for shell in shells:
 		if is_instance_valid(shell) and not shell.returned and shell.global_position.distance_to(ball) <= reach:
-			if _bat(shell) and dash_bat:
-				micro_mutations.note_micro("dash_vane")
+			_bat(shell)
 
 
 func _bat(shell: Node3D) -> bool:
@@ -2275,7 +2274,6 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 		if hit_dist > float(lb_row.get("min_range_m", 20.0)):
 			hit_knock *= 1.0 + float(lb_row.get("knock_bonus", 0.15))
 			long_barrel_stagger = true
-			micro_mutations.note_micro("long_barrel")
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	deal_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip)
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):

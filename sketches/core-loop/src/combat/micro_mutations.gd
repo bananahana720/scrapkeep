@@ -24,7 +24,6 @@ var _pendulum_swing_origin := Vector3.INF
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _gravity_ledger_ready_at := -INF
-var _micro_counts := {}
 var _cross_counts := {}
 
 
@@ -48,7 +47,6 @@ func reset(clear_counts := false) -> void:
 	_pulled_recent.clear()
 	_gravity_ledger_ready_at = -INF
 	if clear_counts:
-		_micro_counts.clear()
 		_cross_counts.clear()
 	assert(_pendulum_zapped.is_empty() and _thermobaric_pins.is_empty() and _pulled_recent.is_empty())
 
@@ -114,10 +112,6 @@ static func extended_window(base: Vector2, extend_frac: float) -> Vector2:
 	return Vector2(base.x, base.y + (base.y - base.x) * extend_frac)
 
 
-func note_micro(part_id: String) -> void:
-	_micro_counts[part_id] = int(_micro_counts.get(part_id, 0)) + 1
-
-
 func note_cross(id: String) -> void:
 	_cross_counts[id] = int(_cross_counts.get(id, 0)) + 1
 
@@ -137,7 +131,6 @@ func step_micro_mutations(delta: float) -> void:
 			ctx.player.abilities.refund(AbilityState.MOVEMENT, refund_s)
 		if ctx.player.state.boost_cooldown > 0.0:
 			ctx.player.state.boost_cooldown = maxf(0.0, ctx.player.state.boost_cooldown - refund_s)
-		note_micro("tread_plating")
 	if _air_steer_surge_left > 0.0:
 		_air_steer_surge_left = maxf(0.0, _air_steer_surge_left - delta)
 		if not ctx.player.state.grounded and has_micro_mutation("long_spool"):
@@ -171,7 +164,6 @@ func on_grapple_released() -> void:
 		return
 	var dur := float(micro_row("long_spool").get("duration_s", 0.4))
 	_air_steer_surge_left = maxf(_air_steer_surge_left, dur)
-	note_micro("long_spool")
 
 
 func on_dashed_micro(_dir: Vector3) -> void:
@@ -207,7 +199,6 @@ func step_cadence_micro(weapon: String, p: Resource, shots: Array) -> void:
 		combat.weapon_driver.sync_pattern(weapon, widened)
 		_cadence_window_extended = true
 		_cadence_extended_weapon = weapon
-		note_micro("loose_trigger")
 	elif _cadence_window_extended:
 		var missed: bool = cur_state == WeaponDriver.WINDOW_SPENT and _prev_window_state != WeaponDriver.WINDOW_SPENT
 		var swapped: bool = weapon != _cadence_extended_weapon
@@ -231,7 +222,6 @@ func on_world_fact_w47(kind: String, at: Vector3) -> void:
 			if mv_cd > 0.0:
 				ctx.player.abilities.refund(AbilityState.MOVEMENT, mv_cd * share)
 		_boost_active_left = 0.0
-		note_micro("boost_coil")
 	if has_cross_synergy("demolition_derby"):
 		var row := Synergies.cross_system_row("demolition_derby")
 		var radius := float(row.get("radius_m", 12.0))

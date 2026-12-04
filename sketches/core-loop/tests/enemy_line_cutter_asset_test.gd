@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Cutter := preload("res://src/combat/line_cutter.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_three/enemy_line_cutter.glb"
 # 2026-10-18 (w17 fix): re-pin for 3059e90 (Highdraft line cutter: gap-only cut, re-bite, grown landing
 # throw, RING_REACH 40.0). _commit was 9c7b7d6b, _live was f50d2057, RING_REACH was 6.0; the disc now
@@ -106,7 +107,7 @@ func _run() -> void:
 	_measure(scene)
 	_geometry(scene)
 	scene.free()
-	var source := FileAccess.get_file_as_string("res://src/combat/line_cutter.gd")
+	var source := SourceScan.text(t, "res://src/combat/line_cutter.gd")
 	for name in GAMEPLAY_HASHES:
 		t.check("unchanged gameplay " + name, _source_function(source, name).sha256_text() == GAMEPLAY_HASHES[name])
 	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).

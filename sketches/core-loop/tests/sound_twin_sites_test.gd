@@ -12,6 +12,7 @@ const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 # Backlog W1-108: five sounds the player must act on each get a visible twin that starts with the
 # sound and is gone after it (ruling cx, LEGIBILITY section 13).
@@ -72,7 +73,7 @@ func _kettle() -> void:
 	r.set_mode(Redline.ON)
 	r.value = Redline.MAX
 	var window: float = float(r.get_script().get_script_constant_map().get("KETTLE_S", -1.0))
-	var audio_source := FileAccess.get_file_as_string("res://src/presentation/audio.gd")
+	var audio_source := SourceScan.text(_t, "res://src/presentation/audio.gd")
 	_t.check("kettle: audio.gd does not define its own window (one home, redline.gd)", audio_source.length() > 0 and not audio_source.contains("const KETTLE_S") and audio_source.contains("Redline.KETTLE_S"))
 	_t.check("kettle: the window is 2 s", is_equal_approx(window, 2.0), str(window))
 	_t.check("kettle: the shell has a flash to show", r.has_method("kettle_pulse"))

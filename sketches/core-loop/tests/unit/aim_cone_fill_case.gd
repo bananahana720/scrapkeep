@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Indicator := preload("res://src/movement/indicator.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 
 func run(t) -> void:
@@ -40,7 +41,7 @@ func run(t) -> void:
 	t.check("a record with nothing to draw is left out of the mesh, and only such a record", empty.all(func(shape): return not Indicator.draws(shape)) and full.all(func(shape): return Indicator.draws(shape)),
 		"empty %s, full %s" % [empty.map(func(shape): return Indicator.draws(shape)), full.map(func(shape): return Indicator.draws(shape))])
 
-	var source := FileAccess.get_file_as_string("res://src/movement/player_ball.gd")
+	var source := SourceScan.text(t, "res://src/movement/player_ball.gd")
 	var cones := 0
 	var aims := 0
 	for text in source.split("\n"):

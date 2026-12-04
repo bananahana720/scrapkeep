@@ -2,6 +2,7 @@ extends SceneTree
 
 const Burrower := preload("res://src/combat/burrower.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
 const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVisor", "Exhaust",
 	"BurrowMarker", "MarkerWorkingLip", "burrow_root", "nose_forward", "marker_center", "lane_origin"]
@@ -134,7 +135,7 @@ func _run() -> void:
 	if shapes.size() == 1:
 		var cap := shapes[0].shape as CapsuleShape3D
 		t.check("existing capsule dimensions", cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2))
-	var source := FileAccess.get_file_as_string("res://src/combat/burrower.gd")
+	var source := SourceScan.text(t, "res://src/combat/burrower.gd")
 	for function in GAMEPLAY:
 		var body_source := "func " + source.get_slice("\nfunc " + function + "(", 1).get_slice("\nfunc ", 0)
 		body_source = ("func " + function + "(" + body_source.trim_prefix("func ")).strip_edges()

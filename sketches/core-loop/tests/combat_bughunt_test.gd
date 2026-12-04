@@ -3,7 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Companion := preload("res://src/core/companion.gd")
 
 # BUGFIX-COMBAT-A (wave 12-F, 2026-10-09): the hosted bug hunter's combat.gd and

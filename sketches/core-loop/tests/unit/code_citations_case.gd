@@ -2,8 +2,6 @@ extends RefCounted
 
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-const STAGES := "res://design-v3/park/stages/"
-const LINE_FREE: Array[String] = ["1-park_dam.md", "2-park_flume.md", "3-park_pit.md", "4-park_sinkhole.md"]
 const HISTORY: Array[String] = [
 	"4-park_sinkhole.md combat.gd:488",
 	"4-park_sinkhole.md tests/alpha_posture_bands_w23_test.gd:27",
@@ -29,10 +27,12 @@ const ROOTS := ["res://src", "res://tools", "res://tests"]
 const LINE_CITATION := "[\\w/.]*\\.(?:gd|py|mjs|gdshader)(?::|#L)\\d+|`:\\d+"
 const SHAPES := [
 	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
-	{"pattern": "`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`", "file": 2, "name": 1},
-	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`", "file": 1, "name": 2},
+	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
+		"file": 3, "name": 2, "list": 1},
+	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?! in `))*)",
+		"file": 1, "name": 2, "list": 3},
 ]
-const MIN_CITATIONS := 160
+const MIN_CITATIONS := 230
 
 
 class Probe:
@@ -49,13 +49,13 @@ func run(t) -> void:
 	_check_plants(t, sources)
 	_check_read_failures(t)
 	var found: Array[String] = []
-	for page in LINE_FREE:
-		found.append_array(_line_tokens(t, page, SourceScan.text(t, STAGES + page)))
-	found.sort()
-	t.eq("park stage pages cite code by name, apart from the ruled history tokens", found, HISTORY)
 	var citations: Array = []
 	for path in CITING:
-		citations.append_array(_citations(t, path.get_file(), SourceScan.text(t, path)))
+		var body := SourceScan.text(t, path)
+		found.append_array(_line_tokens(t, path.get_file(), body))
+		citations.append_array(_citations(t, path.get_file(), body))
+	found.sort()
+	t.eq("park pages and park files cite code by name, apart from the ruled history tokens", found, HISTORY)
 	t.check("symbol citations found on the park pages and park files", citations.size() >= MIN_CITATIONS,
 		"%d found, want at least %d" % [citations.size(), MIN_CITATIONS])
 	t.eq("every symbol citation names a symbol its file holds", _missing(t, citations, sources), [] as Array[String])
@@ -72,11 +72,29 @@ func _check_plants(t, sources: Dictionary) -> void:
 	t.eq("symbol rule reports a gone name and a gone file", _missing(t, planted, sources),
 		["plant: burrower.gd _no_such_name (no such symbol)", "plant: no_such_file.gd grid_height (no such file)"] as Array[String])
 	t.eq("symbol rule reports every citation when it reads no source", _missing(t, planted, {}).size(), planted.size())
+	var listed := _citations(t, "plant", "`grid_height`, `_no_such_list_name` and `drop_point()` in `src/world/terrain.gd`")
+	t.eq("a list of names parses one citation per name", listed.size(), 3)
+	t.eq("symbol rule checks every name of a list", _missing(t, listed, sources),
+		["plant: src/world/terrain.gd _no_such_list_name (no such symbol)"] as Array[String])
+	var tail := _citations(t, "plant", "`src/world/terrain.gd` `grid_height`, `_no_such_tail_name` and `drop_point()`")
+	t.eq("a file then a list of names parses one citation per name", tail.size(), 3)
+	t.eq("symbol rule checks every name after a file", _missing(t, tail, sources),
+		["plant: src/world/terrain.gd _no_such_tail_name (no such symbol)"] as Array[String])
+	var own := _citations(t, "plant", "`terrain.gd` `grid_height`, `ROWS` in `src/presentation/music_rows.gd`")
+	t.eq("a name followed by its own file is not read into the list after a file", own.size(), 2)
+	t.eq("symbol rule checks that name in its own file", _missing(t, own, sources), [] as Array[String])
+	var commented := _citations(t, "plant", "(comment_only.gd only_in_comment) (comment_only.gd declared)")
+	var source := {"res://plant/comment_only.gd": "# only_in_comment\nfunc declared() -> void:\n\tpass\n"}
+	t.eq("symbol rule refuses a name found only in a comment", _missing(t, commented, source),
+		["plant: comment_only.gd only_in_comment (no such symbol)"] as Array[String])
+	var twins := {"res://plant/a/twin.gd": "const ONLY_A := 1\n", "res://plant/b/twin.gd": "const ONLY_B := 1\n"}
+	t.eq("symbol rule refuses a file name that more than one source holds", _missing(t, _citations(t, "plant", "(twin.gd ONLY_A) (a/twin.gd ONLY_A)"), twins),
+		["plant: twin.gd ONLY_A (2 files)"] as Array[String])
 
 
 func _check_read_failures(t) -> void:
 	var probe := Probe.new()
-	var body := SourceScan.text(probe, STAGES + "0-no_such_page.md")
+	var body := SourceScan.text(probe, "res://design-v3/park/stages/0-no_such_page.md")
 	t.check("a page that does not open fails the case", body.is_empty() and probe.failures == 1, "%d failures" % probe.failures)
 	probe = Probe.new()
 	var none := SourceScan.sources(probe, ["res://no_such_folder"])
@@ -98,20 +116,26 @@ func _citations(t, page: String, text: String) -> Array:
 	for shape in SHAPES:
 		for hit in SourceScan.search(t, text, shape["pattern"]):
 			out.append({"page": page, "file": hit.get_string(shape["file"]), "name": hit.get_string(shape["name"])})
+			if shape.has("list"):
+				for item in SourceScan.search(t, hit.get_string(shape["list"]), "`([A-Za-z_]\\w*)"):
+					out.append({"page": page, "file": hit.get_string(shape["file"]), "name": item.get_string(1)})
 	return out
 
 
 func _missing(t, citations: Array, sources: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for citation in citations:
-		var why := "no such file"
+		var paths: Array[String] = []
 		for path: String in sources:
-			if not path.ends_with("/" + citation["file"]):
-				continue
+			if path.ends_with("/" + citation["file"]):
+				paths.append(path)
+		var why := ""
+		if paths.is_empty():
+			why = "no such file"
+		elif paths.size() > 1:
+			why = "%d files" % paths.size()
+		elif SourceScan.search(t, sources[paths[0]], "(?m)^[^#\\n]*\\b%s\\b" % citation["name"]).is_empty():
 			why = "no such symbol"
-			if not SourceScan.search(t, sources[path], "\\b%s\\b" % citation["name"]).is_empty():
-				why = ""
-				break
 		if why != "":
 			out.append("%s: %s %s (%s)" % [citation["page"], citation["file"], citation["name"], why])
 	out.sort()

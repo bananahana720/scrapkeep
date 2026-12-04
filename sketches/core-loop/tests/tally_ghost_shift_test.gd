@@ -213,10 +213,17 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	boss.max_hp = 1.0
 	_game.add_child(boss)
 	boss.global_position = _player.ball_position() + Vector3(3.0, 0.0, 0.0)
-	_t.eq("boss instance is_fleet_husk_eligible false", boss.is_fleet_husk_eligible(), false)
+	_t.eq("boss instance can_leave_husk false", AllyHusk.can_leave_husk(boss.kind, boss.ringed_out), false)
 	_husks.record_wreck(boss)
 	_t.eq("boss leaves 0 wrecks", _husks.wrecks.size(), 0)
 	boss.queue_free()
+
+	var ringed := _spawn("chaser", 3.0)
+	ringed.ringed_out = true
+	_husks.record_wreck(ringed)
+	_t.eq("ringed-out chaser leaves 0 wrecks", _husks.wrecks.size(), 0)
+	ringed.remove_from_group("enemy")
+	ringed.queue_free()
 
 	# Ordinary Fleet chaser leaves 6 s wreck that expires after 6.01 s.
 	var c := _spawn("chaser", 3.0)

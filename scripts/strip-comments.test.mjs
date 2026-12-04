@@ -272,15 +272,30 @@ test("a refused file is listed, left untouched, and the run exits 1", () => {
   });
 });
 
-test("a strip that would change code tokens, such as dropping a lint pragma token-diff keeps, is refused", () => {
+test("a strip that would change code tokens, such as gluing a-/* c */-b into a--b, is refused", () => {
   withDir((dir) => {
-    const source = "// a header\nexport const a = 1; // lint: keep\n";
-    const file = path.join(dir, "pragma.mjs");
+    const source = "export const x = a-/* c */-b;\n";
+    const file = path.join(dir, "t.mjs");
     writeFileSync(file, source);
     const result = runIn(dir, ["."]);
     assert.equal(result.code, 1);
-    assert.equal(result.lines[0], "refused pragma.mjs: stripping would change its code tokens");
+    assert.deepEqual(result.lines, [
+      "refused t.mjs: stripping would change its code tokens",
+      "total .: deleted 0 in 0 of 1 files",
+      "1 files refused and left untouched",
+    ]);
     assert.equal(readFileSync(file, "utf8"), source);
+  });
+});
+
+test("a // lint: comment, which no tool reads, goes like any other", () => {
+  withDir((dir) => {
+    const file = path.join(dir, "pragma.mjs");
+    writeFileSync(file, "// a header\nexport const a = 1; // lint: keep\n");
+    const result = runIn(dir, ["."]);
+    assert.equal(result.code, 0);
+    assert.deepEqual(result.lines, ["pragma.mjs 2", "total .: deleted 2 in 1 of 1 files"]);
+    assert.equal(readFileSync(file, "utf8"), "export const a = 1;\n");
   });
 });
 

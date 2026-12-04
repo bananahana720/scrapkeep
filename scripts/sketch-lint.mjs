@@ -42,7 +42,7 @@ export const BASELINE_RULES = {
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
-const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
+const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees"]);
 const launchesGame = /SMOKE_FLAGS|--flags|tuning\.gd/;
 const SOURCE_EXTENSIONS = new Set([".gd", ".mjs", ".js", ".sh", ".py"]);
 const HOME_SCRIPT_EXTENSIONS = new Set([".py", ".sh", ".gd"]);
@@ -206,7 +206,7 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
             "L4",
             `${testsPath}/${entry.rel}`,
             1,
-            "stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, unit, support, doubles, fixtures, trees, workshop",
+            `stray entry under tests/; allowed: NAME.gd, NAME.gd.uid, QUARANTINE.tsv, ${[...TEST_FOLDERS].join(", ")}`,
           ),
         );
     } else if (
@@ -977,7 +977,8 @@ export function lintL13(file, rel, text, allowed = L13_ALLOWED) {
 }
 
 const staticVarDecl = /^static\s+var\s+([A-Za-z_]\w*)\b/;
-const declPrefix = "^\\s*((?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*)";
+const declMods = "((?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*)";
+const declPrefix = `^\\s*${declMods}`;
 const anyVarDecl = new RegExp(`${declPrefix}var\\s+([A-Za-z_]\\w*)\\b(.*)$`);
 const anyFuncDecl = new RegExp(`${declPrefix}func\\s+([A-Za-z_]\\w*)\\s*\\(`);
 const gdFuncDecl = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
@@ -1129,14 +1130,51 @@ function strictResets(text, rel, driver) {
   if (!fromDriver) return values;
   const bodies = gdFunctions(text);
   const reached = new Set([...fromDriver.calls].filter((name) => bodies.has(name)));
+  const bound = [];
   for (const name of reached)
     for (const code of bodies.get(name))
-      for (const call of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)\s*\(/g))
-        if (bodies.has(call[1])) reached.add(call[1]);
+      for (const call of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)\s*\((?:([^()]*)\))?/g))
+        if (bodies.has(call[1])) {
+          reached.add(call[1]);
+          if (call[2]?.trim()) bound.push([call[1], call[2].split(",").map((arg) => arg.trim())]);
+        }
+  const assigned = (code) =>
+    [...code.matchAll(/(?<!\w)([A-Za-z_]\w*)\s*(?:(\.clear\(\))|=(?!=)\s*(.*))/g)].map((hit) => [
+      hit[1],
+      hit[2] ?? hit[3],
+    ]);
   for (const name of reached)
     for (const code of bodies.get(name))
-      for (const hit of code.matchAll(/(?<!\w)([A-Za-z_]\w*)\s*(?:(\.clear\(\))|=(?!=)\s*(.*))/g))
-        resetValue(values, hit[1], hit[2] ?? hit[3]);
+      for (const [target, value] of assigned(code)) resetValue(values, target, value);
+  for (const [name, args] of bound) {
+    const params = (
+      text.match(new RegExp(`^${declMods}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? ""
+    )
+      .split(",")
+      .map((param) => param.trim().match(/^[A-Za-z_]\w*/)?.[0]);
+    for (const code of bodies.get(name)) {
+      const slots = new Map(
+        params.flatMap((param, index) => (param && index < args.length ? [[param, index]] : [])),
+      );
+      const bind = (part) =>
+        slots.size
+          ? part.replace(
+              new RegExp(`(?<![\\w.])(${[...slots.keys()].join("|")})(?!\\w)`, "g"),
+              (word) => args[slots.get(word)],
+            )
+          : part;
+      for (const [target, value] of assigned(code)) {
+        if (slots.has(target) && value !== ".clear()") continue;
+        const given = bind(value);
+        const ternary = given.match(/^(.*?)\s+if\s+(true|false)\s+else\s+(.*)$/);
+        resetValue(
+          values,
+          slots.has(target) ? args[slots.get(target)] : target,
+          ternary && !/\bif\b/.test(ternary[1]) ? ternary[ternary[2] === "true" ? 1 : 3] : given,
+        );
+      }
+    }
+  }
   return values;
 }
 

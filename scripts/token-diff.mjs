@@ -3,7 +3,7 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMain } from "./lib/cli.mjs";
+import { flagValue, isMain } from "./lib/cli.mjs";
 import { git, gitOptional, nulSeparated } from "./lib/git.mjs";
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -180,7 +180,10 @@ export function lexGd(source) {
       if (end < 0) end = text.length;
       const body = text.slice(i + 1, end);
       const pragmaMatch = /^\s*(smoke|lint):(.*)$/.exec(body);
-      if (pragmaMatch && (pragmaMatch[1] === "lint" || line <= 5)) {
+      if (
+        pragmaMatch &&
+        (pragmaMatch[1] === "lint" || (line <= 5 && (i === 0 || text[i - 1] === "\n")))
+      ) {
         tokens.push({
           kind: "PRAGMA",
           value: normalizePragma(pragmaMatch[1], pragmaMatch[2]),
@@ -365,15 +368,6 @@ export function lexJsLike(source, { allowRegex = true } = {}) {
     if (ch === "/" && text[i + 1] === "/") {
       let end = text.indexOf("\n", i + 2);
       if (end < 0) end = text.length;
-      const body = text.slice(i + 2, end);
-      const pragmaMatch = /^\s*lint:(.*)$/.exec(body);
-      if (pragmaMatch) {
-        tokens.push({
-          kind: "PRAGMA",
-          value: normalizePragma("lint", pragmaMatch[1]),
-          line,
-        });
-      }
       i = end;
       continue;
     }
@@ -635,15 +629,9 @@ export function parseTokenDiffArgs(argv) {
     if (arg === "--staged") {
       opts.staged = true;
     } else if (arg === "--base") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--base requires a ref");
-      }
-      opts.base = argv[++i];
+      opts.base = flagValue(argv, ++i, "a ref");
     } else if (arg === "--root") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--root requires a directory");
-      }
-      opts.root = path.resolve(argv[++i]);
+      opts.root = path.resolve(flagValue(argv, ++i, "a directory"));
     } else if (arg.startsWith("-")) {
       throw new Error(`unknown argument: ${arg}`);
     } else if (opts.base === null) {

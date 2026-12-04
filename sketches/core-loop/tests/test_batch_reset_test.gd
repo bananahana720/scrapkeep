@@ -179,6 +179,12 @@ func _run() -> void:
 	MindDress.kit_path = "res://missing_mind_kit.glb"
 	MindHand.model_path = "res://missing_hand.glb"
 	SpillwayScenery.prop_shader_path = "res://missing_prop.gdshader"
+	SpillwayScenery._prop_shaders["res://missing_prop.gdshader"] = Shader.new()
+	SpillwayScenery._prop_warnings["res://missing_prop.gdshader"] = true
+	SpillwayScenery._prop_materials["fake"] = StandardMaterial3D.new()
+	t.check("SpillwayScenery holds its prop shader, warning and material caches before reset",
+		not SpillwayScenery._prop_shaders.is_empty() and not SpillwayScenery._prop_warnings.is_empty()
+		and not SpillwayScenery._prop_materials.is_empty())
 	PackPressure.lead_plant = "none"
 	Cosmetics._test_pending = ["outfit_rivet_hood"]
 	MechaMotion.echo = false
@@ -297,6 +303,9 @@ func _run() -> void:
 		and MindDress.kit_path == MindDress.KIT)
 	t.eq("MindHand.model_path resets to MODEL", MindHand.model_path, MindHand.MODEL)
 	t.eq("SpillwayScenery.prop_shader_path resets to constant", SpillwayScenery.prop_shader_path, SpillwayScenery.PROP_SHADER_PATH)
+	t.check("SpillwayScenery.reset_for_tests clears its prop shader, warning and material caches",
+		SpillwayScenery._prop_shaders.is_empty() and SpillwayScenery._prop_warnings.is_empty()
+		and SpillwayScenery._prop_materials.is_empty())
 	t.eq("PackPressure.lead_plant resets to empty", PackPressure.lead_plant, "")
 	t.check("Cosmetics._test_pending clears on reset", Cosmetics._test_pending.is_empty())
 	t.check("MechaMotion.echo resets to true", MechaMotion.echo)

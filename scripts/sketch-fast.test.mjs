@@ -248,6 +248,31 @@ test("selection takes changed tests, direct and stem-named tests, and one step t
   assert.deepEqual(unmapped, ["assets/x.bin"]);
 });
 
+test("a change picks every top-level test that loads a test naming it, however many tests away", () => {
+  const index = files({
+    ...GUARD,
+    "src/core/leaf.gd": "",
+    "tests/direct_test.gd": 'preload("res://src/core/leaf.gd")',
+    "tests/extends_direct_test.gd": 'extends "res://tests/direct_test.gd"\n',
+    "tests/loads_extender_test.gd": 'const E := preload("res://tests/extends_direct_test.gd")\n',
+    "tests/unrelated_test.gd": "extends SceneTree\n",
+  });
+  const { picked } = selectTests(index, ["src/core/leaf.gd"]);
+  assert.deepEqual([...picked.keys()].sort(), [
+    "tests/direct_test.gd",
+    "tests/extends_direct_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/loads_extender_test.gd",
+  ]);
+  assert.deepEqual(picked.get("tests/direct_test.gd"), { tier: 1, why: "names src/core/leaf.gd" });
+  for (const reader of ["tests/extends_direct_test.gd", "tests/loads_extender_test.gd"])
+    assert.deepEqual(picked.get(reader), {
+      tier: 1,
+      why: "reaches tests/direct_test.gd, which names src/core/leaf.gd",
+    });
+  assert.equal(picked.has("tests/unrelated_test.gd"), false);
+});
+
 test("a hub's own tests are selected but nothing is reached through a hub", () => {
   const entries = { ...GUARD, "src/leaf.gd": "", "src/hub.gd": 'preload("res://src/leaf.gd")' };
   for (let i = 0; i < 4; i++) entries[`tests/h${i}_test.gd`] = 'preload("res://src/hub.gd")';
@@ -1123,7 +1148,12 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
-  assert.throws(() => parseArgs(["--test"]), /--test requires/);
+  assert.throws(() => parseArgs(["--test"]), /^Error: --test requires a test name or glob$/);
+  assert.throws(
+    () => parseArgs(["--test", "--base-check"]),
+    /^Error: --test requires a test name or glob$/,
+  );
+  assert.throws(() => parseArgs(["--test", "-x"]), /^Error: --test requires a test name or glob$/);
 });
 
 test("import: an engine crash or a script error is tried again, up to three tries, and only the last try decides", async () => {
@@ -1655,8 +1685,8 @@ test("batchable reads code and machine-read headers, never another comment", () 
   assert.equal(batchable("# only comments\n"), false);
   assert.equal(batchable(""), false);
   assert.throws(
-    () => batchable('extends SceneTree\nvar a := "open\n'),
-    /a test: an unclosed string/,
+    () => batchable('extends SceneTree\nvar a := "open\n', "tests/x_test.gd"),
+    /cannot judge the comments of tests\/x_test\.gd: an unclosed string/,
   );
   assert.throws(() => batchable("extends SceneTree\r\n"), /carriage return/);
 });

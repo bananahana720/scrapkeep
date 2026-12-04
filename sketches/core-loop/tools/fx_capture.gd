@@ -123,15 +123,13 @@ func _run() -> void:
 	vfx.root = Node3D.new()
 	stage.add_child(vfx)
 	stage.add_child(vfx.root)
-	vfx._build_bursts()
+	vfx.build_effects()
 	for kind in Vfx.BURSTS:
 		var id: String = "burst_" + kind
 		if only.is_empty() or id in only:
 			await _burst_shot(vfx, kind)
 	vfx.camera = Eye.new()
 	vfx.camera.cam = camera
-	vfx._build_glyphs()
-	vfx._build_fx()
 	for id in ["moment_hit", "moment_crit", "moment_kill", "moment_kill_elite"]:
 		if only.is_empty() or id in only:
 			await _moment_shot(vfx, id)
@@ -155,7 +153,7 @@ func _spec_shot(id: String) -> void:
 	await process_frame
 
 
-func _burst_shot(vfx, kind: String) -> void:
+func _burst_shot(vfx: Vfx, kind: String) -> void:
 	var spec: Dictionary = Vfx.BURSTS[kind]
 	for p in vfx._bursts[kind]:
 		p.preprocess = float(spec["life"]) * freeze
@@ -170,7 +168,7 @@ func _burst_shot(vfx, kind: String) -> void:
 	await create_timer(float(spec["life"]) + 0.1).timeout
 
 
-func _moment_shot(vfx, id: String) -> void:
+func _moment_shot(vfx: Vfx, id: String) -> void:
 	var at := Vector3(0.0, 0.6, 0.0)
 	var used: Array = []
 	for pool in vfx._fx.values():

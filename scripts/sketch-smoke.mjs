@@ -583,7 +583,7 @@ async function main() {
         hasBatchDriver &&
         !isSoloJob &&
         (!Number.isFinite(timedMs) || timedMs <= SMOKE_BATCH_TEST_MAX_MS) &&
-        batchable(source);
+        batchable(source, rel);
       const job = {
         label: `${name} ${script}`,
         args: [...base, ...fixedFpsArgs, "--script", script, ...userArgs],

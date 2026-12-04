@@ -17,10 +17,7 @@ export function flagValue(argv, at, needs) {
   return argv[at];
 }
 
-export function parseCliArgs(
-  argv,
-  { flags = {}, values = {}, multi = {}, allowPositionals = false, defaults = {} } = {},
-) {
+export function parseCliArgs(argv, { flags = {}, values = {}, defaults = {} } = {}) {
   const opts = { ...defaults };
   for (const key of Object.values(flags)) {
     if (!(key in opts)) opts[key] = false;
@@ -28,23 +25,9 @@ export function parseCliArgs(
   for (const key of Object.values(values)) {
     if (!(key in opts)) opts[key] = null;
   }
-  for (const key of Object.values(multi)) {
-    if (!(key in opts)) opts[key] = [];
-    else opts[key] = [...opts[key]];
-  }
-  const positionals = [];
-  let restPositional = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (restPositional) {
-      positionals.push(arg);
-      continue;
-    }
-    if (arg === "--" && allowPositionals) {
-      restPositional = true;
-      continue;
-    }
     if (Object.hasOwn(flags, arg)) {
       opts[flags[arg]] = true;
       continue;
@@ -59,19 +42,8 @@ export function parseCliArgs(
       opts[values[flagName]] = value;
       continue;
     }
-    if (Object.hasOwn(multi, flagName)) {
-      const value = inlineValue ?? flagValue(argv, ++i, "a value");
-      if (value === "") throw new Error(`${flagName} requires a value`);
-      opts[multi[flagName]].push(value);
-      continue;
-    }
-    if (!arg.startsWith("-") && allowPositionals) {
-      positionals.push(arg);
-      continue;
-    }
     throw new Error(`unknown argument: ${arg}`);
   }
 
-  if (allowPositionals) opts.positionals = positionals;
   return opts;
 }

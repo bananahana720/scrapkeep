@@ -664,9 +664,10 @@ test("L4 flags stray files under tests/ and a unit file that is not a case", () 
   const bad = lintL4([
     { rel: "run.sh", dir: false },
     { rel: "mystery", dir: true },
+    { rel: "workshop", dir: true },
     { rel: "unit/helper.gd", dir: false },
   ]);
-  assert.equal(bad.length, 3);
+  assert.equal(bad.length, 4);
   const good = lintL4([
     { rel: "a_test.gd", dir: false },
     { rel: "a_test.gd.uid", dir: false },
@@ -1164,6 +1165,65 @@ test("L21 fails a static var that only looks reset, for each of the five forms L
   assert.ok(direct.resets.get("src/core/other.gd").calls.has("reset_for_tests"));
   assert.deepEqual(found("static var flag := DEFAULT\n", direct), []);
   assert.deepEqual(found("static var flag := 3\n", direct), [`L21 ${key("flag")} 1`]);
+});
+
+test("L14 credits a reset made through a same-file call with a fixed argument", () => {
+  const file = "sketches/core-loop/src/core/planted.gd";
+  const rel = "src/core/planted.gd";
+  const preload = 'const Planted := preload("res://src/core/planted.gd")\n';
+  const driverOf = (body) => parseBatchDriver(`${preload}\nfunc _reset() -> void:\n${body}\n`);
+  const calls = driverOf("\tPlanted.reset_for_tests()");
+  const found = (text, driver = calls) =>
+    lintL14(file, rel, text, driver).map((item) => `${item.rule} ${item.key} ${item.line}`);
+  const key = (name) => `${file}:${name}`;
+
+  const setter =
+    "static var flow := 1.0\nstatic func reset_for_tests() -> void:\n\tset_calm(false)\nstatic func set_calm(on: bool) -> void:\n\tflow = 0.35 if on else 1.0\n";
+  assert.deepEqual(found(setter), []);
+  assert.deepEqual(found(setter.replace("set_calm(false)", "set_calm(true)")), [
+    `L14 ${key("flow")} 1`,
+  ]);
+
+  const passThrough =
+    "static var last := 1.0\nstatic func reset_for_tests() -> void:\n\tpublish(1.0)\nstatic func publish(value: float) -> void:\n\tlast = value\n";
+  assert.deepEqual(found(passThrough), []);
+  assert.deepEqual(found(passThrough.replace("publish(1.0)", "publish(0.5)")), [
+    `L14 ${key("last")} 1`,
+  ]);
+  assert.deepEqual(found(passThrough.replace("publish(1.0)", "publish(absf(1.0))")), [
+    `L14 ${key("last")} 1`,
+  ]);
+  assert.deepEqual(found(passThrough.replace("publish(value: float)", "publish(other: float)")), [
+    `L14 ${key("last")} 1`,
+  ]);
+  assert.deepEqual(
+    found(passThrough.replace("\tpublish(1.0)", "\tpass"), driverOf("\tPlanted.publish(1.0)")),
+    [`L14 ${key("last")} 1`],
+  );
+  const chained =
+    "static var last := 1.0\nstatic func reset_for_tests() -> void:\n\tpair(b, 1.0)\nstatic func pair(a: float, b: float) -> void:\n\tlast = a\n";
+  assert.deepEqual(found(chained), [`L14 ${key("last")} 1`]);
+  const twoLevels = passThrough.replace(
+    "\tpublish(1.0)\n",
+    "\t_relay(1.0)\nstatic func _relay(v: float) -> void:\n\tpublish(v)\n",
+  );
+  assert.deepEqual(found(twoLevels), [`L14 ${key("last")} 1`]);
+
+  const paramReassign =
+    "static var _count := 0\nstatic func reset_for_tests() -> void:\n\t_zero(_count)\nstatic func _zero(n: int) -> void:\n\tn = 0\n";
+  assert.deepEqual(found(paramReassign), [`L14 ${key("_count")} 1`]);
+  const paramClear =
+    "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\t_wipe(_cache)\nstatic func _wipe(d: Dictionary) -> void:\n\td.clear()\n";
+  assert.deepEqual(found(paramClear), []);
+
+  const innerClass =
+    "static var last := 1.0\nclass Row:\n\tfunc publish(value: float, scale: float) -> void:\n\t\tpass\nstatic func reset_for_tests() -> void:\n\tpublish(1.0, 0.5)\nstatic func publish(scale: float, value: float) -> void:\n\tlast = value\n";
+  assert.deepEqual(found(innerClass), [`L14 ${key("last")} 1`]);
+  assert.deepEqual(found(innerClass.replace("publish(1.0, 0.5)", "publish(0.5, 1.0)")), []);
+
+  const nested =
+    "static var _paused := false\nstatic var flow := 1.0\nstatic func reset_for_tests() -> void:\n\t_paused = false\n\tset_calm(false)\nstatic func set_calm(on: bool) -> void:\n\tflow = 0.35 if _paused else 2.0 if on else 1.0\n";
+  assert.deepEqual(found(nested), [`L14 ${key("flow")} 2`]);
 });
 
 test("L14 and L21 list no static lock beside a listed dictionary, and report a reset that replaces the lock", () => {

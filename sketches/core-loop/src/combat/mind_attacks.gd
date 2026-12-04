@@ -2,8 +2,6 @@ extends RefCounted
 
 const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const Arena := preload("res://src/boss/arena.gd")
-const Rules := preload("res://src/boss/boss_rules.gd")
 
 const FAMILIES := ["lane", "split_lane", "rush", "plate"]
 const ANTHEM_BPM_DELTA := [0, 10, 20]
@@ -11,7 +9,7 @@ const ANTHEM_PHASE_NAMES := ["Read", "Adapt", "Finale"]
 const FINALE_WHOLE_STEP_SEMITONES := 2
 const WARN_FLOOR := 1.2
 const BRACE_MULT := 1.4
-const VERBS := Rules.CONTACT_KINDS
+const VERBS := BossAttacks.CONTACT_KINDS
 const CLEAR := BossAttacks.CLEAR
 const HEIGHT := 3.0
 const PHASE_TIGHTEN := 0.1
@@ -63,11 +61,11 @@ static func choose(seed: int, phase: int, removed := []) -> String:
 	return BossAttacks.choose(FAMILIES, seed, phase, removed)
 
 
-static func commit_any(seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, removed := [], warn_scale := 1.0) -> Array:
+static func commit_any(seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, removed := [], warn_scale := 1.0) -> Array:
 	return commit(choose(seed, phase, removed), seed, ball, center, phase, radius, warn_scale)
 
 
-static func commit(family: String, seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:
+static func commit(family: String, seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Array:
 	match family:
 		"lane":
 			return lane(seed, ball, center, phase, radius, warn_scale)
@@ -81,7 +79,7 @@ static func commit(family: String, seed: int, ball: Vector3, center: Vector3, ph
 	return []
 
 
-static func commit_safe(family: String, seed: int, ball: Vector3, center: Vector3, phase: int, cruise_speed: float, radius := Arena.FLOOR_R, removed := [], warn_scale := 1.0) -> Dictionary:
+static func commit_safe(family: String, seed: int, ball: Vector3, center: Vector3, phase: int, cruise_speed: float, radius: float, removed := [], warn_scale := 1.0) -> Dictionary:
 	var make := func(s: int) -> Array:
 		return commit_any(s, ball, center, phase, radius, removed, warn_scale) if family == "" else commit(family, s, ball, center, phase, radius, warn_scale)
 	var check := func(descs: Array) -> bool:
@@ -91,7 +89,7 @@ static func commit_safe(family: String, seed: int, ball: Vector3, center: Vector
 	return BossAttacks.commit_safe(seed, make, check, single)
 
 
-static func away_lane(ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Dictionary:
+static func away_lane(ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Dictionary:
 	var v := BossAttacks.flat(ball - center)
 	var bearing := (atan2(v.z, v.x) if v.length() > 0.0 else 0.0) + PI
 	var d := _lane_desc("lane", 0, center, bearing, _warn(LANE_WARN, phase, warn_scale), LANE_LIVE, radius)
@@ -100,13 +98,13 @@ static func away_lane(ball: Vector3, center: Vector3, phase: int, radius := Aren
 	return d
 
 
-static func lane(seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:
+static func lane(seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Array:
 	var rng := BossAttacks.rng(seed)
 	var bearing := BossAttacks.bearing(rng, ball, center)
 	return [_lane_desc("lane", 0, center, bearing, _warn(LANE_WARN, phase, warn_scale), LANE_LIVE, radius)]
 
 
-static func split_lane(seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:
+static func split_lane(seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Array:
 	var rng := BossAttacks.rng(seed)
 	var bearing := BossAttacks.bearing(rng, ball, center)
 	var off := rng.randf_range(SPLIT_OFF.x, SPLIT_OFF.y) * (1.0 if rng.randf() < 0.5 else -1.0)
@@ -115,7 +113,7 @@ static func split_lane(seed: int, ball: Vector3, center: Vector3, phase: int, ra
 		_lane_desc("split_lane", 1, center, bearing + off, warn, SPLIT_LIVE, radius)]
 
 
-static func rush(_seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:
+static func rush(_seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Array:
 	var rb := BossAttacks.flat(ball - center).length()
 	var d := _base("rush", 0, "annulus", Threat.Type.INSTANT, _warn(RUSH_WARN, phase, warn_scale), RUSH_LIVE)
 	d["at"] = center
@@ -123,7 +121,7 @@ static func rush(_seed: int, ball: Vector3, center: Vector3, phase: int, radius 
 	return [d]
 
 
-static func plate(seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:
+static func plate(seed: int, ball: Vector3, center: Vector3, phase: int, radius: float, warn_scale := 1.0) -> Array:
 	var rng := BossAttacks.rng(seed)
 	var bearing := BossAttacks.bearing(rng, ball, center)
 	var rb := BossAttacks.flat(ball - center).length()

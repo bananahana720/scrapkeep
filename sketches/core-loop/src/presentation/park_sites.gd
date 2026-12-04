@@ -10,16 +10,16 @@ const STAMP_KEEP_M := 200.0
 
 var map
 var ground: Callable
-var _keepouts: Array = []
+var keepouts: Array = []
 var _cells := {}
 
 
 func _init(park_map, ground_at: Callable, stage: int) -> void:
 	map = park_map
 	ground = ground_at
-	_keepouts = SetDressing.keepouts(map, stage)
+	keepouts = SetDressing.keepouts(map, stage)
 	for cage in map.park.get("rescue_rows", []):
-		_keepouts.append({"what": "rescue cage", "points": PackedVector2Array([ParkMap.v2(cage["at"])]), "radius": CAGE_CLEAR, "ride": false})
+		keepouts.append({"what": "rescue cage", "points": PackedVector2Array([ParkMap.v2(cage["at"])]), "radius": CAGE_CLEAR, "ride": false})
 	for row in map.park["park_rows"]:
 		if row["element"] != "ground" and (String(row["stamp"]).is_empty() or maxf(float(row["size"][0]), float(row["size"][2])) <= STAMP_KEEP_M):
 			_bucket(row)
@@ -42,7 +42,7 @@ func height(at: Vector2) -> float:
 func clear(at: Vector2, margin := MARGIN) -> bool:
 	if not map.play_rect.has_point(at):
 		return false
-	if SetDressing.blocked(_keepouts, at, margin) != "":
+	if SetDressing.blocked(keepouts, at, margin) != "":
 		return false
 	for row in rows_near(at):
 		if ParkMap.footprint_contains(row, at, margin):

@@ -240,10 +240,7 @@ func _maybe_dress(node: Node) -> void:
 static func dress_consumable_drop(drop: Node3D) -> bool:
 	if drop == null or drop.has_meta("w50_dressed"):
 		return false
-	var cid := String(drop.get("consumable_id")) if drop.get("consumable_id") != null else ""
-	if cid == "":
-		cid = String(drop.name).trim_prefix("ConsumableDrop_")
-	var path := consumable_model_path(cid)
+	var path := consumable_model_path(drop.consumable_id)
 	if path == "":
 		return false
 	var socket := drop.find_child("SocketCartridge", true, false) as Node3D

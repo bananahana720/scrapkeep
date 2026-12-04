@@ -282,10 +282,7 @@ export function parseArgs(argv) {
       }
       options.shard = { index, total };
     } else if (arg === "--test") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--test requires a test name or glob");
-      }
-      options.tests.push(argv[++i]);
+      options.tests.push(flagValue(argv, ++i, "a test name or glob"));
     } else if (arg === "--seed") {
       if (i + 1 >= argv.length) throw new Error("--seed requires a value");
       const raw = argv[++i];
@@ -623,7 +620,7 @@ export function commentReaders(files) {
       test,
       lost: [...before].filter((name) => !after.has(name)).sort(),
       gained: [...after].filter((name) => !before.has(name)).sort(),
-      batch: [batchableText(files.get(test)), batchable(files.get(test))],
+      batch: [batchableText(files.get(test)), batchable(files.get(test), test)],
       guard: [asIs.guards.has(test), code.guards.has(test)],
     };
   });
@@ -646,6 +643,19 @@ export function commentReadersReport(rows) {
     `comment readers: ${differ} of ${rows.length} tests read differently once their comments are gone`,
   );
   return { lines, differ };
+}
+
+function testsReaching(index, test) {
+  const reached = new Set([test]);
+  const queue = [test];
+  while (queue.length > 0)
+    for (const reader of referrers(index, queue.shift()).filter(isTopLevelTest))
+      if (!reached.has(reader)) {
+        reached.add(reader);
+        queue.push(reader);
+      }
+  reached.delete(test);
+  return reached;
 }
 
 export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map() } = {}) {
@@ -672,22 +682,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
           if (!shards.has(test)) shards.set(test, `${rule.name}: ${rel}`);
     if (isTopLevelTest(rel)) {
       if (index.files.has(rel)) add(rel, 0, "changed");
-      const reached = new Set([rel]);
-      const queue = [rel];
-      while (queue.length > 0) {
-        for (const test of referrers(index, queue.shift()).filter(isTopLevelTest)) {
-          if (reached.has(test)) continue;
-          reached.add(test);
-          queue.push(test);
-          add(test, 1, `reaches the changed test ${rel}`);
-        }
-      }
+      for (const test of testsReaching(index, rel)) add(test, 1, `reaches the changed test ${rel}`);
       continue;
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct)
+    for (const test of direct) {
       add(test, index.files.get(test).includes(SOURCE_READER) ? 0 : 1, `names ${rel}`);
+      for (const reader of testsReaching(index, test))
+        add(reader, 1, `reaches ${test}, which names ${rel}`);
+    }
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;
@@ -2167,7 +2171,7 @@ async function main() {
     options.batch &&
     !row.alone &&
     row.ms <= BATCH_TEST_MAX_MS &&
-    batchable(sourceOf(sketchDir, row.test));
+    batchable(sourceOf(sketchDir, row.test), row.test);
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
     const timeoutMs = rows.reduce(

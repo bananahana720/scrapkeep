@@ -8,6 +8,7 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 # Looping workers (work_machines.gd, BACKLOG W1-93). The placement: every footing stands at least
 # LINE_CLEAR_M off every pilot line and the boom's tip never swings within TIP_CLEAR_M of one, so no
@@ -423,7 +424,7 @@ func _view() -> void:
 
 func _source() -> void:
 	var code := ""
-	for line in FileAccess.get_file_as_string(SOURCE).split("\n"):
+	for line in SourceScan.text(_t, SOURCE).split("\n"):
 		code += line.split("#")[0] + "\n"
 	for word in BANNED:
 		_t.check("work_machines.gd has no %s" % word, not code.contains(word))

@@ -199,7 +199,7 @@ func _reference_damage() -> float:
 # What one bolt of `damage` pays the bar now, without changing it.
 # The bolt is judged as `pilot`'s: the run's class is swapped for the judge only.
 func _pay(w, kind: String, damage: float, charging: bool, pilot) -> float:
-	var was: bool = w._charging
+	var was: bool = w.is_charging()
 	var was_pilot = game.run.class_def
 	w._charging = charging
 	game.run.class_def = pilot
