@@ -1142,14 +1142,14 @@ func _build_sluice_valve(spec: Dictionary) -> Dictionary:
 		var rim := MeshInstance3D.new()
 		rim.mesh = PropMeshes.sluice_wheel()
 		rim.position = Vector3(0.0, 0.38, 0.0)
-		rim.material_override = PropMeshes.weathered_material(Palette.RUST, 0.68, 0.38, 0.0, "sluice_wheel", true, 2.2)
+		rim.material_override = PropMeshes.weathered_material(Palette.RUST, 0.68, 0.38, 0.0, "sluice_wheel", 2.2)
 		wheel.add_child(rim)
 	else:
 		RecipeProps.shells("valve_wheel", wheel, Transform3D.IDENTITY)
 	if RecipeProps.base("valve_wheel_mount", holder, Transform3D(Basis.IDENTITY, foot)).is_empty():
 		var post := MeshInstance3D.new()
 		post.mesh = PropMeshes.sluice_post()
-		post.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.44, 0.0, "sluice_post", true, 2.2)
+		post.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.44, 0.0, "sluice_post", 2.2)
 		post.position = foot + Vector3.UP * 0.8
 		holder.add_child(post)
 	else:

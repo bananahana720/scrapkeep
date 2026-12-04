@@ -408,7 +408,7 @@ func _solid_part(body: StaticBody3D, st: SurfaceTool, checker: int, label: Strin
 
 
 func _bowl_channels() -> void:
-	var chan_mat := PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", true, 3.0)
+	var chan_mat := PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", 3.0)
 	for band in [RING_A, RING_B]:
 		var groove := SurfaceTool.new()
 		groove.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -438,7 +438,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		pole_mesh.mesh = PropMeshes.crane_mast(MAST_HEIGHT)
 		add_child(pole_mesh)
 	pole_mesh.set_meta("bowl_surface", "Mast")
-	pole_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.66, 0.38, 0.0, "crane_mast_copper", true, 3.0)
+	pole_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.66, 0.38, 0.0, "crane_mast_copper", 3.0)
 	pole_mesh.position = pole.position
 	var bar_mesh := ModelKit.part(KIT, KIT_PARTS, "CraneBoom", self)
 	if bar_mesh == null:
@@ -446,7 +446,7 @@ func _mast(body: StaticBody3D, angle: float) -> void:
 		bar_mesh.mesh = PropMeshes.crane_boom(box.size)
 		add_child(bar_mesh)
 	bar_mesh.set_meta("bowl_surface", "Crossbar")
-	bar_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", true, 2.8)
+	bar_mesh.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", 2.8)
 	bar_mesh.position = bar.position
 	bar_mesh.rotation = bar.rotation
 
@@ -483,7 +483,7 @@ func _vent(angle: float) -> void:
 	var grate := MeshInstance3D.new()
 	grate.name = "QuenchGrate"
 	grate.mesh = PropMeshes.quench_vent_grate(Rules.VENT_REACH)
-	grate.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", true, 2.4)
+	grate.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", 2.4)
 	grate.position = Vector3.UP * 0.015
 	pad.add_child(grate)
 	var nozzle := ModelKit.part(KIT, KIT_PARTS, "VentNozzle", self)
