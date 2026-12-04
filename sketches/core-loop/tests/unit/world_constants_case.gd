@@ -17,8 +17,9 @@ const ASSIGN := "\\s*(?::[^=\\n]*)?:?=\\s*"
 const GROUP_CONSTANT := SourceScan.DECLARATION + "const\\s+(\\w*GROUP)" + ASSIGN + "&?\"([^\"]+)\""
 const RAW_COLLISION_VALUE := "(?m)^[^#\\n]*(?:collision_(?:layer|mask)\\s*(?:[|&^]?=|==|!=|&|\\|)\\s*\\(?\\s*\\d" \
 	+ "|(?:collision_(?:layer|mask)" + ASSIGN + "|\\b[A-Z_]*_MASK\\b)[^#\\n]*\\belse\\s+\\(?\\s*\\d+(?![\\d.])" \
-	+ "|[gs]et_collision_(?:layer|mask)_value\\(\\s*\\d)"
-const RAW_RAY_MASK := "PhysicsRayQueryParameters3D\\.create\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*,\\s*\\d+\\s*\\)"
+	+ "|[gs]et_collision_(?:layer|mask)_value\\(\\s*\\d" \
+	+ "|(?<![\\w.])\\d+\\s+if\\b[^#\\n]*\\belse\\b[^#\\n]*\\b[A-Z_]*_MASK\\b)"
+const RAW_RAY_MASK := "PhysicsRayQueryParameters3D\\.create\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*,[^,()]*(?<![\\w.])\\d[^,()]*\\)"
 const RAW_LAYER_CONSTANT := SourceScan.DECLARATION \
 	+ "const\\s+\\w*(?:_MASK|LAYER_BIT|BODY_BIT|WORLD_LAYER|BALL_LAYER|ENEMY_LAYER|STAKE_LAYER|CAMERA_LAYER)" + ASSIGN + "[\\d(]"
 const SHARED_WORDS := ["enemy", "telegraph", "threat"]
@@ -157,26 +158,29 @@ func _raw_groups_and_layers(t) -> void:
 			seen[row[2]] = seen.get(row[2], []) + [path]
 	t.check("scan control: src scripts declare their own *GROUP constants", seen.size() >= 15, "%d" % seen.size())
 	var twice := seen.keys().filter(func(v: String) -> bool: return seen[v].size() > 1 or v in values)
-	t.eq("no *GROUP constant's name is a *GROUP constant in another script or a Groups value", twice, [])
+	t.eq("no two *GROUP constants hold the same group name, in one script or two, and none holds a Groups value", twice, [])
 
 	var raw_layers := "\tbody.collision_layer = 1\n\tbody.collision_mask = 0\n\tquery.collision_mask = 1 | 4\n" \
 		+ "\tif ram.collision_layer == 0:\n\tset_collision_layer_value(3, true)\n\tprobe.set_collision_mask_value(1, true)\n" \
 		+ "\tif body.get_collision_layer_value(2):\n\tcollision_layer = Augments.STAKE_MASK if open else 0\n" \
-		+ "\tvar mask := WORLD_MASK | (ENEMY_MASK if vault else 0)\n"
-	t.eq("fixture control: each raw collision number is found, after else too",
-		SourceScan.search(t, raw_layers, RAW_COLLISION_VALUE).size(), 9)
+		+ "\tvar mask := WORLD_MASK | (ENEMY_MASK if vault else 0)\n" \
+		+ "\tvar layer := 0 if covering else PhysicsLayers.CAMERA_MASK\n"
+	t.eq("fixture control: each raw collision number is found, after else and before if too",
+		SourceScan.search(t, raw_layers, RAW_COLLISION_VALUE).size(), 10)
 	var named_layers := "\tbody.collision_layer = PhysicsLayers.WORLD_MASK\n\tset_collision_mask_value(PhysicsLayers.ENEMY_LAYER, true)\n" \
 		+ "\tif (body.collision_layer & layer_mask) == 0:\n# body.collision_mask = 0\n" \
 		+ "\tcollision_layer = Augments.STAKE_MASK if open else PhysicsLayers.NONE\n\tvar gap := 1.0 if wide else 0.0\n" \
-		+ "\tvar mask: int = mark.get(\"mask\", 0) if fresh else 0\n\tgain = DROP_GAIN * MODE_MASK[mode] if drop else 0.0\n"
+		+ "\tvar mask: int = mark.get(\"mask\", 0) if fresh else 0\n\tgain = DROP_GAIN * MODE_MASK[mode] if drop else 0.0\n" \
+		+ "\tvar layer := PhysicsLayers.NONE if covering else PhysicsLayers.CAMERA_MASK\n"
 	t.eq("fixture control: named collision values and a comment are not raw",
 		SourceScan.search(t, named_layers, RAW_COLLISION_VALUE).size(), 0)
 	t.eq("no script under src writes a collision layer or mask as a number",
 		SourceScan.matching(t, ["res://src"], RAW_COLLISION_VALUE), [])
 
-	var rays := "create(a, b + Vector3(0.0, f(x), 1.0), 1)\ncreate(a,\n\tb, 5)\ncreate(a, b, PhysicsLayers.WORLD_MASK)\n"
-	t.eq("fixture control: a raw ray mask is found, across nested calls and lines",
-		SourceScan.search(t, rays.replace("create(", "PhysicsRayQueryParameters3D.create("), RAW_RAY_MASK).size(), 2)
+	var rays := "create(a, b + Vector3(0.0, f(x), 1.0), 1)\ncreate(a,\n\tb, 5)\ncreate(a, b, PhysicsLayers.WORLD_MASK)\n" \
+		+ "create(a, b, 1 | 4)\ncreate(a, b, PhysicsLayers.WORLD_MASK | 4)\n"
+	t.eq("fixture control: a raw ray mask is found, in an expression and across nested calls and lines",
+		SourceScan.search(t, rays.replace("create(", "PhysicsRayQueryParameters3D.create("), RAW_RAY_MASK).size(), 4)
 	t.eq("no script under src gives a ray a number for its mask",
 		SourceScan.matching(t, ["res://src"], RAW_RAY_MASK), [])
 
