@@ -83,6 +83,12 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
+	_game.player.set_physics_process(false)
+	var first_frames := 0
+	while not RosterDig.drain_complete() and first_frames < 30:
+		await process_frame
+		first_frames += 1
+	_t.check("the first stage drains the dig roster's warm-up within 30 frames", RosterDig.drain_complete(), "frames=%d" % first_frames)
 	RosterDig.reset_drain()
 	_game.flow.enter_stage(3, Vector3.ZERO, false)
 	await physics_frame

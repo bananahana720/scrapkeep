@@ -936,6 +936,10 @@ func _in_transition() -> bool:
 	return _phases != null and _phases.in_transition()
 
 
+func fight_phases() -> FightPhases:
+	return _phases
+
+
 func trace_snapshot() -> Dictionary:
 	return {
 		"charge_state": String(_charge.get("state", "")),

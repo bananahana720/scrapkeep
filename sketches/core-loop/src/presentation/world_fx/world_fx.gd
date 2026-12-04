@@ -181,7 +181,7 @@ func set_resting(on: bool) -> void:
 	_rank()
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	set_quality(load("res://src/presentation/graphics_preset.gd").current == "low", reduced_motion)
 
 

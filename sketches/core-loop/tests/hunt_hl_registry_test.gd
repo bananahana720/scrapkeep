@@ -8,7 +8,7 @@ var _t := T.new("hunt_hl_registry_test")
 
 
 class DressingHost extends Node:
-	func _sync_dressing() -> void:
+	func sync_dressing() -> void:
 		pass
 
 

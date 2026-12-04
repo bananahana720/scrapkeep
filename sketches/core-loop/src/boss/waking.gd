@@ -243,6 +243,10 @@ func arena_center() -> Vector3:
 	return _center
 
 
+func floor_bodies() -> Dictionary:
+	return _floor_bodies
+
+
 func is_dropping() -> int:
 	return _dropping
 

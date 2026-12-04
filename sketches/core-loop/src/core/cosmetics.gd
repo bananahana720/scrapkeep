@@ -240,7 +240,7 @@ func resolve(id: String, assets: Dictionary) -> Dictionary:
 	var r := row(id)
 	if r.is_empty():
 		if id != "":
-			_warn(id)
+			warn(id)
 		return {}
 	if not r.has("asset"):
 		return r
@@ -275,7 +275,7 @@ func resolve(id: String, assets: Dictionary) -> Dictionary:
 		valid = valid and meshes > 0
 		scene.free()
 	if not valid:
-		_warn(asset_id)
+		warn(asset_id)
 		_resolved[asset_id] = {"source": source, "row": {}}
 		return {}
 	var out := r.duplicate()
@@ -284,7 +284,7 @@ func resolve(id: String, assets: Dictionary) -> Dictionary:
 	return out
 
 
-func _warn(asset_id: String) -> void:
+func warn(asset_id: String) -> void:
 	if _warned.has(asset_id):
 		return
 	_warned[asset_id] = true
