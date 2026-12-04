@@ -254,6 +254,28 @@ test("every failed run of a listed test is read against its row, not only the la
   ]);
 });
 
+test("a failing check's label is read whole when it holds brackets (LEAD-356)", () => {
+  assert.deepEqual(
+    failedChecks(
+      [
+        "[CK-5 rock_a / rock_b normalized proportions [0.1, 0.2, 0.3] / [0.4, 0.5, 0.6] differ by over 15%] -> FAIL",
+        "[d: the control word is placed over the title's place ([P: (1.0, 2.0), S: (3.0, 4.0)] vs [P: (0.0, 0.0), S: (8.0, 2.0)])]  -> FAIL",
+        "[relic x cooldown in (0, 1]] got 2 -> FAIL",
+        "[pin within 2 s] got [1, 2] want [3] -> FAIL",
+        "[] got 3 -> FAIL",
+        "",
+      ].join("\n"),
+    ),
+    [
+      "CK-5 rock_a / rock_b normalized proportions [0.1, 0.2, 0.3] / [0.4, 0.5, 0.6] differ by over 15%",
+      "d: the control word is placed over the title's place ([P: (1.0, 2.0), S: (3.0, 4.0)] vs [P: (0.0, 0.0), S: (8.0, 2.0)])",
+      "relic x cooldown in (0, 1]",
+      "pin within 2 s",
+      "unlabelled failing line: [] got 3 -> FAIL",
+    ],
+  );
+});
+
 test("a load time-out never hides a check the row does not name (PR 1051, second review)", () => {
   const named = parseLedger(
     [
