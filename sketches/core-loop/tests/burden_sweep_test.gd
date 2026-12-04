@@ -12,8 +12,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Registry := preload("res://tests/support/content_registry.gd")
 
-# SG5, comps/gunfire/scrolls-and-synergies.md:86: measure real item strikes through
-# Build.item_hit against one fixed target. This is a headless model, not a feel verdict.
 const BASE_HIT := 14.0
 const BASE_DPS := 60.0
 const TARGET_HP := 600.0

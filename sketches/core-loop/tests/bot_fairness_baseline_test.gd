@@ -3,9 +3,6 @@ extends SceneTree
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# How the fairness test reads its plain baseline (BotFairness.baseline). The recorder writes "stop_tax": null when a run spent
-# no time slow or lost no hull at cruise; that must come back as a named miss and never a script error.
-
 var _t := T.new("bot_fairness_baseline_test")
 
 

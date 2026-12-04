@@ -8,12 +8,6 @@ const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 
-# Momentum in the arena, on the real rigid ball and physics: the entry keeps its speed,
-# a ball thrown off the edge is back on the ring within a second at the same speed, a
-# slag hit damages and bounces the ball out of the channel, a charge into the rim shoves
-# the ball out of its lane instead of pinning it, and the eject scooter is caught by a
-# ram and by a stomp at cruise.
-
 const TOLERANCE := 0.15
 const ENTRY_SPEED := 18.0
 const THROW_SPEED := 15.0
@@ -168,15 +162,12 @@ func _charge_check() -> void:
 	var lane = null
 	var lane_geo := {}
 	var fastest := 0.0
-	# Scuttle opens with the transition beat (fight_phases.gd), so the first charge comes that much later.
 	for i in int((6.0 + FightPhases.TRANSITION_SECONDS) * 90):
-		# The ball rests at the rim until the charge commits, through the beat too.
 		if _boss._charge.get("state", "") == "rest":
 			Harness.put_ball(_game, spot)
 		await physics_frame
 		if _boss._charge.has("hazard") and is_instance_valid(_boss._charge["hazard"]):
 			lane = _boss._charge["hazard"]
-			# The lane's committed numbers, kept past the hazard's free after a wall stun.
 			lane_geo = {"centre": lane.centre, "side": lane.side(), "half": lane.half_width, "reach": lane.reach}
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_charge"):
 			hit_tick = i
@@ -220,8 +211,6 @@ func _scooter_check(kind: String) -> void:
 		if _boss.state_name() == "defeated":
 			won_at = (i + 1) / 90.0
 			break
-	# A landing reaches combat as whatever kind the spine reports; the boss reads a
-	# contact from above as the stomp, so the landing is what this checks.
 	var how: bool = _struck.has("ram") if kind == "ram" else _game.codex.known(CodexEntries.SCOOTER_STOMP)
 	_report("scooter caught by %s" % kind, won_at >= 0.0 and not _struck.is_empty() and how,
 		"a %s caught Brindle's scooter %.2f s after the ball was placed; the spine reported %s; %s"
@@ -229,8 +218,6 @@ func _scooter_check(kind: String) -> void:
 				"codex Boarding Party %s" % _game.codex.known(CodexEntries.SCOOTER_STOMP) if kind == "stomp" else "caught by the ram"])
 
 
-# A ball resting mid-floor in a charge lane is shoved sideways; the hull's bow must not
-# carry it down the lane.
 func _mid_lane_check() -> void:
 	_game.ctx.calm = false
 	_game.flow.retry_stage()
@@ -264,7 +251,6 @@ func _mid_lane_check() -> void:
 	_game.run.heal(1000.0)
 
 
-# A slag bounce at a deck ramp's bearing must not end against the ramp's end face.
 func _ramp_bounce_check() -> void:
 	_game.flow.retry_stage()
 	_boss.jump_to_phase(2)

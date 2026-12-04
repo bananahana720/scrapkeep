@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The heft-scaled magnet (DEMO-SPEC, owner B, nice-to-have): the reach is
-# min(18, 6 * sqrt(heft)) at standstill, monotonic in heft and capped at 18 m, and the
-# pull scales by the same factor. Live, a pickup changes the ball's planar speed by
-# less than 1%, because scrap never touches the ball's velocity.
-
 const LANE_X := -62.0
 const SPEED := 20.0
 

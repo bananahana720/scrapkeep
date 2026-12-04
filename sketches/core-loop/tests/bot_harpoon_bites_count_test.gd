@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
-# The bot's 'harpoon_bites' note counts bites, not presses. The player discards a harpoon
-# press while the special or slingshot charges (it becomes a cancel) and while frozen, so
-# a press under those conditions must neither be sent nor counted. A control with the gate
-# open and nothing swallowing it must still press and count.
-#
-# Evidence limit: this checks the hand's press and count against the player's discard
-# rule; it does not play a fight.
-
 const TICKS := 10
 
 var _game
@@ -50,7 +42,6 @@ func _bites(swallow: String) -> int:
 			player.kit.slingshot.charging = true
 		"frozen":
 			player.set_frozen(true)
-	# Outside the passing radius: the hand waits on a body the ball already sits inside.
 	_target.global_position = player.ball_position() + Vector3.RIGHT * 10.0
 	player.kit.aim = {"body": _target}
 	player.kit.rewind_left = 0.0

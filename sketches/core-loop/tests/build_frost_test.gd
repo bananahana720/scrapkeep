@@ -4,20 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# The element x material table in the world. The test registers a patch of water 3 m
-# deep over the flat top shelf through the build's register_material() seam (the same
-# one the world can use), then checks:
-#   control   with no ice, a ball rolled over the water sinks to the ground under it;
-#   ice       frost on the water makes StaticBody3D slabs, and the same ball rolls on
-#             them at the water's surface;
-#   overlap   ice formed where the ball already sits forms under it, never inside it;
-#   dash      with Frost Vane, a real dash over the water leaves ice behind. The shared
-#             air dash is gone (v2 W3), so the ball is fitted as Kest for this phase and
-#             her smoke blink, which publishes `dashed`, is the dash; then it is refitted;
-#   electrify arc on water strikes an enemy standing in it;
-#   shatter   arc on ice bursts it;
-#   melt      slabs leave when their window ends.
-
 const LANE_X := -62.0
 const LANE_FROM := -92.0
 const LANE_TO := -62.0
@@ -173,8 +159,6 @@ func _lay_ice() -> void:
 		if body is StaticBody3D and body.get_collision_layer_value(1) and is_equal_approx(slab["top"], _surface):
 			bodies += 1
 	_ice["made"] = made
-	# Frost that lands on ice already made meets ice, not water, and the table has no
-	# frost x ice row, so slabs never stack: they land about one radius apart.
 	_report("frost makes ice", made >= 6 and made < tries and bodies == _build.field.slab_count(),
 		"frost x water every 3 m along the lane made %d slabs from %d applications (frost on ice does nothing); %d are StaticBody3D on the world layer with their top at the water surface"
 			% [made, tries, bodies])
@@ -189,8 +173,6 @@ func _check_ice() -> void:
 			% [_ice["min_y"], _surface, travelled, speed])
 
 
-# The ball rests on the ground; the water is set 0.3 m above its centre, so a slab at
-# the surface would form through it.
 func _check_overlap_start() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	_surface = ball.y + 0.3

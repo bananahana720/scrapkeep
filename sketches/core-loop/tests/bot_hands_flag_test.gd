@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule: the traversal bot's optional hands (traversal_line.gd --hands=, bot_driver.gd HAND_NAMES)
-# are off unless named, parse in the order given, and do not fire without a target or the glide
-# augment. The cheap guard under the slow bot lines: a bare pilot's baselines hold only while a
-# driver with no hands decides nothing here. The lines themselves are the proof of what the hands
-# measure; this file proves the flag and the gates.
-
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Game := preload("res://src/game.gd")

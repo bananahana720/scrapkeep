@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
 const Director := preload("res://src/world/director.gd")
 
-# The run clock, the difficulty clock and the two challenge modifiers (DESIGN-V2
-# section 7, PROGRESSION section 1):
-#   - the build's difficulty schedule is the director's (45 s a tier, two tiers), so
-#     the bar W1 draws can never drift from the spawns it predicts;
-#   - clock_record() carries the run seconds, the stage's filling difficulty bar with
-#     its tier and pause flag, and the par ghost;
-#   - the par ghost is the best Warden break on record in runs.ndjson, split against
-#     this stage's clock, and shows with the par modifier;
-#   - Scrapless is tagged on the run: a gate takes nothing yet still launches, and a
-#     kill drops no scrap.
-
 var _game
 var _build
 var _failures := 0
@@ -77,7 +66,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# A past run whose stage-1 Warden broke at 900 ticks.
 func _write_record() -> void:
 	var dir: String = _game.codex.storage_dir
 	var line := {"run_id": "old", "stages": [{"stage": 1, "ticks_to_warden_break": 900}, {"stage": 2, "ticks_to_warden_break": null}]}

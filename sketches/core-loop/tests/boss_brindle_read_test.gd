@@ -6,16 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 
-# Brindle's fight reads on the same plate, ring and audio as a Warden's. In the arena,
-# entered through the spine's own seam (flow.enter_boss), the HUD mounts the boss plate on
-# his hull: his name from the boss_arena_entered row, four pips, the guard bar following the
-# posture; a gun presses the bar; rams stagger him (the bar becomes the stagger's time and
-# the glyph is "open"); a crack and a shatter take a pip; the ground ring follows the hull;
-# the stagger chord plays; and the run log files nothing under a stage's Warden row.
-#
-# Evidence limit: combat.strike() stands in for the ball's contacts, and the plate is read
-# through its accessors, not its pixels.
-
 const DT := 1.0 / 90.0
 const RAM_FORCE := 150.0
 
@@ -81,27 +71,22 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# The plate is on his hull, with his name and four chunks.
 	_report("plate mounts on the hull", plate != null and plate.active() and plate.drawn_words() == ["Admiral", "Brindle"]
 			and _filled(plate) == 4 and plate.pips().size() == 4 and plate.bar_fraction() == 0.0,
 		"plate %s, words %s, %d chunks, bar %.2f" % [plate != null, plate.drawn_words() if plate != null else [], _filled(plate) if plate != null else -1, plate.bar_fraction() if plate != null else -1.0])
 
-	# A gun presses the bar; the plate follows the posture.
 	await _hit(hull, "arc", 5.0)
 	var pressed: float = _boss.posture()
 	_report("a gun fills the bar", pressed > 0.0 and absf(plate.bar_fraction() - pressed / BossPosture.FULL) < 0.001 and plate.glyph_id() == "posture_step",
 		"posture %.2f, bar %.3f, glyph %s" % [pressed, plate.bar_fraction(), plate.glyph_id()])
 
-	# His hull's hits take the posture phrase's note, as a Warden's do.
 	_report("the hull's hits are heard as the posture fight", _game.presentation.audio._on_posture_fight(hull), "")
 
-	# The ring is on the hull and follows its chunks.
 	var ring = hull.get_node_or_null("WardenRing")
 	await physics_frame
 	_report("the ring follows the hull", ring != null and ring.active() and ring.lit_count() == 4,
 		"ring %s, lit %d" % [ring != null, ring.lit_count() if ring != null else -1])
 
-	# Rams stagger him: the bar is the stagger's time, the glyph the open one, a chord plays.
 	var chords_before := _chords()
 	var rams := 0
 	while not _boss.staggered() and rams < 6:
@@ -112,7 +97,6 @@ func _run() -> void:
 		"%d rams, glyph %s, bar %.3f" % [rams, plate.glyph_id(), plate.bar_fraction()])
 	_report("the stagger chord plays", _chords() > chords_before, "posture_changed cues %d -> %d" % [chords_before, _chords()])
 
-	# A contact in the opening cracks the chunk; the next opening's contact shatters it.
 	await _hit(hull, "ram", RAM_FORCE)
 	var cracked: bool = plate.pips()[3]["cracked"]
 	for _i in int(ceil((BossPosture.STAGGER_SECONDS + 0.1) / DT)):
@@ -127,7 +111,6 @@ func _run() -> void:
 	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
 		"cracked mark %s, %d chunks, %d pips filled, %d arcs lit" % [cracked, _boss.chunks_left(), _filled(plate), ring.lit_count()])
 
-	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0
 	var stages: Dictionary = _game.run_log.get("_stages")
 	for key in stages:

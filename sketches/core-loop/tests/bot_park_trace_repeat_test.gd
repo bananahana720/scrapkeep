@@ -1,8 +1,4 @@
 # smoke: bots timeout=900s (two separate bot children, about 200 s each at 37000 ticks)
-# 2026-10-17 TRACE-DIV: seed 1 skipper on --table=park, traced and untraced, first diverged at
-# tick 18263 (stage 2, gates) while the next park stage's build attached on wall-clock frames.
-# terrain.gd now builds park stages whole in the prepare frame under SimClock.ticks. Each child runs
-# TICKS, about twice the first divergence's tick, into stage 3.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -57,7 +53,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# The two traces are evidence only when the check fails.
 func _remove(path: String) -> void:
 	for file in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file))

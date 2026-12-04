@@ -12,19 +12,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# The boss plate reads one Warden (LEGIBILITY section 4), on the slice table with the
-# Warden engaged and driven through combat.strike():
-#   B3-1  it reports exactly the name's words; draws four pips; three filled and one empty
-#         after a chunk shatters through the rule; the crack mark on a cracked chunk; the
-#         bar fills to posture / 100; staggered the bar is the live colour and follows
-#         stagger_left; a glance shows the slate glyph for 0.6 s of stepped time; bound to
-#         nothing it draws nothing and reports no words.
-#         The crack mark is the live colour while the core is open and the neutral role while
-#         it is closed; a dead or freed Warden is never held.
-#   B3-5  boss_plate.gd and the posture code added to or branched inside warden_look.gd and
-#         hero_assets.gd hold no Color( literal: every state colour is a STATE_ROWS row or a role.
-# The plate's own clock is stepped by hand (its process is off), never read from the wall.
-
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const ADDED_CODE := {
@@ -32,15 +19,12 @@ const ADDED_CODE := {
 	"res://src/presentation/warden_dress.gd": ["rig_warden_jaws"],
 	"res://src/presentation/hero_assets.gd": ["_update_warden_open", "_warden_chunk_mark", "_update_warden_chunks", "_throw_warden_segment", "_paint_warden_inner"],
 }
-# Existing functions with a posture branch inside them: only the posture arm is scanned,
-# because the plating arm keeps its amber.
 const BRANCHED_CODE := {
 	"res://src/combat/warden_look.gd": ["_build_badge", "_update_core"],
 	"res://src/presentation/hero_assets.gd": ["_dress_warden"],
 }
 
 var _t := T.new("boss_plate_test")
-# F6 2026-10-04: the plating-table case is gone, and _build_seams has no plating arm left to skip.
 
 var _game
 var _combat
@@ -128,7 +112,6 @@ func _start() -> bool:
 	return true
 
 
-# The text of one function, from its func line to the next top-level line.
 func _body_of(source: String, name: String) -> String:
 	var at := source.find("func %s(" % name)
 	if at < 0:
@@ -140,8 +123,6 @@ func _body_of(source: String, name: String) -> String:
 	return source.substr(at, end - at if end >= 0 else -1)
 
 
-# The posture arm of a function: the text before " if posture_fight() else" on a ternary
-# line, and the indented block under an "if posture_fight():" line.
 func _posture_arm(body: String) -> String:
 	var arm := ""
 	var block_indent := -1
@@ -213,8 +194,6 @@ func _words_and_pips() -> void:
 	var name: String = Roster.warden_name(_warden.family, _warden.variant)
 	_t.eq("it reports exactly the name's words", _plate.drawn_words(), Array(name.split(" ")))
 	_t.check("the name is two words or fewer", _plate.drawn_words().size() <= 2)
-	# PF-34: every Warden's name ends before the pips start, and a long name widens the plate, not shortens the bar.
-	# The name is set in the old works' face (LEGIBILITY section 14.3), so it is measured in that face.
 	var widest := ""
 	for family in Roster.WARDEN_NAMES:
 		for variant in Roster.WARDEN_NAMES[family]:

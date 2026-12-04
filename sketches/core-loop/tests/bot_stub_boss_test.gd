@@ -5,13 +5,8 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
-# 2026-10-05: the Waking (waking.gd) drops a floor per chunk and re-seats the Warden. Sable
-# (class 0) breaks it in 150.7 s of boss time, 155.1 s in all, following every drop; 120 s
-# predated the floors. bot_posture_boss_test's seed-1 class wins in 87.5 s.
 const BUDGET := 200.0
 
-# Only the stage Warden is broken through the spawner seam. The gate, launch and
-# boss are driven by ordinary inputs; no test strike ever touches the boss Warden.
 var _game
 var _driver
 var _module
@@ -25,8 +20,6 @@ var _done := false
 
 func _initialize() -> void:
 	SimClock.ticks = true
-	# Weak points off whatever the Waking ships on: BUDGET is a fresh-kit Sable's dial-0 fight. On dial 1 its chipped
-	# body hits run past 195 s; the dial-1 fight's pace is the band table's (challenge:bands), with each band's build.
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0})
 	_game = Game.new()
 	_game.test_mode = true

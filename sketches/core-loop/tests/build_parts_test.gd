@@ -8,12 +8,6 @@ const PartOffers := preload("res://src/build/part_offers.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Elements := preload("res://src/build/elements.gd")
 
-# Parts are data that change what they name. Each part's knobs move by exactly its
-# multiplier, the live actions read the changed value (grapple range, boost cooldown,
-# health ceiling), copies stack, a retry restores the build exactly, class mods and
-# milestone parts stay out of the wrong pools, milestone_won grants a milestone part,
-# and the growth curve starts modest and ends absurd.
-
 const LATE_BUILD := ["sunforged_core", "sunforged_core", "gatling_heart", "gatling_heart", "cross_split",
 	"cross_split", "spiral_wave", "chain_arc", "tempest_core", "slag_rounds"]
 
@@ -72,8 +66,6 @@ func _spec_keys() -> Array:
 	return keys
 
 
-# Every catalogue part, alone: each knob it names reads base x multiplier, and nothing
-# else moves.
 func _check_every_part() -> void:
 	var tuning = _game.tuning
 	var specs := _spec_keys()
@@ -95,8 +87,6 @@ func _check_every_part() -> void:
 		"%d parts, %d named knobs checked at base x multiplier; wrong %s" % [Parts.ids().size(), checked, wrong])
 
 
-# Through the real run: add_part publishes part_gained, the build recomputes, and the
-# ball's own queries read the new value.
 func _check_live_actions() -> void:
 	var run = _game.run
 	var rope: float = _game.player.grapple_range()
@@ -122,7 +112,6 @@ func _check_stacking_and_retry() -> void:
 	run.add_part("hot_rivets", "test")
 	run.add_part("hot_rivets", "test")
 	var stacked: float = _game.tuning.mod("weapon_damage")
-	# SG15: Hot Rivets is levelled, so a second copy is level 2, whose numbers replace level 1's.
 	var level_two: float = Parts.def_at("hot_rivets", 2).mods["weapon_damage"]
 	_report("copies stack", is_equal_approx(stacked, level_two) and is_equal_approx(_build.weapon_mod("weapon_damage"), stacked),
 		"two Hot Rivets: weapon_damage x%.4f (level 2 x%.4f)" % [stacked, level_two])
@@ -166,12 +155,6 @@ func _check_milestones() -> void:
 		"Rime Heart freezes water under the ball (%s); Scrap Gravity magnet x%.1f" % [_build.sheet.elements_for("roll_on_water"), _build.sheet.magnet])
 
 
-# Growth: one early part is modest, a late build multiplies into an absurd one, and
-# gate offers climb in tier with bonus cores.
-# 2026-10-15 SG14-CONTRACT ruling C10: the late floor is 20x (was 25x). power() now tracks
-# measured combat on its declared contract; the late build measures 22.95x the bare laser
-# (1927.8 DPS / 84 DPS, live HP removal) with Cross Split at 0.6 per fragment. The old 25x
-# was set against an estimate that overstated late builds by 106 to 1657 percent.
 func _check_trajectory() -> void:
 	var early: float = BuildSheet.from_parts(["hot_rivets"]).power()
 	var late: float = BuildSheet.from_parts(LATE_BUILD).power()

@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Brindle's boss entry (park seed 1: 143 ms): enter_arena loaded and dressed the Requisition's GLB
-# (31 ms profiled), read the bowl's foundry and Spillway kits (10 ms) and drew its checkers. While
-# the world's last stage runs, flow now steps arena.gd's warm_ahead a tick at a time, as it does a
-# row module's warm_arena. Checked: the gates instance the fortress and the scooter, read every
-# kit, draw the checkers and build the bowl itself before the entry, one step a tick; the entry
-# takes that bowl and dresses the ship with the fortress read ahead; the game's exit frees what is
-# still held.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -44,8 +36,6 @@ func _run() -> void:
 		counts.append(_held())
 		waited += 1
 	var steps := range(1, counts.size()).map(func(i): return counts[i] - counts[i - 1])
-	# 2026-10-24 (#416 Slag Bowl dressing): the yard is a third kit, so every kit in _kits() is read ahead.
-	# 2026-10-27 (world 1 hitches): the bowl is built ahead from those kits, so they are taken by then.
 	var bowl: Node3D = Arena._ahead_bowl
 	_t.check("the gates instance both models and build the bowl from every kit, at most one step a tick",
 		Requisition._ahead.size() == 2 and bowl != null and bowl.built() and BowlDress._ahead.is_empty() and steps.all(func(d): return d <= 1),

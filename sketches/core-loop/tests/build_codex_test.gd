@@ -4,19 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# Build against the real codex and cores (DEMO-SPEC, CONTRACTS):
-#   - one build card per maker trick and the four callback cards are declared by the first
-#     tick of play;
-#   - a maker trick's first firing publishes synergy_discovered once (through the
-#     codex), with the treasure burst; activating it publishes nothing, and a retry that
-#     takes it back lets the next firing publish again;
-#   - an element result publishes element_resolved, and its first firing publishes
-#     interaction_found once (through the codex);
-#   - a vault kill adds a rare part and a vault core; a won event adds its milestone
-#     part here and exactly one event core, which world grants;
-#   - gate offers follow run.gate_tier_bonus().
-
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -106,7 +93,6 @@ func _next() -> void:
 func _check_declared() -> void:
 	var cards: Array = _game.codex.entries("build")
 	var hints: Array = cards.map(func(c): return c["hint"])
-	# One card per maker trick and v2 W4's four callback cards (Strike, Spare, Turkey, Too heavy for you).
 	var want := Synergies.ROWS.keys().filter(func(id): return Synergies.in_play(id)).size() + 4
 	var lattice: Array = cards.filter(func(c): return c["id"] == "storm_lattice")
 	_report("build cards declared", cards.size() == want and _build.codex_declarations().size() == want
@@ -114,7 +100,6 @@ func _check_declared() -> void:
 		"%d build entries in the codex after the first tick of play (want %d), e.g. %s" % [cards.size(), want, hints.slice(0, 2)])
 
 
-# Storm Lattice's effect resolves at a shot; the first one of an activation is the discovery.
 func _fire_lattice() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	_game.events.shot_fired.emit("arc_caster", ball, ball + Vector3(5, 0, 0))
@@ -135,8 +120,6 @@ func _check_discovery() -> void:
 	run.add_part("hairline_fracture", "test")
 	_fire_lattice()
 	var burst_again: int = run.scrap - scrap_retry
-	# The retry took the synergy back with its burst, so the codex lets it fire and pay
-	# again, and the run log keeps it (CONTRACTS, Codex).
 	_report("synergy discovered through the codex", facts_armed.is_empty() and facts_first.size() == 1 and facts_first[0][0] == "storm_lattice"
 			and facts_first[0][1] == "build" and burst == 20 * run.stage and _game.codex.known("storm_lattice")
 			and _facts.size() == 2 and burst_again == burst and "storm_lattice" in _game.codex.discovered_this_run(),
@@ -174,14 +157,11 @@ func _start_cores() -> void:
 	_state["first_part"] = run.parts.size() - _state["first_parts"]
 
 
-# A won event through world's own publication, the path a live event takes: world
-# records the milestone and grants the event's core at its ring in the same call.
 func _win_through_world(event_id: String) -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	_game.get_node("World")._publish([{"kind": "milestone", "id": event_id, "at": Vector2(ball.x, ball.z)}])
 
 
-# 30 ticks is well past the 0.1 s build once waited before granting a second core.
 func _second_win() -> void:
 	_state["cores_before_second"] = _game.run.bonus_cores
 	_win_through_world("hold_the_relay")
@@ -206,14 +186,12 @@ func _check_cores() -> void:
 func _check_gate_tier() -> void:
 	var run = _game.run
 	_game.events.flow_changed.emit("gates")
-	# A racked active the gate stream also rolls rides its own rarity; the cores move the part picks.
 	var high: Array = _offers.filter(func(o): return not String(o["part_id"]).begins_with("active:")).map(func(o): return o["rarity"])
 	_build.gates.close()
 	_game.flow.retry_stage()
 	_game.events.flow_changed.emit("gates")
 	var low: Array = _offers.filter(func(o): return not String(o["part_id"]).begins_with("active:")).map(func(o): return o["rarity"])
 	_build.gates.close()
-	# The cobalt floor (item ladder, wave 20) lifts one gate of a 0-core pair to rare; the other stays common.
 	_report("gate tier follows cores", high.all(func(r): return r in ["rare", "relic"])
 			and low.count("common") == 1 and low.count("rare") == 1
 			and high.size() == 2 and low.size() == 2 and run.gate_tier_bonus() == 0,

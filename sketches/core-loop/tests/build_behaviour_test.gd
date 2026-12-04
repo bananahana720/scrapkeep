@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# Every maker trick (two parts of one maker) that build runs does something you can count, live, through the
-# real bus and spawner: Shrapnel Bloom, Wrecking Ball, Lightning Rod, Tesla Pylon,
-# Pinwheel and Glacier Hull each land strikes on nearby enemies. Shrapnel stays under
-# its per-second cap however many kills arrive at once. Accidental interactions are
-# found once, with a plain description: a slam on your own ice shatters it (frost then
-# kinetic), and a spiral carrying chain links its arcs on the first shot. Storm
-# Lattice is combat's to draw; Thermal Shock is covered by build_synergy_test.
-
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -76,7 +67,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# Back to a clean stage start, a quiet ball on the flat top shelf, and a fresh hand.
 func _begin(scenario: Array) -> void:
 	_game.player.release_grapple()
 	_game.flow.retry_stage()
@@ -232,7 +222,5 @@ func _finish() -> bool:
 	return true
 
 
-# Synergy hits under their own strike kind. Any "slam" here would be a synergy borrowing
-# the landing verb (FIXWAVE build [C]), so it counts as -1 and fails the check.
 func _synergy_hits() -> int:
 	return -1 if _struck.has("slam") else _struck.get("synergy", 0)

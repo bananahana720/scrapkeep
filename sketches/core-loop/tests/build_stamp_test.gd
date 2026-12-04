@@ -4,10 +4,6 @@ const BuildStamp := preload("res://src/core/build_stamp.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Game := preload("res://src/game.gd")
 
-# The build stamp (build_stamp.gd): BUILD.txt as sketch:export writes it, the checkout fallback in
-# each shape git keeps HEAD (detached, loose ref, packed ref, worktree), what the player reads, the
-# boot log line, and the settings page carrying it under Back.
-
 const SHA := "8180ec6c0f3a4b5d6e7f8091a2b3c4d5e6f70812"
 const OTHER := "24ebf5e8aa11bb22cc33dd44ee55ff6600778899"
 const BUILD_TXT := "commit: %s\ndirty: %s\nbuilt: 20261108T190700\ngodot: 4.7.2.stable\nstems: 12 from /x/music_ace\nboss smoke brindle PASS\nwin proof: not run (pass --win-proof)\n"
@@ -42,13 +38,11 @@ func _exports() -> void:
 	_t.eq("export line", BuildStamp.line(clean), "SCRAPKEEP_BUILD commit=%s dirty=false built=20261108T190700 source=export" % SHA)
 	_put(exe.path_join("BUILD.txt"), BUILD_TXT % [SHA, "true"])
 	_t.eq("dirty label", BuildStamp.label(BuildStamp.read_from(exe, "")), "Build 8180ec6-dirty · 8 Nov 2026")
-	# A macOS .app: the executable in Contents/MacOS, the stamp in Contents/Resources.
 	var app := _dir.path_join("Scrapkeep.app/Contents")
 	_put(app.path_join("Resources/BUILD.txt"), BUILD_TXT % [OTHER, "false"])
 	DirAccess.make_dir_recursive_absolute(app.path_join("MacOS"))
 	_t.eq("mac app stamp", BuildStamp.read_from(app.path_join("MacOS"), ""),
 		{"commit": OTHER, "dirty": false, "built": "20261108T190700", "source": "export"})
-	# The editor app (a project folder is passed) and a folder that is not a .app never read Resources.
 	_t.eq("editor app ignores Resources", BuildStamp.read_from(app.path_join("MacOS"), _dir.path_join("no-checkout/sketches/core-loop"))["source"], "none")
 	var loose_bin := _dir.path_join("bin/Contents")
 	_put(loose_bin.path_join("Resources/BUILD.txt"), BUILD_TXT % [OTHER, "false"])
@@ -75,7 +69,6 @@ func _checkouts() -> void:
 	_put(packed.path_join(".git/HEAD"), "ref: refs/heads/main\n")
 	_put(packed.path_join(".git/packed-refs"), "# pack-refs with: peeled fully-peeled sorted\n%s refs/heads/main-old\n%s refs/heads/main\n" % [OTHER, SHA])
 	_t.eq("packed ref", BuildStamp.checkout_commit(packed), SHA)
-	# A worktree: .git is a file naming its folder under the main repo, which holds the refs.
 	var tree := _dir.path_join("tree")
 	var main_git := ProjectSettings.globalize_path(loose.path_join(".git"))
 	_put(tree.path_join(".git"), "gitdir: %s\n" % main_git.path_join("worktrees/tree"))
@@ -84,7 +77,6 @@ func _checkouts() -> void:
 	_put(loose.path_join(".git/refs/heads/unit"), OTHER + "\n")
 	_t.eq("worktree", BuildStamp.checkout_commit(tree), OTHER)
 	_t.eq("no repo", BuildStamp.checkout_commit(_dir.path_join("nowhere")), "")
-	# The sketch sits two folders under the repo root.
 	var stamp := BuildStamp.read_from(_dir.path_join("nowhere"), loose.path_join("sketches/core-loop"))
 	_t.eq("checkout stamp", stamp, {"commit": SHA, "dirty": false, "built": "", "source": "checkout"})
 	_t.eq("checkout label", BuildStamp.label(stamp), "Dev build 8180ec6")

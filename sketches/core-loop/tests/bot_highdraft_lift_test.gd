@@ -102,7 +102,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# Wall time is receipt data only; case budgets always use physics delta.
 func _wall_msec() -> int:
 	var ticking := SimClock.ticks
 	SimClock.ticks = false

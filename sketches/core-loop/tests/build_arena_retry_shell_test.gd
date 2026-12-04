@@ -5,13 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 
-# The ball's accreted shell after an arena retry (FIXWAVE, build side). A crane steals
-# mass in the fight and the shell drops a class; the player dies and presses R, and
-# the run restores the stolen mass silently. The shell must show the restored class and
-# chunk count at once, not the robbed ones.
-
-# The legacy final-stage rule runs on a three-stage double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -52,7 +45,6 @@ func _physics_process(_delta: float) -> bool:
 	flow.press_start()
 	flow.choose_class(0)
 	flow.enter_stage(3, Vector3(0.0, 0.0, 16.0), false)
-	# 480 mass is class 2 at 1 + mass/450; losing 450 drops it to class 1.
 	run.add_scrap(480, _game.player.ball_position())
 	flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	var entry_class: int = run.heft_class()

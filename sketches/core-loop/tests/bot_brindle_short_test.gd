@@ -7,28 +7,9 @@ const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
-# Brindle's hull fills its posture bar on the square of punch over plating 110, so a bare ball
-# (heft 1, punch about 45 at the top roll) glances off it, and the Furnace slag drains heft that
-# far. The park seed-2 runs of Tally, Tarn and Demolitions then stalled at the 420 s boss cap
-# (PARK-BOSS). The cause was the hull's collider: it stayed at the arena centre while the ship
-# moved, so the hull the ball saw took no contact. The run starts normally at heft 1, jumps to
-# stage 2, enters the arena and jumps to the phase; the bot must take the phase's chunk inside
-# the cap, and the hull's physics body must stand where its node stands.
-#
-# The claim is that a bare ball CAN break each phase, so each pilot plays SEEDS side by side and the phase passes when
-# any seed takes the chunk inside the cap; every seed must keep the hull's body on its node and stay a bare ball. One
-# seed was a pin on chaos: the bowl entry's move from 210 to 245 degrees (PR 753) flipped seed 2 from a take to a
-# death, while across seeds 1 to 6 the new entry took 7 of 12 phases and the old one 2 of 12, with the first hit no
-# earlier (12 Nov). A hull the ball cannot touch takes no chunk on any seed.
-#
-# Evidence limit: four seeds and one pilot per phase, entered with a placed ball; it says a bare ball can break the
-# phase, not how often, how a full run reaches it or how it feels.
-
 const SEEDS := [1, 2, 3, 4]
 const JUMP_STAGE := 2
 const HEFT_MAX := 1.3
-# Float tolerance on the 1.30 limit, not a looser rule (the phase 2 tally peak printed 1.30 when the
-# run's discovery bursts still counted; with the codex seen it reads 1.00, scrapkeep#231).
 const HEFT_EPS := 0.005
 const CASES := [
 	{"phase": 2, "pilot": "tally", "cap_s": 120.0},
@@ -48,8 +29,6 @@ var _seed := 0
 
 
 func _initialize() -> void:
-	# The phases run in a fixed-90-fps child with hit-stop on the tick count, as bot_run.gd plays:
-	# on the wall clock the phase 2 peak heft moved with CPU load (1.12 to 1.30 on one commit).
 	if not OS.get_cmdline_user_args().has("--child"):
 		var jobs: Array = SEEDS.map(func(s): return {"script": "res://tests/bot_brindle_short_test.gd", "args": ["--child", "--seed=%d" % s]})
 		var results := ChildRuns.run(jobs, 300.0)
@@ -104,12 +83,6 @@ func _physics_process(delta: float) -> bool:
 			_boss = _game.ctx.boss
 			_boss.jump_to_phase(int(c["phase"]))
 			_chunks = int(_boss.chunks_left())
-			# A bare ball has not grown. A run's first discovery of each codex entry pays a scrap
-			# burst (flow.discovery_burst, 40 at stage 2), and which tricks a bot happens to set off
-			# first moves with any physics change: Tally's set piece and its cash-in paid 80 and took
-			# the peak from 1.30 to 1.36 once spawned enemies entered physics where they stand
-			# (scrapkeep#231). So the phase starts with the run's codex already seen; kill scrap
-			# still counts.
 			for id in _game.ctx.codex._entries:
 				_game.ctx.codex._run_seen[id] = true
 		else:
