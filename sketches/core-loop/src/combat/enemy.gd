@@ -172,7 +172,7 @@ static func is_ordinary_kind(enemy_kind: String) -> bool:
 
 
 func is_fleet_husk_eligible() -> bool:
-	if ringed_out or is_in_group(Groups.SPECTATOR):
+	if ringed_out:
 		return false
 	if not is_ordinary_kind(kind):
 		return false

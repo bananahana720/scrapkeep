@@ -52,7 +52,6 @@ func run(t) -> void:
 	t.eq("Groups.WORLD_TELEGRAPHS", Groups.WORLD_TELEGRAPHS, "world_telegraphs")
 	t.eq("Groups.THREAT", Groups.THREAT, "threat")
 	t.eq("Groups.TELEGRAPH", Groups.TELEGRAPH, "telegraph")
-	t.eq("Groups.SPECTATOR", Groups.SPECTATOR, "spectator")
 	t.eq("Groups.ALLY_ZONE", Groups.ALLY_ZONE, "ally_zone")
 	t.eq("Groups.SLUICE_VALVE_BITE", Groups.SLUICE_VALVE_BITE, "sluice_valve_bite")
 	t.eq("Groups.WORD_KEEP_CLEAR", Groups.WORD_KEEP_CLEAR, "word_keep_clear")
@@ -140,7 +139,7 @@ func _raw_groups_and_layers(t) -> void:
 		SourceScan.matching(t, ["res://src"], "get_nodes_in_group\\(Groups\\.ENEMY\\)").size() >= 20)
 
 	var values: Array = (Groups as Script).get_script_constant_map().values()
-	t.eq("Groups holds twelve group names", values.size(), 12)
+	t.eq("Groups holds eleven group names", values.size(), 11)
 	for value in values:
 		if String(value) in SHARED_WORDS:
 			continue
