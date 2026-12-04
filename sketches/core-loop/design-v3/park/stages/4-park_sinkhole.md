@@ -25,10 +25,10 @@ Terms used once and kept: a **lava tube** is a cave a lava river left when its c
 | Warden | kind `swarm` (the swarm remnant), mounting `sinkhole`, variant `brood` (both today's, `alpha_defs.gd` `DEFS`) |
 | Time of day | `afternoon` (fixed) |
 | Weather | cave mist always; a monsoon cell from clock tier 2 |
-| Landmark | the sinkhole, 250 m across and 120 m deep at (0, 350), open to the sky, with a uranium-glass green (#9dff3c) light column 140 m tall (PARK.md:377) |
+| Landmark | the sinkhole, 250 m across and 120 m deep at (0, 350), open to the sky, with a uranium-glass green (#9dff3c) light column 140 m tall (PARK.md section 6) |
 | Park | 1.6 km square; a basalt plateau with a cinder cone in the north, cut by lava tubes, mine drifts and flooded caverns |
 | Historical round-2 lines, unqualified | Six pilot paths 1974.8 to 2209.7 m, Warden arrival medians 69.96 to 103.11 s; floor 2030.7 m, 100.36 s (section 9) |
-| Roof share | 50% or more of every measured line runs under a roof (PARK.md:583 asks for 40%) |
+| Roof share | 50% or more of every measured line runs under a roof (PARK.md section 6 asks for 40%) |
 | Draft size | 29 row families that expand to 60 park rows, 5 events, 5 homes, 8 contraptions, 2 weather rows, 3 activities, 17 routes |
 
 ## 1. Landform and society layer
@@ -53,9 +53,9 @@ The granaries sit in the trench wall off every measured line, a quiet side loop 
 
 **The sinkhole.** A round collapse 250 m across that opens the plateau to the sky. Its walls are layered basalt over pale limestone, streaked with mineral stain, with the miners' timber gallery ring at the 100 m mark and the caisson's flooded pool in the middle. From the plateau you cannot see into it, so the landmark is its light column: a uranium-glass green beam 4 m wide (start) rising from the nest to `sight_top` [0, 140, 388], 140 m above the plain. The column is the brood's light, not daylight, so it reads as "the Warden is there" and never as a floor telegraph (section 8).
 
-**The mounting (`sinkhole`).** The brood nests on the sinkhole's south wall at [0, -99, 388], over the pool's south edge, 21 m above the pool floor. It does not move (`warden.path` is empty). Its guard is a lamp swarm, as today's `brood` variant already makes it (`guard_kind()` in `src/combat/warden.gd`). The mounting's one mechanism is PARK.md's (PARK.md:427): **the pool rises one step per chunk lost**, 5 m a step (start), lifting the fight floor toward the nest: floor y -120, then -115, -110, -105. The break floods the pool to the gallery ring (y -100), and the bay docks over the water. The kind sheet ([swarm.md](../../wardens/swarm.md) section 3.2) holds the full rule, including the hold that keeps a step from rising under the ball.
+**The mounting (`sinkhole`).** The brood nests on the sinkhole's south wall at [0, -99, 388], over the pool's south edge, 21 m above the pool floor. It does not move (`warden.path` is empty). Its guard is a lamp swarm, as today's `brood` variant already makes it (`guard_kind()` in `src/combat/warden.gd`). The mounting's one mechanism is PARK.md's (section 7): **the pool rises one step per chunk lost**, 5 m a step (start), lifting the fight floor toward the nest: floor y -120, then -115, -110, -105. The break floods the pool to the gallery ring (y -100), and the bay docks over the water. The kind sheet ([swarm.md](../../wardens/swarm.md) section 3.2) holds the full rule, including the hold that keeps a step from rising under the ball.
 
-**Fight floor.** The pool's floor is a shallow bowl under 1.2 m of water at most, so a ball rolls through and keeps planar speed (PARK.md:294). The gallery ring is a 15 m wide timber shelf all the way round, a wall ride that circles the pool. A ball carves the ring, drops off its inner edge onto the pool floor for a ram or a slam, and climbs back out by the pump-gallery ramp (after the boiler blows), the rim zip's end, a harpoon swing, or the pulse's 10 m/s lift (`warden.gd` `PULSE_LIFT`).
+**Fight floor.** The pool's floor is a shallow bowl under 1.2 m of water at most, so a ball rolls through and keeps planar speed (PARK.md section 4, and section 13, item 3). The gallery ring is a 15 m wide timber shelf all the way round, a wall ride that circles the pool. A ball carves the ring, drops off its inner edge onto the pool floor for a ram or a slam, and climbs back out by the pump-gallery ramp (after the boiler blows), the rim zip's end, a harpoon swing, or the pulse's 10 m/s lift (`warden.gd` `PULSE_LIFT`).
 
 **Bay and gates.** Gate slot (0, 305) on the gallery ring's north side, facing -z toward the arriving ball. The bay docks at (0, 320), 15 m from the gate and inside the gates' 110 m hold (`LOST_BEYOND` in `src/build/reward_gates.gd`).
 
@@ -187,7 +187,7 @@ Five rows, all four families, as shipped in `src/world/park/park_sinkhole.json` 
 | `cenote_drain` | drain, natural | `west_cenote` (-318, -205) | clock tier 3 | 5 s, `drain_gurgle`, on bar | the cenote drains 1.2 m over 12 s for 60 s | opens `cenote_floor` | 12 m |
 | `pump_boiler` | boiler_burst, industrial | `pump_gallery` (60, 350) | Warden phase `chunk_2` | 5 s, `boiler_pressure`, on bar | steam cone 24 by 10 m, 6 damage, 8 s; swaps in `pump_gallery_ramp` | opens `pump_ramp` | 14 m |
 
-**Why these, measured.** Pilot median great-room arrival ranges from 43.81 s to 73.44 s in the qualified round-4 dataset in section 9. The tier-1 cave-in site stays off every measured line. Its authored role is to open `plateau_drop` for a second lap or a roaming player; the terrain-effect failure below remains a shared-owner blocker. Checks against the momentum rules (PARK.md:308):
+**Why these, measured.** Pilot median great-room arrival ranges from 43.81 s to 73.44 s in the qualified round-4 dataset in section 9. The tier-1 cave-in site stays off every measured line. Its authored role is to open `plateau_drop` for a second lap or a roaming player; the terrain-effect failure below remains a shared-owner blocker. Checks against the momentum rules (PARK.md section 5):
 
 - The cave-in's site sits 70 to 90 m west of the west breakthrough (Tarn's lower tube), off every measured line; `hold_clear_m` 20 holds the fall while a ball is within 20 m (`_park_clear` in `src/world/event_director.gd`), and no route closes.
 - The eruption waits for clock tier 2, then gives at least an 8 s telegraph and waits for a bar and its hold rules. The slowest pilot median great-room arrival is 73.44 s in section 9; the vault sits about 50 m west of the Cannon line.
@@ -416,7 +416,7 @@ Short field notes in the deep works' existing voice (the `lore.dig_depths` rows 
 | `mining_wall_rule` | `main_tube_lower_1` | Shift rule, lower tubes: walk the wall. Floor's been taking boots. |
 | `mining_rope_rings` | `main_tube_lower_4` | Rigging note: rings go up on the band. Nobody hangs a rope over a floor that bites. |
 
-The `ref_` fragment describes the work and speaks for no living people (PARK.md section 4). `mining_pump_caisson` foreshadows the Warden's mechanism, and `ancient_brood_count` picks up the deep works' existing brood lines (`lore.dig_depths.note.6` and `lore.park_sinkhole.intro.warden` in `lore_rows.gd`). The existing codex entries this stage teaches stay: `lure_bloom`, `bore_breach`, `burrow_lane`, `awaiting_operator` and the variant's `brood_dark` (PARK.md:431).
+The `ref_` fragment describes the work and speaks for no living people (PARK.md section 4). `mining_pump_caisson` foreshadows the Warden's mechanism, and `ancient_brood_count` picks up the deep works' existing brood lines (`lore.dig_depths.note.6` and `lore.park_sinkhole.intro.warden` in `lore_rows.gd`). The existing codex entries this stage teaches stay: `lure_bloom`, `bore_breach`, `burrow_lane`, `awaiting_operator` and the variant's `brood_dark` (PARK.md section 7).
 
 ## 12. What stays from today's stage
 
@@ -470,7 +470,7 @@ The west roof cave-in, frame 4 of the draft, announces at clock tier 1 and lands
 
 1. Same schema gaps as stage 3: rescue rows, vault, relic spot and breach caps (stage 3 page, section 14, question 1). `relic_spot` in `map_dig_deep.gd` places today's relic spot south of Kest's cage; KD4 confirms whether stage 4 keeps a rescue at all.
 2. Tube rows need a `y` profile along their length (mouth -12 m to ring -100 m). This draft uses one `y` per segment; the bake may want `y0` and `y1`.
-3. Roofed cells: the sight test excludes them (PARK.md:474), but the schema has no roof flag; `tunnel` and `flooded_cavern` rows could imply it.
+3. Roofed cells: the sight test excludes them (PARK.md section 8), but the schema has no roof flag; `tunnel` and `flooded_cavern` rows could imply it.
 4. KE-FORMS supplies `crust_crack` -> `crust_crack_landed` and `drain_gurgle` -> `drain_landed`. The shared WORLD_ROWS records drive sight and sound, and the scheduler maps each landing through PARK_LAND_FACTS. Section 5 records both rows' real-stage telegraphs and landings, the passing drain effect and the remaining shared cave-in effect failure. Music cues `drop_cave_in` and `drop_drain` remain the authored KE8 cues.
 5. Whether a lamp-swarm guard's scatter pays `GUARD_RACK_POSTURE` (`_on_guard_struck` in `warden.gd` checks `enemy.get("swarm")` and `guard.following()`, which a lamp guard may not expose) is unverified; the kind sheet's section 3 asks KF3 to check it.
 
