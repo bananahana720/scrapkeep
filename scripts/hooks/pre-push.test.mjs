@@ -704,6 +704,8 @@ test("a push to a landing line is compared with what that line held, even when a
 test("a push to a landing line is also compared with its merge base with the default branch, so an entry that landed unchecked is refused on the next push", () => {
   const { work, g, write, commit, change, landed, pushBaseline } = landingRepo();
   g("checkout", "-q", "-b", "gate");
+  write("moved/a.gd", "extends Node\n");
+  g("add", "moved/a.gd");
   const moved = change("an entry moves to another folder", ["b.gd", "c.gd", "moved/a.gd"]);
   g("push", "-q", "origin", "HEAD:refs/heads/entropy/gate");
   write("tools/run.sh", "echo next\n");
@@ -723,6 +725,7 @@ test("a push to a landing line is also compared with its merge base with the def
   assert.equal(quietFeature.ok, true);
   assert.ok(!quietFeature.ranLabels.includes("baseline"), quietFeature.ranLabels.join(", "));
 
+  g("mv", "moved/a.gd", "a.gd");
   const fix = change("the entry goes back", LISTED);
   assert.deepEqual(pushBaseline("refs/heads/entropy/gate", fix, moved), {
     ok: true,
