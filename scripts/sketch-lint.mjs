@@ -1129,14 +1129,46 @@ function strictResets(text, rel, driver) {
   if (!fromDriver) return values;
   const bodies = gdFunctions(text);
   const reached = new Set([...fromDriver.calls].filter((name) => bodies.has(name)));
+  const bound = [];
   for (const name of reached)
     for (const code of bodies.get(name))
-      for (const call of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)\s*\(/g))
-        if (bodies.has(call[1])) reached.add(call[1]);
+      for (const call of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)\s*\((?:([^()]*)\))?/g))
+        if (bodies.has(call[1])) {
+          reached.add(call[1]);
+          if (call[2]?.trim()) bound.push([call[1], call[2].split(",").map((arg) => arg.trim())]);
+        }
+  const assigned = (code) =>
+    [...code.matchAll(/(?<!\w)([A-Za-z_]\w*)\s*(?:(\.clear\(\))|=(?!=)\s*(.*))/g)].map((hit) => [
+      hit[1],
+      hit[2] ?? hit[3],
+    ]);
   for (const name of reached)
     for (const code of bodies.get(name))
-      for (const hit of code.matchAll(/(?<!\w)([A-Za-z_]\w*)\s*(?:(\.clear\(\))|=(?!=)\s*(.*))/g))
-        resetValue(values, hit[1], hit[2] ?? hit[3]);
+      for (const [target, value] of assigned(code)) resetValue(values, target, value);
+  for (const [name, args] of bound) {
+    const params = (
+      text.match(new RegExp(`${declPrefix}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? ""
+    )
+      .split(",")
+      .map((param) => param.trim().match(/^[A-Za-z_]\w*/)?.[0]);
+    for (const code of bodies.get(name)) {
+      const substituted = params.reduce(
+        (line, param, index) =>
+          param && index < args.length
+            ? line.replace(new RegExp(`(?<![\\w.])${param}(?!\\w)`, "g"), () => args[index])
+            : line,
+        code,
+      );
+      for (const [target, value] of assigned(substituted))
+        resetValue(
+          values,
+          target,
+          value
+            .replace(/^(.*?)\s+if\s+true\s+else\s.*$/, "$1")
+            .replace(/^.*?\s+if\s+false\s+else\s+(.*)$/, "$1"),
+        );
+    }
+  }
   return values;
 }
 
