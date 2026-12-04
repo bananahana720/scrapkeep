@@ -66,4 +66,4 @@ func _run(special: String, arm: String, seed_value: int, hull: float, clear: flo
 func _check(label: String, ok: bool) -> void:
 	if not ok:
 		_failures += 1
-	print("[%s] %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
