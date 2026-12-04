@@ -2,6 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
+const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
 
 var title := ""
@@ -19,10 +20,24 @@ var beacon_floor := 0.0
 var kickers: Array = []
 var gate_slots: Array = []
 var activity_sites: Array = []
+var swaps := {}
 var scatter := {
 	"kit": [], "relief": {}, "clear": {"spawn": 6.0, "beacon": 31.0, "vault": 11.0},
 	"clusters": 110, "edge_share": 0.6, "spacing": 9.0, "apron": 8.0, "mix": {}, "per_preset": {},
 }
+
+
+func apply_swap(id: String, changed: bool) -> void:
+	if not swaps.has(id):
+		return
+	for node in swaps[id]["after"]:
+		var home: Vector3 = node.get_meta("home")
+		node.position = GroundProfiles.parked(home, not changed)
+		node.visible = changed
+	for node in swaps[id]["before"]:
+		var home: Vector3 = node.get_meta("home")
+		node.position = GroundProfiles.parked(home, changed)
+		node.visible = not changed
 
 
 func off_line(p: Vector2) -> float:

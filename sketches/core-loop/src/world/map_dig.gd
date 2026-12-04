@@ -1,7 +1,6 @@
 extends "res://src/world/stage_map.gd"
 
 const Features := preload("res://src/world/features.gd")
-const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
 
 const UPPER_H := 12.0
@@ -20,7 +19,6 @@ const BREACH_PLATES := [
 ]
 
 var start_overlays: Array[String] = []
-var swaps := {}
 var contraptions: Array = []
 var rescue_sites: Array = []
 var breach_plates: Array = []
@@ -111,19 +109,6 @@ func build_props(parent: Node3D, _ground: Callable) -> void:
 		cover.name = "BreachPlate_%s" % plate["id"]
 		cover.set_meta("home", cover.position)
 		swaps[plate["id"]] = {"before": [cover], "after": []}
-
-
-func apply_swap(id: String, changed: bool) -> void:
-	if not swaps.has(id):
-		return
-	for node in swaps[id]["after"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, not changed)
-		node.visible = changed
-	for node in swaps[id]["before"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, changed)
-		node.visible = not changed
 
 
 func _plate_at(x: float, z: float):
