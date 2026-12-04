@@ -7,15 +7,6 @@ const ANNOTATION := "(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*"
 const FORBIDDEN := "(?m)\\b(?:pre)?load\\s*\\(|\\.new\\s*\\(|^\\s*" + ANNOTATION + "static\\s+" + ANNOTATION + "var\\b"
 
 
-class Recorder:
-	var failed: Array[String] = []
-
-	func check(label: String, ok: bool, _detail: String = "") -> bool:
-		if not ok:
-			failed.append(label)
-		return ok
-
-
 func _hits(t, body: String) -> Array[String]:
 	var out: Array[String] = []
 	for hit in SourceScan.search(t, body, FORBIDDEN):
@@ -39,7 +30,7 @@ func run(t) -> void:
 	t.eq("fixture control: a material held in a constant is found", _hits(t, "const GLOW := StandardMaterial3D.new ()\n"), [".new ("])
 	t.eq("fixture control: a colour constant and a pure function pass", _hits(t, "const SAND := Color(\"d2c5a5\")\n\n\nstatic func live(_c = null) -> Color:\n\treturn SAND\n"), [])
 	var missing := PALETTE.get_base_dir().path_join("no_such_palette.gd")
-	var rec := Recorder.new()
+	var rec := SourceScan.Recorder.new()
 	_guard(rec, missing)
 	t.eq("the guard fails when it reads no file", rec.failed, ["source scan reads " + missing, "core palette reads"])
 	_guard(t, PALETTE)
