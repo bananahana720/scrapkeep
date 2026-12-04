@@ -387,7 +387,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_deep` (`alpha_def
 | Great room | the filter half-opens and the reverb widens to the cavern | a big room sounds big |
 | Lower tubes | a 2-bar riser as the tube's end brightens | the sinkhole is the stage's big drop |
 | Gallery ring | the filter opens fully on the downbeat you burst onto the ring; the light column's `landmark_hum` sits under the band | sky, sound and landmark arrive together |
-| Warden engaged | the lamp guard's own sound, then the swarm's G5 buzz locking into D5 G5 C6 F6 on each pulse (`SOUND-STORY.md:60`); the swarm never enters the band (`SOUND-STORY.md:69`, `280`) | the enemy's music is its own sound |
+| Warden engaged | the lamp guard's own sound, then the swarm's G5 buzz locking into D5 G5 C6 F6 on each pulse (`SOUND-STORY.md` section 2, the swarm row); the swarm never enters the band (`SOUND-STORY.md` section 7, W5 audio) | the enemy's music is its own sound |
 | Each chunk lost | the pool rises one step with a low water swell, and the locked chord loses its top voice | progress you can hear and see |
 | Break | the pool floods to the ring; the chord breaks into single detuned notes and stops; the band's next downbeat is the drop | the drop lands on the break |
 | Events | cave-in: low sub riser into a rock hit; barge: Brindle's anvil and brass (PARK.md section 5 rule 4); eruption: the swarm buzz rising; drain: a falling gurgle; boiler: the steam whistle into a percussion hit | one family, one sound |

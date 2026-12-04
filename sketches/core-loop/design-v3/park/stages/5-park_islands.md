@@ -583,7 +583,7 @@ Every pilot line sits inside PARK.md's ratio band of 1.3 to 2.0 (section 8). The
 
 ## 11. The music arc
 
-The stage keeps today's music: theme 2 with the `highdraft` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The Mind never enters the band (`SOUND-STORY.md:280`); its quote is a cue on the game frame (`SOUND-STORY.md:72`).
+The stage keeps today's music: theme 2 with the `highdraft` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The Mind never enters the band (`SOUND-STORY.md` section 7, W5 audio); its quote is a cue on the game frame (`SOUND-STORY.md` section 2, item 6).
 
 | Where or what | What you hear | Rule |
 | --- | --- | --- |
@@ -591,11 +591,11 @@ The stage keeps today's music: theme 2 with the `highdraft` ACE set (`DEFS` in `
 | Off the Lookout's lip | the launch is the build, the landing on the Saddle is the first drop | G9 |
 | The Fin Chute | the hats layer joins while you pump | G10, add a layer |
 | The fin nose flight | the longest build on the stage: the A7b9 holds through the air, the net landing resolves it | G2, G9 |
-| The Moorings, while a crew is live | the Fleet's anvil and brass, one layer per difficulty tick | `SOUND-STORY.md:74` |
+| The Moorings, while a crew is live | the Fleet's anvil and brass, one layer per difficulty tick | `SOUND-STORY.md` section 2, item 2 |
 | The cloud rise | `layer_cloud_pad` while it holds | weather `music_layer` |
 | The landmark approach | the landmark hum under the band (`landmark_hum`, a row of `WORLD_ROWS` in `src/core/event_kinds.gd`) | |
 | Engage | the Warden pivot | G3 |
-| Engage | the Mind's quote, once: your class motif inverted, last note flat, on sine, on the frame | `SOUND-STORY.md:61`; kind sheet section 6 |
+| Engage | the Mind's quote, once: your class motif inverted, last note flat, on sine, on the frame | `SOUND-STORY.md` section 2, the Mind's hands row; kind sheet section 6 |
 | Each charge | only the quote's wrong last note, held on sine for the 2 s charge, landing on the pulse as the island tips | kind sheet section 6 |
 | Half broken; three quarters | the key lift; the sinister break | G7 |
 | The break | the unseal drop, then the rice-cooker clear | G2, G9 |
@@ -604,7 +604,7 @@ Event cues (proposed ids for KE8's `CUES` table, PARK.md 2.4): `riser_natural` i
 
 ## 12. Codex fragments from the society layer
 
-Draft copy, one line each, in the voice of the lore lines (`SOUND-STORY.md:212-219`). Ids match the `fragment` fields.
+Draft copy, one line each, in the voice of the lore lines (the codex fragments in `SOUND-STORY.md` section 5). Ids match the `fragment` fields.
 
 | Id | Found at | Text (draft) |
 | --- | --- | --- |

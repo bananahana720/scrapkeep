@@ -340,18 +340,18 @@ The stage keeps its row: theme 0, `spillway` (the stage 1 row of `DEFS` in `alph
 | The canyon floor, first touch | The B section lands as the ball first reaches y 10 or lower (cue `canyon_floor`) |
 | Flood, flash flood | Stage-band riser over the lead, `drop_flood` on the landing (PARK.md section 5) |
 | Lightning | A stinger on the beat |
-| Dropship | Brindle's anvil and brass, one layer (SOUND-STORY.md:74) |
-| Vent pits wake | The reactor's Ab pedal under the band while the vent charges, the Geiger tick speeding toward the eruption (SOUND-STORY.md:59, 140). The first time the player hears the Warden's colour |
+| Dropship | Brindle's anvil and brass, one layer (SOUND-STORY.md section 2, item 2) |
+| Vent pits wake | The reactor's Ab pedal under the band while the vent charges, the Geiger tick speeding toward the eruption (SOUND-STORY.md section 2, the reactor row; section 3, Ancients). The first time the player hears the Warden's colour |
 | Powerhouse boiler | Steam whistle rising into a percussion hit |
 | Monsoon | `monsoon_pad` layer while live |
 | Warden engage | The Spillway pivot: half-note triplets, then four on the floor at 129 (MUSIC-GEMS.md:13) |
-| Each pulse charge | The Ab pedal for the 2 s charge (SOUND-STORY.md:69); the water sheet's rush lands with the pulse |
+| Each pulse charge | The Ab pedal for the 2 s charge (SOUND-STORY.md section 2, item 3); the water sheet's rush lands with the pulse |
 | Half broken, three quarters | The half-step lift, then the sinister break (MUSIC-GEMS.md:17) |
 | Break | The unseal drop, the cadence home; the launch over the crest rides the cadence |
 
 ## 11. Codex fragments from the society layer
 
-Draft text for the lore pass, in the tone of `SOUND-STORY.md:212`. Fragment ids are new; KD1 adds them through whatever fragment table the codex unit picks. The `ref_` texts describe technique only and need a fact check before they ship (PARK.md section 4).
+Draft text for the lore pass, in the tone of the codex fragments in `SOUND-STORY.md` section 5. Fragment ids are new; KD1 adds them through whatever fragment table the codex unit picks. The `ref_` texts describe technique only and need a fact check before they ship (PARK.md section 4).
 
 | Id | Found at | Draft text |
 | --- | --- | --- |

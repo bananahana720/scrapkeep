@@ -420,7 +420,7 @@ Actual current win-log scan: 3/3 logs inspected, 0 get_rid lines. Ruling 26 PASS
 
 ## 11. The music arc
 
-The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md:280`).
+The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS` in `src/core/alpha_defs.gd`; `ROWS` in `src/presentation/music_rows.gd`). The arc follows the gem rules: keep the core, escalate on game-state thresholds, add layers and never swap them, and land the payoff on the gameplay moment (G11, `src/presentation/MUSIC-GEMS.md`). The storm is the stage's drummer: every lightning strike lands on a downbeat as a drop. The Mind never enters the band (`SOUND-STORY.md` section 7, W5 audio).
 
 | Where or what | What you hear | Rule |
 | --- | --- | --- |
@@ -429,7 +429,7 @@ The stage keeps today's music: theme 2 with the `highdraft_crown` ACE set (`DEFS
 | The meander or the east wash | the bass line's pump layer joins | G10, add a layer |
 | Each needle strike | its land cue is a kick and crash on the bar the bolt lands on | G9, `on_bar` |
 | The cloudburst | `layer_rain_hats`: sixteenth hats while it holds | weather `music_layer` |
-| The Gauntlet, while a crew is live | the Fleet's anvil and brass | `SOUND-STORY.md:74` |
+| The Gauntlet, while a crew is live | the Fleet's anvil and brass | `SOUND-STORY.md` section 2, item 2 |
 | The landmark approach | the landmark hum under the band; the beam's hum rises as you near | `landmark_hum`, a row of `WORLD_ROWS` in `src/core/event_kinds.gd` |
 | Engage | the Warden pivot | G3 |
 | Each charge | only the quote's wrong last note, held on sine for the 2 s charge; the occupied perch hums under it | kind sheet section 6 |
@@ -446,7 +446,7 @@ Event cues (proposed ids for KE8's `CUES` table): `riser_natural` into `drop_lig
 
 ## 12. Codex fragments from the society layer
 
-Draft copy, one line each, in the voice of the lore lines (`SOUND-STORY.md:212-219`). Ids match the `fragment` fields.
+Draft copy, one line each, in the voice of the lore lines (the codex fragments in `SOUND-STORY.md` section 5). Ids match the `fragment` fields.
 
 | Id | Found at | Text (draft) |
 | --- | --- | --- |

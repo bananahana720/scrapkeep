@@ -272,7 +272,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_upper` (`DEFS` in
 | Rim haul ramp | a 2-bar riser while you climb nothing and see the rim come up | the pit reveal is the stage's big drop, on the crest |
 | Benches | a fill on each kicker launch; landings fall on downbeats (treads are two bars long) | form mirrors function: bench width is tempo |
 | Floor | bass forward; the headframe's `landmark_hum` fades in under the band | the landmark has a voice before the fight |
-| Warden engaged | the swarm's own G5 buzz plays over the band and locks into the quartal chord D5 G5 C6 F6 on each pulse (`SOUND-STORY.md:60`; kind sheet section 9) | the swarm never enters the band: its chord is its own sound (`SOUND-STORY.md:69`, `280`) |
+| Warden engaged | the swarm's own G5 buzz plays over the band and locks into the quartal chord D5 G5 C6 F6 on each pulse (`SOUND-STORY.md` section 2, the swarm row; kind sheet section 9) | the swarm never enters the band: its chord is its own sound (`SOUND-STORY.md` section 7, W5 audio) |
 | Each chunk lost | the locked chord loses its top voice (four chunks, four voices); the boiler's whistle rises into a hit on chunk 2 | progress you can hear |
 | Break | the chord breaks into single detuned notes and stops; the band's next downbeat is the drop | the drop lands on the break |
 | Events | slump: low sub riser into a dust hit; barge: Brindle's anvil and brass (PARK.md section 5 rule 4); eruption: the buzz rising; flood: a rising filtered pad | one family, one sound |
