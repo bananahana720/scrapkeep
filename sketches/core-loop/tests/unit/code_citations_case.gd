@@ -24,7 +24,7 @@ const CITING: Array[String] = [
 	"res://src/world/park/park_test.json",
 ]
 const ROOTS := ["res://src", "res://tools", "res://tests"]
-const LINE_CITATION := "[\\w/.]*\\.(?:gd|py|mjs|gdshader)(?::|#L)\\d+|`:\\d+"
+const LINE_CITATION := "[\\w/.]*\\.(?:gd|py|mjs|gdshader)(?::|#L)\\d+|`:\\d+|PARK\\.md(?::|#L)\\d+"
 const SHAPES := [
 	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
 	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
@@ -62,9 +62,9 @@ func run(t) -> void:
 
 
 func _check_plants(t, sources: Dictionary) -> void:
-	var lines := "`plated_brute.gd:12`, x.gd#L5 and `:20`, but `plated_brute.gd` `SLAM_RADIUS` names a symbol"
+	var lines := "`plated_brute.gd:12`, x.gd#L5, PARK.md:73, PARK.md#L7 and `:20`, but `plated_brute.gd` `SLAM_RADIUS` names a symbol"
 	t.eq("line rule catches each line form and passes a name", _line_tokens(t, "plant", lines),
-		["plant plated_brute.gd:12", "plant x.gd#L5", "plant `:20"] as Array[String])
+		["plant plated_brute.gd:12", "plant x.gd#L5", "plant PARK.md:73", "plant PARK.md#L7", "plant `:20"] as Array[String])
 	var names := "(burrower.gd _on_slammed) (burrower.gd _no_such_name) `guard_kind()` in `src/combat/warden.gd`, " \
 		+ "`guard_kind`() in `src/combat/warden.gd`, `terrain.gd` `grid_height` and `no_such_file.gd` `grid_height`"
 	var planted := _citations(t, "plant", names)
