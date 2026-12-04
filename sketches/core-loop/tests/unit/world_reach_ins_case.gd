@@ -9,6 +9,8 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const GUARDED := ["world/events/event_ground.gd", "world/park/park_map.gd", "world/park/park_schema.gd", "world/park/park_recipes.gd", "world/park/park_placement.gd",
 	"world/activity_view.gd", "world/event_director.gd", "world/park/park_terrain.gd", "presentation/park_sites.gd"]
 const PRELOAD_ALIAS := "const\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:?=\\s*preload\\(\"res://src/([a-z0-9_/]+\\.gd)\"\\)"
+const STRING_REACH := "\\.(?:get|set|call|callv|call_deferred|set_deferred|has_method)\\(\\s*[&^]?\"_[a-z]"
+const HOST_REACH := "host\\._[a-z]|\\._sync_dressing\\b"
 
 
 func run(t) -> void:
@@ -51,6 +53,16 @@ func run(t) -> void:
 		t.check("src/ preloads %s under an alias" % module, not names.is_empty(), "no alias found")
 		t.eq("no %s reach-ins in src/ through %s" % [module, names],
 			SourceScan.matching(t, src, "(?<![A-Za-z0-9_])(?:%s|(?:pre)?load\\(\"res://src/%s\"\\))\\._[a-z]" % ["|".join(names), module.replace(".", "\\.")]), [])
+	t.eq("only bake_warm.gd reaches a private member by string name in src/presentation and src/ui",
+		SourceScan.matching(t, ["res://src/presentation", "res://src/ui"], STRING_REACH), ["res://src/presentation/bake_warm.gd"])
+	t.eq("fixture control: the string-reach pattern finds a planted get and set and passes a tween and a dictionary has",
+		SourceScan.search(t, "\tvar nodes = module.get(\"_part_nodes\")\n\tdrop.set(&\"_cartridge_node\", model)\n\ttween.tween_property(self, \"_pop\", 1.0, 0.2)\n\tif row.has(\"_meta\"):\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
+		[".get(\"_p", ".set(&\"_c"])
+	t.eq("no host._ or ._sync_dressing reach-ins in src/",
+		SourceScan.matching(t, src, HOST_REACH), [])
+	t.eq("fixture control: the host-reach pattern finds a planted host._ and ._sync_dressing and passes the public names",
+		SourceScan.search(t, "\thost._frame()\n\tref.get_ref()._sync_dressing()\n\thost.frame()\n\thost.sync_dressing()\n", HOST_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
+		["host._f", "._sync_dressing"])
 	t.eq("no screens._press reach-ins in src/",
 		SourceScan.matching(t, src, "screens\\._press\\b"), [])
 	t.eq("only map_gorge.gd names _polyline_channel in src/",

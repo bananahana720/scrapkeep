@@ -260,8 +260,8 @@ static func dress_consumable_drop(drop: Node3D) -> bool:
 	if socket == null:
 		model.position = Vector3.UP * 0.45
 	host.add_child(model)
-	if drop.get("_cartridge_node") != null or drop.has_method("step"):
-		drop.set("_cartridge_node", model)
+	if drop.has_method("hold_cartridge"):
+		drop.hold_cartridge(model)
 	drop.set_meta("w50_dressed", true)
 	return true
 

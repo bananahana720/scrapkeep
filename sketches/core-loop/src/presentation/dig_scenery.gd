@@ -341,7 +341,7 @@ class GroundBeds extends Node:
 	var view: MeshInstance3D
 	var material: Material
 
-	func _sync_dressing() -> void:
+	func sync_dressing() -> void:
 		if view != null and material != null:
 			view.material_override = material
 
