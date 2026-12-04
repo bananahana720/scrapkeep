@@ -255,6 +255,8 @@ test("evaluateHookOutcome waives OVER_BUDGET with PASS_UNDER_LOAD only when ok a
   assert.equal(failedHighLoad.status, "FAIL");
 });
 
+const noDatedRecords = () => ({ ok: true, ranLabels: [] });
+
 test("executeHookPlan runs all planned checks strictly with zero skipped checks and fails on missing bins", () => {
   const ran = [];
   const resAll = executeHookPlan(
@@ -273,6 +275,7 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
       exists: () => true,
       ensureModules: () => ({ ok: true }),
       readPushed: (_head, files) => files.map(() => ""),
+      dated: noDatedRecords,
       spawn: (cmd, args) => {
         ran.push([cmd, ...args]);
         return { status: ran.length === 1 ? 1 : 0 };
@@ -306,11 +309,13 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
       exists: () => false,
       ensureModules: () => ({ ok: false }),
       errLog: () => {},
+      dated: noDatedRecords,
       spawn: () => ({ status: 0 }),
     },
   );
   assert.equal(missingBins.ok, false);
   assert.deepEqual(missingBins.ranLabels, ["oxfmt/oxlint(missing)", "sketch:lint"]);
+  assert.throws(() => executeHookPlan([], {}), /dated is not a function/);
 });
 
 test("rangeBase is the remote tip for an update and the parent of the oldest unpushed commit for a new branch", () => {
@@ -359,6 +364,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: (line) => errors.push(line),
+    dated: noDatedRecords,
   });
   assert.equal(grown.ok, false);
   assert.deepEqual(grown.ranLabels, ["baseline"]);
@@ -367,6 +373,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: () => assert.fail("no growth to report"),
+    dated: noDatedRecords,
   });
   assert.equal(shrunk.ok, true);
   const swapErrors = [];
@@ -374,6 +381,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: (line) => swapErrors.push(line),
+    dated: noDatedRecords,
   });
   assert.equal(swapped.ok, false);
   assert.match(
@@ -384,6 +392,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: () => assert.fail("an offence that moved with a split file inside its directory"),
+    dated: noDatedRecords,
   });
   assert.equal(split.ok, true);
   assert.deepEqual(asked, ["base..grown", "base..shrunk", "base..swapped", "base..split"]);
@@ -391,6 +400,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames: (base, head) => renames[head],
     errLog: () => assert.fail("a renamed file's entry is not growth"),
+    dated: noDatedRecords,
   });
   assert.equal(moved.ok, true);
 });
@@ -412,6 +422,7 @@ test("executeHookPlan compares a plan with its default-branch base too, once, wh
         return new Map();
       },
       errLog: (line) => errors.push(line),
+      dated: noDatedRecords,
     });
     return { ...ran, asked, errors: errors.join("\n") };
   };
@@ -475,6 +486,7 @@ const runPushed = (work, pushed, options = {}) =>
     spawn: quiet,
     ensureModules: () => {},
     errLog: () => {},
+    dated: noDatedRecords,
     ...options,
   });
 
@@ -743,7 +755,12 @@ test("the default-branch base of a landing push fails when git fails or gives no
   assert.equal(mainBase({ ...gate, remoteRef: "refs/tags/stage/x" }, { cwd: work }), null);
   g("checkout", "-q", "--orphan", "lonely");
   const lonely = change("no history shared with main", LISTED);
-  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work }), null);
+  const said = [];
+  const errLog = (line) => said.push(line);
+  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work, errLog }), null);
+  assert.deepEqual(said.splice(0), [
+    `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`,
+  ]);
   assert.throws(
     () => mainBase({ ...gate, localSha: "f".repeat(40) }, { cwd: work }),
     /git merge-base --all f+ .*failed/,
@@ -751,13 +768,10 @@ test("the default-branch base of a landing push fails when git fails or gives no
   const nowhere = mkdtempSync(path.join(os.tmpdir(), "pre-push-no-repo-"));
   scratchDirs.push(nowhere);
   assert.throws(() => mainBase(gate, { cwd: nowhere }), /git for-each-ref .* failed/);
-  const fakeGit = (mergeBase) => (_cmd, args) =>
-    args[0] === "for-each-ref"
-      ? {
-          status: 0,
-          stdout: "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n",
-        }
-      : mergeBase;
+  const fakeGit =
+    (reply, refs = "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n") =>
+    (_cmd, args) =>
+      args[0] === "for-each-ref" ? { status: 0, stdout: refs } : reply;
   assert.throws(
     () => mainBase(gate, { spawn: fakeGit({ status: 0, stdout: "\n" }) }),
     /git merge-base gave no commit id/,
@@ -766,16 +780,37 @@ test("the default-branch base of a landing push fails when git fails or gives no
     () => mainBase(gate, { spawn: fakeGit({ status: 1, stdout: "", stderr: "fatal: odd" }) }),
     /git merge-base .*failed: fatal: odd/,
   );
+  for (const [reply, wrong] of [
+    [{ status: 0, stdout: "\n" }, /git symbolic-ref gave no ref for origin\/HEAD: ""/],
+    [
+      { status: 1, stdout: "", stderr: "fatal: odd" },
+      /git symbolic-ref -q refs\/remotes\/origin\/HEAD failed: fatal: odd/,
+    ],
+    [
+      { status: 128, stdout: "", stderr: "fatal: not a git repository" },
+      /git symbolic-ref -q refs\/remotes\/origin\/HEAD failed: fatal: not a git repository/,
+    ],
+  ])
+    assert.throws(() => mainBase(gate, { spawn: fakeGit(reply, ""), errLog: assert.fail }), wrong);
   g("remote", "set-head", "origin", "--delete");
-  assert.equal(mainBase(gate, { cwd: work }), null, "no default branch known: no main comparison");
+  assert.equal(
+    mainBase(gate, { cwd: work, errLog }),
+    null,
+    "no default branch known: no main comparison",
+  );
+  assert.deepEqual(said, [
+    `pre-push: did not compare the lint lists of ${landed} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`,
+  ]);
 });
 
-function gatePushPasses(work, localSha, remoteSha) {
+function gatePushPasses(work, localSha, remoteSha, skipped) {
+  const said = [];
   const pushed = pushedChanges(
     parsePushStdin(`refs/heads/local ${localSha} refs/heads/entropy/gate ${remoteSha}`),
-    { cwd: work },
+    { cwd: work, errLog: (line) => said.push(line) },
   );
   assert.equal(pushed[0].mainBase, null);
+  assert.deepEqual(said, [skipped]);
   const errors = [];
   const ran = runPushed(work, pushed, {
     spawn: () => ({ status: 0 }),
@@ -796,13 +831,12 @@ test("a landing push with no single merge base with the default branch says in o
   g("checkout", "-q", "--orphan", "lonely");
   const lonely = change("no history shared with main", LISTED);
   assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work, errLog }), null);
-  assert.deepEqual(said, [
-    `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`,
-  ]);
-  gatePushPasses(work, lonely, landed);
+  const skipped = `pre-push: did not compare the lint lists of ${lonely} with the remote's default branch: it has no single merge base with refs/remotes/origin/main`;
+  assert.deepEqual(said, [skipped]);
+  gatePushPasses(work, lonely, landed, skipped);
 });
 
-test("a landing push when the remote names no default branch says in one line that it skipped that comparison, and passes", () => {
+test("a landing push when the remote names no default branch, or one this clone lacks, says in one line that it skipped that comparison and why, and passes", () => {
   const { work, g, write, commit, landed } = landingRepo();
   g("remote", "set-head", "origin", "--delete");
   write("tools/run.sh", "echo next\n");
@@ -810,10 +844,16 @@ test("a landing push when the remote names no default branch says in one line th
   const said = [];
   const gate = { localSha: next, remoteRef: "refs/heads/entropy/gate", remoteSha: landed };
   assert.equal(mainBase(gate, { cwd: work, errLog: (line) => said.push(line) }), null);
-  assert.deepEqual(said, [
-    `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`,
-  ]);
-  gatePushPasses(work, next, landed);
+  const skipped = `pre-push: did not compare the lint lists of ${next} with the remote's default branch: the remote names no default branch (git remote set-head origin --auto)`;
+  assert.deepEqual(said, [skipped]);
+  gatePushPasses(work, next, landed, skipped);
+
+  g("remote", "set-head", "origin", "main");
+  g("update-ref", "-d", "refs/remotes/origin/main");
+  assert.equal(mainBase(gate, { cwd: work, errLog: (line) => said.push(line) }), null);
+  const dangling = `pre-push: did not compare the lint lists of ${next} with the remote's default branch: origin/HEAD names refs/remotes/origin/main, which this clone does not have (git fetch origin, or git remote set-head origin --auto)`;
+  assert.deepEqual(said, [skipped, dangling]);
+  gatePushPasses(work, next, landed, dangling);
 });
 
 test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {
@@ -1101,6 +1141,7 @@ test(
           'executeHookPlan([{ jsFiles: ["scripts/a.mjs"], head: "HEAD", modes: new Map() }], {',
           "  exists: () => true,",
           "  ensureModules: () => {},",
+          "  dated: () => ({ ok: true, ranLabels: [] }),",
           '  readPushed: (_head, files) => files.map(() => "export {};\\n"),',
           "  spawn: () =>",
           '    spawnSync("/bin/sh", ["-c", "echo in a child call; exec sleep 30"], {',
