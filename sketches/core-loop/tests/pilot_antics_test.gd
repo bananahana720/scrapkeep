@@ -378,10 +378,10 @@ func _deck(game, display) -> void:
 	display._step_antics()
 	_t.check("a crew pilot is out mid-move", antics[turn].out)
 	display.active = false
-	display._sync_dressing()
+	display.sync_dressing()
 	_t.check("a deck stopped mid-move puts its pilot back in", not antics[turn].out)
 	display.active = true
-	display._sync_dressing()
+	display.sync_dressing()
 	Comfort.reduced_motion = true
 	display._clock = mid
 	display._step_antics()

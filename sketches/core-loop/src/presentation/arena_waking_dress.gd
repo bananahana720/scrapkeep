@@ -115,7 +115,7 @@ static func attach(owner_module):
 	return dress
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	_core_key.shadow_enabled = true
 	_core_key.spot_angle = LIGHTS.core_key_low.angle if GraphicsPreset.current == "low" else LIGHTS.core_key.angle
 

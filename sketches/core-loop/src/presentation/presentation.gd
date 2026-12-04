@@ -393,7 +393,7 @@ func hide_ui() -> void:
 		node.visible = false
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	if is_instance_valid(set_dressing):
 		set_dressing.free()
 	set_dressing = null

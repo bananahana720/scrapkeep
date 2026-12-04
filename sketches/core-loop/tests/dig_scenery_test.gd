@@ -235,7 +235,7 @@ func _run() -> void:
 	Preset.apply("target")
 	t.check("(4) the target look keeps the Dig stone slot resource (GraphicsPreset skips prebuilt slots)", ground_view.material_override == stone, str(ground_view.material_override))
 	ground_view.material_override = null
-	(stage_root.find_child("GroundBeds", true, false) as Node)._sync_dressing()
+	(stage_root.find_child("GroundBeds", true, false) as Node).sync_dressing()
 	t.check("(4) the beds stand in under the target preset too", ground_view.material_override == stone, str(ground_view.material_override))
 	Preset.apply(before)
 	t.check("(4) beds return after the target preset", ground_view.material_override == stone, str(ground_view.material_override))

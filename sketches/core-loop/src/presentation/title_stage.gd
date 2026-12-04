@@ -182,7 +182,7 @@ func show_flow(state: String) -> void:
 	stage.visible = active
 	if state != "title" and intro_playing():
 		intro.skip()
-	_sync_dressing()
+	sync_dressing()
 	if state == "title" and intro_autoplay and not _intro_tried and not intro_hold:
 		_intro_tried = true
 		_autoplay_intro.call_deferred()
@@ -234,7 +234,7 @@ func play_intro(id := "") -> bool:
 
 func _intro_finished(_id: String, _skipped: bool) -> void:
 	frame()
-	_sync_dressing()
+	sync_dressing()
 
 
 func _boss_met() -> void:
@@ -251,7 +251,7 @@ func set_camp_walk(on: bool) -> void:
 	show_flow(_flow_state)
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
 	var low := GraphicsPreset.current == "low"
 	viewport.msaa_3d = spec.msaa
