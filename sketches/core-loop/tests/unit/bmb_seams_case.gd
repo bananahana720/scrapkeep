@@ -42,21 +42,25 @@ const BALL_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\
 const PROBE_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe"
 const BALL_PLANT := "\tvar body = ball._" + "rigid\n\tvar look = ball.get(\"_" + "visual_root\")\n\tvar n = ball._rigid_count\n\t# ball._" + "rigid\n"
 const PROBE_PLANT := "\tball._" + "probe(Vector3.DOWN)\n\tvar p = ball.get(\"_" + "probe\")\n\t# ball._" + "probe()\n"
-const WARDEN_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock|charge_time|charge_len)\\b"
-const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\tvar spent = warden._" + "charge_time\n\tvar span = warden.get(\"_" + "charge_len\")\n\tvar spans = warden._charge_times\n\t# warden._" + "charging\n"
+const WARDEN_REACH := "(?m)(?:^(?![ \\t]*#)|\\G(?!^))[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock|charge_time|charge_len)\\b"
+const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\tvar spent = warden._" + "charge_time\n\tvar span = warden.get(\"_" + "charge_len\")\n\tvar spans = warden._charge_times\n\tvar left = warden._" + "charge_len - warden._" + "charge_time\n\t# warden._" + "charging\n"
 const WARDEN_ALLOWED := {
 	"res://tests/flume_line_posture_test.gd": ["charging", "charging"],
 	"res://tests/landing_shockwave_test.gd": ["charging"],
-	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charge_time", "charge_time", "charging"],
+	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charge_time", "charge_time", "charge_len", "charging"],
 	"res://tests/park_reactor_rhythm_test.gd": ["charging"],
 	"res://tests/player_fx_test.gd": ["charging"],
-	"res://tests/warden_bodies_test.gd": ["charge_time"],
-	"res://tests/warden_mantle_surface_test.gd": ["charging", "charge_time"],
+	"res://tests/warden_bodies_test.gd": ["charge_time", "charge_time", "charge_len"],
+	"res://tests/warden_mantle_surface_test.gd": ["charging", "charge_time", "charge_len"],
 	"res://tests/warden_posture_test.gd": ["charge_time"],
-	"res://tests/warden_reactor_test.gd": ["charge_time"],
+	"res://tests/warden_reactor_test.gd": ["charge_time", "charge_len"],
 	"res://tests/windup_rows_test.gd": ["charging", "charge_time", "charging", "charging"],
-	"res://tools/bot_driver.gd": ["charge_len"],
+	"res://tools/bot_driver.gd": ["charge_len", "charge_time"],
 }
+const CLOSED_REACH := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
+const CLOSED_PLANT := "\tx._pickup_material\n\tx._rest = 1\n\tx._takeover_cd\n\tx._refit()\n\tx._center\n\tx._dropping\n\tx.get(\"_look\")\n\tx.get(\"_kit\")\n\t# x._rest\n\tx.rest\n"
+const SETTER_WRITE := "(?m)^[^#\\n]*?((?:Parts\\.(?:seams|opened_items)|Synergies\\.table)(?:\\[[^\\]]+\\])?)\\s*=(?!=)"
+const SETTER_PLANT := "\tParts." + "seams = {}\n\tParts." + "opened_items[\"x\"] = true\n\tSynergies." + "table = {}\n\tif Parts.seams == {}:\n\tParts.set_seams({})\n\t# Parts." + "seams = {}\n\tvar a = 1 # Parts." + "seams = {}\n"
 
 
 func run(t) -> void:
@@ -157,8 +161,9 @@ func _check_closed_reach_ins(t) -> void:
 			"res://src/combat/foreman.gd",
 		],
 	}
-	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
-	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
+	t.eq("a planted closed reach-in of each kind is caught",
+		SourceScan.search(t, CLOSED_PLANT, CLOSED_REACH).map(func(m: RegExMatch): return m.get_string(1)), forbidden)
+	var candidates := SourceScan.matching(t, ["res://src"], CLOSED_REACH)
 	t.eq("the src reach-in scan finds exactly the allowed ._rest writers", candidates, allowed["._rest"])
 	var hits: Array = []
 	for path in candidates:
@@ -173,7 +178,7 @@ func _check_closed_reach_ins(t) -> void:
 					hits.append("%s:%d %s" % [path, i + 1, bad])
 	t.eq("zero unallowed cross-file ._ reach-ins across src", hits, [])
 	t.eq("a planted dotted and quoted Warden charge read is caught",
-		SourceScan.search(t, WARDEN_PLANT, WARDEN_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["charging", "pulse_clock", "charge_time", "charge_len"])
+		SourceScan.search(t, WARDEN_PLANT, WARDEN_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["charging", "pulse_clock", "charge_time", "charge_len", "charge_len", "charge_time"])
 	var warden_rows := SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], WARDEN_REACH)
 	var warden_reaches := {}
 	for path: String in warden_rows:
@@ -274,22 +279,10 @@ func _check_preload_and_seams_hygiene(t) -> void:
 
 
 func _check_explicit_setters(t) -> void:
-	var assign_pattern := "(Parts\\.(seams|opened_items)|Synergies\\.table)(\\[[^\\]]+\\])?\\s*=(?!=)"
-	var line_pattern := "(?m)^[^#\\n]*" + assign_pattern
-	var candidates := SourceScan.matching(t, ["res://src", "res://tests", "res://tools"], line_pattern)
-	var direct_writes: Array = []
-	for path in candidates:
-		if path in ["res://src/build/parts.gd", "res://src/build/synergies.gd"]:
-			continue
-		var text := SourceScan.text(t, path)
-		if text.is_empty():
-			return
-		var lines := text.split("\n")
-		for i in lines.size():
-			var code := _strip_comment(lines[i])
-			if not SourceScan.search(t, code, assign_pattern).is_empty():
-				direct_writes.append("%s:%d" % [path, i + 1])
-	t.eq("no file under src/tests/tools assigns Parts.seams, Parts.opened_items or Synergies.table", direct_writes, [])
+	t.eq("a planted write to each table is caught; a compare, a setter call and a comment are not",
+		SourceScan.search(t, SETTER_PLANT, SETTER_WRITE).map(func(m: RegExMatch): return m.get_string(1)), ["Parts.seams", "Parts.opened_items[\"x\"]", "Synergies.table"])
+	t.eq("no file under src/tests/tools assigns Parts.seams, Parts.opened_items or Synergies.table",
+		SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], SETTER_WRITE), {})
 	var prev_seams: Dictionary = Parts.seams.duplicate(true)
 	var prev_opened: Dictionary = Parts.opened_items.duplicate(true)
 	var prev_table = Synergies.table
