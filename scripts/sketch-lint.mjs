@@ -43,6 +43,7 @@ export const BASELINE_RULES = {
     keyOf: (item) => item.key,
     filesOf: (key) => [key.split(":")[0]],
   },
+  L27: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -1781,6 +1782,37 @@ const builtScreenClass = new RegExp(
   `\\b(${BUILT_SCREEN_CLASSES.join("|")})\\s*\\.\\s*new\\s*\\(`,
   "g",
 );
+const DRAWING_CLASSES = [
+  "Label3D",
+  "CanvasItem",
+  "Node2D",
+  "ImageTexture",
+  "\\w+Mesh",
+  "SurfaceTool",
+];
+const widgetClass = new RegExp(
+  `\\b(?:${SCREEN_CLASSES.filter((name) => !DRAWING_CLASSES.includes(name)).join("|")})\\b`,
+  "g",
+);
+const WIDGET_FREE_DIRS = LAYERS.slice(
+  1,
+  LAYERS.findIndex((layer) => layer.includes("presentation")),
+).flat();
+
+function classFindings(files, rule, namesIn, message) {
+  const findings = [];
+  for (const file of files) {
+    let tripleQuote = null;
+    for (const line of codeLines(file.text)) {
+      const scanned = scanGdLine(line.raw, tripleQuote);
+      tripleQuote = scanned.tripleQuote;
+      const named = [...new Set(namesIn(scanned.code))];
+      if (named.length > 0)
+        findings.push(finding(rule, file.path, line.number, message(named, srcDir(file.path))));
+    }
+  }
+  return findings;
+}
 
 export function lintL23(files, dir = "core") {
   const mine = files.filter((file) => srcRelPattern.test(file.path) && srcDir(file.path) === dir);
@@ -1793,30 +1825,38 @@ export function lintL23(files, dir = "core") {
         `read no scripts under src/${dir}, so L23 checked nothing; run the lint from a full checkout`,
       ),
     ];
-  const findings = [];
-  for (const file of mine) {
-    let tripleQuote = null;
-    for (const line of codeLines(file.text)) {
-      const scanned = scanGdLine(line.raw, tripleQuote);
-      tripleQuote = scanned.tripleQuote;
-      const named = [
-        ...new Set([
-          ...(scanned.code.match(screenClass) ?? []),
-          ...[...scanned.code.matchAll(builtScreenClass)].map((match) => `${match[1]}.new()`),
-        ]),
-      ];
-      if (named.length > 0)
-        findings.push(
-          finding(
-            "L23",
-            file.path,
-            line.number,
-            `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
-          ),
-        );
-    }
-  }
-  return findings;
+  return classFindings(
+    mine,
+    "L23",
+    (code) => [
+      ...(code.match(screenClass) ?? []),
+      ...[...code.matchAll(builtScreenClass)].map((match) => `${match[1]}.new()`),
+    ],
+    (named) =>
+      `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
+  );
+}
+
+export function lintL27(files) {
+  const mine = files.filter(
+    (file) => srcRelPattern.test(file.path) && WIDGET_FREE_DIRS.includes(srcDir(file.path)),
+  );
+  if (mine.length === 0)
+    return [
+      finding(
+        "L27",
+        "sketches/core-loop/src",
+        1,
+        `read no scripts under ${WIDGET_FREE_DIRS.map((dir) => `src/${dir}`).join(", ")}, so L27 checked nothing; run the lint from a full checkout`,
+      ),
+    ];
+  return classFindings(
+    mine,
+    "L27",
+    (code) => code.match(widgetClass) ?? [],
+    (named, dir) =>
+      `names ${named.join(", ")}, which only screen code needs; src/${dir} sits below presentation and ui (${LAYER_RECORD}).\n    Build the widget in presentation or ui and hand in what it needs, or move the script up; never list the file`,
+  );
 }
 
 const scriptAlias =
@@ -2253,23 +2293,23 @@ function walk(directory) {
   return walkSync(directory, { includeDirs: true });
 }
 
-function sources(directory, extensions) {
+function sources(directory, extensions, repoRoot = root) {
   return walk(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
     .map((entry) => ({
-      path: path.relative(root, entry.full).split(path.sep).join("/"),
+      path: path.relative(repoRoot, entry.full).split(path.sep).join("/"),
       text: readFileSync(entry.full, "utf8"),
     }));
 }
 
-export function lintSketch(sketch) {
-  const directory = path.join(root, "sketches", sketch);
+export function lintSketch(sketch, repoRoot = root) {
+  const directory = path.join(repoRoot, "sketches", sketch);
   const relative = `sketches/${sketch}`;
   const tuning = parseTuning(
     readFileSync(path.join(directory, "src", "movement", "tuning.gd"), "utf8"),
   );
   const findings = [];
-  const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
+  const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]), repoRoot);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     findings.push(...lintL17(file.path, file.text));
@@ -2280,7 +2320,7 @@ export function lintSketch(sketch) {
     }
   }
   if (sketch === "core-loop") findings.push(...lintL19(testFiles, relative));
-  for (const file of sources(path.join(directory, "tests"), new Set([".py", ".sh"]))) {
+  for (const file of sources(path.join(directory, "tests"), new Set([".py", ".sh"]), repoRoot)) {
     findings.push(...lintL17(file.path, file.text));
   }
   const lit = new Set();
@@ -2290,7 +2330,7 @@ export function lintSketch(sketch) {
       ? readFileSync(batchDriverPath, "utf8")
       : "";
   const driver = parseBatchDriver(driverText);
-  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
+  const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]), repoRoot);
   for (const file of srcFiles) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
@@ -2308,12 +2348,17 @@ export function lintSketch(sketch) {
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(...lintL14(file.path, rel, file.text, driver));
   }
-  for (const file of sources(path.join(directory, "src"), new Set([".json"]))) {
+  for (const file of sources(
+    path.join(directory, "src"),
+    new Set([".json", ".tscn", ".tres", ".gdshader", ".gdshaderinc"]),
+    repoRoot,
+  )) {
     findings.push(...lintL25(file.path, file.text));
   }
   const graph = buildScriptGraph(srcFiles);
   findings.push(...lintL16(srcFiles, graph));
-  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles));
+  if (sketch === "core-loop")
+    findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles), ...lintL27(srcFiles));
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
     const words = lintWords({
@@ -2326,7 +2371,7 @@ export function lintSketch(sketch) {
     findings.words = { read: words.read, total: words.total };
   }
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
-  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
+  const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS, repoRoot);
   for (const file of toolFiles) {
     findings.push(...lintL25(file.path, file.text));
     if (HOME_SCRIPT_EXTENSIONS.has(path.extname(file.path))) {
@@ -2335,6 +2380,9 @@ export function lintSketch(sketch) {
     if (sketch === "core-loop" && file.path.endsWith(".gd")) {
       findings.push(...lintL13(file.path, file.path.slice(relative.length + 1), file.text));
     }
+  }
+  for (const file of sources(path.join(directory, "tools"), new Set([".json"]), repoRoot)) {
+    findings.push(...lintL25(file.path, file.text));
   }
   if (sketch === "core-loop") {
     findings.push(...lintPreloadedTestSupport(testFiles, toolFiles, relative, driver));
@@ -2348,14 +2396,14 @@ export function lintSketch(sketch) {
   const flagFiles = [
     ...testFiles,
     ...toolFiles,
-    ...sources(path.join(root, "scripts"), SOURCE_EXTENSIONS).filter(
+    ...sources(path.join(repoRoot, "scripts"), SOURCE_EXTENSIONS, repoRoot).filter(
       (file) => !lintSelf.has(file.path) && launchesGame.test(file.text),
     ),
   ];
   findings.push(...lintL3(flagFiles, tuning));
   const tests = walk(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
-  findings.push(...lintTrackedUids(relative));
+  findings.push(...lintTrackedUids(relative, repoRoot));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");
   if (existsSync(quarantine)) {
     const names = new Set(
