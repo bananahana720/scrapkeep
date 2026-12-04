@@ -17,7 +17,7 @@ const DIRECTIONS: Array[Vector3] = [
 	Vector3(0.001, 1.0, 0.0005), Vector3(-0.0004, -1.0, 0.0009),
 	Vector3(0.9, 0.43588989, 0.0), Vector3(0.89, 0.45596052, 0.0), Vector3(2.5, -0.4, 7.0),
 ]
-const REFERENCE_PICK := "RIGHT if absf\\(\\w+\\.dot\\(Vector3\\.RIGHT\\)\\) < 0\\.9"
+const REFERENCE_PICK := "RIGHT if absf?\\(\\w+\\.dot\\(Vector3\\.RIGHT\\)\\) < \\d+(?:\\.\\d+)?"
 const REFERENCE_PICK_OWNERS := ["combat/dispatcher.gd", "core/math_util.gd", "presentation/craft/enemy_boss_craft.gd"]
 const STRUT_LINES := [
 	"var y := d.normalized()",
@@ -79,8 +79,10 @@ func run(t) -> void:
 	t.eq("EnemyBossCraft strut basis is MathUtil.basis_up turned a quarter about the direction", strut_off, [])
 	t.eq("EnemyBossCraft._strut_xf keeps its cross-first build", _has_lines(t, BOSS_CRAFT, STRUT_LINES), [])
 	t.eq("Dispatcher pod flight builds its basis the way _strut_xf does", _has_lines(t, DISPATCHER, POD_LINES), [])
+	t.eq("fixture control: a RIGHT reference pick is found with abs or absf and any threshold",
+		SourceScan.search(t, "var ref := Vector3.RIGHT if abs(d.dot(Vector3.RIGHT)) < 0.8 else Vector3.FORWARD\n", REFERENCE_PICK).size(), 1)
 	var pickers := SourceScan.matching(t, ["res://src"], REFERENCE_PICK).map(
 		func(p: String) -> String: return p.trim_prefix("res://src/"))
 	pickers.sort()
-	t.eq("only MathUtil and the two quarter-turn builds write \"Vector3.RIGHT if absf(<dir>.dot(Vector3.RIGHT)) < 0.9\"",
+	t.eq("only MathUtil and the two quarter-turn builds pick Vector3.RIGHT as the reference by a dot threshold",
 		pickers, REFERENCE_PICK_OWNERS)
