@@ -72,6 +72,21 @@ func text() -> String:
 	return str(shown) if showing() else ""
 
 
+func drawn_words() -> PackedStringArray:
+	return PackedStringArray([TIMES + str(shown)]) if showing() else PackedStringArray()
+
+
+func word_colors() -> Array[Color]:
+	if not showing():
+		return []
+	var color := tier_color(_tier)
+	if _tier_flash >= 0.0:
+		color = color.lerp(Palette.LEDGER_CREAM, 0.55 * (1.0 - _tier_flash / TIER_FLASH_S))
+	if _fall >= 0.0:
+		color.a = 1.0 - _fall / FALL
+	return [color]
+
+
 func current_tier() -> int:
 	return _tier
 

@@ -63,6 +63,7 @@ var _tweens: Array[Tween] = []
 func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
 	add_to_group(PlayerFx.KEEP_GROUP)
+	add_to_group(PlayerFx.FLOURISH_GROUP)
 	ctx = ctx_ref
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_layer = CanvasLayer.new()
@@ -245,7 +246,7 @@ func advance(delta: float) -> void:
 	for entry in _live.duplicate():
 		if clock >= float(entry.end):
 			_drop(entry)
-		elif String(entry.piece.kind) == "sfx_word":
+		elif String(entry.piece.kind) == "sfx_word" and is_instance_valid(entry.node) and entry.node.visible:
 			_place_word(entry.node, entry.piece)
 		elif String(entry.piece.kind) == "panels":
 			_reveal_panels(entry)
@@ -619,6 +620,19 @@ func keep_clear_rects() -> Array[Rect2]:
 	return out
 
 
+func word_rects(exclude = null) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for entry in _live:
+		if String(entry.piece.kind) != "sfx_word" or not is_instance_valid(entry.node) or not entry.node is Control:
+			continue
+		if exclude != null and entry.node == exclude:
+			continue
+		var node: Control = entry.node
+		if node.is_visible_in_tree():
+			out.append(node.get_global_rect().grow(PlayerFx.WORD_WARNING_GAP * 0.5))
+	return out
+
+
 func _place_word(label: Control, piece: Dictionary) -> bool:
 	var screen := _screen()
 	var share: Vector2 = piece.get("at_share", Vector2(0.62, 0.36))
@@ -631,18 +645,27 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 	var view := Rect2(PLAY_VIEW.position * screen, PLAY_VIEW.size * screen)
 	var asked := share * screen - label.size * 0.5
 	var gap := AVOID_GAP * _scale()
+	var pop_scale := 1.0 if reduced_motion else 1.5
+	var rot := absf(sin(label.rotation))
+	var extent := Vector2(label.size.x * pop_scale + label.size.y * pop_scale * rot,
+		label.size.y * pop_scale + label.size.x * pop_scale * rot)
+	var pad := (extent - label.size) * 0.5
 	var spots: Array[Vector2] = [asked, asked + Vector2(0.0, -label.size.y - gap), asked + Vector2(0.0, label.size.y + gap),
-		asked + Vector2(label.size.x + gap, 0.0), asked - Vector2(label.size.x + gap, 0.0)]
+		asked + Vector2(label.size.x + gap, 0.0), asked - Vector2(label.size.x + gap, 0.0),
+		asked + Vector2(0.0, extent.y + gap), asked - Vector2(extent.x + gap, 0.0), asked + Vector2(extent.x + gap, 0.0)]
 	var room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP) if is_inside_tree() else null
 	var avoid := _avoid_rects()
 	for i in spots.size():
 		var at := Vector2(clampf(spots[i].x, view.position.x, maxf(view.position.x, view.end.x - label.size.x)),
 			clampf(spots[i].y, view.position.y, maxf(view.position.y, view.end.y - label.size.y)))
 		var rect := Rect2(at, label.size)
+		var pop_rect := Rect2(at - pad, extent)
 		if avoid.any(func(r): return r.intersects(rect)):
 			continue
-		if room != null and not room.spot_free(rect):
-			continue
+		if room != null:
+			var free: bool = room.flourish_spot_free(rect, pop_rect, label) if room.has_method("flourish_spot_free") else room.spot_free(rect)
+			if not free:
+				continue
 		label.position = at
 		return true
 	return false

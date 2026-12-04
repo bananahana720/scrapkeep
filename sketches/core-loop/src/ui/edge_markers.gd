@@ -583,6 +583,20 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+func word_rects() -> Array[Rect2]:
+	return tag_rects()
+
+
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	for marker in _shown:
+		if String(marker.get("tag", "")) != "":
+			var c := Color(marker["color"], 1.0)
+			if not out.any(func(x: Color): return x.is_equal_approx(c)):
+				out.append(c)
+	return out
+
+
 static func tag_place(box: Rect2, tag: String, room: Rect2, taken: Array[Rect2], clear: Array[Rect2]) -> Dictionary:
 	for under in [false, true]:
 		var chip := tag_rect(box, tag, under)

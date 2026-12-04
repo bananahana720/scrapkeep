@@ -1899,6 +1899,13 @@ func cue_context() -> Dictionary:
 	return {"motif": _motif}
 
 
+func clear_sound_gap(sound := "") -> void:
+	if sound == "":
+		_last_start.clear()
+	else:
+		_last_start.erase(sound)
+
+
 func _admit(kind: String, sound: String, pitch: float) -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
@@ -3960,8 +3967,8 @@ func _guard_warning(enemy: Node3D, posture: float, staggered: bool) -> void:
 		_guard_warned.erase(id)
 		return
 	if posture >= GUARD_CRITICAL and not _guard_warned.has(id):
-		_guard_warned[id] = true
-		play("guard_critical")
+		if play("guard_critical"):
+			_guard_warned[id] = true
 
 
 func _guard_step_fell(enemy: Node3D, stagger_ended: bool) -> bool:

@@ -67,6 +67,8 @@ export function refusal(card) {
   const everything = Object.values(card).join(" ");
   if (/\b(built|done|fenced?|board-owned|owned|board thread's|waits on Andrew)\b/i.test(everything))
     return "built, done, fenced or owned elsewhere (see its row)";
+  if (/\bdesign call\b|\bwait(s|ing) on Andrew\b/i.test(everything))
+    return "design call waiting on Andrew (not an unattended writer card)";
   if (/PC lane run only/i.test(files))
     return "PC lane run: GPU timing or a rendered build, not a writer card";
   if (/\b(stills?|films?|strips?|capture)\b/i.test(proof))
@@ -115,9 +117,9 @@ function cardLines(card) {
     .map(([key, value]) => `${key[0].toUpperCase()}${key.slice(1)}: ${value}`);
 }
 
-export function writerPrompt(card, stage) {
+export function writerPrompt(card, baseRef) {
   return [
-    `Build Scrapkeep card ${card.id} from BACKLOG.md ("${card.section}") on this branch, which starts at origin/${stage}.`,
+    `Build Scrapkeep card ${card.id} from BACKLOG.md ("${card.section}") on this branch, which starts at ${baseRef}.`,
     ...cardLines(card),
     "Read AGENTS.md and the card's sources first. Touch only the named files and their tests.",
     "Record each taste call as a one-line assumption in the commit message.",
@@ -130,16 +132,26 @@ function shellQuote(text) {
   return `'${String(text).replace(/'/g, `'\\''`)}'`;
 }
 
-export function planCard(card, { stage, board }) {
+function remoteBranchOf(baseRef, fallback) {
+  return baseRef.startsWith("origin/") ? baseRef.slice("origin/".length) : fallback;
+}
+
+export function planCard(card, { stage, board, base }) {
   const targetStage = stage ?? "main";
+  const baseRef = base ?? `origin/${targetStage}`;
+  const prTarget = remoteBranchOf(baseRef, targetStage);
   const budget = BUDGETS[card.size];
   const slug = card.id.toLowerCase();
   const branch = `card/${slug}`;
   const worktree = `../scrapkeep-cards/${slug}`;
   const receipt = `artifacts/local/card-runner/${slug}.json`;
+  const baseCommand = baseRef.startsWith("origin/")
+    ? `git fetch origin ${prTarget} && git worktree add -b ${branch} ${worktree} ${baseRef}`
+    : `git worktree add -b ${branch} ${worktree} ${baseRef}`;
   return {
     id: card.id,
     branch,
+    base: baseRef,
     worktree,
     budget,
     steps: [
@@ -152,36 +164,36 @@ export function planCard(card, { stage, board }) {
       },
       {
         step: "base",
-        run: `git fetch origin ${targetStage} && git worktree add -b ${branch} ${worktree} origin/${targetStage}`,
+        run: baseCommand,
       },
       ...(board == null
         ? []
         : [
             {
               step: "claim",
-              run: `post one CLAIM comment on board #${board}: ${card.id}, ${branch}, base origin/${targetStage}, files ${card.files}`,
+              run: `post one CLAIM comment on board #${board}: ${card.id}, ${branch}, base ${baseRef}, files ${card.files}`,
             },
           ]),
       {
         step: "write",
         run:
-          `cd ${worktree} && timeout -k 60 ${budget.minutes}m claude -p ${shellQuote(writerPrompt(card, targetStage))} ` +
-          `--agent scrapkeep-writer --permission-mode auto --disallowedTools 'Bash(git push:*)' 'Bash(gh:*)' --max-budget-usd ${budget.usd} --output-format json`,
+          `cd ${worktree} && timeout -k 60 ${budget.minutes}m gemini -p ${shellQuote(writerPrompt(card, baseRef))} ` +
+          `--agent scrapkeep-writer --max-budget-usd ${budget.usd} --output-format json`,
       },
       {
         step: "gate",
-        run: `cd ${worktree} && npm run sketch:fast -- --base origin/${targetStage} --budget 600`,
+        run: `cd ${worktree} && npm run sketch:fast -- --base ${baseRef} --budget 600`,
       },
       {
         step: "review",
-        run: `claude -p <card + diff> --agent scrapkeep-reviewer-medium --max-budget-usd ${REVIEW_USD}; the last line is VERDICT: PASS or FAIL`,
+        run: `gemini -p <card + diff> --agent scrapkeep-reviewer-medium --max-budget-usd ${REVIEW_USD} --output-format json; the last line is VERDICT: PASS or FAIL`,
       },
       {
         step: "land if green",
         run:
           board == null
-            ? `git -C ${worktree} push -u origin ${branch}; open a draft PR against ${targetStage}`
-            : `git -C ${worktree} push -u origin ${branch}; open a draft PR against ${targetStage}; post READY on board #${board} with the receipt`,
+            ? `git -C ${worktree} push -u origin ${branch}; open a draft PR against ${prTarget}`
+            : `git -C ${worktree} push -u origin ${branch}; open a draft PR against ${prTarget}; post READY on board #${board} with the receipt`,
       },
       {
         step: "stop if red",
@@ -197,7 +209,7 @@ export function selectCards(cards, { ids, section }) {
   return section ? cards.filter((card) => card.section === section) : cards;
 }
 
-export function plan({ backlog, state, ids, section, limit, taken = new Set() }) {
+export function plan({ backlog, state, ids, section, limit, base, taken = new Set() }) {
   const stage = openStage(state);
   const board = liveBoard(state);
   let runnable = 0;
@@ -210,15 +222,17 @@ export function plan({ backlog, state, ids, section, limit, taken = new Set() })
     runnable += 1;
     return limit && runnable > limit
       ? { id: card.id, skip: `past --limit ${limit}` }
-      : planCard(card, { stage, board });
+      : planCard(card, { stage, board, base });
   });
   return { stage, board, cards: planned };
 }
 
 export function render(result) {
   const stageLabel = result.stage ?? "main";
+  const firstBase = result.cards.find((card) => card.base)?.base;
+  const baseNote = firstBase && firstBase !== `origin/${stageLabel}` ? ` from ${firstBase}` : "";
   const boardLabel = result.board == null ? "no live board" : `board #${result.board}`;
-  const lines = [`Dry run on ${stageLabel} (${boardLabel}). Nothing was run.`, ""];
+  const lines = [`Dry run on ${stageLabel}${baseNote} (${boardLabel}). Nothing was run.`, ""];
   for (const card of result.cards) {
     if (card.skip) {
       lines.push(`${card.id}: skipped, ${card.skip}`, "");
@@ -244,16 +258,22 @@ function sh(command, args, { cwd, timeoutMinutes, input } = {}) {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
-  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+  return {
+    status: result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+    error: result.error?.message ?? null,
+  };
 }
 
-export function claudeJson(stdout, capUsd) {
+export function agentJson(stdout, capUsd) {
   try {
     const parsed = JSON.parse(stdout.trim().split("\n").pop());
-    const cost = Number(parsed.total_cost_usd);
+    const rawCost = parsed.total_cost_usd ?? parsed.cost_usd;
+    const cost = rawCost == null ? NaN : Number(rawCost);
     return {
       cost: Number.isFinite(cost) ? cost : capUsd,
-      text: String(parsed.result ?? ""),
+      text: String(parsed.result ?? parsed.text ?? parsed.response ?? ""),
       error: Boolean(parsed.is_error),
     };
   } catch {
@@ -278,10 +298,14 @@ export function reviewPrompt(card, diff) {
 }
 
 function runCard(card, planned, { stage, cardsRoot, receipts }) {
+  const targetStage = stage ?? "main";
+  const baseRef = planned.base ?? `origin/${targetStage}`;
+  const geminiBin = process.env.SCRAPKEEP_GEMINI_BIN || "gemini";
   const worktree = path.resolve(cardsRoot, card.id.toLowerCase());
   const receipt = {
     id: card.id,
     branch: planned.branch,
+    base: baseRef,
     worktree,
     budget: planned.budget,
     started: new Date().toISOString(),
@@ -305,20 +329,16 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     return receipt;
   };
 
-  const fetched = sh("git", ["fetch", "-q", "origin", stage], { timeoutMinutes: 5 });
-  if (fetched.status !== 0) {
-    note("base", false, `fetch failed: ${fetched.stderr}`);
-    return finish("stopped: could not fetch the stage");
+  if (baseRef.startsWith("origin/")) {
+    const fetched = sh("git", ["fetch", "-q", "origin", baseRef.slice("origin/".length)], {
+      timeoutMinutes: 5,
+    });
+    if (fetched.status !== 0) {
+      note("base", false, `fetch failed: ${fetched.stderr}`);
+      return finish("stopped: could not fetch the stage");
+    }
   }
-  const base = sh("git", [
-    "worktree",
-    "add",
-    "-q",
-    "-b",
-    planned.branch,
-    worktree,
-    `origin/${stage}`,
-  ]);
+  const base = sh("git", ["worktree", "add", "-q", "-b", planned.branch, worktree, baseRef]);
   note(
     "base",
     base.status === 0,
@@ -328,17 +348,12 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   const baseHead = sh("git", ["-C", worktree, "rev-parse", "HEAD"]).stdout.trim();
 
   const write = sh(
-    "claude",
+    geminiBin,
     [
       "-p",
-      writerPrompt(card, stage),
+      writerPrompt(card, baseRef),
       "--agent",
       "scrapkeep-writer",
-      "--permission-mode",
-      "auto",
-      "--disallowedTools",
-      "Bash(git push:*)",
-      "Bash(gh:*)",
       "--max-budget-usd",
       String(planned.budget.usd),
       "--output-format",
@@ -346,7 +361,11 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     ],
     { cwd: worktree, timeoutMinutes: planned.budget.minutes },
   );
-  const writer = claudeJson(write.stdout, planned.budget.usd);
+  if (write.error) {
+    note("write", false, `gemini invocation failed: ${write.error}`);
+    return finish("stopped: gemini runner unavailable");
+  }
+  const writer = agentJson(write.stdout, planned.budget.usd);
   receipt.cost += writer.cost;
   receipt.writer = writer.text;
   const head = sh("git", ["-C", worktree, "rev-parse", "HEAD"]).stdout.trim();
@@ -365,11 +384,10 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   receipt.head = head;
 
   sh("npm", ["ci", "--silent"], { cwd: worktree, timeoutMinutes: 10 });
-  const gate = sh(
-    "npm",
-    ["run", "sketch:fast", "--", "--base", `origin/${stage}`, "--budget", "600"],
-    { cwd: worktree, timeoutMinutes: 40 },
-  );
+  const gate = sh("npm", ["run", "sketch:fast", "--", "--base", baseRef, "--budget", "600"], {
+    cwd: worktree,
+    timeoutMinutes: 40,
+  });
   const gateLine =
     (gate.stdout + gate.stderr)
       .split("\n")
@@ -378,9 +396,9 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   note("gate", gate.status === 0, gateLine);
   if (gate.status !== 0) return finish("fast lane red; branch kept local");
 
-  const diff = sh("git", ["-C", worktree, "diff", `origin/${stage}...HEAD`]).stdout;
+  const diff = sh("git", ["-C", worktree, "diff", `${baseRef}...HEAD`]).stdout;
   const review = sh(
-    "claude",
+    geminiBin,
     [
       "-p",
       reviewPrompt(card, diff),
@@ -393,7 +411,11 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
     ],
     { cwd: worktree, timeoutMinutes: 20 },
   );
-  const reviewer = claudeJson(review.stdout, REVIEW_USD);
+  if (review.error) {
+    note("review", false, `gemini invocation failed: ${review.error}`);
+    return finish("stopped: gemini reviewer unavailable");
+  }
+  const reviewer = agentJson(review.stdout, REVIEW_USD);
   receipt.cost += reviewer.cost;
   receipt.review = reviewer.text;
   const verdict = reviewer.error ? "NONE" : reviewVerdict(reviewer.text);
@@ -442,23 +464,55 @@ export function runQueue(
   return { spent, done };
 }
 
-function parseArgs(argv) {
+function currentBranch() {
+  const head = sh("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const name = head.stdout.trim();
+  return head.status === 0 && name && name !== "HEAD" ? name : null;
+}
+
+export function parseArgs(argv) {
   const options = { json: false };
+  const nextArg = (flag, index) => {
+    if (index + 1 >= argv.length) {
+      if (flag === "--base") throw new Error("--base takes a non-empty ref");
+      throw new Error(`${flag} takes a value`);
+    }
+    return argv[index + 1];
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === "--cards") options.ids = argv[++index].split(",").map((id) => id.trim());
-    else if (arg === "--section") options.section = argv[++index];
-    else if (arg === "--limit") options.limit = Number(argv[++index]);
-    else if (arg === "--json") options.json = true;
+    if (arg === "--cards") {
+      options.ids = nextArg(arg, index)
+        .split(",")
+        .map((id) => id.trim());
+      index += 1;
+    } else if (arg === "--section") {
+      options.section = nextArg(arg, index);
+      index += 1;
+    } else if (arg === "--limit") {
+      options.limit = Number(nextArg(arg, index));
+      index += 1;
+    } else if (arg === "--base") {
+      options.base = nextArg(arg, index);
+      index += 1;
+    } else if (arg === "--json") options.json = true;
     else if (arg === "--run") options.run = true;
-    else if (arg === "--taken") options.taken = takenIds(readFileSync(argv[++index], "utf8"));
-    else if (arg === "--max-total-usd") options.maxTotalUsd = Number(argv[++index]);
-    else if (arg === "--cards-root") options.cardsRoot = argv[++index];
-    else throw new Error(`unknown option ${arg}`);
+    else if (arg === "--taken") {
+      options.taken = takenIds(readFileSync(nextArg(arg, index), "utf8"));
+      index += 1;
+    } else if (arg === "--max-total-usd") {
+      options.maxTotalUsd = Number(nextArg(arg, index));
+      index += 1;
+    } else if (arg === "--cards-root") {
+      options.cardsRoot = nextArg(arg, index);
+      index += 1;
+    } else throw new Error(`unknown option ${arg}`);
   }
   if (!options.ids && !options.section) throw new Error("name --cards or --section");
   if (options.limit !== undefined && !(Number.isInteger(options.limit) && options.limit > 0))
     throw new Error("--limit takes a positive whole number");
+  if (options.base !== undefined && !options.base.trim())
+    throw new Error("--base takes a non-empty ref");
   if (options.maxTotalUsd !== undefined && !(options.maxTotalUsd > 0))
     throw new Error("--max-total-usd takes a positive number");
   return options;
@@ -467,7 +521,12 @@ function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const backlog = readFileSync(BACKLOG_FILE, "utf8");
-  const result = plan({ backlog, state: readFileSync(STATE_FILE, "utf8"), ...options });
+  const state = readFileSync(STATE_FILE, "utf8");
+  if (options.base === undefined && openStage(state) === "main") {
+    const branch = currentBranch();
+    if (branch && branch !== "main") options.base = branch;
+  }
+  const result = plan({ backlog, state, ...options });
   if (options.run) {
     process.stdout.write(`${render(result).replace("Nothing was run.", "Running.")}\n`);
     const { spent } = runQueue(result, parseCards(backlog), options);

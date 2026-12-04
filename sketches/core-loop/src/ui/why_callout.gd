@@ -201,6 +201,9 @@ class Piece extends Control:
 	func drawn_words() -> PackedStringArray:
 		return PackedStringArray([label]) if label != "" else PackedStringArray()
 
+	func word_colors() -> Array[Color]:
+		return [color.lightened(0.35)] if label != "" else []
+
 	func _draw() -> void:
 		var p := clampf(age / RUN, 0.0, 1.0)
 		var fade := clampf((1.0 - p) / 0.2, 0.0, 1.0)

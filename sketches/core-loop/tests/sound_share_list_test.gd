@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const Audio := preload("res://src/presentation/audio.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -202,6 +203,17 @@ func _bank() -> void:
 		var seconds := float(SfxBank.samples(id).size()) / float(SfxBank.RATE)
 		var peak := Synth.wav_peak(SfxBank.stream(id))
 		_t.check("bank: %s renders non-silent and under 1.5 s" % id, peak >= 0.1 and seconds > 0.02 and seconds < 1.5, "peak %.3f, %.3f s" % [peak, seconds])
-		_t.check("bank: %s keeps a voice limit and a gap" % id, SfxBank.VOICE_LIMIT.has(id) or id == "evolution_fired", id)
+		_t.check("bank: %s keeps a voice limit and a gap" % id,
+			(SfxBank.VOICE_LIMIT.has(id) and SfxBank.MIN_GAP_MS.has(id) and int(SfxBank.MIN_GAP_MS[id]) > 0) or id == "evolution_fired", id)
 	_t.check("bank: the loop ran over every sound", looped == ids.size(), str(looped))
 	_t.check("bank: the beacon chime is keyed, the thud and creak are not", "beacon_open_chime" in SfxBank.KEYED_SOUNDS and not "drop_thud" in SfxBank.KEYED_SOUNDS and not "guard_creak" in SfxBank.KEYED_SOUNDS)
+	var audio := Audio.new()
+	audio.engine = preload("res://src/presentation/music_engine.gd").new()
+	audio.sound_ready = true
+	var first_ok: bool = audio.play("guard_critical")
+	var blocked_ok: bool = not audio.play("guard_critical")
+	audio.clear_sound_gap("guard_creak")
+	var retry_ok: bool = audio.play("guard_critical")
+	audio.free()
+	_t.check("W1-119: Audio.play enforces MIN_GAP_MS and admits again once clear", first_ok and blocked_ok and retry_ok,
+		"first=%s blocked=%s retry=%s" % [first_ok, blocked_ok, retry_ok])

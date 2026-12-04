@@ -317,7 +317,7 @@ static func warm_views(glyphs: String) -> Array[Node3D]:
 func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_LIFE, size := 1.0) -> bool:
 	if root == null or not root.is_inside_tree() or text == "":
 		return false
-	if not force and (_clock - _last_word < WORD_GAP or Density.live().value >= 0.7):
+	if not force and _clock - _last_word < WORD_GAP:
 		return false
 	var font: Font = ThemeDB.fallback_font
 	var probe: Label3D = _words[0]["node"]
@@ -328,12 +328,17 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
 	var room = _room
 	if room != null:
-		if not force and not room.candy_room():
+		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
+		if not gate_ok:
 			return false
 		var spot = _free_spot(room, width_px, at, size)
 		if spot == null:
-			return false
-		at = spot
+			if not force:
+				return false
+		else:
+			at = spot
+	elif not force and Density.live().band()["max"] > 0.7:
+		return false
 	_last_word = _clock
 	var slot: Dictionary = _words[_word_next]
 	_word_next = (_word_next + 1) % _words.size()
@@ -350,6 +355,25 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	_draw_word(slot)
 	_note("word", text, at)
 	return true
+
+
+func word_rects(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if cam == null:
+		return out
+	for slot in _words:
+		if slot["t"] >= slot["life"] or not slot["node"].visible:
+			continue
+		var label: Label3D = slot["node"]
+		var at := label.global_position
+		if cam.is_position_behind(at):
+			continue
+		var px := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
+		var half := Vector2(float(slot["width_px"]) * label.pixel_size * label.scale.x, label.font_size * label.pixel_size * label.scale.y) * px * 0.5
+		var r := Rect2(cam.unproject_position(at) - half, half * 2.0)
+		if r.has_area():
+			out.append(r.grow(PlayerFx.WORD_WARNING_GAP * 0.5))
+	return out
 
 
 func candy_alive() -> int:
@@ -372,9 +396,11 @@ func _free_spot(room, width_px: float, at: Vector3, size: float):
 	var px_per_m := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
 	var half := Vector2(width_px * label.pixel_size * fitted * px_per_m, label.font_size * label.pixel_size * fitted * px_per_m) * 0.5
 	var centre := cam.unproject_position(shown)
+	var avoid: Array[Rect2] = room.fight_avoid_rects(cam) if room != null and room.has_method("fight_avoid_rects") else ([] as Array[Rect2])
 	for step in SPOT_STEPS:
 		var move: Vector2 = step * half * 2.0
-		if room.spot_free(Rect2(centre + move - half, half * 2.0)):
+		var rect := Rect2(centre + move - half, half * 2.0)
+		if room.spot_free(rect) and not avoid.any(func(r: Rect2): return r.intersects(rect)):
 			if move == Vector2.ZERO:
 				return at
 			return cam.project_position(cam.unproject_position(at) + move, maxf(depth, cam.near + 0.1))

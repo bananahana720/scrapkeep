@@ -6,6 +6,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -109,6 +110,8 @@ var _seals_seen := {}
 var _weak_last := {}
 var _stall_s := 0.0
 var _stall_clock_seen := 0.0
+var _phases: FightPhases
+var _preview: Node3D = null
 
 
 func setup(ctx_ref) -> void:
@@ -134,6 +137,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_combo_left = -1
 	_stall_s = 0.0
 	_stall_clock_seen = 0.0
+	_phases = FightPhases.boss(BOSS_ID, ctx.events, FightPhases.BOSS_MAX)
+	_phases.enter(1, 0.0)
+	_clear_preview()
 	_dress = WakingDress.attach(self)
 	if weak.active():
 		_build_parts()
@@ -160,6 +166,8 @@ func exit_arena() -> void:
 	_dropped_at = -INF
 	_breach_floors.clear()
 	_clear_attacks()
+	_clear_preview()
+	_phases = null
 	landings.clear()
 	_family = ""
 	_last_warn = -INF
@@ -180,6 +188,9 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if not active() or not is_instance_valid(warden) or floors == null:
 		return
+	if _phases != null:
+		_phases.tick(clock)
+	_step_preview(delta)
 	_read_pulse()
 	floors.on_posture(shown_chunks_left())
 	while _queued < mini(floors.shattered, floors.floor_count()):
@@ -209,7 +220,11 @@ func _physics_process(delta: float) -> void:
 		if not set_piece and ball_p.y < _top() - PAD_THICK:
 			var vel: Vector3 = ctx.player.state.velocity
 			ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))
-	phase = clampi(floors.shattered + 1, 1, WakingAttacks.PIT_PHASE)
+	var next_phase := clampi(floors.shattered + 1, 1, WakingAttacks.PIT_PHASE)
+	if next_phase > phase:
+		_enter_phase(next_phase)
+	else:
+		phase = next_phase
 	var next_music_phase := floors.music_phase()
 	if next_music_phase > _music_phase_emitted:
 		_music_phase_emitted = next_music_phase
@@ -225,9 +240,10 @@ func _physics_process(delta: float) -> void:
 	_step_attacks(delta)
 	if not active() or not is_instance_valid(warden):
 		return
-	_lay_pending()
+	if not _in_transition():
+		_lay_pending()
 	_set_plating()
-	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty():
+	if clock < Rules.INTRO_SECONDS or _dropping != 0 or not _drops.is_empty() or _in_transition():
 		return
 	_attack_clock -= delta
 	if _attack_clock > 0.0:
@@ -517,6 +533,76 @@ func _clear_attacks() -> void:
 	_pending.clear()
 
 
+func _in_transition() -> bool:
+	return _phases != null and _phases.in_transition()
+
+
+func preview() -> Node3D:
+	return _preview if is_instance_valid(_preview) else null
+
+
+func jump_to_phase(next: int) -> void:
+	if not active() or not is_instance_valid(warden) or floors == null:
+		return
+	var target := clampi(next, 1, WakingAttacks.PIT_PHASE)
+	var chunks := BossPosture.CHUNKS - (target - 1)
+	warden.posture_model().chunks = chunks
+	_chunks_lost_seen = BossPosture.CHUNKS - chunks
+	_phase_open_at = 0.0
+	floors.on_posture(shown_chunks_left())
+	_queued = mini(floors.shattered, floors.floor_count())
+	_drops.clear()
+	_dropping = 0
+	_drop_left = 0.0
+	for k in range(1, _queued + 1):
+		_free_body(_floor_bodies.get(k))
+		_floor_bodies.erase(k)
+	_seat_warden()
+	_enter_phase(target)
+
+
+func _enter_phase(next: int) -> void:
+	phase = clampi(next, 1, WakingAttacks.PIT_PHASE)
+	if _phases != null and phase <= FightPhases.BOSS_MAX:
+		_phases.enter(phase, clock)
+		_clear_attacks()
+		_show_preview(phase)
+
+
+func _show_preview(next: int) -> void:
+	_clear_preview()
+	if not _in_transition() or not next in [2, 3]:
+		return
+	var center := Vector3(_center.x, _top(), _center.z)
+	var desc := FightPhases.preview_descriptor(BOSS_ID, next, center, Vector3.FORWARD, PAD_RADIUS)
+	if desc.is_empty():
+		return
+	var beat: float = _phases.transition()
+	var h := Hazard.new()
+	h.ground = Callable(self, "ground_height_at")
+	h.color = Palette.SAND
+	if beat < Hazard.MIN_WARN:
+		h.warn_floor = 0.01
+	h.commit_annulus(String(desc["id"]), Hazard.Threat.Type.INSTANT, desc["at"], desc["band"], 0.0, beat, 0.01)
+	ctx.root.add_child(h)
+	_preview = h
+
+
+func _step_preview(delta: float) -> void:
+	if _preview == null:
+		return
+	if not is_instance_valid(_preview) or state != FIGHT or not _in_transition():
+		_clear_preview()
+	else:
+		_preview.step(delta)
+
+
+func _clear_preview() -> void:
+	if is_instance_valid(_preview):
+		_preview.queue_free()
+	_preview = null
+
+
 func _free_hazards(attack: Dictionary) -> void:
 	for h in attack["hazards"]:
 		if is_instance_valid(h):
@@ -546,6 +632,8 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 	if state == FIGHT:
 		_discover(CodexEntries.WAKING_FINAL_FLOOR, ctx.player.ball_position())
 	_clear_attacks()
+	_clear_preview()
+	_phases = null
 	super(at, scrap)
 
 

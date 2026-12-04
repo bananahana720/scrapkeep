@@ -1050,8 +1050,19 @@ func _haul_refusal() -> String:
 	return "unstaggered"
 
 
+var _harpoon_landing := false
+
+
 func line_stands() -> bool:
 	return kit.hooked
+
+
+func harpoon_landing() -> bool:
+	return _harpoon_landing
+
+
+func slam_key_busy() -> bool:
+	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
 
 func _read_ctrl(delta := 0.0) -> void:
@@ -1062,7 +1073,7 @@ func _read_ctrl(delta := 0.0) -> void:
 	var edge: bool = intent.brake_held and not _brake_was_held
 	_brake_was_held = intent.brake_held
 	var on_body: bool = kit.hooked and kit.on_body
-	kit.winching = kit.hooked and not on_body and intent.brake_held
+	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.brake_held
 	if edge and not _frozen:
 		if on_body and kit.line_state == Augments.LINE_LATCHED and Augments.holding(kit):
 			_fail("haul", "busy")
@@ -1073,6 +1084,8 @@ func _read_ctrl(delta := 0.0) -> void:
 			_fail("haul", _haul_refusal())
 		elif on_body:
 			_fail("haul", "committed")
+		elif kit.mounted:
+			_fail("haul", "busy")
 		elif kit.hooked:
 			if kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 					and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
@@ -1082,7 +1095,7 @@ func _read_ctrl(delta := 0.0) -> void:
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
 			kit.slam_buffer = Tuning.SLAM_BUFFER_S
-	if line_stands():
+	if line_stands() or kit.mounted:
 		_ctrl_claimed = true
 	if not intent.brake_held:
 		_ctrl_claimed = false
@@ -1903,7 +1916,9 @@ func _landing_force(kind: String, force: float) -> float:
 
 
 func _finish_landing(enemy: Node3D, closing: float) -> void:
+	_harpoon_landing = true
 	_on_slammed(ball_position(), closing, 1.0)
+	_harpoon_landing = false
 	var landed_on: Node3D = enemy if is_instance_valid(enemy) else null
 	events.harpoon_smashed.emit(landed_on, ball_position(), closing)
 	if not _bank_pending.is_empty():

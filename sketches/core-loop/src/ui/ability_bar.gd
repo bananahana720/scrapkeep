@@ -396,6 +396,28 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	var append_unique := func(c: Color) -> void:
+		var solid := Color(c, 1.0)
+		if not out.any(func(x: Color): return x.is_equal_approx(solid)):
+			out.append(solid)
+	for entry in slots:
+		if key_hidden(entry) or Keycap.words(entry["key"]).is_empty():
+			continue
+		var look := slot_look(entry)
+		var ink: Color = look["cap_ink"]
+		if bool(look["glyph"]):
+			append_unique.call(ink)
+		else:
+			append_unique.call(UiTokens.INK.lerp(ink, ink.a) if ink.a < 0.99 else ink)
+	if not slots.is_empty():
+		var fire_key := _fire_key()
+		if fire_key != "" and not Keycap.words(fire_key).is_empty():
+			append_unique.call(UiTokens.TEXT)
+	return out
+
+
 func _draw() -> void:
 	var rects := slot_rects()
 	for entry in slots:

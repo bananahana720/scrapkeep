@@ -67,7 +67,7 @@ func run(t) -> void:
 
 	var live := Palette.live()
 	var rivals := {"amber": Palette.AMBER, "rust": Palette.RUST, "hazard": Palette.HAZARD, "slate": Palette.SLATE,
-		"ancient blue": Palette.ANCIENT, "sandstone": Palette.SANDSTONE}
+		"slate ink": Palette.SLATE_INK, "ancient blue": Palette.ANCIENT, "sandstone": Palette.SANDSTONE}
 	var too_close: Array = []
 	for name in rivals:
 		var gap := _cie76(live, rivals[name])
@@ -82,15 +82,12 @@ func run(t) -> void:
 			slate_close.append("%s %.1f" % [name, gap])
 	t.check("slate sits clear of the warm colours and the ancients' blue", slate_close.is_empty(),
 		"slate is under %.0f CIE76 from: %s" % [MIN_SLATE_DISTANCE, slate_close])
-	var ink_close: Array = []
-	for name in ["amber", "rust", "hazard", "ancient blue", "sandstone"]:
-		var gap := _cie76(Palette.SLATE_INK, rivals[name])
-		if gap < MIN_SLATE_DISTANCE:
-			ink_close.append("%s %.1f" % [name, gap])
-	var steel_gap := _cie76(Palette.SLATE_INK, Palette.STEEL)
-	if steel_gap < MIN_INK_STEEL_DISTANCE:
-		ink_close.append("steel %.1f" % steel_gap)
+	var ink_close: Array = _slate_ink_gaps(Palette.SLATE_INK, rivals)
 	t.check("slate ink sits clear of the warm colours, the ancients' blue and worn steel", ink_close.is_empty(), "slate ink is too close to: %s" % [ink_close])
+	var near_steel := Palette.STEEL.lerp(Palette.SLATE_INK, 0.75)
+	var planted_close := _slate_ink_gaps(near_steel, rivals)
+	t.check("W1-119: planted near-miss slate ink fails the worn steel floor",
+		planted_close.any(func(msg: String): return msg.begins_with("steel ")), "planted %s" % [planted_close])
 	t.check("slate ink is slate's own hue, lighter", absf(Palette.SLATE_INK.h - Palette.SLATE.h) < 0.03 and Palette.SLATE_INK.v > Palette.SLATE.v,
 		"hue %.3f vs %.3f, value %.2f vs %.2f" % [Palette.SLATE_INK.h, Palette.SLATE.h, Palette.SLATE_INK.v, Palette.SLATE.v])
 	var not_mint: Array = []
@@ -256,6 +253,18 @@ func run(t) -> void:
 		if not EventKinds.ROWS.has(name):
 			unlisted.append(name)
 	t.check("each unheard grammar signal has its quiet row", unlisted.is_empty(), "no row: %s" % [unlisted])
+
+
+static func _slate_ink_gaps(ink: Color, against: Dictionary) -> Array:
+	var close: Array = []
+	for name in ["amber", "rust", "hazard", "ancient blue", "sandstone"]:
+		var gap := _cie76(ink, against[name])
+		if gap < MIN_SLATE_DISTANCE:
+			close.append("%s %.1f" % [name, gap])
+	var steel_gap := _cie76(ink, Palette.STEEL)
+	if steel_gap < MIN_INK_STEEL_DISTANCE:
+		close.append("steel %.1f" % steel_gap)
+	return close
 
 
 static func _word_count(text: String) -> int:

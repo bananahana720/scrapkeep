@@ -82,6 +82,9 @@ class CogChip extends Control:
 			out.append(RunState.roman(hook_class))
 		return out
 
+	func word_colors() -> Array[Color]:
+		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
+
 	func _draw() -> void:
 		var mid := size.y * 0.5
 		UiDraw.icon(self, Icons.texture(ICON), Rect2(Vector2(0.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(ICON, COLOR))
@@ -308,6 +311,15 @@ class ConsumableSlot:
 	func piece_rect() -> Rect2:
 		return Rect2(position, size) if showing() else Rect2()
 
+	func drawn_words() -> PackedStringArray:
+		return Keycap.words(Glyphs.consumable()) if showing() else PackedStringArray()
+
+	func word_colors() -> Array[Color]:
+		return [NixieRail.BONE] if showing() and not drawn_words().is_empty() else []
+
+	func drawn_marks() -> bool:
+		return showing() and drawn_words().is_empty()
+
 	func place(right_bottom: Vector2) -> void:
 		position = Vector2(right_bottom.x - size.x, right_bottom.y - size.y)
 
@@ -364,6 +376,37 @@ class ConsumableSlot:
 				draw_texture_rect(_next_icon, Rect2(nip, Vector2(NEXT_ICON, NEXT_ICON)), false, Color(1.0, 1.0, 1.0, 0.82))
 			else:
 				draw_circle(Vector2(nx + NEXT_W * 0.5, 10.0 + STRIPE_H + 19.0), 8.0, Color(next_accent, 0.82))
+
+
+class OutlinedIcon:
+	extends TextureRect
+
+	const PAD := 4.0
+	var _plate: Panel
+
+	func _init() -> void:
+		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_plate = Panel.new()
+		_plate.name = "IconPlate"
+		_plate.show_behind_parent = true
+		_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(Palette.CHARCOAL.darkened(0.60), 0.98)
+		box.border_color = Color(0.0, 0.0, 0.0, 0.90)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(4)
+		box.corner_detail = 1
+		_plate.add_theme_stylebox_override("panel", box)
+		add_child(_plate)
+		resized.connect(_sync_plate)
+		_sync_plate()
+
+	func _sync_plate() -> void:
+		if _plate != null:
+			_plate.position = -Vector2.ONE * PAD
+			_plate.size = size + Vector2.ONE * (PAD * 2.0)
 
 
 var _armor: Control
@@ -423,11 +466,8 @@ func setup(game_ref) -> void:
 	_toast_row.add_theme_constant_override("separation", 8)
 	_toast_row.visible = false
 	_toasts.add_child(_toast_row)
-	_toast_icon = TextureRect.new()
-	_toast_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_toast_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_toast_icon = OutlinedIcon.new()
 	_toast_icon.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
-	_toast_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_row.add_child(_toast_icon)
 	_toast_label = _label(TOAST_FONT[3])
 	_toast_row.add_child(_toast_label)
@@ -470,12 +510,9 @@ func setup(game_ref) -> void:
 		panel_fx.popped.connect(pickup_lines.show_line)
 	if game.presentation != null and game.presentation.get("juice") != null:
 		game.presentation.juice.number_sink = Callable(damage_numbers, "add")
-	_companion = TextureRect.new()
-	_companion.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_companion.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_companion = OutlinedIcon.new()
 	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
-	_companion.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_companion.visible = false
 	add_child(_companion)
 	game.run.armor_hit.connect(func(_removed: float, _spill: int, _source: String): _armor_flash = ARMOR_FLASH)
@@ -574,14 +611,11 @@ func _build_ach_toast() -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ach_panel.add_child(row)
-	var star := TextureRect.new()
+	var star := OutlinedIcon.new()
 	star.texture = Icons.shape("star")
 	star.modulate = UiTokens.ACCENT
-	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	star.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(star)
 	_ach_icon = star
 	var word := _label(UiTokens.BODY)
@@ -951,6 +985,10 @@ func _arena_phases():
 	var boss = game.ctx.boss
 	var phases = boss.get("_phases") if boss != null else null
 	return phases if phases is FightPhases else null
+
+
+func arena_phases():
+	return _arena_phases()
 
 
 func _exit_tree() -> void:

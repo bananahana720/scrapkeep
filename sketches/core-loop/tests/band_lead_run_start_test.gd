@@ -23,6 +23,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _run_start_after("break")
 	await _run_start_after("low_armour")
+	await _run_start_after("danger_floor")
 	quit(t.verdict())
 
 
@@ -55,6 +56,9 @@ func _run_start_after(left_behind: String) -> void:
 		_pump_until(audio, func() -> bool: return ace.section == "return", phrase * 8)
 		_pump(audio, phrase * 3)
 		t.check("%s: the run before left the engine's release set" % left_behind, engine.parameters_released(), "released %s" % engine.parameters_released())
+	elif left_behind == "danger_floor":
+		engine.parameter_danger("drop_flood")
+		t.check("%s: the run before left a committed danger floor" % left_behind, engine.parameter_committed_danger_floor > 0.0, str(engine.parameter_committed_danger_floor))
 	else:
 		game.run.mass = 5.0
 		_pump(audio, phrase * 2 + 1)
@@ -63,6 +67,8 @@ func _run_start_after(left_behind: String) -> void:
 	var class_id: String = String(game.run.class_def.id) if game.run.get("class_def") != null else "sable"
 	game.ctx.events.run_started.emit(class_id)
 	audio._flush_flow()
+	if left_behind == "danger_floor":
+		t.eq("%s: committed danger floor resets on run start" % left_behind, engine.parameter_committed_danger_floor, 0.0)
 	var now := ace.parameter_gain("other")
 	t.check("%s: the lead's gain is up the moment the new run starts" % left_behind, ace.mode == "level" and now >= Ace.LEAD_FLOOR - 0.001, "mode %s, gain %.2f, released %s, armour %s" % [ace.mode, now, ace.parameter_released, ace.parameters.get("armour")])
 	_pump(audio, phrase * 2 + 1)

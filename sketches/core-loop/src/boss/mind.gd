@@ -6,6 +6,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
@@ -64,6 +65,8 @@ var _stall_seconds := 0.0
 var _camp_seconds := 0.0
 var _camp_anchor := Vector3.ZERO
 var _hand_summon_clock := 0.0
+var _phases: FightPhases
+var _preview: Node3D = null
 
 
 func setup(ctx_ref) -> void:
@@ -138,6 +141,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_camp_seconds = 0.0
 	_camp_anchor = ctx.player.ball_position()
 	_hand_summon_clock = 0.0
+	_phases = FightPhases.boss(BOSS_ID, ctx.events, FightPhases.BOSS_MAX)
+	_phases.enter(1, 0.0)
+	_clear_preview()
 	_arena_dress = ArenaMindDress.attach(self)
 	_dress = MindDress.attach(self)
 	_hide_stage_behind_arena()
@@ -222,6 +228,8 @@ func exit_arena() -> void:
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
 	_clear_attacks()
+	_clear_preview()
+	_phases = null
 	_free_hands()
 	super()
 
@@ -230,11 +238,14 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if not active() or not is_instance_valid(warden):
 		return
+	if _phases != null:
+		_phases.tick(clock)
+	_step_preview(delta)
 	var next := clampi(1 + BossPosture.CHUNKS - shown_chunks_left(), 1, MindAttacks.phase_cap())
-	if next == MindAttacks.phase_cap() and next > phase:
-		_brace_due = true
-		_attack_clock = minf(_attack_clock, 0.0)
-	phase = next
+	if next > phase:
+		_enter_phase(next)
+	else:
+		phase = next
 	var next_music_phase := MindAttacks.anthem_phase(phase)
 	if next_music_phase > _music_phase_emitted:
 		_music_phase_emitted = next_music_phase
@@ -247,7 +258,7 @@ func _physics_process(delta: float) -> void:
 	_step_attacks(delta)
 	if not active() or not is_instance_valid(warden):
 		return
-	if clock < Rules.INTRO_SECONDS:
+	if clock < Rules.INTRO_SECONDS or _in_transition():
 		return
 	_step_movement_pressure(delta)
 	var base_period := ChallengeDials.period("mind", ATTACK_PERIOD, phase)
@@ -371,6 +382,8 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 		if ctx.run.class_def != null and ctx.run.class_def.id == "remembered_cannon":
 			_discover("cannon_old_tune", at)
 	_clear_attacks()
+	_clear_preview()
+	_phases = null
 	_free_hands()
 	super(at, scrap)
 
@@ -585,6 +598,76 @@ func _clear_attacks() -> void:
 	for attack in attacks:
 		_free_hazards(attack)
 	attacks.clear()
+
+
+func _in_transition() -> bool:
+	return _phases != null and _phases.in_transition()
+
+
+func preview() -> Node3D:
+	return _preview if is_instance_valid(_preview) else null
+
+
+func jump_to_phase(next: int) -> void:
+	if not active() or not is_instance_valid(warden):
+		return
+	var target := clampi(next, 1, MindAttacks.phase_cap())
+	var chunks := BossPosture.CHUNKS - (target - 1)
+	warden.posture_model().chunks = chunks
+	_chunks_lost_seen = BossPosture.CHUNKS - chunks
+	_phase_open_at = 0.0
+	_enter_phase(target)
+
+
+func _enter_phase(next: int) -> void:
+	if next == MindAttacks.phase_cap() and next > phase:
+		_brace_due = true
+		_attack_clock = minf(_attack_clock, 0.0)
+	phase = clampi(next, 1, MindAttacks.phase_cap())
+	if _phases != null and phase <= FightPhases.BOSS_MAX:
+		_phases.enter(phase, clock)
+		_clear_attacks()
+		_show_preview(phase)
+
+
+func _show_preview(next: int) -> void:
+	_clear_preview()
+	if not _in_transition() or not next in [2, 3]:
+		return
+	var center := pad.global_position if is_instance_valid(pad) else warden.global_position
+	center.y = _top()
+	var ball: Vector3 = ctx.player.ball_position() if ctx != null and ctx.player != null else center + Vector3.FORWARD * 10.0
+	var dir := Vector3(ball.x - center.x, 0.0, ball.z - center.z)
+	var desc := FightPhases.preview_descriptor(BOSS_ID, next, center, dir, PAD_RADIUS)
+	if desc.is_empty():
+		return
+	var beat: float = _phases.transition()
+	var h := Hazard.new()
+	h.ground = Callable(self, "ground_height_at")
+	h.color = Palette.SAND
+	if beat < Hazard.MIN_WARN:
+		h.warn_floor = 0.01
+	if String(desc["shape"]) == "lane":
+		h.commit_lane(String(desc["id"]), Hazard.Threat.Type.LANE, desc["from"], desc["dir"], float(desc["behind"]), float(desc["ahead"]), float(desc["half"]), 0.0, beat, 0.01)
+	else:
+		h.commit_annulus(String(desc["id"]), Hazard.Threat.Type.INSTANT, desc["at"], desc["band"], 0.0, beat, 0.01)
+	ctx.root.add_child(h)
+	_preview = h
+
+
+func _step_preview(delta: float) -> void:
+	if _preview == null:
+		return
+	if not is_instance_valid(_preview) or state != FIGHT or not _in_transition():
+		_clear_preview()
+	else:
+		_preview.step(delta)
+
+
+func _clear_preview() -> void:
+	if is_instance_valid(_preview):
+		_preview.queue_free()
+	_preview = null
 
 
 func _free_hazards(attack: Dictionary) -> void:

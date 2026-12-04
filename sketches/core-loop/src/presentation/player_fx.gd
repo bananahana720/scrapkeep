@@ -79,6 +79,7 @@ const FOE_MIN_PX := 24.0
 const SPOT_BESIDE := 0.32
 const SPOT_DROP := 0.22
 const MARKS_GROUP := "foe_marks"
+const FLOURISH_GROUP := "word_flourish"
 const KEEP_GROUP := "word_keep_clear"
 const ROOM_GROUP := "word_room"
 
@@ -671,6 +672,59 @@ func spot_free(r: Rect2) -> bool:
 	return true
 
 
+func word_gate_open(force := false) -> bool:
+	return force or (candy_room() and Density.live().band()["max"] <= 0.7)
+
+
+func live_word_rects(cam: Camera3D, exclude = null) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if cam == null:
+		return out
+	for live_w in _words:
+		if live_w["t"] < 1.0 and live_w["node"].visible:
+			var lr := _word_rect(cam, live_w["at"], float(live_w.get("away", 1.0)) > 0.0,
+				float(live_w.get("width_px", 0.0)), float(live_w.get("size", 1.0)), live_w["node"].pixel_size)
+			if lr.has_area():
+				out.append(lr.grow(WORD_WARNING_GAP * 0.5))
+	if is_inside_tree():
+		for other in get_tree().get_nodes_in_group(MARKS_GROUP):
+			if other != self and other.has_method("word_rects"):
+				out.append_array(other.word_rects(cam))
+		for fl in get_tree().get_nodes_in_group(FLOURISH_GROUP):
+			if fl.has_method("word_rects"):
+				out.append_array(fl.word_rects(exclude))
+	return out
+
+
+func fight_avoid_rects(cam: Camera3D, foe = null) -> Array[Rect2]:
+	var avoid := _fight_rects().duplicate()
+	avoid.append_array(_keep_rects())
+	avoid.append_array(live_word_rects(cam))
+	if foe != null and cam != null:
+		for r in foe_rects(foe, cam):
+			avoid.append(r.grow(WORD_WARNING_GAP))
+	return avoid
+
+
+func flourish_spot_free(r: Rect2, word_rect := Rect2(), exclude = null) -> bool:
+	if Density.live().band()["max"] > 0.7:
+		return false
+	if not spot_free(r):
+		return false
+	for w in _warnings():
+		rect_tests += 1
+		if w.intersects(r):
+			return false
+	var wr := word_rect if word_rect.has_area() else r
+	var cam: Camera3D = camera.cam if camera != null else null
+	if cam != null:
+		for lr in live_word_rects(cam, exclude):
+			rect_tests += 1
+			if lr.intersects(wr):
+				return false
+	return true
+
+
 var _machine = null
 var _keep_frame := -1
 
@@ -740,13 +794,9 @@ func word(id: String, at: Vector3, color := Color.TRANSPARENT, foe = null) -> bo
 		for r in _keep_rects():
 			avoid.append(r)
 			kinds.append("keep")
-		for live_w in _words:
-			if live_w["t"] < 1.0 and live_w["node"].visible:
-				var lr := _word_rect(cam, live_w["at"], float(live_w.get("away", 1.0)) > 0.0,
-					float(live_w.get("width_px", 0.0)), float(live_w.get("size", 1.0)), live_w["node"].pixel_size)
-				if lr.has_area():
-					avoid.append(lr.grow(WORD_WARNING_GAP * 0.5))
-					kinds.append("word")
+		for lr in live_word_rects(cam):
+			avoid.append(lr)
+			kinds.append("word")
 		var bodies := foe_rects(foe, cam)
 		if not bodies.is_empty():
 			var whole := bodies[0]

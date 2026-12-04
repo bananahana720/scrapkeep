@@ -120,6 +120,17 @@ func drawn_words() -> PackedStringArray:
 	return PackedStringArray([title]) if line.is_empty() else PackedStringArray([title, line])
 
 
+func word_colors() -> Array[Color]:
+	if not visible:
+		return []
+	var out: Array[Color] = [word_colour(color)]
+	if memo_text() != "":
+		var ink: Color = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink
+		if not out.any(func(c: Color): return c.is_equal_approx(ink)):
+			out.append(ink)
+	return out
+
+
 func _draw() -> void:
 	var w := ICON + GAP + UiDraw.width(title, FONT)
 	var x := (size.x - w) * 0.5

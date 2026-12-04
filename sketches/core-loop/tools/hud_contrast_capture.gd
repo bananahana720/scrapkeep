@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 const SIZE := Vector2i(1280, 720)
 const STAGES := [1, 2]
@@ -15,6 +16,9 @@ const MIN_GLYPH := 8
 const PAD := 8
 const AROUND := 3
 const OUTLINE_SHARE := 0.5
+const DARK_PLATE_LUM := 0.055
+const FG_MIN_LUM := 0.06
+const FG_SPLIT_RATIO := 0.45
 const LANDED := 1.6
 const SETTLE := 12
 
@@ -97,6 +101,8 @@ func _run() -> void:
 				worst_mark = minf(worst_mark, rec["contrast"])
 			if rec["event_line"]:
 				event_worst = minf(event_worst, rec["contrast"])
+		elif is_unscored_failure(rec):
+			failed += 1
 	var pass_all := scored > 0 and failed == 0
 	var code := 0 if pass_all else 1
 	if plant == "close":
@@ -220,52 +226,167 @@ func _plant_word(ground: Image, text: String, close: bool, down: float) -> Label
 
 func _elements(extra: Array) -> Array:
 	var nodes: Array = []
+	var seen := {}
 	for n in game.hud.find_children("*", "Label", true, false):
 		nodes.append(n)
+		seen[n] = true
 	for n in game.hud.find_children("*", "TextureRect", true, false):
 		nodes.append(n)
+		seen[n] = true
+	for n in game.hud.find_children("*", "Control", true, false):
+		if not seen.has(n) and (n.has_method("drawn_words") or n.has_method("contrast_words") or n.has_method("drawn_marks")):
+			var oversized: bool = n.size.x > float(SIZE.x) * 0.8 or n.size.y > float(SIZE.y) * 0.8
+			if not oversized or n.has_method("rect") or n.has_method("word_rects"):
+				nodes.append(n)
+				seen[n] = true
 	nodes.append_array(extra)
 	return nodes
 
 
-func _measure_node(node: Control, shot: Image, ground: Image, stage: int, view: String) -> Dictionary:
-	var is_word := node is Label
-	var rec := {"stage": stage, "view": view, "name": str(node.name), "kind": "word" if is_word else "mark", "scored": false,
-		"event_line": node == game.hud._toast_label, "pass": false, "contrast": 0.0, "ground_contrast": 0.0}
-	if is_word:
-		rec["text"] = (node as Label).text
-	if not node.is_visible_in_tree() or (is_word and (node as Label).text == ""):
-		rec["why"] = "not shown"
-		return rec
-	var xf := node.get_global_transform_with_canvas()
-	var corners := [xf * Vector2.ZERO, xf * Vector2(node.size.x, 0.0), xf * node.size, xf * Vector2(0.0, node.size.y)]
+static func _effective_alpha(node: Control) -> float:
+	var alpha := node.self_modulate.a
+	var cur: Node = node
+	while cur != null:
+		if cur is CanvasItem:
+			alpha *= (cur as CanvasItem).modulate.a
+		elif cur is CanvasLayer and not (cur as CanvasLayer).visible:
+			return 0.0
+		cur = cur.get_parent()
+	return alpha
+
+
+static func is_unscored_failure(rec: Dictionary) -> bool:
+	if bool(rec.get("scored", false)):
+		return false
+	var why := String(rec.get("why", ""))
+	return why == "" or why == "unscored"
+
+
+static func _word_colors(node: Control) -> Array[Color]:
+	var mod := node.self_modulate
+	var chain: CanvasItem = node
+	while chain != null:
+		mod *= chain.modulate
+		chain = chain.get_parent() as CanvasItem
+	var raw: Array[Color] = []
+	if node is Label:
+		raw.append(node.get_theme_color("font_color"))
+	elif node.has_method("word_colors"):
+		for c in node.call("word_colors"):
+			if c is Color:
+				raw.append(c)
+	else:
+		var c = node.get("color")
+		if c is Color:
+			raw.append(c)
+		for base in [Palette.SAND, Palette.AMBER]:
+			if not raw.any(func(x: Color): return x.is_equal_approx(base)):
+				raw.append(base)
+	var out: Array[Color] = []
+	for c in raw:
+		out.append(c * mod)
+	return out
+
+
+static func _clip_rect(xf: Transform2D, local_rect: Rect2, shot_size: Vector2i) -> Rect2i:
+	var corners := [
+		xf * local_rect.position,
+		xf * Vector2(local_rect.end.x, local_rect.position.y),
+		xf * local_rect.end,
+		xf * Vector2(local_rect.position.x, local_rect.end.y),
+	]
 	var lo: Vector2 = corners[0]
 	var hi: Vector2 = corners[0]
 	for c: Vector2 in corners:
 		lo = lo.min(c)
 		hi = hi.max(c)
-	var rect := Rect2i(Vector2i(lo) - Vector2i(PAD, PAD), Vector2i(hi - lo) + Vector2i(PAD * 2, PAD * 2)).intersection(Rect2i(Vector2i.ZERO, shot.get_size()))
-	if rect.size.x < 4 or rect.size.y < 4:
+	return Rect2i(Vector2i(lo) - Vector2i(PAD, PAD), Vector2i(hi - lo) + Vector2i(PAD * 2, PAD * 2)).intersection(Rect2i(Vector2i.ZERO, shot_size))
+
+
+func _measure_node(node: Control, shot: Image, ground: Image, stage: int, view: String) -> Dictionary:
+	var has_word_api := (node is Label) or (not (node is TextureRect) and (node.has_method("drawn_words") or node.has_method("contrast_words")))
+	var mark_active := (node is TextureRect and (node as TextureRect).texture != null) or (node.has_method("drawn_marks") and bool(node.call("drawn_marks")))
+	var word_text := ""
+	if node is Label:
+		word_text = (node as Label).text
+	elif has_word_api:
+		if node.has_method("contrast_words"):
+			word_text = " ".join(PackedStringArray(node.call("contrast_words")))
+		elif node.has_method("drawn_words"):
+			word_text = " ".join(PackedStringArray(node.call("drawn_words")))
+	var is_word := has_word_api and (word_text != "" or not mark_active)
+	var rec := {"stage": stage, "view": view, "name": str(node.name), "kind": "word" if is_word else "mark", "scored": false,
+		"event_line": node == game.hud._toast_label, "pass": false, "contrast": 0.0, "ground_contrast": 0.0}
+	if is_word:
+		rec["text"] = word_text
+	if not node.is_visible_in_tree() or _effective_alpha(node) <= 0.05:
+		rec["why"] = "not shown"
+		return rec
+	if is_word and word_text == "":
+		rec["why"] = "not shown"
+		return rec
+	if not is_word and not mark_active:
+		rec["why"] = "not shown"
+		return rec
+	var xf := node.get_global_transform_with_canvas()
+	var boxes: Array[Rect2i] = []
+	if is_word and node.has_method("word_rects"):
+		var raw_rects: Array = node.call("word_rects")
+		if raw_rects.is_empty():
+			rec["why"] = "not shown"
+			return rec
+		for raw_r in raw_rects:
+			if raw_r is Rect2 and (raw_r as Rect2).has_area():
+				var clipped := _clip_rect(xf, raw_r as Rect2, shot.get_size())
+				if clipped.size.x >= 4 and clipped.size.y >= 4:
+					boxes.append(clipped)
+	else:
+		var local_rect := Rect2(Vector2.ZERO, node.size)
+		var oversized := node.size.x > float(SIZE.x) * 0.8 or node.size.y > float(SIZE.y) * 0.8
+		if oversized and node.has_method("rect"):
+			local_rect = node.call("rect")
+			if not local_rect.has_area():
+				rec["why"] = "not shown"
+				return rec
+		var clipped := _clip_rect(xf, local_rect, shot.get_size())
+		if clipped.size.x >= 4 and clipped.size.y >= 4:
+			boxes.append(clipped)
+	if boxes.is_empty():
 		rec["why"] = "off screen"
 		return rec
-	var font := Color.WHITE
-	if is_word:
-		font = node.get_theme_color("font_color")
-		font *= node.self_modulate
-		var chain: CanvasItem = node
-		while chain != null:
-			font *= chain.modulate
-			chain = chain.get_parent() as CanvasItem
-	var m := measure(shot, ground, rect, font if is_word else Color(0, 0, 0, -1))
+	var colors := _word_colors(node) if is_word else ([] as Array[Color])
+	var best_rect := boxes[0]
+	var m := {}
+	for box in boxes:
+		var cand := measure_palette(shot, ground, box, colors) if is_word else measure(shot, ground, box, Color(0, 0, 0, -1))
+		if m.is_empty():
+			m = cand
+			best_rect = box
+		elif not bool(cand["scored"]):
+			if bool(m["scored"]):
+				m = cand
+				best_rect = box
+		elif bool(m["scored"]) and float(cand["contrast"]) < float(m["contrast"]):
+			m = cand
+			best_rect = box
 	rec.merge(m, true)
+	if not rec["scored"]:
+		rec["why"] = "unscored"
 	rec["pass"] = rec["scored"] and rec["contrast"] >= (WORD_LINE if is_word else MARK_LINE)
 	rec["line"] = WORD_LINE if is_word else MARK_LINE
-	rec["rect"] = [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+	rec["rect"] = [best_rect.position.x, best_rect.position.y, best_rect.size.x, best_rect.size.y]
 	return rec
 
 
 static func measure(shot: Image, ground: Image, rect: Rect2i, font: Color) -> Dictionary:
-	var is_mark := font.a < 0.0
+	var fonts: Array[Color] = []
+	if font.a >= 0.0:
+		fonts.append(font)
+	return measure_palette(shot, ground, rect, fonts)
+
+
+static func measure_palette(shot: Image, ground: Image, rect: Rect2i, fonts: Array[Color]) -> Dictionary:
+	var is_mark := fonts.is_empty()
 	var w := rect.size.x
 	var h := rect.size.y
 	var glyph := PackedByteArray()
@@ -273,21 +394,45 @@ static func measure(shot: Image, ground: Image, rect: Rect2i, font: Color) -> Di
 	var shown := PackedByteArray()
 	shown.resize(w * h)
 	var count := 0
+	var mark_lums := PackedFloat32Array()
+	var max_lum := 0.0
+	if is_mark:
+		mark_lums.resize(w * h)
 	for j in h:
 		for i in w:
 			var s := shot.get_pixel(rect.position.x + i, rect.position.y + j)
 			var g := ground.get_pixel(rect.position.x + i, rect.position.y + j)
 			if _apart(s, g) < float(DIFFER):
 				continue
-			shown[j * w + i] = 1
+			var k := j * w + i
+			shown[k] = 1
 			if is_mark:
-				glyph[j * w + i] = 1
+				var lum := luminance(s)
+				mark_lums[k] = lum
+				max_lum = maxf(max_lum, lum)
+				glyph[k] = 1
 				count += 1
 			else:
-				var e := Color(font.r * font.a + g.r * (1.0 - font.a), font.g * font.a + g.g * (1.0 - font.a), font.b * font.a + g.b * (1.0 - font.a))
-				if _apart(s, e) <= float(MATCH):
-					glyph[j * w + i] = 1
-					count += 1
+				for font in fonts:
+					var e := Color(font.r * font.a + g.r * (1.0 - font.a), font.g * font.a + g.g * (1.0 - font.a), font.b * font.a + g.b * (1.0 - font.a))
+					if _apart(s, e) <= float(MATCH):
+						glyph[k] = 1
+						count += 1
+						break
+	if is_mark and max_lum > 0.08 and count >= MIN_GLYPH * 2:
+		var split_lum := maxf(FG_MIN_LUM, max_lum * FG_SPLIT_RATIO)
+		var fg_count := 0
+		var dark_count := 0
+		for k in w * h:
+			if shown[k] == 1:
+				if mark_lums[k] >= split_lum:
+					fg_count += 1
+				elif mark_lums[k] <= DARK_PLATE_LUM:
+					dark_count += 1
+		if fg_count >= MIN_GLYPH and dark_count >= MIN_GLYPH:
+			count = fg_count
+			for k in w * h:
+				glyph[k] = 1 if (shown[k] == 1 and mark_lums[k] >= split_lum) else 0
 	var rec := {"scored": false, "contrast": 0.0, "ground_contrast": 0.0, "glyph_px": count, "around_px": 0}
 	if count < MIN_GLYPH:
 		return rec

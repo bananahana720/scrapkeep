@@ -106,6 +106,10 @@ func drawn_words() -> PackedStringArray:
 	return PackedStringArray([THREAT_WORD])
 
 
+func word_colors() -> Array[Color]:
+	return [Palette.SAND]
+
+
 static func steps() -> int:
 	return THREAT_TIERS + 1
 

@@ -152,8 +152,11 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_mat_start_hp = hp
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
-	var at := _ahead(warn_seconds, LAY_AHEAD)
-	field = AreaField.new(FIELD, at, self)
+	var pulse_lead := warn_seconds + float(AreaField.ROWS[FIELD]["pulse"])
+	var at := _ahead(pulse_lead, LAY_AHEAD)
+	if terrain != null:
+		at.y = Telegraph.ground_under(terrain, at)
+	field = AreaField.new(FIELD, at, self, terrain)
 	if _on_water(at):
 		field.spread = WET_SPREAD
 	var ring: Node3D = _commit_ring(Threat.Type.INSTANT, at, field.radius(), 4.0)
@@ -180,7 +183,8 @@ func _live(delta: float) -> bool:
 		var ball := _real_ball()
 		var dist := Vector2(ball.x - field.centre.x, ball.z - field.centre.z).length()
 		var r: float = field.radius()
-		if dist >= r * RIM_INNER_RATIO and dist <= r + RIM_OUTER_MARGIN and absf(ball.y - field.centre.y) <= 4.0:
+		var base_y: float = Telegraph.ground_under(terrain, ball) if terrain != null else field.centre.y
+		if dist >= r * RIM_INNER_RATIO and dist <= r + RIM_OUTER_MARGIN and absf(ball.y - base_y) <= 4.0:
 			_rim_time += delta
 			if _rim_time >= RIM_SKIRT_S:
 				_whip_primed = true

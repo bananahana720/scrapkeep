@@ -24,7 +24,7 @@ const Intent := preload("res://src/movement/intent.gd")
 # - Its voice loads only if present: a raw RIFF reads as 16-bit mono, and the body carries a
 #   presence loop exactly when the presence file exists.
 
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 30
 const OFFSET := Vector3(8.0, 0.0, 3.0)
 const LIMIT := 9.0
 const DT := 1.0 / 60.0
@@ -132,7 +132,48 @@ func _field() -> void:
 	_t.eq("a 3.6 s run pulses three times", pulses, 3)
 	_t.check("the lead climbs to full before the first pulse", lead_before_first > 0.95 and lead_seen <= 1.0,
 		"lead before the first pulse %.2f" % lead_before_first)
+	var slope := SlopeTerrain.new()
+	var slope_ball := SlopeBall.new()
+	slope_ball.v = Vector3(4.0, 0.0, 0.0)
+	var slope_mat := SlopeMat.new()
+	slope_mat.target = slope_ball
+	slope_mat.terrain = slope
+	slope_mat._configure(1.0)
+	slope_mat._commit(Vector3.FORWARD)
+	var lead_s: float = slope_mat.warn_seconds + float(AreaField.ROWS["static_jam"]["pulse"])
+	var want_at := Vector3(slope_ball.at.x + slope_ball.v.x * lead_s, slope.height(slope_ball.at.x + slope_ball.v.x * lead_s, slope_ball.at.z), slope_ball.at.z)
+	_t.check("W1-115: jolt mat first pulse leads ball by full warn plus pulse and snaps y to terrain",
+		slope_mat.field != null and slope_mat.field.centre.is_equal_approx(want_at),
+		"got %s want %s" % [slope_mat.field.centre if slope_mat.field != null else Vector3.INF, want_at])
+	var rim_z := want_at.z + 5.5
+	var on_rim := Vector3(want_at.x, slope.height(want_at.x, rim_z) + 0.5, rim_z)
+	var high_off_rim := Vector3(want_at.x, slope.height(want_at.x, rim_z) + 4.0, rim_z)
+	_t.check("W1-115: laid jolt mat conforms to slopes past flat centre height",
+		slope_mat.field != null and absf(on_rim.y - slope_mat.field.centre.y) > 3.0 and slope_mat.field.contains(on_rim) and not slope_mat.field.contains(high_off_rim),
+		"dy=%.2f on_rim=%s high=%s" % [absf(on_rim.y - slope_mat.field.centre.y), slope_mat.field.contains(on_rim), slope_mat.field.contains(high_off_rim)])
+	slope_mat.free()
 	source.free()
+
+
+class SlopeTerrain extends RefCounted:
+	func height(_x: float, z: float) -> float:
+		return 0.6 * z
+
+
+class SlopeBall extends RefCounted:
+	var at := Vector3(0.0, 0.0, 0.0)
+	var v := Vector3.ZERO
+	func ball_position() -> Vector3:
+		return at
+	func planar_velocity() -> Vector3:
+		return v
+
+
+class SlopeMat extends "res://src/combat/jolt_layer.gd":
+	func _commit_ring(_type: int, _at: Vector3, _radius: float, _reach := 3.5, _tint := Palette.HAZARD) -> Node3D:
+		return null
+	func _on_water(_at: Vector3) -> bool:
+		return false
 
 
 func _voice() -> void:

@@ -316,6 +316,10 @@ func drawn_words() -> PackedStringArray:
 	return Keycap.words(q_glyph()) if q_shown() else PackedStringArray()
 
 
+func word_colors() -> Array[Color]:
+	return [meter_rim(true)] if q_shown() else []
+
+
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, _cause: String) -> void:
 	if state == "dry_fire":
 		_shake_left = DRY_SHAKE_TIME

@@ -112,6 +112,13 @@ func drawn_words() -> Array:
 	return Array(plate_name().split(" ", false))
 
 
+func word_colors() -> Array[Color]:
+	var which := hand()
+	if not active() or which == NO_HAND:
+		return []
+	return [UiTokens.HANDS[which].ink]
+
+
 func drawn_number() -> String:
 	return crew() if active() else ""
 

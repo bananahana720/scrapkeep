@@ -1,6 +1,8 @@
 class_name FightPhases
 extends RefCounted
 
+const Palette := preload("res://src/core/palette.gd")
+
 const BOSS_MAX := 3
 const MINI_MAX := 2
 const CUE_LEAD := 0.5
@@ -8,6 +10,20 @@ const CUED_WARN := ChallengeDials.TELL_FLOOR
 const CUED_TOTAL := CUE_LEAD + CUED_WARN
 const TRANSITION_SECONDS := 2.0
 const MINI_TURN := 0.5
+const BOSS_PREVIEWS := {
+	"brindle": {
+		2: {"id": "preview_slag", "shape": "annulus", "form": "radial", "r_in": 10.0, "r_out": 22.0},
+		3: {"id": "preview_charge", "shape": "lane", "form": "lane", "behind": 4.0, "half": 3.5},
+	},
+	"waking": {
+		2: {"id": "preview_cave_in", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 4.0},
+		3: {"id": "preview_bore", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 6.0},
+	},
+	"mind": {
+		2: {"id": "preview_split_lane", "shape": "lane", "form": "lane", "behind": 0.0, "half": 1.6},
+		3: {"id": "preview_rush", "shape": "annulus", "form": "radial", "r_in": 8.0, "r_out": 16.0},
+	},
+}
 
 var fight_id := ""
 var phases := 1
@@ -92,3 +108,30 @@ func _list(suffix: String, fallback: float) -> float:
 	if not ChallengeDials.DEFAULTS.has(key) or phase < 1:
 		return fallback
 	return ChallengeDials.by_phase(key, phase)
+
+
+static func preview_row(id: String, phase_num: int) -> Dictionary:
+	return (BOSS_PREVIEWS.get(id, {}) as Dictionary).get(phase_num, {})
+
+
+static func preview_descriptor(id: String, phase_num: int, center: Vector3, dir := Vector3.FORWARD, radius := 36.0) -> Dictionary:
+	var row := preview_row(id, phase_num)
+	if row.is_empty():
+		return {}
+	var desc := {
+		"id": String(row["id"]),
+		"shape": String(row["shape"]),
+		"form": String(row["form"]),
+		"tone": Palette.SAND,
+	}
+	if desc["shape"] == "annulus":
+		desc["at"] = center
+		desc["band"] = Vector2(float(row["r_in"]), minf(float(row["r_out"]), radius))
+	else:
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		desc["from"] = center
+		desc["dir"] = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+		desc["behind"] = float(row.get("behind", 0.0))
+		desc["ahead"] = radius
+		desc["half"] = float(row.get("half", 1.6))
+	return desc

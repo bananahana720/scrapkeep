@@ -130,6 +130,7 @@ func _run() -> void:
 	await _shatter()
 	await _foreign_charge()
 	await _foreign_eruption()
+	await _guard_warning_gap()
 	_game.free()
 	quit(_t.verdict())
 
@@ -264,3 +265,23 @@ func _foreign_eruption() -> void:
 		guard += 1
 	_t.check("it staggered a third time", _warden.staggered())
 	_t.check("the Warden's own charge cue was stopped", _entries(charge, "stop").size() >= 1, "%d stops" % _entries(charge, "stop").size())
+
+
+# W1-119: if MIN_GAP_MS blocks guard_critical, _guard_warned stays unlatched and retries once clear.
+func _guard_warning_gap() -> void:
+	await _seconds(BossPosture.STAGGER_SECONDS + 0.5)
+	_game.events.posture_changed.emit(_warden, 0.0, false)
+	_audio.clear_sound_gap("guard_creak")
+	_audio.cue_log.clear()
+	_t.check("W1-119: initial guard_creak starts mix gap", _audio.play("guard_critical"))
+	_game.events.posture_changed.emit(_warden, _audio.GUARD_CRITICAL, false)
+	_t.eq("W1-119: guard warning suppressed inside MIN_GAP_MS does not play", _entries("guard_creak").size(), 1)
+	_audio.clear_sound_gap("guard_creak")
+	_game.events.posture_changed.emit(_warden, _audio.GUARD_CRITICAL, false)
+	_t.eq("W1-119: guard warning retries and plays once cooldown clears", _entries("guard_creak").size(), 2)
+	_audio.clear_sound_gap("guard_creak")
+	_game.events.posture_changed.emit(_warden, _audio.GUARD_CRITICAL + 5.0, false)
+	_t.eq("W1-119: latched guard warning stays silent until rearm", _entries("guard_creak").size(), 2)
+	_game.events.posture_changed.emit(_warden, _audio.GUARD_CRITICAL_REARM - 5.0, false)
+	_game.events.posture_changed.emit(_warden, _audio.GUARD_CRITICAL, false)
+	_t.eq("W1-119: guard warning rearms below threshold", _entries("guard_creak").size(), 3)

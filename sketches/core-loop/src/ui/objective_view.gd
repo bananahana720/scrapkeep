@@ -102,6 +102,18 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+func word_colors() -> Array[Color]:
+	if words == "":
+		return []
+	var out: Array[Color] = [color]
+	if _detour_shown():
+		var q := detour_ink()
+		var blended := Color(UiTokens.INK.lerp(q, q.a), 1.0)
+		if not out.any(func(c: Color): return c.is_equal_approx(blended)):
+			out.append(blended)
+	return out
+
+
 func _draw() -> void:
 	if words == "":
 		return
