@@ -78,7 +78,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_hold_capped = false
 	latch_monster()
 	_weak_opened.clear()
-	var parts := _weak_parts()
+	var parts := _weak_specs()
 	weak = WeakPoints.new(parts) if _weak_dial_on() and not parts.is_empty() else WeakPoints.off()
 	_reel_frame.clear()
 	_touching.clear()
@@ -121,7 +121,7 @@ func _hold_boss() -> String:
 	return ""
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	return []
 
 
@@ -138,7 +138,7 @@ func _weak_dial_on() -> bool:
 
 
 func _weak_wanted() -> bool:
-	return _weak_dial_on() and not _weak_parts().is_empty()
+	return _weak_dial_on() and not _weak_specs().is_empty()
 
 
 func _open_weak(id: String, quiet := false) -> bool:
