@@ -323,6 +323,7 @@ func _chain_fire_cases() -> void:
 	abilities.snap_back("test")
 	var weapon: String = abilities.id_of(AbilityState.WEAPON)
 	abilities.swap(AbilityState.WEAPON, "ledger_reader")
+	_game.player.cut_line("test")
 	var card = _fresh("completionist")
 	card._chain_phase = "takeoff"
 	card.source.hold = {}
@@ -330,7 +331,8 @@ func _chain_fire_cases() -> void:
 	card._act(ahead, null, DT)
 	_t.check("c5 Tally's card press goes out on a chain-move tick, with the held button off",
 		card.source.press.get("fire_pressed", false) and not card.source.hold.has("fire_held"),
-		"press %s hold %s" % [card.source.press, card.source.hold])
+		"trigger %s hooked %s line %s press %s hold %s" % [_game.combat.weapon_driver.state_snapshot()["trigger"],
+			_game.player.kit.hooked, _game.player.kit.line_state, card.source.press, card.source.hold])
 	card._chain_phase = ""
 	abilities.swap(AbilityState.WEAPON, weapon)
 	abilities.refill()
