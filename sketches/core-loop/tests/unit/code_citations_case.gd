@@ -87,6 +87,9 @@ func _check_plants(t, sources: Dictionary) -> void:
 	var source := {"res://plant/comment_only.gd": "# only_in_comment\nfunc declared() -> void:\n\tpass\n"}
 	t.eq("symbol rule refuses a name found only in a comment", _missing(t, commented, source),
 		["plant: comment_only.gd only_in_comment (no such symbol)"] as Array[String])
+	var twins := {"res://plant/a/twin.gd": "const ONLY_A := 1\n", "res://plant/b/twin.gd": "const ONLY_B := 1\n"}
+	t.eq("symbol rule refuses a file name that more than one source holds", _missing(t, _citations(t, "plant", "(twin.gd ONLY_A) (a/twin.gd ONLY_A)"), twins),
+		["plant: twin.gd ONLY_A (2 files)"] as Array[String])
 
 
 func _check_read_failures(t) -> void:
@@ -122,14 +125,17 @@ func _citations(t, page: String, text: String) -> Array:
 func _missing(t, citations: Array, sources: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for citation in citations:
-		var why := "no such file"
+		var paths: Array[String] = []
 		for path: String in sources:
-			if not path.ends_with("/" + citation["file"]):
-				continue
+			if path.ends_with("/" + citation["file"]):
+				paths.append(path)
+		var why := ""
+		if paths.is_empty():
+			why = "no such file"
+		elif paths.size() > 1:
+			why = "%d files" % paths.size()
+		elif SourceScan.search(t, sources[paths[0]], "(?m)^[^#\\n]*\\b%s\\b" % citation["name"]).is_empty():
 			why = "no such symbol"
-			if not SourceScan.search(t, sources[path], "(?m)^[^#\\n]*\\b%s\\b" % citation["name"]).is_empty():
-				why = ""
-				break
 		if why != "":
 			out.append("%s: %s %s (%s)" % [citation["page"], citation["file"], citation["name"], why])
 	out.sort()
