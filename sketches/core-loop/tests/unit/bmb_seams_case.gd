@@ -57,6 +57,8 @@ const WARDEN_ALLOWED := {
 	"res://tests/windup_rows_test.gd": ["charging", "charge_time", "charging", "charging"],
 	"res://tools/bot_driver.gd": ["charge_len", "charge_time"],
 }
+const SETTER_WRITE := "(?m)^[^#\\n]*?((?:Parts\\.(?:seams|opened_items)|Synergies\\.table)(?:\\[[^\\]]+\\])?)\\s*=(?!=)"
+const SETTER_PLANT := "\tParts." + "seams = {}\n\tParts." + "opened_items[\"x\"] = true\n\tSynergies." + "table = {}\n\tif Parts.seams == {}:\n\tParts.set_seams({})\n\t# Parts." + "seams = {}\n\tvar a = 1 # Parts." + "seams = {}\n"
 
 
 func run(t) -> void:
@@ -274,22 +276,10 @@ func _check_preload_and_seams_hygiene(t) -> void:
 
 
 func _check_explicit_setters(t) -> void:
-	var assign_pattern := "(Parts\\.(seams|opened_items)|Synergies\\.table)(\\[[^\\]]+\\])?\\s*=(?!=)"
-	var line_pattern := "(?m)^[^#\\n]*" + assign_pattern
-	var candidates := SourceScan.matching(t, ["res://src", "res://tests", "res://tools"], line_pattern)
-	var direct_writes: Array = []
-	for path in candidates:
-		if path in ["res://src/build/parts.gd", "res://src/build/synergies.gd"]:
-			continue
-		var text := SourceScan.text(t, path)
-		if text.is_empty():
-			return
-		var lines := text.split("\n")
-		for i in lines.size():
-			var code := _strip_comment(lines[i])
-			if not SourceScan.search(t, code, assign_pattern).is_empty():
-				direct_writes.append("%s:%d" % [path, i + 1])
-	t.eq("no file under src/tests/tools assigns Parts.seams, Parts.opened_items or Synergies.table", direct_writes, [])
+	t.eq("a planted write to each table is caught; a compare, a setter call and a comment are not",
+		SourceScan.search(t, SETTER_PLANT, SETTER_WRITE).map(func(m: RegExMatch): return m.get_string(1)), ["Parts.seams", "Parts.opened_items[\"x\"]", "Synergies.table"])
+	t.eq("no file under src/tests/tools assigns Parts.seams, Parts.opened_items or Synergies.table",
+		SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], SETTER_WRITE), {})
 	var prev_seams: Dictionary = Parts.seams.duplicate(true)
 	var prev_opened: Dictionary = Parts.opened_items.duplicate(true)
 	var prev_table = Synergies.table
