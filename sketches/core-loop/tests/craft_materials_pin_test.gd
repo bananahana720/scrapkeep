@@ -35,7 +35,6 @@ const PINS := {
 	"unmasked_scorched_concrete": ["49931b0356d78522", "e3b0c44298fc1c14"],
 	"weathered_activity_colour": ["e6328077226f7e81", "e7503255e3d2bb98"],
 	"weathered_crane_boom_2_8_glow": ["8a2a28f2300f7c70", "e7503255e3d2bb98"],
-	"weathered_no_plate": ["247ffa64858f2bab", "0f1cd1b43df5bc56"],
 	"weathered_quench_grate_2_4": ["57f112eb8b4657d6", "e7503255e3d2bb98"],
 	"weathered_shrine_basin_1_8_glow": ["1602ca51d074555e", "e7503255e3d2bb98"],
 	"weathered_shrine_body_2_6": ["c9b7a2e609ea4013", "e7503255e3d2bb98"],
@@ -94,19 +93,18 @@ func _compare_fails_on_bad_input(t) -> void:
 
 func _cases() -> Dictionary:
 	var out := {}
-	out["weathered_slag_channel_3_0"] = Digest.digest(PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", true, 3.0))
-	out["weathered_crane_boom_2_8_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", true, 2.8))
-	out["weathered_quench_grate_2_4"] = Digest.digest(PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", true, 2.4))
-	out["weathered_sluice_wheel_2_2"] = Digest.digest(PropMeshes.weathered_material(Palette.RUST, 0.68, 0.38, 0.0, "sluice_wheel", true, 2.2))
-	out["weathered_shrine_body_2_6"] = Digest.digest(PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", true, 2.6))
-	out["weathered_shrine_basin_1_8_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8))
-	out["weathered_ward_lantern_2_0_rough_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", true, 2.0))
+	out["weathered_slag_channel_3_0"] = Digest.digest(PropMeshes.weathered_material(Color("171a19"), 0.84, 0.22, 0.0, "slag_channel", 3.0))
+	out["weathered_crane_boom_2_8_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.COPPER, 0.62, 0.42, 0.3, "crane_boom_copper", 2.8))
+	out["weathered_quench_grate_2_4"] = Digest.digest(PropMeshes.weathered_material(Palette.CHARCOAL, 0.56, 0.52, 0.0, "quench_grate", 2.4))
+	out["weathered_sluice_wheel_2_2"] = Digest.digest(PropMeshes.weathered_material(Palette.RUST, 0.68, 0.38, 0.0, "sluice_wheel", 2.2))
+	out["weathered_shrine_body_2_6"] = Digest.digest(PropMeshes.weathered_material(Palette.RUST, 0.78, 0.24, 0.0, "shrine_body", 2.6))
+	out["weathered_shrine_basin_1_8_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", 1.8))
+	out["weathered_ward_lantern_2_0_rough_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", 2.0))
 	out["weathered_vent_nozzle_default_tile"] = Digest.digest(PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.28, 0.0, "vent_nozzle"))
 	out["weathered_warden_crack_glow"] = Digest.digest(PropMeshes.weathered_material(Palette.SLATE, 0.62, 0.18, 1.2, "warden_crack"))
 	out["weathered_warden_inner_rough"] = Digest.digest(PropMeshes.weathered_material(Palette.SANDSTONE, 0.92, 0.14, 0.0, "warden_inner_hull"))
 	out["weathered_activity_colour"] = Digest.digest(PropMeshes.weathered_material(Palette.AMBER, 0.76, 0.22, 0.0, "act_" + Palette.AMBER.to_html(false)))
 	out["weathered_untagged"] = Digest.digest(PropMeshes.weathered_material(Palette.BRASS))
-	out["weathered_no_plate"] = Digest.digest(PropMeshes.weathered_material(Palette.COPPER, 0.6, 0.3, 0.0, "no_plate", false))
 	out["brindle_armour_slate"] = Digest.digest(EnemyBossCraft.brindle_armour_material(Color("5d6b78")))
 	out["pbr_quiet_gun_barrel"] = Digest.digest(Lookdev.make_weathered_pbr(Palette.VERDIGRIS, 0.62, 0.34, Color.BLACK, 0.0, 0.42, 0.44))
 	out["pbr_quiet_gun_band_cold"] = Digest.digest(Lookdev.make_weathered_pbr(Palette.CHARCOAL.lightened(0.08), 0.62, 0.40, Color.BLACK, 0.0, 0.5, 0.40))

@@ -227,14 +227,14 @@ func _post() -> Node3D:
 		return post
 	var pole := MeshInstance3D.new()
 	pole.mesh = PropMeshes.survey_stake_pole(HEIGHT_M)
-	var pole_mat := PropMeshes.weathered_material(Color.WHITE, 0.74, 0.28, 0.0, "survey_stake_pole", true, 2.2).duplicate() as StandardMaterial3D
+	var pole_mat := PropMeshes.weathered_material(Color.WHITE, 0.74, 0.28, 0.0, "survey_stake_pole", 2.2).duplicate() as StandardMaterial3D
 	pole_mat.vertex_color_use_as_albedo = true
 	pole.material_override = pole_mat
 	pole.position = Vector3.UP * HEIGHT_M * 0.5
 	post.add_child(pole)
 	var pennant := MeshInstance3D.new()
 	pennant.mesh = PropMeshes.survey_pennant_plate()
-	pennant.material_override = PropMeshes.weathered_material(Palette.AMBER, 0.58, 0.28, 1.1, "survey_pennant", true, 1.8)
+	pennant.material_override = PropMeshes.weathered_material(Palette.AMBER, 0.58, 0.28, 1.1, "survey_pennant", 1.8)
 	pennant.position = Vector3(0.76, HEIGHT_M - 0.52, 0.0)
 	post.add_child(pennant)
 	return post
