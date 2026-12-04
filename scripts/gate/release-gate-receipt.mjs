@@ -34,7 +34,7 @@ export function runTally(planPath, { cwd = root, today } = {}) {
       path.join(cwd, "scripts", "gate", "tally.mjs"),
       "--plan",
       planPath,
-      ...(today ? ["--today", today] : []),
+      ...(today != null ? ["--today", today] : []),
     ],
     { cwd, encoding: "utf8", maxBuffer: 1 << 24 },
   );
@@ -127,6 +127,7 @@ export function parseArgs(argv) {
     valueFlags: { "--plan": { key: "planPath" }, "--today": { key: "today" } },
     defaults: { planPath: null, head: null, out: null, today: null },
     head: "optional",
+    rejectEmptyEquals: true,
   });
   if (!args.planPath || !args.head) {
     throw new Error(
