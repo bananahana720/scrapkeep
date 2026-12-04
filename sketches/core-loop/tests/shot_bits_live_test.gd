@@ -12,6 +12,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Shot bits in live combat (design-v3/ABILITY-MUTATIONS.md B1 to B4, units U1 and U2): the
 # build's held parts make the shot's bits, a player's own weapon press carries them, a proc
@@ -69,8 +70,7 @@ var _started := false
 var _frames := 0
 var _done := false
 var _walls: Array = []
-var _failures := 0
-var _reports := 0
+var _t := T.new("shot_bits_live_test")
 var _pierce := ShotBits.bit("pierce")
 var _heat := ShotBits.bit("heat")
 var _bounce := ShotBits.bit("bounce")
@@ -82,13 +82,6 @@ func _initialize() -> void:
 	_game = Measurement.MeasurementGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
-
-
-func _report(check: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [check, detail, "PASS" if ok else "FAIL"])
 
 
 func _physics_process(_delta: float) -> bool:
@@ -122,12 +115,10 @@ func _physics_process(_delta: float) -> bool:
 	_check_pull_pairs()
 	_check_tint()
 	_check_hit_tell()
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("shot_bits_live_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return true
 
 
@@ -165,7 +156,7 @@ func _same(a: int, b: int) -> bool:
 func _check_default_mask() -> void:
 	var fresh = load("res://src/movement/tuning.gd").new()
 	var mask := int(fresh.f("shot_bits_live"))
-	_report("default live mask", _same(mask, ShotBits.ALL), "shot_bits_live opens at %d: %s" % [mask, ShotBits.names(mask)])
+	_t.check("default live mask", _same(mask, ShotBits.ALL), "shot_bits_live opens at %d: %s" % [mask, ShotBits.names(mask)])
 
 
 # (a) Random builds through the live build, at the full mask and the default one.
@@ -187,11 +178,11 @@ func _check_build_matches_shot() -> void:
 				wrong.append([parts, live_mask, got, want])
 			if live_mask == ShotBits.ALL and ShotBits.count(got) == ShotBits.MAX_SHOT_BITS:
 				three += 1
-	_report("build equals shot", wrong.is_empty() and three > 0,
+	_t.check("build equals shot", wrong.is_empty() and three > 0,
 		"%d random builds x 2 masks, %d mismatches %s; %d reach three bits" % [RANDOM_BUILDS, wrong.size(), wrong.slice(0, 2), three])
 	_hold(["chain_arc", "hot_rivets", "long_barrel"], _pierce | _heat)
 	var bits: int = _build().shot_bits()
-	_report("live mask filters", _same(bits, _pierce | _heat) and _build().dropped_shot_bits().is_empty(),
+	_t.check("live mask filters", _same(bits, _pierce | _heat) and _build().dropped_shot_bits().is_empty(),
 		"bounce+heat, pierce, pull under the default mask carry %s and drop %s" % [ShotBits.names(bits), _build().dropped_shot_bits()])
 
 
@@ -201,10 +192,10 @@ func _check_drop_and_readout() -> void:
 	_hold(held, ShotBits.ALL)
 	var dropped: Array = _build().dropped_shot_bits()
 	var bits: int = _build().shot_bits()
-	_report("fourth bit drops", dropped == ["pull"] and _same(bits, ShotBits.bit("bounce") | _heat | _pierce),
+	_t.check("fourth bit drops", dropped == ["pull"] and _same(bits, ShotBits.bit("bounce") | _heat | _pierce),
 		"held %s carry %s and drop %s" % [held, ShotBits.names(bits), dropped])
 	_hold(["long_barrel", "chain_arc", "hot_rivets"], ShotBits.ALL)
-	_report("held order decides", _build().dropped_shot_bits() == ["pierce"],
+	_t.check("held order decides", _build().dropped_shot_bits() == ["pierce"],
 		"pull held first keeps pull and drops %s" % [_build().dropped_shot_bits()])
 	_hold(held, ShotBits.ALL)
 	var view := BuildReadout.new()
@@ -218,7 +209,7 @@ func _check_drop_and_readout() -> void:
 		and whole.map(func(c): return String(c.name).trim_prefix("Bit_")) == ["pierce", "bounce", "heat"] \
 		and whole.all(func(c): return c.color() == ShotBits.TABLE[c.bit]["color"]) and chips[chips.size() - 1] == struck[0]
 	var words: String = view.visible_text().to_lower()
-	_report("readout: kept chips, then the struck one", drawn and not "dropped" in words and not "pull" in words,
+	_t.check("readout: kept chips, then the struck one", drawn and not "dropped" in words and not "pull" in words,
 		"%d chip(s) %s, struck %s; the popup's words name it: %s" % [chips.size(), chips.map(func(c): return c.name),
 			struck.map(func(c): return c.name), "pull" in words])
 	var clean := BuildReadout.new()
@@ -226,7 +217,7 @@ func _check_drop_and_readout() -> void:
 	_hold(["chain_arc", "hot_rivets"], ShotBits.ALL)
 	clean.show_build(_game.run.parts, {}, _build().dropped_shot_bits(), ShotBits.names(_build().shot_bits()))
 	var clean_chips: Array = clean.find_children("Bit_*", "Control", true, false)
-	_report("planted control: no drop, no struck chip", clean_chips.size() == 3 and clean_chips.all(func(c): return not c.struck),
+	_t.check("planted control: no drop, no struck chip", clean_chips.size() == 3 and clean_chips.all(func(c): return not c.struck),
 		"a build with nothing dropped draws %d whole chip(s) and no struck one" % clean_chips.size())
 	view.free()
 	clean.free()
@@ -248,17 +239,17 @@ func _check_carry() -> void:
 	combat._proc_volley(1.0)
 	var volley: Array = combat.bolts.get("_bolts").duplicate()
 	combat.bolts.clear()
-	_report("weapon press carries the bits", _carry_problems(pressed, want).is_empty() and _same(want, _pierce | _heat),
+	_t.check("weapon press carries the bits", _carry_problems(pressed, want).is_empty() and _same(want, _pierce | _heat),
 		"%s fires %d bolt(s) carrying %s" % [weapon, pressed.size(), pressed.map(func(b): return ShotBits.names(int(b.get("bits", 0))))])
-	_report("procs carry none", _carry_problems(proc, 0).is_empty() and _carry_problems(volley, 0).is_empty(),
+	_t.check("procs carry none", _carry_problems(proc, 0).is_empty() and _carry_problems(volley, 0).is_empty(),
 		"item_proc fire %d bolt(s), tree volley / Kick Shot %d bolt(s), bits %s" % [proc.size(), volley.size(),
 			(proc + volley).map(func(b): return int(b.get("bits", -1)))])
 	var planted := [{"source": "weapon"}]
-	_report("planted control: a record with no bits", not _carry_problems(planted, want).is_empty(),
+	_t.check("planted control: a record with no bits", not _carry_problems(planted, want).is_empty(),
 		"a bolts.fire that omits bits fails the carry check: %s" % [_carry_problems(planted, want)])
 	var parent := {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "bits": _pierce | _heat, "spent": _pierce, "travelled": 2.0}
 	var child: Dictionary = Bolts.child(parent, {"dir": Vector3.RIGHT, "bits": 0, "spent": 0})
-	_report("child copies bits and spent", _same(int(child["bits"]), _pierce | _heat) and _same(int(child["spent"]), _pierce)
+	_t.check("child copies bits and spent", _same(int(child["bits"]), _pierce | _heat) and _same(int(child["spent"]), _pierce)
 		and Bolts.passes_left(child) == 0, "child carries %s, spent %s, passes left %d" % [ShotBits.names(child["bits"]),
 			ShotBits.names(child["spent"]), Bolts.passes_left(child)])
 
@@ -288,9 +279,9 @@ func _check_no_bolt_weapons() -> void:
 	var claw: int = _build().shot_bits()
 	abilities.swap(AbilityState.WEAPON, base)
 	var zero := got.values().all(func(v): return int(v[0]) < 1 and int(v[1]) < 1)
-	_report("no-bolt weapons get none", zero and _same(_build().shot_bits(), _pierce | _heat),
+	_t.check("no-bolt weapons get none", zero and _same(_build().shot_bits(), _pierce | _heat),
 		"%s; back on %s the bits return" % [got, base])
-	_report("planted control: a bolt weapon keeps them", _same(claw, _pierce | _heat),
+	_t.check("planted control: a bolt weapon keeps them", _same(claw, _pierce | _heat),
 		"Tarn's claw (no bolts key) carries %s" % [ShotBits.names(claw)])
 
 
@@ -300,12 +291,12 @@ func _check_pierce() -> void:
 	var bit := _run_line(_pierce, 0, false)
 	var drill := _run_line(_pierce, 1, false)
 	var pattern_only := _run_line(0, 1, false)
-	_report("bare bolt stops at the first", plain == [true, false, false, false], "hit %s" % [plain])
-	_report("pierce passes one, then stops", bit == [true, true, false, false], "hit %s" % [bit])
-	_report("pierce adds to helix drill", drill == [true, true, true, false] and pattern_only == [true, true, false, false],
+	_t.check("bare bolt stops at the first", plain == [true, false, false, false], "hit %s" % [plain])
+	_t.check("pierce passes one, then stops", bit == [true, true, false, false], "hit %s" % [bit])
+	_t.check("pierce adds to helix drill", drill == [true, true, true, false] and pattern_only == [true, true, false, false],
 		"pattern pierce 1 + bit hits %s; pattern alone %s" % [drill, pattern_only])
 	var never_spent := _run_line(_pierce, 0, true)
-	_report("planted control: a pierce that never spends", never_spent != [true, true, false, false],
+	_t.check("planted control: a pierce that never spends", never_spent != [true, true, false, false],
 		"refunding the pierce bit after each hit hits %s, past the second machine" % [never_spent])
 
 
@@ -347,9 +338,9 @@ func _check_heat_rule() -> void:
 		state[id] = now + Combat.HEAT_GLOW
 		return {"mult": Combat.HEAT_BONUS if glowing else 1.0, "lit": not glowing, "bonus": glowing}
 	var problems := _heat_problems(real)
-	_report("heat rule", problems.is_empty(), "glow %.1f s, bonus x%.2f: %s" % [Combat.HEAT_GLOW, Combat.HEAT_BONUS,
+	_t.check("heat rule", problems.is_empty(), "glow %.1f s, bonus x%.2f: %s" % [Combat.HEAT_GLOW, Combat.HEAT_BONUS,
 		"lights, bonuses once a window, returns after it" if problems.is_empty() else str(problems)])
-	_report("planted control: heat with no cooldown", not _heat_problems(planted).is_empty(), str(_heat_problems(planted)))
+	_t.check("planted control: heat with no cooldown", not _heat_problems(planted).is_empty(), str(_heat_problems(planted)))
 
 
 func _heat_problems(rule: Callable) -> Array:
@@ -390,9 +381,9 @@ func _check_heat_live() -> void:
 		combat._on_bolt_hit(plain, cold, cold.global_position, "")
 		cold_dealt.append(before - cold.hp)
 	var ratio: float = dealt[1] / maxf(dealt[0], 0.0001)
-	_report("heat lights, then adds 15% once", lit.all(func(v): return v) and is_equal_approx(ratio, Combat.HEAT_BONUS)
+	_t.check("heat lights, then adds 15% once", lit.all(func(v): return v) and is_equal_approx(ratio, Combat.HEAT_BONUS)
 		and is_equal_approx(dealt[2], dealt[0]), "dealt %s (x%.3f on the second), glowing %s" % [dealt, ratio, lit])
-	_report("planted control: an unheated bolt", not combat.heated(cold) and is_equal_approx(cold_dealt[0], cold_dealt[1])
+	_t.check("planted control: an unheated bolt", not combat.heated(cold) and is_equal_approx(cold_dealt[0], cold_dealt[1])
 		and is_equal_approx(cold_dealt[0], dealt[0]), "dealt %s and lit nothing" % [cold_dealt])
 	for t in [target, cold]:
 		t.remove_from_group("enemy")
@@ -410,7 +401,7 @@ func _check_retry() -> void:
 	_game.process_mode = Node.PROCESS_MODE_INHERIT
 	_game.flow.retry_stage()
 	var back: int = _build().shot_bits()
-	_report("retry restores the bits", _same(back, kept) and not _same(changed, kept),
+	_t.check("retry restores the bits", _same(back, kept) and not _same(changed, kept),
 		"held %s before, %s after the change, %s after the retry (parts %s)" % [ShotBits.names(kept), ShotBits.names(changed),
 			ShotBits.names(back), run.parts])
 
@@ -498,10 +489,10 @@ func _check_bounce() -> void:
 	var g: Dictionary = glances[0] if not glances.is_empty() else {}
 	var ok: bool = glances.size() == 1 and real["stops"] == 1 and g["dir"].is_equal_approx(want_dir) \
 		and absf(float(g["max_dist"]) - (40.0 - float(g["used"]))) < 0.2 and ShotBits.has(int(g["spent"]), _bounce)
-	_report("bounce reflects once, then stops", ok, "%d glance(s) %s, %d stop(s); want dir %s and range 40 - used" % [glances.size(),
+	_t.check("bounce reflects once, then stops", ok, "%d glance(s) %s, %d stop(s); want dir %s and range 40 - used" % [glances.size(),
 		glances.map(func(x): return [x["dir"], snappedf(x["max_dist"], 0.01), snappedf(x["used"], 0.01)]), real["stops"], want_dir])
 	var planted := _bounce_run(true)
-	_report("planted control: a bounce that never spends", planted["glances"].size() > 1,
+	_t.check("planted control: a bounce that never spends", planted["glances"].size() > 1,
 		"refunding bounce after each glance glances %d times" % planted["glances"].size())
 
 
@@ -531,10 +522,10 @@ func _bounce_run(refund: bool) -> Dictionary:
 # (h) The pair rows bounce+pull and bounce+heat: the glance is not a hit.
 func _check_glance_gates() -> void:
 	var real := _glance_run(false)
-	_report("glance pulls and heats nothing; the body hit does both", real["hits"] == 1 and real["glances"] == 1
+	_t.check("glance pulls and heats nothing; the body hit does both", real["hits"] == 1 and real["glances"] == 1
 		and not real["behind_heated"] and not real["behind_pulled"] and real["body_heated"] and real["body_pulled"], str(real))
 	var planted := _glance_run(true)
-	_report("planted control: a glance treated as a hit", planted["behind_heated"] or planted["behind_pulled"], str(planted))
+	_t.check("planted control: a glance treated as a hit", planted["behind_heated"] or planted["behind_pulled"], str(planted))
 
 
 func _glance_run(as_hit: bool) -> Dictionary:
@@ -582,7 +573,7 @@ func _check_split() -> void:
 	near["travelled"] = 80.0
 	var reach: Array = Bolts.split_children(far, Vector3.ZERO, 1).map(func(k): return k["max_dist"]) \
 		+ Bolts.split_children(near, Vector3.ZERO, 1).map(func(k): return k["max_dist"])
-	_report("split throws two half-damage children at +/- %.0f deg" % Bolts.SPLIT_ANGLE_DEG,
+	_t.check("split throws two half-damage children at +/- %.0f deg" % Bolts.SPLIT_ANGLE_DEG,
 		r["fired"] == 3 and half and r["first"] > 0.0 and not r["beyond"] and reach == [Bolts.SPLIT_REACH, Bolts.SPLIT_REACH, 5.0, 5.0],
 		"%s; children fly %s m (the rest of the range, at most %.0f)" % [r, reach, Bolts.SPLIT_REACH])
 	# Hit-point remaining range: a short claw bolt (5 m) hitting at 2 m gives children 3 m even
@@ -592,7 +583,7 @@ func _check_split() -> void:
 	short["travelled"] = 5.0
 	var at_hit: Array = Bolts.split_children(short, Vector3.FORWARD * 2.0, 1, 2.0).map(func(k): return k["max_dist"])
 	var at_tip: Array = Bolts.split_children(short, Vector3.FORWARD * 5.0, 1, 5.0)
-	_report("split measures remaining range at the hit point and skips zero-range tips",
+	_t.check("split measures remaining range at the hit point and skips zero-range tips",
 		at_hit == [3.0, 3.0] and at_tip.is_empty(), "at 2 m of 5 m: %s; at tip: %d kid(s)" % [at_hit, at_tip.size()])
 
 
@@ -636,8 +627,8 @@ func _split_run(bits: int, clear_pull := false) -> Dictionary:
 func _check_family_bound() -> void:
 	var real := _family(false)
 	var planted := _family(true)
-	_report("a split family is three bolts", real == 3, "one split bolt grows to %d bolts" % real)
-	_report("planted control: children that clear split", planted > 3,
+	_t.check("a split family is three bolts", real == 3, "one split bolt grows to %d bolts" % real)
+	_t.check("planted control: children that clear split", planted > 3,
 		"children that drop split from spent grow to %d bolts" % planted)
 
 
@@ -664,7 +655,7 @@ func _check_pierce_split() -> void:
 	var r := _split_run(_pierce | _split)
 	var want := [true, true, false]
 	var spent := Bolts.split_spent(_pierce | _split)
-	_report("pierce+split children pierce once and never split", r["fired"] == 3 and r["left_line"] == want
+	_t.check("pierce+split children pierce once and never split", r["fired"] == 3 and r["left_line"] == want
 		and r["right_line"] == want and r["parent_line"] == [true, false]
 		and not ShotBits.has(spent, _pierce) and ShotBits.has(spent, _split) and ShotBits.has(spent, _pull), str(r))
 
@@ -673,8 +664,8 @@ func _check_pierce_split() -> void:
 func _check_pull() -> void:
 	var real := func(pilot: float, body: float, nth: int) -> float: return Combat.pull_force(pilot, body, nth)
 	var planted := func(_pilot: float, _body: float, nth: int) -> float: return Combat.PULL_KNOCK * pow(Combat.PULL_FALLOFF, nth)
-	_report("pull rule: lighter comes, heavier holds", _pull_problems(real).is_empty(), str(_pull_problems(real)))
-	_report("planted control: a pull that ignores heft", not _pull_problems(planted).is_empty(), str(_pull_problems(planted)))
+	_t.check("pull rule: lighter comes, heavier holds", _pull_problems(real).is_empty(), str(_pull_problems(real)))
+	_t.check("planted control: a pull that ignores heft", not _pull_problems(planted).is_empty(), str(_pull_problems(planted)))
 	var combat = _combat()
 	var heft: float = combat.heft_override
 	combat.heft_override = PILOT_HEFT
@@ -686,7 +677,7 @@ func _check_pull() -> void:
 		combat._on_bolt_hit(_record(Measurement.BALL, Vector3.FORWARD, _pull), t, t.global_position, "")
 	combat.heft_override = heft
 	var still: bool = _game.player.ball_position() == ball_before and _game.player.state.velocity == velocity_before
-	_report("pull: the lighter machine comes, the heavier holds, the ball stays", _pulled_toward_ball(light)
+	_t.check("pull: the lighter machine comes, the heavier holds, the ball stays", _pulled_toward_ball(light)
 		and _planar_knock(heavy).length() < 0.001 and still, "heft %.1f vs light %.2f knock %s, heavy %.2f knock %s; ball still %s" % [
 			PILOT_HEFT, Roster.heft_of(light), _planar_knock(light), Roster.heft_of(heavy), _planar_knock(heavy), still])
 	_free([light, heavy])
@@ -715,7 +706,7 @@ func _check_pull_pairs() -> void:
 	_fly(_record(at, Vector3.FORWARD, _pierce | _pull), row)
 	combat.heft_override = heft
 	var knocks: Array = row.map(func(t): return snappedf(_planar_knock(t).length(), 0.001))
-	_report("pierce+pull pulls each pierced machine once, the first hardest", _pulled_toward_ball(row[0]) and _pulled_toward_ball(row[1])
+	_t.check("pierce+pull pulls each pierced machine once, the first hardest", _pulled_toward_ball(row[0]) and _pulled_toward_ball(row[1])
 		and knocks[0] > knocks[1] and knocks[2] < 0.001, "knock per machine %s" % [knocks])
 	_free(row)
 	# Real weapon knock (Arc Caster 5.0, Tarn's claw 8.0): pull replaces the weapon's away-shove
@@ -734,7 +725,7 @@ func _check_pull_pairs() -> void:
 		real_knock_ok = real_knock_ok and p0 and p1
 		real_knock_detail.append([weapon_knock, p0, p1])
 		_free(pair)
-	_report("pull beats weapon away-knock on both pierced machines (arc 5, claw 8)", real_knock_ok, str(real_knock_detail))
+	_t.check("pull beats weapon away-knock on both pierced machines (arc 5, claw 8)", real_knock_ok, str(real_knock_detail))
 	# Planted control: shoving away with claw knock 8 before calling enemy.knock toward the ball
 	# loses the pull on the second pierced machine because Enemy.knock keeps the stronger shove.
 	var naive := _dummy(at + Vector3.FORWARD * 7.0)
@@ -742,14 +733,14 @@ func _check_pull_pairs() -> void:
 	var toward_naive: Vector3 = _game.player.ball_position() - naive.global_position
 	toward_naive.y = 0.0
 	naive.knock(toward_naive.normalized(), Combat.pull_force(PILOT_HEFT, Roster.heft_of(naive), 1))
-	_report("planted control: applying weapon knock 8 before pull beats the second pull", not _pulled_toward_ball(naive),
+	_t.check("planted control: applying weapon knock 8 before pull beats the second pull", not _pulled_toward_ball(naive),
 		"knock %s" % [_planar_knock(naive)])
 	_free([naive])
 	var real := _split_run(_split | _pull)
-	_report("split+pull: the first hit pulls, the children do not", real["first_pulled"] and real["children_pulled"] == [false, false]
+	_t.check("split+pull: the first hit pulls, the children do not", real["first_pulled"] and real["children_pulled"] == [false, false]
 		and real["left"] > 0.0 and real["right"] > 0.0, str(real))
 	var planted := _split_run(_split | _pull, true)
-	_report("planted control: children whose spent omits pull", planted["children_pulled"].has(true), str(planted))
+	_t.check("planted control: children whose spent omits pull", planted["children_pulled"].has(true), str(planted))
 
 
 # (l) The bolt's colour and width, on the rule and in the drawn MultiMesh.
@@ -757,7 +748,7 @@ func _check_tint() -> void:
 	var wrong := _tint_problems(func(bolt: Dictionary) -> Color: return Bolts.tint(bolt))
 	var plain := {"bits": 0, "color": Color.WHITE}
 	var plain_ok := Bolts.tint(plain) == Color.WHITE and is_equal_approx(Bolts.width(plain), Bolts.WIDTH)
-	_report("bolt colour follows NAMES order, never HAZARD; 2-3 bits draw wider", wrong.is_empty() and plain_ok,
+	_t.check("bolt colour follows NAMES order, never HAZARD; 2-3 bits draw wider", wrong.is_empty() and plain_ok,
 		"%d of 31 sets wrong %s; a bare bolt keeps its weapon colour: %s" % [wrong.size(), wrong.slice(0, 3), plain_ok])
 	var bolts = _combat().bolts
 	bolts.clear()
@@ -777,9 +768,9 @@ func _check_tint() -> void:
 	var drawn_ok := true
 	for i in 3:
 		drawn_ok = drawn_ok and (drawn[i][0] as Color).is_equal_approx(want_drawn[i][0]) and is_equal_approx(drawn[i][1], want_drawn[i][1])
-	_report("the drawn instance carries the tint and the width", drawn_ok, "drawn %s, want %s" % [drawn, want_drawn])
+	_t.check("the drawn instance carries the tint and the width", drawn_ok, "drawn %s, want %s" % [drawn, want_drawn])
 	var planted := _tint_problems(func(bolt: Dictionary) -> Color: return bolt["color"])
-	_report("planted control: the weapon colour on a bit bolt", planted.size() == ShotBits.ALL,
+	_t.check("planted control: the weapon colour on a bit bolt", planted.size() == ShotBits.ALL,
 		"a tint that ignores the bits gets %d of 31 sets wrong" % planted.size())
 
 
@@ -803,7 +794,7 @@ func _check_hit_tell() -> void:
 	var cases := [[_pierce | _split | _heat, "breach_crack"], [_split | _pull, "scrap_rip"], [_pull | _heat, "line_zip"],
 		[_heat, "wear_sputter"], [_bounce, "shell_spring"], [0, ""]]
 	var wrong: Array = cases.filter(func(c): return Combat.hit_tell(int(c[0])) != String(c[1]))
-	_report("hit tell is the first acting bit's sound", wrong.is_empty(), "wrong %s" % [wrong])
+	_t.check("hit tell is the first acting bit's sound", wrong.is_empty(), "wrong %s" % [wrong])
 	var audio = _game.presentation.audio if _game.get("presentation") != null else null
 	var logged := -1
 	var sounds: Array = []
@@ -818,8 +809,8 @@ func _check_hit_tell() -> void:
 		var shots: Array = audio.cues_since(before).filter(func(row): return String(row[0]).begins_with("shot_"))
 		logged = shots.size()
 		sounds = shots.map(func(row): return row[1])
-	_report("a pierce+split+heat hit plays one sound, the pierce crack", logged == 1 and sounds == ["breach_crack"],
+	_t.check("a pierce+split+heat hit plays one sound, the pierce crack", logged == 1 and sounds == ["breach_crack"],
 		"%d bit sound(s) %s" % [logged, sounds])
 	var every := ShotBits.tells(_pierce | _split | _heat).map(func(row): return row["sound"])
-	_report("planted control: a tell that plays every acting bit", every.size() > 1,
+	_t.check("planted control: a tell that plays every acting bit", every.size() > 1,
 		"playing each acting bit stacks %d sounds %s" % [every.size(), every])

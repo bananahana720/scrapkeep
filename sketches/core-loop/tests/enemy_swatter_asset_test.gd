@@ -34,7 +34,7 @@ func _initialize() -> void:
 func _check(ok: bool, id: String, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s [%s] %s" % ["PASS" if ok else "FAIL", id, label])
+	print("[%s %s] -> %s" % [id, label, "PASS" if ok else "FAIL"])
 
 
 func _mat(mi: MeshInstance3D, s: int) -> Material:
