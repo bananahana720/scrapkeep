@@ -38,6 +38,11 @@ export const BASELINE_RULES = {
   L22: { shape: "keys" },
   L23: { shape: "keys" },
   L24: { shape: "keys" },
+  L26: {
+    shape: "keys",
+    keyOf: (item) => item.key,
+    filesOf: (key) => [key.split(":")[0]],
+  },
   L27: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
@@ -1854,6 +1859,138 @@ export function lintL27(files) {
   );
 }
 
+const scriptAlias =
+  /^const\s+([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?:?=\s*(?:pre)?load\(\s*"res:\/\/[^"]+\.gd"\s*\)$/;
+const topFuncDecl = new RegExp(`^${declMods}func\\s+([A-Za-z_]\\w*)\\s*\\(`);
+const forwardCall = /^(?:return\s+)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)\(([^()]*)\)$/;
+const classNameLine = new RegExp(`^${declMods}class_name\\s+([A-Za-z_]\\w*)\\b`);
+
+const ENGINE_CALLBACKS = new Set([
+  "_init",
+  "_ready",
+  "_process",
+  "_physics_process",
+  "_input",
+  "_unhandled_input",
+  "_unhandled_key_input",
+  "_shortcut_input",
+  "_gui_input",
+  "_draw",
+  "_notification",
+  "_enter_tree",
+  "_exit_tree",
+  "_to_string",
+  "_get",
+  "_set",
+  "_get_property_list",
+  "_integrate_forces",
+]);
+
+function topLevelParts(text, from = 0) {
+  const parts = [""];
+  let depth = 0;
+  let quote = null;
+  let at = from;
+  for (; at < text.length; at++) {
+    let ch = text[at];
+    if (quote) {
+      if (ch === "\\") ch += text[++at] ?? "";
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch) && --depth < 0) break;
+    else if (ch === "," && depth === 0) {
+      parts.push("");
+      continue;
+    }
+    parts[parts.length - 1] += ch;
+  }
+  return { parts: parts.map((part) => part.trim()).filter(Boolean), end: at };
+}
+
+function topFunctions(lines) {
+  const functions = [];
+  let current = null;
+  for (const { number, code } of lines) {
+    if (/^\s/.test(code)) {
+      current?.body.push(code.trim());
+      continue;
+    }
+    current = null;
+    const decl = code.match(topFuncDecl);
+    if (!decl) continue;
+    const { parts, end } = topLevelParts(code, decl[0].length);
+    const inline = code
+      .slice(end + 1)
+      .match(/^\s*(?:->[^:]+)?:(.*)$/)?.[1]
+      .trim();
+    current = {
+      name: decl[2],
+      number,
+      isStatic: /\bstatic\b/.test(decl[1]),
+      params: parts.map((param) => param.match(/^[A-Za-z_]\w*/)?.[0]),
+      body: inline ? [inline] : [],
+    };
+    functions.push(current);
+  }
+  return functions;
+}
+
+export function lintL26(srcFiles, toolFiles) {
+  const findings = [];
+  for (const [dir, files] of [
+    ["src", srcFiles],
+    ["tools", toolFiles],
+  ])
+    if (files.length === 0)
+      findings.push(
+        finding(
+          "L26",
+          `sketches/core-loop/${dir}`,
+          1,
+          `read no scripts under ${dir}/, so L26 checked nothing; run the lint from a full checkout`,
+        ),
+      );
+  const files = [...srcFiles, ...toolFiles].map((file) => ({
+    ...file,
+    lines: logicalLines(file.text),
+  }));
+  const classes = new Set();
+  for (const file of files)
+    for (const { code } of file.lines) {
+      const named = code.match(classNameLine);
+      if (named) classes.add(named[2]);
+    }
+  for (const file of files) {
+    const scripts = new Set(classes);
+    for (const { code } of file.lines) {
+      const alias = code.match(scriptAlias);
+      if (alias) scripts.add(alias[1]);
+    }
+    for (const fn of topFunctions(file.lines)) {
+      if (!fn.isStatic && !fn.name.startsWith("_")) continue;
+      if (ENGINE_CALLBACKS.has(fn.name)) continue;
+      if (fn.body.length !== 1) continue;
+      const call = fn.body[0].match(forwardCall);
+      if (!call || !scripts.has(call[1])) continue;
+      if (call[2] !== fn.name && call[2] !== fn.name.replace(/^_+/, "")) continue;
+      const args = topLevelParts(call[3]).parts;
+      if (args.length !== fn.params.length || args.some((arg, at) => arg !== fn.params[at]))
+        continue;
+      findings.push({
+        ...finding(
+          "L26",
+          file.path,
+          fn.number,
+          `${fn.name}() only hands its arguments to ${call[1]}.${call[2]}(); call that from the callers and delete this copy`,
+        ),
+        key: `${file.path}:${fn.name}`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function lintL17(file, text) {
   const findings = [];
   const lines = text.split("\n");
@@ -2249,6 +2386,12 @@ export function lintSketch(sketch, repoRoot = root) {
   }
   if (sketch === "core-loop") {
     findings.push(...lintPreloadedTestSupport(testFiles, toolFiles, relative, driver));
+    findings.push(
+      ...lintL26(
+        srcFiles,
+        toolFiles.filter((file) => file.path.endsWith(".gd")),
+      ),
+    );
   }
   const flagFiles = [
     ...testFiles,
