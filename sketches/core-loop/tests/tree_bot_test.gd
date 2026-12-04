@@ -80,22 +80,22 @@ func _check_world_one_pairs() -> int:
 				drv.tick(1.0 / 90.0)
 				await physics_frame
 			var tree = game.player.tree
-			var d1_ok: bool = tree.world_one and not tree.pending() and drv.tree_picks.size() == 1 \
-				and tree.picks == drv.tree_picks and drv.tree_picks[0] in WORLD_ONE_PAIRS[pilot]
+			var d1_ok: bool = tree.world_one and not tree.pending() and drv.tree_picker.picks.size() == 1 \
+				and tree.picks == drv.tree_picker.picks and drv.tree_picker.picks[0] in WORLD_ONE_PAIRS[pilot]
 			if d1_ok:
-				seen_d1[drv.tree_picks[0]] = true
+				seen_d1[drv.tree_picker.picks[0]] = true
 			# Simulate workshop checkpoint after Stage 1 -> Depth-2 moved perk offer.
 			tree.open_checkpoint()
 			drv.tick(1.0 / 90.0)
 			await physics_frame
-			var d2_ok: bool = not tree.pending() and drv.tree_picks.size() == 2 \
-				and tree.picks == drv.tree_picks \
-				and UpgradeTree.path_to(pilot, drv.tree_picks[1], true) == drv.tree_picks
+			var d2_ok: bool = not tree.pending() and drv.tree_picker.picks.size() == 2 \
+				and tree.picks == drv.tree_picker.picks \
+				and UpgradeTree.path_to(pilot, drv.tree_picker.picks[1], true) == drv.tree_picker.picks
 			if d2_ok:
-				seen_d2[drv.tree_picks[1]] = true
+				seen_d2[drv.tree_picker.picks[1]] = true
 			if not d1_ok or not d2_ok:
 				failures += 1
-				print("[world_one %s seed %d] FAIL: pending=%s picks=%s tree=%s" % [pilot, sd, tree.pending(), drv.tree_picks, tree.picks])
+				print("[world_one %s seed %d] FAIL: pending=%s picks=%s tree=%s" % [pilot, sd, tree.pending(), drv.tree_picker.picks, tree.picks])
 			game.free()
 		var pair: Array = WORLD_ONE_PAIRS[pilot]
 		var pair_ok: bool = seen_d1.has(pair[0]) and seen_d1.has(pair[1]) and seen_d2.size() >= 1
