@@ -44,6 +44,7 @@ import {
   lintL19,
   lintL20,
   lintL23,
+  lintL25,
   lintPreloadedTestSupport,
   lintSketch,
   lintTrackedUids,
@@ -2201,6 +2202,43 @@ test("L17 flags hardcoded /home/andrew paths in scripts and passes HOME-based pa
 
   const realL17 = lintSketch("core-loop").filter((item) => item.rule === "L17");
   assert.deepEqual(realL17, []);
+});
+
+test("L25 flags a .md line pointer in code, data and comments and passes a section name", () => {
+  assert.deepEqual(lintL25("sketches/core-loop/src/empty.gd", ""), []);
+
+  const clean = [
+    'const REASON := "(BIBLE.md, A committed attack means what it shows: an achievable response)"',
+    '"source": "design-v3/pilots/kest.md section 5 (\\"Heft accretion, Kest\'s part\\")",',
+    '"contract": "design-v3/PILOT-CLIPS.md sections 1.1 and 1.3"',
+    "# see src/combat/counter.gd:12 and PARK.md section 13, item 3",
+  ].join("\n");
+  assert.deepEqual(lintL25("sketches/core-loop/src/ok.gd", clean), []);
+
+  const bad = [
+    "standing as a wall (PARK.md:73).",
+    "# design-v3/TRAVERSAL.md#L14",
+    '      "source": "design-v3/pilots/kest.md:339",',
+    '"contract": "design-v3/PILOT-CLIPS.md:1.1,1.3" and LEGIBILITY.md:24,263',
+  ].join("\n");
+  const hits = lintL25("sketches/core-loop/src/bad.json", bad);
+  assert.deepEqual(
+    hits.map(
+      (item) =>
+        `${item.rule} ${item.path}:${item.line} ${item.message.replace(/: a \.md line pointer.*$/, "")}`,
+    ),
+    [
+      "L25 sketches/core-loop/src/bad.json:1 PARK.md:73",
+      "L25 sketches/core-loop/src/bad.json:2 design-v3/TRAVERSAL.md#L14",
+      "L25 sketches/core-loop/src/bad.json:3 design-v3/pilots/kest.md:339",
+      "L25 sketches/core-loop/src/bad.json:4 design-v3/PILOT-CLIPS.md:1",
+      "L25 sketches/core-loop/src/bad.json:4 LEGIBILITY.md:24",
+    ],
+  );
+  assert.equal(
+    hits[0].message,
+    "PARK.md:73: a .md line pointer goes stale when the page moves; name the section",
+  );
 });
 
 const splitLine =
