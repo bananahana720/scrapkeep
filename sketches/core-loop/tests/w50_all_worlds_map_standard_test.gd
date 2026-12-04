@@ -166,7 +166,7 @@ func _check_story_progression_and_wiring() -> void:
 	for s in GameEvents.signal_names():
 		sigs.append(String(s))
 	var spks: Array = LoreRows.SPEAKERS.keys()
-	_t.eq("PilotStory.validate clean", PilotStoryCheck.validate(cids, sigs, spks), [])
+	_t.eq("PilotStoryCheck.validate clean", PilotStoryCheck.validate(cids, sigs, spks), [])
 	_t.eq("PilotStory has 40 chapters and 15 pairs", [PilotStory.CHAPTERS.size(), PilotStory.pair_ids().size()], [40, 15])
 
 	# Deduplication check: no call.patch.rogue_* duplicates in WORLD_CALLS.

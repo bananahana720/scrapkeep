@@ -42,13 +42,6 @@ const TOKEN_TO_CLASS := {
 }
 
 const CHAPTERS_PER_CAST := 5
-const TITLE_WORDS := 3
-const PAYOFF_NAME_WORDS := 4
-const CALL_WORD_CAP := 12
-const EXCHANGE_WORD_CAP := 14
-const STAGE_MEMO_WORD_CAP := 8
-const LOSS_MEMO_WORD_CAP := 14
-const NOTE_WORDS := 40
 const HABIT_MIN_RUNS := 3
 const FOREMAN_AXIS_COOLDOWN := 2
 const STAT_OVERTIME_PREFIX := "story.overtime."
