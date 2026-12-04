@@ -4,12 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
-# A band built for a package it read lately reuses that package's streams instead of reading every
-# Ogg again (the dam's landmark tune ending at the Warden engage brought the stage pack back for
-# 13 ms of the 4080's tick). Only the last KEPT_PACKAGES packages are kept, so a band older than that
-# reads its files again. A band from kept streams is the band a fresh read builds: the same files
-# per clip and stem, the same loops. The package is stage 1's own (Ace.MANIFEST), on stub stems.
-
 var _t := T.new("ace_kept_packages_test")
 
 

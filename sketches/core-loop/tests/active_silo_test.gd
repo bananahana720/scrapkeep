@@ -9,15 +9,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Silo Battery (Fleet Surplus, relic; design page "Makers and Actives", 17 Oct 2026). A real
-# Game with the first pilot and --actives on. Covers: the row is a relic with a 0.5 s wind-up;
-# the press commits amber target rings on the nearest machines and nothing lands before the
-# wind-up and the fall end; the strikes land only inside those rings (a machine moved out of its
-# ring and one with no ring take nothing) and the rings clear; heft class adds one ring each and
-# overflow adds rings (banked before the press) or shells (banked during it); a Jam mid wind-up
-# drops the rings and refunds; weapon damage mods scale the strike; the sound has its recipe.
-# Evidence limit: rules in a headless run, not the feel.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const ID := "silo_battery"
 
@@ -89,14 +80,12 @@ func _run() -> void:
 		if kind == Silo.KIND:
 			_struck.append(enemy_node))
 
-	# --- The row ------------------------------------------------------------------------
 	var row := ActiveDefs.row(ID)
 	_t.check("01 the Silo Battery is a Fleet Surplus relic with a 0.5 s wind-up",
 		row.get("rarity") == "relic" and row.get("maker") == "fleet_surplus" and is_equal_approx(float(row.get("windup", 0.0)), 0.5), str(row))
 	_t.check("02 its launch sound has a trim row and a recipe",
 		SfxBank.has_recipe("active_" + ID) and SfxBank.samples("active_" + ID).size() > 0)
 
-	# --- A press commits the rings; nothing lands before the wind-up and the fall -------
 	_player.reset_to(_ground(0.0) + Vector3.UP)
 	await _sim(0.1)
 	_combat.heft_override = RunState.HEFT_CLASS_AT[0]
@@ -115,7 +104,6 @@ func _run() -> void:
 	var marked := func(enemy: Node3D) -> bool: return rings.any(func(r): return r.contains(enemy.global_position))
 	_t.check("07 the three nearest machines are ringed; the far one is not",
 		ringed.all(marked) and marked.call(walker) and not marked.call(far))
-	# The walker steps out of its ring after it was shown.
 	walker.global_position = _ground(-30.0, 26.0)
 	await _sim(0.4)
 	_t.check("08 nothing is struck during the wind-up", _struck.is_empty() and _fired.is_empty(), "struck %d fired %s" % [_struck.size(), _fired])
@@ -128,7 +116,6 @@ func _run() -> void:
 		not (walker in _struck) and not (far in _struck) and is_equal_approx(walker.hp, 9999.0) and is_equal_approx(far.hp, 9999.0))
 	_t.check("13 the rings clear after the landing", kind.rings.is_empty() and rings.all(func(r): return not is_instance_valid(r) or r.is_queued_for_deletion()))
 
-	# --- Heft class and overflow ---------------------------------------------------------
 	_combat.heft_override = RunState.HEFT_CLASS_AT[2]
 	_t.eq("14 heft class 3 adds two rings", kind.count_for(0), Silo.RINGS + 2)
 	await _clear_enemies()
@@ -144,7 +131,6 @@ func _run() -> void:
 	await _sim(Silo.FALL + 0.05)
 	_t.eq("17 every shell landed", kind.strikes, Silo.RINGS + Silo.RINGS + 2 + 3)
 
-	# --- A Jam mid wind-up drops the rings and refunds ------------------------------------
 	_combat.heft_override = RunState.HEFT_CLASS_AT[0]
 	_fired.clear()
 	_rack.charges = 1
@@ -157,13 +143,11 @@ func _run() -> void:
 	await _sim(1.2)
 	_t.eq("19 the jammed strike never fires", _fired.size(), 0)
 
-	# --- A strong build hits harder -------------------------------------------------------
 	var base: float = kind.damage()
 	_game.tuning.set_mod("weapon_damage", 2.0)
 	_t.near("20 weapon damage mods scale every strike", kind.damage(), base * 2.0, 0.01)
 	_game.tuning.clear_mods()
 
-	# --- A press during the fall lands the falling strike first; a stage clear drops it ---
 	var target := _enemy(8.0, 0.0)
 	await _sim(0.05)
 	_struck.clear()

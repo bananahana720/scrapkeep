@@ -3,11 +3,6 @@ extends SceneTree
 const AppShell := preload("res://src/core/app_shell.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# The launch shell: the log line reads the live project settings, a headless run never calls
-# set_icon, and the configured icon loads as a texture with pixels so an export can set it.
-# headless() is the game's one headless question: it answers what the display server says, and
-# no other file under src/ spells the display server's name.
-
 const OWNER := "res://src/core/app_shell.gd"
 const PATTERN := "\\bDisplayServer\\s*\\.\\s*get_name\\s*\\("
 

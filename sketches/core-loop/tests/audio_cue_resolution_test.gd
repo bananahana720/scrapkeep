@@ -13,17 +13,6 @@ const Workshop := preload("res://src/ui/workshop.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 
-# v2 W9, the ear: the running game plays W5's baked cues, resolved from the event, class
-# and roster rows (SOUND-STORY sections 2, 3, 7 and 8; DESIGN-V2 section 11 ruling 3).
-#   - Each class hears its own motif on the gauge release, the HUD's ready swell and a
-#     break-free, from the class row's motif; the band takes the motif, not the class id.
-#   - The Mind quotes the player's own class, once per adaptation.
-#   - Each hold kind sounds its own loop.
-#   - The shop bell rings on a purchase; the reroll is the bench clank.
-#   - Ancients never growl like the Fleet; each faction's pack arrives on its own cue.
-#   - Moss's lines babble, non-silent, cached per line and key.
-# The cue log, not speakers.
-
 const RELEASE := {"sable": "sable_arpeggio", "rivet": "rivet_hihat_roll", "kest": "kest_low_thump",
 	"tarn": "tarn_latch_tear", "tally": "tally_balance_due", "cannon": "cannon_recall"}
 const HOLDS := {"mag_pit": "hold_pit", "anchor_tether": "hold_tether", "air_net": "hold_net", "bola_wrap": "hold_bola",
@@ -105,7 +94,6 @@ func _class_cues() -> void:
 	var ok := true
 	for def in ClassDef.all():
 		var motif: String = def.motif
-		# 2026-10-05 (alpha wave 16 cannon-look): every pilot has its own motif; no stand-in skip
 		_events.run_started.emit(def.id)
 		var band: String = _audio.engine.class_motif
 		_events.gauge_released.emit(def.special_id, 1.0)
@@ -126,7 +114,6 @@ func _class_cues() -> void:
 	_check("each class hears its own motif", ok, "; ".join(heard))
 
 
-# The HUD's ready swell, from the ability bar's own call site: a slot's cooldown ends.
 func _ready_swell() -> Array:
 	var hud := FakeHud.new()
 	hud.game = _game
@@ -209,7 +196,6 @@ func _babble() -> void:
 			% [line, seconds, peak, spoken, cached, again, keyed, beats])
 
 
-# The last cue logged for a kind, as [sound, decision].
 func _last(kind: String) -> Array:
 	for i in range(_audio.cue_log.size() - 1, -1, -1):
 		var cue: Array = _audio.cue_log[i]

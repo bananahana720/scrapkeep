@@ -3,11 +3,6 @@ extends SceneTree
 const Kinds := preload("res://src/core/ambient_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ambient life sounds (ambient_kinds.gd `sound`, rendered by tools/ace/ambient_sfx.py): every kind
-# in the record has both wavs, as mono 44.1 kHz AudioStreamWAV, no loop, peaking at or under
-# -6 dBFS (5 dB under the combat foley), calls 0.3 to 1.2 s and reacts 0.2 to 0.8 s. The wav checks
-# run for every kind whether or not its GLB exists yet; the GLB count is reported alongside.
-
 const LIMITS := {"call": [0.3, 1.2], "react": [0.2, 0.8]}
 const RATE := 44100
 const PEAK_DB := -6.0

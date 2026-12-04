@@ -11,16 +11,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The remembered cannon: beating the Mind (world three's boss_defeated) earns mind_quieted
-# once per profile and unlocks pilot remembered_cannon, granted once and kept on reload.
-# Isolated part: a fresh profile and the real bus, world two then three.
-# Live part: the default table, the Mind fought with paced hits, an arena retry mid-fight,
-# then a second run's win earns nothing new.
-# Backfill part: a profile that earned mind_quieted when its reward was {} gets the pilot at
-# the next boot, keeps its other unlocks, and a second boot grants nothing.
-#
-# Evidence limit: hits are TARGET calls, not ball contacts.
-
 const NOW := 1700000000.0
 const FIGHT_CAP := 90 * 90
 const IDLE_FRAMES := 90 * 5
@@ -85,7 +75,6 @@ func _isolated() -> void:
 	progress.free()
 
 
-# Counts a pilot id in the saved profile's pilots list, read from the JSON itself.
 func _pilot_count(path: String, id: String) -> int:
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not (doc is Dictionary):
@@ -150,7 +139,6 @@ func _pace(mod) -> int:
 	return frames
 
 
-# boss_defeated comes a beat after the body falls; wait for the run's summary to settle.
 func _settle() -> void:
 	for _i in 120:
 		await physics_frame

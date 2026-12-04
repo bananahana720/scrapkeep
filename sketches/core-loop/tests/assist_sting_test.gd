@@ -5,11 +5,6 @@ const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SPIL-9's assist stings: one per move, under a second, growing a layer per heft step
-# (two layers at class 1-2, the sub at 3-4, the motif sax at 5), sounding in the band's
-# key. Buffers, not speakers: each tier must carry more energy than the one under it,
-# and a keyed bake must differ from the home bake.
-
 var _t := T.new("assist_sting_test")
 
 

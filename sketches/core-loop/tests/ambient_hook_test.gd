@@ -1,8 +1,5 @@
 extends SceneTree
 
-# Ambient life's hook in presentation.gd: a park game on the high preset builds one AmbientLife whose pool
-# fills on stage 1 (park_dam), the low preset (no set_dressing) frees it, and switching back builds it again.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")

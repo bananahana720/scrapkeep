@@ -6,10 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Aerial reach: a pilot latched on a line, well off the ground, is hit by the kite drone's dive
-# (an aerial mark at the swing arc's forecast) and by the plated brute's hurl, while a grounded
-# ball's dive and slam are the ground marks they always were.
-
 var game
 var t := T.new("aerial_reach_test")
 var ball := Vector3.ZERO
@@ -47,8 +43,6 @@ func _boot() -> void:
 	game.player.reset_to(ball)
 
 
-# Latches the ball `height` m above the ground: the anchor `lift` m over it and `side` m to the
-# `along` side (+z by default), the rope the straight distance, so side 0 hangs and side > 0 swings.
 func _latch(height: float, lift: float, side: float, along := Vector3(0.0, 0.0, 1.0)) -> void:
 	var at := ball + Vector3(0.0, height, 0.0) + along * side
 	game.player.reset_to(at)
@@ -69,8 +63,6 @@ func _spawn(kind: String, offset: Vector3, height: float):
 	return enemy
 
 
-# Frames until the enemy has dived or struck and is back to ROAM, the pilot left to physics when
-# latched and parked when not. Returns the first hit and the telegraph seen while it warned.
 func _until_spent(enemy, parked: bool, release := false, budget := 900) -> Dictionary:
 	var out := {"warned": false, "aerial": false, "reach": 0.0, "warn": 0.0, "hits": []}
 	for frame in budget:
@@ -81,7 +73,6 @@ func _until_spent(enemy, parked: bool, release := false, budget := 900) -> Dicti
 		out["batted"] = enemy.get("batted")
 		out["hurls"] = enemy.get("hurls")
 		out["slams"] = enemy.get("slams")
-		# Every source that hit the ball in the window, so a later hazard hit (a silt boil under the parked ball) cannot hide the enemy's.
 		var source: String = game.combat.last_player_hit.get("source", "")
 		if source != "" and not out.hits.has(source):
 			out.hits.append(source)
@@ -117,7 +108,6 @@ func _covers(tele) -> bool:
 	return tele != null and tele.contains(game.player.ball_position())
 
 
-# How far the ball is from the committed mark: flat metres, and metres outside its height band.
 func _miss(tele) -> String:
 	if tele == null:
 		return "no mark"
@@ -138,7 +128,6 @@ func _drop(enemy) -> void:
 func _run() -> void:
 	await _boot()
 
-	# 1: planted control. Hung at 15 m on a line, the pilot does not move; the dive reaches it.
 	_latch(15.0, 8.0, 0.0)
 	await _frames(20)
 	var hung: Vector3 = game.player.ball_position()
@@ -151,16 +140,11 @@ func _run() -> void:
 	t.check("AR-4 telegraph floor", seen.aerial and seen.warn >= 0.6 and seen.reach > 2.0 \
 		and seen.desc.get("aerial", false) and is_equal_approx(seen.desc["reach"], seen.reach),
 		"aerial %s, band %.1f m, warned %.2f s, descriptor aerial %s" % [seen.aerial, seen.reach, seen.warn, seen.desc.get("aerial", false)])
-	# A dive never ends inside the ball (a stacked dive's depenetration launched it past 90 m/s):
-	# at the band middle when the ball is clear of it, at contact distance (ball 1.0 + drone 0.8) when the ball occupies it.
 	var goal_clear: bool = seen.get("goal_ball", 0.0) > 1.9
 	var goal_ok: bool = seen.get("goal_off", 99.0) <= 0.6 if goal_clear else absf(seen.get("ball_gap", 99.0) - 1.8) <= 0.1
 	t.check("AR-1b dive goal", goal_ok, "drone %.2f m from the middle of the band, %.2f m from the ball (goal %.2f m from the ball, %s) near the end of the dive" % [seen.get("goal_off", 99.0), seen.get("ball_gap", 99.0), seen.get("goal_ball", 99.0), "clear" if goal_clear else "occupied"])
 	_drop(drone)
 
-	# 2: swinging pilots. The ball falls through the arc on its rope; the lead follows the arc.
-	# A ball at cruise or faster meets the diving drone and bats it (the standing rule), so the
-	# two slower swings must be hit, and the fast one must have the mark on it when it lands.
 	var swing_hits := 0
 	var swing_dives := 0
 	var lines := []
@@ -176,8 +160,6 @@ func _run() -> void:
 		_drop(drone)
 	t.check("AR-2 swinging pilot", swing_dives == 2 and swing_hits == 2,
 		"%d of %d swinging dives hit (%s)" % [swing_hits, swing_dives, "; ".join(lines)])
-	# 2b: the bat needs the ball to meet the diving drone. The ball swings along x toward the side the
-	# drone dives from, so its line of travel runs through the drone at the landing.
 	var meets := []
 	for lean in [9.0, 3.0]:
 		_latch(16.0, 7.0, lean, Vector3.RIGHT)
@@ -191,20 +173,16 @@ func _run() -> void:
 		"batted %d (the drone itself requires cruise or faster), dives %d, hit %s" % [meets[0].batted, meets[0].dives, meets[0].hit])
 	t.check("AR-2b meet below cruise", meets[1].dives == 1 and meets[1].batted == 0,
 		"batted %d, dives %d, tier %d, hit %s" % [meets[1].batted, meets[1].dives, meets[1].tier, meets[1].hit])
-	# The old skim: the ball swings across the dive, 1.6 m beside the landing, and never touches the drone. Base
-	# batted it only because the dive teleported the drone into the ball (the stacked-dive launch's cause).
 	_latch(16.0, 7.0, 9.0)
 	await _frames(10)
 	drone = _spawn("kite_drone", Vector3(9.0, 0.0, 3.0), 15.0)
 	game.combat.last_player_hit = {}
 	seen = await _until_spent(drone, false)
-	# The ring decides the hit, not contact: a ball inside the ring takes the dive even at cruise.
 	t.check("AR-2b skim is no meeting", seen.dives == 1 and seen.batted == 0 and game.player.speed_tier() >= 1 \
 		and _hit_by("kite_drone") == seen.get("covered", false),
 		"batted %d, dives %d, tier %d, hit %s, ring covered %s, drone %.2f m from the ball" % [seen.batted, seen.dives, game.player.speed_tier(), _hit_by("kite_drone"), seen.get("covered", false), seen.get("ball_gap", 99.0)])
 	_drop(drone)
 
-	# 3: a grounded pilot's dive is the ground mark it was, and still lands.
 	game.player.reset_to(ball)
 	game.player.immune_left = 0.0
 	await _frames(10)
@@ -216,7 +194,6 @@ func _run() -> void:
 		"aerial %s, reach %.1f, dives %d, hit '%s'" % [seen.aerial, seen.reach, seen.dives, game.combat.last_player_hit.get("source", "")])
 	_drop(drone)
 
-	# 7: a pilot who lets go when the mark appears falls out of its band and is missed.
 	_latch(16.0, 8.0, 0.0)
 	await _frames(20)
 	game.combat.last_player_hit = {}
@@ -226,7 +203,6 @@ func _run() -> void:
 		"aerial %s, hooked %s, dives %d, hit '%s', %s" % [seen.aerial, game.player.kit.hooked, seen.dives, game.combat.last_player_hit.get("source", ""), seen.get("miss", "")])
 	_drop(drone)
 
-	# 8: the forecast against the real ball: 1.5 s ahead, three swing phases, then a fast swing.
 	var worst := 0.0
 	for lean in [4.0, 6.0, 8.0]:
 		_latch(16.0, 7.0, lean)
@@ -250,7 +226,6 @@ func _run() -> void:
 	t.check("AR-8b fast forecast", peak > 1.15 * game.player.tuning.f("cruise") and fast_worst <= 0.05,
 		"peak speed %.1f m/s (over-speed drag above %.1f), worst error %.3f m" % [peak, 1.15 * game.player.tuning.f("cruise"), fast_worst])
 
-	# 5: the plated brute hurls at a hung pilot, and still slams a grounded one.
 	_latch(15.0, 8.0, 0.0)
 	await _frames(20)
 	game.combat.last_player_hit = {}

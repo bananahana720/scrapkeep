@@ -35,12 +35,10 @@ func _ground(dx: float, dz := 0.0) -> Vector3:
 	return _game.ctx.terrain.drop_point(FLAT_SHELF.x + dx, FLAT_SHELF.z + dz, 1.0)
 
 
-# The brightest alpha combat.effects draws at now.
 func _peak_alpha() -> float:
 	return _combat.effects.brightest()
 
 
-# Fires one active at three machines and returns the brightest peak drawn over 2 s.
 func _fire(id: String) -> float:
 	_combat.effects.clear()
 	_game.player.reset_to(_ground(0.0) + Vector3.UP)
@@ -50,7 +48,6 @@ func _fire(id: String) -> float:
 	forward.y = 0.0
 	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
 	var side := forward.cross(Vector3.UP).normalized()
-	# Along the aim, so the aimed actives (the torch, the lance, the pulse) cross them too.
 	for spot in [Vector2(9.0, 0.0), Vector2(12.0, 1.0), Vector2(7.0, -1.0)]:
 		var at: Vector3 = forward * spot.x + side * spot.y
 		var enemy: Node3D = _combat.spawn_enemy("chaser", _ground(at.x, at.z))
@@ -74,7 +71,6 @@ func _fire(id: String) -> float:
 
 
 func _run() -> void:
-	# --- The helper ----------------------------------------------------------------------
 	var amber := Color(0.9, 0.6, 0.2, 1.0)
 	FlashGuard.on = false
 	_t.eq("03 off: a peak is drawn as given", FlashGuard.peak(amber), amber)
@@ -84,7 +80,6 @@ func _run() -> void:
 		is_equal_approx(dim.r, amber.r) and is_equal_approx(dim.g, amber.g) and is_equal_approx(dim.a, FlashGuard.INFO_SHARE), str(dim))
 	FlashGuard.on = false
 
-	# --- All six actives, off then on ---------------------------------------------------
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true

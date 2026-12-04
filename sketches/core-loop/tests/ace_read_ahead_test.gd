@@ -8,12 +8,6 @@ const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
-# A switch of ACE package read the new package's 24 Oggs on the main thread in its tick: 63 ms at
-# each stage entry in the cloud, and part of the 4080's 114 to 118 ms Dig entry tick (board #934,
-# 13 Nov 2026). audio.gd reads the packages a Warden's engage leads to (the next stage's band, and
-# after a world's last stage the boss's entry anthem) and a boss's later phase packs on a worker,
-# so the switch finds them kept. Counts and flags, not times. On stub stems.
-
 var _t := T.new("ace_read_ahead_test")
 
 

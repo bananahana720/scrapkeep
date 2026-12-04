@@ -4,19 +4,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
 
-# No free retry, and Continue, on the game's default table with a store. Stage and world
-# numbers come from game.ctx.stages, so it holds on two stages and on six.
-#   (a) a death with no earned save ends the run at once: summary, run_won false, run_ended
-#       fired, the store cleared (no Continue), retries_spent never written; a new run on
-#       the same file starts with no save spent;
-#   (b) a New Game on the same file enters the world's second stage; a new Game on the same
-#       path offers Continue, and resume_run() lands on that stage with the saved hp, mass,
-#       cogs, parts and tree picks; Continue refunds nothing (the save flag and retries_spent
-#       are as saved);
-#   (c) the world-1 arena: die there on a fresh run. The arena death ends the run like any
-#       death: the store is cleared, so a second Game offers no Continue and there is no
-#       arena save to resume.
-
 const DIR := "user://alpha_retry_continue_test/"
 const PATH := DIR + "run.json"
 
@@ -83,7 +70,6 @@ func _run() -> void:
 	var second: int = first + 1
 	var second_world: int = stages.world_of(second)
 
-	# (a) a death with no earned save ends the run.
 	await _start_run()
 	var ended := [false, true]
 	_game.events.run_ended.connect(func(won: bool):
@@ -99,7 +85,6 @@ func _run() -> void:
 	_report("a new run starts with no save spent", _game.flow.state_name() == "stage" and not _game.run.death_save_spent and _game.run.retries_spent.is_empty() and not _game.run.over,
 		"flow %s, death_save_spent %s, retries_spent %s" % [_game.flow.state_name(), _game.run.death_save_spent, _game.run.retries_spent])
 
-	# (b) New Game on the same file, into the world's second stage, quit, Continue.
 	await _start_run()
 	_game.run.add_part("boost_coil", "test")
 	_game.run.damage(12.0, "test")
@@ -133,7 +118,6 @@ func _run() -> void:
 	_report("continue refunds nothing", back["spent"] == saved["spent"] and back["save"] == saved["save"] and _spent_disk(1) == int(saved["spent"].get(1, 0)),
 		"retries_spent after the continue %s, saved %s, on disk %d; save flag %s then %s" % [back["spent"], saved["spent"], _spent_disk(1), saved["save"], back["save"]])
 
-	# (c) the world-1 arena: a New Game, clear the last stage, enter the boss, die.
 	_game.free()
 	_game = _boot()
 	await _frames(2)

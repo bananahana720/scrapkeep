@@ -1,24 +1,5 @@
 extends SceneTree
 
-# SG1 arc mark (comps/W13-INTEGRATION-3.md unit SG1; comps/gunfire/elements-and-fusion.md,
-# shock +10% for 5 s, a start value). An arc strike marks its target for ARC_MARK_SECONDS; while
-# the mark holds, every strike through the damage door deals 1 + ARC_MARK_FRACTION, applied once
-# in the door's caps stage. Proves on the real strike() path, against frozen dummies:
-# 1. the fraction and window are declared once on combat, and the arc row lives in the one
-#    _exposed table (no second exposure table);
-# 2. the marking arc hit deals base damage (its own mark never raises it), and a later arc hit
-#    on the marked dummy rises;
-# 3. contact, projectile, area and companion (primer coil consume) each rise by the same declared
-#    fraction while marked and return to base on expiry;
-# 4. the wear trail bypasses the door, so a marked dummy takes the trail's base damage;
-# 5. every frame of the window, the drawn ArcMark ring is present exactly while the row is live,
-#    its radius is the row's committed radius (the dummy's hull) and the strike multiplier reads
-#    the same row; it is gone in the frame the row expires;
-# 6. no extra hit: each strike call makes one door pass and one enemy_struck, and the window
-#    frames make none;
-# 7. the plate exposure keeps its numbers and reach: a plate-exposed dummy takes BRACE_MULT from
-#    a contact and base damage from a projectile or an area.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -28,7 +9,6 @@ const T := preload("res://tests/support/t.gd")
 const BIG := 1.0e9
 const TOL := 1.0e-4
 const EXPECTED_CHECKS := 34
-# [label, kind, force, source] as each source's real caller hands it to strike().
 const PROBES := [
 	["contact", "ram", 20.0, ""],
 	["projectile", "runner", 10.0, "weapon"],
@@ -43,7 +23,6 @@ var _struck_seen := 0
 var _combat
 var _fraction := 0.0
 var _seconds := 0.0
-# The window walk: the dummy under watch and what each frame saw.
 var _watched: Node3D = null
 var _frames := 0
 var _live_frames := 0
@@ -126,10 +105,8 @@ func _run_instant_checks() -> void:
 	var struck_before := _struck_seen
 	var calls := 0
 
-	# 1 and 2: the marking hit, and the row it leaves in the one table.
 	var plain := _dummy(Vector3(9.0, 0.0, 0.0))
 	var marked := _dummy(Vector3(-9.0, 0.0, 0.0))
-	# An arc hit marks what it strikes, so its base is read on a dummy of its own.
 	var arc_base := _dealt(_dummy(Vector3(0.0, 0.0, -12.0)), "arc", 5.0, "")
 	var arc_first := _mark(marked)
 	calls += 2
@@ -145,7 +122,6 @@ func _run_instant_checks() -> void:
 	_t.near("a later arc hit on the marked dummy rises by the fraction", arc_again, arc_base * _mult(), TOL * arc_base)
 	_t.check("the plain dummy carries no mark", _row(plain).is_empty(), "%s" % [_row(plain)])
 
-	# 3: every source rises by the same fraction while marked.
 	for probe in PROBES:
 		var base := _dealt(plain, probe[1], probe[2], probe[3])
 		var up := _dealt(marked, probe[1], probe[2], probe[3])
@@ -162,14 +138,12 @@ func _run_instant_checks() -> void:
 		absf(c_up - _dealt_ram_plain() * Companion.PRIMER_COIL_MULT * _mult()) <= TOL * c_up, "marked consume %.4f" % c_up)
 	calls += 1
 
-	# 4: the wear trail bypasses the door, so the mark does not apply to it (by design).
 	var deal: Callable = _combat.wear_trail.deal
 	var hp_before: float = marked.hp
 	var removed: float = deal.call(marked, _combat.wear_trail.DAMAGE) if deal.is_valid() else 0.0
 	_t.near("the wear trail is not raised by the mark (it bypasses the door)", hp_before - float(marked.hp), _combat.wear_trail.DAMAGE)
 	_t.near("the trail reports its base damage on a marked dummy", removed, _combat.wear_trail.DAMAGE)
 
-	# 7: the plate exposure keeps its numbers and its reach.
 	var plated := _dummy(Vector3(0.0, 0.0, 9.0))
 	_combat.cannon_expose(plated, 99.0, "ram")
 	var ram_base := _dealt(plain, "ram", 20.0, "")
@@ -191,14 +165,12 @@ func _run_instant_checks() -> void:
 	_t.check("plate and arc rows coexist on one dummy", _combat._exposed.has(plated.get_instance_id()) and not _row(plated).is_empty(),
 		"plate %s arc %s" % [_combat._exposed.has(plated.get_instance_id()), not _row(plated).is_empty()])
 
-	# 6: one door pass and one enemy_struck per strike call.
 	door.trace_on = false
 	_t.eq("one door pass per strike call", door.traces.size(), calls)
 	_t.eq("one enemy_struck per strike call", _struck_seen - struck_before, calls)
 	_t.eq("declared door order unchanged", door.ORDER, ["armour", "caps", "crit", "announce", "plates", "health", "execute", "events"])
 
 
-# Prime with a weapon hit, then consume with a contact; returns the consume hit's damage.
 func _companion_hit(enemy: Node3D) -> float:
 	var c := Companion.new()
 	for id in ["primer_coil", "escape_vent"]:
@@ -225,7 +197,6 @@ func _start_watch() -> void:
 	_struck_at_watch = _struck_seen
 
 
-# 5: called once per physics frame until the row has expired, then the closing checks.
 func _watch_frame() -> bool:
 	var row := _row(_watched)
 	var live: bool = not row.is_empty() and float(row["until"]) > _combat._clock
@@ -245,7 +216,6 @@ func _watch_frame() -> bool:
 	_live_frames += 1 if live else 0
 	if live and _frames < 2000:
 		return false
-	# One more frame after expiry so a late free would show.
 	if _frames < _live_frames + 2:
 		return false
 	_finish()
@@ -277,7 +247,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# A frozen, unplated chaser with a bottomless pool, away from the ball so nothing touches it.
 func _dummy(offset: Vector3) -> Node3D:
 	var spot: Vector3 = _game.player.ball_position() + offset
 	var e: Node3D = _combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spot.x, spot.z, 2.4))

@@ -6,12 +6,6 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ambient life's home planner (ambient_homes.gd) on all six parks: every home and every member
-# position is clear of every keepout (rides, anchor fields, routes, enemy homes, the Warden ring,
-# spawn, activities, rescues, contraptions, gate slots), every kind gets a home in each of its
-# parks, and the plan is the same twice for a seed. A second reading measures every position straight
-# from the park file, without the planner's keepout list, so a keepout it forgets still fails.
-
 const SEED := 20261019
 
 var _t := T.new("ambient_homes_test")
@@ -21,8 +15,6 @@ func _initialize() -> void:
 	_main()
 
 
-# A kind with `spots` (the keepers) stands beside the park's crew props first: at least half its homes are within
-# SPOT_SIDE_M + 1 m of a prop of a listed template. Planted: a camp 200 m from every home fails the same line.
 func _at_camps(map_id: String, kind: String, spec: Dictionary, homes: Array) -> void:
 	var props = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/props/%s.json" % map_id))
 	var camps: Array = (props["spots"] as Array).filter(func(sp): return (spec["spots"] as Array).has(String(sp["template"]))) \
@@ -73,7 +65,6 @@ func _run() -> void:
 			_t.check("%s %s has homes" % [map_id, kind], count >= 1, "%d (want %d..%d)" % [count, spec["count"][0], spec["count"][1]])
 			if spec.has("spots"):
 				_at_camps(map_id, kind, spec, homes)
-	# A veto rejects homes and members: with the west half vetoed every position stands east, and kinds still get homes.
 	var dam: Dictionary = ParkSchema.load_park("res://src/world/park/park_dam.json")["data"]
 	var east := AmbientHomes.plan(dam, AmbientKinds.for_park("park_dam"), SEED, func(at: Vector2, _perch: String) -> bool: return at.x < 0.0)
 	var west := 0
@@ -85,15 +76,12 @@ func _run() -> void:
 		east_kinds[home["kind"]] = true
 	_t.check("veto keeps every position east (%d homes)" % east.size(), west == 0 and east.size() > 0, "%d west" % west)
 	_t.eq("every park_dam kind still has an east home", east_kinds.size(), AmbientKinds.for_park("park_dam").size())
-	# blocked() really blocks: the spawn and the beacon are inside keepouts.
 	var park: Dictionary = ParkSchema.load_park("res://src/world/park/park_dam.json")["data"]
 	var keep := AmbientHomes.keepouts(park)
 	_t.check("spawn is blocked", AmbientHomes.blocked(keep, Vector2(float(park["spawn"]["at"][0]), float(park["spawn"]["at"][1]))) != "")
 	_t.check("beacon is blocked", AmbientHomes.blocked(keep, Vector2(float(park["landmark"]["beacon"][0]), float(park["landmark"]["beacon"][1]))) != "")
 
 
-# The plan asks blocked() through a cell grid of the keepouts (_blocked_near): it must answer as blocked() does,
-# keepout name and all, at points all over the park and on keepout edges, where a cell boundary would show.
 func _check_grid(map_id: String, park: Dictionary, keep: Array) -> void:
 	var near := AmbientHomes._keep_grid(keep)
 	var rect := AmbientHomes._rect(park)
@@ -118,9 +106,6 @@ func _check_grid(map_id: String, park: Dictionary, keep: Array) -> void:
 		differ.is_empty() and held > 0, str(differ.slice(0, 3)))
 
 
-# A second reading that skips the planner's keepout list: each position measured straight from the park file
-# against every ride row (6 m), anchor field (8 m), enemy home site (25 m from its centre), the Warden beacon
-# (its reach) and the spawn (12 m). Mesa-edge kickers are excluded the same way the planner excludes them.
 func _direct(map_id: String, park: Dictionary, homes: Array) -> void:
 	var sites := {}
 	for row in park["park_rows"]:
