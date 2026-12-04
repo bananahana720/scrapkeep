@@ -302,6 +302,7 @@ export function executeHookPlan(
     readBaseline = (ref) => readBaselineAt(ref, { cwd }),
     readRenames = (base, head) => renamesSince(base, head, { cwd }),
     drift = () => [],
+    dated = () => ({ ok: true, ranLabels: [] }),
   } = {},
 ) {
   let ok = true;
@@ -364,6 +365,10 @@ export function executeHookPlan(
     }
   }
   if (any("hasKnownFailing")) step("known-failing", "--test", script("known-failing.test.mjs"));
+  const records = dated();
+  ranLabels.push(...records.ranLabels);
+  onDisk.push(...records.ranLabels);
+  if (!records.ok) ok = false;
   if (onDisk.length > 0) {
     const differs = drift();
     if (differs.length > 0)
@@ -473,21 +478,24 @@ if (isMain(import.meta.url)) {
         ]
       : parsePushStdin(process.stdin.isTTY ? null : readFileSync(0, "utf8"));
     const pushed = pushedChanges(ranges);
-    const dated = runDatedRecords(
-      [...new Set(pushed.flatMap((range) => range.files))],
-      pushed.map(({ base, head }) => ({ base, head })),
-    );
-    const { ok, ranLabels } = executeHookPlan(pushed, { drift: () => workingTreeDrift(pushed) });
+    const { ok, ranLabels } = executeHookPlan(pushed, {
+      drift: () => workingTreeDrift(pushed),
+      dated: () =>
+        runDatedRecords(
+          [...new Set(pushed.flatMap((range) => range.files))],
+          pushed.map(({ base, head }) => ({ base, head })),
+        ),
+    });
     const loadEnd = os.loadavg()[0];
     const elapsedS = (performance.now() - started) / 1000;
     const outcome = evaluateHookOutcome({
-      ok: ok && dated.ok,
+      ok,
       elapsedS,
       budgetS: HOOK_BUDGET_S,
       loadStart,
       loadEnd,
       cpus,
-      ranLabels: [...ranLabels, ...dated.ranLabels],
+      ranLabels,
     });
     if (outcome.exitCode === 0) {
       console.log(outcome.message);
