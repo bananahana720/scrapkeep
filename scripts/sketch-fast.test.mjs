@@ -533,6 +533,106 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   assert.equal(selectTests(index, []).picked.size, 0);
 });
 
+const STAND_INS = {
+  ...GUARD,
+  "src/actor.gd": "extends Node3D\n\nfunc flash() -> void:\n\tpass\n",
+  "src/enemy.gd":
+    'extends "res://src/actor.gd"\n\nfunc is_dead() -> bool:\n\treturn false\n\n\n@warning_ignore("unused_parameter") func knock(force: float) -> void:\n\tpass\n\n\nstatic func charging() -> bool:\n\treturn false\n',
+  "tests/doubles/enemy_double.gd":
+    "extends Node\n\nvar spawned := 0\n\n\nclass Fake:\n\textends Node3D\n\n\tfunc is_dead() -> bool:\n\t\treturn false\n\n\tstatic func flash() -> void:\n\t\tpass\n\n\tfunc _private() -> void:\n\t\tpass\n\n\nfunc spawn() -> Node3D:\n\treturn Fake.new()\n",
+  "tests/doubles/sub_double.gd":
+    'extends "res://src/enemy.gd"\n\nfunc spawned_by_test() -> void:\n\tpass\n',
+  "tests/doubles/lone_double.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc _hidden() -> void:\n\tpass\n",
+  "tests/support/top_fake.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc knock(_force: float) -> void:\n\tpass\n",
+  "tests/support/harness.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/direct_test.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/through_test.gd": 'const H := preload("res://tests/support/harness.gd")\n',
+  "tests/namer_test.gd":
+    'const D := preload("res://tests/doubles/enemy_double.gd")\nconst R := preload("res://src/rows.gd")\n',
+  "tests/sub_test.gd": 'const S := preload("res://tests/doubles/sub_double.gd")\n',
+  "tests/lone_test.gd": 'const L := preload("res://tests/doubles/lone_double.gd")\n',
+  "tests/top_test.gd": 'const T := preload("res://tests/support/top_fake.gd")\n',
+  "tests/unrelated_test.gd": "extends SceneTree\n",
+};
+const ROWS = "extends Node\n\nfunc read(enemy) -> void:\n\tenemy.flash()\n";
+const rowsPicks = (head, before, extra = {}) => {
+  const index = files({ ...STAND_INS, "src/rows.gd": head, ...extra });
+  const options = before === undefined ? {} : { before: new Map([["src/rows.gd", before]]) };
+  return selectTests(index, ["src/rows.gd"], options).picked;
+};
+const keys = (picked) => [...picked.keys()].sort();
+
+test("a changed script that newly calls a method a stand-in lacks picks every test that loads the stand-in at tier 2", () => {
+  const head = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(head, ROWS);
+  const why =
+    "src/rows.gd newly calls charging, which the stand-in tests/doubles/enemy_double.gd lacks";
+  for (const test of ["tests/direct_test.gd", "tests/through_test.gd"])
+    assert.deepEqual(picked.get(test), { tier: 2, why }, test);
+  assert.deepEqual(picked.get("tests/top_test.gd"), {
+    tier: 2,
+    why: "src/rows.gd newly calls charging, which the stand-in tests/support/top_fake.gd lacks",
+  });
+  assert.deepEqual(picked.get("tests/namer_test.gd"), { tier: 1, why: "names src/rows.gd" });
+  assert.deepEqual(keys(picked), [
+    "tests/direct_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/namer_test.gd",
+    "tests/through_test.gd",
+    "tests/top_test.gd",
+  ]);
+  assert.equal(
+    rowsPicks(ROWS + "\tenemy.knock(1.0)\n", ROWS).get("tests/direct_test.gd")?.why,
+    "src/rows.gd newly calls knock, which the stand-in tests/doubles/enemy_double.gd lacks",
+  );
+});
+
+test("a fresh call the stand-in defines, a call the base already made, or no base text picks only today's tests", () => {
+  const today = ["tests/folder_guard_test.gd", "tests/namer_test.gd"];
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  assert.deepEqual(keys(rowsPicks(ROWS + "\tenemy.is_dead()\n", ROWS)), today);
+  assert.deepEqual(keys(rowsPicks(charging, charging)), today);
+  assert.deepEqual(keys(rowsPicks(charging)), today);
+  const index = files({ ...STAND_INS, "src/rows.gd": charging });
+  assert.deepEqual(
+    [...selectTests(index, ["src/rows.gd"], { before: new Map([["src/other.gd", ROWS]]) }).picked],
+    [...selectTests(index, ["src/rows.gd"]).picked],
+  );
+});
+
+test("a stand-in fakes a script through that script's res:// parent, and a double that extends the script never lacks what it inherits", () => {
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(charging, ROWS);
+  assert.equal(picked.has("tests/direct_test.gd"), true);
+  assert.equal(picked.has("tests/sub_test.gd"), false);
+  assert.equal(picked.has("tests/lone_test.gd"), false);
+  const orphaned = rowsPicks(charging, ROWS, {
+    "src/enemy.gd": STAND_INS["src/enemy.gd"].replace(
+      'extends "res://src/actor.gd"',
+      "extends Node",
+    ),
+  });
+  assert.equal(orphaned.has("tests/direct_test.gd"), false);
+});
+
+test("a fresh call with no stand-in in the tree fails rather than picking nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/enemy.gd": STAND_INS["src/enemy.gd"],
+    "src/rows.gd": ROWS + "\tenemy.knock(1.0)\n",
+    "tests/doubles/lone_double.gd": STAND_INS["tests/doubles/lone_double.gd"],
+  });
+  assert.throws(
+    () => selectTests(index, ["src/rows.gd"], { before: new Map([["src/rows.gd", ROWS]]) }),
+    /no class body under tests\/doubles or tests\/support fakes a src or tools script/,
+  );
+  assert.deepEqual(keys(selectTests(index, ["src/rows.gd"]).picked), [
+    "tests/folder_guard_test.gd",
+  ]);
+});
+
 test("baseTexts reads each changed script's base code from one git diff and skips new, moved and unchanged scripts", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-texts-"));
   try {
