@@ -64,7 +64,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_marker() -> void:
-	for part in _parts():
+	for part in parts():
 		if part.name == "BurrowMarker":
 			_marker = MeshInstance3D.new()
 			_marker.name = part.name
@@ -88,7 +88,7 @@ func _build_marker() -> void:
 
 
 func _build_tool() -> void:
-	for part in _parts():
+	for part in parts():
 		if part.name == "BurrowHull":
 			_crew.free()
 			_crew = MeshInstance3D.new()
@@ -104,7 +104,7 @@ func _build_tool() -> void:
 			return
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_two/enemy_burrower.glb", "burrower")
 
 

@@ -59,8 +59,10 @@ const WARDEN_ALLOWED := {
 }
 const CLOSED_REACH := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
 const CLOSED_PLANT := "\tx._pickup_material\n\tx._rest = 1\n\tx._takeover_cd\n\tx._refit()\n\tx._center\n\tx._dropping\n\tx.get(\"_look\")\n\tx.get(\"_kit\")\n\t# x._rest\n\tx.rest\n"
-const SETTER_WRITE := "(?m)^[^#\\n]*?((?:Parts\\.(?:seams|opened_items)|Synergies\\.table)(?:\\[[^\\]]+\\])?)\\s*=(?!=)"
-const SETTER_PLANT := "\tParts." + "seams = {}\n\tParts." + "opened_items[\"x\"] = true\n\tSynergies." + "table = {}\n\tif Parts.seams == {}:\n\tParts.set_seams({})\n\t# Parts." + "seams = {}\n\tvar a = 1 # Parts." + "seams = {}\n"
+const SETTER_WRITE := "(?m)^[^#\\n]*?((?:[A-Za-z0-9_]*\\.(?:seams|opened_items)|Synergies\\.table)(?:\\[[^\\]]+\\])*)\\s*(?:<<|>>|\\*\\*|[-+*/%&|^])?=(?!=)"
+const SYNERGIES_ALIAS := "(?m)^(?![ \\t]*const[ \\t]+Synergies[ \\t]*:?=)[^\\n]*load\\(\\s*[\"']res://src/build/synergies\\.gd"
+const SETTER_PLANT := "\tParts." + "seams = {}\n\tParts." + "opened_items[\"x\"] = true\n\tSynergies." + "table = {}\n\tif Parts.seams == {}:\n\tParts.set_seams({})\n\t# Parts." + "seams = {}\n\tvar a = 1 # Parts." + "seams = {}\n" \
+	+ "\tParts." + "seams[\"a\"][\"b\"] = 1\n\tParts." + "seams += {}\n\tP." + "seams = {}\n\tSynergies." + "table[k] |= 2\n\tif Parts." + "seams != {}:\n"
 
 
 func run(t) -> void:
@@ -279,10 +281,19 @@ func _check_preload_and_seams_hygiene(t) -> void:
 
 
 func _check_explicit_setters(t) -> void:
-	t.eq("a planted write to each table is caught; a compare, a setter call and a comment are not",
-		SourceScan.search(t, SETTER_PLANT, SETTER_WRITE).map(func(m: RegExMatch): return m.get_string(1)), ["Parts.seams", "Parts.opened_items[\"x\"]", "Synergies.table"])
-	t.eq("no file under src/tests/tools assigns Parts.seams, Parts.opened_items or Synergies.table",
+	t.eq("a planted write to each table, a chained subscript, a compound write and another receiver are caught; a compare, a setter call and a comment are not",
+		SourceScan.search(t, SETTER_PLANT, SETTER_WRITE).map(func(m: RegExMatch): return m.get_string(1)),
+		["Parts.seams", "Parts.opened_items[\"x\"]", "Synergies.table", "Parts.seams[\"a\"][\"b\"]", "Parts.seams", "P.seams",
+			"Synergies.table[k]"])
+	t.eq("no file under src/tests/tools assigns .seams or .opened_items on any receiver, or Synergies.table",
 		SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], SETTER_WRITE), {})
+	t.eq("a const and a var bound to synergies.gd under another name are caught; const Synergies is not",
+		SourceScan.search(t, "const Syn := preload(\"res://src/build/" + "synergies.gd\")\n\tvar s = load(\"res://src/build/"
+			+ "synergies.gd\")\nconst Synergies := preload(\"res://src/build/" + "synergies.gd\")\n", SYNERGIES_ALIAS).map(
+				func(m: RegExMatch): return m.get_string()),
+		["const Syn := preload(\"res://src/build/" + "synergies.gd", "\tvar s = load(\"res://src/build/" + "synergies.gd"])
+	t.eq("no file under src/tests/tools binds synergies.gd to a name other than Synergies",
+		SourceScan.captures(t, ["res://src", "res://tests", "res://tools"], SYNERGIES_ALIAS), {})
 	var prev_seams: Dictionary = Parts.seams.duplicate(true)
 	var prev_opened: Dictionary = Parts.opened_items.duplicate(true)
 	var prev_table = Synergies.table

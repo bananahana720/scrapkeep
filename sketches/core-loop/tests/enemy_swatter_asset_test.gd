@@ -34,7 +34,7 @@ func _initialize() -> void:
 func _check(ok: bool, id: String, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s [%s] %s" % ["PASS" if ok else "FAIL", id, label])
+	print("[%s %s] -> %s" % [id, label, "PASS" if ok else "FAIL"])
 
 
 func _mat(mi: MeshInstance3D, s: int) -> Material:
@@ -121,8 +121,6 @@ func _method(source: String, name: String) -> String:
 	return source.substr(start, (end - start) if end >= 0 else -1).strip_edges()
 
 
-# Only the construction block (including _parts) and its one cache declaration may change.
-# Pin every other executable line, including source literals hidden by runtime clamping.
 func _nonvisual(source: String) -> String:
 	var start := source.find("func _build_tool(")
 	var end := source.find("func _commit(")

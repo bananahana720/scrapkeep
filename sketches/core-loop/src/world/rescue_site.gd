@@ -60,7 +60,7 @@ class Cage extends "res://src/world/device.gd":
 		for child in ring_node.get_children():
 			if child is MeshInstance3D:
 				child.mesh = dash_mesh
-		var parts := RescueSite._parts()
+		var parts := RescueSite.parts()
 		if parts.is_empty():
 			_build_greybox()
 		else:
@@ -291,7 +291,7 @@ static func _scarf() -> Node3D:
 	return holder
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	var kit: Dictionary = ModelFile.held(model_path, "rescue_site", _cage, {})
 	var parts: Array = kit.get("parts", [])
 	if parts.is_empty() and not kit.get("broken", false):

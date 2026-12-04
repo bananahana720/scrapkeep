@@ -37,7 +37,7 @@ const SEAT_AXIS := Vector3(0.6, 0.53, 0.6)
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
-	var parts := _parts()
+	var parts := parts()
 	var body := MeshInstance3D.new()
 	body.name = "BolaThrowerBody"
 	body.mesh = parts["body"]
@@ -55,7 +55,7 @@ static func _seat() -> Basis:
 	return Basis(Quaternion(Vector3.UP, SEAT_AXIS.normalized()))
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_one/enemy_bola_thrower.glb", "bola_thrower", func(root: Node) -> Dictionary: return _cast(root))
 
 

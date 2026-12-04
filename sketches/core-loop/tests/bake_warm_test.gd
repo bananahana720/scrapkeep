@@ -98,7 +98,7 @@ func _run() -> void:
 	var bare := []
 	var counted := 0
 	for kit in kits:
-		var parts = kit.call("_parts")
+		var parts = kit.parts()
 		var found := BakeWarm.meshes(parts)
 		if found.is_empty():
 			bare.append(kit.resource_path.get_file())
@@ -109,7 +109,7 @@ func _run() -> void:
 	t.check("every kit's shared meshes carry their tangent-safe copy", bare.is_empty() and counted > kits.size(), "%d meshes; bare %s" % [counted, bare])
 
 	# dress on a spawn of a warmed kit draws the copy made ahead: read before dress, not made by it.
-	var mesh: Mesh = BakeWarm.meshes(kits[0].call("_parts"))[0]
+	var mesh: Mesh = BakeWarm.meshes(kits[0].parts())[0]
 	var ahead = mesh.get_meta("bake_safe") if mesh.has_meta("bake_safe") else (mesh if mesh.get_meta("bake_tangents_ok", false) else null)
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
@@ -147,7 +147,7 @@ func _run() -> void:
 
 	# On screen a rigged kit seats its GLB's own scene: those scenes are held and their meshes readied.
 	var rigs: Array = BakeWarm.WORLD_RIGS[1]
-	t.check("headless, no rig scene is queued (spawns copy _parts() meshes there)", node._queue.is_empty() and not BakeWarm._held.has(rigs[0]))
+	t.check("headless, no rig scene is queued (spawns copy parts() meshes there)", node._queue.is_empty() and not BakeWarm._held.has(rigs[0]))
 	EnemyMotion.headless_idle = true
 	events.stage_entered.emit(1, false)
 	t.check("on screen, a world 1 entry queues the rig scenes", node._queue.size() == rigs.size(), "%d of %d" % [node._queue.size(), rigs.size()])

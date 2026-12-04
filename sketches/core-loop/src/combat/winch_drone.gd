@@ -50,7 +50,7 @@ func _build_tool() -> void:
 	dressing.name = "WinchBody"
 	_aim = dressing
 	_visual_parent().add_child(dressing)
-	for part in _parts():
+	for part in parts():
 		var mi := MeshInstance3D.new()
 		mi.mesh = part.mesh
 		mi.transform = part.xform
@@ -70,7 +70,7 @@ func _build_tool() -> void:
 			dressing.add_child(mi)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held("res://assets/models/world_one/enemy_winch_drone.glb", "winch_drone", func(root: Node) -> Array: return _cast(root))
 
 

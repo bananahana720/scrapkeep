@@ -9,7 +9,7 @@ var failed := false
 
 func check(ok: bool, what: String) -> void:
 	failed = failed or not ok
-	print(what, " -> ", "PASS" if ok else "FAIL")
+	print("[%s] -> %s" % [what, "PASS" if ok else "FAIL"])
 
 
 func _initialize() -> void:

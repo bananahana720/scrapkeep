@@ -40,7 +40,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 # The ceiling for an asset id and class, or -1 when none applies. Shells get 16. A shell_<pilot>_c<N> layer gets 2 at

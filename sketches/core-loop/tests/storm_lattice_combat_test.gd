@@ -2,6 +2,7 @@ extends SceneTree
 
 const Measurement := preload("res://tools/pattern_dps.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const T := preload("res://tests/support/t.gd")
 
 const EXPECTED_CHECKS := 14
 const FALL_OFF := 0.7
@@ -10,8 +11,7 @@ const ERROR_MAX := 0.10
 
 var _game
 var _started := false
-var _checks := 0
-var _failures := 0
+var _t := T.new("storm_lattice_combat_test")
 
 
 func _initialize() -> void:
@@ -38,7 +38,7 @@ func _physics_process(_delta: float) -> bool:
 		var valid := rows.size() == 5
 		for row in rows:
 			valid = valid and Measurement.valid_row(row)
-		_report("measurement neighbours=%d" % neighbours, valid, "%d real-combat rows" % rows.size())
+		_t.check("measurement neighbours=%d" % neighbours, valid, "%d real-combat rows" % rows.size())
 		for level in [1, 2]:
 			var enabled: Dictionary = rows[2 * level - 1]
 			var control: Dictionary = rows[2 * level]
@@ -50,7 +50,7 @@ func _physics_process(_delta: float) -> bool:
 			var ok := absf(added - expected) <= expected * ERROR_MAX if neighbours > 0 \
 				else is_equal_approx(enabled["dps"], control["dps"])
 			ok = ok and enabled["chain_jumps"] == level + 1 and control["chain_jumps"] == level
-			_report("extra jump level=%d neighbours=%d" % [level, neighbours], ok,
+			_t.check("extra jump level=%d neighbours=%d" % [level, neighbours], ok,
 				"enabled %.6f, removed %.6f, added %.6f, predicted %.6f DPS" \
 				% [enabled["dps"], control["dps"], added, expected])
 	_game.run.parts.clear()
@@ -59,26 +59,17 @@ func _physics_process(_delta: float) -> bool:
 	_game.run.add_part("load_dividend", "test")
 	_game.run.add_part("cross_split", "test")
 	_game.run.add_part("chain_arc", "test")
-	_report("first volley after part_gained", _game.ctx.spawner.pattern(Weapons.RAPID_LASER).chain_jumps == 2,
+	_t.check("first volley after part_gained", _game.ctx.spawner.pattern(Weapons.RAPID_LASER).chain_jumps == 2,
 		"real part_gained handlers must see the new lattice before Build recomputes")
 	_game.flow.retry_stage()
-	_report("retry removes lattice", _game.run.parts.is_empty() \
+	_t.check("retry removes lattice", _game.run.parts.is_empty() \
 		and _game.ctx.spawner.pattern(Weapons.RAPID_LASER).chain_jumps == 0, "no retained jump after retry")
 	_check_mounted_turret()
-	if _checks != EXPECTED_CHECKS:
-		_failures += 1
-	print("storm_lattice_combat_test: %s (%d checks, %d failures)" \
-		% ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
+	_t.eq("every check reported", _t.checks, EXPECTED_CHECKS)
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return true
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	_checks += 1
-	print("%s %s: %s" % ["PASS" if ok else "FAIL", label, detail])
-	if not ok:
-		_failures += 1
 
 
 func _check_mounted_turret() -> void:
@@ -92,7 +83,7 @@ func _check_mounted_turret() -> void:
 	], [5.0], 4)
 	var enabled: Dictionary = rows[1]
 	var control: Dictionary = rows[2]
-	_report("mounted turret measurements", Measurement.valid_row(enabled, Weapons.PYLON_TURRET) \
+	_t.check("mounted turret measurements", Measurement.valid_row(enabled, Weapons.PYLON_TURRET) \
 		and Measurement.valid_row(control, Weapons.PYLON_TURRET) \
 		and enabled["chain_jumps"] == 4 and control["chain_jumps"] == 3,
 		JSON.stringify(rows))
@@ -106,14 +97,14 @@ func _check_mounted_turret() -> void:
 		var expected := direct * pow(0.75, jump)
 		var actual: float = enabled["target_dps"][jump]
 		var removed: float = control["target_dps"][jump]
-		_report("turret preserved hit %d" % jump,
+		_t.check("turret preserved hit %d" % jump,
 			absf(actual - expected) <= 0.001 \
 			and absf(removed - expected) <= 0.001 \
 			and is_equal_approx(actual, removed),
 			"enabled %.6f, control %.6f, expected %.6f DPS" % [actual, removed, expected])
 	var bonus := direct * pow(0.75, 3) * FALL_OFF
 	var actual: float = enabled["target_dps"][4]
-	_report("turret lattice bonus", absf(actual - bonus) <= 0.001 \
+	_t.check("turret lattice bonus", absf(actual - bonus) <= 0.001 \
 		and is_zero_approx(control["target_dps"][4]) \
 		and absf(enabled["dps"] - control["dps"] - bonus) <= 0.001,
 		"added %.6f, expected %.6f DPS; fourth neighbour %.6f, control %.6f" \

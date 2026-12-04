@@ -41,7 +41,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 # Light the material adds at a texel: 0 unless emission is on, else energy times mask value.

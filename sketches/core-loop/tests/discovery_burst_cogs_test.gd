@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The first-discovery burst pays cogs beside mass, one cog per scrap unit (as kills and
 # activities do): scrap and cogs both rise by BURST_PER_STAGE * stage, scrap_collected and cogs_collected fire
@@ -9,7 +10,7 @@ const Game := preload("res://src/game.gd")
 var _game
 var _ticks := 0
 var _done := false
-var _failures := 0
+var _t := T.new("discovery_burst_cogs_test")
 
 
 func _initialize() -> void:
@@ -45,27 +46,21 @@ func _run() -> void:
 	var scrap0: int = run.scrap
 	var cogs0: int = run.cogs
 	_game.flow.discovery_burst(Vector3.ZERO)
-	_check("stage", stage == 1, "stage %d" % stage)
-	_check("scrap rose by the burst", run.scrap - scrap0 == expect, "%d, want %d" % [run.scrap - scrap0, expect])
-	_check("cogs rose by the burst", run.cogs - cogs0 == expect, "%d, want %d" % [run.cogs - cogs0, expect])
-	_check("scrap_collected once", scrap_events[0] == 1, "%d" % scrap_events[0])
-	_check("cogs_collected once", cog_events[0] == 1, "%d" % cog_events[0])
-	_check("cogs_collected amount", cog_amount[0] == expect, "%d, want %d" % [cog_amount[0], expect])
+	_t.check("stage", stage == 1, "stage %d" % stage)
+	_t.check("scrap rose by the burst", run.scrap - scrap0 == expect, "%d, want %d" % [run.scrap - scrap0, expect])
+	_t.check("cogs rose by the burst", run.cogs - cogs0 == expect, "%d, want %d" % [run.cogs - cogs0, expect])
+	_t.check("scrap_collected once", scrap_events[0] == 1, "%d" % scrap_events[0])
+	_t.check("cogs_collected once", cog_events[0] == 1, "%d" % cog_events[0])
+	_t.check("cogs_collected amount", cog_amount[0] == expect, "%d, want %d" % [cog_amount[0], expect])
 	# The gate lives in codex.mark_discovered (codex.gd:142, _run_seen): first call bursts, second does not.
 	var scrap1: int = run.scrap
 	var cogs1: int = run.cogs
 	_game.codex.mark_discovered("parting_shot", Vector3.ZERO)
-	_check("codex first call pays scrap", run.scrap - scrap1 == expect, "%d" % (run.scrap - scrap1))
-	_check("codex first call pays cogs", run.cogs - cogs1 == expect, "%d" % (run.cogs - cogs1))
+	_t.check("codex first call pays scrap", run.scrap - scrap1 == expect, "%d" % (run.scrap - scrap1))
+	_t.check("codex first call pays cogs", run.cogs - cogs1 == expect, "%d" % (run.cogs - cogs1))
 	_game.codex.mark_discovered("parting_shot", Vector3.ZERO)
-	_check("codex second call gated (scrap)", run.scrap - scrap1 == expect, "%d" % (run.scrap - scrap1))
-	_check("codex second call gated (cogs)", run.cogs - cogs1 == expect, "%d" % (run.cogs - cogs1))
-	print("discovery_burst_cogs_test: %s" % ("PASS" if _failures == 0 else "FAIL"))
+	_t.check("codex second call gated (scrap)", run.scrap - scrap1 == expect, "%d" % (run.scrap - scrap1))
+	_t.check("codex second call gated (cogs)", run.cogs - cogs1 == expect, "%d" % (run.cogs - cogs1))
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
-
-
-func _check(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("  %s: %s (%s)" % [label, "ok" if ok else "FAIL", detail])
+	quit(code)

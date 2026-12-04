@@ -31,7 +31,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 
 
 func _build_visual() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
@@ -126,7 +126,7 @@ func _die() -> void:
 	super._die()
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	var parts: Array = ModelFile.held("res://assets/models/world_one/enemy_vault.glb", "vault", func(root: Node) -> Array: return _cast(root), [])
 	if parts.is_empty():
 		ModelFile.warn("vault", "vault: missing or malformed model; using cache fallback")

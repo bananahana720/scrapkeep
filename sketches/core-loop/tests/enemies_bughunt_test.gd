@@ -116,7 +116,7 @@ func _swatter() -> void:
 	]
 	ModelFile.reset_for_tests()
 	ModelFile.held(SWATTER_MODEL, "swatter", func(_root: Node) -> Array: return plain, [])
-	_t.check("F012 the swatter's parts are the plain body", Swatter._parts() == plain)
+	_t.check("F012 the swatter's parts are the plain body", Swatter.parts() == plain)
 	var at: Vector3 = _game.ctx.terrain.drop_point(-80.0, -90.0, 1.6)
 	var before := _log.errors.size()
 	var swatter = _game.ctx.spawner.spawn_enemy("swatter", at)

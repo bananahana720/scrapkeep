@@ -137,7 +137,7 @@ func _configure(threat: float) -> void:
 func _build_tool() -> void:
 	_mat_live = PaletteMaterials.unshaded(Color(Palette.HAZARD, 0.55))
 	_mat_slack = PaletteMaterials.unshaded(Color(Palette.SAND, 0.18))
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -461,13 +461,13 @@ func _nearest_net_distance() -> float:
 
 
 static func _span() -> Dictionary:
-	for part in _parts():
+	for part in parts():
 		if part.name == "GapNetSpan":
 			return part
 	return {}
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_three/enemy_gap_net_curtain.glb", "gap_net")
 
 

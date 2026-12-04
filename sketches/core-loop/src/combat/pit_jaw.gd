@@ -58,7 +58,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_jaw = MeshInstance3D.new()
 		_jaw.name = "PitJaw"
@@ -98,7 +98,7 @@ func _build_tool() -> void:
 		})
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts(BODY, "pit_jaw")
 
 

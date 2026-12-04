@@ -25,7 +25,7 @@ func _physics_process(_delta: float) -> bool:
 	for row in rows:
 		var ok := Measurement.valid_row(row) and is_finite(row["difference_pct"]) \
 			and absf(row["power_ratio"] / row["measured_ratio"] - 1.0) <= ERROR_MAX
-		print("%s contract %s: %s" % ["PASS" if ok else "FAIL", row["id"], JSON.stringify(row)])
+		print("[contract %s] %s -> %s" % [row["id"], JSON.stringify(row), "PASS" if ok else "FAIL"])
 		if not ok:
 			failures += 1
 	print("pattern_dps_test: %s (%d rows, %d failures)" % ["PASS" if failures == 0 else "FAIL", rows.size(), failures])

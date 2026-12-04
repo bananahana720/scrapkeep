@@ -109,7 +109,7 @@ func _run() -> void:
 		game.flow.enter_stage(row[0], Vector3.ZERO, false)
 		await process_frame
 		_cage_check(game.world.rescue.cage(row[1]), row[2])
-	var parts: Array = Site._parts()
+	var parts: Array = Site.parts()
 	var tris := 0
 	var verts := 0
 	for part in parts:

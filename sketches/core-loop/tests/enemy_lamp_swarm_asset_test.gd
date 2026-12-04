@@ -269,7 +269,7 @@ func _check_cache(unit: Node3D) -> void:
 	var other = _spawn()
 	var body := unit.find_child("LampCrewBody", true, false) as MeshInstance3D
 	var second := other.find_child("LampCrewBody", true, false) as MeshInstance3D
-	t.check("meshes cached", body.mesh == second.mesh and Lamp._parts() == Lamp._parts())
+	t.check("meshes cached", body.mesh == second.mesh and Lamp.parts() == Lamp.parts())
 	t.check("pose and flash independent", unit._lamp_rig != other._lamp_rig and unit._material != other._material)
 	unit.flash()
 	unit._update_flash(0)
