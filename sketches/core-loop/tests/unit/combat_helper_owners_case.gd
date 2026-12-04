@@ -18,7 +18,9 @@ const PRIVATE_PROBE := "has_method\\(\\s*\"(_[A-Za-z0-9_]*)\""
 const SCAN_ROOTS := ["res://src", "res://tests", "res://tools"]
 const CONTACT_DECL := "(?:const|var)\\s+CONTACT_KINDS\\b"
 const CONTACT_READ := "(\\w+|[)\\]])\\.CONTACT_KINDS\\b"
-const CONTACT_LITERAL := "\\[\\s*\"(?:ram|stomp|slam)\"\\s*,\\s*\"(?:ram|stomp|slam)\"\\s*,\\s*\"(?:ram|stomp|slam)\"\\s*\\]"
+const CONTACT_KIND := "&?[\"'](?:ram|stomp|slam)[\"']"
+const CONTACT_LITERAL := "\\[\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,?\\s*\\]" \
+	+ "|(?:[!=]=\\s*" + CONTACT_KIND + "[^\\n]*?(?:\\bor\\b|\\band\\b|\\|\\||&&)[^\\n]*?){2}[!=]=\\s*" + CONTACT_KIND
 const CONTACT_GET := "(?<![A-Za-z0-9_])get\\(\\s*&?[\"']CONTACT_KINDS[\"']\\s*\\)"
 const SPECIAL_EMIT := "(?:(?<![A-Za-z0-9_])special_tell\\s*\\.\\s*emit\\s*\\(|(?<![A-Za-z0-9_])emit_signal\\s*\\(\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed",
@@ -191,12 +193,21 @@ func _contact_kinds_home(t) -> void:
 	t.eq("no file reads the contact kinds by name", SourceScan.matching(t, SCAN_ROOTS, CONTACT_GET), [])
 	_caught(t, "the contact-kind name-read check sees a string, a spaced string and a StringName", CONTACT_GET,
 		["enemy.get(\"CONTACT_" + "KINDS\")", "get( \"CONTACT_" + "KINDS\" )", "enemy.get(&\"CONTACT_" + "KINDS\")"])
-	t.eq("in src the three contact kinds are written out only in BossAttacks, the hot-wire rule, Redline and the companion's assist charge",
-		SourceScan.matching(t, ["res://src"], CONTACT_LITERAL),
-		["res://src/build/hotwire_rules.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/redline.gd",
-			"res://src/core/companion.gd"])
+	var literals := {}
+	var written := SourceScan.captures(t, ["res://src"], CONTACT_LITERAL)
+	for path in written:
+		literals[path.trim_prefix("res://src/")] = written[path].size()
+	t.eq("in src the three contact kinds are written out once each in BossAttacks, the hot-wire rule, Redline and the companion's assist charge",
+		literals, {"build/hotwire_rules.gd": 1, "combat/boss_attacks.gd": 1, "combat/redline.gd": 1, "core/companion.gd": 1})
 	_caught(t, "the contact-kind literal check sees a spaced list and a packed list in any order", CONTACT_LITERAL,
 		["kind in [\"ram\", \"stomp\", \"slam\"]", "[\"slam\",\"ram\",\"stomp\"]"])
+	_caught(t, "the contact-kind literal check sees a single-quoted, a StringName and a multi-line trailing-comma list", CONTACT_LITERAL,
+		["['slam', 'ram', " + "'stomp']", "[&\"ram\", &\"stomp\", " + "&\"slam\"]",
+			"const KINDS := [\n\t\"ram\",\n\t\"stomp\",\n\t" + "\"slam\",\n]"])
+	_caught(t, "the contact-kind literal check sees an or, a || and a != chain of all three kinds", CONTACT_LITERAL,
+		["if kind == \"ram\" or kind == \"stomp\" or " + "kind == \"slam\":",
+			"kind == &\"ram\" || kind == 'stomp' || " + "kind == \"slam\"",
+			"k != \"ram\" and k != \"stomp\" and " + "k != \"slam\""])
 
 
 func _attack_budget_sites(t) -> void:
