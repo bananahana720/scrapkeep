@@ -150,7 +150,7 @@ class Context:
 		return element in RIDE_ELEMENTS or (fact != null and not (fact is String and (fact as String).is_empty()) and not (fact is bool and not fact) and not element in OPEN_ELEMENTS)
 
 	func keepout_at(p: Vector2, margin: float, low_ok := false) -> String:
-		var what: String = SetDressing.blocked(sites._keepouts, p, margin)
+		var what: String = SetDressing.blocked(sites.keepouts, p, margin)
 		if what != "":
 			return what
 		for row: Dictionary in sites.rows_near(p):
@@ -231,7 +231,7 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 	c.spawn = park_map.spawn
 	var st: int = stage_of(c.map_id) if stage < 0 else stage
 	c.sites = ParkSites.new(park_map, ground, st)
-	c.sites._keepouts = kicker_keepouts(c.sites._keepouts, park_map.kickers, park_map.park.get("park_rows", []))
+	c.sites.keepouts = kicker_keepouts(c.sites.keepouts, park_map.kickers, park_map.park.get("park_rows", []))
 	c.lanes = ParkRecipes.clear_zones(park_map.park).filter(func(z: Dictionary) -> bool: return z.has("a"))
 	var lines := load_json(LINES_PATH % c.map_id)
 	var named: Dictionary = (lines.get("pilots", {}) as Dictionary).duplicate()

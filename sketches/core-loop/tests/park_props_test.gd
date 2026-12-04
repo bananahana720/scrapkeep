@@ -407,7 +407,7 @@ func _check_low_ground(kit: Dictionary) -> void:
 		var kicked := ParkProps.context(cmap, cground, crown["stage"])
 		kicked.use_low_ground_rows(["drop_ramp"])
 		var rows: Array = cmap.park["park_rows"]
-		kicked.sites._keepouts = ParkProps.kicker_keepouts(kicked.sites._keepouts, [{"id": "planted_lip", "at": at - Vector2(0.0, 20.0), "dir": Vector2(0.0, 1.0), "width": 20.0}], rows)
+		kicked.sites.keepouts = ParkProps.kicker_keepouts(kicked.sites.keepouts, [{"id": "planted_lip", "at": at - Vector2(0.0, 20.0), "dir": Vector2(0.0, 1.0), "width": 20.0}], rows)
 		_t.eq("planted: a 0.8 m prop inside a listed row and a kicker run-out fails keepout", _rules(ok, kicked), ["keepout"])
 		# A planted camp 10 m off: home_clear still binds in a listed row.
 		var camped := ParkProps.context(cmap, cground, crown["stage"])
@@ -659,7 +659,7 @@ func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 	_t.check("planted: an instance on the spawn turns keepout red", _rules(in_keepout, c).has("keepout"), str(_rules(in_keepout, c)))
 	# A spawn-style keepout (spawn, vault, gate slot, activity site, device) clear of every line: keepout alone.
 	var site_points := []
-	for row: Dictionary in c.sites._keepouts:
+	for row: Dictionary in c.sites.keepouts:
 		if row.get("ride", false):
 			continue
 		for pt: Vector2 in row["points"]:
