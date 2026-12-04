@@ -2686,13 +2686,18 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 	_goal = "latch %s%s" % [target.get("kind"), " finish" if finish else ""]
 	if not kit.hooked:
 		_anchor_bite(target, ball)
-	var away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+	var away := _spires_away(at, ball) if target.get("mounting") == "spires" else Vector3(ball.x - at.x, 0.0, ball.z - at.z)
 	if away.length() < 0.5:
 		away = Vector3.FORWARD
 	var dy := maxf(0.0, at.y - ball.y)
 	var reach_cap := sqrt(maxf(0.0, (LATCH_REACH - 3.0) * (LATCH_REACH - 3.0) - dy * dy))
 	var standoff := clampf(dy * LATCH_STANDOFF, LINE_FINISH_STANDOFF if finish else 0.0, minf(LATCH_STANDOFF_MAX, reach_cap))
 	_act(at + away.normalized() * standoff, target, delta, target)
+	if target.get("mounting") == "spires" and not kit.hooked and kit.aim.get("body") != target and at.y - ball.y > 14.0 and _flat(ball, at) <= 28.0:
+		if game.player.state.grounded and game.player.verb_ready("jump"):
+			source.press["jump_pressed"] = true
+		elif not game.player.state.grounded and game.player.state.velocity.y < 1.0 and game.player.state.air_actions > 0:
+			source.press["jump_pressed"] = true
 
 
 func _line_finish(target: Node3D) -> bool:
@@ -2718,6 +2723,22 @@ func _anchor_hung(target: Node3D) -> bool:
 	var floor_y: float = _ground_point(at.x, at.z).y - 1.0
 	var in_pit: bool = _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
 	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or in_pit) and _anchor_vy > -ANCHOR_MOVING)
+
+
+func _spires_away(at: Vector3, ball: Vector3) -> Vector3:
+	var raw := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+	var fallback := raw.normalized() if raw.length() >= 0.5 else Vector3.FORWARD
+	var best_dir := fallback
+	var best_score := -INF
+	for i in 8:
+		var ang := TAU * float(i) / 8.0
+		var d := Vector3(cos(ang), 0.0, sin(ang))
+		var g := _ground_point(at.x + d.x * 20.0, at.z + d.z * 20.0)
+		var score := g.y + d.dot(fallback) * 3.0
+		if score > best_score:
+			best_score = score
+			best_dir = d
+	return best_dir
 
 
 func _anchor_bite(target: Node3D, ball: Vector3) -> void:
@@ -2749,17 +2770,20 @@ func _anchor_open(target: Node3D, short: bool, ball: Vector3, delta: float) -> v
 			_drop_jumped = true
 		_anchor_bite(target, ball)
 		return
-	if target.get("mounting") == "spires" and beyond_jump and grounded and not _drop_jumped:
+	if target.get("mounting") == "spires" and beyond_jump and not _drop_jumped:
 		var at: Vector3 = target.global_position
-		var away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
-		if away.length() < 0.5:
-			away = Vector3.FORWARD
+		var away := _spires_away(at, ball)
 		var dy := maxf(0.0, at.y - ball.y)
 		var reach_cap := sqrt(maxf(0.0, (LATCH_REACH - 3.0) * (LATCH_REACH - 3.0) - dy * dy))
-		var standoff := clampf(dy * LATCH_STANDOFF, 16.0, minf(LATCH_STANDOFF_MAX, reach_cap))
-		_act(at + away.normalized() * standoff, target, delta, target)
+		var standoff := clampf(dy * LATCH_STANDOFF, minf(16.0, reach_cap), minf(LATCH_STANDOFF_MAX, reach_cap))
+		_act(at + away * standoff, target, delta, target)
 		_goal = "drop climb"
 		_anchor_bite(target, ball)
+		if not game.player.kit.hooked and game.player.kit.aim.get("body") != target and at.y - ball.y > 14.0 and _flat(ball, at) <= 28.0:
+			if grounded and game.player.verb_ready("jump"):
+				source.press["jump_pressed"] = true
+			elif not grounded and game.player.state.velocity.y < 1.0 and game.player.state.air_actions > 0:
+				source.press["jump_pressed"] = true
 		return
 	var bite := (not grounded and ball.y > point.y + DROP_ABOVE) or spent or (grounded and _drop_jumped) or beyond_jump
 	_ground_fight(target, short, delta)
