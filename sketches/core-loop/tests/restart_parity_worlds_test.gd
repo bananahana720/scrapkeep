@@ -94,7 +94,7 @@ func _fingerprint() -> Dictionary:
 			var id: String = plate["id"]
 			var c: Vector2 = (plate["rect"] as Rect2).get_center()
 			var shown := []
-			if "swaps" in m and m.swaps.has(id):
+			if m.swaps.has(id):
 				for side in ["before", "after"]:
 					for node in m.swaps[id][side]:
 						shown.append(node.visible)
