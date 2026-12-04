@@ -271,6 +271,16 @@ test("the name check fails on a name no covered file holds, skips the sync histo
     "- `sketches/core-loop/src/game.gd`: `screen_key`, `gone_public` (`cfg-name`)\nprose `not_cited`\n";
   assert.deepEqual(citedNames(listed), ["gone_public", "screen_key"]);
   assert.deepEqual(
+    citedNames("`before_path` in `sketches/core-loop/src/game.gd`: `screen_key`\n"),
+    ["screen_key"],
+  );
+  assert.deepEqual(
+    citedNames(
+      "`screen_key`\n\n## Sync history\n\n`sketches/core-loop/src/game.gd`: `moved_public`\n",
+    ),
+    [],
+  );
+  assert.deepEqual(
     unhomedNames({ spec, page: listed, files: [home, "func screen_key(k):\n\tpass\n"] }),
     ["gone_public"],
   );

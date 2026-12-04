@@ -2241,6 +2241,53 @@ test("L25 flags a .md line pointer in code, data and comments and passes a secti
   );
 });
 
+test("lintSketch runs L25 on src code and data and on tools, and L17 on tests and tools scripts", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-fixture-"));
+  try {
+    const put = (rel, text) => {
+      const file = path.join(tmp, "sketches", "fixture", rel);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    };
+    put(
+      "src/movement/tuning.gd",
+      'const FLAGS := {\n\t"seed": 0,\n}\nconst ROWS := [{"key": "speed"}]\n',
+    );
+    put("src/pointer.gd", "# PARK.md:73\n");
+    put("src/pointer.json", '{"source": "PARK.md:73"}\n');
+    put("src/pointer.tscn", "; PARK.md:73\n");
+    put("src/pointer.tres", "[resource]\n; PARK.md:73\n");
+    put("src/pointer.gdshader", "// PARK.md:73\n");
+    put("src/pointer.gdshaderinc", "// PARK.md:73\n");
+    put("tests/home_test.gd", 'const HOME := "/home/andrew/x"\n');
+    put("tests/home.py", 'HOME = "/home/andrew/x"\n');
+    put("tests/home.sh", "HOME=/home/andrew/x\n");
+    put("tools/home.py", 'HOME = "/home/andrew/x"  # PARK.md:73\n');
+    put("tools/pointer.json", '{"source": "PARK.md:73"}\n');
+    git(["init", "-q"], { cwd: tmp });
+    const rows = lintSketch("fixture", tmp)
+      .filter((item) => item.rule === "L17" || item.rule === "L25")
+      .map((item) => `${item.rule} ${item.path}:${item.line}`)
+      .sort();
+    assert.deepEqual(rows, [
+      "L17 sketches/fixture/tests/home.py:1",
+      "L17 sketches/fixture/tests/home.sh:1",
+      "L17 sketches/fixture/tests/home_test.gd:1",
+      "L17 sketches/fixture/tools/home.py:1",
+      "L25 sketches/fixture/src/pointer.gd:1",
+      "L25 sketches/fixture/src/pointer.gdshader:1",
+      "L25 sketches/fixture/src/pointer.gdshaderinc:1",
+      "L25 sketches/fixture/src/pointer.json:1",
+      "L25 sketches/fixture/src/pointer.tres:2",
+      "L25 sketches/fixture/src/pointer.tscn:1",
+      "L25 sketches/fixture/tools/home.py:1",
+      "L25 sketches/fixture/tools/pointer.json:1",
+    ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 const splitLine =
   "\n    An offence that moved with a split file passes only when it stays inside one directory, or goes where git renamed its file";
 
