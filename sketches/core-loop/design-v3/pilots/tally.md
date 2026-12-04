@@ -340,7 +340,7 @@ All run headless: `npm run sketch:smoke -- --sketch core-loop --test <name>` (th
 | `tests/relics_data_test.gd` | must pass unchanged | Relic ids stay; only three texts change. |
 | `tests/combat_codex_test.gd`, `tests/codex_coverage_test.gd` | pass | The two Tally rows open once on their scripted trigger. |
 | `tests/bot_six_tally_test.gd` | the bot win | Four skipper runs, stage 1 to the world-one win (`bot_six_tally_test.gd:1-7`, runs in `bot_six_pilots_test.gd`). Each winning run casts slot 2 and slot 3 at least once and fires at least one ultimate (B4's acceptance). |
-| `tests/alpha_posture_bands_w23_test.gd` | must stay in band | Tally runs at seed 5 (`:25`). The grown band stays at 25 s or more (SKILL-BAR section 11 risk). If a band moves, re-pin with a dated header and a `docs/decisions.tsv` row. |
+| `tests/alpha_posture_bands_w23_test.gd` | must stay in band | Tally runs at seed 5 (`PILOTS` in `tests/alpha_posture_bands_w23_test.gd`). The grown band stays at 25 s or more (SKILL-BAR section 11 risk). If a band moves, re-pin with a `docs/decisions.tsv` row. |
 
 Bot hands for Tally (`tools/bot_driver.gd`, `_card_hands` only, `:2136-2147`): drop the `bay_pick` hold. Keep the held trigger turned into one slot-1 press per `CARD_PRESS_GAP`. Cast slot 2 through B4's `_cast(1)` when 3 or more ordinary enemies stand within 12 m of the aim point. Slot 3 and Q go through B4's `_line_hands()` and `_ultimate_hands()`. Q also fires when her plate is out within 45 m with 3 or more enemies within 6 m of it.
 

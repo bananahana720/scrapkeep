@@ -690,5 +690,16 @@
     "sketches/core-loop/tests/dress_coverage_test.gd",
     "sketches/core-loop/tests/overpowered_pays_test.gd",
     "sketches/core-loop/tests/park_anchor_corner_probe_test.gd"
+  ],
+  "L27": [
+    "sketches/core-loop/src/boss/boss_card.gd",
+    "sketches/core-loop/src/boss/mind_dress.gd",
+    "sketches/core-loop/src/boss/waking_dress.gd",
+    "sketches/core-loop/src/build/fabricators.gd",
+    "sketches/core-loop/src/build/reward_gates.gd",
+    "sketches/core-loop/src/world/camp_hub.gd",
+    "sketches/core-loop/src/world/camp_sandbox.gd",
+    "sketches/core-loop/src/world/device.gd",
+    "sketches/core-loop/src/world/victory_lap.gd"
   ]
 }

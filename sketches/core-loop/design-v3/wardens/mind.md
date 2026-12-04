@@ -2,7 +2,7 @@
 
 > **Historical / Built spec (10 Oct 2026):** Live implementation owns tuned stats in `sketches/core-loop/src/combat/warden*.gd`, `src/core/park_defs.gd`, and `src/core/alpha_defs.gd` (ignore any retired `QUARANTINE.tsv` references; use `KNOWN-FAILING.tsv`).
 
-World 3, The Highdraft. Mountings `under_island` (stage 5, `park_islands`, variant `""`) and `spires` (stage 6, `park_crown`, variant `choir`). Board id `warden-mind`. Status: draft for Andrew's approval (unit K-W3, 2026-10-10). Numbers without a file:line are starting values to tune in play.
+World 3, The Highdraft. Mountings `under_island` (stage 5, `park_islands`, variant `""`) and `spires` (stage 6, `park_crown`, variant `choir`). Board id `warden-mind`. Status: draft for Andrew's approval (unit K-W3, 2026-10-10). Numbers without a code citation are starting values to tune in play.
 
 The kind id is the existing family id `mind` (`src/combat/roster.gd:33`, via PARK.md:420), so the posture rule, the kit switch (`warden_kit.gd:39-40`) and the asset key (`hero_assets.gd:7`) keep working. The stage pages are `design-v3/park/stages/5-park_islands.md` and `6-park_crown.md`. The Mind boss (`src/boss/mind.gd`) and the ending (`src/ui/ending_sequence.gd`) stay authored; nothing on this sheet changes them.
 
@@ -156,7 +156,7 @@ The KF7 body exports these clips in the shape of the boss bodies' clip tables (`
 
 ## 7. Posture bands
 
-**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `posture_bands_test.gd:25`): over the sweep, grown breaks it in 25 to 45 s and small takes at least twice grown's time; the camper never breaks it; live medians stay within 10 percent of 66.6 and 32.3 s (`posture_bands_test.gd:45-46`, `74-85`). The world 3 stages sit in `tests/alpha_posture_bands_w23_test.gd`: every pilot's Warden fight inside 0.7 times 35 s to 1.6 times 80 s, so 24.5 to 128 s (`alpha_posture_bands_w23_test.gd:25-27`).
+**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): over the sweep, grown breaks it in 25 to 45 s and small takes at least `GROWTH` times grown's time; the camper never breaks it; live medians stay within 10 percent of `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd`. The world 3 stages sit in `tests/alpha_posture_bands_w23_test.gd`: every pilot's Warden fight inside 0.7 times 35 s to 1.6 times 80 s, so 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`).
 
 **The mind band** that KF4 adds to `posture_bands_test.gd` (PARK.md:548):
 
@@ -165,7 +165,7 @@ The KF7 body exports these clips in the shape of the boss bodies' clip tables (`
 | grown median | 25 to 45 s | 25 to 45 s |
 | small median | at least 2 times grown | at least 2 times grown |
 | camper | never breaks it | never breaks it |
-| world 3 pilots (`alpha_posture_bands_w23_test.gd`) | 24.5 to 128 s, re-measured on the park after KD5, dated header | the same after KD6 |
+| world 3 pilots (`alpha_posture_bands_w23_test.gd`) | 24.5 to 128 s, re-measured on the park after KD5 | the same after KD6 |
 
 The sweep runs with the mechanism on. Historically at KF4 (2026-10-11), `posture_bands_mind_test` waited on anchor-latching; under ruling `eq` (26 Nov 2026), it graduated off [KNOWN-FAILING.tsv](../../../../project-guide/handoff/KNOWN-FAILING.tsv) at `29.6 s` grown / `2.25x` / `0` camper (`tests/QUARANTINE.tsv` is an empty header-only stub superseded by `KNOWN-FAILING.tsv`). The tuning dials are the mechanism's, not the band: under the island, the lens height and the tilt angle; on the spires, the flight time and the perch spacing. If the knock-down makes the Crown's grown arm faster than 25 s, the knock-down's 4 s on the floor shortens before anything else.
 
@@ -173,7 +173,7 @@ The sweep runs with the mechanism on. Historically at KF4 (2026-10-11), `posture
 
 Each unit writes in its own worktree, gets a verifier and one fix round; red-then-green tests, the sketch lint and a fence check against SCOPE (PARK.md:496).
 
-**KF0 Reconciliation (coordinator, serial), the mind's part.** SCOPE: `src/core/alpha_defs.gd` stage 5 row (`warden_variant` `choir` to `""`, PARK.md:441), `tests/warden_variants_test.gd` (stage 5 now has no variant), `tests/alpha_posture_bands_w23_test.gd` re-pinned. ACCEPTANCE: stage 5 builds a mind Warden with variant `""` and stage 6 a `choir` one; `choir_switch` still fires on stage 6; the world 3 band is re-measured and pinned with a dated header.
+**KF0 Reconciliation (coordinator, serial), the mind's part.** SCOPE: `src/core/alpha_defs.gd` stage 5 row (`warden_variant` `choir` to `""`, PARK.md:441), `tests/warden_variants_test.gd` (stage 5 now has no variant), `tests/alpha_posture_bands_w23_test.gd` re-pinned. ACCEPTANCE: stage 5 builds a mind Warden with variant `""` and stage 6 a `choir` one; `choir_switch` still fires on stage 6; the world 3 band is re-measured and pinned.
 
 **KF1 Mounting and anchor framework, what the mind needs.** The shared unit (PARK.md:546) must cover: placement at `landmark.warden.anchor` off the ground; the floor-drawn reach ring and the 3D core sphere (section 2); hardpoint lines on an anchor that moves along `path` or by a procedural transform; the shrug's drop delayed until a named mechanism event (call 1). ACCEPTANCE for the mind: the KF1 bot latches a knuckle on a moving test anchor, is dragged, and keeps its velocity on release.
 

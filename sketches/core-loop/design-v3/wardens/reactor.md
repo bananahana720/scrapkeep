@@ -2,7 +2,7 @@
 
 > **Historical / Built spec (10 Oct 2026):** Live implementation owns tuned stats in `sketches/core-loop/src/combat/warden*.gd`, `src/core/park_defs.gd`, and `src/core/alpha_defs.gd` (ignore any retired `QUARANTINE.tsv` references; use `KNOWN-FAILING.tsv`).
 
-World 1, Spillway Works. Mountings `dam_face` (stage 1, `park_dam`, variant `""`) and `flume` (stage 2, `park_flume`, variant `meltdown`). Board id `warden-reactor`. Status: draft for Andrew's approval (unit K-W1, 2026-10-10). Numbers without a file:line are starting values to tune in play.
+World 1, Spillway Works. Mountings `dam_face` (stage 1, `park_dam`, variant `""`) and `flume` (stage 2, `park_flume`, variant `meltdown`). Board id `warden-reactor`. Status: draft for Andrew's approval (unit K-W1, 2026-10-10). Numbers without a code citation are starting values to tune in play.
 
 The kind id is the existing family id `reactor` (`src/combat/roster.gd:31-33`, via PARK.md:420), so the posture rule, the kit switch (`warden_kit.gd:34-40`) and the asset key (`hero_assets.gd:7`) keep working. The stage pages are `design-v3/park/stages/1-park_dam.md` and `2-park_flume.md`.
 
@@ -59,7 +59,7 @@ The relic clamps to the centreline of the dam's curved face, anchor [0, 22, 590]
 3. The sheet is a ride: a ball that enters it from the apron while moving toward the face rides up the face along the sheet and arrives at the relic's core height, about 22 m, with its planar speed kept. It publishes a new ride fact, `ride_sheet` (start).
 4. A ball that misses the sheet loses nothing: the dry face is still a quarter pipe.
 
-**The rhythm.** One 6 s cycle reads as: 2 s charge (gates glow, the Ab pedal under the band), the pulse (gates open, 10 m/s up), 3 s of sheet (your road to the core), 1 s dry. A grown ball rams the core on the sheet; a small ball rides the sheet to reach it at all. That keeps the posture bands' "small takes at least twice grown's time" shape (`tests/posture_bands_test.gd:82`).
+**The rhythm.** One 6 s cycle reads as: 2 s charge (gates glow, the Ab pedal under the band), the pulse (gates open, 10 m/s up), 3 s of sheet (your road to the core), 1 s dry. A grown ball rams the core on the sheet; a small ball rides the sheet to reach it at all. That keeps the posture bands' "small takes at least twice grown's time" shape (`tests/posture_bands_reactor_test.gd`).
 
 **Other ways up the face** (stage 1 page, section 8): the plunge pool geyser lobs you onto the face 10 m above the relic; the spray thermal lifts you 60 m; the crest trebuchet puts you on the crest rail for a drop down the face. All are momentum tools; none is required.
 
@@ -116,7 +116,7 @@ The KF5 body exports these clips in the shape of the boss bodies' clip tables (`
 
 ## 7. Posture bands
 
-**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `posture_bands_test.gd:25`): grown breaks it in 25 to 45 s, small takes at least twice grown, the camper never breaks it, and live medians stay within 10 percent of 66.6 and 32.3 s (`posture_bands_test.gd:45-46`, `74-89`). The stage bands live in `tests/alpha_posture_bands_test.gd`: Spillway skipper 50 to 90 s, Reach skipper 35 to 80 s, Reach completionist at most 1.25 times the skipper (`alpha_posture_bands_test.gd:31-34`).
+**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): grown breaks it in 25 to 45 s, small takes at least `GROWTH` times grown, the camper never breaks it, and live medians stay within 10 percent of `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd`. The stage bands live in `tests/alpha_posture_bands_test.gd`: Spillway skipper 45 to 90 s, Reach skipper 35 to 80 s, Reach completionist at most 1.25 times the skipper (`SPILLWAY_SKIPPER_S`, `REACH_SKIPPER_S` and `REACH_COMPLETIONIST_FACTOR` in `tests/alpha_posture_bands_test.gd`).
 
 **The reactor band** that KF2 adds to `posture_bands_test.gd` (PARK.md:548):
 
@@ -125,7 +125,7 @@ The KF5 body exports these clips in the shape of the boss bodies' clip tables (`
 | grown median | 25 to 45 s | 25 to 45 s |
 | small median | at least 2 times grown | at least 2 times grown |
 | camper | never breaks it | never breaks it |
-| alpha skipper (`alpha_posture_bands_test.gd`) | 50 to 90 s, re-pinned with a dated header | 35 to 80 s, re-pinned after KF0 |
+| alpha skipper (`alpha_posture_bands_test.gd`) | 45 to 90 s (`SPILLWAY_SKIPPER_S`) | 35 to 80 s (`REACH_SKIPPER_S`), re-pinned after KF0 |
 
 The sweep runs with the mechanism on. If the sheet makes the dam's grown arm faster than 25 s, the sheet's width or duration is the tuning dial, not the band.
 
@@ -133,7 +133,7 @@ The sweep runs with the mechanism on. If the sheet makes the dam's grown arm fas
 
 Each unit writes in its own worktree, gets a verifier and one fix round; red-then-green tests, the sketch lint and a fence check against SCOPE (PARK.md:496).
 
-**KF0 Reconciliation (coordinator, serial).** SCOPE: `src/core/alpha_defs.gd` stage 2 row (`swarm` to `reactor`, `swarm_remnant` to `reactor_relic`, `""` to `meltdown`, PARK.md:438), `src/combat/roster.gd` `warden_family` by world, `src/presentation/hero_assets.gd` `WARDEN_MANTLES` (the meltdown mantle moves from stage 3 to stage 2, `hero_assets.gd:11-12`), `tests/alpha_posture_bands_test.gd` re-pinned. ACCEPTANCE: `Roster.warden_family(2)` returns `reactor`; stage 2 mounts the meltdown mantle and stage 3 mounts none until the swarm sheet gives it one; the Reach band is re-measured and pinned with a dated header.
+**KF0 Reconciliation (coordinator, serial).** SCOPE: `src/core/alpha_defs.gd` stage 2 row (`swarm` to `reactor`, `swarm_remnant` to `reactor_relic`, `""` to `meltdown`, PARK.md:438), `src/combat/roster.gd` `warden_family` by world, `src/presentation/hero_assets.gd` `WARDEN_MANTLES` (the meltdown mantle moves from stage 3 to stage 2, `hero_assets.gd:11-12`), `tests/alpha_posture_bands_test.gd` re-pinned. ACCEPTANCE: `Roster.warden_family(2)` returns `reactor`; stage 2 mounts the meltdown mantle and stage 3 mounts none until the swarm sheet gives it one; the Reach band is re-measured and pinned.
 
 **KF2 Reactor mechanisms.** SCOPE: `src/combat/warden_reactor.gd` (the `dam_face` sheet and the `flume` placement of the slag lanes, read from the stage's `landmark.warden.mounting`), `src/core/event_kinds.gd` (`ride_sheet`, after KC0), `tests/warden_reactor_test.gd`, `tests/posture_bands_test.gd` (the reactor band). ACCEPTANCE: in a stepped headless run the gates open on every pulse and the sheet lives 3 s; a ball entering the sheet at cruise reaches core height with planar speed within 5 percent of its entry; a ball that misses the sheet loses no speed; slag lanes in the head house start at the pour channel; `slag_hop` still fires; the reactor band in section 7 passes on the sweep; no change touches the posture numbers in `boss_posture.gd`.
 
