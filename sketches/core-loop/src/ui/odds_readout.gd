@@ -1,16 +1,5 @@
 extends RefCounted
 
-const ItemGen := preload("res://src/build/item_gen.gd")
-const Parts := preload("res://src/build/parts.gd")
-
-
-static func odds_for(rarities: Array, class_id: String) -> Array:
-	return Parts.odds_for(rarities, class_id)
-
-
-static func text(odds: Array) -> String:
-	return ItemGen.odds_text(odds)
-
 
 static func results_text(seen: Array) -> String:
 	var lines := PackedStringArray()

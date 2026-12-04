@@ -666,7 +666,7 @@ func _stock() -> Array:
 	for part_id in floor_pick:
 		var entry := {"part_id": part_id, "sold": false, "odds": [] if set_pick != "" else Parts.odds_for(FLOOR_RARITIES, ctx.run.class_id())}
 		if set_pick != "":
-			entry["set"] = MakerSets.maker_of(part_id)
+			entry["set"] = Parts.maker_of(part_id)
 		out.append(entry)
 	var odds: Array = Parts.odds_for(SHELF_RARITIES, ctx.run.class_id())
 	for part_id in picks:
@@ -735,7 +735,7 @@ func _focused_maker() -> String:
 
 func _set_pool(maker: String, exclude: Array) -> Array:
 	var pool: Array = Parts.offer_pool(ctx.run.class_id(), SHELF_RARITIES + FLOOR_RARITIES).filter(func(id):
-		return MakerSets.maker_of(id) == maker and not id in ctx.run.parts and not id in exclude)
+		return Parts.maker_of(id) == maker and not id in ctx.run.parts and not id in exclude)
 	pool.sort()
 	return pool
 

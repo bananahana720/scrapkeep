@@ -68,7 +68,7 @@ func _initialize() -> void:
 	_t.check("L1 ledger from stats", CampLines.line_for([], {"deaths": 3.0}) in CampLines.LEDGER)
 	_t.check("L1 streak routes", CampLines.line_for(cases["streak loss"]) in CampLines.STREAK_LOSS and CampLines.line_for(cases["streak win"]) in CampLines.STREAK_WIN)
 	_t.check("L1 world routes", CampLines.line_for(cases["loss2"]) in CampLines.LOSS_2 and CampLines.line_for(cases["loss3"]) in CampLines.LOSS_3)
-	_t.check("L1 outcome field wins over won flag", CampLines.is_won({"outcome": "lost", "won": true}) == false and CampLines.is_won({"outcome": "won"}) and CampLines.is_won({"won": true}))
+	_t.check("L1 outcome field wins over won flag", Store.is_won({"outcome": "lost", "won": true}) == false and Store.is_won({"outcome": "won"}) and Store.is_won({"won": true}))
 
 	for n in [0, 1, 4, 5, 6, 9]:
 		for shot in [false, true]:
@@ -106,7 +106,7 @@ func _initialize() -> void:
 	_t.check("B1 line card ignores input", card.mouse_filter == Control.MOUSE_FILTER_IGNORE and card.focus_mode == Control.FOCUS_NONE)
 	var only_won := {"run_id": "w1", "outcome": "won", "pilot_name": "Rivet", "world_name": "Spillway"}
 	var only_lost := {"run_id": "l1", "outcome": "lost"}
-	_t.check("O1 is_won on outcome alone", Store.is_won(only_won) and not Store.is_won(only_lost) and CampLines.is_won(only_won))
+	_t.check("O1 is_won on outcome alone", Store.is_won(only_won) and not Store.is_won(only_lost))
 	_t.eq("O1 melodrama is empty for outcome won", ComicPage.melodrama(only_won), "")
 	_t.check("O1 melodrama shows for outcome lost", ComicPage.melodrama(only_lost) != "")
 	_t.eq("O1 subtitle reads outcome won", ComicPage.subtitle_text(only_won), "Rivet in Spillway.")
