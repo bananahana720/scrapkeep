@@ -370,17 +370,17 @@ func _on_ball_hit(_amount: float, _source: String) -> void:
 
 
 func _on_missed(_threat_kind: String, at: Vector3) -> void:
-	if not _noticing() or not _just_struck() or global_position.distance_to(at) > NOTICE_MISS:
+	if not _noticing() or not just_struck() or global_position.distance_to(at) > NOTICE_MISS:
 		return
 	for other in get_tree().get_nodes_in_group(GROUP):
-		if other != self and other.has_method("_just_struck") and other._just_struck() \
+		if other != self and other.has_method("just_struck") and other.just_struck() \
 				and other.global_position.distance_to(at) < global_position.distance_to(at):
 			return
 	if _react_row.is_empty():
 		react("flinch", _flat_to_ball(), false, false)
 
 
-func _just_struck() -> bool:
+func just_struck() -> bool:
 	return phase == Phase.LIVE or recovering()
 
 

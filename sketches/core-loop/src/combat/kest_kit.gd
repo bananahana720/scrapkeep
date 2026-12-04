@@ -197,7 +197,7 @@ func _end_cable() -> void:
 	if cable.is_empty():
 		return
 	var c := cable
-	var was_world: bool = c.get("_body") == null
+	var was_world: bool = c["_body"] == null
 	var anchor_pt: Vector3 = c.get("_anchor", Vector3.ZERO)
 	cable = {}
 	ctx.player.indicator.clear("kest_cable")
@@ -532,7 +532,7 @@ func blast_hit(charge: Dictionary, enemy: Node3D, damage: float, at: Vector3) ->
 
 
 func _detonate_payload(charge: Dictionary) -> void:
-	_cable_burst = charge.get("_cable", false) and charge.get("_body") == null
+	_cable_burst = charge.get("_cable", false) and charge["_body"] == null
 	combat.detonate(charge)
 	_cable_burst = false
 	if charge.get("_cable", false):
