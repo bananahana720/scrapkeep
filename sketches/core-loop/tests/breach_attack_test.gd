@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Rule (world._on_slammed, breach.gd under): a slam that breaks a Dig breach plate sends
-# one world_fact("breach_opened") and strikes, as a "slam" contact, every live enemy in
-# the broken plate's rect on the tier below. An enemy on the upper tier, a ball resting
-# on the cover and a second slam strike nothing. The row's cue is the breach_crack recipe.
-# Evidence limit: live headless Game on a one-stage Dig table with both chasers parked
-# (physics off, so they hold their tier); no camera, mix or feel claim.
-
 const T := preload("res://tests/support/t.gd")
 const DigTable := preload("res://tests/doubles/dig_table_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -31,8 +24,6 @@ class DigGame extends "res://src/game.gd":
 var _game
 var _facts: Array[String] = []
 var _struck := {}
-# combat.resolve() read inside the strike, so the heft the slam itself changes (the
-# discovery it marks) is the heft the hit used.
 var _resolved := {}
 
 
@@ -67,7 +58,6 @@ func _run() -> void:
 	var id: String = plate["id"]
 	var c: Vector2 = plate["rect"].get_center()
 
-	# Scratch read of the pit floor under the cover: lift the overlay, read, restore.
 	terrain.overlays.erase(id + "_before")
 	var floor_y: float = terrain.height(c.x, c.y)
 	terrain.overlays.append(id + "_before")
@@ -79,7 +69,6 @@ func _run() -> void:
 	t.check("control inside the rect", plate["rect"].has_point(Vector2(above.global_position.x, above.global_position.z)),
 		str(above.global_position))
 
-	# A ball resting on the cover strikes nothing.
 	var ball := _ball(Vector3(c.x - 3.0, UPPER + Tuning.RADIUS + 1.0, c.y - 3.0))
 	for i in REST_FRAMES:
 		await physics_frame
@@ -89,7 +78,6 @@ func _run() -> void:
 	t.eq("rest: no strikes", _struck.size(), 0)
 	t.eq("rest: plate whole", world.breach.breached(id), false)
 
-	# One slam at the centre: the plate breaks, one fact, one slam strike below.
 	var force := Augments.SLAM_KNOCK * STRENGTH
 	_facts.clear()
 	world._on_slammed(Vector3(c.x, UPPER + 1.0, c.y), STRENGTH, 1.0)
@@ -102,14 +90,12 @@ func _run() -> void:
 		"force %.1f, dealt %.3f, hp %.3f -> %.3f" % [hit["force"], hit["dealt"], HP, below.hp])
 	t.eq("upper-tier control not struck", _struck.get(above.get_instance_id(), []), [])
 
-	# A second slam adds nothing.
 	var hp_after: float = below.hp
 	world._on_slammed(Vector3(c.x, UPPER + 1.0, c.y), STRENGTH, 1.0)
 	t.eq("second slam: no new fact", _facts, [Breach.FACT])
 	t.eq("second slam: no new strike", _struck.get(below.get_instance_id(), []).size(), 1)
 	t.eq("second slam: hp held", below.hp, hp_after)
 
-	# The cue, measured as audio_row_coverage_test does.
 	t.check("recipe breach_crack", SfxBank.has_recipe("breach_crack"))
 	var wav := SfxBank.stream("breach_crack")
 	var peak := Synth.wav_peak(wav)
@@ -123,8 +109,6 @@ func _run() -> void:
 	if EventKinds.WORLD_ROWS.has(Breach.FACT):
 		var row: Dictionary = EventKinds.world_row(Breach.FACT)
 		t.eq("row matches Breach.ROW", row, Breach.ROW)
-		# 2026-10-04: plate_crack_rubble_fall has no recipe yet, so the row is heard as its
-		# sound. Flips to plate_crack_rubble_fall when that recipe lands.
 		if SfxBank.has_recipe("plate_crack_rubble_fall"):
 			t.eq("row heard", Rows.heard(row), "plate_crack_rubble_fall")
 		else:
@@ -147,7 +131,6 @@ func _chaser(combat, at: Vector3) -> Node3D:
 	return enemy
 
 
-# The player's body as rigid_ball.gd sets it up (breach_plate_test.gd).
 func _ball(at: Vector3) -> RigidBody3D:
 	var ball := RigidBody3D.new()
 	ball.can_sleep = false

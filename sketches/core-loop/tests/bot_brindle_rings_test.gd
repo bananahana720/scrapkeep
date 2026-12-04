@@ -8,26 +8,6 @@ const BossRules := preload("res://src/boss/boss_rules.gd")
 const FightPhases := preload("res://src/combat/fight_phases.gd")
 const T := preload("res://tests/support/t.gd")
 
-# What the bot driver reads in a Brindle fight (W46-T5, bot_brindle_short_test red on stage/alpha-w46).
-#
-# 1. A knockback is not punch. A real game in Brindle's phase 3 takes a real Scuttle charge hit, then
-#    the ball is given a 160 m/s planar speed, the kind of throw that read as punch 589 at seed 4. The
-#    bot's punch reading must stay under the clash punch, so _clash_viable on a lane staged to clash
-#    says no; with the clash punch handed in directly the same lane says yes, so only the punch gate
-#    differs.
-# 2. The Furnace's cued close vent ring. A fake boss holds the game's harmless preview band (a real
-#    Hazard made as boss.gd _bone_ring makes it: reach 0) for the inner ring, with no hazard committed
-#    yet. After the bot's reaction time its threat list holds the ring, and its phase 2 move rolls out
-#    past the ring instead of the ram run-up (_fight). The ring stays known when it commits.
-# 3. Scrap inside, or on the edge of, a live slag ring is not chased; the scrap outside it is.
-# 4. With a slag ring live, a move that would roll the ball across it (the ram's run-up out from the
-#    hull, its charge back in) is held inside the ball's free band, and a ball whose speed would carry
-#    it onto the ring brakes. A ball already on the ring steers off it as asked.
-#
-# Evidence limit: 2 to 4 step the driver's own functions against a fake boss and a ball that does not
-# move; they show what the bot perceives and where it steers, not that it gets out in time. The fight
-# itself is bot_brindle_short_test.
-
 const DT := 1.0 / 90.0
 const THROW := 160.0
 const CLASH_PUNCH := 150.0
@@ -145,7 +125,6 @@ class Probe extends BotDriver:
 		pass
 
 
-# _act with everything but the ring rule stubbed: the steer it hands the drive, and the brake.
 class DriveProbe extends BotDriver:
 	var driven := Vector3.INF
 
@@ -195,8 +174,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# --- 1. a knockback is not punch ---------------------------------------------------------
-
 func _physics_process(delta: float) -> bool:
 	if _game == null or _game.flow == null:
 		return false
@@ -215,12 +192,10 @@ func _physics_process(delta: float) -> bool:
 			_driver.tick(delta)
 		return false
 	_frames += 1
-	# A few frames in the fight first, so the driver has opened its boss note.
 	if _frames == 10:
 		_game.run.damage(5.0, "brindle_charge")
 		_hit_at = _frames
 	if _hit_at > 0:
-		# The throw: the ball's planar speed the frame the driver reads it.
 		_game.player.state.velocity = Vector3(THROW, 0.0, 0.0)
 		_spike = maxf(_spike, float(_game.flow.punch_now()))
 	_driver.tick(delta)
@@ -247,7 +222,6 @@ func _physics_process(delta: float) -> bool:
 	return true
 
 
-# A charge lane down -z from 60 m out, the ball 40 m along it on the axis, the lane still braced.
 func _stage_clash() -> Dictionary:
 	var fake := FakeBoss.new()
 	var half := Requisition.HULL.z * 0.5
@@ -258,8 +232,6 @@ func _stage_clash() -> Dictionary:
 	fake._charge = {"state": "brace", "hazard": h, "travelled": 0.0}
 	return {"boss": fake, "lane": h, "ball": from + Vector3.FORWARD * 40.0}
 
-
-# --- 2. the cued close vent ring ---------------------------------------------------------
 
 func _check_cued_ring() -> void:
 	var game := FakeGame.new()
@@ -272,11 +244,9 @@ func _check_cued_ring() -> void:
 	var bot := Probe.new(game)
 	game.player.at = Vector3(8.0, 0.0, 0.0)
 
-	# Control: no ring cued, the phase 2 move is the hull's ram routine.
 	bot._fight_boss(DT)
 	_t.eq("no ring cued: the bot rams", bot.rams, 1)
 
-	# Ring A cued (16 to 21 m): not the close ring, so the ram routine goes on.
 	boss.preview = _preview(Vector2(16.0, 21.0))
 	for i in 30:
 		bot.ticks += 1
@@ -285,13 +255,11 @@ func _check_cued_ring() -> void:
 	boss.preview.free()
 	boss.preview = null
 
-	# The inner ring cued: the preview band is up, nothing is committed.
 	boss.preview = _preview(BossRules.FURNACE_CLOSE_BAND)
 	var reaction_ticks := ceili(0.25 * Engine.physics_ticks_per_second)
 	var first_threat := -1
 	var first_out := -1
 	var rams_cued := 0
-	# Each tick as the fight runs it: the move, then the threat list _act reads.
 	for i in reaction_ticks + 10:
 		bot.ticks += 1
 		var rams_was := bot.rams
@@ -317,8 +285,6 @@ func _check_cued_ring() -> void:
 		"steer %s, ball %s" % [bot.steered, game.player.at])
 	_t.check("inner ring cued: the roll out is not turned under the hull by the generic escape", not bot.evaded, "evade %s" % bot.evaded)
 
-	# The reprise commits: the preview goes and the cued ring warns for 0.6 s. A player who saw the
-	# preview knows this ring at once.
 	boss.preview.free()
 	boss.preview = null
 	var ring := _ring("slag_ring_inner", BossRules.FURNACE_CLOSE_BAND, true)
@@ -329,7 +295,6 @@ func _check_cued_ring() -> void:
 	_t.eq("inner ring committed: still out of the ring on its first tick", bot._goal, "boss ring out")
 	_t.eq("inner ring committed: no ram run-up", bot.rams, rams_committed)
 
-	# Ring A is cued as well: the safe floor moves out past it.
 	boss.preview = _preview(Vector2(16.0, 21.0))
 	for i in reaction_ticks + 2:
 		bot.ticks += 1
@@ -343,8 +308,6 @@ func _check_cued_ring() -> void:
 	arena.free()
 	game.free()
 
-
-# --- 3. scrap on a live ring -------------------------------------------------------------
 
 func _check_pickups() -> void:
 	var game := FakeGame.new()
@@ -375,8 +338,6 @@ func _check_pickups() -> void:
 	game.free()
 
 
-# --- 4. no roll across a live ring -------------------------------------------------------
-
 func _check_band() -> void:
 	var game := FakeGame.new()
 	var arena := FakeArena.new()
@@ -384,7 +345,6 @@ func _check_band() -> void:
 	boss.arena = arena
 	game.ctx.boss = boss
 	var bot := DriveProbe.new(game)
-	# The ship boss whose fight runs this tick, as _fight_boss marks it.
 	bot._ring_fight = boss
 	game.player.at = Vector3(11.0, 0.0, 0.0)
 	game.player.state.velocity = Vector3(15.0, 0.0, 0.0)
@@ -421,7 +381,6 @@ func _check_band() -> void:
 	game.free()
 
 
-# The harmless preview band boss.gd _bone_ring draws for a cued reprise: no reach.
 func _preview(band: Vector2) -> Node3D:
 	var h := Hazard.new()
 	h.warn_floor = FightPhases.CUE_LEAD

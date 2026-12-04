@@ -8,13 +8,6 @@ const PartOffers := preload("res://src/build/part_offers.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 
-# Unit BUGFIX-BUILD (wave 12-F, 2026-10-09): the hosted bug hunter's four build findings,
-# each checked on the real code with stand-ins only for the spawner and the sheet:
-#   - F001: an item hit takes the weapon multiplier once (rebound_strike, item_effects);
-#   - F002: an expired brace share is cleared, so a later weaker brace sets its own share;
-#   - F003: a generated rare item gets the middle base stat, a relic the top one;
-#   - F004: a one-slot stage-2 gate keeps the synergy bait instead of the pattern part.
-
 
 class FakeSpawner:
 	var forces: Array = []
@@ -42,8 +35,6 @@ class FakeSheet:
 var _failures := 0
 
 
-# The checks run on the first frame, once root is inside the tree, so the F001 enemy
-# stand-in has a global transform when item_hit reads it.
 func _process(_delta: float) -> bool:
 	_check_f001_item_hit_once()
 	_check_f002_brace_expires()

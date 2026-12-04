@@ -11,14 +11,6 @@ const CrewFitter := preload("res://src/combat/crew_fitter.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
 
-# The Waking's crew fitters (challenge lane, weak points step 2b). Dial 0 has no crew; at dial 1 an opening calls
-# min(3, 6 - alive) fitters, three waves a floor phase at most; two fitters fitting for 3.5 s seal the hatch, one
-# or 3.4 s do not; a reel impact on a fitting fitter drops its plate and a plain contact does not; a closed hatch
-# retires its crew with no kill; the expert hits a fitter before the hatch and the novice goes for neither.
-#
-# Evidence limit: strikes are enemy_struck events shaped like the ball's own with the line state set by hand, and
-# fitters are placed on their slots; the flight to the slot is checked only by distance. No human play.
-
 var _t := T.new("boss_weak_crew_test")
 var _killed := 0
 
@@ -44,8 +36,6 @@ func _run() -> void:
 	_finish()
 
 
-# Two sections (_record_survives and _stats, together about 160 s of the one-file run on 2026-10-23) live in boss_weak_crew_record_test.gd, which
-# extends this file, so neither file nears the fast lane's per-test limit.
 func _finish() -> void:
 	ChallengeDials.reset()
 	quit(_t.verdict())
@@ -82,7 +72,6 @@ func _drop_floors(mod, n: int) -> void:
 		mod._floor_bodies.erase(k)
 
 
-# Puts a fitter on its slot and lets the boss book it the way a flight would.
 func _seat(f) -> void:
 	f.global_position = f.slot
 	f.velocity = Vector3.ZERO
@@ -167,7 +156,6 @@ func _waves() -> void:
 	await physics_frame
 
 
-# A ram-level reel strike on a fitter through the real damage path, as _real_damage: it knocks a fitting one off.
 func _knock_one(mod, f) -> void:
 	var kit = mod.ctx.player.kit
 	kit.hooked = true
@@ -251,8 +239,6 @@ func _knock() -> void:
 	await physics_frame
 
 
-# The real damage path (combat's strike and door pass), not a bare enemy_struck: a ram-level reel impact must knock a
-# fitting fitter off and never hurt or kill it, so no kill, meter or on-kill effect books for a harmless drone.
 func _real_damage() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -327,7 +313,6 @@ func _bot() -> void:
 	_t.check("expert: the target is a fitting fitter, not the hatch", pick in two and pick != hatch and expert.rng.state == rng_before, str(pick))
 	expert._fight_posture_boss(mod, 0.016)
 	_t.check("expert: the fight goal names the fitter", expert._goal.begins_with("fitter"), expert._goal)
-	# Both still counted (the clock runs), so only the state can make an inbound one no target.
 	for f in two:
 		f.fit_state = f.State.INBOUND
 	_t.check("expert: an inbound fitter is no target", mod.weak.fitters("hatch_1") >= mod.weak.fit_min and expert._open_fitter(mod) == null,
@@ -359,8 +344,6 @@ func _bot() -> void:
 	await physics_frame
 
 
-# L1: weak.step runs before _step_crew, so a fitter that dies on the tick its fit reaches FIT_SECONDS must already
-# have given its fit back (the died signal), or the hatch seals with one live fitter.
 func _death_on_the_sealing_tick() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -368,10 +351,8 @@ func _death_on_the_sealing_tick() -> void:
 	var two := _open_two(mod)
 	await _step_until(mod, WeakPoints.OPEN_MIN + 0.1)
 	_t.check("sealing tick: both fitters are counted before the kill", mod.weak.fitters("hatch_1") == 2, str(mod.weak.fitters("hatch_1")))
-	# Shorten the rule's fit so the next tick's weak.step, whatever the tick length, is the one that would seal (past OPEN_MIN, which holds a seal back).
 	mod.weak.fit_seconds = mod.clock - _fit_since(mod) + 0.00001
 	two[1].remove_for_test()
-	# A resumed await runs before that frame's nodes do, so the second one is after the boss's tick.
 	await physics_frame
 	await physics_frame
 	_t.check("sealing tick: a fitter dying on it does not seal the hatch", mod.weak.state("hatch_1") == WeakPoints.OPEN and mod.weak.fit_seals("hatch_1") == 0
@@ -383,7 +364,6 @@ func _death_on_the_sealing_tick() -> void:
 	await physics_frame
 
 
-# L2: the seal record and the counts outlive the crew's retirement and the Warden's death, and the next entry clears them.
 func _record_survives() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -403,8 +383,6 @@ func _record_survives() -> void:
 	await physics_frame
 
 
-# N7: only a reel impact moves a fitter off its plate. A plain shove (enemy.knock), with no re-seat helper at work,
-# leaves a fitting fitter on its slot and its fit counted; dislodge still takes it off.
 func _plain_shove() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -428,7 +406,6 @@ func _plain_shove() -> void:
 	await physics_frame
 
 
-# L3: the Learner goes for a fitter after the hatch has been open 0.6 s and only when its one roll is under 0.5.
 func _learner() -> void:
 	var seeds := {}
 	for s in 200:
@@ -460,7 +437,6 @@ func _learner() -> void:
 		await physics_frame
 
 
-# The record the sweep reads: one seal and one timeout in a dial 1 fight, counted per floor phase.
 func _stats() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -496,8 +472,6 @@ func _stats() -> void:
 	await physics_frame
 
 
-# The fitting cue (step 2c): the seam brightens with the fit clock, the plate is held then fitted or dropped, and the
-# seal tick sounds only while fit_min fitters fit. Evidence limit: material energies and node state, not a render.
 func _cue_and_plate() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -538,7 +512,6 @@ func _cue_and_plate() -> void:
 	var climbs := ticks_log.size() - ticks_before >= 3 and float(ticks_log[-1][1]) > float(ticks_log[ticks_before][1]) and float(ticks_log[-1][0]) > float(ticks_log[ticks_before][0])
 	_t.check("two fitting: the seal tick repeats and its pitch rises with progress", climbs, str(ticks_log.slice(ticks_before)))
 	_t.check("the seal tick plays its own seal_ratchet cue, not the harpoon's lock_tick", mod.SEAL_SOUND == "seal_ratchet" and mod.SEAL_SOUND != "lock_tick", str(mod.SEAL_SOUND))
-	# A missing recipe still bakes (a 0.12 s fallback blip), so the real two-click ratchet is the shorter buffer.
 	var ratchet: PackedFloat32Array = SfxBank.new()._bake("seal_ratchet")
 	_t.check("seal_ratchet has a recipe and bakes a non-empty buffer", SfxBank.has_recipe("seal_ratchet") and ratchet.size() > 0 and ratchet.size() < SfxBank.new()._bake("no_such_recipe_probe").size(), str(ratchet.size()))
 	var plate = mod._plates.get("hatch_1")
@@ -591,8 +564,6 @@ func _total(stats: Dictionary, key: String) -> int:
 	return n
 
 
-# Outcomes are filed under the floor phase the point opened in, not the phase live when the change is noticed, and
-# the killing blow's outcome and the hatches still open at the end close the books exactly.
 func _outcome_phase() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -633,8 +604,6 @@ func _outcome_phase() -> void:
 	await physics_frame
 
 
-# A fitter node freed without emitting died still gives its fit back, so a wave can refill; the carried plate falls
-# when fewer than fit_min remain.
 func _freed_without_died() -> void:
 	var booted = await _boot({"waking.weak_points": 1.0})
 	var game = booted[0]

@@ -5,9 +5,6 @@ const Boss := preload("res://src/boss/boss.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const GLB := "res://assets/models/bosses/boss_pickup.glb"
-# The pickup's logic, _spawn_pickup outside its mesh construction, is pinned so a mesh change cannot move it.
-# Until wave 37 the pin covered all of boss.gd and was re-recorded 18 times for fight changes, each with the pickup
-# meshes unchanged (git log -p of this file has them); scoping it to the pickup keeps the guard and drops the tax.
 const BASE_LOGIC_SHA := "5484caf73102cd9c3968cbb0be4a4f493859dadd9e3516406978f95238820e95"
 
 var failures := 0

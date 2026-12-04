@@ -6,12 +6,6 @@ const ThreatGrammar := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The hatch and override part's three looks (challenge lane, weak points step 2c, after the boss_weak_points art
-# board): SHUT is an intact petrol cover, OPEN lights ancient-green notches at the seat, BROKEN is dark. No state
-# lights hazard red or orange, and a part is never in the threat group.
-#
-# Evidence limit: reads materials and node visibility; how it reads on screen needs a GPU render and a human.
-
 var _t := T.new("boss_weak_visuals_test")
 
 
@@ -49,6 +43,5 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# Hazard red, orange and anything near them: red-dominant and bright, green well below red.
 func _hot(c: Color) -> bool:
 	return c.r > 0.8 and c.g < 0.75 and c.b < 0.5

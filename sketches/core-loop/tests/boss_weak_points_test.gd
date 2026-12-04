@@ -11,17 +11,6 @@ const Mind := preload("res://src/boss/mind.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-# The weak-point rule wired into the Waking (world 2) and the Mind (world 3) behind <boss>.weak_points (#241 steps 1, 2a).
-# Dial 0 is the identity: the rule is off, no part stands, a judged result is the same object, the Warden's posture row
-# is the stage's own, the families and the objective text are today's. Dial 1: a bore jam or lip drop opens a hatch,
-# a plate opens a lens seat, a reel hit on the open point pays full and wears its seal, any other hit pays a chip, a
-# break removes a family, an open point re-seals and holds at least WeakPoints.OPEN_MIN, the Warden's contact gain row is
-# off. Then the bot's weak_point_go truth table. The parts, contacts and the Mind's seats and hands are
-# boss_weak_parts_test.gd.
-#
-# Evidence limit: hits are judged results handed to the module's judge, not ball contacts; the bore and the plate are
-# committed by calling the module's own steps, not waited for.
-
 var _t := T.new("boss_weak_points_test")
 const HIT := {"gain": 10.0, "punch": 20.0}
 
@@ -98,8 +87,6 @@ func _off(boss: String, world: int) -> void:
 	await physics_frame
 
 
-# The families and the picks without a removal, against literals pinned from the unchanged base (a63a8ba2). The first
-# check also pins that an empty removed list is the no-argument call.
 const PIN_WAKING_CHOOSE := [["burrow", "cave_in", "bore", "bore"], ["burrow", "burrow", "burrow", "burrow"],
 		["burrow", "cave_in", "bore", "bore"], ["burrow", "cave_in", "cave_in", "cave_in"]]
 const PIN_MIND_CHOOSE := [["lane", "split_lane", "rush", "plate"], ["lane", "lane", "lane", "lane"],
@@ -163,7 +150,6 @@ func _empty_bar(mod) -> void:
 	mod.warden._posture.staggered = false
 
 
-# Floors 1..n gone the way a drop leaves them: body freed, hatch freed with it.
 func _drop_floors(mod, n: int) -> void:
 	for k in range(1, n + 1):
 		mod._free_part("hatch_%d" % k)
@@ -188,8 +174,6 @@ func _waking() -> void:
 			and mod.warden.spec.get("weak_judge_all", false), str(mod.warden._posture.contact_gain_scale))
 	var chip: Dictionary = mod._weak_judge(HIT.duplicate())
 	_t.near("waking: a hit with no point open pays the chip", chip["gain"], 3.0)
-	# The lip drop: a ball in the air that was carving opens the CURRENT floor's hatch (the one it can reach), once per
-	# drop. The floor below is buried under it, so hatch_phase + 1 stays shut.
 	mod._lip_seen = false
 	mod._carved_at = mod.clock
 	mod.ctx.player.state.grounded = false
@@ -205,8 +189,6 @@ func _waking() -> void:
 	_t.check("waking: a second drop opens it again", mod.weak_open() == ["hatch_1"], str(mod.weak_open()))
 	mod.weak.step(mod.clock + 100.0)
 	_drop_floors(mod, 2)
-	# Phase 3, floors 1 and 2 gone, hatch_3 standing and shut: a lip drop opens it (the positive control for the
-	# last-floor check below, which runs with hatch_3 already broken and so cannot fail).
 	mod.phase = 3
 	var grounded_before: bool = mod.ctx.player.state.grounded
 	var lip_seen_before: bool = mod._lip_seen
@@ -219,7 +201,6 @@ func _waking() -> void:
 	mod.ctx.player.state.grounded = grounded_before
 	mod._lip_seen = lip_seen_before
 	mod.weak.step(mod.clock + 100.0)
-	# The bore: hatch_3 off the pit, the override in it.
 	_bore(mod, 3)
 	_t.check("waking: a bore jam opens the third hatch", mod.weak_open() == ["hatch_3"], str(mod.weak_open()))
 	_t.check("waking: the objective names the open hatch", mod.objective_text().contains("hatch is open: hook it and haul in"), mod.objective_text())
@@ -241,7 +222,6 @@ func _waking() -> void:
 	_t.check("waking: a broken hatch stays out of the way", mod.weak_open().is_empty() and not mod.objective_text().contains("is open"), "")
 	await physics_frame
 	_t.near("waking: after a break the body stands bare and pays full", mod._weak_judge({"gain": 10.0, "punch": 20.0, "reel": false})["gain"], 10.0)
-	# The pit: the override, once the last floor is gone.
 	_drop_floors(mod, 3)
 	_bore(mod, 4)
 	_t.check("waking: a bore jam in the pit opens the override", mod.weak_open() == ["override"], str(mod.weak_open()))
@@ -255,7 +235,6 @@ func _waking() -> void:
 	mod._weak_judge({"gain": 10.0, "punch": 500.0, "reel": true}, "override", "ram")
 	var sprayless := WakingAttacks.bore(5, Vector3(10, 0, 0), center, 4, 36.0, mod._removed_families())
 	_t.check("waking: breaking the override ends the spray", sprayless.size() == 1 and mod._removed_families() == ["bore", "pit_spray"], str(mod._removed_families()))
-	# Last floor: a lip drop opens nothing, with every point shut first (phase 3's hatch is broken, the pit has none).
 	mod.weak.step(mod.clock + 100.0)
 	for last in [3, 4]:
 		mod.phase = last
@@ -268,7 +247,6 @@ func _waking() -> void:
 	await physics_frame
 
 
-# A bore attack that is live now, not yet stepped, and the guard left as it is.
 func _bore_attack(mod, phase: int) -> Dictionary:
 	var d: Dictionary = WakingAttacks.bore(1, mod.ctx.player.ball_position(), Vector3(mod._center.x, mod._top(), mod._center.z), phase, mod.PAD_RADIUS)[0]
 	var h = Hazard.from_def(d)
@@ -283,7 +261,6 @@ func _bore_attack(mod, phase: int) -> Dictionary:
 	return attack
 
 
-# The open is apart from the punish guard: a jam renewed while the part was buried must not hold the next bore off.
 func _jam_renewed() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -306,7 +283,6 @@ func _jam_renewed() -> void:
 	_t.check("renewed jam: one open per bore, the guard keeps renewing", mod._weak_opened.count("override") == 1 and mod._jammed_until >= again, "")
 	game.free()
 	await physics_frame
-	# The same attack retries: buried on its first live frame, open on a later one.
 	var retry = await _boot(2, {"waking.weak_points": 1.0})
 	var mod2 = retry[1]
 	_drop_floors(mod2, 3)
@@ -322,12 +298,10 @@ func _jam_renewed() -> void:
 	await physics_frame
 
 
-# One open per jam: the jam guard, with the point fresh (not broken) so a reopen would show.
 func _jam_guard() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
 	var mod = booted[1]
-	# Phase 4 the frame chunk 3 shatters: floor 3 is in its drop warning with its body already gone, so only the warning buries the override.
 	_drop_floors(mod, 3)
 	mod._dropping = 3
 	mod._drop_left = 1.0
@@ -352,7 +326,6 @@ func _jam_guard() -> void:
 	await physics_frame
 
 
-# Warden.on_struck applies the judge's answer: a scaled gain is what reaches the bar, and the judge is told the part and the verb.
 func _hook() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -374,7 +347,6 @@ func _hook() -> void:
 	mod.warden.on_struck("slam", "", mod.warden.judge_hit("slam", 1.0, false, 0))
 	mod.warden._posture.staggered = false
 	_t.check("a staggered Warden does not ask the judge", asked.is_empty(), "")
-	# A hit that skips on_struck (the ultimate's) is judged once by _apply_posture, and one through on_struck only once.
 	await physics_frame
 	_empty_bar(mod)
 	var direct: Dictionary = mod.warden.judge_hit("ram", 24.0, false, 1)
@@ -388,7 +360,6 @@ func _hook() -> void:
 	await physics_frame
 
 
-# With a hold active, a chipped or full gain still clamps at HOLD_CAP and the bar never staggers.
 func _hold() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0, "waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0]})
 	var game = booted[0]
@@ -465,8 +436,6 @@ func _go_table() -> void:
 	_t.check("go: novice never", not BotDriver.weak_point_go("novice", 9.0, 0.0), "")
 
 
-# An opened point stays open at least OPEN_MIN, whatever closes it: the window running out or a crew fit.
-# From a break until the next open the body stands bare: a re-seal by time or by the crew does not cover it.
 func _bare() -> void:
 	var rule := WeakPoints.new([{"id": "a", "seal_hp": 10.0, "removes": "x"}, {"id": "b", "seal_hp": 10.0, "removes": "y"}])
 	_t.near("bare: before any break the body pays the chip", rule.judge({"punch": 5.0})["gain_scale"], WeakPoints.CHIP)

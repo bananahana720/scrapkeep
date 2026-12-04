@@ -7,16 +7,6 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Brindle's phase 3 charge, read by band (bot_driver.gd _charge_plan). A committed charge lane is
-# staged on a fake boss with a real Hazard, and the driver's phase 3 plan is stepped against it with
-# a point ball that rolls at the steer and takes the boss's own contact rule (boss.gd _run_charge).
-# An Expert steps out of the lane before the front arrives and takes no hit; an unread lane leaves
-# the old plan (roll at the hull) and is hit; a Novice never clashes; an Expert clashes only head-on
-# with time to spare.
-#
-# Evidence limit: kinematic ball (14 m/s, no mass), the fake boss's charge dict mirrors boss.gd, and
-# the bot's perception runs on its own tick count. It does not show a full fight or the real ball.
-
 const DT := 1.0 / 90.0
 const ROLL := 14.0
 const SPEED := BossRules.CHARGE_SPEED
@@ -87,7 +77,6 @@ func _process(_delta: float) -> bool:
 	var hull := Node3D.new()
 	root.add_child(hull)
 
-	# Expert, no clash punch, ball off to one side: reads the lane and steps out before the front.
 	var side := _fight(hull, "expert", 1.0, Vector3(3.0, 0.0, 40.0), Vector3.ZERO, 100.0)
 	t.eq("expert sidestep: no charge hit", side["hits"], 0)
 	t.eq("expert sidestep: lane read once", side["counts"].get("charge_reads", 0), 1)
@@ -97,31 +86,26 @@ func _process(_delta: float) -> bool:
 	t.check("expert sidestep: took the nearer side", side["lateral_at_front"] > 0.0, str(side["lateral_at_front"]))
 	t.check("expert sidestep: out before the front reached the ball", side["clear_s"] < side["front_s"], "%s vs %s" % [side["clear_s"], side["front_s"]])
 
-	# Same ball in the middle of the lane at rest: still gets out, and takes the side it is nearer to.
 	var mid := _fight(hull, "expert", 1.0, Vector3(-1.0, 0.0, 40.0), Vector3.ZERO, 200.0)
 	t.eq("expert at rest in the lane: no hit", mid["hits"], 0)
 	t.eq("expert at rest in the lane: no clash (not closing)", mid["counts"].get("clash_tries", 0), 0)
 	t.check("expert at rest in the lane: left side", mid["lateral_at_front"] < 0.0, str(mid["lateral_at_front"]))
 
-	# Learner a1 with the lane unread: the old plan (roll at the hull) runs and the front hits it.
 	var unread := _fight(hull, "learner", 0.0, Vector3(0.0, 0.0, 40.0), Vector3.ZERO, 100.0, true)
 	t.eq("unread learner: no read counted", unread["counts"].get("charge_reads", 0), 0)
 	t.eq("unread learner: no sidestep counted", unread["counts"].get("charge_sidesteps", 0), 0)
 	t.eq("unread learner: plan returned to the old routine", unread["plan_used"], false)
 	t.check("unread learner: the front hits it", unread["hits"] >= 1, str(unread["hits"]))
 
-	# Learner a1 that reads the lane steps out like the Expert, after its slower reaction.
 	var read := _fight(hull, "learner", 1.0, Vector3(0.0, 0.0, 40.0), Vector3.ZERO, 100.0)
 	t.eq("read learner: sidestep counted", read["counts"].get("charge_sidesteps", 0), 1)
 	t.eq("read learner: no hit", read["hits"], 0)
 
-	# Novice: never clashes, even with the punch and a head-on run, and steps out when it reads.
 	var novice := _fight(hull, "novice", 1.0, Vector3(0.0, 0.0, 45.0), Vector3(0.0, 0.0, -12.0), 400.0, true)
 	t.eq("novice: no clash tried", novice["counts"].get("clash_tries", 0), 0)
 	t.eq("novice: never a clash goal", novice["clash_steps"], 0)
 	t.eq("novice: no hit after reading", novice["hits"], 0)
 
-	# Expert head-on with the punch and time to spare: the clash is tried, once, and kept.
 	var head := _fight(hull, "expert", 1.0, Vector3(0.0, 0.0, 45.0), Vector3(0.0, 0.0, -12.0), 200.0, true)
 	t.eq("expert head-on: clash tried once", head["counts"].get("clash_tries", 0), 1)
 	t.check("expert head-on: clashes while the front closes", head["clash_steps"] > 10, str(head["clash_steps"]))
@@ -130,17 +114,14 @@ func _process(_delta: float) -> bool:
 	t.eq("expert head-on: no sidestep", head["counts"].get("charge_sidesteps", 0), 0)
 	t.eq("expert head-on: clash evasion off", head["clash_evaded"], false)
 
-	# Expert head-on but short of punch: sidestep.
 	var weak := _fight(hull, "expert", 1.0, Vector3(0.0, 0.0, 45.0), Vector3(0.0, 0.0, -12.0), 120.0, true)
 	t.eq("expert head-on short of punch: no clash", weak["counts"].get("clash_tries", 0), 0)
 	t.eq("expert head-on short of punch: no hit", weak["hits"], 0)
 
-	# Expert with the punch but no time: ball close to the bow, off the axis.
 	var late := _fight(hull, "expert", 1.0, Vector3(4.0, 0.0, 14.0), Vector3(0.0, 0.0, -12.0), 200.0, true)
 	t.eq("expert without time: no clash", late["counts"].get("clash_tries", 0), 0)
 	t.eq("expert without time: sidestep", late["counts"].get("charge_sidesteps", 0), 1)
 
-	# Expert with the punch, offset sideways and standing: not head-on, so sidestep.
 	var off := _fight(hull, "expert", 1.0, Vector3(12.0, 0.0, 40.0), Vector3.ZERO, 200.0)
 	t.eq("expert off the axis: no clash", off["counts"].get("clash_tries", 0), 0)
 	t.eq("expert off the axis: no hit", off["hits"], 0)
@@ -150,7 +131,6 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# Steps one charge against a bot of `band_name`. read_chance 0 forces the lane unread, 1 read.
 func _fight(hull: Node3D, band_name: String, read_chance: float, start: Vector3, vel: Vector3, punch: float, roll_at_hull := false) -> Dictionary:
 	var game := FakeGame.new()
 	game.player.at = start
@@ -180,7 +160,6 @@ func _fight(hull: Node3D, band_name: String, read_chance: float, start: Vector3,
 		if used and bot._goal == "boss clash":
 			out["clash_steps"] += 1
 			out["clash_evaded"] = bot.evaded
-		# Unplanned (unread): the old routine rolls at the hull.
 		var steer: Vector3 = bot.steered if used else (hull.global_position if roll_at_hull else game.player.at)
 		var want := Vector3(steer.x - game.player.at.x, 0.0, steer.z - game.player.at.z)
 		want = want.normalized() * ROLL if want.length() > 0.5 else Vector3.ZERO
@@ -224,6 +203,5 @@ func _fight(hull: Node3D, band_name: String, read_chance: float, start: Vector3,
 	return out
 
 
-# The first time the front is within a ball radius of the ball's station: the moment it would hit.
 static func along_ahead(h, ball: Vector3, front: float) -> bool:
 	return h.lane_along(ball) - front <= 1.0

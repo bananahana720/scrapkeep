@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Consumables := preload("res://src/build/consumables.gd")
+const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 
 
 func run(t) -> void:
@@ -28,6 +29,34 @@ func run(t) -> void:
 		"emission %s, vertex colour %s" % [enamel.emission_enabled, enamel.vertex_color_use_as_albedo])
 
 	root.free()
+
+	var memo_path := Consumables.model_path_of(Consumables.FOREMAN_MEMO)
+	var packed := ModelFile.kept(memo_path)
+	var raw: Node = packed.instantiate() if packed != null else null
+	var prop := W50AssetHooks.instantiate_prop(memo_path, "Memo", false)
+	var imported := _enamel_of(raw)
+	var routed := _enamel_of(prop)
+	t.check("a w50 prop's ancient_enamel is the rule's own copy, with vertex colour and no glow",
+		imported != null and routed != null and routed != imported and routed.vertex_color_use_as_albedo and not routed.emission_enabled,
+		"%s: imported %s, prop %s" % [memo_path, imported, routed])
+	if raw != null:
+		raw.free()
+	if prop != null:
+		prop.free()
+
+
+func _enamel_of(root: Node) -> StandardMaterial3D:
+	if root == null:
+		return null
+	for view in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (view as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s) as StandardMaterial3D
+			if mat != null and mat.resource_name == "ancient_enamel":
+				return mat
+	return null
 
 
 func _glowing(slot: String) -> StandardMaterial3D:

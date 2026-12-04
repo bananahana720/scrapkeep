@@ -19,14 +19,6 @@ class MemoryStore extends RefCounted:
 		cleared = true
 		return true
 
-# The wave 12 boss bug hunt (BUGFIX-BOSS, 2026-10-09), one check per confirmed finding:
-# scrap a magnet still holds when phase 1 ends is paid back as returned pickups (F001);
-# an idle magnet rests under its pivot and above the ground (F002); a crane cable off the
-# world Z axis spans the real distance without shear (F004); the magnet's signal glow keeps
-# the vertex-coloured material load_scene laid over the M4 surface (F005); and track
-# stripping and the side-player split both reach a node directly under the clip root
-# (F007, F008), never a sibling whose name only ends the same way.
-
 const DT := 1.0 / 90.0
 
 var _t := T.new("boss_bughunt_test")
@@ -113,8 +105,6 @@ func _signal_glow_check() -> void:
 			"raw %s vertex colours %s, load_scene override %s, after glow vertex colours %s, emission %s"
 				% [raw.resource_name, raw.vertex_color_use_as_albedo, laid != null, after.vertex_color_use_as_albedo, after.emission_enabled])
 	scene.free()
-	# The shipped GLB's M4 surface is already vertex-coloured, so the case load_scene exists
-	# for is built here: an M4 surface imported white, overridden the way load_scene does.
 	var scratch := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
 	var arrays := BoxMesh.new().get_mesh_arrays()
@@ -161,8 +151,6 @@ func _returned() -> int:
 	return total
 
 
-# A scratch clip under a scratch root: "Cap0" sits directly under the root, "Hull/Cap0"
-# one level down, and "OtherCap0" only shares the name's ending.
 func _scratch_player() -> AnimationPlayer:
 	var holder := Node3D.new()
 	root.add_child(holder)

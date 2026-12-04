@@ -4,16 +4,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The explorer (the completionist policy) reaches the Reach's enemy camp (alpha wave 7). The slice
-# table's map is the Cable Reach; its camp stands on the west shelf about 22 m above the trough the
-# explorer works last. One seeded run: from the first frame the camp is the bot's target, the ball
-# must roll into the camp's ring (the site starts its pack) within ACTIVITY_SECONDS, the camp must
-# be in the activities_entered note, and the ball must never sit under STUCK_SPEED for 60 s
-# straight. Before the fix the bot steered straight at the camp and wedged under the shelf's cliff
-# near (-33, 7, 50) until the camp's 40 s ran out, so the ring never started.
-#
-# Evidence limit: one seed of the headless bot; the 16-seed count is the coordinator's bot_run sweep.
-
 const SEED := 1
 const TICK_LIMIT := 150 * 90
 const STUCK_WINDOW := 60.0

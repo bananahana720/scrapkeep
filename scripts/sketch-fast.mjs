@@ -53,7 +53,13 @@ import { codeOf, judgedKind } from "./lib/comment-lines.mjs";
 import { acquireMachine } from "./lib/machine-lock.mjs";
 import { killGroup, runProcess } from "./lib/proc.mjs";
 import { runnerReceiptBaseName, runnerReceiptPath, writeJsonReceipt } from "./lib/receipt.mjs";
-import { mainRedLedger, readLedger, readMainReds, runFailure } from "./known-failing.mjs";
+import {
+  mainRedLedger,
+  printedLabel,
+  readLedger,
+  readMainReds,
+  runFailure,
+} from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
@@ -158,6 +164,16 @@ export const PATH_RULES = [
     name: "bot driver parts",
     match: /^tools\/bot_[a-z0-9_]+\.gd$/,
     tests: ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"],
+  },
+  {
+    name: "bot tree picks",
+    match: /^tools\/bot_tree_picks\.gd$/,
+    tests: [
+      "tests/late_offer_test.gd",
+      "tests/tree_bot_test.gd",
+      "tests/bot_cadence_band_test.gd",
+      "tests/seed_replay_test.gd",
+    ],
   },
 ];
 export const NODE_PATH_RULES = [
@@ -862,10 +878,7 @@ export function failingChecks(output) {
         .replace(/\r/g, "")
         .split("\n")
         .filter((line) => line.includes("-> FAIL"))
-        .map((line) => {
-          const label = /^\s*\[([^\]]+)\]/.exec(line);
-          return label ? label[1] : line.replace(/->\s*FAIL.*$/, "").trim();
-        }),
+        .map((line) => printedLabel(line.trimStart()) ?? line.replace(/->\s*FAIL.*$/, "").trim()),
     ),
   ].sort();
 }

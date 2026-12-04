@@ -10,18 +10,11 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
-# World 1's last stand-in sounds: each of Brindle's five attacks warns with a sound of its own, the
-# flume's head-gate siren has its own, and the ride and movement facts that borrowed a stand-in hear
-# their planned sound. Cue decisions are read from audio.cue_log, so this is the director's choice, not a listen.
-
-# Every attack id Brindle publishes on boss_attack_telegraphed (boss.gd), with the sound it must warn with.
-# The slag rings are one attack: the outer pair and the inner ring rotate and share a sound.
 const ATTACKS := {
 	"crane_sweep": "tele_crane_sweep", "slag_ring_a": "tele_slag_ring", "slag_ring_b": "tele_slag_ring",
 	"slag_ring_inner": "tele_slag_ring", "charge": "tele_charge", "charge_wall": "tele_charge_wall", "eject": "tele_eject",
 }
 const SIREN := "sluice_siren_two_tone"
-# Ride and movement facts that heard a stand-in, and the sound each now hears.
 const RIDES := {
 	"ride_chute": "ride_rolling_metal", "ride_bowl": "ride_bowl_carve", "ride_drop": "ride_drop_swoop",
 	"ride_ledge": "ride_ledge_scuff", "ride_hop": "ride_hop_lift", "ride_grapple_line": "ride_cable_clink",
@@ -50,7 +43,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Which kind of row hears a sound, over every table the game reads: {sound: [row ids]}.
 func _hearers() -> Dictionary:
 	var out := {}
 	for table in [EventKinds.ROWS, EventKinds.WORLD_ROWS]:
@@ -102,7 +94,6 @@ func _telegraphs(t) -> void:
 	for sound in distinct:
 		t.check("%s is a danger sound" % sound, sound in SfxBank.DANGER_SOUNDS)
 		t.check("%s is heard by no row" % sound, not _hearers().has(sound))
-	# An attack id the table does not name (the Mind's, the Warden's) keeps the shared telegraph.
 	audio._last_start.clear()
 	audio.cue_log.clear()
 	rig["events"].boss_attack_telegraphed.emit("some_other_attack", 1.0)
@@ -129,7 +120,6 @@ func _rows(t) -> void:
 	t.eq("looped over ten ride and movement rows", looped, 10)
 
 
-# A row's own planned sound must never become a class's special release (Rows.releases).
 func _releases(t) -> void:
 	var looped := 0
 	for def in ClassDef.all():
@@ -140,9 +130,6 @@ func _releases(t) -> void:
 	t.check("looped over every class", looped >= 6, str(looped))
 
 
-# boss.gd has no public list of its attack ids, so the source is read: every literal id it publishes
-# must have a row in ATTACKS, and the four publish sites are all that exist (the slag id is computed
-# and its three values are the three slag entries).
 func _attack_sites(t) -> void:
 	var text := SourceScan.text(t, "res://src/boss/boss.gd")
 	var sites := 0

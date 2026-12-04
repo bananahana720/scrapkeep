@@ -9,42 +9,6 @@ const Miniboss := preload("res://src/combat/miniboss.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-# Bosses lead a ball that holds a line; a turn escapes (PackPressure.lead_aim, card MG-11). Andrew after
-# his world 1 sitting: "bosses (mini or main lineup) are a pushover". Every boss attack aimed at where the
-# ball was at the commit, so a ball that kept rolling was never where the attack landed.
-#
-# Each attack runs on its real code with a scripted ball at cruise: Brindle's charge and his hook turn's
-# cued charge, the gate crane's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
-# phases 1 and 2 and its cued charge. Tells are read from the enemy at the commit. Each trial picks a
-# landing point inside the attack's reach and runs a ball through it. Cases:
-#   straight: the ball holds its line for PRE_ROLL before the commit and through the attack. With a tell
-#     of LEAD_TELL_FULL or more at least STRAIGHT_SHARE are hit, and the plant lead_plant = "none" must
-#     drop that under the share. With a tell of LEAD_TELL_NONE or less (the cued commits) every mark is
-#     drawn on the ball, unled.
-#   arc: the ball turns ARC_DEG over the tell at a steady rate that started before the commit, on the side
-#     away from the attacker. None may be hit. The plant lead_plant = "full" must hit some.
-#   swerve: the ball holds its line, then REACT_S after the commit turns outward at SWERVE_RATE (the
-#     drive's full side push at cruise) and holds the new line. SWERVE_TRIALS over four seeds, at 30 and
-#     45 degrees. Each attack's 30 degree share is pinned under its ceiling in SWERVE_30_MAX; the 45
-#     degree shares are printed.
-#   stop: the ball rests on the landing point. Every trial is hit.
-#   head-on: the ball rolls at the attacker (dead on and 10 degrees off) from 12 m and 16 m and stops
-#     against its body, where the body is at each tick (the slam's body has left its spot by the time the ball
-#     arrives). A ball cannot roll through the attacker, so the lead must not carry the line past it.
-#     Every one is hit, for the miniboss's slam and charge and Brindle's charge.
-#   pace: the ball holds its line at 50% and 80% of cruise, or brakes to 60% of cruise as the attack
-#     commits (a stop 0.25 s after the commit is printed only). At least STRAIGHT_SHARE are hit, as for a ball at cruise, for the miniboss's slam and Brindle's charge.
-#   bank: balls rolling outward from the centre and from mid-floor and inward from near the rim, at cruise.
-#     The bank stun fires only with the hull at the rim, and a charge without it ends at least 0.5 m short.
-# Every committed mark is also checked: its tell is at least ChallengeDials.TELL_FLOOR, the drawn
-# descriptor is the same at the landing as at the commit, and every hit lands inside it.
-# Beside the trials: a ball circling the Slag Bowl's bank at cruise is never hit by Brindle's charge; the
-# slam stops short of a wall and does not leave the stage; a ball faster than a charge is not led; and the
-# heading record keeps game time under a hit stop.
-#
-# Evidence limit: geometry only. It cannot show whether a hit feels fair, how a player or the bots fare,
-# or what the camera shows. The band read on the pushed head does that (MG-11 in BACKLOG.md).
-
 const SEED := 4417
 const TRIALS := 20
 const SWERVE_SEEDS := [4417, 5113, 6029, 7211]
@@ -54,18 +18,12 @@ const DT := 1.0 / 90.0
 const PRE_ROLL := 1.4
 const ARC_DEG := 30.0
 const REACT_S := 0.25
-# A full sideways stick at cruise turns the ball at drive_accel / cruise = 34 / 14 rad/s.
 const SWERVE_RATE := 2.4
 const STRAIGHT_SHARE := 0.8
 const POST_S := 6.0
 const GEOMETRY := ["centre", "dir", "back", "length", "half_width", "r_in", "r_out", "a0", "a1"]
-# The test's own flat stage, far above the game's world: the slab's top is at STAGE_Y.
 const STAGE_Y := 2000.0
 const STAGE_HALF := 200.0
-# The most of SWERVE_TRIALS balls an attack may still catch after a 30 degree turn REACT_S into its tell,
-# pinned at the seeded reading (17 Nov) rounded up to the next 5%. A ring is pinned at none, except the
-# miniboss's phase 2 slam: its 1.27 s tell takes the full lead and leaves too little time for 30 degrees
-# to clear a 7 m ring (45 degrees clears every one). That is an open call for the coordinator, pinned as read.
 const SWERVE_30_MAX := {
 	"Brindle's charge": 0.25,
 	"Brindle's hook turn": 0.0,
@@ -102,7 +60,6 @@ var _hits := 0
 var _hits_outside := 0
 var _roller := Roller.new()
 var _drawn := {}
-# The ball's speed as a share of cruise before the commit and from it, read by _line.
 var _pre_pace := 1.0
 var _pace := 1.0
 
@@ -163,10 +120,6 @@ func _box(at: Vector3, size: Vector3) -> StaticBody3D:
 	return body
 
 
-# --- The scripted ball -------------------------------------------------------------------
-
-# A trial's line: the landing point `land` reached `t` seconds after the commit by a straight ball, and
-# the heading it holds. `turn_sign` is the side that turns it away from `from`.
 func _line(from: Vector3, reach_min: float, reach_max: float, land_time: Callable) -> Dictionary:
 	var d := _rng.randf_range(reach_min, reach_max)
 	var base := _rng.randf_range(-PI, PI)
@@ -190,8 +143,6 @@ func _rate(case: String, line: Dictionary, tell: float, t: float) -> float:
 	return 0.0
 
 
-# Ticks of the path from -PRE_ROLL to POST_S as [position, velocity]; index PRE is the commit. `y` lifts
-# a point onto its ground.
 func _path(case: String, line: Dictionary, tell: float, y: Callable) -> Array:
 	var pre := int(round(PRE_ROLL / DT))
 	var post := int(round(POST_S / DT))
@@ -226,7 +177,6 @@ func _path(case: String, line: Dictionary, tell: float, y: Callable) -> Array:
 	return out
 
 
-# Feeds the heading record ticks [first, last) of `path`, as combat's observe() would.
 func _feed(path: Array, first: int, last: int) -> void:
 	for i in range(first, last):
 		PackPressure.observe_tick(path[i][1], DT, CRUISE, i == 0)
@@ -240,7 +190,6 @@ func _geometry(d: Dictionary) -> Dictionary:
 	return g
 
 
-# Whether `p` is inside the drawn footprint, read from the descriptor alone.
 func _inside(d: Dictionary, p: Vector3) -> bool:
 	var c: Vector3 = d["centre"]
 	var flat := Vector3(p.x - c.x, 0.0, p.z - c.z)
@@ -252,7 +201,6 @@ func _inside(d: Dictionary, p: Vector3) -> bool:
 	return flat.length() <= float(d["r_out"]) + 0.01
 
 
-# Whether the drawn mark is laid on the ball itself (no lead): a ring centred on it, a lane through it.
 func _on_ball(d: Dictionary, ball: Vector3) -> bool:
 	var c: Vector3 = d["centre"]
 	var flat := Vector3(ball.x - c.x, 0.0, ball.z - c.z)
@@ -261,7 +209,6 @@ func _on_ball(d: Dictionary, ball: Vector3) -> bool:
 	return flat.length() < 0.05
 
 
-# One variant's cases: the main checks, then the swerve shares.
 func _judge(v: Dictionary, shares: Dictionary, tells: Array, moved: int, outside: int, unled: int) -> void:
 	var name: String = v["name"]
 	var tell: float = tells.min()
@@ -299,8 +246,6 @@ func _judge(v: Dictionary, shares: Dictionary, tells: Array, moved: int, outside
 	_report(name + " catches at most %d%% of balls that turn 30 degrees after the commit" % roundi(ceiling * 100), s30 <= ceiling + 0.0001, detail)
 
 
-# Runs every case of a variant. `trial` takes (case, line) and returns {hit, moved, outside, tell, unled};
-# `line_for` makes a line with the shared RNG.
 func _cases(v: Dictionary, trial: Callable, line_for: Callable) -> void:
 	var shares := {}
 	var tells := []
@@ -348,11 +293,6 @@ func _cases(v: Dictionary, trial: Callable, line_for: Callable) -> void:
 	_judge(v, shares, tells, moved, outside, unled)
 
 
-# --- The heading record and the travel solve -----------------------------------------------
-
-# A hit stop (Engine.time_scale 0.05) keeps ticks coming at the real rate, each a twentieth as long. The
-# record must count game time: a ball that was turning and is frozen by a stop is still unsteady after
-# it. Control: the same ticks at full speed fill the record with the frozen heading, and it is led.
 func _hit_stop_check() -> void:
 	var held := {}
 	for scale in [0.05, 1.0]:
@@ -376,8 +316,6 @@ func _hit_stop_check() -> void:
 		"led after 110 hit-stop ticks %s (must be false); led after 110 full-speed ticks %s (control, must be true)" % [held[0.05], held[1.0]])
 
 
-# A FAST or BLAZING ball can outrun Brindle's 24 m/s charge, so its travel solve cannot settle: it is not
-# led. A ring that lands all at once still leads it.
 func _fast_ball_check() -> void:
 	var speed: float = SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
 	var v := Vector3(0.0, 0.0, speed)
@@ -391,8 +329,6 @@ func _fast_ball_check() -> void:
 		"a %.1f m/s ball (BLAZING is %.1f, the charge %.0f): the charge aims %.1f m from it, a ring %.1f m"
 			% [speed, SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE, Rules.CHARGE_SPEED, lane.distance_to(_roller.at), ring.distance_to(_roller.at)])
 
-
-# --- The rogue crane and the miniboss ----------------------------------------------------
 
 func _enemy_variants(kind: String) -> Array:
 	return [
@@ -436,8 +372,6 @@ func _variant(v: Dictionary) -> void:
 	enemy.free()
 
 
-# The tell the enemy commits with, read from a dry commit: wind (lane) or wind and strike (ring) for the
-# crane; crouch and leap for the slam; the brace for the charge, through the cue for the cued one.
 func _enemy_tell(enemy, v: Dictionary) -> float:
 	var rest := _origin(v) + Vector3(15.0, 0.0, 0.0)
 	var still := []
@@ -455,8 +389,6 @@ func _enemy_tell(enemy, v: Dictionary) -> float:
 	return tell
 
 
-# Commits the variant's attack with the ball on path[at]: by hand, or through the cue for a cued
-# charge, whose ticks run on the path just before `at`. Returns the path index of the commit.
 func _commit(enemy, v: Dictionary, path: Array, at: int) -> int:
 	enemy._clear_telegraph()
 	enemy.global_position = _origin(v)
@@ -532,10 +464,6 @@ func _enemy_trial(enemy, v: Dictionary, case: String, line: Dictionary, tell: fl
 	return out
 
 
-# A rolling ball cannot pass through the attacker: the tick `nominal` ([position, velocity] as if it rolled on)
-# puts it within `contact` of the attacker where it is at that tick, the ball stops against it and stays
-# there. The body has height: a ball passes under one that has leapt more than its half height plus the
-# ball's radius clear of it. `rest` carries the stop between ticks. A `contact` of 0 leaves the ball rolling.
 func _meet_body(rest: Dictionary, nominal: Array, body: Vector3, contact: float, half_height: float) -> Array:
 	if contact <= 0.0:
 		return nominal
@@ -556,13 +484,10 @@ func _on_hit(_amount: float, _shove: Vector3) -> void:
 		_hits_outside += 1
 
 
-# The slam's leap sets the body's position with no collision check, so a led slam must stop short of a
-# wall across the ball's line, and fall back to the ball where the led point is off the stage.
 func _slam_reach_checks() -> void:
 	var v := {"name": "the miniboss's slam", "kind": "miniboss", "attack": 0, "lane": false, "phase": 1}
 	var enemy = _spawn(v)
 	var tell := _enemy_tell(enemy, v)
-	# A straight line across the stage, +x, committed 12 m from the miniboss; a straight ball lands 19.6 m on.
 	var line := {"at0": Vector3(-10.0, 0.0, 12.0), "heading": 0.0, "turn_sign": 1.0, "deg": ARC_DEG, "land": Vector3(-10.0 + CRUISE * tell, 0.0, 12.0)}
 	var wall_x := -10.0 + CRUISE * tell * 0.5
 	var wall := _box(Vector3(wall_x, STAGE_Y + 3.0, 12.0), Vector3(1.0, 6.0, 20.0))
@@ -573,7 +498,6 @@ func _slam_reach_checks() -> void:
 	_report("a led slam stops short of a wall across the line", r["centre"].x <= limit + 0.01 and r["centre"].x > -10.0 + 0.5 and r["body"].x <= wall_x - 0.5,
 		"wall face at x %.1f; ring centre x %.2f (at most %.2f, past the ball's %.1f); body landed at x %.2f" % [wall_x - 0.5, r["centre"].x, limit, -10.0, r["body"].x])
 	wall.queue_free()
-	# A stage edge: the line runs from this slab toward open air.
 	var island := _box(Vector3(400.0, STAGE_Y - 1.0, 12.0), Vector3(16.0, 2.0, 16.0))
 	await physics_frame
 	await physics_frame
@@ -607,17 +531,11 @@ func _slam_once(enemy, v: Dictionary, line: Dictionary, tell: float, origin = nu
 	return {"centre": centre, "body": enemy.global_position, "on_ball": off < 0.05, "off": off}
 
 
-# --- A ball that rolls at the attacker, and a ball at other speeds ------------------------------
-
 const HEAD_ON_FROM := [12.0, 16.0]
 const SLAM_HEAD_ON_FROM := [6.0, 9.0]
 const HEAD_ON_OFF_DEG := [0.0, 10.0, -10.0]
-# The ball's speed as a share of cruise before the commit and from it, and when it stops (seconds after the
-# commit, INF for never).
 const PACES := [["50% of cruise", 0.5, 0.5, INF], ["80% of cruise", 0.8, 0.8, INF],
 	["braking from cruise to 60% at the commit", 1.0, 0.6, INF], ["stopping dead 0.25 s after the commit", 1.0, 1.0, 0.25]]
-# The attacks whose head-on and pace counts are asserted (the rest are printed): each must hit every head-on
-# ball, and at STRAIGHT_SHARE or more of the balls at 50% and 80% of cruise and braking at the commit.
 const HEAD_ON_ASSERTED := ["the miniboss's slam", "the miniboss's charge", "Brindle's charge"]
 const PACE_ASSERTED := ["the miniboss's slam", "Brindle's charge"]
 
@@ -629,13 +547,7 @@ func _head_on_line(from: Vector3, dist: float, off_deg: float, contact: float) -
 		"contact": contact, "pre_speed": CRUISE, "speed": CRUISE}
 
 
-# One attack's head-on and pace counts, led and with lead_plant "none" (what the stage did). `prepare` runs
-# before each trial and returns where the attacker is; `pace_line` makes a line with the shared RNG and
-# the pace members; `hit` runs a line and says whether the ball was hit.
 func _scenarios(name: String, contact: float, prepare: Callable, pace_line: Callable, hit: Callable) -> void:
-	# The slam's body leaves its spot 0.5 s in and is airborne after, so a ball only meets it standing
-	# on the ground if it starts within SLAM_HEAD_ON_FROM; the 12 m and 16 m balls are printed (they roll
-	# under the leaping body).
 	var asserted: Array = SLAM_HEAD_ON_FROM if name.begins_with("the miniboss's slam") else HEAD_ON_FROM
 	for dists in ([asserted] if asserted == HEAD_ON_FROM else [asserted, HEAD_ON_FROM]):
 		var head_on := {}

@@ -1,6 +1,4 @@
 # smoke: bots timeout=1500s (split by world from RunStore entrances; one child per proof run per world, 420 s wall cap, which keeps headroom over the 229 to 247 s world children of the 2026-10-15 and 10-18 heads. On a 4-core cloud box on 2026-10-23 the world 1 children took 133 to 154 s wall side by side and the whole test 453 to 493 s, past the 360 s solo ceiling, so it moved to the bot tier with alpha_posture_bands_test)
-# 2026-10-04 (wave 9): one seed child per world in the gate since 2026-10-04; the nightly runs more seeds.
-# Two seeds ran past the 180 s smoke cap under load (killed at 189.5 s).
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -13,16 +11,8 @@ const BossCodex := preload("res://src/boss/codex_entries.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 
-# The win proofs: Rivet on seed 1 (seed % roster size, no --pilot) and Tally on seed 1, the first of
-# seeds 1 to 4 she wins in bot_six_tally_test (wave 11, GP7). Their children run side by side per world.
 const RUNS := [{"seed": 1, "pilot": ""}, {"seed": 1, "pilot": "tally"}]
 
-# 2026-10-05 (wave 14, prog-G10): the file also pins a final win's progression end state, in process,
-# because a bot child's profile dies with the child; the child supplies the played-win codex only.
-# Each child plays only one world, then stops at the next world's entrance.
-# The next child resumes that RunStore document with the earned kit and build.
-# Only the final world's run_ended may produce won, and no world may die: since #355 every death ends
-# the run (no per-world retry). This is automated native play.
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -78,9 +68,6 @@ func _run() -> void:
 				var entrance := RunStore.new(folders[i].path_join("entrance.json")).load()
 				t.check("%s next entrance saved" % _label(i), entrance.get("run_id") == run_ids[i]
 					and int(entrance.get("stage", 0)) == StageDefs.first_of(world + 1))
-				# One run (#355): a death ends the run, and the per-world retry it replaced is retired, so no
-				# entrance carries a spent retry. The bot ends on its first death (bot_driver.gd "died") and
-				# never rewinds a stage, so the live retry counter (run_state.gd restore()) stays at 0 too.
 				t.check("%s entrance spends no retry" % _label(i), (entrance.get("retries_spent", {}) as Dictionary).is_empty()
 					and int(entrance.get("retries", -1)) == 0, "spent %s, retries %s" % [entrance.get("retries_spent"), entrance.get("retries")])
 		if t.failures > 0:
@@ -89,8 +76,6 @@ func _run() -> void:
 		for world in StageDefs.worlds():
 			t.check("%s world %d entered in trace" % [_label(i), world],
 				String(traces[i]).contains("trace world %d entered" % world))
-	# Pin the summary fallback too: without a run_ended callback, a lost summary
-	# must still stay lost. This does not mutate or simulate a win.
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "slice"
@@ -126,7 +111,6 @@ func _run() -> void:
 	driver.tick(1.0 / 90.0)
 	t.eq("lost summary fallback", driver.outcome, "lost")
 	game.free()
-	# 2026-10-05 (wave 14, prog-G10): a final win driven through the real flow, in process.
 	var won := Game.new()
 	won.table = ""
 	won.test_mode = true
@@ -136,7 +120,6 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	won.ctx.calm = true
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This fixture ends on the summary.
 	won.flow.victory_lap = false
 	var earns := []
 	var ended := [0]
@@ -179,7 +162,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# True when every row of `ids` (codex rows) has its id exactly once among the entries' ids, in category enemy.
 func _once(entries: Array, ids: Array) -> bool:
 	for row in ids:
 		var n := 0
@@ -191,7 +173,6 @@ func _once(entries: Array, ids: Array) -> bool:
 	return true
 
 
-# A proof run's name in check lines: its pilot (or "seed-pilot" when the seed % roster size picks) and seed.
 func _label(i: int) -> String:
 	var pilot: String = RUNS[i]["pilot"]
 	return "%s seed %d" % [pilot if pilot != "" else "seed-pilot", RUNS[i]["seed"]]

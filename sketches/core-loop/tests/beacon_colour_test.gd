@@ -1,5 +1,4 @@
 extends SceneTree
-# 2026-10-09 (w12 VX-SWAP): the beacon is the authored lantern; its frame's steel ring and cap join the parts read here, measured cause: an unset state_tint renders the shader's mint key.
 
 const Game := preload("res://src/game.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -8,11 +7,6 @@ const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The beacon ring, its mast bulb and its edge marker read one fact, the beacon's state
-# (LEGIBILITY section 1): sealed by the Warden is the "not yet" colour, open is the "the world
-# is offering" colour, and at no point is any part within 20 CIE76 of the live or hazard colour,
-# so mint keeps meaning "your move works on this now".
 
 const MIN_GAP := 20.0
 
@@ -45,7 +39,6 @@ func _physics_process(_delta: float) -> bool:
 func _parts(beacon) -> Dictionary:
 	var parts := {"ring": beacon.look._ring_material.albedo_color, "bulb": beacon.look._core_material.albedo_color,
 		"bulb glow": beacon.look._core_material.emission}
-	# The lantern frame's ring and cap: the steel state key wears the instance's state_tint.
 	for view: MeshInstance3D in beacon.look._state_views:
 		parts["lantern " + String(view.name)] = view.get_instance_shader_parameter("state_tint")
 	return parts

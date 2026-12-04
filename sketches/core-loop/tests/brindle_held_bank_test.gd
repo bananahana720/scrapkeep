@@ -7,20 +7,6 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 
-# Hits on a held phase bank (ruling bs). A chunk broken before its phase's minimum time holds
-# the phase, and hits on the held hull fill the bar the next phase opens with, up to
-# Rules.HELD_BANK of it: no stagger starts from a banked bar, it does not drain through the
-# hold or the beat after it, and the plate shows it in the phase diamonds' colour with a post
-# at the stop. A hold with no hits banks nothing. The floors themselves
-# (Rules.PHASE_MIN_SECONDS) are fixed, and the Scuttle's hold banks nothing because no bar
-# follows it.
-#
-# The fight runs through the game's own combat module, as boss_posture_test does: strikes are
-# a physics frame apart and time is stepped with advance(DT).
-#
-# Evidence limit: combat.strike() stands in for the ball's contacts, and the plate is read
-# through its own methods, not from pixels.
-
 const DT := 1.0 / 90.0
 const RAM_FORCE := 150.0
 
@@ -69,7 +55,6 @@ func _stagger_by_rams(hull) -> int:
 	return rams
 
 
-# Breaks the live phase's chunk: a crack in one opening, the shatter in the next.
 func _break_chunk(hull) -> void:
 	await _stagger_by_rams(hull)
 	await _hit(hull, "ram", RAM_FORCE)
@@ -129,8 +114,6 @@ func _run() -> void:
 	_report("a banked bar does not drain through the hold", is_equal_approx(_boss.posture(), cap) and _boss.phase == 1,
 		"%.1f after %.0f idle seconds (an open bar drains after %.0f)" % [_boss.posture(), BossPosture.DRAIN_DELAY + 3.0, BossPosture.DRAIN_DELAY])
 
-	# The beat is shorter than the rule's drain delay, so the delay is cut to a tenth of it here:
-	# a bar that the beat did not hold would be drained before the beat ended.
 	var delay: float = _boss._posture.drain_delay
 	_boss._posture.drain_delay = FightPhases.TRANSITION_SECONDS * 0.1
 	_advance(Rules.PHASE_MIN_SECONDS[0] - _boss.phase_clock - 0.5)
@@ -150,7 +133,6 @@ func _run() -> void:
 		"a ram in the beat left the bar at %.1f, and it read %.1f at the beat's last tick with the drain delay cut to %.1f s; banking %s"
 			% [beat, kept, _boss._posture.drain_delay, _boss.banking()])
 
-	# Past the beat the bar is the phase's own: left alone, it drains.
 	_boss._posture.drain_delay = delay
 	_advance(0.2)
 	var opened: float = _boss.posture()
@@ -159,7 +141,6 @@ func _run() -> void:
 	_report("an open bar still drains", not _boss._in_transition() and is_equal_approx(opened, cap) and drained < opened and _boss.phase == 2,
 		"%.1f as the beat ended, %.1f after %.0f idle seconds" % [opened, drained, BossPosture.DRAIN_DELAY + 1.0])
 
-	# The Furnace's hold banks the same way, from a bar that a hold without hits leaves empty.
 	_advance(100.0 / BossPosture.DRAIN_RATE)
 	var empty_rams: int = await _stagger_by_rams(hull)
 	await _hit(hull, "ram", RAM_FORCE)
@@ -184,7 +165,6 @@ func _run() -> void:
 			and banked_rams >= 1 and banked_rams < empty_rams,
 		"the Scuttle opened on %.1f: %d rams to stagger against %d from an empty bar in the Furnace" % [scuttle_open, banked_rams, empty_rams])
 
-	# The Scuttle's hold: its chunk is gone, the eject waits for the floor, and no bar follows.
 	await _hit(hull, "ram", RAM_FORCE)
 	_advance(BossPosture.STAGGER_SECONDS + 0.1)
 	await _stagger_by_rams(hull)

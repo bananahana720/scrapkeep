@@ -216,6 +216,19 @@ export function readMainReds(ref, { cwd, log = () => {} } = {}) {
   return rows.filter((row) => row.main);
 }
 
+export function printedLabel(line) {
+  if (!line.startsWith("[")) return null;
+  let depth = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "[") depth++;
+    else if (line[i] === "]" && --depth === 0) {
+      if (i > 1 && line[i + 1] === " ") return line.slice(1, i);
+      break;
+    }
+  }
+  return line.match(/^\[(.+?)\] /)?.[1] ?? null;
+}
+
 export function failedChecks(text) {
   const labels = [];
   for (const raw of text.split("\n")) {
@@ -225,7 +238,7 @@ export function failedChecks(text) {
       line.lastIndexOf("-> PASS") > line.lastIndexOf("-> FAIL")
     )
       continue;
-    const label = line.match(/^\[(.+?)\] .*-> FAIL\b/)?.[1] ?? `unlabelled failing line: ${line}`;
+    const label = printedLabel(line) ?? `unlabelled failing line: ${line}`;
     if (!labels.includes(label)) labels.push(label);
   }
   return labels;

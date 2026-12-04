@@ -3,18 +3,6 @@ extends SceneTree
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The explorer's rogue and rib cache hands (bot_driver.gd, --explore-by) and the stage note's
-# content rows the world 1 pacing check reads (rogues_beaten, rib_caches_taken).
-# (a) the default driver never takes either goal, so its runs stay as they were;
-# (b) under --explore-by a woken rogue is fought, a sleeping one is rolled to at its site, and a
-#     beaten one is let go;
-# (c) a rib cache goes first only within RIB_NEAR, at any distance after, and is given up at its cap;
-# (d) the note counts a cache taken only when it leaves the ground near the ball, and a rogue
-#     beaten once;
-# (f) the note names the pockets the stage drew, once, by library id, and not the stage's own sites;
-# (e) a rogue killed and freed between two scans still counts beaten (red team, f7af1604: the
-#     note missed 3 of 7 flume and dam rogue kills the events log recorded).
-
 const EXPECTED_CHECKS := 21
 
 var _t := T.new("bot_rogue_rib_test")
@@ -171,8 +159,6 @@ func _rogue() -> void:
 	rogue.queue_free()
 
 
-# The real kill path: _die marks the rogue dead and queue_free frees it at frame end, so a scan
-# on the next tick finds world.rogue already freed and never sees is_dead().
 func _rogue_freed() -> void:
 	var pair := _driver(true)
 	var spy: SpyGame = pair[0]

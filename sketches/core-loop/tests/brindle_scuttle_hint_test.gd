@@ -7,19 +7,6 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# The Scuttle tells a light build what to do. Phase 3's hull plating is 110 and a light
-# build's punch is about 37, so its hits are turned and the only way in is a stun: a charge
-# baited into the rim wall. Nothing on screen said so and such a build stalled. Now, once a
-# try has come up short, the HUD toasts the hint's row, again every SCUTTLE_HINT_GAP seconds,
-# until he is first stunned.
-#
-# The fight runs through the real boss module and HUD with the spawner double fixing the
-# punch. The ball is held high over the bowl's middle, so every charge runs out short of the
-# rim and none hits: no stun happens that the test did not ask for.
-#
-# Evidence limit: the toast's words are read from the HUD's toast row, not from pixels, and
-# the chime is not listened for here.
-
 const LIGHT := 37.0
 const HEAVY := 160.0
 const TICKS := 90
@@ -56,7 +43,6 @@ func _aloft() -> Vector3:
 	return _boss.arena.global_position + Vector3.UP * 40.0
 
 
-# Runs the fight for `seconds` with the ball held over the middle, or until `stop` is true.
 func _fight(seconds: float, stop := Callable()) -> void:
 	for i in int(seconds * TICKS):
 		Harness.put_ball(_game, _aloft())
@@ -108,7 +94,6 @@ func _check_row() -> void:
 	_report("the hint is a UI row of four words or fewer", ok, "%s: \"%s\" (%d words)" % [Rules.SCUTTLE_HINT, row.get("hud", ""), words])
 
 
-# A turned hit in the Requisition or the Furnace is those phases' own lesson: no Scuttle hint.
 func _check_other_phases() -> void:
 	_double.punch_override = LIGHT
 	_prompts.clear()
@@ -132,7 +117,6 @@ func _check_glance() -> void:
 	await _fight(0.3)
 	_report("the hint waits for the transition beat to end", in_beat and not early["full"] and _hints() == 0,
 		"a turned hit %.1f s into the beat (in transition %s) raised %d hints" % [0.5, in_beat, _hints()])
-	# The hint also waits for the HUD's toast row: the phase's own name is still up when the beat ends.
 	await _fight(FightPhases.TRANSITION_SECONDS + 3.0, func(): return _hints() > 0)
 	var after_beat: bool = not _boss._in_transition()
 	_report("a hit the plating turned brings the hint", _hints() == 1 and after_beat and _game.hud.toast_texts() == [_words()],
@@ -154,7 +138,6 @@ func _check_glance() -> void:
 		"%d hints after a stun and another %.0f s with a turned hit" % [_hints(), Rules.SCUTTLE_HINT_GAP + 4.0])
 
 
-# A light build that never touches the hull still gets it, once a charge has run out with no stun.
 func _check_missed_charge() -> void:
 	await _scuttle(LIGHT)
 	var before_charge := 0
@@ -174,8 +157,6 @@ func _check_missed_charge() -> void:
 		"charged %s, hints before the first charge ran %d, hints after it ran out %d, stuns %d" % [charged, before_charge, _hints(), _boss.stuns])
 
 
-# A build whose punch meets the plating can hit its way in: it is never told to bait the wall,
-# not for a charge that runs out and not for a stray light hit the plating turns.
 func _check_heavy() -> void:
 	await _scuttle(HEAVY)
 	await _fight(FightPhases.TRANSITION_SECONDS + 0.5)
@@ -187,7 +168,6 @@ func _check_heavy() -> void:
 	await _fight(3.0)
 	_report("its stray light hit is not a short try", not stray["full"] and _hints() == 0 and _boss.take_hint() == "",
 		"a punch %.0f hit turned by plating %.0f after the build showed punch %.0f: %d hints" % [stray["punch"], stray["plating"], HEAVY, _hints()])
-	# A light build that showed a heavy hit once is no longer told.
 	await _scuttle(LIGHT)
 	await _fight(FightPhases.TRANSITION_SECONDS + 0.5)
 	_ram_hull(HEAVY)

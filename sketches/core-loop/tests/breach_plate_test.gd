@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Rule (breach.gd, world._on_slammed): a slam landing inside an unbroken Dig breach plate
-# breaks it once per stage entry. Its overlay is erased so the ground reads drop_to, its
-# cover box parks, swap_log records it and the codex marks "breach_plate". A slam
-# elsewhere, a second slam or no slam leaves the plates alone; a stage entry restores
-# them. The break sends exactly one world_fact("breach_opened") (event_kinds.gd WORLD_ROWS).
-# Evidence limit: live headless Game on a one-stage Dig table; no camera or feel claim.
-
 const DigTable := preload("res://tests/doubles/dig_table_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -63,11 +56,9 @@ func _run() -> void:
 	var c: Vector2 = plate["rect"].get_center()
 	var cover: Node3D = _game.find_child("BreachPlate_%s" % id, true, false)
 
-	# (a) covered at stage start.
 	_report("(a) plate reads upper", is_equal_approx(terrain.height(c.x, c.y), UPPER), "height %.3f" % terrain.height(c.x, c.y))
 	_report("(a) cover at home", cover != null and cover.position == cover.get_meta("home"), str(cover.position if cover != null else null))
 
-	# (b) a slam on the plate breaks it.
 	_facts = 0
 	_kinds.clear()
 	world._on_slammed(Vector3(c.x, 13.0, c.y), 20.0, 1.0)
@@ -78,11 +69,9 @@ func _run() -> void:
 	_report("(b) codex marked", world.discoveries.any(func(d): return d["id"] == "breach_plate"), "%d discoveries" % world.discoveries.size())
 	_report("(b) one world_fact breach_opened", _facts == 1 and _kinds == ["breach_opened"], "%d facts %s" % [_facts, _kinds])
 
-	# (c) the same slam again changes nothing.
 	world._on_slammed(Vector3(c.x, 13.0, c.y), 20.0, 1.0)
 	_report("(c) second slam is a no-op", world.swap_log.size() == 1, "%d swaps" % world.swap_log.size())
 
-	# (d) a slam 30 m outside every rect changes nothing.
 	var far := Vector2(c.x, c.y - 30.0)
 	var outside := true
 	for p in m.breach_plates:
@@ -94,20 +83,17 @@ func _run() -> void:
 	_report("(d) far slam leaves the plates", outside and world.swap_log.size() == 1 and terrain.overlays == overlays_before,
 		"outside %s, %d swaps, overlays %s" % [outside, world.swap_log.size(), terrain.overlays])
 
-	# (e) no slam: plate 1 stays covered.
 	var other: Dictionary = m.breach_plates[1]
 	var oc: Vector2 = other["rect"].get_center()
 	for i in 60:
 		await physics_frame
 	_report("(e) unslammed plate stays upper", is_equal_approx(terrain.height(oc.x, oc.y), UPPER), "height %.3f" % terrain.height(oc.x, oc.y))
 
-	# (f) a stage entry restores every plate.
 	world._on_stage_entered(1, true)
 	_report("(f) height back to upper", is_equal_approx(terrain.height(c.x, c.y), UPPER), "height %.3f" % terrain.height(c.x, c.y))
 	_report("(f) cover home", cover.position == cover.get_meta("home"), str(cover.position))
 	_report("(f) breach reset", world.breach != null and world.breach.broken.is_empty(), str(world.breach.broken if world.breach != null else null))
 
-	# (g) a ball resting on plate 1 drops to drop_to after the slam.
 	var ball := _ball(Vector3(oc.x, UPPER + Tuning.RADIUS + 2.0, oc.y))
 	for i in SETTLE_FRAMES:
 		await physics_frame
@@ -131,7 +117,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# The player's body as rigid_ball.gd sets it up (probe_dig_floor_drop_test.gd).
 func _ball(at: Vector3) -> RigidBody3D:
 	var ball := RigidBody3D.new()
 	ball.can_sleep = false

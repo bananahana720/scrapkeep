@@ -7,19 +7,6 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A death to Brindle logs no script error (w28 cautious red team, edge 1). On the game's path (a run
-# store on), the killing slag or charge hit ends the run inside run.damage and flow tears the arena
-# and the ship down before the hit function goes on. Each case kills the ball through Brindle's own
-# hit code, not calm, and reads RUN OVER and the error log.
-#   slag:   _slag_hit (boss.gd), which went on to arena.radius_of
-#   charge: _charge_hit, which went on to ship.hull
-#   lane:   _run_charge running the committed lane into the ball, which went on to _charge["travelled"]
-#   ring:   _step_hazards with both slag rings live, the ball in ring A: the loop went on to ring B and
-#           put the torn-down hazards back on the list exit_arena had cleared
-#   drone:  a slag kill with a dropped lobber standing in the bowl. The lobber is freed at the frame's
-#           end, so it ticked once more that frame and read its ground from the bowl, which had left
-#           the tree: three engine errors (w35 gate, world1_run_test, tally's lost run)
-
 const DIR := "user://brindle_death_test/"
 const PATH := DIR + "run.json"
 

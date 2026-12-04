@@ -1,6 +1,5 @@
 extends SceneTree
 # smoke: timeout=300s (115-146 s in a gate chunk on the w31 and w32 boxes, 160 s alone on w30's, where the
-# default 180 s cap killed it in the chunk)
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -17,17 +16,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-# The physical weak points of the Waking and the Mind's dial-1 judge (#241 step 2a). Hatch and override parts
-# exist only at dial 1, are hookable only while open, stay out of every enemy count, and pay the Warden's bar
-# once through combat; a contact on the Warden's body pays the chip; a Mind seat is judged by the ball's distance
-# to it; a hand's button breaks on a reel impact; the ultimate's hits are judged; one landing counts once.
-#
-# Evidence limit: strikes are player.struck / spawner.strike calls shaped like the ball's own (a contact with
-# smash_landing set), plus one run through the ball's real contact code (_on_enemy_touched). No human play, no
-# camera aim: the harpoon's aim is a ray query against the physics space, not a pointer.
-
 var _t := T.new("boss_weak_parts_test")
-# Seal hp (60) is more than the 40 punch of a 20 m/s ram, so one ram wears and does not break.
 const RAM := 20.0
 
 
@@ -69,14 +58,12 @@ func _boot(world: int, overrides: Dictionary):
 	return [game, Harness.module(game, world)]
 
 
-# The gain a hit would be judged at on the Warden's own rule, before the weak rule scales it.
 func _gain(mod, kind: String, force: float, smash: bool) -> float:
 	var punch: float = mod.ctx.spawner.punch_of(kind, force)
 	var tier: int = SpeedTier.of(force, mod.ctx.player.tuning.f("cruise")) if kind == "ram" else 0
 	return float(mod.warden.judge_hit(kind, punch, smash, tier)["gain"])
 
 
-# _gain on a fresh frame, so the posture rule's per-frame contact cap has nothing booked against it.
 func _next_gain(mod, kind: String, force: float, smash: bool) -> float:
 	await physics_frame
 	return _gain(mod, kind, force, smash)
@@ -88,9 +75,6 @@ func _empty_bar(mod) -> void:
 	mod.warden._posture.staggered = false
 
 
-# One ball contact on `body` (a part or the Warden) the way the ball's own code makes it: smash_landing names the
-# body for the length of a landing. Returns how far the Warden's bar moved. A frame passes first, so the posture
-# rule's one-contact-gain-per-frame cap never hides a second measure.
 func _contact(mod, body: Node3D, kind: String, force: float, landing: bool) -> float:
 	await physics_frame
 	_empty_bar(mod)
@@ -101,7 +85,6 @@ func _contact(mod, body: Node3D, kind: String, force: float, landing: bool) -> f
 	return mod.warden.posture()
 
 
-# Floors 1..n gone the way a drop leaves them: body freed, hatch freed with it.
 func _drop_floors(mod, n: int) -> void:
 	for k in range(1, n + 1):
 		mod._free_part("hatch_%d" % k)
@@ -143,7 +126,6 @@ func _waking_parts() -> void:
 	var alive_before: int = game.world.director_alive()
 	mod._open_weak("hatch_1")
 	_t.eq("an open part does not move the director's enemy count", game.world.director_alive(), alive_before)
-	# Positions: a hatch sits on its floor's rim wall above the bank; the override is the pit's fixed bore head.
 	var placed := true
 	for k in range(1, 4):
 		var at: Vector3 = mod.weak_part("hatch_%d" % k).global_position
@@ -154,7 +136,6 @@ func _waking_parts() -> void:
 	_t.check("each hatch is on its floor's rim wall above the bank", placed, "")
 	_t.check("the override is the pit's bore head, a fixed spot half way out",
 			absf(Vector2(head.x - mod._center.x, head.z - mod._center.z).length() - Waking.BORE_HEAD_RADIUS) < 0.01, str(head))
-	# A part cannot be struck for damage and cannot die: combat ignores it.
 	var ledger: Dictionary = mod.ctx.spawner.delivered_damage().duplicate(true)
 	mod.ctx.spawner.strike(mod.weak_part("hatch_1"), "ram", 40.0)
 	_t.check("combat.strike on a part does nothing", mod.ctx.spawner.delivered_damage() == ledger and is_instance_valid(mod.weak_part("hatch_1")), "")
@@ -172,32 +153,25 @@ func _contacts() -> void:
 	var punch: float = mod.ctx.spawner.punch_of("ram", RAM)
 	var full := _gain(mod, "ram", RAM, true)
 	_t.check("a smash landing on a full gain is worth something (the test's own premise)", full > 0.5, str(full))
-	# A reel smash on the open hatch: full gain into the Warden's bar, the seal worn by the punch, the part untouched.
 	var paid: float = await _contact(mod, part, "ram", RAM, true)
 	_t.near("a reel smash on the open hatch pays the judged gain in full into the Warden's bar", paid, full, 0.001)
 	_t.near("and wears the hatch's seal by the punch", mod.weak.seal_hp("hatch_1"), seal - punch, 0.001)
 	_t.check("and the part is whole: still standing, not dead", is_instance_valid(part) and mod.weak.state("hatch_1") == WeakPoints.OPEN, "")
-	# A non-reel contact on the open hatch: chip.
 	var plain: float = await _next_gain(mod, "ram", RAM, false)
 	var chip: float = await _contact(mod, part, "ram", RAM, false)
 	_t.near("a non-reel contact on the open hatch pays the chip", chip, plain * WeakPoints.CHIP, 0.001)
 	_t.near("and leaves the seal alone", mod.weak.seal_hp("hatch_1"), seal - punch, 0.001)
-	# A reel landing on the Warden's body, hatch open: no point, chip.
 	var body: float = await _contact(mod, mod.warden, "ram", RAM, true)
 	_t.near("a smash landing on the Warden's body pays the chip though a hatch is open", body, full * WeakPoints.CHIP, 0.001)
 	var slam_plain: float = await _next_gain(mod, "slam", RAM, false)
 	var plain_body: float = await _contact(mod, mod.warden, "slam", RAM, false)
 	_t.near("a plain contact on the body pays the chip", plain_body, slam_plain * WeakPoints.CHIP, 0.001)
-	# A reel that lands on a hatch the rule has shut (the line outlived the open): chip, no wear.
 	mod.weak.step(mod.clock + 100.0)
 	_t.eq("the hatch re-sealed", mod.weak.state("hatch_1"), WeakPoints.SHUT)
 	var worn: float = mod.weak.seal_hp("hatch_1")
 	var late: float = await _contact(mod, part, "ram", RAM, true)
 	_t.near("a reel on a shut hatch pays the chip", late, full * WeakPoints.CHIP, 0.001)
 	_t.near("and wears nothing", mod.weak.seal_hp("hatch_1"), worn, 0.001)
-	# No double pay: the part is six metres from the Warden here, inside the slam's radius, so the landing's own SLAM
-	# push strikes the Warden's body the same frame. The bar moves once, by the part's judged gain. A shut hatch is the
-	# case the posture rule's own per-frame cap would not catch: its chip is smaller than the SLAM's gain.
 	var slams := [0]
 	game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		slams[0] += 1 if enemy == mod.warden and kind == "slam" else 0)
@@ -219,8 +193,6 @@ func _contacts() -> void:
 	await physics_frame
 
 
-# A committed haul on `id`'s part, landing through the ball's own contact code with the part six metres from the Warden.
-# Returns the Warden's bar afterwards.
 func _real_landing(mod, id: String) -> float:
 	var part = mod.weak_part(id)
 	part.global_position = mod.warden.global_position + Vector3(6.0, 1.0, 0.0)
@@ -272,7 +244,6 @@ func _hookable() -> void:
 	await physics_frame
 	var broken: Dictionary = aim.call()
 	_t.check("a broken hatch does not latch", broken.get("state") != Augments.AIM_BODY and not part.hookable(), str(broken.get("state")))
-	# A line that was on the part when it shut is let go; a committed haul keeps homing.
 	mod.weak.step(mod.clock + 100.0)
 	mod._open_weak("hatch_2")
 	var second = mod.weak_part("hatch_2")
@@ -297,8 +268,6 @@ func _hookable() -> void:
 	await physics_frame
 
 
-# Each attack's own end opens its hatch, once. mod.clock is advanced by hand and the hazards laid and stepped by the
-# module's own methods, so the end is the real end (every hazard past its live seconds).
 func _run_attack(mod, family: String, hatch: String, drop_floor := 0) -> Dictionary:
 	var opens: Array = []
 	var listener := func(id: String, _at: Vector3, _seconds: float): opens.append(id)
@@ -312,7 +281,6 @@ func _run_attack(mod, family: String, hatch: String, drop_floor := 0) -> Diction
 	var shut_while_live := true
 	for i in 900:
 		mod.clock += 0.02
-		# drop_floor: that floor's drop warning starts once the attack is fully laid, so it ends inside the warning.
 		if drop_floor > 0 and mod._pending.is_empty() and mod._dropping == 0:
 			mod._dropping = drop_floor
 			mod._drop_left = 1.0
@@ -352,11 +320,9 @@ func _openers() -> void:
 	_t.check("a cave-in leaves hatch_2 shut while it is live", cave["shut_while_live"], "")
 	_t.eq("a cave-in opens hatch_2 once, as it settles", cave["opens"], 1)
 	_t.check("the cave-in opens it on the step its last hole finished", cave["open_step"] == cave["end_step"] and cave["end_step"] > 0, str(cave))
-	# The burrow in the second phase: floor 1 is gone, and its hatch left with it.
 	mod.weak.step(mod.clock + 100.0)
 	var gone := _run_attack(mod, "burrow", "hatch_1")
 	_t.eq("a burrow after floor 1 dropped opens nothing: the hatch left with its floor", gone["opens"], 0)
-	# The bore jam: hatch_3 off the pit, the override in it, once per jam.
 	mod.weak.step(mod.clock + 100.0)
 	_drop_floors(mod, 2)
 	mod.phase = 3
@@ -369,12 +335,10 @@ func _openers() -> void:
 	mod._step_attacks(0.0)
 	_t.eq("and a jam still running opens nothing more", opens.size(), 1)
 	mod.weak.step(mod.clock + 100.0)
-	# Floor 3's body is gone (the pit's override is buried until then); its hatch stays for the checks below.
 	mod._free_body(mod._floor_bodies.get(3))
 	mod._floor_bodies.erase(3)
 	_bore(mod, 4)
 	_t.check("a bore jam in the pit opens the override", mod.weak_open() == ["override"] and opens.back() == "override", str(opens))
-	# Each open carries the point's world position and its open seconds.
 	var seen := []
 	game.events.weak_point_opened.connect(func(id: String, at: Vector3, seconds: float): seen.append([id, at, seconds]))
 	mod.weak.step(mod.clock + 100.0)
@@ -401,8 +365,6 @@ func _bore(mod, phase: int) -> void:
 	mod._step_attacks(0.0)
 
 
-# Only a reachable hatch opens (dial 1): floor k's hatch is buried while a floor above it stands, and not worth opening
-# once its own floor is on its way down.
 func _reachable() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -411,7 +373,6 @@ func _reachable() -> void:
 	mod.phase = 1
 	_t.check("phase 1 on a fresh floor: hatch_1 is reachable, the rest are buried", mod.part_reachable("hatch_1") and not mod.part_reachable("hatch_2")
 			and not mod.part_reachable("hatch_3") and not mod.part_reachable("override"), "")
-	# The gate's path: an attack that ends inside floor 1's drop warning opens nothing and says nothing.
 	var emitted: Array = []
 	game.events.weak_point_opened.connect(func(id: String, _at: Vector3, _s: float): emitted.append(id))
 	var warned := _run_attack(mod, "burrow", "hatch_1", 1)
@@ -426,17 +387,14 @@ func _reachable() -> void:
 	var queued := _run_attack(mod, "burrow", "hatch_1")
 	_t.check("a burrow ending while its floor is queued opens nothing", queued["opens"] == 0 and emitted.is_empty(), str(emitted))
 	mod._drops.clear()
-	# A buried hatch never opens: a cave-in or a bore jam in phase 1 leaves hatch_2 and hatch_3 shut.
 	var cave := _run_attack(mod, "cave_in", "hatch_2")
 	_t.check("a cave-in ending in phase 1 leaves hatch_2 shut with no emit", cave["opens"] == 0 and mod.weak.state("hatch_2") == WeakPoints.SHUT and emitted.is_empty(), str(emitted))
 	_bore(mod, 1)
 	_t.check("a bore jam in phase 1 leaves hatch_3 shut with no emit", mod.weak.state("hatch_3") == WeakPoints.SHUT and mod.weak.state("override") == WeakPoints.SHUT
 			and emitted.is_empty(), str(emitted))
-	# The same family in its own phase still opens its hatch (the control that the refusals above are the check's doing).
 	var own := _run_attack(mod, "burrow", "hatch_1")
 	_t.eq("a burrow ending in phase 1 with floor 1 standing still opens hatch_1", own["opens"], 1)
 	mod.weak.step(mod.clock + 100.0)
-	# Phase 2: floor 1 gone, floor 2 top; the override stays buried until the pit.
 	_drop_floors(mod, 1)
 	mod.phase = 2
 	_t.check("after floor 1 drops hatch_2 is reachable and hatch_3 is not", mod.part_reachable("hatch_2") and not mod.part_reachable("hatch_3") and not mod.part_reachable("hatch_1"), "")
@@ -454,13 +412,11 @@ func _reachable() -> void:
 	_t.check("and not in phase 3", not mod.part_reachable("override"), "")
 	game.free()
 	await physics_frame
-	# A buried part is not touched: it pays nothing to the Warden's bar, not even the chip.
 	booted = await _boot(2, {"waking.weak_points": 1.0})
 	game = booted[0]
 	mod = booted[1]
 	var control: float = await _real_landing(mod, "hatch_1")
 	_t.check("control: a landing on the reachable shut hatch_1 pays the chip", control > 0.0, str(control))
-	# A fly-by with no line on it: the ball inside REACH of a shut hatch pays nothing.
 	var flyer = mod.ctx.player
 	flyer.kit.hooked = false
 	flyer.kit.anchor_body = null
@@ -471,13 +427,12 @@ func _reachable() -> void:
 	mod._touching.clear()
 	mod._step_parts()
 	_t.near("a ball flying past a shut hatch with no line on it pays nothing", mod.warden.posture(), 0.0, 0.0001)
-	mod.weak_part("hatch_1").global_position += Vector3(0.0, -60.0, 0.0)  # park it: only the buried part is in reach
+	mod.weak_part("hatch_1").global_position += Vector3(0.0, -60.0, 0.0)
 	var buried: float = await _real_landing(mod, "hatch_2")
 	_t.near("a landing on the buried hatch_2 pays nothing", buried, 0.0, 0.0001)
 	mod._open_weak("hatch_3")
 	var buried_open: float = await _real_landing(mod, "hatch_3")
 	_t.near("and nothing on a buried hatch the rule had opened", buried_open, 0.0, 0.0001)
-	# OPEN visuals: the cover is hidden, the cavity shows with the gap emission, and the part is on the stake layer.
 	var part = mod.weak_part("hatch_1")
 	mod._open_weak("hatch_1")
 	mod._sync_part("hatch_1")
@@ -488,7 +443,6 @@ func _reachable() -> void:
 	await physics_frame
 
 
-# A hand's reel test is combat's shared predicate: a smash landing or a winching haul on a ram/stomp/slam contact.
 func _mind_hand_reel() -> void:
 	var booted = await _boot(3, {"mind.weak_points": 1.0})
 	var game = booted[0]
@@ -546,7 +500,6 @@ func _breaks() -> void:
 			_t.check("breaking %s removes %s from exposed and choose" % [id, row[1]], not exposed.has(row[1]) and every, str(exposed))
 		else:
 			_t.check("the third break leaves the families whole: never all removed", exposed == WakingAttacks.FAMILIES, str(exposed))
-	# A fresh fight: only the bore's hatch broken takes the bore from phase 3 on.
 	game.free()
 	await physics_frame
 	var again = await _boot(2, {"waking.weak_points": 1.0})
@@ -570,7 +523,6 @@ func _lifecycle() -> void:
 	mod._open_weak("hatch_1")
 	await _contact(mod, mod.weak_part("hatch_1"), "ram", 60.0, true)
 	_t.eq("hatch_1 broke", mod.weak.state("hatch_1"), WeakPoints.BROKEN)
-	# Shatter chunk one: floor 1 drops after its warning and takes its hatch, broken or not.
 	mod.warden._posture.chunks = 3
 	for i in 240:
 		await physics_frame
@@ -590,7 +542,6 @@ func _lifecycle() -> void:
 	_t.eq("and stops listening", struck_connections, 0)
 	game.free()
 	await physics_frame
-	# Boss death frees them too.
 	var dead = await _boot(2, {"waking.weak_points": 1.0})
 	var mod3 = dead[1]
 	_t.eq("a fresh fight has its four parts", get_nodes_in_group(WeakPart.GROUP).size(), 4)
@@ -605,7 +556,6 @@ func _seat_at(mod, k: int, offset: Vector3) -> Vector3:
 	return Vector3(at.x, mod._top() + 1.0, at.z) + offset
 
 
-# Puts a point back to a whole seal, OPEN, so one test's wear does not decide the next.
 func _refill(mod, id: String, open := true) -> void:
 	var part: Dictionary = mod.weak._parts[id]
 	part["seal_hp"] = part["max_hp"]
@@ -652,7 +602,6 @@ func _mind_seats() -> void:
 	var seat_plain: float = await _next_gain(mod, "slam", RAM, false)
 	var plain: float = await _contact(mod, mod.warden, "slam", RAM, false)
 	_t.near("a non-reel contact on the open seat pays the chip", plain, seat_plain * WeakPoints.CHIP, 0.001)
-	# One reel per landing per point: the contact and the SLAM shockwave of one landing wear the seal once.
 	var f2 := 12.0
 	var punch_ram: float = mod.ctx.spawner.punch_of("ram", f2)
 	var punch_slam: float = mod.ctx.spawner.punch_of("slam", f2)
@@ -668,7 +617,6 @@ func _mind_seats() -> void:
 	await physics_frame
 	mod._weak_judge(_reel(ram_raw.duplicate()), "", "ram")
 	_t.near("a later landing counts again", mod.weak.seal_hp("seat_1"), Mind.SEAL_HP - 2.0 * punch_ram, 0.001)
-	# The plate's brace: the verb it braces meets 1 / BRACE_MULT on the open seat while the plate stands.
 	mod.weak.step(mod.clock + 100.0)
 	mod._commit_attack("plate")
 	var verb: String = mod._plate_verb
@@ -768,7 +716,6 @@ func _ultimate() -> void:
 		_t.near("ultimate path at dial %d: the hit pays %s" % [int(dial), "the chip" if dial > 0.5 else "full, as before"], mod.warden.posture(), want, 0.001)
 		game.free()
 		await physics_frame
-	# On an open seat the ultimate's contact is judged full when it was a reel.
 	var mind = await _boot(3, {"mind.weak_points": 1.0})
 	var mod2 = mind[1]
 	mod2._open_weak("seat_0")

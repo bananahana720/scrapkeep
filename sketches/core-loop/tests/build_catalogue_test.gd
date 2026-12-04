@@ -11,26 +11,6 @@ const ItemEffects := preload("res://src/build/item_effects.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-# The catalogue change request (DEMO-SPEC, reconciled.json, owner B): every row has a
-# verb, a punch value and one or two known tags; only common rows may be
-# percentage-only; of 50 seeded gate pairs each holds a part that raises punch or
-# transforms a pattern; rarity follows source (gate tiers by bonus cores, fabricator
-# common, vault rare, milestone relic); a vault kill adds exactly one rare part
-# with source "vault"; and the gate label reads "{name}: {verb}. +{n} punch".
-# Balance loop B4: the tag table is pinned (parts per tag, kinetic down from 8 to 6),
-# and over 50 seeds every stage-2 gate pair for a build with no pattern transformer
-# offers Spiral Wave, Cross Split or Chain Arc, while a build that holds one, or any
-# other stage, gets exactly the pair roll() gives; build opens stage 2's gates that way.
-#
-# v2 W4 loot (I2 section 4) extends it: every row's trigger is one of the twelve kinds
-# or passive, its stack rule is known and its cap fits the rule, every number is
-# finite, every description is at most eight words, every icon category, trigger and
-# element glyph is a real Icons id, every effect id is in item_effects' closed table,
-# the whole 69-item table is in the pool, the class items are offered only to their
-# class, a part waiting on a missing seam is never offered, generated recipes rebuild
-# identically from their id, and the rarity weights hold.
-
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -158,22 +138,6 @@ func _check_label() -> void:
 		"'%s' and '%s'" % [line, plain])
 
 
-# Parts per tag across the whole catalogue. B4 moved kinetic off Arc Coil and Runner
-# Overclock (8 -> 6 carriers), which brings Wrecking Ball under the 60% discovery cap.
-# v2 W4 re-pinned it for the 86-row pool (the first 28, the 58 new rows) plus Moss's
-# four cells; kinetic keeps to its old share (6 of 41 tags, 15%) or below 25%, so
-# Wrecking Ball stays under its cap as the pool grows.
-# 2026-10-08 (alpha wave 11 GP2): six new parts; was arc 14, spiral 7, anchor 17, speed 31, mass 33
-# 2026-10-11 (alpha wave 13 SG5): load_dividend; was mass 35
-# 2026-10-12 (alpha wave 13 SR9): relay_convergence, seam-gated on relay.convergence; was arc 15
-# 2026-10-15 (wave 14 SQ19b, coordinator ruling): Tally's winch_pawl carries anchor (the winch
-# and harpoon family); was anchor 18
-# 2026-10-22 (alpha wave 19, earned save): spare_frame carries mass and anchor; was anchor 19, mass 36
-# 2026-11-21 (wave 45 U6): Slag Pike carries kinetic and Halo Rig split; was kinetic 19, split 5
-# 2026-11-21 (wave 45 U7): the five verb items: Backwash kinetic, Barbed Reel anchor and chain, Faultline
-# Cap mass and kinetic, Second Bell spiral (the echo tag, as Echo Charge), Long Leash chain; tags picked
-# so no pilot's kit share moves (offer_weights_test); was kinetic 20, spiral 8, chain 9, anchor 20, mass 37
-# 2026-11-24 (wave 46 E2-09): Brass Drum (speed, split) and Heavy Breech (kinetic, mass); was kinetic 22, split 6, speed 32, mass 38
 const TAG_COUNTS := {"frost": 5, "arc": 16, "kinetic": 23, "split": 7, "spiral": 9, "chain": 11, "anchor": 21,
 	"speed": 33, "mass": 39}
 const KINETIC_SHARE_MAX := 0.25
@@ -191,7 +155,6 @@ func _check_tag_counts() -> void:
 		"parts per tag %s (pinned %s); kinetic share %.0f%% (at most %.0f%%)" % [counts, TAG_COUNTS, share * 100.0, KINETIC_SHARE_MAX * 100.0])
 
 
-# I2 section 4's invariants, row by row.
 func _check_loot_rows() -> void:
 	var bad: Array = []
 	for part_id in Parts.ids():
@@ -287,7 +250,6 @@ func _check_needs_gate() -> void:
 	Parts.set_seams({"spawner.extend_cloak": true})
 	var opened: bool = "feedback_loop" in Parts.offer_pool(Items.KEST, ["rare"])
 	Parts.set_seams(saved)
-	# 2026-10-12 (alpha wave 13 SR9): relay_convergence waits on relay.convergence; was 5 waiting.
 	_report("parts waiting on a seam are never offered", leaked.is_empty() and waiting.size() == 6 and opened,
 		"%d parts wait on a seam %s; offered without it %s; feedback_loop offered once spawner.extend_cloak exists: %s"
 			% [waiting.size(), waiting, leaked, opened])
@@ -338,7 +300,6 @@ func _is_pattern(key: String) -> bool:
 	return key in PartOffers.PATTERN_PARTS
 
 
-# A held build of 0 to 4 parts drawn from draw_from, the same for a given seed.
 func _hand(seed_value: int, draw_from: Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7000 + seed_value
@@ -360,8 +321,6 @@ func _check_pattern_guarantee() -> void:
 		var cores := seed_value % 3
 		var rarities: Array = PartOffers.gate_rarities(cores)
 		var class_id: String = ["runner_gunner", "pylon_engineer"][seed_value % 2]
-		# A pattern-less build on stage 2 always sees a pattern part, and the first slot
-		# (where the synergy bait sits) and the rarity rule outside the pattern slot hold.
 		var held := _hand(seed_value, plain)
 		rng.seed = 2000 + seed_value
 		var plain_pair: Array = Parts.roll(rng, rarities, class_id, held, 2)
@@ -379,8 +338,6 @@ func _check_pattern_guarantee() -> void:
 				broken.append("pattern %s relaxed at %d cores" % [pair[i], cores])
 		if pair[0] != plain_pair[0] or not pair.any(func(key): return Parts.def(key).hits_harder()):
 			broken.append("seed %d first slot %s vs %s" % [seed_value, pair[0], plain_pair[0]])
-		# A build that already holds a pattern transformer, and every other stage, is
-		# untouched: the same seed gives the same pair as roll().
 		var holding: Array = held.duplicate()
 		holding.append(holders[seed_value % holders.size()])
 		rng.seed = 3000 + seed_value
@@ -402,8 +359,6 @@ func _check_pattern_guarantee() -> void:
 			% [changed])
 
 
-# Build opens stage 2's gates through roll_gate: a pattern-less run on stage 2 is offered
-# a pattern part on every one of 20 seeded openings.
 func _check_pattern_gate_live() -> void:
 	var build = _game.ctx.build
 	var run = _game.run

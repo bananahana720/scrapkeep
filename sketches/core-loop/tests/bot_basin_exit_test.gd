@@ -7,21 +7,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Spillway stage 1 on the default table (red team w15 sweep b2, Tarn random seed 35221). The Warden
-# stands on a shelf 16 m up; the random bot wandered down into the basin south of it and from
-# t=46 s to the 240 s stage limit pushed at the 14 m face under the shelf. tools/bot_driver.gd
-# _climb_route found no way up within CLIMB_SLOPE 0.5, since the basin's way out climbs a little
-# steeper, so _fight_way_up steered straight at the Warden. The skipper on the same seed, which
-# never leaves the shelf, breaks the Warden in 56 s, so the stage is fine and the bot was not.
-# Pins, from the ball's stall point on that run, (-54, 2, 50):
-#   route   the bot's climb plan to the Warden (_climb_route_any) is not empty and ends within
-#           LEVEL_BAND of the Warden's ground;
-#   exit    the bot's own climb steering (_fight_way_up, then _act) puts the ball on the ground
-#           within SHELF_NEAR of the shelf's height inside EXIT_S.
-#
-# Evidence limit: one seed, one pilot, one stall point on the default table; it says the bot can
-# leave this basin, not that a first-time player finds the way.
-
 const SEED := 35221
 const PILOT := "tarn"
 const STALL := Vector3(-54.0, 2.0, 50.0)
@@ -96,7 +81,6 @@ func _physics_process(delta: float) -> bool:
 	var ball: Vector3 = _game.player.ball_position()
 	if _out_at < 0.0 and _game.player.state.grounded and _shelf_y - ball.y <= SHELF_NEAR:
 		_out_at = _seconds
-	# The tick count and boost clock tick() runs before it acts, so the boost comes back as in a run.
 	_driver.ticks += 1
 	_driver._boost_clock -= delta
 	var steer: Vector3 = _driver._fight_way_up(ball, _target, delta) if _driver._climbing(ball, _target) else _target

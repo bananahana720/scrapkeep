@@ -556,8 +556,7 @@ static func apply_vertex_color_materials(root: Node) -> int:
 				continue
 			var std := mat as StandardMaterial3D
 			var mat_name := String(std.resource_name).to_lower()
-			var arrays := mesh.surface_get_arrays(s)
-			var has_colors: bool = arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_COLOR] != null and not (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty()
+			var has_colors: bool = (mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
 			var want := mat_name in VERTEX_COLOR_SURFACES or (has_colors and not std.emission_enabled)
 			if not want:
 				continue

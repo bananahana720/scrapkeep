@@ -7,19 +7,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Brindle's armour plates (W1-48, visual-assets-audit.md finding 7). Three pins:
-#
-# 1. The plating tint replaces only the plate's slab surface. The bands, rivets, brass tag
-#    and scrapes sit on a second surface the tint leaves alone (even when InkOutline wraps
-#    it in an inked twin override), so a plate is never a blank slab of slate or amber.
-# 2. A hit lifts the plates in their own tint. The old flash drew every plate near white
-#    under steady fire (PC film 0124), so slate and amber, the plating read, looked the same.
-# 3. A vent cap has no tint, so its hit stays a white pop, and an open cap's hazard glow
-#    comes back after the hit (it used to go dark on the first hit).
-#
-# Evidence limit: materials and vertex colours are read through the nodes, not pixels. The
-# look itself is judged from stills (the PR) and a PC still under fire.
-
 var _game
 var _failures := 0
 
@@ -37,8 +24,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# The darkest and brightest vertex colours on a surface, by luminance, plus whether any is
-# brass-like (red and green well above blue).
 func _colours(mesh: Mesh, surface: int) -> Dictionary:
 	var colours: PackedColorArray = mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
 	var lo := 9.0
@@ -49,10 +34,6 @@ func _colours(mesh: Mesh, surface: int) -> Dictionary:
 	return {"count": colours.size(), "darkest": lo, "brass": brass}
 
 
-# Surface 1 carries the plate's fittings (bands, rivets, brass tag, scrapes). InkOutline may
-# attach a Warden ink pass through a surface-1 override twin of the mesh's material, so the
-# invariant is that surface 1 is never a hull tint material and keeps its base vertex-colour
-# material properties intact.
 func _fittings_untinted(panel: MeshInstance3D, hull) -> bool:
 	if panel == null or panel.mesh == null or panel.mesh.get_surface_count() < 2:
 		return false
@@ -106,7 +87,6 @@ func _run() -> void:
 				tinted != null, kept_ok, ink_role if ink_role != "" else "none", detail])
 	var fittings_under_tint_ok := true
 	for state in ["slate", "amber"]:
-		# Combat's tint loop re-tints the hull every frame, so the hit is read in one step.
 		hull.set_tint(state)
 		hull.flash()
 		hull._process(0.01)
@@ -124,7 +104,6 @@ func _run() -> void:
 			await process_frame
 	_report("fittings stay untinted under slate/amber tint and flash", fittings_under_tint_ok,
 		"all 4 plates untinted %s" % fittings_under_tint_ok)
-	# Negative verification: overwriting surface 1 with a hull tint material must fail the fittings check.
 	var probe: MeshInstance3D = plates[0]
 	var saved_fittings: Material = probe.get_surface_override_material(1)
 	probe.set_surface_override_material(1, hull._tint_materials[0])
@@ -133,7 +112,6 @@ func _run() -> void:
 	var restored := _fittings_untinted(probe, hull)
 	_report("overwriting fittings with a tint material fails the check", caught and restored,
 		"caught %s, restored %s" % [caught, restored])
-	# Reduce flashes keeps a smaller lift in the same hue.
 	FlashGuard.on = true
 	hull.set_tint("slate")
 	hull.flash()

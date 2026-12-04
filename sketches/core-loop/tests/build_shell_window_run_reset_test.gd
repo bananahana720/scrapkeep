@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# Riveted Shell's S4 vault window must not outlive its run: a vault inside the 2 s window followed by a
-# new run (picks empty, S4 not taken) leaves the air factor at x0.75 with no return cue, per
-# DESIGN-NOTES "Flag or node missing: nothing changes". The factor also needs S4 taken, not just a window.
-# Evidence limit: a fixture on the real Game with the vault event posted directly.
-
 const CLASS_ID := "pylon_engineer"
 
 var _failures := 0
@@ -74,7 +69,6 @@ func _run() -> void:
 	await _sim(2.5)
 	_check("no return cue for an inversion the run never had", _cues.is_empty(), "cues %s" % [_cues])
 
-	# A leftover window with S4 not taken never flips the factor.
 	build._shell_window = 1.0
 	_check("window without S4 is ignored", is_equal_approx(build.shell_air_factor(), 0.75), "factor %.2f" % build.shell_air_factor())
 

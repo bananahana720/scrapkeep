@@ -9,9 +9,6 @@ const MindDress := preload("res://src/boss/mind_dress.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Keep the imported scenes cached through real arena retries and repeated hand spawns.
-# Compare both the split cue tracks and the original libraries, including loop flags.
-# Headless evidence only: this checks resource ownership, not rendered animation quality.
 const MODELS := [Requisition.MODEL, Requisition.SCOOTER_MODEL,
 	WakingDress.BASE, WakingDress.KIT, MindDress.BASE, MindDress.KIT, MindHand.MODEL]
 

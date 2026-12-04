@@ -5,9 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A charge hit shoves the ball through Brindle's hull and cuts away the hull parts over it. If the last chunk is
-# caught inside the shove's grace, the cutaway must end with the fight: no hull part stays see-through over the ball.
-
 var _t := T.new("brindle_defeat_cutaway_test")
 
 

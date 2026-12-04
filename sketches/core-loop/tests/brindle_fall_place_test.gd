@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 
-# FX-04: Brindle's fall plays where the scooter was caught, not at the empty ship. boss.gd
-# _defeat keeps the scooter in sight through boss_defeated, so machine_fx's fall (its
-# _brindle_at reads a visible scooter before the ship) is placed at the catch; the scooter
-# is hidden once the event is out.
-#
-# Evidence limit: machine_fx's own moment log is read, not the drawn blasts.
-
 var _game
 var _failures := 0
 

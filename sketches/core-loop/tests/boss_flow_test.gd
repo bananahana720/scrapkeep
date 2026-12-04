@@ -7,19 +7,10 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 
-# The fight's shape through the real flow: the run leaves stage 3 into the arena, the
-# arena publishes its facts on time, the clash threshold sits at 150, set pieces hold
-# the fight to 75 s even against infinite damage, the win hangs the crest on the ball
-# and leads to victory and the summary, and the death screen's T and R both work.
-# Driven tick by tick. Repointed 2026-10-04 (F2a fix round): Brindle is a posture body,
-# so the fight is driven by staggers and contacts, not by gun damage on an HP pool.
-
 const DT := 1.0 / 90.0
 const MIN_FIGHT := 75.0
 const LIMIT := 200.0
 
-# The legacy final-stage rule runs on a three-stage double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -65,8 +56,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# The fight to the end waits physics frames (the posture rule keys a contact to its
-# frame), so the checks run as a coroutine and the verdict follows them.
 func _run_all() -> void:
 	await _run_checks()
 	print("boss_flow_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -98,7 +87,6 @@ func _run_checks() -> void:
 	_run_to_boss()
 	var flow = _game.flow
 	_report("arena entry", flow.state_name() == "boss" and _log.slice(0, 2) == ["arena_entered", "phase_1"] and _phases[0]["name"] == "Requisition"
-			# Re-pinned 2026-10-15 (BRINDLE-SCUTTLE): hull plating 120 to 110 in boss_rules.gd.
 			and flow.boss_active and flow.boss_plating == 110.0 and _boss.phase == 1 and _boss.arena != null,
 		"stage 3's end entered %s; published %s; boss_active %s, boss_plating %.0f" % [flow.state_name(), str(_log), flow.boss_active, flow.boss_plating])
 	var kept: Vector3 = _game.run.snapshot_value("entry_position")
@@ -115,7 +103,6 @@ func _run_checks() -> void:
 	await _fight_to_the_end()
 
 
-# Stage 3 is entered and its launch flight finished, the way a run reaches the arena.
 func _run_to_boss() -> void:
 	var flow = _game.flow
 	flow.enter_stage(3, Vector3(0.0, 0.0, 16.0), false)
@@ -211,8 +198,6 @@ func _fight_to_the_end() -> void:
 		for target in _boss.ship.magnets + _boss.ship.caps:
 			if not target.is_dead():
 				_double.strike(target, "arc", 1.0e9)
-		# Guns press the bar to a stagger; one ram per opening, a frame after it opened,
-		# cracks the chunk and the ram in the next opening shatters it.
 		if not hull.is_dead():
 			if not _boss.staggered():
 				_double.strike(hull, "arc", 1.0e9)
@@ -241,8 +226,6 @@ func _fight_to_the_end() -> void:
 		"the admiral's crest rides on the ball's roll node (%s) and the run holds %s" % [crest != null and crest.get_parent() == _game.player.roll_node(), Rules.CREST_PART])
 	_report("scooter pace", _boss.scooter_speed() < _game.tuning.f("cruise"),
 		"the scooter runs the ring at %.1f m/s, under cruise %.1f, so a ball at cruise closes on it" % [Rules.SCOOTER_SPEED, _game.tuning.f("cruise")])
-	# The victory window is VICTORY_SECONDS plus the rout and sign-on flourishes' hold
-	# (flourish_cues.gd, at most HOLD_CAP on a profile's first rout).
 	for _tick in int((flow.VICTORY_SECONDS + preload("res://src/presentation/flourish_cues.gd").HOLD_CAP + 0.5) / DT):
 		flow.physics_step(DT)
 	var tail: Array[String] = []
@@ -253,10 +236,5 @@ func _fight_to_the_end() -> void:
 		"flow went %s after boss_defeated; arena freed on the summary %s" % [str(tail), _boss.arena == null])
 
 
-# 2026-10-17 BRINDLE-HULL: the bodies follow the ship now, so the ball stands above the
-# cockpit end of the moving hull. This is a trap of the test double, not of real play:
-# boss_spawner_double.gd never calls judge_hit, so it routes a ram through contact_part,
-# and a ram from above a vent cap becomes a cap hit that never cracks the cockpit. The
-# old arena-centre spot only worked while the bodies stayed behind there.
 func _above_cockpit() -> Vector3:
 	return _boss.ship.to_global(Vector3(0.0, 40.0, 4.8))
