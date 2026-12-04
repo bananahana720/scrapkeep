@@ -146,11 +146,11 @@ func _check_dress_and_cleanup_owners() -> void:
 	card_root.add_child(panel)
 	panel.get_child(0).add_child(BossCard.card_label("Test", 18, Color.WHITE))
 	_t.check("BossCard.card_layer sets layer 40 and ignores mouse",
-		layer.layer == BossCard.CARD_LAYER and card_root.mouse_filter == Control.MOUSE_FILTER_IGNORE
+		layer.layer == 40 and card_root.mouse_filter == Control.MOUSE_FILTER_IGNORE
 		and panel.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	var left := BossCard.step_card(layer, BossCard.CARD_FADE_S, BossCard.CARD_FADE_S * 0.5)
-	_t.near("BossCard.step_card fades alpha over CARD_FADE_S", card_root.modulate.a, 0.5, 0.001)
-	left = BossCard.step_card(layer, left, BossCard.CARD_FADE_S)
+	var left := BossCard.step_card(layer, 0.45, 0.225)
+	_t.near("BossCard.step_card fades alpha over 0.45 s", card_root.modulate.a, 0.5, 0.001)
+	left = BossCard.step_card(layer, left, 0.45)
 	_t.check("BossCard.step_card queues free when timer expires", left == 0.0 and layer.is_queued_for_deletion())
 	host.free()
 
