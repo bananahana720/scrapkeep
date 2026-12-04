@@ -22,6 +22,7 @@ import {
   treeFiles,
 } from "../ci/affected.mjs";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { datedRecordPaths } from "../dated-records.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { isMain } from "../lib/cli.mjs";
 import { REPO_ROOT, cwdDecidesRepository, git, nulSeparated } from "../lib/git.mjs";
@@ -374,6 +375,27 @@ export function executeHookPlan(
   return { ok, ranLabels };
 }
 
+export function runDatedRecords(
+  files,
+  ranges,
+  { cwd = root, spawn = spawnSync, watched = datedRecordPaths(cwd) } = {},
+) {
+  if (ranges.length === 0 || (watched && !files.some((f) => watched.has(f)))) {
+    return { ok: true, ranLabels: [] };
+  }
+  let ok = true;
+  for (const { base, head } of ranges) {
+    const r = runStep(
+      "dated-records",
+      process.execPath,
+      [path.join(cwd, "scripts/dated-records.mjs"), "--base", base, "--head", head],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
+  return { ok, ranLabels: [`dated-records(${ranges.length})`] };
+}
+
 export function evaluateHookOutcome({
   ok,
   elapsedS,
@@ -451,17 +473,21 @@ if (isMain(import.meta.url)) {
         ]
       : parsePushStdin(process.stdin.isTTY ? null : readFileSync(0, "utf8"));
     const pushed = pushedChanges(ranges);
+    const dated = runDatedRecords(
+      [...new Set(pushed.flatMap((range) => range.files))],
+      pushed.map(({ base, head }) => ({ base, head })),
+    );
     const { ok, ranLabels } = executeHookPlan(pushed, { drift: () => workingTreeDrift(pushed) });
     const loadEnd = os.loadavg()[0];
     const elapsedS = (performance.now() - started) / 1000;
     const outcome = evaluateHookOutcome({
-      ok,
+      ok: ok && dated.ok,
       elapsedS,
       budgetS: HOOK_BUDGET_S,
       loadStart,
       loadEnd,
       cpus,
-      ranLabels,
+      ranLabels: [...ranLabels, ...dated.ranLabels],
     });
     if (outcome.exitCode === 0) {
       console.log(outcome.message);
