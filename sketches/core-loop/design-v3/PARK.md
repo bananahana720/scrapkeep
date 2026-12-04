@@ -303,7 +303,7 @@ The runtime never evaluates stamps. `park_bake_fresh_test.gd` recomputes the par
 **The collider.** One path, trimesh tiles:
 
 - Tiles are 160 m square, 80 by 80 cells of the 2 m grid, 12,800 triangles each, 100 tiles per stage, 1.28 million triangles in all.
-- Each cell uses the same two triangles and winding that `terrain.gd:345-370` uses today and that `_grid_height` interpolates (`terrain.gd:265`), so the query and the collider are one surface.
+- Each cell uses the same two triangles and winding that `_build_ground()` in `terrain.gd` uses today and that `grid_height()` in `terrain.gd` interpolates, so the query and the collider are one surface.
 - Terrain3D's collision mode stays 0 (DISABLED). `addon_load_test.gd` from the probe asserts it and fails loud on mode 1 (P-ADDON (c)).
 - Recipes collide through a trimesh from each GLB's `-col` mesh.
 - A terrain event swaps one tile's shape on one tick, as `terrain_event.gd:7-11` swaps a finished collider today.

@@ -5,7 +5,7 @@ the new `eye_mouth` row (a 0 m plateau on the canyon floor at the Eye's south mo
 The idea (a "drape"). The stamps already shape every one of these rows and the traversal bands were tuned against that
 shape, so the dressing must not change how the ball rolls. Each row gets a recipe `dam_<row id>` whose mesh is built
 from the committed bake (assets/park/park_dam/ground.bin): the 2 m ground triangles over the row's footprint, exactly
-as terrain.gd _grid_height reads them (cell split on the b-c diagonal, a + (b-a)fx + (c-a)fz below it), clipped to the
+as terrain.gd grid_height reads them (cell split on the b-c diagonal, a + (b-a)fx + (c-a)fz below it), clipped to the
 footprint and lifted 0.04 to 0.11 m (OFF_*). Painted layers sit on that skin at 0.06 to 0.10 m, so nothing is ever
 more than FLUSH (0.12 m) above the stamped ground or below it. A drape has no `-col` mesh: the stamped ground stays the
 only collider. Two exceptions carry a `-col` and real height (each arch is its own mesh node `<id>_arch`, so the drape's flush contract reads without it): the Eye arch (a natural sandstone arch between the two
@@ -102,7 +102,7 @@ def seed_of(name):
 
 
 class Ground:
-    """ground.bin read as park_terrain.gd does (GCPF header, zstd blocks), sampled as terrain.gd _grid_height does."""
+    """ground.bin read as park_terrain.gd does (GCPF header, zstd blocks), sampled as terrain.gd grid_height does."""
 
     SIDE, HALF, STEP = 801, 800.0, 2.0
 
