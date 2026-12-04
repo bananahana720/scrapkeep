@@ -1,6 +1,4 @@
 extends "res://tests/cannon_ultimate_test.gd"
-# 2026-10-11 (PC-CANNON): the eight old branch ops gain variants and sixteen leaves gain knobs.
-# EXPECTED_VARIANT_CHECKS includes the inherited count guard.
 const EXPECTED_VARIANT_CHECKS := 72
 const CannonTree := preload("res://src/core/trees/cannon.gd")
 

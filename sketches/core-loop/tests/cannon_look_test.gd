@@ -1,10 +1,4 @@
 extends SceneTree
-# 2026-10-11 (PC-CANNON): add line/ultimate icons and the family-note map; shell pins stay PD-owned.
-# 2026-11-23 (E2-06): the rebuilt shell's budget, reach and moving parts, and the machinery rows of
-# clips/cannon.json played frame by frame on the real shell_cannon.glb: the split ports' rear jaws
-# close as gauge_fill rises and meet flush at the lock, snap open on the shot and settle at rest,
-# and the breech collar kicks back along the bore and eases home, carrying on (never snapping
-# home) when a second shot lands mid-return.
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -23,24 +17,18 @@ const ClassPreview := preload("res://src/ui/class_preview.gd")
 const CannonTree := preload("res://src/core/trees/cannon.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Mind's gun turned outward: one cannon identity across every presentation layer.
-
 const SHELL := "res://assets/models/world_one/shell_cannon.glb"
 const PILOT := "res://assets/models/pilot_cannon_anim.glb"
 const SLOTS := ["weapon", "move", "special", "smash"]
 const CUES := ["cannon_recall", "cannon_ready", "cannon_break", "mind_cannon"]
 const CLIPS := "res://src/presentation/clips/cannon.json"
-# Shell budget: draws within the registry exception (and never past 14), triangles held at
-# hero_six_pilot_budget_test's OVER_CAP row, vertices within the shell class.
 const DRAW_CAP := 14
 const TRI_HOLD := 7738
 const VERT_CAP := 11600
-# Andrew's ruling of 23 Nov 2026: weapon reach up to 1.75 m, nothing outside the ball below -0.55 m.
 const REACH_CAP := 1.75
 const LATTICE := 0.985
 const GROUND_Y := -0.55
 const JAWS := ["JawUpper.R", "JawLower.R", "JawUpper.L", "JawLower.L"]
-# shell_cannon.py: each jaw is 0.075 m tall and travels 0.07 m, so the pair stand 0.14 m apart open.
 const JAW_H := 0.075
 const JAW_OPEN := 0.14
 const COLLAR_KICK := 0.09
@@ -87,7 +75,6 @@ class StubPlayer:
 var _done := false
 
 
-# The fit and the indicator need the tree, which is live from the first frame.
 func _process(_delta: float) -> bool:
 	if _done:
 		return true
@@ -152,7 +139,6 @@ func _check_model() -> void:
 		var inside := centre.x >= dbox.position.x and centre.x <= dbox.end.x and centre.z >= dbox.position.z and centre.z <= dbox.end.z
 		var top_ok: bool = pbox.end.y <= dbox.end.y + 0.05
 		if dbox.size == Vector3.ZERO:
-			# The bespoke shell's Dome is an empty seat marker, not a mesh: the pilot sits on its origin.
 			var seat := pod.to_local(dome.global_position)
 			inside = absf(centre.x - seat.x) <= 0.15 and absf(centre.z - seat.z) <= 0.15
 			top_ok = true
@@ -179,8 +165,6 @@ func _check_model() -> void:
 	hook.free()
 
 
-# The merged mesh AABB of a subtree in from's local space. The shell's Dome has no mesh of
-# its own: its geometry is the hidden seat placeholder the shell was modelled around.
 static func _box(from: Node3D, node: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
@@ -285,8 +269,6 @@ func _load_shell() -> Node3D:
 	return scene
 
 
-# Draws, triangles and vertices of every mesh; the reach of the ring and gun; the lowest vertex
-# outside the ball; and the moving parts' nodes.
 func _check_shell_build() -> void:
 	var shell := _load_shell()
 	var draws := 0
@@ -333,7 +315,6 @@ func _check_shell_build() -> void:
 	shell.free()
 
 
-# Plays the machinery rows of clips/cannon.json on the real shell at 60 Hz.
 func _check_motion() -> void:
 	var shell := _load_shell()
 	var pod := shell.find_child("Pod", true, false) as Node3D
@@ -347,7 +328,6 @@ func _check_motion() -> void:
 	var skel := _skeleton(pod.find_child("SplitPorts", true, false))
 	var collar := shell.find_child("BreechCollar", true, false) as Node3D
 	var collar_rest := collar.position
-	# Close: the gauge rises 0 to 1 over 0.40 s and holds 0.25 s.
 	var gaps: Array = []
 	for f in 39:
 		var g := clampf(f * DT / 0.40, 0.0, 1.0)
@@ -364,7 +344,6 @@ func _check_motion() -> void:
 	_t.check("jaws still closing mid-lock", gaps[12][0] > 0.02 and gaps[12][0] < JAW_OPEN - 0.01, "gap %.4f m at gauge 0.5" % gaps[12][0])
 	var closed: Array = gaps[gaps.size() - 1]
 	_t.check("jaws flush at the lock", absf(closed[0]) < 0.002 and absf(closed[1]) < 0.002, "gaps R %.4f, L %.4f m at a full gauge" % closed)
-	# The shot: the gauge drops with it; the jaws snap open past rest and settle at rest.
 	motion.shot()
 	var widest := 0.0
 	var settle: Array = []
@@ -389,7 +368,6 @@ func _check_motion() -> void:
 	for i in range(5, collar_track.size()):
 		falling = falling and collar_track[i] <= collar_track[i - 1] + 1e-6 and collar_track[i - 1] - collar_track[i] < 0.012
 	_t.check("collar return is smooth", falling, "out_quad return, every frame step under 0.012 m")
-	# Re-trigger mid-return: the collar carries on from where it stands.
 	motion.shot()
 	for f in 10:
 		motion.step(DT, {"gauge_fill": 0.0})
@@ -413,7 +391,6 @@ static func _skeleton(ports: Node) -> Skeleton3D:
 	return found[0] as Skeleton3D if not found.is_empty() else null
 
 
-# Each port's gap between its jaws' facing edges (R, L), from the posed bones.
 static func _gaps(skel: Skeleton3D) -> Array:
 	var out: Array = []
 	for side in ["R", "L"]:

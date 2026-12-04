@@ -45,8 +45,6 @@ func _run() -> void:
 	var groups := {}
 	_collect(a, groups)
 	_check(attributes_ok, "all solid surfaces retain authored attributes")
-	# 2026-10-09 swap-wave 12-F barge: the gorge barges wear the recipe, so their amber 0.6 edge bands (the only
-	# AMBER 0.6 solid) are gone; six of the seven VARIANTS remain in use.
 	_check(groups.size() == 6, "six exact solid color/emission variants")
 	var shared := true
 	for ids in groups.values():
@@ -117,9 +115,6 @@ func _state(node: Node) -> Array:
 	if node is Node3D:
 		result.append(node.transform)
 		result.append(node.visible)
-	# 2026-10-09 swap-wave 12-F (merge of the barge and valve re-pins): recipe views carry surface overrides
-	# and no material_override; hash their slots instead of skipping them. The recipe barge's deck
-	# keeps its node but no mesh, so a mesh-less view is skipped.
 	if node is MeshInstance3D and node.mesh != null:
 		result.append(hash(node.mesh.get_faces()))
 		var mat: StandardMaterial3D = node.material_override

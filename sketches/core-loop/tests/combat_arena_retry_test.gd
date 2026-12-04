@@ -3,14 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# An arena retry starts the fight clean for the class kit, as a stage retry does: the
-# special cooldown, the overdrive and the fire cooldown reset on stage_content_cleared.
-# Overdrive fires in the arena, the arena is retried at once with the special on its
-# 6 s cooldown, and F fires again on the first tick of the retried fight.
-# Re-pinned 2026-10-10 for the skill bar (SKILL-BAR.md section 1, wave P-B unit B1): F left
-# the bindings, so "F" here is special_pressed written directly, the kit-test path the
-# router keeps; and a pick held into the retry goes home to slot 1 (reason reset).
-
 var _game
 var _combat
 var _source := Intent.Scripted.new()

@@ -1,5 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: posture grammar. A Warden builds no shred, a vault still sheds, and the posture hull builds none.
 
 const BRINDLE_HITS := 20
 

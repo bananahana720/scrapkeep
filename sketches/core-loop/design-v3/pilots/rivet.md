@@ -61,7 +61,7 @@ Card line: "1: hold for a tight, fast laser." (7 words)
 
 ### 2.2 Slot 2: Overdrive Blast, kept
 
-What it does: hold to grow a ring around the ball, release to throw everything in it off you. Then the laser fires 60% faster for 3 s. The ring is committed at the ball and drawn with chevron ticks (`combat.gd:1400-1403`; `tests/char_kits_test.gd:255`).
+What it does: hold to grow a ring around the ball, release to throw everything in it off you. Then the laser fires 60% faster for 3 s. The ring is committed at the ball and drawn with chevron ticks (`combat.gd:1400-1403`; `ring_ok` in the check 'forgiveness in the hit test' of `tests/char_kits_test.gd`).
 
 Sees and hears: the copper ring grows with the gauge. The hat roll speeds up as it fills, and the release is an open-hat crash (`SOUND-STORY.md:44`, `:90-92`).
 
@@ -348,8 +348,8 @@ All run headless through `npm run sketch:smoke -- --sketch core-loop --test <nam
 | `tests/tree_data_test.gd` | must pass | `UpgradeTree.problems("runner_gunner")` is empty with the new rows |
 | `tests/tree_safe_picks_test.gd` | pass or re-pin | Ultimate swaps replace an ability by design. Either B1 exempts `ultimate` swaps, or `UNSAFE["runner_gunner"]` (`:20`) lists the 8 depth-3 ids under a dated header |
 | `tests/world_one_rtree_test.gd` | must pass unchanged | Depths 1 and 2 do not change. Its `r_rampage` case (`:370`) still holds: the id and its proc stay |
-| `tests/char_kits_test.gd` | re-pin, dated header | Rivet's row (`:71-77`) gains the line and ultimate ids; the slot-count case (`:113-141`) follows B1's five slots |
-| `tests/char_combat_test.gd`, `tests/char_movement_test.gd`, `tests/enemy_rivet_test.gd` | must pass unchanged | The tapped blast ring (`char_combat_test.gd:184-199`), the sprint ignoring knocks (`char_movement_test.gd:232-255`), every holder refused mid-sprint (`enemy_rivet_test.gd:6-9`) |
+| `tests/char_kits_test.gd` | re-pin, dated header | Rivet's row gains the line and ultimate ids; the slot-count case follows B1's five slots |
+| `tests/char_combat_test.gd`, `tests/char_movement_test.gd`, `tests/enemy_rivet_test.gd` | must pass unchanged | The tapped blast ring (`_edge_start` and `_check_edge` in `char_combat_test.gd`), the sprint ignoring knocks (`char_movement_test.gd`), every holder refused mid-sprint (`enemy_rivet_test.gd:6-9`) |
 | `tests/ui_ability_slots_test.gd`, `tests/hud_icon_distinct_test.gd` | re-pin | The two new icons are distinct from Rivet's other four |
 | `tests/audio_cue_resolution_test.gd` | re-pin | `rivet_line_punch` and `rivet_line_arrive` resolve |
 | `tests/combat_codex_test.gd`, `tests/codex_coverage_test.gd` | pass | The two Rivet rows open once on their scripted triggers |

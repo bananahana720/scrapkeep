@@ -5,16 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-# The Warden, spawned at the beacon through ctx.spawner.spawn_enemy("warden", at).
-# 1. A stage-1 Warden fights on posture: a blazing ram at heft 1 fills its bar and takes no health.
-# 2. Pulses: the ball circles inside its reach for PULSE_SIM seconds. Every pulse
-#    follows a telegraph of at least 2.0 s, adds lift only (planar speed across the
-#    pulse changes by less than 3%), and the Warden never moves.
-# 3. Continuous base runner fire on the body for FIRE_SIM seconds takes no health: only a
-#    shatter does. The ball is held still and aimed at it.
-# Long spans run at Engine.time_scale, and every duration is measured in simulated
-# seconds (the sum of physics deltas), so the numbers are game time, not wall time.
-
 const PULSE_SIM := 30.0
 const PULSE_SCALE := 2.0
 const FIRE_SCALE := 6.0
@@ -23,8 +13,6 @@ const ORBIT := 12.0
 const ORBIT_SPEED := 9.0
 const STAND_OFF := 14.0
 
-# F6 2026-10-04: blazing_ram and break_1/break_3 became posture checks; magnet stuns are gone.
-# The double table keeps a stage-1 Warden at the surviving map.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -79,7 +67,6 @@ func _physics_process(delta: float) -> bool:
 			if is_instance_valid(_warden):
 				_aim_at(_warden.global_position)
 			if not _kills.is_empty() or _sim > FIRE_SIM:
-				# Health falls only through a shatter, and bolts never arm one.
 				_report("bolts_no_health", _kills.is_empty() and is_instance_valid(_warden) and _warden.hp == _warden.max_hp,
 					"%.1f s of continuous base runner fire on the body: killed %s, health %.1f of %.1f"
 						% [_sim, not _kills.is_empty(), _warden.hp if is_instance_valid(_warden) else 0.0, _warden.max_hp if is_instance_valid(_warden) else 0.0])
@@ -92,7 +79,6 @@ func _setup() -> void:
 	var ctx = _game.ctx
 	ctx.calm = true
 	_game.player.source = _source
-	# Hit-stop would drop time_scale back to 1 mid-test; the Warden test needs none.
 	ctx._hit_stop = Callable()
 	_game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int):
 		if kind == "warden":
@@ -126,7 +112,6 @@ func _spawn_warden(stage: int) -> Node3D:
 	return ctx.spawner.spawn_enemy("warden", ctx.terrain.beacon_point(stage))
 
 
-# Circles the ball around the Warden inside its reach, at a steady speed.
 func _place_orbit(angle: float) -> void:
 	var ctx = _game.ctx
 	var at: Vector3 = _warden.global_position + Vector3(cos(angle), 0.0, sin(angle)) * ORBIT
@@ -140,8 +125,6 @@ func _step_pulse() -> void:
 	_drift = maxf(_drift, _warden.global_position.distance_to(_home))
 	var planar: float = _game.player.planar_velocity().length()
 	var vy: float = _game.player.state.velocity.y
-	# The pulse lands in the Warden's tick and the ball spends it in the next physics
-	# step, so the lift shows two test ticks after the count changes.
 	if _pending_pulse >= 0:
 		_pending_pulse += 1
 		if _pending_pulse >= 2:
@@ -156,7 +139,6 @@ func _step_pulse() -> void:
 	if _pending_pulse < 0 or _pending_pulse == 0:
 		_planar_prev = planar
 		_vy_prev = vy
-	# Re-seed the orbit between pulses so terrain never carries the ball out of reach.
 	var flat: Vector3 = _game.player.ball_position() - _warden.global_position
 	flat.y = 0.0
 	if flat.length() > ORBIT + 8.0 or planar < 3.0:

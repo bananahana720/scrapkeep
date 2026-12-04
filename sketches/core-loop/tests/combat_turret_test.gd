@@ -5,14 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# The pylon turret, through real plants on a wall built beside the stage 1 spawn.
-# The engineer rolls along the wall and presses E twice: once slow, once fast. Each
-# plant banks its arrival speed, and the opening burst it fires must grow with the
-# bank: more enemies arced, more damage each, a wider reach. While planted after the
-# fast run, the camera must be in the shoulder view, held fire must be the turret
-# (faster than the caster), and the turret's shots must go where the shoulder
-# reticle points and strike the chaser under it.
-
 const SLOW := 5.0
 const FAST := 26.0
 const RUN_UP := 0.12
@@ -107,7 +99,6 @@ func _setup() -> void:
 	]
 
 
-# A tall wall whose face runs along the entry heading, through the spawn point.
 func _build_wall() -> void:
 	var body := StaticBody3D.new()
 	var basis := Basis(_right, Vector3.UP, -_heading)
@@ -128,8 +119,6 @@ func _press(key: String) -> void:
 	_source.press[key] = true
 
 
-# Clears the field, sets a ring of chasers out from the face, and rolls the ball along
-# the wall 1.8 m off it at the given speed.
 func _run_up(speed: float) -> void:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
@@ -160,7 +149,6 @@ func _record_fast() -> void:
 	_bursts["fast"]["shoulder_blend"] = cam.shoulder_blend
 
 
-# One fresh chaser out in front of the face; the reticle is put on it and fire held.
 func _start_turret() -> void:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.queue_free()
@@ -188,8 +176,6 @@ func _aim_tick() -> void:
 		_source.press = {"fire_pressed": true}
 
 
-# Each turret shot is compared with an independent read of the shoulder camera's centre
-# ray: the committed point must sit on that ray.
 func _on_shot(weapon: String, _from: Vector3, _to: Vector3) -> void:
 	if weapon != Weapons.PYLON_TURRET:
 		return

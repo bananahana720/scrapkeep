@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Rule (Andrew, 2026-10-17 23:24Z, the sinkhole's floor is lava; src/world/cinder_heat.gd): touching the cinder floor is
-# free for GRACE_S, then it burns BURN_HP_PER_S in TICK_S pulses; leaving the floor or landing a hit cools it at once;
-# the burn never takes the hull under FLOOR_HP. The glow telegraph rises over the grace and the facts fire once each.
-
 const T := preload("res://tests/support/t.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const DT := 1.0 / 90.0
@@ -34,7 +30,6 @@ func _initialize() -> void:
 	var off := heat.step(DT, false, 100.0)
 	t.check("leaving the floor hisses and cools", off["fact"] == CinderHeat.COOL_FACT and heat.dwell == 0.0, str(off))
 
-	# Zigzag: short touches never add up.
 	var zig := CinderHeat.new()
 	var zig_hurt := 0.0
 	for rep in 20:
@@ -43,7 +38,6 @@ func _initialize() -> void:
 		zig.step(DT, false, 100.0)
 	t.check("touches under the grace never burn", zig_hurt == 0.0, "%.2f hp" % zig_hurt)
 
-	# Bowling through a pack: each landed hit resets the dwell.
 	var bowl := CinderHeat.new()
 	var bowl_hurt := 0.0
 	for k in int(6.0 / DT):
@@ -52,7 +46,6 @@ func _initialize() -> void:
 			bowl.struck()
 	t.check("a hit a second keeps the floor cool", bowl_hurt == 0.0, "%.2f hp" % bowl_hurt)
 
-	# A hit mid-glow restarts the telegraph, so the next glow is heard again.
 	var reglow := CinderHeat.new()
 	var glows := 0
 	for k in int(2.0 / DT):
@@ -62,7 +55,6 @@ func _initialize() -> void:
 			reglow.struck()
 	t.check("a hit mid-glow re-arms the glow", glows == 2, "%d glows" % glows)
 
-	# Never lethal.
 	var low := CinderHeat.new()
 	var hp := 3.0
 	for k in int(30.0 / DT):

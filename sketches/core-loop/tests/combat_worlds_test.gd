@@ -6,19 +6,10 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Stages past three take the Warden family their row names (W4), and a boss piece is
-# known from the Worlds.BOSSES table:
-# - on the six-stage double, the stage-4 Warden is a reactor and the stage-5 one a hive,
-#   where the positional clamp would give the Mind for both;
-# - brindle_hull, waking_core and mind_lens class as boss and are not ordinary reactions;
-#   chaser and warden are neither;
-# - a row with no warden_family falls back to the roster and warns once per stage.
-
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return TwoWorld
 
-# A table whose rows name no family, so warden_spec falls back to the roster.
 class BareTable extends RefCounted:
 	func of(_stage: int) -> Dictionary:
 		return {"warden_plating": 10.0, "warden_hp": 100.0, "warden_lesson": "plate"}
@@ -85,8 +76,6 @@ func _pieces() -> void:
 		if Roster.is_boss_piece(kind) or combat._target_class_of_kind(kind) == "boss":
 			claimed.append(kind)
 	_t.check("no roster enemy kind reads as a boss piece", claimed.is_empty(), "claimed %s" % [claimed])
-	# Every roster kind that lands in "adds" is a named one, so _target_class_of_kind never
-	# warns for it (the stage 4 dry run warned on drill_crew, a world 2 kind, 23 Oct).
 	var unnamed: Array = []
 	for kind in Roster.ROWS:
 		if combat._target_class_of_kind(kind) == "adds" and not (Roster.is_reinforcement(kind)

@@ -6,20 +6,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contact := preload("res://src/movement/contact.gd")
 
-# Two enemies met in one tick are handled in an order the game's state sets, not the order the
-# physics server lists them (which follows its worker threads and differed between two PC
-# launches of learner seed 40322: a haul through a pair of chasers landed in one launch and was
-# spent on the bystander in the other).
-# - Contact.meets_first: the body a committed haul is landing on, then the nearer, then tree order.
-# - In a live game the ball drops through a side-by-side pair with real physics, nearer to the
-#   bystander. Whichever of the two was spawned first, a committed haul lands on its own body
-#   (harpoon_smashed names it), and with no line the nearer body is told first.
-# Evidence limit: a headless run on one machine. It shows the order no longer follows spawn
-# order; it cannot show two launches on another machine agree.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const GAP := 0.2
-# The drop leans past the bystander, away from the target, so the bystander is the nearer.
 const LEAN := 0.1
 const LIFTS := [5.0, 4.9, 4.8, 4.7, 4.6]
 
@@ -110,10 +98,6 @@ func _rule() -> void:
 	b.free()
 
 
-# The ball falls beside `target`, over `other` GAP away, so both are met in one tick with the
-# bystander the nearer. A haul must still tell its own body first; with no line the nearer is
-# first. `first_spawned` says whether `target` is the earlier of the two in the tree and in the
-# physics server. The two are met in one tick only at some drop heights, so a few are tried.
 func _pair(hauled: bool, first_spawned: bool, slot: int) -> void:
 	var label := "%s, %s spawned first" % ["haul" if hauled else "no line", "its body" if first_spawned else "the bystander"]
 	var result := {}

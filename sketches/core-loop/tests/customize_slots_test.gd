@@ -1,8 +1,5 @@
 extends SceneTree
 
-# CUSTOMIZE.md sections 2, 3 and 9: the eight slots, who wears each, the one ownership rule
-# (owner_for, fits, worn), the new validate rules and the page's equip refusals.
-
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -37,7 +34,6 @@ func _pilots() -> Array:
 	return ClassDef.all().map(func(d): return d.id)
 
 
-# A table with rows of the four new slots, so fits and worn are tested on real ids.
 func _with_new_slots() -> Dictionary:
 	var rows := Cosmetics.ROWS.duplicate(true)
 	rows["shell_sable_test"] = {"slot": "shell", "pilot": SABLE, "name": "Test Rig", "starter": false, "tint": Color("3f6b4f"), "asset": "shell_sable_test"}
@@ -57,7 +53,6 @@ func _slots_and_owners() -> void:
 
 
 func _fits() -> void:
-	# fits reads the shipped table; the companion skin row is shipped (pending art).
 	_t.check("companion skin fits spil9", Cosmetics.fits("companion_skin_till_bell", "spil9", "companion_skin"))
 	_t.check("companion skin refuses a pilot", not Cosmetics.fits("companion_skin_till_bell", SABLE, "companion_skin"))
 	_t.check("companion skin refuses the bay", not Cosmetics.fits("companion_skin_till_bell", "bay", "companion_skin"))
@@ -126,12 +121,9 @@ func _validate_rules() -> void:
 		var problems := Cosmetics.validate(cases[label], pilots)
 		_t.check("validate rejects %s" % label, not problems.is_empty(), str(problems))
 	_t.eq("a decal mask of 15 is valid", Cosmetics.validate(_bad(rows, "decal_fern", {"mask": 15}), pilots), [])
-	# PENDING_ART is a const; validate reads it, so a table missing a pending id is the typo case.
-	# The pending id is read at runtime, as achievement_rows_case does for PENDING_PILOTS.
 	var pending_ids: Array = Cosmetics.PENDING_ART.duplicate()
 	if pending_ids.is_empty():
 		_t.check("no pending art, so the real table has no pending typo", Cosmetics.validate(rows, pilots).is_empty())
-		# Plant one through the test seam so the table checks below still run.
 		Cosmetics._test_pending = ["outfit_rivet_hood"]
 		pending_ids = ["outfit_rivet_hood"]
 		_t.check("a planted pending id that is a row validates", Cosmetics.validate(rows, pilots).is_empty(), str(Cosmetics.validate(rows, pilots)))
@@ -161,7 +153,6 @@ func _equip_refusals() -> void:
 	_t.check("a pilot slot refuses spil9", not Customize.equip(store, "spil9", "trail", "trail_salt_skip"))
 	_t.check("bay decoration refuses spil9", not Customize.equip(store, "spil9", "bay_decor", ""))
 	_t.check("bay decoration clears for the bay", Customize.equip(store, "bay", "bay_decor", ""))
-	# With PENDING_ART empty, the test seam plants the Till Bell so the refusal path still runs.
 	var waiting_ids: Array = Cosmetics.PENDING_ART.duplicate()
 	if waiting_ids.is_empty():
 		Cosmetics._test_pending = ["companion_skin_till_bell"]

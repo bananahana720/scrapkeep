@@ -5,14 +5,6 @@ const Game := preload("res://src/game.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# Collisions you can feel (thread "Make collisions feel physical", 13 Nov 2026). A real Game, a floor
-# and a wall placed high above the map. Covers: a head-on roll into the wall publishes one bumped at
-# its closing speed with the normal pointing back off the face, and juice answers it (camera kick,
-# pad, sound); a glancing roll and a plain landing publish none; a chaser knocked into the wall stops
-# into the wall lands one enemy_walled (no damage) and keeps its knock, so the run is unchanged, while a
-# weak knock, a knock away from the wall and a knock up a ramp publish none. Evidence limit: rules in a headless run,
-# not the feel, which needs Andrew's PC.
-
 const BASE := Vector3(0, 400, 0)
 const WALL_X := 12.0
 
@@ -59,7 +51,6 @@ func _run() -> void:
 	game.events.bumped.connect(func(at: Vector3, n: Vector3, s: float): bumps.append([at, n, s]))
 	game.events.enemy_walled.connect(func(e: Node3D, at: Vector3, n: Vector3, s: float): walls.append([e, at, n, s]))
 	game.events.landed.connect(func(i: float): landings.append(i))
-	# A floor whose top is BASE.y and a wall whose -x face stands at WALL_X.
 	_box(BASE - Vector3(0, 1, 0), Vector3(200, 2, 200))
 	_box(BASE + Vector3(WALL_X + 2.0, 4.0, 0), Vector3(4, 8, 60))
 	await physics_frame
@@ -156,7 +147,6 @@ func _enemy_cases() -> void:
 	enemy.knock(Vector3(-1, 0, 0), 22.0 * float(enemy.weight))
 	await _ticks(0.6)
 	t.check("a knock away from the wall is not a slam", walls.is_empty(), "%d slams" % walls.size())
-	# A hill is a floor, not a wall: a knock thrown up a 12 degree ramp carries on up it.
 	walls.clear()
 	var ramp := _box(BASE + Vector3(-30, 0, 40), Vector3(40, 2, 12))
 	ramp.rotation.z = deg_to_rad(12.0)

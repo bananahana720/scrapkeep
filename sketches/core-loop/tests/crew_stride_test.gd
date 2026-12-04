@@ -1,8 +1,5 @@
 extends SceneTree
 
-# A crew starts with weight (W1-84, counter.gd STRIDE_RAMP): from a standstill it builds to its
-# walking speed over STRIDE_RAMP instead of jumping there in one tick, and a warning still stands
-# it still from its first tick, as before.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -37,8 +34,6 @@ func _run() -> void:
 	var crew = _game.combat.spawn_enemy("hooker", ball + Vector3(14.0, 1.6, 0.0))
 	crew.hp = 100000.0
 	crew._rest = 999.0
-	# It walks straight at the ball at full pace while measured (inside keep_far it would circle),
-	# after 40 ticks standing (walk_speed 0) to land.
 	var full: float = crew.walk_speed
 	var far: float = crew.keep_far
 	crew.keep_far = 1.0
@@ -60,7 +55,6 @@ func _run() -> void:
 	for i in range(1, reach + 1):
 		rising = rising and speeds[i] >= speeds[i - 1] - 0.001
 	_t.check("its speed only climbs on the way", rising)
-	# A warning stands it still from its first tick, with no ease-out.
 	crew.keep_far = far
 	crew._rest = 0.0
 	var stood := true
@@ -69,13 +63,11 @@ func _run() -> void:
 		await physics_frame
 		if crew.phase == crew.Phase.WARN:
 			warned = true
-			# The commit tick moved as roam did; the warning's first own tick stands.
 			await physics_frame
 			stood = Vector2(crew.velocity.x, crew.velocity.z).length() < 0.01
 			break
 	_t.check("the crew warned", warned)
 	_t.check("a warning stands it still from its first tick", stood)
-	# Out of the attack it builds up from a standstill again.
 	crew._rest = 999.0
 	crew.keep_far = 1.0
 	var restarted := -1.0
@@ -86,7 +78,6 @@ func _run() -> void:
 			restarted = Vector2(crew.velocity.x, crew.velocity.z).length()
 			break
 	_t.check("after its attack it starts with a step again", restarted >= 0.0 and restarted < full * 0.3, "%.2f" % restarted)
-	# A knock carries the stride: when the knock bleeds out the crew does not snap to full speed.
 	for i in 30:
 		await physics_frame
 	crew.knock(Vector3.LEFT, 12.0 * crew.weight)
@@ -96,7 +87,6 @@ func _run() -> void:
 	for i in 120:
 		await physics_frame
 		if crew.knocked_speed() < 1.0:
-			# The tick after the knock hands control back to the crew.
 			await physics_frame
 			after_knock = Vector2(crew.velocity.x, crew.velocity.z).length()
 			break

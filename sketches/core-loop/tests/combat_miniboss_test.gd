@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 
-# The miniboss an event spawns through ctx.spawner.spawn_enemy("miniboss", at): it
-# spawns, commits a slam ring on the ball and lands it, opens a weak window where its
-# plating drops to 0 (a small punch lands in full instead of chipping 20%), commits a charge lane that misses a ball
-# moved off the lane (damage reads only the telegraph's geometry), and dies to the
-# runner's laser with its scrap. The ball is held in place, so every hit is the
-# boss's committed geometry and not the ball's momentum.
-
 const AHEAD := 14.0
 const PROBE := 10.0
 const STEP_LIMIT := 5.0

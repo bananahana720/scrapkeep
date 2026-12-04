@@ -7,19 +7,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Game := preload("res://src/game.gd")
 
-# An equipped paint colours the pilot's shell and nothing else (A-series cosmetics, P4).
-#   - an owned paint multiplies the lifted paint slot on Pod and Core; class_accent, class_color()
-#     and the ball's heft stay put;
-#   - an empty, unknown, other-pilot, unowned or non-paint id gives no tint and one warning each;
-#   - Tarn's own starter paint applies to Tarn and is refused on another pilot;
-#   - a paint equipped on a live shell repaints at the next fit;
-#   - a ClassPreview with paint_id tints only its shell's paint slot;
-#   - the paint shows: on every pilot's Core lattice, Cobalt and each starter paint pull the
-#     colour the paint surfaces render at least SHOWN_PULL of the way to the tint (PAINT-TRACE
-#     card B). A multiply over the dark lattice only darkens it, so it fails this.
-
 const LIFT := 1.2
-# Share of the sRGB distance from the unpainted Core to the lifted tint that the paint must close (start).
 const SHOWN_PULL := 0.5
 const SABLE := "pylon_engineer"
 
@@ -71,7 +59,6 @@ static func slot_albedos(node: Node, slot: String, out: Array = []) -> Array:
 				if mat is StandardMaterial3D:
 					out.append(mat.albedo_color)
 				elif mat is ShaderMaterial:
-					# The cutaway look's window material wears an unpainted surface's colour as its lift.
 					var take = mat.get_shader_parameter("paint_take")
 					out.append(mat.get_shader_parameter("paint_tint") if take != null and take > 0.0 else mat.get_shader_parameter("lift"))
 	for c in node.get_children():
@@ -88,7 +75,6 @@ static func all_equal(colors: Array, want: Color) -> bool:
 	return true
 
 
-# A Core with no paint surface passes; whatever paint surface it has must wear the tint.
 static func none_or_equal(colors: Array, want: Color) -> bool:
 	return colors.is_empty() or all_equal(colors, want)
 
@@ -129,7 +115,6 @@ func _check_applied() -> void:
 	_report("P4-1 heft", is_equal_approx(player.heft(), heft_before) and is_equal_approx(_game.run.mass, mass_before),
 		"heft and mass unchanged")
 	_report("P4-1 plain", not plain.is_equal_approx(_lifted(tint)), "the tint differs from the unpainted lift")
-	# An unpainted shell keeps the plain lift.
 	hook.profile = null
 	profile.equip(id, "paint", "")
 	hook._process(0.016)
@@ -203,8 +188,6 @@ func _check_preview() -> void:
 		preview.free()
 
 
-# The colour a paint surface renders for one vertex colour, before the plate texture and light,
-# in linear RGB: vertex x albedo for the plain material, the lerp toward the tint for a painted one.
 static func shown(mat: Material, vertex: Color) -> Color:
 	if mat is ShaderMaterial:
 		var lift: Color = (mat.get_shader_parameter("lift") as Color).srgb_to_linear()
@@ -215,7 +198,6 @@ static func shown(mat: Material, vertex: Color) -> Color:
 	return Color(vertex.r * albedo.r, vertex.g * albedo.g, vertex.b * albedo.b)
 
 
-# Mean shown colour, in sRGB, over the paint surfaces of the meshes under part that would draw.
 static func mean_shown(part: Node) -> Color:
 	var sum := Vector3.ZERO
 	var n := 0
@@ -268,7 +250,6 @@ func _check_shown() -> void:
 		for id in paints:
 			var tint: Color = Cosmetics.row(id)["tint"]
 			var painted := _shown_core(hook, def.id, {"class": def.color, "paint": tint})
-			# Both colours sit before the plate texture, so the full paint is the lifted tint.
 			var full := _lifted(tint)
 			var gap := distance(plain, full)
 			var pull := (gap - distance(painted, full)) / maxf(gap, 0.001)

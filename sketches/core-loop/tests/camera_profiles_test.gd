@@ -4,12 +4,8 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const T := preload("res://tests/support/t.gd")
 
-# C3: the chase camera's situation rows. The camera is built on a stand-in target and
-# stepped with a fixed delta; nothing reads the clock.
-
 const DT := 1.0 / 60.0
 const FALL_V := -9.0
-# One frame of the pitch bias may move this much at most: the full swing times the ease.
 const BIAS_STEP := 0.21 * (1.0 - exp(-ChaseCamera.PROFILE_EASE * DT)) + 0.0005
 
 var _t = T.new("camera_profiles_test")

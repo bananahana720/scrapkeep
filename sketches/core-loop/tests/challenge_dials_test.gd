@@ -13,29 +13,20 @@ const Director := preload("res://src/world/director.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const PRESSURE_ZERO := ["pack.lead_by_stage", "pack.crew_extra_by_stage", "pack.flank_by_stage", "ground.churn_by_stage", "hazard.boil_by_stage"]
-# Dials whose default is tuned for world 1 by wave 37 (ruling cu), one line a unit; each value is pinned in _rules.
 const W37_TUNED := [
-	"mobs.chaser_speed_by_stage",  # D2
-	"warden.pulse_damage_by_stage",  # D6
-	"warden.pulse_cycle_by_stage",  # D6
-	"mobs.clock_tiers_by_stage",  # D3
-	"hazard.boil_stall_by_stage",  # D5
-	"hazard.shell_cover_by_stage",  # D4
-	"mobs.lobber_lead_by_stage",  # D4
-	"mobs.lobber_share_step_by_stage",  # D4: ships at its old 0.07, which is not 1
-	"pilot.regen_rolling_by_stage",  # D7
-	"warden.pulse_ratchet_by_stage",  # W1-67 (13 Nov): world 1 Wardens tighten per chunk lost
-	"mobs.interval_scale_by_stage",  # W1-31: the flume's crowd comes sooner
+	"mobs.chaser_speed_by_stage",
+	"warden.pulse_damage_by_stage",
+	"warden.pulse_cycle_by_stage",
+	"mobs.clock_tiers_by_stage",
+	"hazard.boil_stall_by_stage",
+	"hazard.shell_cover_by_stage",
+	"mobs.lobber_lead_by_stage",
+	"mobs.lobber_share_step_by_stage",
+	"pilot.regen_rolling_by_stage",
+	"warden.pulse_ratchet_by_stage",
+	"mobs.interval_scale_by_stage",
 ]
 const T := preload("res://tests/support/t.gd")
-
-# The difficulty dials (src/core/challenge_dials.gd): defaults, parsing, the 0.6 s tell floor, damage
-# and combo on the real Waking and Mind. The byte-identity proof for default dials is
-# tests/run_tier_test.gd (20 pinned whole-run hashes).
-#
-# Evidence limit: Brindle's wire points (boss.gd) are covered through the shared helper
-# functions here, not a Brindle fight; combo is read from the module's own attack clock on
-# a parked ball, not from dodging.
 
 const RADIUS := 36.0
 var _t := T.new("challenge_dials_test")
@@ -66,7 +57,6 @@ func _rules() -> void:
 			_t.check("default " + key, false)
 	_t.eq("default damage_by_phase", ChallengeDials.value("waking.damage_by_phase"), [1.0, 1.0, 1.0, 1.0])
 	_t.near("default damage is the base", ChallengeDials.damage("mind", 10.0, 2), 10.0, 0.0)
-	# Brindle ships tuned (Spillway PR, W46-S1): the per-phase lists carry the band-swept values, every other key is identity.
 	_t.eq("brindle tuned period_by_phase", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
 	_t.eq("brindle tuned damage_by_phase", ChallengeDials.value("brindle.damage_by_phase"), [2.5, 3.2, 2.5, 1.0])
 	_t.near("tuned Requisition period", ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1), Rules.CRANE_PERIOD * 0.6, 1e-6)
@@ -78,22 +68,16 @@ func _rules() -> void:
 	_t.eq("a --tune/override REPLACES the tuned list: 1/1/1/1 is the raw identity", _raw_identity(), 3.4)
 	_t.eq("and the tuned default returns after reset", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
 	for key in ChallengeDials.DEFAULTS:
-		# The tuned lists, and the fight-phase follow-up counts (a count, not a multiplier; Andrew's
-		# 23 Oct phase ruling sets them, fight_phases.gd).
-		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises world 1 mob, lead and Warden slag/counter defaults.
 		if key in ["brindle.period_by_phase", "brindle.damage_by_phase", "brindle.follow_ups_by_phase", "hazard.boil_by_stage", "mobs.damage_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage", "warden.slag_damage_by_stage"]:
 			continue
-		# World 1's hazards hit enemies too (W44, PR 1123), an on/off flag pinned below.
 		if key == "hazard.hits_enemies_by_stage":
 			continue
-		# Wave 37's other world 1 defaults, each pinned below: chasers run at 9 m/s (unit D2).
 		if key in W37_TUNED:
 			continue
 		var d: Variant = ChallengeDials.DEFAULTS[key]
 		var ident: bool = true
 		if d is Array:
 			for x in d:
-				# The counter-pulse and the pack pressure dials are absolute values whose identity is 0 (off).
 				ident = ident and (float(x) == 1.0 or key.contains("counter") or (key in PRESSURE_ZERO and float(x) == 0.0))
 		else:
 			ident = float(d) == 1.0 or key == "brindle.combo" or key.ends_with(".combo") or key.ends_with(".weak_points")
@@ -141,8 +125,6 @@ func _rules() -> void:
 	ChallengeDials.reset()
 	_t.eq("reset restores defaults", ChallengeDials.describe(), {})
 
-	# The tell floor: what the committed hazard shows never drops under Hazard.MIN_WARN (the Mind's
-	# WARN_FLOOR), and tell() is the identity at tell_mult 1.
 	ChallengeDials.set_overrides({"brindle.tell_mult": 0.1, "waking.tell_mult": 0.1, "mind.tell_mult": 0.1,
 		"warden.pulse_cycle_mult": 0.01})
 	for w in [Rules.CRANE_WARN, Rules.SLAG_WARN, Rules.CHARGE_WARN]:
@@ -176,8 +158,6 @@ func _rules() -> void:
 	_t.near("a period never drops under the warning gap", ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1), ChallengeDials.WARN_GAP, 0.0)
 	ChallengeDials.reset()
 
-	# --tune parsing refuses what it cannot read: no silent zeros. Quiet, so the refusals this block
-	# feeds on purpose are recorded and counted below instead of printed as ERROR lines.
 	ChallengeDials.quiet = true
 	_t.eq("a non-numeric value is ignored", ChallengeDials.parse("mind.damage_mult=abc").size(), 0)
 	_t.eq("a negative multiplier is ignored", ChallengeDials.parse("mind.damage_mult=-1").size(), 0)
@@ -196,7 +176,6 @@ func _rules() -> void:
 	_director()
 
 
-# The director's crowd cap, spawn interval, pack share and elite repeat read the mobs dials.
 func _director() -> void:
 	var d = Director.new(0)
 	d.spike = true
@@ -249,7 +228,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A ring over the parked ball lands once; with damage_mult 2 it lands for double.
 func _hazard(label: String, world: int, boss: String, family: String, source: String, base: float) -> void:
 	Harness.enter_world(_game, world)
 	var mod = Harness.module(_game, world)
@@ -284,7 +262,6 @@ func _hazard(label: String, world: int, boss: String, family: String, source: St
 	ChallengeDials.reset()
 
 
-# combo=1 queues one extra attack a warning gap after the lead, then the normal period resumes.
 func _combo(label: String, world: int, boss: String) -> void:
 	var mod = Harness.module(_game, world)
 	ChallengeDials.set_overrides({boss + ".combo": 1.0})
@@ -310,7 +287,7 @@ func _combo(label: String, world: int, boss: String) -> void:
 		_t.check(label + " normal period resumes after the follow-up", rest > 2.0, "%.3f s" % rest)
 	if not "warnings" in mod:
 		ChallengeDials.reset()
-		return  # the Mind has no warning log: its follow-up is the 0.2 s attack clock above
+		return
 	var gaps: Array = []
 	for i in range(1, mod.warnings.size()):
 		gaps.append(mod.warnings[i]["at"] - mod.warnings[i - 1]["at"])
@@ -318,7 +295,6 @@ func _combo(label: String, world: int, boss: String) -> void:
 	ChallengeDials.reset()
 
 
-# period_mult 2 doubles the clock set when an attack commits.
 func _period(label: String, world: int, boss: String, base: float) -> void:
 	var mod = Harness.module(_game, world)
 	mod._clear_attacks()
@@ -338,7 +314,6 @@ func _period(label: String, world: int, boss: String, base: float) -> void:
 	ChallengeDials.reset()
 
 
-# The bore's jam lasts BORE_JAM x punish_mult and ends a combo; the breach window scales and ends one.
 func _waking_punish() -> void:
 	var mod = Harness.module(_game, 2)
 	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z)
@@ -361,7 +336,6 @@ func _waking_punish() -> void:
 	_t.check("the bore jam lasts BORE_JAM x2", mod.jammed() and left >= Waking.BORE_JAM * 2.0 and left <= Waking.BORE_JAM * 2.0 + 1.1, "%.2f s" % left)
 	_t.eq("the jam drops the owed combo", mod._combo_left, -1)
 	mod._clear_attacks()
-	# The breach window: a slam 3 s after a floor drop is outside the 2 s default and inside x2.
 	mod.warden.set("_staggered", false)
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"waking.punish_mult": mult})
@@ -372,8 +346,6 @@ func _waking_punish() -> void:
 	ChallengeDials.reset()
 
 
-# The plate's weak window scales in the descriptor and in the Mind's own clock, and ends a combo; a
-# hand carries the Mind's phase.
 func _mind_punish() -> void:
 	var mod = Harness.module(_game, 3)
 	mod._attack_clock = 1.0e9
@@ -397,8 +369,6 @@ func _mind_punish() -> void:
 	_t.check("a sent hand carries the Mind's phase", not hands.is_empty() and hands[0].boss_phase == 3, str(hands.size()))
 
 
-# With follow-ups owed, a bore jam pushes the attack clock back to the normal period: no commit
-# sooner than that inside the jam, not one 0.2 s later.
 func _waking_clock_after_jam() -> void:
 	var mod = Harness.module(_game, 2)
 	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z)
@@ -427,7 +397,6 @@ func _waking_clock_after_jam() -> void:
 	ChallengeDials.reset()
 
 
-# With follow-ups owed, a plate's weak window pushes the attack clock to the normal period.
 func _mind_clock_after_plate() -> void:
 	var mod = Harness.module(_game, 3)
 	mod._clear_attacks()

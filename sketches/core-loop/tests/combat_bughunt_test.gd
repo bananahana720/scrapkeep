@@ -6,15 +6,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Companion := preload("res://src/core/companion.gd")
 
-# BUGFIX-COMBAT-A (wave 12-F, 2026-10-09): the hosted bug hunter's combat.gd and
-# warden.gd findings, each held by a check that went red on eb87cb8.
-# F001 Daisy Chain sets off each charge once, never twice through a nested chain.
-# F002 a new attempt starts with no echo, marks, cloud, sentry or pulse clock from the old one.
-# F004 a Warden's posture judge meets plating_for(kind, part): the choir brace and the open lens.
-# F005 would_crush agrees with strike(): plate exposure and the primer coil count.
-# F009 discovery_log is this run's log; a new run starts it empty.
-# F010 pins counts this attempt's pins; a new attempt starts it at 0.
-
 var _game
 var _combat
 var _failures := 0
@@ -54,7 +45,6 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
-# F001: three charges 1 m apart with a 2.5 m chain reach, the first set off by hand.
 func _daisy_chain() -> void:
 	var base: Vector3 = _game.player.ball_position() + Vector3(200.0, 0.0, 200.0)
 	var seen := []
@@ -73,7 +63,6 @@ func _daisy_chain() -> void:
 		"3 charges in reach: %d detonations at offsets %s" % [seen.size(), seen])
 
 
-# F002 and F010: an attempt's specials and counters do not carry into the next attempt.
 func _attempt_reset() -> void:
 	var fired := [0]
 	_combat._echo = {"row": {"fire": func(_f: float, _g): fired[0] += 1, "geometry": func(_f: float): return {}},
@@ -93,8 +82,6 @@ func _attempt_reset() -> void:
 	_report("F010 pins", _combat.pins == 0, "pins after a new attempt: %d" % _combat.pins)
 
 
-# F004: a choir Warden in a stagger, braced against ram. combat.resolve must hand the
-# posture judge the plating plating_for answers for that kind and part.
 func _warden_plating() -> void:
 	var warden := Warden.new()
 	_game.add_child(warden)
@@ -116,8 +103,6 @@ func _warden_plating() -> void:
 	warden.queue_free()
 
 
-# F005: an unplated enemy whose hp sits between resolve()'s dealt and dealt x the strike
-# multiplier. would_crush must say what strike() will do.
 func _would_crush() -> void:
 	var enemy = load("res://src/combat/enemy.gd").new()
 	enemy.plating = 0.0
@@ -146,7 +131,6 @@ func _would_crush() -> void:
 	enemy.free()
 
 
-# F009: a trick found in run 1 and again in run 2 is in run 2's log once.
 func _discovery_log() -> void:
 	var at: Vector3 = _game.player.ball_position()
 	_combat.discover("chain", at)

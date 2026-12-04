@@ -2,10 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# The harpoon chain's run record and codex card (HOOK-CHAIN.md, HC3). The test drives the
-# bus and writes player.chain.finished / combo directly, as the player would before it
-# publishes; chain.gd's own rule is covered elsewhere. Pass: every label prints PASS, exit 0.
-
 var _game
 var _failures := 0
 var _wait := 0
@@ -35,8 +31,6 @@ func _link(combo: int) -> void:
 	_game.events.line_state_changed.emit("chain_link", null, Vector3.ZERO, "")
 
 
-# A strike worth `amount`: the ledger total grows after enemy_struck, as combat's does. A smash
-# sets player.smash_landing for the contact and publishes smash_lands once it is done.
 func _smash(amount: float, is_smash: bool) -> void:
 	var enemy := Node3D.new()
 	root.add_child(enemy)
@@ -58,7 +52,6 @@ func _physics_process(_delta: float) -> bool:
 	if not _started:
 		_started = true
 		_game.ctx.calm = true
-		# (e) nothing counts before a run
 		_game.events.line_state_changed.emit("chain_miss", null, Vector3.ZERO, "")
 		_report("(e) no run", _game.run_log._record.is_empty(), "record empty, handlers ignored the emits")
 		_game.flow.press_start()
@@ -95,9 +88,6 @@ func _physics_process(_delta: float) -> bool:
 	var line: Dictionary = JSON.parse_string(lines[lines.size() - 1]) if lines.size() > 0 else {}
 	_report("(f) written line", line.has("chains") and line.has("best_combo") and line.has("misses") and int(line["best_combo"]) == 4 and int(line["misses"]) == 3 and line["chains"].size() == 3,
 		"chains %s, best_combo %s, misses %s" % [line.get("chains"), line.get("best_combo"), line.get("misses")])
-	# (h) smash damage per fight (HOOK-CHAIN.md measurement line). The bus carries the strike
-	# (enemy_struck while player.smash_landing is set) and the line state smash_lands; the damage
-	# is read from combat's delivered-damage ledger in the run meta, which the test grows by hand.
 	_game.events.run_started.emit("runner_gunner")
 	rec = log._record
 	_report("(h) start", rec.get("smash_damage") == 0.0 and rec.get("smash_damage_by_fight") == [], "smash_damage %s, by fight %s" % [rec.get("smash_damage"), rec.get("smash_damage_by_fight")])
@@ -118,13 +108,11 @@ func _physics_process(_delta: float) -> bool:
 	line = JSON.parse_string(lines[lines.size() - 1]) if lines.size() > 0 else {}
 	_report("(h) written line", line.has("smash_damage") and float(line["smash_damage"]) == 23.5 and line.get("smash_damage_by_fight") == [17.5, 4.0],
 		"smash_damage %s, by fight %s" % [line.get("smash_damage"), line.get("smash_damage_by_fight")])
-	# A retry that does not go through death re-enters the stage: its smashes are not the old fight's.
 	_game.events.warden_engaged.emit(2)
 	_smash(1.0, true)
 	_game.events.stage_entered.emit(2, true)
 	_smash(3.0, true)
 	_report("(h) re-entering the stage closes the fight slot", rec["smash_damage_by_fight"] == [17.5, 4.0, 1.0] and rec["smash_damage"] == 27.5, "by fight %s, total %s" % [rec["smash_damage_by_fight"], rec["smash_damage"]])
-	# (g) below three: a fresh codex run state
 	_game.events.run_started.emit("runner_gunner")
 	_game.player.chain.reset()
 	_link(2)

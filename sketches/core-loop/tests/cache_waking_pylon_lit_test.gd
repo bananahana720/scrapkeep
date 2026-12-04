@@ -1,12 +1,5 @@
 extends SceneTree
 
-# VX3: the three dark places (the Waking pit rig, a pylon wall segment, the cracked cache)
-# on every quality preset. Light count and total energy sit inside the recorded ranges, and
-# 2026-10-09 re-pin (LIGHT-FIX): the pit total energy falls from 79-80 to 60.2 (measured) because the rim pool
-# lights drop from 2.2 to 1.0 each (arena_waking_dress.gd LIGHTS.rim_pool); the light set stays 50.
-# no floor carries a glow; no emissive anywhere in them wears a telegraph colour.
-# Headless: this reads the light and material inputs; the rendered 18% floor is the capture's.
-
 const Probe := preload("res://tests/support/lighting_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
@@ -15,11 +8,9 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const Cache := preload("res://src/world/cracked_cache.gd")
 const T := preload("res://tests/support/t.gd")
 const PRESETS := ["low", "high", "target"]
-# [min count, max count, min energy, max energy] per place; the same on every preset.
 const RANGES := {
 	"waking_pit": [50, 50, 60.0, 60.5],
 	"pylon_wall": [0, 0, 0.0, 0.0],
-	# 2026-10-08: cache light removed (freed per-cache light crashed Forward+); its glow is emission.
 	"cache": [0, 0, 0.0, 0.0],
 }
 const TELEGRAPH := [Palette.HAZARD, Palette.ARC, Palette.AMBER]
@@ -172,7 +163,6 @@ func _cache(game) -> void:
 				var shader_finish := material is ShaderMaterial and String(material.resource_name).begins_with("gpw_")
 				if shader_finish:
 					finished += 1
-				# The amber signpost is painted into the vertex colours; the finish must still read them.
 				var colours = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
 				if colours != null and shader_finish and material.shader.code.contains("COLOR.rgb"):
 					for c: Color in colours:

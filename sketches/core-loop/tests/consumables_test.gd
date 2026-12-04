@@ -1,10 +1,5 @@
 extends SceneTree
 
-# W47-C1-CODE: Pocket Consumable Belt, 6 hardware cartridges, wordless HUD slot,
-# drop sources (Tier 3+ destructibles, cracked caches, secondary-counter kills, Moss's shop),
-# B6 compliance (Foreman's Memo flat #D936B0 cartridge only, zero floor glow),
-# and W47-C2 catalyst_cartridge hook via events.consumable_used.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -99,7 +94,7 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_game.flow.press_start()
-	_game.flow.choose_class(1) # Rivet
+	_game.flow.choose_class(1)
 	await _sim(6)
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
@@ -125,27 +120,22 @@ func _check_belt_and_hud() -> void:
 	var run = _game.ctx.run
 	var hud = _game.hud
 	_t.check("belt starts empty with 1 slot default", run.consumable_capacity() == 1 and not run.has_consumable())
-	# Entrance doc preserves old bytes when belt is empty & default capacity.
 	var doc_empty: Dictionary = run.to_entrance_doc()
 	_t.check("entrance doc omits consumable keys when empty/default", not doc_empty.has("consumables") and not doc_empty.has("consumable_slots"))
 	await _sim(2)
 	_t.check("HUD consumable slot hidden when empty", not hud.consumable_slot.showing() and not hud.consumable_slot.visible)
 
-	# Stock 1st cartridge; 2nd refused at 1-slot cap.
 	var added1: bool = run.add_consumable(Consumables.CAP_CHARGE)
 	var added2: bool = run.add_consumable(Consumables.MOSS_PATCH)
 	_t.check("1-slot belt holds 1 and rejects 2nd until expanded", added1 and not added2 and run.consumables.size() == 1)
 
-	# Expand to 2 slots; now holds 2.
 	var expanded: bool = run.expand_consumable_belt(2)
 	var added2b: bool = run.add_consumable(Consumables.MOSS_PATCH)
 	_t.check("expanded 2-slot belt holds 2 cartridges", expanded and run.consumable_capacity() == 2 and added2b and run.consumables.size() == 2)
 
-	# Entrance doc round-trips stocked belt cleanly.
 	var doc_stocked: Dictionary = run.to_entrance_doc()
 	_t.check("entrance doc validates and carries stocked belt", run.validate_entrance_doc(doc_stocked) == "" and doc_stocked.get("consumables", []).size() == 2 and int(doc_stocked.get("consumable_slots", 0)) == 2)
 
-	# Wordless HUD slot shows beside Nixie rail with zero Labels and zero overlap.
 	await process_frame
 	await process_frame
 	hud.layout(Vector2(1600.0, 900.0))
@@ -160,14 +150,12 @@ func _check_belt_and_hud() -> void:
 		slot.showing() and labels.is_empty() and rlabels.is_empty() and slot_rect.size.x > 0.0 and no_overlap,
 		"showing=%s rect=%s chain=%s nixie=%s" % [slot.showing(), slot_rect, chain_rect, nixie_rect])
 
-	# Snapshot & restore preserves belt.
 	run.snapshot(_player.ball_position(), Vector3.ZERO, 0.0)
 	run.pop_consumable()
 	_t.check("pop removes front cartridge FIFO", run.consumables.size() == 1 and run.peek_consumable() == Consumables.MOSS_PATCH)
 	run.restore()
 	_t.check("restore puts belt back to stage checkpoint", run.consumables.size() == 2 and run.peek_consumable() == Consumables.CAP_CHARGE)
 
-	# Quick-tap C fires instantaneously with zero movement tax.
 	var start_vel := Vector3(16.0, 0.0, 0.0)
 	_player.set_velocity_now(start_vel, "test")
 	var vel_before: Vector3 = _player.state.velocity
@@ -185,7 +173,6 @@ func _check_belt_and_hud() -> void:
 
 func _check_cap_charge() -> void:
 	var ball_at: Vector3 = _player.ball_position()
-	# Build a Tier 5 Heft Destructible right beside the ball (within 6 m) while player is Heft Class I.
 	var dest := Destructibles.new()
 	var rows := [{
 		"id": "tier5_wall_test",
@@ -198,7 +185,6 @@ func _check_cap_charge() -> void:
 	var prev_dest = _game.ctx.destructibles
 	_game.ctx.destructibles = dest
 
-	# Spawn a Plated Brute within 6 m.
 	var brute = _combat.spawn_enemy("plated_brute", ball_at + Vector3(-3.0, 0.0, 0.0))
 	await _sim(2)
 	var plates_before: int = brute.plates
@@ -207,7 +193,6 @@ func _check_cap_charge() -> void:
 	await _sim(2)
 	var loot_once := dest.loot()
 	var paid_once: int = dest.consumables_paid()
-	# Firing a second cap_charge on the already shattered wall must NOT double-pay (Destructibles.tla).
 	_game.ctx.run.add_consumable(Consumables.CAP_CHARGE)
 	_combat.consumables.use_consumable()
 	await _sim(1)
@@ -234,7 +219,6 @@ func _check_nitro_siphon() -> void:
 	var tender = _combat.spawn_enemy("boom_tender", ball_at + Vector3(4.0, 0.0, 0.0))
 	var jolt = _combat.spawn_enemy("jolt_layer", ball_at + Vector3(-4.0, 0.0, 0.0))
 	await _sim(2)
-	# Activate a live jolt field to verify auto-rip.
 	if jolt.has_method("_commit"):
 		jolt._commit(Vector3.FORWARD)
 	var blazing_floor: float = _player.tuning.f("cruise") * float(SpeedTier.MULTIPLES[SpeedTier.BLAZING])
@@ -268,7 +252,6 @@ func _check_anchor_flare() -> void:
 	var balloon = res.get("balloon")
 	var valid_b: bool = is_instance_valid(balloon) and balloon.is_in_group(Augments.ANCHOR_GROUP) and balloon.is_in_group(Augments.STAKE_GROUP)
 	var height_ok: bool = valid_b and absf(balloon.global_position.y - (ball_at.y + 18.0)) < 1.0
-	# Verify 360-degree harpoon raycast bites the sky-balloon from 4 cardinal offsets around it.
 	var space: PhysicsDirectSpaceState3D = _game.ctx.root.get_world_3d().direct_space_state
 	var bites_360 := true
 	if valid_b:
@@ -282,7 +265,6 @@ func _check_anchor_flare() -> void:
 	_t.check("anchor_flare spawns 18 m hovering balloon with 360-degree harpoon bite (single ChainState)",
 		valid_b and height_ok and bites_360 and _combat.consumables.active_balloons().size() >= 1,
 		"valid=%s height=%s bites=%s count=%d" % [valid_b, height_ok, bites_360, _combat.consumables.active_balloons().size()])
-	# Expire balloon cleanly via time step.
 	if valid_b:
 		balloon.time_left = 0.01
 		await _sim(3)
@@ -320,7 +302,6 @@ func _check_foreman_memo() -> void:
 	var c2 = _combat.spawn_enemy("lobber", ball_at + Vector3(-6.0, 0.0, 4.0))
 	var w = _combat.spawn_enemy("warden", ball_at + Vector3(0.0, 0.0, -10.0))
 	await _sim(2)
-	# Case 1: pays 1 core when a core is held.
 	run.add_core("test", ball_at)
 	var cores_before: int = run.bonus_cores
 	var hp_before: float = run.hp
@@ -337,7 +318,6 @@ func _check_foreman_memo() -> void:
 		res1.get("cost", "") == "core" and run.bonus_cores == cores_before - 1 and is_equal_approx(run.hp, hp_before),
 		"cost=%s cores=%d->%d hp=%.2f->%.2f" % [res1.get("cost", ""), cores_before, run.bonus_cores, hp_before, run.hp])
 
-	# Case 2: with 0 cores, pays 10% max_hp hull (never killing from low HP).
 	run.bonus_cores = 0
 	run.hp = run.max_hp
 	_game.ctx.run.add_consumable(Consumables.FOREMAN_MEMO)
@@ -347,7 +327,6 @@ func _check_foreman_memo() -> void:
 		res2.get("cost", "") == "hull" and absf((run.max_hp - run.hp) - run.max_hp * 0.10) < 0.05,
 		"cost=%s hp=%.2f max=%.2f" % [res2.get("cost", ""), run.hp, run.max_hp])
 
-	# Expire memo and verify ordinary enemies resume cleanly.
 	_combat.consumables._memo_left = 0.01
 	await _sim(3)
 	_t.check("foreman_memo unfreezes surviving ordinary enemies on expiry",
@@ -373,11 +352,9 @@ func _check_moss_patch() -> void:
 	await _sim(1)
 	var healed_ok: bool = absf((run.hp - hp_before) - run.max_hp * 0.35) < 0.05
 	var knocked_ok: bool = chaser.knocks > knocks_before and int(res.get("knocked", 0)) >= 1
-	# Incoming hit during 1.5 s grace must deal 0 damage.
 	var hp_during_grace: float = run.hp
 	_combat.hurt_player(25.0, Vector3(5.0, 0.0, 0.0), "chaser")
 	var grace_blocked: bool = is_equal_approx(run.hp, hp_during_grace) and run.consumable_grace_active()
-	# After grace expires, hits land again.
 	run.consumable_grace_left = 0.0
 	_combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 	var post_grace_hit: bool = run.hp < hp_during_grace
@@ -396,7 +373,6 @@ func _check_drop_sources_and_shop() -> void:
 	run.consumable_slots = 1
 	var ball_at: Vector3 = _player.ball_position()
 
-	# 1. World drop cradle spawns GLB + auto-collects on roll-through.
 	var cradle = _combat.consumables.drop_consumable(Consumables.ANCHOR_FLARE, ball_at)
 	var cradle_ok: bool = is_instance_valid(cradle) and cradle.patched_surfaces > 0
 	await _sim(2)
@@ -405,7 +381,6 @@ func _check_drop_sources_and_shop() -> void:
 		"ok=%s peek=%s belt=%s" % [cradle_ok, run.peek_consumable(), run.consumables])
 	run.clear_consumables()
 
-	# 2. High-tier Heft Destructible deterministic drop helper (tiers 1-2 never drop, tiers 3-5 drop deterministically).
 	var low_never := true
 	var high_drops := 0
 	for i in 24:
@@ -418,7 +393,6 @@ func _check_drop_sources_and_shop() -> void:
 	_t.check("high-tier Heft Destructibles (tiers 3-5) drop consumables deterministically; tiers 1-2 do not",
 		low_never and high_drops > 0)
 
-	# 3. Secondary-Counter kill drop (kill-first special Linker always drops on death).
 	var drops_before: int = _combat.consumables.live_consumable_drops().size()
 	var linker = _combat.spawn_enemy("linker", ball_at + Vector3(14.0, 0.0, 0.0))
 	await _sim(2)
@@ -428,7 +402,6 @@ func _check_drop_sources_and_shop() -> void:
 		_combat.consumables.live_consumable_drops().size() > drops_before,
 		"drops=%d->%d dead=%s" % [drops_before, _combat.consumables.live_consumable_drops().size(), linker.is_dead() if is_instance_valid(linker) else true])
 
-	# 4. Cracked Cache opens and drops a Pocket Consumable once.
 	var cache := CrackedCache.new()
 	cache.id = "test_cache_cons"
 	cache.ctx = _game.ctx
@@ -450,7 +423,6 @@ func _check_drop_sources_and_shop() -> void:
 		cache.stand_down()
 		cache.queue_free()
 
-	# 5. Moss's shop stocks cheap cog cartridges & belt slot expansion without changing SHELF_SIZE == 3.
 	var shop: Shop = _build.shop
 	run.add_cogs(500)
 	shop.enter()
@@ -467,7 +439,6 @@ func _check_drop_sources_and_shop() -> void:
 		and run.consumable_capacity() == 2 and run.consumables.size() == 2,
 		"shelf=%d cons=%d belt=%s buy_belt=%s c0=%s c1=%s cap=%d held=%s" % [shelf_offers.size(), cons_offers.size(), belt, buy_belt, buy_c0, buy_c1, run.consumable_capacity(), run.consumables])
 
-	# 6. RewardGate recognizes consumable & belt offers cleanly.
 	var g_rec := Consumables.gate_record(Consumables.OFFER_PREFIX + Consumables.CAP_CHARGE)
 	var b_rec := Consumables.gate_record(Consumables.BELT_OFFER_ID)
 	_t.check("reward gate offer records build cleanly for cartridges and pocket belt",
@@ -478,8 +449,6 @@ func _check_drop_sources_and_shop() -> void:
 func _check_catalyst_cartridge_hook() -> void:
 	_combat.consumables.reset()
 	_game.ctx.run.clear_consumables()
-	# W47-C2 integration: popping a Pocket Consumable emits events.consumable_used,
-	# waking catalyst_cartridge for +40% Active charge and free burst ring.
 	var rack = _combat.actives
 	if rack == null:
 		_t.check("catalyst_cartridge hook skipped (no active rack)", false)

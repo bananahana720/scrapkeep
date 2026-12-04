@@ -4,11 +4,6 @@ const Director := preload("res://src/world/director.gd")
 const RunClock := preload("res://src/build/run_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Wave 37 unit D3 (ruling cu): the difficulty clock climbs a third tier on world 1, at 135 s. Staying longer
-# means a bigger crowd, shorter gaps between arrivals and a larger lobber share, and the rise is announced as
-# the first two are. Later worlds keep two tiers. The run clock the HUD draws reads the same count. The
-# director is stepped headless at a fixed h, as world_director_test steps it.
-
 const H := 1.0 / 90.0
 const TWO_EVERYWHERE := {"mobs.clock_tiers_by_stage": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]}
 
@@ -33,7 +28,6 @@ func _dial() -> void:
 	_t.eq("05 a director with no stage row keeps the base 2", Director.clock_tiers(0), Director.MAX_TIME_TIERS)
 
 
-# One stage stepped for `seconds`: {"rises": [[tier, at seconds]...], "tier", "cap", "interval", "lobbers"}.
 func _stage(stage: int, seconds: float) -> Dictionary:
 	var d := Director.new(37)
 	d.set_run_tier_reader(func(): return 0)
@@ -63,8 +57,6 @@ func _director() -> void:
 	_t.eq("13 the Dig's clock stops at tier 2, two rises", [dig.tier, dig.rises.size()], [2, 2])
 
 
-# The planted case: the dial at two tiers everywhere is the game before this unit; the same 140 s on the dam
-# must stop at tier 2 with two rises, or checks 07 and 08 say nothing about the dial.
 func _planted() -> void:
 	ChallengeDials.set_overrides(TWO_EVERYWHERE)
 	var base := _stage(1, 140.0)

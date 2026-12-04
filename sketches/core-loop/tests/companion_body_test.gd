@@ -6,10 +6,6 @@ const Companion := preload("res://src/core/companion.gd")
 const Body := preload("res://src/presentation/companion_body.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SPIL-9's body: the game builds the real assembled GLB for the seated pair (not the plain
-# hull), keeps a fallback when the model is missing, follows the ball, and plays each
-# module's beat from combat state without changing any of that state.
-
 class FakeCombat extends RefCounted:
 	var primed_ids := {}
 	var staggered_ids := {}
@@ -60,7 +56,6 @@ func _meshes(node: Node) -> Array:
 	return out
 
 
-# True when the body shows a mesh that is the mesh of the GLB at `path`.
 func _shows_glb(body: Node, path: String) -> bool:
 	var packed := load(path) as PackedScene
 	if packed == null:
@@ -98,7 +93,6 @@ func _run() -> void:
 	await _frames(3)
 	_t.check("no seats, no body", not body.visible and body.get_child_count() == 0, "empty companion draws nothing")
 
-	# Every legal pair resolves to a model file, in both socket orders.
 	var missing := 0
 	var ids := ["primer_coil", "primer_mesh", "ram_prow", "ram_spring", "escape_vent", "escape_rail"]
 	for a in ids:
@@ -116,7 +110,6 @@ func _run() -> void:
 	var anim: Array = body.find_children("*", "AnimationPlayer", true, false)
 	_t.check("clips present", not anim.is_empty() and anim[0].has_animation("idle") and anim[0].has_animation("primer_set"), "idle and primer_set")
 
-	# Follows the ball.
 	var ball: Vector3 = _game.player.shown_position()
 	_t.check("hovers beside the ball", body.global_position.distance_to(ball) < 4.0, "distance %.2f" % body.global_position.distance_to(ball))
 	_game.player.body().global_position = ball + Vector3(30.0, 0.0, 0.0)
@@ -124,7 +117,6 @@ func _run() -> void:
 	var moved: Vector3 = _game.player.shown_position()
 	_t.check("keeps up with the ball", body.global_position.distance_to(moved) < 4.0, "distance %.2f" % body.global_position.distance_to(moved))
 
-	# Beats follow combat state.
 	var enemy := Node3D.new()
 	enemy.add_to_group("enemy")
 	root.add_child(enemy)
@@ -162,7 +154,6 @@ func _run() -> void:
 	await _frames(4)
 	_t.check("capture hook shows the real body", body.is_real() and _shows_glb(body, Body.model_path(["primer_coil", "escape_rail"])), "primer_coil__escape_rail")
 
-	# Missing model: the plain hull still shows.
 	body.model_dir = "res://assets/models/companion/__missing__/"
 	_game.run.companion = _doc(["primer_mesh", "escape_rail"])
 	await _frames(4)

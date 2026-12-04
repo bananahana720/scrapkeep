@@ -1,23 +1,12 @@
 extends SceneTree
 
-# Legacy plating/third-stage rule: use the multiworld double, not the alpha route.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 
-# The vault: a static plated cache. It never moves and never attacks (no player_hit in
-# HOLD seconds with the ball parked beside it and rammed into it), its plating is the
-# next stage's Warden plating (StageDefs: 80 on stage 1, 140 on stage 2) and combat's
-# VAULT_TOP_SCALE (1.2) times its own Warden's on the final stage. Hits land in full only
-# when punch reaches the plating (probed just under and just over it at heft 1, against
-# the live plating, since each probe's shred lowers it for the next), and breaking it
-# publishes enemy_killed with kind "vault".
-
 const HOLD := 10.0
 const SCALE := 3.0
 
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -83,7 +72,6 @@ func _setup() -> void:
 	var at: Vector3 = spawn + heading * 20.0
 	_vault = ctx.spawner.spawn_enemy("vault", at)
 	_home = _vault.global_position
-	# Park the ball just short of it, rolling into it, and ram it once.
 	var ball: Vector3 = _vault.global_position - heading * 3.2
 	ball.y = ctx.terrain.height(ball.x, ball.z) + 1.05
 	_game.player.reset_to(ball, heading * 6.0)
@@ -96,9 +84,6 @@ func _setup() -> void:
 func _plating_rule() -> void:
 	var plating: float = _combat.plating_of(_vault)
 	var checks := []
-	# [kind, force offset from the live threshold, expect full]
-	# Forces just under and just over the plating at heft 1: runner punch is its force,
-	# ram (14 + 1.3 v) and stomp (30 + 1.1 v).
 	for row in [["runner", -10.0, false], ["runner", 0.0, true], ["ram", -5.0, false], ["ram", 1.0, true],
 			["stomp", -5.0, false], ["stomp", 1.0, true]]:
 		var live: float = _combat.plating_of(_vault)

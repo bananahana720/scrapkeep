@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 
-# A vault is plated at the next stage's Warden, read from StageDefs.of(stage + 1), so a
-# tuning edit to stage_defs moves the vault with it. The lookup here is StageDefs with
-# the stage-2 def duplicated and its warden_plating edited to 77; a stage-1 vault must
-# read 77. A second def with the field removed falls back to the spec's 60.
-
 const EDITED := 77.0
 
 

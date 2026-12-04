@@ -82,7 +82,6 @@ func _check_tell_floor_and_budget() -> void:
 		"warn %.2f, color %s" % [clamped.warn_seconds, clamped.color.to_html(false)])
 	clamped.queue_free()
 	await physics_frame
-	# Verify AttackBudget.gap_open_for / mark_warn enforce the 0.2 s inter-warning floor.
 	var a := Chaser.new()
 	var b := Hooker.new()
 	_game.ctx.root.add_child(a)
@@ -112,17 +111,14 @@ func _check_chaser_spring_vault() -> void:
 	chaser.hp = 60.0
 	await _settle(chaser)
 
-	# Grounded ball: should NOT want vault.
 	_game.player.reset_to(_ball_at)
 	_game.player.body().freeze = true
 	_t.check("03 chaser grounded ball uses primary lunge, not vault", not chaser._wants_vault(chaser._flat_to_ball()))
 
-	# Bank trigger: ball > 10 m away and elevated up a bank -> wants vault.
 	var bank_offset := Vector3(-13.0, 0.0, 0.0)
 	_game.player.reset_to(chaser.global_position + bank_offset + Vector3(0.0, 5.0, 0.0))
 	_t.check("04 chaser > 10 m up a bank triggers spring-vault", chaser._wants_vault(chaser._flat_to_ball()))
 
-	# Airborne > 1.5 m trigger: commits 0.70 s HAZARD arcing ring and launches.
 	_game.player.reset_to(_ball_at + Vector3(0.0, 4.0, 0.0))
 	chaser._rest = 0.0
 	var wound_at := -1
@@ -142,7 +138,6 @@ func _check_chaser_spring_vault() -> void:
 		wound_at >= 0 and launched_at >= 0 and tele_ok and tell_s >= Chaser.VAULT_WINDUP - _tick - 0.001,
 		"tell %.3f s (min %.2f), tele_ok %s" % [tell_s, Chaser.VAULT_WINDUP, tele_ok])
 
-	# Mid-arc Air-Parry Homing Bounce: unfreeze ball, clear air_actions, move into mid-arc chaser.
 	var parried_count := [0]
 	chaser.died.connect(func(_at: Vector3, _scrap: int): parried_count[0] = chaser.air_parries)
 	_game.player.body().freeze = false
@@ -157,7 +152,6 @@ func _check_chaser_spring_vault() -> void:
 		"dead %s, parries %d, air_actions %d, speed %.1f m/s (from 12.0)" % [
 			chaser_dead, parried_count[0], _game.player.state.air_actions, after_speed])
 
-	# F1 cloak guard: a vault aimed before cloak must NOT hit the real player once cloaked away.
 	_clear_field()
 	_game.player.reset_to(_ball_at + Vector3(0.0, 4.0, 0.0))
 	_game.player.body().freeze = true
@@ -190,12 +184,10 @@ func _check_lobber_bung_cluster() -> void:
 	lobber.hp = 26.0
 	await _settle(lobber)
 
-	# Open ground at 15 m: primary shot, not cluster.
 	_game.player.reset_to(_ball_at)
 	_game.player.body().freeze = true
 	_t.check("07 lobber at 15 m open uses primary mortar", not lobber._wants_cluster(_ball_at - lobber.global_position))
 
-	# Behind cover at 15 m while slow: triggers cluster.
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -209,7 +201,6 @@ func _check_lobber_bung_cluster() -> void:
 	wall.free()
 	await _frames(2)
 
-	# Close < 10 m: commits 0.85 s HAZARD fan and fires 3 bungs across 35 deg spread.
 	_game.player.reset_to(lobber.global_position + Vector3(-7.0, 0.0, 0.0))
 	lobber._clock = Lobber.CYCLE - Lobber.TELEGRAPH - _tick
 	var started_at := -1
@@ -240,7 +231,6 @@ func _check_lobber_bung_cluster() -> void:
 		and bungs.size() == 3 and absf(spread_deg - Lobber.CLUSTER_SPREAD_DEG) <= 4.0,
 		"tell %.3f s, bungs %d, spread %.1f deg, hazard %s" % [tell_s, bungs.size(), spread_deg, tele_hazard])
 
-	# Chain-Bat Detonation: place chaff beside lobber, bat ONLY 1 bung FAST (>= 14 m/s) -> all 3 chain-bat and wipe chaff!
 	var chaff_pos: Vector3 = lobber.global_position + Vector3(3.0, 0.0, 0.5)
 	var chaff = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(chaff_pos.x, chaff_pos.z, 1.6))
 	await _settle(chaff)
@@ -251,7 +241,6 @@ func _check_lobber_bung_cluster() -> void:
 	var all_returned: bool = bungs.size() == 3 and bool(bungs[0].returned) and bool(bungs[1].returned) and bool(bungs[2].returned)
 	var all_amber: bool = bungs.size() == 3 and bungs[0].ring.color == Palette.AMBER and bungs[1].ring.color == Palette.AMBER and bungs[2].ring.color == Palette.AMBER
 	var chains_recorded: int = lobber.chain_detonations if is_instance_valid(lobber) else 0
-	# Wait for the 3 returned bungs (0.9 s flight) to land and chain-detonate.
 	await _frames(95)
 	var lobber_dead: bool = (not is_instance_valid(lobber)) or lobber.is_dead()
 	var chaff_dead: bool = (not is_instance_valid(chaff)) or chaff.is_dead()
@@ -260,8 +249,6 @@ func _check_lobber_bung_cluster() -> void:
 		"all_returned %s, all_amber %s, chains %d, lobber_dead %s, chaff_dead %s" % [
 			all_returned, all_amber, chains_recorded, lobber_dead, chaff_dead])
 
-	# AttackBudget queue cleanliness: a lobber refused a cluster slot then leaving cluster range
-	# must withdraw from WAITING so it never deadlocks other units' attacks.
 	_clear_field()
 	var l2 = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 2.1))
 	var other_u = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x + 25.0, at.z, 1.6))
@@ -295,10 +282,8 @@ func _check_plated_brute_bulldoze() -> void:
 	_game.player.reset_to(_ball_at)
 	_game.player.body().freeze = true
 
-	# Before any slam, orbiting 11 m away must NOT trigger shield-charge.
 	_t.check("12 brute before first slam does not charge", not brute._can_charge(brute._flat_to_ball()))
 
-	# Trigger one primary slam first (ball inside SLAM_RANGE).
 	_game.player.reset_to(brute.global_position + Vector3(-4.0, 0.0, 0.0))
 	brute._rest = 0.0
 	for f in 160:
@@ -307,7 +292,6 @@ func _check_plated_brute_bulldoze() -> void:
 			break
 	_t.check("13 brute primary slam primes shield-charge", brute.slams == 1 and brute._charge_primed)
 
-	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()
@@ -344,7 +328,6 @@ func _check_plated_brute_bulldoze() -> void:
 	_game.ctx.destructibles = null
 	props.free()
 
-	# Also verify Brute-on-Brute crash strips BOTH Brutes' outer plates.
 	_clear_field()
 	var a = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 12.0, _ball_at.z, 1.8))
 	var b = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 6.5, _ball_at.z, 1.8))
@@ -377,7 +360,6 @@ func _check_hooker_pendulum_whip() -> void:
 	_game.player.set_velocity_now(Vector3.ZERO)
 	hooker._rest = 0.0
 
-	# Path A: hold the ball on the hooker's lane so it tethers and stays tethered > 1.0 s -> Pendulum Reel-Whip arms!
 	var held_at := -1
 	var whip_armed_at := -1
 	var crest_boosted := false
@@ -414,7 +396,6 @@ func _check_hooker_pendulum_whip() -> void:
 		"snaps %d, speed %.1f -> %.1f m/s, vy %.1f, air %d, stunned %s" % [
 			hooker.catapult_snaps, speed_before, speed_after, vel_after.y, _game.player.state.air_actions, hooker.stunned()])
 
-	# Path B: circling behind the post after warned > 0 triggers Pendulum Reel-Whip (0.75 s shriek).
 	hooker.stun_left = 0.0
 	hooker.recover_left = 0.0
 	hooker._rest = 0.0

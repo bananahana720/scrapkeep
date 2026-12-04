@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule: the camp skee lane scores a nine-ball game. Each cup's ball-only sensor books that
-# cup's value (10 20 30 40 50 100 100), the return gutter books 0, the ball goes back to the
-# start bar at rest after each one, leaving the lane ends the game, and the best total is
-# kept. The scoring is checked with no scene; the sensors are checked by dropping a 1 m
-# ball onto each cup of the committed lane's collision (the lane is turned and moved so lane
-# space is not world space) at 90 ticks. This is physics evidence, not a feel check.
 const T := preload("res://tests/support/t.gd")
 const FakeHub := preload("res://tests/support/camp_fake_hub.gd")
 const Skee := preload("res://src/world/camp_skee.gd")
@@ -73,7 +67,6 @@ func _lane() -> void:
 		lane.end_game(true)
 		await physics_frame
 
-	# The gutter books 0 and the ball is served again.
 	hub.stations[0]["on_press"].call()
 	var gutter: Vector3 = hub.socket("camp_skee_lane", "return_exit").origin
 	hub.ball.reset_to(gutter + Vector3.UP * 0.3, Vector3.ZERO)
@@ -84,7 +77,6 @@ func _lane() -> void:
 	_t.check("the next ball is back on the bar", hub.ball.body().global_position.distance_to(hub.socket("camp_skee_lane", "start").origin) < 0.3)
 	_t.near("and at rest", hub.ball.body().linear_velocity.length(), 0.0, 0.5)
 
-	# A rolled ball (no drive, 24 m/s up the lane, enough to clear the kicker) books something and is never double counted.
 	lane.end_game(true)
 	hub.stations[0]["on_press"].call()
 	hub.ball.reset_to(hub.socket("camp_skee_lane", "start").origin, -lane_basis.z * 24.0)
@@ -93,7 +85,6 @@ func _lane() -> void:
 	lane.end_game(true)
 	await physics_frame
 
-	# Rolling away past the foot ends the game.
 	hub.stations[0]["on_press"].call()
 	_t.eq("a game is running before the ball leaves", lane.phase, Skee.Phase.PLAYING)
 	hub.ball.reset_to(hub.socket("camp_skee_lane", "start").origin + lane_basis.z * 9.0, Vector3.ZERO)
@@ -101,7 +92,6 @@ func _lane() -> void:
 	_t.eq("leaving the lane ends the game", lane.phase, Skee.Phase.IDLE)
 	_t.check("the board says so", lane.score_label.text.begins_with("GAME OVER"), lane.score_label.text)
 
-	# A full game's total is kept as the best, and a worse one does not replace it.
 	var records := Records.new(profile)
 	_t.eq("an abandoned game still keeps its score (the 100 cup drop)", records.skee_best(), 100)
 	var full := Skee.Match.new()

@@ -8,15 +8,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Called Shot (src/build/called_shot.gd, docs/design/loops.md Spec 3) at the real park_dam Warden:
-# the hold turns DUNK, CHAIN, BOWL every half second and a tap calls nothing; the flag is off by
-# default and a woken Warden then opens no window; with --called-shot=on a held haul aimed at the
-# Warden calls what shows on release; a call met by its cause lifts the gate pair off the common
-# rung; a missed call burns a core and leaves the pair where the cores put it; no call changes
-# nothing. CHAIN is met through a real smash (bites, a haul and the ball's touch) and DUNK through a
-# real break by public calls. Evidence limit: the rule and its wiring, not a steered break; whether players vary their
-# call is the sitting's question.
-
 var _t := T.new("called_shot_test")
 var _facts: Array = []
 
@@ -57,8 +48,6 @@ func _game(flags: PackedStringArray):
 	return game
 
 
-# Sets the ball rolling at the Warden from behind, so the chase lens looks at it (the window reads
-# the aim from the lens, ctx.aim_forward).
 func _face_warden(game) -> void:
 	var w: Vector3 = game.flow.warden.global_position
 	var ball: Vector3 = game.player.ball_position()
@@ -73,7 +62,6 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
-# Holds haul for `seconds`, then lets go and gives the release a tick.
 func _hold(game, seconds: float) -> void:
 	game.player.source.hold = {"brake_held": true}
 	await _sim(seconds)
@@ -81,8 +69,6 @@ func _hold(game, seconds: float) -> void:
 	await _sim(0.05)
 
 
-# A smash through public calls with physics held still: `bites` harpoon bites on the Warden with a
-# let-go between them, the last line committed to a haul, then the ball touches the Warden.
 func _smash(game, warden: Node3D, bites: int) -> void:
 	var player = game.player
 	player.set_physics_process(false)
@@ -130,8 +116,6 @@ func _on() -> void:
 	await _hold(game, 0.7)
 	_t.eq("one call a Warden", shot.called, "CHAIN")
 
-	# Met through a real smash: CHAIN_COMBO bites on the Warden, a committed haul, and the ball's
-	# contact with it, which pays the chain as the landing begins (player_ball _begin_landing).
 	_smash(game, warden, CalledShot.CHAIN_COMBO)
 	_t.check("the smash paid a chain at the threshold",
 		game.player.chain.last_paid_combo() >= CalledShot.CHAIN_COMBO, "paid at %d" % game.player.chain.last_paid_combo())
@@ -140,7 +124,6 @@ func _on() -> void:
 	_t.check("a met call lifts the pair off the common rung", not met.is_empty() and not "common" in met, str(met))
 	_t.eq("CALLED is heard", _facts.count("call_met"), 1)
 
-	# Missed: a DUNK call that breaks some other way burns a core.
 	shot.clear()
 	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _face_warden(game)
@@ -154,7 +137,6 @@ func _on() -> void:
 	_t.eq("so the pair sits on the common rung", missed, ["common"])
 	_t.eq("the miss drops dry", _facts.count("call_missed"), 1)
 
-	# No call: the window closes and the gate reads the cores as before.
 	shot.clear()
 	game.ctx.run.add_core("test", Vector3.ZERO)
 	game.events.warden_engaged.emit(game.ctx.run.stage)
@@ -163,7 +145,6 @@ func _on() -> void:
 	_t.eq("no call leaves the gate as it was", shot.gate_rarities(), ["common", "rare"])
 	_t.eq("and the core stays", game.ctx.run.bonus_cores, 1)
 
-	# BOWL met by a flung body: a Warden takes it on its posture path, which strikes nothing.
 	shot.clear()
 	game.events.warden_engaged.emit(game.ctx.run.stage)
 	await _face_warden(game)
@@ -176,9 +157,6 @@ func _on() -> void:
 	game.queue_free()
 	await process_frame
 
-	# DUNK met through a real break: a dunk spent on the Warden, then the Warden broken, and the
-	# stage's own gate roll settles the call. The park clamp is off (StageLocks.active, as bot_run
-	# --locks=0), so the Warden's posture alone decides the break.
 	StageLocks.active = false
 	game = await _game(PackedStringArray(["--called-shot=on"]))
 	StageLocks.active = true
@@ -190,8 +168,6 @@ func _on() -> void:
 	await _face_warden(game)
 	await _hold(game, 0.6)
 	_t.eq("a short hold calls DUNK again", shot.called, "DUNK")
-	# Each frame a dunk is spent on the Warden and a slam lands with the ball's smash mark on it, as
-	# alpha_flow_run_test breaks one: only public calls, so the posture and the stage's gate decide.
 	var ticks := 0
 	while offered.is_empty() and ticks < 90 * 10:
 		if is_instance_valid(warden):

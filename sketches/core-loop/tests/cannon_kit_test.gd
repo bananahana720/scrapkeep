@@ -1,6 +1,4 @@
 extends SceneTree
-# 2026-10-11 (PC-CANNON): preserve steps a-j and exercise Lane Charge through the slot router.
-# 2026-10-12 (PC-CANNON): a loaded line sounds once at the bite, never while loading.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,13 +14,6 @@ const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The remembered cannon through the real game (calm, stage 1): the class row and the
-# unlock, the kit, then each slot committing one of the Mind's own families through
-# MindAttacks (lane, split lane, plate, rush), hits only where the Hazard's contains()
-# holds while it is live, the plate's exposure, the reset and the world's phase.
-# Targets are held in place by disabling their processing after the spawn: they stay in
-# the enemy group and take damage, but never walk or slide out of a band.
 
 var _t := T.new("cannon_kit_test")
 var _game
@@ -134,7 +125,6 @@ func _clear_enemies() -> void:
 		enemy.queue_free()
 
 
-# A tough chaser held in place on the ground at a flat point.
 func _target(flat: Vector3) -> Node3D:
 	var ground: float = _game.ctx.terrain.height(flat.x, flat.z)
 	var enemy: Node3D = _combat.spawn_enemy("chaser", Vector3(flat.x, ground + 1.5, flat.z))
@@ -188,8 +178,6 @@ func _cannon_nodes() -> Array:
 	return out
 
 
-# --- a. the row and the unlock -------------------------------------------------------------
-
 func _check_row() -> void:
 	var def: Resource = ClassDef.by_id("remembered_cannon")
 	_t.check("the cannon has a class row", def != null, "no remembered_cannon row")
@@ -222,8 +210,6 @@ func _check_row() -> void:
 	_t.eq("the real tables validate", Achievements.validate(Achievements.ROWS, Achievements.bus_signals(), pilots, Cosmetics.ids()), [])
 
 
-# --- b. the kit --------------------------------------------------------------------------
-
 func _check_kit() -> void:
 	var kit := AugmentKit.new()
 	kit.fit("cannon_recoil", "cannon_rush")
@@ -236,11 +222,7 @@ func _check_kit() -> void:
 	_t.eq("smash flavour", kit.smash_flavour, "rush")
 
 
-# --- c, d. the lane ----------------------------------------------------------------------
-
 func _lane_start() -> void:
-	# Re-cut E2-02 (PILOT-CADENCE.md §3.6): Cannon paints on press and commits a Rail on release
-	# inside [0.30, 0.46] s (26 m reach, 1.0x MindAttacks.LANE_HALF width, bone shot).
 	_as_class("remembered_cannon")
 	var aim := _aim_flat()
 	var side := aim.cross(Vector3.UP).normalized()
@@ -293,8 +275,6 @@ func _check_lane_landed() -> void:
 	_t.eq("shot_fired named the lane once", _shots.slice(_record["shots"]), ["cannon_lane"])
 
 
-# --- e. the recoil -----------------------------------------------------------------------
-
 func _recoil_start() -> void:
 	_as_class("remembered_cannon")
 
@@ -327,8 +307,6 @@ func _check_recoil() -> void:
 func _check_recoil_cooling() -> void:
 	_t.eq("a press while cooling commits nothing", _combat.cannon.cannon_count, _record["count"])
 
-
-# --- f, g. the plate and its exposure -----------------------------------------------------
 
 func _plate_start() -> void:
 	_as_class("remembered_cannon")
@@ -373,8 +351,6 @@ func _check_exposure() -> void:
 	var exposed: Node3D = _record["ahead"]
 	var fresh := _target(_ball_flat() + _aim_flat().cross(Vector3.UP).normalized() * 12.0)
 	var force := 40.0
-	# A ram's part (and so its multiplier) depends on where the ball sits, so the unexposed
-	# reading is taken on the same target with its exposure set aside for one strike.
 	var id := exposed.get_instance_id()
 	var held: Dictionary = _combat._exposed.get(id, {})
 	_combat._exposed.erase(id)
@@ -397,8 +373,6 @@ func _check_exposure() -> void:
 	_t.check("a cannon strike on an exposed target is not multiplied", is_equal_approx(cannon_on_exposed, plain),
 		"plain %.2f exposed %.2f" % [plain, cannon_on_exposed])
 
-
-# --- h. the rush -------------------------------------------------------------------------
 
 func _rush_start() -> void:
 	_as_class("remembered_cannon")
@@ -434,8 +408,6 @@ func _check_rush() -> void:
 	_t.eq("the 13 m target is untouched", _record["far"].hp, _record["far_hp"])
 
 
-# --- Shift from the keyboard path ----------------------------------------------------------
-
 func _check_shift_burst() -> void:
 	_as_class("remembered_cannon")
 	_fails.clear()
@@ -446,8 +418,6 @@ func _check_shift_burst() -> void:
 	_t.check("cannon: Shift plays no fail cue", _fails.is_empty(), str(_fails))
 	_player.intent.clear()
 
-
-# --- i. reset ----------------------------------------------------------------------------
 
 func _reset_start() -> void:
 	_as_class("remembered_cannon")
@@ -462,8 +432,6 @@ func _check_reset() -> void:
 	_t.check("_cannon and _exposed are empty", _combat.cannon._cannon.is_empty() and _combat._exposed.is_empty(),
 		"%d %d" % [_combat.cannon._cannon.size(), _combat._exposed.size()])
 
-
-# --- j. phase ----------------------------------------------------------------------------
 
 func _phase_start() -> void:
 	_as_class("remembered_cannon")

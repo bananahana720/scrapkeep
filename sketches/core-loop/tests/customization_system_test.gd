@@ -178,8 +178,6 @@ func _assets() -> void:
 	var second_resolver := Cosmetics.new()
 	second_resolver.resolve("trail_salt_skip", {})
 	_t.eq("multiple consumers emit one warning for the same asset", Cosmetics._warning_counts["trail_salt_skip"], 1)
-	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 9): PENDING_ART rows have no art yet and are exempt;
-	# every other non-paint row still resolves to delivered art.
 	var delivered := 0
 	for id in Cosmetics.ids():
 		if Cosmetics.row(id)["slot"] != "paint" and not Cosmetics.PENDING_ART.has(id):
@@ -188,9 +186,6 @@ func _assets() -> void:
 	_t.check("delivered rows were checked", delivered >= 20, str(delivered))
 
 
-# 2026-10-11 (w13 KF3 kf3-swarm): event_kinds.WORLD_ROWS gains hoist_ride and pool_swell; its digest moves
-# f3da5b1a -> 9e6705954294b3b6a5ec228be59a94df7aa6e64c9bc31b7353a96a8ded8cce4e. The pin is
-# content_registry.gd GOLDEN_HASHES, outside this unit's fence, for the coordinator's merge re-pin.
 func _validation() -> void:
 	var snapshot := Registry.snapshot()
 	for table in Registry.GOLDEN_HASHES:
@@ -202,7 +197,6 @@ func _validation() -> void:
 		var bad := Cosmetics.ROWS.duplicate(true)
 		bad[ITEMS[slot]].erase("asset")
 		_t.check("%s without asset is rejected" % slot, not Cosmetics.validate(bad, pilots).is_empty())
-	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 3): the atlas grows to 16 tiles, so 8 is valid and 16 is not.
 	var bad := Cosmetics.ROWS.duplicate(true)
 	bad["decal_fern"]["mask"] = 16
 	_t.check("invalid decal tile rejected", not Cosmetics.validate(bad, pilots).is_empty())

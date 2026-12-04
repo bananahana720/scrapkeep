@@ -7,14 +7,6 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling cu, call 4: chasers may run faster than walking pace and slower than cruise. World 1 ships
-# mobs.chaser_speed_by_stage at 9 m/s on the dam and the flume (ChallengeDials.CHASER_SPEED_W1). On the real
-# chaser, with a ball on rails rolling straight away from it:
-#   - a ball that dawdles (DAWDLE, between the old 4.8 m/s and the new speed) is run down and lunged;
-#   - the same dawdle with the dial off (the planted case, the game before this unit) is never caught;
-#   - a ball at cruise is never caught and the gap only grows: running past a pack stays free;
-#   - the wind-up is as long as it was, and no dial reaches the ball's cruise speed.
-
 const DAWDLE := 6.0
 const HEAD_START := 16.0
 const SECONDS := 14.0
@@ -71,8 +63,6 @@ func _cruise() -> float:
 	return 0.0
 
 
-# One chase: the roller starts HEAD_START metres off and rolls straight away at `speed` for SECONDS.
-# {"hits", "speed" (the chaser's run speed), "gap_end", "tell" (shortest lane-to-lunge seconds, -1 with no lunge)}.
 func _chase(speed: float, overrides: Dictionary) -> Dictionary:
 	ChallengeDials.set_overrides(overrides)
 	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6))
@@ -132,8 +122,6 @@ func _run() -> void:
 	_t.near("09 a chaser spawned on the dam runs at the stage's speed", slow.speed, 9.0)
 	_t.check("10 a ball dawdling away is run down and lunged", slow.hits > 0, "%.0f m/s with a %.0f m head start: hits %d, gap at the end %.1f m" % [DAWDLE, HEAD_START, slow.hits, slow.gap_end])
 	_t.check("11 the lane stood the whole wind-up before every lunge", slow.tell >= Chaser.WINDUP - tick - 0.0001, "shortest lane to lunge %.3f s, WINDUP %.2f s" % [slow.tell, Chaser.WINDUP])
-	# The planted case: the same dawdle with the dial off is the game before this unit, and the chaser must
-	# never reach it, or check 10 says nothing about the speed.
 	var planted: Dictionary = await _chase(DAWDLE, SPEED_OFF)
 	_t.near("12 planted: with the dial off the chaser runs at its own speed", planted.speed, Chaser.SPEED)
 	_t.check("13 planted: the same dawdle is never caught", planted.hits == 0 and planted.gap_end > HEAD_START, "hits %d, gap at the end %.1f m" % [planted.hits, planted.gap_end])

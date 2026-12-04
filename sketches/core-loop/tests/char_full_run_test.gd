@@ -1,12 +1,5 @@
 extends SceneTree
 
-# The scripted full run (spine_run_test) reaches the summary for every class, not only
-# the engineer it runs as by default. Each other class runs the same script in its own
-# headless process with "--class=N", so the run is the real flow from title to summary.
-#
-# Evidence limit: calm scripted runs through the seams; they say nothing about feel or
-# about fighting as the class.
-
 const CLASSES := [1, 2]
 
 
