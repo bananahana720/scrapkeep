@@ -10,6 +10,7 @@ const BotDriver := preload("res://tools/bot_driver.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
@@ -137,11 +138,15 @@ func _scan_keys(source) -> void:
 
 # The driver may read line state (kit.line_state) but never write a router output or the retired bay.
 func _scan_source() -> void:
-	var text := FileAccess.get_file_as_string("res://tools/bot_driver.gd")
+	var paths: Array[String] = ["res://tools/bot_driver.gd"]
+	for m in SourceScan.search(_t, SourceScan.text(_t, paths[0]), "preload\\(\"(res://tools/[a-z0-9_]+\\.gd)\"\\)"):
+		paths.append(m.get_string(1))
+	_t.check("the key scan reads bot_driver.gd and the tools scripts it preloads",
+		paths.has("res://tools/bot_cadence.gd"), "read %s" % [paths])
 	var found := []
-	var writes := RegEx.create_from_string("\\[\"(special_[a-z]+|line_(pressed|held|released)|bay_pick)\"\\]")
-	for m in writes.search_all(text):
-		found.append(m.get_string(1))
+	for path in paths:
+		for m in SourceScan.search(_t, SourceScan.text(_t, path), "\\[\"(special_[a-z]+|line_(pressed|held|released)|bay_pick)\"\\]"):
+			found.append("%s %s" % [path.get_file(), m.get_string(1)])
 	_t.check("bot_driver.gd writes no special_*, line_* or bay_pick key", found.is_empty(), "found %s" % [found])
 
 

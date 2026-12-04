@@ -8,11 +8,9 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
-const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const SkillBand := preload("res://tools/skill_band.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
@@ -20,6 +18,7 @@ const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
 const BrindleRings := preload("res://tools/bot_brindle_rings.gd")
 const BotClimb := preload("res://tools/bot_climb.gd")
+const BotCadence := preload("res://tools/bot_cadence.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "traversal", "orbit", "terrain"]
@@ -389,16 +388,7 @@ var _cast_click_tick := -1
 var _ult_wait := 0.0
 var _active_wait := 0.0
 var _sheet_hold_fire := false
-var _cadence_index := 0
-var _cadence_reload_rolled := false
-var _cadence_reload_hit := false
-var _cadence_reload_pressed := false
-var _cadence_window_rolled := false
-var _cadence_window_hit := false
-var _cadence_window_pressed := false
-var _cadence_lock_late := false
-var _cadence_lob_reach_m := 0.0
-var _cadence_lob_flight_s := 0.0
+var _cadence: BotCadence
 var _traverse_point := Vector3.INF
 var hands: Array[String] = []
 var _glide_held := false
@@ -434,6 +424,7 @@ func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	var named: String = PROFILES.get(policy_name, policy_name)
 	policy = named if named in POLICIES else "skipper"
 	seed_value = seed_number
+	_cadence = BotCadence.new(game, source, seed_value, _totals)
 	class_index = class_index_for(seed_number)
 	rng.seed = hash([policy, seed_number])
 	_tree_rng.seed = hash(["tree", seed_number])
@@ -609,13 +600,11 @@ func _throw_hold(aim) -> bool:
 	var snap: Dictionary = combat.weapon_driver.state_snapshot() if combat != null and combat.get("weapon_driver") != null else {}
 	if String(snap.get("trigger", "")) == Pattern.TRIGGER_LOB_SNAP:
 		if reach <= 3.5:
-			_cadence_lob_reach_m = 0.0
-			_cadence_lob_flight_s = 0.0
+			_cadence.aim_lob(0.0)
 			return false
 		var tail_frac := Weapons.STICKY_TAIL_HOLD_S / Weapons.STICKY_CHARGE_MAX
 		var want_lob := clampf(reach / float(Weapons.BASE[Weapons.STICKY_CHARGE]["range_m"]), tail_frac + 0.02, 1.0)
-		_cadence_lob_reach_m = reach
-		_cadence_lob_flight_s = clampf(reach / 22.0, 0.35, 1.1)
+		_cadence.aim_lob(reach)
 		return gauge.fraction() < want_lob
 	var want := clampf((reach - Weapons.STICKY_THROW_MIN) / (Weapons.BASE[Weapons.STICKY_CHARGE]["range_m"] - Weapons.STICKY_THROW_MIN), 0.0, 1.0)
 	return gauge.fraction() < want
@@ -800,15 +789,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_clear_chain_hand()
 	_active_wait = 0.0
 	_sheet_hold_fire = false
-	_cadence_reload_rolled = false
-	_cadence_reload_hit = false
-	_cadence_reload_pressed = false
-	_cadence_window_rolled = false
-	_cadence_window_hit = false
-	_cadence_window_pressed = false
-	_cadence_lock_late = false
-	_cadence_lob_reach_m = 0.0
-	_cadence_lob_flight_s = 0.0
+	_cadence.reset()
 	_close_note()
 	_window_hits = []
 	_stage = stage
@@ -3927,216 +3908,10 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 	_cast_hands()
 
 
-func _roll_cadence_window() -> bool:
-	var idx := _cadence_index
-	_cadence_index += 1
-	if band != null:
-		return band.hits_window(idx)
-	return SkillBand.roll_window(seed_value, idx, float(SkillBand.BANDS["expert"]["window_last"]))
-
-
 func _cadence_fire_hand() -> void:
 	if _cast_phase != "" or policy == "traversal" or _chain_driving or _set_piece_up() or _sheet_hold_fire:
 		return
-	var player = game.get("player")
-	var abilities = player.get("abilities") if player != null else null
-	if abilities != null and abilities.selected != AbilityState.WEAPON:
-		return
-	var combat = game.get("combat")
-	if combat == null or combat.get("weapon_driver") == null:
-		return
-	var snap: Dictionary = combat.weapon_driver.state_snapshot()
-	var wid: String = String(snap.get("weapon", ""))
-	if wid == "" and combat.has_method("active_weapon"):
-		wid = combat.active_weapon()
-	var pat: Resource = combat.pattern(wid) if wid != "" and combat.has_method("pattern") else null
-	var trig: String = String(snap.get("trigger", ""))
-	if trig != Pattern.TRIGGER_PRESS and trig != Pattern.TRIGGER_TAP_CHARGE \
-			and trig != Pattern.TRIGGER_LOB_SNAP and trig != Pattern.TRIGGER_BEATS \
-			and trig != Pattern.TRIGGER_STAMP and trig != Pattern.TRIGGER_LOCK:
-		if pat != null:
-			trig = String(pat.trigger)
-	var want_fire: bool = bool(source.hold.get("fire_held", false))
-	if trig == Pattern.TRIGGER_PRESS:
-		var fan_hold: bool = pat != null and bool(pat.fan)
-		if not bool(snap.get("reloading", false)):
-			_cadence_reload_rolled = false
-			_cadence_reload_hit = false
-			_cadence_reload_pressed = false
-			if want_fire and not fan_hold and bool(snap.get("ready", false)):
-				source.press["fire_pressed"] = true
-			return
-		if not want_fire:
-			return
-		if not _cadence_reload_rolled:
-			if bool(snap.get("window_spent", false)):
-				return
-			_cadence_reload_rolled = true
-			_cadence_reload_pressed = false
-			_cadence_reload_hit = _roll_cadence_window()
-			_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-		if _cadence_reload_hit and not _cadence_reload_pressed and bool(snap.get("window_open", false)):
-			source.press["fire_pressed"] = true
-			_cadence_reload_pressed = true
-			_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-		return
-	if trig == Pattern.TRIGGER_TAP_CHARGE:
-		if not want_fire:
-			if bool(snap.get("charge_armed", false)) and bool(snap.get("charging", false)) and float(snap.get("charge", 0.0)) >= 0.25:
-				source.press["fire_released"] = true
-			source.hold.erase("fire_held")
-			return
-		if bool(snap.get("charge_armed", false)):
-			if float(snap.get("charge", 0.0)) >= 0.9999:
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-				_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			else:
-				source.hold["fire_held"] = true
-		elif bool(snap.get("ready", false)):
-			var hit := _roll_cadence_window()
-			_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			source.press["fire_pressed"] = true
-			if hit:
-				source.hold["fire_held"] = true
-			else:
-				source.hold.erase("fire_held")
-		else:
-			source.hold.erase("fire_held")
-		return
-	if trig == Pattern.TRIGGER_LOB_SNAP:
-		if bool(snap.get("lob_charging", false)):
-			_cadence_window_rolled = false
-			_cadence_window_hit = false
-			_cadence_window_pressed = false
-			return
-		var win: String = String(snap.get("window", WeaponDriver.WINDOW_IDLE))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			source.hold.erase("fire_held")
-			if not want_fire or _cadence_lob_reach_m > 14.5:
-				return
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit and not _cadence_window_pressed and win == WeaponDriver.WINDOW_OPEN:
-				var win_range: Vector2 = snap.get("window_range", Vector2.ZERO)
-				var snap_at: float = clampf(_cadence_lob_flight_s - 0.02, win_range.x, maxf(win_range.x, win_range.y - 0.03))
-				if float(snap.get("window_t", 0.0)) >= snap_at - 0.001:
-					source.press["fire_pressed"] = true
-					_cadence_window_pressed = true
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if bool(snap.get("snap_locked", false)):
-			source.hold.erase("fire_held")
-			return
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		else:
-			source.hold.erase("fire_held")
-		return
-	if trig == Pattern.TRIGGER_BEATS:
-		var win: String = String(snap.get("window", WeaponDriver.WINDOW_IDLE))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			if not want_fire:
-				return
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit:
-				if not _cadence_window_pressed and win == WeaponDriver.WINDOW_OPEN:
-					source.press["fire_pressed"] = true
-					_cadence_window_pressed = true
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			elif not _cadence_window_pressed and win == WeaponDriver.WINDOW_WAITING:
-				source.press["fire_pressed"] = true
-				_cadence_window_pressed = true
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		return
-	if trig == Pattern.TRIGGER_STAMP:
-		source.hold.erase("fire_held")
-		var win: String = String(snap.get("window", "idle"))
-		if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-			if not want_fire:
-				return
-			if win == WeaponDriver.WINDOW_WAITING and _cadence_window_pressed and _cadence_window_hit:
-				_cadence_window_rolled = false
-				_cadence_window_hit = false
-				_cadence_window_pressed = false
-			if not _cadence_window_rolled:
-				_cadence_window_rolled = true
-				_cadence_window_pressed = false
-				_cadence_window_hit = _roll_cadence_window()
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-			if _cadence_window_hit:
-				if bool(snap.get("window_open", false)) and bool(snap.get("ready", false)):
-					source.press["fire_pressed"] = true
-					if not _cadence_window_pressed:
-						_cadence_window_pressed = true
-						_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			elif not _cadence_window_pressed and win == WeaponDriver.WINDOW_WAITING:
-				source.press["fire_pressed"] = true
-				_cadence_window_pressed = true
-			return
-		_cadence_window_rolled = false
-		_cadence_window_hit = false
-		_cadence_window_pressed = false
-		if want_fire and bool(snap.get("ready", false)):
-			source.press["fire_pressed"] = true
-		return
-	if trig == Pattern.TRIGGER_LOCK:
-		var painted: bool = bool(snap.get("painted", false))
-		if not painted:
-			_cadence_window_rolled = false
-			_cadence_window_hit = false
-			_cadence_window_pressed = false
-			if want_fire and bool(snap.get("ready", false)):
-				_cadence_window_rolled = true
-				_cadence_window_hit = _roll_cadence_window()
-				_cadence_lock_late = (_cadence_index % 2) == 0
-				_totals["cadence_windows"] = int(_totals["cadence_windows"]) + 1
-				source.press["fire_pressed"] = true
-				source.hold["fire_held"] = true
-			else:
-				source.hold.erase("fire_held")
-			return
-		var win_open: bool = bool(snap.get("window_open", false))
-		var win_spent: bool = bool(snap.get("window_spent", false))
-		var win_range: Vector2 = snap.get("window_range", Vector2.ZERO)
-		if not want_fire:
-			source.hold.erase("fire_held")
-			source.press["fire_released"] = true
-			if win_open:
-				_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			return
-		if _cadence_window_hit:
-			if win_open or win_spent or (win_range.y <= win_range.x and float(snap.get("hold", 0.0)) >= 0.30):
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-				if win_open:
-					_totals["cadence_hits"] = int(_totals["cadence_hits"]) + 1
-			else:
-				source.hold["fire_held"] = true
-		elif _cadence_lock_late:
-			if win_spent or float(snap.get("hold", 0.0)) > maxf(win_range.y, 0.46) + 0.02:
-				source.hold.erase("fire_held")
-				source.press["fire_released"] = true
-			else:
-				source.hold["fire_held"] = true
-		else:
-			source.hold.erase("fire_held")
-			source.press["fire_released"] = true
+	_cadence.fire(band)
 
 
 const TALLY_PLATE_REACH := 45.0

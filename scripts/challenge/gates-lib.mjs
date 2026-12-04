@@ -393,6 +393,26 @@ export function driverAudioReads(gd) {
   return hits;
 }
 
+const BOT_DRIVER = "tools/bot_driver.gd";
+
+export function driverAuditReads(readSketchFile) {
+  const read = (file) => {
+    const gd = readSketchFile(file);
+    if (!gd) throw new Error(`${file} read empty`);
+    return gd;
+  };
+  const driver = read(BOT_DRIVER);
+  const preloads = [
+    ...stripComments(driver).matchAll(/preload\("res:\/\/(tools\/[\w/]+\.gd)"\)/g),
+  ].map((m) => m[1]);
+  if (preloads.length === 0) throw new Error(`${BOT_DRIVER} preloads no tools script`);
+  const files = [BOT_DRIVER, ...preloads];
+  const hits = files.flatMap((file) =>
+    driverAudioReads(file === BOT_DRIVER ? driver : read(file)).map((hit) => ({ file, ...hit })),
+  );
+  return { files, hits };
+}
+
 export function withControls(
   real,
   positive,

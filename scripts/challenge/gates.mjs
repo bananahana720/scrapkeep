@@ -17,7 +17,7 @@ import {
   SEEDS,
   STAGES,
   STAGE_LIMIT_S,
-  driverAudioReads,
+  driverAuditReads,
   evaluateGates,
   gateBotArgs,
   groupByArm,
@@ -33,7 +33,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const godot = resolveGodotBinary({ requireExplicit: true });
 const outRoot = path.join(root, "artifacts/local/challenge");
 const KIND_TIMEOUT_MS = 40 * 60_000;
-const DRIVER = path.join(root, "sketches/core-loop/tools/bot_driver.gd");
+const SKETCH = path.join(root, "sketches/core-loop");
 
 const opts = {
   gates: ["1", "2", "4"],
@@ -239,7 +239,7 @@ function finish(runs, outDir, meta) {
   const jobById = (r) => ({ id: r.id, arm: r.arm, stage: r.stage, seed: r.seed, rep: r.rep });
   const summaries = runs.map((r) => summarizeRun(r.row, jobById(r)));
   const byArm = groupByArm(summaries);
-  const audio = driverAudioReads(readFileSync(DRIVER, "utf8"));
+  const audio = driverAuditReads((file) => readFileSync(path.join(SKETCH, file), "utf8")).hits;
   const ev = evaluateGates(byArm, {
     auditFree: audio.length === 0,
     stages: meta.stages ?? STAGES,
@@ -259,8 +259,8 @@ function finish(runs, outDir, meta) {
       voidByArm,
     }) +
     (audio.length
-      ? "\nAudio reads found in the driver:\n" +
-        audio.map((h) => `- line ${h.line}: ${h.text}`).join("\n") +
+      ? "\nAudio reads found in the driver and the tools scripts it preloads:\n" +
+        audio.map((h) => `- ${h.file} line ${h.line}: ${h.text}`).join("\n") +
         "\n"
       : "");
   writeFileSync(path.join(outDir, "gates.md"), md);
