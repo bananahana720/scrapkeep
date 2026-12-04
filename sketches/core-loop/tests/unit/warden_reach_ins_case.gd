@@ -2,8 +2,9 @@ extends RefCounted
 
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const SRC: Array[String] = ["res://src"]
+const ENEMY := "res://src/combat/enemy.gd"
 const OWNERS: Array[String] = [
-	"res://src/combat/enemy.gd",
+	ENEMY,
 	"res://src/combat/warden.gd",
 	"res://src/combat/warden_kit.gd",
 	"res://src/combat/warden_look.gd",
@@ -44,7 +45,7 @@ static func reach_pattern(t, names: Array) -> String:
 
 
 static func outside_warden(path: String) -> bool:
-	return not (path.get_base_dir() == "res://src/combat" and path.get_file().begins_with("warden"))
+	return path == ENEMY or not OWNERS.has(path)
 
 
 func run(t) -> void:
@@ -66,6 +67,11 @@ func run(t) -> void:
 		SourceScan.search(t, PLANTED, pattern).map(func(m: RegExMatch) -> String: return m.get_string(1)),
 		["_look", "_kit", "_seam_material", "_cracks"])
 
+	t.eq("fixture control: only warden.gd, warden_kit.gd and warden_look.gd are exempt from the reach-in scan",
+		["enemy", "warden", "warden_kit", "warden_look", "warden_mind", "warden_reactor", "warden_swarm"].filter(
+			func(n: String) -> bool: return not outside_warden("res://src/combat/%s.gd" % n)),
+		["warden", "warden_kit", "warden_look"])
+
 	var reads := {}
 	var found := SourceScan.captures(t, SRC, pattern)
 	for path in found:
@@ -77,7 +83,7 @@ func run(t) -> void:
 		var keys: Array = hit.keys()
 		keys.sort()
 		reads[path] = keys
-	t.eq("only the listed src files outside combat/warden*.gd read Warden, WardenLook, WardenKit or Enemy privates", reads, REACH_LEFT)
+	t.eq("only the listed src files outside warden.gd, warden_kit.gd and warden_look.gd read Warden, WardenLook, WardenKit or Enemy privates", reads, REACH_LEFT)
 
 	t.eq("fixture control: the close pattern reads a private run-log call",
 		SourceScan.search(t, "\tctx.run_log._close_ultimate()\n\tctx.run_log.close_ultimate()\n", CLOSE_CALL).size(), 1)
