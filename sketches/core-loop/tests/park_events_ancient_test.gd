@@ -151,9 +151,7 @@ func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
 		early = early or terrain.overlays.has(swap + "_after") or not spawner.calls.is_empty()
 	var landed := landed_fact != null
 	var site_at := Vector2(float(site_row.at[0]), float(site_row.at[1]))
-	var entry: Dictionary = {}
-	if "swaps" in terrain.map():
-		entry = terrain.map().swaps.get(swap, {})
+	var entry: Dictionary = terrain.map().swaps.get(swap, {})
 	var body = entry.get("body")
 	var calls: Array = spawner.calls
 	var kind := str(row.effect.get("miniboss", ""))
