@@ -83,7 +83,7 @@ func _measure(row: Dictionary) -> String:
 	_park()
 	var juice = _game.presentation.juice
 	juice.set_comfort("shake", 0.0)
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	for i in SOUND_WAIT_FRAMES:
 		if audio.sound_ready:
 			break

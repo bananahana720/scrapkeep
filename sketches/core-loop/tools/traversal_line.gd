@@ -1281,7 +1281,7 @@ func _physics_process(delta: float) -> bool:
 	if _game == null or _game.flow == null:
 		return false
 	if _driver == null:
-		_game.presentation.audio.bake_now()
+		_game.audio().bake_now()
 		_driver = BotDriver.new(_game, "traversal", _seeds[_index])
 		_driver.hands = hands_of(_settings)
 		if _park:

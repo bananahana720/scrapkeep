@@ -403,8 +403,8 @@ func _physics_process(delta: float) -> bool:
 		_driver.dodge = float(_settings.get("dodge", str(DODGE)))
 		_driver._dodge_rng.seed = hash(["dodge", _run_seed])
 		_driver.stage_limit = INF
-		_game.presentation.audio.bake_now()
-		_bot_options.apply_audio(_game.presentation.audio)
+		_game.audio().bake_now()
+		_bot_options.apply_audio(_game.audio())
 		_game.events.player_hit.connect(func(amount: float, _source: String):
 			if _spawned:
 				_hits += 1
