@@ -242,7 +242,7 @@ func _kit_calls(def: Resource) -> void:
 					_extra_paths += 1
 					_path(def.id, "line_skill_fired", true, name + " combo=" + str(combo))
 			"family":
-				var attacks: Script = load("res://src/boss/mind_attacks.gd")
+				var attacks: Script = load("res://src/combat/mind_attacks.gd")
 				var families: Array = attacks.get_script_constant_map().get("FAMILIES", [])
 				if families.is_empty():
 					_begin()

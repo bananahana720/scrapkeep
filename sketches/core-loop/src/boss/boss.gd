@@ -1,6 +1,7 @@
 extends Node
 
 const Rules := preload("res://src/boss/boss_rules.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
@@ -1432,7 +1433,7 @@ func scooter_landed() -> bool:
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if enemy == null or enemy != scooter or not scooter_landed():
 		return
-	if kind in Rules.CONTACT_KINDS and ctx.player.ball_position().distance_to(scooter.global_position) <= Rules.SCOOTER_TOUCH:
+	if kind in BossAttacks.CONTACT_KINDS and ctx.player.ball_position().distance_to(scooter.global_position) <= Rules.SCOOTER_TOUCH:
 		_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
 	else:
 		_eject["slow_until"] = clock + Rules.SCOOTER_SLOW_SECONDS
@@ -1662,7 +1663,7 @@ func plating_for(target, kind: String, part: String) -> float:
 				return Rules.CLASH_PUNCH
 			return Rules.HULL_PLATING
 		"magnet":
-			return Rules.HULL_PLATING if kind in Rules.CONTACT_KINDS else 0.0
+			return Rules.HULL_PLATING if kind in BossAttacks.CONTACT_KINDS else 0.0
 		"cap":
 			if kind == "":
 				return 0.0
@@ -1717,7 +1718,7 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 		_stun(ChallengeDials.punish("brindle", Rules.CLASH_STUN))
 	if state != FIGHT:
 		return
-	if target.role == "hull" and kind in Rules.CONTACT_KINDS:
+	if target.role == "hull" and kind in BossAttacks.CONTACT_KINDS:
 		_reel_hit()
 	_note_glance(target, part, result)
 	if target.role == "hull" and result.has("gain"):
@@ -1783,7 +1784,7 @@ func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Di
 	if target.role != "hull" or state != FIGHT:
 		return {}
 	var part := ""
-	if not _posture.staggered and kind in Rules.CONTACT_KINDS:
+	if not _posture.staggered and kind in BossAttacks.CONTACT_KINDS:
 		part = contact_part(target, ctx.player.ball_position(), kind)
 	var result := _posture.judge({"kind": kind, "punch": punch, "plating": plating_for(target, kind, part), "smash": smash,
 			"tier": tier, "charging": charging(), "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp})

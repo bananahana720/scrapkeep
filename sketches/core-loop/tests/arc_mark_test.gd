@@ -22,7 +22,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BIG := 1.0e9

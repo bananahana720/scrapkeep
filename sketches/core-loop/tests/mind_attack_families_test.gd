@@ -1,17 +1,11 @@
 extends SceneTree
 
 const BossAttacks := preload("res://src/combat/boss_attacks.gd")
-const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The Mind's attack families (src/boss/mind_attacks.gd) over 200 seeded commits across
-# phases 1 to phase_cap(), the ball at seeded floor points: every warn is at least the adapt floor and
-# Hazard.MIN_WARN; every region stays on the floor; escape_point is never null, and the
-# real Hazards, stepped to LIVE, do not contain it; the plate's hit_mult floor holds for
-# every verb; phase k never emits a family above k.
-#
 # Evidence limit: geometry and timing only. A straight run at cruise is assumed; the
 # ball's acceleration, turning and the fight's other bodies are not modelled.
 
@@ -43,11 +37,11 @@ func _initialize() -> void:
 		var chosen := MindAttacks.choose(s, phase)
 		if MindAttacks.FAMILIES.find(chosen) + 1 > phase:
 			above_phase += 1
-		for d in MindAttacks.commit_any(s, ball, CENTER, phase):
+		for d in MindAttacks.commit_any(s, ball, CENTER, phase, Arena.FLOOR_R):
 			if int(d["family_index"]) > phase:
 				above_phase += 1
 		for family in MindAttacks.FAMILIES:
-			var descs := MindAttacks.commit(family, s, ball, CENTER, phase)
+			var descs := MindAttacks.commit(family, s, ball, CENTER, phase, Arena.FLOOR_R)
 			for d in descs:
 				min_warn = minf(min_warn, float(d["warn"]))
 				if float(d["warn"]) < MindAttacks.WARN_FLOOR or float(d["warn"]) < Hazard.MIN_WARN:

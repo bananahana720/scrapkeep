@@ -1045,7 +1045,7 @@ func _cannon_tech(beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	if _cannon_id == "cannon_fire_mission":
 		if beat == middle:
 			return 0
-		var family: String = preload("res://src/boss/mind_attacks.gd").FAMILIES[_cannon_cursor % 4]
+		var family: String = preload("res://src/combat/mind_attacks.gd").FAMILIES[_cannon_cursor % 4]
 		_cannon_cursor += 1
 		_cannon_call(family, centre, _cannon_target(centre, aim, Weapons.ZONE_REACH), _cannon_due, heft)
 	elif _cannon_id == "cannon_creeping_barrage":
@@ -1072,7 +1072,7 @@ func _cannon_peak(_at: Vector3) -> void:
 	var heft: float = HEFT_MULT[heft_index()]
 	var at: Vector3 = _plan["legs"][_leg]["to"]
 	if _cannon_id == "cannon_fire_mission":
-		for family in preload("res://src/boss/mind_attacks.gd").FAMILIES:
+		for family in preload("res://src/combat/mind_attacks.gd").FAMILIES:
 			_cannon_call(family, at, _cannon_target(at, ctx.aim_forward(), Weapons.ZONE_REACH), _cannon_due, heft)
 	elif _cannon_id == "cannon_creeping_barrage":
 		var ball := _cannon_projection(ctx.player.ball_position())
@@ -1080,7 +1080,7 @@ func _cannon_peak(_at: Vector3) -> void:
 	else:
 		var target := _cannon_target(at, ctx.aim_forward(), 16.0)
 		var radius := Vector2(target.x - at.x, target.z - at.z).length()
-		var half := preload("res://src/boss/mind_attacks.gd").RUSH_HALF_BAND + float(knob("ult_radius", 0.0))
+		var half := preload("res://src/combat/mind_attacks.gd").RUSH_HALF_BAND + float(knob("ult_radius", 0.0))
 		_cannon_call("rush", at, target, _cannon_due, heft, {"band": Vector2(maxf(0.0, radius - half), minf(Weapons.ZONE_REACH, radius + half))})
 
 
