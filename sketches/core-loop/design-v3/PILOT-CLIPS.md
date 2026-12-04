@@ -21,7 +21,7 @@ Reads with: [SKILL-BAR.md](SKILL-BAR.md), [PILOTS.md](PILOTS.md), [ROSTER-LOOK.m
 
 Each fact below was checked in this session.
 
-**Six GLBs, seven one-shots each.** `hero_assets.gd:29-36` maps the six classes to `assets/models/pilot_<id>_anim.glb`. Every GLB holds the same seven clips at 30 fps, each with 75 channels (25 bones times location, rotation and scale), as `tools/blender/PILOT-RIG.md:9` describes. Measured on 2026-10-10 by parsing each GLB's JSON chunk ("animation data" sums the accessors the animations reference):
+**Six GLBs, seven one-shots each.** `hero_assets.gd:29-36` maps the six classes to `assets/models/pilot_<id>_anim.glb`. Every GLB holds the same seven clips at 30 fps, each with 75 channels (25 bones times location, rotation and scale), as `tools/blender/PILOT-RIG.md` "Import" describes. Measured on 2026-10-10 by parsing each GLB's JSON chunk ("animation data" sums the accessors the animations reference):
 
 | GLB | Bytes | Animation data | `drop_land` | The other six |
 | --- | --- | --- | --- | --- |
@@ -274,7 +274,7 @@ The pose JSON tables exist only for `drop_land` (`tools/blender/{rivet,sable,kes
 
 **Partial tables (2026-10-18).** A table sets `"partial": true` to ship only the roles listed under `clips`; the verifier and `tests/support/pilot_clip_trigger.gd required_for` then require the seven kept clips plus those roles, not all eleven. Tarn's table lists `idle_loop` only. Sable and Cannon's idle tables wait in `src/presentation/clips/pending/` (a file there is inert: the game, verifier and tests read only `clips/<pilot>.json`) until their GLBs are exported; moving the file up is part of that export.
 
-**The pose vocabulary.** A field left out of a key means its rest value. Angles in degrees, distances in metres, in Pod space with Blender axes (+Z up, +Y forward, +X anatomical right, `PILOT-RIG.md:11`).
+**The pose vocabulary.** A field left out of a key means its rest value. Angles in degrees, distances in metres, in Pod space with Blender axes (+Z up, +Y forward, +X anatomical right, `PILOT-RIG.md` "Import").
 
 | Field | Drives | Precedent |
 | --- | --- | --- |
@@ -300,7 +300,7 @@ Clip keys: `end` (end frame), `loop`, `from` and `to` (anchors), `ease` (`smooth
 
 ### 4.4 How a writer adds one clip to one pilot
 
-Run from the repo root (`PILOT-RIG.md:45`). Blender 5.2.2, two threads, a 12 GiB address-space cap (`PILOT-RIG.md:72`).
+Run from the repo root (`PILOT-RIG.md` "Reproduce"). Blender 5.2.2, two threads, a 12 GiB address-space cap (`PILOT-RIG.md` "Evidence and limits").
 
 **Before step 4: never run `pilot_cannon.py` without `--no-shell`.** It rewrites `shell_cannon.glb` (trap 3).
 **Before step 4: copy the Rivet, Sable or Kest base scene; never write into the main checkout's workspace.** It is the only copy of those inputs (trap 4).
@@ -377,7 +377,7 @@ The pilot hangs directly under Pod (`hero_assets.gd:526`), so hand and control s
 1. The clip set equals `roster.json` exactly: 18 names, none missing, none extra, no `RESET`. An empty set fails.
 2. Each clip starts at 0 s and lasts the pose table's (E - 1) / 30 s within 1/60 s.
 3. Names ending in `_loop` are exactly the table's loops; no one-shot name starts or ends with `loop` or `cycle` (rule 2.3).
-4. One skin, 25 joints, and the `pilot-v1` hierarchy (`PILOT-RIG.md:23-40`).
+4. One skin, 25 joints, and the `pilot-v1` hierarchy (`PILOT-RIG.md` "Bone hierarchy").
 5. Tracks target joints only, matching `tests/pilot_reactions_test.gd:53-58`.
 6. Mesh primitives keep the baseline's attribute sets (`JOINTS_0`, `WEIGHTS_0`, colour), triangle count and draw count.
 7. Size: GLB at most 1,024 KB; animation data at most 300 KB. (Raised from 640 KB on 18 Oct 2026 for the model polish, tools/blender/POLISH.md: a soft-toy pilot body carries about 6,000 to 7,000 vertices, about 470 KB of mesh.)
@@ -405,11 +405,11 @@ The pilot hangs directly under Pod (`hero_assets.gd:526`), so hand and control s
 
 ### 7.1 A rendered strip per clip
 
-`tools/blender/render_pilot_clips.py -- <pilot> [--clip <name>]`, new in PE-0. It imports the shipped pilot GLB and the pilot's shell GLB, seats the pilot at identity under Pod (`PILOT-RIG.md:11`), and renders from the reimported bytes, as `render_pilot_reactions.py:1` does.
+`tools/blender/render_pilot_clips.py -- <pilot> [--clip <name>]`, new in PE-0. It imports the shipped pilot GLB and the pilot's shell GLB, seats the pilot at identity under Pod (`PILOT-RIG.md` "Import"), and renders from the reimported bytes, as `render_pilot_reactions.py:1` does.
 
 | Item | Value |
 | --- | --- |
-| Rows | Row 1: the resting chase camera (7.5-unit arm, 65-degree vertical field of view, pitch -0.30, anchor height 0.8, `PILOT-RIG.md:58`), Core visible. Row 2: a three-quarter front close-up, 2.6 m, 35 degrees, Core hidden so the pose reads |
+| Rows | Row 1: the resting chase camera (7.5-unit arm, 65-degree vertical field of view, pitch -0.30, anchor height 0.8, `PILOT-RIG.md` "Reproduce"), Core visible. Row 2: a three-quarter front close-up, 2.6 m, 35 degrees, Core hidden so the pose reads |
 | Frames | Every clip: 5 per row. Collapse each consecutive run of equal key poses, ignoring `frame` and `note`, to its first frame. Always include the first contact beat, identified by the clip's `contact.frame`, a key's `contact` field or its contact note. Fill the other cells evenly from the remaining beats in time order. With fewer than 5 beats, use even frame spacing while retaining the first contact beat. Loops include their end beat to show the seam |
 | Cell size | 480 by 360 px, with a 24 px label band (clip, frame, seconds) |
 | Strip size | 2,400 by 768 px for every clip, so width does not reveal whether it loops |
@@ -513,7 +513,7 @@ The projection scales each pilot's measured rate (Tarn 10.6 KB per second of ani
 
 **Runtime.** Today the animator stops between clips (`hero_assets.gd:605`). With a base loop, one AnimationPlayer and one 25-bone Skeleton3D update every frame for the player's pilot, plus one on the class card. That is small next to the ball budget in `ROSTER-LOOK.md` sections 5 and 8. PE-INT measures it against the pre-wave base on card 1 under the 1.3x rule; absolute frame times come only from Andrew's display. The mecha motion code adds tweens on a handful of nodes and must not add a light or a per-instance `material_override` (`ROSTER-LOOK.md` section 8).
 
-**Build cost.** CPU Blender at two threads under a 12 GiB cap, as `PILOT-RIG.md:72` records. Strips are the only GPU work.
+**Build cost.** CPU Blender at two threads under a 12 GiB cap, as `PILOT-RIG.md` "Evidence and limits" records. Strips are the only GPU work.
 
 ## 10. Risks, with the cheapest check
 

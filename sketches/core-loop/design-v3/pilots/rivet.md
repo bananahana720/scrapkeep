@@ -354,7 +354,7 @@ All run headless through `npm run sketch:smoke -- --sketch core-loop --test <nam
 | `tests/audio_cue_resolution_test.gd` | re-pin | `rivet_line_punch` and `rivet_line_arrive` resolve |
 | `tests/combat_codex_test.gd`, `tests/codex_coverage_test.gd` | pass | The two Rivet rows open once on their scripted triggers |
 | `tests/bot_six_runner_gunner_test.gd` | the bot win | At least 3 of 4 seeds win (`tests/bot_six_pilots_test.gd:12-13`). Each winning run casts slot 2 and slot 3 at least once and fires at least one ultimate (B4's acceptance) |
-| `tests/posture_bands_test.gd`, `tests/alpha_posture_bands_test.gd` | must stay in band | The grown band stays at 25 s or more (SKILL-BAR section 11). If a band moves, re-pin with a dated header and a `docs/decisions.tsv` row |
+| `tests/posture_bands_test.gd`, `tests/alpha_posture_bands_test.gd` | must stay in band | The grown band stays at 25 s or more (SKILL-BAR section 11). If a band moves, re-pin with a `docs/decisions.tsv` row |
 
 Bot hands for Rivet in `tools/bot_driver.gd` (B4 owns the shared helpers): cast slot 2 through `_cast(1, 0.6)` when 4 or more machines stand within 12 m, or at once mid-sprint with Hip Fire. Cast slot 3 when latched on a machine with 2 or more others within 8 m beyond it along the cable, or before a planned bite on a wall over 15 m away. Q through `_ultimate_hands()`, aiming the beam at the nearest group of 3 or more.
 
