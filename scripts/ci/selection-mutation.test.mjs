@@ -70,6 +70,23 @@ test("selection mutation proof: a changed world script runs a test that scans sr
   );
 });
 
+test("selection mutation proof: a display change runs the tests that reach display settings only through the game", () => {
+  const { picked } = selectTests(buildIndex(sketchDir), ["src/presentation/display.gd"]);
+  const reached = [
+    "tests/settings_rows_test.gd",
+    "tests/ui_settings_paged_test.gd",
+    "tests/menu_structure_test.gd",
+    "tests/ui_pause_menu_test.gd",
+    "tests/presentation_comfort_test.gd",
+    "tests/active_flashes_test.gd",
+  ];
+  assert.deepEqual(
+    reached.filter((name) => !picked.has(name)),
+    [],
+    "each needs `# fast-lane sources: res://src/presentation/display.gd` on line 2",
+  );
+});
+
 test("selection mutation proof: the unit suite, which lists tests/unit/, is a folder guard because its cases scan src", () => {
   const index = buildIndex(sketchDir);
   const { picked } = selectTests(index, ["src/world/camp_sandbox.gd"]);
