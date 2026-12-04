@@ -192,7 +192,7 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_row = EventKinds.REACTIONS[reaction]
 	_react_start = _react_pose
 	_react_direction = Vector3(direction.x, 0.0, direction.z).normalized()
-	_react_speed = _knocked_speed()
+	_react_speed = knocked_speed()
 	_react_time = 0.0
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
@@ -208,7 +208,7 @@ func _on_reaction_hit(enemy: Node3D, hit: String, _force: float) -> void:
 	if _reaction_handed:
 		_reaction_handed = false
 		return
-	var away := _knock if _knocked_speed() > 0.0 else global_position - _reaction_ball()
+	var away := _knock if knocked_speed() > 0.0 else global_position - _reaction_ball()
 	react(String(EventKinds.impact(hit)["react"]), away)
 
 
@@ -268,7 +268,7 @@ func _update_reaction(delta: float) -> void:
 			var progress := clampf((_react_time - recovery) / (_react_duration - recovery), 0.0, 1.0)
 			var angle := peak * (1.0 - smoothstep(0.0, 1.0, progress))
 			if float(_react_row["tumble"]) > 0.0:
-				var knock_share := clampf(_knocked_speed() / maxf(_react_speed, 0.001), 0.0, 1.0)
+				var knock_share := clampf(knocked_speed() / maxf(_react_speed, 0.001), 0.0, 1.0)
 				angle *= knock_share
 				angle += deg_to_rad(float(_react_row["tumble"])) * scale_angle * sin(PI * progress) * knock_share
 			elif float(_react_row["overshoot"]) > 0.0:
@@ -283,7 +283,7 @@ func _update_reaction(delta: float) -> void:
 	var tilt := Transform3D.IDENTITY
 	var turn := Transform3D.IDENTITY
 	if _gait != null and reaction_pivot != null and not _dead:
-		var walking := is_on_floor() and _knocked_speed() < 1.0
+		var walking := is_on_floor() and knocked_speed() < 1.0
 		_gait.step(delta, self, velocity, half_height, walking, get_floor_normal() if walking else Vector3.UP, radius)
 		tilt = _gait.tilt
 		turn = _gait.turn
@@ -582,7 +582,7 @@ func _flat_to_ball() -> Vector3:
 
 
 func can_rally() -> bool:
-	return not _dead and not winding_up() and _knocked_speed() < RALLY_INTERRUPT_KNOCK
+	return not _dead and not winding_up() and knocked_speed() < RALLY_INTERRUPT_KNOCK
 
 
 func rally_to(spot: Vector3, seconds: float) -> bool:
@@ -619,7 +619,7 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 
 
 func _move(delta: float, desired: Vector3) -> void:
-	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
+	if knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
@@ -643,14 +643,14 @@ func _move(delta: float, desired: Vector3) -> void:
 	_rescue()
 
 
-func _knocked_speed() -> float:
+func knocked_speed() -> float:
 	if _knock.x == 0.0 and _knock.z == 0.0:
 		return 0.0
 	return Vector2(_knock.x, _knock.z).length()
 
 
 func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+	if _dead or _walled_knock == knocks or knocked_speed() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -678,7 +678,7 @@ func _rings_out(grounded: bool) -> bool:
 	if _dead or not ring_outs_here():
 		_ring_from = INF
 		return false
-	var knocked := _knocked_speed() >= 1.0
+	var knocked := knocked_speed() >= 1.0
 	if _ring_from == INF:
 		if knocked and grounded:
 			_ring_from = global_position.y

@@ -243,7 +243,7 @@ func _physics_process(delta: float) -> void:
 		_draw_tethers()
 		return
 	if _overtime_active:
-		if _knocked_speed() >= OVERTIME_INTERRUPT_KNOCK or _overtime_damage >= OVERTIME_INTERRUPT_DAMAGE:
+		if knocked_speed() >= OVERTIME_INTERRUPT_KNOCK or _overtime_damage >= OVERTIME_INTERRUPT_DAMAGE:
 			_interrupt_overtime()
 		else:
 			_overtime_t += delta

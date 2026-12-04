@@ -194,9 +194,9 @@ func _physics_process(delta: float) -> void:
 			var seek := _seek(to_ball)
 			_move(delta, _ramp(delta, Vector3.ZERO if stunned() or open else _roam(seek)))
 			_strode()
-			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
+			if _gait != null and not stunned() and knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and _wants_attack(seek):
+			if not stunned() and not open and _rest <= 0.0 and knocked_speed() < 1.0 and _wants_attack(seek):
 				if AttackBudget.ask(self):
 					_warn(seek)
 			else:
@@ -209,7 +209,7 @@ func _physics_process(delta: float) -> void:
 				tele.set_progress(_warn_progress())
 			if tele == null:
 				_end()
-			elif _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:
+			elif knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:
 				_stagger()
 			elif _t >= warn_seconds:
 				last_warn = _t
@@ -223,7 +223,7 @@ func _physics_process(delta: float) -> void:
 			var asks := []
 			if broken_by != "":
 				asks.append(BREAK_PRIORITY)
-			if _knocked_speed() >= interrupt_speed():
+			if knocked_speed() >= interrupt_speed():
 				asks.append(KNOCK_PRIORITY)
 			if resolve_interrupt(asks) >= 0 or not _live(delta) or _t >= live_seconds:
 				_end()
@@ -239,7 +239,7 @@ func _ramp(delta: float, desired: Vector3) -> Vector3:
 
 func _strode() -> void:
 	var moved := Vector3(velocity.x, 0.0, velocity.z)
-	if _knocked_speed() >= 1.0 or moved.length() < _stride.length():
+	if knocked_speed() >= 1.0 or moved.length() < _stride.length():
 		_stride = moved
 
 

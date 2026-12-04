@@ -264,7 +264,7 @@ func knock(direction: Vector3, force: float) -> void:
 		ignored_seconds = 0.0
 	knocks += 1
 	var push := Vector3(direction.x, 0.0, direction.z).normalized() * force / weight
-	if push.length() > _knocked_speed():
+	if push.length() > knocked_speed():
 		_knock = push
 
 

@@ -3895,9 +3895,9 @@ func _pin_step(enemies: Array) -> void:
 			if _clock - float(_pinned[key]) > 3.0:
 				_pinned.erase(key)
 	for carrier in enemies:
-		if not _pinnable(carrier) or not (carrier is EnemyBase or carrier.has_method("_knocked_speed")):
+		if not _pinnable(carrier) or not (carrier is EnemyBase or carrier.has_method("knocked_speed")):
 			continue
-		var speed: float = carrier._knocked_speed()
+		var speed: float = carrier.knocked_speed()
 		if speed <= Weapons.PIN_MIN_SPEED:
 			continue
 		var heading := Vector3(carrier.velocity.x, 0.0, carrier.velocity.z)

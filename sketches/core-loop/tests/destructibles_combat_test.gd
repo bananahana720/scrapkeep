@@ -266,14 +266,14 @@ func _synergy() -> void:
 	_ctx.break_props(at, 6.0, "slam")
 	_t.eq("synergy the piece broke", d.state_of("p"), "shattered")
 	var struck_carrier: bool = carrier.knocks > 0
-	var speed: float = carrier._knocked_speed() if struck_carrier else 0.0
+	var speed: float = carrier.knocked_speed() if struck_carrier else 0.0
 	_t.check("synergy a machine a shard struck leaves the shatter as a knocked body", struck_carrier and speed > 0.0, "%.2f m/s" % speed)
 	var before := _pins
 	carrier.position = victim.position - Vector3(0.8, 0.0, 0.0)
 	carrier.velocity = Vector3(Weapons.PIN_MIN_SPEED + 4.0, 0.0, 0.0)
 	_combat._pin_step([carrier, victim])
 	_t.check("synergy the pin chain reads a debris-knocked machine like any other (a pin lands)", _pins > before,
-		"%d pins, %.1f m/s" % [_pins - before, carrier._knocked_speed()])
+		"%d pins, %.1f m/s" % [_pins - before, carrier.knocked_speed()])
 	_clear_machines()
 	_drop_fixture()
 	await physics_frame

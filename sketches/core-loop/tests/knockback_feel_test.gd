@@ -271,12 +271,12 @@ func _ram_case(speed: float, heft: float) -> void:
 	var origin: Vector3 = enemy.global_position
 	var hp0: float = enemy.hp
 	await _roll_in(speed, [enemy])
-	var knock: float = enemy._knocked_speed() if is_instance_valid(enemy) else 0.0
+	var knock: float = enemy.knocked_speed() if is_instance_valid(enemy) else 0.0
 	var peak := knock
 	for i in roundi(FLY_SECONDS * Engine.physics_ticks_per_second):
 		await physics_frame
 		if is_instance_valid(enemy):
-			peak = maxf(peak, enemy._knocked_speed())
+			peak = maxf(peak, enemy.knocked_speed())
 	var moved := 0.0
 	if is_instance_valid(enemy):
 		var d: Vector3 = enemy.global_position - origin
@@ -350,7 +350,7 @@ func _haul_case(from: float, heft: float) -> void:
 	var peak := 0.0
 	for t in roundi(FLY_SECONDS * Engine.physics_ticks_per_second):
 		await physics_frame
-		peak = maxf(peak, target._knocked_speed())
+		peak = maxf(peak, target.knocked_speed())
 	var d: Vector3 = target.global_position - origin
 	var b: Vector3 = behind.global_position - behind_origin
 	_emit({"case": "haul", "from": from, "heft": heft, "closing": snappedf(_closing, 0.1), "knock": snappedf(peak, 0.1),
@@ -383,7 +383,7 @@ func _smash_case(closing: float, heft: float) -> void:
 		await physics_frame
 		for j in ring.size():
 			if is_instance_valid(ring[j]):
-				peaks[j] = maxf(peaks[j], ring[j]._knocked_speed())
+				peaks[j] = maxf(peaks[j], ring[j].knocked_speed())
 	var fly := []
 	for j in ring.size():
 		var d: Vector3 = ring[j].global_position - origins[j] if is_instance_valid(ring[j]) else Vector3.ZERO

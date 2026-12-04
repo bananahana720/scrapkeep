@@ -151,7 +151,7 @@ func _check_heavy() -> void:
 	var e := _spawn("chaser", Vector3(0, 0, -4))
 	e.weight = 3.0
 	_spawner().strike(e, "ram", RAM)
-	_t.check("heavy: knocked past INTERRUPT", e._knocked_speed() >= Chaser.INTERRUPT, str(e._knocked_speed()))
+	_t.check("heavy: knocked past INTERRUPT", e.knocked_speed() >= Chaser.INTERRUPT, str(e.knocked_speed()))
 	_clear()
 
 

@@ -73,7 +73,7 @@ func _knockback() -> void:
 		enemy.hp = 1000.0
 		current[0] = id
 		combat.deal_hit(enemy, kinds[id], DAMAGE, Vector3.RIGHT, shoves[id], "", "", sources.get(id, ""))
-		moved[id] = enemy._knocked_speed()
+		moved[id] = enemy.knocked_speed()
 		i += 1
 	_game.events.enemy_struck.disconnect(note)
 	_check("the impact key rides its own hit", keys.get("overdrive", "?") == "overdrive" and keys.get("discharge", "?") == "burst"

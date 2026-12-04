@@ -412,7 +412,7 @@ class _DuckCarrier extends Node3D:
 	func knock(_dir: Vector3, _force: float) -> void:
 		pass
 
-	func _knocked_speed() -> float:
+	func knocked_speed() -> float:
 		return speed
 
 
@@ -487,9 +487,9 @@ func _check_live_combat_and_vfx() -> void:
 
 	var chaser = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.6))
 	chaser.set_physics_process(false)
-	_t.eq("enemy: zero knock speed returns 0.0", chaser._knocked_speed(), 0.0)
+	_t.eq("enemy: zero knock speed returns 0.0", chaser.knocked_speed(), 0.0)
 	chaser._knock = Vector3(3.0, 9.0, 4.0)
-	_t.near("enemy: horizontal knock speed ignores y", chaser._knocked_speed(), 5.0)
+	_t.near("enemy: horizontal knock speed ignores y", chaser.knocked_speed(), 5.0)
 	chaser._knock = Vector3.ZERO
 
 	var scatter := EnemyMotion.scatter(chaser, "chaser", Vector3.FORWARD)

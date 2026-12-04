@@ -91,11 +91,11 @@ func _run() -> void:
 		await physics_frame
 	crew.knock(Vector3.LEFT, 12.0 * crew.weight)
 	await physics_frame
-	_t.check("the knock carried it", crew._knocked_speed() >= 1.0, "%.2f" % crew._knocked_speed())
+	_t.check("the knock carried it", crew.knocked_speed() >= 1.0, "%.2f" % crew.knocked_speed())
 	var after_knock := -1.0
 	for i in 120:
 		await physics_frame
-		if crew._knocked_speed() < 1.0:
+		if crew.knocked_speed() < 1.0:
 			# The tick after the knock hands control back to the crew.
 			await physics_frame
 			after_knock = Vector2(crew.velocity.x, crew.velocity.z).length()
