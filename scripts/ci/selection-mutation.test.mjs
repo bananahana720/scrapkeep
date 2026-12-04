@@ -218,6 +218,26 @@ test("selection mutation proof: park data change triggers map-standard PATH_RULE
   assert.ok(parkSel.picked.has("tests/park_rhythm_test.gd"));
 });
 
+test("selection mutation proof: a change to any park file or a stage page runs the park schema test", () => {
+  const index = buildIndex(sketchDir);
+  const parks = [...index.files.keys()]
+    .filter((file) => /^src\/world\/park\/park_[^/]*\.json$/.test(file))
+    .sort();
+  assert.deepEqual(parks, [
+    "src/world/park/park_crown.json",
+    "src/world/park/park_dam.json",
+    "src/world/park/park_flume.json",
+    "src/world/park/park_islands.json",
+    "src/world/park/park_pit.json",
+    "src/world/park/park_sinkhole.json",
+    "src/world/park/park_test.json",
+  ]);
+  const missing = [...parks, "design-v3/park/stages/1-park_dam.md"].filter(
+    (file) => !selectTests(index, [file]).picked.has("tests/park_schema_test.gd"),
+  );
+  assert.deepEqual(missing, []);
+});
+
 test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
   const index = buildIndex(sketchDir);
   const guards = folderGuards(index);

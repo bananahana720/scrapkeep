@@ -125,6 +125,7 @@ export const PATH_RULES = [
       "tests/park_field_posts_test.gd",
       "tests/park_dressing_pin_test.gd",
       "tests/park_props_test.gd",
+      "tests/park_schema_test.gd",
       "tests/spillway_finds_test.gd",
     ],
   },
