@@ -5,6 +5,7 @@ export const meta = {
 }
 const UNITS = args.units
 const ROUND = args.round
+const SCOPE_ROUND = args.scopeRound ?? args.round
 const BRIEFS = args.briefs
 const SCOPES = args.scopes
 const CODE = args.code
@@ -23,7 +24,7 @@ Repository: /Users/hanabanana/projects/scrapkeep/artifacts/local/wt-entropy/brie
 
 Read in full:
 1. The brief: \`git show ${BRIEFS}:project-guide/handoff/shared/structure-sweep/briefs/r${ROUND}-${u}.md\`. If its base SHA differs from ${CODE}, ignore that mismatch.
-2. Its scope page, which the brief cites: \`git show ${SCOPES}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${ROUND}-${u}.md\`
+2. Its scope page, which the brief cites: \`git show ${SCOPES}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${SCOPE_ROUND}-${u}.md\`
 3. The rules page section the brief names: \`git show ${CODE}:project-guide/handoff/STRUCTURE-SWEEP.md\` (section "Rules for every writer").
 The code is at commit ${CODE} (read with \`git show ${CODE}:<path>\` or \`git grep -n -P ... ${CODE} -- <path>\`; never -E with \\b).
 
