@@ -10,8 +10,13 @@ if isinstance(rows, str):
     rows = json.loads(rows)
 
 
+def defuse(text):
+    parts = str(text).split("`")
+    return "`".join(part if k % 2 else part.replace("](", "]\\(") for k, part in enumerate(parts))
+
+
 def bullets(items):
-    return "\n".join(f"- {i}" for i in items) if items else "- (none)"
+    return "\n".join(f"- {defuse(i)}" for i in items) if items else "- (none)"
 
 
 for row in rows:
@@ -23,9 +28,9 @@ A read-only scout scoped this unit and a second read-only agent tried to break t
 
 ## The scout's scope
 
-**Unit.** {s["unit"]}
+**Unit.** {defuse(s["unit"])}
 
-**Why.** {s["why"]}
+**Why.** {defuse(s["why"])}
 
 **Files it would change.**
 {bullets(s["files_owned"])}
@@ -39,7 +44,7 @@ A read-only scout scoped this unit and a second read-only agent tried to break t
 **Left, with reasons.**
 {bullets(s["leave"])}
 
-**Done looks like.** {s["done"]}
+**Done looks like.** {defuse(s["done"])}
 
 **Focused tests.**
 {bullets(s["focused_tests"])}
@@ -63,7 +68,7 @@ A read-only scout scoped this unit and a second read-only agent tried to break t
 **Overlap with the unit in flight.**
 {bullets(c["overlap_with_inflight"])}
 
-**The plan the check recommends.** {c["better_plan"]}
+**The plan the check recommends.** {defuse(c["better_plan"])}
 
 **What the brief must carry.**
 {bullets(c["must_add_to_brief"])}
