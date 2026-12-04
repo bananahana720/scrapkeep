@@ -360,16 +360,16 @@ test("selection mutation proof: every file the registry names with a function or
   );
 });
 
-test("selection mutation proof: every test a change outside tests/ plans at tier 0 has a timing row", () => {
+test("selection mutation proof: every test a change to anything but a top-level test plans at tier 0 has a timing row", () => {
   const index = buildIndex(sketchDir);
   const { picked } = selectTests(
     index,
-    [...index.files.keys()].filter((file) => !file.startsWith("tests/")),
+    [...index.files.keys()].filter((file) => !isTopLevelTest(file)),
   );
   const tierZero = [...picked].filter(([, row]) => row.tier === 0).map(([test]) => test);
   assert.ok(
     tierZero.length > 0,
-    "expected a change outside tests/ to plan at least one tier 0 pick",
+    "expected a change to anything but a top-level test to plan at least one tier 0 pick",
   );
   const missing = tierZero.filter((test) => typeof realTimings[test] !== "number").sort();
   assert.deepEqual(
