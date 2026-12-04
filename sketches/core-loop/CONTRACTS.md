@@ -122,6 +122,7 @@ These fields and methods are readable:
 - `class_def`, a `ClassDef` resource with `id`, `display_name`, `weapon_id`, `special_id`, `color` and `pitch`.
 - `death_save_hook` (Callable() -> the hull to live on at, or 0.0 when no earned save is held; run once per lethal hit before `player_died`), the `death_saved(hp)` signal it raises and the `death_save_spent` run-doc field (once per run, survives a save and Continue, never goes back to false), like `ward_hook` and `deflect_hook` beside it in `run_state.gd`.
 - `run_id`, `stage`, `hp`, `max_hp`, `cogs` (the spend wallet), `scrap` (the old wallet, now a tally nothing in build spends), `mass`, `parts` (an array of part ids, one entry per stack), `panels` (mounted grey panel ids), `consumables` / `consumable_slots`, `bonus_cores`, `kills`, `events_won`, `run_time`, `stage_time`, `retries` and `metrics` / `_snapshot` extra state (including `hotwire`).
+- `stash`, a dictionary where game modules keep per-run state of their own (`Consumables`' duplicator and overload fuse, `Companion`'s salvage state (the Cog Scoop streak and the Cartridge Caddy prints), `TradePockets`' contracts). It is never saved: `begin()` empties it, and neither `snapshot()` / `restore()` nor the entrance doc carries it.
 - `heft()`, which is `1 + mass * HEFT_PER_MASS + HEFT_PER_PART * parts.size() + panels.size() * Panels.PANEL_MASS * HEFT_PER_MASS`, currently `1 + mass/450 + 0.2 * parts.size() + panel_heft` (`armor_mode` omits `HEFT_PER_PART * parts.size()` while keeping `panel_heft`).
 - `heft_class()`, which returns 1 to 5 (classes start at heft 1.0, 1.5, 2.2, 3.2 and 4.6), and `heft_progress()`, the share of the way to the next class.
 - `gate_tier_bonus()`, which returns 0, 1 or 2 for 0, 1 or 2+ bonus cores. Build reads it when it builds its offers.
@@ -562,7 +563,7 @@ Build owns the items, their triggers, the run and difficulty clocks, and Moss's 
 | `trigger_stats()` | `{passes, fired, refused, max_same_kind, leaked}` |
 | `has_perk(id)` | `lens` (hint marks name the synergy) or `par` (the par ghost) |
 | `set_modifiers({"scrapless": bool, "par": bool})` | the class screen calls it before `choose_class`; it applies at `run_started` |
-| `run_tags()`, `scrapless()` | the run's modifier tags; also on `ctx.run.get_meta("run_tags")` |
+| `run_tags()`, `scrapless()` | the run's modifier tags |
 | `clock_record()` | the clock record below |
 | `clock_paused()` | true while the ball is in Moss's bay |
 | `shop` | the shop economy below |
@@ -620,7 +621,7 @@ These rows are for shop and item facts that are not bus signals: `shop_entered`,
 ### Requested shared-file changes (W4 handback — partial integration)
 
 1. **`run_state.gd`.** `remove_part(part_id, reason)` has landed (`run_state.gd`); `refund_scrap(amount)` and `part_lost` remain pending (shop still skips selling pattern parts where noted).
-2. **`run_log.gd` / `build.gd`.** `build.run_tags()` / `run_tags` metadata is wired on `build.gd`; check `run_log.gd` serialization when extending logging.
+2. **`run_log.gd` / `build.gd`.** `build.run_tags()` is wired on `build.gd`; check `run_log.gd` serialization when extending logging.
 3. **World's director.** `shop.clock_paused()` / `build.clock_paused()` landed; confirm director pause integration alongside `ctx.world` if modifying clocks.
 4. **Combat.** `pattern.gd` transformer rows `fan_spread` and `helix_drill` have landed; `spawner.extend_cloak(seconds)` remains unimplemented (guarded by `has_method("extend_cloak")` in `build.gd` / `item_effects.gd`).
 5. **Movement.** `player.set_vault_cooldown_scale(s)` and `player.set_vault_charges(n)` remain unimplemented (guarded by `has_method` checks in `build.gd`). Five parts wait on unbuilt seams (`extend_cloak`, `set_vault_*`) and stay gated until they exist.

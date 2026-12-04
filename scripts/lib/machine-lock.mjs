@@ -74,8 +74,12 @@ function slotsAhead(directory, own) {
     const dir = path.join(directory, name);
     try {
       if (Date.now() - statSync(dir).mtimeMs < STALE_CLAIM_MS) {
-        if (name < own && processLive(readFileSync(path.join(dir, name), "utf8")) === true)
-          ahead = Math.max(ahead, Number(TICKET.exec(name)?.[1] ?? Infinity));
+        const ticket = TICKET.exec(name);
+        if (
+          (!ticket || name < own) &&
+          processLive(readFileSync(path.join(dir, name), "utf8")) === true
+        )
+          ahead = Math.max(ahead, Number(ticket?.[1] ?? Infinity));
         continue;
       }
       releaseSlot(dir, name);

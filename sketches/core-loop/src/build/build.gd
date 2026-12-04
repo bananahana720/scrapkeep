@@ -909,7 +909,6 @@ func _on_run_started(_class_id_value: String) -> void:
 	clock.begin_run(_next_modifiers)
 	if ctx.codex != null:
 		clock.load_best(ctx.codex.storage_dir.path_join("runs.ndjson"), Engine.physics_ticks_per_second)
-	ctx.run.set_meta("run_tags", clock.tags())
 	_sync_scrap_flags()
 	_apply_route()
 	_grant_companion_stub()

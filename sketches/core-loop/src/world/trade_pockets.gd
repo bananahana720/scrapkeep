@@ -315,10 +315,10 @@ static func _contract_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.stash.get(CONTRACT_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		raw = {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
-		run.set_meta(CONTRACT_META, raw)
+		run.stash[CONTRACT_META] = raw
 	return raw
 
 
@@ -326,7 +326,7 @@ static func contract_status(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	var raw = run.stash.get(CONTRACT_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		return {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
 	return {

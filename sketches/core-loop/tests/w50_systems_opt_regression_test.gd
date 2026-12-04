@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const Companion := preload("res://src/core/companion.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -139,10 +140,35 @@ func _test_run_state_ingots_and_overrides() -> void:
 		bad_doc["scrap_ingots"] = {key: 1}
 		_t.eq("scrap_ingots tier %s in entrance doc rejected" % key, RunState.validate_entrance_doc(bad_doc), "invalid scrap_ingots tier: %s" % key)
 	_t.eq("a retry restores every ingot tier", restored_ingots, {1: 2, 2: 1, 3: 0})
+	_t.eq("the run is at stage 1 before the next begin()", run.stage, 1)
+	var ctx = preload("res://src/core/context.gd").new()
+	ctx.run = run
+	Consumables.fire_w50(Consumables.DUPLICATOR_SPOOL, ctx, null, Vector3.ZERO)
+	Consumables.fire_w50(Consumables.OVERLOAD_FUSE, ctx, null, Vector3.ZERO)
+	_check(Consumables.duplicator_armed(run) and Consumables.overload_armed(run),
+		"the duplicator and the overload fuse arm on a real run")
+	_check(bool(TradePockets.sign_overtime_contract(run).get("ok", false)) and bool(TradePockets.contract_status(run)["overtime_signed"]),
+		"the overtime contract signs on a real run")
+	var scoop := Companion.new()
+	scoop.acquire("cog_scoop")
+	scoop.acquire("ram_prow")
+	_t.eq("cog_scoop assembles with ram_prow", scoop.assemble(["cog_scoop", "ram_prow"]), "")
+	var scoop_doc := scoop.to_dict()
+	run.companion = scoop_doc.duplicate(true)
+	Companion.on_salvage_kill(run)
+	_t.eq("two salvage kills make a streak of 2", int(Companion.on_salvage_kill(run).get("streak", -1)), 2)
 	run.add_ingots(3, 4)
 	run.begin(def)
 	_t.eq("begin() resets every ingot tier", run.scrap_ingots(), {1: 0, 2: 0, 3: 0})
 	_t.eq("begin() leaves no ingots in the save", run.ingots_to_doc(), {"1": 0, "2": 0, "3": 0})
+	_check(not Consumables.duplicator_armed(run) and not Consumables.overload_armed(run),
+		"begin() disarms the duplicator and the overload fuse")
+	var fresh_contract := TradePockets.contract_status(run)
+	_check(not bool(fresh_contract["overtime_signed"]) and not bool(fresh_contract["overtime_settled"])
+			and not bool(fresh_contract["auction_spent"]) and int(fresh_contract["auctions_won"]) == 0,
+		"begin() clears the overtime contract")
+	run.companion = scoop_doc.duplicate(true)
+	_t.eq("begin() restarts the salvage streak", int(Companion.on_salvage_kill(run).get("streak", -1)), 1)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
@@ -283,8 +309,8 @@ func _test_live_game_wiring() -> void:
 	_check(int(cap_res.get("hits", 0)) >= 1, "Blasting Cap hits Warden cleanly without type error")
 
 	var pre_status := TradePockets.contract_status(game.run)
-	_check(not game.run.has_meta(TradePockets.CONTRACT_META) and not bool(pre_status["overtime_signed"]) and not bool(pre_status["auction_spent"]),
-		"TradePockets.contract_status() is read-only and does not mutate run meta")
+	_check(not game.run.stash.has(TradePockets.CONTRACT_META) and not bool(pre_status["overtime_signed"]) and not bool(pre_status["auction_spent"]),
+		"TradePockets.contract_status() is read-only and does not mutate the run stash")
 	var sign_res := TradePockets.sign_overtime_contract(game.run)
 	_check(bool(sign_res.get("ok", false)) and bool(TradePockets.contract_status(game.run)["overtime_signed"]),
 		"Overtime Contract signs and reflects in contract_status()")

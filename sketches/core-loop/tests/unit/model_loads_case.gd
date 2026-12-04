@@ -58,9 +58,9 @@ static func is_model_read(call: String, rest: String, names: Dictionary, names_m
 	var tail: String = parsed["tail"]
 	if tail.begins_with("as "):
 		cast = tail.substr(3).get_slice(" ", 0).get_slice(")", 0).strip_edges()
-	var type := String(args[1]).trim_prefix("\"").trim_suffix("\"") if args.size() > 1 else ""
-	if type != "":
-		cast = type
+	var type := String(args[1]) if args.size() > 1 else ""
+	if type.length() > 2 and type.begins_with("\"") and type.ends_with("\""):
+		cast = type.substr(1, type.length() - 2)
 	var known := _resolve(args[0], names, 0)
 	if known == "glb":
 		return true
@@ -137,6 +137,7 @@ func run(t) -> void:
 	_write(good.path_join("c.gd"), "func h(path):\n\tvar a := (load(path) as PackedScene).instantiate()\n\tload(path)\n\tload(\"res://s.tscn\") as PackedScene\n")
 	_write(good.path_join("d.gd"), "func d(path):\n\tResourceLoader.load(path, \"PackedScene\")\n\tResourceLoader.load(path, \"PackedScene\", ResourceLoader.CACHE_MODE_IGNORE)\n\tResourceLoader.load(path, \"Material\")\n\tResourceLoader.load(path, \"\")\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n")
 	_write(good.path_join("e.gd"), "func e(path):\n\tModelFile.scene(path)\n\tResourceLoader.load_threaded_request(path)\n\tResourceLoader.load_threaded_get(path)\n\tload(path)\n\tload(path) as Material\n\tResourceLoader.load(path, \"Texture2D\")\n\tResourceLoader.load_threaded_request(path, \"Material\")\n\tload(\"res://s.tscn\")\n")
+	_write(good.path_join("g.gd"), "const KIT := \"res://k.glb\"\n\nfunc g(path, hint):\n\tResourceLoader.load(path, hint) as PackedScene\n\tResourceLoader.load(path, hint)\n\tResourceLoader.load(path, hint) as Material\n")
 	_write(plain.path_join("f.gd"), "func f(path):\n\tload(path)\n\tthing.ModelFile.scene(path)\n")
 	_write(bare.path_join("notes.txt"), "load(\"res://k.glb\")\n")
 	_write(blank.path_join("blank.gd"), "")
@@ -148,6 +149,7 @@ func run(t) -> void:
 	t.eq("a scene read counts in a file naming no glb, and a bare read or a named non-glb scene does not", scratch.get(good.path_join("c.gd"), 0), 1)
 	t.eq("a load whose type argument is PackedScene counts in a file naming no model; another type, an empty type, a bare threaded read and a bare load do not", scratch.get(good.path_join("d.gd"), 0), 2)
 	t.eq("in a file that calls ModelFile, a bare threaded request, its get and a bare load count; another type, a cast to another type and a named non-glb scene do not", scratch.get(good.path_join("e.gd"), 0), 3)
+	t.eq("an unquoted type argument leaves the cast alone: in a file naming a glb, a scene cast and a bare load count, a cast to another type does not", scratch.get(good.path_join("g.gd"), 0), 2)
 	rec = Recorder.new()
 	scratch = reads(rec, [plain])
 	t.check("a scan that finds no file naming a model fails", rec.failed.has("the model read scan finds files that name a model"), str(rec.failed))
@@ -170,7 +172,7 @@ func run(t) -> void:
 	t.check("a pattern that does not compile fails the model read scan", rec.failed.has("source scan pattern compiles"), str(rec.failed))
 	t.eq("a pattern that does not compile finds no reader", scratch, {})
 
-	for path in [good.path_join("a.gd"), good.path_join("b.gd"), good.path_join("c.gd"), good.path_join("d.gd"), good.path_join("e.gd"), plain.path_join("f.gd"), bare.path_join("notes.txt"), blank.path_join("blank.gd")]:
+	for path in [good.path_join("a.gd"), good.path_join("b.gd"), good.path_join("c.gd"), good.path_join("d.gd"), good.path_join("e.gd"), good.path_join("g.gd"), plain.path_join("f.gd"), bare.path_join("notes.txt"), blank.path_join("blank.gd")]:
 		DirAccess.remove_absolute(path)
 	for dir in [good, bare, blank, plain, tmp]:
 		DirAccess.remove_absolute(dir)

@@ -270,6 +270,11 @@ static func _scene(path: String) -> PackedScene:
 static var _painted := {}
 
 
+static func reset_for_tests() -> void:
+	_rows.clear()
+	_painted.clear()
+
+
 static func _paint(root: Node) -> void:
 	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
