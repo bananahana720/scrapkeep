@@ -59,6 +59,9 @@ class FakeGame:
 	var run
 	var presentation
 
+	func audio():
+		return presentation.audio
+
 class FakeHud:
 	extends Control
 	var game

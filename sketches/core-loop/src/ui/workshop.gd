@@ -445,8 +445,7 @@ func _babble(fact: String, text: String, beat: int) -> void:
 
 
 func _audio():
-	var presentation = game.presentation if game != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	var audio = game.audio() if game != null else null
 	return audio if audio != null and audio.has_method("play") else null
 
 
