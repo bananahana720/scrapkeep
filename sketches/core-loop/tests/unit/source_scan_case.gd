@@ -128,6 +128,10 @@ func run(t) -> void:
 	t.eq("DECLARATION allows static, an annotation and indentation, and skips a comment",
 		vars.map(func(hit: RegExMatch) -> String: return hit.get_string(1)), ["plain", "inner", "shared", "shown", "ranged", "stacked"])
 
+	var readers := SourceScan.search(t, SourceScan.text(t, "res://tests/support/source_scan.gd"), SourceScan.DECLARATION + "func (\\w+)\\(t: T[,)]")
+	t.eq("every reader types its reporter as a T",
+		readers.map(func(hit: RegExMatch) -> String: return hit.get_string(1)), ["matching", "captures", "sources", "text", "search", "_compile", "_walk"])
+
 	got = _scan(["res://src/core"], "(?m)^func warden_fight_live\\b")
 	t.eq("a clean scan of src/core records no failure", got["failed"], [])
 	t.eq("a clean scan of src/core finds flow.gd", got["found"], ["res://src/core/flow.gd"])
