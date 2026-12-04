@@ -23,8 +23,8 @@ const prompt = (u) => `You check one writer brief before a writer starts on it. 
 Repository: /Users/hanabanana/projects/scrapkeep/artifacts/local/wt-entropy/briefs (a git worktree of the Scrapkeep repo). Prefix every shell line with \`export PATH=/opt/homebrew/bin:$PATH\`.
 
 Read in full:
-1. The brief: \`git show ${BRIEFS}:project-guide/handoff/shared/structure-sweep/briefs/r${ROUND}-${u}.md\`. If its base SHA differs from ${CODE}, ignore that mismatch.
-2. Its scope page, which the brief cites: \`git show ${SCOPES}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${SCOPE_ROUND}-${u}.md\`
+1. The brief: \`git show ${BRIEFS}:project-guide/handoff/shared/structure-sweep/briefs/r${ROUND}-${u.toLowerCase()}.md\`. If its base SHA differs from ${CODE}, ignore that mismatch.
+2. Its scope page, which the brief cites: \`git show ${SCOPES}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${SCOPE_ROUND}-${u.toLowerCase()}.md\`
 3. The rules page section the brief names: \`git show ${CODE}:project-guide/handoff/STRUCTURE-SWEEP.md\` (section "Rules for every writer").
 The code is at commit ${CODE} (read with \`git show ${CODE}:<path>\` or \`git grep -n -P ... ${CODE} -- <path>\`; never -E with \\b).
 
