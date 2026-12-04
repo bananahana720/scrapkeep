@@ -180,7 +180,10 @@ export function lexGd(source) {
       if (end < 0) end = text.length;
       const body = text.slice(i + 1, end);
       const pragmaMatch = /^\s*(smoke|lint):(.*)$/.exec(body);
-      if (pragmaMatch && (pragmaMatch[1] === "lint" || line <= 5)) {
+      if (
+        pragmaMatch &&
+        (pragmaMatch[1] === "lint" || (line <= 5 && (i === 0 || text[i - 1] === "\n")))
+      ) {
         tokens.push({
           kind: "PRAGMA",
           value: normalizePragma(pragmaMatch[1], pragmaMatch[2]),

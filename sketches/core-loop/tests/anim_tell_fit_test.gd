@@ -158,10 +158,10 @@ func _controls() -> void:
 # Brindle (boss_brindle.glb). boss_rules.gd windows; clips cued by boss.gd (ship.cue, :591).
 func _brindle() -> void:
 	var b := M + "bosses/boss_brindle.glb"
-	_tell(b, "crane_warn", Rules.CRANE_WARN, "boss_rules.gd:48 CRANE_WARN", ["covers", "fits"])
-	_tell(b, "charge_warn", Rules.CHARGE_WARN, "boss_rules.gd:92 CHARGE_WARN", ["covers", "fits"])
-	_tell(b, "drone_deploy", Rules.DRONE_WARN, "boss_rules.gd:84 DRONE_WARN", ["covers", "fits"])
-	_tell(b, "slag_warn", Rules.SLAG_WARN, "boss_rules.gd:69 SLAG_WARN, 9 s clip = warn + live", ["covers"])
+	_tell(b, "crane_warn", Rules.CRANE_WARN, "boss_rules.gd CRANE_WARN", ["covers", "fits"])
+	_tell(b, "charge_warn", Rules.CHARGE_WARN, "boss_rules.gd CHARGE_WARN", ["covers", "fits"])
+	_tell(b, "drone_deploy", Rules.DRONE_WARN, "boss_rules.gd DRONE_WARN", ["covers", "fits"])
+	_tell(b, "slag_warn", Rules.SLAG_WARN, "boss_rules.gd SLAG_WARN, 9 s clip = warn + live", ["covers"])
 	# key: the throat reaches its held pose on SLAG_WARN (brindle_animation.py:20,157: keyed 0 ->
 	# up .25 at 2.5 -> held to 8.5). The importer resamples, so read the pose, not a key: it must be
 	# within a millimetre of the held value at SLAG_WARN and still well short of it (over 1 cm) halfway there.
@@ -178,11 +178,11 @@ func _brindle() -> void:
 			_gate("boss_brindle slag_warn key", at_warn.distance_to(held) <= EPS and before.distance_to(held) > 0.01,
 				"throat %.4f m from its held pose at SLAG_WARN %.1f s, %.4f m at half" % [at_warn.distance_to(held), Rules.SLAG_WARN, before.distance_to(held)])
 		_gate("boss_brindle slag_warn live", covers(slag.length, Rules.SLAG_WARN + Rules.SLAG_LIVE - EPS),
-			"clip %.1f s holds warn + SLAG_LIVE %.1f s (boss_rules.gd:70)" % [slag.length, Rules.SLAG_WARN + Rules.SLAG_LIVE])
-	_peak("boss_brindle", "crane_warn", BossModel.blend_for("crane_warn"), Rules.CRANE_WARN, "boss_model.gd:158 BLENDS")
-	_peak("boss_brindle", "charge_warn", BossModel.blend_for("charge_warn"), Rules.CHARGE_WARN, "boss_model.gd:158 BLENDS")
-	_peak("boss_brindle", "slag_warn", BossModel.blend_for("slag_warn"), Rules.SLAG_WARN, "boss_model.gd:158 BLENDS")
-	_peak("boss_brindle", "drone_deploy", BossModel.blend_for("drone_deploy"), Rules.DRONE_WARN, "boss_model.gd:158 BLENDS")
+			"clip %.1f s holds warn + SLAG_LIVE %.1f s (boss_rules.gd)" % [slag.length, Rules.SLAG_WARN + Rules.SLAG_LIVE])
+	_peak("boss_brindle", "crane_warn", BossModel.blend_for("crane_warn"), Rules.CRANE_WARN, "boss_model.gd BLENDS")
+	_peak("boss_brindle", "charge_warn", BossModel.blend_for("charge_warn"), Rules.CHARGE_WARN, "boss_model.gd BLENDS")
+	_peak("boss_brindle", "slag_warn", BossModel.blend_for("slag_warn"), Rules.SLAG_WARN, "boss_model.gd BLENDS")
+	_peak("boss_brindle", "drone_deploy", BossModel.blend_for("drone_deploy"), Rules.DRONE_WARN, "boss_model.gd BLENDS")
 
 
 func _wardens() -> void:
@@ -194,7 +194,7 @@ func _wardens() -> void:
 			continue
 		# The swarm's `pulse` is the 2.0 s charge then the 0.4 s slam (hero_assets.gd:46-47), so
 		# it covers the telegraph but is longer than it.
-		_tell(glb, clip, window, "warden.gd:71 PULSE_TELEGRAPH", ["covers"] if kind == "swarm" else ["covers", "fits"])
+		_tell(glb, clip, window, "warden.gd PULSE_TELEGRAPH", ["covers"] if kind == "swarm" else ["covers", "fits"])
 		# No blend rule for the Wardens (coordinator ruling): a blend as long as the telegraph
 		# still has the body near peak displacement 0.6 s before the strike (measured on the Mind,
 		# 91% vs 82% at blend 0.5); unit A2 owns that read with a displacement test.
@@ -204,17 +204,17 @@ func _wardens() -> void:
 # Warden's charge (:113-117) and FLOOR_CLIPS on the floor drop (:17, :119-125).
 func _waking() -> void:
 	for glb in [M + "bosses/boss_waking_base.glb", M + "bosses/boss_waking_kit.glb"]:
-		_tell(glb, "pulse_warn", WardenCls.PULSE_TELEGRAPH, "warden.gd:71 PULSE_TELEGRAPH", ["covers", "fits"])
+		_tell(glb, "pulse_warn", WardenCls.PULSE_TELEGRAPH, "warden.gd PULSE_TELEGRAPH", ["covers", "fits"])
 		for pair in WakingDress.FLOOR_CLIPS:
-			_tell(glb, pair[0], WakingBoss.FLOOR_WARN, "waking.gd:31 FLOOR_WARN", ["covers", "fits"])
-	_peak("boss_waking", "pulse_warn", BossModel.blend_for("pulse_warn"), WardenCls.PULSE_TELEGRAPH, "boss_model.gd:159 BLENDS")
+			_tell(glb, pair[0], WakingBoss.FLOOR_WARN, "waking.gd FLOOR_WARN", ["covers", "fits"])
+	_peak("boss_waking", "pulse_warn", BossModel.blend_for("pulse_warn"), WardenCls.PULSE_TELEGRAPH, "boss_model.gd BLENDS")
 	for pair in WakingDress.FLOOR_CLIPS:
-		_peak("boss_waking", pair[0], BossModel.blend_for(pair[0]), WakingBoss.FLOOR_WARN, "boss_model.gd:160 BLENDS")
+		_peak("boss_waking", pair[0], BossModel.blend_for(pair[0]), WakingBoss.FLOOR_WARN, "boss_model.gd BLENDS")
 
 
 # Kill-first specials: the tell clip covers the sim's lead. The clips are authored to their
 # SOUND (kill_first_motion.py header), so only `covers` is a rule; the pairs are printed.
 func _kill_first() -> void:
-	_tell(M + "world_one/enemy_foreman.glb", "tell", ForemanCls.HORN_LEAD, "foreman.gd:33 HORN_LEAD", ["covers"])
-	_tell(M + "world_one/enemy_dispatcher.glb", "tell", DispatcherCls.WARN, "dispatcher.gd:53 WARN = SUCK + FLIGHT", ["covers"])
-	_tell(M + "world_one/enemy_splitter.glb", "tell", SplitterCls.POP_DELAY, "splitter.gd:52 POP_DELAY", ["covers"])
+	_tell(M + "world_one/enemy_foreman.glb", "tell", ForemanCls.HORN_LEAD, "foreman.gd HORN_LEAD", ["covers"])
+	_tell(M + "world_one/enemy_dispatcher.glb", "tell", DispatcherCls.WARN, "dispatcher.gd WARN = SUCK + FLIGHT", ["covers"])
+	_tell(M + "world_one/enemy_splitter.glb", "tell", SplitterCls.POP_DELAY, "splitter.gd POP_DELAY", ["covers"])

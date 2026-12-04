@@ -1,5 +1,4 @@
 extends SceneTree
-# fast-lane sources: res://src/world/park/park_dam.json res://src/world/park/park_flume.json
 
 const T := preload("res://tests/support/t.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")

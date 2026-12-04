@@ -18,8 +18,6 @@ extends SceneTree
 # the chaser is in the crowd. The curve itself is
 # checked as data: START at the beginning, never falling, never past LATE.
 # The count is read from each unit's own phase, not from the budget's groups.
-# The Warden and its posture fight are exempt: neither is a counter, and neither names the
-# budget.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
