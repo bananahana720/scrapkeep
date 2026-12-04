@@ -38,6 +38,7 @@ export const BASELINE_RULES = {
   L22: { shape: "keys" },
   L23: { shape: "keys" },
   L24: { shape: "keys" },
+  L27: { shape: "keys" },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -1776,6 +1777,37 @@ const builtScreenClass = new RegExp(
   `\\b(${BUILT_SCREEN_CLASSES.join("|")})\\s*\\.\\s*new\\s*\\(`,
   "g",
 );
+const DRAWING_CLASSES = [
+  "Label3D",
+  "CanvasItem",
+  "Node2D",
+  "ImageTexture",
+  "\\w+Mesh",
+  "SurfaceTool",
+];
+const widgetClass = new RegExp(
+  `\\b(?:${SCREEN_CLASSES.filter((name) => !DRAWING_CLASSES.includes(name)).join("|")})\\b`,
+  "g",
+);
+const WIDGET_FREE_DIRS = LAYERS.slice(
+  1,
+  LAYERS.findIndex((layer) => layer.includes("presentation")),
+).flat();
+
+function classFindings(files, rule, namesIn, message) {
+  const findings = [];
+  for (const file of files) {
+    let tripleQuote = null;
+    for (const line of codeLines(file.text)) {
+      const scanned = scanGdLine(line.raw, tripleQuote);
+      tripleQuote = scanned.tripleQuote;
+      const named = [...new Set(namesIn(scanned.code))];
+      if (named.length > 0)
+        findings.push(finding(rule, file.path, line.number, message(named, srcDir(file.path))));
+    }
+  }
+  return findings;
+}
 
 export function lintL23(files, dir = "core") {
   const mine = files.filter((file) => srcRelPattern.test(file.path) && srcDir(file.path) === dir);
@@ -1788,30 +1820,38 @@ export function lintL23(files, dir = "core") {
         `read no scripts under src/${dir}, so L23 checked nothing; run the lint from a full checkout`,
       ),
     ];
-  const findings = [];
-  for (const file of mine) {
-    let tripleQuote = null;
-    for (const line of codeLines(file.text)) {
-      const scanned = scanGdLine(line.raw, tripleQuote);
-      tripleQuote = scanned.tripleQuote;
-      const named = [
-        ...new Set([
-          ...(scanned.code.match(screenClass) ?? []),
-          ...[...scanned.code.matchAll(builtScreenClass)].map((match) => `${match[1]}.new()`),
-        ]),
-      ];
-      if (named.length > 0)
-        findings.push(
-          finding(
-            "L23",
-            file.path,
-            line.number,
-            `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
-          ),
-        );
-    }
-  }
-  return findings;
+  return classFindings(
+    mine,
+    "L23",
+    (code) => [
+      ...(code.match(screenClass) ?? []),
+      ...[...code.matchAll(builtScreenClass)].map((match) => `${match[1]}.new()`),
+    ],
+    (named) =>
+      `names ${named.join(", ")}, which only screen or drawing code needs; src/${dir} holds the facts and the state every part of the game shares (${LAYER_RECORD}).\n    Move the script up to presentation or ui, or build the thing there and hand in what it needs; never list the file`,
+  );
+}
+
+export function lintL27(files) {
+  const mine = files.filter(
+    (file) => srcRelPattern.test(file.path) && WIDGET_FREE_DIRS.includes(srcDir(file.path)),
+  );
+  if (mine.length === 0)
+    return [
+      finding(
+        "L27",
+        "sketches/core-loop/src",
+        1,
+        `read no scripts under ${WIDGET_FREE_DIRS.map((dir) => `src/${dir}`).join(", ")}, so L27 checked nothing; run the lint from a full checkout`,
+      ),
+    ];
+  return classFindings(
+    mine,
+    "L27",
+    (code) => code.match(widgetClass) ?? [],
+    (named, dir) =>
+      `names ${named.join(", ")}, which only screen code needs; src/${dir} sits below presentation and ui (${LAYER_RECORD}).\n    Build the widget in presentation or ui and hand in what it needs, or move the script up; never list the file`,
+  );
 }
 
 export function lintL17(file, text) {
@@ -2180,7 +2220,8 @@ export function lintSketch(sketch, repoRoot = root) {
   }
   const graph = buildScriptGraph(srcFiles);
   findings.push(...lintL16(srcFiles, graph));
-  if (sketch === "core-loop") findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles));
+  if (sketch === "core-loop")
+    findings.push(...lintL20(srcFiles, graph), ...lintL23(srcFiles), ...lintL27(srcFiles));
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
     const words = lintWords({
