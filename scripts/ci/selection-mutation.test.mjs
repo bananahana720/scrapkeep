@@ -70,6 +70,50 @@ test("selection mutation proof: a changed world script runs a test that scans sr
   );
 });
 
+test("selection mutation proof: each park file sound_twins_test reads runs sound_own_recipes_test, which reads them through it", () => {
+  const index = buildIndex(sketchDir);
+  const parks = [...index.files.keys()].filter(
+    (file) =>
+      /^src\/world\/park\/[^/]+\.json$/.test(file) &&
+      referrers(index, file).includes("tests/sound_twins_test.gd"),
+  );
+  assert.ok(parks.length > 0, "expected tests/sound_twins_test.gd to name at least one park file");
+  assert.deepEqual(
+    parks.filter(
+      (file) => !selectTests(index, [file]).picked.has("tests/sound_own_recipes_test.gd"),
+    ),
+    [],
+    "each needs to be named on the `# fast-lane sources:` line of tests/sound_own_recipes_test.gd",
+  );
+  assert.ok(
+    index.files.has("src/world/park/park_pit.json"),
+    "expected src/world/park/park_pit.json in the index",
+  );
+  assert.ok(
+    !selectTests(index, ["src/world/park/park_pit.json"]).picked.has(
+      "tests/sound_own_recipes_test.gd",
+    ),
+    "expected src/world/park/park_pit.json, which sound_twins_test does not read, not to pick tests/sound_own_recipes_test.gd",
+  );
+});
+
+test("selection mutation proof: a change to interact.gd or interactables.gd runs device_props_asset_test, which pins their source", () => {
+  const index = buildIndex(sketchDir);
+  const pinned = ["src/world/interact.gd", "src/world/interactables.gd"];
+  assert.deepEqual(
+    pinned.filter((file) => !index.files.has(file)),
+    [],
+    "expected both pinned files in the index",
+  );
+  assert.deepEqual(
+    pinned.filter(
+      (file) => !selectTests(index, [file]).picked.has("tests/device_props_asset_test.gd"),
+    ),
+    [],
+    "each needs its whole res:// path in INHERITED_PINS of tests/device_props_asset_test.gd",
+  );
+});
+
 test("selection mutation proof: a display change runs the tests that reach display settings only through the game", () => {
   const { picked } = selectTests(buildIndex(sketchDir), ["src/presentation/display.gd"]);
   const reached = [
