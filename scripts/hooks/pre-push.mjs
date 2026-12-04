@@ -351,7 +351,7 @@ export function executeHookPlan(
     readBaseline = (ref) => readBaselineAt(ref, { cwd }),
     readRenames = (base, head) => renamesSince(base, head, { cwd }),
     drift = () => [],
-    dated = () => ({ ok: true, ranLabels: [] }),
+    dated,
   } = {},
 ) {
   let ok = true;

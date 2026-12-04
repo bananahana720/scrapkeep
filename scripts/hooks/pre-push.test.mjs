@@ -255,6 +255,8 @@ test("evaluateHookOutcome waives OVER_BUDGET with PASS_UNDER_LOAD only when ok a
   assert.equal(failedHighLoad.status, "FAIL");
 });
 
+const noDatedRecords = () => ({ ok: true, ranLabels: [] });
+
 test("executeHookPlan runs all planned checks strictly with zero skipped checks and fails on missing bins", () => {
   const ran = [];
   const resAll = executeHookPlan(
@@ -273,6 +275,7 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
       exists: () => true,
       ensureModules: () => ({ ok: true }),
       readPushed: (_head, files) => files.map(() => ""),
+      dated: noDatedRecords,
       spawn: (cmd, args) => {
         ran.push([cmd, ...args]);
         return { status: ran.length === 1 ? 1 : 0 };
@@ -306,11 +309,13 @@ test("executeHookPlan runs all planned checks strictly with zero skipped checks 
       exists: () => false,
       ensureModules: () => ({ ok: false }),
       errLog: () => {},
+      dated: noDatedRecords,
       spawn: () => ({ status: 0 }),
     },
   );
   assert.equal(missingBins.ok, false);
   assert.deepEqual(missingBins.ranLabels, ["oxfmt/oxlint(missing)", "sketch:lint"]);
+  assert.throws(() => executeHookPlan([], {}), /dated is not a function/);
 });
 
 test("rangeBase is the remote tip for an update and the parent of the oldest unpushed commit for a new branch", () => {
@@ -359,6 +364,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: (line) => errors.push(line),
+    dated: noDatedRecords,
   });
   assert.equal(grown.ok, false);
   assert.deepEqual(grown.ranLabels, ["baseline"]);
@@ -367,6 +373,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: () => assert.fail("no growth to report"),
+    dated: noDatedRecords,
   });
   assert.equal(shrunk.ok, true);
   const swapErrors = [];
@@ -374,6 +381,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: (line) => swapErrors.push(line),
+    dated: noDatedRecords,
   });
   assert.equal(swapped.ok, false);
   assert.match(
@@ -384,6 +392,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames,
     errLog: () => assert.fail("an offence that moved with a split file inside its directory"),
+    dated: noDatedRecords,
   });
   assert.equal(split.ok, true);
   assert.deepEqual(asked, ["base..grown", "base..shrunk", "base..swapped", "base..split"]);
@@ -391,6 +400,7 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
     readBaseline: (ref) => lists[ref],
     readRenames: (base, head) => renames[head],
     errLog: () => assert.fail("a renamed file's entry is not growth"),
+    dated: noDatedRecords,
   });
   assert.equal(moved.ok, true);
 });
@@ -412,6 +422,7 @@ test("executeHookPlan compares a plan with its default-branch base too, once, wh
         return new Map();
       },
       errLog: (line) => errors.push(line),
+      dated: noDatedRecords,
     });
     return { ...ran, asked, errors: errors.join("\n") };
   };
@@ -475,6 +486,7 @@ const runPushed = (work, pushed, options = {}) =>
     spawn: quiet,
     ensureModules: () => {},
     errLog: () => {},
+    dated: noDatedRecords,
     ...options,
   });
 
