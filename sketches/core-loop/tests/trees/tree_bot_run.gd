@@ -20,12 +20,12 @@ func _seed() -> int:
 
 func _configure(driver) -> void:
 	_game.tuning.set_option("world_one_builds", "off")
-	driver.tree_policy = "random"
+	driver.tree_picker.policy = "random"
 	_game.events.tree_offered.connect(func(_c: String, depth: int, _ids: Array): _offered.append(depth))
 
 
 func _extra_checks() -> void:
-	var picks: Array[String] = _driver.tree_picks
+	var picks: Array[String] = _driver.tree_picker.picks
 	var cid: String = _driver.class_id()
 	# The alpha ruleset opens a pick at each class rise (PICK_ON_CLASS_UP): depth 1 at class select, then
 	# one more per class reached inside stage 1 and at its clear, up to UpgradeTree.DEPTHS. Class II

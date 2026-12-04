@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> bool:
 
 func _start_run() -> void:
 	_driver = BotDriver.new(_game, _policy, _seed)
-	_driver.tree_policy = ""
+	_driver.tree_picker.policy = ""
 	_game.workshop().armed = true
 	var events = _game.events
 	events.tree_offered.connect(func(_c: String, depth: int, _choices: Array):
