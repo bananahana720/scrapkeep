@@ -251,7 +251,7 @@ func _check_models() -> void:
 		_report(shell + " seated inside", pilot_far < 0.94, "pilot enclosed, radius %.3f" % pilot_far)
 		_report(shell + " gyro", pod.get_node_or_null("Gyro") != null, "independent gyro under upright Pod")
 		var off := slot_colors(scene, "paint").filter(func(c): return not _near_any(c, paint_set))
-		_report(shell + " paint", off.is_empty(), "paint vertex colours are petrol, iron oxide or bone (%d off)" % off.size())
+		_report(shell + " paint", off.is_empty(), "paint vertex colours are section 6 enamels (%d off)" % off.size())
 		scene.free()
 	var kest: Node = (load(MODELS + "shell_kest.glb") as PackedScene).instantiate()
 	_report("kest vane", kest.find_child("VaneL", true, false) != null and kest.find_child("VaneR", true, false) != null, "VaneL and VaneR hinge under Pod")
@@ -267,7 +267,7 @@ func _check_models() -> void:
 			var mi := chunks.find_child("chunk_%s_%d" % [size, v], true, false) as MeshInstance3D
 			_band("chunk_%s_%d" % [size, v], tris(mi.mesh) if mi != null else 0, CHUNK_TRIS[size])
 	var chunk_paint := slot_colors(chunks, "paint").filter(func(c): return not _near_any(c, paint_set))
-	_report("chunks paint", chunk_paint.is_empty(), "paint vertex colours are petrol, iron oxide or bone (%d off)" % chunk_paint.size())
+	_report("chunks paint", chunk_paint.is_empty(), "paint vertex colours are section 6 enamels (%d off)" % chunk_paint.size())
 	chunks.free()
 
 	var gate: Node = (load(MODELS + "reward_gate.glb") as PackedScene).instantiate()
