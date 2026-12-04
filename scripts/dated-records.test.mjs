@@ -309,7 +309,7 @@ test("--base with no value and every bad list shape exit 2", () => {
   withRepo((dir) => {
     const base = commit(dir, { [LIST_PATH]: list([PAGE]), [PAGE]: ENTRIES });
 
-    for (const args of [["--base"], ["--base="]]) {
+    for (const args of [["--base"], ["--base="], ["--base", "--head"]]) {
       const result = run(dir, ...args);
       assert.equal(result.code, 2, `${args}: ${result.out}`);
       assert.match(result.out, /could not run: bad arguments: --base requires a value/);

@@ -106,6 +106,9 @@ test("parseCliArgs parses flags, values, multi values, inline = syntax, position
   assert.throws(() => parseCliArgs(["--base"], spec), /--base requires a value/);
   assert.throws(() => parseCliArgs(["--base="], spec), /--base requires a value/);
   assert.throws(() => parseCliArgs(["--tag"], spec), /--tag requires a value/);
+  assert.throws(() => parseCliArgs(["--base", "--json"], spec), /^Error: --base requires a value$/);
+  assert.throws(() => parseCliArgs(["--tag", "-x"], spec), /^Error: --tag requires a value$/);
+  assert.equal(parseCliArgs(["--base=-1"], spec).base, "-1");
   assert.throws(() => parseCliArgs(["--bogus"], spec), /unknown argument: --bogus/);
   assert.throws(
     () => parseCliArgs(["extra"], { flags: { "--json": "json" } }),
