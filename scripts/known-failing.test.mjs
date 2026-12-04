@@ -310,11 +310,12 @@ test("a star never stands for a kill or an error line, and a check of stars alon
 const PLACEHOLDER = { d: "-?\\d+", f: "-?\\d+(?:\\.\\d+)?", s: "\\S+" };
 
 function printable(source, named) {
-  const piece = named
+  const pieces = named
     .split(/\d+|\*|: /)
     .map((part) => part.trim())
-    .sort((a, b) => b.length - a.length)[0];
-  if (piece.length >= 6 && source.includes(piece)) return true;
+    .filter(Boolean);
+  if (pieces.some((piece) => piece.length >= 6) && pieces.every((piece) => source.includes(piece)))
+    return true;
   for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)*%(?:[^"\\\n]|\\.)*)"/g)) {
     if (text.replace(/%(?:\.\d+)?[sdf]|\s/g, "").length < 4) continue;
     const head = text
@@ -351,14 +352,17 @@ test("a named check is printable only as its test prints it: typed placeholders,
   for (const bad of [
     "park_dam seed 1 ran clena",
     "camper seed 2 reported its arrivaXX",
+    "camper sede 2 reported its arrivals",
     "anything seed anything",
     "park_dam wave five",
     "park_dam wave 5 typo",
     "stage 1: completely invented check",
     "stage 1 calm",
     "camper seed 2, ",
+    "",
   ])
     assert.equal(printable(source, bad), false, bad);
+  assert.equal(printable("", "camper seed 2 reported its arrivals"), false);
 });
 
 test("the checked-in ledger has the check column, and every named check is text its test can print", () => {

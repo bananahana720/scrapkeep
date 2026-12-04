@@ -475,6 +475,31 @@ test("a push that changes a page selects the docs check even when the page is ch
   ]);
 });
 
+test("the dated-records step is named among the steps that read files on disk when the push differs from them", () => {
+  const { work, write, base, commit } = pushRepo();
+  write("tools/run.sh", "echo changed\n");
+  const head = commit("edit the tool");
+  write("tools/run.sh", "echo\n");
+  const [pushed] = pushedChanges([{ localSha: head, remoteSha: base }], { cwd: work });
+  assert.deepEqual(workingTreeDrift([pushed], { cwd: work }), ["tools/run.sh"]);
+  const notes = [];
+  const ran = runPushed(work, [pushed], {
+    spawn: () => ({ status: 0 }),
+    errLog: (line) => notes.push(line),
+    drift: () => workingTreeDrift([pushed], { cwd: work }),
+    dated: () => ({ ok: true, ranLabels: ["dated-records(1)"] }),
+  });
+  assert.deepEqual(ran, { ok: true, ranLabels: ["dated-records(1)"] });
+  assert.deepEqual(notes, [
+    "pre-push: dated-records(1) read the files on disk, which differ from what this push holds in 1 file(s): tools/run.sh",
+  ]);
+  assert.equal(
+    runPushed(work, [pushed], { dated: () => ({ ok: false, ranLabels: ["dated-records(1)"] }) }).ok,
+    false,
+  );
+  assert.deepEqual(runPushed(work, [pushed]), { ok: true, ranLabels: [] });
+});
+
 test("the formatter and the linter read the pushed script, not the working tree", () => {
   const { work, g, write, base, commit } = pushRepo();
   write("scripts/kept.mjs", BADLY_FORMATTED);
