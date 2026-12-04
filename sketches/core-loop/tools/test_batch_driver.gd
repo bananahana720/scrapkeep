@@ -187,8 +187,8 @@ func _reset() -> void:
 	Engine.max_fps = max_fps
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
-	Comfort.reduced_motion = false
-	FlashGuard.on = false
+	Comfort.reset_for_tests()
+	FlashGuard.reset_for_tests()
 	GraphicsPreset.reset_for_tests()
 	Density.reset_for_tests()
 	PickQuiet.reset_for_tests()
@@ -264,22 +264,20 @@ func _reset() -> void:
 	TeardownNoise.reset_for_tests()
 	ContentRegistry.reset_for_tests()
 	_clear_dir("user://test-%d" % OS.get_process_id())
-	SimClock.ticks = false
-	SimClock.threaded_in_bot_runs = false
-	Glyphs.device = "kbm"
-	SettingsPages.last_page = 0
-	StageLocks.active = true
+	SimClock.reset_for_tests()
+	Glyphs.reset_for_tests()
+	SettingsPages.reset_for_tests()
+	StageLocks.reset_for_tests()
 	Synergies.reset_for_tests()
-	EnemyMotion.headless_idle = false
-	EnemyClips.headless = false
-	WorldFx.current = null
-	WorldFxWord.quiet(false)
-	Footings.plant_ignore_lines = false
-	RescueSite.model_path = RescueSite.MODEL
-	RescueSite.scarf_path = RescueSite.SCARF
-	MusicRows.stem_dir = ""
-	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
-	QuietGun.housing_path = QuietGun.HOUSING
+	EnemyMotion.reset_for_tests()
+	EnemyClips.reset_for_tests()
+	WorldFx.reset_for_tests()
+	WorldFxWord.reset_for_tests()
+	Footings.reset_for_tests()
+	RescueSite.reset_for_tests()
+	MusicRows.reset_for_tests()
+	HighdraftFx.reset_for_tests()
+	QuietGun.reset_for_tests()
 	SfxBank.reset_for_tests()
 	MusicEngine.reset_for_tests()
 	MusicPrebake.reset_for_tests()

@@ -9,6 +9,10 @@ const MIN_PERIOD := 1.0 / 3.0
 static var on := false
 
 
+static func reset_for_tests() -> void:
+	on = false
+
+
 static func alpha(value: float) -> float:
 	return value * ALPHA_SHARE if on else value
 

@@ -46,6 +46,10 @@ const TABLE := {
 }
 
 
+static func reset_for_tests() -> void:
+	plant_ignore_lines = false
+
+
 static func fit(row: Dictionary, frame: Transform3D, at_origin: Transform3D, tiles: Array[Transform3D], ground: Callable, ridden := Callable()) -> Dictionary:
 	var recipe := String(row.get("recipe", ""))
 	if not TABLE.has(recipe) or not ground.is_valid():

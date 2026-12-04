@@ -57,6 +57,10 @@ var _death_direction := Vector3.ZERO
 var _holder: Node3D
 
 
+static func reset_for_tests() -> void:
+	headless = false
+
+
 static func active() -> bool:
 	return headless or not AppShell.headless()
 

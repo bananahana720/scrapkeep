@@ -60,6 +60,10 @@ var _pip_dark: StandardMaterial3D
 var overtime: Node3D
 
 
+static func reset_for_tests() -> void:
+	active = true
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "StageLocks"

@@ -50,6 +50,10 @@ static var _live_tags: Array = []
 static var _enemy_script: GDScript
 
 
+static func reset_for_tests() -> void:
+	headless_idle = false
+
+
 class ShiftOverTag extends Node3D:
 	var ground := Callable()
 	var velocity := Vector3.ZERO

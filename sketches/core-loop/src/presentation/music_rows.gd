@@ -235,6 +235,10 @@ static func resolve_manifest(manifest: String, sidecar_dir := "") -> String:
 static var stem_dir := ""
 
 
+static func reset_for_tests() -> void:
+	stem_dir = ""
+
+
 static func stem_file(manifest_file: String, file: String) -> String:
 	if stem_dir != "":
 		return stem_dir.path_join(manifest_file.get_base_dir().get_file()).path_join(file)

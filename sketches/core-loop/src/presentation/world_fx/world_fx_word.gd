@@ -14,6 +14,11 @@ var _age := 0.0
 var _drift := Vector3.ZERO
 
 
+static func reset_for_tests() -> void:
+	_hushed = false
+	_live.clear()
+
+
 static func stamp(parent: Node, word: String, at: Vector3, fill := Palette.LEDGER) -> Label3D:
 	var w: Label3D = load("res://src/presentation/world_fx/world_fx_word.gd").new()
 	w.text = word

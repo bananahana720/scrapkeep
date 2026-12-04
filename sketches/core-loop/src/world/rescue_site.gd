@@ -263,6 +263,11 @@ class Cage extends "res://src/world/device.gd":
 		owner_site.complete(quest)
 
 
+static func reset_for_tests() -> void:
+	model_path = MODEL
+	scarf_path = SCARF
+
+
 static func _scarf() -> Node3D:
 	var packed := ModelFile.kept(scarf_path)
 	if packed == null:

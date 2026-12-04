@@ -52,6 +52,10 @@ var _voice_of := {}
 var _wake_heard := 0.0
 
 
+static func reset_for_tests() -> void:
+	current = null
+
+
 static func install(parent: Node, world_index: int, is_low := false, is_reduced := false) -> Node3D:
 	var fx: Node3D = load("res://src/presentation/world_fx/world_fx.gd").new()
 	fx.name = "WorldFx"
