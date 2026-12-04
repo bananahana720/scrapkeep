@@ -9,7 +9,7 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const GUARDED := ["world/events/event_ground.gd", "world/park/park_map.gd", "world/park/park_schema.gd", "world/park/park_recipes.gd", "world/park/park_placement.gd",
 	"world/activity_view.gd", "world/event_director.gd", "world/park/park_terrain.gd", "presentation/park_sites.gd"]
 const PRELOAD_ALIAS := "const\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:?=\\s*preload\\(\"res://src/([a-z0-9_/]+\\.gd)\"\\)"
-const STRING_REACH := "\\.(?:get|set|call|callv|call_deferred|set_deferred|has_method)\\(\\s*[&^]?\"_[a-z]"
+const STRING_REACH := "\\.(?:get|get_indexed)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z](?=[\\w:]*[\"']\\s*\\))|\\.(?:set|set_indexed|call|callv|call_deferred|set_deferred|has_method)\\(\\s*(?:NodePath\\(\\s*)?[&^]?[\"']_[a-z]|Callable\\(\\s*(?!self\\s*,)[^,()]+,\\s*[&^]?[\"']_[a-z]|[\"']_[a-z]\\w*[\"']\\s+(?:not\\s+)?in\\s+(?!\\[)[A-Za-z_]"
 const HOST_REACH := "host\\._[a-z]|\\._sync_dressing\\b"
 
 
