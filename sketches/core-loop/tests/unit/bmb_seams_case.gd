@@ -45,7 +45,6 @@ const PROBE_PLANT := "\tball._" + "probe(Vector3.DOWN)\n\tvar p = ball.get(\"_" 
 const WARDEN_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock|charge_time|charge_len)\\b"
 const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\tvar spent = warden._" + "charge_time\n\tvar span = warden.get(\"_" + "charge_len\")\n\tvar spans = warden._charge_times\n\t# warden._" + "charging\n"
 const WARDEN_ALLOWED := {
-	"res://src/combat/warden_reactor.gd": ["charge_time"],
 	"res://tests/flume_line_posture_test.gd": ["charging", "charging"],
 	"res://tests/landing_shockwave_test.gd": ["charging"],
 	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charge_time", "charge_time", "charging"],

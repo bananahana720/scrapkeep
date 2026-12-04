@@ -189,9 +189,9 @@ func sheet_heft(warden, heft: float) -> float:
 	return maxf(heft, float(Run.HEFT_CLASS_AT[run.heft_class() - 1]))
 
 
-func on_charge(warden, seconds: float) -> void:
+func on_charge(warden, _seconds: float) -> void:
 	if _is_dam(warden):
-		warden._charge_time = maxf(0.0, warden.pulse_clock() - (warden.cycle_now() - seconds))
+		warden.carry_clock_into_charge()
 	if sheet_live():
 		sheet_left = 0.0
 		_close_sheet()
