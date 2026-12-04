@@ -83,9 +83,15 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
+	RosterDig.reset_drain()
 	_game.flow.enter_stage(3, Vector3.ZERO, false)
 	await physics_frame
 	_game.player.set_physics_process(false)
+	var drain_frames := 0
+	while not RosterDig.drain_complete() and drain_frames < 30:
+		await process_frame
+		drain_frames += 1
+	_t.check("entering a stage drains the dig roster's warm-up within 30 frames", RosterDig.drain_complete(), "frames=%d" % drain_frames)
 	var base := Vector3(-40.0, 120.0, 20.0)
 	var pad := StaticBody3D.new()
 	var col := CollisionShape3D.new()
