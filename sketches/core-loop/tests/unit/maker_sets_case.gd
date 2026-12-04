@@ -13,12 +13,12 @@ func run(t) -> void:
 	t.eq("maker fields are sound", MakerSets.validate(), [])
 	var items: Array = Items.TABLE.keys() + PartOffers.PATTERN_PARTS
 	t.eq("71 items", items.size(), 71)
-	t.check("every item has a maker", items.all(func(id): return MakerSets.SETS.has(MakerSets.maker_of(id))))
+	t.check("every item has a maker", items.all(func(id): return MakerSets.SETS.has(Parts.maker_of(id))))
 	t.check("every active has a maker", ActiveDefs.ROWS.keys().all(func(id): return MakerSets.SETS.has(String(ActiveDefs.row(id).get("maker", "")))))
-	t.eq("a generated recipe has no maker", MakerSets.maker_of("gen:weapon:rare:arc:on_hit"), "")
+	t.eq("a generated recipe has no maker", Parts.maker_of("gen:weapon:rare:arc:on_hit"), "")
 	var per := {}
 	for id in items:
-		per[MakerSets.maker_of(id)] = int(per.get(MakerSets.maker_of(id), 0)) + 1
+		per[Parts.maker_of(id)] = int(per.get(Parts.maker_of(id), 0)) + 1
 	for maker in MakerSets.SETS:
 		t.check("%s has pieces past its set" % maker, int(per.get(maker, 0)) > int(MakerSets.SETS[maker]["pieces"]), str(per.get(maker, 0)))
 

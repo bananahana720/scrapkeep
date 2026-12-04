@@ -692,7 +692,6 @@
     "sketches/core-loop/tests/park_anchor_corner_probe_test.gd"
   ],
   "L26": [
-    "sketches/core-loop/src/build/maker_sets.gd:maker_of",
     "sketches/core-loop/src/build/parts.gd:grapple_mutation",
     "sketches/core-loop/src/build/parts.gd:grapple_mutation_id_of",
     "sketches/core-loop/src/build/parts.gd:has_micro_mutation",
