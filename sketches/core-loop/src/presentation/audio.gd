@@ -42,6 +42,7 @@ const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
 const SpecialAudio := preload("res://src/presentation/special_audio.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 var _menu_sounds := MenuSounds.new()
 var _specials := {}
@@ -3886,7 +3887,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
-	var contact := kind in ["stomp", "ram", "slam"]
+	var contact := kind in BossAttacks.CONTACT_KINDS
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
 	if _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy))

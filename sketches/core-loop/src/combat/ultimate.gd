@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Stakes := preload("res://src/combat/stakes.gd")
 const BallTuning := preload("res://src/movement/tuning.gd")
 const Groups := preload("res://src/core/groups.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 const IDLE := "idle"
 const WINDUP := "windup"
@@ -259,7 +260,7 @@ func _check_full() -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind in ["stomp", "ram", "slam"]:
+	if kind in BossAttacks.CONTACT_KINDS:
 		var id := enemy.get_instance_id() if is_instance_valid(enemy) else 0
 		if _clock - float(_contact_at.get(id, -INF)) < CONTACT_GAP:
 			return
