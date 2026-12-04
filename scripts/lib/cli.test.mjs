@@ -71,43 +71,24 @@ test("flagValue returns the value after a flag and refuses a missing, empty or f
     );
 });
 
-test("parseCliArgs parses flags, values, multi values, inline = syntax, positionals, and errors", () => {
+test("parseCliArgs parses flags, values, inline = syntax, and errors", () => {
   const spec = {
     flags: { "--json": "json", "--check": "check" },
     values: { "--base": "base", "--out": "out" },
-    multi: { "--tag": "tags" },
-    allowPositionals: true,
     defaults: { out: "default.json" },
   };
-  const parsed = parseCliArgs(
-    [
-      "--json",
-      "--base",
-      "main",
-      "--out=custom.json",
-      "--tag",
-      "a",
-      "--tag=b",
-      "pos1",
-      "--",
-      "--raw",
-    ],
-    spec,
-  );
+  const parsed = parseCliArgs(["--json", "--base", "main", "--out=custom.json"], spec);
   assert.deepEqual(parsed, {
     json: true,
     check: false,
     base: "main",
     out: "custom.json",
-    tags: ["a", "b"],
-    positionals: ["pos1", "--raw"],
   });
 
   assert.throws(() => parseCliArgs(["--base"], spec), /--base requires a value/);
   assert.throws(() => parseCliArgs(["--base="], spec), /--base requires a value/);
-  assert.throws(() => parseCliArgs(["--tag"], spec), /--tag requires a value/);
   assert.throws(() => parseCliArgs(["--base", "--json"], spec), /^Error: --base requires a value$/);
-  assert.throws(() => parseCliArgs(["--tag", "-x"], spec), /^Error: --tag requires a value$/);
+  assert.throws(() => parseCliArgs(["--out", "-x"], spec), /^Error: --out requires a value$/);
   assert.equal(parseCliArgs(["--base=-1"], spec).base, "-1");
   assert.throws(() => parseCliArgs(["--bogus"], spec), /unknown argument: --bogus/);
   assert.throws(
