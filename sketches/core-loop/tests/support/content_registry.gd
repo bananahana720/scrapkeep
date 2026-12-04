@@ -29,6 +29,10 @@ const PartDef := preload("res://src/build/part_def.gd")
 
 const RULES := ["well_formed", "references", "reachable", "minimum_rows", "golden_hash"]
 const NUMBER := -1
+const EXCHANGE_LINE_WORD_CAP := 14
+const FIELD_NOTE_WORD_CAP := 40
+const INTRO_LINE_WORD_CAP := 12
+const CALL_LINE_WORD_CAP := 12
 const EVENT_SCHEMA := {"group": TYPE_STRING, "color": TYPE_COLOR, "shape": TYPE_STRING,
 	"sound": TYPE_STRING, "hud": TYPE_STRING, "objective": TYPE_STRING, "priority": TYPE_INT}
 const STATE_SCHEMA := {"color": TYPE_STRING, "motion": TYPE_STRING, "shape": TYPE_STRING,
@@ -322,12 +326,12 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 		"lore":
 			_ref(issues, name, id, "kind", row.kind, ["exchange", "field_note", "intro"])
 			_ref(issues, name, id, "zone", row.zone, ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"])
-			var cap: int = Lore.FIELD_NOTE_WORD_CAP
+			var cap: int = FIELD_NOTE_WORD_CAP
 			if row.kind == "exchange":
-				cap = Lore.EXCHANGE_LINE_WORD_CAP
+				cap = EXCHANGE_LINE_WORD_CAP
 				_shape(name, id, row, {"exchange": TYPE_STRING, "speaker": TYPE_STRING, "skippable": TYPE_BOOL}, issues)
 			elif row.kind == "intro":
-				cap = Lore.INTRO_LINE_WORD_CAP
+				cap = INTRO_LINE_WORD_CAP
 				_ref(issues, name, id, "subject", row.get("subject", ""), ["warden"] + Worlds.BOSSES.keys())
 				_intro_zone(issues, name, id, row)
 			_words(issues, name, id, row.text, 1, cap)
