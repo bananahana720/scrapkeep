@@ -174,8 +174,8 @@ export function batchableText(text) {
   return /^extends SceneTree$/.test(firstCode) && !isSolo(text) && !BATCH_SOLO.test(text);
 }
 
-export function batchable(source) {
-  return batchableText(codeOf(source, ".gd", "a test"));
+export function batchable(source, test) {
+  return batchableText(codeOf(source, ".gd", test));
 }
 
 export function takeBatchPacked(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {

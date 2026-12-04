@@ -620,7 +620,7 @@ export function commentReaders(files) {
       test,
       lost: [...before].filter((name) => !after.has(name)).sort(),
       gained: [...after].filter((name) => !before.has(name)).sort(),
-      batch: [batchableText(files.get(test)), batchable(files.get(test))],
+      batch: [batchableText(files.get(test)), batchable(files.get(test), test)],
       guard: [asIs.guards.has(test), code.guards.has(test)],
     };
   });
@@ -2164,7 +2164,7 @@ async function main() {
     options.batch &&
     !row.alone &&
     row.ms <= BATCH_TEST_MAX_MS &&
-    batchable(sourceOf(sketchDir, row.test));
+    batchable(sourceOf(sketchDir, row.test), row.test);
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
     const timeoutMs = rows.reduce(
