@@ -20,7 +20,7 @@ const REFERENCE = [
     bones: [77, 136],
     clip_s: [0.67, 1.83],
     tex: "2,048 (0 over)",
-    src: "ror2/production-budgets.md:37,52,65,79 (survivor, per piece)",
+    src: "ror2/production-budgets.md Parameters, Survivor rows (per piece)",
   },
   {
     group: "pilot (hero)",
@@ -29,7 +29,7 @@ const REFERENCE = [
     bones: [17, 20],
     clip_s: [0.8, 2.66],
     tex: "2,048",
-    src: "gunfire/production-budgets.md:36,53,68,84 (hero, per piece)",
+    src: "gunfire/production-budgets.md Parameters, Hero rows (per piece)",
   },
   {
     group: "pilot (hero)",
@@ -38,7 +38,7 @@ const REFERENCE = [
     bones: [47, 62],
     clip_s: [0.48, 1.72],
     tex: "4,096",
-    src: "roboquest/production-budgets.md:50,66,77,91 (whole asset)",
+    src: "roboquest/production-budgets.md Parameters, Hero rows (whole asset)",
   },
   {
     group: "enemy",
@@ -47,7 +47,7 @@ const REFERENCE = [
     bones: [35, 155],
     clip_s: [0.95, 2.85],
     tex: "2,048 (0 over)",
-    src: "ror2/production-budgets.md:38,53,66,80 (monster, per piece)",
+    src: "ror2/production-budgets.md Parameters, Monster rows (per piece)",
   },
   {
     group: "enemy",
@@ -56,7 +56,7 @@ const REFERENCE = [
     bones: [6, 49],
     clip_s: [1.07, 3.0],
     tex: "1,024",
-    src: "gunfire/production-budgets.md:37,54,69,85 (monster, per piece)",
+    src: "gunfire/production-budgets.md Parameters, Monster rows (per piece)",
   },
   {
     group: "enemy",
@@ -65,7 +65,7 @@ const REFERENCE = [
     bones: [27, 55],
     clip_s: [0.71, 1.62],
     tex: "4,096",
-    src: "roboquest/production-budgets.md:51,67,78,92 (whole asset)",
+    src: "roboquest/production-budgets.md Parameters, Enemy rows (whole asset)",
   },
   {
     group: "prop",
@@ -74,7 +74,7 @@ const REFERENCE = [
     bones: [44, 141],
     clip_s: [3.33, 5.0],
     tex: ">2,048 (3)",
-    src: "ror2/production-budgets.md:41,55,68,82 (prop or stage)",
+    src: "ror2/production-budgets.md Parameters, Prop or stage rows",
   },
   {
     group: "prop",
@@ -83,7 +83,7 @@ const REFERENCE = [
     bones: [2, 27],
     clip_s: null,
     tex: "8,192 (environment)",
-    src: "gunfire/production-budgets.md:41,56,71 (prop)",
+    src: "gunfire/production-budgets.md Parameters, Prop and Environment rows",
   },
   {
     group: "prop",
@@ -92,7 +92,7 @@ const REFERENCE = [
     bones: null,
     clip_s: null,
     tex: "4,096",
-    src: "roboquest/production-budgets.md:36,81 (prop, per piece)",
+    src: "roboquest/production-budgets.md Parameters, Prop and 'Terrain, basecamp, prop' rows (per piece)",
   },
 ];
 const GROUP_CATEGORY = { "pilot (hero)": "pilot", enemy: "enemy", prop: "prop" };
