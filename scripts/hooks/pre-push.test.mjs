@@ -642,7 +642,7 @@ function landingRepo() {
   const pushBaseline = (remoteRef, localSha, remoteSha = null) => {
     const pushed = pushedChanges(
       parsePushStdin(`refs/heads/local ${localSha} ${remoteRef} ${remoteSha ?? NO_SHA}`),
-      { cwd: work },
+      { cwd: work, errLog: assert.fail },
     );
     const errors = [];
     const ran = runPushed(work, pushed, {
