@@ -27,7 +27,6 @@ const ALONG_LINE := 0.55
 const PROMPT_REACH := 45.0
 
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
-const INGOT_NAMES := {1: "Common Scrap Ingot", 2: "Rare Scrap Ingot", 3: "Relic Scrap Ingot"}
 
 var _rng: RandomNumberGenerator
 var _class_id := ""
@@ -132,8 +131,6 @@ static func scrap_part(run, part_id: String, build = null) -> Dictionary:
 		"reason": "ok",
 		"part_id": part_id,
 		"tier": tier,
-		"rarity": String(INGOT_RARITY.get(tier, "common")),
-		"ingot_name": String(INGOT_NAMES.get(tier, "Scrap Ingot")),
 		"ingots": run.ingot_count(tier),
 	}
 
