@@ -1183,6 +1183,14 @@ test("L14 credits a reset made through a same-file call with a fixed argument", 
   assert.deepEqual(found(setter.replace("set_calm(false)", "set_calm(true)")), [
     `L14 ${key("flow")} 1`,
   ]);
+  assert.deepEqual(
+    found(setter.replace("0.35 if on else 1.0", "2.0 if on else 1.0 if true else 0.5")),
+    [],
+  );
+  assert.deepEqual(
+    found(setter.replace("0.35 if on else 1.0", "2.0 if on else 0.5 if true else 1.0")),
+    [`L14 ${key("flow")} 1`],
+  );
 
   const passThrough =
     "static var last := 1.0\nstatic func reset_for_tests() -> void:\n\tpublish(1.0)\nstatic func publish(value: float) -> void:\n\tlast = value\n";
@@ -1215,6 +1223,29 @@ test("L14 credits a reset made through a same-file call with a fixed argument", 
   const paramClear =
     "static var _cache := {}\nstatic func reset_for_tests() -> void:\n\t_wipe(_cache)\nstatic func _wipe(d: Dictionary) -> void:\n\td.clear()\n";
   assert.deepEqual(found(paramClear), []);
+  assert.deepEqual(found(paramClear.replace("_wipe(_cache)", "_wipe(self._cache)")), []);
+  const sameName = paramClear
+    .replace("_wipe(d:", "_wipe(_cache:")
+    .replace("\td.clear()", "\t_cache.clear()");
+  assert.deepEqual(found(sameName), []);
+  assert.deepEqual(found(sameName.replace("_wipe(_cache)\n", "_wipe(absf(1.0))\n")), [
+    `L14 ${key("_cache")} 1`,
+  ]);
+  const shadowed =
+    "static var _cache := {}\nstatic var _rows := {}\nstatic func reset_for_tests() -> void:\n\t_wipe(_rows)\nstatic func _wipe(_cache: Dictionary) -> void:\n\t_cache.clear()\n";
+  assert.deepEqual(found(shadowed), [`L14 ${key("_cache")} 1`]);
+  assert.deepEqual(
+    found(shadowed.replace("_wipe(_cache:", "_wipe(d:").replace("\t_cache.clear()", "\td.clear()")),
+    [`L14 ${key("_cache")} 1`],
+  );
+  assert.deepEqual(
+    found(
+      shadowed
+        .replace("_wipe(_cache: Dictionary)", "_wipe(d: Dictionary, _cache := {})")
+        .replace("\t_cache.clear()", "\td.clear()\n\t_cache.clear()"),
+    ),
+    [`L14 ${key("_cache")} 1`],
+  );
 
   const innerClass =
     "static var last := 1.0\nclass Row:\n\tfunc publish(value: float, scale: float) -> void:\n\t\tpass\nstatic func reset_for_tests() -> void:\n\tpublish(1.0, 0.5)\nstatic func publish(scale: float, value: float) -> void:\n\tlast = value\n";
