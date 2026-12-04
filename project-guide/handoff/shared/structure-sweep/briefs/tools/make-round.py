@@ -26,7 +26,7 @@ LONG = (
     "Never end your turn while a command you started still runs. Your shell tool may stop a command after ten minutes. "
     "If a command can run longer than that, start it with `nohup <command> > artifacts/local/<name>.log 2>&1 &`, note its process id (`echo $!`), "
     "and wait for it with `caffeinate -w <process id>` started as a background shell task with a long timeout (your shell tool's `run_in_background` with a timeout up to 7200000 ms), then wait on that task with your host's background-wait tool (`t3_background_wait` in T3 Code) before you do anything that needs its result; a plain foreground wait is cut at ten minutes, and `sketch:fast` calls took 17 to 35 minutes on 4 December 2026, mostly waiting for a machine slot. "
-    "When you need both the plain `sketch:fast` call and an extra `--test` call, start both from one script file so they queue side by side. Read the log once the process has exited."
+    "When you need both the plain `sketch:fast` call and an extra `--test` call, start both from one script file so they queue side by side. Read the log once the process has exited. This background wait replaces the foreground `caffeinate -w` wait that the rules page's hard limits describe."
 )
 
 DELETE = (
