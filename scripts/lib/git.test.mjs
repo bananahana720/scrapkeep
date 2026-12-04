@@ -106,6 +106,15 @@ test("git hands a failed call's exit status and output on the error, and both he
     () => git(["grep", "x"], { spawn: () => failed }),
     (error) => error.status === 1 && error.stdout === "partial\n" && error.stderr === "no match\n",
   );
+  for (const [stdout, message] of [
+    [Buffer.from("partial\n"), /^Error: git cat-file blob abc failed: partial$/],
+    [Buffer.alloc(0), /^Error: git cat-file blob abc failed: $/],
+  ])
+    assert.throws(
+      () =>
+        git(["cat-file", "blob", "abc"], { spawn: () => ({ status: 128, stdout, stderr: "" }) }),
+      message,
+    );
   const seen = [];
   const spawn = (_cmd, _args, opts) => {
     seen.push(opts);
