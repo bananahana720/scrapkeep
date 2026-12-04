@@ -1153,12 +1153,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadButton:
 		var pad_key := pad_screen_key(event)
-		if pad_key != KEY_NONE and _screen_key(pad_key):
+		if pad_key != KEY_NONE and screen_key(pad_key):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if _screen_key(event.physical_keycode):
+	if screen_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()
 		return
 	if _dev_key(event.physical_keycode):
@@ -1210,7 +1210,7 @@ static func _launch_flag(flag: String) -> bool:
 	return CliFlags.has_flag(flag, true)
 
 
-func _screen_key(key: int) -> bool:
+func screen_key(key: int) -> bool:
 	if launch_take != null and launch_take.busy():
 		return true
 	match flow.state_name():

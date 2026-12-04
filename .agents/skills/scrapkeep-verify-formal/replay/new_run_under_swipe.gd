@@ -37,7 +37,7 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	flow.press_start()
 	await _frames(2)
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	await _frames(2)
 	print("step 0: state %s stage %d parts %s" % [flow.state_name(), _game.run.stage, str(_game.run.parts)])
 	# GateTaken: a hand on the controls, so the swipe is live.

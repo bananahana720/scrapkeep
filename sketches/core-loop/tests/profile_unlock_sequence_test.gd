@@ -167,7 +167,7 @@ func _gate(label: String, fresh: Array) -> bool:
 		var def = flow.classes[i]
 		if _game.pilot_unlocked(def):
 			continue
-		_game._screen_key(KEY_1 + i)
+		_game.screen_key(KEY_1 + i)
 		_t.check("%s locked %s key starts nothing" % [label, def.id], flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
 		_click(cards[i])
 		_t.check("%s locked %s click starts nothing" % [label, def.id], flow.state_name() == "class_select" and not flow.in_play(), flow.state_name())
@@ -175,7 +175,7 @@ func _gate(label: String, fresh: Array) -> bool:
 		var i := _index(id)
 		for how in ["key", "click"]:
 			if how == "key":
-				_game._screen_key(KEY_1 + i)
+				_game.screen_key(KEY_1 + i)
 			else:
 				_click(_game.screens.class_cards()[i])
 			_t.check("%s %s %s starts" % [label, id, how], flow.in_play() and _game.run.class_def.id == id, flow.state_name())
@@ -207,7 +207,7 @@ func _back_to_select(label: String) -> bool:
 	for i in 120:
 		await physics_frame
 		if _game.flow.state_name() == "dead":
-			_game._screen_key(KEY_C)
+			_game.screen_key(KEY_C)
 			return await _settle_select(label)
 	_t.check("%s run ends after damage" % label, false, _game.flow.state_name())
 	return false

@@ -23,7 +23,7 @@ CONSTANTS
   VanishGuard,     \* flow's tick calls _warden_vanished for a sealed stage with no Warden
   EndGuard,        \* flow._on_player_died returns unless in_play
   BusyRefuses,     \* game.play_launch_take returns false while the swipe node is busy
-  SwipeOwnsKeys,   \* game._screen_key and screens._input swallow every screen key while the swipe is busy
+  SwipeOwnsKeys,   \* game.screen_key and screens._input swallow every screen key while the swipe is busy
   \* An assumption about time, which this model does not count. TRUE: a Warden cannot be broken while a
   \* swipe is still on screen (a swipe lasts under 3 s; the WIND, COVER, HOLD and REVEAL constants in
   \* launch_take.gd). FALSE explores the untimed case and is expected to fail.

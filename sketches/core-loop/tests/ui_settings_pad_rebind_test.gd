@@ -83,7 +83,7 @@ func _run() -> void:
 	await _frames(5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	_game._screen_key(KEY_S)
+	_game.screen_key(KEY_S)
 	_page = _game.screens.settings_page()
 	_page.show_page(1)
 	_t.check("the settings page is open on Controls", _game.screens.settings_open() and _page.current_page() == "controls", "page %s" % _page.current_page())

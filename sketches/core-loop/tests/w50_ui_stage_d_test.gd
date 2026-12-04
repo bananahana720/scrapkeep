@@ -174,7 +174,7 @@ func _check_overlay_viewport_bounds() -> void:
 		Push.key(root, KEY_ESCAPE)
 		await _frames(4)
 
-		_game._screen_key(KEY_A)
+		_game.screen_key(KEY_A)
 		await _frames(4)
 		var ach = screens.achievements_page()
 		_t.check("Achievements footer stays visible after Work Orders and Logbook at %s" % res,
@@ -216,13 +216,13 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 	await _frames(2)
 
 	# Camp Hub walk: dispatch (camp_shift_board) and logbook (camp_tarp) stations reachable.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	var hub = _game.camp_hub
 	_t.check("camp hub registers dispatch and logbook zones", hub.zone_ids().has("dispatch") and hub.zone_ids().has("logbook"))
 	await _put_in("dispatch")
 	_t.check("dispatch station prompt shows Work orders", hub.card_for("dispatch") != null and hub.card_for("dispatch").text == "Work orders")
-	_game._screen_key(KEY_O)
+	_game.screen_key(KEY_O)
 	await _frames(2)
 	_t.check("O at dispatch station opens Work Orders over walk", screens.work_orders_open() and screens.walking() and not screens.walk_live())
 	Push.key(root, KEY_ESCAPE)
@@ -231,14 +231,14 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 
 	await _put_in("logbook")
 	_t.check("logbook station prompt shows Logbook", hub.card_for("logbook") != null and hub.card_for("logbook").text == "Logbook")
-	_game._screen_key(KEY_L)
+	_game.screen_key(KEY_L)
 	await _frames(2)
 	_t.check("L at logbook station opens Logbook over walk", screens.logbook_open() and screens.walking() and not screens.walk_live())
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(2)
 	_t.check("pad B returns from Logbook to walk", not screens.logbook_open() and screens.walk_live())
 
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(2)
 
 

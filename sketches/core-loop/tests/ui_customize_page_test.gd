@@ -53,7 +53,7 @@ func _run() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 	profile.unlock_pilot("runner_gunner")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames()
 	await _enter_lockers()
 	var camp = screens.camp_page()
@@ -64,7 +64,7 @@ func _run() -> void:
 		_game.free()
 		quit(_t.verdict())
 		return
-	_game._screen_key(KEY_C)
+	_game.screen_key(KEY_C)
 	await _frames()
 	_t.check("CUS-4 C opens Customize", page.is_visible_in_tree() and screens.camp_open())
 	_t.eq("focus starts on pilot", page.focused_id(), "pilot")
@@ -118,7 +118,7 @@ func _run() -> void:
 	await _frames()
 	_t.check("CUS-4 Esc returns to camp without closing it", not page.visible and screens.camp_open() and screens.walk_live() and camp._strip.visible)
 	_t.check("Back returns the walk, not the title", not screens._actions.visible and not entry.visible)
-	_game._screen_key(KEY_C)
+	_game.screen_key(KEY_C)
 	await _frames()
 	_t.check("C in the zone opens Customize again", page.is_visible_in_tree())
 	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 7): mouse first. A click on a slot row
@@ -149,7 +149,7 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames()
 	_t.check("pad B returns to camp", not page.visible and screens.camp_open())
-	_game._screen_key(KEY_C)
+	_game.screen_key(KEY_C)
 	await _frames()
 	_action("ui_cancel")
 	await _frames()

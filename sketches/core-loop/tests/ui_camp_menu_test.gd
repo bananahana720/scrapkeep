@@ -67,8 +67,8 @@ func _put_in(id: String) -> void:
 
 func _reopen(screens) -> void:
 	if screens.camp_open():
-		_game._screen_key(KEY_K)
-	_game._screen_key(KEY_K)
+		_game.screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 
 
 func _line_with(lines: PackedStringArray, prefix: String) -> String:
@@ -137,7 +137,7 @@ func _run() -> void:
 	_t.check("Continue or Start stays first on the title", first.action == "continue" or first.action == "start", first.action)
 
 	# K opens and closes.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K opens the camp", screens.camp_open() and screens.overlay_open(), "")
 	_t.eq("the camp's title reads CAMP", screens._title.text, "CAMP")
@@ -151,32 +151,32 @@ func _run() -> void:
 			and camp.walk_words() == "W A S D roll · Space jump · mouse to look · K leave camp"
 			and keys.get_global_rect().end.y <= root.get_visible_rect().size.y - 8.0, "%s, ends %.0f of %.0f" % [camp.walk_words(),
 				keys.get_global_rect().end.y if keys != null else -1.0, root.get_visible_rect().size.y])
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K again closes the camp", not screens.camp_open() and screens._actions.visible, "")
 	_t.eq("the title body comes back", screens.said_body(), FieldNotes.OBJECTIVE)
 	_t.check("nothing keeps focus after closing", root.gui_get_focus_owner() == null, str(root.gui_get_focus_owner()))
 
 	# Escape and pad Start close (pad B is the boost); pad A presses the focused button.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	Push.key(root, KEY_ESCAPE)
 	await _frames(1)
 	_t.check("Escape closes the camp", not screens.camp_open(), "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	Push.pad(root, JOY_BUTTON_B)
 	await _frames(1)
 	_t.check("pad B boosts in the walk and does not close the camp", screens.camp_open(), "")
 	Push.pad(root, JOY_BUTTON_START)
 	await _frames(1)
 	_t.check("pad Start closes the camp", not screens.camp_open(), "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	var pad_a := InputEventJoypadButton.new()
 	pad_a.button_index = JOY_BUTTON_A
 	pad_a.pressed = true
 	_t.eq("pad A in the walk outside a zone is the jump, not a title key", _game.pad_screen_key(pad_a), KEY_NONE)
 	await _put_in("gate")
 	_t.eq("pad A in the gate's zone is Launch", _game.pad_screen_key(pad_a), KEY_SPACE)
-	_game._screen_key(_game.pad_screen_key(pad_a))
+	_game.screen_key(_game.pad_screen_key(pad_a))
 	await _frames(2)
 	_t.check("pad A at the gate launches into stage 1", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	flow.show_title()
@@ -233,10 +233,10 @@ func _run() -> void:
 	_t.check("nothing seated reads none", camp.labels().has("Nothing seated"), "")
 	var companion = camp.button_for("companion")
 	_t.check("the Companion button shows with a piece", companion != null, "")
-	_game._screen_key(KEY_M)
+	_game.screen_key(KEY_M)
 	_t.check("M outside Moss's zone opens nothing", not ws.companion_panel.is_open(), "")
 	await _put_in("moss")
-	_game._screen_key(KEY_M)
+	_game.screen_key(KEY_M)
 	await _frames(1)
 	_t.check("M at Moss's stall opens the panel over the walk", screens.camp_open() and ws.companion_panel.is_open()
 		and not screens.walk_live(), "camp %s" % screens.camp_open())
@@ -250,38 +250,38 @@ func _run() -> void:
 	_t.check("an earn shows in the count", camp.labels().has("1 / %d achievements earned" % Achievements.ids().filter(func(id): return not Secrets.shut_row(id, profile)).size()), "")
 
 	# Pages from the camp: each opens from its station's zone and its Back returns to the walk.
-	_game._screen_key(KEY_A)
+	_game.screen_key(KEY_A)
 	_t.check("A outside the trophy wall's zone opens nothing", not screens.achievements_open(), "")
 	await _put_in("achieve")
-	_game._screen_key(KEY_A)
+	_game.screen_key(KEY_A)
 	await _frames(1)
 	_t.check("A at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
-	_game._screen_key(KEY_A)
+	_game.screen_key(KEY_A)
 	_t.check("A on the open page does not stack or close it", screens.achievements_open(), "")
 	screens.toggle_achievements()
 	await _frames(1)
 	_t.check("its Back returns to the walk", not screens.achievements_open() and screens.walk_live() and not screens._actions.visible, "")
 	await _put_in("settings")
-	_game._screen_key(KEY_S)
+	_game.screen_key(KEY_S)
 	await _frames(1)
 	_t.check("S at the console opens settings", screens.settings_open() and screens.camp_open(), "")
 	screens.toggle_settings()
 	await _frames(1)
 	_t.check("settings' back returns to the walk", not screens.settings_open() and screens.walk_live() and not screens._actions.visible, "")
 	await _put_in("gate")
-	_game._screen_key(KEY_SPACE)
+	_game.screen_key(KEY_SPACE)
 	await _frames(1)
 	_t.check("Space at the gate launches into stage 1", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	flow.show_title()
 	await _frames(1)
 
 	# Labels.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	var longest := 0
 	for line in camp.labels():
 		longest = maxi(longest, WordBudget.words_in(line))
 	_t.check("every camp label is %d words or fewer" % LABEL_WORDS, longest <= LABEL_WORDS, "%d words" % longest)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 
 	# Summary.
 	flow._set_state(flow.SUMMARY)
@@ -289,18 +289,18 @@ func _run() -> void:
 	var summary_camp = screens.button_for("camp")
 	_t.check("the summary has a Camp action on K", summary_camp != null and summary_camp.key == "key_k", "")
 	_game.summary_latched = true
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	_t.eq("K under the summary guard stays on the summary", flow.state_name(), "summary")
 	_game.summary_latched = false
 	var pad_y := InputEventJoypadButton.new()
 	pad_y.button_index = JOY_BUTTON_Y
 	pad_y.pressed = true
 	_t.eq("pad Y on the summary is K", _game.pad_screen_key(pad_y), KEY_K)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K on the summary lands on the title with the camp open", flow.state_name() == "title" and screens.camp_open(), flow.state_name())
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 
 	# Crowded title rows wrap; no button leaves.
 	profile.set_companion(Companion.with_piece({}, "escape_vent"))
@@ -329,15 +329,15 @@ func _run() -> void:
 	print("worst-case title row: %s" % _row_dump(screens))
 	var crowded_camp = screens.button_for("camp")
 	_t.check("the worst-case Camp is on K", crowded_camp != null and crowded_camp.key == "key_k", "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	_t.check("K opens the camp from the worst-case title", screens.camp_open(), "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(1)
 	crowded_camp = screens.button_for("camp")
 	crowded_camp.grab_focus()
 	Push.pad(root, JOY_BUTTON_A)
 	await _frames(2)
 	_t.check("pad A on the focused worst-case Camp opens the camp", screens.camp_open(), str(root.gui_get_focus_owner()))
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	flow.store.clear()
 	quit(_t.verdict())
