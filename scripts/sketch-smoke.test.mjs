@@ -789,6 +789,8 @@ test("a stale waiter directory is swept and a fresh one is kept", async () => {
 });
 
 const slotNames = (directory) => readdirSync(directory).filter((name) => name.startsWith("slot-"));
+const claimNames = (directory) =>
+  readdirSync(directory).filter((name) => name.startsWith("claim-"));
 
 const spinPastMillisecond = () => {
   const now = Date.now();
@@ -970,7 +972,12 @@ test(
       });
       assert.equal(lease.slot, path.join(directory, "slot-0"));
       lease.release();
-      for (const name of ["claim-1-2-345678", "claim-1-0-1-zero", "claim-12345-678901"]) {
+      for (const name of [
+        "claim-1-2-345678",
+        "claim-1-0-1-zero",
+        "claim-12345-678901",
+        "claim-54321-abc123",
+      ]) {
         const dir = plant(name, String(process.pid));
         assert.equal(await wouldWait({ directory, slots: 3 }), true, name);
         rmSync(dir, { recursive: true, force: true });
@@ -1019,15 +1026,15 @@ test("acquireMachine claims a slot and records wait duration", async () => {
 test("independent runs share slots and reclaim a killed holder", { timeout: 10_000 }, async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "smoke-process-slots-"));
   const children = [];
-  const source = `
+  const source = (pollMs) => `
     import { acquireMachine } from ${JSON.stringify(new URL("./sketch-smoke.mjs", import.meta.url).href)};
     console.log = () => process.send({ kind: "waiting" });
     process.on("message", () => process.exit(0));
-    const waitMs = await acquireMachine(5);
+    const waitMs = await acquireMachine(${pollMs});
     process.send({ kind: "acquired", waitMs });
   `;
-  const start = () => {
-    const child = spawn(process.execPath, ["--input-type", "module", "-e", source], {
+  const start = (pollMs = 5) => {
+    const child = spawn(process.execPath, ["--input-type", "module", "-e", source(pollMs)], {
       env: {
         ...process.env,
         SCRAPKEEP_LOCK_DIR: directory,
@@ -1044,11 +1051,15 @@ test("independent runs share slots and reclaim a killed holder", { timeout: 10_0
     assert.equal((await once(first, "message"))[0].kind, "acquired");
     const second = start();
     assert.equal((await once(second, "message"))[0].kind, "acquired");
-    const third = start();
+    const third = start(300);
     assert.equal((await once(third, "message"))[0].kind, "waiting");
-    const acquired = once(third, "message");
+    const fourth = start();
+    assert.equal((await once(fourth, "message"))[0].kind, "waiting");
+    const turns = Object.entries({ third, fourth }).map(([name, child]) =>
+      once(child, "message").then(([message]) => [name, message.kind]),
+    );
     first.kill("SIGKILL");
-    assert.equal((await acquired)[0].kind, "acquired");
+    assert.deepEqual(await Promise.race(turns), ["third", "acquired"]);
     assert.equal(
       readdirSync(path.join(directory, "scrapkeep-sketch-smoke.slots")).filter((name) =>
         name.startsWith("slot-"),
@@ -1056,7 +1067,9 @@ test("independent runs share slots and reclaim a killed holder", { timeout: 10_0
       2,
     );
     second.send("release");
+    assert.deepEqual(await turns[1], ["fourth", "acquired"]);
     third.send("release");
+    fourth.send("release");
     await Promise.all(children.map(({ closed }) => closed));
     assert.deepEqual(readdirSync(path.join(directory, "scrapkeep-sketch-smoke.slots")), []);
   } finally {
@@ -1668,6 +1681,7 @@ test("a runner that published its slot just after the reading took the hold give
   const at = quietDir();
   try {
     let hold;
+    let ticket;
     let reads = 0;
     let sleeps = 0;
     const real = smoke.quietHolder;
@@ -1677,6 +1691,7 @@ test("a runner that published its slot just after the reading took the hold give
       sleep: async () => {
         sleeps += 1;
         assert.deepEqual(slotNames(at.directory), [], "the slot was given back");
+        assert.deepEqual(claimNames(at.directory), [ticket], "the waiter kept its ticket");
         hold.release();
       },
       log: (line) => {
@@ -1686,6 +1701,8 @@ test("a runner that published its slot just after the reading took the hold give
       pollMs: 1,
       heartbeatMs: 1000,
       beforePublish: () => {
+        ticket ??= claimNames(at.directory)[0];
+        assert.match(ticket, /^claim-\d+-1-\d+-/);
         if (!hold)
           hold = smoke.holdQuietSync({
             ...at,

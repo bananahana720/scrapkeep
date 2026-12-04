@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -25,8 +27,10 @@ import {
   gradeTallyRun,
   plantRedShard,
   produce as releaseGateProduce,
+  runTally,
 } from "./release-gate-receipt.mjs";
-import { gateLists } from "./shard.mjs";
+import { WEEKLY_FILE, gateLists } from "./shard.mjs";
+import { CHECK_COLUMN, LEDGER_FILE, LEDGER_HEADER, pastReviewLine } from "../known-failing.mjs";
 import {
   PILOTS,
   REQUIRED_PILOT_CHECKS,
@@ -552,18 +556,103 @@ test("release-gate: tally.mjs refuses a --today that is not a real YYYY-MM-DD da
   withTempDir("release-gate-day-", (dir) => {
     const planPath = path.join(dir, `w46-${HEAD.slice(0, 8)}-gate-plan.md`);
     writeFileSync(planPath, makeFullReleasePlan());
-    for (const day of [
-      ["2026-13-01"],
-      ["2026-02-30"],
-      ["2026-1-01"],
-      ["2026-11-28T00:00:00Z"],
-      [],
+    const notADay = /--today takes a date written YYYY-MM-DD/;
+    const noValue = /--today requires a value/;
+    for (const [day, message] of [
+      [["--today", "2026-13-01"], notADay],
+      [["--today", "2026-02-30"], notADay],
+      [["--today", "2026-1-01"], notADay],
+      [["--today", "2026-11-28T00:00:00Z"], notADay],
+      [["--today"], noValue],
+      [["--today="], noValue],
+      [["--today=2026-13-01"], notADay],
     ]) {
-      const cli = runCli("scripts/gate/tally.mjs", ["--plan", planPath, "--today", ...day]);
+      const cli = runCli("scripts/gate/tally.mjs", ["--plan", planPath, ...day]);
       assert.equal(cli.status, 2, `${day}: ${cli.stdout}${cli.stderr}`);
-      assert.match(cli.stderr, /--today takes a date written YYYY-MM-DD/);
+      assert.match(cli.stderr, message);
       assert.equal(cli.stdout, "");
     }
+  });
+});
+
+test("release-gate: the tally refuses an unknown argument and the receipt an empty --today= or --out=, with exit 2", () => {
+  withTempDir("release-gate-args-", (dir) => {
+    const planPath = path.join(dir, "plan.md");
+    writeFileSync(planPath, makeFullReleasePlan());
+
+    const unknown = runCli("scripts/gate/tally.mjs", ["--plan", planPath, "--bogus", "x"]);
+    assert.equal(unknown.status, 2, unknown.stdout + unknown.stderr);
+    assert.match(unknown.stderr, /unknown argument: --bogus/);
+    assert.equal(unknown.stdout, "");
+
+    for (const [flag, empty] of [
+      ["--today", ["--today="]],
+      ["--out", ["--out="]],
+    ]) {
+      const cli = runCli("scripts/gate/release-gate-receipt.mjs", [
+        "--plan",
+        planPath,
+        "--head",
+        HEAD,
+        ...empty,
+      ]);
+      assert.equal(cli.status, 2, `${flag}: ${cli.stdout}${cli.stderr}`);
+      assert.match(cli.stderr, new RegExp(`${flag} requires a value`));
+      assert.equal(cli.stdout, "");
+    }
+
+    const emptyDay = runTally(planPath, { cwd: root, today: "" });
+    assert.equal(emptyDay.status, 2, emptyDay.stdout + emptyDay.stderr);
+    assert.match(emptyDay.stderr, /--today requires a value/);
+  });
+});
+
+test("release-gate: tally.mjs judges its own ledger on the day --today names", () => {
+  const lists = gateLists(path.join(root, "sketches", "core-loop"));
+  const day = "2026-12-02";
+  const row = { test: lists.tests[0], review: "2026-12-01", owner: "testing lane" };
+  withTempDir("release-gate-ledger-", (dir) => {
+    mkdirSync(path.join(dir, "sketches"));
+    mkdirSync(path.join(dir, "project-guide", "handoff"), { recursive: true });
+    symlinkSync(path.join(root, "scripts"), path.join(dir, "scripts"));
+    symlinkSync(path.join(root, "sketches", "core-loop"), path.join(dir, "sketches", "core-loop"));
+    copyFileSync(path.join(root, WEEKLY_FILE), path.join(dir, WEEKLY_FILE));
+    writeFileSync(
+      path.join(dir, LEDGER_FILE),
+      [
+        [...LEDGER_HEADER, CHECK_COLUMN].join("\t"),
+        [row.test, "flake", "planted row", row.owner, "2026-11-30", row.review, "-"].join("\t"),
+        "",
+      ].join("\n"),
+    );
+    const planPath = path.join(dir, "plan.md");
+    writeFileSync(planPath, makeFullReleasePlan({ today: day }));
+    const tally = (...today) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--preserve-symlinks",
+          "--preserve-symlinks-main",
+          path.join(dir, "scripts", "gate", "tally.mjs"),
+          "--plan",
+          planPath,
+          ...today,
+        ],
+        { cwd: dir, encoding: "utf8", maxBuffer: 1 << 24 },
+      );
+
+    for (const today of [["--today", day], [`--today=${day}`]]) {
+      const run = tally(...today);
+      assert.equal(run.status, 1, `${today}: ${run.stdout}${run.stderr}`);
+      assert.deepEqual(
+        run.stdout.split("\n").filter((line) => line.startsWith("PROBLEM ledger line")),
+        [`PROBLEM ledger line 2: ${pastReviewLine(row, day)}`],
+      );
+    }
+
+    const onReview = tally("--today", row.review);
+    assert.match(onReview.stdout, /^gate tally: /m, onReview.stdout + onReview.stderr);
+    assert.doesNotMatch(onReview.stdout, /PROBLEM ledger line/);
   });
 });
 
