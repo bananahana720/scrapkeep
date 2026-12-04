@@ -693,7 +693,6 @@
   ],
   "L26": [
     "sketches/core-loop/src/combat/actives/active_rack.gd:_row",
-    "sketches/core-loop/src/combat/combat.gd:_hp_of",
     "sketches/core-loop/src/core/camp_lines.gd:is_won",
     "sketches/core-loop/src/core/stage_defs.gd:elite",
     "sketches/core-loop/src/core/stage_defs.gd:elite_arrival",
