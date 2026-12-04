@@ -22,7 +22,6 @@ const STEAM := Color("e8edf2")
 const ELEMENT_COLOURS := {"arc": Palette.ARC, "frost": FROST, "kinetic": Palette.COPPER, "heat": HEAT}
 const REACH := 4.5
 const MAX_SLABS := 64
-const CREATED_SURFACE_GROUP := "created_surface"
 const MAX_ZONES := 6
 const MAX_STEAM_CLOUDS := 6
 const MAX_PUFFS := 40
@@ -250,7 +249,6 @@ func _create_surface(surface: Dictionary, result: Dictionary) -> void:
 	body.collision_layer = PhysicsLayers.NONE
 	body.collision_mask = PhysicsLayers.NONE
 	body.set_collision_layer_value(PhysicsLayers.WORLD_LAYER, true)
-	body.add_to_group(CREATED_SURFACE_GROUP)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = radius

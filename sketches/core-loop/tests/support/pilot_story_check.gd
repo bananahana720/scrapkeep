@@ -4,6 +4,13 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
+const TITLE_WORDS := 3
+const PAYOFF_NAME_WORDS := 4
+const CALL_WORD_CAP := 12
+const EXCHANGE_WORD_CAP := 14
+const STAGE_MEMO_WORD_CAP := 8
+const LOSS_MEMO_WORD_CAP := 14
+const NOTE_WORDS := 40
 const BANNED_SUBSTRINGS := ["!", "\u2014", "\u2013", "...", "\u2026", "\u00b7", "\u2018", "\u2019", "\u201c", "\u201d"]
 const BANNED_WORDS := [
 	"class", "classes", "epic", "powerful", "unleash", "unleashes", "master", "legendary",
@@ -56,8 +63,8 @@ static func validate_tables(
 		if world < 1 or world > 3:
 			problems.append("chapter %s: world %d out of 1..3" % [id, world])
 		var is_tally := cast == "tally"
-		_check_text(problems, "chapter %s title" % id, String(row.get("title", "")), PilotStory.TITLE_WORDS, is_tally)
-		_check_text(problems, "chapter %s note" % id, String(row.get("note", "")), PilotStory.NOTE_WORDS, is_tally)
+		_check_text(problems, "chapter %s title" % id, String(row.get("title", "")), TITLE_WORDS, is_tally)
+		_check_text(problems, "chapter %s note" % id, String(row.get("note", "")), NOTE_WORDS, is_tally)
 		if (row.get("accepts", []) as Array).is_empty():
 			problems.append("chapter %s: empty accepts" % id)
 		if id == "patch.ch1" and not bool(row.get("hidden", false)):
@@ -98,7 +105,7 @@ static func validate_tables(
 			var sp := String((line as Dictionary).get("speaker", ""))
 			if not sp in speaker_ids:
 				problems.append("pair %s spark: unknown speaker %s" % [pid, sp])
-			_check_text(problems, "pair %s spark" % pid, String((line as Dictionary).get("text", "")), PilotStory.EXCHANGE_WORD_CAP, sp == "tally")
+			_check_text(problems, "pair %s spark" % pid, String((line as Dictionary).get("text", "")), EXCHANGE_WORD_CAP, sp == "tally")
 		var field: Dictionary = pair.get("field", {})
 		var sig := String(field.get("on", ""))
 		if not sig in signal_names:
@@ -112,10 +119,10 @@ static func validate_tables(
 			var other := String(pilots[0] if String(pilots[1]) == p_str else pilots[1])
 			var other_tok := String(PilotStory.SHORT_TOKENS.get(other, ""))
 			for vline in variants[p_str]:
-				_check_text(problems, "pair %s field (%s)" % [pid, p_str], String(vline), PilotStory.CALL_WORD_CAP, other_tok == "tally")
+				_check_text(problems, "pair %s field (%s)" % [pid, p_str], String(vline), CALL_WORD_CAP, other_tok == "tally")
 		var payoff: Dictionary = pair.get("payoff", {})
 		var pname := String(payoff.get("name", ""))
-		_check_text(problems, "pair %s payoff name" % pid, pname, PilotStory.PAYOFF_NAME_WORDS, false)
+		_check_text(problems, "pair %s payoff name" % pid, pname, PAYOFF_NAME_WORDS, false)
 		if pname.contains(":"):
 			problems.append("pair %s payoff name: must not contain colon" % pid)
 		var plines: Array = payoff.get("lines", [])
@@ -125,9 +132,9 @@ static func validate_tables(
 			var sp := String((line as Dictionary).get("speaker", ""))
 			if not sp in speaker_ids:
 				problems.append("pair %s payoff: unknown speaker %s" % [pid, sp])
-			_check_text(problems, "pair %s payoff" % pid, String((line as Dictionary).get("text", "")), PilotStory.EXCHANGE_WORD_CAP, sp == "tally")
-		_check_text(problems, "pair %s codex_text" % pid, String(payoff.get("codex_text", "")), PilotStory.NOTE_WORDS, "tally" in pilots)
-		_check_text(problems, "pair %s margin_note" % pid, String(payoff.get("margin_note", "")), PilotStory.EXCHANGE_WORD_CAP, "tally" in pilots)
+			_check_text(problems, "pair %s payoff" % pid, String((line as Dictionary).get("text", "")), EXCHANGE_WORD_CAP, sp == "tally")
+		_check_text(problems, "pair %s codex_text" % pid, String(payoff.get("codex_text", "")), NOTE_WORDS, "tally" in pilots)
+		_check_text(problems, "pair %s margin_note" % pid, String(payoff.get("margin_note", "")), EXCHANGE_WORD_CAP, "tally" in pilots)
 		if String(payoff.get("links_to", "")) == "":
 			problems.append("pair %s payoff: missing links_to" % pid)
 
@@ -149,9 +156,9 @@ static func validate_tables(
 			problems.append("patch_trail %s: needs at least 2 seeded spots" % wid)
 		for nid in [rid, wid]:
 			var n: Dictionary = patch_trail[nid]
-			_check_text(problems, "patch %s log" % nid, String(n.get("log", "")), PilotStory.NOTE_WORDS, false)
+			_check_text(problems, "patch %s log" % nid, String(n.get("log", "")), NOTE_WORDS, false)
 			for cline in n.get("call", []):
-				_check_text(problems, "patch %s call" % nid, String(cline), PilotStory.CALL_WORD_CAP, false)
+				_check_text(problems, "patch %s call" % nid, String(cline), CALL_WORD_CAP, false)
 
 	if foreman_axes.size() != PilotStory.FOREMAN_AXIS_ORDER.size():
 		problems.append("foreman_axes: expected %d axes, got %d" % [PilotStory.FOREMAN_AXIS_ORDER.size(), foreman_axes.size()])
@@ -166,11 +173,11 @@ static func validate_tables(
 		if smemos.is_empty() or lmemos.is_empty() or clines.is_empty():
 			problems.append("foreman_axes %s: missing stage/loss/crown lines" % axis)
 		for m in smemos:
-			_check_text(problems, "foreman %s stage_memo" % axis, String(m), PilotStory.STAGE_MEMO_WORD_CAP, false)
+			_check_text(problems, "foreman %s stage_memo" % axis, String(m), STAGE_MEMO_WORD_CAP, false)
 		for m in lmemos:
-			_check_text(problems, "foreman %s loss_memo" % axis, String(m), PilotStory.LOSS_MEMO_WORD_CAP, false)
+			_check_text(problems, "foreman %s loss_memo" % axis, String(m), LOSS_MEMO_WORD_CAP, false)
 		for m in clines:
-			_check_text(problems, "foreman %s crown_line" % axis, String(m), PilotStory.CALL_WORD_CAP, false)
+			_check_text(problems, "foreman %s crown_line" % axis, String(m), CALL_WORD_CAP, false)
 
 	if world_calls.size() < 13:
 		problems.append("world_calls: expected at least 13 rows, got %d" % world_calls.size())
@@ -188,7 +195,7 @@ static func validate_tables(
 			problems.append("world_calls %s: unknown signal %s" % [cid, sig])
 		var lines: Array = row.get("text", []) if row.get("text") is Array else [row.get("text", "")]
 		for line in lines:
-			_check_text(problems, "world_calls %s" % cid, String(line), PilotStory.CALL_WORD_CAP, sp == "tally")
+			_check_text(problems, "world_calls %s" % cid, String(line), CALL_WORD_CAP, sp == "tally")
 
 	var ex_ids := {}
 	for ex in camp_exchanges:
@@ -200,7 +207,7 @@ static func validate_tables(
 			var sp := String((line as Dictionary).get("speaker", ""))
 			if not sp in speaker_ids:
 				problems.append("camp_exchanges %s: unknown speaker %s" % [eid, sp])
-			_check_text(problems, "camp_exchanges %s" % eid, String((line as Dictionary).get("text", "")), PilotStory.EXCHANGE_WORD_CAP, sp == "tally")
+			_check_text(problems, "camp_exchanges %s" % eid, String((line as Dictionary).get("text", "")), EXCHANGE_WORD_CAP, sp == "tally")
 
 	for pilot in camp_quips_by_chapter:
 		if not String(pilot) in class_ids:
@@ -208,7 +215,7 @@ static func validate_tables(
 		var tiers: Dictionary = camp_quips_by_chapter[pilot]
 		for tier in tiers:
 			for line in tiers[tier]:
-				_check_text(problems, "camp_quips_by_chapter %s ch%s" % [pilot, str(tier)], String(line), PilotStory.CALL_WORD_CAP, String(pilot) == "tally")
+				_check_text(problems, "camp_quips_by_chapter %s ch%s" % [pilot, str(tier)], String(line), CALL_WORD_CAP, String(pilot) == "tally")
 
 	return problems
 
