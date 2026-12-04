@@ -550,7 +550,7 @@ func _check_fill_classes() -> void:
 	var slag_step: float = pending_l - live_l
 	var old_step: float = pending_l - old_l
 	_report("live slag over pending fill", Threat.haze() and instant_pending > 0.39 and slag_step >= LIVE_STEP and old_step < LIVE_STEP,
-		"modeled over L* %.2f: pending %.1f, live %.1f, step %.1f (at least %.0f; model; the 3060 sweep measured 13.0 L* in stage 2 and 11.4 in the arena, #241 6345835130; ATTACK-READS.md:27); the old HAZARD tint at 0.61 gives live %.1f, step %.1f and fails"
+		"modeled over L* %.2f: pending %.1f, live %.1f, step %.1f (at least %.0f; model; the 3060 sweep measured 13.0 L* in stage 2 and 11.4 in the arena, #241 6345835130; ATTACK-READS.md, Chase-camera scale and timing); the old HAZARD tint at 0.61 gives live %.1f, step %.1f and fails"
 			% [PALE_L, pending_l, live_l, slag_step, LIVE_STEP, old_l, old_step])
 	# The live ring's pulse (hazard.gd live_age) must keep that step at every age of its period, or for
 	# part of each period a live ring looks like a warning that has not landed.

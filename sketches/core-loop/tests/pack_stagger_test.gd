@@ -211,7 +211,7 @@ func enemy_interruptible(row: Dictionary) -> bool:
 func _run() -> void:
 	await _boot()
 	_test.check("stagger window constant", Counter.STAGGER_WINDOW > 0.0 and is_finite(Counter.STAGGER_WINDOW),
-		"Counter.STAGGER_WINDOW %.3f s (start value, comps/roboquest/enemies-and-telegraphs.md:11)" % Counter.STAGGER_WINDOW)
+		"Counter.STAGGER_WINDOW %.3f s (start value, comps/roboquest/enemies-and-telegraphs.md, What it does: One interrupt window for everyone)" % Counter.STAGGER_WINDOW)
 	_test.check("Warden posture break untouched", BossPosture.STAGGER_SECONDS == 4.0,
 		"boss_posture.gd STAGGER_SECONDS %.2f" % BossPosture.STAGGER_SECONDS)
 	await _measure_baseline()
