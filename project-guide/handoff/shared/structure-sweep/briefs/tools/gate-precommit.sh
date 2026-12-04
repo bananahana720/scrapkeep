@@ -20,10 +20,17 @@ const read = (spec) => { try { return JSON.parse(execFileSync("git", ["show", sp
 const before = read("HEAD:scripts/sketch-lint.baseline.json");
 const after = read(":scripts/sketch-lint.baseline.json");
 const entries = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.keys(v) : [v]).map(String);
+const renames = execFileSync("git", ["diff", "--cached", "-M", "--name-status", "HEAD"], { encoding: "utf8" })
+  .split("\n").map((l) => l.split("\t")).filter((c) => /^R/.test(c[0] || "")).map((c) => [c[1], c[2]]);
 const added = [];
 for (const [rule, list] of Object.entries(after)) {
   const had = new Set(entries(before[rule]));
-  for (const e of entries(list)) if (!had.has(e)) added.push(rule + " " + e);
+  const kept = new Set(entries(list));
+  for (const e of entries(list)) {
+    if (had.has(e)) continue;
+    const moved = renames.some(([from, to]) => e.includes(to) && had.has(e.split(to).join(from)) && !kept.has(e.split(to).join(from)));
+    if (!moved) added.push(rule + " " + e);
+  }
 }
 if (added.length) { console.log("baseline gains:\n" + added.join("\n")); process.exit(1); }
 '
