@@ -567,7 +567,8 @@ func tick(delta: float) -> bool:
 	if not flow.in_play():
 		source.hold = {}
 		return false
-	tree_picker.answer_pending()
+	if tree_picker.policy in ["random", "world_one"] and game.player != null and game.player.tree != null and game.player.tree.pending():
+		tree_picker.answer_pending()
 	if policy == "completionist" and state not in ["stage", "beacon"]:
 		_clear_chain_hand()
 	if flow.in_stage() and game.run.stage_time > _stage_cap():
