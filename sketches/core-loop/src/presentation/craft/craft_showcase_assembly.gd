@@ -196,11 +196,9 @@ static func _get_copper_coil_material() -> ShaderMaterial:
 	if _copper_coil_mat != null:
 		_copper_coil_mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return _copper_coil_mat
-	var base := Lookdev.preset_material("oxidized_hull_plating")
-	if base == null:
+	var mat := Lookdev.duplicate_preset("oxidized_hull_plating", "brushed_copper_coil")
+	if mat == null:
 		return null
-	var mat := base.duplicate(false) as ShaderMaterial
-	mat.resource_name = "brushed_copper_coil"
 	mat.set_shader_parameter("base_albedo", Palette.COPPER)
 	mat.set_shader_parameter("secondary_albedo", Palette.COPPER.darkened(0.28))
 	mat.set_shader_parameter("base_metallic", 0.78)
@@ -250,11 +248,9 @@ static func _get_vista_masonry_material() -> ShaderMaterial:
 	if _vista_masonry_mat != null:
 		_vista_masonry_mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return _vista_masonry_mat
-	var base := Lookdev.preset_material("scorched_concrete")
-	if base == null:
+	var mat := Lookdev.duplicate_preset("scorched_concrete", "vista_weathered_masonry")
+	if mat == null:
 		return null
-	var mat := base.duplicate(false) as ShaderMaterial
-	mat.resource_name = "vista_weathered_masonry"
 	mat.set_shader_parameter("use_vertex_masks", false)
 	mat.set_shader_parameter("detail_tile_metres", 15.0)
 	mat.set_shader_parameter("macro_scale", 0.042)
@@ -277,11 +273,9 @@ static func _get_vista_stack_material() -> ShaderMaterial:
 	if _vista_stack_mat != null:
 		_vista_stack_mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return _vista_stack_mat
-	var base := Lookdev.preset_material("oil_slicked_iron")
-	if base == null:
+	var mat := Lookdev.duplicate_preset("oil_slicked_iron", "vista_smelter_stack_iron")
+	if mat == null:
 		return null
-	var mat := base.duplicate(false) as ShaderMaterial
-	mat.resource_name = "vista_smelter_stack_iron"
 	mat.set_shader_parameter("use_vertex_masks", false)
 	mat.set_shader_parameter("detail_tile_metres", 13.0)
 	mat.set_shader_parameter("macro_scale", 0.05)
@@ -366,11 +360,9 @@ static func _get_gantry_column_material() -> ShaderMaterial:
 	if _gantry_column_mat != null:
 		_gantry_column_mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return _gantry_column_mat
-	var base := Lookdev.preset_material("oil_slicked_iron")
-	if base == null:
+	var mat := Lookdev.duplicate_preset("oil_slicked_iron", "gantry_column_iron")
+	if mat == null:
 		return null
-	var mat := base.duplicate(false) as ShaderMaterial
-	mat.resource_name = "gantry_column_iron"
 	mat.set_shader_parameter("use_vertex_masks", true)
 	mat.set_shader_parameter("foot_grime_height", 5.2)
 	mat.set_shader_parameter("foot_grime_strength", 0.32)
@@ -384,11 +376,9 @@ static func _get_gantry_truss_material() -> ShaderMaterial:
 	if _gantry_truss_mat != null:
 		_gantry_truss_mat.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return _gantry_truss_mat
-	var base := Lookdev.preset_material("oil_slicked_iron")
-	if base == null:
+	var mat := Lookdev.duplicate_preset("oil_slicked_iron", "gantry_truss_iron")
+	if mat == null:
 		return null
-	var mat := base.duplicate(false) as ShaderMaterial
-	mat.resource_name = "gantry_truss_iron"
 	mat.set_shader_parameter("use_vertex_masks", false)
 	mat.set_shader_parameter("foot_grime_height", 0.0)
 	mat.set_shader_parameter("foot_grime_strength", 0.0)

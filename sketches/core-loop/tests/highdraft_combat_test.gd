@@ -335,8 +335,8 @@ func _check_highdraft_ghost_shift_husks() -> void:
 	mgr._reset()
 	for kind in RosterHighdraft.HIGHDRAFT_KINDS:
 		_t.check("AllyHusk has Highdraft profile for %s" % kind, AllyHusk.PROFILES.has(kind))
-		_t.check("%s eligible for Ghost Shift wreck (not ringed out)" % kind, AllyHusk.can_leave_husk(kind, false, false))
-		_t.check("%s ringed out leaves no husk" % kind, not AllyHusk.can_leave_husk(kind, true, false))
+		_t.check("%s eligible for Ghost Shift wreck (not ringed out)" % kind, AllyHusk.can_leave_husk(kind, false))
+		_t.check("%s ringed out leaves no husk" % kind, not AllyHusk.can_leave_husk(kind, true))
 	var at := Vector3(0.0, _ground(0.0, 120.0), 120.0)
 	var dummy := CharacterBody3D.new()
 	dummy.set_script(preload("res://src/combat/line_cutter.gd"))

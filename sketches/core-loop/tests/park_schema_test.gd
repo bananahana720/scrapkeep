@@ -254,11 +254,6 @@ func _json_blocks(text: String) -> Array:
 	return blocks
 
 
-func _home_rows(map: String) -> Array:
-	var read := ParkSchema.load_park("res://src/world/park/%s.json" % map)
-	return read["data"].get("home_rows", []) if read["errors"].is_empty() else []
-
-
 func _line_citations(rows: Array) -> Array:
 	var pattern := RegEx.create_from_string(LINE_CITATION)
 	var found := []
@@ -270,12 +265,15 @@ func _line_citations(rows: Array) -> Array:
 
 
 func _home_row_citations() -> void:
-	_report("a missing park file reads no home rows", _home_rows("park_missing").is_empty(), "")
+	var missing := ParkSchema.load_park("res://src/world/park/park_missing.json")
+	_report("a missing park file is a load error", ParkSchema.describe(missing["errors"]).contains("no file at"), ParkSchema.describe(missing["errors"]))
 	var planted := [{"id": "planted", "advantage": "a 6 m slam ring (plated_brute.gd:12)", "counter": "land on it from above (mag_trapper.gd#L40)"}]
 	var caught := _line_citations(planted)
 	_report("a planted line citation is named", caught == ["planted advantage", "planted counter"], str(caught))
 	for map in PARKS:
-		var rows := _home_rows(map)
+		var read := ParkSchema.load_park("res://src/world/park/%s.json" % map)
+		_report(map + " park file loads with zero errors", read["errors"].is_empty(), ParkSchema.describe(read["errors"]))
+		var rows: Array = read["data"].get("home_rows", [])
 		_report(map + " has home rows", not rows.is_empty(), "")
 		var found := _line_citations(rows)
 		_report(map + " home rows name code without a line number", found.is_empty(), str(found))

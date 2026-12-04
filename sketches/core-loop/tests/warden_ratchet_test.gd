@@ -37,9 +37,12 @@ class Mount extends Node3D:
 	var world_root: Node = null
 	var lost := 0
 	var _charging := false
-	var _pulse_clock := 0.0
 	var _charge_time := 0.0
 	var _posture = Reactor.DamPosture.new({})
+	func is_charging() -> bool:
+		return _charging
+	func pulse_clock() -> float:
+		return 0.0
 	func chunks_lost() -> int:
 		return lost
 	func cycle_now() -> float:

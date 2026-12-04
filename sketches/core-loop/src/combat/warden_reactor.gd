@@ -130,7 +130,7 @@ func step(warden, delta: float) -> void:
 				and warden._in_play() and warden.hp > 0.0 and _line_on(warden)
 		warden._posture.line_held = held
 		warden._posture.contact_drain_delay = delta if held else 0.0
-	if sheet_left <= 0.0 and not warden._charging and is_instance_valid(_sheet_view):
+	if sheet_left <= 0.0 and not warden.is_charging() and is_instance_valid(_sheet_view):
 		_close_sheet()
 	if sheet_left > 0.0:
 		sheet_left = maxf(0.0, sheet_left - delta)
@@ -191,7 +191,7 @@ func sheet_heft(warden, heft: float) -> float:
 
 func on_charge(warden, seconds: float) -> void:
 	if _is_dam(warden):
-		warden._charge_time = maxf(0.0, warden._pulse_clock - (warden.cycle_now() - seconds))
+		warden._charge_time = maxf(0.0, warden.pulse_clock() - (warden.cycle_now() - seconds))
 	if sheet_live():
 		sheet_left = 0.0
 		_close_sheet()

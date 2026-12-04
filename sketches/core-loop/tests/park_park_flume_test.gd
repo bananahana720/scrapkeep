@@ -486,7 +486,7 @@ func collapse_event_pins() -> void:
 	t.check("collapse route flags", world.events.route_open("trestle_ramp_line") and not world.events.route_open("flume_mid"))
 	t.check("reactor fallout and annex route at land", reactor_live_at_land)
 	var map = world.terrain.map()
-	var swap: Dictionary = map.swaps.get("trestle_ramp", {}) if "swaps" in map else {}
+	var swap: Dictionary = map.swaps.get("trestle_ramp", {})
 	if t.check("collapse has a physical swapped surface", not swap.is_empty() and swap.has("target")):
 		t.check("collapse fully lands in two seconds", is_equal_approx(float(swap.progress), 1.0) and swap.body.visible)
 

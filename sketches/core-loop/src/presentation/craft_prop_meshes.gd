@@ -27,13 +27,10 @@ static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24
 	mat.albedo_color = color
 	mat.roughness = roughness
 	mat.metallic = metallic
-	PaletteMaterials.surface_grain(mat)
 	if use_plate:
-		var plate := PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true)
-		if plate != null:
-			mat.albedo_texture = plate
-			mat.uv1_triplanar = true
-			mat.uv1_scale = Vector3.ONE / tile_m
+		weather_existing_material(mat, tile_m)
+	else:
+		PaletteMaterials.surface_grain(mat)
 	if emission_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = Color(color.r, color.g, color.b, 1.0)

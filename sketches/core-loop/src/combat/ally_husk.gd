@@ -8,7 +8,6 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
-const Groups := preload("res://src/core/groups.gd")
 
 const GROUP := "ally_husk"
 const WRECK_SECONDS := 6.0
@@ -230,8 +229,8 @@ func setup(ctx_ref, combat_ref) -> void:
 			ctx.events.shot_fired.connect(_on_shot_fired)
 
 
-static func can_leave_husk(enemy_kind: String, ringed_out := false, is_spectator := false) -> bool:
-	if ringed_out or is_spectator:
+static func can_leave_husk(enemy_kind: String, ringed_out := false) -> bool:
+	if ringed_out:
 		return false
 	if not EnemyBase.is_ordinary_kind(enemy_kind):
 		return false
@@ -280,7 +279,7 @@ func record_wreck(enemy: Node3D) -> Dictionary:
 	else:
 		var k := String(enemy.get("kind")) if enemy.get("kind") != null else ""
 		var ro := bool(enemy.get("ringed_out")) if enemy.get("ringed_out") != null else false
-		if not can_leave_husk(k, ro, enemy.is_in_group(Groups.SPECTATOR)):
+		if not can_leave_husk(k, ro):
 			return {}
 	var kind := String(enemy.get("kind"))
 	var elite := bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix")

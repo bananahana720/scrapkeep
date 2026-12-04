@@ -116,8 +116,6 @@ func _weather_rows() -> Array:
 				continue
 			var parsed = json.data
 			if parsed is Dictionary and parsed.has("schema"):
-				# 2026-10-13: KD6 merge e8471670, 6-park_crown.md:850-852 keeps the draft
-				# before its shipped snapshot. Match park_schema_test.gd:172-179's last-object reader.
 				park = parsed
 		rows.append_array(park.get("weather_rows", []))
 	return rows

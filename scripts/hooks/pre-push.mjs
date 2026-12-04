@@ -136,11 +136,25 @@ export function mainBase(
     errLog(
       `pre-push: did not compare the lint lists of ${localSha} with the remote's default branch: ${
         lines.length === 0
-          ? "the remote names no default branch (git remote set-head origin --auto)"
+          ? noDefaultReason({ cwd, spawn })
           : `it has no single merge base with ${lines.join(", ")}`
       }`,
     );
   return base;
+}
+
+function noDefaultReason({ cwd, spawn }) {
+  let target;
+  try {
+    target = git(["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], { cwd, spawn });
+  } catch (error) {
+    if (error.status === 1 && !error.stderr.trim())
+      return "the remote names no default branch (git remote set-head origin --auto)";
+    throw error;
+  }
+  if (!/^refs\/\S+$/.test(target))
+    throw new Error(`git symbolic-ref gave no ref for origin/HEAD: ${JSON.stringify(target)}`);
+  return `origin/HEAD names ${target}, which this clone does not have (git fetch origin, or git remote set-head origin --auto)`;
 }
 
 function soleMergeBase(localSha, lines, { cwd, spawn }) {
@@ -172,7 +186,10 @@ export function rangeBase(range, { cwd = root, spawn = spawnSync } = {}) {
   return oldest ? `${oldest}^` : localSha;
 }
 
-export function pushedChanges(ranges, { cwd = root, spawn = spawnSync } = {}) {
+export function pushedChanges(
+  ranges,
+  { cwd = root, spawn = spawnSync, errLog = console.error } = {},
+) {
   return ranges.map((range) => {
     const tree = treeFiles(range.localSha, { cwd, spawn, env: cwdDecidesRepository() });
     const files = changedFilesForRange(range, { cwd, spawn });
@@ -180,7 +197,7 @@ export function pushedChanges(ranges, { cwd = root, spawn = spawnSync } = {}) {
     return {
       ...planHookChecks(files, exists),
       base: rangeBase(range, { cwd, spawn }),
-      mainBase: mainBase(range, { cwd, spawn }),
+      mainBase: mainBase(range, { cwd, spawn, errLog }),
       head: range.localSha,
       files,
       exists,
@@ -334,7 +351,7 @@ export function executeHookPlan(
     readBaseline = (ref) => readBaselineAt(ref, { cwd }),
     readRenames = (base, head) => renamesSince(base, head, { cwd }),
     drift = () => [],
-    dated = () => ({ ok: true, ranLabels: [] }),
+    dated,
   } = {},
 ) {
   let ok = true;

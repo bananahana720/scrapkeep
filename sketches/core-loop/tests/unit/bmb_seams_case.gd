@@ -38,6 +38,10 @@ const DELETED_PARTS_OFFER_METHODS := [
 	"roll_for_stage",
 	"roll_gate",
 ]
+const BALL_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\\b"
+const PROBE_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe"
+const BALL_PLANT := "\tvar body = ball._" + "rigid\n\tvar look = ball.get(\"_" + "visual_root\")\n\tvar n = ball._rigid_count\n\t# ball._" + "rigid\n"
+const PROBE_PLANT := "\tball._" + "probe(Vector3.DOWN)\n\tvar p = ball.get(\"_" + "probe\")\n\t# ball._" + "probe()\n"
 
 
 func run(t) -> void:
@@ -132,6 +136,8 @@ func _check_closed_reach_ins(t) -> void:
 		"\"_kit\"",
 		"._charging",
 		"._pulse_clock",
+		"\"_charging\"",
+		"\"_pulse_clock\"",
 	]
 	var allowed := {
 		"._rest": [
@@ -139,10 +145,8 @@ func _check_closed_reach_ins(t) -> void:
 			"res://src/combat/flail.gd",
 			"res://src/combat/foreman.gd",
 		],
-		"._charging": ["res://src/combat/warden_reactor.gd"],
-		"._pulse_clock": ["res://src/combat/warden_reactor.gd"],
 	}
-	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping|_charging|_pulse_clock)|\\._refit\\(|\"_look\"|\"_kit\")"
+	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping|_charging|_pulse_clock)|\\._refit\\(|\"_look\"|\"_kit\"|\"_charging\"|\"_pulse_clock\")"
 	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
 	var hits: Array = []
 	for path in candidates:
@@ -194,15 +198,18 @@ func _check_closed_reach_ins(t) -> void:
 
 
 func _check_ball_reach_ins(t) -> void:
+	t.eq("a planted dotted and quoted ball read is caught",
+		SourceScan.search(t, BALL_PLANT, BALL_REACH).map(func(m: RegExMatch): return m.get_string(1)), ["rigid", "visual_root"])
+	t.eq("a planted probe read is caught", SourceScan.search(t, PROBE_PLANT, PROBE_REACH).size(), 2)
 	var roots := ["res://src", "res://tests", "res://tools"]
-	var rows := SourceScan.captures(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(rigid|visual_root)\\b")
+	var rows := SourceScan.captures(t, roots, BALL_REACH)
 	var hits: Array = []
 	for path: String in rows:
 		for row: PackedStringArray in rows[path]:
 			if not path.begins_with("res://src/movement/"):
 				hits.append("%s %s" % [path, row[1]])
 	t.eq("only src/movement reaches into the ball's body or drawn ball", hits, [])
-	var probe_reaches := SourceScan.matching(t, roots, "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_probe")
+	var probe_reaches := SourceScan.matching(t, roots, PROBE_REACH)
 	t.eq("no file reaches into the ball's probe, src/movement included", probe_reaches, [])
 
 

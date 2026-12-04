@@ -5,7 +5,7 @@ const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Slots := preload("res://src/presentation/material_slots.gd")
-const RECORDED_ON := "macOS arm64"
+const Digest := preload("res://tests/support/resource_digest.gd")
 
 const PINS := {
 	"ball_material": ["6e775fa79e147dd8", "e1407fd99135c510"],
@@ -74,160 +74,86 @@ const PINS := {
 
 func _initialize() -> void:
 	var t := T.new("palette_materials_pin_test")
-	var got := _cases()
-	var names := got.keys()
-	names.sort()
-	var want := PINS.keys()
-	want.sort()
-	t.eq("the cases built equal exactly the pinned list", names, want)
-	var platform := "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
-	var exact := platform == RECORDED_ON
-	if not exact:
-		t.skip("pixel digests", "pinned on %s and this is %s" % [RECORDED_ON, platform])
-	for name in names:
-		var digest: Array = got[name]
-		var pin: Array = PINS.get(name, ["", ""])
-		t.check("%s shape" % name, digest[0] == pin[0], "got %s, want %s" % [digest[0], pin[0]])
-		if exact:
-			t.check("%s pixels" % name, digest[1] == pin[1], "got %s, want %s" % [digest[1], pin[1]])
+	Digest.check(t, _cases(), PINS)
 	quit(t.verdict())
 
 
 func _cases() -> Dictionary:
 	var out := {}
-	out["checker_amber_charcoal_6_96"] = _resource(PaletteMaterials.checker_texture(Palette.AMBER, Palette.CHARCOAL, 6, 96))
-	out["checker_sand_rust_default"] = _resource(PaletteMaterials.checker_texture(Palette.SAND, Palette.RUST))
-	out["checker_arc_cable_4_64"] = _resource(PaletteMaterials.checker_texture(Palette.ARC, Palette.CABLE, 4, 64))
-	out["painted_256"] = _resource(PaletteMaterials.painted_texture())
-	out["painted_128"] = _resource(PaletteMaterials.painted_texture(128))
-	out["painted_256_ground"] = _resource(PaletteMaterials.painted_texture(256, true))
-	out["painted_64_ground"] = _resource(PaletteMaterials.painted_texture(64, true))
-	out["look_sandstone_strata"] = _resource(PaletteMaterials.look_texture("sandstone-strata"))
-	out["look_plate_worn_neutral"] = _resource(PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true))
-	out["look_plate_neutral"] = _resource(PaletteMaterials.look_texture("rusted-salvaged-plate", true))
+	out["checker_amber_charcoal_6_96"] = Digest.digest(PaletteMaterials.checker_texture(Palette.AMBER, Palette.CHARCOAL, 6, 96))
+	out["checker_sand_rust_default"] = Digest.digest(PaletteMaterials.checker_texture(Palette.SAND, Palette.RUST))
+	out["checker_arc_cable_4_64"] = Digest.digest(PaletteMaterials.checker_texture(Palette.ARC, Palette.CABLE, 4, 64))
+	out["painted_256"] = Digest.digest(PaletteMaterials.painted_texture())
+	out["painted_128"] = Digest.digest(PaletteMaterials.painted_texture(128))
+	out["painted_256_ground"] = Digest.digest(PaletteMaterials.painted_texture(256, true))
+	out["painted_64_ground"] = Digest.digest(PaletteMaterials.painted_texture(64, true))
+	out["look_sandstone_strata"] = Digest.digest(PaletteMaterials.look_texture("sandstone-strata"))
+	out["look_plate_worn_neutral"] = Digest.digest(PaletteMaterials.look_texture("rusted-salvaged-plate-worn", true))
+	out["look_plate_neutral"] = Digest.digest(PaletteMaterials.look_texture("rusted-salvaged-plate", true))
 	var warmed := false
 	for i in 4096:
 		if PaletteMaterials.warm_look("riveted-gyro-metal"):
 			warmed = true
 			break
-	out["warm_look_gyro_" + str(warmed)] = _resource(PaletteMaterials.look_texture("riveted-gyro-metal", true))
+	out["warm_look_gyro_" + str(warmed)] = Digest.digest(PaletteMaterials.look_texture("riveted-gyro-metal", true))
 	var roles := Slots.SLOTS.keys()
 	roles.sort()
 	for role in roles:
-		out["slot_" + role] = _resource(PaletteMaterials.slot_material(role))
-	out["ground_material"] = _resource(PaletteMaterials.ground_material())
-	out["nosing_material"] = _resource(PaletteMaterials.nosing_material())
-	out["rock_material"] = _resource(PaletteMaterials.rock_material())
-	out["hazard_stripe"] = _resource(PaletteMaterials.hazard_stripe())
-	out["ball_material"] = _resource(PaletteMaterials.ball_material())
-	out["solid_sand"] = _resource(PaletteMaterials.solid(Palette.SAND))
-	out["solid_brass"] = _resource(PaletteMaterials.solid(Palette.BRASS))
-	out["solid_amber_emit_2"] = _resource(PaletteMaterials.solid(Palette.AMBER, 2.0))
-	out["solid_rust_flat"] = _resource(PaletteMaterials.solid(Palette.RUST, 0.0, false))
-	out["solid_brass_emit_flat"] = _resource(PaletteMaterials.solid(Palette.BRASS, 1.5, false))
-	out["solid_hazard_alpha"] = _resource(PaletteMaterials.solid(Color(Palette.HAZARD, 0.4), 0.5))
+		out["slot_" + role] = Digest.digest(PaletteMaterials.slot_material(role))
+	out["ground_material"] = Digest.digest(PaletteMaterials.ground_material())
+	out["nosing_material"] = Digest.digest(PaletteMaterials.nosing_material())
+	out["rock_material"] = Digest.digest(PaletteMaterials.rock_material())
+	out["hazard_stripe"] = Digest.digest(PaletteMaterials.hazard_stripe())
+	out["ball_material"] = Digest.digest(PaletteMaterials.ball_material())
+	out["solid_sand"] = Digest.digest(PaletteMaterials.solid(Palette.SAND))
+	out["solid_brass"] = Digest.digest(PaletteMaterials.solid(Palette.BRASS))
+	out["solid_amber_emit_2"] = Digest.digest(PaletteMaterials.solid(Palette.AMBER, 2.0))
+	out["solid_rust_flat"] = Digest.digest(PaletteMaterials.solid(Palette.RUST, 0.0, false))
+	out["solid_brass_emit_flat"] = Digest.digest(PaletteMaterials.solid(Palette.BRASS, 1.5, false))
+	out["solid_hazard_alpha"] = Digest.digest(PaletteMaterials.solid(Color(Palette.HAZARD, 0.4), 0.5))
 	var finished := StandardMaterial3D.new()
 	PaletteMaterials.brass_finish(finished)
-	out["brass_finish"] = _resource(finished)
-	out["striped_sand_charcoal"] = _resource(PaletteMaterials.striped(Palette.SAND, Palette.CHARCOAL))
-	out["striped_hazard_ledger"] = _resource(PaletteMaterials.striped(Palette.HAZARD, Palette.LEDGER))
-	out["stripe_texture_default"] = _resource(PaletteMaterials.stripe_texture(Palette.HAZARD, Palette.CHARCOAL))
-	out["stripe_texture_32"] = _resource(PaletteMaterials.stripe_texture(Palette.AMBER, Palette.SLATE, 32))
-	out["water_verdigris"] = _resource(PaletteMaterials.water(Palette.VERDIGRIS))
-	out["water_cobalt"] = _resource(PaletteMaterials.water(Palette.COBALT))
-	out["unshaded_arc"] = _resource(PaletteMaterials.unshaded(Palette.ARC))
-	out["unshaded_amber_alpha"] = _resource(PaletteMaterials.unshaded(Color(Palette.AMBER, 0.55)))
+	out["brass_finish"] = Digest.digest(finished)
+	out["striped_sand_charcoal"] = Digest.digest(PaletteMaterials.striped(Palette.SAND, Palette.CHARCOAL))
+	out["striped_hazard_ledger"] = Digest.digest(PaletteMaterials.striped(Palette.HAZARD, Palette.LEDGER))
+	out["stripe_texture_default"] = Digest.digest(PaletteMaterials.stripe_texture(Palette.HAZARD, Palette.CHARCOAL))
+	out["stripe_texture_32"] = Digest.digest(PaletteMaterials.stripe_texture(Palette.AMBER, Palette.SLATE, 32))
+	out["water_verdigris"] = Digest.digest(PaletteMaterials.water(Palette.VERDIGRIS))
+	out["water_cobalt"] = Digest.digest(PaletteMaterials.water(Palette.COBALT))
+	out["unshaded_arc"] = Digest.digest(PaletteMaterials.unshaded(Palette.ARC))
+	out["unshaded_amber_alpha"] = Digest.digest(PaletteMaterials.unshaded(Color(Palette.AMBER, 0.55)))
 	var later := PaletteMaterials.workshop_sky_later()
-	out["workshop_sky_later_first"] = _resource(later)
-	out["workshop_sky"] = _resource(PaletteMaterials.workshop_sky())
-	out["workshop_sky_again"] = _resource(PaletteMaterials.workshop_sky_later())
-	out["hdri_sky"] = _resource(PaletteMaterials.hdri_sky())
-	out["time_sky_checker"] = _resource(PaletteMaterials.time_sky_material(PaletteMaterials.checker_texture(Palette.SAND, Palette.RUST)))
+	out["workshop_sky_later_first"] = Digest.digest(later)
+	out["workshop_sky"] = Digest.digest(PaletteMaterials.workshop_sky())
+	out["workshop_sky_again"] = Digest.digest(PaletteMaterials.workshop_sky_later())
+	out["hdri_sky"] = Digest.digest(PaletteMaterials.hdri_sky())
+	out["time_sky_checker"] = Digest.digest(PaletteMaterials.time_sky_material(PaletteMaterials.checker_texture(Palette.SAND, Palette.RUST)))
 	var grained := StandardMaterial3D.new()
 	grained.albedo_color = Palette.COPPER
 	PaletteMaterials.surface_grain(grained)
-	out["surface_grain"] = _resource(grained)
+	out["surface_grain"] = Digest.digest(grained)
 	var smoothed := PaletteMaterials.solid(Palette.STEEL)
 	PaletteMaterials.smooth(smoothed)
-	out["smooth_solid"] = _resource(smoothed)
+	out["smooth_solid"] = Digest.digest(smoothed)
 	var worn := PaletteMaterials.solid(Palette.VERDIGRIS)
 	PaletteMaterials.enamel_wear(worn)
-	out["enamel_wear"] = _resource(worn)
+	out["enamel_wear"] = Digest.digest(worn)
 	var plain := StandardMaterial3D.new()
 	plain.albedo_color = Palette.SANDSTONE
 	plain.resource_name = "plain"
-	out["target_clutter"] = _resource(PaletteMaterials.target_clutter_material(plain))
+	out["target_clutter"] = Digest.digest(PaletteMaterials.target_clutter_material(plain))
 	var surface_roles := ["dam", "concrete", "stone", "steel", "ground"]
 	for role in surface_roles:
 		if Slots.SLOTS.has(role) and Slots.SLOTS[role].get("shader", "") != "":
-			out["target_surface_" + role] = _resource(PaletteMaterials.target_surface_material(role, plain))
+			out["target_surface_" + role] = Digest.digest(PaletteMaterials.target_surface_material(role, plain))
 	var mapped := StandardMaterial3D.new()
 	mapped.albedo_texture = PaletteMaterials.checker_texture(Palette.AMBER, Palette.CHARCOAL, 6, 96)
 	mapped.roughness = 0.3
-	out["target_surface_dam_mapped"] = _resource(PaletteMaterials.target_surface_material("dam", mapped))
+	out["target_surface_dam_mapped"] = Digest.digest(PaletteMaterials.target_surface_material("dam", mapped))
 	var resource_roles := []
 	for role in roles:
 		if Slots.SLOTS[role].kind == "resource":
 			resource_roles.append(role)
 	var flags := resource_roles.map(func(role): return PaletteMaterials.is_slot_resource(PaletteMaterials.slot_material(role)))
-	out["is_slot_resource"] = [_hash(str(resource_roles) + str(flags) + str(PaletteMaterials.is_slot_resource(plain))), _hash("")]
+	out["is_slot_resource"] = [Digest.hash_text(str(resource_roles) + str(flags) + str(PaletteMaterials.is_slot_resource(plain))), Digest.hash_text("")]
 	return out
-
-
-func _resource(resource: Resource) -> Array:
-	var shape := PackedStringArray()
-	var pixels := PackedStringArray()
-	_walk(resource, shape, pixels, 0)
-	return [_hash("\n".join(shape)), _hash("\n".join(pixels))]
-
-
-func _walk(value: Variant, shape: PackedStringArray, pixels: PackedStringArray, depth: int) -> void:
-	if value == null:
-		shape.append("null")
-		return
-	if not (value is Object):
-		shape.append(var_to_str(value))
-		return
-	var resource := value as Resource
-	shape.append("%s path=%s name=%s" % [resource.get_class(), resource.resource_path, resource.resource_name])
-	if depth > 3:
-		return
-	if resource is Texture2D:
-		var texture := resource as Texture2D
-		shape.append("size=%dx%d" % [texture.get_width(), texture.get_height()])
-		if resource is ImageTexture or resource is PlaceholderTexture2D:
-			var image := texture.get_image()
-			if image != null:
-				shape.append("format=%d mipmaps=%s" % [image.get_format(), image.has_mipmaps()])
-				pixels.append(_hash_bytes(image.get_data()))
-		return
-	if resource is Shader:
-		shape.append(_hash((resource as Shader).code))
-		return
-	if resource is ShaderMaterial:
-		var shader_mat := resource as ShaderMaterial
-		_walk(shader_mat.shader, shape, pixels, depth + 1)
-		if shader_mat.shader != null:
-			for uniform in shader_mat.shader.get_shader_uniform_list():
-				shape.append("param " + uniform.name)
-				_walk(shader_mat.get_shader_parameter(uniform.name), shape, pixels, depth + 1)
-	for property in resource.get_property_list():
-		if not (property.usage & PROPERTY_USAGE_STORAGE):
-			continue
-		if String(property.name).begins_with("shader_parameter/"):
-			continue
-		shape.append("prop " + property.name)
-		_walk(resource.get(property.name), shape, pixels, depth + 1)
-	for key in resource.get_meta_list():
-		shape.append("meta %s=%s" % [key, var_to_str(resource.get_meta(key))])
-
-
-func _hash(text: String) -> String:
-	return text.sha256_text().substr(0, 16)
-
-
-func _hash_bytes(bytes: PackedByteArray) -> String:
-	var context := HashingContext.new()
-	context.start(HashingContext.HASH_SHA256)
-	context.update(bytes)
-	return context.finish().hex_encode().substr(0, 16)
