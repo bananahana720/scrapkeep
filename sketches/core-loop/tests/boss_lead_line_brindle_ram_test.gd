@@ -1,6 +1,5 @@
 extends "res://tests/boss_lead_line_brindle_test.gd"
 # smoke: timeout=300s
-# fast-lane sources: res://src/game.gd res://src/boss/boss_rules.gd res://src/movement/tuning.gd res://src/combat/pack_pressure.gd res://src/movement/intent.gd res://tests/doubles/boss_harness.gd res://src/combat/hazard.gd res://src/boss/requisition.gd res://src/boss/arena.gd
 
 
 func _run() -> void:

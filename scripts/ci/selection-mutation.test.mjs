@@ -102,7 +102,7 @@ test("selection mutation proof: each park file sound_twins_test reads runs sound
       (file) => !selectTests(index, [file]).picked.has("tests/sound_own_recipes_test.gd"),
     ),
     [],
-    "each needs to be named on the `# fast-lane sources:` line of tests/sound_own_recipes_test.gd",
+    "selectTests must follow tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, a test naming each of these",
   );
   assert.ok(
     index.files.has("src/world/park/park_pit.json"),
