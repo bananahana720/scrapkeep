@@ -32,5 +32,5 @@ Preconditions: baseline; game flag `--no-intro`.
 ## Gotchas
 
 - A row is one control whose words are its name ("Less motion"); the value is drawn, not written. Prove a change with the two pictures and the file, not with `expect text`.
-- `--self-play` forces windowed mode regardless of `Fullscreen` unless `--fullscreen=1` is passed (`game.gd:1096-1101`); test true fullscreen on a real display.
+- `--self-play` forces windowed mode regardless of `Fullscreen` unless `--fullscreen=1` is passed (`src/presentation/display.gd` `launches_fullscreen`); test true fullscreen on a real display.
 - Under Linux software rendering (`opengl3`), Quality shows toggles/file state, not PC RTX 4080 look fidelity.
