@@ -6,7 +6,7 @@ extends SceneTree
 # so a lane with a running front keeps its light pending fill inside its rails, and the dodge
 # watch keeps the mark up until the front reaches the ball. The committed lane is unchanged.
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const T := preload("res://tests/support/t.gd")

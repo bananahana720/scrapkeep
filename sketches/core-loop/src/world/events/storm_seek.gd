@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")

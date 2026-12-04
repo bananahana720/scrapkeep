@@ -1,7 +1,7 @@
 extends SceneTree
 
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
-const BossAttacks := preload("res://src/boss/boss_attacks.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Waking's attack families as pure rules (waking_attacks.gd): which floor exposes which

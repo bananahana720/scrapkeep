@@ -470,7 +470,7 @@ A world prompt (`src/ui/world_prompt.gd`) shows an icon and a title of at most t
 
 ## Threat grammar
 
-Every enemy threat is a committed telegraph (`src/combat/telegraph.gd`) or boss hazard (`src/boss/hazard.gd`) with one attack type from `src/combat/threat_grammar.gd`: `Threat.Type.INSTANT`, `WAVE`, `PROJECTILE` or `LANE`. The type decides how the threat draws and sounds; the committed geometry decides where it hits. Both nodes build `descriptor()` from the fields `contains()` reads, and the grammar draws from that descriptor, so the drawing and the damage cannot disagree.
+Every enemy threat is a committed telegraph (`src/combat/telegraph.gd`) or boss hazard (`src/combat/hazard.gd`) with one attack type from `src/combat/threat_grammar.gd`: `Threat.Type.INSTANT`, `WAVE`, `PROJECTILE` or `LANE`. The type decides how the threat draws and sounds; the committed geometry decides where it hits. Both nodes build `descriptor()` from the fields `contains()` reads, and the grammar draws from that descriptor, so the drawing and the damage cannot disagree.
 
 | Type | Draws | Hurts | Row |
 | --- | --- | --- | --- |
@@ -495,7 +495,6 @@ The type is a required argument everywhere; no factory defaults it, and a node c
 - **Stance.** The tint decides it (`Threat.stance`). `Palette.HAZARD` is hostile: striped areas, a warn sound, and the group `threat`. `AMBER` is the player's own: clean fills and no sound. `Palette.SAND` (bone) is a harmless field that only draws a dashed ring. A boss hazard tinted `BRASS` draws in HAZARD with brass owner ticks.
 - **Sound.** Each type's row is in `EventKinds.THREAT_ROWS` (the `ROWS` schema), with the sound's recipe in `sfx_bank.gd`. Every hostile telegraph and hazard joins the group `threat` (`Threat.GROUP`) and answers `threat_kind()` with its row key. `audio.gd` plays the row's sound at the end of the frame the node enters the tree, never on the beat. It then plays the node's `owner_voice` (the owner's timbre) and `mechanic_tag` when set; set both right after the commit. No unit adds a fifth type sound.
 - **Colour.** Every layer draws with no depth test at `Threat.PRIORITY` (40), and the charcoal keylines at 39. The grammar only lightens the tone for the moving pieces.
-- **Seam.** `hazard.gd` preloads `combat/threat_grammar.gd`. It is the one boss-to-combat preload, kept on purpose so the two systems share one grammar.
 
 ## Classes and abilities (v2 W3)
 

@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Habits := preload("res://src/combat/habits.gd")
 
 # The Mind hand's brace is a bounded counter (DESIGN-V2 section 10): the warn is at least

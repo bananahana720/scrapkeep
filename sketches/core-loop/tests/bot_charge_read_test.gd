@@ -2,7 +2,7 @@ extends SceneTree
 
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")

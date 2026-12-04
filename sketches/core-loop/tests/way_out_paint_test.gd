@@ -7,7 +7,7 @@ extends SceneTree
 # safe side. Brindle's ram keeps it up while the hull is still on its way (its lane is live before
 # the nose arrives), and an air-only mark raises none, since its answer is to stay down.
 
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")

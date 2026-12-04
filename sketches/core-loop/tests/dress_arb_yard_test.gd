@@ -9,7 +9,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
 const FightPhases := preload("res://src/combat/fight_phases.gd")
 const T := preload("res://tests/support/t.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 var t := T.new("dress_arb_yard_test")
