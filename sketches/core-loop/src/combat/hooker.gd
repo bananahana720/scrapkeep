@@ -111,7 +111,7 @@ var _rest_z := 0.0
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
-	var parts := _parts()
+	var parts := parts()
 	var dress := Node3D.new()
 	dress.name = "HookerBody"
 	_visual_parent().add_child(dress)
@@ -128,7 +128,7 @@ func _build_tool() -> void:
 	dress.add_child(_harpoon)
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb"), "hooker", func(root: Node) -> Dictionary: return _cast(root))
 
 

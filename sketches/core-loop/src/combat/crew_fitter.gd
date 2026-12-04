@@ -217,7 +217,7 @@ func _build_body() -> void:
 	_slab = Node3D.new()
 	_slab.name = "Slab"
 	_visual_parent().add_child(_slab)
-	var parts := SwarmRemnant._parts()
+	var parts := SwarmRemnant.parts()
 	if not parts.is_empty():
 		_base_color = Color.WHITE
 		_material = PaletteMaterials.solid(Color.WHITE)

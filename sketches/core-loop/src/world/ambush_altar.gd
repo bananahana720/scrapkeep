@@ -30,7 +30,7 @@ func build() -> void:
 
 
 static func dress(parent: Node3D) -> MeshInstance3D:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		return null
 	ModelKit.attach_part(parts, "AltarPost", parent).material_override = finish(Palette.VERDIGRIS)
@@ -40,7 +40,7 @@ static func dress(parent: Node3D) -> MeshInstance3D:
 	return cap
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelKit.device_parts(MODEL, REQUIRED, "ambush_altar")
 
 

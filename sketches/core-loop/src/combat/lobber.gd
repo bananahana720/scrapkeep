@@ -78,7 +78,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_visual_parent().add_child(dressing)
 	_cart = dressing
 	_cart_rest = dressing.transform
-	for part in _parts():
+	for part in parts():
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
 		mi.mesh = part.mesh
@@ -96,7 +96,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 				_barrel_rest = mi.transform
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb"), "lobber", func(root: Node) -> Array: return _cast(root))
 
 

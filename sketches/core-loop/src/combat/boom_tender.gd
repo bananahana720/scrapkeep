@@ -83,7 +83,7 @@ func _build_crew() -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	var dress := Node3D.new()
 	dress.name = "BoomTenderBody"
 	dress.position = Vector3(0.0, -half_height, 0.0)
@@ -161,7 +161,7 @@ func _pop_float(i: int) -> void:
 			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), xf.origin))
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts(BODY, "boom_tender", true)
 
 

@@ -61,7 +61,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -86,7 +86,7 @@ func _build_tool() -> void:
 	_box(Vector3(0.32, 0.18, 1.62), Palette.HAZARD, Vector3(0.0, 0.62, 5.4), 0.6, _paddle)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_swatter.glb"), "swatter", func(root: Node) -> Array: return _cast(root), [])
 
 

@@ -326,7 +326,7 @@ static func warm(item) -> void:
 		return
 	_warm[item] = true
 	if item is Script:
-		for mesh in meshes(item.call("_parts")):
+		for mesh in meshes(item.parts()):
 			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := ModelFile.scene(item)

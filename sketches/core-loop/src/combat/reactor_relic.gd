@@ -44,7 +44,7 @@ class VentAssembly extends Node3D:
 func _build_crew() -> void:
 	radius = BODY_RADIUS
 	half_height = BODY_HALF
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_build_primitive_crew()
 		return
@@ -98,7 +98,7 @@ void fragment() {
 	_pose()
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held("res://assets/models/world_one/enemy_reactor.glb", "reactor_relic", func(root: Node) -> Array: return _cast(root), [])
 
 

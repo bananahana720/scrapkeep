@@ -89,7 +89,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 
 func _build_body() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_fallback_body()
 		return
@@ -144,7 +144,7 @@ func _fallback_body() -> void:
 	pivot.add_child(horn)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return _model().parts
 
 
