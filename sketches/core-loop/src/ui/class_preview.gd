@@ -3,8 +3,6 @@ extends SubViewportContainer
 const Palette := preload("res://src/core/palette.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
-const Cosmetics := preload("res://src/core/cosmetics.gd")
-const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
@@ -41,7 +39,6 @@ var paint_id := "":
 	set(value):
 		paint_id = value
 		if _core != null:
-			_sync_variant()
 			_paint_shell()
 var variant := "":
 	set(value):
@@ -226,17 +223,6 @@ func _refit_shell() -> void:
 	_pod.rotation.y = facing
 	_fit_pilot()
 	_paint_shell()
-
-
-func _sync_variant() -> void:
-	var node := get_parent()
-	while node != null:
-		var profile = node.get("_profile")
-		if profile != null:
-			var worn := CosmeticWear.worn(profile, def.id, "shell")
-			variant = String(Cosmetics.row(worn).get("asset", "")) if worn != "" else ""
-			return
-		node = node.get_parent()
 
 
 func _tints() -> Dictionary:
