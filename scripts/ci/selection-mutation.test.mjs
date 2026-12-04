@@ -9,8 +9,11 @@ import {
   buildIndex,
   canaries,
   folderGuards,
+  indexFromFiles,
+  isTopLevelTest,
   nodeTestsForPaths,
   plan,
+  referrers,
   selectTests,
 } from "../sketch-fast.mjs";
 
@@ -124,6 +127,42 @@ test("selection mutation proof: the folder guards are exactly today's list", () 
       "tests/unit_suite_test.gd",
     ],
     "the folder guards changed: a guard runs on every change to the folders it scans, so if you added or removed one on purpose, update this list in the same change; if you did not, the search in scripts/sketch-fast.mjs now finds a guard it should not, or misses one",
+  );
+});
+
+test("selection mutation proof: a change that newly calls a method the spine spawner's stand-in enemy lacks runs every test that loads that stand-in", () => {
+  const standIn = "tests/doubles/spine_spawner_double.gd";
+  const windup = "src/presentation/windup_rows.gd";
+  const real = buildIndex(sketchDir);
+  const files = new Map(real.files);
+  const text = files.get(standIn);
+  const lacking = text.replace("\tfunc is_charging() -> bool:\n\t\treturn false\n\n", "");
+  assert.notEqual(lacking, text, `expected ${standIn} to define is_charging() for this proof`);
+  files.set(standIn, lacking);
+  const c11 = indexFromFiles(files);
+  const head = c11.files.get(windup);
+  assert.equal(head.split("enemy.is_charging()").length, 2, "expected one is_charging call");
+  const before = new Map([[windup, head.replace("enemy.is_charging()", 'enemy.get("_charging")')]]);
+  const loaders = referrers(c11, standIn).filter(isTopLevelTest);
+  assert.ok(loaders.length > 0, `expected top-level tests that load ${standIn}`);
+  const { picked } = selectTests(c11, [windup], { before });
+  for (const test of loaders)
+    assert.ok(picked.get(test)?.tier <= 2, `expected ${test} at tier 2 or lower`);
+
+  const names = (selection) => [...selection.picked.values()].map((row) => row.why);
+  const unchanged = names(selectTests(c11, [windup], { before: new Map([[windup, head]]) }));
+  assert.deepEqual(
+    unchanged.filter((why) => why.includes(standIn)),
+    [],
+  );
+  const present = names(selectTests(real, [windup], { before }));
+  assert.ok(
+    present.some((why) => why.includes("newly calls is_charging")),
+    "expected the lever to fire on the real tree through a stand-in that lacks is_charging",
+  );
+  assert.deepEqual(
+    present.filter((why) => why.includes(standIn)),
+    [],
   );
 });
 
