@@ -342,7 +342,7 @@ func _check_tile_drain_and_dispatcher(base: Vector3) -> void:
 	RosterDig.reset_drain()
 	var steps := 0
 	while not RosterDig.drain_complete() and steps < 20:
-		_game.beacon.drain_dig_burst(8000)
+		_game.combat.drain_dig_burst(8000)
 		steps += 1
 	_t.check("Dig pit tile-drain completes and caches shared assets",
 		RosterDig.drain_complete() and steps >= 1,

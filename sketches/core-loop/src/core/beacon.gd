@@ -10,7 +10,6 @@ const MAST_HEIGHT := 18.0
 const FRAME_PATH := "res://assets/models/lantern_beacon_frame.glb"
 const LENS_PATH := "res://assets/models/lantern_beacon_lens.glb"
 const LANTERN_BULB_RADIUS := 0.6
-const DIG_DRAIN_BUDGET_USEC := 8000
 
 static var _slot_materials: Dictionary = {}
 static var _shared_mast_cyl: CylinderMesh
@@ -35,20 +34,14 @@ var _lens_centre := Vector3.ZERO
 var _clamp_seat: Node3D
 var _last_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_f := -1.0
-var _dig_drain_pending := false
-var _dispatcher_warmed := false
 var _slots: GDScript
 var _props: GDScript
-var _dispatcher: GDScript
-var _dig: GDScript
 
 
 func setup(materials: GDScript, slots: GDScript, props: GDScript, dispatcher: GDScript, dig: GDScript) -> void:
 	assert(materials != null and slots != null and props != null and dispatcher != null and dig != null, "beacon.setup needs the palette materials, material slots, recipe props, dispatcher and dig roster scripts")
 	_slots = slots
 	_props = props
-	_dispatcher = dispatcher
-	_dig = dig
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
 	var tint := tint_color()
@@ -111,31 +104,6 @@ static func _torus_mesh() -> TorusMesh:
 		_shared_torus.outer_radius = 1.0
 		_shared_torus.rings = 48
 	return _shared_torus
-
-
-func _process(_delta: float) -> void:
-	if not _dig_drain_pending:
-		return
-	if drain_dig_burst(DIG_DRAIN_BUDGET_USEC):
-		_dig_drain_pending = false
-
-
-func begin_dig_drain() -> void:
-	assert(_dig != null, "beacon.begin_dig_drain before beacon.setup handed in the dig roster")
-	_dig_drain_pending = not (_dispatcher_warmed and _dig.drain_complete())
-
-
-func drain_dig_burst(budget_usec: int = DIG_DRAIN_BUDGET_USEC) -> bool:
-	assert(_dig != null and _dispatcher != null, "beacon.drain_dig_burst before beacon.setup handed in the dispatcher and dig roster")
-	var start := Time.get_ticks_usec()
-	if not _dispatcher_warmed:
-		_dispatcher.warm_shared()
-		_dispatcher_warmed = true
-		if Time.get_ticks_usec() - start >= budget_usec:
-			return _dig.drain_complete()
-	var remaining := maxi(budget_usec - (Time.get_ticks_usec() - start), 500)
-	var step: Dictionary = _dig.tile_drain_step(remaining)
-	return bool(step.get("done", _dig.drain_complete()))
 
 
 func _lantern() -> bool:
@@ -203,7 +171,6 @@ func place(at: Vector3, seconds: float, ring_radius: float) -> void:
 	_last_f = -1.0
 	_ring.scale = Vector3(radius, 30.0, radius)
 	_ring.position = Vector3.UP * 0.6
-	begin_dig_drain()
 	_refresh()
 
 
