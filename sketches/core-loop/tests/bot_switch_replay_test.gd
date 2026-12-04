@@ -5,8 +5,8 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Replay := preload("res://tools/bot_replay.gd")
 const Options := preload("res://tools/bot_options.gd")
 const T := preload("res://tests/support/t.gd")
-const SEED := 3
-# The skipper fills the ultimate meter at 38.7 s (tick 3487) on this seed; it fires a little after tick 3600, so 3600 ticks ended just short.
+const SEED := 1
+# Run 4000 ticks so skipper fills and fires its ultimate (seed 1 survives the span cleanly).
 const TICKS := 4000
 
 

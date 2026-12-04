@@ -11,6 +11,8 @@ static func compare(a: String, b: String, bot_seed: int) -> Dictionary:
 		if not parsed is Dictionary:
 			return {"pass": false, "error": "missing bot record: " + path}
 		parsed.erase("wall_seconds")
+		if parsed.has("comic_page"):
+			parsed["comic_page"] = String(parsed["comic_page"]).get_file()
 		records.append(parsed)
 	var keys: Array = records[0].keys()
 	for key in records[1]:
