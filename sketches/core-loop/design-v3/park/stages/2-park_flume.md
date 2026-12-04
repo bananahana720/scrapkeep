@@ -718,7 +718,7 @@ Receipts `/home/andrew/scratch/w13/sol/kd2-flume-r4/journey-probe/tarn-seed-*-tr
 
 ## 10. Music arc
 
-The stage row keeps theme 1, the sluice palette with the funk slap bass (the stage 2 row of `DEFS` in `alpha_defs.gd`; `THEMES` in `harmony.gd`; MUSIC-GEMS.md:18), and its `ace` id `cable_reach` (renaming an audio id buys nothing). Cue ids are proposals for KE8.
+The stage row keeps theme 1, the sluice palette with the funk slap bass (the stage 2 row of `DEFS` in `alpha_defs.gd`; `THEMES` in `harmony.gd`; MUSIC-GEMS.md G8), and its `ace` id `cable_reach` (renaming an audio id buys nothing). Cue ids are proposals for KE8.
 
 | Where or when | What the music does |
 | --- | --- |
@@ -730,12 +730,12 @@ The stage row keeps theme 1, the sluice palette with the funk slap bass (the sta
 | Bend relic wakes | The Ab pedal and the Geiger tick (SOUND-STORY.md section 2, the reactor row; section 3, Ancients) |
 | Dust squall | `squall_shaker` layer while live |
 | The siphon | A low-pass dip under the hollow, open on the far side |
-| Warden engage | The world-1 Warden pivot to four on the floor at 129 (MUSIC-GEMS.md:13); the Ab pedal under every 2 s charge (SOUND-STORY.md section 2, item 3) |
+| Warden engage | The world-1 Warden pivot to four on the floor at 129 (MUSIC-GEMS.md G3); the Ab pedal under every 2 s charge (SOUND-STORY.md section 2, item 3) |
 | Slag lanes | The lane's 1 s fill is a rising hiss; the burn is a dry crackle on the Geiger tick |
-| Half broken, three quarters | The half-step lift, then the sinister break (MUSIC-GEMS.md:17) |
+| Half broken, three quarters | The half-step lift, then the sinister break (MUSIC-GEMS.md G7) |
 | Annex reactor blow (chunk 2) | Steam whistle into a percussion hit |
 | Last chunk | Brindle's anvil enters under the sinister break: the boss is next |
-| Break and launch | The unseal drop; the launch over the gorge rides into Brindle's music (G6, MUSIC-GEMS.md:16) |
+| Break and launch | The unseal drop; the launch over the gorge rides into Brindle's music (G6 in MUSIC-GEMS.md) |
 
 ## 11. Codex fragments from the society layer
 
