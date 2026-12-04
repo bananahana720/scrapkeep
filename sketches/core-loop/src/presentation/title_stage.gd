@@ -43,7 +43,7 @@ var _layer: CanvasLayer
 var _picture: TextureRect
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
-var _environment: Environment
+var environment: Environment
 var _clock := 0.0
 var _warned := {}
 var _flow_state := "title"
@@ -141,12 +141,12 @@ func setup(ctx) -> void:
 	camera = Camera3D.new()
 	camera.name = "TitleCamera"
 	camera.fov = 48.0
-	camera.environment = _environment
+	camera.environment = environment
 	stage.add_child(camera)
 	camera.current = true
 	_build_sun()
 	cast_hero()
-	_frame()
+	frame()
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
 	_layer.layer = 4
@@ -182,7 +182,7 @@ func show_flow(state: String) -> void:
 	stage.visible = active
 	if state != "title" and intro_playing():
 		intro.skip()
-	_sync_dressing()
+	sync_dressing()
 	if state == "title" and intro_autoplay and not _intro_tried and not intro_hold:
 		_intro_tried = true
 		_autoplay_intro.call_deferred()
@@ -233,8 +233,8 @@ func play_intro(id := "") -> bool:
 
 
 func _intro_finished(_id: String, _skipped: bool) -> void:
-	_frame()
-	_sync_dressing()
+	frame()
+	sync_dressing()
 
 
 func _boss_met() -> void:
@@ -251,20 +251,20 @@ func set_camp_walk(on: bool) -> void:
 	show_flow(_flow_state)
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
 	var low := GraphicsPreset.current == "low"
 	viewport.msaa_3d = spec.msaa
 	viewport.mesh_lod_threshold = spec.lod_threshold
-	_environment.ssao_enabled = spec.ssao
-	_environment.glow_enabled = spec.glow
-	_environment.ambient_light_energy = WorldLook.TITLE.energy
+	environment.ssao_enabled = spec.ssao
+	environment.glow_enabled = spec.glow
+	environment.ambient_light_energy = WorldLook.TITLE.energy
 	_sun.rotation_degrees = WorldLook.TITLE.sun_rotation
 	_sun.light_energy = WorldLook.TITLE.sun_energy
 	_sun.shadow_enabled = not low
 	_fill.light_energy = WorldLook.TITLE.fill
 	var row: Dictionary = POSTERS[poster]
-	_environment.background_color = row.sky
+	environment.background_color = row.sky
 	_resize()
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED
@@ -293,14 +293,14 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_step_antics()
 	_step_look(delta)
-	_frame()
+	frame()
 	if _disc_ink != null:
 		_disc_ink.set_shader_parameter("swell", thump())
 	companion.position = COMPANION_AT + Vector3(0.0, sin(_clock * 1.25) * 0.09, 0.0)
 	companion.rotation.y = -0.3 + sin(_clock * 0.35) * 0.08
 
 
-func _frame() -> void:
+func frame() -> void:
 	var row: Dictionary = POSTERS[poster]
 	var drift := Vector3(sin(_clock * 0.12) * 0.35, sin(_clock * 0.17) * 0.08, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
@@ -349,7 +349,7 @@ func _set_push(value: float) -> void:
 		_push_tween = null
 	push = value
 	if camera != null:
-		_frame()
+		frame()
 
 
 func _step_antics() -> void:
@@ -472,19 +472,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_lights() -> void:
-	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_COLOR
-	_environment.background_color = WorldLook.TITLE.background
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = WorldLook.TITLE.ambient
-	_environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
-	_environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
-	_environment.tonemap_exposure = WorldLook.TITLE.exposure
-	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
-	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
-	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
-	_environment.ssao_radius = 0.45
-	_environment.ssao_intensity = 1.15
+	environment = Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = WorldLook.TITLE.background
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = WorldLook.TITLE.ambient
+	environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
+	environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
+	environment.tonemap_exposure = WorldLook.TITLE.exposure
+	environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
+	environment.glow_intensity = WorldGrade.BASE.glow_intensity
+	environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
+	environment.ssao_radius = 0.45
+	environment.ssao_intensity = 1.15
 	_sun = DirectionalLight3D.new()
 	_sun.name = "SpillwaySun"
 	_sun.light_color = WorldLook.TITLE.sun_color
@@ -517,7 +517,7 @@ func _build_deck() -> void:
 	for row in DECK:
 		var model := visual_scene(row[1])
 		if model == null:
-			_warn(row[1])
+			warn(row[1])
 			continue
 		model.name = row[0]
 		model.position = row[2]
@@ -525,7 +525,7 @@ func _build_deck() -> void:
 		model.scale = row[4]
 		TitleIntroPlayer.dress(model, row[1])
 		stage.add_child(model)
-		_freeze_visual(model)
+		freeze_visual(model)
 
 
 func _build_heroes() -> void:
@@ -547,7 +547,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	if pod == null or core == null:
 		if shell != null:
 			shell.free()
-		_warn(path)
+		warn(path)
 		_fallback_shell(holder, row.color)
 		return null
 	var painter := HeroAssets.new()
@@ -560,11 +560,11 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 			skeleton.reset_bone_poses()
 	if not _visual_only(shell):
 		shell.free()
-		_warn(HeroAssets.PILOTS[row.id])
+		warn(HeroAssets.PILOTS[row.id])
 		_fallback_shell(holder, row.color)
 		return null
 	holder.add_child(shell)
-	_freeze_visual(shell)
+	freeze_visual(shell)
 	if fitted.is_empty():
 		return null
 	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, row.id)
@@ -629,11 +629,11 @@ func _build_skyline() -> void:
 	for row in SKYLINE:
 		var model := visual_scene(row[1])
 		if model == null:
-			_warn(row[1])
+			warn(row[1])
 			continue
 		model.name = row[0]
 		stage.add_child(model)
-		_freeze_visual(model)
+		freeze_visual(model)
 		var ink := StandardMaterial3D.new()
 		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ink.albedo_color = SKYLINE_INK
@@ -674,14 +674,14 @@ func _build_companion() -> void:
 	var path := CompanionBody.model_path(["primer_coil", "ram_prow"])
 	var model := visual_scene(path)
 	if model == null:
-		_warn(path)
+		warn(path)
 		_box("CompanionHullFallback", Vector3(1.1, 0.42, 0.72), Vector3.ZERO, Palette.VERDIGRIS, companion)
 		for x in [-0.29, 0.29]:
 			_box("ModuleFallback", Vector3(0.2, 0.3, 0.2), Vector3(x, 0.38, 0.0), Palette.COPPER, companion)
 		return
 	CompanionBody.dress_model(model)
 	companion.add_child(model)
-	_freeze_visual(model)
+	freeze_visual(model)
 
 
 func visual_scene(path: String, strip_collision := false) -> Node3D:
@@ -720,13 +720,13 @@ func _visual_only(model: Node) -> bool:
 	return true
 
 
-func _freeze_visual(model: Node) -> void:
+func freeze_visual(model: Node) -> void:
 	model.process_mode = Node.PROCESS_MODE_DISABLED
 	for animator in model.find_children("*", "AnimationPlayer", true, false):
 		animator.stop()
 
 
-func _warn(path: String) -> void:
+func warn(path: String) -> void:
 	if not _warned.has(path):
 		_warned[path] = true
 		push_warning("title_stage: '%s' unavailable or malformed; left out or kept as a simple display body" % path)

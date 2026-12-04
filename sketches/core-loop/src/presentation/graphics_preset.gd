@@ -55,7 +55,7 @@ static func apply(preset: String) -> bool:
 		_apply_material(binding)
 	_dressing_hosts = _dressing_hosts.filter(func(ref): return ref.get_ref() != null)
 	for ref in _dressing_hosts:
-		ref.get_ref()._sync_dressing()
+		ref.get_ref().sync_dressing()
 	return true
 
 static func register_dressing_host(host: Node) -> void:
@@ -64,7 +64,7 @@ static func register_dressing_host(host: Node) -> void:
 		var on_exit := _unregister_dressing_host.bind(host.get_instance_id())
 		if not host.tree_exiting.is_connected(on_exit):
 			host.tree_exiting.connect(on_exit, CONNECT_ONE_SHOT)
-	host._sync_dressing()
+	host.sync_dressing()
 
 static func _unregister_dressing_host(id: int) -> void:
 	_dressing_hosts = _dressing_hosts.filter(func(ref):

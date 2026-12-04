@@ -75,7 +75,6 @@
     "sketches/core-loop/src/combat/enemy.gd:_variables_by_script",
     "sketches/core-loop/src/combat/foreman.gd:_sync_ring_material",
     "sketches/core-loop/src/combat/foreman.gd:_sync_ring_mesh",
-    "sketches/core-loop/src/combat/lamp_swarm.gd:_painted",
     "sketches/core-loop/src/combat/mind_hand.gd:_rim_masks",
     "sketches/core-loop/src/combat/mind_hand.gd:_warned_models",
     "sketches/core-loop/src/combat/monster_heft.gd:_doc",

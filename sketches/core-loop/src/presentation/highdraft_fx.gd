@@ -234,7 +234,7 @@ func _clouds() -> void:
 	clouds.custom_aabb = AABB(Vector3(-900.0, -34.0, -900.0), Vector3(1800.0, 16.0, 1800.0))
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	low = Kit.low_preset()
 	for row in thermals:
 		_density(row)

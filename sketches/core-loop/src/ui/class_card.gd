@@ -514,6 +514,9 @@ func cycle_paint() -> String:
 func _show_paint() -> void:
 	var id := paint_shown()
 	preview.paint_id = id
+	if _profile != null:
+		var worn := CosmeticWear.worn(_profile, def.id, "shell")
+		preview.variant = String(Cosmetics.row(worn).get("asset", "")) if worn != "" else ""
 	if id == "":
 		_swatch.color = Color(Palette.SAND, 0.15)
 		_swatch.edge = Color(Palette.SAND, 0.7)
