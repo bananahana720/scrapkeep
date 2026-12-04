@@ -376,7 +376,7 @@ Draft text for the lore pass, in the tone of `SOUND-STORY.md:212`. Fragment ids 
 
 ## 12. What stays from today's stage, and what has no table yet
 
-**Stays on the stage row** (the stage 1 row of `DEFS` in `alpha_defs.gd`): stage 1, world 1, `warden_family` `reactor`, `ancient` `reactor_relic`, plating 90, hp 650, `beacon_seconds` 25, posture curve 2.0 with `ram_shatters` false, `PRESSURE[0]`, `PACKS` and `ELITE` (`PRESSURE`, `PACKS` and `ELITE` in `alpha_defs.gd`). The display name changes to "Spillway: the dam" and the map id to `park_dam` at KD7 (PARK.md:524, 528, 573). Music stays theme 0, `spillway`.
+**Stays on the stage row** (the stage 1 row of `DEFS` in `alpha_defs.gd`): stage 1, world 1, `warden_family` `reactor`, `ancient` `reactor_relic`, plating 105, hp 650, `beacon_seconds` 25, posture curve 2.0 with `ram_shatters` false, `PRESSURE[0]`, `PACKS` and `ELITE` (`PRESSURE`, `PACKS` and `ELITE` in `alpha_defs.gd`). The display name changes to "Spillway: the dam" and the map id to `park_dam` at KD7 (PARK.md:428, 586, 631). Music stays theme 0, `spillway`.
 
 **Warden band timing.** `SPILLWAY_SKIPPER_S` is 45 to 90 s (`SPILLWAY_SKIPPER_S` in `tests/alpha_posture_bands_test.gd`), measured as stage clock at the break less the bot's turn to the Warden (`_fights()` in `alpha_posture_bands_test.gd`). The face mounting changes how the ball reaches the core, so KF2 re-measures it on `--table=park` and re-pins with a dated header; the window stays unless the median leaves it. The slice cell in `PICK`, `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd` is untouched by this stage.
 

@@ -231,7 +231,7 @@ Unit KD5, wave 13, continued 12 October 2026. The park file, bake and graph are 
 | --- | --- |
 | Stage and world | 5, The Highdraft (world 3) |
 | Map id and display name | `park_islands`, "Highdraft: the sky islands" |
-| Warden | `mind` (the Mind's hand) on `under_island`, variant `""` (today `choir`, `DEFS` in `src/core/alpha_defs.gd`; PARK.md:441 drops it) |
+| Warden | `mind` (the Mind's hand) on `under_island`, variant `""` (the stage 5 row of `DEFS` in `src/core/alpha_defs.gd` since KF0, PARK.md:499) |
 | Time of day | `golden` (today a morning light, `src/presentation/world_look.gd`) |
 | Kind sheet | `design-v3/wardens/mind.md` |
 | Boards | stage board `park-5-park_islands` (panels p1 to p6); key art in the concept board `park-w3` |

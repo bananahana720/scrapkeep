@@ -487,7 +487,7 @@ Draft copy, one line each, in the voice of the lore lines (`SOUND-STORY.md:212-2
 
 The last thirteen rows are the authored pass of 17 October (section 17): the net-weavers and the Fleet's mooring crew as society rows, Andrew's "Now, light" (no new systems).
 
-Today's 3-2 lore lines (`ROWS` in `src/core/lore_rows.gd`, "Tie your tools before the crown takes them") stay; the Crown is now literal.
+Today's 3-2 lore lines (`ROWS` in `src/core/lore_rows.gd`) were rewritten for this stage on 17 October; the Crown is now literal.
 
 ## 13. What stays from today's stage
 
