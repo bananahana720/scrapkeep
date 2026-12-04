@@ -1,15 +1,16 @@
 extends RefCounted
 
+const T := preload("res://tests/support/t.gd")
 const DECLARATION := "(?m)^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*"
 
 
-static func matching(t, roots: Array, pattern: String) -> Array[String]:
+static func matching(t: T, roots: Array, pattern: String) -> Array[String]:
 	var out: Array[String] = []
 	out.assign(captures(t, roots, pattern).keys())
 	return out
 
 
-static func captures(t, roots: Array, pattern: String) -> Dictionary:
+static func captures(t: T, roots: Array, pattern: String) -> Dictionary:
 	var out := {}
 	var re := _compile(t, pattern)
 	if re == null:
@@ -26,7 +27,7 @@ static func captures(t, roots: Array, pattern: String) -> Dictionary:
 	return out
 
 
-static func sources(t, roots: Array) -> Dictionary:
+static func sources(t: T, roots: Array) -> Dictionary:
 	var out := {}
 	if roots.is_empty():
 		t.check("source scan has roots", false, "no root folder")
@@ -48,7 +49,7 @@ static func sources(t, roots: Array) -> Dictionary:
 	return out
 
 
-static func text(t, path: String) -> String:
+static func text(t: T, path: String) -> String:
 	var body := FileAccess.get_file_as_string(path)
 	var err := FileAccess.get_open_error()
 	if err != OK or body.is_empty():
@@ -57,7 +58,7 @@ static func text(t, path: String) -> String:
 	return body
 
 
-static func search(t, body: String, pattern: String) -> Array[RegExMatch]:
+static func search(t: T, body: String, pattern: String) -> Array[RegExMatch]:
 	var re := _compile(t, pattern)
 	if re == null:
 		var none: Array[RegExMatch] = []
@@ -65,7 +66,7 @@ static func search(t, body: String, pattern: String) -> Array[RegExMatch]:
 	return re.search_all(body)
 
 
-static func _compile(t, pattern: String) -> RegEx:
+static func _compile(t: T, pattern: String) -> RegEx:
 	var re := RegEx.new()
 	if re.compile(pattern, false) != OK or not re.is_valid():
 		t.check("source scan pattern compiles", false, pattern)
@@ -73,7 +74,7 @@ static func _compile(t, pattern: String) -> RegEx:
 	return re
 
 
-static func _walk(t, root: String, out: Array[String]) -> bool:
+static func _walk(t: T, root: String, out: Array[String]) -> bool:
 	var dir := DirAccess.open(root)
 	if dir == null:
 		t.check("source scan opens " + root, false, "error %d" % DirAccess.get_open_error())
@@ -92,7 +93,7 @@ static func _walk(t, root: String, out: Array[String]) -> bool:
 	return true
 
 
-class Recorder:
+class Recorder extends T:
 	var failed: Array[String] = []
 
 	func check(label: String, ok: bool, _detail: String = "") -> bool:

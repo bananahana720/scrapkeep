@@ -35,15 +35,6 @@ const SHAPES := [
 const MIN_CITATIONS := 230
 
 
-class Probe:
-	var failures := 0
-
-	func check(_label: String, ok: bool, _detail: String = "") -> bool:
-		if not ok:
-			failures += 1
-		return ok
-
-
 func run(t) -> void:
 	var sources := SourceScan.sources(t, ROOTS)
 	_check_plants(t, sources)
@@ -97,15 +88,15 @@ func _check_plants(t, sources: Dictionary) -> void:
 
 
 func _check_read_failures(t) -> void:
-	var probe := Probe.new()
-	var body := SourceScan.text(probe, "res://design-v3/park/stages/0-no_such_page.md")
-	t.check("a page that does not open fails the case", body.is_empty() and probe.failures == 1, "%d failures" % probe.failures)
-	probe = Probe.new()
-	var none := SourceScan.sources(probe, ["res://no_such_folder"])
-	t.check("a source folder that does not open fails the case", none.is_empty() and probe.failures > 0, "%d failures" % probe.failures)
-	probe = Probe.new()
-	var hits := SourceScan.search(probe, "x.gd:1", "(")
-	t.check("a pattern that does not compile fails the case", hits.is_empty() and probe.failures == 1, "%d failures" % probe.failures)
+	var rec := SourceScan.Recorder.new()
+	var body := SourceScan.text(rec, "res://design-v3/park/stages/0-no_such_page.md")
+	t.check("a page that does not open fails the case", body.is_empty() and rec.failed.size() == 1, "%d failures" % rec.failed.size())
+	rec = SourceScan.Recorder.new()
+	var none := SourceScan.sources(rec, ["res://no_such_folder"])
+	t.check("a source folder that does not open fails the case", none.is_empty() and not rec.failed.is_empty(), "%d failures" % rec.failed.size())
+	rec = SourceScan.Recorder.new()
+	var hits := SourceScan.search(rec, "x.gd:1", "(")
+	t.check("a pattern that does not compile fails the case", hits.is_empty() and rec.failed.size() == 1, "%d failures" % rec.failed.size())
 
 
 func _line_tokens(t, page: String, text: String) -> Array[String]:
