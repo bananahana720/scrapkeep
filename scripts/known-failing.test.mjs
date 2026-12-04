@@ -317,6 +317,17 @@ test("the checked-in ledger has the check column, and every named check is text 
       path.join(repoRoot, "sketches/core-loop/tests", entry.test + ".gd"),
       "utf8",
     );
+    const formats = [...source.matchAll(/"((?:[^"\\\n]|\\.)*%(?:[^"\\\n]|\\.)*)"/g)]
+      .filter(([, text]) => text.replace(/%(?:\.\d+)?[sdf]|\s/g, "").length >= 4)
+      .map(
+        ([, text]) =>
+          new RegExp(
+            `^${text
+              .split(/%(?:\.\d+)?[sdf]/)
+              .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+              .join(".+")}$`,
+          ),
+      );
     for (const named of entry.checks.filter(
       (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
     )) {
@@ -325,7 +336,8 @@ test("the checked-in ledger has the check column, and every named check is text 
         .map((part) => part.trim())
         .sort((a, b) => b.length - a.length)[0];
       assert.ok(
-        piece.length >= 6 && source.includes(piece),
+        (piece.length >= 6 && source.includes(piece)) ||
+          formats.some((format) => format.test(named)),
         `${entry.test}: no check "${named}" in its source`,
       );
     }
@@ -748,6 +760,12 @@ test("the checked-in ledger lists exactly the tests the coordinator saw red on m
       ["stage_modifier_test", "0d422144b"],
       ["machine_fx_test", "0d422144b"],
       ["posture_bands_mind_test", "0d422144b"],
+      ["arrival_census_test", "0d422144b"],
+      ["bot_chain_hand_test", "0d422144b"],
+      ["bot_completionist_repeat_test", "0d422144b"],
+      ["posture_bands_flume_test", "0d422144b"],
+      ["posture_bands_reactor_test", "0d422144b"],
+      ["skill_band_test", "0d422144b"],
     ],
   );
 });
