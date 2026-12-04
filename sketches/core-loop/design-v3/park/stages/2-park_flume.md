@@ -771,7 +771,7 @@ The `ref_` texts need a fact check before they ship.
 
 **The stage row changes at KF0** (PARK.md:438, 544): `warden_family` `swarm` to `reactor`, `ancient` `swarm_remnant` to `reactor_relic`, `warden_variant` `""` to `meltdown` (the stage 2 row of `DEFS` in `alpha_defs.gd`). **Stays:** plating 110, hp 800, `beacon_seconds` 25, `beacon_radius` 30, curve 2.0 with `ram_shatters` false, `PRESSURE[1]`, `PACKS` and `ELITE` (`PRESSURE`, `PACKS` and `ELITE` in `alpha_defs.gd`). Display name "Spillway: the flume", map id `park_flume`.
 
-**One knock-on to catch.** The meltdown mantle is keyed to stage 3 with family `reactor` (`MANTLES` in `warden_dress.gd`). After KF0, stage 3 fights the swarm, so that row mounts nothing ("a mismatch mounts nothing", `_mount_mantle()` in `hero_assets.gd`) and stage 2's meltdown Warden has no mantle. KF0 or KF8 moves the row to stage 2.
+**One knock-on to catch.** The meltdown mantle is keyed to stage 2 with family `reactor` (`MANTLES` in `warden_dress.gd`), so stage 2's meltdown Warden mounts it (`_mount_mantle()` in `hero_assets.gd`), and stage 3, which fights the swarm, has no mantle row.
 
 **Warden band timing.** `REACH_SKIPPER_S` is 35 to 80 s and the completionist at most 1.25 times the skipper (`REACH_SKIPPER_S`, `REACH_COMPLETIONIST_FACTOR` and `_alpha()` in `tests/alpha_posture_bands_test.gd`). Those were measured on the swarm's guard rack. The meltdown's 6 s core window shortens fights and its slag lanes lengthen them, so KF0 re-measures and re-pins with a dated header (PARK.md:444).
 
