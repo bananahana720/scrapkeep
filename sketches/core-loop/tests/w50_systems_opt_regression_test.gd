@@ -309,8 +309,8 @@ func _test_live_game_wiring() -> void:
 	_check(int(cap_res.get("hits", 0)) >= 1, "Blasting Cap hits Warden cleanly without type error")
 
 	var pre_status := TradePockets.contract_status(game.run)
-	_check(not game.run.has_meta(TradePockets.CONTRACT_META) and not bool(pre_status["overtime_signed"]) and not bool(pre_status["auction_spent"]),
-		"TradePockets.contract_status() is read-only and does not mutate run meta")
+	_check(not game.run.stash.has(TradePockets.CONTRACT_META) and not bool(pre_status["overtime_signed"]) and not bool(pre_status["auction_spent"]),
+		"TradePockets.contract_status() is read-only and does not mutate the run stash")
 	var sign_res := TradePockets.sign_overtime_contract(game.run)
 	_check(bool(sign_res.get("ok", false)) and bool(TradePockets.contract_status(game.run)["overtime_signed"]),
 		"Overtime Contract signs and reflects in contract_status()")
