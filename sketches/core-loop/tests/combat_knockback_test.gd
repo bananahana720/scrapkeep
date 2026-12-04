@@ -5,12 +5,6 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# Knockback by weapon class (v3 W11), through combat's real hit on real chasers: at the
-# same damage a gun nudges, a bomb or blast throws and a ram pushes about as hard, all
-# read from the weapon and ability rows. Then the feedback kicks: a shot, a throw, a
-# blast beside the ball, a ram, a rebound, a dodge and a hit taken move the camera and
-# the shell only; the ball's velocity is exactly what it was.
-
 const DAMAGE := 12.0
 
 var _game

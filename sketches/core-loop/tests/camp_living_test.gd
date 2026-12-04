@@ -8,20 +8,6 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The living camp (W46-14, camp_hub.gd), on the real title's walk:
-#   - every freed pilot but the one the gate launches stands round the fire pit, and nobody else does: a pilot the
-#     profile has not freed is not there, and the gate's own pilot is the ball;
-#   - a standing pilot is drawn only: no collider, no body, no area of their own, never in a target group, and the
-#     camp's colliders are the ones it had before the crew came;
-#   - each stands on the plaza, at their own spot;
-#   - the ball rolling up to one puts their line on the caller plate (caller id and words from LoreRows.CAMP_QUIPS)
-#     and sends pilot_quipped once a walk, however often the ball comes back; the next walk they speak again;
-#   - the pilot who speaks turns their face (the model's -Z) to the ball; a new walk stands everyone facing the fire, and
-#     a pilot not standing has a quip zone that does not listen;
-#   - the B-sides the profile has found, and only those, stand as sleeves in the record bin by the jukebox, in the
-#     order they were found, drawn as one MultiMesh each for the bins and the sleeves, from code-built meshes;
-#   - a new walk picks up a change of gate pilot and a new B-side.
-
 var _t := T.new("camp_living_test")
 var _game
 var _hub
@@ -51,7 +37,6 @@ func _put(at: Vector3) -> void:
 	await _physics(4)
 
 
-# The ball set down 2.5 m from a pilot, on the plaza side.
 func _beside(class_id: String) -> void:
 	var figure: Node3D = _hub.crew_figure(class_id)
 	var toward: Vector3 = _hub.root.global_position - figure.global_position
@@ -59,8 +44,6 @@ func _beside(class_id: String) -> void:
 	await _put(figure.global_position + toward.normalized() * 2.5 + Vector3.UP * 1.3)
 
 
-# How square a figure faces a point once its turn has run out: the figure's face (-Z) against the way to the point, on
-# the ground, 1 for dead on, -1 for its back.
 func _faces(figure: Node3D, at: Vector3) -> float:
 	var turn = figure.get_meta("turn") if figure.has_meta("turn") else null
 	if turn is Tween and (turn as Tween).is_valid():
@@ -123,7 +106,6 @@ func _run() -> void:
 	_t.eq("the freed pilots stand, and not the one the gate launches", standing, ["runner_gunner", "tally"])
 	_t.check("a pilot not yet freed is not built", _hub.crew_figure("demolitions_caster") == null and not _hub.zone_ids().has("crew_demolitions_caster"), "")
 
-	# Drawn only: no collider, no body, no area under a figure; no target group; the camp's colliders are its own.
 	for id in ["runner_gunner", "tally"]:
 		var figure: Node3D = _hub.crew_figure(id)
 		var solids := figure.find_children("*", "CollisionObject3D", true, false) + figure.find_children("*", "CollisionShape3D", true, false)
@@ -144,7 +126,6 @@ func _run() -> void:
 		if path.begins_with("Crew_") or path.contains("Records"):
 			_t.check("no collider under the crew or the records", false, path)
 
-	# The quip: the ball rolls up to Rivet.
 	await _beside("runner_gunner")
 	await _frames(2)
 	var rivet := LoreRows.camp_quip("runner_gunner")
@@ -168,7 +149,6 @@ func _run() -> void:
 	await _frames(1)
 	_t.eq("the plate goes after its time", _hub.quip_words(), "")
 
-	# The records.
 	_t.eq("the bin holds the found b-sides, in the order found, and no take", _hub.shelved_records(), found)
 	var records: Node3D = _hub.piece("moss_jukebox").get_node("Records")
 	var sleeves := records.get_node("Sleeves") as MultiMeshInstance3D
@@ -184,7 +164,6 @@ func _run() -> void:
 		inked = inked and _hub.SLEEVE_INKS.has(_hub.sleeve_ink(id)) and _hub.sleeve_ink(id) == _hub.sleeve_ink(String(id) + "")
 	_t.check("a sleeve's colour is its id's pick of the inks, the same every time", inked, "")
 
-	# A new walk: Rivet flew last, so the gate launches Rivet and Sable stands; a new b-side joins the bin.
 	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K leaves the walk", not _hub.walking, "")

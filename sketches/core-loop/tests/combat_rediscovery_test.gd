@@ -2,11 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# A retry rewinds the codex with the run (CONTRACTS, Codex): an enemy trick first
-# pulled in the retried attempt fires again and pays its burst again. Combat calls
-# ctx.codex.mark_discovered every time a trick fires and leaves the dedupe to the codex.
-# Counter-ram, die by retry, counter-ram again: two banner facts and two bursts.
-
 var _game
 var _combat
 var _failures := 0

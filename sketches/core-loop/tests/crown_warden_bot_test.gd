@@ -7,16 +7,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The crown stall: a skipper jumped to stage 6 (Highdraft: the crown, the choir mind Warden on
-# the beacon island) must break the Warden within BUDGET_SECONDS of game time. The crown's
-# islands dogleg through the middle island, so the straight line from spawn to the Warden
-# leaves the spawn island for the net deck and meets the beacon's cliff, away from the shoulder
-# ramps beside the mid-to-beacon bridge. Seed 1 pressed that cliff until the watchdog; the
-# bot's fight climb route (bot_driver.gd _fight_way_up) is its way up. Without it it fails.
-#
-# Evidence limit: one seed and one class on the default table; it says nothing about the
-# other pilots, the completionist, or feel.
-
 const SEED := 1
 const JUMP_STAGE := 6
 const BUDGET_SECONDS := 200.0
@@ -67,8 +57,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# The spawn-order signs tools/bot_run.gd sets, so the bot's strafe and scrap sides do not
-# hang on object IDs and the run repeats.
 func _on_node_added(node: Node) -> void:
 	if _game == null or _game.build == null:
 		return

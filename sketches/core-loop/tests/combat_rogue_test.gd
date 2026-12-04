@@ -5,15 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 
-# The three rogue fleet machines (combat/rogue.gd), each spawned through
-# ctx.spawner.spawn_enemy(kind, at) with the ball held 14 m ahead of it. For both of its
-# attacks: the shape is committed before it can hurt, and the strike hits the ball exactly
-# when the committed shape contains it (damage reads the telegraph's geometry only). The ball
-# steps inside the whip's ring and out of the dump's, so each ring outcome is seen; every
-# strike opens a vented window where plating is 0, so a small punch lands in full instead of
-# chipping 20%. Then each dies with its scrap. Last, the world's rogue director wakes a
-# planned rogue when the ball nears its site, and fits it to the site's disc.
-
 const AHEAD := 14.0
 const PROBE := 10.0
 const STEP_LIMIT := 8.0
@@ -61,26 +52,19 @@ func _physics_process(delta: float) -> bool:
 		"await_wind":
 			if state == "wind":
 				var shape: Node3D = _boss.telegraph()
-				# Both ring outcomes are exercised: the ball steps into the whip's ring and out
-				# of the dump's.
 				if _boss.attack == "whip":
 					_hold(_boss.global_position + (_anchor - _boss.global_position).normalized() * 5.0)
 				elif _boss.attack == "dump":
 					_hold(_anchor + (_anchor - _boss.global_position).normalized() * 20.0)
 				_inside = shape != null and shape.contains(_anchor)
 				_hits_before = _hits.size()
-				# Where the ball is held, every shape but the dump's must cover it: a ring that only
-				# hurts at its rim, or a lane that misses the ball it aimed at, fails here.
 				_report("%s %s committed" % [_kind, _boss.attack], shape != null and _inside == (_boss.attack != "dump"),
 					"%s shape committed before its strike, ball inside %s" % [_boss.attack, _inside])
 				_next("await_weak")
 		"await_weak":
 			if state == "weak":
-				# Only the rogue's own hits are judged: a stage hazard (a silt boil) that reaches the held
-				# ball in the same window says nothing about the rogue's shape.
 				var since: Array = _hits.slice(_hits_before)
 				var own: int = since.count(_kind)
-				# The haul runs its lane out and back, so a ball that stays in the lane is hit on each leg.
 				var want := (2 if _boss.attack == "haul" else 1) if _inside else 0
 				_report("%s %s honest" % [_kind, _boss.attack], own == want,
 					"ball inside %s, own hits %d, want %d (player_hit %s)" % [_inside, own, want, since])

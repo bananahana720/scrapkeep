@@ -1,12 +1,5 @@
 extends SceneTree
 
-# A colour means one thing (BACKLOG.md FX-20, effects-critique.md E6). colour_meanings.gd names
-# what each palette colour means and which kinds of code must never draw a reserved one. This
-# test scans every src/ script for a reserved colour (a palette constant through the file's
-# own or an inherited preload alias, its hex, or its name as a row string) and fails one that
-# sits in a forbidden domain without a KNOWN row. A KNOWN row whose file no longer uses its
-# colour fails too, so a fixed overload deletes its row and the count printed here falls.
-
 const Meanings := preload("res://tests/support/colour_meanings.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -39,7 +32,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# Every row names a real palette colour and a known domain.
 func _rows() -> void:
 	for meaning in Meanings.MEANINGS:
 		_t.check("%s names a palette colour" % meaning, _palette.get(Meanings.MEANINGS[meaning]) is Color, Meanings.MEANINGS[meaning])
@@ -57,7 +49,6 @@ func _rows() -> void:
 			row.kind in kinds and String(row.why) != "" and _palette.get(row.colour) is Color, str(row))
 
 
-# Reading a meaning gives today's palette colour: the table changes no colour.
 func _meanings() -> void:
 	_t.eq("danger is HAZARD", Meanings.of("danger"), Palette.HAZARD)
 	_t.eq("live is ARC", Meanings.of("live"), Palette.ARC)
@@ -113,7 +104,6 @@ func _scan(scripts: Array, domains: Dictionary) -> void:
 	_t.check("the scan sees the known overloads", found.size() > 0, "%d sites" % found.size())
 
 
-# A row whose file no longer draws its colour is burned down: delete it.
 func _known() -> void:
 	for row in Meanings.KNOWN:
 		var exists := _sources.has(row.path)
@@ -130,7 +120,6 @@ func _colours_in(path: String, colours: Array) -> Array:
 	for colour in colours:
 		var hex: String = (_palette[colour] as Color).to_html(false).to_lower()
 		var hit := code.to_lower().contains(hex) or code.contains("\"%s\"" % colour)
-		# Asking by meaning is drawing the colour too: of("danger") in player code is still danger red.
 		for meaning in Meanings.MEANINGS:
 			if Meanings.MEANINGS[meaning] == colour and code.contains(".of(\"%s\"" % meaning):
 				hit = true
@@ -138,7 +127,6 @@ func _colours_in(path: String, colours: Array) -> Array:
 			if hit:
 				break
 			hit = not SourceScan.search(_t, code, "\\b%s\\.%s\\b" % [alias, colour]).is_empty()
-			# Palette.live() is mint today (palette.gd).
 			if not hit and colour == "ARC":
 				hit = not SourceScan.search(_t, code, "\\b%s\\.live\\(" % alias).is_empty()
 		if hit:
@@ -146,7 +134,6 @@ func _colours_in(path: String, colours: Array) -> Array:
 	return out
 
 
-# The palette aliases a script can use: its own preloads and every base script's.
 func _aliases(path: String) -> Array:
 	var out := []
 	var cur := path
@@ -178,7 +165,6 @@ func _under(path: String, dirs: Array) -> bool:
 	return false
 
 
-# Code only: comments are skipped, so a comment naming a colour is not a site.
 func _code(text: String) -> String:
 	var lines := PackedStringArray()
 	for line in text.split("\n"):

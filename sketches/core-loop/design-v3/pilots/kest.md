@@ -444,7 +444,7 @@ A table test in the shape of `tarn_kit_test` and `cannon_kit_test`. Scripted sou
 
 - `tests/tree_safe_picks_test.gd:21` lists today's flagged Kest nodes (`k_ghost`, `k_heavy_charge`, `k_sticky_rain`). The eight swap nodes add eight "replaces ability" reports unless B1 exempts ultimate swaps. Re-pin with a dated header either way.
 - `tree_data_test`, `world_one_ktree_test` (depths 1 and 2 are untouched, so it should pass unchanged), `char_kits_test`: pass or re-pin with dated headers.
-- `char_combat_test` passes unchanged. Its Kest cases (`_rocket_start`, `_sticky_start`, `_void_start`, `_line_start`, `_line_cap_start`, `_cloak_start` at `tests/char_combat_test.gd:327-441`) drive slot 2 through `special_*` directly, which stays legal (SKILL-BAR section 1).
+- `char_combat_test` passes unchanged. Its Kest cases (`_rocket_start`, `_sticky_start`, `_void_start`, `_line_start`, `_line_cap_start`, `_cloak_start` in `tests/char_combat_test.gd`) drive slot 2 through `special_*` directly, which stays legal (SKILL-BAR section 1).
 - `presentation_ultimate_music_test` (B3) gains a Kest case: the peak stinger plays 62, 57, 53; the boom plays 50 within one beat of touchdown; roll groups fall on the eighth grid.
 
 ### Bot checks

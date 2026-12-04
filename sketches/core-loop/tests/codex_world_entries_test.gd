@@ -33,7 +33,6 @@ func _check_bosses(t) -> void:
 	t.check("world and boss ids unique", _unique_ids(CodexWorld.ENTRIES + rows))
 	for row in rows:
 		t.check("boss fields " + String(row.get("id", "?")), _filled(row, BOSS_FIELDS))
-	# The Waking's own attacks (2026-10-17) added Off the Lip and The Wall Is Home.
 	var counts := {"brindle": 4, "waking": 6, "mind": 4}
 	for boss in ["brindle", "waking", "mind"]:
 		var selected := CodexEntries.for_boss(boss)
@@ -55,7 +54,6 @@ func _check_recipes(t) -> void:
 	var here := Vector3(10.0, 2.0, 10.0)
 	var got := []
 	var collect := func(out: Array): for row in out: got.append(row["id"])
-	# The five existing recipes retain world_codex_test's order and simulated delays.
 	collect.call(detector.note("element", {"material": "water", "behaviour": "electrify", "at": here}))
 	detector.advance(1.0)
 	collect.call(detector.note("kill", {"at": here + Vector3(5.0, 0.0, 0.0), "in_water": true}))

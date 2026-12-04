@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The hook chain rides line_state_changed (design-v3/HOOK-CHAIN.md); chain_readout_test covers what it shows and plays:
-#   a  the line view keeps its state across every chain_ row
-#   b  the audio keeps the hum for a chain_ row and plays only the chain's own end and miss cues
-#   c  a press during the post-smash rewind is no chain miss and starts no cooldown
-#   d  a combo smash does not scale the slammed strength
-
 var _t := T.new("chain_listeners_test")
 var _game
 var _player

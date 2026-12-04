@@ -9,17 +9,6 @@ const Cues := preload("res://src/presentation/flourish_cues.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# Ruling bv: Brindle's entrance is on screen. The bowl entry aims the camera down the track and
-# the Requisition lands across the bowl, off to one side, so his card and HONK played with the
-# ship out of frame. The camera now glances at it (chase_camera.glance_at) and the player's look
-# always wins. G1-G10 on a stand-in rig, stepped with a fixed delta: the glance lands on its
-# subject, eases there, gives way to a mouse move or a stick push, shrugs off a bumped mouse,
-# and is refused under reduced motion, cut by a snap and ended by a freed subject; a subject
-# already in the picture starts none and one out at its edge does. R1: the
-# arrival and both phase rows carry the beat in both forms. B1-B2 through the real flow: a bot's
-# run never glances (its stream is the one the bands were measured on), and a hand on the
-# controls gets the ship inside the middle of the view by the time the glance ends.
-
 const DT := 1.0 / 60.0
 const LAND_RAD := 0.035
 const MIDDLE_RAD := 0.2
@@ -89,7 +78,6 @@ func _step(cam, frames: int) -> void:
 		cam._process(DT)
 
 
-# The angle between where the camera's yaw looks and the bearing to a point, on the ground plane.
 func _off(cam, at: Vector3) -> float:
 	var to: Vector3 = at - cam.global_position
 	var forward: Vector3 = -cam.yaw_basis().z
@@ -138,8 +126,6 @@ func _rig_checks() -> void:
 	cam.snap(Vector3.FORWARD)
 	_t.check("G7 a snap cuts it", not cam.glancing(), "")
 
-	# The subject bears along +x. 0.45 rad off it is in the picture; 0.75 rad off is out at the
-	# edge of a 16:9 lens (half-width 0.85 rad) and still worth the turn.
 	cam.snap(Vector3(cos(0.45), 0.0, sin(0.45)))
 	var pitch_then: float = cam.pitch
 	cam.glance_at(subject, 0.9)

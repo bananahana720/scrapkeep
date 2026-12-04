@@ -6,9 +6,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# BUGFIX-CORE F005 (2026-10-09): tree reachability follows the whole heap chain. A blank
-# root id cuts off every node below it, grandchildren included, not only its two children.
-
 const TABLE := "upgrade_tree.TREES"
 
 var _t := T.new("content_registry_reach_test")
@@ -30,7 +27,6 @@ func _initialize() -> void:
 	var nodes: Array = rows[pilot]
 	_t.eq("the shipped tree has no reachability issue", _reach_rows(ContentRegistry.validate_table(TABLE, rows, tables, false), str(pilot)), [])
 	nodes[0]["id"] = "  "
-	# Every heap descendant of node 0 is cut off; node 1's side stays reachable.
 	var below_zero := {0: true}
 	var want: Array = []
 	for index in range(2, nodes.size()):

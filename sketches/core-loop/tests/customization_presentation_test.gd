@@ -1,5 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: eb9cbd7 made the shell three-surface; a967dd8 moved decals to the seat-back plate.
-# 2026-10-12 R3: CUSTOMIZE.md:29 says "never the tumbling Core lattice"; :458 requires panel/ring fallback.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -77,7 +75,6 @@ func _run() -> void:
 	_t.check("CUS-6 today's paint still tints shell enamel", _has_paint(view, rec["pod"], Cosmetics.row("paint_any_night")["tint"]))
 	_t.eq("cosmetics leave run summary unchanged", JSON.stringify(_game.run.summary()), gameplay_before)
 	_t.eq("cosmetics leave physics mass unchanged", _game.player.body().mass, ball_mass)
-	# The delivered plate is an empty mount; a mesh probe exercises its per-surface material contract.
 	view._decal["key"] = "-"
 	view._process(0.016)
 	_t.check("B5 a refit reuses the cached decal material", ring.get_active_material(ring_paint) == decal)
@@ -110,7 +107,6 @@ func _run() -> void:
 	_check_fallback(view, rec["pod"], pod_materials, decal)
 	_t.check("B5 missing plate reuses the ring material", ring.get_active_material(ring_paint) == decal)
 	_check_pilot_fallbacks(view, hero, view.effective(pilot, "decal"))
-	# The test seam plants the worn decal as pending: effective() falls back to the default.
 	var worn_decal: String = view.CosmeticWear.worn(hero.profile, Cosmetics.owner_for(pilot, "decal"), "decal")
 	_t.check("a worn decal resolves before the plant", worn_decal != "" and not view.effective(pilot, "decal").is_empty(), worn_decal)
 	Cosmetics._test_pending = [worn_decal]
@@ -161,7 +157,6 @@ func _run() -> void:
 	for i in 40:
 		view._process(0.031)
 	_t.check("trail cap enforced", view._cards.size() > 0 and view._cards.size() <= 24)
-	# Cards are pooled: a rolling ball reuses at most 24 nodes instead of instancing per sample.
 	var seen := {}
 	for i in 80:
 		view._process(0.031)
@@ -171,7 +166,6 @@ func _run() -> void:
 	player.state.grounded = false
 	view._process(0.04)
 	_t.eq("airborne ball suppresses cosmetic trail", view._cards.size(), 0)
-	# B5: between a set piece's start and its landing the trail draws along the flight at ball height.
 	view.set_piece = true
 	view._trail_clock = 1.0
 	view._process(0.04)

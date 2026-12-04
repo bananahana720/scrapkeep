@@ -6,15 +6,6 @@ const Synergies := preload("res://src/build/synergies.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The cobalt rung's Warden floor (item ladder, wave 20; card B option 1): every Warden gate
-# pair on the world 1 table holds a rare or better at any core count, stage 2's pattern
-# guarantee still lands, and a pair that already holds a cobalt is left as rolled. A planted
-# all-common pair is lifted, and the lifted pick is never one the pair already offers.
-# W1-64: the floor's cobalt changes behaviour (a trigger, a pattern or an element), so a pair
-# whose only rare is a stat line has that rare replaced, keeping the pair's harder hitter. A relic
-# outranks the floor and is never traded down.
-# smoke: timeout=120s
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const SEEDS := 60
 

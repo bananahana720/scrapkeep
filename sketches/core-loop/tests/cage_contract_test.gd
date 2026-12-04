@@ -1,30 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-0): new. The Hoberman mecha contract every pilot shell inherits (ROSTER-LOOK
-# sections 0 to 8, P-UNITS PD-0 acceptance 1 to 8), checked on the neutral fixture shell.
-# 2026-10-10 (PD-0 fix round): the inner gimbal ring is its own mesh (Gyro > GyroInner) and both
-# rings follow the tumble; the sight cone walks every mesh under Pod and refuses a seeded one;
-# hero_assets.sync_lattice turns the lattice snap on for Hoberman shells only; KNOWN_OVER rows
-# name their owning clip units. EXPECTED_CHECKS 39 -> 45.
-
-# What it checks, in order:
-#   budget     the neutral shell sits inside the shell class: tris, verts and draws (surfaces).
-#   contract   contract_problems() refuses a glass or requisition_tag slot, a Light3D and a
-#              material_override, on fixtures built from the neutral shell, and passes the shell.
-#   lattice    32 hubs, 12 five-way and 20 three-way; 30 gaps; empties face outward; strut pairs
-#              0.035 m; Core radius 0.95 to 0.985; no glass on Core.
-#   ring       WeaponRing under Pod, band radius 1.02 to 1.10 and 0.08 m tall; it reaches a new
-#              aim within 0.2 s at rate 14 and stays level while Core tumbles; both gimbal rings
-#              turn while Core tumbles and the inner ring's axis follows the lattice.
-#   pod        no Pod vertex past radius 1.0 below Y -0.6; the sight cone is empty of every Pod
-#              mesh but Gyro, WeaponRing and Dome, and refuses a seeded mesh child inside it.
-#   gimbal     Gyro > GyroInner; both rings clear every pilot outside KNOWN_OVER by 0.03 m, stay
-#              inside the lattice inner face and clear the 0.92 landing fold.
-#   chunks     36 chunks on a lattice shell seat within 0.05 m of a hub or strut; the shell
-#              does not scale per class there and still does elsewhere; sync_lattice turns the
-#              snap on for the Hoberman Core and off for a glass shell.
-#   copper     the copper slot is Palette.COPPER, metallic 0.6, roughness 0.4, never tinted.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
-# SCRAPKEEP_ENVELOPE_OUT=<abs path> also writes the per-pilot kept-clip envelope as JSON.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Accretion := preload("res://src/build/accretion.gd")
@@ -32,9 +6,6 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEUTRAL := "res://assets/models/world_one/shell_neutral.glb"
-# 2026-10-10 (PD-0b) re-pin: the glass fixture was SHELLS[DEFAULT_CLASS], which turns into a
-# lattice once Sable's row points at her Hoberman shell. It is now the legacy VD-01 root glass
-# shell below, which no pilot's SHELLS row names, so the check no longer moves with the roster.
 const GLASS := "res://assets/models/shell_sable.glb"
 const BUDGETS := "res://assets/asset_budgets.json"
 const EXPECTED_CHECKS := 45
@@ -47,25 +18,12 @@ const CLEARANCE := 0.03
 const FOLD := 0.92
 const CANNON_FOLD := 0.85
 const CHUNK_SEAT := 0.05
-# The pilot's head and the chase eyes at the close, mid and far look cameras, Godot axes
-# (ROSTER-LOOK section 3 rule 3, section 9 step 6); the head from the pilots' head bones.
 const HEAD := Vector3(0.0, 0.20, -0.02)
 const EYES := [Vector3(0.0, 1.06, 3.44), Vector3(0.0, 2.22, 7.17), Vector3(0.0, 3.55, 11.46)]
 const SIGHT_HALF_ANGLE := 35.0
 const KEPT_CLIPS := ["drop_land", "big_cheer", "wince", "slump", "phew", "brace", "heave"]
 const BAD_SLOTS := ["glass", "requisition_tag"]
-# Half the depth of the gimbal rings' plane (Godot Z) plus the clearance: the slab a ring that
-# does not spin would sweep.
 const SLAB := 0.05
-# 2026-10-10 (PD-0): three pilots' kept clips reach past the lattice inner face (0.94 m), so no
-# gimbal ring inside the lattice can clear them; PILOT-CLIPS section 10 assumed every kept clip
-# stays under 0.98 m. Measured here with full skinning at 30 Hz: Rivet's slump swings an arm out
-# to 0.920 m, Sable's big_cheer raises one to 0.925 m, Kest's slump hangs a wing to 1.034 m. The
-# check holds each to its measured reach (no worse) and fails once one fits, so the row is
-# removed when the clip units re-key them. Every other pilot must clear by CLEARANCE.
-# Owners (the clip units that re-key the clip to a reach of 0.80 m or less, inner ring 0.830
-# minus CLEARANCE): runner_gunner (Rivet) PE-RIVET, pylon_engineer (Sable) PE-SABLE,
-# demolitions_caster (Kest) PE-KEST.
 const KNOWN_OVER := {"runner_gunner": 0.9204, "pylon_engineer": 0.9246, "demolitions_caster": 1.0344}
 
 var _t := T.new("cage_contract_test")
@@ -106,8 +64,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# --- helpers -----------------------------------------------------------------------------
-
 static func meshes(node: Node) -> Array:
 	return node.find_children("*", "MeshInstance3D", true, false) + ([node] if node is MeshInstance3D else [])
 
@@ -117,7 +73,6 @@ static func slot_of(mesh: Mesh, surface: int) -> String:
 	return mat.resource_name if mat != null else ""
 
 
-# Vertices of one mesh in the given ancestor's space, optionally only one slot's surfaces.
 static func points(mi: MeshInstance3D, space: Node3D, slot := "") -> PackedVector3Array:
 	var xf := space.global_transform.affine_inverse() * mi.global_transform
 	var out := PackedVector3Array()
@@ -133,8 +88,6 @@ static func node_name(blender_name: String) -> String:
 	return blender_name.validate_node_name()
 
 
-# The mecha contract (ROSTER-LOOK sections 6 and 8): no glass or requisition_tag slot, no light
-# node, no per-instance material_override anywhere in the shell. Returns the problems found.
 static func contract_problems(scene: Node) -> Array:
 	var out := []
 	for n in scene.find_children("*", "", true, false) + [scene]:
@@ -149,8 +102,6 @@ static func contract_problems(scene: Node) -> Array:
 					out.append("%s carries the %s slot" % [mi.name, slot_of(mi.mesh, s)])
 	return out
 
-
-# --- budget and contract --------------------------------------------------------------------
 
 func _budget(scene: Node) -> void:
 	var cap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUDGETS))["classes"]["shell"]
@@ -191,8 +142,6 @@ func _contract(packed: PackedScene, scene: Node) -> void:
 		fixture.free()
 
 
-# --- lattice -----------------------------------------------------------------------------------
-
 func _lattice(core: MeshInstance3D) -> void:
 	var hubs: Array[Vector3] = []
 	for i in 32:
@@ -221,8 +170,6 @@ func _lattice(core: MeshInstance3D) -> void:
 		if h != null:
 			inward += 1 if h.basis.y.normalized().dot(h.position.normalized()) < 0.999 else 0
 	_t.check("empties face outward", inward == 0 and not gaps.is_empty(), "%d Hub or Gap empties not facing out" % inward)
-	# Strut pairs: the bars' outer faces and inner faces are planes; their offsets differ by
-	# the pair thickness. The chalk mark (paint, on a cap past 0.98) is not a strut.
 	var outer := 0.0
 	var inner := 9.0
 	var arrays := []
@@ -237,7 +184,6 @@ func _lattice(core: MeshInstance3D) -> void:
 			var n := (vs[idx[k + 1]] - a).cross(vs[idx[k + 2]] - a).normalized()
 			var c := (a + vs[idx[k + 1]] + vs[idx[k + 2]]) / 3.0
 			# quirk: Godot flips glTF winding, so a face counts as radial whatever its winding.
-			# the one paint face past 0.98.
 			var plane := absf(n.dot(a))
 			if absf(n.dot(c.normalized())) > 0.98 and plane < 0.98:
 				outer = maxf(outer, plane)
@@ -253,8 +199,6 @@ func _lattice(core: MeshInstance3D) -> void:
 			glass.append(s)
 	_t.check("no glass on Core", glass.is_empty(), "glass surfaces %s" % [glass])
 
-
-# --- weapon ring ---------------------------------------------------------------------------------
 
 func _ring(scene: Node3D, core: MeshInstance3D, pod: MeshInstance3D) -> void:
 	var ring := pod.get_node_or_null("WeaponRing") as MeshInstance3D
@@ -275,7 +219,6 @@ func _ring(scene: Node3D, core: MeshInstance3D, pod: MeshInstance3D) -> void:
 		top = maxf(top, v.y)
 	_t.check("ring radius", lo >= 1.02 and hi <= 1.10, "band from %.3f to %.3f m (1.02 to 1.10)" % [lo, hi])
 	_t.near("ring height", top - bottom, 0.08, 0.002)
-	# Steer: the pod faces one way, the aim another; Core tumbles every frame.
 	var rolling := Node3D.new()
 	var juice := Node3D.new()
 	root.add_child(rolling)
@@ -325,8 +268,6 @@ func _ring(scene: Node3D, core: MeshInstance3D, pod: MeshInstance3D) -> void:
 	juice.free()
 
 
-# --- pod reach and sight cone ----------------------------------------------------------------------
-
 func _pod(pod: MeshInstance3D) -> void:
 	var low := 0
 	for mi: MeshInstance3D in meshes(pod):
@@ -335,7 +276,6 @@ func _pod(pod: MeshInstance3D) -> void:
 	_t.check("pod low reach", low == 0, "%d Pod vertices past radius 1.0 below Y -0.6" % low)
 	var inside := cone_hits(pod)
 	_t.check("sight cone empty", inside == 0, "%d solid Pod vertices inside the %.0f degree cone (Gyro, WeaponRing and Dome may cross)" % [inside, SIGHT_HALF_ANGLE])
-	# Seeded: a heft-layer box hung under Pod, and a bracket under that, inside the cone.
 	var planted := MeshInstance3D.new()
 	planted.name = "HeftC2"
 	var box := BoxMesh.new()
@@ -354,8 +294,6 @@ func _pod(pod: MeshInstance3D) -> void:
 	planted.free()
 
 
-# Solid Pod vertices inside the sight cone: every mesh under Pod except the subtrees rooted at
-# Gyro, WeaponRing and Dome (shell_base.sight_cone_hits and CONE_SKIP do the same in Blender).
 static func cone_hits(pod: MeshInstance3D) -> int:
 	var cos_half := cos(deg_to_rad(SIGHT_HALF_ANGLE))
 	var axes := EYES.map(func(e): return (e - HEAD).normalized())
@@ -378,8 +316,6 @@ static func cone_meshes(node: Node, top: Node) -> Array:
 		out += cone_meshes(c, top)
 	return out
 
-
-# --- gimbal against the kept-clip envelope ------------------------------------------------------
 
 func _gimbal(pod: MeshInstance3D) -> void:
 	var gyro := pod.get_node_or_null("Gyro") as MeshInstance3D
@@ -421,8 +357,6 @@ func _gimbal(pod: MeshInstance3D) -> void:
 		f.close()
 
 
-# The widest any vertex of each pilot reaches from the pod origin over the seven kept clips,
-# sampled at 30 Hz with each vertex rigid on its first bone (the pilot asset tests' method).
 func kept_envelope() -> Dictionary:
 	var out := {}
 	for class_id in HeroAssets.PILOTS:
@@ -435,7 +369,6 @@ func kept_envelope() -> Dictionary:
 			continue
 		var sk: Skeleton3D = found[0]
 		var to_root := scene.global_transform.affine_inverse() * sk.global_transform
-		# Each vertex: up to four [bone, bind-space point, weight] terms, linear blend skinning.
 		var verts := []
 		for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			if mi.skin == null:
@@ -495,8 +428,6 @@ func kept_envelope() -> Dictionary:
 	return out
 
 
-# --- accretion chunks on the lattice ----------------------------------------------------------------
-
 func _chunks(core: MeshInstance3D) -> void:
 	var hubs: Array[Vector3] = []
 	for i in 32:
@@ -534,7 +465,6 @@ func _chunks(core: MeshInstance3D) -> void:
 	acc.set_lattice(false)
 	acc.show_build(1.0e6, [], [], 5)
 	_t.check("other shells still grow", acc.scale.x > 1.2, "accretion scale %.2f at class V off the lattice" % acc.scale.x)
-	# The game wires it: hero_assets.sync_lattice reads the worn Core.
 	var roll := Node3D.new()
 	root.add_child(roll)
 	acc.reparent(roll, false)
@@ -550,7 +480,6 @@ func _chunks(core: MeshInstance3D) -> void:
 	roll.free()
 
 
-# Distance from p to the strut mid surface along the great-circle arc from a to b.
 static func _arc_distance(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var n := a.cross(b).normalized()
 	var q := p - n * p.dot(n)
@@ -559,8 +488,6 @@ static func _arc_distance(p: Vector3, a: Vector3, b: Vector3) -> float:
 		return minf(p.distance_to(a), p.distance_to(b))
 	return p.distance_to(q.normalized() * a.length())
 
-
-# --- copper slot ----------------------------------------------------------------------------------
 
 func _copper(scene: Node3D) -> void:
 	var row: Dictionary = HeroAssets.SLOTS.get("copper", {})

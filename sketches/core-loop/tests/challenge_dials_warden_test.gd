@@ -5,12 +5,6 @@ const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Warden's dials (warden.gd) on a meltdown Warden: the pulse hit on a ball under the core ring and
-# the slag burn on a ball in a filled lane scale with warden.pulse_damage_mult and slag_damage_mult;
-# pulse_cycle_mult moves the pulse's start (cycle minus telegraph) and never under the 0.6 s floor.
-#
-# Evidence limit: the Warden is stepped by hand with a parked ball, as warden_meltdown_slag_test does.
-
 class FlowDouble extends RefCounted:
 	var row := {"warden_variant": "meltdown"}
 
@@ -76,7 +70,6 @@ func _check(mult: float) -> void:
 	warden.setup(_game.player, _game.ctx.terrain, _game, func(): return false, 1.0,
 		fleet.dress("warden", {"family": Roster.REACTOR, "stage": 1, "fleet": fleet, "plating": 30.0, "hp": 800.0}))
 	warden.hit_player.connect(func(amount: float, _push: Vector3): _hits.append(amount))
-	# Pulse: the ball under the core ring when the pulse lands.
 	_place_ball(warden.global_position + Vector3(0.0, 1.0, 0.5))
 	_hits.clear()
 	var guard := 0
@@ -84,10 +77,7 @@ func _check(mult: float) -> void:
 		_place_ball(warden.global_position + Vector3(0.0, 1.0, 0.5))
 		warden._step_pulse(DT, true)
 		guard += 1
-	# This Warden stands on stage 1, where the pulse ships at x4.0 (W46-S1); the multiplier under test
-	# multiplies on top of it.
 	_t.check("x%.0f: the pulse landed on the core ring at the dam's x4.0" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.PULSE_DAMAGE * 4.0 * mult), str(_hits))
-	# Slag: a filled lane burns a ball inside it for SLAG_DAMAGE per second.
 	var lane: Dictionary = warden.slag_lanes[0] if warden.slag_lanes.size() == 1 else {}
 	var node = lane.get("node")
 	if node != null:

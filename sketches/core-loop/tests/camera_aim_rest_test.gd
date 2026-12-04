@@ -7,10 +7,6 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# W16-1: shots aim from the lens rest. Camera kick, shake jitter and the comfort Screen
-# shake row move the picture, never where a shot lands. Part a measures the stand-in rig
-# (stepped with a fixed delta); part b measures the real game's camera, context and harpoon aim.
-
 const DT := 1.0 / 60.0
 const SETTLE := 60
 const KICK := 0.6
@@ -114,7 +110,6 @@ func _kick_and_shake() -> void:
 		worst_angle = maxf(worst_angle, hit.aim_forward().angle_to(calm.aim_forward()))
 	_t.check("a1 aim_origin holds for 20 frames of spring-back", worst_gap < ORIGIN_TOL, "worst %.7f m" % worst_gap)
 	_t.check("a1 aim_forward holds for 20 frames of spring-back", worst_angle < ANGLE_TOL, "worst %.7f rad" % worst_angle)
-	# The shake keeps its own stream: a shake drawn from the global one let any visual's randf() move a seeded run.
 	seed(4242)
 	var want := randf()
 	seed(4242)
@@ -144,7 +139,6 @@ func _comfort_row() -> void:
 			_t.check("a2 aim_forward at Screen shake %s and %s agrees" % [scales[i], scales[j]], angle < ANGLE_TOL, "angle %.7f rad" % angle)
 	for cam in rigs:
 		cam.free()
-	# Shake alone, so this line reads the picture and leaves kick scaling to presentation_comfort_test.
 	var offsets := []
 	for scale in [0.0, 1.0]:
 		var cam = _rig()[0]

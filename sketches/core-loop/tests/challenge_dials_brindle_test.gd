@@ -1,4 +1,3 @@
-# Brindle's arena through the spine; the mobs damage wire on the real combat
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -7,15 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The difficulty dials on the real Brindle (boss.gd) and on combat's enemy-hit door. Each wire
-# point is read at its use site, so removing one turns a check here red: the hazard damage of the
-# slag and the charge, the committed warn of the crane, slag and charge (never under Hazard.MIN_WARN
-# at tell_mult 0.1, and the slag's next-attack time built on that same warn), the wall and clash stun
-# windows, the crane and rest periods, the combo, and mobs.damage_mult (warden, vault and the Mind's
-# hand excluded).
-#
-# Evidence limit: hazards and hits are driven through the boss's own methods, not by a ball dodging.
 
 var _t := T.new("challenge_dials_brindle_test")
 var _game
@@ -50,7 +40,6 @@ func _run() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var fake := Node.new()
 
-	# Damage: the slag and charge hits, by phase.
 	_boss.phase = 2
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"brindle.damage_mult": mult, "brindle.damage_by_phase": [1.0, 1.5, 1.0, 1.0]})
@@ -63,9 +52,6 @@ func _run() -> void:
 	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), Rules.CHARGE_DAMAGE * 2.0)
 	fake.free()
 
-	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's
-	# next attack is scheduled on that same warn.
-	# The phase ratchet's reprise is off here: it reschedules the next ring (fight_phases_test).
 	ChallengeDials.set_overrides({"brindle.tell_mult": 0.1, "brindle.follow_ups_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_boss._enter_phase(1)
 	_boss._commit_crane(0, ball)
@@ -82,7 +68,6 @@ func _run() -> void:
 	_t.check("slag warn stays >= MIN_WARN at tell_mult 0.1", slag != null and slag.warn_seconds >= Hazard.MIN_WARN - 1e-6,
 			str(slag.warn_seconds if slag != null else -1.0))
 	if slag != null:
-		# The shipped Furnace period (brindle.period_by_phase) scales the gap; the warn and live do not.
 		var want: float = slag.warn_seconds + Rules.SLAG_LIVE + ChallengeDials.period("brindle", Rules.SLAG_GAP, 2)
 		_t.near("next slag is scheduled on the hazard's own warn", _boss._next_attack - _boss.clock, want, 0.02)
 	_boss._cancel_hazards()
@@ -92,7 +77,6 @@ func _run() -> void:
 	_t.check("charge warn stays >= MIN_WARN at tell_mult 0.1", charge != null and charge.warn_seconds >= Hazard.MIN_WARN - 1e-6,
 			str(charge.warn_seconds if charge != null else -1.0))
 
-	# Punish: a wall stun lasts WALL_STUN x punish_mult; a clash, CLASH_STUN x punish_mult.
 	ChallengeDials.set_overrides({"brindle.punish_mult": 2.0})
 	_boss._charge["state"] = "run"
 	_boss._charge["into_wall"] = true
@@ -106,7 +90,6 @@ func _run() -> void:
 	_boss.on_struck(_boss.ship.hull_target() if _boss.ship.has_method("hull_target") else _boss.ship.hull, "ram", "", {"punch": 1.0e9, "plating": 0.0})
 	_t.near("clash stun is CLASH_STUN x2", float(_boss._charge.get("timer", -1.0)), Rules.CLASH_STUN * 2.0)
 
-	# Period and combo: the rest before a charge, and a combo follow-up a warning gap after the lead.
 	ChallengeDials.set_overrides({"brindle.period_mult": 2.0})
 	_t.near("charge rest x2", _boss._rest_time(), Rules.CHARGE_REST * 2.0 * ChallengeDials.by_phase("brindle.period_by_phase", 3))
 	ChallengeDials.set_overrides({"brindle.combo": 2.0, "brindle.punish_mult": 1.0})
@@ -118,8 +101,6 @@ func _run() -> void:
 	_boss._stun(1.0)
 	_t.eq("a stun drops the owed combo", _boss._combo_left, -1)
 
-	# Mobs: combat's enemy-hit door multiplies after damage_scale(); warden, vault and the hand are not.
-	# The stage list is held at identity so the global mult is what is read (the dam ships x2 by stage).
 	ChallengeDials.set_overrides({"mobs.damage_mult": 2.0, "mobs.damage_by_stage": ChallengeDials.ONES6})
 	for source in ["chaser", "warden", "vault", "mind_hand"]:
 		_hits.clear()

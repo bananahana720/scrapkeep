@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Rule: an assembled escape corridor opens one 2 s window after a survived hit at
-# <=25% hull, never revives or changes retries, and recharges only on a new zone.
-# The charge survives JSON and the opaque entrance document; sim steps expire the window.
-
 const Companion := preload("res://src/core/companion.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")

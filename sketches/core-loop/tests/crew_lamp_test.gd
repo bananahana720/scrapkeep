@@ -1,14 +1,10 @@
 extends SceneTree
 
-# A crew's eye (W1-83, CrewLamp): every job head carries one lamp on its own part, facing the way
-# the crew faces and standing on the head's front, not buried in it; it brightens with the warning
-# exactly as the telegraph fills, holds through the live phase, fades after, and goes dark at death.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const T := preload("res://tests/support/t.gd")
 
-# How far in front of the lens the head may still stand (the bola's lantern bars are 0.03 m out).
 const BURIED := 0.06
 
 var _game
@@ -63,8 +59,6 @@ func _seated(kind: String, at: Vector3) -> void:
 	var in_pivot: Transform3D = pivot.global_transform.affine_inverse() * lamp.global_transform
 	_t.check(kind + " lamp sits at its row point", in_pivot.origin.distance_to(row.at) < 0.01, str(in_pivot.origin))
 	_t.check(kind + " lamp faces the crew's front", in_pivot.basis.z.normalized().dot(Vector3.BACK) > 0.99)
-	# The head stands no more than BURIED in front of the lens along its line of sight. Tools may
-	# (the deflector's dish is its read from the front); the head may not.
 	var front := -INF
 	var view := lamp.get_parent() as MeshInstance3D
 	var x: Transform3D = pivot.global_transform.affine_inverse() * view.global_transform
@@ -77,8 +71,6 @@ func _seated(kind: String, at: Vector3) -> void:
 	await physics_frame
 
 
-# Every eye in the world is one instance of one MultiMesh: the lamps add one draw in all, and an
-# instance leaves with its crew.
 func _one_draw(ball: Vector3) -> void:
 	var crews := []
 	for i in 4:
@@ -94,7 +86,6 @@ func _one_draw(ball: Vector3) -> void:
 	var drawn: Transform3D = field.global_transform * field.place(eye)
 	_t.check("an instance stands at its lamp", drawn.origin.distance_to(eye.global_position) < 0.001)
 	_t.check("an instance faces the lamp's way", drawn.basis.y.normalized().dot(eye.global_basis.z.normalized()) > 0.99)
-	# A crew leaving from the middle hands its slot to the last; the others stay on their lamps.
 	crews[1].free()
 	crews.remove_at(1)
 	await process_frame
@@ -102,7 +93,6 @@ func _one_draw(ball: Vector3) -> void:
 	for crew in crews:
 		placed = placed and (field.global_transform * field.place(crew._eye)).origin.distance_to(crew._eye.global_position) < 0.001 and field._lamps.has(crew._eye)
 	_t.check("a crew leaving from the middle keeps the others on their lamps", placed and field.lamps() == 3)
-	# A full field grows instead of leaving a crew without its eye.
 	var room: int = field.multimesh.instance_count
 	var crowd := []
 	for i in room:
@@ -117,8 +107,6 @@ func _one_draw(ball: Vector3) -> void:
 
 
 func _follows_warning() -> void:
-	# The bola thrower's telegraph stays open all wind-up (its _warn_progress is 0); its lamp still
-	# follows the wind-up's own clock.
 	for kind in ["hooker", "bola_thrower"]:
 		await _warns(kind, _game.player.ball_position())
 

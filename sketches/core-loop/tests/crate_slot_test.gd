@@ -9,25 +9,9 @@ const Hud := preload("res://src/ui/hud.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A reward crate takes the screen's one slot like a card (wave 36 unit crate-slot). On the real
-# game in a run, the crate's pause armed as in play, an achievement card raised through the HUD's
-# real path (the bus's achievement_earned):
-#   - card first: a crate made due while the card holds the screen does not open until the card
-#     is gone, and then opens within the card's life plus the crate's calm hold plus a second (the
-#     bound on its wait is the holder's own life);
-#   - both in one frame: a card and a crate raised together are never on screen together;
-#   - a boss crate (source "boss") may go to the front of the line but still waits for the card;
-#   - mirror: while a crate is opening a card raised then waits, and shows after the crate is done,
-#     within the crate's out fade, its find card's life and the quiet hold plus a second; the gate
-#     names the crate's beat (its own key or its find card's) as the holder while it is up;
-#   - planted control: the same card-first scene with the ceremony's gate swapped for one that
-#     always says yes must show the overlap, so a zero above means the slot held the crate back.
-# Crates are skipped (the ceremony's own key path) so each order ends quickly.
-
 const SLACK_S := 1.0
 var CALM_HOLD_S := float(EventKinds.reward_row("ceremony")["calm_hold_s"])
 var CRATE_OUT_S := float(EventKinds.reward_row("ceremony")["out_s"])
-# The crate's find card (the banner's card for the same part) may still be up when the crate closes.
 const FIND_CARD_S := CodexBanner.CARD_HOLD_MAX + CodexBanner.IN_TIME + CodexBanner.OUT_TIME
 
 var _t := T.new("crate_slot_test")
@@ -35,7 +19,6 @@ var _game
 var _used := {}
 
 
-# A gate that always says yes: the ceremony's view of the screen with the slot request removed.
 class YesGate extends Node:
 	var real
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
@@ -65,7 +48,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Seconds of drawn frames, stepped by the game's own process delta (the ceremony's pause does not stop it).
 var _clock := 0.0
 
 
@@ -90,8 +72,6 @@ func _card_up() -> bool:
 	return not _game.hud.ach_toasts().is_empty()
 
 
-# A part nothing has found yet this run, so its vault or boss find is a crate and not a name at the ball.
-# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot).
 func _fresh_part() -> String:
 	var makers: Dictionary = Parts.maker_counts(_game.run.parts)
 	for id in Parts.ids():
@@ -110,7 +90,6 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 	return cond.call()
 
 
-# The screen is clear: no card up or in the gate's line, no crate, the ball on the ground and calm.
 func _quiet_screen() -> bool:
 	var calm_for := 0
 	var until := _now() + 30.0
@@ -124,9 +103,6 @@ func _quiet_screen() -> bool:
 	return false
 
 
-# Watches until the crate has opened and closed (skipping it once it is up), or `seconds` pass.
-# Returns {overlap: frames a card and a crate were both up, began: seconds to the crate's start,
-# card_gone: seconds to the card leaving, -1 for never}.
 func _watch(seconds: float) -> Dictionary:
 	var start := _now()
 	var out := {"overlap": 0, "began": -1.0, "card_gone": -1.0}
@@ -175,7 +151,6 @@ func _run() -> void:
 	_ceremony().pause_armed = true
 	_t.check("a quiet screen to start from", await _quiet_screen(), "holder '%s'" % _busy().showing())
 
-	# Card first: the crate waits for the card, then opens within the card's life (its bound).
 	var a: Dictionary = await _card_then_crate("vault")
 	_t.check("card first: the card holds the screen", a["shown"] and String(a["holder"]).begins_with("hud:"), "shown %s, holder '%s'" % [a["shown"], a["holder"]])
 	_t.eq("card first: no frame shows the card and the crate together", a["overlap"], 0)
@@ -184,7 +159,6 @@ func _run() -> void:
 			and float(a["began"]) <= Hud.ACH_TOTAL + CALM_HOLD_S + SLACK_S,
 		"card gone at %.2f s, crate began at %.2f s (%s)" % [a["card_gone"], a["began"], a["part"]])
 
-	# Both in one frame.
 	_t.check("a quiet screen before both in one frame", await _quiet_screen(), "holder '%s'" % _busy().showing())
 	_game.run.add_part(_fresh_part(), "vault")
 	_game.events.achievement_earned.emit("first_win")
@@ -192,7 +166,6 @@ func _run() -> void:
 	_t.eq("both in one frame: no frame shows the card and the crate together", b["overlap"], 0)
 	_t.check("both in one frame: the crate still opens", float(b["began"]) >= 0.0, "began at %.2f s" % b["began"])
 
-	# A boss crate goes to the front, but not off the card on screen.
 	_t.check("a quiet screen before the boss crate", await _quiet_screen(), "holder '%s'" % _busy().showing())
 	var c: Dictionary = await _card_then_crate("boss")
 	_t.eq("boss crate: no frame shows the card and the crate together", c["overlap"], 0)
@@ -200,7 +173,6 @@ func _run() -> void:
 		float(c["began"]) >= 0.0 and float(c["began"]) <= Hud.ACH_TOTAL + CALM_HOLD_S + SLACK_S,
 		"card gone at %.2f s, crate began at %.2f s" % [c["card_gone"], c["began"]])
 
-	# Mirror: a card raised while a crate is opening waits for it.
 	_t.check("a quiet screen before the mirror", await _quiet_screen(), "holder '%s'" % _busy().showing())
 	var mirror_part := _fresh_part()
 	_game.run.add_part(mirror_part, "vault")
@@ -228,7 +200,6 @@ func _run() -> void:
 		card_at >= 0.0 and crate_done_at >= 0.0 and card_at > crate_done_at and card_at - crate_done_at <= CRATE_OUT_S + FIND_CARD_S + ScreenBusy.SETTLE + SLACK_S,
 		"crate done at %.2f s, card at %.2f s" % [crate_done_at, card_at])
 
-	# Planted control: the ceremony asks a gate that always says yes; the same card-first scene must overlap.
 	_t.check("a quiet screen before the control", await _quiet_screen(), "holder '%s'" % _busy().showing())
 	var real = _game.ctx.screen_busy
 	var yes := YesGate.new()

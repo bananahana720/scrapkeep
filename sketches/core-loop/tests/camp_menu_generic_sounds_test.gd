@@ -9,15 +9,10 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Push := preload("res://tests/support/push.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
-# World 1's camp, every menu a pad moves through, and the three facts that shared generic sounds.
-# Cue decisions are read from audio.cue_log, so this is the director's choice, not a listen.
-
-# The camp facts that borrowed a stand-in, and the sound each now hears.
 const CAMP := {
 	"bay_jukebox": "lounge_flip", "bay_bell": "bay_bell_ring", "bay_marble_note": "marble_tick_ladder",
 	"bay_pins": "pins_crash", "bay_entered": "bay_lounge_in", "bay_left": "bay_slingshot_out",
 }
-# The three generic facts: ready, found and failed.
 const ULTIMATE := "ultimate_ready"
 const FOUND := "interaction_found"
 const FAILS := ["verb_failed", "gauge_cancelled"]
@@ -40,7 +35,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# Which rows hear a sound, over every table of rows the game reads: {sound: ["TABLE:kind"]}.
 func _hearers() -> Dictionary:
 	var out := {}
 	var tables: Dictionary = (EventKinds as GDScript).get_script_constant_map()
@@ -93,7 +87,6 @@ func _camp() -> void:
 		_only_hearer("camp", kind, CAMP[kind], hearers)
 		looped += 1
 	_t.check("camp: the loop ran over every camp fact", looped == CAMP.size() and looped == 6, str(looped))
-	# The jukebox is also played by name (the radio deck's find, the camp page's spin), which reads the row table.
 	_t.eq("camp: playing bay_jukebox by name hears the record-on sound", Rows.sound("bay_jukebox"), "lounge_flip")
 
 
@@ -148,7 +141,6 @@ func _releases() -> void:
 	_t.eq("release: the loop ran over every motif", looped, MOTIFS.size())
 
 
-# Menu cues the director chose since `from`, as their kinds.
 func _menu_cues(audio, from: int) -> Array:
 	var out: Array = []
 	for entry in audio.cues_since(from):
@@ -157,7 +149,6 @@ func _menu_cues(audio, from: int) -> Array:
 	return out
 
 
-# A pad button held for a few frames, as a thumb holds it.
 func _press(button: int) -> void:
 	for pressed in [true, false]:
 		var event := InputEventJoypadButton.new()
@@ -167,7 +158,6 @@ func _press(button: int) -> void:
 		await _frames(4)
 
 
-# The rules frame by frame, on the module alone.
 func _menu_rules() -> void:
 	var m := MenuSounds.new()
 	m.step(false, false, false, true)
@@ -202,14 +192,12 @@ func _menus() -> void:
 	var flow = _game.flow
 	_game.ctx.calm = true
 	_t.eq("menu: the game starts on the title", flow.state_name(), "title")
-	# Title: a d-pad press moves focus onto a button once.
 	var from: int = audio.cue_log_total
 	await _press(JOY_BUTTON_DPAD_DOWN)
 	_t.eq("menu title: d-pad down plays one move", _menu_cues(audio, from), ["menu_move"])
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	await _frames(2)
-	# Class select: the cards move with the d-pad and B goes back to the title.
 	flow.open_class_select()
 	_game.screens._on_flow_changed("class_select")
 	await _frames(40)
@@ -253,7 +241,6 @@ func _menus() -> void:
 	await _press(JOY_BUTTON_A)
 	_t.eq("menu pause: A on Resume plays one confirm", _menu_cues(audio, from), ["menu_confirm"])
 	await _frames(20)
-	# Pausing mid-roll with a direction still held: the page's own focus grab is no move.
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	var hold := InputEventJoypadButton.new()
@@ -274,7 +261,6 @@ func _menus() -> void:
 	_game.get_node("PauseMenu").close()
 	await _frames(20)
 	_menu_rules()
-	# In play nothing is focused, so a pad A or B is a game input and plays no menu sound.
 	if root.gui_get_focus_owner() != null:
 		root.gui_get_focus_owner().release_focus()
 	await _frames(3)

@@ -5,14 +5,6 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const T := preload("res://tests/support/t.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Q2, "Depends on the pilot" (Andrew, 2026-10-17 22:12:39Z; design-v3/FIELDS-AND-CASTS.md
-# section 4): the heavy pilots, Tarn and the Cannon, plant for their heavy casts (their depth-3
-# Q variants), braking to a stop through the wind-up; Sable, Kest, Rivet and Tally cast on the
-# move. For each pilot a ball rolling at SPEED presses a depth-3 Q: at the end of the wind-up a
-# planting pilot is near still and a moving one keeps most of its speed. The plant rows are
-# exactly the Tarn and Cannon variants. A Tarn at the 60 m/s soft cap with the drive held is
-# still by the plant's 0.15 s mark and stays still through the wind-up.
-
 const PILOTS := {
 	"pylon_engineer": {"pilot": "pylon_engineer", "variant": "ball_lightning", "plant": false},
 	"runner_gunner": {"pilot": "runner_gunner", "variant": "prism_cutter", "plant": false},

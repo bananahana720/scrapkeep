@@ -12,24 +12,13 @@ const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 
-# Every enemy kind that can spawn has a codex entry with a trick and a detector that can
-# fire it, and every world codex row has a detector. Reachable kinds are collected from
-# every stage table the game can pick (game.gd TABLES): each row's authored packs and
-# elite (or, with no authored packs, the director's own packs and the row's ancient),
-# its map's activity sites, its Warden and the Warden's guard, the vault when the table
-# has one, the miniboss when the row has timed events, and the world bosses' summons. A
-# detector reference is a DETECTORS row naming a script whose source fires the entry's id.
-
-# Spawns written into code rather than a table, each cited where it happens.
-const WARDEN_GUARD := "swarm_remnant"  # combat/warden.gd guard_kind(); brood's lamp_swarm is in its packs
+const WARDEN_GUARD := "swarm_remnant"
 const BOSS_SUMMONS := {
-	"brindle": ["lobber"],  # boss/boss.gd: ctx.spawner.spawn_enemy("lobber", ...)
+	"brindle": ["lobber"],
 	"waking": [],
-	"mind": ["mind_hand"],  # boss/mind.gd: ctx.spawner.spawn_enemy("mind_hand", ...)
+	"mind": ["mind_hand"],
 }
 
-# Roster kinds no table, site or summon reaches today. Each keeps its script and gets no
-# new entry (ST4 ruling 1); the test fails if one becomes reachable, so its entry is written then.
 const NEVER_SPAWNS := ["miniboss", "vault", "netcaster", "bola_thrower", "gyro_jammer",
 	"reactor_relic", "splitter_pod", "anchor_crew"]
 
@@ -45,7 +34,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# {kind: [variants]}: every kind some table can spawn, with the Warden's variants.
 func _reachable(t) -> Dictionary:
 	var reach := {}
 	var park_sites := {}
@@ -109,8 +97,6 @@ func _check_enemies(t, reach: Dictionary) -> void:
 			t.check("entry for %s %s" % [kind, variant], _covered(kind, variant), "an entry for the %s variant" % variant)
 
 
-# An entry for the kind and variant ("" is the shared entry) that is declared, has a trick,
-# and whose detector script fires it.
 func _covered(kind: String, variant: String) -> bool:
 	for id in CombatCodex.DETECTORS:
 		var row: Dictionary = CombatCodex.DETECTORS[id]

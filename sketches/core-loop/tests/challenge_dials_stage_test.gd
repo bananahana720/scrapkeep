@@ -1,4 +1,3 @@
-# per-stage dial lists; the mobs wire on the real combat, the pulse wire on a Warden
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -7,13 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The per-stage lists (`*_by_stage`, six entries): parse and validation, the 1.0 read for any stage
-# outside the list, stage_mult() as the global mult times the stage's entry, and two wire points
-# driven for real: mobs.damage_by_stage through combat's enemy-hit door and
-# warden.pulse_damage_by_stage through a Warden of that stage.
-#
-# Evidence limit: the Warden is stepped by hand with a parked ball, as challenge_dials_warden_test does.
 
 class FlowDouble extends RefCounted:
 	var row := {"warden_variant": "meltdown"}
@@ -35,7 +27,6 @@ var _t := T.new("challenge_dials_stage_test")
 var _game
 var _hits: Array = []
 var _pulses: Array = []
-# The shortest charge the last _pulse_at Warden pulsed after (warden.min_pulse_telegraph).
 var _last_charge := 0.0
 
 
@@ -53,11 +44,9 @@ func _rules() -> void:
 	_t.eq("a six-entry list parses", parsed["mobs.damage_by_stage"], [2.0, 1.0, 1.5, 1.0, 1.0, 0.5])
 	_t.eq("a short list parses as given", parsed["warden.pulse_cycle_by_stage"], [3.0])
 	for key in KEYS:
-		# World 1 mob hits ship at x2.6 on the dam and x2.5 on the flume (W46-S1), W2/3 at identity; its own checks are below.
 		if key == "mobs.damage_by_stage":
 			_t.eq("mobs.damage_by_stage ships x2.6 on the dam and x2.5 on the flume (W46-S1)", ChallengeDials.value(key), [2.6, 2.5, 1.0, 1.0, 1.0, 1.0])
 			continue
-		# World 1's Wardens pulse x4.0 / x4.5 (W46-S1), the flume's on a x0.85 cycle and x4.5 slag; their own checks are below.
 		if key == "warden.pulse_damage_by_stage":
 			_t.eq("warden.pulse_damage_by_stage ships x4.0/x4.5 on world 1 only (W46-S1)", ChallengeDials.value(key), [4.0, 4.5, 1.0, 1.0, 1.0, 1.0])
 			continue
@@ -113,7 +102,6 @@ func _run() -> void:
 	_game.run.max_hp = 100000.0
 	_game.run.hp = 100000.0
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
-	# Mobs at the defaults: the dam (stage 1) takes x2.6, the flume (stage 2) takes x2.5 (W46-S1).
 	ChallengeDials.reset()
 	for stage in [1, 2]:
 		_game.run.stage = stage
@@ -121,7 +109,6 @@ func _run() -> void:
 		_game.combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("default stage %d chaser hit" % stage, got, 26.0 if stage == 1 else 25.0)
-	# Mobs: stage 1 triples, stage 3 does not.
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [3, 1, 1, 1, 1, 1]})
 	for stage in [1, 3]:
 		_game.run.stage = stage
@@ -129,8 +116,6 @@ func _run() -> void:
 		_game.combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("stage %d chaser hit with mobs.damage_by_stage [3,1,..]" % stage, got, 30.0 if stage == 1 else 10.0)
-	# Warden at the defaults (W46-S1): the dam's pulse hits x4.0 and the flume's hits x4.5 on a 5.1 s
-	# cycle (the dam keeps 6 s, wave 39), the Dig's is the base; the ring charges the same PULSE_TELEGRAPH seconds everywhere, so no tell is shorter.
 	ChallengeDials.reset()
 	for stage in [1, 2, 3]:
 		var pulse_mult := 4.0 if stage == 1 else (4.5 if stage == 2 else 1.0)
@@ -138,12 +123,9 @@ func _run() -> void:
 		_t.near("default stage %d pulse cycle" % stage, Warden.pulse_cycle(stage), Warden.PULSE_CYCLE * (0.85 if stage == 2 else 1.0), 0.001)
 		_t.near("default stage %d pulse telegraph is the whole PULSE_TELEGRAPH" % stage, Warden.pulse_telegraph(stage), Warden.PULSE_TELEGRAPH, 0.0)
 		_t.near("default stage %d pulse charged that long on the Warden" % stage, _last_charge, Warden.PULSE_TELEGRAPH, DT + 0.0001)
-	# The planted case: the lists at identity are the game before this unit; the same reads must give the
-	# base hit and cycle, or the checks above say nothing about the dials.
 	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [1, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 1, 1, 1, 1]})
 	_t.near("planted: at identity the dam's pulse is the base hit", _pulse_at(1), Warden.PULSE_DAMAGE, 0.001)
 	_t.near("planted: at identity the dam's cycle is the base cycle", Warden.pulse_cycle(1), Warden.PULSE_CYCLE, 0.001)
-	# Warden: the pulse on a stage 1 and a stage 3 Warden.
 	ChallengeDials.set_overrides({"warden.pulse_damage_by_stage": [2, 1, 1, 1, 1, 1], "warden.pulse_cycle_by_stage": [1, 1, 0.5, 1, 1, 1]})
 	for stage in [1, 3]:
 		var amount := _pulse_at(stage)
@@ -155,7 +137,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The damage of one pulse landing on a ball under a Warden's core ring (-1.0 if none landed).
 func _pulse_at(stage: int) -> float:
 	var fleet := preload("res://src/combat/fleet.gd").new()
 	var ctx := CtxDouble.new()

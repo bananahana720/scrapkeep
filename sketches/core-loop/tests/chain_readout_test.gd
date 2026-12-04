@@ -5,15 +5,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The hook chain is seen and heard (design-v3/HOOK-CHAIN.md, "One source, every layer"):
-#   a  the HUD counter is hidden at combo 0 and 1, shown at 2 and up, its text the combo
-#   b  the counter falls and hides after the chain ends
-#   c  the collar carries min(links, 6) rings, none at one link, cleared on chain_end
-#   d  chain_link plays line_bite a rung of the pentatonic higher per link, none at one link, capped at six links
-#   e  chain_end plays one line_zip only for a combo of 2 or more, none when the smash paid
-#   f  a dry_fire and a chain_miss together make one dry_tick
-#   g  no chain id changes the line view's state or stops the hum
-
 var _t := T.new("chain_readout_test")
 var _game
 var _player
@@ -65,7 +56,6 @@ func _run() -> void:
 	var events = _player.events
 	audio.bake_now()
 
-	# a, b: the counter
 	for combo in [0, 1]:
 		counter.step(0.016, combo)
 		_t.check("a counter hidden at combo %d" % combo, not counter.visible, "visible %s" % counter.visible)
@@ -78,15 +68,13 @@ func _run() -> void:
 	counter.step(0.4, 0)
 	_t.check("b counter hidden after the fall", not counter.visible, "visible %s" % counter.visible)
 
-	# a: not playing, the counter is hidden over the pause or death screen
 	counter.step(0.016, 3)
 	var was_state: int = _game.flow.state
-	_game.flow.state = 7  # DEAD
+	_game.flow.state = 7
 	_game.hud._process(0.016)
 	_t.check("a counter hidden while not playing", not _game.hud.chain_counter.visible, "visible %s, in_play %s" % [counter.visible, _game.flow.in_play()])
 	_game.flow.state = was_state
 
-	# c: the collar rings
 	var want := {1: 0, 2: 2, 3: 3, 6: 6, 7: 6}
 	for links in want:
 		_set_chain(links)
@@ -95,7 +83,6 @@ func _run() -> void:
 	events.line_state_changed.emit("chain_end", null, Vector3.ZERO, "ground")
 	_t.eq("c rings cleared on chain_end", view.collar_rings, 0)
 
-	# d: the link's pitch
 	var key := Harmony.ratio(audio.live_key())
 	for links in [1, 2, 3, 4, 7]:
 		_fresh(audio)
@@ -109,7 +96,6 @@ func _run() -> void:
 			var expect := Harmony.ladder_ratio(SfxBank.BITE_MIDI, steps) * key
 			var got: float = bites[0][4] if bites.size() == 1 else -1.0
 			_t.check("d link %d pitches %d rungs up" % [links, steps], absf(got - expect) < 0.001, "got %.4f, expected %.4f, cues %s" % [got, expect, audio.cue_log])
-	# the real bite that follows a chained link is not doubled
 	_fresh(audio)
 	_set_chain(3)
 	events.line_state_changed.emit("chain_link", null, Vector3.ZERO, "")
@@ -123,7 +109,6 @@ func _run() -> void:
 	_t.check("d at one link the latch plays the root bite", plain.size() == 1 and absf(float(plain[0][4]) - key) < 0.001, "cues %s" % [audio.cue_log])
 	_set_chain(0)
 
-	# e: the end
 	_fresh(audio)
 	events.line_state_changed.emit("chain_end", null, Vector3.ZERO, "paid")
 	_t.eq("e paid end plays no zip", _cues(audio, "line_zip").size(), 0)
@@ -149,7 +134,6 @@ func _run() -> void:
 	_t.eq("e the hold is consumed once", _cues(audio, "line_bite").size(), 2)
 	_set_chain(0)
 
-	# f: one tick per miss, in either order
 	for order in [["dry_fire", "chain_miss"], ["chain_miss", "dry_fire"]]:
 		_fresh(audio)
 		for id in order:
@@ -159,7 +143,6 @@ func _run() -> void:
 	events.line_state_changed.emit("chain_miss", null, Vector3.ZERO, "")
 	_t.eq("f a lone chain_miss ticks", _cues(audio, "dry_tick").size(), 1)
 
-	# g: the line's own state and the hum stand through every chain id
 	for id in ["chain_end", "chain_link", "chain_pivot", "chain_miss"]:
 		events.line_state_changed.emit("locked", null, Vector3.ZERO, "")
 		audio.hum_on = true

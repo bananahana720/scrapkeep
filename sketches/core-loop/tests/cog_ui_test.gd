@@ -9,20 +9,6 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The cog wallet on screen (CG2): scrap is mass, cogs are money, and every place that
-# showed scrap as a wallet now shows cogs.
-#   - the shop counter's wallet readout shows run.cogs, not run.scrap;
-#   - with scrap high and cogs low the reroll, top-shelf and cell tiles read "poor"; with
-#     cogs high and scrap zero they read "ok";
-#   - the HUD's wallet reads run.cogs while playing;
-#   - the run summary carries cogs;
-#   - a fabricator hoop's label names cogs and WorldPrompt.parse still reads it as a fabricator;
-#   - the hoop is the authored recipe (no torus), standing across its line around the trigger band,
-#     and its steel wears the state tint: dark copper short of cogs, amber when you can buy;
-#   - an activity's payout adds cogs beside its mass;
-#   - an item whose effect is scrap reads as mass, not money.
-# Every wait is a counted physics frame; none reads the wall clock.
-
 const SETTLE := 20
 
 var _game
@@ -143,14 +129,12 @@ func _hoop() -> void:
 	fabs.clear()
 
 
-# The state tint on each steel view of the hoop's base (the views that wear the hoop's state).
 func _tints(fab: Dictionary) -> Array:
 	var base: Array[GeometryInstance3D] = []
 	base.assign((fab["node"] as Node3D).find_children("fabricator_hoop_*", "MeshInstance3D", false, false))
 	return RecipeProps.steel_views(base).map(func(v): return v.get_instance_shader_parameter("state_tint"))
 
 
-# SWAP-WAVE 12-F (2026-10-09): the greybox torus became the recipe hoop; these checks pin the swap.
 func _hoop_recipe(fab: Dictionary, poor_tint: Array, ready_tint: Array) -> void:
 	var node: Node3D = fab["node"]
 	var tori := node.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh is TorusMesh)
@@ -170,8 +154,6 @@ func _hoop_recipe(fab: Dictionary, poor_tint: Array, ready_tint: Array) -> void:
 	var along := box.size.dot(facing.abs())
 	var across := box.size.dot(facing.cross(Vector3.UP).abs())
 	var ground: float = (fab["at"] as Vector3).y
-	# The visible ring stands on the ground across its line and covers the trigger band (step: rel.y < RING * 2 - SINK,
-	# side within WIDTH / 2 + 0.5); the band is several class I balls tall.
 	_check("hoop bounds", absf(box.position.y - ground) < 0.05 and box.end.y - ground >= Fabricators.RING * 2.0 - Fabricators.SINK
 			and across >= Fabricators.WIDTH + 1.0 and along < 3.0 and box.size.y > Tuning.RADIUS * 8.0,
 		"ground %.2f, box %s, along facing %.2f, across %.2f, ball radius %.2f" % [ground, box, along, across, Tuning.RADIUS])
@@ -182,7 +164,6 @@ func _text() -> void:
 	var cache: String = Items.TABLE["cache_key"]["text"]
 	var drone: String = Items.TABLE["salvage_drone"]["text"]
 	var gravity: String = Parts.def("scrap_gravity").text
-	# NAMES.md (wave 36): what the ball rolls up is scrap, how much it carries is heft, and "mass" is retired.
 	var ok := drum.contains("heft")
 	for t in [cache, drone, gravity]:
 		ok = ok and t.contains("scrap")
