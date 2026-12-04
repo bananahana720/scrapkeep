@@ -526,6 +526,69 @@ function calledNames(text) {
   return new Set([...text.matchAll(CALLED)].map((match) => match[1]));
 }
 
+export function baseTexts(diffBase, rels, options = {}) {
+  const texts = new Map();
+  if (rels.length === 0) return texts;
+  if (!diffBase) throw new Error("baseTexts requires a diff base ref");
+  const diff = git(
+    [
+      "-c",
+      "core.quotepath=false",
+      "diff",
+      "--no-renames",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "-U999999",
+      diffBase,
+      "HEAD",
+      "--",
+      ...rels.map((rel) => `${SKETCH}/${rel}`),
+    ],
+    { ...options, trim: false },
+  );
+  let entry = null;
+  const close = () => {
+    if (!entry?.lines || !entry.based) return;
+    if (entry.rel === null)
+      throw new Error(
+        "git diff printed a hunk with no +++ b/ path, so its base text cannot be read",
+      );
+    const text = entry.lines.join("\n") + (entry.open || entry.lines.length === 0 ? "" : "\n");
+    texts.set(entry.rel, codeOfFile(entry.rel, text));
+  };
+  for (const line of diff === "" ? [] : diff.replace(/\n$/, "").split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      close();
+      entry = { rel: null, based: true, lines: null, last: "", open: false };
+    } else if (entry === null) {
+      throw new Error(`git diff printed ${JSON.stringify(line)} before any file header`);
+    } else if (entry.lines === null) {
+      if (line === "--- /dev/null" || line === "+++ /dev/null") entry.based = false;
+      else if (line.startsWith("+++ b/")) {
+        const file = line.slice("+++ b/".length);
+        if (!file.startsWith(`${SKETCH}/`))
+          throw new Error(`git diff named ${file}, which is not under ${SKETCH}/`);
+        entry.rel = file.slice(SKETCH.length + 1);
+      } else if (line.startsWith("+++ ")) {
+        throw new Error(`git diff printed unexpected header ${JSON.stringify(line)}`);
+      } else if (line.startsWith("@@ ")) entry.lines = [];
+    } else if (line.startsWith(" ") || line.startsWith("-")) {
+      entry.lines.push(line.slice(1));
+      entry.last = line[0];
+    } else if (line.startsWith("+")) entry.last = "+";
+    else if (line.startsWith("\\")) entry.open ||= entry.last !== "+";
+    else
+      throw new Error(
+        `git diff printed ${JSON.stringify(line)} inside the hunk of ${entry.rel ?? "a file"}, so its base text cannot be read`,
+      );
+  }
+  close();
+  return texts;
+}
+
 export function commentReaders(files) {
   const tests = [...files.keys()].filter((rel) => /^tests\/.+\.gd$/.test(rel)).sort();
   if (tests.length === 0) throw new Error("the tree holds no tests/*.gd file to measure");
@@ -635,7 +698,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
       !PATH_RULES.some((rule) => rule.match.test(rel))
     )
       unmapped.push(rel);
-    if (!before.has(rel) || !index.files.has(rel)) continue;
+    if (!SCANNED_SCRIPT.test(rel) || !before.has(rel) || !index.files.has(rel)) continue;
     const called = calledNames(before.get(rel));
     const fresh = [...calledNames(index.files.get(rel))].filter((name) => !called.has(name));
     if (fresh.length === 0) continue;
@@ -1634,7 +1697,12 @@ async function main() {
       allowBots: true,
     });
   } else {
-    selection = selectTests(index, changed.godot);
+    selection = selectTests(index, changed.godot, {
+      before: baseTexts(
+        diffBase,
+        changed.godot.filter((rel) => SCANNED_SCRIPT.test(rel) && index.files.has(rel)),
+      ),
+    });
     if (changed.godot.length > 0)
       for (const test of canaries(index, timings))
         if (!selection.picked.has(test)) selection.picked.set(test, { tier: 3, why: "canary" });
