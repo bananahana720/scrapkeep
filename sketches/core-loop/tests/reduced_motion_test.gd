@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -79,7 +80,7 @@ func _run() -> void:
 
 	# RM-5: boot applies the saved value; turning it off restores everything.
 	Comfort.reduced_motion = false
-	_game.apply_saved_display(["--preset=high"])
+	_game.display.apply_saved_display(["--preset=high"])
 	_t.check("RM-5 launch applies the saved setting", Comfort.reduced_motion and cam._comfort_scale() == 0.0 and Comfort.motion_scale() == 0.0, "camera and enemy motion")
 	page.press("reduced_motion")
 	_t.check("RM-5 off again", not Comfort.reduced_motion and Comfort.motion_scale() == 1.0 and edge.flash_scale == 1.0, "restored")

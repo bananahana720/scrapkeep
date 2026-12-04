@@ -1,4 +1,5 @@
 extends SceneTree
+# fast-lane sources: res://src/presentation/display.gd
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -205,12 +206,12 @@ func _run() -> void:
 	_t.check("S3-6 the old settings keep their keys", _saved().comfort.has("fullscreen") and _saved().comfort.has("quality"), "%s" % [_saved().comfort])
 	# The launch rule (DECISIONS cb): a player's game follows the setting, a test or a bot's run
 	# keeps the window it was launched with, and --fullscreen=0 or =1 beats both for one launch.
-	_t.check("S3-6 a test's game keeps its window whatever the setting says", not _game.launches_fullscreen(true, []), "test")
+	_t.check("S3-6 a test's game keeps its window whatever the setting says", not _game.display.launches_fullscreen(true, []), "test")
 	_game.test_mode = false
-	_t.check("S3-6 a player's game launches fullscreen only while the setting is on", _game.launches_fullscreen(true, []) and not _game.launches_fullscreen(false, []), "player")
-	_t.check("S3-6 --fullscreen=0 asks for a window this once", not _game.launches_fullscreen(true, ["--fullscreen=0"]) and _game.launches_fullscreen(false, ["--dev", "--fullscreen=1"]), "flags")
+	_t.check("S3-6 a player's game launches fullscreen only while the setting is on", _game.display.launches_fullscreen(true, []) and not _game.display.launches_fullscreen(false, []), "player")
+	_t.check("S3-6 --fullscreen=0 asks for a window this once", not _game.display.launches_fullscreen(true, ["--fullscreen=0"]) and _game.display.launches_fullscreen(false, ["--dev", "--fullscreen=1"]), "flags")
 	_game.test_mode = true
-	_t.check("S3-6 --fullscreen=1 puts a capture fullscreen too, and the last one given wins", _game.launches_fullscreen(false, ["--fullscreen=1"]) and not _game.launches_fullscreen(true, ["--fullscreen=1", "--fullscreen=0"]), "capture")
+	_t.check("S3-6 --fullscreen=1 puts a capture fullscreen too, and the last one given wins", _game.display.launches_fullscreen(false, ["--fullscreen=1"]) and not _game.display.launches_fullscreen(true, ["--fullscreen=1", "--fullscreen=0"]), "capture")
 
 	# A new game in the same folder boots with G, Low and the flag's rule. Free this one first.
 	# A test game removes its storage folder when it leaves, so the file is carried over.
@@ -231,12 +232,12 @@ func _run() -> void:
 	_t.check("S3-3 a new game boots with G", _has_key("cl_jump", KEY_G) and not _has_key("cl_jump", KEY_SPACE), "events %s" % [InputMap.action_get_events("cl_jump")])
 	_t.check("S3-6 a new game boots with Low", GraphicsPreset.current == "low", "preset %s" % GraphicsPreset.current)
 	GraphicsPreset.apply("high")
-	_game.apply_saved_display(["--preset=bogus"])
+	_game.display.apply_saved_display(["--preset=bogus"])
 	_t.check("S3-6 an invalid --preset= flag leaves the saved Low", GraphicsPreset.current == "low", "preset %s" % GraphicsPreset.current)
 	GraphicsPreset.apply("high")
-	_game.apply_saved_display(["--preset=high"])
+	_game.display.apply_saved_display(["--preset=high"])
 	_t.check("S3-6 a --preset= flag beats the saved Low", GraphicsPreset.current == "high", "preset %s" % GraphicsPreset.current)
-	_game.apply_saved_display()
+	_game.display.apply_saved_display()
 	_t.check("S3-6 without the flag the saved Low applies", GraphicsPreset.current == "low", "preset %s" % GraphicsPreset.current)
 
 	# S3-5: Reset keys.

@@ -51,9 +51,8 @@ const Build := preload("res://src/build/build.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/core/glyphs.gd")
-const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const Display := preload("res://src/presentation/display.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const MetRecord := preload("res://src/core/met_record.gd")
@@ -83,7 +82,6 @@ const HIT_STOP_SCALE := 0.05
 const SLOW_MOTION_FLOOR := 0.1
 const SEED := 20260926
 const SimClock := preload("res://src/core/sim_clock.gd")
-const Comfort := preload("res://src/core/comfort.gd")
 const BOSS_PATH := "res://src/boss/boss.gd"
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
@@ -164,8 +162,7 @@ var _stop_ticks_left := -1
 var _scale_before_stop := 1.0
 var _slow := 1.0
 var last_device := "kbm"
-var frame_smoothing := true
-var wide_picture := true
+var display = Display.new(self)
 const SELF_PLAY := "res://tools/self_play.gd"
 const HELD_UNNAMED := "held"
 const EXPERIMENTAL_BRIDGE := "res://src/experimental/live_run_bridge.gd"
@@ -304,7 +301,7 @@ func _ready() -> void:
 	add_child(presentation)
 	presentation.setup(ctx)
 	_boot("presentation")
-	apply_saved_display()
+	display.apply_saved_display()
 	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
 	assert(ctx.spawner != null, "combat.setup(ctx) must set ctx.spawner")
 	player.struck.connect(func(enemy: Node3D, kind: String, force: float): ctx.spawner.strike(enemy, kind, force))
@@ -723,15 +720,6 @@ func slow_motion(scale: float) -> void:
 		audio().slowed(scale < 1.0)
 
 
-func toggle_interpolation() -> bool:
-	_smooth(not interpolating())
-	return interpolating()
-
-
-func interpolating() -> bool:
-	return get_tree().physics_interpolation
-
-
 func dump_tuning() -> String:
 	var values := {}
 	var mods := {}
@@ -744,7 +732,7 @@ func dump_tuning() -> String:
 		"class": run.class_id(),
 		"stage": run.stage,
 		"parts": run.parts,
-		"physics_interpolation": interpolating(),
+		"physics_interpolation": display.interpolating(),
 		"tuning": values,
 		"part_mods": mods,
 		"boost_cooldown_scale": tuning.boost_cooldown_scale,
@@ -1085,101 +1073,6 @@ func settings_store():
 	return _settings_store
 
 
-func apply_saved_display(args: Array = []) -> void:
-	var launch: Array = args if not args.is_empty() else Array(CliFlags.args())
-	var saved = settings_store()
-	if not launch.any(func(arg): return String(arg).begins_with("--preset=") and GraphicsPreset.PRESETS.has(String(arg).trim_prefix("--preset="))):
-		set_quality(saved.quality())
-	if launches_fullscreen(saved.fullscreen(), Array(CliFlags.args(true))):
-		set_fullscreen(true)
-	set_reduced_motion(saved.reduced_motion())
-	set_reduce_flashes(saved.reduce_flashes())
-	set_frame_smoothing(saved.frame_smoothing())
-	set_wide_picture(saved.wide_picture())
-
-
-func set_quality(level: int) -> void:
-	var preset := "low" if level == 1 else "high"
-	if GraphicsPreset.current != preset:
-		GraphicsPreset.apply(preset)
-
-
-static func set_motion_statics(on: bool) -> void:
-	Comfort.reduced_motion = on
-	preload("res://src/presentation/spillway_scenery.gd").set_water_calm(on)
-
-
-func set_reduced_motion(on: bool) -> void:
-	set_motion_statics(on)
-	if is_instance_valid(WorldFx.current):
-		WorldFx.current.set_quality(WorldFx.current.low, on)
-	if presentation != null and presentation.get("juice") != null:
-		presentation.juice.set_reduced_motion(on)
-
-
-func set_reduce_flashes(on: bool) -> void:
-	FlashGuard.on = on
-	if is_inside_tree():
-		for p in get_tree().get_nodes_in_group(FxLibrary.HEAT_GROUP):
-			FxLibrary.set_heat(p)
-
-
-func set_frame_smoothing(on: bool) -> void:
-	frame_smoothing = on
-	var smooth := on and not test_mode and _windowed()
-	for raw in CliFlags.values_of("--smoothing=", true):
-		if raw == "0" or raw == "1":
-			smooth = raw == "1"
-	_smooth(smooth)
-
-
-func set_wide_picture(on: bool) -> void:
-	wide_picture = on
-	if not is_inside_tree():
-		return
-	var window := get_tree().root
-	if not window.size_changed.is_connected(_fit_picture):
-		window.size_changed.connect(_fit_picture)
-	_fit_picture()
-
-
-func _fit_picture() -> void:
-	var window := get_tree().root
-	var fill := wide_fills(wide_picture, not test_mode and _windowed(), Array(CliFlags.args(true)), window.size)
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if fill else Window.CONTENT_SCALE_ASPECT_KEEP
-
-
-static func wide_fills(wish: bool, played_window: bool, args: Array, size: Vector2i) -> bool:
-	var fill := wish and played_window
-	for arg in args:
-		if arg == "--wide=0" or arg == "--wide=1":
-			fill = arg == "--wide=1"
-	return fill and size.y > 0 and size.x * 9 > size.y * 16
-
-
-func _smooth(on: bool) -> void:
-	if not is_inside_tree() or get_tree().physics_interpolation == on:
-		return
-	get_tree().physics_interpolation = on
-	Engine.physics_jitter_fix = 0.0 if on else float(ProjectSettings.get_setting("physics/common/physics_jitter_fix", 0.5))
-	reset_physics_interpolation()
-
-
-func set_fullscreen(on: bool) -> void:
-	if not _windowed():
-		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
-
-
-# quirk: Godot consumes --windowed before user args reach GDScript, so --fullscreen=0 overrides the saved setting.
-func launches_fullscreen(wanted: bool, args: Array) -> bool:
-	if "--fullscreen=0" in args or "--fullscreen=1" in args:
-		return args.rfind("--fullscreen=1") > args.rfind("--fullscreen=0")
-	if test_mode or _launch_flag("--self-play"):
-		return false
-	return wanted
-
-
 func pad_screen_key(event: InputEvent) -> int:
 	if not (event is InputEventJoypadButton) or not event.pressed:
 		return KEY_NONE
@@ -1292,7 +1185,7 @@ func _dev_key(key: int) -> bool:
 		return false
 	match key:
 		KEY_F3:
-			toggle_interpolation()
+			display.toggle_interpolation()
 			return true
 		KEY_F4:
 			var saved := dump_tuning()

@@ -47,7 +47,7 @@ To count tracked `.gd` scripts, run `git ls-tree -r --name-only HEAD sketches/co
 | `Codex` | `src/core/codex.gd` | `user://codex.json`, `user://codex-log.ndjson` | Discovery registry (build/world/enemy/story/lore entries), per-attempt rewind on stage/arena retry, and discovery burst triggers. |
 | `RunLog` / `RunMoments` | `src/core/run_log.gd`, `src/core/run_moments.gd` | `user://runs.ndjson`, scrapbook via `ScrapbookStore` | Cumulative per-run/per-stage telemetry (traversal flow share, dead stops, bites, smashes, anomalies, arena stats) and captured run moments. |
 | `RunStore` | `src/core/run_store.gd` | `user://run.json` (schema 1, `SafeStore`) | Atomic in-progress run persistence and refusal checks for Title `Continue`. |
-| `SettingsStore` | `src/ui/settings_store.gd` | `user://settings.json` (`SafeStore`) | Audio bus volumes, comfort/display toggles (fullscreen, quality, reduced motion/flashes, frame smoothing, wide picture), look sensitivity, and key bindings. |
+| `SettingsStore` | `src/ui/settings_store.gd` | `user://settings.json` (`SafeStore`) | Audio bus volumes, comfort/display toggles (fullscreen, quality, reduced motion/flashes, frame smoothing, wide picture), look sensitivity, and key bindings. `src/presentation/display.gd` (`game.display`) applies the display toggles; `tests/unit/display_owner_case.gd` keeps every display state write in that file. |
 | `Tuning` | `src/movement/tuning.gd` | none (optional F4 dump `user://tuning-<ts>.json` is written by `src/game.gd` under `--dev`) | Base movement/launch profile knobs and build-applied modifiers (`clear_mods`, `set_mod`, `mod`). |
 | `ScreenBusy` | `src/ui/screen_busy.gd` | none | Combat quiet-window arbiter coordinating non-urgent HUD/callout timing. |
 
