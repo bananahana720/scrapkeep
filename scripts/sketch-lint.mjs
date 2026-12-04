@@ -681,7 +681,7 @@ function movedBySplit(rule, fresh, gone, movedTo) {
     at !== -1 &&
     now.length === was.length &&
     (dir === path.posix.dirname(was[at]) ||
-      dir === path.posix.dirname(movedTo.get(was[at]) ?? "")) &&
+      dir === path.posix.dirname(movedTo.get(was[at]) ?? was[at])) &&
     renameFiles(fresh, now, (file, index) => (index === at ? was[at] : file)) === gone
   );
 }

@@ -123,12 +123,24 @@ function landingBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } 
   return soleMergeBase(localSha, lines, { cwd, spawn });
 }
 
-export function mainBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } = {}) {
+export function mainBase(
+  { localSha, remoteRef },
+  { cwd = root, spawn = spawnSync, errLog = console.error } = {},
+) {
   const branch = pushedBranch(remoteRef);
   if (branch === undefined || !LANDING_LINE.test(branch)) return null;
   const { refs, defaults } = remoteBranches({ cwd, spawn });
   const lines = refs.filter(([, name]) => defaults.has(name)).map(([ref]) => ref);
-  return soleMergeBase(localSha, lines, { cwd, spawn });
+  const base = soleMergeBase(localSha, lines, { cwd, spawn });
+  if (base === null)
+    errLog(
+      `pre-push: did not compare the lint lists of ${localSha} with the remote's default branch: ${
+        lines.length === 0
+          ? "the remote names no default branch (git remote set-head origin --auto)"
+          : `it has no single merge base with ${lines.join(", ")}`
+      }`,
+    );
+  return base;
 }
 
 function soleMergeBase(localSha, lines, { cwd, spawn }) {
