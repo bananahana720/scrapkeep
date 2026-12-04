@@ -380,7 +380,7 @@ Everything here runs headless. None of it says whether Tarn is fun; only Andrew'
 | `tests/tree_safe_picks_test.gd` | re-pin if B1 has not | `_class_kit` (`:104`) reads all six slot ids, so `_op_live` (`:142`) can read an `ultimate` swap; "Tarn no dead tree rows" still checks 36 nodes and finds none dead (`:185-189`) |
 | `tests/tree_data_test.gd` | must pass | name and effect word caps; no proc loop on any Tarn build |
 | `tests/bot_six_tarn_test.gd` | must pass | the skipper bot wins at least 3 of seeds 1 to 4, stage 1 to the win (`tests/bot_six_pilots_test.gd:12-13`), so world one included. B4's rule on top: each winning run casts slot 2 and slot 3 at least once and lands at least one set piece, read from the run log's `slot_casts` and `ultimates`. |
-| `tests/alpha_posture_bands_w23_test.gd` | must pass | Tarn is seed 3 in the world 2 and 3 bands (`:25`). If a band moves, re-pin with a dated header and a `docs/decisions.tsv` line; never widen it silently. |
+| `tests/alpha_posture_bands_w23_test.gd` | must pass | Tarn is seed 3 in the world 2 and 3 bands (`PILOTS` in `tests/alpha_posture_bands_w23_test.gd`). If a band moves, re-pin with a `docs/decisions.tsv` line; never widen it silently. |
 | `tests/codex_coverage_test.gd`, `tests/discovery_cards_test.gd`, `tests/discovery_card_size_test.gd` | must pass | the two Tarn cards are declared, detected once each, and fit the card size |
 | `tests/presentation_motifs_test.gd`, `tests/char_kits_test.gd`, `tests/relics_per_world_test.gd` | must pass | the motif row, the kit table and the relic coverage stay intact |
 
@@ -420,7 +420,7 @@ Not in scope: the body, blades, claw arms and panels (P-D, unit PD-TARN in `ROST
 7. Rake Run's strips hit exactly their drawn geometry; Vice Leap plans `arc` first.
 8. Every depth-3 node swaps `ultimate` by road; every depth-4 node carries one `ult_*` knob; every effect is 8 words or fewer; `problems("tarn")` is empty; no Tarn node is dead.
 9. `bot_six_tarn_test` wins at least 3 of 4 seeds, and each winning run casts slot 2 and 3 and lands a set piece.
-10. `alpha_posture_bands_w23_test` holds Tarn's bands, or a dated re-pin and a decisions line explain the move.
+10. `alpha_posture_bands_w23_test` holds Tarn's bands, or a re-pin and a decisions line explain the move.
 11. The two codex cards open once each on their scripted triggers; the three cosmetics rows exist with achievement grants and no price.
 12. `git diff --name-status` against the base shows only SCOPE files.
 
