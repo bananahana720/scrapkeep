@@ -92,9 +92,9 @@ export function changedFilesForRange(
 
 const LANDING_LINE = /^(?:stage\/.+|entropy\/gate)$/;
 
-function landingBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } = {}) {
-  const branch = /^refs\/heads\/(.+)$/.exec(remoteRef ?? "")?.[1];
-  if (branch === undefined || LANDING_LINE.test(branch)) return null;
+const pushedBranch = (remoteRef) => /^refs\/heads\/(.+)$/.exec(remoteRef ?? "")?.[1];
+
+function remoteBranches({ cwd, spawn }) {
   const refs = git(
     [
       "for-each-ref",
@@ -109,10 +109,29 @@ function landingBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } 
   const defaults = new Set(
     refs.filter(([, name, target]) => name === "HEAD" && target).map(([, , target]) => target),
   );
+  return { refs, defaults };
+}
+
+function landingBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } = {}) {
+  const branch = pushedBranch(remoteRef);
+  if (branch === undefined || LANDING_LINE.test(branch)) return null;
+  const { refs, defaults } = remoteBranches({ cwd, spawn });
   if (defaults.size === 0 || defaults.has(branch)) return null;
   const lines = refs
     .filter(([, name]) => defaults.has(name) || LANDING_LINE.test(name))
     .map(([ref]) => ref);
+  return soleMergeBase(localSha, lines, { cwd, spawn });
+}
+
+export function mainBase({ localSha, remoteRef }, { cwd = root, spawn = spawnSync } = {}) {
+  const branch = pushedBranch(remoteRef);
+  if (branch === undefined || !LANDING_LINE.test(branch)) return null;
+  const { refs, defaults } = remoteBranches({ cwd, spawn });
+  const lines = refs.filter(([, name]) => defaults.has(name)).map(([ref]) => ref);
+  return soleMergeBase(localSha, lines, { cwd, spawn });
+}
+
+function soleMergeBase(localSha, lines, { cwd, spawn }) {
   if (lines.length === 0) return null;
   let bases;
   try {
@@ -149,6 +168,7 @@ export function pushedChanges(ranges, { cwd = root, spawn = spawnSync } = {}) {
     return {
       ...planHookChecks(files, exists),
       base: rangeBase(range, { cwd, spawn }),
+      mainBase: mainBase(range, { cwd, spawn }),
       head: range.localSha,
       files,
       exists,
@@ -356,10 +376,20 @@ export function executeHookPlan(
   }
   if (any("hasSkills")) step("check:skills", script("check-skills.mjs"));
   if (any("hasBriefs")) step("check:briefs", script("brief-check.mjs"));
-  if (any("hasBaseline")) {
+  const compared = plans.flatMap((plan) => [
+    ...(plan.hasBaseline ? [{ base: plan.base, head: plan.head }] : []),
+    ...(plan.mainBase && plan.mainBase !== plan.base
+      ? [{ base: plan.mainBase, head: plan.head, main: true }]
+      : []),
+  ]);
+  if (compared.length > 0) {
     ranLabels.push("baseline");
-    for (const { base, head } of plans.filter((plan) => plan.hasBaseline)) {
+    for (const { base, head, main } of compared) {
       const grew = baselineGrowth(readBaseline(base), readBaseline(head), readRenames(base, head));
+      if (main && grew.length > 0)
+        errLog(
+          `pre-push: the lint lists of ${head} grew against its merge base with the remote's default branch, ${base}:`,
+        );
       for (const item of grew) errLog(formatFinding(item));
       if (grew.length > 0) ok = false;
     }
