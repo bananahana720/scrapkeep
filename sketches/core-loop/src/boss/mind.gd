@@ -345,7 +345,7 @@ static func nearest_seat(bearing: float) -> int:
 	return best
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	var parts := []
 	for k in 3:
 		parts.append({"id": "seat_%d" % k, "seal_hp": SEAL_HP, "removes": ""})
