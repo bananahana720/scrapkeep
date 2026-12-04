@@ -970,7 +970,12 @@ test(
       });
       assert.equal(lease.slot, path.join(directory, "slot-0"));
       lease.release();
-      for (const name of ["claim-1-2-345678", "claim-1-0-1-zero", "claim-12345-678901"]) {
+      for (const name of [
+        "claim-1-2-345678",
+        "claim-1-0-1-zero",
+        "claim-12345-678901",
+        "claim-54321-abc123",
+      ]) {
         const dir = plant(name, String(process.pid));
         assert.equal(await wouldWait({ directory, slots: 3 }), true, name);
         rmSync(dir, { recursive: true, force: true });
