@@ -3,6 +3,7 @@ extends "res://src/combat/counter.gd"
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 const FLIGHT := 1.1
 const RING_RADIUS := 2.6
@@ -273,7 +274,7 @@ func bat_return_disc() -> bool:
 
 
 func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
-	if returning_disc and hit_kind in ["ram", "slam", "stomp"]:
+	if returning_disc and hit_kind in BossAttacks.CONTACT_KINDS:
 		bat_return_disc()
 
 

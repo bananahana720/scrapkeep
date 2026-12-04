@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
@@ -401,7 +402,7 @@ func _check_air_parry() -> bool:
 
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
-	if state == State.LUNGE and _vaulting and not _vault_parried and hit_kind in ["ram", "stomp", "slam"]:
+	if state == State.LUNGE and _vaulting and not _vault_parried and hit_kind in BossAttacks.CONTACT_KINDS:
 		result["dealt"] = maxf(float(result.get("dealt", 0.0)), hp + 1.0)
 		_air_parry(false)
 
