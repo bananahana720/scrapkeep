@@ -307,6 +307,58 @@ test("a star never stands for a kill or an error line, and a check of stars alon
   assert.match(bad.problems[0].message, /a check of stars alone covers every check/);
 });
 
+const PLACEHOLDER = { d: "-?\\d+", f: "-?\\d+(?:\\.\\d+)?", s: "\\S+" };
+
+function printable(source, named) {
+  const piece = named
+    .split(/\d+|\*|: /)
+    .map((part) => part.trim())
+    .sort((a, b) => b.length - a.length)[0];
+  if (piece.length >= 6 && source.includes(piece)) return true;
+  for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)*%(?:[^"\\\n]|\\.)*)"/g)) {
+    if (text.replace(/%(?:\.\d+)?[sdf]|\s/g, "").length < 4) continue;
+    const head = text
+      .split(/(%(?:\.\d+)?[sdf])/)
+      .map((part, i) =>
+        i % 2 ? PLACEHOLDER[part.at(-1)] : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      )
+      .join("");
+    const match = new RegExp(`^${head}(.*)$`).exec(named);
+    if (!match) continue;
+    const tail = match[1];
+    if (tail === "" ? source.includes(`("${text}"`) : source.includes(`"${tail}"`)) return true;
+  }
+  return false;
+}
+
+test("a named check is printable only as its test prints it: typed placeholders, a whole format passed to a call, or a format prefix and a literal tail", () => {
+  const source = [
+    'var label := "%s seed %s" % [role, seed]',
+    't.check(label + " ran clean", ok)',
+    't.check(label + " reported its arrivals", ok)',
+    'if not t.eq("%s wave %d" % [role, ordinal], kinds, wave):',
+    'var other := "stage %d %s" % [i, name]',
+    't.check(other + " draw matches", ok)',
+  ].join("\n");
+  for (const good of [
+    "park_dam seed 1 ran clean",
+    "camper seed 2 reported its arrivals",
+    "park_dam wave 5",
+    "stage 1 calm draw matches",
+  ])
+    assert.equal(printable(source, good), true, good);
+  for (const bad of [
+    "park_dam seed 1 ran clena",
+    "camper seed 2 reported its arrivaXX",
+    "anything seed anything",
+    "park_dam wave five",
+    "park_dam wave 5 typo",
+    "stage 1: completely invented check",
+    "stage 1 calm",
+  ])
+    assert.equal(printable(source, bad), false, bad);
+});
+
 test("the checked-in ledger has the check column, and every named check is text its test can print", () => {
   const { rows, hasChecks } = parseLedger(readFileSync(path.join(repoRoot, LEDGER_FILE), "utf8"));
   assert.equal(hasChecks, true);
@@ -317,30 +369,10 @@ test("the checked-in ledger has the check column, and every named check is text 
       path.join(repoRoot, "sketches/core-loop/tests", entry.test + ".gd"),
       "utf8",
     );
-    const formats = [...source.matchAll(/"((?:[^"\\\n]|\\.)*%(?:[^"\\\n]|\\.)*)"/g)]
-      .filter(([, text]) => text.replace(/%(?:\.\d+)?[sdf]|\s/g, "").length >= 4)
-      .map(
-        ([, text]) =>
-          new RegExp(
-            `^${text
-              .split(/%(?:\.\d+)?[sdf]/)
-              .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-              .join(".+")}$`,
-          ),
-      );
     for (const named of entry.checks.filter(
       (check) => check !== "TIME-OUT" && check !== "ERROR-LINE",
-    )) {
-      const piece = named
-        .split(/\d+|\*|: /)
-        .map((part) => part.trim())
-        .sort((a, b) => b.length - a.length)[0];
-      assert.ok(
-        (piece.length >= 6 && source.includes(piece)) ||
-          formats.some((format) => format.test(named)),
-        `${entry.test}: no check "${named}" in its source`,
-      );
-    }
+    ))
+      assert.ok(printable(source, named), `${entry.test}: no check "${named}" in its source`);
   }
   const tree = red.find((entry) => entry.test === "tree_play_test");
   if (tree)
