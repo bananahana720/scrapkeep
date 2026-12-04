@@ -11,6 +11,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const FIXTURE := "res://src/world/park/park_test.json"
 const PAGES := "res://design-v3/park/stages"
 const PAGE_COUNT := 6
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole"]
+const LINE_CITATION := "\\.(gd|py|mjs|gdshader)(:|#L)\\d"
 
 var _failures := 0
 var _fixture := {}
@@ -30,6 +32,7 @@ func _initialize() -> void:
 		_planted_rows()
 		_planted_lines()
 	_stage_pages()
+	_home_row_citations()
 	print("park_schema_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -249,3 +252,30 @@ func _json_blocks(text: String) -> Array:
 	for i in range(1, parts.size(), 2):
 		blocks.append(parts[i].trim_prefix("json"))
 	return blocks
+
+
+func _home_rows(map: String) -> Array:
+	var read := ParkSchema.load_park("res://src/world/park/%s.json" % map)
+	return read["data"].get("home_rows", []) if read["errors"].is_empty() else []
+
+
+func _line_citations(rows: Array) -> Array:
+	var pattern := RegEx.create_from_string(LINE_CITATION)
+	var found := []
+	for row in rows:
+		for field in ["advantage", "counter"]:
+			if pattern.search(String(row.get(field, ""))) != null:
+				found.append("%s %s" % [row.get("id", ""), field])
+	return found
+
+
+func _home_row_citations() -> void:
+	_report("a missing park file reads no home rows", _home_rows("park_missing").is_empty(), "")
+	var planted := [{"id": "planted", "advantage": "a 6 m slam ring (plated_brute.gd:12)", "counter": "land on it from above (mag_trapper.gd#L40)"}]
+	var caught := _line_citations(planted)
+	_report("a planted line citation is named", caught == ["planted advantage", "planted counter"], str(caught))
+	for map in PARKS:
+		var rows := _home_rows(map)
+		_report(map + " has home rows", not rows.is_empty(), "")
+		var found := _line_citations(rows)
+		_report(map + " home rows name code without a line number", found.is_empty(), str(found))

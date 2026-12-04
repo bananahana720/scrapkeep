@@ -1,6 +1,6 @@
 # Combat and classes (writer A)
 
-This folder is `ctx.spawner`. Originally structured around two class kits in v2, it now owns all six playable pilot kits (`src/core/class_def.gd`, `weapons.gd`, `weapon_driver.gd`; see `design-v3/PILOT-CADENCE.md`), the weapon pattern system that parts transform, the plating rule, the enemies and their committed telegraphs, the miniboss, the Warden and the vault, damage and drops, the `enemy` codex entries, and the shoulder view while mounted. Other modules reach it only through `ctx.spawner` and the `GameEvents` bus, as [CONTRACTS.md](../../CONTRACTS.md) requires. Nothing here reads another module's folder.
+This folder is `ctx.spawner`. Originally structured around two class kits in v2, it now owns all six playable pilot kits (`src/core/class_def.gd`, `weapons.gd`, `weapon_driver.gd`; see `design-v3/PILOT-CADENCE.md`), the weapon pattern system that parts transform, the plating rule, the enemies and their committed telegraphs, the miniboss, the Warden and the vault, damage and drops, the `enemy` codex entries, and the shoulder view while mounted.
 
 ## Files
 

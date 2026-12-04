@@ -4055,7 +4055,7 @@
    "path": "res://assets/models/lantern_beacon_detail1.glb",
    "class": "detail",
    "ships": true,
-   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 60 m with its margin; beacon.gd _lantern)",
+   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 60 m with its margin; src/presentation/beacon_look.gd:_lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail1.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
@@ -4084,7 +4084,7 @@
    "path": "res://assets/models/lantern_beacon_detail2.glb",
    "class": "detail",
    "ships": true,
-   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 35 m with its margin; beacon.gd _lantern)",
+   "loader": "src/presentation/recipe_props.gd ROWS (shell at the base GLB's origin and scale, visibility_range_end 35 m with its margin; src/presentation/beacon_look.gd:_lantern)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon_detail2.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/units/detail-beacon/ref/beacon_pass2.png",
@@ -4113,7 +4113,7 @@
    "path": "res://assets/models/lantern_beacon_frame.glb",
    "class": "landmark",
    "ships": false,
-   "loader": "none (route proof, wave 12 RECIPE-CART; today's beacon stays code-built in src/core/beacon.gd until the owner swaps it)",
+   "loader": "src/presentation/beacon_look.gd:FRAME_PATH (route proof, wave 12 RECIPE-CART)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
@@ -4142,7 +4142,7 @@
    "path": "res://assets/models/lantern_beacon_lens.glb",
    "class": "landmark",
    "ships": false,
-   "loader": "none (route proof, wave 12 RECIPE-CART; placed at lantern_beacon_frame's socket_lens)",
+   "loader": "src/presentation/beacon_look.gd:LENS_PATH (route proof, wave 12 RECIPE-CART; placed at lantern_beacon_frame's socket_lens)",
    "provenance": {
     "recipe": "tools/blender/lantern_beacon.py",
     "concept_reference": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w12/probes/gen2/ref/beacon_101.png",
