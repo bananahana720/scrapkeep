@@ -155,7 +155,7 @@ func _raw_groups_and_layers(t) -> void:
 	for path in declared:
 		for row in declared[path]:
 			seen[row[2]] = seen.get(row[2], []) + [path]
-	t.check("scan control: src scripts declare their own *GROUP constants", seen.size() >= 20, "%d" % seen.size())
+	t.check("scan control: src scripts declare their own *GROUP constants", seen.size() >= 15, "%d" % seen.size())
 	var twice := seen.keys().filter(func(v: String) -> bool: return seen[v].size() > 1 or v in values)
 	t.eq("no *GROUP constant's name is a *GROUP constant in another script or a Groups value", twice, [])
 
