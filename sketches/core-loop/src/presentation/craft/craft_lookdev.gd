@@ -306,20 +306,13 @@ static func make_weathered_pbr(
 ) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = albedo
-	mat.albedo_texture = PaletteMaterials.painted_texture(256)
 	mat.roughness = roughness
-	mat.roughness_texture = PaletteMaterials.painted_texture(256)
 	mat.metallic = metallic
-	mat.normal_enabled = true
-	mat.normal_texture = micro_normal_texture()
-	mat.normal_scale = normal_scale
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * triplanar_scale
 	if emit_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emit_color
 		mat.emission_energy_multiplier = emit_energy
-	return mat
+	return enrich_standard_pbr(mat, normal_scale, triplanar_scale)
 
 
 static func enrich_standard_pbr(mat: StandardMaterial3D, normal_scale: float = 0.38, triplanar_scale: float = 0.22) -> StandardMaterial3D:
