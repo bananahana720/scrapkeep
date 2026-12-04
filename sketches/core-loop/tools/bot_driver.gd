@@ -2120,11 +2120,11 @@ func _anchor_fight(target: Node3D, short: bool, delta: float) -> void:
 		var live: bool = sheet.sheet_live()
 		if kit.hooked:
 			source.press["harpoon_released"] = true
-		var until_pulse: float = target._charge_len - target._charge_time if target._charging else target.cycle_now() - target._pulse_clock
+		var until_pulse: float = target._charge_len - target._charge_time if target.is_charging() else target.cycle_now() - target.pulse_clock()
 		if live and sheet.entered_sheet_cycle == sheet.gates_opened and game.player.body().get_colliding_bodies().has(target):
 			_fight_phase = "sheet return %d" % sheet.gates_opened
 		var rammed: bool = _fight_phase == "sheet return %d" % sheet.gates_opened
-		var launching: bool = (live and (not rammed or staggered)) or (not live and target._charging and until_pulse <= DROP_WAIT)
+		var launching: bool = (live and (not rammed or staggered)) or (not live and target.is_charging() and until_pulse <= DROP_WAIT)
 		var timed := _sheet_timed()
 		if not timed:
 			if not live:

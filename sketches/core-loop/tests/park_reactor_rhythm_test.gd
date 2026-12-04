@@ -47,7 +47,7 @@ func _run() -> void:
 	sheet.sheet_left = 0.0
 	w._charging = false
 	for i in roundi((Posture.DRAIN_DELAY + 0.5) * Engine.physics_ticks_per_second):
-		w._pulse_clock = 0.0
+		w.set_pulse_clock(0.0)
 		await physics_frame
 	t.near("engaged posture holds across dry seconds", w.posture(), before)
 	w.live = func(): return false
@@ -73,7 +73,7 @@ func _run() -> void:
 	game.events.enemy_struck.connect(func(enemy, kind, force):
 		if enemy == w and kind == "ram": dry_hits.append([force, w.posture()]))
 	for i in 30:
-		w._pulse_clock = 0.0
+		w.set_pulse_clock(0.0)
 		await physics_frame
 	t.check("dry-face solver ram occurred", not dry_hits.is_empty(), str(dry_hits))
 	if not dry_hits.is_empty():

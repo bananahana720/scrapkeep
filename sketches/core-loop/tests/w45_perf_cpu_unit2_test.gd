@@ -21,11 +21,11 @@ class WorldGround extends RefCounted:
 
 
 class FakeWarden extends "res://src/combat/enemy.gd":
-	var _charging := false
+	var charging := false
 	var family := "reactor"
 
 	func is_charging() -> bool:
-		return _charging
+		return charging
 
 	func charge_fraction() -> float:
 		return 0.5
@@ -178,7 +178,7 @@ func _winding_up() -> void:
 	warden.set_physics_process(false)
 	warden.kind = "warden"
 	_t.check("idle warden is not winding up", not warden.winding_up())
-	warden._charging = true
+	warden.charging = true
 	_t.check("charging warden is winding up", warden.winding_up())
 	warden.free()
 	var remnant := FakeRemnant.new()

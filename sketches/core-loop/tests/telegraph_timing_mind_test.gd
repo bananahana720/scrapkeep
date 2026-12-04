@@ -133,9 +133,9 @@ func _pulse_runs(warden: Node3D) -> void:
 	while pulse_ticks.size() < RUNS and guard < _ticks(6.0 * (RUNS + 2)):
 		_step(warden, ball)
 		guard += 1
-		if warden._charging and not was:
+		if warden.is_charging() and not was:
 			charges.append(_tick)
-		was = warden._charging
+		was = warden.is_charging()
 		if warden.pulses > pulses:
 			pulses = warden.pulses
 			pulse_ticks.append(_tick)
@@ -232,7 +232,7 @@ func _shake() -> void:
 	var control: float = cam.shake_amplitude()
 	t.check("shake: a shake asked above the boss row's cap is clamped", control > 0.0 and control <= cap + 0.0001,
 		"asked %.2f, rig %.3f, cap %.2f" % [cap * 3.0, control, cap])
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	var hits := 0
 	var peak := 0.0
 	var frames := _ticks(3.0)

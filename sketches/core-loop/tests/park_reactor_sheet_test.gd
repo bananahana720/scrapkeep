@@ -107,7 +107,7 @@ func _run() -> void:
 		if enemy==w and kind in ["ram","stomp","slam"]: contacts.append([kind,force,game.player.ball_position()]))
 	driver.on_pulse(w,false)
 	for i in roundi(driver.SHEET_SECONDS*Engine.physics_ticks_per_second):
-		w._pulse_clock=0.0
+		w.set_pulse_clock(0.0)
 		await physics_frame
 	t.check("cruise from the authored dam apron lands a real contact on the pulse sheet",not contacts.is_empty(),"contacts %s, final ball %s" % [contacts,game.player.ball_position()])
 	t.check("the solver contacts the same visible core",not body_contacts.is_empty(),str(body_contacts))

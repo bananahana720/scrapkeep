@@ -827,7 +827,7 @@ func _wake_warden(ball: Vector3, fwd: Vector3) -> void:
 	warden.global_position = at
 	warden.max_hp = 1000000.0
 	warden.hp = warden.max_hp
-	warden.set("_pulse_clock", Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH)
+	warden.set_pulse_clock(Warden.PULSE_CYCLE - Warden.PULSE_TELEGRAPH)
 	_warden_note = "moved to 16 m ahead, pulse charge started, HP raised"
 
 
