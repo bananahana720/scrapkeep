@@ -258,8 +258,8 @@ func _step_nitro_siphon(enemies: Array) -> int:
 				for net in nets:
 					if net is Dictionary and bool(net.get("live", false)):
 						var origin: Vector3 = net.get("origin", enemy.global_position)
-						if origin.distance_to(ball) <= rip_r + 6.0 and enemy.has_method("_tear"):
-							enemy._tear(net)
+						if origin.distance_to(ball) <= rip_r + 6.0 and enemy.has_method("tear"):
+							enemy.tear(net)
 							ripped += 1
 		elif kind == "netcaster":
 			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):

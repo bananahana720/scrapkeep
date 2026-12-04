@@ -60,7 +60,6 @@ func run(t) -> void:
 		reaches[path] = reached[path].size()
 	t.eq("only these src/ files reach a private member by string name, this many times each", reaches, {
 		"res://src/combat/combat.gd": 1,
-		"res://src/combat/consumable_runtime.gd": 1,
 		"res://src/combat/dispatcher.gd": 2,
 		"res://src/combat/flail.gd": 3,
 		"res://src/combat/foreman.gd": 1,
