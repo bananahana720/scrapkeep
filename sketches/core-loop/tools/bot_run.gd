@@ -239,8 +239,8 @@ func _physics_process(delta: float) -> bool:
 				printerr("bot_run: --late-offer must be take or skip")
 				quit(2)
 				return true
-			_driver.late_offer_policy = late
-			_driver.tree_policy = "random"
+			_driver.tree_picker.late_offer_policy = late
+			_driver.tree_picker.policy = "random"
 		if _settings.has("plant"):
 			_plants = BotPlants.new()
 			_plants.attach(_game, _driver, BotPlants.parse(String(_settings["plant"])))
@@ -429,7 +429,7 @@ func _snapshot(delta: float) -> Dictionary:
 		"events": events, "music_clock": _game.audio().engine.clock,
 		"bot_rng": str(_driver.rng.state), "run_rng": str(_game.ctx.rng.state),
 		"loot_rng": str(_game.build.loot_rng.state), "director_rng": str(_game.world.director._rng.state),
-		"event_rng": str(director.rng.state) if director != null else null, "tree_rng": str(_driver._tree_rng.state),
+		"event_rng": str(director.rng.state) if director != null else null, "tree_rng": str(_driver.tree_picker.rng.state),
 		"camera_rng": str(_game.camera._shake_rng.state),
 		"aim_origin": _vector(_game.ctx.aim_origin()), "aim_forward": _vector(_game.ctx.aim_forward()),
 		"yaw": _game.camera.yaw, "pitch": _game.camera.pitch, "enemies": enemies}
