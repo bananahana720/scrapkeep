@@ -271,9 +271,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions()
 	var m = terrain.map()
 	_host_destructibles(m)
-	if "swaps" in m:
-		for id in m.swaps:
-			m.apply_swap(id, false)
+	for id in m.swaps:
+		m.apply_swap(id, false)
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()

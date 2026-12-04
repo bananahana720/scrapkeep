@@ -49,7 +49,6 @@ class Surface:
 
 class OverlayMap:
 	extends ParkMap
-	var swaps := {}
 	var profiles := {}
 	var source
 	var surface_moved := Callable()

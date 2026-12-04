@@ -486,6 +486,7 @@ test("tools/bot_driver.gd makes no audio or beat reads", () => {
     "tools/bot_brindle_rings.gd",
     "tools/bot_climb.gd",
     "tools/bot_cadence.gd",
+    "tools/bot_gate_props.gd",
   ]);
   assert.deepEqual(audit.hits, []);
 });

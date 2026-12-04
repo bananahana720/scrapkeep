@@ -7,7 +7,7 @@ import { runAlone } from "./solo-run.mjs";
 import { isMain } from "../lib/cli.mjs";
 
 export const TEST = "prim_census_test";
-export const PINNED_SURFACES = 68;
+export const PINNED_SURFACES = 67;
 export const PLANT_ENV = { PRIM_PLANT: "dam_box" };
 export const PLANT_NAME = "PlantedStandIn";
 export const PIN = "sketches/core-loop/tools/prim_census_pin.tsv";

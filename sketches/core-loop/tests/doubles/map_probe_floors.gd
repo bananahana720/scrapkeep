@@ -1,12 +1,10 @@
 extends "res://src/world/stage_map.gd"
 
-const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 const FLOOR_Y := 0.0
 const RAISE := 8.0
 const SQUARE_HALF := 10.0
 
 var start_overlays: Array[String] = ["probe_floor"]
-var swaps := {}
 
 
 func _init() -> void:
@@ -33,19 +31,6 @@ func build_props(parent: Node3D, _ground: Callable) -> void:
 	deck.name = "ProbeFloor"
 	deck.set_meta("home", deck.position)
 	swaps = {"probe_floor": {"before": [deck], "after": []}}
-
-
-func apply_swap(id: String, changed: bool) -> void:
-	if not swaps.has(id):
-		return
-	for node in swaps[id]["after"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, not changed)
-		node.visible = changed
-	for node in swaps[id]["before"]:
-		var home: Vector3 = node.get_meta("home")
-		node.position = GroundProfiles.parked(home, changed)
-		node.visible = not changed
 
 
 func refresh(live: Array) -> void:

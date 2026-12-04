@@ -616,4 +616,4 @@ func _perched_duel() -> void:
 func _check(label: String, ok: bool) -> void:
 	if not ok:
 		_failures += 1
-	print("[%s] %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])

@@ -27,7 +27,7 @@ var probed := false
 
 
 func check(label: String, condition: bool) -> void:
-	print("[%s] %s" % ["PASS" if condition else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if condition else "FAIL"])
 	if not condition:
 		failures += 1
 
