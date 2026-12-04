@@ -93,6 +93,23 @@ test("selection mutation proof: each park file sound_twins_test reads runs sound
   );
 });
 
+test("selection mutation proof: a change to interact.gd or interactables.gd runs device_props_asset_test, which pins their source", () => {
+  const index = buildIndex(sketchDir);
+  const pinned = ["src/world/interact.gd", "src/world/interactables.gd"];
+  assert.deepEqual(
+    pinned.filter((file) => !index.files.has(file)),
+    [],
+    "expected both pinned files in the index",
+  );
+  assert.deepEqual(
+    pinned.filter(
+      (file) => !selectTests(index, [file]).picked.has("tests/device_props_asset_test.gd"),
+    ),
+    [],
+    "each needs its whole res:// path in INHERITED_PINS of tests/device_props_asset_test.gd",
+  );
+});
+
 test("selection mutation proof: a display change runs the tests that reach display settings only through the game", () => {
   const { picked } = selectTests(buildIndex(sketchDir), ["src/presentation/display.gd"]);
   const reached = [

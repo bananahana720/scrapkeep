@@ -245,7 +245,7 @@ func _check_gameplay_sources() -> void:
 		tail = tail.strip_edges()
 		_check(tail.sha256_text() == SOURCE_PINS[stem][1], stem + " interaction, timing, reward and state logic unchanged")
 	for path in INHERITED_PINS:
-		_check(FileAccess.get_sha256("res://src/world/" + path + ".gd") == INHERITED_PINS[path], path + " unchanged source")
+		_check(FileAccess.get_sha256(path) == INHERITED_PINS[path], path.get_file().get_basename() + " unchanged source")
 
 
 const SOURCE_PINS := {
@@ -262,9 +262,9 @@ const SOURCE_PINS := {
 const INHERITED_PINS := {
 	# 2026-11-19: device and interactables re-pinned for the prompt drawing Interact's bound key or
 	# button in place of a fixed E (Wave 44 audit).
-	"device": "b808381a1ec433876eaf6fd048d58a9e8007fe3c309d1e4c35bbfcc4d75097f7",
-	"interactables": "622065816ad0d162219ccff811d9f4756f93672e040ef4de43b404bf9bc39a97",
-	"interact": "1619b1cb99e2dd43b6ae85dc691c9b026a6b765a75a9eb3507e03724fa616490",
+	"res://src/world/device.gd": "b808381a1ec433876eaf6fd048d58a9e8007fe3c309d1e4c35bbfcc4d75097f7",
+	"res://src/world/interactables.gd": "622065816ad0d162219ccff811d9f4756f93672e040ef4de43b404bf9bc39a97",
+	"res://src/world/interact.gd": "1619b1cb99e2dd43b6ae85dc691c9b026a6b765a75a9eb3507e03724fa616490",
 }
 
 
