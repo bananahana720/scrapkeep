@@ -709,7 +709,6 @@
     "sketches/core-loop/src/core/stage_defs.gd:synergy_in_play",
     "sketches/core-loop/src/core/stage_defs.gd:world_of",
     "sketches/core-loop/src/core/stage_defs.gd:worlds",
-    "sketches/core-loop/src/presentation/reward_ceremony.gd:relic_of",
     "sketches/core-loop/src/presentation/tune_moments.gd:manifest_of",
     "sketches/core-loop/src/presentation/tune_moments.gd:theme_of",
     "sketches/core-loop/src/ui/customize_page.gd:owns",
