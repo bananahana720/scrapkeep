@@ -311,14 +311,14 @@ func _latch_cue() -> void:
 	await _frames(2)
 	_t.check("the release drops the latch and the cue, and the row is back", not _game.summary_latched and screens.latch_cue_text() == ""
 			and screens._actions.modulate.a == 1.0, "latched %s, cue '%s', row alpha %.2f" % [_game.summary_latched, screens.latch_cue_text(), screens._actions.modulate.a])
-	_game._screen_key(KEY_N)
+	_game.screen_key(KEY_N)
 	await _frames(5)
 	_t.check("a fresh N then starts a run", _game.run.run_id != old_run and _game.flow.in_play(), "flow %s" % _game.flow.state_name())
 	old_run = _game.run.run_id
 	_hold(KEY_SPACE, true)
 	_game.run.damage(9999.0, "test")
 	await _frames(2)
-	_game._screen_key(KEY_N)
+	_game.screen_key(KEY_N)
 	screens._step_latch_cue(0.0)
 	_t.check("a press the latch turns away shows the cue at once and starts nothing", screens.latch_cue_text() == "Let go of Space to continue"
 			and _game.run.run_id == old_run, "cue '%s'" % screens.latch_cue_text())
@@ -337,7 +337,7 @@ func _key(code: int, pressed := true) -> void:
 
 
 func _pause_asks() -> void:
-	_game._screen_key(KEY_N)
+	_game.screen_key(KEY_N)
 	await _frames(5)
 	var menu = _game.get_node_or_null("PauseMenu")
 	while menu == null:

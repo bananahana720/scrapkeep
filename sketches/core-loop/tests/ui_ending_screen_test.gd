@@ -6,20 +6,6 @@ const Worlds := preload("res://src/core/worlds.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The ending page (prog-G5): a win over the final world's boss opens the summary on
-# Worlds.ENDING before the stats. Keys are pushed into the viewport for the screens; the game
-# skips its own _input in test mode, so each press is also fed to _screen_key the way the
-# game would read it. Checks:
-#   the Mind's victory screen shows its HIRED stamp and Brindle's shows none;
-#   a final win shows the page with the summary actions hidden; Space inside ENDING_HOLD
-#   neither closes it nor starts a run; Space after closes it onto RUN COMPLETE with the
-#   Mind's epitaph, still in summary, run_ended fired once;
-#   pad A just after closing, with the closing key still held, does not restart (the input latch);
-#   with bot_driven set the page closes itself after ENDING_HOLD;
-#   a loss, a Brindle win on the alpha table that ends at stage 2, and a world-1 win on the
-#   slice table show no page;
-#   the copy caps prog-G6 writes to.
-
 var _t := T.new("ui_ending_screen_test")
 var _game
 var _ended := 0
@@ -52,7 +38,7 @@ func _settle(seconds: float) -> void:
 
 func _key(code: Key) -> void:
 	Push.key(root, code)
-	_game._screen_key(code)
+	_game.screen_key(code)
 
 
 # Beat the boss of the world `stage` sits in, then end the run as the flow would.
@@ -105,7 +91,7 @@ func _run() -> void:
 	_t.check("the comic row is back", screens._comic_row.visible, "hidden")
 	_t.eq("run_ended fired once", _ended, 1)
 	Push.pad(root, JOY_BUTTON_A)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await process_frame
 	_t.eq("pad A just after closing, Space still held, does not restart", flow.state_name(), "summary")
 	_hold(KEY_SPACE, false)

@@ -113,7 +113,7 @@ func _run() -> void:
 	profile.hear_tune(found[2])
 	_hub.pilot_quipped.connect(func(speaker: String, row_id: String, words: String): _said.append([speaker, row_id, words]))
 
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(5)
 	_t.check("K enters the walk", _hub.walking and _hub.built, "")
 	var flying = _game.gate_pilot()
@@ -185,14 +185,14 @@ func _run() -> void:
 	_t.check("a sleeve's colour is its id's pick of the inks, the same every time", inked, "")
 
 	# A new walk: Rivet flew last, so the gate launches Rivet and Sable stands; a new b-side joins the bin.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K leaves the walk", not _hub.walking, "")
 	profile.set_last_pilot("runner_gunner")
 	var fourth: String = _b_sides(1, 3)[0]
 	profile.hear_tune(fourth)
 	var walks_before: int = _hub.walks
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(5)
 	standing = _hub.crew_standing()
 	standing.sort()

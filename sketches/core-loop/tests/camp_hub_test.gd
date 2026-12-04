@@ -90,11 +90,11 @@ func _close(id: String) -> void:
 		"moss":
 			_game.get_node("Workshop").companion_panel.close()
 		"jukebox":
-			_game._screen_key(KEY_J)
+			_game.screen_key(KEY_J)
 		"settings":
 			_screens.toggle_settings()
 		"radio":
-			_game._screen_key(KEY_R)
+			_game.screen_key(KEY_R)
 		"achieve":
 			_screens.toggle_achievements()
 	await _frames(2)
@@ -132,7 +132,7 @@ func _run() -> void:
 
 	var environments := _count_environments(_game)
 	# K enters the walk.
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("K builds the hub", _hub.built and _hub.root != null, "")
 	_t.check("the walk is on and the camp is open", _screens.walking() and _screens.camp_open() and _hub.walking, "")
@@ -197,8 +197,8 @@ func _run() -> void:
 			_t.check("camp piece %s has socket %s" % [stem, socket_name], _hub.has_socket(stem, socket_name))
 
 	# Station keys do nothing outside a zone.
-	_t.check("S outside a zone is not a station key", not _game._screen_key(KEY_S) and not _screens.settings_open(), "")
-	_t.check("Space outside the gate is the jump", not _game._screen_key(KEY_SPACE) and flow.state_name() == "title", "")
+	_t.check("S outside a zone is not a station key", not _game.screen_key(KEY_S) and not _screens.settings_open(), "")
+	_t.check("Space outside the gate is the jump", not _game.screen_key(KEY_SPACE) and flow.state_name() == "title", "")
 
 	# Every station.
 	var profile = _game.ctx.profile
@@ -210,7 +210,7 @@ func _run() -> void:
 		_t.check("%s: the prompt shows" % id, _hub.prompts_shown() and _hub.card_for(id) != null
 			and _hub.card_for(id).text == row["label"], str(_hub.prompt_words()))
 		var before: Vector3 = player.ball_position()
-		_game._screen_key(row["key"])
+		_game.screen_key(row["key"])
 		await _frames(2)
 		_t.check("%s: its key opens the page" % id, _open(id), "")
 		_t.check("%s: the walk is held under the page" % id, _screens.walking() and not _screens.walk_live()
@@ -231,7 +231,7 @@ func _run() -> void:
 	_t.check("Escape on a page returns to the walk, not the title", not _screens.settings_open() and _screens.walk_live(), "")
 	# Pad A presses the station the ball is in.
 	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_S)
-	_game._screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
+	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	await _frames(2)
 	_t.check("pad A opens the settings console page", _screens.settings_open(), "")
 	Push.pad(root, JOY_BUTTON_B)
@@ -239,7 +239,7 @@ func _run() -> void:
 	_t.check("pad B on a page returns to the walk", not _screens.settings_open() and _screens.walk_live(), "")
 	await _put_in("achieve")
 	_t.eq("pad A in the trophy wall's zone is A", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_A)
-	_game._screen_key(KEY_A)
+	_game.screen_key(KEY_A)
 	await _frames(2)
 	_t.check("A opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
 	_t.eq("the trophy wall's Back shows Esc over the walk", _screens.button_for("back").key, "key_esc")
@@ -270,13 +270,13 @@ func _run() -> void:
 	var sandbox = _hub.root.get_node("CampSandbox")
 	await _put_in("camp_skee")
 	_t.check("skee: the prompt shows", _hub.card_for("camp_skee") != null and _hub.card_for("camp_skee").text.begins_with("Skee"), str(_hub.prompt_words()))
-	_game._screen_key(KEY_E)
+	_game.screen_key(KEY_E)
 	await _frames(2)
 	_t.check("skee: E starts the game", skee.phase != skee.Phase.IDLE and _screens.walk_live(), str(skee.phase))
 	skee.end_game(true)
 	await _put_in("camp_trial")
 	_t.check("trial: the prompt shows", _hub.card_for("camp_trial") != null and _hub.card_for("camp_trial").text.begins_with("Time trial"), str(_hub.prompt_words()))
-	_game._screen_key(KEY_E)
+	_game.screen_key(KEY_E)
 	await _frames(2)
 	_t.check("trial: E arms the clock", trial.run.state == trial.State.ARMED, str(trial.run.state))
 	trial.abort()
@@ -285,7 +285,7 @@ func _run() -> void:
 	_hub.set_clock("")
 	await _put_in("sandbox_call_box")
 	_t.check("sandbox: the call box prompt shows", _hub.card_for("sandbox_call_box") != null, str(_hub.prompt_words()))
-	_game._screen_key(KEY_E)
+	_game.screen_key(KEY_E)
 	await _frames(2)
 	_t.check("sandbox: E opens the enemy picker over the walk", sandbox.page_open and _screens.walking() and not _screens.walk_live(), "")
 	_t.check("sandbox: the picker sits on screen", _on_screen(_screens.walk_page()), str(_screens.walk_page().get_global_rect()))
@@ -294,7 +294,7 @@ func _run() -> void:
 	_t.check("sandbox: Escape returns to the walk", not sandbox.page_open and _screens.walk_live(), "")
 	await _put_in("scrapbook")
 	_t.check("scrapbook: the prompt shows", _hub.card_for("scrapbook") != null and _hub.card_for("scrapbook").text == "Scrapbook", str(_hub.prompt_words()))
-	_game._screen_key(KEY_B)
+	_game.screen_key(KEY_B)
 	await _frames(2)
 	_t.check("scrapbook: B opens the book over the walk", _screens.walk_page() != null and _screens.walk_page().visible and not _screens.walk_live(), "")
 	_t.check("scrapbook: the book sits on screen", _on_screen(_screens.walk_page()), str(_screens.walk_page().get_global_rect()))
@@ -328,7 +328,7 @@ func _run() -> void:
 			_screens.open_walk_page(page, func(): feature["closed"] += 1))
 	await _put_in("feature_test")
 	_t.check("a feature's station shows its prompt", _hub.card_for("feature_test") != null and _hub.card_for("feature_test").text == "Feature", "")
-	_game._screen_key(KEY_F)
+	_game.screen_key(KEY_F)
 	await _frames(2)
 	_t.check("its key opens its page over the walk", feature["pressed"] == 1 and page.visible and _screens.walking()
 		and not _screens.walk_live(), "")
@@ -348,13 +348,13 @@ func _run() -> void:
 	for row in leak_pages:
 		var id: String = row["id"]
 		await _put_in(id)
-		_game._screen_key(row["key"])
+		_game.screen_key(row["key"])
 		await _frames(2)
 		var opened: bool = not _screens.walk_live()
 		_t.check("%s: a page is open for the leak check" % id, opened, "")
 		var before: Array = _stack()
 		for key in [KEY_SPACE, KEY_ENTER, KEY_A, KEY_S, KEY_H, KEY_C]:
-			_game._screen_key(key)
+			_game.screen_key(key)
 			await _frames(1)
 		_t.eq("%s: the flow stays on the title under hotkeys" % id, flow.state_name(), "title")
 		_t.check("%s: the same page stays open and nothing stacks" % id, _stack() == before and _screens.walking()
@@ -373,7 +373,7 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_START)
 	await _frames(2)
 	_t.check("pad Start leaves the walk", not _screens.walking() and not _hub.walking and flow.state_name() == "title", "")
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("the walk is back after the pad check", _screens.walk_live(), "")
 
@@ -395,7 +395,7 @@ func _run() -> void:
 	# K leaves.
 	_game.player.reset_to(_hub.spawn_position())
 	await _physics(3)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(2)
 	_t.check("K leaves the walk", not _screens.walking() and not _hub.walking and not _screens.camp_open(), "")
 	_t.check("the ball is frozen again", player.frozen(), "")
@@ -408,14 +408,14 @@ func _run() -> void:
 
 	# Re-entering reuses the hub; Space at the gate launches the gate's pilot straight into stage 1 (launch_take.gd).
 	var root_before = _hub.root
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	_t.check("a second walk reuses the hub", _hub.root == root_before and _screens.walking(), "")
 	await _put_in("gate")
 	var gate_pilot = _game.gate_pilot()
 	_t.check("the gate prompt names the pilot it launches", _hub.card_for("gate") != null
 		and _hub.card_for("gate").text == "Launch as %s" % gate_pilot.display_name, _hub.card_for("gate").text if _hub.card_for("gate") != null else "")
-	_game._screen_key(KEY_SPACE)
+	_game.screen_key(KEY_SPACE)
 	await _frames(3)
 	_t.check("Space at the gate starts the run on stage 1, no pilot select", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	_t.eq("the gate's pilot flies", _game.run.class_def.id, gate_pilot.id)

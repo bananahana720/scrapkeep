@@ -39,7 +39,7 @@ func _played(from: int, kind: String) -> int:
 
 
 func _key(label: String, key: int) -> void:
-	_t.check("%s: the page used the key" % label, _game._screen_key(key))
+	_t.check("%s: the page used the key" % label, _game.screen_key(key))
 	await _frames(1)
 
 
@@ -63,9 +63,9 @@ func _radio_keys() -> void:
 	var c: String = takes[2]
 	for id in [a, b, c]:
 		profile.hear_tune(id)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _put_in("radio")
-	_game._screen_key(KEY_R)
+	_game.screen_key(KEY_R)
 	_t.check("R opens the mixtapes", screens.radio_open())
 	var page = screens.radio_page()
 	_t.eq("the tape starts empty", radio.current_mixtape()["ids"], [])
@@ -156,7 +156,7 @@ func _radio_keys() -> void:
 	await _key("Escape", KEY_ESCAPE)
 	_t.check("Escape closes the mixtapes", not screens.radio_open() and screens.walk_live())
 	_t.eq("and saves the tapes", profile.radio().get("mixtapes", []).map(func(m): return m.get("ids", [])), [held, []])
-	_game._screen_key(KEY_R)
+	_game.screen_key(KEY_R)
 	_t.check("R opens them again", screens.radio_open())
 	await _key("R", KEY_R)
 	_t.check("R closes them", not screens.radio_open() and screens.walk_live())
@@ -169,7 +169,7 @@ func _jukebox_keys() -> void:
 	profile.hear_tune("roam-1-1")
 	profile.hear_tune("boss-brindle")
 	await _put_in("jukebox")
-	_game._screen_key(KEY_J)
+	_game.screen_key(KEY_J)
 	_t.check("J opens the jukebox", screens.jukebox_open())
 	var page = screens.jukebox_page()
 	_t.eq("nothing spins", audio.spinning, "")
@@ -244,7 +244,7 @@ func _jukebox_keys() -> void:
 	await _key("Escape", KEY_ESCAPE)
 	_t.check("Escape closes the jukebox", not screens.jukebox_open() and screens.walk_live())
 	_t.eq("and lifts the needle", audio.spinning, "")
-	_game._screen_key(KEY_J)
+	_game.screen_key(KEY_J)
 	_t.check("J opens it again", screens.jukebox_open())
 	page.sleeve("roam-1-1").grab_focus()
 	await _key("Space", KEY_SPACE)

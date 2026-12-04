@@ -72,11 +72,11 @@ func _run() -> void:
 	flow.press_start()
 	await _frames(2)
 	_t.eq("Play reaches pilot select", flow.state_name(), "class_select")
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	_take.set_process(false)
 	_t.check("the pick starts the take", _take.busy() and _take.phase == LaunchTake.WIND and _take._layer.visible, str(_take.phase))
 	_t.eq("pilot select holds through the wind", flow.state_name(), "class_select")
-	_t.check("a second pick under the take is swallowed", _game._screen_key(KEY_2) and flow.state_name() == "class_select", "")
+	_t.check("a second pick under the take is swallowed", _game.screen_key(KEY_2) and flow.state_name() == "class_select", "")
 	var title_stage = _game.presentation.title_stage
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
@@ -114,7 +114,7 @@ func _run() -> void:
 
 	# The camp gate, live.
 	_t.eq("the profile remembers the last pilot", _game.ctx.profile.last_pilot(), flow.classes[0].id)
-	_game._screen_key(KEY_K)
+	_game.screen_key(KEY_K)
 	await _frames(3)
 	var hub = _game.camp_hub
 	var centre: Vector3 = hub.zone_position("gate")
@@ -127,7 +127,7 @@ func _run() -> void:
 	await _physics(4)
 	_t.check("the ball is in the gate's zone", hub.inside("gate"), str(hub.inside_ids()))
 	at_cover.clear()
-	_game._screen_key(KEY_SPACE)
+	_game.screen_key(KEY_SPACE)
 	_take.set_process(false)
 	_t.check("the gate starts the take on the title", _take.phase == LaunchTake.WIND and flow.state_name() == "title", flow.state_name())
 	var esc := InputEventKey.new()
@@ -156,12 +156,12 @@ func _run() -> void:
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
-		_game._screen_key(KEY_K)
+		_game.screen_key(KEY_K)
 		await _frames(3)
 		_game.player.reset_to(spot)
 		_game.player.body().global_position = spot
 		await _physics(4)
-		_game._screen_key(KEY_SPACE)
+		_game.screen_key(KEY_SPACE)
 		await _frames(2)
 		_t.check("a first run at the gate goes to pilot select with the prologue", flow.state_name() == "class_select"
 			and _game.screens.prologue_showing() and not _take.busy(), flow.state_name())
@@ -176,7 +176,7 @@ func _run() -> void:
 	Comfort.reduced_motion = true
 	flow.press_start()
 	await _frames(2)
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	_take.set_process(false)
 	_t.check("reduced motion skips the wind", _take.phase == LaunchTake.COVER, str(_take.phase))
 	_t.eq("reduced motion keeps the lines still", float(_take._material.get_shader_parameter("lines")), 0.0)
@@ -286,7 +286,7 @@ func _fresh_run() -> void:
 	await _frames(2)
 	flow.press_start()
 	await _frames(2)
-	_game._screen_key(KEY_1)
+	_game.screen_key(KEY_1)
 	await _frames(2)
 	_game.ctx.calm = true
 

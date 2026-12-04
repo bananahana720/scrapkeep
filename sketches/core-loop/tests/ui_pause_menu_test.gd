@@ -8,21 +8,6 @@ const HelpPage := preload("res://src/ui/help_page.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The pause menu, its settings and the title's help page (v2 W10), driven by real mouse
-# and key events pushed into the viewport, with the workshop armed as in play. Screen
-# keys go through game._screen_key, since game._input stands aside in test mode:
-#   - Help on the title opens by click and by H, shows the goal and the key list within
-#     the calm-screen budget, and closes by H, Esc and its Back button;
-#   - P does nothing while the upgrade pick holds the tree, and the pick keeps its pause;
-#   - P opens the menu paused with Resume focused, inside the budget;
-#   - S/W move the focus, Enter takes Resume; in the Feel tab of Settings D/A step a focused volume;
-#   - clicks on the Feel tab set effects on the segments and step it on the arrows, the mixer follows,
-#     and settings.json keeps it and puts it back at launch;
-#   - Field notes pins the notes until the next click; Resume by click unpauses;
-#   - Esc opens and closes it, N asks and N again restarts the run at stage 1 (the ask's own
-#     cases are death_summary_loop_test's);
-#   - a pick that opens under the menu keeps the tree paused after Resume.
-
 const CALM_BUDGET := 40
 # The title's Help page is the key reference: 43 words since the skill bar (re-pinned 40 -> 43 on
 # 2026-10-10, wave 13 unit B2, design-v3/SKILL-BAR.md section 5). Its controls diagram gains the
@@ -80,7 +65,7 @@ func _process(delta: float) -> bool:
 			var prev_music = _game.tuning.option(Tuning.MUSIC_KEY)
 			var prev_breath = _game.tuning.option(Tuning.BREATH_KEY)
 			_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
-			var b_ignored: bool = not _game.dev and not _game._screen_key(KEY_B) and _game.tuning.option(Tuning.BREATH_KEY) == prev_breath
+			var b_ignored: bool = not _game.dev and not _game.screen_key(KEY_B) and _game.tuning.option(Tuning.BREATH_KEY) == prev_breath
 			_game.tuning.set_option(Tuning.MUSIC_KEY, prev_music)
 			_report("title B gated on dev", b_ignored, "non-dev title ignores B (breath %s)" % _game.tuning.option(Tuning.BREATH_KEY))
 			var help_button: Button = _game.screens.button_for("help")
@@ -92,9 +77,9 @@ func _process(delta: float) -> bool:
 			var rows := HelpPage.key_rows().size()
 			_report("help by click", opened and _game.flow.state_name() == "title" and words <= HELP_BUDGET and rows >= 8,
 				"the Help click opened it %s, %d key rows, %d words (budget %d)" % [opened, rows, words, HELP_BUDGET])
-			var handled: bool = _game._screen_key(KEY_H)
+			var handled: bool = _game.screen_key(KEY_H)
 			var by_h: bool = handled and not _game.screens.help_open()
-			_game._screen_key(KEY_H)
+			_game.screen_key(KEY_H)
 			var reopened: bool = _game.screens.help_open()
 			Push.key(root, KEY_ESCAPE)
 			var by_esc: bool = not _game.screens.help_open() and _game.flow.state_name() == "title"

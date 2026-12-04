@@ -233,7 +233,7 @@ func _skip_checks() -> void:
 	_set_space(true)
 	_t.check("END-1 confirm skips immediately", not _game.screens.ending_open() and _game.screens._actions.visible)
 	_t.eq("END-1 confirm leaves summary", _game.flow.state_name(), "summary")
-	_game._screen_key(KEY_SPACE)
+	_game.screen_key(KEY_SPACE)
 	_t.eq("skip press cannot start another run", _game.flow.state_name(), "summary")
 	_set_space(false)
 	_game.step_summary_latch()

@@ -90,7 +90,7 @@ func _time_new_run(screen: String) -> Dictionary:
 		var state: String = _game.flow.state_name()
 		if pressed_tick < 0 and state == screen and not _game.summary_latched:
 			pressed_tick = Engine.get_physics_frames()
-			_game._screen_key(KEY_N)
+			_game.screen_key(KEY_N)
 		elif pressed_tick >= 0 and _game.run.run_id != old_run and _rolling():
 			rolling_tick = Engine.get_physics_frames()
 			break
@@ -124,8 +124,8 @@ func _run() -> void:
 	_t.eq("a pad A with a button highlighted is left to that button", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
 	chosen.release_focus()
 	_t.eq("a pad A with nothing highlighted is N again", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
-	_t.check("R does nothing on the dead screen", not _game._screen_key(KEY_R) and _game.flow.state_name() == "dead", "flow %s" % _game.flow.state_name())
-	_game._screen_key(KEY_N)
+	_t.check("R does nothing on the dead screen", not _game.screen_key(KEY_R) and _game.flow.state_name() == "dead", "flow %s" % _game.flow.state_name())
+	_game.screen_key(KEY_N)
 	await _frames(3)
 	var stages = _game.ctx.stages
 	_t.check("N enters world 1 stage 1 as the same pilot", _game.flow.state_name() == "stage" and _game.run.stage == stages.first_of(1) and _game.run.world == 1 \
@@ -227,7 +227,7 @@ func _held_case() -> void:
 	var ticks_held := int(ticks_hz * HELD_S)
 	for i in ticks_held:
 		for key in [KEY_N, KEY_SPACE, KEY_ENTER, KEY_K]:
-			_game._screen_key(key)
+			_game.screen_key(key)
 		if _game.run.run_id != old_run or _game.flow.state_name() != "summary":
 			skipped = true
 			break
@@ -239,7 +239,7 @@ func _held_case() -> void:
 	await _frames(2)
 	_t.check("after the release the latch is open", not _game.summary_latched, "latched %s" % _game.summary_latched)
 	var pressed := Engine.get_physics_frames()
-	_game._screen_key(KEY_N)
+	_game.screen_key(KEY_N)
 	var rolling := -1
 	for i in int(ticks_hz * 2.0):
 		if _game.run.run_id != old_run and _rolling():
