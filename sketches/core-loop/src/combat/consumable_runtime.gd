@@ -244,13 +244,9 @@ func _step_nitro_siphon(enemies: Array) -> int:
 			if enemy.global_position.distance_to(ball) <= rip_r + 12.0:
 				if enemy.has_method("pop_all_floats"):
 					ripped += enemy.pop_all_floats(false)
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
 		elif kind == "jolt_layer":
 			if enemy.get("field") != null and enemy.global_position.distance_to(ball) <= rip_r + 10.0:
 				enemy.field = null
-				if enemy.has_method("cancel_attack"):
-					enemy.cancel_attack()
 				ripped += 1
 		elif kind == "gap_net":
 			var nets = enemy.get("nets")
@@ -261,10 +257,6 @@ func _step_nitro_siphon(enemies: Array) -> int:
 						if origin.distance_to(ball) <= rip_r + 6.0 and enemy.has_method("tear"):
 							enemy.tear(net)
 							ripped += 1
-		elif kind == "netcaster":
-			if enemy.global_position.distance_to(ball) <= rip_r + 8.0 and enemy.has_method("cancel_attack"):
-				enemy.cancel_attack()
-				ripped += 1
 	return ripped
 
 
@@ -371,8 +363,6 @@ func _fire_foreman_memo(at: Vector3) -> Dictionary:
 			slot_pos.y = float(combat.ground.height(slot_pos.x, slot_pos.z)) + hh
 		else:
 			slot_pos.y = enemy.global_position.y
-		if enemy.has_method("cancel_attack"):
-			enemy.cancel_attack()
 		var id := enemy.get_instance_id()
 		if not _memo_frozen.has(id):
 			_memo_frozen[id] = {

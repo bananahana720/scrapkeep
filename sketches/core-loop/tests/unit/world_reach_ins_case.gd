@@ -59,11 +59,9 @@ func run(t) -> void:
 	for path in reached:
 		reaches[path] = reached[path].size()
 	t.eq("only these src/ files reach a private member by string name, this many times each", reaches, {
-		"res://src/combat/combat.gd": 1,
 		"res://src/combat/dispatcher.gd": 2,
-		"res://src/combat/flail.gd": 3,
+		"res://src/combat/flail.gd": 1,
 		"res://src/combat/foreman.gd": 1,
-		"res://src/combat/prop_crew.gd": 1,
 		"res://src/combat/rivet_kit.gd": 1,
 	})
 	t.eq("fixture control: the string-reach pattern finds a planted get, set, Callable on another object, in, not in, get_indexed, set_indexed, single-quoted call and single-quoted get, and passes a tween, a dictionary has, a Callable on self, an in on a list and a dictionary get with a default",

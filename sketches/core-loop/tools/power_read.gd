@@ -133,7 +133,7 @@ func _measure(row: Dictionary) -> String:
 	var peak_frame := -1
 	for f in WINDOW:
 		await process_frame
-		if is_instance_valid(target) and target._knocked_speed() >= 1.0:
+		if is_instance_valid(target) and target.knocked_speed() >= 1.0:
 			travelled = maxf(travelled, (target.global_position - start).dot(direction))
 		if render and f < HIT_FRAMES:
 			row["telegraphs_hidden"] = maxi(int(row.get("telegraphs_hidden", 0)), _hide_telegraphs())
@@ -147,11 +147,11 @@ func _measure(row: Dictionary) -> String:
 			for k in METRICS:
 				peak[k] = maxf(peak[k], read[k])
 	for f in KNOCK_FRAMES:
-		if not is_instance_valid(target) or target._knocked_speed() < 1.0:
+		if not is_instance_valid(target) or target.knocked_speed() < 1.0:
 			break
 		await process_frame
 		travelled = maxf(travelled, (target.global_position - start).dot(direction))
-	if is_instance_valid(target) and target._knocked_speed() >= 1.0:
+	if is_instance_valid(target) and target.knocked_speed() >= 1.0:
 		row["knock_unfinished"] = true
 	row["knock_m"] = travelled
 	row["damage"] = hp_before - (target.hp if is_instance_valid(target) else 0.0)

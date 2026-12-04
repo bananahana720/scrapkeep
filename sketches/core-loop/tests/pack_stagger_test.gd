@@ -139,7 +139,7 @@ func _probe(kind: String) -> Dictionary:
 	var ram: Dictionary = EventKinds.impact("ram")
 	var before := _ball_speed()
 	_game.combat.deal_hit(enemy, "ram", 1.0, Vector3.RIGHT, float(ram["knock"]), "", "", "ram")
-	row["knock"] = float(enemy._knocked_speed())
+	row["knock"] = float(enemy.knocked_speed())
 	await physics_frame
 	var after := _ball_speed()
 	row["staggered_on_tick"] = enemy.stunned()
@@ -164,7 +164,7 @@ func _probe(kind: String) -> Dictionary:
 		if await _to_warn(low):
 			var soft: float = float(row["interrupt_speed"]) * 0.5 * float(low.weight)
 			_game.combat.deal_hit(low, "ram", 1.0, Vector3.RIGHT, soft, "", "", "ram")
-			row["soft_knock"] = float(low._knocked_speed())
+			row["soft_knock"] = float(low.knocked_speed())
 			await physics_frame
 			row["soft_staggered"] = low.stunned()
 			row["soft_phase"] = low.state_name()

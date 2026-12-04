@@ -1340,7 +1340,7 @@ func _run_live() -> void:
 	_game.player.intent.fire_held = true
 	combat._physics_process(DT)
 	var d_b1: float = 500.0 - tarn_dummy.hp
-	var knock_b1: float = tarn_dummy._knocked_speed()
+	var knock_b1: float = tarn_dummy.knocked_speed()
 	_t.near("live Tarn Beat 1 deals 18.0 damage", d_b1, 18.0, 0.2)
 	_t.check("live Tarn Beat 1 applies positive knock speed", knock_b1 > 1.0, "%.2f" % knock_b1)
 	_t.eq("live Tarn last_shot records beat 1", int(combat.last_shot.get("beat", 0)), 1)
@@ -1385,7 +1385,7 @@ func _run_live() -> void:
 	_game.player.intent.fire_pressed = true
 	combat._physics_process(DT)
 	var d_b3: float = hp_pre_b3 - tarn_dummy.hp
-	var knock_b3: float = tarn_dummy._knocked_speed()
+	var knock_b3: float = tarn_dummy.knocked_speed()
 	tarn_dummy._physics_process(DT)
 	_game.player.intent.clear()
 	combat._physics_process(DT) # allow _pin_step to resolve the Beat 3 knock throw into pin_victim

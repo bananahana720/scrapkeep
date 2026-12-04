@@ -219,10 +219,10 @@ func _test_tarn() -> void:
 	_game.run.hp = 135.0
 	_game.run.max_hp = 135.0
 	var hp_front_before: float = _game.run.hp
-	_combat._on_player_hit(20.0, Vector3.BACK * 10.0, "chaser")
+	_combat.hurt_player(20.0, Vector3.BACK * 10.0, "chaser")
 	var front_lost: float = hp_front_before - float(_game.run.hp)
 	var hp_rear_before: float = _game.run.hp
-	_combat._on_player_hit(20.0, Vector3.FORWARD * 10.0, "chaser")
+	_combat.hurt_player(20.0, Vector3.FORWARD * 10.0, "chaser")
 	var rear_lost: float = hp_rear_before - float(_game.run.hp)
 	_t.check("3rd-Beat Lunge frontal armor halves frontal hit while rear hit takes full damage",
 		front_lost > 0.0 and rear_lost > front_lost and absf(front_lost / rear_lost - Weapons.TARN_FRONTAL_ARMOR_MULT) < 0.05
@@ -253,10 +253,10 @@ func _test_tarn() -> void:
 	# Front claw shields Tarn's face toward the heavy anchor.
 	_game.run.hp = 135.0
 	var pg_hp_before: float = _game.run.hp
-	_combat._on_player_hit(20.0, Vector3.BACK * 10.0, "lobber")
+	_combat.hurt_player(20.0, Vector3.BACK * 10.0, "lobber")
 	var pg_front_lost: float = pg_hp_before - float(_game.run.hp)
 	var pg_rear_before: float = _game.run.hp
-	_combat._on_player_hit(20.0, Vector3.FORWARD * 10.0, "lobber")
+	_combat.hurt_player(20.0, Vector3.FORWARD * 10.0, "lobber")
 	var pg_rear_lost: float = pg_rear_before - float(_game.run.hp)
 	_t.check("Pendulum guard shields face from inward frontal hits (0.50x) but not rear hits",
 		pg_front_lost > 0.0 and absf(pg_front_lost / pg_rear_lost - Weapons.TARN_FRONTAL_ARMOR_MULT) < 0.05
