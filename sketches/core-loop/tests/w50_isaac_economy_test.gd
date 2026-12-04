@@ -23,6 +23,7 @@ const TradePockets := preload("res://src/world/trade_pockets.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("w50_isaac_economy_test")
@@ -174,6 +175,11 @@ func _check_challenge_stakes_and_quick_breaks() -> void:
 		not bool(cap_hit["ok"]) and cap_hit["reason"] == "capped"
 		and StakeDevices.challenge_stacks(run) == StakeDevices.CHALLENGE_STAKE_CAP
 		and is_equal_approx(float(cap_hit["hp_mult"]), 1.0))
+	var next := RunState.new(null, 7)
+	next.begin(run.class_def)
+	StakeDevices.stack_challenge(next, Vector3.ZERO)
+	next.begin(run.class_def)
+	_t.eq("begin() clears the challenge stakes", StakeDevices.challenge_stacks(next), 0)
 
 	# Advancing stage resets per-stage challenge stakes.
 	var prev_stage: int = run.stage
