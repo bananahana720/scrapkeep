@@ -293,7 +293,7 @@ func _open_weak_window() -> void:
 
 
 func _build_model() -> bool:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		return false
 	_pose_rig = parts.rig.instantiate() as Skeleton3D
@@ -351,7 +351,7 @@ static func _asset_fallback() -> Dictionary:
 	return {}
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	var parts: Dictionary = ModelFile.held(MODEL_PATH, "miniboss", func(root: Node) -> Dictionary: return _cast(root), {})
 	return parts if not parts.is_empty() else _asset_fallback()
 

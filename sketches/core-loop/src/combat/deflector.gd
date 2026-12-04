@@ -42,7 +42,7 @@ func _configure(threat: float) -> void:
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
-	var parts := _parts()
+	var parts := parts()
 	_dish = Node3D.new()
 	_dish.name = "DeflectorBody"
 	_visual_parent().add_child(_dish)
@@ -62,7 +62,7 @@ func _build_tool() -> void:
 	_pose()
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_one/enemy_deflector.glb", "deflector", func(root: Node) -> Dictionary: return _cast(root))
 
 

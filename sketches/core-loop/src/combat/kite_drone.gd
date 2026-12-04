@@ -87,7 +87,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -121,7 +121,7 @@ func _build_tool() -> void:
 	_crew.add_child(fallback)
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_three/enemy_kite_drone.glb", "kite_drone", func(root: Node) -> Dictionary: return _cast(root), {})
 
 

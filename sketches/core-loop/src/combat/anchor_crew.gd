@@ -27,7 +27,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -54,7 +54,7 @@ func _build_tool() -> void:
 	_box(Vector3(0.3, POST_HEIGHT * 2.0, 0.3), Palette.CHARCOAL, Vector3(0.0, POST_HEIGHT, -CREW_RADIUS - 0.5))
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_three/enemy_anchor_crew.glb", "anchor_crew", func(root: Node) -> Dictionary: return _cast(root), {})
 
 

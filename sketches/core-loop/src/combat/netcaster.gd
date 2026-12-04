@@ -68,7 +68,7 @@ func _configure(threat: float) -> void:
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
-	var parts := _parts()
+	var parts := parts()
 	var dress := Node3D.new()
 	dress.name = "NetcasterBody"
 	_visual_parent().add_child(dress)
@@ -119,7 +119,7 @@ void fragment() {
 	return mat
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_netcaster.glb"), "netcaster", func(root: Node) -> Dictionary: return _cast(root))
 
 

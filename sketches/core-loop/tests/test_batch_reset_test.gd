@@ -596,7 +596,7 @@ func _run() -> void:
 	t.check("BotFairness.reset_for_tests reloads config cleanly",
 		not fairness_after.is_empty() and not is_same(fairness_before, fairness_after))
 
-	t.check("RampFlipper._parts holds its model in ModelFile before reset", not RampFlipper._parts().is_empty() and not ModelFile._held.is_empty())
+	t.check("RampFlipper.parts holds its model in ModelFile before reset", not RampFlipper.parts().is_empty() and not ModelFile._held.is_empty())
 	RampFlipper._warned_asset = true
 	ModelFile.warn("test_batch_reset_test", "test_batch_reset_test: a warning ModelFile must forget")
 	driver._reset()

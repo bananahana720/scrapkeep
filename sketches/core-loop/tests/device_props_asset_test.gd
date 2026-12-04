@@ -114,7 +114,7 @@ func _run() -> void:
 		var constants: Dictionary = script.get_script_constant_map()
 		for key in BASE_CONSTS[row[1]]:
 			_check(constants.has(key) and constants[key] == BASE_CONSTS[row[1]][key], row[1] + " original constant " + key)
-		var parts: Array = script._parts()
+		var parts: Array = script.parts()
 		_check(parts.size() == row[2].size(), row[1] + " cached runtime parts")
 		var device := _device(script, row[1])
 		_measure(device, false)
@@ -271,7 +271,7 @@ const INHERITED_PINS := {
 func _check_loader_fixture() -> void:
 	for row in ASSETS:
 		var script: Script = row[0]
-		_check(script._parts().is_empty() and script._parts().is_empty(), row[1] + " malformed asset cached as empty")
+		_check(script.parts().is_empty() and script.parts().is_empty(), row[1] + " malformed asset cached as empty")
 		var device := _device(script, "malformed_" + row[1])
 		_check(device.find_child(row[2][0], true, false) == null, row[1] + " malformed asset uses fallback")
 		var boxes := 0

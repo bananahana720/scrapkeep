@@ -76,7 +76,7 @@ const DISC_RADIUS := 1.05
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
-	var parts := _parts()
+	var parts := parts()
 	var dress := Node3D.new()
 	dress.name = "MagTrapperBody"
 	_visual_parent().add_child(dress)
@@ -116,7 +116,7 @@ func _build_tool() -> void:
 	_stack.add_child(_top_link)
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_one/enemy_mag_trapper.glb", "mag_trapper", func(root: Node) -> Dictionary: return _cast(root))
 
 

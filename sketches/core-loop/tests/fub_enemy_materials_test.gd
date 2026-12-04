@@ -37,7 +37,7 @@ func _initialize() -> void:
 			t.eq("lamp swarm builds without surface materials", node.lamps.size(), node.LAMP_COUNT)
 			node.free()
 		else:
-			var parts = script._parts()
+			var parts = script.parts()
 			t.check(enemy + " handles material-less surfaces", parts != null and (not parts.is_empty() or enemy == "ramp_flipper"))
-			t.check(enemy + " repeats cached result", script._parts() == parts)
+			t.check(enemy + " repeats cached result", script.parts() == parts)
 	quit(t.verdict())

@@ -54,7 +54,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -81,7 +81,7 @@ func _build_tool() -> void:
 	bit.rotation.x = PI * 0.5
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held("res://assets/models/world_two/enemy_drill_crew.glb", "drill_crew", func(root: Node) -> Array: return _cast(root), [])
 
 

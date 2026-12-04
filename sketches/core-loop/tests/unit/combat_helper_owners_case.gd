@@ -26,7 +26,7 @@ const SPECIAL_EMIT := "(?<![A-Za-z0-9_])(?:(?:special_tell|Signal\\(\\s*[^,\\n]+
 	+ "|(?:emit_signal\\s*\\(|call(?:v|_deferred)?\\s*\\(\\s*&?[\"']emit_signal[\"']\\s*,\\s*\\[?)\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed",
 	"flail.gd:_clear_telegraph", "flail.gd:_end_attack",
-	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
+	"rivet_kit.gd:_on_slammed"]
 const ULTIMATE_REACH := "(?<![A-Za-z0-9_])(?:ultimate|ult)\\._[A-Za-z]" \
 	+ "|\\bvar\\s+([A-Za-z_][A-Za-z0-9_]*)\\b[^=\\n]*=\\s*(?:[A-Za-z_][A-Za-z0-9_]*\\.)*(?:ultimate|ult)\\b(?!\\s*[.(\\[])" \
 	+ "[\\s\\S]*?(?<![A-Za-z0-9_])\\1\\._[A-Za-z]"
