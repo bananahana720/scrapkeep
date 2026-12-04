@@ -38,6 +38,11 @@ export const BASELINE_RULES = {
   L22: { shape: "keys" },
   L23: { shape: "keys" },
   L24: { shape: "keys" },
+  L26: {
+    shape: "keys",
+    keyOf: (item) => item.key,
+    filesOf: (key) => [key.split(":")[0]],
+  },
 };
 const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
@@ -1814,6 +1819,115 @@ export function lintL23(files, dir = "core") {
   return findings;
 }
 
+const scriptAlias =
+  /^const\s+([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?:?=\s*(?:pre)?load\(\s*"res:\/\/[^"]+\.gd"\s*\)$/;
+const topFuncDecl = new RegExp(`^${declMods}func\\s+([A-Za-z_]\\w*)\\s*\\(`);
+const forwardCall = /^(?:return\s+)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)\(([^()]*)\)$/;
+const classNameLine = new RegExp(`^${declMods}class_name\\s+([A-Za-z_]\\w*)\\b`);
+
+function topLevelParts(list) {
+  const parts = [""];
+  let depth = 0;
+  for (const ch of list) {
+    if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) depth--;
+    if (ch === "," && depth === 0) parts.push("");
+    else parts[parts.length - 1] += ch;
+  }
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+function topFunctions(lines) {
+  const functions = [];
+  let current = null;
+  for (const { number, code: raw } of lines) {
+    if (/^\s/.test(raw)) {
+      current?.body.push(raw.trim());
+      continue;
+    }
+    current = null;
+    const code = scanGdLine(raw, null).code;
+    const decl = code.match(topFuncDecl);
+    if (!decl) continue;
+    const open = decl[0].length - 1;
+    let depth = 0;
+    let close = open;
+    for (; close < code.length; close++) {
+      if (code[close] === "(") depth++;
+      else if (code[close] === ")" && --depth === 0) break;
+    }
+    const inline = code
+      .slice(close + 1)
+      .match(/^\s*(?:->[^:]+)?:(.*)$/)?.[1]
+      .trim();
+    current = {
+      name: decl[2],
+      number,
+      isStatic: /\bstatic\b/.test(decl[1]),
+      params: topLevelParts(code.slice(open + 1, close)).map(
+        (param) => param.match(/^[A-Za-z_]\w*/)?.[0],
+      ),
+      body: inline ? [inline] : [],
+    };
+    functions.push(current);
+  }
+  return functions;
+}
+
+export function lintL26(srcFiles, toolFiles) {
+  const findings = [];
+  for (const [dir, files] of [
+    ["src", srcFiles],
+    ["tools", toolFiles],
+  ])
+    if (files.length === 0)
+      findings.push(
+        finding(
+          "L26",
+          `sketches/core-loop/${dir}`,
+          1,
+          `read no scripts under ${dir}/, so L26 checked nothing; run the lint from a full checkout`,
+        ),
+      );
+  const files = [...srcFiles, ...toolFiles].map((file) => ({
+    ...file,
+    lines: logicalLines(file.text),
+  }));
+  const classes = new Set();
+  for (const file of files)
+    for (const { code } of file.lines) {
+      const named = code.match(classNameLine);
+      if (named) classes.add(named[2]);
+    }
+  for (const file of files) {
+    const scripts = new Set(classes);
+    for (const { code } of file.lines) {
+      const alias = code.match(scriptAlias);
+      if (alias) scripts.add(alias[1]);
+    }
+    for (const fn of topFunctions(file.lines)) {
+      if (!fn.isStatic && !fn.name.startsWith("_")) continue;
+      if (fn.body.length !== 1) continue;
+      const call = fn.body[0].match(forwardCall);
+      if (!call || !scripts.has(call[1])) continue;
+      if (call[2] !== fn.name && call[2] !== fn.name.replace(/^_+/, "")) continue;
+      const args = topLevelParts(call[3]);
+      if (args.length !== fn.params.length || args.some((arg, at) => arg !== fn.params[at]))
+        continue;
+      findings.push({
+        ...finding(
+          "L26",
+          file.path,
+          fn.number,
+          `${fn.name}() only hands its arguments to ${call[1]}.${call[2]}(); call that from the callers and delete this copy`,
+        ),
+        key: `${file.path}:${fn.name}`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function lintL17(file, text) {
   const findings = [];
   const lines = text.split("\n");
@@ -2201,6 +2315,12 @@ export function lintSketch(sketch) {
   }
   if (sketch === "core-loop") {
     findings.push(...lintPreloadedTestSupport(testFiles, toolFiles, relative, driver));
+    findings.push(
+      ...lintL26(
+        srcFiles,
+        toolFiles.filter((file) => file.path.endsWith(".gd")),
+      ),
+    );
   }
   const flagFiles = [
     ...testFiles,

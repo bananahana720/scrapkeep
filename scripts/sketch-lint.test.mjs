@@ -45,6 +45,7 @@ import {
   lintL20,
   lintL23,
   lintL25,
+  lintL26,
   lintPreloadedTestSupport,
   lintSketch,
   lintTrackedUids,
@@ -744,6 +745,7 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L22: [],
     L23: [],
     L24: [],
+    L26: [],
   });
 });
 
@@ -2172,6 +2174,147 @@ test("L23 passes the checked-out tree against its list, which holds the one core
       () => true,
     ).map((item) => `${item.rule} ${item.path}`),
     [`L23 ${l23Core}/palette.gd`],
+  );
+});
+
+const l26Src = "sketches/core-loop/src";
+const l26Tool = { path: "sketches/core-loop/tools/probe.gd", text: "extends SceneTree\n" };
+const l26Shared = {
+  path: `${l26Src}/core/shared.gd`,
+  text: "class_name Shared\nextends RefCounted\n",
+};
+const l26Copy = (name, owner) =>
+  `${name}() only hands its arguments to ${owner}; call that from the callers and delete this copy`;
+
+test("L26 flags a static or private function whose one call hands its arguments to the same name on another script, and passes bound, reordered, renamed, public-instance, super, dictionary, member and inner-class calls", () => {
+  const planted = {
+    path: `${l26Src}/ui/planted.gd`,
+    text: [
+      "extends Control",
+      'const Owner := preload("res://src/core/owner.gd")',
+      'const Scene := preload("res://src/ui/planted.tscn")',
+      'const ROWS := {"a": 1}',
+      "var helper = null",
+      "",
+      "static func of(id: String) -> Dictionary:",
+      "\treturn Owner.of(id)",
+      "",
+      "static func paint(",
+      "\tnode: Node,",
+      "\tcolour: Color = Color(1, 1, 1)",
+      ") -> void:",
+      "\tOwner.paint(node, colour)",
+      "",
+      "static func size_of(a): return Owner.size_of(a)",
+      "",
+      "func _row(id: String) -> Dictionary:",
+      "\t# the row",
+      "\treturn Owner.row(id)",
+      "",
+      "static func shared(a, b): return Shared.shared(a, b)",
+      "",
+      '@warning_ignore("unused_parameter") static func noted(a): return Owner.noted(a)',
+      "",
+      "static func bound(stage): return Owner.bound(ROWS, stage)",
+      "static func swapped(a, b): return Owner.swapped(b, a)",
+      "static func renamed(a): return Owner.other(a)",
+      "func contract(a): return Owner.contract(a)",
+      "static func has(id): return ROWS.has(id)",
+      "func _held(a): return helper.held(a)",
+      "func _set_tint(c): super._set_tint(c)",
+      "static func twice(a):",
+      "\tOwner.twice(a)",
+      "\treturn a",
+      "static func more(a): return Owner.more(a) + 1",
+      "static func instantiate(): return Scene.instantiate()",
+      "class Stand:",
+      "\tstatic func stood(id): return Owner.stood(id)",
+      "",
+    ].join("\n"),
+  };
+  const found = lintL26([l26Shared, planted], [l26Tool]);
+  assert.deepEqual(
+    found.map((item) => formatFinding(item)),
+    [
+      [7, "of", "Owner.of()"],
+      [10, "paint", "Owner.paint()"],
+      [16, "size_of", "Owner.size_of()"],
+      [18, "_row", "Owner.row()"],
+      [22, "shared", "Shared.shared()"],
+      [24, "noted", "Owner.noted()"],
+    ].map(([line, name, owner]) => `L26 ${planted.path}:${line} ${l26Copy(name, owner)}`),
+  );
+  assert.deepEqual(baselineFrom(found).L26, [
+    `${planted.path}:_row`,
+    `${planted.path}:noted`,
+    `${planted.path}:of`,
+    `${planted.path}:paint`,
+    `${planted.path}:shared`,
+    `${planted.path}:size_of`,
+  ]);
+  assert.deepEqual(
+    lintL26([planted], [l26Tool]).map((item) => item.key.split(":").at(-1)),
+    ["of", "paint", "size_of", "_row", "noted"],
+  );
+});
+
+test("L26 fails when it reads no script under src or no script under tools, each on its own", () => {
+  const none = (dir) =>
+    `L26 ${l26Src.replace("/src", `/${dir}`)}:1 read no scripts under ${dir}/, so L26 checked nothing; run the lint from a full checkout`;
+  assert.deepEqual(
+    lintL26([], []).map((item) => formatFinding(item)),
+    [none("src"), none("tools")],
+  );
+  assert.deepEqual(
+    lintL26([], [l26Tool]).map((item) => formatFinding(item)),
+    [none("src")],
+  );
+  assert.deepEqual(
+    lintL26([l26Shared], []).map((item) => formatFinding(item)),
+    [none("tools")],
+  );
+  assert.deepEqual(baselineFrom(lintL26([], [])).L26, []);
+  assert.equal(applyBaseline(lintL26([], []), { L26: [] }, () => true).length, 2);
+});
+
+test("L26 passes the checked-out tree against its list of today's forwarding copies, fails a new one, and its list may not grow", () => {
+  const baseline = JSON.parse(
+    readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
+  );
+  const raw = lintSketch("core-loop").filter((item) => item.rule === "L26");
+  assert.ok(raw.length > 0, "lintSketch reported no L26 finding, so this test checked nothing");
+  assert.deepEqual(baselineFrom(raw).L26, baseline.L26);
+  assert.deepEqual(
+    applyBaseline(raw, { L26: baseline.L26 }, () => true),
+    [],
+  );
+  const planted = { ...raw[0], key: `${raw[0].path}:planted_copy` };
+  assert.deepEqual(
+    applyBaseline([...raw, planted], { L26: baseline.L26 }, () => true),
+    [planted],
+  );
+  const [fixed] = baseline.L26;
+  assert.deepEqual(
+    applyBaseline(
+      raw.filter((item) => item.key !== fixed),
+      { L26: baseline.L26 },
+      () => true,
+    ).map((item) => formatFinding(item)),
+    [`BASELINE ${fixed.split(":")[0]}:1 L26 (${fixed}) no longer offends: remove from baseline`],
+  );
+  const grown = baselineGrowth(
+    { L26: baseline.L26 },
+    { L26: [...baseline.L26, `${l26Src}/x.gd:y`] },
+  );
+  assert.deepEqual(
+    grown.map((item) => item.rule),
+    ["BASELINE"],
+  );
+  assert.match(
+    grown[0].message,
+    new RegExp(
+      `^L26 list grew from ${baseline.L26.length} to ${baseline.L26.length + 1} entries \\(new: ${l26Src}/x\\.gd:y\\)`,
+    ),
   );
 });
 
