@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { diffTokenStreams, lexGd, lexJsLike } from "./token-diff.mjs";
+import { diffTokenStreams, lexGd, lexJsLike, parseTokenDiffArgs } from "./token-diff.mjs";
 import { git as runGit } from "./lib/git.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,6 +63,23 @@ test("lexGd strips comments, keeps # smoke: (lines 1-5) and # lint: pragmas, and
   const badIndent = b.replace("\treturn x", "return x");
   const indentDiff = diffTokenStreams(lexGd(b), lexGd(badIndent));
   assert.equal(indentDiff.changed, true);
+});
+
+test("parseTokenDiffArgs reads --base and --root and refuses a missing, empty or flag-shaped value", () => {
+  for (const argv of [["--base"], ["--base", "--staged"], ["--base", ""]])
+    assert.throws(() => parseTokenDiffArgs(argv), /^Error: --base requires a ref$/, argv.join(" "));
+  for (const argv of [["--root"], ["--root", "-x"]])
+    assert.throws(
+      () => parseTokenDiffArgs(argv),
+      /^Error: --root requires a directory$/,
+      argv.join(" "),
+    );
+  assert.throws(() => parseTokenDiffArgs(["-x"]), /^Error: unknown argument: -x$/);
+  assert.deepEqual(parseTokenDiffArgs(["--base", "main", "--root", "/tmp/x"]), {
+    base: "main",
+    staged: false,
+    root: path.resolve("/tmp/x"),
+  });
 });
 
 test("lexJsLike handles templates, regex vs division, and strips // and /* */ except // lint:", () => {
