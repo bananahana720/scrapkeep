@@ -33,7 +33,7 @@ func check(ok: bool, label: String) -> void:
 	checks += 1
 	if not ok:
 		failures += 1
-		print("CUA check -> FAIL: " + label)
+		print("[%s] -> FAIL" % label)
 
 
 func colour_ok(c: Color) -> bool:

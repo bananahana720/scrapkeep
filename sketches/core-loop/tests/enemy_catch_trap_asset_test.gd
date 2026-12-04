@@ -58,7 +58,7 @@ func _spawn(at: Vector3) -> Node3D:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _mat_of(mi: MeshInstance3D, s: int) -> Material:

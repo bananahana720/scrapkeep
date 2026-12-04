@@ -41,7 +41,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _offset(normal: Vector3, drift: Vector2, time_s: float) -> Vector3:

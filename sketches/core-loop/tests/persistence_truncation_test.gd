@@ -16,7 +16,7 @@ var _fails := 0
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_fails += 1
-		print("FAIL: ", what)
+		print("[%s] -> FAIL" % what)
 
 
 func _write(path: String, text: String) -> void:

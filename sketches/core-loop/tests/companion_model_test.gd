@@ -10,7 +10,7 @@ var fails := 0
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		fails += 1
-		print("FAIL: ", what)
+		print("[%s] -> FAIL" % what)
 
 
 func _sorted(a: Array) -> Array:

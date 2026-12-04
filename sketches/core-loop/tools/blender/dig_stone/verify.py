@@ -75,12 +75,12 @@ def main():
         shutil.copytree(MODELS, missing)
         (missing / "bed_floor.glb").unlink()
         failed = run(raw + ["--", "--mds-model-dir=" + str(missing)], "broken-missing", env, expect=1)
-        assert TEST + ": FAIL" in failed and "bed_floor GLB exists -> FAIL" in failed
+        assert TEST + ": FAIL" in failed and "[bed_floor GLB exists] -> FAIL" in failed
         over = temp / "over-budget"
         shutil.copytree(MODELS, over)
         over_budget(over / "cut_face_long.glb")
         failed = run(raw + ["--", "--mds-model-dir=" + str(over)], "broken-budget", env, expect=1)
-        assert TEST + ": FAIL" in failed and "cut_face_long landform budget 8000 triangles / 24000 imported vertices / 1 draw / 1 material -> FAIL" in failed
+        assert TEST + ": FAIL" in failed and "[cut_face_long landform budget 8000 triangles / 24000 imported vertices / 1 draw / 1 material] -> FAIL" in failed
         print("MDS_BROKEN_RULE: PASS (missing GLB and over-budget GLB both fail)", flush=True)
     manifest = json.loads((MODELS / "manifest.json").read_text())
     if opt.previews:

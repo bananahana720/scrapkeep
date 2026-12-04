@@ -39,7 +39,7 @@ func _initialize() -> void:
 func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
-		print("FAIL MHL " + message)
+		print("[%s] -> FAIL" % message)
 
 
 func _glb(path: String) -> Dictionary:

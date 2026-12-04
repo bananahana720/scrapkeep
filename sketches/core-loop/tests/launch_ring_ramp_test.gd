@@ -105,4 +105,4 @@ func _unramped(dt: float) -> void:
 func _fail(message: String) -> void:
 	_failures += 1
 	push_error(message)
-	print("FAIL ", message)
+	print("[%s] -> FAIL" % message)
