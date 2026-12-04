@@ -63,7 +63,6 @@ func run(t) -> void:
 		"res://src/combat/dispatcher.gd": 2,
 		"res://src/combat/flail.gd": 3,
 		"res://src/combat/foreman.gd": 1,
-		"res://src/combat/grapple_mutations.gd": 1,
 		"res://src/combat/kest_kit.gd": 2,
 		"res://src/combat/prop_crew.gd": 1,
 		"res://src/combat/rivet_kit.gd": 1,
