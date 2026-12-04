@@ -12,7 +12,7 @@ const BANDS := {
 }
 const MARKERS := ["circle", "line", "text"]
 
-const HOLD_REASON := "A hold, not a burst: the catch takes the ball, so the warning buys the escape read (BIBLE.md:491, an achievable response)."
+const HOLD_REASON := "A hold, not a burst: the catch takes the ball, so the warning buys the escape read (BIBLE.md, A committed attack means what it shows: an achievable response)."
 
 const ROWS := {
 	"E01": {"kind": "chaser", "pre_shoot": 0.6, "cooldown": 0.8, "radius": 1.4, "length": 11.0, "marker": "line", "band": "ray",

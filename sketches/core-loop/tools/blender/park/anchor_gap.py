@@ -1,7 +1,8 @@
 """Anchor kits: the silhouette-to-box gap, at the ball's world height, per shipped row size.
 
-PLAN-w16-plus.md:111-122 swapped the anchor-field rows from grey 8 m boxes to drawn kit meshes but kept the 8 m x 8 m
-BoxShape3D post colliders. Line 122: "Report each family's silhouette-to-box gap. If a gap reads as an invisible wall, card a
+The ANCHOR-SWAP contract in project-guide/coord/PLAN-w16-plus.md at 57a8ac7b1^ (Placeholder burn-down rows) swapped
+the anchor-field rows from grey 8 m boxes to drawn kit meshes but kept the 8 m x 8 m BoxShape3D post colliders. Its
+coordinator call: "Report each family's silhouette-to-box gap. If a gap reads as an invisible wall, card a
 collider-narrowing follow-up." This script is that report. A large gap means the ball stops against air beside a thin
 hoodoo or saguaro.
 

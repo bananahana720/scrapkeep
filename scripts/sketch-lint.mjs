@@ -1832,6 +1832,24 @@ export function lintL17(file, text) {
   return findings;
 }
 
+export function lintL25(file, text) {
+  const findings = [];
+  const lines = text.split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    for (const match of lines[index].matchAll(/[\w/.-]*\.md(?::|#L)\d+/g)) {
+      findings.push(
+        finding(
+          "L25",
+          file,
+          index + 1,
+          `${match[0]}: a .md line pointer goes stale when the page moves; name the section`,
+        ),
+      );
+    }
+  }
+  return findings;
+}
+
 export function lintL18(paths, folders = UID_FOLDERS) {
   const tracked = new Set(paths);
   const findings = [];
@@ -2140,6 +2158,7 @@ export function lintSketch(sketch) {
     if (file.path !== `${relative}/src/core/safe_store.gd`)
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
+    findings.push(...lintL25(file.path, file.text));
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
@@ -2151,6 +2170,9 @@ export function lintSketch(sketch) {
     findings.push(...lintL12(file.path, rel, file.text));
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(...lintL14(file.path, rel, file.text, driver));
+  }
+  for (const file of sources(path.join(directory, "src"), new Set([".json"]))) {
+    findings.push(...lintL25(file.path, file.text));
   }
   const graph = buildScriptGraph(srcFiles);
   findings.push(...lintL16(srcFiles, graph));
@@ -2169,6 +2191,7 @@ export function lintSketch(sketch) {
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   for (const file of toolFiles) {
+    findings.push(...lintL25(file.path, file.text));
     if (HOME_SCRIPT_EXTENSIONS.has(path.extname(file.path))) {
       findings.push(...lintL17(file.path, file.text));
     }

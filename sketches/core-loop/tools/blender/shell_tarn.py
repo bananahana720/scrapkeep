@@ -8,7 +8,7 @@ w13-look rows of 2026-10-10). Where a picture and ROSTER-LOOK disagree the sheet
 goes on the lattice struts only (section 6, "Tarn's colour clash"), so the blade housings that
 the picture paints oxide are petrol here.
 
-  Under the 12 GiB prlimit address-space cap of tools/blender/PILOT-RIG.md:72:
+  Under the 12 GiB prlimit address-space cap of tools/blender/PILOT-RIG.md, Evidence and limits:
     blender --background --threads 2 --python-exit-code 1 \
     --python tools/blender/shell_tarn.py -- [--out <file.glb>] [--variant teeth] [--count-only]
 
