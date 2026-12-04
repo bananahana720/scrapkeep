@@ -54,14 +54,6 @@ const UNWIRED := {
 const PARTLY_WIRED := {"event-arena": "a camp arena area for its camp half"}
 
 
-static func theme_of(id: String) -> String:
-	return PhaseMusic.theme_of(id)
-
-
-static func manifest_of(id: String) -> String:
-	return PhaseMusic.manifest_of(id)
-
-
 static var _available := {}
 
 
@@ -72,7 +64,7 @@ static func available(id: String) -> bool:
 
 
 static func _pack_on_disk(id: String) -> bool:
-	return TUNES.has(id) and MusicRows.pack_on_disk(manifest_of(id))
+	return TUNES.has(id) and MusicRows.pack_on_disk(PhaseMusic.manifest_of(id))
 
 
 static func is_hidden(id: String) -> bool:
