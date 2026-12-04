@@ -1,24 +1,6 @@
 # smoke: solo timeout=360s fixed-fps=90 (20 seeded crowd encounters run twice, 6 s uncapped and 14 s capped, then 5 at the early cap; about 200 s wall, 179.3 s in a w23 gate chunk)
 extends SceneTree
 
-# SQ2 attacker budget (W13-INTEGRATION-3.md SQ2). 20 seeded encounters at the park table's
-# highest tier: stage 6's packs and elite, as many units as that stage's director allows at
-# the top time tier with the spike on the hard run tier, dropped around a ball held on one
-# spot. Each encounter runs twice:
-# - uncapped (the world root's cap set past the crowd): the peak count of units in WARN or
-#   LIVE at once, the measure KE9's report did not take. It justifies the cap: some seed
-#   must pass it, or the budget would never bind. The whole crowd is ready inside its
-#   first rest, so the peak lands in the first seconds;
-# - capped, at the late cap (heft class 5 in world 3): the same count never passes the cap
-#   on any tick of any seed; no two distinct threats (a different director pack, or a
-#   different kind in the same pack) start their warnings within AttackBudget.MIN_GAP, while
-#   pack mates of one kind may share a beat (Andrew's "Pack as one"); and the line moves: no unit waits longer than WAIT_LIMIT for a
-#   slot, finished or not.
-# Five more seeds run at the early cap (a fresh ball in world 1) with stage 1's packs, so
-# the chaser is in the crowd. The curve itself is
-# checked as data: START at the beginning, never falling, never past LATE.
-# The count is read from each unit's own phase, not from the budget's groups.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Counter := preload("res://src/combat/counter.gd")
@@ -33,8 +15,6 @@ const T := preload("res://tests/support/t.gd")
 const SEEDS := 20
 const UNCAPPED_SECONDS := 6.0
 const SECONDS := 14.0
-# A crowd of 24 sharing the slots, each attack about 2 s of warning and live, turns over in
-# about 12 s; a unit waiting past that has been skipped.
 const WAIT_LIMIT := 12.0
 const SPEED := 4
 const BASE_TICKS := 90
@@ -92,7 +72,6 @@ func _run() -> void:
 		"closest distinct warning starts per seed %s, floor %.2f s" % [gaps, AttackBudget.MIN_GAP])
 	_test.check("pack mates share a beat", joined > 0, "%d warnings joined their pack mate's beat" % joined)
 	_test.check("no unit waits past the limit", waits.max() <= WAIT_LIMIT, "longest waits %s, limit %.1f s" % [waits, WAIT_LIMIT])
-	# The early cap binds too: a fresh ball in world 1 meets START attackers at most.
 	var early := AttackBudget.cap_at(1, 1)
 	var early_over := 0
 	var early_peaks: Array = []
@@ -102,8 +81,6 @@ func _run() -> void:
 		early_peaks.append(first.peak)
 	_test.eq("ticks over the early cap", early_over, 0)
 	_test.check("capped peak reaches the early cap", early_peaks.max() == early, "early peaks %s, cap %d" % [early_peaks, early])
-	# Hive defenders skip the whole budget (2026-10-17 cards "Swarm campers" and "All at hives"): with a
-	# live hive at the ball the crowd passes the late cap and distinct warnings may share a beat.
 	var hive := _hive()
 	var defended: Dictionary = await _encounter(0, crowd, true, LATE_HEFT, LATE_WORLD, SECONDS)
 	hive.queue_free()
@@ -116,8 +93,6 @@ func _run() -> void:
 	_finish()
 
 
-# The curve's shape: START for a fresh ball in world 1 (Andrew's pick), growing with heft
-# class and world, never past LATE, and reaching it in the late Highdraft.
 func _curve() -> void:
 	_test.eq("a fresh ball in world 1 meets the start cap", AttackBudget.cap_at(1, 1), AttackBudget.START)
 	_test.eq("start cap is six", AttackBudget.START, 6)
@@ -142,8 +117,6 @@ func _curve() -> void:
 		rows.append("world %d: %s" % [world, row])
 	print("cap by heft class 1 to 5: " + "; ".join(rows))
 
-
-# --- Encounters ------------------------------------------------------------------------
 
 func _boot() -> bool:
 	_game = Game.new()
@@ -174,8 +147,6 @@ func _boot() -> bool:
 	return _test.check("one physics step is 1/90 s", absf(step - 1.0 / float(BASE_TICKS)) < 0.000001, "step %.6f s" % step)
 
 
-# Stage 6's director at the park table's highest tier: top time tier, spike on, hard run tier.
-# A stand-in hive: what attack_budget.gd reads of a swarm-family Warden, at the ball.
 func _hive() -> Node3D:
 	var script := GDScript.new()
 	script.source_code = "extends Node3D\nvar kind := \"warden\"\nvar family := \"swarm\"\nfunc is_dead() -> bool:\n\treturn false\n"
@@ -232,7 +203,6 @@ func _encounter(seed_value: int, count: int, budget: bool, heft: int, world: int
 		var at: Vector3 = _ball_at + Vector3(cos(angle) * r, 0.0, sin(angle) * r)
 		var unit = ctx.spawner.spawn_enemy(kind, ctx.terrain.drop_point(at.x, at.z, 1.8))
 		unit._set_health(99999.0)
-		# As world.gd tags a director arrival: the pack it came with.
 		unit.set_meta("pack_seq", int(drawn[1]))
 		units.append(unit)
 	var peak := 0
@@ -292,14 +262,10 @@ func _encounter(seed_value: int, count: int, budget: bool, heft: int, world: int
 	return {"peak": peak, "over": over, "attacks": attacks, "longest_wait": longest, "min_gap": min_gap, "joined": joined}
 
 
-# The units the budget covers: every counter and the chaser. The lobber's shells keep their
-# own cadence and are not counted.
 func _budgeted(unit) -> bool:
 	return is_instance_valid(unit) and (unit is Counter or unit is Chaser)
 
 
-# In WARN or LIVE, read from the unit's own phase: a counter out of roam, a chaser winding
-# up or lunging.
 func _attacking(unit) -> bool:
 	if not _budgeted(unit):
 		return false
