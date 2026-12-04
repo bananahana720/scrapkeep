@@ -58,6 +58,8 @@ const BallTuning := preload("res://src/movement/tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const ActiveBase := preload("res://src/combat/actives/active_base.gd")
+const RosterDig := preload("res://src/combat/roster_dig.gd")
+const Dispatcher := preload("res://src/combat/dispatcher.gd")
 
 const MUZZLE := 1.25
 const AIM_SLACK := 14.0
@@ -1403,6 +1405,29 @@ func discharge_preview(speed: float) -> Dictionary:
 	var burst := Weapons.burst(speed, p.burst_scale, scale)
 	burst["radius"] = float(burst["radius"]) + ctx.tuning.add("area_radius")
 	return burst
+
+
+var _dig_drain_pending := false
+var _dispatcher_warmed := false
+
+
+func _process(_delta: float) -> void:
+	if not _dig_drain_pending:
+		return
+	if drain_dig_burst():
+		_dig_drain_pending = false
+
+
+func drain_dig_burst(budget_usec: int = RosterDig.DRAIN_BUDGET_USEC) -> bool:
+	var start := Time.get_ticks_usec()
+	if not _dispatcher_warmed:
+		Dispatcher.warm_shared()
+		_dispatcher_warmed = true
+		if Time.get_ticks_usec() - start >= budget_usec:
+			return RosterDig.drain_complete()
+	var remaining := maxi(budget_usec - (Time.get_ticks_usec() - start), 500)
+	var step: Dictionary = RosterDig.tile_drain_step(remaining)
+	return bool(step.get("done", RosterDig.drain_complete()))
 
 
 func _physics_process(delta: float) -> void:
@@ -4166,6 +4191,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	last_burst = {}
 	_since_slingshot = INF
 	rebuild_patterns()
+	_dig_drain_pending = not (_dispatcher_warmed and RosterDig.drain_complete())
 
 
 func _on_player_died() -> void:
