@@ -102,7 +102,7 @@ func _fingerprint() -> Dictionary:
 	var barges := []
 	if w.contraptions.has(t.stage):
 		for b in w.contraptions[t.stage].barges:
-			# Where the lane puts the barge at its time: a sync_to_physics body shows a move only
+			# quirk: a sync_to_physics body shows a move only
 			# after the next physics step, so its node transform lags the placement.
 			barges.append([snappedf(b["time"], 0.001), _lane(b).snapped(Vector3.ONE * 0.01), b["velocity"]])
 	var kit = _game.player.kit
