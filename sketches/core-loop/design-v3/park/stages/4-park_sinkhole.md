@@ -21,8 +21,8 @@ Terms used once and kept: a **lava tube** is a cave a lava river left when its c
 | Field | Value |
 | --- | --- |
 | Stage, world | 4, The Dig (world 2) |
-| Map id, display name | `park_sinkhole`, "The Dig: the sinkhole" (today `dig_deep`, "Dig: the deep works", `src/core/alpha_defs.gd:91`) |
-| Warden | kind `swarm` (the swarm remnant), mounting `sinkhole`, variant `brood` (both today's, `alpha_defs.gd:91`, `:100`) |
+| Map id, display name | `park_sinkhole`, "The Dig: the sinkhole" (today `dig_deep`, "Dig: the deep works", `DEFS` in `src/core/alpha_defs.gd`) |
+| Warden | kind `swarm` (the swarm remnant), mounting `sinkhole`, variant `brood` (both today's, `alpha_defs.gd` `DEFS`) |
 | Time of day | `afternoon` (fixed) |
 | Weather | cave mist always; a monsoon cell from clock tier 2 |
 | Landmark | the sinkhole, 250 m across and 120 m deep at (0, 350), open to the sky, with a uranium-glass green (#9dff3c) light column 140 m tall (PARK.md:377) |
@@ -53,11 +53,11 @@ The granaries sit in the trench wall off every measured line, a quiet side loop 
 
 **The sinkhole.** A round collapse 250 m across that opens the plateau to the sky. Its walls are layered basalt over pale limestone, streaked with mineral stain, with the miners' timber gallery ring at the 100 m mark and the caisson's flooded pool in the middle. From the plateau you cannot see into it, so the landmark is its light column: a uranium-glass green beam 4 m wide (start) rising from the nest to `sight_top` [0, 140, 388], 140 m above the plain. The column is the brood's light, not daylight, so it reads as "the Warden is there" and never as a floor telegraph (section 8).
 
-**The mounting (`sinkhole`).** The brood nests on the sinkhole's south wall at [0, -99, 388], over the pool's south edge, 21 m above the pool floor. It does not move (`warden.path` is empty). Its guard is a lamp swarm, as today's `brood` variant already makes it (`src/combat/warden.gd:31-32`, `225-228`). The mounting's one mechanism is PARK.md's (PARK.md:427): **the pool rises one step per chunk lost**, 5 m a step (start), lifting the fight floor toward the nest: floor y -120, then -115, -110, -105. The break floods the pool to the gallery ring (y -100), and the bay docks over the water. The kind sheet ([swarm.md](../../wardens/swarm.md) section 3.2) holds the full rule, including the hold that keeps a step from rising under the ball.
+**The mounting (`sinkhole`).** The brood nests on the sinkhole's south wall at [0, -99, 388], over the pool's south edge, 21 m above the pool floor. It does not move (`warden.path` is empty). Its guard is a lamp swarm, as today's `brood` variant already makes it (`guard_kind()` in `src/combat/warden.gd`). The mounting's one mechanism is PARK.md's (PARK.md:427): **the pool rises one step per chunk lost**, 5 m a step (start), lifting the fight floor toward the nest: floor y -120, then -115, -110, -105. The break floods the pool to the gallery ring (y -100), and the bay docks over the water. The kind sheet ([swarm.md](../../wardens/swarm.md) section 3.2) holds the full rule, including the hold that keeps a step from rising under the ball.
 
-**Fight floor.** The pool's floor is a shallow bowl under 1.2 m of water at most, so a ball rolls through and keeps planar speed (PARK.md:294). The gallery ring is a 15 m wide timber shelf all the way round, a wall ride that circles the pool. A ball carves the ring, drops off its inner edge onto the pool floor for a ram or a slam, and climbs back out by the pump-gallery ramp (after the boiler blows), the rim zip's end, a harpoon swing, or the pulse's 10 m/s lift (`warden.gd:42`).
+**Fight floor.** The pool's floor is a shallow bowl under 1.2 m of water at most, so a ball rolls through and keeps planar speed (PARK.md:294). The gallery ring is a 15 m wide timber shelf all the way round, a wall ride that circles the pool. A ball carves the ring, drops off its inner edge onto the pool floor for a ram or a slam, and climbs back out by the pump-gallery ramp (after the boiler blows), the rim zip's end, a harpoon swing, or the pulse's 10 m/s lift (`warden.gd` `PULSE_LIFT`).
 
-**Bay and gates.** Gate slot (0, 305) on the gallery ring's north side, facing -z toward the arriving ball. The bay docks at (0, 320), 15 m from the gate and inside the gates' 110 m hold (`src/world/bay.gd:21-23`).
+**Bay and gates.** Gate slot (0, 305) on the gallery ring's north side, facing -z toward the arriving ball. The bay docks at (0, 320), 15 m from the gate and inside the gates' 110 m hold (`LOST_BEYOND` in `src/build/reward_gates.gd`).
 
 ## 3. Region sketch
 
@@ -153,7 +153,7 @@ Polylines (x, z), all starting at the tube mouth (0, -360) or the great room (0,
 | `east_haulage` | (0, -20), (150, 80), (210, 220), (170, 330), (55, 350) | 8 m, 7 m |
 | `west_breakthrough` | (0, -20), (-60, 60), (-110, 200), (-128, 300), (-55, 350) | 20 m, 12 m |
 
-**Breach plates become caps.** Today's deep works carries five breach plates (`src/world/map_dig_deep.gd:17-18`, `60`). Here two mining caps keep the slam verb: `upper_tube_cap` on the main tube drops 17 m into the cannon tube's tail, and `great_room_cap` drops 15 m from the great room onto the main lower tube. The cap and its `drop_to` need the schema key the stage 3 page proposes (its section 14, question 1).
+**Breach plates become caps.** Today's deep works carries five breach plates (`MIDDLE_PLATES` and `breach_plates` in `src/world/map_dig_deep.gd`). Here two mining caps keep the slam verb: `upper_tube_cap` on the main tube drops 17 m into the cannon tube's tail, and `great_room_cap` drops 15 m from the great room onto the main lower tube. The cap and its `drop_to` need the schema key the stage 3 page proposes (its section 14, question 1).
 
 **Anchors for the 40 m gap rule.** Tube recipes carry basalt pillars or lava stalactites every 30 m (start); drifts carry timber sets every 6 m; the gallery ring carries its posts every 12 m. The spatter field's hoodoos and the cone's lip blocks cover the surface lines.
 
@@ -177,7 +177,7 @@ Polylines (x, z), all starting at the tube mouth (0, -360) or the great room (0,
 
 ## 5. `event_rows` (shipped)
 
-Five rows, all four families, as shipped in `src/world/park/park_sinkhole.json` (KD4 greybox, 2026-10-11). Tier 1 at 45 s and tier 2 at 90 s (`src/world/director.gd:83-85`, as cited in PARK.md section 5); `cenote_drain` waits for tier 3 (veto item 16, `MAX_TIME_TIERS` raised to 4).
+Five rows, all four families, as shipped in `src/world/park/park_sinkhole.json` (KD4 greybox, 2026-10-11). Tier 1 at 45 s and tier 2 at 90 s (`TIER_SECONDS` in `src/world/director.gd`, as cited in PARK.md section 5); `cenote_drain` waits for tier 3 (veto item 16, `MAX_TIME_TIERS` raised to 4).
 
 | Id | Kind, family | Site (at) | Trigger | Telegraph | Effect, authored | Route change | Hold clear |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -189,7 +189,7 @@ Five rows, all four families, as shipped in `src/world/park/park_sinkhole.json` 
 
 **Why these, measured.** Pilot median great-room arrival ranges from 43.81 s to 73.44 s in the qualified round-4 dataset in section 9. The tier-1 cave-in site stays off every measured line. Its authored role is to open `plateau_drop` for a second lap or a roaming player; the terrain-effect failure below remains a shared-owner blocker. Checks against the momentum rules (PARK.md:308):
 
-- The cave-in's site sits 70 to 90 m west of the west breakthrough (Tarn's lower tube), off every measured line; `hold_clear_m` 20 holds the fall while a ball is within 20 m (`src/world/terrain_event.gd:7-11`), and no route closes.
+- The cave-in's site sits 70 to 90 m west of the west breakthrough (Tarn's lower tube), off every measured line; `hold_clear_m` 20 holds the fall while a ball is within 20 m (`_park_clear` in `src/world/event_director.gd`), and no route closes.
 - The eruption waits for clock tier 2, then gives at least an 8 s telegraph and waits for a bar and its hold rules. The slowest pilot median great-room arrival is 73.44 s in section 9; the vault sits about 50 m west of the Cannon line.
 - The barge footprint sits on the plateau east of the haulage, off every line.
 - The drain lowers water and never raises ground. `great_room_camp` no longer stands on this site (R3): the on-line camp moved to the great room (section 14).
@@ -216,13 +216,13 @@ This is headless sight/sound wiring and gameplay-state evidence. It does not est
 | `hive_cells` | swarm_remnant | `gallery_ring` (sinkhole, (0, 300)) | tier 1, every 30 s, max 6, `swarm_remnant` | smash, 90 hp, 16 scrap | yes |
 | `barge_bore_crew` | drill_crew | `bore_apron` (lava_tube, (240, 150)) | tier 2, every 30 s, max 2, `deep_crew` | damage, 150 hp, 20 scrap | yes; dormant until the barge lands |
 
-Advantage and counter text is in each row of the park file. `drift_drill_crews` moved from `east_drift_2` to `east_drift_3`, the drift's straight stretch on the shipped polyline. Every pack is the stage's own (`alpha_defs.gd:96-99`) or the director's ancient pack for the stage's ancient, `swarm_remnant` (`alpha_defs.gd:92`).
+Advantage and counter text is in each row of the park file. `drift_drill_crews` moved from `east_drift_2` to `east_drift_3`, the drift's straight stretch on the shipped polyline. Every pack is the stage's own (`packs` in `alpha_defs.gd` `DEFS`) or the director's ancient pack for the stage's ancient, `swarm_remnant` (`ancient` in `alpha_defs.gd` `DEFS`).
 
 **Historical round-2 runtime.** It did not read `home_rows`. The line encounters come from the director, which starts at 4 s and places 60% of spawns 60 to 90 m ahead within 35 degrees of the heading (`src/world/director.gd`). The older allocation-sensitive floor diagnostic is historical. In the unqualified round-2 baseline the floor has zero stops on every seed; all seven Sable stops touch only the baked ground. Moving the stamped edge wall outward addresses those terrain contacts. The current merged runtime reads homes through KE6. Section 9 and the traversal table own the current measurements and stop classification.
 
 ## 7. `contraption_rows` (shipped)
 
-Spec keys are today's (`src/world/contraptions.gd:86-101`). 28 rows since the authored pass (2026-10-17, "Wall pays" and the floor is lava; `tools/park_sinkhole_pass.py` writes the ropes, vents, cinder strips and glaze; the ropes' `to` y were later raised to at least 2.35 m over the baked ground, guarded by `tests/park_cable_ends_test.gd`).
+Spec keys are today's (`launchers` to `glazes` in `src/world/contraptions.gd`). 28 rows since the authored pass (2026-10-17, "Wall pays" and the floor is lava; `tools/park_sinkhole_pass.py` writes the ropes, vents, cinder strips and glaze; the ropes' `to` y were later raised to at least 2.35 m over the baked ground, guarded by `tests/park_cable_ends_test.gd`).
 
 | Id | Kind, recipe | Site | Spec | What it is for |
 | --- | --- | --- | --- | --- |
@@ -271,7 +271,7 @@ Both rows carry `handling: "none"`. The monsoon changes the view and the sound: 
 **The Dig lamps veto, kept.** VX8 (`364e1e6`, on Andrew's wave 11 veto list, `design-v3/HANDOFF.md:17`) removed the amber lamp pools and the breach-plate daylight shaft because they read as false telegraphs. This stage keeps that rule underground, where it matters most:
 
 - Skylights get no volumetric light shaft and no light pool. They show the sky colour through the hole and raise the ambient level in a 20 m radius (start), nothing more.
-- No warm OmniLight3D anywhere; drift lamps keep white, unpooled lenses (`src/presentation/dig_scenery.gd:404-405`).
+- No warm OmniLight3D anywhere; drift lamps keep white, unpooled lenses (`_lamp_lines` in `src/presentation/dig_scenery.gd`).
 - Breach caps carry no light under them.
 - The only coloured light on a floor is a telegraph, a lamp swarm's lure bloom (an enemy's own read) or the brood's green.
 - The light column is vertical, 4 m wide, centred on the nest and the Warden's colour. It lights no floor patch along a line.
@@ -375,7 +375,7 @@ Round 3 merged candidate b1cc003, including TRAV-DET 9467de7, KE6 84b17e6 and RE
 
 ## 10. Music arc
 
-The stage keeps its band: synth theme 1 and the ACE track `dig_deep` (`alpha_defs.gd:91`, `src/presentation/music_rows.gd:11`).
+The stage keeps its band: synth theme 1 and the ACE track `dig_deep` (`alpha_defs.gd` `DEFS`, `ROWS` in `src/presentation/music_rows.gd`).
 
 | Where or when | What the music does | Why |
 | --- | --- | --- |
@@ -395,7 +395,7 @@ The stage keeps its band: synth theme 1 and the ACE track `dig_deep` (`alpha_def
 
 ## 11. Codex fragments
 
-Short field notes in the deep works' existing voice (`src/core/lore_rows.gd:195-224`). Ids are new; the KD4 unit adds them.
+Short field notes in the deep works' existing voice (the `lore.dig_depths` rows of `ROWS` in `src/core/lore_rows.gd`). Ids are new; the KD4 unit adds them.
 
 | Id | Found at | Text (draft) |
 | --- | --- | --- |
@@ -416,24 +416,24 @@ Short field notes in the deep works' existing voice (`src/core/lore_rows.gd:195-
 | `mining_wall_rule` | `main_tube_lower_1` | Shift rule, lower tubes: walk the wall. Floor's been taking boots. |
 | `mining_rope_rings` | `main_tube_lower_4` | Rigging note: rings go up on the band. Nobody hangs a rope over a floor that bites. |
 
-The `ref_` fragment describes the work and speaks for no living people (PARK.md section 4). `mining_pump_caisson` foreshadows the Warden's mechanism, and `ancient_brood_count` picks up the deep works' existing brood lines (`lore_rows.gd:215`, `224`). The existing codex entries this stage teaches stay: `lure_bloom`, `bore_breach`, `burrow_lane`, `awaiting_operator` and the variant's `brood_dark` (PARK.md:431).
+The `ref_` fragment describes the work and speaks for no living people (PARK.md section 4). `mining_pump_caisson` foreshadows the Warden's mechanism, and `ancient_brood_count` picks up the deep works' existing brood lines (`lore.dig_depths.note.6` and `lore.park_sinkhole.intro.warden` in `lore_rows.gd`). The existing codex entries this stage teaches stay: `lure_bloom`, `bore_breach`, `burrow_lane`, `awaiting_operator` and the variant's `brood_dark` (PARK.md:431).
 
 ## 12. What stays from today's stage
 
 | Kept | Where it lives | Note |
 | --- | --- | --- |
-| Packs `deep_bore`, `deep_lamps`, `deep_crew`; the elite; the ancient `swarm_remnant` from unlock base 4 | `alpha_defs.gd:92`, `:96-100` | homes reinforce from these packs only |
-| Pressure row and threat 1.2 | `alpha_defs.gd:91`, `:94` | unchanged |
-| Warden plating 150, health 1100, posture curve, `ram_shatters` false, beacon 25 s and 30 m, the hint "Bowl through its guard rack, then smash the core." | `alpha_defs.gd:93-94` | the kind and variant stay, so the numbers carry over until KF3 re-measures |
-| Variant `brood`: the lamp guard and the `brood_dark` discovery | `alpha_defs.gd:100`, `warden.gd:211-213`, `225-228` | the sinkhole mounting is the brood's home |
-| Music theme 1, ACE `dig_deep` | `alpha_defs.gd:91`, `music_rows.gd:11` | the arc in section 10 rides it |
-| Camp kinds and pay `pylon_capacitor` | `map_dig_deep.gd:52-53` | kept on `great_room_camp` |
-| Breach plates as a slam verb | `map_dig_deep.gd:17-18`, `60` | become two caps |
-| Vault and relic spot | `map_dig_deep.gd:39`, `59` | need the schema keys the stage 3 page proposes |
+| Packs `deep_bore`, `deep_lamps`, `deep_crew`; the elite; the ancient `swarm_remnant` from unlock base 4 | `ancient` and `packs` in `alpha_defs.gd` `DEFS` | homes reinforce from these packs only |
+| Pressure row and threat 1.2 | `alpha_defs.gd` `DEFS`, `PRESSURE` | unchanged |
+| Warden plating 150, health 1100, posture curve, `ram_shatters` false, beacon 25 s and 30 m, the hint "Bowl through its guard rack, then smash the core." | `alpha_defs.gd` `DEFS` | the kind and variant stay, so the numbers carry over until KF3 re-measures |
+| Variant `brood`: the lamp guard and the `brood_dark` discovery | `alpha_defs.gd` `DEFS`, `warden.gd` `_step_guard()` and `guard_kind()` | the sinkhole mounting is the brood's home |
+| Music theme 1, ACE `dig_deep` | `alpha_defs.gd` `DEFS`, `music_rows.gd` `ROWS` | the arc in section 10 rides it |
+| Camp kinds and pay `pylon_capacitor` | `map_dig_deep.gd` `activity_sites` | kept on `great_room_camp` |
+| Breach plates as a slam verb | `map_dig_deep.gd` `MIDDLE_PLATES`, `breach_plates` | become two caps |
+| Vault and relic spot | `map_dig_deep.gd` `vault`, `relic_spot` | need the schema keys the stage 3 page proposes |
 
-The ambush altar (`map_dig_deep.gd:54`) gives way to the hauler bounty, so the world's two stages offer different activity sets (stage 3: cache, camp, altar; stage 4: bounty, camp, cache).
+The ambush altar (`map_dig_deep.gd` `activity_sites`) gives way to the hauler bounty, so the world's two stages offer different activity sets (stage 3: cache, camp, altar; stage 4: bounty, camp, cache).
 
-**Historical Warden band timings, superseded by the round-4 proof below.** The earlier stage 4 Warden broke at a median of 39.66 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`tests/alpha_posture_bands_w23_test.gd:27`). The rising pool makes each later chunk quicker, but the first stagger must now come from the pool floor 21 m below the nest, so the kind sheet predicts 45 to 70 s. KF3 re-measures and re-pins stage 4 with a dated header.
+**Historical Warden band timings, superseded by the round-4 proof below.** The earlier stage 4 Warden broke at a median of 39.66 s over eight seeds (`tools/posture_sweep.md:246`), inside the world 2 band of 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`). The rising pool makes each later chunk quicker, but the first stagger must now come from the pool floor 21 m below the nest, so the kind sheet predicts 45 to 70 s. KF3 re-measures and re-pins stage 4 with a dated header.
 
 **Tests to re-pin (by name in `tests/`; the KD4 unit greps each for `dig_deep`, `brood` and the stage number first):** `dig_deep_zone_test.gd`, `dig_scenery_test.gd`, `warden_variants_test.gd`, `alpha_posture_bands_w23_test.gd`, `world_sites_test.gd`, `relics_per_world_test.gd`, `scatter_rows_test.gd`, `terrain_lazy_world_test.gd`, `world_table_test.gd`, `alpha_table_test.gd`. The music tests (`ace_tracks_test.gd`, `music_rows_test.gd`, `audio_music_rows_test.gd`) re-pin only if the map id becomes a music key.
 
@@ -468,11 +468,11 @@ The west roof cave-in, frame 4 of the draft, announces at clock tier 1 and lands
 
 **Open questions for K1, KD4 and the coordinator.**
 
-1. Same schema gaps as stage 3: rescue rows, vault, relic spot and breach caps (stage 3 page, section 14, question 1). `map_dig_deep.gd:58` places today's relic spot south of Kest's cage; KD4 confirms whether stage 4 keeps a rescue at all.
+1. Same schema gaps as stage 3: rescue rows, vault, relic spot and breach caps (stage 3 page, section 14, question 1). `relic_spot` in `map_dig_deep.gd` places today's relic spot south of Kest's cage; KD4 confirms whether stage 4 keeps a rescue at all.
 2. Tube rows need a `y` profile along their length (mouth -12 m to ring -100 m). This draft uses one `y` per segment; the bake may want `y0` and `y1`.
 3. Roofed cells: the sight test excludes them (PARK.md:474), but the schema has no roof flag; `tunnel` and `flooded_cavern` rows could imply it.
 4. KE-FORMS supplies `crust_crack` -> `crust_crack_landed` and `drain_gurgle` -> `drain_landed`. The shared WORLD_ROWS records drive sight and sound, and the scheduler maps each landing through PARK_LAND_FACTS. Section 5 records both rows' real-stage telegraphs and landings, the passing drain effect and the remaining shared cave-in effect failure. Music cues `drop_cave_in` and `drop_drain` remain the authored KE8 cues.
-5. Whether a lamp-swarm guard's scatter pays `GUARD_RACK_POSTURE` (`warden.gd:194-203` checks `enemy.get("swarm")` and `guard.following()`, which a lamp guard may not expose) is unverified; the kind sheet's section 3 asks KF3 to check it.
+5. Whether a lamp-swarm guard's scatter pays `GUARD_RACK_POSTURE` (`_on_guard_struck` in `warden.gd` checks `enemy.get("swarm")` and `guard.following()`, which a lamp guard may not expose) is unverified; the kind sheet's section 3 asks KF3 to check it.
 
 **KD4 greybox calls (2026-10-11), on the veto list.**
 
