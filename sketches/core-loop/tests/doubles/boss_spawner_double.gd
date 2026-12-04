@@ -1,6 +1,6 @@
 extends "res://tests/doubles/spawner_double_base.gd"
 
-const CONTACT_KINDS := Combat.CONTACT_KINDS
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 var punch_override := -1.0
 var spawned: Array[Node3D] = []
@@ -54,7 +54,7 @@ func force_for(kind: String, punch: float) -> float:
 
 
 func _strike_part(enemy: Node3D, kind: String, part: String) -> String:
-	if part == "" and kind in CONTACT_KINDS and enemy.has_method("contact_part"):
+	if part == "" and kind in BossAttacks.CONTACT_KINDS and enemy.has_method("contact_part"):
 		return enemy.contact_part(ctx.player.ball_position(), kind)
 	return part
 

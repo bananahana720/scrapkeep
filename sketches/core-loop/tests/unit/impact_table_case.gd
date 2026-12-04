@@ -4,7 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const Juice := preload("res://src/presentation/juice.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 const HIT_SOURCES := ["burst", "overdrive", "spill", "proc"]
 
@@ -29,7 +29,7 @@ func run(t) -> void:
 
 	var kinds: Array = Weapons.STRIKE_KIND.values()
 	kinds.append("line")
-	for kind in Juice.CONTACT_KINDS:
+	for kind in BossAttacks.CONTACT_KINDS:
 		kinds.append(kind)
 	for kind in HIT_SOURCES:
 		kinds.append(kind)
@@ -42,7 +42,7 @@ func run(t) -> void:
 
 	t.check("guns never stop time", ["runner", "arc", "turret"].all(func(k): return impact[k]["stop"] == "none" and impact[k]["shake"] == 0.0),
 		"laser, arc and turret rows stop none and shake 0")
-	t.check("contact kinds are heavy", Juice.CONTACT_KINDS.all(func(k): return impact[k]["stop"] == "heavy"), "ram, stomp and slam rows stop heavy")
+	t.check("contact kinds are heavy", BossAttacks.CONTACT_KINDS.all(func(k): return impact[k]["stop"] == "heavy"), "ram, stomp and slam rows stop heavy")
 	t.eq("ram knock matches augments", impact["ram"]["knock"], Augments.RAM_KNOCK)
 	t.eq("slam knock matches augments", impact["slam"]["knock"], Augments.SLAM_KNOCK)
 	t.eq("weapons read the table", [Weapons.BASE[Weapons.RAPID_LASER]["knock"], Weapons.BASE[Weapons.ARC_CASTER]["knock"],
