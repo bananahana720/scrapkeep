@@ -159,6 +159,16 @@ export const PATH_RULES = [
     match: /^tools\/bot_[a-z0-9_]+\.gd$/,
     tests: ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"],
   },
+  {
+    name: "bot tree picks",
+    match: /^tools\/bot_tree_picks\.gd$/,
+    tests: [
+      "tests/late_offer_test.gd",
+      "tests/tree_bot_test.gd",
+      "tests/bot_cadence_band_test.gd",
+      "tests/seed_replay_test.gd",
+    ],
+  },
 ];
 export const NODE_PATH_RULES = [
   {
