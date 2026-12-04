@@ -565,6 +565,8 @@ test("release-gate: tally.mjs refuses a --today that is not a real YYYY-MM-DD da
       [["--today", "2026-11-28T00:00:00Z"], notADay],
       [["--today"], noValue],
       [["--today="], noValue],
+      [["--today", "--wave"], noValue],
+      [["--today", "-1"], noValue],
       [["--today=2026-13-01"], notADay],
     ]) {
       const cli = runCli("scripts/gate/tally.mjs", ["--plan", planPath, ...day]);
