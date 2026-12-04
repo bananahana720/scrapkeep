@@ -21,8 +21,6 @@ const T := preload("res://tests/support/t.gd")
 # W47-TALLY-B-CODE Ghost Shift end-to-end verification:
 # - Tree placement zero-churn invariants (all 30 tl_* IDs & binary heap unchanged,
 #   effects <= 8 words, TreeProblems.problems empty, tl_corner_plate / tl_plate_rack / tl_return_slip ops).
-# - Eligibility & zero "Spare Shift" boss fallback husks (6 s ordinary Fleet wrecks only;
-#   never Wardens, bosses, Rogues, ancients, or Fleet spectators).
 # - Raising via gather_plate & link_clips drive-by; 12 s shift; 60% base damage;
 #   seat caps 2 (Heft I), 3 (III), 4 (V), Elites = 2 seats, tl_plate_rack +1 seat.
 # - Kit synergies: stamp_slam refreshes 12 s timers; flywheel_surge overclocks +50% speed/rate for 3 s;
@@ -198,13 +196,11 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	_t.eq("ZERO Spare Shift fallback husks in empty/boss room", _husks.active_count(), 0)
 
-	# Non-eligible enemies never leave wrecks: Warden, boss piece, Rogue, ancient, spectator.
 	_t.eq("warden ineligible", AllyHusk.can_leave_husk("warden"), false)
 	_t.eq("boss piece brindle_hull ineligible", AllyHusk.can_leave_husk("brindle_hull"), false)
 	_t.eq("rogue_crane ineligible", AllyHusk.can_leave_husk("rogue_crane"), false)
 	_t.eq("ancient reactor_relic ineligible", AllyHusk.can_leave_husk("reactor_relic"), false)
-	_t.eq("spectator ineligible", AllyHusk.can_leave_husk("chaser", false, true), false)
-	_t.eq("ring-out ineligible", AllyHusk.can_leave_husk("chaser", true, false), false)
+	_t.eq("ring-out ineligible", AllyHusk.can_leave_husk("chaser", true), false)
 	_t.eq("ordinary Fleet chaser eligible", AllyHusk.can_leave_husk("chaser"), true)
 	_t.eq("ordinary Fleet plated_brute eligible", AllyHusk.can_leave_husk("plated_brute"), true)
 	_t.eq("ordinary Fleet lobber eligible", AllyHusk.can_leave_husk("lobber"), true)

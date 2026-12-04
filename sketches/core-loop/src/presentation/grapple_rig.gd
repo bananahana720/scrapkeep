@@ -273,10 +273,6 @@ static func glb_paths_for(pilot_stem: String) -> Dictionary:
 	}
 
 
-static func _reset() -> void:
-	pass
-
-
 static func mutation_glb_path(mut_id: String) -> String:
 	var row := Parts.grapple_mutation(mut_id)
 	return String(row.get("glb_path", ""))
