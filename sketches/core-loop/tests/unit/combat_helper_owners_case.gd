@@ -21,7 +21,7 @@ const CONTACT_READ := "(\\w+|[)\\]])\\.CONTACT_KINDS\\b"
 const CONTACT_KIND := "&?[\"'](?:ram|stomp|slam)[\"']"
 const CONTACT_LITERAL := "\\[\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,\\s*" + CONTACT_KIND + "\\s*,?\\s*\\]" \
 	+ "|(?:[!=]=\\s*" + CONTACT_KIND + "[^\\n]*?(?:\\bor\\b|\\band\\b|\\|\\||&&)[^\\n]*?){2}[!=]=\\s*" + CONTACT_KIND
-const CONTACT_GET := "(?<![A-Za-z0-9_])get\\(\\s*&?[\"']CONTACT_KINDS[\"']\\s*\\)"
+const CONTACT_NAME := "[\"']CONTACT_KINDS[\"']"
 const SPECIAL_EMIT := "(?:(?<![A-Za-z0-9_])special_tell\\s*\\.\\s*emit\\s*\\(|(?<![A-Za-z0-9_])emit_signal\\s*\\(\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed",
 	"flail.gd:_clear_telegraph", "flail.gd:_end_attack",
@@ -189,10 +189,14 @@ func _contact_kinds_home(t) -> void:
 	owners.sort()
 	t.eq("every contact-kind read goes through BossAttacks", owners, ["BossAttacks"])
 	_caught(t, "the contact-kind read check sees a read off an object, a nested object and a call", CONTACT_READ,
-		["kind in combat." + "CONTACT_KINDS", "ctx.spawner." + "CONTACT_KINDS", "_spawner()." + "CONTACT_KINDS"])
-	t.eq("no file reads the contact kinds by name", SourceScan.matching(t, SCAN_ROOTS, CONTACT_GET), [])
-	_caught(t, "the contact-kind name-read check sees a string, a spaced string and a StringName", CONTACT_GET,
+		["kind in combat.CONTACT_" + "KINDS", "ctx.spawner.CONTACT_" + "KINDS", "_spawner().CONTACT_" + "KINDS"])
+	t.eq("no file reads the contact kinds by name", SourceScan.matching(t, SCAN_ROOTS, CONTACT_NAME), [])
+	_caught(t, "the contact-kind name-read check sees a string, a spaced string and a StringName", CONTACT_NAME,
 		["enemy.get(\"CONTACT_" + "KINDS\")", "get( \"CONTACT_" + "KINDS\" )", "enemy.get(&\"CONTACT_" + "KINDS\")"])
+	_caught(t, "the contact-kind name-read check sees a get with a default, a subscript, a constant-map read, a has and single quotes", CONTACT_NAME,
+		["enemy.get(\"CONTACT_" + "KINDS\", [])", "spawner[\"CONTACT_" + "KINDS\"]",
+			"(BossAttacks as Script).get_script_constant_map()[&\"CONTACT_" + "KINDS\"]",
+			"enemy.has(\"CONTACT_" + "KINDS\")", "get('CONTACT_" + "KINDS')"])
 	var literals := {}
 	var written := SourceScan.captures(t, ["res://src"], CONTACT_LITERAL)
 	for path in written:
