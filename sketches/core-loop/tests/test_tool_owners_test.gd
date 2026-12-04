@@ -60,7 +60,6 @@ func _check_spawner_double_owners() -> void:
 		_t.eq("%s inherits shared strike math from spawner_double_base" % path, dupes, [])
 	_t.eq("BossDouble.STRIKE_DAMAGE matches Combat.STRIKE_DAMAGE", BossDouble.STRIKE_DAMAGE, Combat.STRIKE_DAMAGE)
 	_t.eq("SpineDouble.STRIKE_DAMAGE matches Combat.STRIKE_DAMAGE", SpineDouble.STRIKE_DAMAGE, Combat.STRIKE_DAMAGE)
-	_t.eq("BossDouble.CONTACT_KINDS matches Combat.CONTACT_KINDS", BossDouble.CONTACT_KINDS, Combat.CONTACT_KINDS)
 	_t.near("BossDouble.CHIP matches Combat.CHIP", BossDouble.CHIP, Combat.CHIP)
 	_t.near("SpineDouble.CHIP matches Combat.CHIP", SpineDouble.CHIP, Combat.CHIP)
 	_t.eq("BossDouble.CRUISE_TIER matches SpeedTier.CRUISE", BossDouble.CRUISE_TIER, SpeedTier.CRUISE)

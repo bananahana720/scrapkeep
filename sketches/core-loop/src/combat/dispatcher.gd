@@ -2,7 +2,7 @@ extends "res://src/combat/counter.gd"
 
 const Projectile := preload("res://src/combat/projectile.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
-const SPECIAL_CUES := "res://src/combat/special_cues.gd"
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 
 signal special_tell(moment: String)
 signal dispatched(enemy: Node3D)
@@ -74,8 +74,6 @@ var _return_pod: Node3D
 static var _body_shape: BoxShape3D
 static var _deck_shape: BoxShape3D
 static var _column_shapes: Dictionary = {}
-static var _special_cues = null
-static var _special_cues_checked := false
 static var _warmed := false
 
 
@@ -88,7 +86,6 @@ static func warm_shared() -> void:
 	_get_deck_shape()
 	_get_column_shape(PERCH_HEIGHT)
 	PaletteMaterials.solid(Palette.BRASS, 0.6)
-	_get_special_cues()
 
 
 static func _get_body_shape() -> BoxShape3D:
@@ -112,14 +109,6 @@ static func _get_column_shape(height: float) -> BoxShape3D:
 		box.size = Vector3(MAST_WIDTH, float(key) * 0.1, MAST_WIDTH)
 		_column_shapes[key] = box
 	return _column_shapes[key] as BoxShape3D
-
-
-static func _get_special_cues():
-	if not _special_cues_checked:
-		_special_cues_checked = true
-		if ResourceLoader.exists(SPECIAL_CUES):
-			_special_cues = load(SPECIAL_CUES)
-	return _special_cues
 
 
 func _configure(threat: float) -> void:
@@ -337,11 +326,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _voice(tele: Node3D) -> void:
 	super(tele)
 	tele.warn_seconds = FLUSH_WARN if _flush_active else WARN
-	var cues = _get_special_cues()
-	if cues != null:
-		cues.tell(self)
-	else:
-		special_tell.emit("tell")
+	SpecialCues.tell(self)
 
 
 func _face(to_ball: Vector3) -> void:

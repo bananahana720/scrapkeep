@@ -64,7 +64,7 @@ const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const MUZZLE := 1.25
 const AIM_SLACK := 14.0
 const KINDS := ["chaser", "lobber", "miniboss", "warden", "vault"]
-const CONTACT_KINDS := ["stomp", "ram", "slam"]
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const ARC_MARK_FRACTION := 0.10
 const ARC_MARK_SECONDS := 5.0
 const ARC_MARK_KIND := "arc"
@@ -621,7 +621,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		return
 	if enemy.has_method("is_dead") and enemy.is_dead():
 		return
-	if ultimate != null and ultimate.active() and kind in CONTACT_KINDS and is_warden(enemy) and not enemy.staggered():
+	if ultimate != null and ultimate.active() and kind in BossAttacks.CONTACT_KINDS and is_warden(enemy) and not enemy.staggered():
 		ultimate.warden_posture(enemy, resolve(enemy, kind, force, part, 0.0,
 			panel_punch(kind, _classify_source(kind, source if source != "" else _forced_source)), chip))
 		return
@@ -663,7 +663,7 @@ func _door_caps(hit: Dictionary) -> void:
 		else:
 			ctx.player.dunk.spend(enemy)
 			result["dunk"] = hit["dunk"]
-	if hit["kind"] in CONTACT_KINDS and _exposed.has(enemy.get_instance_id()) \
+	if hit["kind"] in BossAttacks.CONTACT_KINDS and _exposed.has(enemy.get_instance_id()) \
 			and float(_exposed[enemy.get_instance_id()]["until"]) <= _clock:
 		_drop_exposed(enemy.get_instance_id())
 	if hit["kind"] == ARC_MARK_KIND:
@@ -675,7 +675,7 @@ func _dunk_bonus(enemy: Node3D, kind: String) -> float:
 		return 0.0
 	var smash: bool = ctx.player.smash_landing == enemy
 	var kit = ctx.player.kit
-	var reeled: bool = kind in ["stomp", "ram", "slam"] and kit.reel_body == enemy and kit.reel_left > 0.0
+	var reeled: bool = kind in BossAttacks.CONTACT_KINDS and kit.reel_body == enemy and kit.reel_left > 0.0
 	if not reeled and (not is_reel_impact(kind, smash) or not (smash or kit.anchor_body == enemy)):
 		return 0.0
 	return ctx.player.dunk.peek()
@@ -886,7 +886,7 @@ func _primer_driver(enemy: Node3D, kind: String, cls: String) -> Dictionary:
 	var piece := Companion.seated(ctx.run.companion, Companion.CONDUCTIVE_PRIMER)
 	if piece == "" or fights_posture(enemy):
 		return {}
-	var on := "weapon" if cls == "weapon" else ("contact" if kind in CONTACT_KINDS else ("special" if cls == "special" else "other"))
+	var on := "weapon" if cls == "weapon" else ("contact" if kind in BossAttacks.CONTACT_KINDS else ("special" if cls == "special" else "other"))
 	return Companion.pick({"piece": piece, "on": on,
 		"primed": float(_primed.get(enemy.get_instance_id(), -1.0)) > _clock}, drivers)
 
@@ -899,7 +899,7 @@ func _primer_consumes(enemy: Node3D, kind: String, cls: String) -> String:
 
 func _strike_mult(enemy: Node3D, kind: String, cls: String) -> float:
 	var mult := 1.0
-	if kind in CONTACT_KINDS and float(_exposed.get(enemy.get_instance_id(), {}).get("until", -INF)) > _clock:
+	if kind in BossAttacks.CONTACT_KINDS and float(_exposed.get(enemy.get_instance_id(), {}).get("until", -INF)) > _clock:
 		mult *= MindAttacks.BRACE_MULT
 	if consumables.memo_exposed(enemy):
 		mult *= float(Consumables.row_of(Consumables.FOREMAN_MEMO).get("weak_mult", 1.5))
@@ -1099,7 +1099,7 @@ func _classify_source(kind: String, explicit: String) -> String:
 		return explicit
 	if kind == SYNERGY:
 		return "item_proc"
-	if kind in CONTACT_KINDS:
+	if kind in BossAttacks.CONTACT_KINDS:
 		return "drop_or_slam" if kind == "slam" else "ram_or_contact"
 	if kind == "pin" or kind == "shell":
 		return "ram_or_contact"
@@ -1174,7 +1174,7 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 		if dunk == 0.0:
 			dunk = _pending["dunk"]
 		bonus = maxf(bonus, float(_pending.get("bonus", 0.0)))
-	if part == "" and kind in CONTACT_KINDS and enemy.has_method("contact_part"):
+	if part == "" and kind in BossAttacks.CONTACT_KINDS and enemy.has_method("contact_part"):
 		part = enemy.contact_part(ctx.player.ball_position(), kind)
 	if kind == SYNERGY:
 		part = ""
@@ -1245,7 +1245,7 @@ func punch_of(kind: String, force: float) -> float:
 
 
 func panel_punch(kind: String, cls: String) -> float:
-	if not (cls == "weapon" or (kind in CONTACT_KINDS and cls in ["ram_or_contact", "drop_or_slam"])):
+	if not (cls == "weapon" or (kind in BossAttacks.CONTACT_KINDS and cls in ["ram_or_contact", "drop_or_slam"])):
 		return 0.0
 	var build = ctx.build if ctx != null else null
 	if build == null or not build.has_method("panel_punch"):

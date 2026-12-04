@@ -60,8 +60,6 @@
     "sketches/core-loop/src/combat/dispatcher.gd:_body_shape",
     "sketches/core-loop/src/combat/dispatcher.gd:_column_shapes",
     "sketches/core-loop/src/combat/dispatcher.gd:_deck_shape",
-    "sketches/core-loop/src/combat/dispatcher.gd:_special_cues",
-    "sketches/core-loop/src/combat/dispatcher.gd:_special_cues_checked",
     "sketches/core-loop/src/combat/dispatcher.gd:_warmed",
     "sketches/core-loop/src/combat/enemy.gd:_attack_serial",
     "sketches/core-loop/src/combat/enemy.gd:_frame_mask",
