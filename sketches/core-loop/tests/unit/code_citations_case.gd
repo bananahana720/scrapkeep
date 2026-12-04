@@ -29,7 +29,8 @@ const SHAPES := [
 	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
 	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
 		"file": 3, "name": 2, "list": 1},
-	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`", "file": 1, "name": 2},
+	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?! in `))*)",
+		"file": 1, "name": 2, "list": 3},
 ]
 const MIN_CITATIONS := 230
 
@@ -75,6 +76,13 @@ func _check_plants(t, sources: Dictionary) -> void:
 	t.eq("a list of names parses one citation per name", listed.size(), 3)
 	t.eq("symbol rule checks every name of a list", _missing(t, listed, sources),
 		["plant: src/world/terrain.gd _no_such_list_name (no such symbol)"] as Array[String])
+	var tail := _citations(t, "plant", "`src/world/terrain.gd` `grid_height`, `_no_such_tail_name` and `drop_point()`")
+	t.eq("a file then a list of names parses one citation per name", tail.size(), 3)
+	t.eq("symbol rule checks every name after a file", _missing(t, tail, sources),
+		["plant: src/world/terrain.gd _no_such_tail_name (no such symbol)"] as Array[String])
+	var own := _citations(t, "plant", "`terrain.gd` `grid_height`, `ROWS` in `src/presentation/music_rows.gd`")
+	t.eq("a name followed by its own file is not read into the list after a file", own.size(), 2)
+	t.eq("symbol rule checks that name in its own file", _missing(t, own, sources), [] as Array[String])
 	var commented := _citations(t, "plant", "(comment_only.gd only_in_comment) (comment_only.gd declared)")
 	var source := {"res://plant/comment_only.gd": "# only_in_comment\nfunc declared() -> void:\n\tpass\n"}
 	t.eq("symbol rule refuses a name found only in a comment", _missing(t, commented, source),
