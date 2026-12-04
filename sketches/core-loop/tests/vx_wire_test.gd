@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -99,7 +100,7 @@ func _run() -> void:
 	_t.check("the Dig keeps its dome", env.background_mode == Environment.BG_COLOR)
 
 	# 3. the Highdraft's own exposure and saturation come from its row.
-	var source := FileAccess.get_file_as_string("res://src/presentation/highdraft_scenery.gd")
+	var source := SourceScan.text(_t, "res://src/presentation/highdraft_scenery.gd")
 	_t.check("highdraft_scenery has no exposure or saturation literal", not source.contains('"tonemap_exposure": 1.05') and not source.contains('"adjustment_saturation": 1.15'))
 	var high_stage := 0
 	for row in _game.ctx.stages.DEFS:

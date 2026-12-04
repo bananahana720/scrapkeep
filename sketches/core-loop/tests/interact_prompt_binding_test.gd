@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Device := preload("res://src/world/device.gd")
 const Glyphs := preload("res://src/core/glyphs.gd")
 const T := preload("res://tests/support/t.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 
 # A device's key prompt draws the cap Interact is bound to on the device in use: E on the
 # keyboard by default, Y on the pad, and the new key once Interact is rebound. The prompt
@@ -61,6 +62,6 @@ func _prompts() -> void:
 	_t.eq("an untargeted device draws no cap", device.prompt.keycap, "")
 	# The sign's text is built in a function that needs a whole site; trade_pockets_test builds
 	# one and reads the sign, so this reads the format string the sign is made from.
-	var source := FileAccess.get_file_as_string("res://src/world/activities.gd")
+	var source := SourceScan.text(_t, "res://src/world/activities.gd")
 	_t.check("the trade door sign names no fixed key", source.contains("TradePrices") and not source.contains("E at a device"),
 		"the sign line still says E")

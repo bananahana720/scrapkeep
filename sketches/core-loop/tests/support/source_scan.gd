@@ -90,3 +90,18 @@ static func _walk(t, root: String, out: Array[String]) -> bool:
 		name = dir.get_next()
 	dir.list_dir_end()
 	return true
+
+
+class Recorder:
+	var failed: Array[String] = []
+
+	func check(label: String, ok: bool, _detail: String = "") -> bool:
+		if not ok:
+			failed.append(label)
+		return ok
+
+
+static func write(path: String, body: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(body)
+	file.close()

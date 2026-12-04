@@ -1,6 +1,7 @@
 extends SceneTree
 
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
@@ -52,9 +53,9 @@ func _initialize() -> void:
 			var zone := MusicRows.zone_id(stage, table)
 			if not ZONES.has(zone):
 				ZONES.append(zone)
-	_report("exchange cap", LoreRows.EXCHANGE_LINE_WORD_CAP == CAPS["exchange"], "14 words per line")
-	_report("note cap", LoreRows.FIELD_NOTE_WORD_CAP == CAPS["field_note"], "40 words per scrap")
-	_report("intro cap", LoreRows.INTRO_LINE_WORD_CAP == CAPS["intro"], "12 words per line")
+	_report("exchange cap", ContentRegistry.EXCHANGE_LINE_WORD_CAP == CAPS["exchange"], "14 words per line")
+	_report("note cap", ContentRegistry.FIELD_NOTE_WORD_CAP == CAPS["field_note"], "40 words per scrap")
+	_report("intro cap", ContentRegistry.INTRO_LINE_WORD_CAP == CAPS["intro"], "12 words per line")
 	var ids := {}
 	var notes := {}
 	var exchanges := {}
@@ -134,7 +135,7 @@ func _initialize() -> void:
 # twelve words at most, and a pilot's row only for a pilot. One caller per signal and filter is
 # reachable: an earlier row with the same cause and no pilot would shadow a later one.
 func _calls() -> void:
-	_report("call cap", LoreRows.CALL_LINE_WORD_CAP == 12, "12 words per call")
+	_report("call cap", ContentRegistry.CALL_LINE_WORD_CAP == 12, "12 words per call")
 	var bus := GameEvents.new()
 	var arity := {}
 	for sig in bus.get_signal_list():
@@ -153,7 +154,7 @@ func _calls() -> void:
 			var text := String(line)
 			distinct[text] = true
 			var words := WordBudget.words_in(text)
-			_report(id + " words", words > 0 and words <= LoreRows.CALL_LINE_WORD_CAP, "%d / %d words: %s" % [words, LoreRows.CALL_LINE_WORD_CAP, text])
+			_report(id + " words", words > 0 and words <= ContentRegistry.CALL_LINE_WORD_CAP, "%d / %d words: %s" % [words, ContentRegistry.CALL_LINE_WORD_CAP, text])
 			for marker in FORBIDDEN_TEXT:
 				_report(id + " final text", not text.to_lower().contains(marker), "no " + marker)
 		_report(id + " variants differ", distinct.size() == lines.size(), str(lines))
@@ -235,7 +236,7 @@ func _camp_quips() -> void:
 			var text := String(line)
 			distinct[text] = true
 			var words := WordBudget.words_in(text)
-			_report(id + " words", words > 0 and words <= LoreRows.CALL_LINE_WORD_CAP and not text.contains("!"), "%d words: %s" % [words, text])
+			_report(id + " words", words > 0 and words <= ContentRegistry.CALL_LINE_WORD_CAP and not text.contains("!"), "%d words: %s" % [words, text])
 			for marker in FORBIDDEN_TEXT:
 				_report(id + " final text", not text.to_lower().contains(marker), "no " + marker)
 		_report(id + " lines", lines.size() >= 2 and lines.size() <= 3 and distinct.size() == lines.size(), str(lines))
@@ -265,7 +266,7 @@ func _world_three() -> void:
 		_report("world 3 cold open " + kind, card.get("zone") == ("3-1" if kind == "sky_island" else "3-2") and card.get("speaker") == "Moss"
 			and card.get("skippable") == true and float(card.get("duration_s", 0.0)) > 0.0 and not row_ids.has(card.get("id")),
 			"%s %s" % [card.get("id"), card.get("zone")])
-		_report("world 3 cold open line " + kind, words > 0 and words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(line) and plain.call(String(card.get("title", ""))),
+		_report("world 3 cold open line " + kind, words > 0 and words <= ContentRegistry.INTRO_LINE_WORD_CAP and plain.call(line) and plain.call(String(card.get("title", ""))),
 			"%d words: %s" % [words, line])
 	_report("unknown landmark has no cold open", LoreRows.world_three_cold_open("headframe").is_empty(), "headframe")
 	var call: Dictionary = LoreRows.FOREMAN_CALL_IN
@@ -273,7 +274,7 @@ func _world_three() -> void:
 	_report("foreman call-in card", call["title"] == "THE FOREMAN" and call["stats"].size() == 3 and call["likes"] == ["LIKES", "YOU"]
 		and call["skippable"] == true and float(call["duration_s"]) >= 2.5 and float(call["duration_s"]) <= 4.0
 		and String(call["cue"]) != "" and not row_ids.has(call["id"]), str(call["stats"]))
-	_report("foreman call-in line", call_words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(String(call["line"])), "%d words" % call_words)
+	_report("foreman call-in line", call_words <= ContentRegistry.INTRO_LINE_WORD_CAP and plain.call(String(call["line"])), "%d words" % call_words)
 	var hired: Dictionary = LoreRows.HIRED_CEREMONY
 	_report("hired ceremony card", hired["stamp"] == "HIRED" and hired["memo"] == "I am humbled to announce that I have accepted a position on the crew."
 		and hired["skippable"] == true and float(hired["duration_s"]) >= 2.0 and float(hired["duration_s"]) <= 3.5 and not row_ids.has(hired["id"]), String(hired["memo"]))
