@@ -2381,7 +2381,11 @@ export function lintSketch(sketch, repoRoot = root) {
       findings.push(...lintL13(file.path, file.path.slice(relative.length + 1), file.text));
     }
   }
-  for (const file of sources(path.join(directory, "tools"), new Set([".json"]), repoRoot)) {
+  for (const file of sources(
+    path.join(directory, "tools"),
+    new Set([".json", ".gdshaderinc"]),
+    repoRoot,
+  )) {
     findings.push(...lintL25(file.path, file.text));
   }
   if (sketch === "core-loop") {
