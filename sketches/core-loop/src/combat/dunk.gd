@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const WINDOW := 3.0
 const MIN_DAMAGE := 0.5
 
@@ -40,7 +41,7 @@ func store(damage: float, flavour: String, pilot: String, color: Color) -> bool:
 
 
 static func is_reel_impact(kind: String, smash: bool, hooked: bool, winching: bool) -> bool:
-	return kind in ["stomp", "ram", "slam"] and (smash or (hooked and winching))
+	return kind in BossAttacks.CONTACT_KINDS and (smash or (hooked and winching))
 
 
 func peek() -> float:

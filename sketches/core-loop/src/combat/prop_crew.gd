@@ -5,6 +5,7 @@ const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 
 const HP := 60.0
 const BODY_PATH := "res://assets/models/world_two/enemy_prop_crew.glb"
@@ -235,7 +236,7 @@ func _is_wall_ram(kind_hit: String) -> bool:
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
-	if kind_hit in ["ram", "stomp", "slam"]:
+	if kind_hit in BossAttacks.CONTACT_KINDS:
 		var mult := WALL_RAM_COLLAPSE_MULT if _is_wall_ram(kind_hit) else 1.0
 		if phase == Phase.WARN or phase == Phase.LIVE:
 			_end()

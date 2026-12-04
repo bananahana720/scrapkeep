@@ -16,9 +16,11 @@ const APPLY_POSTURE := "(?<![A-Za-z0-9_])_apply_posture(?![A-Za-z0-9_])"
 const POSTURE_FIGHT := "(?:\\bfight\\(\\)|\\bcall\\(\"fight\"\\))\\s*[!=]=\\s*\"posture\""
 const PRIVATE_PROBE := "has_method\\(\\s*\"(_[A-Za-z0-9_]*)\""
 const SCAN_ROOTS := ["res://src", "res://tests", "res://tools"]
-const CONTACT_DECL := "const\\s+CONTACT_KINDS\\b"
+const CONTACT_DECL := "(?:const|var)\\s+CONTACT_KINDS\\b"
 const CONTACT_READ := "(\\w+|[)\\]])\\.CONTACT_KINDS\\b"
-const SPECIAL_EMIT := "special_tell\\.emit\\(\\s*\"([^\"]*)\""
+const CONTACT_LITERAL := "\\[\\s*\"(?:ram|stomp|slam)\"\\s*,\\s*\"(?:ram|stomp|slam)\"\\s*,\\s*\"(?:ram|stomp|slam)\"\\s*\\]"
+const CONTACT_GET := "(?<![A-Za-z0-9_])get\\(\\s*&?[\"']CONTACT_KINDS[\"']\\s*\\)"
+const SPECIAL_EMIT := "(?:(?<![A-Za-z0-9_])special_tell\\s*\\.\\s*emit\\s*\\(|(?<![A-Za-z0-9_])emit_signal\\s*\\(\\s*&?[\"']special_tell[\"']\\s*,)\\s*\"?([A-Za-z0-9_.]*)"
 const PRIVATE_PROBES_LEFT := ["combat.gd:_knocked_speed", "consumable_runtime.gd:_tear",
 	"counter.gd:_just_struck", "flail.gd:_clear_telegraph", "flail.gd:_end_attack", "flail.gd:_stagger",
 	"rivet_kit.gd:_on_slammed", "roster_dig.gd:_parts"]
@@ -160,9 +162,12 @@ func _special_tells(t) -> void:
 			emits.append("%s:%s" % [path.trim_prefix("res://src/"), row[1]])
 	emits.sort()
 	t.eq("in src only the Linker emits its own special cue, and no behaviour emits the tell past SpecialCues.tell",
-		emits, ["combat/linker.gd:cut"])
+		emits, ["combat/linker.gd:cut", "combat/special_cues.gd:TELL"])
 	_caught(t, "the special-cue emit check sees a tell and a spaced emit", SPECIAL_EMIT,
 		["special_tell" + ".emit(\"tell\")", "\t\tspecial_tell" + ".emit( \"tell\")"])
+	_caught(t, "the special-cue emit check sees an emit_signal by name and an emit of a name", SPECIAL_EMIT,
+		["\tenemy.emit_signal(\"special_" + "tell\", TELL)", "special_tell" + ".emit(TELL)",
+			"emit_signal(&\"special_" + "tell\", \"tell\")"])
 
 
 func _contact_kinds_home(t) -> void:
@@ -171,6 +176,8 @@ func _contact_kinds_home(t) -> void:
 		["res://src/combat/boss_attacks.gd", "res://src/combat/warden.gd"])
 	_caught(t, "the contact-kind declaration check sees a top-level and an inner-class list", DECL + CONTACT_DECL,
 		["const " + "CONTACT_KINDS := [\"stomp\", \"ram\", \"slam\"]", "\tconst " + "CONTACT_KINDS := Combat.VERBS"])
+	_caught(t, "the contact-kind declaration check sees a var and a static var", DECL + CONTACT_DECL,
+		["var " + "CONTACT_KINDS := []", "static var " + "CONTACT_KINDS := [\"ram\"]"])
 	var readers := {}
 	var reads := SourceScan.captures(t, SCAN_ROOTS, CONTACT_READ)
 	for path in reads:
@@ -181,6 +188,15 @@ func _contact_kinds_home(t) -> void:
 	t.eq("every contact-kind read goes through BossAttacks", owners, ["BossAttacks"])
 	_caught(t, "the contact-kind read check sees a read off an object, a nested object and a call", CONTACT_READ,
 		["kind in combat." + "CONTACT_KINDS", "ctx.spawner." + "CONTACT_KINDS", "_spawner()." + "CONTACT_KINDS"])
+	t.eq("no file reads the contact kinds by name", SourceScan.matching(t, SCAN_ROOTS, CONTACT_GET), [])
+	_caught(t, "the contact-kind name-read check sees a string, a spaced string and a StringName", CONTACT_GET,
+		["enemy.get(\"CONTACT_" + "KINDS\")", "get( \"CONTACT_" + "KINDS\" )", "enemy.get(&\"CONTACT_" + "KINDS\")"])
+	t.eq("in src the three contact kinds are written out only in BossAttacks, the hot-wire rule, Redline and the companion's assist charge",
+		SourceScan.matching(t, ["res://src"], CONTACT_LITERAL),
+		["res://src/build/hotwire_rules.gd", "res://src/combat/boss_attacks.gd", "res://src/combat/redline.gd",
+			"res://src/core/companion.gd"])
+	_caught(t, "the contact-kind literal check sees a spaced list and a packed list in any order", CONTACT_LITERAL,
+		["kind in [\"ram\", \"stomp\", \"slam\"]", "[\"slam\",\"ram\",\"stomp\"]"])
 
 
 func _attack_budget_sites(t) -> void:
