@@ -4,6 +4,17 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
+const AUDIO_LOOKUP := "(?m)^[^\\n]*(?:presentation\\.audio\\b|get\\(\"audio\"\\)|\"presentation\", \"audio\"|get_node_or_null\\(\"Presentation\"\\)|has_method\\(\"audio\"\\)|call\\(\"audio\"\\))[^\\n]*"
+
+
+static func audio_lookup_rows(t, files: Dictionary) -> Array[String]:
+	var rows: Array[String] = []
+	for path in files:
+		for m in SourceScan.search(t, files[path], AUDIO_LOOKUP):
+			rows.append("%s: %s" % [path, m.get_string(0).strip_edges()])
+	rows.sort()
+	return rows
+
 
 func run(t) -> void:
 	var files := SourceScan.sources(t, ["res://src", "res://tools"])
@@ -90,15 +101,27 @@ func run(t) -> void:
 	t.eq("src declares bus name constants only in mix_rows.gd", bus_const_hits, [])
 	t.eq("src writes res://assets/music_ace/ only in music_rows.gd", ace_root_hits, [])
 
-	var audio_lookup := "presentation\\.audio\\b|get\\(\"audio\"\\)|\"presentation\", \"audio\"|get_node_or_null\\(\"Presentation\"\\)"
-	var audio_lookup_files := SourceScan.matching(t, ["res://src"], audio_lookup)
-	audio_lookup_files.sort()
-	t.eq("src reaches the audio node only through Game.audio(), ctx.audio() and Presentation's children", audio_lookup_files, [
-		"res://src/game.gd",
-		"res://src/presentation/companion_body.gd",
-		"res://src/presentation/spillway_story.gd",
-		"res://src/presentation/title_stage.gd",
+	var audio_lookup_pins: Array[String] = [
+		"res://src/core/context.gd: return root.audio() if root != null and root.has_method(\"audio\") else null",
+		"res://src/game.gd: return presentation.get(\"audio\") if presentation != null else null",
+		"res://src/presentation/companion_body.gd: var audio = get_parent().get(\"audio\") if get_parent() != null else null",
+		"res://src/presentation/spillway_story.gd: var audio = host.get(\"audio\") if host != null else null",
+		"res://src/presentation/title_stage.gd: var audio = get_parent().get(\"audio\") if get_parent() != null else null",
+		"res://src/presentation/title_stage.gd: var audio = get_parent().get(\"audio\") if get_parent() != null else null",
+		"res://src/ui/hud.gd: var audio = game.audio() if game.has_method(\"audio\") else null",
+		"res://src/world/camp_hub.gd: var audio = game.audio() if game != null and game.has_method(\"audio\") else null",
+		"res://src/world/destructibles.gd: var audio: Variant = (root as Object).call(\"audio\") if root is Object and (root as Object).has_method(\"audio\") else null",
+	]
+	t.eq("src and tools reach the audio node only through Game.audio(), ctx.audio() and Presentation's children", audio_lookup_rows(t, files), audio_lookup_pins)
+	t.eq("fixture control: each old audio lookup is a row of its own, and the owner calls are none", audio_lookup_rows(t, {
+		"res://p.gd": "\tvar a = get_parent().get(\"audio\")\n\tvar b = _game.presentation.audio\n\tvar c = _game.audio()\n\treturn root.audio() if root.has_method(\"audio\") else null\n\tvar d = ctx.audio()\n\tx.call(\"audio\")\n",
+	}), [
+		"res://p.gd: return root.audio() if root.has_method(\"audio\") else null",
+		"res://p.gd: var a = get_parent().get(\"audio\")",
+		"res://p.gd: var b = _game.presentation.audio",
+		"res://p.gd: x.call(\"audio\")",
 	])
+	t.check("an empty file list fails the audio lookup pin", audio_lookup_rows(t, {}) != audio_lookup_pins)
 
 	var presentation := "res://src/presentation/"
 	var riff_files: Array = []
