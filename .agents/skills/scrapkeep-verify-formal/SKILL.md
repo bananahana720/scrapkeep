@@ -13,7 +13,7 @@ This skill runs finite-state TLC checks across eleven TLA+ specifications (`F=.a
 
 1. For any model you touch, run `git diff --stat <sync commit> -- <files>`, taking `<files>` and the last-line `<sync commit>` from that model's coverage page (`scripts/gate/model-receipts.mjs` parses the exact same fields). That comparison reads the working tree too, so uncommitted edits appear immediately. (VFM-09)
 2. With non-empty diff output, inspect every modified covered function and check for new callers or new state-changing transitions (VFM-05, VFM-06). If a named guard moved, flip its constant in `models/make-*-configs.sh`; otherwise update the model before running TLC, never afterward to force a pass.
-3. When a function moves or is renamed, `node --test scripts/gate/model-receipts.test.mjs` fails on every underscore-led name a spec or coverage page still cites that none of that page's covered files holds, reading each page only down to its `## Sync history` heading.
+3. When a function moves or is renamed, `node --test scripts/gate/model-receipts.test.mjs` fails on every name a spec or coverage page still cites that none of that page's covered files holds, reading each page only down to its `## Sync history` heading. A cited name is any underscore-led name, and any backticked lower-case name (letters, digits and underscores) that follows a backticked `sketches/core-loop/src/` path on the same coverage-page line. So a backticked lower-case word or a letter-led commit hash written after a covered path on such a line must exist in a covered file, or the test fails.
 
 ## 2. Run TLC and receipts
 

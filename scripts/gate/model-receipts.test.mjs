@@ -237,12 +237,12 @@ const readSome = (url) => {
 
 function unhomedNames({ spec, page, files }) {
   const names = [...new Set([...citedNames(spec), ...citedNames(page)])].sort();
-  assert.ok(names.length > 0, "the spec and the page cite no underscore-led name");
+  assert.ok(names.length > 0, "the spec and the page cite no name");
   assert.ok(files.length > 0, "the page names no covered file");
   return names.filter((n) => !files.some((t) => new RegExp(`(?<!\\w)${n}(?!\\w)`).test(t)));
 }
 
-test("every underscore-led name a model's spec or coverage page cites lives in one of its covered files", () => {
+test("every name a model's spec or coverage page cites lives in one of its covered files", () => {
   const missing = [];
   assert.equal(Object.keys(ROWS).length, 11);
   for (const [id, row] of Object.entries(ROWS)) {
@@ -267,6 +267,13 @@ test("the name check fails on a name no covered file holds, skips the sync histo
   const home = "func _step_home() -> void:\n\tpass\nfunc _gone_soon() -> void:\n\tpass\n";
   assert.deepEqual(unhomedNames({ spec, page, files: [home] }), ["_gone"]);
   assert.deepEqual(unhomedNames({ spec, page, files: [home, "var _gone := 0\n"] }), []);
+  const listed =
+    "- `sketches/core-loop/src/game.gd`: `screen_key`, `gone_public` (`cfg-name`)\nprose `not_cited`\n";
+  assert.deepEqual(citedNames(listed), ["gone_public", "screen_key"]);
+  assert.deepEqual(
+    unhomedNames({ spec, page: listed, files: [home, "func screen_key(k):\n\tpass\n"] }),
+    ["gone_public"],
+  );
   assert.throws(() => unhomedNames({ spec, page, files: [] }), /names no covered file/);
   assert.throws(() => unhomedNames({ spec: "", page: "", files: [home] }), /cite no/);
   assert.throws(() => readSome(new URL("models/Missing.tla", SKILL)), /ENOENT/);
