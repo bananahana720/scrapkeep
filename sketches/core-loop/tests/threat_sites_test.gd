@@ -11,6 +11,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Every telegraph and hazard is created with an explicit attack type: the source names
 # one at each creation site, no factory defaults it, and the live game tags each attack
@@ -96,7 +97,7 @@ class LegacyGame extends "res://src/game.gd":
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 
 var _game
-var _failures := 0
+var _t := T.new("threat_sites_test")
 var _step := 0
 
 
@@ -107,12 +108,6 @@ func _initialize() -> void:
 	_game = LegacyGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
-
-
-func check(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
 func _physics_process(_delta: float) -> bool:
@@ -127,9 +122,8 @@ func _physics_process(_delta: float) -> bool:
 		root.add_child(_game)
 		return false
 	_check_combat()
-	print("threat_sites_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(_t.verdict())
 	return true
 
 
@@ -144,7 +138,7 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 
 func _check_sources() -> void:
 	var found := {}
-	var sources := SourceScan.sources(self, FOLDERS)
+	var sources := SourceScan.sources(_t,FOLDERS)
 	for path in sources:
 		if not String(path).get_base_dir() in FOLDERS:
 			continue
@@ -154,7 +148,7 @@ func _check_sources() -> void:
 			var line: String = lines[i].strip_edges()
 			if line.begins_with("func ") or line.begins_with("static func ") or line.begins_with("#"):
 				continue
-			var calls := SourceScan.search(self, line, CREATION)
+			var calls := SourceScan.search(_t,line, CREATION)
 			if calls.is_empty():
 				continue
 			var hit := calls[0]
@@ -164,24 +158,24 @@ func _check_sources() -> void:
 			if line.contains("d[\"type\"]"):
 				(found.get_or_add(path, []) as Array).append("descriptor")
 				continue
-			var tags := SourceScan.search(self, line.substr(hit.get_end()), NAMED)
+			var tags := SourceScan.search(_t,line.substr(hit.get_end()), NAMED)
 			var tag: RegExMatch = null if tags.is_empty() else tags[0]
 			(found.get_or_add(path, []) as Array).append(tag.get_string(1) if tag != null and tag.get_string(1) != "" else ("threat_type" if tag != null else "none (%s:%d)" % [file, i + 1]))
 	var sites := 0
 	for path in found:
 		sites += (found[path] as Array).size()
-	check("explicit type at every site", _same(found, AUDIT),
+	_t.check("explicit type at every site", _same(found, AUDIT),
 		"%d creation sites in combat and boss, each naming its type: %s" % [sites, found])
 	var described := {}
 	for path in DESCRIPTORS:
-		for line in SourceScan.text(self, path).split("\n"):
+		for line in SourceScan.text(_t,path).split("\n"):
 			line = line.strip_edges()
 			if line.begins_with("static func ") or line.begins_with("func ") or not line.contains("_base("):
 				continue
-			var tags := SourceScan.search(self, line, NAMED)
+			var tags := SourceScan.search(_t,line, NAMED)
 			var tag: RegExMatch = null if tags.is_empty() else tags[0]
 			(described.get_or_add(path, []) as Array).append(tag.get_string(1) if tag != null and tag.get_string(1) != "" else "none")
-	check("explicit type in every descriptor", _same(described, DESCRIPTORS),
+	_t.check("explicit type in every descriptor", _same(described, DESCRIPTORS),
 		"each hazard descriptor names its type: %s" % [described])
 
 
@@ -196,7 +190,7 @@ func _check_factories() -> void:
 			var at := args.find("threat_type")
 			if at < 0 or at >= args.size() - (method["default_args"] as Array).size():
 				loose.append("%s.%s(%s)" % [path.get_file(), method["name"], ", ".join(args)])
-	check("no default type", loose.is_empty(),
+	_t.check("no default type", loose.is_empty(),
 		"every telegraph, hazard and enemy factory takes the attack type as a required argument; loose: %s" % [loose])
 
 
@@ -207,7 +201,7 @@ func _check_sounds() -> void:
 		var wav := SfxBank.stream(id)
 		if not SfxBank.has_recipe(id) or Synth.wav_peak(wav) < 0.1:
 			bad.append(id)
-	check("warn sounds", bad.is_empty(), "each type's warn sound has its own non-silent recipe; failing %s" % [bad])
+	_t.check("warn sounds", bad.is_empty(), "each type's warn sound has its own non-silent recipe; failing %s" % [bad])
 
 
 func _check_combat() -> void:
@@ -242,7 +236,7 @@ func _check_combat() -> void:
 		var node = tags.get(key)
 		got[key] = Threat.Type.keys()[node.type] if node != null and Threat.valid(node.type) else "missing"
 	var lift_harmless: bool = tags["warden pulse"] != null and not tags["warden pulse"].is_hostile() and tags["warden core"] != null and tags["warden core"].is_hostile()
-	check("combat attacks tagged", _same(got, want) and slam_has_flight and lift_harmless,
+	_t.check("combat attacks tagged", _same(got, want) and slam_has_flight and lift_harmless,
 		"live combat telegraphs carry their audited types %s; the leap slam draws the miniboss's flight: %s; the Warden's lift ring is a harmless field and its core ring a threat: %s"
 			% [got, slam_has_flight, lift_harmless])
 
@@ -273,5 +267,5 @@ func _check_boss() -> void:
 				for family in want:
 					if h.attack_id.begins_with(family):
 						got[family] = Threat.Type.keys()[h.type] if Threat.valid(h.type) else "unset"
-	check("boss attacks tagged", _same(got, want) and grouped,
+	_t.check("boss attacks tagged", _same(got, want) and grouped,
 		"Brindle's hazards carry their audited types %s, each attack in group %s and the amber drone pad out of it: %s" % [got, Threat.GROUP, grouped])
