@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s (six bot children at once at a fixed 90 fps)
+# smoke: solo timeout=360s (six bot children at a fixed 90 fps, one fewer at once than the machine has cores)
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -19,7 +19,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # tree_play_test plays all 16 builds per class. Nothing here measures feel.
 
 const SEEDS := [0, 1, 2, 3, 4, 5]
-const TIMEOUT_S := 240.0
+const CHILDREN_BUDGET_S := 300.0
 const WORLD_ONE_PAIRS := {
 	"pylon_engineer": ["s_static_flutter", "s_rail_lance"],
 	"runner_gunner": ["r_fan_hammer", "r_big_iron"],
@@ -39,7 +39,8 @@ func _run() -> void:
 	var jobs := []
 	for seed_number in SEEDS:
 		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "args": ["--seed=%d" % seed_number]})
-	var results := ChildRuns.run(jobs, TIMEOUT_S)
+	var parallel := _parallel()
+	var results := ChildRuns.run(jobs, CHILDREN_BUDGET_S / ceili(float(SEEDS.size()) / parallel), parallel)
 	for i in results.size():
 		var s := ChildRuns.summary(results[i])
 		var ok: bool = results[i]["code"] == 0 and String(s["verdict"]).ends_with(": PASS") and s["errors"].is_empty()
@@ -101,3 +102,9 @@ func _check_world_one_pairs() -> int:
 			failures += 1
 		print("[world_one %s depth-1 pair] d1=%s d2=%s -> %s" % [pilot, seen_d1.keys(), seen_d2.keys(), "PASS" if pair_ok else "FAIL"])
 	return failures
+
+
+# One core stays free for the parent and the box; a child at a fixed fps gets slower, not wrong, when
+# it shares a core, so the cap is about time.
+static func _parallel() -> int:
+	return clampi(OS.get_processor_count() - 1, 1, SEEDS.size())
