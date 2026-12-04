@@ -708,9 +708,7 @@
     "sketches/core-loop/src/core/stage_defs.gd:parts_listed",
     "sketches/core-loop/src/core/stage_defs.gd:synergy_in_play",
     "sketches/core-loop/src/core/stage_defs.gd:world_of",
-    "sketches/core-loop/src/core/stage_defs.gd:worlds",
-    "sketches/core-loop/tools/park_graph.gd:_pay",
-    "sketches/core-loop/tools/park_graph.gd:_within"
+    "sketches/core-loop/src/core/stage_defs.gd:worlds"
   ],
   "L27": [
     "sketches/core-loop/src/boss/boss_card.gd",

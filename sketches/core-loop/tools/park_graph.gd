@@ -1125,7 +1125,7 @@ static func pockets(graph, park: Dictionary, rows_only := false) -> Dictionary:
 			role = "risk"
 		elif EVENT_KINDS.has(act["activity"]):
 			role = "event"
-		var pay := _pay(act.get("pay", {}))
+		var pay := Placement.pay(act.get("pay", {}))
 		rows.append({"id": String(act["id"]), "role": role, "kind": String(act["activity"]),
 			"site": String(act["site"]), "at": act["at"], "pay_at": act["at"], "pay_rarities": pay["rarities"], "pay_named": pay["named"]})
 	var hidden := _hidden_row(park)
@@ -1269,21 +1269,13 @@ static func target_lines(ruling_rows: Dictionary) -> PackedStringArray:
 
 
 
-static func _pay(pay: Dictionary) -> Dictionary:
-	return Placement.pay(pay)
-
-
-static func _within(rarities: Array, allowed: Array) -> bool:
-	return Placement.within(rarities, allowed)
-
-
 static func _pay_ladder(rows: Array) -> Array:
 	var out := []
 	for row in rows:
 		if row["role"] != "hidden" and row["pay_rarities"].is_empty():
 			out.append(_breach(row["id"], "pay", "no pay.rarities and no named part the parts table knows"))
 	var online := _role(rows, "online")
-	if not online.is_empty() and not online["pay_rarities"].is_empty() and not _within(online["pay_rarities"], PAY_ONLINE):
+	if not online.is_empty() and not online["pay_rarities"].is_empty() and not Placement.within(online["pay_rarities"], PAY_ONLINE):
 		out.append(_breach(online["id"], "pay", "the on-line part pays %s, want %s" % [_rarity_text(online), ", ".join(PAY_ONLINE)]))
 	var reward := _role(rows, "reward")
 	var risk := _role(rows, "risk")
@@ -1296,7 +1288,7 @@ static func _pay_ladder(rows: Array) -> Array:
 		near = reward
 	if not far["pay_rarities"].is_empty() and far["pay_rarities"] != PAY_FAR:
 		out.append(_breach(far["id"], "pay", "the larger detour (%s m) pays %s, want %s only" % [_m(far["detour_m"]), _rarity_text(far), ", ".join(PAY_FAR)]))
-	if not near["pay_rarities"].is_empty() and not _within(near["pay_rarities"], PAY_NEAR):
+	if not near["pay_rarities"].is_empty() and not Placement.within(near["pay_rarities"], PAY_NEAR):
 		out.append(_breach(near["id"], "pay", "the smaller detour (%s m) pays %s, want within %s" % [_m(near["detour_m"]), _rarity_text(near), ", ".join(PAY_NEAR)]))
 	return out
 
@@ -1909,8 +1901,8 @@ static func drawn_rules(graph, map, specs: Array, trade: Dictionary, from_line: 
 			if graph.flags(n) & ParkGraph.LINE != 0:
 				out.append(_breach(entry.id, "route", "footprint cuts line"))
 				break
-		var pay: Dictionary = _pay(spec.pay)
+		var pay: Dictionary = Placement.pay(spec.pay)
 		var allowed: Array = PAY_FAR if from_line[spec.node] == far else PAY_NEAR
-		if not _within(pay.rarities, allowed):
+		if not Placement.within(pay.rarities, allowed):
 			out.append(_breach(entry.id, "pay", "pay ladder"))
 	return out
