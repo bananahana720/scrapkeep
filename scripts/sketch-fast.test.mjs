@@ -57,6 +57,7 @@ import {
   plan,
   referrers,
   selectTests,
+  baseTexts,
   timingsFromReceipt,
   DEFAULT_ESTIMATE_MS,
   usableBaseRun,
@@ -530,6 +531,211 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   assert.equal(picked.has("tests/posture_bands_reactor_test.gd"), false);
   assert.deepEqual(unmapped, ["src/movement/ball.gd"]);
   assert.equal(selectTests(index, []).picked.size, 0);
+});
+
+const STAND_INS = {
+  ...GUARD,
+  "src/actor.gd": "extends Node3D\n\nfunc flash() -> void:\n\tpass\n",
+  "src/enemy.gd":
+    'extends "res://src/actor.gd"\n\nfunc is_dead() -> bool:\n\treturn false\n\n\n@warning_ignore("unused_parameter") func knock(force: float) -> void:\n\tpass\n\n\nstatic func charging() -> bool:\n\treturn false\n',
+  "tests/doubles/enemy_double.gd":
+    "extends Node\n\nvar spawned := 0\n\n\nclass Fake:\n\textends Node3D\n\n\tfunc is_dead() -> bool:\n\t\treturn false\n\n\tstatic func flash() -> void:\n\t\tpass\n\n\tfunc _private() -> void:\n\t\tpass\n\n\nfunc spawn() -> Node3D:\n\treturn Fake.new()\n",
+  "tests/doubles/sub_double.gd":
+    'extends "res://src/enemy.gd"\n\nfunc spawned_by_test() -> void:\n\tpass\n',
+  "tests/doubles/lone_double.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc _hidden() -> void:\n\tpass\n",
+  "tests/support/top_fake.gd":
+    "extends Node\n\nfunc is_dead() -> bool:\n\treturn false\n\n\nfunc knock(_force: float) -> void:\n\tpass\n",
+  "tests/support/harness.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/direct_test.gd": 'const D := preload("res://tests/doubles/enemy_double.gd")\n',
+  "tests/through_test.gd": 'const H := preload("res://tests/support/harness.gd")\n',
+  "tests/namer_test.gd":
+    'const D := preload("res://tests/doubles/enemy_double.gd")\nconst R := preload("res://src/rows.gd")\n',
+  "tests/sub_test.gd": 'const S := preload("res://tests/doubles/sub_double.gd")\n',
+  "tests/lone_test.gd": 'const L := preload("res://tests/doubles/lone_double.gd")\n',
+  "tests/top_test.gd": 'const T := preload("res://tests/support/top_fake.gd")\n',
+  "tests/unrelated_test.gd": "extends SceneTree\n",
+};
+const ROWS = "extends Node\n\nfunc read(enemy) -> void:\n\tenemy.flash()\n";
+const rowsPicks = (head, before, extra = {}) => {
+  const index = files({ ...STAND_INS, "src/rows.gd": head, ...extra });
+  const options = before === undefined ? {} : { before: new Map([["src/rows.gd", before]]) };
+  return selectTests(index, ["src/rows.gd"], options).picked;
+};
+const keys = (picked) => [...picked.keys()].sort();
+
+test("a changed script that newly calls a method a stand-in lacks picks every test that loads the stand-in at tier 2", () => {
+  const head = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(head, ROWS);
+  const why =
+    "src/rows.gd newly calls charging, which the stand-in tests/doubles/enemy_double.gd lacks";
+  for (const test of ["tests/direct_test.gd", "tests/through_test.gd"])
+    assert.deepEqual(picked.get(test), { tier: 2, why }, test);
+  assert.deepEqual(picked.get("tests/top_test.gd"), {
+    tier: 2,
+    why: "src/rows.gd newly calls charging, which the stand-in tests/support/top_fake.gd lacks",
+  });
+  assert.deepEqual(picked.get("tests/namer_test.gd"), { tier: 1, why: "names src/rows.gd" });
+  assert.deepEqual(keys(picked), [
+    "tests/direct_test.gd",
+    "tests/folder_guard_test.gd",
+    "tests/namer_test.gd",
+    "tests/through_test.gd",
+    "tests/top_test.gd",
+  ]);
+  assert.equal(
+    rowsPicks(ROWS + "\tenemy.knock(1.0)\n", ROWS).get("tests/direct_test.gd")?.why,
+    "src/rows.gd newly calls knock, which the stand-in tests/doubles/enemy_double.gd lacks",
+  );
+});
+
+test("a fresh call the stand-in defines, a call the base already made, or no base text picks only today's tests", () => {
+  const today = ["tests/folder_guard_test.gd", "tests/namer_test.gd"];
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  assert.deepEqual(keys(rowsPicks(ROWS + "\tenemy.is_dead()\n", ROWS)), today);
+  assert.deepEqual(keys(rowsPicks(ROWS + "\tenemy.unknown()\n", ROWS)), today);
+  assert.deepEqual(keys(rowsPicks(charging, charging)), today);
+  assert.deepEqual(keys(rowsPicks(charging)), today);
+  const index = files({ ...STAND_INS, "src/rows.gd": charging });
+  assert.deepEqual(
+    [...selectTests(index, ["src/rows.gd"], { before: new Map([["src/other.gd", ROWS]]) }).picked],
+    [...selectTests(index, ["src/rows.gd"]).picked],
+  );
+});
+
+test("a stand-in fakes a script through that script's res:// parent, and a double that extends the script never lacks what it inherits", () => {
+  const charging = ROWS + "\tif enemy.charging():\n\t\tpass\n";
+  const picked = rowsPicks(charging, ROWS);
+  assert.equal(picked.has("tests/direct_test.gd"), true);
+  assert.equal(picked.has("tests/sub_test.gd"), false);
+  assert.equal(picked.has("tests/lone_test.gd"), false);
+  const orphaned = rowsPicks(charging, ROWS, {
+    "src/enemy.gd": STAND_INS["src/enemy.gd"].replace(
+      'extends "res://src/actor.gd"',
+      "extends Node",
+    ),
+  });
+  assert.equal(orphaned.has("tests/direct_test.gd"), false);
+});
+
+test("a fresh call with no stand-in in the tree fails rather than picking nothing", () => {
+  const index = files({
+    ...GUARD,
+    "src/enemy.gd": STAND_INS["src/enemy.gd"],
+    "src/rows.gd": ROWS + "\tenemy.knock(1.0)\n",
+    "tests/doubles/lone_double.gd": STAND_INS["tests/doubles/lone_double.gd"],
+  });
+  assert.throws(
+    () => selectTests(index, ["src/rows.gd"], { before: new Map([["src/rows.gd", ROWS]]) }),
+    /no class body under tests\/doubles or tests\/support fakes a src or tools script/,
+  );
+  assert.deepEqual(keys(selectTests(index, ["src/rows.gd"]).picked), [
+    "tests/folder_guard_test.gd",
+  ]);
+});
+
+test("baseTexts reads each changed script's base code from one git diff and skips new, moved and unchanged scripts", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-base-texts-"));
+  try {
+    const run = (...args) => git(args, { cwd: dir });
+    const put = (rel, text) => {
+      mkdirSync(path.dirname(path.join(dir, "sketches/core-loop", rel)), { recursive: true });
+      writeFileSync(path.join(dir, "sketches/core-loop", rel), text);
+    };
+    run("init", "-q", "-b", "main");
+    run("config", "user.email", "test@example.invalid");
+    run("config", "user.name", "Test");
+    run("config", "commit.gpgsign", "false");
+    const open = "extends Node\n\nfunc a() -> void:\n\tpass";
+    const dashes =
+      "extends Node\n-- not a header\n+++ not one either\nvar kept := 1\nvar gone := 2\n";
+    const noted = "extends Node\nvar x := 1 # an old note\n";
+    put("src/open.gd", open);
+    put("src/dashes.gd", dashes);
+    put("src/noted.gd", noted);
+    put("src/old.gd", "extends Node\nfunc moved() -> void:\n\tpass\n");
+    put("src/same.gd", "extends Node\n");
+    put("src/uid_only.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://aaaa\n");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "base");
+    const base = run("rev-parse", "HEAD");
+    put("src/open.gd", open + "\n\nfunc b() -> void:\n\tpass\n");
+    put(
+      "src/dashes.gd",
+      dashes
+        .replace("-- not a header\n", "++ added at the top\n")
+        .replace("var gone := 2\n", "var added := 3"),
+    );
+    put("src/noted.gd", noted + "var y := 2\n");
+    put("src/new.gd", "extends Node\n");
+    put("src/uid_only.gd.uid", "uid://bbbb\n");
+    run("mv", "sketches/core-loop/src/old.gd", "sketches/core-loop/src/moved.gd");
+    run("add", "sketches");
+    run("commit", "-q", "-m", "head");
+    const rels = [
+      "src/open.gd",
+      "src/dashes.gd",
+      "src/noted.gd",
+      "src/new.gd",
+      "src/moved.gd",
+      "src/same.gd",
+      "src/uid_only.gd",
+    ];
+    const diffs = git(["diff", "--no-renames", "-U999999", base, "HEAD"], { cwd: dir });
+    assert.match(diffs, /^--- not a header$/m);
+    assert.match(diffs, /^\+\+\+ added at the top$/m);
+    let calls = 0;
+    const texts = baseTexts(base, rels, {
+      cwd: dir,
+      spawn: (...args) => {
+        calls++;
+        return spawnSync(...args);
+      },
+    });
+    assert.equal(calls, 1);
+    const code = (rel, text) => indexFromFiles(new Map([[rel, text]])).files.get(rel);
+    assert.deepEqual(
+      [...texts].sort(([a], [b]) => a.localeCompare(b)),
+      [
+        ["src/dashes.gd", code("src/dashes.gd", dashes)],
+        ["src/noted.gd", code("src/noted.gd", noted)],
+        ["src/open.gd", code("src/open.gd", open)],
+      ],
+    );
+    assert.equal(texts.get("src/open.gd").endsWith("\tpass"), true);
+    assert.equal(texts.get("src/noted.gd").includes("an old note"), false);
+    assert.equal(baseTexts("no-such-ref", []).size, 0);
+    assert.throws(() => baseTexts("no-such-ref", rels, { cwd: dir }), /git diff .* failed/);
+    const outside = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-fast-no-repo-"));
+    try {
+      assert.throws(() => baseTexts(base, rels, { cwd: outside }), /git diff .* failed/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("baseTexts fails on a diff it cannot read rather than guessing a base text", () => {
+  const printed = (stdout) => () => ({ status: 0, stdout, stderr: "" });
+  const header =
+    "diff --git a/x b/x\n--- a/sketches/core-loop/src/a.gd\n+++ b/sketches/core-loop/src/a.gd\n";
+  for (const [stdout, error] of [
+    ["stray line\n", /before any file header/],
+    [`${header}@@ -1 +1 @@\n-a\n+b\n@@ -9 +9 @@\n-c\n`, /inside the hunk of src\/a\.gd/],
+    [`${header}@@ -1 +1 @@\n-a\n\n+b\n`, /inside the hunk of src\/a\.gd/],
+    [
+      "diff --git a/x b/x\n--- a/other/a.gd\n+++ b/other/a.gd\n@@ -1 +1 @@\n-a\n+b\n",
+      /not under sketches\/core-loop\//,
+    ],
+  ])
+    assert.throws(() => baseTexts("base", ["src/a.gd"], { spawn: printed(stdout) }), error, stdout);
+  assert.deepEqual(
+    [...baseTexts("base", ["src/a.gd"], { spawn: printed(`${header}@@ -1 +1 @@\n-a\n+b\n`) })],
+    [["src/a.gd", "a\n"]],
+  );
 });
 
 test("canaries are the cheapest timed tests that load the whole game", () => {
