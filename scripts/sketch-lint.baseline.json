@@ -412,8 +412,6 @@
     "sketches/core-loop/tests/attack_facts_enemy_test.gd",
     "sketches/core-loop/tests/boss_pickup_asset_test.gd",
     "sketches/core-loop/tests/boss_plate_test.gd",
-    "sketches/core-loop/tests/bot_cadence_band_test.gd",
-    "sketches/core-loop/tests/bot_skill_bar_test.gd",
     "sketches/core-loop/tests/brindle_flume_ride_sounds_test.gd",
     "sketches/core-loop/tests/cableway_hanger_test.gd",
     "sketches/core-loop/tests/camera_aim_rest_test.gd",

@@ -6,6 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -568,15 +569,20 @@ func _check_active_hand() -> void:
 
 func _check_tarn_deaf_bot_source() -> void:
 	# Mirrors scripts/challenge/gates-lib.mjs AUDIO_READS \bbeat\b rule over non-comment code.
-	var src: String = FileAccess.get_file_as_string("res://tools/bot_driver.gd")
+	var paths: Array[String] = ["res://tools/bot_driver.gd"]
+	for m in SourceScan.search(_t, SourceScan.text(_t, paths[0]), "preload\\(\"(res://tools/[a-z0-9_]+\\.gd)\"\\)"):
+		paths.append(m.get_string(1))
+	_t.check("the deaf-bot scan reads bot_driver.gd and the tools scripts it preloads",
+		paths.has("res://tools/bot_cadence.gd"), "read %s" % [paths])
 	var re := RegEx.new()
 	re.compile("(?i)\\bbeat\\b")
 	var hits: Array[String] = []
-	var lines := src.split("\n")
-	for idx in lines.size():
-		var code := _strip_gd_comment(lines[idx])
-		if re.search(code) != null:
-			hits.append("L%d: %s" % [idx + 1, code.strip_edges()])
+	for path in paths:
+		var lines := SourceScan.text(_t, path).split("\n")
+		for idx in lines.size():
+			var code := _strip_gd_comment(lines[idx])
+			if re.search(code) != null:
+				hits.append("%s L%d: %s" % [path.get_file(), idx + 1, code.strip_edges()])
 	_t.check("tools/bot_driver.gd has zero non-comment beat reads (deaf-bot instrument)",
 		hits.is_empty(), "found %s" % [hits])
 
