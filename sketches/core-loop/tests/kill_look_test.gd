@@ -29,9 +29,7 @@ func _vfx() -> Vfx:
 	vfx.root = Node3D.new()
 	root.add_child(vfx)
 	root.add_child(vfx.root)
-	vfx._build_glyphs()
-	vfx._build_bursts()
-	vfx._build_fx()
+	vfx.build_effects()
 	return vfx
 
 
