@@ -8,15 +8,19 @@ Safe to rerun: it overwrites r<N>-<unit>.md beside the other briefs and nothing 
 Two shapes of unit: one that runs no Godot (scripts and pages), and one that
 changes the game's tree and runs `npm run sketch:fast` once.
 """
+import json
 import pathlib
 import re
 import runpy
+import subprocess
 import sys
 
 ROUND, BASE = sys.argv[1:3]
 assert re.fullmatch(r"[0-9]+", ROUND), "pass the round number first"
 assert re.fullmatch(r"[0-9a-f]{40}", BASE), "pass the full 40-character SHA of origin/entropy/gate"
 OUT = pathlib.Path(__file__).resolve().parent.parent
+FROZEN = json.loads(subprocess.run(["git", "show", f"{BASE}:scripts/ci/dated-records.json"], cwd=OUT, capture_output=True, text=True, check=True).stdout)["frozen"]
+assert FROZEN, "scripts/ci/dated-records.json at the base lists no frozen page"
 
 LONG = (
     "Never end your turn while a command you started still runs. Your shell tool may stop a command after ten minutes. "
@@ -43,7 +47,8 @@ STANDING = (
     "2. **A pattern narrower than the language.** A pattern for a declaration must allow `static` and an annotation on the same line: start it with `(?m)^\\s*(?:static\\s+|@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*`.\n"
     "3. **A forwarding copy left behind.** When you move a function or a constant, delete the old one and change its callers. Keep a one-line forwarder only for a caller outside the folders you may change, and name that caller.\n"
     "4. **A test weakened in passing.** When a signature changes or gains an optional argument, read every test that calls it and confirm each still exercises what its label says.\n"
-    "5. **An edited record.** Never edit a dated record of past work, not even a path that moved: ledgers, receipts, wave memos, the survey files, entries in `sketches/core-loop/DESIGN-NOTES.md`, and dated specs such as `design-v3/SKILL-BAR.md`, `design-v3/FEEL-READABILITY.md`, `design-v3/pilots/*.md` and `research/comps/*.md`. Live pages you do keep current: `ARCHITECTURE.md`, `CONTRACTS.md`, `VISUAL-LANGUAGE.md` and every `SEAMS.md`.\n"
+    "5. **An edited record.** Never edit a dated record of past work, not even a path that moved: ledgers, receipts, wave memos, the survey files, entries in `sketches/core-loop/DESIGN-NOTES.md`, and dated specs such as `design-v3/SKILL-BAR.md`, `design-v3/FEEL-READABILITY.md`, `design-v3/pilots/*.md` and `research/comps/*.md`. Live pages you do keep current: `ARCHITECTURE.md`, `CONTRACTS.md`, `VISUAL-LANGUAGE.md` and every `SEAMS.md`. "
+    "The pre-push hook and CI refuse any change to a page listed as frozen in `scripts/ci/dated-records.json` (`node scripts/dated-records.mjs`), even a path that moved: today " + ", ".join(f"`{p}`" for p in FROZEN) + ".\n"
     "6. **A stray file committed.** Stage files by name. Never `git add -A` or `git add .`: your checkout may hold an untracked `node_modules` link.\n"
     "7. **A test filter that matched nothing or everything.** `npm run sketch:fast` refuses an argument it does not know. Each `--test` takes one pattern matched against the test file's name, and each is its own argument: `--test unit_suite_test --test boss_owners_test`. A `--test` replaces the tests the call would have picked from your changed files; it never adds to them, so the call that qualifies your unit carries no `--test`.\n"
     "8. **A grown list.** `scripts/sketch-lint.baseline.json` only shrinks. If it conflicts when you merge, keep the integration branch's blocks and remove only what `npm run sketch:lint` says no longer offends.\n"
@@ -111,6 +116,11 @@ GODOT_CHECKS = (
 )
 
 UNITS = runpy.run_path(str(pathlib.Path(__file__).with_name(f"units-r{ROUND}.py")), init_globals=dict(BASE=BASE, DELETE=DELETE, NODE_CHECKS=NODE_CHECKS, GODOT_CHECKS=GODOT_CHECKS))["UNITS"]
+
+for unit, u in UNITS.items():
+    asked = " ".join(u[k] for k in ("body", "done", "flight"))
+    named = sorted(p for p in FROZEN if p in asked and p not in u.get("frozen_named", ()))
+    assert not named, f"{unit}: the brief names frozen dated pages {named}; reword it, or list them in frozen_named when the brief only tells the writer to leave them"
 
 for unit, u in UNITS.items():
     text = HEAD.format(unit=unit, base=BASE, long=LONG, standing=STANDING, **u)
