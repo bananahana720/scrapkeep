@@ -44,11 +44,11 @@ func _pure() -> void:
 	var banned := RegEx.create_from_string("(?i)placeholder|todo|coming soon|!")
 	var wordy := true
 	for kind in kinds:
-		var words: String = Sandbox.where_met(kind) + Sandbox.name_of(kind)
+		var words: String = Sandbox.where_met(kind) + Roster.name_of(kind)
 		wordy = wordy and Sandbox.where_met(kind).length() > 12 and banned.search(words) == null
 	_t.check("every kind says where it turns up, in plain words", wordy, "where_met")
-	_t.eq("the horn enemy is the Shift Boss on screen, whatever its id", Sandbox.name_of("foreman"), "Shift Boss")
-	_t.eq("a kind with no name of its own reads as its id in words", Sandbox.name_of("boom_tender"), "Boom Tender")
+	_t.eq("the horn enemy is the Shift Boss on screen, whatever its id", Roster.name_of("foreman"), "Shift Boss")
+	_t.eq("a kind with no name of its own reads as its id in words", Roster.name_of("boom_tender"), "Boom Tender")
 	_t.check("a kind with an old job says it before how to beat it", Sandbox.line_of("chaser").begins_with("Was a pipe pig") and Sandbox.line_of("chaser").ends_with(String(Roster.row("chaser")["line"])), Sandbox.line_of("chaser"))
 	_t.eq("a kind with no job yet shows its line alone", Sandbox.line_of("miniboss"), String(Roster.row("miniboss")["line"]))
 	var saved := Profile.new("user://camp_sandbox_test_unsaved.json")
