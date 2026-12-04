@@ -3,25 +3,6 @@ extends SceneTree
 const PlayWatch := preload("res://src/core/play_watch.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The play watch's rows, each made to fire and each given the look-alike that must not fire
-# (src/core/play_watch.gd). The world 1 run test and the sitting notes judge a run by "no wedged
-# row, no fell row, no blank row", so a watch that had gone quiet would pass them: this is the
-# proof that it still speaks. No game is built: the watch reads a stand-in with the same few
-# members it reads off the game, so each fault is planted exactly and the file runs in under a second.
-#   fell    a rescue from under the floor, and from off the map; not a long move over the floor,
-#           not a blink, not the placing of the ball as a run starts
-#   wedged  at rest on the ground against a wall-steep contact; not on a floor-flat contact
-#   hung    at rest off the ground
-#   stuck   STUCK_S inside STUCK_M while moving; not while frozen
-#   re-arm  the same fault within REARM_M writes one row, further away a second
-#   blank   an empty objective plate for BLANK_S of play, once a stretch; not on the victory lap,
-#           not outside play
-#   objective  one row a plate change
-#   bar     a hull bar off the hull for BAR_S of play, once a stretch; not a bar that catches up
-#           sooner, not one within BAR_OFF, not one reading off after a long gap, not outside play
-# Evidence limit: the stand-in is not the game. That the game's own members still carry these
-# names is what sitting_notes_test (a real game, a real stuck row) and world1_run_test hold.
-
 const TICK := 1.0 / 90.0
 
 
@@ -72,7 +53,6 @@ class Run:
 	var max_hp := 100.0
 
 
-# A flat map 1 km square with its floor at height 0.
 class Terrain:
 	func contains(p: Vector3) -> bool:
 		return absf(p.x) <= 500.0 and absf(p.z) <= 500.0
@@ -122,7 +102,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# A new stand-in and a watch on it, two ticks into play (the first tick only takes the stage).
 func _fresh(state := "stage") -> void:
 	_game = Stand.new()
 	_game.flow.now = state
@@ -212,7 +191,6 @@ func _rest() -> void:
 	var hung: Array = _of("hung")
 	_t.check("at rest off the ground is one hung row", hung.size() == 1 and _count("wedged") == 0 and hung[0]["grounded"] == false, "%s" % [hung])
 
-	# SA-F2: a pylon engineer mounted on a pylon rests in the air by choice.
 	_fresh()
 	_game.player.state.velocity = Vector3.ZERO
 	_game.player.state.grounded = false
@@ -222,7 +200,6 @@ func _rest() -> void:
 	_game.player.kit.mounted = false
 	_step(second)
 	_t.check("and off the mount, at rest in the air, is hung again", _count("hung") == 1, "%d rows" % _count("hung"))
-	# The mount's seconds count nothing toward stuck: off it and rolling on the spot, stuck waits its full time.
 	_fresh()
 	_game.player.kit.mounted = true
 	_step(int(PlayWatch.STUCK_S / TICK) + 2)
@@ -294,7 +271,6 @@ func _bar() -> void:
 	for i in 4:
 		_watch.read_text(1.0)
 	_t.check("a bar that shows the hull is never a bar row", _count("bar") == 0 and _watch.bar_off_max == 0.0, "%d rows, longest %s s" % [_count("bar"), _watch.bar_off_max])
-	# A stretch is timed from the first reading that found the bar off: three readings are 2 s.
 	_game.run.hp = 50.0
 	for i in 3:
 		_watch.read_text(1.0)
@@ -306,8 +282,6 @@ func _bar() -> void:
 	for i in 5:
 		_watch.read_text(1.0)
 	_t.check("nor is a bar within %.2f of the hull" % PlayWatch.BAR_OFF, _count("bar") == 0 and _watch.bar_off_max == 2.0, "%d rows, longest %s s" % [_count("bar"), _watch.bar_off_max])
-	# One reading off the hull after a long gap (the frame a pause lifts, before the HUD has drawn
-	# again) is one reading, not the gap: a healthy game must never write this row.
 	_game.hud.shown = 1.0
 	_watch.read_text(30.0)
 	_game.hud.shown = 0.5

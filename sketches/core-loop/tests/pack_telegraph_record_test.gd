@@ -1,23 +1,6 @@
 # smoke: timeout=300s (one full attack and recovery per pack kind)
 extends SceneTree
 
-# SQ1 pack telegraph record (W13-INTEGRATION-3.md SQ1): every pack-kind attack has one
-# record (pre-shoot, recovery, cooldown, radius, marker class, band class) in
-# src/combat/telegraph_record.gd.
-# - Structure: one row per pack kind, fields filled and finite, a known marker class and
-#   band class, pre-shoot at or above the reaction floor, and a pre-shoot outside its class
-#   band only with a logged reason.
-# - The record matches the code: a counter.gd kind's pre-shoot is its warn_seconds and its
-#   cooldown is rest_seconds less the shared recovery; the three other pack kinds retain
-#   their existing warning and cycle constants.
-# - Ordinary attacks read one recovery value: every pack kind's recovery read is
-#   TelegraphRecord.RECOVERY, and one live attack per kind ends in a recovery that lasts
-#   RECOVERY within one tick, standing still, with no new warning inside it. The report
-#   prints each kind's recovery before (the record's recovery_before) and after (measured).
-# - Warden attacks sit on the listed exception set: every warden-group ATTACK_ROWS id is on
-#   it, and no pack attack is.
-# - LEGIBILITY section 2's pack list equals the record on every kind.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -34,11 +17,8 @@ const LEGIBILITY_PATH := "res://design-v3/LEGIBILITY.md"
 const SPEED := 8
 const BASE_TICKS := 90
 const OFFSET := Vector3(12.0, 0.0, 0.0)
-# The ballast heavy holds its rim instead of closing on the ball, so it stands in its slam reach.
 const BALLAST_OFFSET := Vector3(3.5, 0.0, 0.0)
 const FRAME_LIMIT := 1500
-# Standing: a hover unit settles a few centimetres after a dive; a walk would cover
-# walk_speed x RECOVERY, about 2.9 m.
 const STILL := 0.25
 
 var _game
@@ -66,9 +46,6 @@ func _boot() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
-	# The ball is held still, so world 1's silt boils arm under it. In about 1 run in 12 one erupted
-	# beside a recovering swarm, and its knock scattered the drones (swarm_remnant.knock), which read
-	# as the pack moving and warning in its recovery. Only the pack's own tail is measured here.
 	ChallengeDials.set_overrides({"hazard.boil_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]})
 	_game.ctx.rng.seed = 11
 	_game.player.source = Intent.Scripted.new()
@@ -87,7 +64,6 @@ func _boot() -> void:
 	Engine.max_physics_steps_per_frame = SPEED * 2
 	Engine.time_scale = float(SPEED)
 	await _frames(2)
-	# The step a node is handed, time scale included.
 	_tick = root.get_physics_process_delta_time()
 	var ctx = _game.ctx
 	_ball_at = ctx.terrain.drop_point(ctx.terrain.spawn_point(1).x, ctx.terrain.spawn_point(1).z, 1.05)
@@ -97,11 +73,8 @@ func _pack_kinds() -> Array:
 	var kinds: Array = []
 	for id in Roster.ROWS:
 		var kind := String(id)
-		# The Warden, the vault and the miniboss keep their own records; a row with no
-		# telegraph (the Linker, the Foreman) never attacks.
 		if kind in ["warden", "vault", "miniboss"] or int(Roster.row(kind)["telegraph"]) < 0:
 			continue
-		# A kind whose row has no telegraph never attacks (the Splitter only buds its pods).
 		if int(Roster.row(kind).get("telegraph", 0)) == -1:
 			continue
 		if kind in ["chaser", "lobber"] or _game.combat.fleet.makes(kind):
@@ -112,8 +85,6 @@ func _pack_kinds() -> Array:
 func _finite(v) -> bool:
 	return (typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT) and is_finite(float(v))
 
-
-# --- Structure ---------------------------------------------------------------------------
 
 func _structure(kinds: Array) -> void:
 	_test.check("shared recovery constant", _finite(_record.RECOVERY) and float(_record.RECOVERY) > 0.0,
@@ -155,12 +126,9 @@ func _structure(kinds: Array) -> void:
 			"record %.2f s, shared %.2f s" % [_record.recovery(kind), _record.RECOVERY])
 
 
-# --- The record against the code -------------------------------------------------------
-
 func _spawn(kind: String):
 	_game.player.reset_to(_ball_at)
 	var at: Vector3 = _ball_at + (BALLAST_OFFSET if kind == "ballast_heavy" else OFFSET)
-	# The mind hand braces against the ball's top habit; give it one to read.
 	if kind == "mind_hand":
 		_game.combat.fleet.habits.add("ram", 5.0)
 	return _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
@@ -214,7 +182,6 @@ func _warning(enemy, swarm) -> bool:
 	return enemy.phase != Counter.Phase.ROAM
 
 
-# One live attack per pack kind: measure its actual standing tail, including every drone.
 func _recovery(kind: String) -> Dictionary:
 	_phases.clear()
 	var enemy = _spawn(kind)
@@ -256,13 +223,11 @@ func _recovery(kind: String) -> Dictionary:
 				if swarm == null and p[1] == "recover":
 					ended = int(p[0])
 			if ended >= 0:
-				# A Dispatcher's landed chaser is a new unit with its own attack, not part of the tail.
 				for unit in get_nodes_in_group("enemy"):
 					if not unit.has_meta("dispatched_by"):
 						positions[unit] = unit.global_position
 				if _recovering(enemy, swarm):
 					frames = 1
-					# An expired cycle must still be unable to start another attack in the tail.
 					if enemy is Lobber:
 						enemy._clock = Lobber.CYCLE - _tick * 0.5
 					if swarm != null:
@@ -338,8 +303,6 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 	_test.check(kind + " stands still and starts nothing in recovery", float(m["seconds"]) > 0.0 and float(m["drift"]) <= STILL and not bool(m["warned_inside"]),
 		"drift %.3f m (at most %.2f), warned inside %s" % [m["drift"], STILL, m["warned_inside"]])
 
-
-# --- Exceptions and LEGIBILITY ---------------------------------------------------------
 
 func _exceptions() -> void:
 	var warden_ids: Array = []

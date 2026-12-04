@@ -1,6 +1,4 @@
 # smoke: solo
-# 2026-10-12 FIXTURE-ADAPT: 5f95fb5 parsed a killed child's truncated JSON into Dictionary and never quit.
-# 2026-10-12 R2/m6: malformed child records are skipped safely and fail trace integrity with a verdict.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -10,7 +8,6 @@ const FIELDS := ["position", "velocity", "scrap", "enemies", "warden_integrity",
 
 
 func _initialize() -> void:
-	# If an unexpected script error aborts initialization, the pending exit still fails closed.
 	quit(1)
 	var t := T.new("presentation_random_guard_test")
 	var scratch := OS.get_environment("TMPDIR")

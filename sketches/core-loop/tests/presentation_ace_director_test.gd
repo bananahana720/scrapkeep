@@ -8,19 +8,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The audio director's side of the ACE band (src/presentation/audio.gd), on the dummy
-# driver: the director's own pump renders the band against a controlled transport, so the
-# handover between the ACE band and the synth is checked in transport samples and output.
-#   - title to run: no main-thread frame over 50 ms while the stems load and stage 1 starts;
-#   - a launch out of the Warden's break plays the piece through the flight and hands to the
-#     synth on the landing's beat, with no silent stretch (Andrew's ruling, 2026-09-28);
-#   - a launch out of a level or Warden mode (an unsealed stage's gate) hands to the synth
-#     at once, so the launch riser sounds;
-#   - the synth band fades in when it un-mutes instead of stepping;
-#   - engine.grid is released in the same call that ends the band;
-#   - the ring deepens by a step per skip, and only when the ring is deep enough.
-# Transport truth and measured levels only; the feel is Andrew's to judge in play.
-
 const FRAME_LIMIT_MS := 50.0
 const BEAT := 20512
 
@@ -71,7 +58,6 @@ func _process(_delta: float) -> bool:
 			if _audio.sound_ready and _audio.ace != null and _audio.ace.mode == "menu":
 				_step = 1
 		1:
-			# The title's worker result has already been adopted by the menu. With the title_a pack on disk the title row resolves to it (audio.gd), so any title variant counts.
 			var preloaded: bool = _audio.ace.ready() and _audio.ace.manifest.get("theme") in ["title", "title_a", "title_b"] \
 				and _audio._ace_loaded_from == _audio._ace_from and _audio._ace_task == -1
 			_events.run_started.emit("arc_caster")
@@ -104,8 +90,6 @@ func _run_checks() -> void:
 	_deepen()
 
 
-# Renders the director's pump in blocks; every block's ACE and synth output is appended to
-# acc when it is given. Returns the transport sample reached.
 func _advance(frames: int, block := 512, acc: PackedVector2Array = PackedVector2Array(), collect := false) -> PackedVector2Array:
 	var left := frames
 	while left > 0:
@@ -152,7 +136,6 @@ func _peak(buf: PackedVector2Array, from: int, to: int) -> float:
 	return m
 
 
-# The unseal breaks the Warden mid-run; a bot's launch comes before the piece ends.
 func _launch_out_of_the_break() -> void:
 	var ace: Ace = _audio.ace
 	var engine = _audio.engine
@@ -200,7 +183,6 @@ func _launch_out_of_the_break() -> void:
 		"the directed flight and synth landing finish before Cable Reach's recorded bed")
 
 
-# The unsealed stage's gate: no piece, so the launch riser is the flight's music.
 func _launch_out_of_the_level() -> void:
 	_events.run_started.emit("arc_caster")
 	_flush()
@@ -272,7 +254,6 @@ func _deepen() -> void:
 		steps.append(_audio.queue_target)
 	var capped: bool = int(steps[-1]) <= capacity - 1024
 	var ok: bool = steps[0] == Ace.QUEUE_TARGET + 1024 and steps[1] == steps[0] and steps[2] == steps[0] + 1024 and capped
-	# A ring of the nominal 4410 frames leaves no room to deepen: the guard holds the target.
 	_audio._ring_capacity = 4410
 	_audio.queue_target = Ace.QUEUE_TARGET
 	_audio._skips_seen = 0
@@ -280,8 +261,6 @@ func _deepen() -> void:
 	ok = ok and _audio.queue_target == Ace.QUEUE_TARGET
 	_check("ring deepens per skip", ok, "a 0.1 s generator at 44.1 kHz reports %d frames available when empty; a skip each deepens the target %s (capped at %d); a 4410-frame ring stays at %d" % [
 		capacity, steps, capacity - 1024, _audio.queue_target])
-	# A frame's gap counts as a stall from half the queue: 16 and 30 ms deepen, 40 ms and up do
-	# not, and a deeper queue moves the line with it.
 	_audio.queue_target = Ace.QUEUE_TARGET
 	var stalls := [_audio._gap_is_stall(16000), _audio._gap_is_stall(30000), _audio._gap_is_stall(40000), _audio._gap_is_stall(70000), _audio._gap_is_stall(115000)]
 	_audio.queue_target = Ace.QUEUE_TARGET + 2048

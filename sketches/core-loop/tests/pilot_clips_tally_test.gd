@@ -1,7 +1,5 @@
 extends SceneTree
 
-# PE-TALLY, 2026-10-11: shipped clips and the real bus, PILOT-CLIPS section 7.2 items 1-11.
-# No synthetic animations. EXPECTED includes the final count assertion.
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")

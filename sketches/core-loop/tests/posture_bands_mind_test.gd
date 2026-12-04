@@ -1,8 +1,4 @@
 # smoke: solo timeout=360s (nine stage-5 bot runs in child processes at once; a loaded machine slows them)
-# 2026-10-13 WT-BANDS: re-pinned small 0.0 -> 101.5 s, grown 0.0 -> 42.7 s.
-# Three consecutive passing sweeps: small [101.5, 101.9, 96.1], grown [41.0, 42.7, 42.7].
-# Load start/end [18.73/13.18, 13.18/11.72, 5.45/12.19]. Both arms agree within 10 percent.
-# Earlier measurements remain in the WT-BANDS round 2 report. Bands and arms stay unchanged.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -13,24 +9,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The mind band (design-v3/wardens/mind.md section 7) on stage 5, the Hanging Isle's hand, with
-# the pendulum tilt live. The arms are posture_sweep.gd's: small (no start mass), grown (540)
-# and the camper, each on seeds 0, 1 and 2 with the pilots posture_bands_test.gd names. Every
-# run is its own process (this script with --arm), so a run repeats: the alpha table, the
-# skipper or camper bot, stage 5 entered as tools/bot_run.gd --from-stage does, and the stage's
-# Warden given the kind's driver (src/combat/warden_mind.gd). A fight runs from the later of the
-# bot's turn and its first contact to the break (posture_sweep.gd measure); a run that never
-# breaks counts as the cap. Bands: grown median 25 to 45 s, small median at least twice grown's,
-# the camper never breaks it; the measured medians are pinned below with the 10 percent tolerance
-# when three sweeps agree, else printed.
-# The Warden is a harpoon anchor here by default (KF-BOT, 2026-10-11): the bot's latch arm
-# (tools/bot_driver.gd _anchor_fight) fights it, so Ctrl hauls only in the stagger and every chunk comes from a
-# haul (the alpha rows set ram_shatters false). KF4_BANDS_ANCHOR=0 in the environment reruns the anchor-off arms
-# (the KF4 measurement below), KF4_BANDS_DRIVER=0 the no-driver arms. The alpha stage-5 Warden stands on the
-# ground until KD5 and KF8 hang it under the island, so this is the tilt on the ground, not the mounted fight:
-# the hand is never out of ram reach, so the latch arm only bites in the stagger (the jump beside the open point),
-# and the latch, drag and throw half of under_island is still not in the measured band.
-
 const SEEDS := [0, 1, 2]
 const PILOTS := {0: "pylon_engineer", 1: "runner_gunner", 2: "demolitions_caster"}
 const ARMS := {"small": {"policy": "skipper", "mass": 0}, "grown": {"policy": "skipper", "mass": 540},
@@ -38,41 +16,12 @@ const ARMS := {"small": {"policy": "skipper", "mass": 0}, "grown": {"policy": "s
 const STAGE := 5
 const CAP_S := 150.0
 const DRIVER_PATH := "res://src/combat/warden_mind.gd"
-# Pins (median fight seconds over the three seeds):
-# 2026-10-11 (wave 13 KF-BOT, anchor on, base b2c6fa3 plus the latch arm): three sweeps on a loaded machine (load 38 to
-# 75); per seed small / grown / camper:
-#   sweep 1: small [150 (cap), 149.92, 150 (cap)] median 150.0; grown [122.19, 87.20, 121.41] median 121.4; camper all cap
-#   sweep 2: small [137.52, 126.02, 112.46] median 126.0; grown [107.90, 87.48, 111.72] median 107.9; camper all cap
-#   sweep 3: small [150 (cap), 150 (cap), 150 (cap)] median 150.0; grown [97.41, 94.88, 150 (cap)] median 97.4; camper all cap
-# The sweeps do not agree within 10 percent (grown 97.4 to 121.4 s, small 126.0 to 150 s), so no median is pinned
-# and the two pin checks are [report] prints (the KF2b pattern, posture_bands_reactor_test.gd). With the anchor on
-# the band misses further than without it: the body-line smash between staggers is gone. A stage-5 probe at 20 percent
-# lower plating and health (136 / 1000 against 170 / 1250, one sweep, not committed) gave grown 68.5 s of [85.82,
-# 68.47, 54.83] and small 150 s of [132.10, 150 (cap), 150 (cap)]: the ratio passes but grown stays over 45 s, so no
-# tune inside 20 percent reaches the band.
-# 2026-10-11 (wave 13 KF4, anchor off): measured 66.4 / 49.4 s (small/grown 1.34) with the tilt; the same arms with
-# no driver measured 78.6 / 41.5 s (1.89).
-# 2026-10-18 (Overpowered pays, #104, U1): the pin stays at Andrew's accepted 101.5 s. The 89.2 s re-pin (f472f71b)
-# was measured on cand/alpha-w16 b696fbbb; #104 leaves the Mind arms byte-identical to the stage base (the Mind is a stage
-# Warden, class-gated like the hive: small stays under class III and grown's ratios do not pass 1.5 at plating 170),
-# which measures 111.2 / 58.5 s (small /
-# grown) at 102324cd, inside the small tolerance. The grown miss is stage drift, not #104.
-# 2026-10-24 (base-cruise ruling, #424): re-pinned 101.5 -> 103.8 s, grown 42.7 -> 47.5 s on the tier_cruise tree,
-# seeds 0-2 small [76.97, 133.16, 103.75], grown [47.52, 67.28, 33.57]. The pre-change stage measured 144.5 / 52.7 on
-# the same seeds. Over 24 seeds (child runs, two or three at a time) small 109.2 s, grown 45.7 s, ratio 2.39. Grown sits
-# 0.7 s over the 25 to 45 s band on 24 seeds and 2.5 s over on these three; that band check stays red for the coordinator.
-# 2026-11-25 (W49-COMBAT, world 3 unparked on w49/combat-highdraft-mind with Highdraft 2-attack roster
-# and Stage 5 EventFamilies prewarm): measured seeds 0-2 small [106.77, 94.53, 137.03] median 106.8 s,
-# grown [63.48, 27.16, 19.29] median 27.2 s (inside 25..45 s band; matches base 6d64bb411bff grown
-# median 27.16 s), ratio 3.93x (>= 2.0x), camper 0/3 breaks. Re-pinned both medians per KNOWN-FAILING.tsv
-# with all design bands and 10% tolerance unchanged.
 const EXPECT_SMALL_S := 66.6
 const EXPECT_GROWN_S := 29.6
 const TOLERANCE := 0.10
 
 var _settings := {}
 var _bot_options
-# Child state.
 var _game
 var _driver
 var _run_seed := 0
@@ -93,8 +42,6 @@ func _initialize() -> void:
 		return
 	_parent()
 
-
-# ---- Parent ----------------------------------------------------------------------------
 
 func _parent() -> void:
 	var t := T.new("posture_bands_mind_test")
@@ -153,7 +100,6 @@ func _parent() -> void:
 	t.check("small takes at least twice grown's time (median)", grown > 0.0 and small >= 2.0 * grown,
 		"small %.1f s, grown %.1f s, ratio %.2f" % [small, grown, small / grown if grown > 0.0 else 0.0])
 	t.eq("the camper never breaks it", broke.get("camper", -1), 0)
-	# The WT-BANDS pins are live after three agreeing sweeps (header).
 	if EXPECT_SMALL_S > 0.0:
 		t.check("small median within 10 percent of the pin", absf(small - EXPECT_SMALL_S) <= TOLERANCE * EXPECT_SMALL_S,
 			"small %.1f s, pin %.1f s" % [small, EXPECT_SMALL_S])
@@ -168,8 +114,6 @@ func _parent() -> void:
 		PostureSweep._remove_tree(folder)
 	quit(t.verdict())
 
-
-# ---- Child: one run ----------------------------------------------------------------------
 
 func _begin_child() -> void:
 	SimClock.ticks = true
@@ -217,7 +161,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# The stage's Warden becomes a park Warden: a harpoon anchor driven by the kind's file.
 func _attach() -> void:
 	if _attached or _game.run.stage != STAGE:
 		return

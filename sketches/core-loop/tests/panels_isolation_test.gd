@@ -8,17 +8,6 @@ const Panels := preload("res://src/build/panels.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IL-01 isolation and director checks on a real Game, with 60 grey panels held:
-# 1. Panels are not parts: run.parts and its digest, the maker counts and a fixed-seed draw of
-#    gate offers (the offer weights) are byte-identical before and after the 60 panels.
-# 2. Director honesty: enemy health scale, rest scale and stage threat are unchanged, and a
-#    spawned chaser has the same health and damage with 60 panels as with none.
-# 3. The panels act: heft rose by 60 x PANEL_MASS, the build's tuning mods carry the steps,
-#    and the ball draws the plates.
-# 4. The run keeps them: a retry restores the stage-start list and pity count, and the entrance document
-#    round-trips the pickup order (a doc with an unknown panel is refused).
-# smoke: solo timeout=180s
-
 const START_TICKS := 30
 const GRANT := 60
 
@@ -95,7 +84,6 @@ func _check() -> void:
 	_t.near("area radius from five skirts", _game.tuning.add("area_radius"), 5 * 0.35, 0.0001)
 	_t.check("ball draws the plates", build.panel_shell.shown_count() == GRANT and build.panel_shell.draw_calls() <= Panels.ROWS.size(),
 		"%d plates in %d draw calls" % [build.panel_shell.shown_count(), build.panel_shell.draw_calls()])
-	# The entrance document round-trips the pickup order; an unknown id is refused.
 	var doc: Dictionary = run.to_entrance_doc()
 	var copy = RunState.new(null, 1)
 	_t.check("doc round-trips panels", copy.from_entrance_doc(doc) and Array(copy.panels) == Array(run.panels), "%d panels" % copy.panels.size())
@@ -104,7 +92,6 @@ func _check() -> void:
 	_t.check("doc refuses an unknown panel", RunState.validate_entrance_doc(bad) != "", RunState.validate_entrance_doc(bad))
 	var empty_doc: Dictionary = RunState.new(null, 1).to_entrance_doc()
 	_t.check("a run with no panels writes no panels key", not empty_doc.has("panels"), str(empty_doc.keys().size()))
-	# A retry rewinds to the stage-start list (empty here) and the plates follow.
 	build.dropper.dry = 5
 	_game.flow.retry_stage()
 	_t.eq("retry restores the stage-start pity", build.dropper.dry, 0)

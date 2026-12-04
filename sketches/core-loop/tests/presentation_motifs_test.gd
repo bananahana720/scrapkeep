@@ -9,11 +9,6 @@ const Audio := preload("res://src/presentation/audio.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The leitmotif table (SOUND-STORY.md section 2) resolves every id the sound story
-# names, with the notes it names; the class rows' W5 ids bake; every new cue has a
-# recipe and the pitched ones follow the live key; the new band layers enter on their
-# thresholds. Engine state and buffers, not ears.
-
 const STORY_IDS := ["sable", "rivet", "kest", "fleet", "reactor", "swarm", "mind"]
 const NEW_CUES := ["sable_arpeggio", "rivet_hihat_roll", "kest_low_thump", "sable_ready", "rivet_ready", "kest_ready",
 	"sable_break", "rivet_break", "kest_break", "fleet_motif", "reactor_tick", "reactor_erupt", "swarm_buzz", "swarm_lock",
@@ -38,7 +33,6 @@ func _initialize() -> void:
 	var quote: Array = Harmony.mind_quote("sable").map(func(c: Array): return c[1])
 	_t.check("the Mind quotes wrong", quote == [62, 59, 55, 52, 47], "Sable inverted, last note a semitone flat: %s (D B G E B)" % [quote])
 
-	# A class row names its leitmotif (`motif`); its ready and break cues are built from it.
 	var unbaked: Array = []
 	for def in ClassDef.all():
 		if Harmony.motif(def.motif).is_empty():

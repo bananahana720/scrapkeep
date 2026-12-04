@@ -1,21 +1,11 @@
 extends SceneTree
 
-# 2026-10-12 (PC-KEST round 4): every Kest cue uses live-key admission and row gain.
-
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The set piece in the music (design-v3/SKILL-BAR.md section 4, "Music" and "Duration"),
-# wave P-B unit B3, 2026-10-10. The flight rounds to whole beats inside 1.6 to 3.2 s at every
-# tempo, 2.4 s with the music off; a full meter adds one intensity layer at the next bar line
-# (a layer added, never a swap); the wind-up opens the launch build; the landing drops within
-# one beat of touchdown, on the grid; the lift releases with the drop or a cancel; the set
-# piece reads its beat from the band. Engine state on the dummy driver; the ACE band is not
-# loaded here, so its pressure step is read from the value audio would send.
 
 var _t := T.new("presentation_ultimate_music_test")
 var _game
@@ -94,8 +84,6 @@ func _run() -> void:
 	var beat: float = float(ult.beat_seconds.call()) if ult != null and ult.beat_seconds.is_valid() else -1.0
 	_t.check("07 the set piece reads its beat from the band", absf(beat - 60.0 / engine.bpm()) < 0.0001, "beat %.4f s, band %.1f BPM" % [beat, engine.bpm()])
 
-	# A level ACE band that ended for the flight keeps its sequencer: an off-mode stub stands
-	# in for it, so the lift it holds can be read after the landing (fix round, 2026-10-11).
 	var ace_stub := AceSequencer.new("")
 	_audio.ace = ace_stub
 	ev.ultimate_ready.emit("ult_default")
@@ -138,9 +126,6 @@ func _run() -> void:
 	engine.render(Harmony.BAR + Harmony.STEP)
 	_t.check("16 a bail cancels the build and releases the lift", not engine.building() and not engine.ultimate_lift)
 
-	# --- A retry: the lift follows the restored meter (fix round, 2026-10-11) --------------
-	# The handlers the stage_entered connection calls, ultimate's first; emitting the bus fact
-	# would restart the stage.
 	var stage: int = _game.ctx.run.stage
 	ult.meter.locked = false
 	ult.meter.reset()
@@ -174,7 +159,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# 2026-10-11 (PC-KEST): Kest's motif stinger, low root and eighth-note roll join B3's cases.
 func _kest_music() -> void:
 	var bank = load("res://src/presentation/sfx_bank.gd")
 	_t.eq("Kest peak motif is 62, 57, 53", bank.kest_score("raid_kest_stinger").map(func(e): return e[1]), [62, 57, 53])

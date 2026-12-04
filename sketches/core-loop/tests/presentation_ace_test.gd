@@ -2,32 +2,11 @@ extends SceneTree
 
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 
-# The ACE band (src/presentation/ace_sequencer.gd) on the packaged Spillway stems, driven
-# by the facts the audio director hands it. Simulated time drives a virtual device that
-# pulls an AudioStreamGenerator in fixed periods, as the POC test does (core-loop-v3-seq
-# 43453ab), so get_skips() counts Godot's own underrun path. Transport truth and measured
-# levels only; the feel is Andrew's to judge in play.
-#   - fallback: a missing manifest or stem names the file and the sequencer stays unready;
-#   - section changes land on the bar (or the manifest's beat) of the section sounding;
-#   - the build wraps 16 -> 9 natively: the audio after the wrap is bar 9, not bar 1;
-#   - contacts drop on the next beat: gap and drop reach the device no later than the POC's;
-#   - zero skips over 180 s at QUEUE_TARGET with the Warden cycling, steady and hitched;
-#   - each held-breath style's kick band in the open against the build;
-#   - the break set piece plays through untouched by the game;
-#   - a change asked on the grid or inside a join gets the whole join on the next grid point;
-#   - a request inside a begun join leaves no silence, and stop and start_level fade a begun
-#     join over the ramp they were asked for;
-#   - stop_at plays a section to a sample and fades from there.
-# Needs tools/ace/package_music.py to have run: without the Oggs the audio checks SKIP.
-
 const FRAME_US := 26000.0
 const GEN_BUFFER := 0.1
 const SIM_SECONDS := 180.0
 const HITCH_US := 24000.0
 const HITCH_EVERY := 97
-# The POC's receipts at 44.1 kHz and QUEUE_TARGET 3072 (fdf8cd1): contact to gap audible
-# 49..82 ms. Its drop waited for a 172 BPM beat; the Warden's is 129, so the drop is held
-# to its own beat plus the same ring: the wait to the beat, then the ring and GEN_LEAD.
 const POC_GAP_MS_MAX := 82.0
 const KICK_HZ := 120.0
 
@@ -56,11 +35,9 @@ func _initialize() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# A package with no manifest, and a manifest whose stems are gone: each names the file.
 func _fallback() -> void:
 	var none := Ace.new("res://tests/no_such_package/manifest.json")
 	var dir := OS.get_user_data_dir().path_join("ace_fallback_test")
-	# The fallback fixture owns this folder; clear a previous interrupted run first.
 	DirAccess.remove_absolute(dir.path_join("manifest.json"))
 	DirAccess.make_dir_recursive_absolute(dir)
 	var src := ProjectSettings.globalize_path(Ace.MANIFEST)
@@ -84,9 +61,6 @@ func _enters(seq, from := 0) -> Array:
 	return seq.events_log.filter(func(e: Array) -> bool: return e[0] == "enter" and int(e[1]) >= from)
 
 
-# Calm from 0; pressure rises mid-bar (travel on the bar); the drop-line commit mid-bar
-# (pivot on the bar, build one pivot-clip bar later: the pivot is a 129 bar); telegraph and open mid-bar (each on the
-# next 129 beat, keeping the bar's beat); closed (build on the next bar, at its bar 9).
 func _bar_locked() -> void:
 	var seq := Ace.new()
 	var calm: Dictionary = seq.clips["calm"]
@@ -149,8 +123,6 @@ func _bar_locked() -> void:
 	_check("section changes bar-locked", ok, "; ".join(rows) + "; misses %d, short reads %d" % [seq.misses, seq.short_reads])
 
 
-# The build from bar 1 through its end: the frames after the wrap are the file's bar 9
-# decoded fresh, not bar 1.
 func _build_wrap() -> void:
 	var seq := Ace.new()
 	var build: Dictionary = seq.clips["build"]
@@ -175,7 +147,6 @@ func _build_wrap() -> void:
 		start, wrap_at, d9, d1, v.pos, int(build["loop_offset"]) + 8192])
 
 
-# The three stems of a clip decoded fresh from file sample from, at the full profile's gain.
 func _decoded(seq, clip_id: String, from: int, n: int) -> PackedVector2Array:
 	var clip: Dictionary = seq.clips[clip_id]
 	var sum := PackedVector2Array()
@@ -197,8 +168,6 @@ func _max_diff(a: PackedVector2Array, b: PackedVector2Array) -> float:
 	return m
 
 
-# 180 s on the virtual device: the Warden cycles closed, telegraph, open every 6 s after
-# the commit, and a contact every ~7.37 s drops. QUEUE_TARGET is held by the pump.
 func _contacts_and_skips() -> void:
 	var runs := []
 	var ok := true
@@ -263,7 +232,6 @@ func _device_run(period: int, hitch_us: float) -> Dictionary:
 				var at: int = seq.drop_now()
 				contacts += 1
 				var beat: int = seq.grid_beat
-				# The next beat with room for the drop's 10 ms fade-in (441 frames).
 				if at > head and at - head < beat + 441:
 					pending.append({"t": t_game, "head": head, "at": at, "gap": -1.0, "wait": (at - head) * 1000.0 / Ace.RATE})
 				next_contact += 7370011.0
@@ -306,8 +274,6 @@ func _entered(seq, name: String, at: int) -> bool:
 	return false
 
 
-# Per style: 8 bars of build from its bar 9, then the open for 4 bars. Kick band (< 120 Hz)
-# RMS of the open against the build, on the drums stem alone and on the whole mix.
 func _breath_levels() -> void:
 	var rows := {}
 	for style in Ace.BREATHS:
@@ -360,10 +326,6 @@ func _kick_db(buf: PackedVector2Array) -> float:
 	return 10.0 * log(maxf(sum / maxi(buf.size(), 1), 1e-20)) / log(10.0)
 
 
-# The break at the next bar, then return and home, each on the previous one's end; every
-# Warden fact, contact, pressure swing and second break during it changes nothing. After
-# home the shelf plays on in calm from the same clip, with no new entry. A break under a
-# drop waits for the drop's end.
 func _set_piece() -> void:
 	var seq := Ace.new()
 	var calm: Dictionary = seq.clips["calm"]
@@ -415,17 +377,6 @@ func _set_piece() -> void:
 	_check("break set piece plays through", ok, rows + "; broken under a drop: %s (want %s)" % [seq2, want2])
 
 
-# Changes asked on the grid itself or inside the join before it (the fix-round timing
-# findings): each lands on the next grid point with its whole 10 ms join, never on the
-# sample it was asked, so no two entries share a sample and no edge is a one-frame cut.
-#   - telegraph asked during the pivot's hold (the follow runs at the build's commit);
-#   - a contact exactly on a beat;
-#   - pressure up during home (the follow runs at the release);
-#   - a telegraph scheduled on a beat under the drop, then the unseal: the break still
-#     enters on a bar of the drop's grid;
-#   - start_level while the pivot sounds: the old section fades, calm gets its join, and
-#     no one-shot runs out with nothing after it;
-#   - misses stay 0 at block 997 (a fading one-shot ending on its follower is no miss).
 func _joins() -> void:
 	var join := 441
 	var rows := []
@@ -449,7 +400,6 @@ func _joins() -> void:
 		and int(tele[0][1]) == build_at + wbeat
 	ok = ok and tele_ok
 	rows.append("telegraph asked in the pivot hold: %s (build %d, telegraph one beat later %d)" % [got.map(func(e): return "%s@%d" % [e[2], e[1]]), build_at, build_at + wbeat])
-	# A contact exactly on a beat of the telegraph's grid.
 	_render_to(seq, seq.next_beat(seq.clock + 1), 997)
 	seq.set_warden_state("closed")
 	var head := seq.clock
@@ -457,7 +407,6 @@ func _joins() -> void:
 	var drop_ok: bool = drop_at == head + wbeat
 	ok = ok and drop_ok
 	rows.append("contact on the beat at %d drops at %d (want the next beat %d)" % [head, drop_at, head + wbeat])
-	# Under the drop, after its one-bar hold: a telegraph on a beat, then the unseal.
 	_render_to(seq, drop_at + wbar + wbeat + 3000, 997)
 	seq.set_warden_state("telegraph")
 	var tele_pending: int = int(seq.pending.get("at", -1)) if seq.pending.get("section", "") == "telegraph" else -1
@@ -467,7 +416,6 @@ func _joins() -> void:
 	var brk_ok: bool = tele_pending > 0 and posmod(tele_pending - drop_at, wbar) != 0 and brk.size() == 1 and posmod(int(brk[0][1]) - drop_at, wbar) == 0
 	ok = ok and brk_ok
 	rows.append("telegraph pending at %d under the drop, then broken: break at %s (a drop bar: %s)" % [tele_pending, brk.map(func(e): return e[1]), brk_ok])
-	# Pressure up during home: travel waits for the release and then a full join.
 	var home: Array = _enters(seq, drop_at).filter(func(e): return e[2] == "home")
 	if not home.is_empty():
 		_render_to(seq, int(home[0][1]) + cbar, 997)
@@ -485,7 +433,6 @@ func _joins() -> void:
 			same += 1
 	ok = ok and same == 0 and seq.misses == 0
 	rows.append("%d entries, %d closer than the join; misses %d" % [all.size(), same, seq.misses])
-	# A restart while the pivot sounds.
 	var re := Ace.new()
 	re.start_level(0)
 	_render_to(re, cbar + 1000, 997)
@@ -501,7 +448,6 @@ func _joins() -> void:
 	_check("joins never shorter than 10 ms", ok, "; ".join(rows))
 
 
-# The longest run of frames whose two channels are both under 1e-5.
 func _longest_silence(buf: PackedVector2Array) -> int:
 	var run := 0
 	var longest := 0
@@ -521,7 +467,6 @@ func _peak(buf: PackedVector2Array, from: int, to: int) -> float:
 	return m
 
 
-# Under a drop, a telegraph pending off the bar; the unseal lands inside its begun join.
 func _drop_with_telegraph(seq) -> int:
 	var cbar := int(seq.clips["calm"]["bar"])
 	var wbar := int(seq.clips["build"]["bar"])
@@ -537,13 +482,10 @@ func _drop_with_telegraph(seq) -> int:
 	return drop_at
 
 
-# A begun join is a section already entered from the listener's side: the old one fades
-# out under it. A request that cancels it must not leave the fade with nothing after it.
 func _begun_joins() -> void:
 	var rows := []
 	var ok := true
 	var join := 441
-	# 1. The unseal inside a begun telegraph join: no silent stretch until the break's bar.
 	var seq := Ace.new()
 	var wbar := int(seq.clips["build"]["bar"])
 	var drop_at := _drop_with_telegraph(seq)
@@ -561,7 +503,6 @@ func _begun_joins() -> void:
 	ok = ok and hole_ok
 	rows.append("telegraph pending at %d (off the drop's bar %s, begun %s), unseal 200 frames into its join: break at %d, %d frames later; the longest silence from the unseal to 3000 frames into the break is %d frames (a hole ran %d before the fix)" % [
 		tele_at, off_bar, begun, break_at, break_at - tele_at, silent, break_at - tele_at])
-	# 1b. The drop-line commit inside a begun travel join: the pivot's bar is not silent either.
 	var c := Ace.new()
 	var cbar := int(c.clips["calm"]["bar"])
 	c.start_level(0)
@@ -577,7 +518,6 @@ func _begun_joins() -> void:
 	var commit_ok: bool = c_begun and c_silent < 64 and pivot.size() == 1
 	ok = ok and commit_ok
 	rows.append("commit_warden inside a begun travel join (%d): longest silence %d frames, pivot at %s" % [travel_at, c_silent, pivot.map(func(e): return e[1])])
-	# 2. stop(ramp) and start_level on a begun join: the ramp asked is the ramp heard.
 	var st := Ace.new()
 	st.start_level(0)
 	_render_to(st, cbar + 3000, 997)
@@ -605,7 +545,6 @@ func _begun_joins() -> void:
 	var sl_ok: bool = sl_begun and calm_in.size() == 1 and int(calm_in[0][1]) == asked + join and mid_sl > 0.02
 	ok = ok and sl_ok
 	rows.append("start_level on a begun join at %d: a fresh level starts calm and enters %s (want %d, the whole join), the old join still sounds %.3f at 250..400 frames" % [asked, calm_in.map(func(e): return e[1]), asked + join, mid_sl])
-	# 3. stop_at: the section plays to the sample and fades from there.
 	var sa := Ace.new()
 	sa.start_level(0)
 	_render_to(sa, 2 * cbar + 5000, 997)

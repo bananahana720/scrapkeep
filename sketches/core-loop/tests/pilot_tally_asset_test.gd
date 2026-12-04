@@ -1,27 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-TALLY): the shell is now the Hoberman mecha (ROSTER-LOOK section 0, P-UNITS
-# PD-TALLY). Re-pinned only the shell half: slots trade glass for copper and the draw cap is the
-# registry exception (13); the glass-radius check becomes the lattice check (Core 0.95 to
-# 0.985 m) with machinery inside rule 6's 1.25 m; Flywheel.R/L keep 0.34 x 0.07 m and gain the
-# four window indices in vertex alpha; the sockets move with the mecha (ReaderExit to the
-# WeaponRing magazine, the card bays beside the right yoke, the drums to 3 and 9 o'clock over
-# the band, StampContact to the bottom), Grip.R/L become Control.Grip.R/L and the CardTab,
-# LapBar, Pedal and Trigger controls are pinned; the reader slot is the only class_accent.
-# The pilot half is unchanged.
-# 2026-10-11 (PD-TALLY fix round): the draw cap returns to the shell class's 10 (the gate
-# refused the 13-draw exception; now the registry's 11 for DrumBrackets). Both drums now share one mesh, Flywheel.R, spinning on their
-# common X axis (span 2 x 1.033 + 0.07 m); Flywheel.L is an empty at the left drum's centre.
-# 2026-11-23 (wave 46 unit E2-05): each drum's flanges are brass at alpha 0 with an index notch and
-# a charcoal index slot at alpha 0 (FLYWHEEL_MASKED), and DrumBrackets gains an index shoe per side
-# (BRACKET_VERTICES 136 to 232). Window alphas are unchanged; alpha 0 is the paint take mask.
-# 2026-11-23 (E2-05 pass 2; Andrew: the cutaway is the hero look, weapon reach lifted to 1.65 m,
-# bold and exaggerated): the drums grow to 0.68 x 0.16 m at X 1.18, Z 0.44 (DRUM below), the
-# brackets become one square beam each (BRACKET_VERTICES 232 to 208), and REACH is the lifted 1.65 m.
-# 2026-11-23 (E2-05 pass 2, held to the concept sheet 04-tally-heroic-cutaway-v2; reach 1.70 m): the
-# drums grow to 1.01 x 0.24 m at X 1.384, Z 0.28 (the largest carrier_bank_test's slope and wall
-# laws allow at that depth); three charcoal
-# timing bands on each tape and a bar across each face join the masked set (FLYWHEEL_MASKED 400 to
-# 592); each bracket is a riser and an arm, and the shoe a clamp over the rim (BRACKET_VERTICES 256).
 
 const PILOT := "res://assets/models/pilot_tally_anim.glb"
 const SHELL := "res://assets/models/world_one/shell_tally.glb"
@@ -66,15 +43,11 @@ const SOCKETS := {
 	"Control.Pedal.L": Vector3(-0.13, -0.62, -0.45),
 	"Control.Pedal.R": Vector3(0.13, -0.62, -0.45),
 }
-# Window k of a drum face carries vertex alpha WINDOW_ALPHA[k] (shell_tally.py header).
 const WINDOW_ALPHA := [0.2, 0.4, 0.6, 0.8]
 const BRACKET_VERTICES := 256
-# Flywheel.R's paint-proof vertices: both drums' brass flanges (352), index slots (48), timing
-# bands (144) and face bars (48).
 const FLYWHEEL_MASKED := 592
 const CORE_LIMIT := 0.985
 const REACH := 1.70
-# One drum: diameter and depth; both share Flywheel.R, outer faces 2 x 1.384 + 0.24 m apart.
 const DRUM := {"diameter": 1.01, "span": 3.008}
 
 var _failures := 0
@@ -126,7 +99,6 @@ func _to_root(node: Node, asset: Node) -> Transform3D:
 
 
 func _shell_node(asset: Node, name: String) -> Node:
-	# Godot sanitizes periods in non-bone glTF node names to underscores.
 	return asset.find_child(name.replace(".", "_"), true, false)
 
 
@@ -253,8 +225,6 @@ func _pilot(pilot: Node, document: Dictionary) -> void:
 
 
 func _shell(shell: Node, document: Dictionary) -> void:
-	# The registry exception sets the draws (DrumBrackets, its own mesh so the carrier bank tilts it); the
-	# shell class cap is 10 and the Hoberman pilot mecha cap 16 (docs/decisions.tsv w13-PD).
 	var draws := 10
 	var registry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/registry.json"))
 	for entry in registry.get("assets", []):
@@ -262,11 +232,7 @@ func _shell(shell: Node, document: Dictionary) -> void:
 			draws = int(entry.get("exception", {}).get("draws", draws))
 	_check("registry draw exception", draws == 11 and draws <= 16, "shell_tally exception %d draws, cap 16" % draws)
 	_budget("shell", shell, Vector3i(11000, 11600, draws), ["paint", "rubber", "class_accent", "copper"])
-	# The brackets paint on the paint surface in charcoal, as the Pod's folded rubber did; a rubber slot
-	# here would be a second draw and a different material from the base.
 	var brackets := shell.find_child("DrumBrackets", true, false) as MeshInstance3D
-	# Charcoal is tools/blender common.py "charcoal" 242a28 in linear vertex colour (0.018, 0.023, 0.021); every vertex of the
-	# one paint surface must carry it within 0.01 a channel, so a white bracket on paint fails.
 	var charcoal_ok := false
 	if brackets != null and brackets.mesh.get_surface_count() == 1:
 		var bracket_cols = brackets.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -281,8 +247,6 @@ func _shell(shell: Node, document: Dictionary) -> void:
 		and brackets.mesh.get_surface_count() == 1
 		and brackets.mesh.surface_get_material(0).resource_name == "paint",
 		"surfaces %d" % (brackets.mesh.get_surface_count() if brackets != null else -1))
-	# Paint take mask (PAINT_SHADER step(0.05, alpha)): the brackets' charcoal paint vertices carry alpha 0 so
-	# paint never tints them; every other paint vertex is 1 or a window index, exactly as before.
 	var masked := 0
 	var wheel_masked := 0
 	var bracket_alpha_ok := brackets != null
@@ -355,7 +319,6 @@ func _shell(shell: Node, document: Dictionary) -> void:
 		_check("flywheel diameter", absf(bounds.size.y - DRUM.diameter) < 0.001
 			and absf(bounds.size.z - DRUM.diameter) < 0.001 and absf(bounds.size.x - DRUM.span) < 0.0001,
 			"%s; wheel diameter %.2f m; span %.3f m" % [bounds.size, DRUM.diameter, DRUM.span])
-		# Pressure windows: one surface, four window indices in vertex alpha.
 		var found := {}
 		if wheel.mesh.get_surface_count() == 1:
 			var cols = wheel.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -376,7 +339,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# Scratch overrides load GLBs directly. Negative checks never alter delivered bytes.
 	var pilot_path := OS.get_environment("SCRAPKEEP_TEST_TALLY_PILOT")
 	if pilot_path.is_empty():
 		pilot_path = PILOT

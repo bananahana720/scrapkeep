@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Regression checks for World 2 blockers PF-41, PF-42, and PF-43:
-# - PF-41: Stage 4 park_sinkhole clears the overlapping sheer plateau pocket at (-78.9, -90.7, -2.9)
-#   with beveled anchor rows and open floor clearance.
-# - PF-42: Stage 3 park_pit headframe Warden sits in floor ram reach at low dwell, keeps all three
-#   hardpoints within 45 m rope reach at high dwell from collar floor/rim and tipple_deck, and pauses
-#   posture drain while lifted out of floor reach with no attached line (while draining normally at
-#   low dwell or outside engage reach).
-# - PF-43: Stage 4 park_sinkhole SwarmPoolFloor survives Warden break, floods smoothly flush to
-#   gallery_ring (y -100), frees cleanly on stage unload (zero leak), keeps permanent wall-side
-#   exit ramps flush <= -100, and seats reward gates at [0, 305] within CLIMB_TOLERANCE.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -80,7 +69,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(1)
 
-	# --- PF-42: Stage 3 park_pit headframe ---
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(30)
 	game.run.set_max_hp(99999.0)
@@ -104,8 +92,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 				worst_dist = maxf(worst_dist, vp.distance_to(high_hp))
 		t.check("PF-42: all headframe hardpoints at high dwell stay within 45 m rope range",
 			worst_dist <= ROPE_RANGE, "worst=%.2f m (limit %.1f m)" % [worst_dist, ROPE_RANGE])
-		# Posture drain pauses while hive is out of floor reach without an attached line (engaged inside reach),
-		# and resumes outside reach or at low dwell.
 		var driver = warden.mount_driver
 		warden._posture.posture = 50.0
 		warden._posture.idle = BossPosture.DRAIN_DELAY + 1.0
@@ -117,7 +103,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 		var scale_in := float(warden._posture.drain_rate_scale)
 		warden._posture.step(0.5)
 		var held_posture := float(warden.posture())
-		# Move ball far outside reach: drain must run normally so a remote camper cannot stall-abuse.
 		game.player.reset_to(Vector3(0.0, terrain.height(0.0, 150.0) + 1.0, 150.0))
 		driver.step(warden, 0.05)
 		var scale_far := float(warden._posture.drain_rate_scale)
@@ -128,11 +113,9 @@ func _check_pf42_and_pf43_runtime() -> void:
 		t.check("PF-42: posture drains normally outside engage reach",
 			scale_far == 1.0 and drained_posture < 49.0, "scale_far=%.2f drained=%.2f" % [scale_far, drained_posture])
 
-	# --- PF-41 terrain check + PF-43: Stage 4 park_sinkhole ---
 	game.flow.enter_stage(4, Vector3.ZERO, false)
 	await _frames(30)
 	game.run.set_max_hp(99999.0)
-	# Verify no +20 m sheer pocket exists within 5 m of (-78.9, -2.9).
 	var max_wedge_h := -INF
 	for dx in [-4.0, 0.0, 4.0]:
 		for dz in [-4.0, 0.0, 4.0]:
@@ -140,7 +123,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 	t.check("PF-41: terrain around (-78.9, -2.9) is clear of sheer +20 m pocket walls",
 		max_wedge_h < -85.0, "max_h=%.2f m (want < -85.0)" % max_wedge_h)
 
-	# Verify caisson_bowl center & permanent exit ramps stay <= -100.0.
 	var center_h: float = terrain.height(0.0, 350.0)
 	var ramp_max_h := maxf(terrain.height(-9.9, 331.5), terrain.height(9.9, 331.5))
 	var rim_max_h := maxf(terrain.height(-16.0, 319.0), terrain.height(16.0, 319.0))
@@ -148,7 +130,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 		absf(center_h - (-120.0)) < 0.5 and ramp_max_h < -100.0 and rim_max_h <= -99.8,
 		"center=%.2f ramp=%.2f rim=%.2f" % [center_h, ramp_max_h, rim_max_h])
 
-	# Verify reward gates at [0, 305] seat flush at y -100 with climb <= CLIMB_TOLERANCE.
 	var gates := RewardGates.new()
 	game.ctx.root.add_child(gates)
 	gates.setup(terrain)
@@ -168,22 +149,18 @@ func _check_pf42_and_pf43_runtime() -> void:
 			"fixed=%s climb=%.2f max_climb=%.2f min_y=%.2f spots=%s" % [plan.get("fixed", false), float(plan.get("climb", 99.0)), max_climb, min_y, plan.get("spots", [])])
 	gates.queue_free()
 
-	# Verify SwarmPoolFloor survives Warden break, floods to y -100, and frees cleanly on stage unload.
 	var s4_warden = game.flow.warden
 	if t.check("PF-43: stage 4 park_sinkhole fields sinkhole Warden", is_instance_valid(s4_warden) and s4_warden.mounting == WardenSwarm.SINKHOLE):
 		var s4_driver = s4_warden.mount_driver
-		# Place ball safely on gallery_ring so pool rise is not held.
 		game.player.reset_to(Vector3(0.0, -99.0, 305.0))
 		await _frames(3)
 		var slab: Node3D = s4_driver._slab
 		t.check("PF-43: SwarmPoolFloor exists before break", is_instance_valid(slab))
-		# Simulate final chunk break and Warden death/free.
 		s4_warden._posture.chunks = 0
 		s4_driver.on_chunk_lost(s4_warden, 0)
 		s4_warden.queue_free()
 		await _frames(5)
 		t.check("PF-43: SwarmPoolFloor stays alive after Warden break", is_instance_valid(slab))
-		# Step until swell (2 s) + rise (4*5 m at 5/3 m/s = 12 s) completes -> 15 s max.
 		var tick := 1.0 / Engine.physics_ticks_per_second
 		var flood_node := slab.get_node_or_null("PostBreakPoolFlood") if is_instance_valid(slab) else null
 		t.check("PF-43: PostBreakPoolFlood stepper attached on break", is_instance_valid(flood_node))
@@ -196,7 +173,6 @@ func _check_pf42_and_pf43_runtime() -> void:
 		t.check("PF-43: SwarmPoolFloor floods flush to gallery_ring (y -100) after break",
 			is_instance_valid(slab) and absf(final_top - (-100.0)) < 0.05 and absf(float(s4_driver.pool_floor) - (-100.0)) < 0.05,
 			"top=%.2f pool_floor=%.2f target=%.2f" % [final_top, float(s4_driver.pool_floor), float(s4_driver.pool_target)])
-		# Verify clean free on stage unload (zero leak).
 		game.events.stage_content_cleared.emit("test_unload")
 		await _frames(3)
 		t.check("PF-43: SwarmPoolFloor frees cleanly on stage unload", not is_instance_valid(slab))

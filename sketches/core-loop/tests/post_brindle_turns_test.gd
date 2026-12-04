@@ -6,14 +6,6 @@ const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const T := preload("res://tests/support/t.gd")
 
-# After Brindle falls, what the player reads takes turns (PF-19, W1-07). Two parts:
-#   rows   inside the shift log row, no two written pieces (card, caption, panels,
-#          stamp) are up at the same moment, in the full form and the short form
-#   live   world 2's entry after the rout: the world card, the shift log card, the SHIFT COMPLETE
-#          stamp, the shift log caption and a found B-side record card are each up alone, and every
-#          one of them shows (nothing is dropped)
-# Evidence limit: headless frames and the nodes' visibility, not how the order reads at the sitting.
-
 const ROWS := ["spillway_clear"]
 const LIVE_SECONDS := 22.0
 

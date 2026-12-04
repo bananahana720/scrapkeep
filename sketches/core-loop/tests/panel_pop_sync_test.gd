@@ -4,11 +4,6 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A pickup pop is on screen within 1.2 s of its sound (PF-19). Ten pickups in one tick, a frame
-# at a time: every one is counted in a pop that shows inside the window, and the pile folds into
-# one "+N" line. The planted control feeds the old unfolded queue: the tenth pop then shows 4.8 s
-# after its sound and the check must fail.
-
 const STEP := 1.0 / 60.0
 const WINDOW := PanelFx.POP_LIFE
 
@@ -32,7 +27,6 @@ class Ctx:
 	var events = null
 
 
-# Runs ten pickups of `ids` in one tick and returns [latest show delay, count total, lines].
 func _pile(ids: Array, fold: bool) -> Array:
 	var stub := Stub.new()
 	var ctx := Ctx.new()
@@ -44,7 +38,6 @@ func _pile(ids: Array, fold: bool) -> Array:
 		if fold:
 			fx._on_panel_gained(id, 1, Vector3.ZERO, false)
 		else:
-			# The planted control: the old queue, every pickup its own waiting pop.
 			fx._waiting.append([id, false])
 			fx._release()
 	var steps := int(6.0 / STEP)
@@ -73,7 +66,6 @@ func _initialize() -> void:
 	_t.eq("all ten pickups are counted", folded[1], 10)
 	var loose := _pile(ten, false)
 	_t.check("planted control: with folding off the tenth pop is late", loose[0] > WINDOW, "latest %.2f s" % loose[0])
-	# Mixed kinds fold into one generic line.
 	var mixed: Array = []
 	for i in 10:
 		mixed.append(Panels.ids()[i % 3])

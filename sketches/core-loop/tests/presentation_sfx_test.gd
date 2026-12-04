@@ -7,11 +7,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# Every fact on the bus has a sound. Each event kind's `sound` id bakes to a non-silent
-# 16-bit stream from a recipe written for it, presentation listens to every signal,
-# and the families mean what they say: danger sits lower than rewards, and the reward
-# ladder climbs inside the key the band plays in. Buffers, not speakers.
-
 const DANGER := ["hurt", "death", "enemy_arrive", "klaxon"]
 const REWARD := ["scrap_tick", "part_get", "kill_pop", "gate_through"]
 

@@ -1,28 +1,4 @@
 extends SceneTree
-# 2026-10-11 (PD-TARN fix round 3, docs/decisions.tsv 2026-10-11 w13-PD, Tarn 17): the Pod copper
-# fold is vetoed, so Pod keeps a copper surface beside paint (the lap bar is the ultimate control
-# and paint never tints it, ROSTER-LOOK section 6), and Tarn carries a documented 17-draw
-# exception to the 16 cap (four articulated two-surface jaws). The shell is pinned to exactly
-# SHELL_DRAWS surfaces and the registry exception must match it.
-# 2026-10-10 (PD-TARN fix round 2, the 16-draw cap in docs/decisions.tsv w13-PD): the pull drum
-# is symmetric and untextured, so it rides the Pod mesh and PullDrum becomes an empty at its
-# axle; the registry exception (16 draws) is the shell budget the check reads.
-# 2026-10-10 (PD-TARN fix round): each claw jaw is a paint body plus a class_accent tooth strip
-# (P-UNITS PD-TARN "jaw-tooth edges are the only class_accent"; hero.png bone jaws).
-# 2026-10-10 (PD-TARN): the shell is the Hoberman mecha (shell_tarn.py on shell_base.hoberman()):
-# sockets move to the claw arms' gap brackets (ClawPivot, ClawTip), the low rear pull drum
-# (PullExit) and the base's yokes (Control.Grip); the shell budget reads its registry exception
-# and the copper slot replaces glass; the envelope check becomes Core inside 0.985, every mesh
-# inside 1.25 and nothing past 1.0 below Y -0.6; the base's Pilot placeholder is an empty;
-# the blades ride WeaponRing. The pilot gains one mesh node, Cap, rigid on head, so the skin
-# check expects the Pilot and Cap meshes.
-# 2026-11-23 (W46 E2-04): heroic claws (Andrew: reach cap lifted to 1.75, bold and exaggerated)
-# hinge outboard of the cutaway plating at radius 1.16, 25 degrees above 3 and 9 o'clock with no
-# lean, so jaws and rams frame the ball from the chase camera; ClawPivot and ClawTip move there
-# and the envelope cap becomes the weapon reach cap, 1.75.
-# 2026-11-24 (W46 E2-04b): the claw mounts leave the Pod for one banked copper ClawHooks mesh,
-# so they tilt with the jaws against a wall (baked_bracket_reach_test); the blades join the
-# WeaponRing as its bare_metal surface, which keeps Tarn at 17 draws.
 
 const T := preload("res://tests/support/t.gd")
 const PILOT := "res://assets/models/pilot_tarn_anim.glb"
@@ -111,8 +87,6 @@ func _rig(scene: Node) -> void:
 	var clips: Array = Array(player.get_animation_list()) if player != null else []
 	clips.erase("RESET")
 	var wanted := CLIPS.keys()
-	# 2026-10-18: src/presentation/clips/tarn.json lists idle_loop only, so the GLB carries the seven
-	# kept clips plus that loop (it loops, by its _loop name).
 	wanted.append("idle_loop")
 	clips.sort()
 	wanted.sort()
@@ -152,7 +126,6 @@ func _rig(scene: Node) -> void:
 				for axis in 3:
 					error = maxf(error, got.basis[axis].distance_to(rest.basis[axis]))
 			_t.check("neutral " + clip + " at " + str(time), error < .0001, "bone-rest error %.7f" % error)
-		# Imported playback samples the full clip, including between exported keys.
 		var drift := 0.0
 		var grip := 0.0
 		var radius := 0.0
@@ -230,7 +203,6 @@ func _shell(scene: Node) -> void:
 	if pod == null or core == null:
 		return
 	for name in SOCKETS:
-		# Godot replaces periods in glTF node names; bone names retain their periods.
 		var node := pod.get_node_or_null(NodePath(name.replace(".", "_"))) as Node3D
 		_t.check("socket " + name, node != null and node.position.distance_to(SOCKETS[name]) < .0001, "named non-bone endpoint at " + str(SOCKETS[name]))
 	for side in ["R", "L"]:

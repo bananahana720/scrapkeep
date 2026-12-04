@@ -6,12 +6,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
-# The level themes and boss tiers, driven directly. Every theme and boss track renders
-# non-silent without clipping; the metric modulation lands on a beat boundary and
-# turns a half-note triplet at 172 into the quarter at 129; a theme switch happens on
-# the next downbeat; held at 172 the boss comes straight in; a boss kill cadences
-# home to the level at 172; the densest arrangement stays in its CPU budget.
-
 var _failures := 0
 
 
@@ -130,23 +124,10 @@ func _home() -> void:
 		"the kill cadences for two bars at 129 from beat %d, then the level returns at 172 on a beat (sample %d)" % [cadence, back])
 
 
-# The music's cost is judged against a fixed reference workload timed in the same
-# process right before and right after it. Contention from other runs on the machine
-# slows both sides alike, so their ratio holds; a heavier arrangement moves only the
-# music side. Each arrangement's ratio is the least of MEASURES paired runs. The
-# absolute cost per second of music is printed as information, against the old 80 ms.
 const MEASURES := 3
-# Calibrated alone on this machine (DESIGN-NOTES integration call 18): the densest
-# arrangement sits at about 85-90% of it.
 const RATIO_CAP := 0.21
-# 2026-11-17 (ruling eb, Mac gate; tests/support/platform_pin.gd): the Mac cap, 5 percent over its highest reading.
-# The Mac Studio (M5 Max, Godot 4.7.2) has no /proc, so _measure reads wall time there. Five runs on
-# w43/gate-mac-reds 30c61601, beside the posture sweeps (load average 21 to 33), read 0.204, 0.210, 0.214, 0.205 and
-# 0.205 (densest arrangement, least of three paired runs); the wave 43 gate read 0.211 to 0.215. Highest 0.215.
 const RATIO_CAP_MAC := 0.226
 const ABSOLUTE_NOTE_MS := 80.0
-# The reference: REF_VOICES fixed buffers mixed with a gain ramp into one block, the
-# shape of the engine's own inner mixing loop, REF_BLOCKS times.
 const REF_VOICES := 8
 const REF_BLOCKS := 1200
 const BLOCK := 735
@@ -158,8 +139,6 @@ func _cost() -> void:
 	var worst_runs: Array = []
 	var ref := _reference_buffer()
 	for spec in [["warden", 0, "drop"], ["brindle", 0, "3"], ["miniboss", 2, ""], ["level", 0, ""]]:
-		# A throwaway engine plays eight bars first, so notes rendered on first use (the
-		# game warms them on a worker behind stage 1) do not count as steady cost.
 		var runs: Array = []
 		for warm in MEASURES + 1:
 			var engine := MusicEngine.new()
@@ -192,8 +171,6 @@ func _cost() -> void:
 			% [name, worst, cap, MEASURES, shown, least_ms, least_ms / 10.0, ABSOLUTE_NOTE_MS])
 
 
-# This process's own CPU time for the work, where the OS reports it (Linux /proc), so
-# other agents' runs on a busy machine are not counted; wall time elsewhere.
 func _measure(work: Callable) -> float:
 	var cpu0 := _cpu_ms()
 	var t := Time.get_ticks_usec()
@@ -223,8 +200,6 @@ func _reference_ms(src: PackedFloat32Array) -> float:
 					dst[i] += src[i] * (g0 + (g1 - g0) * i * inv_n) * 0.7)
 
 
-# User plus system CPU of this process in ms, from /proc/self/stat (clock ticks of
-# 10 ms), or -1 where that file does not exist.
 func _cpu_ms() -> float:
 	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
 	if f == null:

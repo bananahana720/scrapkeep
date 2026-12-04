@@ -34,7 +34,6 @@ func _initialize() -> void:
 	var rivet := hero._contact_of({"class": "runner_gunner", "animator": animator}, "cast_line")
 	t.near("Rivet frame 6 rather than fallback frame 7", rivet.seconds * 30.0 + 1.0, 6.0)
 	t.check("Rivet cast_line never warned", not hero._warned.has("contact:runner_gunner:cast_line"))
-	# A malformed contact also takes the bounded fallback, and reports pilot, clip and table.
 	hero._pilot_tables["runner_gunner"] = {"clips": {"cast_line": {"contact": {"frame": 6}}}}
 	hero._contact_of({"class": "runner_gunner", "animator": animator}, "cast_line")
 	var warning: String = hero.lines.back()
@@ -42,8 +41,6 @@ func _initialize() -> void:
 	t.check("fallback warning names clip", "cast_line" in warning)
 	t.check("fallback warning names table", "src/presentation/clips/rivet.json" in warning)
 	t.check("fallback warning states time", "0.200" in warning)
-	# 2026-10-12 (W13 coordinator): 23 -> 25. Rivet and Tally ship tables (two more checks each);
-	# Sable's eleven new clips are held out under the clip stop rule, so her two clips fall back.
 	t.eq("stated check count", t.checks + 1, 25)
 	hero.free()
 	animator.free()

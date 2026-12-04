@@ -5,49 +5,9 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const PrimCensus := preload("res://tools/prim_census.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Rule (SG-13, the world 1 visual assets audit, 12 November 2026): nothing a player meets is drawn
-# from a Godot primitive mesh unless the pin says so. One skipper bot (seed 40317, the Pylon
-# Engineer, the park table) plays the dam, the flume and Brindle with tools/prim_census_run.gd, which
-# lists every primitive surface drawn; tools/prim_census.gd judges the list against
-# tools/prim_census_pin.tsv:
-#   new      a surface no pin row covers fails, named by owner, mesh, path and tick. Give it a model,
-#            or pin it as code with the reason it is meant to be a shape (a mark, a ring, an effect)
-#   stand-in an object still waiting for its model (the pin's BACKLOG row owes it) passes as a skip;
-#            with SCRAPKEEP_RELEASE_GATE=1 each one fails, the switch release_gate_placeholder_test reads
-#   stale    a stand-in row (built with its stage) that matched nothing fails: its model landed, so
-#            drop the row and the pin falls. W1-21 to W1-23 and W1-46 land that way. A stand-in-live
-#            row (an object only play spawns: cogs, an elite's crate, a reward gate) is never stale
-# Keys are one per owner, mesh and shape: a second primitive under a key already pinned is not seen.
-# The test is bot tier, so sketch:fast sends it to the bot shards and the wave gate runs it.
-# Control: the child hangs a BoxMesh on the first park activity (--prim-plant=1); the census must
-# call it new, so the test can fail. A second control hangs a bare gate under the reward gates in the frame a
-# scan reads, where a gate the Warden's kill opens enters before its deferred dressing: the census holds a
-# surface that young for one frame and must still list it new, so the settle rule cannot hide a bare gate.
-#
-# Default ride scope: one seed, one pilot, one table. A surface the run never builds (a stage-2 secret
-# this bot skips, a drop it never sees) is not judged; the whole tree is scanned every 30 ticks, so
-# what a stage builds counts whether or not the ball goes near it.
-
-# PRIM_SCOPE=all visits the named pilot, menu, shop, camp and event stations below.
-# PRIM_PLANT=camp_box makes only its camp-box assertion fail.
-
-# Receipt (scripts/gate/stand-ins-receipt.mjs, the world 1 done read's row no-code-stand-ins): the test ends with
-#   SUMMARY {"surfaces", "pinned", "stand_ins", "new", "stale", "plant"}
-# PRIM_PLANT=dam_box is the receipt's plant: the control box is judged as a real surface, a new code-built box the
-# pin does not cover, so the test must fail and name it. MIN_SURFACES is the least the run must count; fewer means
-# part of the world was not built.
-
 const SEED := 40317
 const PILOT := "pylon_engineer"
 const TIMEOUT_S := 840.0
-# 129 was measured on stage/alpha-w44 d313e95f3 (17 Nov 2026). Lowered to 127 on stage/alpha-w44 212fb8e0 (20 Nov 2026,
-# wave 44 close): the skipper clears stage 2 about 4,000 ticks faster after w44/brindle-bot-camera (30,835 vs 34,853 ticks,
-# 124 code, 3 stand-ins, 0 new, 0 stale), so two route/timing-dependent transient keys did not spawn on that run:
-#   site_markers.gd|QuadMesh|Presentation/SiteMarkers/Plume_cache__  (stage 2 cache plume at 800, 80)
-#   game.gd|CapsuleMesh|Node3D/DispatchPod  (stage 2 dispatcher drop pod)
-# It falls when a stand-in gets its model or a stage stops building a mark; a fall that is meant lowers this pin
-# (and PINNED_SURFACES in scripts/gate/stand-ins-receipt.mjs) in the same change, with the census line that went.
-# A fall nobody meant is a stage that was not built, and fails here.
 const MIN_SURFACES := 67
 
 var _areas := {}
@@ -106,8 +66,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# The judge on made-up rows: a covered code row, a stand-in, an unlisted row, a stale stand-in row,
-# and a malformed pin line.
 func _judge_rules() -> void:
 	var pin: Array[Dictionary] = [
 		{"owner": "beacon.gd", "mesh": "*", "shape": "*/Beacon/*", "kind": "code", "row": "-", "why": "x", "line": 1},
@@ -161,8 +119,6 @@ func _remove_tree(dir: String) -> void:
 	DirAccess.remove_absolute(dir)
 
 
-# These stations use the live game for the area census. Each station has its own
-# surface set, so a mesh seen at the title still counts if the shop also draws it.
 func _station(area: String, where: Node, ready: bool) -> void:
 	if not _t.check("station reached: " + area, ready and is_instance_valid(where)):
 		return
@@ -290,8 +246,6 @@ func _shop(game) -> void:
 	game.build.shop.leave()
 
 
-# Run the actual director on one authored row. The other rows cannot win its
-# random draw; its warning, landing, family visuals and published facts are real.
 func _event_stations(game, park: Dictionary, row: Dictionary) -> void:
 	var selection := preload("res://src/world/park/park_map.gd").new()
 	selection.park = park.duplicate()
@@ -321,8 +275,6 @@ func _event_stations(game, park: Dictionary, row: Dictionary) -> void:
 	_t.eq("warning and landing for " + row.id, seen, ["announced", "started"])
 
 
-# The sluice's water front belongs to the playable surge course. Reaching
-# the industrial handler alone leaves that mesh hidden inside the stage.
 func _surge_stations(game, id: String) -> void:
 	var site = game.world.activities.site("surge_run")
 	if not _t.check("flume has a surge course", is_instance_valid(site) and is_instance_valid(site.course)):
@@ -344,8 +296,6 @@ func _surge_stations(game, id: String) -> void:
 		if not warning_seen and not announced.is_empty():
 			warning_seen = true
 			_station("event/%s/announced" % id, game, site.started)
-		# This is the course's show_live condition. It still reaches the
-		# station if the water front is rebuilt with an imported model.
 		if site.surge_live and site.course.model.front > 0.0:
 			front_seen = true
 			_station("event/%s/started" % id, game, true)

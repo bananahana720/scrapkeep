@@ -8,23 +8,12 @@ const Achievements := preload("res://src/core/achievements.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The fresh-profile unlock sequence (ROADMAP "Content and progression"): a test-mode game
-# starts on an empty profile under its own storage_dir with Sable alone selectable (P-R21).
-# Bus events then arrive in the game's own order and each reward opens exactly its pilot:
-# the world-one rescue opens Rivet, Brindle opens Tarn, the Dig rescue opens Kest, the Mind
-# opens the remembered cannon and the third ledger leaf handed to Moss opens Tally. Leaf
-# three is found by the world-three boss, which is the Mind (progress.gd LEDGER_FOUND,
-# achievements.gd mind_quieted), so the cannon opens before Tally. After every step the
-# selectable set is checked whole, against the saved file reloaded and the class-select keys
-# and clicks. Nothing writes the profile directly; Moss takes leaves through shop.enter.
-
 const SABLE := "pylon_engineer"
 const RIVET := "runner_gunner"
 const KEST := "demolitions_caster"
 const TARN := "tarn"
 const TALLY := "tally"
 const CANNON := "remembered_cannon"
-# A step: its label, the pilot ids it newly opens, and the full selectable set after it.
 const SEQUENCE := [
 	["rivet_rescue", [RIVET], [SABLE, RIVET]],
 	["brindle_routed", [TARN], [SABLE, RIVET, TARN]],
@@ -88,7 +77,6 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-# The game's own order for each step, through the bus (and Moss's bay for a leaf hand-in).
 func _emit(step: String) -> void:
 	var events = _game.events
 	match step:
@@ -107,7 +95,6 @@ func _emit(step: String) -> void:
 			events.boss_defeated.emit()
 		"leaf_one_returned", "leaf_two_returned", "leaf_three_returned":
 			if step == "leaf_two_returned":
-				# The Waking falls in the Dig and finds leaf two before the bay.
 				events.world_entered.emit(2)
 				events.boss_defeated.emit()
 			var shop = _game.ctx.build.shop
@@ -117,7 +104,6 @@ func _emit(step: String) -> void:
 			_t.eq("S %s Moss takes one leaf" % step, _game.progress.leaves_returned(), before + 1)
 
 
-# Pilot ids the gate lets start, in class order.
 func _selectable() -> Array:
 	var out: Array = []
 	for def in _game.flow.classes:
@@ -134,7 +120,6 @@ func _profile_pilots(profile) -> Array:
 	return out
 
 
-# The pilots the profile holds after a step: every selectable non-starter.
 func _rewarded(selectable: Array) -> Array:
 	var out: Array = []
 	for def in ClassDef.all():
@@ -155,8 +140,6 @@ func _check_disk(label: String, want: Array) -> void:
 	_t.eq("%s reloaded pilots match" % label, _profile_pilots(reloaded), _profile_pilots(_game.ctx.profile))
 
 
-# Every locked card refuses its key and its click; each pilot in fresh starts from its key
-# and from its card. Returns false when the screen never settles.
 func _gate(label: String, fresh: Array) -> bool:
 	var flow = _game.flow
 	if not await _settle_select(label):

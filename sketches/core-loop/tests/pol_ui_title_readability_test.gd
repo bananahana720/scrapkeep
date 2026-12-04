@@ -23,7 +23,6 @@ func _run() -> void:
 	for ink in [Palette.AMBER, Palette.SAND, Color.WHITE]:
 		var ratio := (_luminance(ink) + 0.05) / (_luminance(worst) + 0.05)
 		_t.check("title ink contrast is at least 4.5 over brightest stage", ratio >= 4.5, str(ratio))
-	# Include the optional actions; their input routes have separate UI tests.
 	screens._action("continue", "key_c", "Continue")
 	screens._action("companion", "key_m", "Companion")
 	for pixels in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]:

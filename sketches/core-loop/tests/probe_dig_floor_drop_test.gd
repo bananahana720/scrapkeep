@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Evidence limit: headless physics on a probe map; no camera or feel claim.
-
 const Terrain := preload("res://src/world/terrain.gd")
 const ProbeMap := preload("res://tests/doubles/map_probe_floors.gd")
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
@@ -12,7 +10,6 @@ const DROP_FRAMES := 120
 const SETTLE_FRAMES := 120
 
 
-# Terrain takes only registered maps (terrain.gd _init), so this one fills its own row.
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init() -> void:
 		super({"DEFS": []})
@@ -45,8 +42,6 @@ func _run() -> void:
 	terrain.use(1)
 	var probe = terrain.map()
 
-	# The player's body as rigid_ball.gd sets it up: radius, no sleep (a sleeping body
-	# stays hovering when the floor under it is parked), material and gravity.
 	var radius: float = Tuning.RADIUS
 	var ball := RigidBody3D.new()
 	ball.can_sleep = false

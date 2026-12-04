@@ -6,10 +6,7 @@ const SafeStore := preload("res://src/core/safe_store.gd")
 
 const FIXTURES := "res://tests/fixtures/profile/"
 const DIR := "user://profile_store_test/"
-# 2026-10-17 w16: user:// is shared by every worktree of this sketch, so each run writes under its
-# own process folder; a sibling run's start-of-run clear can no longer delete this run's files.
 var _dir := "%s%d/" % [DIR, OS.get_process_id()]
-# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 5): schema 4 adds the seen list.
 const KNOWN_FIELDS := ["schema", "generation", "pilots", "worlds", "achievements", "cosmetics", "equipped", "stats", "last_pilot", "settled", "companion", "rewards_settled", "seen"]
 const V1_FIXTURE := "res://tests/fixtures/profile_v1.json"
 const V3_FIXTURE := "res://tests/fixtures/profile_v3.json"
@@ -55,8 +52,6 @@ func _initialize() -> void:
 func _clear_dir() -> void:
 	if not DirAccess.dir_exists_absolute(_dir):
 		return
-	# The failed-write check plants a folder where a profile file goes; remove folders too, or a
-	# leftover folder at pN.json blocks a later run's successful save at the same path.
 	for sub in DirAccess.get_directories_at(_dir):
 		DirAccess.remove_absolute(_dir + sub)
 	for file_name in DirAccess.get_files_at(_dir):
@@ -65,7 +60,6 @@ func _clear_dir() -> void:
 	DirAccess.remove_absolute(DIR)
 
 
-# The shipped future fixture was schema 2; this build reads 2, so the future file is schema 3.
 func _future_bytes() -> PackedByteArray:
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURES + "future.json"))
 	doc["schema"] = Profile.SCHEMA + 1
@@ -472,8 +466,6 @@ func _v1_migrates_to_2() -> void:
 	_t.check("META-7 v1 saves", p.save(), p.last_error)
 	_t.check("META-7 v1 backup holds the original bytes", _bytes(path + ".v1") == original)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# Re-pinned 2026-10-10 (w13 B5): the literal 3 became Profile.SCHEMA; schema 4 chains v1 to v4
-	# and counts the v1 file's two owned cosmetics as seen.
 	_t.check("META-7 v1 file is now the current schema, generation 13, unknown key kept", saved is Dictionary and saved.get("schema") == Profile.SCHEMA and saved.get("generation") == 13 and saved.get("kept_from_a_tool", {}).get("note") == "unknown keys ride through", str(saved))
 	_t.check("B5 v1 cosmetics count as seen", p.is_seen("paint_verdigris") and p.is_seen("paint_rust") and p.seen_ids().size() == 2, str(p.seen_ids()))
 	var q := Profile.new(path)
@@ -549,8 +541,6 @@ func _companion_and_settled_round_trip() -> void:
 	_t.check("META-7 two writers union owned pieces and keep an assembly", c.companion()["owned"].size() == 4 and c.companion()["sockets"].size() == 2, str(c.companion()))
 
 
-# Re-labelled 2026-10-10 (w13 B5): the file is SCHEMA + 1, so the label says "newer schema"
-# instead of a number that goes stale on every bump. Logic unchanged.
 func _schema_3_never_saves() -> void:
 	var path := _fresh_path()
 	var bytes := _future_bytes()
@@ -563,8 +553,6 @@ func _schema_3_never_saves() -> void:
 	_t.check("META-7 newer schema bytes and backups untouched", _bytes(path) == bytes and not FileAccess.file_exists(path + ".v2") and not FileAccess.file_exists(path + ".v1"))
 
 
-# CUSTOMIZE.md section 5: a wave 12 save loads losslessly, its owned cosmetics count as seen,
-# and the first save keeps the original bytes as .v3.
 func _v3_migrates_to_4() -> void:
 	var path := _fresh_path()
 	var original := FileAccess.get_file_as_bytes(V3_FIXTURE)
@@ -629,9 +617,6 @@ func _seen_merge() -> void:
 	_t.eq("B5 merge unions seen", merged["seen"], ["a", "b"])
 
 
-# 2026-10-16: a save that earned the cut Rigger Harness owns Rigger Blue on its next load, the
-# new paint glows as unseen, the outfit slot that wore the harness is cleared, and the swap
-# survives a save and a merge with a file that still holds the old id.
 func _retired_cosmetic_swapped() -> void:
 	var path := _fresh_path()
 	var doc := {"schema": 4, "generation": 3, "cosmetics": ["paint_any_night", "outfit_kest_rigger"],

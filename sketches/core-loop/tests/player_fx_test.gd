@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Player effects (PLAYER-FX.md) through the real game: might grows with the build, sound
-# words keep their caps and stay out of the lane ahead, overdrive switches at the soft cap
-# with hysteresis, carve sparks need banked ground at speed, and the layer's per-frame
-# script cost stays small. Headless runs simulate no particles (fx_library_test), so this
-# pins configuration and switches, not pixels.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -35,7 +30,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# Waits `seconds` of game time, however many frames that takes.
 func _settle(seconds: float) -> void:
 	var left := seconds
 	while left > 0.0:
@@ -49,15 +43,11 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(5)
-	# The ball holds still: on a free-running clock a loaded machine drops physics ticks, so a rolling ball ends up
-	# somewhere else on the slope each run, and the camera with it, and the word spots this test reads move off the
-	# safe area. The checks set the ball's state (velocity, contact) where they need motion.
 	_game.player.set_frozen(true)
 	var fx = _game.presentation.player_fx
 	t.check("player fx is built by presentation", fx != null and fx.root != null and fx.root.is_inside_tree())
 	Density.live().reset()
 
-	# Might: a fresh pilot is small; the inputs each move it; it saturates at 1.
 	t.near("might 0 for a fresh pilot", PlayerFx.might_from(1, 0, 0, 0, 0), 0.0)
 	t.near("might 1 for a full build", PlayerFx.might_from(5, 12, 4, 3, 4), 1.0)
 	t.check("every input grows might", PlayerFx.might_from(2, 0, 0, 0) > 0.0 and PlayerFx.might_from(1, 1, 0, 0) > 0.0
@@ -77,7 +67,6 @@ func _run() -> void:
 	t.check("a fusion grows might and raises the column", fx.might > before and fx.spawned.get("column", 0) == 1)
 	t.check("a fusion stamps FUSED", fx.spawned.get("word_fused", 0) == 1)
 
-	# Words: gap, alive cap, per-word repeat, pilot voice, the lane ahead stays clear.
 	await _frames(int(PlayerFx.WORD_GAP_S * 60) + 30)
 	var ball: Vector3 = _game.player.shown_position()
 	fx._last_word = -1.0e9
@@ -107,8 +96,6 @@ func _run() -> void:
 	t.check("the densest band refuses words", not fx.word("rocket", ball))
 	Density.live().reset()
 
-	# PF-26: BWAP, the word for an ordinary hit on the beat, waits BEAT_REPEAT_S, not a big
-	# moment's WORD_REPEAT_S; and no word lands on a hostile warning.
 	for w in fx._words:
 		w["t"] = 1.0
 	fx._last_word = -1.0e9
@@ -122,8 +109,6 @@ func _run() -> void:
 	t.check("planted: past a big word's repeat window, BWAP still waits", not fx.word("beat", ball + Vector3(3, 2, 0)))
 	fx._word_seen["beat"] = fx._clock - PlayerFx.BEAT_REPEAT_S - 0.1
 	t.check("past its own window BWAP stamps again", fx.word("beat", ball + Vector3(3, 2, 0)))
-	# A hit's own word grows on the beat (on_beat_hit): the growth's warning check builds a typed rect list, which once
-	# raised a script error and left the word its plain size.
 	for w in fx._words:
 		w["t"] = 1.0
 	fx._last_word = -1.0e9
@@ -148,12 +133,8 @@ func _run() -> void:
 	t.eq("planted: a word on a warning takes the ball's other side", PlayerFx.word_spot(spots, warn_own), 1)
 	t.eq("a word with its foe on both sides goes above the foe", PlayerFx.word_spot(spots, foe_box), 2)
 	t.eq("a word with every spot covered stays unsaid", PlayerFx.word_spot(spots, [Rect2(0, 0, 1000, 1000)] as Array[Rect2]), -1)
-	# The camera eases its arm and field of view toward the ball's speed (chase_camera.gd), and the checks above set the
-	# ball's velocity, so the placement checks below wait until it has settled by game time, not by frame count: a
-	# loaded machine runs fewer, longer frames, and the view then sat a pixel or two elsewhere each run.
 	await _settle(4.0)
 	var wcam: Camera3D = fx.camera.cam
-	# A ring on the ground under each side's spot: the word has nowhere to go.
 	var at: Vector3 = fx.clear_of_lane(ball + Vector3(3, 2, 0))
 	var side: Vector3 = wcam.global_basis.x
 	var rel: Vector3 = at - ball
@@ -170,7 +151,6 @@ func _run() -> void:
 	fx._word_seen.clear()
 	var held: int = fx.spawned.get("word_held", 0)
 	var held_kind := func(kind: String) -> int: return fx.spawned.get("held_" + kind, 0)
-	# The foe a word names is avoided like a warning: a box mesh where the word would go.
 	var foe := Node3D.new()
 	var shape := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -190,8 +170,6 @@ func _run() -> void:
 	t.check("a word naming its foe, with the rings on both sides, stands clear of the foe or is held by a warning",
 		(ring_said and not ring_word.intersects(foe_px)) or (not ring_said and held_kind.call("warning") == rings_before + 1),
 		"said %s word %s foe %s held warning +%d" % [ring_said, ring_word, foe_px, held_kind.call("warning") - rings_before])
-	# PF-26: with both sides covered by the rings, a word naming its foe has only the spot above the foe. It lifts over
-	# the foe's whole mark column, so it never lies on the marks stacked over the foe: held, or clear of them.
 	for w in fx._words:
 		w["t"] = 1.0
 	fx._last_word = -1.0e9
@@ -203,8 +181,6 @@ func _run() -> void:
 		named_rect = PlayerFx._word_rect(wcam, nw["at"], float(nw["away"]) > 0.0, float(nw["width_px"]), float(nw["size"]), 0.01)
 	t.check("PF-26: a word naming its foe, with the rings on both sides, never lies on the foe", foe_px.has_area()
 		and (not named_said or not named_rect.intersects(foe_px)), "said %s word %s foe %s" % [named_said, named_rect, foe_px])
-	# A foe filling the top of the view: the spot above it is off screen, so the word stays clear
-	# of it or unsaid, never pulled back onto it.
 	foe.global_position = ball + Vector3(3, 6, 0)
 	(shape.mesh as BoxMesh).size = Vector3(8, 8, 1.5)
 	await _frames(1)
@@ -220,8 +196,6 @@ func _run() -> void:
 		float(fx._words_by_id("smash")["width_px"]), float(fx._words_by_id("smash")["size"]), 0.01)
 	t.check("planted: a word by a big foe never ends up on it, nor off the safe area", not said or (safe.encloses(took) and not took.intersects(big)),
 		"said %s at %s foe %s" % [said, took, big])
-	# FX-07: a read word (DENT) speaks inside the sound words' gap, but places by their rules:
-	# beside the foe, clear of its body by the warning gap, inside the safe area, at render priority.
 	foe.global_position = ball + Vector3(3, 2, 0)
 	(shape.mesh as BoxMesh).size = Vector3(1.5, 1.5, 1.5)
 	await _frames(1)
@@ -241,7 +215,6 @@ func _run() -> void:
 		and stack.has_area() and not read_rect.intersects(stack.grow(PlayerFx.WORD_WARNING_GAP)) and safe.encloses(read_rect)
 		and is_equal_approx(float(read["size"]), PlayerFx.READ_SIZE) and is_equal_approx(fx._last_word, fx._clock) and (read["node"] as Label3D).render_priority == PlayerFx.RENDER_PRIORITY,
 		"said %s/%s at %s foe %s" % [gap_said, read_said, read_rect, body])
-	# Every pooled slot showing: the read waits rather than cut a live word short.
 	var live: Array = []
 	for w in fx._words:
 		live.append(w["t"])
@@ -270,10 +243,6 @@ func _run() -> void:
 		c.free()
 	await _frames(1)
 
-	# PF-26: the fight stays visible. The rings are gone, so only the fight rules and the foe's own
-	# rectangles can refuse a word here. Every placement claim below needs the stamp to be clear of the
-	# rectangle it names, or the held counter of that kind (held_foe, held_number) to rise by one; a plain
-	# "held" is not enough, so a word that never speaks cannot pass.
 	var fight := Node3D.new()
 	var fight_shape := MeshInstance3D.new()
 	var fight_box := BoxMesh.new()
@@ -296,14 +265,12 @@ func _run() -> void:
 			if k == kind:
 				n += 1
 		return n
-	# The owner of a foe's marks, as status_marks.gd and machine_fx.gd are: a test double answers marked().
 	var marker_script := GDScript.new()
 	marker_script.source_code = "extends Node\nvar shown = null\nfunc marked(f) -> bool:\n\treturn f == shown\n"
 	marker_script.reload()
 	var marker = marker_script.new()
 	marker.add_to_group(Groups.FOE_MARKS)
 	_game.add_child(marker)
-	# (a) A foe in the group, unnamed, sits where the slam would go.
 	fight.global_position = ball + Vector3(3, 2, 0)
 	await _frames(2)
 	reset_words.call()
@@ -314,7 +281,6 @@ func _run() -> void:
 	t.check("PF-26: a word that names no foe stays off a foe in view, or is held by it",
 		column.has_area() and ((slam_said and not slam_rect.intersects(column)) or (not slam_said and held_kind.call("foe") == held + 1)),
 		"said %s word %s column %s held foe +%d" % [slam_said, slam_rect, column, held_kind.call("foe") - held])
-	# (a2) A foe showing no mark reserves no marks rectangle; the same foe showing one does.
 	await _frames(2)
 	fx._fight_rects()
 	var plain_marks: int = kinds_in.call("marks")
@@ -328,7 +294,6 @@ func _run() -> void:
 	t.check("PF-26: a foe showing a mark reserves the marks rectangle over it", shown_marks == 1 and fx._fight_rects().has(shown_at),
 		"marks %d want %s" % [shown_marks, shown_at])
 	marker.shown = null
-	# (b) The named foe's body is avoided; this foe is outside the group, so only the named-foe rule sees it.
 	fight.remove_from_group("enemy")
 	reset_words.call()
 	await _frames(2)
@@ -339,8 +304,6 @@ func _run() -> void:
 		(smash_said and not smash_rect.intersects(column)) or (not smash_said and held_kind.call("foe") == held + 1),
 		"said %s word %s column %s" % [smash_said, smash_rect, column])
 	fight.add_to_group("enemy")
-	# (c) BWAP, the on-beat word, lands beside the ball: an unnamed foe in the group sits on that spot, and the
-	# foe the hit names is a different one, away from it.
 	reset_words.call()
 	fight_box.size = Vector3(6, 6, 6)
 	fight.global_position = fx._beside_ball()
@@ -359,8 +322,6 @@ func _run() -> void:
 		column.has_area() and ((beat_said and not beat_rect.intersects(column)) or (not beat_said and held_kind.call("foe") == held + 1)),
 		"said %s beat %s column %s held foe +%d" % [beat_said, beat_rect, column, held_kind.call("foe") - held])
 	hit_foe.free()
-	# (d) Control that can fail both ways: a foe in view, well off the spot and inside the screen, is in the avoid
-	# list (the rule sees it) and the word still stamps clear of it (the rule does not hold every word).
 	reset_words.call()
 	fight_box.size = Vector3(1.5, 1.5, 1.5)
 	var vsize_all := wcam.get_viewport().get_visible_rect().size
@@ -374,7 +335,6 @@ func _run() -> void:
 	t.check("PF-26 control: a foe in view away from the spot is in the avoid list, and the word still stamps clear of it",
 		far_rect.has_area() and Rect2(Vector2.ZERO, vsize_all).encloses(far_rect) and seen and control_said and not control_rect.intersects(far_rect),
 		"foe %s seen %s word %s" % [far_rect, seen, control_rect])
-	# (d2) A foe 90 m out whose rectangle is bigger than a word, over the spot: the word keeps off it.
 	reset_words.call()
 	var spot_at: Vector3 = fx.clear_of_lane(ball + Vector3(3, 2, 0))
 	fight_box.size = Vector3(20, 20, 20)
@@ -388,7 +348,6 @@ func _run() -> void:
 	t.check("PF-26: a foe 90 m out, larger on screen than a word, is kept off", far90.size.y > 80.0 and far90.has_point(wcam.unproject_position(spot_at))
 		and ((far_said and not far_word.intersects(far90)) or (not far_said and held_kind.call("foe") == held + 1)),
 		"foe %s said %s word %s" % [far90, far_said, far_word])
-	# (d3) A long foe whose origin is behind the camera plane with its front part on screen: kept off too.
 	reset_words.call()
 	var forward := -wcam.global_basis.z
 	var spot_depth := (spot_at - wcam.global_position).dot(forward)
@@ -407,7 +366,6 @@ func _run() -> void:
 		"foe %s said %s word %s" % [behind, behind_said, behind_word])
 	fight.global_basis = Basis.IDENTITY
 	fight_box.size = Vector3(1.5, 1.5, 1.5)
-	# (d4) A dot of a foe, under FOE_MIN_PX, is skipped: a far crowd costs nothing and hides nothing.
 	reset_words.call()
 	fight.global_position = wcam.project_position(wcam.unproject_position(spot_at), 150.0)
 	await _frames(2)
@@ -416,8 +374,6 @@ func _run() -> void:
 		and fx._fight_rects().size() == fx._warnings().size(), "%s rects %d warnings %d" % [dot, fx._fight_rects().size(), fx._warnings().size()])
 	fight.free()
 	await _frames(2)
-	# The box clip: a box that passes beside the camera and crosses the near plane with nothing of it on screen adds
-	# no rectangle, and one partly on screen adds a rectangle inside the viewport.
 	var origin := wcam.global_position
 	var vb := wcam.global_basis
 	var beside_box := AABB(Vector3(-40, -1, -5), Vector3(10, 2, 10))
@@ -433,7 +389,6 @@ func _run() -> void:
 		not beside_rect.has_area(), "%s" % beside_rect)
 	t.check("PF-26: a box partly on screen adds a rectangle inside the viewport, though its raw projection is far larger",
 		partly_rect.has_area() and view_all.encloses(partly_rect) and partly_raw.size.x > view_all.size.x * 3.0, "rect %s raw %s" % [partly_rect, partly_raw])
-	# Cost: forty foes in the view, one refresh per drawn frame however many words ask in it.
 	var crowd: Array = []
 	for i in 40:
 		var c := Node3D.new()
@@ -462,7 +417,6 @@ func _run() -> void:
 	for c in crowd:
 		c.free()
 	await _frames(2)
-	# (e) A rising damage number: the word keeps off its path.
 	reset_words.call()
 	var spot_px := wcam.unproject_position(fx.clear_of_lane(ball + Vector3(3, 2, 0)))
 	var layer = _game.hud.damage_numbers
@@ -484,8 +438,6 @@ func _run() -> void:
 	reset_words.call()
 	marker.free()
 
-	# Knockback moments: a blazing ram says WHAM, a bump says nothing; three pins inside
-	# the window stamp STRIKE.
 	var dummy := Node3D.new()
 	_game.add_child(dummy)
 	dummy.global_position = ball + Vector3(3, 2, 0)
@@ -508,7 +460,6 @@ func _run() -> void:
 	t.check("a rack of three pins stamps STRIKE", fx.spawned.get("word_strike", 0) == 1)
 	dummy.free()
 
-	# Overdrive: on at the cap, held over the hysteresis band, off below it.
 	fx.overdrive = false
 	fx.heat = 0.0
 	t.check("below the cap stays cold", not fx.overdrive_step(59.0, 0.016) and not fx.overdrive)
@@ -522,7 +473,6 @@ func _run() -> void:
 	fx.overdrive_step(50.0, 0.016)
 	t.check("cools below 54", not fx.overdrive)
 
-	# Carve: banked ground at speed only.
 	var s = _game.player.state
 	s.grounded = true
 	s.contact_normal = Vector3(0.7, 0.71, 0).normalized()
@@ -531,8 +481,6 @@ func _run() -> void:
 	s.contact_normal = Vector3.UP
 	t.check("flat ground never carves", not fx.carving())
 
-	# A grown slam throws the build's colour up and earns the impact frame; vfx's hit glyphs
-	# read the same might.
 	fx.pose = {}
 	s.contact_normal = Vector3.UP
 	fx.might = 0.8
@@ -543,7 +491,6 @@ func _run() -> void:
 	t.check("a grown slam keeps the centre clear: no column", fx.spawned.get("column", 0) == columns)
 	t.check("a grown slam earns the impact frame", fx.spawned.get("impact_frame", 0) >= 1 and fx._frame.active())
 	t.check("a grown build's edge ink burns hot", fx._frame._heat > 0.9, str(fx._frame._heat))
-	# Colour heat, not size: the depth-4 build already runs mostly hot; a fresh pilot is cold.
 	t.check("heat is cold for a fresh pilot and mostly hot at depth 4", PlayerFx.heat_k(0.0) == 0.0
 		and PlayerFx.heat_k(PlayerFx.might_from(4, 4, 0, 0, 4)) >= 0.75, str(PlayerFx.heat_k(PlayerFx.might_from(4, 4, 0, 0, 4))))
 	var hot: Color = fx.heat_tint(Color(0.2, 0.6, 1.0))
@@ -554,7 +501,6 @@ func _run() -> void:
 	t.check("hit glyphs grow by a quarter at most", 1.0 + _game.presentation.vfx.MIGHT_GLYPH <= 1.25)
 	t.check("particle ceiling pinned at 440", PlayerFx.ceiling() == 440, str(PlayerFx.ceiling()))
 	t.check("no boon burst for a small pilot; a mighty one throws the full burst", PlayerFx.boon_count(0.0) == 0 and PlayerFx.boon_count(1.0) == PlayerFx.BOON)
-	# Enemy warnings draw on top: every player-effect material sorts under the threat marks.
 	var Threat := load("res://src/combat/threat_grammar.gd")
 	var under := true
 	for node in fx.root.find_children("*", "", true, false):
@@ -568,10 +514,6 @@ func _run() -> void:
 				under = under and mat.render_priority < Threat.LINE_UNDER_PRIORITY
 	t.check("every player effect sorts under the threat marks", under)
 
-	# The impact frame yields to warnings on the GPU (Andrew, 17 Oct 16:36Z: warnings always
-	# draw on top): its shader discards inside each warning rect plus a margin. The CPU draws
-	# every piece, so the geometry is the old frame, polygon for polygon, and the rects go up
-	# as uniforms.
 	var frame = fx._frame
 	var screen := Vector2(1920.0, 1080.0)
 	for case in [[1.0, 0.0, 11], [0.5, 0.9, 99], [1.0, 0.9, 5]]:
@@ -594,8 +536,6 @@ func _run() -> void:
 	var open_wedges := open_shapes.filter(func(sh): return sh.has("color"))
 	t.eq("a hot full-strength frame is 8 wash trapezoids and its wedges", open_shapes.size() - open_wedges.size(), 8)
 
-	# A synthetic rect on the edge reaches the shader as a uniform, and the shader's test (written
-	# out in GDScript) discards inside the rect plus the margin and keeps a pixel on its edge.
 	var margin: float = ImpactFrame.YIELD_MARGIN_PX
 	var left_edge := Rect2(0.0, 380.0, 150.0, 320.0)
 	frame.apply_rects([left_edge])
@@ -611,7 +551,6 @@ func _run() -> void:
 	t.check("a point just outside the margin stays", not yields.call(Vector2(150.0 + margin + 0.5, 500.0)) and not yields.call(Vector2(60.0, 700.0 + margin + 0.5)))
 	t.check("only the first count rects count", not ImpactFrame._yields(Vector2(60.0, 500.0), [left_edge], 0, margin))
 
-	# A real telegraph whose ground footprint projects into the edge band.
 	var cam: Camera3D = fx.camera.cam
 	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
 	var ray_from := cam.project_ray_origin(Vector2(vp.x * 0.04, vp.y * 0.5))
@@ -647,8 +586,6 @@ func _run() -> void:
 		warn.queue_free()
 		await _frames(1)
 		t.eq("a spent telegraph leaves no rect", PlayerFx.warning_rects(root.get_tree(), cam, 0.0).filter(func(r): return r.has_point(Vector2(vp.x * 0.04, vp.y * 0.5))).size(), 0)
-		# Boss and world-event hazards are not in group "telegraph" but are enemy warnings too;
-		# a neutral mark (a Warden lift, a Silo ring) is not one.
 		var rects_before := PlayerFx.warning_rects(root.get_tree(), cam, 0.0).size()
 		var neutral = Telegraph.ring(_game, ground, Threat.Type.INSTANT, Vector3(hit.x, 0.0, hit.z), 2.0, 3.5, Palette.SAND)
 		var amber = Telegraph.ring(_game, ground, Threat.Type.INSTANT, Vector3(hit.x, 0.0, hit.z), 2.0, 3.5, Palette.AMBER)
@@ -670,8 +607,6 @@ func _run() -> void:
 		t.check("the frame sends a boss hazard's rect to the shader", frame._rects.size() == 1 and int(frame.material.get_shader_parameter("rect_count")) == 1 and hz_uniform[0] == Vector4(hz[0].position.x, hz[0].position.y, hz[0].size.x, hz[0].size.y), str(hz_uniform[0]))
 		t.check("the shader test discards the hazard's centre", ImpactFrame._yields(hz[0].get_center(), frame._rects, 1, margin))
 		hazard.queue_free()
-	# Dunk charge: the coil on the collar's rear arc shows the held record in the class colour,
-	# its pips go dark as the window runs down, and it clears on spend and on expiry.
 	var dunk = _game.player.dunk
 	dunk.clear("reset")
 	await _frames(1)
@@ -706,7 +641,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Holds the weapon's public charge at `level` (the record the halo reads), or lets it go.
 func _hold_charge(level: float) -> void:
 	var driver = _game.combat.weapon_driver
 	driver._charge_armed = false
@@ -714,7 +648,6 @@ func _hold_charge(level: float) -> void:
 	driver._charge = level
 
 
-# Sable's charge halo (wave 46 3D blueprint section 3.2), through the real weapon record and events.
 func _sable_halo(fx) -> void:
 	var ChargeHalo := load("res://src/presentation/charge_halo.gd")
 	var Weapons := load("res://src/combat/weapons.gd")
@@ -746,13 +679,11 @@ func _sable_halo(fx) -> void:
 	t.check("the sparks are capped at 12", halo.sparks_cap() == ChargeHalo.SPARKS and ChargeHalo.SPARKS == 12, str(halo.sparks_cap()))
 	t.check("the sparks emit at 24 a second at full: half the cap's rate", is_equal_approx(halo.spark_ratio(), 0.5), str(halo.spark_ratio()))
 	t.check("full charge closes the hoops into one halo and pulses once", halo.closed() > 0.0 and halo.spawned.get("pulse", 0) == 1)
-	# One swell, never a repeat: over a long hold at full the glow rises and falls once at most.
 	var turns := [0]
 	await _held_glow(halo, 1.2, turns)
 	t.check("a held full charge never flickers: it turns from rise to fall once at most, then holds", turns[0] <= 1 and halo.spawned.get("pulse", 0) == 1, str(turns))
 	var steady: float = halo.glow()
 
-	# A charged release: the halo ends and one ring leaves the prong tips.
 	var weapon := String(cadence.get("weapon", ""))
 	var taps: int = fx.spawned.get("sable_tap", 0)
 	_hold_charge(0.0)
@@ -768,7 +699,6 @@ func _sable_halo(fx) -> void:
 	t.eq("the ring is gone after its life", halo.rings_alive(), 0)
 	_game.combat.weapon_driver._recover_s = 0.0
 
-	# A spark: the jagged arc in vfx's glyph pool, and no ring.
 	var vfx = _game.presentation.vfx
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
 	var arc_up := false
@@ -777,7 +707,6 @@ func _sable_halo(fx) -> void:
 	t.check("a spark draws the tap arc from vfx's glyph pool, not a ring", fx.spawned.get("sable_tap", 0) == taps + 1 and arc_up and halo.rings_alive() == 0)
 	t.eq("the arc keeps vfx's pool size", vfx._glyphs.size(), vfx.POOL)
 
-	# Pools stay capped: three quick releases keep two rings, and a new halo never takes a third draw.
 	_game.combat.weapon_driver._recover_s = 0.12
 	for i in 3:
 		_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
@@ -788,7 +717,6 @@ func _sable_halo(fx) -> void:
 	await _frames(2)
 	t.check("a halo with rings alive stays within 2 draws", halo.draws_alive() <= ChargeHalo.DRAWS and halo.halo_shown(), str(halo.draws_alive()))
 
-	# A charge that drops with no bolt, and a cancelled gauge: the hoops collapse, no ring.
 	await _settle(0.3)
 	var releases: int = halo.spawned.get("release", 0)
 	_hold_charge(0.0)
@@ -803,14 +731,12 @@ func _sable_halo(fx) -> void:
 	_hold_charge(0.0)
 	await _settle(0.15)
 
-	# A gauge release: at or under the tap floor it is the arc, above it the ring.
 	_game.events.gauge_released.emit("test", 0.2)
 	t.check("a gauge released at the tap floor draws the arc", fx.spawned.get("sable_tap", 0) == taps + 2 and halo.rings_alive() == 0)
 	_game.events.gauge_released.emit("test", 0.8)
 	t.check("a gauge released above it fires the ring", halo.rings_alive() == 1)
 	await _settle(0.3)
 
-	# Reduce motion: the hoops hold still and throw no sparks; Reduce flashes cuts the full-charge swell.
 	Comfort.reduced_motion = true
 	_hold_charge(0.5)
 	await _frames(2)
@@ -833,8 +759,6 @@ func _sable_halo(fx) -> void:
 	t.eq("the halo sorts under the threat marks", halo._mesh.material_override.render_priority, PlayerFx.RENDER_PRIORITY)
 
 
-# Samples the halo's glow every frame for `seconds`: counts the times it turns (rise to fall or back) in
-# turns[0] and keeps the highest in peak[0].
 func _held_glow(halo, seconds: float, turns: Array, peak := [0.0]) -> void:
 	var last: float = halo.glow()
 	var slope := 0.0
@@ -852,8 +776,6 @@ func _held_glow(halo, seconds: float, turns: Array, peak := [0.0]) -> void:
 		last = g
 
 
-# Rivet's muzzle flash and casings (section 3.3): through fake LaserMuzzle markers on a WeaponRing under
-# the pod mount, so the effects stand where the shell's markers stand.
 func _rivet_fire(fx) -> void:
 	var ring := Node3D.new()
 	ring.name = "WeaponRing"
@@ -911,8 +833,6 @@ class FlatGround:
 		return 0.0
 
 
-# The impact frame as it was before it yielded (player_fx.gd at f259e8cf), written out again
-# here so a change to the live geometry cannot move this reference with it.
 static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat: float, seed_value: int) -> Array:
 	var out := []
 	var band := minf(rect.x, rect.y) * 0.2

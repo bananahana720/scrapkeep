@@ -7,27 +7,14 @@ const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ8 Baseline ratios (W13-INTEGRATION-3.md, unit sq8-baseline-ratios). Each pilot's baseline
-# is stated as ratios to Sable, the starter: hull (base_hp) and hull gained per heft class
-# (hp_growth). comps/roboquest/classes-and-perks.md found the baseline is a class's first
-# layer and that the heavier class also grows faster per level; Scrapkeep states its own
-# start values and copies none of the source's numbers.
-#
-# Checks: declared ratios, live starts, growth, build recomputes and checkpoint restores.
-
 const GATE_LIVE := true
 const REFERENCE := "pylon_engineer"
 const PILOT_NAMES := {"pylon_engineer": "Sable", "runner_gunner": "Rivet", "demolitions_caster": "Kest",
 	"tarn": "Tarn", "tally": "Tally", "remembered_cannon": "The Cannon"}
-# A declared ratio cell is written to two decimals, so it matches the code within half a unit.
 const DOC_TOLERANCE := 0.005
-# The live ratio a begun run reads may drift from the declared one by at most this much.
 const LIVE_TOLERANCE := 0.02
-# Distinct baselines: the heaviest hull is at least SPREAD_MIN times the lightest, and at
-# most SPREAD_MAX (readable-capped scaling: no pilot doubles another).
 const SPREAD_MIN := 1.5
 const SPREAD_MAX := 2.0
-# Declaration checks; each live pilot adds one ratio and 19 lifecycle checks.
 const EXPECTED_CHECKS := 54
 
 
@@ -46,7 +33,6 @@ func _initialize() -> void:
 		t.check("%s has a finite positive base_hp" % def.id, hp != null and is_finite(float(hp)) and float(hp) > 0.0, str(hp))
 		t.check("%s has a finite hp_growth of at least 0" % def.id, growth != null and is_finite(float(growth)) and float(growth) >= 0.0, str(growth))
 
-	# PILOTS.md section 7 states the same rows as ratios to Sable.
 	var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
 	t.check("PILOTS.md is readable", text.length() > 0, "")
 	var lines := text.split("\n")
@@ -74,7 +60,6 @@ func _initialize() -> void:
 		var hull := _ratio(def, ref, "base_hp")
 		var grow := _ratio(def, ref, "hp_growth")
 		var cells: PackedStringArray = (rows_md.get(def.id, "") as String).split("|")
-		# | Pilot | base_hp | hull ratio | hp_growth | growth ratio | why |
 		var hull_cell := cells[2].strip_edges() if cells.size() > 6 else ""
 		var growth_cell := cells[4].strip_edges() if cells.size() > 6 else ""
 		t.check("%s published Hull is numeric" % def.id, hull_cell.is_valid_float(), hull_cell)
@@ -100,7 +85,6 @@ func _initialize() -> void:
 	var spread: float = (hulls.max() / maxf(0.0001, hulls.min())) if not hulls.is_empty() else 0.0
 	t.check("heaviest hull is at least %.1fx the lightest" % SPREAD_MIN, spread >= SPREAD_MIN, "%.3f" % spread)
 	t.check("heaviest hull is at most %.1fx the lightest" % SPREAD_MAX, spread <= SPREAD_MAX and spread > 0.0, "%.3f" % spread)
-	# The lighter hull never grows faster per heft class than a heavier one.
 	pairs.sort_custom(func(a, b): return a[0] < b[0])
 	var ordered := pairs.size() == 6
 	var why := ""
@@ -110,7 +94,6 @@ func _initialize() -> void:
 			why = "%s grows less than %s" % [pairs[i][2], pairs[i - 1][2]]
 	t.check("hp_growth never falls as base_hp rises", ordered, why)
 
-	# Live: a run begun as each pilot starts at its own hull.
 	var ref_live := -1.0
 	var live := {}
 	for def in defs:
@@ -143,7 +126,6 @@ func _check_growth(t, def: Resource, base_hp: float, hp_growth: float) -> void:
 	var tuning := Tuning.new()
 	var sheet := BuildSheet.from_parts([])
 	sheet.max_hp_bonus = 25.0
-	# Both pickup consumers recompute before RunState publishes the new heft class.
 	run.events.scrap_collected.connect(func(_a, _p, _s): sheet.apply(tuning, run))
 	run.events.part_gained.connect(func(_id, _source): sheet.apply(tuning, run))
 	t.near("%s starts full at declared hull" % def.id, run.hp, base_hp)

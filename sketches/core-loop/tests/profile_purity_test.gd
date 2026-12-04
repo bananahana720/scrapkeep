@@ -6,12 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# The profile layer is read only by the game, the UI and core (P2-4). Movement, combat, build,
-# world and boss code never touch it: not by name, not through the context, not in a field the
-# game fills with it. The game hands such code only the calls it needs, as a Callable or a core
-# object (CampRecords). The scan matches whole identifiers and file names, not the words
-# "profile" or "progress", which name unrelated things (camera and terrain profiles).
-
 const DIRS := ["src/movement", "src/combat", "src/build", "src/world", "src/boss"]
 const PATTERN := "\\b(\\w*ctx\\.(profile|progress|achievements|cosmetics)|Profile|Progress|Achievements|Cosmetics)\\b|\\b(profile|progress|achievements|cosmetics)\\.gd\\b|\\b\\w*ctx(\\.get\\(|\\[)\\s*[\"'](profile|progress|achievements|cosmetics)[\"']"
 const FIELD_PATTERN := "(?m)^\\s*(?!ctx\\.)[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)+\\s*=\\s*(?:[A-Za-z_]\\w*\\.)*ctx\\.(?:profile|progress|achievements|cosmetics)\\s*$"

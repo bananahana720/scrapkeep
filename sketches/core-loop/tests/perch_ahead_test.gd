@@ -6,11 +6,6 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
-# A park stage's perch lists are read on a worker once its ground is built (terrain.gd _perch_read_ahead), over
-# the bare ground. They must be the lists the first perch read made on the main thread through height(), and
-# perch_near must take them once. The parks are the three with post tops and the most ledges (islands,
-# pit, crown), and the sinkhole, whose cave roofs the worker reads from the floor snapshot. Built whole in the calling frame (SimClock.ticks), as a bot run builds them.
-
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_islands"}, {"stage": 2, "world": 1, "map": "park_pit"},
 	{"stage": 3, "world": 1, "map": "park_crown"}, {"stage": 4, "world": 1, "map": "park_sinkhole"}]}
 
@@ -24,7 +19,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera; without one it prints an ERROR line.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -54,7 +48,6 @@ func _run() -> void:
 		_t.check("%s: it found tops or ledges" % id, (main.tops as Array).size() + (main.ledges as Array).size() > 0)
 		_check_patched(id, park, terrain, taken)
 	_check_prepared(holder)
-	# A stage built with no perch ask: its read is pending until the stage is freed, which waits on it.
 	var fresh = Terrain.new(TABLE)
 	fresh.build(holder)
 	fresh.stage = 2
@@ -66,8 +59,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# With overlays down, perch_near reads the ledges again only near them (PerchPoints.patched_ledges). A raised
-# disc stands in for a landed overlay: the patched list must be the whole read over the raised ground.
 func _check_patched(id: String, park: Dictionary, terrain, taken: Dictionary) -> void:
 	_t.check("%s: the worker kept its unthinned tops" % id, taken.has("found"))
 	var bare: Array = taken.get("found", [])
@@ -85,8 +76,6 @@ func _check_patched(id: String, park: Dictionary, terrain, taken: Dictionary) ->
 	_t.check("%s: the raised disc changed the ledges (the check bites)" % id, str(whole) != str(taken.ledges))
 
 
-# The worker reads the floor from EventGround.snapshot, which carries the cave roofs: over a roof it must answer
-# as height() does, and not as the bare ground under it.
 func _check_roof_floor(terrain, s: int, i: int) -> void:
 	var roofs: Dictionary = terrain._cave_roofs.get(i, {})
 	_t.check("park_sinkhole: the stage has cave roofs", not roofs.is_empty())
@@ -108,10 +97,6 @@ func _check_roof_floor(terrain, s: int, i: int) -> void:
 		over > 0 and differ.is_empty(), str(differ.slice(0, 3)))
 
 
-
-# A Dispatcher on its way with an overlay down: prepare_perches reads the ledges near it again on a worker, and
-# perch_near takes that read, the lists the main thread reads through height() with the overlay down. A slab
-# 7 m over a found top stands in for a landed slide, as an OverlayMap profile like prepare_overlay makes.
 func _check_prepared(holder: Node3D) -> void:
 	var terrain = Terrain.new(TABLE)
 	terrain.build(holder)
@@ -143,8 +128,6 @@ func _check_prepared(holder: Node3D) -> void:
 	_t.check("the overlay changed the ledges (the check bites)", str(main.ledges) != str(PerchPoints.thin(found)))
 	_t.eq("the pick is the main thread's pick", pick, PerchPoints.pick(main.tops, near, terrain.height, taken.blockers, 3, main.ledges))
 
-	# A filling collapse lays a new surface every step: no ask waits on the read still running, a finished read
-	# for the old surface gives way to one for the new, and one made for a surface since replaced is not used.
 	var fill = Terrain.new(TABLE)
 	fill.build(holder)
 	fill.stage = 2
@@ -169,7 +152,6 @@ func _check_prepared(holder: Node3D) -> void:
 	_t.check("a read for a surface since replaced is not used, and the main thread's read is the same",
 		not is_same(used.get("ledges"), second.out.get("ledges")) and str(used.get("ledges")) == str(main.ledges))
 
-	# The overlays change between the ask and the spawn: the read made for the old list is dropped.
 	var later = Terrain.new(TABLE)
 	later.build(holder)
 	later.stage = 2
@@ -185,7 +167,6 @@ func _check_prepared(holder: Node3D) -> void:
 		and str(later._perches.get(1, {}).get("ledges")) == str(bare.ledges))
 
 
-# The stage's map as an OverlayMap, its loaded fields copied as EventGround.prepare_overlay copies them.
 func _overlay_map(terrain, i: int):
 	var current = terrain.maps[i]
 	var m = EventGround.OverlayMap.new("")

@@ -7,11 +7,6 @@ const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const MusicPhrases := preload("res://src/presentation/music_phrases.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# The band, driven directly: layer gains rise monotonically with pressure and calm
-# leaves space; the band gets louder as pressure rises; a stinger asked for mid-beat
-# starts exactly on the next beat; flow stingers queue in one lane; the stage clear
-# resolves and hands back to the loop; the lead changes every loop and stays in key.
-
 var _failures := 0
 
 
@@ -42,7 +37,6 @@ func _gains() -> void:
 		previous = gains
 	var calm := MusicEngine.layer_gains(0.0)
 	var full := MusicEngine.layer_gains(1.0)
-	# The bass figure never leaves (Andrew, round 2); the rest of the top waits.
 	var space: bool = calm[MusicEngine.SNARE] == 0.0 and calm[MusicEngine.REESE] > 0.0 and calm[MusicEngine.LEAD] == 0.0 and calm[MusicEngine.ARP] == 0.0
 	var all_in := true
 	for g in full:
@@ -50,7 +44,6 @@ func _gains() -> void:
 	_check("gains monotonic", monotonic and totals[50] > totals[0], "%d layers over 51 pressure steps; summed gain %.2f at calm, %.2f at full" % [MusicEngine.CURVES.size(), totals[0], totals[50]])
 	_check("calm leaves space", space and all_in, "at pressure 0 snare, lead and arp are silent and the bass figure stays; at 1 every layer is in")
 
-	# The live gains follow a pressure rise without ever stepping back.
 	var engine := _playing(0.0)
 	engine.set_pressure(1.0)
 	var rising := true
@@ -99,7 +92,6 @@ func _stinger_on_the_beat() -> void:
 	_check("stinger on the beat", on_grid and silent_before and started and sounding,
 		"asked at sample %d (%.2f beats), started at %d (beat %d), silent until then, sounding after" % [asked, float(asked) / Harmony.BEAT, start, start / Harmony.BEAT])
 
-	# Asked exactly on a beat nobody has played yet: it starts on that beat.
 	var exact := MusicEngine.new()
 	exact.render(Harmony.BEAT * 2)
 	var now := exact.schedule_stinger("stinger_stage", 0.0, false, 3)
@@ -133,7 +125,6 @@ func _lead() -> void:
 	for event in a + b:
 		in_range = in_range and event[1] >= 61 and event[1] <= 85 and event[0] >= 0 and event[0] < 128
 		var bar: Dictionary = Harmony.PROGRESSION[int(event[0]) / 16]
-		# Strong beats land on chord tones; approach tones are the only chromatic notes.
 		if int(event[0]) % 4 == 0:
 			in_key = in_key and posmod(int(event[1]) - Harmony.HOME, 12) in bar["tones"].map(func(t: int): return posmod(t - Harmony.HOME, 12))
 	var last: Array = a[a.size() - 1]

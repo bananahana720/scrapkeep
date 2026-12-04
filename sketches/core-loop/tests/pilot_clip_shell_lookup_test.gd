@@ -27,7 +27,6 @@ func _run() -> void:
 		var expected := {}
 		for name in names:
 			expected[name] = core if name == "Core" else scene.find_child(String(name).replace(".", "_"), true, false)
-		# Reproduce the loader's split and runtime rename with Core and Pod in separate parents.
 		var parts := Hero._split(scene)
 		var roll := Node3D.new()
 		var juice := Node3D.new()

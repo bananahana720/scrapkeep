@@ -15,25 +15,9 @@ const Push := preload("res://tests/support/push.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 
-# The reward ceremony (v3 W13). A real run, the ceremony's pause armed as in play:
-#   - the tier follows rarity, a first find, a completed synergy, the ceremony sources
-#     and the short setting, and every card's effect line is at most six words;
-#   - a vault find queues while an enemy is near and pauses the tree only once it is gone;
-#   - the ball's velocity is identical across the pause;
-#   - a reveal card showing when the crate opens plays again after it;
-#   - a key during the build jumps to the reveal, a second key closes it;
-#   - the payoff accent waits for the part to land, then fires once on its first effect;
-#   - a completed synergy's card snaps a wire to the partner's glyph;
-#   - a part that feeds a maker trick hints at the piece still to find, and on the slice
-#     table never at a synergy the slice cuts;
-#   - short plays a gate find at the rare tier with no pause, its stop drawn from the
-#     shared hit-stop budget (the fight word budget with a flare up is ui_word_budget_test);
-#   - a find that never calms waits as long as it takes: no card, no pause, never demoted.
-
 const SETTLE_MS := 1500
 const DEADLINE_MS := 45000
 
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -121,11 +105,8 @@ func _next(phase: String) -> void:
 	_since = int(_clock_ms)
 
 
-# The finds' quiet hold plus 60 frames, from the source's own constant; three held cards' lives for the drain.
 const FIND_MS := int(ScreenBusy.FIND_HOLD * 1000.0) + 1000
-# The crate is still on screen for its out phase when this phase starts; the card it pushed off comes back after.
 var OUT_MS := int(float(EventKinds.reward_row("ceremony")["out_s"]) * 1000.0)
-# The held reveal cards drain one card's life each (the reveal row's in, hold and out) plus 60 frames, up to MAX_HELD.
 var REVEAL_MS := int((float(EventKinds.reward_row("reveal")["in_s"]) + float(EventKinds.reward_row("reveal")["hold_s"]) \
 		+ float(EventKinds.reward_row("reveal")["out_s"])) * 1000.0)
 var DRAIN_MS := FIND_MS + Ceremony.MAX_HELD * (REVEAL_MS + 1000)
@@ -139,9 +120,7 @@ func _elapsed() -> int:
 
 
 func _physics_process(_delta: float) -> bool:
-	# Fixed simulation ticks continue through the ceremony's tree pause.
 	_clock_ms += 1000.0 / Engine.physics_ticks_per_second
-	# The screen's quiet seconds follow this test's own clock (screen_busy.gd).
 	_game.ctx.screen_busy.step(1.0 / Engine.physics_ticks_per_second)
 	if _game == null or _game.flow == null:
 		return false
@@ -203,13 +182,10 @@ func _physics_process(_delta: float) -> bool:
 				_card_after = true
 				_report("velocity kept", v1 == _v0 and s1 == _s0 and _v0.length() > 0.5,
 					"body %s -> %s, state %s -> %s" % [_v0, v1, _s0, s1])
-				# The HUD's own cards (a note, an achievement) go first, ACH_TOTAL each; one more for a note raised meanwhile.
 				var hud = _game.hud
 				_ahead_ms = int((hud.ach_waiting().size() + hud.tune_waiting().size() + (1 if hud._lore_due or hud._lore_left > 0.0 else 0) + (0 if hud._ach_entry.is_empty() else 1) + 1) * Hud.ACH_TOTAL * 1000.0)
 				_next("payoff")
 		"payoff":
-			# The card the crate pushed off comes back, oldest first, once the screen is quiet again: polled each
-			# frame (its life is short) and failed at the bound.
 			if _card_after:
 				var shown: Dictionary = _ceremony.view.card
 				var back: bool = shown.get("part", "") == "tempest_core" and not shown.get("ceremony", true)
@@ -231,11 +207,8 @@ func _physics_process(_delta: float) -> bool:
 		"synergy":
 			if _elapsed() > 200:
 				var find: Dictionary = _ceremony.find_of("loose_trigger", "test")
-				# The first Highdraft piece hints at its maker's trick; the second piece is any part of that maker.
 				_report("synergy hint", find["link"] == "hint" and find["synergy"] in Synergies.of_maker("highdraft_roosts") and find["partner"] == "",
 					"loose_trigger with no Highdraft part held feeds %s: link %s, partner '%s'" % [find["synergy"], find["link"], find["partner"]])
-				# Two Redjaw parts that form no evolution (cross_split and pin_setter evolve into
-				# Grapeshot Press since W45-B2 U8, whose own ceremony would queue here).
 				_game.run.add_part("pin_setter", "test")
 				_game.run.add_part("hairline_fracture", "test")
 				var wired: Dictionary = _ceremony.find_of("hairline_fracture", "test")
@@ -262,7 +235,6 @@ func _physics_process(_delta: float) -> bool:
 				_ceremony.short = false
 				_next("wait")
 		"wait":
-			# The reveal cards held so far take their turns first (a crate counts them against its cap).
 			if _elapsed() > DRAIN_MS and not _ceremony._cards.is_empty():
 				_report("never calm keeps waiting", false, "%d held reveal cards never took their turns within %d ms" % [_ceremony._cards.size(), DRAIN_MS])
 				return _finish()

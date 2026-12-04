@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
-# Fix wave C3, through the real game on the dummy driver.
-# - After a death in Brindle's arena, the retry brings the band back to play mode on
-#   the boss track (drums, bass, lead), not the keys alone for the whole fight.
-# - Arena entry clears the stage's overcharge pad.
-# - Hit-stop reads the plating the hit resolved against: a stomp on a weak-point cap
-#   (plating 0 there, 50 on the body) freezes harder than a body break-through (v3 W11:
-#   weak points get the crit's stop).
-
 class Capped extends Node3D:
 	var part_hit := "cap"
 
@@ -71,8 +63,6 @@ func _process(_delta: float) -> bool:
 			engine.render(engine.beat_len() * 2)
 			var dead: bool = engine.mode == MusicEngine.DEAD and engine.track == "brindle"
 			_check("death drops the band", dead, "a death in the arena drops the band to the keys (mode %s)" % MusicEngine.MODE_NAMES[engine.mode])
-			# R in the arena: flow goes back to boss, clears the stage content, and the
-			# boss module re-enters the arena.
 			_game.events.flow_changed.emit("boss")
 			_game.events.stage_content_cleared.emit("arena")
 			_game.events.boss_arena_entered.emit()

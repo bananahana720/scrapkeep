@@ -2,7 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# F6 2026-10-04: the Warden jaw tint checks became one: a posture Warden ignores amber.
 class PlatingGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -11,17 +10,7 @@ class PlatingGame extends "res://src/game.gd":
 const Enemy := preload("res://src/combat/enemy.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# The plating cue lives on the plate's rim, bolts and glyph (Andrew, 2026-09-29), not the
-# body or the plate faces. Amber: the plate material emits through its mask in the live
-# colour and only the rim and bolt texels are lit; slate: the same texels glow in the slate
-# role colour at a lower, steady energy. Both states keep the resting albedo, the body never
-# glows, the switch follows tint_state, and no draw is added.
-# The cue is trim, not a flood: what lights must stay a small share of the plate group's face
-# area (LIT_CEILING), so a recipe that paints a slab, brow or cap as rim fails.
-
 const LIT_CEILING := 0.15
-# The two capture cameras (capture_cameras.gd ASSET: dir, dist, up, fov 65), staged from the
-# ball's side (+Z, the side a brute faces) at the brute's centre + 1.5 m.
 const CAMERAS := {"asset-use6": 6.0, "asset-front30": 30.0}
 const CAM_UP := 3.0
 const CAM_FOV := 65.0
@@ -44,7 +33,6 @@ func _check(ok: bool, label: String) -> void:
 	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
-# Light the material adds at a texel: 0 unless emission is on, else energy times mask value.
 func _added(mat: StandardMaterial3D, u: float, v: float) -> float:
 	if not mat.emission_enabled or mat.emission_operator != BaseMaterial3D.EMISSION_OP_MULTIPLY:
 		return 0.0 if not mat.emission_enabled else 999.0
@@ -65,8 +53,6 @@ func _draws(node: Node) -> int:
 	return n
 
 
-# Screen box (in pixels of the 1920x1080 frame) the glyph's strokes project to from a capture
-# camera on the ball's side; corners behind the camera return an empty rect.
 func _glyph_rect(brute: Node3D, crack: Node3D, dist: float) -> Rect2:
 	var centre := brute.global_position + Vector3.UP * 1.5
 	var eye := brute.global_position + brute.global_basis.z * dist + Vector3.UP * CAM_UP
@@ -159,11 +145,8 @@ func _run() -> void:
 		"slate: the rim is the slate role colour at energy %.2f, below the live rim's %.2f" % [slate_energy, Enemy.PLATE_GLOW_LIVE])
 	_check(mat.emission == EventKinds.state_color("will_break"), "amber: the rim is the live colour, not the class colour")
 	_check(_draws(brute) == slate_draws and slate_draws == 3, "draws per brute unchanged across states (%d)" % slate_draws)
-	# The crack glyph is the third part of the cue (its strokes are counted apart, as in the asset test).
 	var crack := brute.get_node("ReactionPivot/BrutePlates/PlateCrack") as Node3D
 	_check(crack.visible, "amber: the crack glyph shows")
-	# The glyph must read on the slab's face from the ball's side at both capture cameras: on the
-	# camera-facing side of the slab face (z = 1.35), its box inside the frame and big enough to see.
 	var glyph_z: float = crack.global_position.z - brute.global_position.z
 	_check(glyph_z > 1.35 and crack.global_basis.z.dot(brute.global_basis.z) > 0.99, "glyph stands off the slab's front face, on the ball's side (z %.2f > 1.35)" % glyph_z)
 	for cam_name in CAMERAS:
@@ -173,13 +156,10 @@ func _run() -> void:
 	brute.set_tint("slate")
 	_check(mat.emission_enabled and mat.emission == EventKinds.role_color("slate") and not crack.visible and brute.tint_state == "slate",
 		"back to slate: the switch follows tint_state, a slate rim, no glyph")
-	# Combat drives the state from punch_now(); one _tint() pass must agree with it, and the
-	# cue must follow: amber lights the rim live, slate lights it slate (the switch reads tint_state only).
 	var combat = game.ctx.spawner
 	brute.set_tint("")
 	brute.plating = 40.0
 	for open_case in [true, false]:
-		# Shred the whole plate away (punch 0 then meets plating 0: amber), or leave it whole (slate).
 		if open_case:
 			combat._shred[brute.get_instance_id()] = {"amount": 1.0e9, "cap": 1.0e9, "idle": 0.0}
 		else:
@@ -192,7 +172,6 @@ func _run() -> void:
 	_check(brute.tint_state == "slate" and mat.emission == EventKinds.role_color("slate") and mat.emission_energy_multiplier < Enemy.PLATE_GLOW_LIVE,
 		"combat closed the plate again and the rim went slate")
 
-	# Warden (F6 2026-10-04): a posture Warden takes no plate tint, so amber lights nothing on its jaws.
 	var warden: Node3D = game.ctx.spawner.spawn_enemy("warden", Vector3(40, 30, 0))
 	await process_frame
 	var jaw_mat: StandardMaterial3D = warden._look.plate_material
@@ -200,7 +179,6 @@ func _run() -> void:
 	var edge := _added(jaw_mat, 0.5 / 24.0, 0.25)
 	_check(is_zero_approx(edge), "warden jaw: a posture Warden ignores amber (edge %.2f)" % edge)
 
-	# A mesh with no mask UVs gets the dark default: no flood on its faces.
 	var hand: Node3D = game.ctx.spawner.spawn_enemy("mind_hand", Vector3(80, 30, 0))
 	await process_frame
 	var found := false
@@ -212,7 +190,6 @@ func _run() -> void:
 			_check(is_zero_approx(_added(m, 0.5, 0.5)) and is_zero_approx(_added(m, 0.1, 0.9)), "mind hand plate bone: dark mask, no face light in amber")
 			break
 	_check(found, "mind hand plate bone carries a mask material")
-	# Miniboss and vault: BoxMesh plates take the frame mask, so amber still differs from slate.
 	for kind in ["miniboss", "vault"]:
 		var boxed: Node3D = game.ctx.spawner.spawn_enemy(kind, Vector3(120, 30, 0))
 		await process_frame

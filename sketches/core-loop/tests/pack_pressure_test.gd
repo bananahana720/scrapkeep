@@ -1,4 +1,3 @@
-# the world 1 pack pressure experiments: presets, identity defaults, the curved lead, churned silt, silt boils
 extends SceneTree
 
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
@@ -9,11 +8,6 @@ const Director := preload("res://src/world/director.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const Presentation := preload("res://src/presentation/presentation.gd")
 const T := preload("res://tests/support/t.gd")
-
-# src/combat/pack_pressure.gd and its two ground systems. Without --pack-pressure every dial reads its
-# identity, so nothing here changes the shipped game; a preset fills only world 1's stages. The curved lead
-# must land a ball holding a ring near where it really goes, where a straight-line lead misses by metres.
-# The churn and the boils run against a fake context: no game is started.
 
 const CRUISE := 14.0
 const RING := 14.0
@@ -75,7 +69,6 @@ class FakeTerrain:
 		return 0.0
 
 
-# Ground a metre under the ball: a ring's centre snaps to it, the rumble's point does not.
 class SunkTerrain:
 	func height(_x: float, _z: float) -> float:
 		return -1.0
@@ -179,8 +172,6 @@ func _presets() -> void:
 	ChallengeDials.set_overrides({})
 
 
-# B's extra chasers join a crew last and only inside the room the caller checked: one with room, none
-# without it, none for a lone spawn, and none at all without the dial.
 func _extras() -> void:
 	var queued := func(room: int, kinds: Array) -> Array:
 		var d := Director.new(71)
@@ -196,8 +187,6 @@ func _extras() -> void:
 	ChallengeDials.set_overrides({})
 
 
-# A ball on a 14 m ring at cruise, sampled each physics tick: the lead 1 s ahead lands within a metre of the
-# ring's true point; the straight-line lead is more than 5 m off.
 func _lead() -> void:
 	var player := FakePlayer.new()
 	var w := CRUISE / RING
@@ -249,8 +238,6 @@ func _churn() -> void:
 	ctx.root.queue_free()
 
 
-# A ball looping a 14 m ring with a crew 10 m off: a ring is committed once the loop is read, it erupts
-# after its warning, and it hits a ball (and tosses a crew) inside it.
 func _boils() -> void:
 	var ctx := FakeCtx.new()
 	ctx.root = Node3D.new()
@@ -326,8 +313,6 @@ func _boils() -> void:
 	await process_frame
 
 
-# Loops the ball on a 14 m ring around `enemy` for up to 20 s after `arrange`, from a fresh stage entry;
-# the boils raised.
 func _loop_boils(boils, ctx, enemy, arrange: Callable) -> int:
 	boils.reset(true)
 	enemy.global_position = Vector3(0.0, 1.5, 0.0)
@@ -345,9 +330,6 @@ func _loop_boils(boils, ctx, enemy, arrange: Callable) -> int:
 	return boils.boils
 
 
-# Wave 37 unit D5 (ruling cu call 3): the boils punish the stall, not the wide kite. Each path runs for 20 s
-# against a roaming pack that stays in reach; the planted cases run the same paths with the stall dial off,
-# the loop test the boils shipped with, and must read the other way, or the checks say nothing about the rule.
 const WIDE := 24.0
 const LOOP_TEST := {"hazard.boil_stall_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "hazard.boil_by_stage": [2.0, 2.0, 0.0, 0.0, 0.0, 0.0]}
 
@@ -380,8 +362,6 @@ func _stall(boils, ctx, enemy) -> void:
 	ChallengeDials.set_overrides(ChallengeDials.parse(ChallengeDials.pack_pressure_spec("E")))
 
 
-# Moves the ball along `path` (seconds to [position, velocity]) for up to 20 s from a fresh stage entry; the
-# boils raised. With `tail` the pack keeps 10 m behind the ball, else it stands at the origin.
 func _path_boils(boils, ctx, enemy, path: Callable, tail: bool) -> int:
 	boils.reset(true)
 	enemy.global_position = Vector3(0.0, 1.5, 0.0)
@@ -398,9 +378,6 @@ func _path_boils(boils, ctx, enemy, path: Callable, tail: bool) -> int:
 	return boils.boils
 
 
-# A ring already rumbling when an exemption turns true never erupts: the Warden breaks (the exit run starts)
-# or the ball rolls into an engaged Warden's ring inside the warning. The ball sits on the ring's centre, so
-# an eruption would hit it; the ring, its marker and its rumble are quelled instead.
 func _quelled(boils, ctx, enemy, dealt: Array, beacon: Node3D) -> void:
 	var heard := []
 	boils.quelled.connect(func(at: Vector3): heard.append(at))
@@ -459,9 +436,6 @@ func _quelled(boils, ctx, enemy, dealt: Array, beacon: Node3D) -> void:
 	cues.vfx.free()
 
 
-# Loops 20 s exempt (the engaged Warden's ring around the loop), then the Warden's ring moves off: the
-# boils raised in the first REST + 1 s after (none, the loop window has not refilled) and by the end of a
-# full loop window (one).
 func _after_exemption(boils, ctx, enemy) -> Array:
 	var beacon: Node3D = ctx.flow.beacon
 	boils.reset(true)
@@ -492,7 +466,6 @@ func _after_exemption(boils, ctx, enemy) -> Array:
 	return raised
 
 
-# The live cue path for a boil: presentation's rumble and quell handlers over a real Vfx glyph pool.
 func _cue_view(ctx) -> Dictionary:
 	var vfx := Vfx.new()
 	vfx.root = Node3D.new()

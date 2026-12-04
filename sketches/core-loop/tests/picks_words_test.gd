@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Wave 36 unit unslop-picks (ruling cx, no slop in anything the player meets). Every line a pick
-# card draws, for every pilot, with the world-one flag on and off and the Riveted Shell fitted
-# and not: the name, the effect, the ultimate line, the Build hover and the "taken" toast. None
-# may type a key letter, carry a "label: value" colon, use a retired name (NAMES.md) or the word
-# "pin", and every sentence holds the word limit. The checker is run first on the strings the
-# base drew; it must flag every one of them, or its zero below means nothing. A broken card is
-# built through the real TreeCard path and the same read must flag it too.
-
 const T := preload("res://tests/support/t.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
@@ -17,16 +9,11 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# The longest sentence a card line may carry (pick_card_clarity_test holds the first sentence of a
-# world-one row to the same eight).
 const SENTENCE_WORDS := 8
-# Lower case; matched as whole words or phrases in each drawn text.
 const BANNED := ["set piece", "stockpile", "stockpiles", "stock", "hands back", "hand back", "give back", "gives back",
 	"refund", "refunds", "recharge", "recharges", "rebound", "rebounds", "the gauge", "enemy", "enemies", "foes",
 	"pin", "pins", "unknown stat", "kit depth", "grapple"]
-# Key letters that a rebindable key could carry; "A" and "I" are words.
 const KEY_LETTERS := ["Q", "E", "F", "V", "P", "R", "H", "J", "K", "X", "C", "Z"]
-# What the base drew, line for line. Every one must be flagged.
 const PLANTED := ["Third talon rakes wider. Q: Rake Run", "Set piece: Ball Lightning", "Planting throws enemies into pins",
 	"Skids throw enemies into pins", "Stockpile two sticky throws", "Stock two clamps. Q: Vice Leap",
 	"Slams spend F on a full discharge", "Each surge hands back your air jump", "Rebounds refill a detonation charge",
@@ -48,7 +35,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# What a drawn text breaks: a retired word, a typed key, a label colon.
 func hits(text: String) -> Array:
 	var out := []
 	var lower := text.to_lower()
@@ -68,7 +54,6 @@ func hits(text: String) -> Array:
 	return out
 
 
-# The sentences of a line that run past the word limit.
 func long_sentences(text: String) -> Array:
 	var out := []
 	for sentence in text.replace(";", ".").split(".", false):
@@ -86,7 +71,6 @@ func _planted() -> void:
 	t.check("a sentence at the limit is not", long_sentences("One two three four five six seven eight.").is_empty())
 
 
-# The same read, through the real card, on a node whose effect is the base's wording.
 func _broken_card() -> void:
 	var node := {"id": "t_raking_claws", "name": "Raking Claws", "effect": "Third talon rakes wider. Q: Rake Run",
 		"key": "weapon", "icon": "ab_tarn_weapon", "swap": {"ultimate": "rake_run"}}
@@ -134,8 +118,6 @@ func _every_card() -> void:
 					card.free()
 	t.check("many distinct card lines were read", seen >= 300, "%d lines" % seen)
 	t.check("the ultimate swaps were read", swaps >= 30, "%d swap cards" % swaps)
-	# The hover is read on demand, not on the card face, so it is held to the plain-word checks and not the
-	# sentence limit.
 	var probe := TreeCard.new(UpgradeTree.nodes("tarn")[0], "key_1", Color.WHITE, 2)
 	var hover := probe.depth_text()
 	probe.free()
@@ -145,9 +127,6 @@ func _every_card() -> void:
 	t.check("the taken toast is plain", hits(toast).is_empty() and toast == "Long Claw taken", toast)
 
 
-# "Unknown stat" is what the Build popup draws for a stat key the readout has no words for. It can
-# show only for a part that gives a changed stat the table lacks; every part, at one copy and at
-# three, is read here.
 func _unknown_stat() -> void:
 	var missing := {}
 	var parts := 0

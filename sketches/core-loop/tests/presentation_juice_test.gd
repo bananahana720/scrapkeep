@@ -7,11 +7,6 @@ const HitStopBudget := preload("res://src/core/hit_stop_budget.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Juice through the real game: the camera hooks fire for dash, slam and launch; a
-# landing squashes the ball; the hits of one frame send one stop, never above the
-# spine's 60 ms cap, measured on the real Engine.time_scale the spine drives. The
-# damage bands, spacing and budget have their own test, presentation_hitstop_test.
-
 var _game
 var _juice
 var _failures := 0
@@ -29,9 +24,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# Sample the real-time freeze on both physics ticks and render frames: a loaded frame can run
-# several physics ticks before the next _process(), so sampling only in _process() can miss the
-# entire 5-tick dip and read 0 ms (w32 gate).
 func _sample_freeze() -> void:
 	if Engine.time_scale < 1.0:
 		if _stop_started < 0:
@@ -50,22 +42,17 @@ func _process(_delta: float) -> bool:
 	if _game == null or _game.flow == null:
 		return false
 	var now := Time.get_ticks_msec()
-	# Measure how long the spine really holds the freeze, in real time.
 	_sample_freeze()
 	if now < _wait_until:
 		return false
 	match _step:
 		0:
 			_juice = _game.presentation.juice
-			# The pickup fountain wears the rung, but a common part (or an old uncommon id)
-			# flashes sandstone, since mint flashes mean live; rare_plus wears the relic rung.
 			for pair in [["focus_lens", Palette.SANDSTONE], ["reserve_tank", Palette.SANDSTONE],
 					["sunforged_core", Palette.COBALT], ["warden_ward", Palette.AMBER]]:
 				_check("fountain tint " + pair[0], Juice.part_tint(pair[0]) == pair[1], "%s -> %s" % [pair[0], Juice.part_tint(pair[0])])
-			# An element still wins over the rung, as before the ladder: the fountain says what it does.
 			var arc: Color = EventJuice.juice("part_gained")["element"].get("arc", Color.BLACK)
 			_check("fountain tint arc_coil", Juice.part_tint("arc_coil") == arc, "common arc part -> %s" % Juice.part_tint("arc_coil"))
-			# Without combat's resolver a hit lands for its force.
 			_juice.plating_of = Callable()
 			_juice.resolve_of = Callable()
 			_game.ctx.calm = true

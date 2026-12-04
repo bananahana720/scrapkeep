@@ -4,11 +4,6 @@ const Bindings := preload("res://src/core/bindings.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PF-03: a key prompt never draws a key and an icon alone. Every verb the prompts show, in every
-# ball state and line, on a fresh profile and on one that has used every verb past its retirement,
-# carries a non-empty word. The three prompts the player's-eye pass saw wordless (Shift as the
-# run starts, E in the flume's crew fight, the mouse and Shift in Brindle's fight) are named.
-
 class Profile:
 	var count := 0
 
