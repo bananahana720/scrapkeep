@@ -16,6 +16,8 @@ func _initialize() -> void:
 			continue
 		var path := found[0].get_string()
 		var original := load(path) as PackedScene
+		if not t.check(enemy + " model loads", original != null, path):
+			continue
 		var scene := original.instantiate()
 		for view: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			view.mesh = view.mesh.duplicate()
