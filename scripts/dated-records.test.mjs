@@ -7,25 +7,25 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { LIST_PATH } from "./dated-records.mjs";
+import { git as runGit } from "./lib/git.mjs";
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "dated-records.mjs");
 const PAGE = "notes/record.md";
 const ENTRIES = "# Record\n\n- one\n- two\n- three\n";
 
 function git(cwd, ...args) {
-  const ran = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
-    cwd,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "Test",
-      GIT_AUTHOR_EMAIL: "test@example.invalid",
-      GIT_COMMITTER_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.invalid",
-    },
-  });
-  assert.equal(ran.status, 0, ran.stderr);
-  return ran.stdout.trim();
+  return runGit(
+    [
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      ...args,
+    ],
+    { cwd },
+  );
 }
 
 function commit(dir, files) {

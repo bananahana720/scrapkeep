@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isMain, parseCliArgs } from "./lib/cli.mjs";
-import { DEFAULT_MAX_BUFFER, cwdDecidesRepository, git } from "./lib/git.mjs";
+import { git } from "./lib/git.mjs";
 
 export const LIST_PATH = "scripts/ci/dated-records.json";
 const RULES = ["frozen", "log"];
@@ -83,26 +83,24 @@ function treeEntries(commit, pages, cwd) {
 function readBlob(commit, page, { id }, cwd) {
   const todo =
     "The page is in that commit's tree but git could not give its content (a blobless clone fetches it on demand). Fetch it (git fetch origin) and run the check again; the check does not pass a page it could not read.";
-  const ran = spawnSync("git", ["cat-file", "blob", id], {
-    cwd,
-    env: cwdDecidesRepository(),
-    maxBuffer: DEFAULT_MAX_BUFFER,
-  });
-  if (ran.error || ran.status !== 0) {
-    const why = ran.error?.message || String(ran.stderr).trim();
-    throw new CouldNotRun(`could not read ${page} at ${commit}: ${why}\n  ${todo}`);
-  }
+  const bytes = attempt(`could not read ${page} at ${commit}`, todo, () =>
+    git(["cat-file", "blob", id], {
+      cwd,
+      trim: false,
+      spawn: (cmd, args, options) => {
+        const ran = spawnSync(cmd, args, { ...options, encoding: "buffer" });
+        return { ...ran, stderr: ran.stderr ? String(ran.stderr) : "" };
+      },
+    }),
+  );
   const algorithm = id.length === 64 ? "sha256" : "sha1";
-  const got = createHash(algorithm)
-    .update(`blob ${ran.stdout.length}\0`)
-    .update(ran.stdout)
-    .digest("hex");
+  const got = createHash(algorithm).update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
   if (got !== id) {
     throw new CouldNotRun(
       `could not read ${page} at ${commit}: the content git gave does not match its blob id ${id}\n  ${todo}`,
     );
   }
-  return ran.stdout;
+  return bytes;
 }
 
 function lines(bytes) {
