@@ -120,6 +120,10 @@ func is_real() -> bool:
 	return _model != null
 
 
+func body_model() -> Node3D:
+	return _model
+
+
 func _has_companion() -> bool:
 	var run = ctx.get("run") if ctx != null else null
 	return run != null and String(run.companion.get("chassis", "")) == Companion.CHASSIS
