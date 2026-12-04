@@ -35,7 +35,15 @@ function makeFakePrimary(primaryDir, lockContent = '{"lockfileVersion":3}\n') {
 
 test("parseEnsureArgs parses --worktree and rejects unknown flags", () => {
   assert.equal(parseEnsureArgs(["--worktree", "/tmp/wt"]).worktree, path.resolve("/tmp/wt"));
-  assert.throws(() => parseEnsureArgs(["--worktree"]), /--worktree requires/);
+  assert.throws(() => parseEnsureArgs(["--worktree"]), /^Error: --worktree requires a directory$/);
+  assert.throws(
+    () => parseEnsureArgs(["--worktree", ""]),
+    /^Error: --worktree requires a directory$/,
+  );
+  assert.throws(
+    () => parseEnsureArgs(["--worktree", "-x"]),
+    /^Error: --worktree requires a directory$/,
+  );
   assert.throws(() => parseEnsureArgs(["--bogus"]), /unknown argument/);
 });
 

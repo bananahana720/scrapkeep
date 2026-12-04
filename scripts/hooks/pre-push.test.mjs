@@ -205,8 +205,9 @@ test("planHookChecks selects only matching checks and keeps doc/sketch deletions
 test("parseHookArgs validates --base values", () => {
   assert.deepEqual(parseHookArgs([]), { base: null });
   assert.deepEqual(parseHookArgs(["--base", "origin/main"]), { base: "origin/main" });
-  assert.throws(() => parseHookArgs(["--base"]), /--base requires/);
-  assert.throws(() => parseHookArgs(["--base", ""]), /--base requires/);
+  assert.throws(() => parseHookArgs(["--base"]), /^Error: --base requires a ref$/);
+  assert.throws(() => parseHookArgs(["--base", ""]), /^Error: --base requires a ref$/);
+  assert.throws(() => parseHookArgs(["--base", "--x"]), /^Error: --base requires a ref$/);
   assert.throws(() => parseHookArgs(["--bogus"]), /unknown argument/);
 });
 

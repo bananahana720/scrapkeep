@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMain } from "./lib/cli.mjs";
+import { flagValue, isMain } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -81,10 +81,7 @@ export function parseEnsureArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--worktree") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--worktree requires a directory");
-      }
-      worktree = path.resolve(argv[++i]);
+      worktree = path.resolve(flagValue(argv, ++i, "a directory"));
     } else {
       throw new Error(`unknown argument: ${arg}`);
     }

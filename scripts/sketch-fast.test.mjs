@@ -1123,7 +1123,12 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
   });
   assert.equal(parseArgs(["--test", "a_test", "--base-check"]).baseCheck, true);
   assert.equal(parseArgs(["--base-check", "--test", "a_test"]).baseCheck, true);
-  assert.throws(() => parseArgs(["--test"]), /--test requires/);
+  assert.throws(() => parseArgs(["--test"]), /^Error: --test requires a test name or glob$/);
+  assert.throws(
+    () => parseArgs(["--test", "--base-check"]),
+    /^Error: --test requires a test name or glob$/,
+  );
+  assert.throws(() => parseArgs(["--test", "-x"]), /^Error: --test requires a test name or glob$/);
 });
 
 test("import: an engine crash or a script error is tried again, up to three tries, and only the last try decides", async () => {

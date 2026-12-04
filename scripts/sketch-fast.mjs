@@ -282,10 +282,7 @@ export function parseArgs(argv) {
       }
       options.shard = { index, total };
     } else if (arg === "--test") {
-      if (i + 1 >= argv.length || !argv[i + 1] || argv[i + 1].startsWith("-")) {
-        throw new Error("--test requires a test name or glob");
-      }
-      options.tests.push(argv[++i]);
+      options.tests.push(flagValue(argv, ++i, "a test name or glob"));
     } else if (arg === "--seed") {
       if (i + 1 >= argv.length) throw new Error("--seed requires a value");
       const raw = argv[++i];
