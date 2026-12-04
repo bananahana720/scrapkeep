@@ -1143,15 +1143,18 @@ function strictResets(text, rel, driver) {
       hit[1],
       hit[2] ?? hit[3],
     ]);
-  for (const name of reached)
-    for (const code of bodies.get(name))
-      for (const [target, value] of assigned(code)) resetValue(values, target, value);
-  for (const [name, args] of bound) {
-    const params = (
-      text.match(new RegExp(`^${declMods}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? ""
-    )
+  const paramsOf = (name) =>
+    (text.match(new RegExp(`^${declMods}func\\s+${name}\\s*\\(([^)]*)\\)`, "m"))?.[2] ?? "")
       .split(",")
       .map((param) => param.trim().match(/^[A-Za-z_]\w*/)?.[0]);
+  for (const name of reached) {
+    const params = paramsOf(name);
+    for (const code of bodies.get(name))
+      for (const [target, value] of assigned(code))
+        if (!params.includes(target)) resetValue(values, target, value);
+  }
+  for (const [name, args] of bound) {
+    const params = paramsOf(name);
     for (const code of bodies.get(name)) {
       const slots = new Map(
         params.flatMap((param, index) => (param && index < args.length ? [[param, index]] : [])),
@@ -1164,13 +1167,18 @@ function strictResets(text, rel, driver) {
             )
           : part;
       for (const [target, value] of assigned(code)) {
-        if (slots.has(target) && value !== ".clear()") continue;
-        const given = bind(value);
-        const ternary = given.match(/^(.*?)\s+if\s+(true|false)\s+else\s+(.*)$/);
+        if (params.includes(target) && (!slots.has(target) || value !== ".clear()")) continue;
+        let given = bind(value);
+        let ternary;
+        while (
+          (ternary = given.match(/^(.*?)\s+if\s+(true|false)\s+else\s+(.*)$/)) &&
+          !/\bif\b/.test(ternary[1])
+        )
+          given = ternary[ternary[2] === "true" ? 1 : 3];
         resetValue(
           values,
-          slots.has(target) ? args[slots.get(target)] : target,
-          ternary && !/\bif\b/.test(ternary[1]) ? ternary[ternary[2] === "true" ? 1 : 3] : given,
+          slots.has(target) ? args[slots.get(target)].replace(/^self\./, "") : target,
+          given,
         );
       }
     }
