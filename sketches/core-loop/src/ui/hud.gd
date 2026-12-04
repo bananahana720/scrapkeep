@@ -912,8 +912,7 @@ func _brindle_hull():
 
 func _arena_phases():
 	var boss = game.ctx.boss
-	var phases = boss.get("_phases") if boss != null else null
-	return phases if phases is FightPhases else null
+	return boss.fight_phases() if boss != null and boss.has_method("fight_phases") else null
 
 
 func _exit_tree() -> void:

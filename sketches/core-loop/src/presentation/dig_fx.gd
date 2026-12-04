@@ -132,7 +132,7 @@ func _on_content_cleared(_reason: String) -> void:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	clear()
 	active = stage == _stage
-	_sync_dressing()
+	sync_dressing()
 	if active and not _cold_open_shown and _map != null and "park" in _map:
 		var landmark_kind := String(_map.park.get("landmark", {}).get("kind", ""))
 		var card := LoreRows.world_two_cold_open(landmark_kind)
@@ -158,10 +158,10 @@ func _on_rescue_completed(quest_id: String) -> void:
 func _deactivate() -> void:
 	clear()
 	active = false
-	_sync_dressing()
+	sync_dressing()
 
 
-func _sync_dressing() -> void:
+func sync_dressing() -> void:
 	var low := Kit.low_preset()
 	_ambient = available and active and Kit.dressing_share("dig_lamp_motion", low) > 0.0
 	_grit_on = available and active and Kit.dressing_share("dig_cut_grit", low) > 0.0

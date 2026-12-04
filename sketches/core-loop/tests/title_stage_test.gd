@@ -65,7 +65,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.check("low preset holds a static frame", not display.is_processing() and display.camera.transform.is_equal_approx(before))
-	_t.check("low disables costly lighting", not display._environment.ssao_enabled and not display._environment.glow_enabled and not display._sun.shadow_enabled)
+	_t.check("low disables costly lighting", not display.environment.ssao_enabled and not display.environment.glow_enabled and not display._sun.shadow_enabled)
 	_t.eq("low respects viewport MSAA", display.viewport.msaa_3d, GraphicsPreset.PRESETS.low.msaa)
 	GraphicsPreset.apply("high")
 	_t.check("preset change resumes drift", display.is_processing())

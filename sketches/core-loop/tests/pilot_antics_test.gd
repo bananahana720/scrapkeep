@@ -378,10 +378,10 @@ func _deck(game, display) -> void:
 	display._step_antics()
 	_t.check("a crew pilot is out mid-move", antics[turn].out)
 	display.active = false
-	display._sync_dressing()
+	display.sync_dressing()
 	_t.check("a deck stopped mid-move puts its pilot back in", not antics[turn].out)
 	display.active = true
-	display._sync_dressing()
+	display.sync_dressing()
 	Comfort.reduced_motion = true
 	display._clock = mid
 	display._step_antics()
@@ -394,18 +394,18 @@ func _deck(game, display) -> void:
 	display.look_drag(Vector2(40.0, 10.0))
 	for i in 30:
 		display._step_look(1.0 / 30.0)
-	display._frame()
+	display.frame()
 	var target: Vector3 = display.stage.get_node(String(display.PILOTS[2].name)).position
 	_t.check("look closer moves the camera to the pilot", display.camera.global_position.distance_to(target)
 		< deck_at.distance_to(target) * 0.5)
 	display.look_zoom(3.0)
 	_t.check("the wheel zooms in", float(display._look.dist) < display.LOOK_DIST)
 	if _capture != "":
-		display._frame()
+		display.frame()
 		await _shot("deck-look-kest")
 	for i in 120:
 		display._step_look(1.0 / 30.0)
-	display._frame()
+	display.frame()
 	_t.check("letting go drifts back to the deck", display.look_weight < 0.01
 		and display.camera.global_position.distance_to(deck_at) < 1.5)
 	# A gate pilot from off the deck stands at the bow as HeroShell, and look closer orbits them too.
@@ -413,20 +413,20 @@ func _deck(game, display) -> void:
 	var bow: Node3D = display.stage.get_node_or_null("HeroShell")
 	_t.check("an off-deck gate pilot stands at the bow", bow != null and bow == display._hero)
 	if bow != null:
-		display._frame()
+		display.frame()
 		var away: Vector3 = display.camera.global_position
 		display.look_begin(display.camera.unproject_position(bow.position) / (Vector2(display.viewport.size) / display.get_viewport().get_visible_rect().size))
 		_t.eq("pointing at the bow picks its pilot", display.look_target, display.PILOTS.size())
 		display.look_drag(Vector2(40.0, 10.0))
 		for i in 30:
 			display._step_look(1.0 / 30.0)
-		display._frame()
+		display.frame()
 		_t.check("look closer orbits the bow's pilot", display.camera.global_position.distance_to(bow.position)
 			< away.distance_to(bow.position) * 0.6, "%.2f from %.2f" % [display.camera.global_position.distance_to(bow.position), away.distance_to(bow.position)])
 		for i in 120:
 			display._step_look(1.0 / 30.0)
 	display.cast_hero("pylon_engineer")
-	display._frame()
+	display.frame()
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_RIGHT
 	press.pressed = true
