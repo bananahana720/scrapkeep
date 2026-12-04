@@ -107,7 +107,7 @@ export const ROWS = {
     ],
     coverage: "references/flood-coverage.md",
     gaps: [
-      "the wait is counted in ticks (HoldTicks 1 against the real 2 s); the wait for a ball near the basin but outside it (hold_clear_m, 12 to 20 m on real flood rows) is not capped and not modelled, so such a ball still holds the water off (finding PF-3)",
+      "the wait is counted in ticks (HoldTicks 1 against the real 2 s); hold_clear_m (12 to 20 m on real flood rows) still gates ANNOUNCED -> LIVE landing and collapses via _park_clear, while W1-162 closed PF-3 so live flood rising and ending match the 0 m footprint model",
       "collapses and cave-ins are not modelled; their clock shares the rise's helper and park_events_test.gd sweeps it",
     ],
   },

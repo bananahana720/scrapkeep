@@ -1,0 +1,134 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 106 and seed 7162585236698962838 with 4 workers on 18 cores with 8192MB heap and 64MB offheap memory [pid: <pid>] (<host>).
+Parsing file <tmp>/HazardCycle.tla
+Parsing file <tmp>/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module HazardCycle
+Starting... (2026-12-04 05:21:23)
+Computing initial states...
+Computed 2 initial states...
+Computed 4 initial states...
+Computed 8 initial states...
+Computed 16 initial states...
+Computed 32 initial states...
+Finished computing initial states: 54 distinct states generated at 2026-12-04 05:21:23.
+Error: Invariant EnemyStruck is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ age = 0
+/\ mode = "stalled"
+/\ rest = 0
+/\ last = [ at |-> "none",
+  told |-> "none",
+  tell |-> 0,
+  ballIn |-> FALSE,
+  ballHit |-> FALSE,
+  enemyIn |-> FALSE,
+  enemyHit |-> FALSE ]
+/\ told = "none"
+/\ ball = "p1"
+/\ wait = 0
+/\ phase = "idle"
+/\ sought = "none"
+/\ enemy = "p1"
+/\ stormLeft = 10
+
+State 2: <Next line 106, col 9 to line 106, col 90 of module HazardCycle>
+/\ age = 0
+/\ mode = "rolling"
+/\ rest = 0
+/\ last = [ at |-> "none",
+  told |-> "none",
+  tell |-> 0,
+  ballIn |-> FALSE,
+  ballHit |-> FALSE,
+  enemyIn |-> FALSE,
+  enemyHit |-> FALSE ]
+/\ told = "p1"
+/\ ball = "p1"
+/\ wait = 1
+/\ phase = "tell"
+/\ sought = "stalled"
+/\ enemy = "p1"
+/\ stormLeft = 9
+
+State 3: <Next line 106, col 9 to line 106, col 90 of module HazardCycle>
+/\ age = 1
+/\ mode = "rolling"
+/\ rest = 0
+/\ last = [ at |-> "none",
+  told |-> "none",
+  tell |-> 0,
+  ballIn |-> FALSE,
+  ballHit |-> FALSE,
+  enemyIn |-> FALSE,
+  enemyHit |-> FALSE ]
+/\ told = "p1"
+/\ ball = "p1"
+/\ wait = 0
+/\ phase = "tell"
+/\ sought = "stalled"
+/\ enemy = "p1"
+/\ stormLeft = 8
+
+State 4: <Next line 106, col 9 to line 106, col 90 of module HazardCycle>
+/\ age = 2
+/\ mode = "rolling"
+/\ rest = 0
+/\ last = [ at |-> "none",
+  told |-> "none",
+  tell |-> 0,
+  ballIn |-> FALSE,
+  ballHit |-> FALSE,
+  enemyIn |-> FALSE,
+  enemyHit |-> FALSE ]
+/\ told = "p1"
+/\ ball = "p1"
+/\ wait = 0
+/\ phase = "tell"
+/\ sought = "stalled"
+/\ enemy = "p1"
+/\ stormLeft = 7
+
+State 5: <Next line 106, col 9 to line 106, col 90 of module HazardCycle>
+/\ age = 3
+/\ mode = "rolling"
+/\ rest = 0
+/\ last = [ at |-> "none",
+  told |-> "none",
+  tell |-> 0,
+  ballIn |-> FALSE,
+  ballHit |-> FALSE,
+  enemyIn |-> FALSE,
+  enemyHit |-> FALSE ]
+/\ told = "p1"
+/\ ball = "p1"
+/\ wait = 0
+/\ phase = "tell"
+/\ sought = "stalled"
+/\ enemy = "p1"
+/\ stormLeft = 6
+
+State 6: <Next line 106, col 9 to line 106, col 90 of module HazardCycle>
+/\ age = 4
+/\ mode = "rolling"
+/\ rest = 0
+/\ last = [ at |-> "p1",
+  told |-> "p1",
+  tell |-> 4,
+  ballIn |-> TRUE,
+  ballHit |-> TRUE,
+  enemyIn |-> TRUE,
+  enemyHit |-> FALSE ]
+/\ told = "p1"
+/\ ball = "p1"
+/\ wait = 0
+/\ phase = "strike"
+/\ sought = "stalled"
+/\ enemy = "p1"
+/\ stormLeft = 5
+
+17719 states generated, 1003 distinct states found, 368 states left on queue.
+The depth of the complete state graph search is 6.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 27 and the 95th percentile is 15).
+Finished in 00s at (2026-12-04 05:21:23)

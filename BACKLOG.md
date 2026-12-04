@@ -29,7 +29,7 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 
 ### World 1 now: ready to build
 
-*Built/archived: `W1-01`–`W1-10`, `W1-11` (built PR 852; PC film stills 025, 044 in Gate PC lane), `W1-12`–`W1-15`, `W1-16` (PR 1069), `W1-17`, `W1-21`–`W1-29`, `W1-31` (PR 1101), `W1-32`–`W1-43`, `W1-44` (PR 816), `W1-46`–`W1-48`, `W1-81`–`W1-93`, `W1-100`–`W1-102`, `W1-107` (PR 1071), `W1-108`–`W1-112`, `W1-113`, `W1-114`, `W1-115` (`fd2987afc`), `W1-116`, `W1-117`, `W1-118` (built `fd2987afc` headless/synthetic proof; live GPU `hud_contrast_capture` outside headless Mac), `W1-119` (`fd2987afc`), `W1-146`, `W1-147` (`dd98bf9c1`, Linux & Mac `run_tier_test` pins), `W1-148`–`W1-155`, `W1-157` (`63c262b09`), `W1-158`–`W1-160`, `W1-161` (`fd2987afc`), `W1-162` (`fd2987afc`), `W1-164` (`28ed3f4b8`) (see [Archived World-1 sitting & completed cards](#archived-world-1-sitting--completed-cards)).*
+*Built/archived: `W1-01`–`W1-10`, `W1-11` (built PR 852; PC film stills 025, 044 in Gate PC lane), `W1-12`–`W1-15`, `W1-16` (PR 1069), `W1-17`, `W1-21`–`W1-29`, `W1-31` (PR 1101), `W1-32`–`W1-43`, `W1-44` (PR 816), `W1-46`–`W1-48`, `W1-81`–`W1-93`, `W1-100`–`W1-102`, `W1-107` (PR 1071), `W1-108`–`W1-112`, `W1-113`, `W1-114`, `W1-115` (`ef2878ab8`), `W1-116`, `W1-117`, `W1-118` (built `ef2878ab8` headless/synthetic proof; live GPU `hud_contrast_capture` outside headless Mac), `W1-119` (`ef2878ab8`), `W1-146`, `W1-147` (`dd98bf9c1`, Linux & Mac `run_tier_test` pins), `W1-148`–`W1-155`, `W1-157` (`63c262b09`), `W1-158`–`W1-160`, `W1-161` (`ef2878ab8`), `W1-162` (`ef2878ab8`), `W1-163` (`96c5cdbf1` / M5 `F3` live TLC sync on `.agents/skills/scrapkeep-verify-formal/references/hazard-coverage.md`), `W1-164` (`28ed3f4b8`) (see [Archived World-1 sitting & completed cards](#archived-world-1-sitting--completed-cards)).*
 
 | ID | What the player gets | Files | Size | Proof | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +46,6 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 | W1-120 | Design call: should same-tick pickup always apply armour before damage? | `src/core/run_state.gd` (`_damage_armored`) | S | `contact_orders_all_test` unpinned | F-C (PR 1092) |
 | W1-121 | Ruling `ea` call for Andrew: launch backfill for rewards settled in profile without unlock | `src/core/progress.gd` (`backfill_rewards`) | S | waits on Andrew; backfill test | rewards R-1 |
 | W1-156 | Launch guide rings match slow-entry ramp path (parked draft PR 1171, 0.17–0.25 m off inside 3.2 m ring) | `src/world/launch.gd` (`path_point`) | M | waits on Andrew (3rd round) | w44 audit |
-| W1-163 | Re-sync hazard TLA+ model coverage line against `natural.gd` commits (`cand/full-alpha-rc` synced at `3f7061280`; post-ToM `natural.gd` re-sync handled by `F3` / M5 TLC pass) | `.agents/skills/scrapkeep-verify-formal/references/hazard-coverage.md` | S | fresh TLC receipt | w44 audit |
 
 ### World 1 now: from the gameplay critique (12 November 2026)
 
@@ -71,13 +70,13 @@ Every active card table uses the `scripts/card-runner.mjs` schema (`### <Section
 
 ### Scaling groundwork: ready now, world 1 unchanged
 
-*Built: `SG-01` (`new_world_cost_test.gd`), `SG-02` (`084ef0394`), `SG-03` (`084ef0394`), `SG-04` (`084ef0394`), `SG-05` (`kind_wiring_test.gd`), `SG-06` (`pocket_library.gd`, `29551e2e4`), `SG-07` (`084ef0394`), `SG-08` (`084ef0394`, headless per-map spec/load/reset proofs), `SG-09` (`084ef0394`), `SG-10` (`084ef0394`), `SG-11` (`084ef0394`), `SG-12`, `SG-13` (`prim_census`), `SG-14`, `SG-15`, `SG-16`.*
+*Built: `SG-01` (`new_world_cost_test.gd`), `SG-02` (`28f1d477e`), `SG-03` (`28f1d477e`), `SG-04` (`28f1d477e`), `SG-05` (`kind_wiring_test.gd`), `SG-06` (`pocket_library.gd`, `29551e2e4`), `SG-07` (`28f1d477e`), `SG-08` (`28f1d477e`, headless per-map spec/load/reset proofs), `SG-09` (`28f1d477e`), `SG-10` (`28f1d477e`), `SG-11` (`28f1d477e`), `SG-12`, `SG-13` (`prim_census`), `SG-14`, `SG-15`, `SG-16`.*
 
 *All 16 scaling-groundwork rows built.*
 
 ### Scaling: feature depth (built behind a flag, or after the sitting)
 
-*Built: `FD-06` (`FightPhases`, `waking.gd`, `mind.gd`, `miniboss.gd`), `FD-07` (`lore_rows.gd` W2/W3), `FD-08` (`W48-FIX` `PF-41`–`PF-43` code/tests green; sitting/release film open), `FD-09` (`phase_music.gd`), `FD-11` (`lock_rows.gd`), `FD-12` (`warden.gd` `on_chunk_lost` / `2299e206d`).*
+*Built: `FD-06` (`FightPhases`, `waking.gd`, `mind.gd`, `miniboss.gd`), `FD-07` (`lore_rows.gd` W2/W3), `FD-08` (`W48-FIX` `PF-41`–`PF-43` code/tests green; sitting/release film open), `FD-09` (`phase_music.gd`), `FD-11` (`lock_rows.gd`), `FD-12` (`warden.gd` `on_chunk_lost` / `dde68d084`).*
 
 | ID | What the player gets later | Files | Size | When | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -110,7 +109,7 @@ Blueprint in [AREA-BLUEPRINT.md](sketches/core-loop/design-v3/park/AREA-BLUEPRIN
 
 ### World 1 effects critique rows (12 November 2026)
 
-*Built: `FX-01` (PR 912, `3e6999b5e` Andrew's pick; PC `fx_capture`/`stress_capture` in PC lane), `FX-02` (PR 912; PC `fx_capture` contrast read in PC lane), `FX-03`, `FX-04`, `FX-05` (PR 935; P1 stress capture in PC lane), `FX-06`, `FX-07`, `FX-08` (PR 885), `FX-09`, `FX-20` (`colour_meanings_test`), `FX-21` (`fx_budget_test`), `FX-22`, `FX-23` (`fd2987afc` `word_room_test.gd`; `w1 fight film` PC-only), `FX-24` (`fd2987afc`, `waking_mind_phase_preview_test.gd`), `FX-25`, `FX-26` (PR 941), `FX-29` (PR 962 + `83b25f467` `--telegraph=tape` default; `mark_cover_capture.gd` in PC lane).*
+*Built: `FX-01` (PR 912, `3e6999b5e` Andrew's pick; PC `fx_capture`/`stress_capture` in PC lane), `FX-02` (PR 912; PC `fx_capture` contrast read in PC lane), `FX-03`, `FX-04`, `FX-05` (PR 935; P1 stress capture in PC lane), `FX-06`, `FX-07`, `FX-08` (PR 885), `FX-09`, `FX-20` (`colour_meanings_test`), `FX-21` (`fx_budget_test`), `FX-22`, `FX-23` (`ef2878ab8` `word_room_test.gd`; `w1 fight film` PC-only), `FX-24` (`ef2878ab8`, `waking_mind_phase_preview_test.gd`), `FX-25`, `FX-26` (PR 941), `FX-29` (PR 962 + `83b25f467` `--telegraph=tape` default; `mark_cover_capture.gd` in PC lane).*
 
 | ID | What the player gets | Files | Size | Proof | Source |
 | --- | --- | --- | --- | --- | --- |
