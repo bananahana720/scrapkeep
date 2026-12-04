@@ -365,15 +365,6 @@ export function lexJsLike(source, { allowRegex = true } = {}) {
     if (ch === "/" && text[i + 1] === "/") {
       let end = text.indexOf("\n", i + 2);
       if (end < 0) end = text.length;
-      const body = text.slice(i + 2, end);
-      const pragmaMatch = /^\s*lint:(.*)$/.exec(body);
-      if (pragmaMatch) {
-        tokens.push({
-          kind: "PRAGMA",
-          value: normalizePragma("lint", pragmaMatch[1]),
-          line,
-        });
-      }
       i = end;
       continue;
     }
