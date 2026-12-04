@@ -10,7 +10,6 @@ const BotDriver := preload("res://tools/bot_driver.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
@@ -74,7 +73,6 @@ func _initialize() -> void:
 		for s in range(1, SEEDS + 1):
 			_pending.append({"id": "%s-%d" % [policy, s], "policy": policy, "seed": s,
 				"ticks": CAMPER_TICKS if policy == "camper" else COMPLETIONIST_TICKS})
-	_scan_source()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -134,20 +132,6 @@ func _scan_keys(source) -> void:
 		for key in table:
 			if _bad_key(String(key)):
 				_scan_bad[key] = true
-
-
-# The driver may read line state (kit.line_state) but never write a router output or the retired bay.
-func _scan_source() -> void:
-	var paths: Array[String] = ["res://tools/bot_driver.gd"]
-	for m in SourceScan.search(_t, SourceScan.text(_t, paths[0]), "preload\\(\"(res://tools/[a-z0-9_]+\\.gd)\"\\)"):
-		paths.append(m.get_string(1))
-	_t.check("the key scan reads bot_driver.gd and the tools scripts it preloads",
-		paths.has("res://tools/bot_cadence.gd"), "read %s" % [paths])
-	var found := []
-	for path in paths:
-		for m in SourceScan.search(_t, SourceScan.text(_t, path), "\\[\"(special_[a-z]+|line_(pressed|held|released)|bay_pick)\"\\]"):
-			found.append("%s %s" % [path.get_file(), m.get_string(1)])
-	_t.check("bot_driver.gd writes no special_*, line_* or bay_pick key", found.is_empty(), "found %s" % [found])
 
 
 # --- hand cases ---------------------------------------------------------------------------

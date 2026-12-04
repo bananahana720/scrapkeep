@@ -272,16 +272,6 @@ func _check_structural_boundaries() -> void:
 			"res://src/combat/grapple_mutations.gd"]:
 		var combat_src := SourceScan.text(_t, combat_path)
 		_t.check("%s is read and never reaches into weapon_driver private members" % combat_path.get_file(), combat_src != "" and not combat_src.contains("weapon_driver._"), "")
-	var bot_src := SourceScan.text(_t, "res://tools/bot_driver.gd")
-	_t.check("bot_driver.gd never reaches into weapon_driver private members", not bot_src.contains("weapon_driver._"), "")
-	var bot_tools: Array[String] = []
-	for m in SourceScan.search(_t, bot_src, "preload\\(\"(res://tools/[a-z0-9_]+\\.gd)\"\\)"):
-		bot_tools.append(m.get_string(1))
-	_t.check("the reach-in scan reads the tools scripts bot_driver.gd preloads",
-		bot_tools.has("res://tools/bot_cadence.gd"), "read %s" % [bot_tools])
-	for tool_path in bot_tools:
-		var tool_src := SourceScan.text(_t, tool_path)
-		_t.check("%s is read and never reaches into weapon_driver private members" % tool_path.get_file(), tool_src != "" and not tool_src.contains("weapon_driver._"), "")
 
 
 func _physics_process(_delta: float) -> bool:

@@ -6,7 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SkillBand := preload("res://tools/skill_band.gd")
-const SourceScan := preload("res://tests/support/source_scan.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
@@ -100,7 +99,6 @@ func _run_live() -> void:
 	_game.combat.ultimate.set_physics_process(false)
 
 	_check_unbanded_equals_expert_rolls()
-	_check_tarn_deaf_bot_source()
 	_check_rivet_cadence_hand()
 	_check_sable_cadence_hand(Weapons.ARC_CASTER)
 	_check_sable_cadence_hand(Weapons.PYLON_TURRET)
@@ -565,44 +563,6 @@ func _check_active_hand() -> void:
 
 	foe.free()
 	rack.reset()
-
-
-func _check_tarn_deaf_bot_source() -> void:
-	# Mirrors scripts/challenge/gates-lib.mjs AUDIO_READS \bbeat\b rule over non-comment code.
-	var paths: Array[String] = ["res://tools/bot_driver.gd"]
-	for m in SourceScan.search(_t, SourceScan.text(_t, paths[0]), "preload\\(\"(res://tools/[a-z0-9_]+\\.gd)\"\\)"):
-		paths.append(m.get_string(1))
-	_t.check("the deaf-bot scan reads bot_driver.gd and the tools scripts it preloads",
-		paths.has("res://tools/bot_cadence.gd"), "read %s" % [paths])
-	var re := RegEx.new()
-	re.compile("(?i)\\bbeat\\b")
-	var hits: Array[String] = []
-	for path in paths:
-		var lines := SourceScan.text(_t, path).split("\n")
-		for idx in lines.size():
-			var code := _strip_gd_comment(lines[idx])
-			if re.search(code) != null:
-				hits.append("%s L%d: %s" % [path.get_file(), idx + 1, code.strip_edges()])
-	_t.check("tools/bot_driver.gd has zero non-comment beat reads (deaf-bot instrument)",
-		hits.is_empty(), "found %s" % [hits])
-
-
-static func _strip_gd_comment(line: String) -> String:
-	var quote := ""
-	var i := 0
-	while i < line.length():
-		var ch := line[i]
-		if quote != "":
-			if ch == "\\":
-				i += 1
-			elif ch == quote:
-				quote = ""
-		elif ch == "\"" or ch == "'":
-			quote = ch
-		elif ch == "#":
-			return line.substr(0, i)
-		i += 1
-	return line
 
 
 func _apply_keystone_pattern(pilot: String, keystone_id: String, wid: String) -> Resource:
