@@ -154,15 +154,13 @@ static func make_unmasked_variant(name_or_alias: String) -> ShaderMaterial:
 		var cached := _unmasked_cache[id] as ShaderMaterial
 		_apply_flash_guard(cached, FlashGuard.on)
 		return cached
-	var base := preset_material(id)
-	if base == null:
+	var copy := duplicate_preset(id, id + "_unmasked")
+	if copy == null:
 		return null
-	var copy := base.duplicate(false) as ShaderMaterial
 	if copy.shader != null and copy.shader.resource_path == MASTER_SHADER_PATH:
 		copy.set_shader_parameter("use_vertex_masks", false)
 	elif copy.shader != null and copy.shader.resource_path == FLOOR_SHADER_PATH:
 		copy.set_shader_parameter("use_vertex_grime", false)
-	copy.resource_name = id + "_unmasked"
 	_apply_flash_guard(copy, FlashGuard.on)
 	_unmasked_cache[id] = copy
 	return copy
@@ -306,20 +304,13 @@ static func make_weathered_pbr(
 ) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = albedo
-	mat.albedo_texture = PaletteMaterials.painted_texture(256)
 	mat.roughness = roughness
-	mat.roughness_texture = PaletteMaterials.painted_texture(256)
 	mat.metallic = metallic
-	mat.normal_enabled = true
-	mat.normal_texture = micro_normal_texture()
-	mat.normal_scale = normal_scale
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * triplanar_scale
 	if emit_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emit_color
 		mat.emission_energy_multiplier = emit_energy
-	return mat
+	return enrich_standard_pbr(mat, normal_scale, triplanar_scale)
 
 
 static func enrich_standard_pbr(mat: StandardMaterial3D, normal_scale: float = 0.38, triplanar_scale: float = 0.22) -> StandardMaterial3D:

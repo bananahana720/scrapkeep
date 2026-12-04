@@ -309,9 +309,7 @@ static func _sandstone_shader_mat(key: String, base_col: Color, secondary_col: C
 		var cached := _mat_cache[key] as ShaderMaterial
 		cached.set_shader_parameter("reduce_flashes", FlashGuard.on)
 		return cached
-	var preset := CraftLookdev.preset_material("scorched_concrete")
-	var mat := preset.duplicate(false) as ShaderMaterial
-	mat.resource_name = key
+	var mat := CraftLookdev.duplicate_preset("scorched_concrete", key)
 	mat.set_shader_parameter("base_albedo", Vector3(base_col.r, base_col.g, base_col.b))
 	mat.set_shader_parameter("secondary_albedo", Vector3(secondary_col.r, secondary_col.g, secondary_col.b))
 	mat.set_shader_parameter("macro_color_mix", 0.18)
