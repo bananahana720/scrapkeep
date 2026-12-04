@@ -36,7 +36,6 @@ func _run() -> void:
 		var nozzles := arena.find_children("VentNozzle_*", "MeshInstance3D", false, false)
 		t.check("each rim vent has its nozzle model", nozzles.size() == 4 and nozzles.all(func(v): return not v.mesh is PrimitiveMesh), "%d nozzles" % nozzles.size())
 		for view: MeshInstance3D in rig:
-			# The masts and booms are weathered steel so they stand out from the copper ramps (pull request 1129).
 			t.check("rig part is mast steel, not copper and not hazard striped", view.material_override is BaseMaterial3D
 				and not view.material_override.get_meta("greybox_checker", false)
 				and view.material_override.albedo_color == Palette.MAST_STEEL and Palette.MAST_STEEL != Palette.COPPER, String(view.name))

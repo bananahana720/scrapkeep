@@ -7,9 +7,6 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const T := preload("res://tests/support/t.gd")
 var _t := T.new("air_preset_follow_test")
 
-# L4: the world's volumetric air follows the preset's air flag when the preset changes inside a
-# stage, the same as on stage entry (HIGH has air, LOW has none).
-
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -39,7 +36,6 @@ func _run() -> void:
 	_air(env, "stage 1 high to low", false, density)
 	Preset.apply("high")
 	_air(env, "stage 1 low to high", true, density)
-	# An explicit live edit outside the air keys survives a preset change (captured, not reset).
 	env.fog_density = 0.0123
 	Preset.apply("low")
 	_t.check("an explicit fog edit survives a preset change", is_equal_approx(env.fog_density, 0.0123),
@@ -52,7 +48,6 @@ func _run() -> void:
 	Preset.apply("high")
 	var dig: float = WorldLook.row(game.ctx.stages.world_of(2)).air.get("volumetric_fog_density", 0.0)
 	_air(env, "stage 2 low to high", true, dig)
-	# The Waking has air: its arena row follows too, then leaving it uncovers the stage's row.
 	Harness.enter_world(game, 2)
 	await physics_frame
 	var waking: float = WorldLook.ARENAS.waking.air.volumetric_fog_density

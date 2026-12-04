@@ -100,7 +100,7 @@ const GLYPH_SIZE := 1.5
 
 func _build_tool() -> void:
 	_crew.free()
-	var parts := _parts()
+	var parts := parts()
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
@@ -121,7 +121,7 @@ func _build_tool() -> void:
 	add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held("res://assets/models/world_one/enemy_plated_brute.glb", "plated_brute", func(root: Node) -> Dictionary: return _cast(root))
 
 

@@ -10,24 +10,6 @@ const Palette := preload("res://src/core/palette.gd")
 const BetCrate := preload("res://src/world/bet_crate.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 
-# The three standing activities on the slice's Cable Reach (LEGIBILITY section 9, wave R3), on a
-# live slice game:
-# - at the stage's first frame three activity nodes stand at the sites' ground, each lit in the
-#   row's amber, and no device stands;
-# - the bounty: a plated brute stands at its site, off the director's cap; killing it leaves one
-#   pickup where it fell; a ball 60 m away for 300 frames finds it back within 10 m;
-# - the ambush: rolling into the ring brings exactly its three; two dead pays nothing, all three
-#   leave one part at the altar, and touching it adds exactly one part;
-# - the cache: a slow ram leaves the wall and answers with the roll's refused cue, once for two bumps
-#   inside the cue's gap and again once the gap is spent; a ram at a held roll's speed breaks it with no
-#   cue and one part waits on
-#   the pedestal; a slam of at least cruise's strength breaks it too and a weaker one does not;
-# - calm mode builds the cache alone;
-# - no activity changes the ball's planar speed beyond what the same line costs with none;
-# - with all three finished no timed event starts in 60 simulated seconds;
-# - a retry restores three unfinished activities, and the default alpha table builds its authored activity sites.
-# Every wait is counted in physics frames; none reads the wall clock.
-
 const SEED := 11
 const SIM_RATE := 120
 const SIM_SECONDS := 60
@@ -35,8 +17,6 @@ const LEASH_FRAMES := 300
 const SPEED_SLACK := 0.1
 const RAM_BELOW := 0.7
 const RAM_AT := 1.3
-# A held stick's speed into a face on a 10-22 m run-up (12.6-13.8 m/s at cruise 14): under cruise,
-# and it breaks the wall (Activities.RAM_MIN_PER_CRUISE).
 const RAM_HELD := 0.92
 const SIDE_CONTENT_PENDING := preload("res://tests/support/pending_content.gd").SIDE_CONTENT_PENDING
 const LINE_FRAMES := 24
@@ -109,7 +89,6 @@ func _planar(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-# A ball rolled along a line from `start`: its planar speed on the first frame and after `frames`.
 func _line(start: Vector3, velocity: Vector3, frames: int) -> Dictionary:
 	_put(start, velocity)
 	await physics_frame
@@ -141,18 +120,13 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The word flies beside its column, never across it: centred, the amber column covered the
-# middle letters of an amber word, and a sentence ran the width of the screen.
 func _word() -> void:
 	var view := ActivityView.new()
 	root.add_child(view)
 	view.build("ambush_altar", 8.0)
 	view.near(Vector3.ZERO)
-	# A billboard's box covers every facing; flat, the box is the laid-out letters.
 	view.word.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	await _frames(2)
-	# Corner-on the column reaches 0.99 m; the outline's reach is taken off the word's side as well,
-	# whether or not the box counts it.
 	var corner := ActivityView.COLUMN_WIDTH * 0.5 * sqrt(2.0) + ActivityView.WORD_OUTLINE * view.word.pixel_size
 	var one: AABB = view.word.get_aabb()
 	_t.check("an activity's word starts clear of its column, seen corner-on", view.word.visible and one.position.x > corner,
@@ -197,8 +171,6 @@ func _lit() -> void:
 	_t.check("the altar cap is brass", cap != null and _rgb(cap.material_override.albedo_color) == _rgb(Palette.BRASS),
 		"cap %s" % [cap.material_override.albedo_color if cap != null else null])
 	_check_site_models()
-	# Views of one row share their meshes and materials (the stage entry frame built them per view); a
-	# stage modifier's sight scale stretches only its own column.
 	var view_a := ActivityView.new()
 	var view_b := ActivityView.new()
 	view_a.build("cracked_cache", 6.0)
@@ -233,8 +205,6 @@ func _lit() -> void:
 	bet.free()
 
 
-# W1-22: the park's altar and cracked pocket draw their models, not primitives, over the colliders
-# they always had, and the pocket's shell fits its colliders (its inner back face on the back wall's).
 func _check_site_models() -> void:
 	var altar: Node3D = _site("ambush_altar")
 	_t.check("the altar wears its model", altar.find_child("AltarPost", false, false) != null
@@ -268,7 +238,6 @@ func _check_site_models() -> void:
 			"shell %s" % [box])
 
 
-# Primitive meshes the site draws, less its beacon view.
 func _primitives(node: Node, skip: Node) -> int:
 	var n := 0
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -306,8 +275,6 @@ func _first_mesh(node: Node) -> MeshInstance3D:
 	return null
 
 
-# ---- The bounty ----
-
 func _bounty() -> void:
 	var s = _site("hauler_bounty")
 	var brute = s.brute
@@ -320,7 +287,6 @@ func _bounty() -> void:
 		and brute.find_child("BrutePlates", true, false) != null, "crate colour")
 	_t.check("its crate is the crew's cache chest and lid, not a box", not crate.mesh is PrimitiveMesh and crate.get_child_count() == 1
 		and not (crate.get_child(0) as MeshInstance3D).mesh is PrimitiveMesh, "crate %s" % [crate.mesh])
-	# Walked off and woken, with the ball 60 m away, it goes home inside 300 frames.
 	var near: Vector3 = _ground(s.global_position + Vector3(20.0, 0.0, 0.0))
 	var acts = _game.world.activities
 	_t.eq("a hauler the ball has not met is not at hand, however near", [brute.bounty_met, acts.at_hand(near) == null], [false, true])
@@ -334,8 +300,6 @@ func _bounty() -> void:
 	await _hold(LEASH_FRAMES)
 	_t.check("with the ball 60 m off for 300 frames the brute is back within 10 m of its site", _planar(brute.global_position, s.global_position) <= 10.0,
 		"brute %.1f m from its site, started 35 m out" % _planar(brute.global_position, s.global_position))
-	# It falls asleep again at home; met, its site stays at hand (a ball shooting it from beyond
-	# its leash wakes it with every bolt, and the plate flickered with it).
 	brute.bounty_woken = false
 	_t.eq("asleep again at home, its site is still at hand", [brute.bounty_met, acts.at_hand(away) == s], [true, true])
 	_t.eq("no activity has finished yet", _done.size(), 0)
@@ -354,8 +318,6 @@ func _bounty() -> void:
 	var at: Vector3 = s.pickup.global_position
 	var line_start := _ground(at + Vector3(0.0, 0.0, 6.0))
 	var heading := Vector3(0.0, 0.0, -1.0) * PICKUP_SPEED
-	# 2026-10-04 (gate read N1): a gem's part may complete an evolution pair, which grants a
-	# second part through add_part, so the gem's own part is counted by id (as growth_pays_test).
 	var own_before: int = _game.run.parts.count(s.pickup_part)
 	var through: Dictionary = await _line(line_start, heading, PICKUP_FRAMES)
 	_t.eq("touching the pickup adds exactly one part", _game.run.parts.count(s.pickup_part), own_before + 1)
@@ -366,8 +328,6 @@ func _bounty() -> void:
 		"through %.2f to %.2f, control %.2f to %.2f" % [through["before"], through["after"], control["before"], control["after"]])
 	_t.eq("the bounty still finished once", _done.count("hauler_bounty"), 1)
 
-
-# ---- The ambush ----
 
 func _ambush() -> void:
 	var s = _site("ambush_altar")
@@ -429,8 +389,6 @@ func _ambush() -> void:
 	_t.check("the ring no longer stands", s.view.lit() == false and pass_a["before"] > 0.0, "lit %s" % s.view.lit())
 
 
-# The ball enters the ring at 0, 60 and 120 degrees; none of the three arrivals stands within 3 m of
-# the ball's straight line through the ring. Each trial is wiped afterwards so the real run is unchanged.
 func _away_from_the_line(s, ring: float) -> void:
 	for deg in [0.0, 60.0, 120.0]:
 		var a := deg_to_rad(deg)
@@ -454,8 +412,6 @@ func _away_from_the_line(s, ring: float) -> void:
 		s.started = false
 
 
-# ---- The cache ----
-
 func _cache() -> void:
 	var s = _site("cracked_cache")
 	var spec: Dictionary = _game.ctx.terrain.map().activity_sites.filter(func(row): return row["id"] == "cracked_cache")[0]
@@ -473,13 +429,10 @@ func _cache() -> void:
 	var slow: Dictionary = await _ram(s, start, heading * cruise * RAM_BELOW, RAM_FRAMES)
 	_t.check("a ram under the bar leaves the wall standing", not s.done and s.wall.visible and _done.count("cracked_cache") == 0,
 		"ram at %.1f m/s of cruise %.1f: done %s, wall visible %s" % [cruise * RAM_BELOW, cruise, s.done, s.wall.visible])
-	# The second bump starts 6 m out, so it reaches the face well inside its 60 frames, and both rams
-	# together are shorter than the cue's gap.
 	await _ram(s, _ground(s.global_position + back * 6.0), heading * cruise * RAM_BELOW, 60)
 	var gap_frames := int(float(Activities.RULES["cracked_cache"]["refused"]["gap_s"]) * Engine.physics_ticks_per_second)
 	_t.check("two bumps under the bar inside the cue's gap play the roll's refused cue once", _refused - refused_before == 1 and RAM_FRAMES + 60 < gap_frames,
 		"%d cues over %d frames, gap %d frames" % [_refused - refused_before, RAM_FRAMES + 60, gap_frames])
-	# The same bump with the face's gap spent: a second cue, so the gap and not a short bump held the last.
 	s.refused_frame = -1
 	await _ram(s, _ground(s.global_position + back * 6.0), heading * cruise * RAM_BELOW, 60)
 	_t.check("the same bump once the gap is spent plays the cue again", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
@@ -489,7 +442,6 @@ func _cache() -> void:
 	_t.check("the breaking ram, with the gap spent, plays no refused cue", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
 	_t.check("fired cache has its warm fill", s.fired_glow != null and s.fired_glow.emission_enabled and s.fired_glow.emission_energy_multiplier > 0.0,
 		"glow energy %.2f" % (s.fired_glow.emission_energy_multiplier if s.fired_glow != null else 0.0))
-	# A per-site light freed on a stage change segfaulted Godot 4.7.2 Forward+ at the next boss entry.
 	_t.check("fired cache adds no dynamic light", s.find_children("*", "Light3D", true, false).is_empty())
 	_t.eq("the cache finishes once", _done.count("cracked_cache"), 1)
 	_t.check("one pickup stands on the pedestal", s.pickup != null and _planar(s.pickup.global_position, s.pedestal) < 0.5,
@@ -533,8 +485,6 @@ func _nearest_external_wall(cache: Node3D) -> float:
 	return -1.0 if is_inf(nearest) else nearest
 
 
-# The ball rolled at the wall until the first frame it has crossed the wall's plane or `frames` pass;
-# its speed on the first frame and at the frame it is one body length past the face.
 func _ram(s, start: Vector3, velocity: Vector3, frames: int) -> Dictionary:
 	_put(start, velocity)
 	await physics_frame
@@ -550,8 +500,6 @@ func _ram(s, start: Vector3, velocity: Vector3, frames: int) -> Dictionary:
 			break
 	return {"before": before, "after": after}
 
-
-# ---- All three done, a quiet minute ----
 
 func _all_done_quiet() -> void:
 	var finished: Array = ["ambush_altar", "cracked_cache", "hauler_bounty"].filter(func(id): return _done.has(id))
@@ -573,8 +521,6 @@ func _all_done_quiet() -> void:
 	_t.eq("no event row is published in those 60 seconds", _event_facts, 0)
 
 
-# ---- A retry and the default table ----
-
 func _retry() -> void:
 	_game.flow.retry_stage()
 	await _frames(3)
@@ -590,8 +536,6 @@ func _retry() -> void:
 	_t.check("the cache's wall stands again", _site("cracked_cache").wall.visible and not _site("cracked_cache").done, "wall")
 
 
-# A slam in front of the face, sent through the ball's own landing so the bus carries the strength the
-# game would: a landing slower than cruise leaves the wall, one at cruise or faster breaks it.
 func _slams() -> void:
 	var s = _site("cracked_cache")
 	var cruise: float = _game.ctx.tuning.f("cruise")
@@ -607,7 +551,6 @@ func _slams() -> void:
 	_t.check("and one part waits on the pedestal", s.pickup != null and _planar(s.pickup.global_position, s.pedestal) < 0.5, "pickup %s" % [s.pickup])
 
 
-# A stage change and a death each leave no activity enemy standing and none of the old stage's sites.
 func _lifetime() -> void:
 	var old: Array = _game.world.activities.sites.duplicate()
 	var brutes: Array = old.filter(func(x): return x.brute != null).map(func(x): return x.brute)
@@ -631,7 +574,6 @@ func _lifetime() -> void:
 	_t.eq("one activity enemy stands, the new bounty's", _game.world.activities.standing(), 1)
 
 
-# Calm mode builds only what it can pay: the cache, not the ambush or the bounty.
 func _calm() -> void:
 	_game.ctx.calm = true
 	_game.flow.retry_stage()
@@ -649,7 +591,6 @@ func _default_table() -> void:
 	for i in maps.size():
 		var row: Dictionary = _game.ctx.stages.DEFS[i]
 		if SIDE_CONTENT_PENDING.has(String(row["map"])):
-			# 2026-10-04 (wave 9): greybox zone, activity sites land in wave 10.
 			print("[skip stage %d: %s] greybox map %s; activity sites pending wave 10" % [i + 1, row["name"], row["map"]])
 			continue
 		if not String(row["name"]).contains("placeholder"):
@@ -659,7 +600,6 @@ func _default_table() -> void:
 	for row in _game.ctx.stages.DEFS:
 		if SIDE_CONTENT_PENDING.has(String(row["map"])) and String(row["name"]).contains("placeholder"):
 			pending_named = false
-	# 2026-10-04 (wave 9): the pending list is about greybox content, not placeholders.
 	_t.check("every pending map's row is greybox content, not a placeholder", pending_named, "pending %s" % [SIDE_CONTENT_PENDING])
 	_t.eq("Spillway stands its one enemy camp site", _game.world.activities.sites.size(), 1)
 	_t.eq("its four Spillway devices stand (three plus the rescue cage, META-3 2026-10-04)", _game.world.interact.devices.size(), 4)

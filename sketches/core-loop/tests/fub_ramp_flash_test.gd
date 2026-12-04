@@ -18,6 +18,6 @@ func _initialize() -> void:
 	packed.pack(scene)
 	scene.free()
 	packed.take_over_path(path)
-	t.check("ramp without flash surface keeps greybox", Ramp._parts().is_empty())
-	t.check("repeat ramp rejection keeps greybox", Ramp._parts().is_empty())
+	t.check("ramp without flash surface keeps greybox", Ramp.parts().is_empty())
+	t.check("repeat ramp rejection keeps greybox", Ramp.parts().is_empty())
 	quit(t.verdict())

@@ -56,7 +56,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -86,7 +86,7 @@ static func reset_for_tests() -> void:
 	_warned_asset = false
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	var cast := func(scene: Node) -> Dictionary:
 		var painted := PaletteMaterials.solid(Color.WHITE)
 		painted.vertex_color_use_as_albedo = true

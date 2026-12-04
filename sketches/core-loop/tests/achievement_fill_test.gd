@@ -10,17 +10,6 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
 
-# Every achievement pays a reward (the eleven record-only rows of wave 20 pay a paint since 12 Nov 2026),
-# and every earned paint has exactly one earner (alpha wave 14).
-#   F1 the table sizes: 16 achievements, 18 paints, no empty reward;
-#   F2 waking_stilled: only the world-two boss earns it, and it pays Dig Ochre;
-#   F3 highdraft_reached: entering world three earns it, and it pays Highdraft Sky;
-#   F4 codex_keeper: ten first-time discoveries earn it; a repeat discovery does not count;
-#   F5 every non-starter paint is the reward of exactly one row, every starter of none;
-#   F6 every earned tint stays at least 0.31 from HAZARD and BRASS, and both tables validate;
-#   F7 mind_quieted keeps the cannon-unlock text and pilot, and both pilots stay pending.
-# Isolated: a fresh profile and listener per row, on the real bus.
-
 const NOW := 1700000000.0
 const TINT_MARGIN := 0.31
 const MIND_TEXT := "Quiet the Mind. An old cannon in the Highdraft remembers."
@@ -58,28 +47,13 @@ func _fresh():
 	profile.load_profile()
 	var progress := Progress.new()
 	_game.add_child(progress)
-	# No run: the game's own listener settles grants in the shared run first. None of the three rows reads it.
 	progress.setup(_game.events, null, profile, func(): return NOW)
 	return profile
 
 
 func _tables() -> void:
-	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 8): the skill bar's three shared grant rows and
-	# their three items; was 36 and 38.
-	# Re-pinned 2026-10-11 (w13 SG12, merge): the four ach_meta_* between-run option grants; was 39.
-	# 2026-10-12 (W13 coordinator): the pins hold the shared rows; each P-C kit's rows sit in its
-	# marked block and its own tests count them (tests/support/pilot_blocks.gd). Was the total,
-	# which every kit merge broke (49 and 47 on 19b3656). 2026-10-17 (first-win secrets, Andrew's Q8):
-	# six hidden secret_paint_* rows and their six paints join the shared rows; with the crown pass's
-	# isles_rescued (Tally's sky-islands rescue) that makes 50 and 47 (43 and 41 before).
-	# 2026-10-19 (w20 ACHIEVEMENTS-REFRESH): six reward-free content-family records (RECORD_ONLY); was 50.
-	# 2026-10-24 merge of #406 (world 1 unit 16, shift board: six brindle_mark_* rows, each paying
-	# one item) onto the w19 Spillway roster (five reward-free records): 56 + 5 + 6.
 	_t.eq("F1 sixty-seven achievements", PilotBlocks.shared(_t, Achievements.ids(), "res://src/core/achievements.gd").size(), 67)
-	# 2026-11-11 (systems audit pass D, row 31): four paints for the ach_meta_* grants; was 47.
-	# 2026-11-12 (feature-fit.md row 30): eleven paints for the record-only rows; was 51.
 	_t.eq("F1 sixty-two cosmetics", PilotBlocks.shared(_t, Cosmetics.ids(), "res://src/core/cosmetics.gd").size(), 62)
-	# A pilot's "or" rule row (class_def.gd unlock) pays that pilot through the class row, so its own reward is empty.
 	var or_rows := ClassDef.all().filter(func(d): return d.unlock.has("or")).map(func(d): return ClassDef.unlock_row(String(d.unlock["or"])))
 	var empty := Achievements.ids().filter(func(id): return Achievements.reward_of(id).is_empty() and not or_rows.has(id))
 	_t.eq("F1 no achievement has an empty reward", empty, [])

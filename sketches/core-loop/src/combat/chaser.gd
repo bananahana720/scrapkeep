@@ -94,7 +94,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_mesh = Node3D.new()
 	_mesh.name = "ChaserBody"
 	_visual_parent().add_child(_mesh)
-	for part in _parts():
+	for part in parts():
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
 		mi.mesh = part.mesh
@@ -105,7 +105,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 			mi.set_surface_override_material(part.body, _material)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelFile.held(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb"), "chaser", func(root: Node) -> Array: return _cast(root))
 
 

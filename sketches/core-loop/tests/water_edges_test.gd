@@ -16,7 +16,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _in_box(p: Vector3, center: Vector3, size: Vector3) -> bool:

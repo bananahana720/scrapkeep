@@ -6,30 +6,6 @@ const Synergies := preload("res://src/build/synergies.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Shop := preload("res://src/build/shop.gd")
 
-# 2026-10-18 (w17 answers): "Nudge loot", Andrew 2026-10-17 00:01Z: "Bad matchups: counter items show
-# up 1.5x as often; still luck." A part whose PartOffers.ANSWERS tags hold the pilot's nemesis axis
-# (Nemesis.PILOT) weighs Nemesis.OFFER_WEIGHT times its offer bucket's other parts, inside each group
-# (PartOffers.answer_nudge into _nudged). Checks, on the full authored catalogue:
-#   - the table: every ANSWERS id is a real part with a known axis, and every pilot has an
-#     answering part in its pool;
-#   - the odds, read exactly from PartOffers.slot_weights (the weights a kit slot draws by) for each
-#     pilot at common and at rare, nudge on against off: an answering part weighs OFFER_WEIGHT times
-#     what it did against every other part of its group and bucket, and each group's and bucket's
-#     total weight is unchanged (so the SQ19 kit share cannot move);
-#   - the draw reaches the nudge: with the same seed, Parts.roll differs from the nudge-off roll and
-#     offers answering parts more often (a pilot whose answers are drawable at all);
-#   - no effect where nothing answers: a pilot with no nemesis, and a pilot whose answering parts are
-#     all excluded, draw the same picks and use the same rng on and off, and answer_nudge hands the
-#     nudge back untouched;
-#   - the shop shelf (Shop._stock, Parts.roll under it) is the nudged draw.
-# Rivet (runner_gunner) and Sable (pylon_engineer) have their spread and plating answers mostly in
-# the rest group; since w45 P5 (PartOffers.REST_OF_NEUTRAL), the rest group receives a bounded non-zero
-# share of the non-kit pool so off-kit answering parts are drawable and receive the answer lean.
-# Printed, not asserted: each pilot's answering share and how many answering parts the kit lean can
-# draw at all (weight above zero). A part off the pilot's kit and off the neutral shelf sits in the
-# "rest" group, which shares the non-kit slice with the neutral shelf via PartOffers.REST_OF_NEUTRAL.
-# Evidence limit: the offer draw only. Whether a nudged run is easier is the matchup lab's claim.
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const BUCKETS := ["weapon", "skill", "defence", "movement"]
 const RARITIES := ["common", "rare"]
@@ -93,7 +69,6 @@ func _group_of(pilot: String, id: String) -> String:
 	return "shelf" if id in PartOffers.NEUTRAL_SHELF else "rest"
 
 
-# The slot's odds with the nudge off and on, read exactly.
 func _odds(pilot: String, rarity: String) -> void:
 	var pool: Array = Parts.offer_pool(pilot, [rarity])
 	var off := PartOffers.slot_weights(rarity, pilot, pool, {}, {}, Parts.offer_ops())
@@ -142,7 +117,6 @@ func _odds(pilot: String, rarity: String) -> void:
 	_t.check("%s: the answering weight never falls" % label, share_on >= share_off - EPS, "%.4f against %.4f" % [share_on, share_off])
 
 
-# With every answering part excluded nothing is nudged: the same seed gives the same picks.
 func _excluded(pilot: String) -> void:
 	var answering: Array = _answering(pilot)
 	_t.eq("%s: answer_nudge leaves the nudge alone when nothing in the pool answers" % pilot,
@@ -168,7 +142,6 @@ func _count(picks_by_draw: Array, answering: Array) -> int:
 	return n
 
 
-# Same seed, nudge on and off: the draw is the nudged one, and it leans to the answers.
 func _reaches() -> void:
 	for pilot in ["demolitions_caster", "tally"]:
 		var answering: Array = _answering(pilot)
@@ -211,7 +184,6 @@ func _no_nemesis() -> void:
 		and is_equal_approx(merged["hot_rivets"], 1.5) and nudge["hot_rivets"] == 1.5, str(merged))
 
 
-# The shop shelf draws through Parts.roll: the same visits stock more answers with the nudge on.
 func _shop() -> void:
 	for pilot in ["demolitions_caster", "tarn"]:
 		var answering: Array = _answering(pilot, Shop.SHELF_RARITIES)

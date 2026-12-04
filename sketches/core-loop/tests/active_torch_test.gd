@@ -7,17 +7,6 @@ const Torch := preload("res://src/combat/actives/cutting_torch.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Cutting Torch active (Redjaw Workshops, design page "Makers and Actives", 17 Oct 2026). A
-# real Game with the first pilot and --actives on. Covers: the row; a press draws the guide line
-# (an outline) for the 0.3 s wind-up and fires nothing; then the beam lights filled on the same
-# lane, which runs REACH along the aim; it cuts a machine in the lane, one just inside its edge, and
-# never one behind, beside or just past the edge; a plated machine takes every cut in full (no
-# deflection) and about the damage an unplated one takes; a plate heavier than one burn delivers
-# is cut by the next burn, still in full; a stage clear drops a live burn; the beam sweeps after the
-# aim at its capped rate; the burn ends and the lane clears; Spiral Wave fans out more beams;
-# weapon damage mods raise the burn; overflow burns longer; a Jam in the wind-up cancels and
-# refunds; the sound has a recipe. Evidence limit: rules in a headless run, not the feel.
-
 const ID := "cutting_torch"
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const WIDTH_HALF := Torch.WIDTH * 0.5
@@ -96,7 +85,6 @@ func _run() -> void:
 		if kind == Torch.KIND:
 			_deflected.append(kind))
 
-	# --- The row ---------------------------------------------------------------------------
 	var row := ActiveDefs.row(ID)
 	_t.check("01 the torch is a rare Redjaw Workshops active with a 0.3 s wind-up",
 		row.get("maker") == "redjaw" and row.get("rarity") == "rare" and is_equal_approx(float(row.get("windup", 0.0)), 0.3), str(row))
@@ -104,7 +92,6 @@ func _run() -> void:
 	_t.check("03 the rack takes it", _rack.rack(ID) and _rack.active_id == ID)
 	_torch = _rack._kinds[ID]
 
-	# --- Guide line, then the beam on the same lane -----------------------------------------
 	_player.reset_to(_ground(0.0) + Vector3.UP)
 	await _sim(0.2)
 	var aim: Vector3 = _torch.flat_aim()
@@ -169,7 +156,6 @@ func _run() -> void:
 	_game.events.stage_content_cleared.emit("test")
 	_t.check("14d a stage clear drops a live burn and its lane", _torch.beam_left <= 0.0 and _layer().is_empty() and _torch._heat.is_empty())
 
-	# --- It sweeps after the aim at a capped rate ---------------------------------------------
 	_torch.heading = side
 	_torch._turn(1.0 / 60.0)
 	var first: float = _torch.heading.angle_to(aim)
@@ -179,7 +165,6 @@ func _run() -> void:
 		_torch._turn(1.0 / 60.0)
 	_t.check("16 and settles on the aim", _torch.heading.angle_to(aim) < 0.01)
 
-	# --- A strong build makes a bigger torch ----------------------------------------------------
 	var patterns: Dictionary = _game.ctx.build.sheet.patterns
 	patterns["spiral_wave"] = 2
 	_rack.charges = 1
@@ -200,7 +185,6 @@ func _run() -> void:
 	_t.near("20 overflow pieces burn longer", _torch.beam_left, Torch.BEAM_SECONDS + 2.0 * Torch.BONUS_SECONDS, 0.001)
 	_torch.clear()
 
-	# --- A Jam during the wind-up cancels and refunds ---------------------------------------------
 	_rack.charges = 1
 	_fired.clear()
 	await _press()

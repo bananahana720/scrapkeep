@@ -11,6 +11,7 @@ const StatCache := preload("res://src/build/stat_cache.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
+const T := preload("res://tests/support/t.gd")
 
 # SG15 three-level parts (W13-INTEGRATION-3.md SG15). A part is picked in three levels and a
 # higher level replaces the lower, as a capped stack of 3 with per-level numbers, not a
@@ -38,8 +39,7 @@ const LEVELLED := ["hot_rivets", "rivet_plating", "magnet_spool"]
 var _game
 var _build
 var _ticks := 0
-var _failures := 0
-var _reports := 0
+var _t := T.new("part_levels_test")
 
 
 func _initialize() -> void:
@@ -70,19 +70,9 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _finish() -> bool:
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("part_levels_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	quit(_t.verdict())
 	return true
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
 static func levelled() -> Array:
@@ -96,7 +86,7 @@ func _check_admission() -> void:
 		problems.append_array(Parts.level_problems(key, Parts.rows()[key]))
 		if not AlphaDefs.part_in_play(key):
 			problems.append("%s is not on the alpha list" % key)
-	_report("levelled rows admissible", problems.is_empty() and ids == LEVELLED,
+	_t.check("levelled rows admissible", problems.is_empty() and ids == LEVELLED,
 		"%d levelled parts %s, problems %s" % [ids.size(), ids, problems])
 	var base := {"punch": 4.0, "mods": {"weapon_damage": 1.1}, "stack": "capped", "cap": 3}
 	var planted := {
@@ -116,7 +106,7 @@ func _check_admission() -> void:
 		var found: Array = Parts.level_problems(key, r)
 		if not found.any(func(line): return wants[key] in line):
 			missed.append("%s gave %s" % [key, found])
-	_report("planted bad levels refused", missed.is_empty(), "%d planted rows, missed %s" % [planted.size(), missed])
+	_t.check("planted bad levels refused", missed.is_empty(), "%d planted rows, missed %s" % [planted.size(), missed])
 
 
 static func _numbers(sheet) -> Dictionary:
@@ -150,13 +140,13 @@ func _check_replace() -> void:
 					wrong.append("%s x%d in %s: %s, want %s" % [key, n, held, got, want])
 				if _numbers(cache.sync(held)) != got:
 					cache_wrong.append("%s %s" % [key, held])
-	_report("level n's numbers replace level n-1's, never add", wrong.is_empty(),
+	_t.check("level n's numbers replace level n-1's, never add", wrong.is_empty(),
 		"%d levelled parts at 1, 2, 3, 4 and 6 copies, alone and mixed: wrong %s" % [levelled().size(), wrong])
-	_report("the cached sheet is the full recompute", cache_wrong.is_empty(), "differs on %s" % [cache_wrong])
+	_t.check("the cached sheet is the full recompute", cache_wrong.is_empty(), "differs on %s" % [cache_wrong])
 	var sold := StatCache.new()
 	sold.sync(_copies("hot_rivets", 3))
 	var down: RefCounted = sold.sync(_copies("hot_rivets", 2))
-	_report("selling a copy drops a level", is_equal_approx(down.punch, Parts.def_at("hot_rivets", 2).punch)
+	_t.check("selling a copy drops a level", is_equal_approx(down.punch, Parts.def_at("hot_rivets", 2).punch)
 		and _numbers(down) == _numbers(BuildSheet.from_parts(_copies("hot_rivets", 2))),
 		"three Hot Rivets then two: punch %s (level 2 is %s)" % [down.punch, Parts.def_at("hot_rivets", 2).punch])
 
@@ -197,9 +187,9 @@ func _check_offers() -> void:
 	Synergies.set_table(before)
 	print("part_levels offers | %d draws a level (%d per pilot per shape, 6 pilots, %s) | at level 3 shown %s | at level 2 shown %s"
 		% [top["total"], DRAWS, SHAPES, top["shown"], mid["shown"]])
-	_report("no offer shows a part at level 3", top["total"] == DRAWS * PartOffers.KITS.size() * SHAPES.size() and top["shown"].is_empty(),
+	_t.check("no offer shows a part at level 3", top["total"] == DRAWS * PartOffers.KITS.size() * SHAPES.size() and top["shown"].is_empty(),
 		"%d draws holding every levelled part at level 3: shown %s" % [top["total"], top["shown"]])
-	_report("a part at level 2 is still offered", mid["shown"].size() == levelled().size(),
+	_t.check("a part at level 2 is still offered", mid["shown"].size() == levelled().size(),
 		"%d draws holding every levelled part at level 2: shown %s of %s" % [mid["total"], mid["shown"].keys(), levelled()])
 
 
@@ -251,8 +241,8 @@ func _check_card_guard() -> void:
 	var fab := "res://src/build/fabricators.gd"
 	planted[fab] = String(planted[fab]).replace("Parts.offer_headline(part_id, held)", "Parts.headline(part_id)")
 	var caught := card_problems(planted)
-	_report("card builders read offers at the next level", clean.is_empty(), "problems %s" % [clean])
-	_report("a planted level-1 read is caught", caught == ["fabricators.gd _refresh_label calls Parts.headline("],
+	_t.check("card builders read offers at the next level", clean.is_empty(), "problems %s" % [clean])
+	_t.check("a planted level-1 read is caught", caught == ["fabricators.gd _refresh_label calls Parts.headline("],
 		"planting Parts.headline(part_id) in the fabricator card: %s" % [caught])
 
 
@@ -282,9 +272,9 @@ func _stake_wins(level: int) -> Dictionary:
 func _check_stakes() -> void:
 	var top := _stake_wins(PartDef.MAX_LEVEL)
 	var mid := _stake_wins(PartDef.MAX_LEVEL - 1)
-	_report("a stake win never names a part at level 3", top.is_empty(),
+	_t.check("a stake win never names a part at level 3", top.is_empty(),
 		"%d tier-1 wins with every tier-1 part held and the levelled ones at level 3: levelled wins %s" % [DRAWS, top])
-	_report("a stake win can name a part at level 2", mid.size() == LEVELLED.size(),
+	_t.check("a stake win can name a part at level 2", mid.size() == LEVELLED.size(),
 		"the same draws at level 2: levelled wins %s" % [mid])
 
 
@@ -297,7 +287,7 @@ func _check_driven_run() -> void:
 	var two: String = _build.offer_mark("hot_rivets")
 	var damage: float = _game.tuning.mod("weapon_damage")
 	var want: float = Parts.def_at("hot_rivets", 2).mods["weapon_damage"]
-	_report("the build plays level 2 and names the next level", is_equal_approx(damage, want)
+	_t.check("the build plays level 2 and names the next level", is_equal_approx(damage, want)
 		and is_equal_approx(_build.punch_bonus(), Parts.def_at("hot_rivets", 2).punch)
 		and plain == "" and one == "* level II *" and two == "* level III *",
 		"two Hot Rivets: weapon_damage x%.4f (level 2 x%.2f), punch %s; offer marks %s / %s / %s"
@@ -315,10 +305,10 @@ func _check_driven_run() -> void:
 	var card: Dictionary = offers[0] if offers.size() == 2 else {}
 	var fresh: Dictionary = offers[1] if offers.size() == 2 else {}
 	var punch_words := "+%d punch" % int(next.punch)
-	_report("fabricator and shop cards show the level it would give", next.text in fab_text and punch_words in fab_text
+	_t.check("fabricator and shop cards show the level it would give", next.text in fab_text and punch_words in fab_text
 		and shelf.get("text", "") == next.text,
 		"holding two Hot Rivets: fabricator card %s; shop card %s (level 3: %s, %s)" % [[fab_text], [shelf.get("text", "")], next.text, punch_words])
-	_report("an offer card shows the level it would give", card.get("text", "") == next.text
+	_t.check("an offer card shows the level it would give", card.get("text", "") == next.text
 		and is_equal_approx(float(card.get("punch", 0.0)), next.punch) and ("+%d punch" % int(next.punch)) in String(card.get("headline", ""))
 		and fresh.get("text", "") == first.text,
 		"holding two Hot Rivets, its card reads %s / %s / punch %s (level 3: %s); an unheld Rivet Plating reads %s"

@@ -9,11 +9,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Audio's startup jobs must finish and let the process quit on a small worker pool. The
-# parent writes a scratch project whose override.cfg caps the pool, runs this same script
-# in it as a child under `timeout`, and reads the exit code. At base the bake held the one
-# low-priority slot, the ACE load queued behind it, and the process hung at quit (124).
-
 const CHILD_FLAG := "--audio-pool-child"
 const POOL_SIZES := [2, 4]
 const CHILD_TIMEOUT_SECONDS := 60
@@ -30,7 +25,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# Starts Audio the way a game does, leaves the tree before the bake lands, and quits.
 func _child() -> int:
 	var events := GameEvents.new()
 	root.add_child(events)
@@ -67,7 +61,6 @@ func _run_parent(size: int) -> void:
 	var code := OS.execute("timeout", ["-k", "5", str(CHILD_TIMEOUT_SECONDS), OS.get_executable_path(),
 			"--headless", "--path", dir, "--script", "res://tests/audio_pool_small_test.gd", "--", CHILD_FLAG], output, true)
 	_t.eq("a %d-thread pool: the child quits with exit 0, not the timeout's 124" % size, code, 0)
-	# Links and files only; remove_absolute on a link drops the link, never its target.
 	for entry in DirAccess.get_files_at(dir) + DirAccess.get_directories_at(dir):
 		DirAccess.remove_absolute(dir.path_join(entry))
 	DirAccess.remove_absolute(dir)

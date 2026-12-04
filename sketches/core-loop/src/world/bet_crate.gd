@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func build() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		var housing := ModelKit.attach_part(parts, "BetHousing", self)
 		housing.material_override = Altar.finish(Palette.VERDIGRIS)
@@ -37,7 +37,7 @@ func build() -> void:
 	_build_greybox()
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelKit.device_parts(MODEL, REQUIRED, "bet_crate")
 
 

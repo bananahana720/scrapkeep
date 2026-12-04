@@ -117,7 +117,7 @@ func _finite(v) -> bool:
 
 func _structure(kinds: Array) -> void:
 	_test.check("shared recovery constant", _finite(_record.RECOVERY) and float(_record.RECOVERY) > 0.0,
-		"RECOVERY %.2f s (start value, comps/roboquest/enemies-and-telegraphs.md:61)" % _record.RECOVERY)
+		"RECOVERY %.2f s (start value, comps/roboquest/enemies-and-telegraphs.md, Parameters: Recovery, all types)" % _record.RECOVERY)
 	_test.check("reaction floor", absf(float(_record.REACTION_FLOOR) - 0.4) < 0.0001, "REACTION_FLOOR %.2f s" % _record.REACTION_FLOOR)
 	_test.check("bands", _record.BANDS.size() == 3 and _record.BANDS.has("area_burst") and _record.BANDS.has("projectile") and _record.BANDS.has("ray"),
 		"BANDS %s" % [_record.BANDS])

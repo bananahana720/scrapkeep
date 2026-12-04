@@ -31,16 +31,16 @@ func _initialize() -> void:
 		var want_name := String(row.get("name", ""))
 		var want_text := String(row.get("text", ""))
 		if want_name == "" or want_text == "":
-			print("FAIL %s: Parts row has no name or text" % id)
+			print("[%s] Parts row has no name or text -> FAIL" % id)
 			fails += 1
 		elif banner._title.text != want_name:
-			print("FAIL %s: title \"%s\", want \"%s\"" % [id, banner._title.text, want_name])
+			print("[%s] title \"%s\", want \"%s\" -> FAIL" % [id, banner._title.text, want_name])
 			fails += 1
 		elif banner._body.text != want_text or not banner._body.visible:
-			print("FAIL %s: body \"%s\" visible=%s, want \"%s\"" % [id, banner._body.text, banner._body.visible, want_text])
+			print("[%s] body \"%s\" visible=%s, want \"%s\" -> FAIL" % [id, banner._body.text, banner._body.visible, want_text])
 			fails += 1
 		else:
-			print("ok %s: \"%s\" / \"%s\"" % [id, want_name, want_text])
+			print("[%s] \"%s\" / \"%s\" -> PASS" % [id, want_name, want_text])
 	p.free()
 	codex.free()
 	banner.free()

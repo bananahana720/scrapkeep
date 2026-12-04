@@ -143,7 +143,6 @@ func _fresh(stage: int, t):
 
 func _slice_ratio_regression(t) -> void:
 	var source := FileAccess.get_file_as_string("res://tests/posture_bands_test.gd")
-	# 9ea4c6ef made the factor a constant (GROWTH, 1.85x for the first Warden); read it from the source too.
 	var pattern := RegEx.create_from_string('t\\.check\\("over the sweep seeds small takes at least %\\.2f times grown\'s time" % GROWTH, ([^\\n]+),\\n')
 	var growth_found := RegEx.create_from_string('const GROWTH := ([0-9.]+)').search(source)
 	t.check("slice growth factor is readable", growth_found != null)

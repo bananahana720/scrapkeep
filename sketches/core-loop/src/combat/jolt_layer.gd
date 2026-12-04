@@ -78,7 +78,7 @@ func _build_tool() -> void:
 	_presence = FoleyAudio.player("jolt_layer_presence", self)
 	if _presence != null:
 		_presence.autoplay = true
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -98,7 +98,7 @@ func _build_tool() -> void:
 	_coil = _cylinder(0.12, 1.6, Palette.ARC, Vector3(0.0, CREW_HALF + 1.6, -0.25), 1.4)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_one/enemy_jolt_layer.glb", "jolt_layer")
 
 

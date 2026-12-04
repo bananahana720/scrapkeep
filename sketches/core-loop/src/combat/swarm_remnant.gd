@@ -183,7 +183,7 @@ func _build_body() -> void:
 	_slab = Node3D.new()
 	_slab.name = "Slab"
 	_visual_parent().add_child(_slab)
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_base_color = Color.WHITE
 		_material = PaletteMaterials.solid(Color.WHITE)
@@ -226,7 +226,7 @@ func _build_body() -> void:
 	_slab.add_child(_seam)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	var parts: Array = ModelFile.held("res://assets/models/world_one/enemy_swarm_remnant.glb", "swarm_remnant", func(root: Node) -> Array: return _cast(root), [])
 	if parts.is_empty():
 		ModelFile.warn("swarm_remnant", "swarm_remnant: missing or malformed model; using cast triangle fallback")

@@ -64,7 +64,7 @@ func _build_tool() -> void:
 	var presence := FoleyAudio.player("prop_crew_presence", self)
 	if presence != null:
 		presence.autoplay = true
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_build_body(parts)
 		return
@@ -101,7 +101,7 @@ func _build_body(parts: Dictionary) -> void:
 			_prop_from_glb = true
 
 
-static func _parts() -> Dictionary:
+static func parts() -> Dictionary:
 	return ModelFile.held(BODY_PATH, "prop_crew", func(root: Node) -> Dictionary: return _cast(root), {})
 
 

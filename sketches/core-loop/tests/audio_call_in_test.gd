@@ -8,17 +8,7 @@ const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Call-ins (SOUND-STORY section 8, "Who talks on what"). Every caller has a voice of their own:
-# a pilot talks in the notes of their own motif, chirped on their own instrument and said
-# through a mouth, bent; a site crew is two talkers trading words; Brindle ends each sentence held on the flat second; the Foreman is
-# one pure note with every letter on the band's thirty-second grid and nothing bent or left to
-# chance; Moss rings his bell and talks as he does at his bench. A line is laid out the same way
-# every time. Through the game, one call books the line a moment ahead in the band's cue lane
-# (the Foreman's on a sixteenth), dips the band, and returns how long the voice lasts; an unknown
-# caller gets Moss's voice, and a call while the last caller is still talking stays silent.
-
 const LINE := "Pump two is up. Mind the green seams, keeper."
-# A line nothing has said before the call that books it.
 const FRESH := "Relay's lit. We see you from here."
 
 var t := T.new("audio_call_in_test")
@@ -75,9 +65,6 @@ func _voices() -> void:
 		and levels.min() >= VoiceSynth.BABBLE_TRIM_DB - 3.0 and levels.max() <= VoiceSynth.BABBLE_TRIM_DB + 7.0, "trims %s" % [levels])
 
 
-# Everyone alive has a mouth (Andrew, 10 November 2026); the Foreman has none, and the Cannon,
-# a machine on the crew's side, keeps its bent chime. Moss and Brindle, the low voices, are
-# said high so they do not turn into the talking growls he ruled out.
 func _mouths() -> void:
 	var mouthed: Array = VoiceSynth.CALLERS.keys().filter(func(speaker: String): return VoiceSynth.CALLERS[speaker].has("mouth"))
 	t.eq("everyone alive talks through a mouth; the Cannon and the Foreman do not",
@@ -103,10 +90,6 @@ func _mouths() -> void:
 		and Synth.peak(VoiceSynth._mouth(69, 0.04, 0.0, "t", 1.4)) < Synth.peak(small), "edge %.3f over %.3f, peak %.2f" % [_edge(small), _edge(grown), Synth.peak(small)])
 
 
-# Whether a caller's line as the bank says it (before the bake levels it) holds, where its
-# first letter falls, that letter said by a mouth of the caller's size at the caller's height.
-# The chirp before it has rung out and the next letter has not started, so the line there is
-# the one piece.
 func _said_by_mouth(speaker: String) -> bool:
 	var row: Dictionary = VoiceSynth.CALLERS[speaker]
 	var letters: Array = VoiceSynth._say_plan(speaker, LINE)[0].filter(func(blip: Array): return blip[6] != "")
@@ -120,7 +103,6 @@ func _said_by_mouth(speaker: String) -> bool:
 	return true
 
 
-# How much of a buffer sits on one partial of A4, the note the mouth checks are said on.
 func _partial(buf: PackedFloat32Array, partial: int) -> float:
 	var turn := TAU * Bank.new()._hz(69) * partial / Harmony.RATE
 	var across := 0.0
@@ -133,8 +115,6 @@ func _partial(buf: PackedFloat32Array, partial: int) -> float:
 	return sqrt(across * across + along * along) / maxf(level, 0.000001)
 
 
-# How far a buffer's opening fifth repeats at the period of E5, clear of the shut mouth's own
-# ring: near 1 for a note, low for breath.
 func _pitched(buf: PackedFloat32Array) -> float:
 	var period := int(round(Harmony.RATE / Bank.new()._hz(76)))
 	var same := 0.0
@@ -145,7 +125,6 @@ func _pitched(buf: PackedFloat32Array) -> float:
 	return same / maxf(level, 0.000001)
 
 
-# How bright a buffer is: the size of its sample-to-sample steps against its level.
 func _edge(buf: PackedFloat32Array) -> float:
 	var steps := 0.0
 	var level := 0.0
@@ -244,7 +223,6 @@ func _moss() -> void:
 	t.check("Moss rings his bell twice and talks as he does at his bench", body.size() == bench.size()
 		and [plan[0][1], plan[1][1], plan[0][5]] == [86, 86, "mallet"] and same.size() == body.size(),
 		"%d letters after the bell, %d at the bench" % [body.size(), bench.size()])
-	# One Moss everywhere: his bench line is his caller row's mouth too, an octave up.
 	var first: Array = bench[0]
 	var row: Dictionary = VoiceSynth.CALLERS[VoiceSynth.MOSS]
 	var said: PackedFloat32Array = VoiceSynth._mouth(int(first[1]) + int(row["drop"]), float(first[2]), float(first[4]), first[6], float(row["mouth"]))
@@ -299,8 +277,6 @@ func _call(audio) -> void:
 		and grid_at < from + lead + unit and memo > VoiceSynth.say_seconds("mind", "Quick sync.", unit) and empty == 0.0, "at %d, %d past a sixteenth of %d" % [grid_at, posmod(grid_at - audio.next_grid(4), unit), unit])
 
 
-# The card closing early stops its caller: a line still booked never sounds, one sounding is
-# let go, the band comes back up and the next caller may talk at once.
 func _call_end(audio) -> void:
 	var engine = audio.engine
 	audio.clock += 60.0
@@ -328,8 +304,6 @@ func _call_end(audio) -> void:
 	audio.call_end()
 
 
-# How far the opening of a buffer is from being a scaled copy of a piece: 0 when it is one
-# (a line levelled as a whole keeps each letter's shape), near 1 when they are unrelated.
 func _fit(buf: PackedFloat32Array, piece: PackedFloat32Array) -> float:
 	var n := mini(piece.size(), 1600)
 	var cross := 0.0

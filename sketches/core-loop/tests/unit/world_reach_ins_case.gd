@@ -65,8 +65,6 @@ func run(t) -> void:
 		"res://src/combat/foreman.gd": 1,
 		"res://src/combat/prop_crew.gd": 1,
 		"res://src/combat/rivet_kit.gd": 1,
-		"res://src/combat/roster_dig.gd": 1,
-		"res://src/presentation/bake_warm.gd": 1,
 	})
 	t.eq("fixture control: the string-reach pattern finds a planted get, set, Callable on another object, in, not in, get_indexed, set_indexed, single-quoted call and single-quoted get, and passes a tween, a dictionary has, a Callable on self, an in on a list and a dictionary get with a default",
 		SourceScan.search(t, "\tvar nodes = module.get(\"_part_nodes\")\n\tdrop.set(&\"_cartridge_node\", model)\n\ttween.tween_property(self, \"_pop\", 1.0, 0.2)\n\tif row.has(\"_meta\"):\n"

@@ -1939,7 +1939,7 @@
         "scale": 4.0,
         "max": 4.0
       },
-      "source": "design-v3/pilots/tally.md:246",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Show one nonemissive cream punched window per pressure point on both drum faces; the combined drum mesh carries the indexed mask. The shipped mesh has no instance shader for this parameter; P-D must supply the window read."
     },
     {
@@ -1951,7 +1951,7 @@
         "scale": 4.0,
         "max": 4.0
       },
-      "source": "design-v3/pilots/tally.md:246",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Left drum marker locates the left face pressure read; update that face on Flywheel.R, without rotating or shading the empty. The shipped mesh has no instance shader for this parameter; P-D must supply the window read."
     },
     {
@@ -1963,7 +1963,7 @@
         "deg_s": 0.0,
         "max": 4.0
       },
-      "source": "design-v3/pilots/tally.md:246",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Inactive axis marker. No allowed fact identifies Flywheel Surge; pressure must not pretend to be that event."
     },
     {
@@ -1975,7 +1975,7 @@
         "deg_s": 0.0,
         "max": 4.0
       },
-      "source": "design-v3/pilots/tally.md:246",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Inactive axis marker. No allowed fact identifies Flywheel Surge; pressure must not pretend to be that event."
     },
     {
@@ -1994,7 +1994,7 @@
           "shot_fired"
         ]
       },
-      "source": "design-v3/PILOT-CADENCE.md section 5.3; design-v3/pilots/tally.md:246",
+      "source": "design-v3/PILOT-CADENCE.md section 5.3; design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "The beat (E2-05): each shot, and the set piece's flight, turns both drums one whole turn forward in 0.40 s, kicking fast and landing eased, so the index notch leaves the fixed index shoe and lands back under it as the stamp window opens. One row owns the drum's X turn and every turn is whole, so the notch always parks under the shoe (a free spin would leave it anywhere). A shot inside the flight adds no turn."
     },
     {
@@ -2007,7 +2007,7 @@
         "slot": 2,
         "rate": 12.0
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Keep the carriage fixed; individual CardBay rows hold the selected-slot motion."
     },
     {
@@ -2020,7 +2020,7 @@
         "slot": 1,
         "rate": 8.333333333333334
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Raise the selected-slot marker by 0.06 m in engine Y, eased at 1/0.12 s. Card geometry is merged into Pod; P-D must split it for a visible read."
     },
     {
@@ -2032,7 +2032,7 @@
         "scale": 1.0,
         "slot": 1
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Ready-state parameter on the card marker. No separate geometry or shader consumes it in the shipped shell."
     },
     {
@@ -2045,7 +2045,7 @@
         "slot": 2,
         "rate": 8.333333333333334
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Raise the selected-slot marker by 0.06 m in engine Y, eased at 1/0.12 s. Card geometry is merged into Pod; P-D must split it for a visible read."
     },
     {
@@ -2057,7 +2057,7 @@
         "scale": 1.0,
         "slot": 2
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Ready-state parameter on the card marker. No separate geometry or shader consumes it in the shipped shell."
     },
     {
@@ -2070,7 +2070,7 @@
         "slot": 3,
         "rate": 8.333333333333334
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Raise the selected-slot marker by 0.06 m in engine Y, eased at 1/0.12 s. Card geometry is merged into Pod; P-D must split it for a visible read."
     },
     {
@@ -2082,7 +2082,7 @@
         "scale": 1.0,
         "slot": 3
       },
-      "source": "design-v3/pilots/tally.md:247",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Ready-state parameter on the card marker. No separate geometry or shader consumes it in the shipped shell."
     },
     {
@@ -2092,7 +2092,7 @@
       "start": {
         "rate": 14.0
       },
-      "source": "design-v3/pilots/tally.md:248",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Yaw the exit marker toward aim at rate 14. WeaponRing geometry following aim belongs to P-D."
     },
     {
@@ -2103,7 +2103,7 @@
         "param": "meter_fill",
         "scale": 1.0
       },
-      "source": "design-v3/pilots/tally.md:248",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Meter parameter on the exit marker. No ready-threshold or 1 Hz breathe expression exists in MOTIONS; P-D owns that visible shader read."
     },
     {
@@ -2117,7 +2117,7 @@
         "return_s": 0.2,
         "curve": "out_quad"
       },
-      "source": "design-v3/PILOT-CADENCE.md section 5.3; design-v3/pilots/tally.md:248",
+      "source": "design-v3/PILOT-CADENCE.md section 5.3; design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "The stamp (E2-05): each shot drops both drums 40 mm in 0.05 s and springs them back by 0.25 s, a ledger stamp's thunk under the turn, sized to read at chase distance and kept above the -0.55 m ground line. Position only, so it never touches the beat row's turn. Replaces ReaderExit's inactive shot marker (an empty; it kept its aim and meter rows)."
     },
     {
@@ -2131,7 +2131,7 @@
         "throw_s": 0.06,
         "return_s": 0.06
       },
-      "source": "design-v3/pilots/tally.md:249",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Inactive steam marker; pressure is not a Flywheel Surge fact and must not drive a steam event."
     },
     {
@@ -2145,7 +2145,7 @@
         "throw_s": 0.08,
         "return_s": 0.25
       },
-      "source": "design-v3/pilots/tally.md:250",
+      "source": "design-v3/pilots/tally.md section 5 (\"Machinery: the ledger drums, the card bank and the card magazine\")",
       "note": "Inactive sole marker. The allowed phase fact is not a landing or slammed pulse; P-D/coordinator must bind the existing signals without inventing an impact record."
     },
     {
@@ -2156,7 +2156,7 @@
         "scale": 1.0,
         "rate": 5.555555555555555
       },
-      "source": "design-v3/pilots/tally.md:261",
+      "source": "design-v3/pilots/tally.md section 5 (\"Gap panels across heft classes\")",
       "note": "Inactive layer holder. MOTIONS has no per-class threshold or asymmetric in/out overshoot; P-D owns the layer transition."
     },
     {
@@ -2167,7 +2167,7 @@
         "scale": 1.0,
         "rate": 5.555555555555555
       },
-      "source": "design-v3/pilots/tally.md:262",
+      "source": "design-v3/pilots/tally.md section 5 (\"Gap panels across heft classes\")",
       "note": "Inactive layer holder. MOTIONS has no per-class threshold or asymmetric in/out overshoot; P-D owns the layer transition."
     },
     {
@@ -2178,7 +2178,7 @@
         "scale": 1.0,
         "rate": 5.555555555555555
       },
-      "source": "design-v3/pilots/tally.md:263",
+      "source": "design-v3/pilots/tally.md section 5 (\"Gap panels across heft classes\")",
       "note": "Inactive layer holder. MOTIONS has no per-class threshold or asymmetric in/out overshoot; P-D owns the layer transition."
     },
     {
@@ -2189,7 +2189,7 @@
         "scale": 1.0,
         "rate": 5.555555555555555
       },
-      "source": "design-v3/pilots/tally.md:264",
+      "source": "design-v3/pilots/tally.md section 5 (\"Gap panels across heft classes\")",
       "note": "Inactive layer holder. MOTIONS has no per-class threshold or asymmetric in/out overshoot; P-D owns the layer transition."
     }
   ]

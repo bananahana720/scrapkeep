@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 8bfcc13; earlier ROWS changes b50a7e8, d37f62c, 17c0b65.
-# ROWS hash 1435315606 -> 997489691; merged impact voice rows, not a design number.
 extends SceneTree
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -9,28 +7,10 @@ const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
-# The attack rows of ATTACK-READS.md (prerequisite A) are a frozen contract: one row per
-# attack ID the document names, all eight fields, an allegiance colour from the runtime
-# palette, voices by reference to the roster and class rows, and the rows that existed
-# before untouched. Nothing consumes the rows yet.
-
 const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
-# Hashes of var_to_str at base e05c1e3, before the attack rows were added. ROWS was re-pinned
-# for the harpoon prototype, which moves grapple_fired off Kest's amber onto the rope craft's
-# colour, and again for the legibility grammar, which moves harpoon_bit and harpoon_smashed into
-# LINE_ROWS and adds the five grammar signals' quiet rows, and again for the deleted laps and
-# drop loops, which takes their eight signals' rows out, and again for the standing activities,
-# which add the activity_done row, and again for the cross-world flow's world_entered row,
-# and again for the run log's quiet prompt_shown row (alpha wave 1, 2026-10-03).
 const THREAT_ROWS_HASH := 952578719
 const FIELDS_HASH := 4081964357
-# 2026-10-04: re-pinned once at integration for the rescue_completed (META-1) and escape_window (META-5) rows (alpha wave 5).
-# 2026-10-04: re-pinned again for the cogs_collected row (CG2, alpha wave 5 fix round).
-# 2026-10-04: re-pinned for the achievement_earned and rescue_completed rows hearing their own cues (alpha wave 7, snd-achievement-rescue).
-# 2026-10-04: re-pinned for the world_entered row hearing the world stinger at priority 3 (alpha wave 11 fix, zone-entry cue).
 const ROWS_HASH := 2596863147
-# E04 is the one enemy row whose committed lane differs from its roster row's telegraph
-# (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]
 
 var _failures := 0
@@ -71,23 +51,17 @@ func _check_ids() -> void:
 		if seen.has(id):
 			dup_doc.append(id)
 		seen[id] = true
-	# F6 2026-10-04: W05 left the document with the magnet, so it names 42 ids.
 	_report("doc ids", doc.size() == 42 and dup_doc.is_empty(), "%d ids parsed from the document, %d repeated %s" % [doc.size(), dup_doc.size(), dup_doc])
 	var missing: Array[String] = []
 	for id in doc:
 		if not EventKinds.has_attack(id):
 			missing.append(id)
 	_report("every id has a row", missing.is_empty(), "%d of %d document ids without a row %s" % [missing.size(), doc.size(), missing])
-	# 2026-10-04, alpha wave 8: an id owned by a declared later-world roster kind (a row with
-	# a "world", roster_dig.gd and roster_highdraft.gd) is reserved ahead of the document, and
-	# so is one owned by a kill-first special (a "priority", roster_specials.gd).
 	var extra: Array[String] = []
 	for id in EventKinds.ATTACK_ROWS:
 		if not seen.has(id) and not _reserved(id):
 			extra.append(id)
 	_report("no invented ids", extra.is_empty(), "%d rows the document does not name %s" % [extra.size(), extra])
-	# A dictionary literal cannot hold a key twice, so a shared ID also shows as two rows
-	# claiming one pose key, one label or one accessor result.
 	var poses := {}
 	var labels := {}
 	var shared: Array[String] = []
@@ -106,8 +80,6 @@ func _check_ids() -> void:
 func _reserved(id: String) -> bool:
 	var row := EventKinds.attack_row(id)
 	var owner := Roster.row(String(row["owner"]))
-	# 2026-10-23 (rogue fleet mini-bosses, Q-P25): E34 to E39 are owned by the rogue rows
-	# (combat/rogue.gd), which sit outside the roster and the document.
 	if row["owner_kind"] == "rogue":
 		return Rogue.ROWS.has(String(row["owner"]))
 	return row["owner_kind"] == "roster" and (owner.has("world") or owner.has("priority"))
@@ -196,8 +168,6 @@ func _check_references() -> void:
 					bad.append("%s pilot_any %s" % [id, owner])
 			_:
 				bad.append("%s owner_kind %s" % [id, row["owner_kind"]])
-	# enemy._facts_row tells a rogue's two rows apart by lane: each rogue has one lane attack,
-	# so it owns one lane row and one row for its ring.
 	for owner in Rogue.ROWS:
 		var lanes := 0
 		var rings := 0

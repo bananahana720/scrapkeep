@@ -55,7 +55,7 @@ func _spawn(at: Vector3) -> Node3D:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-	print("%s %s" % ["PASS" if ok else "FAIL", label])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _mat(mi: MeshInstance3D, s: int) -> Material:
@@ -103,7 +103,7 @@ func _mechanic_source(source: String) -> String:
 	var skip := false
 	for line in source.split("\n"):
 		if not line.strip_edges().is_empty() and line == line.lstrip(" \t") and not line.begins_with("#"):
-			skip = line.begins_with("func _build_tool(") or line.begins_with("static func _parts(") or line.begins_with("static func reset_for_tests(")
+			skip = line.begins_with("func _build_tool(") or line.begins_with("static func parts(") or line.begins_with("static func reset_for_tests(")
 		if skip or line.begins_with("static var _shared") or line.strip_edges().is_empty() or line.strip_edges().begins_with("#"):
 			continue
 		lines.append(line)

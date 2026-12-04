@@ -82,7 +82,7 @@ func build() -> void:
 		if lane_clear(ctx.terrain.map().play_rect, lane, ctx.terrain.height):
 			global_position = lane
 			global_position.y = ctx.terrain.height(lane.x, lane.z)
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_build_greybox()
 	else:
@@ -387,12 +387,12 @@ static func _finish_surface(mat: StandardMaterial3D, vertices: PackedVector3Arra
 	return mat
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return ModelKit.device_parts(MODEL, REQUIRED, "cracked_cache", _finish_surface)
 
 
 static func model_part(part_name: String, parent: Node3D) -> MeshInstance3D:
-	return ModelKit.attach_part(_parts(), part_name, parent)
+	return ModelKit.attach_part(parts(), part_name, parent)
 
 
 func _on_world_fact(kind: String, at: Vector3) -> void:

@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 
-# The wall kick's aim mark shows only while a kick is on offer. In the air beside a steep face the
-# ball wears it; on a mount Space is the slingshot, so the kick's mark goes and the slingshot's shows
-# once it charges. The kick's record used to keep its last value through a mount (the kick rule never
-# ran while mounted), so the PC filmed two stacked fans on a mount. Each mark the ball draws is an aim
-# mark that starts clear of the ball.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const WALL_X := -52.0
 
@@ -78,7 +72,6 @@ func _run() -> void:
 func _marks() -> void:
 	var kit = _player.kit
 	var shapes: Dictionary = _player.indicator.shapes
-	# Dropped from well above the shelf, 1.8 m off the face: in the air for the next half second.
 	_player.reset_to(_game.ctx.terrain.drop_point(WALL_X + 1.8, FLAT_SHELF.z, 8.0))
 	await _sim(0.2)
 	var kick: Dictionary = shapes.get("vault", {})

@@ -3,12 +3,6 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The momentum smoothing (a beat up, two bars down) belongs to voices already sounding. A
-# join's new voices keep the 10 ms join, so a parameter-driven section change never dips the
-# drums or the lead, in level mode or boss mode, and the armour strip and the Warden release
-# keep their STOP_RAMP. Runs on a real picked take, so it needs the local Oggs; without them
-# it says so on a SKIP control line and the receipt counts it.
-
 const MANIFEST := "res://assets/music_ace/roam_spillway/manifest.json"
 const TOLERANCE := 0.02
 
@@ -59,8 +53,6 @@ func _level(feed: Dictionary) -> Ace:
 	return seq
 
 
-# Level mode: threat rises, calm gives way to travel. At the edge the new drums and lead
-# are at their join gain, not partway up a beat ramp.
 func _level_join() -> void:
 	var seq := _level({"threat": 0.0, "speed": 1.0, "chain": 0.0, "armour": 1.0})
 	t.eq("level starts in calm", seq.section, "calm")
@@ -83,20 +75,16 @@ func _gains_at_join(label: String, seq: Ace) -> void:
 		t.check("%s has new %s voices" % [label, stem], found)
 
 
-# Boss mode: a Warden state change joins its section while a parameter commit lands inside
-# the join. The commit must leave the entering voices on their own join.
 func _boss_join() -> void:
 	var seq := Ace.new(MANIFEST)
 	seq.parameter_enabled = true
 	seq.parameters = {"threat": 0.7, "speed": 0.0, "chain": 0.0, "armour": 1.0}
 	seq.start_boss(0)
 	t.eq("boss mode", seq.mode, "warden")
-	# The pivot hands over to the build: wait for that join to begin, the pivot still sounding.
 	var limit: int = seq.grid_bar * 12
 	while not (seq.pending.get("section", "") == "build" and seq.pending.get("begun", false)) and seq.clock < limit:
 		seq.render(16)
 	t.check("the build join has begun", seq.pending.get("section", "") == "build" and seq.pending.get("begun", false) and seq.section == "pivot")
-	# The commit lands inside the join and moves the lead's chain factor.
 	seq.commit_parameters(seq.clock + 1, {"threat": 0.7, "speed": 0.0, "chain": 1.0, "armour": 1.0}, false, false, "")
 	while seq.section != "build" and seq.clock < limit:
 		seq.render(16)
@@ -105,7 +93,6 @@ func _boss_join() -> void:
 	_gains_at_join("boss", seq)
 
 
-# The armour strip and the Warden-broken release take the lead out over STOP_RAMP.
 func _release(label: String, feed: Dictionary, released: bool) -> void:
 	var seq := _level({"threat": 0.0, "speed": 1.0, "chain": 1.0, "armour": 1.0})
 	t.check("%s starts with the lead up" % label, _target(seq, "other") > 0.9)

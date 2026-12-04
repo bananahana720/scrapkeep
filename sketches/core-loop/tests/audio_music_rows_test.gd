@@ -1,8 +1,5 @@
 extends SceneTree
 
-# Rule: real default-table stage entries choose the zone row's synth theme and ACE
-# manifest together. Stage overrides must agree with the alpha's zone rows; swapping
-# the zone themes must fail. This checks selection without requiring packaged Oggs.
 const Game := preload("res://src/game.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
@@ -16,7 +13,6 @@ var _failures := 0
 
 
 func _initialize() -> void:
-	# Game.test_mode owns this process-specific subfolder and removes it on exit.
 	var folder := "user://test-%d" % OS.get_process_id()
 	var dir := DirAccess.open(folder)
 	if dir != null:
@@ -70,7 +66,6 @@ func _check_stage(stage: int, theme: int, audio) -> void:
 	var want_manifest := MusicRows.resolve_manifest("res://assets/music_ace/%s/manifest.json" % track)
 	_report("alpha manifest selects zone track", audio.ace_manifest == want_manifest and want_manifest != "", "%s manifest '%s'" % [zone, audio.ace_manifest])
 	_report("synth option keeps fallback active", not audio.ace_playing() and audio.engine.grid == null and not audio.engine.band_muted, zone)
-	# Advance the band's sample clock to its queued restart, without a wall-clock wait.
 	var at := -1
 	for action in audio.engine._actions:
 		if action["type"] == "restart":

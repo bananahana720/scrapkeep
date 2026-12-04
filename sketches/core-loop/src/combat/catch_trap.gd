@@ -22,7 +22,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_cup = MeshInstance3D.new()
 		var mesh := CylinderMesh.new()
@@ -49,7 +49,7 @@ func _build_tool() -> void:
 	_cup.position = Vector3(0.0, CREW_HALF + 0.5, -0.3)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_one/enemy_catch_trap.glb", "catch_trap")
 
 

@@ -53,7 +53,7 @@ func _initialize() -> void:
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
-		print("MDM_CHECK %s -> FAIL" % label)
+		print("[%s] -> FAIL" % label)
 
 
 func _v(a: Array) -> Vector3:

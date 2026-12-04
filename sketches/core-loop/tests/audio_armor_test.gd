@@ -10,12 +10,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 
-# The armour cues (durability prototype, DESIGN-NOTES "Armour sounds"): a hit the scrap
-# absorbs sounds as plates shedding and not as hurt, a hit that reaches the hull is hurt,
-# a recovered spill cluster chimes higher through a quick run, and with the flag off the
-# cues for a scripted hit sequence are the base game's. Cue decisions are read from
-# audio.cue_log, so this is the director's choice, not a listening test.
-
 class FakeBuild:
 	extends RefCounted
 	var scrap
@@ -36,7 +30,6 @@ func _check(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# A director on a real run state and a real scrap field, baked, with an empty cue log.
 func _rig(armor: bool) -> Dictionary:
 	var events := GameEvents.new()
 	var run := RunState.new(events)
@@ -59,8 +52,6 @@ func _rig(armor: bool) -> Dictionary:
 	return {"run": run, "audio": audio, "field": field, "events": events}
 
 
-# What one action played: [kind, sound] per cue. The per-sound gap runs on real time, so
-# it is cleared first to keep a scripted sequence deterministic.
 func _played(audio, action: Callable) -> Array:
 	audio._last_start.clear()
 	audio.cue_log.clear()
@@ -72,7 +63,6 @@ func _played(audio, action: Callable) -> Array:
 	return out
 
 
-# The scrap field reads global positions, so the checks run once the tree is live.
 func _process(_delta: float) -> bool:
 	_bank()
 	_shed_and_hurt()
@@ -107,7 +97,6 @@ func _bank() -> void:
 
 
 func _shed_and_hurt() -> void:
-	# Armour only: 100 scrap, a 5 HP hit takes 50 scrap and nothing from the hull.
 	var rig := _rig(true)
 	var run: RunState = rig["run"]
 	run.grant_start_mass(100.0)
@@ -116,16 +105,12 @@ func _shed_and_hurt() -> void:
 	var sheds := soft.filter(func(c): return String(c[1]).begins_with("armor_shed"))
 	_check("absorbed hit sheds plates", sheds.size() == 1 and hurts.is_empty() and is_equal_approx(run.hp, run.max_hp),
 		"a 5 HP hit on 100 scrap played %s, hull untouched at %.0f" % [soft, run.hp])
-	# Reaching the hull: 20 scrap left, a 12 HP hit takes it all and 10 HP of hull.
 	run.mass = 20.0
 	var hard := _played(rig["audio"], func(): run.damage(12.0, "t"))
 	_check("hull hit is hurt", hard.size() == 2 and String(hard[0][1]).begins_with("armor_shed") and hard[1][1] == "hurt" and run.metrics["hull_damage"] > 0.0,
 		"a 12 HP hit on 20 scrap played %s (plates first, then hurt), hull damage %.0f" % [hard, run.metrics["hull_damage"]])
-	# No scrap left: the hull takes the whole hit, so it is hurt and there is nothing to shed.
 	var bare := _played(rig["audio"], func(): run.damage(6.0, "t"))
 	_check("bare hull is hurt", bare == [["player_hit", "hurt"]], "a 6 HP hit on no scrap played %s" % [bare])
-	# A new run on the same director: hull_damage restarts below the old total, and its first
-	# hull hit must still be heard.
 	var old_total: float = run.metrics["hull_damage"]
 	run.begin(load("res://src/core/class_def.gd").new())
 	run.armor_mode = true
@@ -133,8 +118,6 @@ func _shed_and_hurt() -> void:
 	var second := _played(rig["audio"], func(): run.damage(2.0, "t"))
 	_check("second run hurt", second == [["player_hit", "hurt"]] and run.metrics["hull_damage"] < old_total,
 		"after a run that took %.0f hull damage, a 2 HP bare hit in the next run played %s" % [old_total, second])
-	# A new run started through the bus, as flow does: its first hull hit equal to the
-	# previous run's total must still sound.
 	var before_total: float = run.metrics["hull_damage"]
 	run.begin(load("res://src/core/class_def.gd").new())
 	run.armor_mode = true
@@ -143,7 +126,6 @@ func _shed_and_hurt() -> void:
 	var equal := _played(rig["audio"], func(): run.damage(before_total, "t"))
 	_check("new run, equal hit, hurt", equal == [["player_hit", "hurt"]],
 		"after run_started, a %.0f HP bare hit equal to the last run's hull total played %s" % [before_total, equal])
-	# Size follows the scrap removed: a bigger clatter is a bigger sound, lower and louder.
 	var sizes := []
 	var pitches := []
 	for removed in [30.0, 100.0, 200.0]:
@@ -173,20 +155,15 @@ func _reclaim() -> void:
 	var pitches := chimes.map(func(c): return snappedf(float(c[4]), 0.001))
 	_check("reclaim chime climbs", rising and field.recovery_count() == 0,
 		"4 recovered clusters played %d chimes at pitches %s; the spill is gone" % [chimes.size(), pitches])
-	# A pause longer than the window starts the run over.
 	audio.reclaim_streak.last_ms -= 5000
 	field.drop_recovery(null, Vector3.ZERO, Vector3.FORWARD, 20, 1, RandomNumberGenerator.new())
 	audio.cue_log.clear()
 	field.step(field._items[0].global_position, 0.0, 0.016)
 	var restart: Array = audio.cue_log.filter(func(c): return c[1] == "armor_reclaim")
 	_check("reclaim run restarts", restart.size() == 1 and is_equal_approx(float(restart[0][4]), 1.0), "after a pause the next chime plays at %s" % [restart.map(func(c): return c[4])])
-	# Recovery is silent to the pickup chain: it is no scrap_collected.
 	_check("no pickup cue", audio.cue_log.filter(func(c): return c[0] == "scrap_collected").is_empty(), "recovering a cluster played no scrap_tick")
 
 
-# A hit turned aside entirely (mitigation 100 percent here: no scrap removed, no hull
-# damage) plays the soft deflect tick and neither shed nor hurt; a shed and a hull hit
-# stay as they were.
 func _deflect() -> void:
 	var rig := _rig(true)
 	var run: RunState = rig["run"]
@@ -195,13 +172,11 @@ func _deflect() -> void:
 	var aside := _played(rig["audio"], func(): run.damage(5.0, "t"))
 	_check("deflected hit ticks", aside == [["armor_deflect", "armor_deflect"]] and is_equal_approx(run.hp, run.max_hp) and is_equal_approx(run.mass, 100.0),
 		"a fully mitigated 5 HP hit played %s, scrap %.0f, hull %.0f" % [aside, run.mass, run.hp])
-	# A deflect item (the run's own hook) turns aside a hit the same way.
 	run.mitigation = 0.0
 	run.deflect_hook = func(_source: String) -> bool: return true
 	var hooked := _played(rig["audio"], func(): run.damage(9.0, "t"))
 	_check("deflect item ticks", hooked == [["armor_deflect", "armor_deflect"]], "a deflect-hook hit played %s" % [hooked])
 	run.deflect_hook = Callable()
-	# The next hit is not read as deflected because of the last one: it sheds.
 	var shed := _played(rig["audio"], func(): run.damage(5.0, "t"))
 	_check("shed unchanged", shed.size() == 1 and String(shed[0][1]).begins_with("armor_shed"), "the next 5 HP hit played %s" % [shed])
 	run.mass = 20.0
@@ -216,10 +191,6 @@ func _deflect() -> void:
 		"deflect is %.2f s at trim %.0f dB, its own sound id" % [seconds, SfxBank.trim_db("armor_deflect")])
 
 
-# Flag off, a scripted hit sequence plays the base game's cues: one hurt per hit, nothing
-# armour, and no chime because no cluster ever exists. Each cue matches the base by name,
-# pitch and volume: hurt at the bank trim plus the row's priority level plus the hit's
-# own size, at pitch 1, computed here from the bank and the row and not from audio.gd.
 func _flag_off() -> void:
 	var rig := _rig(false)
 	var run: RunState = rig["run"]
@@ -236,7 +207,6 @@ func _flag_off() -> void:
 	print("off_signature: %s" % [signature])
 
 
-# Like _played, with each cue's pitch and volume.
 func _played_full(audio, action: Callable) -> Array:
 	audio._last_start.clear()
 	audio.cue_log.clear()

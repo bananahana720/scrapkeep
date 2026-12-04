@@ -12,7 +12,7 @@ CUSTOMIZE.md section 8 (the Choir Barrel variant).
 
   blender --background --threads 2 --python-exit-code 1 \
     --python world_one/shell_cannon.py -- [--variant choir] [--out <file.glb>] [--render <dir>]
-under prlimit's 12 GiB address-space cap (tools/blender/PILOT-RIG.md:72).
+under prlimit's 12 GiB address-space cap (tools/blender/PILOT-RIG.md, Evidence and limits).
 
 Writes world_one/shell_cannon.glb, or shell_cannon_choir.glb with --variant choir (the earned
 shell: only the muzzle differs). The heft layers come from shell_cannon_plates.py.

@@ -129,4 +129,4 @@ func _check(ok: bool, label: String) -> void:
 	checks += 1
 	if not ok:
 		failures += 1
-	print("%s -> %s" % [label, "PASS" if ok else "FAIL"])
+	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])

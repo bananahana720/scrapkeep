@@ -11,7 +11,7 @@ var _failures := 0
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_failures += 1
-		print("FAIL: ", what)
+		print("[%s] -> FAIL" % what)
 
 
 func _populated() -> RunState:

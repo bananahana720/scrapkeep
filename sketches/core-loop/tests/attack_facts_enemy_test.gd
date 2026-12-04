@@ -6,23 +6,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 
-# Attack facts, packet 1 (DESIGN-NOTES, "Attack facts, enemies"): a mapped enemy's attack
-# publishes attack_phase with a unique instance id, its ATTACK_ROWS id, its phase and the
-# committed geometry and progress the telegraph draws and tests.
-# - Chaser: windup, strike, recover on row E01; two overlapping lunges get two ids; the
-#   published geometry equals what the telegraph tests at 25, 50 and 95 percent.
-# - A knocked or killed wind-up publishes cancelled.
-# - Lobber (packet 2): windup with uncommitted aim whose progress equals lobber.gd's public
-#   charge on every tick and reads nothing of the muzzle glow; then strike, committed with
-#   geometry equal to the shell Telegraph's own descriptor (hit test agreeing inside, on the
-#   edge and outside the landing ring); then recover, on row E02; a kill in the wind-up cancels.
-# - Damage: a chaser lunge that lands emits hit_player with Chaser.DAMAGE.
-# - A counter (the mag trapper) publishes the same phases from its own loop, row E05.
-# - Nothing about the attacks changes: TIMELINE below is captured from base 1c2f777 (md5 of the text), where
-#   the same scenario ran with no facts. Wave 37 unit D2 runs chasers at 9 m/s on the dam, and wave 39 holds a
-#   chaser at Chaser.SPEED for its first ENTRY_GRACE_S alive (the pocket entry stays safe), so in its 13 chase
-#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's.
-
 const TICK_LIMIT := 480
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
@@ -105,8 +88,6 @@ func _next_stage() -> bool:
 	_stage_done = false
 	_acted = false
 	_seen = {}
-	# Each stage is its own encounter: the attacker budget's 0.2 s gap between warnings (SQ2) must
-	# not carry over from the last stage's cancelled windup into this one's first ask.
 	root.remove_meta("attack_budget_last")
 	if _stage > LAST_STAGE:
 		return _finish()
@@ -152,8 +133,6 @@ func _on_phase(facts: Dictionary, index: int) -> void:
 			_open.erase(facts["instance"])
 
 
-# At the strike the shell already exists: keep its Telegraph's own descriptor and check the
-# published geometry against that Telegraph's hit test right away, while the ring is live.
 func _capture_shell() -> void:
 	for shell in get_nodes_in_group("enemy_shot"):
 		if shell.get("ring") != null and is_instance_valid(shell.ring):
@@ -186,13 +165,11 @@ func _observe() -> void:
 		_stage_done = true
 		print("unit freed at stage %d tick %d" % [_stage, _ticks])
 		return
-	# The timeline reads only what exists on base: the enemy's own state and lane.
 	if is_instance_valid(first) and first.has_method("state_name"):
 		var now: String = first.state_name()
 		if _last_state.get(first, "") != now:
 			_last_state[first] = now
 			if _stage in TIMELINE_STAGES:
-				# A lunge ends on contact, which jitters by a tick between runs, so recover carries no tick.
 				_timeline.append("s%d:%s:%s" % [_stage, "-" if now == "recover" and _stage == 0 else str(_ticks), now])
 		var tele = first.telegraph()
 		if tele != null and _stage == 0 and not _sampled.has("lane"):
@@ -206,7 +183,6 @@ func _observe() -> void:
 	var state: String = first.state_name() if first.has_method("state_name") else ""
 	if state != "":
 		_seen[state] = true
-	# Every trigger below reads the enemy's own state, never a fact, so base runs the same worlds.
 	match _stage:
 		0:
 			if not _acted and _units[0].telegraph() != null and _units[1].telegraph() != null:
@@ -246,8 +222,6 @@ func _observe() -> void:
 				_stage_done = true
 
 
-# Each tick of the wind-up, the fact's progress must be the lobber's public charge, and
-# moving the muzzle glow away from its formula must not move the fact.
 func _observe_charge(lobber) -> void:
 	var facts: Dictionary = lobber.attack_facts()
 	if facts.is_empty() or facts["phase"] != "windup":
@@ -255,8 +229,6 @@ func _observe_charge(lobber) -> void:
 	_charge_ticks += 1
 	if not is_equal_approx(float(facts["progress"]), lobber.charge):
 		_charge_bad.append("tick %d: progress %.4f vs charge %.4f" % [_ticks, facts["progress"], lobber.charge])
-	# Force the glow off its formula and poll again in this same tick, so a fact that read the
-	# glow would pick the forced value up; the fact must still equal the charge.
 	lobber._muzzle_material.emission_energy_multiplier = 77.0
 	lobber._facts_poll()
 	_glow_ticks += 1
@@ -279,8 +251,6 @@ func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, Telegraph.ground_under(_ctx.terrain, p) + 0.5, p.z)
 
 
-# Compares the published geometry with the telegraph's own hit test on points inside,
-# on the edge and outside the shape.
 func _agree(d: Dictionary, tele: Node3D) -> bool:
 	var points: Array = []
 	if d["form"] == "lane":

@@ -3,10 +3,6 @@ extends SceneTree
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A Warden break asked in the last moments before the non-looping drop stems end must
-# enter on the drop's end, never a bar later: the stems would run out into silence.
-# Gentle's break join is longer than the follower's, which is what opened that window.
-
 const ASKED_BEFORE_END := 1500
 const BLOCK := 4410
 

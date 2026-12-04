@@ -36,7 +36,7 @@ chunk_lost_1..3 are the same fall for Jacket1..3 (the mind_body phase_break idio
 Seam light is emission on ancient_light; the clips carry its breath and its going dark
 as the seams' scale (the runtime keeps owning the 0.8 / 5.0 emission levels).
 
-Run under the 12 GiB prlimit address-space cap of tools/blender/PILOT-RIG.md:72:
+Run under the 12 GiB prlimit address-space cap of tools/blender/PILOT-RIG.md, Evidence and limits:
   blender --background --threads 2 --python-exit-code 1 \
     --python sketches/core-loop/tools/blender/warden_reactor.py -- [--out file.glb] \
     [--count-only] [--render DIR]

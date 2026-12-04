@@ -66,7 +66,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var packed := _parts()
+	var packed := parts()
 	if packed != null:
 		_crew.free()
 		_crew = null
@@ -106,7 +106,7 @@ func _build_tool() -> void:
 	_fling.fill(Vector3.ZERO)
 
 
-static func _parts() -> PackedScene:
+static func parts() -> PackedScene:
 	var packed := ModelFile.kept("res://assets/models/world_two/enemy_lamp_swarm.glb")
 	if packed != null and _painted == null:
 		_painted = PaletteMaterials.solid(Color.WHITE)

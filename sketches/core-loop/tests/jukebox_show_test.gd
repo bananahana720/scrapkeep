@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const T := preload("res://tests/support/t.gd")
 # The dressing cabinet's footprint in Barge space (GLB vertex probe: x -6.99..-4.85, y 0..3.22, z 7.91..9.29), kept
 # clear of the teal apron, whose corners sit at x -7.25/-4.75 and z 5.75/8.25.
 const CABINET := AABB(Vector3(-7.2, -0.05, 7.85), Vector3(2.4, 3.4, 1.5))
@@ -22,7 +23,7 @@ const PAD_TOP := 0.135
 
 var _game
 var _ticks := 0
-var _failures := 0
+var _t := T.new("jukebox_show_test")
 var _mutate := ""
 
 
@@ -35,30 +36,24 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-func _check(label: String, ok: bool, detail := "") -> void:
-	if not ok:
-		_failures += 1
-		printerr("jukebox_show_test FAIL: %s %s" % [label, detail])
-
-
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
 	if _ticks < 10:
 		return false
 	var bay: Node = _game.find_child("MossBay", true, false)
-	_check("bay exists", bay != null)
+	_t.check("bay exists", bay != null)
 	if bay != null:
 		_run(bay)
-	print("jukebox_show_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return false
 
 
 func _run(bay: Node) -> void:
 	var barge: Node3D = bay.find_child("Barge", true, false)
 	var workshop: Node3D = barge.get_node_or_null("HeroWorkshop")
-	_check("workshop dressing attached", workshop != null)
+	_t.check("workshop dressing attached", workshop != null)
 	if workshop == null:
 		return
 	var fresh: Node3D = (load(WORKSHOP) as PackedScene).instantiate()
@@ -66,29 +61,29 @@ func _run(bay: Node) -> void:
 	# A1. Same nodes; per surface, the same triangles outside the cut and none inside it.
 	var live_nodes := workshop.find_children("*", "", true, false)
 	var fresh_nodes := fresh.find_children("*", "", true, false)
-	_check("workshop node count unchanged", live_nodes.size() == fresh_nodes.size(), "%d vs %d" % [live_nodes.size(), fresh_nodes.size()])
+	_t.check("workshop node count unchanged", live_nodes.size() == fresh_nodes.size(), "%d vs %d" % [live_nodes.size(), fresh_nodes.size()])
 	var live_meshes := workshop.find_children("*", "MeshInstance3D", true, false)
 	var fresh_meshes := fresh.find_children("*", "MeshInstance3D", true, false)
-	_check("workshop mesh count unchanged", live_meshes.size() == fresh_meshes.size())
+	_t.check("workshop mesh count unchanged", live_meshes.size() == fresh_meshes.size())
 	var inside_total := 0
 	var fresh_total := 0
 	for k in mini(live_meshes.size(), fresh_meshes.size()):
 		var live := live_meshes[k] as MeshInstance3D
 		var orig := fresh_meshes[k] as MeshInstance3D
-		_check("same mesh node " + str(orig.name), live.name == orig.name)
-		_check("workshop mesh visible", _shown(live, barge))
+		_t.check("same mesh node " + str(orig.name), live.name == orig.name)
+		_t.check("workshop mesh visible", _shown(live, barge))
 		var mesh: Mesh = orig.mesh if _mutate == "keep-cabinet" else live.mesh
-		_check("surface count unchanged", mesh.get_surface_count() == orig.mesh.get_surface_count())
+		_t.check("surface count unchanged", mesh.get_surface_count() == orig.mesh.get_surface_count())
 		var to_barge: Transform3D = barge.global_transform.affine_inverse() * live.global_transform
 		for s in mini(mesh.get_surface_count(), orig.mesh.get_surface_count()):
 			var now := _split(mesh, s, to_barge, cut)
 			var was := _split(orig.mesh, s, orig.transform, cut)
-			_check("surface %d keeps every triangle outside the cabinet" % s, now[1] == was[1], "%d vs %d" % [now[1], was[1]])
+			_t.check("surface %d keeps every triangle outside the cabinet" % s, now[1] == was[1], "%d vs %d" % [now[1], was[1]])
 			inside_total += now[0]
 			fresh_total += was[0]
 	print("jukebox_show_test: workshop nodes %d, cabinet triangles left %d of %d in the GLB" % [live_nodes.size(), inside_total, fresh_total])
-	_check("dressing cabinet absent", inside_total == 0, str(inside_total))
-	_check("dressing cabinet exists in the GLB", fresh_total > 300, str(fresh_total))
+	_t.check("dressing cabinet absent", inside_total == 0, str(inside_total))
+	_t.check("dressing cabinet exists in the GLB", fresh_total > 300, str(fresh_total))
 	fresh.free()
 	# A2. The recipe jukebox is present and visible, and nothing else stands in the pad and cabinet column.
 	var column := AABB(Vector3(-7.25, PAD_TOP, 5.75), Vector3(2.5, 6.0, 3.6))
@@ -115,16 +110,16 @@ func _run(bay: Node) -> void:
 		var is_shell := mi.mesh in shell_meshes
 		if is_juke:
 			juke_views += 1
-			_check(name + " inside the column", hits > 0)
+			_t.check(name + " inside the column", hits > 0)
 		elif is_shell:
 			shells += 1
-			_check("jukebox shell inside the column", hits > 0)
+			_t.check("jukebox shell inside the column", hits > 0)
 		elif hits > 0:
 			intruders.append("%s(%d)" % [name, hits])
 	print("jukebox_show_test: jukebox base views %d, shells %d, other meshes in the column %s" % [juke_views, shells, intruders])
-	_check("three jukebox base views", juke_views == 3, str(juke_views))
-	_check("two jukebox shells", shells == 2, str(shells))
-	_check("jukebox views are the only meshes above the pad", intruders.is_empty(), str(intruders))
+	_t.check("three jukebox base views", juke_views == 3, str(juke_views))
+	_t.check("two jukebox shells", shells == 2, str(shells))
+	_t.check("jukebox views are the only meshes above the pad", intruders.is_empty(), str(intruders))
 
 
 ## Drawn when the Barge is shown: visible up to the Barge (which parks hidden between docks) and on a render layer.

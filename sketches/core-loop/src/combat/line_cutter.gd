@@ -67,7 +67,7 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -90,7 +90,7 @@ func _build_tool() -> void:
 	_disc = _cylinder(0.7, 0.08, Palette.HAZARD, Vector3(0.0, CREW_HALF + 1.0, 0.0), 0.6, _visual_parent())
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return EnemyCasting.parts("res://assets/models/world_three/enemy_line_cutter.glb", "line_cutter")
 
 

@@ -81,7 +81,7 @@ static func warm_shared() -> void:
 	if _warmed:
 		return
 	_warmed = true
-	_parts()
+	parts()
 	_get_body_shape()
 	_get_deck_shape()
 	_get_column_shape(PERCH_HEIGHT)
@@ -143,7 +143,7 @@ func _build_crew() -> void:
 
 
 func _build_tool() -> void:
-	var parts := _parts()
+	var parts := parts()
 	if parts.is_empty():
 		_fallback_body()
 		return
@@ -193,7 +193,7 @@ func _fallback_body() -> void:
 	pivot.add_child(lamp)
 
 
-static func _parts() -> Array:
+static func parts() -> Array:
 	return _model().parts
 
 
