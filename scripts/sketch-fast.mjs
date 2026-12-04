@@ -154,6 +154,11 @@ export const PATH_RULES = [
       "tests/dam_incline_yard_test.gd",
     ],
   },
+  {
+    name: "bot driver parts",
+    match: /^tools\/bot_[a-z0-9_]+\.gd$/,
+    tests: ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"],
+  },
 ];
 export const NODE_PATH_RULES = [
   {

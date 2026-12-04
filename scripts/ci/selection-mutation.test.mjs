@@ -238,6 +238,26 @@ test("selection mutation proof: a change to any park file or a stage page runs t
   assert.deepEqual(missing, []);
 });
 
+test("selection mutation proof: a change to each part the bot driver preloads runs the bot-run tests", () => {
+  const index = buildIndex(sketchDir);
+  const parts = [
+    ...(index.files.get("tools/bot_driver.gd") ?? "").matchAll(
+      /preload\("res:\/\/(tools\/[^"]+\.gd)"\)/g,
+    ),
+  ].map((match) => match[1]);
+  assert.ok(
+    parts.length >= 6,
+    `expected tools/bot_driver.gd to preload at least six tools scripts, got ${parts.join(", ")}`,
+  );
+  const missing = parts.flatMap((part) => {
+    const { picked } = selectTests(index, [part]);
+    return ["tests/skill_band_test.gd", "tests/matchup_lab_driver_test.gd"]
+      .filter((test) => !picked.has(test))
+      .map((test) => `${part} misses ${test}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
 test("selection mutation proof: a consumables change under a one-millisecond budget keeps movement_owners and every folder guard, and defers no tier 0 pick", () => {
   const index = buildIndex(sketchDir);
   const guards = folderGuards(index);
