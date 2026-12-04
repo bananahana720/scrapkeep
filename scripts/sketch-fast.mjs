@@ -579,7 +579,7 @@ export function commentReadersReport(rows) {
   return { lines, differ };
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
+export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map() } = {}) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
@@ -635,6 +635,15 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
       !PATH_RULES.some((rule) => rule.match.test(rel))
     )
       unmapped.push(rel);
+    if (!before.has(rel) || !index.files.has(rel)) continue;
+    const called = calledNames(before.get(rel));
+    const fresh = [...calledNames(index.files.get(rel))].filter((name) => !called.has(name));
+    if (fresh.length === 0) continue;
+    for (const standIn of standIns(index))
+      for (const name of fresh)
+        if (standIn.faked.has(name) && !standIn.methods.has(name))
+          for (const test of standIn.tests)
+            add(test, 2, `${rel} newly calls ${name}, which the stand-in ${standIn.file} lacks`);
   }
   for (const test of shards.keys()) picked.delete(test);
   return { picked, hubs, unmapped, shards };
