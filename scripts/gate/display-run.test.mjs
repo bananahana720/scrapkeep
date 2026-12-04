@@ -8,6 +8,7 @@ import test, { after } from "node:test";
 import { acquireDrawnSlot, launch, measureFrame, runCapture, runWindowed } from "./display-run.mjs";
 import { watchDrawnRun, windowCounts } from "./window-watch.mjs";
 import { testGroups } from "../lib/test-groups.mjs";
+import { ENGINE_ARGS, SCRIPT as WATER_FLOW } from "../water-flow-stills.mjs";
 
 const script = "res://tools/offscreen_probe.gd";
 const version = () => "4.7.2.stable.official.ed1daf0bf";
@@ -24,7 +25,12 @@ const GUARD = { timeout: 30_000 };
 function capture(cwd, samples = clean) {
   const tools = path.join(cwd, "sketches/core-loop/tools");
   mkdirSync(tools, { recursive: true });
-  for (const file of ["offscreen_probe.gd", "dam_look_capture.gd", "offscreen_window.gd"]) {
+  for (const file of [
+    "offscreen_probe.gd",
+    "dam_look_capture.gd",
+    "offscreen_window.gd",
+    "water_flow_stills.gd",
+  ]) {
     copyFileSync(
       new URL("../../sketches/core-loop/tools/" + file, import.meta.url),
       path.join(tools, file),
@@ -233,12 +239,13 @@ test("Mac library captures keep the producer resolution and plant while forcing 
   const opts = capture(scratch());
   const result = await runWindowed({
     ...opts,
+    script: WATER_FLOW,
     reference: true,
-    engineArgs: ["--resolution", "800x600"],
+    engineArgs: ENGINE_ARGS,
     extraEnv: { RENDER_PLANT: "dark_models" },
     start: async (bin, argv, { env }) => {
       assert.equal(argv[0], "--embedded");
-      assert.equal(argv[argv.lastIndexOf("--resolution") + 1], "800x600");
+      assert.equal(argv[argv.lastIndexOf("--resolution") + 1], "1280x720");
       assert.equal(env.RENDER_PLANT, "dark_models");
       return { exit: 0, pid: 12, output: "SUMMARY", timedOut: false };
     },
