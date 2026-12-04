@@ -53,8 +53,25 @@ func run(t) -> void:
 		t.check("src/ preloads %s under an alias" % module, not names.is_empty(), "no alias found")
 		t.eq("no %s reach-ins in src/ through %s" % [module, names],
 			SourceScan.matching(t, src, "(?<![A-Za-z0-9_])(?:%s|(?:pre)?load\\(\"res://src/%s\"\\))\\._[a-z]" % ["|".join(names), module.replace(".", "\\.")]), [])
-	t.eq("only bake_warm.gd reaches a private member by string name in src/presentation and src/ui",
-		SourceScan.matching(t, ["res://src/presentation", "res://src/ui"], STRING_REACH), ["res://src/presentation/bake_warm.gd"])
+	var reaches := {}
+	var reached := SourceScan.captures(t, src, STRING_REACH)
+	for path in reached:
+		reaches[path] = reached[path].size()
+	t.eq("only these src/ files reach a private member by string name, this many times each", reaches, {
+		"res://src/combat/combat.gd": 1,
+		"res://src/combat/consumable_runtime.gd": 1,
+		"res://src/combat/counter.gd": 1,
+		"res://src/combat/dispatcher.gd": 2,
+		"res://src/combat/flail.gd": 4,
+		"res://src/combat/foreman.gd": 1,
+		"res://src/combat/grapple_mutations.gd": 1,
+		"res://src/combat/kest_kit.gd": 2,
+		"res://src/combat/prop_crew.gd": 1,
+		"res://src/combat/rivet_kit.gd": 1,
+		"res://src/combat/roster_dig.gd": 1,
+		"res://src/combat/warden_swarm.gd": 1,
+		"res://src/presentation/bake_warm.gd": 1,
+	})
 	t.eq("fixture control: the string-reach pattern finds a planted get and set and passes a tween and a dictionary has",
 		SourceScan.search(t, "\tvar nodes = module.get(\"_part_nodes\")\n\tdrop.set(&\"_cartridge_node\", model)\n\ttween.tween_property(self, \"_pop\", 1.0, 0.2)\n\tif row.has(\"_meta\"):\n", STRING_REACH).map(func(m: RegExMatch) -> String: return m.get_string()),
 		[".get(\"_p", ".set(&\"_c"])
