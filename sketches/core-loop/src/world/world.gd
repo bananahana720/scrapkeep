@@ -445,10 +445,10 @@ func _physics_process(delta: float) -> void:
 			ctx.events.pressure_changed.emit(0.0)
 	if not calm_bay:
 		events.set_clock_tier(director.effective_tier())
+		var sound = ctx.audio()
 		_publish(events.advance(delta, ball, velocity, {
 			"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
-		}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-			if ctx.root.get("presentation") != null else {})))
+		}.merged(sound.park_transport(events.stage_time + delta) if sound != null else {})))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false

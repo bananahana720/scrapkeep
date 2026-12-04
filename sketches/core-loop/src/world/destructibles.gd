@@ -976,9 +976,8 @@ func _sfx_of(ctx: Variant) -> Callable:
 	var given: Variant = _ctx_get(ctx, "sfx", null)
 	if given is Callable:
 		return given
-	var audio: Variant = _chain(ctx, ["presentation", "audio"], null)
-	if audio == null:
-		audio = _chain(ctx, ["root", "presentation", "audio"], null)
+	var root: Variant = _ctx_get(ctx, "root", null)
+	var audio: Variant = (root as Object).call("audio") if root is Object and (root as Object).has_method("audio") else null
 	if audio is Object and (audio as Object).has_method("play_at"):
 		return func(id: String, at: Vector3) -> void: (audio as Object).call("play_at", "destructible_shatter", at, 0.0, 1.0, "SFX", id)
 	if audio is Object and (audio as Object).has_method("play"):
