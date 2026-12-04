@@ -176,7 +176,7 @@ func _run() -> void:
 	_t.eq("one sleeve a b-side, in one MultiMesh", sleeves.multimesh.instance_count, 3)
 	_t.eq("one bin", bins.multimesh.instance_count, 1)
 	_t.check("sleeve and bin are code-built meshes, not primitives", sleeves.multimesh.mesh is ArrayMesh and bins.multimesh.mesh is ArrayMesh, "")
-	# A headless run keeps no MultiMesh colours, so the inks are read where the hub picks them.
+	# quirk: a headless run keeps no MultiMesh colours, so the inks are read where the hub picks them.
 	for ink: Color in _hub.SLEEVE_INKS:
 		_t.check("a sleeve ink is no purple (ruling ci)", ink.s < 0.15 or ink.h * 360.0 < 300.0 or ink.h * 360.0 > 330.0, ink.to_html())
 	var inked := true

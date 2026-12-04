@@ -236,7 +236,7 @@ func _lattice(core: MeshInstance3D) -> void:
 			var a := vs[idx[k]]
 			var n := (vs[idx[k + 1]] - a).cross(vs[idx[k + 2]] - a).normalized()
 			var c := (a + vs[idx[k + 1]] + vs[idx[k + 2]]) / 3.0
-			# Radial faces only, whatever the winding (Godot flips glTF's); the chalk mark is
+			# quirk: Godot flips glTF winding, so a face counts as radial whatever its winding.
 			# the one paint face past 0.98.
 			var plane := absf(n.dot(a))
 			if absf(n.dot(c.normalized())) > 0.98 and plane < 0.98:

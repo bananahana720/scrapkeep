@@ -1,6 +1,4 @@
-# smoke: solo timeout=330s (one isolated fixed-90-fps skipper child jumped to stage 6; 300 s wall budget: the cap
-# catches a hang, not a slow box. The child ran 96-116 s on the w31 and w32 gate boxes and 164-188 s on w30's, where
-# the old 180 s budget killed it after its checks had passed)
+# smoke: solo timeout=330s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

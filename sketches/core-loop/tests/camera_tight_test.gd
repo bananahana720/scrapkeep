@@ -529,7 +529,7 @@ func _lift_in_drum() -> void:
 
 # T-cases: the ball touching a Warden. The contact cylinder is Warden.RADIUS and the ball RealTuning.RADIUS, so the
 # ball's centre is 3.8 m from the axis, and the camera drum is capped (Warden.camera_shell_reach) so the arm's 0.3 m
-# probe starts clear of it there: a cast that starts inside a shape skips it. Each fitted size below is a Warden
+# quirk: a Jolt shape cast that starts inside a shape skips it, so the drum stops short of the arm's probe at contact.
 # kind's drawn drum (radius, height) from hero_warden_assets_test's table; the real fit caps the radius, so the
 # drums here do too.
 const FITTED := [["primitive look", 3.61, 7.6], ["clamp reactor", 3.85, 8.71], ["clamp swarm", 3.85, 8.45],
