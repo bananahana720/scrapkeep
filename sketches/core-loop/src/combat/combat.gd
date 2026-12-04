@@ -291,7 +291,7 @@ func setup(ctx_ref) -> void:
 	churn.setup(ctx)
 	boils = SiltBoil.new()
 	boils.setup(ctx, ground)
-	boils.deal = func(amount: float, shove: Vector3): _on_player_hit(amount, shove, "silt_boil")
+	boils.deal = func(amount: float, shove: Vector3): hurt_player(amount, shove, "silt_boil")
 	near_miss = NearMiss.new()
 	add_child(near_miss)
 	flail = Flail.new()
@@ -566,9 +566,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		enemy.threat_level = _threat()
 	if "landed_attack" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_attack = String(enemy.landed_attack))
-	enemy.hit_player.connect(_on_player_hit.bind(kind))
+	enemy.hit_player.connect(hurt_player.bind(kind))
 	if enemy.has_signal("counter_hit"):
-		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
+		enemy.counter_hit.connect(hurt_player.bind("warden_counter"))
 	enemy.died.connect(func(where: Vector3, scrap: int):
 		var source: String = enemy.last_damage_source if "last_damage_source" in enemy else ""
 		if enemy.has_meta(HazardHits.STRUCK):
@@ -3998,7 +3998,7 @@ func _warn_no_director() -> void:
 		push_warning("combat: no World director; enemy and hit scales read neutral")
 
 
-func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
+func hurt_player(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	_hit_attack = ""
 	if not ctx.flow.in_play():
@@ -4045,7 +4045,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
-	shell.hit_player.connect(_on_player_hit.bind("lobber"))
+	shell.hit_player.connect(hurt_player.bind("lobber"))
 	shell.returned_landed.connect(on_shell_returned)
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
 

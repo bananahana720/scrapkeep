@@ -266,7 +266,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	var fall = RubbleFall.new()
 	var ball_hit := Callable()
 	if fleet != null and fleet.combat != null:
-		ball_hit = Callable(fleet.combat, "_on_player_hit").bind(ROOF_BALL_DAMAGE, ROOF_SHOVE, kind)
+		ball_hit = fleet.combat.hurt_player.bind(ROOF_BALL_DAMAGE, ROOF_SHOVE, kind)
 	var fall_key := "prop_roof_%d" % get_instance_id()
 	var drop_radius := ROOF_RADIUS * (WALL_RAM_RADIUS_MULT if last_collapse_mult > 1.0 else 1.0)
 	fall.configure(fall_key, Vector3(at.x, ground_y, at.z), drop_radius, ROOF_WARN,

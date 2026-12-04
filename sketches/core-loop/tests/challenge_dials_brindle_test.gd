@@ -123,7 +123,7 @@ func _run() -> void:
 	ChallengeDials.set_overrides({"mobs.damage_mult": 2.0, "mobs.damage_by_stage": ChallengeDials.ONES6})
 	for source in ["chaser", "warden", "vault", "mind_hand"]:
 		_hits.clear()
-		_game.combat._on_player_hit(10.0, Vector3.ZERO, source)
+		_game.combat.hurt_player(10.0, Vector3.ZERO, source)
 		var want_amount := 20.0 if source == "chaser" else 10.0
 		_t.near("%s hit with mobs.damage_mult 2" % source, _last(source), want_amount)
 	ChallengeDials.reset()

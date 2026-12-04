@@ -115,7 +115,7 @@ func _spawn(case: Dictionary, anchor := true) -> Node3D:
 	spec = _combat.fleet.dress("warden", spec)
 	spec.merge({"harpoon_anchor": anchor, "family": case.family, "mounting": case.mounting, "variant": ""}, true)
 	warden.setup(_player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0, spec)
-	warden.hit_player.connect(_combat._on_player_hit.bind("warden"))
+	warden.hit_player.connect(_combat.hurt_player.bind("warden"))
 	return warden
 
 

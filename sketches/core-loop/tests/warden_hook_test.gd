@@ -117,7 +117,7 @@ func _spawn(extra: Dictionary, offset: Vector3) -> Node3D:
 	spec = _combat.fleet.dress("warden", spec)
 	spec.merge(extra, true)
 	warden.setup(_player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0, spec)
-	warden.hit_player.connect(_combat._on_player_hit.bind("warden"))
+	warden.hit_player.connect(_combat.hurt_player.bind("warden"))
 	return warden
 
 

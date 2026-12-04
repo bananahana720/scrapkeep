@@ -118,7 +118,7 @@ func _run() -> void:
 	for stage in [1, 2]:
 		_game.run.stage = stage
 		_hits.clear()
-		_game.combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
+		_game.combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("default stage %d chaser hit" % stage, got, 26.0 if stage == 1 else 25.0)
 	# Mobs: stage 1 triples, stage 3 does not.
@@ -126,7 +126,7 @@ func _run() -> void:
 	for stage in [1, 3]:
 		_game.run.stage = stage
 		_hits.clear()
-		_game.combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
+		_game.combat.hurt_player(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("stage %d chaser hit with mobs.damage_by_stage [3,1,..]" % stage, got, 30.0 if stage == 1 else 10.0)
 	# Warden at the defaults (W46-S1): the dam's pulse hits x4.0 and the flume's hits x4.5 on a 5.1 s

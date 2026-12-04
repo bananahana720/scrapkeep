@@ -220,7 +220,7 @@ func _cc_hit() -> void:
 	_record["was"] = gauge.fraction()
 	_game.ctx.calm = false
 	_record["drawn"] = _player.indicator.shapes.has("special")
-	_combat._on_player_hit(4.0, Vector3(3.0, 0.0, 0.0), "test")
+	_combat.hurt_player(4.0, Vector3(3.0, 0.0, 0.0), "test")
 	_game.ctx.calm = true
 	_record["after"] = gauge.fraction()
 	_record["collapsing"] = _player.indicator.collapsing("special")
@@ -271,7 +271,7 @@ func _sprint_hit() -> void:
 	_record["hp"] = _game.run.hp
 	_record["v"] = _player.state.velocity
 	_game.ctx.calm = false
-	_combat._on_player_hit(10.0, Vector3(40.0, 0.0, 0.0), "test")
+	_combat.hurt_player(10.0, Vector3(40.0, 0.0, 0.0), "test")
 	_game.ctx.calm = true
 	_record["sprint_dmg"] = _record["hp"] - _game.run.hp
 	_record["sprinting"] = _player.kit.sprinting
@@ -288,7 +288,7 @@ func _sprint_plain_hit() -> void:
 	_record["hp2"] = _game.run.hp
 	_record["v2"] = _player.state.velocity
 	_game.ctx.calm = false
-	_combat._on_player_hit(10.0, Vector3(40.0, 0.0, 0.0), "test")
+	_combat.hurt_player(10.0, Vector3(40.0, 0.0, 0.0), "test")
 	_game.ctx.calm = true
 	_record["plain_dmg"] = _record["hp2"] - _game.run.hp
 
