@@ -664,9 +664,10 @@ test("L4 flags stray files under tests/ and a unit file that is not a case", () 
   const bad = lintL4([
     { rel: "run.sh", dir: false },
     { rel: "mystery", dir: true },
+    { rel: "workshop", dir: true },
     { rel: "unit/helper.gd", dir: false },
   ]);
-  assert.equal(bad.length, 3);
+  assert.equal(bad.length, 4);
   const good = lintL4([
     { rel: "a_test.gd", dir: false },
     { rel: "a_test.gd.uid", dir: false },
