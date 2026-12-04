@@ -50,9 +50,7 @@ const WARDEN_ALLOWED := {
 	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charging"],
 	"res://tests/park_reactor_rhythm_test.gd": ["charging"],
 	"res://tests/player_fx_test.gd": ["charging"],
-	"res://tests/w45_perf_cpu_unit2_test.gd": ["charging"],
 	"res://tests/warden_mantle_surface_test.gd": ["charging"],
-	"res://tests/warden_ratchet_test.gd": ["charging", "charging"],
 	"res://tests/windup_rows_test.gd": ["charging", "charging", "charging"],
 }
 
