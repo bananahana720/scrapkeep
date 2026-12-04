@@ -382,6 +382,28 @@ func _run() -> void:
 	t.check("WorldFx.current resets to null", typeof(WorldFx.current) == TYPE_NIL)
 	t.eq("HighdraftFx.shader_dir resets to SHADER_DIR", HighdraftFx.shader_dir, HighdraftFx.SHADER_DIR)
 	t.eq("QuietGun.housing_path resets to HOUSING", QuietGun.housing_path, QuietGun.HOUSING)
+	var bake_started := Semaphore.new()
+	var bake_go := Semaphore.new()
+	var baked := [false]
+	var baker := Thread.new()
+	baker.start(func() -> void:
+		VoiceSynth._lock.lock()
+		bake_started.post()
+		bake_go.wait()
+		VoiceSynth._cache_put(VoiceSynth._samples, "__probe__", PackedFloat32Array([0.1]))
+		baked[0] = true
+		VoiceSynth._lock.unlock()
+	)
+	bake_started.wait()
+	var resetter := Thread.new()
+	resetter.start(func() -> void: VoiceSynth.reset_for_tests())
+	for _i in 6:
+		await physics_frame
+	bake_go.post()
+	baker.wait_to_finish()
+	resetter.wait_to_finish()
+	t.check("VoiceSynth.reset_for_tests waits for a bake in flight before it clears _samples",
+		baked[0] and VoiceSynth._samples.is_empty(), str(VoiceSynth._samples.keys()))
 
 	# Verify _schedule_next() runs only after process_tweens() drains killed tweens and after
 	# NOTIFICATION_PROCESS finishes, so the next test starts with no root children, no dead
