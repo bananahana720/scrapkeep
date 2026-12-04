@@ -14,7 +14,19 @@ step() {
   if "$@" > "$OUT/precommit-$name.log" 2>&1; then echo "PASS $name"; else echo "FAIL $name (see $OUT/precommit-$name.log)"; fail=1; fi
 }
 grown() {
-  ! git diff --cached HEAD -- scripts/sketch-lint.baseline.json | grep -qE '^\+ '
+  node -e '
+const { execFileSync } = require("node:child_process");
+const read = (spec) => { try { return JSON.parse(execFileSync("git", ["show", spec], { encoding: "utf8" })); } catch { return {}; } };
+const before = read("HEAD:scripts/sketch-lint.baseline.json");
+const after = read(":scripts/sketch-lint.baseline.json");
+const entries = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.keys(v) : [v]).map(String);
+const added = [];
+for (const [rule, list] of Object.entries(after)) {
+  const had = new Set(entries(before[rule]));
+  for (const e of entries(list)) if (!had.has(e)) added.push(rule + " " + e);
+}
+if (added.length) { console.log("baseline gains:\n" + added.join("\n")); process.exit(1); }
+'
 }
 step sketch-lint npm run -s sketch:lint
 step baseline-shrinks-only grown
