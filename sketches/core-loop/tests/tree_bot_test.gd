@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s (six bot children at a fixed 90 fps, one fewer at once than the machine has cores)
+# smoke: solo timeout=360s (six bot children at once at a fixed 90 fps)
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -10,9 +10,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # Every class's bot still clears stage 1 with a random upgrade branch: char_bot_test's
 # skipper run for seeds 0 to 5 (Sable, Rivet, Kest, Tarn, Tally, the remembered cannon), with
 # the bot taking one of the offered picks at class select, when stage 1 clears and, if the class rises inside stage 1, at that rise. The six run
-# in child processes at a fixed 90 fps, so the ticks are the real game's. At most one fewer than
-# the machine's cores run at once (3 on a 4 vCPU box, all 6 on the PC): six at once on 4 vCPU took
-# 106 to 122 s a child against the 110 s child cap (w33 gate, main and stage alike).
+# in child processes at a fixed 90 fps, so the ticks are the real game's.
 # Also verifies World-1 (world_one_builds=on) Depth-1 opposite-feel keystone pairs and Depth-2
 # moved perks across all six pilots with zero script errors.
 #
@@ -21,7 +19,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 # tree_play_test plays all 16 builds per class. Nothing here measures feel.
 
 const SEEDS := [0, 1, 2, 3, 4, 5]
-const TIMEOUT_S := 110.0
+const TIMEOUT_S := 240.0
 const WORLD_ONE_PAIRS := {
 	"pylon_engineer": ["s_static_flutter", "s_rail_lance"],
 	"runner_gunner": ["r_fan_hammer", "r_big_iron"],
@@ -41,7 +39,7 @@ func _run() -> void:
 	var jobs := []
 	for seed_number in SEEDS:
 		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "args": ["--seed=%d" % seed_number]})
-	var results := ChildRuns.run(jobs, TIMEOUT_S, _parallel())
+	var results := ChildRuns.run(jobs, TIMEOUT_S)
 	for i in results.size():
 		var s := ChildRuns.summary(results[i])
 		var ok: bool = results[i]["code"] == 0 and String(s["verdict"]).ends_with(": PASS") and s["errors"].is_empty()
@@ -103,9 +101,3 @@ func _check_world_one_pairs() -> int:
 			failures += 1
 		print("[world_one %s depth-1 pair] d1=%s d2=%s -> %s" % [pilot, seen_d1.keys(), seen_d2.keys(), "PASS" if pair_ok else "FAIL"])
 	return failures
-
-
-# One core stays free for the parent and the box; a child at a fixed fps gets slower, not wrong, when
-# it shares a core, so the cap is about time.
-static func _parallel() -> int:
-	return clampi(OS.get_processor_count() - 1, 1, SEEDS.size())
