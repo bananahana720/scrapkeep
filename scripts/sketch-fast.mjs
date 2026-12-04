@@ -171,6 +171,7 @@ export const PATH_RULES = [
     tests: [
       "tests/late_offer_test.gd",
       "tests/tree_bot_test.gd",
+      "tests/tree_bot_later_seeds_test.gd",
       "tests/bot_cadence_band_test.gd",
       "tests/seed_replay_test.gd",
     ],
