@@ -155,6 +155,7 @@ func _check_closed_reach_ins(t) -> void:
 	}
 	var scan_pattern := "(?m)^[^#\\n]*(\\.(_pickup_material|_rest|_takeover_cd|_center|_dropping)|\\._refit\\(|\"_look\"|\"_kit\")"
 	var candidates := SourceScan.matching(t, ["res://src"], scan_pattern)
+	t.eq("the src reach-in scan finds exactly the allowed ._rest writers", candidates, allowed["._rest"])
 	var hits: Array = []
 	for path in candidates:
 		var text := SourceScan.text(t, path)
