@@ -178,6 +178,11 @@ export const NODE_PATH_RULES = [
       /^assets\/registry(?:\.d\/|\.json$)|^tools\/fold_registry\.py$|^src\/(?:boss|build|combat|presentation|world)\/.+\.gd$/,
     tests: ["scripts/registry-refs.test.mjs"],
   },
+  {
+    name: "teardown noise",
+    match: /^tests\/support\/teardown_noise\.gd$/,
+    tests: ["scripts/lib/godot-test-runner.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {

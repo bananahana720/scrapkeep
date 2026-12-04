@@ -1726,6 +1726,10 @@ test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault che
     "tests/palette-kit.test.js",
   ]);
   assert.deepEqual(nodeTestsForPaths(["tools/model_audit.py"]), ["scripts/far-faults.test.mjs"]);
+  assert.deepEqual(nodeTestsForPaths(["tests/support/teardown_noise.gd"]), [
+    "scripts/lib/godot-test-runner.test.mjs",
+  ]);
+  assert.deepEqual(nodeTestsForPaths(["tests/support/teardown_noise.gd.uid"]), []);
   assert.deepEqual(nodeTestsForPaths(["src/core/palette.gd"]), [
     "scripts/palette-gd.test.mjs",
     "tests/palette-kit.test.js",

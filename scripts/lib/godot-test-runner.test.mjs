@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { evaluateBatchOutput, judge, linuxLeakLines, linuxOnlyLeak } from "./godot-test-runner.mjs";
+import {
+  evaluateBatchOutput,
+  judge,
+  linuxLeakLines,
+  linuxOnlyLeak,
+  withoutTeardownNoise,
+} from "./godot-test-runner.mjs";
+
+const GD_TEARDOWN_NOISE = new URL(
+  "../../sketches/core-loop/tests/support/teardown_noise.gd",
+  import.meta.url,
+);
 
 const TEST = "res://tests/x_test.gd";
 const CLEAN = "[a] one -> PASS\nx_test: PASS (1 checks)\n";
@@ -80,4 +92,47 @@ test("the leak check refuses input it cannot read instead of reporting no leak",
     assert.throws(() => linuxOnlyLeak(bad, "darwin"), TypeError, String(bad));
   for (const bad of [undefined, null, "tests/x_test.gd"])
     assert.throws(() => linuxLeakLines(bad), TypeError, String(bad));
+});
+
+function gdPattern(text) {
+  const declared = [...text.matchAll(/^const PATTERN := ("(?:[^"\\]|\\.)*")$/gm)];
+  if (declared.length !== 1)
+    throw new Error(`expected one PATTERN in teardown_noise.gd, found ${declared.length}`);
+  return new RegExp(JSON.parse(declared[0][1]));
+}
+
+test("the GDScript pattern reader fails on a file with no pattern, two, or one it cannot read", () => {
+  for (const text of [
+    "",
+    "extends RefCounted\n",
+    'const PATTERN := "^a"\nconst PATTERN := "^b"\n',
+    'const PATTERN := "\\q"\n',
+    'const PATTERN := "(unclosed"\n',
+  ])
+    assert.throws(() => gdPattern(text), Error, JSON.stringify(text));
+  assert.throws(() => readFileSync(new URL("./no_such_file.gd", GD_TEARDOWN_NOISE)), /ENOENT/);
+});
+
+test("the GDScript teardown-noise pattern and the Node one drop exactly the same lines", () => {
+  const gd = gdPattern(readFileSync(GD_TEARDOWN_NOISE, "utf8"));
+  const lines = {
+    "ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.": true,
+    "ERROR: 3 RID allocations of type 'RendererDummy' were leaked at exit": true,
+    "ERROR: 1 resources still in use at exit (run with --verbose for details).": true,
+    "ERROR: 12 resources still in use at exit": true,
+    "ERROR: 1 resources still in use at exit   ": true,
+    "ERROR: 1 resources still in use at exit\r": true,
+    "ERROR: RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.": false,
+    "ERROR: resources still in use at exit": false,
+    "WARNING: 1 resources still in use at exit": false,
+    " ERROR: 1 resources still in use at exit": false,
+    "ERROR: 2 RID allocations of type 'N10RendererRD14TextureStorageE' were leaked at exit.": false,
+    "ERROR: 1 resources still in use at exitcode": false,
+    "ERROR: 1 resources still in use": false,
+  };
+  for (const [line, noise] of Object.entries(lines)) {
+    assert.equal(gd.test(line.trimEnd()), noise, `GDScript: ${JSON.stringify(line)}`);
+    assert.equal(withoutTeardownNoise(`${line}\n`, "darwin") === "", noise, `Node: ${line}`);
+    assert.equal(withoutTeardownNoise(`${line}\n`, "linux"), `${line}\n`);
+  }
 });

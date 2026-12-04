@@ -1,5 +1,5 @@
 extends SceneTree
-
+# fast-lane sources: res://src/presentation/display.gd
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")

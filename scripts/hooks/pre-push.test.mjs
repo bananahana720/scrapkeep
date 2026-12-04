@@ -31,6 +31,7 @@ import {
   evaluateHookOutcome,
   executeHookPlan,
   isHighLoad,
+  mainBase,
   parseHookArgs,
   parsePushStdin,
   runDatedRecords,
@@ -394,6 +395,42 @@ test("executeHookPlan fails a push whose lint baseline list grew and passes one 
   assert.equal(moved.ok, true);
 });
 
+test("executeHookPlan compares a plan with its default-branch base too, once, whether or not the push touched the lists", () => {
+  const lists = {
+    main: { L1: ["a.gd"] },
+    gate: { L1: ["a.gd", "d.gd"] },
+    head: { L1: ["a.gd", "d.gd"] },
+  };
+  const plan = { jsFiles: [], hasBaseline: false, base: "gate", head: "head" };
+  const run = (plans) => {
+    const asked = [];
+    const errors = [];
+    const ran = executeHookPlan(plans, {
+      readBaseline: (ref) => lists[ref],
+      readRenames: (base, head) => {
+        asked.push(`${base}..${head}`);
+        return new Map();
+      },
+      errLog: (line) => errors.push(line),
+    });
+    return { ...ran, asked, errors: errors.join("\n") };
+  };
+  const untouched = run([{ ...plan, mainBase: "main" }]);
+  assert.equal(untouched.ok, false);
+  assert.deepEqual(untouched.ranLabels, ["baseline"]);
+  assert.deepEqual(untouched.asked, ["main..head"]);
+  assert.match(untouched.errors, /default branch, main:\n.*new: d\.gd/);
+  const touched = run([{ ...plan, hasBaseline: true, mainBase: "main" }]);
+  assert.deepEqual(touched.asked, ["gate..head", "main..head"]);
+  assert.deepEqual(touched.ranLabels, ["baseline"]);
+  const same = run([{ ...plan, hasBaseline: true, base: "main", mainBase: "main" }]);
+  assert.deepEqual(same.asked, ["main..head"], "a base that is the main base is read once");
+  for (const none of [null, undefined]) {
+    const skipped = run([{ ...plan, mainBase: none }]);
+    assert.deepEqual(skipped, { ok: true, ranLabels: [], asked: [], errors: "" });
+  }
+});
+
 const scratchDirs = [];
 after(() => {
   for (const dir of scratchDirs) rmSync(dir, { recursive: true, force: true });
@@ -662,6 +699,72 @@ test("a push to a landing line is compared with what that line held, even when a
   );
   assert.equal(newStage.base, `${back}^`);
   assert.match(newStage.errors, /new: a\.gd, d\.gd/);
+});
+
+test("a push to a landing line is also compared with its merge base with the default branch, so an entry that landed unchecked is refused on the next push", () => {
+  const { work, g, write, commit, change, landed, pushBaseline } = landingRepo();
+  g("checkout", "-q", "-b", "gate");
+  const moved = change("an entry moves to another folder", ["b.gd", "c.gd", "moved/a.gd"]);
+  g("push", "-q", "origin", "HEAD:refs/heads/entropy/gate");
+  write("tools/run.sh", "echo next\n");
+  const next = commit("a push that leaves the lists alone");
+  const refused = pushBaseline("refs/heads/entropy/gate", next, moved);
+  assert.equal(refused.ok, false, "main never held moved/a.gd");
+  assert.equal(refused.base, moved);
+  assert.match(refused.errors, new RegExp(`the remote's default branch, ${landed}:`));
+  assert.match(refused.errors, /new: moved\/a\.gd/);
+
+  const feature = pushedChanges(
+    parsePushStdin(`refs/heads/local ${next} refs/heads/feature ${NO_SHA}`),
+    { cwd: work },
+  );
+  assert.equal(feature[0].mainBase, null, "a feature branch is compared with its landing line");
+  const quietFeature = runPushed(work, feature, { spawn: () => ({ status: 0 }) });
+  assert.equal(quietFeature.ok, true);
+  assert.ok(!quietFeature.ranLabels.includes("baseline"), quietFeature.ranLabels.join(", "));
+
+  const fix = change("the entry goes back", LISTED);
+  assert.deepEqual(pushBaseline("refs/heads/entropy/gate", fix, moved), {
+    ok: true,
+    base: moved,
+    errors: "",
+  });
+});
+
+test("the default-branch base of a landing push fails when git fails or gives no commit, and is skipped with no default branch", () => {
+  const { work, g, change, landed } = landingRepo();
+  const gate = { localSha: landed, remoteRef: "refs/heads/entropy/gate", remoteSha: landed };
+  assert.equal(mainBase(gate, { cwd: work }), landed);
+  assert.equal(mainBase({ ...gate, remoteRef: "refs/heads/feature" }, { cwd: work }), null);
+  assert.equal(mainBase({ ...gate, remoteRef: "refs/heads/main" }, { cwd: work }), null);
+  assert.equal(mainBase({ ...gate, remoteRef: "refs/tags/stage/x" }, { cwd: work }), null);
+  g("checkout", "-q", "--orphan", "lonely");
+  const lonely = change("no history shared with main", LISTED);
+  assert.equal(mainBase({ ...gate, localSha: lonely }, { cwd: work }), null);
+  assert.throws(
+    () => mainBase({ ...gate, localSha: "f".repeat(40) }, { cwd: work }),
+    /git merge-base --all f+ .*failed/,
+  );
+  const nowhere = mkdtempSync(path.join(os.tmpdir(), "pre-push-no-repo-"));
+  scratchDirs.push(nowhere);
+  assert.throws(() => mainBase(gate, { cwd: nowhere }), /git for-each-ref .* failed/);
+  const fakeGit = (mergeBase) => (_cmd, args) =>
+    args[0] === "for-each-ref"
+      ? {
+          status: 0,
+          stdout: "refs/remotes/origin/HEAD\0HEAD\0main\nrefs/remotes/origin/main\0main\0\n",
+        }
+      : mergeBase;
+  assert.throws(
+    () => mainBase(gate, { spawn: fakeGit({ status: 0, stdout: "\n" }) }),
+    /git merge-base gave no commit id/,
+  );
+  assert.throws(
+    () => mainBase(gate, { spawn: fakeGit({ status: 1, stdout: "", stderr: "fatal: odd" }) }),
+    /git merge-base .*failed: fatal: odd/,
+  );
+  g("remote", "set-head", "origin", "--delete");
+  assert.equal(mainBase(gate, { cwd: work }), null, "no default branch known: no main comparison");
 });
 
 test("a new branch and a deleted remote branch are compared with the landing base, and an unknown default branch as before", () => {
