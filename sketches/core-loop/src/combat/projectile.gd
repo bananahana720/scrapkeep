@@ -51,6 +51,9 @@ static var _held_rim: StandardMaterial3D
 
 
 static func reset_for_tests() -> void:
+	_shell_mesh = null
+	_shell_material = null
+	_rim_quad = null
 	_held_rim = null
 
 var _age := 0.0

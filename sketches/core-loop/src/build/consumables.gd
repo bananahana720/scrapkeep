@@ -330,17 +330,17 @@ static func roll_id(rng: RandomNumberGenerator, exclude: Array = []) -> String:
 static func _w50_state(run) -> Dictionary:
 	if run == null:
 		return {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
-	var raw = run.get_meta(W50_STATE_META) if run.has_meta(W50_STATE_META) else null
+	var raw = run.stash.get(W50_STATE_META)
 	if not (raw is Dictionary):
 		raw = {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
-		run.set_meta(W50_STATE_META, raw)
+		run.stash[W50_STATE_META] = raw
 	return raw
 
 
 static func clear_w50(run) -> void:
 	if run == null:
 		return
-	run.set_meta(W50_STATE_META, {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0})
+	run.stash[W50_STATE_META] = {"duplicator_left": 0.0, "duplicator_armed": false, "duplicator_clones": 0, "overload_armed": false, "overload_echoes": 0}
 
 
 static func duplicator_left(run) -> float:

@@ -508,17 +508,17 @@ static func _salvage_state(run) -> Dictionary:
 	if run == null:
 		return {"stage": 0, "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
 	var cur := int(run.stage)
-	var raw = run.get_meta(SALVAGE_META) if run.has_meta(SALVAGE_META) else null
+	var raw = run.stash.get(SALVAGE_META)
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
 		raw = {"stage": cur, "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
-		run.set_meta(SALVAGE_META, raw)
+		run.stash[SALVAGE_META] = raw
 	return raw
 
 
 static func reset_salvage_stage(run) -> void:
 	if run == null:
 		return
-	run.set_meta(SALVAGE_META, {"stage": int(run.stage), "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0})
+	run.stash[SALVAGE_META] = {"stage": int(run.stage), "streak": 0, "cogs_dripped": 0, "yards": 0, "prints": 0}
 
 
 static func on_salvage_kill(run, table: Dictionary = DRIVERS) -> Dictionary:

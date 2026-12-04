@@ -52,12 +52,12 @@ static var _cache_lock := Mutex.new()
 
 static func reset_for_tests() -> void:
 	unknown_callers.clear()
+	_lock.lock()
 	_cache_lock.lock()
 	_voice_tts = false
 	_voice_clips.clear()
 	_samples.clear()
 	_cache_lock.unlock()
-	_lock.lock()
 	_lock.unlock()
 
 

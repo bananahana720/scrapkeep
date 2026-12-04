@@ -110,6 +110,7 @@ var escape_window_active: bool:
 		return escape_window_left > 0.0 and alive()
 var retries_spent := {}
 var extra := {}
+var stash := {}
 var tree_picks: Array[String] = []
 var tree_allowed := 0
 var tree_late_skipped := false
@@ -201,9 +202,7 @@ func begin(chosen_class: Resource) -> void:
 	death_save_spent = false
 	extra = {}
 	reset_ingots()
-	for meta_key in ["w50_consumable_state", "w50_trade_contracts", "w50_companion_salvage"]:
-		if has_meta(meta_key):
-			remove_meta(meta_key)
+	stash = {}
 	_loaded_class_id = ""
 	tree_picks.clear()
 	tree_allowed = 0

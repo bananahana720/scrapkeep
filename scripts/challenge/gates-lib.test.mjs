@@ -487,6 +487,7 @@ test("tools/bot_driver.gd makes no audio or beat reads", () => {
     "tools/bot_climb.gd",
     "tools/bot_cadence.gd",
     "tools/bot_gate_props.gd",
+    "tools/skill_band.gd",
   ]);
   assert.deepEqual(audit.hits, []);
 });
@@ -521,6 +522,27 @@ test("the driver audit reads each tools script the driver preloads and fails on 
   assert.throws(
     () => driverAuditReads((file) => read(file === "tools/bot_a.gd" ? "tools/missing.gd" : file)),
     /ENOENT tools\/missing\.gd/,
+  );
+});
+
+test("the driver audit follows preloads past the first level, reads each script once and fails on an empty read at depth two", () => {
+  const sources = {
+    "tools/bot_driver.gd": 'const A := preload("res://tools/bot_a.gd")\n',
+    "tools/bot_a.gd": 'const B := preload("res://tools/bot_b.gd")\n',
+    "tools/bot_b.gd":
+      'const A := preload("res://tools/bot_a.gd")\nvar o = game.presentation.audio.beat_offset_s()\n',
+  };
+  const read = (file) => {
+    if (!(file in sources)) throw new Error(`ENOENT ${file}`);
+    return sources[file];
+  };
+  const audit = driverAuditReads(read);
+  assert.deepEqual(audit.files, ["tools/bot_driver.gd", "tools/bot_a.gd", "tools/bot_b.gd"]);
+  assert.ok(audit.hits.length >= 1);
+  assert.deepEqual([...new Set(audit.hits.map((hit) => hit.file))], ["tools/bot_b.gd"]);
+  assert.throws(
+    () => driverAuditReads((file) => (file === "tools/bot_b.gd" ? "" : read(file))),
+    /tools\/bot_b\.gd read empty/,
   );
 });
 

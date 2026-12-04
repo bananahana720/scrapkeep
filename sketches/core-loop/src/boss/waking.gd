@@ -471,7 +471,7 @@ func _open_by_lip() -> void:
 	_lip_seen = lip
 
 
-func _weak_parts() -> Array:
+func _weak_specs() -> Array:
 	var parts := []
 	for k in WakingAttacks.FAMILIES.size():
 		parts.append({"id": "hatch_%d" % (k + 1), "seal_hp": SEAL_HP, "removes": WakingAttacks.FAMILIES[k]})
@@ -778,7 +778,7 @@ func _step_crew() -> void:
 
 
 func _note_weak() -> void:
-	for p in _weak_parts():
+	for p in _weak_specs():
 		var id: String = p["id"]
 		var n: int = weak.fit_seals(id)
 		var sealed: int = n - int(_seals_seen.get(id, 0))
