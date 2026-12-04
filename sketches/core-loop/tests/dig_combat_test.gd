@@ -360,7 +360,6 @@ func _check_tile_drain_and_dispatcher(base: Vector3) -> void:
 	_t.check("Dig pit tile-drain completes and caches shared assets",
 		RosterDig.drain_complete() and steps >= 1,
 		"steps=%d" % steps)
-	# Warm Dispatcher spawn uses cached merged mast (2 meshes + 2 colliders <= 4 children) & Jolt shapes.
 	Dispatcher.warm_shared()
 	var disp = _game.combat.spawn_enemy("dispatcher", base + Vector3(16.0, 0.0, 0.0))
 	_t.check("Sinkhole/pit Dispatcher builds merged cached mast (<= 4 children) and reuses Jolt shapes",
