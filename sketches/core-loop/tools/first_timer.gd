@@ -107,7 +107,7 @@ func _start() -> void:
 	_driver = BotDriver.new(_game, String(_settings.get("policy", "skipper")), run_seed)
 	if _settings.has("pilot"):
 		_driver.class_index = BotDriver.class_index_for(run_seed, String(_settings["pilot"]))
-	_game.presentation.audio.bake_now()
+	_game.audio().bake_now()
 	_game.run.run_seed_override = run_seed
 	_driver.start(false)
 

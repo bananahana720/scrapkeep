@@ -264,9 +264,7 @@ func _frames(n: int) -> void:
 
 
 func _audio():
-	if game == null or game.presentation == null:
-		return null
-	return game.presentation.audio
+	return game.audio() if game != null else null
 
 
 func _cues() -> int:

@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> bool:
 		_game.run_log.storage_dir = _out
 		_game.run_moments.storage_dir = _out
 		_driver = BotDriver.new(_game, _policy, _seed)
-		_game.presentation.audio.bake_opening_now()
+		_game.audio().bake_opening_now()
 		_game.run.run_seed_override = _seed
 		physics_interpolation = _interp
 		_driver.start(false)

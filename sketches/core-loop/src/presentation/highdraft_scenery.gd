@@ -102,8 +102,7 @@ static func landmark_kind(map) -> String:
 
 
 static func _beat_offset(ctx) -> float:
-	var game = ctx.root if ctx != null else null
-	var sound = game.audio() if game != null and game.has_method("audio") else null
+	var sound = ctx.audio()
 	return float(sound.beat_offset_s()) if sound != null and sound.has_method("beat_offset_s") else INF
 
 

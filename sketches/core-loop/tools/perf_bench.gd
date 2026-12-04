@@ -222,7 +222,7 @@ func _process(delta: float) -> bool:
 	match _phase:
 		"boot":
 			if _off.has("no-music"):
-				_game.presentation.audio.engine = SilentBand.new()
+				_game.audio().engine = SilentBand.new()
 			_driver = BotDriver.new(_game, "skipper", RIVET_SEED)
 			if _pilot != "":
 				var index: int = BotDriver.class_index_for(RIVET_SEED, _pilot)
@@ -242,7 +242,7 @@ func _process(delta: float) -> bool:
 				_phase = "settle"
 				_phase_usec = begin
 		"settle":
-			if _sound_ready_s < 0.0 and _game.presentation.audio.sound_ready:
+			if _sound_ready_s < 0.0 and _game.audio().sound_ready:
 				_sound_ready_s = _seconds_since(_start_usec)
 			if _seconds_since(_phase_usec) > 2.0 and _sound_ready_s >= 0.0:
 				_prebake_band()
@@ -339,7 +339,7 @@ func _process_end() -> void:
 func _prebake_band() -> void:
 	if _off.has("cold-band"):
 		return
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	if audio.live_output:
 		audio.finish_band_bakes()
 	else:
@@ -891,7 +891,7 @@ func _check_load() -> void:
 
 func _apply_ablations() -> void:
 	var presentation = _game.presentation
-	var audio = presentation.audio
+	var audio = _game.audio()
 	var vfx = presentation.vfx
 	if _off.has("no-audio"):
 		audio.process_mode = Node.PROCESS_MODE_DISABLED
@@ -970,7 +970,7 @@ func _listeners_of(owner: Object) -> int:
 
 
 func _checks() -> Dictionary:
-	var audio = _game.presentation.audio
+	var audio = _game.audio()
 	var vfx = _game.presentation.vfx
 	var effects = _game.combat.effects
 	var engine = audio.engine

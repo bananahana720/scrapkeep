@@ -126,7 +126,7 @@ func enter_world(world_index: int) -> void:
 
 func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	_ctx = ctx
-	audio = ctx.root.call("audio") if ctx.get("root") != null and ctx.root.has_method("audio") else null
+	audio = ctx.audio()
 	_last_ball = Vector3.INF
 	set_run_seed(int(ctx.run.run_seed) if ctx.get("run") != null else 0)
 	enter_world(ctx.stages.world_of(stage))

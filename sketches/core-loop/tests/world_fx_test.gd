@@ -10,6 +10,8 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Cable := preload("res://src/presentation/world_fx/world_fx_cable.gd")
 const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
+const Context := preload("res://src/core/context.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 
 var t := T.new("world_fx_test")
 
@@ -178,14 +180,6 @@ func _runtime() -> void:
 	t.check("current clears when the stage goes", WorldFx.current == null)
 
 
-class FakeEvents extends Node:
-	signal stage_entered(stage: int, retry: bool)
-	signal flow_changed(state: String)
-	signal event_started(event_id: String)
-	signal event_ended(event_id: String, outcome: String)
-	signal event_progress(event_id: String, fraction: float)
-
-
 class FakeRelay:
 	var relay := Vector2(30, -40)
 	var ring_radius := 12.0
@@ -227,13 +221,19 @@ func _wiring() -> void:
 		t.check("park world %s has air" % d["world"], Specs.WORLD_SETS.has(int(d["world"])))
 	var game := FakeGame.new()
 	root.add_child(game)
-	var events := FakeEvents.new()
+	var events := GameEvents.new()
 	game.add_child(events)
 	var cam := Camera3D.new()
 	game.add_child(cam)
 	var ball := FakeBall.new()
 	game.add_child(ball)
-	var ctx := {"root": game, "events": events, "stages": FakeStages, "camera": cam, "player": ball, "terrain": FakeTerrain.new()}
+	var ctx := Context.new()
+	ctx.root = game
+	ctx.events = events
+	ctx.stages = FakeStages
+	ctx.camera = cam
+	ctx.player = ball
+	ctx.terrain = FakeTerrain.new()
 	var fx := WorldFx.hook(ctx)
 	t.check("hook installs one WorldFx under the game", fx.get_parent() == game and WorldFx.current == fx)
 	# The air around the ball goes where the ball is drawn, not to the PlayerBall node's own origin.
