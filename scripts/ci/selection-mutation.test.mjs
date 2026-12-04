@@ -70,6 +70,25 @@ test("selection mutation proof: a changed world script runs a test that scans sr
   );
 });
 
+test("selection mutation proof: a change to the shared source reader runs every top-level test that loads a test naming it", () => {
+  const index = buildIndex(sketchDir);
+  const reader = "tests/support/source_scan.gd";
+  const namers = referrers(index, reader).filter(isTopLevelTest);
+  const loaders = [
+    ...new Set(namers.flatMap((namer) => referrers(index, namer).filter(isTopLevelTest))),
+  ].sort();
+  assert.ok(
+    loaders.includes("tests/sound_own_recipes_test.gd"),
+    `expected tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, among the tests that load a namer of ${reader}; got ${loaders.join(", ")}`,
+  );
+  const { picked } = selectTests(index, [reader]);
+  assert.deepEqual(
+    loaders.filter((test) => !picked.has(test)),
+    [],
+    `selectTests must follow a top-level test that loads a test naming ${reader}`,
+  );
+});
+
 test("selection mutation proof: each park file sound_twins_test reads runs sound_own_recipes_test, which reads them through it", () => {
   const index = buildIndex(sketchDir);
   const parks = [...index.files.keys()].filter(
@@ -83,7 +102,7 @@ test("selection mutation proof: each park file sound_twins_test reads runs sound
       (file) => !selectTests(index, [file]).picked.has("tests/sound_own_recipes_test.gd"),
     ),
     [],
-    "each needs to be named on the `# fast-lane sources:` line of tests/sound_own_recipes_test.gd",
+    "selectTests must follow tests/sound_own_recipes_test.gd, which loads tests/sound_twins_test.gd, a test naming each of these",
   );
   assert.ok(
     index.files.has("src/world/park/park_pit.json"),
@@ -341,16 +360,16 @@ test("selection mutation proof: every file the registry names with a function or
   );
 });
 
-test("selection mutation proof: every test a change outside tests/ plans at tier 0 has a timing row", () => {
+test("selection mutation proof: every test a change to anything but a top-level test plans at tier 0 has a timing row", () => {
   const index = buildIndex(sketchDir);
   const { picked } = selectTests(
     index,
-    [...index.files.keys()].filter((file) => !file.startsWith("tests/")),
+    [...index.files.keys()].filter((file) => !isTopLevelTest(file)),
   );
   const tierZero = [...picked].filter(([, row]) => row.tier === 0).map(([test]) => test);
   assert.ok(
     tierZero.length > 0,
-    "expected a change outside tests/ to plan at least one tier 0 pick",
+    "expected a change to anything but a top-level test to plan at least one tier 0 pick",
   );
   const missing = tierZero.filter((test) => typeof realTimings[test] !== "number").sort();
   assert.deepEqual(
