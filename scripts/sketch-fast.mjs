@@ -95,6 +95,11 @@ const FOLDER_LISTER = new RegExp(
   `\\bDirAccess\\s*\\.\\s*(?:open|get_files_at|get_directories_at)\\s*\\(|${FOLDER_SCAN.source}`,
 );
 const SCANNED_SCRIPT = /^(?:src|tools)\/.+\.gd$/;
+const STAND_IN_FILE = /^tests\/(?:doubles|support)\/[^/]+\.gd$/;
+const TOP_FUNC = /^(?:static\s+|@[a-z0-9_]+(?:\([^)]*\))?\s+)*func\s+([A-Za-z_]\w*)/gm;
+const RES_EXTENDS = /^extends\s+["']res:\/\/([^"']+)["']/m;
+const INNER_CLASS = /^class\s+[A-Za-z_]\w*(?:\s+extends\s+["']res:\/\/([^"']+)["'])?/;
+const CALLED = /\.([A-Za-z]\w*)\s*\(/g;
 export const CANARY_COUNT = 4;
 export const ALWAYS = [
   "tests/unit_suite_test.gd",
@@ -341,7 +346,12 @@ function codeOfFile(rel, text) {
 }
 
 function indexOf(files) {
-  return { files, tests: [...files.keys()].filter(isTopLevelTest).sort(), names: null };
+  return {
+    files,
+    tests: [...files.keys()].filter(isTopLevelTest).sort(),
+    names: null,
+    standIns: null,
+  };
 }
 
 export function indexFromFiles(files) {
@@ -429,6 +439,91 @@ export function folderGuards(index) {
       `no top-level test scans folders through ${SOURCE_READER}, so a changed script would run no folder guard`,
     );
   return guards;
+}
+
+function lineage(index, text, parent) {
+  const methods = new Set([...text.matchAll(TOP_FUNC)].map((match) => match[1]));
+  const chain = [];
+  let at = parent;
+  while (at && index.files.has(at) && !chain.includes(at)) {
+    chain.push(at);
+    const own = index.files.get(at);
+    for (const match of own.matchAll(TOP_FUNC)) methods.add(match[1]);
+    at = RES_EXTENDS.exec(own)?.[1];
+  }
+  return { methods, chain };
+}
+
+function classBodies(text) {
+  const inner = [];
+  let open = null;
+  for (const line of text.split("\n")) {
+    const opened = INNER_CLASS.exec(line);
+    if (opened) inner.push((open = { lines: [], parent: opened[1] }));
+    else if (open && (line.trim() === "" || /^\s/.test(line)))
+      open.lines.push(line.replace(/^\t/, ""));
+    else open = null;
+  }
+  return [
+    { text, parent: RES_EXTENDS.exec(text)?.[1] },
+    ...inner.map(({ lines, parent }) => {
+      const body = lines.join("\n");
+      return { text: body, parent: parent ?? RES_EXTENDS.exec(body)?.[1] };
+    }),
+  ];
+}
+
+function standIns(index) {
+  if (index.standIns) return index.standIns;
+  const scripts = [...index.files.keys()].filter((rel) => SCANNED_SCRIPT.test(rel));
+  const methodsOf = new Map(
+    scripts.map((rel) => {
+      const text = index.files.get(rel);
+      return [rel, lineage(index, text, RES_EXTENDS.exec(text)?.[1]).methods];
+    }),
+  );
+  const found = [];
+  for (const [file, text] of index.files) {
+    if (!STAND_IN_FILE.test(file)) continue;
+    let tests = null;
+    for (const body of classBodies(text)) {
+      const { methods, chain } = lineage(index, body.text, body.parent);
+      const shown = [...methods].filter((name) => !name.startsWith("_"));
+      const fakes = scripts.filter(
+        (rel) =>
+          chain.includes(rel) ||
+          (shown.length >= 2 && shown.every((name) => methodsOf.get(rel).has(name))),
+      );
+      if (fakes.length === 0) continue;
+      if (!tests) {
+        const reached = new Set([file]);
+        const queue = [file];
+        while (queue.length > 0)
+          for (const next of referrers(index, queue.shift()))
+            if (!reached.has(next)) {
+              reached.add(next);
+              queue.push(next);
+            }
+        tests = [...reached].filter(isTopLevelTest).sort();
+      }
+      found.push({
+        file,
+        methods,
+        faked: new Set(fakes.flatMap((rel) => [...methodsOf.get(rel)])),
+        tests,
+      });
+    }
+  }
+  if (found.length === 0)
+    throw new Error(
+      "no class body under tests/doubles or tests/support fakes a src or tools script, so a newly called method would pick no stand-in test",
+    );
+  index.standIns = found;
+  return found;
+}
+
+function calledNames(text) {
+  return new Set([...text.matchAll(CALLED)].map((match) => match[1]));
 }
 
 export function commentReaders(files) {
