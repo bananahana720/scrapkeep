@@ -179,6 +179,10 @@ func pulse_clock() -> float:
 	return _pulse_clock
 
 
+func set_pulse_clock(seconds: float) -> void:
+	_pulse_clock = seconds
+
+
 func visual_rig() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if _look != null:
