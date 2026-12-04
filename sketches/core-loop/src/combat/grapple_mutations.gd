@@ -1,6 +1,7 @@
 extends Node
 
 const Augments := preload("res://src/movement/augments.gd")
+const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -518,7 +519,7 @@ func _detonate_tether_slam_midpoint(at: Vector3, enemies: Array) -> void:
 func tether_slam_matches(enemy: Node3D, kind: String) -> bool:
 	if _tether_slam_armed.is_empty() or combat.clock_now() >= float(_tether_slam_armed.get("until", -1.0)):
 		return false
-	if not (kind in combat.CONTACT_KINDS):
+	if not (kind in BossAttacks.CONTACT_KINDS):
 		return false
 	var target = _tether_slam_armed.get("target")
 	return target == null or target == enemy
@@ -597,7 +598,7 @@ func consume_grapple_mut_strike(hit: Dictionary) -> void:
 		_tether_slam_armed.clear()
 		combat.effects.shockwave(hit["at"], 6.0, Palette.COPPER)
 		_note_grapple_mut("tether_slam", {"stage": "contact_crush", "at": hit["at"], "mult": mult, "dealt": dealt})
-	if wrecking_flail_taut_active() and kind in combat.CONTACT_KINDS and is_instance_valid(enemy):
+	if wrecking_flail_taut_active() and kind in BossAttacks.CONTACT_KINDS and is_instance_valid(enemy):
 		combat.add_shred(enemy, float(_grapple_mut_row("wrecking_flail").get("armor_shred_bonus", 25.0)))
 		if "plates" in enemy and int(enemy.plates) > 0:
 			enemy.plates = maxi(0, int(enemy.plates) - 1)

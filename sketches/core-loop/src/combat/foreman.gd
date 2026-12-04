@@ -1,6 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
-const SPECIAL_CUES := "res://src/combat/special_cues.gd"
+const SpecialCues := preload("res://src/combat/special_cues.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 signal special_tell(moment: String)
@@ -315,10 +315,7 @@ func _start_overtime(ally: Node3D) -> void:
 	var tele := _commit_ring(Threat.Type.INSTANT, global_position, OVERTIME_RING_RADIUS, OVERTIME_RING_REACH, Palette.HAZARD)
 	tele.warn_seconds = OVERTIME_WARN
 	_steam_blast_fx()
-	if ResourceLoader.exists(SPECIAL_CUES):
-		load(SPECIAL_CUES).tell(self)
-	else:
-		special_tell.emit("tell")
+	SpecialCues.tell(self)
 	overtime_started.emit(ally)
 
 
@@ -461,10 +458,7 @@ func standing_crew() -> Array:
 
 func _horn() -> void:
 	horns += 1
-	if ResourceLoader.exists(SPECIAL_CUES):
-		load(SPECIAL_CUES).tell(self)
-	else:
-		special_tell.emit("tell")
+	SpecialCues.tell(self)
 	_snap_formation()
 
 

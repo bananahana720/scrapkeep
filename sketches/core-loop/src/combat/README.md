@@ -12,7 +12,7 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 | `consumable_runtime.gd` | the consumables in play: dropped cartridges, the C-key use, Nitro Siphon, Overclock Card, Foreman Memo, Anchor Flare balloons and the counter-kill drop roll, owned by `combat.gd` as `consumables` |
 | `tally_kit.gd` | Tally's kit: the cards and their pressure, the gather plate, the ledger clips and clip post, the stamp ink, the three set pieces and their settles, and the kit's discovery cards, owned by `combat.gd` as `tally_kit` |
 | `cannon_kit.gd` | the Remembered Cannon's kit: the committed lanes and set-piece calls, the walk, the wake, the recital, the lane paint, the Lane Charge line, the recoil surf and the piton stake, owned by `combat.gd` as `cannon` |
-| `micro_mutations.gd` | the parts' micro-mutations (tread plating, long spool, dash vane, boost coil, loose trigger, long barrel) and the cross-system synergies (ricochet canyon, demolition derby, pendulum tesla, thermobaric dunk, gravity ledger, catalyst cartridge), with their counts, owned by `combat.gd` as `micro_mutations` |
+| `micro_mutations.gd` | the parts' micro-mutations (tread plating, long spool, dash vane, boost coil, loose trigger, long barrel) and the cross-system synergies (ricochet canyon, demolition derby, pendulum tesla, thermobaric dunk, gravity ledger, catalyst cartridge), with the synergies' counts, owned by `combat.gd` as `micro_mutations` |
 | `grapple_mutations.gd` | the grapple mutations: the hot wire, the det cord, the live bus, the tether slam, the dragnet siphon, the wrecking flail and the sonic snap sling, owned by `combat.gd` as `grapple_muts` |
 | `pattern.gd` | the emission pattern Resource and the transformer catalogue |
 | `weapons.gd` | the base pattern per weapon, strike kinds, colours, overdrive and the pylon discharge |
@@ -22,7 +22,7 @@ This folder is `ctx.spawner`. Originally structured around two class kits in v2,
 | `telegraph.gd` | the committed ring, lane or wedge an enemy attack both draws and damages with |
 | `threat_grammar.gd` | the four attack types (instant, wave, projectile, lane) and how each draws, shared with the boss's hazards; the stance a tint gives (hostile, the player's own, harmless) |
 | `hazard.gd` | the committed warned ground a boss or a stage event both draws and damages with, drawn through `threat_grammar.gd` |
-| `boss_attacks.gd` | what the boss attack decks share: the family pick, the safe commit, the escape point, the coverage test and the bearing, seed and flatten helpers |
+| `boss_attacks.gd` | what the boss attack decks share: the family pick, the safe commit, the escape point, the coverage test and the bearing, seed and flatten helpers; also the contact kinds (stomp, ram, slam) that the boss, combat, presentation and the UI read |
 | `mind_attacks.gd` | the Mind's attack deck the Remembered Cannon also fires: the four families, their warns, live times and widths, the plate's brace and verb |
 | `ground.gd` | the ground enemies, telegraphs and shells stand on: the terrain, or the boss floor in the arena |
 | `enemy.gd` | what every enemy shares: health, plating, weak points, weight, knock, flash, tint, death, telegraph |
