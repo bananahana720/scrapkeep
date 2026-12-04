@@ -135,7 +135,7 @@ func _mesh_audit(id: String, node: Node) -> void:
 			var edges := {}
 			for f in idx.size() / 3:
 				var i := [idx[f * 3], idx[f * 3 + 1], idx[f * 3 + 2]]
-				# Godot front faces wind clockwise, so the cross product points against the outward normal.
+				# quirk: Godot front faces wind clockwise, so the cross product points against the outward normal.
 				var winding := (verts[i[1]] - verts[i[0]]).cross(verts[i[2]] - verts[i[0]])
 				if winding.dot(normals[i[0]] + normals[i[1]] + normals[i[2]]) > 0.0:
 					flipped += 1

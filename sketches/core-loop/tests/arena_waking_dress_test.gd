@@ -56,7 +56,7 @@ func _run() -> void:
 		_surfaces(dress)
 		_t.check("daylight and sky are absent in the pit", env.background_mode == Environment.BG_COLOR and env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR and _all_daylight_off())
 		_t.check("boss and lamps light the pit", dress.get_node_or_null("ReactorBounce") != null and dress.find_children("LampPool*", "OmniLight3D", true, false).size() == 32)
-		# The headless server returns identity for instance reads. Check the setter inputs
+		# quirk: The headless server returns identity for instance reads.
 		# together with the live scene transforms; rendered placement needs the GPU capture.
 		var walls: Node3D = dress.get_node("ShaftCutFaces")
 		for view in walls.get_children():
