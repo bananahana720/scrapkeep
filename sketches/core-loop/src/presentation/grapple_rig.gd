@@ -5,6 +5,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartMutations := preload("res://src/build/part_mutations.gd")
 
 
 const MODEL_DIR := "res://assets/models/grapple/"
@@ -274,7 +275,7 @@ static func glb_paths_for(pilot_stem: String) -> Dictionary:
 
 
 static func mutation_glb_path(mut_id: String) -> String:
-	var row := Parts.grapple_mutation(mut_id)
+	var row := PartMutations.grapple_mutation(mut_id)
 	return String(row.get("glb_path", ""))
 
 
@@ -284,7 +285,7 @@ static func _normalize_mutations(raw: Dictionary) -> Dictionary:
 		if not raw.has(slot):
 			continue
 		var v: Variant = raw[slot]
-		var mid := Parts.grapple_mutation_id_of(String(v["id"]) if v is Dictionary else String(v))
+		var mid := PartMutations.grapple_mutation_id_of(String(v["id"]) if v is Dictionary else String(v))
 		if mid == "":
 			continue
 		var row: Dictionary = Parts.GRAPPLE_MUTATIONS[mid]
@@ -299,7 +300,7 @@ func set_mutations(slots: Dictionary) -> void:
 
 
 func set_mutation(mut_id: String) -> void:
-	var row := Parts.grapple_mutation(mut_id)
+	var row := PartMutations.grapple_mutation(mut_id)
 	if row.is_empty():
 		_mutation_override = {}
 	else:

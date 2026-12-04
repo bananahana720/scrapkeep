@@ -692,10 +692,6 @@
     "sketches/core-loop/tests/park_anchor_corner_probe_test.gd"
   ],
   "L26": [
-    "sketches/core-loop/src/build/parts.gd:grapple_mutation",
-    "sketches/core-loop/src/build/parts.gd:grapple_mutation_id_of",
-    "sketches/core-loop/src/build/parts.gd:has_micro_mutation",
-    "sketches/core-loop/src/build/parts.gd:micro_mutation",
     "sketches/core-loop/src/combat/actives/active_rack.gd:_row",
     "sketches/core-loop/src/combat/combat.gd:_hp_of",
     "sketches/core-loop/src/core/camp_lines.gd:is_won",

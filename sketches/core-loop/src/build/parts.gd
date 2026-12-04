@@ -156,22 +156,6 @@ const GRAPPLE_SWAP_SLOTS := PartMutations.GRAPPLE_SWAP_SLOTS
 const GRAPPLE_MUTATIONS := PartMutations.GRAPPLE_MUTATIONS
 
 
-static func micro_mutation(part_id: String) -> Dictionary:
-	return PartMutations.micro_mutation(part_id)
-
-
-static func has_micro_mutation(held: Array, part_id: String) -> bool:
-	return PartMutations.has_micro_mutation(held, part_id)
-
-
-static func grapple_mutation_id_of(part_id: String) -> String:
-	return PartMutations.grapple_mutation_id_of(part_id)
-
-
-static func grapple_mutation(id_or_part: String) -> Dictionary:
-	return PartMutations.grapple_mutation(id_or_part)
-
-
 static func active_grapple_mutations(held: Array, maker_muts: Array = []) -> Dictionary:
 	return PartMutations.active_grapple_mutations(held, maker_muts, maker_counts)
 
