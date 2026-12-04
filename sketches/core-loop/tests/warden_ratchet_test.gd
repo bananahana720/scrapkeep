@@ -38,6 +38,10 @@ class Mount extends Node3D:
 	var lost := 0
 	var charging := false
 	var _posture = Reactor.DamPosture.new({})
+	func posture_rules():
+		return _posture
+	func in_fight() -> bool:
+		return false
 	func is_charging() -> bool:
 		return charging
 	func chunks_lost() -> int:
