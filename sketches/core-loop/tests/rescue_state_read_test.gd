@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for ea699dc.
-# freed pilot clip big_cheer -> unlock; PE-0 rescue action keeps the 2.1 m position pin.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -26,8 +24,6 @@ func _run() -> void:
 	var cage = game.world.rescue.cage("rivet")
 	var gate := cage.find_child("CageGate", true, false) as MeshInstance3D
 	t.check("all imprisoning walls belong to the retracting gate", gate != null and gate.mesh.get_aabb().size.z >= 2.8)
-	# A per-cage light is freed on every stage change; Godot 4.7.2's renderer then
-	# segfaults on the next sealed boss entry (GPU only). The signal carries the glow.
 	t.check("cage adds no dynamic light", cage.find_children("*", "Light3D", true, false).is_empty())
 	t.check("model locked gate covers the cage face", _span_z(cage, gate)[1] >= 1.3 and _span_z(cage, gate)[0] <= -1.3, "z span %s" % [_span_z(cage, gate)])
 	var locked_colour: Color = cage._signal.albedo_color
@@ -40,7 +36,6 @@ func _run() -> void:
 	t.check("freeing signal glows for active rescue", cage._signal.emission_energy_multiplier >= 1.5)
 	cage.tick(Site.BREAK_SECONDS * 0.5)
 	t.check("freed gate opens the exit and the locked bars are hidden", cage._open_walls.visible and not cage._bars.visible)
-	# The pilot now eases out over FREE_MOVE instead of teleporting; step the tween to its end.
 	t.check("freed pilot eases out rather than teleporting", cage._free_tween != null and cage._pilot.position.z < 2.1)
 	cage._free_tween.custom_step(Site.FREE_MOVE + 0.1)
 	t.check("freed pilot clears the frame", is_equal_approx(cage._pilot.position.z, 2.1) and cage._animator.assigned_animation == "unlock",

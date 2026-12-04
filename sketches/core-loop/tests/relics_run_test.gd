@@ -10,10 +10,6 @@ const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 
-# RL2: a relic found in a cracked cache is held in the run's part list on the relic rung, one
-# per slot, rewrites its kit slot, is announced once as a relic-rarity part_gained, survives a
-# retry and the entrance document, and an old save's relics move into the part list. Sable in the running game; the cache is forced to offer one.
-
 const SABLE := 0
 
 var _game
@@ -61,7 +57,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# The relics the run holds, slot to relic id: they live in the part list (relics.gd).
 func _held() -> Dictionary:
 	return Relics.held(_game.ctx.run.parts)
 
@@ -75,7 +70,6 @@ func _run() -> void:
 	_report("cache placed", _cache != null, "stage 1 carries a cracked cache")
 	_report("no relic held at the start", _held().is_empty(), "relics %s" % [_held()])
 
-	# A zero chance leaves the cache a parts cache; a forced one puts a relic on the last pedestal.
 	_cache.relic_chance = 0.0
 	_report("chance zero offers none", _cache._relic_offer() == "", "no relic at chance 0")
 	_cache.relic_chance = 1.0
@@ -106,12 +100,10 @@ func _run() -> void:
 	_report("the card names the relic", card["name"] == Relics.name_of(_relic) and card["verb"] == String(row["text"]),
 		"card '%s' / '%s' for %s" % [card["name"], card["verb"], _relic])
 
-	# The one-per-slot rule: a held slot's relics are no longer offered.
 	var still := Relics.eligible(run.class_id(), _held())
 	_report("a held slot is not offered again", still.all(func(id): return Relics.slot_of(id) != _slot) and not still.is_empty(),
 		"eligible %s" % [still])
 
-	# A retry puts back the relic held at the checkpoint, and takes back one found after it.
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	var other := ""
 	for id in still:
@@ -126,7 +118,6 @@ func _run() -> void:
 		and (not cooled or is_equal_approx(abilities.cooldown_of(_slot), maxf(AbilityState.COOLDOWN_FLOOR, _cd_before * float(row["cooldown"]))))
 		and not _game.ctx.build.relic_fx().has(other_slot) and (other_slot == _slot or abilities.id_of(other_slot) == other_id_before), "slot %s id %s cooldown %.2f, other slot row undone" % [_slot, abilities.id_of(_slot), abilities.cooldown_of(_slot)])
 
-	# The entrance document carries it in the part list.
 	var doc: Dictionary = JSON.parse_string(JSON.stringify(run.to_entrance_doc()))
 	var loaded := RunState.new(null)
 	var ok_load: bool = loaded.from_entrance_doc(doc)
@@ -136,9 +127,6 @@ func _run() -> void:
 	_tree_pick_survives_undo(run, abilities)
 
 
-# A save from before the fold holds relics in RunState.relics, not in the part list. On stage
-# entry the build moves them into the part list once, with no second reveal, and the kit row
-# applies as before.
 func _saved_relics_migrate(run, abilities) -> void:
 	var build = _game.ctx.build
 	var part_id := Relics.part_of(_relic)
@@ -159,9 +147,6 @@ func _saved_relics_migrate(run, abilities) -> void:
 	_report("adopting twice changes nothing", run.parts.count(part_id) == 1, "copies %d" % run.parts.count(part_id))
 
 
-# Crater Heart and Crater Slam (tree node s_crater) swap the smash slot to the same row. With
-# both gained in one stage a retry undoes the relic and must leave the pick's swap in place,
-# and a relic the tree already gave is not offered.
 func _tree_pick_survives_undo(run, abilities) -> void:
 	var build = _game.ctx.build
 	var tree = _game.player.tree

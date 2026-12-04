@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 
-# The run record counts the Mind's attack commitments by family (W18): one count per
-# _commit_attack, split_lane's two hazards still one commitment, the record line carries
-# the dictionary as boss_attacks, and a fresh run starts it at {}.
-#
-# Evidence limit: attacks are committed by calling _commit_attack directly on the world
-# three module; which family the phase would choose is mind_attack_families_test's concern.
-
 var _game
 var _failures := 0
 

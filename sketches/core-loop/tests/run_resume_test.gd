@@ -5,14 +5,6 @@ const RunStore := preload("res://src/core/run_store.gd")
 const Activities := preload("res://src/world/activities.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 
-# RS3: the run store wired into flow, on the two-world table.
-#   (a) a run entered at a zone entrance and quit resumes in a new Game at that entrance with
-#       the same hp, mass, cogs, parts and tree picks, and nothing refunded by the Continue;
-#   (b) there is no free retry: a death with no earned save ends the run on the summary, in
-#       any world, and a new run starts with no save spent;
-#   (c) a crash after the entrance write replays the same activity offers (_roll's part ids);
-#   (d) the ended run leaves a tombstone, so the store holds no run.
-
 const DIR := "user://run_resume_test/"
 const PATH := DIR + "run.json"
 const POSE_TOLERANCE := 0.05
@@ -80,7 +72,6 @@ func _kill(game) -> void:
 
 
 func _run() -> void:
-	# (a) Game one: a tree pick and some growth, then stage 2's entrance.
 	_game = _boot()
 	await _frames(2)
 	_game.flow.press_start()
@@ -99,7 +90,6 @@ func _run() -> void:
 	var saved := _state(_game)
 	_report("no retry is ever written", saved["spent"].is_empty() and _disk().get("retries_spent", {}).is_empty() and not _disk().get("death_save_spent", false),
 		"spent %s, on disk %s, save flag on disk %s" % [saved["spent"], _disk().get("retries_spent"), _disk().get("death_save_spent")])
-	# Play on past the entrance, then quit: none of this is saved.
 	_game.run.add_scrap(50, Vector3.ZERO)
 	_game.run.damage(20.0, "test")
 	_game.free()
@@ -121,7 +111,6 @@ func _run() -> void:
 	_report("continue refunds nothing", back["spent"].is_empty() and _disk().get("retries_spent", {}).is_empty() and not _game.run.death_save_spent,
 		"retries_spent after the continue %s, on disk %s, save spent %s" % [back["spent"], _disk().get("retries_spent"), _game.run.death_save_spent])
 
-	# (b) + (d): a death in world one ends the run, and the store keeps a tombstone.
 	var ended := [false, true]
 	_game.events.run_ended.connect(func(won: bool):
 		ended[0] = true
@@ -133,8 +122,6 @@ func _run() -> void:
 	_report("run end leaves no run", _disk().is_empty() and raw.contains("\"ended\": true") and not raw.contains("\"run\""),
 		"store loads %s; file %s" % [_disk(), raw.replace("\n", " ")])
 
-	# A new run starts with no save spent, then stage 4 (world two) is entered and
-	# the game crashes right after the entrance write.
 	_game.flow.new_run()
 	await _frames(2)
 	_game.flow.enter_stage(4, Vector3(0.0, 0.0, 14.0), false)
@@ -145,7 +132,6 @@ func _run() -> void:
 		"new run: spent %s, save spent %s, flow %s" % [_game.run.retries_spent, _game.run.death_save_spent, _game.flow.state_name()])
 	_game.free()
 
-	# (c) the replay after the crash rolls the same offers.
 	var game_three = _boot()
 	_game = game_three
 	await _frames(2)
@@ -155,12 +141,10 @@ func _run() -> void:
 	_report("crash replay offers", replayed and _game.run.stage == 4 and _game.run.run_id == run_id and rolls_after == rolls_before and not rolls_before.is_empty(),
 		"stage %d run %s: offers %s, before the crash %s" % [_game.run.stage, _game.run.run_id, rolls_after, rolls_before])
 
-	# (b) world two gives no retry either; its first death ends the run.
 	_kill(_game)
 	_report("world two death ends the run", _game.run.retries_spent.is_empty() and _game.flow.state_name() == "summary" and _disk().is_empty(),
 		"world 2 first death: spent %s, flow %s" % [_game.run.retries_spent, _game.flow.state_name()])
 
-	# (e) a save this build never owned survives a lost run's end byte for byte.
 	_game.free()
 	for name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + name)

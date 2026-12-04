@@ -4,16 +4,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")
 
-# Every way back to a stage start leaves no dirty world state behind, on the default table
-# with a store. A fingerprint of the stage's world (overlays, breach plates and their ground,
-# barges, the harpoon line, the ball's pose) is taken at the stage's first entry. Three dirty
-# states, each crossed with three ways back, must bring that fingerprint back:
-#   states: a breach plate dropped on world 2's first stage (terrain.overlays leaves
-#           start_overlays), a barge moving on world 3's first stage, and a harpoon line
-#           mid-tow (a committed haul on a body) on world 2's second stage;
-#   paths:  flow.retry_stage(); the title then Continue (resume_run); the title then a new run
-#           and a fresh entry of the stage.
-
 const DIR := "user://restart_parity_worlds_test/"
 const PATH := DIR + "run.json"
 const ENTRY_V := Vector3(0.0, 0.0, 14.0)
@@ -119,7 +109,6 @@ func _lane(b: Dictionary) -> Vector3:
 	return (spec["a"] as Vector3).lerp(spec["b"], _game.world.contraptions[_game.ctx.terrain.stage].barge_offset(spec, b["time"]))
 
 
-# After a physics step every barge body stands where its lane says.
 func _barges_settled() -> String:
 	await _physics(2)
 	var w = _game.world
@@ -133,7 +122,6 @@ func _barges_settled() -> String:
 	return ""
 
 
-# Makes the state dirty on the live stage; returns a line saying what changed.
 func _dirty(state: String) -> String:
 	var t = _game.ctx.terrain
 	var w = _game.world
@@ -146,7 +134,6 @@ func _dirty(state: String) -> String:
 		"moving barge":
 			var c = w.contraptions[t.stage]
 			var far := Vector3(0.0, -500.0, 0.0)
-			# Mid-lane: off both docks, between the dwells.
 			for i in 400:
 				c.step(0.1, far, Vector3.ZERO, _game.player.kit, false)
 				var along: float = c.barge_offset(c.barges[0]["spec"], c.barges[0]["time"])

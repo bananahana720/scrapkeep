@@ -6,25 +6,9 @@ const Companion := preload("res://src/core/companion.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# SA-F1 (systems audit pass F): a quit or crash after a stage's exit was taken used to Continue
-# at that stage's start and lose its cogs and parts; after a world's last stage the window was
-# the whole boss fight. The launch now saves the cleared stage (BIBLE section 6: completed
-# stages keep the build and resolved rewards, with resume at the next entrance). On the
-# two-world table, with Rivet in calm, the Wardens forced and a pick at every clear:
-#   (a) a quit at the gates is before the exit: Continue replays the stage's entrance, so the
-#       stage's pickups cannot pay twice, and the gate pair comes back the same;
-#   (b) a quit in the flight continues at the next entrance with the stage's earnings, the gate
-#       part, the live trade memory and the stowed core landed as one of that stage's cores;
-#       stage_cleared fires once, and a pick the bay already opened is not opened again;
-#   (c) a Warden that vanishes, launched with no bay visit: the Continue opens the owed pick;
-#   (d) after the world's last stage, a quit in the boss fight continues in the arena with that
-#       stage's earnings, a held relic on the kit, and an earned save spent there stays spent;
-#       the stage was cleared as the flight landed, so no Continue clears it (or its codex note) again.
-
 const DIR := "user://run_resume_cleared_test/"
 const PATH := DIR + "run.json"
 const FLIGHT := Vector3(0.0, 6.0, 30.0)
-# Rivet's special-slot relic.
 const RELIC := "relic:muzzle_heart"
 
 
@@ -61,7 +45,6 @@ func _boot():
 	spawner.setup(game.ctx)
 	game.ctx.spawner = spawner
 	game.ctx.calm = true
-	# Every stage clear opens a workshop pick (the world-one profile opens one per world only).
 	game.tuning.set_option("world_one_builds", "off")
 	game.flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
@@ -98,7 +81,6 @@ func _resume() -> bool:
 
 
 func _run() -> void:
-	# Stage 1: earn, mark the trade memory, stow a core, break the Warden.
 	_game = _boot()
 	await _frames(2)
 	_game.flow.press_start()
@@ -129,7 +111,6 @@ func _run() -> void:
 			disk.get("cleared"), disk.get("stage"), disk.get("cogs"), start_cogs])
 	_game.free()
 
-	# (a) A quit at the gates replays the entrance; the same pair comes back at the break.
 	var resumed: bool = await _resume()
 	run = _game.run
 	var replayed: bool = resumed and run.stage == 1 and _game.flow.state_name() == "stage" and _game.flow.sealed and run.cogs == start_cogs
@@ -146,7 +127,6 @@ func _run() -> void:
 	await _frames(3)
 	_report("the gate pair is stable", _offer_ids(_game) == offer, "offer %s against %s" % [_offer_ids(_game), offer])
 
-	# (b) The bay opens the stage's pick, a gate is taken, the launch commits; quit in the flight.
 	_game.world._open_pick(1)
 	var tree = _game.player.tree
 	var allowed: int = int(tree.allowed)
@@ -180,7 +160,6 @@ func _run() -> void:
 		"carried %d arrived %d bonus %d, tree allowed %d (saved %d); disk arrived %s cleared %s carried %s" % [run.carried_core,
 			run.arrived_core, run.bonus_cores, int(tree.allowed), allowed, disk.get("arrived_core"), disk.get("cleared"), disk.get("carried_core")])
 
-	# (c) Stage 2's Warden vanishes and the run launches without a bay visit.
 	run.add_cogs(55)
 	if is_instance_valid(_game.flow.warden):
 		_game.flow.warden.queue_free()
@@ -198,7 +177,6 @@ func _run() -> void:
 		"after the vanish %s; resumed %s at stage %d, cogs %d (earned %d), tree allowed %d (saved %d), stage_cleared %d" % [vanished,
 			resumed, run.stage, run.cogs, cogs_two, int(_game.player.tree.allowed), allowed, _cleared_count])
 
-	# (d) Stage 3 closes world one: a quit in the boss fight continues in the arena.
 	run.add_cogs(77)
 	run.add_part(RELIC, "test")
 	_break(_game)

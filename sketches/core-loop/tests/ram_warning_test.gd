@@ -1,11 +1,5 @@
 extends SceneTree
 
-# PF-16 (w37 player's-eye film, pictures 093-098): Brindle's ram warned with a lane, but once
-# the lane went live the whole lower screen turned flat orange and the mark over the ball
-# went, while the hull was still on its way. Only the hull's nose hurts (boss.gd _run_charge),
-# so a lane with a running front keeps its light pending fill inside its rails, and the dodge
-# watch keeps the mark up until the front reaches the ball. The committed lane is unchanged.
-
 const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -46,15 +40,12 @@ func _initialize() -> void:
 	_watched.call_deferred()
 
 
-# The dodge watch reads threats in the tree, which takes them only once _initialize returns.
 func _watched() -> void:
 	_hit_then_shoved()
 	_dodged()
 	quit(_t.verdict())
 
 
-# The ram hits a little ahead of the nose and shoves the ball aside, out of the lane, before the
-# front reaches where the ball stood: that hit closes the watch, so no near miss is paid.
 func _hit_then_shoved() -> void:
 	var at := [Vector3(0.0, 0.0, -20.0)]
 	var bus := _Bus.new()
@@ -79,7 +70,6 @@ func _hit_then_shoved() -> void:
 	watch.free()
 
 
-# The same ram dodged: the ball leaves the lane before the front arrives and is never hit.
 func _dodged() -> void:
 	var at := [Vector3(0.0, 0.0, -20.0)]
 	var bus := _Bus.new()

@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 
-# World one's rescue quest (rescue_site.gd), on the default table, as Sable on the Spillway:
-# - a caged runner stands on stage 1 as one registered device and not on stage 2;
-# - a tap of E leaves the lock shut; a hold starts it breaking, and it gives way after
-#   BREAK_SECONDS of physics frames, never sooner;
-# - rescue_completed("rivet") then fires once, the interact system hears interact_fired once
-#   and the profile earns rivet_rescued once, kept after a save and reload;
-# - a second completion in the same run changes nothing;
-# - a retry rebuilds the cage shut when the quest is not done and open when it is; a new run
-#   shuts it again.
-# Every wait is counted in physics frames; none reads the wall clock.
-
 const AT := Vector2(60.0, -150.0)
 const STANDOFF := 6.0
 const HOLD_FRAMES := 60
@@ -38,7 +27,6 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-# The wait for one lock to break, in the frames of this run's physics rate, with a margin.
 func _break_frames() -> int:
 	return int(ceil(RescueSites.BREAK_SECONDS * Engine.physics_ticks_per_second)) + 10
 
@@ -52,7 +40,6 @@ func _forward() -> Vector3:
 	return Vector3(f.x, 0.0, f.z).normalized()
 
 
-# The ball on the ground STANDOFF metres short of the cage, looking at it.
 func _approach() -> void:
 	var at: Vector3 = _cage().global_position - _forward() * STANDOFF
 	var ball: Vector3 = _game.ctx.terrain.drop_point(at.x, at.z, 1.05)

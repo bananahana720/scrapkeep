@@ -7,11 +7,6 @@ const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The run-end comic page (Q11): a won run with a hit, an item, a near-death, a retried death and
-# a boss stagger folds into 4 to 6 panels, opening first and finale last, in run order, saved
-# where the scrapbook reads it; a bare lost run still makes four.
-
-# A park Warden as the run log reads one.
 class FakeWarden:
 	extends Node3D
 	var kind := "warden"
@@ -83,12 +78,9 @@ func _full_run() -> void:
 	ev.posture_changed.emit(target, 1.0, true)
 	run.run_time = 60.0
 	ev.boss_defeated.emit()
-	# The victory beat runs on before the summary; the ledger must not land after the finale.
 	run.run_time = 63.0
 	_game.flow._end_run(true)
 	var moments = _game.run_moments
-	# The save runs on a worker (78 to 82 ms of the 4080's victory frame, scrapkeep#241): the page
-	# is ready at run_ended, and its path only once saved_path() has waited for the worker.
 	_t.check("the run_ended save runs on a worker, not in the ending frame", moments._save_task >= 0 and moments.last_page_path == "", "task %d, path '%s'" % [moments._save_task, moments.last_page_path])
 	var page: Dictionary = moments.last_page
 	var panels: Array = page.get("panels", [])
@@ -115,7 +107,6 @@ func _full_run() -> void:
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" else null
 	_t.check("saved page parses with its panels", doc is Dictionary and (doc["panels"] as Array).size() == panels.size() and int(doc["schema"]) == RunMoments.SCHEMA, "%s" % [doc])
 	_t.eq("page outcome", page.get("outcome"), "won")
-	# The camp's drawing lands on its own branch; the summary shows the page once the build has it.
 	var drawn = _game.screens.comic_page()
 	_t.check("summary draws the page when the build has the drawing", (drawn != null) == ResourceLoader.exists(_game.screens.COMIC_PAGE_PATH), "drawn %s" % [drawn != null])
 	print("run_moments_test page: %s" % JSON.stringify(doc))

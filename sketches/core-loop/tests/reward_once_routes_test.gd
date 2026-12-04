@@ -8,20 +8,6 @@ const RunStore := preload("res://src/core/run_store.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
-# W1-117 and MG-13: an earned reward is paid once and never lost (ruling ea), on the routes the
-# rewards model (.agents/skills/scrapkeep-verify-formal/models/Rewards.tla) names:
-#   - two games on one profile, each earning the same row (finding R-2): the second takes in the
-#     first's save and neither announces nor pays it again;
-#   - a run file an older build left with only the legacy key, beside a profile whose saves of the
-#     earn failed (finding R-3): Continue and the earn pay the reward, never settle it unpaid;
-#   - a failed profile save and a Continue on this build, paid by the next launch's
-#     backfill_rewards (MG-13, the route PR 1093 fixed);
-#   - the profile's save lock: held by another game, released, broken when stale or dated ahead,
-#     failing fast for the rest of a transact that could not take it, and naming its own error;
-#   - a launch whose rewards are all paid reads no file (the backfill's fast path).
-# Each game is its own Profile and Progress on one file, as two processes hold them. The test uses
-# its own user:// folder and a fixed clock.
-
 const DIR := "user://reward_once_routes_test/"
 const ROW := "routes_row"
 const PAINT := "paint_routes"
@@ -74,7 +60,6 @@ func _profile(path: String) -> Profile:
 	return profile
 
 
-# One game: its events, a fresh run, and Progress set up on the profile (which runs backfill_rewards).
 func _game(profile: Profile, run: RunState = null, rows := ROWS) -> Dictionary:
 	var events := GameEvents.new()
 	var progress := Progress.new()
@@ -92,7 +77,6 @@ func _file(path: String) -> Profile:
 	return _profile(path)
 
 
-# R-2: both games load the profile before either earns. A earns and pays; B earns the same row later.
 func _two_games_earn_once() -> void:
 	var path := _path("two")
 	_profile(path).save()
@@ -109,8 +93,6 @@ func _two_games_earn_once() -> void:
 	_t.check("R-2 the save lock is let go", not DirAccess.dir_exists_absolute(path + ".lock"))
 
 
-# R-2 at launch: a profile that holds the earn but not its payment (the grant's save failed), opened by
-# two games at once. Each launch's backfill_rewards tries to pay it; the second takes in the first's.
 func _two_launches_backfill_once() -> void:
 	var path := _path("launch")
 	var seed := _profile(path)
@@ -128,9 +110,6 @@ func _two_launches_backfill_once() -> void:
 	_t.check("R-2 the file holds the backfilled reward once", disk._doc["cosmetics"].count(PAINT) == 1 and disk.is_settled(KEY))
 
 
-# The state an older build (before 8 November 2026, which settled the legacy key alone) leaves when both
-# profile saves of an earn failed: a profile file without the earn, and a run file whose settled list
-# holds the legacy key alone.
 func _old_build_left(path: String, run_path: String, profile_paid: bool) -> void:
 	var old := _profile(path)
 	if profile_paid:
@@ -145,7 +124,6 @@ func _old_build_left(path: String, run_path: String, profile_paid: bool) -> void
 	store.save(doc)
 
 
-# Launch, then Continue as flow.resume_run does it: load the run file, restore it, reconcile_settled.
 func _launch_and_continue(path: String, run_path: String) -> Dictionary:
 	var game := _game(_profile(path))
 	var store := RunStore.new(run_path)
@@ -155,8 +133,6 @@ func _launch_and_continue(path: String, run_path: String) -> Dictionary:
 	return game
 
 
-# R-3 (W1-117): before this fix the legacy branch of _grant_reward read the run's list, so the earn in the
-# continued run settled the targeted key into the profile with no unlock, for good.
 func _old_run_key_paid_not_lost() -> void:
 	var path := _path("old_run")
 	var run_path := _path("old_run_file")
@@ -173,7 +149,6 @@ func _old_run_key_paid_not_lost() -> void:
 	_t.check("R-3 the next launch pays it no more", next["progress"].backfill_rewards() == 0 and _file(path)._doc["cosmetics"].count(PAINT) == 1)
 
 
-# The legacy key in the profile is still what an older build paid: the targeted key joins it, nothing more is paid.
 func _old_profile_key_still_paid() -> void:
 	var path := _path("old_profile")
 	var run_path := _path("old_profile_run")
@@ -188,9 +163,6 @@ func _old_profile_key_still_paid() -> void:
 	_t.check("R-3 the file holds the cosmetic once", _file(path)._doc["cosmetics"].count(PAINT) == 1)
 
 
-# MG-13: on this build, both profile saves of an earn fail and the run file saves the key. After a
-# relaunch, Continue (PR 1093: the run's reward key is not copied into the profile) and the earn again in
-# the continued run, the next launch's backfill_rewards pays the reward, once.
 func _failed_save_continue_backfill() -> void:
 	var path := _path("mg13")
 	var run_path := _path("mg13_run")
@@ -241,7 +213,6 @@ func _save_lock() -> void:
 	DirAccess.remove_absolute(lock)
 
 
-# A lock whose time is ahead of the clock (a clock moved back after a game died inside a save) is stale too.
 func _future_lock_broken() -> void:
 	var path := _path("future")
 	var lock := path + ".lock"
@@ -256,8 +227,6 @@ func _future_lock_broken() -> void:
 	_t.check("lock a lock dated in the future is broken", profile.save() and not DirAccess.dir_exists_absolute(lock), profile.last_error)
 
 
-# After one failed take, the rest of that transact fails at once instead of waiting again: here the
-# lock is freed inside the change, and the save there still does not take it.
 func _lock_fails_fast() -> void:
 	var path := _path("fast")
 	var lock := path + ".lock"
@@ -272,15 +241,12 @@ func _lock_fails_fast() -> void:
 	_t.check("lock after that transact a save takes the lock again", profile.save() and not DirAccess.dir_exists_absolute(lock), profile.last_error)
 
 
-# The message names the directory's own error when the lock cannot be made, not another game.
 func _lock_error_text() -> void:
 	var profile := _profile(DIR + "missing_folder/profile.json")
 	var saved := profile.save()
 	_t.check("lock a lock that cannot be made says why", not saved and profile.last_error.contains("could not take the save lock") and not profile.last_error.contains("another game"), profile.last_error)
 
 
-# A launch whose rewards are all paid in memory reads nothing: a newer file written by another game
-# after the load (with a cosmetic only it holds) is not taken in by the backfill.
 func _paid_launch_reads_nothing() -> void:
 	var path := _path("paid")
 	var payer := _profile(path)

@@ -5,8 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# REWARD-PARK: real park_dam ground and placement, with the existing spawner double
-# driving the Warden kill through flow. The old stage keeps its single Ground RID.
 class ScriptErrors extends Logger:
 	var messages: Array[String] = []
 
@@ -65,7 +63,6 @@ func _stage(table: String) -> void:
 	if ground == null:
 		game.free()
 		return
-	# Count independently by walking the live tree, including Ground itself.
 	var bodies: Array[CollisionObject3D] = []
 	var pending: Array[Node] = [ground]
 	while not pending.is_empty():
@@ -92,7 +89,6 @@ func _stage(table: String) -> void:
 			var plan: Dictionary = gates.choose_placement(game.player.ball_position(), Vector3.FORWARD)
 			_check("post-break placement returns sites", not plan.is_empty() and plan.get("spots", []).size() == gates.offers.size(),
 				"sites %d" % plan.get("spots", []).size())
-			# The Warden break's hot-wired part stands at the gates with the rolled picks (pass D fold).
 			var pending_offer: Dictionary = game.build.hotwire_pending()
 			var ids: Array = gates.offers.map(func(offer): return offer["part_id"])
 			_check("the break puts the hot-wired part at a placed gate", pending_offer["state"] == "fit" and ids.has(pending_offer["part_id"]),

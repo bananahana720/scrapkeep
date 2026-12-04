@@ -5,11 +5,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# BUGFIX-CORE F002 (2026-10-09): a cleared stage's posture fight_ticks survive a later
-# stage's record. Stage 1's Warden posture opens at tick 100 and the stage clears at tick
-# 900 with no break; a line written at stage 2's tick 50 must still say 800 for stage 1,
-# not a value read from stage 2's clock.
-
 const WARDEN_SRC := "extends Node3D\nfunc chunks_left() -> int:\n\treturn 4\nfunc glances() -> int:\n\treturn 0\n"
 const CODEX_SRC := "extends RefCounted\nvar lines := []\nfunc discovered_this_run() -> Array:\n\treturn []\nfunc append_line(_path: String, text: String) -> bool:\n\tlines.append(text)\n\treturn true\n"
 

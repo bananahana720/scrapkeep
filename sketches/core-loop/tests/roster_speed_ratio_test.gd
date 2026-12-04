@@ -7,19 +7,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ4, the speed table (comps/roboquest/movement-and-feel.md: run is about 2.35x the median
-# enemy and 1.2x the p90 enemy). Reports now and gates from a later unit: it prints the
-# enemy min, median, p90 and max against each pilot's cruise and boost, states the declared
-# ratio, and lists every kind above 1.2x a pilot's cruise with its telegraph row. It asserts
-# only the structure: every roster kind has a speed row, every number is finite, a row's
-# move class agrees with its speeds, and the same listing reports a planted fast kind.
-#
-# Enemy speeds are read from each kind's own script constants (SOURCES: a constant name, or
-# LENGTH/TIME for a committed lunge or charge). travel is the standing approach speed in
-# m/s, burst the fastest committed speed of its attack; 0 means the kind does not move that
-# way. kite_drone's burst is its dive's vertical drop over DIVE seconds, a lower bound.
-# A pilot's cruise is the tuning default, times Rivet's sprint raise; boost adds the boost impulse.
-
 const SOURCES := {
 	"chaser": {"script": "chaser", "travel": "SPEED", "burst": "LUNGE_LENGTH/LUNGE_TIME"},
 	"miniboss": {"script": "miniboss", "travel": "WALK", "burst": "CHARGE_LENGTH/CHARGE_TIME"},
@@ -32,7 +19,6 @@ const SOURCES := {
 	"splitter_pod": {"script": "splitter_pod", "travel": "WALK", "burst": ""},
 	"ballast_heavy": {"script": "ballast_heavy", "travel": "WALK", "burst": ""},
 }
-# Every other kind holds its ground (fixed) or hovers in place (winch_drone).
 const STATIONARY := ["lobber", "vault", "warden", "mag_trapper", "hooker", "netcaster", "bola_thrower",
 	"plated_brute", "deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap",
 	"reactor_relic", "mind_hand", "drill_crew", "line_cutter", "anchor_crew", "linker", "dispatcher", "foreman", "pit_jaw", "jolt_layer", "gap_net", "boom_tender"]
@@ -124,12 +110,10 @@ func _run() -> void:
 		for entry in fast:
 			print("  above %.1fx cruise: %s top %.1f m/s, telegraph %s" % [Roster.FAST_ENEMY_RATIO, entry["kind"], entry["top"], entry["telegraph"] if entry["telegraph"] != "" else "none"])
 		_t.check("fast list rows carry a telegraph %s" % pilot["id"], fast.all(_has_telegraph))
-	# Positive control: a planted kind faster than any cruise must be listed.
 	var planted := speeds.duplicate()
 	planted["planted_fast"] = {"travel": 99.0, "burst": 99.0}
 	var listed := _above(planted, 14.0 * Roster.FAST_ENEMY_RATIO).any(func(e): return e["kind"] == "planted_fast")
 	_t.check("planted fast kind is listed", listed)
-	# Negative control: a fast kind with no roster row has no telegraph, and the predicate must fail it.
 	var untelegraphed := _above(planted, 14.0 * Roster.FAST_ENEMY_RATIO).filter(func(e): return e["kind"] == "planted_fast")
 	_t.check("planted fast kind without a telegraph fails the predicate", untelegraphed.size() == 1 and not _has_telegraph(untelegraphed[0]))
 

@@ -4,8 +4,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 
-# The run store (RS2): one run document on disk, through SafeStore. Pure file logic.
-
 const DIR := "user://run_store_test/"
 const FIXTURE := "res://tests/fixtures/run_v0.json"
 
@@ -92,7 +90,6 @@ func _round_trip() -> void:
 	_check(t.save(doc) == "" and not RunStore.new(p).load().is_empty(), "a new run saves over the tombstone")
 
 
-# A second store holding an older generation cannot resurrect an ended run.
 func _stale_save() -> void:
 	var p := _path()
 	var a := RunStore.new(p)
@@ -158,7 +155,7 @@ func _interrupted() -> void:
 	_check(s.save(_doc()) == "", "seed save")
 	var whole := _bytes(p)
 	var tmp := SafeStore.tmp_path(p)
-	DirAccess.make_dir_recursive_absolute(tmp)  # the temp-file step cannot open
+	DirAccess.make_dir_recursive_absolute(tmp)
 	var changed := _doc()
 	changed["scrap"] = 500
 	_check(s.save(changed) == RunStore.REFUSED_WRITE, "interrupted write reports write_failed")
@@ -178,7 +175,6 @@ func _merge_case() -> void:
 	base["worlds_cleared"] = [1]
 	_check(a.save(base) == "", "a saves")
 	a.load()
-	# A second writer advances the file: more retries spent, run ended, world 2 cleared.
 	var b := RunStore.new(p)
 	b.load()
 	var theirs := _doc()
@@ -186,7 +182,6 @@ func _merge_case() -> void:
 	theirs["ended"] = true
 	theirs["worlds_cleared"] = [1, 2]
 	_check(b.save(theirs) == "" and b.save(theirs) == "", "b advances the file twice")
-	# a still holds generation 1 and an older run; saving merges what disk already has.
 	var ours := _doc()
 	ours["retries_spent"] = {"1": 3, "2": 4}
 	ours["ended"] = false
@@ -196,14 +191,12 @@ func _merge_case() -> void:
 	_check(got["retries_spent"] == {"1": 5, "2": 4}, "larger retries per world: %s" % [got["retries_spent"]])
 	_check(got["ended"] == true, "ended never goes back to false")
 	_check(got["worlds_cleared"].has(1) and got["worlds_cleared"].has(2), "cleared worlds kept")
-	# The earned save, once spent, stays spent: merged in both orders.
 	var spent_doc := _doc()
 	spent_doc["death_save_spent"] = true
 	var unspent_doc := _doc()
 	unspent_doc["death_save_spent"] = false
 	_check(RunStore.merge(unspent_doc, spent_doc).get("death_save_spent", false) == true, "death_save_spent: spent theirs onto unspent ours stays true")
 	_check(RunStore.merge(spent_doc, unspent_doc).get("death_save_spent", false) == true, "death_save_spent: unspent theirs onto spent ours stays true")
-	# Load meets an older document than memory: memory's gains survive.
 	var c := RunStore.new(p)
 	var held := c.load()
 	held["retries_spent"] = {"1": 9, "2": 0}

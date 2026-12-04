@@ -5,15 +5,9 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# The rarity ladder (RR1): one RARITY table (item_gen.gd) with common, rare, relic and
-# evolved. Every authored row and 200 seeded generated rows carry one of those ids; a
-# row that only scales percentages is never above common; old ids resolve through
-# RARITY_ALIASES; a hot-wired offer draws a stripe on its topper and others do not.
-
 var _failures := 0
 
 
-# A flat floor, enough for the gates to place themselves.
 class Flat extends RefCounted:
 	func height(_x: float, _z: float) -> float:
 		return 0.0
@@ -62,7 +56,6 @@ func _check_authored() -> void:
 		elif rarity != "common" and Parts.def(id).percentage_only():
 			bad.append("%s plain %s" % [id, rarity])
 	_report("authored rows", bad.is_empty(), "%d rows, every rarity one of four, none plain above common; bad %s" % [Parts.ids().size(), bad])
-	# The one function that enforces the exclusion, on a row that only scales numbers.
 	var settled: Dictionary = Parts._settled({"rarity": "relic", "name": "Plain"})
 	var kept: Dictionary = Parts._settled({"rarity": "relic", "name": "Hits", "punch": 5.0})
 	_report("scalar-only exclusion", settled["rarity"] == "common" and kept["rarity"] == "relic",
@@ -75,7 +68,6 @@ func _check_generated() -> void:
 	var bad: Array = []
 	for i in 200:
 		var id := ItemGen.roll_id(rng, ItemGen.RARITIES[i % 4])
-		# Every tenth recipe is an old saved id, so the alias path rides along.
 		if i % 10 == 0:
 			id = id.replace(":common:", ":uncommon:").replace(":relic:", ":rare_plus:")
 		var raw: Dictionary = ItemGen.generated_row(id)

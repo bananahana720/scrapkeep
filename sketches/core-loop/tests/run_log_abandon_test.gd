@@ -6,9 +6,6 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# A run left by a new run gets an "abandoned" line that carries that run's own anomalies,
-# codex finds, durability metrics and mass, not the new run's reset state.
-
 var _game
 var _failures := 0
 var _frames := 0

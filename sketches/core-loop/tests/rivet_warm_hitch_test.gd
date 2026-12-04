@@ -1,18 +1,7 @@
 extends "res://tests/rivet_kit_test.gd"
 
-# Hitch guard (#73, 2026-10-18). A park shares one Shape3D across many colliders. Keyed by shape
-# alone, the terrain warm-up rebuilt every placement each cycle: 100 to 175 ms physics ticks
-# every 0.5 s while Rivet stood still (the revert of 8e40be12). Keyed by shape and transform, a
-# standing Rivet's warm-up finds everything cached after the first cycle. Counts, not times, so
-# it holds on any machine. Expected: 15 checks, including the count assertion.
-# 2026-11-11 (speed pass): a park's convex wedges share point lists, so their faces are searched
-# once per point list; the kept faces equal a fresh search, and another wedge gets its own.
-# 2026-11-13 (board #934): a wedge not searched yet is searched on the terrain worker. On the main
-# thread the warm-up meeting a stage's new wedges held one tick for 400 to 900 ms on the 4080.
-
 const PLACEMENTS := 24
 const CYCLES := 10
-# Misses per warm-up cycle allowed once warm: none are expected; one covers a stray body.
 const MISSES_PER_CYCLE_MAX := 1
 
 
@@ -39,7 +28,6 @@ func _park() -> Shape3D:
 	return shared
 
 
-# Builds started over `CYCLES` further warm-up cycles after the first; the first's builds too.
 func _stand(kit_terrain: TerrainFaces) -> Dictionary:
 	_kit.terrain.finish()
 	_kit.terrain = kit_terrain
@@ -65,7 +53,6 @@ func _run() -> void:
 	_t.check("a standing Rivet's later cycles miss nothing (bound %d a cycle)" % MISSES_PER_CYCLE_MAX, int(kept["later"]) <= MISSES_PER_CYCLE_MAX * CYCLES, "%d builds in %d cycles, %d first, %d cached reads" % [int(kept["later"]), CYCLES, int(kept["first"]), good.hits])
 	_t.check("the cache is read, not rebuilt", good.hits >= PLACEMENTS * CYCLES, "%d hits" % good.hits)
 	good.finish()
-	# Planted control: the old keying, one build per shape. The same park must trip the bound.
 	var old := TerrainFaces.new()
 	old.keep_one_placement = true
 	var thrash: Dictionary = await _stand(old)
@@ -77,7 +64,6 @@ func _run() -> void:
 	_finish()
 
 
-# A ring of 16 points: a new wedge, searched on a worker once however many placements meet it.
 func _new_wedge_off_main() -> void:
 	var points := PackedVector3Array()
 	for i in 8:

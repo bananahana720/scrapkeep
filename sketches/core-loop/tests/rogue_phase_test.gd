@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 
-# Phase two of the rogue fleet machines (Andrew 19:02Z and 19:11Z 23 Oct): the hit that takes
-# one under half health turns it to phase 2 through its enter_phase hook. The turn lasts
-# TURN_SECONDS, takes no damage and drops any committed attack; then it stalks. Its wind-ups
-# shorten by PHASE_TWO_WIND, and the wind-up rows read the shorter leads; its first attack
-# chains into its second with no vented window, through a CUE_LEAD sound-cue beat that commits
-# nothing, and the second still vents; its anthem moves to the heavier variant id.
-
 var failures := 0
 var game
 
@@ -37,7 +30,6 @@ func _run() -> void:
 		var first := String(row.attacks[0])
 		var second := String(row.attacks[1])
 		var lane_before: float = rogue.wind_lane
-		# A wind-up committed in phase 1 keeps its length when phase 2 starts mid-wind.
 		rogue._begin_attack(Vector3(0, 0, -10))
 		var committed: float = rogue._seconds("wind")
 		rogue.enter_phase(2)

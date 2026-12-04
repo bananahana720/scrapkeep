@@ -1,4 +1,3 @@
-# 2026-10-11 (PC-SABLE): later-world Sable caches offer Bank Shot relics independently of world-one slots.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -12,22 +11,12 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 
-# Each world has its own six relics, two per kit, and each world-2 and world-3 zone holds
-# one cache on its map's relic_spot that always offers a relic of that world. On the
-# default table, as Kest in calm: entering stages 3 to 6 puts that cache on the stage's own
-# ground (stage 3's, not stage 2's), with its chest and pedestals built on it.
-
 const KEST := 2
 const PILOT := "demolitions_caster"
-# 2026-10-05 (alpha wave 14 tarn-tree): Tarn's own two rows per world
-# 2026-10-05 (alpha wave 15 tally-tree): Tally's own two rows per world
-# 2026-10-05 (alpha wave 15 cannon-tree): the remembered cannon's own two rows per world
 const KITS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const WORLD_ONE := ["crater_heart", "quick_fuse", "muzzle_heart", "redline_spring", "rain_heart", "long_fuse", "taut_cable", "vice_heart",
 	"gutter_heart", "rake_heart", "oiled_flywheel", "return_spring", "ink_heart", "double_entry", "kick_spring", "brace_pin", "walking_lane", "rush_wake"]
-# W45-B2 U3/U4/U5: Tarn, Tally and Cannon each add two World 1 kit-swap relics (9 World 1 swaps total).
 const WORLD_ONE_EXTRA := {"tarn": 2, "tally": 2, "remembered_cannon": 2}
-# Different luck keys for the one cache, so its relic draw is checked over many picks.
 const DRAWS := 12
 const SETTLE_TICKS := 4
 
@@ -50,7 +39,6 @@ func _initialize() -> void:
 	_check_maps()
 
 
-# How many relics one pilot is offered in a world: two, plus that world's kit swaps.
 func _want(pilot: String, world: int) -> int:
 	return 2 + (int(WORLD_ONE_EXTRA.get(pilot, 0)) if world == 1 else 0)
 
@@ -107,9 +95,6 @@ func _check_maps() -> void:
 			"issues %s, relic_spot %s" % [issues, ZoneSchema.slots(map).get("relic_spot")])
 
 
-# The relic cache is placed by a deferred call that can land after the game is gone, which the
-# engine logs as an ERROR from a lambda on a freed instance. The deferral is a bound method that
-# returns early on a stale stage or a node outside the tree, so neither adds a device.
 func _check_deferred_guards() -> void:
 	var interact = _game.world.interact
 	_report("the deferred placement is a bound method", interact.has_method("_place_relic_cache"), "has _place_relic_cache %s" % interact.has_method("_place_relic_cache"))
@@ -194,8 +179,6 @@ func _check_stage(stage: int) -> void:
 	_check_relic(stage, cache)
 
 
-# The spot stands on the map with finite, level ground under the whole pocket, and the
-# chest's pedestals were built on this stage's ground.
 func _check_footing(stage: int, cache, map, spot: Vector2, y: float) -> void:
 	var terrain = _game.ctx.terrain
 	var finite: bool = is_finite(y) and terrain.contains(Vector3(spot.x, y, spot.y)) and (map.play_rect as Rect2).has_point(spot)
@@ -227,8 +210,6 @@ func _check_relic(stage: int, cache) -> void:
 	_report("stage %d cache relic is world %d's" % [stage, world], ok, "%d draws %s" % [DRAWS, picks])
 
 
-# Sable's later worlds keep an offer whichever world-1 relic Sable holds: Quick Fuse holds the
-# special slot, Crater Heart the smash slot.
 func _check_sable(stage: int) -> void:
 	var world: int = _game.ctx.stages.world_of(stage)
 	for held in [{AbilityState.SPECIAL: "quick_fuse"}, {AbilityState.SMASH: "crater_heart"}]:
