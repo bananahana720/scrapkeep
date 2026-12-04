@@ -66,10 +66,6 @@ const WARDEN_ALLOWED := {
 	"res://tests/warden_reactor_test.gd": ["charging", "pulse_clock", "pulse_clock", "charging", "charging", "charging", "pulse_clock", "charging", "pulse_clock", "charging", "charging", "pulse_clock", "charging", "pulse_clock", "charging"],
 	"res://tests/warden_swarm_test.gd": ["pulse_clock", "charging", "charging", "charging", "pulse_clock", "pulse_clock"],
 	"res://tests/windup_rows_test.gd": ["charging", "charging", "charging"],
-	"res://tools/bot_driver.gd": ["charging", "charging"],
-	"res://tools/perf_bench.gd": ["pulse_clock"],
-	"res://tools/stress_capture.gd": ["pulse_clock"],
-	"res://tools/warden_states_capture.gd": ["charging", "charging", "charging"],
 }
 
 

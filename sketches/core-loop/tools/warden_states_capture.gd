@@ -176,10 +176,10 @@ func _blind() -> void:
 func _charge_shot() -> void:
 	_game.player.reset_to(_ground(14.0))
 	var waited := 0
-	while not _warden._charging and waited < 600:
+	while not _warden.is_charging() and waited < 600:
 		await physics_frame
 		waited += 1
-	_tt.check("a pulse is charging", _warden._charging)
+	_tt.check("a pulse is charging", _warden.is_charging())
 	await _seconds(0.9)
 	var w: Vector3 = _warden.global_position
 	_cam.global_position = w + SIDES["front"]
@@ -188,7 +188,7 @@ func _charge_shot() -> void:
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(_out.path_join("charging_front.png"))
-	print("saved charging_front.png charging=", _warden._charging)
+	print("saved charging_front.png charging=", _warden.is_charging())
 
 
 func _run() -> void:
