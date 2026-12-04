@@ -32,6 +32,7 @@ echo "land-and-record: merge landed at $short"
 cd "$PWD/../probe"
 git fetch -q origin
 git checkout -q --detach "$merge"
+trap 'status=$?; if [ "$status" -ne 0 ]; then git restore --staged --worktree project-guide; echo "land-and-record: records step failed; the probe checkout is back at $short with no record change, so fix the batch and rerun with --records-only $short" >&2; fi' EXIT
 python3 -I -c "import sys, runpy; sys.path.insert(0, '$records'); sys.argv = ['$(basename "$batch")', '$short']; runpy.run_path('$batch', run_name='__main__')"
 node scripts/structure-sweep.mjs --write
 npm run -s check:docs > /dev/null
