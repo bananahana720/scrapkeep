@@ -1825,48 +1825,70 @@ const topFuncDecl = new RegExp(`^${declMods}func\\s+([A-Za-z_]\\w*)\\s*\\(`);
 const forwardCall = /^(?:return\s+)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)\(([^()]*)\)$/;
 const classNameLine = new RegExp(`^${declMods}class_name\\s+([A-Za-z_]\\w*)\\b`);
 
-function topLevelParts(list) {
+const ENGINE_CALLBACKS = new Set([
+  "_init",
+  "_ready",
+  "_process",
+  "_physics_process",
+  "_input",
+  "_unhandled_input",
+  "_unhandled_key_input",
+  "_shortcut_input",
+  "_gui_input",
+  "_draw",
+  "_notification",
+  "_enter_tree",
+  "_exit_tree",
+  "_to_string",
+  "_get",
+  "_set",
+  "_get_property_list",
+  "_integrate_forces",
+]);
+
+function topLevelParts(text, from = 0) {
   const parts = [""];
   let depth = 0;
-  for (const ch of list) {
-    if ("([{".includes(ch)) depth++;
-    else if (")]}".includes(ch)) depth--;
-    if (ch === "," && depth === 0) parts.push("");
-    else parts[parts.length - 1] += ch;
+  let quote = null;
+  let at = from;
+  for (; at < text.length; at++) {
+    let ch = text[at];
+    if (quote) {
+      if (ch === "\\") ch += text[++at] ?? "";
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch) && --depth < 0) break;
+    else if (ch === "," && depth === 0) {
+      parts.push("");
+      continue;
+    }
+    parts[parts.length - 1] += ch;
   }
-  return parts.map((part) => part.trim()).filter(Boolean);
+  return { parts: parts.map((part) => part.trim()).filter(Boolean), end: at };
 }
 
 function topFunctions(lines) {
   const functions = [];
   let current = null;
-  for (const { number, code: raw } of lines) {
-    if (/^\s/.test(raw)) {
-      current?.body.push(raw.trim());
+  for (const { number, code } of lines) {
+    if (/^\s/.test(code)) {
+      current?.body.push(code.trim());
       continue;
     }
     current = null;
-    const code = scanGdLine(raw, null).code;
     const decl = code.match(topFuncDecl);
     if (!decl) continue;
-    const open = decl[0].length - 1;
-    let depth = 0;
-    let close = open;
-    for (; close < code.length; close++) {
-      if (code[close] === "(") depth++;
-      else if (code[close] === ")" && --depth === 0) break;
-    }
+    const { parts, end } = topLevelParts(code, decl[0].length);
     const inline = code
-      .slice(close + 1)
+      .slice(end + 1)
       .match(/^\s*(?:->[^:]+)?:(.*)$/)?.[1]
       .trim();
     current = {
       name: decl[2],
       number,
       isStatic: /\bstatic\b/.test(decl[1]),
-      params: topLevelParts(code.slice(open + 1, close)).map(
-        (param) => param.match(/^[A-Za-z_]\w*/)?.[0],
-      ),
+      params: parts.map((param) => param.match(/^[A-Za-z_]\w*/)?.[0]),
       body: inline ? [inline] : [],
     };
     functions.push(current);
@@ -1907,11 +1929,12 @@ export function lintL26(srcFiles, toolFiles) {
     }
     for (const fn of topFunctions(file.lines)) {
       if (!fn.isStatic && !fn.name.startsWith("_")) continue;
+      if (ENGINE_CALLBACKS.has(fn.name)) continue;
       if (fn.body.length !== 1) continue;
       const call = fn.body[0].match(forwardCall);
       if (!call || !scripts.has(call[1])) continue;
       if (call[2] !== fn.name && call[2] !== fn.name.replace(/^_+/, "")) continue;
-      const args = topLevelParts(call[3]);
+      const args = topLevelParts(call[3]).parts;
       if (args.length !== fn.params.length || args.some((arg, at) => arg !== fn.params[at]))
         continue;
       findings.push({

@@ -2186,7 +2186,7 @@ const l26Shared = {
 const l26Copy = (name, owner) =>
   `${name}() only hands its arguments to ${owner}; call that from the callers and delete this copy`;
 
-test("L26 flags a static or private function whose one call hands its arguments to the same name on another script, and passes bound, reordered, renamed, public-instance, super, dictionary, member and inner-class calls", () => {
+test("L26 flags a static or private function whose one call hands its arguments to the same name on another script, and passes bound, reordered, renamed, string-bound, public-instance, super, dictionary, member, engine-callback and inner-class calls", () => {
   const planted = {
     path: `${l26Src}/ui/planted.gd`,
     text: [
@@ -2227,6 +2227,11 @@ test("L26 flags a static or private function whose one call hands its arguments 
       "\treturn a",
       "static func more(a): return Owner.more(a) + 1",
       "static func instantiate(): return Scene.instantiate()",
+      'static func parts() -> Array: return Owner.parts("x")',
+      'static func bound_text(a): return Owner.bound_text(a, "x")',
+      'const Keys := preload("res://src/core/keys.gd")',
+      "func _input(event): Keys.input(event)",
+      'static func joined(a, sep := ", "): return Owner.joined(a, sep)',
       "class Stand:",
       "\tstatic func stood(id): return Owner.stood(id)",
       "",
@@ -2242,10 +2247,12 @@ test("L26 flags a static or private function whose one call hands its arguments 
       [18, "_row", "Owner.row()"],
       [22, "shared", "Shared.shared()"],
       [24, "noted", "Owner.noted()"],
+      [42, "joined", "Owner.joined()"],
     ].map(([line, name, owner]) => `L26 ${planted.path}:${line} ${l26Copy(name, owner)}`),
   );
   assert.deepEqual(baselineFrom(found).L26, [
     `${planted.path}:_row`,
+    `${planted.path}:joined`,
     `${planted.path}:noted`,
     `${planted.path}:of`,
     `${planted.path}:paint`,
@@ -2254,7 +2261,7 @@ test("L26 flags a static or private function whose one call hands its arguments 
   ]);
   assert.deepEqual(
     lintL26([planted], [l26Tool]).map((item) => item.key.split(":").at(-1)),
-    ["of", "paint", "size_of", "_row", "noted"],
+    ["of", "paint", "size_of", "_row", "noted", "joined"],
   );
 });
 
