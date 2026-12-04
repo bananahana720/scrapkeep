@@ -168,6 +168,10 @@ func weak_part(id: String) -> Node3D:
 	return part if is_instance_valid(part) else null
 
 
+func weak_parts() -> Dictionary:
+	return _part_nodes
+
+
 func _weak_point_for(part: String, _kind: String) -> String:
 	return part if part != "" and weak.has(part) else ""
 

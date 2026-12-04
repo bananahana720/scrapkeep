@@ -139,9 +139,6 @@ func _check_closed_reach_ins(t) -> void:
 			"res://src/combat/flail.gd",
 			"res://src/combat/foreman.gd",
 		],
-		"._center": [
-			"res://src/presentation/arena_waking_dress.gd",
-		],
 		"._charging": ["res://src/combat/warden_reactor.gd"],
 		"._pulse_clock": ["res://src/combat/warden_reactor.gd"],
 	}
