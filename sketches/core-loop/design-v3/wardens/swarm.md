@@ -167,13 +167,13 @@ Two rules from the sound story hold. The swarm never enters the band; its chord 
 | grown median | 25 to 45 s | 25 to 45 s |
 | small median | at least 2 times grown | at least 2 times grown |
 | camper | never breaks it | never breaks it |
-| world 2 pilots (`alpha_posture_bands_w23_test.gd`) | 24.5 to 128 s, re-measured on the park after KD3, dated header | the same after KD4 |
+| world 2 pilots (`alpha_posture_bands_w23_test.gd`) | 24.5 to 128 s, re-measured on the park after KD3 | the same after KD4 |
 
 The evidence behind the world 2 row. PARK.md:548 has `tests/posture_bands_test.gd` gain a band per kind. Today's world 2 Wardens are pinned in `tests/alpha_posture_bands_w23_test.gd`:
 
 | Number | Value | Source |
 | --- | --- | --- |
-| World 2 Warden band | 24.5 to 128 s (0.7 x 35 and 1.6 x 80) | `alpha_posture_bands_w23_test.gd:27`, `alpha_posture_bands_test.gd:32` |
+| World 2 Warden band | 24.5 to 128 s (0.7 x 35 and 1.6 x 80) | `WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`, from `REACH_SKIPPER_S` in `tests/alpha_posture_bands_test.gd` |
 | Stage 3 median today (reactor, `meltdown`) | 62.67 s | `tools/posture_sweep.md:246` |
 | Stage 4 median today (swarm, `brood`) | 39.66 s | `tools/posture_sweep.md:246` |
 | Predicted, `headframe` | 60 to 85 s (the hive is out of ram reach 8 s in every 12) | this sheet |
@@ -184,7 +184,7 @@ The evidence behind the world 2 row. PARK.md:548 has `tests/posture_bands_test.g
 - `headframe`: at least half the seeds land a stagger during a low dwell and at least one finish from a latch.
 - `sinkhole`: the pool rises one step per chunk lost in every seed, and no step rises under a grounded ball.
 
-KF3 measures, then pins with a dated header.
+KF3 measures, then pins.
 
 ## 8. K-F implementation units
 
