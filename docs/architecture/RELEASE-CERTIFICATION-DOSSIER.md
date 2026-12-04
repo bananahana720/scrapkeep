@@ -333,3 +333,88 @@ Every empirical check is settled in §§1–4 above, and all non-empirical defau
 | `UF-03` | Hostile ground telegraph look (`--telegraph=clear` vs `--telegraph=tape`) | `artifacts/local/elevation-board/uf03-telegraph/{clear,tape,pair_clear,pair_tape}.png` | **Superseded by `Ruling es` (2 Dec):** Adopted `origin/main` (`83b25f467`) striped **`tape`** default |
 
 
+
+---
+
+## 6. Full-Alpha RC Qualification, Live RTX 4080 Blind Film Reads & `PLAY-FINDINGS.tsv` Retirement (`3c97469545bd`)
+
+All Full-Alpha RC empirical qualification sweeps and live RTX 4080 player's-eye films ran on `ahana` (32-core Linux x86_64, NVIDIA GeForce RTX 4080, Godot `4.7.2.stable`, `cand/full-alpha-rc` HEAD `3c97469545bd`, `ChallengeDials` frozen at `ea24dd0cf91f`, zero new comments in `src/`, `L12 = 468`).
+
+### 6.1 Unit C3 Qualification Receipts (`3c97469545bd` on `ahana`)
+
+- **9-Cell Difficulty Bands (`c3-9cells-rc3`, `--seeds=36`, `lib-rc`):** **9 / 9 PASS** (`alpha-bands.mjs --sitting` -> `pass | gate`, `0 / 36` Learner deaths `< 45 s` on all three bosses):
+
+| Cell | Novice | Learner a1 | Learner a5 | Expert ordinary | Expert top | Learner deaths `< 45 s` | Fight s (ord / top) | Verdict |
+| --- | --- | --- | --- | --- | --- | :---: | :---: | :---: |
+| `w1` | `11%` (`<= 20%`) | — | `58%` (`>= 30%`) | `97%` (`>= 85%`) | `97%` (`>= 97%`) | — | `47.6 / 47.6` | **PASS** |
+| `w2` | `0%` (`<= 15%`) | — | `69%` (`>= 60%`) | `100%` (`>= 85%`) | `100%` (`>= 97%`) | — | `24.4 / 22.7` | **PASS** |
+| `brindle` | `3%` (`<= 15%`) | `78%` | `94%` (`>= 60%`) | `100%` (`>= 85%`) | `97%` (`>= 97%`) | **`0`** | `84.0 / 80.4` | **PASS** |
+| `w3` | `14%` (`<= 15%`) | — | `89%` (`>= 60%`) | `97%` (`>= 85%`) | `100%` (`>= 97%`) | — | `14.7 / 17.7` | **PASS** |
+| `w4` | `11%` (`<= 15%`) | — | `100%` (`>= 60%`) | `100%` (`>= 85%`) | `100%` (`>= 97%`) | — | `62.4 / 23.2` | **PASS** |
+| `waking` | `0%` (`<= 15%`) | `78%` | `69%` (`>= 60%`) | `97%` (`>= 85%`) | `97%` (`>= 97%`) | **`0`** | `200.7 / 85.0` | **PASS** |
+| `w5` | `0%` (`<= 15%`) | — | `100%` (`>= 60%`) | `100%` (`>= 85%`) | `100%` (`>= 97%`) | — | `21.7 / 21.2` | **PASS** |
+| `w6` | `0%` (`<= 15%`) | — | `100%` (`>= 60%`) | `100%` (`>= 85%`) | `100%` (`>= 97%`) | — | `36.5 / 34.3` | **PASS** |
+| `mind` | `3%` (`<= 15%`) | `100%` | `100%` (`>= 60%`) | `100%` (`>= 85%`) | `100%` (`>= 97%`) | **`0`** | `149.1 / 66.0` | **PASS** |
+
+- **Stages 1–6 Bot Qualification (`bots-rc`, `16` runs):** `skipper` `5/8` won (`0` `SCRIPT ERROR`s), `completionist` `7/8` won (`0` `SCRIPT ERROR`s) -> **`12 / 16` (`75.0% >= 75%`)** (`alpha-runs-complete` and `alpha-all-bosses-routed` both **`pass | gate`**).
+- **`OI-06` 48-Seed Confirmation (`c3-oi06-rc3`, `w2,brindle --seeds=48`):** `w2` `0%` novice / `67%` learner5 / `100%` expert / `100%` expertTop (4/4 ✓); `brindle` `2%` novice / `92%` learner5 / `98%` expert / `96%` (`46/48`, Wilson `[86%–99%]`) expertTop, **`0 / 48`** Learner deaths `< 45 s` ✓.
+- **`HARD 1..5` Ladder (`w1 --bands=expert --no-top`, `c3-hard-t{1..5}-rc3`):** monotonic progression **`96%` (`T1`) -> `96%` (`T2`) -> `92%` (`T3`) -> `54%` (`T4`) -> `11%` (`T5`, early-stopped at 35 seeds)**.
+- **RTX 4080 Frametime Suite (`frames-rc-3c97469545bd`, `45 s` warmup + `25 s` capture, `<= 16.7 ms` p99, `0` hitches `> 33 ms`):** **9 / 9 PASS** + planted fault caught:
+  - `dam`: `p99 9.14 ms`, `max 24.65 ms`, `0` hitches (`4,444` frames) — **PASS**
+  - `flume`: `p99 8.42 ms`, `max 26.08 ms`, `0` hitches (`5,152` frames) — **PASS**
+  - `slag_bowl`: `p99 8.58 ms`, `max 23.81 ms`, `0` hitches (`5,203` frames) — **PASS**
+  - `pit`: `p99 9.44 ms`, `max 20.13 ms`, `0` hitches (`4,751` frames) — **PASS**
+  - `sinkhole`: `p99 10.34 ms`, `max 27.91 ms`, `0` hitches (`4,322` frames) — **PASS**
+  - `waking_pit`: `p99 7.17 ms`, `max 11.10 ms`, `0` hitches (`6,763` frames) — **PASS**
+  - `islands`: `p99 8.35 ms`, `max 19.69 ms`, `0` hitches (`5,339` frames) — **PASS**
+  - `crown`: `p99 12.61 ms`, `max 25.46 ms`, `0` hitches (`3,855` frames) — **PASS**
+  - `mind_arena`: `p99 6.94 ms`, `max 9.07 ms`, `0` hitches (`6,329` frames) — **PASS**
+  - `planted-40ms-stall` (control): `p99 15.97 ms`, `max 50.96 ms`, `25` hitches -> **`pass: false`** (**CAUGHT**)
+
+### 6.2 Unit C4 Live RTX 4080 Player's-Eye Films & Isolated Blind Reader Receipts
+
+Both films were captured on idle `ahana` RTX 4080 via `scripts/redteam/eye.mjs --gpu`, staged into neutral `pack-a` / `pack-b` folders (stripping path hints and `judge/SHEET.md`), inspected directly via `read_file`, and evaluated by two isolated blind `research` subagents:
+
+- **Clean Whole-Run Film (`eye-clean`, `--persona=first-timer --film=whole --seed=1 --gpu`, `134` frames):**
+  - Play-watch invariants: `stuck=0 hung=0 wedged=0 fell=0 objectives=16 blank_max=0.0 bar_off_max=0.0 stages=1,2,3`.
+  - **Blind Reader A (`0f856ea8`):** Praised Admiral Brindle's multi-phase objective dimming, on-boss target brackets (`[MAGNET]`, `[COCKPIT]`, `[VENT CAP]`, `[SCOOTER]`), and Phase 3 striped charge lane (`120–123`), macro sky beams and top-center objective tracker (`011–084`), and health/armour/damage/comic-SFX/shift-card reads (`002–130`). Verified all 30 historical `PLAY-FINDINGS.tsv` rows resolved on live RTX 4080 -> **`pass: true, open_findings: 0`**.
+  - **Non-blocking sitting-watch polish notes logged for Andrew's eye (`OPEN-INQUIRIES.md` §3.3):** (1) `field_tips.gd` `"ultimate"` tip wording (*"Press the key under it on the bar"*) vs floating `[Q] ULTIMATE` while the 6-slot bottom bar displays `1, 2, 3, Shift, Ctrl, F`; (2) `Chain` and `Counter-ram` enemy-interaction cards carrying the `ENEMY` header; (3) `RUN OVER` 3-panel comic header clipping `"TROUBLE AT SPILLW"` on `Spillway Works`.
+- **Planted Control Film (`eye-control`, `--persona=first-timer --film=wait --plant=objective --death-at=60 --seed=1 --gpu`, `36` frames):**
+  - **Blind Reader B (`74f02538`):** Independently flagged *"No clear objective cue during gameplay (002, 011–015, 021–027)... never puts an objective tracker on screen"* as its #2 worst finding -> **`plant_caught: true`**.
+
+### 6.3 Complete 30-Row `PLAY-FINDINGS.tsv` Retirement Log (`PF-01`..`PF-54`, `Ruling dz`)
+
+All 30 open rows in [`project-guide/handoff/PLAY-FINDINGS.tsv`](../../project-guide/handoff/PLAY-FINDINGS.tsv) were retired on the live RTX 4080 release film and C3/C4 receipts (`node scripts/redteam/findings.mjs --check` -> `play findings: 0 open, 0 past review`):
+
+| ID | Prior Grade | Owner | Stage Fix Receipt | Closing Release Verification (`3c97469545bd`) |
+| --- | --- | --- | --- | --- |
+| `PF-01` | `check` | `design` | PR `#1199` (`w46/17-kit-pick`: removed tree diagram, slot keycap, `"Build"`) | Live RTX 4080 `eye-clean` `008–010`, `024–025`: clean 2-card paused kit pick |
+| `PF-06` | `major` | `technicals` | PRs `#1055`, `#1067` (chase camera clearance & wall pushout) | Live RTX 4080 `eye-clean` `035–053`, `098–128`: ball stays visible across Dam Warden & Brindle |
+| `PF-14` | `check` | `sight` | PR `#852` (`pickup_lines.gd` bottom-left HUD lane) | Live RTX 4080 `eye-clean` `023`, `026`, `033`, `093`: clear of fight & gate feet |
+| `PF-16` | `major` | `look and feel` | PR `#1061` + `83b25f467` (`--telegraph=tape` default, `ruling es`) | Live RTX 4080 `eye-clean` `037`, `041–042`, `073–077`, `120–123`: Reader A praised Brindle charge lane & blast telegraphs |
+| `PF-19` | `minor` | `look and feel` | PRs `#1062`, `#1063`, `#1196`, `ScreenBusy`, `tarn_sign_on` `HIRED` at `0.0 s` | Live RTX 4080 `eye-clean` `002–006`, `129–130`: `ROUTED`, `SPILLWAY RECLAIMED`, `TARN HIRED` clean, `0` `CLANK` overlap |
+| `PF-20` | `minor` | `look and feel` | PRs `#1089`, `#1096` (solid warning lines & toasts) | Live RTX 4080 `eye-clean` `020`, `037`, `068`, `081`: warnings solid and legible |
+| `PF-21` | `minor` | `look and feel` | PRs `#853`, `#1196`, `w38-taught-words` (solid plates, active chevron, `controls_diagram.gd`) | Live RTX 4080 `eye-clean` `014`, `037`, `102`: solid bottom bar + chevron over active slot |
+| `PF-22` | `major` | `design` | PRs `#1064`, `#1066` (gate labels anchored directly on arches) | Live RTX 4080 `eye-clean` `054–056`, `092–095`: gate names anchored cleanly on arches, no `WHUMP` overlap |
+| `PF-26` | `major` | `look and feel` | PRs `#1063`, `#1065`, `w38-boss-words` (hit-word gating & boss phase restraint) | Live RTX 4080 `eye-clean` `098–130`: Brindle targets, reticle, and victory title unobstructed |
+| `PF-28` | `minor` | `sight` | `530de3620` (`landmark_beam.gdshader` near fade + soft Fresnel) | Live RTX 4080 `eye-clean` `034–037`, `068`: translucent sky beam |
+| `PF-31` | `check` | `design` | `snag_sweep.gd --map=park_flume` + park geometry audit | Live RTX 4080 `eye-clean` (`stuck=0`) + `bots-rc` `16/16` (`0` errors) |
+| `PF-32` | `check` | `technicals` | Play-watch fall/wedge logging + World 1 terrain checks | Live RTX 4080 `eye-clean` (`fell=0`, `wedged=0`) |
+| `PF-33` | `check` | `technicals` | `--warm-band=1` + `--threaded-stages=1` + C3c `BakeWarm`/`RivetKit` hitch fixes | `frames-rc-3c97469545bd`: **9/9** RTX 4080 scenes `p99 <= 12.61 ms`, `0` hitches `> 33 ms` |
+| `PF-35` | `minor` | `look and feel` | PR `#800` (boss target tags kept clear of ball/reticle) | Live RTX 4080 `eye-clean` `098–128`: Reader A praised `[MAGNET]`/`[COCKPIT]`/`[VENT CAP]`/`[SCOOTER]` tags |
+| `PF-37` | `minor` | `design` | `objectives.gd` dimmed completed steps + stage cards | Live RTX 4080 `eye-clean` `101`, `112`, `116`, `125`: Reader A praised dimmed-step Brindle phase clarity |
+| `PF-38` | `minor` | `design` | `w38-taught-words` plain-word tips; `THREAT`/`BACK 88.1`/`MOUNT` taste calls | Live RTX 4080 `eye-clean` `014`, `061`: plain-word tips verified |
+| `PF-39` | `minor` | `design` | `w38-yard-crew` countdown bar + nearest-member edge marker | Live RTX 4080 `eye-clean` `021–033`, `069–081`: yard crew objective & clear verified |
+| `PF-40` | `minor` | `design` | `_open_first_pilot()` + PR `#1199` (`class_card.gd` locked hint) | Live RTX 4080 `eye-clean` `007`: Sable open on entry with keycaps and role labels |
+| `PF-41` | `major` | `design` | `W48-FIX` (`park_sinkhole.json` bevels + `pf41_pf42_pf43_dig_test` PASS) | `c3-9cells-rc3` `w4` `100%/100%/100%` (`0` stalls) + `bots-rc` `16/16` + `sinkhole` RTX 4080 PASS |
+| `PF-42` | `blocker` | `design` | `W48-FIX` (`park_pit` headframe height + `warden_swarm.gd` posture pause + `pf41_pf42_pf43_dig_test`) | `c3-9cells-rc3` `w3` `14%/89%/97%/100%` + `bots-rc` `16/16` + `pit` RTX 4080 PASS |
+| `PF-43` | `major` | `design` | `W48-FIX` (`_PostBreakPoolFlood` + `caisson_exit_ramp_w/e` + `pf41_pf42_pf43_dig_test`) | `c3-9cells-rc3` `w4` `100%/100%/100%` + `bots-rc` `16/16` |
+| `PF-44` | `check` | `engineering` | C3c hitch fixes (`5b3d3413b..f61539b82`) | `frames-rc-3c97469545bd` `dam`: `p99 9.14 ms`, `max 24.65 ms`, `0` hitches `> 33 ms` on idle RTX 4080 |
+| `PF-45` | `check` | `engineering` | E-5 uncontended `item_fuzz.gd` (`15.78 ms` median) + C3c `RivetKit` spatial hash | `frames-rc-3c97469545bd`: **9/9** scenes `<= 12.61 ms` p99, `0` hitches `> 33 ms` |
+| `PF-47` | `minor` | `look` | PR `#1190` (`park_props.gd` `visibility_range_begin_margin = 0`) | Live RTX 4080 `eye-clean` `059–095`: no ghosted LOD cross-fade |
+| `PF-48` | `check` | `engineering` | PR `#1189` (`W46-01`, `w1_stall_replay_test.gd` PASS in `sketch:fast`) | `c3-9cells-rc3` `w2` `100%/100%` + `c3-oi06-rc3` `w2` `100%/100%` (`48` seeds, `0` stalls) |
+| `PF-49` | `check` | `engineering` | PR `#1189` (`W46-01`, `CHARGE_BRACE` guard, `w1_stall_replay_test.gd` PASS) | `c3-9cells-rc3` `brindle` `100%/97%` + `c3-oi06-rc3` `brindle` `98%/96%` (`48` seeds, `0` `420 s` stalls) |
+| `PF-50` | `minor` | `look and feel` | PR `#1062` (paused kit/start-card veil & HUD suppression) | Live RTX 4080 `eye-clean` `008–010`, `024–025`, `031–032`: zero stray damage numbers or vertical `"Taken"` text |
+| `PF-52` | `check` | `look and feel` | PR `#1080` (full-screen orange/pink overlay fix) | Live RTX 4080 `eye-clean` (`134` frames) & `eye-control` (`36` frames): `0` flat-screen lockouts |
+| `PF-53` | `minor` | `look and feel` | PR `#1082` (dust/cloud/slash/scenery occlusion trim) | Live RTX 4080 `eye-clean` `013–128`: ball and Brindle lane stay readable throughout |
+| `PF-54` | `minor` | `design` | PR `#1085` + `requisition.gd` `ship.plate` suppression | Live RTX 4080 `eye-clean` `098–128`: zero misattributed `"BRINDLE - plating/bow/on"` tag under ball |
