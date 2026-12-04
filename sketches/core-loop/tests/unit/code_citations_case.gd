@@ -1,0 +1,118 @@
+extends RefCounted
+
+const SourceScan := preload("res://tests/support/source_scan.gd")
+
+const STAGES := "res://design-v3/park/stages/"
+const LINE_FREE: Array[String] = ["1-park_dam.md", "2-park_flume.md", "3-park_pit.md", "4-park_sinkhole.md"]
+const HISTORY: Array[String] = [
+	"4-park_sinkhole.md combat.gd:488",
+	"4-park_sinkhole.md tests/alpha_posture_bands_w23_test.gd:27",
+	"4-park_sinkhole.md tools/bot_driver.gd:178",
+	"4-park_sinkhole.md world.gd:505",
+]
+const CITING: Array[String] = [
+	"res://design-v3/park/stages/1-park_dam.md",
+	"res://design-v3/park/stages/2-park_flume.md",
+	"res://design-v3/park/stages/3-park_pit.md",
+	"res://design-v3/park/stages/4-park_sinkhole.md",
+	"res://design-v3/park/stages/5-park_islands.md",
+	"res://design-v3/park/stages/6-park_crown.md",
+	"res://src/world/park/park_crown.json",
+	"res://src/world/park/park_dam.json",
+	"res://src/world/park/park_flume.json",
+	"res://src/world/park/park_islands.json",
+	"res://src/world/park/park_pit.json",
+	"res://src/world/park/park_sinkhole.json",
+	"res://src/world/park/park_test.json",
+]
+const ROOTS := ["res://src", "res://tools", "res://tests"]
+const LINE_CITATION := "[\\w/.]*\\.(?:gd|py|mjs|gdshader)(?::|#L)\\d+|`:\\d+"
+const SHAPES := [
+	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
+	{"pattern": "`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`", "file": 2, "name": 1},
+	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`", "file": 1, "name": 2},
+]
+const MIN_CITATIONS := 81
+
+
+class Probe:
+	var failures := 0
+
+	func check(_label: String, ok: bool, _detail: String = "") -> bool:
+		if not ok:
+			failures += 1
+		return ok
+
+
+func run(t) -> void:
+	var sources := SourceScan.sources(t, ROOTS)
+	_check_plants(t, sources)
+	_check_read_failures(t)
+	var found: Array[String] = []
+	for page in LINE_FREE:
+		found.append_array(_line_tokens(t, page, SourceScan.text(t, STAGES + page)))
+	found.sort()
+	t.eq("park stage pages cite code by name, apart from the ruled history tokens", found, HISTORY)
+	var citations: Array = []
+	for path in CITING:
+		citations.append_array(_citations(t, path.get_file(), SourceScan.text(t, path)))
+	t.check("symbol citations found on the park pages and park files", citations.size() >= MIN_CITATIONS,
+		"%d found, want at least %d" % [citations.size(), MIN_CITATIONS])
+	t.eq("every symbol citation names a symbol its file holds", _missing(t, citations, sources), [] as Array[String])
+
+
+func _check_plants(t, sources: Dictionary) -> void:
+	var lines := "`plated_brute.gd:12`, x.gd#L5 and `:20`, but `plated_brute.gd` `SLAM_RADIUS` names a symbol"
+	t.eq("line rule catches each line form and passes a name", _line_tokens(t, "plant", lines),
+		["plant plated_brute.gd:12", "plant x.gd#L5", "plant `:20"] as Array[String])
+	var names := "(burrower.gd _on_slammed) (burrower.gd _no_such_name) `guard_kind()` in `src/combat/warden.gd`, " \
+		+ "`guard_kind`() in `src/combat/warden.gd`, `terrain.gd` `grid_height` and `no_such_file.gd` `grid_height`"
+	var planted := _citations(t, "plant", names)
+	t.eq("each symbol shape parses, with () inside or after the backticks", planted.size(), 6)
+	t.eq("symbol rule reports a gone name and a gone file", _missing(t, planted, sources),
+		["plant: burrower.gd _no_such_name (no such symbol)", "plant: no_such_file.gd grid_height (no such file)"] as Array[String])
+	t.eq("symbol rule reports every citation when it reads no source", _missing(t, planted, {}).size(), planted.size())
+
+
+func _check_read_failures(t) -> void:
+	var probe := Probe.new()
+	var body := SourceScan.text(probe, STAGES + "0-no_such_page.md")
+	t.check("a page that does not open fails the case", body.is_empty() and probe.failures == 1, "%d failures" % probe.failures)
+	probe = Probe.new()
+	var none := SourceScan.sources(probe, ["res://no_such_folder"])
+	t.check("a source folder that does not open fails the case", none.is_empty() and probe.failures > 0, "%d failures" % probe.failures)
+	probe = Probe.new()
+	var hits := SourceScan.search(probe, "x.gd:1", "(")
+	t.check("a pattern that does not compile fails the case", hits.is_empty() and probe.failures == 1, "%d failures" % probe.failures)
+
+
+func _line_tokens(t, page: String, text: String) -> Array[String]:
+	var out: Array[String] = []
+	for hit in SourceScan.search(t, text, LINE_CITATION):
+		out.append("%s %s" % [page, hit.get_string()])
+	return out
+
+
+func _citations(t, page: String, text: String) -> Array:
+	var out := []
+	for shape in SHAPES:
+		for hit in SourceScan.search(t, text, shape["pattern"]):
+			out.append({"page": page, "file": hit.get_string(shape["file"]), "name": hit.get_string(shape["name"])})
+	return out
+
+
+func _missing(t, citations: Array, sources: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for citation in citations:
+		var why := "no such file"
+		for path: String in sources:
+			if not path.ends_with("/" + citation["file"]):
+				continue
+			why = "no such symbol"
+			if not SourceScan.search(t, sources[path], "\\b%s\\b" % citation["name"]).is_empty():
+				why = ""
+				break
+		if why != "":
+			out.append("%s: %s %s (%s)" % [citation["page"], citation["file"], citation["name"], why])
+	out.sort()
+	return out
