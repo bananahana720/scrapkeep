@@ -154,15 +154,13 @@ static func make_unmasked_variant(name_or_alias: String) -> ShaderMaterial:
 		var cached := _unmasked_cache[id] as ShaderMaterial
 		_apply_flash_guard(cached, FlashGuard.on)
 		return cached
-	var base := preset_material(id)
-	if base == null:
+	var copy := duplicate_preset(id, id + "_unmasked")
+	if copy == null:
 		return null
-	var copy := base.duplicate(false) as ShaderMaterial
 	if copy.shader != null and copy.shader.resource_path == MASTER_SHADER_PATH:
 		copy.set_shader_parameter("use_vertex_masks", false)
 	elif copy.shader != null and copy.shader.resource_path == FLOOR_SHADER_PATH:
 		copy.set_shader_parameter("use_vertex_grime", false)
-	copy.resource_name = id + "_unmasked"
 	_apply_flash_guard(copy, FlashGuard.on)
 	_unmasked_cache[id] = copy
 	return copy
