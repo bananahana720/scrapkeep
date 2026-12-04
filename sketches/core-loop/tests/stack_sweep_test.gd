@@ -4,6 +4,7 @@ extends SceneTree
 const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
+const T := preload("res://tests/support/t.gd")
 
 # SR4 stack sweep (W13-INTEGRATION-3.md, SR4; comps/ror2/items-and-stacking.md:96,
 # comps/isaac/items-and-synergies.md:89). Every stacking family stays readable across
@@ -28,8 +29,7 @@ const EPS := 1e-6
 # check must report: fewer than this many verdicts is itself a failure.
 const EXPECTED_REPORTS := 10
 
-var _failures := 0
-var _reports := 0
+var _t := T.new("stack_sweep_test")
 
 
 func _initialize() -> void:
@@ -39,22 +39,12 @@ func _initialize() -> void:
 	_check_stack_arm()
 	_check_independent_pairs()
 	_check_compose_arm()
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("stack_sweep_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	print("%s %s: %s" % ["PASS" if ok else "FAIL", label, detail])
-	if not ok:
-		_failures += 1
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	quit(_t.verdict())
 
 
 func _check_family_vocabulary() -> void:
-	_report("spike family declared", "spike" in PartDef.STACK_RULES and PartDef.STACK_RULES.size() == 4
+	_t.check("spike family declared", "spike" in PartDef.STACK_RULES and PartDef.STACK_RULES.size() == 4
 		and is_equal_approx(PartDef.SPIKE_MAX_MULTIPLE, 8.0),
 		"rules %s, spike ceiling %sx" % [PartDef.STACK_RULES, PartDef.SPIKE_MAX_MULTIPLE])
 
@@ -73,7 +63,7 @@ func _check_spike_curve() -> void:
 	var two := PartDef.Stacking.value("spike", per, 2, 0.0)
 	var top := PartDef.Stacking.value("spike", per, 20, 1000.0)
 	var none := PartDef.Stacking.value("spike", per, 0, 8.0)
-	_report("spike curve capped", bad.is_empty() and is_equal_approx(one, per) and two > 2.0 * per
+	_t.check("spike curve capped", bad.is_empty() and is_equal_approx(one, per) and two > 2.0 * per
 		and is_equal_approx(top, per * PartDef.SPIKE_MAX_MULTIPLE) and none == 0.0,
 		"one copy %s, two %s (a jump past 2x), 20 copies at a planted 1000x cap %s, problems %s" % [one, two, top, bad])
 
@@ -88,7 +78,7 @@ func _check_spike_pool_rule() -> void:
 		PartDef.from_row("spike_b", {"stack": "spike", "cap": 4.0, "tier": 3}),
 		PartDef.from_row("spike_c", {"stack": "spike", "cap": 8.0, "tier": 2})])
 	var planted_cap: Array = PartDef.spike_problems([PartDef.from_row("spike_d", {"stack": "spike", "cap": 20.0, "tier": 1})])
-	_report("one spike per tier, capped at 8x", live_problems.is_empty() and planted_tier.size() == 1
+	_t.check("one spike per tier, capped at 8x", live_problems.is_empty() and planted_tier.size() == 1
 		and planted_cap.size() == 1,
 		"live pool %d rows, problems %s; planted two tier-3 spikes -> %s; planted 20x cap -> %s"
 			% [live.size(), live_problems, planted_tier, planted_cap])
@@ -111,7 +101,7 @@ func _check_stack_arm() -> void:
 			ceiling += 1
 		bad.append_array(BuildSweep.row_problems(row))
 	var missing: Array = PartDef.STACK_RULES.filter(func(rule): return not families.has(rule))
-	_report("stack arm rows", rows.size() > 0 and missing.is_empty() and ceiling >= 2 and bad.is_empty(),
+	_t.check("stack arm rows", rows.size() > 0 and missing.is_empty() and ceiling >= 2 and bad.is_empty(),
 		"%d rows by family %s, %d ceiling rows; missing families %s; problems %s" % [rows.size(), families, ceiling, missing, bad])
 	# Positive controls: a ceiling row past its cap, one whose steps grow, and a spike past
 	# 8x must each be named, or the zero above proves nothing.
@@ -123,7 +113,7 @@ func _check_stack_arm() -> void:
 		"values": _ramp(0.81, 0.0), "ttk": _ramp(1.0, 0.0), "real": false}
 	var caught := [BuildSweep.row_problems(past_cap).size(), BuildSweep.row_problems(growing).size(),
 		BuildSweep.row_problems(spike).size()]
-	_report("stack arm controls fire", caught.all(func(c): return c > 0), "problems per planted row %s" % [caught])
+	_t.check("stack arm controls fire", caught.all(func(c): return c > 0), "problems per planted row %s" % [caught])
 	BuildSweep.print_stack_table(rows)
 
 
@@ -140,7 +130,7 @@ func _check_independent_pairs() -> void:
 	var constants: Dictionary = script.get_script_constant_map()
 	if not constants.has("INDEPENDENT_PAIRS"):
 		var count: int = BuildSweep.unspecified_pairs([["frost"], ["frost"]])
-		_report("missing independent pair control fires", false,
+		_t.check("missing independent pair control fires", false,
 			"INDEPENDENT_PAIRS is missing; frost/frost -> %d unspecified pair, expected 1" % count)
 		return
 	var bad: Array = []
@@ -162,7 +152,7 @@ func _check_independent_pairs() -> void:
 	var unspecified: int = script.call("unspecified_pairs", [["frost"], ["frost"]], reduced)
 	var planted := {"tag3_share": 1.0, "unspecified_pairs": unspecified, "offer_repeats": 0}
 	var problems: Array = BuildSweep.compose_problems(planted)
-	_report("missing independent pair control fires", bad.is_empty() and removed and unspecified == 1 and problems.size() == 1,
+	_t.check("missing independent pair control fires", bad.is_empty() and removed and unspecified == 1 and problems.size() == 1,
 		"%d tag pairs checked, problems %s; removed frost/frost -> %d unspecified pair, composition problems %s"
 			% [checked, bad, unspecified, problems])
 
@@ -170,7 +160,7 @@ func _check_independent_pairs() -> void:
 func _check_compose_arm() -> void:
 	var stats: Dictionary = BuildSweep.compose_arm(BuildSweep.DEFAULT_SEED, BuildSweep.COMPOSE_BUILDS)
 	BuildSweep.print_compose_table(stats)
-	_report("composition arm", stats["builds"] == 10000 and stats["draws"] >= 60000 and stats["tag3_share"] >= 0.30
+	_t.check("composition arm", stats["builds"] == 10000 and stats["draws"] >= 60000 and stats["tag3_share"] >= 0.30
 		and stats["unspecified_pairs"] == 0 and stats["offer_repeats"] == 0
 		and is_finite(stats["run_repeats_per_10k"]) and stats["run_repeats"] >= 0
 		and BuildSweep.compose_problems(stats).is_empty(),
@@ -181,12 +171,12 @@ func _check_compose_arm() -> void:
 	var again: Dictionary = BuildSweep.compose_arm(7, 300)
 	var twice: Dictionary = BuildSweep.compose_arm(7, 300)
 	var other: Dictionary = BuildSweep.compose_arm(8, 300)
-	_report("composition arm reproducible from the seed", again["picks_hash"] == twice["picks_hash"]
+	_t.check("composition arm reproducible from the seed", again["picks_hash"] == twice["picks_hash"]
 		and again["tag3_share"] == twice["tag3_share"] and again["picks_hash"] != other["picks_hash"],
 		"seed 7 twice %s / %s, seed 8 %s" % [again["picks_hash"], twice["picks_hash"], other["picks_hash"]])
 	var planted_unknown: int = BuildSweep.unspecified_pairs([["frost"], ["not_a_tag"], ["arc", "speed"]])
 	var planted_repeat: int = BuildSweep.offer_repeats(["cross_split", "cross_split"])
-	_report("composition controls fire", planted_unknown > 0 and planted_repeat == 1
+	_t.check("composition controls fire", planted_unknown > 0 and planted_repeat == 1
 		and BuildSweep.unspecified_pairs([["frost"], ["arc", "speed"]]) == 0,
 		"unknown tag -> %d unspecified pairs; duplicate offer -> %d repeat" % [planted_unknown, planted_repeat])
 	# Ruling 1 keeps the counter and makes an over-target run report-only.
@@ -194,6 +184,6 @@ func _check_compose_arm() -> void:
 	var clean_run: int = BuildSweep.run_repeats({"other_part": 2}, ["cross_split", "fresh_part"])
 	var over := {"tag3_share": 1.0, "unspecified_pairs": 0, "offer_repeats": 0,
 		"run_repeats": 5, "run_repeats_per_10k": 5.0}
-	_report("within-run repeat controls fire", planted_run == 1 and clean_run == 0
+	_t.check("within-run repeat controls fire", planted_run == 1 and clean_run == 0
 		and BuildSweep.compose_problems(over).is_empty(),
 		"seen part -> %d, fresh parts -> %d; 5.0 per 10,000 -> report-only by ruling" % [planted_run, clean_run])

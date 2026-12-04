@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Moss's sandstone shelter (look pass 4 geometry): a carried, visual-only stone shell.
 # Every vertex stays inside the cabin collider's volume below the cap, or inside the cap
@@ -29,7 +30,7 @@ const CHEEK_MIN_SWING := 1.2  # metres of X across the whole edge
 
 var _game
 var _ticks := 0
-var _failures := 0
+var _t := T.new("moss_shelter_test")
 var _mutate := ""
 
 
@@ -42,23 +43,17 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-func _check(label: String, ok: bool, detail := "") -> void:
-	if not ok:
-		_failures += 1
-		printerr("moss_shelter_test FAIL: %s %s" % [label, detail])
-
-
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
 	if _ticks < 10:
 		return false
 	var bay: Node = _game.find_child("MossBay", true, false)
-	_check("bay exists", bay != null)
+	_t.check("bay exists", bay != null)
 	if bay != null:
 		_run(bay)
-	print("moss_shelter_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return false
 
 
@@ -66,25 +61,25 @@ func _run(bay: Node) -> void:
 	var barge: Node3D = bay.find_child("Barge", true, false)
 	var cabin: Node3D = bay.find_child("MossCabin", true, false)
 	var shelter: Node3D = barge.get_node_or_null("HeroShelter")
-	_check("shelter attached to Barge", shelter != null)
+	_t.check("shelter attached to Barge", shelter != null)
 	if shelter == null:
 		return
 	# One mesh, one surface, one shared material, no collision.
 	var meshes := shelter.find_children("*", "MeshInstance3D", true, false)
-	_check("one mesh instance", meshes.size() == 1, str(meshes.size()))
-	_check("no collision under shelter", shelter.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("one mesh instance", meshes.size() == 1, str(meshes.size()))
+	_t.check("no collision under shelter", shelter.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var mi: MeshInstance3D = meshes[0]
-	_check("one surface", mi.mesh.get_surface_count() == 1)
+	_t.check("one surface", mi.mesh.get_surface_count() == 1)
 	var stone := mi.material_override as ShaderMaterial
-	_check("cliff rock material", stone != null and stone.shader.resource_path.ends_with("sandstone.gdshader") \
+	_t.check("cliff rock material", stone != null and stone.shader.resource_path.ends_with("sandstone.gdshader") \
 			and stone.get_shader_parameter("cliff_only") == true and stone.get_shader_parameter("local_pattern") == true)
-	_check("mesh sits at the barge origin", (barge.global_transform.affine_inverse() * mi.global_transform).is_equal_approx(Transform3D.IDENTITY))
-	_check("cast shadows unchanged (default)", mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_t.check("mesh sits at the barge origin", (barge.global_transform.affine_inverse() * mi.global_transform).is_equal_approx(Transform3D.IDENTITY))
+	_t.check("cast shadows unchanged (default)", mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	# Envelope, from the live cabin collider (Barge space).
 	var box: BoxShape3D = (cabin.find_child("*", true, false) as CollisionShape3D).shape
 	var lo: Vector3 = cabin.position - box.size * 0.5
 	var hi: Vector3 = cabin.position + box.size * 0.5
-	_check("collider is the specced 5x6x8", box.size.is_equal_approx(Vector3(5, 6, 8)))
+	_t.check("collider is the specced 5x6x8", box.size.is_equal_approx(Vector3(5, 6, 8)))
 	var arrays := mi.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var to_barge: Transform3D = barge.global_transform.affine_inverse() * mi.global_transform
@@ -106,11 +101,11 @@ func _run(bay: Node) -> void:
 		# Entry path: nothing ahead of the cabin front below the cap, at any Z.
 		if g.y < CAP_LOW - EPS and g.x > hi.x + EPS:
 			entry += 1
-	_check("stone vertices leave the envelope", bad == 0, str(bad))
-	_check("stone on the entry path", entry == 0, str(entry))
-	_check("cap exists and crests at or under 9.2", above > 40 and top <= CAP_HIGH + EPS and top > 8.9, "%s %s" % [above, top])
-	_check("vertex budget", verts.size() <= 2400, str(verts.size()))
-	_check("triangle budget", (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= 1600)
+	_t.check("stone vertices leave the envelope", bad == 0, str(bad))
+	_t.check("stone on the entry path", entry == 0, str(entry))
+	_t.check("cap exists and crests at or under 9.2", above > 40 and top <= CAP_HIGH + EPS and top > 8.9, "%s %s" % [above, top])
+	_t.check("vertex budget", verts.size() <= 2400, str(verts.size()))
+	_t.check("triangle budget", (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= 1600)
 	_check_lip(verts, arrays[Mesh.ARRAY_INDEX])
 	_check_cheek(verts, to_barge)
 	# LANDING (4,0), PAD (14,0) and MOSS (-13,0) all lie ahead of the cabin front (X -14.5), so the
@@ -119,10 +114,10 @@ func _run(bay: Node) -> void:
 	var before: Vector3 = mi.global_position
 	var moved := barge.position
 	barge.position += Vector3(3.5, 1.25, -2.0)
-	_check("rides the barge", mi.global_position.is_equal_approx(before + Vector3(3.5, 1.25, -2.0)))
+	_t.check("rides the barge", mi.global_position.is_equal_approx(before + Vector3(3.5, 1.25, -2.0)))
 	barge.position = moved
 	# The workshop dressing survives and is a separate sibling; stone never follows the shutter.
-	_check("workshop sibling kept", barge.has_node("HeroWorkshop"))
+	_t.check("workshop sibling kept", barge.has_node("HeroWorkshop"))
 
 
 func _mutated(verts: PackedVector3Array) -> PackedVector3Array:
@@ -170,7 +165,7 @@ func _check_lip(verts: PackedVector3Array, indices: PackedInt32Array) -> void:
 			if not ys.is_empty():
 				columns.append([z, ys.max() - ys.min()])
 		z += 0.1
-	_check("front lip has columns", columns.size() >= 60, str(columns.size()))
+	_t.check("front lip has columns", columns.size() >= 60, str(columns.size()))
 	if columns.is_empty():
 		return
 	var z_lo: float = columns[0][0]
@@ -188,8 +183,8 @@ func _check_lip(verts: PackedVector3Array, indices: PackedInt32Array) -> void:
 			thin += 1
 	print("moss_shelter_test: lip columns %d, in 1.30..1.60 %d%%, thinnest %.3f, thin outside corners %d" \
 			% [columns.size(), int(100.0 * inside / columns.size()), least, thin])
-	_check("lip 1.30..1.60 m across 70% of the front", inside >= 0.7 * columns.size(), "%d of %d" % [inside, columns.size()])
-	_check("lip at least 1.10 m elsewhere", thin == 0, str(thin))
+	_t.check("lip 1.30..1.60 m across 70% of the front", inside >= 0.7 * columns.size(), "%d of %d" % [inside, columns.size()])
+	_t.check("lip at least 1.10 m elsewhere", thin == 0, str(thin))
 
 
 ## Outer cheek face, elevation: max X per Y row for stone at |Z| > 3.9 ahead of the rear skin, Y up to the neck.
@@ -224,10 +219,10 @@ func _check_cheek(verts: PackedVector3Array, to_barge: Transform3D) -> void:
 		print("moss_shelter_test: cheek %+d rows %d, planes >= %d deg %d, length ratio %.2f, X swing %.2f" \
 				% [int(side), ys.size(), int(CHEEK_MIN_ANGLE), angled, ratio, hi - lo])
 		var tag := "cheek %+d" % int(side)
-		_check(tag + " has fracture rows", ys.size() > CHEEK_MIN_PLANES, str(ys.size()))
-		_check(tag + " oblique fracture planes", angled >= CHEEK_MIN_PLANES, str(angled))
-		_check(tag + " planes unequal", ratio >= CHEEK_MIN_LENGTH_RATIO, "%.2f" % ratio)
-		_check(tag + " edge is not a near-straight line", hi - lo >= CHEEK_MIN_SWING, "%.2f" % (hi - lo))
+		_t.check(tag + " has fracture rows", ys.size() > CHEEK_MIN_PLANES, str(ys.size()))
+		_t.check(tag + " oblique fracture planes", angled >= CHEEK_MIN_PLANES, str(angled))
+		_t.check(tag + " planes unequal", ratio >= CHEEK_MIN_LENGTH_RATIO, "%.2f" % ratio)
+		_t.check(tag + " edge is not a near-straight line", hi - lo >= CHEEK_MIN_SWING, "%.2f" % (hi - lo))
 
 
 func _hits(tris: Array, x: float, z: float) -> Array:

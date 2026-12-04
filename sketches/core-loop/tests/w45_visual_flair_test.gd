@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const T := preload("res://tests/support/t.gd")
 
 # W45 polish unit P4: each shot bit's own shape where it acts, and the verb evolutions' payoffs, in
 # the running game. Real bolts fly through Bolts.step into combat's hit and glance seams, real
@@ -67,8 +68,7 @@ var _game
 var _started := false
 var _frames := 0
 var _done := false
-var _failures := 0
-var _reports := 0
+var _t := T.new("w45_visual_flair_test")
 var _wall: StaticBody3D
 # Every colour a flair line was read in during the run.
 var _seen: Array = []
@@ -78,13 +78,6 @@ func _initialize() -> void:
 	_game = Measurement.MeasurementGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
-
-
-func _report(check: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [check, detail, "PASS" if ok else "FAIL"])
 
 
 func _physics_process(_delta: float) -> bool:
@@ -119,14 +112,12 @@ func _physics_process(_delta: float) -> bool:
 	_check_source()
 	Density.live().reset()
 	FlashGuard.on = false
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("w45_visual_flair_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	var code := _t.verdict()
 	if is_instance_valid(_wall):
 		_wall.free()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return true
 
 
@@ -291,7 +282,7 @@ func _check_pierce() -> void:
 		var streak := _seg_dir(lines[0])
 		ok = _all_colour(lines, ShotBits.TABLE["pierce"]["color"]) and streak.dot(Vector3.FORWARD) > 0.999 and lines.size() == 3
 		detail = "one pierce mark, %d lines in %s, streak %s along the shot" % [lines.size(), lines[0][2], streak]
-	_report("pierce: a streak and chevron along the line, in ledger", ok, detail)
+	_t.check("pierce: a streak and chevron along the line, in ledger", ok, detail)
 
 
 func _check_bounce() -> void:
@@ -311,7 +302,7 @@ func _check_bounce() -> void:
 			and absf((marks[0]["at"] as Vector3).z - wall_z) < 0.5
 		detail = "V at the wall (z %.2f, wall %.2f): back arm %s (want %s), out arm %s (want %s), colour %s" % [
 			(marks[0]["at"] as Vector3).z, wall_z, came, -incoming, left, outgoing, lines[0][2]]
-	_report("bounce: a V on the wall, in arc", ok, detail)
+	_t.check("bounce: a V on the wall, in arc", ok, detail)
 	_combat().bolts.clear()
 
 
@@ -338,7 +329,7 @@ func _check_split() -> void:
 			and absf(absf(angles[0]) - Bolts.SPLIT_ANGLE_DEG) < ANGLE_EPS and absf(absf(angles[1]) - Bolts.SPLIT_ANGLE_DEG) < ANGLE_EPS \
 			and signf(angles[0]) != signf(angles[1])
 		detail = "one split mark, forks at %.1f and %.1f deg, %d lines in %s" % [angles[0], angles[1], lines.size(), lines[0][2]]
-	_report("split: two forks at +/- 18 deg, in brass", ok, detail)
+	_t.check("split: two forks at +/- 18 deg, in brass", ok, detail)
 
 
 func _check_pull() -> void:
@@ -354,7 +345,7 @@ func _check_pull() -> void:
 		ok = _all_colour(lines, ShotBits.TABLE["pull"]["color"]) and tether.dot(want) > 0.999 and tether.dot(Vector3.BACK) < 0.9 \
 			and _flat(head - (marks[0]["at"] as Vector3)).length() > 0.5
 		detail = "tether %s, to the ball %s (not back along the shot %s), colour %s" % [tether, want, Vector3.BACK, lines[0][2]]
-	_report("pull: an arrow from the hit to the ball, in slate", ok, detail)
+	_t.check("pull: an arrow from the hit to the ball, in slate", ok, detail)
 
 
 func _check_heat() -> void:
@@ -369,7 +360,7 @@ func _check_heat() -> void:
 		var rising := lines.all(func(seg): return (seg[1] as Vector3).y > (seg[0] as Vector3).y)
 		ok = _all_colour(lines, heat_color) and lines.size() == 6 and rising and heat_rings == 1
 		detail = "%d ember lines, all rising %s, in %s; combat's own heat ring drawn %d time(s)" % [lines.size(), rising, lines[0][2], heat_rings]
-	_report("heat: rising embers, no second ring, in copper", ok, detail)
+	_t.check("heat: rising embers, no second ring, in copper", ok, detail)
 
 
 # --- 6-8 one tell per hit, and the controls --------------------------------------------------
@@ -377,21 +368,21 @@ func _check_heat() -> void:
 func _check_mixed() -> void:
 	var three := _one_hit(MIXED_SITE, ShotBits.bit("pierce") | ShotBits.bit("split") | ShotBits.bit("heat"))
 	var two := _one_hit(MIXED_SITE + Vector3(0.0, 0.0, 60.0), ShotBits.bit("pull") | ShotBits.bit("heat"))
-	_report("a multi-bit hit draws one shape, the first in NAMES order",
+	_t.check("a multi-bit hit draws one shape, the first in NAMES order",
 		_kinds(three["marks"]) == ["pierce"] and _kinds(two["marks"]) == ["pull"],
 		"pierce+split+heat -> %s; pull+heat -> %s" % [_kinds(three["marks"]), _kinds(two["marks"])])
 
 
 func _check_bare_control() -> void:
 	var hit := _one_hit(CONTROL_SITE, 0)
-	_report("planted control: a bare bolt draws no bit shape", (hit["marks"] as Array).is_empty() and int(hit["sparks"]) > 0
+	_t.check("planted control: a bare bolt draws no bit shape", (hit["marks"] as Array).is_empty() and int(hit["sparks"]) > 0
 		and float(hit["dealt"]) > 0.0, "bits 0: marks %s, sparks %d, dealt %.1f" % [_kinds(hit["marks"]), hit["sparks"], hit["dealt"]])
 
 
 func _check_heavy_control() -> void:
 	var light := _one_hit(CONTROL_SITE + Vector3(0.0, 0.0, 60.0), ShotBits.bit("pull"), LIGHT)
 	var heavy := _one_hit(CONTROL_SITE + Vector3(0.0, 0.0, 120.0), ShotBits.bit("pull"), HEAVY)
-	_report("planted control: a machine that holds draws no pull arrow",
+	_t.check("planted control: a machine that holds draws no pull arrow",
 		_kinds(light["marks"]) == ["pull"] and (heavy["marks"] as Array).is_empty() and float(heavy["dealt"]) > 0.0,
 		"pilot heft %.1f: %s -> %s, %s -> %s (dealt %.1f)" % [PILOT_HEFT, LIGHT, _kinds(light["marks"]), HEAVY, _kinds(heavy["marks"]), heavy["dealt"]])
 
@@ -433,7 +424,7 @@ func _check_grapeshot() -> void:
 			and pop_brighter and pops.size() == 8 and plain_pops == 0
 		detail = "grapeshot forks %.1f / %.1f deg with %d brighter pop lines; plain forks %.1f / %.1f deg with %d" % [
 			tight[0], tight[1], pops.size(), wide[0], wide[1], plain_pops]
-	_report("grapeshot press narrows the fork to +/- 8 deg and pops", ok, detail)
+	_t.check("grapeshot press narrows the fork to +/- 8 deg and pops", ok, detail)
 
 
 # --- 10-11 Hoar Barrel ------------------------------------------------------------------------
@@ -467,11 +458,11 @@ func _check_hoar() -> void:
 			and lines.size() == 3 * Effects.FROST_POINTS and reach > 0.3 and reach < Combat.HOAR_FROST_RADIUS
 		detail = "one ice crystal at the struck point, %.2f m toward the shooter, %d arms reaching %.2f m inside the %.1f m frost ring, %d lines in %s; bit marks %s" % [
 			near_face, Effects.FROST_POINTS, reach, Combat.HOAR_FROST_RADIUS, lines.size(), lines[0][2], hoar["bits"]]
-	_report("hoar barrel lands an ice crystal where the shot struck", ok, detail)
+	_t.check("hoar barrel lands an ice crystal where the shot struck", ok, detail)
 	_hold([])
 	var plain := _record(BALL + HOAR_SITE, Vector3.FORWARD, ShotBits.bit("pierce"))
 	var bare := _frost_after(plain, HOAR_SITE + Vector3(0.0, 0.0, 60.0))
-	_report("planted control: a piercing shot without hoar lands no crystal", (bare["frost"] as Array).is_empty() and bare["bits"] == ["pierce"],
+	_t.check("planted control: a piercing shot without hoar lands no crystal", (bare["frost"] as Array).is_empty() and bare["bits"] == ["pierce"],
 		"crystals %d, bit marks %s" % [(bare["frost"] as Array).size(), bare["bits"]])
 
 
@@ -517,9 +508,9 @@ func _check_fault() -> void:
 			and colours.size() == 2 and pilot in colours and rim_color in colours
 		detail = "committed radius %.2f; darkened pilot rim at %s from detonation to fade, pilot ring (%s) running out %s; colours %s" % [
 			radius, rims, pilot, inners, colours]
-	_report("fault hammer holds a pilot-tinted rim on the committed radius", ok, detail)
+	_t.check("fault hammer holds a pilot-tinted rim on the committed radius", ok, detail)
 	var control := _quakes_after_slam([], at + Vector3(0.0, 0.0, 60.0))
-	_report("planted control: no fault hammer, no aftershock ring", control.is_empty() and not "fault_hammer" in _game.run.parts,
+	_t.check("planted control: no fault hammer, no aftershock ring", control.is_empty() and not "fault_hammer" in _game.run.parts,
 		"quakes %d" % control.size())
 
 
@@ -543,7 +534,7 @@ func _check_cap() -> void:
 	var lines := 0
 	for entry in flair:
 		lines += Effects.flair_lines(entry).size()
-	_report("100 bit tells and 20 crystals stay within their caps", bits.size() == Effects.BIT_CAP and quakes.size() == 1
+	_t.check("100 bit tells and 20 crystals stay within their caps", bits.size() == Effects.BIT_CAP and quakes.size() == 1
 		and crystals.size() == Effects.PAYOFF_CAP and newest.is_equal_approx(BALL + Vector3(0.0, 0.0, 99.0)),
 		"%d bit marks held (cap %d), newest at z %+.0f; %d crystals (cap %d); aftershock still live %d; %d lines drawn" % [bits.size(),
 			Effects.BIT_CAP, newest.z - BALL.z, crystals.size(), Effects.PAYOFF_CAP, quakes.size(), lines])
@@ -565,7 +556,7 @@ func _check_density() -> void:
 	for seg in Effects.flair_lines(payoff):
 		if seg[2] == rim_color:
 			rim = maxf(rim, _flat((seg[0] as Vector3) - BALL).length())
-	_report("the governor thins flair in a crowd, never a committed radius",
+	_t.check("the governor thins flair in a crowd, never a committed radius",
 		is_equal_approx(float(bit["shade"]), float(band["alpha"])) and is_equal_approx(float(bit["span"]), Effects.BIT_LIFE * float(band["lifetime"]))
 		and is_equal_approx(float(bit["size"]), float(band["size"])) and float(payoff["shade"]) <= float(band["alpha"]) + 0.001
 		and is_equal_approx(float(payoff["span"]), Effects.PAYOFF_LIFE * float(band["lifetime"])) and absf(rim - 6.0) < 0.01,
@@ -602,7 +593,7 @@ func _check_reduce_flashes() -> void:
 	var cut := true
 	for i in off.size():
 		cut = cut and is_equal_approx(float(alpha_on[i]), float(alpha_off[i]) * FlashGuard.INFO_SHARE)
-	_report("reduce flashes cuts every flair mark and tones the pop", off.size() == 3 and cut and brightest_on <= FlashGuard.INFO_SHARE + 0.001
+	_t.check("reduce flashes cuts every flair mark and tones the pop", off.size() == 3 and cut and brightest_on <= FlashGuard.INFO_SHARE + 0.001
 		and brightest_off > FlashGuard.INFO_SHARE and pop_on < pop_off and pop_on > brass.get_luminance(),
 		"brightest %.2f off, %.2f on (share %.2f); pop luminance %.3f off, %.3f on, brass %.3f" % [brightest_off, brightest_on,
 			FlashGuard.INFO_SHARE, pop_off, pop_on, brass.get_luminance()])
@@ -611,10 +602,10 @@ func _check_reduce_flashes() -> void:
 
 func _check_never_hazard() -> void:
 	var hazard := _seen.filter(func(c): return c == Palette.HAZARD).size()
-	_report("no flair line is drawn in hazard", hazard == 0 and _seen.size() > 50, "%d lines read, %d in hazard" % [_seen.size(), hazard])
+	_t.check("no flair line is drawn in hazard", hazard == 0 and _seen.size() > 50, "%d lines read, %d in hazard" % [_seen.size(), hazard])
 
 
 func _check_source() -> void:
 	var text := FileAccess.get_file_as_string("res://src/combat/effects.gd")
-	_report("effects.gd names no hazard and makes no words", not text.is_empty() and not "HAZARD" in text and not "Label3D" in text
+	_t.check("effects.gd names no hazard and makes no words", not text.is_empty() and not "HAZARD" in text and not "Label3D" in text
 		and not "Label" in text, "%d characters scanned" % text.length())

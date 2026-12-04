@@ -4,6 +4,7 @@ const Synergies := preload("res://src/build/synergies.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Parts := preload("res://src/build/parts.gd")
+const T := preload("res://tests/support/t.gd")
 
 # SG14 slot growth sweep (W13-INTEGRATION-3.md SG14; comps/gunfire/weapons-and-inscriptions.md:93).
 # The arm is tools/build_sweep.gd --arm=slot_growth. Its rows are one per milestone (worlds one to
@@ -35,8 +36,7 @@ const EPS := 1e-6
 # Six checks: schedule, margins, last-vs-first, pair availability, controls, every trick acts. Any other count fails.
 const EXPECTED_REPORTS := 6
 
-var _failures := 0
-var _reports := 0
+var _t := T.new("slot_growth_sweep_test")
 
 
 func _initialize() -> void:
@@ -44,7 +44,7 @@ func _initialize() -> void:
 	if not tool.has_method("slot_growth_arm") or not tool.has_method("slot_growth_problems"):
 		# Red until the arm exists: every check reports, so the count still holds.
 		for label in ["schedule (a)", "pair margins (b)", "last vs first (c)", "pair availability", "controls fire", "every trick acts (d)"]:
-			_report(label, false, "tools/build_sweep.gd has no slot_growth_arm yet")
+			_t.check(label, false, "tools/build_sweep.gd has no slot_growth_arm yet")
 	else:
 		var rows: Array = tool.call("slot_growth_arm")
 		_check_schedule(rows)
@@ -53,18 +53,8 @@ func _initialize() -> void:
 		_check_pair_availability(rows)
 		_check_tricks_act()
 		_check_controls(tool)
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("slot_growth_sweep_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	print("%s %s: %s" % ["PASS" if ok else "FAIL", label, detail])
-	if not ok:
-		_failures += 1
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	quit(_t.verdict())
 
 
 func _check_schedule(rows: Array) -> void:
@@ -79,7 +69,7 @@ func _check_schedule(rows: Array) -> void:
 	for i in range(1, slots.size()):
 		if slots[i] < slots[i - 1]:
 			never_down = false
-	_report("schedule (a)", rows.size() == 3 and worlds == [1, 2, 3] and slots == expected and never_down
+	_t.check("schedule (a)", rows.size() == 3 and worlds == [1, 2, 3] and slots == expected and never_down
 		and slots.size() > 0 and slots[-1] == UpgradeTree.DEPTHS,
 		"worlds %s, slots %s (depth cap %s, DEPTHS %d), never falls %s"
 			% [worlds, slots, expected, UpgradeTree.DEPTHS, never_down])
@@ -97,19 +87,19 @@ func _check_margins(rows: Array) -> void:
 		margins.append(snappedf(m, 0.001))
 		if m < MARGIN_MIN - EPS or m > MARGIN_MAX + EPS:
 			bad.append("world %d margin %.3f" % [int(row["world"]), m])
-	_report("pair margins (b)", paired_rows == rows.size() and rows.size() > 0 and bad.is_empty(),
+	_t.check("pair margins (b)", paired_rows == rows.size() and rows.size() > 0 and bad.is_empty(),
 		"%d of %d milestones have a pair; margins %s against band %d%% to %d%%; out of band %s"
 			% [paired_rows, rows.size(), margins, int(MARGIN_MIN * 100), int(MARGIN_MAX * 100), bad])
 
 
 func _check_last_vs_first(rows: Array) -> void:
 	if rows.size() < 2:
-		_report("last vs first (c)", false, "fewer than two milestones")
+		_t.check("last vs first (c)", false, "fewer than two milestones")
 		return
 	var first_best := float(rows[0]["best"])
 	var last_best := float(rows[-1]["best"])
 	var ratio := last_best / maxf(first_best, EPS)
-	_report("last vs first (c)", ratio >= 1.0 - EPS and ratio <= RATIO_MAX + EPS,
+	_t.check("last vs first (c)", ratio >= 1.0 - EPS and ratio <= RATIO_MAX + EPS,
 		"first best %.2f, last best %.2f, ratio %.2fx (limit %sx)" % [first_best, last_best, ratio, RATIO_MAX])
 
 
@@ -118,7 +108,7 @@ func _check_pair_availability(rows: Array) -> void:
 	for row in rows:
 		named = maxi(named, int(row.get("named_pairs", 0)))
 	var called: int = Synergies.ROWS.keys().filter(func(id): return not Synergies.callout(id).is_empty()).size()
-	_report("pair availability", named == called and rows.size() > 0,
+	_t.check("pair availability", named == called and rows.size() > 0,
 		"%d of %d tricks with a callout pair have its first part and another piece of its maker in the legal pool" % [named, called])
 
 
@@ -136,7 +126,7 @@ func _check_controls(tool: Script) -> void:
 	# can measure below zero, because the paired greedy spends the slot the substitute fills.
 	var nul: Dictionary = tool.call("slot_growth_null", UpgradeTree.DEPTHS)
 	var null_ok := String(nul["row"]) != "" and float(nul["margin"]) <= NULL_MAX + EPS
-	_report("controls fire", caught_dec.size() > 0 and caught_band.size() > 0 and caught_ratio.size() > 0
+	_t.check("controls fire", caught_dec.size() > 0 and caught_band.size() > 0 and caught_ratio.size() > 0
 		and clean_problems.is_empty() and null_ok,
 		"falling slots -> %s; out-of-band margin -> %s; 7x last-vs-first -> %s; clean planted rows -> %s; null pair %s margin %.1f%% (no gain above %d%%)"
 			% [caught_dec, caught_band, caught_ratio, clean_problems, nul["row"],
@@ -193,5 +183,5 @@ func _check_tricks_act() -> void:
 	var before := _build_of(planted)
 	planted.fold_row({"name": "Planted", "maker": "fleet_surplus", "tags": ["speed"], "text": ""})
 	var caught := _build_of(planted) == before
-	_report("every trick acts (d)", idle.is_empty() and caught,
+	_t.check("every trick acts (d)", idle.is_empty() and caught,
 		"%d tricks folded awake and asleep; no difference for %s; planted empty row caught %s" % [Synergies.ROWS.size(), idle, caught])

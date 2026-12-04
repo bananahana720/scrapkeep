@@ -3,6 +3,7 @@ extends SceneTree
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const Director := preload("res://src/world/director.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The survival count's rule (BACKLOG W1-101), judged on the pure module with no scene:
 # (a) the opening counts add one kind of machine each, every machine is one the director knows,
@@ -34,8 +35,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 const DT := 0.1
 const EXPECTED_REPORTS := 13
 
-var _failures := 0
-var _reports := 0
+var _t := T.new("survival_count_test")
 
 
 func _initialize() -> void:
@@ -50,18 +50,8 @@ func _initialize() -> void:
 	_ring()
 	_flood()
 	_moves()
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("survival_count_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
-
-
-func _report(name: String, ok: bool, detail := "") -> void:
-	_reports += 1
-	if not ok:
-		_failures += 1
-	print("%s %s%s" % ["PASS" if ok else "FAIL", name, "" if detail == "" else ": " + detail])
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	quit(_t.verdict())
 
 
 func _kinds(pack: Array) -> int:
@@ -102,7 +92,7 @@ func _opening() -> void:
 		for kind in pack:
 			ok = ok and kind in Director.KIND_NAMES
 	ok = ok and rule.pack(0).is_empty()
-	_report("(a) counts 1 to 5 hold 1 to 5 kinds the director knows", ok, str(rule.pack(5)))
+	_t.check("(a) counts 1 to 5 hold 1 to 5 kinds the director knows", ok, str(rule.pack(5)))
 
 
 func _gate_banks() -> void:
@@ -115,7 +105,7 @@ func _gate_banks() -> void:
 	var shut := SurvivalCount.new()
 	_clear_to(shut, 3)
 	var closed: Array = _until(shut, 0, 5.2)
-	_report("(b) the gate stays open 5 s and leaving banks count 3's pay", open_at_start and still_open and paid == rule.pay(3) and paid["rarities"] == ["rare"] and rule.done and closed[0] == "count" and not shut.gate_open, "%s after %.1f s, %s" % [closed[0], closed[1], paid])
+	_t.check("(b) the gate stays open 5 s and leaving banks count 3's pay", open_at_start and still_open and paid == rule.pay(3) and paid["rarities"] == ["rare"] and rule.done and closed[0] == "count" and not shut.gate_open, "%s after %.1f s, %s" % [closed[0], closed[1], paid])
 
 
 func _shut_gate_pays_nothing() -> void:
@@ -123,7 +113,7 @@ func _shut_gate_pays_nothing() -> void:
 	rule.begin()
 	rule.step(DT, 3)
 	var paid: Dictionary = rule.leave()
-	_report("(c) leaving with the gate shut banks nothing and the count goes on", paid.is_empty() and not rule.done and rule.count == 1)
+	_t.check("(c) leaving with the gate shut banks nothing and the count goes on", paid.is_empty() and not rule.done and rule.count == 1)
 
 
 func _staying_pays_more() -> void:
@@ -142,7 +132,7 @@ func _staying_pays_more() -> void:
 		last = worth
 		var next: Array = _until(rule, 0, 6.0)
 		ok = ok and next[0] == "count" and rule.count == n + 1
-	_report("(d) staying brings the next count and no count pays less", ok, "reached count %d" % rule.count)
+	_t.check("(d) staying brings the next count and no count pays less", ok, "reached count %d" % rule.count)
 
 
 func _pile() -> void:
@@ -155,7 +145,7 @@ func _pile() -> void:
 	var opened: String = rule.step(DT, 0)
 	var paid: Dictionary = rule.leave()
 	ok = ok and opened == "gate" and rule.cleared == 2 and paid == rule.pay(2)
-	_report("(e) an uncleared count piles at 25 s, and a clear after it pays count 2", ok, "%s then %s" % [piled[0], opened])
+	_t.check("(e) an uncleared count piles at 25 s, and a clear after it pays count 2", ok, "%s then %s" % [piled[0], opened])
 
 
 func _no_last_count() -> void:
@@ -166,7 +156,7 @@ func _no_last_count() -> void:
 	# The extra rogue machines arrive on every third count past the opening five: none at 6 and 7, one from 8, two from 11.
 	var rogues := func(n: int) -> int: return rule.pack(n).count("reactor_relic")
 	ok = ok and rogues.call(5) == 1 and rogues.call(7) == 1 and rogues.call(8) == 2 and rogues.call(10) == 2 and rogues.call(11) == 3
-	_report("(f) there is no last count", ok, "count 10 is x%.2f" % rule.strength(10))
+	_t.check("(f) there is no last count", ok, "count 10 is x%.2f" % rule.strength(10))
 
 
 func _grades() -> void:
@@ -178,7 +168,7 @@ func _grades() -> void:
 	for n in range(1, 8):
 		ok = ok and not ("relic" in rule.pay(n)["rarities"])
 	ok = ok and (rule.pay(8)["rarities"] as Array).count("relic") == 1 and (rule.pay(11)["rarities"] as Array).count("relic") == 1 and (rule.pay(12)["rarities"] as Array).count("relic") == 2
-	_report("(g) every roll is a known grade; a relic at counts 8 and 12, none under 8", ok, str(rule.pay(8)))
+	_t.check("(g) every roll is a known grade; a relic at counts 8 and 12, none under 8", ok, str(rule.pay(8)))
 
 
 func _forfeit() -> void:
@@ -186,7 +176,7 @@ func _forfeit() -> void:
 	_clear_to(rule, 2)
 	var open: bool = rule.gate_open
 	var best: int = rule.forfeit()
-	_report("(h) a forfeit during an open gate pays nothing and keeps the best count", open and best == 2 and rule.done and rule.leave().is_empty() and rule.step(DT, 0) == "")
+	_t.check("(h) a forfeit during an open gate pays nothing and keeps the best count", open and best == 2 and rule.done and rule.leave().is_empty() and rule.step(DT, 0) == "")
 
 
 func _ring() -> void:
@@ -196,13 +186,13 @@ func _ring() -> void:
 	rule.step(DT, 4)
 	var shut: bool = not rule.gate_open
 	var paid: Dictionary = rule.leave()
-	_report("(i) the camp ring is left at any time for a record", shut and paid == {"record": 1}, str(paid))
+	_t.check("(i) the camp ring is left at any time for a record", shut and paid == {"record": 1}, str(paid))
 
 
 func _flood() -> void:
 	var rule := SurvivalCount.new()
 	var ok: bool = is_zero_approx(rule.hazard(1)["level"]) and is_equal_approx(rule.hazard(3)["level"], 2.0) and is_equal_approx(rule.hazard(9)["level"], 4.0) and rule.hazard(1)["kind"] == "flood"
-	_report("(j) the flood rises a metre a count to four", ok)
+	_t.check("(j) the flood rises a metre a count to four", ok)
 
 
 func _moves() -> void:
@@ -230,7 +220,7 @@ func _moves() -> void:
 	ok = ok and absf(muster.ground().distance_to(landed) - radius * 2.0) < 0.01
 	muster.step(lap * 0.5, 3)
 	ok = ok and muster.ground().distance_to(landed) < 0.01
-	_report("(k) a still ground stays put; a looping ground sets off ahead and comes back each lap", ok, "first second moved %s" % first)
+	_t.check("(k) a still ground stays put; a looping ground sets off ahead and comes back each lap", ok, "first second moved %s" % first)
 	var tight: Array = loop["tighter_m"]
 	var ways := SurvivalCount.ways("muster")
 	ok = ways == [radius, -radius, float(tight[0]), -float(tight[0]), float(tight[1]), -float(tight[1]), 0.0]
@@ -261,7 +251,7 @@ func _moves() -> void:
 	var still := SurvivalCount.new(1, "yard")
 	still.begin(landed, heading, func(_lap: PackedVector2Array) -> bool: return true)
 	ok = ok and still.way == 0.0
-	_report("(l) ways: right, left, tighter, hold, each taken when the laps before it do not fit; left sets off ahead too; tighter keeps the pace", ok, "ways %s" % [ways])
+	_t.check("(l) ways: right, left, tighter, hold, each taken when the laps before it do not fit; left sets off ahead too; tighter keeps the pace", ok, "ways %s" % [ways])
 	ok = true
 	for way in ways:
 		var course := SurvivalCount.course(landed, heading, way)
@@ -275,7 +265,7 @@ func _moves() -> void:
 		for i in course.size():
 			ok = ok and is_equal_approx(course[i].distance_to(centre_w), absf(way))
 			ok = ok and course[i].distance_to(course[(i + 1) % course.size()]) <= SurvivalCount.COURSE_STEP_M + 0.001
-	_report("(m) a course starts on the landing, keeps to its circle in short steps and is where the ground goes", ok)
+	_t.check("(m) a course starts on the landing, keeps to its circle in short steps and is where the ground goes", ok)
 
 
 # A muster begun on its way number `refused`: the laps of the ways before it are refused.

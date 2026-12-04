@@ -5,6 +5,7 @@ const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Evidence limit: geometry and timing only. A straight run at cruise is assumed; the
 # ball's acceleration, turning and the fight's other bodies are not modelled.
@@ -12,7 +13,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const COMMITS := 200
 const CENTER := Vector3(3.0, 0.0, -2.0)
 
-var _failures := 0
+var _t := T.new("mind_attack_families_test")
 
 
 func _initialize() -> void:
@@ -77,18 +78,17 @@ func _initialize() -> void:
 			if any_hit:
 				ball_hit += 1
 
-	_report("cruise read from tuning", cruise > 0.0, "cruise %.2f" % cruise)
-	_report("every warn >= %.1f and Hazard.MIN_WARN" % MindAttacks.WARN_FLOOR, low_warn == 0, "%d low, min %.2f" % [low_warn, min_warn])
-	_report("every region inside FLOOR_R", off_floor == 0, "%d off the floor" % off_floor)
-	_report("escape_point never null", nulls == 0, "%d null" % nulls)
-	_report("no live Hazard contains the escape", contained == 0 and hazards > 0, "%d of %d hazards" % [contained, hazards])
-	_report("plate hit_mult floor >= 1/%.1f for every verb" % MindAttacks.BRACE_MULT, mult_low == 0, "%d low" % mult_low)
-	_report("phase k never emits a family above k", above_phase == 0, "%d above" % above_phase)
-	_report("phase cap is the boss phase count", MindAttacks.exposed(99).size() == MindAttacks.phase_cap(), "")
+	_t.check("cruise read from tuning", cruise > 0.0, "cruise %.2f" % cruise)
+	_t.check("every warn >= %.1f and Hazard.MIN_WARN" % MindAttacks.WARN_FLOOR, low_warn == 0, "%d low, min %.2f" % [low_warn, min_warn])
+	_t.check("every region inside FLOOR_R", off_floor == 0, "%d off the floor" % off_floor)
+	_t.check("escape_point never null", nulls == 0, "%d null" % nulls)
+	_t.check("no live Hazard contains the escape", contained == 0 and hazards > 0, "%d of %d hazards" % [contained, hazards])
+	_t.check("plate hit_mult floor >= 1/%.1f for every verb" % MindAttacks.BRACE_MULT, mult_low == 0, "%d low" % mult_low)
+	_t.check("phase k never emits a family above k", above_phase == 0, "%d above" % above_phase)
+	_t.check("phase cap is the boss phase count", MindAttacks.exposed(99).size() == MindAttacks.phase_cap(), "")
 	print("mind_attack_families_test: stats min_warn %.2f min_escape_margin %.2f m ball_threatened %d/%d hazards %d" \
 			% [min_warn, min_margin, ball_hit, COMMITS * MindAttacks.FAMILIES.size(), hazards])
-	print("mind_attack_families_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	quit(0 if _failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _on_floor(d: Dictionary) -> bool:
@@ -105,12 +105,6 @@ func _on_floor(d: Dictionary) -> bool:
 		"annulus", "sector":
 			return _flat(d["at"] - CENTER).length() < 1e-4 and d["band"].x >= 0.0 and d["band"].y <= R
 	return false
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("  %s %s%s" % ["ok  " if ok else "FAIL", label, "" if detail.is_empty() else " (%s)" % detail])
 
 
 static func _flat(v: Vector3) -> Vector3:

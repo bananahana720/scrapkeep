@@ -4,6 +4,7 @@ const StageMap := preload("res://src/world/stage_map.gd")
 const Bay := preload("res://src/world/bay.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
+const T := preload("res://tests/support/t.gd")
 # 2026-10-09 swap-wave 12-F bay: fixture re-recorded once after both swaps. The jukebox cabinet and grille boxes and the
 # barge hull box and four jet cylinders gave way to the RecipeProps views of moss_jukebox and moss_hover_barge
 # (bay.gd _build_toys, _build_deck); colliders and every other geometry row are unchanged.
@@ -14,7 +15,7 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # Record both with GPW_RECORD_BASELINE=1 PIN_RECORD=1.
 const BASELINE := "res://tests/fixtures/dress_gpw_geometry.json"
 const GEOMETRY_PIN := "res://tests/fixtures/pins/dress_gpw.pin"
-var _failures := 0
+var _t := T.new("dress_gpw_test")
 
 
 func _initialize() -> void:
@@ -45,7 +46,7 @@ func _run() -> void:
 	# JSON decodes integers as floats, including layer and surface counts.
 	snapshot = JSON.parse_string(JSON.stringify(snapshot))
 	var geometry_same: bool = snapshot == expected and pin_error.is_empty()
-	_check("geometry count and transforms", geometry_same)
+	_t.check("geometry count and transforms", geometry_same)
 	if not geometry_same and expected is Array:
 		for k in mini(snapshot.size(), expected.size()):
 			if snapshot[k] != expected[k]:
@@ -57,38 +58,31 @@ func _run() -> void:
 	var concrete_faces := 0
 	for mesh in meshes:
 		var mat: Material = mesh.material_override
-		_check("no checker at " + str(mesh.name), not (mat is StandardMaterial3D and mat.uv1_triplanar and mat.albedo_texture != null))
+		_t.check("no checker at " + str(mesh.name), not (mat is StandardMaterial3D and mat.uv1_triplanar and mat.albedo_texture != null))
 		if mat is ShaderMaterial and mat.resource_name.begins_with("gpw_"):
 			dressed += 1
-			_check("Godot compiles four surface uniforms", mat.shader.get_shader_uniform_list().size() == 4)
+			_t.check("Godot compiles four surface uniforms", mat.shader.get_shader_uniform_list().size() == 4)
 			if int(mat.get_shader_parameter("surface_kind")) == 0:
 				concrete_faces += 1
 				var color: Color = mat.get_shader_parameter("base_color")
-				_check("verdigris hue 165-185 degrees", color.h * 360.0 >= 165.0 and color.h * 360.0 <= 185.0)
-				_check("verdigris wash is dominant", color == Palette.VERDIGRIS and float(mat.get_shader_parameter("chip_width")) <= 0.08)
+				_t.check("verdigris hue 165-185 degrees", color.h * 360.0 >= 165.0 and color.h * 360.0 <= 185.0)
+				_t.check("verdigris wash is dominant", color == Palette.VERDIGRIS and float(mat.get_shader_parameter("chip_width")) <= 0.08)
 				var bounds: Vector3 = mat.get_shader_parameter("half_extents")
 				var chip: float = mat.get_shader_parameter("chip_width")
 				var face_area := bounds.x * bounds.y
 				var washed_area := maxf(bounds.x - chip, 0.0) * maxf(bounds.y - chip, 0.0)
-				_check("over 95 percent of slab face retains hue", washed_area / face_area > 0.95)
+				_t.check("over 95 percent of slab face retains hue", washed_area / face_area > 0.95)
 				var code: String = mat.shader.code
-				_check("concrete shader preserves tint away from chips", code.contains("vec3 paint = base_color.rgb * COLOR.rgb;") and code.contains("finish = paint * (0.86 + wash * 0.19 + aggregate * 0.08 - seams * 0.17 - holes * 0.30);") and code.contains("finish = mix(finish, vec3(0.37, 0.39, 0.35), chips * 0.72);") and code.contains("ALBEDO = finish;"))
+				_t.check("concrete shader preserves tint away from chips", code.contains("vec3 paint = base_color.rgb * COLOR.rgb;") and code.contains("finish = paint * (0.86 + wash * 0.19 + aggregate * 0.08 - seams * 0.17 - holes * 0.30);") and code.contains("finish = mix(finish, vec3(0.37, 0.39, 0.35), chips * 0.72);") and code.contains("ALBEDO = finish;"))
 	# W1-23: the bay's props wear bay_kit.glb, so only the three pylon walls are concrete faces and the bay's
 	# painted marks (mats, pad, chevrons, deck line) are what the surface kit still dresses (was 4 and 30).
-	_check("three walls dressed", concrete_faces == 3)
-	_check("both families dressed", dressed >= 8)
+	_t.check("three walls dressed", concrete_faces == 3)
+	_t.check("both families dressed", dressed >= 8)
 	var yard_wall := bay.get_node("Barge/YardWall")
-	_check("the bay yard wall wears its model", yard_wall.get_child(1) is MeshInstance3D and not yard_wall.get_child(1).mesh is PrimitiveMesh)
+	_t.check("the bay yard wall wears its model", yard_wall.get_child(1) is MeshInstance3D and not yard_wall.get_child(1).mesh is PrimitiveMesh)
 	print("gpw geometry: %d nodes %s; %d meshes; %d dressed" % [snapshot.size(), "unchanged" if geometry_same else "DIFFER", meshes.size(), dressed])
 	scene.free()
-	print("dress_gpw_test: " + ("PASS" if _failures == 0 else "FAIL"))
-	quit(0 if _failures == 0 else 1)
-
-
-func _check(label: String, ok: bool) -> void:
-	if not ok:
-		_failures += 1
-		print(label + " -> FAIL")
+	quit(_t.verdict())
 
 
 # rows gets each geometry node's exact fields; geometry gets its floats, row for row.

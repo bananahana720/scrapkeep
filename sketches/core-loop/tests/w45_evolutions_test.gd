@@ -13,6 +13,7 @@ const ElementField := preload("res://src/build/element_field.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The three verb evolutions (design-v3/ABILITY-MUTATIONS.md section 7 D, W45-B2 unit U8) in the
 # running game: real builds through run.add_part, real weapon records from combat._fire, real
@@ -59,8 +60,7 @@ const PILOT_HEFT := 2.0
 var _game
 var _started := false
 var _done := false
-var _failures := 0
-var _reports := 0
+var _t := T.new("w45_evolutions_test")
 # Pools of water the field reads: {centre, radius}.
 var _pools: Array = []
 
@@ -69,13 +69,6 @@ func _initialize() -> void:
 	_game = Measurement.MeasurementGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
-
-
-func _report(check: String, ok: bool, detail: String) -> void:
-	_reports += 1
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [check, detail, "PASS" if ok else "FAIL"])
 
 
 func _physics_process(_delta: float) -> bool:
@@ -97,12 +90,10 @@ func _physics_process(_delta: float) -> bool:
 	_check_fault()
 	_check_fault_ice_and_props()
 	_check_fault_reset_and_control()
-	if _reports != EXPECTED_REPORTS:
-		_failures += 1
-		print("FAIL report count: %d of %d checks reported (a check died mid-way)" % [_reports, EXPECTED_REPORTS])
-	print("w45_evolutions_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	_t.eq("every check reported", _t.checks, EXPECTED_REPORTS)
+	var code := _t.verdict()
 	_game.free()
-	quit(0 if _failures == 0 else 1)
+	quit(code)
 	return true
 
 
@@ -232,14 +223,14 @@ func _check_data() -> void:
 				or Synergies.ROWS[Synergies.evolution_of(into)]["maker"] != want[into][2] \
 				or not want[into][0].all(func(id): return Parts.row(id).get("maker", "") == want[into][2]):
 			wrong.append(into)
-	_report("seven evolutions, three new pairs", Synergies.EVOLUTIONS.size() == 7 and Parts.EVOLVED.size() == 7 and wrong.is_empty(),
+	_t.check("seven evolutions, three new pairs", Synergies.EVOLUTIONS.size() == 7 and Parts.EVOLVED.size() == 7 and wrong.is_empty(),
 		"%d evolutions, %d evolved rows, wrong %s" % [Synergies.EVOLUTIONS.size(), Parts.EVOLVED.size(), wrong])
 	var pooled: Array = []
 	for cls in ["sable", "rivet", "kest"]:
 		for id in Parts.offer_pool(cls, ItemGen.RARITIES):
 			if id in Parts.VERB_EVOLVED:
 				pooled.append(id)
-	_report("weight 0, never offered", ItemGen.RARITY["evolved"]["weight"] == 0.0 and pooled.is_empty()
+	_t.check("weight 0, never offered", ItemGen.RARITY["evolved"]["weight"] == 0.0 and pooled.is_empty()
 		and Parts.VERB_EVOLVED.all(func(id): return Parts.def(id).rarity == "evolved" and not id in Parts.ids()),
 		"evolved weight %s, pooled %s" % [ItemGen.RARITY["evolved"]["weight"], pooled])
 	var known := func(part_id: String) -> bool: return Parts.has(part_id)
@@ -248,7 +239,7 @@ func _check_data() -> void:
 	var from := Synergies.EVOLVED_FROM.duplicate()
 	from["planted"] = "shrapnel_bloom"
 	var refused: Array = Synergies.evolution_problems(planted, from, known)
-	_report("no shared ingredient", Synergies.evolution_problems(Synergies.EVOLUTIONS, Synergies.EVOLVED_FROM, known).is_empty()
+	_t.check("no shared ingredient", Synergies.evolution_problems(Synergies.EVOLUTIONS, Synergies.EVOLVED_FROM, known).is_empty()
 		and refused.size() == 2, "live table clean; planted pair sharing pin_setter with an unknown part refused %s" % [refused])
 	# Shot bits: each verb row adds none, so holding it alone carries none and adding it to its
 	# ingredients changes nothing. Planted: the same row without "bits": [] adds its tag bits.
@@ -267,7 +258,7 @@ func _check_data() -> void:
 	var bare := Parts.EVOLVED["fault_hammer"].duplicate()
 	bare.erase("bits")
 	var planted_bits: int = PartDef.from_row("planted", bare).bits
-	_report("verb rows add no shot bit", added.is_empty() and planted_bits != 0,
+	_t.check("verb rows add no shot bit", added.is_empty() and planted_bits != 0,
 		"problems %s; planted fault_hammer row without \"bits\": [] carries %s" % [added, ShotBits.names(planted_bits)])
 	var long_cards: Array = []
 	for into in Parts.VERB_EVOLVED:
@@ -275,7 +266,7 @@ func _check_data() -> void:
 		if not _card_ok(d.verb, d.text, String(Synergies.ROWS[Synergies.evolution_of(into)]["name"])):
 			long_cards.append([into, d.verb, d.text])
 	var nine := "Splits fly tight and knock machines back. From Shrapnel Bloom."
-	_report("card words", long_cards.is_empty() and not _card_ok("Splits fly tight", nine, "Shrapnel Bloom")
+	_t.check("card words", long_cards.is_empty() and not _card_ok("Splits fly tight", nine, "Shrapnel Bloom")
 		and not _card_ok("Splits fly tight", "Tight splits knock machines... From Shrapnel Bloom.", "Shrapnel Bloom"),
 		"verb at most 6 words, text at most 8 ending on its trick, no ellipsis; over %s; planted nine-word and clipped texts refused" % [long_cards])
 
@@ -294,7 +285,7 @@ func _check_grapeshot() -> void:
 	var stamped := _pressed()
 	var proc := _pressed("item_proc")
 	var slam_share := Augments.SLAM_KNOCK * Combat.GRAPESHOT_KNOCK_SHARE
-	_report("grapeshot stamps the weapon press", held_grape and float(stamped.get("split_angle_deg", -1.0)) == Combat.GRAPESHOT_ANGLE_DEG
+	_t.check("grapeshot stamps the weapon press", held_grape and float(stamped.get("split_angle_deg", -1.0)) == Combat.GRAPESHOT_ANGLE_DEG
 		and float(stamped.get("split_knock", -1.0)) == maxf(float(p.knock), slam_share) and not proc.has("split_angle_deg"),
 		"granted %s; press angle %s knock %s (shot knock %.1f, slam share %.1f); proc record keys %s" % [held_grape,
 			stamped.get("split_angle_deg"), stamped.get("split_knock"), p.knock, slam_share, proc.has("split_angle_deg")])
@@ -302,23 +293,23 @@ func _check_grapeshot() -> void:
 	_hold(["cross_split", "hairline_fracture"])
 	var plain_record := _pressed()
 	var plain := _split_flight(plain_record, GRAPE_SITE + Vector3(0.0, 0.0, 120.0))
-	_report("children fly at +/- 8 deg", _angles_are(grape["angles"], Combat.GRAPESHOT_ANGLE_DEG),
+	_t.check("children fly at +/- 8 deg", _angles_are(grape["angles"], Combat.GRAPESHOT_ANGLE_DEG),
 		"grapeshot children %s deg off the parent's line" % [grape["angles"]])
-	_report("planted control: without the evolution, +/- 18 deg", _angles_are(plain["angles"], Bolts.SPLIT_ANGLE_DEG)
+	_t.check("planted control: without the evolution, +/- 18 deg", _angles_are(plain["angles"], Bolts.SPLIT_ANGLE_DEG)
 		and not plain_record.has("split_angle_deg") and not "grapeshot_press" in _game.run.parts,
 		"cross split + hairline fracture (both Redjaw, no evolution) children %s deg" % [plain["angles"]])
-	_report("children knock 0.5 x the slam's knock", grape["kid_knock"].all(func(k): return is_equal_approx(float(k), slam_share))
+	_t.check("children knock 0.5 x the slam's knock", grape["kid_knock"].all(func(k): return is_equal_approx(float(k), slam_share))
 		and slam_share > float(p.knock) and plain["kid_knock"].all(func(k): return is_equal_approx(float(k), float(p.knock))),
 		"grapeshot kid knock %s, plain kid knock %s, shot knock %.1f" % [grape["kid_knock"], plain["kid_knock"], p.knock])
-	_report("the struck machine is shoved that hard", grape["struck_knock"].size() == 2 and plain["struck_knock"].size() == 2
+	_t.check("the struck machine is shoved that hard", grape["struck_knock"].size() == 2 and plain["struck_knock"].size() == 2
 		and grape["struck_knock"].all(func(k): return float(k) > float(plain["struck_knock"].max()) * 3.0),
 		"machines on the children's lines shoved %s with grapeshot, %s without" % [grape["struck_knock"], plain["struck_knock"]])
-	_report("family stays three bolts", grape["fired"] == 3 and plain["fired"] == 3 and grape["kids_spent_split"],
+	_t.check("family stays three bolts", grape["fired"] == 3 and plain["fired"] == 3 and grape["kids_spent_split"],
 		"grapeshot flight fired %d, plain %d; children hold split spent %s" % [grape["fired"], plain["fired"], grape["kids_spent_split"]])
 	var loud := {"dir": Vector3.FORWARD, "max_dist": 30.0, "damage": 10.0, "bits": ShotBits.bit("split"), "spent": 0, "knock": 20.0,
 		"split_knock": 13.0, "split_angle_deg": 8.0}
 	var kids: Array = Bolts.split_children(loud, Vector3.ZERO, 1, 0.0)
-	_report("never below the shot's own knock", kids.size() == 2 and kids.all(func(k): return float(k["knock"]) == 20.0),
+	_t.check("never below the shot's own knock", kids.size() == 2 and kids.all(func(k): return float(k["knock"]) == 20.0),
 		"a 20-knock shot's children knock %s" % [kids.map(func(k): return k["knock"])])
 
 
@@ -365,7 +356,7 @@ func _hoar_record() -> Dictionary:
 
 func _check_hoar_dry() -> void:
 	var record := _hoar_record()
-	_report("hoar marks a piercing weapon press", "hoar_barrel" in _game.run.parts and bool(record.get("hoar", false))
+	_t.check("hoar marks a piercing weapon press", "hoar_barrel" in _game.run.parts and bool(record.get("hoar", false))
 		and ShotBits.has(int(record["bits"]), ShotBits.bit("pierce")), "granted %s, marked %s, bits %s" % ["hoar_barrel" in _game.run.parts,
 			record.get("hoar", false), ShotBits.names(int(record["bits"]))])
 	var field = _field()
@@ -377,7 +368,7 @@ func _check_hoar_dry() -> void:
 	var rings_before := _rings(2.0)
 	_combat().bolts.fire(_aimed(record, origin))
 	_step([hit, near, far])
-	_report("dry ground: a 2 m frost patch, drawn", field.status_of(hit) == "frost" and field.status_of(near) == "frost"
+	_t.check("dry ground: a 2 m frost patch, drawn", field.status_of(hit) == "frost" and field.status_of(near) == "frost"
 		and field.status_of(far) == "" and _rings(2.0) > rings_before and field.slab_count() == slabs_before and _dealt(near) == 0.0,
 		"struck %s, 1.8 m %s, 3.2 m '%s'; 2 m frost rings %d to %d; slabs %d to %d" % [field.status_of(hit), field.status_of(near),
 			field.status_of(far), rings_before, _rings(2.0), slabs_before, field.slab_count()])
@@ -396,11 +387,11 @@ func _check_hoar_wet() -> void:
 	_flood(WET_SITE)
 	var origin := BALL + WET_SITE
 	var made := _wet_run(record, origin, false)
-	_report("over water the patch freezes and is spared", made["slabs"] == 1 and made["status"] == "frost" and made["burst"] == 0.0,
+	_t.check("over water the patch freezes and is spared", made["slabs"] == 1 and made["status"] == "frost" and made["burst"] == 0.0,
 		"slabs after the shot %d, struck machine %s, item_proc dealt %.1f" % [made["slabs"], made["status"], made["burst"]])
 	field.clear()
 	var forgot := _wet_run(record, origin, true)
-	_report("planted control: a shot that forgets its own slab bursts it", forgot["slabs"] == 0 and forgot["burst"] > 0.0,
+	_t.check("planted control: a shot that forgets its own slab bursts it", forgot["slabs"] == 0 and forgot["burst"] > 0.0,
 		"slabs after the forgetful shot %d, item_proc dealt %.1f" % [forgot["slabs"], forgot["burst"]])
 	field.clear()
 	_pools.clear()
@@ -449,23 +440,23 @@ func _check_hoar_crossing() -> void:
 	field.shard_cone.disconnect(heard)
 	var drawn: Node3D = cones[0]["node"] if not cones.is_empty() else null
 	var cone_at: Vector3 = drawn.global_position if drawn != null else Vector3.INF
-	_report("a crossed slab bursts with no machine on it", placed == 1 and field.slab_count() == 0 and cones.size() == 1
+	_t.check("a crossed slab bursts with no machine on it", placed == 1 and field.slab_count() == 0 and cones.size() == 1
 		and Vector2(cone_at.x - centre.x, cone_at.z - centre.z).length() < 0.01 and drawn.get_parent() == field
 		and (cones[0]["struck"] as Array) == [ahead],
 		"slabs %d to %d; cones %d drawn at %s (slab centre %s), struck %s" % [placed, field.slab_count(), cones.size(), cone_at, centre,
 			(cones[0]["struck"] as Array).size() if not cones.is_empty() else -1])
-	_report("the cone strikes 20 x the shatter dial ahead, as item_proc", is_equal_approx(_dealt(ahead), want)
+	_t.check("the cone strikes 20 x the shatter dial ahead, as item_proc", is_equal_approx(_dealt(ahead), want)
 		and is_equal_approx(_item_proc() - before, want) and scale == float(Synergies.ROWS["shatter_crew"]["dials"]["shatter_damage"])
 		and is_equal_approx(float(_combat().delivered_damage()["by_action"].get("synergy", 0.0)) - synergy_before, want),
 		"ahead took %.2f of %.2f (dial %.2f); item_proc ledger +%.2f" % [_dealt(ahead), want, scale, _item_proc() - before])
-	_report("nothing beside or behind the cone", _dealt(beside) == 0.0 and _dealt(behind) == 0.0 and field.status_of(ahead) == "",
+	_t.check("nothing beside or behind the cone", _dealt(beside) == 0.0 and _dealt(behind) == 0.0 and field.status_of(ahead) == "",
 		"beside %.2f, behind %.2f; the shard strike left status '%s' (no arc, so no lock)" % [_dealt(beside), _dealt(behind), field.status_of(ahead)])
 	var cone: Dictionary = cones[0] if not cones.is_empty() else {"at": Vector3.INF, "dir": Vector3.FORWARD, "length": 0.0, "half_angle": 0.0}
 	# The wedge drawn down -z: as deep as the cone is long, as wide as its two edges at the tip.
 	var box: AABB = (drawn.mesh as Mesh).get_aabb() if drawn != null else AABB()
 	var width: float = 2.0 * ElementField.SHARD_CONE_LENGTH * sin(deg_to_rad(ElementField.SHARD_CONE_DEG))
 	var far_corner: Vector3 = cone["at"] + cone["dir"] * ElementField.SHARD_CONE_LENGTH + Vector3.RIGHT * 3.6
-	_report("the drawn cone is the struck cone", ElementField.in_shard_cone(cone, ahead.global_position)
+	_t.check("the drawn cone is the struck cone", ElementField.in_shard_cone(cone, ahead.global_position)
 		and not ElementField.in_shard_cone(cone, beside.global_position) and not ElementField.in_shard_cone(cone, behind.global_position)
 		and not ElementField.in_shard_cone(cone, far_corner)
 		and is_equal_approx(box.size.z, ElementField.SHARD_CONE_LENGTH) and absf(box.size.x - width) < 0.01 and box.end.z <= 0.001,
@@ -498,14 +489,14 @@ func _check_hoar_gates() -> void:
 		_step([hit, ahead])
 		ran.append({"slabs": field.slab_count(), "status": field.status_of(hit), "hit": _dealt(hit) > 0.0, "ahead": _dealt(ahead)})
 		_free([hit, ahead])
-	_report("a non-piercing shot and a proc bolt do nothing", "hoar_barrel" in _game.run.parts and not unpierced.has("hoar")
+	_t.check("a non-piercing shot and a proc bolt do nothing", "hoar_barrel" in _game.run.parts and not unpierced.has("hoar")
 		and not proc.has("hoar") and ran.all(func(r): return r["slabs"] == 1 and r["status"] == "" and r["hit"] and r["ahead"] == 0.0),
 		"marked %s / %s; runs (slab crossed, machine past it struck) %s" % [unpierced.has("hoar"), proc.has("hoar"), ran])
 	_hold(["frost_barb", "rime_rounds", "helix_drill"], ShotBits.without(ShotBits.ALL, ShotBits.bit("pierce")))
 	var drilled := _pressed()
 	_hold(["frost_barb", "helix_drill"])
 	var no_evolution := _pressed()
-	_report("helix drill's pattern pierce marks the shot", bool(drilled.get("hoar", false)) and int(drilled["pierce"]) > 0
+	_t.check("helix drill's pattern pierce marks the shot", bool(drilled.get("hoar", false)) and int(drilled["pierce"]) > 0
 		and not ShotBits.has(int(drilled["bits"]), ShotBits.bit("pierce")) and not no_evolution.has("hoar"),
 		"pierce bit off, helix pierce %d: marked %s; without the evolution marked %s" % [int(drilled["pierce"]), drilled.get("hoar", false),
 			no_evolution.has("hoar")])
@@ -525,11 +516,11 @@ func _check_hoar_under_ball() -> void:
 	_combat().bolts.fire(_aimed(record, muzzle, 20.0))
 	_step([])
 	var kept: bool = field.slabs().has(under)
-	_report("the slab under the ball stays, the one ahead bursts", not under.is_empty() and kept and field.slab_count() == 1
+	_t.check("the slab under the ball stays, the one ahead bursts", not under.is_empty() and kept and field.slab_count() == 1
 		and ElementField.stands_on(under, _game.player.ball_position(), 1.0),
 		"under the ball kept %s, slabs left %d" % [kept, field.slab_count()])
 	var burst: Dictionary = field.detonate_crossed_slabs(muzzle, muzzle + Vector3.FORWARD * 3.0, Vector3.FORWARD, BALL + Vector3(0.0, 0.0, 500.0), 1.0)
-	_report("planted control: the same crossing without the ball bursts it", int(burst["detonated"]) == 1 and field.slab_count() == 0,
+	_t.check("planted control: the same crossing without the ball bursts it", int(burst["detonated"]) == 1 and field.slab_count() == 0,
 		"detonated %d, slabs left %d" % [int(burst["detonated"]), field.slab_count()])
 	field.clear()
 	_pools.clear()
@@ -559,13 +550,13 @@ func _check_fault() -> void:
 	var before := _item_proc()
 	_slam(at)
 	var shape: Dictionary = _game.player.indicator.shapes.get(Combat.FAULT_LAYER, {})
-	_report("the ring is committed and drawn at the landing", "fault_hammer" in _game.run.parts and combat.get("_aftershocks").size() == 1
+	_t.check("the ring is committed and drawn at the landing", "fault_hammer" in _game.run.parts and combat.get("_aftershocks").size() == 1
 		and shape.get("kind", "") == "ring" and (shape.get("centre", Vector3.INF) as Vector3).distance_to(at) < 0.001
 		and is_equal_approx(float(shape.get("radius", 0.0)), radius) and shape.get("color") == _game.player.class_color(),
 		"granted %s, waiting %d, drawn %s r %.2f in %s (pilot %s)" % ["fault_hammer" in _game.run.parts, combat.get("_aftershocks").size(),
 			shape.get("kind", "none"), float(shape.get("radius", 0.0)), shape.get("color"), _game.player.class_color()])
 	_tick_combat(0.30)
-	_report("nothing lands at 0.30 s", _dealt(inner) == 0.0 and _dealt(outer) == 0.0 and combat.get("_aftershocks").size() == 1
+	_t.check("nothing lands at 0.30 s", _dealt(inner) == 0.0 and _dealt(outer) == 0.0 and combat.get("_aftershocks").size() == 1
 		and float(_game.player.indicator.shapes.get(Combat.FAULT_LAYER, {}).get("fill", 0.0)) > 0.5,
 		"inner %.2f, outer %.2f, waiting %d, sweep %.2f" % [_dealt(inner), _dealt(outer), combat.get("_aftershocks").size(),
 			float(_game.player.indicator.shapes.get(Combat.FAULT_LAYER, {}).get("fill", 0.0))])
@@ -580,22 +571,22 @@ func _check_fault() -> void:
 	var inner_want: float = half.call(2.0)
 	var outer_want: float = half.call(6.0)
 	var by_formula: float = Dunk.slam_damage(Augments.SLAM_KNOCK, Combat.STRIKE_DAMAGE["slam"], PILOT_HEFT) * Combat.FAULT_DAMAGE * (1.0 - 2.0 / radius)
-	_report("one aftershock at 0.45 s at half the slam's damage", is_equal_approx(first[0], inner_want) and is_equal_approx(first[1], outer_want)
+	_t.check("one aftershock at 0.45 s at half the slam's damage", is_equal_approx(first[0], inner_want) and is_equal_approx(first[1], outer_want)
 		and first[2] == 0.0 and is_equal_approx(first[0], by_formula) and combat.get("_aftershocks").is_empty()
 		and not _game.player.indicator.shapes.has(Combat.FAULT_LAYER),
 		"inner %.3f (slam %.3f / 2), outer %.3f (want %.3f), outside the ring %.2f; formula %.3f" % [first[0], inner_want * 2.0,
 			first[1], outer_want, first[2], by_formula])
 	var double_scaled: float = by_formula * 1.2 * PILOT_HEFT
-	_report("planted control: heft once, not twice", not is_equal_approx(first[0], double_scaled) and PILOT_HEFT > 1.0,
+	_t.check("planted control: heft once, not twice", not is_equal_approx(first[0], double_scaled) and PILOT_HEFT > 1.0,
 		"heft %.1f: a double-scaled hit would deal %.3f, dealt %.3f" % [PILOT_HEFT, double_scaled, first[0]])
 	var reference_slams: float = (inner_want + outer_want) * 2.0
-	_report("item_proc, no slam fact, no dunk", is_equal_approx(_item_proc() - before, first[0] + first[1])
+	_t.check("item_proc, no slam fact, no dunk", is_equal_approx(_item_proc() - before, first[0] + first[1])
 		and is_equal_approx(float(combat.delivered_damage()["by_source"].get("drop_or_slam", 0.0)) - reference_slams, slam_ledger)
 		and dunk_before[2] and [dunk.stored_count, dunk.spent_count, dunk.held()] == dunk_before and int(combat.get("_warden_slam_hits")) == 0,
 		"item_proc +%.3f; drop_or_slam moved only by the stand-in's two reference slams; dunk %s to %s" % [_item_proc() - before,
 			dunk_before, [dunk.stored_count, dunk.spent_count, dunk.held()]])
 	_tick_combat(1.0)
-	_report("it never repeats", _dealt(inner) == first[0] and _dealt(outer) == first[1],
+	_t.check("it never repeats", _dealt(inner) == first[0] and _dealt(outer) == first[1],
 		"a second later inner %.3f, outer %.3f" % [_dealt(inner), _dealt(outer)])
 	_free([inner, outer, out, reference])
 	combat.heft_override = -1.0
@@ -630,12 +621,12 @@ func _check_fault_ice_and_props() -> void:
 	_tick_combat(0.16)
 	var aftershock: float = Combat.fault_damage(1.0, combat.heft()) * (1.0 - 3.0 / radius)
 	var shard: float = float(Elements.ROWS["kinetic:ice"]["damage"]) * scale
-	_report("both slabs in the ring shatter, the one outside stays", placed == 3 and early[0] == 3 and field.slab_count() == 1
+	_t.check("both slabs in the ring shatter, the one outside stays", placed == 3 and early[0] == 3 and field.slab_count() == 1
 		and (field.slabs()[0]["at"] as Vector3).distance_to(on_water + Vector3.FORWARD * (radius + 6.0)) < 0.5,
 		"slabs %d, at 0.30 s %d, after %d" % [placed, early[0], field.slab_count()])
-	_report("the shatter strikes 20 x the dial once", is_equal_approx(_dealt(machine), aftershock + shard) and early[3] == 0.0,
+	_t.check("the shatter strikes 20 x the dial once", is_equal_approx(_dealt(machine), aftershock + shard) and early[3] == 0.0,
 		"machine took %.3f = aftershock %.3f + shatter %.3f (dial %.2f)" % [_dealt(machine), aftershock, shard, scale])
-	_report("a heft + 1 piece breaks, a heft + 2 piece stays", early[1] == "intact" and early[2] == "intact"
+	_t.check("a heft + 1 piece breaks, a heft + 2 piece stays", early[1] == "intact" and early[2] == "intact"
 		and spy.state_of("near_tier") == "shattered" and spy.state_of("heavy_tier") == "intact",
 		"class %d: tier %d %s to %s, tier %d %s to %s" % [heft_class, heft_class + 1, early[1], spy.state_of("near_tier"),
 			heft_class + 2, early[2], spy.state_of("heavy_tier")])
@@ -661,12 +652,12 @@ func _check_fault_reset_and_control() -> void:
 	combat._start_attempt()
 	var machine := _dummy(at + Vector3.RIGHT * 2.0)
 	_tick_combat(0.6)
-	_report("a retry cancels a waiting aftershock", waiting == 1 and combat.get("_aftershocks").is_empty() and _dealt(machine) == 0.0
+	_t.check("a retry cancels a waiting aftershock", waiting == 1 and combat.get("_aftershocks").is_empty() and _dealt(machine) == 0.0
 		and not _game.player.indicator.shapes.has(Combat.FAULT_LAYER), "waiting %d before the retry; after it the machine took %.2f" % [waiting,
 			_dealt(machine)])
 	_hold(["echo_locator"])
 	_slam(at)
 	_tick_combat(0.6)
-	_report("planted control: one ingredient queues none", not "fault_hammer" in _game.run.parts and combat.get("_aftershocks").is_empty()
+	_t.check("planted control: one ingredient queues none", not "fault_hammer" in _game.run.parts and combat.get("_aftershocks").is_empty()
 		and _dealt(machine) == 0.0, "holding %s: waiting %d, machine %.2f" % [_game.run.parts, combat.get("_aftershocks").size(), _dealt(machine)])
 	_free([machine])
