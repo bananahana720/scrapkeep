@@ -45,26 +45,14 @@ const PROBE_PLANT := "\tball._" + "probe(Vector3.DOWN)\n\tvar p = ball.get(\"_" 
 const WARDEN_REACH := "(?m)^(?![ \\t]*#)[^\\n]*?(?:\\.|[\"'])_(charging|pulse_clock)\\b"
 const WARDEN_PLANT := "\tvar on = warden._" + "charging\n\twarden.set(\"_" + "pulse_clock\", 0.0)\n\tvar ring = warden._charging_ring\n\t# warden._" + "charging\n"
 const WARDEN_ALLOWED := {
-	"res://tests/flume_line_posture_test.gd": ["charging", "charging", "charging"],
-	"res://tests/landing_shockwave_test.gd": ["pulse_clock", "charging"],
+	"res://tests/flume_line_posture_test.gd": ["charging", "charging"],
+	"res://tests/landing_shockwave_test.gd": ["charging"],
 	"res://tests/park_reactor_prelaunch_test.gd": ["charging", "charging"],
-	"res://tests/park_reactor_rhythm_test.gd": ["charging", "pulse_clock", "pulse_clock"],
-	"res://tests/park_reactor_sheet_test.gd": ["pulse_clock"],
+	"res://tests/park_reactor_rhythm_test.gd": ["charging"],
 	"res://tests/player_fx_test.gd": ["charging"],
-	"res://tests/telegraph_timing_mind_test.gd": ["charging", "charging", "pulse_clock"],
-	"res://tests/telegraph_timing_reactor_test.gd": ["charging", "pulse_clock", "pulse_clock", "pulse_clock", "charging", "pulse_clock", "pulse_clock", "pulse_clock", "pulse_clock"],
-	"res://tests/telegraph_timing_swarm_test.gd": ["pulse_clock", "charging", "charging"],
-	"res://tests/threat_sites_test.gd": ["pulse_clock"],
 	"res://tests/w45_perf_cpu_unit2_test.gd": ["charging"],
-	"res://tests/warden_anchor_test.gd": ["charging", "pulse_clock", "pulse_clock", "charging", "pulse_clock", "charging", "charging"],
-	"res://tests/warden_bodies_test.gd": ["pulse_clock"],
-	"res://tests/warden_hook_test.gd": ["pulse_clock", "charging", "pulse_clock", "charging", "pulse_clock"],
 	"res://tests/warden_mantle_surface_test.gd": ["charging"],
-	"res://tests/warden_mind_test.gd": ["pulse_clock", "pulse_clock", "charging", "pulse_clock", "charging", "charging"],
-	"res://tests/warden_posture_test.gd": ["pulse_clock", "charging", "charging", "charging", "pulse_clock", "charging", "pulse_clock", "pulse_clock", "pulse_clock", "pulse_clock", "pulse_clock"],
 	"res://tests/warden_ratchet_test.gd": ["charging", "charging"],
-	"res://tests/warden_reactor_test.gd": ["charging", "pulse_clock", "pulse_clock", "charging", "charging", "charging", "pulse_clock", "charging", "pulse_clock", "charging", "charging", "pulse_clock", "charging", "pulse_clock", "charging"],
-	"res://tests/warden_swarm_test.gd": ["pulse_clock", "charging", "charging", "charging", "pulse_clock", "pulse_clock"],
 	"res://tests/windup_rows_test.gd": ["charging", "charging", "charging"],
 }
 

@@ -312,7 +312,7 @@ func _throw() -> void:
 		_player.body().sleeping = false
 		_player.reset_to(from)
 		_aim_at(warden.global_position)
-		warden._pulse_clock = 0.0
+		warden.set_pulse_clock(0.0)
 		await physics_frame
 	_player.reset_to(from)
 	_aim_at(warden.global_position)
@@ -330,7 +330,7 @@ func _throw() -> void:
 		return
 	_ends.clear()
 	var pulses: int = warden.pulses
-	warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 	var clock := 0
 	var at_pulse := -1
 	var dropped := -1
@@ -395,17 +395,17 @@ func _flight() -> void:
 	var forced := false
 	for i in _ticks(34.0):
 		if not forced and takeoffs.size() >= 2 and driver.phase == "perched" and float(driver.perch_clock) >= PERCH_CYCLE - 1.0 \
-				and not warden._charging:
-			warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
+				and not warden.is_charging():
+			warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 			forced = true
 		_step(warden, 1, under)
 		# The mounting steps before the pulse in a tick, so the phase after the tick is the one
 		# the charge was allowed or refused in.
-		if warden._charging and not was_charging:
+		if warden.is_charging() and not was_charging:
 			charges += 1
 			if driver.flying():
 				charges_in_flight += 1
-		was_charging = warden._charging
+		was_charging = warden.is_charging()
 		if warden.pulses > pulses:
 			pulses = warden.pulses
 			pulse_ticks.append(_tick)
