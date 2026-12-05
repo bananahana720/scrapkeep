@@ -233,7 +233,7 @@ test("budget-audit stays out of node-tests and is what sketch-fast --ci-godot-on
   assert.deepEqual(
     selectStage1NodeTests({
       changedNode: [],
-      changedGodot: ["assets/registry.json"],
+      changedPaths: ["assets/registry.json"],
       allNodeTests: discovered,
       readText: () => "",
       ciGodotOnly: true,
@@ -250,7 +250,7 @@ test("far-faults stays out of node-tests and sketch-fast --ci-godot-only runs it
   assert.deepEqual(
     selectStage1NodeTests({
       changedNode: [],
-      changedGodot: ["assets/models/park/props/dam/barrel.glb"],
+      changedPaths: ["assets/models/park/props/dam/barrel.glb"],
       allNodeTests: discovered,
       readText: () => "",
       ciGodotOnly: true,
