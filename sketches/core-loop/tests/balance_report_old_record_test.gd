@@ -30,6 +30,7 @@ func _initialize() -> void:
 		and text.contains("- stage 1: 5.0 (1 break(s))")
 	_check("reads", read, "the delivered-damage section reads the old ledger and drops its drops_to_break: %s" % text.replace("\n", " / "))
 	report.free()
+	_remove(dir)
 	var heft_dir := "user://heft_record_%d" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(heft_dir)
 	var heft_bot := {"run_id": "heft-1", "policy": "skipper", "seed": 1, "stages": [], "beats": []}
@@ -55,6 +56,7 @@ func _initialize() -> void:
 			break
 	_check("heft_target_row", ok and not heft_row.is_empty() and heft_row.contains("1 of 1"), "row: %s" % heft_row)
 	built.free()
+	_remove(heft_dir)
 	print("balance_report_old_record_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -63,6 +65,12 @@ func _write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func _remove(dir: String) -> void:
+	for name in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(name))
+	DirAccess.remove_absolute(dir)
 
 
 func _check(label: String, ok: bool, detail: String) -> void:
