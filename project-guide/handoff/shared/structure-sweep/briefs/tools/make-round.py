@@ -141,6 +141,8 @@ for unit, u in UNITS.items():
     assert not bare, f"{unit}: sketch:fast takes one name per --test (mistake 7); write --test before each of {bare}"
     stale = [s for s in re.findall(r"(?:--base |\b[Bb]ase:? (?:the entropy/gate tip )?`?)([0-9a-f]{7,40})\b", text) if not BASE.startswith(s)]
     assert not stale, f"{unit}: the prose names {stale} as its base, but this round's base is {BASE[:9]}; the gate moved after the draft, so point the prose at the new base"
+    nobase = re.findall(r"check:token-diff`?(?! -- --base)", text)
+    assert not nobase, f"{unit}: `npm run check:token-diff` with no `-- --base` compares against origin/main and cannot print identical; write `npm run check:token-diff -- --base origin/entropy/gate`"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
     if not CHECK_ONLY:
         path.write_text(text)
