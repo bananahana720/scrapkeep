@@ -139,6 +139,8 @@ for unit, u in UNITS.items():
     assert "in that same call" not in text, f"{unit}: a brief may not tell the writer to add --test to the qualifying call (mistake 7); name left-out tests in a separate extra call"
     bare = re.findall(r"--test [\w*.-]+ (?!--)[a-z][\w*.-]*_test\b", text)
     assert not bare, f"{unit}: sketch:fast takes one name per --test (mistake 7); write --test before each of {bare}"
+    stale = [s for s in re.findall(r"(?:--base |\b[Bb]ase:? (?:the entropy/gate tip )?`?)([0-9a-f]{7,40})\b", text) if not BASE.startswith(s)]
+    assert not stale, f"{unit}: the prose names {stale} as its base, but this round's base is {BASE[:9]}; the gate moved after the draft, so point the prose at the new base"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
     if not CHECK_ONLY:
         path.write_text(text)
