@@ -1,34 +1,5 @@
 extends SceneTree
 
-# Stage 2, park_flume (design-v3/park/stages/2-park_flume.md, K-UNITS KD2): the stage's own pins.
-#
-# Pinned on the committed file (greybox continuation, 2026-10-12; includes dock level and clearance):
-#   freshness  the bake (tools/park_bake.gd) and the graph (tools/park_graph.gd) of
-#              src/world/park/park_flume.json are fresh: the hashes in bake.json and graph.json
-#              match the park file, the tools and the outputs.
-#   ruling     graph.json has no line errors and no pocket breaches, every route is connected
-#              through its via rows, and the spawn sits in the farthest quarter.
-#   waymarks   drop_in, butte_gap, siphon_camp, landmark, in that order.
-#   pockets    siphon_camp is the on-line camp (pays common), bend_cache the reward (rare),
-#              bench_bounty the risk (common or rare), weir_valve the hidden valve; the valve's
-#              codex id is flume_weir_cache (coordinator ruling R5). Flume pass two (unit 11) adds
-#              weir_surge, the opt-in event beside them (the dam's relay's role), and canal_altar,
-#              the completionist card's extra risk (card 2; PARK.md 2.12 admits a second one).
-#   landmark   penstock_tower, beacon [230, 480]; the Warden row is the reactor kind on the flume
-#              mounting with harpoon_anchor true (reactor.md section 3); the pour channel's deck
-#              top is the anchor's height (the relic clamps onto the channel, reactor.md 3.2).
-#   dock       a cradle within 3 m of the gate ground height and a deck clear at 0 or 18 m lift.
-#              --plant-dock inserts a blocking collider before that check, making it fail.
-#              cradle and deck use the active park boundary, including a boundary control.
-#   lines      every named waypoint of assets/park/park_flume/lines.json resolves on the park
-#              file (drop_in, landmark, a waymark, a park row or an activity), every line ends at
-#              the landmark, and the six pilots and the floor line are present.
-#
-# Planted: a copy of the park with butte_gap and siphon_camp swapped in the waymarks, the valve's
-# codex id back on the draft's reach_pressure_cache, the Warden on a crown mounting and the pour
-# channel back up at y 18 breaks the pins (four failures named); the same copy written to user://
-# is stale against the committed bake.
-
 const T := preload("res://tests/support/t.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -125,7 +96,6 @@ func _run() -> void:
 		var bad := line_failures(park, lines)
 		t.check("every line's named waypoints resolve and end at the landmark", bad.is_empty(), "; ".join(bad))
 
-	# Planted: three pinned facts changed in a copy.
 	var plant: Dictionary = park.duplicate(true)
 	plant["waymarks"] = ["drop_in", "siphon_camp", "butte_gap", "landmark"]
 	for c in plant["contraption_rows"]:
@@ -145,8 +115,6 @@ func _run() -> void:
 	t.check("planted copy is stale against the committed bake", not plant_stale.is_empty(), "%d reasons" % plant_stale.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLANT_PATH))
 
-	# Planted: the reward pocket's door 60 m from the spawn, its detour under the risk's, and
-	# a door 120 m from another breaks three distance rules.
 	var rows: Array = []
 	if info is Dictionary:
 		rows = (info["pockets"] as Array).duplicate(true)
@@ -244,11 +212,6 @@ static func deck_on_map(mid: Vector3, facing: Vector3, side: Vector3, map: RefCo
 	return true
 
 
-# PARK.md 2.12 on graph.json's pocket rows (distances by path on the stage graph, rulings R1 and R2):
-# every off-line door at least 240 m from the spawn and 200 m from any other door; the reward
-# and risk doors at least 320 m from the beacon (the hidden pocket keeps every rule but the
-# beacon distance) with a detour to the pay of 150 to 600 m, the reward's larger; every door
-# sight_ok with a clear 40 m ring; the on-line camp keeps only the ring and the sightline.
 static func pocket_rule_failures(pockets: Array) -> Array:
 	var out := []
 	var detours := {}
@@ -259,7 +222,6 @@ static func pocket_rule_failures(pockets: Array) -> Array:
 			out.append("%s door not sight_ok" % id)
 		if not (p["clear_ring"] as Array).is_empty():
 			out.append("%s clear ring holds %s" % [id, p["clear_ring"]])
-		# The on-line activity and an opt-in event keep only the sight and the clear ring (PARK.md 2.12).
 		if role == "online" or role == "event":
 			continue
 		if int(p["d_spawn"]) < 240:
@@ -272,7 +234,6 @@ static func pocket_rule_failures(pockets: Array) -> Array:
 			out.append("%s door %d m from the beacon, want at least 320" % [id, int(p["d_landmark"])])
 		if int(p["detour_m"]) < 150 or int(p["detour_m"]) > 600:
 			out.append("%s detour %d m, want 150 to 600" % [id, int(p["detour_m"])])
-		# The detour order ranks the first pair; a card 2 extra keeps the distance rules only.
 		if not detours.has(role):
 			detours[role] = int(p["detour_m"])
 	if detours.has("reward") and detours.has("risk") and detours["reward"] <= detours["risk"]:
@@ -297,7 +258,6 @@ static func pin_failures(park: Dictionary) -> Array:
 	for k in WARDEN:
 		if w.get(k) != WARDEN[k]:
 			out.append("warden %s %s, want %s" % [k, w.get(k), WARDEN[k]])
-	# The relic clamps onto the pour channel (reactor.md section 3.2): the channel's deck top is the anchor's height.
 	var deck := INF
 	for r in park["park_rows"]:
 		if String(r["id"]) == "pour_channel" and r.get("y") != null:

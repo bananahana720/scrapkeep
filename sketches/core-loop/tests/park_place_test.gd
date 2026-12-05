@@ -1,22 +1,5 @@
 extends SceneTree
 
-# Rule (K-UNITS KB9, PARK.md 2.9 and section 4): a park stage built through terrain.gd places every park row that names
-# a recipe (its GLB, or the greybox stand-in) under the stage root as Park_<id>, and no row whose recipe is "". A
-# placed row whose ride fact is a WORLD_ROWS kind carries a "Ride" Area3D, and the game ball entering run_wash's
-# sensor publishes ("ride_chute", at the ball) on the bus exactly once per entry. world.gd hands terrain the bus's
-# world_fact.emit. A greybox anchor_field is a field of posts such that every point of its footprint on a 10 m
-# lattice has a world aim hit within 40 m, probed as tools/traversal_line.gd _anchored probes; a planted 80 m pitch
-# fails that. The test also records how each recipe's collider meets the stamped ground and the placed draw count
-# (report only; KB6 gates draws). Evidence: artifacts/local/alpha/push/w13/place/park_place.json.
-#
-# 2026-10-11 (w13 KB9 round 3): the judged anchor set is explicit. A field lattice point inside another built row's
-# footprint or its run-out (park_recipes.gd clear_zones footprints, ANCHOR_RUNOUT_M at ends and ANCHOR_SIDE_M at
-# sides) is that row's to anchor and is left out of the judged set (the 06:47 w13-park ruling keeps that exclusion);
-# so is a point inside a post. Every other point is judged, lane points (route legs and the waymarks chain) included
-# and also counted on their own. The run prints and the report records the excluded counts beside the judged count.
-# The bus is checked on its own, apart from any sensor: the terrain is the one World.setup builds on a stand-in context,
-# its publish must be a valid Callable, and a probe fact sent through it must arrive once on ctx.events.world_fact.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
@@ -42,7 +25,6 @@ const HOLES := "res://assets/park/park_test/holes.bin"
 
 var t := T.new("park_place_test")
 var _heard: Array = []
-# Untyped, so a method the base lacks is looked up at run time (red first).
 var _recipes = load("res://src/world/park/park_recipes.gd")
 var _runout := float((_recipes as Script).get_script_constant_map().get("ANCHOR_RUNOUT_M", 0.0))
 var _side := float((_recipes as Script).get_script_constant_map().get("ANCHOR_SIDE_M", _runout))
@@ -61,8 +43,6 @@ func _run() -> void:
 	var bus = GameEvents.new()
 	holder.add_child(bus)
 	bus.world_fact.connect(func(kind: String, at: Vector3) -> void: _heard.append([kind, at]))
-	# The terrain is the one World.setup builds (world.gd), on a stand-in context with this test's bus, so the sensors
-	# below publish through world.gd's own wiring.
 	var ctx := StandInCtx.new()
 	ctx.events = bus
 	ctx.stages = StandInTable.new(TABLE["DEFS"])
@@ -80,8 +60,6 @@ func _run() -> void:
 	var terrain = ctx.terrain
 	terrain.use(1)
 
-	# The bus, independent of any sensor: world.gd handed terrain a valid publish, and a fact sent through it reaches
-	# the stand-in context's events.world_fact.
 	var publish = terrain.get("publish")
 	var bus_valid: bool = publish is Callable and (publish as Callable).is_valid()
 	var probe := Vector3(-1234.5, 67.0, 890.25)
@@ -104,7 +82,6 @@ func _run() -> void:
 	var park: Dictionary = terrain.map_for(1).park
 	var report := {"frames_to_place": frames}
 
-	# Every row naming a recipe has a node; a row with recipe "" has none.
 	var placed := 0
 	var missing := []
 	var stray := []
@@ -139,7 +116,6 @@ func _run() -> void:
 		_finish(report, holder)
 		return
 
-	# The game ball entering run_wash's sensor publishes ride_chute once per entry, at the ball.
 	var wash: Node3D = nodes.get("run_wash")
 	var area := wash.get_node_or_null("Ride") as Area3D if wash != null else null
 	if t.check("run_wash has its Ride sensor", area != null):
@@ -174,7 +150,6 @@ func _run() -> void:
 		report["sensor_events"] = _heard.size()
 		ball.queue_free()
 
-	# Anchor fields: the worst gap from any 10 m lattice point to a world aim hit, probed as traversal_line.gd does.
 	var space := holder.get_world_3d().direct_space_state
 	var floor_at := func(x: float, z: float) -> float: return terrain.height(x, z)
 	var worst := 0.0
@@ -191,10 +166,6 @@ func _run() -> void:
 	var lane_at := Vector3.ZERO
 	var lane_points := 0
 	var lane_over := 0
-	# A lattice point inside another built row's footprint or its run-out (the wash, the pool, the landmark; posts stand
-	# ANCHOR_RUNOUT_M back) is that row's to anchor, not the field's: the fixture's fields are density placeholders laid
-	# over the whole park (park_test.json). A point in a lane (park_recipes.gd clear_zones: route legs and the waymarks
-	# chain) is judged like any other, by the lane's edge posts; the lane points are also counted on their own.
 	var zones: Array = _recipes.call("clear_zones", park) if _has_static("clear_zones") else []
 	var owned: Array = zones.filter(func(z: Dictionary) -> bool: return not z.has("a"))
 	var lanes: Array = zones.filter(func(z: Dictionary) -> bool: return z.has("a"))
@@ -233,7 +204,6 @@ func _run() -> void:
 	t.check("every lane lattice point in a field has a world aim hit within 40 m", lanes.size() > 0 and lane_points > 0 and lane_worst <= GAP_BAND_M,
 		"%d lanes, %d points, %d over, worst %.1f m at %s" % [lanes.size(), lane_points, lane_over, lane_worst, lane_at])
 
-	# A planted 80 m post pitch, on a flat plain far off the stage, must fail the same probe.
 	var far := Node3D.new()
 	holder.add_child(far)
 	var planted_row := {"id": "planted", "element": "anchor_field", "at": [5000.0, 5000.0], "y": null, "size": [210, 14, 210],
@@ -250,8 +220,6 @@ func _run() -> void:
 	t.check("a planted 80 m post pitch fails the 40 m gap", planted != null and planted_gap > GAP_BAND_M, "worst %.1f m" % planted_gap)
 	far.queue_free()
 
-	# Holes (PARK.md section 3): a hole cell is the hole row's own (the tube's recipe); no other placed collider stands in
-	# one. A planted post in a hole cell must turn the check red.
 	var rows_node: Node = terrain.park_rows(1) if terrain.has_method("park_rows") else null
 	var hole_ids := []
 	for row: Dictionary in park["park_rows"]:
@@ -285,8 +253,6 @@ func _run() -> void:
 		plant.free()
 		await physics_frame
 
-	# How each recipe's collider meets the stamped ground (report): down-rays over the footprint every 4 m; a ray
-	# whose first world hit is the row's own collider counts as the recipe standing above the ground there.
 	var meets := {}
 	for row: Dictionary in park["park_rows"]:
 		if not nodes.has(row["id"]) or String(row["element"]) == "anchor_field":
@@ -296,7 +262,6 @@ func _run() -> void:
 	for id in meets:
 		print("park_place_test: %s %s" % [id, str(meets[id])])
 
-	# Draws (report; PARK.md section 9 caps the p1 scene at 1,400 and each recipe class has its own).
 	var draws := 0
 	var by_row := {}
 	for id in nodes:
@@ -312,8 +277,6 @@ func _run() -> void:
 	_finish(report, holder)
 
 
-# The worst nearest world-aim hit over a row's footprint lattice: from the ball's centre above the floor, 12 spokes at
-# three pitches, the rope's reach, no assist, walkable faces refused (traversal_line.gd _anchored).
 func _field_gaps(space: PhysicsDirectSpaceState3D, row: Dictionary, floor_at: Callable, owned: Array = [], lanes: Array = []) -> Dictionary:
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
 	var along := Vector3(sin(yaw), 0.0, cos(yaw))
@@ -341,7 +304,6 @@ func _field_gaps(space: PhysicsDirectSpaceState3D, row: Dictionary, floor_at: Ca
 				skipped += 1
 				continue
 			var from := Vector3(p.x, float(floor_at.call(p.x, p.z)) + Tuning.RADIUS, p.z)
-			# A point inside a post is no place for the ball, and a ray cast from inside a box cannot see that box.
 			var inside := PhysicsPointQueryParameters3D.new()
 			inside.position = from
 			inside.collision_mask = 1
@@ -403,9 +365,6 @@ func _meets(space: PhysicsDirectSpaceState3D, row: Dictionary, node: Node3D, flo
 	var kind := "under or inside the stamped ground"
 	var reading := ""
 	if node.has_meta("stamp_replaces"):
-		# The greybox stand-in of a stamped row (deck, lip, apron on the fixture) has no collider of its own: PARK.md
-		# section 4 makes such a row "height stamp plus a recipe", the stamp is its shape, and the greybox box had
-		# no lip or rim to add (park_recipes.gd place_row).
 		kind = "replaced by its stamp (no solid)"
 		reading = "PARK.md section 4 height-stamp-plus-recipe row: the greybox stand-in's Collider and Greybox are removed, the stamped ground is its collider"
 	elif above > 0:
@@ -414,7 +373,6 @@ func _meets(space: PhysicsDirectSpaceState3D, row: Dictionary, node: Node3D, flo
 		"samples": samples, "recipe_on_top": above, "max_above_ground_m": snappedf(lip, 0.01), "reads": kind, "reading": reading}
 
 
-# The hole cells' centres from the fixture's holes.bin (800 by 800 cells of 2 m from -800, park_holes_test.gd).
 func _hole_cells() -> Array:
 	var holes := FileAccess.get_file_as_bytes(HOLES)
 	var out := []
@@ -424,8 +382,6 @@ func _hole_cells() -> Array:
 	return out
 
 
-# Placed colliders (under rows_node) standing in a hole cell, the hole rows' own excepted: a column 1.8 m square and
-# 1 km tall over each cell, counted by the Park_ row it belongs to.
 func _hole_intruders(space: PhysicsDirectSpaceState3D, rows_node: Node, hole_ids: Array, cells: Array) -> Dictionary:
 	var by_row := {}
 	var count := 0
@@ -452,7 +408,6 @@ func _hole_intruders(space: PhysicsDirectSpaceState3D, rows_node: Node, hole_ids
 	return {"count": count, "by_row": by_row}
 
 
-# The base has no runtime placement API, so the test reaches it by name and still loads there (red first).
 func _has_static(method: String) -> bool:
 	for m in (ParkRecipes as Script).get_script_method_list():
 		if m["name"] == method:
@@ -460,7 +415,6 @@ func _has_static(method: String) -> bool:
 	return false
 
 
-# What World.setup reads from a context, with no game behind it (world.gd setup; game.gd fills the real one).
 class StandInCtx:
 	var events
 	var stages
@@ -505,9 +459,7 @@ class StandInPlayer extends Node3D:
 		return global_position
 
 
-# No run: no stage is in play, so the world modules' per-frame steps stand idle.
 class StandInFlow extends Node:
-	# StageLocks.setup (#420) hands itself to the flow as its gate.
 	var gate = null
 
 	func in_stage() -> bool:

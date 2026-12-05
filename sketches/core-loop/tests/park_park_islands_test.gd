@@ -1,24 +1,5 @@
 extends SceneTree
 
-# Rule: stage 5, the Highdraft's sky islands (park_islands, K-UNITS KD5), ships as its park file
-# says. The committed bake and stage graph are fresh against the park file and the tools; the
-# waymarks run drop_in, saddle, anvil_rock, landmark; the graph's ruling (graph.json, written by
-# tools/park_graph.gd) has no breach, every route connected, the spawn in the farthest quarter,
-# and the four pockets in their PARK.md 2.12 roles with their distances inside the rule; the
-# landmark is the Hanging Isle with the mind Warden hung under it as a harpoon anchor; and every
-# named waypoint of the seven pilot and floor lines (assets/park/park_islands/lines.json) resolves
-# on the park file. Each fact is checked by a function that a planted copy must fail, so a pin
-# that cannot go red is caught here (the plants are the positive controls).
-#
-# Greybox pass, 2026-10-11 (KD5); fix round 2026-10-12 (flat arena, full-width sheets, the tram
-# station ledge, the pockets moved). The byte-identity of two builds is a CLI receipt of the unit,
-# not rerun here: the continuation's bake took 10.806 s and the shipped graph tool
-# 10.680 s. The accepted float32 search fix makes comparison and storage agree, with tied
-# predecessors resolved by lower index. The freshness pin holds the graph to that shipped tool.
-#
-# The PARK.md 2.12 distances are read from tools/park_graph.gd, so this test cannot drift from the
-# tool that rules them. sight_share 0.85 is the stage page's own landmark row.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Traversal := preload("res://tools/traversal_line.gd")
@@ -85,7 +66,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# A pin passes on the shipped file and must fail on its plant.
 func _pin(name: String, shipped: Array, planted: Array) -> void:
 	t.check(name + " hold on the shipped stage", shipped.is_empty(), "; ".join(shipped))
 	t.check(name + " fail on the plant (positive control)", not planted.is_empty())

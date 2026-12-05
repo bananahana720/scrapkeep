@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Rule (design-v3/park/LANDMARK-CARDS.md port notes P1 to P3, shared test (d)): every park stage places its hero
-# landmark once, after its rows, as Landmark_<id> under ParkRows, at its y datum: dam, tower and sinkhole 0, the
-# headframe on the pit floor (-100), the spire on the bowl floor (-12) and the isle's pivot (200) PIVOT_HEIGHT above
-# its tip, with the hand hanging under the tip. Until a landmark's GLB lands it stands in as a visual-only proxy: no
-# collider of any kind, so no route, line or posture band moves. Five stages (all but the pit) carry one ancient beam:
-# unshaded uranium green, fog off, no shadow, its bottom at least CLEAR_ABOVE_M over the Warden's anchor, its top over
-# sight_top; past 80% of the far plane it draws as its impostor, scaled about the eye so it projects the same. The
-# proxy headframe's legs reach the baked ground and keep out of the hive well, and the proxy spire keeps its 30 m waist
-# to y 60 (the GLB recipe pins its own, tools/blender/park/landmarks.py).
-# The rows themselves place exactly as before: ParkRows holds placed_rows plus the one landmark.
-
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
@@ -19,7 +8,6 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
-# The card datums, measured against the committed bakes on cf63e622 and the GLB origins of PR #26.
 const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": -12.0}
 const WELL_HALF_M := 6.0
 const WELL_TOP_M := 38.0
@@ -113,8 +101,6 @@ func _headframe(node: Node3D, ground: Callable) -> void:
 	t.eq("park_pit legs keep out of the hive well", in_well, 0)
 
 
-# The impostor: 1.3 km off with a 700 m far plane, the column scales about the eye to 560 m and projects the same,
-# its top inside the far plane.
 func _impostor() -> void:
 	var holder := Node3D.new()
 	var beam = ParkRecipes.LandmarkBeam.make(holder, Vector3(0, 50, 0), 141.0, 0.0)
@@ -131,7 +117,6 @@ func _impostor() -> void:
 	holder.free()
 
 
-# The Placer places the landmark once, after the rows, and the rows are as before.
 func _placer(parent: Node3D) -> void:
 	for map_id: String in ["park_dam", "park_pit"]:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
@@ -145,7 +130,6 @@ func _placer(parent: Node3D) -> void:
 		for row: Dictionary in ParkRecipes.placed_rows(park):
 			if rows.get_node_or_null("Park_" + String(row["id"])) != null:
 				placed += 1
-			# A row's rider (the dam's crest crane) stands beside it.
 			if row.has("rider") and rows.get_node_or_null("Park_%s_rider" % row["id"]) != null:
 				placed += 1
 		t.eq("%s rows place as before" % map_id, rows.get_child_count(), placed + 1)
