@@ -4,24 +4,18 @@ const Game := preload("res://src/game.gd")
 const Boss := preload("res://src/boss/boss.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
+const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/bosses/boss_pickup.glb"
 const BASE_LOGIC_SHA := "6ff125fb29f803add07ffd6080cdc6396e56632b8fddce2882604ea640bfbe3e"
 
-var failures := 0
+var _t := T.new("boss_pickup_asset_test")
 var game
 
 
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
-
-
 func _finish() -> void:
-	print("boss_pickup_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	if game != null:
 		game.free()
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _measure(node: Node3D) -> Dictionary:
@@ -83,8 +77,8 @@ func _measure(node: Node3D) -> Dictionary:
 func _budget(node: Node3D, label: String) -> Dictionary:
 	var m := _measure(node)
 	print("%s: %d T / %d V / %d D" % [label, m.tris, m.vertices, m.draws])
-	_check(m.tris > 0 and m.tris <= 1100 and m.vertices <= 2100 and m.draws > 0 and m.draws <= 3, label + " D3 budget")
-	_check(m.opaque, label + " opaque materials")
+	_t.check(label + " D3 budget", m.tris > 0 and m.tris <= 1100 and m.vertices <= 2100 and m.draws > 0 and m.draws <= 3)
+	_t.check(label + " opaque materials", m.opaque)
 	return m
 
 
@@ -93,7 +87,7 @@ func _named(node: Node, expected: Array) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		names.append(String(mi.name))
 	names.sort()
-	_check(names == expected, "exact named mesh parts")
+	_t.check("exact named mesh parts", names == expected)
 
 
 func _initialize() -> void:
@@ -102,16 +96,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var packed := load(GLB) as PackedScene if ResourceLoader.exists(GLB) else null
-	_check(packed != null, "GLB loads")
+	_t.check("GLB loads", packed != null)
 	if packed == null:
 		_finish()
 		return
 	var scene := packed.instantiate()
 	var asset := _budget(scene, "asset")
-	_check(asset.tris <= 270 and asset.vertices <= 610 and asset.draws == 1, "single draw prop budget")
+	_t.check("single draw prop budget", asset.tris <= 270 and asset.vertices <= 610 and asset.draws == 1)
 	_named(scene, ["ScrapChunk"])
-	_check(asset.low.x >= -0.351 and asset.low.y >= -0.351 and asset.low.z >= -0.351
-		and asset.high.x <= 0.351 and asset.high.y <= 0.351 and asset.high.z <= 0.351, "scrap inside existing 0.7 m cube")
+	_t.check("scrap inside existing 0.7 m cube", asset.low.x >= -0.351 and asset.low.y >= -0.351 and asset.low.z >= -0.351
+		and asset.high.x <= 0.351 and asset.high.y <= 0.351 and asset.high.z <= 0.351)
 	scene.free()
 	game = Game.new()
 	game.test_mode = true
@@ -126,32 +120,32 @@ func _run() -> void:
 	boss._spawn_pickup(at, 7, "spill")
 	var pickup: Node3D = boss._pickups[0].node
 	var live := _budget(pickup, "live")
-	_check(pickup.name == "BrindleReward" and pickup.find_child("ScrapCore", false, false) is MeshInstance3D
-		and pickup.find_child("RewardCanister", false, false) is MeshInstance3D and live.primitive == 1,
-		"Brindle keeps a small GLB core inside a procedural canister")
-	_check(live.draws == 3, "core, canister and band use three live draws")
-	_check(pickup.find_children("*", "CollisionObject3D", true, false).is_empty()
-		and pickup.find_children("*", "CollisionShape3D", true, false).is_empty(), "pickup has no collider")
-	_check(pickup.global_position.is_equal_approx(Vector3(at.x, at.y - 0.9, at.z))
-		and pickup.rotation.is_equal_approx(Vector3.ZERO), "ground placement without hover")
+	_t.check("Brindle keeps a small GLB core inside a procedural canister",
+		pickup.name == "BrindleReward" and pickup.find_child("ScrapCore", false, false) is MeshInstance3D
+		and pickup.find_child("RewardCanister", false, false) is MeshInstance3D and live.primitive == 1)
+	_t.check("core, canister and band use three live draws", live.draws == 3)
+	_t.check("pickup has no collider", pickup.find_children("*", "CollisionObject3D", true, false).is_empty()
+		and pickup.find_children("*", "CollisionShape3D", true, false).is_empty())
+	_t.check("ground placement without hover", pickup.global_position.is_equal_approx(Vector3(at.x, at.y - 0.9, at.z))
+		and pickup.rotation.is_equal_approx(Vector3.ZERO))
 	var record: Dictionary = boss._pickups[0]
-	_check(record.value == 7 and record.at == at and record.age == 0.0 and record.source == "spill", "unchanged scrap value and collection record")
+	_t.check("unchanged scrap value and collection record", record.value == 7 and record.at == at and record.age == 0.0 and record.source == "spill")
 	var field := ScrapField.new()
 	field.setup()
 	var canister := pickup.find_child("RewardCanister", false, false) as MeshInstance3D
 	var mat := canister.material_override as ShaderMaterial
 	var field_mat := field._material as ShaderMaterial
-	_check(mat != null and field_mat != null and mat.shader == field_mat.shader
+	_t.check("uses the shared field shader for the amber reward", mat != null and field_mat != null and mat.shader == field_mat.shader
 		and mat.get_shader_parameter("glow_color") == Palette.AMBER
-		and mat.shader.code.contains("ALBEDO = COLOR.rgb;"), "uses the shared field shader for the amber reward")
+		and mat.shader.code.contains("ALBEDO = COLOR.rgb;"))
 	field.free()
 	boss._spawn_pickup(at + Vector3.RIGHT, 9, "returned")
 	var other: Node3D = boss._pickups[1].node
-	_check(other.find_child("RewardCanister", false, false) is MeshInstance3D
-		and other.find_child("ScrapCore", false, false) is MeshInstance3D, "each canister keeps its core and painted body")
+	_t.check("each canister keeps its core and painted body", other.find_child("RewardCanister", false, false) is MeshInstance3D
+		and other.find_child("ScrapCore", false, false) is MeshInstance3D)
 	var initial_yaw := pickup.rotation.y
 	boss._step_trail(Vector3(200, 200, 200))
-	_check(is_equal_approx(pickup.rotation.y - initial_yaw, boss._delta * 2.5), "base pickup spin rate")
+	_t.check("base pickup spin rate", is_equal_approx(pickup.rotation.y - initial_yaw, boss._delta * 2.5))
 	var source := FileAccess.get_file_as_string("res://src/boss/boss.gd")
 	var start := source.find("func _spawn_pickup")
 	var mesh_start := source.find("\tvar node := Node3D.new()", start)
@@ -159,5 +153,5 @@ func _run() -> void:
 	var end := source.find("\nfunc ", mesh_end)
 	var logic := source.substr(start, mesh_start - start) + source.substr(mesh_end, end - mesh_end)
 	logic = logic.replace("\tnode.material_override = _pickup_materials[material_key]\n", "\tnode.material_override = Palette.solid(Palette.ARC, 2.0)\n")
-	_check(logic.sha256_text() == BASE_LOGIC_SHA, "pickup logic outside mesh construction unchanged")
+	_t.check("pickup logic outside mesh construction unchanged", logic.sha256_text() == BASE_LOGIC_SHA)
 	_finish()

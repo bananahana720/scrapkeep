@@ -1,5 +1,6 @@
 extends SceneTree
 
+const T := preload("res://tests/support/t.gd")
 const REGISTRY := "res://assets/registry.json"
 const BUDGETS := "res://assets/asset_budgets.json"
 const ROOT := "res://assets"
@@ -16,19 +17,13 @@ const DECIDED_OVER_CEILING := {
 	"shell_tarn_c4": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 	"shell_tarn_c5": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 }
-var failures := 0
+var _t := T.new("asset_registry_test")
 var _layer_rule := RegEx.new()
 
 
 func _initialize() -> void:
 	_layer_rule.compile("^shell_[a-z]+_c([0-9])$")
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _ceiling(id: String, cls: String) -> int:
@@ -68,23 +63,23 @@ func _held_draws(entry: Dictionary, classes: Dictionary, measured: int) -> int:
 
 
 func _self_check_ceiling() -> void:
-	_check(_over_ceiling("planted_unnamed_shell", "shell", 17), "ceiling self-check: an unnamed shell at 17 draws is over")
-	_check(not _over_ceiling("shell_tarn", "shell", 17), "ceiling self-check: named shell_tarn at 17 draws is not over")
-	_check(_over_ceiling("shell_tarn", "shell", 18), "ceiling self-check: named shell_tarn at 18 draws is over")
-	_check(not _over_ceiling("planted_unnamed_shell", "shell", 16), "ceiling self-check: an unnamed shell at 16 draws is not over")
-	_check(_over_ceiling("shell_planted_c3", "detail", 3), "ceiling self-check: an unnamed class III layer at 3 draws is over")
-	_check(not _over_ceiling("shell_planted_c3", "detail", 2), "ceiling self-check: an unnamed class III layer at 2 draws is not over")
-	_check(_over_ceiling("shell_planted_c4", "detail", 2), "ceiling self-check: an unnamed class IV layer at 2 draws is over")
-	_check(not _over_ceiling("shell_planted_c4", "detail", 1), "ceiling self-check: an unnamed class IV layer at 1 draw is not over")
-	_check(not _over_ceiling("outfit_planted", "detail", 3), "ceiling self-check: a non-shell detail asset is outside the layer rule")
-	_check(_over_ceiling("shell_planted_extra", "detail", 2), "ceiling self-check: an unnamed shell_ detail asset outside the layer pattern at 2 draws is over")
-	_check(not _over_ceiling("shell_tarn_c3", "detail", 3), "ceiling self-check: named shell_tarn_c3 at 3 draws is not over")
-	_check(_over_ceiling("shell_tarn_c3", "detail", 4), "ceiling self-check: named shell_tarn_c3 at 4 draws is over")
-	_check(not _over_ceiling("shell_tarn_c4", "detail", 2), "ceiling self-check: named shell_tarn_c4 at 2 draws is not over")
-	_check(_over_ceiling("shell_tarn_c4", "detail", 3), "ceiling self-check: named shell_tarn_c4 at 3 draws is over")
+	_t.check("ceiling self-check: an unnamed shell at 17 draws is over", _over_ceiling("planted_unnamed_shell", "shell", 17))
+	_t.check("ceiling self-check: named shell_tarn at 17 draws is not over", not _over_ceiling("shell_tarn", "shell", 17))
+	_t.check("ceiling self-check: named shell_tarn at 18 draws is over", _over_ceiling("shell_tarn", "shell", 18))
+	_t.check("ceiling self-check: an unnamed shell at 16 draws is not over", not _over_ceiling("planted_unnamed_shell", "shell", 16))
+	_t.check("ceiling self-check: an unnamed class III layer at 3 draws is over", _over_ceiling("shell_planted_c3", "detail", 3))
+	_t.check("ceiling self-check: an unnamed class III layer at 2 draws is not over", not _over_ceiling("shell_planted_c3", "detail", 2))
+	_t.check("ceiling self-check: an unnamed class IV layer at 2 draws is over", _over_ceiling("shell_planted_c4", "detail", 2))
+	_t.check("ceiling self-check: an unnamed class IV layer at 1 draw is not over", not _over_ceiling("shell_planted_c4", "detail", 1))
+	_t.check("ceiling self-check: a non-shell detail asset is outside the layer rule", not _over_ceiling("outfit_planted", "detail", 3))
+	_t.check("ceiling self-check: an unnamed shell_ detail asset outside the layer pattern at 2 draws is over", _over_ceiling("shell_planted_extra", "detail", 2))
+	_t.check("ceiling self-check: named shell_tarn_c3 at 3 draws is not over", not _over_ceiling("shell_tarn_c3", "detail", 3))
+	_t.check("ceiling self-check: named shell_tarn_c3 at 4 draws is over", _over_ceiling("shell_tarn_c3", "detail", 4))
+	_t.check("ceiling self-check: named shell_tarn_c4 at 2 draws is not over", not _over_ceiling("shell_tarn_c4", "detail", 2))
+	_t.check("ceiling self-check: named shell_tarn_c4 at 3 draws is over", _over_ceiling("shell_tarn_c4", "detail", 3))
 	var classes: Dictionary = _json(BUDGETS)["classes"]
 	var planted := {"id": "shell_planted_c4", "path": "res://planted.glb", "class": "detail", "exception": {"draws": 2}}
-	_check(_over_ceiling(planted["id"], planted["class"], _held_draws(planted, classes, 1)), "ceiling self-check: an unnamed class IV layer row with a 2-draw exception is over through the cap merge")
+	_t.check("ceiling self-check: an unnamed class IV layer row with a 2-draw exception is over through the cap merge", _over_ceiling(planted["id"], planted["class"], _held_draws(planted, classes, 1)))
 
 
 func _scan(dir: String, ext: Array, out: Array) -> void:
@@ -127,26 +122,26 @@ func _run() -> void:
 	var measure_only := OS.get_environment("SCRAPKEEP_AB_MEASURE") == "1"
 	var registry = _json(REGISTRY)
 	var budgets = _json(BUDGETS)
-	_check(registry is Dictionary and budgets is Dictionary, "registry and budget files parse")
-	if failures > 0:
+	_t.check("registry and budget files parse", registry is Dictionary and budgets is Dictionary)
+	if _t.failures > 0:
 		quit(1)
 		return
 	var classes: Dictionary = budgets["classes"]
 	_self_check_ceiling()
 	var entries := {}
 	for e in registry["assets"]:
-		_check(not entries.has(e["path"]), "%s is listed once" % e["path"])
+		_t.check("%s is listed once" % e["path"], not entries.has(e["path"]))
 		entries[e["path"]] = e
-		_check(classes.has(e["class"]) or e["class"] == "texture", "%s has a known class (%s)" % [e["path"], e["class"]])
+		_t.check("%s has a known class (%s)" % [e["path"], e["class"]], classes.has(e["class"]) or e["class"] == "texture")
 
 	var found: Array = []
 	_scan(ROOT, ["glb"], found)
 	_scan(ROOT, ["webp", "png", "jpg", "jpeg", "hdr"], found)
 	found.sort()
 	for path in found:
-		_check(entries.has(path), "%s is in the registry" % path)
+		_t.check("%s is in the registry" % path, entries.has(path))
 	for path in entries:
-		_check(path in found, "%s is listed and present" % path)
+		_t.check("%s is listed and present" % path, path in found)
 	var models := 0
 	var textures := 0
 	for path in found:
@@ -166,12 +161,12 @@ func _run() -> void:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 			var side := maxi(img.get_width(), img.get_height()) if img != null else -1
 			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, max_side])
-			_check(side > 0 and side <= max_side, "%s longest side %d within %d" % [path, side, max_side])
+			_t.check("%s longest side %d within %d" % [path, side, max_side], side > 0 and side <= max_side)
 			continue
 		if not classes.has(e["class"]):
 			continue
 		var m := _measure(path)
-		_check(not m.is_empty(), "%s imports as a scene" % path)
+		_t.check("%s imports as a scene" % path, not m.is_empty())
 		if m.is_empty() or not e["ships"]:
 			if not e["ships"]:
 				print("%-48s %-12s %-5s (not shipped, not counted)" % [path.trim_prefix(ROOT + "/"), e["class"], "false"])
@@ -179,12 +174,11 @@ func _run() -> void:
 		var cap := _merged_cap(e, classes)
 		var asset_id := String(e.get("id", path.get_file().get_basename()))
 		var held := _held_draws(e, classes, int(m["draws"]))
-		_check(not _over_ceiling(asset_id, e["class"], held), "%s %d draws within the %s ceiling or its named decision" % [asset_id, held, e["class"]])
+		_t.check("%s %d draws within the %s ceiling or its named decision" % [asset_id, held, e["class"]], not _over_ceiling(asset_id, e["class"], held))
 		print("%-48s %-12s %-5s %7d %7d %5d | %7d %7d %5d" % [path.trim_prefix(ROOT + "/"), e["class"], "true", m["tris"], m["verts"], m["draws"], cap["tris"], cap["verts"], cap["draws"]])
 		if measure_only:
 			continue
-		_check(m["tris"] <= cap["tris"], "%s %d triangles within %d (%s)" % [path, m["tris"], cap["tris"], e["class"]])
-		_check(m["verts"] <= cap["verts"], "%s %d vertices within %d (%s)" % [path, m["verts"], cap["verts"], e["class"]])
-		_check(m["draws"] <= cap["draws"], "%s %d draws within %d (%s)" % [path, m["draws"], cap["draws"], e["class"]])
-	print("asset_registry_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+		_t.check("%s %d triangles within %d (%s)" % [path, m["tris"], cap["tris"], e["class"]], m["tris"] <= cap["tris"])
+		_t.check("%s %d vertices within %d (%s)" % [path, m["verts"], cap["verts"], e["class"]], m["verts"] <= cap["verts"])
+		_t.check("%s %d draws within %d (%s)" % [path, m["draws"], cap["draws"], e["class"]], m["draws"] <= cap["draws"])
+	quit(_t.verdict())

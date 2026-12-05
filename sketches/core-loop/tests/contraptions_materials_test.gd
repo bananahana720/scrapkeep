@@ -5,20 +5,15 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const T := preload("res://tests/support/t.gd")
 const VARIANTS := [[Palette.SAND, 0.0], [Palette.CHARCOAL, 0.0], [Palette.RUST, 0.0],
 	[Palette.COPPER, 0.0], [Palette.AMBER, 0.6], [Palette.AMBER, 0.8], [Palette.AMBER, 1.2]]
-var failures := 0
+var _t := T.new("contraptions_materials_test")
 var attributes_ok := true
 
 
 func _initialize() -> void:
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _run() -> void:
@@ -31,7 +26,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--reference="):
 			reference = load(arg.trim_prefix("--reference="))
-			_check(reference != null, "baseline script loads")
+			_t.check("baseline script loads", reference != null)
 			if reference == null:
 				world.free()
 				quit(1)
@@ -44,21 +39,21 @@ func _run() -> void:
 	b.setup(Gorge.new(), terrain.ground_callable(2), 14.0, 26.0)
 	var groups := {}
 	_collect(a, groups)
-	_check(attributes_ok, "all solid surfaces retain authored attributes")
-	_check(groups.size() == 6, "six exact solid color/emission variants")
+	_t.check("all solid surfaces retain authored attributes", attributes_ok)
+	_t.check("six exact solid color/emission variants", groups.size() == 6)
 	var shared := true
 	for ids in groups.values():
 		shared = shared and ids.size() == 1
-	_check(shared, "matching immutable solids share one resource per owner")
-	_check(a._gauge_mat != b._gauge_mat and a._needle_mat != b._needle_mat, "owners have independent materials")
+	_t.check("matching immutable solids share one resource per owner", shared)
+	_t.check("owners have independent materials", a._gauge_mat != b._gauge_mat and a._needle_mat != b._needle_mat)
 	var fresh := PaletteMaterials.solid(Palette.SAND)
 	var other := PaletteMaterials.solid(Palette.SAND)
 	fresh.albedo_color = Palette.HAZARD
 	fresh.emission_enabled = true
 	fresh.emission_energy_multiplier = 9.0
-	_check(fresh != other and other.albedo_color == Palette.SAND and not other.emission_enabled
-		and a._gauge_mat.albedo_color == Palette.SAND, "fresh mutable caller cannot tint sibling or prop material")
-	_check(_state(a) == _state(b), "initial meshes, colliders, transforms and material attributes match reference")
+	_t.check("fresh mutable caller cannot tint sibling or prop material", fresh != other and other.albedo_color == Palette.SAND and not other.emission_enabled
+		and a._gauge_mat.albedo_color == Palette.SAND)
+	_t.check("initial meshes, colliders, transforms and material attributes match reference", _state(a) == _state(b))
 	var animation_matches := true
 	var far := Vector3(500, 500, 500)
 	for tick in 90:
@@ -66,20 +61,19 @@ func _run() -> void:
 		var velocity := Vector3(20, 0, 0)
 		animation_matches = animation_matches and a.step(0.05, ball, velocity, null, false) == b.step(0.05, ball, velocity, null, false)
 		animation_matches = animation_matches and _poses(a) == _poses(b)
-	_check(animation_matches, "4.5 seconds of barge/lift/needle/valve animation and facts match reference")
-	_check(a.valves[0]["open"] and a.valves[0]["sink"] == 1.0, "valve opens and door completes its sink")
+	_t.check("4.5 seconds of barge/lift/needle/valve animation and facts match reference", animation_matches)
+	_t.check("valve opens and door completes its sink", a.valves[0]["open"] and a.valves[0]["sink"] == 1.0)
 	a.reset()
 	b.reset()
-	_check(_state(a) == _state(b) and not a.valves[0]["open"], "reset preserves reference geometry and restores valve collision pose")
+	_t.check("reset preserves reference geometry and restores valve collision pose", _state(a) == _state(b) and not a.valves[0]["open"])
 	terrain.use(1)
-	_check(not a.is_visible_in_tree() and a.global_position.y == -Terrain.PARK_DEPTH, "stage change hides and parks owner")
+	_t.check("stage change hides and parks owner", not a.is_visible_in_tree() and a.global_position.y == -Terrain.PARK_DEPTH)
 	terrain.use(2)
-	_check(a.is_visible_in_tree(), "stage return restores owner")
+	_t.check("stage return restores owner", a.is_visible_in_tree())
 	terrain.park_all()
-	_check(not a.is_visible_in_tree() and not a.can_process(), "arena parking disables owner")
+	_t.check("arena parking disables owner", not a.is_visible_in_tree() and not a.can_process())
 	world.free()
-	print("contraptions_materials_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _collect(node: Node, groups: Dictionary) -> void:

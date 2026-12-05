@@ -15,6 +15,7 @@ const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Companion := preload("res://src/core/companion.gd")
+const T := preload("res://tests/support/t.gd")
 
 class ErrorLog extends Logger:
 	var errors := 0
@@ -32,7 +33,7 @@ class ErrorLog extends Logger:
 
 var game
 var error_log := ErrorLog.new()
-var failures: Array[String] = []
+var _t := T.new("dress_coverage_test")
 var warnings_claimed := 0
 var totals := {}
 var fallbacks := 0
@@ -49,15 +50,9 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _require(ok: bool, reason: String) -> void:
-	if not ok:
-		failures.append(reason)
-		print("coverage assertion: %s" % reason)
-
-
 func _claim_warnings(subject: String) -> void:
 	while warnings_claimed < error_log.dress_warnings.size():
-		_require(false, "%s: dress warning: %s" % [subject, error_log.dress_warnings[warnings_claimed]])
+		_t.check("%s: dress warning: %s" % [subject, error_log.dress_warnings[warnings_claimed]], false)
 		warnings_claimed += 1
 
 
@@ -178,21 +173,21 @@ func _warden_paths(warden: Node) -> Array:
 
 
 func _table_minimums() -> void:
-	_require(Roster.BASE_ROWS.size() >= 19, "base enemy table needs at least 19 rows")
+	_t.check("base enemy table needs at least 19 rows", Roster.BASE_ROWS.size() >= 19)
 	for file in DirAccess.get_files_at("res://src/combat"):
 		if file.begins_with("roster_") and file.ends_with(".gd"):
 			var table = load("res://src/combat/" + file)
 			var least := 1 if file == "roster_specials.gd" else 3
-			_require(table.ROWS.size() >= least, "%s needs at least %d rows" % [file, least])
+			_t.check("%s needs at least %d rows" % [file, least], table.ROWS.size() >= least)
 			for kind in table.ROWS:
-				_require(Roster.ROWS.has(kind), "%s absent from merged enemy roster" % kind)
-	_require(Roster.ROWS.size() >= 25, "merged enemy table needs at least 25 rows")
-	_require(Worlds.BOSSES.size() >= 3, "boss table needs at least 3 rows")
-	_require(WardenDress.KITS.size() >= 3, "Warden kit table needs at least 3 rows")
-	_require(Alpha.DEFS.size() >= 6, "alpha stage table needs at least 6 rows")
-	_require(Hero.PILOTS.size() >= 6 and Hero.SHELLS.size() >= 6, "pilot and shell tables need at least 6 rows each")
-	_require(ClassDef.all().size() >= 6, "class table needs at least 6 rows")
-	_require(Companion.CHASSIS != "" and Companion.PIECES.size() >= 6, "companion needs a chassis and at least 6 pieces")
+				_t.check("%s absent from merged enemy roster" % kind, Roster.ROWS.has(kind))
+	_t.check("merged enemy table needs at least 25 rows", Roster.ROWS.size() >= 25)
+	_t.check("boss table needs at least 3 rows", Worlds.BOSSES.size() >= 3)
+	_t.check("Warden kit table needs at least 3 rows", WardenDress.KITS.size() >= 3)
+	_t.check("alpha stage table needs at least 6 rows", Alpha.DEFS.size() >= 6)
+	_t.check("pilot and shell tables need at least 6 rows each", Hero.PILOTS.size() >= 6 and Hero.SHELLS.size() >= 6)
+	_t.check("class table needs at least 6 rows", ClassDef.all().size() >= 6)
+	_t.check("companion needs a chassis and at least 6 pieces", Companion.CHASSIS != "" and Companion.PIECES.size() >= 6)
 
 
 func _enemies() -> void:
@@ -234,7 +229,7 @@ func _wardens() -> void:
 
 func _warden(category: String, subject: String, row: Dictionary) -> void:
 	var family := String(row.warden_family)
-	_require(WardenDress.KITS.has(family), "%s has no Warden kit mapping" % subject)
+	_t.check("%s has no Warden kit mapping" % subject, WardenDress.KITS.has(family))
 	var warden := Warden.new()
 	game.add_child(warden)
 	warden.setup(game.player, game.ctx.terrain, game, func(): return false, 1.0,
@@ -312,7 +307,7 @@ func _companion() -> void:
 		if not families.has(piece.family) and sockets.size() < Companion.SOCKETS:
 			families.append(piece.family)
 			sockets.append(piece.id)
-	_require(model.assemble(sockets) == "", "companion fixture must assemble")
+	_t.check("companion fixture must assemble", model.assemble(sockets) == "")
 	game.run.companion = model.to_dict()
 	await process_frame
 	await process_frame
@@ -327,7 +322,7 @@ func _run() -> void:
 		if game.flow != null:
 			break
 		await physics_frame
-	_require(game.flow != null, "game did not initialize within 600 physics frames")
+	_t.check("game did not initialize within 600 physics frames", game.flow != null)
 	if game.flow != null:
 		game.ctx.calm = true
 		game.flow.press_start()
@@ -345,15 +340,14 @@ func _run() -> void:
 		subjects += int(count.subjects)
 		print("coverage %s: subjects=%d real=%d fallbacks=%d" % [category, count.subjects,
 			int(count.subjects) - int(count.fallbacks), count.fallbacks])
-	_require(subjects >= 52, "coverage needs at least 52 subjects")
-	_require(int(totals.get("boss", {}).get("subjects", 0)) == Worlds.BOSSES.size(), "every boss needs a coverage row")
-	_require(int(totals.get("boss_prop", {}).get("subjects", 0)) >= 2, "boss phase body and scrap pickup need coverage rows")
-	_require(fallbacks <= MAX_FALLBACKS, "fallbacks %d exceed MAX_FALLBACKS %d" % [fallbacks, MAX_FALLBACKS])
+	_t.check("coverage needs at least 52 subjects", subjects >= 52)
+	_t.check("every boss needs a coverage row", int(totals.get("boss", {}).get("subjects", 0)) == Worlds.BOSSES.size())
+	_t.check("boss phase body and scrap pickup need coverage rows", int(totals.get("boss_prop", {}).get("subjects", 0)) >= 2)
+	_t.check("fallbacks %d exceed MAX_FALLBACKS %d" % [fallbacks, MAX_FALLBACKS], fallbacks <= MAX_FALLBACKS)
 	print("coverage total: subjects=%d real=%d fallbacks=%d MAX_FALLBACKS=%d" %
 		[subjects, subjects - fallbacks, fallbacks, MAX_FALLBACKS])
 	game.free()
 	_claim_warnings("(after the last subject)")
-	_require(error_log.errors == 0, "%d engine or script errors" % error_log.errors)
+	_t.check("%d engine or script errors" % error_log.errors, error_log.errors == 0)
 	OS.remove_logger(error_log)
-	print("dress_coverage_test: %s" % ("PASS" if failures.is_empty() else "FAIL"))
-	quit(0 if failures.is_empty() else 1)
+	quit(_t.verdict())

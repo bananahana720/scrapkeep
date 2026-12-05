@@ -91,8 +91,12 @@ func _draws(field, recovery := false) -> Dictionary:
 			var enlarged_vertices: PackedVector3Array = enlarged[Mesh.ARRAY_VERTEX]
 			_t.check("recovery retains GLB vertex count", original_vertices.size() == enlarged_vertices.size())
 			if original_vertices.size() == enlarged_vertices.size():
+				var bad := -1
 				for i in original_vertices.size():
-					_t.check("recovery draws enlarged GLB vertices", enlarged_vertices[i].is_equal_approx(original_vertices[i] * 1.75))
+					if not enlarged_vertices[i].is_equal_approx(original_vertices[i] * 1.75):
+						bad = i
+						break
+				_t.check("recovery draws enlarged GLB vertices", bad < 0 and not original_vertices.is_empty(), "first failing vertex %d" % bad if bad >= 0 else "")
 		if variants.has(variant):
 			_t.check("instances share variant mesh", variants[variant] == item.mesh)
 		variants[variant] = item.mesh

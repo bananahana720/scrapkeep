@@ -6,13 +6,14 @@ const Bet := preload("res://src/world/bet_crate.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const ModelFile := preload("res://src/core/model_file.gd")
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
 const ASSETS := [
 	[Cache, "cracked_cache", ["CacheShell", "CacheRoof", "CacheWall", "CacheChest", "CacheLid", "CachePedestal"], 6],
 	[Bet, "bet_crate", ["BetHousing", "OddsDial", "OddsNeedle"], 3],
 	[Altar, "ambush_altar", ["AltarPost", "AltarCap", "AltarBand", "AltarRing"], 4],
 ]
 const UNUSED_RUNTIME := {"ambush_altar": ["AltarRing"]}
-var failures := 0
+var _t := T.new("device_props_asset_test")
 var game
 
 
@@ -21,12 +22,6 @@ func _initialize() -> void:
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _device(script: Script, suffix: String) -> Node3D:
@@ -45,7 +40,7 @@ func _dispose(device: Node3D) -> void:
 func _measure(node: Node, require_colours: bool) -> Dictionary:
 	var totals := {"tris": 0, "verts": 0, "draws": 0}
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		_check(mi.mesh != null, String(mi.name) + " has a mesh")
+		_t.check(String(mi.name) + " has a mesh", mi.mesh != null)
 		if mi.mesh == null:
 			continue
 		for s in mi.mesh.get_surface_count():
@@ -59,13 +54,13 @@ func _measure(node: Node, require_colours: bool) -> Dictionary:
 			var material := active as BaseMaterial3D
 			var shaded: bool = active is ShaderMaterial and active.shader != null and active.shader.code.contains("COLOR.rgb")
 			if not require_colours:
-				_check(shaded or (material != null and (material.vertex_color_use_as_albedo or material.albedo_texture != null)),
-					String(mi.name) + " runtime surface consumes colour or texture")
+				_t.check(String(mi.name) + " runtime surface consumes colour or texture",
+					shaded or (material != null and (material.vertex_color_use_as_albedo or material.albedo_texture != null)))
 			if require_colours:
-				_check(arrays[Mesh.ARRAY_COLOR] != null and arrays[Mesh.ARRAY_COLOR].size() == verts.size(),
-					String(mi.name) + " exported colour per vertex")
+				_t.check(String(mi.name) + " exported colour per vertex",
+					arrays[Mesh.ARRAY_COLOR] != null and arrays[Mesh.ARRAY_COLOR].size() == verts.size())
 			if material != null:
-				_check(material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, String(mi.name) + " opaque")
+				_t.check(String(mi.name) + " opaque", material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED)
 	return totals
 
 
@@ -74,7 +69,7 @@ func _collisions(device: Node3D) -> Array:
 	for shape: CollisionShape3D in device.find_children("*", "CollisionShape3D", true, false):
 		var body := shape.get_parent() as StaticBody3D
 		var box := shape.shape as BoxShape3D
-		_check(body != null and box != null, "cache retains box collider")
+		_t.check("cache retains box collider", body != null and box != null)
 		if body != null and box != null:
 			rows.append([box.size, device.global_transform.affine_inverse() * shape.global_transform, body.collision_layer, body.collision_mask])
 	return rows
@@ -93,37 +88,37 @@ func _run() -> void:
 	for row in ASSETS:
 		var path := "res://assets/models/world_one/%s.glb" % row[1]
 		var packed := load(path) as PackedScene
-		_check(packed != null, row[1] + " GLB loads")
+		_t.check(row[1] + " GLB loads", packed != null)
 		if packed == null:
 			continue
 		var scene := packed.instantiate()
 		var totals := _measure(scene, true)
 		print("%s budget: %d T / %d V / %d D" % [row[1], totals.tris, totals.verts, totals.draws])
-		_check(totals.tris > 0 and totals.tris <= 1100 and totals.verts <= 2100 and totals.draws == row[3], row[1] + " budget")
+		_t.check(row[1] + " budget", totals.tris > 0 and totals.tris <= 1100 and totals.verts <= 2100 and totals.draws == row[3])
 		for part_name in row[2]:
-			_check(scene.find_child(part_name, true, false) is MeshInstance3D, row[1] + " named part " + part_name)
-		_check(scene.find_children("*", "CollisionShape3D", true, false).is_empty(), row[1] + " GLB has no physics")
+			_t.check(row[1] + " named part " + part_name, scene.find_child(part_name, true, false) is MeshInstance3D)
+		_t.check(row[1] + " GLB has no physics", scene.find_children("*", "CollisionShape3D", true, false).is_empty())
 		_check_colour_language(scene, row[1])
 		scene.free()
 		var script: Script = row[0]
 		var constants: Dictionary = script.get_script_constant_map()
 		for key in BASE_CONSTS[row[1]]:
-			_check(constants.has(key) and constants[key] == BASE_CONSTS[row[1]][key], row[1] + " original constant " + key)
+			_t.check(row[1] + " original constant " + key, constants.has(key) and constants[key] == BASE_CONSTS[row[1]][key])
 		var parts: Array = script.parts()
-		_check(parts.size() == row[2].size(), row[1] + " cached runtime parts")
+		_t.check(row[1] + " cached runtime parts", parts.size() == row[2].size())
 		var device := _device(script, row[1])
 		_measure(device, false)
-		_check(device.find_children("*", "CollisionObject3D", true, false).size() == (5 if device is Cache else 0), row[1] + " physics body count unchanged")
+		_t.check(row[1] + " physics body count unchanged", device.find_children("*", "CollisionObject3D", true, false).size() == (5 if device is Cache else 0))
 		var boxes := 0
 		for view: MeshInstance3D in device.find_children("*", "MeshInstance3D", true, false):
 			if view.mesh is BoxMesh:
 				boxes += 1
-		_check(boxes == 0, row[1] + " builds no greybox boxes")
+		_t.check(row[1] + " builds no greybox boxes", boxes == 0)
 		for part_name in row[2]:
 			if part_name in UNUSED_RUNTIME.get(row[1], []):
-				_check(device.find_child(part_name, true, false) == null, row[1] + " leaves out " + part_name)
+				_t.check(row[1] + " leaves out " + part_name, device.find_child(part_name, true, false) == null)
 				continue
-			_check(device.find_child(part_name, true, false) is MeshInstance3D, row[1] + " runtime part " + part_name)
+			_t.check(row[1] + " runtime part " + part_name, device.find_child(part_name, true, false) is MeshInstance3D)
 		if device is Cache:
 			_check_cache(device)
 		elif device is Bet:
@@ -136,9 +131,8 @@ func _run() -> void:
 
 
 func _finish() -> void:
-	print("device_props_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	game.free()
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _check_cache(device) -> void:
@@ -150,85 +144,85 @@ func _check_cache(device) -> void:
 		[Vector3(12, 7.5, 1), Vector3(0, 2.25, 5.5)],
 	]
 	var before := _collisions(device)
-	_check(before.size() == 5, "cache has exactly the original five colliders")
+	_t.check("cache has exactly the original five colliders", before.size() == 5)
 	for i in mini(before.size(), expected.size()):
-		_check(before[i][0] == expected[i][0] and before[i][1].is_equal_approx(Transform3D(Basis.IDENTITY, expected[i][1]))
-			and before[i][2] == 1 and before[i][3] == 1, "cache collider dimensions, transform and order %d" % i)
+		_t.check("cache collider dimensions, transform and order %d" % i, before[i][0] == expected[i][0] and before[i][1].is_equal_approx(Transform3D(Basis.IDENTITY, expected[i][1]))
+			and before[i][2] == 1 and before[i][3] == 1)
 	var saved: Dictionary = ModelFile._held["cracked_cache#" + Cache.MODEL]
 	ModelFile._held["cracked_cache#" + Cache.MODEL] = {"parts": []}
 	var fallback := _device(Cache, "fallback")
-	_check(_collisions(fallback) == before, "cache fallback and dressed collisions identical")
-	_check(fallback._lid is MeshInstance3D and fallback._lid.mesh is BoxMesh, "cache greybox fallback retained")
+	_t.check("cache fallback and dressed collisions identical", _collisions(fallback) == before)
+	_t.check("cache greybox fallback retained", fallback._lid is MeshInstance3D and fallback._lid.mesh is BoxMesh)
 	_dispose(fallback)
 	ModelFile._held["cracked_cache#" + Cache.MODEL] = saved
-	_check(device.state == Cache.SEALED and device._wall.visible, "cache sealed fracture panel visible")
+	_t.check("cache sealed fracture panel visible", device.state == Cache.SEALED and device._wall.visible)
 	device.crumble()
-	_check(device.state == Cache.OPEN and not device._wall.visible and device._wall.position.y < -390, "cache cracked wall vanishes and opens route")
+	_t.check("cache cracked wall vanishes and opens route", device.state == Cache.OPEN and not device._wall.visible and device._wall.position.y < -390)
 	var lid_start: Transform3D = device._lid.transform
 	device.fire()
-	_check(device.state == Cache.PICKING and not device._lid.transform.is_equal_approx(lid_start), "cache opened lid moves")
+	_t.check("cache opened lid moves", device.state == Cache.PICKING and not device._lid.transform.is_equal_approx(lid_start))
 	var shown := 0
 	for pedestal in device._pedestals:
 		if pedestal.node.visible:
 			shown += 1
-	_check(shown == 3, "cache picking shows three model pedestals")
+	_t.check("cache picking shows three model pedestals", shown == 3)
 	_measure(device, false)
 	device.take(0)
 	for pedestal in device._pedestals:
-		_check(not pedestal.node.visible, "cache taken hides offer pedestal")
-	_check(device.state == Cache.TAKEN and device.spent, "cache taken state")
+		_t.check("cache taken hides offer pedestal", not pedestal.node.visible)
+	_t.check("cache taken state", device.state == Cache.TAKEN and device.spent)
 
 
 func _check_bet(device) -> void:
-	_check(_collisions(device).is_empty(), "bet has no collider")
+	_t.check("bet has no collider", _collisions(device).is_empty())
 	var saved: Dictionary = ModelFile._held["bet_crate#" + Bet.MODEL]
 	ModelFile._held["bet_crate#" + Bet.MODEL] = {"parts": []}
 	var fallback := _device(Bet, "fallback")
-	_check(fallback._needle.get_child_count() > 0, "bet greybox fallback retained")
+	_t.check("bet greybox fallback retained", fallback._needle.get_child_count() > 0)
 	_dispose(fallback)
 	ModelFile._held["bet_crate#" + Bet.MODEL] = saved
 	var twin := _device(Bet, "twin")
-	_check(twin._needle.mesh == device._needle.mesh and twin._needle != device._needle, "bet shares mesh with independent state pivot")
+	_t.check("bet shares mesh with independent state pivot", twin._needle.mesh == device._needle.mesh and twin._needle != device._needle)
 	game.run.bonus_cores = 2
 	device.fire()
 	device.outcome = true
 	device.tick(0.1)
-	_check(device.rolling and absf(device._needle.rotation.z) > 0.01 and twin._needle.rotation.z == 0, "bet rolling spins only its needle")
+	_t.check("bet rolling spins only its needle", device.rolling and absf(device._needle.rotation.z) > 0.01 and twin._needle.rotation.z == 0)
 	device.tick(Bet.SPIN)
-	_check(device._landed and is_equal_approx(device._needle.rotation.z, PI * 0.5), "bet heads needle lands on mint left half")
+	_t.check("bet heads needle lands on mint left half", device._landed and is_equal_approx(device._needle.rotation.z, PI * 0.5))
 	device.tick(Bet.LAND)
 	var landed: Transform3D = device._needle.transform
 	device.tick(1.0)
-	_check(device.spent and not device.rolling and device._needle.transform.is_equal_approx(landed), "bet spent keeps landed outcome visible")
+	_t.check("bet spent keeps landed outcome visible", device.spent and not device.rolling and device._needle.transform.is_equal_approx(landed))
 	game.run.bonus_cores = 2
 	twin.fire()
 	twin.outcome = false
 	twin.tick(Bet.SPIN + Bet.LAND)
-	_check(is_equal_approx(twin._needle.rotation.z, -PI * 0.5) and twin.spent, "bet tails needle lands on rust right half")
+	_t.check("bet tails needle lands on rust right half", is_equal_approx(twin._needle.rotation.z, -PI * 0.5) and twin.spent)
 	_dispose(twin)
 
 
 func _check_altar(device) -> void:
-	_check(_collisions(device).is_empty(), "altar has no collider")
+	_t.check("altar has no collider", _collisions(device).is_empty())
 	var saved: Dictionary = ModelFile._held["ambush_altar#" + Altar.MODEL]
 	ModelFile._held["ambush_altar#" + Altar.MODEL] = {"parts": []}
 	var fallback := _device(Altar, "fallback")
-	_check(fallback._cap is MeshInstance3D and fallback._cap.mesh is BoxMesh, "altar greybox fallback retained")
+	_t.check("altar greybox fallback retained", fallback._cap is MeshInstance3D and fallback._cap.mesh is BoxMesh)
 	_dispose(fallback)
 	ModelFile._held["ambush_altar#" + Altar.MODEL] = saved
 	var idle: float = device._cap.rotation.y
 	device.tick(0.1)
-	_check(is_equal_approx(device._cap.rotation.y - idle, 0.06) and device._ring == null, "altar idle cap turns with no floor ring")
+	_t.check("altar idle cap turns with no floor ring", is_equal_approx(device._cap.rotation.y - idle, 0.06) and device._ring == null)
 	device.fire()
 	var armed: float = device._cap.rotation.y
 	device.tick(0.1)
-	_check(device.running and is_equal_approx(device._cap.rotation.y - armed, 0.4), "altar armed running cap speeds up")
+	_t.check("altar armed running cap speeds up", device.running and is_equal_approx(device._cap.rotation.y - armed, 0.4))
 	device._end(true)
-	_check(device.spent and device.won, "altar cleared is spent and won")
+	_t.check("altar cleared is spent and won", device.spent and device.won)
 	var twin := _device(Altar, "timeout")
 	twin.fire()
 	twin._end(false)
-	_check(twin.spent and not twin.won, "altar expired is spent and lost")
+	_t.check("altar expired is spent and lost", twin.spent and not twin.won)
 	_dispose(twin)
 
 
@@ -238,9 +232,9 @@ func _check_gameplay_sources() -> void:
 		var tail := "func " + source.get_slice("func " + SOURCE_PINS[stem][0], 1)
 		tail = tail.get_slice("\n\nfunc _collision_box", 0)
 		tail = tail.strip_edges()
-		_check(tail.sha256_text() == SOURCE_PINS[stem][1], stem + " interaction, timing, reward and state logic unchanged")
+		_t.check(stem + " interaction, timing, reward and state logic unchanged", tail.sha256_text() == SOURCE_PINS[stem][1])
 	for path in INHERITED_PINS:
-		_check(FileAccess.get_sha256(path) == INHERITED_PINS[path], path.get_file().get_basename() + " unchanged source")
+		_t.check(path.get_file().get_basename() + " unchanged source", FileAccess.get_sha256(path) == INHERITED_PINS[path])
 
 
 const SOURCE_PINS := {
@@ -258,14 +252,14 @@ const INHERITED_PINS := {
 func _check_loader_fixture() -> void:
 	for row in ASSETS:
 		var script: Script = row[0]
-		_check(script.parts().is_empty() and script.parts().is_empty(), row[1] + " malformed asset cached as empty")
+		_t.check(row[1] + " malformed asset cached as empty", script.parts().is_empty() and script.parts().is_empty())
 		var device := _device(script, "malformed_" + row[1])
-		_check(device.find_child(row[2][0], true, false) == null, row[1] + " malformed asset uses fallback")
+		_t.check(row[1] + " malformed asset uses fallback", device.find_child(row[2][0], true, false) == null)
 		var boxes := 0
 		for view: MeshInstance3D in device.find_children("*", "MeshInstance3D", true, false):
 			if view.mesh is BoxMesh:
 				boxes += 1
-		_check(boxes > 0, row[1] + " malformed asset still builds old visual")
+		_t.check(row[1] + " malformed asset still builds old visual", boxes > 0)
 		_dispose(device)
 
 
@@ -293,21 +287,21 @@ func _has_colour(mesh: Mesh, colour: Color, side := 0) -> bool:
 func _check_colour_language(scene: Node, stem: String) -> void:
 	if stem == "cracked_cache":
 		var chest := scene.find_child("CacheChest", true, false) as MeshInstance3D
-		_check(chest != null and chest.mesh != null and _has_colour(chest.mesh, Palette.VERDIGRIS), "cache chest retains verdigris concrete language")
+		_t.check("cache chest retains verdigris concrete language", chest != null and chest.mesh != null and _has_colour(chest.mesh, Palette.VERDIGRIS))
 	elif stem == "bet_crate":
 		var dial := scene.find_child("OddsDial", true, false) as MeshInstance3D
 		var housing := scene.find_child("BetHousing", true, false) as MeshInstance3D
-		_check(dial != null and dial.mesh != null and _has_colour(dial.mesh, Palette.ARC, -1)
-			and _has_colour(dial.mesh, Palette.RUST, 1), "odds face is mint left and rust right")
-		_check(housing != null and housing.mesh != null and _has_colour(housing.mesh, Palette.COPPER)
-			and _has_colour(housing.mesh, Palette.HAZARD), "bet copper and HAZARD stripe retained")
+		_t.check("odds face is mint left and rust right", dial != null and dial.mesh != null and _has_colour(dial.mesh, Palette.ARC, -1)
+			and _has_colour(dial.mesh, Palette.RUST, 1))
+		_t.check("bet copper and HAZARD stripe retained", housing != null and housing.mesh != null and _has_colour(housing.mesh, Palette.COPPER)
+			and _has_colour(housing.mesh, Palette.HAZARD))
 	else:
 		var post := scene.find_child("AltarPost", true, false) as MeshInstance3D
 		var cap := scene.find_child("AltarCap", true, false) as MeshInstance3D
 		var ring := scene.find_child("AltarRing", true, false) as MeshInstance3D
-		_check(post != null and post.mesh != null and _has_colour(post.mesh, Palette.COPPER), "altar post retains copper")
-		_check(cap != null and cap.mesh != null and ring != null and ring.mesh != null
-			and _has_colour(cap.mesh, Palette.HAZARD) and _has_colour(ring.mesh, Palette.HAZARD), "altar cap and ring retain HAZARD")
+		_t.check("altar post retains copper", post != null and post.mesh != null and _has_colour(post.mesh, Palette.COPPER))
+		_t.check("altar cap and ring retain HAZARD", cap != null and cap.mesh != null and ring != null and ring.mesh != null
+			and _has_colour(cap.mesh, Palette.HAZARD) and _has_colour(ring.mesh, Palette.HAZARD))
 
 
 const BASE_CONSTS := {

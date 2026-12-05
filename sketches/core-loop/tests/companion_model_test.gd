@@ -1,14 +1,9 @@
 extends SceneTree
 
 const Companion := preload("res://src/core/companion.gd")
+const T := preload("res://tests/support/t.gd")
 
-var fails := 0
-
-
-func _check(ok: bool, what: String) -> void:
-	if not ok:
-		fails += 1
-		print("[%s] -> FAIL" % what)
+var _t := T.new("companion_model_test")
 
 
 func _sorted(a: Array) -> Array:
@@ -19,42 +14,42 @@ func _sorted(a: Array) -> Array:
 
 func _initialize() -> void:
 	var c := Companion.new()
-	_check(c.acquire("primer_coil"), "acquire known")
-	_check(c.sockets.is_empty(), "acquire leaves sockets empty")
-	_check(not c.acquire("nope"), "unknown id refused")
-	_check(not c.acquire("primer_coil"), "duplicate refused")
-	_check(c.owned.size() == 1, "refusals add nothing")
+	_t.check("acquire known", c.acquire("primer_coil"))
+	_t.check("acquire leaves sockets empty", c.sockets.is_empty())
+	_t.check("unknown id refused", not c.acquire("nope"))
+	_t.check("duplicate refused", not c.acquire("primer_coil"))
+	_t.check("refusals add nothing", c.owned.size() == 1)
 	c.acquire("ram_prow")
 	c.acquire("escape_vent")
 	c.acquire("primer_mesh")
 
-	_check(c.assemble(["primer_coil", "ram_prow"]) == "", "two families assemble")
+	_t.check("two families assemble", c.assemble(["primer_coil", "ram_prow"]) == "")
 	var first := c.sockets.duplicate()
 	c.unassemble()
-	_check(c.assemble(["ram_prow", "primer_coil"]) == "", "reverse order assembles")
-	_check(c.sockets == first, "either order, same set")
-	_check(c.has_family("ram_brace") and not c.has_family("escape_corridor"), "has_family")
-	_check(Companion.family_of("escape_vent") == "escape_corridor", "family_of")
+	_t.check("reverse order assembles", c.assemble(["ram_prow", "primer_coil"]) == "")
+	_t.check("either order, same set", c.sockets == first)
+	_t.check("has_family", c.has_family("ram_brace") and not c.has_family("escape_corridor"))
+	_t.check("family_of", Companion.family_of("escape_vent") == "escape_corridor")
 
 	c.unassemble()
-	_check(c.assemble(["primer_coil", "primer_mesh"]) != "", "duplicate family refused")
-	_check(c.assemble(["primer_coil", "ram_prow", "escape_vent"]) != "", "third piece refused")
-	_check(c.assemble(["primer_coil", "ram_spring"]) != "", "unowned piece refused")
-	_check(c.assemble(["primer_coil", "primer_coil"]) != "", "same piece twice refused")
-	_check(c.sockets.is_empty(), "refusals leave sockets empty")
+	_t.check("duplicate family refused", c.assemble(["primer_coil", "primer_mesh"]) != "")
+	_t.check("third piece refused", c.assemble(["primer_coil", "ram_prow", "escape_vent"]) != "")
+	_t.check("unowned piece refused", c.assemble(["primer_coil", "ram_spring"]) != "")
+	_t.check("same piece twice refused", c.assemble(["primer_coil", "primer_coil"]) != "")
+	_t.check("refusals leave sockets empty", c.sockets.is_empty())
 
 	c.assemble(["primer_coil", "escape_vent"])
 	c.unassemble()
-	_check(c.sockets.is_empty() and c.owned.size() == 4, "unassemble keeps owned")
+	_t.check("unassemble keeps owned", c.sockets.is_empty() and c.owned.size() == 4)
 
 	c.assemble(["ram_prow", "escape_vent"])
 	c.spend_escape()
 	var parsed = JSON.parse_string(JSON.stringify(c.to_dict()))
 	var r := Companion.new()
-	_check(typeof(parsed) == TYPE_DICTIONARY and r.from_dict(parsed), "round trip loads")
-	_check(_sorted(r.owned) == _sorted(c.owned) and r.sockets == c.sockets, "round trip arrays")
-	_check(r.escape_spent() and not r.escape_ready(), "round trip flag")
-	_check(typeof(r.owned) == TYPE_ARRAY and r.owned.size() == 4, "owned size int")
+	_t.check("round trip loads", typeof(parsed) == TYPE_DICTIONARY and r.from_dict(parsed))
+	_t.check("round trip arrays", _sorted(r.owned) == _sorted(c.owned) and r.sockets == c.sockets)
+	_t.check("round trip flag", r.escape_spent() and not r.escape_ready())
+	_t.check("owned size int", typeof(r.owned) == TYPE_ARRAY and r.owned.size() == 4)
 
 	var before := r.to_dict()
 	var bads := [
@@ -66,18 +61,17 @@ func _initialize() -> void:
 		{"chassis": "other", "owned": [], "sockets": [], "escape_ready": true},
 	]
 	for b in bads:
-		_check(not r.from_dict(b), "bad dict refused: %s" % str(b))
-	_check(r.to_dict() == before, "bad dicts change nothing")
+		_t.check("bad dict refused: %s" % str(b), not r.from_dict(b))
+	_t.check("bad dicts change nothing", r.to_dict() == before)
 
 	r.reset()
-	_check(r.owned.is_empty() and r.sockets.is_empty() and not r.escape_spent() and not r.escape_ready(), "reset")
+	_t.check("reset", r.owned.is_empty() and r.sockets.is_empty() and not r.escape_spent() and not r.escape_ready())
 
-	_check(Companion.validate().is_empty(), "shipped table valid: %s" % str(Companion.validate()))
+	_t.check("shipped table valid: %s" % str(Companion.validate()), Companion.validate().is_empty())
 	var bad := [
 		{"id": "a", "family": "ram_brace", "name": "One", "effect": "x"},
 		{"id": "a", "family": "bogus", "name": "Far Too Many Words Here", "effect": ""},
 	]
-	_check(Companion.validate(bad).size() >= 3, "bad fixture flagged")
+	_t.check("bad fixture flagged", Companion.validate(bad).size() >= 3)
 
-	print("companion_model_test: PASS" if fails == 0 else "companion_model_test: FAIL (%d)" % fails)
-	quit(1 if fails > 0 else 0)
+	quit(_t.verdict())

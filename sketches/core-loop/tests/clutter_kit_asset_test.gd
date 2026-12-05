@@ -2,6 +2,7 @@ extends SceneTree
 
 const PATH := "res://assets/models/world_one/clutter_kit.glb"
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
 const LIMITS := {
 	"rock_a": [0.25, 0.6, 40, 0.15], "rock_b": [0.25, 0.6, 40, 0.15],
 	"rock_c": [0.25, 0.6, 40, 0.15], "slab_a": [0.6, 1.2, 50, 0.08],
@@ -10,17 +11,11 @@ const LIMITS := {
 	"tuft_a": [0.25, 0.4, 24, 0.15], "tuft_b": [0.25, 0.4, 24, 0.15],
 }
 const SLOTS := ["paint", "fleet_paint", "bare_metal"]
-var failures := 0
+var _t := T.new("clutter_kit_asset_test")
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _run() -> void:
@@ -30,9 +25,9 @@ func _run() -> void:
 	var state := GLTFState.new()
 	var doc := GLTFDocument.new()
 	var err := doc.append_from_file(path, state)
-	_check(err == OK, "CK-1 GLB parses")
+	_t.check("CK-1 GLB parses", err == OK)
 	if err != OK:
-		_done()
+		quit(_t.verdict())
 		return
 	var names: Array = []
 	var raw_nodes: Array = state.json.get("nodes", [])
@@ -44,24 +39,24 @@ func _run() -> void:
 	names.sort()
 	var wanted := LIMITS.keys()
 	wanted.sort()
-	_check(raw_ok and names == wanted, "CK-1 exactly ten named single-mesh nodes at the origin: %s" % [names])
+	_t.check("CK-1 exactly ten named single-mesh nodes at the origin: %s" % [names], raw_ok and names == wanted)
 	var scene := doc.generate_scene(state) as Node3D
-	_check(scene != null, "CK-1 GLB generates a scene")
+	_t.check("CK-1 GLB generates a scene", scene != null)
 	if scene == null:
-		_done()
+		quit(_t.verdict())
 		return
 	root.add_child(scene)
 	var meshes := scene.find_children("*", "MeshInstance3D", true, false)
-	_check(meshes.size() == LIMITS.size(), "CK-1 engine sees ten mesh instances")
+	_t.check("CK-1 engine sees ten mesh instances", meshes.size() == LIMITS.size())
 	var proportions := {}
 	for node: MeshInstance3D in meshes:
 		if not LIMITS.has(str(node.name)):
-			_check(false, "CK-1 unknown mesh %s" % node.name)
+			_t.check("CK-1 unknown mesh %s" % node.name, false)
 			continue
 		proportions[str(node.name)] = _inspect(node)
 	for pair in [["rock_a", "rock_b"], ["rock_a", "rock_c"], ["rock_b", "rock_c"]]:
 		if not proportions.has(pair[0]) or not proportions.has(pair[1]):
-			_check(false, "CK-5 missing rock")
+			_t.check("CK-5 missing rock", false)
 			continue
 		var a: Vector3 = proportions[pair[0]]
 		var b: Vector3 = proportions[pair[1]]
@@ -72,16 +67,16 @@ func _run() -> void:
 		var different := false
 		for i in 3:
 			different = different or absf(aa[i] - bb[i]) / maxf(aa[i], bb[i]) > 0.15
-		_check(different, "CK-5 %s / %s normalized proportions %s / %s differ by over 15%%" % [pair[0], pair[1], aa, bb])
+		_t.check("CK-5 %s / %s normalized proportions %s / %s differ by over 15%%" % [pair[0], pair[1], aa, bb], different)
 	scene.free()
 	if path == ProjectSettings.globalize_path(PATH):
 		var packed := load(PATH) as PackedScene
-		_check(packed != null, "CK-1 Godot imported resource loads")
+		_t.check("CK-1 Godot imported resource loads", packed != null)
 		if packed != null:
 			var imported := packed.instantiate()
-			_check(imported.find_children("*", "MeshInstance3D", true, false).size() == 10, "CK-1 imported resource retains ten meshes")
+			_t.check("CK-1 imported resource retains ten meshes", imported.find_children("*", "MeshInstance3D", true, false).size() == 10)
 			imported.free()
-	_done()
+	quit(_t.verdict())
 
 
 func _inspect(node: MeshInstance3D) -> Vector3:
@@ -99,7 +94,7 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 	for surface in node.mesh.get_surface_count():
 		var mat := node.get_active_material(surface) as StandardMaterial3D
 		var slot := mat.resource_name if mat != null else "missing"
-		_check(mat != null and slot in SLOTS and not mat.emission_enabled, "CK-3 %s surface %d slot %s has no emission" % [node.name, surface, slot])
+		_t.check("CK-3 %s surface %d slot %s has no emission" % [node.name, surface, slot], mat != null and slot in SLOTS and not mat.emission_enabled)
 		var arrays := node.mesh.surface_get_arrays(surface)
 		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -112,7 +107,7 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 		var is_paint := slot == "paint"
 		if is_paint:
 			paint_found = true
-			_check(colors.size() == pos.size(), "CK-6 %s paint surface has vertex colours (%d colours, %d positions, enabled=%s)" % [node.name, colors.size(), pos.size(), mat.vertex_color_use_as_albedo])
+			_t.check("CK-6 %s paint surface has vertex colours (%d colours, %d positions, enabled=%s)" % [node.name, colors.size(), pos.size(), mat.vertex_color_use_as_albedo], colors.size() == pos.size())
 		var colour_ok := mat != null and _luma(mat.albedo_color.srgb_to_linear()) <= sand_luma + 0.0001
 		if slot == "fleet_paint":
 			var colour := mat.albedo_color
@@ -125,7 +120,7 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 			for col in colors:
 				colour_ok = colour_ok and _luma(col) <= sand_luma + 0.0001 and col.a > 0.999
 				colour_ok = colour_ok and col.r >= col.g and col.g >= col.b
-		_check(colour_ok, "CK-3 %s surface %d stays below sand brightness in muted earth/metal colours" % [node.name, surface])
+		_t.check("CK-3 %s surface %d stays below sand brightness in muted earth/metal colours" % [node.name, surface], colour_ok)
 		for v in pos:
 			var at := node.global_transform * v
 			box = AABB(at, Vector3.ZERO) if first else box.expand(at)
@@ -147,22 +142,22 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 				elif normal.y < -0.15:
 					down_sum += mean * area
 					down_area += area
-	_check(vertex_count > 0 and nearest_signal >= 20.0, "KC-2 %s nearest gameplay colour CIE76 %.6f >= 20" % [node.name, nearest_signal])
+	_t.check("KC-2 %s nearest gameplay colour CIE76 %.6f >= 20" % [node.name, nearest_signal], vertex_count > 0 and nearest_signal >= 20.0)
 	var size := box.size
 	var longest := maxf(size.x, maxf(size.y, size.z))
 	var limits: Array = LIMITS[str(node.name)]
 	print("CK_METRIC %s triangles=%d size=%s lowest_y=%.6f" % [node.name, triangles.size(), size, box.position.y])
-	_check(triangles.size() > 0 and triangles.size() <= limits[2], "CK-2 %s triangles %d <= %d" % [node.name, triangles.size(), limits[2]])
-	_check(longest >= limits[0] and longest <= limits[1], "CK-2 %s longest %.6f within %.2f..%.2f" % [node.name, longest, limits[0], limits[1]])
-	_check(absf(box.position.y) <= 0.01, "CK-2 %s lowest y %.6f within 1 cm of ground" % [node.name, box.position.y])
-	_check(size.x > 0.001 and size.z > 0.001 and size.y >= longest * limits[3], "CK-4 %s height %.6f >= %.2f of longest %.6f" % [node.name, size.y, limits[3], longest])
+	_t.check("CK-2 %s triangles %d <= %d" % [node.name, triangles.size(), limits[2]], triangles.size() > 0 and triangles.size() <= limits[2])
+	_t.check("CK-2 %s longest %.6f within %.2f..%.2f" % [node.name, longest, limits[0], limits[1]], longest >= limits[0] and longest <= limits[1])
+	_t.check("CK-2 %s lowest y %.6f within 1 cm of ground" % [node.name, box.position.y], absf(box.position.y) <= 0.01)
+	_t.check("CK-4 %s height %.6f >= %.2f of longest %.6f" % [node.name, size.y, limits[3], longest], size.x > 0.001 and size.z > 0.001 and size.y >= longest * limits[3])
 	if str(node.name).begins_with("tuft_"):
-		_check(size.y >= 0.25 and size.y <= 0.4, "CK-2 %s tuft height %.6f within 0.25..0.4" % [node.name, size.y])
+		_t.check("CK-2 %s tuft height %.6f within 0.25..0.4" % [node.name, size.y], size.y >= 0.25 and size.y <= 0.4)
 	if str(node.name).begins_with("plate_"):
 		var thickness := _plate_thickness(triangles)
-		_check(thickness >= 0.03 - 0.00001, "CK-4 %s physical thickness %.6f m >= 0.030000 m" % [node.name, thickness])
+		_t.check("CK-4 %s physical thickness %.6f m >= 0.030000 m" % [node.name, thickness], thickness >= 0.03 - 0.00001)
 	if str(node.name) == "stub_a":
-		_check(size.y >= 0.45 and size.y <= 0.6, "KC-3 stub_a height %.6f within 0.45..0.6 m" % size.y)
+		_t.check("KC-3 stub_a height %.6f within 0.45..0.6 m" % size.y, size.y >= 0.45 and size.y <= 0.6)
 		var inside_sectors := {}
 		var rim_y := box.end.y
 		for face: Array in triangles:
@@ -172,13 +167,13 @@ func _inspect(node: MeshInstance3D) -> Vector3:
 			var near_top := maxf(face[0].y, maxf(face[1].y, face[2].y)) >= rim_y - 0.04
 			if near_top and radial.length() > 0.025 and radial.length() < 0.06 and normal.dot(-radial.normalized()) > 0.8:
 				inside_sectors[int(floor(wrapf(atan2(centre.z, centre.x), 0.0, TAU) / (TAU / 6.0)))] = true
-		_check(inside_sectors.size() == 6, "KC-3 stub_a inward-facing inside ring near top covers %d/6 sectors" % inside_sectors.size())
+		_t.check("KC-3 stub_a inward-facing inside ring near top covers %d/6 sectors" % inside_sectors.size(), inside_sectors.size() == 6)
 	var up := up_sum / up_area if up_area > 0.0 else 0.0
 	if str(node.name).begins_with("rock_") or str(node.name).begins_with("slab_") or str(node.name).begins_with("tuft_"):
-		_check(up_area > 0.0 and up / sand_luma >= 0.45 and up / sand_luma <= 0.95, "KC-1 %s up-facing mean luminance %.6f / sand %.6f = %.6f within 0.45..0.95" % [node.name, up, sand_luma, up / sand_luma])
+		_t.check("KC-1 %s up-facing mean luminance %.6f / sand %.6f = %.6f within 0.45..0.95" % [node.name, up, sand_luma, up / sand_luma], up_area > 0.0 and up / sand_luma >= 0.45 and up / sand_luma <= 0.95)
 	if paint_found:
 		var down := down_sum / down_area if down_area > 0.0 else 0.0
-		_check(up_area > 0.0 and down_area > 0.0 and up > down + 0.000001, "CK-6 %s area-weighted upward mean %.6f > downward mean %.6f" % [node.name, up, down])
+		_t.check("CK-6 %s area-weighted upward mean %.6f > downward mean %.6f" % [node.name, up, down], up_area > 0.0 and down_area > 0.0 and up > down + 0.000001)
 	return size / longest if longest > 0.0 else Vector3.ZERO
 
 
@@ -223,8 +218,3 @@ func _lab(c: Color) -> Vector3:
 
 func _lab_curve(value: float) -> float:
 	return pow(value, 1.0 / 3.0) if value > 216.0 / 24389.0 else value * 841.0 / 108.0 + 4.0 / 29.0
-
-
-func _done() -> void:
-	print("clutter_kit_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
