@@ -45,7 +45,7 @@ AUDIO = {".wav", ".mp3", ".flac", ".ogg"}
 
 def load(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(SR),
-                          "-f", "f32le", "-"], capture_output=True, check=True).stdout
+                          "-f", "f32le", "-"], capture_output=True, check=True, timeout=60).stdout
     return np.frombuffer(raw, dtype="<f4").astype(float).reshape(-1, 2)
 
 
@@ -53,7 +53,7 @@ def meter(path):
     """Integrated loudness and true peak from ffmpeg's EBU R128 meter, the reference
     implementation, rather than a home-made one."""
     log = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
-                         capture_output=True, text=True).stderr
+                         capture_output=True, text=True, check=True, timeout=60).stderr
     summary = log[log.rindex("Summary:"):]
     integrated = float(summary.split("I:")[1].split("LUFS")[0])
     peak = float(summary.split("Peak:")[1].split("dBFS")[0])
