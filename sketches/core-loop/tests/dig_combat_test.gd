@@ -140,14 +140,12 @@ func _check_burrower_secondary(base: Vector3) -> void:
 		tele != null and tele.type == Threat.Type.LANE and b.warn_seconds >= 0.70,
 		"tele=%s warn=%.2f" % [str(tele), b.warn_seconds])
 	_t.eq("burrower wall-skim tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
-	# Advance into live airborne arc and verify moving/carving ball is immune (ruling cu).
 	_set_player(base + Vector3(4.0, 0.0, 0.0), Vector3(0.0, 0.0, 26.0), true, true, SpeedTier.FAST)
 	var hits := [0]
 	b.hit_player.connect(func(_dmg, _imp): hits[0] += 1)
 	_step_node(b, b.warn_seconds + 0.25)
 	_t.check("burrower wall-skim is airborne during live phase", b.airborne_skim)
 	_t.eq("burrower wall-skim never stops a carving ball (ruling cu)", hits[0], 0)
-	# Slam airborne Burrower -> instant airborne pin.
 	b.on_struck("slam", "", {})
 	_t.check("burrower airborne slam pins and kills it",
 		b.airborne_pins == 1 and b.is_dead() and not b.last_pin.is_empty(),
@@ -184,7 +182,6 @@ func _check_drill_crew_secondary(base: Vector3) -> void:
 		"tele=%s warn=%.2f on_floor=%s" % [str(tele), d.warn_seconds, str(d.is_on_floor())])
 	if tele != null:
 		_t.eq("drill_crew core-jet tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
-	# Keep player moving fast out of stall so jet opens shortcut without hitting moving player.
 	_set_player(base, Vector3(0.0, 0.0, 24.0), true, false, SpeedTier.FAST)
 	var hits := [0]
 	d.hit_player.connect(func(_dmg, _imp): hits[0] += 1)
@@ -247,7 +244,6 @@ func _check_prop_crew_secondary(base: Vector3) -> void:
 	pc.set_physics_process(false)
 	_clear_budget_gap()
 	pc._rest = 0.0
-	# Stall on floor near prop_crew until Jack-Hammer Shockwave commits.
 	_step_node(pc, PropCrew.STALL_TRIGGER_S + 0.25)
 	var tele = pc.telegraph()
 	_t.check("prop_crew jack-hammer commits INSTANT telegraph >= 0.70 s on stalled ball",
@@ -255,7 +251,6 @@ func _check_prop_crew_secondary(base: Vector3) -> void:
 		"tele=%s warn=%.2f stall=%.2f" % [str(tele), pc.warn_seconds, pc._stall_s])
 	if tele != null:
 		_t.eq("prop_crew jack-hammer tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
-	# Wall-ram prop_crew -> 2x ceiling collapse on pack.
 	_set_player(pc.global_position - Vector3(1.0, 0.0, 0.0), Vector3(26.0, 0.0, 0.0), false, true, SpeedTier.FAST)
 	pc.on_struck("ram", "", {})
 	_t.check("prop_crew wall-ram triggers 2x ceiling collapse",
@@ -280,7 +275,6 @@ func _check_pit_jaw_secondary(base: Vector3) -> void:
 		"tele=%s warn=%.2f clenched=%s" % [str(tele), pj.warn_seconds, str(pj.clenched)])
 	if tele != null:
 		_t.eq("pit_jaw spring-spit tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
-	# Slam clenched jaw -> vertical bench-skip cannon launch.
 	_set_player(pj.global_position + Vector3(0.0, 2.0, 0.0), Vector3(8.0, -10.0, 0.0), false, false, SpeedTier.CRUISE)
 	pj.on_struck("slam", "", {})
 	var vy: float = _game.player.body().linear_velocity.y
@@ -310,7 +304,6 @@ func _check_budget_and_gap(base: Vector3) -> void:
 	d1._rest = 0.0
 	b1._physics_process(DT)
 	var first_commit := b1.telegraph() != null
-	# Same tick: inter-warning 0.2 s gap must block immediate second commit.
 	d1._physics_process(DT)
 	var blocked_by_gap := d1.telegraph() == null
 	_t.check("Dig 2-attack roster obeys AttackBudget and 0.2 s inter-warning gap",
@@ -378,7 +371,6 @@ func _check_waking_3phase_anthems() -> void:
 	_t.eq("Waking Bedrock phase 3 = +20 BPM", [floors.music_phase(), floors.anthem_bpm_delta()], [3, 20])
 	floors.chunks_shattered(3)
 	_t.eq("Waking Pit shares phase 3 = +20 BPM", [floors.music_phase(), floors.anthem_bpm_delta(), WakingAttacks.anthem_phase(4)], [3, 20, 3])
-	# Verify Audio routes boss_phase_changed for Waking to anthem-waking-heavy (+10) & anthem-waking-heavier (+20) with beat-locked clash.
 	var events := GameEvents.new()
 	var fctx := FakeAudioCtx.new()
 	fctx.events = events
@@ -399,7 +391,6 @@ func _check_waking_3phase_anthems() -> void:
 	_t.check("Waking phase 3 routes to anthem-waking-heavier (+20 BPM) with beat-locked clash",
 		audio.named.size() == 2 and audio.named[1][0] == "anthem-waking-heavier" and p3_clash.size() == 2 and int(p3_clash[1][3]) == int(audio.named[1][1]),
 		"named=%s clash=%s" % [str(audio.named), str(p3_clash)])
-	# Duplicate emit for same phase must be idempotent.
 	events.boss_phase_changed.emit(3, "Pit")
 	_t.eq("Waking pit sharing phase 3 does not re-trigger clash", audio.named.size(), 2)
 	audio.free()

@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Packs land on the route the ball is riding (director.gd HOME_CONE, LINE_AHEAD, LINE_SIDE, facing, _line_spot):
-# 1. facing(): inside the cone, outside it, and true with no heading.
-# 2. On the staged dam director, a ball heading down a pilot line gets free spots that sit LINE_AHEAD ahead, beside a
-#    line point (LINE_SIDE off it) and off every corridor. Planted: heading away from every line ahead gives none.
-# 3. A crew home behind the ball's heading is out of the window that a heading-less call (the breather's) still sees.
-
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -33,12 +27,10 @@ static func _staged() -> Director:
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
-	# world.gd sets the park's play rect on stage entry; the staged director keeps the default small one.
 	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
 	return d
 
 
-# A pilot line point and the heading along the line there.
 static func _on_line(d: Director) -> Array:
 	var line: Array = d._corridors.pilot_lines()[0]
 	var i := int(line.size() / 3)
@@ -80,7 +72,6 @@ func _homes_by_heading() -> void:
 	var found := false
 	for home in d.homes:
 		var at: Vector2 = d._home_at(home)
-		# A ball 120 m short of the home along the landmark distance, facing away from it.
 		for probe in [Vector2(0, -120), Vector2(0, 120), Vector2(-120, 0), Vector2(120, 0)]:
 			var ball: Vector2 = at + probe
 			if d._window_homes(ball).has(home):

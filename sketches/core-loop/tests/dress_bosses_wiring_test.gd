@@ -10,16 +10,6 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The boss GLBs are wired into the running game, and each primitive stays as the fallback.
-# For Brindle, the Waking, the Mind and a Mind hand this enters the real arena (or spawns the
-# real enemy) and checks the visible meshes come from the GLB, the clip matches the state the
-# script tracks (a phase turn, a committed attack, a stagger, a floor warning), and that with
-# the GLB path pointed at a missing file the primitive body is built instead. Gameplay is
-# untouched; this only reads what the dress nodes added.
-#
-# Evidence limit: headless, no GPU. Clip names are read from the AnimationPlayers; what the
-# clips look like is the coordinator's capture.
-
 const MISSING := "res://assets/models/bosses/__missing__.glb"
 const FRAME_CAP := 90 * 40
 
@@ -47,7 +37,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Visible meshes under a node: layers on and every ancestor up to the node visible.
 func _visible_meshes(node: Node) -> Array:
 	var out: Array = []
 	for mesh in node.find_children("*", "MeshInstance3D", true, false):
@@ -70,8 +59,6 @@ func _primitive(meshes: Array) -> Array:
 	return meshes.filter(func(m): return m.mesh is BoxMesh or m.mesh is CylinderMesh or m.mesh is SphereMesh or m.mesh is CapsuleMesh)
 
 
-# --- Brindle -----------------------------------------------------------------------------
-
 func _brindle() -> void:
 	var game = _game
 	game.ctx.spawner = game.combat
@@ -84,7 +71,6 @@ func _brindle() -> void:
 			"model %s" % [ship.model])
 	var meshes := _visible_meshes(ship)
 	var named := meshes.map(func(m): return String(m.name))
-	# The two modelled cable spans keep their original moving endpoints.
 	var prims := _primitive(meshes)
 	_t.check("Brindle shows the GLB hull, drums, armour and two vertex-coloured cable spans",
 			named.has("Hull") and named.has("DrumL0") and named.has("Armour0") and named.has("CraneMasts") and prims.is_empty()
@@ -96,7 +82,6 @@ func _brindle() -> void:
 	_t.eq("phase 2 plays enter_furnace", ship._anim.assigned_animation, "enter_furnace")
 	boss.jump_to_phase(3)
 	_t.eq("phase 3 plays enter_scuttle", ship._anim.assigned_animation, "enter_scuttle")
-	# The clip blows the panels off on the model, so they stay visible until it has played.
 	_t.check("phase 3 entry keeps the armour up for enter_scuttle to blow off",
 			ship._model_armour.all(func(p): return p.visible))
 	_t.check("phase 3 entry keeps the shield up for enter_scuttle to flip", ship._model_shield.visible)
@@ -122,7 +107,6 @@ func _brindle() -> void:
 	_t.check("the landed scooter runs the chase clip", boss.scooter_landed() and boss._scooter_anim.assigned_animation == "chase",
 			"landed %s, clip %s" % [boss.scooter_landed(), boss._scooter_anim.assigned_animation])
 	boss.exit_arena()
-	# Fallback: the same arena with the GLB missing keeps the primitive fortress.
 	Requisition.model_path = MISSING
 	Requisition.scooter_path = MISSING
 	BossHarness.enter(game, Vector3(18.0, 0.0, 0.0))
@@ -140,8 +124,6 @@ func _brindle() -> void:
 	Requisition.model_path = Requisition.MODEL
 	Requisition.scooter_path = Requisition.SCOOTER_MODEL
 
-
-# --- The Waking --------------------------------------------------------------------------
 
 func _waking() -> void:
 	var game = _game
@@ -187,8 +169,6 @@ func _waking() -> void:
 	mod.exit_arena()
 	WakingDress.base_path = WakingDress.BASE
 
-
-# --- The Mind ----------------------------------------------------------------------------
 
 func _mind() -> void:
 	var game = _game
@@ -237,8 +217,6 @@ func _mind() -> void:
 	mod.exit_arena()
 	MindDress.base_path = MindDress.BASE
 
-
-# --- A Mind hand -------------------------------------------------------------------------
 
 func _hand() -> void:
 	var game = _game

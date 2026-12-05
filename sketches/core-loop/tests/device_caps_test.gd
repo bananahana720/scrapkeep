@@ -1,15 +1,5 @@
 extends SceneTree
 
-# SR8 (W13-INTEGRATION-3.md, device caps). Rules:
-# - Every quick autonomous device kind has one row in Devices.ROWS: a cap, a refill time,
-#   a leash range and a recall time. The deployed count of a kind never goes above its cap.
-# - A device that is destroyed, expires or is recalled leaves the count at once; its slot
-#   comes back after the row's refill time (refill 0 means at once).
-# - A device further than the row's leash from its owner for the row's recall time is
-#   recalled: it leaves without acting (a sticky charge is not detonated).
-# - The ledger is per attempt: no names, no persistence, cleared with the fight (no crew).
-# Live: Kest's sticky and mini charges (sticky.gd) and Sable's Sentry Post (combat.gd).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -20,11 +10,7 @@ const SEED := 8008
 const OPS := 1000
 const STEP := 1.0 / 60.0
 const LIMIT := 30.0
-# 2026-10-12 SR8 round 3: 216 existing checks plus 128 run-end lifecycle checks.
 const EXPECTED_CHECKS := 344
-# The lab rows, pinned here so a drift in Devices.ROWS fails the test instead of moving the
-# expectation with it. Change a value here only together with its start value in devices.gd
-# (comps/ror2/companions.md). sticky's cap is Kest's kit knob default (Weapons.STICKY_MAX_LIVE).
 const LAB_ROWS := {
 	"sticky": {"cap": 3, "refill": 0.0, "leash_m": 60.0, "recall_after": 1.0},
 	"mini": {"cap": 8, "refill": 0.0, "leash_m": 60.0, "recall_after": 1.0},
@@ -98,8 +84,6 @@ func _rows() -> Dictionary:
 	return (Devices as Script).get_script_constant_map().get("ROWS", {})
 
 
-# Report table, then structure: every kind has a finite, positive cap and leash and a
-# non-negative refill and recall time; validate_rows catches a broken row.
 func _check_table() -> void:
 	var rows := _rows()
 	_t.check("ROWS has rows", rows.size() >= 3, "kinds %s" % [rows.keys()])
@@ -123,8 +107,6 @@ func _check_table() -> void:
 	_t.check("validate_rows catches a NaN refill", not Devices.validate_rows(broken).is_empty())
 
 
-# Every shipped row and a fresh ledger's default cap equal the pinned lab row, field by field,
-# and no kind ships without a pinned row.
 func _check_pinned() -> void:
 	var rows := _rows()
 	_t.eq("ROWS kinds match the lab rows", _sorted(rows.keys()), _sorted(LAB_ROWS.keys()))
@@ -144,8 +126,6 @@ func _sorted(a: Array) -> Array:
 	return out
 
 
-# Seeded random deploys, destructions, expiries and steps on a fresh ledger: the count of
-# every kind stays at or under its cap and live plus refilling never passes it.
 func _check_cap_pure() -> void:
 	var rows := _rows()
 	var rng := RandomNumberGenerator.new()
@@ -185,7 +165,6 @@ func _check_cap_pure() -> void:
 		_t.check("%s reached its lab cap" % kind, worst[kind] == int(LAB_ROWS[kind]["cap"]), "peak %d, lab cap %d" % [worst[kind], int(LAB_ROWS[kind]["cap"])])
 
 
-# A destroyed device leaves the count at once; its slot comes back after the row's refill.
 func _check_refill_pure() -> void:
 	for kind in LAB_ROWS:
 		var row: Dictionary = LAB_ROWS[kind]
@@ -208,8 +187,6 @@ func _check_refill_pure() -> void:
 		_t.eq("%s refilled slot does not evict" % kind, out.get("evicted", []), [])
 
 
-# A device past the leash for the row's recall time is recalled; inside it never is, and
-# coming back inside resets the wait.
 func _check_recall_pure() -> void:
 	for kind in LAB_ROWS:
 		var row: Dictionary = LAB_ROWS[kind]
@@ -262,9 +239,6 @@ func _devices():
 	return _combat.get("devices")
 
 
-# Live minis (sticky.gd drop, the slam and proc charges): the manager never holds more
-# than the mini cap, the ledger counts what the manager holds, and an evicted charge goes
-# off on the next step rather than vanishing.
 func _check_live_minis() -> void:
 	_t.check("combat holds a device ledger", _devices() != null, "combat.devices")
 	if _devices() == null:
@@ -291,8 +265,6 @@ func _check_live_minis() -> void:
 	_t.eq("cleared minis leave the count", _devices().count("mini"), 0)
 
 
-# Live thrown charges (Kest's weapon): the cap is the kit's sticky_max_live times the lob
-# count, unchanged; the ledger holds it and counts every throw.
 func _check_live_thrown() -> void:
 	if _devices() == null:
 		return
@@ -315,8 +287,6 @@ func _check_live_thrown() -> void:
 	_combat.sticky.clear()
 
 
-# External destruction must release ordinary charges too, before their next step. Test
-# both freeing the node and leaving the tree, then repeat take() beside a live survivor.
 func _check_external_charge_exit() -> void:
 	if _devices() == null:
 		return
@@ -352,7 +322,6 @@ func _check_external_charge_exit() -> void:
 				node.free()
 			manager.clear()
 			_t.eq("%s survivor cleanup releases its slot" % label, _devices().count(kind), 0)
-		# take() releases first; the later tree-exit signal must be a no-op too.
 		var taken: Dictionary = manager.drop(at, 0.0, 1.0, 99.0, 99.0) if mini \
 			else manager.throw(at, at, 0.0, 1.0, 99.0, false)
 		var taken_node: Node3D = taken["node"]
@@ -363,8 +332,6 @@ func _check_external_charge_exit() -> void:
 		_t.eq("%s take then exit keeps manager empty" % kind, manager.charges, [])
 
 
-# Live Sentry Post: one turret per dismount, replaced by the next; it expires on its knob;
-# its slot refills after the row's refill time.
 func _check_live_sentry() -> void:
 	if _devices() == null:
 		return
@@ -372,7 +339,6 @@ func _check_live_sentry() -> void:
 	var row: Dictionary = LAB_ROWS["sentry"]
 	var knobs: Dictionary = _game.player.tree._knobs
 	knobs["sentry"] = 4.0
-	# The pylon face the pilot steps off is beside the pilot, inside the leash.
 	_game.player.kit.mount_face = _game.player.ball_position()
 	_combat._on_dismounted_sentry(Vector3.ZERO)
 	_t.check("dismount leaves a sentry", not _combat._sentry.is_empty())
@@ -397,8 +363,6 @@ func _check_live_sentry() -> void:
 	knobs.erase("sentry")
 
 
-# Live recall: a sentry or a mini left past the leash leaves after the row's recall time,
-# and a recalled charge does not go off.
 func _check_live_recall() -> void:
 	if _devices() == null or _combat._sentry.is_empty():
 		_t.check("a sentry stands for the recall check", false)
@@ -515,7 +479,6 @@ func _check_live_stakes() -> void:
 	stakes.set_physics_process(true)
 
 
-# The ledger is per attempt: a new attempt starts every kind empty with no slot refilling.
 func _check_cleared() -> void:
 	if _devices() == null:
 		return
@@ -527,8 +490,6 @@ func _check_cleared() -> void:
 	_t.eq("a new attempt clears every device and slot", left, 0)
 
 
-# End the run directly with every kind live. Landed payloads must leave even when
-# the inherited ultimate abort returns from IDLE or only ends RECOVER.
 func _check_run_ended() -> void:
 	var ult = _combat.ultimate
 	var stakes = ult.stakes
@@ -557,7 +518,6 @@ func _check_run_ended() -> void:
 		var mine: Dictionary = ult._drop(at, 0.0, 1.0)
 		ult._id = "air_raid"
 		var raid: Dictionary = ult._drop(at, 0.0, 1.0)
-		# _drop creates flight payloads; landing makes these persistent, armed payloads.
 		for charge in [mine, raid]:
 			charge["_inert"] = false
 			charge["fuse"] = 6.0
@@ -582,7 +542,6 @@ func _check_run_ended() -> void:
 		_t.eq("%s never emits stage clear" % label, stages[0], 0)
 		_check_run_end_empty(label + " immediate", ids, booms[0])
 		_game.events.run_ended.emit(phase == ult.RECOVER)
-		# clear() queues deletion. Force those later exits now, after repeated cleanup.
 		for node in nodes:
 			if is_instance_valid(node):
 				node.free()

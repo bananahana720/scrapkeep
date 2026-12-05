@@ -10,26 +10,6 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The death and summary loop (9 Nov pre-sitting pass, world 1 design findings).
-#   (a) the "next shift" line (core/death_tips.gd): the rule order (a build that met the fight
-#       short, the attack's row, the source's row, the threat type, a drawn-first body, nothing),
-#       every row's form, and world 1's damage sources all answered.
-#   (b) the game's path, a run store on so a death opens the summary: a Warden fight the build
-#       arrived short for shows the gap on the note with the arrival's numbers, even when the
-#       ball grew before it died; a build that arrived grown and was stripped by the fight
-#       (scrap is armour) shows the Warden's own row; a short build entering the boss arena reads
-#       the gap against the hull; a new run clears it.
-#   (e) the death's picture: the comic page's last still is taken on the frame the run ends, so
-#       the end screen stays down until that still is read back and comes up the frame after;
-#       the moments hear of a death before the flow does, which is what makes the wait work.
-#   (c) the latch cue: Space held through a death shuts the summary; the cue stays down for
-#       LATCH_CUE_AFTER, then names Space; a press the latch turns away shows it at once; it goes
-#       with the release and the screen takes keys.
-#   (d) the pause menu asks before New run and Quit: N arms the row and restarts nothing, N
-#       again inside ARM_GUARD is ignored, N after it restarts; the ask lapses after ARM_SECONDS
-#       and when the focus leaves; Quit asks on Enter and quits on the second; the X hold quits
-#       with no ask, and a tap of X answers a Quit row that is asking.
-
 const DIR := "user://death_summary_loop_test/"
 const PATH := DIR + "run.json"
 const WORLD_ONE := [["chaser", ""], ["lobber", ""], ["miniboss", "E03"], ["miniboss", "E04"],
@@ -105,8 +85,6 @@ func _rules() -> void:
 		if DeathTips.line(pair[0], pair[1]) == "":
 			silent.append("%s %s" % [pair[0], pair[1]])
 	_t.check("every world 1 damage source has a line", silent.is_empty(), ", ".join(silent))
-	# NAMES.md: name the machine. The cause line and the tip both say the roster's own name for the
-	# machine, and neither says "miniboss".
 	var unnamed := PackedStringArray()
 	for id in ["E03", "E04"]:
 		var machine := Roster.name_of(String(EventKinds.attack_row(id)["owner"])).to_lower()
@@ -122,8 +100,6 @@ func _start_run() -> void:
 	await _frames(5)
 
 
-# Dies to the Warden having met the fight at `heft`, and at `dying` heft when the hit lands (the
-# same when not given); returns the plating that stood.
 func _die_to_warden(heft: float, dying := -1.0) -> float:
 	if _game.flow.state_name() == "summary":
 		_game.flow.new_run()
@@ -150,7 +126,6 @@ func _tag_on_summary() -> void:
 	var body: PackedStringArray = screens.body_text().split("\n")
 	_t.check("the screen reads pilot, cause, and the note before the choices", body.size() > 2 and body[1] == "Scrapped by the Warden."
 			and body.find(screens.tip_text()) > 1 and body.find(screens.tip_text()) < body.find(""), " | ".join(body))
-	# W1-75: the Foreman logs the loss under the cause, and the crew's note still comes after it.
 	var memo: String = DeathCause.memo(_game.run.run_seed, _game.run.stage)
 	_t.check("the Foreman's loss memo follows the cause, before the crew's note", body.size() > 2 and body[2] == memo
 			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find(memo) < body.find(screens.tip_text()), " | ".join(body))
@@ -174,8 +149,6 @@ func _tag_on_summary() -> void:
 	_t.check("a body past three lines takes its extra lines from the comic page, down to a floor", is_equal_approx(screens.comic_height(900.0, 3, 33.0), 450.0)
 			and is_equal_approx(screens.comic_height(900.0, 5, 33.0), 384.0) and is_equal_approx(screens.comic_height(900.0, 1, 33.0), 450.0)
 			and is_equal_approx(screens.comic_height(900.0, 40, 33.0), screens.COMIC_MIN_HEIGHT), "comic_height")
-	# The real path: a long shift board line lands on the summary after the page (a first win
-	# with every stamp at once), and the page gives up the height so the buttons stay on screen.
 	var short_page: float = comic.custom_minimum_size.y
 	var body_before: String = screens._body.text
 	screens._body.text = "Sable\nScrapped by the Warden.\n" + DeathCause.memo(0, 1) + "\nThe Fleet filed it as weather.\nShift board: CLOCKED IN Clocked In. LOGGED First Warden. HIRED Rivet, Tarn. FOUND the Lost Tape, in the wall."
@@ -205,7 +178,6 @@ func _tag_on_summary() -> void:
 	_t.eq("a grown build the fight stripped still reads the Warden's row", _game.flow.death_tip, DeathTips.ROWS["warden"])
 	await _die_to_warden(0.05, 400.0)
 	_t.check("a build that met the fight short reads the gap, whatever it weighed at the end", _game.flow.death_tip.begins_with("Punch "), _game.flow.death_tip)
-	# A hazard with no tip row: no crew note follows, so the Foreman logs nothing (the crew keeps the last word).
 	_game.flow.new_run()
 	await _frames(5)
 	_game.run.damage(9999.0, "pocket_veil")
@@ -222,8 +194,6 @@ func _tag_on_summary() -> void:
 	_game.combat.heft_override = -1.0
 
 
-# The real armour path, no override: a ball heavy with scrap meets the Warden, one hit strips the
-# scrap and takes the hull, and the tip still reads the build that arrived.
 func _stripped_by_the_fight() -> void:
 	_game.flow.new_run()
 	await _frames(5)
@@ -237,7 +207,6 @@ func _stripped_by_the_fight() -> void:
 		"met at punch %.0f, mass at death %.0f, tip '%s'" % [met, _game.run.mass, _game.flow.death_tip])
 
 
-# A short build enters the boss arena and dies there: the gap names the boss and its hull plating.
 func _die_to_the_boss() -> void:
 	_game.flow.new_run()
 	await _frames(5)
@@ -253,8 +222,6 @@ func _die_to_the_boss() -> void:
 	_game.combat.heft_override = -1.0
 
 
-# A headless run takes no stills, so the pending one is planted and the end screen is asked to
-# come up again, as the death's own flow change asks it.
 func _still_first() -> void:
 	var screens = _game.screens
 	var heard: Array = []

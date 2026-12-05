@@ -1,12 +1,5 @@
 extends SceneTree
 
-# The Dig greybox zone (map_dig.gd): ZoneSchema-valid; two tiers with the beacon at
-# least 8 m below the spawn; every breach plate reads as the upper tier while its id is
-# live and as its drop_to floor once erased; one plate drops with a ball on it the
-# probe way (probe_dig_floor_drop_test.gd); the authored ground route from spawn to
-# beacon never climbs over the bot's 0.5 grade and never crosses a plate; ZoneSeed is
-# deterministic. Evidence limit: headless physics; no camera or feel claim.
-
 const T := preload("res://tests/support/t.gd")
 const DigMap := preload("res://src/world/map_dig.gd")
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
@@ -18,11 +11,9 @@ const SETTLE_FRAMES := 120
 const DROP_FRAMES := 120
 const CLIMB_SLOPE := 0.5
 const TIER_GAP := 8.0
-# Spawn, down to the ramp head, down the ramp, across the lower tier to the beacon.
 const ROUTE := [Vector2(0.0, -120.0), Vector2(0.0, -30.0), Vector2(0.0, 30.0), Vector2(20.0, 90.0)]
 
 
-# Terrain takes only registered maps (terrain.gd _init), so this one fills its own row.
 class DigTerrain extends "res://src/world/terrain.gd":
 	func _init() -> void:
 		super({"DEFS": []})
@@ -39,11 +30,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var t := T.new("dig_zone_test")
 
-	# (1) Schema.
 	var issues := ZoneSchema.validate(DigMap.new())
 	t.check("ZoneSchema.validate is empty", issues.is_empty(), str(issues))
 
-	# (2) Tiers, built once.
 	var world := Node3D.new()
 	root.add_child(world)
 	var terrain := DigTerrain.new()
@@ -57,7 +46,6 @@ func _run() -> void:
 	t.check("beacon is at least %.0f m below the spawn" % TIER_GAP, spawn_h - beacon_h >= TIER_GAP,
 		"drop %.3f" % (spawn_h - beacon_h))
 
-	# (3) Every plate: live cover reads upper, erased reads drop_to on the pit floor.
 	t.check("three or more plates", m.breach_plates.size() >= 3, "%d plates" % m.breach_plates.size())
 	for plate in m.breach_plates:
 		var id: String = plate["id"]
@@ -81,7 +69,6 @@ func _run() -> void:
 		t.check("%s: upper tier while live" % id, covered <= 0.001, "worst gap %.4f" % covered)
 		t.check("%s: drop_to %.1f once erased" % [id, drop_to], dropped <= 0.001, "worst gap %.4f" % dropped)
 
-	# (4) The first plate drops with a ball on it.
 	var plate0: Dictionary = m.breach_plates[0]
 	var pid: String = plate0["id"]
 	var centre: Vector2 = (plate0["rect"] as Rect2).get_center()
@@ -125,7 +112,6 @@ func _run() -> void:
 	terrain.overlays.append(pid + "_before")
 	m.apply_swap(pid, false)
 
-	# (5) The ground route: sampled every 1 m, never uphill over the bot's grade, never on a plate.
 	var worst_climb := -INF
 	var on_plate := ""
 	var prev_h := NAN
@@ -146,7 +132,6 @@ func _run() -> void:
 		"worst climb %.3f per m" % worst_climb)
 	t.check("route never enters a plate rect", on_plate.is_empty(), on_plate if not on_plate.is_empty() else "clear")
 
-	# (6) ZoneSeed is deterministic.
 	var seeded_a := var_to_str(ZoneSeed.fill(DigMap.new(), 7))
 	var seeded_b := var_to_str(ZoneSeed.fill(DigMap.new(), 7))
 	t.check("ZoneSeed.fill(map, 7) is stable", seeded_a == seeded_b, "%d and %d chars" % [seeded_a.length(), seeded_b.length()])

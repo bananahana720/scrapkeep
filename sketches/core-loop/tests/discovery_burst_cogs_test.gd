@@ -3,10 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The first-discovery burst pays cogs beside mass, one cog per scrap unit (as kills and
-# activities do): scrap and cogs both rise by BURST_PER_STAGE * stage, scrap_collected and cogs_collected fire
-# once each, and the codex (not the flow) still gates a second burst for the same entry.
-
 var _game
 var _ticks := 0
 var _done := false
@@ -52,7 +48,6 @@ func _run() -> void:
 	_t.check("scrap_collected once", scrap_events[0] == 1, "%d" % scrap_events[0])
 	_t.check("cogs_collected once", cog_events[0] == 1, "%d" % cog_events[0])
 	_t.check("cogs_collected amount", cog_amount[0] == expect, "%d, want %d" % [cog_amount[0], expect])
-	# The gate lives in codex.mark_discovered (codex.gd:142, _run_seen): first call bursts, second does not.
 	var scrap1: int = run.scrap
 	var cogs1: int = run.cogs
 	_game.codex.mark_discovered("parting_shot", Vector3.ZERO)

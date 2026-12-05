@@ -10,12 +10,6 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 
-# Wave 45 B1: the authored diversity pool. The four maker tricks that had stayed out of the alpha
-# table are live; Fan Spread and Helix Drill are real pattern transformers (so their seams open);
-# a piercing bolt passes through machines without losing its line or corkscrew phase; and every
-# row admitted to AlphaDefs.PARTS has a touch verb. Evidence limit: layout and bolt stepping in
-# headless Godot; how the fan and helix read on screen is Andrew's to see.
-
 const FORWARD := Vector3(0.0, 0.0, -1.0)
 const OUT := ["strike_pocket", "clean_break", "warhead_slug", "ring_wave", "salvage_drone", "scrap_geyser",
 	"spring_hull", "shock_liner", "rebound_skin", "spare_frame", "warden_ward", "vault_battery", "anchor_spring", "feedback_loop",
@@ -72,8 +66,6 @@ func _patterns() -> void:
 		_t.check("fan_spread keeps the cone apart on %s" % weapon, fan.spread_deg >= 7.0 or base.spread_deg >= 7.0, "%.1f deg" % fan.spread_deg)
 		_t.check("helix_drill pierces one machine and corkscrews on %s" % weapon, helix.pierce == 1 and helix.wave_amp >= 0.35 and helix.wave_hz >= 3.0,
 			"pierce %d amp %.2f hz %.1f" % [helix.pierce, helix.wave_amp, helix.wave_hz])
-	# A single-shot weapon: Helix Drill keeps one straight centre bolt on the aim line (TADR-008)
-	# flanked by two corkscrewing outer bolts, so the reticle stays honest at every range.
 	var single: Resource = Pattern.make({"count": 1})
 	var one: Resource = single.transformed(["helix_drill"])
 	var layout: Array = one.layout(FORWARD, 0)
@@ -89,7 +81,6 @@ func _patterns() -> void:
 	_t.near("the cone's outer bolt is two spreads out", rad_to_deg((dirs[4] as Vector3).angle_to(FORWARD)), 14.0, 0.1)
 	_t.eq("pierce clamps at the cap", single.transformed(["helix_drill", "helix_drill", "helix_drill", "helix_drill", "helix_drill"]).pierce, Pattern.MAX_PIERCE)
 	_t.check("transformer ids list both", Pattern.has_transformer("fan_spread") and Pattern.has_transformer("helix_drill"), "")
-	# Power scaling (ruling C7 discipline): Fan Spread scales beside Cross Split (~3.25x, not 5.0x) and Helix Drill stays bounded (~2.25x raw + pierce).
 	var fan_power: float = BuildSheet.from_parts(["fan_spread"]).power()
 	var helix_power: float = BuildSheet.from_parts(["helix_drill"]).power()
 	_t.near("fan_spread one-copy power matches C7 discipline (5 * 0.65 = 3.25)", fan_power, 3.25, 0.05)
@@ -170,7 +161,6 @@ func _pierce() -> void:
 		_t.check("a bolt with pierce %d hits %d machines, once each" % [pierce, want], hits.size() == want and distinct.size() == want and hits[0] == enemies[0],
 			"%d hits, %d distinct" % [hits.size(), distinct.size()])
 		_t.eq("a bolt with pierce %d retires after its last machine" % pierce, bolts.live(), 1 if pierce >= 3 else 0)
-	# A corkscrewing piercer keeps its exact bolt phase across hits and reaches the second machine.
 	hits.clear()
 	phases.clear()
 	bolts.clear()

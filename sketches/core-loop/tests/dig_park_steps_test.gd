@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule (perf lane D): a Dig park stage built ahead on worker threads takes its park pass a step a
-# frame (dig_scenery.gd ParkBuild) instead of all in its entry frame, and the result is the one the
-# whole pass builds: the same batches, in the same order, at the same placements. The same holds
-# for a park stage's contraptions built a device a frame (contraptions.gd begin/build_next/finish).
-# Fixture: a one-stage table of park_sinkhole built whole (bot ticks); no check here is timed.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -74,7 +68,6 @@ func _run() -> void:
 	t.check("the stepped pass has the effects node", stepped.get_node_or_null("DigFx") != null)
 	t.check("the stepped pass marks the whole pass's cut faces", whole.get_node("DigFx").faces == stepped.get_node("DigFx").faces)
 
-	# Entry finishes a pass still running: a few steps, then ParkBuild.finish().
 	var cut_root := Node3D.new()
 	holder.add_child(cut_root)
 	var cut_builder := DigScenery.new()
@@ -120,6 +113,6 @@ func _devices(c) -> Array:
 		c.thermals.size(), c.cinders.size(), c.glazes.size()]
 
 
-# Every node under a Contraptions as its class and place; unnamed nodes take engine names that differ per build.
+# quirk: Godot gives unnamed nodes generated names that differ from build to build, so nodes are compared by class and place.
 func _nodes(c: Node) -> Array:
 	return c.find_children("*", "", true, false).map(func(n): return [n.get_class(), n.global_transform if n is Node3D else null])

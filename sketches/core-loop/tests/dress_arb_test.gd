@@ -1,6 +1,4 @@
 extends SceneTree
-# 2026-10-09 (w12 SWAP-WAVE 12-F kicker_wedge): re-pinned for the authored kicker; measured cause: the dress hides the two Kicker greybox views and places kicker_wedge recipe views at each wedge frame, so a Kicker greybox is re-materialled but hidden.
-# 2026-10-23 (world 1 unit 9, Slag Bowl to sibling parity): the Fleet yard joins the dressing. Its two melt parts glow on purpose, so they skip the muted, unlit check and are held by _check_yard instead; the surface floor rises from 23 to 39 for the yard's parts.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -158,8 +156,6 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 			and float(mat.get_shader_parameter("emissive_energy")) >= 0.6)
 
 
-# The Fleet yard (world 1 unit 9): every part present, nothing inside the rim wall's outer face or below its top
-# except the yard deck under the wall line, the melt glows only on its own material, the crowd sits on the tiers.
 func _check_yard(dressing: Node3D) -> void:
 	var yard := dressing.get_node_or_null("FleetYard")
 	t.check("Fleet yard exists", yard != null)
@@ -180,7 +176,7 @@ func _check_yard(dressing: Node3D) -> void:
 		t.check("melt glows on the shared phase material: " + part, view.material_override == yard.melt_material
 			and yard.melt_material.emission_enabled and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var seated := 0
-	# The dummy renderer keeps no MultiMesh transforms, so the seats are read from the yard's own rest rows.
+	# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the seats are read from the yard's own rest rows.
 	for c in Dress.CREW_PARTS.size():
 		var kind: String = Dress.CREW_PARTS[c]
 		var crowd := yard.get_node_or_null(kind + "s") as MultiMeshInstance3D
@@ -202,7 +198,6 @@ func _check_yard(dressing: Node3D) -> void:
 	t.check("every fan sits on a tier", seated == total and total >= 100, "%d of %d" % [seated, total])
 	t.check("the yard adds no runtime light (sketch-lint L6)", yard.find_children("*", "Light3D", true, false).is_empty())
 	t.check("the ledger opens on phase one", yard.ledger_line.text == Yard.LEDGER[1], yard.ledger_line.text)
-	# The board's chalk panel is 14.8 m wide (arena_bowl_yard.py ledger): every line the fight writes fits inside it.
 	var widest := 0.0
 	for label: Label3D in [yard.ledger_line, yard.ledger_caption, yard.get_node("LedgerTitle")]:
 		var lines: Array = Yard.LEDGER if label == yard.ledger_line else Yard.LEDGER_CAPTIONS if label == yard.ledger_caption else [label.text]
@@ -211,9 +206,6 @@ func _check_yard(dressing: Node3D) -> void:
 	t.check("every ledger line fits the board", widest > 0.0 and widest <= 14.2, "%.2f m" % widest)
 
 
-# The authored kicker stands where the collider does: per Kicker greybox view one holder at its wedge frame, the
-# greybox's six collider points land on the frame's wedge (foot at the origin, top 1.6 at z 7), and the recipe's base
-# never rises above the collider plane y = 1.6 z / 7 by more than 16 mm and meets it at the top edge.
 func _check_kickers(arena: Node3D) -> void:
 	var greybox := arena.get_children().filter(func(n): return n is MeshInstance3D and n.get_meta("bowl_surface", "") == "Kicker")
 	var holders := arena.get_children().filter(func(n): return String(n.name).begins_with("KickerWedge"))

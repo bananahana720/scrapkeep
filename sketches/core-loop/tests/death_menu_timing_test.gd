@@ -6,26 +6,8 @@ const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The death menu after "No free retry" (wave 19), and how fast a new run is rolling again.
-#   (a) the dead screen (a flow with no run store keeps it) has no R and no Retry button; New run
-#       (N) is the first button and the pad's A; C (choose class) stays; R does nothing; N enters
-#       world 1 stage 1 as the same pilot.
-#   (b) timing, on the real game's path (a run store on, so a death goes straight to the summary):
-#       from player_died to the first physics frame where the new run is in play and the ball is not
-#       frozen, N pressed the first physics frame the summary takes keys (nothing held, so no latch).
-#       The number is printed in physics ticks and game seconds (sketch-lint L1 bans wall-clock
-#       reads in tests, so wall ms was measured once outside the committed test) and asserted
-#       against BAR_S of game time, and N to rolling against PRESS_BAR_S.
-#       The dead-menu path is timed the same way.
-#   (c) the input latch, on the same store path: Space, the fire button (left mouse) and N held
-#       from before the death keep the summary shut for over a second (the old 0.75 s lock would
-#       have lapsed), no key starts a run; after the release a fresh N rolls within PRESS_BAR_S. A warm-up run comes first on the
-#       store path; the game's own first world build is not the restart. The headless run logs a
-#       set_dressing "instantiate on null" script error (a missing kit asset), in other tests too.
-
 const DIR := "user://death_menu_timing_test/"
 const PATH := DIR + "run.json"
-# The bars, game seconds: death to rolling in a new run, and a fresh press of N to rolling.
 const BAR_S := 1.0
 const PRESS_BAR_S := 0.1
 const HELD_S := 1.2
@@ -71,7 +53,6 @@ func _rolling() -> bool:
 	return _game.flow.in_play() and not _game.player.frozen() and not _game.run.over
 
 
-# Dies, then presses N on the first physics frame its screen takes keys; returns the numbers.
 func _time_new_run(screen: String) -> Dictionary:
 	var ticks_hz: float = float(Engine.physics_ticks_per_second)
 	var old_run: String = _game.run.run_id
@@ -101,7 +82,6 @@ func _time_new_run(screen: String) -> Dictionary:
 
 
 func _run() -> void:
-	# (a) the dead screen, no store.
 	_game = _boot(false)
 	await _frames(2)
 	await _start_run(1)
@@ -118,7 +98,6 @@ func _run() -> void:
 	_t.check("New run is the first button, on N", first_id == "new" and String(actions[0].key) == "key_n", "first button '%s'" % first_id)
 	_t.check("Choose class stays", screens.button_for("class") != null, text.replace("\n", " | "))
 	_t.eq("a pad A on the dead screen is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
-	# A stick player who has moved the highlight presses what is highlighted: A is left to the focused button.
 	var chosen: Control = screens.button_for("class")
 	chosen.grab_focus()
 	_t.eq("a pad A with a button highlighted is left to that button", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
@@ -132,7 +111,6 @@ func _run() -> void:
 			and _game.run.class_id() == pilot and not _game.run.over and _game.run.hp == _game.run.max_hp,
 		"flow %s stage %d world %d pilot %s (was %s) hp %.0f of %.0f" % [_game.flow.state_name(), _game.run.stage, _game.run.world, _game.run.class_id(), pilot, _game.run.hp, _game.run.max_hp])
 
-	# (b) timing, the dead menu (no guard).
 	await _frames(20)
 	var dead_path: Dictionary = await _time_new_run("dead")
 	print("TIMING dead menu: death to N %d ticks, N to rolling %d ticks, total %d ticks = %.3f s game time (%d Hz)" \
@@ -141,11 +119,9 @@ func _run() -> void:
 		"%.3f s (%d ticks)" % [dead_path["total_s"], dead_path["total_ticks"]])
 	_game.free()
 
-	# (b) timing, the summary on the real game's path (a store on: death ends the run).
 	_game = _boot(true)
 	await _frames(2)
 	await _start_run(1)
-	# One warm-up death and new run first, so the world's first build is not what is timed.
 	_game.run.damage(9999.0, "test")
 	await _frames(2)
 	_game.flow.new_run()
@@ -167,8 +143,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Hold R mid-stage with a store: a new run in world 1 stage 1, the same pilot, no stage retry,
-# no death (the save stays unspent, no run_ended, the old run is not a loss).
 func _hold_r_case() -> void:
 	_game.flow.new_run()
 	await _frames(5)
@@ -188,7 +162,6 @@ func _hold_r_case() -> void:
 		_game.run.run_id != old_run and _game.run.stage == stages.first_of(1) and _game.run.world == 1 and _game.run.class_id() == pilot \
 			and retried[0] == 0 and _game.flow.state_name() == "stage" and not _game.run.death_save_spent and not ended[0],
 		"run %s to %s, stage %d world %d, pilot %s, stage retries %d, run_ended %s" % [old_run, _game.run.run_id, _game.run.stage, _game.run.world, _game.run.class_id(), retried[0], ended[0]])
-	# The victory lap: a held R does not abandon the credits.
 	_game.step_restart_hold(0.0, false)
 	var lap_run: String = _game.run.run_id
 	_game.flow._set_state(_game.flow.LAP)
@@ -197,7 +170,6 @@ func _hold_r_case() -> void:
 		"flow %s, run %s (was %s)" % [_game.flow.state_name(), _game.run.run_id, lap_run])
 
 
-# Holds or releases Space, the fire button and N in the Input singleton.
 func _hold(down: bool) -> void:
 	for code in [KEY_SPACE, KEY_N]:
 		var key := InputEventKey.new()
@@ -214,7 +186,6 @@ func _hold(down: bool) -> void:
 	Input.flush_buffered_events()
 
 
-# Input held through the death keeps the summary shut for HELD_S; a fresh N after the release rolls.
 func _held_case() -> void:
 	_game.flow.new_run()
 	await _frames(20)

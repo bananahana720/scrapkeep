@@ -1,41 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=300s (reads both world 1 bakes and graphs, walks every route twice per park)
 
-# World 1 heft destructibles placement (W45-C unit D, design-v3/HEFT-DESTRUCTIBLES.md sections 2, 6, 7 and 10.2).
-# Reads the destructible_rows of park_dam.json and park_flume.json against each park's committed bake, graph and
-# lines, and builds them through Destructibles.build as world.gd does:
-#   T7    every row registers (0 refused); every piece is seated on ParkTerrain (each of nine footprint samples within
-#         SEAT_M of the piece's foot); every piece passes the dressing placement rules (ParkProps.check_one: line_clear
-#         by height tier, telegraph, keepout, home_clear, play_rect, slope), a flat apron round it, and the forbidden list (route lanes, ridden
-#         and grapple rows, guarded societies, anchor posts, contraptions, survival yards); at most MAX_SHORTCUTS shortcut
-#         pieces a stage, each with open ground behind it that a solid piece leaves connected; and every required
-#         route walks on the committed graph with every piece solid (a ground edge that crosses a piece grown by the
-#         ball's radius is cut). Planted: a row on a route lane, one on a forbidden row, one that floats and one
-#         buried each fail; a ring of pieces round the drop-in breaks the walk.
-#   T8    every intact piece 2.0 m or taller stands on the cover layer (Projectile.COVER_MASK); a shattered one has
-#         collision_layer 0 and a disabled shape. Planted: an intact tall piece moved off layer 1 fails.
-#   Loot  the stage budget (BUDGET_SCRAP, BUDGET_COGS) is under the module's cap (35 / 20); breaking every piece pays
-#         at most that, through the isolated stream, and leaves a ScrapField-style shared stream and the panel drop
-#         roll where they were. Planted: a drop drawn from the shared stream moves it.
-#   T10   no piece is a collider without a mesh while intact, and none keeps a collider after it shatters.
-#   Test G the world 1 heft-class histogram at the world's end, read from the committed economy audit runs, decides
-#         the tier ceiling (tier 5 ships only where class V is the median); breaking every stage piece adds at most
-#         0.078 heft (under 16% of the smallest class interval) and at most 3% of a stage's median cogs. Planted: an
-#         uncapped 100-scrap arm fails the bound.
-# Shortcuts (spec section 6, W45 P3): each park carries one "shortcut" row, a long low run on open ground off every
-# line that keeps every rule above (no world 1 ground has a narrow passage a legal piece could close). Breaking it
-# saves the ride round its end: tests/w45_exploration_test.gd measures that on the committed graph and asks at
-# least SHORTCUT_SAVE_S at cruise. The anchor-post rule measures from the piece's footprint, so a long piece keeps
-# POST_CLEAR_M from its faces as a short one does.
-# T11, the snag roll, boots the game and is a separate mode of this file (the default run stays static):
-#   $GODOT_BIN --headless --fixed-fps 90 --path sketches/core-loop -s tests/destructibles_world1_test.gd -- --snag=park_dam
-# It rolls tools/qa/snag_probe.gd's lanes (ride lanes over a low piece, graze lanes along a tall one's faces) at
-# cruise with a Class I ball past every piece as the stage built it, then breaks every piece and rolls the same lanes
-# again. Pass: no snag on anything but a piece itself while they stand, and no snag at all once they are gone.
-# tests/snag_sweep_test.gd is its planted control (run it first: a zero means nothing if the probe is blind).
-#
-# Output: one `DESTRUCT <park> <measure> <value>` line per measure, plus PASS or FAIL rows from tests/support/t.gd.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -53,16 +18,10 @@ const RunState := preload("res://src/core/run_state.gd")
 
 const MAPS := ["park_dam", "park_flume"]
 const SEAT_M := 0.15
-# The apron round a piece: ground within APRON_M of its footprint stays within APRON_RISE_M of its foot, so a ball
-# that grazes or rides past it rolls on open ground, not off a cliff edge or up a bank (the snag roll's lanes run
-# about 10 m past a piece).
 const APRON_M := 12.0
 const APRON_RISE_M := 1.5
-# Within the apron no two ground samples APRON_STEP_M apart differ by more than APRON_LIP_M (about 22 degrees): a
-# terrain lip a ball meets side-on beside a piece snags it whether or not the piece stands.
 const APRON_STEP_M := 1.5
 const APRON_LIP_M := 0.6
-# Two pieces keep this much open ground between their footprints, so no cleft forms between them.
 const PIECE_GAP_M := 10.0
 const BALL_M := 1.0
 const COVER_M := 2.0
@@ -72,15 +31,11 @@ const BUDGET_SCRAP := 32
 const BUDGET_COGS := 16
 const MAX_SHORTCUTS := 2
 const TIER_CEILING := 4
-# How far a piece keeps from a forbidden row's footprint, an anchor post, a contraption and a survival yard.
 const ROW_CLEAR_M := 12.0
 const POST_CLEAR_M := 12.0
 const CONTRAPTION_CLEAR_M := 12.0
 const YARD_CLEAR_M := 20.0
-# A shortcut's open ground: graph nodes this far past each face along its short axis.
 const SHORTCUT_REACH_M := 10.0
-# Rows a piece never stands on or beside: ridden rows, grapple footings and anchor fields smaller than this, landform
-# blocks (the canyon walls, hoodoo stacks, ramps) that are ground rows but stand up out of the floor.
 const FIELD_SMALL_M := 100.0
 const RIDDEN := ["kicker", "drop", "half_pipe", "rail", "grind_line", "elevated_line", "flow_line", "ledge", "bowl",
 	"tunnel", "sky_island", "terrace"]
@@ -115,10 +70,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# ---- the world a park's rows are judged against ------------------------------------------------------------
-
-# {map, ground, stage, park, ctx (ParkProps.Context), posts, owned}: the park file, its committed bake's ground and
-# the placement context the dressing rules read.
 static func world(map_id: String) -> Dictionary:
 	var w := ParkProps.world_for(map_id)
 	w["park"] = (w["map"] as ParkMap).park
@@ -139,7 +90,6 @@ static func ground_y(w: Dictionary, p: Vector2) -> float:
 	return ((w["ground"] as Callable).call(p.x, p.y, 0.0) as Vector3).y
 
 
-# The piece's centre, its eight footprint corners and edge midpoints, in world xz, grown by `grow`.
 static func footprint(row: Dictionary, grow := 0.0) -> PackedVector2Array:
 	var at := _v3(row["at"])
 	var half := Vector2(float(row["size"][0]), float(row["size"][2])) * 0.5 + Vector2.ONE * grow
@@ -157,14 +107,11 @@ static func radius_of(row: Dictionary) -> float:
 	return Vector2(float(row["size"][0]), float(row["size"][2])).length() * 0.5
 
 
-# The seat a row's `at` should carry: the ground under its centre plus half its height.
 static func seated_y(w: Dictionary, row: Dictionary) -> float:
 	var at := _v3(row["at"])
 	return ground_y(w, Vector2(at.x, at.z)) + float(row["size"][1]) * 0.5
 
 
-# Every reason the row may not stand where it does, [] when it may. One home for the placement rules of the spec's
-# sections 2.2 and 6 against a world 1 park.
 static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var taken := {}
@@ -179,18 +126,15 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	var r := radius_of(row)
 	var height := float(row["size"][1])
 	var foot := at.y - height * 0.5
-	# Seat: the foot within SEAT_M of the ground at every sample, so nothing floats and nothing is buried.
 	var worst := 0.0
 	for q in footprint(row):
 		worst = maxf(worst, absf(foot - ground_y(w, q)))
 	if worst > SEAT_M:
 		out.append("seat: foot %.2f m off the ground, want at most %.2f" % [worst, SEAT_M])
-	# The dressing rules a collision-free prop obeys; a solid piece never gets a looser one.
 	var inst := {"vignette": String(row["id"]), "kind": "destructible", "v": "", "class": ParkProps.PROP, "tags": [],
 		"pos": at, "radius": r, "height": height, "float_m": 0.0, "slope_deg": 0.0, "line_clear_m": 0.0}
 	for v in ParkProps.check_one(inst, w["ctx"]):
 		out.append("%s: %s" % [v["rule"], v["detail"]])
-	# Required progression: no piece touches a route or waymark leg's lane.
 	if ParkRecipes.in_clear((w["ctx"] as ParkProps.Context).lanes, p, r):
 		out.append("route: inside a route lane")
 	var park: Dictionary = w["park"]
@@ -227,10 +171,6 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	return out
 
 
-# The ground round a piece: within APRON_M of its footprint no sample is more than APRON_RISE_M off its foot (no cliff
-# edge or bank beside it), and no two neighbouring samples differ by more than APRON_LIP_M (no lip). "" when clear.
-# The samples run in the piece's own frame over its footprint grown by APRON_M, so a long run is judged on the
-# ground beside it, not on a square round its half-diagonal.
 static func apron_error(w: Dictionary, row: Dictionary, foot: float) -> String:
 	var at := _v3(row["at"])
 	var body := Vector2(float(row["size"][0]), float(row["size"][2])) * 0.5
@@ -246,7 +186,6 @@ static func apron_error(w: Dictionary, row: Dictionary, foot: float) -> String:
 		for i in nx:
 			var x := -half.x + i * APRON_STEP_M
 			var z := -half.y + j * APRON_STEP_M
-			# Only ground within APRON_M of the footprint's edge: the rounded apron, not the grown box's corners.
 			if Vector2(maxf(absf(x) - body.x, 0.0), maxf(absf(z) - body.y, 0.0)).length() > APRON_M:
 				continue
 			var local: Vector3 = basis * Vector3(x, 0.0, z)
@@ -266,8 +205,6 @@ static func apron_error(w: Dictionary, row: Dictionary, foot: float) -> String:
 	return ""
 
 
-# The plan distance from a point to a footprint quad, 0 inside it. A long piece keeps POST_CLEAR_M from its faces,
-# not from a circle round its centre that would ask 44 m of a 64 m wall's middle.
 static func quad_distance(quad: PackedVector2Array, q: Vector2) -> float:
 	if Geometry2D.is_point_in_polygon(q, quad):
 		return 0.0
@@ -277,7 +214,6 @@ static func quad_distance(quad: PackedVector2Array, q: Vector2) -> float:
 	return best
 
 
-# Pairs of rows whose footprints stand closer than PIECE_GAP_M: ["a b distance"].
 static func crowded(rows: Array) -> Array[String]:
 	var out: Array[String] = []
 	for i in rows.size():
@@ -289,8 +225,6 @@ static func crowded(rows: Array) -> Array[String]:
 				out.append("%s %s %.1f" % [rows[i]["id"], rows[k]["id"], gap])
 	return out
 
-
-# ---- T7: registration, seat, rules, shortcuts ---------------------------------------------------------------
 
 func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.check("%s has %d to %d pieces" % [map_id, PIECES_MIN, PIECES_MAX], rows.size() >= PIECES_MIN and rows.size() <= PIECES_MAX, "%d" % rows.size())
@@ -319,8 +253,6 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	print("DESTRUCT %s pieces %d tiers %s shortcuts %d" % [map_id, rows.size(), str(tiers), shortcuts])
 
 
-# A shortcut fronts open ground: on the committed graph, open nodes stand past both of its long faces, a ground edge
-# crosses its footprint (the ground under it is ridden today), and with every piece solid the two sides still join.
 static func shortcut_open(w: Dictionary, row: Dictionary, rows: Array) -> bool:
 	var graph = ParkGraph.read(ParkMap.graph_path_for(String(w["park"]["map"]) + ".json"))
 	if graph == null:
@@ -345,9 +277,6 @@ static func shortcut_open(w: Dictionary, row: Dictionary, rows: Array) -> bool:
 	return seen[b] == 1
 
 
-# ---- the route walk -----------------------------------------------------------------------------------------
-
-# The piece's footprint corners in order, grown by `grow`.
 static func footprint_quad(row: Dictionary, grow := 0.0) -> PackedVector2Array:
 	var at := _v3(row["at"])
 	var half := Vector2(float(row["size"][0]), float(row["size"][2])) * 0.5 + Vector2.ONE * grow
@@ -359,7 +288,6 @@ static func footprint_quad(row: Dictionary, grow := 0.0) -> PackedVector2Array:
 	return out
 
 
-# A park row's footprint corners in world xz, in ParkMap.footprint_contains' frame (local x carries size[2]).
 static func row_quad(prow: Dictionary) -> PackedVector2Array:
 	var half := ParkMap.footprint_half_extents(prow)
 	var centre := Vector2(float(prow["at"][0]), float(prow["at"][1]))
@@ -379,8 +307,6 @@ static func _segment_hits(a: Vector2, b: Vector2, quad: PackedVector2Array) -> b
 	return false
 
 
-# The graph with every ground edge cut that crosses a piece's footprint grown by the ball's radius: every piece
-# treated as solid, as a Class I ball meets anything above tier 1. Ride edges (kickers, cables, lifts) fly over.
 static func blocked_graph(graph, rows: Array):
 	var g = ParkGraph.from_bytes(graph.to_bytes())
 	var quads: Array = []
@@ -421,7 +347,6 @@ static func blocked_graph(graph, rows: Array):
 	return g
 
 
-# Breaks on the committed graph, then with every piece solid; both must be none.
 static func route_breaks(w: Dictionary, rows: Array) -> Dictionary:
 	var graph = ParkGraph.read(ParkMap.graph_path_for(String(w["park"]["map"]) + ".json"))
 	if graph == null:
@@ -438,8 +363,6 @@ func _route_walk(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.eq("%s route breaks with every piece solid at class I" % map_id, (r["solid"] as Array).size(), 0)
 	print("DESTRUCT %s route_walk routes %d breaks %d edges_cut %d" % [map_id, (w["park"]["routes"] as Array).size(), (r["solid"] as Array).size(), r["cut"]])
 
-
-# ---- T8 and T10: cover and invisible walls ------------------------------------------------------------------
 
 func _t8_t10(map_id: String, w: Dictionary, rows: Array) -> void:
 	var pieces := Destructibles.new()
@@ -461,8 +384,6 @@ func _t8_t10(map_id: String, w: Dictionary, rows: Array) -> void:
 	pieces.queue_free()
 
 
-# {hard, off_cover, no_mesh, live_after}: intact pieces COVER_M or taller, those whose body misses the shell's cover
-# mask, intact pieces with a collider and no shown mesh, shattered pieces whose body keeps a layer or a live shape.
 static func cover_read(pieces, rows: Array) -> Dictionary:
 	var out := {"hard": 0, "off_cover": 0, "no_mesh": 0, "live_after": 0}
 	for id in pieces.ids():
@@ -486,9 +407,6 @@ static func cover_read(pieces, rows: Array) -> Dictionary:
 	return out
 
 
-# ---- loot: budget, cap, isolation ---------------------------------------------------------------------------
-
-# The most a stage's rows can pay: tier 1 counts its whole roll, every other tier its table row.
 static func budget(rows: Array) -> Dictionary:
 	var scrap := 0
 	var cogs := 0
@@ -529,7 +447,6 @@ func _loot(map_id: String, w: Dictionary, rows: Array) -> void:
 	t.eq("%s the next panel draw is unchanged by every break" % map_id, Panels.draw(shared, "sable"), Panels.draw(expect_shared, "sable"))
 	t.eq("%s the shared loot stream is untouched by every break" % map_id, shared.randi(), expect_shared.randi())
 	print("DESTRUCT %s loot budget scrap %d cogs %d paid scrap %d cogs %d" % [map_id, b["scrap"], b["cogs"], paid["scrap"], paid["cogs"]])
-	# Planted: the same breaks drawing from the shared stream move it.
 	var planted := RandomNumberGenerator.new()
 	planted.seed = 4242
 	var control := RandomNumberGenerator.new()
@@ -554,10 +471,6 @@ static func _break_all(w: Dictionary, rows: Array, shared: RandomNumberGenerator
 	return out
 
 
-# ---- Test G: heft classes and the economy bound -------------------------------------------------------------
-
-# {class -> runs} of the class held at the end of world 1, over every committed economy arm, plus the median and the
-# per-stage median cogs (cogs earned over world 1 halved).
 static func heft_histogram() -> Dictionary:
 	var hist := {}
 	var classes: Array = []
@@ -580,8 +493,6 @@ static func heft_histogram() -> Dictionary:
 		"max": classes.max() if not classes.is_empty() else 0, "stage_cogs": cogs[cogs.size() / 2] if not cogs.is_empty() else 0.0}
 
 
-# Whether a stage arm adding `scrap` and `cogs` stays inside audit noise: at most HEFT_STEP heft, under 16% of the
-# smallest class interval, and at most COG_SHARE of a stage's median cogs.
 static func economy_ok(scrap: int, cogs: int, stage_cogs: float) -> bool:
 	var heft := scrap * RunState.HEFT_PER_MASS
 	var interval := float(RunState.HEFT_CLASS_AT[1]) - float(RunState.HEFT_CLASS_AT[0])
@@ -606,8 +517,6 @@ func _test_g(stage_rows: Dictionary) -> void:
 	t.check("planted: an uncapped 100-scrap arm fails the bound", not economy_ok(100, 20, float(h["stage_cogs"])))
 
 
-# ---- planted controls ---------------------------------------------------------------------------------------
-
 func _planted(w: Dictionary) -> void:
 	var rows: Array = w["park"].get("destructible_rows", [])
 	if rows.is_empty():
@@ -615,17 +524,13 @@ func _planted(w: Dictionary) -> void:
 		return
 	var good: Dictionary = (rows[0] as Dictionary).duplicate(true)
 	t.eq("planted: the first dam row passes as placed", placement_errors(good, w), [] as Array[String])
-	# On a required route: the drop-in's spawn sits on the first route leg.
 	var spawn: Array = w["park"]["spawn"]["at"]
 	var on_route := _moved(w, good, Vector2(float(spawn[0]) + 30.0, float(spawn[1]) + 30.0))
 	t.check("planted: a row on a route lane fails", _has(placement_errors(on_route, w), "route"))
-	# On a forbidden row: the dam's gate_piers anchor field.
 	var piers := _moved(w, good, Vector2(0.0, 605.0))
 	t.check("planted: a row on the gate piers fails", _has(placement_errors(piers, w), "row") or _has(placement_errors(piers, w), "keepout"))
-	# A foot 2 m above the ground round it (a piece on a shelf's edge): the apron reads the drop.
 	var foot := float(good["at"][1]) - float(good["size"][1]) * 0.5
 	t.check("planted: ground 2 m under the foot fails the apron", apron_error(w, good, foot + 2.0).begins_with("apron:"))
-	# Beside an anchor post: 5 m off the nearest post, measured from the piece's footprint.
 	var post: Vector2 = (w["posts"] as PackedVector2Array)[0]
 	var by_post := _moved(w, good, post + Vector2(5.0 + radius_of(good), 0.0))
 	t.check("planted: a row 5 m from an anchor post fails", _has(placement_errors(by_post, w), "anchor"))
@@ -641,7 +546,6 @@ func _planted(w: Dictionary) -> void:
 	var buried := good.duplicate(true)
 	buried["at"] = [float(good["at"][0]), float(good["at"][1]) - 0.5, float(good["at"][2])]
 	t.check("planted: a buried row fails the seat", _has(placement_errors(buried, w), "seat"))
-	# A ring of four walls round the drop-in: the shelf route cannot leave it.
 	var ring: Array = rows.duplicate(true)
 	var c := Vector2(float(spawn[0]), float(spawn[1]))
 	for k in 4:
@@ -653,7 +557,6 @@ func _planted(w: Dictionary) -> void:
 		ring.append(wall)
 	var r := route_breaks(w, ring)
 	t.check("planted: a ring of pieces round the drop-in breaks the route walk", not (r.get("solid", []) as Array).is_empty(), "%d breaks" % (r.get("solid", []) as Array).size())
-	# T8 planted: an intact tall piece off the cover layer.
 	var tall: Array = rows.filter(func(row): return float(row["size"][1]) >= COVER_M)
 	if not tall.is_empty():
 		var pieces := Destructibles.new()
@@ -662,7 +565,6 @@ func _planted(w: Dictionary) -> void:
 		var id: String = pieces.ids()[0]
 		pieces.body_of(id).collision_layer = 1 << 4
 		t.check("planted: an intact tall piece off layer 1 fails the cover read", int(cover_read(pieces, tall)["off_cover"]) == 1)
-		# T10 planted: a body left behind with no mesh.
 		pieces.get_node("Intact_" + id).visible = false
 		t.check("planted: a collider with its mesh hidden fails the invisible-wall read", int(cover_read(pieces, tall)["no_mesh"]) >= 1)
 		pieces.teardown()
@@ -694,8 +596,6 @@ static func _v3(v: Variant) -> Vector3:
 		return v
 	return Vector3(float(v[0]), float(v[1]), float(v[2]))
 
-
-# ---- T11: the snag roll (its own mode: --snag=<park map>) ------------------------------------------------------
 
 func _snag(map_id: String) -> void:
 	var stage := 0
@@ -753,7 +653,6 @@ func _snag(map_id: String) -> void:
 	quit(t.verdict())
 
 
-# Each piece as snag_probe.gd reads one: {path, aabb (in its own yaw frame), yaw}, from the built body.
 static func snag_pieces(pieces) -> Array:
 	var out := []
 	for id in pieces.ids():

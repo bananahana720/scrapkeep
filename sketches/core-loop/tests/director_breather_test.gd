@@ -1,18 +1,5 @@
 extends SceneTree
 
-# Breathers (map audit unit 7, map points 2, 3 and 9; breather_rows.gd, ParkMap.breathers(), director.gd):
-# 1. Data: park_dam has one breather and park_flume none (W1-31). Each stands on the riding lines (at least LINE_MIN line nodes
-#    inside it) and its edge keeps CLEAR_M from every fight site, and its radius sits inside breather_rows.gd RADIUS.
-#    Planted: a breather on the Warden's beacon fails the clearance line, a 400 m one the radius line.
-# 2. Live wiring, on a director given each world 1 stage row as world.gd gives it (author, then use_row): it reads the
-#    map's breathers, refuses a pack spot inside one, banks its ticks while the ball is inside one with no crew home in
-#    the window, and does not bank where a crew home is in the window. Planted: with no breather the same spot places.
-# 3. Pressure (ruling cu): while the ball is inside, ticks bank, not place and not drop. Once it leaves, the bank pays
-#    out one tick every RELEASE_GAP, so a breather crossed in its BREATH_S places as many arrivals over the stretch as
-#    no breather. A ball parked in one gets BREATH_S of quiet and then packs come as before. A tick the room cannot
-#    take stays banked, and so does an authored pack the room is short of. Credit income keeps accruing inside.
-#    Planted: with the breather gone, packs are placed inside.
-
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -22,7 +9,6 @@ const FightReach := preload("res://tests/support/fight_reach.gd")
 const Breath := preload("res://tests/park_breath_test.gd")
 
 const WANT := {"park_dam": 1, "park_flume": 0}
-# Line nodes inside a breather with no crew home in the window: where the director's own packs would land.
 const FREE_MIN := 10
 const LINE_MIN := 10
 const CLEAR_M := 25.0
@@ -84,8 +70,6 @@ func _refuses_spots() -> void:
 	t.check("no breathers, nothing is in one", not _director(false).in_breather(Vector2.ZERO))
 
 
-# Advances d for seconds with the ball at ball, in physics ticks; returns how many arrivals it queued (those that fell
-# due in the stretch and those still showing their ring).
 static func _run(d: Director, seconds: float, ball: Vector2) -> int:
 	var before := d.arrivals.size()
 	var landed := 0
@@ -95,7 +79,6 @@ static func _run(d: Director, seconds: float, ball: Vector2) -> int:
 	return landed + d.arrivals.size() - before
 
 
-# A director given a park stage row as world.gd gives it: its authored packs, then the row.
 static func _staged(row: Dictionary) -> Director:
 	var d := Director.new(7)
 	d.author(row, ParkDefs)
@@ -124,7 +107,6 @@ func _live_wiring() -> void:
 		open.breathers = []
 		t.check("planted: %s with no breather places packs from the same spot" % row.map, _run(open, Director.BREATH_S - 0.5, b["at"]) > 0)
 		if i == 0:
-			# Planted: the apron below the dam face is quiet but a crew home is always in its window, so it would bank nothing.
 			var apron: int = free.call(Vector2(-8.0, 240.0), 60.0)
 			t.check("planted: a quiet circle with a crew home always ahead covers no free line node", apron < FREE_MIN, "%d" % apron)
 			var d2 := _staged(row)
@@ -135,7 +117,6 @@ func _live_wiring() -> void:
 
 func _banks_and_pays_back() -> void:
 	var out := Vector2(500.0, 0.0)
-	# A crossing inside BREATH_S, then the stretch after it: the bank pays out and the stretch places as many as none.
 	var held := _director(true)
 	var inside := _run(held, 6.0, Vector2.ZERO)
 	t.eq("no pack is placed while the ball is inside", inside, 0)
@@ -170,7 +151,6 @@ func _full_room_keeps_bank() -> void:
 	for i in 30:
 		d.advance(1.0 / 60.0, d.cap(), Vector2(500.0, 0.0), Vector2(0.0, 10.0), Vector2(0.0, 1.0))
 	t.eq("a full room keeps the bank", d.banked, banked)
-	# An authored pack waits for room for all of it: a room one short keeps the bank too.
 	var a := _director(true)
 	a.author(ParkDefs.DEFS[0], ParkDefs)
 	_run(a, 6.0, Vector2.ZERO)

@@ -11,18 +11,6 @@ const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# A first-timer can read when a ground hit will land (PF-16, PF-25; wave 36 unit danger). For
-# the four hits that landed unread (silt boil, lobber shell, Brindle's slag, Brindle's charge)
-# the pending fill is measured from what the painter holds: a driven telegraph's mesh tag and
-# the clip set on its instance, a boss hazard's fill mesh. The fill grows from the shape's
-# centre and its front meets the outline's inner face (read from the edge the painter drew) on
-# the tick the damage lands, not before, and never draws under the outline. The outline's
-# outer face is where contains() flips. A live ring, lane (its band's width and length too)
-# and slag draw exactly as before wave 36; a live shell's one-tick fill is new. The shell's
-# fill is centred on its landing and its trace is a thin dashed arc onto it, outlines are
-# capped at EDGE_MAX, and a shape narrower than its outline draws no reversed or outside fill.
-# Every check runs its own function on a broken copy, which must fail.
-
 const DT := 1.0 / 90.0
 const CM := 0.01
 
@@ -70,12 +58,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# --- The fill rule ---------------------------------------------------------------------
-
-# Shares of the room inside the outline, one per tick from commit, and the hit tick: 0 at the
-# start, never falling, never past the outline, under 1 two ticks before the hit (the owners sum
-# their clocks a tick at a time, so the tick before can stand at 0.99999) and 1 on it. A share
-# below 0 is a fill that did not grow from the centre.
 static func _fill_ok(series: Array, hit: int) -> bool:
 	return _why(series, hit) == ""
 
@@ -105,8 +87,6 @@ func _check_rule_controls() -> void:
 			% [_why(frozen, 4), _why(closing, 4), _why(early, 4)])
 
 
-# The outline as the painter drew it (the "edge" marks of marks(d, false)), along the grow axis:
-# inner faces lo and hi, outer faces out_lo and out_hi, and a lane's far cap inner face.
 static func _outline(d: Dictionary) -> Dictionary:
 	var c: Vector3 = d["centre"]
 	var lane: bool = d["form"] == "lane"
@@ -129,7 +109,6 @@ static func _outline(d: Dictionary) -> Dictionary:
 					o["hi"] = minf(o["hi"], lat)
 					o["out_hi"] = maxf(o["out_hi"], lat)
 				else:
-					# The far cap's inner face: the nearest edge vertex past the rails' run.
 					o["cap"] = minf(o["cap"], along)
 				continue
 			var r := flat.length()
@@ -142,8 +121,6 @@ static func _outline(d: Dictionary) -> Dictionary:
 	return o
 
 
-# The share of the room inside the outline a drawn fill covers: a disc from r 0, a band from its
-# middle, a lane from its centre line along its whole length up to the cap. -1 when not so.
 static func _share(d: Dictionary, o: Dictionary, fill: Dictionary) -> float:
 	if not fill.has("hi"):
 		return 0.0
@@ -158,8 +135,6 @@ static func _share(d: Dictionary, o: Dictionary, fill: Dictionary) -> float:
 	return (fill["hi"] - fill["lo"]) / (o["hi"] - o["lo"])
 
 
-# What the same series would have read under the old mapping, a fill that ran to the footprint's
-# own edge: the planted control for the inner-face rule.
 static func _old_share(d: Dictionary, o: Dictionary) -> float:
 	var p := Threat.fill_share(d)
 	if d["form"] == "lane":
@@ -169,8 +144,6 @@ static func _old_share(d: Dictionary, o: Dictionary) -> float:
 	return p * (float(d["r_out"]) - float(d["r_in"])) / (o["hi"] - o["lo"])
 
 
-# A driven telegraph's fill: the stripe_motion mesh must carry the drive tag the shader clips by
-# (RADIAL or LANE) and the extent is that mesh's own range cut by the clip set on the instance.
 static func _driven_fill(node: Node3D) -> Dictionary:
 	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
 	if instance == null or instance.mesh == null:
@@ -201,7 +174,6 @@ static func _want_tag(d: Dictionary) -> float:
 	return float(Threat.Drive.LANE if d["form"] == "lane" else Threat.Drive.RADIAL)
 
 
-# Every vertex of a fill mesh carries the drive the shader clips it by (CUSTOM1.x).
 static func _tag_ok(arrays: Array, want: float) -> bool:
 	var tags: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
 	if tags.is_empty():
@@ -212,8 +184,6 @@ static func _tag_ok(arrays: Array, want: float) -> bool:
 	return true
 
 
-# The planted control for the tag: the node's own fill mesh with every tag zeroed (Drive.PASS,
-# which the shader never clips) must fail _tag_ok.
 static func _untagged_fails(node: Node3D) -> bool:
 	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
 	if instance == null or instance.mesh == null:
@@ -225,7 +195,6 @@ static func _untagged_fails(node: Node3D) -> bool:
 	return _tag_ok((instance.mesh as ArrayMesh).surface_get_arrays(0), _want_tag(node.descriptor())) and not _tag_ok(arrays, _want_tag(node.descriptor()))
 
 
-# The range of a vertex list along the grow axis, and along a lane.
 static func _extent(d: Dictionary, verts: PackedVector3Array) -> Dictionary:
 	var c: Vector3 = d["centre"]
 	var lane: bool = d["form"] == "lane"
@@ -243,7 +212,6 @@ static func _extent(d: Dictionary, verts: PackedVector3Array) -> Dictionary:
 	return e
 
 
-# A boss hazard's fill: the painter's stripe_motion mesh as it stands this tick.
 static func _hazard_fill(h: Node3D) -> Dictionary:
 	var instance: MeshInstance3D = h.painter()._layers.get("stripe_motion")
 	if instance == null or instance.mesh == null:
@@ -255,8 +223,6 @@ static func _hazard_fill(h: Node3D) -> Dictionary:
 	return e
 
 
-# The outline's outer faces (a lane's rail centre lines) are where contains() flips, on the ground under the mark. `shift`
-# moves the faces tested: the planted control passes 0.3 m, which must fail.
 static func _footprint_ok(node: Node3D, o: Dictionary, shift := 0.0) -> bool:
 	var d: Dictionary = node.descriptor()
 	var c: Vector3 = d["centre"]
@@ -264,7 +230,6 @@ static func _footprint_ok(node: Node3D, o: Dictionary, shift := 0.0) -> bool:
 	var axis: Vector3 = Vector3.UP.cross(d["dir"]).normalized() if lane else Vector3.RIGHT
 	var along: Vector3 = (d["dir"] as Vector3) * float(d["length"]) * 0.5 if lane else Vector3.ZERO
 	var at := func(r: float) -> Vector3: return c + along + axis * r + Vector3.UP * 0.5
-	# A lane's rails straddle its edge (_edge_tris): their centre line is the damage edge.
 	var hi: float = (o["hi"] + o["out_hi"]) * 0.5 + shift if lane else o["out_hi"] + shift
 	var ok: bool = node.contains(at.call(hi - CM)) and not node.contains(at.call(hi + CM))
 	if not lane and o["lo"] > 0.0:
@@ -273,9 +238,6 @@ static func _footprint_ok(node: Node3D, o: Dictionary, shift := 0.0) -> bool:
 	return ok
 
 
-# Reports one hit: the rule on the drawn series, the old mapping as its planted control, and
-# the footprint with its planted shift. A driven telegraph also reports its drive tag on every
-# tick, with a zeroed copy of its own mesh as the planted control.
 func _report_hit(label: String, node: Node3D, o: Dictionary, series: Array, old: Array, hit: int, driven := false, tagged := false) -> void:
 	_report(label + " fill meets the outline on the hit tick", _fill_ok(series, hit),
 		"%s; %d ticks, %.3f two ticks before, %.3f on the hit; outline inner face %.2f m%s"
@@ -301,7 +263,6 @@ func _check_silt_boil() -> void:
 	var old := [_old_share(ring.descriptor(), o)]
 	var age := 0.0
 	var hit := -1
-	# silt_boil.gd: _ring_age += delta; set_progress(_ring_age / WARN); erupt once _ring_age >= WARN.
 	while hit < 0 and series.size() < 1000:
 		age += DT
 		ring.set_progress(age / SiltBoil.WARN)
@@ -357,8 +318,6 @@ func _check_lobber() -> void:
 		shell.free()
 
 
-# A driven fill is centred on `landing`: the centre its shader clips about and the middle of its
-# mesh both stand there, within a centimetre.
 static func _centred(node: Node3D, landing: Vector3) -> bool:
 	var instance: MeshInstance3D = node.painter()._layers.get("stripe_motion")
 	if instance == null or instance.mesh == null:
@@ -375,8 +334,6 @@ static func _centred(node: Node3D, landing: Vector3) -> bool:
 		and middle.distance_to(Vector2(landing.x, landing.z)) <= CM
 
 
-# Every quad (two triangles) in the trace is a thin ribbon: its long side at least three times
-# its short side. An empty trace fails.
 static func _thin(tris: PackedVector3Array) -> bool:
 	if tris.is_empty():
 		return false
@@ -400,8 +357,6 @@ func _hazard_run(label: String, h: Node3D) -> void:
 		if h.is_live():
 			hit = series.size() - 1
 	if int(h.descriptor()["type"]) == Threat.Type.LANE and hit > 0:
-		# A LANE turns to its live band (base's look, _check_live_band) on the hit tick, so its
-		# pending fill is measured up to the tick before, where the warning stands at 0.99999.
 		hit -= 1
 		series.resize(hit + 1)
 		old.resize(hit + 1)
@@ -429,8 +384,6 @@ func _check_charge() -> void:
 	h.free()
 
 
-# --- A live hit draws as before wave 36 ------------------------------------------------
-
 static func _stencil(instance: MeshInstance3D) -> int:
 	var mat := instance.material_override as ShaderMaterial
 	if mat == null:
@@ -439,8 +392,6 @@ static func _stencil(instance: MeshInstance3D) -> int:
 	return int(mat.shader.code.substr(at + 19)) if at >= 0 else 0
 
 
-# The live look of a mark as its painter holds it: the stripe_motion layer's stencil class,
-# render priority and alpha scale, and the solid fill's tint.
 static func _live_look(node: Node3D) -> Dictionary:
 	var layers: Dictionary = node.painter()._layers
 	var motion: MeshInstance3D = layers.get("stripe_motion")
@@ -456,11 +407,6 @@ static func _live_look(node: Node3D) -> Dictionary:
 	return look
 
 
-# The base 501b2821a live look, per kind: a live ring stays in the "fill" class (1) at PRIORITY
-# under the scorch tint, a live lane moves to "live" (16) at LIVE_PRIORITY with the
-# LIVE_ALPHA / RUN_ALPHA scale, and a boss slag repaints at PRIORITY under the scorch. A live
-# shell had no fill on base; its fill (new in wave 36) lives one tick (projectile.gd frees the
-# shell on its landing tick) in the "fill" class at PRIORITY.
 static func _live_ok(kind: String, look: Dictionary) -> bool:
 	var scorch := Color(Palette.HAZARD.lerp(Palette.CHARCOAL, 0.4), 0.8)
 	match kind:
@@ -476,7 +422,6 @@ static func _live_ok(kind: String, look: Dictionary) -> bool:
 
 
 func _check_live() -> void:
-	# The base live look is the haze look's; the soft looks lighten a live lane (telegraph_clear_look_test).
 	var was := Threat.look()
 	Threat.set_look("haze")
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, -100.0), 4.5)
@@ -502,7 +447,6 @@ func _check_live() -> void:
 	_report("a live shell's fill, one tick, new in wave 36", _live_ok("shell", shell_look) and not _live_ok("shell", looks["lane"]),
 		"%s; a fill in the live lane's class fails the same check" % [shell_look])
 	_check_live_band()
-	# The reverted bug: a live ring whose drive moved it into the "live" class.
 	var bad: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(80.0, 0.0, -100.0), 4.5)
 	bad.set_progress(1.0)
 	var entry: Dictionary = Threat.drive(bad.descriptor())["stripe_motion"].duplicate()
@@ -514,8 +458,6 @@ func _check_live() -> void:
 		node.free()
 
 
-# A live lane's band, as base drew it: LIVE_LANE (0.9) of its half width, from its back end to
-# its full length. `fill` is the drawn extent (_driven_fill or _hazard_fill).
 static func _live_band_ok(d: Dictionary, fill: Dictionary) -> bool:
 	if not fill.has("hi"):
 		return false
@@ -523,9 +465,6 @@ static func _live_band_ok(d: Dictionary, fill: Dictionary) -> bool:
 		and absf(fill["along_lo"] + float(d["back"])) <= CM
 
 
-# On lanes as wide as Brindle's charge (5.5 m half width): a driven pack lane and the charge
-# hazard itself, live. The planted control is round 2's band, to the rails' inner face and the
-# cap's, which must fail the same check.
 func _check_live_band() -> void:
 	var half := Requisition.HULL.x * 0.5 + 1.0
 	var lane: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(100.0, 0.0, -100.0), Vector3.FORWARD, 40.0, half * 2.0)
@@ -547,8 +486,6 @@ func _check_live_band() -> void:
 	h.free()
 
 
-# --- Caps -------------------------------------------------------------------------------
-
 static func _edge_ok(width: float) -> bool:
 	return width <= Threat.EDGE_MAX + 0.0001
 
@@ -559,14 +496,10 @@ func _check_caps() -> void:
 		"a 30 m ring's edge %.2f m (cap %.2f); the uncapped %.2f m fails" % [wide, Threat.EDGE_MAX, 30.0 * Threat.EDGE_PER_METRE])
 
 
-# --- Shapes narrower than their outline ----------------------------------------------------
-
-# A span is ordered and not negative.
 static func _span_sane(span: Vector2) -> bool:
 	return span.x >= 0.0 and span.y >= span.x
 
 
-# Every fill and run vertex lies inside the footprint contains() tests.
 static func _inside(d: Dictionary, all: Array) -> bool:
 	var c: Vector3 = d["centre"]
 	var lane: bool = d["form"] == "lane"

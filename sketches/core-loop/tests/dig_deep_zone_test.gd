@@ -1,12 +1,5 @@
 extends SceneTree
 
-# The deep Dig greybox zone (map_dig_deep.gd): ZoneSchema-valid; three tiers at least 8 m
-# apart; every breach plate reads as its own tier while its id is live and as its drop_to
-# floor once erased; the first middle-tier plate drops with a ball on it (dig_zone_test.gd
-# way); the authored ground route from spawn to beacon never climbs over the bot's 0.5 grade
-# and never crosses a plate; ZoneSeed is deterministic; spawn and beacon are its own, not the
-# first Dig's. Evidence limit: headless physics; no camera or feel claim.
-
 const T := preload("res://tests/support/t.gd")
 const DigMap := preload("res://src/world/map_dig.gd")
 const DeepMap := preload("res://src/world/map_dig_deep.gd")
@@ -19,14 +12,11 @@ const SETTLE_FRAMES := 120
 const DROP_FRAMES := 120
 const CLIMB_SLOPE := 0.5
 const TIER_GAP := 8.0
-# Spawn, down the first ramp, across the middle tier, down the second ramp, to the beacon.
 const ROUTE := [Vector2(-24.0, -128.0), Vector2(0.0, -30.0), Vector2(0.0, 30.0), Vector2(40.0, 40.0),
 	Vector2(40.0, 100.0), Vector2(40.0, 130.0)]
-# A flat middle-tier point off the plates and ramps: the ambush altar.
 const MIDDLE_POINT := Vector2(-110.0, 40.0)
 
 
-# Terrain takes only registered maps (terrain.gd _init), so this one fills its own row.
 class DeepTerrain extends "res://src/world/terrain.gd":
 	func _init() -> void:
 		super({"DEFS": []})
@@ -43,11 +33,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var t := T.new("dig_deep_zone_test")
 
-	# (1) Schema.
 	var issues := ZoneSchema.validate(DeepMap.new())
 	t.check("ZoneSchema.validate is empty", issues.is_empty(), str(issues))
 
-	# (2) Three tiers, built once.
 	var world := Node3D.new()
 	root.add_child(world)
 	var terrain := DeepTerrain.new()
@@ -62,7 +50,6 @@ func _run() -> void:
 	t.check("three tiers each at least %.0f m apart" % TIER_GAP, spawn_h - middle_h >= TIER_GAP and middle_h - beacon_h >= TIER_GAP,
 		"spawn %.3f, middle %.3f, beacon %.3f" % [spawn_h, middle_h, beacon_h])
 
-	# (3) Every plate: live cover reads its tier, erased reads drop_to on the pit floor.
 	t.check("five or more plates", m.breach_plates.size() >= 5, "%d plates" % m.breach_plates.size())
 	var middle_plate := {}
 	for plate in m.breach_plates:
@@ -92,7 +79,6 @@ func _run() -> void:
 		t.check("%s: drop_to %.1f once erased" % [id, drop_to], dropped <= 0.001, "worst gap %.4f" % dropped)
 	t.check("a plate sits on the middle tier", not middle_plate.is_empty(), str(m.breach_plates.map(func(p): return p["id"])))
 
-	# (4) The first middle-tier plate drops with a ball on it.
 	if not middle_plate.is_empty():
 		var pid: String = middle_plate["id"]
 		var drop_to: float = middle_plate["drop_to"]
@@ -138,7 +124,6 @@ func _run() -> void:
 		terrain.overlays.append(pid + "_before")
 		m.apply_swap(pid, false)
 
-	# (5) The ground route: sampled every 1 m, never uphill over the bot's grade, never on a plate.
 	var worst_climb := -INF
 	var on_plate := ""
 	var prev_h := NAN
@@ -161,12 +146,10 @@ func _run() -> void:
 		"worst climb %.3f per m" % worst_climb)
 	t.check("route never enters a plate rect", on_plate.is_empty(), on_plate if not on_plate.is_empty() else "clear")
 
-	# (6) ZoneSeed is deterministic.
 	var seeded_a := var_to_str(ZoneSeed.fill(DeepMap.new(), 7))
 	var seeded_b := var_to_str(ZoneSeed.fill(DeepMap.new(), 7))
 	t.check("ZoneSeed.fill(map, 7) is stable", seeded_a == seeded_b, "%d and %d chars" % [seeded_a.length(), seeded_b.length()])
 
-	# (7) Its own spawn and beacon, not the first Dig's.
 	var first = DigMap.new()
 	t.check("spawn at least 20 m from the first Dig's", m.spawn.distance_to(first.spawn) >= 20.0,
 		"%s vs %s" % [m.spawn, first.spawn])

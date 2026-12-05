@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for b200529.
-# interact.gd SHA256 aef96a7a9ddf81bfb96ba96b7bef9cac836da62eaa1548add9f162976c60347a -> 52023d69247026b37e2ddbf86c4a91f28bb619f78232c4aa968143322f023087; stake-device dispatch.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -13,8 +11,6 @@ const ASSETS := [
 	[Bet, "bet_crate", ["BetHousing", "OddsDial", "OddsNeedle"], 3],
 	[Altar, "ambush_altar", ["AltarPost", "AltarCap", "AltarBand", "AltarRing"], 4],
 ]
-# VX8: only an attack wears hazard stripes, so the altar keeps no floor ring. The GLB still ships
-# the part; the runtime leaves it out. The bone band is the model's own (W1-22, 12 Nov 2026).
 const UNUSED_RUNTIME := {"ambush_altar": ["AltarRing"]}
 var failures := 0
 var game
@@ -61,7 +57,6 @@ func _measure(node: Node, require_colours: bool) -> Dictionary:
 			totals.draws += 1
 			var active := mi.get_active_material(s)
 			var material := active as BaseMaterial3D
-			# The cache's workshop finish (VX3) is a shader that multiplies the vertex colour.
 			var shaded: bool = active is ShaderMaterial and active.shader != null and active.shader.code.contains("COLOR.rgb")
 			if not require_colours:
 				_check(shaded or (material != null and (material.vertex_color_use_as_albedo or material.albedo_texture != null)),
@@ -249,19 +244,11 @@ func _check_gameplay_sources() -> void:
 
 
 const SOURCE_PINS := {
-	# 2026-10-08: re-pinned for crumble()'s fired light becoming an emission change (Forward+ crash fix).
-	# 2026-10-09: re-pinned for take() publishing the cache_spent world fact (wave 12 vx-ground, VX-FX's ember keys on it).
-	# 2026-11-11: re-pinned for the relic offer becoming a relic-rung part (systems audit pass D fold).
-	# 2026-11-12: re-pinned for the pedestal gem becoming its rung's TierMark shape (W1-26).
-	# 2026-11-24: re-pinned for fire() lid hinge tween, staggered pedestal rise and brass glint burst (W46-ANIM-VFX-FLAIR).
-	# 2026-11-25: re-pinned for _relic_offer() passing include_alt = true so all 12 W50 swap relics can drop in-run.
 	"cracked_cache": ["stand_down()", "cf48fa64385296ca61c77ef1a312809db1b7bf40d4c2b35ff51fe92ea3cb9266"],
 	"bet_crate": ["reach_point()", "3b4df12e22e84a6b15091adf888726abe8b7323a60de9f88555e84b849577b2b"],
 	"ambush_altar": ["reach_point()", "7a1a73f6c7f2d8fc8645eb7565f763f0fb95d0d7701598998f46905bc9aa6db3"],
 }
 const INHERITED_PINS := {
-	# 2026-11-19: device and interactables re-pinned for the prompt drawing Interact's bound key or
-	# button in place of a fixed E (Wave 44 audit).
 	"res://src/world/device.gd": "b808381a1ec433876eaf6fd048d58a9e8007fe3c309d1e4c35bbfcc4d75097f7",
 	"res://src/world/interactables.gd": "622065816ad0d162219ccff811d9f4756f93672e040ef4de43b404bf9bc39a97",
 	"res://src/world/interact.gd": "1619b1cb99e2dd43b6ae85dc691c9b026a6b765a75a9eb3507e03724fa616490",

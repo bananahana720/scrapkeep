@@ -7,9 +7,6 @@ const Codex := preload("res://src/core/codex.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 
-# A first-find part card shows the part's own row: its name and its text, including for
-# a generated part. Synergy cards keep reading the codex.
-
 
 func _initialize() -> void:
 	var fails := 0

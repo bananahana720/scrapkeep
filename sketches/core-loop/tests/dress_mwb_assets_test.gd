@@ -1,6 +1,5 @@
 extends SceneTree
 
-# "pilot": the glove fingers (2026-10-18 review F4), a matte vertex-colour slot kept off the enamel cap.
 const SLOTS := ["ancient_enamel", "rubber", "ancient_light", "bare_metal", "mantle_tool", "pilot"]
 const SEATS := [Vector3(1.735, 2.97, 0), Vector3(-0.665, 2.97, 1.385641), Vector3(-0.665, 2.97, -1.385641)]
 const SPECS := [
@@ -34,7 +33,6 @@ func _run() -> void:
 
 
 func _check_asset(spec: Dictionary) -> void:
-	# A scratch directory exercises failures without changing delivered assets.
 	var directory := OS.get_environment("MWB_ASSET_DIR")
 	if directory.is_empty():
 		directory = ProjectSettings.globalize_path("res://assets/models")
@@ -121,7 +119,7 @@ func _check_asset(spec: Dictionary) -> void:
 						horn_seen[lane] = true
 						if mat != null and mat.resource_name == "mantle_tool":
 							working_horns[lane] = true
-	# Count actual exported accessors as well: Godot may weld identical vertices.
+	# quirk: Godot's importer may weld identical vertices, so the exported accessors are counted too.
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var gltf: Dictionary = JSON.parse_string(bytes.slice(20, 20 + bytes.decode_u32(12)).get_string_from_utf8())
 	var exported := [0, 0, 0]

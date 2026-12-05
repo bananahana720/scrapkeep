@@ -50,7 +50,6 @@ func _read_glb(path: String) -> Dictionary:
 
 
 func _load_glb(path: String) -> Node3D:
-	# The ordinary import is checked too. Scratch copies deliberately bypass its cache.
 	if path.begins_with("res://"):
 		var imported := load(path) as PackedScene
 		_check(imported != null, "Godot PackedScene import: " + path)
@@ -230,8 +229,6 @@ func _run() -> void:
 	_nodes(scooter, ["ScooterRoot", "ScooterSeat", "ScooterBody", "Drums"])
 	var counts := _counts(ship, false)
 	var scooter_counts := _counts(scooter, true)
-	# Godot may weld identical exported vertices. Triangles/draws must stay exact,
-	# and import must not increase vertices. Both exported and imported caps apply.
 	var raw := _raw_counts(ship_json, false)
 	var raw_scooter := _raw_counts(scooter_json, true)
 	for allocation in ["body", "kit"]:
@@ -292,7 +289,6 @@ func _run() -> void:
 			_near(socket.global_position - ship.global_position, CAP_SPOTS[k], "cap socket %d" % k)
 	var player := _animations(ship, ship_json, SHIP_CLIPS)
 	var scooter_player := _animations(scooter, scooter_json, SCOOTER_CLIPS)
-	# Missing nodes or clips are reported above; do not crash instead of printing FAIL.
 	if failures.is_empty() and player != null and scooter_player != null:
 		var rest := {}
 		for node in ship.find_children("*", "Node3D", true, false):

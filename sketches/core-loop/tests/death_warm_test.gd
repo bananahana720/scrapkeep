@@ -1,15 +1,5 @@
 extends SceneTree
 
-# A kind's death debris boxes (a body of fewer than two parts throws boxes) draw with BakeLook.unbaked twins of its body's materials, and on the
-# 4080 the first use of a twin compiled its look's shader in the death frame (about 11 ms each for
-# the first chaser and lobber at dam f3870, #587 comment 6509692838). BakeWarm.death_warm, run on a
-# spawn warm once its kit is dressed, makes and uses those twins ahead; a later death of the kind
-# draws its boxes with twins of the looks the warm made (a body paint the kit owns per enemy gets a
-# twin of its own, the same look, so its shader is the one already compiled), at rest or killed mid
-# hit-flash, when the paint glows. A look here is every
-# switch and texture slot of the material, the settings Godot builds a material's shader from.
-# Every kind the warm stands: the ones world 1's stages can send (Director.kinds_sent).
-
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Director := preload("res://src/world/director.gd")
@@ -39,18 +29,14 @@ func _run() -> void:
 			if view is MeshInstance3D and view.mesh is BoxMesh:
 				warmed[_look(view.material_override)] = true
 		warm.free()
-		# A live one of the kind, dressed the same way, dies later.
 		var live := BakeWarm.spawn_view(kit, world, null, null)
 		await process_frame
 		var enemy: Node3D = live.get_child(0)
 		var found := _found(enemy, kind, warmed)
-		# A body of two or more parts throws its own parts (again, smaller, once they run out) and no
-		# boxes at all: nothing new to compile.
 		if found.y > 0:
 			_t.check("%s: the warm made its body's debris twins" % kind, made > 0 and warmed.size() > 0, "%d made, %d looks" % [made, warmed.size()])
 		_t.check("%s: a death at rest draws its boxes with warmed looks" % kind, found.x == found.y, "%d of %d boxes" % [found.x, found.y])
 		live.free()
-		# Another one killed mid hit-flash: its owned body paint glows, and its twin is copied glowing.
 		var lit := BakeWarm.spawn_view(kit, world, null, null)
 		await process_frame
 		var hit: Node3D = lit.get_child(0)
@@ -62,8 +48,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Every kind world 1's stages can send on the launch table (Director.kinds_sent): the list the warm
-# stands.
 func _sent() -> Array:
 	var out := []
 	for row: Dictionary in ParkDefs.DEFS:
@@ -74,10 +58,6 @@ func _sent() -> Array:
 	return out
 
 
-# Of the debris boxes a death of `enemy` throws: how many draw something already drawn (x) and how
-# many there are (y). A box is drawn already when it is a twin look the warm put on a box, or when
-# it is one of the body's own box parts thrown with the material the standing body drew it with (a
-# kit built of boxes, the dispatcher).
 func _found(enemy: Node3D, kind: String, warmed: Dictionary) -> Vector2i:
 	var own := {}
 	for part: MeshInstance3D in enemy.find_children("*", "MeshInstance3D", true, false):
@@ -92,7 +72,6 @@ func _found(enemy: Node3D, kind: String, warmed: Dictionary) -> Vector2i:
 	return out
 
 
-# The material's switches (bools and enums, not its render priority) and which texture slots it fills.
 func _look(mat: Material) -> String:
 	var parts := PackedStringArray()
 	for property in mat.get_property_list():

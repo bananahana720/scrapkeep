@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Raw export counts guard the direction-sheet ceilings; Godot imports every GLB.
-# MWA_ASSET_DIR permits a scratch-copy mutation without changing delivered assets.
 const ASSETS := [
 	{"file": "warden_mantle_meltdown.glb", "root": "MantleMeltdown", "cap": [1000, 1600, 12],
 		"parts": {"MountBody/MeltRearShell": ["ancient_enamel", "rubber", "ancient_light"],
@@ -154,7 +152,6 @@ func triangles(part: MeshInstance3D) -> Array:
 
 
 func check_bore(part: MeshInstance3D) -> void:
-	# Actual triangle interiors must not occlude any sampled line in the .60 m bore.
 	var clear := true
 	var tri := triangles(part)
 	for ring in [0.0, .15, .299]:
@@ -169,7 +166,6 @@ func check_bore(part: MeshInstance3D) -> void:
 
 
 func check_queen_aperture(part: MeshInstance3D) -> void:
-	# Queen's 1.30m frontal aperture stays clear through triangle interiors.
 	var clear := true
 	var tri := triangles(part)
 	for ring in [0.0, .325, .649]:

@@ -5,14 +5,6 @@ const Bay := preload("res://src/world/bay.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
 const T := preload("res://tests/support/t.gd")
-# 2026-10-09 swap-wave 12-F bay: fixture re-recorded once after both swaps. The jukebox cabinet and grille boxes and the
-# barge hull box and four jet cylinders gave way to the RecipeProps views of moss_jukebox and moss_hover_barge
-# (bay.gd _build_toys, _build_deck); colliders and every other geometry row are unchanged.
-# 2026-10-18 model polish (tools/blender/POLISH.md): re-recorded; only 11 mesh vertex hashes and 3 mesh bounds moved
-# (the polished jukebox and hover barge, up to 0.16 m inward); colliders and transforms are unchanged.
-# 2026-11-16: the floats (transforms, sizes, bounds, vertices, faces) moved out of BASELINE into GEOMETRY_PIN through
-# tests/support/pin_hash.gd, rounded so one pin holds on the Linux build and the Mac; BASELINE keeps every other field.
-# Record both with GPW_RECORD_BASELINE=1 PIN_RECORD=1.
 const BASELINE := "res://tests/fixtures/dress_gpw_geometry.json"
 const GEOMETRY_PIN := "res://tests/fixtures/pins/dress_gpw.pin"
 var _t := T.new("dress_gpw_test")
@@ -43,7 +35,6 @@ func _run() -> void:
 		quit(0)
 		return
 	var expected = JSON.parse_string(FileAccess.get_file_as_string(BASELINE))
-	# JSON decodes integers as floats, including layer and surface counts.
 	snapshot = JSON.parse_string(JSON.stringify(snapshot))
 	var geometry_same: bool = snapshot == expected and pin_error.is_empty()
 	_t.check("geometry count and transforms", geometry_same)
@@ -74,8 +65,6 @@ func _run() -> void:
 				_t.check("over 95 percent of slab face retains hue", washed_area / face_area > 0.95)
 				var code: String = mat.shader.code
 				_t.check("concrete shader preserves tint away from chips", code.contains("vec3 paint = base_color.rgb * COLOR.rgb;") and code.contains("finish = paint * (0.86 + wash * 0.19 + aggregate * 0.08 - seams * 0.17 - holes * 0.30);") and code.contains("finish = mix(finish, vec3(0.37, 0.39, 0.35), chips * 0.72);") and code.contains("ALBEDO = finish;"))
-	# W1-23: the bay's props wear bay_kit.glb, so only the three pylon walls are concrete faces and the bay's
-	# painted marks (mats, pad, chevrons, deck line) are what the surface kit still dresses (was 4 and 30).
 	_t.check("three walls dressed", concrete_faces == 3)
 	_t.check("both families dressed", dressed >= 8)
 	var yard_wall := bay.get_node("Barge/YardWall")
@@ -85,7 +74,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# rows gets each geometry node's exact fields; geometry gets its floats, row for row.
 func _snapshot(node: Node, at: String, rows: Array, geometry: Array) -> void:
 	if node is CollisionObject3D or node is CollisionShape3D or node is MeshInstance3D:
 		var row := {"path": at, "type": node.get_class()}

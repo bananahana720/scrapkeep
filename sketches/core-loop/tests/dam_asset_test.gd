@@ -1,7 +1,5 @@
 extends SceneTree
 
-# I01 limits (landmark class I: 9,000 V, 3,000 T, 3 D): the dam facade GLB replaces the 252 BlockFaces boxes (3,024 T) at the
-# wall's front face plane, Godot z = 236, with no silhouette enlargement.
 const PATH := "res://assets/models/world_one/dam.glb"
 const FACE_Z := 236.0
 const OLD_STAND_OFF := 1.225

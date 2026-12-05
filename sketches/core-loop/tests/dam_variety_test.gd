@@ -1,15 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=300s (a park game entering the dam for six run seeds, then the flume)
 
-# Rule (ruling bu, 2026-11-09): the dam varies run to run with what was already built. It draws one
-# pocket, as the flume does, and joins the same stage-modifier roll; and a camp pays a common part
-# rolled from the pool, where the dam's always paid Hot Rivets and the flume's Loose Trigger.
-# This plays the park table headless through the real flow and reads, per run seed on the dam: the
-# drawn pocket that stands there (level ground under it, clear of Rivet's cage and the rogue sites),
-# the modifier applied against the pick, and what the two world 1 camps pay over twelve runs.
-# World 2 and 3 authored camps keep their named parts (ruling at). It does not judge how a pocket
-# looks or plays: that is the sitting's.
-
 const T := preload("res://tests/support/t.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
@@ -20,7 +11,6 @@ const Map := preload("res://src/world/park/park_map.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RUN_SEEDS := [1, 2, 3, 5, 8, 13]
 const RUN_IDS := 12
-# The ground the ball meets may differ from the graph's 8 m nodes by the 1 m render relief between them.
 const GROUND_SLACK_M := 1.5
 
 var t := T.new("dam_variety_test")
@@ -88,8 +78,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The built pocket's ground, by the terrain the ball rolls on, and its distance from what the door
-# rules do not know about.
 func _stands_well(game, map, site, at: Vector2, s: int) -> void:
 	var half: float = Library.FOOTPRINTS[site.interior.footprint] * 0.5
 	var low := INF
@@ -107,14 +95,12 @@ func _stands_well(game, map, site, at: Vector2, s: int) -> void:
 		t.check("seed %d: %s stands outside rogue site %s" % [s, site.interior.id, rogue.id], PocketDraw._box_distance(box, Vector2(rogue.at[0], rogue.at[1])) > float(rogue.radius_m))
 	for secret in PocketDraw.secret_spots(String(map.park.map)):
 		t.check("seed %d: %s stands clear of the secret spot at %s" % [s, site.interior.id, secret], PocketDraw._box_distance(box, secret) > Placement.RING_M)
-	# The pocket's part is its own roll: a drawn vault paid what the dam's own cache paid on 23 of 40 runs.
 	var acts = game.world.activities
 	for other in acts.sites:
 		if other != site and other.id == site.id:
 			t.check("seed %d: %s rolls apart from the dam's other %s" % [s, site.interior.id, other.id], acts._luck_id(other) != acts._luck_id(site), acts._luck_id(site))
 
 
-# The stage's authored camp: no named part, a common roll, and a different part on different runs.
 func _camp(game, acts, label: String, was: String) -> void:
 	var camps: Array = acts.sites.filter(func(site): return site.id == "enemy_camp" and not site.drawn)
 	if not t.check("the %s has its authored camp" % label, camps.size() == 1, "%d camps" % camps.size()):

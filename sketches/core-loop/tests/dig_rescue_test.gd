@@ -8,11 +8,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 
-# Kest's rescue on the default table: completing kest_cage on stage 3 (the Dig) fires
-# rescue_completed("dig") once, the profile earns dig_rescued and unlocks demolitions_caster
-# once across a retry, and the locked Kest card's hint is the dig_rescued row text.
-# Every wait is counted in physics frames; none reads the wall clock.
-
 const STANDOFF := 6.0
 const HOLD_FRAMES := 60
 
@@ -89,7 +84,7 @@ func _run() -> void:
 	_t.check("the cage stands at the map's rescue site", Vector2(cage_at.x, cage_at.z).distance_to(site) < 0.5, "cage %s site %s" % [cage_at, site])
 	print("dig_rescue_test: observation: cage.terms() = \"%s\"" % _cage().terms())
 
-	var hint_row: String = String(kest.unlock.get("label", ""))  # 2026-10-08 (wave 11 GP5): the card reads the class row's unlock label, not the achievement text
+	var hint_row: String = String(kest.unlock.get("label", ""))
 	_t.check("Kest starts locked", not profile.has_pilot("demolitions_caster") and not _game.pilot_unlocked(kest), "locked")
 	_t.eq("the locked card hint is the class row unlock label", ClassCard.unlock_hint(kest, _game.progress), hint_row)
 

@@ -93,8 +93,6 @@ func _run() -> void:
 	for y in atlas.get_height():
 		for x in atlas.get_width():
 			greatest_alpha = maxf(greatest_alpha, atlas.get_pixel(x, y).a)
-	# A straight maximum-density wake has at most two cards per point; bends and
-	# stationary overlap require the consumer's zero-alpha threat-footprint rule.
 	var retained := pow(1.0 - greatest_alpha, 2)
 	check(greatest_alpha > 0.0 and retained >= 0.73, "densest straight wake retains >=73% threat contrast")
 	print("CUA readability: max alpha %.6f; two-card contrast retained %.6f" % [greatest_alpha, retained])

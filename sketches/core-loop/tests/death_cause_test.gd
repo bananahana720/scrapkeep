@@ -5,14 +5,6 @@ const DeathCause := preload("res://src/core/death_cause.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# RUN OVER names what scrapped you (core/death_cause.gd; wave 27 first-timer red team, note 2).
-#   (a) the line per source: a body's one attack row, a boss's row and phase, a rogue fleet
-#       machine's landed attack under its name, sources with no row, and a stale attack id
-#       from another body ignored.
-#   (b) the game's path (a run store on, so a death goes straight to the summary): the rogue
-#       crane's leaf drop scraps the ball; combat files E35 on its hit, flow keeps the line and
-#       RUN OVER shows it under the pilot with Run again. A new run clears it.
-
 const DIR := "user://death_cause_test/"
 const PATH := DIR + "run.json"
 

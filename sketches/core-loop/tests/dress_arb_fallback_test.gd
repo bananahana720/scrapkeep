@@ -38,7 +38,6 @@ func _run() -> void:
 		t.eq("one warning per failed arena build", errors.warnings.size() - before, 1)
 	Dress.asset_dir = Dress.ASSET_DIR
 	Dress.spillway_dir = Dress.SPILLWAY_DIR
-	# A surface with no material must be rejected rather than dereferenced.
 	var malformed := Node3D.new()
 	for part in Dress.FOUNDRY_PARTS:
 		var view := MeshInstance3D.new()

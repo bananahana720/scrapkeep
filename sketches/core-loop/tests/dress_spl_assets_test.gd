@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Loads fresh GLBs through Godot's importer, then checks rigid skin geometry at
-# every exported animation sample. Pair files contain only the selected modules.
 const DIR := "res://assets/models/companion/"
 const PIECES := ["primer_coil", "primer_mesh", "ram_prow", "ram_spring", "escape_vent", "escape_rail"]
 const HULL_NODES := ["Spil9", "Hull", "Deck", "LiftPlenum", "LiftWell.01", "LiftWell.02", "LiftWell.03",
@@ -16,7 +14,6 @@ const MODULE_NODES := {
 }
 const HULL_CLIPS := {"idle": 1.6, "follow": 0.18, "dock": 0.25, "empty": 0.25, "escape_spent": 0.14, "escape_rearm": 0.20,
 	"assist_rise": 0.15, "assist_drop": 0.15, "assist_return": 0.45}
-# The called assist is a whole-body act on BodyPose (squash, stretch, pitch); nothing held lives there.
 const ASSIST_CLIPS := ["assist_rise", "assist_drop", "assist_return"]
 const MODULE_CLIPS := {
 	"primer_coil": {"primer_set": 0.12, "primer_consume": 0.16, "primer_expire": 0.12},
@@ -130,8 +127,6 @@ func _geometry(scene: Node, pair: bool, label: String, whole_body := false) -> v
 	_check(not points.is_empty(), "nonempty posed geometry " + label)
 	if points.is_empty():
 		return
-	# An assist moves and squashes the whole fitted assembly, so its envelope is the runtime's to place;
-	# module clearance still holds at every sample.
 	if pair and not whole_body:
 		var bounds := _bounds(points)
 		max_envelope = max_envelope.max(bounds.size)
@@ -164,7 +159,6 @@ func _combined_extremes(scene: Node, label: String) -> void:
 						if n == "BodyPose":
 							skeleton.set_bone_pose_rotation(i, rest_rotation * Quaternion(Vector3.RIGHT, deg_to_rad(pitch)))
 						elif n.ends_with("CoilPivot") or n.ends_with("MeshPivot"):
-							# Rest joint axes retain Blender Z up and Y forward beneath BodyPose.
 							skeleton.set_bone_pose_rotation(i, rest_rotation * Quaternion(Vector3.BACK, deg_to_rad(prime)))
 						elif n.ends_with("SpringSlide"):
 							skeleton.set_bone_pose_scale(i, Vector3(compression, 1, 1))
@@ -332,7 +326,6 @@ func _asset(name: String, parts: Array, pair: bool, budget: Dictionary) -> void:
 				continue
 			var animation := player.get_animation(clip)
 			_check(absf(animation.length - float(clips[clip])) < 0.011, "duration " + name + " " + clip)
-			# Sampling every exported 100 Hz key includes each mechanism extreme.
 			var frames := roundi(animation.length * 100)
 			for frame in frames + 1:
 				player.play(clip)
@@ -348,7 +341,6 @@ func _asset(name: String, parts: Array, pair: bool, budget: Dictionary) -> void:
 
 
 func _run() -> void:
-	# A scratch GLB directory exercises missing-node/clip failures through the same importer.
 	if OS.has_environment("SPL_ASSET_DIR"):
 		asset_dir = OS.get_environment("SPL_ASSET_DIR").trim_suffix("/") + "/"
 	var budgets = JSON.parse_string(FileAccess.get_file_as_string("res://assets/asset_budgets.json"))
@@ -358,7 +350,6 @@ func _run() -> void:
 		quit(1)
 		return
 	var enemy: Dictionary = budgets["classes"]["enemy"]
-	# P-R7 set 1100/2100/3; the 2026-10-18 model polish raised the row (tools/blender/POLISH.md).
 	_check(enemy["tris"] == 10000 and enemy["verts"] == 19100 and enemy["draws"] == 3, "enemy row 10000/19100/3")
 	_asset("spil9", [], false, enemy)
 	for p in PIECES:

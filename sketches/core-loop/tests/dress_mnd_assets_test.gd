@@ -6,7 +6,6 @@ const KIT_NODES := ["MindKitRoot", "CombatSeat", "KitMount", "LensRoot", "LensSe
 const BASE_CLIPS := {"phase_break": 1.0, "phase_break_2": 1.0, "phase_break_3": 1.0, "final_quiet": 2.0}
 const KIT_CLIPS := {"attention": 4.0, "lane_warn": 1.4, "split_lane_warn": 1.6, "rush_warn": 1.5, "plate_warn": 1.8, "family_strike": 0.2, "recovery": 0.4, "pulse_warn": 2.0, "pulse": 0.3, "choir_change": 0.6, "choir_change_1_2": 0.6, "choir_change_2_0": 0.6, "stagger_open": 0.5, "hand_send": 0.6, "final_quiet": 2.0}
 const MATERIALS := ["ancient_enamel", "dark_joint", "glass", "signal_surface"]
-# Raised for the 2026-10-18 model polish (tools/blender/POLISH.md); draws unchanged.
 const SPEC_CAPS := {"warden_base": Vector3i(20000, 38400, 32), "warden_kit": Vector3i(6000, 11200, 18)}
 
 var failures := 0
@@ -193,15 +192,12 @@ func check_kit(scene: Node3D, animator: AnimationPlayer) -> void:
 		seek(animator, "rush_warn", 1.0)
 		check("rush compresses collar while pulse stays independent", rush.position.y < -0.4 and pulse.position.is_equal_approx(pulse_rest))
 		var rush_held := rush.position
-		# Independent players prove both visual channels can run at once. A single
-		# AnimationPlayer switching clips restores its previous animated properties.
 		var pulse_player := AnimationPlayer.new()
 		scene.add_child(pulse_player)
 		var library := AnimationLibrary.new()
 		var pulse_animation := animator.get_animation("pulse_warn").duplicate() as Animation
 		var imported_rest_only := true
-		# Godot fills absent glTF channels with immutable rest tracks. A concurrent
-		# playback layer filters those tracks, as an AnimationTree filter would.
+		# quirk: Godot's glTF importer fills absent channels with immutable rest tracks, so a playback layer filters them as an AnimationTree filter would.
 		for track in range(pulse_animation.get_track_count() - 1, -1, -1):
 			if not String(pulse_animation.track_get_path(track)).ends_with("/PulseLip"):
 				for key in range(1, pulse_animation.track_get_key_count(track)):
