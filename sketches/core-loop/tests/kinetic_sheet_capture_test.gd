@@ -21,6 +21,7 @@ func _run() -> void:
 	_test_stitch()
 	_test_subject_bursts()
 	await _test_every_beat()
+	_test_headless_refusal()
 	quit(_t.verdict())
 
 
@@ -210,3 +211,13 @@ func _test_stitch() -> void:
 	_t.eq("stitched width equals 4 * tile_w", sheet.get_width(), 256)
 	_t.eq("stitched height equals tile_h + HEADER_H", sheet.get_height(), 48 + Capture.HEADER_H)
 	_t.check("header painted charcoal at top-left", sheet.get_pixel(2, 2).is_equal_approx(Palette.CHARCOAL))
+
+
+func _test_headless_refusal() -> void:
+	var out := []
+	var scratch := ProjectSettings.globalize_path("user://test-%d/kinetic-refused" % OS.get_process_id())
+	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--quit-after", "600", "--script", "res://tools/kinetic_sheet_capture.gd", "--",
+		"--category=enemy", "--assets=swatter", "--out=" + scratch]
+	var code := OS.execute(OS.get_executable_path(), args, out, true)
+	_t.eq("a headless run exits 2", code, 2)
+	_t.check("a headless run writes nothing", not DirAccess.dir_exists_absolute(scratch))

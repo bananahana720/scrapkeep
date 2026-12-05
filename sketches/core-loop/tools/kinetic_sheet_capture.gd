@@ -15,6 +15,7 @@ const BossModel := preload("res://src/combat/boss_model.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 
 const TILE_W := 640
 const TILE_H := 480
@@ -376,7 +377,7 @@ static func freeze_particles(node: Node) -> int:
 
 
 func _run() -> void:
-	var err := validate_options(_opts)
+	var err := "needs a rendered display" if AppShell.headless() else validate_options(_opts)
 	if err != "":
 		push_error("kinetic_sheet_capture: " + err)
 		quit(2)
