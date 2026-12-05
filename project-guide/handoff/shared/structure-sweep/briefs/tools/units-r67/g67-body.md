@@ -33,3 +33,5 @@
 - the other untimed Python ffmpeg and rubberband calls, and the Godot or export runs, which go to follow-up leads.
 
 The pull request text names the callers whose error type changes: `level_packs.py` :31, :34 and :40, `gate_cue.py:69` and `overnight.py:146`. It also says the 10 min default covers the ssh in `regenerateRemoteStemHashes`.
+
+Also run `node scripts/ci/format-changed.mjs --base origin/entropy/gate`: the new throw lines and test lines can pass 100 columns. In the Python harness, `lufs_tp` runs `sum(pcm.values()).astype('<f4').tobytes()` before it calls ffmpeg, so with numpy stubbed out the fake values must support `__radd__`, `astype` and `tobytes`. Each new limit test is red on the base and goes in the commit with its fix; that overrides work-order step 3 here.

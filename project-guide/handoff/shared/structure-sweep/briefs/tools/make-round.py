@@ -146,6 +146,9 @@ for unit, u in UNITS.items():
     nobase = re.findall(r"check:token-diff`?(?! -- --base)", text)
     assert not nobase, f"{unit}: `npm run check:token-diff` with no `-- --base` compares against origin/main and cannot print identical; write `npm run check:token-diff -- --base origin/entropy/gate`"
     assert "$TLA2TOOLS" not in text, rf"{unit}: $TLA2TOOLS is unset on this Mac and the rules forbid shell variables; write --jar /Users/hanabanana/.local/share/tlc/tla2tools-1.7.4.jar and put /opt/homebrew/opt/openjdk/bin on PATH"
+    for pin in re.finditer(r"Commit (\d+)[^.]{0,40}\bpin\b", text):
+        seg = re.split(r"Commit \d+", text[pin.end():], maxsplit=1)[0]
+        assert not ("red on the base" in seg and "same commit" not in seg), f"{unit}: commit {pin.group(1)} is a pin shown red on the base in a commit of its own; a pin that fails on the base goes in the same commit as the change that makes it pass"
     owned = re.search(rf"\b{unit} \(([^)]*)\)", u["flight"])
     if "do not run Godot" in text and owned:
         game = [p for p in re.findall(r"`([^`]+)`", owned.group(1)) if p.startswith("sketches/core-loop/")]
