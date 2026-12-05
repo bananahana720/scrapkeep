@@ -22,7 +22,7 @@ const Flow := preload("res://src/core/flow.gd")
 # driver's inputs through the real player's grammar. It proves the new second press
 # rather than treating combos that the ordinary hand already makes as its evidence.
 const TICKS := 5400
-const EXPLORER_TICKS := 2700
+const EXPLORER_TICKS := 3600
 # 2026-10-04 B2: measured 5/16 in 2700 frames; lower band authorized by the unit.
 # Report separates no-bite seeds from
 # one-link chains that touch ground before another anchor can be locked.

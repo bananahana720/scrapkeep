@@ -5,6 +5,13 @@
 # The six-pilot slice for runner_gunner; the runs and the win rule live in bot_six_pilots_test.gd.
 extends "res://tests/bot_six_pilots_test.gd"
 
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
+const SEEDS_LINUX := [1, 3, 5, 7]
+
 
 func _pilot() -> String:
 	return "runner_gunner"
+
+
+func _seeds() -> Array:
+	return PlatformPin.pick(SEEDS_LINUX, SEEDS)

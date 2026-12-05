@@ -35,6 +35,7 @@ export const WIN_PROOFS = [
     label: "win proof (cannon)",
     seed: CANNON_SEED,
     pilot: CANNON_PILOT,
+    policy: "completionist",
     dir: "cannon",
   },
   { label: "win proof (tally)", seed: TALLY_SEED, pilot: TALLY_PILOT, dir: "tally" },
@@ -434,7 +435,7 @@ export function winProofEnv(state, repoRoot = root, baseEnv = process.env) {
 export function winProofBotArgs(proof, out) {
   return [
     "--out=" + out,
-    "--policy=" + WIN_POLICY,
+    "--policy=" + (proof.policy ?? WIN_POLICY),
     "--seeds=" + proof.seed,
     ...(proof.pilot ? ["--pilot=" + proof.pilot] : []),
     ...(proof.table ? ["--table=" + proof.table] : []),
@@ -444,7 +445,7 @@ export function winProofBotArgs(proof, out) {
 export function winProofLine(row, pack, proof = WIN_PROOFS[0]) {
   const pilot = proof.pilot ? ` pilot ${proof.pilot}` : "";
   const table = proof.table ? ` table ${proof.table}` : "";
-  return `${proof.label}: ${row.outcome} at stage ${row.stage_reached}, ${row.ticks} ticks, ${row.wall_seconds} s wall, policy ${WIN_POLICY} seed ${proof.seed}${pilot}${table}, pack ${pack}`;
+  return `${proof.label}: ${row.outcome} at stage ${row.stage_reached}, ${row.ticks} ticks, ${row.wall_seconds} s wall, policy ${proof.policy ?? WIN_POLICY} seed ${proof.seed}${pilot}${table}, pack ${pack}`;
 }
 
 export function tarArgs(outDir, sha7, dirty = false, selfPlay = false) {

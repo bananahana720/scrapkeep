@@ -897,6 +897,16 @@ async function runChallenge(spec, ctx, dir, copyAs) {
   return existsSync(path.join(out, "table.md")) ? exit : exit || 1;
 }
 
+export function redteamArgs(wave, persona, platform = process.platform) {
+  return [
+    "scripts/redteam/run.mjs",
+    `--wave=${wave}`,
+    `--persona=${persona}`,
+    "--slots=8",
+    ...(platform === "darwin" ? ["--no-export"] : []),
+  ];
+}
+
 const kinds = {
   async shard(step, ctx) {
     return runShardStep(step, ctx);
@@ -964,11 +974,11 @@ const kinds = {
   async redteam(step, ctx) {
     const dir = ctx.receipt(step);
     linkGodotExportTemplates(xdgDataHome(ctx.env));
-    const exit = await runLogged(
-      process.execPath,
-      ["scripts/redteam/run.mjs", `--wave=${ctx.wave}`, `--persona=${step.persona}`, "--slots=8"],
-      { cwd: ctx.wt, env: ctx.env, log: path.join(dir, "run.log") },
-    );
+    const exit = await runLogged(process.execPath, redteamArgs(ctx.wave, step.persona), {
+      cwd: ctx.wt,
+      env: ctx.env,
+      log: path.join(dir, "run.log"),
+    });
     const parent = path.join(ctx.wt, "artifacts", "local", "redteam");
     const found = existsSync(parent)
       ? readdirSync(parent)

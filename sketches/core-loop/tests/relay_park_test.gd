@@ -102,7 +102,6 @@ func _dam() -> void:
 	var gap_ok := true
 	var peak := 0
 	var seen := {}
-	var parts_before: int = _game.run.parts.size()
 	var at: Vector3 = _game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z, 1.05)
 	for frame in int(CHARGE_SECONDS * Engine.physics_ticks_per_second):
 		_game.player.reset_to(at, Vector3.ZERO)
@@ -133,6 +132,12 @@ func _dam() -> void:
 	var budget: int = _game.world.activities.relay_budget(s)
 	_t.check("never past the attacker budget, arrivals pack_gap_s apart", peak <= budget and gap_ok,
 		"peak %d budget %d arrivals %s" % [peak, budget, arrivals])
+	var pay_source: String = String(s.rule.pay.source)
+	var relay_parts := [0]
+	var on_part := func(_part_id: String, source: String):
+		if source == pay_source:
+			relay_parts[0] += 1
+	_game.events.part_gained.connect(on_part)
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
 	_game.player.reset_to(pickup_at + Vector3(4.0, 1.05, 0.0), Vector3.ZERO)
 	await physics_frame
@@ -141,7 +146,8 @@ func _dam() -> void:
 		await physics_frame
 		if s.pickup_taken:
 			break
-	_t.eq("the pickup adds 1 + k parts", _game.run.parts.size() - parts_before, 1 + STAKE)
+	_game.events.part_gained.disconnect(on_part)
+	_t.eq("the pickup adds 1 + k parts", relay_parts[0], 1 + STAKE)
 	for enemy in s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()

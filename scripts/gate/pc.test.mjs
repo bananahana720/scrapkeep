@@ -21,6 +21,7 @@ import {
   loadBands,
   nodeSummary,
   planFileText,
+  redteamArgs,
   runPlan,
   seedGodotCache,
   shardSmokeJobs,
@@ -948,4 +949,20 @@ test("canLinkNodeModules requires matching package-lock.json and shardSmokeJobs 
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("redteamArgs skips Linux headless export on darwin only", () => {
+  assert.deepEqual(redteamArgs(52, "cautious", "linux"), [
+    "scripts/redteam/run.mjs",
+    "--wave=52",
+    "--persona=cautious",
+    "--slots=8",
+  ]);
+  assert.deepEqual(redteamArgs(52, "cautious", "darwin"), [
+    "scripts/redteam/run.mjs",
+    "--wave=52",
+    "--persona=cautious",
+    "--slots=8",
+    "--no-export",
+  ]);
 });

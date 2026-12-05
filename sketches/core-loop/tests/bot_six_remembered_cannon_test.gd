@@ -10,3 +10,7 @@ extends "res://tests/bot_six_pilots_test.gd"
 
 func _pilot() -> String:
 	return "remembered_cannon"
+
+
+func _policy() -> String:
+	return "completionist"

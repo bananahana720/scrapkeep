@@ -8,6 +8,7 @@ const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const FrameProbe := preload("res://tools/frame_probe.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const KEY_DOWN_S := 0.1
 const KEY_GAP_S := 0.5
@@ -159,6 +160,12 @@ func _ready() -> void:
 	if _until != "win" and not (_until.is_valid_int() or (_until.begins_with("exit") and _until.trim_prefix("exit").is_valid_int())):
 		push_error("self-play: --self-play-until wants <stage>, exit<stage> or win, got '%s'" % _until)
 		get_tree().quit.call_deferred(2)
+	if _headless_sim():
+		SimClock.ticks = true
+
+
+func _headless_sim() -> bool:
+	return DisplayServer.get_name() == "headless" and _probe == null
 
 
 func _exit_tree() -> void:
@@ -190,7 +197,14 @@ func _step(delta: float) -> void:
 	if _film != null:
 		_film.step(delta)
 	if _driver == null:
-		if not game.ctx.terrain.is_ready(1):
+		if _headless_sim():
+			var ground = game.ctx.terrain.park_ground(1)
+			if ground != null and not ground.is_ready():
+				ground.finish()
+			var rows = game.ctx.terrain.park_rows(1)
+			if rows != null and not rows.is_ready():
+				rows.finish()
+		if not (game.ctx.terrain.is_ready(1) and (not _headless_sim() or game.ctx.terrain.rows_ready(1))):
 			return
 		_start()
 		return
@@ -498,6 +512,10 @@ func _stalled(what: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry := false) -> void:
+	if _headless_sim():
+		var rows = game.ctx.terrain.park_rows(stage)
+		if rows != null and not rows.is_ready():
+			rows.finish()
 	_stage = stage
 	_fight_end = -1.0
 	_exit_taken = false
@@ -521,4 +539,4 @@ func _on_stage_cleared(stage: int) -> void:
 
 
 func _now() -> float:
-	return _clock if _film_dir != "" else Time.get_ticks_msec() / 1000.0
+	return _clock if _film_dir != "" or _headless_sim() else Time.get_ticks_msec() / 1000.0

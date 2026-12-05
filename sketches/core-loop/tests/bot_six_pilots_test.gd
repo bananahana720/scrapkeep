@@ -26,19 +26,29 @@ func _pilot() -> String:
 	return "pylon_engineer"
 
 
+func _seeds() -> Array:
+	return SEEDS
+
+
+func _policy() -> String:
+	return "skipper"
+
+
 func _initialize() -> void:
 	var pilot := _pilot()
+	var seeds := _seeds()
+	var policy := _policy()
 	var t := T.new(get_script().resource_path.get_file().get_basename())
 	var base := OS.get_user_data_dir().path_join("bot-six-%s-%d" % [pilot, OS.get_process_id()])
 	var jobs := []
-	for s in SEEDS:
+	for s in seeds:
 		jobs.append({"script": "res://tools/bot_run.gd", "args": ["--out=" + base.path_join(str(s)),
-			"--policy=skipper", "--seeds=%d" % s, "--pilot=" + pilot, "--trace=1"]})
+			"--policy=" + policy, "--seeds=%d" % s, "--pilot=" + pilot, "--trace=1"]})
 	var results := ChildRuns.run(jobs, CHILD_CAP_S)
 	var wins := 0
 	var table := []
-	for i in SEEDS.size():
-		var s: int = SEEDS[i]
+	for i in seeds.size():
+		var s: int = seeds[i]
 		var result: Dictionary = results[i]
 		var errors: Array = ChildRuns.summary(result)["errors"]
 		t.check("%s seed %d no script errors" % [pilot, s], errors.is_empty(), "%s" % [errors])
@@ -65,7 +75,7 @@ func _initialize() -> void:
 			record.get("slot_casts", {}), record.get("ultimates", 0)])
 	for line in table:
 		print(line)
-	t.check("%s won at least %d of seeds %s" % [pilot, MIN_WINS, SEEDS], wins >= MIN_WINS, "%d won" % wins)
+	t.check("%s won at least %d of seeds %s" % [pilot, MIN_WINS, seeds], wins >= MIN_WINS, "%d won" % wins)
 	_remove_tree(base)
 	quit(t.verdict())
 

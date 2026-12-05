@@ -8,3 +8,11 @@ extends "res://tests/bot_six_pilots_test.gd"
 
 func _pilot() -> String:
 	return "demolitions_caster"
+
+
+func _policy() -> String:
+	return "completionist"
+
+
+func _seeds() -> Array:
+	return [2, 3, 5, 6]

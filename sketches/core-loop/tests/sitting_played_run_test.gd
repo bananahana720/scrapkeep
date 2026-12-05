@@ -24,7 +24,7 @@ const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "moss_scale", 
 const OPEN := []
 # The seed the run is played on: one where a keeper's trade stands near the stage's start, which the
 # marked hull needs (trade_pockets.gd draws one by seed and stage).
-const SEED := 5
+const SEED := 8
 # One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},

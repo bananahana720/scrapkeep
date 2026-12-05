@@ -3069,6 +3069,17 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 		_harpoon_hand(target, delta)
 	var ball: Vector3 = game.player.ball_position()
 	var at: Vector3 = target.global_position
+	if game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and _lethal_pulse_soon(target):
+		if game.player.kit.hooked and game.player.kit.anchor_body == target:
+			source.press["harpoon_released"] = true
+		_harpoon_held = false
+		_harpoon_commit = false
+		var pulse_away := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+		if pulse_away.length() < 0.5:
+			pulse_away = Vector3.BACK
+		_goal = "pulse clear"
+		_act(at + pulse_away.normalized() * 14.0, target, delta, target)
+		return
 	var distance := _flat(ball, at)
 	var close := CHARGE_CLOSE
 	if target.get("role") == "hull":
@@ -3926,7 +3937,7 @@ func _on_offers(offers: Array) -> void:
 	_gate_on_top = false
 	_gate_falls = 0
 	var map = game.ctx.terrain.map_for(game.run.stage)
-	_island_gates = map != null and map.has_method("_islands")
+	_island_gates = map != null and (map.has_method("_islands") or game.run.stage == 6)
 	if _island_gates:
 		_fight_climb.clear()
 		_fight_climb_clock = 0.0
@@ -4216,9 +4227,19 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 		var escape := _escape(threats, steer, fight if policy == "camper" and fight == game.flow.warden else null)
 		_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		_specials(fight, true)
-		var evade_aim = null if (boss_weak_active and (player.kit.on("blink") or player.kit.on("claw_pull"))) else aim
+		var evade_aim = null if (boss_weak_active and (player.kit.on("blink") or player.kit.on("claw_pull") or player.kit.on("recoil"))) else aim
 		_drive(escape, evade_aim, delta)
-		if boss_weak_active and (player.kit.on("claw_pull") or player.kit.on("recoil") or (player.kit.on("blink") and not _blink_safe_in_boss(escape, threats))):
+		var waking_weak: bool = boss_weak_active and String(_boss().name) == "WakingBoss"
+		if waking_weak:
+			var ball_w: Vector3 = player.ball_position()
+			for h in threats:
+				if h.contains(ball_w) and (not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.25):
+					if player.state.grounded and player.verb_ready("jump"):
+						source.press["jump_pressed"] = true
+					elif not player.state.grounded and player.state.velocity.y < 1.5 and player.state.air_actions > 0:
+						source.press["jump_pressed"] = true
+					break
+		if boss_weak_active and (player.kit.on("claw_pull") or (player.kit.on("recoil") and not (waking_weak and _blink_safe_in_boss(escape, threats))) or (player.kit.on("blink") and not _blink_safe_in_boss(escape, threats))):
 			source.press.erase("shift_pressed")
 			source.press.erase("movement_pressed")
 			source.hold.erase("shift_held")
@@ -4258,11 +4279,12 @@ func _blink_safe_in_boss(goal_pt: Vector3, threats: Array, fight: Node3D = null)
 		return false
 	var yaw: float = game.camera.yaw
 	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	if to_goal.normalized().dot(forward) < 0.85:
+	var min_dot: float = 0.70 if String(boss.name) == "WakingBoss" else 0.85
+	if to_goal.normalized().dot(forward) < min_dot:
 		return false
 	var pad_n = boss.get("pad")
 	if is_instance_valid(pad_n) and boss.get("PAD_RADIUS") != null:
-		var safe_r: float = 27.0 if String(boss.name) == "WakingBoss" else float(boss.PAD_RADIUS) - 4.0
+		var safe_r: float = 30.0 if String(boss.name) == "WakingBoss" else float(boss.PAD_RADIUS) - 4.0
 		if Vector2(ball.x + forward.x * 9.0 - pad_n.global_position.x, ball.z + forward.z * 9.0 - pad_n.global_position.z).length() > safe_r:
 			return false
 	var dest := Vector3(ball.x + forward.x * 8.0, boss.ground_height_at(ball + forward * 8.0) + 1.0, ball.z + forward.z * 8.0)
@@ -4847,7 +4869,8 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 			hold["move"] = Vector2.ZERO
 		var lined: float = v.normalized().dot(dir) if v.length() > 0.5 else 1.0
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
-		var pull_back: bool = player.kit.on("claw_pull") and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
+		var waking_aim_dash: bool = game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and (player.kit.on("recoil") or player.kit.on("blink"))
+		var pull_back: bool = (player.kit.on("claw_pull") or waking_aim_dash) and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
 		if _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
 			_boost_clock = BOOST_GAP
 			_shift_left = SHIFT_HOLD

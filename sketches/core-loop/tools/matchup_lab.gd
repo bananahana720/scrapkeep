@@ -1206,6 +1206,8 @@ func _physics_process(delta: float) -> bool:
 		else:
 			_driver.source.hold = {}
 			return false
+	if _spawned and _game.run.max_hp < HULL_POOL:
+		_game.run.set_max_hp(HULL_POOL)
 	var over: bool = _driver.tick(delta)
 	var t := _duel_s()
 	if not over and (_game.run.stage != _spawn_stage or _game.run.stage_time < _start_s):

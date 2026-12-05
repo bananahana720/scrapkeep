@@ -11,7 +11,8 @@ const PLATE_GAP_S := 0.4
 const TRADE_REACH := 12.0
 const TRADE_S := 120.0
 const ROUTE_REACHED := 15.0
-const BELL_S := 90.0
+const BELL_S := 85.0
+const POT_S := 30.0
 const PIECE_S := 150.0
 const CARRY_RINGS := 3
 const LINE_HOME_TICKS := 4
@@ -30,6 +31,7 @@ var _trade_stage := -1
 var _trade_clock := 0.0
 var _trade_told := false
 var _bell_clock := 0.0
+var _pot_clock := 0.0
 var _route: Array[Vector3] = []
 var _trade_said := -1
 var _press_gap := 0.0
@@ -88,6 +90,12 @@ func _called_shot(delta: float) -> void:
 
 
 func stage(delta: float) -> bool:
+	var build = _game.ctx.build if _game.ctx != null else null
+	var shot = build.called_shot if build != null else null
+	var calling: bool = hands["called_shot"] and shot != null and shot.enabled() and shot.state == "window"
+	if not calling and _bell_mid_overtime():
+		if _bell(delta):
+			return true
 	if _driver.note().get("warden_engaged_s") != null:
 		return false
 	if _bell(delta):
@@ -95,6 +103,12 @@ func stage(delta: float) -> bool:
 	if _trade(delta):
 		return true
 	return _piece(delta)
+
+
+func _bell_mid_overtime() -> bool:
+	var locks = _game.world.locks if _game.world != null else null
+	var overtime = locks.overtime if locks != null else null
+	return hands["overtime"] and overtime != null and overtime.state == "offered" and overtime.rings > 0 and not overtime.cashed
 
 
 func _piece(delta: float) -> bool:
@@ -125,27 +139,40 @@ func _bell(delta: float) -> bool:
 		if hands["carry"] and overtime != null and overtime.state == "offered" and overtime.rings >= CARRY_RINGS:
 			return _pot(overtime, delta)
 		_bell_clock = 0.0
+		_pot_clock = 0.0
 		return false
+	_pot_clock = 0.0
 	_bell_clock += delta
 	if _bell_clock > BELL_S:
 		return false
 	if _bell_clock <= delta * 1.5:
 		_say("overtime bell: heading there")
 	_driver.set_goal("overtime bell")
-	_driver.act_toward(overtime.prop_at("bell"), null, delta)
+	_ram_prop(overtime.prop_at("bell"), delta)
 	return true
 
 
 func _pot(overtime, delta: float) -> bool:
-	_bell_clock += delta
-	if _bell_clock > BELL_S:
+	_pot_clock += delta
+	if _pot_clock > POT_S:
 		return false
 	_driver.set_goal("overtime pot")
-	if int(_bell_clock) % 10 == 0 and int(_bell_clock) != _pot_said:
-		_pot_said = int(_bell_clock)
+	if int(_pot_clock) % 10 == 0 and int(_pot_clock) != _pot_said:
+		_pot_said = int(_pot_clock)
 		_say("overtime pot: %.0f m away, speed %.1f, %s" % [_game.player.ball_position().distance_to(overtime.prop_at("pot")), _game.player.planar_velocity().length(), overtime.state])
-	_driver.act_toward(overtime.prop_at("pot"), null, delta)
+	_ram_prop(overtime.prop_at("pot"), delta)
 	return true
+
+
+func _ram_prop(target: Vector3, delta: float) -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var flat := Vector3(target.x - ball.x, 0.0, target.z - ball.z)
+	var dist := flat.length()
+	var dir := flat / dist if dist > 0.05 else Vector3.FORWARD
+	if dist < 4.5 and _game.player.planar_velocity().length() < 11.0:
+		_driver.act_toward(ball - dir * 14.0, null, delta)
+		return
+	_driver.act_toward(target + dir * 10.0, null, delta)
 
 
 func _trade(delta: float) -> bool:
@@ -221,10 +248,18 @@ func gates(delta: float) -> bool:
 		_bay_clock = 0.0
 		_plate_clock = 0.0
 		_plate_step = 0
+	var ball: Vector3 = _game.player.ball_position()
 	if not bay.docked and not bay.inside:
+		var rgates = _game.ctx.build.gates if _game.ctx != null and _game.ctx.build != null else null
+		if stage == 1 and rgates != null and not rgates.offers.is_empty() and _bay_clock < 25.0:
+			_bay_clock += delta
+			var f0: Vector3 = rgates.offers[0]["facing"]
+			var s0 := f0.cross(Vector3.UP).normalized()
+			_driver.set_goal("bay redock")
+			_driver.act_toward(rgates.offers[0]["at"] + f0 * 30.0 + s0 * 28.0, null, delta)
+			return true
 		return false
 	_bay_clock += delta
-	var ball: Vector3 = _game.player.ball_position()
 	if not bay.inside:
 		if _plate_step >= 3:
 			_bay_done[stage] = true
@@ -233,7 +268,7 @@ func gates(delta: float) -> bool:
 			_end_bay(stage, "cradle not reached")
 			return false
 		_driver.set_goal("bay cradle")
-		_driver.act_toward(bay.cradle_at, null, delta)
+		_driver.act_toward(_cradle_waypoint(bay.cradle_at, ball), null, delta)
 		return true
 	if _bay_clock > CRADLE_S + DECK_S:
 		_end_bay(stage, "deck run out of time")
@@ -259,6 +294,29 @@ func _say(line: String) -> void:
 func _end_bay(stage: int, why: String) -> void:
 	_bay_done[stage] = true
 	_say("stage %d bay: %s" % [stage, why])
+
+
+func _cradle_waypoint(cradle: Vector3, ball: Vector3) -> Vector3:
+	var rgates = _game.ctx.build.gates if _game.ctx != null and _game.ctx.build != null else null
+	if rgates == null or rgates.offers.is_empty():
+		return cradle
+	var f: Vector3 = Vector3(rgates.offers[0]["facing"].x, 0.0, rgates.offers[0]["facing"].z).normalized()
+	var side := f.cross(Vector3.UP).normalized()
+	if absf((ball - cradle).dot(side)) <= 7.5:
+		return cradle
+	var near_gate := false
+	var a := Vector2(ball.x, ball.z)
+	var b := Vector2(cradle.x, cradle.z)
+	for o in rgates.offers:
+		var g := Vector2(o["at"].x, o["at"].z)
+		var closest := Geometry2D.get_closest_point_to_segment(g, a, b)
+		if closest.distance_to(g) < 11.0:
+			near_gate = true
+			break
+	if not near_gate:
+		return cradle
+	var sgn := -1.0 if (ball - rgates.offers[0]["at"]).dot(f) <= 0.0 else 1.0
+	return cradle + f * (sgn * 16.0)
 
 
 func _creep(point: Vector3, ball: Vector3, delta: float) -> void:

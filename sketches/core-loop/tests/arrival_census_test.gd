@@ -85,6 +85,7 @@ func _finish(ending: String) -> void:
 func _yard() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	game.run.set_max_hp(99999.0)
 	if role == "park_flume":
 		game.flow.enter_stage(2, Vector3.ZERO, false)
 	for i in 8:
@@ -96,8 +97,14 @@ func _yard() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
 	game.camera.snap(beacon - spot)
 	for wave in lock.waves:
+		game.run.set_max_hp(99999.0)
+		game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+		game.player.set_velocity_now(Vector3.ZERO)
+		game.camera.snap(beacon - spot)
 		var crew: Array = []
 		for tick in 1000:
+			if game.run.max_hp < 99999.0:
+				game.run.set_max_hp(99999.0)
 			await physics_frame
 			crew = locks.crew_alive()
 			if not crew.is_empty():

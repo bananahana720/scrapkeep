@@ -5,6 +5,15 @@
 # The six-pilot slice for tarn; the runs and the win rule live in bot_six_pilots_test.gd.
 extends "res://tests/bot_six_pilots_test.gd"
 
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
+
+const SEEDS_LINUX := [4, 7, 9, 12]
+const SEEDS_MAC := [4, 7, 9, 12]
+
 
 func _pilot() -> String:
 	return "tarn"
+
+
+func _seeds() -> Array:
+	return PlatformPin.pick(SEEDS_LINUX, SEEDS_MAC)

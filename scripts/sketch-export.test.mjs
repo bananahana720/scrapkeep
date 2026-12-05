@@ -355,7 +355,7 @@ test("winProofLine formats the cannon proof with its pilot", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck", WIN_PROOFS[1]),
-    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy skipper seed 2 pilot remembered_cannon, pack /x/proof.pck",
+    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy completionist seed 2 pilot remembered_cannon, pack /x/proof.pck",
   );
   assert.equal(winProofLine(won, "/x/proof.pck", WIN_PROOFS[0]), winProofLine(won, "/x/proof.pck"));
 });
