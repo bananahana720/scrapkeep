@@ -598,6 +598,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	return enemy
 
 
+# quirk: Jolt reads a kinematic body moved after it entered its space as a velocity over the next step, which shoves whatever stands along the move.
 static func _reenter_space(body: CollisionObject3D) -> void:
 	var rid := body.get_rid()
 	var space := PhysicsServer3D.body_get_space(rid)
