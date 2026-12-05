@@ -54,8 +54,7 @@ func finish() -> void:
 
 
 func _run() -> void:
-	# ResourceLoader.exists() alone still answers true from the .import file and the
-	# .godot/imported cache after the source is deleted; the source file must exist.
+	# quirk: Godot's ResourceLoader.exists() still answers true from the import cache after the source GLB is deleted.
 	if not FileAccess.file_exists(GLB) or not ResourceLoader.exists(GLB):
 		check("GLB present at " + GLB, false)
 		finish()
