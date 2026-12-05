@@ -41,10 +41,16 @@ const RETIRED_SCRIPT_TOKENS = [
   },
 ];
 const REQUIRED_CLAUDE_DENY = [
+  "Bash(git push --force*)",
+  "Bash(git push -f*)",
+  "Bash(git push * --force*)",
+  "Bash(git push * -f*)",
+  "Bash(git push * +*)",
+  "Bash(npm publish*)",
   "Bash(gh repo *)",
   "Bash(gh api *)",
-  "Bash(/opt/homebrew/bin/gh repo *)",
-  "Bash(/opt/homebrew/bin/gh api *)",
+  "Bash(*/gh repo *)",
+  "Bash(*/gh api *)",
 ];
 const CORE_CODEX_AGENTS = [
   "scrapkeep-explorer",
