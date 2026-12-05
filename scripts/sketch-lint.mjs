@@ -3,6 +3,7 @@ import path from "node:path";
 import { ALPHA_MAPS, PARK_MAPS, PILOT_IDS } from "./lib/game-defs.mjs";
 import { REPO_ROOT, git, nulSeparated } from "./lib/git.mjs";
 import { flagValue, isMain } from "./lib/cli.mjs";
+import { readComments } from "./lib/comment-lines.mjs";
 import { walkSync } from "./lib/walk.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
@@ -2027,6 +2028,23 @@ export function lintL25(file, text) {
   return findings;
 }
 
+export function lintL28(file, text) {
+  if (text === "") return [];
+  const { comments, refused } = readComments(text, ".gd");
+  if (refused)
+    return [finding("L28", file, 1, `the comment judge cannot read this file: ${refused}`)];
+  return comments
+    .filter((comment) => comment.class === "other")
+    .map((comment) =>
+      finding(
+        "L28",
+        file,
+        comment.line,
+        `a comment that is neither a # quirk: note nor a header a tool reads; node scripts/strip-comments.mjs ${file} deletes it`,
+      ),
+    );
+}
+
 export function lintL18(paths, folders = UID_FOLDERS) {
   const tracked = new Set(paths);
   const findings = [];
@@ -2313,6 +2331,7 @@ export function lintSketch(sketch, repoRoot = root) {
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     findings.push(...lintL17(file.path, file.text));
+    findings.push(...lintL28(file.path, file.text));
     if (sketch === "core-loop") {
       const rel = file.path.slice(relative.length + 1);
       findings.push(...lintL15(file.path, rel, file.text));
@@ -2336,6 +2355,7 @@ export function lintSketch(sketch, repoRoot = root) {
       findings.push(...lintL2(file.path, file.text));
     findings.push(...lintL7(file.path, file.text));
     findings.push(...lintL25(file.path, file.text));
+    findings.push(...lintL28(file.path, file.text));
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
@@ -2377,6 +2397,7 @@ export function lintSketch(sketch, repoRoot = root) {
     if (HOME_SCRIPT_EXTENSIONS.has(path.extname(file.path))) {
       findings.push(...lintL17(file.path, file.text));
     }
+    if (file.path.endsWith(".gd")) findings.push(...lintL28(file.path, file.text));
     if (sketch === "core-loop" && file.path.endsWith(".gd")) {
       findings.push(...lintL13(file.path, file.path.slice(relative.length + 1), file.text));
     }

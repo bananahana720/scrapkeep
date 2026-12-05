@@ -47,6 +47,7 @@ import {
   lintL25,
   lintL26,
   lintL27,
+  lintL28,
   lintPreloadedTestSupport,
   lintSketch,
   lintTrackedUids,
@@ -2526,7 +2527,39 @@ test("L25 flags a .md line pointer in code, data and comments and passes a secti
   );
 });
 
-test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17 in tests and tools scripts, L3 in tests, tools and scripts/, L18 in the repository it is given", () => {
+test("L28 flags every comment the judge would delete, passes quirk notes and machine-read headers, and fails a file it cannot read", () => {
+  const stray = "sketches/core-loop/src/stray.gd";
+  const hits = lintL28(stray, "extends Node\n# a stray note\nvar a := 1 # trailing\n");
+  assert.deepEqual(
+    hits.map((item) => `${item.rule} ${item.path}:${item.line}`),
+    [`L28 ${stray}:2`, `L28 ${stray}:3`],
+  );
+  assert.equal(
+    hits[0].message,
+    `a comment that is neither a # quirk: note nor a header a tool reads; node scripts/strip-comments.mjs ${stray} deletes it`,
+  );
+
+  const kept = [
+    "# smoke: solo",
+    "extends SceneTree",
+    "# quirk: Godot 4.7 drops the first frame",
+    "func _init() -> void:",
+    "\tquit(0)",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL28("sketches/core-loop/tests/kept_test.gd", kept), []);
+
+  assert.deepEqual(lintL28("sketches/core-loop/tools/empty.gd", ""), []);
+
+  const refused = lintL28("sketches/core-loop/src/open.gd", 'var a := "open\n');
+  assert.deepEqual(
+    refused.map((item) => `${item.rule} ${item.path}:${item.line}`),
+    ["L28 sketches/core-loop/src/open.gd:1"],
+  );
+  assert.match(refused[0].message, /an unclosed string from line 1/);
+});
+
+test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17 in tests and tools scripts, L3 in tests, tools and scripts/, L18 in the repository it is given, L28 in src, tests and tools", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-fixture-"));
   try {
     const put = (rel, text) => {
@@ -2545,6 +2578,7 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
     put("src/pointer.gdshader", "// PARK.md:73\n");
     put("src/pointer.gdshaderinc", "// PARK.md:73\n");
     put("tests/home_test.gd", 'const HOME := "/home/andrew/x --bogus=1"\n');
+    put("tests/note_test.gd", "# a note\n");
     put("tests/home.py", 'HOME = "/home/andrew/x"\n');
     put("tests/home.sh", "HOME=/home/andrew/x\n");
     put("tools/home.py", 'HOME = "/home/andrew/x"  # PARK.md:73\n');
@@ -2565,7 +2599,7 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
     }
     git(["init", "-q"], { cwd: tmp });
     git(["add", "sketches/fixture/src/pointer.gd"], { cwd: tmp });
-    const rules = new Set(["L3", "L17", "L18", "L25"]);
+    const rules = new Set(["L3", "L17", "L18", "L25", "L28"]);
     const rows = lintSketch("fixture", tmp)
       .filter((item) => rules.has(item.rule))
       .map((item) => `${item.rule} ${item.path}:${item.line}`)
@@ -2591,6 +2625,9 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
       "L25 sketches/fixture/tools/pointer.js:1",
       "L25 sketches/fixture/tools/pointer.json:1",
       "L25 sketches/fixture/tools/pointer.mjs:1",
+      "L28 sketches/fixture/src/pointer.gd:1",
+      "L28 sketches/fixture/tests/note_test.gd:1",
+      "L28 sketches/fixture/tools/home.gd:1",
       "L3 scripts/launch.mjs:1",
       "L3 sketches/fixture/tests/home_test.gd:1",
       "L3 sketches/fixture/tools/home.sh:1",
