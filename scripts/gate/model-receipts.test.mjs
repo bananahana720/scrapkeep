@@ -22,6 +22,7 @@ import {
   coveredFiles,
   findJar,
   parseTlc,
+  produce,
   syncCommit,
   timedOut,
 } from "./model-receipts.mjs";
@@ -262,7 +263,7 @@ test("every name a model's spec or coverage page cites lives in one of its cover
   assert.deepEqual(missing, []);
 });
 
-test("the name check fails on a name no covered file holds, skips the sync history and TLA's own underscores, and refuses an empty read", () => {
+test("the name check fails on a name no covered file holds, skips the sync history, TLA's own underscores, a .gd file name and an engine call, and refuses an empty read", () => {
   const spec =
     "Spec == Init /\\ [][Next]_vars /\\ WF_vars(Step)\n\\* combat.gd _step_home, a>_angle\n";
   const page =
@@ -307,6 +308,12 @@ test("the name check fails on a name no covered file holds, skips the sync histo
       "- `sketches/core-loop/src/core/profile.gd`: `profile.earn`, `dead()`, `ctx.flow.in_play()`\n",
     ),
     ["dead", "earn", "in_play"],
+  );
+  assert.deepEqual(
+    citedNames(
+      "- `sketches/core-loop/src/core/flow.gd`: `flow.gd`, `Engine.time_scale`, `dead()`\n",
+    ),
+    ["dead"],
   );
 });
 
@@ -758,5 +765,38 @@ test("every .tla spec has an executable make-*-configs.sh generator", () => {
     const full = path.join(modelsDir, generator);
     const mode = statSync(full).mode;
     assert.ok((mode & 0o111) !== 0, `${generator} must exist and be executable for ${spec}`);
+  }
+});
+
+test("produce refuses a coverage page that names no covered source file above its Sync history heading", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "model-receipts-empty-covered-"));
+  try {
+    const coverage = path.join(
+      tmp,
+      ".agents",
+      "skills",
+      "scrapkeep-verify-formal",
+      "references",
+      "coverage.md",
+    );
+    mkdirSync(path.dirname(coverage), { recursive: true });
+    writeFileSync(
+      coverage,
+      "No source path here.\n\n## Sync history\n\n- `sketches/core-loop/src/core/flow.gd` synced at `abc1234`\n",
+    );
+    assert.throws(
+      () =>
+        produce("run-always-ends", {
+          root: tmp,
+          head: "h",
+          java: "/nonexistent",
+          jar: "x",
+          workers: 1,
+          minutes: 1,
+        }),
+      /references\/coverage\.md names no sketches\/core-loop\/src\/ file/,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
