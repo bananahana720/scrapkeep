@@ -6,12 +6,6 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
-# Codex review w18 (level #1): with enemy homes ahead, a pack member whose kind has no home on
-# the park was stripped, and crossed_wires (every member homeless) never arrived, so the flume's
-# authored arrivals stalled until the ball left the window. On the real flume, with homes in the
-# window, each of the homeless packs queues every member in one arrival, inside a live window
-# home's footprint, and the pack after it is drawn.
-
 const HOMELESS := ["crossed_wires", "weir_strung", "shift_crew", "flap_line"]
 
 var _game

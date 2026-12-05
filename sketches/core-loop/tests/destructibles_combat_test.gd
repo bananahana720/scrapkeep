@@ -11,20 +11,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Heft destructibles, unit E (design-v3/HEFT-DESTRUCTIBLES.md sections 3.2, 5, 10.1 E and 10.2 T4). A real Game, real
-# machines and a real module:
-#   T4  a break next to machines strikes up to three of them as kind "debris" through Combat.strike and the damage door
-#       (every stage runs, in the door's order), knocks each once, and the door's multipliers (the arc mark, a plated
-#       elite's armour) reach the shard's damage; the ledger keeps one "debris" bucket; the kind has its own IMPACT row so
-#       a shard freezes and shakes nothing. Planted controls: a direct take_damage leaves no door trace, an unnamed kind
-#       lands as a plain hit, a bypassed multiplier reads as one.
-#   synergy  the on-hit listeners see kind "debris" (the build's last strike kind, the bus), wrecking_ball keeps to rams,
-#       and a debris-knocked machine is a pin carrier like any other. Redline spends on SPEND_KINDS only: a full shell
-#       does not detonate on a shard or a shatter, and a kind in the list does (planted control).
-#   Q    every pilot's Q landing (the default row, Tally, Kest, Tarn, Rivet) breaks a tier 2 piece inside the ring it
-#       committed and leaves a tier 2 piece outside it and a tier 3 piece inside it, at class I.
-# Evidence limit: rules and state in a headless run, not the look or the sound.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const WIDE := 4.0
 
@@ -39,7 +25,6 @@ var _struck: Array[Dictionary] = []
 var _pins := 0
 
 
-# The module with every blast it is asked for kept, so a landing's radius can be read against its own ring.
 class Spy extends Destructibles:
 	var blasts: Array[Dictionary] = []
 
@@ -130,8 +115,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- T4: the kind is registered ------------------------------------------------------------------------------
-
 func _registered_kind() -> void:
 	var row: Dictionary = EventKinds.impact(Combat.DEBRIS)
 	_t.check("T4 the debris kind has its own impact row", EventKinds.IMPACT.has(Combat.DEBRIS), str(row))
@@ -144,9 +127,6 @@ func _registered_kind() -> void:
 	await physics_frame
 
 
-# --- T4: a break strikes through the door --------------------------------------------------------------------
-
-# One class I blast on a tier 2 piece at `at`, `count` machines around the break point.
 func _shatter_beside(count: int) -> Dictionary:
 	_clear_machines()
 	var at := _ground(-6.0, -6.0)
@@ -199,7 +179,6 @@ func _door() -> void:
 		and not ledger["by_source"].keys().any(func(k: String) -> bool: return k.begins_with("debris:")), str(ledger["by_source"]))
 	_t.check("T4 the ledger counts them as a debris action", ledger["by_action"].has("debris"), str(ledger["by_action"]))
 
-	# Planted control: damage that bypasses strike() leaves no door trace.
 	_combat.door.traces.clear()
 	_combat.door.trace_on = true
 	machines[0].take_damage(1.0)
@@ -212,7 +191,6 @@ func _door() -> void:
 	await physics_frame
 
 
-# The door's multipliers reach a shard: an arc mark raises it a tenth, a plated elite's armour resists it.
 func _multipliers() -> void:
 	_clear_machines()
 	var at := _ground(-6.0, 8.0)
@@ -235,8 +213,6 @@ func _multipliers() -> void:
 	await physics_frame
 
 
-# --- synergy participation ---------------------------------------------------------------------------------
-
 func _synergy() -> void:
 	_clear_machines()
 	var at := _ground(-6.0, -14.0)
@@ -255,7 +231,6 @@ func _synergy() -> void:
 	build._rams.clear()
 	build.sheet.transformers.erase("wrecking_ball")
 
-	# A shard throws a machine like any knock, so the pin chain (ten_pin, domino_wire) reads it.
 	_clear_machines()
 	_ctx.run.add_part("ten_pin", "test")
 	_ctx.run.add_part("domino_wire", "test")
@@ -279,8 +254,6 @@ func _synergy() -> void:
 	await physics_frame
 
 
-# --- Redline ---------------------------------------------------------------------------------------------
-
 func _redline() -> void:
 	_t.check("Redline the debris kind is not in SPEND_KINDS", not Combat.DEBRIS in Redline.SPEND_KINDS, str(Redline.SPEND_KINDS))
 	_t.check("Redline control: the ball's own contacts are", Redline.SPEND_KINDS == ["ram", "stomp", "slam"], str(Redline.SPEND_KINDS))
@@ -300,7 +273,6 @@ func _redline() -> void:
 		and is_equal_approx(redline.value, Redline.MAX) and redline.spend(Combat.DEBRIS, at, 30.0) == 0.0, "%d detonations" % (redline.detonations - before))
 	_combat.strike(m, Combat.DEBRIS, 30.0, "", "debris:r")
 	_t.check("Redline the strike path itself never asks Redline to spend", redline.detonations == before and is_equal_approx(redline.value, Redline.MAX))
-	# Planted control: a kind in the list does spend, from the same full shell.
 	var blast := redline.spend("ram", at, 30.0)
 	_t.check("Redline control: a ram at the same full shell detonates it", blast > 0.0 and redline.detonations == before + 1, "blast %.1f" % blast)
 	redline.set_mode(Redline.OFF)
@@ -308,8 +280,6 @@ func _redline() -> void:
 	_drop_fixture()
 	await physics_frame
 
-
-# --- Q landings --------------------------------------------------------------------------------------------
 
 func _ring_fixture(at: Vector3, radius: float) -> Spy:
 	return _host([
@@ -331,8 +301,6 @@ func _same_spot(a: Vector3, b: Vector3) -> bool:
 	return absf(a.x - b.x) < 0.01 and absf(a.z - b.z) < 0.01
 
 
-# One landing, fired at `at`, whose committed ring is `radius`: the +1 bypass, the one call it made, and the planted
-# control, the same blast with a radius worked out separately (wider), which must disagree.
 func _landing_case(label: String, at: Vector3, radius: float, fire: Callable) -> void:
 	_clear_machines()
 	var d := _ring_fixture(at, radius)

@@ -5,19 +5,8 @@ const Nemesis := preload("res://src/combat/nemesis.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The pilot's nemesis lean (w17, ENEMY-PRIORITY.md section 4 lever 2b): from world 2 an authored
-# pack holding a kind that presses the pilot's nemesis axis weighs Nemesis.PACK_WEIGHT against
-# 1.0, in the interval draw and the credit draw alike. World one, an unknown class and an empty
-# build keep the uniform pick, call for call. And in a real game step the director's build is
-# the run's class (world.gd _step_director reads combat's build_read()).
-#
-# Tolerance: 24000 draws over 4 packs, two leaning; each pack's count has a standard deviation
-# near 1.2% of itself, so the ratio of the leaning to the plain packs' share (target 1.5) has a
-# standard error near 0.03. The band 1.35 to 1.65 is five of those.
-
 const DRAWS := 24000
-const PILOT := "tarn"  # nemesis axis: range
-# lobber and winch_drone press range; chaser and plated_brute do not.
+const PILOT := "tarn"
 const TABLE := [
 	{"id": "a", "kinds": ["lobber", "lobber"]},
 	{"id": "b", "kinds": ["chaser", "chaser"]},
@@ -69,8 +58,6 @@ func _counts(world: int, build: Dictionary, credit: bool) -> Dictionary:
 	return counts
 
 
-# Share of draws a leaning pack gets over a plain pack's, from tilted counts relative to the
-# same table's untilted counts (cancels the credit draw's own card weights).
 func _ratio(tilted: Dictionary, plain: Dictionary) -> float:
 	var lean := 0.0
 	var rest := 0.0
@@ -97,13 +84,10 @@ func _pure() -> void:
 		_t.eq("world 1 %s identical to empty build" % label, _sequence(1, build, credit), _sequence(1, {}, credit))
 		_t.eq("unknown class %s identical to empty build" % label, _sequence(2, {"class": "nobody"}, credit), _sequence(2, {}, credit))
 		_t.eq("empty class %s identical to empty build" % label, _sequence(2, {"class": "", "habits": {}}, credit), _sequence(2, {}, credit))
-	# A real pilot whose axes press nothing in the table keeps the uniform pick too.
-	var quiet := {"class": "runner_gunner"}  # spread: no kind in TABLE
+	var quiet := {"class": "runner_gunner"}
 	_t.eq("pilot with no matching pack identical to empty build", _sequence(2, quiet, false), _sequence(2, {}, false))
 	_t.eq("pilot with no matching pack identical in credit", _sequence(2, quiet, true), _sequence(2, {}, true))
-	# The lean actually changes the world-2 draw (not a no-op).
 	_t.check("world 2 tilted sequence differs", _sequence(2, build, false) != _sequence(2, {}, false))
-	# Every real pilot id is in the table.
 	var ids: Array = []
 	for def in ClassDef.all():
 		ids.append(String(def.id))

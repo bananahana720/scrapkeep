@@ -1,10 +1,4 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for a784c82.
-# reactor meltdown fixture stage ID 3 -> 2; bare swarm stage ID 2 -> 3, matching the accepted KF0 mounting table.
 extends SceneTree
-
-# WHE: the game builds the real Tarn, Tally and cannon pilots and shells and the four Warden
-# mantles, and keeps the fallback (reskin pilot, bare kit) when a GLB is missing. Rule broken by
-# pointing a table row or a mantle row at a path that does not load.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -53,7 +47,6 @@ func _run() -> void:
 		if shell != null:
 			shell.free()
 	var gone := Node3D.new()
-	# The fallback: an unavailable pilot scene returns {} and seats nothing.
 	var broken := BrokenPilot.new()
 	root.add_child(broken)
 	var fixed: Dictionary = broken.fit_pilot_into(gone, "tarn", Color.WHITE)
@@ -77,7 +70,6 @@ func _run() -> void:
 	var bare_rec: Dictionary = game.presentation.hero_assets.warden_of(bare)
 	_t.check("stage 3 stays bare", not bare_rec.is_empty() and bare_rec.mantle == null, "no mantle row")
 	bare.free()
-	# Fallback: the same stage-3 Warden under a loader whose mantle files are missing keeps the bare kit.
 	var old = game.presentation.hero_assets
 	game.presentation.remove_child(old)
 	old.queue_free()

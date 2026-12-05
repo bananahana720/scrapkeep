@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Unit DOMINO-DET (wave 13, 2026-10-13): the domino chain roll reads a per-run serial, never the
-# victim's object id, so two runs with the same clock and the same victims roll the same
-# dominoes however many throwaway objects each run allocates between victims.
-# - the roll is fposmod(clock * 7.31 + float(serial % 997) * Triggers.SPREAD, 1.0); the serial
-#   counts one draw per _domino call that reaches the roll;
-# - reset_stage restarts the serial, so a reset-and-redraw pass in the same instance repeats
-#   the first pass;
-# - each pass makes DRAWS draws and the test asserts the expected sequence from that formula.
-
 const T := preload("res://tests/support/t.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -17,7 +8,6 @@ const Triggers := preload("res://src/build/triggers.gd")
 const CLOCK := 2.5
 const CHANCE := 0.5
 const DRAWS := 12
-# Checks made before the final "every check ran" check.
 const EXPECTED_CHECKS := 5
 
 
@@ -42,8 +32,6 @@ class FakeBuild extends RefCounted:
 var _ran := false
 
 
-# The checks run on the first frame, once the scene tree is live, so victims are inside the tree
-# when their global positions are read.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return false
@@ -88,9 +76,6 @@ func _run_checks() -> void:
 	quit(code)
 
 
-# One domino draw per victim: each victim is fresh, with one neighbour 2 m away inside the
-# 8 m reach. The per-window cap is cleared before each draw, so every draw reaches the roll.
-# `throwaway` objects are allocated and freed before each victim, so instance IDs differ.
 func _pass(fx: ItemEffects, build: FakeBuild, throwaway: int) -> Array:
 	var outcomes: Array = []
 	for i in DRAWS:

@@ -10,18 +10,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Festival deck moves (--deck=festival):
-#   1. With --deck off, AceSequencer.render() output is sample-identical to base.
-#   2. With pump set, bass and other dip to 1 - depth by 220 frames and recover to 1.0 by 0.62 beat; drums untouched.
-#   3. Pump is 0 on non-pumped sections, flat packs, and whenever the arbiter disallows the DJ.
-#   4. Pump only lowers level (never exceeds unpumped sample).
-#   5. Build shots start sample-exact on bar lines, follow BUILD_TIERS, book at most one bar ahead,
-#      cancel within GAP_RAMP on leaving telegraph; open books one downlifter; impact starts on drop
-#      sample and swell ends on it.
-#   6. No shot survives stop(), pack change, death, or invalidate_trims().
-#   7. Every deck_fx buffer keeps 2-4 kHz at least 12 dB under its loudest of 200-1800 Hz and 4.4-12 kHz,
-#      and peaks <= 0.6.
-
 
 class FakeFlow extends RefCounted:
 	var state := "stage"
@@ -143,7 +131,6 @@ func _test_pump_shape_and_stems() -> void:
 			_enter_warden_section(ref, sec_name)
 			_enter_warden_section(pumped, sec_name)
 			var beat := ref.grid_beat
-			# Render 2 full beats starting from the next beat line.
 			var to_beat := ref.next_beat() - ref.clock
 			if to_beat > 0:
 				ref.render(to_beat)
@@ -158,13 +145,11 @@ func _test_pump_shape_and_stems() -> void:
 						break
 				_t.check("%s drums untouched by pump" % sec_name, same)
 				continue
-			# Acceptance 4: pump never exceeds unpumped sample.
 			var exceeded := 0
 			for i in buf_ref.size():
 				if absf(buf_p[i].x) > absf(buf_ref[i].x) + 1e-5 or absf(buf_p[i].y) > absf(buf_ref[i].y) + 1e-5:
 					exceeded += 1
 			_t.eq("%s %s pump never raises level" % [sec_name, stem], exceeded, 0)
-			# Acceptance 2: check gain at breakpoints (within 1 frame) on beat 1 (steady state).
 			var b1 := beat
 			var check_points := [
 				["attack_end_220", DeckMoves.PUMP_ATTACK_FRAMES, 1.0 - depth],
@@ -182,7 +167,6 @@ func _test_pump_shape_and_stems() -> void:
 				var got := _measure_gain_near(buf_ref, buf_p, b1 + k)
 				_t.check("%s %s %s gain=%.3f want=%.3f" % [sec_name, stem, label, got, want],
 					absf(got - want) <= 0.015, "got=%.4f want=%.4f" % [got, want])
-	# Verify depth change ramps over one beat.
 	var rseq := AceSequencer.new(_manifest())
 	_enter_warden_section(rseq, "build")
 	rseq.set_pump(DeckMoves.PUMP)
@@ -198,7 +182,6 @@ func _test_pump_shape_and_stems() -> void:
 
 
 func _measure_gain_near(ref: PackedVector2Array, pumped: PackedVector2Array, idx: int) -> float:
-	# Pick a sample within +-1 frame of idx where the sine carrier isn't at a zero crossing.
 	var best_i := idx
 	var best_mag := 0.0
 	for d in [-1, 0, 1, -2, 2]:
@@ -256,13 +239,11 @@ func _test_build_breath_drop_shots() -> void:
 	_enter_warden_section(seq, "telegraph")
 	var bar := seq.grid_bar
 	var room := {"on": true, "allow": true, "posture": 78.0, "staggered": false}
-	# Step to just over half a bar before next_bar: nothing booked yet.
 	var to_early := (seq.next_bar() - bar / 2 - 10) - seq.clock
 	if to_early > 0:
 		seq.render(to_early)
 		deck.tend(seq, room)
 		_t.eq("no build booked more than half a bar early", seq.shots.size(), 0)
-	# Step into booking window (within half a bar of next_bar).
 	var to_win := (seq.next_bar() - bar / 2 + 10) - seq.clock
 	if to_win > 0:
 		seq.render(to_win)
@@ -271,18 +252,15 @@ func _test_build_breath_drop_shots() -> void:
 	var s0: AceSequencer.Shot = seq.shots[0]
 	_t.eq("build shot starts sample-exact on next_bar", s0.at, seq.next_bar())
 	_t.check("build shot uses tier 0 pcm for posture 78", s0.pcm == DeckFx.build(0, seq.grid_bar, seq.grid_beat))
-	# Calling tend repeatedly in the same bar never double-books.
 	deck.tend(seq, room)
 	deck.tend(seq, {"on": true, "allow": true, "posture": 96.0, "staggered": false})
 	_t.eq("at most one bar booked ahead", seq.shots.size(), 1)
-	# Advance into that bar (past start), then into booking window for next bar at posture 96 (tier 2).
 	seq.render(s0.at - seq.clock + bar / 2 + 10)
 	deck.tend(seq, {"on": true, "allow": true, "posture": 96.0, "staggered": false})
 	var future_builds := seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_BUILD and s.at >= seq.clock)
 	_t.eq("next bar books tier 2 build at posture 96", future_builds.size(), 1)
 	_t.check("tier 2 pcm matches", future_builds[0].pcm == DeckFx.build(2, seq.grid_bar, seq.grid_beat))
 
-	# Leaving telegraph cancels live + future build shots within GAP_RAMP frames.
 	seq.follow_guard(100.0, true, false)
 	_advance_to_section(seq, "open")
 	deck.tend(seq, {"on": true, "allow": true, "posture": 100.0, "staggered": true})
@@ -294,7 +272,6 @@ func _test_build_breath_drop_shots() -> void:
 	_t.eq("build shots gone within GAP_RAMP after leaving telegraph",
 		seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_BUILD).size(), 0)
 
-	# Drop: impact starts on drop_at, swell ends on drop_at.
 	var drop_at := seq.follow_guard(0.0, false, true)
 	_t.check("follow_guard returns drop sample", drop_at > seq.clock)
 	deck.on_drop(seq, drop_at)
@@ -310,7 +287,6 @@ func _test_build_breath_drop_shots() -> void:
 	_t.check("impact starts sample-exact on drop sample", has_impact)
 	_t.check("swell ends sample-exact on drop sample", has_swell)
 
-	# Regression #1: calling tend() between on_drop() and the drop commit must NOT re-book TAG_BREATH.
 	_t.eq("still in open before drop commits", seq.section, "open")
 	_t.eq("drop is pending", String(seq.pending.get("section", "")), "drop")
 	seq.render(AceSequencer.GAP_RAMP + 4)
@@ -318,7 +294,6 @@ func _test_build_breath_drop_shots() -> void:
 	_t.eq("tend between on_drop and drop commit never re-fires TAG_BREATH",
 		seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_BREATH).size(), 0)
 
-	# Regression #3: back-to-back on_drop() cancels prior TAG_DROP shots (no orphans).
 	var drop_at_2 := drop_at + 1024
 	deck.on_drop(seq, drop_at_2)
 	var after_second_drop := seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_DROP and s.env_target > 0.0)
@@ -331,7 +306,6 @@ func _test_build_breath_drop_shots() -> void:
 
 
 func _test_shot_cleanup_and_arbiter() -> void:
-	# Regression #2: invalidate_trims() must NOT cancel deck shots (set-director preemption coexists with deck).
 	var seq := AceSequencer.new(_manifest())
 	_enter_warden_section(seq, "build")
 	var pcm := DeckFx.impact()
@@ -342,13 +316,11 @@ func _test_shot_cleanup_and_arbiter() -> void:
 	seq.render(AceSequencer.GAP_RAMP + 4)
 	_t.eq("invalidate_trims preserves live deck shots", seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_BUILD).size(), 1)
 
-	# stop() clears both future and live shots.
 	seq.stop(AceSequencer.STOP_RAMP)
 	_t.eq("stop drops unstarted shot immediately", seq.shots.filter(func(s): return s.tag == DeckMoves.TAG_DROP).size(), 0)
 	seq.render(AceSequencer.STOP_RAMP + 4)
 	_t.eq("stop fades out live shot", seq.shots.size(), 0)
 
-	# Full Audio + MusicArbiter + SetDirector integration: combined preemption, radio pin, pack change, death.
 	var events := GameEvents.new()
 	var flow := FakeFlow.new()
 	var run := FakeRun.new()
@@ -378,8 +350,6 @@ func _test_shot_cleanup_and_arbiter() -> void:
 	audio._tend_set()
 	_t.check("arbiter allows deck pump in warden fight", audio.ace.pump_active())
 
-	# Regression #2 combined: --set-director=on + --deck=festival; spoiling June's answer
-	# calls ace.invalidate_trims() without killing active deck shots.
 	audio._follow_warden_form(90.0, false, false)
 	_pump(audio, audio.engine.bar_len())
 	audio.ace.shot_at(audio.ace.clock + 4000, pcm, DeckMoves.TAG_BUILD, 1.0)
@@ -393,7 +363,6 @@ func _test_shot_cleanup_and_arbiter() -> void:
 		audio.ace.shots.filter(func(s): return s.tag == DeckMoves.TAG_BUILD).size(), 1)
 	audio._focus_until = -1.0
 
-	# Regression #6: radio_play revokes pump immediately (before _tend_set) and clears shots on pack change.
 	audio.radio_play("roam-1-1", "roam-1-1", true)
 	_t.check("radio_play clears deck pump immediately with no transient window", not audio.ace.pump_active())
 	_t.eq("pack change clears shots", audio.ace.shots.size(), 0)
@@ -404,7 +373,6 @@ func _test_shot_cleanup_and_arbiter() -> void:
 	audio._tend_set()
 	_t.check("unpin restores deck pump in warden fight", audio.ace.pump_active())
 
-	# Death clears both pump and shots immediately.
 	audio.ace.shot_at(audio.ace.clock + 4000, pcm, DeckMoves.TAG_BUILD, 1.0)
 	audio.ace.shot_at(audio.ace.clock - 10, pcm, DeckMoves.TAG_DROP, 1.0)
 	events.player_died.emit()
@@ -420,7 +388,6 @@ func _test_shot_cleanup_and_arbiter() -> void:
 
 
 func _test_viking_preset() -> void:
-	# Verify --deck=viking pump depths (0.58 / 0.72 / 0.68), drums untouched, never raises level.
 	for sec_name in ["build", "telegraph", "drop"]:
 		var depth: float = DeckMoves.PUMP_VIKING[sec_name]
 		for stem in ["drums", "bass", "other"]:
@@ -453,7 +420,6 @@ func _test_viking_preset() -> void:
 			_t.check("viking %s %s recover=%.3f want=1.0" % [sec_name, stem, got_rec],
 				absf(got_rec - 1.0) <= 0.015, "got=%.4f" % got_rec)
 
-	# Verify DeckMoves with style="viking" books viking_build and viking_impact.
 	var seq := AceSequencer.new(_manifest())
 	var deck := DeckMoves.new()
 	_enter_warden_section(seq, "telegraph")
@@ -497,7 +463,6 @@ func _test_deck_fx_spectrum_and_peak() -> void:
 		["impact", DeckFx.impact()],
 		["viking_impact", DeckFx.viking_impact()],
 	]
-	# Determinism check: calling again after clearing cache yields identical PCM.
 	var impact_a := DeckFx.impact()
 	var vimpact_a := DeckFx.viking_impact()
 	DeckFx.clear_cache()
@@ -506,7 +471,6 @@ func _test_deck_fx_spectrum_and_peak() -> void:
 	_t.check("deck_fx festival impact is deterministic across cache resets", impact_a == impact_b)
 	_t.check("deck_fx viking impact is deterministic across cache resets", vimpact_a == vimpact_b)
 
-	# Bounded swell cache check: variable swell lengths reuse one base buffer.
 	DeckFx.clear_cache()
 	var _s0 := DeckFx.swell(beat)
 	var after_one := DeckFx.cache_size()
@@ -530,7 +494,6 @@ func _test_deck_fx_spectrum_and_peak() -> void:
 			margin_db <= -12.0, "margin=%.2f dB" % margin_db)
 
 
-# Welch averaged PSD (4096-point Hann windows, 50% overlap) returning 10*log10(lane / max(low, high)).
 static func _warning_lane_margin_db(buf: PackedVector2Array) -> float:
 	var n := 4096
 	var hop := 2048

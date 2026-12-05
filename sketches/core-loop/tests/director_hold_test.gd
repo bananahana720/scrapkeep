@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Which enemies hold the director's cap (director.gd HOLD_M, NEVER_HOLDS, FAR_CEILING; world.gd director_held):
-# 1. Rule: an enemy within HOLD_M of the ball holds a slot, one past it does not, the Warden never does, and once
-#    FAR_CEILING enemies are alive in all the count is the hard cap, so nothing more comes. A pack member past LEAVE_M
-#    leaves, and LEAVE_M is past HOLD_M.
-# 2. The dam's opening as the bot traces showed it (13 Nov 2026, stage/alpha-w40): a pack of 3 passed at the drop-in
-#    plus the Warden left 2 of the 6 slots, so every 3-pack was refused for 37 s. Replayed on the dam's staged
-#    director with the ball rolled 200 m on: counted the new way, a pack places inside a minute. Planted: counted the
-#    old way (every enemy), none does until the threat tier raises the cap at 45 s.
-
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -36,14 +27,12 @@ func _rule() -> void:
 	t.check("one leaves only after it stops holding a slot", Director.LEAVE_M > Director.HOLD_M)
 
 
-# Seconds until the staged dam director places its next pack, with `counted` enemies given to advance(); -1 if none in `limit`.
 static func _first_place(counted: Callable, limit: float) -> float:
 	var d := Director.new(3101)
 	var row: Dictionary = ParkDefs.DEFS[0]
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
-	# The drop-in pack and the Warden: the pack stands at the drop-in, the ball has rolled 200 m on.
 	var spawn := Vector2(-150.0, -690.0)
 	var ball := spawn + Vector2(0.0, 200.0)
 	var standing := [["chaser", spawn], ["chaser", spawn + Vector2(4.0, 0.0)], ["boom_tender", spawn + Vector2(-4.0, 0.0)],

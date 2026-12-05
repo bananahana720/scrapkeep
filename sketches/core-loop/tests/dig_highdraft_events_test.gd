@@ -1,20 +1,5 @@
 extends SceneTree
 
-# The world-native arrivals and the Dig's falling rock (design-v3/WORLD-ROSTERS.md), each on
-# a stub world so every rule is read directly:
-# - rubble_fall.gd: waits for the shared 0.2 s warning gap, commits one INSTANT disc, hits a
-#   ball only while it is on the floor (a bank, a wall or the air is safe), never touches its
-#   velocity, and crushes every enemy inside;
-# - cave_ins.gd: a burrower breaking the floor starts one cave-in over its hole; none within
-#   GAP_S of the last; a park with no burrower home has none;
-# - fleet.gd lift_cage (park_pit.json's row): the cage climbs the shaft through the warning,
-#   tops out at land and wakes its home; a slam inside sends it down and breaks the home;
-# - fleet.gd zipline_drop (park_islands.json's row): the cable spans anchor to landing; a ball
-#   in the air on the line cuts it and the crew never arrives; uncut, land wakes the home and
-#   knocks nearby enemies straight out from the landing;
-# - the four Dig and Highdraft parks carry the native kinds and no fleet_landing, and still
-#   pass the park schema.
-
 const T := preload("res://tests/support/t.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const GameDirector := preload("res://src/world/director.gd")
@@ -124,8 +109,6 @@ func _dummy(at: Vector3, kind := "dummy") -> Dummy:
 	return d
 
 
-# --- rubble_fall.gd ----------------------------------------------------------------------
-
 func _fall(ball: Ball, hits: Array, damage := 50.0) -> Node3D:
 	var fall = RubbleFall.new()
 	fall.configure("test", _ground(Vector3.ZERO), 5.0, 1.0, Terrain.new(), ball, func(): hits.append(true), damage)
@@ -158,7 +141,6 @@ func _rubble() -> void:
 	t.check("the fall never touched the ball's velocity", ball.state.velocity == velocity_before)
 	t.check("the fall cleans itself up", not is_instance_valid(fall))
 
-	# Off the floor: a bank (normal tilted past 25 degrees) and the air are both safe.
 	for case in [["a ball on a bank", true, Vector3(0.6, 0.8, 0.0).normalized()], ["a ball in the air", false, Vector3.UP]]:
 		hits.clear()
 		ball.state.grounded = case[1]
@@ -170,7 +152,6 @@ func _rubble() -> void:
 	ball.state.grounded = true
 	ball.state.contact_normal = Vector3.UP
 
-	# The gap: a warning stamped this frame holds the fall for MIN_GAP, then it commits.
 	WarningGap.stamp(self, ball)
 	fall = _fall(ball, hits, 0.0)
 	var frames := 0
@@ -184,8 +165,6 @@ func _rubble() -> void:
 	for node in [inside, outside, ball]:
 		node.free()
 
-
-# --- cave_ins.gd -------------------------------------------------------------------------
 
 func _cave_ins() -> void:
 	root.remove_meta(WarningGap.LAST_META)
@@ -234,8 +213,6 @@ func _cave_ins() -> void:
 	ball.free()
 
 
-# --- the arrivals --------------------------------------------------------------------------
-
 func _park_row(map_id: String, kind: String) -> Dictionary:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
 	var row: Dictionary = data.event_rows.filter(func(r): return r.kind == kind)[0]
@@ -244,7 +221,6 @@ func _park_row(map_id: String, kind: String) -> Dictionary:
 	return {"data": data, "row": row, "site": site, "home": home}
 
 
-# A stage with one event row whose home sits on the director, driven like the fleet test.
 func _stage(entry: Dictionary, ball: Ball) -> Dictionary:
 	var row: Dictionary = entry.row.duplicate(true)
 	var home: Dictionary = entry.home.duplicate(true)
@@ -303,7 +279,6 @@ func _lift_cage() -> void:
 	t.check("land tops the cage out", absf(climbed) < 0.01, "y %.2f" % climbed)
 	t.check("land wakes the cage's home", stage.game.home_live(stage.home.id))
 	t.check("land publishes cage_landed", facts.any(func(f): return f.kind == "world" and f.fact == "cage_landed"))
-	# A slam outside the cage does nothing; one inside sends it down with its crew.
 	var at := Vector2(float(entry.site.at[0]), float(entry.site.at[1]))
 	var ground: float = Terrain.new().height(at.x, at.y)
 	handler.on_slammed(Vector3(at.x + 40.0, ground, at.y))
@@ -326,7 +301,6 @@ func _zipline() -> void:
 	ball.at = FAR
 	ball.state.grounded = true
 	var entry := _park_row("park_islands", "zipline_drop")
-	# Uncut: land wakes the home and knocks the crowd out from the landing.
 	var stage := _stage(entry, ball)
 	var handler = stage.handler
 	var id: String = stage.row.id
@@ -356,7 +330,6 @@ func _zipline() -> void:
 	handler.release()
 	handler.free()
 
-	# Cut: a ball in the air on the line before land, and the crew never comes.
 	stage = _stage(entry, ball)
 	handler = stage.handler
 	await _advance(stage, "announced")
@@ -374,8 +347,6 @@ func _zipline() -> void:
 	for node in [near, far, ball]:
 		node.free()
 
-
-# --- the parks -----------------------------------------------------------------------------
 
 func _parks() -> void:
 	var native := {"park_pit": "lift_cage", "park_sinkhole": "lift_cage", "park_islands": "zipline_drop", "park_crown": "zipline_drop"}

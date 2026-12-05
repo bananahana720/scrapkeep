@@ -24,7 +24,6 @@ func _run() -> void:
 		bay.setup(26.0, 14.0)
 		var barge := bay.get_node("Barge")
 		_t.check("deck keeps original vertex-colour ground", barge.get_node("BayDeck").get_child(1).material_override == PaletteMaterials.ground_material())
-		# W1-23: the cabin and yard wall wear bay_kit.glb, which the surface kit never paints, so a broken shader leaves them as they are.
 		_t.check("cabin wears its model", barge.get_node("MossCabin").get_child(1).name == "BayCabin" and barge.get_node("MossCabin").get_child(1).material_override == null)
 		_t.check("yard wall wears its model", barge.get_node("YardWall").get_child(1).name == "BayYardWall" and barge.get_node("YardWall").get_child(1).material_override == null)
 		for entry in [[Vector3(Bay.JUKEBOX.x, 0.05, Bay.JUKEBOX.y), Palette.AMBER],

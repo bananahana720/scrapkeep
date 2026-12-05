@@ -74,8 +74,6 @@ func _physics_process(_delta: float) -> bool:
 		d._timer = 0.0
 		_held = {"arrivals_made": d.elite_arrival - 1, "pack_seq": 0,
 			"last_pack_id": "held-history", "last_was_elite": false}
-		# Homeless members ride with the crew, so an elite is unavailable only when none of its
-		# kinds may arrive: every one is stopped here, and released before the fallback phase.
 		for kind in d.elite.kinds:
 			d._stopped_kinds[kind] = true
 		_phase = 5
@@ -132,7 +130,6 @@ func _physics_process(_delta: float) -> bool:
 			elif _phase == 2:
 				_violations += int(Director.KIND_NAMES[a.kind] == _stopped)
 			_check_corridor(a.at)
-		# Keep normal Game stepping, but make enough scheduled arrivals to test every pack.
 		d._timer = 0.0
 		if _ticks < 180:
 			return false
@@ -144,7 +141,6 @@ func _physics_process(_delta: float) -> bool:
 			if d.has_method("break_home"):
 				d.break_home(_home.id)
 			_stopped = _home.enemy
-			# Near the landmark all homes are behind: exercise suppression on ring fallback too.
 			_ball = _game.ctx.terrain.map().beacon
 			d.arrivals.clear()
 			_phase = 2
@@ -178,7 +174,6 @@ func _physics_process(_delta: float) -> bool:
 		d = _game.world.director
 		_legacy_ring(d, false)
 		d.stage_time = 1000.0
-		# The dam's clock climbs three tiers (wave 37 unit D3); it was two.
 		_check("legacy time tiers stay capped, at the dam's three", d.tier() == 3, str(d.tier()))
 		_game.queue_free()
 		if _failures > 0:
@@ -244,8 +239,6 @@ func _window_ball(site: Dictionary) -> Vector2:
 	return Vector2.INF
 
 
-# An arrival comes from a live window home of its own kind; a kind with no live home in the
-# window rides with the crew from any live window home.
 func _from_live_home(arrival: Dictionary, homes: Array) -> bool:
 	var kind: String = Director.KIND_NAMES[arrival.kind]
 	var housed := false
@@ -275,8 +268,6 @@ func _check_corridor(at: Vector2) -> void:
 	_check("arrival outside every pilot corridor", clear, str(at))
 
 
-# Frozen independent pre-KE6 ring algorithm. Comparing serialized Vector2 values
-# catches float changes as well as a changed range or RNG draw order.
 func _old_ring(rng: RandomNumberGenerator, rect: Rect2, ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 	var heading := velocity.normalized() if velocity.length() > 3.0 else forward.normalized()
 	var ahead := rng.randf() < 0.6
@@ -309,7 +300,6 @@ func _legacy_ring(d, park: bool) -> void:
 			var v := Vector2(0, 20) if i % 2 == 0 else Vector2.ZERO
 			var expected := _old_ring(rng, d.play_rect, ball, v, Vector2.DOWN)
 			var actual: Vector2 = d.spawn_spot(ball, v, Vector2.DOWN)
-			# Park fallback rejects unsafe ring points; outside corridors it keeps today's ring.
 			if park:
 				_check_corridor(actual)
 				var point := {"at": [expected.x, expected.y], "size": [0.0, 0.0, 0.0], "yaw_deg": 0.0}

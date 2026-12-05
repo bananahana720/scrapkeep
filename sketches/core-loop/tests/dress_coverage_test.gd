@@ -1,9 +1,6 @@
 extends SceneTree
 
-# Count subject types, not spawned instances or decorative cue meshes. Lower this
-# ceiling when a model lands. A GLB on disk clears nothing unless its loader uses it.
 const MAX_FALLBACKS := 0
-# Warnings that match a dress word but are not dress faults, one per line with its reason.
 const IGNORED_WARNINGS: Array[String] = [
 	# quirk: headless Godot has no audio device, so the mixer warns of an audio fallback.
 	"audio fallback",
@@ -126,9 +123,6 @@ func _visible(mesh: MeshInstance3D) -> bool:
 	return true
 
 
-# Literal resource references are parsed from executable lines, never comments.
-# Inherited loaders and instantiated GLB scene roots are included. Copied GLB
-# meshes (the Fleet's shared parts) still require a successful source GLB load.
 func _paths(node: Node) -> Array:
 	var paths: Array = []
 	var quoted := RegEx.new()
@@ -188,7 +182,6 @@ func _table_minimums() -> void:
 	for file in DirAccess.get_files_at("res://src/combat"):
 		if file.begins_with("roster_") and file.ends_with(".gd"):
 			var table = load("res://src/combat/" + file)
-			# The specials table grows one kill-first enemy per unit (Splitter first, wave 18).
 			var least := 1 if file == "roster_specials.gd" else 3
 			_require(table.ROWS.size() >= least, "%s needs at least %d rows" % [file, least])
 			for kind in table.ROWS:
@@ -259,7 +252,6 @@ func _characters(category: String, table: Dictionary) -> void:
 	for def in ClassDef.all():
 		if not ids.has(def.id):
 			ids.append(def.id)
-	# First declaration owns a path; subsequent classes borrowing it are reskins.
 	for id in ids:
 		var path := String(table.get(id, ""))
 		var result := _result(false, "no model mapping")
@@ -297,8 +289,6 @@ func _bosses() -> void:
 			_row("boss", id, _result(false, "reuses Warden body via %s" % row.script))
 		else:
 			_row("boss", id, _body(module.warden if "warden" in module else module, _paths(module)))
-		# Brindle's phase body and returned scrap are separate visible subjects.
-		# Discover these seams from the module, not from a hardcoded boss roster.
 		if module.has_method("_spawn_pickup") and module.has_method("pickups_left"):
 			module._spawn_pickup(Vector3(100, 20, 100), 1, "kill")
 			for pickup in module._pickups:

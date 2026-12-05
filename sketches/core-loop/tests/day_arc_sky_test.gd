@@ -1,11 +1,5 @@
 extends SceneTree
 
-# One day per run (Andrew's design answer 14, 2026-10-17): the sky follows the stage's time of day,
-# dawn in the Spillway to dusk at the Mind, and the Highdraft keeps no fixed morning. Checks the
-# grade rows, the shared HDRI sky's grade on stage entry and its release, the fog lean, and the
-# Mind's dusk row. Evidence limit: headless values; the look itself is judged from rendered stills
-# (tools/day_arc_capture.gd) and frame times on the 4080.
-
 const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -77,8 +71,6 @@ func _rows() -> void:
 		and WorldLook.time_id(high) == "dusk" and WorldLook.time_id(StageDefs.first_of(3)) == "golden")
 
 
-# Real stage hook: entering a stage grades the shared HDRI sky; moving on regrades it; the grade
-# leaves with the stage's look and the sky falls back to the plain panorama defaults.
 func _entry() -> void:
 	var env := Environment.new()
 	var ctx := StageCtx.new()

@@ -5,17 +5,6 @@ const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Damage families (design-v3/FIELDS-AND-CASTS.md section 6). Andrew's Q5 "Lean, never a wall"
-# and Q6 "Learn on first hit" (2026-10-17 22:12:39Z):
-# - plated resists kinetic to 60% and is weak to arc and abilities at 125% (ruling ek); weak beats
-#   resisted on one hit; an unarmoured target and a neutral family take 100%; nothing reads below 60%.
-# - live, a drill crew (plated) loses 60%, 100% and 125% of the same punch to a kinetic weapon
-#   bolt, a frost hit and an arc hit; a hit that falls short of its plating only chips, unread.
-# - the first resisted and the first weak hit each stamp their word, DENT and ZZAP!, once per
-#   run; would_crush asks the same armour question the strike answers (F005);
-#   the first read discovers the codex entry, and from then on plated crews wear the icon,
-#   above the interrupted star and far off the ground telegraphs, on a crew spawned later too.
-
 const PUNCH := 30.0
 const EXPECTED_CHECKS := 20
 
@@ -31,7 +20,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# An enemy naming its armour (a Dig elite from its spawn spec), or naming none.
 class Specced:
 	var kind := "drill_crew"
 	var own := ""
@@ -76,8 +64,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# Ahead of the start, in the camera's view, unless `behind`: a read word stands beside its foe on
-# screen and waits for a later hit while the foe is out of view (player_fx.read_word).
 func _crew(offset: float, behind := false) -> Node3D:
 	var terrain = _game.ctx.terrain
 	var at: Vector3 = terrain.spawn_point(1) + Vector3(offset, 0.0, 14.0 if behind else -14.0)
@@ -98,8 +84,6 @@ func _live() -> void:
 	var codex = _game.ctx.codex
 	_t.check("the drill crew is plated", DamageFamilies.armour_of(_crew(-40.0)) == "plated")
 	_t.check("the codex does not know plating yet", codex != null and not codex.known("armour_plated"))
-	# The drill crew's own plate takes the first breaking hit whole (drill_crew.gd); popped
-	# here, so the losses compare the families alone.
 	var hidden := _crew(-8.0, true)
 	hidden.plates = 0
 	_loss(hidden, "test_bolt", PUNCH, "weapon")

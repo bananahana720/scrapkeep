@@ -8,13 +8,6 @@ const EventJuice := preload("res://src/presentation/event_juice.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
-# SR6 damage numbers (W13-INTEGRATION-3). A number and a hit effect take one colour per
-# damage type and team from one table, every colour is a Palette row (no new meaning colour),
-# numbers on one target merge inside a short window, and at 20 hits per second the visible
-# numbers stay under the declared cap. The HUD layer is fed by the real events.
-# Comps note: ror2/characters-and-feel (damage numbers coloured by type and team; the merge
-# window is not in the code searched, so MERGE_WINDOW_S is this unit's start value).
-
 const HITS_PER_SECOND := 20
 const STEP := 1.0 / 60.0
 const SETTLE_TICKS := 300
@@ -50,7 +43,6 @@ func _palette_values() -> Array:
 
 
 func _pure_checks() -> void:
-	# FX-02: every figure wears an ink outline three tenths of its size, so copper reads on sand.
 	_report("a figure's ink outline grows with it and never thins under the floor",
 		DamageNumbers.outline_px(8) == DamageNumbers.OUTLINE_MIN and DamageNumbers.outline_px(DamageNumbers.FONT) == 7
 		and DamageNumbers.outline_px(DamageNumbers.MEGA_FONT) == 18,
@@ -162,9 +154,6 @@ func _hud_checks() -> void:
 	_live_colour_checks(layer)
 
 
-# The colour juice.gd actually hands the effect layer (a recorder in place of vfx) against the
-# colour of the number the same event leaves on the HUD layer. Neither side reads the table
-# the other one does, so a change to either colour shows here.
 class Recorder:
 	extends RefCounted
 	var fx_tint := []
@@ -188,7 +177,6 @@ func _live_colour_checks(layer) -> void:
 	var mismatches := 0
 	var taken_row_mismatches := 0
 	var detail := ""
-	# kind, crit by size, crit by weak point
 	for kind in ["burst", "arc", "frost"]:
 		for mode in ["plain", "big", "weak"]:
 			var target := Node3D.new()

@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const SEEDS := 20
 const SECONDS := 30 * 60
 const H := 0.5
-const EXPECTED_FIXED_CHECKS := 1126  # 2026-10-23 (w19 Spillway roster): six more park packs priced (dam 5, flume 6), was 1120. 2026-10-19 (W18-PLATEPRESS): two plate_press packs priced, was 1118. 2026-10-18 (W18-PACKS): eight park packs priced, was 1110. 2026-10-18 (W18-DISP): five dispatcher card checks; was 1105. 2026-10-17 (stage/alpha-w16): three Foreman shift packs and two pit jaw packs; was 1100
+const EXPECTED_FIXED_CHECKS := 1126
 
 var _t := T.new("director_credit_test")
 
@@ -84,7 +84,6 @@ func _cards() -> void:
 	for member in cards.CARDS["chaser"].stage_cap + 1:
 		oversized.append("chaser")
 	_t.check("stage_cap rejects an oversized kind group", not is_finite(d.credit_pack_cost(oversized)))
-	# The dispatcher card (cost 4, stage_cap 1): purchasable alone, INF doubled or unpriced beside it.
 	_t.near("a dispatcher costs 4", d.credit_pack_cost(["dispatcher"]), 4.0)
 	_t.near("a dispatcher with a chaser costs 5", d.credit_pack_cost(["chaser", "dispatcher"]), 5.0)
 	_t.check("two dispatchers in one purchase are INF", not is_finite(d.credit_pack_cost(["dispatcher", "dispatcher"])))
@@ -220,7 +219,6 @@ func _sweeps() -> void:
 					for death in live.duplicate():
 						if death <= time:
 							live.erase(death)
-					# All rings here are valid future enemies, including arrivals due this step.
 					var reserved: int = live.size() + d.arrivals.size()
 					var dial := mini(int((time + H) / Director.TIER_SECONDS), Director.clock_tiers(d.dial_stage)) + Director.SPIKE_TIERS
 					var capacity: int = mini(24, int(round((6 + dial * 2) * row.threat * row.pressure.pack_scale)) + Director.HEFT_CAP_STEP * (50 - 1))
@@ -243,7 +241,6 @@ func _sweeps() -> void:
 
 
 func _cap_income_sweep() -> void:
-	# A four-member pack fills 24 exactly, isolating cap binding from retained-pack room.
 	for seed_value in SEEDS:
 		var d = _director(seed_value, Park.of(1), "credit")
 		d.authored = [Park.PACKS[0]]

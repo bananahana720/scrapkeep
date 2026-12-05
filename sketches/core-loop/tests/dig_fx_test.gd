@@ -1,10 +1,6 @@
-# 2026-10-09 VX-FX: the burst is GPUParticles3D from fx_library (gravity lives on the process material); the lens shader strings now live in lamp_motion.gdshader; the Underlight is gone (no light, no glow puff).
 # smoke: solo (the presentation CPU budget is measured here)
 extends SceneTree
 
-# Real Dig cover breaks through world._on_slammed. Cosmetic copies fall at the hole;
-# the original cover parks immediately, and all one-shots expire. Boot is unchanged.
-# This measures the host's CPU work, not GPU rendering or human feel.
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/dig_scenery.gd")
 const Fx := preload("res://src/presentation/dig_fx.gd")
@@ -113,13 +109,11 @@ func _run() -> void:
 	fx._frozen = false
 	for p in burst.get_children():
 		p.speed_scale = 1.0
-	# Let real process callbacks expire both transient nodes.
 	for i in 180:
 		await physics_frame
 	t.check("rupture and burst free themselves", not is_instance_valid(ghost) and not is_instance_valid(burst)
 		and fx.ruptures.is_empty() and fx.bursts.is_empty())
 	t.eq("cover ends at its unchanged parked position", cover.position, home + Vector3.DOWN * GroundProfiles.SWAP_PARK)
-	# A nearby cut face emits grit; no nearby faces stop it. No gameplay player moves.
 	var probe := BallProbe.new()
 	probe.at = fx.to_global(fx.faces[0])
 	var player = fx._player
@@ -148,7 +142,6 @@ func _run() -> void:
 		and fx.lamp_views.all(func(v): return v.get_instance_shader_parameter("motion_enabled")))
 	fx.clear()
 	Preset.apply("high")
-	# Every sample scans nearby faces with grit active: the expensive host path, not an idle shortcut.
 	probe.at = fx.to_global(fx.faces[0])
 	fx._on_world_fact("breach_opened", at)
 	var ticking := SimClock.ticks
@@ -173,9 +166,6 @@ func _run() -> void:
 	fx._on_stage_entered(99, false)
 	t.check("inactive stage stops all ambient work", not fx.active and not fx.is_processing()
 		and fx.grit.all(func(p): return not p.emitting))
-	# 2026-10-23 (w18 gate, run_tier): a freed park stage leaves a few nodes a frame, so its lamp
-	# views can go before this node. Freeing the stage lets go of the run's signals at once, and a
-	# later entry or content clear never reaches the freed views.
 	game.ctx.terrain.stage_freed.emit(1)
 	fx.lamp_views[0].free()
 	fx.grit[0].free()
@@ -187,7 +177,6 @@ func _run() -> void:
 	t.check("a sync after the views go skips the freed nodes", fx.lamp_views.all(is_instance_valid) and fx.grit.all(is_instance_valid))
 	game.free()
 
-	# Missing shader: real break retains the old instant swap, one warning for the host.
 	var path := Fx.lamp_shader_path
 	Fx.lamp_shader_path = "res://assets/materials/dig_mechanical/missing_fx_shader.gdshader"
 	game = await _game()
@@ -202,7 +191,6 @@ func _run() -> void:
 	t.eq("missing shader warns once", fx.warning_count, 1)
 	game.free()
 
-	# Malformed/missing mesh after skin import must not crash or create partial effects.
 	game = await _game()
 	await _enter(game)
 	stage_root = game.ctx.terrain.geometry_root(1)

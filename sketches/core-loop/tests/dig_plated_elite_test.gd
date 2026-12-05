@@ -4,9 +4,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Dig's plate theme (design-v3/WORLD-ROSTERS.md, Andrew's "Flow, Plate, Wind"): every
-# member of a Dig elite pack arrives with armour "plated"; other packs and other worlds don't.
-
 var game
 var t := T.new("dig_plated_elite_test")
 

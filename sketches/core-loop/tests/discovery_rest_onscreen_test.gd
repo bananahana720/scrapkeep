@@ -4,9 +4,6 @@ const Banner := preload("res://src/presentation/codex_banner.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every card must rest fully on screen, at each supported size, and a repeat of it shows
-# nothing, not even after the card or after another repeat.
-
 const LINE := "Ram fast and everything ahead of you breaks."
 const SIZES := [Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(1280, 720)]
 
