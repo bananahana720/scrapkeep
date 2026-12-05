@@ -116,7 +116,14 @@ GODOT_CHECKS = (
     "When you change or add a script under `sketches/core-loop/src` or `tools`, the call above also picks every test that scans whole folders through `tests/support/source_scan.gd` (`tests/profile_purity_test.gd` among them), so you need no second call for those."
 )
 
-UNITS = runpy.run_path(str(pathlib.Path(__file__).with_name(f"units-r{ROUND}.py")), init_globals=dict(BASE=BASE, DELETE=DELETE, NODE_CHECKS=NODE_CHECKS, GODOT_CHECKS=GODOT_CHECKS))["UNITS"]
+PROSE_DIR = pathlib.Path(__file__).with_name(f"units-r{ROUND}")
+
+
+def PROSE(name):
+    return (PROSE_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+
+
+UNITS = runpy.run_path(str(pathlib.Path(__file__).with_name(f"units-r{ROUND}.py")), init_globals=dict(BASE=BASE, DELETE=DELETE, NODE_CHECKS=NODE_CHECKS, GODOT_CHECKS=GODOT_CHECKS, PROSE=PROSE))["UNITS"]
 
 for unit, u in UNITS.items():
     asked = " ".join(u[k] for k in ("body", "done", "flight"))
