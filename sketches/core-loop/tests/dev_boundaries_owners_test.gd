@@ -109,6 +109,7 @@ func _check_single_owners() -> void:
 func _check_owner_apis() -> void:
 	_t.check("Combat.spawnable_kinds(1) includes chaser", "chaser" in Combat.spawnable_kinds(1), "")
 	_t.check("Combat.kind_label returns non-empty label", Combat.kind_label("chaser") != "", "")
+	_t.check("Combat.kind_label names the gate crane", Combat.kind_label("rogue_crane") == "Gate Crane No. 14", "")
 
 	var park_aliases := DevFight.stage_aliases(ParkDefs)
 	_t.eq("ParkDefs stage aliases cover all six park maps",

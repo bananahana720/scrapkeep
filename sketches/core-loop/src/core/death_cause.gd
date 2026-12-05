@@ -3,12 +3,12 @@ extends RefCounted
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
-const Rogue := preload("res://src/combat/rogue.gd")
 
 
 const ROW_OF := {"brindle_charge": "B03", "brindle_slag": "B02"}
 const MIXED := ["plated_brute", "reactor_relic", "line_cutter"]
 const BOSSES := {"brindle_": "Brindle", "mind_": "the Mind", "waking_": "the Waking"}
+const ROGUES := {"rogue_crane": "Gate Crane No. 14", "rogue_skip": "Haul Skip No. 31", "rogue_tender": "Cable Tender No. 7"}
 const WORDS := {
 	"warden": "the Warden",
 	"warden_counter": "the Warden's counter-pulse",
@@ -84,8 +84,8 @@ static func _who(source: String) -> String:
 	var boss := _boss(source)
 	if boss != "":
 		return String(BOSSES[boss])
-	if Rogue.ROWS.has(source):
-		return String(Rogue.ROWS[source]["name"])
+	if ROGUES.has(source):
+		return String(ROGUES[source])
 	return ""
 
 
