@@ -3,6 +3,7 @@ extends RefCounted
 const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PartDef := preload("res://src/build/part_def.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
 
@@ -26,7 +27,7 @@ func _init() -> void:
 
 
 func sync(held: Array) -> RefCounted:
-	var tier := Parts.active_tier()
+	var tier := RunTier.active_tier()
 	var dirty: Array = []
 	if not _primed or tier != _tier or not is_same(Synergies.table, _table):
 		dirty = CATEGORIES.duplicate()

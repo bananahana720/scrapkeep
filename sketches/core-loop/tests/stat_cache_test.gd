@@ -227,7 +227,7 @@ func _check_declared_touches() -> void:
 	var ids := _all_ids()
 	var partners: Array = ids.filter(func(p): return not ItemGen.is_generated(p))
 	var tier_run := TierRun.new()
-	Parts.bind_run(tier_run)
+	RunTier.bind_run(tier_run)
 	var undeclared: Array = []
 	var unknown: Array = []
 	var checked := 0
@@ -263,7 +263,7 @@ func _check_declared_touches() -> void:
 				for c in moved:
 					if not c in allowed:
 						undeclared.append("%s beside %s moves %s" % [part_id, other, c])
-	Parts.bind_run(null)
+	RunTier.bind_run(null)
 	_report("every part declares what it touches", undeclared.is_empty() and unknown.is_empty() and checked >= 150 and _categories().size() >= 9,
 		"%d part defs at tiers 0 and 1, %d pairs; undeclared %s (first 8 of %d); unknown categories %s"
 			% [checked, pairs, undeclared.slice(0, 8), undeclared.size(), unknown])
@@ -300,7 +300,7 @@ func _check_random_builds() -> void:
 	for key in Synergies.EVOLUTIONS:
 		ingredients += Synergies.EVOLUTIONS[key]
 	var tier_run := TierRun.new()
-	Parts.bind_run(tier_run)
+	RunTier.bind_run(tier_run)
 	var mismatches: Array = []
 	var overreach: Array = []
 	var restale := 0
@@ -343,7 +343,7 @@ func _check_random_builds() -> void:
 			cache.sync(held)
 			if not cache.last_dirty.is_empty():
 				restale += 1
-	Parts.bind_run(null)
+	RunTier.bind_run(null)
 	var full: int = steps * _categories().size()
 	_report("cached stats equal a full recompute", mismatches.is_empty() and steps >= BUILDS * STEPS_PER_BUILD and evolutions >= 100,
 		"%d builds, %d pickup, respec, restore and tier steps (%d evolutions granted); mismatches %s (first 4 of %d)"

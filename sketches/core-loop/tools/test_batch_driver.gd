@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Comfort := preload("res://src/core/comfort.gd")
@@ -193,6 +194,7 @@ func _reset() -> void:
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
 	ChallengeDials.reset()
+	RunTier.reset_for_tests()
 	BuffLedger.reset_for_tests()
 	Comfort.reset_for_tests()
 	FlashGuard.reset_for_tests()

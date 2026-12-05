@@ -415,7 +415,7 @@ func _card() -> void:
 	t.check("recorded win unlocks tier", game.ctx.profile.earned("first_win"))
 	progress.free()
 	win_bus.free()
-	load("res://src/build/parts.gd").call("bind_run", game.run)
+	RunTier.bind_run(game.run)
 	game.flow.show_start_card()
 	t.check("win offers tier 1", card.offered_tiers() == [0, 1])
 	t.check("a tier to choose releases the cursor", card.wants_pointer() and game.capture_requests.back() == false and game.menu_held())
