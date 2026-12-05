@@ -155,6 +155,10 @@ test("release gate with status 1 fails even beside a PASS line", () => {
     releaseGateFailures("release_gate_placeholder_test: PASS (3 checks)\n", 1).length,
     1,
   );
+  assert.match(
+    releaseGateFailures("Godot\n/x passed its 600 s limit and was stopped\n", null)[0],
+    /^release gate exited null with no FAIL line: \/x passed its 600 s limit and was stopped$/,
+  );
   assert.equal(releaseGateFailures("nothing", 0).length, 1);
 });
 

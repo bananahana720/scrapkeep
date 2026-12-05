@@ -118,7 +118,11 @@ export function releaseGateFailures(output, status) {
   const lines = output.split("\n").map((line) => line.trim());
   const failed = lines.filter((line) => /-> FAIL$|: FAIL\b/.test(line));
   if (status !== 0 || failed.length > 0) {
-    return failed.length > 0 ? failed : [`release gate exited ${status} with no FAIL line`];
+    return failed.length > 0
+      ? failed
+      : [
+          `release gate exited ${status} with no FAIL line: ${lines.filter(Boolean).at(-1) ?? "no output"}`,
+        ];
   }
   return lines.some((line) => /^release_gate_placeholder_test: PASS\b/.test(line))
     ? []
