@@ -226,6 +226,13 @@ test("the covered files are every source file the coverage page cites", () => {
   ]) {
     assert.ok(page("rewards-banked-once").includes(`sketches/core-loop/src/${f}`), f);
   }
+  assert.deepEqual(
+    coveredFiles(
+      "`sketches/core-loop/src/core/flow.gd`\n\n## Sync history\n\n`sketches/core-loop/src/build/scrap_field.gd`\n",
+    ),
+    ["sketches/core-loop/src/core/flow.gd"],
+  );
+  assert.ok(!page("deferred-effects-safe").includes("sketches/core-loop/src/build/scrap_field.gd"));
 });
 
 const REPO = new URL("../../", import.meta.url);
@@ -295,6 +302,12 @@ test("the name check fails on a name no covered file holds, skips the sync histo
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+  assert.deepEqual(
+    citedNames(
+      "- `sketches/core-loop/src/core/profile.gd`: `profile.earn`, `dead()`, `ctx.flow.in_play()`\n",
+    ),
+    ["dead", "earn", "in_play"],
+  );
 });
 
 test("the rewards receipt checks the old-key route and two games, fails on a break in either, and names what it cannot see", () => {
