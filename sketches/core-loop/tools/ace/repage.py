@@ -71,13 +71,13 @@ def longest_page(path):
 
 def pcm_sha(path):
     out = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 's16le', '-'],
-                         capture_output=True, check=True).stdout
+                         capture_output=True, check=True, timeout=60).stdout
     return hashlib.sha256(out).hexdigest(), len(out)
 
 
 def repage(src, dst):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-c', 'copy', '-fflags', '+bitexact',
-                    '-map_metadata', '-1', '-page_duration', str(PAGE_USEC), '-f', 'ogg', str(dst)], check=True)
+                    '-map_metadata', '-1', '-page_duration', str(PAGE_USEC), '-f', 'ogg', str(dst)], check=True, timeout=60)
 
 
 def oggs(root):

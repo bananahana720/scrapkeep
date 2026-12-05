@@ -184,7 +184,7 @@ def render(arm,meshes,root,rows,out,pilot,draft=False):
         rig.render_view(cam,movie/f'{frame:04}.png','chase',2.5)
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-threads','2','-framerate','30',
         '-start_number','1','-i',str(movie/'%04d.png'),'-frames:v','34','-c:v','libx264','-threads','2',
-        '-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(out/'drop_land.mp4')],check=True)
+        '-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',str(out/'drop_land.mp4')],check=True,timeout=300)
 
 
 def main():

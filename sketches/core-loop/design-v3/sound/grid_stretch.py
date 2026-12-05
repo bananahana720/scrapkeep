@@ -44,7 +44,7 @@ def main():
                 continue
             out = args.out_dir / f"{name}-{args.target:g}bpm.wav"
             subprocess.run(["rubberband", "-q", "--fine", "-T", f"{args.target / bpm:.5f}",
-                            take["path"], str(out)], check=True)
+                            take["path"], str(out)], check=True, timeout=600)
             audio, sr = sf.read(out, always_2d=True)
             flux, rate = cut_loops.onset_envelope(audio.mean(axis=1), sr)
             report.append(dict(take=name, bpm_before=bpm, bpm_after=round(cut_loops.tempo(flux, rate, args.target * 0.93, args.target * 1.07), 2),

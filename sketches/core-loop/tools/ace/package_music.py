@@ -102,10 +102,10 @@ def segment(y, start, length):
 
 def encode(pcm, path):
     ints = np.clip(np.round(pcm * 32767.0), -32768, 32767).astype('<i2')
-    cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '2',
-           '-i', 'pipe:0', '-c:a', 'libvorbis', '-q:a', '6', '-fflags', '+bitexact', '-flags:a', '+bitexact',
-           '-map_metadata', '-1', '-page_duration', str(PAGE_USEC), str(path)]
-    subprocess.run(cmd, input=ints.tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '2',
+                    '-i', 'pipe:0', '-c:a', 'libvorbis', '-q:a', '6', '-fflags', '+bitexact', '-flags:a', '+bitexact',
+                    '-map_metadata', '-1', '-page_duration', str(PAGE_USEC), str(path)],
+                   input=ints.tobytes(), check=True, timeout=60)
 
 
 def stems_of(take_dir, take):

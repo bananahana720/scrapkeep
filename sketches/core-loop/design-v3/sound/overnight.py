@@ -93,8 +93,8 @@ def one(cue, root, score, ace, themes, strengths=STRENGTHS, tag=""):
     seconds = min(len(mono) / sr * bpm / read, 96.0)
     standing = work / f"{cue}-standing.wav"
     stretched = work / "stretched.wav"
-    run(["rubberband", "-q", "--fine", "-T", f"{bpm / read:.5f}", src, stretched])
-    run(["ffmpeg", "-v", "error", "-y", "-i", stretched, "-t", f"{seconds:.2f}", "-ar", "48000", standing])
+    run(["rubberband", "-q", "--fine", "-T", f"{bpm / read:.5f}", src, stretched], timeout=600)
+    run(["ffmpeg", "-v", "error", "-y", "-i", stretched, "-t", f"{seconds:.2f}", "-ar", "48000", standing], timeout=60)
     stretched.unlink()
     log(f"{cue}: standing read {read:.1f}, stretched to {bpm}, {seconds:.0f} s")
 

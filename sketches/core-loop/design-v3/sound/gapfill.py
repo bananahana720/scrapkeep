@@ -177,8 +177,8 @@ def source(root, tune):
         "m = x.mean(axis=1) if x.ndim > 1 else x; f, r = cut_loops.onset_envelope(m, sr); "
         "print(cut_loops.tempo(f, r, 80, 180))") % (str(HERE), str(src))], capture_output=True, text=True, check=True).stdout)
     tmp = out.with_suffix(".tmp.wav")
-    subprocess.run(["rubberband", "-q", "--fine", "-T", f"{bpm / read:.5f}", str(src), str(tmp)], check=True, capture_output=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-t", "64", "-ar", "48000", str(out)], check=True)
+    subprocess.run(["rubberband", "-q", "--fine", "-T", f"{bpm / read:.5f}", str(src), str(tmp)], check=True, capture_output=True, timeout=600)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-t", "64", "-ar", "48000", str(out)], check=True, timeout=60)
     tmp.unlink()
     return out
 
