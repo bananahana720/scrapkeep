@@ -19,6 +19,10 @@ const BEAM_ROOT := {
 static var _materials := {}
 
 
+static func reset_for_tests() -> void:
+	_materials.clear()
+
+
 static func build(kind: String, node: Node3D, to_world: Transform3D, ground := Callable(), anchor_y := INF) -> int:
 	var before := node.get_child_count()
 	match kind:

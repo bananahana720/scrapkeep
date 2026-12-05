@@ -83,6 +83,14 @@ const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
+const Boss := preload("res://src/boss/boss.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
+const SiteMarkers := preload("res://src/presentation/site_markers.gd")
+const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _recording_order := false
@@ -177,6 +185,24 @@ func _run() -> void:
 	MindDress.base_path = "res://missing_mind.glb"
 	MindDress.kit_path = "res://missing_mind_kit.glb"
 	MindHand.model_path = "res://missing_hand.glb"
+	MindHand._rim_masks[ImageTexture.new()] = ImageTexture.new()
+	Boss._pickup_materials["__probe__"] = StandardMaterial3D.new()
+	Combat._exposure_mesh = ArrayMesh.new()
+	Combat._exposure_material = ShaderMaterial.new()
+	Combat._arc_mark_mesh = ArrayMesh.new()
+	Foreman._sync_ring_mesh = ArrayMesh.new()
+	Foreman._sync_ring_material = StandardMaterial3D.new()
+	BallLooks._shaders["__probe__"] = Shader.new()
+	BallLooks._inside[ArrayMesh.new()] = 0.5
+	BallLooks._enamels[ArrayMesh.new()] = Color.WHITE
+	BallLooks._canopy_material = ShaderMaterial.new()
+	CompanionBody._painted_materials["__probe__"] = StandardMaterial3D.new()
+	LandmarkProxy._materials["__probe__"] = StandardMaterial3D.new()
+	SiteMarkers._materials["__probe__"] = StandardMaterial3D.new()
+	SiteMarkers._meshes["__probe__"] = BoxMesh.new()
+	WorldFxKit._materials["__probe__"] = ShaderMaterial.new()
+	InkOutline._shaders["__probe__"] = Shader.new()
+	Threat.Painter._stripes["__probe__"] = ImageTexture.new()
 	SpillwayScenery.prop_shader_path = "res://missing_prop.gdshader"
 	SpillwayScenery._prop_shaders["res://missing_prop.gdshader"] = Shader.new()
 	SpillwayScenery._prop_warnings["res://missing_prop.gdshader"] = true
@@ -359,6 +385,22 @@ func _run() -> void:
 		and PaletteMaterials._sky_waiting.is_empty() and PaletteMaterials._sky_out.is_empty() and PaletteMaterials._hdri_sky == null)
 	t.check("processed tweens are killed on reset", get_processed_tweens().all(func(tw): return not tw.is_valid()))
 	t.check("user://test-<pid> is cleared on reset", not FileAccess.file_exists(marker_path))
+	t.check("Boss.reset_for_tests drops its pickup materials", Boss._pickup_materials.is_empty())
+	t.check("Combat.reset_for_tests drops its exposure mesh, exposure material and arc mark mesh",
+		Combat._exposure_mesh == null and Combat._exposure_material == null and Combat._arc_mark_mesh == null)
+	t.check("Foreman.reset_for_tests drops its sync ring mesh and material",
+		Foreman._sync_ring_mesh == null and Foreman._sync_ring_material == null)
+	t.check("BallLooks.reset_for_tests drops its shaders, inside shares, enamels and canopy material",
+		BallLooks._shaders.is_empty() and BallLooks._inside.is_empty() and BallLooks._enamels.is_empty()
+		and BallLooks._canopy_material == null)
+	t.check("CompanionBody.reset_for_tests drops its painted materials", CompanionBody._painted_materials.is_empty())
+	t.check("LandmarkProxy.reset_for_tests drops its materials", LandmarkProxy._materials.is_empty())
+	t.check("SiteMarkers.reset_for_tests drops its materials and meshes",
+		SiteMarkers._materials.is_empty() and SiteMarkers._meshes.is_empty())
+	t.check("WorldFxKit.reset_for_tests drops its materials", WorldFxKit._materials.is_empty())
+	t.check("InkOutline.reset_for_tests drops its shaders", InkOutline._shaders.is_empty())
+	t.check("MindHand.reset_for_tests drops its rim masks", MindHand._rim_masks.is_empty())
+	t.check("Threat.reset_for_tests drops its painter stripes", Threat.Painter._stripes.is_empty())
 
 	t.check("Comfort.reduced_motion resets to false", not Comfort.reduced_motion)
 	t.near("Comfort.motion_scale() resets to 1.0", Comfort.motion_scale(), 1.0)

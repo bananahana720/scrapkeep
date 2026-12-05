@@ -135,6 +135,7 @@ static func reset_for_tests() -> void:
 	Painter.materials_built = 0
 	Painter._warmed = false
 	Painter._hazard_stripe = null
+	Painter._stripes.clear()
 
 
 static func striped() -> bool:

@@ -100,6 +100,14 @@ const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
+const Boss := preload("res://src/boss/boss.gd")
+const Combat := preload("res://src/combat/combat.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
+const SiteMarkers := preload("res://src/presentation/site_markers.gd")
+const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -298,6 +306,14 @@ func _reset() -> void:
 	MusicEngine.reset_for_tests()
 	MusicPrebake.reset_for_tests()
 	VoiceSynth.reset_for_tests()
+	Boss.reset_for_tests()
+	Combat.reset_for_tests()
+	Foreman.reset_for_tests()
+	BallLooks.reset_for_tests()
+	CompanionBody.reset_for_tests()
+	LandmarkProxy.reset_for_tests()
+	SiteMarkers.reset_for_tests()
+	WorldFxKit.reset_for_tests()
 
 
 static func _clear_dir(path: String) -> void:

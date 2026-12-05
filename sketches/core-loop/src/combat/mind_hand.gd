@@ -30,6 +30,7 @@ static var _rim_masks := {}
 
 static func reset_for_tests() -> void:
 	model_path = MODEL
+	_rim_masks.clear()
 
 var habit := ""
 var braced_kinds: Array = []

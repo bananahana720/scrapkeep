@@ -2839,6 +2839,12 @@ static var _exposure_mesh: ArrayMesh
 static var _exposure_material: ShaderMaterial
 
 
+static func reset_for_tests() -> void:
+	_exposure_mesh = null
+	_exposure_material = null
+	_arc_mark_mesh = null
+
+
 func cannon_set_piece_hit(enemy: Node3D, damage: float, at: Vector3, landing: bool, mortar: bool, budget: Dictionary) -> float:
 	if is_warden(enemy):
 		if landing and enemy.staggered():

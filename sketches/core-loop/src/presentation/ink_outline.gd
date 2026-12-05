@@ -166,6 +166,7 @@ static func reset_for_tests() -> void:
 	_inks.clear()
 	_lifts.clear()
 	_stripped.clear()
+	_shaders.clear()
 
 
 static func role_for(kind: String) -> String:

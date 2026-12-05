@@ -90,6 +90,10 @@ void fragment() {
 static var _materials := {}
 
 
+static func reset_for_tests() -> void:
+	_materials.clear()
+
+
 static func facing_of(shape: String) -> int:
 	match shape:
 		"streak":

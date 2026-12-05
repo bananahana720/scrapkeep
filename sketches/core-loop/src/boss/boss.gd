@@ -32,6 +32,11 @@ const RESCUE_CLEAR := 14.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 
+
+static func reset_for_tests() -> void:
+	_pickup_materials.clear()
+
+
 var ctx
 var state := IDLE
 var phase := 0
