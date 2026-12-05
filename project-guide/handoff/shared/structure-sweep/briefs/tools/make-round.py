@@ -133,6 +133,8 @@ for unit, u in UNITS.items():
 for unit, u in UNITS.items():
     text = HEAD.format(unit=unit, base=BASE, long=LONG, standing=STANDING, **u)
     assert "in that same call" not in text, f"{unit}: a brief may not tell the writer to add --test to the qualifying call (mistake 7); name left-out tests in a separate extra call"
+    bare = re.findall(r"--test [\w*.-]+ (?!--)[a-z][\w*.-]*_test\b", text)
+    assert not bare, f"{unit}: sketch:fast takes one name per --test (mistake 7); write --test before each of {bare}"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
     path.write_text(text)
     print(path.name, len(text.split()), "words")
