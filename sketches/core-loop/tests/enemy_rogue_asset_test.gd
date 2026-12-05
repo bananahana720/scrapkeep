@@ -22,6 +22,7 @@ func _check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	game.ctx.calm = true
+	_check(Rogue.MODELS.has_all(Rogue.ROWS.keys()) and Rogue.ROWS.has_all(Rogue.MODELS.keys()), "every rogue row has a model and every model a row")
 	for kind in Rogue.ROWS:
 		var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 		rogue.set_physics_process(false)
