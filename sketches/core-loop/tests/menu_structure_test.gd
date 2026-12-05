@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
 const FEEL_ROWS := ["music", "effects", "shake", "hitstop", "ceremony"]
@@ -17,11 +18,6 @@ var _quits := 0
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
 
 
 func _texts(node: Node, found: Array = []) -> Array:
@@ -57,7 +53,7 @@ func _real_esc() -> void:
 		event.pressed = down
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_game.test_mode = true
 
 
@@ -74,7 +70,7 @@ func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var screens = _game.screens
 	screens.prologue_enabled = false
 	_game.ctx.calm = true
@@ -93,22 +89,22 @@ func _run() -> void:
 	screens._on_flow_changed("title")
 
 	screens.toggle_settings()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the title's Settings holds no restating heading", screens._settings.visible and _restating(screens, "settings") == [], str(_texts(screens)))
 	screens.toggle_settings()
 	screens.toggle_help()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Help holds no HOW TO PLAY heading", screens.help_open() and _restating(screens, "help") == [], str(_texts(screens)))
 	screens.toggle_help()
 	screens.toggle_achievements()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Achievements holds no ACHIEVEMENTS heading", not _holds(screens, "ACHIEVEMENTS"), str(_texts(screens)))
 	_t.check("Achievements' Back wears Esc from the title", _wears_esc(screens._achievements.back), screens._achievements.back.key)
 	_t.eq("Achievements holds no restating heading", _restating(screens, "achievements"), [])
 	screens.toggle_achievements()
 	screens._walking = true
 	screens.toggle_achievements()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Achievements' Back wears Esc from the camp walk", _wears_esc(screens._achievements.back), screens._achievements.back.key)
 	screens.toggle_achievements()
 	var page := PanelContainer.new()
@@ -116,12 +112,12 @@ func _run() -> void:
 	own.text = "Dispatch box"
 	page.add_child(own)
 	screens.open_walk_page(page)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("a station page stands alone, with no CAMP heading over it", _holds(screens, "Dispatch box") and _restating(screens, "walk_page") == [], str(_texts(screens)))
 	screens.close_walk_page()
 	screens._walking = false
 	_game.flow.open_class_select()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("pilot select holds no Choose your pilot heading but keeps the voice line",
 		not _holds(screens, "Choose your pilot") and _holds(screens, Screens.PILOT_LINE), str(_texts(screens)))
 	_t.eq("its footer is the Enter cap and start", screens._footer.text(), "Enter start")
@@ -129,16 +125,16 @@ func _run() -> void:
 
 	_game.flow.show_title()
 	_game.flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.pick_pilot(0)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	screens._on_flow_changed("dead")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the death screen says New run and Choose pilot", _holds(screens, "New run") and _holds(screens, "Choose pilot")
 		and not _holds(screens, "Restart run") and not _holds(screens, "Run again"), str(_texts(screens)))
 	_t.eq("Choose pilot wears C on the death screen", screens.button_for("class").key, "key_c")
 	screens._on_flow_changed("summary")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the summary says New run, never Run again", _holds(screens, "New run") and not _holds(screens, "Run again")
 		and not _holds(screens, "Restart run"), str(_texts(screens)))
 	_t.eq("Choose pilot wears C on the summary too", screens.button_for("class").key, "key_c")
@@ -165,7 +161,7 @@ func _run() -> void:
 	var title_pages = screens._settings
 	screens._on_flow_changed("title")
 	screens.toggle_settings()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	title_pages.row("music").set_level(0.3)
 	_t.near("the title's Music row stores the level", float(_game.settings_store().volumes.get("Music", -1.0)), 0.3)
 	menu.settings_page().refresh()
@@ -187,18 +183,18 @@ func _run() -> void:
 
 	title_pages.show_page(0)
 	title_pages.row("fullscreen").grab_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("no helper while another row has focus", title_pages.helper_text(), "")
 	title_pages.row("frame_smoothing").grab_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	var smoothing: String = title_pages.helper_text()
 	_t.check("Frame smoothing shows a helper of at most eight words", smoothing != "" and smoothing.split(" ").size() <= 8, smoothing)
 	title_pages.row("wide_picture").grab_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	var wide: String = title_pages.helper_text()
 	_t.check("Wide picture shows its own helper of at most eight words", wide != "" and wide != smoothing and wide.split(" ").size() <= 8, wide)
 	title_pages.row("fullscreen").grab_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("the helper leaves with the focus", title_pages.helper_text(), "")
 
 	title_pages.show_page(3)
@@ -220,11 +216,11 @@ func _run() -> void:
 	screens.toggle_settings()
 	_game.flow.show_title()
 	_game.flow.open_class_select()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _real_esc()
 	_t.check("Esc on pilot select goes back to the title and the game runs on", _game.flow.state_name() == "title", _game.flow.state_name())
 	_game.flow._set_state(_game.flow.DEAD)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("the death screen is up", screens._state, "dead")
 	await _real_esc()
 	_t.check("Esc on the death screen opens the camp, as the summary's Esc does", screens.camp_open() and _game.flow.state_name() == "title", _game.flow.state_name())
@@ -234,9 +230,9 @@ func _run() -> void:
 	_game.flow.show_title()
 	_game.flow.press_start()
 	_game.pick_pilot(0)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_game.flow._set_state(_game.flow.SUMMARY)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.summary_latched = false
 	var panel = _game.workshop().companion_panel
 	panel._open = true
@@ -244,11 +240,11 @@ func _run() -> void:
 	_t.eq("C does nothing on the summary while the companion panel is open", screens._state, "summary")
 	panel._open = false
 	screens._input(_key(KEY_C))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("C chooses a pilot on the summary once the panel is shut", _game.flow.state_name() == "class_select", _game.flow.state_name())
 
 	_game.flow.show_title()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("the title reads SCRAPKEEP", screens._title.text, Screens.TITLE)
 	_t.check("the sitting tag is off the title", not "SITTING" in screens._title.text)
 	var menu_dev = _game.get_node("PauseMenu")
@@ -265,10 +261,10 @@ func _run() -> void:
 	quit.pressed.connect(func(): _quits += 1)
 	_t.check("nothing is focused on a fresh title", not quit.has_focus())
 	screens._input(_key(KEY_ESCAPE))
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("Esc on the title focuses Quit and does not quit", quit.has_focus() and _quits == 0, "quits %d" % _quits)
 	screens._input(_key(KEY_ESCAPE))
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("a second Esc does not quit either", quit.has_focus() and _quits == 0 and _game.flow.state_name() == "title", "quits %d" % _quits)
 	screens._input(_key(KEY_ENTER))
 	_t.check("Enter on the focused Quit takes the quit path", _quits == 1, "quits %d" % _quits)
@@ -278,5 +274,5 @@ func _run() -> void:
 
 func quit_and_report() -> void:
 	_game.free()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	quit(_t.verdict())

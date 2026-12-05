@@ -8,6 +8,7 @@ const Arena := preload("res://src/boss/arena.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Site := preload("res://src/world/rescue_site.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const YARD_GLB := "res://assets/models/bosses/arena_bowl_yard.glb"
 const YARD_RECIPE := "res://tools/blender/bosses/arena_bowl_yard.py"
@@ -36,15 +37,10 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _run() -> void:
 	while game.flow == null:
 		await physics_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
 	_stands_rows()
@@ -146,7 +142,7 @@ func _camp() -> void:
 	profile.unlock_pilot("runner_gunner")
 	profile.unlock_pilot("tally")
 	game.screen_key(KEY_K)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var hub = game.camp_hub
 	t.check("K enters the camp walk", hub.walking and hub.built)
 	var board: Node3D = hub.piece("camp_shift_board")
@@ -180,14 +176,14 @@ func _camp() -> void:
 	t.check("a silent call (another caller still talking) leaves the plate still", quiet.calls.size() == 1 and tile.visible and not tile.talking())
 	hub._end_quip(true)
 	hub.leave_walk()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _bowl() -> void:
 	Harness.start_run(game)
 	game.run.set_max_hp(999999.0)
 	Harness.enter(game, Vector3(18, 0, 0))
-	await _frames(30)
+	await Frames.wait(process_frame, 30)
 	var yard = game.boss.arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	t.check("the bowl has its Fleet yard", yard != null)
 	if yard == null:

@@ -8,6 +8,7 @@ const Profile := preload("res://src/core/profile.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://summary_chase_test/"
 const PATH := DIR + "run.json"
@@ -31,16 +32,11 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _on_summary()
 	_game.free()
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _fresh() -> Profile:
@@ -92,11 +88,11 @@ func _reading() -> void:
 func _on_summary() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(10)
+	await Frames.wait(process_frame, 10)
 	_game.combat.heft_override = 0.05
 	_game.flow._engage()
 	_game.run.damage(9999.0, "warden")
-	await _frames(6)
+	await Frames.wait(process_frame, 6)
 	var screens = _game.screens
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	var codex = _game.ctx.codex
@@ -120,6 +116,6 @@ func _on_summary() -> void:
 	_t.check("the row fits the narrowest screen", screens._comic_row.get_combined_minimum_size().x <= Screens.NARROW_W - 2.0 * Screens.SIDE,
 		"%.0f px" % screens._comic_row.get_combined_minimum_size().x)
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("a new run takes the plate down", screens.chase_text(), "")
 	_game.combat.heft_override = -1.0

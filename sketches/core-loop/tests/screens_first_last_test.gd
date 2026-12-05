@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("screens_first_last_test")
 
@@ -18,23 +19,18 @@ func _primary(button: Button) -> bool:
 	return button.has_meta("primary") or box.bg_color == Palette.AMBER
 
 
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
-
-
 func _run() -> void:
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var screens = game.screens
 	screens.prologue_enabled = false
 	game.ctx.calm = true
 	game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
 	screens._on_flow_changed("title")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var start: Button = screens.button_for("start")
 	_t.check("UI1-1 Start is the primary button", start != null and start.has_meta("primary") and _primary(start)
 		and (start.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Palette.AMBER)
@@ -58,11 +54,10 @@ func _run() -> void:
 	game.dev = was_dev
 
 	game.flow.press_start()
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	var cards: Array = screens.class_cards()
 	root.gui_release_focus()
-	for i in 40:
-		await process_frame
+	await Frames.wait(process_frame, 40)
 	_t.eq("UI1-2 six cards", cards.size(), 6)
 	_t.eq("UI1-2 the footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.check("UI1-2 the footer shows", screens._footer.visible)
@@ -72,7 +67,7 @@ func _run() -> void:
 		_t.check("UI1-2 all six cards share one %s baseline" % row[0], ys.all(func(y): return y == ys[0]), str(ys))
 
 	game.flow.choose_class(1)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
 	game.hud._step_ach(0.1)
@@ -99,7 +94,7 @@ func _run() -> void:
 	for step in 15:
 		seq.elapsed = Sequence.WORLD_SECONDS * 3.0 + step * Sequence.CREDITS_SECONDS / 15.0
 		seq.advance(0.0)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		if not is_instance_valid(seq):
 			_t.check("UI1-3 the ending stays open through credits step %d" % step, false, "the sequence was freed mid-roll")
 			break

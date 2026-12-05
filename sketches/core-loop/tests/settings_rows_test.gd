@@ -5,6 +5,7 @@ const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Radio := preload("res://src/core/radio.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const TOGGLES := {"fullscreen": "fullscreen", "reduced_motion": "reduced_motion", "reduce_flashes": "reduce_flashes",
 	"frame_smoothing": "frame_smoothing", "wide_picture": "wide_picture"}
@@ -15,11 +16,6 @@ var _game
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
 
 
 func _texts(node: Node, found: Array = []) -> Array:
@@ -58,7 +54,7 @@ func _scan(host: String, page) -> void:
 	page.refresh()
 	for index in page.PAGES.size():
 		page.show_page(index)
-		await _frames(1)
+		await Frames.wait(process_frame, 1)
 		var found := _texts(page)
 		_t.eq("%s, %s tab: no drawn text holds a colon" % [host, page.PAGES[index]], _colons(found), [])
 		_t.check("%s, %s tab: the scan reads rows (%d texts)" % [host, page.PAGES[index], found.size()], found.size() >= 3)
@@ -69,7 +65,7 @@ func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var file: String = _game.storage_dir.path_join(SettingsStore.FILE)
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
@@ -93,20 +89,20 @@ func _run() -> void:
 
 	screens._on_flow_changed("title")
 	screens.toggle_settings()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var hosts := {"title": screens._settings, "pause": menu.settings_page()}
 	await _scan("title", screens._settings)
 	screens.toggle_settings()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	menu.open()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	menu.press("settings")
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	await _scan("pause", menu.settings_page())
 	menu.close()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 	for host in hosts:
 		var page = hosts[host]
@@ -153,7 +149,7 @@ func _run() -> void:
 		_t.eq("%s: Music reads four steps of ten" % host, _read(page, "music")["value"], "4")
 
 	menu.open()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	var radio = _game.radio_deck.radio
 	_t.check("the pause menu's Radio pip is the radio", _follows(menu.read("radio") if menu.has_method("read") else {"pip": -1, "value": ""}, radio.station != Radio.OFF), str(menu.row("radio").text))
 	menu.press("radio")
@@ -162,7 +158,7 @@ func _run() -> void:
 	_t.check("and back on, filled", radio.station != Radio.OFF and _follows(menu.read("radio"), true))
 	_t.eq("the pause column rows hold no colon", _colons(_texts(menu.row("breath")) + _texts(menu.row("radio"))), [])
 	menu.close()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 	var old := {"volumes": {"Music": 0.3}, "comfort": {"fullscreen": 0.0, "quality": 1.0, "reduced_motion": 1.0,
 		"reduce_flashes": 0.0, "frame_smoothing": 0.0, "wide_picture": 1.0}, "look": {"invert_y": 1.0, "stick_sensitivity": 3.25, "aim_assist": 0.75}}

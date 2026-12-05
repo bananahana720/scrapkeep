@@ -3,6 +3,7 @@ extends SceneTree
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://alpha_retry_continue_test/"
 const PATH := DIR + "run.json"
@@ -38,11 +39,6 @@ func _boot():
 	return game
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _disk() -> Dictionary:
 	return RunStore.new(PATH).load()
 
@@ -58,12 +54,12 @@ func _kill() -> void:
 func _start_run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _run() -> void:
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var stages = _game.ctx.stages
 	var first: int = stages.first_of(1)
 	var last: int = stages.last_of(1)
@@ -102,7 +98,7 @@ func _run() -> void:
 	_game.free()
 
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var offered: bool = _game.flow.continue_ready
 	var resumed: bool = _game.flow.resume_run()
 	var back := {
@@ -120,7 +116,7 @@ func _run() -> void:
 
 	_game.free()
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _start_run()
 	_game.flow.enter_stage(last, Vector3(0.0, 0.0, 14.0), false)
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
@@ -131,7 +127,7 @@ func _run() -> void:
 	_game.free()
 
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_report("arena death ends the run, nothing to continue", in_arena and arena_over and not _game.flow.continue_ready and doc_after_death.is_empty() \
 			and not _game.flow.resume_run(),
 		"in arena %s, summary after death %s; store after %s; Continue offered %s" % [in_arena, arena_over, doc_after_death, _game.flow.continue_ready])

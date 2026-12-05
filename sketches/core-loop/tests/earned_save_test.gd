@@ -5,6 +5,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
 const Items := preload("res://src/build/items.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://earned_save_test/"
 const PATH := DIR + "run.json"
@@ -34,15 +35,10 @@ func _boot():
 	return game
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _start_run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _disk() -> Dictionary:
@@ -84,7 +80,7 @@ func _kill_twice(label: String, armour: bool) -> void:
 
 func _run() -> void:
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_d_part()
 
 	await _start_run()
@@ -94,13 +90,13 @@ func _run() -> void:
 
 	await _kill_twice("plain damage", false)
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("a new run starts with the save unspent", not _game.run.death_save_spent and _game.flow.state_name() == "stage",
 		"spent %s, flow %s" % [_game.run.death_save_spent, _game.flow.state_name()])
 	await _kill_twice_again("armour damage", true)
 
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_with_save(false)
 	_game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
 	_game.run.damage(9999.0, "test")
@@ -111,7 +107,7 @@ func _run() -> void:
 	_game.free()
 
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var offered: bool = _game.flow.continue_ready
 	var resumed: bool = _game.flow.resume_run()
 	_t.check("Continue keeps the save spent", offered and resumed and _game.run.death_save_spent and _game.run.parts.has("spare_frame"),
@@ -121,7 +117,7 @@ func _run() -> void:
 	_t.check("the resumed run's next death ends it", _game.flow.state_name() == "summary", "flow %s" % _game.flow.state_name())
 
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var profile = _game.ctx.profile
 	_game.run.death_save_spent = true
 	_game.run.retries = 0

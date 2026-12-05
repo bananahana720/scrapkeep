@@ -8,6 +8,7 @@ const LaunchCard := preload("res://src/ui/launch_card.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -25,11 +26,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _bubble():
 	return _game.get_node("Workshop").bubble
 
@@ -44,9 +40,9 @@ func _moss_up() -> bool:
 
 func _start_run() -> void:
 	_game.flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.choose_class(0)
 	_game.player.source = Intent.Scripted.new()
 
@@ -54,12 +50,12 @@ func _start_run() -> void:
 func _take_run() -> void:
 	var take = _game.launch_take
 	_game.flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.presentation.flourish.stop_all()
 	_game.hud.clear_achievement_toasts()
 	_game.hud.launch_card.visible = false
 	_game.flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.screen_key(KEY_1)
 	take.set_process(false)
 	while take.phase in [LaunchTake.WIND, LaunchTake.COVER]:
@@ -78,7 +74,7 @@ func _end_take() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.screens.prologue_enabled = false
 	var flow = _game.flow
@@ -94,43 +90,43 @@ func _run() -> void:
 		"colour %s contrast %.1f (base tint %.1f), outline %d, size %d" % [LaunchCard.word_colour(tint).to_html(false), LaunchCard.contrast(LaunchCard.word_colour(tint), ink), LaunchCard.contrast(tint, ink), LaunchCard.TEXT_OUTLINE, LaunchCard.FONT])
 
 	await _start_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var cold_open: bool = flourish.playing and flourish.id == "cold_open"
 	var under_card: bool = _moss_up()
 	flourish.stop_all()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("B1 a run that does not come through the take has no opening: the cold open starts with the stage and Moss's hello follows its words",
 		not opening.live and cold_open and not under_card and _moss_up() and _turns.is_empty()
 			and not opening.waits("title") and not opening.waits("plate"),
 		"live %s, flourish %s, Moss under the card %s and after it %s, turns %s" % [opening.live, flourish.id, under_card, _moss_up(), _turns])
 
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	flow.choose_class(0)
 	paused = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	flourish.stop_all()
 	_bubble()._process(0.0)
 	var hushed: bool = flow.in_stage() and not opening.live and not _game.presentation.reading() and not _moss_up()
 	paused = false
 	_game.player.set_velocity_now(Vector3.ZERO)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("P1 without the take, Moss holds his hello while a screen pauses the drop", hushed and _moss_up(), "held %s, then Moss %s" % [hushed, _moss_up()])
 
 	_game.bot_driven = false
 	var take = _game.launch_take
 	take.force_live = true
 	await _take_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("T1 under the take's panel the title has not begun", take.busy() and flow.in_stage() and opening.live and opening.turn() == ""
 			and not flourish.playing and not hud.launch_card.showing() and not _moss_up(),
 		"take busy %s, turn '%s', flourish %s, stage card %s" % [take.busy(), opening.turn(), flourish.playing, hud.launch_card.showing()])
 	hud.take_found("Lights On, Late Set", "Moss's Back Room", "b-side")
 	await _end_take()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("T2 the panel gone, the stage card and the cold open start", opening.turn() == "title" and flourish.playing and flourish.id == "cold_open"
 			and not flourish.short and hud.launch_card.showing(),
 		"turn '%s', flourish %s short %s, stage card %s" % [opening.turn(), flourish.id, flourish.short, hud.launch_card.showing()])
@@ -138,18 +134,18 @@ func _run() -> void:
 
 	_game.player.set_velocity_now(Vector3.ZERO)
 	flourish.advance(flourish.length() + 0.1)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("M2 the cold open read, Moss says his hello", opening.turn() == "moss" and _moss_up() and not _plate_up(),
 		"turn '%s', Moss %s, plate %s" % [opening.turn(), _moss_up(), _plate_up()])
 	_t.check("U1 the plate and the tips wait for Moss", opening.waits("plate") and opening.waits("tip"), "")
 
 	_bubble().dismiss_exchange()
 	opening.step(Opening.MOSS_MIN + 0.1)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var held: bool = opening.live and not opening.waits("tip") and opening.waits("plate") and not _plate_up()
 	_game.player.set_velocity_now(Vector3(6.0, 0.0, 0.0))
 	opening.step(Opening.PLATE_AFTER + 0.1)
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	_t.check("U2 the plate waits for the ball to roll, then comes up and the opening is over", held and not opening.live and _plate_up(),
 		"held %s, live %s, plate %s" % [held, opening.live, _plate_up()])
 	_t.eq("O1 the turns came in order, each once", _turns, Opening.VOICES)
@@ -158,7 +154,7 @@ func _run() -> void:
 	await _take_run()
 	take.finished.connect(func(): paused = true, CONNECT_ONE_SHOT)
 	await _end_take()
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	var holds: bool = not take.busy() and opening.live and opening.turn() == "" and not flourish.playing and not hud.launch_card.showing() and not _moss_up()
 	paused = false
 	_game.player.set_velocity_now(Vector3.ZERO)
@@ -194,11 +190,11 @@ func _run() -> void:
 		"stamp seen %s, frames with both up %d, rectangles overlapping %d, Moss up 3 frames in %s" % [stamp_seen, together, overlap, moss_during_stamp])
 	_t.eq("S3 the ball answers the player on the frame the drop releases, as on the base", control_at, 0)
 	print("S2 frames from the drop's release to the ball's first control: %d (physics frames; stage card up %s)" % [control_at, hud.launch_card.showing()])
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	_t.check("S1 the short cold open: Moss speaks once the stamp is off, with the opening on his turn", flourish.short and opening.turn() == "moss" and _moss_up(),
 		"short %s, turn '%s', Moss %s" % [flourish.short, opening.turn(), _moss_up()])
 	hud.take_found("Cable Reach", "Moss's Back Room")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var waiting: bool = opening.live and opening.waits("plate")
 	_game.events.warden_engaged.emit(1)
 	_t.check("W1 a Warden fight ends the opening, and every voice has heard its turn", waiting and not opening.live and not opening.waits("plate")
@@ -207,23 +203,23 @@ func _run() -> void:
 	_turns.clear()
 	flourish.stop_all()
 	await _take_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var holding: bool = opening.live and opening.waits("title") and not flourish.playing and not _moss_up()
 	flow.new_run()
 	_game.player.source = Intent.Scripted.new()
 	_game.player.set_velocity_now(Vector3.ZERO)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("R1 a restart while the opening holds everything goes straight in", holding and not opening.live and _turns.is_empty()
 			and flourish.playing and flourish.id == "cold_open" and hud.launch_card.showing() and not (flourish.reading() and _moss_up()),
 		"holding %s, live %s, turns %s, flourish %s, stage card %s, Moss %s while the cold open reads %s" % [holding, opening.live, _turns, flourish.id, hud.launch_card.showing(), _moss_up(), flourish.reading()])
 	flourish.advance(flourish.length() + 0.1)
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	_t.check("R1b the restart's cold open read, Moss follows it", not flourish.playing and _moss_up(), "flourish %s, Moss %s" % [flourish.playing, _moss_up()])
 	await _end_take()
 
 	opening.begin()
 	var begun: bool = opening.live
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("V1 an opening begun for a run the flow refused ends on the next frame", begun and not opening.live, "begun %s, live %s" % [begun, opening.live])
 	take.force_live = false
 	take.set_process(true)

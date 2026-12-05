@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Profile := preload("res://src/core/profile.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("companion_persist_test")
 var _game
@@ -15,11 +16,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _doc(owned: Array, seated: Array) -> Dictionary:
@@ -34,29 +30,29 @@ func _doc(owned: Array, seated: Array) -> Dictionary:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var flow = _game.flow
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_game.tuning.set_option("companion_stub", "on")
 	flow.press_start()
 	flow.choose_class(1)
-	await _frames(20)
+	await Frames.wait(process_frame, 20)
 	var stub := ["primer_coil", "ram_prow", "escape_vent"]
 	var want := _doc(stub, ["primer_coil", "ram_prow"])
 	_game.run.damage(99999.0, "test")
-	await _frames(12)
+	await Frames.wait(process_frame, 12)
 	_t.eq("dead", flow.state_name(), "dead")
 	_game.run.companion = want
 	flow._end_run(false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("run ended", flow.state_name(), "summary")
 	_t.eq("profile took the companion", _game.ctx.profile.companion(), want)
 	var disk := Profile.new(_game.ctx.profile.path)
 	disk.load_profile()
 	_t.eq("a fresh profile from disk holds it", disk.companion(), want)
 	flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_t.eq("new run carries the pieces and the assembly", _game.run.companion, want)
 	_game.queue_free()
 	quit(_t.verdict())

@@ -8,6 +8,7 @@ const CampRing := preload("res://src/world/camp_ring.gd")
 const Sandbox := preload("res://src/world/camp_sandbox.gd")
 const MetRecord := preload("res://src/core/met_record.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("camp_ring_test")
 var _kills := 0
@@ -85,7 +86,7 @@ func _ring() -> void:
 	ring.count.rule = short
 	_t.check("the post starts count 1", ring.running() and ring.count.count == 1 and ring.board.text == "1", ring.board.text)
 	var first: Array = SurvivalCount.new(1, "ring").pack(1)
-	await _frames(int(ceil(first.size() * 0.4 * 60.0)) + 20)
+	await Frames.wait(physics_frame, int(ceil(first.size() * 0.4 * 60.0)) + 20)
 	_t.eq("count 1's machines climb in, met or not", sandbox.live_count(), first.size())
 	_t.eq("standing a machine in the ring is not meeting it", MetRecord.met_kinds(game.ctx.profile, Sandbox.kinds()), met_before)
 	var fenced := true
@@ -97,14 +98,14 @@ func _ring() -> void:
 
 	for enemy in sandbox.live.duplicate():
 		enemy.queue_free()
-	await _frames(4)
+	await Frames.wait(physics_frame, 4)
 	_t.check("an empty floor clears the count", ring.count.cleared == 1 and ring.count.gate_open, "cleared %d" % ring.count.cleared)
-	await _frames(8)
+	await Frames.wait(physics_frame, 8)
 	_t.check("the lamp on the post is lit", ring.get("_lamp") != null and ring._lamp.is_visible_in_tree(), "lamp")
 	_t.check("the next count climbs in on its own", ring.count.count == 2 and ring.board.text == "2" and (sandbox.live_count() > 0 or not ring._owed.is_empty()), ring.board.text)
 
 	sandbox.hurt(1000.0)
-	await _frames(3)
+	await Frames.wait(physics_frame, 3)
 	_t.check("a wreck ends the ring", not ring.running(), "wreck")
 	_t.eq("the last count cleared is the pilot's best", ring.best(), 1)
 	_t.eq("the quiet board shows it", ring.board.text, "BEST 1")
@@ -113,16 +114,16 @@ func _ring() -> void:
 	await _put(game, yard + Vector3.UP * 1.5)
 	ring.begin()
 	sandbox.open_picker()
-	await _frames(3)
+	await Frames.wait(physics_frame, 3)
 	_t.check("opening the call box ends the ring", sandbox.page_open and not ring.running(), "page")
 	sandbox._close_page()
-	await _frames(2)
+	await Frames.wait(physics_frame, 2)
 	_t.eq("and no count is cleared by it", ring.best(), 1)
 
 	ring.begin()
-	await _frames(40)
+	await Frames.wait(physics_frame, 40)
 	sandbox.clear()
-	await _frames(3)
+	await Frames.wait(physics_frame, 3)
 	_t.check("a yard emptied without kills ends the ring", not ring.running(), "clear()")
 	_t.eq("and that clears no count either", ring.best(), 1)
 
@@ -130,13 +131,13 @@ func _ring() -> void:
 	var strong: Node3D = sandbox.stand("mag_trapper", yard + Vector3(-6.0, 0.0, 0.0), 2.0)
 	_t.check("a stronger machine has more health", strong.max_hp > plain.max_hp * 1.9, "%.0f against %.0f" % [strong.max_hp, plain.max_hp])
 	sandbox.clear()
-	await _frames(2)
+	await Frames.wait(physics_frame, 2)
 
 	await _put(game, yard + Vector3.UP * 1.5)
 	ring.begin()
 	_t.check("the post starts it again", ring.running(), "again")
 	await _put(game, yard + Vector3(60.0, 1.5, 0.0))
-	await _frames(3)
+	await Frames.wait(physics_frame, 3)
 	_t.check("leaving the yard ends the ring", not ring.running() and sandbox.live_count() == 0, "left")
 	_t.eq("no count cleared leaves the best alone", ring.best(), 1)
 	_t.check("the ring is no run: no kill, no death", _kills == 0 and _deaths == 0, "%d kills %d deaths" % [_kills, _deaths])
@@ -144,11 +145,6 @@ func _ring() -> void:
 	await physics_frame
 	game.queue_free()
 	await process_frame
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await physics_frame
 
 
 func _put(game, at: Vector3) -> void:

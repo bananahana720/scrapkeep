@@ -11,6 +11,7 @@ const CampTrial := preload("res://src/world/camp_trial.gd")
 const CampSandbox := preload("res://src/world/camp_sandbox.gd")
 const MetRecord := preload("res://src/core/met_record.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const STATIONS := [
 	{"id": "lockers", "key": KEY_C, "label": "Customize"},
@@ -34,16 +35,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _physics(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
 func _put_in(id: String) -> void:
 	var centre: Vector3 = _hub.zone_position(id)
 	var toward: Vector3 = _hub.root.global_position - centre
@@ -52,7 +43,7 @@ func _put_in(id: String) -> void:
 	at.y = 1.3
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
-	await _physics(4)
+	await Frames.wait(physics_frame, 4)
 
 
 func _open(id: String) -> bool:
@@ -86,13 +77,13 @@ func _close(id: String) -> void:
 			_game.screen_key(KEY_R)
 		"achieve":
 			_screens.toggle_achievements()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	var source := Intent.Scripted.new()
 	_game.player.source = source
@@ -119,7 +110,7 @@ func _run() -> void:
 
 	var environments := _count_environments(_game)
 	_game.screen_key(KEY_K)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("K builds the hub", _hub.built and _hub.root != null, "")
 	_t.check("the walk is on and the camp is open", _screens.walking() and _screens.camp_open() and _hub.walking, "")
 	var line_card: Node = _hub.get_node_or_null("CampLineLayer/CampLine")
@@ -191,7 +182,7 @@ func _run() -> void:
 			and _hub.card_for(id).text == row["label"], str(_hub.prompt_words()))
 		var before: Vector3 = player.ball_position()
 		_game.screen_key(row["key"])
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("%s: its key opens the page" % id, _open(id), "")
 		_t.check("%s: the walk is held under the page" % id, _screens.walking() and not _screens.walk_live()
 			and not _hub.prompts_shown(), "")
@@ -203,30 +194,30 @@ func _run() -> void:
 			"%s -> %s" % [before, player.ball_position()])
 	await _put_in("settings")
 	_hub.card_for("settings").pressed.emit()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("a card's click opens its page", _screens.settings_open(), "")
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Escape on a page returns to the walk, not the title", not _screens.settings_open() and _screens.walk_live(), "")
 	_t.eq("pad A in a zone is that station's key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_S)
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad A opens the settings console page", _screens.settings_open(), "")
 	Push.pad(root, JOY_BUTTON_B)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad B on a page returns to the walk", not _screens.settings_open() and _screens.walk_live(), "")
 	await _put_in("achieve")
 	_t.eq("pad A in the trophy wall's zone is A", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_A)
 	_game.screen_key(KEY_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("A opens the trophy wall over the walk", _screens.achievements_open() and _screens.walking(), "")
 	_t.eq("the trophy wall's Back shows Esc over the walk", _screens.button_for("back").key, "key_esc")
 	_screens.button_for("back").pressed.emit()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the trophy wall's Back returns to the walk", not _screens.achievements_open() and _screens.walk_live(), "")
 	if _screens.achievements_open():
 		_screens.toggle_achievements()
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 
 	await _put_in("settings")
 	var pet_before: int = _hub.pet_reactions
@@ -235,7 +226,7 @@ func _run() -> void:
 	var chirps: int = _chirps()
 	await _put_in("pet")
 	_t.check("the ball is in the pen", _hub.inside("pet"), str(_hub.inside_ids()))
-	await _frames(40)
+	await Frames.wait(process_frame, 40)
 	_t.eq("the pet reacts once", _hub.pet_reactions, pet_before + 1)
 	_t.check("the pet moved toward the ball", pet.position.distance_to(pet_at) > 0.1 or absf(pet.rotation.y) > 0.01, "")
 	_t.check("the pet chirped", _chirps() > chirps, "")
@@ -247,13 +238,13 @@ func _run() -> void:
 	await _put_in("camp_skee")
 	_t.check("skee: the prompt shows", _hub.card_for("camp_skee") != null and _hub.card_for("camp_skee").text.begins_with("Skee"), str(_hub.prompt_words()))
 	_game.screen_key(KEY_E)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("skee: E starts the game", skee.phase != skee.Phase.IDLE and _screens.walk_live(), str(skee.phase))
 	skee.end_game(true)
 	await _put_in("camp_trial")
 	_t.check("trial: the prompt shows", _hub.card_for("camp_trial") != null and _hub.card_for("camp_trial").text.begins_with("Time trial"), str(_hub.prompt_words()))
 	_game.screen_key(KEY_E)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("trial: E arms the clock", trial.run.state == trial.State.ARMED, str(trial.run.state))
 	trial.abort()
 	_hub.set_clock("Lap  0:01.00")
@@ -262,20 +253,20 @@ func _run() -> void:
 	await _put_in("sandbox_call_box")
 	_t.check("sandbox: the call box prompt shows", _hub.card_for("sandbox_call_box") != null, str(_hub.prompt_words()))
 	_game.screen_key(KEY_E)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("sandbox: E opens the enemy picker over the walk", sandbox.page_open and _screens.walking() and not _screens.walk_live(), "")
 	_t.check("sandbox: the picker sits on screen", _on_screen(_screens.walk_page()), str(_screens.walk_page().get_global_rect()))
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("sandbox: Escape returns to the walk", not sandbox.page_open and _screens.walk_live(), "")
 	await _put_in("scrapbook")
 	_t.check("scrapbook: the prompt shows", _hub.card_for("scrapbook") != null and _hub.card_for("scrapbook").text == "Scrapbook", str(_hub.prompt_words()))
 	_game.screen_key(KEY_B)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("scrapbook: B opens the book over the walk", _screens.walk_page() != null and _screens.walk_page().visible and not _screens.walk_live(), "")
 	_t.check("scrapbook: the book sits on screen", _on_screen(_screens.walk_page()), str(_screens.walk_page().get_global_rect()))
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("scrapbook: Escape returns to the walk", _screens.walk_page() == null and _screens.walk_live(), "")
 	_t.check("every feature added its station", _hub.zone_ids().has("camp_skee") and _hub.zone_ids().has("camp_trial")
 		and _hub.zone_ids().has("sandbox_call_box") and _hub.zone_ids().has("scrapbook"), str(_hub.zone_ids()))
@@ -303,11 +294,11 @@ func _run() -> void:
 	await _put_in("feature_test")
 	_t.check("a feature's station shows its prompt", _hub.card_for("feature_test") != null and _hub.card_for("feature_test").text == "Feature", "")
 	_game.screen_key(KEY_F)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("its key opens its page over the walk", feature["pressed"] == 1 and page.visible and _screens.walking()
 		and not _screens.walk_live(), "")
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Escape closes the page, runs on_close and returns to the walk", not page.visible and feature["closed"] == 1
 		and _screens.walk_live() and _hub.walking, "")
 	_t.check("socket() reads a placed piece's socket", _hub.socket("camp_launch_gate", "launch_trigger").origin.distance_to(
@@ -322,37 +313,37 @@ func _run() -> void:
 		var id: String = row["id"]
 		await _put_in(id)
 		_game.screen_key(row["key"])
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		var opened: bool = not _screens.walk_live()
 		_t.check("%s: a page is open for the leak check" % id, opened, "")
 		var before: Array = _stack()
 		for key in [KEY_SPACE, KEY_ENTER, KEY_A, KEY_S, KEY_H, KEY_C]:
 			_game.screen_key(key)
-			await _frames(1)
+			await Frames.wait(process_frame, 1)
 		_t.eq("%s: the flow stays on the title under hotkeys" % id, flow.state_name(), "title")
 		_t.check("%s: the same page stays open and nothing stacks" % id, _stack() == before and _screens.walking()
 			and not _screens.walk_live(), "%s vs %s" % [_stack(), before])
 		_t.eq("%s: pad A opens nothing under a page" % id, _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
 		if id == "sandbox_call_box" or id == "scrapbook":
 			Push.key(root, KEY_ESCAPE)
-			await _frames(2)
+			await Frames.wait(process_frame, 2)
 		else:
 			await _close(id)
 		_t.check("%s: the leak check ends back on the live walk" % id, _screens.walk_live(), "")
 	await _put_in("settings")
 	Push.pad(root, JOY_BUTTON_B)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad B in the live walk boosts and does not leave", _screens.walking() and _screens.walk_live() and _hub.walking, "")
 	Push.pad(root, JOY_BUTTON_START)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad Start leaves the walk", not _screens.walking() and not _hub.walking and flow.state_name() == "title", "")
 	_game.screen_key(KEY_K)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("the walk is back after the pad check", _screens.walk_live(), "")
 
 	_game.player.reset_to(_hub.spawn_position())
 	_game.player.body().global_position = _hub.spawn_position()
-	await _physics(10)
+	await Frames.wait(physics_frame, 10)
 	var start: Vector3 = player.ball_position()
 	source.hold = {"move": Vector2(0.0, 1.0)}
 	var lowest := start.y
@@ -365,9 +356,9 @@ func _run() -> void:
 	_t.check("the ball does not fall below the plaza", lowest > _hub.root.global_position.y - 1.0, "%.2f" % lowest)
 
 	_game.player.reset_to(_hub.spawn_position())
-	await _physics(3)
+	await Frames.wait(physics_frame, 3)
 	_game.screen_key(KEY_K)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("K leaves the walk", not _screens.walking() and not _hub.walking and not _screens.camp_open(), "")
 	_t.check("the ball is frozen again", player.frozen(), "")
 	_t.check("the hub hides", not _hub.root.visible, "")
@@ -379,14 +370,14 @@ func _run() -> void:
 
 	var root_before = _hub.root
 	_game.screen_key(KEY_K)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("a second walk reuses the hub", _hub.root == root_before and _screens.walking(), "")
 	await _put_in("gate")
 	var gate_pilot = _game.gate_pilot()
 	_t.check("the gate prompt names the pilot it launches", _hub.card_for("gate") != null
 		and _hub.card_for("gate").text == "Launch as %s" % gate_pilot.display_name, _hub.card_for("gate").text if _hub.card_for("gate") != null else "")
 	_game.screen_key(KEY_SPACE)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("Space at the gate starts the run on stage 1, no pilot select", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	_t.eq("the gate's pilot flies", _game.run.class_def.id, gate_pilot.id)
 	_t.check("the walk has ended", not _screens.walking() and not _hub.walking and not _hub.root.visible, "")
@@ -394,7 +385,7 @@ func _run() -> void:
 		and player.ball_position().distance_to(_game.ctx.terrain.spawn_point(1)) < 30.0, str(player.ball_position()))
 	_t.check("the title picture stays down", not title_stage._layer.visible, "")
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the title after Launch is the plain title", not _screens.camp_open() and _screens._actions.visible, "")
 	quit(_t.verdict())
 

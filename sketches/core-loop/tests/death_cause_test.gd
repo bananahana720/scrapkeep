@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://death_cause_test/"
 const PATH := DIR + "run.json"
@@ -59,17 +60,17 @@ func _game_path() -> void:
 	root.add_child(_game)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var crane = _game.combat.spawn_enemy("rogue_crane", _game.player.ball_position() + Vector3(0.0, 0.0, 12.0))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.run.hp = 1.0
 	crane.attack = "drop"
 	crane._land(Vector3.ZERO)
 	_t.eq("combat files the landed attack", String(_game.combat.last_player_hit.get("attack", "")), "E35")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var screens = _game.screens
 	var line := "Scrapped by Gate Crane No. 14's leaf drop."
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
@@ -79,11 +80,6 @@ func _game_path() -> void:
 	_t.check("RUN OVER names it under the pilot", body.split("\n").size() > 1 and body.split("\n")[1] == line, body.replace("\n", " | "))
 	_t.check("Run again is on the screen", screens.button_for("again") != null)
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("a new run clears it", _game.flow.death_cause, "")
 	_game.free()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
