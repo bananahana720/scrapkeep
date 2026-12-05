@@ -23,7 +23,7 @@ const AGENT_CONFIG_PATTERN = /^\.(?:agents|claude|codex)\//;
 const DOCS_SCRIPT_PATTERN =
   /^scripts\/(?:check-docs|check-project|check-skills|check-agents\.mjs|brief-check|wave-state|known-failing|structure-sweep|gate\/weekly)/;
 const NODE_PATTERN =
-  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.github\/(?:workflows|actions)\/)/;
+  /^(package\.json|package-lock\.json|scripts\/|tests\/|tools\/|src\/|server\/|project-guide\/handoff\/sitting-kit\/|\.agents\/|\.github\/(?:workflows|actions)\/)/;
 const WORKFLOW_PATTERN = /^(\.github\/(?:workflows|actions)\/|scripts\/ci\/)/;
 
 export const isWebPath = (file) => WEB_PATTERN.test(file);

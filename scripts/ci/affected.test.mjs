@@ -139,6 +139,18 @@ test("a cited page outside the sketch runs the godot and node tests that check i
   assert.equal(classifyAffected(["docs/x.md"], { cited: [] }).node, false);
 });
 
+test("a change under .agents/ runs the node tests that read it", () => {
+  for (const file of [
+    ".agents/skills/scrapkeep-verify-formal/references/coverage.md",
+    ".agents/skills/scrapkeep-verify-formal/models/RunFlow.tla",
+    ".agents/hooks/safety-gate.mjs",
+    ".agents/hooks.json",
+  ])
+    assert.equal(classifyAffected([file]).node, true, file);
+  for (const file of ["agents/hooks.json", "docs/.agents/x.md"])
+    assert.equal(classifyAffected([file]).node, false, file);
+});
+
 test("browser proof change triggers web build and node tests without godot", () => {
   const res = classifyAffected(["src/orchard/simulation.js"]);
   assert.equal(res.web, true);
