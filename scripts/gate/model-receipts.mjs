@@ -437,7 +437,7 @@ export function citedNames(text) {
     const at = line.indexOf(`\`${SRC}/`);
     return at < 0
       ? []
-      : [...line.slice(at).matchAll(/`(?:[A-Za-z_]\w*\.)*([a-z][a-z0-9_]*)(?:\(\))?`/g)].map(
+      : [...line.slice(at).matchAll(/`(?:[a-z_]\w*\.)*(?!gd`)([a-z][a-z0-9_]*)(?:\(\))?`/g)].map(
           (m) => m[1],
         );
   });

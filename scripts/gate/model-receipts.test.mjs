@@ -263,7 +263,7 @@ test("every name a model's spec or coverage page cites lives in one of its cover
   assert.deepEqual(missing, []);
 });
 
-test("the name check fails on a name no covered file holds, skips the sync history and TLA's own underscores, and refuses an empty read", () => {
+test("the name check fails on a name no covered file holds, skips the sync history, TLA's own underscores, a .gd file name and an engine call, and refuses an empty read", () => {
   const spec =
     "Spec == Init /\\ [][Next]_vars /\\ WF_vars(Step)\n\\* combat.gd _step_home, a>_angle\n";
   const page =
@@ -308,6 +308,12 @@ test("the name check fails on a name no covered file holds, skips the sync histo
       "- `sketches/core-loop/src/core/profile.gd`: `profile.earn`, `dead()`, `ctx.flow.in_play()`\n",
     ),
     ["dead", "earn", "in_play"],
+  );
+  assert.deepEqual(
+    citedNames(
+      "- `sketches/core-loop/src/core/flow.gd`: `flow.gd`, `Engine.time_scale`, `dead()`\n",
+    ),
+    ["dead"],
   );
 });
 
