@@ -128,7 +128,6 @@ func _detail(group: String, id: String) -> Dictionary:
 	return {}
 
 
-const PLATE_TILE_M := 0.36
 const PLATE_SHADER := """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D decal_mask : source_color, filter_linear_mipmap;
