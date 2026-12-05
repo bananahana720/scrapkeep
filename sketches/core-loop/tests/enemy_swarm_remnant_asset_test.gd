@@ -5,22 +5,16 @@ const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const GLB := "res://assets/models/world_one/enemy_swarm_remnant.glb"
 const BASE_LOGIC_SHA := "15f97acedacfe8993933040da1a1abc7db4d88bab20d8b7a5f4851c5737e8449"
+const T := preload("res://tests/support/t.gd")
 
-var failures := 0
+var _t := T.new("enemy_swarm_remnant_asset_test")
 var game
 
 
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
-
-
 func _finish() -> void:
-	print("enemy_swarm_remnant_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	if game != null:
 		game.free()
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _measure(node: Node3D) -> Dictionary:
@@ -77,8 +71,8 @@ func _measure(node: Node3D) -> Dictionary:
 func _budget(node: Node3D, label: String) -> Dictionary:
 	var m := _measure(node)
 	print("%s: %d T / %d V / %d D" % [label, m.tris, m.vertices, m.draws])
-	_check(m.tris > 0 and m.tris <= 1100 and m.vertices <= 2100 and m.draws > 0 and m.draws <= 3, label + " D3 budget")
-	_check(m.opaque, label + " opaque materials")
+	_t.check(label + " D3 budget", m.tris > 0 and m.tris <= 1100 and m.vertices <= 2100 and m.draws > 0 and m.draws <= 3)
+	_t.check(label + " opaque materials", m.opaque)
 	return m
 
 
@@ -87,7 +81,7 @@ func _named(node: Node, expected: Array) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		names.append(String(mi.name))
 	names.sort()
-	_check(names == expected, "exact named mesh parts")
+	_t.check("exact named mesh parts", names == expected)
 
 
 func _initialize() -> void:
@@ -96,7 +90,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var packed := load(GLB) as PackedScene if ResourceLoader.exists(GLB) else null
-	_check(packed != null, "GLB loads")
+	_t.check("GLB loads", packed != null)
 	if packed == null:
 		_finish()
 		return
@@ -112,35 +106,35 @@ func _run() -> void:
 	for d in drone.swarm.alive():
 		d.set_physics_process(false)
 	var live := _budget(drone, "live")
-	_check(live.primitive == 0, "primitive triangle no longer builds")
+	_t.check("primitive triangle no longer builds", live.primitive == 0)
 	_named(drone, ["RemnantBody", "RemnantSeam"])
 	var body := drone.find_child("RemnantBody", true, false) as MeshInstance3D
 	var seam := drone.find_child("RemnantSeam", true, false) as MeshInstance3D
-	_check(body != null and seam != null and drone._body == body and drone._seam == seam, "cached GLB drives body and seam")
-	_check(live.low.y >= -0.301 and live.high.y <= 0.301 and live.low.x >= -0.751 and live.high.x <= 0.751
-		and live.low.z >= -0.751 and live.high.z <= 0.751, "flat casting fits existing collision box")
+	_t.check("cached GLB drives body and seam", body != null and seam != null and drone._body == body and drone._seam == seam)
+	_t.check("flat casting fits existing collision box", live.low.y >= -0.301 and live.high.y <= 0.301 and live.low.x >= -0.751 and live.high.x <= 0.751
+		and live.low.z >= -0.751 and live.high.z <= 0.751)
 	var shapes: Array = drone.find_children("*", "CollisionShape3D", true, false)
 	var box := shapes[0].shape as BoxShape3D if shapes.size() == 1 else null
-	_check(box != null and box.size.is_equal_approx(Vector3(1.5, 0.6, 1.5))
-		and shapes[0].transform.is_equal_approx(Transform3D.IDENTITY), "unchanged box collider")
-	_check(drone.find_children("*", "CollisionObject3D", true, false).is_empty(), "no model physics bodies")
-	_check(drone.hp == 12.0 and drone.scrap_value == 1 and drone.weight == 0.4 and drone.radius == 0.75
-		and drone.half_height == 0.3 and drone.collision_layer == 4 and drone.collision_mask == 1, "base gameplay values")
+	_t.check("unchanged box collider", box != null and box.size.is_equal_approx(Vector3(1.5, 0.6, 1.5))
+		and shapes[0].transform.is_equal_approx(Transform3D.IDENTITY))
+	_t.check("no model physics bodies", drone.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("base gameplay values", drone.hp == 12.0 and drone.scrap_value == 1 and drone.weight == 0.4 and drone.radius == 0.75
+		and drone.half_height == 0.3 and drone.collision_layer == 4 and drone.collision_mask == 1)
 	if body != null and seam != null:
-		_check(body.get_surface_override_material(0) == drone._material or body.get_surface_override_material(1) == drone._material,
-			"instance body flash registered")
+		_t.check("instance body flash registered",
+			body.get_surface_override_material(0) == drone._material or body.get_surface_override_material(1) == drone._material)
 		var mat := seam.mesh.surface_get_material(0) as StandardMaterial3D
-		_check(mat != null and mat.emission_enabled and mat.albedo_color.is_equal_approx(Roster.ANCIENT_LIGHT), "blue ancient seam")
+		_t.check("blue ancient seam", mat != null and mat.emission_enabled and mat.albedo_color.is_equal_approx(Roster.ANCIENT_LIGHT))
 		var first = drone.swarm.alive()[1]
 		var other_body := first.find_child("RemnantBody", true, false) as MeshInstance3D
-		_check(other_body != null and other_body.mesh == body.mesh and first._material != drone._material,
-			"identical drones share mesh and own flash materials")
+		_t.check("identical drones share mesh and own flash materials",
+			other_body != null and other_body.mesh == body.mesh and first._material != drone._material)
 		drone.swarm.scatter(drone.global_position)
-		_check(not drone.seam_lit() and seam.visible and body.visible, "seam dims while scattered, casting remains")
+		_t.check("seam dims while scattered, casting remains", not drone.seam_lit() and seam.visible and body.visible)
 		drone.swarm._reform()
-		_check(drone.seam_lit(), "seam returns on reform")
+		_t.check("seam returns on reform", drone.seam_lit())
 	var source := FileAccess.get_file_as_string("res://src/combat/swarm_remnant.gd")
 	var logic := source.get_slice("func _build_body()", 0)
 	logic = logic.replace("static var _shared: Array = []\n", "").replace("static var _asset_warned := false\n", "")
-	_check(logic.sha256_text() == BASE_LOGIC_SHA, "base HP, movement, AI, damage, timing and scrap source unchanged")
+	_t.check("base HP, movement, AI, damage, timing and scrap source unchanged", logic.sha256_text() == BASE_LOGIC_SHA)
 	_finish()

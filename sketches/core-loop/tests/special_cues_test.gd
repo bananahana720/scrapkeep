@@ -99,7 +99,7 @@ func _run() -> void:
 		await _frames(2)
 		if special == "splitter":
 			body.rammed_at_ground = true
-		var death: String = special + "_" + SpecialCues.break_moment(body)
+		var death: String = special + "_" + SpecialCues.break_moment(special, body)
 		var fx_died: int = fx.spawned.get(death, 0)
 		var sting_before := _count(audio, death)
 		body.died.emit(body.global_position, 6)
@@ -111,9 +111,9 @@ func _run() -> void:
 
 	var clean := Body.new()
 	clean.kind = "splitter"
-	t.eq("a Splitter killed from above dies clean", SpecialCues.break_moment(clean), "break_clean")
+	t.eq("a Splitter killed from above dies clean", SpecialCues.break_moment("splitter", clean), "break_clean")
 	clean.set_meta("split", true)
-	t.eq("a split meta also reads as rammed", SpecialCues.break_moment(clean), "break_split")
+	t.eq("a split meta also reads as rammed", SpecialCues.break_moment("splitter", clean), "break_split")
 	clean.free()
 	var plain := Body.new()
 	t.eq("an ordinary enemy is no special", SpecialCues.tell(plain), "")

@@ -16,7 +16,7 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 	var next := 0
 	while next < jobs.size() or running.any(func(r): return r["live"]):
 		for r in running.filter(func(r): return r["live"]):
-			r["timed_out"] = r["pid"] > 0 and OS.is_process_running(r["pid"])
+			r["timed_out"] = OS.is_process_running(r["pid"])
 			if not r["timed_out"]:
 				r["live"] = false
 			elif Time.get_ticks_msec() - r["start"] >= timeout_s * 1000.0:

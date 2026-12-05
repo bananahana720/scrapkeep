@@ -4,17 +4,12 @@ const CEILING_V := 180
 const CEILING_T := 120
 const CEILING_D := 2
 const FALL_X := [-103.0, -47.0, 37.0, 93.0]
-var failures := 0
+const T := preload("res://tests/support/t.gd")
+var _t := T.new("water_edges_test")
 
 
 func _initialize() -> void:
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _in_box(p: Vector3, center: Vector3, size: Vector3) -> bool:
@@ -24,7 +19,7 @@ func _in_box(p: Vector3, center: Vector3, size: Vector3) -> bool:
 
 func _run() -> void:
 	var packed := load("res://assets/models/world_one/water_edges.glb") as PackedScene
-	_check(packed != null, "water_edges.glb loads")
+	_t.check("water_edges.glb loads", packed != null)
 	if packed == null:
 		quit(1)
 		return
@@ -59,12 +54,11 @@ func _run() -> void:
 					inside = inside or _in_box(p, Vector3(fx, 75, 227), Vector3(14, 90, 0.5))
 				bounds_ok = bounds_ok and inside
 	names.sort()
-	_check(names == ["SpillSheets", "Tailrace"], "two batches named SpillSheets and Tailrace: %s" % str(names))
-	_check(verts <= CEILING_V, "vertices %d <= %d" % [verts, CEILING_V])
-	_check(tris <= CEILING_T and tris > 60, "triangles %d <= %d (and above the 60 T of the boxes)" % [tris, CEILING_T])
-	_check(meshes.size() <= CEILING_D and surfaces_ok, "%d draws <= %d, one surface each" % [meshes.size(), CEILING_D])
-	_check(opaque_ok, "no alpha surface")
-	_check(bounds_ok, "every vertex inside the box it replaces (no silhouette growth)")
+	_t.check("two batches named SpillSheets and Tailrace: %s" % str(names), names == ["SpillSheets", "Tailrace"])
+	_t.check("vertices %d <= %d" % [verts, CEILING_V], verts <= CEILING_V)
+	_t.check("triangles %d <= %d (and above the 60 T of the boxes)" % [tris, CEILING_T], tris <= CEILING_T and tris > 60)
+	_t.check("%d draws <= %d, one surface each" % [meshes.size(), CEILING_D], meshes.size() <= CEILING_D and surfaces_ok)
+	_t.check("no alpha surface", opaque_ok)
+	_t.check("every vertex inside the box it replaces (no silhouette growth)", bounds_ok)
 	scene.free()
-	print("water_edges_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())

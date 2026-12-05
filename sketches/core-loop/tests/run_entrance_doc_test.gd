@@ -2,14 +2,9 @@ extends SceneTree
 
 const RunState := preload("res://src/core/run_state.gd")
 const Companion := preload("res://src/core/companion.gd")
+const T := preload("res://tests/support/t.gd")
 
-var _failures := 0
-
-
-func _check(ok: bool, what: String) -> void:
-	if not ok:
-		_failures += 1
-		print("[%s] -> FAIL" % what)
+var _t := T.new("run_entrance_doc_test")
 
 
 func _populated() -> RunState:
@@ -49,59 +44,58 @@ func _companion_doc() -> Dictionary:
 func _initialize() -> void:
 	var a := _populated()
 	var doc_a := a.to_entrance_doc()
-	_check(RunState.validate_entrance_doc(doc_a) == "", "fresh doc validates: " + RunState.validate_entrance_doc(doc_a))
+	_t.check("fresh doc validates: " + RunState.validate_entrance_doc(doc_a), RunState.validate_entrance_doc(doc_a) == "")
 	var parsed = JSON.parse_string(JSON.stringify(doc_a))
 	var b := RunState.new(null)
-	_check(b.from_entrance_doc(parsed), "round trip applies")
-	_check(b.to_entrance_doc() == doc_a, "round trip doc equals original")
-	_check(b.parts == a.parts and b.parts == (["plate", "coil", "plate", "arm"] as Array[String]), "parts order kept")
-	_check(b.stage == 5 and typeof(b.stage) == TYPE_INT, "stage int")
-	_check(typeof(b.scrap) == TYPE_INT and b.scrap == 77, "scrap int")
-	_check(typeof(b.run_seed) == TYPE_INT and b.run_seed == 123456789, "seed int")
-	_check(typeof(b.retries_spent.keys()[0]) == TYPE_INT and b.retries_spent == {1: 2, 2: 1}, "retries_spent int keys and values")
-	_check(b.snapshot_value("entry_position") == Vector3(1.5, -2.25, 3.125), "entry position exact")
-	_check(b.snapshot_value("entry_velocity") == Vector3(0.1, 0.2, -30.5), "entry velocity exact")
-	_check(b.class_id() == "rivet" and b.cogs == 14 and b.companion == _companion_doc(), "class, cogs, companion")
-	_check(b.tree_picks == (["a1", "b2"] as Array[String]) and b.tree_allowed == 3, "tree picks")
+	_t.check("round trip applies", b.from_entrance_doc(parsed))
+	_t.check("round trip doc equals original", b.to_entrance_doc() == doc_a)
+	_t.check("parts order kept", b.parts == a.parts and b.parts == (["plate", "coil", "plate", "arm"] as Array[String]))
+	_t.check("stage int", b.stage == 5 and typeof(b.stage) == TYPE_INT)
+	_t.check("scrap int", typeof(b.scrap) == TYPE_INT and b.scrap == 77)
+	_t.check("seed int", typeof(b.run_seed) == TYPE_INT and b.run_seed == 123456789)
+	_t.check("retries_spent int keys and values", typeof(b.retries_spent.keys()[0]) == TYPE_INT and b.retries_spent == {1: 2, 2: 1})
+	_t.check("entry position exact", b.snapshot_value("entry_position") == Vector3(1.5, -2.25, 3.125))
+	_t.check("entry velocity exact", b.snapshot_value("entry_velocity") == Vector3(0.1, 0.2, -30.5))
+	_t.check("class, cogs, companion", b.class_id() == "rivet" and b.cogs == 14 and b.companion == _companion_doc())
+	_t.check("tree picks", b.tree_picks == (["a1", "b2"] as Array[String]) and b.tree_allowed == 3)
 
 	var c := _populated()
 	var before := JSON.stringify(c.to_entrance_doc())
 	var bad := doc_a.duplicate(true)
 	bad["hp"] = "full"
 	bad["kills"] = 500
-	_check(RunState.validate_entrance_doc(bad).contains("hp"), "bad hp named")
-	_check(not c.from_entrance_doc(bad), "wrong-typed doc rejected")
-	_check(JSON.stringify(c.to_entrance_doc()) == before, "live state unchanged after rejection")
+	_t.check("bad hp named", RunState.validate_entrance_doc(bad).contains("hp"))
+	_t.check("wrong-typed doc rejected", not c.from_entrance_doc(bad))
+	_t.check("live state unchanged after rejection", JSON.stringify(c.to_entrance_doc()) == before)
 
 	var newer := doc_a.duplicate(true)
 	newer["schema"] = 99
 	var msg := RunState.validate_entrance_doc(newer)
-	_check(msg.contains("schema") and msg.contains("99"), "schema 99 named: " + msg)
-	_check(not c.from_entrance_doc(newer), "schema 99 rejected")
-	_check(JSON.stringify(c.to_entrance_doc()) == before, "live state unchanged after schema reject")
+	_t.check("schema 99 named: " + msg, msg.contains("schema") and msg.contains("99"))
+	_t.check("schema 99 rejected", not c.from_entrance_doc(newer))
+	_t.check("live state unchanged after schema reject", JSON.stringify(c.to_entrance_doc()) == before)
 
 	var d := RunState.new(null)
 	d.retries_spent = {1: 3, 2: 1}
 	d.merge_retries_spent({1: 2, 2: 4, 3: 1})
-	_check(d.retries_spent == {1: 3, 2: 4, 3: 1}, "merge takes max per world")
+	_t.check("merge takes max per world", d.retries_spent == {1: 3, 2: 4, 3: 1})
 	d.merge_retries_spent({})
 	d.merge_retries_spent({"1": 0, "2": 2})
-	_check(d.retries_spent == {1: 3, 2: 4, 3: 1}, "merge never decreases")
+	_t.check("merge never decreases", d.retries_spent == {1: 3, 2: 4, 3: 1})
 
 	var e_doc := doc_a.duplicate(true)
 	e_doc.erase("cogs")
 	e_doc.erase("companion")
 	var e := _populated()
-	_check(e.from_entrance_doc(e_doc), "doc without cogs and companion applies")
-	_check(e.cogs == 0 and e.companion == {}, "absent cogs and companion restore as 0 and {}")
+	_t.check("doc without cogs and companion applies", e.from_entrance_doc(e_doc))
+	_t.check("absent cogs and companion restore as 0 and {}", e.cogs == 0 and e.companion == {})
 
 	var f_doc = JSON.parse_string(JSON.stringify(doc_a))
 	f_doc["future_thing"] = {"n": 1, "list": ["q"]}
 	var f := RunState.new(null)
-	_check(f.from_entrance_doc(f_doc), "doc with unknown key applies")
-	_check(f.extra.has("future_thing") and f.extra["future_thing"]["list"] == ["q"], "unknown key in extra")
+	_t.check("doc with unknown key applies", f.from_entrance_doc(f_doc))
+	_t.check("unknown key in extra", f.extra.has("future_thing") and f.extra["future_thing"]["list"] == ["q"])
 	var again = JSON.parse_string(JSON.stringify(f.to_entrance_doc()))
-	_check(again.has("future_thing") and again["future_thing"]["n"] == 1, "unknown key survives round trip")
+	_t.check("unknown key survives round trip", again.has("future_thing") and again["future_thing"]["n"] == 1)
 
-	print("run_entrance_doc_test: PASS" if _failures == 0 else "run_entrance_doc_test: FAIL (%d)" % _failures)
-	quit(1 if _failures > 0 else 0)
+	quit(_t.verdict())

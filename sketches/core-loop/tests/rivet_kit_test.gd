@@ -58,7 +58,7 @@ func _cue_timing() -> void:
 
 
 var _t := T.new("rivet_kit_test")
-var _expected_checks := 58
+var _expected_checks := 63
 var _game
 var _player
 var _combat
@@ -443,4 +443,33 @@ func _run() -> void:
 	_t.check("slot 2 draws and commits the same 12 m ring", not ring.is_empty() and ring == committed and is_equal_approx(float(ring["radius"]), Weapons.OVERDRIVE_RADIUS),
 		"%s" % ring.get("radius", -1.0))
 	_cue_timing()
+	await _breach_slams()
 	_finish()
+
+
+func _breach_on(enemy: Node3D, at: Vector3, what: String) -> void:
+	var heading := Vector3(enemy.global_position.x - at.x, 0.0, enemy.global_position.z - at.z)
+	heading = heading.normalized() if heading.length_squared() > 0.0001 else Vector3.RIGHT
+	var reach: float = _kit.breach_reach()
+	var sector: Dictionary = _kit._sector_cells(at, heading, reach, acos(preload("res://src/movement/player_ball.gd").SKID_CONE), 0.0, Weapons.BREACH_INNER)
+	var shape: Dictionary = _kit._sector_shape(sector, sector["cells"], [])
+	shape["strict_angle"] = true
+	_t.check("the breach shape holds the %s" % what, _kit.select(shape).has(enemy), "body %s, breach %s" % [enemy.global_position, at])
+	_kit._breach(shape, at, heading, reach, 1.0, 10.0)
+
+
+func _breach_slams() -> void:
+	await _fresh()
+	var burrower := _enemy("burrower", 3.0)
+	burrower.set_physics_process(false)
+	_t.check("the burrower starts hidden", burrower.hidden)
+	_breach_on(burrower, burrower.global_position, "burrower")
+	_t.check("a breach on a hidden burrower kills it as a slam", burrower.is_dead() and burrower.slam_kills == 1, "slam_kills %d" % burrower.slam_kills)
+
+	await _fresh()
+	var jaw := _enemy("pit_jaw", 3.0)
+	jaw.set_physics_process(false)
+	jaw._warn(jaw._flat_to_ball())
+	var centre: Vector3 = jaw.telegraph().center
+	_breach_on(jaw, Vector3(centre.x, jaw.global_position.y, centre.z), "pit jaw")
+	_t.check("a breach on the open jaw shuts it as a slam", jaw.slam_kills == 1, "slam_kills %d" % jaw.slam_kills)

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const RECORDED_ON := "macOS arm64"
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
 
 static func check(t, cases: Dictionary, pins: Dictionary) -> void:
@@ -9,10 +9,10 @@ static func check(t, cases: Dictionary, pins: Dictionary) -> void:
 	var want := pins.keys()
 	want.sort()
 	t.check("the cases built equal exactly the pinned list", not names.is_empty() and names == want, "got %s, want %s" % [var_to_str(names), var_to_str(want)])
-	var platform := "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
-	var exact := platform == RECORDED_ON
+	var platform := PlatformPin.platform()
+	var exact := platform == PlatformPin.RECORDED_ON
 	if not exact:
-		t.skip("pixel digests", "pinned on %s and this is %s" % [RECORDED_ON, platform])
+		t.skip("pixel digests", "pinned on %s and this is %s" % [PlatformPin.RECORDED_ON, platform])
 	var nothing: String = digest(null)[0]
 	for name in names:
 		var got: Array = cases[name]

@@ -3,6 +3,7 @@ extends SceneTree
 const Terrain := preload("res://src/world/terrain.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const SHADER_PATH := "res://src/presentation/spill_water.gdshader"
+const T := preload("res://tests/support/t.gd")
 const KINDS := ["SpillSheets", "Tailrace"]
 const VERTICES := {"SpillSheets": 72, "Tailrace": 34}
 const SLOPED_VERTICES := {"SpillSheets": 72, "Tailrace": 0}
@@ -12,18 +13,12 @@ const STEP := 0.5
 const SLOPED := 0.2
 const FLAT := 0.05
 
-var failures := 0
+var _t := T.new("water_flow_test")
 var frozen := OS.get_environment("SCRAPKEEP_WATER_FLOW_PLANT") == "freeze"
 
 
 func _initialize() -> void:
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _offset(normal: Vector3, drift: Vector2, time_s: float) -> Vector3:
@@ -45,8 +40,8 @@ func _run() -> void:
 		var mat := (child as GeometryInstance3D).material_override if child is GeometryInstance3D else null
 		if mat is ShaderMaterial and (mat as ShaderMaterial).shader == shader:
 			views[String(child.name)] = child
-	_check(views.keys().size() == KINDS.size() and KINDS.all(func(k): return views.has(k)),
-		"%d water surface kinds wear spill_water, one shader resource: %s" % [KINDS.size(), views.keys()])
+	_t.check("%d water surface kinds wear spill_water, one shader resource: %s" % [KINDS.size(), views.keys()],
+		views.keys().size() == KINDS.size() and KINDS.all(func(k): return views.has(k)))
 
 	var speeds := {}
 	for kind in KINDS:
@@ -85,15 +80,15 @@ func _run() -> void:
 					away += 1
 		speeds[kind] = total_speed / maxf(1.0, vertices.size())
 		print("%s: %d vertices, %d sloped, %d flat, drift %s, mean speed %.3f m/s" % [kind, vertices.size(), sloped, flat, drift, speeds[kind]])
-		_check(vertices.size() == VERTICES[kind] and sloped == SLOPED_VERTICES[kind] and flat == FLAT_VERTICES[kind],
-			"%s has its pinned %d vertices, %d sloped and %d flat" % [kind, VERTICES[kind], SLOPED_VERTICES[kind], FLAT_VERTICES[kind]])
-		_check(vertices.size() > 0 and moved == vertices.size(), "%s: every vertex's pattern moves between t and t + %.1f s (%d of %d)" % [kind, STEP, moved, vertices.size()])
-		_check(downhill == sloped, "%s: flow runs downhill on every sloped face (%d of %d)" % [kind, downhill, sloped])
-		_check(spread < 0.001, "%s: every vertex carries the same flow (spread %.4f m/s)" % [kind, spread])
+		_t.check("%s has its pinned %d vertices, %d sloped and %d flat" % [kind, VERTICES[kind], SLOPED_VERTICES[kind], FLAT_VERTICES[kind]],
+			vertices.size() == VERTICES[kind] and sloped == SLOPED_VERTICES[kind] and flat == FLAT_VERTICES[kind])
+		_t.check("%s: every vertex's pattern moves between t and t + %.1f s (%d of %d)" % [kind, STEP, moved, vertices.size()], vertices.size() > 0 and moved == vertices.size())
+		_t.check("%s: flow runs downhill on every sloped face (%d of %d)" % [kind, downhill, sloped], downhill == sloped)
+		_t.check("%s: every vertex carries the same flow (spread %.4f m/s)" % [kind, spread], spread < 0.001)
 		if kind == "Tailrace":
-			_check(drift.length() > 0.0 and flat > 0 and away == flat, "Tailrace: flat water drifts away from the falls (%d of %d)" % [away, flat])
+			_t.check("Tailrace: flat water drifts away from the falls (%d of %d)" % [away, flat], drift.length() > 0.0 and flat > 0 and away == flat)
 	if speeds.has("SpillSheets") and speeds.has("Tailrace"):
-		_check(speeds["SpillSheets"] > speeds["Tailrace"] * 2.0, "the spill sheets run faster than the tailrace (%.2f against %.2f m/s)" % [speeds["SpillSheets"], speeds["Tailrace"]])
+		_t.check("the spill sheets run faster than the tailrace (%.2f against %.2f m/s)" % [speeds["SpillSheets"], speeds["Tailrace"]], speeds["SpillSheets"] > speeds["Tailrace"] * 2.0)
 
 	var last := -1.0
 	var rising := true
@@ -102,36 +97,35 @@ func _run() -> void:
 		var travelled := (_offset(normal, Vector2.ZERO, T0 + STEP) - _offset(normal, Vector2.ZERO, T0)).length()
 		rising = rising and travelled > last
 		last = travelled
-	_check(rising, "a steeper slope carries the pattern further in %.1f s" % STEP)
+	_t.check("a steeper slope carries the pattern further in %.1f s" % STEP, rising)
 
 	var steep_normal := Vector3(0.0, 0.2, 1.0).normalized()
 	var full := (_offset(steep_normal, Vector2.ZERO, T0 + STEP) - _offset(steep_normal, Vector2.ZERO, T0)).length()
 	Scenery.set_water_calm(true)
 	var calm := (_offset(steep_normal, Vector2.ZERO, T0 + STEP) - _offset(steep_normal, Vector2.ZERO, T0)).length()
 	Scenery.set_water_calm(false)
-	_check(calm > 0.0 and calm < full, "reduced motion slows the flow and does not stop it (%.3f against %.3f m)" % [calm, full])
+	_t.check("reduced motion slows the flow and does not stop it (%.3f against %.3f m)" % [calm, full], calm > 0.0 and calm < full)
 
 	var source := shader.code
 	if frozen:
 		source = source.replace("TIME", "0.0")
-	_check(source.contains("TIME * water_flow_scale"), "the shader's pattern runs on TIME scaled by water_flow_scale")
-	_check(source.contains("global uniform float water_flow_scale;") and ProjectSettings.has_setting("shader_globals/water_flow_scale"),
-		"water_flow_scale is a project shader global")
-	_check(source.contains("vec3 downhill = vec3(n.x*n.y, n.y*n.y - 1.0, n.z*n.y);")
+	_t.check("the shader's pattern runs on TIME scaled by water_flow_scale", source.contains("TIME * water_flow_scale"))
+	_t.check("water_flow_scale is a project shader global",
+		source.contains("global uniform float water_flow_scale;") and ProjectSettings.has_setting("shader_globals/water_flow_scale"))
+	_t.check("the shader's flow matches SpillwayScenery.flow_at",
+		source.contains("vec3 downhill = vec3(n.x*n.y, n.y*n.y - 1.0, n.z*n.y);")
 		and source.contains("float sloped = smoothstep(LEVEL, SLOPED, steep);")
 		and source.contains("vec3 fall_dir = mix(downhill, vec3(0.0, -1.0, 0.0), smoothstep(0.95, VERTICAL, steep));")
 		and source.contains("flow = fall_dir * FALL_SPEED * sloped + vec3(drift.x, 0.0, drift.y) * (1.0 - sloped);")
 		and source.contains("const float FALL_SPEED = %.1f;" % Scenery.WATER_FALL_SPEED)
 		and source.contains("const float LEVEL = %.2f;" % Scenery.WATER_LEVEL)
 		and source.contains("const float SLOPED = %.2f;" % Scenery.WATER_SLOPED)
-		and source.contains("const float VERTICAL = %.2f;" % Scenery.WATER_VERTICAL),
-		"the shader's flow matches SpillwayScenery.flow_at")
-	_check(source.count("shade(") == 2 and source.contains("ALBEDO = shade(at - flow * TIME * water_flow_scale);"),
-		"the shader samples the pattern once, carried by flow * TIME")
+		and source.contains("const float VERTICAL = %.2f;" % Scenery.WATER_VERTICAL))
+	_t.check("the shader samples the pattern once, carried by flow * TIME",
+		source.count("shade(") == 2 and source.contains("ALBEDO = shade(at - flow * TIME * water_flow_scale);"))
 
-	_check(source.contains("render_mode cull_disabled;") and not source.contains("ALPHA") and not source.contains("#define"),
-		"the water stays one opaque shader with its old render mode")
-	_check(scenery.get_parent() == terrain.geometry_root(1), "the water is built with the scenery, which game.gd builds at boot for every spillway stage")
+	_t.check("the water stays one opaque shader with its old render mode",
+		source.contains("render_mode cull_disabled;") and not source.contains("ALPHA") and not source.contains("#define"))
+	_t.check("the water is built with the scenery, which game.gd builds at boot for every spillway stage", scenery.get_parent() == terrain.geometry_root(1))
 
-	print("water_flow_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(1 if failures > 0 else 0)
+	quit(_t.verdict())

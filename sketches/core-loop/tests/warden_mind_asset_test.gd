@@ -4,6 +4,7 @@ const GLB := "res://assets/models/warden_mind.glb"
 const REGISTRY := "res://assets/registry.json"
 const BUDGETS := "res://assets/asset_budgets.json"
 const ID := "warden_mind"
+const T := preload("res://tests/support/t.gd")
 const RADIUS := 2.8
 const HALF_HEIGHT := 1.6
 const LOW_BAND := 2.0
@@ -23,13 +24,7 @@ const LOST := {"chunk_lost": 3, "chunk_lost_ring": 2, "chunk_lost_middle": 1, "c
 const SEAMS := ["ancient_light_seam0", "ancient_light_seam1", "ancient_light_seam2", "ancient_light_seam3",
 	"ancient_light_thumb"]
 
-var failures := 0
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
+var _t := T.new("warden_mind_asset_test")
 
 
 func _initialize() -> void:
@@ -38,11 +33,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if not ResourceLoader.exists(GLB):
-		_check(false, "warden_mind.glb missing at %s" % GLB)
+		_t.check("warden_mind.glb missing at %s" % GLB, false)
 		_finish()
 		return
 	var packed := load(GLB) as PackedScene
-	_check(packed != null, "warden_mind.glb imports as a scene")
+	_t.check("warden_mind.glb imports as a scene", packed != null)
 	if packed == null:
 		_finish()
 		return
@@ -54,28 +49,27 @@ func _run() -> void:
 	_point(scene)
 	_held(scene, m)
 	_seams(m)
-	_check(scene.find_children("*", "Light3D", true, false).is_empty(), "no light node in the GLB")
+	_t.check("no light node in the GLB", scene.find_children("*", "Light3D", true, false).is_empty())
 	scene.free()
 	_finish()
 
 
 func _finish() -> void:
-	print("warden_mind_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _clips(scene: Node) -> void:
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
-	_check(players.size() == 1, "one AnimationPlayer (found %d)" % players.size())
+	_t.check("one AnimationPlayer (found %d)" % players.size(), players.size() == 1)
 	if players.is_empty():
 		return
 	var player := players[0] as AnimationPlayer
 	for clip in CLIPS:
 		if not player.has_animation(clip):
-			_check(false, "clip %s present" % clip)
+			_t.check("clip %s present" % clip, false)
 			continue
 		var got := player.get_animation(clip).length
-		_check(absf(got - float(CLIPS[clip])) <= 0.05, "clip %s is %.3f s, wants %.2f within 0.05" % [clip, got, CLIPS[clip]])
+		_t.check("clip %s is %.3f s, wants %.2f within 0.05" % [clip, got, CLIPS[clip]], absf(got - float(CLIPS[clip])) <= 0.05)
 
 
 func _xf_to(node: Node3D, root: Node3D) -> Transform3D:
@@ -147,16 +141,16 @@ func _budget(m: Dictionary) -> void:
 	for r in registry.get("assets", []):
 		if r.get("id", r.get("path", "")) == ID:
 			row = r
-	_check(not row.is_empty(), "registry row %s folded" % ID)
+	_t.check("registry row %s folded" % ID, not row.is_empty())
 	if row.is_empty():
 		return
-	_check(row.get("path", "") == GLB and row.get("class", "") == "warden_base", "registry row: path %s, class warden_base (%s)" % [GLB, row.get("class", "")])
-	_check(not row.has("exception"), "no budget exception on %s" % ID)
+	_t.check("registry row: path %s, class warden_base (%s)" % [GLB, row.get("class", "")], row.get("path", "") == GLB and row.get("class", "") == "warden_base")
+	_t.check("no budget exception on %s" % ID, not row.has("exception"))
 	var budgets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUDGETS)).classes
 	var cap: Dictionary = budgets.get(row.get("class", ""), {})
-	_check(not cap.is_empty(), "budget class %s exists" % row.get("class", ""))
+	_t.check("budget class %s exists" % row.get("class", ""), not cap.is_empty())
 	for key in ["tris", "verts", "draws"]:
-		_check(int(m[key]) <= int(cap.get(key, -1)), "%s %d within %d" % [key, m[key], cap.get(key, -1)])
+		_t.check("%s %d within %d" % [key, m[key], cap.get(key, -1)], int(m[key]) <= int(cap.get(key, -1)))
 
 
 func _rule(points: PackedVector3Array, finger: Array, base_y: float, label: String) -> void:
@@ -174,50 +168,50 @@ func _rule(points: PackedVector3Array, finger: Array, base_y: float, label: Stri
 			fx = maxf(fx, absf(p.x))
 			fy0 = minf(fy0, p.y)
 			fy1 = maxf(fy1, p.y)
-	_check(fingers > 0, "%s: finger and thumb vertices found by bone (%d)" % [label, fingers])
-	_check(low_r <= RADIUS + 0.001, "%s: below 2 m above the stalk root, radius %.3f within %.1f" % [label, low_r, RADIUS])
-	_check(fx <= RADIUS + REACH + 0.001, "%s: fingers reach |x| %.3f within %.1f" % [label, fx, RADIUS + REACH])
-	_check(fy0 >= -REACH - 0.001, "%s: fingers' lowest y %.3f at or above %.1f" % [label, fy0, -REACH])
-	_check(fy1 <= 2.0 * HALF_HEIGHT + REACH + 0.001, "%s: fingers' highest y %.3f at or below %.1f" % [label, fy1, 2.0 * HALF_HEIGHT + REACH])
+	_t.check("%s: finger and thumb vertices found by bone (%d)" % [label, fingers], fingers > 0)
+	_t.check("%s: below 2 m above the stalk root, radius %.3f within %.1f" % [label, low_r, RADIUS], low_r <= RADIUS + 0.001)
+	_t.check("%s: fingers reach |x| %.3f within %.1f" % [label, fx, RADIUS + REACH], fx <= RADIUS + REACH + 0.001)
+	_t.check("%s: fingers' lowest y %.3f at or above %.1f" % [label, fy0, -REACH], fy0 >= -REACH - 0.001)
+	_t.check("%s: fingers' highest y %.3f at or below %.1f" % [label, fy1, 2.0 * HALF_HEIGHT + REACH], fy1 <= 2.0 * HALF_HEIGHT + REACH + 0.001)
 
 
 func _collider(scene: Node3D, m: Dictionary) -> void:
 	_rule(m.points, m.finger, 0.0, "hang")
 	var perch := scene.find_child("PosePerch", true, false) as Node3D
 	var pose := scene.find_child("Pose", true, false) as Node3D
-	_check(perch != null and pose != null and perch.get_parent() == pose.get_parent(), "Pose and PosePerch nodes present, siblings")
+	_t.check("Pose and PosePerch nodes present, siblings", perch != null and pose != null and perch.get_parent() == pose.get_parent())
 	if perch == null or pose == null:
 		return
-	_check(_xf_to(pose.get_parent() as Node3D, scene).is_equal_approx(Transform3D.IDENTITY), "the GLB root sits at the scene origin")
-	_check(pose.transform.is_equal_approx(Transform3D.IDENTITY), "the rest pose is the hang (Pose at identity)")
+	_t.check("the GLB root sits at the scene origin", _xf_to(pose.get_parent() as Node3D, scene).is_equal_approx(Transform3D.IDENTITY))
+	_t.check("the rest pose is the hang (Pose at identity)", pose.transform.is_equal_approx(Transform3D.IDENTITY))
 	var xf := perch.transform
 	var moved := PackedVector3Array()
 	for p in m.points:
 		moved.append(xf * p)
-	_check((xf * Vector3(0, PERCH_PIVOT_Y, 0)).is_equal_approx(Vector3(0, PERCH_PIVOT_Y, 0))
-		and (xf * Vector3(0, PERCH_PIVOT_Y + 1.0, 0)).is_equal_approx(Vector3(0, PERCH_PIVOT_Y - 1.0, 0)),
-		"the perch is a half turn about the Palm bone (y %.1f): palm down, the palm in the collider" % PERCH_PIVOT_Y)
+	_t.check("the perch is a half turn about the Palm bone (y %.1f): palm down, the palm in the collider" % PERCH_PIVOT_Y,
+		(xf * Vector3(0, PERCH_PIVOT_Y, 0)).is_equal_approx(Vector3(0, PERCH_PIVOT_Y, 0))
+		and (xf * Vector3(0, PERCH_PIVOT_Y + 1.0, 0)).is_equal_approx(Vector3(0, PERCH_PIVOT_Y - 1.0, 0)))
 	_rule(moved, m.finger, (xf * Vector3.ZERO).y, "perch")
 
 
 func _point(scene: Node3D) -> void:
 	var skels := scene.find_children("*", "Skeleton3D", true, false)
-	_check(skels.size() == 1, "one Skeleton3D")
+	_t.check("one Skeleton3D", skels.size() == 1)
 	if skels.is_empty():
 		return
 	var skel := skels[0] as Skeleton3D
 	var lens := skel.find_bone("Lens")
-	_check(lens >= 0, "Lens bone present")
+	_t.check("Lens bone present", lens >= 0)
 	if lens >= 0:
 		var at := _xf_to(skel, scene) * skel.get_bone_global_rest(lens).origin
 		var offset := at - Vector3(0, HALF_HEIGHT, 0)
-		_check(absf(offset.y - LENS_OFFSET_Y) <= 0.1 and Vector2(offset.x, offset.z).length() <= 0.01,
-			"the lens sits %s from the Warden's centre (wants 0, %.1f, 0)" % [offset, LENS_OFFSET_Y])
+		_t.check("the lens sits %s from the Warden's centre (wants 0, %.1f, 0)" % [offset, LENS_OFFSET_Y],
+			absf(offset.y - LENS_OFFSET_Y) <= 0.1 and Vector2(offset.x, offset.z).length() <= 0.01)
 	for i in 4:
 		for s in 3:
-			_check(skel.find_bone("Finger%d_%d" % [i, s]) >= 0, "bone Finger%d_%d" % [i, s])
+			_t.check("bone Finger%d_%d" % [i, s], skel.find_bone("Finger%d_%d" % [i, s]) >= 0)
 	for name in ["WeakPoint", "Hardpoint0", "Hardpoint1", "Hardpoint2"]:
-		_check(not scene.find_children(name, "Node3D", true, false).is_empty(), "socket %s present" % name)
+		_t.check("socket %s present" % name, not scene.find_children(name, "Node3D", true, false).is_empty())
 
 
 func _skinned(scene: Node3D, skel: Skeleton3D, m: Dictionary) -> PackedVector3Array:
@@ -250,8 +244,8 @@ func _band(points: PackedVector3Array, finger: Array, label: String) -> void:
 			fy0 = minf(fy0, points[i].y)
 			fy1 = maxf(fy1, points[i].y)
 	var ok := fx <= RADIUS + REACH + 0.001 and fy0 >= -REACH - 0.001 and fy1 <= 2.0 * HALF_HEIGHT + REACH + 0.001
-	_check(ok, "%s: fingers |x| %.3f, y %.3f..%.3f inside |x| <= %.1f, %.1f..%.1f" % [label, fx, fy0, fy1,
-		RADIUS + REACH, -REACH, 2.0 * HALF_HEIGHT + REACH])
+	_t.check("%s: fingers |x| %.3f, y %.3f..%.3f inside |x| <= %.1f, %.1f..%.1f" % [label, fx, fy0, fy1,
+		RADIUS + REACH, -REACH, 2.0 * HALF_HEIGHT + REACH], ok)
 
 
 func _tip(points: PackedVector3Array, m: Dictionary, bone: String) -> Vector3:
@@ -269,7 +263,7 @@ func _held(scene: Node3D, m: Dictionary) -> void:
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
 	var perch := scene.find_child("PosePerch", true, false) as Node3D
 	if skels.size() != 1 or players.size() != 1 or perch == null:
-		_check(false, "held poses: one skeleton, one player and PosePerch")
+		_t.check("held poses: one skeleton, one player and PosePerch", false)
 		return
 	var skel := skels[0] as Skeleton3D
 	var player := players[0] as AnimationPlayer
@@ -278,23 +272,23 @@ func _held(scene: Node3D, m: Dictionary) -> void:
 	var drift := 0.0
 	for i in rest.size():
 		drift = maxf(drift, rest[i].distance_to(m.points[i]))
-	_check(drift <= 0.01, "skinning the rest pose reproduces the mesh (worst %.4f m)" % drift)
+	_t.check("skinning the rest pose reproduces the mesh (worst %.4f m)" % drift, drift <= 0.01)
 	for clip in LOST:
 		if not player.has_animation(clip):
-			_check(false, "held %s: clip present" % clip)
+			_t.check("held %s: clip present" % clip, false)
 			continue
 		_pose_at_end(player, clip)
 		var pts := _skinned(scene, skel, m)
 		var bone := "Finger%d_2" % LOST[clip]
 		var moved := _tip(pts, m, bone).distance_to(_tip(rest, m, bone))
-		_check(moved >= 1.0, "held %s: positive control, the lost finger's last segment moved %.2f m" % [clip, moved])
+		_t.check("held %s: positive control, the lost finger's last segment moved %.2f m" % [clip, moved], moved >= 1.0)
 		_band(pts, m.finger, "held %s end, hang" % clip)
 		var turned := PackedVector3Array()
 		for p in pts:
 			turned.append(perch.transform * p)
 		_band(turned, m.finger, "held %s end, perch" % clip)
 	if not player.has_animation("perch"):
-		_check(false, "held perch: clip present")
+		_t.check("held perch: clip present", false)
 		return
 	_pose_at_end(player, "perch")
 	var pts := _skinned(scene, skel, m)
@@ -309,13 +303,13 @@ func _held(scene: Node3D, m: Dictionary) -> void:
 			grip = minf(grip, turned[i].y)
 	var lens := perch.transform * (_xf_to(skel, scene) * skel.get_bone_global_pose(skel.find_bone("Lens")).origin)
 	var offset := lens - Vector3(0, HALF_HEIGHT, 0)
-	_check(absf(lens.y - grip - GRIP_TO_LENS) <= 0.1, "held perch: the lens %.3f m above the grip (wants %.1f)" % [lens.y - grip, GRIP_TO_LENS])
-	_check(absf(offset.y - PERCH_LENS_OFFSET_Y) <= 0.1 and Vector2(offset.x, offset.z).length() <= 0.01,
-		"held perch: the lens sits %s from the Warden's centre (wants 0, %.3f, 0)" % [offset, PERCH_LENS_OFFSET_Y])
+	_t.check("held perch: the lens %.3f m above the grip (wants %.1f)" % [lens.y - grip, GRIP_TO_LENS], absf(lens.y - grip - GRIP_TO_LENS) <= 0.1)
+	_t.check("held perch: the lens sits %s from the Warden's centre (wants 0, %.3f, 0)" % [offset, PERCH_LENS_OFFSET_Y],
+		absf(offset.y - PERCH_LENS_OFFSET_Y) <= 0.1 and Vector2(offset.x, offset.z).length() <= 0.01)
 	player.stop()
 	root.remove_child(scene)
 
 
 func _seams(m: Dictionary) -> void:
 	for slot in SEAMS:
-		_check(m.slots.count(slot) == 1, "seam material %s is its own surface" % slot)
+		_t.check("seam material %s is its own surface" % slot, m.slots.count(slot) == 1)

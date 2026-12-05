@@ -7,9 +7,8 @@ const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
-const RECORDED_ON := "macOS arm64"
-const OTHER_PLATFORMS: Array[String] = ["Linux x86_64"]
 const STATIC_VAR := "(?m)^\\s*(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*static\\s+(?:@[a-z0-9_]+(?:\\([^)]*\\))?\\s+)*var\\s+([A-Za-z_]\\w*)"
 const SHARED_STATICS := {
 	"res://src/presentation/synth.gd": ["_notes", "_lock"],
@@ -76,10 +75,10 @@ func _initialize() -> void:
 	var sounds := labels.filter(func(label: String) -> bool: return label.begins_with("samples ")).map(func(label: String) -> String: return label.trim_prefix("samples "))
 	_t.check("the spread renders bank sounds by id", sounds.size() >= 10, "%d samples rows" % sounds.size())
 	_t.eq("every samples row names a sound the bank has a recipe for, not its fallback tone", sounds.filter(func(id: String) -> bool: return not SfxBank.has_recipe(id)), [])
-	var exact := platform() == RECORDED_ON
-	_t.check("this platform is one the pins know how to compare on", exact or platform() in OTHER_PLATFORMS, "%s is neither %s nor one of %s" % [platform(), RECORDED_ON, str(OTHER_PLATFORMS)])
+	var exact := PlatformPin.platform() == PlatformPin.RECORDED_ON
+	_t.check("this platform is one the pins know how to compare on", exact or PlatformPin.platform() in PlatformPin.OTHER_PLATFORMS, "%s is neither %s nor one of %s" % [PlatformPin.platform(), PlatformPin.RECORDED_ON, str(PlatformPin.OTHER_PLATFORMS)])
 	if not exact:
-		_t.skip("every render matches its pin byte for byte", "the pins were recorded on %s and this is %s" % [RECORDED_ON, platform()])
+		_t.skip("every render matches its pin byte for byte", "the pins were recorded on %s and this is %s" % [PlatformPin.RECORDED_ON, PlatformPin.platform()])
 	for label in labels:
 		var row := stats(got[label])
 		if not PINS.has(label):
@@ -98,10 +97,6 @@ func _check_render_inputs_are_not_shared() -> void:
 		for row in found.get(path, []):
 			names.append(row[1])
 		_t.eq(path.get_file() + " keeps only its caches, locks and cancel flag in statics", names, SHARED_STATICS[path])
-
-
-static func platform() -> String:
-	return "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
 
 
 func _renders() -> Dictionary:

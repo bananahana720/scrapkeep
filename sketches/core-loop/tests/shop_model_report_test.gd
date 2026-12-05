@@ -1,56 +1,55 @@
 extends SceneTree
 
 const ShopModel := preload("res://tools/shop_model.gd")
+const T := preload("res://tests/support/t.gd")
 
 const SEEDS := 20
 const STAGES := ShopModel.STAGE_COUNT
 
-var _failures := 0
+var _t := T.new("shop_model_report_test")
 
 
 func _initialize() -> void:
 	var seeds: Array = range(1, SEEDS + 1)
 	var rows: Array = ShopModel.stage_rows(seeds)
-	_check(rows.size() == SEEDS * STAGES, "stage row count", "rows=%d want %d" % [rows.size(), SEEDS * STAGES])
+	_t.check("stage row count", rows.size() == SEEDS * STAGES, "rows=%d want %d" % [rows.size(), SEEDS * STAGES])
 	if rows.is_empty():
-		print("shop_model_report_test: FAIL (%d failures)" % _failures)
-		quit(1)
+		quit(_t.verdict())
 		return
-	_check(ShopModel.world_rows(rows).size() == SEEDS * 3, "world row count", "rows=%d want %d" % [ShopModel.world_rows(rows).size(), SEEDS * 3])
+	_t.check("world row count", ShopModel.world_rows(rows).size() == SEEDS * 3, "rows=%d want %d" % [ShopModel.world_rows(rows).size(), SEEDS * 3])
 	var issues: Array = ShopModel.structural_issues(rows, SEEDS * STAGES)
-	_check(issues.is_empty(), "real rows are structurally sound", "issues=%s" % [issues])
+	_t.check("real rows are structurally sound", issues.is_empty(), "issues=%s" % [issues])
 	var worlds := {}
 	for r in rows:
 		worlds[r["world"]] = true
-	_check(worlds.size() == 3, "three worlds present", "worlds=%s" % [worlds.keys()])
-	_check(ShopModel.stage_rows(seeds) == rows, "deterministic from the seed", "second run equals first")
-	_check(ShopModel.stage_rows([1]) != ShopModel.stage_rows([2]), "seeds differ", "seed 1 vs seed 2 rows differ")
+	_t.check("three worlds present", worlds.size() == 3, "worlds=%s" % [worlds.keys()])
+	_t.check("deterministic from the seed", ShopModel.stage_rows(seeds) == rows, "second run equals first")
+	_t.check("seeds differ", ShopModel.stage_rows([1]) != ShopModel.stage_rows([2]), "seed 1 vs seed 2 rows differ")
 	var text: String = ShopModel.render(rows)
-	_check(text.contains("ratio") and text.contains("stage"), "report prints the table", "chars=%d" % text.length())
+	_t.check("report prints the table", text.contains("ratio") and text.contains("stage"), "chars=%d" % text.length())
 
 	var empty_issues: Array = ShopModel.structural_issues([], SEEDS * STAGES)
-	_check(not empty_issues.is_empty(), "planted empty log fails", "issues=%s" % [empty_issues])
+	_t.check("planted empty log fails", not empty_issues.is_empty(), "issues=%s" % [empty_issues])
 	var zeroed: Array = rows.duplicate(true)
 	for r in zeroed:
 		r["income"] = 0
-	_check(not ShopModel.structural_issues(zeroed, SEEDS * STAGES).is_empty(), "planted zero income fails", "zeroed %d rows" % zeroed.size())
+	_t.check("planted zero income fails", not ShopModel.structural_issues(zeroed, SEEDS * STAGES).is_empty(), "zeroed %d rows" % zeroed.size())
 	var nan_rows: Array = rows.duplicate(true)
 	nan_rows[0]["ratio"] = NAN
-	_check(not ShopModel.structural_issues(nan_rows, SEEDS * STAGES).is_empty(), "planted NaN ratio fails", "nan injected")
+	_t.check("planted NaN ratio fails", not ShopModel.structural_issues(nan_rows, SEEDS * STAGES).is_empty(), "nan injected")
 
 	var planted := [
 		_row(1, 1, 1, 100, 100.0), _row(1, 2, 1, 90, 100.0),
 		_row(1, 3, 2, 90, 100.0), _row(1, 4, 2, 95, 400.0),
 	]
 	var flags: Array = ShopModel.flags(planted)
-	_check(_has(flags, "outside_band"), "flags a ratio outside 0.5 to 2.0", "flags=%s" % [flags])
-	_check(_has(flags, "price_falls"), "flags a price that falls inside a world", "flags=%s" % [flags])
-	_check(_has(flags, "no_boundary_rise"), "flags a flat boundary", "flags=%s" % [flags])
+	_t.check("flags a ratio outside 0.5 to 2.0", _has(flags, "outside_band"), "flags=%s" % [flags])
+	_t.check("flags a price that falls inside a world", _has(flags, "price_falls"), "flags=%s" % [flags])
+	_t.check("flags a flat boundary", _has(flags, "no_boundary_rise"), "flags=%s" % [flags])
 	var clean := [_row(1, 1, 1, 100, 100.0), _row(1, 2, 1, 110, 100.0), _row(1, 3, 2, 200, 150.0)]
-	_check(ShopModel.flags(clean).is_empty(), "clean planted rows raise no flag", "flags=%s" % [ShopModel.flags(clean)])
+	_t.check("clean planted rows raise no flag", ShopModel.flags(clean).is_empty(), "flags=%s" % [ShopModel.flags(clean)])
 
-	print("shop_model_report_test: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
-	quit(1 if _failures > 0 else 0)
+	quit(_t.verdict())
 
 
 static func _row(seed_value: int, stage: int, world: int, price: int, income: float) -> Dictionary:
@@ -62,9 +61,3 @@ static func _has(flags: Array, kind: String) -> bool:
 		if String(f).begins_with(kind):
 			return true
 	return false
-
-
-func _check(ok: bool, label: String, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])

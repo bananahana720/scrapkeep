@@ -6,11 +6,10 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 const HeroSculptor := preload("res://src/presentation/craft/hero_kitbash_sculptor.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const CraftedGear := preload("res://src/presentation/crafted_ball_gear.gd")
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
 const PIN := "res://tests/fixtures/pins/mesh_census.pin"
 const PLATFORM_LINE := "# recorded on "
-const RECORDING_PLATFORMS: Array[String] = ["macOS arm64"]
-const OTHER_PLATFORMS: Array[String] = ["Linux x86_64"]
 const NO_INDEX := "none"
 const TOLERANCE := {
 	Mesh.ARRAY_VERTEX: 0.0001,
@@ -95,16 +94,16 @@ func _initialize() -> void:
 	var pin_text := read_pin(PIN)
 	var recorded_on := pin_platform(pin_text)
 	_t.check("the census pin names the platform it was recorded on", recorded_on != "", PIN)
-	var mode := comparison_mode(recorded_on, platform())
+	var mode := comparison_mode(recorded_on, PlatformPin.platform())
 	_t.check("the census pin was recorded on a known platform and is read on a known platform", mode != "",
-		"the pin's first line names %s and this is %s; a pin recorded on one of %s must be read there, or on one of %s"
-		% [recorded_on, platform(), str(RECORDING_PLATFORMS), str(OTHER_PLATFORMS)])
+		"the pin's first line names %s and this is %s; a pin recorded on %s must be read there, or on one of %s"
+		% [recorded_on, PlatformPin.platform(), PlatformPin.RECORDED_ON, str(PlatformPin.OTHER_PLATFORMS)])
 	if mode == "exact":
 		var exact := compare(got, pin_text, true)
 		_t.check("every crafted mesh matches the census pin byte for byte (recorded on %s)" % recorded_on, exact.is_empty(),
 			"%d differences: %s" % [exact.size(), ", ".join(exact.slice(0, 12))])
 	elif mode == "tolerant":
-		_t.skip("every crafted mesh matches the census pin byte for byte", "the pin was recorded on %s and this is %s" % [recorded_on, platform()])
+		_t.skip("every crafted mesh matches the census pin byte for byte", "the pin was recorded on %s and this is %s" % [recorded_on, PlatformPin.platform()])
 	var worst := {}
 	var close := compare(got, pin_text, false, worst)
 	_t.check("every crafted mesh matches the census pin's counts, and its sums within the tolerance of each array", close.is_empty(),
@@ -112,12 +111,12 @@ func _initialize() -> void:
 	var spread := PackedStringArray()
 	for a in SUMMED:
 		spread.append("array %d %.9f of %s" % [a, worst.get(a, 0.0), TOLERANCE[a]])
-	print("mesh_census: largest sum difference from the pin on %s: %s" % [platform(), ", ".join(spread)])
+	print("mesh_census: largest sum difference from the pin on %s: %s" % [PlatformPin.platform(), ", ".join(spread)])
 	var model_spread := PackedStringArray()
 	var model_worst: Dictionary = worst.get(MODEL_KEY, {})
 	for a in SUMMED:
 		model_spread.append("array %d %.9f of %s" % [a, model_worst.get(a, 0.0), MODEL_TOLERANCE[a]])
-	print("mesh_census: largest model file sum difference from the pin on %s: %s" % [platform(), ", ".join(model_spread)])
+	print("mesh_census: largest model file sum difference from the pin on %s: %s" % [PlatformPin.platform(), ", ".join(model_spread)])
 	_check_real_changes_fail(got, meshes, pin_text, mode)
 	quit(_t.verdict())
 
@@ -126,28 +125,24 @@ func _record(got: Dictionary) -> void:
 	if not PinHash.can_record():
 		_t.check("PIN_RECORD=1 needs %s=1 to rewrite %s" % [PinHash.ALLOW_RECORD_ENV, PIN], false)
 		return
-	if not platform() in RECORDING_PLATFORMS:
-		_t.check("the census pin is recorded only on one of %s" % str(RECORDING_PLATFORMS), false, "this is " + platform())
+	if PlatformPin.platform() != PlatformPin.RECORDED_ON:
+		_t.check("the census pin is recorded only on %s" % PlatformPin.RECORDED_ON, false, "this is " + PlatformPin.platform())
 		return
 	var out := FileAccess.open(PIN, FileAccess.WRITE)
 	if out == null:
 		_t.check("census pin opens for writing", false, "%s: error %d" % [PIN, FileAccess.get_open_error()])
 		return
-	out.store_string(render(got, platform()))
+	out.store_string(render(got, PlatformPin.platform()))
 	out.close()
-	print("mesh_census: recorded %d meshes on %s to %s" % [got.size(), platform(), PIN])
-
-
-static func platform() -> String:
-	return "%s %s" % [OS.get_name(), Engine.get_architecture_name()]
+	print("mesh_census: recorded %d meshes on %s to %s" % [got.size(), PlatformPin.platform(), PIN])
 
 
 static func comparison_mode(recorded_on: String, here: String) -> String:
-	if not recorded_on in RECORDING_PLATFORMS:
+	if recorded_on != PlatformPin.RECORDED_ON:
 		return ""
 	if here == recorded_on:
 		return "exact"
-	return "tolerant" if here in OTHER_PLATFORMS else ""
+	return "tolerant" if here in PlatformPin.OTHER_PLATFORMS else ""
 
 
 func _check_compare_fails_closed() -> void:
