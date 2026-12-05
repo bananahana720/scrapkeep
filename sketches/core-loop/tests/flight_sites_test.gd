@@ -1,20 +1,6 @@
 # smoke: solo timeout=300s
 extends SceneTree
 
-# FLIGHT-SITES (perf lane, flume entry): where stages build on workers (a played game, a frame-capture bot run),
-# the launch toward the next park stage builds that stage's activity sites during the flight, under a hidden and
-# disabled holder, and the entry takes every one it would build again (activities._on_launched, _adopt). The 4080
-# probe on c3abb730 (scrapkeep#512) had the flume entry's sites at 37 ms of 105.
-#
-# Plays the park table headless through the real flow with SimClock.ticks off, as a played game, and checks:
-#   - the launch's own tick plans nothing; the flight plans, then builds the flume's sites, with no body in the physics
-#     space and nothing shown;
-#   - the entry takes all of them, shows them, and Interact knows their devices and posts;
-#   - the taken sites equal a stage 2 retry's own build node for node (class, name, place) and read the same graph;
-#   - a run change in the flight (parts, health, class) leaves them untaken;
-#   - a retry of stage 1 during the flight drops the flight's sites and builds stage 1 as before;
-#   - a bot run (SimClock.ticks) builds nothing ahead.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -55,7 +41,6 @@ func _run() -> void:
 		waited += 1
 	_t.check("stage 2's ground is ready before the launch, as in play", terrain.is_ready(2), "%d ticks" % waited)
 
-	# A retry of stage 1 in the flight: the flight's sites go, stage 1 builds as before.
 	_launch()
 	await _ticks(20)
 	var holder = activities._ahead.get("holder")
@@ -67,7 +52,6 @@ func _run() -> void:
 	_t.check("the retry built stage 1 itself", _game.flow.stage() == 1 and activities.last_entry_adopted == 0 and not activities.sites.is_empty(),
 		"stage %d adopted %d sites %d" % [_game.flow.stage(), activities.last_entry_adopted, activities.sites.size()])
 
-	# The launch: stage 2's sites are built in the flight and taken whole at the entry.
 	_launch()
 	_t.check("the launch's own tick plans nothing (the kick's frame)", not activities._ahead.is_empty() and activities._ahead.plan.is_empty(), "")
 	await _ticks(activities.AHEAD_PLAN_TICKS + 1)
@@ -83,7 +67,6 @@ func _run() -> void:
 		and _game.flow.state_name() == "launch", "%d of %d, %s after %d ticks" % [activities._ahead.get("built", []).size(), plan_size, _game.flow.state_name(), ticks])
 	_t.check("the flight's sites are hidden and out of the physics space", is_instance_valid(holder) and not holder.visible
 		and holder.process_mode == Node.PROCESS_MODE_DISABLED and _bodies_in_space(holder) == 0, "%d bodies in space" % _bodies_in_space(holder))
-	# A run change in the flight (a part, a health step) moves prices and rewards: no site is taken then.
 	var max_hp: float = _game.run.max_hp
 	_game.run.max_hp += 10
 	var stale = activities._adopt(activities._ahead, 0, activities._ahead.plan.sites[0])
@@ -112,7 +95,6 @@ func _run() -> void:
 	await _ticks(2)
 	_t.check("the taken sites' bodies are in the physics space", _bodies_in_space(holder) > 0, "%d" % _bodies_in_space(holder))
 
-	# A retry builds stage 2 at the entry, from the same plan: the same nodes in the same places.
 	_game.flow.retry_stage()
 	await _ticks(2)
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
@@ -120,7 +102,6 @@ func _run() -> void:
 	_t.check("the taken sites equal the entry's own build node for node", taken == built and taken.size() > plan_size,
 		"%d vs %d nodes, first difference %s" % [taken.size(), built.size(), _first_difference(taken, built)])
 
-	# A bot run builds nothing ahead.
 	SimClock.ticks = true
 	activities._on_launched(Vector3.ZERO)
 	_t.check("a bot run builds nothing ahead", activities._ahead.is_empty(), "")
@@ -148,7 +129,6 @@ func _bodies_in_space(node: Node) -> int:
 	return n
 
 
-# Every node under the sites, in order: class, name without Godot's @ suffix, and place to the centimetre.
 func _signature(sites: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	for s in sites:

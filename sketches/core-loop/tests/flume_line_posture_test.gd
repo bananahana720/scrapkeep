@@ -11,24 +11,6 @@ const BossPosture := preload("res://src/core/boss_posture.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const T:= preload("res://tests/support/t.gd")
 
-# The stage-2 park Warden (the flume mounting, hung 12 m over the drum floor) breaks from the harpoon
-# line (card FLUME-POSTURE, coordinator ruling FL1; design-v3/wardens/reactor.md:80). A ball latched on
-# the mounted Warden pays posture by each line bolt's damage: the pilot-average base weapon bolt (the
-# mean of the six pilots' rows in Weapons.BASE, computed here, not read from the driver) pays the stage
-# row's other_base, or its other_base_charging while the relic charges (the stock 1.5 and 3.0), times
-# the driver's LINE_PAY since 11 Nov 2026, at the reference heft 1.5 (the second heft class's floor); a heavier ball's
-# bolt pays its heft over 1.5 to the stage's posture curve (2.0) more. While the ball is engaged and latched the bar does not
-# drain, as on the dam. Unlatched, a bolt keeps the generic rule (punch over plating 110, curve 2.0),
-# and a ball that never hits leaves the bar at zero: the camper never breaks it.
-#
-# Ruling FL3 (2026-10-16): the pay is also divided by the pilot's base weapon damage per second and
-# multiplied by Rivet's, so at the reference heft every pilot's base kit fills the bar at Rivet's FL1
-# rate (7.07 posture per second at the stock pay), and a damage part still raises it in proportion.
-#
-# Red at 6d7c7a0c (measured 2026-10-16): the reference bolt paid 0.06 and the latched bar drained.
-# Red at 390d9d4e for the FL3 checks: posture per second followed each weapon's damage per second.
-
-# Run.HEFT_CLASS_AT indexes: the reference heft, then the grown ball.
 const REFERENCE := 1
 const GROWN := 2
 const HEFT_CURVE := 2.0
@@ -69,9 +51,6 @@ func _run() -> void:
 		_pilot_damage().values(), game.run.heft()])
 	game.flow._engage()
 	await physics_frame
-	# The objective plate names the line fight on the real Warden in one row (core/objectives.gd),
-	# and the mark on the relic says which step is next: latch on, then shoot from the line. A shut
-	# clamp or a yard lock would hold the plate; calm stands neither.
 	var plate := ["line_fight", "Hook, shoot, smash core"]
 	t.eq("unlatched: the mounting reads the flume", w.mount_driver.plate_reading(w), {"mount": "flume"})
 	t.eq("unlatched: the plate names the line fight", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]], plate)
@@ -83,9 +62,7 @@ func _run() -> void:
 	t.eq("latched: the mark says to shoot", _mark_tags(), ["SHOOT"])
 	t.eq("latched: the row's second step is live", game.hud.objective_reading()["step"], 1)
 
-	# Pay per bolt, latched, reference heft, Rivet's pilot (FL1's numbers, which FL3 keeps for Rivet).
 	var rivet = _def("runner_gunner")
-	# The pay is the stage's stock pay times the line fight's share, never more than the stock pay.
 	var pay_base := BossPosture.OTHER_BASE * WardenReactor.LINE_PAY
 	var pay_charging := BossPosture.OTHER_BASE_CHARGING * WardenReactor.LINE_PAY
 	t.eq("the stage row keeps the stock bolt pay", [w._posture.other_base, w._posture.other_base_charging],
@@ -101,8 +78,6 @@ func _run() -> void:
 	t.near("latched, Rivet: the base kit fills %.3f posture per second, as under FL1" % rivet_per_s, rivet_per_s,
 		rivet_want, 0.01)
 
-	# FL3 + PILOT-CADENCE §2.5: at the reference heft, every pilot's careless base kit fills
-	# the bar at Rivet's posture per second.
 	var pays := []
 	for def in ClassDef.all():
 		var dmg := Weapons.base_damage(def.weapon_id)
@@ -112,16 +87,12 @@ func _run() -> void:
 		t.check("latched, %s: the base kit fills the bar within 1 percent of Rivet's posture per second" % def.id,
 			absf(per_s - rivet_per_s) <= 0.01 * rivet_per_s, "%.3f/s against %.3f/s" % [per_s, rivet_per_s])
 	print("[report] per-pilot pay at reference heft %.2f: %s" % [game.run.heft(), pays])
-	# BL1: Tally's reader spends pressure that time never refills, so latched (airborne, no rolling refill)
-	# she fires one card per PRESSURE_ROLL_S at best (measured 0.50 a second on the park table, seed 1).
-	# Red at cac3f3de: her bolt was paid by the row's 2.5 a second and filled 1.41 a second.
 	var tally = _def("tally")
 	var tally_per_s := _pay(w, String(Weapons.STRIKE_KIND.get(tally.weapon_id, "shot")), Weapons.base_damage(tally.weapon_id), false, tally) \
 		/ Weapons.PRESSURE_ROLL_S
 	t.near("latched, Tally: one card per %.1f s fills %.2f posture per second" % [Weapons.PRESSURE_ROLL_S, rivet_per_s],
 		tally_per_s, rivet_want, 0.01 * rivet_want)
 
-	# A planted +50 percent weapon-damage part raises the pilot's posture per second by 50 percent.
 	var pilot = game.run.class_def
 	var rate := _fire_rate(pilot.weapon_id)
 	var kind := String(Weapons.STRIKE_KIND.get(pilot.weapon_id, "shot"))
@@ -133,7 +104,6 @@ func _run() -> void:
 	print("[report] %s with a +50%% damage part: bolt %.1f, %.3f/s against %.3f/s" % [pilot.id, planted_damage, planted, plain])
 	t.near("a +50 percent damage part raises posture per second by 50 percent", planted / plain if plain > 0.0 else 0.0, 1.5, 0.015)
 
-	# The bar holds while engaged and latched.
 	w._posture.posture = HOLD_START
 	w._posture.idle = 0.0
 	for i in ceili(HOLD_SECONDS * Engine.physics_ticks_per_second):
@@ -142,7 +112,6 @@ func _run() -> void:
 	t.check("latched and engaged: the bar does not drain over %.0f s" % HOLD_SECONDS, w.posture() >= HOLD_START - 0.01
 			and not w._posture.staggered, "posture %.2f from %.2f" % [w.posture(), HOLD_START])
 
-	# Unlatched: the generic rule, and the bar drains.
 	_unlatch()
 	await physics_frame
 	var loose := _pay(w, "runner", reference, false, rivet)
@@ -153,7 +122,6 @@ func _run() -> void:
 		await physics_frame
 	t.check("unlatched: the bar drains", w.posture() < HOLD_START - 1.0, "posture %.2f" % w.posture())
 
-	# The camper: no hits, the bar never fills.
 	w._posture.posture = 0.0
 	var staggers: int = w._posture.staggers
 	for i in ceili(CAMPER_SECONDS * Engine.physics_ticks_per_second):
@@ -162,7 +130,6 @@ func _run() -> void:
 			and w._posture.chunks == 4, "staggers %d, posture %.2f, chunks %d" % [w._posture.staggers - staggers,
 			w.posture(), w._posture.chunks])
 
-	# A heavier ball's bolt pays its heft share more (the grant lands the run at about heft 1.7).
 	game.run.grant_start_mass((Run.HEFT_CLASS_AT[GROWN] - Run.HEFT_CLASS_AT[REFERENCE]) / Run.HEFT_PER_MASS)
 	_latch(w)
 	await physics_frame
@@ -196,8 +163,6 @@ func _reference_damage() -> float:
 	return damages.reduce(func(acc, d): return acc + d, 0.0) / damages.size()
 
 
-# What one bolt of `damage` pays the bar now, without changing it.
-# The bolt is judged as `pilot`'s: the run's class is swapped for the judge only.
 func _pay(w, kind: String, damage: float, charging: bool, pilot) -> float:
 	var was: bool = w.is_charging()
 	var was_pilot = game.run.class_def
@@ -216,8 +181,6 @@ func _def(id: String):
 	return null
 
 
-# The tags of the marks the HUD's markers point at now, the Warden's own plain marker left out:
-# the mark on the relic stands in for it.
 func _mark_tags() -> Array:
 	var markers = game.hud.edge_markers
 	var goal: Dictionary = game.hud.objective_reading()

@@ -3,10 +3,6 @@ extends SceneTree
 const Capture := preload("res://tools/flash_capture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# UA-06 (principle P8): the arithmetic behind tools/flash_capture.gd's clip mode, on synthetic
-# luminance series and images, no GPU. A series that blinks five times a second must count five,
-# a steady or slowly pulsing one must count under the line, and a wrong expectation must fail.
-
 var _t := T.new("flash_rate_measure_test")
 
 
@@ -48,7 +44,6 @@ func _initialize() -> void:
 	_t.eq("a rise with no fall counts 0", Capture.flashes_per_second(one_t, half, 0.05), 0.0)
 	_t.eq("a series with mismatched times reports -1", Capture.flashes_per_second(PackedFloat32Array([0.0]), half, 0.05), -1.0)
 
-	# Region luminance on a synthetic frame: left half white, right half black, 4 x 3 grid.
 	var image := Image.create(80, 60, false, Image.FORMAT_RGB8)
 	image.fill(Color.BLACK)
 	image.fill_rect(Rect2i(0, 0, 40, 60), Color.WHITE)
@@ -71,7 +66,6 @@ func _initialize() -> void:
 	var grey_mean := Capture.region_means(grey, Vector2i(1, 1), 1, lin)[0]
 	_t.near("mid grey 119 reads its WCAG relative luminance, 0.184", grey_mean, 0.184, 0.002)
 
-	# Planted wrong input: a blink the test's own rate must not call safe.
 	var wrong := rate <= Capture.FLASH_LINE
 	_t.check("planted: treating the 5 a second blink as inside the line is wrong", not wrong, "rate %s" % rate)
 	quit(_t.verdict())

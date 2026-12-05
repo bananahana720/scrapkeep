@@ -1,7 +1,4 @@
 extends SceneTree
-# 2026-10-09 re-pin (VX-LIGHT): presets keep only quality knobs; the sun, ambient and fog numbers
-# moved to world_look.gd ROWS (the shipped Spillway row is the old high's numbers), and high took
-# target's renderer rows (4096 atlas, SSAO radius 0.55), measured by apply("high") below.
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const T := preload("res://tests/support/t.gd")

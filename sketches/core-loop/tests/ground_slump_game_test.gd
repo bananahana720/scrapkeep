@@ -12,7 +12,6 @@ var announced := []
 var started := []
 var announced_s := -1.0
 var started_s := -1.0
-# Music bar grid the director booked the landing on, read at the announcement (KE8 moved landings onto it).
 var landing_grid := {}
 var warning_samples := []
 var forms := []
@@ -42,7 +41,7 @@ func _run() -> void:
 		started.append(id)
 		if id == "tailings_slump":
 			started_s = game.world.events.stage_time
-			# Freeze event updates on the landing callback so the physics server can sync the first collider.
+			# quirk: Godot's physics server syncs a new collider only on a later physics step, so world updates freeze on the landing callback.
 			game.world.set_physics_process(false))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
 	game.flow.press_start()
@@ -62,7 +61,6 @@ func _run() -> void:
 			"route_change": {"closes": [], "opens": []}, "music_cue": {"telegraph": "riser_natural", "land": "drop_collapse"}}, true)
 		park.event_rows = [row]
 		low_tread = 300.0
-		# Known stepped-bench fixture mirrors KD3's 374..376 face. No authored park data is edited.
 		var site: Dictionary = park.park_rows[0].duplicate(true)
 		site.merge({"id": "bench_fixture", "at": [337.5, 110], "y": null, "size": [140, 0.1, 40], "yaw_deg": 0}, true)
 		park.park_rows.append(site)
@@ -70,7 +68,6 @@ func _run() -> void:
 			for i in range(ceili((340.0 + ParkTerrain.HALF) / ParkTerrain.STEP), floori((390.0 + ParkTerrain.HALF) / ParkTerrain.STEP) + 1):
 				var x := -ParkTerrain.HALF + i * ParkTerrain.STEP
 				terrain._heights[index][j * ParkTerrain.SIDE + i] = low_tread + float(row.effect.depth_m) * clampf((x - 374.0) / 2.0, 0.0, 1.0)
-	# Runtime proposal only. The coordinator owns addition of effect.face to KD3's park row.
 	row.effect.face = {"at": [365.0, 110.0], "size": [140.0, 20.0, 22.0], "yaw_deg": 0.0}
 	fill_s = float(row.effect.fill_s)
 	collapse_depth = float(row.effect.depth_m)
@@ -106,9 +103,7 @@ func _run() -> void:
 	t.check("tailings_slump telegraphs through real Game loop", announced.has("tailings_slump"), str(announced))
 	t.check("tailings_slump lands through real Game loop", started.has("tailings_slump"), str(started))
 	t.check("slump lead precedes landing", started_s - announced_s >= float(authored.telegraph.lead_s), str(started_s - announced_s))
-	# Since KE8 (1f09c265) the director books park landings on the live music bar grid, whose origin is the
-	# audio clock's next bar, not stage time zero. The downbeat is judged on the grid as booked at the
-	# announcement: at Engine.time_scale 10 the audio clock does not speed up, so the grid read later drifts.
+	# quirk: Godot's audio clock does not speed up with Engine.time_scale, so the downbeat is judged on the grid booked at the announcement.
 	t.check("landing read the music bar grid", landing_grid.has("bar_s") and landing_grid.has("bar_origin_s"), str(landing_grid))
 	var grid_bar := float(landing_grid.get("bar_s", Director.PARK_BAR_S))
 	var grid_phase := fposmod(started_s - float(landing_grid.get("bar_origin_s", 0.0)), grid_bar)
@@ -151,7 +146,6 @@ func _warning(state: Dictionary) -> void:
 
 
 func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
-	# Endpoints specified independently of the handler: (354, low) to (376, low+depth).
 	var points := [Vector2(354, 110), Vector2(360, 110), Vector2(366, 110), Vector2(372, 110), Vector2(376, 110)]
 	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)

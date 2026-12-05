@@ -5,19 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The FIRST-TIMER lessons (ui/first_steps.gd) on a fresh profile:
-#   - the drive keys show at the ball on the drop with the word DRIVE, and say so on the bus;
-#   - a part's name gained on the drop (the start pick's) rides above the ball's top edge, clear
-#     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
-#   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
-#   - a staggered Warden shows Space Ctrl SLAM on the ground and Ctrl SLAM alone in the air;
-#   - a slam at the open core counts, one far from it does not, three retire the lesson, and the
-#     count persists.
-
-# The clear pixels a part's name keeps over the prompt rows beside the ball.
 const NAME_CLEAR := 16.0
 
-# A Warden stand-in: the lesson reads only staggered() and where it stands.
 class OpenCore:
 	extends Node3D
 

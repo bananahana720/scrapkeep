@@ -1,15 +1,5 @@
 extends SceneTree
 
-# W46-11 crews with character:
-# 1. The Shift Boss's horn ("Quick sync.") snaps nearby chasers within FORMATION_RADIUS one beat
-#    after the horn, never stuns or holds the ball, never holds the crew in place, and uses an
-#    existing sound id with a recipe (foreman_tell).
-# 2. A downed machine pops a "shift over" spinning brass tag with a grounded bounce, no gore, no
-#    words, no collider and no gameplay clock read.
-# 3. The lock rings (lock_rows.gd) keep asking a jump and a carve/fling with no plated or trapping
-#    holding kind.
-# 4. Planted broken cases fail every check.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -24,7 +14,6 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PLATED_KINDS := ["plated_brute", "miniboss", "drill_crew", "mind_hand", "vault", "warden"]
-# ramp_flipper flings a slow ball and never traps it (W1-65, lock_rows.gd:19-22, stage_locks_test.gd:124-127).
 const FLING_ONLY_KINDS := ["ramp_flipper"]
 const CLOCK_TOKENS := ["SimClock", "Time.get_", "Engine.get_physics_frames", "run.seconds", "AttackBudget", "ctx.flow", "ctx.run"]
 
@@ -164,7 +153,6 @@ func _check_horn_snap_and_motion() -> void:
 		and ring_mat != null and ring_mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 		and is_equal_approx(ring_mat.albedo_color.a, 1.0))
 	_t.check("before horn: nearby chasers start outside formation radius", not _all_in_formation(boss, chasers))
-	# Advance to right before the horn while the ball rolls laterally to prove the horn never stuns it.
 	boss.prime_horn(0.1)
 	var horn_tick := -1
 	var beat_ticks := ceili(Foreman.HORN_LEAD * Engine.physics_ticks_per_second)
@@ -183,7 +171,6 @@ func _check_horn_snap_and_motion() -> void:
 			ball_held = not _game.combat.fleet.holds.active.is_empty()
 		if horn_tick >= 0:
 			var elapsed := tick - horn_tick
-			# While rallying, chasers must actively move toward their slots (never pinned at 0 speed).
 			for c in chasers:
 				if c.is_rallying() and Vector2(c.velocity.x, c.velocity.z).length() < 1.0:
 					stuck_ticks += 1
@@ -196,7 +183,6 @@ func _check_horn_snap_and_motion() -> void:
 	_t.check("crew is within formation radius one beat after the horn", _all_in_formation(boss, chasers),
 		"dists=%s limit=%.1f" % [str(dists), Foreman.FORMATION_RADIUS])
 	_t.check("rally finishes by the beat so crew is not held in place", chasers.all(func(c): return not c.is_rallying()))
-	# Keep running past the beat and confirm every chaser keeps moving/chasing toward the ball.
 	var after_beat_pos := chasers.map(func(c): return c.global_position)
 	_game.player.reset_to(_ball_at, Vector3.ZERO)
 	await _frames(45)
@@ -206,7 +192,6 @@ func _check_horn_snap_and_motion() -> void:
 	_t.check("crew keeps moving after the formation snap (never held in place)", _crew_never_held(post_moved, stuck_ticks),
 		"post_moved=%s stuck_ticks=%d" % [str(post_moved), stuck_ticks])
 
-	# Planted broken case 1: cancelling the rally breaks the formation check.
 	_clear()
 	var broken_boss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
 	var broken_chasers: Array = []
@@ -229,7 +214,6 @@ func _check_horn_snap_and_motion() -> void:
 			break
 	_t.check("planted broken snap fails formation radius check", not _all_in_formation(broken_boss, broken_chasers))
 
-	# Planted broken case 2: a real chaser held/pinned at its post-beat spot fails never-held.
 	var pinned_pos := broken_chasers.map(func(c): return c.global_position)
 	for tick in 45:
 		_game.player.reset_to(_ball_at, Vector3.ZERO)
@@ -247,7 +231,6 @@ func _check_horn_snap_and_motion() -> void:
 func _check_snap_edge_cases() -> void:
 	var beat_ticks := ceili(Foreman.HORN_LEAD * Engine.physics_ticks_per_second)
 
-	# 1. Winding-up chaser is skipped by snap, rejects rally_to, and does not bend the other chaser's arc.
 	_clear()
 	var boss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
 	boss.hp = 99999.0
@@ -283,7 +266,6 @@ func _check_snap_edge_cases() -> void:
 	_t.check("skipped winding-up chaser does not bend remaining chaser's center slot",
 		to_free.dot(forward) > 0.9, "dot=%.3f" % to_free.dot(forward))
 
-	# 2. Knocked-back chaser is skipped by snap, and light knock still ticks _rally_left down.
 	_clear()
 	var kboss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
 	kboss.hp = 99999.0
@@ -305,7 +287,6 @@ func _check_snap_edge_cases() -> void:
 	_t.check("snap skips knocked-back chaser and syncs the ready chaser",
 		ksync.size() == 1 and knocked not in ksync[0] and ready in ksync[0] and not knocked.is_rallying())
 
-	# Light knock (between 1.0 and RALLY_INTERRUPT_KNOCK) must count _rally_left down instead of freezing it.
 	_clear()
 	var light_c = _game.combat.spawn_enemy("chaser", _at(-12.0, -4.0, 1.6))
 	light_c.hp = 99999.0
@@ -318,7 +299,6 @@ func _check_snap_edge_cases() -> void:
 		await physics_frame
 	_t.check("light knock does not freeze rally timer into a late sprint", accepted and not light_c.is_rallying())
 
-	# 3. Shift Boss dying mid-beat cancels crew rally.
 	_clear()
 	var dboss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
 	var dcrew := [_game.combat.spawn_enemy("chaser", _at(-13.0, -3.0, 1.6)), _game.combat.spawn_enemy("chaser", _at(13.0, -3.0, 1.6))]
@@ -335,7 +315,6 @@ func _check_snap_edge_cases() -> void:
 	dboss.take_damage(1.0e6)
 	_t.check("Shift Boss dying mid-beat cancels crew rally", rallying_before_die and dcrew.all(func(c): return not c.is_rallying()))
 
-	# 4. Shift Boss freed mid-beat (_exit_tree) cancels crew rally too.
 	_clear()
 	var fboss = _game.combat.spawn_enemy("foreman", _at(0.0, 0.0, 2.0))
 	var fcrew := [_game.combat.spawn_enemy("chaser", _at(-13.0, -3.0, 1.6)), _game.combat.spawn_enemy("chaser", _at(13.0, -3.0, 1.6))]
@@ -382,12 +361,10 @@ func _check_shift_over_gag() -> void:
 			and is_equal_approx(tag_mat.roughness, PaletteMaterials.BRASS_FINISH.roughness)
 			and is_equal_approx(tag_mat.metallic, PaletteMaterials.BRASS_FINISH.metallic)
 			and tag_mat.vertex_color_use_as_albedo)
-		# Planted broken collider on tag fails the no-collider check.
 		var plant_shape := CollisionShape3D.new()
 		tag.add_child(plant_shape)
 		_t.check("planted collider on gag is caught", not _tag_has_no_collider(tag))
 		plant_shape.free()
-		# Step through flight, spin, grounded bounce, and clean self-free.
 		var ref: WeakRef = weakref(tag)
 		var start_basis: Basis = tag.visual_basis()
 		var spun := false
@@ -421,7 +398,6 @@ func _check_shift_over_gag() -> void:
 		_t.check("brass tag frees itself on time", ref.get_ref() == null and frames <= limit,
 			"freed after %d frames, limit %d" % [frames, limit])
 
-	# Static + isolated check: ShiftOverTag and pop_shift_tag read no gameplay clock.
 	var src := FileAccess.get_file_as_string("res://src/presentation/enemy_motion.gd")
 	var start_idx := src.find("class ShiftOverTag")
 	var end_idx := src.find("static func active()")
@@ -429,7 +405,6 @@ func _check_shift_over_gag() -> void:
 	_t.check("gag source reads no gameplay clock", start_idx > 0 and _tag_reads_no_game_clock(gag_src))
 	_t.check("planted gameplay clock read is caught", not _tag_reads_no_game_clock(gag_src + "\nvar _x = SimClock.now()"))
 
-	# Isolated bounce with no Game/RunState clock: proves pure delta-driven presentation.
 	var bare := Node3D.new()
 	root.add_child(bare)
 	var dummy := Node3D.new()
@@ -446,7 +421,6 @@ func _check_shift_over_gag() -> void:
 	_t.check("isolated gag bounces on delta alone without any gameplay clock", iso != null and iso_bounces >= 1, "bounces=%d" % iso_bounces)
 	bare.free()
 
-	# Tag exemptions: non-ordinary kinds, boss pieces and ring-outs pop no tag.
 	_clear()
 	var probe_parent := Node3D.new()
 	root.add_child(probe_parent)
@@ -462,7 +436,6 @@ func _check_shift_over_gag() -> void:
 	var ring_tags := ring_parent.get_children().filter(func(n): return n is EnemyMotion.ShiftOverTag and not n.is_queued_for_deletion())
 	_t.eq("ring-out pops no tag", [EnemyMotion.live_tag_count(), ring_tags.size()], [0, 0])
 
-	# Tag cap: 20 downed machines in one tick stay within MAX_TAGS (8 default, 4 on low preset).
 	_clear()
 	var saved_preset := GraphicsPreset.current
 	GraphicsPreset.current = "high"
@@ -501,7 +474,6 @@ func _check_lock_rows() -> void:
 			flat.append_array(wave)
 		_t.check("%s lock rings ask a jump (jolt_layer) and a carve/fling (ramp_flipper)" % map,
 			"jolt_layer" in flat and "ramp_flipper" in flat, str(flat))
-	# Planted broken lock rows fail the rule check.
 	_t.check("planted plated kind in lock wave fails", not _lock_waves_clean([["chaser", "plated_brute"]]))
 	_t.check("planted holding kind in lock wave fails", not _lock_waves_clean([["chaser", "mag_trapper"]]))
 	_t.check("planted boom_tender in lock wave fails", not _lock_waves_clean([["chaser", "boom_tender"]]))

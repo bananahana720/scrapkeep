@@ -12,8 +12,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var t := T.new("fua_boss_pickup_failure_test")
-	# Replace only this process's cached scene, preserving the asset on disk. Each
-	# instantiation counts a real model validation attempt in the production loader.
 	var fixture_script := GDScript.new()
 	fixture_script.source_code = "extends Node3D\nstatic var attempts := 0\nfunc _init():\n\tattempts += 1\n"
 	t.eq("counting fixture compiles", fixture_script.reload(), OK)

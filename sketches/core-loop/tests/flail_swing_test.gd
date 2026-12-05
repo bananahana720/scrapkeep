@@ -5,12 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Grip := preload("res://src/movement/grip.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
-# PF3 (design-v3/POLES-FLAILS.md section 5), through a real Game and real physics. A heavy ball
-# bites a chaser with the pole-flail toggle on and holds the harpoon: the chaser's lunge
-# warning is cancelled, it stops processing and comes to the ball, strikes a bystander it is
-# dragged through, at most three times, and is then thrown and processes again. The ball takes
-# no damage. With the toggle off the same bite reels, as before.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 var _failures := 0
@@ -137,7 +131,6 @@ func _run() -> void:
 	_clear_field()
 	await _sim(0.2)
 
-	# Toggle off: the bite reels as it always has. Set here, so a launch flag cannot turn it on.
 	_game.tuning.set_option("pole_flail", "off")
 	_combat.heft_override = 3.0
 	var ball := _point(0.0, 0.0, 0.6)
@@ -154,7 +147,6 @@ func _run() -> void:
 	_clear_field()
 	await _sim(0.3)
 
-	# Toggle on, heavy ball: a flail.
 	_check("toggle reads on", _game.tuning.set_option("pole_flail", "on") and _game.tuning.pole_flail())
 	_player.reset_to(ball)
 	var flail := _spawn("chaser", _point(10.0, 0.0, 1.0))

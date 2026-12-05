@@ -3,10 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The slam lesson (ui/first_steps.gd) at an open core never names a key that would not slam:
-# a standing line owns Ctrl (player_ball._read_ctrl), so with one the lesson shows nothing,
-# does not retire, and returns the moment the line drops.
-
 class OpenCore:
 	extends Node3D
 
@@ -47,8 +43,7 @@ func _physics_process(_delta: float) -> bool:
 	_wait += 1
 	if _wait < 3:
 		return false
-	# Ensure HUD play-piece visibility catches up to flow.in_play() when choose_class()
-	# causes consecutive physics ticks before the next frame's _process().
+	# quirk: Godot can run several physics ticks before the next frame's _process, so the HUD's _process runs here by hand.
 	_game.hud._process(0.016)
 	var lessons = _game.hud.first_steps
 	var profile = _game.hud.profile

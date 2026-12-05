@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Rule (dam f3822, unit 23 receipt on #494): the run's first moments draw no material for the
-# first time mid-fight. After the first stage entry of a session, bake_warm.gd builds each first
-# moment's views with its owner's own builder (the first kill's scrap pickups, the armour read's
-# class icon and stamp words, the synergy ring, the arc mark, a machine word label with every glyph a
-# word draws) in an inert holder out of sight, one a frame, holds their
-# materials, and draws the codex category icons ahead. Fixture: the warm node on a bare event
-# bus; it runs under the headless (dummy) renderer like every test here.
-
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
@@ -22,7 +14,6 @@ const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# A row that names no kinds, so none stands: the firsts are this test's subject, the kinds that stand are bake_warm_test's.
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test", "packs": [], "elite": {}}]}
 
 var t := T.new("first_warm_test")
@@ -106,15 +97,13 @@ func _run() -> void:
 					drawn.append(String(row[key]))
 	for id in Panels.ids():
 		drawn.append(Panels.pop_text(id))
-	# A row with no word ("" , Brindle's phase since PF-26) draws nothing.
 	drawn = drawn.filter(func(w: String): return w != "")
 	var missing := drawn.filter(func(w: String): return Array(w.to_upper().replace(" ", "").split("")).any(func(c): return c not in MachineFx.WARM_GLYPHS))
 	t.check("every machine word's glyphs are in the warm label", not drawn.is_empty() and missing.is_empty(), str(missing))
 	t.check("the materials the views drew are held (the cog glow is the fourth, W1-21)", BakeWarm._kept.size() == 4 and BakeWarm._kept.all(func(m): return is_instance_valid(m)))
 	t.check("the kill chunks' glb is held, loaded on the main thread under the headless renderer, so a discovery burst reads the cache",
 		ResourceLoader.has_cached(HeroAssets.CHUNKS_PATH) and BakeWarm._held.get(HeroAssets.CHUNKS_PATH) == load(HeroAssets.CHUNKS_PATH) and BakeWarm._loading.is_empty())
-	# A threaded load still in flight at teardown is collected (a quit before it lands, scrapkeep#322). A script
-	# stands in for the glb, whose meshes the headless renderer cannot load off the main thread.
+	# quirk: Godot's headless renderer cannot load a glb's meshes off the main thread, so a script stands in for the glb.
 	var standin := "res://src/core/sim_clock.gd"
 	ResourceLoader.load_threaded_request(standin)
 	BakeWarm._loading.append(standin)
@@ -127,7 +116,6 @@ func _run() -> void:
 	events.stage_entered.emit(1, false)
 	t.check("a later entry in the session queues none again", node._first_queue.is_empty())
 
-	# A warm node freed before its firsts are built (a quit to the menu at once) leaves them to the next.
 	BakeWarm._firsts_done = false
 	events.stage_entered.emit(1, false)
 	node.free()
@@ -141,7 +129,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# What a view draws, read while it stands (its holder leaves the next frame).
 func _read(view: Node) -> Dictionary:
 	var row := {"name": String(view.name)}
 	if view is Label3D:
