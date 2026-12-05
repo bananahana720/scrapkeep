@@ -1,0 +1,1 @@
+Run `node --test scripts/gate/model-receipts.test.mjs scripts/ledger-audit.test.mjs` in the real checkout (the live-repository case in ledger-audit fails in a non-git copy), plus `npm run check:skills` and `npm run check:docs` after the SKILL.md edit. No TLC model run is needed: no spec, config or covered `.gd` file changes.

@@ -1,0 +1,1 @@
+tarn_claw.gd names no `_knock` and has no `_pull`; src/combat has no `has_method("_...")` probe; foreman.gd has no literal kind list; `REACH_LEFT` is `{}` and `PRIVATE_PROBES_LEFT` is `[]`; the four pins passed on the base and each turned red on its planted fault; no SHA pin and no expected value in any other test changed; no comment added; every check passes.
