@@ -211,3 +211,4 @@ func _test_headless_refusal() -> void:
 	var code := OS.execute(OS.get_executable_path(), args, out, true)
 	_t.eq("a headless run exits 2", code, 2)
 	_t.check("a headless run writes nothing", not DirAccess.dir_exists_absolute(scratch))
+	_t.check("a headless run says it needs a rendered display", "\n".join(out).contains("kinetic_sheet_capture: needs a rendered display"), "\n".join(out))
