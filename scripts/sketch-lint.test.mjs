@@ -2555,10 +2555,13 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
     put("tools/pointer.gdshaderinc", "// PARK.md:73\n");
     put("tools/pointer.json", '{"source": "PARK.md:73"}\n');
     mkdirSync(path.join(tmp, "scripts"), { recursive: true });
-    writeFileSync(
-      path.join(tmp, "scripts", "launch.mjs"),
-      'const args = ["--flags", "--bogus=1"];\n',
-    );
+    for (const [name, text] of [
+      ["launch.mjs", 'const args = ["--flags", "--bogus=1"];\n'],
+      ["sketch-lint.mjs", 'const args = ["--flags", "--bogus=1"];\n'],
+      ["other.mjs", 'const args = ["--bogus=1"];\n'],
+    ]) {
+      writeFileSync(path.join(tmp, "scripts", name), text);
+    }
     git(["init", "-q"], { cwd: tmp });
     git(["add", "sketches/fixture/src/pointer.gd"], { cwd: tmp });
     const rules = new Set(["L3", "L17", "L18", "L25"]);

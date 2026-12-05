@@ -963,6 +963,14 @@ func posture() -> float:
 	return _posture.posture
 
 
+func posture_rules() -> BossPosture:
+	return _posture
+
+
+func in_fight() -> bool:
+	return fleet != null and fleet.ctx.flow.engaged() and _in_play() and hp > 0.0
+
+
 func staggered() -> bool:
 	return _posture.staggered
 

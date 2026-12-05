@@ -38,7 +38,7 @@ function runHookCli(payloadOrRaw, script = hookScript) {
 }
 
 describe("antigravity-hooks", { concurrency: CONCURRENCY }, () => {
-  test("denies force pushes (including with git -C / global flags), npm publish, gh repo delete, and live Godot save access", () => {
+  test("denies force pushes (including with git -C / global flags), npm publish, gh repo/api, and live Godot save access", () => {
     for (const cmd of [
       "git push --force origin feat",
       "git -C some-dir push --force origin feat",
@@ -47,6 +47,10 @@ describe("antigravity-hooks", { concurrency: CONCURRENCY }, () => {
       "git push origin +main",
       "npm publish",
       "gh repo delete owner/repo",
+      "gh api repos/owner/repo",
+      "gh repo view owner/repo",
+      "gh api --version",
+      "git push origin main && gh api repos/owner/repo",
       "rm -rf ~/.local/share/godot/app_userdata/core-loop/save.json",
     ]) {
       const res = evaluateHook({
@@ -163,7 +167,7 @@ describe("antigravity-hooks", { concurrency: CONCURRENCY }, () => {
     }
   });
 
-  test("prompts (ask) on pushes to main, global-flag reset/branch, package mutations, gh repo/api, package.json edits, and bad stdin", async () => {
+  test("prompts (ask) on pushes to main, global-flag reset/branch, package mutations, package.json edits, and bad stdin", async () => {
     for (const cmd of [
       "git push",
       "git push origin main",
@@ -172,8 +176,6 @@ describe("antigravity-hooks", { concurrency: CONCURRENCY }, () => {
       "npm install foo",
       "npm i bar",
       "npm uninstall baz",
-      "gh api repos/owner/repo",
-      "gh repo view owner/repo",
       "git -C repo reset --hard HEAD~1",
       "git push origin --delete feat",
       "git push origin -ud feat",
