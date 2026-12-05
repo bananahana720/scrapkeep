@@ -40,6 +40,12 @@ const RETIRED_SCRIPT_TOKENS = [
     message: "retired 'claude-opus-4-6' model pin; use AGENTS.md Rule 11 models",
   },
 ];
+const REQUIRED_CLAUDE_DENY = [
+  "Bash(gh repo *)",
+  "Bash(gh api *)",
+  "Bash(/opt/homebrew/bin/gh repo *)",
+  "Bash(/opt/homebrew/bin/gh api *)",
+];
 const CORE_CODEX_AGENTS = [
   "scrapkeep-explorer",
   "scrapkeep-reviewer",
@@ -578,6 +584,10 @@ async function checkClaudeSettings(findings, root) {
       0,
       'missing extraKnownMarketplaces["cursor-plugins"] marketplace registration (ruling er)',
     );
+  }
+  const deny = new Set(parsed?.permissions?.deny ?? []);
+  for (const rule of REQUIRED_CLAUDE_DENY) {
+    if (!deny.has(rule)) findings.fail("settings", rel, 0, `permissions.deny lacks ${rule}`);
   }
 }
 

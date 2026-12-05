@@ -68,7 +68,9 @@
       "Bash(git push * +*)",
       "Bash(npm publish*)",
       "Bash(gh repo *)",
-      "Bash(gh api *)"
+      "Bash(gh api *)",
+      "Bash(/opt/homebrew/bin/gh repo *)",
+      "Bash(/opt/homebrew/bin/gh api *)"
     ],
     "ask": [
       "Bash(git push)",
