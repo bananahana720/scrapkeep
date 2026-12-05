@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Stage 4, park_sinkhole (design-v3/park/stages/4-park_sinkhole.md, K-UNITS KD4). Pinned
-# 2026-10-12, merged greybox continuation. The committed bake and graph are fresh for the park file; the
-# waymarks run drop_in, tube_mouth, great_room, landmark; the graph's pocket table names one
-# pocket per role with the ids this stage ships and no breach; the landmark carries the swarm
-# brood on the sinkhole mounting; every pilot line and the floor line start at drop_in, pass the
-# waymarks in order, end at landmark and name only places the park file has; and the two
-# ride-fact sources the runtime fires on this head (kicker rows and the lava channel's rope fan)
-# are in the file. Fix round 2026-10-11: every row but the ground, the kickers and the stage page's
-# site markers carries a recipe (R10), so it places at runtime. pins() is run on planted copies
-# too, and each plant must turn it red.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
@@ -54,7 +43,6 @@ func _run() -> void:
 	var errors := pins(park, graph, lines)
 	t.check("every stage pin holds", errors.is_empty(), "\n".join(errors))
 
-	# Plants: each must break a pin.
 	var p1: Dictionary = park.duplicate(true)
 	p1["waymarks"] = ["drop_in", "great_room", "tube_mouth", "landmark"]
 	t.check("plant: swapped waymarks fail", not pins(p1, graph, lines).is_empty())
@@ -91,9 +79,6 @@ func _run() -> void:
 			row["y"] = float(row["y"]) + 3.0
 	t.check("plant: a floor raised 3 m fails seating", not floor_seating(raised_floor).is_empty())
 
-	# The beacon disc over the brood's pool: the pool takes the swarm's slab, so its rising floor
-	# is judged as the pool and the lip outside it must be flat. With the nest 30 m lower, the pit
-	# no longer reaches the first floor, the slab is not built, and the plain flat-disc rule fails.
 	var built = GraphLoader.read(BAKED + "/graph.bin")
 	if t.check("graph.bin loads", built != null):
 		var beacon: Dictionary = ParkGraphTool.beacon_check(built, park)
@@ -105,7 +90,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# JSON numbers parse as floats, so a pinned point compares as a vector, not an Array of ints.
 static func _v2(a) -> Vector2:
 	return Vector2(float(a[0]), float(a[1])) if a is Array and a.size() == 2 else Vector2.INF
 
@@ -114,7 +98,6 @@ static func _v3(a) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a is Array and a.size() == 3 else Vector3.INF
 
 
-# The stage's facts, as error lines; [] when every pin holds.
 static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Array:
 	var out := floor_seating(park)
 	if park.get("map") != MAP:
@@ -146,7 +129,6 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 	for route in graph.get("routes", {}):
 		if not (graph["routes"][route] as Array).is_empty():
 			out.append("route %s does not connect" % route)
-	# Places a waypoint may name.
 	var places := {"drop_in": true, "landmark": true}
 	for r in park["park_rows"]:
 		places[r["id"]] = true
@@ -171,15 +153,12 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 				named.append(wp)
 		if named.filter(func(n): return n in WAYMARKS) != WAYMARKS:
 			out.append("%s line waymarks %s" % [k, named])
-	# The ride facts this head fires: a kicker row's lip, and the rope fan across the lava channel.
 	var kickers: Array = park["park_rows"].filter(func(r): return r["element"] == "kicker")
 	if kickers.size() < 2:
 		out.append("%d kicker rows, want 2" % kickers.size())
 	var fan: Array = park["contraption_rows"].filter(func(c): return c["kind"] == "cable" and String(c["site"]).begins_with("lava_channel"))
 	if fan.size() < 4:
 		out.append("%d rope-fan cables on the lava channel, want 4" % fan.size())
-	# R10: every row but the ground carries a recipe, so it places at runtime; the rows left on "" are the
-	# stage page's list (site markers with no stamp and no height, and kickers whose _ramp row's stamp is the lip).
 	for r in park["park_rows"]:
 		if r["element"] == "ground" or r["id"] in RECIPE_LEFT or r["element"] == "kicker":
 			continue
@@ -220,7 +199,6 @@ static func floor_seating(park: Dictionary) -> Array:
 	return errors
 
 
-# Barycentric heights from the committed grid's triangles, independent of the runtime sampler.
 static func _baked_surface(heights: PackedFloat32Array, at: Vector2) -> float:
 	var grid := (at + Vector2(800.0, 800.0)) / 2.0
 	var cell := Vector2i(floori(grid.x), floori(grid.y))

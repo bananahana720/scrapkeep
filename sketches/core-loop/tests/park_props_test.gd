@@ -1,18 +1,5 @@
 extends SceneTree
 
-# Park prop dressing (Dressing lane, design-v3/park/DRESSING-KITS.md; src/presentation/park_props.gd). Rule: every park that
-# has a vignette file (src/world/park/props/park_<park>.json) keeps its schema, names only kinds and variants its kit has,
-# has a kit of at least MIN_KINDS kinds with at least two variants each, expands to instances that pass every placement
-# rule (line_clear, route_lane, keepout, home_clear, play_rect, slope, seat), expands the same twice, and builds views that
-# carry a visibility range, cast no shadow but a hero's LOD0, and collide with nothing. Until a park has a file, the
-# fixture (tests/fixtures/park_props: a manifest over existing GLBs and four spots on park_dam) stands in for the whole
-# check, so the pass is never empty, and a park without a file is not counted. Planted controls that must fail: an
-# instance on a line, one inside a keepout, one beside a home, tier edges at the line and a kicker run-out.
-#
-# Each park pins its own expansion in tests/fixtures/pins/<park>.pin (tests/support/pin_hash.gd: rounded placements, so the
-# pin holds on the Linux build and the Mac), so the six park PRs never edit a shared table here. Record one with
-# PIN_RECORD=1. The vignette file's "pin" field is the plan tool's exact fingerprint (tools/park_props_plan.gd).
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -72,7 +59,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Schema, kit, placement, determinism for one vignette file. Returns the expanded instances.
 func _check_park(id: String, path: String, min_kinds: int, min_variants: int, world: Dictionary) -> Array:
 	var file := ParkProps.load_json(path)
 	var kit := ParkProps.load_json(String(file.get("kit", "")))
@@ -93,7 +79,6 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 		"%d violations, first %s" % [violations.size(), str(violations.slice(0, 3))])
 	var again := ParkProps.expand(file, kit, world["map"], world["ground"])
 	_t.eq("%s: expansion is deterministic" % id, ParkProps.fingerprint(again), ParkProps.fingerprint(list))
-	# Litter keeps off the vignettes (park_props.gd _litter; clip audit, 30 Oct): no litter footprint meets a vignette prop's.
 	var meets := 0
 	for inst: Dictionary in list:
 		if not inst["litter"]:
@@ -163,7 +148,6 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 	_t.eq("every view is grouped and tagged", bad_meta, [])
 	_t.check("the fixture builds hero views (3 LODs each) and batched props", heroes > 0 and heroes % 3 == 0 and multis > 0, "%d hero, %d multimesh, %d litter" % [heroes, multis, litter_views])
 	_t.check("no collision objects under the props", built.find_children("*", "CollisionObject3D", true, false).is_empty() and built.find_children("*", "CollisionShape3D", true, false).is_empty())
-	# One batch per (mesh, LOD) per vignette: names are unique inside a holder and a prop kind has three LODs.
 	var names_unique := true
 	for holder in built.get_children():
 		var seen := {}
@@ -171,7 +155,6 @@ func _check_build(list: Array, kit: Dictionary) -> void:
 			names_unique = names_unique and not seen.has(view.name)
 			seen[view.name] = true
 	_t.check("each (mesh, LOD) has one view per vignette", names_unique)
-	# The far LOD of a vignette's props is one merged mesh (one draw), carrying every non-hero member.
 	var far_ok := true
 	var far_tris_ok := true
 	var far_views := 0
@@ -204,8 +187,6 @@ const PROP_LOD2_MIN_TRIS := 40
 const PERCH_MIN_HEIGHT_M := 6.0
 
 
-# Every kit manifest the repo carries (the fixture's, plus assets/models/park/props/*/manifest.json): triangle budgets by class and
-# LOD, vertex colours on every LOD0 mesh, and the optional perch anchors.
 func _check_kits(fixture_kit: Dictionary) -> void:
 	var kits := {"fixture": fixture_kit}
 	var base := "res://assets/models/park/props/"
@@ -235,7 +216,6 @@ func _check_kits(fixture_kit: Dictionary) -> void:
 	_t.eq("LOD triangles: LOD0 in the class floor and cap, LOD1 40 to 75%, LOD2 10 to 75% (props at least 40)", bad_tris.slice(0, 4), [])
 	_t.eq("every kit LOD0 mesh has ARRAY_COLOR and a vertex-colour material", bad_colour.slice(0, 4), [])
 	_t.eq("every perch is three finite numbers inside the variant's bounds and at least 6 m up", bad_perch.slice(0, 4), [])
-	# Planted: the budget and perch checks must catch a bad row, and a mesh whose imported material ignores COLOR_0 must fail.
 	_t.check("planted: LOD0 under the hero floor fails", not _tri_errors("p", ParkProps.HERO, [5000, 2500, 750], false).is_empty())
 	_t.check("planted: LOD1 at 80% fails", not _tri_errors("p", ParkProps.PROP, [1000, 800, 150], false).is_empty())
 	_t.check("planted: LOD2 over LOD1 fails", not _tri_errors("p", ParkProps.PROP, [1000, 500, 520], false).is_empty())
@@ -268,9 +248,6 @@ func _raw_mesh(path: String) -> Mesh:
 	return mesh
 
 
-# LOD0 within the class floor and cap (the fixture's stand-in GLBs are exempt from the floor), LOD1 40 to 75%, LOD2 10 to 75% of LOD0.
-# The kit aims at 50% and 15% (bands 40 to 60 and 10 to 20) and goes past a band's top only to keep a LOD filling LOD0's outline
-# (kit.py COVER_STEP, W1-29); scripts/far-faults.mjs checks the outline.
 func _tri_errors(label: String, klass: String, tris: Array, fixture: bool) -> Array:
 	var errors := []
 	var lod0 := float(tris[0])
@@ -288,8 +265,6 @@ func _tri_errors(label: String, klass: String, tris: Array, fixture: bool) -> Ar
 	return errors
 
 
-# design-v3/park/PERCH-ANCHOR.md: a variant's optional perch is [x, y, z], finite, above the foot, no more than 0.5 m over its height;
-# also inside the footprint radius and on a variant at least PERCH_MIN_HEIGHT_M tall.
 func _perch_errors(kit: Dictionary, name: String) -> Array:
 	var errors := []
 	for kind in kit.get("kinds", {}):
@@ -312,7 +287,6 @@ func _perch_errors(kit: Dictionary, name: String) -> Array:
 	return errors
 
 
-# Litter band_m must sit inside the tier bands (near at least 6, far at most 64).
 func _check_file_bands(file: Dictionary, kit: Dictionary) -> void:
 	for band in [[3.0, 40.0], [10.0, 70.0]]:
 		var bad := file.duplicate(true)
@@ -323,8 +297,6 @@ func _check_file_bands(file: Dictionary, kit: Dictionary) -> void:
 	_t.eq("planted: litter band [6, 64] passes", ParkProps.file_errors(ok, kit), [])
 
 
-# ground_rows, the explicit surfaces: islands' sky_island stamps are 1,600 m long, so ParkSites leaves them unbucketed; the
-# context indexes them itself. Listed rows are placement surfaces inset GROUND_ROW_INSET_M; every other rule still applies.
 func _check_ground_rows(kit: Dictionary) -> void:
 	var world := ParkProps.world_for("park_islands")
 	var map = world["map"]
@@ -343,7 +315,6 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	var centre := ParkProps._pair(row["at"])
 	var none := func(_inst: Dictionary) -> void:
 		pass
-	# Candidate points on a grid in the row's frame (x across half.x, y along half.y), world = centre + local.rotated(-yaw).
 	var inner := []
 	var edge5 := []
 	var outer := []
@@ -358,7 +329,6 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	var unlisted := _only("keepout", inner, kit, c, ground, none)
 	_t.check("planted: an unlisted sky_island point turns keepout red (a long stamp ParkSites skips)", not unlisted.is_empty(), "%d candidates" % inner.size())
 	var listed := ParkProps.context(map, ground, world["stage"])
-	# anvil_rock is covered by the long anvil_step drops, which block props since the long-stamp fix, so the file lists them too.
 	listed.use_ground_rows([row["id"], "anvil_step_1", "anvil_step_2", "anvil_step_3", "anvil_step_4"] if row["id"] == "anvil_rock" else [row["id"]])
 	var passes := _only_rules([], inner, kit, listed, ground)
 	_t.check("planted: a listed sky_island point at least 8 m inside passes every rule", not passes.is_empty())
@@ -367,7 +337,6 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	var outside := _only_rules(["ground_row"], _grid(map.play_rect, 40), kit, listed, ground)
 	_t.check("planted: a point outside every listed row fails ground_row alone", not outside.is_empty())
 	_t.check("planted: without ground_rows the same outside point is not ground_row's to judge", not outside.is_empty() and not _rules(outside, c).has("ground_row"))
-	# Schema: a home row, an unknown id and a bare string are file errors.
 	var file := {"schema": ParkProps.FILE_SCHEMA, "map": "park_islands", "kit": "res://x", "templates": {"t": {"props": [{"kind": "fix_bench", "v": "*", "at": [0, 0]}]}}, "spots": [{"id": "s", "template": "t", "at": [0, 0]}]}
 	var home_row := ""
 	for h: Dictionary in map.park["home_rows"]:
@@ -383,8 +352,6 @@ func _check_ground_rows(kit: Dictionary) -> void:
 	_t.check("planted: a file without ground_rows has no ground_rows error", not ParkProps.file_errors(file, kit, map).any(func(e: String) -> bool: return e.begins_with("ground_rows")))
 
 
-# low_ground_rows, low clutter in area rows (opt-in): crown's drop_ramp is a 160 by 200 m flow_line, islands' lookout_mesa a 1,600 m
-# home stamp. A listed row admits instances up to LOW_GROUND_MAX_M; every other rule still applies.
 func _check_low_ground(kit: Dictionary) -> void:
 	var crown := ParkProps.world_for("park_crown")
 	var cmap = crown["map"]
@@ -403,13 +370,11 @@ func _check_low_ground(kit: Dictionary) -> void:
 		_t.eq("planted: a 1.4 m prop at the same point fails low_ground alone", _rules(_with(ok, "height", 1.4), listed), ["low_ground"])
 		_t.eq("planted: a 1.0 m prop at the same point passes", _rules(_with(ok, "height", 1.0), listed), [])
 		_t.eq("planted: the same 0.8 m point with the row unlisted fails keepout alone", _rules(ok, plain), ["keepout"])
-		# A kicker run-out over the point: keepout, though the row is listed.
 		var kicked := ParkProps.context(cmap, cground, crown["stage"])
 		kicked.use_low_ground_rows(["drop_ramp"])
 		var rows: Array = cmap.park["park_rows"]
 		kicked.sites.keepouts = ParkProps.kicker_keepouts(kicked.sites.keepouts, [{"id": "planted_lip", "at": at - Vector2(0.0, 20.0), "dir": Vector2(0.0, 1.0), "width": 20.0}], rows)
 		_t.eq("planted: a 0.8 m prop inside a listed row and a kicker run-out fails keepout", _rules(ok, kicked), ["keepout"])
-		# A planted camp 10 m off: home_clear still binds in a listed row.
 		var camped := ParkProps.context(cmap, cground, crown["stage"])
 		camped.use_low_ground_rows(["drop_ramp"])
 		camped.camps.append(at + Vector2(10.0, 0.0))
@@ -419,7 +384,6 @@ func _check_low_ground(kit: Dictionary) -> void:
 		return d > 2.0 and d < 5.5)
 	_t.check("planted: a 0.8 m prop in a listed row about 4 m from a line fails line_clear alone", not near_line.is_empty())
 
-	# Schema: narrow features and narrow area rows are file errors; a long home stamp and a big flow_line are not.
 	var islands := ParkProps.world_for("park_islands")
 	var imap = islands["map"]
 	var file := {"schema": ParkProps.FILE_SCHEMA, "map": "park_islands", "kit": "res://x", "templates": {"t": {"props": [{"kind": "fix_bench", "v": "*", "at": [0, 0]}]}}, "spots": [{"id": "s", "template": "t", "at": [0, 0]}]}
@@ -437,7 +401,6 @@ func _check_low_ground(kit: Dictionary) -> void:
 	_t.check("planted: a sky_island strip (anvil_rock) and a 240 by 140 m sky_island (twin_fins) are accepted", rows_ok.call(["anvil_rock", "twin_fins"], imap))
 	_t.check("planted: crown's drop_ramp is accepted", rows_ok.call(["drop_ramp"], cmap))
 
-	# A listed home stamp: the home's footprint stops being home_clear, its camps do not.
 	var mesa := _park_row(imap, "lookout_mesa")
 	var mesa_points := _row_grid(mesa, 20, 10)
 	var iplain := ParkProps.context(imap, islands["ground"], islands["stage"])
@@ -454,9 +417,6 @@ func _check_low_ground(kit: Dictionary) -> void:
 		_t.eq("planted: a prop within 25 m of one of the stamp's camps fails home_clear alone", _rules(spot, ilisted), ["home_clear"])
 
 
-# Long stamped rows (past ParkSites.STAMP_KEEP_M) are left out of ParkSites' footprint cells; context() re-adds the narrow ones
-# (STAMP_NARROW_M or narrower, a ridden feature) and every sky_island. A wider long stamp is the landform and stays open, but a listed
-# low_ground_rows row still caps what stands in it.
 func _check_long_stamped(kit: Dictionary) -> void:
 	var low := 0.8
 	var sink := ParkProps.world_for("park_sinkhole")
@@ -493,7 +453,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(dc, inst, "upper_slot"))
 	_t.check("planted: a 2.5 m prop inside upper_slot, beyond the mid tier, fails keepout alone", not tall_slot.is_empty())
 
-	# The boundary: sinkhole's south_flats is exactly 60 m on its short axis, so it still blocks.
 	var flats := _park_row(smap, "south_flats")
 	_t.check("sinkhole south_flats is a long half_pipe exactly STAMP_NARROW_M wide in the context", not flats.is_empty() and flats["element"] == "half_pipe" \
 		and absf(float(flats["size"][2])) == ParkProps.STAMP_NARROW_M and float(flats["size"][0]) > ParkProps.ParkSites.STAMP_KEEP_M \
@@ -502,8 +461,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		return plain.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(plain, inst, "south_flats"))
 	_t.check("planted: a 2.5 m prop inside south_flats, past the mid tier, fails keepout alone", not in_flats.is_empty())
 
-	# A scatter-dressed row (World's ridden scatter rows): sinkhole's 800 m cinder_cone keeps tall and hero props out, lower ones stay
-	# under the line tiers.
 	var cone := _park_row(smap, "cinder_cone")
 	_t.check("sinkhole cinder_cone is a scatter-dressed row the context indexes", not cone.is_empty() and String(cone["recipe"]) == ParkProps.ParkRecipes.SCATTER_DRESSED \
 		and plain.scatter_rows.any(func(r: Dictionary) -> bool: return r["id"] == "cinder_cone"))
@@ -514,7 +471,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		_t.eq("planted: a 2.5 m prop at the same point passes", _rules(_with(cone_tall, "height", 2.5), plain), [])
 		_t.eq("planted: a hero at the same point fails scatter_row alone", _rules(_with(_with(cone_tall, "height", 2.5), "class", ParkProps.HERO), plain), ["scatter_row"])
 
-	# A wide long stamp is landform: pit's 900 by 900 m bowl admits mid and tall props that clear the lines.
 	var pit := ParkProps.world_for("park_pit")
 	var pmap = pit["map"]
 	var bowl := _park_row(pmap, "pit")
@@ -527,19 +483,16 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	var pit_tall := _first_low([], pgrid, kit, pc, pit["ground"], 5.0)
 	_t.check("planted: a 5 m (tall) prop inside the unlisted pit bowl passes every rule", not pit_tall.is_empty(), "%d candidates" % pgrid.size())
 
-	# A narrow long stamped step face blocks: islands' 38 m anvil_step_2.
 	var stepw := ParkProps.world_for("park_islands")
 	var stepmap = stepw["map"]
 	var step := _park_row(stepmap, "anvil_step_2")
 	var stepc := ParkProps.context(stepmap, stepw["ground"], stepw["stage"])
-	# anvil_rock (a sky_island, always blocking) covers the steps, so the control lists it: the step row is then the only blocker.
 	stepc.use_ground_rows(["anvil_rock"])
 	_t.check("islands anvil_step_2 is a narrow long stamped drop in the context", not step.is_empty() and step["element"] == "drop" and stepc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "anvil_step_2"))
 	var in_step := _first_low(["keepout"], _row_grid(step, 6, 4), kit, stepc, stepw["ground"], low, func(inst: Dictionary) -> bool:
 		return _blocked_by(stepc, inst, "anvil_step_2"))
 	_t.check("planted: a 0.8 m prop inside unlisted anvil_step_2 (anvil_rock listed), clear of lines and capsules, fails keepout from that row alone", not in_step.is_empty())
 
-	# A long stamped ground row (open element, no home) still admits a prop.
 	var shelf := _park_row(dmap, "shelf_sag")
 	_t.check("dam shelf_sag is a long stamped ground row", not shelf.is_empty() and shelf["element"] == "ground" and float(shelf["size"][2]) > ParkProps.ParkSites.STAMP_KEEP_M)
 	_t.check("the context does not index the open ground row shelf_sag", not dc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "shelf_sag"))
@@ -548,7 +501,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	if not open.is_empty():
 		_t.check("planted: that point is inside the shelf_sag footprint", ParkMap.footprint_contains(shelf, Vector2(open["pos"].x, open["pos"].z), 0.0))
 
-	# A low prop inside a listed low_ground_rows row satisfies ground_row's containment too; a taller one needs a ground_rows row.
 	var isl := ParkProps.world_for("park_islands")
 	var imap = isl["map"]
 	var mesa := _park_row(imap, "lookout_mesa")
@@ -562,7 +514,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		rules.sort()
 		_t.eq("planted: the same spot with a 1.4 m prop fails ground_row and low_ground, nothing else", rules, ["ground_row", "low_ground"])
 
-	# A row in both lists skips the 1.0 m cap: a file error.
 	var f := {"schema": ParkProps.FILE_SCHEMA, "map": "park_sinkhole", "kit": "res://x", "templates": {"t": {"props": [{"kind": "fix_bench", "v": "*", "at": [0, 0]}]}}, "spots": [{"id": "s", "template": "t", "at": [0, 0]}]}
 	f["ground_rows"] = ["rim_south"]
 	f["low_ground_rows"] = ["rim_south"]
@@ -573,9 +524,6 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	_t.check("planted: the same lists with distinct rows are not", not both.call(f))
 
 
-# True when the instance's keepout comes only from the stamped row `id`: it is blocked, and with that row taken out of
-# Context.stamped nothing blocks it. Without the row in the context (a mutated width rule) it is false, so a control that
-# must prove a narrow long stamp blocks cannot be satisfied by some other keepout.
 func _blocked_by(c, inst: Dictionary, id: String) -> bool:
 	var at := Vector2(inst["pos"].x, inst["pos"].z)
 	var margin := clampf(float(inst["radius"]) + ParkProps.ParkSites.MARGIN, ParkProps.ParkSites.MARGIN, ParkProps.ParkSites.MARGIN_MAX)
@@ -594,7 +542,6 @@ func _park_row(map, id: String) -> Dictionary:
 	return {}
 
 
-# World points on a grid of `step` m in a row's frame, inset `inset` m from its footprint edge (x across half.x, y along half.y).
 func _row_grid(row: Dictionary, step: int, inset: int) -> Array:
 	var half := ParkMap.footprint_half_extents(row)
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -606,8 +553,6 @@ func _row_grid(row: Dictionary, step: int, inset: int) -> Array:
 	return out
 
 
-# The first candidate whose planted bench of `height` breaks exactly `rules` (and passes accept, if given); {} if none. The bench is
-# laid flat and seated (slope and seat are other controls' to judge; crown's drop_ramp is a steep drop).
 func _first_low(rules: Array, points: Array, kit: Dictionary, c, ground: Callable, height: float, accept := Callable()) -> Dictionary:
 	for at: Vector2 in points:
 		var inst := _with(_with(_with(_planted(kit, "fix_bench", at, ground), "height", height), "slope_deg", 0.0), "float_m", 0.0)
@@ -624,7 +569,6 @@ func _grid(rect: Rect2, step: int) -> Array:
 	return out
 
 
-# The first candidate whose planted bench breaks exactly `rules` (in any order), {} if none.
 func _only_rules(rules: Array, points: Array, kit: Dictionary, c, ground: Callable) -> Dictionary:
 	for at: Vector2 in points:
 		var inst := _planted(kit, "fix_bench", at, ground)
@@ -637,7 +581,6 @@ func _only_rules(rules: Array, points: Array, kit: Dictionary, c, ground: Callab
 	return {}
 
 
-# Planted controls: each must turn the validator red, and a clean twin must not.
 func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 	var map = world["map"]
 	var ground: Callable = world["ground"]
@@ -657,7 +600,6 @@ func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 	_t.check("planted: a point on a line turns line_clear red and nothing else", not _only("line_clear", mids, kit, c, ground, none_mutation).is_empty())
 	var in_keepout := _planted(kit, "fix_bench", map.spawn, ground)
 	_t.check("planted: an instance on the spawn turns keepout red", _rules(in_keepout, c).has("keepout"), str(_rules(in_keepout, c)))
-	# A spawn-style keepout (spawn, vault, gate slot, activity site, device) clear of every line: keepout alone.
 	var site_points := []
 	for row: Dictionary in c.sites.keepouts:
 		if row.get("ride", false):
@@ -667,7 +609,6 @@ func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 				site_points.append(pt + off)
 	var site_hit := _only("keepout", site_points, kit, c, ground, none_mutation)
 	_t.check("planted: a point inside a site keepout (spawn style) turns keepout red and nothing else", not site_hit.is_empty(), "%d candidates" % site_points.size())
-	# Beside a home: a ring of points round each home's row, the first that breaks only home_clear.
 	var beside := {}
 	for home: Dictionary in c.homes:
 		var row: Dictionary = home["row"]
@@ -685,7 +626,6 @@ func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 			break
 	_t.check("planted: an instance beside a home turns home_clear red (and nothing else)", not beside.is_empty() and _rules(beside["inst"], c) == ["home_clear"],
 		str(beside.get("home", "no spot")))
-	# Height tiers: edge-to-line minimums LOW 6 m, MID 10 m, TALL 20 m; each fails just inside and passes just outside.
 	var tiers := [["low", 1.0, [], 5.0, 7.0], ["mid", 2.0, [], 9.0, 11.0], ["tall", 5.0, ["tall"], 19.0, 21.0]]
 	for tier: Array in tiers:
 		var near := _line_spot(kit, c, ground, tier, tier[3])
@@ -708,7 +648,6 @@ func _check_controls(world: Dictionary, kit: Dictionary, c) -> void:
 	_check_branches(map, kit, c, ground)
 
 
-# A kind's own line_clear_m (the kit's optional field) binds when it is larger than the height tier; kit_errors bounds it.
 func _check_kind_line_clear(kit: Dictionary, c, ground: Callable) -> void:
 	var wide := kit.duplicate(true)
 	wide["kinds"]["fix_bench"]["line_clear_m"] = 30.0
@@ -733,7 +672,6 @@ func _check_kind_line_clear(kit: Dictionary, c, ground: Callable) -> void:
 		_t.check("kit_errors rejects line_clear_m %s and names the kind" % str(bad), errors.size() == 1 and String(errors[0]).contains("fix_bench"), str(errors))
 
 
-# Seeded spot files for the pattern scan: {id, at, yaw_deg} rows only.
 func _spots(rows: Array) -> Dictionary:
 	var spots := []
 	for row: Array in rows:
@@ -741,7 +679,6 @@ func _spots(rows: Array) -> Dictionary:
 	return {"spots": spots}
 
 
-# Dressing card (b): the row/yaw scan, the label lint, the pin guard and the filled:<cell> open reason, each with a planted control.
 func _check_scan(file: Dictionary, kit: Dictionary, world: Dictionary) -> void:
 	var row := ParkProps.spot_pattern_errors(_spots([["a", 0, 0, 10], ["b", 20, 0.5, 50], ["c", 40, 0, 90]]))
 	_t.check("planted 3-spot row: exactly one row naming a, b, c", row.size() == 1 and row[0]["rule"] == "row" and row[0]["spots"] == ["a", "b", "c"], str(row))
@@ -821,7 +758,6 @@ func _check_filled(kit: Dictionary, world: Dictionary) -> void:
 	_t.check("filled: litter on a cell does not fill it", not by_litter["ok"] and String(by_litter["why"]).begins_with("free legal cell"), str(by_litter["why"]))
 
 
-# The audit's checked --open reasons (coordinator ruling #241 6329579296): runout:<kicker> and no_cell.
 func _check_open_reasons(world: Dictionary, kit: Dictionary, c) -> void:
 	var map = world["map"]
 	var rows: Array = map.park["park_rows"]
@@ -850,7 +786,6 @@ func _check_open_reasons(world: Dictionary, kit: Dictionary, c) -> void:
 const CAM_SPEC := {"arm": 9.0, "pitch": -0.30, "up": 0.8, "fov_deg": 72.5, "aspect": 1280.0 / 720.0}
 
 
-# The audit's decision statics: parse_open, open_reason, the real-frustum cone, the probe set and the file's ground rows.
 func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	var map = world["map"]
 	var ground: Callable = world["ground"]
@@ -888,7 +823,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	_t.check("open_reason: runout holds near the run-out", ParkProps.open_reason(fresh, kit, file, "runout:" + String(kicker["id"]), run_mid, [], CAM_SPEC)["ok"])
 	_t.check("open_reason: runout fails 300 m away", not ParkProps.open_reason(fresh, kit, file, "runout:" + String(kicker["id"]), run_mid + Vector2(300, 0), [], CAM_SPEC)["ok"])
 
-	# The file's ground_rows apply to the probe: listing a row far from the open pose leaves no legal cell in view.
 	var far_row := ""
 	for row: Dictionary in map.park["park_rows"]:
 		if Vector2(row["at"][0], row["at"][1]).distance_to(Vector2(found_pose["x"], found_pose["z"])) > 400.0 and ParkMap.footprint_half_extents(row).length() < 150.0:
@@ -900,7 +834,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	var again := ParkProps.open_reason(fresh, kit, file, "no_cell", Vector2(found_pose["x"], found_pose["z"]), [found_pose], CAM_SPEC)
 	_t.check("the same pose without the list has a legal cell again", not again["ok"])
 
-	# The real frustum is wider than fov_h / 2 near the camera: a cell 8 m out at 56 degrees azimuth is in view.
 	var pose := {"x": found_pose["x"], "z": found_pose["z"], "yaw": 0.0}
 	var view := ParkProps.camera_for(pose, CAM_SPEC, ground)
 	var fov_h := 2.0 * atan(tan(deg_to_rad(72.5) * 0.5) * float(CAM_SPEC["aspect"]))
@@ -911,7 +844,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	_t.check("planted: a cell 8 m from the camera at 56 degrees is inside the real frustum", ParkProps.cell_visible(view, CAM_SPEC, cell_point, 60.0))
 	_t.check("planted: a cell behind the camera is not", not ParkProps.cell_visible(view, CAM_SPEC, Vector3(view.origin.x, cell_point.y, view.origin.z + 10.0), 60.0))
 
-	# A kit with a wide low kind and a thin, slightly taller one: the pocket 7.5 m off a line fits only the thin one.
 	var pair := kit.duplicate(true)
 	var template: Dictionary = pair["kinds"]["fix_bench"]
 	pair["kinds"] = {"wide_low": template.duplicate(true), "thin_low": template.duplicate(true), "tagged_low": template.duplicate(true), "mid_slim": template.duplicate(true)}
@@ -947,7 +879,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 			break
 	_t.check("planted: a pocket beside a line fits the thin kind and not the wide one", pocket != Vector2.INF)
 	_t.check("planted: the probe set finds that pocket legal", pocket != Vector2.INF and ParkProps.probe_legal_at(fresh, pair, set, [1.0], pocket))
-	# A mid kind thinner than every low kind fits 0.3 m inside the play rect where no low kind does.
 	var slim := Vector2.INF
 	for z in range(int(fresh.rect.position.y) + 20, int(fresh.rect.end.y) - 20, 10):
 		var at := Vector2(fresh.rect.position.x + 0.3, z)
@@ -956,7 +887,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 			break
 	_t.check("planted: a pocket at the play-rect edge fits only the slim mid kind", slim != Vector2.INF)
 	_t.eq("planted: the probe set finds that pocket legal and names the mid kind", ParkProps.probe_at(fresh, pair, set, [1.0], slim), "mid_slim/a@1.00")
-	# A kind whose smallest-radius variant a (mid tier) cannot stand 8 m from a line, but whose lower variant b (low tier) can.
 	var twin := kit.duplicate(true)
 	twin["kinds"] = {"twin": template.duplicate(true)}
 	twin["kinds"]["twin"]["variants"] = {"a": template["variants"]["a"].duplicate(true), "b": template["variants"]["b"].duplicate(true)}
@@ -984,7 +914,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 			break
 	_t.check("planted: a pocket 7 to 9 m from a line fits only the low-tier variant b of a kind", twin_pocket != Vector2.INF)
 	_t.eq("planted: the probe set names twin/b there", ParkProps.probe_at(fresh, twin, twin_set, [1.0], twin_pocket) if twin_pocket != Vector2.INF else "", "twin/b@1.00")
-	# The scales a file places at: 1.0, its template scales, and the litter range's extremes, sorted and distinct.
 	var scaled := {"templates": {"t": {"props": [{"scale": 0.8}, {"scale": 1.0}, {}]}}, "litter": {}}
 	var got := ParkProps.probe_scales(scaled)
 	var want := [0.8, 0.9, 1.0, 1.15]
@@ -994,7 +923,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	_t.check("probe_scales: 1.0, a template scale and the litter extremes, sorted and distinct", same, str(got))
 	_t.eq("probe_scales: a file with no scales probes 1.0 only", Array(ParkProps.probe_scales({})), [1.0])
 	_t.check("probe_scales reads the litter range from the constants", ParkProps.probe_scales({"litter": {}}).has(ParkProps.LITTER_SCALE_MAX) and ParkProps.LITTER_SCALE_MIN == 0.9)
-	# open_reason applies the file's rows to a copy of the context's lists only.
 	fresh.use_ground_rows([far_row])
 	var before: Array = fresh.ground_rows.keys()
 	ParkProps.open_reason(fresh, kit, {"ground_rows": [String(map.park["park_rows"][0]["id"])]}, "no_cell", Vector2(found_pose["x"], found_pose["z"]), [found_pose], CAM_SPEC)
@@ -1002,7 +930,6 @@ func _check_open_decisions(world: Dictionary, kit: Dictionary, c) -> void:
 	fresh.use_ground_rows(null)
 
 
-# The brief's ride-line kinds must carry line_clear_m of at least 30, and a rule past the line reach fails closed.
 func _check_brief_and_reach(kit: Dictionary, c, ground: Callable) -> void:
 	var with_wash := kit.duplicate(true)
 	with_wash["kinds"]["washline"] = kit["kinds"]["fix_bench"].duplicate(true)
@@ -1022,7 +949,6 @@ func _check_brief_and_reach(kit: Dictionary, c, ground: Callable) -> void:
 	_t.check("planted: need 60 plus radius 5 passes the line reach and fails closed", reach.size() == 1 and String(reach[0]["detail"]).contains("beyond the line reach"), str(reach))
 
 
-# The telegraph rule: an event_rows site footprint grown by hold_clear_m (plus the instance radius) keeps props out.
 func _check_telegraph(kit: Dictionary, c, world: Dictionary) -> void:
 	_t.check("the fixture park's event_rows resolve into the context", c.events.size() > 0 and c.unresolved.is_empty(), str(c.events.size()))
 	var ground: Callable = world["ground"]
@@ -1054,8 +980,6 @@ func _check_telegraph(kit: Dictionary, c, world: Dictionary) -> void:
 	var bare := ParkProps.context(world["map"], ground, world["stage"])
 	bare.events = []
 	_t.eq("planted: without events the bench passes", _rules(probe, bare), [])
-	# Event geometry: a lightning event is a strike_m circle at the site point, whatever the site's footprint (natural.gd plan);
-	# a box event with effect.footprint_m uses that footprint (event_director.gd _park_clear).
 	var big := {"id": "big_site", "element": "ground", "stamp": "", "recipe": "", "home": "", "ride_fact": "", "at": [at.x, at.y], "yaw_deg": 0, "size": [200.0, 2.0, 200.0]}
 	var strike := {"id": "planted_strike", "kind": "lightning", "family": "natural", "site": "big_site", "hold_clear_m": 0.0, "effect": {"strike_m": 8.0}}
 	var circle := _event_context(world, big, strike)
@@ -1072,7 +996,6 @@ func _check_telegraph(kit: Dictionary, c, world: Dictionary) -> void:
 	var no_swap := {"id": "planted_spire", "kind": "lightning", "family": "natural", "site": "spire_site", "hold_clear_m": 30.0, "effect": {"strike_m": 10.0}}
 	_t.check("planted: a bench outside the strike circle but inside the grown box fails telegraph when the lightning has a swap", _rules(at45, _event_context(world, spire, swap_row)).has("telegraph"))
 	_t.check("planted: the same bench passes telegraph without the swap", not _rules(at45, _event_context(world, spire, no_swap)).has("telegraph"))
-	# An industrial hazard reaches hazard_m[0] from the site point, past a small box.
 	var collector := {"id": "collector_site", "element": "ground", "stamp": "", "recipe": "", "home": "", "ride_fact": "", "at": [at.x, at.y], "yaw_deg": 0, "size": [30.0, 2.0, 8.0]}
 	var hazard_row := {"id": "planted_collector", "kind": "boiler_burst", "family": "industrial", "site": "collector_site", "hold_clear_m": 14.0, "effect": {"hazard_m": [24.0, 10.0]}}
 	var at21 := _planted(kit, "fix_bench", at + Vector2(21, 0), ground)
@@ -1087,7 +1010,6 @@ func _check_telegraph(kit: Dictionary, c, world: Dictionary) -> void:
 	_t.check("an event whose site resolves to no park row is unresolved", orphaned.unresolved.size() == 1 and String(orphaned.unresolved[0]).contains("orphan_event"), str(orphaned.unresolved))
 
 
-# A context whose only event is `event` on the in-memory park row `site`.
 func _event_context(world: Dictionary, site: Dictionary, event: Dictionary) -> Object:
 	var map = world["map"]
 	map.park["park_rows"].append(site)
@@ -1100,7 +1022,6 @@ func _event_context(world: Dictionary, site: Dictionary, event: Dictionary) -> O
 	return made
 
 
-# One planted instance per remaining validator branch, each of which must produce exactly its rule.
 func _check_branches(map, kit: Dictionary, c, ground: Callable) -> void:
 	var grid := []
 	var rect: Rect2 = c.rect
@@ -1168,7 +1089,6 @@ func _check_branches(map, kit: Dictionary, c, ground: Callable) -> void:
 	_t.eq("planted: a point outside the play rect turns play_rect red and nothing else", _rules(outside, c), ["play_rect"])
 
 
-# A 1,600 m lip (the islands' mesa rim): the old circle blocks everywhere, the capsules block only the lip and its run-out.
 func _check_kickers() -> void:
 	var kicker := {"id": "lip", "at": Vector2(100.0, 200.0), "dir": Vector2(0.0, 1.0), "width": 1600.0}
 	var rows := [{"id": "lip", "size": [12.0, 0.01, 1600.0]}]
@@ -1185,7 +1105,6 @@ func _check_kickers() -> void:
 	_t.eq("kicker: a point 70 m ahead of the lip passes", SetDressing.blocked(capsules, Vector2(100.0, 270.0), 3.0), "")
 
 
-# The first candidate whose planted bench, after mutate, breaks exactly the rule (and passes accept, if given); {} if none.
 func _only(rule: String, points: Array, kit: Dictionary, c, ground: Callable, mutate: Callable, accept := Callable()) -> Dictionary:
 	for at: Vector2 in points:
 		var inst := _planted(kit, "fix_bench", at, ground)
@@ -1201,7 +1120,6 @@ func _with(inst: Dictionary, key: String, value) -> Dictionary:
 	return copy
 
 
-# A planted bench of a tier [name, height, tags, ...] whose footprint edge is `edge` m from the nearest line leg, or {}.
 func _line_spot(kit: Dictionary, c, ground: Callable, tier: Array, edge: float) -> Dictionary:
 	for key in c.lines:
 		var line: PackedVector2Array = c.lines[key]
@@ -1246,7 +1164,6 @@ func _rules(inst: Dictionary, c) -> Array:
 	return rules
 
 
-# The fixture's spots copied to SYNTHETIC_VIGNETTES vignettes (tools/park_props_plan.gd --bench times the same file).
 func _check_synthetic(file: Dictionary, kit: Dictionary, world: Dictionary) -> void:
 	var big := file.duplicate(true)
 	var spots: Array = []
@@ -1263,8 +1180,6 @@ func _check_synthetic(file: Dictionary, kit: Dictionary, world: Dictionary) -> v
 	built.free()
 
 
-# prepare() is what the worker runs: it equals the plain expansion and lists every mesh the build reads, but reads none
-# (a mesh loaded on a worker races the headless renderer, thread_guard.gd); the main thread reads them.
 func _check_prepare(file: Dictionary, kit: Dictionary, world: Dictionary, list: Array) -> void:
 	ParkProps.file_overrides[FIXTURE_MAP] = FIXTURE_FILE
 	ParkProps.release_shared()
@@ -1286,7 +1201,6 @@ func _check_prepare(file: Dictionary, kit: Dictionary, world: Dictionary, list: 
 	ParkProps.file_overrides.clear()
 
 
-# The live node: a park stage with a vignette file builds ParkProps under the presentation, whatever the set-dressing flag.
 func _check_game() -> void:
 	ParkProps.file_overrides[FIXTURE_MAP] = FIXTURE_FILE
 	var game := Game.new()
@@ -1307,7 +1221,6 @@ func _check_game() -> void:
 	_t.check("stage 1 builds the park's views", props.map_id == FIXTURE_MAP and props.views.size() > 0 and props.instances.size() > 0, "%d views" % props.views.size())
 	_t.check("the stage's views are grouped", props.views.all(func(v: GeometryInstance3D) -> bool: return v.is_in_group(ParkProps.GROUP)))
 	_t.check("the live node has no collision", props.find_children("*", "CollisionObject3D", true, false).is_empty())
-	# A rebuild (the next stage) hides and stops the old holders at once and frees them a few nodes a frame (_reap).
 	var held: int = props.get_child_count()
 	props._built_for = []
 	props._build_stage()

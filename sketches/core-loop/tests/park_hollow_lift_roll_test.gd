@@ -1,47 +1,6 @@
 extends SceneTree
 # smoke: timeout=900s
 
-# World 1's lifts and a ball at cruise, at fixed places in each lift's cycle (wave 36 snag sweep, flume-merged.json: one
-# row on Contraptions/hollow_lift at (-209.0, 19.85, -55.7), 13.8 m/s down to 3.7, left undecided because the sweep met
-# the moving plate at one unknown point of its cycle). A lift is an AnimatableBody3D (contraptions.gd _build_lift) on a
-# periodic SteamCycle: it fires up `rise` m, holds, sinks back to rest with its top 0.05 m over the ground, then charges.
-# This file reads the flume's hollow_lift at every place; park_service_lift_roll_test.gd extends it and reads the dam's
-# service_lift at the PHASES even places. One lift per process: a second Game built in the same process met the lift at
-# a different physics state run to run, and a table that changes between runs is no receipt.
-#
-# Phase method: time is stepped, nothing is set. The test reads the lift's cycle (its public phase and clock, read
-# only) every physics tick and releases the ball, parked still RUN_M short of the rim, on the tick that makes its
-# front reach the rim at the wanted point of the cycle. The point actually met is measured and printed beside it.
-#
-# Each run rolls a line through the plate's centre: the sweep's undecided lane (heading -z) and one square to it. While
-# the ball touches the lift it records where, in order, read from the lift's own collider:
-#   wall   the drum under the plate (a shape named Drum) while the lift is off its rest. Allowed: a pillar deflects a ball.
-#          At rest (charging) a drum contact is the plate's rim and reads side, so a step at rest is judged.
-#   top    the plate, from above (the contact points down onto the plate within 45 degrees of vertical).
-#   under  the plate, from below (the plate bears down on the ball within 45 degrees of vertical).
-#   side   the plate, anything between (its rim or bevel).
-# The direction is the ball centre less the nearest point of the plate's profile (the collider's lathe outline in radius
-# and height, taken from its CylinderShape3D or ConvexPolygonShape3D), so the reading follows whatever plate is built. A
-# ball centre inside the outline (a fast plate overran it in one tick) reads by the plate's motion: top while it fires,
-# under while it sinks, the nearest face otherwise.
-# A run reads:
-#   lift   the plate met the ball while it fired and the ball then rose LIFTED_M over its height at the rim (riding it
-#          up or being thrown is the lift's job), measured from its lowest point while the firing plate touched it.
-#   catch  any under contact (the plate came down on the ball), or the plate kept it under CATCH of its speed.
-#   loss   the plate kept it under CLEAN.
-#   wall   it met the drum (and the plate cost it nothing before that).
-#   clean  it never touched the lift, or the plate kept at least CLEAN.
-# kept: the lowest planar speed while touching the plate, before any drum contact, over the speed BEFORE_M short of the rim.
-# Places: PHASES even points of the cycle, FINE points across the end of the sink (hollow_lift), and "fire": the ball's
-# front on the rim radius / cruise before the plate fires, so its centre is over the plate when it fires (both lifts).
-# The last two columns are the ball centre's and the plate top's height over the rim ground at the lowest point.
-# Controls: synthetic ball places read top, side and under against the flume plate's own profile (the under reader can
-# fire); on flat open ground near the flume lift the same roll with nothing in its way keeps at least OPEN_KEEP, and a
-# planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure.
-#
-# Red on wave 36 by finding: at 2.5 to 3.4 s after firing the sinking plate lands on a ball that rolled under it while
-# raised, on both lanes. The fix is the shape (wave 37 lift-drum): a solid drum fills the space under the plate.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -52,7 +11,6 @@ const T := preload("res://tests/support/t.gd")
 
 const LIFT := ["hollow_lift", 2, "park_flume", true]
 const PHASES := 8
-# Extra places across the end of the sink, where the plate's underside passes ball height (printed, judged alike).
 const FINE := [2.6, 2.8, 3.0, 3.2, 3.4]
 const CATCH := 0.5
 const CLEAN := 0.85
@@ -63,7 +21,6 @@ const BEFORE_M := 3.0
 const PAST_M := 4.0
 const TOUCH_SLACK := 0.08
 const FLAT_M := 0.1
-# Within 45 degrees of vertical, a contact is from above or below.
 const VERTICAL := 0.7071
 const LIFTED_M := 2.0
 
@@ -86,7 +43,6 @@ func _test_name() -> String:
 	return "park_hollow_lift_roll_test"
 
 
-# id, stage index on the park table, map title, whether the FINE places are read too.
 func _lift() -> Array:
 	return LIFT
 
@@ -144,7 +100,6 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 		[lift_id, centre.x, centre.z, radius, "yes" if _drum() != null else "no", period, cycle.rise, cycle.hold, cycle.sink, cycle.charge, cruise])
 	if fine:
 		_reader_controls(lift_id)
-	# The square lane runs over whichever side, -x or +x, has the flatter run-up.
 	var flat := Vector3(centre.x, 0.0, centre.z)
 	var square := Vector3.RIGHT
 	if _span(flat + Vector3.RIGHT * radius, Vector3.LEFT) < _span(flat + Vector3.LEFT * radius, Vector3.RIGHT):
@@ -178,7 +133,6 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 				"" if i < PHASES else ("fire " if i == fire_at else "fine "), places[i],
 				roll["met"], roll["plate_over"], ",".join(roll["touched"]) if not roll["touched"].is_empty() else "-",
 				"yes" if roll["lifted"] else "no", roll["kept"], roll["low_at"], read, roll["ball_low"], roll["plate_low"]])
-	# The guard: no place in the cycle has the plate come down on a ball, or stop one at cruise.
 	t.check("%s: no place in the cycle has the plate bear down on a ball (an under contact)" % lift_id,
 		worst["under"] == 0, "%d runs with an under contact" % worst["under"])
 	t.check("%s: no place in the cycle stops a ball at cruise against the plate (kept under %.0f%%, not lifted)" % [lift_id, CATCH * 100.0],
@@ -198,8 +152,6 @@ func _drop_game() -> void:
 		await process_frame
 
 
-# Controls for the reader itself: a ball over the plate's middle reads top, one beside its rim reads side, one under its
-# middle reads under. Each place is a ball's radius plus a little off the plate, in the lift's own frame.
 func _reader_controls(lift_id: String) -> void:
 	var top := _bounds_y(true)
 	var bottom := _bounds_y(false)
@@ -216,7 +168,6 @@ func _bounds_y(high: bool) -> float:
 	return y
 
 
-# The plate's outline in (radius, height) in the lift body's frame, from every collider on the lift but the drum.
 func _plate_hull() -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for node in lift.get_children():
@@ -243,7 +194,6 @@ func _drum() -> CollisionShape3D:
 	return lift.get_node_or_null("Drum") as CollisionShape3D
 
 
-# top, under or side, from the ball centre (radius, height in the lift's frame) less the nearest point of the plate outline.
 func _plate_reading(local: Vector2, phase := -1) -> String:
 	var best := Vector2.INF
 	var best_d := INF
@@ -281,7 +231,6 @@ func _read(roll: Dictionary) -> String:
 	return "clean"
 
 
-# Seconds since the plate last fired, read from the cycle's public phase and clock.
 func _cycle_at() -> float:
 	match cycle.phase:
 		SteamCycle.FIRING:
@@ -301,7 +250,6 @@ func _ground(at: Vector3) -> float:
 	return at.y if hit.is_empty() else float(hit.position.y)
 
 
-# Height span of the ground over the RUN_M run-up short of `rim` along `dir`.
 func _span(rim: Vector3, dir: Vector3) -> float:
 	var lo := INF
 	var hi := -INF
@@ -312,7 +260,6 @@ func _span(rim: Vector3, dir: Vector3) -> float:
 	return hi - lo
 
 
-# A lane start 8 m clear of the plate whose run-up, crossing and run-out are flat ground.
 func _open_lane(centre: Vector3) -> Vector3:
 	for off: Vector3 in [Vector3(0, 0, 25), Vector3(0, 0, -25), Vector3(0, 0, 40), Vector3(0, 0, -40), Vector3(-40, 0, 0), Vector3(40, 0, 0)]:
 		var c0: Vector3 = centre + off - Vector3.RIGHT * radius
@@ -359,8 +306,6 @@ func _ground_controls(centre: Vector3, cruise: float, period: float) -> void:
 	step.free()
 
 
-# Parks the ball still RUN_M short of `rim` (world, on the rim the line enters over), waits for the tick that puts its
-# front on the rim at `place` seconds after the plate fired, then rolls it along `dir` across `length` and PAST_M on.
 func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: float, period: float, timed: bool, other: Node3D = null) -> Dictionary:
 	var player = game.player
 	var start: Vector3 = rim - dir * RUN_M
@@ -370,7 +315,6 @@ func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: floa
 	player.reset_to(start_at, Vector3.ZERO)
 	await physics_frame
 	if timed:
-		# Front of the ball to the rim at cruise; the tick of release is one tick before the roll moves it.
 		var lead := (RUN_M - Tuning.RADIUS) / cruise + 1.0 / float(Engine.physics_ticks_per_second)
 		var launch := fposmod(place - lead, period)
 		var prev := fposmod(_cycle_at() - launch, period)
@@ -437,7 +381,6 @@ func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: floa
 				ball_low = ball.y - rim_ground
 				plate_low = lift.global_position.y + _bounds_y(true) - rim_ground
 			any_min = minf(any_min, speed)
-		# Lifted: the plate met the ball as it fired and the ball rose LIFTED_M (its job: riding it up, or being thrown).
 		if fire_touch and met >= 0.0 and ball.y - fire_low >= LIFTED_M:
 			lifted = true
 		if s > RUN_M + length + PAST_M or lifted:
@@ -451,8 +394,6 @@ func _roll(rim: Vector3, dir: Vector3, length: float, cruise: float, place: floa
 	}
 
 
-# What the ball touches this tick: "wall" for the lift's drum, and top, side or under for its plate (see the header).
-# With `other` (a control body), "side" when the ball touches it at all.
 func _touch(ball: Vector3, other: Node3D) -> Array[String]:
 	var out: Array[String] = []
 	var space := game.player.body().get_world_3d().direct_space_state as PhysicsDirectSpaceState3D

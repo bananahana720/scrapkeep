@@ -79,8 +79,6 @@ func _fixture_checks() -> void:
 		e.park_cue_log.clear()
 		e.clock = 0
 		e.call("park_cue", id, LEAD, 0, {}, 0.0)
-		# Render through the actual sequencer. This detects a one-beat late start,
-		# rather than trusting the queued row's declared lead.
 		e.render(LEAD + 1)
 		var log: Array = e.get("park_cue_log")
 		_check(id + " rise timing", not log.is_empty() and log[0].at == 0 and abs(log[-1].end - LEAD) <= Harmony.BEAT,
@@ -109,7 +107,6 @@ func _fixture_checks() -> void:
 		var rise: Dictionary = MusicRows.new().call("cue", "riser_ancient", options)
 		var drop: Dictionary = MusicRows.new().call("cue", "drop_ancient", options)
 		_check(ancient + " existing identity", rise.voice == Harmony.motif(ancient).voice and not rise.notes.is_empty() and drop.sound == {"reactor": "reactor_erupt", "swarm": "swarm_lock", "mind": "mind_tarn"}[ancient], str([rise, drop]))
-	# Look up every authored park cue, including aliases beyond the eight examples.
 	var park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_dam.json"))
 	for event in park.event_rows:
 		for phase in event.music_cue:
@@ -223,7 +220,6 @@ func _physics_process(_delta: float) -> bool:
 			_starts[id] = _game.world.events.stage_time
 			_land_samples[id] = (audio.engine.park_cue_log + audio.engine._actions.filter(func(a): return a.get("type") == "park_cue" and not a.row.rise)).duplicate(true))
 		audio.bake_now()
-		# The real director's public tier input unlocks unchanged park_dam rows.
 		_game.world.director.stage_time = _game.world.director.TIER_SECONDS
 	_ticks += 1
 	if _ticks < 760:

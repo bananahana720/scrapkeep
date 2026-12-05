@@ -755,10 +755,6 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	_pickups.append({"node": node, "value": value, "at": at, "age": 0.0, "source": source})
 
 
-# The spill trail pays stolen mass back through add_scrap, the one way scrap is gained.
-# Spill and kill pickups also pay cogs one for one; a returned pickup is the ball's own
-# stolen mass, so it pays mass only and never mints cogs. A shed pile (take_spill) pays
-# through recover_mass and rings the stage spill's reclaim chime.
 func _step_trail(ball: Vector3) -> void:
 	var kept: Array = []
 	for p in _pickups:

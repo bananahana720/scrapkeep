@@ -1,44 +1,5 @@
 extends SceneTree
 
-# Stage 6, park_crown (design-v3/park/stages/6-park_crown.md, K-UNITS KD6): the stage's own pins.
-#
-# Pinned on greybox round 3, 2026-10-12, after alignment with d8e5077:
-#   freshness  the bake (tools/park_bake.gd) and the graph (tools/park_graph.gd) of
-#              src/world/park/park_crown.json are fresh: the hashes in bake.json and graph.json
-#              match the park file, the tools and the outputs.
-#   ruling     graph.json has no line errors and no pocket breaches, every route is connected
-#              through its via rows. The beacon rule must pass and the ordered spawn rule must
-#              actually run; no spires exemption is accepted. A direct spawn check below also
-#              explains the farthest-quarter value when the earlier beacon rule fails.
-#   placement  KB9 places every row whose recipe is not "": every park row carries
-#              greybox:<element> (ruling R10) except five left unplaced: the group rows
-#              perch_spires, needles, hoodoo_forest and split_spire (each member spire is a row of
-#              its own; a group's 20 m post lattice has no lane through it, walled Kest's needles
-#              line at [-135, 105], stopped Rivet at the split spire's edge post [27, 25] and would
-#              fill the Warden bowl) and spire_top_ramp (the strike's swap
-#              target; no runtime swap yet). The authored pass rows in DRESSED (2026-10-17) name a GLB
-#              recipe instead, and its base file exists so the row does not fall back. Coverage fields build physical posts outside the
-#              fixed pilot corridors and pocket rings. Effective density excludes unplaced
-#              rows and empty post fields, and reads the limit from park_density_test. No reversed-ramp
-#              "_rise" row is left (a kicker's wedge is its own ramp), and no kicker is stamped.
-#   waymarks   drop_in, turnstone, split_spire, landmark, in that order; the Turnstone is a
-#              landform waymark, not a pocket (coordinator ruling R7, PARK.md 2.12).
-#   pockets    camp_signal is the on-line camp on the bajada (pays rivet_plating, common),
-#              cache_turnstone the reward (rare), bounty_gauntlet the risk (common or rare),
-#              meander_wall the hidden wall; the cache's pay detour is larger than the bounty's.
-#   landmark   crown_spire, beacon [0, 470]; the Warden row is the mind kind on the spires
-#              mounting with harpoon_anchor true (mind.md section 3).
-#   toppled    the split spire's strike opens the toppled route and its last fan (ruling R6), and
-#              the spire_top_ramp row it swaps in exists.
-#   lines      every named waypoint of assets/park/park_crown/lines.json resolves on the park
-#              file (drop_in, landmark, a waymark, a park row or an activity), every line starts
-#              at drop_in and ends at the landmark, and the six pilots and the floor are present.
-#
-# Planted: a copy of the park with turnstone and split_spire swapped in the waymarks, the Warden
-# on the island mounting, the strike opening nothing and the meander left unplaced breaks the pins
-# (four failures named);
-# the same copy written to user:// is stale against the committed bake.
-
 const T := preload("res://tests/support/t.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -58,28 +19,22 @@ const LINES_PATH := "res://assets/park/park_crown/lines.json"
 const PLANT_PATH := "user://park_crown_plant.json"
 
 const WAYMARKS := ["drop_in", "turnstone", "split_spire", "landmark"]
-# 2026-10-17 crown authored pass (stage page section 17): the gust lips, the hammocks and the mooring deck are GLB rows.
 const DRESSED := {"hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
 	"hoodoo_gust_lip_3": "mesa_lip_kicker", "hoodoo_gust_lip_4": "mesa_lip_kicker", "needle_gust_lip": "mesa_lip_kicker",
 	"gauntlet_toe_lip": "mesa_lip_kicker", "signal_foot_lip": "mesa_lip_kicker", "kite_runout_lip": "mesa_lip_kicker",
 	"scree_gust_lip": "mesa_lip_kicker", "meander_cross_lip": "mesa_lip_kicker", "needle_hammock": "net_deck",
 	"needle_hammock_2": "net_deck", "kite_mooring_deck": "net_deck",
-	# 2026-10-17 islands follow-up: the flank lips and nets that keep the crown over half the park median.
 	"watch_flank_lip_w": "mesa_lip_kicker", "watch_flank_lip_e": "mesa_lip_kicker", "east_bajada_lip_1": "mesa_lip_kicker",
 	"east_bajada_lip_2": "mesa_lip_kicker", "gauntlet_kite_lip": "mesa_lip_kicker", "alcove_foot_lip": "mesa_lip_kicker",
 	"east_wash_hammock": "net_deck", "bowl_rim_net": "net_deck", "west_field_lip": "mesa_lip_kicker",
 	"signal_approach_lip": "mesa_lip_kicker", "bajada_rim_lip_w": "mesa_lip_kicker", "bajada_rim_lip_e": "mesa_lip_kicker",
 	"east_field_lip": "mesa_lip_kicker", "bowl_rim_net_w": "net_deck",
-	# 2026-10-18 placeholder unit I: the sized kickers from the ride pieces (tools/blender/park/kickers.py), seat fit.
 	"bajada_lip": "mesa_lip_kicker_24x6x90", "crown_ramp": "mesa_lip_kicker_24x6x60", "east_ribs": "mesa_lip_kicker_26x5x30",
 	"kick_wmid_3": "mesa_lip_kicker_60x32x36", "kick_wlast_10": "mesa_lip_kicker_60x26x60",
 	"kick_emid_1": "mesa_lip_kicker_24x6x36", "kick_emid_2": "mesa_lip_kicker_24x6x36", "kick_wmid_4": "mesa_lip_kicker_24x6x36",
 	"kick_wmid_5": "mesa_lip_kicker_24x6x36", "kick_clast_6": "mesa_lip_kicker_24x6x36", "kick_nlast_7": "mesa_lip_kicker_24x6x36",
 	"kick_nlast_8": "mesa_lip_kicker_24x6x36", "kick_nlast_9": "mesa_lip_kicker_24x6x36",
 	"kick_wlast_12": "mesa_lip_kicker_24x6x36", "kick_slast_14": "mesa_lip_kicker_24x6x36",
-	# 2026-10-18 content lane, crown greybox rows: the last ten stand-ins. The stamped washes and ramps wear decoration-only
-	# liners (tools/blender/park/washes.py, 2026-10-18, no collider: the stamp stays the shape); the ledges, the kicker and the net's two 80 m cells (net_deck does
-	# not tile, so gauntlet_net is split in two) take their ride pieces.
 	"west_wash": "liner_west_wash", "east_wash": "liner_east_wash", "meander": "liner_meander", "meander_bend": "liner_meander_bend",
 	"watch_butte_crest": "liner_watch_butte_crest", "drop_ramp": "liner_drop_ramp", "kick_wlast_11": "mesa_lip_kicker_24x6x36",
 	"crown_collector": "viga_pivot", "alcove_ledge": "cliff_dwelling_row", "gauntlet_net": "net_deck", "gauntlet_net_2": "net_deck"}
@@ -224,7 +179,6 @@ func _run() -> void:
 		var bad := line_failures(park, lines)
 		t.check("every line's named waypoints resolve, start at drop_in and end at the landmark", bad.is_empty(), "; ".join(bad))
 
-	# Planted: three pinned facts changed in a copy.
 	var plant: Dictionary = park.duplicate(true)
 	plant["waymarks"] = ["drop_in", "split_spire", "turnstone", "landmark"]
 	plant["landmark"]["warden"]["mounting"] = "island"
@@ -433,10 +387,6 @@ static func sentinel_clearance_failures(park: Dictionary, parent: Node3D, ground
 	return out
 
 
-# [at most, at least] the distance from point to a collider's surface, each bound on its safe side: a box is exact on both;
-# a fitted anchor hull (ConvexPolygonShape3D, #289) is bounded below by its local bounding box (the hull lies inside it, so
-# "clear of the ball" holds if even the box is clear) and above by its nearest vertex (a hull point, so "in rope reach" holds if
-# even that is in reach). [] for any other shape.
 static func surface_distance(shape: Dictionary, point: Vector3) -> Array:
 	var xf: Transform3D = shape.global_transform
 	var local := xf.affine_inverse() * point

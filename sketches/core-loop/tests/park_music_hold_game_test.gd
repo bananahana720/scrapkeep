@@ -5,7 +5,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkRiser := preload("res://tests/support/park_riser.gd")
-# plunge_pool_flood has its own world 1 cues since #496; read them from the row.
 var flood_riser := ParkRiser.dam_cue("plunge_pool_flood", "telegraph")
 var flood_drop := ParkRiser.dam_cue("plunge_pool_flood", "land")
 
@@ -57,8 +56,6 @@ func _run() -> void:
 		if due >= 0:
 			break
 	t.check("real Game drop booked before hold", booked.size() == 1 and booked[0].at == due, str([booked, due]))
-	# A queued output block can reach the deadline before the next physics decision.
-	# Exercise the real headless pump with that buffered lead, then enter the site.
 	for block in 64:
 		audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
 		audio._pump()
@@ -118,7 +115,6 @@ func _warning_through_hold() -> void:
 	var voices: Array = audio.engine._voices.filter(func(v): return v.park_owned and v.park_owner == "plunge_pool_flood")
 	var warning_voice = voices[0] if not voices.is_empty() else null
 	var warning_end: int = warning_voice.end if warning_voice != null else -1
-	# Enter while most of the original warning is still ahead of the render head.
 	game.player.reset_to(game.world.events._park_at(flood) + Vector3.UP * game.player.Tuning.RADIUS)
 	game.player.set_frozen(true)
 	game.player.state.grounded = true
@@ -195,13 +191,11 @@ func _recovery(before_deadline: bool, direct_live := false) -> void:
 		for frame in 12:
 			await physics_frame
 		if direct_live:
-			# Align the render head, not the director rules, so release commits in one advance.
 			var bar: int = audio.engine.step_len * Harmony.STEPS_PER_BAR
 			var target: int = audio.engine.bar_origin + ceili(float(audio.engine.clock - audio.engine.bar_origin) / bar) * bar
 			while audio.engine.clock < target:
 				var frames: int = mini(4096, target - audio.engine.clock)
 				audio.engine.render(frames)
-			# Prevent wall-clock rounding from moving the head before the scheduling tick.
 			audio._virtual_usec += 1000000
 	game.player.reset_to(safe_at)
 	game.player.set_frozen(true)

@@ -5,7 +5,7 @@ const Boss := preload("res://src/boss/boss.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const GLB := "res://assets/models/bosses/boss_pickup.glb"
-const BASE_LOGIC_SHA := "5484caf73102cd9c3968cbb0be4a4f493859dadd9e3516406978f95238820e95"
+const BASE_LOGIC_SHA := "6ff125fb29f803add07ffd6080cdc6396e56632b8fddce2882604ea640bfbe3e"
 
 var failures := 0
 var game

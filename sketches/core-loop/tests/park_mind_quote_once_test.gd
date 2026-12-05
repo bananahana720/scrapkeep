@@ -1,15 +1,5 @@
 extends SceneTree
 
-# 2026-10-17 (dam authored pass, Andrew's Q9 "A musical quote"): the Mind's quote at the Eye's mouth plays once per run.
-# The dam's eye_mouth row, placed on flat ground with a counting publish callable:
-# (a) its ride sensor publishes layer_mind_quote_spillway on the first entry and stays silent on a second, as when the
-#     ball bounces inside the box or crosses back;
-# (b) the same row with an ordinary ride fact still publishes on every entry;
-# (c) 2026-10-18 (Andrew's "All hands"): the crest crane, crest_rail's rider, swings its jib once on the quote's first
-#     entry, RIDER_SWING_DEG about its own mast, and the mast stays put; a second entry leaves it where it stopped. Built
-#     through ParkRecipes.build_placed on the baked ground, so a crane the stage builder drops turns this red.
-# Red before the guard: (a) counts two. Evidence limit: signal level only; no ball rolls through the Eye here.
-
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
@@ -45,7 +35,6 @@ func _check_crane(park: Dictionary, _mouth: Dictionary) -> void:
 		if row.has("rider"):
 			rail = row
 	_t.eq("crest_rail carries the crane", [String(rail.get("id", "")), String(rail.get("rider", {}).get("recipe", ""))], ["crest_rail", "dam_crest_crane"])
-	# Through the stage's own builder, on the baked ground, as the game places it.
 	var parent := Node3D.new()
 	root.add_child(parent)
 	var bake := ParkGraphTool.load_bake("res://assets/park/park_dam")

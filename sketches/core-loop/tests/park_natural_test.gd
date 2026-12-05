@@ -199,7 +199,6 @@ func _run() -> void:
 			t.eq(kind + " never slows planar velocity", Vector2(w.ctx.player.state.velocity.x, w.ctx.player.state.velocity.z), Vector2(before.x, before.z))
 			w.events.advance(0.1, Vector3(0, 1, 0), before, {"clock_tier": 1, "grounded": true})
 			t.eq(kind + " one hit per landing", w.ctx.run.mass, 12)
-			# A separate event with no armour must lift vertically instead.
 			var empty := _fixture(row)
 			empty[0].ctx.run.mass = 0
 			for i in 53:
@@ -238,7 +237,6 @@ func _water_lifecycle() -> void:
 	var state: Dictionary = handler.active.flood_fill
 	t.check("a local flood builds no light", state.water.find_children("*", "Light3D", true, false).is_empty())
 	var held: float = state.depth_m
-	# Under the director's 2 s cap on the wait for a grounded ball (PARK_FLOOD_HOLD_CAP_S, W1-148).
 	for i in 15:
 		w.events.advance(0.1, Vector3(0, 1, 0), Vector3.ZERO, {"clock_tier": 1, "grounded": true})
 	t.near("grounded ball holds real water rise", state.depth_m, held)
@@ -400,7 +398,6 @@ func _collapse_contract() -> void:
 	var fixture := _fixture(row)
 	var w = fixture[0]
 	var handler = fixture[1]
-	# Independently specified KD3-like bench: low tread x<=3, face 3..5, high tread x>=5.
 	var low := Vector2(-5, 0)
 	var high := Vector2(5, float(row.effect.depth_m))
 	while not handler.active.has(row.id) or handler.active[row.id].phase == "telegraph":

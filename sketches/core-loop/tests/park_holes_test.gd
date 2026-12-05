@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Rule (K-UNITS KB4, PARK.md section 3 "Holes"): a cell marked in holes.bin has no triangles in
-# its collider tile, so a downward ray through it finds no terrain; Terrain.height() there reads
-# the under.bin floor and layer_at() says "under"; Terrain3D marks the cell's four 1 m vertices
-# as holes. A cell beside the holes still collides and reads its own layer. Fixture park_test.
-# 2026-10-11 (w13 KB9 round 3): the rays exclude the bodies under terrain.park_rows(1), so they judge the terrain
-# collider alone; park_place_test owns the placed rows' hole-cell check.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
@@ -33,7 +26,6 @@ func _run() -> void:
 
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera, as the game's; without one it prints an error each run.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -47,7 +39,6 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var space := holder.get_world_3d().direct_space_state
-	# The placed park rows (KB9) stand on the terrain; this test judges the terrain collider alone.
 	var rows_rids: Array[RID] = []
 	var rows_node: Node = terrain.park_rows(1)
 	if rows_node != null:
@@ -68,7 +59,6 @@ func _run() -> void:
 			hits += 1
 			if first_bad.is_empty():
 				first_bad = "terrain hit at %s in hole cell %s" % [str(hit["position"]), str(c)]
-		# Off the centre too: the whole cell reads the floor beneath.
 		for off in [Vector2(-0.6, -0.6), Vector2(0.0, 0.0), Vector2(0.7, 0.4)]:
 			if absf(terrain.height(x + off.x, z + off.y) - under[n]) > 0.001:
 				floor_misses += 1
@@ -84,7 +74,6 @@ func _run() -> void:
 	t.eq("layer_at() in a hole cell is under", layer_misses, 0)
 	t.eq("Terrain3D marks each hole cell's four 1 m vertices", render_misses, 0)
 
-	# A ground cell well clear of the tube collides and is not under.
 	var x0 := -300.0
 	var z0 := 500.0
 	var hit0 := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x0, 500.0, z0), Vector3(x0, -500.0, z0), 0xFFFFFFFF, rows_rids))

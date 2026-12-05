@@ -3,16 +3,10 @@ extends RefCounted
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 
 
-# A clock regression can elapse wall time without advancing the caller's scene tree.
 static func elapse_wall(msec: int) -> void:
 	OS.delay_msec(msec)
 
 
-# Runs headless child scripts side by side, each at a fixed 90 fps (the physics rate, so
-# the same ticks as real time, but not held to the clock) and logging to its own file.
-# Returns one {code, log, timed_out, seconds} per job, in order. A job is {script, args}.
-# With parallel > 0, at most that many children run at once, each starting as one ends, and
-# timeout_s runs from each child's own start; at 0 every child starts together.
 static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 	var project := ProjectSettings.globalize_path("res://")
 	var dir := OS.get_user_data_dir().path_join("tree-children-%d" % OS.get_process_id())
@@ -22,7 +16,6 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 	var next := 0
 	while next < jobs.size() or running.any(func(r): return r["live"]):
 		for r in running.filter(func(r): return r["live"]):
-			# A child that never started (pid -1) must not reach waitpid(-1) or kill(-1).
 			r["timed_out"] = r["pid"] > 0 and OS.is_process_running(r["pid"])
 			if not r["timed_out"]:
 				r["live"] = false
@@ -69,19 +62,10 @@ static func home_env_dict(home: String) -> Dictionary:
 	return env
 
 
-# The folder inside a child's data folder that holds one folder per project (the child's user://).
 static func userdata_root(data: String) -> String:
 	return data.path_join("Library/Application Support/godot/app_userdata" if OS.get_name() == "macOS" else "godot/app_userdata")
 
 
-# Launches the game itself (the main scene, no --script) once a job, at most `parallel` at a time, each
-# with its own XDG data, config and cache under `base` and its own log, as a player's install has. A job
-# is {name, args}; args follow "--" (the game's launch flags). Returns one {code, timed_out, seconds,
-# text, data} per job, in order: text is the child's log and data its XDG data folder, left in place
-# for the caller to read saves from. timeout_s runs from each child's own start; budget_s (when over 0)
-# is the wall all the children share from the first start, so a late child's hang is still killed
-# inside the caller's own limit: at the budget every live child is killed and none left is started
-# (both read as timed_out).
 static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: int, budget_s := 0.0) -> Array:
 	var project := ProjectSettings.globalize_path("res://")
 	var began := Time.get_ticks_msec()
@@ -116,7 +100,7 @@ static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: 
 				"--log-file", r["log"], "--path", project, "--"] + r["args"]
 			r["pid"] = OS.create_process("env", PackedStringArray(args))
 			r["start"] = Time.get_ticks_msec()
-			# A child that never started (pid -1) must not reach waitpid(-1) or kill(-1).
+			# quirk: Godot hands the pid straight to POSIX waitpid and kill, where -1 means any child and every process, so a child that never started is never polled or killed.
 			r["live"] = r["pid"] > 0
 			r["done"] = r["pid"] <= 0
 		OS.delay_msec(250)
@@ -127,12 +111,6 @@ static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: 
 	return out
 
 
-# run_launched, then one second go, inside the same wall budget, for each job whose first result
-# settled.call(result) calls false and for which again.call(job) gives a job ({name, args}; null
-# for a job that gets no second go). settled is the caller's rule for a result that stands as it
-# is, good or bad: only the endings the caller names as play (not a fault) earn a second go.
-# Returns {"first": the results in job order, "again": {job index: its second result}}. A second
-# go started with the budget spent reads as timed_out.
 static func run_launched_twice(jobs: Array, base: String, timeout_s: float, parallel: int, budget_s: float, settled: Callable, again: Callable) -> Dictionary:
 	var began := Time.get_ticks_msec()
 	var out := {"first": run_launched(jobs, base, timeout_s, parallel, budget_s), "again": {}}
@@ -145,7 +123,6 @@ static func run_launched_twice(jobs: Array, base: String, timeout_s: float, para
 			at.append(i)
 	if redo.is_empty():
 		return out
-	# What is left of the budget; never 0, which run_launched reads as no wall at all.
 	var left := maxf(1.0, budget_s - (Time.get_ticks_msec() - began) / 1000.0)
 	var second := run_launched(redo, base, timeout_s, parallel, left)
 	for k in redo.size():
@@ -197,7 +174,6 @@ static func _start(job: Dictionary, log_path: String, project: String) -> Dictio
 		"start": Time.get_ticks_msec(), "live": pid > 0, "timed_out": false}
 
 
-# The child's check lines and verdict, and any script error it logged.
 static func summary(result: Dictionary) -> Dictionary:
 	var checks := []
 	var errors := []
@@ -209,7 +185,6 @@ static func summary(result: Dictionary) -> Dictionary:
 		elif (line.contains("SCRIPT ERROR") or line.begins_with("ERROR")) and not TeardownNoise.is_noise(line):
 			errors.append(line.strip_edges())
 		elif verdict_line.search(line) != null:
-			# A trailing note after PASS is dropped, so callers can still test ends_with(": PASS").
 			var found := verdict_line.search(line)
 			verdict = found.get_string() if found.get_string(2) == "PASS" else line.strip_edges()
 	return {"checks": checks, "errors": errors, "verdict": verdict}

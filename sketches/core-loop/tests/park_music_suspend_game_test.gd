@@ -5,7 +5,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkRiser := preload("res://tests/support/park_riser.gd")
-# plunge_pool_flood has its own world 1 cues since #496; read them from the row.
 var flood_riser := ParkRiser.dam_cue("plunge_pool_flood", "telegraph")
 var flood_drop := ParkRiser.dam_cue("plunge_pool_flood", "land")
 var t := T.new("park_music_suspend_game_test")
@@ -56,7 +55,6 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 	game.events.event_started.connect(func(id):
 		if id == "plunge_pool_flood":
 			var e = audio.engine
-			# The next downbeat as the engine books it: the ACE grid when a track plays, else the synth bar.
 			var bar: int = e.step_len * Harmony.STEPS_PER_BAR
 			var next: int = e.bar_origin + ceili(float(e.clock - e.bar_origin) / bar) * bar
 			if e.grid != null:
@@ -124,7 +122,6 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 	root.add_child(probe)
 	if in_bay:
 		game.player.reset_to(game.world.bay.deck_point(Vector2.ZERO) - Vector3.UP * (game.world.bay.FALL_OFF + 2.0))
-		# Falling off the real deck emits bay_left and resumes World on this tick.
 	else:
 		game.toggle_pause()
 	var resume := {}
