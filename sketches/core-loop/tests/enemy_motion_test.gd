@@ -212,9 +212,7 @@ func _death(kind: String, index: int, label: String) -> void:
 	var limit := ceili(float(scatter.life()) * Engine.physics_ticks_per_second) + 1
 	var under := 0
 	var frames := 0
-	# A piece leaves by shrinking and never through the instance's transparency: a fade sends an
-	# opaque surface to the blended pass, and the first piece of a look to go there made the
-	# renderer build pipelines while the frame waited (enemy_motion.gd SHRINK).
+	# quirk: The first surface a fade sends to Godot's blended pass makes the renderer build pipelines while the frame waits.
 	var full: float = (scatter.get_child(0) as Node3D).basis.get_scale().length()
 	var sizes: Array[float] = []
 	var faded := 0

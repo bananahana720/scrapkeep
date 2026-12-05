@@ -307,7 +307,7 @@ func _check_blades(rotor: MeshInstance3D) -> void:
 		var angle := atan2(tip_points[i].z, tip_points[i].x)
 		for blade in tips.size():
 			if _angle_distance(angle, tips[blade]) < deg_to_rad(15.0):
-				# Godot stores mesh vertex colours in 8-bit channels after GLB import.
+				# quirk: Godot stores mesh vertex colours in 8-bit channels after GLB import.
 				var c := tip_colors[i]
 				var matches_metal := absf(c.r - metal.r) <= 1.0 / 255.0 and absf(c.g - metal.g) <= 1.0 / 255.0 \
 					and absf(c.b - metal.b) <= 1.0 / 255.0 and is_equal_approx(c.a, 1.0)

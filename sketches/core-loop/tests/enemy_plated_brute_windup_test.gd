@@ -58,7 +58,7 @@ func _rear(enemy) -> float:
 	return rad_to_deg(rotation.get_angle())
 
 
-# The pose maths run in float32; a pose read back is this close to the value written.
+# quirk: Godot stores transforms in float32, so a pose read back is this close to the value written.
 const TOLERANCE := 0.0001
 
 

@@ -210,7 +210,7 @@ func _materials(enemy: Node3D, body: MeshInstance3D, vents: MultiMeshInstance3D)
 		and shader.shader.code.contains("step(COLOR.r * 1.8, COLOR.b) * step(COLOR.g * 1.4, COLOR.b)"),
 		"Cherenkov light confined to blue vent band, no whole-body charge glow")
 
-# Imported vertex colours are linear; the art cap is in display HSV.
+# quirk: Godot imports GLB vertex colours as linear values.
 func _enamel_colors(a: Array) -> bool:
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	if colors.is_empty(): return false

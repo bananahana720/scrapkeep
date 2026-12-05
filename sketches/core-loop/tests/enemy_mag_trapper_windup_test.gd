@@ -11,7 +11,7 @@ const HOIST := 1.4
 const LEAN := 0.22
 const SPIN := TAU * 1.25
 const FRAMES := 430
-# A pose read back from float32 transforms is this close to the value written.
+# quirk: Godot stores transforms in float32, so a pose read back is this close to the value written.
 const TOLERANCE := 0.0001
 # The stack's top face and the top disc's thickness, in stack space (enemy_mag_trapper.py).
 const STACK_TOP := 0.6

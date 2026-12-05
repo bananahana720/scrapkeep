@@ -241,7 +241,7 @@ func _check_geometry(unit: Node3D, body: MeshInstance3D, paddle: MeshInstance3D)
 			blade_pts.append(p)
 	var blade_bounds := _bounds(blade_pts)
 	print("BLADE bounds %s" % blade_bounds)
-	# Godot's default mesh compression quantizes these vertices by about 0.1 mm.
+	# quirk: Godot's default mesh compression quantizes these vertices by about 0.1 mm.
 	_check(blade_pts.size() > 0 and blade_bounds.position.distance_to(Vector3(-0.15, -0.3, 4.6)) < 0.0005
 		and blade_bounds.size.distance_to(Vector3(0.3, 1.0, 1.6)) < 0.0005, "blade", "1.6 m by 1.0 m broad blade at local centre (0, 0.2, 5.4), thickness 0.3 m")
 	var tris := _triangles(paddle)

@@ -228,8 +228,7 @@ func _trace(enabled: bool) -> Array:
 	return trace
 
 
-# Jolt's body ids survive a Game replacement in one process. Fresh processes give
-# both runs the same solver identity, including the first post-rest walking contact.
+# quirk: Jolt's body ids survive a Game replacement in one process, so each trace runs in a fresh process.
 func _control_trace(enabled: bool) -> Array:
 	var output := []
 	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"),
