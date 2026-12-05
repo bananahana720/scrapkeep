@@ -671,7 +671,7 @@ export function ensureSandboxImport({
     env.SDL_AUDIODRIVER = "dummy";
   }
 
-  const godotPass = (rootDir, sketchRel) =>
+  const godotPass = (rootDir, sketchRel, _pass, timeout) =>
     spawnSync(
       godotBin,
       [
@@ -683,7 +683,7 @@ export function ensureSandboxImport({
         "--editor",
         "--import",
       ],
-      { encoding: "utf8", maxBuffer: 1 << 28, env },
+      { encoding: "utf8", maxBuffer: 1 << 28, timeout, killSignal: "SIGKILL", env },
     );
   const result = importSketch(worktreeDir, sketch, { runPass: runPass ?? godotPass });
   let unimported = unimportedAssets(worktreeDir, sketch);

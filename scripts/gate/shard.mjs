@@ -30,6 +30,7 @@ import {
   checkImportStamp,
   godotIdentity,
   hasValidUidCache,
+  IMPORT_LIMIT_MS,
   isCleanImportPass,
   writeImportStamp,
 } from "../import-stamp.mjs";
@@ -40,7 +41,6 @@ import { isMain } from "../lib/cli.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SKETCH = "sketches/core-loop";
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
-const IMPORT_TIMEOUT_MS = 900_000;
 const DEFAULT_CHUNK = 90;
 const DEFAULT_SOLO_RUNS = 2;
 export const BOT_ALONE = new Set([
@@ -827,7 +827,7 @@ async function run(options) {
               ["--headless", "--path", sketchDir, "--import"],
               file,
               importEnv,
-              IMPORT_TIMEOUT_MS,
+              IMPORT_LIMIT_MS,
             );
             const output = readFileSync(file, "utf8");
             const outcome = importOutcome(ran.exit, output);
