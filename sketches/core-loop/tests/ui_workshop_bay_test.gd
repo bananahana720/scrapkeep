@@ -5,16 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Bay := preload("res://src/world/bay.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The workshop screens in Moss's real bay (v2 W8), armed as in play, through world's own
-# hooks: stage 1's Warden gates (world-one builds open the pick at the stage-1 visit), the barge docked, the ball rolled into the cradle.
-#   - The catch opens the next upgrade pick over the throw, paused. Moss's greeting
-#     (world.bay_bark) is set in his bubble but not drawn while the pick is up (PF-30).
-#   - A key takes the pick, the greeting shows, and the throw carries on aboard.
-#   - Rolling up to Moss's hatch slowly opens the counter by itself and parks the ball;
-#     the talk key shows, and T gets a beat.
-#   - Esc leaves; parked in reach again, the counter waits until the ball has rolled away.
-# Evidence limit: headless and calm; the look and the feel are Andrew's play.
-
 const APPROACH := 14.0
 const SPEED := 22.0
 

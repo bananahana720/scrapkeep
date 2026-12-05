@@ -13,44 +13,12 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
-# The skill bar's HUD (design-v3/SKILL-BAR.md sections 5 and 10, unit B2), on the real game:
-#   - the bar draws three numbered slots and two chips at 0.75 scale, 24 px right of slot 3, and
-#     the chain counter sits right of the chips;
-#   - the mouse glyph sits over the selected slot and slides there in 0.12 s on a pick and home
-#     on a snap; its underline drains with the pick's timeout;
-#   - selected and active are distinct: the colours the bar draws a selected slot's keycap with
-#     (sand fill, charcoal digit, no lift) differ from an active slot's (charcoal cap, class tint,
-#     3 px lift and a doubled frame). Headless Godot runs the dummy renderer, which has no pixels
-#     to sample, so the smoke checks the colours the control draws with (slot_look);
-#   - re-pinned 2026-10-11 (B2 fix round, gate finding 2): on a real renderer the test also draws
-#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill and the 3 px
-#     lift row of slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
-#     and saves the frame as the 1080p blind still of both rings at a full meter. Run it windowed
-#     on workspace 10 (the PNG lands under --out=, default artifacts/local/w13-b2-pixel/):
-#       claude-open godot --path sketches/core-loop --resolution 1920x1080 --script res://tests/ui_skill_bar_test.gd -- --out=/abs/dir
-#     Headless it prints a SKIP line for the pixel case and the data checks above stand;
-#   - a refused pick shakes the slot 3 px and flashes slate, and the glyph stays put; a loaded
-#     line skill wears the hook badge on slot 3;
-#   - the meter arc sits 10 px outside the gauge ring, sweeps 270 degrees clockwise round a gap
-#     at six o'clock, fills in the class colour (sand-light bare metal where the class colour is
-#     the live mint), closes with a mint rim at full and breathes at 1 Hz; it reads 0 with no
-#     meter (B3 builds it);
-#   - the Q prompt follows LEGIBILITY's rules: first full meter of a run, retired after 3 uses,
-#     back after a refused press and after 90 s unused;
-#   - during the set piece the bar dims to 40 percent;
-#   - Q does nothing on the pause menu and X held 0.6 s quits;
-#   - the field notes retire the special row and add select and ultimate;
-#   - with a full meter in a fight the HUD reads 25 words or fewer and draws Q exactly once
-#     (re-pinned 2026-10-11, gate finding 1: was "at least once"); with the Q prompt live the
-#     reticle leaves its Q off, with the prompt retired the reticle draws it.
-
 const FIGHT_BUDGET := 25
 const PIXEL_SIZE := Vector2i(1920, 1080)
 const PIXEL_BACK := Color(0.32, 0.36, 0.34)
 const PIXEL_TOLERANCE := 0.04
 
 
-# A stand-in for B3's UltimateMeter: only what ability_state.ultimate() reads.
 class FakeMeter:
 	extends RefCounted
 	var value := 0.0
@@ -73,8 +41,7 @@ var _pixel_bars: Array = []
 
 
 func _initialize() -> void:
-	# One physics tick a frame, as on an idle box: a loaded box otherwise packs several ticks into one
-	# frame and the frame-paced checks drift (w33 gate, red only under load). The game just runs slower.
+	# quirk: Godot packs several physics ticks into one frame under load, so the test holds a frame to one tick.
 	Engine.max_physics_steps_per_frame = 1
 	_game = Game.new()
 	_game.test_mode = true
@@ -150,8 +117,6 @@ func _check_layout() -> void:
 	var l: Rect2 = rects.get("line", Rect2())
 	var m: Rect2 = rects.get("movement", Rect2())
 	var k: Rect2 = rects.get("smash", Rect2())
-	# Re-pinned 2026-10-24 (#445, actives on by default): the racked active's chip follows the
-	# Ctrl chip, one more chip at the bar's end, keyed by its id.
 	var f: Rect2 = rects.get("active_scrap_rocket", Rect2())
 	var chip := AbilityBar.SLOT * AbilityBar.CHIP_SCALE
 	var size_ok: bool = absf(AbilityBar.bar_size(6).x - f.end.x) < 0.5 and is_equal_approx(f.size.x, chip) and f.position.x > k.end.x
@@ -163,7 +128,6 @@ func _check_layout() -> void:
 		"order %s; slot %.0f px, chip %.0f px, chip gap %.0f px, bar width %.0f vs last chip edge %.0f"
 			% [order, w.size.x, m.size.x, m.position.x - l.end.x, AbilityBar.bar_size(6).x, f.end.x])
 	var keys: Array = bar.slots.map(func(e): return e["key"])
-	# A prompt on screen (the boost's Shift at the drop) hides its key on the bar; read it bare.
 	var none: Array[String] = []
 	var source: Callable = bar.hidden_source
 	bar.hidden_source = Callable()
@@ -309,8 +273,6 @@ func _check_prompt() -> void:
 		"points": {}}
 	var profile = glyphs.profile
 	glyphs.new_run()
-	# A profile that has never fired the ultimate meets its prompt outside a fight (pass E): a live
-	# fight holds the first full meter's prompt, and the prompt shows once the fight lets go.
 	var unused: bool = profile.uses("ultimate") == 0
 	view["fight"] = true
 	glyphs.step(0.016, view)
@@ -350,15 +312,11 @@ func _check_fight_words() -> void:
 	_refresh()
 	var seen: Dictionary = WordBudget.count(_game.hud)
 	print("  fight words: %s" % " | ".join(seen["items"].map(func(i): return "%s %d \"%s\"" % [i["node"], i["words"], i["text"]])))
-	# Q is drawn exactly once: the words the HUD draws hold one Q, by the reticle or the prompt.
 	var q_words: int = _q_drawn(seen)
 	_report("fight budget", seen["hud"] <= FIGHT_BUDGET and q_words == 1, "%d HUD words with a full meter (budget %d); Q drawn %d times" % [seen["hud"], FIGHT_BUDGET, q_words])
 	_check_q_handoff()
 
 
-# The handoff between the reticle's Q and the prompt's Q (hud._step_ultimate sets hide_q from
-# key_glyphs.shown_glyphs): with the prompt live the reticle leaves its Q off; with the prompt
-# retired the reticle draws it. Either way the HUD draws one Q.
 func _check_q_handoff() -> void:
 	var glyphs = _game.hud.key_glyphs
 	var reticle = _game.hud.reticle
@@ -369,8 +327,6 @@ func _check_q_handoff() -> void:
 	var live_prompt: bool = "ultimate" in glyphs.shown_verbs()
 	var live_reticle: bool = reticle.q_shown()
 	var live_q: int = _q_drawn(WordBudget.count(_game.hud))
-	# Retire the prompt: the profile has used Q RETIRE_AFTER times, and no first, forced or
-	# revived showing is owed this run.
 	while profile.uses("ultimate") < KeyGlyphs.RETIRE_AFTER["ultimate"]:
 		profile.add_use("ultimate")
 	glyphs._first["ultimate"] = false
@@ -388,7 +344,6 @@ func _check_q_handoff() -> void:
 	glyphs.new_run()
 
 
-# How many times the HUD draws the Q key's label, read off the words it draws.
 func _q_drawn(seen: Dictionary) -> int:
 	var q: String = Keycap.label("key_q")
 	var n := 0
@@ -409,8 +364,6 @@ func _check_set_piece() -> void:
 	meter.value = 0.0
 	_refresh()
 	var after: float = _bar().self_modulate.a
-	# Re-pinned 2026-11-12 (W1-06, PF-21, w37 film 059): the marks dim through self_modulate and solid
-	# plates stay behind them, so the row never fades out. Was the whole bar's modulate at 0.4.
 	_report("set piece dims", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.4) and is_equal_approx(after, 1.0)
 			and is_equal_approx(_bar().modulate.a, 1.0),
 		"bar marks alpha %.2f before, %.2f during the set piece, %.2f after" % [before, during, after])
@@ -433,9 +386,6 @@ func _check_notes() -> void:
 		"verbs %s; pause row \"%s\"" % [verbs, menu])
 
 
-# Two bars and the reticle in a fixed 1920x1080 SubViewport, so the window's size never
-# changes the frame: bar A has slot 2 selected and ready, bar B has slot 2 active with slot 1
-# selected; the reticle shows the gauge and the meter both full.
 func _build_pixel_view() -> void:
 	_pixel_view = SubViewport.new()
 	_pixel_view.size = PIXEL_SIZE
@@ -485,8 +435,6 @@ func _check_pixels() -> void:
 	var rects: Dictionary = (_pixel_bars[0] as Control).call("slot_rects")
 	var cx: float = (rects["special"] as Rect2).get_center().x
 	var cap: Vector2 = Keycap.size_of("key_2", AbilityBar.KEY_H)
-	# Inside the keycap, past its 2 px border and clear of the digit; and the row 3.5 px above
-	# the slot's resting top, which only a lifted (active) slot's frame reaches.
 	var cap_at := Vector2(cx - cap.x * 0.5 + 4.0, AbilityBar.SLOT + AbilityBar.KEY_GAP + AbilityBar.KEY_H * 0.5)
 	var lift_at := Vector2(cx, -3.5)
 	var sel_cap: Color = at.call(_pixel_bars[0], cap_at)
@@ -554,6 +502,5 @@ func _check_pause() -> void:
 		"Q quit %d; a short X %d; X held 0.3 s %d at fill %.2f; X held 0.61 s %d" % [q_quit, short_quit, mid, fill, _quits])
 
 
-# One HUD tick: the bar and the reticle read the record now.
 func _refresh() -> void:
 	_game.hud._process(0.0)

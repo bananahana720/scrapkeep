@@ -6,11 +6,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IN3: pad rebinding on the settings page's Controls page. A pad row waits for a pad button
-# (B cancels) and, for fire and harpoon, a trigger; the button commits as a pad:<n> token
-# through the store and apply_binding; a button another verb holds reads Taken; the row
-# shows the pad cap. A key row ignores the pad. Fire and harpoon swap triggers.
-
 var _t := T.new("ui_settings_pad_rebind_test")
 var _game
 var _page
@@ -93,7 +88,6 @@ func _run() -> void:
 	_t.eq("start: the fire pad row shows RT", _page.row("pad_fire").key, "pad_rt")
 	_t.eq("start: the harpoon pad row shows LT", _page.row("pad_harpoon").key, "pad_lt")
 
-	# A free button commits as pad:<n>.
 	_page.press("pad_jump")
 	_t.check("a pad row waits for a button", _page.capturing(), "capturing")
 	_button(JOY_BUTTON_LEFT_STICK)
@@ -103,12 +97,10 @@ func _run() -> void:
 	_t.check("the key row still holds Space", _has_key("cl_jump", KEY_SPACE), "events")
 	_t.eq("the run did not start under the page", _game.flow.state_name(), "title")
 
-	# B cancels.
 	_page.press("pad_haul")
 	_button(JOY_BUTTON_B)
 	_t.check("B cancels and changes nothing", not _page.capturing() and _pads("cl_haul") == [JOY_BUTTON_X] and _saved().binding("cl_haul") == "" and _page.row("pad_haul").text == "", "pads %s text %s" % [_pads("cl_haul"), _page.row("pad_haul").text])
 
-	# Taken against held pad buttons.
 	_page.press("pad_boost")
 	_button(JOY_BUTTON_X)
 	_t.check("a button another verb holds reads Taken", _page.row("pad_boost").text.contains("Taken") and _pads("cl_boost") == [JOY_BUTTON_B] and _saved().binding("cl_boost") == "", "text %s" % _page.row("pad_boost").text)
@@ -119,13 +111,11 @@ func _run() -> void:
 	_button(JOY_BUTTON_RIGHT_SHOULDER)
 	_t.check("the retry button is Taken too", _page.row("pad_boost").text.contains("Taken"), "text %s" % _page.row("pad_boost").text)
 
-	# The freed A can be taken.
 	_page.press("pad_boost")
 	_button(JOY_BUTTON_A)
 	_t.check("the button jump left is free", _pads("cl_boost") == [JOY_BUTTON_A] and _saved().binding("cl_boost") == "pad:%d" % JOY_BUTTON_A and _page.row("pad_boost").key == "pad_a", "pads %s" % [_pads("cl_boost")])
 	_t.eq("the run still did not start", _game.flow.state_name(), "title")
 
-	# A key row ignores the pad; a pad row ignores keys.
 	_page.press("haul")
 	_button(JOY_BUTTON_RIGHT_STICK)
 	_t.check("a key row ignores a pad button", _page.capturing() and _pads("cl_haul") == [JOY_BUTTON_X], "capturing %s" % _page.capturing())
@@ -139,14 +129,12 @@ func _run() -> void:
 	_t.check("a pad row ignores a key", _page.capturing() and not _has_key("cl_haul", KEY_G), "capturing %s" % _page.capturing())
 	_button(JOY_BUTTON_B)
 
-	# A key rebind keeps the saved pad rebind, and the file reads back whole.
 	_page.press("jump")
 	_page.handle(key)
 	var saved := _saved()
 	_t.check("a key rebind keeps the pad token", saved.binding("cl_jump").contains("pad:7") and saved.binding("cl_jump").contains("key:G"), "saved %s" % saved.binding("cl_jump"))
 	_t.check("the file decodes to both", saved.binding_events("cl_jump").size() == 2, "events %d" % saved.binding_events("cl_jump").size())
 
-	# Triggers: fire and harpoon only, a real pull only.
 	_page.press("pad_jump")
 	_pull(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_t.check("a trigger does not bind jump", _page.capturing() and _triggers("cl_jump") == [], "triggers %s" % [_triggers("cl_jump")])
@@ -164,13 +152,11 @@ func _run() -> void:
 	_button(JOY_BUTTON_RIGHT_STICK)
 	_t.check("a button on fire adds beside the trigger", _pads("cl_fire") == [JOY_BUTTON_RIGHT_STICK] and _triggers("cl_fire") == [JOY_AXIS_TRIGGER_LEFT] and _page.row("pad_fire").key == "key_r3", "pads %s key %s" % [_pads("cl_fire"), _page.row("pad_fire").key])
 
-	# Tokens round trip.
 	var text := Bindings.encode([_pad(JOY_BUTTON_Y), _trigger(JOY_AXIS_TRIGGER_RIGHT)])
 	_t.eq("encode writes pad and axis tokens", text, "pad:%d,axis:%d" % [JOY_BUTTON_Y, JOY_AXIS_TRIGGER_RIGHT])
 	var back := Bindings.decode(text + ",axis:0")
 	_t.check("decode reads them and refuses a stick axis", back.size() == 2 and back[0] is InputEventJoypadButton and back[1] is InputEventJoypadMotion, "decoded %d" % back.size())
 
-	# Reset keys restores every default, triggers included.
 	_page.press("reset")
 	_t.check("Reset keys restores the pad defaults", _pads("cl_jump") == [JOY_BUTTON_A] and _pads("cl_boost") == [JOY_BUTTON_B] and _triggers("cl_fire") == [JOY_AXIS_TRIGGER_RIGHT] and _triggers("cl_harpoon") == [JOY_AXIS_TRIGGER_LEFT] and _saved().bindings.is_empty(), "bindings %s" % [_saved().bindings])
 	_t.check("the rows show the defaults again", _page.row("pad_jump").key == "pad_a" and _page.row("pad_fire").key == "pad_rt", "%s" % _page.row("pad_jump").key)

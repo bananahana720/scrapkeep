@@ -3,17 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The pilot cards level their wrapped text one frame after they are built. Opened from this
-# script's _process, the frame signal that levels them comes before the containers' first sort,
-# the order a key press takes in the game on a frame with no physics tick. A wrapped line then
-# measured one letter wide, the row pinned that height, and every card's fantasy line and key
-# rows fell off the card's floor. Two ways in: a first Start, whose prologue hides the row until
-# it ends, and a plain open. For each, L1: every card's column fits its card. L2: the fantasy
-# line keeps a two-line height. L3: every key cell ends inside its card. L4: with the line as the heading
-# (the title row is hidden since wave 36; screens.PILOT_LINE, pinned here as LINE so new words are measured again) the line,
-# the cards and the key hints row stack in that order without touching, all on the
-# screen with a margin under the key row.
-
 const LINE_MAX := 90.0
 const SETTLE := 30
 const WAYS := ["prologue", "open"]

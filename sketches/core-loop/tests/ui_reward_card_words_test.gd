@@ -1,10 +1,5 @@
 extends SceneTree
 
-# PF-34 (w37 player's-eye film, pictures 054-055): the reveal card cut its verb line mid-word ("Bounces hit
-# machines like a sh"). Every part's and relic's card line now fits the card's text column, on one
-# line or broken at a word onto two (reward_view.gd verb_fit), with or without the link button.
-# Planted: Impact Driver's line, the one the film caught, needs two lines on a card with the link.
-
 const RewardView := preload("res://src/ui/reward_view.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -13,7 +8,6 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
-# reward_view.gd _draw_card: the text column is the card less the socket (92) and the link (52) or a margin (16).
 const WITH_LINK := RewardView.CARD.x - 92.0 - 52.0
 const NO_LINK := RewardView.CARD.x - 92.0 - 16.0
 

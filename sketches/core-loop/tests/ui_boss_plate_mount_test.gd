@@ -7,17 +7,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The HUD seats the boss plate itself (LEGIBILITY section 4):
-# - on the slice, striking the posture Warden engages it and the plate goes up top-centre,
-#   bound to that Warden, with the objective plate under it;
-# - a retry takes it down, and engaging again puts it back;
-# - breaking the Warden takes it down;
-# - a rogue machine that wakes (world.gd _watch_rogue) with the slot free puts the plate up in the
-#   Rogue's hand, stencilled with its crew number; an engaged Warden takes the plate from it and the
-#   rogue does not take it back; the rogue's death takes its plate down.
-
 var _t := T.new("ui_boss_plate_mount_test")
-# F6 2026-10-04: the local plating row is gone; every Warden gets a plate.
 
 var _game
 var _source := Intent.Scripted.new()
@@ -83,8 +73,6 @@ func _slice() -> void:
 	_t.eq("engaging again puts it back", _plates().size(), 1)
 	var guard := 0
 	while is_instance_valid(warden) and not warden.is_dead() and guard < 60:
-		# The slice row's rams do not shatter, so these are smashes: a smash fills the bar and, once it
-		# is open, shatters the chunk at once.
 		_game.player.smash_landing = warden
 		_game.ctx.spawner.strike(warden, "ram", 40.0)
 		await _frames(2)
@@ -96,7 +84,6 @@ func _slice() -> void:
 	await _frames(2)
 
 
-# The world wakes this attempt's rogue as it does in play: a plan whose site is under the ball.
 func _wake_rogue() -> Node3D:
 	var ball: Vector3 = _game.player.global_position
 	_game.ctx.calm = false

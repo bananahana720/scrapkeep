@@ -5,12 +5,6 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Sable := preload("res://src/core/trees/sable.gd")
 const Rivet := preload("res://src/core/trees/rivet.gd")
 
-# Rule: on the real six-stage default table, stages 1, 3 and 5 are worlds 1, 2 and 3 and
-# the tree opens depths 2, 3 and 4 there. A world-1 Sable run that picked the world-one
-# Face Runner still gets a depth-3 offer in world 2, and depth 4 opens only in world 3.
-# Evidence limit: live offered/max_depth reads in one frame after the opener; this does not
-# qualify saved-path migration, pick timing, or which Face Runner node the picked id resolves to.
-
 var _game
 var _done := false
 var _checks := 0

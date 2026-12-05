@@ -12,18 +12,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The class cards for a locked pilot and the paint a card wears (P3). On the real class
-# select, with Rivet swapped for a locked copy of its row (as profile_unlock_gate_test does):
-#   - the locked card stays clickable (not disabled), wears the slate plate, greys its
-#     preview, shows a lock, and shows its hint only when open; a click starts nothing and
-#     shakes it; the calm screen still reads in 50 words or fewer;
-#   - unlocking the pilot clears the look on the next visit to the screen;
-#   - a card's paint cycle (swatch click or P on the open card) offers only the paints this
-#     profile owns plus none, saves each pick, and the preview wears the equipped one.
-#   - Tarn's card offers Tarn's own starter paint, no other card offers it, and the swatch,
-#     label and preview show it once equipped.
-
-# 75 since six pilots (wave 15 roster, 2026-10-05); each card rests at 13 words or fewer.
 const CALM_BUDGET := 75
 const HINT := "Unlock: Win a run."
 
@@ -69,7 +57,6 @@ func _run() -> void:
 	for prop in ["role", "species", "pitch", "weapon_id", "movement_id", "special_id", "smash_id", "color", "shape", "motif", "sound", "bible_home", "synergy_hooks"]:
 		locked_def.set(prop, rivet.get(prop))
 	_game.flow.classes[1] = locked_def
-	# Sable is the only starter: earn every non-starter but the second so only the second card is locked.
 	for i in range(2, _game.flow.classes.size()):
 		_game.ctx.profile.unlock_pilot(_game.flow.classes[i].id)
 	_game.flow.open_class_select()
@@ -94,8 +81,6 @@ func _run() -> void:
 	await _settle(0.7)
 	var open_words := _text_of("open")
 	_t.check("P3-1 the hint shows when the card is open", card.is_open() and open_words.contains(HINT), open_words)
-	# PF-40: at six cards every pilot's real hint (its unlock words, then its beat) wraps to four or
-	# five lines; on the open card it stays inside the preview and covers neither the name nor the tag.
 	for def in ClassDef.all():
 		if def.starter:
 			continue
@@ -117,13 +102,11 @@ func _run() -> void:
 	_t.check("P3-1 the click shakes the card", card._shake > 0.0, "shake %s" % card._shake)
 	await _settle(0.4)
 	_t.check("P3-1 the shake ends", card._shake == 0.0 and is_zero_approx(card.rotation), "rotation %s" % card.rotation)
-	# Unlocking clears the look on the next visit.
 	_game.ctx.profile.unlock_pilot(locked_def.id)
 	_enter_select()
 	await _settle(0.5)
 	cards = _game.screens.class_cards()
 	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and cards[1].preview.material == null and not cards[1]._lock.visible and cards[1]._glyph.visible, "locked %s" % cards[1].locked)
-	# A card's paint.
 	var profile = _game.ctx.profile
 	var sable = cards[0]
 	var starters := ["", "paint_any_salt", "paint_sable_lagoon"]
@@ -133,8 +116,6 @@ func _run() -> void:
 	profile.equip(sable.def.id, "paint", "paint_sable_violet")
 	sable.bind_profile(profile)
 	_t.check("P3-4 an equipped paint the profile does not own shows as none", sable.paint_shown() == "" and sable.preview.paint_id == "", "shown %s preview %s" % [sable.paint_shown(), sable.preview.paint_id])
-	# Wave 36: a profile with only the starter paints has nothing to choose, so the card draws no
-	# paint row and P cycles nothing. Owning one more paint brings the row and the cycle.
 	_t.check("P3-4 with only starter paints the card draws no paint row and cycles nothing",
 		not sable.owns_paint() and sable.cycle_paint() == "" and profile.equipped(sable.def.id, "paint") == "paint_sable_violet",
 		"owns %s equipped %s" % [sable.owns_paint(), profile.equipped(sable.def.id, "paint")])
@@ -143,7 +124,6 @@ func _run() -> void:
 	sable.bind_profile(profile)
 	_t.check("P3-4 an owned unlock joins the cycle", sable.owns_paint() and sable.paint_options() == starters + ["paint_sable_violet"]
 		and not sable.paint_options().has("paint_any_night"), "options %s" % [sable.paint_options()])
-	# Pilot select opens on the first card (PF-40); shut it to read a closed card's swatch.
 	root.gui_release_focus()
 	await _settle(0.7)
 	_t.check("P3-4 on a closed card the hidden swatch lets clicks through to the card", sable._swatch.mouse_filter == Control.MOUSE_FILTER_IGNORE, "filter %s" % sable._swatch.mouse_filter)
@@ -172,7 +152,6 @@ func _run() -> void:
 	Push.key(root, KEY_P)
 	await _frames(2)
 	_t.eq("P3-4 after the last owned paint the cycle returns to none", profile.equipped(sable.def.id, "paint"), "")
-	# Tarn's own paint, found by id since the chain may add cards.
 	var tarn = null
 	var offered_elsewhere: Array = []
 	for c in cards:
@@ -183,7 +162,6 @@ func _run() -> void:
 	_t.check("P3-5 Tarn's card offers its own starter paint", tarn != null and tarn.paint_options().has("paint_tarn_ash"), "options %s" % [tarn.paint_options() if tarn != null else "no tarn card"])
 	_t.check("P3-5 no other pilot is offered Tarn's paint", offered_elsewhere.is_empty(), "offered to %s" % [offered_elsewhere])
 	if tarn != null:
-		# The card cycles paint only once the profile owns one beyond the starters (wave 36).
 		profile.unlock_cosmetic("paint_tarn_dig")
 		tarn.bind_profile(profile)
 		for i in tarn.paint_options().size():

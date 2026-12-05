@@ -6,21 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The ACE music in the game (--music=ace), driven by real keys and clicks:
-#   - a missing package falls back to the synth: one warning names the file, the band
-#     stays unmuted and the game plays on;
-#   - with the package, stage 1 starts the ACE band and mutes the synth band;
-#   - the settings page's B (the title carries no Breath button) and the pause menu's Breath row cycle raw, hard, gentle, and the
-#     sequencer's style follows; with --music=synth the row is hidden;
-#   - the launch flags parse (--music=ace --breath=raw), and keyed SFX read the ACE key;
-#   - the game's Warden facts reach the sequencer through the audio director:
-#     warden_engaged pivots, beacon_unsealed starts the set piece;
-#   - stage 2 leaves the set piece for its own track (Cable Reach), even from
-#     inside the set piece; back on stage 1 the ACE band returns;
-#   - a death stops the ACE band and unmutes the synth band in the same frame, so the
-#     death boom is not dropped.
-# Without the packaged Oggs (tools/ace/package_music.py) the ACE checks SKIP.
-
 const CALM_BUDGET := 40
 const SETTLE := 0.45
 
@@ -60,7 +45,7 @@ func _process(delta: float) -> bool:
 		"boot":
 			_menu = _game.get_node("PauseMenu")
 			_audio = _game.presentation.audio
-			_game.dev = true  # the pause menu's Breath row is a --dev lab row since wave 36 (the column is six rows)
+			_game.dev = true
 			_game.ctx.calm = true
 			_game.player.source = Intent.Scripted.new()
 			_packaged = _audio.AceSequencer.new().ready()
@@ -99,7 +84,6 @@ func _process(delta: float) -> bool:
 			_next("ace_on")
 		"ace_on":
 			var ace = _audio.ace
-			# The synth band fades out over STOP_RAMP after the ACE band's first fade-in.
 			if ace == null or ace.section == "" or not _audio.engine.band_muted:
 				if _clock < 5.0:
 					return false
@@ -156,10 +140,6 @@ func _process(delta: float) -> bool:
 			if not _audio._flow_queue.is_empty():
 				return false
 			var ace = _audio.ace
-			# Since the dress push every alpha stage has its own track: stage 2 leaves the
-			# set piece for a level band instead of handing back to the synth. This test pinned
-			# ace_manifest above, and a pinned manifest is kept, so it checks the row, not the file
-			# (audio_worlds_test covers the real per-stage switch).
 			if (ace.mode != "level" or not _audio.engine.band_muted) and _clock < 5.0:
 				return false
 			_report("stage 2 leaves the set piece for its own row's band", _game.run.stage == 2 and ace.mode == "level" and _audio.engine.band_muted

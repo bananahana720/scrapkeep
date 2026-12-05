@@ -5,24 +5,6 @@ const Profile := preload("res://src/core/profile.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Brindle unlock through a live run, not the bus: a test-mode game on a fresh profile
-# shows Tarn locked on class select, key 1 starts Sable on the default table, world one's
-# stages are walked the way alpha_flow_run_test walks them (each Warden slammed through the
-# real spawner, a gate rolled through, the launch landing on the next stage, then the
-# arena), and Brindle falls by the real damage path: guns stagger the hull through
-# combat.strike, a smash in the opening takes a chunk, boss.gd's own jump_to_phase(4) dev
-# hook starts the eject, the scooter lands on its own flight, and a ram on it through
-# combat.strike is the catch (boss.gd _on_enemy_struck -> _defeat). The test never emits a
-# bus signal. The bus is recorded during the kill: enemy_killed("brindle") must come before
-# boss_defeated, both in world one. Victory leads to world two, where the run ends by death
-# (a death ends the run: there is no free retry), the summary shows, and Space returns to class select with
-# Tarn's card open and its key starting a Tarn run. The profile is reloaded from disk at the
-# end.
-#
-# Evidence limit: strikes are combat.strike() calls, not flown ball contacts; phases 2 and 3
-# are skipped by jump_to_phase, so the 75 s set-piece pacing is not exercised here
-# (boss_flow_test owns it).
-
 const TARN := "tarn"
 const SABLE := "pylon_engineer"
 const ROW := "brindle_routed"
@@ -142,7 +124,6 @@ func _approach(offer: Dictionary) -> void:
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 
 
-# Brindle by the real damage path. Returns once the boss is defeated or the attempt failed.
 func _fight_brindle() -> void:
 	var game = _game
 	var flow = game.flow
@@ -189,8 +170,6 @@ func _fight_brindle() -> void:
 		"state %s on stage %d, world %d" % [flow.state_name(), game.run.stage, game.run.world])
 
 
-# The run ends the way a player loses it: a death, with no free retry to spend.
-# Wherever the run stands (the arena if the kill failed), it ends on the summary.
 func _end_by_death() -> void:
 	var game = _game
 	var flow = game.flow

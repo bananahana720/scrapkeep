@@ -9,10 +9,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Push := preload("res://tests/support/push.gd")
 
 const CALM_BUDGET := 40
-# The title's Help page is the key reference: 43 words since the skill bar (re-pinned 40 -> 43 on
-# 2026-10-10, wave 13 unit B2, design-v3/SKILL-BAR.md section 5). Its controls diagram gains the
-# pick keys 1, 2, 3 with "pick" and Q with "ultimate", and loses F and "special". The pause menu
-# itself keeps CALM_BUDGET.
 const HELP_BUDGET := 43
 const SETTLE := 0.45
 

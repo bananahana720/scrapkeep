@@ -9,19 +9,6 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The settings page from the title and from the pause menu (alpha R12, S3), on the real
-# game with real key and click events:
-#   - the title's Settings button and S open the page without pausing or capturing the
-#     mouse, and Esc goes back to the title and does not quit;
-#   - the pause menu's settings row opens the same page, Back returns to the first page
-#     with Settings focused, and the first page keeps its words;
-#   - a rebind applies to the InputMap at once, is saved, and boots again; a key another
-#     verb holds is refused as Taken; Esc cancels; Reset keys restores the defaults;
-#   - Low applies at once, is saved and boots again; a --preset= flag beats it; fullscreen
-#     is on for a fresh install, off is saved, the window mode is not touched headless, and
-#     launch follows the setting only for a player's game, and --fullscreen=0|1 beats both.
-# Storage is the game's test folder; the settings file is removed at the start and the end.
-
 const PAGE_BUDGET := 70
 const PAUSE_BUDGET := 40
 
@@ -77,7 +64,6 @@ func _run() -> void:
 	await _settle(0.6)
 	var screens = _game.screens
 
-	# S3-1: the title.
 	_t.eq("S3-1 the game starts on the title", _game.flow.state_name(), "title")
 	var button: Button = screens.button_for("settings")
 	_t.check("S3-1 the title has a Settings button on S", button != null and button.key == "key_s", "button %s" % [button])
@@ -99,7 +85,6 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("S3-1 Back closes it", not screens.settings_open(), "open %s" % screens.settings_open())
 
-	# Into play, with the pick closed, and the pause menu open.
 	var workshop = _game.get_node("Workshop")
 	var menu = _game.get_node("PauseMenu")
 	workshop.armed = true
@@ -121,7 +106,6 @@ func _run() -> void:
 	_t.check("S3-2 the first page keeps %d words" % PAUSE_BUDGET, menu.is_open() and before <= PAUSE_BUDGET, "%d words" % before)
 	print("  first page words with settings: %d" % before)
 
-	# S3-2: the page from pause.
 	Push.click(root, menu.row("settings"))
 	await _settle(0.5)
 	var page = menu.settings_page()
@@ -129,8 +113,6 @@ func _run() -> void:
 	_t.check("S3-2 the settings row opens the page", menu.settings_open() and page.visible and not menu.row("resume").visible, "open %s" % menu.settings_open())
 	_t.check("S3-2 the page reads within %d words" % PAGE_BUDGET, page_words <= PAGE_BUDGET, "%d words" % page_words)
 	print("  settings page words: %d" % page_words)
-	# Re-pinned 2026-10-10 (wave 13 unit B2, design-v3/SKILL-BAR.md section 6): the special's row
-	# retired; the pick's three keys and the ultimate each have a row.
 	_t.eq("S3-2 the page rows", page.rows.keys().filter(func(id): return not id.begins_with("pad_") and not id in ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist"]),
 		["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "jump", "fire", "harpoon", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact", "reset", "roll", "look", "music", "effects", "shake", "hitstop", "ceremony", "back"])
 	_t.check("S3-2 roll and look are fixed", page.row("roll").disabled and page.row("look").disabled, "fixed")
@@ -154,7 +136,6 @@ func _run() -> void:
 	menu.press("settings")
 	await _settle(0.3)
 
-	# S3-3: rebind jump to G.
 	_t.check("S3-3 jump holds Space to start", _has_key("cl_jump", KEY_SPACE) and not _has_key("cl_jump", KEY_G), "events")
 	page.press("jump")
 	_t.check("S3-3 the row waits for a key", page.capturing(), "capturing")
@@ -167,7 +148,6 @@ func _run() -> void:
 	_t.check("S3-3 the row's cap shows G", page.glyph_of("jump") == "key_g" and not page.capturing(), page.glyph_of("jump"))
 	_t.eq("S3-3 the file holds key:G for cl_jump", _saved().binding("cl_jump"), "key:G")
 
-	# S3-4: Taken and cancel.
 	page.press("boost")
 	Push.key(root, KEY_CTRL)
 	_t.check("S3-4 a key another verb holds is Taken and changes nothing", page.row("boost").text.contains("Taken") and _has_key("cl_boost", KEY_SHIFT) and not _has_key("cl_boost", KEY_CTRL) and _saved().binding("cl_boost") == "", "text %s" % page.row("boost").text)
@@ -196,7 +176,6 @@ func _run() -> void:
 		middle = middle or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE)
 	_t.check("S3-4 a mouse button binds too", middle and _saved().binding("cl_harpoon") == "mouse:3", "saved %s" % _saved().binding("cl_harpoon"))
 
-	# S3-6: quality and fullscreen.
 	var mode_before := DisplayServer.window_get_mode()
 	Push.click(root, page.row("quality"))
 	_t.check("S3-6 Low applies at once and is saved", GraphicsPreset.current == "low" and _saved().quality() == 1 and page.read("quality")["value"] == "low", "preset %s" % GraphicsPreset.current)
@@ -204,8 +183,6 @@ func _run() -> void:
 	Push.click(root, page.row("fullscreen"))
 	_t.check("S3-6 fullscreen off is saved and headless never changes the window mode", not _saved().fullscreen() and page.read("fullscreen")["pip"] == 0 and DisplayServer.window_get_mode() == mode_before, "saved %s" % _saved().fullscreen())
 	_t.check("S3-6 the old settings keep their keys", _saved().comfort.has("fullscreen") and _saved().comfort.has("quality"), "%s" % [_saved().comfort])
-	# The launch rule (DECISIONS cb): a player's game follows the setting, a test or a bot's run
-	# keeps the window it was launched with, and --fullscreen=0 or =1 beats both for one launch.
 	_t.check("S3-6 a test's game keeps its window whatever the setting says", not _game.display.launches_fullscreen(true, []), "test")
 	_game.test_mode = false
 	_t.check("S3-6 a player's game launches fullscreen only while the setting is on", _game.display.launches_fullscreen(true, []) and not _game.display.launches_fullscreen(false, []), "player")
@@ -213,8 +190,6 @@ func _run() -> void:
 	_game.test_mode = true
 	_t.check("S3-6 --fullscreen=1 puts a capture fullscreen too, and the last one given wins", _game.display.launches_fullscreen(false, ["--fullscreen=1"]) and not _game.display.launches_fullscreen(true, ["--fullscreen=1", "--fullscreen=0"]), "capture")
 
-	# A new game in the same folder boots with G, Low and the flag's rule. Free this one first.
-	# A test game removes its storage folder when it leaves, so the file is carried over.
 	var carried := FileAccess.get_file_as_string(_game.storage_dir.path_join(SettingsStore.FILE))
 	_game.queue_free()
 	await _frames(3)
@@ -240,7 +215,6 @@ func _run() -> void:
 	_game.display.apply_saved_display()
 	_t.check("S3-6 without the flag the saved Low applies", GraphicsPreset.current == "low", "preset %s" % GraphicsPreset.current)
 
-	# S3-5: Reset keys.
 	_game._register_actions()
 	_game.apply_saved_bindings()
 	_t.check("S3-5 the saved G holds before the reset", _has_key("cl_jump", KEY_G), "events")
@@ -249,7 +223,6 @@ func _run() -> void:
 	_t.check("S3-5 the saved override is gone", _saved().binding("cl_jump") == "" and _saved().bindings.is_empty(), "bindings %s" % [_saved().bindings])
 	_t.check("S3-5 quality and fullscreen survive it", _saved().quality() == 1 and not _saved().fullscreen(), "kept")
 
-	# The page's own Reset row does the same through the click.
 	var game_menu = _game.get_node("PauseMenu")
 	game_menu.settings_page().press("jump")
 	var h := InputEventKey.new()
