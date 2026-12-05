@@ -12,43 +12,12 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W45 polish unit P4: each shot bit's own shape where it acts, and the verb evolutions' payoffs, in
-# the running game. Real bolts fly through Bolts.step into combat's hit and glance seams, real
-# builds grant Grapeshot Press, Hoar Barrel and Fault Hammer through run.add_part, and the slam
-# fact goes on the real bus. Every shape is read off Effects.flair_lines, the function the draw
-# uses, so what is checked is what is drawn.
-#
-# 1-5  each bit draws its own shape in its own ShotBits.TABLE colour: pierce a streak and chevron
-#      along the line, bounce a V (one arm back the way it came, one out the way it left), split
-#      two forks at +/- 18 deg, pull an arrow from the hit to the ball, heat rising embers and no
-#      ring of its own (combat's heat ring still draws once).
-# 6    a multi-bit hit draws one shape, the first acting bit in ShotBits.NAMES order.
-# 7    planted: a bare bolt (bits 0) draws no bit shape, only its spark.
-# 8    planted: a pull bolt on a machine heavier than the pilot draws no pull arrow.
-# 9    Grapeshot Press: the split fork narrows to +/- 8 deg and pops a brighter brass flash; a
-#      plain split stays at +/- 18 deg with no pop.
-# 10-11 Hoar Barrel: a piercing weapon hit lands a six-armed ice crystal where the shot struck, on
-#      the face toward the shooter, inside the field's frost ring (never a second ring on it);
-#      planted: a piercing shot without the evolution lands none.
-# 12-13 Fault Hammer: a slate rim on the committed radius from detonation to fade, and the pilot's
-#      ring running out inside it; planted: without the evolution no aftershock ring.
-# 14   100 rapid bit tells hold at Effects.BIT_CAP, newest kept, and 20 crystals hold at
-#      Effects.PAYOFF_CAP; neither evicts a live aftershock.
-# 15   the density governor thins every flair mark's alpha and life in a crowd, a bit shape's size
-#      too, and never a payoff's committed radius.
-# 16   Reduce flashes cuts every flair mark to FlashGuard's information share and tones the pop.
-# 17   no flair line seen in this run is drawn in Palette.HAZARD.
-# 18   effects.gd names no HAZARD and makes no words (no Label3D).
-# Evidence limit: drawn line geometry and colour in a headless run, not a rendered capture, the
-# sound or the feel at Andrew's screen.
-
 const DT := 1.0 / 90.0
 const EXPECTED_REPORTS := 18
 const BALL := Measurement.BALL
 const PILOT_HEFT := 2.0
 const LIGHT := "chaser"
 const HEAVY := "plated_brute"
-# Sites well apart, each a straight shot down -z from its own origin.
 const PIERCE_SITE := Vector3(40.0, 0.0, 0.0)
 const SPLIT_SITE := Vector3(80.0, 0.0, 0.0)
 const PULL_SITE := Vector3(120.0, 0.0, 0.0)
@@ -70,7 +39,6 @@ var _frames := 0
 var _done := false
 var _t := T.new("w45_visual_flair_test")
 var _wall: StaticBody3D
-# Every colour a flair line was read in during the run.
 var _seen: Array = []
 
 
@@ -121,8 +89,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# --- harness ---------------------------------------------------------------------------
-
 func _combat():
 	return _game.ctx.spawner
 
@@ -135,8 +101,6 @@ func _build():
 	return _game.ctx.build
 
 
-# One wall square across the -z line at WALL_SITE, on the layer the bolts' ray reads. It hangs
-# off the tree root so the disabled game does not take it out of the physics space.
 func _build_wall() -> void:
 	_wall = StaticBody3D.new()
 	_wall.collision_layer = PhysicsLayers.WORLD_MASK
@@ -166,7 +130,6 @@ func _record(at: Vector3, dir: Vector3, bits: int) -> Dictionary:
 		"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0, "pierce": 0, "source": "weapon", "bits": bits}
 
 
-# One weapon record exactly as combat builds it for this press (the centre of the layout).
 func _pressed() -> Dictionary:
 	var combat = _combat()
 	combat.bolts.clear()
@@ -180,7 +143,6 @@ func _pressed() -> Dictionary:
 	return pick.duplicate()
 
 
-# The record re-aimed down -z from `origin`, its flight state reset by fire().
 func _aimed(record: Dictionary, origin: Vector3) -> Dictionary:
 	var out := record.duplicate()
 	for key in ["travelled", "age", "shown", "right", "up", "exclude", "acts", "pulled"]:
@@ -210,7 +172,6 @@ func _free(targets: Array) -> void:
 	_combat().bolts.clear()
 
 
-# Fly one bolt (and whatever it throws) among targets until none is left in the air.
 func _fly(bolt: Dictionary, targets: Array) -> void:
 	var bolts = _combat().bolts
 	bolts.fire(bolt)
@@ -226,7 +187,6 @@ func _tick_combat(seconds: float) -> void:
 		_combat()._physics_process(DT)
 
 
-# The live flair marks of these kinds, their colours noted for the HAZARD sweep.
 func _marks(kinds: Array) -> Array:
 	var out: Array = []
 	for entry in _effects().get("_flair"):
@@ -257,7 +217,6 @@ func _kinds(marks: Array) -> Array:
 	return marks.map(func(m): return String(m["kind"]))
 
 
-# Fly one bolt of these bits into one machine down -z from `site`; the bit marks it left.
 func _one_hit(site: Vector3, bits: int, kind := LIGHT) -> Dictionary:
 	_effects().clear()
 	var origin := BALL + site
@@ -269,8 +228,6 @@ func _one_hit(site: Vector3, bits: int, kind := LIGHT) -> Dictionary:
 	_free([target])
 	return out
 
-
-# --- 1-5 each bit's own shape --------------------------------------------------------------
 
 func _check_pierce() -> void:
 	var hit := _one_hit(PIERCE_SITE, ShotBits.bit("pierce"))
@@ -306,7 +263,6 @@ func _check_bounce() -> void:
 	_combat().bolts.clear()
 
 
-# The two fork lines' angles off the shot's line, signed by side.
 func _fork_angles(entry: Dictionary) -> Array:
 	var lines := Effects.flair_lines(entry)
 	var dir: Vector3 = (entry["dir"] as Vector3).normalized()
@@ -363,8 +319,6 @@ func _check_heat() -> void:
 	_t.check("heat: rising embers, no second ring, in copper", ok, detail)
 
 
-# --- 6-8 one tell per hit, and the controls --------------------------------------------------
-
 func _check_mixed() -> void:
 	var three := _one_hit(MIXED_SITE, ShotBits.bit("pierce") | ShotBits.bit("split") | ShotBits.bit("heat"))
 	var two := _one_hit(MIXED_SITE + Vector3(0.0, 0.0, 60.0), ShotBits.bit("pull") | ShotBits.bit("heat"))
@@ -387,12 +341,9 @@ func _check_heavy_control() -> void:
 		"pilot heft %.1f: %s -> %s, %s -> %s (dealt %.1f)" % [PILOT_HEFT, LIGHT, _kinds(light["marks"]), HEAVY, _kinds(heavy["marks"]), heavy["dealt"]])
 
 
-# --- 9 Grapeshot Press ------------------------------------------------------------------------
-
 func _split_mark(parts: Array, site: Vector3) -> Dictionary:
 	_hold(parts)
 	var record := _aimed(_pressed(), BALL + site)
-	# The press's own bits, set aside to split alone so split is the first acting bit.
 	record["bits"] = ShotBits.bit("split")
 	_effects().clear()
 	var target := _dummy(BALL + site + Vector3.FORWARD * 5.0)
@@ -427,8 +378,6 @@ func _check_grapeshot() -> void:
 	_t.check("grapeshot press narrows the fork to +/- 8 deg and pops", ok, detail)
 
 
-# --- 10-11 Hoar Barrel ------------------------------------------------------------------------
-
 func _frost_after(record: Dictionary, site: Vector3) -> Dictionary:
 	_effects().clear()
 	var target := _dummy(BALL + site + Vector3.FORWARD * 5.0)
@@ -452,7 +401,6 @@ func _check_hoar() -> void:
 		var reach := 0.0
 		for seg in lines:
 			reach = maxf(reach, maxf(_flat((seg[0] as Vector3) - at).length(), _flat((seg[1] as Vector3) - at).length()))
-		# The shot flies -z, so the struck point is on the machine's +z face, toward the shooter.
 		var near_face: float = (frost[0]["at"] as Vector3).z - at.z
 		ok = _all_colour(lines, Palette.ICE) and _flat((frost[0]["at"] as Vector3) - at).length() < 1.5 and near_face > 0.1 \
 			and lines.size() == 3 * Effects.FROST_POINTS and reach > 0.3 and reach < Combat.HOAR_FROST_RADIUS
@@ -465,8 +413,6 @@ func _check_hoar() -> void:
 	_t.check("planted control: a piercing shot without hoar lands no crystal", (bare["frost"] as Array).is_empty() and bare["bits"] == ["pierce"],
 		"crystals %d, bit marks %s" % [(bare["frost"] as Array).size(), bare["bits"]])
 
-
-# --- 12-13 Fault Hammer -----------------------------------------------------------------------
 
 func _quakes_after_slam(parts: Array, at: Vector3) -> Array:
 	_hold(parts)
@@ -513,8 +459,6 @@ func _check_fault() -> void:
 	_t.check("planted control: no fault hammer, no aftershock ring", control.is_empty() and not "fault_hammer" in _game.run.parts,
 		"quakes %d" % control.size())
 
-
-# --- 14-17 caps, density, colour, words -------------------------------------------------------
 
 func _check_cap() -> void:
 	_effects().clear()

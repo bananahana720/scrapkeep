@@ -1,19 +1,5 @@
 extends SceneTree
 
-# W50-POCKETS-W2W3-SECRETS verification:
-# - 24 authored W2 & W3 pockets (12 per world: 4 arena, 4 secret, 4 trade), world filtering,
-#   W1 library invariance, real Activities build/spawn/corridor clearance & health bands.
-# - PocketDraw W2/W3 level-ground TIDY safety without anchor starvation, world-filtered draws
-#   and JSON cache round-trip / validation.
-# - W2 & W3 BreatherRows (line coverage, free nodes, fight clearance, RADIUS; park_crown empty)
-#   and LockRows (non-holding, unplated W2/W3 waves, no ballast_heavy, park_pit 0 gate packs).
-# - 6 secret rooms (1 per stage across Worlds 1-3) on real off-line dead-end anchors with <= 40w
-#   dry crew logs, keeping first_win_secrets_test's ROOMS contract intact.
-# - W2 malpais_monsoon & W3 highdraft_eclipse shift variants preserving W1 BUILT order, ruling al
-#   (zero HP/threat/plating inflation) and ruling cu.
-# - 3 new Foreman-voiced stage modifiers within EFFECTS/LOOKS and <= 8w line cap.
-# - Planted negative controls for every gate.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
@@ -201,8 +187,6 @@ func _check_pocket_builds() -> void:
 
 
 func _check_pocket_draw_w2w3() -> void:
-	# After w50/map-w3-roboquest added 2 authored activities and 4 storm wires to park_crown,
-	# park_crown holds 180 raw / 99 tidy anchors for 3 drawn slots (CAP 8 - 5 authored).
 	var min_anchors := {"park_pit": 1000, "park_sinkhole": 1000, "park_islands": 400, "park_crown": 80}
 	for stage in [3, 4, 5, 6]:
 		var map_id := String(ParkDefs.of(stage).map)
@@ -245,7 +229,6 @@ func _check_pocket_draw_w2w3() -> void:
 		_t.check("%s every tidy anchor obeys level-ground cap %.1f m" % [map_id, limit], level_ok)
 		_t.check("%s every tidy anchor clears rescues, secrets and rogues" % map_id, keepout_ok)
 
-		# Draw from world-specific pool and verify save/restore round-trip.
 		var world_ids := {}
 		for e in PocketLibrary.rows_for_world(world):
 			if e.kind != "trade":
@@ -400,7 +383,6 @@ func _check_shift_variants_w2w3() -> void:
 	p.earn("highdraft_reached", 1001)
 	_t.eq("highdraft_reached adds highdraft_eclipse", ShiftVariants.open_for(p), [ShiftVariants.MALPAIS_MONSOON, ShiftVariants.HIGHDRAFT_ECLIPSE])
 
-	# Malpais Monsoon on stages 3-4: look id, pressure scaling only (ruling al), extra caches, card row.
 	ShiftVariants.force([ShiftVariants.MALPAIS_MONSOON])
 	var run := RunState.new()
 	run.stage = 3
@@ -417,7 +399,6 @@ func _check_shift_variants_w2w3() -> void:
 	_t.eq("monsoon card_rows on stage 3", ShiftVariants.card_rows(run, 3).map(func(r): return r["id"]), [ShiftVariants.MALPAIS_MONSOON])
 	_t.eq("monsoon card_rows empty on stage 5", ShiftVariants.card_rows(run, 5), [])
 
-	# Highdraft Eclipse on stages 5-6: look id, pressure + elite cadence scaling only (ruling al), extra caches, card row.
 	ShiftVariants.force([ShiftVariants.HIGHDRAFT_ECLIPSE])
 	run.stage = 5
 	_t.eq("eclipse stage 5 look_id", ShiftVariants.look_id(run, 5), ShiftVariants.ECLIPSE_LOOK_ID)
@@ -435,8 +416,6 @@ func _check_shift_variants_w2w3() -> void:
 	_t.eq("eclipse card_rows on stage 6", ShiftVariants.card_rows(run, 6).map(func(r): return r["id"]), [ShiftVariants.HIGHDRAFT_ECLIPSE])
 	ShiftVariants.clear_force()
 
-	# Verify all 4 W2/W3 variant caches sit on reachable DOOR_OK level ground matching their site
-	# park row, clear of fight sites, authored activities, and PocketDraw anchors.
 	var variant_caches := {}
 	for map_id in ShiftVariants.MONSOON_CACHES:
 		variant_caches[map_id] = ShiftVariants.MONSOON_CACHES[map_id]
@@ -449,7 +428,6 @@ func _check_shift_variants_w2w3() -> void:
 		var res := _variant_cache_placement_check(g, map, map_id, cache)
 		_t.check("%s %s valid reachable level placement" % [map_id, cache["row"]], res["ok"], str(res))
 
-	# Planted negative control: cliff-hanging / unreachable coordinate on park_crown fails check.
 	var crown_map := ParkMap.new("res://src/world/park/park_crown.json")
 	var crown_g = ParkGraph.read("res://assets/park/park_crown/graph.bin")
 	var planted_cliff := {"row": "planted_cliff_cache", "site": "crown_apron", "at": Vector2(180.0, 220.0)}

@@ -1,14 +1,5 @@
 extends SceneTree
 
-# W50-ISAAC-PARTS comprehensive verification suite:
-# - 10 flat-part micro-mutations (with planted negative controls & depth-1 item_proc check)
-# - 8 brand-new transformational parts across Worlds 1-3 with RoR2 linear/hyperbolic stacking caps
-# - 3 new verb-changing evolutions (disjoint pairs across all 10 evolutions)
-# - 6 new cross-system synergies (6 -> 12 pairwise-distinct system pairs)
-# - Orbital satellite physics (SpeedTier scaling, MultiMesh committed geometry, non-HAZARD)
-# - Boomerang bolt single return pass (0.15 s pause, item_proc return, no 2nd return, children clean)
-# - Word-budget / banned-word / pool-purity checks & attempt/death reset cleanup
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -85,8 +76,6 @@ func _boot() -> void:
 	]
 
 
-# --- Helpers ---------------------------------------------------------------------------
-
 func _clear_enemies() -> void:
 	for enemy in get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy):
@@ -138,8 +127,6 @@ func _set_speed_tier(tier: int) -> void:
 		_player.body().linear_velocity = v
 
 
-# --- 1. Pure Catalogue, Word Caps, Pool Purity, Non-HAZARD ------------------------------
-
 func _check_catalogue_and_words() -> void:
 	_t.eq("base MICRO_MUTATIONS remains 6", PartMutations.MICRO_MUTATIONS.size(), 6)
 	_t.eq("FLAT_MICRO_MUTATIONS has 10 parts", PartMutations.FLAT_MICRO_MUTATIONS.size(), 10)
@@ -189,7 +176,6 @@ func _check_catalogue_and_words() -> void:
 		_t.check("expansion effect in ItemEffects.EFFECTS: %s" % nid,
 			ItemEffects.EFFECTS.has(String(d.effect.get("do", ""))), str(d.effect))
 
-	# Check 3 new evolutions word caps & origin line
 	for evo_id in ["gyro_foundry", "arc_prism", "whiplash_spool"]:
 		_t.check("evolution part has(): %s" % evo_id, Parts.has(evo_id), evo_id)
 		var ed: Resource = Parts.def(evo_id)
@@ -203,25 +189,20 @@ func _check_catalogue_and_words() -> void:
 				not String(ed.verb).to_lower().contains(String(bad).to_lower())
 				and not String(ed.text).to_lower().contains(String(bad).to_lower()), String(ed.text))
 
-	# Non-HAZARD visual rule (Rule 8 / B6)
 	for col in OrbitalSatellites.used_colors():
 		_t.check("orbital visual color is never Palette.HAZARD", not col.is_equal_approx(Palette.HAZARD), str(col))
 	for cid in Synergies.CROSS_SYSTEM_W50:
 		var c: Color = Synergies.CROSS_SYSTEM_W50[cid]["color"]
 		_t.check("cross-system %s color is never Palette.HAZARD" % cid, not c.is_equal_approx(Palette.HAZARD), str(c))
 
-	# Planted negative controls
 	_t.check("planted control: unknown part not in Parts.has", not Parts.has("nonexistent_w50_widget"), "")
 	_t.check("planted control: unknown effect not in ItemEffects.EFFECTS", not ItemEffects.EFFECTS.has("w50_fake_effect"), "")
 	_t.check("planted control: banned word detector catches 'enemies'",
 		"hits enemies hard".to_lower().contains("enemies"), "")
 
 
-# --- 2. RoR2 Duplicate-Stacking Math & Caps --------------------------------------------
-
 func _check_ror2_stacking_math() -> void:
 	var fx = ItemEffects.new(null)
-	# orbital_flywheel: 1 -> 5 cap
 	var counts: Array = []
 	for s in [0, 1, 2, 3, 4, 5, 8, 20]:
 		var list: Array = []
@@ -231,7 +212,6 @@ func _check_ror2_stacking_math() -> void:
 		counts.append(fx.orbital_count())
 	_t.eq("orbital_flywheel count scales 0..5 and caps at 5", counts, [0, 1, 2, 3, 4, 5, 5, 5])
 
-	# prism_splitter: 3 -> 5 cap
 	var rays: Array = []
 	for s in [0, 1, 2, 3, 6, 15]:
 		var list: Array = []
@@ -241,7 +221,6 @@ func _check_ror2_stacking_math() -> void:
 		rays.append(fx.prism_rays())
 	_t.eq("prism_splitter rays scale 0,3,4,5 and cap at 5", rays, [0, 3, 4, 5, 5, 5])
 
-	# boomerang_spool: pause 0.15, damage & width scale and cap
 	fx.refresh(["boomerang_spool"])
 	var b1: Dictionary = fx.boomerang_stats()
 	fx.refresh(["boomerang_spool", "boomerang_spool", "boomerang_spool"])
@@ -258,7 +237,6 @@ func _check_ror2_stacking_math() -> void:
 		and float(b1["width_mult"]) < float(b3["width_mult"]) and float(b20["width_mult"]) <= Bolts.BOOMERANG_MAX_WIDTH_MULT + 0.001,
 		"b1=%s b3=%s b20=%s" % [b1, b3, b20])
 
-	# debt_collector: hyperbolic cap
 	fx.refresh(["debt_collector"])
 	var d1: float = fx.coin_shot_damage()
 	fx.refresh(["debt_collector", "debt_collector", "debt_collector"])
@@ -271,7 +249,6 @@ func _check_ror2_stacking_math() -> void:
 	_t.check("debt_collector hyperbolic damage increases and stays bounded",
 		d1 > 0.0 and d1 < d3 and d3 < d20 and d20 < 56.0, "d1=%.2f d3=%.2f d20=%.2f" % [d1, d3, d20])
 
-	# slag_furnace: hyperbolic radius cap
 	fx.refresh(["slag_furnace"])
 	var sr1: float = fx.slag_radius()
 	fx.refresh(["slag_furnace", "slag_furnace", "slag_furnace"])
@@ -284,7 +261,6 @@ func _check_ror2_stacking_math() -> void:
 	_t.check("slag_furnace radius increases and caps cleanly",
 		sr1 >= 3.0 and sr1 < sr3 and sr3 < sr20 and sr20 <= 8.5, "sr1=%.2f sr3=%.2f sr20=%.2f" % [sr1, sr3, sr20])
 
-	# patch_tether: hold-vs-pop aura (+18% at 1 copy, capped at +65%, 0 when popped)
 	fx.refresh(["patch_tether"])
 	var p_held1: float = fx.pocket_aura_bonus(true)
 	var p_popped: float = fx.pocket_aura_bonus(false)
@@ -300,7 +276,6 @@ func _check_ror2_stacking_math() -> void:
 		and is_equal_approx(p_popped, 0.0),
 		"h1=%.4f h3=%.4f h20=%.4f pop=%.3f" % [p_held1, p_held3, p_held20, p_popped])
 
-	# basalt_ram & storm_capacitor
 	fx.refresh(["basalt_ram"])
 	var br1: float = fx.basalt_cone_damage()
 	var br10_list: Array = []
@@ -320,8 +295,6 @@ func _check_ror2_stacking_math() -> void:
 	_t.check("storm_capacitor hyperbolic mult scales and stays < 2.5", sc1 >= 1.25 and sc15 > sc1 and sc15 < 2.5, "sc1=%.2f sc15=%.2f" % [sc1, sc15])
 
 
-# --- 3. Evolutions & Cross-System Synergy Tables ----------------------------------------
-
 func _check_evolutions_and_cross_system_tables() -> void:
 	_t.eq("base EVOLUTIONS stays 7", Synergies.EVOLUTIONS.size(), 7)
 	_t.eq("EVOLUTIONS_W50 has 3 verb-changing evolutions", Synergies.EVOLUTIONS_W50.size(), 3)
@@ -329,13 +302,11 @@ func _check_evolutions_and_cross_system_tables() -> void:
 	var evo_probs := Synergies.evolution_problems(Synergies.all_evolutions(), Synergies.all_evolved_from(), Parts.has)
 	_t.eq("all 10 evolutions disjoint and valid", evo_probs, [])
 
-	# Planted negative control: duplicate ingredient pair must fail evolution_problems
 	var broken_evos := Synergies.all_evolutions().duplicate(true)
 	broken_evos["bad_evo"] = ["orbital_flywheel", "slag_furnace"]
 	var broken_probs := Synergies.evolution_problems(broken_evos, Synergies.all_evolved_from(), Parts.has)
 	_t.check("planted control: overlapping evolution ingredient fails validation", not broken_probs.is_empty(), str(broken_probs))
 
-	# Ready / live checks for the 3 new evolutions
 	_t.eq("gyro_foundry ready on both ingredients",
 		Synergies.evolutions_ready(["orbital_flywheel", "basalt_ram"]), ["gyro_foundry"])
 	_t.eq("planted control: gyro_foundry NOT ready on 1 ingredient",
@@ -347,7 +318,6 @@ func _check_evolutions_and_cross_system_tables() -> void:
 	_t.check("whiplash_spool dormant when ingredient removed",
 		not Synergies.evolved_live("whiplash_spool", ["whiplash_spool", "boomerang_spool"]), "")
 
-	# Cross-system synergies 6 -> 12
 	_t.eq("base CROSS_SYSTEM remains 6", Synergies.CROSS_SYSTEM.size(), 6)
 	_t.eq("CROSS_SYSTEM_W50 adds 6", Synergies.CROSS_SYSTEM_W50.size(), 6)
 	_t.eq("all_cross_system totals 12", Synergies.all_cross_system().size(), 12)
@@ -368,7 +338,6 @@ func _check_evolutions_and_cross_system_tables() -> void:
 	_t.check("heavy_dividend wakes on burden + mass",
 		Synergies.cross_system_awake("heavy_dividend", ["debt_collector", "rivet_plating"], info, {}), "")
 
-	# Planted negative control: single part alone must NOT wake cross-system synergy
 	_t.check("planted control: single part alone wakes none of the 6 W50 synergies",
 		not Synergies.cross_system_awake("overclocked_circuit", ["arc_coil"], info, {})
 		and not Synergies.cross_system_awake("orbital_flywheel", ["orbital_flywheel"], info, {})
@@ -379,10 +348,7 @@ func _check_evolutions_and_cross_system_tables() -> void:
 		and not Synergies.cross_system_awake("heavy_dividend", ["debt_collector"], info, {}), "")
 
 
-# --- 4. Pure Boomerang Physics (Single Return, 0.15 s Pause, Split Children) ------------
-
 func _check_boomerang_physics_pure() -> void:
-	# Split child strips boomerang & railgun keys so proc depth stays strictly 1
 	var parent := {
 		"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "speed": 40.0, "max_dist": 20.0,
 		"travelled": 5.0, "damage": 12.0, "kind": "rivet", "radius": 0.4, "knock": 4.0,
@@ -399,7 +365,6 @@ func _check_boomerang_physics_pure() -> void:
 			not bool(kid.get("boomerang", false)) and not kid.has("railgun_ricochet")
 			and not kid.has("railgun_boosts") and not kid.has("railgun_boosted_last"), str(kid))
 
-	# Returning boomerang clears outbound modifiers (chain_jumps, extra_bounces, railgun, ricochet_home, sixth_hot)
 	var b := Bolts.new()
 	var flip_bolt := {
 		"origin": Vector3.ZERO, "shown": Vector3(0, 0, -10), "dir": Vector3.FORWARD, "speed": 40.0, "max_dist": 10.0,
@@ -418,14 +383,11 @@ func _check_boomerang_physics_pure() -> void:
 	b.free()
 
 
-# --- 5. Live Orbital Satellites + Gyro Foundry + Orbital Furnace ------------------------
-
 func _check_orbitals_and_evolutions_live() -> void:
 	_clear_enemies()
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
 
-	# SpeedTier monotonicity
 	var r0 := OrbitalSatellites.orbit_radius_for(SpeedTier.WALK, 1)
 	var r1 := OrbitalSatellites.orbit_radius_for(SpeedTier.CRUISE, 1)
 	var r2 := OrbitalSatellites.orbit_radius_for(SpeedTier.FAST, 1)
@@ -436,7 +398,6 @@ func _check_orbitals_and_evolutions_live() -> void:
 		r0 < r1 and r1 < r2 and r2 < r3 and s0 < s3,
 		"r=%.2f,%.2f,%.2f,%.2f s=%.2f->%.2f" % [r0, r1, r2, r3, s0, s3])
 
-	# Negative control: no orbital_flywheel -> 0 satellites & 0 hits
 	_set_parts([])
 	var centre: Vector3 = _player.ball_position()
 	var e_neg := _spawn_dummy(centre + Vector3(r0, 0.0, 0.0), 200.0)
@@ -444,7 +405,6 @@ func _check_orbitals_and_evolutions_live() -> void:
 	_t.eq("negative control: 0 satellites without orbital_flywheel", _orbitals.satellite_count(), 0)
 	_t.eq("negative control: 0 orbital procs without part", _orbitals.proc_count("orbital_flywheel"), 0)
 
-	# 1 -> 3 -> 5 stacks (cap at 5 even with 8 copies)
 	_set_parts(["orbital_flywheel"])
 	_orbitals.step(0.016, [])
 	_t.eq("1 copy -> 1 satellite", _orbitals.satellite_count(), 1)
@@ -456,7 +416,6 @@ func _check_orbitals_and_evolutions_live() -> void:
 	_orbitals.step(0.016, [])
 	_t.eq("8 copies -> capped at 5 satellites", _orbitals.satellite_count(), 5)
 
-	# Live hit + Gyro Foundry evolution + Orbital Furnace cross-synergy
 	_clear_enemies()
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
@@ -485,8 +444,6 @@ func _check_orbitals_and_evolutions_live() -> void:
 		_orbitals.proc_count("gyro_foundry") >= 1 and e_nearby.hp < hp_n0,
 		"gyro=%d nearby_hp=%.1f->%.1f" % [_orbitals.proc_count("gyro_foundry"), hp_n0, e_nearby.hp])
 
-
-# --- 6. Live Boomerang Bolt + Whiplash Spool Evolution ----------------------------------
 
 func _check_boomerang_and_whiplash_live() -> void:
 	_clear_enemies()
@@ -528,14 +485,12 @@ func _check_boomerang_and_whiplash_live() -> void:
 		bool(bolt.get("boomerang", false)) and bool(bolt.get("whiplash_pull", false)), str(bolt))
 	_combat.bolts.fire(bolt)
 
-	# Advance past max_dist (10 m at 40 m/s = 0.25 s): should pause at max range
 	for _i in 6:
 		_combat.bolts.step(0.05, space, [], [])
 	_t.eq("boomerang bolt pauses at max range", _combat.bolts._bolts.size(), 1)
 	var live_bolt: Dictionary = _combat.bolts._bolts[0]
 	_t.check("boomerang bolt enters pause window", float(live_bolt.get("boomerang_pause", 0.0)) > 0.0, str(live_bolt))
 
-	# Wait out 0.15 s pause -> bolt flips once as item_proc with bits=0
 	for _i in 4:
 		_combat.bolts.step(0.05, space, [], [])
 	_t.eq("boomerang bolt stays live on return pass", _combat.bolts._bolts.size(), 1)
@@ -546,7 +501,6 @@ func _check_boomerang_and_whiplash_live() -> void:
 		and (ret_bolt["dir"] as Vector3).x < -0.9,
 		str(ret_bolt))
 
-	# Place light enemy along return path (pilot heft >= 2.0 vs chaser 1.4) -> gets hit & pulled by Whiplash Spool
 	_game.ctx.run.mass = 450.0
 	var target := _spawn_dummy(centre + Vector3(4.0, 0.0, 0.0), 200.0, 0.0, "chaser", 1.0)
 	var hp0: float = target.hp
@@ -557,14 +511,11 @@ func _check_boomerang_and_whiplash_live() -> void:
 		and _orbitals.proc_count("whiplash_spool") >= 1,
 		"hp=%.1f->%.1f ret=%d whip=%d heft=%.2f" % [hp0, target.hp, _orbitals.proc_count("boomerang_return_hit"), _orbitals.proc_count("whiplash_spool"), _combat.heft()])
 	_t.eq("boomerang expires after single return pass (never loops)", _combat.bolts._bolts.size(), 0)
-	# Heavy target negative control: plated_brute (heft 4.0 > pilot heft) holds against Whiplash Spool
 	var heavy := _spawn_dummy(centre + Vector3(4.0, 0.0, 0.0), 200.0, 0.0, "plated_brute", 1.0)
 	var whip_before: int = _orbitals.proc_count("whiplash_spool")
 	_orbitals.on_bolt_hit({"boomerang_returned": true, "whiplash_pull": true, "damage": 15.0, "source": "item_proc"}, heavy, heavy.global_position, "")
 	_t.eq("negative control: heavy machine holds against whiplash_spool", _orbitals.proc_count("whiplash_spool"), whip_before)
 
-
-# --- 7. Live Prism Splitter + Arc Prism Evolution ---------------------------------------
 
 func _check_prism_and_arc_prism_live() -> void:
 	_clear_enemies()
@@ -572,7 +523,6 @@ func _check_prism_and_arc_prism_live() -> void:
 	_orbitals.clear_telemetry()
 	var centre: Vector3 = _player.ball_position()
 
-	# Negative control: unplated target with plain prism_splitter does NOT refract
 	_set_parts(["prism_splitter"])
 	var unplated := _spawn_dummy(centre + Vector3(5.0, 0.0, 0.0), 200.0, 0.0)
 	var behind := _spawn_dummy(centre + Vector3(11.0, 0.0, 0.0), 200.0, 0.0)
@@ -580,7 +530,6 @@ func _check_prism_and_arc_prism_live() -> void:
 	_orbitals.on_bolt_hit(fake_bolt, unplated, unplated.global_position, "")
 	_t.eq("negative control: plain prism_splitter ignores unplated target", _orbitals.proc_count("prism_splitter"), 0)
 
-	# Plated target triggers copper-amber refraction hitting enemy behind it
 	var plated := _spawn_dummy(centre + Vector3(5.0, 0.0, 0.0), 200.0, 4.0)
 	var hp_behind0: float = behind.hp
 	_orbitals.on_bolt_hit(fake_bolt, plated, plated.global_position, "")
@@ -588,7 +537,6 @@ func _check_prism_and_arc_prism_live() -> void:
 		_orbitals.proc_count("prism_splitter") >= 1 and behind.hp < hp_behind0,
 		"procs=%d hp=%.1f->%.1f" % [_orbitals.proc_count("prism_splitter"), hp_behind0, behind.hp])
 
-	# Arc Prism evolution: works on unplated target AND chains 1 arc jump
 	_orbitals.clear_telemetry()
 	_set_parts([])
 	_game.ctx.run.add_part("prism_splitter", "gate")
@@ -602,8 +550,6 @@ func _check_prism_and_arc_prism_live() -> void:
 		"prism=%d arc=%d chain_hp=%.1f->%.1f" % [_orbitals.proc_count("prism_splitter"), _orbitals.proc_count("arc_prism"), hp_chain0, chain_victim.hp])
 
 
-# --- 8. Live Debt Collector, Slag Furnace, Patch Tether, Basalt Ram, Storm Capacitor ----
-
 func _check_debt_slag_patch_basalt_storm_live() -> void:
 	_clear_enemies()
 	_orbitals.reset_attempt()
@@ -611,18 +557,16 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 	var centre: Vector3 = _player.ball_position()
 	var target := _spawn_dummy(centre + Vector3(6.0, 0.0, 0.0), 500.0)
 
-	# Debt Collector: negative control -> active + 0.35 s cooldown
 	_set_parts([])
 	_game.ctx.events.cogs_collected.emit(5, 5)
 	_t.eq("negative control: debt_collector 0 without part", _orbitals.proc_count("debt_collector"), 0)
 	_set_parts(["debt_collector"])
 	var hp0: float = target.hp
 	_game.ctx.events.cogs_collected.emit(5, 10)
-	_game.ctx.events.cogs_collected.emit(5, 15) # inside 0.35 s cooldown
+	_game.ctx.events.cogs_collected.emit(5, 15)
 	_t.eq("debt_collector fires once and respects 0.35 s cooldown", _orbitals.proc_count("debt_collector"), 1)
 	_t.check("debt_collector damages nearest enemy", target.hp < hp0, "hp=%.1f->%.1f" % [hp0, target.hp])
 
-	# Slag Furnace: every 5th kill drops 4 s heat zone that ticks damage and expires
 	_set_parts(["slag_furnace"])
 	for _i in 4:
 		_game.ctx.events.enemy_killed.emit("chaser", target.global_position, 2)
@@ -635,7 +579,6 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 	_orbitals.step(4.2, [target])
 	_t.eq("slag_furnace zone expires after 4 s", _orbitals.slag_zone_count(), 0)
 
-	# Patch Tether: hold-vs-pop consumable tension
 	_set_parts(["patch_tether"])
 	_game.ctx.run.consumables.clear()
 	_t.check("patch_tether strike_mult is 1.0 with empty consumable belt",
@@ -649,7 +592,6 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 	_t.check("patch_tether drops immediately to 1.0 when consumable popped",
 		is_equal_approx(_orbitals.strike_mult(target, "rivet", "weapon"), 1.0), "")
 
-	# Basalt Ram: carve + destructible breach shock cone
 	_set_parts(["basalt_ram"])
 	_player.state.velocity = Vector3(15.0, 0.0, 0.0)
 	if _player.body() != null:
@@ -662,7 +604,6 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 		_orbitals.proc_count("basalt_ram") == 2 and target.hp < hp_b0,
 		"procs=%d hp=%.1f->%.1f" % [_orbitals.proc_count("basalt_ram"), hp_b0, target.hp])
 
-	# Storm Capacitor: airborne hits charge, grounded hits don't, land/slam discharges
 	_set_parts(["storm_capacitor"])
 	_orbitals.reset_attempt()
 	var storm_bolt := {"dir": Vector3.RIGHT, "damage": 15.0, "source": "weapon", "origin": centre, "fired_from": centre, "travelled": 5.0}
@@ -682,8 +623,6 @@ func _check_debt_slag_patch_basalt_storm_live() -> void:
 		"charges=%d procs=%d hp=%.1f->%.1f" % [_orbitals.storm_charge_count(), _orbitals.proc_count("storm_capacitor"), hp_s0, target.hp])
 
 
-# --- 9. All 10 Flat-Part Micro-Mutations Live + Negative Controls -----------------------
-
 func _check_flat_micro_mutations_live() -> void:
 	_clear_enemies()
 	var centre: Vector3 = _player.ball_position()
@@ -692,7 +631,6 @@ func _check_flat_micro_mutations_live() -> void:
 	var e_rear := _spawn_dummy(centre + Vector3(-2.5, 0.0, 0.0), 1000.0)
 	var e_far := _spawn_dummy(centre + Vector3(26.0, 0.0, 0.0), 1000.0)
 
-	# Negative control: fire all 10 triggers with empty parts -> 0 procs
 	_set_parts([])
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
@@ -700,7 +638,6 @@ func _check_flat_micro_mutations_live() -> void:
 	for fid in PartMutations.FLAT_MICRO_MUTATIONS:
 		_t.eq("negative control: %s fires 0 without part" % fid, _orbitals.proc_count(fid), 0)
 
-	# Positive check: equip all 10 flat parts -> every single one fires >= 1 item_proc
 	_set_parts(PartMutations.FLAT_MICRO_MUTATIONS.keys())
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
@@ -708,7 +645,6 @@ func _check_flat_micro_mutations_live() -> void:
 	for fid in PartMutations.FLAT_MICRO_MUTATIONS:
 		_t.check("flat micro-mutation fires live: %s" % fid, _orbitals.proc_count(fid) >= 1,
 			"count=%d" % _orbitals.proc_count(fid))
-	# Table-to-runtime parity: grip_tread uses authored 2.8 m radius (hits 2.2 m, misses 3.8 m)
 	_clear_enemies()
 	_set_parts(["grip_tread"])
 	_orbitals.reset_attempt()
@@ -723,24 +659,22 @@ func _check_flat_micro_mutations_live() -> void:
 
 
 func _trigger_all_10_flat_micros(centre: Vector3, e1: Node3D, e2: Node3D, _e_rear: Node3D, e_far: Node3D) -> void:
-	_game.ctx.events.player_hit.emit(10.0, "chaser") # rivet_plating
+	_game.ctx.events.player_hit.emit(10.0, "chaser")
 	for _i in 5:
-		_game.ctx.events.scrap_collected.emit(1, centre, _i + 1) # magnet_spool
-	_game.ctx.events.carved.emit(centre, 0.5, 16.0) # grip_tread
-	_game.ctx.events.harpoon_bit.emit(e1, e1.global_position) # live_line
-	_game.ctx.events.boosted.emit(Vector3.RIGHT) # vent_baffle
-	_game.ctx.events.harpoon_smashed.emit(e1, e1.global_position, 18.0) # winch_pawl
-	_game.ctx.events.jumped.emit(false) # spring_shims
+		_game.ctx.events.scrap_collected.emit(1, centre, _i + 1)
+	_game.ctx.events.carved.emit(centre, 0.5, 16.0)
+	_game.ctx.events.harpoon_bit.emit(e1, e1.global_position)
+	_game.ctx.events.boosted.emit(Vector3.RIGHT)
+	_game.ctx.events.harpoon_smashed.emit(e1, e1.global_position, 18.0)
+	_game.ctx.events.jumped.emit(false)
 	for _i in 12:
-		_orbitals.stamp_bolt({"origin": centre, "dir": Vector3.RIGHT, "damage": 12.0, "source": "weapon", "bits": 0}, null) # gatling_heart
+		_orbitals.stamp_bolt({"origin": centre, "dir": Vector3.RIGHT, "damage": 12.0, "source": "weapon", "bits": 0}, null)
 	_orbitals.on_bolt_hit({"origin": centre, "fired_from": centre, "dir": Vector3.RIGHT, "damage": 15.0, "source": "weapon", "travelled": 26.0},
-		e_far, e_far.global_position, "") # horizon_optic
+		e_far, e_far.global_position, "")
 	_set_speed_tier(SpeedTier.FAST)
-	_game.ctx.events.enemy_struck.emit(e1, "ram", 20.0) # ram_plow (hits adjacent e2)
+	_game.ctx.events.enemy_struck.emit(e1, "ram", 20.0)
 	var _unused := e2
 
-
-# --- 10. All 6 New Cross-System Synergies Live ------------------------------------------
 
 func _check_cross_system_synergies_live() -> void:
 	_clear_enemies()
@@ -748,7 +682,6 @@ func _check_cross_system_synergies_live() -> void:
 	var e1 := _spawn_dummy(centre + Vector3(4.0, 0.0, 0.0), 500.0)
 	var e2 := _spawn_dummy(centre + Vector3(7.0, 0.0, 1.0), 500.0)
 
-	# 1) Overclocked Circuit: WALK -> 0, FAST -> fires arc burst
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
 	_set_parts(["tread_plating", "arc_coil"])
@@ -760,13 +693,11 @@ func _check_cross_system_synergies_live() -> void:
 	_orbitals.on_bolt_hit(wbolt, e1, e1.global_position, "")
 	_t.check("overclocked_circuit fires at SpeedTier.FAST", _orbitals.proc_count("overclocked_circuit") >= 1, "")
 
-	# 2) Orbital Furnace already verified in orbital test; also check slag radius bonus
 	_set_parts(["slag_furnace"])
 	var base_r: float = _game.build.effects.slag_radius(0.0)
 	var bonus_r: float = _game.build.effects.slag_radius(OrbitalSatellites.ORBITAL_FURNACE_SLAG_BONUS)
 	_t.check("orbital_furnace widens slag zone by +1.5 m", is_equal_approx(bonus_r - base_r, 1.5), "%.2f vs %.2f" % [base_r, bonus_r])
 
-	# 3) Scrap Magnetron: every 4th pickup emits magnetic arc ring
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
 	_set_parts(["magnet_spool", "arc_coil"])
@@ -776,7 +707,6 @@ func _check_cross_system_synergies_live() -> void:
 	_game.ctx.events.cogs_collected.emit(1, 1)
 	_t.check("scrap_magnetron fires on 4th pickup", _orbitals.proc_count("scrap_magnetron") >= 1, "")
 
-	# 4) Railgun Ricochet: wall bounce accelerates speed +40% & damage +35%, tints LEDGER, caps at 2
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
 	_set_parts(["helix_drill", "chain_arc"])
@@ -803,7 +733,6 @@ func _check_cross_system_synergies_live() -> void:
 		and _orbitals.proc_count("railgun_ricochet") == 2,
 		"spd=%.1f,%.1f,%.1f procs=%d" % [spd1, spd2, spd3, _orbitals.proc_count("railgun_ricochet")])
 
-	# 5) Ghost Conductor: amber arc tether between ball and active husk damages enemy on line
 	_orbitals.reset_attempt()
 	_orbitals.clear_telemetry()
 	_set_parts(["arc_coil"])
@@ -819,7 +748,6 @@ func _check_cross_system_synergies_live() -> void:
 	_combat.ally_husks.husks.erase(husk)
 	husk.queue_free()
 
-	# 6) Heavy Dividend: live single-part negative controls at mass 0 / heft class 1, then scales & caps at +60%
 	_game.ctx.run.mass = 0.0
 	_set_parts(["debt_collector"])
 	_t.check("live negative control: debt_collector alone at heft class 1 does NOT wake heavy_dividend",
@@ -840,8 +768,6 @@ func _check_cross_system_synergies_live() -> void:
 		"hd1=%.3f hd_cap=%.3f" % [hd1, hd_cap])
 
 
-# --- 11. Proc-Depth-1 Enforcement & Attempt/Death Resets --------------------------------
-
 func _check_proc_depth_and_resets() -> void:
 	_clear_enemies()
 	var centre: Vector3 = _player.ball_position()
@@ -852,7 +778,6 @@ func _check_proc_depth_and_resets() -> void:
 	_set_speed_tier(SpeedTier.BLAZING)
 	_player.state.grounded = false
 
-	# An item_proc bolt must NEVER trigger stamp_bolt or on_bolt_hit weapon-only procs
 	var proc_bolt := {"origin": centre, "fired_from": centre, "dir": Vector3.RIGHT, "damage": 15.0, "source": "item_proc", "travelled": 25.0, "bits": 0}
 	_orbitals.stamp_bolt(proc_bolt, null)
 	_orbitals.on_bolt_hit(proc_bolt, plated, plated.global_position, "")
@@ -864,7 +789,6 @@ func _check_proc_depth_and_resets() -> void:
 		and _orbitals.storm_charge_count() == 0,
 		"procs=%s charges=%d" % [str(_orbitals.proc_counts), _orbitals.storm_charge_count()])
 
-	# Attempt / death reset cleans all transient state
 	for _i in 5:
 		_game.ctx.events.enemy_killed.emit("chaser", centre, 1)
 	_orbitals.storm_charges = 4

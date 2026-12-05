@@ -1,32 +1,6 @@
 extends SceneTree
 # smoke: timeout=300s (boots the game into the dam and the flume and reads every plate against the colliders)
 
-# Lore plate seats (W45 P8): every plate in the Dam and the Flume sits on the surface a ball rolling there stands on.
-#   Seat     around the plate's bottom rim (RIM points) and an inner ring, no point floats more than FLOAT_M above
-#            the ground under it, and none is buried deeper than the plate is thick. The ground is this test's own
-#            measure of the real scene now (surface_y): the top static face under the point, skipping only bodies it
-#            can show move or break. It never asks terrain.gd top_surface, which the plate seats by.
-#   Clear    no world collider stands on the plate's footprint within a ball's height over its face, and no drawn
-#            mesh crosses the column over its face samples, so it can be seen and rolled across.
-#   Overlay  no park event's overlay sheet, as the calm map plans it, stands over a plate.
-#   Events   every event on the map that swaps ground (its site row parked, its hide_on rows with it, its sheet
-#            landed) is driven through its family's own telegraph, land and step calls; every plate is checked again
-#            once the ground has settled (a collapse once its sheet has finished moving), then again once the event
-#            has ended and the ground is back. A plate whose ground moved follows it; the rest stay put.
-#   Spot     a plate moved off its row's spot (secrets.gd PLATE_NUDGES) stays inside the row's footprint and within
-#            NUDGE_MAX_M of it.
-#   Trigger  a ball resting on the plate files it, at its centre and on either side of it along the slope; a ball on
-#            the ground under a deck plate, one touching that deck's underside, and one 1.5 m under any face do not.
-#   Look     the unread rim and face stand apart from the grounds a plate lies on and from each other; read, the face
-#            sinks flush, stops glowing and changes colour. No word, no collider.
-#   Planted  the old seat (a level disc at the bare ground under the row's spot) fails the seat on the 23 degree
-#            incline, the deck read under the trestle and the cover read under the gate flag's plinth; and a moving
-#            body, a breakable one, a contraption's and one under a row the placer marks as moving, each planted
-#            over every plate, never become its surface.
-#   Isle     on park_islands, posed at its rig's full tilt and sink, the hanging isle's hull never answers
-#            top_surface, and a plain static body planted under its landmark row is stepped through.
-# Output: one `SEAT <park> <fragment> float=<m> bury=<m> ...` line per plate, plus PASS or FAIL rows from t.gd.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -50,15 +24,12 @@ const REACH_M := 40.0
 const BELOW_M := 0.05
 const COVER_FROM_M := 0.03
 const FLOOR_SHARE := 0.75
-# The colour distance an ink keeps from the grounds and from its pair (LEGIBILITY's row test uses 35 for the live
-# colour); the read face only has to differ, as its sinking and its dark glow carry the change too.
 const APART := 35.0
 const READ_APART := 15.0
 const PLANTED := {"incline": "dam_era_incline_tally", "deck": "dam_era_trestle_tag", "cover": "dam_era_gate_flags"}
 
 const FAR := Vector3(1.0e5, 0.0, 1.0e5)
 const TICK := 1.0 / 60.0
-# Physics frames to wait after the ground moves: terrain's own settle (2) and the plates' next tick.
 const SETTLE_WAIT := 4
 const MOVED_M := 0.01
 const ISLE_STAGE := 5
@@ -66,7 +37,6 @@ const ISLE := "Landmark_hanging_isle"
 
 var t := T.new("w45_plate_seat_test")
 var faces := {}
-# The nodes whose bodies this test can show move, break or come and go on the stage it reads (_temporary).
 var _passing: Array = []
 
 
@@ -115,7 +85,6 @@ func _live() -> void:
 		for i in 10:
 			await physics_frame
 		var acts = game.world.activities
-		# Seated by now through the game's own ticks; one more watch from far off seats any that waited.
 		for p in acts.plates:
 			acts._watch_plate(p, FAR)
 		_passing = _temporary(game, stage)
@@ -146,7 +115,6 @@ func _plates(map_id: String, game, stage: int) -> void:
 		_overlays(map_id, fragment, terrain, p)
 
 
-# Seat, clear, word and trigger for one plate as the scene stands now; `label` names the map and its state.
 func _seat_checks(label: String, fragment: String, game, p, visuals: Array) -> Dictionary:
 	var terrain = game.ctx.terrain
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
@@ -159,9 +127,6 @@ func _seat_checks(label: String, fragment: String, game, p, visuals: Array) -> D
 	var over: Dictionary = covers(visuals, p, faces, Activities.PLATE_H, Activities.PLATE_H + BALL_H)
 	for mesh in over:
 		covered.append(mesh)
-	# A floor drawn a few centimetres over its collider crosses the plate's body at nearly every sample, under
-	# the rim's top; a stone that pokes through crosses it at a few. A mesh a ground body draws as its own face (a
-	# landed overlay's rubble sheet) is that body's collider, which the bury above already measures.
 	var loose := visuals.filter(func(v): return not ground_body(v.node.get_parent()))
 	var body: Dictionary = covers(loose, p, faces, COVER_FROM_M, Activities.PLATE_H)
 	for mesh in body:
@@ -181,8 +146,6 @@ func _seat_checks(label: String, fragment: String, game, p, visuals: Array) -> D
 	return fit
 
 
-# On the calm map, no natural event's prepared overlay sheet (a ramp or slide that lands mid-stage) stands over a
-# plate's face. A sheet that does land under a plate moves it: _events drives those and checks the new seat.
 func _overlays(map_id: String, fragment: String, terrain, p) -> void:
 	var m = terrain.map()
 	if not "profiles" in m:
@@ -202,8 +165,6 @@ func _overlays(map_id: String, fragment: String, terrain, p) -> void:
 	t.check("%s %s has no event overlay landing over it" % [map_id, fragment], over.is_empty(), ", ".join(over))
 
 
-# A nudged plate stays on its own row: inside its footprint (the landmark's plate on its dock, by distance alone)
-# and a short way from its spot.
 func _spot(map_id: String, fragment: String, spec: Dictionary, rows: Dictionary) -> void:
 	if not Secrets.PLATE_NUDGES.has(fragment):
 		return
@@ -217,8 +178,6 @@ func _spot(map_id: String, fragment: String, spec: Dictionary, rows: Dictionary)
 	t.check("%s %s nudge stays inside its row" % [map_id, fragment], ParkStamps.inside(ParkStamps.frame(row), at.x, at.y), str(at))
 
 
-# A ball resting on the plate (its centre a radius over the face, along the plate's tilt) files it at the centre
-# and a metre either side down the slope; one on the ground under a raised plate does not.
 func _trigger(map_id: String, fragment: String, game, p) -> void:
 	var acts = game.world.activities
 	var up: Vector3 = p.global_basis.y.normalized()
@@ -236,8 +195,6 @@ func _trigger(map_id: String, fragment: String, game, p) -> void:
 		p.read = false
 		acts._watch_plate(p, Vector3(p.global_position.x, ground + Tuning.RADIUS, p.global_position.z))
 		t.check("%s %s does not fire for a ball on the ground under it" % [map_id, fragment], not p.read)
-		# A ball rolling under the deck, touching its underside, and one a metre and a half under the face (a deck
-		# that thin): neither is on the plate.
 		var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
 		var up_ray := PhysicsRayQueryParameters3D.create(Vector3(p.global_position.x, ground + 0.1, p.global_position.z), p.global_position, 1)
 		var underside := space.intersect_ray(up_ray)
@@ -254,7 +211,6 @@ func _trigger(map_id: String, fragment: String, game, p) -> void:
 	acts._show_plate(p)
 
 
-# The old seat, rebuilt as a level transform at the bare ground under the row's spot: the test must fail it.
 func _planted(map_id: String, game, stage: int) -> void:
 	var terrain = game.ctx.terrain
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
@@ -285,12 +241,6 @@ func _planted(map_id: String, game, stage: int) -> void:
 				probe.free()
 
 
-# Bodies that are not ground, planted on the world layer a metre and a half over each plate in turn, where the
-# game hangs their kind: a moving body under the park rows (the isle's tip is one), a static body under the game
-# root (a destructible, a Dispatcher's mast, an ice slab, a cache or a device), a static body in a node of its
-# own under the stage root (a contraption's door or lift), and a plain static body under a park row the placer
-# marks as moving (the hanging isle's hull). top_surface steps through each and answers the face
-# under it, as it does with none.
 func _planted_colliders(map_id: String, game, stage: int) -> void:
 	var terrain = game.ctx.terrain
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
@@ -298,7 +248,6 @@ func _planted_colliders(map_id: String, game, stage: int) -> void:
 	var stage_root: Node3D = terrain.geometry_root(stage)
 	var door_holder := Node3D.new()
 	stage_root.add_child(door_holder)
-	# A row the placer marks as moving, as park_recipes.gd marks the hanging isle's landmark.
 	var moving_row := Node3D.new()
 	moving_row.add_to_group(ParkRecipes.MOVING_GROUP)
 	terrain.park_rows(stage).add_child(moving_row)
@@ -360,9 +309,6 @@ func _planted_colliders(map_id: String, game, stage: int) -> void:
 		t.check("planted: %s the %s body stands in the ray's path over every plate" % [map_id, kind], vacuous[kind].is_empty(), ", ".join(vacuous[kind]))
 
 
-# Every event on the map that swaps ground, landed and ended through its own family, as the director calls it (its
-# telegraph, its land, a step a tick while a collapse's sheet moves, its end), with the ball far off. Every plate is
-# checked once the ground settles, then once it is back; the plates whose seat moved are named.
 func _events(map_id: String, game, stage: int) -> void:
 	var terrain = game.ctx.terrain
 	var acts = game.world.activities
@@ -427,7 +373,6 @@ func _events(map_id: String, game, stage: int) -> void:
 	t.check("%s has events that swap ground to drive" % map_id, swaps > 0, str(swaps))
 
 
-# The ground moved: the game's own ticks re-seat the plates after terrain's settle; one more far watch makes sure.
 func _settle(acts) -> void:
 	for f in SETTLE_WAIT:
 		await physics_frame
@@ -446,9 +391,6 @@ func _moved(acts, specs: Array, home: Dictionary) -> Array:
 	return out
 
 
-# The hanging isle (park_islands, stage 5): its rig poses the landmark node every tick in the Warden fight. Posed at
-# the driver's full tilt toward eight sides and its full sink, no top_surface answer over its footprint lies on the
-# landmark's collider; and a plain static body planted under the landmark row over open ground is stepped through.
 func _isle(game) -> void:
 	game.flow.enter_stage(ISLE_STAGE, Vector3.ZERO, false)
 	var terrain = game.ctx.terrain
@@ -500,7 +442,6 @@ func _isle(game) -> void:
 	t.check("park_islands top_surface never answers on the posed isle's hull", on_hull.is_empty(), ", ".join(on_hull))
 	for f in SETTLE_WAIT:
 		await physics_frame
-	# A plain static body under the isle's own row, over open ground at its beacon.
 	var beacon: Array = terrain.map().park.landmark.get("beacon", [0, 0])
 	var spot := Vector2(float(beacon[0]), float(beacon[1]))
 	var bare: Dictionary = terrain.top_surface(spot.x, spot.y)
@@ -527,10 +468,6 @@ func _isle(game) -> void:
 	body.free()
 
 
-# ---- Measures ------------------------------------------------------------------------------------------------
-
-# The plate's worst float and bury: its bottom face's rim and an inner ring and centre, each against the ground
-# under it (surface_y).
 func seat_fit(space: PhysicsDirectSpaceState3D, terrain, frame: Transform3D) -> Dictionary:
 	var worst_float := -INF
 	var worst_bury := -INF
@@ -548,9 +485,6 @@ func seat_fit(space: PhysicsDirectSpaceState3D, terrain, frame: Transform3D) -> 
 	return {"float": worst_float, "bury": worst_bury}
 
 
-# The ground under (x, z) as the real scene stands now, in this test's own terms: the top face a ray finds,
-# skipping only bodies it can show move or break (ground_body); else height(), as an old map with no collider
-# there stands on. Nothing here asks terrain which bodies count.
 func surface_y(space: PhysicsDirectSpaceState3D, terrain, x: float, z: float) -> float:
 	var ground: float = terrain.height(x, z)
 	var query := PhysicsRayQueryParameters3D.create(Vector3(x, ground + REACH_M, z), Vector3(x, ground - BELOW_M, z), 1)
@@ -564,9 +498,6 @@ func surface_y(space: PhysicsDirectSpaceState3D, terrain, x: float, z: float) ->
 	return ground
 
 
-# A body a thing can rest on for the rest of the stage: a static body that is no AnimatableBody3D (a barge, a lift,
-# the isle's tip, a boss hull all are), carries no destructible id, has every shape live, and hangs under none of
-# _passing (_temporary). A landed overlay sheet, a cave roof, a ground tile and a park row's deck all are.
 func ground_body(body: Object) -> bool:
 	if not (body is StaticBody3D) or body is AnimatableBody3D or (body as Node).has_meta("destructible_id"):
 		return false
@@ -579,10 +510,6 @@ func ground_body(body: Object) -> bool:
 	return true
 
 
-# What on a stage moves or comes and goes, found by what each is, not by where terrain keeps it: the stage's
-# contraptions (doors open, barges and lifts ride), the Moss Bay barge (it undocks), the activities (devices and
-# caches break, wards and finds come and go with the stage), every enemy (a Dispatcher's mast is its child), the
-# element field (ice slabs melt), and each landmark an isle rig poses every tick.
 func _temporary(game, stage: int) -> Array:
 	var out: Array = [game.world.activities, game.world.bay]
 	if game.world.contraptions.has(stage):
@@ -596,7 +523,6 @@ func _temporary(game, stage: int) -> Array:
 	return out.filter(func(n): return n != null and is_instance_valid(n))
 
 
-# Static world colliders in the column a ball's height tall over the plate's face, tilted with it.
 static func blockers(space: PhysicsDirectSpaceState3D, frame: Transform3D) -> Array:
 	var shape := CylinderShape3D.new()
 	shape.radius = Activities.PLATE_RADIUS * 1.08
@@ -612,7 +538,6 @@ static func blockers(space: PhysicsDirectSpaceState3D, frame: Transform3D) -> Ar
 	return out
 
 
-# Every shown mesh under the roots, with its global AABB, for covers().
 static func visuals_under(roots: Array) -> Array:
 	var out := []
 	for r in roots:
@@ -626,8 +551,6 @@ static func visuals_under(roots: Array) -> Array:
 	return out
 
 
-# The meshes that cross the plate's column from `from` to `to` metres over its base, along its tilt, each with the
-# number of samples (its centre, an inner ring and its whole rim) it crosses at; the plate's own are left out.
 static func covers(visuals: Array, p: Node3D, cache: Dictionary, from: float, to: float) -> Dictionary:
 	var up: Vector3 = p.global_basis.y.normalized()
 	var starts: Array[Vector3] = [p.global_transform * (Vector3.UP * from)]
@@ -669,7 +592,6 @@ static func _mesh_faces(mesh: Mesh, cache: Dictionary) -> PackedVector3Array:
 	return cache[key]
 
 
-# How many of the segments (each start to start + span) cross a triangle of the mesh placed at xf.
 static func _crossed(faces: PackedVector3Array, xf: Transform3D, starts: Array[Vector3], span: Vector3) -> int:
 	var inv := xf.affine_inverse()
 	var n := 0
@@ -683,9 +605,6 @@ static func _crossed(faces: PackedVector3Array, xf: Transform3D, starts: Array[V
 	return n
 
 
-# ---- Look ----------------------------------------------------------------------------------------------------
-
-# The rim reads on pale ground, the face on dark; the read face differs from the unread one.
 func _look() -> void:
 	var grounds := {"sandstone": Palette.SANDSTONE, "steel": Palette.STEEL, "floor": ParkTerrain.GROUND_FLOOR_MEAN,
 		"strata": ParkTerrain.GROUND_STRATA_MEAN, "concrete": ParkTerrain.slot_target(2)}

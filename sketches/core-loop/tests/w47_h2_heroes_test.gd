@@ -1,21 +1,5 @@
 extends SceneTree
 
-# W47-H2 Hero Baselines Part 2 (Tarn, The Cannon & Tally Canon Verification):
-# - Tarn: Clamp-and-Hurl (0.6 s seize on light/medium -> 30 m/s aim-vector hurl bowling packs
-#   and smashing Heft Destructibles +1 tier above Tarn's heft, Destructibles.tla once-per-piece
-#   safe), Unstoppable 3rd-Beat Lunge (+6 m lunge with CC immunity & brief frontal armor),
-#   and Inward-Facing Pendulum Guard/Strafe on claw_drag around heavy anchors/enemies with
-#   his worn-steel articulated mechanical front claw shielding his face (Call #4, no banned terms).
-# - The Cannon (its — never feminine pronouns): Air-Lock Overpenetration (releasing locked
-#   cannon_lane rail while airborne from cannon_recoil widens beam 1.8x, pierces every enemy
-#   in corridor, and blasts Tier 1-3 Heft Destructibles), Recoil-Surf Slam Reset (cannon_rush
-#   landing resets cannon_recoil), Explosive Piton Stake (recoil cancel) / Breach (shaped-charge
-#   detonation breaking Tier 1-3 Heft Destructibles on release, Destructibles.tla safe), and
-#   strictly artillery cannon_fire_mission.
-# - Tally: confirms live canon one-shot circuit arc rule preserved per negative paired band
-#   experiment receipt.
-# - Hygiene: zero Overwatch hero names, zero forbidden wording, clean runtime resets.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -139,15 +123,11 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- 1. TARN --------------------------------------------------------------------------
-
 func _test_tarn() -> void:
 	var base_pt := Vector3(-140.0, 140.0, -140.0)
 	_switch_pilot("tarn", base_pt)
 	await physics_frame
 
-	# 1a. Clamp-and-Hurl: seizes light/medium enemy for 0.6 s, hurls at 30 m/s, bowls pack,
-	# and smashes Heft Destructible +1 tier above Tarn's heft (Heft I breaks Tier 2, never Tier 3).
 	var seized_foe := _spawn_dummy(base_pt + Vector3(0.0, 0.0, -2.5), "chaser", 800.0)
 	var pack_a := _spawn_dummy(base_pt + Vector3(0.5, 0.0, -9.0), "chaser", 800.0)
 	var pack_b := _spawn_dummy(base_pt + Vector3(-0.6, 0.0, -13.0), "chaser", 800.0)
@@ -167,12 +147,10 @@ func _test_tarn() -> void:
 		str(_claw.seized))
 	_t.eq("Clamp last_burst records seized=true", bool(_combat.last_burst.get("seized", false)), true)
 
-	# Step 0.35 s: still seized, not yet hurled.
 	for i in 21:
 		_claw.step(DT)
 	_t.check("Enemy stays seized during 0.6 s hold window", not _claw.seized.is_empty() and _claw.clamp_hurls.is_empty())
 
-	# Step past 0.6 s -> launches down aim vector at 30 m/s!
 	for i in 20:
 		_claw.step(DT)
 	_t.check("After 0.6 s Tarn hurls enemy down aim vector at 30 m/s",
@@ -181,7 +159,6 @@ func _test_tarn() -> void:
 		and (_claw.last_clamp_hurl.get("dir", Vector3.ZERO) as Vector3).dot(Vector3.FORWARD) > 0.95,
 		str(_claw.last_clamp_hurl))
 
-	# Step flight through pack and walls.
 	for i in 45:
 		_claw.step(DT)
 	_t.check("Hurled enemy bowls through pack targets along flight path",
@@ -195,11 +172,9 @@ func _test_tarn() -> void:
 		second_sweep.is_empty() and dest.loot() == loot_once and dest.break_order().count("hurl_t2") == 1,
 		"second=%s loot=%s order=%s" % [str(second_sweep), str(dest.loot()), str(dest.break_order())])
 
-	# Protected/heavy enemy (Lobber weight 3.0 at Heft I) is NOT seized.
 	var heavy_lobber := _spawn_dummy(base_pt + Vector3(0.0, 0.0, -2.5), "lobber", 1000.0)
 	_t.eq("Clamp-and-Hurl never seizes heavy enemy above weight limit at Heft I", _claw.try_seize([heavy_lobber]), null)
 
-	# 1b. Unstoppable 3rd-Beat Lunge: +6 m lunge with CC immunity & brief frontal armor.
 	_switch_pilot("tarn", base_pt)
 	await physics_frame
 	_player.body().freeze = false
@@ -214,8 +189,6 @@ func _test_tarn() -> void:
 	_t.eq("3rd-Beat Lunge is Unstoppable (crowd_control rejected)", _player.crowd_control("knock", Vector3.BACK * 40.0), false)
 	var lunge_vel_z: float = _player.state.velocity.z
 	_t.check("3rd-Beat Lunge drives forward at >= 24 m/s (6 m / 0.25 s)", lunge_vel_z <= -23.5, "vel=%s" % str(_player.state.velocity))
-	# Frontal armor mitigates hits from the front (shove = Vector3.BACK means hit came from FORWARD),
-	# while rear hits (shove = Vector3.FORWARD) take full damage.
 	_game.run.hp = 135.0
 	_game.run.max_hp = 135.0
 	var hp_front_before: float = _game.run.hp
@@ -230,7 +203,6 @@ func _test_tarn() -> void:
 		"front=%.2f rear=%.2f block=%s" % [front_lost, rear_lost, str(_claw.last_armor_block)])
 	_player.body().freeze = true
 
-	# 1c. Inward-Facing Pendulum Guard/Strafe on claw_drag around heavy anchor/enemy.
 	_switch_pilot("tarn", base_pt)
 	await physics_frame
 	var heavy_anchor := _spawn_dummy(base_pt + Vector3(0.0, 0.0, -14.0), "lobber", 2000.0)
@@ -241,7 +213,6 @@ func _test_tarn() -> void:
 		and (_claw.pendulum_guard.get("facing", Vector3.ZERO) as Vector3).dot(Vector3.FORWARD) > 0.95
 		and String(_claw.pendulum_guard.get("claw_material", "")) == "worn_steel",
 		str(_claw.pendulum_guard))
-	# Lateral strafe input applies tangential pendulum acceleration perpendicular to facing.
 	_player.body().external_accel = Vector3.ZERO
 	_player.intent.move = Vector2(1.0, 0.0)
 	_claw.step(DT)
@@ -250,7 +221,6 @@ func _test_tarn() -> void:
 		absf(tangent_accel.x) > 50.0 and absf(tangent_accel.z) < 1.0,
 		"accel=%s" % str(tangent_accel))
 	_player.intent.move = Vector2.ZERO
-	# Front claw shields Tarn's face toward the heavy anchor.
 	_game.run.hp = 135.0
 	var pg_hp_before: float = _game.run.hp
 	_combat.hurt_player(20.0, Vector3.BACK * 10.0, "lobber")
@@ -262,13 +232,10 @@ func _test_tarn() -> void:
 		pg_front_lost > 0.0 and absf(pg_front_lost / pg_rear_lost - Weapons.TARN_FRONTAL_ARMOR_MULT) < 0.05
 		and String(_claw.last_armor_block.get("source", "")) == "pendulum_guard",
 		"front=%.2f rear=%.2f" % [pg_front_lost, pg_rear_lost])
-	# Releasing line drops pendulum guard cleanly.
 	_player.kit.drop_line("let_go")
 	_claw.step(DT)
 	_t.eq("Releasing grapple line clears pendulum guard", _claw.pendulum_guard.is_empty(), true)
 
-
-# --- 2. THE CANNON (its) --------------------------------------------------------------
 
 func _test_cannon() -> void:
 	var spawn_pt: Vector3 = _game.ctx.terrain.spawn_point(1)
@@ -276,7 +243,6 @@ func _test_cannon() -> void:
 	_switch_pilot("remembered_cannon", base_pt)
 	await physics_frame
 
-	# 2a. Grounded Rail keeps 1.0x width (air_lock_overpen=false).
 	var pat: Resource = _combat.pattern(Weapons.CANNON_LANE)
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
@@ -296,13 +262,10 @@ func _test_cannon() -> void:
 		and not bool(grounded_shots[0]["air_lock_overpen"]),
 		str(grounded_shots))
 
-	# 2b. Air-Lock Overpenetration: airborne from cannon_recoil widens rail 1.8x, pierces every
-	# enemy in widened corridor, and blasts Tier 1-3 Heft Destructibles (leaves Tier 4 intact).
 	_player.state.grounded = false
 	_combat.cannon.on_cannon_dashed(Vector3.FORWARD)
 	_t.eq("cannon_recoil arms recoil_airborne while airborne", _combat.cannon.cannon_recoil_airborne(), true)
 
-	# Paint preview while airborne & locked reflects 1.8x widened beam (TADR-008).
 	_combat.weapon_driver.reset(pat)
 	_combat.weapon_driver.step(DT, p_in, Weapons.CANNON_LANE, pat, 1.0, {"rate_mult": 1.0, "recoil_airborne": true})
 	_combat.weapon_driver.step(0.36, h_in, Weapons.CANNON_LANE, pat, 1.0, {"rate_mult": 1.0, "recoil_airborne": true})
@@ -312,8 +275,6 @@ func _test_cannon() -> void:
 		and is_equal_approx(float(_combat.cannon.last_cannon_paint.get("half", 0.0)), MindAttacks.LANE_HALF * Weapons.CANNON_AIR_RAIL_WIDTH_MULT),
 		str(_combat.cannon.last_cannon_paint))
 
-	# Place 3 enemies on the canyon floor along the widened corridor (including off-center inside
-	# 1.8x width and a plated brute) plus Tier 1, 2, 3, and 4 Heft Destructibles.
 	var p1 := Vector3(base_pt.x, _game.ctx.terrain.height(base_pt.x, base_pt.z - 7.0) + 1.0, base_pt.z - 7.0)
 	var p2 := Vector3(base_pt.x + MindAttacks.LANE_HALF * 1.35, _game.ctx.terrain.height(base_pt.x + MindAttacks.LANE_HALF * 1.35, base_pt.z - 12.0) + 1.0, base_pt.z - 12.0)
 	var p3 := Vector3(base_pt.x - 0.3, _game.ctx.terrain.height(base_pt.x - 0.3, base_pt.z - 17.0) + 1.0, base_pt.z - 17.0)
@@ -352,7 +313,6 @@ func _test_cannon() -> void:
 	_t.check("Destructibles.tla safe: repeated Air-Lock rail breach never re-shatters or repays",
 		rail_repeat.is_empty() and dest.loot() == rail_loot, str(rail_repeat))
 
-	# Step hazard to live so every enemy in the 1.8x corridor is pierced.
 	for i in 120:
 		_combat._clock += DT
 		_combat.cannon.step_cannon(DT)
@@ -360,7 +320,6 @@ func _test_cannon() -> void:
 		e1.hp < hp1 and e2.hp < hp2 and e3.hp < hp3,
 		"e1 %.1f->%.1f e2 %.1f->%.1f e3 %.1f->%.1f" % [hp1, e1.hp, hp2, e2.hp, hp3, e3.hp])
 
-	# 2c. Recoil-Surf Slam Reset: cannon_rush landing immediately resets cannon_recoil.
 	_player.abilities.spend(AbilityState.MOVEMENT)
 	_t.eq("cannon_recoil cooling after spend", _player.abilities.ready(AbilityState.MOVEMENT), false)
 	_combat.cannon.on_cannon_slammed(base_pt, 1.0, 1.0)
@@ -369,7 +328,6 @@ func _test_cannon() -> void:
 		str(_combat.cannon.last_cannon_recoil_reset))
 	_t.eq("cannon_rush slam landing clears recoil_airborne flag", _combat.cannon.cannon_recoil_airborne(), false)
 
-	# 2d. Explosive Piton Stake (recoil cancel) / Breach (shaped-charge detonation on release).
 	_switch_pilot("remembered_cannon", base_pt)
 	await physics_frame
 	var piton_pt := base_pt + Vector3(0.0, 0.0, -8.0)
@@ -381,10 +339,8 @@ func _test_cannon() -> void:
 	])
 	await physics_frame
 
-	# Latch piton to world anchor -> Stake mode.
 	_player.grapple_to(piton_pt, Vector3.BACK, null)
 	_t.eq("World grapple arms Cannon Explosive Piton Stake", _combat.cannon.cannon_piton_staked(), true)
-	# Firing cannon_recoil while staked cancels recoil velocity kick!
 	_player.state.velocity = Vector3(0.0, 4.0, -25.0)
 	_combat.cannon.on_cannon_dashed(Vector3.FORWARD)
 	_t.check("Explosive Piton Stake cancels recoil velocity kick while holding position",
@@ -393,7 +349,6 @@ func _test_cannon() -> void:
 		and not _combat.cannon.cannon_recoil_airborne(),
 		"vel=%s piton=%s" % [str(_player.state.velocity), str(_combat.cannon.last_cannon_piton)])
 
-	# Release piton -> Breach shaped-charge detonation breaks Tier 1-3, leaves Tier 4, damages enemy!
 	var foe_hp_before: float = piton_foe.hp
 	_player.release_grapple()
 	_combat._on_grapple_released_w47()
@@ -411,8 +366,6 @@ func _test_cannon() -> void:
 		second_det.is_empty() and piton_dest.loot() == piton_loot_once,
 		"second=%s loot=%s" % [str(second_det), str(piton_dest.loot())])
 
-
-# --- 3. TALLY CANON PRESERVED ---------------------------------------------------------
 
 func _test_tally_canon_preserved() -> void:
 	var base_pt := Vector3(-230.0, 140.0, -230.0)
@@ -432,10 +385,7 @@ func _test_tally_canon_preserved() -> void:
 		"b %.1f -> %.1f -> %.1f spent=%s" % [hp_b_before, hp_b_after_first, hp_b_after_second, str(_combat.tally_kit.link_group.get("spent"))])
 
 
-# --- 4. HYGIENE, TERMINOLOGY & CLEAN RESETS -------------------------------------------
-
 func _test_hygiene_and_resets() -> void:
-	# Zero external hero names across ClassDef player-facing strings.
 	var ow_banned := ["Rein" + "hardt", "Doom" + "fist", "Bast" + "ion", "Rama" + "ttra", "Zen" + "yatta", "Som" + "bra",
 		"Han" + "zo", "Pha" + "rah", "Tra" + "cer", "Cass" + "idy", "Sold" + "ier:76", "Sold" + "ier 76", "Wreck" + "ing Ball"]
 	var ow_hits: Array = []
@@ -446,9 +396,6 @@ func _test_hygiene_and_resets() -> void:
 				ow_hits.append("%s:%s" % [def.id, name])
 	_t.eq("Zero external hero names in ClassDef player-facing cards", ow_hits, [])
 
-	# Zero disallowed space-strike term across Tarn, Cannon, Ultimate, Weapons, WeaponDriver, Combat, Destructibles.
-	# W50-ISAAC-PARTS added scrap-flywheel OrbitalSatellites (`orbitals`) to combat.gd, so combat.gd checks
-	# space-strike phrases specifically while Cannon/Tarn/Weapons/Ultimate/Destructibles stay strictly clean.
 	var orb_word := "orb" + "ital"
 	var orb_files := [
 		"res://src/combat/tarn_claw.gd",
@@ -474,13 +421,11 @@ func _test_hygiene_and_resets() -> void:
 				orb_hits.append(path + ":" + phrase)
 	_t.eq("Zero disallowed space-strike terminology in Tarn/Cannon/Combat/Destructibles source", orb_hits, [])
 
-	# Purely mechanical worn-steel articulated claw in Tarn's claw module (Call #4).
 	var tarn_src := SourceScan.text(_t, "res://src/combat/tarn_claw.gd")
 	var em_word := "electro" + "magnet"
 	var has_em := tarn_src.findn(em_word) != -1
 	_t.eq("TarnClaw stays purely mechanical worn-steel articulated claw (Call #4)", has_em, false)
 
-	# Cannon uses "its" (never she/her) in new W47-H2 Cannon code/comments.
 	var cannon_bad_pronoun := false
 	for path in ["res://src/combat/weapons.gd", "res://src/combat/ultimate.gd", "res://src/world/destructibles.gd"]:
 		for line in SourceScan.text(_t, path).split("\n"):
@@ -488,7 +433,6 @@ func _test_hygiene_and_resets() -> void:
 				cannon_bad_pronoun = true
 	_t.eq("Cannon strictly uses its (never she/her)", cannon_bad_pronoun, false)
 
-	# Clean reset clears all W47-H2 runtime state (TarnClaw + Combat).
 	_combat._reset_w47_h2_state()
 	_t.check("W47-H2 state resets cleanly with zero residue",
 		not _combat.cannon.cannon_recoil_airborne()

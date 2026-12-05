@@ -1,11 +1,5 @@
 extends SceneTree
 
-# W50-ISAAC-RELICS verification suite:
-# Exercises all 6 new World 1 symmetry kit-swap relics (9 -> 15 W1 swaps) and all 6 new
-# World 2 & World 3 transformational kit-swap / RoR2 Survivor Alternate Loadout relics,
-# undo/duplicate guards, anti-loop bounds (proc depth 1, single repeat, zero movement lockout,
-# zero HAZARD player colour), lifecycle resets, and planted negative controls.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -97,15 +91,12 @@ func _noop() -> void:
 	pass
 
 
-# --- 1. Table, Symmetry, RoR2 Loadouts & Planted Negative Controls ---------------------
-
 func _check_table_and_controls() -> void:
 	_t.eq("full relic table validates (ROWS + ALT_ROWS)", Relics.validate(), [])
 	_t.eq("alt swap relic table validates cleanly", Relics.validate_alt(), [])
 	_t.eq("12 new W50 kit-swap relics registered in ALT_ROWS", Relics.ALT_ROWS.size(), 12)
 	_t.eq("World 1 total kit swaps raised 9 -> 15", Relics.swap_ids(1).size(), 15)
 	_t.eq("World 2 & 3 transformational alt loadouts count", Relics.alt_loadouts().size(), 6)
-	# Symmetry check: every pilot has >= 2 W1 swaps and exactly 1 W2/W3 alt loadout.
 	for pilot in Relics.pilots():
 		var w1_swaps: Array = Relics.swap_ids(1).filter(func(id): return Relics.fits(id, pilot))
 		var alt_loadout: Array = Relics.alt_loadouts(pilot)
@@ -132,12 +123,10 @@ func _check_table_and_controls() -> void:
 			and not ("bodies" in String(r["text"]))
 			and Parts.def(Relics.part_of(id)).rarity == "relic",
 			"%s -> %s (%s)" % [id, swap, icon])
-	# Verify tape_loop specifically carries zero PAID slop in name, text, or ClassKit words.
 	var tape := Relics.row("tape_loop")
 	_t.check("tape_loop has zero PAID slop",
 		not ("PAID" in String(tape["name"])) and not ("PAID" in String(tape["text"]))
 		and not ("PAID" in String(ClassKit.WORDS["ledger_echo"])), str(tape))
-	# Planted negative controls: every invalid mutation MUST be refused.
 	var bad_ult := Relics.all_rows().duplicate(true)
 	bad_ult["arc_sling"]["slot"] = AbilityState.ULTIMATE
 	_t.check("planted ultimate slot relic refused", not Relics.validate(bad_ult).is_empty(), str(Relics.validate(bad_ult)))
@@ -166,14 +155,11 @@ func _check_table_and_controls() -> void:
 	bad_alt_cd["tape_loop"]["cooldown"] = 0.7
 	_t.check("planted cooldown scalar on alt swap refused by validate_alt", not Relics.validate_alt(bad_alt_cd).is_empty(), str(Relics.validate_alt(bad_alt_cd)))
 
-	# Player colour safety guard + planted HAZARD control.
 	_t.check("planted HAZARD player colour rejected", not RelicSwaps.player_color_safe(Palette.HAZARD), "")
 	for c in [ClassDef.SABLE_COLOR, ClassDef.RIVET_COLOR, ClassDef.KEST_COLOR, ClassDef.TARN_COLOR,
 			ClassDef.TALLY_COLOR, ClassDef.CANNON_COLOR, Palette.BRASS, Palette.COPPER, Palette.AMBER, Palette.LEDGER_CREAM]:
 		_t.check("player colour safe", RelicSwaps.player_color_safe(c), str(c))
 
-
-# --- 2. Anti-Loop Bounds & Planted Looping Controls ------------------------------------
 
 func _check_anti_loop_guards() -> void:
 	_t.check("voltaic_follows: weapon blazing only",
@@ -196,7 +182,6 @@ func _check_anti_loop_guards() -> void:
 	_t.check("auger_follows: slam only",
 		RelicSwaps.auger_follows("drop_or_slam", "auger_slam")
 		and not RelicSwaps.auger_follows("item_proc", "auger_slam"), "")
-	# Planted runaway loop control: item_proc stops at 1, weapon tag would loop past 1.
 	_t.eq("real tape echo chain stops at 1", _echo_chain(5, "item_proc"), 1)
 	_t.check("planted weapon-tagged echo loops and is caught", _echo_chain(5, "weapon") > 1, "depth=%d" % _echo_chain(5, "weapon"))
 	_t.eq("real fan burst chain stops at 1", _fan_chain(5, "item_proc"), 1)
@@ -224,8 +209,6 @@ func _fan_chain(depth: int, next_tag: String) -> int:
 		src = next_tag
 	return n
 
-
-# --- Helpers ---------------------------------------------------------------------------
 
 func _as_pilot(pilot_id: String) -> void:
 	var def: Resource = ClassDef.by_id(pilot_id)
@@ -282,8 +265,6 @@ func _step_swaps(ticks: int, dt := 1.0 / 60.0) -> void:
 		_swaps.step(dt, enemies)
 
 
-# --- 3. Undo & Duplicate Guards --------------------------------------------------------
-
 func _check_undo_and_duplicate_guards() -> void:
 	_as_pilot("pylon_engineer")
 	var run = _game.ctx.run
@@ -300,15 +281,12 @@ func _check_undo_and_duplicate_guards() -> void:
 		and not ("pit_coil" in Relics.eligible("pylon_engineer", held, null, 0, true))
 		and ("voltaic_ring" in Relics.eligible("pylon_engineer", held, null, 1, true)),
 		"held=%s" % [held])
-	# Duplicate part in same slot never overrides the first held relic.
 	run.parts.append(Relics.part_of("pit_coil"))
 	_t.eq("Relics.held keeps first relic in slot", Relics.held(run.parts)[AbilityState.LINE], "arc_sling")
 	_game.flow.retry_stage()
 	_t.eq("retry undoes arc_sling and restores bank_shot", abilities.id_of(AbilityState.LINE), "bank_shot")
 	_t.check("retry empties held relics", Relics.held(run.parts).is_empty(), str(Relics.held(run.parts)))
 
-
-# --- 4. W1 Relics (6) ------------------------------------------------------------------
 
 func _check_arc_sling() -> void:
 	_as_pilot("pylon_engineer")
@@ -324,7 +302,6 @@ func _check_arc_sling() -> void:
 	_step_swaps(20)
 	_t.check("conductive chord zaps enemy along swing chord", _struck.size() > before and int(_swaps._arc_chords[0]["hits"]) > 0,
 		"hits=%d" % int(_swaps._arc_chords[0]["hits"]))
-	# Planted control: plain bank_shot leaves zero chord arcs.
 	_as_pilot("pylon_engineer")
 	_player.grapple_to(anchor, Vector3.UP, null)
 	_combat._fire_line_skill("bank_shot", 1.0)
@@ -339,11 +316,9 @@ func _check_voltaic_ring() -> void:
 	_t.eq("arc_ring resolves pattern to arc_caster", _combat.active_weapon(), "arc_caster")
 	var aim := _aim_flat()
 	var target := _spawn("chaser", _ball_flat() + aim * 6.0)
-	# Walk speed -> no halo (planted control).
 	_player.state.velocity = Vector3.ZERO
 	_combat._fire(_combat.active_weapon(), "weapon", {})
 	_t.eq("planted: walking shot spawns no voltaic halo", _swaps._halos.size(), 0)
-	# Blazing speed -> spawns brass conductive halo!
 	var blazing_speed: float = _player.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.BLAZING] + 2.0
 	_player.state.velocity = aim * blazing_speed
 	var vel_before: Vector3 = _player.state.velocity
@@ -355,7 +330,6 @@ func _check_voltaic_ring() -> void:
 	_step_swaps(35)
 	var hits_after := _struck.filter(func(s): return s[0] == target.get_instance_id()).size()
 	_t.eq("expanding halo strikes target exactly once", hits_after - hits_before, 1)
-	# item_proc fire spawns no halo.
 	_swaps._halos.clear()
 	_combat._fire(_combat.active_weapon(), "item_proc", {"blazing": true})
 	_t.eq("item_proc volley spawns no halo", _swaps._halos.size(), 0)
@@ -373,7 +347,6 @@ func _check_fan_cylinder() -> void:
 	_t.eq("all 3 rounds fired (1 weapon + 2 item_proc)", _combat.bolts._bolts.size(), 3)
 	var procs: Array = _combat.bolts._bolts.filter(func(b): return b["source"] == "item_proc" and int(b["bits"]) == 0)
 	_t.eq("2 staggered follow-ups are item_proc with bits=0", procs.size(), 2)
-	# Round 6 amplified ricochet!
 	_combat.bolts.clear()
 	_combat._fire(_combat.active_weapon(), "weapon", {"sixth_hot": true})
 	_t.check("round 6 flags sixth_ricochet", bool(_swaps.last_swap.get("sixth_ricochet", false)), str(_swaps.last_swap))
@@ -381,7 +354,6 @@ func _check_fan_cylinder() -> void:
 	var ricochets: Array = _combat.bolts._bolts.filter(func(b): return int(b.get("extra_bounces", 0)) == RelicSwaps.FAN_SIXTH_BOUNCES)
 	_t.eq("round 6 fires amplified ricochet bolt", ricochets.size(), 1)
 	_t.check("ball velocity untouched", _player.state.velocity == vel_before, "")
-	# Planted control: item_proc fire queues zero fan rounds.
 	_swaps._fan_queue.clear()
 	_combat._fire(_combat.active_weapon(), "item_proc", {})
 	_t.eq("planted: item_proc fire queues zero fan rounds", _swaps._fan_queue.size(), 0)
@@ -401,7 +373,6 @@ func _check_drill_auger() -> void:
 	_step_swaps(60)
 	var after := _struck.filter(func(s): return s[0] == target.get_instance_id()).size()
 	_t.check("auger crater ticks spinning shred hits", after > before, "before=%d after=%d" % [before, after])
-	# Planted control: plain shockwave_skid creates zero auger craters.
 	_as_pilot("runner_gunner")
 	_game.events.skid_smashed.emit(_player.ball_position(), 1)
 	_t.eq("planted: plain shockwave_skid creates no auger", _swaps._augers.size(), 0)
@@ -413,19 +384,16 @@ func _check_thermite_dive() -> void:
 	_t.eq("thermite_slam keeps demo flavour", _player.kit.smash_flavour, "demo")
 	var aim := _aim_flat()
 	var at: Vector3 = _player.ball_position()
-	# Plant one charge within 14 m and one beyond 14 m.
 	var near_c: Dictionary = _combat.sticky.drop(at + aim * 8.0, 15.0, 3.0, 10.0, 0.0, 0.0, _combat._clock - 1.0)
 	var far_c: Dictionary = _combat.sticky.drop(at + aim * 20.0, 15.0, 3.0, 10.0, 0.0, 0.0, _combat._clock - 1.0)
 	near_c["_source"] = "weapon"
 	far_c["_source"] = "weapon"
-	# Planted control: non-glide slam ignites no seam and leaves charges alone.
 	_swaps._glide_left = 0.0
 	_player.kit.gliding = false
 	_player.air_draw_active = false
 	_game.events.demo_slammed.emit(at)
 	_t.eq("planted: non-glide slam ignites no thermite seam", _swaps._seams.size(), 0)
 	_t.check("planted: non-glide slam leaves near charge stuck", _combat.sticky.charges.has(near_c), "")
-	# Glide-hang slam ignites seam and auto-detonates charge within 14 m, leaving 20 m charge intact!
 	var vel_before: Vector3 = _player.state.velocity
 	_player.air_draw_active = true
 	_game.events.demo_slammed.emit(at)
@@ -447,13 +415,10 @@ func _check_zip_cluster() -> void:
 	var clusters: Array = _combat.sticky.charges.filter(func(c): return bool(c.get("_cluster", false)))
 	_t.eq("zip_cluster drops 3 micro-charges along wire", clusters.size(), 3)
 	_t.check("all 3 cluster charges are item_proc", clusters.all(func(c): return c.get("_source", "") == "item_proc"), "")
-	# Verify spacing along wire (distinct positions).
 	var d01: float = (clusters[0]["pos"] as Vector3).distance_to(clusters[1]["pos"] as Vector3)
 	var d12: float = (clusters[1]["pos"] as Vector3).distance_to(clusters[2]["pos"] as Vector3)
 	_t.check("micro-charges are spaced along wire", d01 > 2.0 and d12 > 2.0, "d01=%.2f d12=%.2f" % [d01, d12])
 
-
-# --- 5. W2 & W3 Transformational Relics / RoR2 Alternate Loadouts (6) ------------------
 
 func _check_wrecking_chain() -> void:
 	_as_pilot("tarn")
@@ -476,7 +441,6 @@ func _check_wrecking_chain() -> void:
 		"dot=%.3f" % start_vec.normalized().dot(end_vec.normalized()))
 	_t.check("bystander bowled during arc", _struck.any(func(s): return s[0] == bystander.get_instance_id()), "")
 	_t.check("ball velocity untouched", _player.state.velocity == vel_before, "")
-	# Planted control: heavy machine (heft > ball heft) is NOT whipped.
 	_player.grapple_to(heavy.global_position, Vector3.UP, heavy)
 	_combat._fire_line_skill("claw_whirl", 1.0)
 	_t.eq("planted: heavy machine is not whipped", _swaps._whirls.size(), 0)
@@ -493,15 +457,12 @@ func _check_tape_loop() -> void:
 	_t.near("echo delay is 0.3 s", float(_swaps._tape_echoes[0]["left"]), 0.3, 0.001)
 	var charges_after_cast: int = _player.abilities.slot(AbilityState.WEAPON).charges
 	var hits_before := _struck.filter(func(s): return s[0] == target.get_instance_id()).size()
-	# 0.2 s -> echo not yet landed.
 	_step_swaps(12)
 	_t.eq("echo has not fired early at 0.2 s", _swaps._tape_echoes.size(), 1)
-	# +0.15 s -> echo lands once!
 	_step_swaps(10)
 	var hits_after := _struck.filter(func(s): return s[0] == target.get_instance_id()).size()
 	_t.eq("echo landed once and queue is empty (no loop)", [_swaps._tape_echoes.size(), hits_after - hits_before], [0, 1])
 	_t.eq("echo spends zero extra pressure", _player.abilities.slot(AbilityState.WEAPON).charges, charges_after_cast)
-	# Planted control: plain ledger_reader queues zero echoes.
 	_equip(AbilityState.WEAPON, "ledger_reader")
 	_combat.tally_kit.run_balance(target.global_position, true, {}, "weapon")
 	_t.eq("planted: plain ledger_reader queues no echo", _swaps._tape_echoes.size(), 0)
@@ -545,7 +506,6 @@ func _check_halo_coil() -> void:
 func _check_slotted_rail() -> void:
 	_as_pilot("runner_gunner")
 	_equip(AbilityState.LINE, "rail_vault")
-	# Simulate partially spent cylinder before haul.
 	_combat.weapon_driver.step(0.0, null, Weapons.RAPID_LASER, _combat._patterns[Weapons.RAPID_LASER], 0.0)
 	_combat.weapon_driver._chamber = 1
 	_combat.weapon_driver._hot_rounds = 0
@@ -586,8 +546,6 @@ func _check_updraft_snare() -> void:
 	_step_swaps(100)
 	_t.eq("apex trap expires cleanly", _swaps._snares.size(), 0)
 
-
-# --- 6. Reset Cleanliness --------------------------------------------------------------
 
 func _check_resets() -> void:
 	_as_pilot("tally")

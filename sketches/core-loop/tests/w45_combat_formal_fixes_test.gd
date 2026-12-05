@@ -1,8 +1,5 @@
 extends SceneTree
 
-# World 1 Hardening Unit P7 & P9: Formal-verification bug fixes (YL-1, YL-2, ES-1, ES-2, ES-3),
-# combat.gd P0/P1/P2 hardening, and Effects.live_mark_count() + stress_capture.gd.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -92,10 +89,7 @@ func _spawn_chaser(game, at: Vector3) -> Node3D:
 	return enemy
 
 
-# --- YL-1: Warden waking via strike OR ring while yard is locked opens yard immediately ---
-
 func _test_yl1_warden_wake_unlocks_yard() -> void:
-	# (a) Long-range strike wakes Warden while yard is locked -> immediate unlock on the exact frame.
 	var game = await _park_game()
 	var locks = game.flow.gate
 	var unlocks := [0]
@@ -119,7 +113,6 @@ func _test_yl1_warden_wake_unlocks_yard() -> void:
 	game.free()
 	await process_frame
 
-	# (b) Ring entry wakes Warden while yard is locked -> yard unlocks cleanly.
 	game = await _park_game()
 	locks = game.flow.gate
 	unlocks[0] = 0
@@ -140,8 +133,6 @@ func _test_yl1_warden_wake_unlocks_yard() -> void:
 	await process_frame
 
 
-# --- YL-2: Death in no-store flow retires yard lock and drops wall ---
-
 func _test_yl2_death_drops_yard_lock() -> void:
 	var game = await _park_game("")
 	var locks = game.flow.gate
@@ -159,8 +150,6 @@ func _test_yl2_death_drops_yard_lock() -> void:
 	game.free()
 	await process_frame
 
-
-# --- ES-1: Failed disk write on earned death-save stays owed and is never refunded ---
 
 func _clean_save_dir() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
@@ -192,7 +181,6 @@ func _test_es1_owed_death_save_spend() -> void:
 	_t.check("ES-1 precondition: disk entrance has death_save_spent == false",
 		not bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
 
-	# Block disk writes by placing a directory at SafeStore.tmp_path(SAVE_PATH).
 	DirAccess.make_dir_recursive_absolute(tmp)
 	game.run.damage(99999.0, "test")
 	_t.check("ES-1: earned save fired while write failed sets owed flag",
@@ -200,7 +188,6 @@ func _test_es1_owed_death_save_spend() -> void:
 	_t.check("ES-1: disk still shows unspent while blocked",
 		not bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
 
-	# Quit to title and Continue while disk is STILL unwritable -> save must stay spent!
 	game.flow.show_title()
 	_t.check("ES-1: still owed when show_title flush also fails", game.flow._save_spend_owed)
 	var resumed: bool = game.flow.resume_run()
@@ -210,14 +197,12 @@ func _test_es1_owed_death_save_spend() -> void:
 	game.run.damage(99999.0, "test")
 	_t.eq("ES-1: next killing hit after Continue ends the run (no second death-save)", game.flow.state_name(), "summary")
 
-	# Unblock disk, start a fresh run -> owed flag cleared and save is fresh.
 	DirAccess.remove_absolute(tmp)
 	game.flow.new_run()
 	await process_frame
 	_t.check("ES-1: new run clears owed flag and starts unspent",
 		not game.flow._save_spend_owed and not game.run.death_save_spent)
 
-	# Trigger failed write again, then let disk recover and verify WM_CLOSE_REQUEST flushes to disk.
 	game.run.add_part("spare_frame", "test")
 	game.build.recompute()
 	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
@@ -230,7 +215,6 @@ func _test_es1_owed_death_save_spend() -> void:
 		not game.flow._save_spend_owed and game.flow.store_error == ""
 		and bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
 
-	# Separate Game instance loading from disk sees death_save_spent == true.
 	game.free()
 	await process_frame
 	var game2 := Game.new()
@@ -248,8 +232,6 @@ func _test_es1_owed_death_save_spend() -> void:
 	_clean_save_dir()
 	DirAccess.remove_absolute(SAVE_DIR)
 
-
-# --- ES-2: Refused spend write then refused tombstone still flushes spend on exit ---
 
 func _test_es2_refused_clear_keeps_save_spend() -> void:
 	_clean_save_dir()
@@ -270,7 +252,6 @@ func _test_es2_refused_clear_keeps_save_spend() -> void:
 	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
 	await process_frame
 
-	# Block disk writes across both the earned save and the death that follows.
 	DirAccess.make_dir_recursive_absolute(tmp)
 	game.run.damage(99999.0, "test")
 	_t.check("ES-2 precondition: spend refused sets owed while disk stays unspent",
@@ -283,14 +264,12 @@ func _test_es2_refused_clear_keeps_save_spend() -> void:
 		and game.flow.store_error == "clear_failed" and game.flow._save_spend_owed
 		and not RunStore.new(SAVE_PATH).load().is_empty())
 
-	# Disk recovers before clean exit: _exit_tree flushes the held spend to disk.
 	DirAccess.remove_absolute(tmp)
 	game.free()
 	await process_frame
 	_t.check("ES-2: exit after refused clear flushes death_save_spent to disk",
 		bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
 
-	# Fresh launch Continue loads the dead run with its earned save already spent.
 	var game2 := Game.new()
 	game2.test_mode = true
 	game2.run_store_path = SAVE_PATH
@@ -311,8 +290,6 @@ func _test_es2_refused_clear_keeps_save_spend() -> void:
 	DirAccess.remove_absolute(SAVE_DIR)
 
 
-# --- ES-3: Refused spend write then refused restart keeps spend owed without poisoning the new run ---
-
 func _test_es3_refused_restart_keeps_save_spend() -> void:
 	_clean_save_dir()
 	var tmp := SafeStore.tmp_path(SAVE_PATH)
@@ -332,7 +309,6 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
 	await process_frame
 
-	# (a) Both the spend write and the restart's writes are refused; disk recovers before title + Continue.
 	DirAccess.make_dir_recursive_absolute(tmp)
 	game.run.damage(99999.0, "test")
 	_t.check("ES-3a precondition: spend refused sets owed while disk stays unspent",
@@ -362,8 +338,6 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	_t.check("ES-3a: killing hit after Continue ends run (no second free life)",
 		not game.run.alive() and game.flow.state_name() == "summary" and game.run.over)
 
-	# (b) Refused spend then refused restart, then disk returns and the new run writes its own entrance:
-	# the new run replaces the old run on disk, clears the debt, and keeps its own earned save.
 	game.flow.new_run()
 	await process_frame
 	game.run.add_part("spare_frame", "test")
@@ -390,13 +364,10 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	DirAccess.remove_absolute(SAVE_DIR)
 
 
-# --- Combat P0 #3: stage-clear, death, attempt & run_started cleanup ---
-
 func _test_combat_cleanup_p0_3() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
 
-	# (a) stage_content_cleared resets cards, escape state, and line_load.
 	combat.tally_kit.plate = {"at": Vector3.ZERO, "until": combat._clock + 5.0}
 	combat.tally_kit.link_group = {"ids": [1], "until": combat._clock + 5.0, "spent": false}
 	combat.tally_kit.clip_post = {"at": Vector3.ZERO, "until": combat._clock + 5.0, "shape": {}}
@@ -408,7 +379,6 @@ func _test_combat_cleanup_p0_3() -> void:
 		combat.tally_kit.plate.is_empty() and combat.tally_kit.link_group.is_empty() and combat.tally_kit.clip_post.is_empty()
 		and combat._escape.is_empty() and combat.escape_lane.is_empty() and combat._line_load.is_empty())
 
-	# (b) player_died clears _strips, _bells, _aftershocks, _rakes, _line_load, _cast_pending, _bite_pending.
 	combat._strips.append({"layer": "verb_strip_99", "until": combat._clock + 5.0, "struck": {}, "shape": {"kind": "line", "from": Vector3.ZERO, "to": Vector3.FORWARD, "width": 2.0}, "damage": 10.0, "knock": 4.0, "hits": 0})
 	combat._bells.append({"layer": "second_bell_99", "at": combat._clock + 0.1, "mode": "pulse", "damage": 10.0, "limit": -1, "knock": 6.0, "breaks": false, "shape": game.player.yours({"kind": "ring", "centre": Vector3.ZERO, "radius": 4.0})})
 	combat._aftershocks.append({"at": Vector3.ZERO, "radius": 5.0, "damage": 20.0, "born": combat._clock, "due": combat._clock + 0.1})
@@ -423,7 +393,6 @@ func _test_combat_cleanup_p0_3() -> void:
 		and combat._rakes.is_empty() and combat._line_load.is_empty() and combat._cast_pending.is_empty()
 		and not combat._bite_pending and not game.player.indicator.shapes.has(Combat.FAULT_LAYER))
 
-	# (c) Both _start_attempt() AND run_started clear _guards, _cast_pending, _bite_pending, _pike_count, _pike_last, verb items.
 	for mode in ["attempt", "run_started"]:
 		combat._guards[12345] = combat
 		combat._cast_pending = {"slot": "special", "id": "x", "fire": Callable()}
@@ -445,8 +414,6 @@ func _test_combat_cleanup_p0_3() -> void:
 	await process_frame
 
 
-# --- Combat P0 #4: _door_caps expired exposure eviction frees CannonExposure mark node ---
-
 func _test_combat_door_caps_mark_free_p0_4() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
@@ -455,7 +422,6 @@ func _test_combat_door_caps_mark_free_p0_4() -> void:
 	var id := enemy.get_instance_id()
 	var mark: Node = enemy.get_node_or_null("CannonExposure")
 	_t.check("P0 #4 precondition: CannonExposure attached and tracked", mark != null and combat._exposed.has(id))
-	# Expire exposure on clock without stepping _step_cannon_exposure, then hit with contact so _door_caps prunes it.
 	combat._clock += 1.0
 	combat.strike(enemy, "ram", 5.0)
 	_t.check("P0 #4: _door_caps erased _exposed entry", not combat._exposed.has(id))
@@ -467,13 +433,10 @@ func _test_combat_door_caps_mark_free_p0_4() -> void:
 	await process_frame
 
 
-# --- Combat P0 #5: Second Bell damage mod, explicit breaks_props, stale-enemy guard ---
-
 func _test_combat_second_bell_p0_5() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
 
-	# (a) _fire_plate records scaled damage * _damage_mod(CANNON_LANE) and breaks_props == false.
 	var cannon_def: Resource = ClassDef.by_id("remembered_cannon")
 	game.run.class_def = cannon_def
 	game.player.fit_class(cannon_def)
@@ -494,8 +457,6 @@ func _test_combat_second_bell_p0_5() -> void:
 	combat._clear_verb_items()
 	game.tuning.set_mod("weapon_damage", 1.0)
 
-	# (b) _fire_line sets breaks_props = true when catching a charge even with no destructibles on map,
-	# and breaks_props = false when catching none.
 	var kest_def: Resource = ClassDef.by_id("demolitions_caster")
 	game.run.class_def = kest_def
 	game.player.fit_class(kest_def)
@@ -518,7 +479,6 @@ func _test_combat_second_bell_p0_5() -> void:
 	_t.eq("P0 #5b: bell inherits breaks = true without break_order diffing", combat._bells[0]["breaks"], true)
 	combat._clear_verb_items()
 
-	# (c) _toll skips enemies killed mid-loop by an earlier hit in the same toll.
 	var origin: Vector3 = game.player.ball_position()
 	var a := _spawn_chaser(game, origin + Vector3(0.0, 0.0, -2.0))
 	var b := _spawn_chaser(game, origin + Vector3(0.0, 0.0, -4.0))
@@ -543,13 +503,10 @@ func _test_combat_second_bell_p0_5() -> void:
 	await process_frame
 
 
-# --- Combat P1 #10 & P2 #11, #13, #15 ---
-
 func _test_combat_polish_p1_p2() -> void:
 	var game = await _calm_game()
 	var combat = game.combat
 
-	# (a) _on_cannon_slammed ignores strength < 0.05.
 	var cannon_def: Resource = ClassDef.by_id("remembered_cannon")
 	game.run.class_def = cannon_def
 	game.player.fit_class(cannon_def)
@@ -560,7 +517,6 @@ func _test_combat_polish_p1_p2() -> void:
 	_t.eq("P1/P2 planted control: strength 1.0 commits cannon rush", combat.cannon._cannon.size(), 1)
 	combat.cannon.free_cannon()
 
-	# (b) Cached evolution flags update across _rebuild_patterns().
 	var sable_def: Resource = ClassDef.by_id("pylon_engineer")
 	game.run.class_def = sable_def
 	game.player.fit_class(sable_def)
@@ -577,7 +533,6 @@ func _test_combat_polish_p1_p2() -> void:
 	game.run.add_part("brace_frame", "test")
 	game.build.recompute()
 	_t.eq("P1/P2: all three evolution flags cached true", [combat._has_grapeshot, combat._has_hoar, combat._has_fault], [true, true, true])
-	# Removing parts through build.recompute() without part_gained must invalidate the cache too.
 	game.run.parts.clear()
 	game.build.recompute()
 	_t.eq("P1/P2: build.recompute() after clearing parts invalidates evolution cache",
@@ -586,7 +541,6 @@ func _test_combat_polish_p1_p2() -> void:
 	game.run.add_part("brace_frame", "test")
 	game.build.recompute()
 
-	# (c) Multiple queued Fault Hammer rings render simultaneously without hiding each other.
 	var p1: Vector3 = game.player.ball_position()
 	var p2: Vector3 = p1 + Vector3(8.0, 0.0, 0.0)
 	game.events.slammed.emit(p1, 1.0, 1.0)
@@ -599,7 +553,6 @@ func _test_combat_polish_p1_p2() -> void:
 	_t.check("P1/P2: both waiting rings are drawn simultaneously",
 		s0.get("kind", "") == "ring" and (s0.get("centre", Vector3.INF) as Vector3).distance_to(p1) < 0.01
 		and s1.get("kind", "") == "ring" and (s1.get("centre", Vector3.INF) as Vector3).distance_to(p2) < 0.01)
-	# Advance past first aftershock's due time, before second's.
 	for i in 35:
 		combat._physics_process(1.0 / 90.0)
 	_t.eq("P1/P2: after first fires, second remains on FAULT_LAYER and fault_hammer_1 is cleared",
@@ -611,7 +564,6 @@ func _test_combat_polish_p1_p2() -> void:
 		[combat._aftershocks.size(), game.player.indicator.shapes.has(Combat.FAULT_LAYER), game.player.indicator.shapes.has("fault_hammer_1")],
 		[0, false, false])
 
-	# (d) Barbed Reel knock parity: applies full authored knock (6.0), not halved (3.0).
 	game.run.parts.clear()
 	game.run.add_part("barbed_reel", "test")
 	game.build.recompute()
@@ -630,7 +582,6 @@ func _test_combat_polish_p1_p2() -> void:
 	_t.eq("P1/P2: Barbed Reel names target via single _chain scan", combat.last_reel_arc.get("target") == b, true)
 	_t.near("P1/P2: Barbed Reel knock parity (full 6.0, not halved 3.0)", b_knock_force, want_knock, 0.001)
 
-	# (e) _tint and _step_verb_items accept pre-fetched enemies array cleanly.
 	combat._tint([])
 	combat._step_verb_items([])
 	_t.check("P1/P2: _tint and _step_verb_items accept explicit enemies list", true)
@@ -638,8 +589,6 @@ func _test_combat_polish_p1_p2() -> void:
 	game.free()
 	await process_frame
 
-
-# --- Effects.live_mark_count() & stress_capture.gd ---
 
 func _test_effects_live_mark_count() -> void:
 	var fx := Effects.new()

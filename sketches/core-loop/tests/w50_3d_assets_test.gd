@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Verifies all W50 3D models, wordless SVG icons, registry entries, Patch 7th pilot assets
-# (Ruling dl + Ruling en cutaway-first proportions), and W50AssetHooks / AllyHuskLook presentation
-# wiring against real runtime node/dict shapes with zero primitive stand-in regressions.
-
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
@@ -13,27 +9,22 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEW_GLBS := [
-	# W50 Consumables
 	"res://assets/models/consumables/cons_scrap_dice.glb",
 	"res://assets/models/consumables/cons_duplicator_spool.glb",
 	"res://assets/models/consumables/cons_overload_fuse.glb",
-	# W50 Actives
 	"res://assets/models/actives/act_magnet_sling_buoy.glb",
 	"res://assets/models/actives/act_magnet_sling_pod.glb",
 	"res://assets/models/actives/act_slag_mortar_shell.glb",
 	"res://assets/models/actives/act_slag_mortar_pod.glb",
-	# W50 Stations & Ingot
 	"res://assets/models/stations/station_scrapper.glb",
 	"res://assets/models/stations/station_part_press.glb",
 	"res://assets/models/stations/station_tri_terminal.glb",
 	"res://assets/models/stations/prop_scrap_ingot.glb",
-	# W50 Orbitals & Relic VFX
 	"res://assets/models/vfx/orbital_flywheel_sat.glb",
 	"res://assets/models/vfx/relic_halo_orb.glb",
 	"res://assets/models/vfx/relic_drill_auger.glb",
 	"res://assets/models/vfx/relic_voltaic_halo.glb",
 	"res://assets/models/vfx/relic_snare_beacon.glb",
-	# Stand-in replacements & Patch 7th pilot
 	"res://assets/models/world_one/sable_stake.glb",
 	"res://assets/models/ally_husk/ally_husk_wreck.glb",
 	"res://assets/models/pilot_patch_anim.glb",
@@ -151,7 +142,6 @@ func _check_icons() -> void:
 		var body := FileAccess.get_file_as_string(svg_path)
 		_t.check("wordless SVG (no <text>): " + id, not body.contains("<text"))
 		_t.check("no HAZARD #ff5a3c in SVG: " + id, not body.to_lower().contains("ff5a3c"))
-	# Rule 8: Fleet Surplus and Mind Glass license plaques must have distinct silhouettes and Mind palette.
 	var fleet_svg := FileAccess.get_file_as_string("res://assets/icons/lic_fleet_surplus.svg")
 	var mind_svg := FileAccess.get_file_as_string("res://assets/icons/lic_mind_glass.svg")
 	_t.check("lic_fleet_surplus uses chevron tag silhouette", fleet_svg.contains("<polyline"))
@@ -195,7 +185,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 
-	# 1. Real Consumables.Cradle node shape ("Cartridge" child + _cartridge_node spin binding).
 	var cradle := Consumables.Cradle.new()
 	var fake_cradle := Node3D.new()
 	var sock := Node3D.new()
@@ -211,7 +200,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	cradle.step(0.1, Vector3(99.0, 0.0, 99.0), null)
 	_t.check("rebound W50 cartridge spins in Cradle.step()", cradle._cartridge_node.rotation.y > 0.0)
 
-	# 2. WorldScrapper & WorldPartPress dressing mounts 3D station GLBs and hides any fallback primitive.
 	var scrapper := Node3D.new()
 	scrapper.name = "WorldScrapper"
 	var fallback_box := MeshInstance3D.new()
@@ -228,7 +216,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	_t.check("dresses WorldPartPress", W50AssetHooks.dress_station(press, "part_press"))
 	_t.check("WorldPartPress gets StationModel", press.has_node("StationModel"))
 
-	# 3. OrbitalSatellites MultiMesh BoxMesh -> orbital_flywheel_sat.glb mesh.
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "OrbitalSatelliteMesh"
 	var mm := MultiMesh.new()
@@ -238,7 +225,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	_t.check("dresses OrbitalSatelliteMesh", W50AssetHooks.dress_orbital_multimesh(mmi))
 	_t.check("OrbitalSatelliteMesh no longer uses BoxMesh", not (mmi.multimesh.mesh is BoxMesh))
 
-	# 4. Real DroppedActive2 shape: Label prompt (WorldPrompt extends Label), NO manual active_id meta.
 	var dropped := Node3D.new()
 	dropped.name = "DroppedActive2"
 	var prism := MeshInstance3D.new()
@@ -254,7 +240,6 @@ func _check_presentation_hooks_real_shapes() -> void:
 	_t.check("PrismMesh hidden and ActivePodModel mounted",
 		prism.layers == 0 and dropped.has_node("ActivePodModel"))
 
-	# 5. SableStakes/Stake CylinderMesh+TorusMesh -> sable_stake.glb.
 	var stakes := Node3D.new()
 	stakes.name = "SableStakes"
 	var stake := Node3D.new()
@@ -279,7 +264,6 @@ func _check_live_actives_and_relic_swaps() -> void:
 	root.add_child(hooks)
 	hooks._vfx_root = Node3D.new()
 	hooks.add_child(hooks._vfx_root)
-	# Exercise exact runtime dict shapes from slag_mortar.gd and relic_swaps.gd.
 	var rack := RackStandIn.new()
 	rack.shown = {
 		"magnet_sling": {"buoys": [{"at": Vector3(8.0, 0.0, -4.0)}]},

@@ -1,12 +1,5 @@
 extends SceneTree
 
-# W50-MAP-W2-ROBOQUEST: Roboquest + RoR2 parity verification for World 2 (park_pit & park_sinkhole).
-# Validates schema, bake/graph freshness, 3 named districts per map, 0-pack cable_rows + new high-speed
-# zipline contraption cables (>= 2.35 m landing clearance), 2 survival arenas with rim escapes per map,
-# expanded destructible_rows (pit: 14, sinkhole: 12) clear of scenic timber_rock_strut props and PF-41/43,
-# expanded activity_rows (5 each, 0 graph breaches), seamless handover math (pit -> sinkhole -> waking_shaft),
-# approach horizon cues, landmark sight, verticality, and planted failing controls.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -28,7 +21,6 @@ const SPEED_MIN := 0.85
 const AHEAD_MAX_DEG := 45.0
 const STRUT_CLEAR_M := 90.0
 
-# Exact scenic timber_rock_strut.glb positions from dig_scenery.gd::_place_moab_struts.
 const MOAB_STRUTS := [
 	Vector2(-360.0, -345.0), Vector2(-35.0, -295.0), Vector2(265.0, -205.0), Vector2(355.0, -10.0),
 	Vector2(-345.0, 145.0), Vector2(265.0, 240.0), Vector2(-165.0, 315.0), Vector2(135.0, 315.0),
@@ -194,7 +186,6 @@ func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min
 		if check_struts:
 			worst_strut = minf(worst_strut, _min_strut_dist(p))
 		else:
-			# Keep sinkhole destructibles clear of PF-41 junction (-78.9, -2.9) and PF-43 caisson core (0, 350).
 			t.check("%s destructible %s clears PF-41 junction" % [map_id, row["id"]],
 				p.distance_to(Vector2(-78.9, -2.9)) >= 20.0)
 			t.check("%s destructible %s clears PF-43 caisson center" % [map_id, row["id"]],
@@ -215,14 +206,12 @@ func _check_handovers(pit: Dictionary, sink: Dictionary, pit_map: ParkMap, sink_
 	t.check("park_sinkhole exit & arrives speed_cruise >= %.2f" % SPEED_MIN,
 		float(sink_h["exit"]["speed_cruise"]) >= SPEED_MIN and float(sink_h["arrives"]["speed_cruise"]) >= SPEED_MIN)
 
-	# Seam 1: park_pit -> park_sinkhole
 	var s1 := _measure_handover(pit_h["exit"], pit_h["atlas"], sink_h["arrives"], sink_h["atlas"])
 	t.check("pit -> sinkhole kind is a declared pair", s1["kind"] >= 1.0, str(s1))
 	t.check("pit -> sinkhole heading <= %.0f deg (got %.1f)" % [HEADING_MAX_DEG, s1["heading"]], s1["heading"] <= HEADING_MAX_DEG)
 	t.check("pit -> sinkhole speed ratio >= %.2f (got %.2f)" % [SPEED_MIN, s1["speed"]], s1["speed"] >= SPEED_MIN)
 	t.check("pit -> sinkhole ahead angle <= %.0f deg (got %.1f)" % [AHEAD_MAX_DEG, s1["ahead"]], s1["ahead"] <= AHEAD_MAX_DEG)
 
-	# Seam 2: park_sinkhole -> waking_shaft (vertical drop entry ahead of sinkhole gate along exit heading)
 	var sink_exit_at: Vector2 = sink_h["exit"]["at"]
 	var sink_exit_dir := _yaw_dir(float(sink_h["exit"]["heading_deg"]))
 	var waking_arrives := {
@@ -238,7 +227,6 @@ func _check_handovers(pit: Dictionary, sink: Dictionary, pit_map: ParkMap, sink_
 	t.check("sinkhole -> waking_shaft speed ratio >= %.2f (got %.2f)" % [SPEED_MIN, s2["speed"]], s2["speed"] >= SPEED_MIN)
 	t.check("sinkhole -> waking_shaft ahead angle <= %.0f deg (got %.1f)" % [AHEAD_MAX_DEG, s2["ahead"]], s2["ahead"] <= AHEAD_MAX_DEG)
 
-	# Approach horizon cues (smoke + far_card strictly outside play_rect)
 	for pair in [["park_pit", pit, "park_sinkhole"], ["park_sinkhole", sink, "waking_shaft"]]:
 		var id: String = pair[0]
 		var data: Dictionary = pair[1]
@@ -263,14 +251,12 @@ func _check_sight_and_verticality(map_id: String, park: Dictionary, map: ParkMap
 
 
 func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
-	# 1. Planted overlapping districts fail ParkSchema.
 	var bad_dist := pit.duplicate(true)
 	bad_dist["district_rows"][1]["rect"][1] = -300
 	var errs := ParkSchema.validate(bad_dist)
 	t.check("planted: overlapping W2 districts fail ParkSchema [district]",
 		errs.any(func(e): return e["rule"] == "district"), ParkSchema.describe(errs))
 
-	# 2. Planted non-empty cable_rows on 0-pack W2 fails ParkSchema; synthetic gate_packs=3 passes.
 	var bad_cable := pit.duplicate(true)
 	bad_cable["cable_rows"] = [{"id": "c1", "pip": 1, "to": "tailings_burrowers", "via": [[0, 0]]}]
 	errs = ParkSchema.validate(bad_cable)
@@ -286,25 +272,21 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	errs = ParkSchema.validate(ok_cables, ctx3)
 	t.check("control: 3 valid command cables pass with synthetic gate_packs=3", errs.is_empty(), ParkSchema.describe(errs))
 
-	# 3. Planted low cable landing fails clearance.
 	var flat_ground := func(_x: float, _z: float) -> float: return -40.0
 	t.check("planted: cable landing 1.0 m over ground fails clearance",
 		not _cable_end_clear(Vector3(0.0, -39.0, 0.0), flat_ground))
 
-	# 4. Planted invalid survival form fails ParkSchema.
 	var bad_surv := sink.duplicate(true)
 	bad_surv["survival_rows"][0]["form"] = "cage"
 	errs = ParkSchema.validate(bad_surv)
 	t.check("planted: unknown survival form fails ParkSchema [enum]",
 		errs.any(func(e): return e["rule"] == "enum"), ParkSchema.describe(errs))
 
-	# 5. Planted destructible near scenic timber_rock_strut & bad tier fail.
 	t.check("planted: destructible 5 m from timber_rock_strut fails clearance",
 		_min_strut_dist(MOAB_STRUTS[0] + Vector2(5.0, 0.0)) < STRUT_CLEAR_M)
 	t.check("planted: destructible tier 6 fails Destructibles.validate_row",
 		Destructibles.validate_row({"id": "bad_t6", "tier": 6, "at": [0, 0, 0], "size": [2, 2, 2]}) != "")
 
-	# 6. Planted handover faults: kind, heading, speed, ahead, far_card inside play_rect.
 	var atlas := {"origin": Vector2.ZERO, "heading_deg": 0.0}
 	var ex := {"kind": "launch", "at": Vector2.ZERO, "heading_deg": 0.0, "speed_cruise": 1.0}
 	var clean := {"kind": "land", "at": Vector2(0.0, 100.0), "heading_deg": 0.0, "speed_cruise": 1.0}
@@ -318,7 +300,6 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	t.check("planted: far_card inside play_rect fails ParkSchema [approach]",
 		errs.any(func(e): return e["rule"] == "approach"), ParkSchema.describe(errs))
 
-	# 7. Planted flat contraptions fail verticality translator floor.
 	var empty_map := ParkMap.new("")
 	t.check("planted: empty map fails >= 5 vertical translators check", _vertical_translators(empty_map, flat_ground) < 5)
 

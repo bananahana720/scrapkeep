@@ -491,6 +491,5 @@ func _ability_bar() -> void:
 	await _frames(1)
 
 
-# Within two steps of 255 a channel: a keycap's digit drawn at another x rounds its edge a step apart.
 static func _same_pixel(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) <= 2.0 / 255.0 and absf(a.g - b.g) <= 2.0 / 255.0 and absf(a.b - b.b) <= 2.0 / 255.0 and absf(a.a - b.a) <= 2.0 / 255.0

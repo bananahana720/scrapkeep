@@ -1,11 +1,5 @@
 extends SceneTree
 
-# W45-B2 U3 (design-v3/ABILITY-MUTATIONS.md sections 5 A and 8): Tarn's two World 1 kit swaps.
-# Gutter Heart swaps the smash to rend_drag (machines no heavier than the ball slide to the crater,
-# heavier ones hold, the ball's velocity is never touched). Rake Heart swaps the weapon to
-# claw_rake, which fires through claw_sweep's pattern and returns the same arc once, 0.25 s later,
-# mirrored, at 0.6 damage as item_proc with no bits. Each rule carries a planted control.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -81,8 +75,6 @@ func _noop() -> void:
 	pass
 
 
-# --- the data: both relics, the words, the offer ---------------------------------------
-
 func _check_table() -> void:
 	_t.eq("the table validates", Relics.validate(), [])
 	for id in ["gutter_heart", "rake_heart"]:
@@ -108,7 +100,6 @@ func _check_table() -> void:
 		"gutter_heart" in tarn and "rake_heart" in tarn and "taut_cable" in tarn and "vice_heart" in tarn, str(tarn))
 	_t.check("a held smash relic hides only its own slot", "rake_heart" in Relics.eligible("tarn", {AbilityState.SMASH: "gutter_heart"})
 		and not "gutter_heart" in Relics.eligible("tarn", {AbilityState.SMASH: "gutter_heart"}), "one relic per held slot")
-	# Planted controls: each of these must be refused.
 	var ultimate: Dictionary = Relics.ROWS.duplicate(true)
 	ultimate["rake_heart"]["slot"] = "ultimate"
 	var wordy: Dictionary = Relics.ROWS.duplicate(true)
@@ -120,8 +111,6 @@ func _check_table() -> void:
 	_t.check("planted swap in the wrong slot is refused", not Relics.validate(wrong_slot).is_empty(), str(Relics.validate(wrong_slot)))
 
 
-# Proc depth 1: the first sweep follows, the return pass (item_proc) never does. The planted
-# control gives the return pass the weapon tag and the one-per-cause count runs away.
 func _check_proc_guard() -> void:
 	_t.check("a weapon press queues a return", Combat.rake_follows("weapon", "claw_rake"), "")
 	_t.check("an item_proc volley queues none", not Combat.rake_follows("item_proc", "claw_rake"), "")
@@ -140,8 +129,6 @@ func _returns_after(depth: int, tag: String) -> int:
 		source = tag
 	return returns
 
-
-# --- Rake Heart in the running game ----------------------------------------------------
 
 func _as_tarn() -> void:
 	var def: Resource = ClassDef.by_id("tarn")
@@ -178,7 +165,6 @@ func _check_rake_resolves() -> void:
 	var raw: String = _player.abilities.id_of(AbilityState.WEAPON)
 	_t.eq("the slot holds claw_rake", raw, "claw_rake")
 	_t.eq("it fires as claw_sweep", _combat.active_weapon(), "claw_sweep")
-	# Planted control: the raw swapped id has no pattern, so a lookup that skipped the resolution fires nothing.
 	_t.check("an unresolved claw_rake would not fire", not _combat._patterns.has(raw) and _combat._patterns.has(_combat.active_weapon()),
 		"patterns hold claw_rake: %s" % _combat._patterns.has(raw))
 	_as_tarn()
@@ -222,13 +208,11 @@ func _check_rake_return() -> void:
 		mirrored = mirrored and absf(a.dot(forward) - b.dot(forward)) < 0.001 and absf(a.dot(up) - b.dot(up)) < 0.001 \
 			and absf(a.dot(right) + b.dot(right)) < 0.001
 	_t.check("the arc comes back mirrored about the aim line", mirrored, "%d bolts" % count)
-	# An item_proc volley (tree volley, Kick Shot) queues no return.
 	_combat._rakes.clear()
 	_combat._fire(_combat.active_weapon(), "item_proc")
 	_t.check("an item_proc volley queues no return", _combat._rakes.is_empty(), "queue %d" % _combat._rakes.size())
 
 
-# A transformer on claw_sweep reaches the return: the cross comes back as a cross.
 func _check_rake_transformer() -> void:
 	_equip_rake()
 	var plain: Resource = _combat._patterns["claw_sweep"]
@@ -245,7 +229,6 @@ func _check_rake_transformer() -> void:
 	_t.check("the crossed return is still one item_proc pass", back.all(func(b): return b["source"] == "item_proc") and _combat._rakes.is_empty(), "")
 
 
-# End to end: a press through the real tick fires claw_sweep and returns once.
 func _live_start() -> void:
 	_equip_rake()
 	_shots.clear()
@@ -264,8 +247,6 @@ func _check_live() -> void:
 	_t.eq("each press returned exactly once", _combat.bolts.fired - _fired_before, _shots.size() * per * 2)
 	_t.check("no return is left waiting", _combat._rakes.is_empty(), "queue %d" % _combat._rakes.size())
 
-
-# --- Gutter Heart ----------------------------------------------------------------------
 
 func _spawn(kind: String, flat: Vector3) -> Node3D:
 	var ground: float = _game.ctx.terrain.height(flat.x, flat.z)
@@ -292,7 +273,6 @@ func _check_drag() -> void:
 		Roster.heft_of(light) <= heft and Roster.heft_of(heavy) > heft, "ball %.2f, light %.2f, heavy %.2f" % [heft, Roster.heft_of(light), Roster.heft_of(heavy)])
 	var velocity: Vector3 = _player.state.velocity
 	_player._smash_rend(ball, 30.0)
-	# A swarm remnant spawns with its swarm, so "lighter" is every body that is no heavier than the ball.
 	var sliding: Array = _player._drags.keys().map(func(id): return instance_from_id(id))
 	_t.check("the lighter machine slides and the heavier one does not",
 		_player._drags.has(light.get_instance_id()) and not _player._drags.has(heavy.get_instance_id())
@@ -304,14 +284,12 @@ func _check_drag() -> void:
 	_t.check("the heavier machine holds", _flat(heavy.global_position).distance_to(heavy_from) < 0.01,
 		"moved %.3f m" % _flat(heavy.global_position).distance_to(heavy_from))
 	_t.check("the ball's velocity is untouched", _player.state.velocity == velocity, "%s vs %s" % [_player.state.velocity, velocity])
-	# Even with the ball is a drag too: heft <= heft.
 	var even := Roster.heft_of(heavy)
 	_player.heft_of = func(): return even
 	heavy.global_position = Vector3(heavy_from.x, heavy.global_position.y, heavy_from.z)
 	_player._smash_rend(ball, 30.0)
 	_t.check("a machine exactly as heavy as the ball slides", _player._drags.has(heavy.get_instance_id()), str(_player._drags.keys()))
 	_player._drags.clear()
-	# Planted control: the base rend_slam row never drags, so the lighter machine stays put.
 	_player.abilities.swap(AbilityState.SMASH, "rend_slam")
 	_player.refit()
 	light.global_position = Vector3(light_from.x, light.global_position.y, light_from.z)

@@ -1,18 +1,5 @@
 extends SceneTree
 
-# W47-H1 Hero Baselines Part 1 (Sable, Rivet, Kest):
-# - Sable: Kinetic Orbit Pylon (mint Palette.ARC arcs only while moving at speed — zero camping!)
-#   and Vault-Kick instant max-charge (0.0 s charge time on next arc_caster bolt).
-# - Rivet (he/his): Active-reloaded 6th hot round ricochets once off canyon rock or armor toward
-#   nearest enemy/weak point with metallic KLANG-PING + copper/amber tracer (never Palette.HAZARD),
-#   and existing map rail/zip/pipe/canal-lip/trestle riding via line_drive Haul & overdrive_sprint
-#   auto-lock at +20% top speed while firing twin revolvers (strictly G0 single ChainState).
-# - Kest: Air-Draw Glide Hang (0.45x gravity for 1.2 s while holding sticky_charge airborne),
-#   clean upward vault off cable_charge spire latches, visible amber (Palette.AMBER #E5A044)
-#   direct-sightline fuse-spark trace revealing unobstructed weak points & cracked destructible
-#   seams with ZERO through-rock wall-hack radar, and baseline high wall-kick boost.
-# - Zero Overwatch hero names in player-facing strings.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -134,14 +121,11 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- 1. SABLE -------------------------------------------------------------------------
-
 func _test_sable() -> void:
 	var base_pt := Vector3(-120.0, 140.0, -120.0)
 	_switch_pilot("pylon_engineer", base_pt)
 	await physics_frame
 
-	# 1a. Vault-Kick grants instant max-charge (0.0 s charge time) on next arc_caster bolt.
 	var pat: Resource = _combat.pattern(Weapons.ARC_CASTER)
 	_combat.weapon_driver.reset(pat)
 	var before_snap: Dictionary = _combat.weapon_driver.state_snapshot()
@@ -157,7 +141,6 @@ func _test_sable() -> void:
 		and is_equal_approx(float(shots[0]["charge"]), 1.0) and bool(shots[0]["instant_charge"]), str(shots))
 	_t.eq("Instant charge consumes cleanly after one bolt", bool(_combat.weapon_driver.state_snapshot()["instant_charge"]), false)
 
-	# 1b. Kinetic Orbit Pylon: zero camping (mounted or stationary fires ZERO kinetic arcs).
 	var enemy := _spawn_dummy(base_pt + Vector3(8.0, 0.0, 0.0), "chaser", 1000.0)
 	_combat._on_mounted(base_pt, 20.0)
 	var pstate: Dictionary = _combat.hero_hooks.kinetic_pylon_state()
@@ -169,7 +152,6 @@ func _test_sable() -> void:
 		_combat.hero_hooks._step_kinetic_pylon(DT, [enemy])
 	_t.near("Zero camping: mounted stationary Sable fires zero kinetic-orbit arcs", hp_before - enemy.hp, 0.0, 0.001)
 
-	# 1c. Dismount / vault-kick off pylon + orbiting at speed overcharges mint Palette.ARC arcs!
 	_player.kit.mounted = false
 	_player.state.velocity = Vector3(24.0, 0.0, 0.0)
 	_player.state.refresh_tier(_player.tuning.f("cruise"))
@@ -180,7 +162,6 @@ func _test_sable() -> void:
 		enemy.hp < hp_before and not _combat.hero_hooks.last_kinetic_arc.is_empty() and _combat.hero_hooks.last_kinetic_arc["color"] == Palette.ARC,
 		str(_combat.hero_hooks.last_kinetic_arc))
 
-	# 1d. Orbiting around beachhead pylon at speed overcharges even without vault-kick.
 	_combat.hero_hooks.plant_beachhead_pylon(base_pt)
 	_t.near("Fresh beachhead starts un-overcharged", float(_combat.hero_hooks.kinetic_pylon_state().get("overcharge_left", -1.0)), 0.0, 0.001)
 	for step_i in 12:
@@ -194,7 +175,6 @@ func _test_sable() -> void:
 		and String(_combat.hero_hooks.kinetic_pylon_state().get("reason", "")) == "orbit",
 		str(_combat.hero_hooks.kinetic_pylon_state()))
 
-	# 1e. Stopping mid-overcharge pauses automatic kinetic-orbit arcs (zero camping!).
 	var arcs_before := int(_combat.hero_hooks.kinetic_pylon_state().get("arcs_fired", 0))
 	_player.state.velocity = Vector3.ZERO
 	_player.state.refresh_tier(_player.tuning.f("cruise"))
@@ -203,18 +183,14 @@ func _test_sable() -> void:
 	_t.eq("Stopping mid-overcharge pauses kinetic-orbit arcs (zero camping)", int(_combat.hero_hooks.kinetic_pylon_state().get("arcs_fired", 0)), arcs_before)
 
 
-# --- 2. RIVET (he/his) ----------------------------------------------------------------
-
 func _test_rivet() -> void:
 	var base_pt := Vector3(-160.0, 140.0, -160.0)
 	_switch_pilot("runner_gunner", base_pt)
 	await physics_frame
 
-	# 2a. WeaponDriver marks ONLY the 6th active-reloaded hot round as sixth_hot.
 	var pat: Resource = _combat.pattern(Weapons.RAPID_LASER)
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
-	# Empty 6 plain rounds -> enter reload.
 	var plain_sixth := false
 	for i in 6:
 		var pi := Intent.new()
@@ -223,7 +199,6 @@ func _test_rivet() -> void:
 		if not s.is_empty() and bool(s[0].get("sixth_hot", false)):
 			plain_sixth = true
 	_t.eq("Plain 6th round never flags sixth_hot", plain_sixth, false)
-	# Hit active reload window [0.38, 0.54] s -> fires hot round #1 of 6.
 	drv.step(0.42, Intent.new(), Weapons.RAPID_LASER, pat, float(pat.rate), {"rate_mult": 1.0})
 	var reload_press := Intent.new()
 	reload_press.fire_pressed = true
@@ -237,7 +212,6 @@ func _test_rivet() -> void:
 		sixth_flags.append(bool(s[0].get("sixth_hot", false)) if not s.is_empty() else false)
 	_t.eq("Active-reloaded cylinder flags ONLY the 6th hot round", sixth_flags, [false, false, false, false, true])
 
-	# 2b. Southwest Ricochet 6th hot round off canyon rock toward nearest enemy/weak point (strictly once + KLANG-PING + copper/amber tracer).
 	var rock_wall := _make_box_wall(base_pt + Vector3(12.0, 0.0, 0.0), Vector3(1.0, 12.0, 14.0))
 	var rock_target := _spawn_dummy(base_pt + Vector3(6.0, 0.0, 8.0), "chaser", 500.0)
 	await physics_frame
@@ -269,7 +243,6 @@ func _test_rivet() -> void:
 		rock_cues.any(func(c): return c[1] == "clank") and rock_cues.any(func(c): return c[1] == "crit_ping"), str(rock_cues))
 	rock_wall.free()
 
-	# 2c. 6th hot round ricochets once off armor toward nearest other enemy (never loops).
 	var armor_a := _spawn_dummy(base_pt + Vector3(0.0, 0.0, -10.0), "plated_brute", 1000.0)
 	var armor_b := _spawn_dummy(base_pt + Vector3(8.0, 0.0, -12.0), "chaser", 500.0)
 	await physics_frame
@@ -290,7 +263,6 @@ func _test_rivet() -> void:
 		armor_b.hp < hp_b_before and String(_combat.hero_hooks.last_ricochet.get("surface", "")) == "armor",
 		"hp_b %.1f->%.1f ric=%s" % [hp_b_before, armor_b.hp, str(_combat.hero_hooks.last_ricochet)])
 
-	# 2d. Existing map rail/zip extraction from real park_dam & park_flume (pipes, canal lips, zip cables, trestle rails).
 	var dam_map := ParkMap.new("res://src/world/park/park_dam.json")
 	var dam_rails := RideRail.extract_map_rails(dam_map)
 	var dam_kinds := dam_rails.map(func(r): return String(r["kind"]))
@@ -301,7 +273,6 @@ func _test_rivet() -> void:
 	_t.check("park_flume exposes existing trestle/flume grind rails",
 		flume_rails.any(func(r): return String(r["kind"]) == "trestle"), str(flume_rails.size()))
 
-	# 2e. Rivet rides existing rail via line_drive Haul AND overdrive_sprint auto-lock at +20% top speed while firing twin revolvers (strictly G0).
 	var rail_start := base_pt + Vector3(0.0, 0.0, 20.0)
 	var rail_end := base_pt + Vector3(40.0, 0.0, 20.0)
 	var test_rail := [{"id": "test_canal_lip", "kind": "canal_lip", "from": rail_start, "to": rail_end, "floor": 18.0, "width": 3.0}]
@@ -318,12 +289,10 @@ func _test_rivet() -> void:
 		and bool(_kit_rivet.last_rail_ride.get("allow_fire", false)), str(_kit_rivet.last_rail_ride))
 	_t.eq("Strictly G0 single ChainState (zero two-anchor standing rail-line)",
 		int(_kit_rivet.last_rail_ride.get("chain_cap", 0)), ChainState.MAX_CHAINS_PER_PILOT)
-	# Twin revolvers fire cleanly while grinding!
 	var volleys_before: int = _combat.volleys
 	_combat._fire(Weapons.RAPID_LASER, "weapon", {"kind": WeaponDriver.SHOT_PLAIN, "damage_mult": 1.0})
 	_t.eq("Rivet can fire his twin revolvers while rail-grinding", _combat.volleys, volleys_before + 1)
 
-	# 2f. line_drive Haul onto existing zip cable rides it at +20% speed.
 	_kit_rivet._end_rail_ride(false)
 	_kit_rivet._rail_regrab_cd = 0.0
 	_player.kit.sprinting = false
@@ -341,14 +310,11 @@ func _test_rivet() -> void:
 	_kit_rivet._clear()
 
 
-# --- 3. KEST --------------------------------------------------------------------------
-
 func _test_kest() -> void:
 	var base_pt := Vector3(-200.0, 150.0, -200.0)
 	_switch_pilot("demolitions_caster", base_pt)
 	await physics_frame
 
-	# 3a. Air-Draw Glide Hang: 0.45x gravity for 1.2 s while holding sticky_charge airborne.
 	_player.state.grounded = false
 	_player.abilities.selected = AbilityState.WEAPON
 	_player.intent.fire_held = true
@@ -357,14 +323,12 @@ func _test_kest() -> void:
 	var want_accel := float(_player.tuning.f("gravity")) * (1.0 - Augments.KEST_AIR_DRAW_GRAVITY)
 	_t.check("Air-Draw Glide Hang activates while holding sticky_charge airborne", _player.air_draw_active)
 	_t.near("Air-Draw applies 0.45x net gravity counter-accel (0.55g up)", _player.body().external_accel.y, want_accel, 0.02)
-	# Exhaust 1.2 s budget -> ends cleanly!
 	for i in 80:
 		_player.body().external_accel = Vector3.ZERO
 		_player._step_kest_air_draw(DT)
 	_t.check("Air-Draw Glide Hang expires cleanly after 1.2 s", not _player.air_draw_active and _player.air_draw_left <= 0.0001)
 	_player.intent.fire_held = false
 
-	# 3b. Clean upward vault off cable_charge spire latch feeds Air-Draw Glide Hang.
 	_player.state.grounded = false
 	_player.state.velocity = Vector3(16.0, -4.0, 0.0)
 	var spire_pt := base_pt + Vector3(10.0, 8.0, 0.0)
@@ -377,7 +341,6 @@ func _test_kest() -> void:
 		"vel=%s draw=%.2f" % [str(_player.state.velocity), _player.air_draw_left])
 	_combat.ultimate.clear_payloads()
 
-	# 3c. Kest baseline high wall-kick boost off steep canyon wall (player_ball.gd).
 	_player.kit.drop_line("reset")
 	var canyon_wall := _make_box_wall(base_pt + Vector3(2.0, 0.0, 0.0), Vector3(1.0, 16.0, 16.0))
 	await physics_frame
@@ -395,14 +358,11 @@ func _test_kest() -> void:
 		"vel=%s kick=%s" % [str(_player.state.velocity), str(_player.last_kest_wall_kick)])
 	canyon_wall.free()
 
-	# 3d. Visible Amber (#E5A044) Fuse-Spark Trace: STRICTLY direct line-of-sight ONLY (ZERO wall-hack!).
 	var scan_origin := Vector3(-260.0, 160.0, -260.0)
 	var visible_wall := _make_box_wall(scan_origin + Vector3(0.0, 0.0, -18.0), Vector3(16.0, 10.0, 1.0))
-	# Occluder spans x in [+2, +14] at z=-6, squarely blocking rays to x=+12 at z=-12/-14 while leaving x<=0 unobstructed.
 	var occluder := _make_box_wall(scan_origin + Vector3(8.0, 0.0, -6.0), Vector3(12.0, 12.0, 1.5))
 	var visible_enemy := _spawn_dummy(scan_origin + Vector3(-4.0, 0.0, -10.0), "lobber", 500.0)
 	var hidden_enemy := _spawn_dummy(scan_origin + Vector3(12.0, 0.0, -14.0), "lobber", 500.0)
-	# Also build 2 Heft Destructibles: one directly in sight, one strictly occluded behind occluder!
 	var dest := Destructibles.new()
 	_game.add_child(dest)
 	_temp_nodes.append(dest)
@@ -426,7 +386,6 @@ func _test_kest() -> void:
 		vis_seams.has("seam_visible") and not vis_seams.has("seam_hidden"),
 		"seams=%s occluded=%d" % [str(vis_seams), int(scan["occluded_skipped"])])
 	_t.check("Occluded targets increment occluded_skipped counter", int(scan["occluded_skipped"]) >= 2, str(scan["occluded_skipped"]))
-	# Confirm HeroFx stores amber trace cleanly and clears cleanly.
 	var hfx = _game.presentation.vfx.hero_fx
 	hfx.set_kest_fuse_trace(scan)
 	_t.check("HeroFx draws sightline amber trace without HAZARD",
@@ -437,12 +396,9 @@ func _test_kest() -> void:
 	occluder.free()
 
 
-# --- 4. HYGIENE & RESETS --------------------------------------------------------------
-
 func _test_hygiene_and_resets() -> void:
 	_t.eq("ClassDef.SABLE_ID names Sable's row", ClassDef.by_id(ClassDef.SABLE_ID).display_name, "Sable")
 	_t.eq("ClassDef.KEST_ID names Kest's row", ClassDef.by_id(ClassDef.KEST_ID).display_name, "Kest")
-	# Zero Overwatch hero names across ClassDef player-facing strings.
 	var banned := ["Cassidy", "Soldier:76", "Soldier 76", "Hanzo", "Pharah", "Tracer", "Wrecking Ball"]
 	var found_ow: Array = []
 	for def in ClassDef.all():
@@ -452,7 +408,6 @@ func _test_hygiene_and_resets() -> void:
 				found_ow.append("%s:%s" % [def.id, name])
 	_t.eq("Zero Overwatch hero names in ClassDef player-facing cards", found_ow, [])
 
-	# Rivet pronoun hygiene (he/his, never she/her) in RivetKit & RideRail W47-H1 code.
 	var rivet_src := FileAccess.get_file_as_string("res://src/combat/rivet_kit.gd")
 	var bad_pronoun := false
 	for line in rivet_src.split("\n"):
@@ -460,7 +415,6 @@ func _test_hygiene_and_resets() -> void:
 			bad_pronoun = true
 	_t.eq("RivetKit strictly uses he/his (never she/her for Rivet)", bad_pronoun, false)
 
-	# HeroFx never references Palette.HAZARD.
 	var hfx_src := FileAccess.get_file_as_string("res://src/presentation/hero_fx.gd")
 	var hazard_code_hit := false
 	for line in hfx_src.split("\n"):
@@ -471,7 +425,6 @@ func _test_hygiene_and_resets() -> void:
 			hazard_code_hit = true
 	_t.eq("HeroFx never uses Palette.HAZARD in code", hazard_code_hit, false)
 
-	# Clean reset clears all W47-H1 runtime state.
 	_combat.hero_hooks.reset()
 	_t.check("Combat W47-H1 state resets cleanly",
 		_combat.hero_hooks.kinetic_pylon_state().is_empty() and _combat.hero_hooks.last_ricochet.is_empty() and _combat.hero_hooks.last_kest_trace.is_empty())

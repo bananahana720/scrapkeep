@@ -11,31 +11,12 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# Sable's mount wall stands beside the open spot where E found nothing, its face 1.5 times the base reach out.
 const WALL_OUT := Tuning.RADIUS + Augments.FACE_REACH * 1.5 + 0.5
-
-# W46-10, the HUD findings, on a real game in play. Keys go in as real input events (the game's input
-# path, the keyboard source, Moss's bubble's own listener), as a player presses them.
-#   MG-10  Ctrl with no line on a ball at rest, and E with nothing in reach, are refused on the tick
-#          of the press (verb_failed haul/no_line and interact/nothing, the sounds that already exist),
-#          once for a key held down, and the Ctrl chip shakes. Not refused: Ctrl on a rolling ball (the
-#          brake) or in the air (the slam every pilot carries); E on each line of Moss's exchange, the
-#          press that closes its last line and the press that closes an intro (the bubble clears itself
-#          before the ball reads the key); E where Sable's doubled mount reach plants her at 1.5 times
-#          the base reach. Refused: E with nothing in reach while a call-in talks or a
-#          bark is up (neither reads E), and E at 1.5 times the base reach without the upgrade (the
-#          control for the wall's place). The run's opening and Moss's stage 1 hello are put away
-#          before any key goes in (MossBubble.stand_down).
-#   PF-21  the bar points at the slot a tip names: the active's tip names the active's chip, and a
-#          chevron stands over that chip; a slot the bar does not hold points at nothing.
-#   PF-19  the radio chip folds to its knob and bars once its words have stood PEEK seconds, opens
-#          again when it swells, and every line it draws is cut to the plate with an ellipsis.
 
 var _t := T.new("w46_hud_findings_test")
 var _fails: Array = []
 var _game
 var _wall: StaticBody3D
-# Where E with nothing in reach was refused: open ground with no face in reach.
 var _open_at := Vector3.INF
 
 
@@ -64,7 +45,6 @@ func _run() -> void:
 	await _physics(90)
 	await _quiet()
 	await _refusals()
-	# Sable's reach is read while nothing speaks, so only her reach can keep E from being refused.
 	await _sable_reach()
 	await _talk()
 	_pointer()
@@ -85,7 +65,6 @@ func _pure() -> void:
 	_t.eq("no active racked, the active's tip points at nothing", Hud.tip_slot("active", slots.slice(0, 1)), "")
 
 
-# Rests the ball where it is and waits until it is on the ground again, at most 40 ticks.
 func _rest() -> bool:
 	var player = _game.player
 	player.reset_to(player.ball_position(), Vector3.ZERO)
@@ -105,7 +84,6 @@ func _act(action: String, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
-# Presses `action` as a player does, holds it `ticks` physics ticks and lets go: the refusals heard.
 # quirk: Godot flushes parsed input once a frame and can run several physics ticks in that frame, so each key edge waits a frame before its ticks count.
 func _press(action: String, ticks := 1) -> Array:
 	_fails.clear()
@@ -161,8 +139,6 @@ func _bubble():
 	return _game.get_node("Workshop").bubble
 
 
-# The run's opening, its cold open card and Moss's stage 1 hello are put away before any key goes
-# in: a key would skip the cold open and bring the hello up, and E would then be the hello's.
 func _quiet() -> void:
 	var presentation = _game.presentation
 	_game.opening.finish()
@@ -183,7 +159,6 @@ func _until(condition: Callable, ticks := 180) -> bool:
 	return condition.call()
 
 
-# Moss's bubble, live: an exchange pressed through to its end, a boss's intro closed with E, a call-in and a bark.
 func _talk() -> void:
 	var bubble = _bubble()
 	await _rest()
@@ -225,8 +200,6 @@ func _talk() -> void:
 	bubble.hush()
 
 
-# Sable at a wall whose face is 1.5 times the base reach out, on the open spot where E found nothing: E plants her with the doubled reach
-# (s_beachhead, mount_reach 2.0) and is not refused; without it E does nothing and is refused.
 func _sable_reach() -> void:
 	var player = _game.player
 	var def: Resource = ClassDef.by_id("pylon_engineer")

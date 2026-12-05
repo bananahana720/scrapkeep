@@ -1,27 +1,5 @@
 extends SceneTree
 
-# World 1 Hardening Unit P6 (Gemini 4 Neon Audit 1 + Fable 5.2 review fixes): real live
-# checks + planted controls covering all 7 fixes, evidence-tool cue_log_total/cues_since,
-# and Sticky.is_idle() seam:
-#   1. TarnClaw world-drag advances drag["at"] to shape["to"] with 0 live enemies.
-#   2. Indicator bounds last_shape at LAST_SHAPE_CAP, clears it on clear_all(), and skips
-#      ImmediateMesh rebuilds on static frames while preserving breathing frames.
-#   3. Bolts strips hoar/hoar_spared on split_children without aliasing, guards zero-length
-#      dir in both fire() and instance(), and preserves offset weak-point hits on slow bolts
-#      whose origin is outside body-only broad-phase reach.
-#   4. ElementField pools wedge/torus meshes and unshaded materials (with verified world-space
-#      cone orientation), caps _puffs (MAX_PUFFS) and _shards (MAX_SHARDS, preserving earlier
-#      bursts), and keeps detonate_crossed_slabs accurate with AABB early-out.
-#   5. Sticky.is_idle() tracks both live charges and evicted payloads; KestKit uses is_idle()
-#      (no private reach), drains evicted payloads cleanly, and clears/caps roll_log & volley_log.
-#   6. Destructibles skips dead enemies mid-_shrapnel, reads live tuning.f("cruise"), and
-#      respects build.scrapless() in _pay().
-#   7. Audio & Juice cap logs at LOG_CAP (2048) under 2,500 rapid events; Audio tracks monotonic
-#      cue_log_total, slices accurately via cues_since(mark) across the 2048 wrap, supports
-#      uncapped cue_log_cap = 0, and clears _posture_seen/_guard_steps/_guard_warned on
-#      stage_entered and run_started.
-# Evidence limit: rules, state, pooling identity and caps in headless Godot, not visual/audio feel.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -132,10 +110,7 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# --- 1. Tarn world-drag indentation fix ---------------------------------------------------
-
 func _check_tarn_world_drag() -> void:
-	# Clear any live enemies so we explicitly test 0 enemies alive.
 	for e in get_nodes_in_group("enemy"):
 		if is_instance_valid(e):
 			e.remove_from_group("enemy")
@@ -163,7 +138,6 @@ func _check_tarn_world_drag() -> void:
 	_t.check("tarn world-drag advances and finishes before timeout with 0 enemies",
 		moved and claw.drag.is_empty() and elapsed < 1.0,
 		"moved=%s finished=%s elapsed=%.3fs" % [moved, claw.drag.is_empty(), elapsed])
-	# Planted control: anchor 100 m out (beyond 30 m/s * 1.5 s = 45 m) cannot arrive early and times out.
 	var far_anchor := ball + Vector3.FORWARD * 100.0
 	_game.player.grapple_to(far_anchor, Vector3.UP, null)
 	claw.on_world(far_anchor, 1.0, 1.0)
@@ -179,8 +153,6 @@ func _check_tarn_world_drag() -> void:
 	_game.player.release_grapple()
 
 
-# --- 2. Indicator bounded last_shape & dirty flag ----------------------------------------
-
 func _check_indicator() -> void:
 	var ind := Indicator.new()
 	root.add_child(ind)
@@ -194,7 +166,6 @@ func _check_indicator() -> void:
 			ind.last_shape.has("verb_strip_199"), ind.last_shape.has("verb_strip_0")])
 	ind.clear_all()
 	_t.eq("indicator clear_all empties last_shape", ind.last_shape.size(), 0)
-	# Dirty flag: static shape (fill < 1.0) rebuilds once, then 0 times on static frames.
 	ind._process(DT)
 	var before: int = int(ind.get("_rebuild_count"))
 	ind.set_shape("static_ring", {"kind": "ring", "centre": Vector3.ZERO, "radius": 3.0, "fill": 0.5})
@@ -206,7 +177,6 @@ func _check_indicator() -> void:
 	_t.check("indicator dirty flag skips redundant rebuilds on static frames",
 		after_set == before + 1 and after_static == after_set,
 		"before=%d after_set=%d after_10_static=%d" % [before, after_set, after_static])
-	# Planted control: breathing shape (fill >= 1.0, not blocked) still animates every frame.
 	ind.set_shape("static_ring", {"kind": "ring", "centre": Vector3.ZERO, "radius": 3.0, "fill": 1.0})
 	for _i in 3:
 		ind._process(DT)
@@ -220,8 +190,6 @@ func _check_indicator() -> void:
 	_t.eq("cleared idle indicator stops rebuilding", int(ind.get("_rebuild_count")), after_clear)
 	ind.free()
 
-
-# --- 3. Bolts split_children Hoar strip, broad-phase & zero-dir guard --------------------
 
 func _check_bolts() -> void:
 	var spared := [42]
@@ -241,7 +209,6 @@ func _check_bolts() -> void:
 		and not kids[0].has("hoar_spared") and not (kids[1]["exclude"] as Array).has(777)
 		and not (parent["exclude"] as Array).has(777),
 		"parent_spared=%s kid0_excl=%s kid1_excl=%s" % [parent["hoar_spared"], kids[0]["exclude"], kids[1]["exclude"]])
-	# Zero-dir guard in instance(): finite non-degenerate basis + origin offset along Vector3.FORWARD.
 	var shown := Vector3(1.0, 2.0, 3.0)
 	var zero_bolt := {"dir": Vector3.ZERO, "speed": 40.0, "travelled": 5.0, "shown": shown, "color": Color.WHITE, "bits": 0}
 	var xf_zero: Transform3D = Bolts.instance(zero_bolt, 1.0)[0]
@@ -255,7 +222,6 @@ func _check_bolts() -> void:
 		and xf_zero.origin.distance_to(want_origin) < 0.001
 		and not is_equal_approx(xf_zero.basis.z.normalized().dot(xf_right.basis.z.normalized()), 1.0),
 		"det=%.6f origin=%s want=%s" % [xf_zero.basis.determinant(), xf_zero.origin, want_origin])
-	# Dedicated Bolts.fire() zero-dir guard: normalizes to Vector3.FORWARD with unit orthonormal axes and advances on step().
 	var bolts := Bolts.new()
 	root.add_child(bolts)
 	bolts.setup()
@@ -275,9 +241,6 @@ func _check_bolts() -> void:
 		and absf(stored_right.dot(stored_up)) < 1e-5 and moved_to.distance_to(Vector3(0.0, 2.0, -0.5)) < 0.01,
 		"dir=%s right=%s up=%s moved_to=%s" % [stored_dir, stored_right, stored_up, moved_to])
 	bolts.clear()
-	# Broad-phase weak point safety with a SLOW bolt (0.5 m per tick):
-	# Enemy body sits at (0, 2, -10) (radius 0.8, inner 0.2 -> naive body-only cutoff = 0.5 + 0.8 + 0.25 + 0.2 + 0.5 = 2.25 m).
-	# Weak point sits 5 m right at (5, 2, -10), and bolt starts at (5, 2, -9.8) (distance to body centre = 5.004 m > 2.25 m!).
 	var near_enemy := FakeEnemy.new()
 	root.add_child(near_enemy)
 	near_enemy.global_position = Vector3(0.0, 2.0, -10.0)
@@ -307,8 +270,6 @@ func _check_bolts() -> void:
 	bolts.free()
 
 
-# --- 4. ElementField pooling, caps & AABB early-out --------------------------------------
-
 func _check_element_field() -> void:
 	var field := ElementField.new()
 	root.add_child(field)
@@ -326,7 +287,6 @@ func _check_element_field() -> void:
 		and (r1.mesh as TorusMesh).rings == 24 and (r1.mesh as TorusMesh).ring_segments == 8,
 		"same_mesh=%s same_mat=%s rings=%d segs=%d" % [is_same(r1.mesh, r2.mesh), is_same(r1.material_override, r2.material_override),
 			(r1.mesh as TorusMesh).rings, (r1.mesh as TorusMesh).ring_segments])
-	# Cones share mesh and material, respect MAX_PUFFS, and aim world-space forward along diagonal dir.
 	var diag := Vector3(1.0, 0.0, 1.0).normalized()
 	var c1: MeshInstance3D = field._draw_cone({"at": Vector3.ZERO, "dir": Vector3.FORWARD, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
 	var c2: MeshInstance3D = field._draw_cone({"at": Vector3.RIGHT * 3.0, "dir": diag, "length": ElementField.SHARD_CONE_LENGTH, "half_angle": deg_to_rad(ElementField.SHARD_CONE_DEG)})
@@ -337,7 +297,6 @@ func _check_element_field() -> void:
 		and world_dir_c2.distance_to(diag) < 0.001,
 		"same_mesh=%s same_mat=%s puffs=%d world_dir=%s want=%s" % [is_same(c1.mesh, c2.mesh), is_same(c1.material_override, c2.material_override),
 			(field.get("_puffs") as Array).size(), world_dir_c2, diag])
-	# Shards capped at MAX_SHARDS under 20 rapid bursts without freeing earlier bursts.
 	field.shard_burst(Vector3.ZERO)
 	var first_shard: Node3D = (field.get("_shards") as Array)[0]["node"]
 	for i in range(1, 20):
@@ -346,7 +305,6 @@ func _check_element_field() -> void:
 	_t.check("ElementField enforces MAX_SHARDS by dropping overflow without freeing earlier bursts",
 		shards.size() == ElementField.MAX_SHARDS and is_instance_valid(first_shard) and not first_shard.is_queued_for_deletion(),
 		"shards=%d cap=%d first_alive=%s" % [shards.size(), ElementField.MAX_SHARDS, is_instance_valid(first_shard) and not first_shard.is_queued_for_deletion()])
-	# AABB early-out in detonate_crossed_slabs: miss far slab, hit crossed slab.
 	field.register_material("water", func(_p: Vector3) -> Dictionary: return {"surface_y": 0.0})
 	field.apply("frost", Vector3(100.0, 0.0, 100.0), "test")
 	var miss: Dictionary = field.detonate_crossed_slabs(Vector3.ZERO, Vector3(0.0, 0.0, -10.0), Vector3.FORWARD, Vector3(0.0, 0.0, -50.0), 1.0)
@@ -357,8 +315,6 @@ func _check_element_field() -> void:
 	field.clear()
 	field.free()
 
-
-# --- 5. Sticky.is_idle() seam & KestKit idle skip / log hygiene --------------------------
 
 func _check_kest_kit() -> void:
 	var kest = _game.combat.ultimate
@@ -371,7 +327,6 @@ func _check_kest_kit() -> void:
 	_t.check("KestKit.clear_payloads clears roll_log and volley_log",
 		kest.roll_log.is_empty() and kest.volley_log.is_empty(),
 		"roll=%d volley=%d" % [kest.roll_log.size(), kest.volley_log.size()])
-	# Sticky.is_idle() transitions cleanly for live charges AND evicted charges with 0 live charges.
 	var sticky := Sticky.new()
 	root.add_child(sticky)
 	var ledger := Devices.new()
@@ -383,7 +338,6 @@ func _check_kest_kit() -> void:
 	var busy_live := not sticky.is_idle()
 	for c in sticky.charges.duplicate():
 		sticky.take(c)
-	# charges is now empty, but the cap-evicted charge is still queued to detonate -> NOT idle!
 	var busy_evicted := sticky.charges.is_empty() and not sticky.is_idle()
 	var popped: Array = sticky.step(DT, null, [])
 	var idle_after := sticky.is_idle()
@@ -392,7 +346,6 @@ func _check_kest_kit() -> void:
 		"start=%s live=%s evicted_busy=%s popped=%d after=%s" % [idle_start, busy_live, busy_evicted, popped.size(), idle_after])
 	sticky.clear()
 	sticky.free()
-	# KestKit._step_payloads drains a pending evicted payload even when charges is empty.
 	var evicted_charge := {"pos": _game.player.ball_position() + Vector3.RIGHT * 20.0, "damage": 10.0, "radius": 2.0, "crit": false, "mini": true}
 	(kest.payloads.get("_evicted") as Array).append(evicted_charge)
 	var kest_busy_before: bool = kest.payloads.charges.is_empty() and not kest.payloads.is_idle()
@@ -402,10 +355,7 @@ func _check_kest_kit() -> void:
 		"busy_before=%s idle_after=%s" % [kest_busy_before, kest.payloads.is_idle()])
 
 
-# --- 6. Destructibles dead-enemy guard, live cruise & scrapless --------------------------
-
 func _check_destructibles() -> void:
-	# (a) Dead-enemy guard mid-_shrapnel + planted control.
 	var e1 := FakeEnemy.new()
 	var e2 := FakeEnemy.new()
 	root.add_child(e1)
@@ -421,7 +371,6 @@ func _check_destructibles() -> void:
 	_t.check("Destructibles._shrapnel skips enemy killed mid-loop",
 		fc.struck == [e1] and e2.knocks == 0 and mod.shrapnel_hits() == 1,
 		"struck=%d e2_knocks=%d hits=%d" % [fc.struck.size(), e2.knocks, mod.shrapnel_hits()])
-	# Planted control: both enemies alive -> both struck.
 	e2.dead = false
 	fc.struck.clear()
 	var mod_ctrl := Destructibles.new()
@@ -438,7 +387,6 @@ func _check_destructibles() -> void:
 	e1.free()
 	e2.free()
 
-	# (b) Live tuning.f("cruise") mid-stage upgrade.
 	var tuning := FakeTuning.new()
 	tuning.cruise = 10.0
 	var live_mod := Destructibles.new()
@@ -446,7 +394,6 @@ func _check_destructibles() -> void:
 		{"id": "t2a", "tier": 2, "at": [0.0, 1.0, -5.0], "size": [1.0, 2.0, 1.0]},
 		{"id": "t2b", "tier": 2, "at": [20.0, 1.0, -5.0], "size": [1.0, 2.0, 1.0]},
 	], {"root": root, "no_visuals": true, "tuning": tuning})
-	# Upgrade cruise mid-stage from 10 to 20 -> tier 2 bar rises from 8.5 to 17.0!
 	tuning.cruise = 20.0
 	live_mod.on_ball(Vector3(0.0, 1.0, -2.5), Vector3(0.0, 0.0, -14.0), 2, DT)
 	var held_at_14 := live_mod.state_of("t2a") == "intact"
@@ -458,7 +405,6 @@ func _check_destructibles() -> void:
 	live_mod.teardown()
 	live_mod.free()
 
-	# (c) scrapless() guard + planted control.
 	var fb := FakeBuild.new()
 	fb.is_scrapless = true
 	var fs := FakeScrap.new()
@@ -479,8 +425,6 @@ func _check_destructibles() -> void:
 	sc_mod.teardown()
 	sc_mod.free()
 
-
-# --- 7. Audio & Juice log caps, cue_log_total/cues_since & per-run/stage cleanup ---------
 
 func _check_audio_and_juice() -> void:
 	var juice = _game.presentation.juice

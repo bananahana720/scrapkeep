@@ -1,12 +1,5 @@
 extends SceneTree
 
-# W45-B2 U5 (design-v3/ABILITY-MUTATIONS.md sections 5 A and 8): the remembered cannon's two World 1 kit swaps.
-# Walking Lane swaps the weapon to cannon_lane_walk, which fires through cannon_lane's pattern and walks a
-# second lane within 2 s up to 6 m further from where the first ended; the chain is two links, so a third
-# call starts fresh. Rush Wake swaps the smash to cannon_rush_wake, which keeps the rush flavour and lays one
-# half-damage item_proc lane back along the rush's travel line, never another. Neither touches the ball's
-# velocity. Each rule carries a planted control.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -90,8 +83,6 @@ func _noop() -> void:
 	pass
 
 
-# --- the data: both relics, the words, the offer ---------------------------------------
-
 func _check_table() -> void:
 	_t.eq("the table validates", Relics.validate(), [])
 	for id in ["walking_lane", "rush_wake"]:
@@ -121,7 +112,6 @@ func _check_table() -> void:
 	_t.check("neither is offered to another pilot", not Relics.fits("walking_lane", "tarn") and not Relics.fits("rush_wake", "tally"), "")
 	_t.check("a held smash relic hides only its own slot", "walking_lane" in Relics.eligible("remembered_cannon", {AbilityState.SMASH: "rush_wake"})
 		and not "rush_wake" in Relics.eligible("remembered_cannon", {AbilityState.SMASH: "rush_wake"}), "one relic per held slot")
-	# Planted controls: each of these must be refused.
 	var ultimate: Dictionary = Relics.ROWS.duplicate(true)
 	ultimate["walking_lane"]["slot"] = "ultimate"
 	var wordy: Dictionary = Relics.ROWS.duplicate(true)
@@ -133,8 +123,6 @@ func _check_table() -> void:
 	_t.check("planted swap in the wrong slot is refused", not Relics.validate(wrong_slot).is_empty(), str(Relics.validate(wrong_slot)))
 
 
-# Proc depth 1: only the player's own landing lays a wake; the wake lane (item_proc) never does. The
-# planted control gives the wake lane the landing tag and the one-per-cause count runs away.
 func _check_proc_guard() -> void:
 	_t.check("a rush landing lays a wake", CannonKit.wake_follows("drop_or_slam", "cannon_rush_wake"), "")
 	_t.check("an item_proc lane lays none", not CannonKit.wake_follows("item_proc", "cannon_rush_wake"), "")
@@ -159,8 +147,6 @@ func _wakes_after(depth: int, tag: String) -> int:
 		source = tag
 	return wakes
 
-
-# --- the running game ------------------------------------------------------------------
 
 func _as_cannon() -> void:
 	var def: Resource = ClassDef.by_id("remembered_cannon")
@@ -208,7 +194,6 @@ func _end_of(h) -> Vector3:
 	return h.centre + h.heading * h.length
 
 
-# The lanes the cannon has committed so far, in order.
 func _lanes(source: String = "") -> Array:
 	return _combat.cannon._cannon.filter(func(e): return e["family"] == "lane" and (source == "" or e["source"] == source))
 
@@ -218,14 +203,11 @@ func _fire_walk() -> Dictionary:
 	return _combat.cannon._cannon.back()
 
 
-# --- Walking Lane -----------------------------------------------------------------------
-
 func _check_walk_resolves() -> void:
 	_equip_walk()
 	var raw: String = _player.abilities.id_of(AbilityState.WEAPON)
 	_t.eq("the slot holds cannon_lane_walk", raw, "cannon_lane_walk")
 	_t.eq("it fires as cannon_lane", _combat.active_weapon(), "cannon_lane")
-	# Planted control: the raw swapped id has no pattern, so a lookup that skipped the resolution fires nothing.
 	_t.check("an unresolved cannon_lane_walk would not fire", not _combat._patterns.has(raw) and _combat._patterns.has(_combat.active_weapon()),
 		"patterns hold cannon_lane_walk: %s" % _combat._patterns.has(raw))
 	_t.eq("the walking row is a lane weapon", _player.abilities.cap(AbilityState.WEAPON, "family", ""), "lane")
@@ -259,7 +241,6 @@ func _check_walk_chain() -> void:
 		second["source"] == "weapon" and h2.warn_seconds >= Hazard.MIN_WARN and h2.color == ClassDef.CANNON_COLOR and h2.color != Palette.HAZARD
 		and _lanes().size() == 2, "%d lanes" % _lanes().size())
 	_t.check("the walk resets after two links", _combat.cannon._walk.is_empty(), str(_combat.cannon._walk))
-	# The third call starts fresh at the ball. Planted control: an un-reset walk would extend from link 2's end.
 	var end2 := _end_of(h2)
 	_combat._clock += 0.5
 	_t.check("planted: an un-reset walk would extend a third call past link 2",
@@ -354,7 +335,6 @@ func _check_walk_plain() -> void:
 	_t.check("and keeps no link", _combat.cannon._walk.is_empty(), str(_combat.cannon._walk))
 
 
-# A stage entry, an attempt and a run start leave no walk or wake behind.
 func _check_walk_reset() -> void:
 	_equip_walk()
 	_fire_walk()
@@ -373,7 +353,6 @@ func _check_walk_reset() -> void:
 		"walk %s, wake %s" % [_combat.cannon._walk, _combat.cannon._wake])
 
 
-# End to end: press-hold-release fire through the real tick fires cannon_lane's pattern.
 func _live_start() -> void:
 	_equip_walk()
 	_shots.clear()
@@ -392,8 +371,6 @@ func _check_live() -> void:
 	_t.eq("every shot is a committed lane", _lanes("weapon").size(), _combat.volleys - _fired_before)
 
 
-# --- Rush Wake --------------------------------------------------------------------------
-
 func _check_wake_row() -> void:
 	_equip_wake()
 	_t.eq("rush_wake keeps the rush flavour", _player.kit.smash_flavour, "rush")
@@ -401,7 +378,6 @@ func _check_wake_row() -> void:
 	_t.eq("the slot holds cannon_rush_wake", _player.abilities.id_of(AbilityState.SMASH), "cannon_rush_wake")
 
 
-# A slam from A lands at B: the rush ring and one half-damage lane back toward A.
 func _check_wake_lane() -> void:
 	_equip_wake()
 	var velocity: Vector3 = _player.state.velocity
@@ -433,7 +409,6 @@ func _check_wake_lane() -> void:
 	_t.check("the start is spent", _combat.cannon._wake.is_empty(), str(_combat.cannon._wake))
 	_t.check("the wake never opens a walk", _combat.cannon._walk.is_empty(), str(_combat.cannon._walk))
 	_t.check("the ball's velocity is untouched", _player.state.velocity == velocity, "%s vs %s" % [_player.state.velocity, velocity])
-	# One repeat only: striking the wake lays nothing, and the item_proc lane is no landing.
 	var count: int = _combat.cannon._cannon.size()
 	var enemy: Node3D = _combat.spawn_enemy("chaser", _flat(landing) + travel * 4.0 + Vector3.UP * (landing.y + 1.0))
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
@@ -447,16 +422,13 @@ func _check_wake_lane() -> void:
 func _check_wake_edges() -> void:
 	_equip_wake()
 	var landing: Vector3 = _combat.floor_at(_player.ball_position() + Vector3.UP)
-	# No recorded start: nothing laid.
 	_combat.cannon.on_cannon_slammed(landing, 1.0, 1.0)
 	_t.eq("a landing with no recorded slam lays only the rush", _combat.cannon._cannon.map(func(e): return e["family"]), ["rush"])
-	# A start gone stale: nothing laid.
 	_combat.cannon.free_cannon()
 	_combat.cannon._wake = {"from": landing + Vector3(9.0, 0.0, 0.0), "until": _combat._clock - 0.1}
 	_combat.cannon.on_cannon_slammed(landing, 1.0, 1.0)
 	_t.eq("a stale start lays only the rush", _combat.cannon._cannon.map(func(e): return e["family"]), ["rush"])
 	_t.check("and is dropped", _combat.cannon._wake.is_empty(), str(_combat.cannon._wake))
-	# A straight drop: the lane goes back along the aim.
 	_combat.cannon.free_cannon()
 	_player.kit.slamming = true
 	_combat.cannon._track_wake()
@@ -467,7 +439,6 @@ func _check_wake_edges() -> void:
 	var lanes := _lanes("item_proc")
 	_t.check("a straight drop lays its wake back along the aim", lanes.size() == 1 and _lane(lanes[0]).heading.dot(-_combat.aim_heading()) > 0.9999,
 		"%d lanes" % lanes.size())
-	# A later slam overwrites a slam that never landed.
 	_combat.cannon.free_cannon()
 	_player.kit.slamming = true
 	_combat.cannon._track_wake()
@@ -479,7 +450,6 @@ func _check_wake_edges() -> void:
 	_combat.cannon._track_wake()
 	_t.check("a new slam replaces one that never landed", _flat(_combat.cannon._wake["from"]).distance_to(_flat(first)) > 4.0, "%s vs %s" % [_combat.cannon._wake["from"], first])
 	_player.kit.slamming = false
-	# Planted control: the landing event of a depth-2 chain would lay a second lane; the guard stops it.
 	_combat.cannon.free_cannon()
 	_combat.cannon._wake = {"from": landing + Vector3(9.0, 0.0, 0.0), "until": INF}
 	_combat.cannon.on_cannon_slammed(landing, 1.0, 1.0)
@@ -489,7 +459,6 @@ func _check_wake_edges() -> void:
 	_t.eq("a second landing on the spent start lays no second wake", _lanes("item_proc").size(), 1)
 
 
-# The plain rush lays no trailing lane, and the row never walks a weapon lane.
 func _check_wake_plain() -> void:
 	_as_cannon()
 	_t.eq("an unswapped cannon smash is cannon_rush", _player.abilities.id_of(AbilityState.SMASH), "cannon_rush")
@@ -501,7 +470,6 @@ func _check_wake_plain() -> void:
 	_player.kit.slamming = false
 	_combat.cannon.on_cannon_slammed(landing, 1.0, 1.0)
 	_t.eq("the plain rush lays only its ring", _combat.cannon._cannon.map(func(e): return e["family"]), ["rush"])
-	# Planted control: forcing a start on the plain rush still lays nothing, since the row carries no mutation.
 	_combat.cannon.free_cannon()
 	_combat.cannon._wake = {"from": start, "until": INF}
 	_combat.cannon.on_cannon_slammed(landing, 1.0, 1.0)

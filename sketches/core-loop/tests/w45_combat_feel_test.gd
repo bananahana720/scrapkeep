@@ -16,22 +16,10 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Capture := preload("res://tools/press_latency_capture.gd")
 
-# W45 P2 combat weight. Four feel facts, each with a planted control that must not land:
-#   A. juice.gd lands the Warden's posture edges and a boss's fall through Rows.weigh: a chunk heavy, a
-#      stagger and the breaking chunk massive (55 ms, shake 0.4), a boss climax (60 ms, shake 0.5), each inside
-#      the one stop budget, MAX_STOP and SHAKE_CAP; a reading with no edge, and a fact with no weight, land nothing.
-#   B. world.gd publishes the stage Warden's chunk phases on fight_phase_changed once each, and audio.gd answers
-#      a later Warden phase on the band without moving a mini-boss's anthem; a repeated chunk publishes nothing.
-#   C. destructibles.gd sends one world_fact("piece_shattered") per break, plays its family's sound at the break's
-#      point and lands its tier's weight: tiers 1 and 2 no stop, tier 3 under tier 4, all inside the budget.
-#   D. ball_rules.gd holds a boost pressed 0.08 s before its cooldown ends and fires it on the first legal tick,
-#      with the same impulse and cooldown; one pressed 0.25 s before is spent.
-
 const STEP := 1.0 / 90.0
 const SIZES := {1: Vector3(1.0, 1.0, 1.0), 2: Vector3(1.4, 1.4, 1.4), 3: Vector3(2.0, 1.6, 2.0), 4: Vector3(2.6, 2.0, 2.6), 5: Vector3(3.2, 2.6, 3.2)}
 
 
-# The posture body the bus's other listeners read (run_log, machine_fx, ultimate): chunks, glances, a kind.
 class FakeWarden extends Node3D:
 	var chunks := BossPosture.CHUNKS
 	var kind := "warden"
@@ -88,7 +76,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# Flushes the frame's juice and returns the stops sent since `from`.
 func _flush_since(from: int) -> Array:
 	juice.flush()
 	return sent.slice(from)
@@ -98,8 +85,6 @@ func _fresh() -> int:
 	juice.hit_stops.reset()
 	return sent.size()
 
-
-# --- A. posture and boss weight ---
 
 func _posture_and_boss() -> void:
 	var warden := FakeWarden.new()
@@ -132,7 +117,6 @@ func _posture_and_boss() -> void:
 	events.posture_changed.emit(warden, 1.0, true)
 	t.eq("A control: the same staggered reading again lands nothing", _flush_since(from), [])
 
-	# A stagger right after a strike's stop is inside the gap: the budget refuses it rather than stack.
 	from = _fresh()
 	juice.request_hit_stop(0.03, "test")
 	warden.chunks = 2
@@ -141,7 +125,6 @@ func _posture_and_boss() -> void:
 	var gated := _flush_since(from)
 	t.check("A: a weighed stop inside the stop gap is refused, not stacked", gated.size() == 1 and is_equal_approx(gated[0], 0.03), str(gated))
 
-	# A ram and the stagger it opens in one frame are one stop: the larger, never two.
 	from = _fresh()
 	events.posture_changed.emit(warden, 0.2, false)
 	warden.chunks = 1
@@ -169,7 +152,6 @@ func _posture_and_boss() -> void:
 	var faint := Rows.weigh("boss_defeated", {"strength": 0.0})
 	t.check("A control: a zero-strength climax shakes and kicks nothing", faint.shake == 0.0 and faint.kick == 0.0, str([faint.shake, faint.kick]))
 
-	# Within one second the budget never passes STOP_BUDGET_MS, however many breaks ask.
 	juice.hit_stops.reset()
 	var spent_from: int = juice.hit_stops.entries.size()
 	for i in 6:
@@ -185,8 +167,6 @@ func _posture_and_boss() -> void:
 	warden.queue_free()
 	await _frames(2)
 
-
-# --- B. Warden phases on the bus, and the band's answer ---
 
 func _warden_phases() -> void:
 	var events = game.events
@@ -227,7 +207,6 @@ func _warden_phases() -> void:
 
 	var rows: Array = audio.cue_log.filter(func(r): return r is Array and r.size() > 2 and r[0] == "fight_phase_changed")
 	t.check("B: audio answers each later Warden phase on the band", rows.size() == 3 and rows.all(func(r): return r[1] == "warden" and r[2] == "phase"), str(rows))
-	# A planted mini-boss moment: the Warden's phase leaves its anthem, a mini-boss's own turn moves it.
 	var tune_check: Callable = audio.tune_available
 	audio.tune_available = func(_id: String) -> bool: return true
 	audio._moments.append({"id": "miniboss", "kind": "miniboss", "key": "w45_probe", "seq": 0, "until": -1})
@@ -242,8 +221,6 @@ func _warden_phases() -> void:
 	warden.queue_free()
 	await _frames(2)
 
-
-# --- C. destructible breaks ---
 
 func _rows(count: int, tier_of: Callable) -> Array:
 	var rows: Array = []
@@ -312,7 +289,6 @@ func _shatter_juice() -> void:
 	var crunch := _flush_since(from)
 	t.check("C: a tier 4 break sends its heavy stop as piece_shattered", crunch.size() == 1 and is_equal_approx(crunch[0] * 1000.0, Juice.shatter_weight(4).stop_ms) and juice.hit_stops.entries.back()[2] == "piece_shattered", str(crunch))
 
-	# The game's wiring: a module built with the game's ctx finds the game's juice and audio itself.
 	var heard_from: int = game.presentation.audio.cue_log_total
 	var mod: Node3D = Destructibles.new()
 	var base: Vector3 = game.player.ball_position() + Vector3(30.0, 0.0, 30.0)
@@ -337,10 +313,6 @@ func _shatter_juice() -> void:
 	await _frames(2)
 
 
-# --- D. the boost buffer ---
-
-# Ticks the rules the way the ball does (timers, then the boost) for `seconds`, pressing on the first tick.
-# Returns [seconds into the run it fired or -1, the impulse, the cooldown it set].
 func _boost_run(cooldown_left: float, seconds: float, press := true) -> Array:
 	var state := BallState.new()
 	var tuning := Tuning.new()
@@ -379,8 +351,6 @@ func _boost_buffer() -> void:
 
 
 func _boost_shift_live() -> void:
-	# Live keyboard Shift path on player_ball._read_shift(): a Shift press inside BOOST_BUFFER
-	# forwards to boost_pressed with no cooldown refusal; outside the window refuses cleanly.
 	var fails: Array = []
 	var on_fail := func(verb: String, reason: String, _at: Vector3) -> void: fails.append([verb, reason])
 	game.ctx.events.verb_failed.connect(on_fail)
@@ -412,8 +382,6 @@ func _boost_shift_live() -> void:
 	t.check("D control: live Shift past BOOST_BUFFER refuses with cooldown", not out_win_pressed and out_win_fails == [["boost", "cooldown"]],
 		"pressed %s, fails %s" % [out_win_pressed, out_win_fails])
 
-
-# --- the payoff verbs' latency cases ---
 
 func _latency_cases() -> void:
 	var by_name := {}
