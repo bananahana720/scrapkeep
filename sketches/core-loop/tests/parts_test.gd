@@ -143,7 +143,7 @@ func _check_tread_plating() -> void:
 
 func _check_long_spool() -> void:
 	_set_parts([])
-	_combat.micro_mutations.reset(true)
+	_combat.micro_mutations.reset()
 	_game.ctx.events.grapple_released.emit()
 	_t.check("spool_control_no_surge", is_equal_approx(_combat.micro_mutations.air_steer_surge_left(), 0.0),
 		"surge=%.3f" % _combat.micro_mutations.air_steer_surge_left())
@@ -171,7 +171,7 @@ func _check_dash_vane() -> void:
 	_player.state.grounded = false
 
 	_set_parts([])
-	_combat.micro_mutations.reset(true)
+	_combat.micro_mutations.reset()
 	var shell_ctrl := Projectile.new()
 	_game.ctx.root.add_child(shell_ctrl)
 	shell_ctrl.setup(_player, _combat.ground, _game.ctx.root, Callable(_game.ctx.flow, "in_play"),
@@ -209,7 +209,7 @@ func _check_loose_trigger() -> void:
 	_t.check("rivet_has_window", orig_span > 0.0, "orig_w=%s" % orig_w)
 
 	_set_parts([])
-	_combat.micro_mutations.reset(true)
+	_combat.micro_mutations.reset()
 	_combat.micro_mutations.step_cadence_micro(weapon, pat, [{"kind": WeaponDriver.SHOT_BEAT_3}])
 	var ctrl_w: Vector2 = _combat.active_window_range()
 	_t.check("loose_trigger_control_unextended",
@@ -273,7 +273,7 @@ func _check_long_barrel() -> void:
 
 func _check_boost_coil() -> void:
 	_set_parts([])
-	_combat.micro_mutations.reset(true)
+	_combat.micro_mutations.reset()
 	var full_cd: float = _player.tuning.boost_cooldown()
 	_player.state.boost_cooldown = full_cd
 	_game.ctx.events.boosted.emit(Vector3.FORWARD)

@@ -463,7 +463,7 @@ func setup(ctx_ref) -> void:
 		_pike_count = 0
 		_pike_last = -INF
 		_clear_verb_items()
-		micro_mutations.reset(true)
+		micro_mutations.reset()
 		grapple_muts.reset_grapple_muts_state(true)
 		hero_hooks.reset()
 		_reset_w47_h2_state()
@@ -1741,8 +1741,6 @@ func _fire(weapon: String, source := "weapon", shot_desc := {}) -> void:
 		if hfx != null:
 			hfx.add_rivet_hot_tracer(muzzle, aim["to"])
 		effects.beam(muzzle, aim["to"], Palette.COPPER, 0.16)
-	if ricochet_carve:
-		micro_mutations.note_cross("ricochet_canyon")
 	if source == "weapon" and breaks_props and weapon == Weapons.CLAW_SWEEP:
 		ctx.break_props(muzzle + forward * (reach * 0.5), reach * 0.5, weapon)
 	var beat3_lunge := false
@@ -4248,7 +4246,7 @@ func _start_attempt() -> void:
 	_pike_count = 0
 	_pike_last = -INF
 	_clear_verb_items()
-	micro_mutations.reset(true)
+	micro_mutations.reset()
 	grapple_muts.reset_grapple_muts_state(true)
 	hero_hooks.reset()
 	_reset_w47_h2_state()

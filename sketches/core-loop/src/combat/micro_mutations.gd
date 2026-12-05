@@ -24,7 +24,6 @@ var _pendulum_swing_origin := Vector3.INF
 var _thermobaric_pins := {}
 var _pulled_recent := {}
 var _gravity_ledger_ready_at := -INF
-var _cross_counts := {}
 
 
 func setup(ctx_ref, combat_ref) -> void:
@@ -33,7 +32,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	name = "MicroMutations"
 
 
-func reset(clear_counts := false) -> void:
+func reset() -> void:
 	_air_steer_surge_left = 0.0
 	air_dash_bat_left = 0.0
 	_boost_active_left = 0.0
@@ -46,8 +45,6 @@ func reset(clear_counts := false) -> void:
 	_thermobaric_pins.clear()
 	_pulled_recent.clear()
 	_gravity_ledger_ready_at = -INF
-	if clear_counts:
-		_cross_counts.clear()
 	assert(_pendulum_zapped.is_empty() and _thermobaric_pins.is_empty() and _pulled_recent.is_empty())
 
 
@@ -94,10 +91,6 @@ func has_cross_synergy(id: String, extra := {}) -> bool:
 	return Synergies.cross_system_awake(id, ctx.run.parts, OrbitalSatellites.part_synergy_info, context)
 
 
-func cross_synergy_count(id: String) -> int:
-	return int(_cross_counts.get(id, 0))
-
-
 func air_steer_surge_left() -> float:
 	return _air_steer_surge_left
 
@@ -110,10 +103,6 @@ static func extended_window(base: Vector2, extend_frac: float) -> Vector2:
 	if base.y <= base.x or extend_frac <= 0.0:
 		return base
 	return Vector2(base.x, base.y + (base.y - base.x) * extend_frac)
-
-
-func note_cross(id: String) -> void:
-	_cross_counts[id] = int(_cross_counts.get(id, 0)) + 1
 
 
 func stamp_ricochet_canyon(rec: Dictionary, rc_row: Dictionary) -> void:
@@ -239,7 +228,6 @@ func on_world_fact_w47(kind: String, at: Vector3) -> void:
 		ctx.player.state.boost_cooldown = 0.0
 		if ctx.player.abilities != null:
 			ctx.player.abilities.grant(AbilityState.MOVEMENT)
-		note_cross("demolition_derby")
 
 
 func step_cross_synergies(_delta: float, enemies: Array) -> void:
@@ -292,9 +280,6 @@ func _step_pendulum_tesla(enemies: Array) -> void:
 				combat.refund_special(abilities, sp_cd * share)
 			else:
 				combat.grant_special(abilities)
-		note_cross("pendulum_tesla")
-	elif zapped_now > 0:
-		note_cross("pendulum_tesla")
 
 
 func on_thermobaric_slammed(at: Vector3, strength: float, _flatness: float) -> void:
@@ -347,7 +332,6 @@ func on_thermobaric_slammed(at: Vector3, strength: float, _flatness: float) -> v
 		launched += 1
 	if launched > 0:
 		combat.effects.ring(at, launch_r, color)
-		note_cross("thermobaric_dunk")
 
 
 func _step_thermobaric_pins(enemies: Array) -> void:
@@ -383,7 +367,6 @@ func _step_thermobaric_pins(enemies: Array) -> void:
 			if other.global_position.distance_to(pos) > det_r:
 				continue
 			combat.deal_hit(other, combat.SYNERGY, det_dmg, other.global_position - pos, 8.0, "", "item_proc", "proc")
-		note_cross("thermobaric_dunk")
 
 
 func check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
@@ -424,7 +407,6 @@ func check_gravity_ledger(centre: Vector3, pulled_enemies: Array) -> void:
 	if ctx.build != null and ctx.build.get("scrap") != null and ctx.build.scrap.has_method("drop_cogs") \
 			and (ctx.flow == null or ctx.flow.in_stage()):
 		ctx.build.scrap.drop_cogs(mid, cogs)
-	note_cross("gravity_ledger")
 
 
 func on_consumable_used(consumable_id: String, at := Vector3.INF) -> Dictionary:
@@ -450,5 +432,4 @@ func on_consumable_used(consumable_id: String, at := Vector3.INF) -> Dictionary:
 		"radius": radius,
 		"at": pos,
 	}
-	note_cross("catalyst_cartridge")
 	return result

@@ -107,7 +107,6 @@ var _rail_sparks: Array = []
 var _snares: Array = []
 
 var last_swap := {}
-var swap_counts := {}
 
 
 static func voltaic_follows(source: String, mutation: String, blazing: bool) -> bool:
@@ -200,7 +199,6 @@ func reset(clear_counts := false) -> void:
 	_snares.clear()
 	if clear_counts:
 		last_swap = {}
-		swap_counts.clear()
 
 
 func augers() -> Array:
@@ -224,7 +222,6 @@ func mortars() -> Array:
 
 
 func _record(id: String, detail: Dictionary) -> void:
-	swap_counts[id] = int(swap_counts.get(id, 0)) + 1
 	last_swap = detail.duplicate(true)
 	last_swap["id"] = id
 

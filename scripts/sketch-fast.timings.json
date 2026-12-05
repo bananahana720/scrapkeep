@@ -955,7 +955,7 @@
     "tests/presentation_music_test.gd": 3500,
     "tests/presentation_near_miss_test.gd": 5200,
     "tests/presentation_opening_bake_test.gd": 11800,
-    "tests/presentation_random_guard_test.gd": 166500,
+    "tests/presentation_random_guard_test.gd": 131100,
     "tests/presentation_random_lint_test.gd": 400,
     "tests/presentation_retry_test.gd": 13000,
     "tests/presentation_rows_test.gd": 12700,
