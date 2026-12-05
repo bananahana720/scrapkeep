@@ -50,6 +50,7 @@ describe("antigravity-hooks", { concurrency: CONCURRENCY }, () => {
       "gh api repos/owner/repo",
       "gh repo view owner/repo",
       "gh api --version",
+      "/usr/local/bin/gh api repos/owner/repo",
       "git push origin main && gh api repos/owner/repo",
       "rm -rf ~/.local/share/godot/app_userdata/core-loop/save.json",
     ]) {
