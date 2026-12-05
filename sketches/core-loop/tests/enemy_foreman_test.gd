@@ -5,6 +5,15 @@ const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
 const T := preload("res://tests/support/t.gd")
+const Roster := preload("res://src/combat/roster.gd")
+
+
+class KindStub extends Node:
+	var kind := ""
+
+	func is_dead() -> bool:
+		return false
+
 
 var game
 var t := T.new("enemy_foreman_test")
@@ -125,5 +134,20 @@ func _run() -> void:
 	lead.take_damage(1.0e6)
 	t.check("a lone Foreman's death clocks nobody out", not AttackBudget.clocked_out(other))
 	_clear()
+	_crew_kinds()
 
 	quit(t.verdict())
+
+
+func _crew_kinds() -> void:
+	var foreman = Foreman.new()
+	var stub := KindStub.new()
+	for kind in ["foreman", "warden", "vault", "miniboss", "rogue_crane", "rogue_skip", "rogue_tender"]:
+		stub.kind = kind
+		t.check("a Foreman never crews a %s" % kind, not foreman._crewable(stub))
+	for kind in ["chaser", "brindle_hull"]:
+		stub.kind = kind
+		t.check("a Foreman crews a %s" % kind, foreman._crewable(stub))
+	t.check("brindle_hull is a boss piece, which the ordinary-kind test refuses", Roster.is_boss_piece("brindle_hull"))
+	stub.free()
+	foreman.free()

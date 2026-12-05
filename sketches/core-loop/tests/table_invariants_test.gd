@@ -14,6 +14,7 @@ const ShiftBoard := preload("res://src/core/shift_board.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -113,6 +114,9 @@ func _rogues_are_bosses() -> void:
 	for id in Rogue.ROWS:
 		_t.check("rogue %s counts as a boss for elements" % id, id in Elements.BOSS_KINDS)
 		_t.check("rogue %s has a death-line name" % id, DeathCause.ROGUES.has(id))
+		_t.check("rogue %s is always rescued from a ring-out" % id, id in Enemy.RING_OUT_KEPT)
+		_t.check("rogue %s is not an ordinary kind" % id, not Enemy.is_ordinary_kind(id))
+	_t.check("the rogue rows are not empty", not Rogue.ROWS.is_empty())
 	_t.eq("death-line rogue names match the rogue rows", DeathCause.ROGUES.size(), Rogue.ROWS.size())
 
 

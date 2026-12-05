@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const DT := 1.0 / 60.0
 const SHELF := Vector3(-45.0, 122.0, 6.0)
 var _t := T.new("tarn_claw_drag_test")
-var _expected_checks := 32
+var _expected_checks := 40
 var _game
 var _player
 var _combat
@@ -236,4 +236,34 @@ func _run() -> void:
 	_t.eq("Warden never moves", warden.global_position, before)
 	_t.eq("Warden gets no mark", _combat._clamped.has(warden.get_instance_id()), false)
 	_t.near("Warden gets gun-bolt posture", warden.posture() - posture, gun_gain)
+	await _knock_cases()
 	_finish()
+
+
+func _knock_cases() -> void:
+	await _fresh()
+	var a := _enemy("chaser", 20.0)
+	a.set_physics_process(false)
+	_cast(a)
+	_t.check("the drag holds the chaser", _claw.drag.get("target") == a)
+	_claw.drag["bite"] = 0.0
+	a._knock = Vector3(0.0, 0.25, 0.0)
+	var to: Vector3 = _claw._arrival(a.global_position)
+	var aim := Vector3(to.x - a.global_position.x, 0.0, to.z - a.global_position.z).normalized()
+	_claw.step(DT)
+	_t.eq("a drag step keeps the lift", a._knock.y, 0.25)
+	_t.check("a drag step points the flat knock at the arrival point", Vector3(a._knock.x, 0.0, a._knock.z).normalized().dot(aim) > 0.999, str(a._knock))
+	a.global_position = _claw._arrival(a.global_position)
+	a._knock = Vector3(4.0, 0.25, 0.0)
+	_claw.step(DT)
+	_t.check("the arrival stops the flat knock", Vector3(a._knock.x, 0.0, a._knock.z).length() < 0.01, str(a._knock))
+	_t.eq("the arrival keeps the lift", a._knock.y, 0.25)
+
+	await _fresh()
+	var e := _enemy("chaser", 4.0)
+	e.set_physics_process(false)
+	_t.check("the clamp seizes the chaser", _claw.try_seize([e]) == e)
+	e._knock = Vector3(100.0, 50.0, 0.0)
+	_claw.try_seize([])
+	_t.check("the hurl drops the old lift", e._knock.y < 49.0, str(e._knock))
+	_t.check("the hurl drops the old flat knock", Vector3(e._knock.x, 0.0, e._knock.z).length() < 99.0, str(e._knock))
