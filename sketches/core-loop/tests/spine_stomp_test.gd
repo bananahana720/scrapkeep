@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# Real rigid contacts, no strike() shortcut: a ball dropped onto a target stomps it
-# with the speed it fell at, a ball rolling into one at cruise rams it with the speed
-# it rolled at, and a slam onto one reports the slam. The contact must be read from
-# the ball's motion before the solver bounced it.
-
 const DROP := 6.0
 const ROLL_SPEED := 12.0
 const ROLL_GAP := 10.0
@@ -59,8 +54,6 @@ func _physics_process(_delta: float) -> bool:
 		_next_case()
 		return false
 	_ticks += 1
-	# The slam is a fresh Ctrl press in the air: a brake held across a reset stays a
-	# brake (DESIGN-NOTES integration call 16).
 	if _case == "slam" and _ticks == 2:
 		_source.hold = {"brake_held": true}
 	var v: Vector3 = _game.player.state.velocity

@@ -12,18 +12,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Spillway roster (design-v3/SPILLWAY-ROSTER.md):
-# - tables: the dam names five packs and the flume six, both tables agree, both stages share
-#   the Spillway elite, and the three re-admitted kinds fight in world 1 only, each with a
-#   director card and a finite pack cost;
-# - soaked crews: the chaser, the hooker and the sluice flap read "wet" (arc 125%, nothing
-#   resisted); the jolt layer is dry;
-# - wind-ups: each re-admitted kind's row names a sound SfxBank can play;
-# - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker's
-#   tether snaps on a harpoon bite on world geometry ("hook"); a jolt layer's mat laid on
-#   standing water spreads WET_SPREAD wider; a boom tender pins a cruising ball in its lane, and
-#   a FAST ball bursts its floats instead, all five a strike. Each discovers its codex entry.
-
 const SPILLWAY := ["jolt_layer", "hooker", "ramp_flipper", "boom_tender"]
 const NEAR := Vector3(5.0, 0.0, 2.0)
 const OFFSET := Vector3(9.0, 0.0, 3.0)
@@ -40,7 +28,6 @@ var _started := false
 var _done := false
 
 
-# Stands in for combat's Ground under one jolt layer: everywhere is water.
 class WetGround:
 	extends RefCounted
 	var dry
@@ -122,7 +109,6 @@ func _physics_process(delta: float) -> bool:
 		_setup()
 		return false
 	_clock += delta
-	# The flap checks wait for the ball to settle on the park floor.
 	if _hooker == null:
 		if _game.player.state.on_floor() or _clock > LIMIT:
 			_flaps()
@@ -161,13 +147,10 @@ func _spawn(kind: String, offset := OFFSET) -> Node3D:
 	return unit
 
 
-# The flap's go-live, called directly with the ball parked grounded in its committed ring, so the
-# test sets the tier the plate reads on that one tick.
 func _flap_live(tier: int) -> Node3D:
 	var player = _game.player
 	var unit := _spawn("ramp_flipper")
 	_fleet.holds.clear()
-	# The unit's sight has not had a frame to find the ball; aim it at the ball itself.
 	unit.target = player
 	unit._warn((player.ball_position() - unit.global_position))
 	player.state.tier = tier
@@ -202,7 +185,6 @@ func _wet_mat() -> void:
 	_t.eq("a mat laid on water spreads half as wide again", [dry_radius, wet_radius], [6.0, 6.0 * wet.WET_SPREAD])
 
 
-# The boom tender's live tick, called directly with its lane committed on the grounded ball.
 func _boom_live(tier: int) -> Node3D:
 	var player = _game.player
 	var unit := _spawn("boom_tender", NEAR)

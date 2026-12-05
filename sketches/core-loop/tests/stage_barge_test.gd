@@ -4,21 +4,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 
-# The hover barge carries the ball (DESIGN-V2 section 8; I3 test 3). A ball set at rest
-# on the west barge while it dwells at the rim deck rides the whole lane down to the
-# west shelf and back: it never leaves the deck, its world drift matches the barge's
-# within tolerance, and it ends where it started on the deck. The barge's lean toward
-# the ball's weight is a scripted function a test can hold to its number.
-#
-# Evidence limit: calm, no input; a ball the player steers is free to roll off, which
-# is the point of a barge you can leave.
-
 const SIM_SCALE := 3.0
 const ON_DECK := 6.0
 const DRIFT := 1.5
 
-# 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

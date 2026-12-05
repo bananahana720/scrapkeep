@@ -1,7 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: the lesson rows are gone, so the lesson-words check is removed.
-
-# Legacy plating/third-stage rule: use the multiworld double, not the alpha route.
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -9,13 +6,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 
-# The objective line names the Warden, the player's punch against its plating and the
-# stage's hint, never the word optional. The HUD shows the row objectives.gd picks in at
-# most five words, with no bars, heft dial or core pips. The words fit each stage's Warden
-# family (v2 W10): stage 1's reactor is the one that vents, and stage 2's hive is beaten
-# through its guard, never its "vents".
-
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -54,8 +44,6 @@ func _process(_delta: float) -> bool:
 		_game.flow.choose_class(0)
 		_stage_one = _game.flow.objective_text()
 		return false
-	# Half the hull is taken two frames before the HUD is read, so its bar has had a frame to follow.
-	# The regen clock is set back with it (a fresh run's hull regenerates at once), so the half holds.
 	if _frames == 2:
 		_game.run.hp = _game.run.max_hp * 0.5
 		_game.run.since_damage = 0.0

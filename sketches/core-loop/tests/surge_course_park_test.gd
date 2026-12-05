@@ -6,18 +6,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventView := preload("res://src/world/event_view.gd")
 
-# The flume's surge course in the running game (activities.gd surge_run, the park's sluice_surge row).
-# (a) the flume builds the course on flume_upper with six gates on the decks' surfaces;
-# (b) rolling into the ring opens the sluice: the park row is announced, then lands, and only then does the course
-#     go live (the front is behind the head);
-# (c) taking the gates in order wins it: one progress step per gate, the course's own event ends won, the sluice
-#     row ends early and the win pays one part;
-# (d) on a stage retry, a ball that waits in the ring is caught by the front: the course is lost, the sluice row ends,
-#     and it does not re-open inside retry_s.
-
 const SEED := 31
 const SLUICE_ID := "head_gate_sluice"
-# The weir reach's floor between its walls; the gap reach's work deck stands above the ground beneath it.
 const WEIR_TOP := 109.4
 const GAP_LOW := 66.0
 const GAP_START := 69.0
@@ -97,7 +87,6 @@ func _win() -> void:
 	if s == null or s.course == null:
 		return
 	var live := await _open(s)
-	# Live, the gates stand on the decks found by ray: the gap reach's work deck starts on the ground and climbs.
 	var h: Array = s.course.model.gate_heights
 	_t.check("(a) its gates stand on the decks' surfaces", absf(h[0] - WEIR_TOP) < 0.5 and h[3] < GAP_START + 1.0 and h[5] > GAP_LOW
 		and h[5] < WEIR_TOP - 10.0, str(h))
@@ -106,8 +95,6 @@ func _win() -> void:
 	_t.check("(b) the ring opens the sluice, and the course goes live when it lands", live and announced.size() == 1
 		and started.size() == 1 and _log.find(announced[0]) < _log.find(started[0]), str(_log))
 	_t.check("(b) the front starts behind the head", s.course.model.front < 0.0, str(s.course.model.front))
-	# What the player sees is what counts: each drawn gate stands on its route point in the world, and the course
-	# (the front's parent) adds no offset of the site it hangs under.
 	var off := []
 	for i in s.course.model.gates.size():
 		var g: Vector3 = s.course._gates[i].global_position

@@ -10,13 +10,6 @@ const Screens := preload("res://src/ui/screens.gd")
 const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W35 PF-09 and roadmap item 6: the RUN OVER screen explains every number it shows.
-#   - each stat row says what the number is and whether it is kept or lost, in the row itself;
-#     the old pair "COGS LEFT" and "SCRAP HELD" is one row; a zero side-job row is left out;
-#   - the shift board line is a plain sentence with no bracketed stamp word;
-#   - the comic's captions draw at no less than the smallest bold type the project allows;
-#   - one Esc press on the summary leaves it (it goes to the camp, as K does).
-
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
 const KNOWN := {"class": "Sable", "stages": 2, "scrap": 935, "cogs": 922, "mass": 40.0, "heft": 1.0,
@@ -116,10 +109,8 @@ func _shown() -> void:
 	_t.check("no bracketed stamp word on the body", not screens.body_text().contains("(LOGGED)") and not screens.body_text().contains("(HIRED)"), screens.body_text())
 
 
-# One press of Esc, through the engine's input path, and the summary is gone: the title with the camp open.
 func _esc() -> void:
 	var screens = _game.screens
-	# Game._input returns early in test_mode, so the press goes through the whole tree with it off.
 	_game.test_mode = false
 	for down in [true, false]:
 		var key := InputEventKey.new()
@@ -134,7 +125,6 @@ func _esc() -> void:
 		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])
 
 
-# Every caption the run-end page can print, with the longest facts the run can feed it.
 func _all_captions() -> Dictionary:
 	var worlds: Array = Worlds.ROWS.map(func(row): return String(row["name"]))
 	var parts: Array = Parts.rows().values().map(func(row): return String(row.get("name", "")))
@@ -157,13 +147,6 @@ func _all_captions() -> Dictionary:
 	return out
 
 
-# The page as the summary builds it: 3:4, comic_height tall, the panels fit_rows keeps. The project's
-# one window is 1600 x 900 stretched as canvas_items, so 900 is the smallest screen height the UI
-# sees: the page is 450 tall there, and 240 at the floor a long body shrinks it to. For every size
-# sequence the page can hold (a wide opening, up to four middle panels square or tall, a wide
-# finale), every real caption goes into each panel in turn with the other panels on their longest,
-# a lost run's finale also carries each loss card, and what the page keeps must fit: each caption
-# inside its panel, the loss card inside the finale and clear of its caption.
 func _captions_fit() -> void:
 	var captions := _all_captions()
 	var longest := {}
@@ -188,7 +171,6 @@ func _captions_fit() -> void:
 					var size_of_target := "first" if target == 0 else "last" if target == middle + 1 else ("tall" if (mask >> (target - 1)) & 1 == 1 else "square")
 					var pool: Array = captions[size_of_target] + (captions["square"] if size_of_target == "tall" else []) if size_of_target != "last" else captions["last_won"] + captions["last_lost"]
 					for text in pool:
-						# A won finale has no loss card; a lost one carries each of the four.
 						for card in (ComicPage.LOSS_CARDS if text in RunMoments.CAPTIONS["lost"] else [""]):
 							var list: Array = [{"size": "wide", "caption": longest["first"]}]
 							for i in middle:
@@ -216,14 +198,10 @@ func _captions_fit() -> void:
 		_t.check("and the page keeps at least the opening, one middle panel and the finale at page height %.0f" % height, shortest >= 0, note)
 	var lone: Array = ComicPage.panel_rects(Rect2(0, 0, 337.5, 450), [{"size": "wide"}])
 	_t.check("the blank page's one caption fits", _fits(lone[0], ComicPage.EMPTY_CAPTION, 337.5 / 720.0), "")
-	# The check can fail: a caption three times the longest real one overflows its panel.
 	var small := Rect2(Vector2.ZERO, Vector2(337.5, 450.0))
 	var tiny: Array = ComicPage.panel_rects(small, [{"size": "wide"}, {"size": "square"}, {"size": "square"}, {"size": "wide", "kind": "finale"}])
 	var triple: String = longest["square"] + " " + longest["square"] + " " + longest["square"]
 	_t.check("planted: a caption three times the longest real one does not fit", not _fits(tiny[1], triple, small.size.x / 720.0), triple)
-	# Under 390 a long body squeezes the page past what dropping panels can rescue. There the page
-	# draws the picture alone: at the 240 floor the opening's longest caption is not shown, and at
-	# 450 the same caption is.
 	var floor_box := Rect2(Vector2.ZERO, Vector2(Screens.COMIC_MIN_HEIGHT * 0.75, Screens.COMIC_MIN_HEIGHT))
 	var floor_list: Array = [{"size": "wide", "caption": longest["first"]}, {"size": "square", "caption": longest["square"]}, {"size": "wide", "kind": "finale", "caption": longest["last_lost"]}]
 	var floor_rects: Array = ComicPage.panel_rects(floor_box, floor_list)
@@ -238,7 +216,6 @@ func _captions_fit() -> void:
 	_t.check("and at page height 450 the same caption is shown", ComicPage.caption_shown(ComicPage.panel_rects(small, floor_list)[0], longest["first"], small.size.x / 720.0), longest["first"])
 
 
-# Does the caption lie inside its panel, and clear of a loss card on the same panel?
 func _fits(panel: Rect2, text: String, k: float, card := "") -> bool:
 	var box: Rect2 = ComicPage.caption_rect(panel, text, k)
 	if not panel.encloses(box):

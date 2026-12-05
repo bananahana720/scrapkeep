@@ -4,22 +4,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
-# No momentum trap across the gorge (DESIGN-V2 section 8; I3 test 2). Each of the five
-# transitions between heights, and each launcher, is ridden on the real map with the
-# real ball: planar speed a moment after it lands must be at least 85% of the speed it
-# went in with (a gain is a gift), and a second later it must still be rolling. The
-# steam lift is held to its job: a ball on the plate when it fires goes up to the shelf.
-#
-# Evidence limit: calm, one line per transition, no enemies; feel is Andrew's.
-
 const TOLERANCE := 0.15
 const SETTLE := 0.3
 const STILL_ROLLING := 3.0
 const SIM_SCALE := 2.0
 const LIMIT := 14.0
 
-# 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -179,8 +169,6 @@ func _steer(target: Vector3) -> void:
 	_source.hold = {"move": Vector2(want.dot(right), want.dot(forward)).normalized()}
 
 
-# The west lift: a ball resting on the plate a moment before it fires is thrown up to
-# shelf height.
 var _lift_start := INF
 var _lift_top := -INF
 

@@ -7,9 +7,6 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
 var failures := 0
-# Terrain samples and collider vertices, pinned through tests/support/pin_hash.gd (rounded, so the pin holds on the Linux
-# build and the Mac; record with PIN_RECORD=1). Until 16 Nov 2026 these were exact hashes, last re-pinned 2026-10-04 for
-# ZS-A and ZS-D (terrain 2890712666, collider 1738491003 over all default roots, Spillway + Reach).
 const TERRAIN_PIN := "res://tests/fixtures/pins/spillway_terrain.pin"
 const COLLIDER_PIN := "res://tests/fixtures/pins/spillway_collider.pin"
 
@@ -101,8 +98,6 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# Rim crown families, CLIFF-R2 sections 1, 3 and 4. Everything is measured on the same plan and
-# meshes that SpillwayScenery.build bakes into the shoulder batch.
 func _check_rim() -> void:
 	var map := Spillway.new()
 	var plan: Array = Scenery.rim_plan(map)
@@ -140,8 +135,6 @@ func _check_rim() -> void:
 			top = maxf(top, point.y)
 			base = minf(base, point.y)
 		peak_worst = maxf(peak_worst, top - crown["add"])
-		# Station table: every upper-ring station takes the crest profile at its own final z, and the
-		# world-Z order of the plan is the family order (east mirror undone).
 		var v: int = crown["variant"]
 		var rings: Array[PackedVector3Array] = Scenery.crown_rings(crown)
 		var zsign := 1.0 if crown["side"] < 0 else -1.0
@@ -155,7 +148,6 @@ func _check_rim() -> void:
 		bounds_ok = bounds_ok and below_ceiling
 		var form := _crown_form(crown, xf)
 		form_bad += form
-		# Terrain under the final footprint: root at least 5 m under the lowest, h0 the highest.
 		var hi := -INF
 		var lo := INF
 		for xi in Scenery.footprint_steps(crown["depth"]):
@@ -166,8 +158,6 @@ func _check_rim() -> void:
 				contact_ok = contact_ok and h <= crown["crest"] + 0.0001 and h >= crown["crest"] - crown["root"] + 5.0 - 0.0001
 		root_worst = minf(root_worst, lo - (crown["crest"] + base))
 		contact_ok = contact_ok and absf(hi - crown["crest"]) < 0.0001
-		# Flank cross-sections every 2 m along Z, both flanks, from the mesh: the silhouette never
-		# steps outward as it rises, and no point passes the base plane (no lip).
 		var half: float = crown["depth"] * 0.5
 		for zi in range(-int(crown["width"] * 0.5) + 1, int(crown["width"] * 0.5), 2):
 			var z: float = float(zi)
@@ -225,7 +215,6 @@ func _check_rim() -> void:
 	print("rim counts: crown V %d T %d" % [vertex_total, triangle_total])
 
 
-# CLIFF-R2 section 1, typed in from the spec so a drifted constant fails here.
 const SPEC_CREST := [
 	[[0.0, 8.0], [0.20, 16.0], [0.38, 18.0], [0.64, 17.0], [0.85, 12.0], [1.0, 8.0]],
 	[[0.0, 3.0], [0.20, 5.0], [0.40, 6.0], [0.60, 5.5], [0.85, 4.0], [1.0, 3.0]],
@@ -242,8 +231,6 @@ func _spec_rise(variant: int, u: float) -> float:
 	return keys[keys.size() - 1][1]
 
 
-# CLIFF-R3 section 2 on a mesh: plan sections cut from the triangles, then the run, axis and
-# rectangle-occupancy limits, and three arena-facing runs. Returns the number of failed rules.
 func _form_failures(local: PackedVector3Array, indices: PackedInt32Array, levels: Array, min_span: float, toward: Vector2) -> int:
 	var bad := 0
 	var spans_of := []
@@ -297,7 +284,6 @@ func _hull_form(hull: Dictionary, vertices: PackedVector3Array, indices: PackedI
 	return _form_failures(vertices, indices, ys, 6.0, Vector2(-hull["side"], 0))
 
 
-# The closed outline where the plane y cuts the mesh, in (x, z), in walking order.
 func _section(v: PackedVector3Array, idx: PackedInt32Array, y: float) -> PackedVector2Array:
 	var next := {}
 	var pts := {}
@@ -346,7 +332,6 @@ func _area(poly: PackedVector2Array) -> float:
 	return a * 0.5
 
 
-# Straight runs: consecutive edges whose directions differ by under 5 degrees merge.
 func _runs(poly: PackedVector2Array) -> Array:
 	var n := poly.size()
 	var wind := 1.0 if _area(poly) > 0.0 else -1.0
@@ -384,7 +369,6 @@ func _run_row(chord: Vector2, length: float, wind: float) -> Dictionary:
 	return {"len": length, "axis": near_axis, "normal": Vector2(chord.y, -chord.x).normalized() * wind}
 
 
-# Area of the smallest rectangle around the polygon (edge-aligned search).
 func _min_rect(poly: PackedVector2Array) -> float:
 	var hull := Geometry2D.convex_hull(poly)
 	var best := INF
@@ -400,8 +384,6 @@ func _min_rect(poly: PackedVector2Array) -> float:
 	return best
 
 
-# Outermost x of the flank at height y and z (crown-local), face = +1 for +x, -1 for -x; -INF when
-# the ray hits nothing.
 func _flank_reach(local: PackedVector3Array, indices: PackedInt32Array, face: float, y: float, z: float) -> float:
 	var origin := Vector3(face * 60.0, y, z)
 	var dir := Vector3(-face, 0.0, 0.0)
@@ -413,7 +395,6 @@ func _flank_reach(local: PackedVector3Array, indices: PackedInt32Array, face: fl
 	return best
 
 
-# Edges used by other than two triangles, positions welded to 1 mm.
 func _open_edges(vertices: PackedVector3Array, indices: PackedInt32Array) -> int:
 	var count := {}
 	for i in range(0, indices.size(), 3):
@@ -433,7 +414,6 @@ func _key(p: Vector3) -> String:
 	return "%d,%d,%d" % [roundi(p.x * 1000.0), roundi(p.y * 1000.0), roundi(p.z * 1000.0)]
 
 
-# Shoulder hulls, CLIFF-R2 section 2.
 func _check_shoulders() -> void:
 	var plan: Array = Scenery.shoulder_plan()
 	var vertex_total := 0
@@ -469,7 +449,6 @@ func _check_shoulders() -> void:
 			support_worst = minf(support_worst, _edge_distance(here, polygon))
 			for p in rings[3]:
 				roots_ok = roots_ok and p.y >= root.y + 0.15 - 0.0001 and p.y <= top_limit
-		# Each level's outline lies inside the outline of the level under it.
 		for level in 3:
 			var below_polygon := PackedVector2Array()
 			for p in rings[level]:
@@ -496,9 +475,6 @@ func _edge_distance(p: Vector2, polygon: PackedVector2Array) -> float:
 	return best
 
 
-# 2026-10-09 SWAP-WAVE 12-F cottonwood: the shoulder cottonwoods left the scenery batches (CottonwoodTrunks and
-# CottonwoodCrowns are gone, so the budget above no longer counts them) for the cottonwood recipe under the stage root:
-# one MultiMesh per base view with an instance per tree, and per-tree holders carrying the fading shells.
 func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
 	_check(scenery.get_node_or_null("CottonwoodTrunks") == null and scenery.get_node_or_null("CottonwoodCrowns") == null,
 		"the greybox trunk and crown batches are gone from the scenery node")
@@ -555,15 +531,12 @@ func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
 		size_lo = minf(size_lo, trees[i]["size"])
 		size_hi = maxf(size_hi, trees[i]["size"])
 	_check(holders == 64 and shells_ok, "%d cottonwood holders at the tree frames, each with the recipe's fading shells" % holders)
-	# Scale against the ball mannequin: the full-size tree's crown top matches round 1's 13 m crown (5 percent), over six
-	# ball diameters, and the crown's long side runs along X as round 1's blobs did.
 	var ball := 2.0 * Tuning.RADIUS
 	_check(absf(top * size_hi - 13.0) <= 0.65 and top * size_hi >= 6.0 * ball and crown_wide_x,
 		"tree height %.2f m at size %.2f (%.1f ball diameters), %.2f m at size %.2f; crown long side along X" % [top * size_hi, size_hi, top * size_hi / ball, top * size_lo, size_lo])
 	return group
 
 
-# Terrain, colliders and cottonwoods do not move.
 func _check_frozen(world: Node3D) -> void:
 	var cottonwoods := Scenery.cottonwood_transforms()
 	var trunks: Array[Transform3D] = []

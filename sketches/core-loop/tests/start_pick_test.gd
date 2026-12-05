@@ -1,11 +1,5 @@
 extends SceneTree
 
-# SG9 run-start pick of three (W13-INTEGRATION-3.md, SG9; comps gunfire/heroes-and-ascensions.md:23).
-# At run start each pilot is offered three small options from its own list, drawn from the run
-# seed, with one reroll. The 200-start table prints per pilot; the checks below fail loud on a
-# list that touches a movement knob, a pick that outlives its run, a draw the entrance save
-# cannot replay, or a card that pauses the game.
-
 const RunState := preload("res://src/core/run_state.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const StartPickCard := preload("res://src/ui/start_pick_card.gd")
@@ -16,11 +10,7 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STARTS := 200
-# A tile name is a glance, not a sentence.
 const NAME_WORDS := 3
-# "Unchanged within noise": the offer is ready in the same frame begin() runs in, and the card
-# pauses nothing, so the first input lands on the same tick as with no pick. Tests may not read
-# the wall clock (lint L1), so the cost is counted in frames and paused ticks, both zero.
 const NOISE_FRAMES := 0
 
 var t: T
@@ -40,8 +30,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# Every knob a mobility part moves, read from the catalogue itself, so a new mobility part
-# widens the ban without an edit here.
 func _movement_knobs() -> Dictionary:
 	var knobs := {"cooldown_scale": true}
 	for id in Parts.CATALOGUE:
@@ -94,7 +82,6 @@ func _fresh(seed: int) -> RunState:
 	return run
 
 
-# 200 run starts per pilot: the draw cost against a no-pick baseline, and every option taken.
 func _starts_table() -> void:
 	var table := []
 	for def in ClassDef.all():
@@ -105,12 +92,9 @@ func _starts_table() -> void:
 		var bad_effects := 0
 		var frames_added := 0
 		for i in STARTS:
-			# begin() draws the offer; the frames between it and an offer ready to show are the
-			# delay the pick adds before the first input. The no-pick baseline adds none.
 			var b := _fresh(1000 + i)
 			var f0 := Engine.get_process_frames() + Engine.get_physics_frames()
 			b.begin(def)
-			# flow._begin_run: begin(def), then enter_stage(1) (flow.gd:249-255).
 			b.enter_stage(1)
 			var options: Array = b.start_pick_options()
 			frames_added += Engine.get_process_frames() + Engine.get_physics_frames() - f0
@@ -141,7 +125,6 @@ func _starts_table() -> void:
 					"cogs":
 						applied = b.cogs == cogs0 + int(row["amount"]) and b.parts.size() == parts0
 					"core":
-						# The stage entry already ran, so the core is still there to spend.
 						applied = cores0 == 0 and b.bonus_cores == 1 and b.parts.size() == parts0
 				if not applied or String(b.start_pick.get("taken", "")) != id:
 					bad_effects += 1
@@ -168,9 +151,6 @@ func _distinct(a: Array) -> bool:
 	return true
 
 
-# A pick lives in this run only: the next begin() puts back a fresh run, and the entrance
-# doc of the new run carries none of it. Every row of every pilot's list is forced into slot 0
-# and taken, so a row the seed's first draw never offers is covered too.
 func _no_persist() -> void:
 	var total := 0
 	for def in ClassDef.all():
@@ -189,8 +169,6 @@ func _no_persist() -> void:
 			run.begin(def)
 			t.eq("%s %s gone after a new run" % [def.id, id], String(run.start_pick.get("taken", "")), "")
 			t.eq("%s %s new run equals a fresh one" % [def.id, id], _strip(run.to_entrance_doc()), clean)
-			# The entrance doc is not the whole run: a field outside it that begin() does not
-			# reset could carry a pick into the next run, so every script field is compared.
 			var drift := _state_drift(run, fresh)
 			t.check("%s %s no run field survives into the next run" % [def.id, id], drift.is_empty(), "%s" % [drift])
 		t.check("%s no-persist covered every list row" % def.id, ids.size() > 0 and exercised == ids.size(),
@@ -199,8 +177,6 @@ func _no_persist() -> void:
 	print("start-pick no-persist: %d rows exercised across %d pilots" % [total, ClassDef.all().size()])
 
 
-# Script fields that legitimately differ between two runs: the id stream and what it draws
-# (run_id, run_seed), and the offer drawn from that seed.
 const RUN_SPECIFIC := {"run_id": true, "run_seed": true, "start_pick": true, "_id_rng": true}
 
 
@@ -218,14 +194,11 @@ func _state_drift(run: RunState, fresh: RunState) -> Array:
 		var b = fresh.get(name)
 		if typeof(a) != typeof(b) or a != b:
 			drift.append("%s: %s vs fresh %s" % [name, a, b])
-	# A property list that came back empty would pass vacuously.
 	if compared < 30:
 		drift.append("only %d script fields compared" % compared)
 	return drift
 
 
-# run_id and seed differ between runs by design; start_pick options follow the seed, so the
-# comparison keeps only whether a pick was taken and how many rerolls are left.
 func _strip(doc: Dictionary) -> Dictionary:
 	var out := doc.duplicate(true)
 	out.erase("run_id")
@@ -235,7 +208,6 @@ func _strip(doc: Dictionary) -> Dictionary:
 	return out
 
 
-# The three options come back from the seed alone, and from the zone's entrance save.
 func _replay() -> void:
 	for def in ClassDef.all():
 		var a := _fresh(4242)
@@ -249,8 +221,6 @@ func _replay() -> void:
 		b.begin(def)
 		t.check("%s entrance doc applies" % def.id, b.from_entrance_doc(doc), RunState.validate_entrance_doc(doc))
 		t.eq("%s replay from the entrance save shows the same three" % def.id, b.start_pick_options(), first)
-		# A retry rewinds to the stage-start checkpoint: a pick taken after it comes back as the
-		# same open offer, and taking it again pays once.
 		a.enter_stage(1)
 		a.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 		var parts0 := a.parts.size()
@@ -260,7 +230,6 @@ func _replay() -> void:
 		t.eq("%s retry reopens the same three" % def.id, a.start_pick_options(), first)
 		t.eq("%s retry reopens the pick" % def.id, String(a.start_pick.get("taken", "")), "")
 		t.check("%s retry rolls the pick's effect back" % def.id, a.parts.size() == parts0 and a.cogs == cogs0)
-		# A rerolled offer is the one the save keeps.
 		var c := _fresh(4242)
 		c.begin(def)
 		c.reroll_start_pick()
@@ -271,10 +240,8 @@ func _replay() -> void:
 		d.from_entrance_doc(doc2)
 		t.eq("%s replay keeps the rerolled three" % def.id, d.start_pick_options(), second)
 		t.eq("%s replay keeps the reroll spent" % def.id, int(d.start_pick.get("rerolls_left", -1)), 0)
-		# flow's resume path calls enter_stage(run.stage) after from_entrance_doc (flow.gd:315-321).
 		d.enter_stage(d.stage)
 		t.check("%s replayed offer can be taken after the stage entry" % def.id, d.take_start_pick(0))
-	# An entrance doc from before SG9 still loads, with no pick offered.
 	var old := _fresh(5)
 	old.begin(ClassDef.all()[0])
 	var legacy: Dictionary = old.to_entrance_doc()
@@ -319,8 +286,6 @@ func _reroll_rules() -> void:
 	dead.enter_stage(1)
 	dead.over = true
 	t.check("no take on an ended run", not dead.take_start_pick(0))
-	# A pick left untaken in stage 1 closes with it: the entrance doc still carries the offer,
-	# but stage 2 refuses it, whether reached live or through the doc.
 	var late := _fresh(34)
 	late.begin(def)
 	late.enter_stage(1)
@@ -333,7 +298,6 @@ func _reroll_rules() -> void:
 	t.check("stage 2 doc applies", loaded.from_entrance_doc(late_doc))
 	loaded.enter_stage(loaded.stage)
 	t.check("untaken pick refused after loading a stage 2 doc", not loaded.take_start_pick(0))
-	# Every core kind: taking the Bonus Core after the stage entry leaves exactly one core.
 	for d in ClassDef.all():
 		for id in StartPicks.ids_for(d.id):
 			if String(StartPicks.row(d.id, id).get("do", "")) != "core":
@@ -346,7 +310,6 @@ func _reroll_rules() -> void:
 			t.eq("%s %s leaves one core after the stage entry" % [d.id, id], c.bonus_cores, 1)
 
 
-# The card draws three tiles and never pauses or blocks input.
 func _card() -> void:
 	var def: Resource = ClassDef.all()[1]
 	var run := _fresh(51)

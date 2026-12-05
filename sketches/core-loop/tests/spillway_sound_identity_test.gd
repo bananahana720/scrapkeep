@@ -7,24 +7,10 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const T := preload("res://tests/support/t.gd")
 
-# World 1 unit 18, "Spillway sound identity". Rules:
-#   events   every dam and flume event's land cue resolves to an id only world 1 plays (not the
-#            shared family drops the Dig and the Highdraft use) and has a designed file in its own
-#            zone (1_1 dam, 1_2 flume); a telegraph is a shared family riser or the dam siren
-#   count    the dam and flume parks together name 12 or more distinct sounds after alias chains
-#            (the intent scorecard's "Distinct event sounds")
-#   stings   each spillway_story row has a sting file; starting the row plays it once on the cue
-#            log as kind story_sting, and the moment's generic bus sound is ducked, not doubled
-# Evidence limit: files, rows and the cue log; how the sounds read in play is the sitting's ear.
-
 const PARKS := {"park_dam": "1_1", "park_flume": "1_2"}
-# The family drops other worlds play, by the id _resolve returns. dome_lightning keeps stinger_lightning
-# on purpose (unit 18 spec), so a land cue in KEPT passes check 02 and counts only in the union.
 const SHARED := ["drop_flood", "drop_fleet", "drop_ancient", "drop_industrial", "drop_collapse", "stinger_lightning"]
 const KEPT := ["stinger_lightning"]
 const RISERS := ["riser_natural", "riser_fleet", "riser_ancient", "riser_industrial", "riser_dam_siren"]
-# The scorecard counts every distinct id after aliases, shared risers and the kept lightning included:
-# dam 11 + flume 10 gives 14 together. The own-land floor counts only ids no other world plays.
 const MIN_DISTINCT := 14
 const MIN_OWN_LANDS := 8
 const MIN_SAMPLE_BYTES := 8000
@@ -118,9 +104,6 @@ func _stings() -> void:
 		var sound := SfxBank.stinger_id("1_1", SpillwayStory.STINGS[row_id])
 		var hits: Array = audio.cue_log.filter(func(entry): return entry[0] == "story_sting")
 		_t.check("21 %s starts one sting on the cue log" % row_id, hits.size() == 1 and hits[0][1] == sound and hits[0][2] == "now", str(hits))
-	# The generic sound of the same moment is ducked as logged, not just in the helper afterwards.
-	# Rivet's cage: the bus fact reaches audio before the story node, so audio opens the duck window
-	# itself for the quest before the generic fanfare plays.
 	player.stop_all()
 	audio._story_until_ms = 0
 	audio.cue_log.clear()

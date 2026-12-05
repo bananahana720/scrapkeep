@@ -5,16 +5,6 @@ const Spillway := preload("res://src/world/map_spillway.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 
-# Zone 1-1 joins the Weir's halfpipe, relay mesa and causeway to the Spillway's
-# existing fall line. Sample actual built ground, not just feature declarations:
-# lips stay inside x [-74, -50], z [-140, -82] and within 25 m of the line;
-# the relay remains an optional site with a downhill return; the causeway is a
-# raised, continuous 14 m-wide span. Authored approach joins have at most 1 m of
-# height change per horizontal metre (45 degrees), excluding transverse pipe
-# walls and the pre-existing shelf risers. The existing route test independently
-# checks the full physics sightline, bowl banking and pillar-count contract.
-# Evidence limit: geometry and reader integration, not Andrew's hands or feel.
-
 const MAX_JOIN_SLOPE := 1.0
 var _game
 var _wait := 0

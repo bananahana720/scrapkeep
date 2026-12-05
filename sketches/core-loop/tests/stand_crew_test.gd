@@ -1,25 +1,11 @@
 extends SceneTree
 
-# W46-12: the Slag Bowl's stand crew (stand_crew.gd) hold Fleet clipboards that answer the fight. Each property is a
-# check that also runs on a planted broken case, which it must fail:
-#   no collider    - nothing under the crew or the yard's crowds collides, and a physics query at a board hits nothing;
-#                    planted: a body at a board.
-#   never a target - nothing under them is in a group the game aims at or reads as a threat; planted: a fan in "enemy".
-#   reacts         - Brindle's own turns (boss_phase_changed) play the clash beat, a combo pumps the boards, the rout
-#                    hides then peeks; planted: a second crew seated on the same fans but on no bus.
-#   hides no tell  - through every frame of the clash beat's freeze no boss tell is live and none is cued, even
-#                    with a crane telegraph warning when the turn lands; the chase's turn, which cues the eject's
-#                    catch mark on its frame, plays its clash with no freeze. Planted: the same freeze asked while a
-#                    Furnace telegraph warns.
-# Evidence limit: headless, the real boss and juice on the test clock; how the beat reads is the stills' job.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const StandCrew := preload("res://src/presentation/stand_crew.gd")
 const T := preload("res://tests/support/t.gd")
 
 const TARGET_GROUPS := ["enemy", "threat", "telegraph", "enemy_shot", "world_telegraphs"]
-# Long enough for phase 1's first crane telegraph (INTRO_SECONDS 3 s) or the Furnace's first lead after its beat.
 const TELL_WAIT_FRAMES := 900
 
 var t := T.new("stand_crew_test")
@@ -59,14 +45,11 @@ func _run() -> void:
 	_rest_in_hand(crew, yard, fans)
 	await _colliders(crew, yard)
 	_targets(crew, yard)
-	# The tells first, on the fresh fight: a jump back to phase 1 restores its chunks (W46-05) before the turns are played.
 	await _no_tell(crew)
 	await _reacts(crew, arena)
 	_rout(crew)
 	_finish()
 
-
-# --- In hand ---------------------------------------------------------------------------------
 
 func _rest_in_hand(crew, yard, fans: MultiMeshInstance3D) -> void:
 	var seats: Array = yard.seats[yard.crowds.find(fans)]
@@ -82,8 +65,6 @@ func _rest_in_hand(crew, yard, fans: MultiMeshInstance3D) -> void:
 		near = minf(near, Vector2(at.x, at.z).length())
 	t.check("every board stands behind the rim wall, off the fight's floor", near > 62.0, "nearest %.1f m from the centre" % near)
 
-
-# --- No collider -----------------------------------------------------------------------------
 
 func _colliders(crew, yard) -> void:
 	var crowds: Array = [crew]
@@ -123,8 +104,6 @@ func _query_hits(at: Vector3) -> Array:
 	return game.boss.arena.get_world_3d().direct_space_state.intersect_shape(query)
 
 
-# --- Never a target --------------------------------------------------------------------------
-
 func _targets(crew, yard) -> void:
 	var nodes: Array = [crew, yard]
 	t.check("never a target: no crowd node is in a group the game aims at or reads as a threat", _target_free(nodes))
@@ -142,8 +121,6 @@ func _target_free(nodes: Array) -> bool:
 					return false
 	return true
 
-
-# --- Reacts ----------------------------------------------------------------------------------
 
 func _reacts(crew, arena: Node3D) -> void:
 	var planted = StandCrew.build(arena)
@@ -180,16 +157,12 @@ func _reacts(crew, arena: Node3D) -> void:
 	t.check("idle, the crew does no per-frame work", not crew.is_processing())
 
 
-# A crew is reacting as it should: the beat's name.
 func _reacting(crew, kind: String) -> bool:
 	return crew.reacting() == kind
 
 
-# --- Hides no tell ---------------------------------------------------------------------------
-
 func _no_tell(crew) -> void:
 	var juice = game.presentation.juice
-	# A fresh fight: phase 1, run until a crane telegraph warns, then turn with it on screen.
 	game.boss.jump_to_phase(1)
 	var warned := await _until_tell()
 	t.check("setup: a phase 1 telegraph is warning when the turn lands", warned and _live_tells() > 0, "live %d" % _live_tells())
@@ -205,7 +178,6 @@ func _no_tell(crew) -> void:
 	t.check("hides no tell: through the freeze no boss tell is live and none is cued", _hides_none(window, at_turn),
 		"at the turn %d live; in the freeze %d live, %d cued" % [at_turn, window.live, window.cued])
 
-	# Planted: the same freeze asked while a Furnace telegraph warns must fail the check.
 	var furnace := await _until_tell()
 	juice.hit_stops.reset()
 	var planted_at := _live_tells()
@@ -214,7 +186,6 @@ func _no_tell(crew) -> void:
 	t.check("planted: a freeze over a warning Furnace telegraph fails the hides-no-tell check", furnace and planted.frames > 0
 		and not _hides_none(planted, planted_at), "frozen %d, live %d" % [planted.frames, planted.live])
 
-	# The guard on its own: a turn whose frame also cues a tell asks for nothing.
 	juice.hit_stops.reset()
 	logged = juice.hit_stops.entries.size()
 	game.events.boss_phase_changed.emit(3, "scuttle")
@@ -222,7 +193,6 @@ func _no_tell(crew) -> void:
 	await process_frame
 	t.check("a tell cued with a turn calls its freeze off", _asks(juice, logged).is_empty(), str(_asks(juice, logged)))
 
-	# The chase: the eject's catch mark is cued on the turn's frame, so the clash plays and the freeze is called off.
 	juice.hit_stops.reset()
 	logged = juice.hit_stops.entries.size()
 	_tells = 0
@@ -233,7 +203,6 @@ func _no_tell(crew) -> void:
 		and chase.frames == 0, "tells %d, asks %s, frozen %d" % [_tells, str(_asks(juice, logged)), chase.frames])
 
 
-# Last: the rout hands the run on, so it is stepped by hand and no frame runs after it.
 func _rout(crew) -> void:
 	_settle(crew)
 	game.events.boss_defeated.emit()
@@ -249,7 +218,6 @@ func _hides_none(window: Dictionary, at_turn: int) -> bool:
 	return at_turn == 0 and window.live == 0 and window.cued == 0
 
 
-# Steps the fight until a boss tell is cued; true when one was.
 func _until_tell() -> bool:
 	_tells = 0
 	for i in TELL_WAIT_FRAMES:
@@ -259,8 +227,6 @@ func _until_tell() -> bool:
 	return false
 
 
-# The freeze, frame by frame: how many physics frames it held, the most boss tells live in any of them, and the
-# tells cued inside it. The deferred ask lands at the end of the turn's frame.
 func _freeze_window() -> Dictionary:
 	await process_frame
 	var out := {"frames": 0, "live": 0, "cued": 0}
@@ -302,7 +268,6 @@ func _settle(crew) -> void:
 		crew._process(1.0 / 60.0)
 
 
-# Real frames until the crew and the yard's cheer are both done.
 func _idle(crew) -> void:
 	for i in 900:
 		if not crew.is_processing():

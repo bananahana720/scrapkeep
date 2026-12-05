@@ -1,16 +1,5 @@
 extends SceneTree
 
-# W47-C2: six cross-system build-blossoming synergies (NORTHSTAR §4.4, REBASELINE §7).
-# Checks table admission, activation matrix (incl. single-part negative control), live combat &
-# bolt behaviour with planted controls, proc depth 1 (zero recursive loops), and attempt-boundary
-# & death cleanup:
-# 1. Demolition Derby   (Mass/Heft + Speed)
-# 2. Pendulum Tesla     (Anchor/Grapple + Arc/Chain)
-# 3. Ricochet Canyon    (Bounce + Split)
-# 4. Thermobaric Dunk   (Heat + Smash/Kinetic)
-# 5. Gravity Ledger     (Pull + Mass)
-# 6. Catalyst Cartridge (Consumable + Active)
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -66,7 +55,7 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_game.flow.press_start()
-	_game.flow.choose_class(1) # Rivet
+	_game.flow.choose_class(1)
 	await _sim(6)
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
@@ -101,11 +90,9 @@ func _check_table_and_activation() -> void:
 	for id in SIX:
 		_t.check("has_row_%s" % id, not Synergies.cross_system_row(id).is_empty(), id)
 	var info := Callable(self, "_part_info")
-	# Single multi-tag part alone must NOT wake a cross-system synergy.
 	_t.check("single_part_cannot_solo",
 		not Synergies.cross_system_awake("pendulum_tesla", ["pylon_capacitor"], info, {}),
 		"pylon_capacitor alone")
-	# Distinct part pairs wake their matching cross-system synergies.
 	_t.check("wake_demolition_derby",
 		Synergies.cross_system_awake("demolition_derby", ["rivet_plating", "tread_plating"], info, {}),
 		"mass+speed")
@@ -137,7 +124,6 @@ func _check_demolition_derby() -> void:
 	var near_hp0: float = near_e.hp
 	var far_hp0: float = far_e.hp
 
-	# Control without synergy: piece_shattered deals no shockwave and does not refill boost.
 	_set_parts(["rivet_plating"])
 	_player.state.boost_cooldown = 2.0
 	_shatters_seen = 0
@@ -146,7 +132,6 @@ func _check_demolition_derby() -> void:
 		is_equal_approx(near_e.hp, near_hp0) and is_equal_approx(_player.state.boost_cooldown, 2.0),
 		"near_hp=%.1f cd=%.2f" % [near_e.hp, _player.state.boost_cooldown])
 
-	# With Demolition Derby (Mass + Speed): 12 m shockwave hits near, misses far, refills boost, depth 1.
 	_set_parts(["rivet_plating", "tread_plating"])
 	_player.state.boost_cooldown = 2.5
 	_player.abilities.spend(AbilityState.MOVEMENT)
@@ -165,14 +150,12 @@ func _check_pendulum_tesla() -> void:
 	var mid_e: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(5.0, 0.0, 0.0))
 	var hp0: float = mid_e.hp
 
-	# Control without synergy: hooked cable does not zap enemy.
 	_set_parts(["long_spool"])
 	_player.kit.hooked = true
 	_player.kit.anchor = origin + Vector3(10.0, 0.0, 0.0)
 	_combat.micro_mutations.step_cross_synergies(0.0, [mid_e])
 	_t.check("tesla_control_no_zap", is_equal_approx(mid_e.hp, hp0), "hp=%.1f" % mid_e.hp)
 
-	# With Pendulum Tesla (Anchor + Arc): cable zaps swept enemy once & charges Special +15%.
 	_set_parts(["long_spool", "arc_coil"])
 	_player.abilities.spend(AbilityState.SPECIAL)
 	var sp_before: float = _player.abilities.slot(AbilityState.SPECIAL).recharge
@@ -183,7 +166,6 @@ func _check_pendulum_tesla() -> void:
 	_t.check("tesla_zaps_swept_enemy", hp1 < hp0, "hp %.1f -> %.1f" % [hp0, hp1])
 	_t.check("tesla_charges_special_15pct", is_equal_approx(sp_after - sp_before, sp_full * 0.15),
 		"sp_before=%.3f sp_after=%.3f full=%.3f" % [sp_before, sp_after, sp_full])
-	# Second tick on same swing does NOT zap same enemy again or double-charge Special.
 	_combat.micro_mutations.step_cross_synergies(0.0, [mid_e])
 	_t.check("tesla_once_per_swing", is_equal_approx(mid_e.hp, hp1) and is_equal_approx(_player.abilities.slot(AbilityState.SPECIAL).recharge, sp_after),
 		"hp=%.1f sp=%.3f" % [mid_e.hp, _player.abilities.slot(AbilityState.SPECIAL).recharge])
@@ -195,7 +177,6 @@ func _check_ricochet_canyon() -> void:
 	_combat._start_attempt()
 	_set_parts(["chain_arc", "cross_split"])
 
-	# Firing while NOT wall-carving: zero extra_bounces.
 	_player.state.carving = false
 	_combat.bolts.clear()
 	_combat._fire(_combat.active_weapon(), "weapon")
@@ -203,7 +184,6 @@ func _check_ricochet_canyon() -> void:
 	_t.check("ricochet_requires_carving", int(plain_bolt.get("extra_bounces", 0)) == 0,
 		"extra=%d" % int(plain_bolt.get("extra_bounces", 0)))
 
-	# Firing an item_proc volley while carving: NEVER gains extra_bounces (proc depth 1).
 	_player.state.carving = true
 	_combat.bolts.clear()
 	_combat._fire(_combat.active_weapon(), "item_proc")
@@ -211,7 +191,6 @@ func _check_ricochet_canyon() -> void:
 	_t.check("ricochet_proc_carries_none", int(proc_bolt.get("extra_bounces", 0)) == 0 and not bool(proc_bolt.get("ricochet_home", false)),
 		"proc_extra=%d" % int(proc_bolt.get("extra_bounces", 0)))
 
-	# Firing weapon while wall-carving: stamps +2 canyon-wall bounces & homing curve.
 	_combat.bolts.clear()
 	_combat._fire(_combat.active_weapon(), "weapon")
 	var rc_bolt: Dictionary = _combat.bolts._bolts[0] if not _combat.bolts._bolts.is_empty() else {}
@@ -220,8 +199,6 @@ func _check_ricochet_canyon() -> void:
 		"extra=%d home=%s" % [int(rc_bolt.get("extra_bounces", 0)), rc_bolt.get("ricochet_home", false)])
 	_player.state.carving = false
 
-	# Verify Bolts._glance: 1 base bounce + 2 canyon-wall bounces = 3 glances, 4th wall stops (bounded!).
-	# Also verify bounced shard curves toward nearest live enemy.
 	var target: Node3D = _combat.spawn_enemy("chaser", Vector3(6.0, 0.0, 6.0))
 	var snap := [{"enemy": target, "id": target.get_instance_id(), "centre": target.global_position, "dead": false}]
 	var test_bolt := {
@@ -241,7 +218,6 @@ func _check_ricochet_canyon() -> void:
 		"b1=%s b2=%s b3=%s b4=%s" % [b1, b2, b3, b4])
 	_t.check("ricochet_curves_toward_enemy", curved_after_b1 and aligned > 0.85,
 		"curved=%s dot=%.3f" % [curved_after_b1, aligned])
-	# Split children stay bounded and keep split+pull spent.
 	var kids := Bolts.split_children(rc_bolt, Vector3.ZERO, 999, 2.0)
 	_t.check("ricochet_split_children_bounded",
 		kids.is_empty() or (int(kids[0].get("extra_bounces", 0)) <= Bolts.MAX_EXTRA_BOUNCES and not Bolts.bit_ready(kids[0], "split")),
@@ -254,7 +230,6 @@ func _check_thermobaric_dunk() -> void:
 	var e1: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(3.0, 0.0, 0.0))
 	var e2: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(5.0, 0.0, 0.0))
 
-	# Control: slamming UNHEATED enemy with synergy active launches zero pins.
 	_set_parts(["arc_coil", "hot_rivets"])
 	_slams_seen = 0
 	var control_knocks1: int = e1.knocks
@@ -263,7 +238,6 @@ func _check_thermobaric_dunk() -> void:
 	_t.check("thermobaric_control_no_knocks", e1.knocks == control_knocks1 and e2.knocks == control_knocks2,
 		"e1 knocks %d -> %d e2 knocks %d -> %d" % [control_knocks1, e1.knocks, control_knocks2, e2.knocks])
 
-	# Heat e1, then slam: launches nearby enemies skyward as flaming pins.
 	_combat.apply_heat(e1, e1.global_position)
 	_t.check("thermobaric_enemy_heated", _combat.heated(e1), "heated=%s" % _combat.heated(e1))
 	_slams_seen = 0
@@ -273,7 +247,6 @@ func _check_thermobaric_dunk() -> void:
 	_t.check("thermobaric_launch_knocks_each", e1.knocks == heated_knocks1 + 1 and e2.knocks == heated_knocks2 + 1,
 		"e1 knocks %d -> %d e2 knocks %d -> %d" % [heated_knocks1, e1.knocks, heated_knocks2, e2.knocks])
 
-	# Advance past pin impact timeout so pins detonate once without emitting recursive slams.
 	var blast: float = float(Synergies.cross_system_row("thermobaric_dunk").get("detonate_damage", 28.0)) * _combat.heft()
 	var hp1_before: float = e1.hp
 	var hp2_before: float = e2.hp
@@ -297,7 +270,6 @@ func _check_gravity_ledger() -> void:
 	var e1: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(4.0, 0.0, 0.0))
 	var e2: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(5.5, 0.0, 0.0))
 
-	# Control: pulling only 1 enemy does not trigger Gravity Ledger crush or cog shower.
 	_set_parts(["long_spool", "rivet_plating"])
 	var cogs0: int = _build.scrap.cog_count()
 	var hp1_0: float = e1.hp
@@ -306,7 +278,6 @@ func _check_gravity_ledger() -> void:
 		is_equal_approx(e1.hp, hp1_0) and _build.scrap.cog_count() == cogs0,
 		"hp=%.1f cogs=%d" % [e1.hp, _build.scrap.cog_count()])
 
-	# Pulling 2+ enemies together crushes them for bonus damage and drops a guaranteed cog shower.
 	var hp2_0: float = e2.hp
 	_combat.micro_mutations.check_gravity_ledger(origin + Vector3(4.5, 0.0, 0.0), [e1, e2])
 	var cogs1: int = _build.scrap.cog_count()
@@ -317,12 +288,10 @@ func _check_gravity_ledger() -> void:
 
 func _check_catalyst_cartridge() -> void:
 	_combat._start_attempt()
-	# Control: no active racked returns {}.
 	_combat.actives.reset()
 	var ctrl_res: Dictionary = _combat.micro_mutations.on_consumable_used("oil_can")
 	_t.check("catalyst_control_no_active", ctrl_res.is_empty(), "res=%s" % [ctrl_res])
 
-	# With an active racked at 0 charges, 0.0 progress: popping consumable grants +40% charge & free visual ring.
 	var first_active: String = String(_combat.actives.rows().keys()[0])
 	_combat.actives.rack(first_active, false)
 	_combat.actives.charges = 0
@@ -335,7 +304,6 @@ func _check_catalyst_cartridge() -> void:
 	_t.check("catalyst_free_ring_no_recursive_active",
 		_combat.actives.fires == 0 and _active_fires_seen == 0,
 		"fires=%d active_fired_events=%d" % [_combat.actives.fires, _active_fires_seen])
-	# Popping again at 0.70 wraps cleanly into +1 charge + 0.10 progress.
 	_combat.actives.progress = 0.70
 	_combat.micro_mutations.on_consumable_used("oil_can", _player.ball_position())
 	_t.check("catalyst_wraps_into_charge",

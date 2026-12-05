@@ -27,7 +27,6 @@ func _physics_process(_delta: float) -> bool:
 	Measurement.prepare(_game)
 	var scenarios: Array = [{"id": "bare", "parts": []}]
 	for level in [1, 2]:
-		# Storm Lattice wakes on two Redjaw pieces; Load Dividend pays only on burdens, none here.
 		var held: Array = ["cross_split", "load_dividend"]
 		for _copy in level:
 			held.append("chain_arc")
@@ -43,8 +42,6 @@ func _physics_process(_delta: float) -> bool:
 			var enabled: Dictionary = rows[2 * level - 1]
 			var control: Dictionary = rows[2 * level]
 			var direct: float = rows[0]["dps"] * 5.0 * CROSS_DAMAGE
-			# The bonus continues Chain Arc's falloff: the second jump is 0.7^2,
-			# and the third is 0.7^3, on each of the five real Cross Split bolts.
 			var expected := direct * pow(FALL_OFF, level + 1) if neighbours > 0 else 0.0
 			var added: float = enabled["dps"] - control["dps"]
 			var ok := absf(added - expected) <= expected * ERROR_MAX if neighbours > 0 \
@@ -87,10 +84,6 @@ func _check_mounted_turret() -> void:
 		and Measurement.valid_row(control, Weapons.PYLON_TURRET) \
 		and enabled["chain_jumps"] == 4 and control["chain_jumps"] == 3,
 		JSON.stringify(rows))
-	# Independent HP expectations (E1-06 tap_charge spark cadence): five fragments, 9 damage,
-	# 1 / 0.30 s spark floor (exact 27 ticks at 90 Hz -> 100 volleys in 30 s), and C7 Cross
-	# Split damage multiplier 0.6. Each existing turret jump keeps 0.75; only the fourth jump
-	# multiplies by 0.7.
 	var direct := 5.0 * float(Weapons.BASE[Weapons.PYLON_TURRET]["damage"]) \
 		/ float(Weapons.BASE[Weapons.PYLON_TURRET]["floor_s"]) * CROSS_DAMAGE
 	for jump in range(4):

@@ -8,21 +8,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Dress := preload("res://src/world/stocktake_dress.gd")
 
-# The Stocktake yard on the dam (BACKLOG W1-101): survival_count.gd's rule stood on the map by activities.gd.
-# (a) with the launch flag off the dam plans no yard; with it on it plans one of the park's two yard rows;
-# (b) the flag builds one yard site, on that row's ground;
-# (c) rolling in starts count 1, its machines climb in one at a time, and the gate stays shut until every one of
-#     them has arrived and fallen;
-# (d) a cleared floor opens the gate and the ring turns the live colour; staying through it brings count 2's
-#     machines and the ring turns back; a floor cleared with the ball outside the ring banks nothing;
-# (e) rolling in and out through the open gate after count 2 ends the yard won and pays exactly pay(2): its
-#     scrap, and one part of the listed grade on a pickup in the ball's path;
-# (f) a fresh yard left with the gate shut forfeits after out_s and pays nothing;
-# (g) a ball destroyed inside forfeits a fresh yard;
-# (h) on a short rule whose count 2 is twice as strong, the yard's own count 2 machine has twice a plain machine's
-#     health, and leaving after it banks the core and scrap at the gate and three parts, each its own, on the pickup;
-# (i) across run seeds both rows are drawn, and one seed always draws the same row.
-
 const SEED := 23
 const EXPECTED_CHECKS := 20
 
@@ -119,8 +104,6 @@ func _counts(spec: Dictionary) -> void:
 	if s == null:
 		return
 	var rule = s.yard
-	# The yard's furniture (stocktake_dress.gd): the gate on the ring's edge toward the Warden's beacon, the clerk's
-	# stand outside the ring, both wearing their models; the gate shut.
 	var dress = s.yard_dress
 	var ring := float(s.rule["ring"])
 	var furnished: bool = dress != null and dress.get_child_count() >= 2
@@ -130,17 +113,14 @@ func _counts(spec: Dictionary) -> void:
 		var out: Vector2 = (_game.ctx.terrain.map().beacon - Vector2(s.global_position.x, s.global_position.z)).normalized()
 		var gate_off := Vector2(gate.global_position.x - s.global_position.x, gate.global_position.z - s.global_position.z)
 		var stand_off := Vector2(stand.global_position.x - s.global_position.x, stand.global_position.z - s.global_position.z)
-		# Machines climb in on the ring itself (_yard_arrive), so both pieces stand clear outside it.
 		furnished = gate_off.length() - dress.GATE_SIZE.x * 0.5 > ring + 1.0 and gate_off.length() < ring + 6.0 and gate_off.normalized().dot(out) > 0.99
 		furnished = furnished and stand_off.length() - dress.STAND_SIZE.x > ring + 1.0
 		furnished = furnished and dress.gate_shut() and absf(gate.global_position.y - _game.ctx.terrain.height(gate.global_position.x, gate.global_position.z)) < 0.01
 		for piece in [gate, stand]:
 			var views: Array = piece.find_children("*", "MeshInstance3D", true, false)
 			furnished = furnished and not views.is_empty() and views[0].mesh is ArrayMesh and views[0].material_override.vertex_color_use_as_albedo
-		# The gate's width lies along the ring: its Z axis is square to the way out.
 		furnished = furnished and absf(Vector2(gate.global_transform.basis.z.x, gate.global_transform.basis.z.z).dot(out)) < 0.01
 	_t.check("the yard has its gate toward the beacon and its stand, both just outside the ring, the gate shut", furnished, "dress %s" % dress)
-	# Marker flags: evenly round the ring, none in the gate's doorway, and standing where their model is.
 	var spots: PackedVector2Array = Dress.flag_spots(40.0, Vector2(0, 1))
 	var spaced := spots.size() >= Dress.FLAGS - 2 and spots.size() < Dress.FLAGS
 	for spot in spots:
@@ -174,7 +154,6 @@ func _counts(spec: Dictionary) -> void:
 		peak_new = maxi(peak_new, fresh)
 		early_gate = early_gate or (rule.gate_open and seen.size() < first.size())
 		stood = stood and (rule.gate_open or dress == null or dress.gate_shut())
-		# Each arrival falls the frame it lands, so the floor is empty while machines are still owed.
 		_kill(s)
 	_t.check("rolling in starts count 1 and its machines climb in one at a time", s.started and seen.size() == first.size() and peak_new == 1,
 		"started %s arrived %d of %d, most in one frame %d" % [s.started, seen.size(), first.size(), peak_new])
@@ -190,7 +169,6 @@ func _counts(spec: Dictionary) -> void:
 	_t.check("staying through the gate brings count 2's machines", rule.count == 2 and not rule.gate_open
 		and _acts().yard_standing(s) == rule.pack(2).size() and s.yard_owed.is_empty() and _ring_color(s) != Palette.live(),
 		"count %d standing %d" % [rule.count, _acts().yard_standing(s)])
-	# The last machine falls with the ball outside the ring: the gate opens, and nothing is banked for it.
 	await _hold(_outside(s))
 	_kill(s)
 	await _hold(_outside(s))
@@ -247,8 +225,6 @@ func _destroyed() -> void:
 	_kill(s)
 
 
-# A short rule so a later count is reached in a second: one runner a count, count 2 at twice the health, and a pay
-# row with two parts and a core, plus the one more rare part count 2 earns past the ladder.
 const SHORT := {
 	"counts": [["runner"]],
 	"after": {"stronger": 2.0, "rogue_every": 3},
@@ -288,7 +264,6 @@ func _later_count() -> void:
 	var parts_before: int = _game.run.parts.size()
 	await _hold(_outside(s))
 	var cores_at_gate: int = _game.run.bonus_cores - cores_before
-	# Read where each lands: a killed machine's own drop, picked up on the way, is not the yard's pay.
 	var scrap_at_gate: int = _game.run.scrap - scrap_before
 	var gained: Array = s.pickup_parts.duplicate()
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
@@ -307,7 +282,6 @@ func _later_count() -> void:
 		"ended %s cores %d scrap %d grades %s parts %s" % [_ended, cores_at_gate, scrap_at_gate, grades, gained])
 
 
-# Across run seeds both of the dam's rows are drawn, and one seed always draws the same row.
 func _rows(map) -> void:
 	var kept: int = _game.run.run_seed
 	var drawn := {}
@@ -321,8 +295,6 @@ func _rows(map) -> void:
 	var rows: Array = drawn.keys()
 	rows.sort()
 	_t.check("both yard rows are drawn across run seeds, the same row for the same seed", steady and rows == ["shelf_yard", "slot_yard"], str(rows))
-	# A yard is open ground: no grapple anchor of the map's own fields stands in any yard row's ring, and the ring
-	# is clear of every fight, contraption, rise and edge (the PC stills of 14 Nov showed one ring full of saguaro posts, 14 by the map's plan).
 	var ring := float(load("res://src/world/activities.gd").RULES["stocktake_yard"]["ring"])
 	var recipes = load("res://src/world/park/park_recipes.gd")
 	var posts: Dictionary = recipes.field_posts(map.park["park_rows"], recipes.clear_zones(map.park))
@@ -335,8 +307,6 @@ func _rows(map) -> void:
 			for post in posts[i]:
 				inside += int(post.distance_to(site["at"]) <= ring + 2.0)
 		var fault: String = _acts().ground_fault(PackedVector2Array([site["at"]]), ring, _site())
-		# The map's own ground is what this reads. A pocket this run drew beside the row is the run's, not the map's
-		# (pockets do not keep off a survival row yet; BACKLOG W1-101): it is named, and the row is read again without it.
 		if fault == "taken":
 			var beside: Array = _acts().sites.filter(func(other) -> bool: return other != _site() and is_instance_valid(other) and other.visible and other.drawn)
 			for other in beside:

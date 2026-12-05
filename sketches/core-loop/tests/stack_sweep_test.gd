@@ -6,27 +6,7 @@ const Parts := preload("res://src/build/parts.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SR4 stack sweep (W13-INTEGRATION-3.md, SR4; comps/ror2/items-and-stacking.md:96,
-# comps/isaac/items-and-synergies.md:89). Every stacking family stays readable across
-# 1 to 20 copies, and the spike family is capped: the big jump, never past
-# PartDef.SPIKE_MAX_MULTIPLE times one copy, and at most one spike part per tier.
-#
-# (a) every ceiling (hyperbolic) row at stack 20 sits at or under its cap, never falls,
-#     and its steps never grow; rows that reach the hard clamp before 20 are printed.
-# (b) the spike curve, including planted uncapped and over-cap rows, never passes 8x
-#     one copy; the live pool holds at most one spike per tier, and a planted pool with
-#     two tier-3 spikes or a spike capped at 20x is refused.
-# (c) the composition arm: 10,000 random 6-part builds drawn through Parts.roll reach 3
-#     or more tags in at least 30% of builds, leave zero unspecified tag pairs, and no
-#     single offer shows a part twice; the same seed gives the same numbers. The comps
-#     measure, a part repeating within a run, is printed against its target of 1 per
-#     10,000 draws and is report-only by ruling. Its counter has a planted control;
-#     a known tag pair removed from the independent table must become unspecified.
-# Time to kill is printed per stack row (report now; the numbers gate nothing yet).
-
 const EPS := 1e-6
-# A runtime script error aborts a check function without failing the run, so every
-# check must report: fewer than this many verdicts is itself a failure.
 const EXPECTED_REPORTS := 10
 
 var _t := T.new("stack_sweep_test")
@@ -103,8 +83,6 @@ func _check_stack_arm() -> void:
 	var missing: Array = PartDef.STACK_RULES.filter(func(rule): return not families.has(rule))
 	_t.check("stack arm rows", rows.size() > 0 and missing.is_empty() and ceiling >= 2 and bad.is_empty(),
 		"%d rows by family %s, %d ceiling rows; missing families %s; problems %s" % [rows.size(), families, ceiling, missing, bad])
-	# Positive controls: a ceiling row past its cap, one whose steps grow, and a spike past
-	# 8x must each be named, or the zero above proves nothing.
 	var past_cap := {"id": "planted_past_cap", "family": "hyperbolic", "per": 0.1, "cap": 0.3,
 		"values": _ramp(0.31, 0.0), "ttk": _ramp(1.0, 0.0), "real": false}
 	var growing := {"id": "planted_growing", "family": "hyperbolic", "per": 0.1, "cap": 0.9,
@@ -125,7 +103,6 @@ func _ramp(start: float, step: float, accelerate := false) -> Array:
 
 
 func _check_independent_pairs() -> void:
-	# Reflection keeps the red test runnable before the explicit table exists.
 	var script: Script = load("res://tools/build_sweep.gd")
 	var constants: Dictionary = script.get_script_constant_map()
 	if not constants.has("INDEPENDENT_PAIRS"):
@@ -179,7 +156,6 @@ func _check_compose_arm() -> void:
 	_t.check("composition controls fire", planted_unknown > 0 and planted_repeat == 1
 		and BuildSweep.unspecified_pairs([["frost"], ["arc", "speed"]]) == 0,
 		"unknown tag -> %d unspecified pairs; duplicate offer -> %d repeat" % [planted_unknown, planted_repeat])
-	# Ruling 1 keeps the counter and makes an over-target run report-only.
 	var planted_run: int = BuildSweep.run_repeats({"cross_split": 1}, ["cross_split", "fresh_part"])
 	var clean_run: int = BuildSweep.run_repeats({"other_part": 2}, ["cross_split", "fresh_part"])
 	var over := {"tag3_share": 1.0, "unspecified_pairs": 0, "offer_repeats": 0,

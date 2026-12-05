@@ -3,13 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# A killing blow's shove must not survive death (FIXWAVE spine [C]). Combat resolves a
-# lethal hit as damage first, then the shove through add_external_accel, the way a
-# lobber shell or Brindle's slag lands. After R the ball must re-enter the stage the
-# way the launch delivered it: its velocity two ticks into the retry is the snapshot's
-# entry velocity plus gravity, with no trace of the old blast. The same holds for a
-# shove that lands while the ball is already frozen.
-
 const SHOVE := Vector3(9.0, 0.0, -6.0)
 const TOLERANCE := 0.35
 

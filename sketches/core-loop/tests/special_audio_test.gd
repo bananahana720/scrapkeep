@@ -8,11 +8,6 @@ const SpecialCues := preload("res://src/combat/special_cues.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The kill-first specials' hooks (INTEGRATION.md section 7, item 5): the presence loop is a
-# player of its own on the enemy and at most two sound, nearest first; the tell sounds on its
-# own frame, never queued to a beat; the break follows death and the splitter picks by how it
-# was rammed; the spawn cue is queued to the next beat. Cue decisions are read from cue_log.
-
 class FakeCtx:
 	extends RefCounted
 	var events: Node
@@ -72,7 +67,6 @@ func _process(_delta: float) -> bool:
 	_t.check("the displaced loop stops", not enemies[1].get_node("SpecialPresence").playing and enemies[2].get_node("SpecialPresence").playing)
 	_t.check("the loop has its own player, not the combat pool", enemies[0].get_node("SpecialPresence").stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
 
-	# The Dispatcher's drop: its rendered spawn cue answers on the next beat, no new loop, the cap holds.
 	_t.eq("the drop answer is the rendered spawn cue", SpecialCues.sound("dispatcher", SpecialCues.SPAWN), "dispatcher_spawn")
 	_t.check("that cue is a rendered file", SfxBank.FILE_SOUNDS.has(SpecialCues.sound("dispatcher", SpecialCues.SPAWN)))
 	audio.cue_log.clear()
@@ -88,7 +82,6 @@ func _process(_delta: float) -> bool:
 	for e in enemies:
 		playing += int(e.get_node("SpecialPresence").playing)
 	_t.check("the two-loop cap holds after a drop", audio.specials_heard.size() <= SpecialAudio.CAP and playing <= SpecialAudio.CAP, "%s playing %d" % [str(audio.specials_heard), playing])
-	# Planted negative control: a body the audio never registered sounds no answer.
 	var stranger := FakeSpecial.new()
 	root.add_child(stranger)
 	audio.cue_log.clear()
@@ -121,8 +114,6 @@ func _process(_delta: float) -> bool:
 		splitter_cues.append(audio.cue_log[0][1] if not audio.cue_log.is_empty() else "")
 	_t.eq("the splitter breaks by how it was rammed", splitter_cues, ["splitter_break_split", "splitter_break_clean"])
 
-	# 2026-10-18 (w18 splitter cue): the real Splitter, which sets meta "split" and has no
-	# rammed_at_ground, must sound what machine_fx shows.
 	var real_cues: Array = []
 	var real_agree := true
 	for split in [true, false]:

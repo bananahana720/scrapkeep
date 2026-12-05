@@ -5,11 +5,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The kill-first specials' 17 rendered cues and the hype drop (INTEGRATION.md section 7,
-# items 5 and 7): each has a recipe, bakes to a non-silent mono 44.1 kHz buffer, the four
-# presence cues loop seamlessly at two bars of 129 BPM, and the drop lands where the
-# file says it does.
-
 var _t := T.new("special_sfx_test")
 
 

@@ -7,29 +7,6 @@ const StakeDevices := preload("res://src/world/stake_devices.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# SI2 stake devices (W13-INTEGRATION-3 SI2): a trade chest, a blood shrine and a healing
-# ward each state what is paid and what is won before commitment, and none charges scrap.
-#
-# The model sweep, in the running game as Rivet in calm, over 20 seeds (run seed and run
-# id), every device kind, every way it may be paid and every tier, each tier taken once:
-#   - the cost shown (the offer and its prompt words) equals the cost charged, 100%;
-#   - payout tier is monotone with cost: health shares 25/50/75% of max health or a cogs
-#     price read from Fabricators.off_shelf_price, never a scrap price;
-#   - no option can kill: a health price is refused unless the hull keeps the stated floor;
-#   - an offer is a pure function of the device's luck stream (Interact.luck_seed), so a
-#     stage restart replays it.
-# The trade spots' bodies (W46-14, ruling ci), placed through the same registry:
-#   - the foreman's kindness is one cached cast mesh and one glow mesh per device, the same resources on every kindness,
-#     no primitive mesh; its chest stands on the greybox chest's own collider and its ward, like the greybox ward, on none;
-#   - the keeper's gamble is the greybox body with its bolts and its chalk added, the same colliders as a plain device;
-#   - the owner changes no offer: a device's offer is make_offer's from its luck stream, owner or not;
-#   - the kindness's offer, the first time the ball reaches it, is one world_fact("kindness_offered") at its reach point
-#     with the pilot's motif one note wrong (exactly one cue); once, however often the ball comes back; a gamble sends
-#     none; its glow swells in its own copy of the glow material and hands back to the shared one, which never moves.
-# Then in the game: one trade chest placed by the interact system's own registry, taken
-# with a held E, charges what it showed; a second hold buys nothing (one purchase per
-# device per stage); a stage restart refunds the stake and rebuilds the same offer.
-
 const RIVET := 1
 const SEEDS := 20
 
@@ -115,7 +92,6 @@ func _luck(run_seed: int, run_id: String, device_id: String) -> RandomNumberGene
 	return rng
 
 
-# What a payout is worth on one ladder: a part's power tier read from Parts, else its number.
 func _rank(o: Dictionary) -> float:
 	if String(o["win_kind"]) == "part":
 		var d: Resource = Parts.def(String(o["win"]))
@@ -156,7 +132,6 @@ func _sweep() -> void:
 		for kind in StakeDevices.KINDS:
 			kinds_seen[kind] = true
 			for pay in StakeDevices.pays(kind):
-				# The whole ladder is offered first, as a pocket of three would stand at once.
 				var ladder: Array = []
 				for tier in StakeDevices.TIERS:
 					var device_id := "%s_%s_%d" % [kind, pay, tier]
@@ -177,7 +152,6 @@ func _sweep() -> void:
 					ladder.append(o)
 				for o: Dictionary in ladder:
 					var tier: int = o["tier"]
-					# Take it once from a known hull and wallet.
 					run.hp = run.max_hp * (0.2 if kind == "healing_ward" else 1.0)
 					run.cogs = 1000
 					run.bonus_cores = StakeDevices.TIERS.size()
@@ -191,7 +165,6 @@ func _sweep() -> void:
 					var r: Dictionary = StakeDevices.take(o, run, Vector3.ZERO)
 					takes += 1
 					var charged := before - _stat(run, cost_kind)
-					# A max-health part the payout bolts on raises the hull by its gain (set_max_hp).
 					if cost_kind == "hp":
 						charged += run.max_hp - max_before
 					if bool(r.get("ok", false)) and is_equal_approx(charged, float(o["cost"])) and int(r.get("charged", -1)) == int(o["cost"]) and shown_words.contains(str(int(o["cost"]))):
@@ -201,7 +174,6 @@ func _sweep() -> void:
 					var paid := false
 					match String(o["win_kind"]):
 						"part":
-							# An evolution the new part completes may follow it onto the list.
 							paid = run.parts.size() > parts_before and String(run.parts[parts_before]) == String(o["win"]) and _rank(o) == float(tier)
 						"scrap":
 							paid = run.scrap - scrap_before == int(o["win"])
@@ -211,8 +183,6 @@ func _sweep() -> void:
 						paid_ok += 1
 					else:
 						print("  payout mismatch: %s %s tier %d offer %s" % [kind, pay, tier, o])
-					# The floor: one HP short of cost plus floor is refused and changes nothing;
-					# exactly cost plus floor is taken and leaves the hull at the floor.
 					if cost_kind == "hp":
 						floor_cases += 1
 						var fl: float = float(o.get("floor", -1))
@@ -265,7 +235,6 @@ func _sweep() -> void:
 		"%d of %d offers rebuilt identically from the same seed; %d distinct parts across seeds" % [replay_ok, takes, parts_seen.size()])
 
 
-# A trade chest the interact registry builds, 4 m ahead of the ball, which looks at it.
 func _place() -> void:
 	var interact = _game.world.interact
 	var ball: Vector3 = _game.player.ball_position()
@@ -306,8 +275,6 @@ func _check_once() -> void:
 		"a second hold: hp %.1f (was %.1f), parts %d (was %d)" % [_game.run.hp, _before["hp"], _game.run.parts.size(), _before["parts"]])
 
 
-# R: the run rewinds to the stage start and the stage's devices are rebuilt; a chest built
-# from the same spec makes the same offer.
 func _restart() -> void:
 	_source.hold = {}
 	_game.flow.retry_stage()
@@ -324,9 +291,6 @@ func _check_restart() -> void:
 	_report("a restart replays the same offer", _device.offer == _first_offer and _device.ready_now() and _game.run.retries == 1,
 		"after retry %d the chest offers %s (first %s)" % [_game.run.retries, _device.offer, _first_offer])
 
-
-
-# --- the bodies ---
 
 func _new_device(id: String, kind: String, pay: String, owner: String, at: Vector3, tier := 1):
 	var interact = _game.world.interact
@@ -367,7 +331,6 @@ func _bodies() -> void:
 	_face(kindness)
 
 
-# The ball set 4 m in front of a device, looking at it, so the interact system reaches it.
 func _face(device) -> void:
 	var front: Vector3 = device.global_position + device.global_basis.z * 4.0
 	var spot: Vector3 = _game.ctx.terrain.drop_point(front.x, front.z, 1.05)
@@ -389,7 +352,6 @@ func _check_bodies() -> void:
 		and body.material_override == StakeDevices.cast_material() and twin_glow.material_override == StakeDevices.glow_material(), "a cast mesh and a glow mesh")
 	_report("kindness shares its meshes and materials", twin.get_node("KindnessBody").mesh == body.mesh and twin_glow.mesh == glow.mesh
 		and twin.get_node("KindnessBody").material_override == body.material_override, "one cached mesh per piece")
-	# The swell lights the offering device's own copy; the shared glow, on its twin, stays at rest.
 	var own := glow.material_override as StandardMaterial3D
 	_report("the swell is the offering kindness's own, the shared glow stays at rest", own != StakeDevices.glow_material()
 		and own.emission == StakeDevices.glow_material().emission and is_equal_approx(StakeDevices.glow_material().emission_energy_multiplier, StakeDevices.KINDNESS_GLOW),

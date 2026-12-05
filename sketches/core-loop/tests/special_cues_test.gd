@@ -1,13 +1,5 @@
 extends SceneTree
 
-# The four kill-first specials' cues (combat/special_cues.gd, the hook; audio.gd for the
-# sound, machine_fx.gd for the effects, special_rig.gd for the clip). Andrew, 17 Oct 00:45Z:
-# each special has a presence loop, a wind-up tell whose sound starts on the frame its
-# picture does, and a death sting. This pins, per special: all three cues named and backed
-# by a sound file, the presence loop on the body, one SpecialCues.tell() starting the tell's
-# sound and effects once each on one process frame, the death sting with its effects on the
-# died frame, and the two-nearest presence cap. Then the real Foreman's horn and Linker's
-# brace each sound their tell exactly once.
 const T := preload("res://tests/support/t.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -17,7 +9,6 @@ const Density := preload("res://src/presentation/density.gd")
 var t := T.new("special_cues_test")
 
 
-# A body as a behaviour builds it, with no special_tell of its own: attach() gives it one.
 class Body extends Node3D:
 	signal died(at: Vector3, scrap_value: int)
 	var kind := "chaser"
@@ -133,7 +124,6 @@ func _run() -> void:
 	t.eq("a special nobody attached before it spawned refuses the tell", SpecialCues.tell(unheard), "")
 	unheard.free()
 
-	# At most two presence loops at once, nearest first.
 	var near := _body(game, "linker", ball + Vector3(6, 0, 0))
 	var mid := _body(game, "dispatcher", ball + Vector3(0, 0, 14))
 	var far := _body(game, "splitter", ball + Vector3(30, 0, 0))
@@ -146,7 +136,6 @@ func _run() -> void:
 		b.queue_free()
 	await _frames(1)
 
-	# The real bodies: one horn, one brace, one tell sound each.
 	var spawner = game.ctx.spawner
 	var foreman: Node3D = spawner.spawn_enemy("foreman", game.ctx.terrain.drop_point(ball.x - 14, ball.z + 4, 1.8))
 	await _frames(2)

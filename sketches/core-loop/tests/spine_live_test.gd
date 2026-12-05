@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# A few seconds of live stage 1 through whatever modules are installed, using only the
-# context and the bus: enemies spawned through ctx.spawner, the class weapon held down
-# at one of them, and the facts that come back. It proves the seams carry a fight
-# end to end: spawn, shot, strike, kill, scrap.
-
 const SECONDS := 4.0
 const AHEAD := 14.0
 

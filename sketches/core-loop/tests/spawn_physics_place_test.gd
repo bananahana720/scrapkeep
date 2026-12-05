@@ -1,19 +1,10 @@
 extends SceneTree
 
-# A spawned enemy's body enters the physics space where it stands (combat.gd spawn_enemy).
-# Jolt reads a kinematic body moved after it entered as a velocity over the next step, so an
-# enemy entered at the world origin and then moved to its spawn point pushed whatever stood at
-# the origin along that move: item_fuzz seed 2751 had a miniboss spawned 24 m ahead shove a
-# ball rolling there out at 500 m/s (243.9 m/s planar, against the 60 m/s ceiling).
-# Every kind the spawner makes, the vault and the Warden (which settle themselves in setup)
-# included, is on the physics server where its node stands the moment spawn_enemy returns.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BASE_KINDS := ["chaser", "lobber", "miniboss", "vault", "warden"]
-# Kinds fleet makes from a roster row's script rather than its SCRIPTS table.
 const ROSTER_KINDS := ["jolt_layer", "linker", "boom_tender"]
 const FAR := Vector3(37.0, 0.0, -41.0)
 

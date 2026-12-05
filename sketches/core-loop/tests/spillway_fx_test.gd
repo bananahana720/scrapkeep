@@ -1,12 +1,6 @@
 # smoke: solo timeout=300s (enters the dam and the flume)
 extends SceneTree
 
-# The Spillway parks' anchored effects (spillway_fx.gd, Specs.SPILL_PLACES; unit 14): on the dam the
-# powerhouse steams and the dam's spray curtain stands at its gate leaves once the landmark is built;
-# on the flume the weir gatehouse steams, the weir falls spray and the penstock tower vents. Every set
-# names a real place in its park, the anchors go through WorldFx's ranking, and the run's seed reaches
-# them: one bot seed gives the same look twice, another seed a different one.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,7 +8,6 @@ const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 
-# What each Spillway park stands, by set.
 const WANT := {
 	1: ["spill_powerhouse", "landmark_dam"],
 	2: ["spill_powerhouse", "spill_falls", "landmark_penstock_tower"],
@@ -81,7 +74,6 @@ func _run() -> void:
 			_t.check("stage %d's steam stands on its roof, not under the ground" % stage, steam[0].global_position.y > ground,
 				"steam %.1f, ground %.1f" % [steam[0].global_position.y, ground])
 	_t.check("the parks' effects take their run's own particle seeds", looks.values().all(func(s): return s != 917))
-	# A second run on the same bot seed looks the same; another seed looks different.
 	var first := looks.duplicate()
 	for seed in [32, 31]:
 		game.ctx.run.run_seed_override = seed

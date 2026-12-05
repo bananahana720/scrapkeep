@@ -11,9 +11,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# The stage table is chosen when the game is built. The slice table plays the Cable Reach
-# as stage 1 and ends the run won at its gate with no arena; no choice plays world one as two posture zones. Phases advance one physics frame at a time.
-
 var _game
 var _boss
 var _phase := "slice_build"
