@@ -208,6 +208,22 @@ export const NODE_PATH_RULES = [
     match: /^tests\/support\/teardown_noise\.gd$/,
     tests: ["scripts/lib/godot-test-runner.test.mjs"],
   },
+  {
+    name: "formal model pages",
+    match: /^\.agents\/skills\/scrapkeep-verify-formal\/(?:references|models)\//,
+    tests: ["scripts/gate/model-receipts.test.mjs"],
+  },
+  {
+    name: "python meters",
+    match:
+      /^tools\/ace\/(?:package_core_packs|package_phase_tracks|package_music|repage)\.py$|^design-v3\/score\/check_mix\.py$/,
+    tests: ["scripts/music/python-meters.test.mjs"],
+  },
+  {
+    name: "special cue table",
+    match: /^src\/combat\/special_cues\.gd$/,
+    tests: ["scripts/audio-gate.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {
@@ -879,7 +895,7 @@ export function nodeTestsFor(changedNode, allNodeTests, readText) {
 
 export function selectStage1NodeTests({
   changedNode,
-  changedGodot,
+  changedPaths,
   allNodeTests,
   readText,
   ciGodotOnly = false,
@@ -887,7 +903,7 @@ export function selectStage1NodeTests({
   isPrimaryShard = true,
 }) {
   if (ciGodotOnly && !isPrimaryShard) return [];
-  const pathNodeTests = nodeTestsForPaths(changedGodot);
+  const pathNodeTests = nodeTestsForPaths(changedPaths);
   if (changedNode.length === 0 && pathNodeTests.length === 0) return [];
   const combined = [
     ...new Set([...nodeTestsFor(changedNode, allNodeTests, readText), ...pathNodeTests]),
@@ -1772,7 +1788,7 @@ async function main() {
   let nodeTests = [];
   if (!namedMode) {
     const isPrimaryShard = !options.shard || options.shard.index === 1;
-    const pathNodeTests = nodeTestsForPaths(changed.godot);
+    const pathNodeTests = nodeTestsForPaths([...changed.godot, ...changed.docs, ...changed.other]);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
         .split("\n")
@@ -1787,7 +1803,7 @@ async function main() {
       }
       nodeTests = selectStage1NodeTests({
         changedNode: changed.node,
-        changedGodot: changed.godot,
+        changedPaths: [...changed.godot, ...changed.docs, ...changed.other],
         allNodeTests: all,
         readText: (file) => readFileSync(path.join(root, file), "utf8"),
         ciGodotOnly: options.ciGodotOnly,

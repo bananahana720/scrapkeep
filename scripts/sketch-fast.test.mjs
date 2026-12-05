@@ -1876,6 +1876,37 @@ test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault che
   assert.deepEqual(nodeTestsForPaths(["src/world/park/park_dam.json", "src/game.gd"]), []);
 });
 
+test("nodeTestsForPaths: a formal model page, a Python meter and the special cue table face the Node test that reads them", () => {
+  for (const file of [
+    ".agents/skills/scrapkeep-verify-formal/references/coverage.md",
+    ".agents/skills/scrapkeep-verify-formal/models/RunFlow.tla",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/gate/model-receipts.test.mjs"], file);
+  for (const file of [
+    "tools/ace/package_core_packs.py",
+    "tools/ace/package_phase_tracks.py",
+    "tools/ace/package_music.py",
+    "tools/ace/repage.py",
+    "design-v3/score/check_mix.py",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), ["scripts/music/python-meters.test.mjs"], file);
+  assert.deepEqual(nodeTestsForPaths(["src/combat/special_cues.gd"]), [
+    "scripts/audio-gate.test.mjs",
+    "scripts/registry-refs.test.mjs",
+  ]);
+  for (const file of [
+    ".agents/skills/scrapkeep-verify-formal/SKILL.md",
+    "sketches/core-loop/.agents/skills/scrapkeep-verify-formal/references/coverage.md",
+    "tools/ace/cut_stingers.py",
+    "tools/ace/repage.py.bak",
+    "sketches/core-loop/tools/ace/repage.py",
+    "x/design-v3/score/check_mix.py",
+    "src/combat/special_cues.gd.uid",
+    "x/src/combat/special_cues.gd",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), [], file);
+});
+
 test("nodeTestsForPaths: the budget audit tool, the budgets and the registry face the budget audit test", () => {
   for (const file of [
     "tools/budget_audit.mjs",
@@ -2549,7 +2580,7 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
   const coveredByCi = ["scripts/sketch-lint.test.mjs", "tests/palette-kit.test.js"];
   const args = {
     changedNode: ["scripts/sketch-lint.mjs", "scripts/audio-gate.mjs"],
-    changedGodot: ["src/core/palette.gd", "assets/models/park/props/dam/barrel.glb"],
+    changedPaths: ["src/core/palette.gd", "assets/models/park/props/dam/barrel.glb"],
     allNodeTests,
     readText: (f) => texts[f] ?? "",
     coveredByCi,
@@ -2570,6 +2601,39 @@ test("selectStage1NodeTests keeps unbundled NODE_PATH_RULES and script tests und
   ]);
   assert.deepEqual(
     selectStage1NodeTests({ ...args, ciGodotOnly: true, isPrimaryShard: false }),
+    [],
+  );
+});
+
+test("selectStage1NodeTests runs the Node test a changed path outside the sketch faces", () => {
+  const args = {
+    changedNode: [],
+    allNodeTests: ["scripts/gate/model-receipts.test.mjs", "scripts/music/python-meters.test.mjs"],
+    readText: () => "",
+  };
+  assert.deepEqual(
+    selectStage1NodeTests({
+      ...args,
+      changedPaths: [".agents/skills/scrapkeep-verify-formal/references/coverage.md"],
+    }),
+    ["scripts/gate/model-receipts.test.mjs"],
+  );
+  assert.deepEqual(
+    selectStage1NodeTests({
+      ...args,
+      changedPaths: [
+        "tools/ace/repage.py",
+        ".agents/skills/scrapkeep-verify-formal/models/RunFlow.tla",
+        "docs/art/reference/MOTION-SPEC.md",
+      ],
+    }),
+    ["scripts/gate/model-receipts.test.mjs", "scripts/music/python-meters.test.mjs"],
+  );
+  assert.deepEqual(
+    selectStage1NodeTests({
+      ...args,
+      changedPaths: [".agents/skills/scrapkeep-verify-formal/SKILL.md"],
+    }),
     [],
   );
 });
