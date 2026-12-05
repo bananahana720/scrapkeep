@@ -30,7 +30,7 @@ assert FROZEN, "scripts/ci/dated-records.json at the base lists no frozen page"
 
 LONG = (
     "Never end your turn while a command you started still runs. Your shell tool may stop a command after ten minutes. "
-    "If a command can run longer than that, start it with `nohup <command> > artifacts/local/<name>.log 2>&1 &`, note its process id (`echo $!`), "
+    "If a command can run longer than that, write a script file `artifacts/local/<name>.sh` holding the line `nohup <command> > artifacts/local/<name>.log 2>&1 & echo $! > artifacts/local/<name>.pid`, run it by name, read the process id from the `.pid` file (never type `&` or `$!` on the shell line), "
     "and wait for it with `caffeinate -w <process id>` started as a background shell task with a long timeout (your shell tool's `run_in_background` with a timeout up to 7200000 ms), then wait on that task with your host's background-wait tool (`t3_background_wait` in T3 Code) before you do anything that needs its result; a plain foreground wait is cut at ten minutes, and `sketch:fast` calls took 17 to 35 minutes on 4 December 2026, mostly waiting for a machine slot. "
     "When you need both the plain `sketch:fast` call and an extra `--test` call, start both from one script file so they queue side by side. Read the log once the process has exited. This background wait replaces the foreground `caffeinate -w` wait that the rules page's hard limits describe."
 )
@@ -149,6 +149,9 @@ for unit, u in UNITS.items():
     for pin in re.finditer(r"Commit (\d+)[^.]{0,40}\bpin\b", text):
         seg = re.split(r"Commit \d+", text[pin.end():], maxsplit=1)[0]
         assert not ("red on the base" in seg and "same commit" not in seg), f"{unit}: commit {pin.group(1)} is a pin shown red on the base in a commit of its own; a pin that fails on the base goes in the same commit as the change that makes it pass"
+    for typed in re.finditer(r"`([^`]*)`", text):
+        cmd = typed.group(1)
+        assert not (cmd.startswith(("echo $!", "nohup ")) and not cmd.endswith(".pid")), f"{unit}: `{cmd}` is a background start or a shell variable typed on the writer's shell line; put it in a script file under artifacts/local/ that writes a .pid file"
     owned = re.search(rf"\b{unit} \(([^)]*)\)", u["flight"])
     if "do not run Godot" in text and owned:
         game = [p for p in re.findall(r"`([^`]+)`", owned.group(1)) if p.startswith("sketches/core-loop/")]
