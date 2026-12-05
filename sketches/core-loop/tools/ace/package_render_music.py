@@ -21,11 +21,11 @@ KEYS = {'C': -2, 'Db': -1, 'D': 0, 'Eb': 1, 'E': 2, 'F': 3, 'Gb': 4, 'G': 5, 'Ab
 def read_stem(path):
     info = json.loads(subprocess.check_output([
         'ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries',
-        'stream=sample_rate,channels', '-of', 'json', str(path)]))['streams'][0]
+        'stream=sample_rate,channels', '-of', 'json', str(path)], timeout=60))['streams'][0]
     if int(info['sample_rate']) != RATE or info['channels'] != 2:
         raise SystemExit(f'{path}: expected 44.1 kHz stereo')
     raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(path),
-                                   '-f', 'f64le', '-acodec', 'pcm_f64le', 'pipe:1'])
+                                   '-f', 'f64le', '-acodec', 'pcm_f64le', 'pipe:1'], timeout=60)
     return np.frombuffer(raw, dtype='<f8').reshape(-1, 2)
 
 
