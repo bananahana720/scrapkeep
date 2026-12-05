@@ -6,15 +6,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
-# The top-right corner holds the radio chip, the unlock plate (achievement, record, radio take)
-# and the field note pill. They were pinned to fixed heights in one corner: a plate drew over
-# the chip, and the pill landed on a two-line plate's second line. C1: in play with all three
-# up, they are a column, chip then plate then pill, and no two overlap. C2: all three end inside
-# the screen's right edge. C3: on a menu, where the chip is away, the plate takes the top slot.
-# C4: the plate, two lines tall, still ends inside the top band (screen_regions.gd), so no toast
-# can meet it. C5: the pill, which hangs below that band, is right of the toast column.
-# C6: a chip swollen by a station change is twice its height; a new plate waits for it to settle.
-
 var _t := T.new("ui_corner_column_test")
 
 
@@ -47,13 +38,9 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.player.source = Intent.Scripted.new()
 	await _frames(4)
-	# The cold open has the floor first (plates and the pill wait for a flourish's reading matter); this is about the corner.
 	game.presentation.flourish.stop_all()
 	hud.take_found("Lights On, Late Set", "Moss's Back Room", "b-side")
 	game.codex.lore_found.emit("lore.spillway.note.shift")
-	# Wave 36 (PF-19): cards that can wait take turns, so the plate and the pill are never up together
-	# (the old C1 wanted all three at once). Each is read on the frames it is up, beside the chip; the
-	# bound is both cards' lives and the screen's quiet hold, from the source's constants, plus a second.
 	var bound: float = ScreenBusy.SETTLE + hud.ACH_TOTAL + hud.LORE_TOTAL + 1.0
 	var with_plate: Array = []
 	var with_pill: Array = []

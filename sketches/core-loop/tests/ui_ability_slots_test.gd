@@ -1,11 +1,4 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 24cc872 and 000763f.
-# shared Icons.REEL for every line slot -> Sable ab_sable_line, Kest ab_kest_line; Rivet keeps Icons.REEL.
 extends SceneTree
-# 2026-10-11 (PC-RIVET, pending a coordinator ruling: SCOPE amendment attributed to B2, or a B2
-# follow-up): slot 3 wears its line row's own picture, read from AbilityState (Rivet's
-# ab_rivet_line; Sable and Kest still the shared reel), and the five pictures must be distinct.
-# Was Icons.REEL for every pilot, which B2 did not generalize (P-UNITS 0.4 item 6). Measured:
-# Rivet's bar reads ab_rivet_weapon, ab_rivet_special, ab_rivet_line, ab_rivet_move, ab_rivet_smash.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -14,24 +7,8 @@ const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
-# The ability bar reads W3's published slots (player.abilities.slots()) through the UI's
-# normaliser (CONTRACTS, Ability slots):
-#   - each pilot's five slots, in bar order (slots 1, 2, 3, then the Shift and Ctrl chips),
-#     carry that pilot's ab_ icons (slot 3 wears its row's picture) and key glyph ids, with
-#     every field well formed;
-#   - Rivet's routed special (the router's special_* output, which a pick of 2 and a click
-#     feed) makes the special active and fills its gauge, which the HUD hands to the reticle
-#     ring; letting go fires it and puts the slot to cooling;
-#   - a malformed record empties the bar instead of drawing it;
-#   - a slot whose cooldown ends swells once, and the pips and swell wear the class shape.
-
 const PILOTS := ["sable", "rivet", "kest"]
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR sections 1 and 5): the bar is slots 1, 2
-# and 3 on the number keys, then the Shift and Ctrl chips; the movement chip reads Shift for
-# every pilot, Sable included (her chip is her boost). Was LMB, RMB or Shift, F, Ctrl.
 const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"]
-# Re-pinned 2026-10-24 (#445, actives on by default): a run opens with the starter active racked,
-# so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}
 const CHARGE_TICKS := 45
 

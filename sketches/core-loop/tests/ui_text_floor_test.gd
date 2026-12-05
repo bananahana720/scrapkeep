@@ -4,20 +4,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Text is readable on the smallest screen (UI principle P4, design-v3/ui-audit/principles.json).
-# The type scale is set on the project canvas; the canvas stretch scales it with the window, so
-# a step's size on a real screen is step * window height / canvas height.
-#   - every type step is 18 px or more at 1080p (Xbox Accessibility Guideline 101: PC text at
-#     1080p is 18 px or more);
-#   - every step is 12 px or more on the smallest supported window (1280x720; the Steam Deck
-#     compatibility rule recommends 12 px at 1280x800, which draws the same canvas scale, and
-#     never under 9);
-#   - a keycap's letters are never smaller than the smallest step, whatever height a caller
-#     asks for, and the cap is tall enough to hold them (finding UF-05);
-#   - planted, through the same judge: a 14 px step fails the PC floor and an 11 px step the
-#     Deck size, and the old letter rule on a 15 px cap falls under the smallest step.
-# ui_tokens_test already fails a literal size off the scale, so no step below CAPTION exists.
-
 const SMALLEST_WINDOW_H := 720.0
 const DECK_PX := 12.0
 const PC_FLOOR_PX := 18.0

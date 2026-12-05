@@ -7,20 +7,6 @@ const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# The speech bubble with a caller on the line (moss_bubble.gd, caller_tile.gd): the caller's
-# plate stands at the bubble's left with the name on its tag, and the bubble holds the words.
-#   B1  a call brings the caller's plate up; the bubble shows the words alone, and `text` keeps
-#       the whole line, name and all.
-#   B2  the words start clear of the plate and under the name tag, and the card is on the screen.
-#   B3  the bubble's edge takes the caller's colour.
-#   B4  a pilot's call wears the pilot's screen colour (Sable's is not mint), by the name the row uses.
-#   B5  a speaker nobody drew keeps the plain "Name: words" bubble.
-#   B6  a site crew's hello line and a boss's intro line get their plate too.
-#   B7  Moss's counter talk after a call is his own bubble again: no plate, the tail to the edge.
-#   B8  clearing the line takes the plate with it.
-#   B9  a hushed call's plate stops babbling at once, and nobody is on the line once it is down.
-# smoke: timeout=120s
-
 var _t := preload("res://tests/support/t.gd").new("ui_caller_bubble_test")
 var _game
 var _bubble
@@ -80,8 +66,6 @@ func _run() -> void:
 	_bubble._exchange = []
 	_bubble._intro_queue = [{"intro_key": "test.brindle", "text": "Brindle: On schedule."}]
 	_bubble._clear_line()
-	# The run's own hello is still waiting for the cold open's card, and an intro waits behind
-	# a waiting hello (bubble_gives_way_test B2). The plate is this check's subject.
 	_bubble._hello_due = 0
 	_bubble._flush_intro()
 	_t.check("B6 a crew's hello line and a boss's intro line get their plate", crew_ok and _bubble.caller() == "brindle" and tile.hands() == "fleet"
@@ -103,7 +87,6 @@ func _run() -> void:
 	var babbling: bool = tile.talking()
 	_bubble.hush()
 	var still: bool = not tile.talking()
-	# The fade is timed, not counted in frames: step its tween past the end, whatever the frame rate.
 	_bubble._tween.custom_step(1.0)
 	_t.check("B9 a hushed call's plate stops babbling at once and the line is free once it is down", babbling and still and not _bubble.visible
 			and _bubble.caller() == "", "babbling %s, still %s, bubble up %s, caller '%s'" % [babbling, still, _bubble.visible, _bubble.caller()])

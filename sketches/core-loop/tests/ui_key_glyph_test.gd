@@ -4,12 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
-# The prompts are a game-level wiring check (the rules themselves are tests/unit/prompt_rules_case.gd):
-#   - a fresh profile shows the harpoon prompt on a tick the harpoon is ready, with the word HOOK;
-#   - three bites later it is gone, while a verb never used still shows;
-#   - a committed smash counts a smash and a boost counts a boost, a drop off the pylon counts nothing;
-#   - a new profile read from the same file keeps the count, so a restart remembers.
-
 var _game
 var _failures := 0
 var _wait := 0
@@ -41,14 +35,9 @@ func _physics_process(_delta: float) -> bool:
 	_wait += 1
 	if _wait < 3:
 		return false
-	# Ensure HUD play-piece visibility catches up to flow.in_play() when choose_class()
-	# causes consecutive physics ticks before the next frame's _process().
 	_game.hud._process(0.016)
 	var glyphs = _game.hud.key_glyphs
 	var ready := {"harpoon": true, "haul": false, "boost": true, "interact": false, "jump": false}
-	# Re-pinned 2026-10-10 (wave 13 unit B2): the prompts' words count only for a prompt the screen
-	# draws (key_glyphs.drawn_words, so the HUD word budget matches the picture), so the anchors sit
-	# 5 m ahead of the camera, in view. Was Vector3.ONE, which the drop's camera does not see.
 	var cam: Camera3D = _game.camera.cam
 	var ahead: Vector3 = cam.global_position - cam.global_transform.basis.z * 5.0
 	var view := {"ready": ready, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
@@ -66,7 +55,6 @@ func _physics_process(_delta: float) -> bool:
 	_report("harpoon retires", fresh == ["harpoon", "boost"] and "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
 		"fresh profile shows %s with %s; after 3 bites it shows %s" % [fresh, words, after])
 
-	# W1-77: the boost prompt waits for the ball's first fast roll, or BOOST_WAIT_MAX seconds of rolling.
 	var slow: Dictionary = view.duplicate()
 	slow["fast"] = false
 	glyphs.new_run()

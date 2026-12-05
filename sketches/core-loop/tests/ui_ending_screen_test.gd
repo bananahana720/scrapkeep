@@ -41,7 +41,6 @@ func _key(code: Key) -> void:
 	_game.screen_key(code)
 
 
-# Beat the boss of the world `stage` sits in, then end the run as the flow would.
 func _end_at(stage: int, won: bool) -> void:
 	_game.run.stage = stage
 	_game.flow._set_state(_game.flow.VICTORY)
@@ -55,7 +54,6 @@ func _run() -> void:
 	_game.events.run_ended.connect(func(_won): _ended += 1)
 	var mind: Dictionary = Worlds.BOSSES["mind"]
 
-	# The Mind's victory screen inks its stamp (HIRED, "All hands") under the title.
 	_game.run.stage = StageDefs.COUNT
 	flow._set_state(flow.VICTORY)
 	_t.check("mind victory: the stamp shows", screens._mark.visible, "hidden")
@@ -66,7 +64,6 @@ func _run() -> void:
 	_t.check("brindle victory: no stamp", not screens._mark.visible, screens._mark.text)
 	flow._set_state(flow.TITLE)
 
-	# A final win, played by a human.
 	_end_at(StageDefs.COUNT, true)
 	_t.eq("final win: state is summary", flow.state_name(), "summary")
 	_t.check("final win: the ending page is open", screens.ending_open(), "closed")
@@ -97,7 +94,6 @@ func _run() -> void:
 	_hold(KEY_SPACE, false)
 	await process_frame
 
-	# A final win with a bot driving: the page closes itself.
 	_game.bot_driven = true
 	_end_at(StageDefs.COUNT, true)
 	_t.check("bot: the page opens", screens.ending_open(), "closed")
@@ -106,18 +102,15 @@ func _run() -> void:
 	_t.check("bot: the summary reads RUN COMPLETE", screens._title.text.contains("RUN COMPLETE"), screens._title.text)
 	_game.bot_driven = false
 
-	# A loss after the final boss's victory screen.
 	_end_at(StageDefs.COUNT, false)
 	_t.eq("loss: state is summary", flow.state_name(), "summary")
 	_t.check("loss: no ending page", not screens.ending_open(), "open")
 	_t.check("loss: the actions show", screens._actions.visible, "hidden")
 
-	# Brindle beaten on the alpha table, with the run ending at stage 2.
 	_end_at(2, true)
 	_t.eq("brindle at stage 2: the victory row was Brindle's", screens.said_body().contains(String(Worlds.BOSSES["brindle"]["epitaph"])), true)
 	_t.check("brindle at stage 2: no ending page", not screens.ending_open(), "open")
 
-	# A world-1 win on the slice table.
 	_game.free()
 	_game = await _boot("slice")
 	_end_at(1, true)
@@ -157,7 +150,6 @@ func _copy_caps() -> void:
 			_t.check("copy: %s %s is 12 words or fewer" % [id, field], _words(line) <= 12, line)
 
 
-# Holds or releases a physical key in the Input singleton, as a finger on it would.
 func _hold(code: Key, down: bool) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code

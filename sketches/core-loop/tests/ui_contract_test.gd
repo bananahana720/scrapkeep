@@ -1,5 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: no stage row carries a lesson, so the lesson-row check is removed.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -14,20 +13,7 @@ const Parts := preload("res://src/build/parts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
-# Every kind the HUD toasts (ruling cx: a Warden break, a rout and a core toast no longer all fire).
 const EXPECTED_TOASTS: Array[String] = ["run_ended", "player_died", "milestone_won", "scrap_lost", "core_gained", "event_announced", "event_ended", "boss_phase_changed"]
-
-# The v2 W1 contract holds together:
-#   - CONTRACTS.md's Icons section lists exactly the registry's ids, every id resolves
-#     to a texture, and every one of the 70 now loads its look-track SVG;
-#   - the two Noto faces load from the sketch with their licence beside them;
-#   - CONTRACTS.md's Ability slots section names every slot field and state;
-#   - every toast the HUD shows fits in 4 words with the longest part and event names,
-#     every objective it shows in 5 (the rows' own wording in objectives.gd), every callout in 4, and every UI row
-#     is well formed;
-#   - a world prompt's parsed title is at most 3 words, with the rest as its detail;
-#   - a reward gate's name (its own owner-placed prompt, reward_gates.gd) takes one row or two for every part, never wider
-#     than a band prompt, and its rectangle holds its drawn words.
 
 var _failures := 0
 
@@ -134,8 +120,6 @@ func _check_prompt_parse() -> void:
 	_report("prompt parse", ok, "gate %s; vault %s; long first line %s; fabricator icon %s" % [gate, vault, long, fab["icon"]])
 
 
-# A reward gate's name is its own prompt (reward_gates.gd _name_prompt, owner_placed): for every part it fits
-# one row or two within a band prompt's width, and its rectangle holds its drawn words in both forms.
 func _check_gate_prompts_fit() -> void:
 	var widest := 0.0
 	var widest_name := ""
@@ -157,7 +141,6 @@ func _check_gate_prompts_fit() -> void:
 			too_wide.append(id)
 		probe.name_rows = fit["two"] if two_rows else PackedStringArray([probe.parts()["title"]])
 		probe.detail_shown = true
-		# The rectangle is as wide as the widest row the font measures, plus the padding, and no wider.
 		var measured := 0.0
 		for i in probe.shown_lines().size():
 			var row_size: int = WorldPrompt.SIGN_NAME_SIZE if i < probe.name_rows.size() else WorldPrompt.SIGN_DETAIL_SIZE

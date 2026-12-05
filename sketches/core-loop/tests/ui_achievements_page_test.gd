@@ -17,19 +17,6 @@ const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
 
-# The title's achievements page and the toast for an earn (P3). On the real title, driven
-# by its key and its button:
-#   - A and the Achievements button open the page, Escape and Back close it;
-#   - the page lists one row per achievement in table order, each in 15 words or fewer; an
-#     unearned hidden row reads "???" and "Keep playing."; a counted row shows its progress
-#     from Progress.count_of; an earned row shows its date;
-#   - achievement_earned shows one toast with the row's name for 3 s; while a Warden fight
-#     is live toasts wait, then show in order.
-#   - 2026-10-10 (w13 B5 fix round, re-pin): a toast may carry a second "New look: <item>"
-#     line (CUSTOMIZE section 4), so the toast checks expect Achievements.toast_text(id), the
-#     one source of the toast's words, instead of bare names.
-#   - PG10: a won run's bus facts earn first_win and mind_quieted, and the page shows both with their date.
-
 const ROW_WORDS := 15
 const EARNED_AT := 1790000000.0
 
@@ -56,10 +43,6 @@ func _settle(seconds: float) -> void:
 		left -= _game.get_process_delta_time()
 
 
-# Waits for a card other than the last one returned to come up and returns it ([] at the bound). The
-# bound is the source's own constants plus 60 frames: the screen's quiet hold for the first card after a
-# fight (screen_busy.gd SETTLE), a card's life (hud.gd ACH_TOTAL) for each next, and the Warden's own earn, raised by the break itself,
-# may also need the quiet hold.
 var _last_toast: Array[String] = []
 
 
@@ -94,16 +77,7 @@ func _run() -> void:
 	_t.check("P3-3 the button opens it", screens.achievements_open(), "open %s" % screens.achievements_open())
 	var page = screens.achievements_page()
 	var rows: Dictionary = page.rows
-	# 2026-10-17 (first-win secrets): the six secret paint rows stay off the page until earned.
 	_t.eq("P3-3 one row per achievement", rows.keys(), _listed())
-	# 2026-10-10 (w13 B5 fix round, re-pin): B5 ships the skill bar's three shared grant rows
-	# (CUSTOMIZE section 8, Shared), 36 + 3.
-	# 2026-10-11 (w13 SG12, merge re-pin): the four ach_meta_* between-run option grants, 39 + 4.
-	# 2026-10-12 (W13 coordinator): the pin holds the shared rows; P-C kit rows sit in marked blocks.
-	# 2026-10-17 (crown authored pass): isles_rescued, Tally's sky-islands rescue, 43 + 1.
-	# 2026-10-19 (w20 ACHIEVEMENTS-REFRESH): six reward-free content-family rows; was 44.
-	# 2026-10-24 merge of #406 (world 1 unit 16, shift board: six brindle_mark_* rows) onto #402's
-	# five ach_w19_* rows: 50 + 5 + 6.
 	_t.eq("P3-3 sixty-one rows today", PilotBlocks.shared(_t, rows.keys(), "res://src/core/achievements.gd").size(), 61)
 	await _frames(2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
@@ -135,15 +109,10 @@ func _run() -> void:
 	Push.click(root, screens.button_for("back"))
 	await _frames(2)
 	_t.check("P3-3 Back closes it", not screens.achievements_open(), "open %s" % screens.achievements_open())
-	# The toast.
 	_game.flow.force_warden = true
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	# The cold open has the floor first (plates wait for a flourish's reading matter); this is about the plates.
 	_game.presentation.flourish.stop_all()
-	# 2026-11-11 (wave 36): every card waits in one line, oldest first (screen_busy.gd), so a record the
-	# band's ear reports around the Warden's break could land ahead of the Warden's earn. This is about
-	# the achievements' order, so the ear already knows every tune and raises no record here.
 	for id in TuneRows.ids():
 		_game.audio().knows_tune(String(id))
 	await _settle(0.5)
@@ -160,22 +129,15 @@ func _run() -> void:
 	await _settle(0.5)
 	_t.check("P3-5 during a live Warden fight the toast waits", hud.ach_toasts().is_empty() and hud.ach_waiting() == [Achievements.toast_text("first_event"), Achievements.toast_text("full_rack")], "showing %s waiting %s" % [hud.ach_toasts(), hud.ach_waiting()])
 	_game.flow._unseal()
-	# The Warden's crowd is removed for real (its telegraphs would keep the screen loud), and the
-	# director spawns no next one, so the bounds below are the source's constants alone.
 	_game.ctx.calm = true
 	for node in _game.get_tree().get_nodes_in_group("enemy"):
 		node.queue_free()
 	await _settle(0.5)
-	# 2026-11-11 (wave 36): a ball still rolling can pass a reward gate while the cards below come, and
-	# the gate's own crate and take then hold the one line. The gates close so the line is the earns alone.
 	_game.build.gates.close()
-	# The screen has to be quiet for two seconds after the fight (screen_busy.gd), then the cards come one
-	# at a time in the order earned: each is awaited, and a card that never shows fails the check.
 	_t.eq("P3-5 after the fight the first shows", await _next_toast(ScreenBusy.SETTLE), [Achievements.toast_text("first_event")])
 	_t.eq("P3-5 then the next, in order", await _next_toast(Hud.ACH_TOTAL), [Achievements.toast_text("full_rack")])
 	_t.eq("P3-5 the Warden's own earn comes last", await _next_toast(Hud.ACH_TOTAL + ScreenBusy.SETTLE), [Achievements.toast_text("warden_broken")])
 	_t.check("P3-5 no record card joined that line", hud.tune_waiting().is_empty(), "%s" % [hud.tune_waiting()])
-	# 2026-10-05 (wave 14, prog-G10): the page after a won run's bus facts, on its own bus.
 	var bus = GameEvents.new()
 	_game.add_child(bus)
 	var fresh := Profile.new("%s/progression_win.json" % _game.storage_dir)
@@ -253,6 +215,5 @@ func _reach_rows(page) -> void:
 	await _frames(5)
 
 
-# The rows the page lists for the game's profile: every row but an unearned first-win secret.
 func _listed() -> Array:
 	return Achievements.ids().filter(func(id): return not Secrets.shut_row(id, _game.ctx.profile))

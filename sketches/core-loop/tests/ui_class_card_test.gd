@@ -1,4 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: 000763f added Windhover; Kest's sheet :23 calls her "a hovering mortar".
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -13,19 +12,6 @@ const ClassCard := preload("res://src/ui/class_card.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# The class cards that sell a pilot (v3 W12, playtest entry 8). On the real class
-# select, driven by pushed mouse and key events:
-#   - every card shows its class row's bar (1, 2, 3, Q) over its chips (RMB, Shift, Ctrl) with
-#     the rows' ability icons, plus its Space extra, and wears the row's screen colour (class_def.gd screen_color);
-#   - the whole screen reads in 75 words or fewer, as it opens (on the first card, PF-40) and with
-#     any one card open: the keycaps are the same on every card, so they read on the open card
-#     only (re-pinned 2026-10-10, unit B2);
-#   - hovering a card opens that card alone: it lifts, its words fade in, its preview
-#     plays and moves, the others step back; the extra words all belong to it;
-#   - with nothing focused, Right opens the first card, Right again the second, and
-#     Enter starts that class.
-
-# 75 since six pilots (wave 15 roster, 2026-10-05); each card rests at 13 words or fewer.
 const CALM_BUDGET := 75
 const SETTLE := 0.5
 
@@ -81,7 +67,6 @@ func _process(delta: float) -> bool:
 			_game.flow.press_start()
 			_next("first_open")
 		"first_open":
-			# Pilot select opens on the first pilot (PF-40); the calm count is the row with every card shut.
 			_report("pilot select opens on the first card", cards[0].is_open() and cards.slice(1).all(func(c): return not c.is_open()),
 				"open %s" % [cards.map(func(c): return c.is_open())])
 			var first := _words("first words")
@@ -112,8 +97,6 @@ func _process(delta: float) -> bool:
 			_report("open words", open_words > _calm and open_words <= CALM_BUDGET and range(now.size()).all(func(j): return j == 1 or now[j] == _calm_cards[j])
 					and open_words - _calm == now[1] - _calm_cards[1],
 				"%d words with Rivet open (budget %d, %d shut); per card %s at rest, %s now" % [open_words, CALM_BUDGET, _calm, _calm_cards, now])
-			# The title deals these cards once and keeps them (MG-09): one leaving pilot select open, shaken and
-			# looked at comes back as a new card stands.
 			var rivet = cards[1]
 			rivet._shake = 0.2
 			rivet.preview.look_drag(Vector2(30.0, 0.0))
@@ -154,8 +137,6 @@ func _process(delta: float) -> bool:
 	return false
 
 
-# A locked card's hint is the class row's unlock label (with the lifetime count when the rule's
-# achievement row needs several), empty only for a starter or a pilot with no label.
 func _check_hints() -> void:
 	for def in _game.flow.classes:
 		var hint: String = ClassCard.unlock_hint(def, _game.progress)
@@ -189,13 +170,6 @@ func _stub(id: String) -> Resource:
 	return def
 
 
-# Each card's keys are its class row's slots, in the bar's order, with the ability
-# rows' icons, then its Space extras.
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): a card shows the bar as it plays,
-# [1 weapon] [2 special] [3 line skill] [Q ultimate], over a chip row [RMB harpoon] [Shift verb]
-# [Ctrl smash] and the Space extras. Sable's harpoon chip is her grapple row and her Shift chip
-# her boost. Was one row of LMB, RMB or Shift, F, Ctrl. The bar cells keep 2 or 3 words; the
-# chips draw an icon and a small keycap and no words, so the six-card row keeps its floor.
 const BAR_KEYS := ["key_1", "key_2", "key_3", "key_q"]
 const CHIP_KEYS := ["key_rmb", "key_shift", "key_ctrl"]
 
@@ -230,7 +204,6 @@ func _check_rows(cards: Array) -> void:
 				% [shown.map(func(k): return "%s %s \"%s\"" % [k["key"], k["icon"], k["words"]]), rows, extras, worn.to_html(false), def.color.to_html(false)])
 
 
-# Which cards should be open when only card `i` is: one entry per card on the row.
 func _only(cards: Array, i: int) -> Array:
 	var out := []
 	for j in cards.size():

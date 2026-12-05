@@ -6,10 +6,6 @@ const Progress := preload("res://src/core/progress.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
-# RS4: the settle-once ledger. Progress.settle(id) is true the first time and false after,
-# the run document and the profile hold one set, and a profile-level grant wired through
-# grant_once fires once across runs. The test uses its own user:// folder and no clock.
-
 const DIR := "user://unlock_settle_once_test/"
 
 var _t := T.new("unlock_settle_once_test")
@@ -107,9 +103,6 @@ func _union_when_run_doc_and_profile_disagree() -> void:
 	other.free()
 
 
-# F-B R-1 (Andrew, 16 Nov: never lost wins): a run document that settled a reward its profile
-# never saved (both profile saves of the earn failed) must not make Continue mark the reward paid
-# with no unlock. The run's own list still refuses it this run; the next launch pays it, once.
 func _reward_never_settled_without_its_unlock() -> void:
 	var path := _path()
 	var profile := _profile(path)
@@ -176,8 +169,6 @@ func _entrance_doc_field() -> void:
 	_t.check("RS4 settled round trips through the doc", back.from_entrance_doc(doc) and back.settled == ["a"] and not back.extra.has("settled"))
 
 
-# A store double that records the document at every save. A crash that drops the first save
-# leaves the disk as it was (nothing) or as that snapshot holds; the snapshot must be whole.
 class SaveSpy:
 	extends Profile
 	var snaps: Array = []

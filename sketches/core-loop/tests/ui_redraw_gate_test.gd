@@ -6,11 +6,6 @@ const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# The HUD redraws only when a shown value changes (perf-lab H4). In a calm, idle scene
-# the gauges, objective, ability bar, key glyphs, edge markers and the part name each draw
-# (almost) nothing over a second of frames; a reading that changes draws on the next frame;
-# an unchanged one, however often it is set, does not; a mounted plate relays the top out.
-
 const WARM := 120
 const WINDOW := 60
 
@@ -70,19 +65,12 @@ func _process(_delta: float) -> bool:
 		_watch("ability_bar", hud.ability_bar)
 		_watch("key_glyphs", hud.key_glyphs)
 		_watch("edge_markers", hud.edge_markers)
-		# A chevron follows the camera, which still settles on the dam, so the idle scene keeps
-		# nothing for one to point at: calm stands no sites, and the dam's cage is taken down.
 		_game.world.rescue.clear()
-		# A prompt that is shown follows the ball or aim point, so it legitimately redraws
-		# as they move; retire them all and spend their first availability to test the idle case.
 		for use in hud.key_glyphs.RETIRE_AFTER:
 			for i in hud.key_glyphs.RETIRE_AFTER[use]:
 				hud.profile.add_use(use)
-		# The first availability of a run shows a retired prompt once, so spend it too.
 		for verb in hud.key_glyphs.PROMPT_VERBS:
 			hud.key_glyphs._first[verb] = false
-		# E1-07 starts the starter active empty so it recharges through the opening seconds,
-		# legitimately redrawing the ability bar; top it up to measure the calm idle window.
 		var rack = _game.ctx.spawner.get("actives") if _game.ctx != null and _game.ctx.spawner != null else null
 		if rack != null:
 			rack.rack(ActiveDefs.STARTER, true)
@@ -94,7 +82,6 @@ func _process(_delta: float) -> bool:
 			_report("idle " + label, _count(label) <= 2, "%s drew %d times over %d idle frames" % [label, _count(label), WINDOW])
 		_report("idle layout", hud.layout_runs == _runs, "layout ran %d times over %d idle frames" % [hud.layout_runs - _runs, WINDOW])
 		_reset()
-		# Same reading set again and again: no draw.
 		var gauge = hud._health
 		for i in 5:
 			gauge.set_reading(gauge.fraction, gauge.color, gauge.label, gauge.warn, gauge.warn_color)

@@ -24,7 +24,6 @@ func _frames(n := 2) -> void:
 		await process_frame
 
 
-# The ball set down in the lockers' zone, the walk's Customize station (camp_hub.gd); its key is then C.
 func _enter_lockers() -> void:
 	var hub = _game.camp_hub
 	var toward: Vector3 = hub.root.global_position - hub.zone_position("lockers")
@@ -80,7 +79,6 @@ func _run() -> void:
 	profile.unlock_cosmetic("trail_salt_skip")
 	profile.unlock_cosmetic("decal_fern")
 	profile.unlock_cosmetic("companion_paint_night")
-	# Re-pinned 2026-10-16: every pilot has a live shell variant now, so Shell sits between Paint and Trail.
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 	_t.eq("pad d-pad moves to shell", page.focused_id(), "shell")
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
@@ -121,9 +119,6 @@ func _run() -> void:
 	_game.screen_key(KEY_C)
 	await _frames()
 	_t.check("C in the zone opens Customize again", page.is_visible_in_tree())
-	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 7): mouse first. A click on a slot row
-	# shows its cards; a click on an owned card equips and saves. Every control fits at 1280 by
-	# 720 and 1920 by 1080, not only today's row list.
 	for i in 120:
 		if is_zero_approx(page.position.x):
 			break
@@ -163,9 +158,7 @@ func _fits(label: String, control: Control, screen: Vector2) -> void:
 	_t.check(label, rect.size.x > 0.0 and rect.position.x >= 0.0 and rect.position.y >= 0.0 and rect.end.x <= screen.x + 0.5 and rect.end.y <= screen.y + 0.5, str(rect))
 
 
-# CUSTOMIZE.md section 9 ACCEPTANCE, the page bullet.
 func _page_checks(page, profile, screens) -> void:
-	# Hover tries on without saving; leaving the grid returns to what is worn.
 	page._select_slot("decal")
 	page._select_slot("paint")
 	var worn: String = page.selected("paint")
@@ -185,7 +178,6 @@ func _page_checks(page, profile, screens) -> void:
 		_t.check("the preview wears the hovered paint", tint != null and page.preview_rec().get("tints", {}).get("paint") == tint)
 		page._leave_grid()
 		_t.eq("leaving the grid returns to what is worn", page.look("paint"), worn)
-	# A locked card names its grant and progress; a hidden grant shows "?" and no progress.
 	var locked = null
 	var hidden = null
 	for card in page.cards:
@@ -204,11 +196,9 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the hidden grant's card shows", hidden != null and hidden.id == "paint_any_ink")
 	if hidden != null:
 		_t.eq("a hidden grant shows only its hint", page.hover_text(hidden), "Hidden. Keep playing.")
-	# Pending art is never shown; a slot with nothing that fits is hidden with its group heading.
 	page._select_slot("paint")
 	for id in Cosmetics.PENDING_ART:
 		_t.check("pending %s has no card" % id, page.card_for(id) == null and not id in page.shown_ids(Cosmetics.row(id)["slot"]))
-	# With PENDING_ART empty, the test seam plants a shown outfit so the hiding path still runs.
 	var outfits: Array = page.shown_ids("outfit")
 	_t.check("an outfit is shown before the plant", not outfits.is_empty(), str(outfits))
 	if not outfits.is_empty():
@@ -224,7 +214,6 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the shell slot shows its built variant", page.rows["shell"].visible and "shell" in page.order())
 	_t.check("empty slot bay_decor is hidden", not page.rows["bay_decor"].visible and not "bay_decor" in page.order())
 	_t.check("an empty owner group is hidden", not page._group_labels["BAY"].visible)
-	# The delivered outfit and companion skin art is no longer pending: both slots and their groups show.
 	var delivered := {"outfit": ["outfit_rivet_hood", "outfit_tally_eyeshade", "outfit_tarn_steady_cap"], "companion_skin": ["companion_skin_till_bell"]}
 	for slot in delivered:
 		var shown: Array = page.shown_ids(slot)
@@ -234,7 +223,6 @@ func _page_checks(page, profile, screens) -> void:
 		_t.check("slot %s has a card for each shown id" % slot, shown.all(func(id): return page.card_for(id) != null))
 	_t.check("the PILOT and SPIL-9 groups show", page._group_labels["PILOT"].visible and page._group_labels["SPIL-9"].visible)
 	page._select_slot("paint")
-	# New marks clear after 0.6 s on screen and seen saves once, on close.
 	var fresh := "paint_any_night"
 	profile.unlock_cosmetic(fresh)
 	profile._doc["seen"].erase(fresh)
@@ -248,7 +236,6 @@ func _page_checks(page, profile, screens) -> void:
 	_t.check("the mark stays under 0.6 s", not profile.is_seen(fresh))
 	page._age_new_marks(0.4)
 	_t.check("the mark clears after 0.6 s on screen", profile.is_seen(fresh) and page.card_for(fresh).state == "owned" and not page.slot_has_new("paint"))
-	# Layout at both target sizes: every visible control inside the screen.
 	for screen in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		page.layout(screen)
 		await _frames(3)
@@ -266,14 +253,12 @@ func _page_checks(page, profile, screens) -> void:
 		_t.check("%s preview takes 55%% of the width" % tag, absf(page._container.position.x + page._container.size.x + Customize.MARGIN * 0.5 - screen.x * Customize.PREVIEW_SHARE) < 1.0, str(page._container.size))
 	page.layout(screens._screen())
 	await _frames(2)
-	# The heft pips preview a class and pin it.
 	page.pin_heft(4)
 	var rec: Dictionary = page.preview_rec()
 	_t.check("the preview is built by fit_shell_into", not rec.is_empty() and rec.has("layers") and rec.layers.size() == 4)
 	if not rec.is_empty():
 		_t.eq("a pinned pip sets the preview's heft class", int(rec.heft), 4)
 	page.pin_heft(1)
-	# Reduced motion drops the spin, the shake and the hop.
 	Comfort.reduced_motion = true
 	var turn: float = page._pivot.rotation.y
 	page._spin_wait = 0.0
@@ -307,7 +292,6 @@ func _page_checks(page, profile, screens) -> void:
 		var hop_y: float = page.preview_rec().pilot.position.y if page.preview_rec().get("pilot") != null else 0.0
 		_t.check("reduced motion drops the hop that full motion plays", page.preview_rec().get("pilot") != null and hop_y - seat_y > 0.4, "%f vs %f" % [hop_y, seat_y])
 		page.pick_pilot(a)
-	# The preview never adds a light per item, and nothing fitted carries a light or override.
 	var lights: Array = page._viewport.find_children("*", "Light3D", true, false)
 	_t.eq("the preview keeps its one light", lights.size(), 1)
 	var overrides := 0
@@ -319,7 +303,6 @@ func _page_checks(page, profile, screens) -> void:
 			if node.material_override != null:
 				overrides += 1
 	_t.eq("no material_override under the preview shell", overrides, 0)
-	# Close saves the seen marks once; a second open and close with nothing new saves nothing.
 	var saves: int = page.seen_saves
 	page.close()
 	_t.eq("seen saves once on close", page.seen_saves, saves + 1)

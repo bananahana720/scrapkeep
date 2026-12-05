@@ -2,9 +2,7 @@ extends SceneTree
 
 const Keycap := preload("res://src/ui/keycap.gd")
 
-# Godot's SVG import drops <text>, so a key SVG that spells its letter draws as a blank
-# cap. The alpha captures showed F, 1, 2, N, Q and Tab blank on the pick cards, the pause
-# menu and the ability bar. Every such key must be drawn by Keycap with its label.
+# quirk: Godot's SVG import drops <text>, so a key SVG that spells its letter draws as a blank cap.
 
 var failures := 0
 

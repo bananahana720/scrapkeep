@@ -7,18 +7,6 @@ const Parts := preload("res://src/build/parts.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# Moss's counter and his conversation loop (v2 W8), on a real run with the workshop
-# armed. The bay's catch is the shop's own enter(), the call world makes.
-#   - Pulling up opens the counter: the ball parks and the mouse and keys are held.
-#   - Its words stay inside the calm-screen budget on both faces.
-#   - A click on a shelf plate buys: cogs drop by the record's price, the part is held,
-#     and the bubble says the record's bark. Too poor: nothing changes but the bark.
-#   - The reroll by keys and a sell by click change cogs and parts as their records say.
-#   - The waiting pick's plate opens the pick in the counter's place and hands back.
-#   - T plays the six beats with rising exasperation, then the restart, and once the ball
-#     is heavy enough (scrap mass; under armour parts add no heft) the relent, which unlocks the hook.
-#   - Esc leaves: the ball rolls again; a counter closed mid slide-in keeps no focus.
-
 const CALM_BUDGET := 40
 const SETTLE := 20
 

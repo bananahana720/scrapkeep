@@ -7,17 +7,6 @@ const Objectives := preload("res://src/core/objectives.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# The objective board on the slice table (design-v3/LEGIBILITY.md, "A goal exists" and the
-# Warden fight). The plate and the edge marker read one row of objectives.gd in each state:
-# before the Warden "Find the Warden" with the metres, engaged "Break its guard", after ten
-# seconds of weak rams "Get heavy, then return", staggered "Smash the core" and at the gates
-# "Roll through a gate". The staggered Warden is driven through combat.strike(), the real
-# contact path, so the rule's own state moves. The HUD then carries no heft dial, bars, core
-# pips, clock or first-run callout and no part or heft toast; a part name rides the ball for
-# 1.2 s of simulated time; a mounted plate sits top-centre with the objective under it; and
-# a bar slot hides its keycap exactly while a prompt on the same key shows. Every wait is a
-# counted physics frame.
-
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
@@ -113,8 +102,6 @@ func _plate_state() -> Dictionary:
 
 
 func _before_the_warden() -> void:
-	# While an activity is left the plate points at it first (activity_signpost_test); the
-	# Warden's find row is what shows once every site is finished.
 	for site in _game.world.activities.sites:
 		site.done = true
 	var state := _plate_state()
@@ -124,8 +111,6 @@ func _before_the_warden() -> void:
 		"the plate reads \"%s\" with %d m (the ball is %d m out), glyph %s, edge marker glyph %s" % [state["words"], state["metres"], metres, state["icon"], state["marker"]])
 
 
-# Weak rams 2.8 s apart: each gains a little, the bar never drains between them and stays
-# under 50 for the ten seconds the struggle needs.
 func _weak_rams() -> void:
 	_combat.strike(_warden, "ram", WEAK_FORCE)
 	await physics_frame
@@ -167,7 +152,6 @@ func _gates() -> void:
 	await _frames(3)
 	if _hud.edge_markers.gate_points.is_empty():
 		_game.events.reward_offered.emit([{"at": _game.player.ball_position() + Vector3(0.0, 0.0, -30.0)}])
-	# The finished Warden is ticked in the goal's own place first, then the gate row follows.
 	var ticked := _plate_state()
 	_report("O1-3 the Warden is ticked", ticked["words"] == "Warden broken" and _hud._objective.done == "won",
 		"at the unseal the plate reads \"%s\", done \"%s\"" % [ticked["words"], _hud._objective.done])
@@ -196,8 +180,6 @@ func _play_view() -> void:
 	_game.events.heft_class_dropped.emit(1, 1.2)
 	_hud._process(0.0)
 	var words: Array = WordBudget.count(_hud)["items"].map(func(item): return item["text"])
-	# 2026-10-11 (w13 coordinator): a clock word is a time, digits round a colon. The achievement
-	# toast "<title>\nNew look: <item>" (achievements.gd:147, unit B5) carries a colon and is not a clock.
 	var clock_re := RegEx.create_from_string("\\d:\\d\\d")
 	var clock := words.filter(func(text): return clock_re.search(String(text)) != null)
 	var absent: bool = _hud.get("callouts") == null and _hud.get("_heft") == null and _hud.get("_scrap") == null \
@@ -310,7 +292,6 @@ func _bar_keys() -> void:
 	var hidden_after: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot))
 	_report("O1-7 bar keys", shown.size() == 2 and not want.is_empty() and hidden_now == want and words_hidden and hidden_after.is_empty() and "Ctrl" in bar.drawn_words(),
 		"prompts on %s hide the bar's caps on %s; a tick with none shows all %d again" % [shown, hidden_now, bar.slots.size() - hidden_after.size()])
-	# A prompt whose anchor is behind the camera is not drawn, so the bar keeps its own cap.
 	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 5.0
 	var behind_view: Dictionary = view.duplicate(true)
 	behind_view["points"]["haul"] = behind
@@ -322,7 +303,6 @@ func _bar_keys() -> void:
 	_report("O1-7 bar keys behind the camera", behind_view["points"]["haul"] != Vector3.INF and cam.is_position_behind(behind) and not "key_ctrl" in behind_glyphs
 			and not "key_ctrl" in behind_hidden and "Ctrl" in bar.drawn_words(),
 		"the haul prompt anchored behind the camera: glyphs told to the bar %s, caps hidden %s, Ctrl drawn on the bar %s" % [behind_glyphs, behind_hidden, "Ctrl" in bar.drawn_words()])
-	# The same for an anchor in front of the camera but off the side of the screen.
 	var aside: Vector3 = cam.global_position - cam.global_transform.basis.z * 2.0 + cam.global_transform.basis.x * 60.0
 	var aside_view: Dictionary = view.duplicate(true)
 	aside_view["points"]["haul"] = aside

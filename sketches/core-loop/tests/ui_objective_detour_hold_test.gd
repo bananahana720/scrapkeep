@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 
-# PF-54 (wave 42 first-timer film): the detour row dropped a side site the moment its run began, with no
-# result, and then offered a cache the ball had already passed, its metres counting up. The row now
-# stays on the site it named while the run is at hand, ticks its done or lost words for
-# Objectives.Done.SECONDS in its own place, then gives way to the next site; and it offers only a site
-# ahead of the ball on its way to the Warden. Every wait is counted physics frames.
-
 var _t := preload("res://tests/support/t.gd").new("ui_objective_detour_hold_test")
 var _game
 var _hud
@@ -34,7 +28,6 @@ func _row() -> Dictionary:
 	return _hud.detour_reading(_hud.objective_reading())
 
 
-# A site of the dam on offer, ahead of the ball, other than `but`.
 func _ahead(but = null) -> Array:
 	var ball: Vector3 = _game.player.shown_position()
 	var warden = _game.flow.warden
@@ -59,14 +52,11 @@ func _run() -> void:
 	_hud = _game.hud
 	_acts = _game.world.activities
 	_acts.set_physics_process(false)
-	# Only sites a live run can bring to hand are offered here: a trade spot never comes to hand, and a
-	# bounty or a find site needs its own trigger, so which one happened to be nearest made the test flaky.
 	for site in _acts.sites:
 		site.started = false
 		if site.rule.finishes == "trade" or site.id == "hauler_bounty" or site.has_meta("find"):
 			site.failed = true
 	_hud._engaged = false
-	# A still ball: which sites lie ahead must not drift between runs.
 	_game.player.body().freeze = true
 	var cage = _game.world.rescue.cage("rivet")
 	if cage != null:
@@ -84,7 +74,6 @@ func _run() -> void:
 	var row := _row()
 	_t.eq("the row names the nearest site ahead (%s at %d m)" % [first.id, int(_game.player.shown_position().distance_to(first.global_position))], row.get("what"), String(first.id))
 
-	# The run begins: the site is started and at hand (a live surge is at hand wherever the ball is).
 	first.started = true
 	first.surge_live = true
 	await _frames(2)
@@ -102,14 +91,12 @@ func _run() -> void:
 		others += 1 if not row.is_empty() else 0
 	_t.check("no other site takes the row mid-run", others == 0 and _named() == first, "%d frames" % others)
 
-	# Won: the done words tick in the detour row for the hold, then the next site takes it.
 	first.surge_live = false
 	first.done = true
 	_game.events.activity_done.emit(String(first.id), first.global_position)
 	await _frames(1)
 	var won_words := Objectives.done_words(String(first.id), _acts.called(String(first.id)))
 	var hold_frames := int(ceil(Objectives.Done.SECONDS * Engine.physics_ticks_per_second))
-	# The result shows once on the plate for the hold: on the goal row while it ticks it, never on both.
 	var once := 0
 	var twice := 0
 	var next_id := ""
@@ -129,7 +116,6 @@ func _run() -> void:
 	_t.check("no other site showed before the tick ended", early == 0, "%d frames" % early)
 	_t.check("then the next site takes the row", next_id != "" and _named() != first and _row().get("distance", -1) >= 0, "%s" % next_id)
 
-	# Lost: a run lost ticks its own lost words.
 	var near_second := _ahead(first)
 	near_second.sort_custom(func(a, b): return _game.player.shown_position().distance_to(a.global_position) < _game.player.shown_position().distance_to(b.global_position))
 	if not _t.check("a site is left ahead for the lost run", not near_second.is_empty(), "%d" % near_second.size()):
@@ -159,9 +145,6 @@ func _run() -> void:
 	_t.check("the lost tick gives way", _row().get("done", "") == "", str(_row()))
 	second.id = real_id
 
-	# Rolled away: a run started but not at hand (its sluice still shut, or the ball rode on) keeps the
-	# row with its own words and metres, so no other site takes it before its result; past the run's
-	# let-go range the player has left it, and the row moves on.
 	for s in _acts.sites:
 		s.started = false
 		s.done = false
@@ -170,7 +153,6 @@ func _run() -> void:
 	var back: Vector3 = away_site.global_position - warden.global_position
 	back.y = 0.0
 	back = back.normalized()
-	# At the site's height, so the planar range is the distance (the dam's sites sit tens of metres up or down).
 	var y: float = away_site.global_position.y + 1.0
 	var near_at: Vector3 = away_site.global_position + back * 30.0
 	_game.player.reset_to(Vector3(near_at.x, y, near_at.z))
@@ -193,10 +175,8 @@ func _run() -> void:
 	_game.player.reset_to(Vector3(gone_at.x, y, gone_at.z))
 	await _frames(2)
 	row = _row()
-	# Another site may share the id (the dam has more than one cache), so the row is told apart by its metres.
 	_t.check("rolled away: past the let-go range the row moves on", _named() != away_site and absi(int(row.get("distance", -1)) - 130) > 5, str(row))
 
-	# Behind: a site passed on the way to the Warden is no longer on offer, and its metres never grow.
 	for s in _acts.sites:
 		s.started = false
 		s.done = false
@@ -209,7 +189,6 @@ func _run() -> void:
 	var left_row := false
 	var trace := ""
 	for step_m in range(-200, 241, 20):
-		# The ball drives straight along the line through the site toward the Warden.
 		var at: Vector3 = site.global_position + toward * float(step_m)
 		_game.player.reset_to(Vector3(at.x, _game.player.shown_position().y, at.z))
 		await _frames(2)

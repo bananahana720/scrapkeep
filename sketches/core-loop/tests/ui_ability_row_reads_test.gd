@@ -8,17 +8,6 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W1-06 (PF-21, w37 film 014, 022, 059, 071): the ability row explains itself.
-#   a  a slot that cannot fire says why: a cooldown is a clock, an empty charge that only
-#      contact refills (Tally's pressure) is "empty", and the published record names the
-#      pool it spends and how that pool refills;
-#   b  an empty slot shows its pool's pips, all hollow;
-#   c  in the set piece the bar's marks dim but solid plates stay behind them, so the row
-#      never fades out; after it, the plates go;
-#   d  the chain counter's links, times sign and two digits fit its box, and its text is still
-#      the count;
-#   e  the notes' ultimate key wears the meter arc, inside its tile.
-
 var _t := T.new("ui_ability_row_reads_test")
 
 
@@ -60,8 +49,6 @@ func _reasons() -> void:
 	bar.slots = tally.slots()
 	_t.eq("b: the empty reader shows its pool's three pips", bar.pool_pips(reader), 3)
 	_t.eq("b: empty reader pips are all 0.0", bar.pip_fills(reader), [0.0, 0.0, 0.0])
-	# Fractional pressure (E2-02, PILOT-CADENCE §3.5): 1.5 pressure keeps `charges` as int 1,
-	# publishes `charge_frac` 0.5, validates in AbilitySlots, and partially fills pip 2.
 	tally.grant_amount(w, 1.5)
 	var half_reader := _record(tally, w)
 	bar.slots = tally.slots()
@@ -103,8 +90,6 @@ func _notes_arc() -> void:
 	var diagram := ControlsDiagram.new()
 	_t.eq("e: the arc rides the ultimate's key", ControlsDiagram.arc_key(), "key_q")
 	_t.check("e: that key is on the diagram", diagram.shown_keys().has(ControlsDiagram.arc_key()), str(diagram.shown_keys()))
-	# The arc rides the picture corner (ICON wide, 4 px from the tile's top, 6 px from its right),
-	# centred 2 px low: it must stay inside the tile, whose plate is GAP / 2 in from its slot.
 	var reach := ControlsDiagram.ARC_R + ControlsDiagram.ARC_W * 0.5
 	var top_room := 4.0 + ControlsDiagram.ICON * 0.5 + 2.0
 	var side_room := 6.0 + ControlsDiagram.ICON * 0.5
