@@ -29,8 +29,6 @@ func _run() -> void:
 		_check_shells(key, xform)
 		_check_base(key, xform)
 	_check_beacon()
-	_t.check("a name that is no slot role fails loud", not RecipeProps.is_slot_role("not_a_slot"))
-	_t.check("a real role resolves", RecipeProps.slot_material("steel") != null)
 	quit(_t.verdict())
 
 
@@ -50,7 +48,7 @@ func _check_shells(key: String, xform: Transform3D) -> void:
 		_t.eq("%s shell %d margin" % [key, i], view.visibility_range_end_margin, float(rows[i][2]))
 		_t.eq("%s shell %d fade mode" % [key, i], view.visibility_range_fade_mode, GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
 		_t.eq("%s shell %d casts no shadow" % [key, i], view.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		_t.check("%s shell %d carries the fade meta" % [key, i], view.has_meta(RecipeProps.META_FADE))
+		_t.check("%s shell %d carries the fade meta" % [key, i], view.has_meta(ModelFile.META_FADE))
 		_t.eq("%s shell %d at the transform" % [key, i], view.position, AT)
 		_t.eq("%s shell %d every surface a slot resource" % [key, i], _slots(view), (view as MeshInstance3D).mesh.get_surface_count())
 	parent.free()
@@ -80,7 +78,7 @@ func _check_base(key: String, xform: Transform3D) -> void:
 		var view := views[i]
 		_t.eq("%s base %d named key_node" % [key, i], String(view.name), names[i])
 		_t.eq("%s base %d casts shadow" % [key, i], view.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-		_t.check("%s base %d carries no fade meta" % [key, i], not view.has_meta(RecipeProps.META_FADE))
+		_t.check("%s base %d carries no fade meta" % [key, i], not view.has_meta(ModelFile.META_FADE))
 		_t.eq("%s base %d never fades" % [key, i], view.visibility_range_end, 0.0)
 		_t.check("%s base %d placed like the GLB node" % [key, i], view.transform.is_equal_approx(expected[i]), str(view.transform))
 		_t.eq("%s base %d every surface a slot resource" % [key, i], _slots(view), (view as MeshInstance3D).mesh.get_surface_count())
@@ -104,7 +102,7 @@ func _check_beacon() -> void:
 		var scene := (load(shell[0]) as PackedScene).instantiate()
 		var meshes: Array[Node] = scene.find_children("*", "MeshInstance3D", true, false)
 		for view in beacon.get_children():
-			if not view is MeshInstance3D or not view.has_meta(RecipeProps.META_FADE):
+			if not view is MeshInstance3D or not view.has_meta(ModelFile.META_FADE):
 				continue
 			for source: MeshInstance3D in meshes:
 				if view.mesh == source.mesh:

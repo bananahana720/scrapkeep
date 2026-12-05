@@ -2,7 +2,7 @@ extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const Slots := preload("res://src/presentation/material_slots.gd")
+const Slots := preload("res://src/world/material_slots.gd")
 const T := preload("res://tests/support/t.gd")
 const ROLES := ["nosing", "ground", "rock", "dam", "clutter", "dressing", "air", "hazard_stripe", "concrete", "stone", "steel", "enamel", "cable"]
 var _t := T.new("material_slots_test")
@@ -56,6 +56,8 @@ func _initialize() -> void:
 	probe.resize(1, 1, Image.INTERPOLATE_BILINEAR)
 	var mean := probe.get_pixel(0, 0)
 	_t.check("the floor map's mean hue stays in the sand band (h %.3f s %.3f)" % [mean.h, mean.s], mean.h > 0.07 and mean.h < 0.14 and mean.s > 0.3 and mean.s < 0.65)
+	_t.check("a name that is no slot role fails loud", not Slots.is_slot_role("not_a_slot"))
+	_t.check("a real role resolves", Slots.slot_material("steel") != null)
 	quit(_t.verdict())
 
 

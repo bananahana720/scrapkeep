@@ -123,7 +123,7 @@ func _check_shells(scenery: Node) -> void:
 	for view: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
 		if body_sigs.has(_signature(view.multimesh.mesh)):
 			bodies.append_array(Array(view.get_meta("origins")))
-	var nodes: Array = scenery.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.has_meta(RecipeProps.META_FADE))
+	var nodes: Array = scenery.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.has_meta(ModelFile.META_FADE))
 	for row: Array in RecipeProps.shell_rows("ore_cart"):
 		var sigs := _signatures(row[0])
 		var layer := nodes.filter(func(n): return sigs.has(_signature((n as MeshInstance3D).mesh)))

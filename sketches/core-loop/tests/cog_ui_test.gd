@@ -139,7 +139,7 @@ func _hoop_recipe(fab: Dictionary, poor_tint: Array, ready_tint: Array) -> void:
 	var node: Node3D = fab["node"]
 	var tori := node.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh is TorusMesh)
 	var base := node.find_children("fabricator_hoop_*", "MeshInstance3D", false, false)
-	var shells := node.find_children("*", "MeshInstance3D", false, false).filter(func(m): return m.has_meta(RecipeProps.META_FADE))
+	var shells := node.find_children("*", "MeshInstance3D", false, false).filter(func(m): return m.has_meta(ModelFile.META_FADE))
 	_check("hoop recipe views", tori.is_empty() and base.size() == 2 and shells.size() == RecipeProps.shell_rows("fabricator_hoop").size(),
 		"torus %d, base views %d (want 2), shells %d" % [tori.size(), base.size(), shells.size()])
 	_check("hoop state tint", poor_tint == [Fabricators.state_tint(false)] and ready_tint == [Fabricators.state_tint(true)]

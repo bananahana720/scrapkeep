@@ -5,7 +5,7 @@ signal built
 
 static var draw_regions := true
 
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")

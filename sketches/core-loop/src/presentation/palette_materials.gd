@@ -136,7 +136,7 @@ static func _neutral_done(key: String, job: Dictionary) -> Texture2D:
 	return texture
 
 
-const SLOT_TABLE := preload("res://src/presentation/material_slots.gd")
+const SLOT_TABLE := preload("res://src/world/material_slots.gd")
 static var _slot_materials := {}
 
 

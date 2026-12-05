@@ -4,7 +4,7 @@ const Cams := preload("res://tools/capture_cameras.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PARK_MODELS := "res://assets/models/park/"
@@ -314,8 +314,8 @@ static func place_glb(parent: Node, spec: String) -> Node3D:
 		for i in view.mesh.get_surface_count():
 			var original := view.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
-			if RecipeProps.is_slot_role(slot):
-				view.set_surface_override_material(i, RecipeProps.slot_material(slot))
+			if MaterialSlots.is_slot_role(slot):
+				view.set_surface_override_material(i, MaterialSlots.slot_material(slot))
 	return node
 
 
@@ -353,7 +353,7 @@ func _first_environment() -> Environment:
 
 func _hashes() -> Dictionary:
 	var result := {}
-	for path in ["tools/asset_capture.gd", "tools/capture_cameras.gd", "src/presentation/hero_assets.gd", "src/presentation/recipe_props.gd", "src/presentation/material_slots.gd", "src/presentation/bake_look.gd", "src/presentation/spillway_scenery.gd", "src/world/terrain.gd", "src/core/palette.gd", "src/presentation/palette_materials.gd"]:
+	for path in ["tools/asset_capture.gd", "tools/capture_cameras.gd", "src/presentation/hero_assets.gd", "src/presentation/recipe_props.gd", "src/world/material_slots.gd", "src/presentation/bake_look.gd", "src/presentation/spillway_scenery.gd", "src/world/terrain.gd", "src/core/palette.gd", "src/presentation/palette_materials.gd"]:
 		result[path] = FileAccess.get_sha256("res://" + path)
 	return result
 

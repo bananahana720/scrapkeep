@@ -1,7 +1,6 @@
 extends RefCounted
 
 const WorldLook := preload("res://src/presentation/world_look.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const HIGH := {"ssao": true, "glow": true, "shadow_distance": 180.0, "shadow_mode": 1,
 	"scenery_distance": 780.0, "lod_threshold": 1.0, "msaa": 2, "ssao_quality": 2, "air": true,
 	"sdfgi": false, "ssil": false, "volumetric_fog": false,
@@ -207,7 +206,7 @@ static func register_scenery(view: GeometryInstance3D) -> void:
 	_bind_scenery_material.call_deferred(weakref(view))
 
 static func _apply_scenery(view: GeometryInstance3D) -> void:
-	if view.has_meta(RecipeProps.META_FADE):
+	if view.has_meta(ModelFile.META_FADE):
 		return
 	view.visibility_range_end = PRESETS[current].scenery_distance
 	view.visibility_range_end_margin = 30.0

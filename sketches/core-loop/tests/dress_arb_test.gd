@@ -231,8 +231,8 @@ func _check_kickers(arena: Node3D) -> void:
 			on_wedge = on_wedge and (top or low) and absf(absf(p.x) - Arena.KICKER_HALF_WIDTH) < 0.001
 		t.check("collider points sit on the wedge frame", on_wedge)
 		var views := holder.get_children().filter(func(n): return n is MeshInstance3D)
-		var bases := views.filter(func(n): return not n.has_meta(RecipeProps.META_FADE))
-		var shells := views.filter(func(n): return n.has_meta(RecipeProps.META_FADE))
+		var bases := views.filter(func(n): return not n.has_meta(ModelFile.META_FADE))
+		var shells := views.filter(func(n): return n.has_meta(ModelFile.META_FADE))
 		t.eq("recipe base views present", bases.size(), base_count)
 		t.eq("recipe shells present", shells.size(), RecipeProps.shell_rows("kicker_wedge").size())
 		for v: MeshInstance3D in views:

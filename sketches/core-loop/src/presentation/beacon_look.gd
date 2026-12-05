@@ -3,7 +3,7 @@ extends RefCounted
 const Beacon := preload("res://src/core/beacon.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 
 const MAST_HEIGHT := 18.0
@@ -104,7 +104,7 @@ func _lantern(host: Node3D) -> bool:
 				_lens_centre = lens.transform * ModelFile.relative(view, lens) * view.mesh.get_aabb().get_center()
 	for shell in RecipeProps.shells("lantern_beacon", host, Transform3D.IDENTITY):
 		var view := shell as MeshInstance3D
-		if view.get_surface_override_material(0) == RecipeProps.slot_material("steel"):
+		if view.get_surface_override_material(0) == MaterialSlots.slot_material("steel"):
 			_state_views.append(view)
 	return true
 

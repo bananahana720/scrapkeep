@@ -6,7 +6,7 @@ const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 
 const PARKS := ["park_pit", "park_sinkhole", "park_test"]
 const OTHER_PARKS := ["park_dam", "park_flume", "park_sinkhole", "park_crown", "park_islands"]
