@@ -183,6 +183,11 @@ for unit, u in UNITS.items():
     assert not home, f"{unit}: names a local home folder ({home.group(0) if home else ''}); briefs are pushed, so name a repo file or say 'your real home folder'"
     for typed in re.finditer(r"`((?:git|npm|node|sh|python3|npx) [^`]*)`", text):
         assert "${" not in typed.group(1) and "$(" not in typed.group(1), f"{unit}: `{typed.group(1)}` uses a shell variable or command substitution on the writer's shell line; write the value out or use a script file"
+    for typed in re.finditer(r"`((?:git|grep|sed|perl|node|npm|python3|sh) [^`]*)`", text):
+        cmd = typed.group(1)
+        assert cmd.count("'") % 2 == 0, f"{unit}: `{cmd}` has an unclosed single quote; a backtick inside the command ends the code span, so write it as \\x60"
+        assert " | " not in cmd.replace("' | '", ""), f"{unit}: `{cmd}` pipes one command into another, which the rules page forbids on the writer's shell line; use one command (for example perl -ne) or a script file"
+        assert not re.match(r"(?:grep|sed [^|]*\| grep) .*-[a-zA-Z]*P", cmd), f"{unit}: `{cmd}` runs grep -P, which the Mac's /usr/bin/grep rejects; use git grep -P or perl"
     for typed in re.finditer(r"`(git grep [^`]*)`", text):
         cmd = typed.group(1)
         assert not (re.search(r"\s-[a-zA-Z]*E", cmd) and re.search(r"\\[sbdwSBDW]", cmd)), f"{unit}: `{cmd}` uses `\\s`, `\\b`, `\\d` or `\\w` under `git grep -E`, which the Mac's git grep ignores, so it never matches; use `git grep -P`"
