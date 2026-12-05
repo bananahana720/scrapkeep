@@ -9,6 +9,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://summary_rows_test/"
 const PATH := DIR + "run.json"
@@ -34,23 +35,18 @@ func _run() -> void:
 	root.add_child(_game)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.run.damage(9999.0, "test")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("the run is over", _game.flow.state_name(), "summary")
 	_shown()
 	await _esc()
 	_game.free()
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _rows() -> void:
@@ -119,7 +115,7 @@ func _esc() -> void:
 		key.pressed = down
 		Input.parse_input_event(key)
 		Input.flush_buffered_events()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_game.test_mode = true
 	_t.check("one Esc leaves the summary for the camp, with no second press", _game.flow.state_name() != "summary" and screens.camp_open(),
 		"flow %s camp %s" % [_game.flow.state_name(), screens.camp_open()])

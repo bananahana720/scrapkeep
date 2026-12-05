@@ -4,6 +4,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Activities := preload("res://src/world/activities.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://run_resume_test/"
 const PATH := DIR + "run.json"
@@ -42,11 +43,6 @@ func _boot():
 	return game
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _rolls(game) -> Array:
 	var out := []
 	for id in Activities.RULES:
@@ -73,10 +69,10 @@ func _kill(game) -> void:
 
 func _run() -> void:
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var tree = _game.player.tree
 	var offer: Array = tree.offered(tree.class_id, tree.picks.size() + 1)
 	var picked: bool = tree.pending() and not offer.is_empty() and tree.pick(offer[0]["id"])
@@ -96,7 +92,7 @@ func _run() -> void:
 
 	var game_two = _boot()
 	_game = game_two
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var offered: bool = _game.flow.continue_ready
 	var resumed: bool = _game.flow.resume_run()
 	var back := _state(_game)
@@ -123,9 +119,9 @@ func _run() -> void:
 		"store loads %s; file %s" % [_disk(), raw.replace("\n", " ")])
 
 	_game.flow.new_run()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.enter_stage(4, Vector3(0.0, 0.0, 14.0), false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var rolls_before := _rolls(_game)
 	var run_id: String = _game.run.run_id
 	_report("new run has no save spent", _game.run.retries_spent.is_empty() and not _game.run.death_save_spent and _game.flow.state_name() == "stage",
@@ -134,9 +130,9 @@ func _run() -> void:
 
 	var game_three = _boot()
 	_game = game_three
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var replayed: bool = _game.flow.resume_run()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var rolls_after := _rolls(_game)
 	_report("crash replay offers", replayed and _game.run.stage == 4 and _game.run.run_id == run_id and rolls_after == rolls_before and not rolls_before.is_empty(),
 		"stage %d run %s: offers %s, before the crash %s" % [_game.run.stage, _game.run.run_id, rolls_after, rolls_before])
@@ -153,10 +149,10 @@ func _run() -> void:
 	out.store_buffer(future)
 	out.close()
 	_game = _boot()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_kill(_game)
 	var kept := FileAccess.get_file_as_bytes(PATH)
 	_report("newer-schema save survives a lost run", _game.flow.state_name() == "summary" and kept == future,

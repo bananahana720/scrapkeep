@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://death_menu_timing_test/"
 const PATH := DIR + "run.json"
@@ -38,15 +39,10 @@ func _boot(with_store: bool):
 	return game
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _start_run(class_index: int) -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(class_index)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _rolling() -> bool:
@@ -83,11 +79,11 @@ func _time_new_run(screen: String) -> Dictionary:
 
 func _run() -> void:
 	_game = _boot(false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _start_run(1)
 	var pilot: String = _game.run.class_id()
 	_game.run.damage(9999.0, "test")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var screens = _game.screens
 	var text: String = screens.body_text()
 	var actions: Array = screens._actions.get_children()
@@ -105,13 +101,13 @@ func _run() -> void:
 	_t.eq("a pad A with nothing highlighted is N again", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
 	_t.check("R does nothing on the dead screen", not _game.screen_key(KEY_R) and _game.flow.state_name() == "dead", "flow %s" % _game.flow.state_name())
 	_game.screen_key(KEY_N)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var stages = _game.ctx.stages
 	_t.check("N enters world 1 stage 1 as the same pilot", _game.flow.state_name() == "stage" and _game.run.stage == stages.first_of(1) and _game.run.world == 1 \
 			and _game.run.class_id() == pilot and not _game.run.over and _game.run.hp == _game.run.max_hp,
 		"flow %s stage %d world %d pilot %s (was %s) hp %.0f of %.0f" % [_game.flow.state_name(), _game.run.stage, _game.run.world, _game.run.class_id(), pilot, _game.run.hp, _game.run.max_hp])
 
-	await _frames(20)
+	await Frames.wait(process_frame, 20)
 	var dead_path: Dictionary = await _time_new_run("dead")
 	print("TIMING dead menu: death to N %d ticks, N to rolling %d ticks, total %d ticks = %.3f s game time (%d Hz)" \
 		% [dead_path["death_to_press_ticks"], dead_path["press_to_rolling_ticks"], dead_path["total_ticks"], dead_path["total_s"], int(dead_path["hz"])])
@@ -120,12 +116,12 @@ func _run() -> void:
 	_game.free()
 
 	_game = _boot(true)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _start_run(1)
 	_game.run.damage(9999.0, "test")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.flow.new_run()
-	await _frames(20)
+	await Frames.wait(process_frame, 20)
 	var summary_path: Dictionary = await _time_new_run("summary")
 	var rest_s: float = float(summary_path["press_to_rolling_ticks"]) / float(summary_path["hz"])
 	print("TIMING summary: death to N %d ticks, N to rolling %d ticks = %.3f s, total %d ticks = %.3f s game time (%d Hz)" \
@@ -145,7 +141,7 @@ func _run() -> void:
 
 func _hold_r_case() -> void:
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var pilot: String = _game.run.class_id()
 	var old_run: String = _game.run.run_id
 	_game.flow.enter_stage(3, Vector3(0.0, 0.0, 14.0), false)
@@ -156,7 +152,7 @@ func _hold_r_case() -> void:
 	_game.step_restart_hold(0.1, true)
 	_t.check("a short hold of R restarts nothing", _game.run.run_id == old_run and _game.run.stage == 3, "stage %d" % _game.run.stage)
 	_game.step_restart_hold(_game.RESTART_HOLD, true)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var stages = _game.ctx.stages
 	_t.check("hold R mid-stage starts a new run in world 1 stage 1, same pilot, no stage retry",
 		_game.run.run_id != old_run and _game.run.stage == stages.first_of(1) and _game.run.world == 1 and _game.run.class_id() == pilot \
@@ -188,7 +184,7 @@ func _hold(down: bool) -> void:
 
 func _held_case() -> void:
 	_game.flow.new_run()
-	await _frames(20)
+	await Frames.wait(process_frame, 20)
 	var ticks_hz: float = float(Engine.physics_ticks_per_second)
 	var old_run: String = _game.run.run_id
 	_hold(true)
@@ -207,7 +203,7 @@ func _held_case() -> void:
 		not skipped and _game.flow.state_name() == "summary" and _game.run.run_id == old_run and _game.summary_latched,
 		"flow %s latched %s after %d ticks" % [_game.flow.state_name(), _game.summary_latched, ticks_held])
 	_hold(false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("after the release the latch is open", not _game.summary_latched, "latched %s" % _game.summary_latched)
 	var pressed := Engine.get_physics_frames()
 	_game.screen_key(KEY_N)

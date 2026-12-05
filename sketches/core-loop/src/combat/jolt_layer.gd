@@ -10,6 +10,7 @@ const WET_SPREAD := 1.5
 const LAY_AHEAD := 12.0
 
 const PRIMARY_WARN := 1.0
+const JOLT_TELL_LEAD := 1.0
 const PRIMARY_LIVE := 3.7
 const RIM_INNER_RATIO := 0.72
 const RIM_OUTER_MARGIN := 3.0
@@ -186,7 +187,7 @@ func _live(delta: float) -> bool:
 		_rim_time = maxf(0.0, _rim_time - delta * 2.0)
 	var pulsed: bool = field.step(delta)
 	tele.set_progress(field.lead_fraction())
-	if field.pulses != _told and field.until_pulse() <= FoleyAudio.JOLT_TELL_LEAD:
+	if field.pulses != _told and field.until_pulse() <= JOLT_TELL_LEAD:
 		_told = field.pulses
 		_cue("tell")
 		_crackle(8, 6)

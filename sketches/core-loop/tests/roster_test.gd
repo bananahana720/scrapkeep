@@ -13,6 +13,7 @@ const ClassCard := preload("res://src/ui/class_card.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const ROSTER := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const REWARDS := {"tarn": "brindle_routed", "tally": "ledger_balanced", "remembered_cannon": "mind_quieted",
@@ -30,11 +31,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -55,7 +51,7 @@ func _open_select() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var ids: Array = ClassDef.all().map(func(d): return d.id)
@@ -69,10 +65,10 @@ func _run() -> void:
 	_check_rows(cards, "R8", "six cards")
 	await _check_tradeoffs(cards)
 	root.gui_release_focus()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	for i in 6:
 		Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 	_t.check("R5 six D-pad Rights reach the sixth card", cards.size() == 6 and cards[5].has_focus(),
 		"focus %s" % [cards.map(func(c): return c.has_focus())])
 	_check_preview_floor()
@@ -261,7 +257,7 @@ func _check_wide() -> void:
 	var before := root.content_scale_size
 	var wide := Vector2i(3200, 1800)
 	root.content_scale_size = wide
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _open_select()
 	var cards: Array = _game.screens.class_cards()
 	var natural := (float(wide.x) - 2.0 * Screens.SIDE - 5.0 * Screens.CARD_GAP_TIGHT) / 6.0
@@ -273,7 +269,7 @@ func _check_wide() -> void:
 	_t.check("R11 six cards at %dx%d all sit at the card cap" % [wide.x, wide.y], cards.size() == 6 and natural > Screens.CARD_MAX and capped,
 		"natural %.1f px, cap %.1f px, widths %s" % [natural, Screens.CARD_MAX, ", ".join(widths)])
 	root.content_scale_size = before
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _open_select()
 
 
@@ -286,19 +282,19 @@ func _check_words(cards: Array) -> void:
 
 func _check_keys() -> void:
 	_game.screen_key(KEY_6)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("R4 KEY_6 on a locked sixth card stays on class select", _game.flow.state_name(), "class_select")
 	_game.ctx.profile.unlock_pilot(ROSTER[4])
 	_game.ctx.profile.unlock_pilot(ROSTER[5])
 	await _open_select()
 	_game.screen_key(KEY_5)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("R4 KEY_5 starts the fifth pilot", _game.run.class_id(), ROSTER[4])
 	_game.run.damage(99999.0, "test")
-	await _frames(12)
+	await Frames.wait(process_frame, 12)
 	_game.screen_key(KEY_C)
 	_game.screens._on_flow_changed("class_select")
 	await _settle(0.7)
 	_game.screen_key(KEY_6)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("R4 KEY_6 starts the sixth pilot", _game.run.class_id(), ROSTER[5])

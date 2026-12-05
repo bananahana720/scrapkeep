@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Push := preload("res://tests/support/push.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://ui_continue_test/"
 const PATH := DIR + "run.json"
@@ -28,11 +29,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _boot() -> void:
 	if _game != null:
 		_game.free()
@@ -42,7 +38,7 @@ func _boot() -> void:
 	root.add_child(_game)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 
 
 func _buttons() -> Array:
@@ -57,7 +53,7 @@ func _save_a_run() -> void:
 	await _boot()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 
 func _bad_file(label: String, text: String, cause: String) -> void:
@@ -92,11 +88,11 @@ func _run() -> void:
 
 	await _boot()
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var focus := root.gui_get_focus_owner()
 	var on_continue: bool = focus != null and focus == _game.screens.button_for("continue")
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_report("pad continue", on_continue and _game.flow.state_name() == "stage",
 		"d-pad focus on Continue %s; after A flow %s" % [on_continue, _game.flow.state_name()])
 

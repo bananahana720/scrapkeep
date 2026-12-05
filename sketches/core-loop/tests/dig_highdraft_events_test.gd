@@ -47,10 +47,26 @@ class Ball extends Node3D:
 		return at
 
 
+class Sounds extends RefCounted:
+	var played := []
+
+	func foley_one_shot(id: String, _parent: Node, _at: Vector3) -> bool:
+		played.append(id)
+		return true
+
+	func foley_player(id: String, _host: Node3D) -> AudioStreamPlayer3D:
+		played.append(id)
+		return null
+
+
 class Ctx extends RefCounted:
 	var player
 	var run = null
 	var events = null
+	var sounds := Sounds.new()
+
+	func audio() -> Sounds:
+		return sounds
 
 
 class StageWorld extends RefCounted:
@@ -240,7 +256,7 @@ func _stage(entry: Dictionary, ball: Ball) -> Dictionary:
 	map.park = world.terrain.park
 	var events := EventDirector.new(SEED, {}, map, 14.0, Callable(world.terrain, "height"))
 	events.register_family("fleet", Callable(handler, "handle"))
-	return {"row": row, "home": home, "game": game, "handler": handler, "events": events}
+	return {"row": row, "home": home, "game": game, "handler": handler, "events": events, "sounds": world.ctx.sounds}
 
 
 func _advance(stage: Dictionary, until: String) -> Array:
@@ -290,6 +306,7 @@ func _lift_cage() -> void:
 	t.check("the cage drops back down the shaft", cage.position.y < -Fleet.CAGE_HEIGHT_M, "y %.2f" % cage.position.y)
 	stage.events.end_all()
 	t.check("end clears the cage", not handler.active.has(id))
+	t.eq("the cage asks the game's audio for one arrival clank", stage.sounds.played, ["lift_cage_arrive"])
 	handler.release()
 	handler.free()
 	ball.free()
@@ -327,6 +344,7 @@ func _zipline() -> void:
 		and Vector2(near.knocked.x, near.knocked.z).normalized().dot(Vector2(4.0, 3.0).normalized()) > 0.99, str(near.knocked))
 	t.eq("a far enemy is left alone", far.knocked, Vector3.ZERO)
 	stage.events.end_all()
+	t.eq("a ridden line asks the game's audio for its whine, then its snap", stage.sounds.played, ["zipline_whine", "zipline_snap"])
 	handler.release()
 	handler.free()
 
@@ -342,6 +360,8 @@ func _zipline() -> void:
 	await _advance(stage, "started")
 	t.check("a cut line wakes no home", not stage.game.home_live(stage.home.id))
 	stage.events.end_all()
+	t.check("a cut line ends on the game's snap", not stage.sounds.played.is_empty() and stage.sounds.played.back() == "zipline_snap",
+		str(stage.sounds.played))
 	handler.release()
 	handler.free()
 	for node in [near, far, ball]:

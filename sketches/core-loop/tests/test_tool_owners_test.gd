@@ -29,6 +29,7 @@ const ALLOWED_SCREENS_BODY_REACHINS: Array[String] = [
 const ALLOWED_POSTURE_VALUE_READS: Array[String] = [
 	"res://tests/park_reactor_phase_quarters_test.gd",
 ]
+const MAX_FRAME_HELPER_FILES := 159
 
 var _t := T.new("test_tool_owners_test")
 
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_check_spawner_double_owners()
 	_check_push_owners()
 	_check_public_read_seams()
+	_check_frame_owners()
 	quit(_t.verdict())
 
 
@@ -95,6 +97,12 @@ func _check_public_read_seams() -> void:
 	var posture_files := SourceScan.matching(_t, ROOTS, "(?m)^[^#\\n]*\\._pos" + "ture\\.posture\\b(?!\\s*[-+*/]?=(?!=))")
 	_check_allowlist("no unlisted file reaches into screens body control", body_files, ALLOWED_SCREENS_BODY_REACHINS)
 	_check_allowlist("no unlisted file reads posture value through private posture field", posture_files, ALLOWED_POSTURE_VALUE_READS)
+
+
+func _check_frame_owners() -> void:
+	var files := SourceScan.matching(_t, ["res://tests"],
+		"(?m)^func (_\\w+)\\((\\w+): int\\) -> void:\\n\\tfor \\w+ in \\2:\\n\\t\\tawait (?:physics|process)" + "_frame\\n(?!\\t)")
+	_t.eq("no new test copies a frame wait; call tests/support/frames.gd", files.size(), MAX_FRAME_HELPER_FILES)
 
 
 func _check_allowlist(label: String, found: Array[String], allowed: Array[String]) -> void:

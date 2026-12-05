@@ -9,6 +9,7 @@ const RewardView := preload("res://src/ui/reward_view.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const HOTWIRE_BANNED := ["HOT-WIRED", "Recycle:", "cogs"]
 const PANEL_BANNED := ["COMPANION", "Socket 1", "Socket 2", "U empties", "Esc leaves", "family"]
@@ -23,11 +24,6 @@ func _initialize() -> void:
 	_game.bot_driven = false
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _texts(node: Node) -> Array[String]:
@@ -62,7 +58,7 @@ func _doc(owned: Array, seated: Array) -> Dictionary:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_scanner_control()
@@ -81,9 +77,9 @@ func _scanner_control() -> void:
 func _hotwire() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	await _frames(30)
+	await Frames.wait(process_frame, 30)
 	Push.key(root, KEY_1)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var lines: Array[String] = []
 	for id in ["riveted_shell", "spark_tread"]:
 		lines.append(Parts.def(id).display_name)
@@ -100,24 +96,24 @@ func _companion() -> void:
 	ws.armed = true
 	_game.run.companion = _doc(all, [])
 	_t.check("the panel opens", panel.open(), "")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var texts := _texts(panel)
 	_t.check("panel draws none of the old labels", _hits(texts, PANEL_BANNED).is_empty(), " | ".join(texts))
 	var marks = panel.find_child("SocketMarks", true, false)
 	_t.check("one socket-marks control holds exactly two sockets", marks != null and panel.socket_icons().size() == 2, str(panel.socket_icons()))
 	_t.eq("both sockets empty at first", panel.socket_icons(), ["", ""] as Array[String])
 	panel.pick(0)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var icons: Array[String] = panel.socket_icons()
 	_t.check("one piece fitted: one mark holds its icon, the other is empty", icons[0] != "" and icons[1] == "", str(icons))
 	_t.eq("that icon is the piece's", icons[0], panel.PIECE_ICONS["primer_coil"])
 	panel.pick(1)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("a second piece of the same kind is refused", panel.message, "One of each kind.")
 	_t.check("the refusal reads on screen without the word family", panel.screen_text().contains("One of each kind.") and not panel.screen_text().contains("family"), panel.screen_text())
 	_t.eq("the cap shows U on keys", panel.empty_cap(), "key_u")
 	Push.key(root, KEY_U)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("U empties both sockets", panel.socket_icons(), ["", ""] as Array[String])
 	var back := InputEventAction.new()
 	back.action = "ui_cancel"

@@ -6,6 +6,7 @@ const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("ui_settings_paged_test")
 var _game
@@ -22,11 +23,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -53,7 +49,7 @@ func _walk(page) -> Array:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	await _settle(0.6)
@@ -97,7 +93,7 @@ func _run() -> void:
 	_t.eq("a switch focuses the new page's first row", _page.focused_id(), "jump")
 	_t.eq("the run did not start under the page", _game.flow.state_name(), "title")
 
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	Push.click(root, _page._tabs["look"])
 	_t.eq("a click on the Look tab opens Look", _page.current_page(), "look")
 	Push.click(root, _page._tabs["display"])
@@ -114,14 +110,14 @@ func _run() -> void:
 	for index in SettingsPages.PAGES.size():
 		var name: String = SettingsPages.PAGES[index]
 		_page.show_page(index)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.eq("%s page rows" % name, _page.page_ids(), want[name])
 		_t.eq("the d-pad walks every %s row" % name, _walk(_page), want[name])
 		Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 		_t.eq("down from Back wraps on %s" % name, _page.focused_id(), want[name][0])
 
 	_page.show_page(2)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_page.focus_first()
 	var camera = _game.camera
 	Push.key(root, KEY_ENTER)
@@ -153,16 +149,16 @@ func _run() -> void:
 	_t.eq("the row reads 75 percent", _page.read("aim_assist"), {"label": "Aim assist", "value": "75%", "pip": -1})
 
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Esc closes the page", not screens.settings_open(), "open")
 	_t.eq("the last page is kept", SettingsPages.last_page, 2)
 	_game.screen_key(KEY_S)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the title's page reopens on Look with its first row focused", screens.settings_open() and _page.current_page() == "look" and _page.focused_id() == "stick_sensitivity", "page %s focus %s" % [_page.current_page(), _page.focused_id()])
 	Push.key(root, KEY_Q)
 	_t.eq("Q from Look goes to Controls", _page.current_page(), "controls")
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 	var workshop = _game.get_node("Workshop")
 	var menu = _game.get_node("PauseMenu")

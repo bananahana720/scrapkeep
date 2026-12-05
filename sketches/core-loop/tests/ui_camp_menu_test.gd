@@ -12,6 +12,7 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const LABEL_WORDS := 15
 const EARNED_AT := 1790000000.0
@@ -26,11 +27,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -48,8 +44,7 @@ func _put_in(id: String) -> void:
 	at.y = 1.3
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
-	for i in 4:
-		await physics_frame
+	await Frames.wait(physics_frame, 4)
 
 
 func _reopen(screens) -> void:
@@ -101,7 +96,7 @@ func _run() -> void:
 		await process_frame
 	var page = _game.screens.camp_page() if _game.screens != null else null
 	_t.check("the camp page is built synchronously", page != null and page.is_inside_tree(), "")
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var screens = _game.screens
@@ -120,13 +115,13 @@ func _run() -> void:
 	_t.check("Continue or Start stays first on the title", first.action == "continue" or first.action == "start", first.action)
 
 	_game.screen_key(KEY_K)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("K opens the camp", screens.camp_open() and screens.overlay_open(), "")
 	_t.eq("the camp's title reads CAMP", screens._title.text, "CAMP")
 	_t.check("the title actions hide under the camp", not screens._actions.visible, "")
 	_t.check("the walk holds no focus and shows the key strip", root.gui_get_focus_owner() == null and camp.walk
 		and not camp.button_for("launch").is_visible_in_tree(), str(root.gui_get_focus_owner()))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var strip: Control = camp.get_node("WalkStrip")
 	var keys: Control = strip.find_child("WalkKeys", true, false)
 	_t.check("the key strip is a keycap row, on screen with room under it", strip.is_visible_in_tree() and keys != null
@@ -134,21 +129,21 @@ func _run() -> void:
 			and keys.get_global_rect().end.y <= root.get_visible_rect().size.y - 8.0, "%s, ends %.0f of %.0f" % [camp.walk_words(),
 				keys.get_global_rect().end.y if keys != null else -1.0, root.get_visible_rect().size.y])
 	_game.screen_key(KEY_K)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("K again closes the camp", not screens.camp_open() and screens._actions.visible, "")
 	_t.eq("the title body comes back", screens.said_body(), FieldNotes.OBJECTIVE)
 	_t.check("nothing keeps focus after closing", root.gui_get_focus_owner() == null, str(root.gui_get_focus_owner()))
 
 	_game.screen_key(KEY_K)
 	Push.key(root, KEY_ESCAPE)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("Escape closes the camp", not screens.camp_open(), "")
 	_game.screen_key(KEY_K)
 	Push.pad(root, JOY_BUTTON_B)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("pad B boosts in the walk and does not close the camp", screens.camp_open(), "")
 	Push.pad(root, JOY_BUTTON_START)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("pad Start closes the camp", not screens.camp_open(), "")
 	_game.screen_key(KEY_K)
 	var pad_a := InputEventJoypadButton.new()
@@ -158,10 +153,10 @@ func _run() -> void:
 	await _put_in("gate")
 	_t.eq("pad A in the gate's zone is Launch", _game.pad_screen_key(pad_a), KEY_SPACE)
 	_game.screen_key(_game.pad_screen_key(pad_a))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad A at the gate launches into stage 1", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	flow.show_title()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 	var starters := 0
 	var locked_def = null
@@ -216,11 +211,11 @@ func _run() -> void:
 	_t.check("M outside Moss's zone opens nothing", not ws.companion_panel.is_open(), "")
 	await _put_in("moss")
 	_game.screen_key(KEY_M)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("M at Moss's stall opens the panel over the walk", screens.camp_open() and ws.companion_panel.is_open()
 		and not screens.walk_live(), "camp %s" % screens.camp_open())
 	ws.companion_panel.close()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("closing the panel returns to the walk", screens.walk_live(), "")
 
 	profile.earn(Achievements.ids()[0], EARNED_AT)
@@ -231,26 +226,26 @@ func _run() -> void:
 	_t.check("A outside the trophy wall's zone opens nothing", not screens.achievements_open(), "")
 	await _put_in("achieve")
 	_game.screen_key(KEY_A)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("A at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
 	_game.screen_key(KEY_A)
 	_t.check("A on the open page does not stack or close it", screens.achievements_open(), "")
 	screens.toggle_achievements()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("its Back returns to the walk", not screens.achievements_open() and screens.walk_live() and not screens._actions.visible, "")
 	await _put_in("settings")
 	_game.screen_key(KEY_S)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("S at the console opens settings", screens.settings_open() and screens.camp_open(), "")
 	screens.toggle_settings()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("settings' back returns to the walk", not screens.settings_open() and screens.walk_live() and not screens._actions.visible, "")
 	await _put_in("gate")
 	_game.screen_key(KEY_SPACE)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("Space at the gate launches into stage 1", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 	flow.show_title()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 	_game.screen_key(KEY_K)
 	var longest := 0
@@ -260,7 +255,7 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 
 	flow._set_state(flow.SUMMARY)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	var summary_camp = screens.button_for("camp")
 	_t.check("the summary has a Camp action on K", summary_camp != null and summary_camp.key == "key_k", "")
 	_game.summary_latched = true
@@ -272,14 +267,14 @@ func _run() -> void:
 	pad_y.pressed = true
 	_t.eq("pad Y on the summary is K", _game.pad_screen_key(pad_y), KEY_K)
 	_game.screen_key(KEY_K)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.check("K on the summary lands on the title with the camp open", flow.state_name() == "title" and screens.camp_open(), flow.state_name())
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
 	_game.screen_key(KEY_K)
 
 	profile.set_companion(Companion.with_piece({}, "escape_vent"))
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	fault = _row_fault(screens, room)
 	_t.check("a title with Companion and Camp keeps every button inside the room, apart",
 		screens.button_for("companion") != null and screens.button_for("camp") != null
@@ -289,9 +284,9 @@ func _run() -> void:
 	flow.store.clear()
 	flow.press_start()
 	flow.choose_class(0)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var present := []
 	for action in ["continue", "start", "help", "achievements", "settings", "companion", "camp"]:
 		if screens.button_for(action) != null:
@@ -306,11 +301,11 @@ func _run() -> void:
 	_game.screen_key(KEY_K)
 	_t.check("K opens the camp from the worst-case title", screens.camp_open(), "")
 	_game.screen_key(KEY_K)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	crowded_camp = screens.button_for("camp")
 	crowded_camp.grab_focus()
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad A on the focused worst-case Camp opens the camp", screens.camp_open(), str(root.gui_get_focus_owner()))
 	_game.screen_key(KEY_K)
 	flow.store.clear()

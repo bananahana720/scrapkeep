@@ -17,6 +17,7 @@ const TreePick := preload("res://src/ui/tree_pick.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(340.0, 220.0))
 const KEEPER := UiTokens.Hand.KEEPER
@@ -72,14 +73,9 @@ func _run() -> void:
 	await _motion()
 	_words()
 	_game.queue_free()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	Comfort.reduced_motion = false
 	quit(_t.verdict())
-
-
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
 
 
 func _family(c: Color) -> String:
@@ -221,7 +217,7 @@ func _callers() -> void:
 		tile.pilots = pilots
 		root.add_child(tile)
 		tile.present(id, "Probe", 1.0)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		var drawn: Array = tile.drawn_frames()
 		if tile.hands() in ["keeper", "fleet"]:
 			var which := KEEPER if tile.hands() == "keeper" else UiTokens.Hand.FLEET
@@ -251,7 +247,7 @@ func _start_picks() -> void:
 		card.set_interactive(true)
 		root.add_child(card)
 		card.show_picks(run, FakeProfile.new())
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		var marks: Dictionary = card.drawn_marks()
 		var faults := []
 		for box in marks.frames:
@@ -271,7 +267,7 @@ func _tip() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	game.screens._show_tip("probe")
 	var note = game.screens._tip
 	var box: StyleBox = note.get_theme_stylebox("panel") if note != null else null
@@ -347,7 +343,7 @@ func _taken_pop(still: bool) -> float:
 		{"id": "e2_12_b", "name": "Probe B", "effect": "b", "key": "weapon", "knob": {}}]
 	Comfort.reduced_motion = false
 	pick.open("pylon_engineer", 1, nodes, [], Palette.COPPER)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var taken: Control = pick.cards()[0]
 	Comfort.reduced_motion = still
 	pick.close(0)

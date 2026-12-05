@@ -9,6 +9,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const DIR := "user://death_summary_loop_test/"
 const PATH := DIR + "run.json"
@@ -35,7 +36,7 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.player.source = Intent.Scripted.new()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _tag_on_summary()
 	await _still_first()
 	await _latch_cue()
@@ -43,11 +44,6 @@ func _run() -> void:
 	_game.free()
 	DirAccess.remove_absolute(PATH)
 	quit(_t.verdict())
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _rules() -> void:
@@ -97,7 +93,7 @@ func _rules() -> void:
 func _start_run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _die_to_warden(heft: float, dying := -1.0) -> float:
@@ -105,14 +101,14 @@ func _die_to_warden(heft: float, dying := -1.0) -> float:
 		_game.flow.new_run()
 	else:
 		await _start_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.combat.heft_override = heft
 	_game.flow._engage()
 	var plating: float = _game.flow.warden_plating()
 	if dying >= 0.0:
 		_game.combat.heft_override = dying
 	_game.run.damage(9999.0, "warden")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	return plating
 
 
@@ -129,7 +125,7 @@ func _tag_on_summary() -> void:
 	var memo: String = DeathCause.memo(_game.run.run_seed, _game.run.stage)
 	_t.check("the Foreman's loss memo follows the cause, before the crew's note", body.size() > 2 and body[2] == memo
 			and DeathCause.LOSS_MEMOS.any(func(m): return memo.ends_with(m)) and body.find(memo) < body.find(screens.tip_text()), " | ".join(body))
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var words: Array = []
 	for group in screens._stats.get_children():
 		for cell in group.get_child(group.get_child_count() - 1).get_children():
@@ -153,14 +149,14 @@ func _tag_on_summary() -> void:
 	var body_before: String = screens._body.text
 	screens._body.text = "Sable\nScrapped by the Warden.\n" + DeathCause.memo(0, 1) + "\nThe Fleet filed it as weather.\nShift board: CLOCKED IN Clocked In. LOGGED First Warden. HIRED Rivet, Tarn. FOUND the Lost Tape, in the wall."
 	screens._fit_comic()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var long_lines: int = screens._body.get_line_count()
 	_t.check("a long body shrinks the page it shares the column with, and the buttons stay on the screen", long_lines >= 6
 			and comic.custom_minimum_size.y < short_page and screens._actions.get_global_rect().end.y <= floor_y and screens._title.get_global_rect().position.y >= 0.0,
 		"%d lines, page %.0f from %.0f, buttons to %.0f of %.0f" % [long_lines, comic.custom_minimum_size.y, short_page, screens._actions.get_global_rect().end.y, floor_y])
 	screens._body.text = body_before
 	screens._fit_comic()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var chase: Control = screens._chase
 	_t.check("the comic page stands between the chase plate and the note", comic != null and comic != screens._tip and comic != chase
 			and chase != null and chase.get_index() == 0 and comic.get_index() == 1 and screens._tip.get_index() == 2
@@ -179,16 +175,16 @@ func _tag_on_summary() -> void:
 	await _die_to_warden(0.05, 400.0)
 	_t.check("a build that met the fight short reads the gap, whatever it weighed at the end", _game.flow.death_tip.begins_with("Punch "), _game.flow.death_tip)
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.run.damage(9999.0, "pocket_veil")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("a death with no crew note carries no Foreman memo", _game.flow.state_name() == "summary" and _game.flow.death_tip == ""
 			and _game.screens.body_text().contains(_game.flow.death_cause) and not _game.screens.body_text().contains("The Foreman: "),
 		"%s | cause '%s' | %s" % [_game.flow.state_name(), _game.flow.death_cause, _game.screens.body_text()])
 	await _stripped_by_the_fight()
 	await _die_to_the_boss()
 	_game.flow.new_run()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("a new run clears the tip and the tag", _game.flow.death_tip == "" and screens.tip_text() == "",
 		"tip '%s', tag '%s'" % [_game.flow.death_tip, screens.tip_text()])
 	_game.combat.heft_override = -1.0
@@ -196,27 +192,27 @@ func _tag_on_summary() -> void:
 
 func _stripped_by_the_fight() -> void:
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.combat.heft_override = -1.0
 	_game.run.mass = 20000.0
 	_game.flow._engage()
 	var met: float = _game.flow._arrival["punch"]
 	_game.run.damage(99999.0, "warden")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("armour stripped by the killing hit does not read as a short build", _game.run.mass < 1.0 and _game.flow.death_tip == DeathTips.ROWS["warden"],
 		"met at punch %.0f, mass at death %.0f, tip '%s'" % [met, _game.run.mass, _game.flow.death_tip])
 
 
 func _die_to_the_boss() -> void:
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.combat.heft_override = 0.05
 	_game.flow.enter_boss(Vector3.ZERO)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var hull: float = _game.flow._arrival.get("plating", 0.0)
 	_game.combat.heft_override = 400.0
 	_game.run.damage(99999.0, "brindle_slag")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("a short build at the boss reads the gap against the hull", hull > 0.0
 			and _game.flow.death_tip.contains("met Admiral Brindle's plating %d." % int(hull)), "hull %.0f, tip '%s'" % [hull, _game.flow.death_tip])
 	_game.combat.heft_override = -1.0
@@ -231,23 +227,23 @@ func _still_first() -> void:
 			heard.append("moments" if who == _game.run_moments else "flow")
 	_t.eq("the moments hear of a death before the flow ends the run on it", heard, ["moments", "flow"])
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.run.damage(99999.0, "chaser")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("with no still to wait for the end screen comes up with the death", _game.flow.state_name() == "summary" and screens.visible
 			and not _game.run_moments.still_pending(), "state %s, up %s" % [_game.flow.state_name(), screens.visible])
 	_game.run_moments._grabs_pending = 1
 	screens._on_flow_changed("summary")
 	var held: bool = not screens.visible
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("the end screen stays down while the run's last still is being taken", held and not screens.visible and _game.run_moments.still_pending(),
 		"down at once %s, down three frames on %s" % [held, not screens.visible])
 	_game.run_moments._grabs_pending = 0
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("and comes up once the still is read back", screens.visible and screens.tip_text() != "" and screens._actions.get_child_count() > 0,
 		"up %s, tip '%s', actions %d" % [screens.visible, screens.tip_text(), screens._actions.get_child_count()])
 	_game.flow.new_run()
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _hold(code: int, down: bool) -> void:
@@ -264,7 +260,7 @@ func _latch_cue() -> void:
 	var old_run: String = _game.run.run_id
 	_hold(KEY_SPACE, true)
 	_game.run.damage(9999.0, "test")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Space held through the death shuts the summary", _game.flow.state_name() == "summary" and _game.summary_latched,
 		"flow %s latched %s" % [_game.flow.state_name(), _game.summary_latched])
 	_t.eq("the game names the held input", _game.held_glyph(), "key_space")
@@ -275,22 +271,22 @@ func _latch_cue() -> void:
 	_t.check("the cue lies over the dimmed actions row", row.encloses(Rect2(screens._latch_cue.position, screens._latch_cue.size))
 			and is_equal_approx(screens._actions.modulate.a, Screens.LATCH_DIM), "cue at %s in %s, row alpha %.2f" % [screens._latch_cue.position, row, screens._actions.modulate.a])
 	_hold(KEY_SPACE, false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("the release drops the latch and the cue, and the row is back", not _game.summary_latched and screens.latch_cue_text() == ""
 			and screens._actions.modulate.a == 1.0, "latched %s, cue '%s', row alpha %.2f" % [_game.summary_latched, screens.latch_cue_text(), screens._actions.modulate.a])
 	_game.screen_key(KEY_N)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_t.check("a fresh N then starts a run", _game.run.run_id != old_run and _game.flow.in_play(), "flow %s" % _game.flow.state_name())
 	old_run = _game.run.run_id
 	_hold(KEY_SPACE, true)
 	_game.run.damage(9999.0, "test")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.screen_key(KEY_N)
 	screens._step_latch_cue(0.0)
 	_t.check("a press the latch turns away shows the cue at once and starts nothing", screens.latch_cue_text() == "Let go of Space to continue"
 			and _game.run.run_id == old_run, "cue '%s'" % screens.latch_cue_text())
 	_hold(KEY_SPACE, false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("an input with no cap has plain words", " ".join(Screens.latch_cue_parts(_game.HELD_UNNAMED).map(func(part): return part["say"])), "Let go to continue")
 	_t.eq("a pad button draws its cap", Screens.latch_cue_parts("pad_a")[1], {"cap": "pad_a", "say": Keycap.label("pad_a")})
 
@@ -305,7 +301,7 @@ func _key(code: int, pressed := true) -> void:
 
 func _pause_asks() -> void:
 	_game.screen_key(KEY_N)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var menu = _game.get_node_or_null("PauseMenu")
 	while menu == null:
 		await process_frame
@@ -352,6 +348,6 @@ func _pause_asks() -> void:
 	_key(KEY_N)
 	menu.step_arm(menu.ARM_GUARD)
 	_key(KEY_N)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_t.check("N, then N after the guard, restarts the run", _game.run.run_id != run_id and not menu.is_open() and _game.flow.in_play() and not paused,
 		"run changed %s, open %s, paused %s" % [_game.run.run_id != run_id, menu.is_open(), paused])

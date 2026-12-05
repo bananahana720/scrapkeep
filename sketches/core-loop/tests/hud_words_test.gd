@@ -13,6 +13,7 @@ const SummaryRows := preload("res://src/ui/summary_rows.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const TINT_GAP := 0.3
 const KEY_LETTERS := ["Q", "E", "F", "V", "P", "R", "H", "J", "K", "X", "C", "Z"]
@@ -192,27 +193,22 @@ func _strings() -> void:
 	_t.check("no active says heft class", not String(ActiveDefs.ROWS["lift_pulse"]["text"]).contains("class"), String(ActiveDefs.ROWS["lift_pulse"]["text"]))
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
 func _live() -> void:
 	var hud = _game.hud
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var drawn := {}
 	for pair in [["record", ""], ["b-side", "b-side"], ["take", "take"], ["legend", "legend"]]:
 		for guard in 600:
 			if hud._ach_entry.is_empty() and hud.ach_toasts().is_empty():
 				break
-			await _frames(1)
+			await Frames.wait(process_frame, 1)
 		if pair[0] == "record":
 			hud.tune_found("Live Record")
 		else:
 			hud.take_found("Live %s" % pair[0], "KEEP Live", pair[1])
 		var seen := false
 		for guard in 900:
-			await _frames(1)
+			await Frames.wait(process_frame, 1)
 			if not hud._ach_entry.is_empty() and hud._ach_panel.visible and String(hud._ach_entry["text"]).begins_with("Live"):
 				seen = true
 				break
@@ -224,7 +220,7 @@ func _live() -> void:
 		for guard in 900:
 			if hud._ach_entry.is_empty():
 				break
-			await _frames(1)
+			await Frames.wait(process_frame, 1)
 	for kind in drawn:
 		var row: Dictionary = drawn[kind]
 		var mark: Dictionary = _marks()[kind]
@@ -241,7 +237,7 @@ func _live() -> void:
 	_t.check("a live take's knob is not the record's wave", textures.has("take") and textures.has("record") and textures["take"] != textures["record"], "")
 	for count in [1, 2, 3]:
 		_game.events.core_gained.emit("event", Vector3.ZERO, count)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		var shown: Array[String] = hud.toast_texts()
 		_t.check("the live core toast at %d cores reads the true line" % count, shown.has(Hud.core_words(count)), str(shown))
 	quit(_t.verdict())
