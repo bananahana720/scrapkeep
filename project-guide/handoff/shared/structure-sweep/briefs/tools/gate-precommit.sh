@@ -39,8 +39,12 @@ if (added.length) { console.log("baseline gains:\n" + added.join("\n")); process
 step sketch-lint npm run -s sketch:lint
 step baseline-shrinks-only grown
 outside="$(printf '%s\n' "$staged" | grep -v '^sketches/core-loop/' || true)"
-if [ -n "$outside" ]; then
-  step node-tests node scripts/ci/node-tests.mjs
+pages_only="$(printf '%s\n' "$staged" | grep -v -E '^project-guide/.*\.(md|tsv)$' || true)"
+if [ -z "$pages_only" ]; then
+  step check-docs npm run -s check:docs
+  echo "skip node-tests, lint-js and format: every staged file is a project-guide page"
+elif [ -n "$outside" ]; then
+  step node-tests timeout 900 node scripts/ci/node-tests.mjs
   step check-docs npm run -s check:docs
   step lint-js npm run -s lint:js
   js="$(printf '%s\n' "$staged" | grep -E '\.(mjs|js)$' || true)"
