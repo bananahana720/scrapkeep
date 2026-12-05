@@ -4,7 +4,6 @@ const WavIo := preload("res://src/presentation/wav_io.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Cues := preload("res://src/presentation/positional_cue_rows.gd")
 
-const COLLAPSE_LAND := 0.12
 const JOLT_TELL_LEAD := 1.0
 
 static var _streams := {}
