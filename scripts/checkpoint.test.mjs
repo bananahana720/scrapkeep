@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -18,6 +18,8 @@ import {
   formatTable,
   median,
   readRunLog,
+  runBots,
+  runPerf,
   sliceCell,
   summarizeRun,
   root,
@@ -455,3 +457,64 @@ test("checkpoint --before exits 2 with a clear GODOT_BIN message when Godot is m
     /Godot binary not found at \/does\/not\/exist\/checkpoint-godot; set GODOT_BIN/,
   );
 });
+
+test("runBots names each stopped seed's command and limit", { timeout: 20_000 }, async () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "checkpoint-bots-limit-"));
+  try {
+    const fake = path.join(tmp, "fake-godot");
+    writeFileSync(fake, "#!/bin/sh\nexec sleep 60\n");
+    chmodSync(fake, 0o755);
+    const started = Date.now();
+    const { grouped, failed } = await runBots(tmp, 1, fake, 300);
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 10_000, `runBots took ${elapsed} ms`);
+    assert.deepEqual(grouped, { completionist: [], skipper: [], camper: [] });
+    assert.equal(failed.length, 3);
+    const escapedFake = fake.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(
+      `^(completionist|skipper|camper) 1: ${escapedFake} --headless --fixed-fps 90 .* passed its 0\\.3 s limit and was stopped$`,
+    );
+    for (const entry of failed) assert.match(entry, pattern);
+    assert.deepEqual(failed.map((entry) => entry.split(" ")[0]).sort(), [
+      "camper",
+      "completionist",
+      "skipper",
+    ]);
+    for (const policy of ["completionist", "skipper", "camper"]) {
+      assert.match(
+        readFileSync(path.join(tmp, "bots", `${policy}-1`, "log.txt"), "utf8"),
+        /passed its 0\.3 s limit and was stopped/,
+      );
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test(
+  "runPerf stops claude-open at its limit and says so on stderr and in perf-claude-open.txt",
+  { timeout: 20_000 },
+  async (t) => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "checkpoint-perf-limit-"));
+    const savedPath = process.env.PATH;
+    const errMock = t.mock.method(console, "error", () => {});
+    try {
+      const fake = path.join(tmp, "claude-open");
+      writeFileSync(fake, "#!/bin/sh\nexec sleep 60\n");
+      chmodSync(fake, 0o755);
+      process.env.PATH = `${tmp}${path.delimiter}${savedPath ?? ""}`;
+      const started = Date.now();
+      const { bench } = await runPerf(tmp, "/no/godot", 300);
+      const elapsed = Date.now() - started;
+      const expected = `claude-open /no/godot --audio-driver Dummy --path ${path.join(root, "sketches", "core-loop")} --resolution 1920x1080 --log-file ${path.join(tmp, "perf-godot.log")} --script res://tools/perf_bench.gd -- --scene=s3 --table=default --out=${path.join(tmp, "perf.json")} passed its 0.3 s limit and was stopped`;
+      assert.equal(bench, null);
+      assert.ok(elapsed < 10_000, `runPerf took ${elapsed} ms`);
+      assert.ok(errMock.mock.calls.some((call) => call.arguments[0] === `checkpoint: ${expected}`));
+      assert.ok(readFileSync(path.join(tmp, "perf-claude-open.txt"), "utf8").includes(expected));
+    } finally {
+      if (savedPath === undefined) delete process.env.PATH;
+      else process.env.PATH = savedPath;
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);

@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import os from "node:os";
 import path from "node:path";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 
 import { checkNodeRow, checkTally, expectedShards, tallyRows, planHead } from "./tally.mjs";
 import { checkImportStamp, sketchState, writeImportStamp } from "../import-stamp.mjs";
@@ -17,6 +25,7 @@ import {
   compareLines,
   compareRuns,
   gatePlan,
+  importOnce,
   loadBands,
   nodeSummary,
   planFileText,
@@ -899,3 +908,31 @@ test("canLinkNodeModules requires matching package-lock.json and shardSmokeJobs 
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test(
+  "importOnce stops a hung import at its limit, names the command and tries no more",
+  { timeout: 20_000 },
+  async (t) => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "pc-import-limit-"));
+    const errMock = t.mock.method(console, "error", () => {});
+    try {
+      const wt = path.join(tmp, "wt");
+      mkdirSync(wt, { recursive: true });
+      const fake = path.join(tmp, "fake-godot");
+      writeFileSync(fake, "#!/bin/sh\nexec sleep 60\n");
+      chmodSync(fake, 0o755);
+      const log = path.join(tmp, "r", "import");
+      const started = Date.now();
+      const ok = await importOnce(wt, { ...process.env, GODOT_BIN: fake }, log, 300);
+      const elapsed = Date.now() - started;
+      const expected = `${fake} --headless --path ${path.join(wt, "sketches/core-loop")} --editor --import passed its 0.3 s limit and was stopped`;
+      assert.equal(ok, false);
+      assert.ok(elapsed < 10_000, `importOnce took ${elapsed} ms`);
+      assert.ok(readFileSync(`${log}.import-1`, "utf8").includes(expected));
+      assert.equal(existsSync(`${log}.import-2`), false);
+      assert.ok(errMock.mock.calls.some((call) => call.arguments[0] === `pc: ${expected}`));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);

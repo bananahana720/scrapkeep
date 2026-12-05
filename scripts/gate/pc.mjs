@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   closeSync,
   copyFileSync,
   cpSync,
@@ -17,10 +18,17 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { chunks, gateLists, namedPool, testName } from "./shard.mjs";
-import { checkImportStamp, sketchState, stampPath, writeImportStamp } from "../import-stamp.mjs";
+import {
+  IMPORT_LIMIT_MS,
+  checkImportStamp,
+  sketchState,
+  stampPath,
+  writeImportStamp,
+} from "../import-stamp.mjs";
 import { defaultChallengeJobs } from "../challenge/lib.mjs";
 import { GODOT_VERSION, resolveGodotBinary, scratchGodotEnv } from "../godot-home.mjs";
 import { REPO_ROOT, git as runGit } from "../lib/git.mjs";
+import { runProcess } from "../lib/proc.mjs";
 import { isMain } from "../lib/cli.mjs";
 
 const root = REPO_ROOT;
@@ -758,17 +766,27 @@ export function shardSmokeJobs(step, threads = os.availableParallelism()) {
   return Math.max(2, Math.min(8, Math.floor(Math.min(step.weight, threads) / 2) + 1));
 }
 
-async function importOnce(wt, env, log) {
+export async function importOnce(wt, env, log, limit = IMPORT_LIMIT_MS) {
   const marker = path.join(wt, "artifacts", "local", "gate-import.done");
   if (checkImportStamp(wt, SKETCH).ok) return true;
+  const args = ["--headless", "--path", path.join(wt, SKETCH), "--editor", "--import"];
   for (let attempt = 1; attempt <= 3; attempt++) {
     const file = `${log}.import-${attempt}`;
-    const exit = await runLogged(
-      env.GODOT_BIN,
-      ["--headless", "--path", path.join(wt, SKETCH), "--editor", "--import"],
-      { cwd: wt, env, log: file },
-    );
-    if (attempt >= 2 && exit === 0 && !/SCRIPT ERROR/.test(readIf(file) ?? "")) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const ran = await runProcess(env.GODOT_BIN, args, {
+      cwd: wt,
+      env,
+      timeoutMs: limit,
+      logFile: file,
+      binaryOutput: true,
+    });
+    if (ran.timedOut) {
+      const line = `${env.GODOT_BIN} ${args.join(" ")} passed its ${limit / 1000} s limit and was stopped`;
+      appendFileSync(file, `\n${line}\n`);
+      console.error(`pc: ${line}`);
+      return false;
+    }
+    if (attempt >= 2 && ran.exit === 0 && !/SCRIPT ERROR/.test(readIf(file) ?? "")) {
       mkdirSync(path.dirname(marker), { recursive: true });
       writeFileSync(marker, "ok\n");
       writeImportStamp(wt, SKETCH);

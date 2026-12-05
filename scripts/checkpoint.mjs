@@ -29,6 +29,9 @@ export const BANDS = {
   parallel: 6,
 };
 
+const BOT_LIMIT_MS = 15 * 60_000;
+const PERF_LIMIT_MS = 15 * 60_000;
+
 export const atMost = (measured, limit) =>
   measured !== null && measured !== undefined && measured <= limit;
 export const atLeast = (measured, limit) =>
@@ -442,6 +445,11 @@ export function formatSitting(runs, verdicts) {
 async function runProcess(command, args, options = {}) {
   const res = await runChild(command, args, options);
   if (res.error) return { code: -1, output: String(res.error) };
+  if (res.timedOut) {
+    const stopped = `${command} ${args.join(" ")} passed its ${options.timeoutMs / 1000} s limit and was stopped`;
+    const output = res.output ? `${res.output}\n${stopped}\n` : `${stopped}\n`;
+    return { code: res.exit, output, stopped };
+  }
   return { code: res.exit, output: res.output };
 }
 
@@ -472,7 +480,7 @@ export function readRecordedBots(file) {
   return grouped;
 }
 
-async function runBots(outDir, seedCount, godot) {
+export async function runBots(outDir, seedCount, godot, limit = BOT_LIMIT_MS) {
   const jobs = [];
   for (const policy of ["completionist", "skipper", "camper"]) {
     for (let seed = 1; seed <= seedCount; seed++) {
@@ -494,7 +502,7 @@ async function runBots(outDir, seedCount, godot) {
           `--seeds=${seed}`,
           `--table=${TABLE}`,
         ];
-        const result = await runProcess(godot, args, { env, cwd: root });
+        const result = await runProcess(godot, args, { env, cwd: root, timeoutMs: limit });
         writeFileSync(path.join(dir, "log.txt"), result.output);
         const bot = readNdjson(path.join(dir, "bots.ndjson"))[0];
         const lines = readNdjson(path.join(dir, "runs.ndjson"));
@@ -502,7 +510,7 @@ async function runBots(outDir, seedCount, godot) {
           return {
             policy,
             seed,
-            failed: `bot_run exit ${result.code}, no bots.ndjson line`,
+            failed: result.stopped ?? `bot_run exit ${result.code}, no bots.ndjson line`,
           };
         const line = [...lines].reverse().find((l) => l.run_id === bot.run_id) ?? null;
         return summarizeRun(bot, line);
@@ -527,7 +535,7 @@ function ensureImported(godot) {
   });
 }
 
-async function runPerf(outDir, godot) {
+export async function runPerf(outDir, godot, limit = PERF_LIMIT_MS) {
   const out = path.join(outDir, "perf.json");
   const args = [
     godot,
@@ -549,7 +557,9 @@ async function runPerf(outDir, godot) {
   const load = os.loadavg();
   const result = await runProcess("claude-open", args, {
     env: { ...process.env, CLAUDE_OPEN_WAIT: "1" },
+    timeoutMs: limit,
   });
+  if (result.stopped) console.error(`checkpoint: ${result.stopped}`);
   writeFileSync(path.join(outDir, "perf-claude-open.txt"), result.output);
   const bench = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
   return { bench, load };
