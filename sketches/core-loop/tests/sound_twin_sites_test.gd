@@ -14,19 +14,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# Backlog W1-108: five sounds the player must act on each get a visible twin that starts with the
-# sound and is gone after it (ruling cx, LEGIBILITY section 13).
-# - the yard's wave whistle (arena_wave): the registry row's cross, held up where the crew drops from
-#   (not a floor ring, ruling on the colour law), at each spot the next wave lands on while the gap
-#   runs, gone the tick the crew lands; overtime's whistle shows the same cross through the same call;
-# - ancient_stirring and sluice_siren: the director's announced fact carries the same place as the
-#   world fact on the same tick, and the world turns it into an edge marker that stays until the
-#   event starts (already in place before this row; these checks hold it);
-# - the heat kettle (audio.gd _tend_kettle): redline.gd's kettle_pulse flashes over the same last
-#   KETTLE_S of the fuse, and is 0 outside it; player_fx draws it on the shell's rim in the hazard colour;
-# - the rogue's cue (attack_cued): its core burns brass for the CUE_LEAD beat, from the physics tick that
-#   emits the cue.
-
 class Map:
 	extends RefCounted
 	var park := {}
@@ -67,7 +54,6 @@ func _count(kind: String) -> int:
 	return _facts.filter(func(f): return f["kind"] == kind).size()
 
 
-# --- the heat kettle ---------------------------------------------------------------------
 func _kettle() -> void:
 	var r := Redline.new()
 	r.set_mode(Redline.ON)
@@ -101,7 +87,6 @@ func _kettle() -> void:
 	_t.near("kettle: dark when the shell cooled below redline", r.call("kettle_pulse"), 0.0)
 
 
-# --- ancient_stirring and sluice_siren ---------------------------------------------------
 func _fixture_row(id: String, kind: String, family: String, form: String) -> Dictionary:
 	return {"id": id, "kind": kind, "family": family, "site": "site", "trigger": {"on": "clock_tier", "value": 1},
 		"weight": 1.0, "telegraph": {"lead_s": 3.0, "form": form, "on_bar": false}, "live_s": 4.0,
@@ -146,7 +131,6 @@ func _stirring_and_siren(game) -> void:
 		_t.check(form + ": the marker is gone once the event starts", marks.is_empty(), str(marks))
 
 
-# --- the rogue's cue ----------------------------------------------------------------------
 func _rogue_cue(game) -> void:
 	game.ctx.calm = true
 	var kind: String = Rogue.ROWS.keys()[0]
@@ -174,7 +158,6 @@ func _rogue_cue(game) -> void:
 	rogue.free()
 
 
-# --- the yard's wave whistle --------------------------------------------------------------
 func _whistle(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
@@ -233,7 +216,6 @@ func _whistle(game) -> void:
 	_t.check("whistle: the rings are gone once the crew lands", not (locks.has_method("has_wave_marks") and locks.call("has_wave_marks")))
 
 
-# --- the kettle drawn on the shell, and overtime's whistle -------------------------------------
 func _kettle_drawn(game) -> void:
 	var red = game.player.get("redline")
 	var fx = game.presentation.player_fx
@@ -269,8 +251,6 @@ func _kettle_drawn(game) -> void:
 					beat_lo += 1
 					quiet_ok = quiet_ok and heat <= fx.shell_heat() + 0.1 and absf(rim.r - base.r) + absf(rim.g - base.g) + absf(rim.b - base.b) < 0.4
 	_t.check("kettle drawn: the rim beats to full heat in the hazard colour over the whistle window, and is the shell colour before it", checked == 80 and beat_hi > 0 and beat_lo > 0 and quiet_ok, "hi %d lo %d" % [beat_hi, beat_lo])
-	# Reduce flashes (flash_guard.gd): the beat runs 4 to 10 Hz, past WCAG 2.3.1's three flashes a second.
-	# With the toggle on, count the rim's swings over the window, sampled well above 10 Hz.
 	FlashGuard.on = true
 	var swings := 0
 	var samples := 0
@@ -297,7 +277,6 @@ func _kettle_drawn(game) -> void:
 	red.set_mode(Redline.OFF)
 
 
-# A cross with a hold (overtime's whistle) frees itself once the hold is over.
 func _held_cross(game) -> void:
 	var camera: Camera3D = root.get_camera_3d()
 	var view := root.get_visible_rect().size

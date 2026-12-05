@@ -8,14 +8,6 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
-# The set director (set_director.gd, SOUND-BIBLE "The set"): the DJ reads the room once a bar.
-# A mood climbs on the next bar and falls only after holding low; a peak falls through release.
-# June answers on each phrase's last bar, walking her book in order, never twice the same in a
-# row, never over a warning, another melody or a fight section that owns the lead, and never on
-# a threat note. The bass steps out the bar before a peak or an announced set piece. The same
-# rooms give the same set. The recorded band applies trims only to undirected sections and
-# clears them when it stops. The switch is off by default.
-
 var t := T.new("set_director_test")
 
 
@@ -132,7 +124,6 @@ func _swap_and_breath() -> void:
 	t.eq("a guard flickering near the peak line rolls once on the climb", climbs.size(), 1)
 	t.eq("the band's own directed sections hold", SetDirector.new().read({"fight": "directed", "incoming_bars": 1}).move, "hold")
 	t.eq("the Warden's breath is its own move", SetDirector.new().read({"fight": "open", "incoming_bars": 1}).move, "hold")
-	# Every phrase ends on a move: with June held out by a warning, the turnarounds walk the moves.
 	var b := SetDirector.new()
 	var plans := _run(b, {"pressure": 0.5, "fight": "closed", "warning": true}, SetDirector.PHRASE_BARS * 4)
 	var turns := plans.filter(func(p): return p.bar % SetDirector.PHRASE_BARS == SetDirector.PHRASE_BARS - 1)
@@ -145,10 +136,6 @@ func _swap_and_breath() -> void:
 	t.check("never an answer under a warning", plans.all(func(p): return p.answer == ""))
 
 
-# The move rate (Andrew, 13 November 2026: melody first, the whole-stretch page was chaotic):
-# never two moves within MIN_GAP_BARS, and still a move in every stretch of two gaps the band
-# plays outside its own form. A scripted stretch of play: explore, a climb, a Warden fight under
-# warnings, its breath and drop, then a boss anthem.
 func _move_rate() -> void:
 	var d := SetDirector.new()
 	var stretch: Array = []
@@ -224,8 +211,6 @@ func _band_trims() -> void:
 	t.eq("stopping the band clears its trims", ace.trims, {})
 
 
-# A trim or its lift that fires inside a section change levels the voices by the section they
-# belong to: a begun join's incoming section, and a join not yet begun by its own.
 func _trims_on_joins() -> void:
 	var ace := AceSequencer.new()
 	if not t.check("the stage's band loads", ace.ready(), ace.missing):
@@ -281,9 +266,6 @@ func _trims_on_joins() -> void:
 		[["sweep", 1000], ["trim", 1380]])
 
 
-# Through the real game on the stage's recorded band (the stub tone in the cloud): off, the
-# director books nothing; on, every plan lands on the band's bar line, June's answers sound on
-# the stinger lane at the bar, and the lead's trim is booked and lifted a bar later.
 func _in_game() -> void:
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()

@@ -1,11 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-TARN): the "default with no layers" case no longer leans on Tarn's shipped
-# GLBs, which now have layers. BARE_PILOT's default base is a fixture with no _cN files.
-
-# CUSTOMIZE.md sections 6 and 9: the one loader path for a pilot's shell. The lookup, the
-# fallback table, mounting, visibility by heft class, holder instance-id stability, light
-# stripping, paint on plates, Replace_ on layers and outfits, and the ready glow. Fixtures are
-# scenes this test packs and saves under user://, fed to shell_path through its paths map.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -16,8 +9,6 @@ const T := preload("res://tests/support/t.gd")
 const DIR := "user://shell_layers_test/"
 const PILOT := "pylon_engineer"
 const VARIANT := "shell_fix_var"
-# shell_path only answers for a SHELLS key; the fixture map overrides this one's base, so the
-# real pilot's layers never reach the no-layers case.
 const BARE_PILOT := "tarn"
 const TINT := Color("3f6b4f")
 const CLASS_TINT := Color("2fc6b5")
@@ -105,7 +96,6 @@ func _own(node: Node, root: Node) -> void:
 		_own(child, root)
 
 
-# A shell scene: root > Core (paint plate) and Pod (class_accent machinery), plus extras.
 func _save_shell(file: String, tag: String, extras := {}) -> String:
 	var root := Node3D.new()
 	root.name = "Shell"
@@ -144,11 +134,8 @@ func _make_fixtures() -> void:
 	_paths[VARIANT] = _save_shell("var.scn", "VarC1", {"cap": true})
 	_save_shell("var_c2.scn", "VarC2", {"replace_cap": true})
 	_save_shell("var_c3.scn", "VarC3", {"light": true})
-	# var_c4.scn is missing on purpose: the default C4 shows in its place.
 	_save_shell("var_c5.scn", "VarC5")
-	# A default base with no bare_c2 to bare_c5 beside it.
 	_save_shell("bare.scn", "BareC1")
-	# An outfit: a top-level node per bone, one replacing the pilot's Cap.
 	var outfit := Node3D.new()
 	outfit.name = "Outfit"
 	var head := Node3D.new()
@@ -225,7 +212,6 @@ func _fit_and_fallback() -> void:
 	_t.check("the variant's C5 is its own", rec.layers[5].core.find_child("PlateVarC5", true, false) != null)
 	_no_lights_or_overrides("variant fit with a lamp in C3", [rec.core, rec.pod])
 	_t.check("the C3 lamp warned", hero.warning_log.any(func(w): return w.contains("var_c3.scn")), str(hero.warning_log))
-	# Paint on every paint surface of every visible layer.
 	var painted := 0
 	var wrong := 0
 	var calm: Material = hero.material("paint", TINT)
@@ -238,7 +224,6 @@ func _fit_and_fallback() -> void:
 				if mi.get_surface_override_material(s) != calm:
 					wrong += 1
 	_t.check("equipped paint reaches every visible paint surface", painted >= 5 and wrong == 0, "%d painted, %d wrong" % [painted, wrong])
-	# Replace_Cap in the variant C2 hides the base Cap while C2 shows.
 	var cap := rec.pod.find_child("Cap", false, false) as MeshInstance3D
 	_t.check("Replace_Cap hides the base Cap at class IV", cap != null and cap.layers == 0)
 	hero.set_heft_class(rec, 1, false)
@@ -246,7 +231,6 @@ func _fit_and_fallback() -> void:
 	_t.check("class I hides every layer", not rec.layers[2].core.visible and not rec.layers[5].pod.visible)
 	hero.set_heft_class(rec, 2, false)
 	_t.check("class II hides the Cap again", cap.layers == 0)
-	# The ready glow: two cached materials per class colour.
 	var calm_accent: Material = hero.material("class_accent", CLASS_TINT)
 	var lit: Material = hero.ready_material(CLASS_TINT)
 	_t.check("the ready material is cached", hero.ready_material(CLASS_TINT) == lit and lit != calm_accent)
@@ -256,7 +240,6 @@ func _fit_and_fallback() -> void:
 	hero._glow_rec(rec, false)
 	_t.check("ready glow swaps back to the calm material", machine.get_surface_override_material(0) == calm_accent)
 	_t.check("ready material emits brighter", (lit as StandardMaterial3D).emission_energy_multiplier > (calm_accent as StandardMaterial3D).emission_energy_multiplier)
-	# 100 refits of the variant missing C4: one warning.
 	ball.remove_child(rec.core)
 	ball.remove_child(rec.pod)
 	rec.core.free()
@@ -267,13 +250,11 @@ func _fit_and_fallback() -> void:
 		again.pod.free()
 	var c4_warnings: Array = hero.warning_log.filter(func(w): return w.contains("class 4 layer"))
 	_t.eq("a variant missing C4 warns once over 100 refits", c4_warnings.size(), 1)
-	# A missing variant base shows the default base and layers.
 	hero.shell_assets["shell_fix_gone"] = DIR + "gone.scn"
 	var gone: Dictionary = hero.fit_shell_into(ball, PILOT, "shell_fix_gone", 5, tints)
 	_t.check("a missing variant base shows the default shell", not gone.is_empty() and gone.core.find_child("PlateDefC1", true, false) != null and gone.layers[3].core.find_child("PlateDefC3", true, false) != null)
 	gone.core.free()
 	gone.pod.free()
-	# A pilot whose default has no layers shows nothing for those classes, warned once per class.
 	hero.shell_assets[BARE_PILOT] = DIR + "bare.scn"
 	var bare: Dictionary = hero.fit_shell_into(ball, BARE_PILOT, "", 5, tints)
 	_t.check("a default with no layers fits its base", not bare.is_empty() and bare.core.find_child("PlateBareC1", true, false) != null and bare.layers[2].core.get_child_count() == 0)
@@ -299,7 +280,6 @@ func _stability() -> void:
 	for step in steps:
 		hero.set_heft_class(rec, step, true)
 		await process_frame
-		# Step each holder's slam or fling to its end on the sim clock, not the wall clock.
 		for n in [2, 3, 4, 5]:
 			for key in ["core", "pod"]:
 				var holder: Node3D = rec.layers[n][key]
@@ -346,7 +326,6 @@ func _outfit_replace() -> void:
 	hero.free()
 
 
-# Through the game path: the heft signal never frees a holder; only a pilot swap does.
 func _game_swap() -> void:
 	var hero := HeroAssets.new()
 	root.add_child(hero)
@@ -387,8 +366,6 @@ func _paint_material(node: Node, mesh_name: String) -> Material:
 	return null
 
 
-# The class card's preview builds through fit_shell_into, so it shows the equipped variant and
-# paint (CUSTOMIZE.md section 7, the live preview, last bullet).
 func _class_preview() -> void:
 	var def = ClassDef.by_id(PILOT)
 	var plain = ClassPreview.new(def)

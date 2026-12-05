@@ -1,4 +1,3 @@
-# 2026-10-12 (PC-SABLE round 7): Pin 50 checks, adding a closed-guard hold across cast and Q reads.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -48,7 +47,6 @@ func _fresh(line_id: String) -> void:
 	_casts.clear()
 
 
-# Use the same order as _ram_laps, _act and _drive, then the real player/router/combat.
 func _hand(target: Node3D) -> void:
 	_driver.source.press.clear()
 	_driver.source.hold.clear()

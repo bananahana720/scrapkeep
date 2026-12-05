@@ -1,23 +1,5 @@
 extends SceneTree
 
-# Shift variants (W46-08, src/core/shift_variants.gd):
-# - Fresh/unstamped profile opens no variants, plays none, leaves run.extra clean and keeps
-#   20-seed base run hashes identical.
-# - Stamping first_warden opens overtime, brindle_routed opens dam_night_shift, mark_sable
-#   opens crew_short; stamping mark_rivet does NOT open unbuilt flume_backwash.
-# - First run after a variant opens plays its guaranteed debut and records the debut stat;
-#   later runs draw deterministically from run_seed; Continue keeps saved variants without
-#   re-rolling or consuming new debuts; bot runs never draw or consume debuts.
-# - Each built variant changes exactly what its ShiftBoard.SEEDS line says:
-#   - dam_night_shift: look id "dam_night", fuller dam crew (pack_scale up, interval_scale down,
-#     no threat or Warden HP scaling per ruling al), and one extra salvage cage on the dam that
-#     pays a scrap burst once with no pilot unlock, no lasting stat and no panel.
-#   - overtime: wakes Wardens early (ahead of the ring) and pays one extra panel per run, banked once.
-#   - crew_short: closes the dam shop on stage 1 and adds a cracked cache on the apron clear of surplus.
-# - No lasting stat buff across runs.
-# - Shift Board UI (AchievementsPage) lists each built variant under the rung that opens it
-#   and never shows flume_backwash.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -137,18 +119,15 @@ func _check_unlocks_and_draws() -> void:
 	_t.check("mark_rivet does not open unbuilt flume_backwash", not ("flume_backwash" in ShiftVariants.open_for(p)))
 	_t.eq("only the three built variants open", ShiftVariants.open_for(p).size(), 3)
 
-	# Bot runs never consume debuts or draw variants.
 	_t.eq("bot run consumes no debuts", ShiftVariants.consume_debuts(p, true), [])
 	_t.eq("bot run plays no variants", ShiftVariants.resolve_run(p, 42, [], true), [])
 	_t.check("bot run left debut intact", ShiftVariants.debut_needed(ShiftVariants.OVERTIME, p))
 
-	# First real run consumes debuts and guarantees all newly opened variants play.
 	var debuts := ShiftVariants.consume_debuts(p, false)
 	_t.eq("first run consumes all three debuts", debuts, [ShiftVariants.OVERTIME, ShiftVariants.DAM_NIGHT_SHIFT, ShiftVariants.CREW_SHORT])
 	_t.check("debut cleared after consumption", not ShiftVariants.debut_needed(ShiftVariants.OVERTIME, p))
 	_t.eq("debut run plays all newly opened variants", ShiftVariants.resolve_run(p, 7, debuts, false), debuts)
 
-	# Subsequent runs draw deterministically from run_seed (both hits and misses across 50 seeds).
 	var hits := 0
 	var misses := 0
 	var deterministic := true
@@ -165,7 +144,6 @@ func _check_unlocks_and_draws() -> void:
 	_t.check("post-debut draws are deterministic per seed", deterministic)
 	_t.check("post-debut draws both hit and miss across 50 seeds", hits > 0 and misses > 0, "hits=%d misses=%d" % [hits, misses])
 
-	# Force seam overrides profile and ignores unbuilt ids.
 	ShiftVariants.force([ShiftVariants.CREW_SHORT, "flume_backwash"])
 	_t.eq("force ignores unbuilt ids", ShiftVariants.active(null), [ShiftVariants.CREW_SHORT])
 	ShiftVariants.clear_force()
@@ -225,7 +203,6 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	match _phase:
 		0:
-			# Baseline run with no variants active.
 			_start_run([], 404)
 			var def: Dictionary = _game.flow.stage_def()
 			var p: Dictionary = def.get("pressure", {})
@@ -246,18 +223,15 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("base look_id is empty", _game.flow.stage_look_id(), "")
 			_t.check("base dam has no crew_short_cache site", not _has_crew_short_site())
 			_t.check("base dam has no night_shift_cage", _game.world.rescue.cage(ShiftVariants.NIGHT_SHIFT_CAGE_QUEST) == null)
-			# Base Warden does not wake at 50 m (outside 30 m ring), even with yard lock spent.
 			_game.flow.gate.lock_state = "spent"
 			_move_from_warden(50.0)
 			_game.flow.physics_step(0.016)
 			_t.check("base Warden stays unengaged at 50 m", not _game.flow.engaged())
-			# Base dam docks shop when reward is offered in gates.
 			_game.flow._unseal()
 			_game.ctx.events.reward_offered.emit([{"part_id": "part_a", "at": _game.flow.beacon.global_position, "facing": Vector3.FORWARD}])
 			_t.check("base dam docks shop on reward_offered", _game.world.bay.docked)
 			_phase = 1
 		1:
-			# Night Shift: look id + fuller crew (pressure only, no enemy health scaling) + extra salvage cage.
 			_start_run([ShiftVariants.DAM_NIGHT_SHIFT], 404)
 			var def: Dictionary = _game.flow.stage_def()
 			var p: Dictionary = def.get("pressure", {})
@@ -276,7 +250,6 @@ func _physics_process(_delta: float) -> bool:
 				_t.eq("stage %d card line carries a handed Foreman memo only with no modifier" % card_stage,
 					StageModifier.card_line(_game.ctx.run, _game.world.terrain, card_stage, "Foreman memo under test").contains("Foreman memo under test"), unmodified)
 
-			# Extra salvage cage on the dam: present, clear of yard-lock zone, flat ground, pays scrap once.
 			var night_cage = _game.world.rescue.cage(ShiftVariants.NIGHT_SHIFT_CAGE_QUEST)
 			_t.check("night shift builds one more cage on the dam", night_cage != null)
 			_t.eq("night shift builds two cages total on the dam", _game.world.rescue.cages.size(), 2)
@@ -300,11 +273,8 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("freeing night shift cage pays scrap burst", _game.ctx.run.scrap, scrap_before + ShiftVariants.NIGHT_SHIFT_CAGE_SCRAP)
 			_t.eq("freeing night shift cage pays no panel", _game.ctx.run.panels.size(), panels_before)
 			_t.eq("freeing night shift cage unlocks no pilot", _unlocked_pilot_count(), pilots_before)
-			# Completing again in the same attempt pays nothing extra.
 			_game.world.rescue.complete(ShiftVariants.NIGHT_SHIFT_CAGE_QUEST)
 			_t.eq("night shift cage pays at most once per attempt", _game.ctx.run.scrap, scrap_before + ShiftVariants.NIGHT_SHIFT_CAGE_SCRAP)
-			# Retrying stage 1 rewinds run scrap and re-arms the salvage cage so freeing it again
-			# leaves a single 180-scrap burst (never 0 and never 360).
 			_game.flow.retry_stage()
 			_t.eq("retry rewinds night shift cage scrap to stage entry", _game.ctx.run.scrap, scrap_before)
 			var retried_cage = _game.world.rescue.cage(ShiftVariants.NIGHT_SHIFT_CAGE_QUEST)
@@ -313,8 +283,6 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("freeing retried night shift cage leaves single scrap burst", _game.ctx.run.scrap, scrap_before + ShiftVariants.NIGHT_SHIFT_CAGE_SCRAP)
 			_phase = 2
 		2:
-			# Overtime: wakes Warden early at 50 m only once no yard lock is armed/locked, and
-			# breaking a Warden pays one panel per run, banked once.
 			_start_run([ShiftVariants.OVERTIME], 404)
 			var panels_before: int = _game.ctx.run.panels.size()
 			_t.eq("dam starts with yard lock armed", _game.flow.gate.lock_state, "armed")
@@ -329,11 +297,8 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.gate.lock_state = "spent"
 			_game.flow.physics_step(0.016)
 			_t.check("overtime wakes Warden early at 50 m once yard lock is spent", _game.flow.engaged())
-			# Break stage 1 Warden: pays 1 panel.
 			_break_warden()
 			_t.eq("overtime Warden break pays one extra panel", _game.ctx.run.panels.size(), panels_before + 1)
-			# Retry restores stage-entry panels and clears stage 1's claim; if stage 1 Warden then
-			# vanishes without paying, stage 2 Warden break still pays the run's single panel.
 			_game.flow.retry_stage()
 			_t.eq("retry restores panels before Warden break", _game.ctx.run.panels.size(), panels_before)
 			_game.flow._warden_vanished()
@@ -342,8 +307,6 @@ func _physics_process(_delta: float) -> bool:
 			_break_warden()
 			_t.eq("stage 2 Warden break pays the run's panel after stage 1 retry+vanish", _game.ctx.run.panels.size(), panels_before + 1)
 			_t.eq("later claim in same run pays nothing extra", ShiftVariants.claim_overtime_panel(_game.ctx.run, Panels.draw), "")
-			# Normal path: break stage 1 Warden, advance to stage 2, retry stage 2, break stage 2
-			# Warden -> still only 1 panel total across the run.
 			_start_run([ShiftVariants.OVERTIME], 405)
 			var panels_second: int = _game.ctx.run.panels.size()
 			_break_warden()
@@ -357,7 +320,6 @@ func _physics_process(_delta: float) -> bool:
 				and StageModifier.card_line(_game.ctx.run, _game.world.terrain, 2).contains("Overtime"))
 			_phase = 3
 		3:
-			# Short Crew: no dam shop on stage 1 and an extra cracked cache on the dam apron clear of surplus.
 			_start_run([ShiftVariants.CREW_SHORT], 404)
 			_t.check("crew_short adds crew_short_cache cracked_cache on dam", _has_crew_short_site())
 			var map = _game.world.terrain.map()
@@ -379,7 +341,6 @@ func _physics_process(_delta: float) -> bool:
 				and not StageModifier.card_line(_game.ctx.run, _game.world.terrain, 2).contains("Short Crew"))
 			_phase = 4
 		4:
-			# Live Flow debut + Continue round-trip through RunStore (non-bot player path).
 			ShiftVariants.clear_force()
 			var was_bot: bool = _game.bot_driven
 			_game.bot_driven = false
@@ -394,8 +355,6 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_t.eq("live flow debut activates overtime", ShiftVariants.active(_game.ctx.run), [ShiftVariants.OVERTIME])
 			_t.check("live flow debut records seen stat on profile", int(prof.stat(ShiftVariants.debut_stat(ShiftVariants.OVERTIME))) == 1)
-			# Stamp another rung mid-run, return to title, and Continue: saved run keeps overtime only
-			# and does not consume the new rung's debut.
 			prof.earn("brindle_routed", 1001)
 			_game.flow.show_title()
 			_t.check("resume_run succeeds with saved shift_variants", _game.flow.resume_run())
@@ -405,7 +364,6 @@ func _physics_process(_delta: float) -> bool:
 			_game.bot_driven = was_bot
 			_phase = 5
 		5:
-			# No lasting stat buff: after playing all variants, a clean run matches base stats.
 			_start_run([], 404)
 			var after_stats := {
 				"max_hp": _game.ctx.run.max_hp,

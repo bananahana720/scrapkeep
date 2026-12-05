@@ -3,14 +3,6 @@ extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# A seeded bot run replays: tree_bot_run's seed 0, launched twice at a fixed 90 fps, must give the same stage 1
-# record (the tick the Warden broke at, the heft at exit, the parts). Until 15 Nov 2026 char_bot_test kept the
-# wall clock and a clock-made run id, and one seed broke the Warden at 4050 to 6438 ticks across five launches
-# of one commit; tree_bot_test passed or failed by which launch it got. Both children run at once, so this test's
-# wall time is one child's, on any machine with two cores.
-#
-# Evidence limit: one seed of one runner. It shows this runner replays, not that every bot runner does.
-
 const SEED := 0
 const TIMEOUT_S := 240.0
 

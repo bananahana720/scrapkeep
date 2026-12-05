@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Rule (scrapkeep#494, run_save_interrupt exit leak): the scenery hooks' build-ahead handlers on the
-# terrain's stage_built do not keep the game's context alive. The context owns the terrain, a
-# RefCounted, so a handler bound to the context made a cycle that outlived every freed game and kept
-# the scenery scripts' statics (thousands of graphics-preset WeakRefs) to exit. A run restart and a
-# return to the title keep one handler a hook; a park pass begun ahead stops when its stage is freed
-# and is gone with the game; a freed game frees its context and terrain. Fixture: a live game on the
-# park table; no check here is timed.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -45,7 +37,6 @@ func _run() -> void:
 	_t.check("a restart and a return to the title keep the terrain's handlers", terrain.stage_built.get_connections().size() == handlers,
 		"%d then %d" % [handlers, terrain.stage_built.get_connections().size()])
 
-	# Two passes begun ahead step; the Reaper then takes one's stage, and only the other steps on.
 	var reaped := _begin_pass(game, terrain)
 	var kept := _begin_pass(game, terrain)
 	for i in 2:
@@ -74,7 +65,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A park pass begun ahead (ParkBuild) on a stage root of the game's stage-1 map, left running.
 func _begin_pass(game, terrain) -> Dictionary:
 	var stage_root := Node3D.new()
 	game.add_child(stage_root)

@@ -13,28 +13,6 @@ const Hud := preload("res://src/ui/hud.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# UI principle P9 (UA-07): every sound the player must act on has a visible twin. The judgement
-# lives in src/presentation/sound_twins.gd, one row per FACT (a place the game decides to make a
-# sound), because one cue serves several facts and act-on status belongs to the fact.
-#
-# Where the list of facts comes from, so nobody types it. From the game's own data: every row of
-# EventKinds' eight sound tables (ROWS, UI_ROWS, LOOT_ROWS, WORLD_ROWS, THREAT_ROWS, LINE_ROWS,
-# STATE_ROWS, ACTIVITY_ROWS), with the cue Rows.heard resolves (the fallback the game uses); every
-# MusicRows.CUES row; every Roster row's tag and hold sound (the hold sound as Rows.hold_of picks
-# it); every WindupRows sound; every SpecialCues special's tell; every elite affix tag; the sound
-# bank's composed id families (cause_note_, grid_note_, pilot_quote_, set_answer_,
-# companion_assist_, say|); and every bank cue no fact above names ("bank:").
-# By scanning the source text of res://src (a headless test cannot run the game's call sites):
-# each publisher of boss_attack_telegraphed, each attack_cued emit and _phases.cue call, each
-# world_fact.emit of a kind the list marks as relayed, each pressure cue, each warn_sound
-# assignment, and each file-level const, play() or Foley call that names a bank cue ("site:").
-# Park telegraph sounds and the riser and stinger cues are covered by their WORLD_ROWS and
-# MusicRows.CUES rows. A scanned id names its file and the function that holds the call
-# ("emit:arena_wave@overtime.gd:_land_wave"), so a new call site, or one moved to another
-# function, fails the test until the list is updated.
-# Not covered: a sound played from a call pattern the scan does not know (an id built at run time
-# from two strings), and the weather rows' music cues in the park files.
-
 var _t := T.new("sound_twins_test")
 
 const TABLES := ["ROWS", "UI_ROWS", "LOOT_ROWS", "WORLD_ROWS", "THREAT_ROWS", "LINE_ROWS", "STATE_ROWS", "ACTIVITY_ROWS"]
@@ -63,8 +41,6 @@ static func bank_cues() -> Array:
 	return out
 
 
-# The facts, as {fact id: cue heard}. relay is the list's RELAY dictionary: it names which shared
-# rows get their call sites enumerated.
 static func universe(t, relay: Dictionary) -> Dictionary:
 	var out := {}
 	var bank := bank_cues()
@@ -135,9 +111,6 @@ static func universe(t, relay: Dictionary) -> Dictionary:
 	return out
 
 
-# The call sites in one file's text, keyed on the enclosing function and what the line names, never
-# on a count across the file, so adding a call elsewhere changes no other id. Returns
-# {id: {"kind", "key"}}. A repeat inside one function gets "#2". Pure, so a test can feed it text.
 static func scan_text(t, base: String, text: String, relay: Dictionary, bank_set: Dictionary) -> Dictionary:
 	var hits: Array = []
 	var add := func(pattern: String, kind: String, key: String, tag_pattern: String) -> void:
@@ -199,7 +172,6 @@ static func scan_text(t, base: String, text: String, relay: Dictionary, bank_set
 	return out
 
 
-# Every "<signal>.emit(" and world_fact.emit("<kind>" in res://src: {name: ["file:function", ...]}.
 static func emit_index(t) -> Dictionary:
 	var index := {}
 	var sources := SourceScan.sources(t, ["res://src"])
@@ -229,10 +201,6 @@ static func emit_index(t) -> Dictionary:
 	return index
 
 
-# The facts that can fire in world 1, each with the site that puts it there: the dam and flume
-# park files' telegraph, land and music forms; the roster units those files name or the roster
-# marks world 1; the scanned call sites in the files that are world 1's own (Twins.WORLD1_FILES);
-# and every table fact the emit index shows a firing site for. Returns {fact: site text}.
 static func world1(t, facts: Dictionary, index: Dictionary) -> Dictionary:
 	var out := {}
 	var park_text := ""
@@ -273,7 +241,6 @@ static func world1(t, facts: Dictionary, index: Dictionary) -> Dictionary:
 	return out
 
 
-# The body of function fn in text: the lines from its declaration to the next top-level func.
 static func function_body(text: String, fn: String) -> Array:
 	var body: Array = []
 	var inside := false
@@ -289,7 +256,6 @@ static func function_body(text: String, fn: String) -> Array:
 	return body
 
 
-# Why a twin does not hold, or "". The token must be a real drawing line inside the named function.
 func twin_problem(row: Dictionary, toasts: Array) -> String:
 	for field in ["script", "fn", "token", "what"]:
 		if String(row.get(field, "")) == "":
@@ -310,7 +276,6 @@ func twin_problem(row: Dictionary, toasts: Array) -> String:
 		var code := String(line).strip_edges()
 		if code.begins_with("#") or code.begins_with("const ") or code.begins_with("signal ") or code.begins_with("@onready"):
 			continue
-		# A "var x = call(...)" line counts as the call; a token that only spells the declaration does not.
 		if code.begins_with("var ") and code.find(token) < code.find("="):
 			continue
 		if code.contains(token):
@@ -327,8 +292,6 @@ func twin_problem(row: Dictionary, toasts: Array) -> String:
 	return ""
 
 
-# An open row names "file:function" and a "pattern" that function must contain, so the row is tied to
-# the code that plays the sound and not to a line number.
 func open_problems(row: Dictionary) -> Array:
 	var plays := String(row.get("plays", ""))
 	var path := "res://" + plays.get_slice(":", 0)
@@ -344,8 +307,6 @@ func open_problems(row: Dictionary) -> Array:
 	return []
 
 
-# Every problem with a classification of the universe, and the counts. data holds ACT, OPEN, RELAY
-# and NOT_ACT as in sound_twins.gd; pins holds open, untraced and danger.
 func audit(facts: Dictionary, data: Dictionary, pins: Dictionary, danger: Array, toasts: Array, w1 := {}) -> Dictionary:
 	var errors: Array = []
 	var kind_of := {}
@@ -420,7 +381,6 @@ func _data() -> Dictionary:
 	return {"ACT": Twins.ACT.duplicate(true), "OPEN": Twins.OPEN.duplicate(true), "RELAY": Twins.RELAY.duplicate(true), "NOT_ACT": Twins.NOT_ACT.duplicate(true)}
 
 
-# Planted cases audit a small fact set, so the untraced count is not what they test.
 func _plant_pins() -> Dictionary:
 	var pins := _pins()
 	pins["untraced"] = 99999
@@ -468,7 +428,6 @@ func _initialize() -> void:
 	for line in result["danger"]:
 		print("  danger-listed cue filed not act-on: %s" % line)
 
-	# Planted bad cases. Each must produce its error from the audit and nothing else.
 	var plant := func(label: String, planted_facts: Dictionary, data: Dictionary, pins: Dictionary, needle: String, planted_w1 := {}) -> void:
 		var errors: Array = audit(planted_facts, data, pins, danger, toasts, planted_w1)["errors"]
 		_t.check("planted: %s is caught" % label, errors.size() == 1 and String(errors[0]).contains(needle), str(errors))
@@ -509,8 +468,6 @@ func _initialize() -> void:
 	var raised: Array = audit(facts, _data(), many_untraced, danger, toasts, w1)["errors"]
 	_t.check("planted: more untraced rows than the pin is caught", raised.size() == 1 and String(raised[0]).contains("untraced rows, pinned"), str(raised))
 
-	# Planted: two call sites swapped in a made-up source. Ids follow the enclosing function, so each row
-	# still attaches to its own function, and a row keyed on the old place no longer matches.
 	var relay := {"WORLD_ROWS:arena_wave": "x", "WORLD_ROWS:arena_locked": "x"}
 	var source_a := "func alpha():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n"
 	var source_b := "func newcomer():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n\nfunc alpha():\n\tctx.events.world_fact.emit(\"arena_locked\", c)\n\nfunc beta():\n\tctx.events.world_fact.emit(\"arena_wave\", c)\n"

@@ -6,16 +6,6 @@ const Parts := preload("res://src/build/parts.gd")
 const PartOffers := preload("res://src/build/part_offers.gd")
 const Shop := preload("res://src/build/shop.gd")
 
-# The shop's top hook on the park table (world 1 design pass, 9 Nov). The Spare Frame is that
-# table's only relic, so it is the hook until held (ruling of 24 Oct). Once it was held the hook
-# fell back to the shelf's rarities and Moss kept a common off the shelf behind the heft lock
-# (probe on stage/alpha-w33 c5425bf9: Arc Coil for 18 cogs at stage 2, three pilots of three).
-# Now a held Spare Frame leaves a cobalt on the hook, the top ordinary rung of the alpha (ruling
-# bn), never a part on the shelf, with the odds of the table it was drawn from; the heft lock,
-# the once-per-stage stock (ruling as) and a retry's rewind are as before. A table that lists no
-# relic (alpha, slice, the default) has nothing to run out of: its hook draws as it always did.
-# smoke: timeout=240s
-
 const PILOTS := 6
 const STAGES := [2, 3, 4]
 
@@ -48,8 +38,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The alpha table lists no relic, so the cobalt fallback never applies: the hook is the old draw
-# (the shelf's rarities after an empty relic roll) and shows the shelf's odds.
 func _no_relic_table() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -105,7 +93,6 @@ func _check(deep: bool) -> void:
 		bad.is_empty(), "hooks %s; wrong %s" % [hooks, bad])
 	if not deep:
 		return
-	# The stock is once per stage: a second visit finds the same hook, and so does a retry's rewind.
 	run.stage = STAGES[0]
 	shop.enter()
 	var kept: String = shop.top_shelf()["part_id"]
@@ -119,7 +106,6 @@ func _check(deep: bool) -> void:
 	_t.check("the cobalt hook is stocked once per stage and a retry puts it back", kept == hooks[0] and again == kept
 		and rewound["part_id"] == kept and rewound["odds"] == Parts.odds_for(Shop.TOP_FALLBACK, who),
 		"first %s, re-entry %s, rewind %s" % [kept, again, rewound["part_id"]])
-	# The lock still holds a light ball off, and a heavy one buys it at the shown price.
 	var refused: Dictionary = shop.buy_top()
 	_t.check("a light ball is refused the cobalt hook", not refused["ok"] and refused["reason"] == Shop.LOCKED, var_to_str(refused))
 	shop.top["lock_class"] = run.heft_class()

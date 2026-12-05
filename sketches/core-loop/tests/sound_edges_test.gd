@@ -7,16 +7,6 @@ const Cues := preload("res://src/presentation/positional_cue_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every sound the bank makes starts and ends at rest, and every sound the game loops tiles.
-# These are the faults a level meter cannot see and a speaker turns into a tick: a buffer
-# that is silent, one whose first sample is already loud, one that stops mid-wave, and a loop
-# whose last sample does not meet its first. Clicks inside a sound and flat tops need a
-# picture to judge (a ratchet is made of clicks), so they stay in the sound-check tools
-# (design-v3/SOUND-BIBLE.md, "How it is checked").
-#
-# ALLOWED is the whole list of sounds let through, each with why. A row that no longer trips
-# fails the test, so the list cannot go stale.
-
 const START_MAX := 0.05
 const END_MAX := 0.02
 const TAIL_MAX := 0.05
@@ -36,7 +26,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# What is wrong with a buffer's edges, as words; empty when nothing is.
 static func faults(buf: PackedFloat32Array, loop := false) -> Array:
 	var peak := 0.0
 	for v in buf:
@@ -53,8 +42,6 @@ static func faults(buf: PackedFloat32Array, loop := false) -> Array:
 	if absf(buf[0]) > START_MAX * peak:
 		out.append("starts at %d%% of its peak" % roundi(absf(buf[0]) / peak * 100.0))
 	elif buf.size() > 3:
-		# A start on zero that jumps on the next sample clicks as well: the step into the
-		# second sample may not be the largest step in the sound.
 		var inner := 0.0
 		for i in range(2, buf.size()):
 			inner = maxf(inner, absf(buf[i] - buf[i - 1]))
@@ -81,7 +68,6 @@ func _tone(seconds: float, hz: float, fade := 0) -> PackedFloat32Array:
 	return buf
 
 
-# The rule against buffers whose faults are known.
 func _rule() -> void:
 	var silent := PackedFloat32Array()
 	silent.resize(100)

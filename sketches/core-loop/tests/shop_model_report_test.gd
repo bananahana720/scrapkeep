@@ -2,13 +2,6 @@ extends SceneTree
 
 const ShopModel := preload("res://tools/shop_model.gd")
 
-# SG16, the shop price-to-income report. Report-then-gate: this test asserts the report's
-# structure (a nonzero row count, every field filled and finite, deterministic from the seed)
-# and that its flag logic fires on planted defects. It asserts no price or ratio band, because
-# the prices are Andrew's (owner item 4) and nothing here adopts one.
-#
-# Rows: 3 worlds x 2 stages x 20 seeds = 120 stage rows, plus 60 (seed, world) rows.
-
 const SEEDS := 20
 const STAGES := ShopModel.STAGE_COUNT
 
@@ -35,7 +28,6 @@ func _initialize() -> void:
 	var text: String = ShopModel.render(rows)
 	_check(text.contains("ratio") and text.contains("stage"), "report prints the table", "chars=%d" % text.length())
 
-	# A planted empty income log must fail loud: no rows, then rows with their income zeroed.
 	var empty_issues: Array = ShopModel.structural_issues([], SEEDS * STAGES)
 	_check(not empty_issues.is_empty(), "planted empty log fails", "issues=%s" % [empty_issues])
 	var zeroed: Array = rows.duplicate(true)
@@ -46,8 +38,6 @@ func _initialize() -> void:
 	nan_rows[0]["ratio"] = NAN
 	_check(not ShopModel.structural_issues(nan_rows, SEEDS * STAGES).is_empty(), "planted NaN ratio fails", "nan injected")
 
-	# The flag logic fires on planted defects: a ratio outside the band, a price that falls
-	# inside a world and a price that does not rise at a world boundary.
 	var planted := [
 		_row(1, 1, 1, 100, 100.0), _row(1, 2, 1, 90, 100.0),
 		_row(1, 3, 2, 90, 100.0), _row(1, 4, 2, 95, 400.0),

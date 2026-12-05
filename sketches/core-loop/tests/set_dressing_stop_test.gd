@@ -3,13 +3,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 
-# A quitting game tells its set-dressing worker to stop (set_dressing.gd _exit_tree), so quit never
-# waits for a plan nobody will take: 2.9 s of a 14 s headless game test on a 4-core box before
-# this (2026-11-09). No game boots here: plan() is pure over a made-up ground and map.
-#   - a plan with no flag and a plan with a lowered flag are the same buffers (play is unchanged);
-#   - a flag raised before the draw returns without a ground read;
-#   - a flag raised part-way stops the draw within one loop step, well short of the full count.
-
 const MAP := {
 	"play_rect": Rect2(-120.0, -120.0, 240.0, 240.0),
 	"scatter": {"spacing": 6.0, "edge_share": 0.5, "clusters": 12},
@@ -23,7 +16,6 @@ var _raise_at := -1
 var _flag: Array = [false]
 
 
-# Gentle rolling ground with one steep ridge, so slope tests pass and fail on both sides.
 func _ground(x: float, z: float, lift: float) -> Vector3:
 	_reads += 1
 	if _raise_at >= 0 and _reads >= _raise_at:
@@ -53,7 +45,6 @@ func _initialize() -> void:
 	var cut := _plan(_flag)
 	var after := _reads - _raise_at
 	_raise_at = -1
-	# One loop step reads the ground at most about 100 times (a rock's slope and its 24 flat probes).
 	t.check("a flag raised part-way stops within one loop step", after <= 200 and _reads < full_reads / 2,
 		"%d reads after the flag at %d, full plan %d" % [after, full_reads / 4, full_reads])
 	t.check("a stopped plan is partial, so it is never dressed", not cut.has("streaks"), "keys %s" % [cut.keys()])

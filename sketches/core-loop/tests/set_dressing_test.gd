@@ -1,6 +1,4 @@
 extends SceneTree
-# 2026-10-09 re-pin (VX-WIRE): the shipped high carries set dressing and air motes (presentation.gd reads the
-# preset switches, not "target"), so high is the dressed baseline and low the bare one.
 
 const Game := preload("res://src/game.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
@@ -177,7 +175,6 @@ func _run() -> void:
 		"a box straddling the camera plane that enters the frame's edge is protected out to that edge: " + str(edge))
 	wide.free()
 	Preset.apply("high")
-	# The enemy is the only deliberately added gameplay node in this test.
 	enemy.free()
 	check(not game.find_children("TargetSetDressing", "", true, false).is_empty() and _node_count(game) == high_nodes, "target to high restores the high node count")
 	Preset.apply("target")
@@ -216,8 +213,6 @@ func _instance(batch: MultiMeshInstance3D, index: int, stride := 16) -> Transfor
 		Vector3(buffer[n + 3], buffer[n + 7], buffer[n + 11]))
 
 
-# Every clutter piece against the map's own keepout rows: a piece's origin keeps each row's
-# clear distance, the footprint having been added when it was placed. Returns the count.
 func _clutter_checks(game, dressing, stage: int) -> Dictionary:
 	var map = game.ctx.terrain.map_for(stage)
 	var ground: Callable = game.ctx.terrain.ground_callable(stage)
@@ -255,9 +250,6 @@ func _clutter_checks(game, dressing, stage: int) -> Dictionary:
 	check(tall >= 3 and tallest > 2.0, "pieces vary: " + str(tall) + " over 1 m, tallest " + str(tallest) + " m")
 	return {"count": count}
 
-# The Cable Reach and the Spillway: each map's own surfaces, read independently of the
-# keepout rows. A piece's origin must be 3 m clear of every riding surface, measured from the
-# surface and not from a centreline.
 const CLEAR := 3.0
 
 func _reach_checks() -> void:
@@ -292,8 +284,6 @@ func _reach_checks() -> void:
 	Preset.apply("high")
 
 
-# The gap in metres from a point to each riding surface or authored place of the map. Each row
-# is {name, gap: Callable(Vector2) -> float}, the gap measured from the surface itself.
 func _surfaces(map, reach: bool) -> Array:
 	var rows := []
 	rows.append(["reward gate slot", func(at: Vector2) -> float: return _to_points(at, map.gate_slots.map(func(row): return row.at))])
@@ -348,7 +338,6 @@ func _to_line(at: Vector2, line: Array) -> float:
 	return best
 
 
-# Distance to a kicker's footprint: from `length` behind its foot to the lip, half its width each side.
 func _to_rect(at: Vector2, foot: Vector2, dir: Vector2, length: float, width: float) -> float:
 	var rel := at - foot
 	var along := rel.dot(dir)
@@ -356,8 +345,6 @@ func _to_rect(at: Vector2, foot: Vector2, dir: Vector2, length: float, width: fl
 	return Vector2(maxf(maxf(-length - along, along), 0.0), maxf(across - width * 0.5, 0.0)).length()
 
 
-# Distance to a banked arc's surface: the radial band [radius, radius + band] within its
-# angular span, the end caps measured to the band's corners.
 func _to_arc(at: Vector2, centre: Vector2, radius: float, band: float, from_deg: float, to_deg: float) -> float:
 	var rel := at - centre
 	var span := wrapf(to_deg - from_deg, 0.0, 360.0)
@@ -372,8 +359,6 @@ func _to_arc(at: Vector2, centre: Vector2, radius: float, band: float, from_deg:
 	return best
 
 
-# The Reach's route rows live under src/world, because tools/ is left out of the export, and
-# must equal the matching rows of the tools file the bots read.
 func _route_checks() -> void:
 	var local = JSON.parse_string(FileAccess.get_file_as_string(Dressing.ROUTES))
 	var tools := TraversalLine.load_routes()

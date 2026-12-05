@@ -5,27 +5,9 @@ const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Profile := preload("res://src/core/profile.gd")
 
-# The launch Andrew plays, --profile=sitting-earned (six loops on: heat, overtime, called shot, marked
-# hull, Moss's scale, carry a core), played by the self-play bot with real ticks to the win at Brindle
-# (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
-# must show each loop fired at least once, and the profile the run saved in its own scratch folder must
-# hold what it earned and load again. The bot saves to user://self-play-<name> (src/game.gd takes that
-# branch before the sitting-earned one), so the real user://sitting-earned and profile are never touched.
-# The bot's choices for the five loops the skipper never makes are tools/bot_loops.gd's hands. The
-# controls are the same run three more times, each with one loop off: heat by its launch flag, the called
-# shot and carry a core by switching their hands off. The called_shot control shows "no brake in the window,
-# no call", not "this hand made the call". Each must read that loop as not fired and every other loop as the
-# full run read it, so a hand that does nothing, or a count that is always on, cannot pass.
-# Evidence limit: one seed, skipper policy, headless; a loop the bot never plays reads as not fired.
-
 const LOOPS := ["heat", "overtime", "called_shot", "marked_hull", "moss_scale", "carry_core"]
-# Loops the bot cannot fire yet, so the run does not assert them. A loop here is not asserted as fired, and the
-# test fails the day it does fire, so the list cannot go stale.
 const OPEN := []
-# The seed the run is played on: one where a keeper's trade stands near the stage's start, which the
-# marked hull needs (trade_pockets.gd draws one by seed and stage).
 const SEED := 5
-# One control per row: the loop it shows as not fired, and the flag that switches it off.
 const CONTROLS := [
 	{"off": "heat", "flag": "--heat=off"},
 	{"off": "called_shot", "flag": "--self-play-hand-off=called_shot"},
@@ -33,7 +15,6 @@ const CONTROLS := [
 ]
 
 
-# The runs are independent children, started together so the test costs one run's wall time.
 var _t := T.new("sitting_played_run_test")
 var _runs := {}
 var _done := false
@@ -108,7 +89,6 @@ func _counts(line: Dictionary) -> Dictionary:
 	return line.get("loops", {})
 
 
-# Loop name to whether the run log shows it fired: a count of one or more.
 func _fired(line: Dictionary) -> Dictionary:
 	var counts := _counts(line)
 	var out := {}
@@ -117,9 +97,6 @@ func _fired(line: Dictionary) -> Dictionary:
 	return out
 
 
-# What the run earned stays: the profile file is in the bot's own folder, is a real save, and a
-# fresh load reads back the same rows. Routing Brindle is what opens Tarn and earns brindle_routed,
-# so those two are the named proof; the rest is compared as a whole.
 func _check_profile(t, played: Dictionary) -> void:
 	var path: String = played["folder"].path_join("profile.json")
 	t.check("the run saved a profile in its own folder", FileAccess.file_exists(path), path.get_file())
@@ -139,8 +116,6 @@ func _check_profile(t, played: Dictionary) -> void:
 	for id in doc["cosmetics"]:
 		paints += 1 if profile.has_cosmetic(id) else 0
 	t.check("and every cosmetic it paid", paints == doc["cosmetics"].size() and paints > 0, "%d of %d" % [paints, doc["cosmetics"].size()])
-	# The child's own user folder: the bot's folder is the only save place it used, so neither the
-	# sitting-earned folder nor a profile at the root (the player's) exists there.
 	var root: String = played["folder"].get_base_dir()
 	t.check("the run never used the sitting-earned folder or a profile at the root", not DirAccess.dir_exists_absolute(root.path_join("sitting-earned")) and not FileAccess.file_exists(root.path_join("profile.json")), str(DirAccess.get_directories_at(root)))
 
@@ -150,8 +125,6 @@ func _tail(text: String) -> String:
 	return " | ".join(lines.slice(maxi(0, lines.size() - 3)))
 
 
-# One played child, started and left running: a fresh XDG tree, so its own app_userdata holds only
-# this run. sh keeps its output and, last, its exit code, so the test can poll without blocking.
 func _start(save: String, extra: Array) -> Dictionary:
 	var base := ProjectSettings.globalize_path("user://").path_join("sitrun-%d-%s" % [OS.get_process_id(), save])
 	for dir in ["data", "config", "cache"]:
@@ -180,7 +153,6 @@ func _finish(child: Dictionary) -> Dictionary:
 			if line.strip_edges() != "":
 				lines += 1
 				last = JSON.parse_string(line)
-	# Seconds since the child's launch, as its own win line says them (the lint bans wall-clock reads).
 	var text: String = FileAccess.get_file_as_string(child["out"])
 	var won := RegEx.create_from_string("self-play: run won at ([0-9.]+) s").search(text)
 	var seconds := float(won.get_string(1)) if won != null else 0.0
