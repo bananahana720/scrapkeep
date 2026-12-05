@@ -9,16 +9,6 @@ const StubBoss := preload("res://src/boss/stub_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Mind's hazards and escape points stay on the stub pad, not the 44 m arena floor.
-# Static: the families' seed and phase sweep with the bound radius PAD_RADIUS and the ball
-# inside PAD_RADIUS - CLEAR keeps every region within PAD_RADIUS, and escape_point is never
-# null and lands within PAD_RADIUS - CLEAR. Live: the default table, world three, paced
-# TARGET hits as mind_fight_test does; every frame every live hazard of every attack is
-# measured against the pad centre. Hands are freed with the Warden's death.
-#
-# Evidence limit: geometry of committed hazards only; hits are TARGET calls and the ball is
-# the test-mode bot, so which families appear depends on its path.
-
 const COMMITS := 200
 const CENTER := Vector3(3.0, 0.0, -2.0)
 const PAD_R := StubBoss.PAD_RADIUS
@@ -81,7 +71,6 @@ func _static() -> void:
 	_t.check("escape_point stays within PAD_RADIUS - CLEAR", far_escape == 0, "%d beyond" % far_escape)
 
 
-# The farthest a descriptor reaches from CENTER: lane far corners, or the band's outer radius.
 func _reach(d: Dictionary) -> float:
 	var far := 0.0
 	match d["shape"]:

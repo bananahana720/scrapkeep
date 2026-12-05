@@ -9,15 +9,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The harpoon line and the synergy motifs are heard (design-v3/LEGIBILITY.md sections 3 and 5):
-#   HLs-1  every line sound and every verb refusal resolves in the bank; bite, clunk and dry tick differ
-#   HLs-2  each line state requests its cue once on the bus; a bite is requested once, not twice
-#   HLs-3  the hum stands with the line, ends within a tick of any end, and climbs an octave in
-#   HLs-4  the dry tick sits 12 to 16 dB under the bite, by the RMS of the baked samples and the trims
-#   HLs-5  a motif's first two notes on arming, its third on the first firing, then once per 4 s
-#   HLs-6  each verb's refusal plays its cue, once per 0.25 s per verb
-# The cue log and the audio clock, not speakers; the clock is stepped by hand, never read.
-
 const STATES_WITH_SOUND := ["locked", "dry_fire", "latched_world", "latched_body", "smash_committed", "smash_lands",
 	"let_go", "broke"]
 
@@ -62,7 +53,6 @@ func _level_db(id: String) -> float:
 	return linear_to_db(Synth.peak(SfxBank.samples(id))) + SfxBank.trim_db(id)
 
 
-# Loudness of a baked cue as the game plays it: the RMS of its samples plus its trim.
 func _rms_db(id: String) -> float:
 	return linear_to_db(Synth.rms(SfxBank.samples(id))) + SfxBank.trim_db(id)
 
@@ -330,8 +320,7 @@ func _hum() -> void:
 				_game.events.run_ended.emit(true)
 		await _sim(1)
 		if route == "frozen":
-			# Frozen has no event: only the audio's per-frame tender sees it. A physics tick is not a
-			# rendered frame (two ticks can land in one frame under load), so run the tender by hand.
+			# quirk: Godot can run two physics ticks in one rendered frame under load, so the test runs the audio's per-frame tender by hand.
 			_audio._process(0.0)
 		_t.check("HLs-3 the hum is down one tick after %s" % route, up and not _audio.hum_on, "up before %s, hum_on %s after" % [up, _audio.hum_on])
 		_player.set_frozen(false)

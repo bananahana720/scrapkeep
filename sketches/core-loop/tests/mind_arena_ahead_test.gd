@@ -1,15 +1,5 @@
 extends SceneTree
 
-# The Mind's boss entry (4080, scrapkeep#241: 254 to 274 ms): the stage exit compiled mind.gd
-# (89 ms on the cloud), then loaded the arena kit and the Mind's GLBs and painted the sky
-# panorama (80 to 150 ms). Flow now reads the boss script on a loader thread while the world's
-# last stage is in its gates, and the script's prepare_arena asks for the kit and GLBs on loader
-# threads (real renderers only) and paints the panorama on a worker; its warm_arena then rebuilds
-# the kit a part a tick on the main thread. Checked: the script is read, prepare_arena ran and the
-# kit was rebuilt ahead before the module exists; headless (this test), no GLB goes to a loader
-# thread; entering the arena takes the kit and the worker's panorama, and that panorama equals one
-# painted on the main thread.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Dress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -62,7 +52,6 @@ func _run() -> void:
 	_t.check("prepare_arena paints the sky panorama on a worker", Dress._panorama_task >= 0, str(Dress._panorama_task))
 	if Dress._panorama_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(Dress._panorama_task)
-		# Waited here, so the dress only takes the image it left.
 		Dress._panorama_task = -1
 		var painted: Image = Dress._panorama_out.get("image")
 		var here := Dress._paint_panorama()
@@ -83,7 +72,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Every mesh the dress draws, from its mesh views and its multimeshes.
 func _dress_meshes(dress: Node) -> Array:
 	var out := []
 	if dress == null:

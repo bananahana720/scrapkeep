@@ -3,11 +3,7 @@ extends SceneTree
 const Gen := preload("res://tools/monster_heft_gen.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 
-# The monster-heft threshold per stage is generated from the lib-base index (tools/monster_heft_gen.gd)
-# and stored in data/challenge/monster_heft.json; this regenerates it and fails on drift, so the data
-# is never hand-tuned (coordinator ruling (B) on #222, 21 Oct).
 const TOLERANCE := 0.0005
-# sha256 of data/challenge/lib_base_index.json as copied from scratch/challenge-lib 01a9f50d.
 const INDEX_SHA256 := "8cd3054894c6a1e756c40a5aa56bb7a58e0bf17848388f5c420801b58ddc167b"
 
 var _t := preload("res://tests/support/t.gd").new("monster_heft_test")

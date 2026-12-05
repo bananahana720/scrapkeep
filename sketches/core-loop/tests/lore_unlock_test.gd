@@ -1,5 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: 50e4a6a added codex profile reads; the scene-free flow has no saved profile.
-# 2026-10-12 R4: exercise status/open_entry through a non-null flow.ctx.profile, retaining null-profile lore cases.
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -10,10 +8,6 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Intent := preload("res://src/movement/intent.gd")
-
-# Field notes unlock one per lore moment (the seven below), exchange rows on zone entry.
-# A zone can hold more notes than one run's seven moments; later runs find the rest.
-# The codex half runs without a scene; the HUD half boots the game for the pulse.
 
 const DIR := "user://lore_unlock_test/"
 const ZONES := ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"]
@@ -176,7 +170,6 @@ func _check_hud() -> void:
 	game.player.source = Intent.Scripted.new()
 	await physics_frame
 	var hud = game.hud
-	# The cold open has the floor first (the pill waits for a flourish's reading matter); this is about the pill.
 	game.presentation.flourish.stop_all()
 	_t.check("no pulse before a note", not hud.lore_pulse_visible())
 	game.codex.lore_found.emit("lore.spillway.note.shift")

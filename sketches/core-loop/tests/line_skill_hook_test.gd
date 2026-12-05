@@ -1,6 +1,3 @@
-# 2026-10-13 RED-COMBAT: 9000ca2 gives Sable Bank Shot; PC-RIVET gives Rivet
-# Line Drive in 20d4273 (design-v3/pilots/rivet.md:76-84, :109). Keep the shared hook
-# checks on the merged kit: delayed ram punch and the specified straight haul.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,14 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The line skill hook (design-v3/SKILL-BAR.md section 3), wave P-B unit B1, 2026-10-10.
-# Rivet's slot 3 carries Line Drive. Scripted through a real Game's
-# router, harpoon and combat: a cast with a line standing fires along it now; with none it
-# loads, the next bite within 4.0 s carries it, a dry fire keeps the load, and the load
-# expires between 3.99 and 4.01 s. A loaded bite adds exactly one chain link, the flavour
-# none, and the flavour scales by the chain multiplier. Every step runs synchronously.
-# Evidence limit: the rule, not a played fight.
 
 const DT := 1.0 / 60.0
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
@@ -67,7 +56,6 @@ func _tick(fields := {}, dt := DT):
 	return intent
 
 
-# Pick 3 and click on one tick: the line skill's cast.
 func _cast() -> void:
 	_tick({"slot_pick": 2, "fire_pressed": true, "fire_held": true})
 	_tick({"fire_released": true})
@@ -141,7 +129,6 @@ func _run() -> void:
 	_t.eq("setup: Rivet's slot 3 is Line Drive", [_player.abilities.id_of("line"), _player.kit.on(Augments.GRAPPLE)],
 		["line_drive", true])
 
-	# 1. A line stands on a body: the cast fires now along it, and adds no chain link.
 	_fresh()
 	_bite(a)
 	var links: int = _player.chain.links
@@ -151,18 +138,15 @@ func _run() -> void:
 	_punch_arrives(a)
 	_t.eq("03 the flavour strikes the latched enemy once", _line_hits(a), 1)
 
-	# 2. The cast spends slot 3 and its cooldown is 8 s.
 	_t.check("04 the cast spends slot 3 on an 8 s cooldown",
 		not _player.abilities.ready("line") and absf(_player.abilities.cooldown_of("line") - 8.0) < 0.001,
 		"ready %s, cooldown %.2f" % [_player.abilities.ready("line"), _player.abilities.cooldown_of("line")])
 
-	# 3. No line: the cast loads for 4 s and spends now.
 	_fresh()
 	_cast()
 	_t.eq("05 with no line the cast loads", [_loaded, _fired, String(_combat.line_load().get("id", ""))], [[["line_drive", 4.0]], [], "line_drive"])
 	_t.eq("06 the load spends slot 3 at the cast", _player.abilities.ready("line"), false)
 
-	# 4. The next bite carries it, and the bite adds exactly one link.
 	links = _player.chain.links
 	_bite(a)
 	_tick()
@@ -171,7 +155,6 @@ func _run() -> void:
 	_punch_arrives(a)
 	_t.eq("09 the flavour from a loaded bite strikes once", _line_hits(a), 1)
 
-	# 5. A second cast while a load waits is refused.
 	_fresh()
 	_cast()
 	_player.abilities.refill()
@@ -179,7 +162,6 @@ func _run() -> void:
 	_tick({"slot_pick": 2})
 	_t.eq("10 a pick while a load waits is refused (loaded)", [_fails, _player.abilities.selected], [[["select", "loaded"]], "weapon"])
 
-	# 6. Expiry: still loaded at 3.99 s, gone at 4.01 s, nothing refunded.
 	_fresh()
 	_cast()
 	for i in 398:
@@ -189,7 +171,6 @@ func _run() -> void:
 	_t.eq("11 the load holds at 3.99 s and expires at 4.01 s",
 		[at_399, _combat.line_load(), _expired, _player.abilities.ready("line")], [true, {}, ["line_drive"], false])
 
-	# 7. A dry fire keeps the load, and the next bite still carries it.
 	_fresh()
 	_cast()
 	_player.kit.aim = {"state": Augments.AIM_NONE}
@@ -201,7 +182,6 @@ func _run() -> void:
 	_t.check("12 a dry fire keeps the load", kept and _fired == [["line_drive", a.get_instance_id(), "body"]],
 		"kept %s, fired %s" % [kept, _fired.size()])
 
-	# 8. Line Drive replaces the reel burst with the specified straight haul.
 	_fresh()
 	_cast()
 	var body: RigidBody3D = _player.body()
@@ -218,7 +198,6 @@ func _run() -> void:
 	_t.check("13 the world haul stops at the minimum rope distance", not haul.is_empty()
 		and absf(haul["ride"].target.distance_to(anchor) - Augments.MIN_ROPE) < 0.0001)
 
-	# 9. The flavour scales by the chain multiplier at the moment it fires.
 	_fresh()
 	for i in 3:
 		_bite(a)
@@ -229,13 +208,11 @@ func _run() -> void:
 	_t.check("14 the flavour reads the chain multiplier", mult > 1.0 and absf(float(_combat.last_line.get("mult", 0.0)) - mult) < 0.0001,
 		"chain x%.2f, flavour x%.2f" % [mult, float(_combat.last_line.get("mult", 0.0))])
 
-	# 10. A plain bite with nothing loaded fires no flavour.
 	_fresh()
 	_bite(a)
 	_tick()
 	_t.eq("15 a plain bite fires no flavour", _fired, [])
 
-	# 11. Death drops the load.
 	_fresh()
 	_cast()
 	_game.events.player_died.emit()

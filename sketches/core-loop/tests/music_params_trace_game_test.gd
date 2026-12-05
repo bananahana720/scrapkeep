@@ -22,9 +22,7 @@ class PhysicsProbe extends Node:
 	var frames := 0
 	var seconds := 0.0
 	var wrong_step := 0
-	# The first few off-step frames and what the engine was set to then. Godot 4.7.2 passes
-	# physics_step * Engine.time_scale, exact even through 250 ms stalls, so an off step
-	# means something scaled time (a hit stop); the detail names it.
+	# quirk: Godot 4.7.2 passes physics_step times Engine.time_scale as the physics delta, exactly even through 250 ms stalls, so an off step means something scaled time.
 	var wrong_seen: Array = []
 	func _physics_process(delta: float) -> void:
 		frames += 1
@@ -81,7 +79,6 @@ func _run() -> void:
 	var physics := PhysicsProbe.new()
 	root.add_child(physics)
 	var engine = audio.engine
-	# A clamp names its feed and raw value: the one red so far (w33 gate, under load) left only a count.
 	var feed: Callable = engine.parameter_source
 	var out_of_range := []
 	engine.parameter_source = func():
@@ -217,21 +214,17 @@ func _release_fixture() -> void:
 	game.run.mass = 100.0
 	game.player.set_frozen(true)
 	audio.sample_run_parameters()
-	# 2026-10-14 coordinator: KD2 (c81cec4a) made the flume a full park stage with its own graph, so
-	# the flume now supplies one; the graphless case stays covered by _absence_fixture.
 	t.check("flume supplies its own graph", audio._parameter_graph != null)
 	game.events.landed.emit(12.0)
 	var flume_deadline: int = engine.clock + engine.step_len * Harmony.STEPS_PER_BAR * Harmony.PHRASE_BARS * 2
 	engine.set_overcharge(2)
 	engine.set_pressure(1.0)
-	# The absent approach feed is preserved on the flume; recovery is checked again below with a graph.
 	while engine.clock <= flume_deadline:
 		engine.render(mini(4096, flume_deadline + 1 - engine.clock))
 	t.check("launch into flume resets release state", not engine._parameter_released)
 	game.flow._unseal()
 	audio._flush_flow()
 	game.events.launched.emit(Vector3.FORWARD * 30.0)
-	# The world boss is outside this music fixture. Enter the next authored graph-bearing stage directly.
 	game.flow.enter_stage(3, Vector3.FORWARD * 30.0, false)
 	audio._flush_flow()
 	audio.sample_run_parameters()

@@ -3,10 +3,6 @@ extends SceneTree
 const Screens := preload("res://tests/support/menu_screens.gd")
 const T := preload("res://tests/support/t.gd")
 
-# UA-09 (principle P7): on every menu screen, every visible button or focusable control is at least
-# 44 px wide and tall at the project's base resolution (1600x900, no scaling). A planted 30 px button must
-# be flagged, so a clean result is not a blind scan. tools/ui_capture.gd holds the same rule on stills.
-
 const MIN := 44.0
 
 var _t := T.new("menu_size_test")
@@ -19,7 +15,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Controls under `scope` smaller than MIN in either direction, on the screen (global transform applied).
 func _small(scope: Node) -> Array:
 	var out := []
 	for c in Screens.targets(scope):
@@ -57,8 +52,6 @@ func _run() -> void:
 	await process_frame
 	var flagged := _small(holder)
 	_t.check("planted: the 30 px button is flagged and the 60 px one is not", flagged.size() == 1 and flagged[0].contains("Tiny"), str(flagged))
-	# Plant 2: a plain Control that takes clicks through its own _gui_input, 20 px square, neither a button
-	# nor focusable (the shape of the pilot card's paint swatch). The scan must see and flag it.
 	var hand := Control.new()
 	hand.name = "HandMade"
 	hand.set_script(preload("res://tests/support/click_plant.gd"))

@@ -4,12 +4,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Track entry owns the band's fight state (music_engine.gd _end_escalation_build and
-# drop_pending_track): a crew event's escalation riser ends when a fight track lands, a launch
-# or ultimate build (start_build) carries through, and a fight that ends inside the bar before
-# its track lands takes the queued switch with it. Engine only, rendered offline.
-# Evidence limit: the band's state, not how the change sounds.
-
 var _t := T.new("music_track_entry_test")
 
 

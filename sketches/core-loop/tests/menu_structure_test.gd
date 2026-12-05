@@ -5,23 +5,9 @@ const Screens := preload("res://src/ui/screens.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Wave 36 unslop-nav (ruling cx): the title, pause and settings screens lose their slop.
-#   - the headings that restate the screen (SETTINGS, Choose your pilot, HOW TO PLAY, ACHIEVEMENTS,
-#     CAMP over a station page) are on no built screen, read from the labels the screen holds;
-#   - the pause column is Resume, New run, Field notes, Radio, Settings, Quit; Music, Effects,
-#     Screen shake, Hit-stop and Find cards are the Feel tab both hosts show, and the title's Music
-#     row writes the value the pause menu used to;
-#   - "Restart run" and "Run again" are on no screen;
-#   - Esc on the title moves the focus to Quit and never quits, however often it is pressed;
-#   - the control rows name a verb once, and the wording rows read as the brief says.
-# A planted heading must fail the heading check, so a zero from the scan is not a blind scan.
-
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
 const FEEL_ROWS := ["music", "effects", "shake", "hitstop", "ceremony"]
 const HEADINGS := ["SETTINGS", "Choose your pilot", "HOW TO PLAY", "ACHIEVEMENTS", "CAMP"]
-# The camp-walk path sets screens._walking directly (the 3D camp is not built here), as camp_hub_test's
-# feature page does, then opens a page through the real open_walk_page and toggle_achievements.
-# A heading that is allowed on a page, by page, with the reason: Moss's jukebox heading says whose jukebox it is.
 const ALLOWED := {}
 
 var _t := T.new("menu_structure_test")
@@ -38,7 +24,6 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
-# Every visible label and button text under a node, as the player would read it.
 func _texts(node: Node, found: Array = []) -> Array:
 	if node is CanvasItem and not node.visible:
 		return found
@@ -51,12 +36,10 @@ func _texts(node: Node, found: Array = []) -> Array:
 	return found
 
 
-# True when a visible label or button reads exactly `heading`.
 func _holds(node: Node, heading: String) -> bool:
 	return _texts(node).has(heading)
 
 
-# The restating headings a built screen still holds (an allowed one for that page excepted).
 func _restating(node: Node, page := "") -> Array:
 	return HEADINGS.filter(func(h): return _holds(node, h) and not ALLOWED.get(page, []).has(h))
 
@@ -65,7 +48,6 @@ func _wears_esc(button: Button) -> bool:
 	return button != null and button.key == "key_esc"
 
 
-# One real Esc through the engine's input path, with game._input live (it returns early in test_mode).
 func _real_esc() -> void:
 	_game.test_mode = false
 	for down in [true, false]:
@@ -97,7 +79,6 @@ func _run() -> void:
 	screens.prologue_enabled = false
 	_game.ctx.calm = true
 
-	# The planted case: a screen that does carry a restating heading fails the scan.
 	screens._on_flow_changed("title")
 	screens._show("SETTINGS", Color.WHITE, "")
 	_t.check("planted: a restating heading is found by the scan", _holds(screens, "SETTINGS"))
@@ -111,7 +92,6 @@ func _run() -> void:
 	_t.check("planted: a CAMP heading is found by the restating scan", _restating(screens) == ["CAMP"], str(_restating(screens)))
 	screens._on_flow_changed("title")
 
-	# The five headings, on the screens that carried them.
 	screens.toggle_settings()
 	await _frames(2)
 	_t.check("the title's Settings holds no restating heading", screens._settings.visible and _restating(screens, "settings") == [], str(_texts(screens)))
@@ -147,7 +127,6 @@ func _run() -> void:
 	_t.eq("its footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.eq("pilot select holds none of the five restating headings", _restating(screens, "class_select"), [])
 
-	# One name for starting over, on the death screen and the summary.
 	_game.flow.show_title()
 	_game.flow.press_start()
 	await _frames(2)
@@ -165,7 +144,6 @@ func _run() -> void:
 	_t.eq("Choose pilot wears C on the summary too", screens.button_for("class").key, "key_c")
 	_t.check("the summary never offers Space (the jump) for it", screens.button_for("class").key != "key_space")
 
-	# The pause column and the Feel tab, in both hosts.
 	var menu = _game.get_node("PauseMenu")
 	var visible_ids := []
 	for id in menu._order:
@@ -184,7 +162,6 @@ func _run() -> void:
 		pages.show_page(3)
 		_t.eq("%s's Feel tab walks the five rows then Back" % host, pages.page_ids(), FEEL_ROWS + ["back"])
 		_t.eq("%s's ceremonies row is worded Find cards" % host, pages.row("ceremony").text.begins_with("Find cards"), true)
-	# Music from the title's Settings changes the stored value the pause menu used to change.
 	var title_pages = screens._settings
 	screens._on_flow_changed("title")
 	screens.toggle_settings()
@@ -196,7 +173,6 @@ func _run() -> void:
 	menu.settings_page().row("shake").set_level(0.5)
 	_t.near("the Screen shake row stores its comfort level", float(_game.settings_store().comfort.get("shake", -1.0)), 0.5)
 
-	# Controls: a verb's name once, then its key cap and its pad cap.
 	title_pages.show_page(1)
 	var jump_name := 0
 	for text in _texts(title_pages):
@@ -209,7 +185,6 @@ func _run() -> void:
 		_holds(title_pages, "Less motion") and _holds(title_pages, "Fewer flashes") and title_pages.read("quality")["value"] == "high"
 		and title_pages.read("reduced_motion")["pip"] == 0 and title_pages.read("reduce_flashes")["pip"] == 0, str(_texts(title_pages)))
 
-	# A helper under Frame smoothing and Wide picture, only while the row is focused.
 	title_pages.show_page(0)
 	title_pages.row("fullscreen").grab_focus()
 	await _frames(1)
@@ -226,7 +201,6 @@ func _run() -> void:
 	await _frames(1)
 	_t.eq("the helper leaves with the focus", title_pages.helper_text(), "")
 
-	# The stick steps a Feel row, as it did in the pause column (ui_right is the default map's stick and d-pad).
 	title_pages.show_page(3)
 	title_pages.row("effects").grab_focus()
 	var before_level: float = title_pages.row("effects").level
@@ -243,7 +217,6 @@ func _run() -> void:
 	idle.axis_value = 0.0
 	_t.check("a centred stick is not used", not title_pages.handle(idle))
 
-	# Esc on every screen outside the title goes back or stays; it never quits (real routing, game._input live).
 	screens.toggle_settings()
 	_game.flow.show_title()
 	_game.flow.open_class_select()
@@ -258,7 +231,6 @@ func _run() -> void:
 	await _real_esc()
 	_t.check("a second Esc leaves the camp and the game runs on", _game.flow.state_name() == "title" and not screens.camp_open(), "camp %s" % screens.camp_open())
 
-	# C on the summary: one press, one action, and none while the companion panel is open.
 	_game.flow.show_title()
 	_game.flow.press_start()
 	_game.pick_pilot(0)
@@ -275,7 +247,6 @@ func _run() -> void:
 	await _frames(2)
 	_t.check("C chooses a pilot on the summary once the panel is shut", _game.flow.state_name() == "class_select", _game.flow.state_name())
 
-	# Title wording and Esc.
 	_game.flow.show_title()
 	await _frames(3)
 	_t.eq("the title reads SCRAPKEEP", screens._title.text, Screens.TITLE)

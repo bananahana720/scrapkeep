@@ -9,14 +9,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 
-# The hosted movement bug hunt (wave 12, bughunt/movement/bug-report.md), on the real rigid
-# ball in a small fixture world. Each check names its finding: the sprint kick follows the
-# roll (1), the rigid ball pays the over-speed drag in the air and not on the ground (2,
-# re-specified by HOOK-FIX 2026-10-09), the harpoon press obeys
-# the busy rule verb_ready shows (3), the hook ray never returns an enemy behind the ball
-# (5), a collapsing marks shape shrinks in place (6), and a bow-crush smash landing sets
-# smash_landing for its strike (7). Finding 4 is a doc-only change (harpoon.gd).
-
 const OPEN := Vector3(90.0, 1.0, 0.0)
 const DRAG_LANE := Vector3(-150.0, 1.0, -150.0)
 const RAY_BALL := Vector3(0.0, 6.0, 150.0)
@@ -26,8 +18,6 @@ const DRAG_SPEED := 30.0
 const AIR_LIFT := Vector3(0.0, 40.0, 0.0)
 
 
-# A hookable enemy stand-in: in the enemy group, on the enemy layer, and able to take the
-# landing's shove.
 class Post:
 	extends CharacterBody3D
 
@@ -142,8 +132,6 @@ func _planar() -> float:
 	return Vector2(v.x, v.z).length()
 
 
-# Finding 6: a marks shape halfway through its collapse is drawn around its own points,
-# not halfway to the world origin; each mark shrinks about itself.
 func _marks_collapse_in_place() -> void:
 	var ind := Indicator.new()
 	root.add_child(ind)
@@ -164,7 +152,6 @@ func _marks_collapse_in_place() -> void:
 	ind.free()
 
 
-# Finding 1: Rivet's sprint starts on a ball rolling +Z; the kick and the fact point +Z.
 func _sprint_start() -> void:
 	_player.fit_class(ClassDef.by_id("runner_gunner"))
 	_player.kit.tree._knobs["sprint_kick"] = KICK
@@ -183,12 +170,6 @@ func _check_sprint() -> void:
 			% [KICK, dir.x, dir.y, dir.z, vz])
 
 
-# Finding 2, re-specified by HOOK-FIX (2026-10-09): the same ball over the same ticks, once
-# with the over-speed term live and once with cruise raised past the speed so the term is
-# zero, rolling on the ground and then flying. The rigid ball is the game's authority
-# (TADR-006) and Andrew chose it for its momentum, so on the ground it keeps its
-# over-cruise speed (the designed rides to the sky layer and the two-hook apex need it);
-# in the air it pays the term (rigid_ball.gd, ball_rules.over_speed_drag).
 func _drag_start(cruise: float, lift: Vector3) -> void:
 	_tuning.set_value("cruise", cruise)
 	_player.fit_class(ClassDef.by_id("pylon_engineer"))
@@ -218,8 +199,6 @@ func _check_drag() -> void:
 			% [DRAG_TICKS, DRAG_SPEED, _record["air_live"], _record["air_no_quad"], air_extra, predicted])
 
 
-# Finding 3: planted (or mounted) with an aim and no cooldown, verb_ready says no and the
-# press is refused busy without biting.
 func _harpoon_busy() -> void:
 	_player.fit_class(ClassDef.by_id("pylon_engineer"))
 	var fails := []
@@ -248,8 +227,6 @@ func _harpoon_busy() -> void:
 	_events.verb_failed.disconnect(on_fail)
 
 
-# Finding 5: three hookable enemies stacked on the centre ray between the camera and the
-# ball, a wall ahead. The ray may look past them or give up; it never returns one of them.
 func _hook_ray_behind() -> void:
 	var space: PhysicsDirectSpaceState3D = _world.get_world_3d().direct_space_state
 	var dir := Vector3(0.0, 0.0, -1.0)
@@ -261,8 +238,6 @@ func _hook_ray_behind() -> void:
 		"three enemies behind the ball on the ray: hit %s at %s" % [collider, hit.get("position", "-")])
 
 
-# Finding 7: a committed smash whose first contact is a bow crush holds smash_landing on the
-# crushed enemy while its strike resolves, and lets it go after.
 func _crush_landing() -> void:
 	_player.fit_class(ClassDef.by_id("pylon_engineer"))
 	_player.reset_to(OPEN, Vector3(25.0, 0.0, 0.0))

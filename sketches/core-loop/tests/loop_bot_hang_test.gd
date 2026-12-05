@@ -3,17 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-# Regression for the balance loop's hang (2026-09-27): random seed 5 put stage 1's gate 1
-# behind a Spillway chute kerb, the bot could not reach it, and the process ran for ever
-# because only the Warden fight had a stall limit. The bot must end a run in any stage
-# state, the gates included, once stage_time passes STAGE_LIMIT, and say which state ran
-# out. The state is forced here so the test does not depend on the fight, which real-time
-# hit-stop gaps make non-replayable across machine load.
-#
-# Evidence limit: harness behaviour only; play is not touched.
-
 const SEED := 5
-# Hard budget: a bot that never ends fails here instead of stalling the smoke run.
 const TICK_BUDGET := 90 * 5
 
 var _game
@@ -48,8 +38,6 @@ func _physics_process(delta: float) -> bool:
 		"start":
 			_driver.tick(delta)
 			if _game.flow.state_name() == "stage":
-				# Gates with no offers, as after a placement the bot never reached: below
-				# the limit the run goes on.
 				_game.flow.state = _game.flow.GATES
 				_game.run.stage_time = BotDriver.STAGE_LIMIT - 1.0
 				_report("gates below the limit", not _driver.tick(delta), "state %s at %.0f s, outcome '%s'"

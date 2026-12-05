@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# A landing's shockwave strikes every body in reach, the one the ball landed on included.
-#   harpoon smash    the landed chaser and a chaser beside it each take the SLAM strike
-#   Warden           a smash landed on the Warden gives it the contact and then the SLAM
-#   held-brake slam  Rivet's skid landing on a chaser gives it and a bystander the SLAM
-# Evidence limit: contacts are real physics from placed starts, not a player's run.
-
 const OUT := 58.0
 const BESIDE := Vector3(4.0, 0.0, 0.0)
 

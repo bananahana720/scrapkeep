@@ -13,29 +13,9 @@ const Roster := preload("res://src/combat/roster.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# One fact, one voice at the big beats of a fight (ruling cx, wave 36). Each beat is driven by its
-# own event in a real game and the word carriers it puts up are counted: toasts, stamps, captions,
-# cards, world words (a flourish's sound word or a machine's) and the boss plate's name.
-#   warden break   no toast; the plate tick and the next objective stay
-#   phase change   Brindle: one caption, no stamp and no world word (PF-26); never two of a kind at once
-#   arrival        one card, one world word at a time, and the plate keeps its name off meanwhile
-#   rout           no toast; at most one of each kind and three carriers in the two seconds after
-#   colour         no celebration stamp is drawn in the hazard colour
-#   names          the flume Warden's plate reads its card's name; the core toast says what it does
-# Gaps, written down: the HUD's own clock (toast, achievement panel and call-in timers) is private
-# to its process and is not stepped here, so the achievement panel (Brindle's rout earns one), the
-# victory card and the speech bubble are read only as far as a public read reaches them
-# (corner_rects, screens.visible); a lingering panel would still show as a carrier, a late one would not.
-# Each count has a planted case: the removed toast row, and the removed shout, put back in a copy
-# must trip the same check. Evidence limit: rules and counts, not how the beat reads on screen.
-
 const DT := 1.0 / 90.0
 const WINDOW := 2.0
 const ROUT_CARRIERS := 3
-# The HUD still toasts a phase's name (hud.gd:359-360, another unit's file). That one toast per
-# phase is owed: check 52 collects every distinct toast over the phase window and wants exactly
-# [the phase's name as the HUD prints it]. Change PHASE_TOAST_OWED to false when the HUD stops
-# toasting phase names, and the list must then be empty. A second toast fails it.
 const PHASE_TOAST_OWED := true
 const BREAK_KINDS := ["beacon_unsealed", "reward_offered"]
 const PLANTED_TOASTS := {"beacon_unsealed": "Warden broken: gates open", "reward_offered": "Reward gates ahead", "boss_defeated": "Brindle routed"}
@@ -83,13 +63,10 @@ func _run_all() -> void:
 	quit(code)
 
 
-# The kinds the HUD toasts for these events: its own public read for the live table.
 func _toasting(kinds: Array) -> Array:
 	return kinds.filter(func(kind): return kind in Hud.toast_kinds())
 
 
-# The HUD's rule applied to a copy of the table, for the planted case. Check 00 holds it equal to
-# Hud.toast_kinds() on the live table, so it cannot drift from the HUD's own rule.
 func _rule_toasts(table: Dictionary, kind: String) -> bool:
 	var row: Dictionary = table.get(kind, {})
 	if String(row.get("hud", "")) == "" or kind in Hud.CARD_OWNED or kind in Hud.PRESENTATION_OWNED or kind in Hud.RETIRED_TOASTS:
@@ -97,7 +74,6 @@ func _rule_toasts(table: Dictionary, kind: String) -> bool:
 	return int(row.get("priority", 0)) > EventKinds.TOAST_PRIORITY or kind in Hud.NOTABLE or kind == "event_ended"
 
 
-# Celebration stamps drawn in the hazard colour, as "row form text", and how many were seen.
 func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 	var celebrate := ["CLOCKED IN", "SHIFT COMPLETE", "ROUTED", "HIRED", "STILLED"]
 	var seen := 0
@@ -112,7 +88,6 @@ func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 	return {"seen": seen, "bad": bad}
 
 
-# The rout's two count rules, shared by the live check and the planted one.
 func _one_voice(counts: Dictionary, machine: int) -> bool:
 	return _worst(counts) <= 1 and counts.get("sfx_word", 0) + machine <= 1
 
@@ -121,7 +96,6 @@ func _few_carriers(counts: Dictionary, machine: int, extra: int) -> bool:
 	return _total(counts) + machine + extra <= ROUT_CARRIERS
 
 
-# Pieces that start inside the window, counted by kind.
 func _by_kind(pieces: Array, window := WINDOW) -> Dictionary:
 	var out := {}
 	for piece in pieces:
@@ -144,7 +118,6 @@ func _total(counts: Dictionary) -> int:
 	return sum
 
 
-# The toast kinds and the table itself: the three rows say nothing, and a copy with them restored does.
 func _tables() -> void:
 	var equal := true
 	for kind in EventKinds.ROWS:
@@ -163,11 +136,9 @@ func _tables() -> void:
 		and EventKinds.row("boss_defeated").sound == "stinger_boss_defeated", "")
 
 
-# Every stamp resolves to a colour: a celebration is amber, never the hazard colour.
 func _colours() -> void:
 	var live := _hazard_celebrations(Rows.ROWS)
 	_t.check("10 every celebration stamp is amber", live.seen == 16 and live.bad.is_empty(), "%d stamps, hazard: %s" % [live.seen, live.bad])
-	# Planted: one celebration stamp set back to the hazard colour in a copy of the rows is reported.
 	var planted: Dictionary = Rows.ROWS.duplicate(true)
 	for piece in planted["brindle_rout"]["full"]:
 		if piece.kind == "stamp":
@@ -176,7 +147,6 @@ func _colours() -> void:
 	_t.check("11 planted: a celebration stamp set back to hazard is reported", caught.bad == ["brindle_rout full ROUTED"], str(caught.bad))
 
 
-# A minimal posture Warden: what the plate and the run summary read for its name.
 class NamedWarden:
 	extends Node3D
 	var family := "reactor"
@@ -192,8 +162,6 @@ class NamedWarden:
 		return 4
 
 
-# The name follows the variant: the dam's reactor Warden is the Reactor Warden, the flume's
-# meltdown one is the Meltdown Warden its card names. Returns what the plate and summary read.
 func _read_names(table: Dictionary) -> Dictionary:
 	var out := {}
 	for stage in [{"id": "dam", "variant": ""}, {"id": "flume", "variant": "meltdown"}]:
@@ -218,11 +186,9 @@ func _name_errors(table: Dictionary) -> Array:
 	return bad
 
 
-# Variants that take their family's name on purpose (none today).
 const SHARES_FAMILY_NAME: Array[String] = []
 
 
-# Every variant warden.gd reads has its own name row or is on the short list above.
 func _variant_name_gaps() -> Array:
 	var gaps: Array = []
 	for variant in Warden.VARIANTS:
@@ -243,13 +209,11 @@ func _names() -> void:
 	_t.eq("21 the dam's Warden reads Reactor Warden on the plate and in the summary", [read.dam.plate, read.dam.summary], ["Reactor Warden", "The Reactor Warden"])
 	_t.eq("22 the NAMES.md name for a variant with no name of its own is its family's", Roster.warden_name("reactor", "nothing"), "Reactor Warden")
 	_t.eq("23 the name table has no wrong mapping", _name_errors(Roster.WARDEN_NAMES), [])
-	# Planted: a variant mapped to the wrong name is reported.
 	var table: Dictionary = Roster.WARDEN_NAMES.duplicate(true)
 	table["reactor"][""] = "Meltdown Warden"
 	_t.eq("24 planted: the dam mapped to Meltdown Warden is reported", _name_errors(table), ["reactor:"])
 
 
-# The Warden break through the HUD's own signals: nothing is toasted at either one.
 func _warden_break() -> void:
 	var hud = _game.hud
 	_game.events.beacon_unsealed.emit(1)
@@ -317,13 +281,11 @@ func _phases() -> void:
 				worst[kind] = maxi(int(worst.get(kind, 0)), int(live[kind]))
 			t += DT
 		var machine: int = fx.moments.filter(func(m): return m[1] == "word").size() - before
-		# PF-26: the boss's own change carries a phase turn, so Brindle's turns draw no stamp and no machine word over the fight.
 		_t.check("51 phase %d: one caption and no word over the fight, nothing else on its own" % phase,
 			kinds.get("caption", 0) == 1 and not kinds.has("stamp") and not kinds.has("sfx_word") and not kinds.has("card") and machine == 0 and _worst(worst) <= 1,
 			"row %s, machine words %d, live %s" % [kinds, machine, worst])
 		var owed: Array = [Hud.toast_text("boss_phase_changed", {"name": _phase_name.capitalize()})] if PHASE_TOAST_OWED else []
 		_t.check("52 phase %d: the toasts over the window are exactly the phase name the HUD still owes" % phase, toasts == owed, "toasts %s, owed %s" % [toasts, owed])
-		# Planted: a second toast raised inside the window is seen by the same collection.
 		var planted_seen: Array = []
 		hud.toast("Second voice")
 		for i in 3:
@@ -334,14 +296,12 @@ func _phases() -> void:
 		player.advance(WINDOW)
 
 
-# The rout, driven by the boss's own defeat: counted over the two seconds after it.
 func _rout() -> void:
 	var player = _game.presentation.flourish
 	var fx = _game.presentation.machine_fx
 	var hud = _game.hud
 	player.stop_all()
 	var before: int = fx.moments.filter(func(m): return m[1] == "word").size()
-	# A phase toast still on screen from the fight is not the rout's.
 	var lingering: Array = hud.toast_texts()
 	Harness.defeat(_game)
 	_t.check("60 the defeat plays the rout row", player.playing and player.id == "brindle_rout", player.id)
@@ -369,13 +329,11 @@ func _rout() -> void:
 	_t.check("64 the kept three are the shout, the stamp and the caption", counts.get("sfx_word", 0) == 1 and counts.get("stamp", 0) == 1 and counts.get("caption", 0) == 1
 		and Rows.pieces("brindle_rout", false).any(func(p): return p.kind == "sfx_word" and p.text == "FWOOMP"), str(counts))
 	_t.check("65 Brindle's fall carries no word of his own", not MachineFx.BOSSES["brindle"].has("fall_word"), "")
-	# Planted: the removed shout put back in a copy of the row trips the same counts.
 	var planted: Array = Rows.pieces("brindle_rout", false).duplicate(true)
 	planted.append(PLANTED_SHOUTS)
 	var planted_counts := _by_kind(planted)
 	_t.check("66 planted: with a second shout put back, both rout rules trip", not _one_voice(planted_counts, machine) and not _few_carriers(planted_counts, machine, extra),
 		str(planted_counts))
-	# The rout's stamp is amber, read from the resolved piece.
 	var stamp_colour := Palette.AMBER
 	for piece in Rows.resolve("brindle_rout", false, 7):
 		if piece.kind == "stamp":

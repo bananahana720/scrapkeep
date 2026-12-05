@@ -5,24 +5,15 @@ const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# Every declared zone has unique ids, capped words, three skippable exchange
-# lines, at least fourteen scraps, and Warden/world-boss intros. Per-pilot boss threat lines are
-# extra intro rows, checked in intro_lines_test.
-# This pure data check does not instantiate the game or approve the writing's tone.
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 
-# SHA-256 of the 48 world 2/3 texts at 9b8a2a3, joined in ROWS order
-# with one newline between texts and no trailing newline.
 const OLD_DIGEST := "dc73b5d0ed3104f72f0dab51d1463144a320de10e061244daf1d2627a64aca14"
 const REWRITTEN_ZONES := ["2-1", "2-2", "3-1", "3-2"]
 const FORBIDDEN_TEXT := ["placeholder", "todo", "tone-pending"]
-# LORE-REPLACE (decisions.tsv): the parks have no cableway, and the crown's notes leave
-# the islands, bridges and barge to stage 5.
 const REMOVED_PLACES := ["cableway", "cable reach"]
 const CROWN_NOTE_REMOVED := ["island", "bridge", "barge"]
 
-# Three worlds of two zones, independent of the live table's current COUNT.
 class SixZones extends RefCounted:
 	const COUNT := 6
 
@@ -131,9 +122,6 @@ func _initialize() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Call-ins: unique ids, a known caller, a real bus signal with the argument its filter names,
-# twelve words at most, and a pilot's row only for a pilot. One caller per signal and filter is
-# reachable: an earlier row with the same cause and no pilot would shadow a later one.
 func _calls() -> void:
 	_report("call cap", ContentRegistry.CALL_LINE_WORD_CAP == 12, "12 words per call")
 	var bus := GameEvents.new()
@@ -146,7 +134,6 @@ func _calls() -> void:
 		var id := String(row.get("id", ""))
 		_report("call id", id.begins_with("call.") and not ids.has(id), id)
 		ids[id] = true
-		# W1-71: a world 1 call has two or three ways to say it, each its own line within the cap.
 		var lines: Array = row.get("text", []) if row.get("text") is Array else [row.get("text", "")]
 		_report(id + " variants", lines.size() >= 2 and lines.size() <= 3, "%d lines" % lines.size())
 		var distinct := {}
@@ -158,7 +145,6 @@ func _calls() -> void:
 			for marker in FORBIDDEN_TEXT:
 				_report(id + " final text", not text.to_lower().contains(marker), "no " + marker)
 		_report(id + " variants differ", distinct.size() == lines.size(), str(lines))
-		# The seed picks one line, the same one every time, and enough seeds hear every line.
 		var heard := {}
 		for seed_n in 64:
 			heard[LoreRows.call_text(row, seed_n)] = true
@@ -189,7 +175,6 @@ func _calls() -> void:
 			break
 	_report("call floor", LoreRows.call_matches(drop, "drop_landed", [3]) and not LoreRows.call_matches(drop, "drop_landed", [2]),
 		"a drop call needs three hits")
-	# Who says the lines that are already in the game.
 	var voices := {}
 	for row in LoreRows.ROWS:
 		if row["kind"] != "field_note":
@@ -202,7 +187,6 @@ func _calls() -> void:
 	_report("an unlisted caller has no voice", LoreRows.voice_of({"kind": "exchange", "speaker": "Barge crew", "text": "x"}) == ""
 			and LoreRows.voice_of({"kind": "intro", "zone": "9-9", "subject": "warden", "text": "Unknown Warden. x"}) == "", "unlisted crew and unknown zone stay silent")
 	_report("a single-line call reads as itself", LoreRows.call_text({"id": "call.x", "text": "One line."}, 9) == "One line.", "string text")
-	# Two rows on one seed do not all take the same place in their lists (the pick is salted by id).
 	var places := {}
 	for row in LoreRows.CALLS:
 		var lines: Array = row["text"]
@@ -213,10 +197,6 @@ func _calls() -> void:
 		str(signals))
 
 
-
-# Camp quips (W46-14): one row per pilot, each pilot's caller id a SPEAKERS id (so a voice can say it) and their class
-# a real class; two or three distinct lines within the call cap, none of them unfinished, no exclamation mark (the
-# tone bible's dry log); visits step through every line, and two pilots on one visit do not all open on line one.
 func _camp_quips() -> void:
 	var classes := {}
 	for def in ClassDef.all():
@@ -252,8 +232,6 @@ func _camp_quips() -> void:
 	_report("pilots on one visit spread over their lists", openers.size() > 1, str(openers.keys()))
 
 
-# W49-MAPS: World 3's cold opens and the Mind's two cards live outside ROWS, keyed by landmark kind;
-# lines stay under the intro cap, skippable, with no em dash or exclamation mark (LEGIBILITY section 13, W6).
 func _world_three() -> void:
 	var row_ids := {}
 	for row in LoreRows.ROWS:

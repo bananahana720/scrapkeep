@@ -1,13 +1,5 @@
 extends SceneTree
 
-# SG12 between-run options (W13-INTEGRATION-3.md, SG12 block; comps
-# gunfire/run-pacing-and-economy meta-options-tree and roboquest/stage-anatomy
-# secret-reward-unlocks-later). Every node row is an option, a discovery or a pocket key;
-# none carries a price, cost or stat key (BIBLE.md:513, P-UNITS B5); each opens on its one
-# achievement grant, a one-run condition with count at 10 or below; a hidden pocket's
-# discovery opens one; opening writes no stat; level equals nodes opened; the profile
-# round-trips the opened nodes. Five simulated runs on the real bus and the shipped rows.
-
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
@@ -20,7 +12,6 @@ const T := preload("res://tests/support/t.gd")
 const DIR := "user://meta_options_test/"
 
 
-# The two reads progress.gd makes of a run for need rows.
 class FakeRun:
 	extends RefCounted
 	var parts := 0
@@ -65,7 +56,6 @@ func _pilots() -> Array:
 	return ClassDef.all().map(func(d): return d.id)
 
 
-# Every key at any depth of a row, lower case.
 func _keys(value, out: Array) -> Array:
 	if value is Dictionary:
 		for key in value:
@@ -92,7 +82,6 @@ func _rows() -> void:
 		var grant := String(row["grant"])
 		var granter := Achievements.row(grant)
 		_t.check("%s has its grant row %s" % [id, grant], not granter.is_empty(), grant)
-		# Systems audit pass D (row 31, 11 Nov 2026): each grant pays a paint a player sees.
 		_t.check("%s's grant pays a paint" % id, String(Achievements.reward_of(grant).get("cosmetic", "")).begins_with("paint_"), str(Achievements.reward_of(grant)))
 		_t.check("%s's grant count is 10 or below" % id, int(granter.get("count", 0)) >= 1 and int(granter.get("count", 0)) <= MetaOptions.MAX_GRANT_COUNT, str(granter.get("count")))
 		_t.check("%s's grant adds no lifetime sum" % id, not granter.has("sum"), str(granter.get("sum", "")))
@@ -108,7 +97,6 @@ func _rows() -> void:
 		pocket_grant.get("on") == "world_fact" and pocket_grant.get("where", {}) == {"kind": "cache_spent"}, str(pocket_grant))
 
 
-# Positive controls: the validator catches each planted defect.
 func _validate_controls() -> void:
 	var cases := {
 		"a price key": func(rows): rows["spare_reroll"]["price"] = 40,
@@ -129,7 +117,6 @@ func _validate_controls() -> void:
 	_t.check("validate refuses an option reward naming no node", MetaOptions.validate(MetaOptions.ROWS, grants).any(func(p): return String(p).contains("not_a_node")), str(MetaOptions.validate(MetaOptions.ROWS, grants)))
 
 
-# Facts that meet one grant row each, from that row's own where (so a row edit moves the script).
 func _meet(bus, run: FakeRun, node_id: String) -> void:
 	var grant := Achievements.row(String(MetaOptions.row(node_id)["grant"]))
 	for i in int(grant.get("count", 1)):
@@ -153,7 +140,6 @@ func _five_runs() -> void:
 	var run := FakeRun.new()
 	var listener := Progress.new()
 	listener.setup(bus, run, store, func(): return 1700000000.0)
-	# Run 1 to 4 each meet one node's grant; run 5 repeats every fact and opens nothing new.
 	var plan := [["spare_reroll"], ["shelf_preview"], ["pocket_key"], ["pocket_tint"], MetaOptions.ids()]
 	var opened_before := 0
 	for n in plan.size():
@@ -181,8 +167,6 @@ func _five_runs() -> void:
 	bus.free()
 
 
-# Opening nodes writes no stat: a profile with every node open has the stats of a fresh one,
-# and open_earned leaves a played profile's stats as they were.
 func _no_stat_moves() -> void:
 	var fresh := _fresh()
 	var full := _fresh()
@@ -232,7 +216,6 @@ func _round_trip() -> void:
 	var merged := Profile.merge({"options": ["spare_reroll"], "achievements": {}, "stats": {}, "equipped": {}},
 		{"options": ["pocket_key", "spare_reroll"], "achievements": {}, "stats": {}, "equipped": {}})
 	_t.eq("two writers' opened nodes merge as a union", merged["options"], ["spare_reroll", "pocket_key"])
-	# A v4 file from before this unit has no options key; it reads as none opened and keeps the rest.
 	var old_path := _path()
 	var f := FileAccess.open(old_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"schema": 4, "generation": 2, "pilots": ["tarn"], "achievements": {"first_win": 9}}))

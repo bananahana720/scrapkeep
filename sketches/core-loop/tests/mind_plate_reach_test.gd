@@ -9,19 +9,6 @@ const Arena := preload("res://src/boss/arena.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Mind's plate is reachable in a real fight. Pure rules: phase_cap is one phase per
-# posture chunk and one per family, only the last phase exposes the plate, and phase 4
-# warns equal phase 3 warns, never under WARN_FLOOR. Live fight on the default table,
-# world three: struck to its last chunk, the Mind enters phase 4 and its first telegraph
-# there is mind_plate_0 within 2 frames, with no plate before it; the HUD names the plate
-# and a contact verb. A stagger inside the plate's weak window and a strike with another
-# verb fire the mind_plate codex row. The plate opener fires once: the next commit, held
-# for before the kill, waits a full ATTACK_PERIOD.
-#
-# Evidence limit: hits are TARGET calls, not ball contacts; the struck verb is an
-# enemy_struck emit; the ball is the test-mode bot, so which attacks land depends on its
-# path.
-
 const IDLE_FRAMES := 90 * 5
 const CHUNK_CAP := 90 * 30
 const STAGGER_CAP := 90 * 10
@@ -38,8 +25,6 @@ var _telegraphs: Array = []
 
 
 func _initialize() -> void:
-	# These tests pin mechanics with a smash-per-frame TARGET hit, not the fight's length: the PHASE_MIN_SECONDS
-	# hold (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_rules()
 	_game = Game.new()
@@ -132,8 +117,6 @@ func _fight() -> void:
 	_t.check("a %s under a %s plate fires mind_plate" % [other, verb], CodexEntries.MIND_PLATE in game.ctx.codex.discovered_this_run(),
 			"verb %s" % verb)
 
-	# Let the next ATTACK_PERIOD run out before the kill, so the commit after the opener
-	# is seen.
 	for _i in int(mod.ATTACK_PERIOD * TICKS) + 10:
 		await physics_frame
 	frames = 0
@@ -146,7 +129,6 @@ func _fight() -> void:
 	_opener_once(mod, first4)
 
 
-# The opener is one plate commit; the next commit, if any, comes a full ATTACK_PERIOD later.
 func _opener_once(mod, first4: int) -> void:
 	if first4 < 0:
 		_t.check("the plate opener was committed", false, "no phase 4 telegraph")

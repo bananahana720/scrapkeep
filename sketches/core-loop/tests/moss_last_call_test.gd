@@ -9,16 +9,6 @@ const T := preload("res://tests/support/t.gd")
 const RunStateRef := preload("res://src/core/run_state.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# Moss's last call (W1-73) and the hook with a goal (W1-79), on a two-world table whose world 1
-# ends at a boss (stages 1 to 3):
-#   - a locked hook carries to the next stage's stock with the class it asked for, and the HUD's
-#     cog chip pins that class; a bought hook does not carry;
-#   - only the world's last stage is the last call: its first shelf slot is a missing piece of the
-#     maker set nearest to waking, marked with the set's pips on Moss's counter;
-#   - the kettle takes cogs in BREW_PRICES pours, caps at three, and the boss fight's arrival pours
-#     a third of the ultimate meter per pour, every arrival in that arena; a stage retry gives the
-#     pours back with the cogs, and no other stage's arena gets them.
-
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd")
@@ -48,7 +38,6 @@ func _physics_process(_delta: float) -> bool:
 	elif _ticks == 30:
 		_hook_checks()
 	elif _ticks == 33:
-		# The HUD has updated since the hook was seen.
 		_t.eq("the cog chip pins the hook's class", _game.hud._cogs.hook_class, _goal)
 		_last_call_checks()
 		quit(_t.verdict())
@@ -79,11 +68,9 @@ func _hook_checks() -> void:
 		and carried.get("needs_class") == hook.get("needs_class"), "%s -> %s" % [hook, carried])
 	_t.check("the shelf never stocks the carried hook", not shop.shelf.any(func(e): return e["part_id"] == hook.get("part_id")), str(shop.shelf))
 	shop.leave()
-	# A sold hook is not carried: the next stock rolls its own.
 	shop.top["sold"] = true
 	_t.check("a sold hook does not carry", shop._carried_hook().is_empty(), "")
 	shop.top["sold"] = false
-	# A hook part the run already holds at its stack cap is never carried.
 	var held_hook := String(hook.get("part_id", ""))
 	var copies := 0
 	while not Parts.stacked_out(held_hook, run.parts) and copies < 5:
@@ -98,8 +85,6 @@ func _hook_checks() -> void:
 func _last_call_checks() -> void:
 	var run = _game.run
 	var shop = _shop()
-	# Two distinct pieces of a 3-piece maker set nothing held counts yet (the racked active counts
-	# as a piece, as the set bonuses count it), so that set is the nearest to waking.
 	var counts: Dictionary = _game.ctx.build.maker_counts()
 	var maker := ""
 	for m in MakerSets.SETS:
@@ -124,7 +109,6 @@ func _last_call_checks() -> void:
 	_t.check("a reroll is made", shop.reroll().get("ok", false), "")
 	_t.check("a reroll keeps the set slot", Parts.maker_of(shop.shelf[0]["part_id"]) == maker, str(shop.shelf[0]))
 
-	# The kettle. The stage's checkpoint is taken before any pour, as a stage entry takes it.
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	var cogs0: int = run.cogs
 	var paid := 0
@@ -137,7 +121,6 @@ func _last_call_checks() -> void:
 	_t.eq("the cogs paid are the pours' prices", cogs0 - run.cogs, paid)
 	_t.eq("a fourth pour is refused", shop.buy_brew().get("reason"), Shop.CAPPED)
 	_t.check("the counter shows the kettle with the pilot's ultimate glyph", _counter_has("brew"), "")
-	# A Continue into the arena keeps the pours the cogs bought: they ride the cleared save.
 	var doc: Dictionary = run.to_cleared_doc(_game.player.get("tree"), Vector3.ZERO)
 	_t.eq("the cleared save holds the pours", int(doc.get("brew", 0)), 3)
 	_t.eq("the cleared save is valid", RunStateRef.validate_entrance_doc(JSON.parse_string(JSON.stringify(doc))), "")

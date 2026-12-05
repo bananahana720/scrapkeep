@@ -3,10 +3,6 @@ extends SceneTree
 const Cover := preload("res://tools/mark_cover_capture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# UA-03 (principle P1): the arithmetic behind tools/mark_cover_capture.gd, on synthetic images, no
-# GPU. A warning that paints over half the attacker must score 0.5 and fail the line, one that
-# paints beside it must score 0, and a control that moved by itself must be subtracted.
-
 var _t := T.new("mark_cover_measure_test")
 
 
@@ -18,7 +14,6 @@ func _flat(c: Color) -> Image:
 
 func _initialize() -> void:
 	var base := _flat(Color8(100, 100, 100))
-	# The crew is the 20 x 20 square at the origin: the mask from a frame with it and without it.
 	var with_crew := _flat(Color8(100, 100, 100))
 	with_crew.fill_rect(Rect2i(0, 0, 20, 20), Color8(200, 60, 60))
 	var crew_mask: PackedByteArray = Cover._mask(with_crew, [base])
@@ -53,7 +48,6 @@ func _initialize() -> void:
 	_t.eq("an empty crew mask has no share", Cover._changed(over_half, [with_crew], empty), -1.0)
 	_t.eq("and scores 1.0, so a blind measure fails", Cover.score(-1.0, 0.0), 1.0)
 
-	# Planted wrong input: a score that forgot to subtract a control must not agree with the right one.
 	var wrong: float = body_quarter
 	_t.check("planted: the unsubtracted 0.25 differs from the subtracted score", not is_equal_approx(wrong, Cover.score(body_quarter, 0.25)))
 	quit(_t.verdict())

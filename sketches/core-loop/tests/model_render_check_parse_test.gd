@@ -2,10 +2,6 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 
-# tools/model_render_check.gd shoots with a window (scripts/gate/display-run.mjs), so no headless test runs a shoot.
-# This loads and compiles it, so a parse error fails the fast lane instead of the models-render receipt, and runs its
-# judge on made-up stats: a generated model that was not loaded is a miss named by kind, never judged as present.
-
 var _t := T.new("model_render_check_parse_test")
 
 

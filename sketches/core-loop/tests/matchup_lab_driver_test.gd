@@ -7,15 +7,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Director := preload("res://src/world/director.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Regression guard for DuelDriver._roam() takeoff wedge in tools/matchup_lab.gd:
-# 1. DuelDriver defaults chain_hand_enabled = false so pack duels stay on the one-bite
-#    harpoon hand and never stall in _chain_phase = "takeoff" (which suppressed stick,
-#    dodge, actives, and weapon cadence fire).
-# 2. If a caller explicitly enables chain_hand_enabled = true, DuelDriver._roam() steps
-#    _explorer_chain() instead of trapping _act() in _chain_drive() forever.
-# 3. A live Tally vs park elite pack duel (seed 1, previously capped at 40s) clears the
-#    pack with zero _chain_phase ticks and fires Tally PAID stamps throughout.
-
 const DT := 1.0 / 90.0
 const PACK_MEMBERS := ["hooker", "jolt_layer", "plated_brute"]
 
@@ -70,7 +61,6 @@ func _check_harpoon_and_roam(driver) -> void:
 	var saved_vel: Vector3 = player.body().linear_velocity
 	var saved_pos: Vector3 = player.body().global_position
 
-	# Default DuelDriver: two hookable enemies in rope range keep the one-bite harpoon hand.
 	player.state.grounded = true
 	player.kit.aim = {"body": first, "point": first.global_position, "normal": Vector3.UP, "state": Augments.AIM_BODY}
 	driver._off_line = 99.0
@@ -82,8 +72,6 @@ func _check_harpoon_and_roam(driver) -> void:
 		and not driver.source.press.get("jump_pressed", false),
 		"phase='%s' press=%s" % [driver._chain_phase, driver.source.press])
 
-	# Planted fallback: if chain_hand_enabled is forced true, DuelDriver._roam() steps _explorer_chain()
-	# and clears _chain_phase on apex fall instead of wedging forever in "takeoff".
 	var saved_chain_hand: bool = driver.chain_hand_enabled
 	driver.chain_hand_enabled = true
 	driver.source.press.clear()
@@ -98,7 +86,6 @@ func _check_harpoon_and_roam(driver) -> void:
 	driver._roam(DT)
 	_t.eq("DuelDriver._roam() clears takeoff on apex fall (no wedge)", driver._chain_phase, "")
 
-	# Restore clean state for the live duel.
 	driver.chain_hand_enabled = saved_chain_hand
 	driver._clear_chain_hand()
 	driver._off_line = 0.0
@@ -113,7 +100,6 @@ func _check_harpoon_and_roam(driver) -> void:
 
 
 func _check_live_tally_elite_duel(driver) -> void:
-	# Wait for Tally to rest on the ground, then spawn the park elite pack 12 m ahead.
 	var settled := 0.0
 	for _i in 900:
 		await physics_frame
@@ -140,7 +126,7 @@ func _check_live_tally_elite_duel(driver) -> void:
 	var chain_ticks := 0
 	var start_s: float = _game.run.stage_time
 	var cleared := false
-	for _tick in 2250: # 25 s cap at 90 Hz
+	for _tick in 2250:
 		driver.tick(DT)
 		if driver._chain_phase != "":
 			chain_ticks += 1

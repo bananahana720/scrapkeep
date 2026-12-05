@@ -1,11 +1,5 @@
 extends SceneTree
-# 2026-10-10 (PD-0b): adds pair_problem (a missing or empty baseline, or 0 pairs, fails --pair)
-# and the cge rule rows (no chunks, chase from behind).
 
-# tools/look_subjects.gd and tools/look_harness.gd, headless: the subject rows are sound and
-# stand on alpha stages, the frame metrics call a black frame and a flat sky frame dead and a
-# textured mid-grey frame live, the blind-pair coin is fixed per subject and camera, the pair
-# writer follows it, and the camera and silhouette helpers do what their headers say.
 const Subjects := preload("res://tools/look_subjects.gd")
 const Harness := preload("res://tools/look_harness.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -98,7 +92,6 @@ func _run() -> void:
 		_t.check("pair %s side a follows the coin" % id, a_is_base == Subjects.coin("gpd_bet", row[0]))
 		_t.eq("key.json names side a of %s" % id, key["pairs"][id]["a"], "base" if a_is_base else "head")
 	_t.check("key.json names the adapter refusal", String(key["pairs"]["gpd_altar__front"]).begins_with("adapter_mismatch"))
-	# A blind pair that proves nothing fails loud (PD-0b): a missing or empty baseline, or 0 pairs.
 	var empty_base := ProjectSettings.globalize_path(TMP + "/empty_base")
 	DirAccess.make_dir_recursive_absolute(empty_base)
 	_t.check("a missing baseline is a pair problem", Harness.pair_problem(ProjectSettings.globalize_path(TMP + "/no_such_base")).contains("does not exist"))
@@ -115,7 +108,6 @@ func _run() -> void:
 	var vb := Subjects.resolve("cv2_camp_bay", Subjects.SUBJECTS["cv2_camp_bay"]["cameras"][0], bay)
 	_t.check("a scale row multiplies by the anchor radius", (vb["eye"] as Vector3).is_equal_approx(Vector3(14, 14, -14)), str(vb["eye"]))
 
-	# Ball placement: the rule's points depend on eye and target alone, right side first.
 	var c1 := Harness.ball_candidates(Vector3(0, 0, 10), Vector3.ZERO)
 	var c2 := Harness.ball_candidates(Vector3(0, 0, 10), Vector3.ZERO)
 	_t.check("ball candidates are the same for the same camera", c1 == c2, str(c1))
@@ -124,7 +116,6 @@ func _run() -> void:
 	var pins := Harness.ball_pins({"frames": [{"id": "front", "ball": {"at": [1.0, 2.0, 3.0]}}, {"id": "ui", "ball": {"in_frame": false}}]})
 	_t.check("a base frames.json pins the ball per camera", pins.size() == 1 and (pins["front"] as Vector3).is_equal_approx(Vector3(1, 2, 3)), str(pins))
 
-	# Ball visibility: the share of its disk that changes when it is hidden.
 	var off := Image.create(200, 100, false, Image.FORMAT_RGB8)
 	off.fill(Color8(90, 110, 130))
 	var on := off.duplicate() as Image

@@ -1,9 +1,5 @@
 extends SceneTree
 
-# VX7-1: the miniboss's five poses read without a label. Crouch sits at least 25% lower
-# than stalk, leap lifts the body at least 80% of its standing height, only the
-# charge-brace paints its shields with the threat stripe, and the vent ring sits on the
-# core socket. Body height is the body bone's height above the soles (HALF_HEIGHT at rest).
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")

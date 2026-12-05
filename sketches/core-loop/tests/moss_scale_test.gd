@@ -6,15 +6,6 @@ const Shop := preload("res://src/build/shop.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const ShopCounter := preload("res://src/ui/shop_counter.gd")
 
-# Moss's scale (docs/systems-audit/feature-fit.md, new mechanic 2), in the running game as
-# Rivet in calm, at the economy pass's rates (Fabricators.COG_PRICES weigh_lump, mass_per_cog):
-#   - flag off: the scale is shut and a press changes nothing;
-#   - flag on: a press weighs one lump, pays a cog per mass_per_cog, and the quote equals the sale;
-#   - the sale is not a theft: no scrap_lost, and the heft class follows the lighter ball;
-#   - a ball too light to pay a cog is refused and keeps its mass;
-#   - Moss's counter shows the scale on its sell face only when it is open, with the mass and
-#     the cogs on the plate before the press, and pressing it sells.
-
 const RIVET := 1
 
 var _game
@@ -62,14 +53,12 @@ func _run_checks() -> void:
 	var lump := int(Fabricators.COG_PRICES["weigh_lump"])
 	var per := float(Fabricators.COG_PRICES["mass_per_cog"])
 
-	# Flag off: shut.
 	var mass0: float = run.mass
 	var cogs0: int = run.cogs
 	var shut: Dictionary = shop.weigh()
 	_check("off shut", not shop.scale_open() and not bool(shut["ok"]) and shut["reason"] == Shop.LOCKED and run.mass == mass0 and run.cogs == cogs0,
 		"flag off: %s, mass %.0f" % [shut["reason"], run.mass])
 
-	# The counter: no scale plate while it is shut.
 	var counter := ShopCounter.new()
 	counter.setup(_game)
 	_game.hud.add_child(counter)
@@ -77,7 +66,6 @@ func _run_checks() -> void:
 	counter.set_face("sell")
 	_check("counter shut", counter.tile_for("weigh") == null, "no weigh plate with the flag off")
 
-	# Flag on: the plate shows one press before it, and pressing it sells.
 	tuning.apply_args(PackedStringArray(["--moss-scale=on"]), "launch")
 	counter.refresh()
 	var plate = counter.tile_for("weigh")
@@ -94,7 +82,6 @@ func _run_checks() -> void:
 	mass0 = run.mass
 	cogs0 = run.cogs
 
-	# One press by the verb: quote equals sale.
 	var quote: Dictionary = shop.weigh_quote()
 	var class0: int = run.heft_class()
 	var r: Dictionary = shop.weigh()
@@ -104,7 +91,6 @@ func _run_checks() -> void:
 		"quote %s, sold %d mass for %d cogs, mass %.0f -> %.0f" % [quote, int(r["mass"]), run.cogs - cogs0, mass0, run.mass])
 	_check("not a theft", _lost == 0, "%d scrap_lost facts" % _lost)
 
-	# Sell down to nothing: the heft class falls with the mass, and the last press is refused.
 	var presses := 0
 	while shop.weigh()["ok"] and presses < 100:
 		presses += 1

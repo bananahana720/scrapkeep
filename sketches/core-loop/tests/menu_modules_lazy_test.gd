@@ -1,9 +1,5 @@
 extends SceneTree
 
-# The camp, workshop, pause menu and met-enemy watch are off the title's path: a played game (not
-# test_mode) builds them a few frames after the menu, and at once if a run or a camp visit comes
-# first. A test-mode game keeps them built in _ready.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 

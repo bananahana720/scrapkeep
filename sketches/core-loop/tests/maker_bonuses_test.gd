@@ -9,13 +9,6 @@ const MakerSets := preload("res://src/build/maker_sets.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Maker set bonuses in a real Game with the first pilot (design page "Makers and Actives",
-# 17 Oct 2026). Each set is completed by adding its pieces to the run, then its bonus is made to
-# fire: Rounded Up rounds a strike to the next 5, Full Pressure vents on an active, the racked
-# active counts as a piece, Open Frame fires an airborne active twice, Tremor ripples a landing,
-# Noticed splinters a crit, Bench Teeth bite, and Packed a Spare copies the next item once a
-# stage. Evidence limit: the rules in a headless run, not how a full set feels.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 var _t := T.new("maker_bonuses_test")
@@ -75,7 +68,6 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = _source
-	# Actives are on by default (24 Oct); this run racks its active itself, further down.
 	_game.tuning.set_option("actives", "off")
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -86,7 +78,6 @@ func _run() -> void:
 	ev.active_fired.connect(func(id: String, _at: Vector3, count: int): _fired.append([id, count]))
 	_t.eq("00 a fresh run holds no set", _build.maker_bonuses(), [])
 
-	# --- Rounded Up (Fleet Surplus) --------------------------------------------------------
 	await _home()
 	_give(["tracer_round", "magnet_coil"])
 	_t.eq("01 two Fleet pieces are not a set", _build.maker_bonuses(), [])
@@ -104,7 +95,6 @@ func _run() -> void:
 	_t.check("04 a strike already on a 5 is left alone", is_equal_approx(9999.0 - float(fleet.hp), 15.0), "removed %.3f" % (9999.0 - float(fleet.hp)))
 	fleet.queue_free()
 
-	# --- The racked active is a piece; Full Pressure (Spillway Works) ----------------------
 	_give(["quick_spool", "cap_relay"])
 	_t.eq("05 two Spillway parts alone are not a set", _build.maker_counts().get(MakerDefs.SPILLWAY, 0), 2)
 	_game.tuning.set_option("actives", "on")
@@ -127,7 +117,6 @@ func _run() -> void:
 	near.queue_free()
 	far.queue_free()
 
-	# --- Open Frame (Highdraft Roosts) ------------------------------------------------------
 	_give(["light_frame", "low_rider", "slipstream"])
 	_t.check("10 Open Frame is live", "open_frame" in _build.maker_bonuses())
 	await _home()
@@ -143,20 +132,17 @@ func _run() -> void:
 	_t.eq("13 the airborne press fires both volleys", _fired, [[ActiveDefs.SCRAP_ROCKET, Rockets.ROCKETS * 2]])
 	await _sim(3.0)
 
-	# --- Tremor (Waking-made) ---------------------------------------------------------------
 	await _home()
 	_give(["re_rack", "brace_frame", "ring_wave"])
 	_t.check("14 Tremor is live", "tremor" in _build.maker_bonuses())
 	var quake := _enemy(4.0, 0.0)
 	await _sim(0.05)
-	# The ball's own settling may already have rippled; count from here, past the re-ripple gap.
 	await _sim(MakerBonuses.TREMOR_GAP + 0.05)
 	quake.hp = 9999.0
 	var ripples := int(_build.makers.fires.get("tremor", 0))
 	ev.landed.emit(2.0)
 	_t.check("15 a soft landing sends no ripple", is_equal_approx(float(quake.hp), 9999.0) and int(_build.makers.fires.get("tremor", 0)) == ripples,
 		"hp %.1f ripples %d -> %d" % [quake.hp, ripples, int(_build.makers.fires.get("tremor", 0))])
-	# A ripple from the ball's own settling may have shoved it away: put it back in reach.
 	quake.global_position = _player.ball_position() + Vector3(3.0, 0.0, 0.0)
 	ev.landed.emit(10.0)
 	await _sim(0.1)
@@ -164,7 +150,6 @@ func _run() -> void:
 		"hp %.1f ripples %d -> %d" % [quake.hp, ripples, int(_build.makers.fires.get("tremor", 0))])
 	quake.queue_free()
 
-	# --- Noticed (Mind-glass) ---------------------------------------------------------------
 	_give(["chain_arc", "static_burr", "synergy_lens"])
 	_t.check("17 Noticed is live", "noticed" in _build.maker_bonuses())
 	var glass := _enemy(5.0, 0.0)
@@ -180,7 +165,6 @@ func _run() -> void:
 		"result": {"dealt": 10.0, "punch": 10.0, "plating": 0.0, "part": "", "full": true}})
 	await _sim(0.5)
 	_t.eq("20 a plain hit leaves no splinter", int(_build.makers.fires.get("noticed", 0)), 1)
-	# Rounded Up is live too (02). A crew fitter, which no player hit hurts, wakes neither bonus.
 	var rounds := int(_build.makers.fires.get("rounded_up", 0))
 	var fitter: Node3D = _combat.spawn_enemy("crew_fitter", _ground(-5.0, 0.0))
 	await _sim(0.05)
@@ -190,7 +174,6 @@ func _run() -> void:
 		_build.makers._splinters.is_empty() and int(_build.makers.fires.get("rounded_up", 0)) == rounds,
 		"splinters %d, rounded_up %d -> %d" % [_build.makers._splinters.size(), rounds, int(_build.makers.fires.get("rounded_up", 0))])
 	fitter.queue_free()
-	# A drill crew's plate takes a breaking hit whole, but Rounded Up's top-up still lands through it.
 	var crew: Node3D = _combat.spawn_enemy("drill_crew", _ground(0.0, 6.0))
 	if "live" in crew:
 		crew.live = Callable(self, "_never")
@@ -205,7 +188,6 @@ func _run() -> void:
 	crew.queue_free()
 	glass.queue_free()
 
-	# --- Bench Teeth (Redjaw Workshops) -----------------------------------------------------
 	_give(["pin_setter", "ten_pin", "clean_break"])
 	_t.check("21 Bench Teeth is live", "bench_teeth" in _build.maker_bonuses())
 	var bite := _enemy(6.0, 0.0)
@@ -218,7 +200,6 @@ func _run() -> void:
 	_t.eq("23 teeth wear out", _build.makers.teeth().size(), 0)
 	bite.queue_free()
 
-	# --- Packed a Spare (Moss's Spares, two pieces) -----------------------------------------
 	var before: int = _game.ctx.run.part_count("momentum_thief")
 	_give(["fast_hands", "momentum_thief"])
 	_t.check("24 two Moss pieces complete Packed a Spare", "packed_a_spare" in _build.maker_bonuses())
@@ -229,7 +210,6 @@ func _run() -> void:
 	_give(["tracer_round"])
 	_t.eq("27 only one spare a stage", _game.ctx.run.part_count("tracer_round"), held + 3)
 
-	# --- Every set at once ------------------------------------------------------------------
 	_t.eq("28 all seven bonuses live together", _build.maker_bonuses(),
 		["full_pressure", "rounded_up", "bench_teeth", "open_frame", "tremor", "noticed", "packed_a_spare"])
 	var swapped: Array = _game.ctx.run.parts.duplicate()

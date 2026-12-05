@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 
-# The feedback loop's bot, end to end (DEMO-SPEC, "Bot runs"): one seeded skipper run
-# through the real game, in play (not calm), breaks stage 1's Warden, takes a gate and
-# launches into stage 2. The run log writes only at a death or a run end, so once stage
-# 2 is entered the test ends the run the way spine_run_log_test does, with a lethal
-# run.damage, and reads back the one line it wrote. The line must carry stage 1 whole.
-#
-# Evidence limit: this proves the bot drives the real flow and the log is readable; it
-# says nothing about feel. Test mode keeps the logs in its per-process folder.
-
 const SEED := 1
 const TICK_LIMIT := 90 * 100
 
@@ -46,7 +37,6 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_ticks += 1
 	var over: bool = _driver.tick(delta)
-	# stage 2 means "the second stage", whatever the table size, so the literal stays
 	var in_stage_two: bool = _game.run.stage == 2 and _game.flow.state_name() == "stage"
 	if in_stage_two or over or _ticks > TICK_LIMIT:
 		return _finish(in_stage_two)
@@ -85,7 +75,6 @@ func _finish(reached: bool) -> bool:
 		% [ticks_to_break, float(ticks_to_break if ticks_to_break != null else 0) / 90.0, heft, parts,
 			first.get("bonus_cores", "?"), first.get("events_joined", "?")])
 	var second: Dictionary = stages[1] if stages.size() > 1 and stages[1] is Dictionary else {}
-	# the bot ends in the second stage, so the record holds stage 1 and stage 2 whatever the table size; 2 is a count of visited stages, not the table size
 	var death_logged: bool = stages.size() == 2 and int(second.get("stage", 0)) == 2 and second.get("deaths") is Array \
 		and (second["deaths"] as Array).size() == 1
 	_report("death carried", death_logged, "%d stage record(s); stage 2 deaths %s" % [stages.size(), second.get("deaths", "none")])
