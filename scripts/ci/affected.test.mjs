@@ -122,6 +122,12 @@ test("citedPages reads the repository path of every page the citation case check
       new RegExp(`${CITATION_CASE.replaceAll(".", "\\.")} has no CITING list`),
       JSON.stringify(text),
     );
+  for (const bad of ["'res://design-v3/A.md',", '"design-v3/A.md",'])
+    assert.throws(
+      () => citedPages(`const CITING: Array[String] = [\n\t"res://src/a.gd",\n\t${bad}\n]\n`),
+      new RegExp(`cannot read: ${bad.replaceAll(".", "\\.")}`),
+      bad,
+    );
 });
 
 test("a cited page outside the sketch runs the godot and node tests that check its citations", () => {

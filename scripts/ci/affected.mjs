@@ -44,9 +44,15 @@ export function citedPages(
   text = readFileSync(new URL("../../" + CITATION_CASE, import.meta.url), "utf8"),
 ) {
   const block = text.match(/^const CITING: Array\[String\] = \[\n([^]*?)^\]/m)?.[1] ?? "";
-  const pages = [...block.matchAll(/"res:\/\/([^"]+)"/g)].map(([, rel]) =>
-    path.posix.normalize("sketches/core-loop/" + rel),
-  );
+  const pages = block
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const rel = /^\s*"res:\/\/([^"]+)",?\s*$/.exec(line)?.[1];
+      if (!rel)
+        throw new Error(`${CITATION_CASE} has a CITING entry it cannot read: ${line.trim()}`);
+      return path.posix.normalize("sketches/core-loop/" + rel);
+    });
   if (pages.length === 0) throw new Error(`${CITATION_CASE} has no CITING list`);
   return pages;
 }
