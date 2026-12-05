@@ -13,6 +13,7 @@ export const PACK_DIR = "sketches/core-loop/assets/music_ace";
 export const STEM_HASHES = "STEMS.sha256";
 export const FFPROBE = process.platform === "linux" ? "/usr/bin/ffprobe" : "ffprobe";
 export const NATIVE_LENGTH_TOL = 0.25;
+const PROBE_LIMIT_MS = 60_000;
 export const EPS = 1e-6;
 
 export function defaultRoots() {
@@ -38,11 +39,11 @@ export function parseStemHashes(text) {
   return entries;
 }
 
-export function probeSeconds(file) {
+export function probeSeconds(file, { timeout = PROBE_LIMIT_MS } = {}) {
   const r = spawnSync(
     FFPROBE,
     ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file],
-    { encoding: "utf8" },
+    { encoding: "utf8", timeout, killSignal: "SIGKILL" },
   );
   if (r.error || r.status !== 0) return null;
   const v = Number.parseFloat(r.stdout);
