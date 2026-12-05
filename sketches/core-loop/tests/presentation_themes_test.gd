@@ -128,6 +128,7 @@ const MEASURES := 3
 const RATIO_CAP := 0.21
 const RATIO_CAP_MAC := 0.226
 const ABSOLUTE_NOTE_MS := 80.0
+const PROC_STAT_TICK_MS := 10.0
 const REF_VOICES := 8
 const REF_BLOCKS := 1200
 const BLOCK := 735
@@ -209,7 +210,7 @@ func _cpu_ms() -> float:
 	var fields := line.substr(line.rfind(")") + 2).split(" ")
 	if fields.size() < 13:
 		return -1.0
-	return (float(fields[11]) + float(fields[12])) * 10.0
+	return (float(fields[11]) + float(fields[12])) * PROC_STAT_TICK_MS
 
 
 func _level(theme: int) -> MusicEngine:
