@@ -248,7 +248,7 @@ In one line each: world 1 is the runner, world 2 makes the set piece his, world 
 
 ## 5. The mecha
 
-**Body direction (A2-CRITIC, 2026-10-10; rewritten to the Hoberman mecha the same evening).** ROSTER-LOOK §0, the Hoberman mecha, is the live body (`ROSTER-LOOK.md:3`, `:11-15`), and this section follows it. Rivet's concept pictures are `artifacts/local/alpha/push/w13/concepts/codex/rivet/hero.png`, `chase.png` and `sheet.png`. The silhouette rule below holds and PILOTS.md restates it.
+**Body direction (A2-CRITIC, 2026-10-10; rewritten to the Hoberman mecha the same evening).** ROSTER-LOOK §0, the Hoberman mecha, is the live body, and this section follows it. Rivet's concept pictures are `artifacts/local/alpha/push/w13/concepts/codex/rivet/hero.png`, `chase.png` and `sheet.png`. The silhouette rule below holds and PILOTS.md restates it.
 
 ROSTER-LOOK §0.1 is the canon for the shared mecha. The lattice on Core is a fully expanded Hoberman sphere that tumbles with the roll. Its named Hub and Gap empties take the parts: modules clamp at hubs, and heft panels fill gaps. The WeaponRing under Pod stays level on its bearing collar and yaws to the aim. The cockpit Pod hangs upright on a two-axis gimbal and turns to the heading. It holds the seat, the controls and a seated, fully visible pilot. This section fills in Rivet's row of §0.2: the drill nose is a module filling the front gap, the twin exhaust stacks sit on gap brackets at the upper rear (rest pose at two upper rear hubs), the copper fins lie flat in the front lower gaps, and his twin laser barrels ride the weapon ring. The beam still leaves `DrillTip`.
 
