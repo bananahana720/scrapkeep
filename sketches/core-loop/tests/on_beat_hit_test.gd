@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Hitting on the beat pays in sound and look only (Andrew, Q10 "Sound only", 17 Oct 22:12Z):
-# through the real game, an on-beat hit fires the on-beat clap cue and a bigger comic word, deals
-# exactly what the same hit deals off the beat, and its own hit sound still plays on the
-# frame of the hit (inside the 5 ms contract), ahead of the stab. The beat clock is stood in
-# for by audio.beat_offset_hook, so this pins the decision, not the band's timing.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -13,7 +8,6 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Density := preload("res://src/presentation/density.gd")
 
 const STURDY_HP := 100000.0
-# 5 ms at the band's rate: the hit sound's budget from the hit.
 const HIT_BUDGET := int(0.005 * Harmony.RATE)
 
 var t := T.new("on_beat_hit_test")
@@ -62,16 +56,12 @@ func _run() -> void:
 			"%d samples" % row["hit_delay"])
 	t.check("the hit sound plays before the stab", on["hit_index"] >= 0 and on["hit_index"] < on["stab_index"])
 
-	# Once a beat: a second hit on the same beat adds no second stab.
 	audio.cue_log.clear()
 	var enemy := _target()
 	_game.combat.strike(enemy, "ram", 20.0)
 	t.check("a second hit on the same beat adds no second stab", _stabs(audio) == 0)
 	enemy.queue_free()
 
-	# A foe freed on the tick of its on-beat hit: the deferred word still runs and finds no one to
-	# stamp, where a typed parameter had Godot refuse the call with an ERROR line (kite_dive_stack's
-	# exit error under load).
 	audio._onbeat_at = -(1 << 40)
 	fx._last_word = -1.0e9
 	fx._word_seen.clear()
@@ -86,13 +76,11 @@ func _run() -> void:
 	t.eq("a foe freed on the hit's tick: the beat fact still arrives", fx.spawned.get("on_beat", 0) - beats_before, 1)
 	t.eq("a foe freed on the hit's tick: no word is stamped on it", fx.spawned.get("word_beat", 0) - words_before, 0)
 
-	# No music, no window: the beat never pays.
 	audio.beat_offset_hook = Callable()
 	t.check("with no band playing there is no beat", audio.beat_offset_s() == INF or audio.engine.mode == audio.MusicEngine.PLAY)
 	quit(t.verdict())
 
 
-# One ram on a fresh sturdy chaser: what it dealt and what the audio and words did.
 func _hit(audio, fx) -> Dictionary:
 	audio._last_start.clear()
 	audio._onbeat_at = -(1 << 40)

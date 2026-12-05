@@ -9,16 +9,6 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 
-# The 28 world 1 cues that played a shared stand-in until wave 44 (the world 1 done read's row
-# sound-own-recipes) each bake a sound of their own. For each: a recipe and a level no louder than
-# the stand-in it replaces, a bake that is not the fallback blip and does not clip, a length that
-# fits its moment, the row that names it now hearing it, and the right registry: the hazard warnings
-# are danger sounds, and the pitched cues follow the live key. The five hazard families' warnings
-# differ from each other and from the shared whistle. How any of it sounds is not judged here.
-# With OWN_SOUNDS_OUT set to an absolute folder, each cue is also written there as <id>.wav at its
-# bank level, for a listen.
-
-# id -> [the stand-in it replaces, the row that names it, shortest s, longest s]
 const OWN := {
 	"flood_falling_pure": ["threat_whistle", "WORLD_ROWS:flood_rising", 0.5, 1.4],
 	"fleet_falling_pure": ["threat_whistle", "WORLD_ROWS:fleet_inbound", 0.5, 1.4],
@@ -51,12 +41,9 @@ const OWN := {
 }
 const WARNINGS := ["flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss"]
-# Unpitched cues (noise, drums, sub drops): they need no key.
 const UNPITCHED := ["rock_grind_dust_hiss", "flood_drop", "lightning_strike", "rockfall_boom", "crater_crump_sub_boom",
 	"cracked_wall_crumble", "kest_snare_crack", "kest_blast_lift", "rivet_cymbal_choke"]
-# The loudest an own sound may reach at its bank level, measured between samples (4x oversampled), in dBTP.
 const TRUE_PEAK_DBTP := -1.5
-# The motif cues each class hears in its own motif, and the stand-in each replaced.
 const MOTIF_STANDINS := {"motif_accumulate": "beacon_hum", "motif_line": "line_bite", "motif_stinger": "special_fire"}
 const FAMILIES := ["flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure"]
 
@@ -98,7 +85,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# Wave 46 C2/C3/C4 own cues: Works sluice valve warning/open, Foreman's Kindness chime, Shift Boss quick-sync horn and shift-over sigh.
 const W46_OWN := {
 	"sluice_valve_warning": ["threat_whistle", "WORLD_ROWS:sluice_warning", 0.4, 1.2, true, true],
 	"sluice_valve_open": ["slam_boom", "WORLD_ROWS:sluice_open", 0.3, 0.85, false, false],
@@ -140,9 +126,6 @@ func _w46_own(tables: Dictionary, blip: int) -> void:
 	_t.check("the w46 loop ran over all 5", looped == W46_OWN.size() and looped == 5, str(looped))
 
 
-# Each class hears the three motif cues in its own motif: Rows resolves them through the class, the notes are the
-# class row's in Harmony.MOTIFS, and no two classes' versions bake the same. The stinger lands on the beat: it
-# reaches within 10 dB of its peak no later than the special_fire it replaced does (or 10 ms, if that is later).
 func _motifs() -> void:
 	var fire_attack := _attack_s(SfxBank.samples("special_fire"))
 	var looped := 0
@@ -169,7 +152,6 @@ func _motifs() -> void:
 	_t.check("the motif loop ran over 3 cues x 6 classes", looped == 18, str(looped))
 
 
-# The seconds until a bake first reaches within 10 dB of its peak.
 static func _attack_s(buf: PackedFloat32Array) -> float:
 	var peak := 0.0
 	for x in buf:
@@ -180,14 +162,12 @@ static func _attack_s(buf: PackedFloat32Array) -> float:
 	return 0.0
 
 
-# The sound's true peak at its bank level is at or under TRUE_PEAK_DBTP.
 func _true_peak_check(id: String) -> void:
 	var dbtp := linear_to_db(true_peak(SfxBank.samples(id)) * db_to_linear(SfxBank.trim_db(id)))
 	print("TRUEPEAK %s %.2f dBTP" % [id, dbtp])
 	_t.check("%s true peak is at or under %.1f dBTP" % [id, TRUE_PEAK_DBTP], dbtp <= TRUE_PEAK_DBTP, "%.2f dBTP" % dbtp)
 
 
-# A new cue is on every mix list its stand-in is on: crowd, danger, keyed, voice limit and gap.
 func _lists_check(id: String, standin: String) -> void:
 	var lost: Array = []
 	if standin in MixRows.CROWD_SOUNDS and not id in MixRows.CROWD_SOUNDS:
@@ -203,8 +183,6 @@ func _lists_check(id: String, standin: String) -> void:
 	_t.check("%s is on every mix list %s is on" % [id, standin], lost.is_empty(), "missing: %s" % [lost])
 
 
-# The largest magnitude between samples, read by 4x oversampling with a 16-tap Hann-windowed sinc. Only the
-# stretches near the loud samples are oversampled (a sample above a third of the peak, or its neighbour).
 static func true_peak(buf: PackedFloat32Array) -> float:
 	var top := 0.0
 	for x in buf:
@@ -231,7 +209,6 @@ static func true_peak(buf: PackedFloat32Array) -> float:
 	return out
 
 
-# Writes each cue at its bank level when OWN_SOUNDS_OUT names a folder.
 func _write() -> void:
 	var out := OS.get_environment("OWN_SOUNDS_OUT")
 	if out == "":

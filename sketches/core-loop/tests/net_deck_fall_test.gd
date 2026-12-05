@@ -6,11 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Deck := preload("res://tests/doubles/map_net_deck_double.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A fall below a declared net deck puts the ball on the deck with half its horizontal speed
-# and costs nothing: no player_died, no hp lost, the flow still in its stage. The control
-# puts the stage's own map back and drops the ball under the ground: today's rescue_point
-# rule still answers. Counted in physics frames; none reads the wall clock.
-
 var _t := T.new("net_deck_fall_test")
 var _game
 var _deaths := 0

@@ -1,14 +1,6 @@
 # smoke: solo timeout=300s
 extends SceneTree
 
-# VICTORY-SITES (perf lane, Dig entry): a world boss's victory starts the next world's first stage's activity sites,
-# where stages are built on workers, as a launch does for the next park stage (flight_sites_test). That stage is
-# entered from the arena with no launch, so its sites were built on the entry tick (about 5 ms of the Dig's, cloud,
-# 13 Nov 2026). Plays the park table headless through the real flow with SimClock.ticks off, as a played game:
-#   - the victory after stage 2 (world 1's last) builds stage 3's sites under a hidden, disabled holder;
-#   - entering stage 3 takes every one of them;
-#   - a victory that ends the run (a world 1 sitting at Brindle), and a bot run (SimClock.ticks), build nothing ahead.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -52,7 +44,6 @@ func _run() -> void:
 		waited += 1
 	_t.check("stage 3's ground is ready by the victory, as in play", terrain.is_ready(3), "%d ticks" % waited)
 
-	# As _on_boss_defeated opens it: the victory holds VICTORY_SECONDS before the next world's entry.
 	flow._victory_left = flow.VICTORY_SECONDS
 	flow._set_state(flow.VICTORY)
 	var holder = activities._ahead.get("holder")
@@ -74,7 +65,6 @@ func _run() -> void:
 	_t.check("the entry took every site the victory built", activities.last_entry_adopted == plan_size and activities.sites.size() == plan_size,
 		"adopted %d of %d, sites %d" % [activities.last_entry_adopted, plan_size, activities.sites.size()])
 
-	# A world 1 sitting (tuning final_world 1) ends won at Brindle: its victory builds nothing ahead, though stage 3 exists.
 	_game.tuning.set_option("final_world", "1")
 	_game.run.stage = 2
 	activities._on_flow_changed("victory")

@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Rule: world-one zones carry typed required slots; seeded optional placements
-# use their own sites, repeat for a seed, and never mutate authored map positions.
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
 const ZoneSeed := preload("res://src/world/zone_seed.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
@@ -80,7 +78,6 @@ func _check_fill(map) -> void:
 		"editing one returned dictionary changes neither the map nor later fills")
 
 
-# Hash raw authored positions, not just the adapter's output.
 func _position_hash(map) -> String:
 	var positions := {}
 	for id in ZoneSchema.REQUIRED + ZoneSchema.OPTIONAL + ["sites", "gate_slots"]:

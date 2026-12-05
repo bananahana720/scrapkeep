@@ -1,30 +1,9 @@
 extends SceneTree
 
-# How many places in the game's code name a world, a stage's map or a world boss outright,
-# outside the stage and world tables that own those facts. Each one is a place a new world
-# or stage has to be written into by hand (BACKLOG.md "World 1 and scaling backlog", SG-01).
-#
-# PINS is a ratchet, one count per file. The test fails when a file gains a site (move the
-# fact into a world or stage row instead, or raise the pin and say why in the commit), and
-# when a file loses one (lower the pin, so the number stays true). The total it prints is
-# the yardstick the scaling rows SG-02 to SG-08 bring down.
-#
-# What counts as a site, on code (comments are skipped):
-#   world_cmp       a world number compared with a world literal: world == 1, world_id <= 2
-#                   (a "has a world" guard such as world > 0 or world >= 1 is not a site)
-#   world_list      a loop over the world numbers written out: in [1, 2, 3]
-#   world_match     a match on a world number
-#   world_map       a world number keyed to a map or theme: {1: "spillway", 2: "dig"}
-#   boss_cmp        a world boss id compared with a literal: == "mind"
-#   map_id          a park map id, or the legacy "spillway" and "gorge", written as a string
-#   legacy_map_cmp  a legacy map id compared, or listed to compare: == "dig", in ["dig", "dig_deep"]
-#                   (these ids are also quest and key names, so only a comparison counts)
-
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
 const ROOT := "res://src"
-# The tables whose job is to hold these facts.
 const HOMES := ["res://src/core/worlds.gd", "res://src/core/alpha_defs.gd", "res://src/core/park_defs.gd",
 	"res://src/core/slice_defs.gd", "res://src/core/stage_defs.gd"]
 const PATTERNS := {
@@ -36,10 +15,6 @@ const PATTERNS := {
 	"map_id": "\"(park_dam|park_flume|park_pit|park_sinkhole|park_islands|park_crown|spillway|gorge)\"",
 	"legacy_map_cmp": "(==|!=)\\s*\"(reach|dig|dig_deep|highdraft|highdraft_crown)\"|\"(reach|dig|dig_deep|highdraft|highdraft_crown)\"\\s*(==|!=|in\\b)|\\[\\s*\"(reach|dig|dig_deep|highdraft|highdraft_crown)\"\\s*,",
 }
-# Counted on stage/alpha-w39 de79a4e6, 12 Nov 2026: 109 sites in 32 files. FX-22 (12 Nov) took
-# world_fx_specs.gd from 15 to 5 by dropping the unread "set" key from its spec rows: 99 sites. W1-31 (16 Nov) took
-# breather_rows.gd from 2 to 1 by removing the flume's breather row: 98 sites.
-# W48-W50 (25 Nov 2026): re-pinned after W2/W3 full-alpha breather/lock/pocket/story/work-order/variant rows landed (137 sites in 39 files).
 const PINS := {
 	"res://src/build/parts.gd": 1,
 	"res://src/combat/kest_kit.gd": 1,

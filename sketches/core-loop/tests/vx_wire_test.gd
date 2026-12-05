@@ -10,10 +10,6 @@ const Preset := preload("res://src/presentation/graphics_preset.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
-# VX-WIRE (wave 12-C): the shipped high carries set dressing and air motes while low carries none,
-# a world's depth fog survives an event view rebuild and clear, the Highdraft reads its exposure
-# and saturation from its look row, the Spillway and Highdraft rows name the Poly Haven sky, and
-# the capture switch leaves no Label or bubble visible.
 var _t := T.new("vx_wire_test")
 var _game
 
@@ -27,8 +23,6 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-# 2026-10-17 (one day per run): an open-sky stage's fog leans toward its time of day, so the colour
-# to keep is the stage look's (WorldLook.environment), not the bare world row's.
 func _fog_matches(label: String, row: Dictionary, stage: int) -> void:
 	var env: Environment = _game.ctx.terrain.environment
 	var view = _game.world.view
@@ -70,7 +64,6 @@ func _run() -> void:
 	await _frames(30)
 	var env: Environment = _game.ctx.terrain.environment
 
-	# 1. dressing and motes follow the preset switches.
 	var dressing = _game.presentation.set_dressing
 	_t.check("high boots set dressing and air motes", dressing != null and not dressing.find_children("DustMotes", "MultiMeshInstance3D", true, false).is_empty()
 		and not dressing.find_children("*", "MultiMeshInstance3D", true, false).is_empty())
@@ -80,26 +73,22 @@ func _run() -> void:
 	Preset.apply("high")
 	await _frames(5)
 
-	# 4. the sky rows.
 	_t.eq("Spillway row names the HDRI sky", WorldLook.ROWS[1].sky, "hdri")
 	_t.eq("Highdraft row names the HDRI sky", WorldLook.ROWS[3].sky, "hdri")
 	_t.eq("Dig keeps its dome", WorldLook.ROWS[2].sky, "dome")
 	_t.eq("Waking pit unchanged", WorldLook.ARENAS.waking.sky, "dome")
 	_t.eq("Mind unchanged", WorldLook.ARENAS.mind.sky, "own")
-	# 2026-10-17 (one day per run): the HDRI sky's material is the time-of-day sky shader over the panorama.
 	var material := env.sky.sky_material as ShaderMaterial if env.sky != null else null
 	var panorama: Texture2D = material.get_shader_parameter("panorama") if material != null else null
 	_t.check("stage 1 draws the cached HDRI sky", env.sky == PaletteMaterials.hdri_sky() and panorama != null and panorama.resource_path.ends_with(".hdr"))
 	_t.check("the HDRI sky is cached once", PaletteMaterials.hdri_sky() == PaletteMaterials.hdri_sky())
 
-	# 2. fog: the Spillway's, then the Dig's.
 	_fog_matches("Spillway", WorldLook.ROWS[1], 1)
 	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
 	await _frames(30)
 	_fog_matches("Dig", WorldLook.ROWS[2], _game.ctx.stages.first_of(2))
 	_t.check("the Dig keeps its dome", env.background_mode == Environment.BG_COLOR)
 
-	# 3. the Highdraft's own exposure and saturation come from its row.
 	var source := SourceScan.text(_t, "res://src/presentation/highdraft_scenery.gd")
 	_t.check("highdraft_scenery has no exposure or saturation literal", not source.contains('"tonemap_exposure": 1.05') and not source.contains('"adjustment_saturation": 1.15'))
 	var high_stage := 0
@@ -115,7 +104,6 @@ func _run() -> void:
 		_t.near("Highdraft saturation is the row's", env.adjustment_saturation, WorldLook.ROWS[3].saturation)
 		_t.check("Highdraft draws the HDRI sky", env.sky == PaletteMaterials.hdri_sky())
 
-	# 5. the capture switch.
 	var anchor := Node3D.new()
 	_game.add_child(anchor)
 	var prompt := WorldPrompt.new()
