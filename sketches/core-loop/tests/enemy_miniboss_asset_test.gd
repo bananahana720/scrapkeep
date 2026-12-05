@@ -12,13 +12,6 @@ const BASE_CONSTS := {
 	"CHARGE_LENGTH": 30.0, "CHARGE_WIDTH": 4.6, "CHARGE_TIME": 0.9,
 	"CHARGE_DAMAGE": 20.0, "CHARGE_SHOVE": 10.0, "WEAK_SECONDS": 2.4,
 }
-# Source-body hashes at fb33d4b protect every existing gameplay function. Re-pinned 2026-10-26 for
-# phase two (miniboss_phase_test): state_name, _physics_process, _land_slam, _open_weak_window. Re-pinned 2026-11-15 for PF-16 (body_run_warning_test):
-# _physics_process and _begin_attack each tell the lane where the body is (Telegraph.run_body), and
-# _check_charge reads the new HIT_REACH constant that run_body shares; the numbers are unchanged.
-# Re-pinned 2026-11-17 for MG-11 (boss_lead_line_test): _begin_attack aims the slam ring and the
-# charge lane through PackPressure.lead_aim, so a ball holding a line is led, and lands the slam only on
-# ground it can reach (_slam_spot); tells and sizes unchanged.
 const GAMEPLAY_HASHES := {
 	"state_name": "f531faa43d6baa25b8c72491cb73b3c8df3af4a435809860053cf94d086a6856",
 	"is_weak": "20e84d3101502a8331b833e1c201ef67fd3c48c74db4859292fcaa23dd44171f",

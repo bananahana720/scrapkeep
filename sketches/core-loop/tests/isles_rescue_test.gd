@@ -8,12 +8,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 
-# Tally's rescue on the park table (Andrew's "Rescue on the isles" and "Either path", 2026-10-17):
-# park_islands.json's rescue row stands tally_cage on stage 5 with Tally named as data; completing it
-# fires rescue_completed("isles") once, the profile earns isles_rescued and opens Tally once across a
-# retry, and the ledger path stays open beside it (pilot_locks_test GP5-5 runs both orders).
-# Every wait is counted in physics frames; none reads the wall clock.
-
 const STANDOFF := 6.0
 const HOLD_FRAMES := 60
 

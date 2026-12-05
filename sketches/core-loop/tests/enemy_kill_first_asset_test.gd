@@ -1,9 +1,4 @@
 extends SceneTree
-# Kill-first bodies (ENEMY-PRIORITY.md 4a): Splitter, its loose piece and Linker. Combat loads
-# them: src/combat/splitter.gd (BODY_GLB), src/combat/splitter_pod.gd (BODY) and
-# src/combat/linker.gd (MODEL). This checks the imported files those scripts read. Enemy budget, opaque vertex-colour surfaces with no
-# baked glow, the named meshes and sockets the behaviour is promised, and the floor and core
-# each recipe documents.
 
 const T := preload("res://tests/support/t.gd")
 const SPLITTER := "res://assets/models/world_one/enemy_splitter.glb"
@@ -23,7 +18,6 @@ func _load(path: String) -> Node3D:
 	return packed.instantiate() as Node3D if packed != null else null
 
 
-# Vertices in the scene root's space, per mesh name.
 func _points(scene: Node3D, name: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var mi := scene.find_child(name, true, false) as MeshInstance3D
@@ -54,9 +48,7 @@ func _budget(label: String, scene: Node3D, draws: int, slots: Array, recipe_tris
 			if mat != null:
 				seen.append(mat.resource_name)
 	print("%s: %d V / %d T / %d D" % [label, verts, tris, surfaces])
-	# The enemy class cap (assets/asset_budgets.json); each body recipe asserts its own.
 	t.check(label + " enemy budget", verts <= 19100 and tris <= 10000 and surfaces == draws)
-	# The tighter caps each recipe asserts on its own export.
 	t.check(label + " recipe tri cap " + str(recipe_tris), tris <= recipe_tris, str(tris))
 	if recipe_verts >= 0:
 		t.check(label + " recipe vert cap " + str(recipe_verts), verts <= recipe_verts, str(verts))
@@ -64,7 +56,6 @@ func _budget(label: String, scene: Node3D, draws: int, slots: Array, recipe_tris
 		t.check(label + " slot " + slot, slot in seen)
 
 
-# The exact clip set the recipe (kill_first_motion.py) exports, each with a real length.
 func _clips(label: String, scene: Node3D, expected: Array) -> void:
 	var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	t.check(label + " has an AnimationPlayer", player != null)
@@ -109,7 +100,6 @@ func _splitter() -> void:
 	var all := _points(scene, "SplitterBody")
 	all.append_array(_points(scene, "SplitterSeams"))
 	t.near("splitter floor", _floor(all), -1.35, 0.01)
-	# Shell: the seams, and the body above the waist strap and snouts (y > 0.3).
 	var core := 0.0
 	for p in _points(scene, "SplitterSeams"):
 		core = maxf(core, Vector2(p.x, p.z).length())
@@ -124,14 +114,12 @@ func _splitter() -> void:
 	t.check("splitter shell within 1.25", core <= 1.25, str(core))
 	t.check("splitter legs and snouts within 1.65", reach <= 1.65, str(reach))
 	t.check("splitter lamp top within 1.7", top <= 1.7, str(top))
-	# Three pods round the axis 120 degrees apart, pod a leading along -Z like the chaser.
 	var a := (scene.find_child("pod_a", true, false) as Node3D).position
 	var b := (scene.find_child("pod_b", true, false) as Node3D).position
 	var c := (scene.find_child("pod_c", true, false) as Node3D).position
 	t.check("pod a leads along -Z", a.z < -0.3 and absf(a.x) < 0.01)
 	t.near("pods 120 degrees apart", Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)), deg_to_rad(120.0), 0.01)
 	t.near("pods evenly spaced", absf(Vector2(b.x, b.z).angle_to(Vector2(c.x, c.z))), deg_to_rad(120.0), 0.01)
-	# Each pod socket's -Z (a piece's lead) points out from the ball, where that piece runs.
 	for name in ["pod_a", "pod_b", "pod_c"]:
 		var pod := scene.find_child(name, true, false) as Node3D
 		var lead := pod.basis * Vector3.FORWARD
@@ -182,7 +170,6 @@ func _linker() -> void:
 			core = maxf(core, Vector2(p.x, p.z).length())
 	t.check("linker post core within 1.1", core <= 1.1, str(core))
 	t.check("linker boom breaks the outline sideways (>= 3.5 m)", reach >= 3.5, str(reach))
-	# The dish turns on the rig's DishAim bone (the runtime's) and DishBrace (the clips').
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	var hinge := (scene.find_child("LinkerHinge", true, false) as Node3D).position
 	for bone in ["DishAim", "DishBrace"]:

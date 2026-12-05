@@ -245,12 +245,18 @@ test("catches hardcoded flash/pro model pins in .agents/skills/*/scripts/*.py", 
   }
 });
 
-test("enforces pstack@cursor-plugins registration and the four gh deny rules when .claude/settings.json exists", async () => {
-  const GH_DENY = [
+test("enforces pstack@cursor-plugins registration and every deny rule when .claude/settings.json exists", async () => {
+  const DENY = [
+    "Bash(git push --force*)",
+    "Bash(git push -f*)",
+    "Bash(git push * --force*)",
+    "Bash(git push * -f*)",
+    "Bash(git push * +*)",
+    "Bash(npm publish*)",
     "Bash(gh repo *)",
     "Bash(gh api *)",
-    "Bash(/opt/homebrew/bin/gh repo *)",
-    "Bash(/opt/homebrew/bin/gh api *)",
+    "Bash(*/gh repo *)",
+    "Bash(*/gh api *)",
   ];
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
@@ -269,7 +275,7 @@ test("enforces pstack@cursor-plugins registration and the four gh deny rules whe
     assert.ok(
       failRun.findings.some((f) => f.check === "settings" && f.message.includes("cursor-plugins")),
     );
-    for (const rule of GH_DENY) {
+    for (const rule of DENY) {
       assert.ok(
         failRun.findings.some(
           (f) => f.check === "settings" && f.message === `permissions.deny lacks ${rule}`,
@@ -285,7 +291,7 @@ test("enforces pstack@cursor-plugins registration and the four gh deny rules whe
           "cursor-plugins": { source: { source: "github", repo: "cursor/plugins" } },
         },
         enabledPlugins: { "pstack@cursor-plugins": true },
-        permissions: { deny: GH_DENY },
+        permissions: { deny: DENY },
       }),
     );
     const passRun = runCheck(repo);

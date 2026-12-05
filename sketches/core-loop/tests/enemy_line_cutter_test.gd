@@ -54,9 +54,6 @@ func _spawn():
 	return unit
 
 
-# Drive one throw by hand: commit, hold the ball in the ring, set the line state, and step until
-# the unit is back to roaming. The line flags are set again each frame so the frozen player's tick
-# cannot clear them before the landing.
 func _throw(unit, hooked: bool, gliding: bool, interrupt := false, height := 0.0) -> void:
 	unit._rest = 99.0
 	unit.next_attack = "line"
@@ -99,7 +96,6 @@ func _run() -> void:
 	facts.clear()
 	kit.line_end = ""
 
-	# A cut costs you only over a gap (design-v3/WORLD-ROSTERS.md): at ground height it grazes.
 	await _throw(unit, true, false)
 	t.check("over ground it only grazes", unit.throws == 1 and unit.cuts == 0 and unit.grazed == 1 and kit.hooked,
 		"throws %d cuts %d grazed %d hooked %s" % [unit.throws, unit.cuts, unit.grazed, kit.hooked])

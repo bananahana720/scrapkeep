@@ -8,11 +8,6 @@ const Registry := preload("res://tests/support/content_registry.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
-# Intro lines: the Warden's row plays when warden_sighted fires, before the fight, and clears
-# when warden_engaged fires; the boss's row plays when boss_arena_entered fires. Each plays once per run and zone, waits out an exchange and a
-# pause, and the registry keeps the rows on real zones with the boss their world owns. Every
-# boss has one threat line per pilot at its arena zone, and the pilot's line wins there.
-
 const ARENA_ZONES := {"brindle": "1-2", "waking": "2-2", "mind": "3-2"}
 
 const SETTLE_FRAMES := 12
@@ -24,7 +19,6 @@ var _frames := 0
 var _t := T.new("intro_lines_test")
 
 
-# The ball reaches the Warden's spot: flow's own sighting read, as its frame would run it.
 func _sight() -> void:
 	_game.flow._read_sighting(_game.flow._warden_at)
 
@@ -126,8 +120,6 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_next("warden")
 		"warden":
-			# A test's run has no opening: the cold open's card starts with the stage, and the
-			# hello and the Warden's line wait for a card (bubble_gives_way_test).
 			_game.presentation.flourish.stop_all()
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
@@ -157,8 +149,6 @@ func _physics_process(_delta: float) -> bool:
 			_t.check("interact dismisses the intro", _silent(), _bubble.text)
 			_game.events.boss_arena_entered.emit()
 			_t.check("arena entry twice in a run shows nothing", _silent(), _bubble.text)
-			# The arena's own beat would hold the Warden's line. Arena, then a sighting, is this
-			# test's order and not a run's.
 			_game.presentation.flourish.stop_all()
 			_sight()
 			_t.check("Reach Warden line shows at the sighting", _showing(reach_warden), _bubble.text)

@@ -109,7 +109,6 @@ func _geometry(drone: Node3D, pod: MeshInstance3D, sail: MeshInstance3D, chin: M
 	var core := _points(pod, drone, ["PodRoot"])
 	var radial := 0.0
 	for p in core:
-		# Suspension rods above the core are the specified visual overhangs.
 		if p.y <= 1.1001:
 			radial = maxf(radial, Vector2(p.x, p.z).length())
 	var core_box := _bounds(core)

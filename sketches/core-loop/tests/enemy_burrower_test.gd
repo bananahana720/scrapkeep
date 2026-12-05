@@ -61,8 +61,6 @@ func _attack() -> void:
 	unit.hp = 100000.0
 	unit._rest = 0.05
 	var frames := 0
-	# The ball sits still on the flat: a reset every tick would leave it ungrounded when the
-	# enemy reads it, and the floor rule wants a ball on the floor.
 	while unit.phase != unit.Phase.WARN and frames < 300:
 		await physics_frame
 		frames += 1
@@ -111,8 +109,6 @@ func _slam() -> void:
 	far.free()
 
 
-# The floor rule (design-v3/WORLD-ROSTERS.md): a ball on a bank, a wall or in the air is out of
-# its reach. It never starts on one, and a burst that finds the ball off the floor misses it.
 func _off_floor() -> void:
 	game.player.reset_to(ball)
 	await _frames(30)

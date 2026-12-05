@@ -3,10 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 
-# IN1: saved look settings keep the existing rates and radial deadzone by default;
-# sensitivity scales both stick axes and mouse look, while invert flips stick pitch only.
-# A real game boot applies the saved values. Storage stays in cleared test-only folders.
-
 var _game
 var _dir := "user://input-look-settings-%d" % OS.get_process_id()
 var _boot_dir := "user://test-%d" % OS.get_process_id()
@@ -77,7 +73,6 @@ func _store() -> void:
 	_near("existing volume survives", fresh.volumes.get("music", -1.0), 0.4)
 	_near("existing comfort survives", fresh.comfort.get("shake", -1.0), 0.3)
 	_report("existing binding survives", fresh.binding("cl_jump") == "key:G", fresh.binding("cl_jump"))
-	# Saving through the existing controls must keep the look values too.
 	fresh.set_volume("music", 0.6)
 	fresh.set_comfort("shake", 0.7)
 	var again = SettingsStore.new(_dir)
@@ -94,7 +89,6 @@ func _run() -> void:
 	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down"]:
 		_near("boot applies deadzone to %s" % action, InputMap.action_get_deadzone(action), 0.3)
 	_near("look deadzone leaves roll alone", InputMap.action_get_deadzone("cl_right"), 0.2)
-	# Reset keys recreates every action; the saved look deadzone must hold through it.
 	_game.reset_bindings()
 	for action in ["cl_look_left", "cl_look_right", "cl_look_up", "cl_look_down"]:
 		_near("reset keys keeps the deadzone on %s" % action, InputMap.action_get_deadzone(action), 0.3)

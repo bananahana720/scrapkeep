@@ -1,10 +1,5 @@
 extends SceneTree
 
-# W47-E3 foreman (Shift Boss) secondary: Overtime Sync Whistle (0.90 s twin steam blasts when
-# tethered ally drops < 50% HP) -> interrupting whistle shatters plating across entire tethered squad.
-# Verifies tell floor >= 0.60 s, Palette.HAZARD, AttackBudget + 0.2 s gap, priming injured ally on
-# completion, and full-squad plating + outer-plate shatter on interrupt (damage, knock, or kill).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -61,11 +56,9 @@ func _at(dx: float, dz: float) -> Vector3:
 func _run() -> void:
 	await _boot()
 
-	# 1. Tell floor invariant >= 0.60 s.
 	t.check("Overtime Sync Whistle warn >= 0.60 s", Foreman.OVERTIME_WARN >= 0.60, str(Foreman.OVERTIME_WARN))
 	t.near("Overtime Sync Whistle warn is 0.90 s", Foreman.OVERTIME_WARN, 0.90, 0.001)
 
-	# 2. Full-HP squad never triggers Overtime Sync Whistle.
 	_clear()
 	var b1 = game.combat.spawn_enemy("plated_brute", _at(28.0, -3.0))
 	var b2 = game.combat.spawn_enemy("plated_brute", _at(28.0, 3.0))
@@ -74,9 +67,7 @@ func _run() -> void:
 	await _frames(10)
 	t.eq("full-HP squad starts zero overtime whistles", [boss.overtime_whistles, boss.telegraph() != null], [0, false])
 
-	# 3. Ally drops < 50% HP -> obeys AttackBudget + 0.2 s gap, then starts 0.90 s Palette.HAZARD whistle.
 	chaser.hp = chaser.max_hp * 0.4
-	# Block inside 0.2 s gap first.
 	root.set_meta(AttackBudget.LAST_META, Engine.get_physics_frames())
 	root.set_meta(AttackBudget.VOLLEY_META, [-1, -999])
 	await _frames(2)
@@ -94,7 +85,6 @@ func _run() -> void:
 	t.check("whistle commits 0.90 s Palette.HAZARD ring",
 		tele != null and tele.color.is_equal_approx(Palette.HAZARD) and is_equal_approx(tele.warn_seconds, Foreman.OVERTIME_WARN))
 
-	# 4. Practiced payoff: interrupting whistle shatters plating & outer plates across ENTIRE tethered squad!
 	t.check("both brutes start plated with outer plates", b1.plating > 0.0 and b2.plating > 0.0 and b1.plates > 0 and b2.plates > 0)
 	boss.take_damage(Foreman.OVERTIME_INTERRUPT_DAMAGE)
 	t.eq("interrupt records once and releases AttackBudget",
@@ -107,7 +97,6 @@ func _run() -> void:
 	t.eq("overtime_interrupted reports full crew", shattered_lists.size() == 1 and shattered_lists[0].size() == 3, true)
 	_clear()
 
-	# 5. Uninterrupted 0.90 s whistle completes and primes the injured ally for an immediate strike.
 	var injured = game.combat.spawn_enemy("chaser", _at(28.0, 0.0))
 	injured._rest = 5.0
 	var lead = game.combat.spawn_enemy("foreman", _at(34.0, 0.0))

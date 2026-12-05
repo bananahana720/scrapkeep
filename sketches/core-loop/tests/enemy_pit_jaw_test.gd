@@ -4,9 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The pit jaw (design-v3/WORLD-ROSTERS.md): it sets under a ball on the floor, bites and holds
-# it there, passes under a ball that is off the floor, and dies to a slam on its open jaw.
-
 var game
 var t := T.new("enemy_pit_jaw_test")
 var ball := Vector3.ZERO
@@ -63,8 +60,6 @@ func _bite() -> void:
 	unit.hp = 100000.0
 	unit._rest = 0.05
 	var frames := 0
-	# The ball sits still on the flat: a reset every tick would leave it ungrounded when the
-	# enemy reads it, and the floor rule wants a ball on the floor.
 	while unit.phase != unit.Phase.WARN and frames < 300:
 		await physics_frame
 		frames += 1

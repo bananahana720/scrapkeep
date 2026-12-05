@@ -84,8 +84,6 @@ func _run() -> void:
 	t.check("LS-2 bloom live", unit.phase == unit.Phase.LIVE and unit.blooms == 1, "phase %s blooms %d" % [unit.state_name(), unit.blooms])
 	var hp_before: float = game.run.hp
 	var before: int = unit.lured_ticks
-	# 2026-10-04 (wave 10): the lure now gates on the committed wave's contains(), so the front
-	# reaches the parked ball later than the old 20-frame radius check; wait up to 120 frames.
 	for frame in 120:
 		_park()
 		await physics_frame
@@ -123,7 +121,6 @@ func _run() -> void:
 		"scatters %d phase %s" % [slow.scatters, slow.state_name()])
 	slow.free()
 	var front = _spawn()
-	# Each shove is judged against the wave's own contains() on the tick it lands.
 	var outside_hits := [0]
 	var inside_hits := [0]
 	front.hit_player.connect(func(_amount: float, _shove: Vector3):

@@ -1,10 +1,5 @@
 extends SceneTree
 
-# A walking crew turns its model to watch the ball, leans with its weight and steps instead of
-# sliding (enemy_gait.gd, W1-82); it notices a crewmate going down and the ball being hit (W1-85);
-# and its death pieces land (enemy_motion.gd, W1-86). All of it is on the model's pivot: the body's yaw and colliders do not
-# move, a commit snap leaves the model's heading continuous and closes within the wind-up, and a
-# headless run (tests, bots) or reduced motion keeps the old exact body.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -58,7 +53,6 @@ func _boot() -> void:
 func _spawn(kind: String, at: Vector3):
 	var enemy = _game.combat.spawn_enemy(kind, at)
 	enemy.hp = 100000.0
-	# Hold its attack so the whole read is the walk.
 	enemy._rest = 999.0
 	return enemy
 
@@ -75,7 +69,6 @@ func _heading(enemy: Node3D) -> float:
 	return enemy.rotation.y + enemy._gait.yaw()
 
 
-# The module alone: the turn rate, a commit snap kept continuous and closed, reduced motion.
 func _unit() -> void:
 	EnemyMotion.headless_idle = true
 	var body := Node3D.new()
@@ -85,7 +78,6 @@ func _unit() -> void:
 	for i in 10:
 		gait.aim(2.0)
 		gait.step(dt, body, Vector3.ZERO, 0.6)
-	# A wind-up drops a glance and holds its heading; it never snaps back to the body.
 	var wound := EnemyGait.new()
 	for i in 10:
 		wound.aim(1.0)
@@ -101,7 +93,6 @@ func _unit() -> void:
 		gait.aim(1.0)
 		gait.step(dt, body, Vector3.ZERO, 0.6)
 	_t.check("reaches its aim", absf(gait.yaw() - 1.0) < 0.001, "%.3f rad" % gait.yaw())
-	# The commit faces the led aim, half a radian past where the model was watching.
 	body.rotation.y = 1.5
 	gait.committed()
 	gait.step(dt, body, Vector3.ZERO, 0.6)
@@ -145,7 +136,6 @@ func _unit() -> void:
 		lifted = maxf(lifted, gait.turn.origin.y)
 	_t.check("a knocked or falling body does not step", lifted == 0.0, "peak lift %.3f m" % lifted)
 	Comfort.reduced_motion = false
-	# W1-85: a glance takes the look from the aim for a beat; a hop is a small cheer.
 	var aimed := gait.yaw()
 	gait.glance(aimed + 1.5)
 	for i in 20:
@@ -169,7 +159,6 @@ func _unit() -> void:
 	body.free()
 
 
-# A headless run keeps the exact body: the pivot carries nothing while the crew walks.
 func _headless_off() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var enemy = _spawn("hooker", ball + Vector3(30.0, 2.0, 0.0))
@@ -181,7 +170,6 @@ func _headless_off() -> void:
 	enemy.free()
 
 
-# The real crew on the slice: it turns its model to the ball while it walks, and only the pivot moves.
 func _walking() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var enemy = _spawn("hooker", ball + Vector3(30.0, 2.0, 0.0))
@@ -203,8 +191,6 @@ func _walking() -> void:
 	await _lands(enemy)
 
 
-# W1-85: the crew reads the bus. A crewmate down nearby turns its head and flinches it without
-# the hit clip; the ball taking a hit makes it hop.
 func _notices(enemy) -> void:
 	var bus = enemy._reaction_bus
 	enemy._react_row = {}
@@ -212,7 +198,6 @@ func _notices(enemy) -> void:
 	var turned: bool = enemy.phase != enemy.Phase.ROAM or enemy._gait._glance_left > 0.0
 	_t.check("a crewmate down nearby turns its head and flinches it", turned and not enemy._react_row.is_empty(),
 		"phase %d, glance %.2f s, reaction %s" % [enemy.phase, enemy._gait._glance_left, enemy._react_row])
-	# A reaction already playing keeps playing, and a notice never plays the hit clip.
 	await physics_frame
 	var running: Dictionary = enemy._react_row
 	var age: float = enemy._react_time
@@ -220,7 +205,6 @@ func _notices(enemy) -> void:
 	var clip: String = enemy._clips.clip if is_instance_valid(enemy._clips) else ""
 	_t.check("a notice never cuts a running reaction or plays the hit clip", enemy._react_row == running and enemy._react_time == age and clip != "hit",
 		"reaction age %.3f -> %.3f, clip %s" % [age, enemy._react_time, clip])
-	# The ball slips an attack that just struck: that crew lurches after it.
 	var phase: int = enemy.phase
 	enemy.phase = enemy.Phase.LIVE
 	enemy._react_row = {}
@@ -236,14 +220,12 @@ func _notices(enemy) -> void:
 	await physics_frame
 
 
-# W1-86: a grounded crew's death pieces fall to the floor it stood on, bounce, rest, then go.
 func _lands(enemy) -> void:
 	_t.check("the crew stands on the floor", enemy.is_on_floor())
 	var parent: Node = enemy.get_parent()
 	var count := parent.get_children().filter(func(n): return n.name.begins_with("DeathScatter")).size()
 	var paint: StandardMaterial3D = enemy._material
 	var rest: Color = enemy._base_color
-	# The ball's killing hit flashes the body the tick it dies.
 	enemy.flash()
 	enemy._update_flash(1.0 / 60.0)
 	enemy.take_damage(enemy.hp + 1.0)
@@ -269,7 +251,6 @@ func _lands(enemy) -> void:
 		for piece in live._pieces:
 			var mi: Node3D = piece.node
 			var floor_y: float = live.floor_at(mi)
-			# A piece thrown up from under the ground may rise through it; a falling one never sinks.
 			if mi.position.y < floor_y - 0.001 and (piece.velocity as Vector3).y <= 0.0:
 				under += 1
 			elif is_equal_approx(mi.position.y, floor_y) and (piece.velocity as Vector3).y == 0.0:
@@ -278,8 +259,6 @@ func _lands(enemy) -> void:
 	_t.check("the rest still ends", ref.get_ref() == null, "%d ticks" % ticks)
 
 
-# Only a walking crew's death lands, and only where pieces move at all: an airborne kind, reduced
-# motion and a headless run keep the old in-air scatter (W1-86 review).
 func _grounding() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)

@@ -1,14 +1,5 @@
 extends SceneTree
 
-# The prop crew (roster_dig.gd, design-v3/WORLD-ROSTERS.md) in the real game:
-# - the roster builds it and it never attacks on its own;
-# - it walks to the middle of its pack, not to the ball;
-# - a bolt leaves the prop standing; a ram knocks it out and the roof comes down one
-#   committed INSTANT disc later, crushing its pack and the crew if it is still under;
-#   the first crush reveals its codex entry;
-# - the roof hits a ball on the floor under it, through combat's player-hit path;
-# - a ram that kills the crew outright still brings the roof down on its pack.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -84,7 +75,6 @@ func _run() -> void:
 	await _boot()
 	t.check("the roster builds the prop crew", game.combat.fleet.makes("prop_crew"))
 
-	# It walks to its pack, never at the ball.
 	var crew = _spawn("prop_crew", Vector3(30.0, 0.0, 0.0))
 	var mates := [_spawn("drill_crew", Vector3(42.0, 0.0, 8.0)), _spawn("drill_crew", Vector3(44.0, 0.0, -6.0))]
 	await _frames(2)
@@ -98,7 +88,6 @@ func _run() -> void:
 	t.eq("the crew never warns on its own", crew.warned, 0)
 	t.check("the prop stands", crew.prop_up)
 
-	# A bolt leaves the prop; a ram knocks it out and the roof falls.
 	crew.on_struck("bolt", "", {})
 	t.check("a bolt leaves the prop standing", crew.prop_up)
 	for i in mates.size():
@@ -124,7 +113,6 @@ func _run() -> void:
 	_clear()
 	await _frames(2)
 
-	# The ball on the floor under the roof is hit; through combat, so it scales like any enemy hit.
 	game.player.reset_to(ball)
 	await _seconds(1.0)
 	crew = _spawn("prop_crew", Vector3(8.0, 0.0, 0.0))
@@ -143,7 +131,6 @@ func _run() -> void:
 	_clear()
 	await _frames(2)
 
-	# A ram that kills the crew outright still brings the roof down.
 	crew = _spawn("prop_crew", Vector3(30.0, 0.0, 0.0))
 	var mate = _spawn("burrower", Vector3(31.5, 0.0, 1.0))
 	await _frames(2)

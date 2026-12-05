@@ -5,14 +5,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Every Fleet counter that holds the ball, one at a time against a ball at rest (the
-# netcaster's ball is lifted into the air just before its field goes live):
-# - its warning is a committed telegraph in the Fleet voice with its own tag, and the
-#   hold starts no sooner than the full warning after it;
-# - the hold goes through the holds node (hold_started on the bus);
-# - the player's own action (boost, jump or smash, the first the row lists) breaks it
-#   on the next tick with hold_broken, the refund, and the unit's tool spent.
-
 const HOLDERS := ["mag_trapper", "hooker", "netcaster", "bola_thrower", "winch_drone", "gyro_jammer", "swatter",
 	"ramp_flipper", "catch_trap"]
 const OWN_ACTIONS := ["boost", "jump", "smash"]
@@ -96,8 +88,6 @@ func _on_held(kind: String) -> void:
 		"telegraph voice %s, tag %s (row tag %s)" % [_voice, _tag, row["tag"]])
 	_report(kind + " through the door", _started > 0, "%d hold_started facts" % _started)
 	if kind == "netcaster":
-		# The net catches only in the air, so its live ring keeps off the ground scorch (ruling
-		# #241 6347013047 section 4); threat_grammar_test plants the same ring without "air".
 		var field: Dictionary = _unit.telegraph().descriptor()
 		var scorch := Color(Palette.HAZARD.lerp(Palette.CHARCOAL, Threat.LIVE_SCORCH), Threat.LIVE_SCORCH_ALPHA)
 		var tint := Threat.fill_tint(field)

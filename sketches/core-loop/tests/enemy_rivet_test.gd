@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
-# Rivet's sprint ignores every hold (DESIGN-V2 section 10.2): every holding counter
-# that can reach a grounded ball stands round Rivet while his sprint runs, and each one
-# that fires is refused at the crowd-control door (cc_ignored with its mechanic) with
-# no hold taken. Then the sprint stops and the same field holds him: the control.
-
 const HOLDERS := ["mag_trapper", "hooker", "bola_thrower", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper",
 	"catch_trap"]
 const RING := 9.5

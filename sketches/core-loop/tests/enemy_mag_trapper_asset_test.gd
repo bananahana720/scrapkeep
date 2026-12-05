@@ -4,12 +4,8 @@ const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# C12's original 1,200 triangle / four-draw limit gains two draws when WG splits
-# the top disc's paint and core surfaces. Triangle and opacity bounds stay fixed.
-# Collider, pit, hold, timing and damage-side values remain the pre-dressing contract.
-const CEILING_T := 5200  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
-const CEILING_D := 6 # Independent top disc adds two surfaces; geometry stays unchanged.
-# The live assembly adds MagTopLink, the mast from the stack to the lifted disc (PC): one more draw than the asset.
+const CEILING_T := 5200
+const CEILING_D := 6
 const LIVE_CEILING_D := 7
 const CORE_EMISSION := 0.6
 const BASE_CONSTS := {
@@ -131,9 +127,6 @@ func _run() -> void:
 	_check(live["tris"] <= CEILING_T and live["draws"] <= LIVE_CEILING_D, "live assembly %d T / %d D within %d / 7" % [live["tris"], live["draws"], CEILING_T])
 	_check(not live["alpha"], "live assembly has no alpha")
 
-	# The hazard cores glow at 0.6, read from the live material; a hit through the existing
-	# event (enemy.flash()) changes the disc-bearing material's colour for the flash window,
-	# then the rest look returns.
 	var discs: MeshInstance3D = trapper.find_child("MagDiscs", true, false)
 	_check(discs != null and discs.mesh.get_surface_count() == 2, "MagDiscs has two surfaces (discs, cores)")
 	if discs != null:
@@ -166,7 +159,6 @@ func _run() -> void:
 			trapper._update_flash(0.02)
 			_check(other_disc != disc_mat and not other_disc.emission_enabled, "a hit on one trapper leaves another's discs alone")
 
-	# E05 e05_stack_hoist retains two discs while the top disc is thrown.
 	var stack: Node3D = trapper.find_child("MagStack", true, false)
 	var top: Node3D = trapper.find_child("MagTopDisc", true, false)
 	_check(stack != null and top != null, "MagStack and independent MagTopDisc exist")

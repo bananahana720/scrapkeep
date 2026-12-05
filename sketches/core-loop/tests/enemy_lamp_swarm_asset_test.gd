@@ -1,12 +1,9 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Lamp := preload("res://src/combat/lamp_swarm.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_lamp_swarm.glb"
-# 2026-11-25 (W48-COMBAT): re-pinned _commit, _go_live, _live, on_struck for Flash-Focus Beam secondary attack.
 const BASE_FUNCTIONS := {
 	"_configure": "f01911b7165177239f958af9bde28082fffba3b94b77af3e151f08d74bcbcf1a",
 	"_lamp_rest": "b5089114393a2c564ef22e2d7b195ed18258800560c1b0c5dff80ded0ede4f18",
@@ -61,7 +58,6 @@ func _spawn() -> Node3D:
 
 
 func _run() -> void:
-	# ResourceLoader.exists avoids a missing-path engine error while still failing loud.
 	var exists := ResourceLoader.exists(GLB)
 	t.check("GLB exists", exists, GLB)
 	if not exists:
@@ -115,7 +111,6 @@ func _run() -> void:
 
 
 func _check_core(mi: MeshInstance3D) -> void:
-	# Weld colour/normal seams, then measure the largest connected shell, the hull.
 	var a := mi.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -152,7 +147,6 @@ func _check_core(mi: MeshInstance3D) -> void:
 				if not seen.has(next):
 					seen[next] = true
 					pending.append(next)
-		# The core is the tallest piece; polished heads can carry more vertices than it.
 		var low := INF
 		var high := -INF
 		for p in group:
@@ -231,7 +225,6 @@ func _check_base(unit: Node3D) -> void:
 	for name in BASE_FUNCTIONS:
 		var block: String = "func " + name + source.get_slice("func " + name, 1).get_slice("\n\n", 0)
 		t.check("base gameplay " + name, block.strip_edges().sha256_text() == BASE_FUNCTIONS[name])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 
 
 func _check_pose(unit: Node3D) -> void:

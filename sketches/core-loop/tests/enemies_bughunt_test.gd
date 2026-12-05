@@ -1,10 +1,5 @@
 extends SceneTree
 
-# BUGFIX-COMBAT-B (wave 12-F, 2026-10-09): the hunter's enemy-file findings, each a check that
-# failed on eb87cb8.
-# F007 Rivet's wear trail keeps the sub-unit remainder of wear: two halves leave one patch.
-# F008 The miniboss steps and poses with a null or a freed target and raises no script error.
-# F012 A swatter body mesh with no fleet_paint surface builds without an engine index error.
 const Game := preload("res://src/game.gd")
 const WearTrail := preload("res://src/combat/wear_trail.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")

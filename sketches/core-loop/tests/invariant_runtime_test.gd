@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Runtime guards from the invariants pass (2026-11-08), on the real dam stage of the park table:
-# a NaN shove reads as rest, a ball whose position went non-finite goes back to the stage
-# entry instead of being teleported to NaN every tick, and combat finds its stage director.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

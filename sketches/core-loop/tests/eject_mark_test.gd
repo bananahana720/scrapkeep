@@ -7,15 +7,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W1-107: Brindle's eject draws a ground mark where the scooter lands, committed through the
-# shared Hazard code. It appears on the step the cue sounds (boss_attack_telegraphed "eject"),
-# warns for EJECT_FLIGHT, goes live on the step the scooter lands, and covers the catch circle
-# (SCOOTER_TOUCH around the landing point). The eject's numbers do not move: the landing step,
-# the phase, the events, and no damage to the ball standing inside the mark.
-# Evidence limit: committed geometry and timings headless, not a rendered still.
-
 const DT := 1.0 / 90.0
-# Measured on the unchanged code (the run's own numbers, see the report).
 const BASE_LAND_TICKS := 226
 const BASE_CUES := 1
 
@@ -66,7 +58,6 @@ func _run() -> void:
 			"%s vs %s" % [mark.centre, land_at])
 		t.check("mark radius is the catch circle", is_equal_approx(float(d["r_out"]), Rules.SCOOTER_TOUCH) and float(d["r_in"]) == 0.0,
 			"r %s..%s" % [d["r_in"], d["r_out"]])
-		# The mark's contains() against the catch rule, probed around the landing point.
 		var probes := 0
 		var mismatches := 0
 		for i in 16:
@@ -78,7 +69,6 @@ func _run() -> void:
 					mismatches += 1
 		t.check("mark contains matches the catch rule", probes == 64 and mismatches == 0, "%d probes, %d mismatches" % [probes, mismatches])
 
-	# Fly the scooter with the ball resting inside the mark.
 	Harness.put_ball(game, land_at + Vector3(1.0, 0.3, 0.0))
 	var ticks := 0
 	var mark_every_tick := true

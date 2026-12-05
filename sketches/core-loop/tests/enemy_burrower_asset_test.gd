@@ -6,7 +6,6 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
 const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVisor", "Exhaust",
 	"BurrowMarker", "MarkerWorkingLip", "burrow_root", "nose_forward", "marker_center", "lane_origin"]
-# 2026-11-25 (W48-COMBAT): re-pinned _commit, _go_live, _on_end, _on_slammed for Wall-Skim Eruption secondary attack.
 const GAMEPLAY := {
 	"setup": "384e4992a7096daa0b6843767cd1a0c25483c29222eb2929931aad54de7428e9",
 	"_configure": "6fb461ab724a89e299b4929526b6afdac9bf4c46056bd1a996438f8c5ebb1c81",
@@ -17,8 +16,6 @@ const GAMEPLAY := {
 	"_on_end": "4b5c7390967b4478dcb887967e11dfa25dd49a8ad277c44a0d93d9813166abb4",
 	"_on_slammed": "6cdbd3a8dc29544ff19c363c56926084e1c041c57d62b00d25d9138e7847eb05",
 }
-# 2026-10-17 (world rosters, design-v3/WORLD-ROSTERS.md): the lunge lane became a floor burst
-# under a ball on the floor, so the gameplay pins and constants moved with it.
 const CONSTANTS := {"HP": 45.0, "BURST_RADIUS": 2.6, "MARKER_RADIUS": 1.6, "BURST_DAMAGE": 10.0,
 	"POP": 9.0, "SHOVE": 3.0, "SINK": 3.0, "TUNNEL_SPEED": 4.5, "WARN": 1.0, "BURST_REACH": 18.0}
 var t := T.new("enemy_burrower_asset_test")

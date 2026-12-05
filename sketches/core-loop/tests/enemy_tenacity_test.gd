@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# Tenacity bounds every chain (DESIGN-V2 section 10.3):
-# 1. The clock. Two holds from two sources, back to back, are cut when their sum reaches
-#    1.8 s inside 4 s; the ball is then immune for 2.5 s (a catch is refused and the
-#    neutral bracket flickers), and holds again after. Holds 4 s apart never sum.
-# 2. A tagged pack. The director's "grounded" pair, a mag trapper and a bola thrower,
-#    against a ball at rest: the pit holds, the bola wraps the held ball, both are cut
-#    by tenacity together, and nothing holds the ball through the immunity.
-
 const TICK := 1.0 / 60.0
 
 var _game

@@ -7,10 +7,6 @@ const Splitter := preload("res://src/combat/splitter.gd")
 const Pod := preload("res://src/combat/splitter_pod.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Splitter (roster_specials.gd, src/combat/splitter.gd): it chases the ball and buds fuse
-# pods (splitter_pod.gd) with a tell, up to its cap; each pod chases, fuses and blows up. How
-# the Splitter dies decides whether it pops into more pods.
-
 var game
 var t := T.new("enemy_splitter_test")
 var ball := Vector3.ZERO
@@ -60,8 +56,6 @@ func _pods() -> Array:
 	return get_nodes_in_group("enemy").filter(func(e): return String(e.kind) == "splitter_pod" and not e.is_dead())
 
 
-# Kills a fresh Splitter `at_range` metres from the ball with one hit of `kind`, then waits
-# out the seam flare. Returns [split meta, pods standing].
 func _kill(kind: String, at_range: float) -> Array:
 	_clear()
 	game.player.reset_to(ball)
@@ -82,7 +76,6 @@ func _run() -> void:
 	t.eq("roster row is kill-first", Roster.row("splitter").get("priority", ""), "kill_first")
 	t.check("chassis column is sound", Roster.chassis_problems(Roster.row("splitter")).is_empty())
 
-	# It chases: a Splitter 20 m out closes in.
 	var splitter := _spawn(Vector3(20.0, 0.0, 0.0))
 	t.eq("spawned as a splitter", String(splitter.kind), "splitter")
 	var told := []
@@ -92,13 +85,11 @@ func _run() -> void:
 	var now: float = Vector2(splitter.global_position.x - ball.x, splitter.global_position.z - ball.z).length()
 	t.check("it chases the ball", now < start - 5.0, "%.1f to %.1f m" % [start, now])
 
-	# It buds: the tell fires on the flare's first frame, and one pod follows.
 	await _frames(int((Splitter.POP_DELAY + 0.1) * Engine.physics_ticks_per_second) + 20)
 	t.check("tells before its first bud", not told.is_empty() and told[0] == ["tell", 0], str(told))
 	t.eq("first bud is one pod", splitter.buds, 1)
 	t.eq("the pod stands", _pods().size(), 1)
 
-	# It keeps budding up to its cap, and no further while those stand.
 	var pods := _pods()
 	for pod in pods:
 		pod.hp = 99999.0
@@ -112,7 +103,6 @@ func _run() -> void:
 	t.eq("buds stop at the cap", _pods().size(), Splitter.POD_CAP)
 	t.eq("one tell per bud", told.size(), splitter.buds)
 
-	# A pod chases, lights its fuse ring, hits a ball inside it and is spent.
 	_clear()
 	game.player.reset_to(ball)
 	var pod: Node3D = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(ball.x + 12.0, ball.z, 1.2))
@@ -132,7 +122,6 @@ func _run() -> void:
 	t.check("the pod is spent by its blast and pays nothing", gone[0] and ring_at_hit == [0], str(ring_at_hit))
 	t.check("a spent pod crumbling is no kill", game.run.kills == kills_before, "%d kills, %d before" % [game.run.kills, kills_before])
 
-	# A ball that leaves the ring during the fuse is not hit.
 	_clear()
 	game.player.reset_to(ball)
 	pod = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(ball.x + 12.0, ball.z, 1.2))
@@ -148,12 +137,10 @@ func _run() -> void:
 	t.check("a ball out of the ring is not hit", hits.is_empty(), str(hits))
 	t.check("rolling out is the codex trick", game.combat.discovered.has("fuse_pod"))
 
-	# Rammed at ground level it pops into three pods after the seam flare.
 	var rammed := await _kill("ram", 2.5)
 	t.check("a ram splits it", rammed[0] == true, str(rammed))
 	t.eq("a ram leaves three pods", rammed[1], Splitter.SPLIT_PODS)
 
-	# A stage reset during the seam flare takes the flare with it: no pods pop into the retry.
 	_clear()
 	game.player.reset_to(ball)
 	var doomed := _spawn(Vector3(2.5, 0.0, 0.0))
@@ -165,7 +152,6 @@ func _run() -> void:
 	t.eq("a reset mid-flare pops nothing", _pods().size(), 0)
 	t.eq("and leaves no flare", get_nodes_in_group(Splitter.PENDING).size(), 0)
 
-	# A close shot splits it too; a stomp, a slam or any hit from 15 m kills it clean.
 	var close := await _kill("arc", 6.0)
 	t.check("a close shot splits it", close == [true, Splitter.SPLIT_PODS], str(close))
 	for kind in ["stomp", "slam"]:

@@ -1,10 +1,6 @@
 # smoke: solo (builds the ending fly-over twice)
 extends SceneTree
 
-# Rule (src/ui/ending_sequence.gd, unit ST3): world k's fly-over shows world k's two ENDING lines
-# in order, the credits show close then sign, and the Dig fly-over carries built Dig scenery
-# even when the run never entered the Dig. Every ENDING line is at most 14 words.
-
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
@@ -12,7 +8,6 @@ const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
 const MAX_WORDS := 14
-# Each world's first line names what that world's win left behind.
 const ANCHORS := {1: "Brindle", 2: "Waking", 3: "Mind"}
 
 var _t := T.new("ending_copy_test")
@@ -44,7 +39,6 @@ func _run() -> void:
 	_finish()
 
 
-# Fresh run that visits the given stages, then wins; the Dig fly-over must show the stage's rig.
 func _dig_case(visit: Array, want_stage: int, deep: bool) -> void:
 	await _boot()
 	await _frames(2)
@@ -69,7 +63,6 @@ func _boot() -> void:
 	await _frames(5)
 	_game.bot_driven = false
 	_game.ctx.calm = true
-	# The fly-over is the ending when the crater lap cannot place (flow._begin_ending); victory_lap_test owns the lap.
 	_game.flow.victory_lap = false
 	_game.flow.press_start()
 	_game.flow.choose_class(1)

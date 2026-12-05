@@ -4,16 +4,6 @@ const Game := preload("res://src/game.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Linker := preload("res://src/combat/linker.gd")
 
-# The Linker (src/combat/linker.gd; ENEMY-PRIORITY.md 4 lever 7c), against a ball at rest in a
-# calm stage 1:
-# - it links the heaviest enemy in reach, walks to the seat behind it and braces: special_tell
-#   "tell" fires on the brace frame, once, and it never warns, holds or takes an attack slot;
-# - braced, a hit from the ball's side deals nothing and publishes strike_deflected; a stomp
-#   over the top lands, and so does a hit from behind before the dish has turned round;
-# - a bolt on the cable cuts it for good and the partner takes hits again;
-# - a harpoon bite on a second Linker cuts its cable too; a Linker whose partner dies links
-#   the next one; a dead Linker leaves nothing guarded.
-
 const TICK := 1.0 / 60.0
 const LIMIT := 10.0
 
@@ -50,13 +40,8 @@ func _physics_process(delta: float) -> bool:
 	if _game.flow == null:
 		return false
 	_clock += delta
-	# The ball stays at rest where the test put it: world 1's chasers run 9 m/s since wave 37
-	# (ChallengeDials.CHASER_SPEED_W1, ruling cu), so a chaser reaches a still ball and lunges it
-	# downhill, and the partner then walks after it faster than a Linker can seat.
 	if _step > 0:
 		_game.player.reset_to(_held)
-		# Picking up scrap rebuilds the hull ceiling from the class (build.gd _on_scrap_collected), which drops the
-		# test's deep hull back to 100, and the dam's chasers hit twice as hard since wave 37 (MOBS_DAMAGE_W1).
 		if _game.run.max_hp < 99999.0:
 			_game.run.set_max_hp(99999.0)
 	if is_instance_valid(_linker) and (_linker.telegraph() != null or _linker.warned > 0):
@@ -70,7 +55,6 @@ func _physics_process(delta: float) -> bool:
 		2:
 			_check_guard()
 		3:
-			# Behind the partner: the dish still faces where the ball was.
 			if _clock > 0.05:
 				_check_flank()
 		4:
@@ -158,10 +142,6 @@ func _check_guard() -> void:
 	var ram := _strike(_brute, "ram", 20.0)
 	_report("dish blocks the front", bolt == 0.0 and ram == 0.0 and _deflected == deflected + 2,
 		"bolt removed %.1f, ram removed %.1f, deflected %d" % [bolt, ram, _deflected - deflected])
-	# The stomp's punch (52 at heft 1.0) sits just under the brute's plating (54), and the scrap
-	# the ball has rolled over by now moves heft a few percent either way. Over the plating the
-	# hit pops the brute's plate and removes nothing: that landed too. A stomp the dish took
-	# would do neither.
 	var plates: int = _brute.plates
 	var stomp := _strike(_brute, "stomp", 20.0)
 	_report("over the top lands", stomp > 0.0 or _brute.plates < plates,
@@ -212,7 +192,6 @@ func _check_harpoon() -> void:
 	_report("harpoon bite cuts the cable", _linker.cut and _linker.cut_by == "harpoon" and _combat.guard_of(partner) == null,
 		"cut %s by %s" % [_linker.cut, _linker.cut_by])
 	_linker.take_damage(99999.0)
-	# A fresh Linker on the brute, then the brute dies: it links the lobber next.
 	_linker = _spawn("linker", Vector3(0.0, 0.0, 2.0))
 	_brute.take_damage(99999.0)
 	_next()
@@ -225,7 +204,6 @@ func _check_relink() -> void:
 	_report("a dead linker guards nothing", _combat.guard_of(_lobber) == null and _combat._guards.is_empty(),
 		"%d guards left" % _combat._guards.size())
 	_report("never warns or attacks", not _warned_ever, "a telegraph seen: %s" % _warned_ever)
-	# Two Linkers beside one heavy partner and one light one: only one may hold the heavy one.
 	_place(_ball_at)
 	_drill = _spawn("plated_brute", Vector3(0.0, 0.0, 12.0))
 	_spawn("chaser", Vector3(6.0, 0.0, 14.0))

@@ -98,7 +98,6 @@ func _samples() -> void:
 		"progress 0, 0.5, 1: [travel m, nose deg, fin flare deg] %s; rest %s; monotonic %s" % [values, rests, monotonic])
 	_t.check("WC-2 range", values[2][0] >= 0.35 and values[2][2] >= 25.0,
 		"body %.6f m; hinged fin %.3f deg relative to body (enemy space)" % [values[2][0], values[2][2]])
-	# PC-2: head-on the 18 degree brace hid in the silhouette; the rear-up now travels 0.762 m and pitches 42 degrees.
 	_t.check("PC-2 rear-up travel", absf(values[2][0] - 0.7616) < 0.001 and absf(values[1][0] - 0.3808) < 0.001
 		and absf(values[2][1] - 42.0) < 0.001 and absf(values[1][1] - 21.0) < 0.001,
 		"travel %.4f m and nose %.3f deg at progress 1; %.4f m and %.3f deg at 0.5" % [values[2][0], values[2][1], values[1][0], values[1][1]])
@@ -218,7 +217,6 @@ func _interruptions() -> void:
 
 func _trace(enabled: bool) -> Array:
 	await _boot()
-	# Harpoon lean reads the real ball. Freeze its identical endpoint in both traces.
 	var ball: RigidBody3D = _game.player.body()
 	ball.freeze = true
 	ball.global_position = Vector3(0.0, 30.0, 0.0)
