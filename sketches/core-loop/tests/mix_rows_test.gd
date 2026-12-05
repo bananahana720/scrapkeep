@@ -186,7 +186,7 @@ func _whoosh_room() -> void:
 	var db := float(row["db"])
 	_check("the whoosh's duck is audible but short", db <= -6.0 and float(row["hold_s"]) <= 0.35, str(row))
 	audio.sound_ready = true
-	# The headless audio driver starts no effect voices, so give the audio a real polyphonic player.
+	# quirk: Godot's headless audio driver starts no effect voices, so the test gives the audio a real polyphonic player.
 	var player := AudioStreamPlayer.new()
 	player.stream = AudioStreamPolyphonic.new()
 	player.bus = "SFX"

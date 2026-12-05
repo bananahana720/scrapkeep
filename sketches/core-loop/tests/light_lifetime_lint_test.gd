@@ -8,11 +8,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
-# The stage-freed light rule (wave 9 cage light, wave 11 cache light, SEEDS:113): a Light3D freed
-# with a node a stage change frees made Godot 4.7.2 Forward+ segfault on the next boss entry, GPU
-# only, so the headless gate never saw the crash. This lint walks the real flow headless and records
-# every Light3D in the tree before each transition; after the transition each one must still exist,
-# unless its name is in ALLOWED. A planted light under a node the walk frees proves the detector.
+# quirk: Godot 4.7.2 Forward+ segfaults on the next boss entry when a stage change frees a Light3D, on a GPU only, so a headless run never sees the crash.
 # Allowed: lights whose owner is a menu screen that is closed, never a stage or a boss.
 const ALLOWED := {
 	# The class card's preview stage closes with the class select screen, before any stage.

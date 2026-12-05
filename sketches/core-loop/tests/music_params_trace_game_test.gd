@@ -22,9 +22,7 @@ class PhysicsProbe extends Node:
 	var frames := 0
 	var seconds := 0.0
 	var wrong_step := 0
-	# The first few off-step frames and what the engine was set to then. Godot 4.7.2 passes
-	# physics_step * Engine.time_scale, exact even through 250 ms stalls, so an off step
-	# means something scaled time (a hit stop); the detail names it.
+	# quirk: Godot 4.7.2 passes physics_step times Engine.time_scale as the physics delta, exactly even through 250 ms stalls, so an off step means something scaled time.
 	var wrong_seen: Array = []
 	func _physics_process(delta: float) -> void:
 		frames += 1

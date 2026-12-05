@@ -330,8 +330,7 @@ func _hum() -> void:
 				_game.events.run_ended.emit(true)
 		await _sim(1)
 		if route == "frozen":
-			# Frozen has no event: only the audio's per-frame tender sees it. A physics tick is not a
-			# rendered frame (two ticks can land in one frame under load), so run the tender by hand.
+			# quirk: Godot can run two physics ticks in one rendered frame under load, so the test runs the audio's per-frame tender by hand.
 			_audio._process(0.0)
 		_t.check("HLs-3 the hum is down one tick after %s" % route, up and not _audio.hum_on, "up before %s, hum_on %s after" % [up, _audio.hum_on])
 		_player.set_frozen(false)

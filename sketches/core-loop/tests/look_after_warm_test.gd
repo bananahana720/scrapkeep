@@ -1,14 +1,6 @@
 extends SceneTree
 
-# Rule (technicals, 10 November 2026): no new look after the stage warm. For every kind world 1 can
-# send, once BakeWarm has stood it (the spawn frame, then glow_warm's frame), a live one of the kind
-# draws nothing the warm did not: at rest, mid hit-flash, plated live (amber) and glancing (slate)
-# with its cracks shown, and dying at rest, mid-flash and plated. A look is what tools/look_census.gd
-# keys (draw class, vertex format, skin, shadow, fade, every material switch): a new one is a render
-# pipeline the 4080 builds on that frame. The elite plated brute's lit plates built two at its
-# landing (76 to 86 ms, seed 40317 f4344, the #724 read) while the warm stood it only at rest.
-# Control: the same kinds stood without glow_warm's copies leave the brute's lit plates new, so the
-# test can fail.
+# quirk: a look the stage warm did not draw makes the renderer build a pipeline on the frame it first draws, which cost 76 to 86 ms on an RTX 4080.
 
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
