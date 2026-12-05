@@ -1495,6 +1495,34 @@ test("a changed test whose lambda body moves a line out of an if inside a call i
   assert.deepEqual(selection.same, []);
 });
 
+for (const [label, edit] of [
+  ["loses a blank line", (text) => text.replace("\tvar seen := at\n\n", "\tvar seen := at\n")],
+  ["gains a trailing space", (text) => text.replace("\tvar seen := at\n", "\tvar seen := at \n")],
+])
+  test(`a changed test whose multi-line string ${label} is run`, () => {
+    const rel = "tests/kest_gameplay_test.gd";
+    const head = [
+      "extends SceneTree",
+      "",
+      'const BASE_GAMEPLAY := """func _commit(at: Vector3) -> void:',
+      "\tvar seen := at",
+      "",
+      "\tif seen.y > 0.0:",
+      '\t\treturn"""',
+      "",
+      "func _init() -> void:",
+      "\tquit(0 if BASE_GAMEPLAY.length() > 0 else 1)",
+      "",
+    ].join("\n");
+    const base = edit(head);
+    assert.notEqual(base, head);
+    const selection = selectTests(files({ [rel]: head }), [rel], {
+      before: new Map([[rel, files({ [rel]: base }).files.get(rel)]]),
+    });
+    assert.equal(selection.picked.get(rel)?.why, "changed");
+    assert.deepEqual(selection.same, []);
+  });
+
 test("a skipped test that another skipped test reaches is picked back and stays on the same list", () => {
   const kit = "tests/kest_kit_test.gd";
   const piece = "tests/kest_set_piece_test.gd";
