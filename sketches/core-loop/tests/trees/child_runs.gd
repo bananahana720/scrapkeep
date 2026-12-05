@@ -116,7 +116,7 @@ static func run_launched(jobs: Array, base: String, timeout_s: float, parallel: 
 				"--log-file", r["log"], "--path", project, "--"] + r["args"]
 			r["pid"] = OS.create_process("env", PackedStringArray(args))
 			r["start"] = Time.get_ticks_msec()
-			# A child that never started (pid -1) must not reach waitpid(-1) or kill(-1).
+			# quirk: Godot hands the pid straight to POSIX waitpid and kill, where -1 means any child and every process, so a child that never started is never polled or killed.
 			r["live"] = r["pid"] > 0
 			r["done"] = r["pid"] <= 0
 		OS.delay_msec(250)
