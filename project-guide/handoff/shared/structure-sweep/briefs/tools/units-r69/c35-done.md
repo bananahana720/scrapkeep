@@ -1,0 +1,1 @@
+The 18 caches are cleared by their owners' `reset_for_tests()` and the driver calls the 8 new resets. The 11 new rows in `tests/test_batch_reset_test.gd` were shown red on the base and now pass. The baseline lost exactly the 18 L14 keys and nothing else changed. `BASE_LOGIC_SHA` is unchanged, and the pull request names the four formal models. No comment added; every check passes.

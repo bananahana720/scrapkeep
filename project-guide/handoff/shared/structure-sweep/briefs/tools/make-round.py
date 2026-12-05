@@ -149,6 +149,8 @@ for unit, u in UNITS.items():
     for pin in re.finditer(r"Commit (\d+)[^.]{0,40}\bpin\b", text):
         seg = re.split(r"Commit \d+", text[pin.end():], maxsplit=1)[0]
         assert not ("red on the base" in seg and "same commit" not in seg), f"{unit}: commit {pin.group(1)} is a pin shown red on the base in a commit of its own; a pin that fails on the base goes in the same commit as the change that makes it pass"
+    home = re.search(r"/(?:Users|home)/[A-Za-z0-9._-]+/", text)
+    assert not home, f"{unit}: names a local home folder ({home.group(0) if home else ''}); briefs are pushed, so name a repo file or say 'your real home folder'"
     for typed in re.finditer(r"`([^`]*)`", text):
         cmd = typed.group(1)
         assert not (cmd.startswith(("echo $!", "nohup ")) and not cmd.endswith(".pid")), f"{unit}: `{cmd}` is a background start or a shell variable typed on the writer's shell line; put it in a script file under artifacts/local/ that writes a .pid file"
