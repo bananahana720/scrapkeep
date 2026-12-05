@@ -219,7 +219,7 @@ test("the --comment-readers mode prints one row a test and refuses another argum
   assert.ok(rows.length > 1000, `${rows.length} rows`);
   assert.equal(Number(total[2]), rows.length);
   assert.equal(Number(total[1]), rows.filter((line) => line.startsWith("DIFFERS")).length);
-  assert.equal(run.status, Number(total[1]) === 0 ? 0 : 1);
+  assert.equal(run.status, 0, rows.filter((line) => line.startsWith("DIFFERS")).join("\n"));
 });
 
 test("selection takes changed tests, direct and stem-named tests, and one step through non-hub files", () => {
