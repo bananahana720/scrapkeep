@@ -131,6 +131,36 @@ def PROSE(name):
 
 UNITS = runpy.run_path(str(pathlib.Path(__file__).with_name(f"units-r{ROUND}.py")), init_globals=dict(BASE=BASE, DELETE=DELETE, NODE_CHECKS=NODE_CHECKS, GODOT_CHECKS=GODOT_CHECKS, PROSE=PROSE))["UNITS"]
 
+UNITS_TSV = subprocess.run(["git", "show", f"{BASE}:project-guide/handoff/shared/structure-sweep/units.tsv"], cwd=OUT, capture_output=True, text=True, check=True).stdout
+LANDED = {row.split("\t")[0] for row in UNITS_TSV.splitlines()[1:] if row.count("\t") >= 4 and row.split("\t")[4] == "landed"}
+
+
+def drop_landed(flight, unit):
+    start = flight.find("until it lands: ")
+    if start < 0:
+        return flight
+    start += len("until it lands: ")
+    entries, depth, mark, i = [], 0, start, start
+    while i < len(flight):
+        c = flight[i]
+        depth += c == "("
+        depth -= c == ")"
+        if depth == 0 and flight.startswith("; ", i):
+            entries.append(flight[mark:i])
+            mark = i + 2
+        elif depth == 0 and c == "." and flight[i - 1] == ")":
+            entries.append(flight[mark:i])
+            break
+        i += 1
+    else:
+        return flight
+    kept = [e for e in entries if e.split(" (", 1)[0] == unit or e.split(" (", 1)[0] not in LANDED]
+    return flight[:start] + "; ".join(kept) + flight[i:]
+
+
+for unit, u in UNITS.items():
+    u["flight"] = drop_landed(u["flight"], unit)
+
 for unit, u in UNITS.items():
     asked = " ".join(u[k] for k in ("body", "done", "flight"))
     named = sorted(p for p in FROZEN if p in asked and p not in u.get("frozen_named", ()))
@@ -153,6 +183,9 @@ for unit, u in UNITS.items():
     assert not home, f"{unit}: names a local home folder ({home.group(0) if home else ''}); briefs are pushed, so name a repo file or say 'your real home folder'"
     for typed in re.finditer(r"`((?:git|npm|node|sh|python3|npx) [^`]*)`", text):
         assert "${" not in typed.group(1) and "$(" not in typed.group(1), f"{unit}: `{typed.group(1)}` uses a shell variable or command substitution on the writer's shell line; write the value out or use a script file"
+    for typed in re.finditer(r"`(git grep [^`]*)`", text):
+        cmd = typed.group(1)
+        assert not (re.search(r"\s-[a-zA-Z]*E", cmd) and re.search(r"\\[sbdwSBDW]", cmd)), f"{unit}: `{cmd}` uses `\\s`, `\\b`, `\\d` or `\\w` under `git grep -E`, which the Mac's git grep ignores, so it never matches; use `git grep -P`"
     for typed in re.finditer(r"`([^`]*)`", text):
         cmd = typed.group(1)
         assert not (cmd.startswith(("echo $!", "nohup ")) and not cmd.endswith(".pid")), f"{unit}: `{cmd}` is a background start or a shell variable typed on the writer's shell line; put it in a script file under artifacts/local/ that writes a .pid file"
