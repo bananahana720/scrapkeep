@@ -20,6 +20,7 @@ export const SFX_BANK = "src/presentation/sfx_bank.gd";
 export const MUSIC_DIR = "assets/music_ace";
 export const STEM_HASHES = "STEMS.sha256";
 export const MANIFEST_LUFS_TOL = 0.3;
+const FFMPEG_LIMIT_MS = 60_000;
 
 export const SPECIALS = ["foreman", "dispatcher", "splitter", "linker"];
 export function specialCues() {
@@ -130,8 +131,27 @@ export function parseEbur128(stderr) {
   return { lufs: num(i), truePeak: num(p) };
 }
 
+function runFfmpeg(command, args, what, { timeout = FFMPEG_LIMIT_MS, ...options } = {}) {
+  const out = spawnSync(command, args, { ...options, timeout, killSignal: "SIGKILL" });
+  if (out.error?.code === "ETIMEDOUT")
+    throw new Error(
+      `${command} passed its ${timeout / 1000} s limit and was stopped; it could not ${what}`,
+    );
+  if (out.error || out.status !== 0)
+    throw new Error(
+      `${command} could not ${what}: ${out.error?.message ?? (out.signal ? `killed by ${out.signal}` : String(out.stderr))}`,
+    );
+  return out;
+}
+
 export function hasFfmpeg() {
-  return spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+  return (
+    spawnSync("ffmpeg", ["-version"], {
+      stdio: "ignore",
+      timeout: FFMPEG_LIMIT_MS,
+      killSignal: "SIGKILL",
+    }).status === 0
+  );
 }
 
 export function decode(file, rate = null) {
@@ -147,30 +167,33 @@ export function decode(file, rate = null) {
     ...(rate ? ["-ar", String(rate)] : []),
     "pipe:1",
   ];
-  const out = spawnSync("ffmpeg", args, { maxBuffer: 1 << 30 });
-  if (out.status !== 0) throw new Error(`ffmpeg could not decode ${file}: ${out.stderr}`);
+  const out = runFfmpeg("ffmpeg", args, `decode ${file}`, { maxBuffer: 1 << 30 });
   const buf = out.stdout;
   return new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
 }
 
 export function probeRate(file) {
-  const out = spawnSync("ffprobe", [
-    "-v",
-    "error",
-    "-select_streams",
-    "a:0",
-    "-show_entries",
-    "stream=sample_rate",
-    "-of",
-    "csv=p=0",
-    file,
-  ]);
+  const out = runFfmpeg(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "a:0",
+      "-show_entries",
+      "stream=sample_rate",
+      "-of",
+      "csv=p=0",
+      file,
+    ],
+    `read the sample rate of ${file}`,
+  );
   return Number(String(out.stdout).trim()) || 48000;
 }
 
-export function meter(samples, rate) {
+export function meter(samples, rate, { timeout = FFMPEG_LIMIT_MS } = {}) {
   const buf = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
-  const out = spawnSync(
+  const out = runFfmpeg(
     "ffmpeg",
     [
       "-hide_banner",
@@ -189,7 +212,8 @@ export function meter(samples, rate) {
       "null",
       "-",
     ],
-    { input: buf, maxBuffer: 1 << 26 },
+    "meter loudness and true peak",
+    { input: buf, maxBuffer: 1 << 26, timeout },
   );
   return parseEbur128(String(out.stderr));
 }
