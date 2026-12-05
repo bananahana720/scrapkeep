@@ -7,19 +7,11 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 
-# Highdraft greybox zone map: slots, the net deck's height and material, a bridge route
-# from spawn to beacon that needs no thermal, falls off island rims landing on the deck,
-# and the contraption specs building. Evidence limit: headless physics on the greybox;
-# no lift, harpoon, camera or feel claim.
-
 const GRAVITY := 26.0
 const FALLS := 20
 const FALL_SEED := 11
-# Just off a rim: past the skirt, on open deck.
 const FALL_OFFSET := 2.0
 const FALL_CLEAR := 2.0
-# Balls drop one after another, each with its own FALL_SECONDS of physics (360 ticks at
-# 90 Hz), so the falls take 80 s of sim time; the cap below leaves room.
 const FALL_SECONDS := 4.0
 const REST_TOLERANCE := 0.3
 const SIM_CAP_SECONDS := 100.0
@@ -30,7 +22,6 @@ const RAMP_STEP := 1.5
 const BETWEEN := Vector2(-35.0, 10.0)
 
 
-# Terrain takes only registered maps (terrain.gd _init), so this one fills its own row.
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init() -> void:
 		super({"DEFS": []})
@@ -111,9 +102,6 @@ func _check_route() -> void:
 	_t.check("(4) bridge route grade", steepest <= ROUTE_GRADE, "steepest %.3f (limit %.1f)" % [steepest, ROUTE_GRADE])
 
 
-# Every ramp's centre line in the map's height field, metre by metre from the foot to the
-# rim, rises without a drop from the deck to the island top, no step over RAMP_STEP; the
-# terrain beside it, away from the bridge and past one grid cell, is still the deck.
 func _check_ramps(map) -> void:
 	var ramps: Array = map._ramps()
 	_t.check("(7) the beacon island has a ramp", ramps.any(func(r): return r["island"] == "beacon"), str(ramps))
@@ -153,8 +141,6 @@ func _build_contraptions(map) -> void:
 	_barge_ticks = int(2.0 * (float(spec["travel"]) + float(spec["dwell"])) * _hz) + 2
 
 
-# The barge is an AnimatableBody synced to physics, so its position is read once per
-# physics tick, the way world.gd steps it, while the falls run beside it.
 func _step_barge() -> void:
 	if _barge_ticks <= 0:
 		return
@@ -162,7 +148,6 @@ func _step_barge() -> void:
 	var spec: Dictionary = _contraptions.barges[0]["spec"]
 	var a: Vector3 = spec["a"]
 	var b: Vector3 = spec["b"]
-	# The body shows a placement a physics tick after it is made, so the first read waits.
 	if _barge_stepped:
 		var at: Vector3 = _contraptions.barge_position(0)
 		_to_a = minf(_to_a, at.distance_to(a))
@@ -198,8 +183,6 @@ func _plan_falls(map) -> void:
 	_t.eq("(5) drop spots found off island rims", _drops.size(), FALLS)
 
 
-# The spot and a ring FALL_CLEAR around it are all deck, so a drop lands on the net and
-# not on a bridge or skirt.
 func _open_deck(map, p: Vector2) -> bool:
 	for k in 9:
 		var q := p if k == 8 else p + Vector2.from_angle(k * TAU / 8.0) * FALL_CLEAR
@@ -238,7 +221,6 @@ func _make_ball(at: Vector3) -> RigidBody3D:
 
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
-	# Contraptions read global positions, which exist once the scene is in the tree.
 	if _ticks == 1:
 		_build_contraptions(_terrain.map())
 	_step_barge()

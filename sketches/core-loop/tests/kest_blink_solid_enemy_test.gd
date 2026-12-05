@@ -5,19 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-# Kest's blink passes through enemies but never lands inside a solid one (line-rider red team,
-# w20 e646632d: a blink into Brindle's hull depenetrated the ball down through the bowl floor
-# and the arena rescue put it on the ring for free). Real Game, real Kest, real Shift press at
-# the stage 1 spawn, 6 m up so no ground shortens the reach, three blinks along the same aim
-# (each read from the blink_used fact's landing, before the ball moves on):
-#   open     nothing in the way: the blink's full reach;
-#   through  a 1 m solid enemy-layer slab across the middle of the path: still the full reach;
-#   inside   a solid enemy-layer block over the landing: the ball lands short of its near face,
-#            clear of it;
-#   enemy    the same block as a CharacterBody3D, the body every enemy proper is (enemy.gd): the
-#            blink lands on it as before, its full reach.
-# The slabs are AnimatableBody3D on layer 3, the body Brindle's parts are (boss_target.gd).
-
 const SETTLE := 3
 const MOVE := 4
 
@@ -105,8 +92,6 @@ func _begin(name: String) -> void:
 		_block = _slab(at, 8.0, 6.0, CharacterBody3D.new())
 
 
-# A solid enemy-layer block across the aim, centred `ahead` metres along it and `depth` deep: a boss part's
-# AnimatableBody3D, or the CharacterBody3D every enemy proper is (enemy.gd).
 func _slab(at: Vector3, ahead: float, depth: float, body: PhysicsBody3D = null) -> PhysicsBody3D:
 	if body == null:
 		body = AnimatableBody3D.new()
@@ -154,8 +139,6 @@ func _finish() -> void:
 	_check("open blink moves its full reach", absf(reach - Augments.BLINK_DISTANCE) < 0.3, "open blink moved %.2f m" % reach)
 	_check("through passes a slab", absf(_moved.get("through", 0.0) - reach) < 0.05,
 		"through moved %.2f m, open %.2f m" % [_moved.get("through", 0.0), reach])
-	# The block's near face is 5 m out; the ball (radius about 0.9) stops short of it, within one
-	# back-off step of touching.
 	var inside: float = _moved.get("inside", 99.0)
 	_check("inside lands short of the block", inside < 5.0 - 0.8 and inside > 5.0 - 0.9 - 0.6,
 		"inside moved %.2f m (near face at 5.0 m)" % inside)

@@ -7,24 +7,6 @@ const Build := preload("res://src/build/build.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# Fitting the hot-wired Riveted Shell is a real choice (world 1 design pass, 9 Nov). Until now
-# the shell's two numbers came from the --hotwire-shell flag, which ships on, so every run rolled
-# with them whether it held the part or not: Fit changed nothing and Recycle's 20 cogs always won.
-# Those two numbers are the baseline every band and pin was fit on, so they stay the baseline, and
-# the held part pays what its card says on top of them.
-# 1. Not held (the flag on, as shipped): 5 scrap per absorbed HP and air steering x0.75, exactly
-#    as before, through the real Warden break, the offer and Recycle (which pays its cogs once).
-# 2. Fit, then the striped gate taken: the armour goes twice as far again (2.5 scrap per HP, a
-#    12 HP hit on 200 mass costs 30) and air steering takes x0.75 again; nothing is handed over
-#    on fitting, no other tuning value moves, and fitting plays no inversion cue.
-# 3. The card's words are those two numbers.
-# 4. An inversion still lifts the held shell to its own factor (S4: x1.25 for 2 s after a vault),
-#    cues once each way, and drops back to the held shell's resting factor.
-# 5. It follows the part: losing the part returns the baseline; the flag off is the bare game.
-# Evidence limit: a fixture on the real Game; the Warden break is the beacon_unsealed fact and
-# the gate pass is run.add_part. It does not judge how the heavier steering feels.
-# smoke: timeout=180s
-
 const CLASS_ID := "pylon_engineer"
 const SHELL := "riveted_shell"
 
@@ -77,12 +59,9 @@ func _run() -> void:
 	build.shell_air_changed.connect(func(factor: float, rose: bool): _cues.append([snappedf(factor, 0.0001), rose]))
 	build.recompute()
 
-	# 1. Not held: the shipped baseline.
 	_t.check("not held: the baseline every band was fit on", build.shell_fitted() and not build.shell_held()
 		and run.scrap_per_hp == Build.SHELL_SCRAP_PER_HP and is_equal_approx(_ratio(), Build.SHELL_AIR_FACTOR),
 		"cost %.1f, air x%.4f" % [run.scrap_per_hp, _ratio()])
-	# 2. The Warden break puts the shell up as a rare gate part: no screen, no cogs, and nothing
-	# changes until the gate is taken.
 	var cogs_before: int = run.cogs
 	_game.events.beacon_unsealed.emit(1)
 	_t.check("the break puts the shell at the gates and changes nothing yet", build.hotwire_pending()["part_id"] == SHELL
@@ -118,11 +97,9 @@ func _run() -> void:
 		"cost %.2f, air x%.4f" % [run.scrap_per_hp, _ratio()])
 	_t.check("a held shell is never offered again", Parts.hotwire_offer(true, run.parts, 1).is_empty(), "offer %s" % [Parts.hotwire_offer(true, run.parts, 1)])
 
-	# 3. The card says those two numbers.
 	var line := String(Parts.def(SHELL).verb)
 	_t.check("the card's words are the fitted numbers", "Double" in line and "25%" in line, "gate card line '%s'" % line)
 
-	# 4. An inversion lifts the held shell and drops back to its resting factor.
 	_game.tuning.set_option("world_one_builds", "on")
 	var tree = _player.tree
 	tree.reset(CLASS_ID)
@@ -141,7 +118,6 @@ func _run() -> void:
 		and is_equal_approx(_ratio(), 0.5625) and _cues == [[1.25, true], [0.5625, false]],
 		"S4 %s, in the window x%.4f, after x%.4f, cues %s" % [s4, lifted, _ratio(), _cues])
 
-	# 5. It follows the part and the flag.
 	_game.tuning.set_option("hotwire_shell", "off")
 	build.recompute()
 	_t.check("the flag off is the bare game, part or no part", not build.shell_held() and run.scrap_per_hp == RunState.SCRAP_PER_HP

@@ -101,8 +101,6 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-# A body line held through a real mount (E at a steep face) follows its body and lets go
-# of it when the body dies, as it does unmounted.
 func _mounted_body_line() -> void:
 	_pilot("sable")
 	var chaser := _spawn("chaser", _point(WALL_X - _origin.x + 4.0, -16, 1.5))

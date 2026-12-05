@@ -5,13 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The flume's timber grapple posts collide as their drawn shaft, not as the 8 m box (tools/qa/invisible_walls.gd, 30 Oct):
-# the crane booms (size 40) and hollow trestles (size 16) kept the box because their low band fitted it, while the drawn
-# shaft above is about 4.5 m across, so a ball on the mesa rim beside a boom stopped in 1.75-2 m of visible air.
-# anchor_fit.py now fits world 1 timber posts by their upper air too. On the built stage, a point 3 m off each post's
-# axis at mid-shaft is clear of every collider on all four sides, and the axis itself still collides. A point, not the
-# ball: the shaft's half-width is 1.95-2.25 m, so this proves the 8 m box (half-width 4) is gone, not a full ball's clearance.
-
 const ROWS := {"crane_booms": 40.0, "hollow_trestles": 16.0}
 const OFF_M := 3.0
 const SHAFT_R := 2.5
@@ -70,12 +63,10 @@ func _run() -> void:
 		var blocked: Array = []
 		var axis_hits := 0
 		for p: Vector3 in posts:
-			# A hull's origin is the post foot (anchor_hulls: h metres above the ground sample).
 			var mid := p + Vector3.UP * tall * 0.5
 			axis_hits += 1 if _solid(space, mid) else 0
 			for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
 				var q: Vector3 = mid + d * OFF_M
-				# A neighbour within a shaft's reach of the point (the trestles' doubled posts) is its own solid.
 				if posts.any(func(o: Vector3) -> bool: return o != p and Vector2(o.x - q.x, o.z - q.z).length() < SHAFT_R):
 					continue
 				if _solid(space, q):
@@ -93,7 +84,6 @@ func _solid(space: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
 	var q := PhysicsPointQueryParameters3D.new()
 	q.position = p
 	q.collision_mask = 1
-	# The ground can rise past mid-shaft beside a post on a slope; only placed colliders count.
 	for hit in space.intersect_point(q, 8):
 		var body = hit.get("collider")
 		if body is Node and String((body as Node).get_parent().name) != "Tiles":

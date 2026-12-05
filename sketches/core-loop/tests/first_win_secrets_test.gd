@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Andrew's Q8 answer, "A few secrets" (17 Oct 2026): the first won run opens one hidden room per
-# world, one hidden tune and one alternate paint per pilot (secrets.gd). A fresh profile holds none
-# of them and is shown no hint; a profile that won holds all of them, on disk, and so does a profile
-# that won before the secrets existed. The rooms stand where secrets.gd says, in dead-end zones of
-# their park graphs, and a real Game builds them only for a won profile.
-
 const Achievements := preload("res://src/core/achievements.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -23,7 +17,6 @@ const Progress := preload("res://src/core/progress.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A secret room keeps this far from every authored activity, so it never reads as part of one.
 const ROOM_CLEAR_M := 60.0
 const MARKERS := ["todo", "tbd", "fixme", "lorem", "placeholder", "coming soon"]
 
@@ -144,8 +137,6 @@ func _placement() -> void:
 		_t.eq("%s zone is its site row" % id, g.zones()[zone]["row"], room["site"])
 
 
-# What a profile is shown of the secrets: the paint cards on each pilot's customize tab and the
-# achievements page rows. A fresh profile must be shown none of them.
 func _shown(profile) -> Array:
 	var out := []
 	var page = CustomizePage.new()
@@ -238,7 +229,6 @@ func _sitting() -> void:
 	_t.eq("the sitting owns every paint", Secrets.held(p, true), _held_all(p))
 
 
-# The real Game on the park table: a won profile finds each world's room on its stage, a fresh one none.
 func _game_builds_rooms(label: String) -> void:
 	var won := label != "fresh"
 	var game = Game.new()
@@ -303,15 +293,12 @@ func _game_builds_rooms(label: String) -> void:
 	await process_frame
 
 
-# The red team's read on 89bc14ae: the log line washed out on the fired wall's sand glow. It now sits on
-# its own dark board above the ball's eye line, fits inside it, and the room carries its two tells.
 func _room_reads(label: String, id: String, room) -> void:
 	var log_label: Label3D = room.get_node_or_null("RoomLog")
 	var board: Node3D = room.get_node_or_null("RoomBoard")
 	if log_label == null or board == null:
 		_t.check("%s: %s has its crew board" % [label, id], false)
 		return
-	# The board's own box, the model's plate (W1-22) or the plain one, in the site's frame.
 	var bm: AABB = (board as MeshInstance3D).mesh.get_aabb()
 	bm.position += board.position
 	var plate: Color = (board as MeshInstance3D).material_override.albedo_color
@@ -335,7 +322,6 @@ func _room_reads(label: String, id: String, room) -> void:
 	_t.check("%s: %s hangs a glove on its face" % [label, id], glove != null and glove.position.z > 0.5 and glove_crafted)
 
 
-# WCAG relative-luminance contrast between two colours.
 func _contrast(a: Color, b: Color) -> float:
 	var la := _luma(a)
 	var lb := _luma(b)

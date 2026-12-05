@@ -6,13 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 
-# The dunk charge (src/combat/dunk.gd): an air slam stores its slam damage, the next reel
-# impact inside Dunk.WINDOW spends exactly that on the body it lands on, and plain slams and
-# plain reels deal what they always did. Real Game, real player and combat; a reel impact is a
-# smash landing on the bitten enemy (the same test punch_of's winch branch reads), a slam is
-# the body's own slam handler. The clock is the dunk's own tick, so every step is synchronous.
-# Evidence limit: the rule and its numbers, not a played dunk; how it feels is unjudged.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const FORCE := 40.0
 const SPEED := 30.0
@@ -74,12 +67,10 @@ func _fresh() -> void:
 	_expired.clear()
 
 
-# The body's own slam, landed well away from the enemy so only the charge is under test.
 func _slam() -> void:
 	_player._on_rigid_slammed(Vector3(500.0, 0.0, 500.0), SPEED, 1.0)
 
 
-# One hit on a fresh enemy; returns the HP it removed. reel makes it a smash landing on it.
 func _hit(kind: String, reel: bool, plating := 0.0) -> float:
 	var enemy := _enemy(plating)
 	var before: float = enemy.hp
@@ -91,8 +82,6 @@ func _hit(kind: String, reel: bool, plating := 0.0) -> float:
 	return removed
 
 
-# A hooked, winching ram on a fresh enemy while the line is on the anchor: the enemy itself
-# (the bitten body) or a bystander. Returns the HP removed.
 func _haul_hit(on_bitten: bool) -> float:
 	var enemy := _enemy()
 	var other := _enemy()
@@ -110,7 +99,6 @@ func _haul_hit(on_bitten: bool) -> float:
 	return removed
 
 
-# A strike at an exact force on a fresh enemy; returns the HP removed.
 func _hit_at(kind: String, force: float) -> float:
 	var enemy := _enemy()
 	var before: float = enemy.hp
@@ -168,14 +156,12 @@ func _run() -> void:
 	_check("5 spent once", absf(second - plain_reel) < 0.01 and _spent.size() == 1,
 		"the next reel removed %.2f, plain is %.2f, spends %d" % [second, plain_reel, _spent.size()])
 
-	# The stored value is the real slam: a slam strike at the slam's own force deals it.
 	_fresh()
 	var real_force: float = Augments.SLAM_KNOCK * _strength()
 	var real_dealt := _hit_at("slam", real_force)
 	_check("3c stored equals the real slam", absf(real_dealt - float(charge["damage"])) < 0.01,
 		"a slam strike at force %.1f dealt %.2f, the stored charge is %.2f" % [real_force, real_dealt, float(charge["damage"])])
 
-	# A reel only on the bitten body: a bystander rammed during a world-line haul keeps the charge.
 	_fresh()
 	var plain_ram := _haul_hit(false)
 	_slam()
@@ -187,7 +173,6 @@ func _run() -> void:
 		"haul ram on a bystander %.2f (plain %.2f, charge held %s); on the bitten body %.2f (plain+stored %.2f)" \
 		% [bystander, plain_ram, held_after, bitten, plain_ram + stored_expect])
 
-	# One plating rule: the stored slam meets the body's plating like the reel it rides on.
 	_fresh()
 	var chip_plain := _hit("stomp", true, 200.0)
 	_slam()
@@ -200,7 +185,6 @@ func _run() -> void:
 	_check("10b plated: the stored slam lifts the reel over the plating", absf(over - (plain_reel + stored_expect)) < 0.01,
 		"plating 90: dunk-reel %.2f in full (plain reel alone is chipped)" % over)
 
-	# A new slam replaces the held one: the old charge is reported expired as replaced.
 	_fresh()
 	_slam()
 	_player._on_rigid_slammed(Vector3(500.0, 0.0, 500.0), SPEED * 0.5, 1.0)
@@ -230,7 +214,6 @@ func _run() -> void:
 	_check("6b stomp with a charge held is plain", absf(unreeled - plain_reel) < 0.01 and _player.dunk.held(),
 		"a free stomp removed %.2f and the charge stayed %s" % [unreeled, _player.dunk.held()])
 
-	# Every pilot's slam feeds the one charge, and every reel spends it; same number, own label.
 	var seen := {}
 	var all_ok := true
 	var detail := ""
@@ -251,8 +234,6 @@ func _run() -> void:
 	_check("6 every pilot feeds and every reel spends", all_ok and seen.size() >= 2,
 		"pilots/flavours:%s; paid %s; %d distinct flavours" % [detail, amounts, seen.size()])
 
-	# An absorbed hit bites nothing: a reel into a miniboss's turn leaves the charge held, and the
-	# next reel spends it whole. Control: the same reel outside the turn spends it.
 	_fresh()
 	_player.fit_class(ClassDef.all()[0])
 	_slam()
@@ -272,9 +253,6 @@ func _run() -> void:
 		"reel on a stalking miniboss removed %.2f, charge held %s, spends %d" % [stalk_removed, _player.dunk.held(), _spent.size()])
 	turning.queue_free()
 	stalking.queue_free()
-	# A plate the plain reel would only chip, popped because the stored slam lifted the reel over
-	# the plating: the charge did the work, so it is spent. A plate the plain reel pops anyway
-	# keeps it.
 	_fresh()
 	_slam()
 	var lifted := _brute(90.0)
@@ -309,8 +287,6 @@ func _run() -> void:
 	_check("7 events", _stored.size() == 1 and _expired.size() == 1 and _spent.size() == 0,
 		"stored %d, spent %d, expired %d" % [_stored.size(), _spent.size(), _expired.size()])
 
-	# A right-mouse reel onto a body is a reel impact: the line lets go on contact, so the reel's
-	# short grace (kit.reel_body, Augments.REEL_GRACE) carries it, on that body only.
 	_fresh()
 	var reel_target := _enemy()
 	var reel_other := _enemy()
@@ -338,7 +314,6 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-# A miniboss on the shelf, in its turn or stalking; it never acts.
 func _miniboss(in_turn: bool) -> Node3D:
 	var at: Vector3 = _game.ctx.terrain.drop_point(FLAT_SHELF.x + 12.0, FLAT_SHELF.z, 1.0)
 	var boss: Node3D = _combat.spawn_enemy("miniboss", at)
@@ -349,7 +324,6 @@ func _miniboss(in_turn: bool) -> Node3D:
 	return boss
 
 
-# A plated brute on the shelf with its one plate, at the given plating; it never acts.
 func _brute(plating: float) -> Node3D:
 	var at: Vector3 = _game.ctx.terrain.drop_point(FLAT_SHELF.x - 12.0, FLAT_SHELF.z, 1.0)
 	var brute: Node3D = _combat.spawn_enemy("plated_brute", at)
@@ -361,7 +335,6 @@ func _brute(plating: float) -> Node3D:
 	return brute
 
 
-# A ram on `struck` just after a right-mouse reel onto `reeled` let go; returns the HP removed.
 func _reel_grace_hit(reeled: Node3D, struck: Node3D) -> float:
 	_player.kit.reel_body = reeled
 	_player.kit.reel_left = Augments.REEL_GRACE
@@ -372,7 +345,6 @@ func _reel_grace_hit(reeled: Node3D, struck: Node3D) -> float:
 	return before - struck.hp
 
 
-# A reel impact (a smash landing) on the given body; returns the HP it removed.
 func _reel_on(enemy: Node3D) -> float:
 	var before: float = enemy.hp
 	_player.smash_landing = enemy

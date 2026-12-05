@@ -6,13 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# A line bitten at the body's centre (the lock) and one bitten at its surface (the centre ray)
-# into the same body at the same range must behave the same: the latched auto-release counts
-# the body's radius once, whatever anchor_offset the bite stored.
-#   bite    a chaser just outside the release range stays hooked after a bite, centre or surface
-#   pass    a ball rolling in on a latched line lets go at the same centre-to-centre range
-# Evidence limit: one chaser kind on the Spillway's flat shelf; the feel of the release is unjudged.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const MARGIN := 0.15
 const PASS_TOLERANCE := 0.8
@@ -61,8 +54,6 @@ func _point(dx: float, dz: float, lift: float) -> Vector3:
 
 
 func _cam(from: Vector3, to: Vector3) -> void:
-	# Shots and the harpoon aim from the lens rest (W16-1): pose the mount the lens
-	# sits on and hold the spring arm still, so the per-tick aim reads the posed eye.
 	_game.camera.set_process(false)
 	_game.camera.arm.set_physics_process_internal(false)
 	(_game.camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
@@ -79,8 +70,6 @@ func _release_range(chaser: Node3D) -> float:
 	return Augments.MIN_ROPE + Tuning.RADIUS + float(chaser.get("radius"))
 
 
-# Bites the body at its centre the way a lock does, or at the surface point facing the ball the
-# way the centre ray does.
 func _bite(mode: String, ball: Vector3, chaser: Node3D) -> Dictionary:
 	_pilot()
 	_player.reset_to(ball, Vector3.ZERO)
@@ -140,7 +129,6 @@ func _bite_range() -> void:
 	await _sim(0.1)
 
 
-# Rolls in from 12 m at 8 m/s and reports the centre-to-centre range on the last tick the line was held, or -1 if the line never let go.
 func _drop_range(mode: String, ball: Vector3, chaser: Node3D) -> float:
 	chaser.global_position = ball + Vector3(0, chaser.global_position.y - ball.y, -12.0)
 	await _bite(mode, ball, chaser)

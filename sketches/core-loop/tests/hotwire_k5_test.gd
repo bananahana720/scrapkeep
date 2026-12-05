@@ -6,18 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
-# K5 Smoke Trail inversion (--hotwire-shell=on --world-one-builds=on, BUILD-SYSTEMS.md K5 row):
-# Riveted Shell's air-control factor is x0.75, and x1.25 while Kest glides with the world-one
-# Smoke Trail taken. The glide edge is polled from kit.gliding in Build's physics step (no end
-# signal exists), so the mod follows within STEP_TICKS physics ticks. The glide is driven through
-# the real player tick: a jump press spends the air jump, then a held jump while falling makes
-# augments._glide set kit.gliding; nothing here sets kit.gliding true (_setup only clears it to
-# false between scenarios, which the next tick overwrites anyway). Fixture: state.air_actions
-# is set to 1 before the press (the lifted ball never touched ground), the press spends it.
-# K5 with S4 or R6 cannot co-occur through UpgradeTree.pick; overlaps are forced fixtures, and
-# the highest active factor wins (a code choice from the R6 entry).
-# Evidence limit: a fixture on the real Game; how the steering feels is unjudged.
-
 const CLASS_ID := "demolitions_caster"
 const STEP_TICKS := 2
 const TRACE_TICKS := 90
@@ -84,7 +72,6 @@ func _lift() -> void:
 	_player.state.air_actions = 1
 
 
-# Real input: press jump (spends the air jump), keep it held; the ball rises, then falls and glides.
 func _glide_input(extra := {}) -> void:
 	_player.source.hold = {"jump_held": true}
 	_player.source.hold.merge(extra)
@@ -96,7 +83,6 @@ func _release() -> void:
 	_player.source.press = {}
 
 
-# Ticks until kit.gliding, at most 200. Returns the count, -1 if it never glided.
 func _to_glide(extra := {}) -> int:
 	_glide_input(extra)
 	for i in 200:
@@ -106,9 +92,6 @@ func _to_glide(extra := {}) -> int:
 	return -1
 
 
-# Kest has no sprint. The fixture gives the kit the SPRINT augment in place of BLINK (which
-# would take the same RMB press), a slot duration and a movement charge; the sprint itself
-# still starts from the real movement press through augments._sprint.
 func _sprint_fixture(on: bool) -> void:
 	var kit = _player.kit
 	kit.set_on(Augments.SPRINT, on)
@@ -123,7 +106,6 @@ func _vault() -> void:
 	_game.events.vault_kicked.emit(_player.ball_position(), 20.0)
 
 
-# Per-tick vertical velocity from the jump press for TRACE_TICKS, plus the tick gliding began.
 func _trace() -> Dictionary:
 	_lift()
 	_glide_input()
@@ -158,7 +140,6 @@ func _run() -> void:
 	_player.fit_class(ClassDef.by_id(CLASS_ID))
 	await _ticks(30)
 	var build = _game.build
-	# Re-pinned 2026-11-24 (E2-09, PILOT-CADENCE §6.2): K5 sits under Keg in World 1; sibling is Ghost.
 	var k5 := ["k_keg", "k_smoke_trail"]
 
 	_setup(k5, true, true)
@@ -173,7 +154,6 @@ func _run() -> void:
 	await _ticks(10)
 	_check("still x1.25 mid glide", _player.kit.gliding and _is(1.25), _fmt())
 
-	# Recompute during the glide keeps the flip and stacks with a part's mod.
 	_game.run.parts.append("slipstream")
 	build.recompute()
 	var part_mod: float = build.sheet.mod("air_control")
@@ -185,14 +165,12 @@ func _run() -> void:
 	_game.run.parts.clear()
 	build.recompute()
 
-	# The cloak on glide is combat's; confirm it holds with the shell on.
 	_setup(k5, true, true)
 	await _to_glide()
 	await _ticks(STEP_TICKS)
 	_check("glide keeps the cloak", _player.kit.gliding and _player.kit.cloaked, "gliding %s, cloaked %s" % [_player.kit.gliding, _player.kit.cloaked])
 	_release()
 
-	# Control path (Ghost under Keg): no change through a glide.
 	_setup(["k_keg", "k_ghost"], true, true)
 	var n6: int = await _to_glide()
 	await _ticks(STEP_TICKS)
@@ -201,7 +179,6 @@ func _run() -> void:
 	await _ticks(STEP_TICKS)
 	_check("K6 path after glide x0.75", _is(0.75), _fmt())
 
-	# No shell: 1.0 throughout.
 	_setup(k5, true, false)
 	await _ticks(STEP_TICKS)
 	var before := _is(1.0)
@@ -212,7 +189,6 @@ func _run() -> void:
 	await _ticks(STEP_TICKS)
 	_check("no shell after glide x1.0", _is(1.0), _fmt())
 
-	# World-one profile off: K5 taken (base tree under k_ghost), stays x0.75.
 	_setup(["k_ghost", "k_smoke_trail"], false, true)
 	var nw: int = await _to_glide()
 	await _ticks(STEP_TICKS)
@@ -220,7 +196,6 @@ func _run() -> void:
 		"%s, picks %s, world_one %s" % [_fmt(), _player.tree.picks, _player.tree.world_one])
 	_release()
 
-	# K5 with S4: highest wins in both orders (forced fixture).
 	_setup(k5, true, true)
 	_player.tree.picks.append("s_face_runner")
 	build.recompute()
@@ -249,8 +224,6 @@ func _run() -> void:
 	await _ticks(roundi(2.2 * Engine.physics_ticks_per_second))
 	_check("K5+S4 all over: 0.75", not _player.kit.gliding and _is(0.75), _fmt())
 
-	# K5 with R6: forced fixture. Kest has no sprint, so the SPRINT augment is switched on and
-	# the sprint is driven by the real movement press; the factor must stay 1.25 (max), not drop to 1.0.
 	_setup(k5, true, true)
 	_player.tree.picks.append("r_second_wind")
 	build.recompute()
@@ -281,7 +254,6 @@ func _run() -> void:
 	_release()
 	_sprint_fixture(false)
 
-	# Glide lift, duration and fall speed against base, same height, same input.
 	_setup(k5, true, true)
 	var with_k5: Dictionary = await _trace()
 	_release()

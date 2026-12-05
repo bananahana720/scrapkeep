@@ -8,10 +8,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# MOTION-SPEC row 210: a mid-air velocity set (launch, fling, rebound, ride tick) must not
-# zero the lattice's spin. The body still takes the forced floor-roll spin (it feeds translation
-# through contact friction, so it is physics and stays put); the lattice carries its own spin
-# through the set. A grounded hand-off resets it.
 const SPIN := Vector3(0.0, 8.0, 0.0)
 const LAUNCH := Vector3(12.0, 6.0, 0.0)
 
@@ -51,7 +47,6 @@ func _lattice() -> Basis:
 	return (_player.roll_node().get_parent() as Node3D).basis
 
 
-# Steps frames and returns the lattice's turn over them (rad) and its axis.
 func _spin_over(frames: int) -> Dictionary:
 	var before := _lattice()
 	for i in frames:
@@ -61,7 +56,6 @@ func _spin_over(frames: int) -> Dictionary:
 
 
 func _run() -> void:
-	# Mid-air: spin about Y, then one launch.
 	_spawn(Vector3(0.0, 400.0, 0.0))
 	for i in 6:
 		await physics_frame
@@ -80,7 +74,6 @@ func _run() -> void:
 	t.check("lattice keeps its yaw spin across one mid-air set", absf(across.axis.dot(Vector3.UP)) > 0.9 and across.angle > 0.02,
 		"axis %s turned %.3f rad (want about Y, over 0.02)" % [across.axis, across.angle])
 
-	# Grounded hand-off: the spin resets (no carry) as it always did.
 	_spawn(Vector3(0.0, 1.03, 0.0))
 	for i in 30:
 		await physics_frame
@@ -92,7 +85,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Turn (rad) between two bases.
 func _turn(a: Basis, b: Basis) -> float:
 	return (b * a.inverse()).get_rotation_quaternion().get_angle()
 
@@ -107,7 +99,6 @@ func _airborne_spin() -> void:
 
 
 func _more() -> void:
-	# A direct body set (the rivet line haul and the reactor ride call this, not the player's).
 	await _airborne_spin()
 	_player.body().set_velocity_now(LAUNCH)
 	await physics_frame
@@ -116,7 +107,6 @@ func _more() -> void:
 	t.check("a direct body velocity set (ride tick, reel) keeps the lattice spin", absf(direct.axis.dot(Vector3.UP)) > 0.9 and direct.angle > 0.02,
 		"axis %s turned %.3f rad" % [direct.axis, direct.angle])
 
-	# A real fling.
 	await _airborne_spin()
 	_player.kit.hooked = true
 	_player.tree._knobs["grapple_fling"] = 10.0
@@ -128,7 +118,6 @@ func _more() -> void:
 	t.check("a real _fling keeps the lattice spin", fling > 0.0 and absf(flung.axis.dot(Vector3.UP)) > 0.9 and flung.angle > 0.02,
 		"fling knob %.1f, axis %s turned %.3f rad" % [fling, flung.axis, flung.angle])
 
-	# Held ride ticks decay faster than free air, over the same step.
 	await _airborne_spin()
 	_player._keep_spin()
 	_player._drawn_basis(Basis.IDENTITY, 0.1)
@@ -142,7 +131,6 @@ func _more() -> void:
 	t.check("consecutive ride ticks decay the spin faster than free air", held < free - 0.5 and _player._spin_held,
 		"held %.2f vs free %.2f rad/s" % [held, free])
 
-	# Landing: the carried orientation is far from the body's; the hand-off must not jump.
 	_spawn(Vector3(0.0, 3.0, 0.0))
 	for i in 4:
 		await physics_frame
@@ -165,7 +153,6 @@ func _more() -> void:
 		if landed < 0 and _player.state.grounded:
 			landed = i
 		if landed >= 0:
-			# The drawn turn may change across the hand-off only by the body's own turn.
 			worst = maxf(worst, absf(step - prev_step) - body_step)
 		previous = now
 		prev_step = step
@@ -175,7 +162,6 @@ func _more() -> void:
 	t.check("the ball landed", landed >= 0, "landed at frame %d" % landed)
 	t.check("landing leaves no jump in the drawn turn", worst < 0.01, "largest per-frame change in drawn turn beyond the body's own %.4f rad (the old ease was about 0.22)" % worst)
 
-	# Take-off seeds from the basis the draw reads (interpolated), not the raw body's.
 	paused = false
 	physics_interpolation = true
 	await _airborne_spin()
@@ -190,7 +176,6 @@ func _more() -> void:
 	t.check("take-off seed matches the drawn basis", gap > 0.02 and seeded < 0.001, "raw-vs-shown gap %.3f rad, seed off by %.5f rad" % [gap, seeded])
 	physics_interpolation = false
 
-	# reset_to clears the carry and the offset.
 	await _airborne_spin()
 	_player._keep_spin()
 	_player._spin_offset = Basis(Vector3.UP, 1.0)

@@ -1,23 +1,5 @@
 extends SceneTree
 
-# SG2 fusion rows (comps/W13-INTEGRATION-3.md unit SG2; comps/gunfire/elements-and-fusion.md:85,
-# the fusion pairing lab measure). A second status on an enemy that already holds one fuses once
-# into one effect, read from a row of the element table (elements.gd FUSIONS), the same in either
-# order. Proves on the real paths (an arc strike, a slam strike, frost applied by the field),
-# against frozen dummies:
-# 1. the table: one row per pair of today's elements, keyed the same in either order, admissible;
-# 2. both orders of each pair give the identical effect type, area and damage;
-# 3. the committed preview exists at least 12 frames before damage and equals the damage area:
-#    a probe just inside the drawn ring is hit and a probe just outside is not;
-# 4. a pair resolves once: the statuses are spent, and a repeat second hit fuses nothing;
-# 5. an elite dummy takes no control effect and at most 10% of the normal dummy's sustained
-#    damage; the immunity text on the codex card equals the data row;
-# 6. every defence bar class reads its multiplier from LAYER_MULT (150 / 100 / 75 shape) and
-#    defence_bars.gd carries no private multiplier;
-# 7. review round 1: a fusion strike procs no item; the cards name no order and repeat no
-#    element card's opening; each fusion draws in the mix of its own elements' colours; and
-#    the director carries the elite flag to every member of its elite pack.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Elements := preload("res://src/build/elements.gd")
@@ -31,7 +13,6 @@ const BIG := 1.0e9
 const TOL := 1.0e-3
 const MIN_LEAD := 12
 const ELITE_SHARE_MAX := 0.10
-# How far a probe sits inside or outside the committed ring.
 const EDGE := 0.4
 const SPACING := 26.0
 const EXPECTED_CHECKS := 70
@@ -42,7 +23,6 @@ var _ticks := 0
 var _combat
 var _field
 var _spawned: Array = []
-# One cluster per fused dummy: {key, order, elite, centre, inside, outside, result, base hp...}.
 var _clusters: Array = []
 var _fused: Array = []
 var _frames := 0
@@ -98,8 +78,6 @@ func _setup() -> void:
 func _consts() -> Dictionary:
 	return (Elements as Script).get_script_constant_map()
 
-
-# --- 1: the table ---------------------------------------------------------------------
 
 func _table_checks() -> void:
 	var fusions: Dictionary = _consts().get("FUSIONS", {})
@@ -195,8 +173,6 @@ func _layer_checks() -> void:
 		and private.search(joined) == null, "")
 
 
-# --- 2 to 5: the clusters -------------------------------------------------------------
-
 func _commit_all() -> void:
 	var fusions: Dictionary = _consts().get("FUSIONS", {})
 	var slot := 0
@@ -289,7 +265,6 @@ func _finish() -> void:
 		var e: Dictionary = by_key.get(key + "|elite", {})
 		var ra: Dictionary = a.get("result", {})
 		var rb: Dictionary = b.get("result", {})
-		# 2: both orders.
 		_t.check("%s: each order fuses exactly once, on the second status" % key,
 			a["fusions"] == 1 and b["fusions"] == 1 and a["fused_on_first"] == 0 and b["fused_on_first"] == 0
 				and a["first_status"] == pair[0] and b["first_status"] == pair[1],
@@ -305,7 +280,6 @@ func _finish() -> void:
 			"%.4f / %.4f" % [da, db])
 		_t.check("%s: the effect is the row's" % key, ra.get("behaviour") == row.get("behaviour")
 			and is_equal_approx(float(ra.get("radius", -1.0)), float(row.get("radius", -2.0))), "%s" % [_brief(ra)])
-		# 3: preview lead and preview area.
 		for c in [a, b]:
 			var lead: int = int(c["hit_at"]) - int(c["preview_from"])
 			_t.check("%s (%s): the preview is drawn at least %d frames before damage" % [key, "+".join(c["order"]), MIN_LEAD],
@@ -320,14 +294,12 @@ func _finish() -> void:
 			and Color(a["drawn_colour"].r, a["drawn_colour"].g, a["drawn_colour"].b).is_equal_approx(want), "%s" % [a.get("drawn_colour")])
 		_t.check("%s: a probe just inside the ring is hit" % key, float(a["inside"].hp) < float(a["hp_inside"]) - TOL, "")
 		_t.eq("%s: a probe just outside the ring is untouched" % key, float(a["outside"].hp), float(a["hp_outside"]))
-		# 4: resolved once.
 		_t.check("%s: the fusion spends both statuses" % key, a["status_after"] == "" and b["status_after"] == "",
 			"%s / %s" % [a["status_after"], b["status_after"]])
 		var before := _fused.size()
 		_give(a["centre"], pair[1])
 		_t.check("%s: a repeat second hit fuses nothing (one status again)" % key,
 			_fused.size() == before and _field.status_of(a["centre"]) == pair[1], "status %s" % [_field.status_of(a["centre"])])
-		# 5: elite rules.
 		var de: float = float(e["hp_centre"]) - float(e["centre"].hp)
 		match String(row.get("kind", "")):
 			"control":
@@ -354,7 +326,6 @@ func _brief(r: Dictionary) -> String:
 	return "%s/%s r%.2f s%.2f" % [r.get("behaviour", "?"), r.get("kind", "?"), float(r.get("radius", -1.0)), float(r.get("seconds", -1.0))]
 
 
-# A frozen, unplated chaser with a bottomless pool, away from the ball so nothing touches it.
 func _dummy(offset: Vector3, elite := false) -> Node3D:
 	var e := _dummy_at(_game.player.ball_position() + offset)
 	if elite:

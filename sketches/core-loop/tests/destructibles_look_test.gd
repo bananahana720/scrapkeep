@@ -10,18 +10,6 @@ const Context := preload("res://src/core/context.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
-# Test F (design-v3/HEFT-DESTRUCTIBLES.md sections 4.1, 9 and 10.2), unit C: the look of a heft destructible.
-# Proves, with a planted failing control beside every claim:
-#   - each tier's mesh carries exactly tier - 1 recessed seam bands (read from the vertices, not the meta),
-#     fits its box, stays inside 3000 triangles and is wound to Godot's front face;
-#   - the colour law: opaque vertex colour only, never a signal hue, nothing emissive, never alpha;
-#   - the four shards are a few triangles each, distinct and opaque;
-#   - the four family shatter sounds resolve in the bank, and the module plays the family's own on a break;
-#   - the fixture tick stays at or under 0.3 ms and a break frame stays under one 60 Hz frame (16.7 ms);
-#   - nothing is allocated at the break (no new resource, material or shader) and nothing outlives the stage.
-# Evidence limit: a headless run measures the CPU side of the break only. The GPU frame, and the opaque
-# shrink against an alpha-fade shader stall, are measured when the run has a window (NEEDS: gpu otherwise).
-
 const DT := 1.0 / 60.0
 const CRUISE := 14.0
 const TICK_CAP_MS := 0.3
@@ -72,14 +60,10 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# ---- the mesh reads -----------------------------------------------------------------------------
-
 func _arrays(mesh: Mesh) -> Array:
 	return mesh.surface_get_arrays(0)
 
 
-# Seam bands as the vertices show them: the SEAM-coloured vertices sit on two heights a band, so the band
-# count is half the distinct heights, and every one is set back from the piece's faces.
 func _seams(mesh: Mesh) -> Dictionary:
 	var arrays := _arrays(mesh)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -119,7 +103,6 @@ func _within_budget(mesh: Mesh, cap: int) -> bool:
 	return mesh.get_surface_count() == 1 and Kit.triangle_count(mesh) <= cap
 
 
-# "" when the surface passes the colour law, else the first thing wrong with it.
 func _law_mesh(mesh: Mesh) -> String:
 	var arrays := _arrays(mesh)
 	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
@@ -171,13 +154,10 @@ func _tier_meshes() -> void:
 		var key := str((_arrays(mesh)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) + ":" + str(hash(_arrays(mesh)[Mesh.ARRAY_VERTEX]))
 		t.check("F: %s has a shape of its own" % tag, not hashes.has(key), "")
 		hashes[key] = true
-	# The heft read grows with the tier: more seams, and a bigger solid than the one below it.
 	t.check("F: the seam count climbs one a tier", Kit.seam_count(1) == 0 and Kit.seam_count(5) == 4, "")
-	# A small piece still builds a whole one.
 	var tiny := Kit.piece_mesh(5, Vector3(0.8, 1.6, 0.8))
 	t.check("F: a narrow tier 5 still reads four seams inside its budget", _seams_read(tiny, 5) and _within_budget(tiny, Kit.TRIANGLE_BUDGET), str(_seams(tiny)))
 
-	# Planted controls: each predicate must fail the fault it claims to catch.
 	var three := Kit.piece_mesh(3, SIZES[3])
 	t.check("F control: a tier 3 mesh read as tier 2 fails the seam count", not _seams_read(three, 2), "")
 	t.check("F control: a mesh with a seam read as tier 1 fails", not _seams_read(three, 1), "")
@@ -215,8 +195,6 @@ func _flipped(mesh: Mesh) -> ArrayMesh:
 	return out
 
 
-# ---- shards -------------------------------------------------------------------------------------
-
 func _shards() -> void:
 	var seen := {}
 	for family in Kit.FAMILIES:
@@ -236,8 +214,6 @@ func _shards() -> void:
 	t.check("F: an unknown family falls back to a scrap plate, never to nothing", Kit.triangle_count(Kit.shard_mesh("glass")) > 0, "")
 
 
-# ---- the colour law -----------------------------------------------------------------------------
-
 func _painted(color: Color) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -253,7 +229,6 @@ func _colour_law_controls() -> void:
 	var mat := Kit.material()
 	t.eq("F: the kit's one material is opaque vertex colour with no emission", _law_material(mat), "")
 	t.check("F: the material casts the same alpha, mode and glow on every read", mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and is_equal_approx(mat.albedo_color.a, 1.0) and not mat.emission_enabled and mat.vertex_color_use_as_albedo, "")
-	# Planted: an alpha-faded material of every kind must fail the same predicate.
 	var faded := Kit.material()
 	faded.albedo_color.a = 0.5
 	t.check("F control: an albedo alpha of 0.5 fails the law", _law_material(faded) != "", _law_material(faded))
@@ -270,20 +245,16 @@ func _colour_law_controls() -> void:
 	plain.vertex_color_use_as_albedo = false
 	t.check("F control: a material that ignores vertex colour fails the law", _law_material(plain) != "", "")
 	t.check("F control: no material fails the law", _law_material(null) != "", "")
-	# Planted: a vertex painted any forbidden hue fails, and a faded vertex colour fails.
 	for name in Kit.FORBIDDEN:
 		var why := _law_mesh(_painted(Kit.FORBIDDEN[name]))
 		t.check("F control: a vertex painted %s fails the colour law" % name, why != "", why)
 	t.check("F control: a faded vertex colour fails the colour law", _law_mesh(_painted(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.5))) != "", "")
 	t.check("F control: a mesh with no vertex colour fails the colour law", _law_mesh(BoxMesh.new()) != "", "")
-	# The palette the kit paints with sits clear of every signal hue by the stated margin.
 	for color in [Palette.SAND, Palette.SANDSTONE, Palette.RUST, Palette.CHARCOAL, Kit.CONCRETE]:
 		for name in Kit.FORBIDDEN:
 			t.check("F: %s keeps clear of %s" % [color.to_html(false), name], Kit.color_distance(color, Kit.FORBIDDEN[name]) >= Kit.MIN_FORBIDDEN_DISTANCE,
 				"%.3f" % Kit.color_distance(color, Kit.FORBIDDEN[name]))
 
-
-# ---- sounds -------------------------------------------------------------------------------------
 
 func _sounds() -> void:
 	var seen := {}
@@ -382,8 +353,6 @@ func _silent_under_tier() -> bool:
 	return ok
 
 
-# ---- build: everything warm before the first break ------------------------------------------------
-
 func _build_warmth() -> void:
 	var rows := _rows(20, func(i: int) -> int: return (i % 5) + 1)
 	var mod := _make(rows)
@@ -412,7 +381,6 @@ func _build_warmth() -> void:
 		families[node.mesh] = true
 	t.check("F: the pool holds a shard mesh and a puff mesh built ahead of any break", families.size() >= 2, "%d meshes" % families.size())
 	mod.queue_free()
-	# The sliced build reaches the same state.
 	var sliced := Destructibles.new()
 	sliced.build(rows, _ctx())
 	t.check("F: the sliced build has queued its meshes behind the colliders", not sliced.is_built(), "")
@@ -421,9 +389,6 @@ func _build_warmth() -> void:
 	sliced.queue_free()
 
 
-# ---- cost ---------------------------------------------------------------------------------------
-
-# Mean milliseconds a call takes over `ticks` physics ticks.
 func _mean_ms(ticks: int, call: Callable) -> float:
 	var total := 0
 	for i in ticks:
@@ -434,8 +399,6 @@ func _mean_ms(ticks: int, call: Callable) -> float:
 
 
 func _tick_cost() -> void:
-	# Twenty intact pieces on the Mac Studio, a ball weaving through them at a speed under every bar, so
-	# each tick scans and the cue-bump path runs: the worst a tick costs with nothing breaking.
 	var mod := _make(_rows(20, func(i: int) -> int: return (i % 4) + 2))
 	var x := -6.0
 	var ball_tick := func(i: int) -> void:
@@ -456,8 +419,6 @@ func _frame_ok(ms: float) -> bool:
 
 
 func _break_frame() -> void:
-	# Twenty breaks, each the ball arriving at its piece heavy enough and fast enough: the tick that breaks
-	# it, then the frame's effect step. Their worst is the CPU side of the break frame.
 	var rows := _rows(20, func(i: int) -> int: return (i % 5) + 1)
 	var mod := _make(rows)
 	var worst := 0.0
@@ -484,8 +445,6 @@ func _break_frame() -> void:
 	t.check("F control: a 20 ms break frame fails the 60 Hz cap", not _frame_ok(20.0), "")
 	mod.queue_free()
 
-
-# ---- nothing is allocated at the break, nothing outlives the stage -------------------------------------
 
 func _nodes_back(base: float) -> bool:
 	return Performance.get_monitor(Performance.OBJECT_NODE_COUNT) == base
@@ -521,14 +480,11 @@ func _leaks() -> void:
 	await process_frame
 	t.check("F: freeing the stage frees every body, mesh and shard", _nodes_back(base_nodes), "")
 	t.eq("F: no orphan node is left", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), 0.0)
-	# Planted: the same count check sees a leaked node.
 	var leaked := Node3D.new()
 	root.add_child(leaked)
 	t.check("F control: a leaked node fails the node count", not _nodes_back(base_nodes), "")
 	leaked.free()
 
-
-# ---- the GPU frame, when the run has a window -----------------------------------------------------
 
 func _gpu_frame() -> void:
 	if AppShell.headless():
@@ -568,8 +524,7 @@ func _gpu_frame() -> void:
 	t.check("F: the windowed break frame stays inside one 60 Hz frame (%.3f ms)" % worst, _frame_ok(worst), "%.3f ms" % worst)
 	mod.queue_free()
 	await process_frame
-	# Planted alpha-fade variant: the same break on a shard material the renderer has not drawn yet. Printed, not
-	# asserted: a shader stall depends on the driver, and the opaque material is what the module ships.
+	# quirk: a shader compile stall depends on the GPU driver, so the alpha-fade variant is printed, not asserted.
 	var stalled := _make(_rows(20, func(i: int) -> int: return (i % 5) + 1))
 	var fade := Kit.material()
 	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

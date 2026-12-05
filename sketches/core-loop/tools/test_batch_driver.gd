@@ -110,7 +110,7 @@ var worst := 0
 var current := ""
 var quit_call := RegEx.create_from_string("(?<![\\w.])quit\\(")
 var frame_func := RegEx.create_from_string("(?m)^func _(physics_)?process\\(")
-var extends_line := RegEx.create_from_string("(?m)^extends\\s+SceneTree\\r?$")
+var extends_line := RegEx.create_from_string("(?m)^extends SceneTree(?=[ \\t]*(?:#|$))")
 
 
 var physics_ticks := Engine.physics_ticks_per_second

@@ -1,15 +1,4 @@
 extends SceneTree
-# 2026-10-22 (MOTION-SPEC row 208, wave 19 fix round): a heft change in play animates (`set_heft_class(...,
-# true)`), and _slam moves every mesh under the layer holder, now including the banked parts under
-# HeftC<n>/Pod/CarrierBank, to rest + outward * HEFT_SLAM_FROM. The bank hull is cached on layer visibility
-# alone, so a hull built mid-slam used to keep the displaced points after the slam settled. _points_under
-# reads a node's `heft_rest` position, so the hull is the rest geometry.
-#
-# For a shell whose heft layer has a banked part (Tally class 5 HeavyDrums, Tarn class 3 ClawHooks): fit it,
-# heft up with animate on, build the hull while the slam is in flight (the banked part sits off its rest),
-# finish the tween (kill it and apply rest), then pose it on a vertical wall the way baked_bracket_reach_test does (pod yaws,
-# four aims, the bank re-settled at each) and measure every banked vertex. The reach must be 0.992 or less
-# and the settled bank angle must match a shell fitted at the same class without animation.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -50,7 +39,6 @@ func _fit(pilot: String) -> Array:
 	return [hook, ball, rec]
 
 
-# The banked meshes under the pod: the ring, the CarrierBank holder and the fairlead carriage.
 static func _banked(pod: Node3D, node: Node) -> bool:
 	var at := node
 	while at != null and at != pod:
@@ -84,7 +72,6 @@ func _angle(pod: Node3D) -> float:
 	return HeroAssets.carrier_bank(pod).get_rotation_quaternion().get_angle()
 
 
-# The worst banked reach over the pod yaws and aims, the bank re-settled at each pose.
 func _sweep(hook, pod: Node3D) -> float:
 	var worst := -INF
 	for yi in YAWS:
@@ -102,7 +89,6 @@ func _case(pilot: String, cls: int, part_name: String) -> void:
 	var pod: Node3D = rec.pod
 	if not _t.check("%s fits" % pilot, not rec.is_empty()):
 		return
-	# Heft up with animate on: the slam starts at once, every layer mesh off its rest.
 	hook.set_heft_class(rec, cls, true)
 	var parts: Array = []
 	for mi in pod.find_children(part_name, "MeshInstance3D", true, false):
@@ -113,10 +99,8 @@ func _case(pilot: String, cls: int, part_name: String) -> void:
 	for mi: MeshInstance3D in parts:
 		displaced = maxf(displaced, mi.position.distance_to(mi.get_meta("heft_rest", mi.position)))
 	_t.check("%s class %d: the slam is in flight" % [pilot, cls], displaced > HeroAssets.HEFT_SLAM_FROM * 0.5, "%s sits %.3f m off its rest" % [part_name, displaced])
-	# The hull builds now, from the layer as it stands mid-slam.
 	pod.rotation.y = 0.0
 	_hold(hook, pod, 0.0, 2)
-	# Finish the slam: kill each layer tween and apply the rest positions, as the tween's last step does.
 	for holder in pod.find_children("HeftC*", "Node3D", false, false):
 		var tween = holder.get_meta("heft_tween") if holder.has_meta("heft_tween") else null
 		if tween is Tween and tween.is_valid():
@@ -129,7 +113,6 @@ func _case(pilot: String, cls: int, part_name: String) -> void:
 	var reach := _sweep(hook, pod)
 	_t.check("%s class %d: banked reach 0.992 or less after a mid-slam hull" % [pilot, cls], reach <= MAX_REACH,
 		"max banked reach %.4f m over %d yaws x 4 aims on a vertical wall" % [reach, YAWS])
-	# The control: the same class fitted with no slam banks the same.
 	var control := _fit(pilot)
 	var control_pod: Node3D = control[2].pod
 	control[0].set_heft_class(control[2], cls, false)

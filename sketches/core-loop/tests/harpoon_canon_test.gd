@@ -7,30 +7,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# The harpoon canon (design-v3/LEGIBILITY.md section 3), through a real Game, real physics and
-# scripted input, for Sable, Rivet and Kest:
-#   states     every LINE_ROWS id reaches line_state_changed, in an order that makes sense, and a
-#              forced break names its cause
-#   failures   a right mouse press with no aim, one during the rewind, an uncharged Shift and a
-#              Shift while mounted each emit verb_failed with a reason; a Ctrl with no line is the
-#              brake or the slam and emits nothing
-#   momentum   planar speed just after a bite, a smash commit, a let-go and a forced break is
-#              never below its planar speed just before; a smash commit never lowers total speed
-#   world line right mouse holds it, Ctrl winches it; the Rope Anchor knob plants from that winch
-#   ready      verb_ready is true and false at the right ticks on the ground, in the air, on a
-#              world line, on a body line, in a committed haul and in the rewind
-#   prompts    on every physics frame of that walk the verbs the HUD's key prompts draw are a subset
-#              of the verbs for which player.verb_ready is true (this reaches KeyGlyphs.view_of, the
-#              code that reads verb_ready); the harpoon is not ready mounted or planted, E is ready
-#              where it would mount, Space where it would jump, air-jump or slingshot
-#   ctrl       a Ctrl press on a world line and on a body line neither brakes nor slams
-# Evidence limit: rules through real contacts from placed starts and a fixed camera, not a
-# player's run; how the states look and sound is the next unit's.
-
 const PILOTS := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster"}
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
-# Free-flight drag at 20 m/s takes about 0.012 m/s over the two ticks a check spans; the line
-# may take none of the rest.
 const SPEED_SLACK := 0.03
 
 var _failures := 0
@@ -71,9 +49,6 @@ func _sim(seconds: float) -> void:
 			_audit_tick()
 
 
-# Every prompt the HUD draws must be one the player says would work. A violation counts only
-# when the same verb is drawn unready on two frames running, so the one tick the ball and the
-# prompt can disagree by does not trip it.
 func _audit_tick() -> void:
 	var drawn: Array = _game.hud.key_glyphs.shown_verbs()
 	var wrong: Array = []
@@ -129,8 +104,6 @@ func _place(at: Vector3, velocity := Vector3.ZERO) -> void:
 
 
 func _cam(from: Vector3, to: Vector3) -> void:
-	# Shots and the harpoon aim from the lens rest (W16-1): pose the mount the lens
-	# sits on and hold the spring arm still, so the per-tick aim reads the posed eye.
 	_game.camera.set_process(false)
 	_game.camera.arm.set_physics_process_internal(false)
 	(_game.camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
@@ -157,7 +130,6 @@ func _ids() -> Array:
 	return ids
 
 
-# Whether `wanted` appears in `ids` in this order, not necessarily next to each other.
 func _in_order(ids: Array, wanted: Array) -> bool:
 	var at := 0
 	for id in ids:
@@ -240,8 +212,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Every state the ground line passes through, on a body: searching, locked, dry fire, latched,
-# let go, a break by distance and by death, then a smash through its landing and rewind.
 func _route(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
@@ -339,8 +309,6 @@ func _smash(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
 	var chaser := _spawn("chaser", _point(0, -22, 1.5))
-	# The body outlives the smash: a kill clears the rewind (player_ball's enemy_killed hook), and
-	# whether a 40 hp chaser died turned on the landing speed (red unloaded and under load, w33).
 	chaser.max_hp = 1.0e6
 	chaser.hp = chaser.max_hp
 	_combat.heft_override = 0.4
@@ -421,7 +389,6 @@ func _smash(name: String) -> void:
 	await _sim(0.2)
 
 
-# A commit from above the smash floor: a level approach at 30 m/s keeps its total speed.
 func _fast_commit(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
@@ -451,7 +418,6 @@ func _fast_commit(name: String) -> void:
 	await _sim(0.3)
 
 
-# Ctrl with no line stands is the brake on the ground, never a refused haul.
 func _no_line_ctrl(name: String) -> void:
 	_pilot(name)
 	var ground := _point(0, 0, 1.4)
@@ -475,7 +441,6 @@ func _no_line_ctrl(name: String) -> void:
 		"fails %s, planar after 0.4 s %.2f coasting, %.2f with Ctrl" % [_fails, coast, braked])
 
 
-# A held line on a body reels the ball in: from rest, the gap closes and planar speed only rises.
 func _body_reel(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
@@ -515,8 +480,6 @@ func _body_reel(name: String) -> void:
 	await _sim(0.3)
 
 
-# A world line: right mouse bites and holds it, Ctrl winches it, release lets go.
-# An interactable that takes E is not a mount: the press is ready, the pylon prompt is not.
 func _device_claim() -> void:
 	_pilot("rivet")
 	var held: Callable = _player.interact_claim
@@ -531,8 +494,6 @@ func _device_claim() -> void:
 	_player.interact_claim = held
 
 
-# Death ends the latch, so nothing that follows the line (its sight, its hum, a prompt)
-# outlives the pilot.
 func _death_cuts() -> void:
 	var kit = _player.kit
 	_pilot("sable")
@@ -602,8 +563,6 @@ func _world_line(name: String) -> void:
 	_drop_wall()
 
 
-# Shift is one verb per pilot: Sable boosts, Rivet sprints, Kest blinks. A press the verb cannot
-# take is refused out loud.
 func _shift(name: String) -> void:
 	_pilot(name)
 	var ball := _point(0, 0, 3.0)
@@ -648,7 +607,6 @@ func _shift(name: String) -> void:
 		_source.press = {}
 
 
-# verb_ready on the ground, in the air, on a world line, on a body line, in a haul and in the rewind.
 func _ready_walk(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
@@ -735,8 +693,6 @@ func _ready_walk(name: String) -> void:
 		"%d frames, %d prompts drawn, drawn while not ready %s" % [_audit_frames, _audit_drawn, _audit_bad])
 
 
-# Ctrl on a standing line: it is the smash or the winch, never the brake or the slam. The brake
-# is the intent field the ball reads, so a Ctrl that braked would leave brake_held true.
 func _ctrl_on_lines(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
@@ -782,8 +738,6 @@ func _ctrl_on_lines(name: String) -> void:
 	await _sim(0.2)
 
 
-# E, Space and the harpoon where they would and would not work: Sable at a steep face, mounted,
-# on the ground, in the air with and without an air action left; Rivet at the same face.
 func _prompt_verbs() -> void:
 	var kit = _player.kit
 	_pilot("sable")
@@ -830,8 +784,6 @@ func _prompt_verbs() -> void:
 	await _sim(0.2)
 
 
-# Sable's Rope Anchor knob (winch_mount): winching a world line up to a wall with Ctrl plants the
-# pylon there. Off, the same winch plants nothing.
 func _rope_anchor() -> void:
 	var kit = _player.kit
 	for knob_on in [false, true]:
@@ -859,7 +811,6 @@ func _rope_anchor() -> void:
 		await _sim(0.2)
 
 
-# Every row of LINE_ROWS was published across the three pilots.
 func _all_rows() -> void:
 	var missing := []
 	for id in EventKinds.LINE_ROWS:

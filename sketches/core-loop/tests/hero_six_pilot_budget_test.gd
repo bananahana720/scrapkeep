@@ -1,23 +1,4 @@
 extends SceneTree
-# One triangle and draw budget for all six pilots, read from the files the game loads:
-# hero_assets.gd SHELLS (the shell), PILOTS (the animated pilot) and shell_path() (the heft
-# layers c2 to c5, all shown at class V), plus each pilot's earned shell variants. Unit E1-03
-# (wave 46), from the measured table in the wave 46 3D review section 1.2 (upgrade U-B1).
-#
-# What it checks:
-#   roster     SHELLS and PILOTS name the same six pilots, and every shell, pilot, layer and
-#              variant file loads.
-#   shell      shell triangles in play (the placeholder Dome > Pilot mesh, which hero_assets
-#              hides, left out) are at most SHELL_CAP. Tarn and the Cannon are over it until
-#              their trim units; OVER_CAP holds each at today's count so it cannot grow, and
-#              fails once a trim brings it under SHELL_CAP, so the trim unit removes its row.
-#   draws      shell draws in play are within the registry row's draw exception, or the
-#              shell class cap.
-#   class V    shell in play + pilot model + heft layers c2 to c5, triangles and draws, at
-#              most CLASS_V, today's measure. A pilot that grows fails; one that shrinks
-#              prints the room it freed so the next unit can lower its row.
-#   variants   each earned shell variant in play is at most SHELL_CAP or its OVER_CAP row.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
@@ -26,10 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const BUDGETS := "res://assets/asset_budgets.json"
 const REGISTRY := "res://assets/registry.json"
 const PILOT_IDS := ["runner_gunner", "pylon_engineer", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
-# The Hoberman shell band's top (shell_base.py SHELL_TRIS, hero_assets_test SHELL_TRIS).
 const SHELL_CAP := 6500
-# Shells in play over SHELL_CAP, held at their 22 Nov 2026 count until a trim unit brings them
-# under it (phase 2 of the wave 46 plan). Keys are shell files, so variants share the table.
 const OVER_CAP := {
 	"res://assets/models/world_one/shell_tarn.glb": 7498,
 	"res://assets/models/world_one/shell_cannon.glb": 7738,
@@ -38,7 +16,6 @@ const OVER_CAP := {
 	"res://assets/models/world_one/shell_tarn_redjaw_teeth.glb": 7690,
 	"res://assets/models/world_one/shell_cannon_choir.glb": 7742,
 }
-# Class V in play (shell without its placeholder + pilot model + c2 to c5), measured 22 Nov 2026.
 const CLASS_V := {
 	"runner_gunner": {"tris": 18700, "draws": 22},
 	"pylon_engineer": {"tris": 16176, "draws": 25},
@@ -122,7 +99,6 @@ func _pilot(pilot: String, paths: Dictionary) -> void:
 			_shell_band(id, file, variant)
 
 
-# Triangles in play at most SHELL_CAP, or held at its OVER_CAP row while it is still over.
 func _shell_band(label: String, file: String, c: Dictionary) -> void:
 	if OVER_CAP.has(file):
 		var ceiling := int(OVER_CAP[file])
@@ -132,8 +108,6 @@ func _shell_band(label: String, file: String, c: Dictionary) -> void:
 		_t.check(label + " shell tris", c.tris > 0 and c.tris <= SHELL_CAP, "%d tris in play within %d" % [c.tris, SHELL_CAP])
 
 
-# Triangles and draws (surfaces) of every mesh in a file; with in_play, the placeholder pilot
-# mesh hero_assets hides (a MeshInstance3D named Pilot under Dome) is left out. {} if it fails to load.
 static func _counts(path: String, in_play: bool) -> Dictionary:
 	if path == "" or not ResourceLoader.exists(path):
 		return {}

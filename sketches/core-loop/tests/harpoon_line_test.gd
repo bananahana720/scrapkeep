@@ -6,19 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
-# The harpoon line (DESIGN-NOTES "Harpoon and winch"), through a real Game, real physics and
-# scripted input:
-#   every pilot RMB fires a line at a body, and Rivet's sprint and Kest's blink stay in the kit
-#   lock        an enemy inside harpoon_lock_deg, seen from the ball; a wall refuses it
-#   the line    follows a moved body, lets go with the ball's velocity on release, death, stretch,
-#               a ride, a hold, and inside the minimum rope; walkable ground cannot be hooked
-#   the smash   Ctrl commits a haul that never slows, lands once (slammed and harpoon_smashed), and
-#               is never a brake or a slam; the rewind spends the hook until a kill re-seats it
-# Evidence limit: rules through real contacts from placed starts and a fixed camera, not a player's
-# run; how the line feels is unjudged (the lab sheet's Part 3).
-
 const PILOTS := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster"}
-# The Spillway's middle shelf: flat within 0.3 m over 45 m along -z, so a rolling ball keeps its line.
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 var _failures := 0
@@ -76,7 +64,6 @@ func _tally(kind: String) -> void:
 	_counts[kind] += 1
 
 
-# Pilots share one Game: the class is refitted, its slots refilled and the line dropped.
 func _pilot(name: String) -> void:
 	var def: Resource = ClassDef.by_id(PILOTS[name])
 	_game.run.class_def = def
@@ -86,7 +73,6 @@ func _pilot(name: String) -> void:
 	_source.press = {}
 
 
-# A chaser (or another kind) frozen in place: its AI is off, gravity and tows still move it.
 func _spawn(kind: String, at: Vector3) -> Node3D:
 	var enemy: Node3D = _combat.spawn_enemy(kind, at)
 	enemy.live = Callable(self, "_never")
@@ -113,8 +99,6 @@ func _place(at: Vector3, velocity := Vector3.ZERO) -> void:
 
 
 func _cam(from: Vector3, to: Vector3) -> void:
-	# Shots and the harpoon aim from the lens rest (W16-1): pose the mount the lens
-	# sits on and hold the spring arm still, so the per-tick aim reads the posed eye.
 	_game.camera.set_process(false)
 	_game.camera.arm.set_physics_process_internal(false)
 	(_game.camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
@@ -187,10 +171,6 @@ func _pilots() -> void:
 	await _sim(0.1)
 
 
-# The bar's movement chip is Shift for every pilot: Sable's boost, Rivet's sprint and Kest's
-# blink (re-pinned 2026-10-10, wave P-B unit B1, design-v3/SKILL-BAR.md sections 1 and 2: the
-# harpoon has no slot, so Sable's chip shows her boost). E stays interact for a pilot on a
-# line, and Sable's mount.
 func _keys() -> void:
 	var ball := _point(0, 0, 3.0)
 	var labels := []
@@ -295,7 +275,6 @@ func _line_follows_and_exits() -> void:
 	_check("a landed hold cuts the line", held and not kit.hooked, "hold landed %s, hooked %s" % [held, kit.hooked])
 	_holds().clear()
 
-	# Passing a latched body: the line lets go inside the minimum rope and radii, so no dead stop.
 	_place(_point(0, -8, 3.0), Vector3(0, 0, -14))
 	chaser.global_position = _point(4, -20, 1.5)
 	_player.grapple_to(chaser.global_position, Vector3.UP, chaser)
@@ -348,7 +327,6 @@ func _smash() -> void:
 	_pilot("sable")
 	var kit = _player.kit
 	var chaser := _spawn("chaser", _point(0, -22, 1.5))
-	# A light ball, so the landing wounds the chaser without killing it and the rewind can be read.
 	_combat.heft_override = 0.4
 	await _sim(0.1)
 	var run := await _haul(chaser, _point(0, 0, 1.4))
@@ -365,7 +343,6 @@ func _smash() -> void:
 		"%.2f s of %.1f s left with the chaser alive at %.1f hp" % [kit.rewind_left, _game.tuning.f("harpoon_rewind"), hp_after])
 
 	_combat.heft_override = 1.0
-	# The spent hook: a press with rewind left fires nothing, and a kill re-seats it at once.
 	_place(_point(0, 0, 1.4))
 	_cam(_point(0, 0, 2.2) + Vector3(0, 0, 4.0), chaser.global_position)
 	kit.rewind_left = 0.8
@@ -384,7 +361,6 @@ func _smash() -> void:
 	_check("a seated hook fires", kit.hooked and kit.anchor_body == next, "hooked %s on the next chaser %s" % [kit.hooked, kit.anchor_body == next])
 	_player.release_grapple()
 
-	# Ctrl held before the bite has no edge, so no commit; it is still not a brake and not a slam.
 	_place(_point(0, 0, 1.4), Vector3(0, 0, -12))
 	_source.hold = {"brake_held": true}
 	await _sim(0.03)
@@ -405,7 +381,6 @@ func _smash() -> void:
 	_source.hold = {}
 	_player.release_grapple()
 
-	# Escapes: a jump, a boost or a dash lets a committed haul go, keeping the speed.
 	for escape in ["jump_pressed", "boost_pressed", "movement_pressed"]:
 		_pilot("sable")
 		_place(_point(0, 0, 3.0), Vector3(0, 0, -6))
@@ -421,7 +396,6 @@ func _smash() -> void:
 		_source.hold = {}
 		await _sim(0.1)
 
-	# Timeout: a haul that cannot arrive (a wall across the path) lets go after SMASH_MAX.
 	var wall := StaticBody3D.new()
 	var box := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

@@ -8,8 +8,6 @@ var _t := T.new("hunt_hl_world_lighting_test")
 
 
 func _initialize() -> void:
-	# The lighting is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
-	# (waking.gd; tests/boss_phase_hold_test.gd) is multiplied out so the Waking falls inside the frame cap.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	call_deferred("_run")
 
@@ -27,7 +25,6 @@ func _run() -> void:
 	if _t.check("HL02 real Waking fight reaches victory", fight.defeated and fight.victory_state == "victory"):
 		game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.1)
 		_t.eq("HL02 victory advances to Highdraft stage 5", game.run.stage, 5)
-		# 2026-10-13: KE7 merge 4cb6571, PARK.md:429,629 enters stage 5 at golden hour.
 		var after := Probe.lighting(game)
 		_t.eq("HL02 Waking teardown preserves Highdraft golden ambient", after.ambient, Color("e0b58a"))
 		_t.eq("HL02 Waking teardown preserves golden ambient energy", after.energy, 0.25)

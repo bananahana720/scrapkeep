@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Rule (W1-25, the dam's look): a look change to the spillway dam never moves the fight. Its collider (the
-# landmark_dam-col-col mesh), its two radial gate leaves and every named empty (sight_top, beam_root, warden_anchor,
-# hp_0 to hp_2, the gate hinges) stay exactly as the 10 Nov build placed them, so no route, line or posture band moves.
-# The pins are the 10 Nov build's numbers, read from assets/models/park/landmark_dam.glb on stage/alpha-w40 20c3c03f. A change
-# that means to move one of them is a layout change: it re-measures stage 1 and re-pins here.
-# The collider node and both gate leaves are pinned by their own geometry digest too, so a gate of a new radius or width
-# with the same corner count still fails.
-# The face stays drawn: the base keeps its six draws and at least the 10 Nov triangle count.
-
 const T := preload("res://tests/support/t.gd")
 const PATH := "res://assets/models/park/landmark_dam.glb"
 const COL_POINTS := 1980

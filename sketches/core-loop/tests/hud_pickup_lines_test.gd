@@ -9,17 +9,6 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# W1-11 (PF-14): a grey panel's pickup line rises at the HUD's edge, not over the fight. On a real
-# game in play, two pickups in a row:
-#   - both lines show in the HUD's pickup lines inside POP_LIFE of the pickup (PF-19), on two rows;
-#   - the column sits on the bottom band's top edge at the left, inside the screen and out of
-#     the top, toasts and bottom bands, and clear of the ball and the reticle;
-#   - no machine word is stamped for the pickup (the old pop at the ball is gone);
-#   - a prompt opened in the band's lower left while the lines show stands clear of them;
-#   - the lines have gone after POP_LIFE.
-# The planted control: a column seated where the old pop stood (over the ball) must fail the
-# keep-clear check.
-
 var _t := T.new("hud_pickup_lines_test")
 var _game
 var _hud
@@ -36,7 +25,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# The ball's square on screen, as the HUD's marks keep clear of it.
 func _ball_rect() -> Rect2:
 	var cam: Camera3D = _game.camera.cam
 	var at: Vector3 = _game.player.shown_position()
@@ -111,13 +99,11 @@ func _check_shown() -> void:
 	_t.check("the column is clear of the ball, the reticle and the other bands", _clear(rect, size), "column %s ball %s reticle %s" % [rect, _ball_rect(), _hud.part_name.avoid])
 	var words_now := int(_game.presentation.machine_fx.spawned.get("word", 0))
 	_t.eq("no word is stamped at the ball for the pickup", words_now, _words_before)
-	# The planted control: the old place, a column standing over the ball.
 	var ball: Rect2 = _ball_rect()
 	var old := Rect2(ball.get_center() - Vector2(lines.size.x * 0.5, lines.size.y + ball.size.y * 0.5), lines.size)
 	_t.check("planted: a column over the ball fails the keep-clear check", ball.has_area() and not _clear(old.grow(ball.size.y), size), "old %s" % old)
 
 
-# A prompt whose anchor projects into the lines' corner of the prompts band.
 func _open_prompt() -> void:
 	var cam: Camera3D = _game.camera.cam
 	var size: Vector2 = _hud._screen_size()

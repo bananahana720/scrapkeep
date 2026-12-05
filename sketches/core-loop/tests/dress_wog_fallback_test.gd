@@ -27,10 +27,6 @@ func _run() -> void:
 			await process_frame
 			var stage_root: Node3D = game.ctx.terrain.geometry_root(stage)
 			var counts := _counts(stage_root, stage)
-			# 2026-10-09 swap-wave 12-F: the valve's wheel and safety ring are recipe views now (contraptions.gd _build_valve),
-			# which the greybox finish skips, so Reach's greybox count is 50, not 52 (see dress_wog_test's matching re-pin).
-			# 2026-11-13 W1-22 (77a2e2375) and W1-23 (PR 952, af7d9b56a): the Reach cache pocket wears cracked_cache.glb
-			# (50 to 47), then the valve door and cracked walls wear their models (47 to 42); models skip the finish too.
 			_require(counts.greybox == (12 if stage == 1 else REACH_GREYBOX) and counts.white == 0, "missing asset keeps today's exact greybox count")
 			_snapshot(stage_root, "Stage%d" % stage, physics)
 			for view in stage_root.find_children("*", "MeshInstance3D", true, false):
@@ -47,7 +43,6 @@ func _run() -> void:
 	Scenery.dress_props(stage_root)
 	var counts := _counts(stage_root, 2)
 	_require(counts.greybox == 0 and counts.white == 0, "healthy path recovers without rebuilding physics")
-	# Wrong resource type must take the same safe path as a missing shader.
 	Scenery.prop_shader_path = "res://src/core/palette.gd"
 	_require(Scenery._prop_shader() == null, "malformed asset type returns fallback")
 	_require(Scenery._prop_shader() == null and warning_log.lines.size() == 2, "invalid resource also warns only once")

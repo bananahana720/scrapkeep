@@ -1,7 +1,4 @@
 extends SceneTree
-# The HARD ladder's rungs (src/core/run_tier.gd LADDER, Cards.RUN_TIERS; Andrew 27 Oct option 3, ruling al):
-# the data's shape, the rung dials reaching ChallengeDials through the run tier, enemy health untouched at
-# every rung, pilot regen cut on the top rungs only, and rungs above HARD locked to players for now.
 
 const T := preload("res://tests/support/t.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -16,7 +13,6 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# Each lever and the way a harder rung moves it: up (hits, waits before regen) or down (cadence, regen rate).
 const HARDER_UP := ["mobs.damage_mult", "warden.pulse_damage_mult", "brindle.damage_mult", "waking.damage_mult",
 	"mind.damage_mult", "mobs.elite_rate_mult", "pilot.regen_delay_mult"]
 const HARDER_DOWN := ["brindle.period_mult", "waking.period_mult", "mind.period_mult", "waking.punish_mult",
@@ -67,7 +63,6 @@ func _data() -> void:
 	t.eq("top rung pays the cap", float(RunTier.row(RunTier.TOP).event_core_multiplier), RunTier.PAY_GAIN_CAP)
 	t.check("the top rung cuts regen", RunTier.dials(RunTier.TOP).has("pilot.regen_rate_mult"))
 	t.eq("a tier past the top reads the top row", RunTier.row(RunTier.TOP + 3), RunTier.row(RunTier.TOP))
-	# Ruling al: no tier raises enemy health.
 	for row in Park.DEFS:
 		for tier_value in range(RunTier.BASE, RunTier.TOP + 1):
 			var d = Director.new(77)
@@ -96,7 +91,6 @@ func _dials_follow_tier() -> void:
 	run.run_tier = RunTier.TOP
 	run.run_tier = RunTier.BASE
 	t.eq("the base tier clears them", _dial("pilot.regen_rate_mult"), 1.0)
-	# Regen at the top rung: later and slower than at the base tier, from the same hit.
 	var healed := []
 	for tier_value in [RunTier.BASE, RunTier.TOP]:
 		run.run_tier = tier_value
@@ -142,8 +136,6 @@ func _production() -> void:
 	ChallengeDials.reset()
 
 
-# A fresh profile has no rung to pick: the card names how to open one and nothing of HARD's threat, pay or tiers
-# (w22 first-timer red team watch 6), before and after stage 1's Warden closes the choice.
 func _locked(game) -> void:
 	var was: bool = game.bot_driven
 	game.bot_driven = false
@@ -166,11 +158,8 @@ func _locked(game) -> void:
 	game.bot_driven = was
 
 
-# Beating rung N opens N+1 (run_tier.gd BEST_STAT); the start card draws the ladder, with a pip to press
-# for each rung the profile has opened and the selected rung's four gauges.
 func _unlock(game) -> void:
 	var profile = game.ctx.profile
-	# The card draws its buttons only for a player (flow.show_start_card).
 	game.bot_driven = false
 	t.eq("first_win opens rung 1 only", RunTier.top_unlocked(profile), 1)
 	t.eq("offered tiers", StartPicks.offered_tiers(profile), [0, 1])
@@ -179,13 +168,11 @@ func _unlock(game) -> void:
 	var card = game.flow.start_card
 	t.check("the ladder shows", card.ladder_shown())
 	t.check("one opened rung: pips for the base tier and rung 1 only", card.tier_button(0) != null and card.tier_button(1) != null and card.tier_button(2) == null)
-	# At rest: the word, the selected rung's numeral and the four gauges, counted as the word budget counts.
 	t.eq("the ladder's words at rest", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
 	t.check("and no more than the held tier's line, so the ladder costs the page no more words than a held tier does",
 		WordBudget.words_in(" ".join(Array(card.drawn_words()).slice(-6))) <= WordBudget.words_in("Tier 0 held for this run"))
 	t.eq("the card writes no sentence under the tiles", _labels(card), [])
 	t.check("at rest no rung's numbers are written", not RunTier.threat_text(1) in card.drawn_words() and not RunTier.pay_text(1) in card.drawn_words())
-	# The rung looked at (the focus stands in for the mouse here): its numeral, and its contract in words.
 	card.tier_button(1).grab_focus()
 	t.eq("a looked-at rung adds its numeral and its two lines", Array(card.drawn_words()).slice(-9),
 		["Tier", "0", "1", "Crowd", "Hits", "Regen", "Pay", RunTier.threat_text(1), RunTier.pay_text(1)])
@@ -196,7 +183,6 @@ func _unlock(game) -> void:
 	card.tier_button(0).release_focus()
 	t.eq("looking away takes the lines off", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
 	_gauges()
-	# A won run on rung 1, through flow's own run end.
 	game.flow.choose_run_tier(1)
 	game.flow._end_run(true)
 	t.eq("winning rung 1 records it", RunTier.best_rung(profile), 1)
@@ -220,14 +206,11 @@ func _unlock(game) -> void:
 		card.tier_button(tier).grab_focus()
 		card.tier_button(tier).pressed.emit()
 		picked.append(game.run.selected_run_tier())
-		# flow redraws the card on a pick: the pips are new buttons, and the focus stays on the rung picked.
 		t.check("the redrawn card keeps a pip for rung %d, still under the focus" % tier, card.tier_button(tier) != null
 			and is_instance_valid(card.tier_button(tier)) and card.tier_button(tier).has_focus())
 		t.eq("and writes the picked rung's numeral once", Array(card.drawn_words()).slice(Array(card.drawn_words()).find("Tier"), Array(card.drawn_words()).find("Crowd")),
 			["Tier", str(tier)])
 	t.eq("a pip picks its rung, up or down the ladder", picked, [2, 5, 0, 3])
-	# The look is whichever of the focus and the mouse came to a pip last (the focus is on rung 3, just picked):
-	# a mouse over another rung reads that rung before its click, and the stick takes the look back.
 	Push.hover(root, card.tier_button(5))
 	t.check("the mouse over rung 5 reads rung 5, the focus still on rung 3", card.tier_button(3).has_focus() and RunTier.threat_text(5) in card.drawn_words()
 		and not RunTier.threat_text(3) in card.drawn_words() and "5" in card.drawn_words(), "words %s" % [card.drawn_words()])
@@ -263,7 +246,6 @@ func _unlock(game) -> void:
 			widest = maxf(widest, UiFonts.width(line, card.CONTRACT_FONT))
 	t.check("the longest contract line fits the narrowest ladder card", widest <= card.LADDER_W and card.size.x >= card.LADDER_W,
 		"%.0f px in a card at least %.0f px wide (now %.0f)" % [widest, card.LADDER_W, card.size.x])
-	# Every win records through flow._record_end, the victory lap's (_begin_ending) included.
 	profile.set_stat(RunTier.BEST_STAT, 2.0)
 	game.flow._record_end(true)
 	t.eq("_record_end records the won rung", RunTier.best_rung(profile), 3)
@@ -271,7 +253,6 @@ func _unlock(game) -> void:
 	game.flow.choose_run_tier(1)
 	game.flow._record_end(false)
 	t.eq("a loss records nothing", RunTier.best_rung(profile), 3)
-	# The lab's tier on a resumed stage survives a retry (bot_run --run-tier with --from-stage).
 	game.flow._begin_run(ClassDef.all()[0])
 	game.run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	game.run.lab_run_tier(4)
@@ -285,8 +266,6 @@ func _unlock(game) -> void:
 	t.check("a new run's card has the whole ladder", card.ladder_shown() and card.tier_button(RunTier.TOP) != null)
 
 
-# The rung is chosen before stage 1's Warden fight (red team w21 speedrunner edge): engaging that Warden
-# closes the choice, GATES and LAUNCH never take one, and a retry reopens it with the Warden replayed.
 func _late_choice(game) -> void:
 	var card = game.flow.start_card
 	game.flow._begin_run(ClassDef.all()[0])
@@ -309,7 +288,6 @@ func _late_choice(game) -> void:
 	t.check("a retry reopens it, the Warden replayed", game.run.run_tier_open() and not game.flow._engaged and game.flow.choose_run_tier(3))
 	t.eq("the retry rewinds the pick", String(game.run.start_pick.get("taken", "")), "")
 	game.flow._begin_run(ClassDef.all()[0])
-	# A vanished Warden opens the gates with no engage (flow._warden_vanished).
 	game.flow._unseal()
 	t.check("no choice in gates", not game.flow.choose_run_tier(2) and game.run.selected_run_tier() == 0)
 	game.flow._set_state(game.flow.LAUNCH)
@@ -332,8 +310,6 @@ func _sorted(values: Array) -> Array:
 	return out
 
 
-# The gauges (RunTier.meters): the base tier reads at its mark on every gauge; up the ladder the works'
-# gauges and the pay never shrink and regen never grows; the top rung fills crowd, hits and pay.
 func _gauges() -> void:
 	var names: Array = RunTier.meters(0).map(func(m): return m["name"])
 	t.eq("four gauges, the works' two then the pilot's two", [names, RunTier.meters(0).map(func(m): return m["yours"])],
@@ -355,10 +331,7 @@ func _gauges() -> void:
 		"top %s" % [top])
 	t.check("rung 1 adds crowd and pay but no harder hits", RunTier.meters(1)[0]["fill"] > RunTier.meters(1)[0]["base"]
 		and is_equal_approx(RunTier.meters(1)[1]["fill"], RunTier.meters(1)[1]["base"]) and RunTier.meters(1)[3]["fill"] > RunTier.meters(1)[3]["base"])
-	# Rung 1 changes both the crowd's size and its pace: the gauge reads past the size alone.
 	t.check("the crowd gauge reads the pace with the size", RunTier.meters(1)[0]["fill"] / RunTier.meters(1)[0]["base"] > float(Cards.RUN_TIERS[1].cap_weight) + 0.0001)
-	# Every dial a rung turns is read by a gauge (run_tier.gd _readings), so a new dial needs a gauge
-	# or a line in the contract before this list takes it.
 	var read := ["mobs.damage_mult", "mobs.elite_rate_mult", "mobs.interval_scale_mult", "warden.pulse_damage_mult", "warden.pulse_cycle_mult",
 		"brindle.damage_mult", "brindle.period_mult", "waking.damage_mult", "waking.period_mult",
 		"mind.damage_mult", "mind.period_mult", "pilot.regen_delay_mult", "pilot.regen_rate_mult"]
@@ -381,7 +354,6 @@ func _gauges() -> void:
 			for key in RunTier.dials_for_world(rung, world):
 				t.check("world %d rung %d turns no other world's boss: %s" % [world, rung, key],
 					not RunTier.ALL_BOSS_PREFIXES.any(func(other): return other != prefix and String(key).begins_with(other)))
-	# Each of them moves its gauge: every rung that turns a works dial reads above the rung below.
 	var strict := true
 	for tier in range(2, RunTier.TOP + 1):
 		strict = strict and RunTier.meters(tier)[1]["fill"] > RunTier.meters(tier - 1)[1]["fill"] and RunTier.meters(tier)[0]["fill"] > RunTier.meters(tier - 1)[0]["fill"]
@@ -397,6 +369,5 @@ func _labels(card) -> Array:
 	return out
 
 
-# ChallengeDials.f, by name: a literal `.f("key")` reads as a tuning.gd row key to sketch-lint L3.
 func _dial(key: String) -> float:
 	return ChallengeDials.f(key)

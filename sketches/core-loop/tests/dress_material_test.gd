@@ -1,12 +1,10 @@
 extends SceneTree
 
-# Surface counts per visible draw node, including MultiMesh batches once, rather
-# than once per instance. Lower these ceilings as the materials and props land.
 const MAX_WHITE_SURFACES := 0
 const MAX_GREYBOX_SURFACES := 0
-# Warnings that match a dress word but are not dress faults, one per line with its reason.
 const IGNORED_WARNINGS: Array[String] = [
-	"audio fallback", # headless runs have no audio device and the mixer says so
+	# quirk: headless Godot has no audio device, so the mixer warns of an audio fallback.
+	"audio fallback",
 ]
 const DressWarning := preload("res://src/presentation/dress_warning.gd")
 const Game := preload("res://src/game.gd")
@@ -73,11 +71,6 @@ func _material(view: GeometryInstance3D, mesh: Mesh, surface: int) -> Material:
 	return mesh.surface_get_material(surface)
 
 
-# Threat.GROUP identifies hostile hazards. Telegraphs also include friendly and
-# harmless fields; Threat.Painter owns their deliberately flat grammar meshes.
-# Exclude these ancestors, never a colour: a HAZARD-coloured prop still counts.
-# ActivityView's columns, glyphs and dashed rings are signs, not modelled props.
-# Device.ground_ring's twenty 0.35 x 0.08 box dashes are interaction cues too.
 func _excluded(view: Node) -> bool:
 	var node := view
 	while node != null:
@@ -124,10 +117,6 @@ func _reasons(mesh: Mesh, surface: int, material: Material) -> Array[String]:
 		if vertex_colours and material.albedo_color.is_equal_approx(Color.WHITE) \
 				and not material.vertex_color_use_as_albedo and material.albedo_texture == null:
 			reasons.append("white")
-		# PaletteMaterials.solid creates an opaque material with no albedo map and roughness 0.8,
-		# marked palette_solid (its surface grain is not a texture of the prop). Treat a
-		# BoxMesh with that signature as a placeholder regardless of tint or emission.
-		# The meta survives duplicate(), so copies count too.
 		if mesh is BoxMesh and material.albedo_texture == null \
 				and (material.get_meta("palette_solid", false) or is_equal_approx(material.roughness, 0.8)) \
 				and material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
@@ -247,8 +236,6 @@ func _run() -> void:
 		await physics_frame
 	_require(game.flow != null, "game did not initialize within 600 physics frames")
 	if game.flow != null:
-		# Freeze simulation while the real entry callbacks build each scene. This
-		# fixes the sampled pose and prevents enemies or hazards arriving mid-scan.
 		game.process_mode = Node.PROCESS_MODE_DISABLED
 		game.ctx.calm = true
 		game.flow.press_start()

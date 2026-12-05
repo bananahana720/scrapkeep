@@ -1,17 +1,11 @@
 extends SceneTree
-# SG7 (W13-INTEGRATION-3.md, comps/gunfire/enemies-and-bosses.md "three-defence-bars"): armour,
-# shield and health are three bar classes with one rule each, so a bar's look predicts how to
-# attack it. Every check reads tests/support/defence_bars.gd; no table is copied here.
 
 const DefenceBars := preload("res://tests/support/defence_bars.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The colour law's floor between two meaning colours (LEGIBILITY section 1).
 const MIN_GAP := 35.0
 
-# The colour law's meaning rows (LEGIBILITY section 1), read from palette.gd. A class may wear a
-# meaning colour only on the row the table assigns it: a shield says "not yet", which is SLATE.
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const MEANING_ROWS := ["HAZARD", "live", "AMBER", "SLATE", "RUST"]
 const ASSIGNED_MEANING := {"shield": "SLATE"}
@@ -42,7 +36,6 @@ func _classes() -> void:
 
 
 func _rules() -> void:
-	# Armour breaks at zero and does not regenerate.
 	var armour := DefenceBars.Pool.new("armour", 40.0)
 	armour.hit(40.0)
 	_t.check("armour breaks at zero", armour.value == 0.0 and armour.broken, "value %.1f broken %s" % [armour.value, armour.broken])
@@ -54,7 +47,6 @@ func _rules() -> void:
 	_t.near("chipped armour keeps its loss", chipped.value, 30.0)
 	_t.check("chipped armour is not broken", not chipped.broken, "broken %s" % chipped.broken)
 
-	# Shield regenerates after a declared delay, and any hit restarts the delay.
 	var delay: float = DefenceBars.SHIELD_REGEN_DELAY
 	var shield := DefenceBars.Pool.new("shield", 100.0)
 	shield.hit(60.0)
@@ -76,7 +68,6 @@ func _rules() -> void:
 	shield3.tick(delay + 600.0)
 	_t.near("a downed shield comes back", shield3.value, 100.0)
 
-	# Health is health: no regeneration, no break state.
 	var health := DefenceBars.Pool.new("health", 80.0)
 	health.hit(30.0)
 	health.tick(600.0)
@@ -85,7 +76,6 @@ func _rules() -> void:
 	health.hit(500.0)
 	_t.check("health floors at zero", health.value == 0.0, "value %.1f" % health.value)
 
-	# One regen rule per class, and the class table names it.
 	var rules := {}
 	for id in DefenceBars.CLASS_IDS:
 		rules[DefenceBars.CLASSES[id]["regen"]] = id
@@ -144,8 +134,6 @@ func _colours() -> void:
 
 
 func _blind_read() -> void:
-	# Modeled colour read at the 150 m haze start value (DefenceBars.HAZE_MIX). No rendered frame
-	# is read here; the rendered 150 m still belongs to the SG-LOOK legibility unit.
 	var frame := DefenceBars.fixture_frame()
 	_t.check("the fixture frame holds two bars of each class", frame.size() >= DefenceBars.CLASS_IDS.size() * 2, "%d bars" % frame.size())
 	var covered := {}
@@ -158,5 +146,4 @@ func _blind_read() -> void:
 			print("defence_bars_test: bar %s seen %s read as '%s'" % [bar["class"], bar["seen"].to_html(false), named])
 	_t.eq("the fixture covers every class", covered.size(), DefenceBars.CLASS_IDS.size())
 	_t.eq("the modeled colour read at the haze start value names every bar's class", wrong, 0)
-	# Control: a colour that belongs to no class is not named (the read can fail).
 	_t.eq("a hazard-coloured bar names no class", DefenceBars.blind_read(Palette.HAZARD), "")

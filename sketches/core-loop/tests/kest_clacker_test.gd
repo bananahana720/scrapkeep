@@ -1,26 +1,4 @@
 extends SceneTree
-# E2-03 (wave 46, ruling en): Kest's clacker, kest_clacker.glb, mounted by hero_assets.gd on the
-# shell's Pod beside her right yoke (WEAPONS, COCKPIT_WEAPONS, mount_weapon), and the throw that
-# snaps it: clips/kest.json's machinery rows snap the handle shut, kick the mortar pods back and
-# flick the vent slats on every shot (wave 46 3D review, Kest "cook and snap").
-#
-# What it checks:
-#   tree       KestClacker > ClackerRig > Skeleton3D (Godot's import of the armature) > Clacker,
-#              one skinned mesh.
-#   bones      mount > lever, every vertex weighted whole to one bone; the handle, knob and pin
-#              (copper) on lever, every paint piece on mount, the knob the highest point.
-#   budget     2 draws (paint, copper), triangles in TRIS and the detail class cap.
-#   paint      every paint vertex carries alpha 0, so an equipped paint never recolours it.
-#   reach      no vertex past REACH from the ball centre: it rides inside the gimbal's sweep.
-#   closed     every edge of the welded mesh is shared by exactly two triangles.
-#   mount      fit_shell_into mounts the file on Pod at identity (not on the ring, so it stays at
-#              her hands while the ring aims); Kest draws 16 in play with it, base and Roost
-#              Frame; the ink pass lines it; it keeps out of the chase sight cone and the yoke
-#              grip; no heft layer reaches into it.
-#   snap       the shell's machinery rows resolve with no skip line; one shot snaps the lever 24
-#              degrees shut in 0.04 s and drops the handle, kicks the Mortar 9 cm back and flicks
-#              both vent blades 22 degrees open, and all of it is home again 0.4 s later.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
@@ -44,7 +22,6 @@ const SNAP_DEG := -24.0
 const SNAP_S := 0.04
 const KICK_M := 0.09
 const FLICK_DEG := 22.0
-# The right hand's hold on the yoke grip (shell_base CONTROLS Grip.R): the clacker keeps this far off.
 const GRIP_CLEAR := 0.07
 
 var _t := T.new("kest_clacker_test")
@@ -87,8 +64,6 @@ func _finish() -> void:
 	_t.eq("check count", _t.checks + 1, EXPECTED_CHECKS)
 	quit(_t.verdict())
 
-
-# --- the model ---------------------------------------------------------------------------------
 
 func _bones(skel: Skeleton3D, mesh: MeshInstance3D) -> void:
 	var got := {}
@@ -148,7 +123,6 @@ func _reach_and_closed(mesh: MeshInstance3D) -> void:
 	_t.check("closed: no open or non-manifold edge", edges == Vector2i.ZERO, "%d open, %d non-manifold" % [edges.x, edges.y])
 
 
-# The clacker's bounds in the file's (the Pod's) frame, the handle raised.
 func _box(mesh: MeshInstance3D) -> AABB:
 	var pts := Revolvers.points(mesh, mesh.get_parent().get_parent().get_parent() as Node3D)
 	var box := AABB(pts[0], Vector3.ZERO)
@@ -156,8 +130,6 @@ func _box(mesh: MeshInstance3D) -> AABB:
 		box = box.expand(p)
 	return box
 
-
-# --- mounted as the game mounts it -------------------------------------------------------------
 
 func _mounted(variant: String, box: AABB) -> void:
 	var label := variant if variant != "" else "shell_kest"
@@ -209,8 +181,6 @@ func _inked(clacker: MeshInstance3D) -> void:
 	_t.check("the ink pass lines both surfaces", lined == clacker.mesh.get_surface_count(), "%d of %d lined" % [lined, clacker.mesh.get_surface_count()])
 
 
-# No clacker vertex in the chase sight cone or within GRIP_CLEAR of the yoke grip the pilot's
-# right hand holds.
 func _clear(pod: Node3D, clacker: MeshInstance3D, box: AABB) -> void:
 	var cone := 0
 	var near := INF
@@ -224,8 +194,6 @@ func _clear(pod: Node3D, clacker: MeshInstance3D, box: AABB) -> void:
 		"%d in the cone, %.3f m from the grip at %s (want %.2f; clacker %s)" % [cone, near, hold, GRIP_CLEAR, box])
 
 
-# One shot through the shell's own machinery rows: the clacker snaps, the mortar kicks, the vents
-# flick, and everything is home 0.4 s later.
 func _snap(rec: Dictionary, clacker: MeshInstance3D) -> void:
 	var table = JSON.parse_string(FileAccess.get_file_as_string("res://src/presentation/clips/kest.json"))
 	var rows: Array = Array(table.get("machinery", []))
@@ -273,14 +241,11 @@ func _snap(rec: Dictionary, clacker: MeshInstance3D) -> void:
 		mortar.position.z - rest_z, blades[0].rotation_degrees.z - rest_blades[0], blades[1].rotation_degrees.z - rest_blades[1]])
 
 
-# The lever's pose offset about its own X, degrees.
 static func _about_x(skel: Skeleton3D, bone: int) -> float:
 	var off := skel.get_bone_rest(bone).basis.get_rotation_quaternion().inverse() * skel.get_bone_pose_rotation(bone)
 	return off.get_euler().x * (180.0 / PI)
 
 
-# The highest lever vertex with the bone's current pose applied (the mesh sits at the skeleton's
-# origin, so its vertices are in skeleton space).
 static func _lever_top(skel: Skeleton3D, clacker: MeshInstance3D, bone: int) -> float:
 	var posed := skel.get_bone_global_pose(bone) * skel.get_bone_global_rest(bone).affine_inverse()
 	var per_vertex := Revolvers.vertex_bones(skel, clacker)
@@ -294,10 +259,6 @@ static func _lever_top(skel: Skeleton3D, clacker: MeshInstance3D, bone: int) -> 
 	return top
 
 
-# --- heft layers -------------------------------------------------------------------------------
-
-# The layers hang on the Pod (and c3's rims on Core, out at the lattice), so no layer vertex may
-# fall inside the clacker's bounds.
 func _heft(box: AABB) -> void:
 	var hits := []
 	var loaded := 0

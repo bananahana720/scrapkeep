@@ -7,28 +7,9 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The four hands (LEGIBILITY.md section 14.3, ruling ek), drawn by ScrapFrame from UiTokens.HANDS:
-#   - every hand builds a plate and a tag and draws them;
-#   - the old works draw no rivet, tape, halftone or hole and never lean, whatever the box is told;
-#   - colour law: no hand's frame is mint, only the Fleet's is brass, and only the Kindness's old-works
-#     seam is purple; lawful() refuses each, with planted cases;
-#   - every hand's words and quiet words hold 4.5:1 on its fill, its edge 3:1, and its smallest word is
-#     the 15 px caption floor;
-#   - plate() and tag() still draw the Keeper's frame exactly as before;
-#   - with less motion nothing leans and nothing overshoots;
-#   - the Keeper and the old works set their words in their own vendored display faces (Archivo Black and
-#     IBM Plex Sans SemiBold), each distinct from Noto and from each other, with every printable ASCII
-#     glyph and the typographic marks the cards use, a caption line at least the 15 px floor tall and at
-#     most 15% wider than Noto Bold's; the Fleet keeps Noto Sans Bold, the Rogues Noto Sans Mono Bold, and every hand's
-#     numbers the mono face;
-#   - vendored() fails when any one face falls back (planted), and UiFonts.reset_for_tests() empties the
-#     cache and the next load gives the same faces.
-
 const RECT := Rect2(Vector2(40.0, 30.0), Vector2(360.0, 220.0))
 const HANDS := [UiTokens.Hand.KEEPER, UiTokens.Hand.FLEET, UiTokens.Hand.OLD_WORKS, UiTokens.Hand.ROGUE]
 const NAMES := ["keeper", "fleet", "old works", "rogue"]
-# A Keeper card's caption (ART-DIRECTION-PACK2 sheet 09), and how much wider than Noto Bold a display face may set
-# it, so a card measured for Noto overruns by no more than this when its words move to the hand's face.
 const CAPTION_LINE := "Charges trigger from two metres away"
 const WIDER := 1.15
 
@@ -107,7 +88,6 @@ func _points(box: StyleBox) -> Array:
 	return out
 
 
-# Which ruled colour family a colour reads as, if any: mint (press now), brass (the Fleet) or purple (the Kindness).
 func _family(c: Color) -> String:
 	if c.s < 0.3 or c.v < 0.35:
 		return ""
@@ -146,7 +126,6 @@ func _colour_law() -> void:
 			var purple_ok: bool = hand == UiTokens.Hand.OLD_WORKS and kindness
 			_t.check("%s frame is purple only on the Kindness" % label, found.has("purple") == purple_ok, str(found.keys()))
 			_t.eq("%s frame draws only lawful colours" % label, unlawful, [])
-	# The token rows themselves.
 	for hand in HANDS:
 		for key in UiTokens.HANDS[hand]:
 			var value = UiTokens.HANDS[hand][key]
@@ -188,7 +167,6 @@ func _contrast() -> void:
 	_t.check("planted: slate words on the Fleet's oxide fail 4.5:1", UiTokens.contrast(Palette.SLATE, UiTokens.HANDS[UiTokens.Hand.FLEET].fill) < 4.5)
 
 
-# The Keeper's cut-plate outline as plate() has always drawn it.
 func _legacy_outline(rect: Rect2, serial: int, tag := false) -> PackedVector2Array:
 	var small := minf(rect.size.x, rect.size.y)
 	var base := clampf(small * 0.18, 2.0, 9.0) if not tag else clampf(small * 0.22, 2.0, 5.0)
@@ -288,8 +266,6 @@ func _fonts() -> void:
 	_t.check("after a reset every face loads from its file again", UiFonts.vendored())
 
 
-# The glyphs a display face lacks among printable ASCII and the marks card copy uses (curly quotes,
-# en and em dash, ellipsis, times, middle dot, degree), as one string; empty when it has them all.
 func _missing_glyphs(font: Font) -> String:
 	var wanted := []
 	for code in range(0x20, 0x7f):

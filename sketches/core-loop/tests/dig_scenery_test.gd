@@ -1,16 +1,4 @@
 extends SceneTree
-# Re-pinned 2026-10-09 (w12 VX-SWAP): the haul cart is the authored ore cart (assets/models/ore_cart_body.glb) with its tyres at the body's socket_wheel_* nodes, so the fallback also breaks Scenery.cart_dir; the stone beds now stand in under the target alias too (it is the shipped high), measured cause: GroundBeds skipped its sync whenever current == "target".
-# Re-pinned 2026-10-09 (w12 VX-SURF): the Dig floor binding lists the sandstone surface as its original, so the target preset now swaps it for the ground slot, resource_name "ground" (was "target_ground", a retired shader).
-# Re-pinned 2026-10-09 (w12 VX-LIGHT): target is the shipped high and GraphicsPreset._apply_material skips a view whose override is a prebuilt slot resource, so the Dig stone beds stay under target; measured cause: the floor's override is assets/materials/dig_stone/stone.tres.
-
-# Rule (src/presentation/dig_scenery.gd, unit WDG): the Dig builds its real scenery from the
-# dig_stone and dig_mechanical GLBs: cut faces, rubble, struts, the zone's landmark and lamp
-# lines as batches whose meshes ARE the GLB meshes, each breach cover wearing the drum skin
-# from the manifest while its collider, meta and break stay as they were, and the stone beds as
-# the ground material that survives a preset change. Every instance stands outside the play rect
-# plus 8 m. With the GLB directories broken the game builds the fallback (the box covers, the
-# default ground) and still loads. Evidence limit: headless build and scene-tree reads; no
-# render, camera or feel claim.
 
 const DigTable := preload("res://tests/doubles/dig_table_defs.gd")
 const Scenery := preload("res://src/presentation/dig_scenery.gd")
@@ -32,7 +20,6 @@ class DigGame extends "res://src/game.gd":
 		return DigTable
 
 
-# Terrain takes only registered maps (terrain.gd _init), so these fill their own row.
 class OneMapTerrain extends "res://src/world/terrain.gd":
 	func _init(map_script: Script) -> void:
 		super({"DEFS": []})
@@ -67,7 +54,6 @@ func _signature(mesh: Mesh) -> Array:
 	return [hash(arrays[Mesh.ARRAY_VERTEX]), hash(arrays[Mesh.ARRAY_INDEX])]
 
 
-# True when some batch under the node draws a mesh of this GLB.
 func _batched(scenery: Node, path: String) -> bool:
 	var sigs := _signatures(path)
 	if sigs.is_empty():
@@ -78,7 +64,6 @@ func _batched(scenery: Node, path: String) -> bool:
 	return false
 
 
-# Every cart body has four tyres, each at one of the body GLB's socket_wheel_* nodes.
 func _check_tyres(scenery: Node) -> void:
 	var sockets := []
 	var packed := load(CART + "ore_cart_body.glb") as PackedScene
@@ -87,8 +72,7 @@ func _check_tyres(scenery: Node) -> void:
 		sockets.append(ModelFile.relative(socket, body_scene))
 	body_scene.free()
 	t.eq("(1) ore cart body carries four wheel sockets", sockets.size(), 4)
-	# A headless renderer keeps no instance buffer, so placements come from the batch's origins:
-	# each tyre stands the socket's distance (at the cart's 2.2 scale) from its nearest body.
+	# quirk: Godot's headless renderer keeps no MultiMesh instance buffer, so placements come from the batch's origins.
 	var body_sigs := _signatures(CART + "ore_cart_body.glb")
 	var tyre_sigs := _signatures(CART + "ore_cart_wheel.glb")
 	var bodies: Array = []
@@ -133,7 +117,6 @@ func _cover_skinned(cover: Node, wedge_file: String) -> bool:
 	return false
 
 
-# One shell node per cart per layer, at the cart's body origin, holding its ROWS range after register_scenery ran.
 func _check_shells(scenery: Node) -> void:
 	var bodies: Array = []
 	var body_sigs := _signatures(CART + "ore_cart_body.glb")
@@ -159,7 +142,6 @@ func _check_shells(scenery: Node) -> void:
 
 
 func _run() -> void:
-	# (1) The live game, one-stage Dig: scenery hooked, real meshes, covers skinned.
 	var game := DigGame.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -217,7 +199,6 @@ func _run() -> void:
 			if String(view.name).begins_with("tab_"):
 				mint += 1 if view.get_instance_shader_parameter("state_tint") == Scenery.MINT else 0
 	t.eq("(2) four mint tabs, no other state", mint, 4)
-	# (3) The break stays the game's: height drops, the cover parks and its skin leaves with it.
 	var c: Vector2 = (plate["rect"] as Rect2).get_center()
 	var home: Vector3 = cover.get_meta("home")
 	var skin_shown: bool = skin != null and skin.is_visible_in_tree()
@@ -225,7 +206,6 @@ func _run() -> void:
 	game.world._on_slammed(Vector3(c.x, 13.0, c.y), 20.0, 1.0)
 	t.check("(3) floor drops to drop_to", is_equal_approx(game.ctx.terrain.height(c.x, c.y), plate["drop_to"]), str(game.ctx.terrain.height(c.x, c.y)))
 	t.check("(3) cover parked, skin gone with it", cover.position.y < -300.0 and skin != null and not skin.is_visible_in_tree(), str(cover.position))
-	# (4) The ground material is the stone beds and survives a preset change.
 	var ground_view: MeshInstance3D = stage_root.get_node("Ground").find_children("*", "MeshInstance3D", true, false)[0]
 	var stone := load("res://assets/materials/dig_stone/stone.tres")
 	t.check("(4) ground wears the stone material", ground_view.material_override == stone, str(ground_view.material_override))
@@ -241,7 +221,6 @@ func _run() -> void:
 	t.check("(4) beds return after the target preset", ground_view.material_override == stone, str(ground_view.material_override))
 	game.free()
 
-	# (5) Zone B on its own terrain: the intake, sparse machines, its two plates skinned.
 	var world := Node3D.new()
 	root.add_child(world)
 	var deep := OneMapTerrain.new(DeepMap)
@@ -259,7 +238,6 @@ func _run() -> void:
 		skinned += 1 if body != null and body.find_child("BreachSkin", false, false) != null else 0
 	t.eq("(5) all five zone B covers skinned", skinned, 5)
 
-	# (6) The fallback: with the GLB directories broken the box covers and default ground stay.
 	var keep_stone := Scenery.stone_dir
 	var keep_mech := Scenery.mech_dir
 	var keep_cart := Scenery.cart_dir

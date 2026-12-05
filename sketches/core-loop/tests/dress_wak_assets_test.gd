@@ -139,8 +139,6 @@ func animations(scene: Node3D, filename: String) -> void:
 		var animation := animator.get_animation(clip)
 		_t.check(filename + " duration " + clip, absf(animation.length - float(CLIPS[clip])) < 0.035)
 		_t.check(filename + " one-shot " + clip, animation.loop_mode == Animation.LOOP_NONE)
-		# Runtime GLTFDocument discards constant channels; the editor retains them.
-		# These paired base clips deliberately leave all motion to the kit controls.
 		var paired_still: bool = filename.ends_with("base.glb") and clip in ["floor_warn", "floor_warn_seam", "floor_warn_bedrock", "core_open"]
 		var paths_ok: bool = animation.get_track_count() > 0 or paired_still
 		for track in animation.get_track_count():

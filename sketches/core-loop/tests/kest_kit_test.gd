@@ -1,8 +1,5 @@
 extends SceneTree
 
-# 2026-10-12 (PC-KEST round 4): quiet slot_cast and hull-only hand checks; reload remains fourteen seconds.
-# 2026-10-11 (PC-KEST round 3): reload pin 12 to 14 seconds after the contact cap changed fight timing; bands unchanged.
-# Expected count includes the final count assertion; an incomplete case run fails.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -21,9 +18,6 @@ const T := preload("res://tests/support/t.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const DT := 1.0 / 60.0
-# 2026-10-11 (PC-KEST): quiet loads, bite events and the fourteen-second reload, including a twelve-second guard.
-# 2026-10-16 (pilot paint): the Rigger Harness is cut; one check added, 71 -> 72.
-# 2026-11-08 (ruling bl): the point-blank enemy bite splits into bite and re-press gap, 72 -> 73.
 const EXPECTED_CHECKS := 73
 
 class HandHull:
@@ -320,7 +314,6 @@ func _tree_cases() -> void:
 	for i in 16:
 		all_knobs = all_knobs and nodes[i + 14].get("knob", {}).has(knobs[i])
 	_t.check("all sixteen depth 4 nodes add their specified knob", all_knobs)
-	# These are pilot-tree ops; the unit adds no stacking PartDef or shared movement row.
 	var shared_movement := false
 	for n in nodes.slice(6):
 		shared_movement = shared_movement or n.get("class_id", "demolitions_caster") == ""
@@ -347,7 +340,6 @@ func _grants() -> void:
 	root.add_child(progress)
 	progress.setup(events, run, profile, Callable(), codex)
 	var ids := ["kest_blast_vault", "kest_homecoming", "kest_tick_tick_boom"]
-	# Re-pinned 2026-10-16: the Rigger Harness is cut for alpha, so Homecoming pays Rigger Blue paint.
 	var items := ["trail_kest_fuse_smoke", "paint_kest_rigger", "shell_kest_roost"]
 	for i in 3:
 		_t.check("item starts locked " + items[i], not profile.has_cosmetic(items[i]))
@@ -415,10 +407,6 @@ func _hand_snapshot(pilot: String, condition: String) -> Dictionary:
 func _bot_hand_cases() -> void:
 	var near := _hand_snapshot("demolitions_caster", "near")
 	_t.check("Cable Charge hand waits outside the body's passing radius", not near["press"].get("harpoon_pressed", false), str(near))
-	# A bite on an enemy the ball already passes drops as "passed" on its next tick. A press every
-	# tick re-bit it forever (w31 gate: 55-link chains, a 2 hp Brindle); a full block slowed every
-	# Warden fight (ruling bl). The hand bites there at a player's cadence: once, then not again
-	# inside PASS_BITE_GAP_S.
 	var ordinary := _hand_snapshot("demolitions_caster", "near_enemy")
 	_t.check("Cable Charge hand bites an enemy inside its passing radius", ordinary["press"].get("harpoon_pressed", false), str(ordinary))
 	var recent := _hand_snapshot("demolitions_caster", "near_enemy_recent")

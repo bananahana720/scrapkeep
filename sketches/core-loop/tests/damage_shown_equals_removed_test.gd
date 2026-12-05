@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Shown damage equals removed damage (red team probe445 on fcddfe10, made a test). For every
-# spawnable world 1 and fleet kind, six hits (rams at 20, 45 and 90 m/s, a frost and an arc weapon
-# bolt, a slam), with 0 and 12 Punch Rivets: the damage a listener reads inside enemy_struck
-# (combat.resolve: the damage number, crit flash and hit-stop) equals the HP the hit removed, or the
-# hit is marked absorbed and removed nothing; and would_crush never promises a kill the same strike
-# does not land. crew_fitter, which no player hit hurts, was the one kind showing numbers (12 rows).
-# smoke: timeout=300s
-
 const Game := preload("res://src/game.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -89,7 +81,6 @@ func _probe() -> void:
 				var absorbed_bad := absorbed and lost > 0.01
 				if is_instance_valid(e):
 					e.queue_free()
-				# would_crush vs the kill, at an HP just under what this hit removed
 				var crush_bad := ""
 				if lost > 0.5:
 					var e2 := _spawn(kind, offset + 1.5)

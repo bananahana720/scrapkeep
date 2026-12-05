@@ -4,10 +4,6 @@ const Holds := preload("res://src/combat/holds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# Holds' binding line and bracket must not tie with any threat_grammar draw layer
-# (they once shared LIVE_PRIORITY, 41, and sorted arbitrarily), and a hostile P1 line
-# reads on top: at or above the hot line layer.
-
 var _failures := 0
 
 
@@ -18,8 +14,6 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
-	# Every int constant named *PRIORITY on the threat grammar, found by reflection so a
-	# new layer is covered without editing this test.
 	var used := {}
 	var script: Script = load("res://src/combat/threat_grammar.gd")
 	var constants: Dictionary = script.get_script_constant_map()

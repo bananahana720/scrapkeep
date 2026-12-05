@@ -1,25 +1,5 @@
 extends SceneTree
 
-# W1-17 (issue 832): two more side spots on the flume, toward the 30-minute completionist run.
-#   trestle_cache  a standing cracked_cache on the low canal country under the flume trestle's turn,
-#                  seen from the flume grind above; the flume's second reward pocket (PARK.md 2.12,
-#                  OFFLINE_MAX 2; the pocket rules themselves are park_park_flume_test's).
-#   grade_wall     a hidden cache room on the canal grade west of the trestle hollow, sealed by a
-#                  cracked wall (contraptions.gd, a cracked_wall with a cache, as a valve's door seals
-#                  the weir cache). No marker. A ram at speed crumbles the wall, puts a part on the
-#                  pedestal and files the codex row the camp counts (secrets.gd WORLD_CODEX).
-# Checks:
-#   (a) both rows exist; the wall stands across its room's mouth (cache at + face x CACHE_LANE_OFFSET),
-#       turned to the face and as wide as the room; its codex id counts at the camp.
-#   (b) both spots keep SPOT_CLEAR_M from every fight site (ParkMap.fight_sites), field-find spot, other
-#       activity and contraption, and LINE_CLEAR_M from every authored line leg (six pilots and the floor
-#       line), so no line rides into a room.
-#   (c) the sealed room opens onto reachable ground: level within RUN_M of its mouth, no ledge behind.
-#   (d) in the game: the flume's four cache rooms roll four part streams; the room is built shut and unmarked, a bump under the ram's bar leaves the wall,
-#       a ram at cruise crumbles it and files flume_grade_cache, the ball takes the part, and a stage
-#       retry seals the room again.
-# Planted: the wall moved 3 m off the mouth fails (a); a spot on Tarn's line, or beside the bend cache, fails (b).
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -139,7 +119,6 @@ func _run() -> void:
 	devices.step(1.0 / 90.0, room.pickup.global_position, Vector3.ZERO, kit, false)
 	_t.check("the ball takes the part", room.pickup_taken and game.ctx.run.parts.size() == parts_before + 1,
 		"%d -> %d" % [parts_before, game.ctx.run.parts.size()])
-	# A retry re-enters the stage, and the stage entry resets its devices (world.gd _on_stage_entered).
 	game.flow.enter_stage(stage, Vector3.ZERO, true)
 	await physics_frame
 	_t.check("a retry seals the room again", not w["broken"] and body.visible and is_instance_valid(w.get("cache_site")) and not w["cache_site"].done,
@@ -159,7 +138,6 @@ func _v(a) -> Vector2:
 	return Vector2(float(a[0]), float(a[1]))
 
 
-# Where the wall misses its room's mouth: position, turn and width.
 func _mouth_error(wall: Dictionary) -> Array:
 	var out := []
 	var face := _v(wall["cache"]["face"]).normalized()
@@ -199,7 +177,6 @@ func _crowded(map, park: Dictionary, id: String, at: Vector2) -> Array:
 	return out
 
 
-# Every authored line leg that passes within LINE_CLEAR_M of `at`.
 func _on_lines(park: Dictionary, lines: Dictionary, at: Vector2) -> Array:
 	var out := []
 	var ways := {}
@@ -234,8 +211,6 @@ func _resolve(park: Dictionary, wp):
 	return null
 
 
-# The lowest ground within RUN_M out of the mouth, below the floor at the mouth, on the centre and both
-# side lanes (a cross-fall would open a gap under the wall's 0.6 m sink).
 func _drop(game, at: Vector2, face: Vector2) -> float:
 	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var side := Vector2(-face.y, face.x)

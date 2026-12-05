@@ -7,13 +7,6 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# --discovery=cards: the first time an id is discovered a picture card shows (a larger
-# panel, a looping glyph in the EventKinds shape and colour, name and one line) and
-# the id is recorded in the profile's discoveries_seen; the same id again shows nothing. The record survives a save and reload. Any input
-# dismisses a card at once; Engine.time_scale and the pause state never change while
-# one shows; the card sits in the toasts band inside the calm-screen word budget. With
-# the flag off the banner is the old banner and the profile is untouched.
-
 const DIR := "user://discovery_cards_test/"
 const LINE := "Ram fast and everything ahead of you breaks."
 
@@ -86,7 +79,6 @@ func _process(_delta: float) -> bool:
 		2:
 			_check("card outlasts 3.3 s", _cards.showing(), "a card holds longer than the banner's 3 s")
 			_check("time untouched late", Engine.time_scale == _scale_before and not paused, "time_scale %s paused %s" % [Engine.time_scale, paused])
-			# Input dismisses: a release and an echo do not; a press does, unconsumed.
 			var release := InputEventKey.new()
 			release.keycode = KEY_SPACE
 			release.pressed = false
@@ -113,7 +105,6 @@ func _process(_delta: float) -> bool:
 				results.append(was and not _cards.showing())
 			_check("mouse and pad dismiss", results == [true, true], "mouse %s, pad %s" % [results[0], results[1]])
 			_check("time untouched on dismiss", Engine.time_scale == _scale_before and not paused, "time_scale %s paused %s" % [Engine.time_scale, paused])
-			# Repeat: nothing.
 			var cards_before: int = _cards.cards_shown
 			_cards.show_discovery("Wrecking Ball", "build", LINE, "Synergy", "wrecking_ball")
 			_check("repeat shows nothing", not _cards.showing() and _cards.queued() == 0 and _cards.cards_shown == cards_before, "showing %s, queued %d, cards %d" % [_cards.showing(), _cards.queued(), _cards.cards_shown])
@@ -121,7 +112,6 @@ func _process(_delta: float) -> bool:
 			_step = 3
 			_settle = 2
 		3:
-			# Persistence: reload the profile, a new banner treats the id as seen.
 			var text := FileAccess.get_file_as_string(DIR + UiProfile.FILE)
 			var reloaded = UiProfile.new(DIR)
 			_check("seen survives reload", reloaded.discovered("wrecking_ball") and "discoveries_seen" in text, "reloaded discoveries_seen %s" % [reloaded.discoveries_seen])
@@ -133,7 +123,6 @@ func _process(_delta: float) -> bool:
 			_check("reloaded: old shows nothing, new cards", old_is_nothing and fresh.last_style == "card", "old shows nothing %s, new '%s'" % [old_is_nothing, fresh.last_style])
 			_check("flag off leaves profile", _off.profile == null and not _profile.discovered("nothing") and _profile.discoveries_seen == ["wrecking_ball", "boarding_party_0", "boarding_party_1"], "profile %s" % [_profile.discoveries_seen])
 			_check("flag parsed", _flag(["--music=ace", "--discovery=cards"]) == "cards" and _flag(["--discovery=banner"]) == "banner" and _flag([]) == "cards", "cards/banner/absent -> cards/banner/cards")
-			# Queued behind a card and dropped: not recorded, so its card still comes.
 			var dropped = _banner(true, reloaded)
 			dropped.show_discovery("Front", "build", LINE, "New synergy", "front_card")
 			dropped.show_discovery("Behind", "build", LINE, "New synergy", "behind_card")
@@ -143,7 +132,6 @@ func _process(_delta: float) -> bool:
 			_check("queued then dropped stays unseen", queued == 1 and not recorded_early and not reloaded.discovered("behind_card") and reloaded.discovered("front_card"), "queued %d, behind recorded early %s, after drop %s" % [queued, recorded_early, reloaded.discovered("behind_card")])
 			dropped.show_discovery("Behind", "build", LINE, "New synergy", "behind_card")
 			_check("dropped one gets its card later", dropped.last_style == "card" and reloaded.discovered("behind_card"), "style '%s'" % dropped.last_style)
-			# The same id twice before the first is gone: one card, no second.
 			var twice = _banner(true, reloaded)
 			twice.show_discovery("A", "build", LINE, "New synergy", "twice_id")
 			twice.show_discovery("A", "build", LINE, "New synergy", "twice_id")
@@ -151,7 +139,6 @@ func _process(_delta: float) -> bool:
 			twice.dismiss(false)
 			twice._next()
 			_check("same id twice: one card", twice.cards_shown == 1 and queued_twice == 0 and not twice.showing(), "cards %d, queued behind %d" % [twice.cards_shown, queued_twice])
-			# Two owners of one profile file keep each other's records.
 			var other = UiProfile.new(DIR)
 			other.mark_seen("callout_x")
 			reloaded.mark_discovered("late_id")

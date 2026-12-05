@@ -1,9 +1,5 @@
 extends SceneTree
 
-# CUSTOMIZE.md sections 3, 4 and 9: the at_least field, the first_time rule on named
-# discoveries, backfill_discoveries at setup, the toast's item line and the invariant that
-# every non-starter cosmetic is the reward of exactly one achievement row.
-
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -12,7 +8,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
 
-# The codex's one read the backfill uses.
 class FakeCodex:
 	extends RefCounted
 	var ids := {}
@@ -21,7 +16,6 @@ class FakeCodex:
 		return ids.has(id)
 
 
-# A bus with one signal carrying a counted argument, as ultimate_landed will (SKILL-BAR section 7).
 class Bus:
 	extends Node
 	signal synergy_discovered(synergy_id: String, category: String, first_time: bool)
@@ -117,7 +111,6 @@ func _signals() -> Dictionary:
 	return out
 
 
-# validate needs MIN_ROWS rows; pad with the shipped table.
 func _with(rows: Dictionary) -> Dictionary:
 	var out := Achievements.ROWS.duplicate(true)
 	for id in rows:
@@ -188,7 +181,6 @@ func _backfill_discoveries() -> void:
 	none.setup(bus, null, other_store, func(): return 90.0)
 	_t.check("no codex means no backfill", not other_store.earned("ach_sable_parting_shot"))
 	_t.eq("backfill_discoveries without a codex is zero", none.backfill_discoveries(), 0)
-	# The live route still works after setup: a fresh find on the bus pays the row.
 	bus.synergy_discovered.emit("never_found", "combat", true)
 	_t.check("a live discovery earns its row", other_store.earned("other") and other_store.has_cosmetic("decal_patch"))
 	listener.free()
@@ -201,7 +193,6 @@ func _toast() -> void:
 	_t.eq("a pilot reward keeps its beat line", Achievements.toast_text("brindle_routed"), "Brindle Routed\n%s" % Achievements.beat_of("brindle_routed"))
 	_t.eq("a delivered cosmetic reward names the look", Achievements.toast_text("ach_d7_salt_skip"), "Salt Skip\nNew look: Salt Skip")
 	_t.eq("a paint reward names the look", Achievements.toast_text("warden_broken"), "Warden Breaker\nNew look: Night Slate")
-	# The pending id is read at runtime, as achievement_rows_case does for PENDING_PILOTS.
 	var pending: Array = Cosmetics.PENDING_ART.filter(func(id): return Achievements.for_cosmetic(id) != "")
 	if pending.is_empty():
 		var rewarded: Array = Achievements.ROWS.keys().filter(func(a): return Achievements.beat_of(a) == "" and String(Achievements.reward_of(a).get("cosmetic", "")) != "")
@@ -210,7 +201,6 @@ func _toast() -> void:
 	else:
 		var pending_grant := Achievements.for_cosmetic(pending[0])
 		_t.eq("a pending item's toast shows the row name only", Achievements.toast_text(pending_grant), String(Achievements.row(pending_grant)["name"]))
-	# The test seam plants the hood as pending: its toast shows the row name only.
 	var hood_grant := Achievements.for_cosmetic("outfit_rivet_hood")
 	Cosmetics._test_pending = ["outfit_rivet_hood"]
 	_t.eq("a planted pending item's toast shows the row name only", Achievements.toast_text(hood_grant), String(Achievements.row(hood_grant)["name"]))

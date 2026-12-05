@@ -7,13 +7,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Hot-wired H1, Riveted Shell (--hotwire-shell=on, BUILD-SYSTEMS.md). Armour mode: the scrap layer
-# costs 5 scrap per absorbed HP instead of 10 inside the one damage order, and 75% of the mass
-# actually removed spills. Always: airborne drive acceleration x0.75 as a build-owned tuning mod
-# that survives a recompute; ground steering and every other tuning value stay as they are.
-# Evidence limit: a fixture on the real Game with a scripted intent and a fake ball state for the
-# drive maths; it does not judge how the air penalty feels.
-
 class FakeState:
 	var grounded := false
 	var velocity := Vector3.ZERO
@@ -48,7 +41,6 @@ func _run(armor: bool, shell_cost: float) -> RunState:
 
 
 func _initialize() -> void:
-	# The order in isolation: 12 HP post-mitigation on 200 mass.
 	var base := _run(true, RunState.SCRAP_PER_HP)
 	base.damage(12.0, "t")
 	_check("base cost", is_equal_approx(base.mass, 80.0) and is_equal_approx(base.hp, 100.0),
@@ -61,13 +53,11 @@ func _initialize() -> void:
 		"12 on 200 at 5/HP: mass %.0f (60 removed), hp %.0f, hull damage %.0f" % [shell.mass, shell.hp, shell.metrics["hull_damage"]])
 	_check("shell spill", spills == [[60.0, 45]] and is_equal_approx(shell.metrics["destroyed"], 15.0),
 		"spill %s: 75%% of the 60 removed, not of 120; destroyed %.0f" % [spills, shell.metrics["destroyed"]])
-	# Overflow past the scrap layer: 30 mass at 5/HP absorbs 6 HP, the other 4 reach the hull.
 	var thin := _run(true, 5.0)
 	thin.mass = 30.0
 	thin.damage(10.0, "t")
 	_check("shell overflow", thin.mass == 0.0 and is_equal_approx(thin.hp, 96.0),
 		"10 on 30 at 5/HP: mass %.0f, hp %.0f (6 absorbed, 4 to the hull)" % [thin.mass, thin.hp])
-	# Air control maths through the real rules.
 	var t := Tuning.new()
 	var state := FakeState.new()
 	var intent := FakeIntent.new()
@@ -96,7 +86,6 @@ func _collider_radius() -> float:
 func _tuning_snapshot() -> Dictionary:
 	var out := {}
 	for spec in Tuning.SPECS:
-		# air_control is the value under test; scrap_mode and hotwire_shell are the switches.
 		if not spec["key"] in ["air_control", "scrap_mode", "hotwire_shell"]:
 			out[spec["key"]] = _game.tuning.f(spec["key"])
 	return out
@@ -137,7 +126,6 @@ func _game_checks() -> void:
 	_check("nothing else moves", moved.is_empty() and is_equal_approx(_collider_radius(), radius_off) and radius_off > 0.0,
 		"%d other tuning values equal (moved %s), collider radius %.3f" % [others_on.size(), moved, _collider_radius()])
 	_check("cost halved", run.scrap_per_hp == 5.0, "scrap_per_hp %.1f" % run.scrap_per_hp)
-	# Survives every recompute, including one after another part's air_control mod.
 	build.recompute()
 	build.recompute()
 	var twice: float = tuning.f("air_control")
@@ -150,16 +138,13 @@ func _game_checks() -> void:
 	_check("survives recompute", is_equal_approx(twice, air_off * 0.75) and is_equal_approx(with_part, air_off * part_mod * 0.75) and part_mod > 1.0
 		and is_equal_approx(tuning.f("air_control"), air_off * 0.75),
 		"two recomputes %.4f; with a x%.2f part %.4f; part removed %.4f" % [twice, part_mod, with_part, tuning.f("air_control")])
-	# Real damage through the game's run object.
 	run.damage(12.0, "t")
 	_check("game damage order", is_equal_approx(run.mass, 140.0) and is_equal_approx(run.hp, hp_before),
 		"12 on 200: mass %.0f, hp %.0f" % [run.mass, run.hp])
-	# Off again: back to base cost and air.
 	tuning.set_value("hotwire_shell", 0.0)
 	build.recompute()
 	_check("flag off again", is_equal_approx(tuning.f("air_control"), air_off) and run.scrap_per_hp == RunState.SCRAP_PER_HP,
 		"air %.4f, cost %.0f" % [tuning.f("air_control"), run.scrap_per_hp])
-	# Armour off with the part fitted: the scrap layer never runs, so only the air penalty acts.
 	tuning.set_value("scrap_mode", 0.0)
 	tuning.set_value("hotwire_shell", 1.0)
 	build.recompute()

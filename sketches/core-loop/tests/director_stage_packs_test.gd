@@ -7,14 +7,6 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const WardenDress := preload("res://src/presentation/warden_dress.gd")
 
-# A stage row's own packs, elite and elite_arrival reach the director on stage entry; a row
-# without them keeps the table's. A pack kind the director cannot spawn is skipped with one
-# warning, never spawned as index -1.
-# KF0 2026-10-10: on the alpha table, world 1 (stages 1 and 2) fields no deflector, in its packs,
-# its elite or its drawn arrivals (decisions.tsv, "The deflector's rebound pack leaves world 1"),
-# and each world fights one Warden kind (PARK.md section 7): the stage rows and
-# Roster.warden_family read the world, not the stage.
-
 class RowPacksGame extends "res://src/game.gd":
 	func _chosen_table():
 		return RowPacks
@@ -23,9 +15,7 @@ const H := 1.0 / 90.0
 const ARRIVALS := 6
 const STEP_LIMIT := 90 * 120
 const FRAME_LIMIT := 60 * 20
-# Kinds drawn per alpha stage when checking world 1 for deflectors: about ten packs' worth.
 const ALPHA_KINDS := 30
-# PARK.md section 7, "Reconciling the stage rows": stage -> [warden_family, ancient, warden_variant].
 const ALPHA_WARDENS := {
 	1: ["reactor", "reactor_relic", ""],
 	2: ["reactor", "reactor_relic", "meltdown"],
@@ -51,7 +41,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# Steps the director headless until `count` arrivals are due; returns their kind names.
 func _due_kinds(d, count: int) -> Array:
 	var kinds: Array = []
 	var steps := 0
@@ -119,7 +108,6 @@ func _run() -> void:
 	_finish()
 
 
-# One Warden kind per world on the alpha table, and the roster's fallback agrees by world.
 func _alpha_wardens() -> void:
 	for stage in ALPHA_WARDENS:
 		var row: Dictionary = AlphaDefs.of(stage)
@@ -128,8 +116,6 @@ func _alpha_wardens() -> void:
 		_t.eq("alpha stage %d Warden family, ancient, variant" % stage, got, want)
 		_t.eq("alpha stage %d roster family by world" % stage, Roster.warden_family(stage), want[0])
 	_t.eq("a stage past the table clamps to the last world's family", Roster.warden_family(9), "mind")
-	# A mantle mounts only when its family matches the row's, so a table change that moves a
-	# kind must move its mantle too; a variant row carries the mantle named for its variant.
 	for stage in WardenDress.MANTLES:
 		var mantle: Dictionary = WardenDress.MANTLES[stage]
 		_t.eq("alpha stage %d mantle family" % stage, String(mantle["family"]), String(AlphaDefs.of(stage).get("warden_family", "")))
@@ -140,7 +126,6 @@ func _alpha_wardens() -> void:
 			_t.check("alpha stage %d %s mounts its mantle" % [stage, variant], path.ends_with("warden_mantle_%s.glb" % variant), path)
 
 
-# Stages 1 and 2 author no deflector anywhere, and drawing their arrivals spawns none.
 func _alpha_world_one_packs() -> void:
 	for stage in [1, 2]:
 		var row: Dictionary = AlphaDefs.of(stage)

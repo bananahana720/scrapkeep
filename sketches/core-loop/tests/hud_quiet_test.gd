@@ -9,17 +9,7 @@ const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
-# Nothing talks over a fight (PF-19, wave 36 unit hud). On the real game in a run:
-#   - with a fight on (the bus's pressure), a record, a B-side, an achievement, a look, a field
-#     note, a synergy and a fleet-grade find are raised and none of the seven shows;
-#   - when the fight ends they come one at a time, oldest first, each alone on screen, and not
-#     before the screen has been quiet for two seconds;
-#   - a card still waiting when the run ends (a banner card and a crate too) is not on screen afterwards;
-#   - a death is not a run end: after a death and a retry of the same run a waiting card still shows;
-#   - planted control: with no fight the same card shows, so the "none shows" check can see a card.
-
 const SETTLE_S := ScreenBusy.SETTLE
-# A card is due within this many frames of the moment it may show.
 const SLACK_S := 1.0
 const ORDER := ["record", "b-side", "achievement", "look", "note", "synergy", "fleet grade"]
 
@@ -62,7 +52,6 @@ func _rare_part() -> String:
 	return ""
 
 
-# The kinds on screen now, by what each one says.
 func _on_screen() -> Array:
 	var out: Array = []
 	var hud = _game.hud
@@ -91,7 +80,6 @@ func _raise_all() -> void:
 	_game.run.add_part(_rare_part(), "pickup")
 
 
-# Seconds the kinds on screen are collected for, as the list of everything seen.
 func _collect(seconds: float) -> Array:
 	var seen := []
 	var until := _clock + seconds
@@ -126,22 +114,18 @@ func _run() -> void:
 	_t.check("the look card exists", _look_id() != "", "row '%s'" % _look_id())
 	_t.check("a fleet-grade part exists", _rare_part() != "", "part '%s'" % _rare_part())
 
-	# Planted control: with no fight the same kind of card shows inside the settle hold plus a second,
-	# so an empty list in the fight below means the cards waited and not that this check cannot see one.
 	_game.hud.tune_found("Control Record")
 	_texts["Control Record\nOn Moss's jukebox at camp"] = "record"
 	var control: Array = await _collect(SETTLE_S + SLACK_S)
 	_t.check("planted control: a card with no fight is seen", "record" in control, "seen %s" % [control])
 	await _settle(4.0)
 
-	# A fight is on: the seven cards wait.
 	_game.events.pressure_changed.emit(0.9)
 	await _frames(2)
 	_raise_all()
 	var seen_in_fight: Array = await _collect(SETTLE_S + SLACK_S)
 	_t.eq("with a fight on none of the seven shows", seen_in_fight, [])
 
-	# The fight ends: one at a time, oldest first, after two quiet seconds, no longer than a second apart.
 	_game.events.pressure_changed.emit(0.0)
 	var over_at := _clock
 	var first_at := -1.0
@@ -170,7 +154,6 @@ func _run() -> void:
 	_t.check("none comes before the screen has been quiet for two seconds", first_at >= SETTLE_S - 0.1, "first at %.2f s" % first_at)
 	await _settle(8.0)
 
-	# A death is not a run end: after a death and a retry of the same run a waiting card still shows.
 	_game.events.pressure_changed.emit(0.9)
 	await _frames(2)
 	_game.hud.tune_found("Death Record")
@@ -185,7 +168,6 @@ func _run() -> void:
 	_t.check("and so does a waiting achievement", "achievement" in after_death or "achievement?" in after_death, "seen %s" % [after_death])
 	await _settle(4.0)
 
-	# A run that ends with cards waiting (a banner card and a crate too) leaves none on the summary.
 	_game.presentation.ceremony.pause_armed = true
 	_game.events.pressure_changed.emit(0.9)
 	await _frames(2)
@@ -196,7 +178,6 @@ func _run() -> void:
 	_game.flow._end_run(false)
 	_game.events.pressure_changed.emit(0.0)
 	var late: Array = await _collect(SETTLE_S + ScreenBusy.FIND_HOLD + SLACK_S)
-	# What the ending itself earns is its own; only the seven raised in the fight count.
 	late = late.filter(func(kind): return kind != "achievement?")
 	_t.eq("a crate was waiting before the run ended", crate_waits, [1, false])
 	_t.eq("a card waiting when the run ends never shows", late, [])

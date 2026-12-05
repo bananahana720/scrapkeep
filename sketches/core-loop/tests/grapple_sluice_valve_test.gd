@@ -11,21 +11,6 @@ const SluiceValves := preload("res://src/world/sluice_valves.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# W47-GRAPPLE-CODE: W1 Spillway grapple-yank sluice valves (g12, TADR-008, ParkFlood.tla).
-# Proves in headless Godot:
-#   1. sluice_valve_body.glb & sluice_valve_wheel.glb load with socket_hub and socket_bite.
-#   2. Bite ring is a WORLD_ANCHOR_GROUP + ANCHOR_GROUP body on WORLD_MASK; hooking it with
-#      PlayerBall links as a world pivot (preserving universal HOOK-CHAIN without faking an enemy).
-#   3. Mid-swing grapple yank spins sluice_valve_wheel.glb about local Z and commits a visible
-#      TADR-008 Hazard lane (warn_seconds >= 0.6 s) BEFORE any wash damage or knockback occurs.
-#   4. Flood-wash damages & throws locked yard crews/enemies inside the lane once (sparing set
-#      pieces/Wardens), hits/tosses a slow or parked ball once (double-edged), and spares a
-#      ball rolling at cruise or faster (ruling cu).
-#   5. ParkFlood.tla compliance: even with a ball parked dead-still inside the lane, full water
-#      is NEVER held indefinitely; the cycle always drains back to 0.0 and recharges cleanly.
-#   6. Dam (apron_sluice, pump_yard_sluice) and Flume (wasteway_sluice, forecourt_sluice) specs
-#      load cleanly via build_from_specs and reset cleanly.
-
 const CRUISE := 14.0
 const DT := 1.0 / 60.0
 
@@ -132,13 +117,11 @@ func _check_player_hook_yank_and_chain_pivot() -> void:
 	var bite: StaticBody3D = v["bite_body"]
 	var wheel: Node3D = v["wheel"]
 
-	# Hook the valve bite ring via PlayerBall.grapple_to.
 	pb.grapple_to(bite.global_position, Vector3.BACK, bite)
 	t.check("hooking bite ring links as world pivot (not enemy)",
 		pb.chain.active() and pb.chain.pivots == 1 and pb.chain.links == 0,
 		str(pb.chain.snapshot()))
 
-	# Mid-swing pull turns wheel about local Z and arms warning state.
 	var warned := false
 	for _i in 20:
 		var facts := sv.step(DT, Vector3(6.0, 2.5, 4.0), Vector3(12.0, 0.0, 4.0), pb.kit, false)
@@ -189,7 +172,6 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 		h != null and h.type == Threat.Type.LANE and h.warn_seconds >= SluiceValves.WARN_MIN_S and h.is_in_group(Threat.GROUP),
 		"warn_s=%.2f" % (h.warn_seconds if h != null else -1.0))
 
-	# Step through 0.55 s of warning: ZERO hits allowed before warn_seconds elapses!
 	var ball_in_lane := Vector3(0.0, 1.0, 14.0)
 	for _i in 33:
 		sv.step(DT, ball_in_lane, Vector3.ZERO, null, false)
@@ -198,7 +180,6 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 	t.near("TADR-008 zero ball damage during warning", run_ref.damage_taken, 0.0, 0.001)
 	t.near("water_level stays 0.0 during warning", float(v["water_level"]), 0.0, 0.001)
 
-	# Finish warning -> surging washes crew_in & slow/parked ball once, spares crew_out and warden!
 	for _i in 40:
 		sv.step(DT, ball_in_lane, Vector3(2.0, 0.0, 0.0), null, false)
 		if String(v["state"]) == "surging":
@@ -213,7 +194,6 @@ func _check_tadr008_warn_floor_and_double_edged_wash() -> void:
 	t.near("slow ball takes double-edged wash damage once", run_ref.damage_taken, SluiceValves.WASH_BALL_DAMAGE, 0.01)
 	t.check("slow ball pushed along wash", player_ref.last_velocity.z > 10.0, str(player_ref.last_velocity))
 
-	# Second cycle: a ball rolling at >= CRUISE through the lane is SPARED (ruling cu).
 	sv.reset()
 	run_ref.damage_taken = 0.0
 	player_ref.last_velocity = Vector3.ZERO
@@ -245,7 +225,6 @@ func _check_park_flood_tla_never_holds_under_parked_ball() -> void:
 	var saw_draining := false
 	var saw_charging := false
 	var full_water_s := 0.0
-	# Step 3.0 seconds with a dead-still parked ball sitting inside the wash lane.
 	for _i in 180:
 		sv.step(DT, parked, Vector3.ZERO, null, false)
 		var st := String(v["state"])
@@ -263,7 +242,6 @@ func _check_park_flood_tla_never_holds_under_parked_ball() -> void:
 		full_water_s <= SluiceValves.SURGE_LIVE_S + DT * 2.0 and float(v["water_level"]) <= 0.001,
 		"full_water_s=%.3f water_level=%.3f" % [full_water_s, float(v["water_level"])])
 
-	# Recharge finishes back to ready cleanly.
 	for _i in 220:
 		sv.step(DT, parked, Vector3.ZERO, null, false)
 		if String(v["state"]) == "ready":

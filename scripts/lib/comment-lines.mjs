@@ -258,19 +258,20 @@ const SCANNERS = {
 
 function classify(kind, body, line, column, previous) {
   if (QUIRK_TAG[kind].test(body)) return { class: "quirk" };
-  if (
-    previous?.class === "quirk" &&
-    previous.place === "whole-line" &&
-    !/[.!?]$/.test(previous.text.trimEnd())
-  )
-    return { class: "quirk" };
   const row = MACHINE_PREFIXES.find(
     (entry) =>
       entry.kinds.includes(kind) &&
       entry.pattern.test(body) &&
       (!entry.head || (line <= entry.head && column === 0)),
   );
-  return row ? { class: "machine", reader: row } : { class: "other" };
+  if (row) return { class: "machine", reader: row };
+  if (
+    previous?.class === "quirk" &&
+    previous.place === "whole-line" &&
+    !/[.!?]$/.test(previous.text.trimEnd())
+  )
+    return { class: "quirk" };
+  return { class: "other" };
 }
 
 export function readComments(text, kind) {

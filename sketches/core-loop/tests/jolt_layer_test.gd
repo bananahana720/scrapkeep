@@ -9,21 +9,6 @@ const WavIo := preload("res://src/presentation/wav_io.gd")
 const T := preload("res://tests/support/t.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Fields and casts, first slice (design-v3/FIELDS-AND-CASTS.md sections 2 to 4).
-# - Cast time: a slot with a cast starts it with nothing spent, reads ACTIVE while it runs,
-#   finishes once, and an interrupt drops it with nothing spent. Andrew's "Big ones only"
-#   (2026-10-17 19:56:59Z): Gather Plate and the depth-3 Q variants carry a cast, nothing else;
-#   a variant's Q wind-up is its cast, a base Q keeps 0.35 s.
-# - The jam shuts only the specials and the line skill, answers "jammed" and wears off.
-# - AreaField: a laid field stays put, an emitter follows its source, the lead climbs before
-#   each pulse and a 3.6 s run pulses three times.
-# - The jolt layer in a live game: it warns before it pulses; a pulse on a slow grounded ball
-#   drops Sable's charging gauge, jams the special and leaves the ball unheld; a pulse on a
-#   ball in the air passes it by; a pulse during Q's wind-up recalls Q with a full refund; a
-#   ball with a line attached reads as slipping.
-# - Its voice loads only if present: a raw RIFF reads as 16-bit mono, and the body carries a
-#   presence loop exactly when the presence file exists.
-
 const EXPECTED_CHECKS := 28
 const OFFSET := Vector3(8.0, 0.0, 3.0)
 const LIMIT := 9.0
@@ -177,8 +162,6 @@ func _physics_process(delta: float) -> bool:
 		_warn_at = _clock
 	var live: bool = _unit.phase == _unit.Phase.LIVE
 	var field = _unit.field
-	# Sable's special gauge starts charging as the field goes live and is held through the
-	# first pulse (a 1 s gauge fires 0.5 s after full, past the 1.2 s pulse).
 	if live and not _pressed:
 		_pressed = true
 		_source.press["special_pressed"] = true
@@ -189,7 +172,6 @@ func _physics_process(delta: float) -> bool:
 		_first_jolt_at = _clock
 		_held_on_jolt = _game.ctx.spawner.fleet.holds.holding()
 		_jammed_on_jolt = player.abilities.jammed()
-	# Second pulse: lift the ball just before it. Third: start Q 0.2 s before it, inside the wind-up.
 	if live and field != null and field.pulses == 1 and not _lifted and field.lead_fraction() > 0.6:
 		_lifted = true
 		player.reset_to(player.ball_position() + Vector3.UP * 1.6)

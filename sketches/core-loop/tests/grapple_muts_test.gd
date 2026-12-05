@@ -1,18 +1,5 @@
 extends SceneTree
 
-# W47-GRAPPLE-MUTS-CODE: Proves all 7 single-part-swap grapple build mutations (Master Bible §3.2,
-# Rules G0 & G1, TADR-008, Andrew Call #4, Reviewer #60):
-#   1. Hot-Wire Arc Cutter (heat · Line · AMBER #E5A044 glow, never HAZARD)
-#   2. Det-Cord Line (burst/split · Line · sequenced depth-1 deferred charges, Destructibles.tla safe)
-#   3. Dragnet Siphon (salvage · Head · 5 m tether vacuum for scrap, cogs, W47-C1 cradles)
-#   4. Sonic Snap-Sling (speed · Drive · pendulum apex +12 m/s Blazing burst + Air-Jump refresh)
-#   5. Live-Bus Conductor (arc/chain · Head · AMBER #E5A044 bus charge from powered props, zero mint/purple/HAZARD)
-#   6. Tether-Slam Clutch (pull/kinetic · Drive · Smash while tethered yanks to midpoint for 2x crush)
-#   7. Wrecking Flail (mass/heft · Head · taut swing +1 effective Heft tier, once-per-piece safe)
-# Plus grapple_rig.gd single-part swap binding across all 6 pilots, per-instance mesh/material
-# duplication with `amber_glow`, and bone-local Blender actuator verification (`mouth`, `pawl`,
-# `jaw.0`/`jaw.1`, `flail`).
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -121,7 +108,6 @@ func _check_tables_and_palette_contracts() -> void:
 	_t.check("every mutation swaps exact G1 slot (Head/Line/Drive only)", swap_ok)
 	_t.check("all 7 mutation GLBs exist on disk", all_glbs)
 
-	# Cobalt item trigger and Maker Set resolution (single slot per swap; latest wins contested slot).
 	var from_item := Parts.active_grapple_mutations(["sunforged_core"])
 	_t.check("Cobalt item awakens hot_wire on line slot only",
 		from_item.keys() == ["line"] and String(from_item["line"]["id"]) == "hot_wire", str(from_item))
@@ -133,23 +119,19 @@ func _check_tables_and_palette_contracts() -> void:
 		multi_slot.size() == 3 and String(multi_slot["line"]["id"]) == "hot_wire"
 		and String(multi_slot["head"]["id"]) == "dragnet_siphon"
 		and String(multi_slot["drive"]["id"]) == "sonic_snap_sling", str(multi_slot))
-	# All 7 Maker Sets map 1-to-1 to the 7 mutations.
 	var maker_muts := {}
 	for mk in MakerSets.SETS:
 		var m := MakerDefs.grapple_mutation_for_maker(mk)
 		if m != "":
 			maker_muts[m] = mk
 	_t.eq("all 7 Maker Sets map 1-to-1 to the 7 grapple mutations", maker_muts.size(), 7)
-	# 3 Spillway parts wake hot_wire via Maker Set.
 	var spillway_live := MakerSets.live_grapple_mutations(["quick_spool", "cap_relay", "reserve_tank"])
 	_t.check("3 Spillway Works pieces wake hot_wire via MakerSets", "hot_wire" in spillway_live, str(spillway_live))
-	# 2 Moss pieces wake dragnet_siphon via Maker Set.
 	var moss_live := MakerSets.live_grapple_mutations(["fast_hands", "cell_weapon"])
 	_t.check("2 Moss's Spares pieces wake dragnet_siphon via MakerSets", "dragnet_siphon" in moss_live, str(moss_live))
 
 
 func _check_rig_swaps_materials_and_actuators() -> void:
-	# 1. Single-part swap across all 6 pilots (including Tally shell_hardware): swaps strictly 1 slot.
 	var all_pilots_ok := true
 	for def in ClassDef.all():
 		var stub := StubPlayer.new()
@@ -168,7 +150,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 		stub.free()
 	_t.check("all 6 pilots (including Tally) bind single-part swap via single ChainState", all_pilots_ok)
 
-	# 2. `amber_glow` material slot + per-instance mesh/material duplication (never mutates PackedScene).
 	var sable := _class_by_id("pylon_engineer")
 	for mid in ["hot_wire", "live_bus"]:
 		var stub_a := StubPlayer.new()
@@ -211,7 +192,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 		for child in target_node_b.find_children("*", "MeshInstance3D", true, false):
 			mi_b = child as MeshInstance3D
 		var isolated := mi_a != null and mi_b != null and mi_a.mesh != mi_b.mesh
-		# Verify cached PackedScene mesh was NOT mutated.
 		var packed := load(GrappleRig.mutation_glb_path(mid)) as PackedScene
 		var raw_inst := packed.instantiate()
 		var raw_mi := raw_inst.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -220,7 +200,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 		_t.check("%s wires amber_glow (AMBER #E5A044 emit 1.65, vertex colors, zero HAZARD/ARC/KINDNESS) with per-instance mesh copy" % mid,
 			found_amber and vcol_ok and not bad_color and isolated and packed_untouched,
 			"amber=%s vcol=%s bad=%s iso=%s packed=%s" % [found_amber, vcol_ok, bad_color, isolated, packed_untouched])
-		# Committed TADR-008 geometry uses AMBER while hooked with hot_wire/live_bus.
 		var anchor := Vector3(0.0, 4.0, -10.0)
 		Augments.attach(stub_a.kit, stub_a.pos, anchor, Vector3.BACK, null)
 		rig_a.step(DT)
@@ -234,10 +213,8 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 		stub_a.free()
 		stub_b.free()
 
-	# 3. Bone-local Blender space actuator tests for all 4 skinned mutations.
 	var anchor := Vector3(0.0, 4.0, -12.0)
 
-	# 3a. Dragnet Siphon: `mouth` rotates -42 deg about Blender +X (Godot +X).
 	var ds_stub := StubPlayer.new()
 	root.add_child(ds_stub)
 	ds_stub.setup_class(sable)
@@ -259,7 +236,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 	ds_ev.free()
 	ds_stub.free()
 
-	# 3b. Sonic Snap-Sling: `DriveRig` bone `pawl` lifts/clicks about Blender +X.
 	var ss_stub := StubPlayer.new()
 	root.add_child(ss_stub)
 	ss_stub.setup_class(sable)
@@ -283,7 +259,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 	ss_ev.free()
 	ss_stub.free()
 
-	# 3c. Live-Bus Conductor: `jaw.0` (-22) & `jaw.1` (+22) clamp symmetrically inward about Blender +Z (Godot +Y, zero Y drift).
 	var lb_stub := StubPlayer.new()
 	root.add_child(lb_stub)
 	lb_stub.setup_class(sable)
@@ -294,14 +269,13 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 	lb_rig.set_mutation("live_bus")
 	var j0 := lb_rig.head_skeleton.find_bone("jaw.0")
 	var j1 := lb_rig.head_skeleton.find_bone("jaw.1")
-	var tip_local := Vector3(0.0, 0.20, 0.0) # Blender +Y = Godot -Z
+	var tip_local := Vector3(0.0, 0.20, 0.0)
 	var j0_before: Vector3 = lb_rig.head_skeleton.get_bone_global_pose(j0) * tip_local
 	var j1_before: Vector3 = lb_rig.head_skeleton.get_bone_global_pose(j1) * tip_local
 	Augments.attach(lb_stub.kit, lb_stub.pos, anchor, Vector3.BACK, null)
 	lb_rig.step(DT)
 	var j0_after: Vector3 = lb_rig.head_skeleton.get_bone_global_pose(j0) * tip_local
 	var j1_after: Vector3 = lb_rig.head_skeleton.get_bone_global_pose(j1) * tip_local
-	# Left jaw (j0, x < 0) moves inward (+X), right jaw (j1, x > 0) moves inward (-X), zero vertical Y drift!
 	var clamped_inward := (j0_after.x > j0_before.x + 0.04) and (j1_after.x < j1_before.x - 0.04)
 	var zero_y_drift := absf(j0_after.y - j0_before.y) < 0.0005 and absf(j1_after.y - j1_before.y) < 0.0005
 	_t.check("live_bus jaw.0/jaw.1 clamp symmetrically inward about Blender +Z (zero vertical Y drift)",
@@ -311,7 +285,6 @@ func _check_rig_swaps_materials_and_actuators() -> void:
 	lb_ev.free()
 	lb_stub.free()
 
-	# 3d. Wrecking Flail: `flail` bone swings about Blender +X (Godot +X).
 	var wf_stub := StubPlayer.new()
 	root.add_child(wf_stub)
 	wf_stub.setup_class(sable)
@@ -344,7 +317,7 @@ func _run_live() -> void:
 	_player = _game.player
 	_player.source = _source
 	_game.flow.press_start()
-	_game.flow.choose_class(0) # Sable
+	_game.flow.choose_class(0)
 	await _sim(6)
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
@@ -376,11 +349,8 @@ func _check_hot_wire_gameplay() -> void:
 	var ball_at: Vector3 = _player.ball_position()
 	var anchor := ball_at + Vector3(0.0, 0.5, -12.0)
 
-	# Ordinary enemy on tether line.
 	var chaser = _combat.spawn_enemy("chaser", ball_at + Vector3(0.2, 0.0, -5.0))
-	# Boom tender with floats crossing the tether line.
 	var tender = _combat.spawn_enemy("boom_tender", ball_at + Vector3(0.0, 0.0, -9.0))
-	# Tier 1, Tier 2, and Tier 3 Heft Destructibles along the tether.
 	var dest := Destructibles.new()
 	var rows := [
 		{"id": "hw_t1", "tier": 1, "at": ball_at + Vector3(0.0, 0.5, -3.0), "size": Vector3(1.5, 1.5, 1.5)},
@@ -393,7 +363,6 @@ func _check_hot_wire_gameplay() -> void:
 	_game.ctx.destructibles = dest
 	await _sim(2)
 
-	# Align boom tender heading so float 0 lies directly on the tether segment.
 	tender._origin = ball_at + Vector3(2.07, 0.0, -6.0)
 	tender._heading = Vector3(-1.0, 0.0, 0.0)
 	var hp_before: float = chaser.hp
@@ -445,16 +414,14 @@ func _check_det_cord_gameplay() -> void:
 	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(anchor)
 	await _sim(2)
-	# Release tether -> enqueues sequenced shaped charges down tether path.
 	_player.kit.drop_line("let_go")
 	_game.ctx.events.grapple_released.emit()
 	var queued: int = _combat.grapple_muts.det_cord_pending()
-	await _sim(30) # ~0.5 s for all sequenced nodes to detonate
+	await _sim(30)
 	var damaged: bool = (not is_instance_valid(chaser)) or chaser.is_dead() or chaser.hp < hp_before
 	var broke: bool = dest.state_of("dc_t2") == "shattered"
 	var loot_once := dest.loot()
 	var drained: bool = _combat.grapple_muts.det_cord_pending() == 0
-	# Second tick pass must never re-pay.
 	await _sim(3)
 	_t.check("2. Det-Cord Line detonates sequenced depth-1 charges on release and cracks destructibles once",
 		queued >= 2 and drained and damaged and broke and dest.loot() == loot_once,
@@ -475,7 +442,7 @@ func _check_dragnet_siphon_gameplay() -> void:
 	await _sim(2)
 	var ball_at: Vector3 = _player.ball_position()
 	var anchor := ball_at + Vector3(0.0, 1.0, -14.0)
-	var mid_spot := ball_at + Vector3(2.5, 0.0, -7.0) # 2.5 m off tether span (< 5 m radius), far from ball magnet
+	var mid_spot := ball_at + Vector3(2.5, 0.0, -7.0)
 
 	var scrap_before: int = _game.ctx.run.scrap
 	var cogs_before: int = _game.ctx.run.cogs
@@ -489,7 +456,7 @@ func _check_dragnet_siphon_gameplay() -> void:
 
 	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(anchor)
-	await _sim(25) # Pull along tether into ball
+	await _sim(25)
 	var got_scrap: bool = _game.ctx.run.scrap > scrap_before
 	var got_cogs: bool = _game.ctx.run.cogs > cogs_before
 	var got_cons: bool = _game.ctx.run.peek_consumable() == Consumables.MOSS_PATCH \
@@ -507,7 +474,6 @@ func _check_sonic_snap_sling_gameplay() -> void:
 	_combat._start_attempt()
 	_equip_only(["grapple_mut:sonic_snap_sling"])
 	await _sim(2)
-	# Pure apex predicate check: diving steeply is NOT apex; bottom of arc IS apex.
 	_t.check("Sonic Snap-Sling rejects non-apex dive",
 		not _combat.grapple_muts.is_pendulum_apex(Vector3(0, 6, 0), Vector3(0, 14, -8), Vector3(0, -14, -8), 6.0, 0.25, false))
 	_t.check("Sonic Snap-Sling accepts pendulum bottom apex",
@@ -519,7 +485,7 @@ func _check_sonic_snap_sling_gameplay() -> void:
 	_player.set_velocity_now(Vector3(0.0, -0.5, -10.0), "test")
 	Augments.attach(_player.kit, ball_at, anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(anchor)
-	await _sim(6) # >= 0.05 s swing time below anchor
+	await _sim(6)
 	_player.set_velocity_now(Vector3(0.0, 0.2, -10.0), "test")
 	var speed_before := Vector2(_player.state.velocity.x, _player.state.velocity.z).length()
 	var blazing_floor: float = _player.tuning.f("cruise") * float(SpeedTier.MULTIPLES[SpeedTier.BLAZING])
@@ -539,7 +505,6 @@ func _check_live_bus_gameplay() -> void:
 	await _sim(2)
 	var ball_at: Vector3 = _player.ball_position()
 
-	# Plain wall latch must NOT charge Live-Bus.
 	var plain_anchor := ball_at + Vector3(0.0, 3.0, -10.0)
 	Augments.attach(_player.kit, ball_at, plain_anchor, Vector3.BACK, null)
 	_game.ctx.events.grapple_fired.emit(plain_anchor)
@@ -549,7 +514,6 @@ func _check_live_bus_gameplay() -> void:
 	_game.ctx.events.grapple_released.emit()
 	await _sim(1)
 
-	# Powered world prop (sluice_valve_bite + WORLD_ANCHOR_GROUP) MUST charge Live-Bus in AMBER.
 	var valve := StaticBody3D.new()
 	valve.name = "TestSluiceValve"
 	valve.add_to_group("sluice_valve_bite")
@@ -562,7 +526,6 @@ func _check_live_bus_gameplay() -> void:
 	var powered_charged: bool = _combat.grapple_muts.live_bus_charged()
 	var charge_color: Color = _combat.grapple_muts.last_grapple_mut.get("color", Color.BLACK)
 
-	# Next strike on an enemy deals boosted 1.65x damage, discharges amber arc to neighbor, and consumes charge.
 	var e1 = _combat.spawn_enemy("chaser", ball_at + Vector3(6.0, 0.0, 0.0))
 	var e2 = _combat.spawn_enemy("chaser", ball_at + Vector3(9.0, 0.0, 0.0))
 	await _sim(2)
@@ -596,7 +559,6 @@ func _check_tether_slam_gameplay() -> void:
 	Augments.attach(_player.kit, ball_at, enemy.global_position, Vector3.BACK, enemy)
 	_game.ctx.events.grapple_fired.emit(enemy.global_position)
 	await _sim(1)
-	# Commit Smash while tethered (Ctrl on body line sets LINE_SMASH).
 	Augments.commit_smash(_player.kit, _player.tuning, _player.state.velocity)
 	await _sim(1)
 	var dist_after: float = enemy.global_position.distance_to(ball_at)
@@ -624,7 +586,6 @@ func _check_wrecking_flail_gameplay() -> void:
 	_player.set_velocity_now(Vector3.ZERO, "test")
 	var ball_at: Vector3 = _player.ball_position()
 	var anchor := ball_at + Vector3(0.0, 8.0, -10.0)
-	# Ensure player is at Heft Class I.
 	var hc: int = _game.ctx.run.heft_class()
 	var dest := Destructibles.new()
 	var rows := [
@@ -663,7 +624,6 @@ func _check_wrecking_flail_gameplay() -> void:
 
 
 func _check_attempt_reset_hygiene() -> void:
-	# Queue pending det_cord charges and live_bus charge, then cross attempt boundary -> all must clear!
 	_equip_only(["grapple_mut:det_cord", "grapple_mut:live_bus"])
 	var ball_at: Vector3 = _player.ball_position()
 	_combat.grapple_muts._enqueue_det_cord(ball_at, ball_at + Vector3(0.0, 0.0, -15.0))

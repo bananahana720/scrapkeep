@@ -6,14 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The skill bar's five discovery rows (design-v3/SKILL-BAR.md section 7), wave P-B unit B6,
-# 2026-10-10. Each is staged on a real Game and opens exactly once: a second trigger in the
-# same run does not publish synergy_discovered again. loaded_line: the first loaded bite
-# fires its flavour. set_piece: the first ultimate lands. set_piece_core: a landing shatters
-# an open Warden core. set_piece_cash_in: a landing pays a chain of three or more.
-# set_piece_breakout: Q breaks a hostile hold. A cast on a standing line is not a loaded
-# bite. Evidence limit: the rules in a headless run, not the feel of the card.
-
 const DT := 1.0 / 60.0
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const IDS := ["loaded_line", "set_piece", "set_piece_core", "set_piece_cash_in", "set_piece_breakout"]
@@ -97,7 +89,6 @@ func _step(fields := {}) -> void:
 	_combat._step_line(intent, DT)
 
 
-# Pick slot 3 and click on one tick, release on the next: the line skill's cast.
 func _cast_line() -> void:
 	_step({"slot_pick": 2, "fire_pressed": true, "fire_held": true})
 	_step({"fire_released": true})
@@ -123,7 +114,6 @@ func _run() -> void:
 	_ult = _combat.get("ultimate")
 	_game.events.synergy_discovered.connect(func(id: String, _category: String, _first: bool): _opened.append(id))
 
-	# --- Data: five declared rows ------------------------------------------------------------
 	var all_ids: Array = CodexEntries.ids()
 	var missing: Array = IDS.filter(func(id): return not all_ids.has(id))
 	_t.eq("00 the five framework rows are declared", missing, [])
@@ -134,7 +124,6 @@ func _run() -> void:
 		named.get("set_piece_cash_in"), named.get("set_piece_breakout")],
 		["Loaded Line", "First Ultimate", "Curtain Call", "Cash In", "Breakout"])
 
-	# --- loaded_line -------------------------------------------------------------------------
 	await _home()
 	var a := _enemy("chaser", 0.0, 8.0)
 	a.max_hp = 5000.0
@@ -154,7 +143,6 @@ func _run() -> void:
 	_step()
 	_t.eq("04 a second loaded bite does not reopen it", _count("loaded_line"), 1)
 
-	# --- set_piece ---------------------------------------------------------------------------
 	await _home()
 	var b := _enemy("chaser", 20.0, 0.5)
 	b.max_hp = 5000.0
@@ -170,7 +158,6 @@ func _run() -> void:
 	await _ride_out()
 	_t.eq("06 a second landing does not reopen First Ultimate", _count("set_piece"), 1)
 
-	# --- set_piece_cash_in -------------------------------------------------------------------
 	await _home()
 	_chain(b, 2)
 	var short: int = _player.chain.combo
@@ -192,7 +179,6 @@ func _run() -> void:
 	await _ride_out()
 	_t.eq("09 a second paid chain does not reopen Cash In", _count("set_piece_cash_in"), 1)
 
-	# --- set_piece_breakout ------------------------------------------------------------------
 	await _home()
 	var holds = _combat.fleet.holds
 	var d := _enemy("chaser", -8.0, -4.0)
@@ -214,7 +200,6 @@ func _run() -> void:
 	_t.eq("12 a second broken hold does not reopen Breakout", _count("set_piece_breakout"), 1)
 	await _ride_out()
 
-	# --- set_piece_core ----------------------------------------------------------------------
 	await _home()
 	var w := _enemy("warden", 18.0, 0.0)
 	_fill()

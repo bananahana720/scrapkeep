@@ -1,18 +1,5 @@
 extends SceneTree
 
-# Wave 36 unit unslop-hudwords (ruling cx, no slop in anything the player meets). The words and
-# marks the HUD draws in a run:
-#   - the four cards that arrive by the radio and jukebox (record, B-side, take, legend) differ by
-#     icon or tint with their words hidden, and a live card draws the mark the table names;
-#   - the core toast is true at 0, 1, 2 and 3 cores against parts.gd's own gate rarities and
-#     run_state.gd's cap, read at run time and never copied;
-#   - no string the HUD owns holds a label colon, a typed key letter or a capitals sentence;
-#   - the stat labels carry the player's word for a knocked machine, not "pin".
-# Every check runs first on a planted broken copy and must flag it, or its zero means nothing.
-# An active's text types no key: the bar slot draws the cap once the active is racked.
-# Kept on purpose, so not checked here: "KSSHT!" (radio_dial.gd, a drawn stamp) and the settings
-# Breath row (mirrors pause_menu.gd).
-
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -27,9 +14,7 @@ const Attachments := preload("res://src/build/attachments.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# Two tints of one icon must sit at least this far apart in RGB to tell the cards apart.
 const TINT_GAP := 0.3
-# Key letters a rebindable key could carry; "A" and "I" are words.
 const KEY_LETTERS := ["Q", "E", "F", "V", "P", "R", "H", "J", "K", "X", "C", "Z"]
 const PLANTED_STRINGS := ["F: four rockets steer onto machines", "Hold Tab: notes", "KEPT IN YOUR TOTALS", "SYNERGY: Cable Run",
 	"Second mode: Lance Arc, one slow bolt", "Press Q to fire", "Pin damage"]
@@ -49,12 +34,10 @@ func _initialize() -> void:
 	_live.call_deferred()
 
 
-# A card's mark as {icon key, tint}: an icon id, or "shape:<name>" for a drawn shape.
 func _key(mark: Dictionary) -> String:
 	return String(mark["id"]) if mark.has("id") else "shape:%s" % mark["shape"]
 
 
-# The pairs of cards a player could not tell apart with the words covered, and the closest pair.
 func _confusable(marks: Dictionary) -> Array:
 	var out := []
 	var names: Array = marks.keys()
@@ -76,7 +59,6 @@ func _marks() -> Dictionary:
 		"legend": Hud.card_mark(true, "legend")}
 
 
-# The claim a core line makes about the gates: the rarities it names, or "best" when it says the gates gain nothing more.
 func _claim(line: String) -> Array:
 	var out := []
 	if line.contains("relics"):
@@ -89,7 +71,6 @@ func _claim(line: String) -> Array:
 	return out
 
 
-# What parts.gd and run_state.gd say a gate offers at this many cores held, as the claim a true line makes.
 func _truth(count: int) -> Array:
 	if count <= 0:
 		return []
@@ -110,7 +91,6 @@ func _core_true(count: int, line: String) -> bool:
 	return _claim(line) == _truth(count)
 
 
-# The problems one HUD string carries; empty when it is clean.
 func _hits(text: String) -> Array:
 	var out := []
 	if text.contains(": "):
@@ -209,7 +189,6 @@ func _strings() -> void:
 		if String(BuildReadout.STAT_WORDS[key]).to_lower().contains("pin"):
 			pins += 1
 	_t.check("no stat label says pin", pins == 0, str(pins))
-	# The lift pulse's line says "tier", the word the player is taught.
 	_t.check("no active says heft class", not String(ActiveDefs.ROWS["lift_pulse"]["text"]).contains("class"), String(ActiveDefs.ROWS["lift_pulse"]["text"]))
 
 
@@ -218,8 +197,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# A live HUD: a take of each tier and a record, shown through the game's own card path, draw
-# the icon, tint and word the table names.
 func _live() -> void:
 	var hud = _game.hud
 	await _frames(5)
@@ -262,7 +239,6 @@ func _live() -> void:
 		if not drawn[kind].is_empty():
 			textures[kind] = drawn[kind]["texture"]
 	_t.check("a live take's knob is not the record's wave", textures.has("take") and textures.has("record") and textures["take"] != textures["record"], "")
-	# The core toast through the bus: three cores held says the best-gates line.
 	for count in [1, 2, 3]:
 		_game.events.core_gained.emit("event", Vector3.ZERO, count)
 		await _frames(2)

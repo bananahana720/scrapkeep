@@ -8,19 +8,11 @@ const ZoneSchema := preload("res://src/world/zone_schema.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 
-# Highdraft: the crown, greybox zone map: slots, the net deck's height and material, islands
-# higher and farther apart than the first Highdraft's, a bridge route from spawn to beacon that
-# needs no thermal, barges and thermals placed clear of bridges and skirts, falls off island
-# rims landing on the deck, and the contraption specs building. Evidence limit: headless
-# physics on the greybox; no lift, harpoon, camera or feel claim.
-
 const GRAVITY := 26.0
 const FALLS := 20
 const FALL_SEED := 11
 const FALL_OFFSET := 2.0
 const FALL_CLEAR := 2.0
-# The balls do not collide with one another (layer 2, mask 1), so all twenty drop together
-# and share one FALL_SECONDS of physics.
 const FALL_SECONDS := 4.0
 const REST_TOLERANCE := 0.3
 const SIM_CAP_SECONDS := 100.0
@@ -31,8 +23,6 @@ const ROUTE_GRADE := 0.5
 const RAMP_STEP := 1.5
 const BETWEEN := Vector2(-60.0, 20.0)
 const KEYS := ["spawn", "mid", "west", "vault", "beacon"]
-# The deck under the beacon's north face, where skipper seeds 1 and 2 pressed the cliff on the
-# straight line from spawn (2026-10-04 crown stall), and the grid the way up is searched on.
 const STALL := Vector2(-25.0, -86.0)
 const CLIMB_STEP := 4.0
 const CLIMB_SLOPE := 0.5
@@ -187,9 +177,6 @@ func _check_placements(map) -> void:
 		and (ids.has("ambush_altar") or ids.has("hauler_bounty")) and on_tops, "sites %s, on tops %s" % [ids, on_tops])
 
 
-# Every ramp's centre line in the map's height field, metre by metre from the foot to the
-# rim, rises without a drop from the deck to the island top, no step over RAMP_STEP; the
-# terrain beside it, away from the bridge and past one grid cell, is still the deck.
 func _check_ramps(map) -> void:
 	var ramps: Array = map._ramps()
 	_t.check("(10) the beacon island has a ramp", ramps.any(func(r): return r["island"] == "beacon"), str(ramps))
@@ -218,8 +205,6 @@ func _check_ramps(map) -> void:
 		_t.near("(10) deck beside the %s at %s" % [name, str(beside)], _terrain.height(beside.x, beside.y), Highdraft.NET_H, 0.001)
 
 
-# From the stall spot the straight line to the beacon meets a cliff, but a grid walk that never
-# rises steeper than CLIMB_SLOPE (falling is free) reaches the beacon top by a shoulder ramp.
 func _check_way_up(map) -> void:
 	var beacon: Vector2 = map.beacon
 	var steepest := 0.0
@@ -291,7 +276,6 @@ func _plan_falls(map) -> void:
 	_t.eq("(9) drop spots found off island rims", _drops.size(), FALLS)
 
 
-# The spot and a ring `ring` metres around it are all deck.
 func _open_deck(map, p: Vector2, ring: float) -> bool:
 	for k in 9:
 		var q := p if k == 8 else p + Vector2.from_angle(k * TAU / 8.0) * ring

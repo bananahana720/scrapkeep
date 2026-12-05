@@ -4,16 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
-# The plating lesson (ui/first_steps.gd "plate", W1-68) on a fresh profile, with a plated brute
-# at plating 30 in front of the ball:
-#   - a ram that beats the plating before any glance retires nothing, and a weapon bolt's glance
-#     teaches nothing (its punch is not the ball's speed);
-#   - a slow ram that glances off its slate rim beats the rim (enemy.flare_glance) and stretches three
-#     speed lines from the ball, pointing away from the target, with no word on screen;
-#   - the lines are longer for a hit that fell further short, and go after PLATE_SHOW seconds;
-#   - a deflection off a target with no tint (a Warden's guard) teaches nothing;
-#   - the first ram that beats the plating retires it for good, and a later glance shows nothing.
-
 const AHEAD := 9.0
 
 class Untinted:
@@ -54,9 +44,6 @@ func _physics_process(_delta: float) -> bool:
 		_game.run.set_max_hp(99999.0)
 		return false
 	if _step == 3:
-		# Park the ball at rest on the drop-in floor so its drop velocity (ram punch 28.56)
-		# neither flips the brute amber once test strikes shred plating below 28.56 nor
-		# stomps the brute mid-test when the ball lands a second later.
 		var ball_pos: Vector3 = _game.player.ball_position()
 		_game.player.reset_to(_game.ctx.terrain.drop_point(ball_pos.x, ball_pos.z, 1.0), Vector3.ZERO)
 		_game.camera.snap(_game.ctx.terrain.entry_heading(1))
@@ -79,7 +66,6 @@ func _physics_process(_delta: float) -> bool:
 		_game.hud._process(0.016)
 		_check()
 		return false
-	# The rim's beat runs on the enemy's own physics ticks: let a second of them pass.
 	if _step < 6 + Engine.physics_ticks_per_second:
 		_peak = maxf(_peak, _dummy._tint_materials[0].emission_energy_multiplier)
 		return false

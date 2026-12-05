@@ -10,12 +10,6 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
-# Heft destructibles, unit A (design-v3/HEFT-DESTRUCTIBLES.md sections 2 to 7 and 9; tests T1 to T7 and T12).
-# The module is run against a real Jolt fixture floor and wall for the break and the bounce, and against
-# fakes for scrap, combat and enemies for the payoffs. Every claim carries a planted control that must fail
-# the same predicate: a class that is heavy enough, a collider forced on, a translucent shard, a cap of 100, a
-# shared stream. Evidence limit: transforms and state in a headless run, not the look or the sound.
-
 const CRUISE := 14.0
 const DT := 1.0 / 60.0
 
@@ -87,8 +81,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# ---- fixtures -----------------------------------------------------------------------------------
-
 func _row(id: String, tier: int, at: Vector3, size: Vector3 = Vector3(2.0, 3.0, 6.0), extra: Dictionary = {}) -> Dictionary:
 	var row := {"id": id, "tier": tier, "at": at, "size": size}
 	row.merge(extra, true)
@@ -115,7 +107,6 @@ func _drop(mod: Node3D) -> void:
 	mod.queue_free()
 
 
-# A ball rolled straight along +x at `speed`, one tick at a time, from x0 to x1.
 func _roll(mod: Node3D, x0: float, x1: float, speed: float, heft: int, y: float = 1.0, z: float = 0.0) -> void:
 	var x := x0
 	while x < x1:
@@ -144,8 +135,6 @@ func _opaque(mod: Node3D) -> bool:
 	return true
 
 
-# ---- constants this module copies from its owners -----------------------------------------------
-
 func _parity() -> void:
 	t.eq("WALL_REACH is the cracked cache's", Destructibles.WALL_REACH, CrackedCache.WALL_REACH)
 	t.eq("WALL_SPEED is the cracked wall's", Destructibles.WALL_SPEED, Contraptions.WALL_SPEED)
@@ -161,17 +150,13 @@ func _parity() -> void:
 	t.eq("five heft classes map to five tiers", RunState.HEFT_CLASS_AT.size(), Destructibles.TIER_MAX)
 
 
-# ---- the break rule -----------------------------------------------------------------------------
-
 func _rule() -> void:
 	var mod := _make([_row("t1", 1, Vector3(0, 1.5, 0)), _row("t2", 2, Vector3(0, 1.5, 40)), _row("t3", 3, Vector3(0, 1.5, 80)),
 		_row("t3b", 3, Vector3(0, 1.5, 120)), _row("t3c", 3, Vector3(0, 1.5, 160))])
-	# Tier 1 asks the sprint bar, WALL_SPEED.
 	mod.on_ball(Vector3(-3, 1, 0), Vector3(7.5, 0, 0), 1, DT)
 	t.eq("tier 1 holds under WALL_SPEED", mod.state_of("t1"), "intact")
 	mod.on_ball(Vector3(-3, 1, 0), Vector3(8.0, 0, 0), 1, DT)
 	t.eq("tier 1 breaks at WALL_SPEED for Class I", mod.state_of("t1"), "shattered")
-	# Tier 2 asks 0.85 x cruise and Class II.
 	var bar := CRUISE * Destructibles.RAM_MIN_PER_CRUISE
 	mod.on_ball(Vector3(-3, 1, 40), Vector3(bar - 0.1, 0, 0), 2, DT)
 	t.eq("tier 2 holds just under 0.85 x cruise", mod.state_of("t2"), "intact")
@@ -179,7 +164,6 @@ func _rule() -> void:
 	t.eq("tier 2 holds against Class I at speed", mod.state_of("t2"), "intact")
 	mod.on_ball(Vector3(-3, 1, 40), Vector3(bar + 0.1, 0, 0), 2, DT)
 	t.eq("tier 2 breaks for Class II at the bar", mod.state_of("t2"), "shattered")
-	# A ball beside it, not heading at it, breaks nothing; one above it, in the air, none either.
 	mod.on_ball(Vector3(-3, 1, 80 + 10), Vector3(CRUISE, 0, 0), 5, DT)
 	t.eq("a ball passing 6 m wide of the wall's end breaks nothing", mod.state_of("t3"), "intact")
 	mod.on_ball(Vector3(-3, 12, 120), Vector3(CRUISE, 0, 0), 5, DT)
@@ -190,8 +174,6 @@ func _rule() -> void:
 	t.eq("control: the same ball level and heading in breaks tier 3 for Class V", mod.state_of("t3"), "shattered")
 	_drop(mod)
 
-
-# ---- T7: exclusions -----------------------------------------------------------------------------
 
 func _exclusions() -> void:
 	var at := Vector3(0, 1.5, 0)
@@ -228,7 +210,6 @@ func _exclusions() -> void:
 		var extra: Dictionary = forbidden[label]
 		rows.append(_row(extra.get("id", "bad_%d" % n), 2, at + Vector3(0, 0, 10.0 * n), Vector3(2, 3, 6), extra))
 		n += 1
-	# A row with no id key at all, and a row that is not a row.
 	rows.append({"tier": 2, "at": at, "size": Vector3.ONE})
 	rows.append("nonsense")
 	var mod := _make(rows, {"owned_ids": ["slot_bulkhead"]})
@@ -245,7 +226,6 @@ func _exclusions() -> void:
 			t.check("validate_row refuses " + label, false, "accepted")
 	t.check("validate_row refuses every family on its own", true, "%d rows" % forbidden.size())
 	_drop(mod)
-	# Planted control: valid rows of every tier, and the same rows twice, pass once.
 	var good: Array = []
 	for tier in range(1, 6):
 		good.append(_row("ok_%d" % tier, tier, at + Vector3(0, 0, 10.0 * tier)))
@@ -256,14 +236,11 @@ func _exclusions() -> void:
 	t.eq("control: its reason is the duplicate", ok.refusals()[0]["reason"], "id already taken")
 	for tier in range(1, 6):
 		t.eq("control: tier %d is kept" % tier, ok.tier_of("ok_%d" % tier), tier)
-	# A map Dictionary carries its rows under destructible_rows.
 	var map_ok := _make({"destructible_rows": good.slice(0, 2)})
 	t.eq("a map's destructible_rows register", map_ok.ids().size(), 2)
 	_drop(map_ok)
 	_drop(ok)
 
-
-# ---- the +1 rule --------------------------------------------------------------------------------
 
 func _blast_bonus() -> void:
 	var rows := [_row("a2", 2, Vector3(0, 1.5, 0)), _row("a3", 3, Vector3(0, 1.5, 10)), _row("far", 2, Vector3(0, 1.5, 100))]
@@ -286,8 +263,6 @@ func _blast_bonus() -> void:
 	t.eq("a blast with no class given reads the ball's last class: Class IV, +1, breaks tier 2", mod.state_of("far"), "shattered")
 	_drop(mod)
 
-
-# ---- T1: under tier -----------------------------------------------------------------------------
 
 func _fixture(parent: Node, piece: Dictionary, ball_x: float, speed: float) -> Dictionary:
 	var world := Node3D.new()
@@ -322,7 +297,6 @@ func _fixture(parent: Node, piece: Dictionary, ball_x: float, speed: float) -> D
 	return {"world": world, "ball": ball}
 
 
-# Steps the ball `ticks` physics frames, calling the module as the world tick does. Returns the speed and x per tick.
 func _step(mod: Node3D, ball: RigidBody3D, heft: int, ticks: int, on_break: Callable = Callable()) -> Dictionary:
 	var speeds: Array[float] = []
 	var xs: Array[float] = []
@@ -370,7 +344,6 @@ func _under_tier() -> void:
 	fix["world"].queue_free()
 	_drop(mod)
 
-	# Once per piece per 3.0 s: a ball held against the face at speed.
 	var gate: Array = []
 	var held := _make([_row("wall3", 3, Vector3(0, 1.5, 0), Vector3(2, 3, 8))], {"refused": func(_at: Vector3) -> void: gate.append(1)})
 	var ticks := 0
@@ -388,26 +361,21 @@ func _under_tier() -> void:
 	t.eq("T1: a bump under 0.4 x cruise makes no cue", gate.size(), before)
 	slow.on_ball(Vector3(-2.3, 1, 0), Vector3(CRUISE * 0.41, 0, 0), 2, DT)
 	t.eq("T1: a bump over 0.4 x cruise does", gate.size(), before + 1)
-	# Planted control: a hand-set Class III ball must break the same piece, so a no-op rule fails.
 	held.on_ball(Vector3(-2.3, 1, 0), Vector3(CRUISE, 0, 0), 3, DT)
 	t.eq("T1 control: a Class III ball breaks the tier 3 piece", held.state_of("wall3"), "shattered")
 	_drop(held)
 	_drop(slow)
 
 
-# ---- T2: zero snag ------------------------------------------------------------------------------
-
 func _snag_run(heft: int, force_solid: bool) -> Dictionary:
 	var mod := _make([_row("wall2", 2, Vector3(0, 1.5, 0), Vector3(2, 3, 8))])
 	var fix := _fixture(root, {}, -14.0, CRUISE)
 	var ball: RigidBody3D = fix["ball"]
 	if force_solid:
-		# Planted: the collider is put back on the tick of the break, so the ball meets it.
 		mod.piece_shattered.connect(func(_b: AABB) -> void:
 			var body: StaticBody3D = mod.body_of("wall2")
 			body.collision_layer = 1
 			(body.get_child(0) as CollisionShape3D).set_deferred("disabled", false)
-			# The module's own deferred disable is queued first; this one lands after it.
 		)
 	var run: Dictionary = await _step(mod, ball, heft, 120)
 	var speeds: Array = run["speeds"]
@@ -453,8 +421,6 @@ func _zero_snag() -> void:
 		"broke %s, x %.2f" % [light["broke"], light["final_x"]])
 
 
-# ---- T4: debris, the pool and shrapnel ----------------------------------------------------------
-
 func _debris() -> void:
 	var rows: Array = []
 	for i in 14:
@@ -488,21 +454,18 @@ func _debris() -> void:
 	t.check("T4: twelve more heavy breaks leave at most 24 shards live", mod.live_shards() <= 24 and mod.live_shards() > 0, "%d live" % mod.live_shards())
 	t.check("T4: live nodes never pass the ceiling of 32", mod.live_shards() + mod.live_puffs() <= Destructibles.NODE_CEILING, "%d" % (mod.live_shards() + mod.live_puffs()))
 	t.eq("T4: the pool did not grow", mod.pool_nodes().size(), Destructibles.SHARD_POOL + Destructibles.PUFF_POOL)
-	# Midway shards are mid-shrink, not faded.
 	mod._run_fx(0.3)
 	var shrinking := false
 	for node in mod.pool_nodes():
 		if node.visible and node.scale.x < 1.0 and node.scale.x > Destructibles.SPECK:
 			shrinking = true
 	t.check("T4: a live shard shrinks, it does not fade", shrinking and _opaque(mod), "")
-	# Planted control: a translucent shard material fails the same predicate.
 	var mat: StandardMaterial3D = mod.material()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(1, 1, 1, 0.5)
 	t.check("T4 control: alpha below 1.0 fails the opaque check", not _opaque(mod), "")
 	_drop(mod)
 
-	# Shrapnel: one ball break, five enemies in the cone, one behind, one far.
 	var combat := FakeCombat.new()
 	var wall := _make([_row("w", 2, Vector3(0, 1.5, 0), Vector3(2, 3, 6))], {"combat": combat})
 	var inside: Array[FakeEnemy] = []
@@ -533,7 +496,6 @@ func _debris() -> void:
 	t.eq("T4: a shattered piece strikes no more", combat.strikes.size(), again)
 	var force0: float = combat.strikes[0]["force"]
 	t.near("T4: force is base x tier scale x speed share", force0, Destructibles.BASE_FORCE * 0.7 * 1.0, 0.001)
-	# A blast is radial: the enemy behind the piece is struck too.
 	var blast_combat := FakeCombat.new()
 	var blast := _make([_row("b", 2, Vector3(0, 1.5, 0), Vector3(2, 3, 6))], {"combat": blast_combat})
 	blast.on_blast(Vector3(-5, 1, 0), 6.0, "redline")
@@ -543,7 +505,6 @@ func _debris() -> void:
 		e.free()
 	_drop(wall)
 	_drop(blast)
-	# With no enemies callable the module finds the "enemy" group in the tree.
 	var grouped := FakeCombat.new()
 	var wild := Destructibles.new()
 	wild.build([_row("g", 2, Vector3(0, 1.5, 0), Vector3(2, 3, 6))], {"root": root, "cruise": CRUISE, "combat": grouped, "scrap": FakeScrap.new()})
@@ -554,8 +515,6 @@ func _debris() -> void:
 	lone.free()
 	_drop(wild)
 
-
-# ---- T5: the loot cap ---------------------------------------------------------------------------
 
 func _stage_rows() -> Array:
 	var rows: Array = []
@@ -576,7 +535,6 @@ func _loot_cap() -> void:
 	var scrap := FakeScrap.new()
 	var combat := FakeCombat.new()
 	var mod := _make(_stage_rows(), {"scrap": scrap, "combat": combat})
-	# One enemy by the last piece, to see a post-cap break still strike.
 	var lone := _enemy(Vector3(1.0, 1, 12.0 * 19))
 	_break_all(mod)
 	t.eq("T5: every piece broke", mod.intact_count(), 0)
@@ -588,11 +546,9 @@ func _loot_cap() -> void:
 	t.check("T5: the field was called only while there was room", scrap.scrap.size() < 20 and not scrap.scrap.has(0), "%d drops for 20 pieces" % scrap.scrap.size())
 	t.check("T5: the last piece broke after the cap and still struck the enemy beside it", combat.strikes.any(func(s: Dictionary) -> bool: return s["enemy"] == lone and s["source"] == "debris:p19"), "%d strikes" % combat.strikes.size())
 	t.check("T5: a piece pays at most its tier's table", scrap.scrap.all(func(a: int) -> bool: return a <= 4) and scrap.cogs.all(func(a: int) -> bool: return a <= 2), "")
-	# After the cap: one more piece shatters, pays nothing.
 	lone.free()
 	_drop(mod)
 
-	# The cap is reached in order, with the last paying drop clamped to the room.
 	var rows := [_row("p00", 4, Vector3(0, 1.5, 0)), _row("p01", 4, Vector3(0, 1.5, 12)), _row("p02", 4, Vector3(0, 1.5, 24))]
 	var small_scrap := FakeScrap.new()
 	var small_combat := FakeCombat.new()
@@ -606,7 +562,6 @@ func _loot_cap() -> void:
 	t.eq("T5: all three still shattered", small.intact_count(), 0)
 	_drop(small)
 
-	# Planted controls: a cap of 0 pays nothing; a cap of 100 passes the 35 the cap check demands.
 	var zero_scrap := FakeScrap.new()
 	var zero := _make(_stage_rows(), {"scrap": zero_scrap, "scrap_cap": 0, "cog_cap": 0})
 	_break_all(zero)
@@ -620,7 +575,6 @@ func _loot_cap() -> void:
 	_drop(zero)
 	_drop(wide)
 
-	# Tier 1 is a 50 percent roll on the piece's own stream; the tables for the others are exact.
 	var ones: Array = []
 	for i in 40:
 		ones.append(_row("p%02d" % i, 1, Vector3(0, 1.5, 12.0 * i), Vector3(1, 1, 1)))
@@ -638,8 +592,6 @@ func _loot_cap() -> void:
 		t.check("T5: tier %d pays %d scrap and %d cogs" % [tier, want[0], want[1]], f.scrap_sum() == want[0] and f.cog_sum() == want[1], "%d, %d" % [f.scrap_sum(), f.cog_sum()])
 		_drop(m)
 
-
-# ---- T6: RNG isolation --------------------------------------------------------------------------
 
 func _rng_isolation() -> void:
 	var panel := RandomNumberGenerator.new()
@@ -660,7 +612,6 @@ func _rng_isolation() -> void:
 	t.eq("T6: after every piece breaks the next panel roll is byte-identical", got, want)
 	t.eq("T6: the run's own stream was only read for its seed", run_rng.state, run_state)
 	_drop(mod)
-	# Planted control: a drop drawn from the shared stream changes the roll.
 	var shared := RandomNumberGenerator.new()
 	shared.seed = 424242
 	var leaky := FakeScrap.new()
@@ -672,7 +623,6 @@ func _rng_isolation() -> void:
 		moved.append(shared.randf())
 	t.check("T6 control: drawing from a shared stream changes the next roll", moved != want, "")
 	_drop(bad)
-	# A piece's loot does not depend on the order the others broke in.
 	var fwd := FakeScrap.new()
 	var back := FakeScrap.new()
 	var a := _make(_stage_rows(), {"scrap": fwd, "scrap_cap": 1000, "cog_cap": 1000})
@@ -685,7 +635,6 @@ func _rng_isolation() -> void:
 	t.check("T6: a piece's roll is its own, so break order moves no total", a.loot() == b.loot(), "%s vs %s" % [a.loot(), b.loot()])
 	_drop(a)
 	_drop(b)
-	# Another run id rolls differently, the same one rolls the same.
 	var ones: Array = []
 	for i in 60:
 		ones.append(_row("p%02d" % i, 1, Vector3(0, 1.5, 12.0 * i), Vector3(1, 1, 1)))
@@ -697,8 +646,6 @@ func _rng_isolation() -> void:
 		_drop(m)
 	t.check("T6: one run id rolls the same, another may differ", totals[0] == totals[1], str(totals))
 
-
-# ---- T12: teardown and determinism --------------------------------------------------------------
 
 func _signature(mod: Node3D) -> Dictionary:
 	var colliders := []
@@ -715,7 +662,6 @@ func _scenario(extra: Dictionary) -> Dictionary:
 	var enemies: Array[FakeEnemy] = []
 	for i in [3, 9, 15]:
 		enemies.append(_enemy(Vector3(0.5, 1, 12.0 * i)))
-	# One ball down the line of pieces, at cruise, Class IV.
 	for i in 20:
 		var z := 12.0 * i
 		var x := -6.0
@@ -774,7 +720,6 @@ func _teardown_and_determinism() -> void:
 	await process_frame
 	t.eq("T12: the node count is where it began", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), base)
 
-	# Leaving the tree is a teardown too.
 	var leaving := Destructibles.new()
 	leaving.build(_stage_rows(), _ctx())
 	leaving.finish_build()
@@ -785,7 +730,6 @@ func _teardown_and_determinism() -> void:
 	t.eq("T12: freeing the module frees its bodies and shards with it", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), base)
 	t.eq("T12: no orphan node is left", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), 0.0)
 
-	# Two seeded runs of one ball path break the same pieces in the same order for the same pay.
 	var one := _scenario({})
 	var two := _scenario({})
 	t.eq("T12: two seeded runs break in the same order", one["order"], two["order"])
@@ -793,12 +737,10 @@ func _teardown_and_determinism() -> void:
 	t.check("T12: the run broke pieces at all", one["order"].size() == 18 and one["hits"] > 0, "%d broke, %d hits" % [one["order"].size(), one["hits"]])
 	var other := _scenario({"run_id": "bot-77"})
 	t.eq("T12: another run id breaks the same pieces", other["order"], one["order"])
-	# --bot-no-visuals=1 keeps every logic fact and skips the shards.
 	var bare := _scenario({"no_visuals": true})
 	t.check("T12: no-visuals keeps the break order, loot, colliders, drops, strikes and hits", bare["order"] == one["order"] and bare["loot"] == one["loot"] and bare["colliders"] == one["colliders"]
 		and bare["drops"] == one["drops"] and bare["strikes"] == one["strikes"] and bare["hits"] == one["hits"], "")
 	t.check("T12: no-visuals builds no mesh and no shard", int(bare["visual_nodes"]) == 0 and int(one["visual_nodes"]) > 0, "%d vs %d" % [bare["visual_nodes"], one["visual_nodes"]])
-	# Planted control: a leaked shard is seen by the same node-count check.
 	var leak := Node3D.new()
 	leak.name = "LeakedShard"
 	root.add_child(leak)
@@ -807,7 +749,6 @@ func _teardown_and_determinism() -> void:
 	leak.free()
 	await process_frame
 	t.eq("T12: the stage ends where it began", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), base)
-	# The piece_shattered signal and the oriented box.
 	var sig_mod := _make([_row("y", 2, Vector3(10, 1.5, 0), Vector3(2, 3, 6), {"yaw_deg": 90.0})])
 	var seen: Array[AABB] = []
 	sig_mod.piece_shattered.connect(func(b: AABB) -> void: seen.append(b))

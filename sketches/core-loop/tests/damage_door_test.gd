@@ -1,23 +1,5 @@
 extends SceneTree
 
-# SR1 one damage door (comps/W13-INTEGRATION-3.md, unit SR1; comps/ror2/architecture.md
-# "Lab measure"). Every strike passes damage_door.gd's pass_hit(), which runs combat's
-# stages in the door's declared ORDER and only then the door's hooks, at most HOOK_CAP per
-# event. Proves, on the real strike() path with every hook slot filled:
-# 1. 1,000 scripted hits (weapon and ram, deflected and full, 100 of them kills): the stage
-#    order matches ORDER on all 1,000 and every hit runs exactly one door pass;
-# 2. no hook runs before the health stage, read two ways: the trace index and the hit record
-#    each hook is handed (it already carries the HP removed);
-# 3. hooks per event per hit stay at or under HOOK_CAP, and a hook past the cap is refused;
-# 4. the wear trail keeps its bypass: a patch hit removes HP through the door's one health
-#    measure but makes no door pass, runs no hook and publishes no enemy_struck;
-# 5. combat's stage table maps every ORDER stage to its own _door_<stage> method, so the
-#    traced order is the order the real stage code ran in (a swapped entry fails);
-# 6. 100 kill-and-respawn cycles leave the run owner's parts, relics, tree picks and
-#    companion unchanged: each cycle kills a chaser through the door, then the owner's own
-#    body dies through run.damage (flow goes DEAD) and flow.retry_stage() respawns it at the
-#    stage checkpoint (flow back to STAGE).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -35,11 +17,9 @@ var _t := T.new("damage_door_test")
 var _game
 var _ticks := 0
 var _spawned: Array = []
-# Hook calls that found no health result on the hit record they were handed.
 var _early_hooks := 0
 var _hook_calls := {"hit": 0, "deflect": 0, "kill": 0}
 var _struck_seen := 0
-# Probe hooks this test seated per event (the production hooks fill the rest of "hit").
 var _probes := {"hit": 0, "deflect": 0, "kill": 0}
 
 
@@ -108,8 +88,6 @@ func _check_declared(door) -> void:
 		"health at %d of %d stages; hooks follow the last" % [door.ORDER.find("health"), door.ORDER.size()])
 
 
-# The trace names a stage as pass_hit calls it, so the trace alone cannot tell which code ran
-# under each name: the table is checked against ORDER directly.
 func _check_mapping(combat, door) -> void:
 	var table: Dictionary = combat.get("_strike_stages")
 	var keys: Array = table.keys()
@@ -125,8 +103,6 @@ func _check_mapping(combat, door) -> void:
 	_t.check("each stage runs its own _door_ method", wrong.is_empty(), "mismatched %s" % [wrong])
 
 
-# Fills every event to its cap with recording hooks; the production hooks already seated
-# on "hit" count against the same cap.
 func _check_cap(door) -> void:
 	var refused := 0
 	for event in door.EVENTS:
@@ -188,8 +164,6 @@ func _check_order(combat, door) -> void:
 		var rest: Array = trace.slice(door.ORDER.size())
 		if stages == door.ORDER and rest.all(func(s): return String(s).begins_with("hook:")):
 			ordered += 1
-		# A stage's name is traced as it starts, so health has finished only once the stage
-		# after it has started.
 		var health_done: int = trace.find(door.ORDER[door.ORDER.find("health") + 1])
 		for j in trace.size():
 			if String(trace[j]).begins_with("hook:") and (health_done < 0 or j < health_done):
@@ -241,10 +215,6 @@ func _owner_state() -> Dictionary:
 func _check_respawn(combat, door) -> void:
 	var flow = _game.flow
 	var run = _game.ctx.run
-	# A held part makes "unchanged" mean something; an empty inventory stays empty trivially.
-	# The checkpoint is retaken after the part and the companion are seeded (the way
-	# enter_stage takes it), so a retry's restore() puts back exactly what the owner held and
-	# any loss on the death-and-respawn path shows.
 	run.add_part("boost_coil", "test")
 	var anchor: Vector3 = _game.player.ball_position()
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, _game.ctx.camera.yaw)
@@ -261,7 +231,6 @@ func _check_respawn(combat, door) -> void:
 		var foe := _spawn("chaser", Vector3(2.0, 0.0, 2.0), false)
 		combat.strike(foe, "arc", foe.max_hp * 10.0, "", "weapon")
 		dead += 1 if foe.is_dead() else 0
-		# The owner's body dies through the real damage path; a ward may hold the hull once.
 		if flow.state != flow.STAGE:
 			continue
 		var blows := 0

@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Rule (WHATS-LEFT unit 5, HIGHDRAFT-SOUND): the Highdraft's four event cues are rows of their
-# own, not aliases of the generic family cues, so the Fleet anvil, the boiler, the Mind's quote
-# and the Mind's wrong note each sound unlike their Spillway and Dig cousins, and each Highdraft
-# park hears at least four event sounds no Spillway or Dig park plays.
-#
-# Evidence limit: synth fallback rows and baked recipes only. Rendered per-stage stingers (PR
-# #12, assets/audio/stingers/3_*) override these where present; how either reads in a firefight
-# is Andrew's ear at the sitting.
-
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -34,7 +25,6 @@ func _signature(row: Dictionary) -> String:
 
 
 func _initialize() -> void:
-	# A context from another world: the Highdraft's Mind cues still speak as the Mind.
 	var context := {"ancient": "reactor", "motif": "tarn", "theme": 2}
 	for id in OWN:
 		_report("own row", not MusicRows.CUES[id].has("alias"), "%s: %s" % [id, MusicRows.CUES[id]])
@@ -57,7 +47,6 @@ func _initialize() -> void:
 		wrongs[Bank.samples(wrong.sound)] = true
 	_report("each pilot's wrong note differs", wrongs.size() == MOTIFS.size(), "%d distinct of %d" % [wrongs.size(), MOTIFS.size()])
 	_report("the wrong note is not the quote", Bank.samples("mind_wrong_tarn") != Bank.samples("mind_tarn"), "mind_wrong_tarn vs mind_tarn")
-	# The scorecard's count stays at the 9 cues each park names; what changes is whose they are.
 	var elsewhere := {}
 	for park in ["park_dam", "park_flume", "park_pit", "park_sinkhole"]:
 		for sound in _park_sounds(park):
@@ -65,7 +54,6 @@ func _initialize() -> void:
 	for park in ["park_crown", "park_islands"]:
 		var own := _park_sounds(park).filter(func(sound): return not elsewhere.has(sound))
 		_report("Highdraft-only event sounds", own.size() >= OWN.size(), "%s: %d of its cues heard in no Spillway or Dig park" % [park, own.size()])
-	# sketch:smoke needs the suite verdict line (tests/support/t.gd verdict()), not just the exit code.
 	if _failures == 0:
 		print("highdraft_cues_test: PASS (%d checks)" % _checks)
 	else:

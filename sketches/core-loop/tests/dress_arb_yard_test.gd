@@ -1,9 +1,5 @@
 extends SceneTree
 
-# World 1 unit 9: the Slag Bowl's Fleet yard plays the fight's phase turns (PR #391's fight_phase_changed) and never
-# feeds the fight. Arrival cheers once; each turn cheers across the transition beat, heats the melt and rounds the
-# ledger up; a weak-point hit hops; another fight's turn is ignored; the rout cools the melt; idle, it stops working.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
@@ -70,7 +66,6 @@ func _run() -> void:
 	await process_frame
 	t.eq("a weak-point hit gets its own hop", yard.cheering(), "weak_point")
 
-	# A turn that lands mid-blend starts from the heat on show: no pop (a short transition_mult can do this).
 	yard._on_fight_phase("brindle", 1, 3)
 	_step(yard, 0.5)
 	var shown: float = yard.melt_material.emission_energy_multiplier
@@ -94,8 +89,6 @@ func _run() -> void:
 	_finish()
 
 
-# The yard is stepped by hand on a fixed 60 Hz clock, never by waiting: no frame runs in between, so no wall clock
-# leaks in, and the rout's hand-off to the next world never gets a frame to start.
 func _step(yard, seconds: float) -> void:
 	for i in roundi(seconds * 60.0):
 		yard._process(1.0 / 60.0)

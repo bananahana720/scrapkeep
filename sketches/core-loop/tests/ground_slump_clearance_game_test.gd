@@ -41,7 +41,6 @@ func _geometry(state: Dictionary) -> void:
 		partial += fill_s * 0.25
 		_sample_geometry(state, "resumed safe collapse case %s" % predicted, partial)
 		t.near("resumed collapse uses only safe elapsed case %s" % predicted, float(state.elapsed_s), partial)
-	# Finish by safe elapsed, after the two held intervals exceeded authored duration.
 	await _advance_for(dstate, fill_s - partial + 1.0 / Engine.physics_ticks_per_second)
 	_sample_geometry(state, "completed after clearance holds", fill_s)
 	t.check("completed permanent collapse releases capacity", _capacity_available(dstate))
@@ -49,7 +48,6 @@ func _geometry(state: Dictionary) -> void:
 	await _real_ray("completed after clearance holds", 1.0)
 
 func _capacity_available(dstate: Dictionary) -> bool:
-	# A proposed row uses all other slots; the tested collapse must retain the last one.
 	var candidate: Dictionary = dstate.duplicate(true)
 	candidate.phase = Director.ANNOUNCED
 	var occupied: Array[Dictionary] = []

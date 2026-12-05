@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const RigidBall := preload("res://src/movement/rigid_ball.gd")
 
-# Systems audit pass C (docs/systems-audit/mechanics/): the pad's half of the feel and the
-# carve's bus fact, in the real game. A near miss, a hit taken, a slam and a carve each ask the
-# pad for their RUMBLE row; a weaker fact under a stronger one is dropped; the Screen shake
-# comfort row at zero stills the pad. A carve held past CARVE_MIN_S publishes carved once when it
-# ends, a seam hop publishes nothing, and juice answers carved with its sound and a tap.
-
 var _game
 var _juice
 var _failures := 0
@@ -38,7 +32,6 @@ func _process(_delta: float) -> bool:
 			_rumbles()
 			_carve_facts()
 		1:
-			# The kit's facts go out on the ball's next physics tick; give it a few.
 			if _frames > 8:
 				_phase = 2
 				_check("one carved per held carve", _carved.size() == 1 and absf(float(_carved[0][1]) - 0.5) < 0.02,
@@ -78,13 +71,11 @@ func _rumbles() -> void:
 func _carve_facts() -> void:
 	var rigid = _game.player.get_node("RigidBall")
 	var state = _game.player.state
-	# A 0.5 s carve, then its end: one fact.
 	state.carving = true
 	for i in 45:
 		rigid._track_carve(Vector3.ZERO, 1.0 / 90.0)
 	state.carving = false
 	rigid._track_carve(Vector3(1, 0, 0), 1.0 / 90.0)
-	# A 0.1 s hop: none.
 	state.carving = true
 	for i in 9:
 		rigid._track_carve(Vector3.ZERO, 1.0 / 90.0)
