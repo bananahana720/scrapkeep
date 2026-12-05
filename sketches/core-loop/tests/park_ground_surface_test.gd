@@ -88,8 +88,7 @@ func _run() -> void:
 # GROUND_FLOOR_MEAN is the true mean of the floor texture's base level, recomputed here over every pixel.
 func _pin_floor_mean() -> void:
 	var row: Dictionary = MaterialSlots.row("ground")
-	# A copy: headless, get_image() hands back the texture's own image, and the decompress and
-	# convert below would change the format Terrain3D later reads from it.
+	# quirk: Godot's headless dummy renderer hands back a texture's own image from get_image(), so the decompress and convert run on a copy.
 	var img: Image = PaletteMaterials.look_texture(row.textures.floor_map).get_image().duplicate()
 	if img.is_compressed():
 		img.decompress()

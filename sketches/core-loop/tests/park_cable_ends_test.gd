@@ -11,7 +11,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 
 const MIN_OVER_M := 2.35
-# Vector3 is float32: an end set at exactly the minimum can read a hair under it.
+# quirk: Godot stores Vector3 in float32, so an end set at exactly the minimum can read back a hair under it.
 const EPS_M := 0.001
 const MAPS := ["park_crown", "park_dam", "park_flume", "park_islands", "park_pit", "park_sinkhole"]
 # park_test is the bake fixture: its bench_zip is a flat-world stand-in over a 40 m bench, not a played cable.

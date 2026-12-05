@@ -79,7 +79,7 @@ func _place(recipe: String) -> void:
 	scene.free()
 	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != "enamel":
 		bad.append("Posts view, mesh or material")
-	# The headless renderer keeps no MultiMesh instance data, so the transforms come from the one function that fills them.
+	# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the transforms come from ParkRecipes.anchor_draws, the function that fills them.
 	var draws := ParkRecipes.anchor_draws(row, ParkRecipes.anchor_posts(row), flat, node.transform, true)
 	if view != null and view.multimesh.instance_count != draws.size():
 		bad.append("Posts holds %d, want %d" % [view.multimesh.instance_count, draws.size()])

@@ -252,9 +252,7 @@ func _make_floor(parent: Node3D) -> StaticBody3D:
 	return body
 
 
-# Every drawn post: {"xf" rigid world transform, "faces" the row's mesh stretched as drawn, "row"}. The transforms come from
-# ParkRecipes.anchor_draws, the call place_anchor_field draws its MultiMesh with (a headless MultiMesh keeps no transforms
-# to read back); the mesh is the placed Posts view's. Instance k is post k.
+# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the drawn posts come from ParkRecipes.anchor_draws, the call place_anchor_field fills its MultiMesh with.
 func _drawn_posts(posted: Array) -> Array:
 	var out: Array = []
 	var ground := func(_x: float, _z: float) -> float: return 0.0
