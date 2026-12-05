@@ -333,15 +333,12 @@ test("remoteGuarded names a held lock and a remote timeout on stderr and keeps e
       });
       return [res.status, res.stdout, res.stderr];
     };
-    assert.deepEqual(
-      [0, 1, 75, 124].map(outcome),
-      [
-        [0, "", ""],
-        [1, "", ""],
-        [75, "", "/r w/artifacts/local/lyria-work/.remote.lock is held by another lyria run\n"],
-        [124, "", "the remote run passed its 540 s limit and was stopped\n"],
-      ],
-    );
+    assert.deepEqual([0, 1, 75, 124].map(outcome), [
+      [0, "", ""],
+      [1, "", ""],
+      [75, "", "/r w/artifacts/local/lyria-work/.remote.lock is held by another lyria run\n"],
+      [124, "", "the remote run passed its 540 s limit and was stopped\n"],
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

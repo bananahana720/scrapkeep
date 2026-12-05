@@ -1099,11 +1099,9 @@ export function regenerateRemoteStemHashes(opts, env, exec) {
     'cp "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256" artifacts/local/music_ace_staged/STEMS.sha256',
     'cat "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256"',
   ].join("\n");
-  const freshHashes = exec(
-    "ssh",
-    [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)],
-    { env },
-  );
+  const freshHashes = exec("ssh", [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)], {
+    env,
+  });
   writeFileSync(path.join(MUSIC_ACE_DIR, "STEMS.sha256"), freshHashes);
   return freshHashes.trim().split("\n").length;
 }
