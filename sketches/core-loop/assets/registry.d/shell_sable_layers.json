@@ -20,7 +20,7 @@
    "exception": {
     "draws": 2
    },
-   "exception_why": "ROSTER-LOOK section 5 class III: thicker tread caps on Core plus side-gap panels on Pod, one draw per part; within the 2-draw class III layer cap (docs/decisions.tsv 2026-10-10, ROSTER-LOOK:250)",
+   "exception_why": "ROSTER-LOOK section 5 class III: thicker tread caps on Core plus side-gap panels on Pod, one draw per part; within the 2-draw class III layer cap (docs/decisions.tsv 2026-10-10)",
    "provenance": {
     "recipe": "tools/blender/world_one/shell_sable_plates.py",
     "concept": "artifacts/local/alpha/push/w13/concepts/codex/sable/sheet.png (GAP PANEL, heft I, III, V)"
