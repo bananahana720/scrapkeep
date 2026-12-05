@@ -45,7 +45,6 @@ func _spawn(enabled := true):
 	return enemy
 
 
-# Pose translations in enemy space, independent of the reaction pivot's tilt.
 func _pad(enemy, index: int) -> Vector3:
 	var rig: Skeleton3D = enemy._windup_rig
 	var bone: int = enemy._pad_bones[index]
@@ -58,7 +57,7 @@ func _rear(enemy) -> float:
 	return rad_to_deg(rotation.get_angle())
 
 
-# The pose maths run in float32; a pose read back is this close to the value written.
+# quirk: Godot stores transforms in float32, so a pose read back is this close to the value written.
 const TOLERANCE := 0.0001
 
 
@@ -137,7 +136,6 @@ func _cycle() -> void:
 		if first_attack < 0 and enemy.slams > 0:
 			first_attack = frame
 		pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
-	# The warn tick before release has a clock a float32 ulp short of warn_seconds, and its pose is full to within TOLERANCE.
 	_t.check("WB-3 release", first_full >= 0 and first_attack - first_full in [0, 1],
 		"first full frame %d; first attack frame %d; difference %d physics frames" % [first_full, first_attack, first_attack - first_full])
 	_t.check("WB-6 unhit pivot", pivot_identity, "identity at every frame of a 140-frame live cycle")
@@ -166,7 +164,6 @@ func _cuts() -> void:
 	_t.check("harpoon smash composition", enemy._line_lean < 0.0 and _pad(enemy, 0).y > 0.0,
 		"existing smash brace and rising pad pose compose")
 	_game.events.line_state_changed.emit("broke", null, Vector3.ZERO, "")
-	# Exercise the common cancellation path without inventing a new stagger rule.
 	enemy._end()
 	await _frames(2)
 	_t.check("WB-4 cancellation", _rest(enemy), "existing _end path resets in 2 frames, under 0.3 seconds")
@@ -251,8 +248,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Apply the imported skin matrices to actual pad vertices; a moving joint with an
-# unbound mesh cannot satisfy the range check. Skinning does not need a GPU.
 func _skinned_pads(enemy) -> void:
 	var body: MeshInstance3D = enemy._crew
 	var rig: Skeleton3D = enemy._windup_rig
@@ -268,7 +263,6 @@ func _skinned_pads(enemy) -> void:
 		var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		for vertex in vertices.size():
-			# Blended arm vertices bridge the shoulder; only the rigid pads travel the full rise.
 			if weights[vertex * 4] < 1.0:
 				continue
 			var bind := joints[vertex * 4]
@@ -286,7 +280,6 @@ func _skinned_pads(enemy) -> void:
 		"actual pad vertices %s; minimum travel %.3f m; full-pose bottom %.3f m above resting shoulders" % [seen, minimum_travel, lowest])
 
 
-# Apply every influence, including BruteRear, to a vertex of the live body.
 func _skinned_vertex(body: MeshInstance3D, rig: Skeleton3D, arrays: Array, vertex: int) -> Vector3:
 	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
@@ -304,9 +297,6 @@ func _skinned_vertex(body: MeshInstance3D, rig: Skeleton3D, arrays: Array, verte
 	return moved
 
 
-# PC-1: the shared arm/pad ring and shoulder ring are selected by their rest geometry,
-# never their weights. Wrong weights must fail, rather than remove vertices from the check.
-# Compare all three axes with the pad and reared torso's transformed contact positions.
 func _arms(enemy) -> void:
 	var rig: Skeleton3D = enemy._windup_rig
 	var body: MeshInstance3D = enemy._crew
@@ -342,7 +332,6 @@ func _arms(enemy) -> void:
 						axes = axes.max(gap)
 						worst = maxf(worst, gap.length())
 			seen[side] = rings[0].size()
-			# At least six distinct ring positions, despite normal/material seam duplicates.
 			if rings[0].size() < 6 or rings[1].size() < 6:
 				worst = INF
 			samples += 1

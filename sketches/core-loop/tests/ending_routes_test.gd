@@ -40,10 +40,7 @@ func _run() -> void:
 	_game.flow._end_run_won()
 	_t.eq("END-2 short table win keeps summary", _game.flow.state_name(), "summary")
 	_t.check("END-2 short table has no sequence", not is_instance_valid(_game.screens.ending_sequence))
-	# Quit follows the existing pause-menu action. SceneTree.quit schedules the exit,
-	# so we can assert no ending or run-end save was triggered before it returns.
 	_game.flow.new_run()
-	# SG10 (2026-10-14): the human answers the new run's start-pick card before opening pause.
 	Push.key(root, KEY_1)
 	var ended := [0]
 	_game.events.run_ended.connect(func(_won): ended[0] += 1)

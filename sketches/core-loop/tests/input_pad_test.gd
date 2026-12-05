@@ -5,19 +5,6 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# S1: saved key bindings apply at boot and a gamepad plays the game.
-#   S1-1 the table: every verb has a pad button or axis, the look, retry and pause actions
-#        exist, and no pad button serves two verbs;
-#   S1-2 a saved cl_jump "key:G" leaves exactly G plus the pad button; a token that decodes to
-#        nothing keeps the defaults and warns once;
-#   S1-3 the right stick turns the camera 2.6 rad/s at full deflection and far less at half;
-#   S1-4 the retry hold on cl_retry restarts at 0.5 s and not before;
-#   S1-5 the pad maps to the title, death and summary screens' keys;
-#   S1-6 the last device follows the last event.
-# Re-pinned 2026-10-10 (wave P-B unit B1, design-v3/SKILL-BAR.md sections 1, 4 and 6): a
-# retired verb (the special, F) has no key and no pad, so S1-1 skips it and checks it stays
-# padless; keys 1, 2, 3 pick on the D-pad left, up and right, and the ultimate (Q) is LB.
-
 const STEPS := ["title", "play", "die_a", "dead_a", "die_b", "dead_b", "summary", "done"]
 
 var _t := T.new("input_pad_test")
@@ -27,8 +14,6 @@ var _wait := 0
 
 
 func _initialize() -> void:
-	# The game settles storage_dir in _ready; a settings file already in that folder is the
-	# one a player's last session left.
 	var dir := "user://test-%d" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var file := FileAccess.open(dir.path_join("settings.json"), FileAccess.WRITE)
@@ -238,7 +223,6 @@ func _stick() -> void:
 	Input.action_release("cl_look_down")
 
 
-# Run once a run is on: the hold reads cl_retry, the action RB and R both fill.
 func _retry() -> void:
 	var game = _game
 	Input.action_press("cl_retry")

@@ -4,12 +4,7 @@ const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# C14 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus harpoon),
-# opaque, inside the envelope the base gun, post and hazard tip stood in (post x 0.9, gun 1.5 m long
-# from z -0.35), widened for the anchor crown and the longer harpoon with its whole pose travel.
-# The base contract: the hooker's collider, hitbox, lane, tether, timing and rating are the values
-# hooker.gd had before the dressing swap, and the anchor (the tether endpoint) is 3.1 m above the origin.
-const CEILING_T := 6800  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 6800
 const CEILING_D := 3
 const X_MIN := -1.0
 const X_MAX := 1.6
@@ -154,8 +149,6 @@ func _check_envelope(node: Node3D, label: String) -> void:
 	_check(label != "live rest" or hi.z >= 2.3, "%s the harpoon reaches forward (z max %.2f >= 2.3)" % [label, hi.z])
 
 
-# The pose reads the existing attack state only: warn cocks the harpoon back along its own axis,
-# live lunges it forward, roam settles it. The anchor and the tether endpoint never move.
 func _check_pose(hooker: Node3D) -> void:
 	var harpoon := hooker.find_child("HookerHarpoon", true, false) as Node3D
 	var body := hooker.find_child("Body", true, false) as Node3D
@@ -185,9 +178,6 @@ func _check_pose(hooker: Node3D) -> void:
 	_check(harpoon.position.is_equal_approx(rest), "roam: the harpoon settles back to rest")
 
 
-# The resting body is Fleet oxide (RUST); a hit flashes through the existing event
-# (enemy.flash() sets _flash, _update_flash lerps _base_color toward cream with neutral emission:
-# amber means the world is paying, so a hit carries no colour of its own).
 func _check_paint(hooker: Node3D) -> void:
 	var body := hooker.find_child("Body", true, false) as MeshInstance3D
 	var mat: StandardMaterial3D = null

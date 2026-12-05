@@ -1,10 +1,5 @@
 extends SceneTree
 
-# W47-E3 mag_trapper secondary: Polarity Repulse Ring (0.75 s pitch-flip to radial blast when
-# heft >= rating rolls in un-dragged) -> slamming disc during flip punts magnetized disc into
-# nearest enemy pack. Verifies tell floor >= 0.60 s, Palette.HAZARD, 0.2 s AttackBudget gap,
-# ruling cu (rolling out before 0.75 s takes zero damage), radial blast on campers, and Disc Punt.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -72,11 +67,9 @@ func _run() -> void:
 	var player = game.player
 	var orig_heft: Callable = player.heft_of
 
-	# 1. Tell floor invariant >= 0.60 s.
 	t.check("Polarity Repulse warn >= 0.60 s", MagTrapper.REPULSE_WARN >= 0.60, str(MagTrapper.REPULSE_WARN))
 	t.near("Polarity Repulse warn is 0.75 s", MagTrapper.REPULSE_WARN, 0.75, 0.001)
 
-	# 2. Light ball (heft < rating) triggers normal pull, never polarity flip.
 	_clear()
 	player.heft_of = func() -> float: return 1.0
 	player.reset_to(ball)
@@ -87,18 +80,15 @@ func _run() -> void:
 	light_t._end()
 	light_t.free()
 
-	# 3. Heavy ball (heft >= rating) rolling in un-dragged triggers Polarity Repulse Ring (respecting 0.2 s gap).
 	_clear()
 	player.heft_of = func() -> float: return 2.5
 	player.reset_to(ball)
 	var trapper := _live_trapper(Vector3(12.0, 0.0, 0.0))
 	var pit_center: Vector3 = trapper.telegraph().center
 	player.reset_to(pit_center + Vector3.UP * 1.05)
-	# Inside 0.2 s inter-warning gap: flip waits.
 	root.set_meta(AttackBudget.LAST_META, Engine.get_physics_frames())
 	trapper._live(1.0 / 90.0)
 	t.eq("polarity flip respects 0.2 s AttackBudget inter-warning gap", trapper.polarity_flips, 0)
-	# Once gap opens: flip commits 0.75 s Palette.HAZARD radial ring.
 	root.remove_meta(AttackBudget.LAST_META)
 	trapper._live(1.0 / 90.0)
 	var repulse_ring: Node3D = trapper.telegraph()
@@ -108,7 +98,6 @@ func _run() -> void:
 		and is_equal_approx(repulse_ring.warn_seconds, MagTrapper.REPULSE_WARN)
 		and is_equal_approx(repulse_ring.radius, MagTrapper.REPULSE_RADIUS))
 
-	# 4. Ruling cu: rolling out before 0.75 s takes zero damage from the blast.
 	var hits := []
 	trapper.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
 	player.reset_to(pit_center + Vector3(14.0, 1.05, 0.0))
@@ -117,7 +106,6 @@ func _run() -> void:
 	trapper._end()
 	trapper.free()
 
-	# 5. Camping inside the ring for full 0.75 s gets blasted outward.
 	_clear()
 	player.reset_to(ball)
 	var camper_t := _live_trapper(Vector3(12.0, 0.0, 0.0))
@@ -132,7 +120,6 @@ func _run() -> void:
 	camper_t._end()
 	camper_t.free()
 
-	# 6. Practiced payoff: slamming the disc during the 0.75 s flip punts magnetized disc into nearest enemy pack.
 	_clear()
 	player.reset_to(ball)
 	var punt_t := _live_trapper(Vector3(12.0, 0.0, 0.0))
@@ -154,7 +141,6 @@ func _run() -> void:
 	var puck: Node = game.ctx.root.find_child("PuntedMagDisc", true, false)
 	var puck_mesh := puck.find_child("PuntedDiscMesh", true, false) as MeshInstance3D if puck != null else null
 	t.check("punted disc reuses GLB ArrayMesh (zero PrimitiveMesh)", puck != null and puck_mesh != null and not (puck_mesh.mesh is PrimitiveMesh))
-	# Step physics so the punted puck slides into the pack and detonates.
 	await _frames(90)
 	t.check("punted disc reached and struck the enemy pack", punted_events.size() == 1 and int(punted_events[0]) >= 2, str(punted_events))
 	t.check("both pack enemies took damage and knockback", pack_a.hp < hp_a_before and pack_b.hp < hp_b_before and pack_a.knocks > 0 and pack_b.knocks > 0,

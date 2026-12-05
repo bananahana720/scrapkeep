@@ -68,7 +68,6 @@ func _run() -> void:
 	await _boot()
 	t.check("the roster builds the drill crew", game.combat.fleet.makes("drill_crew"))
 
-	# Plate first, then the body: an idle rig, two slams.
 	var rig = _spawn(1000.0)
 	await _frames(2)
 	var full: bool = game.combat.resolve(rig, "slam", BIG_FORCE)["full"]
@@ -82,7 +81,6 @@ func _run() -> void:
 	t.eq("only one plate popped", rig.plates_popped, 1)
 	rig.free()
 
-	# The wind-up: first fact is E20, the ring is INSTANT, a slam stops it.
 	rig = _spawn()
 	var facts := []
 	rig.attack_phase.connect(func(f: Dictionary): facts.append(f))
@@ -104,7 +102,6 @@ func _run() -> void:
 	t.eq("no bore happened", rig.bores, 0)
 	rig.free()
 
-	# A bore with the ball inside the ring hits once.
 	rig = _spawn()
 	var hits := []
 	rig.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
@@ -117,7 +114,6 @@ func _run() -> void:
 	t.check("last_bore reads the ring", rig.last_bore.has("at") and rig.last_bore["radius"] == rig.BORE_RADIUS)
 	rig.free()
 
-	# The floor rule: a cave-in under a ball that is off the floor (carving or airborne) misses.
 	rig = _spawn()
 	await _frames(2)
 	rig.set_physics_process(false)
@@ -131,7 +127,6 @@ func _run() -> void:
 	t.eq("it still bored", rig.bores, 1)
 	rig.free()
 
-	# Death leaves the breach fact, readable inside a died handler.
 	rig = _spawn(1000.0)
 	await _frames(2)
 	var seen := {}

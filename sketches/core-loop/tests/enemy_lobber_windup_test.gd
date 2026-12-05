@@ -37,8 +37,6 @@ func _boot() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	# Hold one real target at the same terrain coordinate in both seeded traces.
-	# Count physics ticks only; a process frame can contain more than one tick.
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 	_game.player.reset_to(_game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
 	_game.player.body().freeze = true

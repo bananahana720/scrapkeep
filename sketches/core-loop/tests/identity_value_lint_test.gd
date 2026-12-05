@@ -1,22 +1,5 @@
 extends SceneTree
 
-# Object identity never reaches a gameplay value. Under res://src, a get_instance_id() result
-# (or a variable assigned from one) may be a dictionary key, an equality test, a has/get/erase
-# argument, or a plain value passed on (a cue argument, a dictionary literal entry). It may not
-# feed arithmetic or bitwise operators, a magnitude comparison, a numeric call, a seed, or a
-# string format or concatenation that is not a key. Two runs with the same inputs must play the
-# same whether or not a bot runner attaches its hooks.
-# - the scanner is an allow-list: an identity occurrence is a hit unless its context is one of
-#   the key or value contexts below, so an unlisted shape fails the lint;
-# - a value that an assignment copies from an identity taints its target, followed to a fixed
-#   point within one function body, so a one- or two-hop copy into arithmetic is caught;
-# - the lint scans every .gd under res://src and prints each offending file:line;
-# - a known out-of-scope use is listed in EXEMPT by its exact text, and the list must match
-#   exactly, so an exemption cannot outlive its line;
-# - seeded controls prove the scanner fires where it should and stays quiet on keys and equality;
-# - the scrap catch side is a serial on the field (or the bot's sign), so two fields given the
-#   same catches swirl the same way, however many throwaway objects each run allocates.
-
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
@@ -25,17 +8,12 @@ const OP := "(?:%|\\*|/|\\+|-(?!>)|<=|>=|<|>|(?<!&)&(?!&)|(?<!\\|)\\|(?!\\|)|\\^
 const COUNT := 6
 const EXPECTED_CHECKS := 32
 const MIN_SRC_FILES := 300
-# Calls whose result or ordering depends on the magnitude of their arguments.
 const NUMERIC_CALLS := [
 	"float", "int", "posmod", "fposmod", "hash", "seed", "abs", "absf", "absi", "sign", "signf",
 	"sin", "cos", "roundi", "floori", "ceili", "min", "max", "mini", "maxi", "minf", "maxf", "pow",
 	"sqrt", "clampf", "clampi", "wrapf", "wrapi", "randi_range", "randf_range", "lerpf", "remap",
 ]
-# Calls that take an id only as a lookup key.
 const KEY_CALLS := ["has", "get", "erase", "find"]
-# Out-of-scope uses that the fix does not touch. Each entry is "<path>|<stripped line text>".
-# drill_crew.gd: the id string is written into a death fact; no reader of that fact exists under
-# src (inference that it is a key only).
 const EXEMPT := [
 	"res://src/combat/drill_crew.gd|bore_fact = {\"breached\": true, \"kind\": \"drill_crew\", \"id\": \"drill_%d\" % get_instance_id(),",
 ]
@@ -60,8 +38,6 @@ static var _word := RegEx.create_from_string("^\\w$")
 var _ran := false
 
 
-# The checks run on the first frame, once the scene tree is live, so the catch fields
-# are inside the tree when their scraps are caught.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return false
@@ -127,20 +103,17 @@ func _run_checks() -> void:
 		"func a() -> void:\n\tvar id := node.get_instance_id()\nfunc b() -> void:\n\tvar c := id % 7", 0)
 
 	_catch_checks(t)
-	# An early return that skips checks must not pass: the run counts its own checks.
 	t.eq("every check ran", t.checks, EXPECTED_CHECKS)
 	var code := t.verdict()
 	print("identity_value_lint_test: %s" % ("PASS" if code == 0 else "FAIL"))
 	quit(code)
 
 
-# A control scans a synthetic source and expects a given number of hits.
 func _control(t: T, label: String, source: String, want: int) -> void:
 	var hits := scan(source)
 	t.check("control: " + label, hits.size() == want, "%d hits, want %d" % [hits.size(), want])
 
 
-# The scrap catch side: the bot's sign when it set one, else this field's catch serial.
 func _catch_checks(t: T) -> void:
 	var first := _catch_run(0)
 	var second := _catch_run(3)
@@ -163,8 +136,6 @@ func _catch_checks(t: T) -> void:
 	bot_field.free()
 
 
-# Catches COUNT items one at a time, allocating `throwaway` objects before each catch so that
-# instance IDs differ between runs.
 func _catch_run(throwaway: int) -> Dictionary:
 	var field := ScrapField.new()
 	field.setup()
@@ -183,15 +154,12 @@ func _catch_run(throwaway: int) -> Dictionary:
 	return {"sides": sides, "after_clear": after_clear}
 
 
-# One scrap at `at`, with the ball 4 m away: inside the magnet reach and outside the collect range.
 func _catch_one(field: ScrapField, at: Vector3) -> float:
 	var item := field._add(at)
 	field.step(at + Vector3(4.0, 0.0, 0.0), 0.0, 0.016)
 	return float(field._caught[item])
 
 
-# Returns [{"line": n}] for each line where an identity value reaches a gameplay use. Taint is
-# scoped to one function body: each `func` line starts a new block.
 static func scan(text: String) -> Array:
 	var codes: Array = []
 	for raw in text.split("\n"):
@@ -238,8 +206,6 @@ static func _has_hit(occs: Array) -> bool:
 	return false
 
 
-# An assignment taints its target when a value copied from an identity reaches its right side
-# (not a key, not a format of a key). A format on the right side is a label, never a value.
 static func _taints(code: String, tainted: Dictionary, cache: Dictionary) -> bool:
 	var m := _assign.search(code)
 	if m == null:
@@ -253,8 +219,6 @@ static func _taints(code: String, tainted: Dictionary, cache: Dictionary) -> boo
 	return false
 
 
-# Every identity occurrence on a line: the GID call and each tainted name, minus the name the
-# line assigns to. Each carries its class: "key", "hit" or "value".
 static func _occurrences(code: String, tainted: Dictionary, cache: Dictionary) -> Array:
 	var found: Array = []
 	var key_lhs := _key_lhs.search(code) != null
@@ -282,10 +246,6 @@ static func _name_regex(name: String, cache: Dictionary) -> RegEx:
 	return cache[name]
 
 
-# Classifies one occurrence by its context on the line.
-#   key   equality test, lookup key (subscript, has/get/erase/find argument), key format or concat
-#   hit   arithmetic or bitwise operator, numeric call argument, or a non-key format or concat
-#   value anything else: a plain argument, a dictionary entry, an assignment's right side
 static func _classify(code: String, start: int, end: int, key_lhs: bool) -> String:
 	var left := code.substr(0, start)
 	var recv := _receiver.search(left)
@@ -294,8 +254,6 @@ static func _classify(code: String, start: int, end: int, key_lhs: bool) -> Stri
 	var right := code.substr(end)
 	if _eq_left.search(left) != null or _eq_right.search(right) != null:
 		return "key"
-	# The innermost open bracket and paren decide the context: a subscript inside a call is a
-	# key use of the call's argument, not an argument of the call.
 	var open := _innermost_unclosed(left, "[", "]")
 	var paren := _innermost_unclosed(left, "(", ")")
 	var subscript := open >= 0 and _ends_ident.search(left.substr(0, open)) != null
@@ -313,7 +271,6 @@ static func _classify(code: String, start: int, end: int, key_lhs: bool) -> Stri
 	return "value"
 
 
-# Index of the innermost unclosed `open_ch` in `left`, or -1.
 static func _innermost_unclosed(left: String, open_ch: String, close_ch: String) -> int:
 	var depth := 0
 	var i := left.length() - 1
@@ -329,7 +286,6 @@ static func _innermost_unclosed(left: String, open_ch: String, close_ch: String)
 	return -1
 
 
-# The name of the call whose '(' sits at `paren`, or "".
 static func _call_name(left: String, paren: int) -> String:
 	var j := paren
 	while j > 0 and _word.search(left[j - 1]) != null:
@@ -337,7 +293,6 @@ static func _call_name(left: String, paren: int) -> String:
 	return left.substr(j, paren - j)
 
 
-# The source text of a line with any trailing comment removed; a # inside a string stays.
 static func _code_of(line: String) -> String:
 	var quote := ""
 	var i := 0

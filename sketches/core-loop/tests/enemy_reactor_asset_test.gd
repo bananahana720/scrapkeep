@@ -27,7 +27,6 @@ func _check(ok: bool, label: String) -> void:
 		failures += 1
 	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
-# MultiMesh geometry counts all live copies, while draws count its surfaces once.
 func _assembly(node: Node3D) -> Array:
 	var out := []
 	for n in node.find_children("*", "GeometryInstance3D", true, false):
@@ -164,7 +163,6 @@ func _run() -> void:
 	_check(recovery_ok, "strike and recovery restore unswollen stacks and rest light")
 	var other: Node3D = _spawn(Vector3(10,30,0))
 	other.set_physics_process(false)
-	# Its deferred dress (the bake's look, then InkOutline's welded mesh) runs before the bodies compare.
 	await process_frame
 	var other_body := other.find_child("ReactorBody",true,false) as MeshInstance3D
 	var other_vents := other.find_child("ReactorStacks",true,false) as MultiMeshInstance3D
@@ -210,7 +208,7 @@ func _materials(enemy: Node3D, body: MeshInstance3D, vents: MultiMeshInstance3D)
 		and shader.shader.code.contains("step(COLOR.r * 1.8, COLOR.b) * step(COLOR.g * 1.4, COLOR.b)"),
 		"Cherenkov light confined to blue vent band, no whole-body charge glow")
 
-# Imported vertex colours are linear; the art cap is in display HSV.
+# quirk: Godot imports GLB vertex colours as linear values.
 func _enamel_colors(a: Array) -> bool:
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	if colors.is_empty(): return false
@@ -252,8 +250,6 @@ func _forms(body: MeshInstance3D, vents: MultiMeshInstance3D) -> void:
 			var area := (vs[idx[i+1]]-vs[idx[i]]).cross(vs[idx[i+2]]-vs[idx[i]]).length()/2
 			if c.b > c.r*1.8 and c.b > c.g*1.4:
 				blue_area += area
-				# All three corners: polished GLBs sort their vertices, so a triangle's first
-				# corner no longer spans the band.
 				for k in 3:
 					blue_lo = minf(blue_lo,vs[idx[i+k]].y)
 					blue_hi = maxf(blue_hi,vs[idx[i+k]].y)

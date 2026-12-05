@@ -4,8 +4,6 @@ const Sequence := preload("res://src/ui/ending_sequence.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Cold crater GLBs allocate dummy-renderer mesh RIDs on loader threads while
-# the live effect and ending snapshot use the same owner on the main thread.
 const COLD_ENDINGS := 128
 
 

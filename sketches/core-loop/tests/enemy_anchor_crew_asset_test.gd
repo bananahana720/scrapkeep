@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Anchor := preload("res://src/combat/anchor_crew.gd")
@@ -205,7 +203,6 @@ func _run() -> void:
 	for method in GAMEPLAY:
 		var text := source.get_slice("func " + method + "(", 1).get_slice("\n\n", 0)
 		t.check("base gameplay source " + method, text.sha256_text() == GAMEPLAY[method])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	var actor = _spawn()
 	var constants: Dictionary = actor.get_script().get_script_constant_map()
 	for name in BASE_CONSTANTS:

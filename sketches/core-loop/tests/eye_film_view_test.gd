@@ -1,8 +1,4 @@
 extends SceneTree
-# W1-109: one film row says where the lens is, whether the ball is on screen, what stopped the
-# camera arm and what each ability slot reads, so a jammed picture or a grey slot can be
-# diagnosed from film.ndjson alone. The film cannot start under --headless (it needs a picture),
-# so this reads the row's view fields through view_truth(), the call _truth() merges in.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -64,13 +60,10 @@ func _physics_process(_delta: float) -> bool:
 				var truth: Dictionary = _film._truth()
 				_report("truth merges", truth.has("lens") and truth.has("slots") and truth.has("pos"), "keys %s" % [truth.keys()])
 				_game.camera.set_process(false)
-				# A still ball, or the lens aims at where it was a tick ago.
 				_game.player.body().freeze = true
 				_phase = "away"
 				_wait = 0
 		"away":
-			# Only the lens turns (the rig would swing it round the pivot): each tick aims it away. The
-			# lens's transform reaches the camera a frame after it is set, hence the wait.
 			var rig = _game.camera
 			var to: Vector3 = (_game.player.ball_position() - rig.cam.global_position).normalized()
 			rig.cam.global_basis = Basis.looking_at(-to, Vector3.UP)
@@ -104,15 +97,12 @@ func _physics_process(_delta: float) -> bool:
 				_phase = "ease"
 				_wait = 0
 		"ease":
-			# The wall is gone and the arm is open. It wants 3 m more than it reached last tick, with
-			# nothing in the way: the arm is easing out, so no body is named and the row says so.
 			if _wait == 6:
 				var rig = _game.camera
 				rig.set_process(false)
 				rig.arm.spring_length += 3.0
 				var arm: Dictionary = _film.view_truth()["arm"]
 				_report("arm easing out", arm["body"] == null and arm.get("easing") == true and arm["hit"] < arm["wanted"] - 2.5, "arm %s" % [arm])
-				# Settled: the arm wants no more than it reached, nothing in the way, so it is not easing.
 				rig.arm.spring_length = rig.arm.get_hit_length()
 				var settled: Dictionary = _film.view_truth()["arm"]
 				_report("arm settled", settled["body"] == null and settled.get("easing") == false, "arm %s" % [settled])

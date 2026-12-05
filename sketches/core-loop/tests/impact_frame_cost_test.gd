@@ -1,11 +1,5 @@
 extends SceneTree
 
-# What the impact frame costs (lighting L7, #241), minus the clock. Inactive cost is provably
-# zero: while no frame is alive the rect source is never called, no uniform is written and
-# nothing redraws. A fire builds its pieces once and refreshes the rects on every live frame,
-# more rects than the shader holds draw nothing, and warning_rects keeps a rect for every
-# mark that contains the old per-mesh one. Timing lives in tools/impact_frame_bench.gd; tests
-# do not read the wall clock.
 const T := preload("res://tests/support/t.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ImpactFrame := preload("res://src/presentation/impact_frame.gd")
@@ -58,7 +52,6 @@ func _inactive() -> void:
 	await _frames(2)
 	var base_draws: int = redraws[0]
 	var base_polled: int = polled[0]
-	# The planted value lives in its own array, so a write by the frame cannot alias it.
 	var marker := Vector4(7.0, 7.0, 7.0, 7.0)
 	frame.material.set_shader_parameter("rects", _planted(marker))
 	await _frames(120)
@@ -99,8 +92,6 @@ func _inactive() -> void:
 	frame.queue_free()
 
 
-# The pieces are drawn once per fire, but the rects go up on every live frame: a source that
-# answers with a rect that moves is followed on frames 2 and 3, with no redraw.
 func _moving() -> void:
 	var frame := ImpactFrame.new()
 	var calls := [0]
@@ -120,8 +111,6 @@ func _moving() -> void:
 	frame.queue_free()
 
 
-# More warnings than the shader holds: the frame cannot promise to stay off all of them, so
-# it draws nothing for that refresh, counts it, and draws again once the rects fit.
 func _overflow() -> void:
 	var frame := ImpactFrame.new()
 	var count := [ImpactFrame.MAX_RECTS + 1]
@@ -143,7 +132,6 @@ func _overflow() -> void:
 	await _frames(1)
 	t.check("overflow: exactly %d rects still draw" % count[0], frame.drawn > 0, str(frame.drawn))
 	t.eq("overflow: and are all sent", frame.material.get_shader_parameter("rect_count"), ImpactFrame.MAX_RECTS)
-	# Overflow part way through a live frame hides it, and fitting again shows it.
 	count[0] = 3
 	frame.fire(Vector2(900.0, 500.0), 1.0, 7, 0.9)
 	await _frames(1)
@@ -157,9 +145,6 @@ func _overflow() -> void:
 	frame.queue_free()
 
 
-# Hostile rects hug the screen edge so each one reaches the edge band: `count` rects of
-# 140 x 100 px, four to a side per 16, spread along the side and set 20 px in from the edge,
-# overlapping as hostile marks do.
 func _hostile(count: int) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for i in count:
@@ -177,8 +162,6 @@ func _hostile(count: int) -> Array[Rect2]:
 	return rects
 
 
-# The hostile rects reach the shader whole: written by the same function the live refresh
-# uses, and the frame is every wedge and the wash whatever the rect count.
 func _placement() -> void:
 	var frame := ImpactFrame.new()
 	frame._focus = Vector2(960.0, 540.0)
@@ -201,8 +184,6 @@ class FlatGround:
 		return 0.0
 
 
-# warning_rects as it was before the per-warning merge (one projection of 8 corners per
-# mesh), kept here as the before number and as the reference the new rects must contain.
 static func _old_rects(tree: SceneTree, cam: Camera3D, margin: float) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for node in tree.get_nodes_in_group(Threat.GROUP):
@@ -232,9 +213,6 @@ static func _old_project(node: Node, cam: Camera3D, span: Array) -> void:
 		_old_project(child, cam, span)
 
 
-# warning_rects on a scene of real hostile marks: committed Telegraph rings and boss Hazard
-# annuli on a ground grid in front of a camera. The new rects must contain the old ones
-# (conservative), one rect per mark.
 func _rects() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -265,8 +243,6 @@ func _rects() -> void:
 			contained = contained and now.any(func(n: Rect2) -> bool: return n.grow(0.01).encloses(r))
 		t.check("rects %d: a rect for every mark" % count, tree.get_nodes_in_group(Threat.GROUP).size() == count and now.size() == count, "%d marks, %d old, %d new" % [tree.get_nodes_in_group(Threat.GROUP).size(), old.size(), now.size()])
 		t.check("rects %d: every old rect lies inside a new one" % count, contained)
-		# The box path is the one taken for both classes (lighting L7, #297): every mark answers
-		# with a box, and its rect is the box's projection, not the mesh walk's.
 		var boxed := true
 		var projected := true
 		for k in marks.size():
@@ -288,11 +264,6 @@ func _rects() -> void:
 	world.free()
 
 
-# A warning that crosses the camera's near plane reaches the screen edge nearest the camera,
-# the bottom, where the frame's band draws; projecting only the corners in front of the
-# lens left that part out. The camera sits where the chase camera puts it: the arm is 8 m
-# (chase_camera.gd:80, spring_length) at the default pitch (chase_camera.gd:36, -0.30 rad),
-# fov 65 (chase_camera.gd:92), over a ball resting on flat ground at the origin.
 func _near_plane() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -311,14 +282,9 @@ func _near_plane() -> void:
 	var forward := -cam.global_transform.basis.z
 	var tree := root.get_tree()
 	var ground := FlatGround.new()
-	# A big ring on the camera's foot (the ball): the camera sits above its edge, so its box
-	# crosses the near plane.
 	var big := Telegraph.ring(world, ground, Threat.Type.INSTANT, Vector3.ZERO, 20.0)
 	await _frames(2)
 	var rects := PlayerFx.warning_rects(tree, cam, 0.0)
-	# A point of the ring's own box, at its mid height, on the plane just past the near plane
-	# and on the view's centre line: it is on the ring's footprint and on screen only by way
-	# of the near-plane clip.
 	var merged_big := [AABB(), false]
 	PlayerFx._merge_meshes(big, merged_big)
 	var mid_y: float = (merged_big[0] as AABB).get_center().y
@@ -334,15 +300,11 @@ func _near_plane() -> void:
 	if rects.size() == 1:
 		t.check("near plane: the rect reaches the bottom of the viewport", rects[0].end.y >= vp.y - 1.0, "%s in %s" % [rects[0], vp])
 		t.check("near plane: and covers the point just past the near plane", rects[0].has_point(probe), "%s in %s" % [probe, rects[0]])
-	# The control: the old projection, which skipped corners behind, misses both.
 	var skipped := _old_rects(tree, cam, 0.0)
 	t.check("near plane control: the skip-only projection stops short of the bottom", skipped.size() == 1 and skipped[0].end.y < vp.y - 1.0 and not skipped[0].has_point(probe), str(skipped))
 	big.free()
 	await _frames(1)
 
-	# A merge case: one warning of two small flat marks, each fully in front of the lens, whose
-	# merged box (the high one over the low one) has a corner behind it. The rect must still
-	# cover each mark's own projection.
 	var warning := Node3D.new()
 	warning.add_to_group(Threat.GROUP)
 	world.add_child(warning)

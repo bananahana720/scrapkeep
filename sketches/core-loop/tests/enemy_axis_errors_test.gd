@@ -1,12 +1,5 @@
 extends SceneTree
 
-# PR 995's rendered sitting run logged 3,276 "The axis ... must be normalized" engine errors from
-# the crews' model motion (board #934, 14 Nov 2026), each about 10 to 18 us of error printing:
-#   - a landed death piece's spin was skidded every tick toward 1e-22, where normalized() is no
-#     longer unit, so Basis.rotated refused it (enemy_motion.gd);
-#   - the gait followed the ground normal by slerp, whose axis is the cross of two nearly equal
-#     normals and normalises off unit length (enemy_gait.gd).
-# Both run here with the gait on headless, and no engine error may be logged.
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,8 +27,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	EnemyMotion.headless_idle = true
-	# The log counts the engine's own wording. It is fed the line, not a real bad axis, because
-	# any ERROR line in a test's output fails the test in the runner.
 	var planted := _log.axis
 	_log._log_error("basis_axis", "core/math/basis.cpp", 0, "", "The axis Vector3 (1.1, 0.0, 0.0) must be normalized.", false, 0, [] as Array[ScriptBacktrace])
 	_t.eq("the log counts the engine's axis wording", _log.axis - planted, 1)
@@ -46,8 +37,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# A crew steps off a slope onto the flat and stands: its followed normal closes on UP until the
-# slope's last trace is a few 1e-20, where slerp's axis no longer normalises.
 func _settled_ground() -> void:
 	var body := Node3D.new()
 	root.add_child(body)
@@ -64,7 +53,6 @@ func _settled_ground() -> void:
 	body.free()
 
 
-# A death's pieces land on flat ground and rest there until the scatter ends.
 func _resting_pieces() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)

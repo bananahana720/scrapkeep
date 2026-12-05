@@ -6,16 +6,6 @@ const CampHub := preload("res://src/world/camp_hub.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Invisible walls found by tools/qa/collision_sweep.gd (30 Oct, Andrew's first sitting):
-#   - a solid camp prop collides as a hull of its first mesh up to SOLID_TOP_M, not a box round the whole mesh: each
-#     cottonwood's box took its crown down to the ground, 8.4 x 6.6 m round a 1.2 m trunk;
-#   - a waisted anchor post (hoodoo a, size 10) splits its upper column, so no one hull spans the narrow neck under the cap.
-# Ungrounded rests found by tools/spot_sweep.gd (ruling aa), each rolled out of from every side with --leave=1:
-#   - the dam's river-canyon crevice (red team greedy, w29): the lobber ledge stopped one 2 m grid step short of the
-#     west cliff, leaving a V slot the ball hung in (14 of 16 roll-outs, a jump did not free it). A ground row
-#     (lobber_ledge_cliff_fill) now raises that step to the ledge's height.
-
-# [stage, x, y, z] of each spot, y above the surface to drop onto.
 const HUNG_SPOTS := [[1, -199.5, 30.0, 445.0]]
 const WALL_FILTER := "--owner=Park_QAWall_Near"
 
@@ -92,7 +82,6 @@ func _run() -> void:
 
 
 func _cluster_samples() -> void:
-	# The middle sample bridges the two ends, crossing zero and a cell boundary.
 	var points := PackedVector3Array([Vector3(-1, 2, 0), Vector3(1, 2, 0), Vector3(0, 2, 0), Vector3(6, 2, 0)])
 	var places := UndrawnPlaces.cluster({"A": points, "B": PackedVector3Array([points[0]])}, 0.75)
 	_t.eq("one connected patch, one distant patch and one different owner", places.size(), 3)
@@ -116,7 +105,6 @@ func _wall_sweep() -> void:
 
 
 func _remove_wall_reports(out: String, stems: Array) -> void:
-	# Both sweeps can leave an unavailable report if the fixture fails to load.
 	for stem: String in stems:
 		for suffix: String in [".json", "-owners.json", "-unavailable.json", "-unavailable-owners.json"]:
 			var path := out.path_join(stem + suffix)
@@ -169,8 +157,6 @@ func _check_wall_reports(out: String, partial_stem: String) -> void:
 	print("RECEIPT %s" % JSON.stringify({"places_by_owner": counts, "bare_samples": counted,
 		"invisible_samples": report["totals"]["invisible"]}))
 
-	# The game hides substituted meshes with layers=0 while keeping them in the scene tree.
-	# A nonzero layer outside the rider camera's mask is equally absent from its view.
 	for flag: String in ["--layer-zero-wall", "--camera-masked-wall", "--preview-wall"]:
 		var control_dir := out.path_join(flag.trim_prefix("--"))
 		var created := DirAccess.make_dir_absolute(control_dir)
@@ -201,7 +187,6 @@ func _check_hidden_wall(out: String, flag: String, expected_samples: int) -> voi
 	_t.eq("same collider samples in both visibility readings", int(report["totals"]["samples"]), expected_samples)
 
 
-# Rolls out of spot from 8 sides (tools/spot_sweep.gd --leave=1): no probe may hang or stick, and the drop must land.
 func _roll_out(spot: Array) -> void:
 	var out := OS.get_user_data_dir().path_join("invisible-walls-%d.ndjson" % OS.get_process_id())
 	var at := "%s,%s,%s" % [spot[1], spot[2], spot[3]]

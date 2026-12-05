@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule (GP4): after a survived low-hull hit the seated escape piece acts within one frame, once
-# per stage. The vent shoves the ball away from the hitter (speed rises, never past the cap);
-# the rail lays a slick lane along its travel. escape_acted fires once, the body flares or
-# flicks for the act's seconds and then shows spent until a fresh stage. A lethal hit opens
-# nothing, revives nothing and spends no retry.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -42,7 +36,6 @@ func _fresh_stage() -> void:
 	_game.ctx.spawner._on_stage_entered(_game.run.stage, false)
 
 
-# The hit door at identity: the dam (stage 1) ships mob hits at x2 (ChallengeDials MOBS_DAMAGE_W1).
 func _hit(amount: float) -> void:
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": ChallengeDials.ONES6})
 	_game.ctx.spawner.hurt_player(amount, Vector3(0.0, 0.0, 0.2), "test")
@@ -71,7 +64,6 @@ func _run() -> void:
 	_t.eq("rail row", Companion.escape_of("escape_rail"), {"style": "lane", "seconds": 1.2})
 	_t.eq("pieces table sound", Companion.validate(), [])
 
-	# GP4-1, vent: a shove away from the hitter.
 	_seat(["escape_vent", "ram_prow"])
 	_fresh_stage()
 	run.hp = 30.0
@@ -87,7 +79,6 @@ func _run() -> void:
 	_t.eq("vent acts on the hit", _acts, [["escape_vent", "shove"]])
 	_t.eq("one window", _windows, 1)
 	_t.eq("acting", combat.escape_phase(), "acting")
-	# The physics_frame signal comes before the step, so the second wait sees one step done.
 	await _ticks(2)
 	var after: Vector3 = _game.player.planar_velocity()
 	var cap := maxf(before.length() * Companion.ESCAPE_SHOVE_CAP, Companion.ESCAPE_SHOVE_FLOOR)
@@ -103,7 +94,6 @@ func _run() -> void:
 	_t.eq("window does not re-open", _windows, 1)
 	_t.check("no revive and hull kept", run.hp > 0.0 and run.hp <= 11.0, "hp %.1f" % run.hp)
 
-	# GP4-3: spent after the act's seconds, cleared by a fresh stage.
 	var until: float = combat._escape["until"]
 	var guard := 0
 	while combat._clock < until and guard < 200:
@@ -124,7 +114,6 @@ func _run() -> void:
 	await process_frame
 	_t.eq("body lamp lit again", body.escape_cue(), "ready")
 
-	# GP4-1, rail: a slick lane along the ball's travel.
 	_seat(["escape_rail", "ram_prow"])
 	_fresh_stage()
 	run.hp = 30.0
@@ -144,7 +133,6 @@ func _run() -> void:
 	_hit(5.0)
 	_t.eq("rail does not re-open", [_acts.size(), _windows], [2, 2])
 
-	# GP4-2: a lethal hit opens nothing and revives nothing.
 	_fresh_stage()
 	run.hp = 5.0
 	_hit(10.0)

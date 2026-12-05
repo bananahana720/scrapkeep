@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Rule (scrapkeep#494, flume entry stall): work the stage entry tick used to do goes elsewhere with
-# the same result. The activities' worker hands over a graph whose zone member lists are already
-# filled, and they are the lists a fresh graph builds on its first read; an enemy's owned materials,
-# read through its script's cached variable names, are the ones a full property scan finds, for the
-# base enemy and a subclass. No check here is timed.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Activities := preload("res://src/world/activities.gd")

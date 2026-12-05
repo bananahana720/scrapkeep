@@ -5,11 +5,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IN2: stick aim assist. While the crosshair is on a hookable surface or enemy (the harpoon's
-# aim record holds a target), the right stick turns slower by aim_assist * 0.8; with no target,
-# at aim_assist 0, and for the mouse, nothing changes. Default aim_assist is 0.5, saved in
-# settings.json and clamped to 0..1.
-
 var _t := T.new("input_aim_assist_test")
 var _game
 var _dir := "user://input-aim-assist-%d" % OS.get_process_id()

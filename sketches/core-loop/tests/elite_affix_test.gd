@@ -21,7 +21,6 @@ const EXPECTED_GEOMETRY := {
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
 	"rearblast": {"shape": Telegraph.Shape.RING, "radius": 4.0, "offset": 5.0, "reach": 2.2},
 }
-# Independent oracle for the stat changed by each affix.
 const EXPECTED := {
 	"stamp": ["walk_speed", [3.8, 4.4, 5.0], 5.0, "target_stamp", "Target-stamp Fast Plated Brute"],
 	"rail": ["rest_seconds", [2.4, 2.1, 1.8], 2.4, "rail_strike", "Rail-strike Quick-rest Plated Brute"],
@@ -235,8 +234,6 @@ func _solo(id: String, world: int) -> void:
 		var onset := false
 		for frame in 360:
 			if start < 0 and enemy.phase == enemy.Phase.ROAM:
-				# The lane is laid toward the ball's roll SEEK_LEAD_S ahead, scaled by the stage's crew lead: world 1
-				# crews lead at half since wave 37 (ChallengeDials.LEAD_W1, ruling cu); a lead of 0 aims at the ball.
 				var lead := PackPressure.lead_now(enemy.spec.get("pressure", {}), enemy.target)
 				var aim: Vector3 = (PackPressure.predict(enemy.target, Brute.SEEK_LEAD_S * lead) if lead > 0.0 else enemy.target.ball_position()) - enemy.global_position
 				aim.y = 0.0
@@ -249,7 +246,6 @@ func _solo(id: String, world: int) -> void:
 				t.eq("added tell tag", tele.mechanic_tag, Affixes.row(id).mechanic_tag)
 				t.eq("added tell type", tele.type, Affixes.row(id).telegraph)
 				_geometry(id, tele, sample)
-				# Leave the original target while the committed warning runs.
 				game.player.reset_to(ball_at + Vector3.RIGHT * 60.0)
 			if start >= 0 and enemy.phase == enemy.Phase.LIVE:
 				enemy.process_mode = Node.PROCESS_MODE_DISABLED
@@ -276,7 +272,6 @@ func _solo(id: String, world: int) -> void:
 				nearby_hits += probes[1]
 				break
 		t.check("solo attack happened " + id, onset)
-		# The next attack remains the original slam.
 		enemy._end()
 		enemy._warn(Vector3.LEFT * 3.0)
 		t.check("original slam retained", not enemy._affix_attack and enemy.telegraph().radius == Brute.SLAM_RADIUS)

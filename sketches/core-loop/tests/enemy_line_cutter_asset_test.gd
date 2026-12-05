@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -7,11 +5,6 @@ const Cutter := preload("res://src/combat/line_cutter.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_three/enemy_line_cutter.glb"
-# 2026-10-18 (w17 fix): re-pin for 3059e90 (Highdraft line cutter: gap-only cut, re-bite, grown landing
-# throw, RING_REACH 40.0). _commit was 9c7b7d6b, _live was f50d2057, RING_REACH was 6.0; the disc now
-# flies to _target (the predicted point) instead of the ring centre.
-# _live re-pinned for FX-26 (12 Nov 2026): one display-only ring.land() as the disc arrives.
-# W49-COMBAT re-pin: primary warn_seconds floor 0.75 s and Boomerang Rim-Slice secondary attack.
 const GAMEPLAY_HASHES := {"_configure": "db59d0f8a712b24626d6ccc067d8c23d37f483bf2f7562f515c18decd09d76c2", "_wants_attack": "b843e7c2cde7c63fe9e8733ab5ad2ef6fa32a7bd46a50e7b86ba4afc9570e5d3", "_commit": "7865a6256398fa5eb0c269f9b31cc8adf4f49fdd2da0967b882d5dde16bb1d20", "_warn_progress": "a4f133b9c6623dc807158da687bc519cdfe48d7ef888189b0c583251fdb293c6", "_go_live": "b48c5a203c92e8808916aedef2fa85986393bb0378ebb490c41e891152db95eb", "_live": "721a38451e0d9444e90411b41e809e61a653845f498f491779e449dabb7e8d94", "_on_end": "ebacebd4af88841033c31417698ebd62dc672fecd55fbbf6b8f74c5810054548", "_rest_disc": "be6103f0498890eba09f9880718efd36de6f401ec2504b715e47a4ff92502d32"}
 
 var t := T.new("enemy_line_cutter_asset_test")
@@ -110,7 +103,6 @@ func _run() -> void:
 	var source := SourceScan.text(t, "res://src/combat/line_cutter.gd")
 	for name in GAMEPLAY_HASHES:
 		t.check("unchanged gameplay " + name, _source_function(source, name).sha256_text() == GAMEPLAY_HASHES[name])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	t.check("unchanged constants", source.contains("const FLIGHT := 1.1") and source.contains("const HP := 38.0") and source.contains("const STING := 4.0") and source.contains("const HEIGHT := 2.2") and source.contains("const SPIN_RATE := 0.9") and source.contains("const RING_RADIUS := 2.6") and source.contains("const RING_REACH := 40.0"))
 	game = Game.new()
 	game.test_mode = true

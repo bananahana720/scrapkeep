@@ -67,7 +67,6 @@ func _run() -> void:
 	t.check("ANCHOR-0 spawns by script", unit != null and unit.kind == "anchor_crew" and unit.row["mechanic"] == "deck_winch",
 		"kind %s, mechanic %s" % [unit.kind, unit.row.get("mechanic")])
 
-	# Warning: a lane toward the ball, no hold until it has run.
 	var held_in_warn := false
 	var warn_frames := 0
 	for frame in MAX_FRAMES:
@@ -92,7 +91,6 @@ func _run() -> void:
 	t.check("ANCHOR-3 strike hooks the ball", strike and holds.held(unit) and started == 1 and unit.winched == 1,
 		"strike fact %s, held %s, hold_started %d, winched %d" % [strike, holds.held(unit), started, unit.winched])
 
-	# Pull: the ball (free to move now) comes toward the anchor.
 	var steps := []
 	await physics_frame
 	var last := _flat(game.player.ball_position(), unit.anchor())
@@ -107,7 +105,6 @@ func _run() -> void:
 	t.check("ANCHOR-4 pulled toward the anchor", closer and holds.held(unit), "planar distance %.3f -> %.3f over %d ticks (every tick closer: %s), speed %.3f -> %.3f m/s"
 		% [steps[0], steps[-1], HELD_TICKS, closer, speed_start, game.player.planar_velocity().length()])
 
-	# Airborne: the pulled accel has a downward part. Drive _live directly against a lifted ball.
 	unit.set_physics_process(false)
 	game.player.reset_to(ball + Vector3.UP * 3.0)
 	await _frames(2)
@@ -123,7 +120,6 @@ func _run() -> void:
 		"planar pull %.3f m/s2 (PULL %.1f)" % [Vector2(accel.x, accel.z).length(), unit.PULL])
 	unit.set_physics_process(true)
 
-	# A jump slips the hook for good.
 	var caught_before: int = unit.caught
 	var breaks_before: int = holds.breaks_by_player
 	game.events.jumped.emit(true)

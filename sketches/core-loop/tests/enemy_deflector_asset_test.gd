@@ -3,12 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C17 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (the deflector has no
-# runtime mesh besides the glb), opaque, inside the envelope of the base crew and dish: the dish's
-# rim outer radius is 1.95 m and its face reaches 1.68 m out, the crew stands 0.8 m either way.
-# The base contract: the deflector's collider, lane, rebound, timing and damage constants are the
-# values deflector.gd had before the dressing swap.
-const CEILING_T := 3200  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 3200
 const CEILING_D := 3
 const X_MIN := -2.0
 const X_MAX := 2.0
@@ -67,7 +62,6 @@ func _measure(node: Node) -> Dictionary:
 	return {"tris": tris, "draws": draws, "alpha": alpha}
 
 
-# Every vertex of every mesh under `node`, in `node`'s local frame.
 func _points(node: Node3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -137,7 +131,6 @@ func _run() -> void:
 	_check(live["draws"] > 0 and live["tris"] > 0, "the live measure saw meshes (%d T, %d D)" % [live["tris"], live["draws"]])
 	_check(live["tris"] <= CEILING_T and live["draws"] <= CEILING_D, "live assembly %d T / %d D within %d / 3" % [live["tris"], live["draws"], CEILING_T])
 	_check(not live["alpha"], "live assembly has no alpha surface")
-	# The original dish footprint is the released wall; the carried angle deliberately swings out.
 	dish.phase = dish.Phase.LIVE
 	dish._pose()
 	var pts := _points(dish)
@@ -157,8 +150,6 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# The dish is the biggest shape: a full-width plate ahead of the crew whose rim reaches the base
-# torus's 1.95 m outer radius, forward of the crew's 0.8 m radius.
 func _check_dish(_dish: Node3D, pts: PackedVector3Array) -> void:
 	var rim := 0
 	var front := -INF
@@ -175,8 +166,6 @@ func _check_dish(_dish: Node3D, pts: PackedVector3Array) -> void:
 	_check(rim >= 16, "the rebound rim has a bead at the outer radius (%d vertices)" % rim)
 
 
-# The dish turns with the enemy's existing facing (counter.gd _facing, set at commit): its
-# forward-most points lie on the ball's side, whatever the bearing, at full wall pose.
 func _check_facing(dish: Node3D) -> void:
 	var body := dish.find_child("Body", true, false) as Node3D
 	_check(body.position.is_equal_approx(Vector3(0, -0.165, 0)) and body.scale.is_equal_approx(Vector3(1, 0.85, 1)), "the crew braces behind the released wall")
@@ -193,7 +182,6 @@ func _check_facing(dish: Node3D) -> void:
 	dish.rotation = Vector3.ZERO
 
 
-# The resting body is Fleet oxide (RUST); a hit flashes through the existing event.
 func _check_paint(dish: Node3D) -> void:
 	var body := dish.find_child("Body", true, false) as MeshInstance3D
 	var mat: StandardMaterial3D = null

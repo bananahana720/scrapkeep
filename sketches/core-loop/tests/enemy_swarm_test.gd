@@ -3,14 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Swarm := preload("res://src/combat/swarm.gd")
 
-# The swarm remnant (DESIGN-V2 section 10, C11):
-# - one spawn brings a whole rack of six identical drones, one pack_arrived for the swarm;
-# - the rack locks and draws its dive lane before any dive can hurt;
-# - a ball bowling through the rack at speed scatters it (swarm_scattered), and for 2 s
-#   the drones follow the ball with their blue seams dark, then fall silent and re-form
-#   with their seams back.
-
-# Past the rack's scatter speed and under cruise, so the pass scatters without crushing.
 const BOWL_SPEED := 12.0
 
 var _game

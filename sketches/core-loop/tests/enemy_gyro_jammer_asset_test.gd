@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -15,7 +13,6 @@ const BASE_CONFIGURE := """func _configure(threat: float) -> void:
 	live_seconds = 3.0
 	rest_seconds = 3.8
 	attack_range = 20.0"""
-# Re-pinned 2026-10-13: _go_live takes its drift phase from position (IDENTITY-DET, 24af02f1), on purpose.
 const BASE_GAMEPLAY := """func _commit(_to_ball: Vector3) -> Node3D:
 	return _commit_ring(Threat.Type.INSTANT, _ball(), FIELD_RADIUS, 4.0)
 
@@ -57,8 +54,6 @@ var fixture_root: Node3D
 
 
 func _initialize() -> void:
-	# Scratch mutants can exercise the same counter.setup/build path without
-	# generating the whole terrain. The default run uses the game's real spawner.
 	if "--asset-fixture" in OS.get_cmdline_user_args():
 		fixture_root = Node3D.new()
 		root.add_child(fixture_root)
@@ -195,7 +190,6 @@ func _check_base(jammer: Node3D) -> void:
 	_check("func _configure" + config == BASE_CONFIGURE, "base configure source literals")
 	_check("func _commit" + source.get_slice("func _commit", 1).strip_edges() == BASE_GAMEPLAY,
 		"base gameplay and pose source literals")
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	for key in BASE_CONSTS:
 		_check(source.split("\n").has("const %s := %.1f" % [key, BASE_CONSTS[key]]), "base constant source " + key)
 
@@ -219,8 +213,6 @@ func _check_bounds(jammer: Node3D) -> void:
 	_check(reach <= 0.801, "inside radius 0.8 collider footprint through spin")
 	_check(bottom >= -1.101 and top <= 4.301, "base ground and aerial height envelope")
 	if aerial != null:
-		# All rotating vertices lie in a horizontal disc centred at the pivot. This
-		# analytic bound covers every yaw angle between the samples too.
 		var local_reach := 0.0
 		for v in aerial.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 			var p: Vector3 = aerial.basis * v
@@ -230,8 +222,6 @@ func _check_bounds(jammer: Node3D) -> void:
 		_check(swept <= 0.801, "continuous aerial sweep fits collider footprint")
 
 
-# Weld duplicated colour/normal seam vertices to 1e-5 m, then flood triangle-edge
-# connectivity. A real hoop is one closed shell; names/metadata cannot supply it.
 func _components(mesh: Mesh) -> Array:
 	var points: Array[Vector3] = []
 	var by_pos := {}
