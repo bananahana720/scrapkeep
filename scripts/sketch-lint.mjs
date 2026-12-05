@@ -2308,11 +2308,12 @@ export function lintTrackedUids(relative, repoRoot = root) {
 }
 
 function walk(directory) {
-  if (!existsSync(directory))
+  const entries = walkSync(directory, { includeDirs: true });
+  if (!entries.some((entry) => !entry.dir))
     throw new Error(
-      `sketch-lint: ${directory} is missing, so every rule that reads it would check nothing`,
+      `sketch-lint: ${directory} is missing or holds no file, so every rule that reads it would check nothing`,
     );
-  return walkSync(directory, { includeDirs: true });
+  return entries;
 }
 
 function sources(directory, extensions, repoRoot = root) {

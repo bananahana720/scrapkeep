@@ -2642,9 +2642,11 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
 });
 
 test("lintSketch fails when tests or tools is missing instead of checking nothing", () => {
-  for (const [missing, present] of [
-    ["tests", "tools/ok.gd"],
-    ["tools", "tests/ok_test.gd"],
+  for (const [missing, present, pattern, empty] of [
+    ["tests", "tools/ok.gd", /fixture[\\/]tests is missing/],
+    ["tools", "tests/ok_test.gd", /fixture[\\/]tools is missing/],
+    ["tests", "tools/ok.gd", /fixture[\\/]tests is missing or holds no file/, true],
+    ["tools", "tests/ok_test.gd", /fixture[\\/]tools is missing or holds no file/, true],
   ]) {
     const tmp = mkdtempSync(path.join(os.tmpdir(), `sketch-lint-missing-${missing}-`));
     try {
@@ -2658,8 +2660,7 @@ test("lintSketch fails when tests or tools is missing instead of checking nothin
         'const FLAGS := {\n\t"seed": 0,\n}\nconst ROWS := [{"key": "speed"}]\n',
       );
       put(present, "extends Node\n");
-      const pattern =
-        missing === "tests" ? /fixture[\\/]tests is missing/ : /fixture[\\/]tools is missing/;
+      if (empty) mkdirSync(path.join(tmp, "sketches", "fixture", missing));
       assert.throws(() => lintSketch("fixture", tmp), pattern);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
