@@ -5,15 +5,9 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# Retry puts the stage-start checkpoint back: scrap, health, parts, position and entry
-# speed, in one call well inside a second. It works from play (the hold-R path) and
-# from the death screen, and a later stage's checkpoint keeps what earlier stages won.
-
 const SECOND_USEC := 1_000_000
 const POSITION_TOLERANCE := 0.5
 
-# Legacy final-stage carry and plating use a three-stage double.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -68,7 +62,6 @@ func _spoil(scrap: int, hurt: float, part: String) -> void:
 	_game.player.body().global_position = away
 
 
-# Retries and returns how long the call took and how far the ball ended from the entry.
 func _retry() -> Dictionary:
 	var begin := Time.get_ticks_usec()
 	_game.flow.retry_stage()
@@ -81,8 +74,6 @@ func _retry() -> Dictionary:
 	}
 
 
-# The store-less death screen: it says what scrapped you, and against the boss T replays
-# stage 3 from the start the run kept. Wave 4 adds the boss state; here its seam is set by hand.
 func _final_stage_checks() -> void:
 	var run = _game.run
 	var flow = _game.flow
@@ -107,8 +98,6 @@ func _final_stage_checks() -> void:
 	var begin := Time.get_ticks_usec()
 	var replayed: bool = flow.replay_stage(3)
 	var took := Time.get_ticks_usec() - begin
-	# 2026-11-10: the screen's line is the run's cause line (death_cause.gd), as RUN OVER's is; the old
-	# "Punch n / plating m" gap line is gone, and neither death here met an engaged fight, so no next-shift line.
 	_report("death screen words", warden_text.get_slice("\n", 0) == "Scrapped by a test." and boss_text.get_slice("\n", 0) == "Scrapped by a test."
 			and not warden_text.contains("T   replay") and boss_text.contains("T   replay stage 3"),
 		"warden death reads \"%s\"; boss death reads \"%s\" and offers T %s" % [warden_text.get_slice("\n", 0), boss_text.get_slice("\n", 0), boss_text.contains("T   replay")])
@@ -119,8 +108,6 @@ func _final_stage_checks() -> void:
 	flow.force_warden = false
 
 
-# The checkpoint is taken before stage_entered: scrap a module grants inside its handler
-# is play inside the stage, so a retry takes it back.
 func _handler_grant_checks() -> void:
 	var run = _game.run
 	var grant := func(_stage: int, retry: bool):

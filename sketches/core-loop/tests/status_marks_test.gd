@@ -5,12 +5,6 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# An enemy's state reads on its body from STATE_ROWS (C5). A plated enemy shows before the hit
-# whether it will break (a live rim and crack, pulsing) or glance (a steady slate rim, no
-# crack); a glance answers with the glancing row's burst in slate; a wind-up a hit broke
-# answers with the interrupted row's star in the live colour, once a second at most, and
-# never for a death or a wind-up that ran its course. No cue draws amber or the class colour.
-
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const CLASS_COLOUR := Color("b77843")
 const TICK_LIMIT := 600
@@ -115,7 +109,6 @@ func _on_phase(facts: Dictionary) -> void:
 			_star_seen += 1
 
 
-# The rim pulse rides the physics tick, so it is judged after real ticks, not by a direct call.
 func _pulse_check() -> void:
 	if _ticks != 3 or _pulse_brute == null:
 		return
@@ -139,8 +132,6 @@ func _observe() -> void:
 			if not _acted and state == windup and _unit.telegraph() != null:
 				_acted = true
 				if _stage == 0:
-					# What the ball's ram contact does (player_ball._on_enemy_touched): the shove,
-					# then the struck signal game.gd wires into combat's strike().
 					_unit.knock(Vector3.RIGHT + Vector3.UP * 0.35, 24.0)
 					_game.player.struck.emit(_unit, "ram", 14.0)
 				else:
@@ -150,8 +141,6 @@ func _observe() -> void:
 		4:
 			if not _acted and _phases.has("windup"):
 				_acted = true
-				# Out of range but on the map: off it, the fall rescue would bring the ball back
-				# beside the lobber on the same tick.
 				_game.player.reset_to(_ctx.terrain.drop_point(_ball.x, _ball.z + 120.0, 1.05))
 			elif _acted and _phases.has("cancelled"):
 				_done = true

@@ -4,10 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Codex := preload("res://src/core/codex.gd")
 
-# The codex registry: idempotent declares, one discovery fact and one treasure burst
-# per entry per run, the Found list, the developer log sharing the run_id, saving
-# across instances, and no throw when storage is unwritable.
-
 var _game
 var _failures := 0
 var _started := false
@@ -47,7 +43,6 @@ func _physics_process(_delta: float) -> bool:
 func _checks() -> void:
 	var codex = _game.codex
 	var run = _game.run
-	# Modules declare their own entries at setup, so every size check here is a delta.
 	var base_all: int = codex.entries().size()
 	var base_build: int = codex.entries("build").size()
 	var base_world: int = codex.entries("world").size()
@@ -79,7 +74,6 @@ func _checks() -> void:
 	var world_cards: int = notes.render_page("world")
 	notes.show_page(3)
 	var tabs: String = notes.tab_label()
-	# 2026-10-04: wave 4 (C5) added the Notes page after found.
 	_report("codex page", notes.pages() == ["keys", "hurts", "grow", "build", "world", "enemy", "found", "notes"] and cards == base_build + 1 and world_cards == base_world + 1
 			and tabs == "Build %d%%" % int(codex.completion("build") * 100.0),
 		"pages %s; build shows %d card, world %d; open tab \"%s\"" % [notes.pages(), cards, world_cards, tabs])

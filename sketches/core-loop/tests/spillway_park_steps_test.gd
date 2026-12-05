@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Rule (scrapkeep#494, flume entry stall): a Spillway park stage built ahead on worker threads takes its
-# park pass a step a frame (spillway_scenery.gd ParkBuild) instead of all in its entry tick, and the
-# result is the one the whole pass builds: the same mist and cottonwood batches at the same placements,
-# the same detail shells under the same holders, and the spillway effects. Entry's finish of a pass
-# still running builds the rest. Fixture: a one-stage table of park_flume built whole (bot ticks); no
-# check here is timed.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -84,7 +77,6 @@ func _run() -> void:
 		"%d vs %d shells" % [stepped.shells, whole.shells])
 	t.check("the stepped pass places the whole pass's effects", stepped.fx == whole.fx and not whole.fx.is_empty(), "%s vs %s" % [stepped.fx, whole.fx])
 
-	# The build-ahead hook leaves a stage built whole (a bot run) to its entry.
 	var ctx := Ctx.new()
 	ctx.terrain = terrain
 	ctx.stages = Stages.new()
@@ -92,7 +84,6 @@ func _run() -> void:
 	Scenery._on_stage_built(1, ctx)
 	t.check("a stage built whole takes no pass ahead", stage_root.get_node_or_null("SpillwayScenery") == null)
 
-	# Entry finishes a pass still running on the stage's root: a few steps, then the entry hook.
 	var cut_pass = Scenery.ParkPass.new(stage_root, map, ground, 1)
 	var cut_step := Scenery.ParkBuild.new()
 	cut_step.name = "ParkBuild"
@@ -113,9 +104,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# What a pass left under a stage root (its Cottonwoods and SpillwayScenery only, as a terrain stage root
-# holds other batches): each MultiMesh batch's placements by name, the cottonwood holders'
-# frames, the shell count and the scenery's other children (the effects) by name.
 func _read(stage_root: Node) -> Dictionary:
 	var batches := {}
 	var views := []

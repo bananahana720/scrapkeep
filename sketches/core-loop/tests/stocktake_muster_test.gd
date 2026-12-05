@@ -6,23 +6,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const Dress := preload("res://src/world/stocktake_dress.gd")
 
-# The Stocktake muster on the flume (BACKLOG W1-101): the survival count as an event that comes to the ball.
-# (a) with the launch flag on it is called on about one run seed in three, and on no seed with the flag off;
-# (b) a called run builds one muster site, shown nowhere until it lands;
-# (c) away from its row nothing happens; near it the siren announces it once and nothing starts for siren_s; a ball
-#     the Warden has engaged is neither called on nor landed on;
-# (d) when the siren ends the ring lands on the ground under the moving ball, away from its row, shows, and count 1 begins;
-# (e) the ring then travels: it sets off the way the ball was heading and stays on the circle the site chose, and
-#     every point of that circle is ground a ring fits on;
-# (f) with the floor clear the gate opens, and rolling out of the travelling ring from inside banks pay(1);
-# (g) a run seed that is not called builds no muster;
-# (h) ground a ring fits on: not a crew's home, the Warden's ring, the map's edge, another site of this run or a place
-#     a contraption names, and not round a rise (checked on this test's own finer grid); a landing with no clear
-#     circle holds; round its row at least one landing in four fits at once and one in ten travels (the measure
-#     BACKLOG W1-101 quotes is printed, for the row and for the ride line);
-# (i) a ball on another fight's ground when the siren ends is not landed on until it is on clear ground; after
-#     MUSTER_WAIT_S of that the muster stands down, and is called again near its row.
-
 const SEED := 23
 const EXPECTED_CHECKS := 19
 
@@ -124,7 +107,6 @@ func _muster() -> void:
 	if s == null:
 		return
 	var row := Vector2(s.global_position.x, s.global_position.z)
-	# The siren mast stands where the muster is called, on the ground, shown though the site is not.
 	if ResourceLoader.exists(Dress.MAST):
 		var mast: Node3D = s.yard_mast
 		_t.check("the siren mast stands where the muster is called", mast != null and mast.is_visible_in_tree()
@@ -137,7 +119,6 @@ func _muster() -> void:
 		await _hold(_over(row.x - call_m - 40.0, row.y))
 	var far_quiet: bool = _announced.is_empty() and not s.started
 	var near: Vector3 = _over(row.x - call_m + 20.0, row.y)
-	# Engaged by the Warden, the ball is not called on.
 	_game.flow._engaged = true
 	for frame in 30:
 		await _hold(near)
@@ -148,7 +129,6 @@ func _muster() -> void:
 		await _hold(near)
 	_t.check("away from its row nothing happens; near it the siren announces it once and nothing starts yet",
 		far_quiet and _announced == [siren] and not s.started and not s.visible, "far quiet %s announced %s started %s" % [far_quiet, _announced, s.started])
-	# The ball rolls east at 5 m/s as the siren ends, so the ring lands under it there and sets off east.
 	var going := Vector3(5.0, 0.0, 0.0)
 	var at := near
 	for frame in Engine.physics_ticks_per_second:
@@ -162,14 +142,11 @@ func _muster() -> void:
 	_t.check("when the siren ends the ring lands under the ball, shows, and count 1 begins", s.started and s.visible and s.yard.count == 1
 		and _announced.size() == 1 and landed.distance_to(Vector2(at.x, at.z)) < 1.0 and landed.distance_to(row) > 20.0,
 		"started %s visible %s count %d, %.1f m from the ball" % [s.started, s.visible, s.yard.count, landed.distance_to(Vector2(at.x, at.z))])
-	# The ball rides with the ring, felling what arrives, and the ring travels the loop.
 	var loop: Dictionary = SurvivalCount.MOVES["loop"]
 	var furthest := 0.0
 	var on_loop := true
 	var opened := false
 	var first_step := Vector2.ZERO
-	# The site rides the first clear way: a circle of that radius, its centre to the right of the heading at landing
-	# (east), which is south, for a positive way and to the left for a negative one.
 	var ring := float(s.rule["ring"])
 	var way: float = s.yard.way
 	var centre := landed + Vector2(0.0, way)
@@ -203,7 +180,6 @@ func _muster() -> void:
 		"ended %s scrap %d of %d" % [_ended, _game.run.scrap - scrap_before, pay["scrap"]])
 
 
-# The wasteway is a crew's home (ParkMap.fight_sites() wasteway_chasers).
 const HOME := Vector2(85.0, 335.0)
 
 
@@ -214,8 +190,6 @@ func _waits() -> void:
 	var ring := float(s.rule["ring"])
 	var t = _game.ctx.terrain
 	var one := func(p: Vector2) -> bool: return acts.clear_ground(PackedVector2Array([p]), ring, s)
-	# Found on the map, not assumed: a spot whose only fault is a rise inside the ring, two neighbouring spots a ring
-	# fits on with a wall or drop between them, and a spot that fits but has no clear circle at any heading.
 	var rise := Vector2.INF
 	var hemmed := Vector2.INF
 	var open := []
@@ -233,9 +207,6 @@ func _waits() -> void:
 	_t.check("a ring fits on open ground, not on a crew's home, the Warden's ring or the map's edge; a landing with no clear circle is found",
 		hemmed != Vector2.INF and acts.ground_fault(PackedVector2Array([HOME]), ring, s) == "taken" and acts.ground_fault(PackedVector2Array([map.beacon]), ring, s) == "taken"
 		and acts.ground_fault(PackedVector2Array([map.play_rect.position + Vector2(5.0, 5.0)]), ring, s) == "edge", "hemmed at %s" % hemmed)
-	# Read here on a 3 m grid of this test's own: the ring of the spot found with a rise does hold ground past the
-	# line, and no spot that fits holds ground 4 m past it or a slope 0.2 past RING_SLOPE (the rule reads every 6 m at
-	# set angles, so a finer grid finds a little more).
 	var level := true
 	var steepest := 0.0
 	for at in open:
@@ -244,18 +215,15 @@ func _waits() -> void:
 	_t.check("no ring fits round a rise: a spot whose only fault is a rise has one, and every spot that fits is level across its ring",
 		level and steepest <= acts.RING_SLOPE + 0.2 and open.size() > 100 and rise != Vector2.INF and _steepest(rise, ring) > acts.RING_RISE_M,
 		"%d spots fit, steepest slope %.2f, rise at %s of %.1f m" % [open.size(), steepest, rise, _steepest(rise, ring) if rise != Vector2.INF else 0.0])
-	# Another site standing this run (a drawn pocket) and a built contraption keep the ring off by their own size.
 	var others := []
 	for other in acts.sites:
 		if other != s and other.visible:
 			others.append(Vector2(other.global_position.x, other.global_position.z))
-	# The grade wall, the weir valve's door and cache, a cable's foot and a launcher's landing (park_flume.json).
 	var built := [Vector2(-267.76, 187.76), Vector2(-152.0, -252.0), Vector2(-142.0, -238.0), Vector2(-290.0, -245.0), Vector2(-190.0, -20.0)]
 	var off_sites: bool = not others.is_empty()
 	for at in others + built:
 		off_sites = off_sites and acts.ground_fault(PackedVector2Array([at]), ring, s) == "taken"
 	_t.check("no ring fits on another site standing this run or on a place a contraption names", off_sites, "%d other sites" % others.size())
-	# The measure BACKLOG W1-101 quotes: landings within 120 m of the row, at eight headings.
 	var row_at := Vector2(s.global_position.x, s.global_position.z)
 	var tally := {"wait": 0, 60: 0, 40: 0, 25: 0, 0: 0}
 	var faults := {}
@@ -279,7 +247,6 @@ func _waits() -> void:
 				tally[int(absf(count.way))] += 1
 	var travels: int = tally[60] + tally[40] + tally[25]
 	print("measure (run seed %d): row %s, %d cases, by circle %s" % [_game.run.run_seed, row_at, cases, tally])
-	# The same along the ride line, every 20 m, heading along it.
 	var line := {"wait": 0, 60: 0, 40: 0, 25: 0, 0: 0}
 	var trail: PackedVector2Array = t.scrap_trail(2)["points"]
 	for i in trail.size() - 1:
@@ -307,11 +274,9 @@ func _waits() -> void:
 	for frame in int((siren + 1.0) * Engine.physics_ticks_per_second):
 		await _hold(_over(HOME.x, HOME.y))
 	var waited: bool = _announced == [siren] and not s.started and not s.visible
-	# It waits MUSTER_WAIT_S and stands down; back near its row it is called again.
 	for frame in int(acts.MUSTER_WAIT_S * Engine.physics_ticks_per_second):
 		await _hold(_over(HOME.x, HOME.y))
 	var stood_down: bool = not s.yard_called and not s.started and _announced.size() == 1
-	# Stood down with the ball still in call range, it stays quiet: the ball must leave first.
 	s.yard_stood = true
 	for frame in 30:
 		await _hold(near)
@@ -332,7 +297,6 @@ func _waits() -> void:
 		"moved %.2f m" % Vector2(s.global_position.x, s.global_position.z).distance_to(landed))
 
 
-# True when a muster landing on `at` has no clear circle at any of eight headings.
 func _holds(at: Vector2, ring: float) -> bool:
 	var acts = _acts()
 	for k in 8:
@@ -343,8 +307,6 @@ func _holds(at: Vector2, ring: float) -> bool:
 	return true
 
 
-# How far the ground inside a ring of `ring` metres at `at` stands off an even slope through its centre, on a 3 m
-# grid: the most that two spots straight across the centre from each other stand off the line between them.
 func _steepest(at: Vector2, ring: float) -> float:
 	var t = _game.ctx.terrain
 	var here: float = t.height(at.x, at.y)
@@ -357,8 +319,6 @@ func _steepest(at: Vector2, ring: float) -> float:
 	return worst
 
 
-# The steepest even slope across a ring of `ring` metres at `at`, rise over run, between spots straight across the
-# centre from each other and at least 6 m from it, on a 3 m grid.
 func _slope(at: Vector2, ring: float) -> float:
 	var t = _game.ctx.terrain
 	var worst := 0.0

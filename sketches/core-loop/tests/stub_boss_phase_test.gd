@@ -5,18 +5,6 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The module harness drives the default table's stub-family bosses to victory through
-# flow's own seams: world two's Waking (waking.gd) and world three's Mind (mind.gd). Each
-# module is the one flow names for its world and is ctx.boss in its arena, answers both
-# BossContract surfaces, enters its arena once, and falls to TARGET hits within the cap with
-# one weak point per chunk (the stub's Warden is REACTOR, so every point is "core"). Victory
-# follows; world two's lands on world three's first stage, world three's on the summary with
-# one run_ended(true).
-#
-# Evidence limit: hits are TARGET calls, not ball contacts; the worlds are entered through
-# flow.enter_stage and flow.enter_boss, not walked to.
-
-# Caps in physics frames at the project's 90 ticks per second.
 const FRAME_CAP := 180 * 90
 const FIGHT_CAP := 90 * 30
 const STATE_FRAMES := 90 * 10
@@ -27,8 +15,6 @@ var _began := 0
 
 
 func _initialize() -> void:
-	# These tests pin mechanics with a smash-per-frame TARGET hit, not the fight's length: the PHASE_MIN_SECONDS
-	# hold (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_began = Engine.get_physics_frames()
 	_game = Game.new()
@@ -50,7 +36,6 @@ func _run() -> void:
 func _walk() -> void:
 	var game = _game
 	var flow = game.flow
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	flow.victory_lap = false
 	var stages = game.ctx.stages
 	_t.check("bot driven", game.bot_driven, "bot_driven %s" % game.bot_driven)

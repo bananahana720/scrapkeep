@@ -6,18 +6,8 @@ const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# The slice table keeps ten maker tricks (the five named synergies and the five former
-# three-part sets); a trick outside it is never live, offered, haloed or carded. Every trick
-# with a transformer announces itself when armed and publishes cause_fired
-# from the one place its effect resolves; the first firing of an activation is its
-# discovery. FIRING_SITES is the table of row id to the function that emits for it, and
-# each row is driven through its real trigger with the table filter off (the default table is
-# the alpha ruleset since 2026-10-04): a row with no case
-# here, or whose trigger never produces cause_fired, fails.
-
 const KEPT := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
 	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front"]
-# Linked Spiral logs a find on each shot instead of cause_fired (build_behaviour_test drives it).
 const FIND_ONLY := ["linked_spiral"]
 const FIRING_SITES := {
 	"storm_lattice": "build.gd _on_shot_fired",
@@ -94,16 +84,13 @@ func _physics_process(_delta: float) -> bool:
 			_slice_cuts()
 			_queue = KEPT.filter(func(id): return FIRING_SITES.has(id))
 		else:
-			# 2026-10-04: the default table now takes the alpha ruleset (it keeps five synergies), so the
-			# control for "every row fires" runs with the synergy filter off, the unfiltered rule.
-			Synergies.set_table(null)  # the codex cards were declared under the alpha filter, so only the live rule is checked
+			Synergies.set_table(null)
 			_default_cuts()
 			_queue = FIRING_SITES.keys()
 		return false
 	return _drive()
 
 
-# Two parts of the trick's maker wake it: the pair its callout names, else two class-neutral pieces.
 func _hand(id: String) -> Array:
 	var call := Synergies.callout(id)
 	if not call.is_empty():

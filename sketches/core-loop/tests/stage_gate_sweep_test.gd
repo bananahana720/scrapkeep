@@ -5,33 +5,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const GroundProfiles := preload("res://src/world/ground_profiles.gd")
 
-# DESIGN-NOTES #39 carried into the gorge: a reward gate never opens across a prop's
-# approach. The Spillway sweep (build_gate_props_test) proved the kerbs; the gorge adds
-# tall and moving things: the landmark towers, the cable tower, the hover barges, the
-# steam lifts, the tunnel roofs and bridges, the valve doors, the cracked wall and, once
-# the terrain events have fired, the cave-in seal and the impact crater.
-#
-# Three checks:
-#   1. The probe sees every obstacle class: a ball-sized sphere swept straight through
-#      each one is reported blocked (so a clear result below is not a blind probe).
-#   2. Gates opened with the ball placed in front of each obstacle, heading at it, have
-#      clear approaches and run-outs, by build's straight sweep and by a sweep that
-#      follows the ground in 4 m steps (the ball rolls the ground, not the chord).
-#   3. 24 seeded ball positions and headings on stage 2, and 8 more after both terrain
-#      swaps, the same.
-#
-# Evidence limit: the barges and lifts are checked where they stand at the moment the
-# gates open; a barge that later sails across a gate's line is a moving hazard the
-# placement cannot foresee (logged in DESIGN-NOTES v2 W6).
-
 const PROBE_RADIUS := 1.0
 const RUN_OUT := 6.0
 const STEP := 4.0
 const SEEDS := 24
 const SEEDS_AFTER := 8
 
-# The gorge obstacle rule stays on the legacy map in the test double.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -73,8 +52,6 @@ func _physics_process(_delta: float) -> bool:
 		_check_seen()
 		_check_targeted()
 		_check_seeded("seeded", SEEDS, 7200)
-		# A moved body reaches the physics space at the scene tree's transform flush, so
-		# the swapped colliders are asked about on a later tick, as the ball meets them.
 		_game.world._swap("cave_in")
 		_game.world._swap("impact")
 		return false
@@ -123,7 +100,6 @@ func _raised(p: Vector3) -> Vector3:
 	return Vector3(p.x, _game.ctx.terrain.height(p.x, p.z) + PROBE_RADIUS, p.z)
 
 
-# Build's own chord, then the ground-following steps.
 func _blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> String:
 	if _cast(_raised(from_xz), _raised(to_xz), exclude):
 		return "chord hit %s" % _last_hit
@@ -132,7 +108,6 @@ func _blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> String:
 	for i in steps:
 		var a := _raised(from_xz + flat * (float(i) / steps))
 		var b := _raised(from_xz + flat * (float(i + 1) / steps))
-		# A step that climbs is lifted to the higher end, so a slope is not read as a prop.
 		var top := maxf(a.y, b.y) + 0.35
 		if _cast(Vector3(a.x, top, a.z), Vector3(b.x, top, b.z), exclude):
 			return "hit %s near %s" % [_last_hit, _v(a)]
@@ -187,7 +162,6 @@ func _check_swaps_seen() -> void:
 	if seal == null:
 		missed.append("CaveInSeal not found")
 	else:
-		# The rubble is a mound the ball rolls onto, so the probe drops onto its crown.
 		var crown := Vector3(seal.global_position.x, _game.ctx.terrain.height(seal.global_position.x, seal.global_position.z), seal.global_position.z)
 		_through("cave-in rubble", crown + Vector3.UP * 2.0, Vector3.DOWN, 3.0, seen, missed)
 	var rim := Vector3(Gorge.IMPACT.x + GroundProfiles.CRATER_RIM, 0.0, Gorge.IMPACT.y)
@@ -223,7 +197,6 @@ func _open_and_check(label: String, ball_xz: Vector3, heading: Vector3, bad: Arr
 	return offers.size()
 
 
-# The ball 20 m short of each obstacle, rolling straight at it.
 func _check_targeted() -> void:
 	var bad := []
 	var gates := 0

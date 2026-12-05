@@ -5,23 +5,6 @@ const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The stage 1 start-pick card and the mouse (w22 first-timer red team edge 3), driven as a player.
-# A launched game shows the card only in the run's briefing, paused, before the ball rolls (ruling cl;
-# ui_workshop_pick_test plays that). The fresh and rung cases here drive the card as flow shows it
-# without the workshop's hold, which only a test game reaches now:
-# every event goes through Input.parse_input_event to the real input chain (game.gd, the card, the
-# pause menu, the workshop's per-frame sync). Headless cannot capture a mouse, so PointerGame keeps
-# the capture flag game.gd asks for and reads it back; everything past that flag is the real code.
-# - fresh profile (no rung to choose): a click captures with the card up, mouse motion turns the
-#   camera, Esc opens the pause menu and the card takes nothing under it, 1 takes the pick;
-# - a rung unlocked: the card frees the cursor while the tier is open (motion does not turn the
-#   camera, a click does not recapture), Esc, P and pad Start open the pause menu over the tier
-#   choice and close it again with the cursor left free for the tier (w23 cautious red team watch 3),
-#   and engaging stage 1's Warden gives look back;
-# - Moss's counter, the workshop armed as in a launched game: the start pick is already taken, Esc
-#   and pad B leave the counter, P opens no pause menu over it and nothing quits;
-# - the run summary: Esc goes to the camp, as K does, and never quits (w23 cautious watch 4); under
-#   the summary's input latch it does nothing.
 # quirk: headless Godot cannot capture the mouse, so PointerGame keeps the capture flag game.gd asks for and reads it back.
 
 class PointerGame extends "res://src/game.gd":
@@ -74,7 +57,6 @@ func _profile(won: bool):
 	return p
 
 
-# A new run at stage 1 with the card up, played as a human from here on.
 func _begin(won: bool) -> void:
 	game.ctx.profile = _profile(won)
 	game.ctx.calm = true
@@ -108,7 +90,6 @@ func _click() -> InputEventMouseButton:
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT
-	# Off the card (it spans the top band): where a player clicks to take the camera.
 	click.position = Vector2(800.0, 700.0)
 	click.global_position = click.position
 	return click
@@ -156,8 +137,6 @@ func _pad(button: int) -> InputEventJoypadButton:
 	return press
 
 
-# Moss's counter in a launched game. The start pick is taken before the ball rolls (the briefing,
-# ui_workshop_pick_test), so the card is never up at the counter; the counter keeps its own keys.
 func _counter() -> void:
 	await _begin(false)
 	var card = game.flow.start_card
@@ -182,8 +161,6 @@ func _counter() -> void:
 	await _frames(2)
 
 
-# The briefing hushes the fight's words as the kit pick does (a frozen hit number hung over the
-# start card), and the two holds are counted so neither one's release undoes the other's.
 func _hush() -> void:
 	await _begin(false)
 	var ws = game.get_node("Workshop")
@@ -196,7 +173,6 @@ func _hush() -> void:
 	game.flow.take_start_pick(0)
 	await _frames(3)
 	t.check("b1 after the start tile the HUD is not quiet and the number can show", not hud._quiet and hud.damage_numbers.is_visible_in_tree())
-	# A kit pick opened over a start card and closed again.
 	await _begin(false)
 	ws.armed = true
 	await _frames(3)
@@ -215,8 +191,6 @@ func _hush() -> void:
 	await _frames(2)
 
 
-# A workshop that leaves the tree while briefed gives its hold back. Last, since the game needs
-# its workshop.
 func _freed_briefed() -> void:
 	await _begin(false)
 	var ws = game.get_node("Workshop")
@@ -259,8 +233,6 @@ func _rung() -> void:
 			not game.captured and game.menu_held() and card.wants_pointer())
 		t.eq("rung: pause over the tier never grabs the cursor (%s)" % toggle[0], game.grabs, grabs)
 	t.eq("rung: pausing over the tier quits nothing", game.quits, 0)
-	# A click on a tier button with pause open: pause's root takes it, and the card's route refuses a press
-	# that gets through anyway.
 	var tier_button: Button = card.tier_button(1)
 	t.check("rung: the card shows a Tier 1 button", tier_button != null)
 	if tier_button != null:

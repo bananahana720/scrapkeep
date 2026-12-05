@@ -1,11 +1,5 @@
 extends SceneTree
 
-# The Foreman, Dispatcher and Splitter seat their glb's own scene (skeleton, skinned meshes,
-# AnimationPlayer) under the pivot with a SpecialRig, so the authored loop and tell reach the
-# screen: the loop plays on spawn, special_tell("tell") starts the tell clip on the frame it
-# fires (sim emits, rig listens), the collider and sockets are unmoved, and reduced motion
-# still stills the loop. A headless run without the idle opt-in copies meshes, as before.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -60,7 +54,6 @@ func _shapes(enemy) -> Array:
 
 func _run() -> void:
 	await _boot()
-	# Without the idle opt-in a headless run draws nothing: meshes are copied, no rig is seated.
 	var plain = _spawn("foreman", 5)
 	t.check("headless without the idle copies meshes, no rig", plain.get_node_or_null("SpecialRig") == null
 		and plain.find_children("*", "Skeleton3D", true, false).is_empty())
@@ -88,7 +81,6 @@ func _run() -> void:
 		t.eq(kind + " tell clip starts on the signal's frame", String(rig.player.current_animation), "tell")
 		t.near(kind + " tell is at age 0", rig.player.current_animation_position, 0.0, 0.0001)
 		enemy.free()
-	# Reduced motion stills the loop and eases the pose home rather than snapping it.
 	Comfort.reduced_motion = true
 	var calm = _spawn("dispatcher", 6)
 	var calm_rig = calm.get_node("SpecialRig")

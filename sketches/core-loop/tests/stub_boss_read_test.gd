@@ -5,16 +5,6 @@ const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# World two's boss, the Waking (waking.gd), runs the stub's fight (a posture Warden on a flat
-# pad) until its own lands. It reads like a fight: the
-# HUD seats the boss plate on ctx.boss's Warden (named for the world's row, four pips), the
-# Warden's posture reaches the bus so the ring draws its arcs and the stagger chord plays,
-# a stagger shows open, and a lost chunk updates the pips and the arcs. The run is the
-# three-world table spine_worlds_test uses, driven to world two's arena through flow.
-#
-# Evidence limit: strikes are judge_hit/on_struck on the Warden, standing in for contacts,
-# and the plate is read through its accessors, not its pixels.
-
 const TICK_LIMIT := 60 * 30
 
 var _t := T.new("stub_boss_read_test")
@@ -23,8 +13,6 @@ var _ticks := 0
 
 
 func _initialize() -> void:
-	# Weak points off whatever the Waking ships on: these strikes stand in for body contacts, which the rule
-	# chips, so no stagger would come. No test yet reads the plate's stagger glyph, pips or arcs on dial 1.
 	ChallengeDials.set_overrides({"waking.weak_points": 0.0})
 	_game = SpineWorlds.ThreeWorldGame.new()
 	_game.test_mode = true
@@ -78,7 +66,6 @@ func _run() -> void:
 			brindle_plate_names.append(plate.drawn_words()))
 	flow.press_start()
 	flow.choose_class(0)
-	# Through stage 1 and Brindle to world two's stub arena.
 	var last_stage := -1
 	while _ticks < TICK_LIMIT:
 		_ticks += 1
@@ -114,7 +101,6 @@ func _run() -> void:
 	_t.check("the ring draws its four arcs", ring != null and ring.active() and ring.lit_count() == 4,
 		"ring %s, lit %d" % [ring != null, ring.lit_count() if ring != null else -1])
 
-	# A smash fills the bar to a stagger.
 	var chords_before := _chords()
 	var strikes := 0
 	while not warden.staggered() and strikes < 8:
@@ -130,7 +116,6 @@ func _run() -> void:
 	_t.check("the stagger opened the core weak point", weak_points.has("core"), "weak points %s" % [weak_points])
 	_t.check("the stagger chord plays", _chords() > chords_before, "cues %d -> %d" % [chords_before, _chords()])
 
-	# The next smash on the open core takes a chunk.
 	_strike(warden)
 	await physics_frame
 	await physics_frame
@@ -138,7 +123,6 @@ func _run() -> void:
 		warden.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
 		"%d chunks, %d pips, %d arcs" % [warden.chunks_left(), _filled(plate), ring.lit_count()])
 
-	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0
 	var stages: Dictionary = _game.run_log.get("_stages")
 	for key in stages:

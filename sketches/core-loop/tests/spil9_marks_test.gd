@@ -1,8 +1,4 @@
 extends SceneTree
-# SPIL-9's grown-mark add-ons and the called assist (tools/blender/companion/build_spil9.py,
-# storyboard "SPIL-9 Grows Up"). The marks GLB seats through hero_assets' bone mount, the same
-# path a companion skin takes, so each mark must land where it was drawn on the hull and ride
-# BodyPose through the assist. The three assist clips chain pose to pose and come home on rest.
 
 const T := preload("res://tests/support/t.gd")
 const HeroAssetsScript := preload("res://src/presentation/hero_assets.gd")
@@ -53,7 +49,6 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 
-	# Assist clips: lengths, chain continuity, rest at both ends, a real squash on the hit frame.
 	var rest := [rig.get_bone_rest(rig.find_bone("BodyPose")).origin, rig.get_bone_rest(rig.find_bone("BodyPose")).basis.get_rotation_quaternion(), Vector3.ONE]
 	for clip in ASSIST:
 		t.check("has " + clip, player.has_animation(clip))
@@ -71,7 +66,6 @@ func _run() -> void:
 	player.stop()
 	rig.reset_bone_poses()
 
-	# Marks: one Hull root, five parts, the shared material slots, seated by the real mount.
 	var marks := (load("res://assets/models/companion/spil9_marks.glb") as PackedScene).instantiate()
 	var tops: Array = []
 	for child in marks.get_children():
@@ -106,7 +100,6 @@ func _run() -> void:
 		t.check("Mk IV exhaust sits behind the hull", exhaust.position.z > 0.3 and exhaust.end.z > hull.end.z, str(exhaust))
 		var crest := _box(part["Mk5CoreCrest"])
 		t.check("Mk V crest rises off the deck", crest.end.y > 0.45 and crest.position.y > 0.2, str(crest))
-		# Marks ride BodyPose: at the top of the rise the halo has climbed with the body.
 		var before := halo1.get_center()
 		_at(player, rig, "assist_rise", 0.15)
 		rig.force_update_all_bone_transforms()

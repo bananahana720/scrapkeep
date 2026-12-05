@@ -14,31 +14,6 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# The Spillway's pacing locks (src/world/stage_locks.gd, lock_rows.gd) on the real park_dam:
-# - rows: the dam and the flume each have a gate and a lock whose kinds the director can spawn;
-#   every fact has a WORLD_ROWS row whose specific sound the bank bakes;
-# - gate: a shut clamp takes a hit with no posture gain and answers warden_gate_refused; a pack
-#   counts only when every member is dead (a despawned member spoils it, a lone arrival is no
-#   pack), each counted pack lights a pip and plays warden_gate_pip, and the wanted count opens it
-#   (warden_gate_opened), after which a hit gains posture again;
-# - riders (ruling w): a crew's homeless rider (director.gd _home_pack_spots) neither holds nor
-#   spoils its count, a crew of riders alone counts as a plain pack, and the bot hand goes for the
-#   crew's housed members, the crew nearest to a pip first;
-# - lock: on level ground inside within_m of the beacon the yard shuts round the ball with its crew,
-#   the wall turns an escaping ball back, the last crew member down opens it, and the crew counts
-#   toward the gate; its kills roll no panel and the cleared yard pays one (ruling af); the Warden already awake leaves it unfired;
-# - sentry (systems audit pass E): on the dam one lobber lands up the ball's line once, inside the sentry's
-#   circle and before the yard shuts, as a plain enemy that is no crew;
-# - plate (w22 first-timer red team): while the yard holds, the objective plate says so, its bar
-#   fills as the crew goes down over every wave, and the one edge marker points at the crew member
-#   nearest, none past its wall (PF-39); while the clamp is shut on an awake Warden, the plate says so and its
-#   ring fills with the pips, an edge marker with the plate's glyph points at the crew nearest a pip
-#   (w23 cautious red team watch 5) while the Warden's keeps its own, and the open clamp hands the
-#   plate back to the guard and drops the crew marker;
-# - StageLocks.active = false (bot_run --locks=0) leaves the stage with neither.
-
-# Kills inside the physics step, after every other node: a kill that lands after the locks' tick
-# (fleet, combat, a pilot kit) still counts once its body is freed.
 class LateKiller extends Node:
 	var targets: Array = []
 
@@ -90,7 +65,6 @@ func _game():
 	return game
 
 
-# Whether flow shows the start card to a played game (the scripted hand is a bot, whose card stays hidden).
 func _card_as_played(game) -> bool:
 	var bot: bool = game.bot_driven
 	game.bot_driven = false
@@ -101,7 +75,6 @@ func _card_as_played(game) -> bool:
 	return up
 
 
-# The clamp row's crew markers (edge_markers.gd), as the HUD reads them this frame.
 func _crew_markers(game) -> Array:
 	return game.hud.edge_markers.targets().filter(func(m): return m["kind"] == "pack_arrived")
 
@@ -121,7 +94,6 @@ func _rows() -> void:
 				_t.check("%s lock kind %s is a director kind" % [map, kind], kind in preload("res://src/world/director.gd").KIND_NAMES)
 			for kept_out in ["boom_tender", "mag_trapper", "plated_brute"]:
 				_t.check("%s keeps %s out of the ring" % [map, kept_out], not kept_out in wave)
-		# W1-65: the last two waves each carry one of the world's lesson kinds that never holds the ball.
 		var late: Array = (row["lock"]["waves"] as Array).slice(-2)
 		_t.check("%s second-last wave lays a jolt mat" % map, "jolt_layer" in late[0], str(late[0]))
 		_t.check("%s last wave drops a sluice flap" % map, "ramp_flipper" in late[1], str(late[1]))
@@ -170,9 +142,7 @@ func _gate() -> void:
 	_t.eq("the plate says the clamp is shut while it holds", [plate["id"], plate["words"]], ["break_clamp_crews", "Break the clamp crews"])
 	_t.eq("its ring starts empty", plate["progress"], 0.0)
 	_t.eq("in slate, a locked thing", plate["color"], Palette.SLATE)
-	# Crews land by the ball, as the director lands them: one left LEAVE_M behind is dismissed (world.gd).
 	var at: Vector3 = game.ctx.player.ball_position()
-	# A lone arrival is no pack; a pack with a member gone alive is spoiled.
 	var lone := _spawn_pack(game, ["chaser"], 101, at)
 	_kill(lone[0])
 	var spoiled := _spawn_pack(game, ["chaser", "lobber"], 102, at)
@@ -214,7 +184,6 @@ func _gate() -> void:
 		await physics_frame
 	late.queue_free()
 	_t.eq("a late kill still counts", locks.cleared, 2)
-	# The rest of the wanted crews (the dam asks for more than two since the w19 pacing rows).
 	var seq := 105
 	while locks.cleared < locks.packs_wanted() and seq < 112:
 		_t.check("the clamp holds at %d of %d" % [locks.cleared, locks.packs_wanted()], locks.locked())
@@ -243,9 +212,7 @@ func _riders() -> void:
 	var warden = game.flow.warden
 	game.ctx.spawner.strike(warden, "ram", 400.0)
 	await physics_frame
-	# Crews land by the ball, as the director lands them: one left LEAVE_M behind is dismissed (world.gd).
 	var at: Vector3 = game.ctx.player.ball_position()
-	# Two crews in reach: one housed member and a rider left, and two housed members.
 	var crew := _spawn_pack(game, ["chaser", "chaser", "lobber"], 201, at, [2])
 	var fresh := _spawn_pack(game, ["chaser", "chaser"], 202, at + Vector3(0.0, 0.0, 6.0))
 	_kill(crew[0])
@@ -262,7 +229,6 @@ func _riders() -> void:
 	crew[2].queue_free()
 	for f in fresh:
 		f.queue_free()
-	# A rider leaving alive spoils nothing; a crew of riders alone counts as a plain pack.
 	var gone := _spawn_pack(game, ["chaser", "lobber"], 203, at, [1])
 	gone[1].queue_free()
 	await physics_frame
@@ -287,8 +253,6 @@ func _riders() -> void:
 	await process_frame
 
 
-# A director crew left LEAVE_M behind the ball leaves (world.gd _dismiss_left_packs) and spoils, so it never
-# lights a pip; a yard crew at the same distance stays. Planted: the same crew by the ball stays.
 func _left_behind() -> void:
 	var game = await _game()
 	var locks = game.flow.gate
@@ -318,12 +282,9 @@ func _lock() -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	_t.eq("lock armed on entry", locks.lock_state, "armed")
-	# W1-63, W1-77: stage 1's start pick waits for the yard, so the drop holds one thing.
 	_t.check("the start pick waits for the yard", game.flow.start_pick_waits() and game.flow.start_pick_at_yard())
 	_t.check("no start card over the drop", not _card_as_played(game))
 	var beacon: Vector3 = game.flow.beacon.global_position
-	# On the apron past the incline foot: the circle's outer ring there is the incline, where the yard
-	# waits for level ground (PF-46, dam_incline_yard_test).
 	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
 	var ground: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
 	game.player.reset_to(ground, Vector3.ZERO)
@@ -341,8 +302,6 @@ func _lock() -> void:
 	game.hud._process(0.0)
 	_t.eq("the plate says the yard is locked", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]],
 			["break_yard_crew", "Break the yard crew"])
-	# PF-39 (w37 film 020-022): the row gave no count and nothing pointed at the crew. The plate's
-	# bar fills as the crew goes down, over every wave, and the one edge marker is the crew member nearest.
 	var held: Array = game.hud.edge_markers.targets()
 	_t.check("the only edge marker points at the crew member nearest, none past the wall",
 		held.size() == 1 and held[0]["at"] == locks.yard_crew(game.player.shown_position()).global_position and locks.yard_crew(game.player.shown_position()) in crew, str(held))
@@ -354,7 +313,6 @@ func _lock() -> void:
 	var logged: int = game.build.kill_log.size()
 	var dry: int = game.build.dropper.dry
 	var panels: int = game.build.scrap.panel_count()
-	# A ball rolling out past the wall is turned back.
 	var r := float(row["radius_m"])
 	var c: Vector3 = locks.lock_centre
 	var out := Vector3(c.x, 0.0, c.z) + Vector3(r + 6.0, 0.0, 0.0)
@@ -373,9 +331,6 @@ func _lock() -> void:
 				game.hud._process(0.0)
 				_t.near("one wave down fills the bar by its share of the crew", game.hud.objective_reading()["progress"], float((waves[0] as Array).size()) / crew_total)
 			_t.eq("wave %d down: the next whistles in" % (w + 1), _count("arena_wave"), w + 1)
-			# The gap runs on game time. The kill's hit stop can slow the rest of a frame that runs
-			# several ticks (game.gd hit_stop), so a loaded box lands the wave a few ticks late:
-			# wait for it, and check it lands no sooner than the gap and no later than one slowed frame after.
 			var gap := int(ceil(float(row["wave_gap_s"]) * Engine.physics_ticks_per_second))
 			var ticks := 3
 			while locks.crew_alive().is_empty() and ticks < gap * 2:
@@ -394,7 +349,6 @@ func _lock() -> void:
 	_t.check("the open yard hands the plate back", game.hud.objective_reading()["id"] != "break_yard_crew", game.hud.objective_reading()["id"])
 	_t.check("the open yard shows its markers again", not game.hud.edge_markers.targets().is_empty())
 	_t.eq("the crew counts toward the gate", locks.cleared, 1)
-	# Ruling af: the crew rolls no panels and the cleared yard pays one (build.gd yard_cleared).
 	var since: Array = game.build.kill_log.slice(logged)
 	var crew_kills := since.filter(func(k: Array): return k.size() > 6 and bool(k[6]))
 	var crew_size := 0
@@ -403,9 +357,6 @@ func _lock() -> void:
 	_t.eq("every crew kill is logged as the yard's", crew_kills.size(), crew_size)
 	_t.check("no crew kill drops a panel", crew_kills.all(func(k: Array): return not bool(k[5])))
 	_t.eq("the cleared yard pays one panel", since.filter(func(k: Array): return String(k[1]) == "yard_clear" and bool(k[5])).size(), 1)
-	# Pity moves only on kills outside the crew. A director chaser or lobber can still meet the ball
-	# while the yard holds (the escaping ball above runs out past the wall at 20 m/s), and on a loaded
-	# box more game time passes, so replay the pity count over those kills rather than expecting none.
 	var outside := since.filter(func(k: Array): return not (k.size() > 6 and bool(k[6])) and String(k[1]) != "yard_clear")
 	var want := dry
 	for k: Array in outside:
@@ -453,8 +404,6 @@ func _sentry() -> void:
 	for i in 6:
 		await physics_frame
 	_t.eq("it lands once", _lobbers(game).size(), lobbers.size())
-	# The yard shuts with the sentry outside the wall: it goes, and the crew lands as before. The ball stands inside
-	# the circle's any-ground share, since the dam's incline crosses the outer ring (PF-46).
 	var spot3 := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot3.x, spot3.z, 1.0), Vector3.ZERO)
 	var waited := 0
@@ -469,15 +418,11 @@ func _sentry() -> void:
 	await process_frame
 
 
-# A yard that runs out its max_s lets its survivors out as plain enemies: no panel for the yard,
-# and a survivor killed on the open map rolls like any kill.
 func _timed_out() -> void:
 	var game = await _game()
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	var beacon: Vector3 = game.flow.beacon.global_position
-	# On the apron past the incline foot: the circle's outer ring there is the incline, where the yard
-	# waits for level ground (PF-46, dam_incline_yard_test).
 	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
 	var waited := 0
@@ -512,7 +457,6 @@ func _skipped_when_engaged() -> void:
 	_t.check("a yard skipped for the Warden lets the start pick up", not game.flow.start_pick_waits())
 	game.free()
 	await process_frame
-	# A profile with a harder rung open chooses its tier on the card at the drop, before the yard.
 	game = await _game()
 	game.ctx.profile.earn(RunTier.UNLOCK, 0.0)
 	_t.check("a rung-holder's start pick (and tier) comes at the drop", game.flow.gate.yard_ahead() and not game.flow.start_pick_waits() and not game.flow.start_pick_at_yard())

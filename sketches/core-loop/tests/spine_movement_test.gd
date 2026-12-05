@@ -6,10 +6,6 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The mobility kit v2 essentials, rerun on this sketch's copy of the movement core in a
-# small fixture world (a floor, a 34 degree ramp, a wall and a post): the angle-blended
-# slam, the winch, the grapple aim record, and the pylon with its banked slingshot.
-
 const RAMP_DEG := 34.0
 const RAMP_AT := Vector3(80.0, 8.0, 0.0)
 const WALL_FACE_X := -59.0
@@ -129,8 +125,6 @@ func _surface_y(x: float, z: float) -> float:
 	return (hit["position"] as Vector3).y
 
 
-# Brake starts the slam and is let go at once, so braking on the ground cannot eat the
-# exit speed the plant hands back.
 func _enter_slam(label: String, spot: Vector3) -> void:
 	var ground := _surface_y(spot.x, spot.z)
 	_slam_label = label
@@ -161,8 +155,6 @@ func _watch_slam() -> void:
 		_slam_label = ""
 
 
-# Tied at the ball's distance and then paid out, so the rope starts slack and a plain
-# max-length reel would do nothing at all.
 func _start_winch() -> void:
 	_player.set_velocity_now(Vector3.ZERO)
 	_player.grapple_to(SKY)
@@ -178,7 +170,6 @@ func _end_winch() -> void:
 	_player.release_grapple()
 
 
-# For each aim, the stored aim record is the exact point the fire action hooks.
 func _check_aims() -> void:
 	var from: Vector3 = _player.ball_position() + Vector3(0.0, 1.5, 7.0)
 	var cases := {
@@ -204,7 +195,6 @@ func _check_aims() -> void:
 	_player.release_grapple()
 
 
-# Rolling along the wall 1.8 m off its face, so the plant has speed to bank.
 func _enter_wall() -> void:
 	_drop_at(Vector3(WALL_FACE_X + 1.8, 1.0, -12.0), Vector3(0.0, 0.0, ALONG_FACE), {})
 	_mount = {"worst": 0.0, "samples": 0, "time": 0.0}
@@ -244,7 +234,6 @@ func _finish() -> bool:
 	var steep: Dictionary = _slam["steep"]
 	var flat_held := _plant_seconds(flat)
 	var steep_held := _plant_seconds(steep)
-	# Held time is sampled at frame rate, so it can read one frame either side.
 	_report("slam flat", absf(flat_held - anchor_max) < 0.06 and flat["exit"] >= 0.0 and flat["exit"] < 1.0 and flat.get("drift", 9.0) < 0.05,
 		"flatness %.2f: planted %.2f s (max %.2f), pinned within %.3f m, left at %.2f m/s horizontal (needs < 1.0)"
 			% [flat.get("flat", -1.0), flat_held, anchor_max, flat.get("drift", -1.0), flat["exit"]])

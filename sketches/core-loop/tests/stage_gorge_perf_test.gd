@@ -4,25 +4,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The gorge's cost, beside the Spillway's (W6 performance note). Counts the colliders,
-# collision shapes, mesh instances, distinct materials and lights each stage's geometry
-# adds (stage 2 includes its contraptions, terrain-event views and Moss's bay), then
-# plays each stage live (enemies on, the ball rolling downstream) and records each
-# frame's wall time, process and physics together, from Time.get_ticks_usec() between
-# frames (Performance TIME_PROCESS refreshes about once a second, so its p99 was just
-# its max). Headless frames here pace at about 6.9 ms (both stages' medians sat on it),
-# so the median is that floor and the p99 and max are where a stage's work shows. The
-# stages alternate in short blocks so machine load drifts over both alike.
-#
-# Gate: a gross-regression guard only. Stage 2's median stays within twice stage 1's
-# plus 2 ms. The 60 Hz budget (16.7 ms) is reported against p99, not asserted: on this
-# shared machine (other worktrees' Godot runs, load average near 20 on 32 cores) one
-# stage-2 block measured a 5 ms median and the next 24 ms with nothing changed, so an
-# absolute gate would be a coin flip.
-#
-# Evidence limit: headless, so no GPU or draw-call time is measured (mesh instances are
-# the draw proxy); a real-window profile on Andrew's machine is the frame-time truth.
-
 const BLOCKS := 4
 const BLOCK_FRAMES := 150
 const WARMUP := 30
@@ -74,7 +55,6 @@ func _process(_delta: float) -> bool:
 			_phase = "run"
 		"run":
 			_frames += 1
-			# Keep the ball upright and moving toward the beacon so the frame sees play.
 			var to_beacon: Vector3 = _game.flow.beacon.global_position - _game.player.ball_position()
 			_game.camera.yaw = atan2(-to_beacon.x, -to_beacon.z)
 			_game.run.heal(_game.run.max_hp)

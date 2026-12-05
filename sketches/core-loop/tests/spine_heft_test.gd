@@ -4,16 +4,10 @@ const Game := preload("res://src/game.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Heft is the growth number and it never touches handling. The mutators move mass and
-# heft as DEMO-SPEC says, class changes publish once, cores are stage-scoped, restore
-# is exact, and the ball reaches cruise from rest in the same time at mass 0 and 600.
-
 const DRIVE_FROM := Vector2(-100.0, -120.0)
 const CRUISE_SHARE := 0.9
 const DRIVE_LIMIT := 900
 const HANDLING_TOLERANCE := 0.03
-# A teleport lands with fresh contacts; letting the ball settle first makes repeat drives
-# comparable, so the check measures heft and not the landing.
 const SETTLE_TICKS := 45
 
 var _game
@@ -93,8 +87,6 @@ func _mutator_checks() -> void:
 	_report("part heft", run.armor_mode and is_equal_approx(run.heft() - before, 0.0),
 		"under armour add_part leaves heft at %.3f (was %.3f): heft is 1 + mass/450 alone" % [run.heft(), before])
 	var class_before: int = run.heft_class()
-	# Mass 40 is heft 1.089 at 1 + mass/450 (parts add none under armour); 190 more reaches
-	# mass 230 and crosses 1.5.
 	run.add_scrap(190, Vector3.ZERO)
 	_report("class change", class_before == 1 and run.heft_class() == 2 and _counts["heft_class_changed"] == 1,
 		"heft %.3f crossed 1.5: class %d to %d, heft_class_changed fired %d time(s) over the whole sequence" % [run.heft(), class_before, run.heft_class(), _counts["heft_class_changed"]])

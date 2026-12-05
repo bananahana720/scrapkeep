@@ -1,7 +1,4 @@
 extends SceneTree
-# src/presentation/special_rig.gd: a special's body plays the clip its special_tell moment
-# names from age 0 on the frame the signal fires (the frame its sound and machine_fx burst
-# start), goes back to its loop after a tell, and holds a break's last pose.
 
 const T := preload("res://tests/support/t.gd")
 const SpecialRig := preload("res://src/presentation/special_rig.gd")
@@ -44,7 +41,6 @@ func _run() -> void:
 		enemy.emit_signal("special_tell", first)
 		t.eq(kind + " " + first + " plays its clip", String(player.current_animation), row[first])
 		t.near(kind + " " + first + " starts at age 0 on the signal's frame", player.current_animation_position, 0.0, 0.0001)
-		# Run the clip out: a tell or spawn hands back to the loop (the Linker to its brace hold).
 		player.advance(player.get_animation(row[first]).length + 0.05)
 		t.eq(kind + " returns after " + first, String(player.current_animation), row.get("after_tell", row["loop"]) if first == "tell" else row["loop"])
 		enemy.emit_signal("special_tell", "not_a_moment")

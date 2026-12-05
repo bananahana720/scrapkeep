@@ -1,9 +1,5 @@
 extends SceneTree
 
-# VX7-2: a swarm remnant reads as a threat and its scattered state differs from its
-# intact one. The slab stands at least 0.4 m with its underside on the ground, the faces
-# toward its heading carry the threat stripe, and scattered drones hold at least 1.2 m
-# between centres, each tilted, with the inlay dimmer than intact.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Remnant := preload("res://src/combat/swarm_remnant.gd")

@@ -1,19 +1,10 @@
 extends SceneTree
 
-# A counter's strafe sign without a bot hook comes from its spawn order in the run (a serial
-# on world_root), never from its object identity. Two runs with the same spawn sequence must
-# strafe identically even when throwaway allocations shift instance IDs between spawns.
-# - the sign alternates +1, -1, +1, ... in spawn order, and the serial on world_root counts spawns;
-# - a bot_strafe hook keeps its own sign;
-# - a counter with no world root falls back to +1;
-# - a bot-signed spawn leaves the serial alone;
-# - the strafe sign never reads get_instance_id (a hold key may, as an equality test within one run).
-
 const Counter := preload("res://src/combat/counter.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const COUNT := 6
-const EXPECTED_CHECKS := 9  # content checks before the count check itself, which makes 10 printed lines
+const EXPECTED_CHECKS := 9
 
 
 func _initialize() -> void:
@@ -43,7 +34,6 @@ func _initialize() -> void:
 	t.eq("null world root falls back to +1", orphan._strafe, 1.0)
 	orphan.free()
 
-	# Identity may still key a hold (an equality test inside one run), but never the strafe sign.
 	var source := SourceScan.text(t, "res://src/combat/counter.gd")
 	var strafe_lines := []
 	for line in source.split("\n"):
@@ -57,8 +47,6 @@ func _initialize() -> void:
 	quit(code)
 
 
-# Spawns COUNT counters under one fresh root, allocating `throwaway` objects before each spawn
-# so that instance IDs differ between runs.
 func _run(throwaway: int) -> Dictionary:
 	var root := Node3D.new()
 	var signs: Array = []

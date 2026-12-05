@@ -5,11 +5,6 @@ const Harness := preload("res://tests/doubles/module_harness.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The stub family's Warden stands on its pad, not sunk into it (BUGFIX-BOSS F006, judged
-# not a bug, 2026-10-09): stub_boss.gd places it at the pad top, and Warden.setup then seats
-# it HALF_HEIGHT above the ground its terrain (the stub) reports, as waking.gd's re-seat does.
-# Checked in the Mind fight (world three) on entry and a second later.
-
 const SETTLE_FRAMES := 90
 const TOLERANCE := 0.05
 

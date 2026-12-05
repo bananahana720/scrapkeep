@@ -1,14 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=420s (six park graphs prepared, then a park game entering stages 1 to 6)
 
-# Rule (SI3, W13-INTEGRATION-3.md SI3): at most one stage modifier per stage, picked from the run seed
-# and stage alone, shown on the stage card before the stage starts and equal to the one the pocket
-# draw applies. A count row keeps the drawn count within the cap, Far Haul keeps every drawn pocket on
-# the farthest few anchors, a sight row only scales the beacon, no row touches handling over 600
-# stepped ticks, and a draw with no modifier is byte-identical to the draw before SI3.
-# The dam (stage 1) rolls like every other stage since ruling bu (2026-11-09): it draws one pocket,
-# as the flume does, so a row has a draw to act on.
-
 const T := preload("res://tests/support/t.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
@@ -23,43 +15,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 
-# SHA-256 of var_to_bytes(draw(...)) for run seeds 0 to 3 per stage, with no modifier, captured before SI3
-# (stages 2-3 on main cf63e622; stages 4-6 re-captured on stage/alpha-w17 27e15952, whose parks changed). A draw with no modifier must still produce exactly these bytes.
-# 2026-10-19, Gate lane: stage 2 re-captured after #126's flume park rewrite (04eb0d00), and stages 5 and 6
-# re-captured because #139's pins already missed the stage it landed on (ecf6f629 draws these same bytes).
-# Stage 6 re-captured again after #170's crown park change (3b7a26f0), on 240520a3.
-# 2026-10-23, World: stage 4 re-captured after #350 moved two park_sinkhole anchor posts and rebaked its graph
-# (B12 2b04b3f3; its parent a777720a still draws d2f652ab..., B12 and f7dbb78c draw fc4abcc4...).
-# 2026-10-23, World: stage 4 re-captured after the wash elbow easing reshaped lava_channel_12, 13 and 21 and rebaked
-# park_sinkhole (fc4abcc4... -> 4b43cd95...; every other check line unchanged).
-# 2026-10-23, World: stage 4 re-captured after the second wash elbow easing (lava_channel_14 and lava_channel_20
-# shortened) and the park_sinkhole rebake (4b43cd95... -> e6afadaa...; every other check line unchanged).
-# 2026-10-24, flume pass two: stage 2 re-captured after #432's flume rows and rebake, with its card 2 extras standing
-# beside the draw (209b49bf... -> 2422257f...; every other check line unchanged).
-# 2026-11-09, ruling bu (the dam joins the roll, camps pay from the pool): every stage re-captured. Stage 1 is
-# new. Stage 2 moved with world 1's level-ground rule (pocket_draw.gd TIDY). Stages 3 to 6 moved only in the
-# drawn camps' pay: with the old pay ({named hot_rivets, common and rare}) put back on each drawn camp, the four
-# hashes were the pins they replace (6b2244ea..., e6afadaa..., d89a37e5..., 01459ce0...), so no site moved.
-# 2026-11-13, two library rows: PR 924 (W1-17) assigned sump_vault to the flume's trestle_cache, so on stages 2 and 4,
-# whose draws held it, its interior carries the assignment (sites unchanged, measured on 1ec89600: stages 1, 3, 5, 6
-# kept their pins). PR 925 (W1-76) added incline_vault, a small secret assigned to the dam, which every other park
-# may draw; the draw picks among the rooms it can afford, so all six stages moved (3f989714... -> 37c6a9b6..., 36c277f7...
-# -> 6a062ee3..., c428c12b... -> 55d86bc8..., de3a6b7c... -> 09e28c2c..., 5b1da6fc... -> 70807e39..., 17825245... ->
-# ee063c31...).
-# 2026-11-15, Gate: stage 1 re-captured after PR 957's dam yard bowl (the apron_yard_bowl row and a lower
-# apron_kicker_ramp in park_dam.json, then the park_dam rebake: 294 line nodes become 291, sight_ok 8428 -> 8422,
-# door_ok 40018 -> 40021), which moved the anchors the draw may use (37c6a9b6... -> ae7ed324...). Bisected on the
-# first-parent stage history: fa2115af (PR 1030) still draws 37c6a9b6..., f99ea994 (the PR 957 merge) draws
-# ae7ed324..., and so does every later head; stages 2 to 6 kept their pins. The dam was baked once more after that
-# (2428bea9 moved apron_kicker_ramp from z 448 to z 476; sight_ok 8422 -> 8425, line and door_ok unchanged), and
-# that bake did not move the draw: the wave 41 gate head e2770d85, which holds it, and this head draw ae7ed324.... The pin sat red for a wave under this
-# test's known-failing row for the stage 5 check, which names only that check.
-# Wave 46 re-cut stage 2 (6a062ee3... -> ab9f5cb2...): the flume map changes stacked in wave 46 (W46-02 and W46-07)
-# moved the flume's no-modifier draw, red on stage head 7975333d; the draw rule is unchanged.
-# Wave 50 re-cut stages 2 to 6 after w50/map-w1-roboquest, w50/map-w2-roboquest, and
-# w50/map-w3-roboquest updated and rebaked park_flume, park_pit, park_sinkhole, park_islands,
-# and park_crown (adding Roboquest authored activities/cables/ramps); stage 1 (park_dam) kept
-# its pin unchanged, and stage 5 park_islands Surplus Yard now draws more pockets cleanly.
 const GOLDEN := {
 	1: "ae7ed324419020fbd8c81a6fb71107220f87c991fc84611aa790cd30b93ca70e",
 	2: "f3e35111528d0c92849327ed451e7f6f25f7f49557ed6c1e98f5c4b39dedbaa8",
@@ -105,21 +60,16 @@ func _rows() -> void:
 		ids[row.id] = true
 		t.check("%s carries only allowed effect keys" % row.id, Modifier.valid(row))
 		t.check("%s caption fits the card (at most 8 words in its line)" % row.id, String(row.line).split(" ", false).size() <= 8)
-		# The memo voice never costs the read: the line still ends on what the stage does, the right way round.
 		var effect := "edges."
 		if row.has("count_scale"):
 			effect = "More pockets." if float(row.count_scale) > 1.0 else "Fewer pockets."
 		elif row.has("sight_scale"):
 			effect = "Beacons read far." if float(row.sight_scale) > 1.0 else "Beacons read near."
 		t.check("%s line ends on what the stage does" % row.id, String(row.line).ends_with(effect), String(row.line))
-		# The card draws its line unwrapped, so the longest it can carry (a cursed run's line beside
-		# the stage's) has to sit inside the 1600-wide view with a margin.
 		var pair: String = Modifier.caption(Modifier.CURSE) + "  /  " + Modifier.caption(row)
 		var pair_w: float = UiFonts.width(pair, LaunchCard.LINE_FONT)
 		t.check("%s line fits the card beside the cursed line" % row.id, pair_w <= 1600.0 * 0.85, "%.0f px: %s" % [pair_w, pair])
 	t.check("the cursed line fits the card too", String(Modifier.CURSE.line).split(" ", false).size() <= 8)
-	# W1-75: a stage with no modifier carries a nominal Foreman memo, never a blank card. Each fits
-	# beside the cursed line, names no condition (no "Word:" before it), and the seed picks it.
 	var nominal := {}
 	for line in Modifier.NOMINAL:
 		t.check("nominal memo '%s' fits in 8 words" % line, String(line).split(" ", false).size() <= 8)
@@ -139,7 +89,6 @@ func _rows() -> void:
 	t.check("planted handling key is rejected", not Modifier.valid(planted))
 
 
-# 2,000 run seeds per stage, three authored sites as every park map has.
 func _picks() -> void:
 	var seen := {}
 	var hits := 0
@@ -151,7 +100,6 @@ func _picks() -> void:
 		for s in PICK_SEEDS:
 			var row := Modifier.pick(s, stage, 3)
 			deterministic = deterministic and row == Modifier.pick(s, stage, 3)
-			# The dam has four authored sites, one over stage 1's count: it rolls all the same.
 			if stage == 1 and not Modifier.pick(s, stage, 4).is_empty():
 				dam_hits += 1
 			rolls += 1
@@ -268,8 +216,6 @@ func _snapshot(tuning) -> Dictionary:
 	return out
 
 
-# The ball stepped 600 ticks beside each row's application (a beacon view scaled and the dam's draw
-# re-run with the row) matches the run with no row, and the movement tuning is unchanged.
 func _handling() -> void:
 	var map = Map.new("res://src/world/park/%s.json" % Park.of(2).map)
 	var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
@@ -304,9 +250,6 @@ func _step(row: Dictionary, map, prepared: Dictionary) -> Dictionary:
 	return {"trace": trace, "tuning_same": _snapshot(tuning) == before}
 
 
-# A park game enters stages 1 to 6 for three run seeds. On every entry the activities' applied row
-# equals the pick, the stage card shows its memo (the caption, or a nominal Foreman line when none
-# rolled), and the card shown at launch for the next stage in the world carries the same memo. A retry keeps the row.
 func _runtime() -> void:
 	var Game = load("res://src/game.gd")
 	var game = Game.new()
@@ -345,7 +288,6 @@ func _runtime() -> void:
 			hud._world_card_at = -1
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
-			# A new world shows its world card first and the stage card a beat later.
 			if hud.launch_card.title != game.ctx.stages.of(stage)["name"]:
 				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected)
 				world_cards += 1
@@ -374,7 +316,6 @@ func _runtime() -> void:
 	t.check("the launch card for the next stage carries its modifier", launch_ok)
 	t.check("sight rows scale the drawn beacons", drawn_ok)
 	t.check("a new world's card carries its first stage's modifier from entry", world_ok and world_cards > 0, "%d world cards" % world_cards)
-	# Seed 29 stage 5 draws Floodlit (printed by the loop above when it differs).
 	game.run.run_seed = 29
 	game.run.pocket_draw_cache = {}
 	game.flow.enter_stage(5, Vector3.ZERO, false)
@@ -389,9 +330,6 @@ func _runtime() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://stage-modifier-test.json"))
 
 
-# Taking a curse pocket's deal turns the run cursed: its card goes up at once, the build clock's
-# tags carry "curse" for the music, and later stage cards carry the cursed line. A retry rewinds
-# the stage's trade memory, so a curse taken in the retried stage is undone with it.
 func _curse(game) -> void:
 	var run = game.run
 	var hud = game.hud

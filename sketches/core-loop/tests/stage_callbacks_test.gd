@@ -4,25 +4,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
-# The gorge's callbacks (DESIGN-V2 section 13), each riding a mechanic that stands on
-# its own:
-#   Rivet, a mole, sprints through the cracked tunnel wall; Sable meets the same wall
-#     as a wall. The shortcut opens only to the overdrive sprint.
-#   Kest, a bird, rides a steam vent like a thermal while gliding; a glide beside the
-#     vent does not climb.
-#   C12: smashing the valve beside the dug-up reactor vent from outside its ring opens
-#     the tunnel door and vents the reactor early.
-# Each is discovered in play (a codex entry), never announced.
-#
-# Evidence limit: scripted lines in calm, except the thermal, which is a world push and
-# so measured with calm off for its one second.
-
 const SIM_SCALE := 2.0
 const APPROACH := 14.0
 const SPEED := 18.0
 
-# 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

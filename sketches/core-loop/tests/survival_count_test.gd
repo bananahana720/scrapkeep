@@ -5,33 +5,6 @@ const Director := preload("res://src/world/director.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The survival count's rule (BACKLOG W1-101), judged on the pure module with no scene:
-# (a) the opening counts add one kind of machine each, every machine is one the director knows,
-#     and a count under 1 has no pack;
-# (b) a cleared floor opens the gate, which stays open for gate_s and no longer, and leaving
-#     through it banks exactly that count's pay;
-# (c) leaving with the gate shut banks nothing and the count goes on;
-# (d) staying past the gate brings the next count, and no count pays less scrap, fewer cores, fewer
-#     part rolls or a lower grade of roll than the one before;
-# (e) a count not cleared gets the next on top of it at count_s and not before, with no gate; a
-#     clear after that credits the later count and pays it;
-# (f) there is no last count: count 30 still has a bigger pack, hits harder than count 29 and pays
-#     more part rolls;
-# (g) every paid roll is a grade the item generator knows; a relic is paid at counts 8 and 12 and
-#     nowhere under 8;
-# (h) a forfeit during an open gate pays nothing and keeps the best count;
-# (i) the camp ring may be left at any time and keeps a record in place of pay;
-# (j) the flood rises a metre a count and stops at its top;
-# (k) a still form's ground stays where it landed; a looping form's sets off along the ball's
-#     heading, stays one radius from a centre to the right of that heading, is a full circle
-#     across at half a lap and back on the landing point after one lap;
-# (l) a looping form's ways are its own circle to the right then the left, then each tighter circle the same, then
-#     holding, and begin() takes the first whose lap its caller says fits; a way to the left sets off along the
-#     heading too with its centre on the left; a tighter circle is ridden at the same pace; the way that holds stays
-#     put; a still form only holds;
-# (m) a way's course starts on the landing point, stays on that way's circle, has points no further apart than
-#     COURSE_STEP_M, and matches where the ground is at that share of a lap; the holding way's course is one point.
-
 const DT := 0.1
 const EXPECTED_REPORTS := 13
 
@@ -61,8 +34,6 @@ func _kinds(pack: Array) -> int:
 	return seen.size()
 
 
-# Steps with `standing` machines until an event other than "" comes back or `seconds` pass.
-# Returns [event, seconds stepped].
 func _until(rule, standing: int, seconds: float) -> Array:
 	var t := 0.0
 	while t < seconds - 0.0001:
@@ -73,8 +44,6 @@ func _until(rule, standing: int, seconds: float) -> Array:
 	return ["", t]
 
 
-# Clears count after count, staying through each gate, until count `n` stands cleared with its
-# gate open.
 func _clear_to(rule, n: int) -> void:
 	rule.begin()
 	for k in range(1, n + 1):
@@ -126,7 +95,6 @@ func _staying_pays_more() -> void:
 		var worth: Dictionary = rule.pay(rule.cleared)
 		ok = ok and int(worth["scrap"]) >= int(last["scrap"]) and int(worth["cores"]) >= int(last["cores"])
 		ok = ok and (worth["rarities"] as Array).size() >= (last["rarities"] as Array).size()
-		# Part by part: the nth part of this count is never a lower grade than the nth part of the count before.
 		for i in (last["rarities"] as Array).size():
 			ok = ok and ItemGen.RARITIES.find(worth["rarities"][i]) >= ItemGen.RARITIES.find(last["rarities"][i])
 		last = worth
@@ -153,7 +121,6 @@ func _no_last_count() -> void:
 	var ok: bool = rule.pack(30).size() > rule.pack(5).size()
 	ok = ok and rule.strength(30) > rule.strength(29) and is_equal_approx(rule.strength(5), 1.0) and is_equal_approx(rule.strength(6), 1.35)
 	ok = ok and (rule.pay(30)["rarities"] as Array).size() > (rule.pay(29)["rarities"] as Array).size()
-	# The extra rogue machines arrive on every third count past the opening five: none at 6 and 7, one from 8, two from 11.
 	var rogues := func(n: int) -> int: return rule.pack(n).count("reactor_relic")
 	ok = ok and rogues.call(5) == 1 and rogues.call(7) == 1 and rogues.call(8) == 2 and rogues.call(10) == 2 and rogues.call(11) == 3
 	_t.check("(f) there is no last count", ok, "count 10 is x%.2f" % rule.strength(10))
@@ -225,7 +192,6 @@ func _moves() -> void:
 	var ways := SurvivalCount.ways("muster")
 	ok = ways == [radius, -radius, float(tight[0]), -float(tight[0]), float(tight[1]), -float(tight[1]), 0.0]
 	ok = ok and SurvivalCount.ways("yard") == [0.0] and SurvivalCount.ways("ring") == [0.0]
-	# Each way is taken when every lap before it is refused, and the lap handed over is that way's course.
 	for i in ways.size():
 		var seen := []
 		var picky := SurvivalCount.new(1, "muster")
@@ -268,7 +234,6 @@ func _moves() -> void:
 	_t.check("(m) a course starts on the landing, keeps to its circle in short steps and is where the ground goes", ok)
 
 
-# A muster begun on its way number `refused`: the laps of the ways before it are refused.
 func _riding(landed: Vector2, heading: Vector2, refused: int) -> SurvivalCount:
 	var asked := [0]
 	var count := SurvivalCount.new(1, "muster")
