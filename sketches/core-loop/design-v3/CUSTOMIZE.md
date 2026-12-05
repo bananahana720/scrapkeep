@@ -14,9 +14,9 @@ Settled today (session plan, "Decisions settled today"): scaffold the system and
 - 80 rows: 62 outside the six pilot blocks and 18 inside them, 46 open to every pilot and 34 tied to one (`ROWS` in `cosmetics.gd`). Every non-starter row is the reward of one achievement row today (`ROWS` in `src/core/achievements.gd`).
 - Equipped items save as `"<owner>/<slot>"` in one flat string map (the `equipped` key of `SHAPE`, `equipped()` and `equip()` in `src/core/profile.gd`). The companion's owner is `spil9` (`owner_for()` in `cosmetics.gd`).
 - Grants: an achievement row counts a bus fact, earns once, and pays `{"cosmetic": id}` through the settle-once ledger (`_earn()` and `grant_once()` in `src/core/progress.gd`). A row can require the pilot who is flying with a `pilot` key (`_evaluate()` in `progress.gd`); `need: "class"` only checks that a class is chosen (`_need_met()` in `progress.gd`).
-- "Is this item worn?" is decided in `owns()` and `worn()` in `cosmetic_wear.gd`, which `selected()` in `customize_page.gd`, `effective()` in `cosmetic_presentation.gd` and `_equipped_paint()` and `paint_tint()` in `hero_assets.gd` call.
+- "Is this item worn?" is decided in `owns()` and `worn()` in `cosmetic_wear.gd`, which `equip()`, `choices()`, `selected()`, `is_new()` and `_build_cards()` in `customize_page.gd`, `paint_options()`, `owns_paint()`, `paint_shown()` and `_show_paint()` in `src/ui/class_card.gd`, `paint_tint()`, `_equipped_paint()`, `_equipped_variant()`, `fit_worn_into()` and `_fit()` in `hero_assets.gd`, and `effective()` in `cosmetic_presentation.gd` call.
 - The page has ten rows cycled with left and right (`ORDER` and `_step()` in `src/ui/customize_page.gd`) beside a preview of the pilot (`_build_preview()` in `customize_page.gd`). Each slot shows its items as cards, locked and hidden ones included (`_build_cards()` in `customize_page.gd`), and a locked card's hover line names its achievement and the progress toward it (`hover_text()` in `customize_page.gd`).
-- `SHELLS` maps class id to its default GLB (`SHELLS` in `src/presentation/hero_assets.gd`). A worn shell row swaps in its variant (`_equipped_variant()` in `hero_assets.gd`), and the heft layers load with the base (`shell_layers()` in `hero_assets.gd`). The ride and the class card preview both build the shell through one call that splits Core and Pod and paints both (`fit_shell_into()` in `hero_assets.gd`), which `_fit()` in `hero_assets.gd` and `_build_shell()` in `src/ui/class_preview.gd` call.
+- `SHELLS` maps class id to its default GLB (`SHELLS` in `src/presentation/hero_assets.gd`). A worn shell row swaps in its variant (`_equipped_variant()` in `hero_assets.gd`), and the heft layers load with the base (`shell_layers()` in `hero_assets.gd`). The ride, the class card preview and the customize preview all build the shell through one call that splits Core and Pod and paints both (`fit_shell_into()` in `hero_assets.gd`), which `_fit()` and `fit_worn_into()` in `hero_assets.gd`, `_build_shell()` and `_refit_shell()` in `src/ui/class_preview.gd` and `refresh_preview()` in `customize_page.gd` call.
 
 ## 2. Slot kinds
 
@@ -26,7 +26,7 @@ Eight slots. The first four predate this spec; it added the last four.
 | --- | --- | --- | --- | --- |
 | `paint` | every `paint` surface on HeroCore, HeroPod and every heft layer | per pilot, `<pilot>/paint` | the cached `paint` material for that tint (`material()` in `hero_assets.gd`), attached by `paint()` in `hero_assets.gd`. Lattice struts and gap panels use `paint`, so a class-up keeps your colour (ROSTER-LOOK section 5). A tinted paint lerps the baked vertex colour `PAINT_TAKE` (0.6, start) toward the tint instead of multiplying, so the dark lattice takes the hue (2026-10-16, PAINT-TRACE card A2; `cosmetic_apply_test` checks that Cobalt and each pilot's starter paints pull every pilot's Core at least halfway to the tint) | none, a tint |
 | `trail` | `BallTrail`, a top-level pool beside the ball (`setup()` in `cosmetic_presentation.gd`) | per pilot, `<pilot>/trail` | pooled cards, at most 24, never instanced per frame (`TRAIL_LIMIT`, `_retire()`, `_step_trail()` and `_take_card()` in `cosmetic_presentation.gd`). New: it also draws along a set piece's flight (section 4) | `scenery`, 120 tris and 2 draws per card, as the delivered trails are (`assets/registry.d/trail_forge_chips.json`) |
-| `decal` | Pod > `DecalPlate`, the seat-back plate P-D adds (ROSTER-LOOK section 7). Fallback: the same projection onto the `paint` surfaces of the gap panels and the ring band, never the tumbling Core lattice (`_apply_decal()` in `cosmetic_presentation.gd`) | per pilot, `<pilot>/decal` | a mask tile on one cached decal material per tile and tint. Tile size shrinks from 0.65 m (`decal_material()` in `cosmetic_presentation.gd`) to the plate's 0.36 m | a tile in the mask atlas; tiles 0 to 15 (`MASK_TILES` in `cosmetics.gd`) |
+| `decal` | Pod > `DecalPlate`, the seat-back plate P-D adds (ROSTER-LOOK section 7). Fallback: the same projection onto the `paint` surfaces of the gap panels and the ring band, never the tumbling Core lattice (`_apply_decal()` in `cosmetic_presentation.gd`) | per pilot, `<pilot>/decal` | a mask tile on one cached decal material per tile and tint. On the plate the mask spans the plate's own UV (`PLATE_SHADER` in `cosmetic_presentation.gd`); the fallback projection uses each decal's `tile_size_m`, 0.65 m when the art gives none (`decal_material()` in `cosmetic_presentation.gd`) | a tile in the mask atlas; tiles 0 to 15 (`MASK_TILES` in `cosmetics.gd`) |
 | `outfit` | the pilot's `Skeleton3D` under Pod > AnimatedPilot: one `BoneAttachment3D` per top-level outfit node, named for a `pilot-v1` bone such as `head` or `spine_02` (PILOT-RIG, section 'Bone hierarchy') | per pilot, `<pilot>/outfit`; a row must name a pilot | painted from the shared cache. An optional `AnimationPlayer` in the outfit holds clips named like the pilot's clips; `react()` plays the outfit clip with the same name (`react()` in `hero_assets.gd`), so Rivet's hood snaps down on `ult_windup`, as both his hands take the copper lap bar (Q: Foundry Cutter). A node named `Replace.<name>` hides the pilot's node `<name>` while the outfit is worn (section 6) | `detail` (cap 1,500 tris, 1 draw); target 400 tris (start) |
 | `shell` | HeroCore and HeroPod base, plus heft layers C2 to C5 | per pilot, `<pilot>/shell`; a row must name a pilot | the one lookup in section 6 | base under `shell` (cap 11,000 tris, 10 draws; target 6,600); each layer under `detail` (ROSTER-LOOK section 5) |
 | `companion_paint` | SPIL-9's Hull and Deck enamel | shared, `spil9/companion_paint` | vertex-alpha mask on a private mesh copy (`_apply_companion()` in `cosmetic_presentation.gd`) | none |
@@ -73,14 +73,14 @@ const PENDING_ART := []
 | `starter` is true only on a paint | every other slot's default is the empty choice |
 | every `PENDING_ART` id is a row and not a starter | the list cannot hide a typo |
 
-**Ownership in one place.** `owner_for(pilot, slot)` returns `OWNERS.get(slot, pilot)`. `fits(id, owner, slot)` requires the owner `OWNERS[slot]` for those slots, and for pilot slots an owner that is not `spil9` or `bay` and a row pilot of `""` or the owner. A new static replaces the three copies listed in section 1:
+**Ownership in one place.** `owner_for(pilot, slot)` returns `OWNERS.get(slot, pilot)`. `fits(id, owner, slot)` requires the owner `OWNERS[slot]` for those slots, and for pilot slots an owner that is not `spil9` or `bay` and a row pilot of `""` or the owner. A new static in `src/core/cosmetic_wear.gd` replaced the copies the page, `cosmetic_presentation.gd` and `hero_assets.gd` each kept:
 
 ```gdscript
 # The id worn in a slot, or "" when nothing fitting and owned is equipped.
 static func worn(profile, owner: String, slot: String) -> String
 ```
 
-The page, `cosmetic_presentation.gd` and `hero_assets.gd` all call it. `_equipped_paint()` in `hero_assets.gd` asks `worn` for the id, and `paint_tint()` asks `owns()` in `cosmetic_wear.gd` when it holds a profile.
+Section 1 lists its callers.
 
 **`resolve` accepts the new slots** (`resolve()` in `cosmetics.gd`): outfit, shell, companion skin and bay decoration resolve to a `PackedScene` with today's trail checks (a `Node3D` root, meshes with materials, no `CollisionObject3D`), plus one new refusal: any `Light3D` node. A shell row resolves its base GLB only; layers are `hero_assets.gd`'s job.
 
@@ -109,12 +109,12 @@ kit or combat emits a bus signal                kit code calls codex.mark_discov
                                      |
                          _earn      --> profile.earn
                                      |
-                         grant_once("reward:<row>:cosmetic")         settle-once, then unlock_cosmetic
+                         grant_once("reward:<row>:cosmetic:<item>")  settle-once, then unlock_cosmetic
                                      |
                          profile.save                      achievement_earned
                                                                   |
                                               HUD toast queue (hud.gd setup): row name, then "New look: <item>"
-                                              Camp: Customize button shows a mint dot and the count of unseen items
+                                              Customize page: a mint dot on the slot row and the card
 
 AT SETUP (progress.setup)
   backfill_rewards              pays rewards of rows already earned (existing)
@@ -124,22 +124,22 @@ AT SETUP (progress.setup)
 - **Two routes, one rule for choosing.** A count across runs is an achievement row on the fact's own signal. A one-time feat that needs the pilot, a single moment or facts from more than one event is a discovery detected in kit code, granted by a row on `synergy_discovered`. This is the route the Rivet, Kest, Tarn and Cannon sheets already chose (section 7, 'Earned cosmetics', of `pilots/rivet.md`, `pilots/kest.md`, `pilots/tarn.md` and `pilots/cannon.md`).
 - **Retroactive grants.** `progress.setup` gains an optional fifth argument, the codex. `_physics_process()` in `game.gd` passes it. `backfill_discoveries()` earns every row on `synergy_discovered` whose `where.synergy_id` the codex knows, through `_earn`, so the settle-once ledger keeps it idempotent. A player who found Parting Shot in wave 12 gets Sable's Spool decal at the next launch.
 - **The toast.** `Achievements.toast_text` (`toast_text()` in `achievements.gd`) gains a second line for a cosmetic reward that is not pending art: "New look: Felt Rig". A pilot reward keeps its beat line. A pending item's toast shows the row name only, so a toast never names a look the page cannot show.
-- **New marks.** An item is new when it is owned, not a starter, not pending, and not in the profile's `seen` list (section 5). The camp's Customize button shows a mint dot with the count. Mint means "ready to use" (LEGIBILITY section 1, 'The colour law', Live row), which an unworn item is.
-- **What the sitting profile does.** `--profile=sitting` (B7) opens all six pilots. It opens no cosmetics: the sitting is the first real test of the grants.
+- **New marks.** An item is new when it is owned, not a starter, not pending, and not in the profile's `seen` list (section 5). The page puts a mint dot on each slot row that holds one (`slot_has_new()` and `_draw_row_dot()` in `customize_page.gd`) and on its card; the camp's Customize button shows no count. Mint means "ready to use" (LEGIBILITY section 1, 'The colour law', Live row), which an unworn item is.
+- **What the sitting profile does.** `--profile=sitting` (B7) opens all six pilots. Of the cosmetics it opens only each pilot's second-coat paint (`open_for_sitting()` in `src/core/secrets.gd`), so the sitting still tests every other grant.
 
 ## 5. Profile schema 4
 
 ### What changes
 
-One field: `seen`, the cosmetic ids the player has looked at on the page. It drives the new marks and the camp count.
+One field: `seen`, the cosmetic ids the player has looked at on the page. It drives the new marks.
 
 | Part of `profile.gd` | Schema 3 | Schema 4 |
 | --- | --- | --- |
-| `SCHEMA` | 3 (`SCHEMA` in `profile.gd`) | 4 |
-| `MIGRATIONS` | `{0, 1, 2}` (`MIGRATIONS` in `profile.gd`) | adds `3: "_migrate_3"` |
-| `SHAPE` | 8 keys (`SHAPE` in `profile.gd`) | adds `"seen": SafeStore.STRINGS` |
+| `SCHEMA` | 3 | 4 |
+| `MIGRATIONS` | `{0, 1, 2}` | adds `3: "_migrate_3"` |
+| `SHAPE` | 8 keys | adds `"seen": SafeStore.STRINGS` |
 | `_defaults` | `_defaults()` in `profile.gd` | adds `"seen": []` |
-| `merge` | unions `pilots`, `worlds`, `cosmetics`, `settled` (`merge()` in `profile.gd`) | adds `seen` to that union list |
+| `merge` | unions `pilots`, `worlds`, `cosmetics`, `settled` | adds `seen` to that union list |
 | API | none | `is_seen(id) -> bool`, `mark_seen(id) -> bool` (true the first time; memory only, `save()` writes), `seen_ids() -> Array` |
 | `equipped` | flat `"<owner>/<slot>"` string map (the `equipped` key of `SHAPE`, `equipped()` and `equip()` in `profile.gd`) | unchanged. `pylon_engineer/shell`, `spil9/companion_skin` and `bay/bay_decor` fit the same map |
 
@@ -147,26 +147,9 @@ One field: `seen`, the cosmetic ids the player has looked at on the page. It dri
 
 ### The migration
 
-```gdscript
-# Schema 3 to 4 adds the seen marks. Everything a v3 profile owned counts as seen, so only
-# items earned after the upgrade glow as new. A seen list already in the file (from a tool)
-# is kept and unioned. Nothing is removed.
-func _migrate_3(doc: Dictionary) -> Dictionary:
-	var out := _defaults()
-	for key in doc:
-		out[key] = doc[key]
-	var seen: Array = (out["seen"] as Array).duplicate() if out["seen"] is Array else []
-	if out["cosmetics"] is Array:
-		for id in out["cosmetics"]:
-			if id is String and not seen.has(id):
-				seen.append(id)
-	out["seen"] = seen
-	out["schema"] = 4
-	return out
-```
+`_migrate_3()` in `profile.gd` unions the document's own `cosmetics` into its `seen` list and sets schema 4, so everything a v3 profile owned counts as seen and only items earned after the upgrade glow as new. A `seen` list already in the file (from a tool) is kept. A `seen` or `cosmetics` value that is not a list is left for `_shape_ok` to reject after migration (`_read()` in `profile.gd`), the same path every bad file takes.
 
 - It reads only the document's own `cosmetics` list. `profile.gd` must not load `cosmetics.gd` (`_source_is_clean()` in `tests/profile_store_test.gd`), and it does not need to: starters never glow, by the page's rule.
-- A malformed `cosmetics` value is left for `_shape_ok` to reject after migration (`_read()` in `profile.gd`), the same path every bad file takes today.
 - Older files chain through: v0, v1 and v2 reach v3 by today's steps (`_read()` in `profile.gd`), then `_migrate_3`.
 - The original bytes are kept as `profile.json.v3` on the first save, by today's backup path (`load_profile()` and `save()` in `profile.gd`). Unresolved equipped ids stay in the file and render as the default look; nothing is deleted (TADR-004, section 'Decision').
 
@@ -202,10 +185,10 @@ static func shell_path(pilot: String, variant: String, heft_class: int, paths: D
 func shell_layers(pilot: String, variant: String, paths: Dictionary) -> Array[String]
 
 # Builds the shell under ball: HeroCore and HeroPod plus one holder per layer, painted with tints,
-# layers shown up to heft_class. The game's _fit, the class card preview and the customize preview
-# all call it. Returns {core, pod, layers: {2: {core, pod}, ...}, variant} or {} when even the
-# default base is unavailable.
-func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary) -> Dictionary
+# layers shown up to heft_class. The game's _fit and fit_worn_into, the class card preview and the
+# customize preview all call it. Returns {core, pod, layers: {2: {core, pod}, ...}, variant} or {}
+# when even the default base is unavailable.
+func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary
 
 # Shows layers up to heft_class; animates the change when animate is true.
 func set_heft_class(rec: Dictionary, heft_class: int, animate := true) -> void
@@ -259,7 +242,7 @@ SKILL-BAR asks the mecha's machinery to glow when the ultimate is ready (SKILL-B
 
 ### Outfits, skins and decorations use the same helpers
 
-`fit_outfit(pilot_node, id)`, `fit_companion_skin(model, id)` and `fit_bay_decor(workshop, id)` each load through `_scene()` in `hero_assets.gd`, strip lights, apply `Replace.`, and paint through `paint()`. One code path for "mount an add-on scene safely".
+`fit_outfit()`, `fit_companion_skin()` and `fit_bay_decor()` in `hero_assets.gd` each load through `_addon()` in `hero_assets.gd`, which calls `_scene()` and strips lights (`_strip_lights()` in `hero_assets.gd`), and paint through `paint()`. The outfit and the skin mount on bones and apply `Replace.` (`_mount_on_bones()` in `hero_assets.gd`); the decoration does not. One code path for "mount an add-on scene safely".
 
 ## 7. The customize page
 
@@ -308,20 +291,20 @@ At 1920 by 1080 the preview takes 55% of the width and the cards are 132 px squa
 
 | Action | Result | Time (start) |
 | --- | --- | --- |
-| open from camp (button or C, `_input()` in `customize_page.gd`) | the page slides in from the right; camp controls fade | 0.22 s ease out; 0.15 s fade |
+| open from camp (button or C, `_input()` in `customize_page.gd`) | the page slides in from the right; the camp controls hide at once (`page_opened()` in `src/ui/camp_menu.gd`) | 0.22 s ease out |
 | hover an owned card | the preview tries it on; nothing saves | 0.12 s swap |
 | mouse leaves the grid | the preview returns to what is worn | 0.12 s |
 | click an owned card | equip and save (`equip()` in `customize_page.gd`); the part pops | 0.18 s, 1.2 overshoot |
 | click a locked card | the card shakes 3 px; nothing equips | 0.15 s |
-| change shell | the old panels fling out, the new lattice snaps in | 0.20 s, then 0.18 s |
-| change pilot | the pilot hops out of the seat and the next hops in | 0.25 s |
+| change shell | the old shell goes at once and the new one's panels slam in (`refresh_preview()` in `customize_page.gd`) | 0.18 s |
+| change pilot | the next pilot drops into the seat | 0.25 s |
 | switch slot | the grid cross-fades | 0.12 s |
-| close | `seen` marks save once, then the page slides out | 0.22 s |
+| close | `seen` marks save once, then the page hides (`close()` in `customize_page.gd`) | at once |
 | reduced motion (the saved setting from the polish lane) | no turntable spin, no shake, no hop; every change is a 0.08 s cross-fade; the I to V step shows the pinned class only | |
 
 Sounds reuse what `src/presentation/audio.gd` already plays, so B5 does not touch the file B3 edits. A bespoke "fit" chime (a ratchet click, then two rising notes in the pilot's motif key, the rice-cooker end-of-cycle reference) is a separable extra for the audio lane.
 
-Keyboard and pad keep working: up and down move between the pilot strip and the slot rows; left and right cycle the grid and equip owned items, as today (`handle()` in `customize_page.gd`); Enter equips; Esc goes back. `rows`, `focused_id()`, `focus()`, `press()`, `handle()`, `equip()`, `owns()`, `backfill()` and `effective()` keep their names, so `ui_customize_page_test` re-pins its layout checks, not its flows.
+Keyboard and pad keep working: up and down move between the pilot strip and the slot rows; left and right cycle the grid and equip owned items, as today (`handle()` in `customize_page.gd`); Enter equips; Esc goes back. `rows`, `focused_id()`, `focus()`, `press()`, `handle()`, `equip()`, `backfill()` and `effective()` keep their names, so `ui_customize_page_test` re-pins its layout checks, not its flows.
 
 ### The live preview
 
@@ -330,7 +313,7 @@ Keyboard and pad keep working: up and down move between the pilot strip and the 
 - The painter is a `HeroAssets` instance that never enters the tree, as `_build_shell()` in `class_preview.gd` does today, so it never connects `node_added` (`_enter_tree()` in `hero_assets.gd`) and cannot dress a second copy of the world.
 - Camera: the close camera, 3.6 m at 17 degrees down and 65 degrees lens (ROSTER-LOOK section 3); wheel zooms 3.0 to 5.0 m. Turntable at 0.2 turns a second; drag turns 0.5 degrees per pixel; the spin resumes 1.5 s after release (start).
 - Light: one `DirectionalLight3D` and a `WorldEnvironment`, created once when the page attaches and never freed until quit. Nothing in the preview adds a light per item.
-- Trail tab: the ball rolls in place at a simulated 6 m/s and the trail's real pooled cards spawn behind it. SPIL-9 tabs: the companion stands beside the ball. Bay tab: the item sits alone on the bench.
+- The trail, SPIL-9 and bay slots change nothing in the preview: it shows only the shell, paint, pilot, outfit and decal (`refresh_preview()` in `customize_page.gd`).
 - The class card's preview moves to `fit_shell_into` too (`_build_shell()` in `class_preview.gd`), so the card shows the equipped variant and paint, not the default shell.
 
 ## 8. Earned items, all six pilots
@@ -352,7 +335,7 @@ Twenty-one rows: three per pilot from the sheets, and three shared rows for the 
 | Item id | Name | Slot | Grant row | Route and condition | Art from |
 | --- | --- | --- | --- | --- | --- |
 | `trail_rivet_swarf` | Swarf Curl | trail | `ach_rivet_line_true` "Line True": "Land ten Line Drive punches in one stage." | discovery `rivet_line_true` (PC-RIVET detects it) | trail art unit |
-| `outfit_rivet_hood` | Welding Hood | outfit | `ach_rivet_shrugged` "Shrugged Off": "Shrug off 30 holds and knocks in one run." | discovery `rivet_shrugged`, detected in Rivet's code on the 30th ignored hit of a run (`pilots/rivet.md` section 7, row Welding Hood). The hood carries a clip named `ult_windup`, so it snaps down with the pilot's wind-up | outfit art unit |
+| `outfit_rivet_hood` | Welding Hood | outfit | `ach_rivet_shrugged` "Shrugged Off": "Shrug off thirty holds and knocks in one run." | discovery `rivet_shrugged`, detected in Rivet's code on the 30th ignored hit of a run (`pilots/rivet.md` section 7, row Welding Hood). The hood carries a clip named `ult_windup`, so it snaps down with the pilot's wind-up | outfit art unit |
 | `shell_rivet_calibrated` | Calibrated | shell | `ach_rivet_full_breach` "Full Breach": "Land one Foundry Cutter on six machines." | count: `on: ultimate_landed`, `where: {ultimate_id: foundry_cutter}`, `at_least: {hits: 6}`, `count: 1` | P-D Rivet |
 
 ### Kest (`demolitions_caster`)
@@ -363,13 +346,13 @@ Twenty-one rows: three per pilot from the sheets, and three shared rows for the 
 | ~~`outfit_kest_rigger`~~ | ~~Rigger Harness~~ | outfit | `ach_kest_homecoming` "Homecoming": "Fly Kest into the Highdraft." | discovery `kest_homecoming`, detected in `kest_kit.gd` on entering world 3 (`pilots/kest.md` section 7, row `outfit_kest_rigger`) | **Cut for alpha** (Andrew, 2026-10-16; [COSMETICS-ART-BRIEFS.md](COSMETICS-ART-BRIEFS.md)). Homecoming pays a new Kest paint, `paint_kest_rigger` "Rigger Blue" `4f6f9a`, instead: every achievement must carry a reward (`achievement_fill_test` F1), and a paint needs no art |
 | `shell_kest_roost` | Roost Frame | shell | `ach_kest_tick_tick_boom` "Tick, Tick, Boom": "Strike eight machines with one Windhover." | discovery `kest_tick_tick_boom`. **Changed from the sheet's achievement** (`pilots/kest.md` section 7, row `shell_kest_roost`): eight different enemies across the volleys and the landing span several events, which a row cannot see; Kest's code counts distinct targets for the set piece and fires the discovery | P-D Kest |
 
-Kest's amber cannot be a tint: it sits 0.09 from brass, inside the 0.2 refusal (`pilots/kest.md` section 7, 'Earned cosmetics'). Her items use smoke grey and bone. Every new tint in this section sits 0.39 or more from brass and 0.53 or more from hazard in RGB (`HAZARD` and `BRASS` in `src/core/palette.gd`), clear of the refusal.
+Kest's amber cannot be a tint: it sits 0.09 from brass, inside the 0.2 refusal (`pilots/kest.md` section 7, 'Earned cosmetics'). Her items use smoke grey and bone. Every tint this section names sits 0.39 or more from brass and 0.53 or more from hazard in RGB (`HAZARD` and `BRASS` in `src/core/palette.gd`), clear of the refusal.
 
 ### Tarn (`tarn`)
 
 | Item id | Name | Slot | Grant row | Route and condition | Art from |
 | --- | --- | --- | --- | --- | --- |
-| `trail_tarn_claw_marks` | Claw Marks | trail | `ach_tarn_dragged` "Ten in the Claws" (was "Fifty Dragged"): "Drag ten machines into your claws in one stage." (sheet: `tarn_dragged_50`) | discovery `tarn_dragged` (PC-TARN detects it) | trail art unit |
+| `trail_tarn_claw_marks` | Claw Marks | trail | `ach_tarn_dragged` "Ten Dragged" (was "Fifty Dragged"): "Drag ten machines into your claws in one stage." (sheet: `tarn_dragged_50`) | discovery `tarn_dragged` (PC-TARN detects it) | trail art unit |
 | `shell_tarn_redjaw_teeth` | Redjaw Teeth | shell | `ach_tarn_six_at_once` "Six at Once": "Land Redjaw Rend on six machines at once." | count: `on: ultimate_landed`, `where: {ultimate_id: redjaw_rend}`, `at_least: {hits: 6}`, `count: 1` | P-D Tarn |
 | `outfit_tarn_steady_cap` | Steady Cap | outfit | `ach_tarn_hold_still` "Hold Still", hidden: "Break a hold with Redjaw Rend three times." | discovery `tarn_hold_still`, counted in Tarn's code from `hold_broken` with method `ultimate` (`pilots/tarn.md` section 7, row `outfit_tarn_steady_cap`). The outfit's `Replace.Cap` node hides the battered cap, which the P-D or P-E pilot rebuild must split into its own `Cap` node | outfit art unit |
 
@@ -379,21 +362,21 @@ Kest's amber cannot be a tint: it sits 0.09 from brass, inside the 0.2 refusal (
 | --- | --- | --- | --- | --- | --- |
 | `trail_tally_punch_tape` | Punch Tape | trail, tint `f7f1e3` | `ach_tally_punch_tape` "Punch Tape": "Fire the ledger clip ten times in one stage." | discovery `tally_punch_tape` (PC-TALLY detects it) | trail art unit |
 | `outfit_tally_eyeshade` | Eyeshade | outfit | `ach_tally_eyeshade` "Eyeshade": "Settle twenty clips with Plate Return in one run." | discovery `tally_eyeshade` (PC-TALLY detects it). Needs B3 to count each settled clip in Plate Return's `hits` | outfit art unit |
-| `shell_tally_abacus` | Abacus Lattice (working name) | shell | `ach_tally_books_balanced` "Books Balanced", hidden: "Settle six clips with one landing." | discovery `tally_books_balanced` (`pilots/tally.md` section 8, row `tally_books_balanced`) | P-D Tally |
+| `shell_tally_abacus` | Abacus Lattice | shell | `ach_tally_books_balanced` "Books Balanced", hidden: "Settle six clips with one landing." | discovery `tally_books_balanced` (`pilots/tally.md` section 8, row `tally_books_balanced`) | P-D Tally |
 
 ### The Cannon (`remembered_cannon`)
 
 | Item id | Name | Slot | Grant row | Route and condition | Art from |
 | --- | --- | --- | --- | --- | --- |
 | `trail_cannon_recital` | Recital | trail, tint `6fb3a6` | `ach_cannon_recital` "Recital", hidden: "Land the four families in the order the gun hums." | discovery `cannon_recital` (`pilots/cannon.md` section 8, row `cannon_recital`); the sheet's `first_time: true` is dropped | trail art unit |
-| `paint_cannon_lens` | Lens Glass | paint, tint `d4f2b0` | `ach_cannon_time_on_target` "Time on Target": "Land a Fire Mission on eight enemies at once." | discovery `cannon_time_on_target` (`pilots/cannon.md` section 8, row `cannon_time_on_target`); `first_time` dropped | none: a paint is a tint |
+| `paint_cannon_lens` | Lens Glass | paint, tint `d4f2b0` | `ach_cannon_time_on_target` "Time on Target": "Land a Fire Mission on eight machines at once." | discovery `cannon_time_on_target` (`pilots/cannon.md` section 8, row `cannon_time_on_target`); `first_time` dropped | none: a paint is a tint |
 | `shell_cannon_choir` | Choir Barrel | shell | `ach_cannon_old_tune` "Old Tune", hidden: "Quiet the Mind with its own gun." | discovery `cannon_old_tune` (`pilots/cannon.md` section 8, row `cannon_old_tune`); `first_time` dropped | P-D Cannon |
 
 ### Shared: the skill bar's three (B5 ships these rows)
 
 | Item id | Name | Slot | Grant row | Route and condition | Art from |
 | --- | --- | --- | --- | --- | --- |
-| `trail_any_downbeat` | Downbeat | trail | `ach_any_set_piece` "Set Piece": "Land your first ultimate." | discovery `set_piece` (B6; SKILL-BAR, 'Discovery and codex rows', row `set_piece`) | trail art unit. Copper ticks spaced one beat apart along the path, so the trail shows the set piece lands on the music |
+| `trail_any_downbeat` | Downbeat | trail | `ach_any_set_piece` "First Ultimate": "Land your first ultimate." | discovery `set_piece` (B6; SKILL-BAR, 'Discovery and codex rows', row `set_piece`) | trail art unit. Copper ticks spaced one beat apart along the path, so the trail shows the set piece lands on the music |
 | `decal_curtain_call` | Curtain Call | decal, tile 9 | `ach_any_curtain_call` "Curtain Call": "Shatter an open Warden core with an ultimate landing." | discovery `set_piece_core` (B6; SKILL-BAR, 'Discovery and codex rows', row `set_piece_core`) | decal tile unit |
 | `companion_skin_till_bell` | Till Bell | companion skin | `ach_any_cash_in` "Cash In": "Pay a chain of three with an ultimate landing." | discovery `set_piece_cash_in` (B6; SKILL-BAR, 'Discovery and codex rows', row `set_piece_cash_in`). **Changed:** SKILL-BAR's B5 note says "Cash In 6"; the discovery's threshold is a chain of 3, and a separate 6 would need a chain argument no signal carries | skin art unit. A small copper till bell on SPIL-9's deck; the first companion skin, so that slot is proven end to end |
 
@@ -403,15 +386,15 @@ Kest's amber cannot be a tint: it sits 0.09 from brass, inside the 0.2 refusal (
 | --- | --- | --- |
 | trail | 7 | all six, plus Downbeat |
 | shell | 6 | all six |
-| outfit | 4 | Rivet, Kest, Tarn, Tally |
+| outfit | 3 | Rivet, Tarn, Tally |
 | decal | 2 | Sable, plus Curtain Call |
-| paint | 1 | the Cannon |
+| paint | 2 | Kest, the Cannon |
 | companion skin | 1 | shared |
 | bay decoration | 0 | room only |
 
-**Set-piece grants count the base ultimate only.** Rivet's, Tarn's, Sable's and Tally's rows name the base id. A depth-3 variant has its own id (SKILL-BAR, 'Runtime APIs', `variant_of`), and every run starts on the base, so each grant stays reachable in world 1 of any run.
+**Set-piece grants count the base ultimate only.** Rivet's and Tarn's rows, the two on `ultimate_landed`, name the base id. A depth-3 variant has its own id (SKILL-BAR, 'Runtime APIs', `variant_of`), and every run starts on the base, so each grant stays reachable in world 1 of any run.
 
-**Discoveries the P-C units must declare**, because their sheets' section 8 tables lack a codex row: `rivet_shrugged`, `kest_homecoming`, `kest_tick_tick_boom`, `tarn_hold_still`. A discovery that is detected but never declared still emits, with a warning (`mark_discovered()` in `codex.gd`), so a missing row is a defect, not a crash.
+**Discoveries the P-C units declared**, because their sheets' section 8 tables lacked a codex row (`ENTRIES` in `src/combat/codex_entries.gd`): `rivet_shrugged`, `kest_homecoming`, `kest_tick_tick_boom`, `tarn_hold_still`. A discovery that is detected but never declared still emits, with a warning (`mark_discovered()` in `codex.gd`), so a missing row is a defect, not a crash.
 
 ## 9. Unit B5: implementation map
 
@@ -428,7 +411,7 @@ The six P-C units then add their three rows each inside their own block, their d
 
 All under `sketches/core-loop/`.
 
-- `src/core/cosmetics.gd`: `SLOTS`, `OWNERS`, `PILOT_ONLY`, `MASK_TILES`, `PENDING_ART`, the `validate` rules (section 3), `owner_for`, `fits`, `worn`, `resolve` types and the light refusal, six empty per-pilot blocks and three shared rows.
+- `src/core/cosmetics.gd`: `SLOTS`, `OWNERS`, `PILOT_ONLY`, `MASK_TILES`, `PENDING_ART`, the `validate` rules (section 3), `owner_for`, `fits`, `worn` (since moved, with `owns`, to `src/core/cosmetic_wear.gd`), `resolve` types and the light refusal, six empty per-pilot blocks and three shared rows.
 - `src/core/achievements.gd`: the `at_least` field and its validation, the `first_time` rule, `for_cosmetic`, the toast's item line, six empty per-pilot blocks and the three shared grant rows.
 - `src/core/progress.gd`: `at_least` in `_evaluate`, the optional `codex` argument to `setup`, `backfill_discoveries`.
 - `src/game.gd`: one line in `_physics_process()`, passing the codex.
@@ -492,7 +475,7 @@ All under `sketches/core-loop/`.
 
 ### Not owned by any unit yet
 
-Update 2026-10-16: the five built shell variants are live, and the Rigger Harness is cut for alpha, so 13 items wait in `PENDING_ART`: seven trails, two decal tiles, three outfits and one companion skin ([COSMETICS-ART-BRIEFS.md](COSMETICS-ART-BRIEFS.md)). The original note follows.
+Update 2026-10-16: the five built shell variants are live, and the Rigger Harness is cut for alpha, so 13 items then sat in `PENDING_ART`: seven trails, two decal tiles, three outfits and one companion skin ([COSMETICS-ART-BRIEFS.md](COSMETICS-ART-BRIEFS.md)). Their art has since landed, and `PENDING_ART` in `cosmetics.gd` is empty. The original note follows.
 
 Seven trails, two decal tiles, four outfits and one companion skin need art. P-D builds the six shell variants and their layers. Nothing in the plan builds the other fourteen. One art unit (or a Codex visual-track wave once Codex reopens on 2026-10-11) should own them. Until then those rows sit in `PENDING_ART`, the grants still record, and nothing breaks.
 
@@ -519,7 +502,7 @@ Calls made under the creative charge. Say "veto" on a line and it changes.
 9. Bay decoration ships with no items; its row stays hidden until one exists.
 10. Only a paint can be a starter; every other slot starts on its empty choice.
 11. Hover tries an item on without saving; click equips and saves.
-12. The sitting profile opens pilots only; cosmetics stay earned.
+12. The sitting profile opens pilots and each pilot's second-coat paint (section 4); every other cosmetic stays earned.
 13. B1 hands its `cosmetics.gd` and `achievements.gd` pre-seed blocks to B5, so the two units never share a file.
 14. Outfits use the `detail` class at a 400-tri target; the ball at class V with an outfit is 16,400 tris and 20 draws.
 15. Set-piece grants count the base ultimate only, never a depth-3 variant.
