@@ -132,15 +132,6 @@ func _mark(enemy: Node3D, seconds: float) -> void:
 		combat.clamp_for(enemy, seconds)
 
 
-func _pull(enemy: Node3D, toward: Vector3, speed: float) -> void:
-	var vertical: float = enemy._knock.y
-	enemy._knock = Vector3(0.0, vertical, 0.0)
-	enemy.knock(toward - enemy.global_position, speed * float(enemy.weight))
-	var push: Vector3 = enemy._knock
-	push.y = vertical
-	enemy._knock = push
-
-
 func _arrival(target: Vector3) -> Vector3:
 	var ball: Vector3 = ctx.player.ball_position()
 	var toward := target - ball
@@ -262,8 +253,7 @@ func _step_drag(delta: float) -> void:
 	var flat := to - target.global_position
 	flat.y = 0.0
 	if flat.length() <= DRAG_SPEED * delta + 0.1:
-		var push: Vector3 = target._knock
-		target._knock = Vector3(0.0, push.y, 0.0)
+		target.stop_knock(true)
 		combat.deal_hit(target, "claw", DRAG_DAMAGE * mult, flat, 0.0, "", "special")
 		_mark(target, DRAG_MARK)
 		_discover("tarn_claw_drag", "loaded_line", target.global_position)
@@ -272,7 +262,7 @@ func _step_drag(delta: float) -> void:
 			_discover("tarn_dragged", "loaded_line", target.global_position)
 		_stop_drag()
 		return
-	_pull(target, to, DRAG_SPEED)
+	target.steer_knock(to, DRAG_SPEED)
 	for other in _enemies():
 		if other != target and not combat.warden_or_boss_piece(other) and _segment_gap(target.global_position, target.global_position + flat.normalized() * DRAG_SPEED * delta, other.global_position) <= BODY_HALF_WIDTH:
 			other.knock(other.global_position - target.global_position, 10.0)
@@ -306,7 +296,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 			if rake_shapes.any(func(shape): return in_strip(shape, enemy.global_position)):
 				_hit_piece(enemy, 10.0 * heft, ball, false)
 				if not combat.warden_or_boss_piece(enemy):
-					_pull(enemy, ball, 6.0)
+					enemy.steer_knock(ball, 6.0)
 					_mark(enemy, 1.5)
 				hits += 1
 	else:
@@ -437,10 +427,10 @@ func _step_piece(delta: float) -> void:
 			continue
 		var target := ball - heading * 3.0 + side * (0.75 if i % 2 == 0 else -0.75)
 		var distance: float = enemy.global_position.distance_to(target)
-		_pull(enemy, target, minf(90.0, distance / maxf(delta, 0.001)))
+		enemy.steer_knock(target, minf(90.0, distance / maxf(delta, 0.001)))
 		enemy.velocity = (target - enemy.global_position).limit_length(90.0 * delta) / maxf(delta, 0.001)
 		enemy.move_and_slide()
-		enemy._knock = Vector3.ZERO
+		enemy.stop_knock()
 		for other in _enemies():
 			if other != enemy and not tow.has(other) and not combat.warden_or_boss_piece(other) and other.global_position.distance_to(enemy.global_position) <= 1.5:
 				other.knock(other.global_position - enemy.global_position, 10.0)
@@ -454,14 +444,14 @@ func _step_piece(delta: float) -> void:
 		var next: Vector3 = (h["from"] as Vector3).lerp(h["to"], f) + Vector3.UP * sin(PI * f) * 3.0
 		enemy.velocity = (next - enemy.global_position) / maxf(delta, 0.001)
 		enemy.move_and_slide()
-		enemy._knock = Vector3.ZERO
+		enemy.stop_knock()
 	if not _vice.is_empty():
 		_vice["clock"] += delta
 		if float(_vice["clock"]) >= 0.2:
 			_vice["clock"] = fmod(float(_vice["clock"]), 0.2)
 			for enemy in _enemies():
 				if not combat.warden_or_boss_piece(enemy) and enemy.global_position.distance_to(_vice["at"]) <= float(_vice["radius"]):
-					_pull(enemy, _vice["at"], 6.0)
+					enemy.steer_knock(_vice["at"], 6.0)
 
 
 func _hold_broken(_kind: String, method: String) -> void:
@@ -546,7 +536,7 @@ func _launch_seized() -> Dictionary:
 	if enemy.has_method("open_ring_out"):
 		enemy.open_ring_out()
 	if enemy.has_method("knock"):
-		enemy._knock = Vector3.ZERO
+		enemy.stop_knock()
 		enemy.knock(aim + Vector3.UP * 0.12, Weapons.CLAMP_HURL_SPEED * weight)
 	var rec := {
 		"enemy": enemy,

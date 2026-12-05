@@ -1454,8 +1454,7 @@ func _breach(shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pin
 		if combat.warden_or_boss_piece(enemy):
 			dealt += combat.ult_hit(enemy, "slam", damage, at, true)
 		else:
-			if enemy.has_method("_on_slammed"):
-				enemy._on_slammed(at, 1.0, 1.0)
+			enemy.take_slam(at)
 			var falloff := clampf(1.0 - _flat(enemy.global_position - at).length() / reach, 0.0, 1.0)
 			combat.deal_hit(enemy, "slam", slam_force(damage), heading, Ultimate.LANDING_KNOCK * falloff * pins, "", "special", "slam")
 			dealt += damage

@@ -439,7 +439,8 @@ func _claim() -> void:
 func _crewable(other: Node) -> bool:
 	if not is_instance_valid(other) or not other.has_method("is_dead") or other.is_dead():
 		return false
-	return String(other.get("kind")) not in ["foreman", "warden", "vault", "miniboss", "rogue_crane", "rogue_skip", "rogue_tender"]
+	var other_kind := String(other.get("kind"))
+	return other_kind != "foreman" and not _NON_ORDINARY.has(other_kind)
 
 
 func _hire(other: Node3D) -> void:
