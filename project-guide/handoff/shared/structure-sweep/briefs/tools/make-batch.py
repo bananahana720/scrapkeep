@@ -9,6 +9,12 @@ leads = s.get("leads", [])
 dec = s.get("decision", f"- **{s['unit']} landed** (4 December 2026). It passed its review and CI, and its focused tests passed on the merged tree.")
 for text in [s["extra"], dec] + [l[4] for l in leads] + [v[2] for v in pool.values()]:
     assert not __import__("re").search(r"\bline \d|:\d{2,}\b", text), f"records text names a line number: {text[:80]}"
+import subprocess
+tsv = subprocess.run(["git", "show", "origin/entropy/gate:project-guide/handoff/shared/structure-sweep/pool.tsv"], capture_output=True, text=True, check=True).stdout
+assert tsv.strip(), "make-batch: the pool at origin/entropy/gate is empty"
+open_here = [r[0] for r in (l.split("\t") for l in tsv.splitlines()) if len(r) > 5 and r[4] == "in flight" and s["unit"] in [u.strip() for u in r[5].split(",")]]
+missing = [k for k in open_here if k not in pool]
+assert not missing, f"make-batch: {missing} still name {s['unit']} as in flight; give each a 'pool' entry (landed, or in flight with the unit that still carries it)"
 body = f'''import sys
 
 import batch72 as b
