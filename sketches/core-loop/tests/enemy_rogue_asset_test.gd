@@ -2,8 +2,9 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const T := preload("res://tests/support/t.gd")
 
-var failures := 0
+var _t := T.new("enemy_rogue_asset_test")
 var game
 
 
@@ -14,15 +15,9 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
-
-
 func _run() -> void:
 	game.ctx.calm = true
-	_check(Rogue.MODELS.has_all(Rogue.ROWS.keys()) and Rogue.ROWS.has_all(Rogue.MODELS.keys()), "every rogue row has a model and every model a row")
+	_t.check("every rogue row has a model and every model a row", Rogue.MODELS.has_all(Rogue.ROWS.keys()) and Rogue.ROWS.has_all(Rogue.MODELS.keys()))
 	for kind in Rogue.ROWS:
 		var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 		rogue.set_physics_process(false)
@@ -32,11 +27,10 @@ func _run() -> void:
 		rogue._clear_telegraph()
 		rogue.free()
 	var empty := Node3D.new()
-	_check(not Rogue._model_ok(empty, Rogue.MODELS.rogue_crane), "a scene without the contract is refused")
+	_t.check("a scene without the contract is refused", not Rogue._model_ok(empty, Rogue.MODELS.rogue_crane))
 	empty.free()
-	print("enemy_rogue_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	game.free()
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _assembly(rogue, kind: String) -> void:
@@ -54,16 +48,16 @@ func _assembly(rogue, kind: String) -> void:
 			tris += (indices.size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 			draws += 1
 	print("%s live: %d T / %d V / %d D" % [kind, tris, vertices, draws])
-	_check(rogue._rig != null, kind + " loads its GLB")
-	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")
-	_check(not primitive and rogue.find_children("*", "Label3D", true, false).is_empty(),
-		kind + " shows no primitive part or stamp")
-	_check(rogue._core != null and rogue._core.name == String(Rogue.MODELS[kind].prefix) + "Core", kind + " core is the GLB hatch core")
+	_t.check(kind + " loads its GLB", rogue._rig != null)
+	_t.check(kind + " fits the shared enemy budget", tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3)
+	_t.check(kind + " shows no primitive part or stamp",
+		not primitive and rogue.find_children("*", "Label3D", true, false).is_empty())
+	_t.check(kind + " core is the GLB hatch core", rogue._core != null and rogue._core.name == String(Rogue.MODELS[kind].prefix) + "Core")
 	var shapes: Array = rogue.find_children("*", "CollisionShape3D", true, false)
 	var capsule := shapes[0].shape as CapsuleShape3D if shapes.size() == 1 else null
 	var row: Dictionary = Rogue.ROWS[kind]
-	_check(capsule != null and is_equal_approx(capsule.radius, row.radius)
-		and is_equal_approx(capsule.height, maxf(float(row.half_height) * 2.0, float(row.radius) * 2.0 + 0.01)), kind + " keeps its row's collider")
+	_t.check(kind + " keeps its row's collider", capsule != null and is_equal_approx(capsule.radius, row.radius)
+		and is_equal_approx(capsule.height, maxf(float(row.half_height) * 2.0, float(row.radius) * 2.0 + 0.01)))
 
 
 func _turn(rogue, part: String) -> float:
@@ -80,10 +74,10 @@ func _offset(rogue, part: String) -> Vector3:
 func _poses(rogue, kind: String) -> void:
 	rogue.state = Rogue.State.WEAK
 	rogue._pose_model(0.016, 1.0)
-	_check(_turn(rogue, "PlateLeft") < -0.9 and _turn(rogue, "PlateRight") > 0.9, kind + " vented: plates swing open")
+	_t.check(kind + " vented: plates swing open", _turn(rogue, "PlateLeft") < -0.9 and _turn(rogue, "PlateRight") > 0.9)
 	rogue.state = Rogue.State.STALK
 	rogue._pose_model(0.016, 1.0)
-	_check(absf(_turn(rogue, "PlateLeft")) < 0.01 and absf(_turn(rogue, "PlateRight")) < 0.01, kind + " stalking: plates shut")
+	_t.check(kind + " stalking: plates shut", absf(_turn(rogue, "PlateLeft")) < 0.01 and absf(_turn(rogue, "PlateRight")) < 0.01)
 	rogue._begin_attack(Vector3(0, 0, -10))
 	var length: float = rogue.telegraph().length
 	rogue.state = Rogue.State.STRIKE
@@ -91,11 +85,11 @@ func _poses(rogue, kind: String) -> void:
 	rogue._pose_model(0.016, 1.0)
 	match kind:
 		"rogue_crane":
-			_check(is_equal_approx(-_offset(rogue, "Hook").z, length - 6.9), "crane sweep: the hook runs to the lane's end")
+			_t.check("crane sweep: the hook runs to the lane's end", is_equal_approx(-_offset(rogue, "Hook").z, length - 6.9))
 		"rogue_tender":
-			_check(is_equal_approx(-_offset(rogue, "Harpoon").z, length - 6.0), "tender harpoon: the harpoon flies to the lane's end")
+			_t.check("tender harpoon: the harpoon flies to the lane's end", is_equal_approx(-_offset(rogue, "Harpoon").z, length - 6.0))
 		"rogue_skip":
 			rogue.attack = "dump"
 			rogue._pose_model(0.016, 1.0)
 			var tip: float = (rogue._rig as Skeleton3D).get_bone_pose_rotation(rogue._bones["Bucket"]).get_euler().x
-			_check(is_equal_approx(tip, -0.7), "skip dump: the bucket tips forward")
+			_t.check("skip dump: the bucket tips forward", is_equal_approx(tip, -0.7))

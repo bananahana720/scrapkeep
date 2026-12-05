@@ -3,18 +3,18 @@ extends SceneTree
 const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
+const T := preload("res://tests/support/t.gd")
 const STEP := 1.0 / 30.0
 const IDLE_PHASES := [0.0, 1.0, 2.0, 3.0]
 const READ_SHARE := 0.9
 const POP_SHARE := 1.5
 
-var failures := 0
-var checks := 0
+var _t := T.new("warden_tell_read_test")
 
 
 func _initialize() -> void:
 	var read_at: float = Warden.PULSE_TELEGRAPH - ChallengeDials.TELL_FLOOR
-	_check(read_at > 0.0, "the read moment %.2f s lies inside the %.2f s tell" % [read_at, Warden.PULSE_TELEGRAPH])
+	_t.check("the read moment %.2f s lies inside the %.2f s tell" % [read_at, Warden.PULSE_TELEGRAPH], read_at > 0.0)
 	for kind in WardenDress.BODY_CHARGE:
 		var clip: String = WardenDress.BODY_CHARGE[kind]
 		var blend: float = WardenDress.BODY_BLENDS[kind].get(clip, -1.0)
@@ -22,24 +22,23 @@ func _initialize() -> void:
 		for phase in IDLE_PHASES:
 			var ref := _share(path, clip, 0.0, read_at, phase)
 			var got := _share(path, clip, blend, read_at, phase)
-			_check(ref > 0.05, "%s %s from idle %.1f s moves the body by the read moment (unblended %.2f)" % [kind, clip, phase, ref])
-			_check(got >= READ_SHARE * ref,
-				"%s %s from idle %.1f s with blend %.2f reads %.2f at %.2f s, at least %.2f x the unblended %.2f" % [kind, clip, phase, blend, got, read_at, READ_SHARE, ref])
+			_t.check("%s %s from idle %.1f s moves the body by the read moment (unblended %.2f)" % [kind, clip, phase, ref], ref > 0.05)
+			_t.check("%s %s from idle %.1f s with blend %.2f reads %.2f at %.2f s, at least %.2f x the unblended %.2f" % [kind, clip, phase, blend, got, read_at, READ_SHARE, ref],
+				got >= READ_SHARE * ref)
 			var steps := _max_step(path, clip, blend, phase)
 			var limit := maxf(_max_step(path, clip, 0.0, phase, true), _max_step(path, "idle", 0.0, phase))
-			_check(steps <= POP_SHARE * limit,
-				"%s %s from idle %.1f s: the blend's largest step %.4f is within %.1f x the clip's or idle's %.4f" % [kind, clip, phase, steps, POP_SHARE, limit])
+			_t.check("%s %s from idle %.1f s: the blend's largest step %.4f is within %.1f x the clip's or idle's %.4f" % [kind, clip, phase, steps, POP_SHARE, limit],
+				steps <= POP_SHARE * limit)
 	var control_path: String = WardenDress.BODIES["reactor"]["body"]
 	var ref_c := _share(control_path, "pulse_warn", 0.0, read_at, IDLE_PHASES[1])
 	var slow := _share(control_path, "pulse_warn", Warden.PULSE_TELEGRAPH, read_at, IDLE_PHASES[1])
-	_check(slow < READ_SHARE * ref_c,
-		"control: a %.1f s blend over the whole tell misses (%.2f against %.2f)" % [Warden.PULSE_TELEGRAPH, slow, READ_SHARE * ref_c])
+	_t.check("control: a %.1f s blend over the whole tell misses (%.2f against %.2f)" % [Warden.PULSE_TELEGRAPH, slow, READ_SHARE * ref_c],
+		slow < READ_SHARE * ref_c)
 	var cut := _run_cut(control_path, "pulse_warn", IDLE_PHASES[1])
 	var cut_limit := maxf(_max_step(control_path, "pulse_warn", 0.0, IDLE_PHASES[1], true), _max_step(control_path, "idle", 0.0, IDLE_PHASES[1]))
-	_check(cut > POP_SHARE * cut_limit,
-		"control: a hard cut from idle %.1f s pops (%.4f against %.4f)" % [IDLE_PHASES[1], cut, POP_SHARE * cut_limit])
-	print("warden_tell_read_test: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL", checks])
-	quit(1 if failures > 0 else 0)
+	_t.check("control: a hard cut from idle %.1f s pops (%.4f against %.4f)" % [IDLE_PHASES[1], cut, POP_SHARE * cut_limit],
+		cut > POP_SHARE * cut_limit)
+	quit(_t.verdict())
 
 
 func _share(path: String, clip: String, blend: float, read_at: float, phase: float) -> float:
@@ -97,10 +96,3 @@ func _pose(scene: Node) -> Array:
 			for b in sk.get_bone_count():
 				out.append([sk.get_bone_pose_position(b), sk.get_bone_pose_rotation(b)])
 	return out
-
-
-func _check(ok: bool, label: String) -> void:
-	checks += 1
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
