@@ -35,15 +35,11 @@ const VIEW_ANGLES := {
 	"top": Vector2(18.0, 48.0),
 }
 
-const ENEMY_SCRIPTS := {
-	"jolt_layer": "res://src/combat/jolt_layer.gd",
-	"swatter": "res://src/combat/swatter.gd",
-	"ramp_flipper": "res://src/combat/ramp_flipper.gd",
-	"plated_brute": "res://src/combat/plated_brute.gd",
-	"netcaster": "res://src/combat/netcaster.gd",
-	"boom_tender": "res://src/combat/boom_tender.gd",
-	"chaser": "res://src/combat/chaser.gd",
-	"catch_trap": "res://src/combat/catch_trap.gd",
+const SUBJECTS := {
+	"enemy": ["boom_tender", "catch_trap", "chaser", "jolt_layer", "netcaster", "plated_brute", "ramp_flipper", "swatter"],
+	"warden": ["warden"],
+	"boss": ["brindle"],
+	"setpiece": ["camp_pet", "cracked_cache"],
 }
 
 const FONT_3X5 := {
@@ -205,7 +201,7 @@ static func _split_csv(text: String) -> Array:
 
 static func validate_options(opts: Dictionary) -> String:
 	var cat := String(opts.get("category", ""))
-	if not (cat in ["enemy", "boss", "warden", "setpiece"]):
+	if not SUBJECTS.has(cat):
 		return "unsupported --category=%s" % cat
 	if (opts.get("assets", []) as Array).is_empty():
 		return "--assets must list at least one asset id"
@@ -541,10 +537,9 @@ func _capture_asset(stage: Node3D, vp: SubViewport, cam: Camera3D, asset_id: Str
 static func setup_subject(tree: SceneTree, cat: String, asset_id: String, holder: Node3D) -> Dictionary:
 	match cat:
 		"enemy":
-			var path: String = ENEMY_SCRIPTS.get(asset_id, "")
-			if path == "" or not ResourceLoader.exists(path):
+			if not (asset_id in SUBJECTS["enemy"]):
 				return {"error": "unknown enemy " + asset_id}
-			var enemy := enemy_subject(load(path) as GDScript, asset_id, holder)
+			var enemy := enemy_subject(asset_id, holder)
 			await tree.physics_frame
 			await tree.process_frame
 			var raw_box := box_of(enemy)
@@ -592,8 +587,8 @@ static func setup_subject(tree: SceneTree, cat: String, asset_id: String, holder
 	return {"box": AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 3.0, 3.0))}
 
 
-static func enemy_subject(script: GDScript, asset_id: String, holder: Node3D) -> Node3D:
-	var enemy: Node3D = script.new()
+static func enemy_subject(asset_id: String, holder: Node3D) -> Node3D:
+	var enemy: Node3D = (load("res://src/combat/%s.gd" % asset_id) as GDScript).new()
 	enemy.kind = asset_id
 	holder.add_child(enemy)
 	enemy.global_position = Vector3(0.0, 1.1, 0.0)
