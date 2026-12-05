@@ -24,6 +24,7 @@ func _boot() -> void:
 
 
 func _run() -> void:
+	_t.suite = "dress_wog_test"
 	await _boot()
 	var physics := []
 	if game.flow != null:

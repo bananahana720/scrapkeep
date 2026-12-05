@@ -33,7 +33,7 @@ class ErrorLog extends Logger:
 
 var game
 var error_log := ErrorLog.new()
-var _t := T.new()
+var _t := T.new("dress_material_test")
 var totals := {"white": 0, "greybox": 0, "striped": 0, "solid_box": 0}
 var offenders := {}
 var scanned_stages := 0
@@ -41,7 +41,6 @@ var scanned_bosses := 0
 
 
 func _initialize() -> void:
-	_t.suite = get_script().resource_path.get_file().get_basename()
 	OS.add_logger(error_log)
 	_run.call_deferred()
 

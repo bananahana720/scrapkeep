@@ -15,6 +15,7 @@ const REACH_GREYBOX := 40
 
 
 func _run() -> void:
+	_t.suite = "dress_wog_fallback_test"
 	var warning_log := Warnings.new()
 	OS.add_logger(warning_log)
 	var healthy: String = Scenery.prop_shader_path
