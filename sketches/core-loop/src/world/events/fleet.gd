@@ -1,7 +1,6 @@
 extends Node3D
 
 
-const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Groups := preload("res://src/core/groups.gd")
@@ -20,6 +19,7 @@ const ZIP_LAND_UP_M := 2.5
 const ZIP_CUT_M := 1.8
 const ZIP_IMPACT_EXTRA_M := 6.0
 const ZIP_KNOCK := 22.0
+const WHINE_LEAD := 2.0
 
 var world
 var active := {}
@@ -40,6 +40,10 @@ func setup(world_ref) -> void:
 	var bus = world.ctx.events if "ctx" in world and world.ctx != null else null
 	if bus != null and bus.has_signal("slammed"):
 		bus.slammed.connect(on_slammed)
+
+
+func _audio():
+	return world.ctx.audio() if "ctx" in world and world.ctx != null else null
 
 
 func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
@@ -150,7 +154,9 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			state.cage.position = Vector3.ZERO
 			state.mark.get_node("Vessel").material_override = PaletteMaterials.unshaded(Palette.SLATE)
 			world.director.activate_home(row.effect.home)
-			FoleyAudio.one_shot("lift_cage_arrive", self, state.mark.global_position if state.mark.is_inside_tree() else Vector3.ZERO)
+			var audio = _audio()
+			if audio != null:
+				audio.foley_one_shot("lift_cage_arrive", self, state.mark.global_position if state.mark.is_inside_tree() else Vector3.ZERO)
 		"end":
 			_end(row)
 
@@ -253,7 +259,9 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			if state.cut:
 				return
 			state.line.get_node("Trolley").position = state.to - Vector3.UP * state.mark.position.y
-			FoleyAudio.one_shot("zipline_snap", self, state.to)
+			var audio = _audio()
+			if audio != null:
+				audio.foley_one_shot("zipline_snap", self, state.to)
 			state.mark.get_node("Vessel").material_override = PaletteMaterials.unshaded(Palette.SLATE)
 			world.director.activate_home(row.effect.home)
 			state.knocked = _impact(row, state.to)
@@ -304,8 +312,9 @@ func _step_line(state: Dictionary, delta: float) -> void:
 	var trolley: Node3D = state.line.get_node("Trolley")
 	var rider: Vector3 = state.from.lerp(state.to, f * f)
 	trolley.position = rider - Vector3.UP * state.mark.position.y
-	if not state.has("whine") and state.lead - state.age <= FoleyAudio.WHINE_LEAD:
-		state.whine = FoleyAudio.player("zipline_whine", trolley)
+	if not state.has("whine") and state.lead - state.age <= WHINE_LEAD:
+		var audio = _audio()
+		state.whine = audio.foley_player("zipline_whine", trolley) if audio != null else null
 		if state.whine != null:
 			state.whine.play()
 	var player = world.ctx.player if "ctx" in world and world.ctx != null else null
@@ -327,7 +336,9 @@ func cut_line(state: Dictionary) -> void:
 	if state.get("whine") != null and is_instance_valid(state.whine):
 		state.whine.stop()
 	var trolley_at: Vector3 = state.line.get_node("Trolley").global_position if state.line.is_inside_tree() else state.to
-	FoleyAudio.one_shot("zipline_snap", self, trolley_at)
+	var audio = _audio()
+	if audio != null:
+		audio.foley_one_shot("zipline_snap", self, trolley_at)
 	state.line.get_node("Cable").visible = false
 	var trolley: Node3D = state.line.get_node("Trolley")
 	trolley.position.y -= 40.0

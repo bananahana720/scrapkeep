@@ -9,7 +9,6 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
-const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
 const BLAST_RADIUS := 3.6
@@ -232,10 +231,10 @@ func _step_rim(delta: float) -> void:
 
 
 func _ping() -> void:
-	var player := AudioStreamPlayer3D.new()
-	player.stream = SfxBank.stream(RIM_PING)
-	player.volume_db = SfxBank.trim_db(RIM_PING) + RIM_PING_DB
-	player.bus = "SFX"
+	var audio = world_root.audio()
+	if audio == null:
+		return
+	var player: AudioStreamPlayer3D = audio.bank_3d(RIM_PING, RIM_PING_DB)
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
