@@ -15,45 +15,15 @@ const Dunk := preload("res://src/combat/dunk.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The three verb evolutions (design-v3/ABILITY-MUTATIONS.md section 7 D, W45-B2 unit U8) in the
-# running game: real builds through run.add_part, real weapon records from combat._fire, real
-# flights through Bolts.step and combat's hit and flight seams, the real element field, the real
-# slam fact on the bus, combat's own clock and the real destructibles module. Each rule has a
-# planted failing control.
-#
-# (a) data: seven evolutions, the three new pairs and their tricks, weight 0, outside the pools,
-#     no shared ingredient (planted: a shared or unknown one is refused), "bits": [] keeps each verb
-#     row from adding a shot bit (planted: the same row without it adds one), card verb at most 6
-#     words and text at most 8, ending on the trick's name (planted: a nine-word text fails).
-# (b) Grapeshot Press: a weapon record carries the tight split; a flown bolt throws two children at
-#     +/- 8 deg (18 without the evolution, and for a proc bolt) knocking at least 0.5 x the slam's
-#     knock, never below the shot's own; the machine a child hits is shoved that hard; the family
-#     stays three bolts.
-# (c) Hoar Barrel: a piercing weapon shot (pierce bit or helix drill's pattern pierce) frosts a 2 m
-#     patch round each machine it hits, drawn on dry ground; over water the patch's slab is spared by
-#     the same shot (planted: a shot that forgets it bursts it); a shot crossing a slab with no
-#     machine on it bursts it into a 28 deg, 7 m forward cone striking 20 x the shatter dial as
-#     item_proc, once, on the machine ahead and none beside or behind; the slab under the ball
-#     stays (planted: the same call without the ball bursts it); a non-piercing shot and a proc
-#     bolt do nothing.
-# (d) Fault Hammer: a slam commits a ring in the pilot's colour at once, nothing lands at 0.30 s,
-#     one aftershock at 0.45 s deals exactly half the slam's own damage at that spot as item_proc
-#     (not scaled by heft twice), spends no dunk, never repeats, shatters every slab in the ring,
-#     breaks a heft + 1 piece and leaves a heft + 2 piece; a retry cancels a waiting one; planted:
-#     one ingredient queues none.
-# Evidence limit: rules and state in a headless run, not the look, the sound or the feel.
-
 const DT := 1.0 / 90.0
 const EXPECTED_REPORTS := 35
 const BALL := Measurement.BALL
-# Sites well apart, each a straight shot down -z from its own origin.
 const GRAPE_SITE := Vector3(60.0, 0.0, 0.0)
 const DRY_SITE := Vector3(120.0, 0.0, 0.0)
 const WET_SITE := Vector3(180.0, 0.0, 0.0)
 const CROSS_SITE := Vector3(240.0, 0.0, 0.0)
 const FAULT_SITE := Vector3(320.0, 0.0, 0.0)
 const SITE_POOL := 40.0
-# Water sits one metre under a site's line, where the ball's underside would be.
 const WATER_DROP := 1.0
 const PILOT_HEFT := 2.0
 
@@ -61,7 +31,6 @@ var _game
 var _started := false
 var _done := false
 var _t := T.new("w45_evolutions_test")
-# Pools of water the field reads: {centre, radius}.
 var _pools: Array = []
 
 
@@ -97,8 +66,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# --- harness ---------------------------------------------------------------------------
-
 func _combat():
 	return _game.ctx.spawner
 
@@ -125,8 +92,6 @@ func _flood(site: Vector3) -> Vector3:
 	return surface
 
 
-# A fresh build of exactly these parts, added one at a time the way a run gains them, so an
-# evolution is granted by the build itself.
 func _hold(parts: Array, live_mask := ShotBits.ALL) -> void:
 	_game.tuning.set_value("shot_bits_live", live_mask)
 	_game.run.parts.clear()
@@ -161,7 +126,6 @@ func _item_proc() -> float:
 	return float(_combat().delivered_damage()["by_source"].get("item_proc", 0.0))
 
 
-# One weapon record exactly as combat builds it for this press (the centre of the layout).
 func _pressed(source := "weapon") -> Dictionary:
 	var combat = _combat()
 	combat.bolts.clear()
@@ -175,7 +139,6 @@ func _pressed(source := "weapon") -> Dictionary:
 	return pick.duplicate()
 
 
-# The record re-aimed down -z from `origin`, its flight state reset by fire().
 func _aimed(record: Dictionary, origin: Vector3, reach := 30.0) -> Dictionary:
 	var out := record.duplicate()
 	for key in ["travelled", "age", "shown", "right", "up", "exclude", "acts", "pulled"]:
@@ -209,8 +172,6 @@ func _words(text: String) -> int:
 	return text.strip_edges().split(" ", false).size()
 
 
-# --- (a) data ---------------------------------------------------------------------------
-
 func _check_data() -> void:
 	var want := {
 		"grapeshot_press": [["cross_split", "pin_setter"], "shrapnel_bloom", "redjaw"],
@@ -241,8 +202,6 @@ func _check_data() -> void:
 	var refused: Array = Synergies.evolution_problems(planted, from, known)
 	_t.check("no shared ingredient", Synergies.evolution_problems(Synergies.EVOLUTIONS, Synergies.EVOLVED_FROM, known).is_empty()
 		and refused.size() == 2, "live table clean; planted pair sharing pin_setter with an unknown part refused %s" % [refused])
-	# Shot bits: each verb row adds none, so holding it alone carries none and adding it to its
-	# ingredients changes nothing. Planted: the same row without "bits": [] adds its tag bits.
 	var added: Array = []
 	for into in Parts.VERB_EVOLVED:
 		_hold([into])
@@ -275,8 +234,6 @@ func _card_ok(verb: String, text: String, trick: String) -> bool:
 	return _words(verb) <= 6 and _words(text) <= 8 and text.ends_with("From %s." % trick) and not "..." in verb + text \
 		and not "…" in verb + text
 
-
-# --- (b) Grapeshot Press ----------------------------------------------------------------
 
 func _check_grapeshot() -> void:
 	var p: Resource = _combat().pattern(_combat().active_weapon())
@@ -313,8 +270,6 @@ func _check_grapeshot() -> void:
 		"a 20-knock shot's children knock %s" % [kids.map(func(k): return k["knock"])])
 
 
-# One record down -z at a machine 4 m out; the children it throws are read straight off the
-# flight, then a machine is set on each child's own line 10 m on and the flight runs out.
 func _split_flight(record: Dictionary, site: Vector3) -> Dictionary:
 	var bolts = _combat().bolts
 	var origin := BALL + site
@@ -347,8 +302,6 @@ func _angles_are(angles: Array, deg: float) -> bool:
 	return angles.size() == 2 and angles.all(func(a): return absf(float(a) - deg) < 0.05)
 
 
-# --- (c) Hoar Barrel ----------------------------------------------------------------------
-
 func _hoar_record() -> Dictionary:
 	_hold(["frost_barb", "rime_rounds"])
 	return _pressed()
@@ -375,7 +328,6 @@ func _check_hoar_dry() -> void:
 	_free([hit, near, far])
 
 
-# Frost rings of this radius the field is drawing now.
 func _rings(radius: float) -> int:
 	return (_field().get("_puffs") as Array).filter(func(fx): return is_equal_approx(float(fx.get("grow", 0.0)), radius)).size()
 
@@ -397,7 +349,6 @@ func _check_hoar_wet() -> void:
 	_pools.clear()
 
 
-# A shot through a machine over water; `forget` empties the shot's spared list after each hit.
 func _wet_run(record: Dictionary, origin: Vector3, forget: bool) -> Dictionary:
 	var hit := _dummy(origin + Vector3.FORWARD * 6.0)
 	var ahead := _dummy(origin + Vector3.FORWARD * 9.0 + Vector3.RIGHT * 1.6)
@@ -452,7 +403,6 @@ func _check_hoar_crossing() -> void:
 	_t.check("nothing beside or behind the cone", _dealt(beside) == 0.0 and _dealt(behind) == 0.0 and field.status_of(ahead) == "",
 		"beside %.2f, behind %.2f; the shard strike left status '%s' (no arc, so no lock)" % [_dealt(beside), _dealt(behind), field.status_of(ahead)])
 	var cone: Dictionary = cones[0] if not cones.is_empty() else {"at": Vector3.INF, "dir": Vector3.FORWARD, "length": 0.0, "half_angle": 0.0}
-	# The wedge drawn down -z: as deep as the cone is long, as wide as its two edges at the tip.
 	var box: AABB = (drawn.mesh as Mesh).get_aabb() if drawn != null else AABB()
 	var width: float = 2.0 * ElementField.SHARD_CONE_LENGTH * sin(deg_to_rad(ElementField.SHARD_CONE_DEG))
 	var far_corner: Vector3 = cone["at"] + cone["dir"] * ElementField.SHARD_CONE_LENGTH + Vector3.RIGHT * 3.6
@@ -468,8 +418,6 @@ func _check_hoar_crossing() -> void:
 	field.clear()
 
 
-# A non-piercing weapon shot under a live Hoar Barrel (the pierce bit masked off) and a proc bolt
-# do nothing; helix drill's pattern pierce alone marks the shot.
 func _check_hoar_gates() -> void:
 	var field = _field()
 	field.clear()
@@ -482,7 +430,6 @@ func _check_hoar_gates() -> void:
 	for record in [unpierced, proc]:
 		field.clear()
 		field.apply("frost", surface + Vector3.FORWARD * 8.0, "test")
-		# The shot flies over the slab with nothing in its way, then stops on a machine past it.
 		var hit := _dummy(origin + Vector3.FORWARD * 14.0)
 		var ahead := _dummy(origin + Vector3.FORWARD * 13.0 + Vector3.RIGHT * 1.6)
 		_combat().bolts.fire(_aimed(record, origin))
@@ -526,8 +473,6 @@ func _check_hoar_under_ball() -> void:
 	_pools.clear()
 
 
-# --- (d) Fault Hammer ----------------------------------------------------------------------
-
 func _slam(at: Vector3, strength := 1.0) -> void:
 	_game.ctx.events.slammed.emit(at, strength, 1.0)
 
@@ -542,7 +487,6 @@ func _check_fault() -> void:
 	var outer := _dummy(at + Vector3.RIGHT * 6.0)
 	var out := _dummy(at + Vector3.RIGHT * (radius + 1.5))
 	var reference := _dummy(at + Vector3.LEFT * 2.0 + Vector3.FORWARD * 30.0)
-	# A stored dunk charge the aftershock must leave for the next reel.
 	var dunk = _game.player.dunk
 	dunk.store(40.0, "test", "test", Color.WHITE)
 	var dunk_before := [dunk.stored_count, dunk.spent_count, dunk.held()]
@@ -562,7 +506,6 @@ func _check_fault() -> void:
 			float(_game.player.indicator.shapes.get(Combat.FAULT_LAYER, {}).get("fill", 0.0))])
 	_tick_combat(0.16)
 	var first := [_dealt(inner), _dealt(outer), _dealt(out)]
-	# The slam's own damage at each spot, struck through the real slam path on a stand-in.
 	var half := func(dist: float) -> float:
 		var hp: float = reference.hp
 		combat.strike(reference, "slam", Augments.SLAM_KNOCK * (1.0 - dist / radius))

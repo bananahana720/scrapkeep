@@ -17,14 +17,6 @@ const SoundEdges := preload("res://tests/sound_edges_test.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W46-A1 focused audio suite covering:
-# 1) Camp freed-pilot babble voices through Audio.call_in (quiet on null/unready/busy/telegraph)
-# 2) Foreman's Kindness sterile on-the-grid chime (kindness_offered -> kindness_chime, no telegraph overlap)
-# 3) Own sounds for Wave 46 C2/C3 events (sluice_warning, sluice_open, quick_sync, shift_over) + Foreman emits
-# 4) Brindle phase-turn clash beat & +10/+20 BPM anthem sync
-# 5) Warden form on both the synth band and Brindle (respecting WARDEN_FORM_KEY and radio pin)
-# 6) Audio.reset_for_tests() setting SfxBank.bake_cancel = true before waiting and clearing it after
-
 
 class FakeFlow extends RefCounted:
 	var state := "stage"
@@ -198,7 +190,6 @@ func _test_camp_pilot_babble() -> void:
 	audio.cue_log.clear()
 	audio._last_start.clear()
 
-	# CampHub._quip_from wires pilot_quipped to audio.call_in("camp_quip", speaker, words).
 	var hub := CampHub.new()
 	root.add_child(hub)
 	var hub_root := Node3D.new()
@@ -218,23 +209,19 @@ func _test_camp_pilot_babble() -> void:
 		quipped.size() == 1 and quipped[0][0] == "rivet" and camp_calls.size() == 1 and camp_calls[0][1] == "babble",
 		"quipped=%s calls=%s" % [str(quipped), str(camp_calls)])
 
-	# Active caller blocks a second camp quip (one voice at a time).
 	var blocked_caller: float = audio.call_in("camp_quip", "kest", "Hold steady.")
 	_t.eq("camp quip never interrupts an active caller", blocked_caller, 0.0)
 
-	# Advance past the first call, then raise telegraph focus: camp quip must not interrupt a telegraph.
 	audio.clock += 30.0
 	audio._focus()
 	var blocked_tele: float = audio.call_in("camp_quip", "sable", "Eyes up.")
 	_t.eq("camp quip never interrupts an active telegraph cue", blocked_tele, 0.0)
 
-	# Clear focus, confirm unready/headless audio stays silent cleanly.
 	audio._focus_until = -1.0
 	audio.sound_ready = false
 	var unready: float = audio.call_in("camp_quip", "sable", "Eyes up.")
 	_t.eq("camp quip stays silent when audio is not ready", unready, 0.0)
 
-	# Null audio on CampHub stays silent without crashing.
 	hub.game = FakeCampGame.new(null)
 	hub._quipped.clear()
 	hub._quip_from("runner_gunner")
@@ -271,7 +258,6 @@ func _test_kindness_chime() -> void:
 		chimes.size() == 1 and chimes[0][2] == "grid" and posmod(at - audio.next_grid(4), unit) == 0,
 		"chimes=%s unit=%d" % [str(chimes), unit])
 
-	# Never overlaps an active telegraph cue: defers to the first sixteenth after focus clears.
 	audio.cue_log.clear()
 	audio._last_start.clear()
 	audio._focus()
@@ -300,7 +286,6 @@ func _test_w46_own_sounds_and_foreman() -> void:
 		MixRows.MIN_GAP_MS.has("sluice_valve_open") and "sluice_valve_open" in SfxBank.LANDINGS
 		and SfxBank.samples("sluice_valve_open") != SfxBank.samples("arena_lock_slam"))
 
-	# Foreman emits world_fact("quick_sync") on _snap_formation and world_fact("shift_over") on _die with standing crew.
 	var rig := _make_rig("synth", "form")
 	var events: GameEvents = rig["events"]
 	var audio: Audio = rig["audio"]
@@ -344,7 +329,6 @@ func _test_w46_own_sounds_and_foreman() -> void:
 
 
 func _test_brindle_phase_clash_and_anthem() -> void:
-	# ACE anthem sync: phase 2 (+10 BPM) and phase 3 (+20 BPM) clash beats land on exact anthem drop samples.
 	var rig := _make_rig("ace", "form")
 	var events: GameEvents = rig["events"]
 	var flow: FakeFlow = rig["flow"]
@@ -355,7 +339,6 @@ func _test_brindle_phase_clash_and_anthem() -> void:
 	_pump(audio, audio.engine.bar_len() * 2)
 	_t.check("boss arena opens on Brindle ACE anthem", audio.ace_playing() and audio.engine.track == "brindle")
 
-	# Phase 1 published on the bus keeps section/phase plan with no second clash over arena entry.
 	audio.cue_log.clear()
 	events.boss_phase_changed.emit(1, "Requisition")
 	_pump(audio, audio.engine.beat_len() + 64)
@@ -385,7 +368,6 @@ func _test_brindle_phase_clash_and_anthem() -> void:
 		"hype=%s music=%s clash=%s" % [str(p3_hype), str(p3_music), str(p3_clash)])
 	_free_rig(rig)
 
-	# Synth-only fallback: clash lands on engine.next_beat() with engine.set_brindle_phase.
 	var srig := _make_rig("synth", "form")
 	var sevents: GameEvents = srig["events"]
 	var sflow: FakeFlow = srig["flow"]
@@ -411,7 +393,6 @@ func _test_brindle_phase_clash_and_anthem() -> void:
 
 
 func _test_warden_form_synth_and_brindle() -> void:
-	# 1) Synth Warden form: tight build -> drain cancels build -> stagger open + hold_dominant -> chunk shatter drop with --drop-room=duck.
 	var wrig := _make_rig("synth", "form")
 	wrig["tuning"].set_option(Tuning.DROP_ROOM_KEY, "duck")
 	var wevents: GameEvents = wrig["events"]
@@ -446,7 +427,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 		and waudio.ace == null and waudio._drop_room_now() == MixRows.DROP_ROOM["duck"],
 		"drops=%s in_drop=%s dom=%s room=%s" % [str(wdrops), str(waudio.engine.in_drop()), str(waudio.engine._dominant_held), str(waudio._drop_room_now())])
 
-	# Loop mode disables synth warden form and cancels an active tight build.
 	_pump(waudio, waudio.engine.bar_len() * 4)
 	wevents.posture_changed.emit(warden, 80.0, false)
 	wrig["tuning"].set_option(Tuning.WARDEN_FORM_KEY, "loop")
@@ -458,7 +438,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 		and not waudio.engine.building() and waudio._synth_form_state == "closed")
 	_free_rig(wrig, [warden])
 
-	# 2) Brindle form on synth AND ACE, respecting radio pin.
 	for mode in ["synth", "ace"]:
 		var brig := _make_rig(mode, "form")
 		var bevents: GameEvents = brig["events"]
@@ -490,7 +469,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 			bdrops.size() == 1 and baudio.engine.track == "brindle" and baudio.engine.section == "1" and not baudio.engine._dominant_held,
 			"drops=%s track=%s sec=%s" % [str(bdrops), baudio.engine.track, baudio.engine.section])
 
-		# Pinned radio blocks form changes (preserves BossMusicInArena / DeckObeysArbiter).
 		baudio.radio_play("roam-1-1", "roam-1-1", true)
 		baudio.cue_log.clear()
 		brindle._chunks = 2
@@ -499,7 +477,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 			baudio.cue_log.filter(func(e: Array): return e[0] == "warden_form").is_empty() and baudio.radio_hold == "roam-1-1")
 		_free_rig(brig, [brindle])
 
-	# 3) Synth form cancel_build("synth_form") never wipes external builds (brindle_hp, start_build, planned_drop).
 	var mrig := _make_rig("synth", "form")
 	var mevents: GameEvents = mrig["events"]
 	var mflow: FakeFlow = mrig["flow"]
@@ -512,7 +489,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 	mevents.boss_arena_entered.emit()
 	_pump(maudio, maudio.engine.bar_len() * 2)
 
-	# Case A: brindle_hp starts the build first; synth form enters telegraph and cools back to closed.
 	maudio.engine.brindle_hp(0.8, true, 0.5)
 	_t.check("brindle_hp starts HP-driven build", maudio.engine.building())
 	mevents.posture_changed.emit(mboss, 80.0, false)
@@ -521,7 +497,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 		maudio.engine.building() and maudio._synth_form_state == "closed",
 		"building=%s owner=%s state=%s" % [str(maudio.engine.building()), maudio.engine._build_owner, maudio._synth_form_state])
 
-	# Case B: synth form starts the build, then brindle_hp claims it; synth form cooling preserves it.
 	maudio.engine.cancel_build()
 	mevents.posture_changed.emit(mboss, 80.0, false)
 	maudio.engine.brindle_hp(0.8, true, 0.6)
@@ -530,7 +505,6 @@ func _test_warden_form_synth_and_brindle() -> void:
 		maudio.engine.building() and maudio.engine._build_owner == "brindle_hp",
 		"building=%s owner=%s" % [str(maudio.engine.building()), maudio.engine._build_owner])
 
-	# Case C: start_build (launch/ult) and planned_drop survive synth form reset.
 	maudio.engine.cancel_build()
 	mevents.posture_changed.emit(mboss, 80.0, false)
 	maudio.engine.start_build(3.0)

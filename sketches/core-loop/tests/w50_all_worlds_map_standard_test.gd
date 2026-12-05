@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Wave 50 unified pre-UI/UX integration verification across all 3 worlds (stages 1-6):
-# - All 6 parks (W1-W3) meet Roboquest map standards, schema, and graph/bake integrity.
-# - Full handover chain: dam -> flume -> pit -> sinkhole -> islands -> crown -> mind_sky_deck.
-# - All 49 pockets + 6 stage secret rooms + W2/W3 shift variants (Malpais Monsoon, Highdraft Eclipse).
-# - Additive RoR2/Isaac parts + relics + economy + 4th element "heat" + stage 1 plating 105.0.
-# - PilotStory + WorkOrders + OverrideCodes + AltLoadouts + Codex/Progress/Foreman wiring.
-
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -89,8 +82,6 @@ func _check_all_six_parks_and_handovers() -> void:
 		_t.check("%s declares handover exit + arrives + atlas" % map_id,
 			ho.has("exit") and ho.has("arrives") and ho.has("atlas"), str(ho.keys()))
 
-	# Handover chain: intra-world stage pairs (dam->flume, pit->sinkhole, islands->crown)
-	# plus world-end boss handovers (flume->slag_bowl, sinkhole->waking_shaft, crown->mind_sky_deck).
 	var pairs := [
 		["park_dam", "park_flume"],
 		["park_pit", "park_sinkhole"],
@@ -129,7 +120,6 @@ func _check_pockets_secrets_and_variants() -> void:
 	_t.eq("Monsoon has 2 W2 caches", ShiftVariants.MONSOON_CACHES.size(), 2)
 	_t.eq("Eclipse has 2 W3 caches", ShiftVariants.ECLIPSE_CACHES.size(), 2)
 
-	# World-aware pocket draw smoke on W2 (stage 3) and W3 (stage 5).
 	for stage in [3, 5]:
 		var map_id := String(ParkDefs.of(stage)["map"])
 		var map := ParkMap.new("%s/%s.json" % [PARK_DIR, map_id])
@@ -169,13 +159,11 @@ func _check_story_progression_and_wiring() -> void:
 	_t.eq("PilotStoryCheck.validate clean", PilotStoryCheck.validate(cids, sigs, spks), [])
 	_t.eq("PilotStory has 40 chapters and 15 pairs", [PilotStory.CHAPTERS.size(), PilotStory.pair_ids().size()], [40, 15])
 
-	# Deduplication check: no call.patch.rogue_* duplicates in WORLD_CALLS.
 	var has_dup_rogue := LoreRows.WORLD_CALLS.any(func(r): return String(r.get("id", "")).begins_with("call.patch.rogue_"))
 	_t.check("WORLD_CALLS has no duplicate call.patch.rogue_* rows", not has_dup_rogue)
 	_t.eq("LoreRows.voice_of resolves W2/W3 crews by default",
 		LoreRows.voice_of({"kind": "exchange", "speaker": "Deck crew", "text": "x"}), "roost_crew")
 
-	# WorkOrders + MetaOptions + AltLoadouts -> Relics.part_of() link check.
 	_t.eq("WorkOrders counts (24 crew, 12 shift, 7 licenses)",
 		[WorkOrders.CREW_ORDERS.size(), WorkOrders.SHIFT_ORDERS.size(), WorkOrders.LICENSES.size()], [24, 12, 7])
 	_t.eq("MetaOptions has 6 Override Codes and 9 Alt Loadouts",
@@ -185,7 +173,6 @@ func _check_story_progression_and_wiring() -> void:
 		_t.check("Alt loadout %s maps to live Relics.part_of(%s)" % [alt_id, relic_id],
 			Relics.part_of(relic_id) == "relic:" + relic_id)
 
-	# Codex + Secrets.patch_wire_sites + Foreman habit memo dormancy vs seasoned activation.
 	var events := GameEvents.new()
 	var run := RunState.new(events, 7)
 	var codex := Codex.new()

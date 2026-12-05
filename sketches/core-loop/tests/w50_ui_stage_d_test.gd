@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Wave 50 Stage D Four-Hand UI/UX verification suite:
-# 1. Camp Dispatch / Work Orders & Repeatable Shift Orders, 7 Maker Licenses, and RoR2 Run Overrides
-# 2. W1-W3 ShiftBoard Act progress + RunTier world gauges + active Overrides on StartPickCard
-# 3. Per-Pilot Alt Loadouts on ClassCard + ClassKit live swap preview (zero words added on fresh profile)
-# 4. Logbook / Codex 5 tabs: Entries, 40-chapter PilotStory arcs (Patch hidden on fresh profile),
-#    15-pair Chemistry + synthesis margins, 6-node Patch Wire Trail, and Old-Works Foreman Habit Ledger
-# 5. In-Run HUD 9-item wordless ConsumableSlot carousel + W50 armed state + Progress listeners
-# 6. Moss's Shop Counter W47-W50 faces: Tri-Terminal, Pocket Consumables, Pocket Belt, Scrapper, and Part Press
-# 7. Camp Hub new stations (dispatch on camp_shift_board, logbook on camp_tarp) + Settings active/cl_consumable
-# 8. Four-Hand & zero-slop compliance checks across all Stage D UI surfaces.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
@@ -87,7 +76,6 @@ func _check_work_orders_licenses_overrides() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 
-	# Open Work Orders from title via toggle_work_orders / KEY_O.
 	Push.key(root, KEY_O)
 	await _frames(2)
 	_t.check("O on title opens Work Orders page", screens.work_orders_open() and screens.overlay_open())
@@ -95,18 +83,15 @@ func _check_work_orders_licenses_overrides() -> void:
 	_t.eq("default tab is orders", page.active_tab, "orders")
 	_t.check("fresh profile auto-pins wo_moss_1 in pinned strip", page.pinned_summary().size() == 1 and page.order_rows.has("wo_moss_1"))
 
-	# Pin a repeatable Shift Order in slot 1 alongside Crew Order in slot 0.
 	var shift_offers := WorkOrders.shift_offers(profile)
 	_t.check("shift offers populated on page", not shift_offers.is_empty() and page.order_rows.has(shift_offers[0]))
 	_t.check("pinning a shift order succeeds", page.press_order(shift_offers[0]) and WorkOrders.active_ids(profile).size() == 2)
 	_t.check("unpinning a shift order succeeds", page.press_order(shift_offers[0]) and WorkOrders.active_ids(profile).size() == 1)
 
-	# Patch issuer secrecy before wo_patch_2.
 	_t.eq("Patch order issuer stays Unsigned before wo_patch_2", WorkOrders.issuer_label("wo_patch_1", profile), "Unsigned")
 	if page.order_rows.has("wo_patch_1"):
 		_t.check("wo_patch_1 row never leaks Patch name early", not String(page.order_rows["wo_patch_1"].text).contains("Patch"))
 
-	# Switch tabs via keyboard E and pad RB.
 	Push.key(root, KEY_E)
 	await _frames(1)
 	_t.eq("E switches Work Orders to licenses tab", page.active_tab, "licenses")
@@ -133,14 +118,12 @@ func _check_work_orders_licenses_overrides() -> void:
 		String(page.override_rows["code_double_shift"].text))
 	_t.check("locked override code refuses toggle", not page.press_override("code_glass_rail") and MetaOptions.active_overrides(profile).is_empty())
 
-	# Unlock an override code and toggle ON/OFF.
 	profile.settle("order:wo_sable_3")
 	page.refresh(profile)
 	page.show_tab("overrides")
 	_t.check("unlocked override code toggles ON", page.press_override("code_glass_rail") and "code_glass_rail" in MetaOptions.active_overrides(profile))
 	_t.check("unlocked override code toggles OFF", page.press_override("code_glass_rail") and MetaOptions.active_overrides(profile).is_empty())
 
-	# Escape closes Work Orders cleanly back to title.
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("Esc closes Work Orders back to title", not screens.work_orders_open() and _game.flow.state_name() == "title")
@@ -195,7 +178,6 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 
-	# Fresh profile shows zero W2/W3 act cards; unlocking W2/W3 surfaces Act II & Act III strips.
 	screens.toggle_achievements()
 	await _frames(2)
 	var ach = screens.achievements_page()
@@ -208,14 +190,12 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 	_t.check("AchievementsPage surfaces Act II and Act III strips once unlocked",
 		ach.world_act_cards.has(2) and ach.world_act_cards.has(3))
 
-	# O from Achievements jumps straight into Work Orders.
 	Push.key(root, KEY_O)
 	await _frames(2)
 	_t.check("O from Achievements opens Work Orders", screens.work_orders_open() and not screens.achievements_open())
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 
-	# Camp Hub walk: dispatch (camp_shift_board) and logbook (camp_tarp) stations reachable.
 	_game.screen_key(KEY_K)
 	await _frames(3)
 	var hub = _game.camp_hub
@@ -246,7 +226,6 @@ func _check_pilot_alt_loadouts_and_briefing() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 
-	# Unlock Sable's alt loadout (brindle_mark_sable -> alt_sable_crater).
 	profile.earn("brindle_mark_sable", 300.0)
 	_game.flow.press_start()
 	await _frames(3)
@@ -259,11 +238,9 @@ func _check_pilot_alt_loadouts_and_briefing() -> void:
 	var kit_keys := ClassKit.card_keys_for(sable.def, profile)
 	var smash_swapped := kit_keys.any(func(k): return String(k.get("ability", "")) == "crater_slam" and bool(k.get("swapped", false)))
 	_t.check("ClassKit.card_keys_for reflects crater_slam swap", smash_swapped)
-	# Cycle back to Stock kit cleanly.
 	var back_stock: String = sable.cycle_alt_loadout()
 	_t.eq("second cycle returns to Stock kit", back_stock, "")
 
-	# Verify StartPickCard renders active override codes when armed.
 	MetaOptions.toggle_override(profile, "code_glass_rail")
 	_game.flow.choose_class(0)
 	await _frames(4)
@@ -283,7 +260,6 @@ func _check_logbook_story_surfaces() -> void:
 	var profile = _game.ctx.profile
 	var codex = _game.ctx.codex
 
-	# Fresh-ish Patch secrecy check on Logbook.
 	Push.key(root, KEY_L)
 	await _frames(2)
 	_t.check("L on title opens Logbook", screens.logbook_open())
@@ -291,11 +267,9 @@ func _check_logbook_story_surfaces() -> void:
 	_t.eq("Logbook opens on entries tab", lb.active_tab, "entries")
 	_t.check("Entries tab populates rows", lb.rows.size() > 0)
 
-	# Crew Arcs tab: Patch hidden before ch1 punches; stays "Unsigned" after ch1 until wo_patch_2.
 	lb.show_tab("arcs")
 	await _frames(1)
 	_t.check("Crew Arcs hides Patch card before ch1 punches", not lb.arc_rows.has("patch") and lb.arc_rows.size() == 7)
-	# Punch patch.ch1 -> Patch card appears, still labeled "Unsigned" before wo_patch_2!
 	codex.mark_known("patch.rogue.w1")
 	PilotStory.record_overtime("pylon_engineer", 2, profile)
 	lb.show_tab("arcs")
@@ -308,7 +282,6 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Crew Arc detail reads real overtime rung and non-empty open chapter lead",
 		lb.detail.text.contains("Overtime rung 2") and lb.detail.text.contains("Next lead"))
 
-	# Chemistry tab: all 15 pairs rendered + synthesis margin updates live.
 	lb.show_tab("pairs")
 	await _frames(1)
 	_t.eq("Chemistry tab renders all 15 pairs", lb.pair_rows.size(), 15)
@@ -321,7 +294,6 @@ func _check_logbook_story_surfaces() -> void:
 	lb.open_pair("rivet_sable")
 	_t.check("Chemistry synthesis margin flips confirmed on linked discovery", lb.detail.text.contains("confirmed in the field"))
 
-	# Wire Trail tab: progressive spoiler gating + real "log" body text.
 	lb.show_tab("trail")
 	await _frames(1)
 	_t.check("Wire Trail reveals w1 wire after rogue w1 and keeps w2 wire hidden",
@@ -330,7 +302,6 @@ func _check_logbook_story_surfaces() -> void:
 	_t.check("Logged Wire Trail node renders PilotStory PATCH_TRAIL log body",
 		lb.detail.text.contains("insulated shears"), lb.detail.text)
 
-	# Foreman Ledger tab: dormant < 3 runs (never leaks unearned memos), active axis >= 3 runs with real total_runs & axis names.
 	lb.show_tab("foreman")
 	await _frames(1)
 	_t.check("Foreman Ledger reads dormant on < 3 runs", lb.detail.text.contains("DORMANT"))
@@ -352,14 +323,13 @@ func _check_logbook_story_surfaces() -> void:
 
 func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	_game.flow.press_start()
-	_game.flow.choose_class(1) # Rivet
+	_game.flow.choose_class(1)
 	await _physics(6)
 	var run = _game.ctx.run
 	var hud = _game.hud
 	var ws = _game.get_node("Workshop")
 	var shop = _game.build.shop
 
-	# 1. Wordless 9-item ConsumableSlot carousel + W50 armed indicators.
 	run.clear_consumables()
 	run.expand_consumable_belt(2)
 	run.add_consumable(Consumables.SCRAP_DICE)
@@ -370,7 +340,6 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	var labels: Array = slot.find_children("*", "Label", true, false)
 	_t.check("2-slot ConsumableSlot carousel widens cleanly with zero Label nodes",
 		slot.showing() and labels.is_empty() and slot.size.x > slot.SLOT_SIZE.x and slot.held_ids().size() == 2)
-	# Armed state keeps slot showing after popping Carbon Tape even when belt empties.
 	run.clear_consumables()
 	Consumables.fire_w50(Consumables.DUPLICATOR_SPOOL, _game.ctx, _game.ctx.spawner, Vector3.ZERO)
 	await _frames(2)
@@ -380,7 +349,6 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	await _frames(2)
 	_t.check("ConsumableSlot hides again once empty and disarmed", not slot.showing())
 
-	# 2. Progress -> HUD work_order_changed & story_chapter_punched listeners.
 	_game.progress.work_order_changed.emit("wo_moss_1", "completed", {"license_tier": 1, "new_license_tiers": [1]})
 	_game.progress.story_chapter_punched.emit("moss", 1, "moss.ch1")
 	await _frames(2)
@@ -388,7 +356,6 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	_t.check("HUD listens to work_order_changed and story_chapter_punched", waiting.size() >= 1, str(waiting))
 	hud.clear_achievement_toasts()
 
-	# 3. Shop Counter W47-W50 faces: Stock (Tri-Terminal + Consumables + Belt) & Fab (Scrapper + Press).
 	ws.armed = true
 	shop.enter()
 	run.cogs = 600
@@ -398,7 +365,6 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	ws.open_counter()
 	await _frames(3)
 
-	# Switch to "stock" face.
 	ws.counter.set_face("stock")
 	await _frames(2)
 	var tri0 = ws.counter.tile_for("tri", 0)
@@ -406,17 +372,14 @@ func _check_hud_consumable_carousel_and_shop_faces() -> void:
 	var belt_tile = ws.counter.tile_for("belt", 0)
 	_t.check("Shop stock face shows Tri-Terminal, Consumables, and Pocket Belt (no un-wired contract tiles)",
 		tri0 != null and cons0 != null and belt_tile != null and ws.counter.tile_for("contract_overtime", 0) == null)
-	# Buy 1 Tri-Terminal choice -> locks remaining 2.
 	ws.counter.press(tri0)
 	await _frames(1)
 	_t.check("buying Tri-Terminal tile closes terminal", shop.tri_terminal_closed and ws.counter.tile_for("tri", 1).state() == "sold")
-	# Buy a Pocket Consumable.
 	var cons_before: int = run.consumables.size()
 	ws.counter.press(ws.counter.tile_for("consumable", 0))
 	await _frames(1)
 	_t.eq("buying consumable tile adds cartridge to belt", run.consumables.size(), cons_before + 1)
 
-	# Switch to "fab" face: Scrapper + Part Press.
 	ws.counter.set_face("fab")
 	await _frames(2)
 	var readout := []
@@ -455,8 +418,6 @@ func _check_settings_and_callers_and_slop_guards() -> void:
 		and not tile.look_of("dig_crew").is_empty() and not tile.look_of("crown_watch").is_empty())
 	tile.free()
 
-	# Ruling ek & §13 guards: WorkOrdersPage and LogbookPage never reference PAID or Palette.KINDNESS,
-	# and WorkOrdersPage resolves option payouts (e.g. wo_patch_1).
 	var wo_tmp := WorkOrdersPage.new()
 	_t.check("WorkOrdersPage _pay_words handles option payouts",
 		wo_tmp._pay_words({"option": "pocket_key"}).contains("Opens "))

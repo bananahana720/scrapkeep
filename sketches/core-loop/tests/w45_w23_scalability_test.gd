@@ -1,19 +1,5 @@
 extends SceneTree
 
-# Wave 45 Unit P5: World 1 + Worlds 2/3 scalability hardening checks.
-# Verifies:
-#   1. PartOffers.slot_weights() gives strictly > 0.0 draw weight to every admitted World 1 common/uncommon
-#      and rare item (including off-kit items: backwash, second_bell, long_leash, focus_lens,
-#      live_line, tracer_round), preserves KIT_SHARE (0.70), handles every empty-group branch and
-#      NEUTRAL_REPEAT_CAP cleanly, and scopes NEUTRAL_WEAPON_EASE to shelf only (never crushing
-#      Rivet's rare-slot weapon parts in rest). Includes live roll and computed zero-rest controls.
-#   2. ChallengeDials stages 3-6 inherit the stage 2 ruling-cu baseline (rolling regen, shell cover,
-#      lobber lead, chaser speed, pack lead + cruise fade, boil stall) without altering stages 1-2;
-#      planted control restores [1,1,0,0,0,0] and confirms stage 3 regresses to stationary healing.
-#   3. Elements.BOSS_KINDS and elite_rules cover W2/W3 bosses ("waking", "mind") while regular mobs
-#      stay false (planted control); Panels.drop_row() and NO_DROP_KINDS handle worlds 1-3 and
-#      out-of-range worlds cleanly through Dropper.chance().
-
 const Parts := preload("res://src/build/parts.gd")
 const PartOffers := preload("res://src/build/part_offers.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -83,9 +69,6 @@ func _check_rest_weights() -> void:
 		for id in OFF_KIT_SIX:
 			var w := float(weights.get(id, 0.0))
 			_t.check("%s draws %s with weight > 0" % [pilot, id], w > 0.0, "%.6f" % w)
-	# Live draw check + 1-slot RNG budget + computed control: over 1200 seeded gate (2-slot) and
-	# single-slot (fabricator/pocket) draws for runner_gunner, off-kit items land in rolled picks,
-	# and a 1-slot listed roll spends exactly two rng draws (rarity + pick) even when picking rest.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4505
 	var gate_hits := 0
@@ -133,47 +116,39 @@ func _check_slot_weight_invariants() -> void:
 	_t.check("precondition: runner_gunner common pool populates all four groups",
 		not moving_ids.is_empty() and still_ids.size() >= 3 and not shelf_ids.is_empty() and not rest_ids.is_empty())
 
-	# 1. Empty moving: still absorbs moving, kit stays 0.70, rest keeps its slice.
 	var no_moving: Dictionary = PartOffers.slot_weights("common", pilot, still_ids + shelf_ids + rest_ids, {}, {}, Parts.offer_ops())["weights"]
 	var m_no_moving := _group_mass(pilot, no_moving)
 	_t.near("empty moving: still absorbs moving to KIT_SHARE", m_no_moving["still"], PartOffers.KIT_SHARE, 0.0001)
 	_t.near("empty moving: rest keeps its slice", m_no_moving["rest"], (1.0 - PartOffers.KIT_SHARE) * PartOffers.REST_OF_NEUTRAL, 0.0001)
 
-	# 2. Empty still with shelf + rest: shelf absorbs still (and moving stays at MOVEMENT_SHARE).
 	var no_still: Dictionary = PartOffers.slot_weights("common", pilot, moving_ids + shelf_ids + rest_ids, {}, {}, Parts.offer_ops())["weights"]
 	var m_no_still := _group_mass(pilot, no_still)
 	_t.near("empty still (with shelf): moving stays capped at MOVEMENT_SHARE", m_no_still["moving"], PartOffers.MOVEMENT_SHARE, 0.0001)
 	_t.near("empty still (with shelf): rest keeps its slice", m_no_still["rest"], (1.0 - PartOffers.KIT_SHARE) * PartOffers.REST_OF_NEUTRAL, 0.0001)
 	_t.near("empty still (with shelf): total sums to 1.0", m_no_still["kit"] + m_no_still["shelf"] + m_no_still["rest"], 1.0, 0.0001)
 
-	# 3. Empty still AND empty shelf, non-empty rest: rest absorbs everything except moving.
 	var only_moving_rest: Dictionary = PartOffers.slot_weights("common", pilot, moving_ids + rest_ids, {}, {}, Parts.offer_ops())["weights"]
 	var m_mr := _group_mass(pilot, only_moving_rest)
 	_t.near("empty still+shelf: moving keeps MOVEMENT_SHARE", m_mr["moving"], PartOffers.MOVEMENT_SHARE, 0.0001)
 	_t.near("empty still+shelf: rest absorbs remaining 1 - MOVEMENT_SHARE", m_mr["rest"], 1.0 - PartOffers.MOVEMENT_SHARE, 0.0001)
 
-	# 4. Empty shelf with non-empty still + rest (rare-like shape): still absorbs shelf, rest keeps rest_share.
 	var no_shelf: Dictionary = PartOffers.slot_weights("common", pilot, moving_ids + still_ids + rest_ids, {}, {}, Parts.offer_ops())["weights"]
 	var m_ns := _group_mass(pilot, no_shelf)
 	var rest_slice: float = (1.0 - PartOffers.KIT_SHARE) * PartOffers.REST_OF_NEUTRAL
 	_t.near("empty shelf (uncapped still): kit absorbs shelf to 1 - rest_slice", m_ns["kit"], 1.0 - rest_slice, 0.0001)
 	_t.near("empty shelf (uncapped still): rest keeps rest_slice", m_ns["rest"], rest_slice, 0.0001)
 
-	# 5. Only moving non-empty: moving absorbs all share and each item caps at KIT_PART_CAP.
 	var only_moving: Dictionary = PartOffers.slot_weights("common", pilot, moving_ids, {}, {}, Parts.offer_ops())["weights"]
 	var want_moving_mass := minf(1.0, moving_ids.size() * PartOffers.KIT_PART_CAP)
 	_t.near("only moving non-empty: moving absorbs share up to KIT_PART_CAP per item",
 		_group_mass(pilot, only_moving)["moving"], want_moving_mass, 0.0001)
 
-	# 6. Empty pool: returns empty candidates and weights.
 	_t.eq("empty pool returns empty slot", PartOffers.slot_weights("common", pilot, [], {}, {}, Parts.offer_ops()), {"candidates": [], "weights": {}})
 
-	# 7. KIT_PART_CAP overflow: a 1-item still kit caps at KIT_PART_CAP and spills excess to shelf.
 	var capped_still: Dictionary = PartOffers.slot_weights("common", pilot, [still_ids[0]] + shelf_ids + rest_ids, {}, {}, Parts.offer_ops())["weights"]
 	_t.near("1-item still kit is clamped to KIT_PART_CAP", float(capped_still[still_ids[0]]), PartOffers.KIT_PART_CAP, 0.0001)
 	_t.near("cap overflow flows to shelf before rest", _group_mass(pilot, capped_still)["rest"], rest_slice, 0.0001)
 
-	# 8. Repeat cap behavior: a shelf item at NEUTRAL_REPEAT_CAP is excluded; a rest item is only dampened.
 	var offered := {}
 	offered[shelf_ids[0]] = PartOffers.NEUTRAL_REPEAT_CAP
 	offered[rest_ids[0]] = PartOffers.NEUTRAL_REPEAT_CAP
@@ -182,7 +157,6 @@ func _check_slot_weight_invariants() -> void:
 	_t.check("rest item at NEUTRAL_REPEAT_CAP remains drawable with dampened weight",
 		capped_slot.has(rest_ids[0]) and float(capped_slot[rest_ids[0]]) > 0.0
 		and float(capped_slot[rest_ids[0]]) < float(capped_slot[rest_ids[1]]))
-	# Capping every shelf item empties shelf cleanly; total stays 1.0 and rest stays positive.
 	var all_shelf_capped := {}
 	for id in shelf_ids:
 		all_shelf_capped[id] = PartOffers.NEUTRAL_REPEAT_CAP
@@ -196,8 +170,6 @@ func _check_slot_weight_invariants() -> void:
 
 func _check_rivet_weapon_ease_scoping() -> void:
 	Synergies.set_table(AlphaDefs)
-	# On Rivet's common slot (shelf present): NEUTRAL_WEAPON_EASE eases off-kit weapon items so
-	# Rivet's declared movement + skill pair stays ahead of weapon.
 	var c_pool: Array = Parts.offer_pool("runner_gunner", ["common"])
 	var c_weights: Dictionary = PartOffers.slot_weights("common", "runner_gunner", c_pool, {}, {}, Parts.offer_ops())["weights"]
 	var shelf_weapon := float(c_weights["hot_rivets"])
@@ -209,9 +181,6 @@ func _check_rivet_weapon_ease_scoping() -> void:
 	_t.near("Rivet common rest weapon is eased by NEUTRAL_WEAPON_EASE while shelf is non-empty",
 		rest_weapon / rest_skill, PartOffers.NEUTRAL_WEAPON_EASE, 0.0001)
 
-	# On Rivet's rare slot (shelf empty, rest receives KIT_PART_CAP overflow): NEUTRAL_WEAPON_EASE
-	# does NOT apply to rest, so rare weapon parts keep equal per-item weight with non-weapon rare
-	# rest parts and Rivet's rare weapon share is never crushed down to ~7%.
 	var r_pool: Array = Parts.offer_pool("runner_gunner", ["rare"])
 	var r_weights: Dictionary = PartOffers.slot_weights("rare", "runner_gunner", r_pool, {}, {}, Parts.offer_ops())["weights"]
 	var rare_weapon_rest := float(r_weights["sunforged_core"])
@@ -229,7 +198,6 @@ func _check_rivet_weapon_ease_scoping() -> void:
 
 func _check_challenge_dials_w23() -> void:
 	ChallengeDials.reset()
-	# World 1 stages 1-2 values stay exact to the thousandth.
 	var w1_pins := {
 		"pilot.regen_rolling_by_stage": [1.0, 1.0],
 		"hazard.shell_cover_by_stage": [1.0, 1.0],
@@ -252,7 +220,6 @@ func _check_challenge_dials_w23() -> void:
 		var want: Array = w1_pins[key]
 		_t.near("W1 stage 1 pin %s" % key, float(arr[0]), float(want[0]), 0.0001)
 		_t.near("W1 stage 2 pin %s" % key, float(arr[1]), float(want[1]), 0.0001)
-	# Stages 3-6 inherit the stage 2 ruling-cu baseline (never regressing below stage 2).
 	var inherited := [
 		"pilot.regen_rolling_by_stage",
 		"hazard.shell_cover_by_stage",
@@ -266,7 +233,6 @@ func _check_challenge_dials_w23() -> void:
 		var arr: Array = ChallengeDials.value(key)
 		for stage in range(3, 7):
 			_t.near("%s stage %d inherits stage 2 baseline" % [key, stage], float(arr[stage - 1]), float(arr[1]), 0.0001)
-	# Live consumers on stages 3-6 read the inherited ruling-cu rules.
 	var run := RunState.new()
 	for stage in range(3, 7):
 		run.stage = stage
@@ -275,7 +241,6 @@ func _check_challenge_dials_w23() -> void:
 		var crew := PackPressure.crew_row(stage)
 		_t.near("stage %d PackPressure lead stays 0.5" % stage, float(crew["lead"]), 0.5, 0.0001)
 		_t.near("stage %d PackPressure lead_cruise stays 0.0" % stage, float(crew["lead_cruise"]), 0.0, 0.0001)
-	# Planted control: restoring the old W1-only [1, 1, 0, 0, 0, 0] flips stage 3 back to stationary healing.
 	ChallengeDials.set_overrides({"pilot.regen_rolling_by_stage": [1.0, 1.0, 0.0, 0.0, 0.0, 0.0]})
 	run.stage = 3
 	_t.check("planted control: W1-only regen array drops stage 3 back to stationary healing", not run.regen_needs_roll())
@@ -288,10 +253,8 @@ func _check_boss_immunity_and_panels() -> void:
 	_t.check("Elements.elite_rules('waking', false) is true", Elements.elite_rules("waking", false))
 	_t.check("Elements.elite_rules('mind', false) is true", Elements.elite_rules("mind", false))
 	_t.check("Elements.elite_rules('brindle', false) stays true", Elements.elite_rules("brindle", false))
-	# Planted control: a regular mob with elite=false is not immune, while elite=true is.
 	_t.check("planted control: Elements.elite_rules('chaser', false) is false", not Elements.elite_rules("chaser", false))
 	_t.check("planted control: Elements.elite_rules('chaser', true) is true", Elements.elite_rules("chaser", true))
-	# Panels multi-world safety through Dropper.chance() and Panels.drop_row().
 	var dropper = Panels.Dropper.new()
 	dropper.world = 1
 	_t.near("Dropper world 1 base chance untouched", dropper.chance(false, 1.0, false), 0.32, 0.00001)

@@ -1,14 +1,5 @@
 extends SceneTree
 
-# W50-ISAAC-ECONOMY comprehensive verification suite:
-# 1. RoR2 Scrapper + Part Press (3D Printer) + Tri-Terminal multi-choice bay shelves
-# 2. RoR2 Challenge Stake stacking (bounded cap, +1 Warden roll/stack, zero HP inflation) + W2/W3 Quick Breaks
-# 3. 4-Element Chemistry ("heat": Steam Cloud, Flash Melt, heat+frost, heat+arc)
-# 4. 2 new physical F-key Actives (slag_mortar, magnet_sling; ActiveDefs.ROWS 6 -> 8)
-# 5. 3 new Isaac Consumables (scrap_dice, duplicator_spool, overload_fuse; 6 -> 9) + Trade Counter contracts
-# 6. 4th SPIL-9 Companion family (SALVAGE_MAGNET: cog_scoop & cartridge_caddy)
-# Plus planted negative controls for every bound and anti-duping guard.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -53,7 +44,7 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_game.flow.press_start()
-	_game.flow.choose_class(1) # Rivet
+	_game.flow.choose_class(1)
 	await _sim(6)
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build
@@ -70,22 +61,19 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# ---- 1. Scrapper + Part Press + Tri-Terminal ------------------------------------------
-
 func _check_scrapper_press_and_tri_terminal() -> void:
 	var run = _game.ctx.run
 	var shop: Shop = _build.shop
 	run.reset_ingots()
 	run.parts.clear()
 
-	# Planted negative control: empty inventory & welded/relic parts cannot be scrapped or pressed.
 	var empty_scrap := Fabricators.scrap_part(run, "hot_rivets", _build)
 	var empty_press := Fabricators.press_part(run, "hot_rivets", null, _build)
 	_t.check("planted: empty scrapper refuses cleanly without crash", not bool(empty_scrap["ok"]) and empty_scrap["reason"] == "empty")
 	_t.check("planted: empty press refuses cleanly without fuel", not bool(empty_press["ok"]) and empty_press["reason"] == "no_fuel")
 
-	run.add_part("cross_split", "test") # pattern part (welded)
-	run.add_part("spare_frame", "test") # relic
+	run.add_part("cross_split", "test")
+	run.add_part("spare_frame", "test")
 	var welded_scrap := Fabricators.scrap_part(run, "cross_split", _build)
 	var relic_scrap := Fabricators.scrap_part(run, "spare_frame", _build)
 	_t.check("planted: welded pattern part and relic refuse scrapping",
@@ -93,7 +81,6 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 		and not bool(relic_scrap["ok"]) and relic_scrap["reason"] == "welded"
 		and run.ingot_count(1) == 0 and run.ingot_count(2) == 0 and run.ingot_count(3) == 0)
 
-	# Scrap an ordinary tier-1 part into a Common Scrap Ingot, then press a guaranteed duplicate.
 	run.add_part("hot_rivets", "test")
 	run.add_part("light_frame", "test")
 	var t1 := Fabricators.tier_of("light_frame", run)
@@ -102,14 +89,12 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 		bool(scrapped["ok"]) and not run.parts.has("light_frame")
 		and int(scrapped["tier"]) == t1 and run.ingot_count(t1) == 1)
 
-	# Press using matching-tier ingot first.
 	var hr_before: int = run.parts.count("hot_rivets")
 	var pressed_ingot := Fabricators.press_part(run, "hot_rivets", null, _build)
 	_t.check("part press spends matching-tier ingot first for guaranteed duplicate stack",
 		bool(pressed_ingot["ok"]) and pressed_ingot["paid_kind"] == "ingot"
 		and run.ingot_count(t1) == 0 and run.parts.count("hot_rivets") == hr_before + 1)
 
-	# Press fallback: sacrifices a random held same-tier ordinary part (never target itself).
 	run.add_part("light_frame", "test")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
@@ -119,12 +104,10 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 		and pressed_part["sacrificed"] == "light_frame" and not run.parts.has("light_frame")
 		and run.parts.count("hot_rivets") == hr_before + 2)
 
-	# Planted negative control: anti-duping refuses self-sacrifice when only target copies remain.
 	var no_self_dupe := Fabricators.press_part(run, "hot_rivets", rng, _build)
 	_t.check("planted: part press refuses self-sacrifice or capped stack (anti-dupe)",
 		not bool(no_self_dupe["ok"]) and no_self_dupe["reason"] in ["no_fuel", "capped"])
 
-	# Save safety: ingots doc round-trip & malformed doc rejection.
 	run.add_part("light_frame", "test")
 	Fabricators.scrap_part(run, "light_frame", _build)
 	var doc: Dictionary = run.ingots_to_doc()
@@ -133,7 +116,6 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	run.reset_ingots()
 	_t.check("ingot doc round-trip restores counts", run.ingots_from_doc(doc) and run.ingot_count(t1) == 1)
 
-	# World Part Press station node + Bay Tri-Terminal multi-choice shelf.
 	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame", run)
 	var use_res: Dictionary = _build.fabricators.use_press(press_station, run, rng, _build)
 	_t.check("world part press node mints target and increments uses",
@@ -152,8 +134,6 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	_t.check("shop rewind restores tri-terminal open state", not shop.tri_terminal_closed and shop.tri_terminal_offers().size() == 3)
 	shop.leave()
 
-
-# ---- 2. Challenge Stake Stacking + W2/W3 Quick Breaks ---------------------------------
 
 func _check_challenge_stakes_and_quick_breaks() -> void:
 	var run = _game.ctx.run
@@ -182,13 +162,11 @@ func _check_challenge_stakes_and_quick_breaks() -> void:
 	next.begin(run.class_def)
 	_t.eq("begin() clears the challenge stakes", StakeDevices.challenge_stacks(next), 0)
 
-	# Advancing stage resets per-stage challenge stakes.
 	var prev_stage: int = run.stage
 	run.stage = prev_stage + 1
 	_t.eq("stage transition clears prior stage's challenge stakes", StakeDevices.challenge_stacks(run), 0)
 	run.stage = prev_stage
 
-	# W2 & W3 Quick Breaks in RunClock.
 	_t.eq("QUICK_BREAK_SECONDS filled for W1/W2/W3", RunClock.QUICK_BREAK_SECONDS, [30.0, 20.0, 28.0, 24.0, 26.0, 22.0])
 	var clock := RunClock.new()
 	for s in range(1, 7):
@@ -210,8 +188,6 @@ func _check_challenge_stakes_and_quick_breaks() -> void:
 	clock.warden_broken()
 	_t.check("planted: out-of-range stage 7 never pays quick break", not clock.quick_break())
 
-
-# ---- 3. 4-Element Chemistry ("heat") --------------------------------------------------
 
 func _check_four_element_chemistry() -> void:
 	_game.ctx.run.parts.clear()
@@ -235,7 +211,6 @@ func _check_four_element_chemistry() -> void:
 			return {"surface_y": water_y}
 		return {})
 
-	# heat:water -> Steam Cloud (scald burst + thermal updraft lift, item_proc).
 	var inside_e = _combat.spawn_enemy("chaser", base_at + Vector3(2.0, 0.0, 0.0))
 	var outside_e = _combat.spawn_enemy("chaser", base_at + Vector3(14.0, 0.0, 0.0))
 	inside_e.hp = 500.0
@@ -253,7 +228,6 @@ func _check_four_element_chemistry() -> void:
 		and field.steam_cloud_count() == 1 and int(field.steam_clouds()[0]["lifts"]) >= 1
 		and inside_e.hp < 500.0 and is_equal_approx(outside_e.hp, 500.0))
 
-	# heat:ice -> Flash Melt (explosive steam-shatter nova, committed geometry, item_proc).
 	var melt_spot := base_at + Vector3(0.0, 0.0, 10.0)
 	field.apply("frost", melt_spot, "test")
 	_t.check("frost freezes water into ice slab for Flash Melt test", field.slab_count() >= 1)
@@ -270,7 +244,6 @@ func _check_four_element_chemistry() -> void:
 		melt_res.get("behaviour") == "flash_melt" and melt_res.get("source") == "item_proc"
 		and int(melt_res.get("melted", 0)) >= 1 and melt_in.hp < 500.0 and is_equal_approx(melt_out.hp, 500.0))
 
-	# SG2 fusions: heat+frost (burst) & heat+arc (sustained, elite <= 10%), both orders identical.
 	var f_hf_a := Elements.fuse("heat", "frost")
 	var f_hf_b := Elements.fuse("frost", "heat")
 	var f_ha_a := Elements.fuse("heat", "arc")
@@ -313,8 +286,6 @@ func _check_four_element_chemistry() -> void:
 	await _sim(2)
 
 
-# ---- 4. 2 New Physical F-Key Actives (6 -> 8) -----------------------------------------
-
 func _check_new_actives() -> void:
 	_t.eq("ActiveDefs.ROWS expanded from 6 to 8", ActiveDefs.ROWS.size(), 8)
 	_t.check("slag_mortar and magnet_sling registered with expected makers",
@@ -325,7 +296,6 @@ func _check_new_actives() -> void:
 	var rack = _combat.actives
 	var ball_at: Vector3 = _player.ball_position()
 
-	# Test slag_mortar: committed heat zone + Destructibles.on_blast(..., 1) breaks Tier 2 at Heft I.
 	var dest := Destructibles.new()
 	var wall_at := ball_at + Vector3(0.0, 0.5, -5.0)
 	dest.build([{"id": "slag_tier2_wall", "tier": 2, "at": wall_at, "size": Vector3(2.0, 2.0, 2.0)}],
@@ -351,7 +321,6 @@ func _check_new_actives() -> void:
 	if is_instance_valid(slag_e):
 		slag_e.queue_free()
 
-	# Test magnet_sling: cluster-pull anchor buoy pulls enemies inward before item_proc snap.
 	var drop := func(dx: float, dz: float) -> Vector3:
 		return _game.ctx.terrain.drop_point(ball_at.x + dx, ball_at.z + dz, 1.0)
 	var mag_a = _combat.spawn_enemy("chaser", drop.call(0.0, -7.0))
@@ -375,8 +344,6 @@ func _check_new_actives() -> void:
 	await _sim(2)
 
 
-# ---- 5. 3 New Isaac Consumables (6 -> 9) + Deeper Trade Counters ----------------------
-
 func _check_isaac_consumables_and_trade_contracts() -> void:
 	var run = _game.ctx.run
 	_combat.consumables.reset()
@@ -386,7 +353,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	_t.check("Consumables expanded to 9 total while base ORDER stays 6",
 		Consumables.ORDER.size() == 6 and Consumables.all_order().size() == 9 and Consumables.all_rows().size() == 9)
 
-	# 5a. scrap_dice (Foreman's Audit Die): rerolls shop offers to same-or-higher tier at 0 cog / 0 reroll cost.
 	var shop: Shop = _build.shop
 	shop.enter()
 	var rerolls_before: int = shop.rerolls_left
@@ -404,7 +370,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 		and shop.rerolls_left == rerolls_before and run.cogs == cogs_before)
 	shop.leave()
 
-	# 5b. duplicator_spool (Carbon Tape): clones next pickup/core/consumable strictly ONCE within 12 s.
 	run.clear_consumables()
 	run.bonus_cores = 0
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
@@ -418,7 +383,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 		bool(first_clone["cloned"]) and not bool(second_clone["cloned"]) and not Consumables.duplicator_armed(run)
 		and run.bonus_cores == 1)
 
-	# Planted negative control: expired duplicator window (> 12 s) clones nothing.
 	run.add_consumable(Consumables.DUPLICATOR_SPOOL)
 	_combat.consumables.use_consumable()
 	Consumables.step_w50(_game.ctx, 12.5)
@@ -426,7 +390,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	_t.check("planted: expired duplicator_spool window clones nothing",
 		not Consumables.duplicator_armed(run) and not bool(expired_clone["cloned"]) and run.bonus_cores == 1)
 
-	# 5c. overload_fuse (Breaker Fuse): next Active echoes strictly ONCE at 0.75x (item_proc).
 	var rack = _combat.actives
 	rack.rack("magnet_sling", true)
 	rack.charges = 2
@@ -441,7 +404,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	_t.check("overload_fuse echoes Active strictly once (2nd Active press does NOT echo)",
 		after_first_echo == echo_before + 1 and after_second_press == after_first_echo and not Consumables.overload_armed(run))
 
-	# Ultimate echo path + planted single-echo bound.
 	var ult_e = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(3.0, 0.0, 0.0))
 	ult_e.hp = 500.0
 	ult_e.max_hp = 500.0
@@ -456,7 +418,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	if is_instance_valid(ult_e):
 		ult_e.queue_free()
 
-	# 5d. Deeper Trade Counter contracts: Overtime Contract & Salvage Auction.
 	_t.eq("two new analog Trade Counter contracts registered", TradePockets.contract_ids(), ["overtime_contract", "salvage_auction"])
 	var cogs_pre: int = run.cogs
 	var sign_res := TradePockets.sign_overtime_contract(run)
@@ -466,7 +427,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 		bool(sign_res["ok"]) and bool(win_res["ok"]) and bool(win_res["won"])
 		and run.cogs == cogs_pre + 140 and not bool(double_settle["ok"]) and double_settle["reason"] == "already_settled")
 
-	# Salvage Auction: low bid refused; valid bid spends cogs & awards part.
 	run.add_cogs(200)
 	var cogs_auc_pre: int = run.cogs
 	var low_bid := TradePockets.bid_salvage_auction(run, 10)
@@ -477,8 +437,6 @@ func _check_isaac_consumables_and_trade_contracts() -> void:
 	_t.check("Salvage Auction spends bid and grants part",
 		bool(good_bid["ok"]) and run.cogs == cogs_auc_pre - 100 and run.parts.size() == parts_pre + 1 and Parts.def(String(good_bid["part_id"])) != null)
 
-
-# ---- 6. 4th SPIL-9 Companion Family (SALVAGE_MAGNET) ----------------------------------
 
 func _check_salvage_magnet_companion() -> void:
 	_t.check("Companion has 4 families, 8 pieces, clean validate() and validate_drivers()",
@@ -496,7 +454,6 @@ func _check_salvage_magnet_companion() -> void:
 	var rt := Companion.new()
 	_t.check("SALVAGE_MAGNET companion round-trips cleanly", rt.from_dict(doc) and rt.sockets == c.sockets)
 
-	# cog_scoop: wider vacuum scale when seated (1.0 when unseated) + streak cog drip bounded per stage.
 	var run = _game.ctx.run
 	run.companion = {}
 	_t.near("planted: unseated cog_scoop keeps 1.0 vacuum scale", Companion.vacuum_scale(run.companion), 1.0)
@@ -511,7 +468,6 @@ func _check_salvage_magnet_companion() -> void:
 		Companion.on_salvage_kill(run)
 	_t.eq("planted: cog_scoop drip respects per-stage cap", run.cogs - cogs_start, Companion.COG_SCOOP_STAGE_CAP)
 
-	# cartridge_caddy: prints a random Pocket Consumable every 2 cleared yards, strictly capped at CADDY_STAGE_CAP.
 	c.unassemble()
 	c.assemble(["cartridge_caddy", "ram_prow"])
 	run.companion = c.to_dict()

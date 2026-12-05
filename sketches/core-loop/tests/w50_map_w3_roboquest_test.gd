@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Wave 50 (W50-MAP-W3-ROBOQUEST): World 3 (park_islands & park_crown) Roboquest + RoR2 parity verification.
-# Validates schema, bake/graph freshness, 3-district partitions, aerial cables (0-pack cable_rows + contraption_rows
-# kind=cable end clearance), survival arenas, 12 seated destructibles per map, expanded activity rows (including
-# ore_chute_surge's grind-line course), seamless islands -> crown -> mind_sky_deck handover & horizon approach cues,
-# landmark sight, verticality relief & ride edges, and planted failing controls proving every guard can fail.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -395,23 +389,19 @@ func _planted(loaded: Dictionary) -> void:
 	var isles_holes: PackedByteArray = loaded["park_islands"]["holes"]
 	var isles_g = loaded["park_islands"]["graph"]
 
-	# 1. Overlapping district fails partition check.
 	var bad_dist := isles_park.duplicate(true)
 	bad_dist["district_rows"][1]["rect"] = bad_dist["district_rows"][0]["rect"]
 	t.check("planted: overlapping district_rows fails partition check", not _district_errors(bad_dist).is_empty(), str(_district_errors(bad_dist)))
 
-	# 2. Non-empty top-level cable_rows on 0-pack park_islands fails ParkSchema.
 	var bad_cables := isles_park.duplicate(true)
 	bad_cables["cable_rows"] = [{"id": "bogus_lock_cable", "pack": 0, "points": [[0, 0], [0, 50]]}]
 	var cable_errs: Array = ParkSchema.validate(bad_cables)
 	t.check("planted: non-empty cable_rows on 0-pack W3 park fails schema", not cable_errs.is_empty(), ParkSchema.describe(cable_errs))
 
-	# 3. Low cable end (1.0 m above ground) fails CableEndsTest.end_clear.
 	var isles_ground_fn: Callable = ParkGround.ground("park_islands")
 	var low_y: float = float(isles_ground_fn.call(0.0, 0.0)) + 1.0
 	t.check("planted: cable ending 1.0 m above ground fails end_clear", not CableEndsTest.end_clear(Vector3(0.0, low_y, 0.0), isles_ground_fn), "1.0 m < 2.35 m")
 
-	# 4. Bent handovers: each mutation fails its own check and no other.
 	var atlas := {"origin": Vector2.ZERO, "heading_deg": 0.0}
 	var exit_row := {"kind": "launch", "at": Vector2.ZERO, "heading_deg": 0.0, "speed_cruise": 1.0}
 	var clean := {"kind": "land", "at": Vector2(0.0, 120.0), "heading_deg": 0.0, "speed_cruise": 1.0}
@@ -436,12 +426,10 @@ func _planted(loaded: Dictionary) -> void:
 			failed.append("ahead")
 		t.eq("planted: bent handover (%s) fails only its own check" % k, failed, [k])
 
-	# 5. far_card inside play_rect fails outside check.
 	var bad_far := isles_park.duplicate(true)
 	bad_far["approach"]["far_card"]["at"] = [0, 200]
 	t.check("planted: far_card inside play_rect fails approach check", not _approach_far_outside(bad_far), "at [0, 200]")
 
-	# 6. Floating destructible and bad tier fail their checks.
 	var floated: Dictionary = isles_park["destructible_rows"][0].duplicate(true)
 	floated["at"][1] = float(floated["at"][1]) + 2.0
 	t.check("planted: floating destructible (+2.0 m) fails seat check", _seat_error_m(isles_ground, floated) > SEAT_MAX_M, "%.2f m" % _seat_error_m(isles_ground, floated))
@@ -450,7 +438,6 @@ func _planted(loaded: Dictionary) -> void:
 	bad_tier["tier"] = 9
 	t.check("planted: tier-9 destructible fails Destructibles.validate_row", Destructibles.validate_row(bad_tier, {}) != "", Destructibles.validate_row(bad_tier, {}))
 
-	# 7. 300 m wall across park_islands drops landmark sight below 0.85.
 	var walled := isles_ground.duplicate()
 	for j in range(580, 620):
 		for i in 801:
@@ -458,7 +445,6 @@ func _planted(loaded: Dictionary) -> void:
 	var walled_sight: Dictionary = SightTest.measure(isles_park, walled, isles_holes)
 	t.check("planted: 600 m barrier wall drops landmark sight below %.2f" % SIGHT_MIN, float(walled_sight["share"]) < SIGHT_MIN, "%.4f" % float(walled_sight["share"]))
 
-	# 8. Flattened ground fails vertical relief and multi-band spread checks.
 	var flat := PackedFloat32Array()
 	flat.resize(isles_ground.size())
 	flat.fill(10.0)

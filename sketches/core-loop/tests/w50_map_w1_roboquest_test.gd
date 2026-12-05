@@ -1,26 +1,5 @@
 extends SceneTree
 
-# W50-MAP-W1-ROBOQUEST: tightened Roboquest flow + RoR2 vista pins on World 1 (park_dam & park_flume),
-# read from the committed park JSONs, lines.json, bakes and stage graphs (no scene boot).
-#
-# Tightened bars over the base ten-point map standard:
-#   park_dam:
-#     - low height-band (y < 50 m) open-node share >= 0.08 (base floor 0.05; was 0.053)
-#     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
-#     - floor-line rhythm >= 4 switches and longest heavy stretch <= 36.0 s (base 3 / 45 s; was 3 / 41.8 s)
-#     - landmark open sight >= 0.85, line sight >= 0.85, scrap on lines >= 0.30
-#     - existing activity_rows keys intact, off-spine flank routes connected, shortcut destructible present
-#   park_flume:
-#     - line_quiet_share >= 0.30 (base floor 0.25; was 0.255, 0-margin)
-#     - rideable aerial zipline cables (contraption_rows kind=="cable") >= 3 spanning Weir Bobsled,
-#       Trestle Span and Headhouse Overlook with every landing >= 2.35 m over baked ground
-#       (top-level gate-pack cable_rows stays matched to lock_rows.gd)
-#     - >= 10 m vertical climb ride translators >= 5 (base floor 4; was 4, 0-margin)
-#     - authored survival_rows arena holds >= 2 inside play_rect (was 1)
-#     - authored hard-cover sightline bastions (cover=="hard") and destructibles intact
-#
-# Planted controls: each tightened bar has a synthetic failing control that must be caught.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
@@ -169,8 +148,6 @@ static func _flume_bars_ok(quiet_share: float, census: Dictionary, cables: Array
 		and survival_rows.size() >= FLUME_SURVIVAL_MIN
 
 
-# Counts 2 m baked heightfield vertices that plunge > depth_m below BOTH opposite neighbours
-# along X or Z (1-cell razor slits caused by inclusive negative-stamp overlap).
 static func _slit_count(ground: PackedFloat32Array, side: int = GraphTool.BAKE_SIDE, depth_m: float = SLIT_DEPTH_M) -> int:
 	var slits := 0
 	for j in range(1, side - 1):
@@ -193,7 +170,6 @@ static func _min_height(ground: PackedFloat32Array) -> float:
 	return lo
 
 
-# True when a grounded ball (at ground + BALL_GROUND_Y) sits within the cable's 3D grab radius.
 static func _cable_from_reachable(c: Dictionary, ground: Callable) -> bool:
 	var f: Array = c["from"]
 	var gy := float(ground.call(float(f[0]), float(f[2])))
@@ -363,51 +339,42 @@ func _check_flume() -> void:
 
 
 func _planted_controls() -> void:
-	# Plant 1: dam low-band share at old 5.3% (< 8%) fails tightened dam verticality predicate.
 	var low_census := {"height_bands_populated": 3, "band_shares": [0.053, 0.605, 0.342], "ride_climb_rows": 6}
 	var good_rhythm := {"switches": 5, "longest_heavy_s": 19.6}
 	t.check("planted: dam 5.3% low band fails tightened >=8% predicate", not _dam_bars_ok(low_census, good_rhythm))
 
-	# Plant 2: dam 0-margin 4 climb rows fails tightened >=5 predicate.
 	var four_climb_census := {"height_bands_populated": 3, "band_shares": [0.096, 0.562, 0.342], "ride_climb_rows": 4}
 	t.check("planted: dam 4 climb rows fails tightened >=5 predicate", not _dam_bars_ok(four_climb_census, good_rhythm))
 
-	# Plant 3: old dam rhythm (3 switches, 41.8 s heavy) fails tightened >=4 switches / <=36 s predicate.
 	var good_dam_census := {"height_bands_populated": 3, "band_shares": [0.096, 0.562, 0.342], "ride_climb_rows": 6}
 	var old_rhythm := {"switches": 3, "longest_heavy_s": 41.8}
 	t.check("planted: old dam rhythm (3 switches / 41.8 s) fails tightened predicate", not _dam_bars_ok(good_dam_census, old_rhythm))
 
-	# Plant 4: old flume line_quiet_share (0.255 < 0.30) fails tightened breather predicate.
 	var good_flume_census := {"ride_climb_rows": 6}
 	var three_cables := [{"id": "a"}, {"id": "b"}, {"id": "c"}]
 	var two_surv := [{"id": "s1"}, {"id": "s2"}]
 	t.check("planted: flume 0.255 quiet share fails tightened >=0.30 predicate",
 		not _flume_bars_ok(0.255, good_flume_census, three_cables, two_surv))
 
-	# Plant 5: flume with only 1 cable fails >=3 aerial cable predicate, and low cable landing fails clearance.
 	t.check("planted: flume 1 aerial cable fails >=3 predicate",
 		not _flume_bars_ok(0.35, good_flume_census, [{"id": "only_one"}], two_surv))
 	var flat_ground := func(_x: float, _z: float) -> float: return 20.0
 	t.check("planted: cable landing 1.0 m over ground fails CableEnds.end_clear",
 		not CableEnds.end_clear(Vector3(0.0, 21.0, 0.0), flat_ground))
 
-	# Plant 6: flume with only 1 survival row fails >=2 survival arena predicate.
 	t.check("planted: flume 1 survival_rows entry fails >=2 predicate",
 		not _flume_bars_ok(0.35, good_flume_census, three_cables, [{"id": "fields_muster"}]))
 
-	# Plant 7: unregistered recipe in a park copy fails ParkSchema.validate.
 	var bad_park: Dictionary = ParkSchema.read_file("%s/park_dam.json" % PARK_DIR)["data"].duplicate(true)
 	bad_park["park_rows"][0]["recipe"] = "unregistered_w50_placeholder"
 	t.check("planted: unregistered recipe fails ParkSchema.validate", not ParkSchema.validate(bad_park).is_empty())
 
-	# Plant 8: a 2 m heightfield grid with a single 64 m razor slit fails the slit guard.
 	var grid := PackedFloat32Array()
 	grid.resize(25)
 	grid.fill(36.0)
 	grid[12] = -28.0
 	t.check("planted: 64 m 2 m razor crevasse fails slit guard", _slit_count(grid, 5) > 0)
 
-	# Plant 9: a cable with from floating 9.45 m over ground (r=5.0) fails grab-reach guard.
 	var high_from_cable := {"id": "floating", "from": [0.0, 29.45, 0.0], "radius": 5.0}
 	t.check("planted: cable from floating 9.45 m over ground fails grab-reach guard",
 		not _cable_from_reachable(high_from_cable, flat_ground))

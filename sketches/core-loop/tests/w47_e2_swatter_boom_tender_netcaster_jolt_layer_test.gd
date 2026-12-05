@@ -12,19 +12,6 @@ const Netcaster := preload("res://src/combat/netcaster.gd")
 const JoltLayer := preload("res://src/combat/jolt_layer.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W47-E2 verification: conditional 2-attack kits for swatter, boom_tender, netcaster, jolt_layer.
-# Covers:
-# 1. Hard tell floor >= 0.60 s and Palette.HAZARD (#FF5A3C) telegraphs for every secondary attack.
-# 2. AttackBudget + 0.2 s inter-warning gap compliance (all secondaries go through counter.gd).
-# 3. swatter Overhead Sky-Spank (0.75 s tell when jumping Primary / hovering < 7 m) -> air-slam
-#    springboard (+16 m/s launch) + gear stun; grounded fast ball is never hit.
-# 4. boom_tender Buoy Flail Throw (0.75 s tell when >= 2 floats burst) -> cruise-ram return
-#    knocks out Tender for double scrap (10 vs 5).
-# 5. netcaster Snap-Trap Ceiling Drop (0.80 s tell when camping grounded > 1.5 s under active net)
-#    -> smash/boost Conductive Tear triggers 10 m EMP arc stripping nearby Linker/Brute/Jolt/jam.
-# 6. jolt_layer Cable Whip Overload (0.70 s tell when skirting mat rim) -> boost across glowing
-#    wave reverses surge to 1-pop Jolt Layer + 30% Special cooldown refund.
-
 var _t := T.new("w47_e2_swatter_boom_tender_netcaster_jolt_layer_test")
 var _game
 var _ball_at := Vector3.ZERO
@@ -97,7 +84,6 @@ func _test_swatter_sky_spank() -> void:
 	var unit = _game.combat.spawn_enemy("swatter", _game.ctx.terrain.drop_point(at.x, at.z, 1.4))
 	unit.hp = 500.0
 	unit._rest = 0.05
-	# Hover airborne < 7 m above ground inside sweep reach.
 	var hover_pos := _ball_at + Vector3(0.0, 3.0, 0.0)
 	var entered_warn := false
 	for i in 120:
@@ -114,7 +100,6 @@ func _test_swatter_sky_spank() -> void:
 		tele != null and tele.aerial and tele.color.is_equal_approx(Palette.HAZARD),
 		"tele=%s" % [tele])
 	_t.check("swatter Sky-Spank takes AttackBudget slot", unit.is_in_group(AttackBudget.ATTACKING), "in attack_budget")
-	# Wait for LIVE while hovering, then air-slam onto rising paddle.
 	var entered_live := false
 	for i in 120:
 		player.reset_to(hover_pos)
@@ -125,7 +110,6 @@ func _test_swatter_sky_spank() -> void:
 	_t.check("swatter Sky-Spank reaches LIVE after >= 0.75 s",
 		entered_live and unit.sky_spanks >= 1 and unit.last_warn >= Swatter.SKY_WARN - 0.03,
 		"live=%s spanks=%d last_warn=%.3f" % [entered_live, unit.sky_spanks, unit.last_warn])
-	# Air-slam onto rising paddle -> +16 m/s springboard launch + gear stun!
 	player.reset_to(_ball_at + Vector3(2.0, 2.5, 0.0), Vector3(6.0, -8.0, 0.0))
 	player.kit.slamming = true
 	await _frames(3)
@@ -149,7 +133,6 @@ func _test_boom_tender_buoy_throw() -> void:
 	var unit = _game.combat.spawn_enemy("boom_tender", _game.ctx.terrain.drop_point(at.x, at.z, 1.5))
 	var died_scrap := [-1]
 	unit.died.connect(func(_where: Vector3, scrap: int): died_scrap[0] = scrap)
-	# Mark 2 floats burst to arm Buoy Flail Throw.
 	unit.popped[0] = true
 	unit.popped[1] = true
 	unit.pops = 2
@@ -166,7 +149,6 @@ func _test_boom_tender_buoy_throw() -> void:
 	_t.check("boom_tender Buoy Flail Throw enters LIVE after >= 0.75 s",
 		lived and unit.buoy_throws >= 1 and unit.last_warn >= BoomTender.BUOY_WARN - 0.03,
 		"lived=%s throws=%d last_warn=%.3f" % [lived, unit.buoy_throws, unit.last_warn])
-	# Advance a few frames so buoy leaves hull, then cruise-ram into the thrown buoy!
 	await _frames(10)
 	var bpos: Vector3 = unit.buoy_position()
 	var cruise_speed: float = player.tuning.f("cruise")
@@ -191,14 +173,12 @@ func _test_netcaster_ceiling_drop() -> void:
 	var unit = _game.combat.spawn_enemy("netcaster", _game.ctx.terrain.drop_point(at.x, at.z, 1.4))
 	unit.hp = 500.0
 	unit._rest = 0.05
-	# Spawn nearby shield & jam targets within 10 m of ball_at to test Conductive Tear EMP!
 	var brute = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x - 5.0, _ball_at.z, 1.5))
 	brute.hp = 500.0
 	brute.walk_speed = 0.0
 	brute._rest = 99.0
 	var linker = _game.combat.spawn_enemy("linker", _game.ctx.terrain.drop_point(_ball_at.x + 4.0, _ball_at.z + 3.0, 1.5))
 	linker.hp = 500.0
-	# Camp grounded beneath active primary net for > 1.5 s (brake on floor so Dam slope does not roll ball out).
 	player.reset_to(_ball_at)
 	var primed := false
 	for i in 360:
@@ -209,7 +189,6 @@ func _test_netcaster_ceiling_drop() -> void:
 			break
 	_t.check("netcaster primes Snap-Trap Ceiling Drop after camping grounded > 1.5 s", primed,
 		"camp=%.2f primed=%s" % [unit._camp_time, primed])
-	# Wait through normal recovery into Snap-Trap Ceiling Drop WARN.
 	var drop_warn := false
 	for i in 240:
 		player.body().linear_velocity = Vector3.ZERO
@@ -233,7 +212,6 @@ func _test_netcaster_ceiling_drop() -> void:
 	_t.check("netcaster Snap-Trap Ceiling Drop enters LIVE after >= 0.80 s",
 		drop_live and unit.ceiling_drops >= 1 and unit.last_warn >= Netcaster.DROP_WARN - 0.03,
 		"live=%s drops=%d last_warn=%.3f" % [drop_live, unit.ceiling_drops, unit.last_warn])
-	# Apply a jam on player, then smash/boost through dropping net to trigger 10 m EMP arc!
 	player.abilities.jam(2.0)
 	_game.events.slammed.emit(tele.center if tele != null else _ball_at, 1.0, 1.0)
 	await _frames(3)
@@ -256,7 +234,6 @@ func _test_jolt_layer_cable_whip() -> void:
 	unit._rest = 0.05
 	var mat_live := await _step_until(func(): return unit.phase == unit.Phase.LIVE and unit.field != null, 180)
 	_t.check("jolt_layer lays primary mat first", mat_live, "phase=%s" % unit.state_name())
-	# Skirt the mat rim (radius 6.0 -> stand at 5.2 m from mat centre) without hurting spool.
 	var rim_pos: Vector3 = unit.field.centre + Vector3(0.0, 0.0, 5.2)
 	rim_pos.y = _game.ctx.terrain.height(rim_pos.x, rim_pos.z) + 1.05
 	var primed := false
@@ -268,7 +245,6 @@ func _test_jolt_layer_cable_whip() -> void:
 			break
 	_t.check("jolt_layer primes Cable Whip Overload when skirting mat rim", primed,
 		"rim_time=%.2f primed=%s" % [unit._rim_time, primed])
-	# Let current mat finish, wait through recovery into Cable Whip WARN.
 	unit._t = unit.live_seconds
 	var whip_warn := false
 	for i in 320:
@@ -293,14 +269,12 @@ func _test_jolt_layer_cable_whip() -> void:
 	_t.check("jolt_layer Cable Whip enters LIVE after >= 0.70 s",
 		whip_live and unit.cable_whips >= 1 and unit.last_warn >= JoltLayer.WHIP_WARN - 0.03,
 		"live=%s whips=%d last_warn=%.3f" % [whip_live, unit.cable_whips, unit.last_warn])
-	# Spend Special so we can verify +30% Special cooldown refund!
 	player.abilities.spend(AbilityState.SPECIAL)
 	var s_slot = player.abilities.slot(AbilityState.SPECIAL)
 	s_slot.recharge = 0.0
 	var cd: float = player.abilities.cooldown_of(AbilityState.SPECIAL)
 	var before_recharge: float = s_slot.recharge
 	await _frames(4)
-	# Boost across the glowing cable wave front!
 	var wpos: Vector3 = unit.whip_wave_position()
 	player.reset_to(wpos)
 	_game.events.boosted.emit(Vector3.FORWARD)

@@ -1,14 +1,5 @@
 extends SceneTree
 
-# W45-B2 U4 (design-v3/ABILITY-MUTATIONS.md sections 5 A and 8): Tally's two World 1 kit swaps.
-# Ink Heart swaps the smash to stamp_ink: the stamp keeps flavour "stamp" (so base stamp pressure
-# pay stays) and books every machine in its disc for 3.0 s with a ledger tick; a balance due
-# strike on a booked machine takes the book and refills one pressure (the bank's cap of 3 holds),
-# once per machine per stamp. Double Entry swaps the line to link_double: the same three-machine
-# clip as link_clips, plus one jump of the clip, when the group settles, to the nearest
-# unclipped machine within 9 m, once per cast and never again from the jumped machine. Each rule
-# carries a planted control.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -85,8 +76,6 @@ func _noop() -> void:
 	pass
 
 
-# --- the data: both relics, the words, the offer ---------------------------------------
-
 func _check_table() -> void:
 	_t.eq("the table validates", Relics.validate(), [])
 	for id in ["ink_heart", "double_entry"]:
@@ -116,7 +105,6 @@ func _check_table() -> void:
 	_t.check("no other pilot is offered them", not Relics.fits("ink_heart", "tarn") and not Relics.fits("double_entry", "remembered_cannon"), "")
 	_t.check("a held smash relic hides only its own slot", "double_entry" in Relics.eligible("tally", {AbilityState.SMASH: "ink_heart"})
 		and not "ink_heart" in Relics.eligible("tally", {AbilityState.SMASH: "ink_heart"}), "one relic per held slot")
-	# Planted controls: each of these must be refused.
 	var ultimate: Dictionary = Relics.ROWS.duplicate(true)
 	ultimate["double_entry"]["slot"] = "ultimate"
 	var wordy: Dictionary = Relics.ROWS.duplicate(true)
@@ -127,8 +115,6 @@ func _check_table() -> void:
 	_t.check("planted nine-word text is refused", not Relics.validate(wordy).is_empty(), str(Relics.validate(wordy)))
 	_t.check("planted swap in the wrong slot is refused", not Relics.validate(wrong_slot).is_empty(), str(Relics.validate(wrong_slot)))
 
-
-# --- helpers ---------------------------------------------------------------------------
 
 func _as_tally() -> void:
 	var def: Resource = ClassDef.by_id("tally")
@@ -196,8 +182,6 @@ func _ticks_on(enemy: Node3D) -> int:
 	return enemy.get_children().filter(func(c): return c.name.begins_with("InkTick") and not c.is_queued_for_deletion()).size()
 
 
-# Two machines inside the stamp disc and close together (inside one balance due ring), one far
-# outside the disc.
 func _ink_scene() -> Array:
 	_as_tally()
 	var aim := _aim_flat()
@@ -211,8 +195,6 @@ func _ink_scene() -> Array:
 func _stamp() -> void:
 	_player._on_slammed(_player.ball_position(), 30.0, 1.0)
 
-
-# --- Ink Heart: the stamp books --------------------------------------------------------
 
 func _check_ink_books() -> void:
 	var row := _ink_scene()
@@ -231,12 +213,10 @@ func _check_ink_books() -> void:
 	_t.near("a book lasts 3.0 s", float(_combat.tally_kit._ink[a.get_instance_id()]["until"]) - _combat._clock, 3.0, 0.0001)
 	_t.eq("each booked machine wears one ledger tick", [_ticks_on(a), _ticks_on(b), _ticks_on(far)], [1, 1, 0])
 	_t.check("the ball's velocity is untouched", _player.state.velocity == velocity, "%s vs %s" % [_player.state.velocity, velocity])
-	# Stamping again refreshes the book without a second tick.
 	_combat._clock += 1.0
 	_stamp()
 	_t.near("a second stamp renews the book to 3.0 s", float(_combat.tally_kit._ink[a.get_instance_id()]["until"]) - _combat._clock, 3.0, 0.0001)
 	_t.eq("a second stamp draws no second tick", _ticks_on(a), 1)
-	# Planted control: the plain stamp_slam books nothing and draws nothing.
 	_combat.tally_kit._clear_ink()
 	_equip(AbilityState.SMASH, "stamp_slam")
 	_set_charges(0)
@@ -244,8 +224,6 @@ func _check_ink_books() -> void:
 	_t.check("the plain stamp books nothing", _combat.tally_kit._ink.is_empty() and _ticks_on(a) == 0, str(_combat.tally_kit._ink.keys()))
 	_t.eq("the plain stamp still pays its base pressure", _charges(), 2)
 
-
-# --- Ink Heart: balance due refills once per machine ------------------------------------
 
 func _check_ink_refill() -> void:
 	var row := _ink_scene()
@@ -261,21 +239,17 @@ func _check_ink_refill() -> void:
 	_t.eq("each book was taken", _combat.tally_kit._ink.size(), 0)
 	_t.eq("each tick is gone", [_ticks_on(a), _ticks_on(b)], [0, 0])
 	_t.eq("the card records the refills", int(_combat.tally_kit.last_card.get("ink", 0)), 2)
-	# Once per machine per stamp: a second strike on the same machines refills nothing.
 	_set_charges(2)
 	_combat.tally_kit.run_balance(a.global_position, true)
 	_t.eq("a second balance due on the consumed books only spends", _charges(), 1)
-	# The bank's own cap holds: two refills into a bank of 3 stop at 3.
 	_stamp()
 	_set_charges(3)
 	_combat.tally_kit.run_balance(a.global_position, true)
 	_t.eq("two refills never pass the bank of three", _charges(), 3)
-	# A booked machine outside the ring is untouched.
 	_stamp()
 	_set_charges(2)
 	_combat.tally_kit.run_balance(_ball_flat() + Vector3(0.0, 0.0, 0.0) - _aim_flat() * 20.0, true)
 	_t.eq("a ring that strikes nothing refills nothing", _combat.tally_kit._ink.size(), 2)
-	# Planted control: without the stamp's book (plain stamp_slam) balance due only spends.
 	_combat.tally_kit._clear_ink()
 	_equip(AbilityState.SMASH, "stamp_slam")
 	_stamp()
@@ -283,8 +257,6 @@ func _check_ink_refill() -> void:
 	_combat.tally_kit.run_balance(a.global_position, true)
 	_t.eq("the plain stamp's balance due refills nothing", _charges(), 1)
 
-
-# --- Ink Heart: the book runs out after 3.0 s -------------------------------------------
 
 func _check_ink_expiry() -> void:
 	var row := _ink_scene()
@@ -300,13 +272,11 @@ func _check_ink_expiry() -> void:
 	_set_charges(2)
 	_combat.tally_kit.run_balance(a.global_position, true)
 	_t.eq("an expired book refills nothing", _charges(), 1)
-	# An expired book that a step had not yet swept still refills nothing.
 	_stamp()
 	_combat._clock += 3.5
 	_set_charges(2)
 	_combat.tally_kit.run_balance(a.global_position, true)
 	_t.eq("a lapsed, unswept book refills nothing and is consumed", [_charges(), _combat.tally_kit._ink.size()], [1, 0])
-	# A dead machine drops its book.
 	_stamp()
 	_combat.strike(a, "ram", 1000000.0)
 	_combat.tally_kit._step_ink()
@@ -329,10 +299,6 @@ func _check_ink_clears() -> void:
 	_t.check("a death clears them too", _combat.tally_kit._ink.is_empty() and _ticks_on(a) == 0, str(_combat.tally_kit._ink.keys()))
 
 
-# --- Double Entry -----------------------------------------------------------------------
-
-# c0 is latched; c1 and c2 are its two nearest neighbours (2 m and 4 m); f1 is the nearest
-# unclipped machine (5 m), f2 the next (8 m); g lies past 9 m (12 m).
 func _double_scene() -> Dictionary:
 	_as_tally()
 	var aim := _aim_flat()
@@ -342,7 +308,6 @@ func _double_scene() -> Dictionary:
 		"c0": _spawn(base), "c1": _spawn(base + aim * 2.0), "c2": _spawn(base + aim * 4.0),
 		"f1": _spawn(base + side * 5.0), "f2": _spawn(base - side * 8.0), "g": _spawn(base + side * 12.0),
 	}
-	# Level them, so the 3D gaps are the flat gaps the layout names whatever the terrain does.
 	var level: float = scene["c0"].global_position.y
 	for key in scene:
 		scene[key].global_position.y = level
@@ -373,7 +338,6 @@ func _check_double_clips() -> void:
 	want.sort()
 	_t.eq("it clips the latched machine and its two nearest neighbours", ids, want)
 	_t.eq("the group is a double entry that has not jumped", [_combat.tally_kit.link_group["double"], _combat.tally_kit.link_group["jumped"]], [true, false])
-	# The plain clip clips the same three.
 	_equip(AbilityState.LINE, "link_clips")
 	_cast_on("link_clips", s["c0"])
 	var plain: Array = (_combat.tally_kit.link_group.get("ids", []) as Array).duplicate()
@@ -395,7 +359,6 @@ func _check_double_jump() -> void:
 	_t.eq("the next machine is not touched", _struck_by(s["f2"].get_instance_id(), "ledger"), 0)
 	_t.eq("a machine past 9 m is not touched", _struck_by(s["g"].get_instance_id(), "ledger"), 0)
 	_t.check("the group has jumped and is spent", bool(_combat.tally_kit.link_group["jumped"]) and bool(_combat.tally_kit.link_group["spent"]), str(_combat.tally_kit.link_group))
-	# Never recursive: the jumped machine, struck on its own, settles nothing and jumps nowhere.
 	var before := _struck.size()
 	_combat.strike(s["f1"], "ram", 30.0)
 	var after: Array = _struck.slice(before).filter(func(e): return e[1] == "ledger")
@@ -405,9 +368,6 @@ func _check_double_jump() -> void:
 	var again := _struck.size()
 	_combat.strike(s["c0"], "ram", 30.0)
 	_t.eq("a spent group never settles or jumps twice", _struck.slice(again).filter(func(e): return e[1] == "ledger").size(), 0)
-	# Planted control: were the jumped machine a clip and the flag clear, a second jump would
-	# reach the next machine (g, 7 m from f1). The flag is what holds it; set, the same strike
-	# jumps nowhere.
 	_combat.tally_kit.link_group["ids"].append(s["f1"].get_instance_id())
 	_combat.tally_kit.link_group["spent"] = false
 	_combat.tally_kit.link_group["jumped"] = false
@@ -420,7 +380,6 @@ func _check_double_jump() -> void:
 	var held := _struck.size()
 	_combat.strike(s["f1"], "ram", 30.0)
 	_t.eq("with the flag set the same strike jumps nowhere", _struck.slice(held).filter(func(e): return e[0] == s["g"].get_instance_id()).size(), 0)
-	# Planted control: the plain clip never jumps.
 	var c := _double_scene()
 	_equip(AbilityState.LINE, "link_clips")
 	_cast_on("link_clips", c["c0"])
@@ -441,7 +400,6 @@ func _check_double_far() -> void:
 	_combat.strike(s["c0"], "ram", 30.0)
 	_t.eq("with only a machine 12 m off, nothing jumps", [_struck_by(s["g"].get_instance_id(), "ledger"), int(_combat.tally_kit.link_group.get("jump_to", 0))], [0, 0])
 	_t.check("the group is still spent and flagged", bool(_combat.tally_kit.link_group["spent"]) and bool(_combat.tally_kit.link_group["jumped"]), str(_combat.tally_kit.link_group))
-	# A clipped machine is never a jump target: with the three clips and no one else, nothing jumps.
 	for key in ["g"]:
 		s[key].remove_from_group("enemy")
 	_cast_on("link_double", s["c0"])
@@ -464,7 +422,6 @@ func _check_double_jam_and_audio() -> void:
 	_equip(AbilityState.LINE, "link_clips")
 	_t.eq("the plain clip is shut the same way", _player.abilities.state_of(AbilityState.LINE), AbilityState.UNAVAILABLE)
 	_player.abilities.jam_left = 0.0
-	# Audio: link_double plays the same clip cues as link_clips.
 	var audio = _game.presentation.audio
 	_equip(AbilityState.LINE, "link_clips")
 	var from: int = audio.cue_log_total

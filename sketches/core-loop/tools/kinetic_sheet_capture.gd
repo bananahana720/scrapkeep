@@ -36,7 +36,16 @@ const VIEW_ANGLES := {
 }
 
 const SUBJECTS := {
-	"enemy": ["boom_tender", "catch_trap", "chaser", "jolt_layer", "netcaster", "plated_brute", "ramp_flipper", "swatter"],
+	"enemy": {
+		"boom_tender": "res://src/combat/boom_tender.gd",
+		"catch_trap": "res://src/combat/catch_trap.gd",
+		"chaser": "res://src/combat/chaser.gd",
+		"jolt_layer": "res://src/combat/jolt_layer.gd",
+		"netcaster": "res://src/combat/netcaster.gd",
+		"plated_brute": "res://src/combat/plated_brute.gd",
+		"ramp_flipper": "res://src/combat/ramp_flipper.gd",
+		"swatter": "res://src/combat/swatter.gd",
+	},
 	"warden": ["warden"],
 	"boss": ["brindle"],
 	"setpiece": ["camp_pet", "cracked_cache"],
@@ -588,7 +597,7 @@ static func setup_subject(tree: SceneTree, cat: String, asset_id: String, holder
 
 
 static func enemy_subject(asset_id: String, holder: Node3D) -> Node3D:
-	var enemy: Node3D = (load("res://src/combat/%s.gd" % asset_id) as GDScript).new()
+	var enemy: Node3D = (load(SUBJECTS["enemy"][asset_id]) as GDScript).new()
 	enemy.kind = asset_id
 	holder.add_child(enemy)
 	enemy.global_position = Vector3(0.0, 1.1, 0.0)

@@ -1,12 +1,5 @@
 extends SceneTree
 
-# W45-B2 U6 (design-v3/ABILITY-MUTATIONS.md sections 7 C1 and C2): the two weapon items.
-# Slag Pike fuses every sixth weapon volley into one thick piercing bolt: volley five lights the
-# muzzle ring copper, the fused damage is the volley's sum capped at 6x one bolt, range x1.25,
-# the pierce bit rides inside MAX_SHOT_BITS, and only the player's own press advances the count.
-# Halo Rig is one Pattern.TRANSFORMERS row: adds 5 arms (+1 base = 6 ring bolts), 55% damage, 85% rate, under the
-# existing caps. Each rule carries a planted control: the naive version the rule exists to refuse.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Combat := preload("res://src/combat/combat.gd")
@@ -72,8 +65,6 @@ func _boot() -> void:
 	]
 
 
-# --- the data: both rows, their words, the admission ------------------------------------
-
 func _check_rows() -> void:
 	var pike: Resource = Parts.def("slag_pike")
 	var halo: Resource = Parts.def("halo_rig")
@@ -100,11 +91,8 @@ func _check_rows() -> void:
 	_t.eq("halo's verb", String(halo.verb), "Fires shots in a wide ring")
 	_t.check("pike_fuse is a closed-table effect", ItemEffects.EFFECTS.has("pike_fuse"), "")
 	_t.check("halo is a transformer row", Pattern.has_transformer("halo"), "")
-	# Planted control: a row naming an effect outside the closed table must not be in it.
 	_t.check("a made-up effect id is not in the closed table", not ItemEffects.EFFECTS.has("pike_unleash"), "")
 
-
-# --- Slag Pike's pure rules ---------------------------------------------------------------
 
 func _check_pike_table() -> void:
 	var row := {"every": 6, "cap_mult": 6.0, "range_mult": 1.25, "idle_s": 3.0}
@@ -119,10 +107,8 @@ func _check_pike_table() -> void:
 		last = now
 		seen.append("F" if step["fuse"] else ("R" if step["ring"] else "."))
 	_t.eq("volleys 1-4 plain, 5 rings, 6 fuses, twice over", "".join(seen), "....RF....RF..")
-	# 3.0 s of quiet restarts the count; 2.9 s keeps it.
 	_t.eq("2.9 s of quiet keeps the count", int(Combat.pike_advance(3, 0.0, 2.9, row)["count"]), 4)
 	_t.eq("3.0 s of quiet restarts the count", int(Combat.pike_advance(3, 0.0, 3.0, row)["count"]), 1)
-	# Planted control: with no idle reset, five slow presses (3.5 s apart) would still reach the fuse.
 	var slow := 0
 	var never := true
 	var t := 0.0
@@ -147,7 +133,6 @@ func _check_pike_table() -> void:
 		naive_prev = t
 		naive_fused = naive_fused or s["fuse"]
 	_t.check("planted control: a count with no idle reset fuses on slow presses", naive_fused, "")
-	# Planted control: a count that also took proc volleys would fuse inside ten of them.
 	var proc := 0
 	var proc_fused := false
 	for volley in 10:
@@ -155,7 +140,6 @@ func _check_pike_table() -> void:
 		proc = int(s["count"])
 		proc_fused = proc_fused or s["fuse"]
 	_t.check("planted control: counting item_proc volleys would fuse", proc_fused, "")
-	# The fused bolt: damage sum capped at 6x, range x1.25, wider, pierce colour.
 	var record := {"damage": 10.0, "max_dist": 70.0, "radius": 0.3, "bits": 0, "color": Color.WHITE}
 	var five := Combat.pike_bolt(record, 5, row)
 	var nine := Combat.pike_bolt(record, 9, row)
@@ -192,8 +176,6 @@ func _check_fused_bits() -> void:
 			return
 	_t.check("every legal set fuses with pierce inside the cap", true, "")
 
-
-# --- Halo Rig ---------------------------------------------------------------------------
 
 func _check_halo() -> void:
 	var base: Resource = Pattern.make({"damage": 10.0, "rate": 5.0})
@@ -239,8 +221,6 @@ func _arms_apart(p: Resource) -> bool:
 	return true
 
 
-# --- Slag Pike in the running game ---------------------------------------------------------
-
 func _setup_player(parts: Array, transformers: Array, live_mask := 17) -> String:
 	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
 		enemy.remove_from_group("enemy")
@@ -266,7 +246,6 @@ func _setup_player(parts: Array, transformers: Array, live_mask := 17) -> String
 	return weapon
 
 
-# One weapon press: what it fired and lit. `source` is the volley's tag.
 func _press(weapon: String, source := "weapon") -> Dictionary:
 	_combat.bolts.clear()
 	var fired_before: int = _combat.bolts.fired
@@ -318,7 +297,6 @@ func _check_cycle() -> void:
 
 
 func _check_cap_sum() -> void:
-	# Five bolts fuse to 5x, under the cap: the cap bounds the sum, it does not set it.
 	var weapon := _setup_player(["slag_pike"], ["cross_split"])
 	var size: int = _combat._patterns[weapon].volley_size()
 	var one := 0.0
@@ -338,14 +316,12 @@ func _check_idle_and_proc() -> void:
 	for i in 3:
 		_press(weapon)
 	_t.eq("three presses count three", _combat._pike_count, 3)
-	# item_proc volleys (Kick Shot, tree volleys) never advance the count and never fuse.
 	var proc_ok := true
 	for i in 12:
 		var shot := _press(weapon, "item_proc")
 		proc_ok = proc_ok and shot["bolts"] == 5 and shot["rings"] == 0 and shot["live"].all(func(b): return b["source"] == "item_proc" and int(b["bits"]) == 0)
 	_t.check("twelve item_proc volleys fire plain and light nothing", proc_ok, "")
 	_t.eq("and the count is untouched", _combat._pike_count, 3)
-	# 3.0 s without firing restarts it.
 	_combat._clock += 3.0
 	var after := _press(weapon)
 	_t.eq("a press after 3.0 s of quiet is volley one", _combat._pike_count, 1)
@@ -354,7 +330,6 @@ func _check_idle_and_proc() -> void:
 	_combat._pike_count = 3
 	_combat._start_attempt()
 	_t.eq("an attempt start clears the count", _combat._pike_count, 0)
-	# Dropping the pike clears the cadence: a held part list without it counts nothing.
 	_combat._pike_count = 4
 	_game.run.parts.assign([])
 	_game.ctx.build.recompute()
@@ -363,7 +338,6 @@ func _check_idle_and_proc() -> void:
 
 
 func _check_live_bits() -> void:
-	# Three non-pierce bits held ahead of the pike: the cap already left pierce out, so the fuse swaps it in.
 	var held := ["static_burr", "halo_rig", "tracer_round", "slag_pike"]
 	var weapon := _setup_player(held, [], 31)
 	var plain: int = _combat.shot_bits()
