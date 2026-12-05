@@ -60,8 +60,7 @@ var _name_up := false
 var _clock_ms := 0
 var _calm_run := 0
 var _boss_holder := ""
-# Drawn frames. The card closes in the ceremony's _process, and under load several physics
-# ticks can run back to back before the next one, so a close is read after a drawn frame.
+# quirk: Godot can run several physics ticks back to back before a frame's _process, so a close is read after a drawn frame.
 var _drawn := 0
 var _engaged_at := 0
 var _ahead := 0

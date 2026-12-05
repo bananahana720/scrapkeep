@@ -113,8 +113,7 @@ func _run() -> void:
 	t.check("the materials the views drew are held (the cog glow is the fourth, W1-21)", BakeWarm._kept.size() == 4 and BakeWarm._kept.all(func(m): return is_instance_valid(m)))
 	t.check("the kill chunks' glb is held, loaded on the main thread under the headless renderer, so a discovery burst reads the cache",
 		ResourceLoader.has_cached(HeroAssets.CHUNKS_PATH) and BakeWarm._held.get(HeroAssets.CHUNKS_PATH) == load(HeroAssets.CHUNKS_PATH) and BakeWarm._loading.is_empty())
-	# A threaded load still in flight at teardown is collected (a quit before it lands, scrapkeep#322). A script
-	# stands in for the glb, whose meshes the headless renderer cannot load off the main thread.
+	# quirk: Godot's headless renderer cannot load a glb's meshes off the main thread, so a script stands in for the glb.
 	var standin := "res://src/core/sim_clock.gd"
 	ResourceLoader.load_threaded_request(standin)
 	BakeWarm._loading.append(standin)

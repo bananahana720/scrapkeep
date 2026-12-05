@@ -42,7 +42,7 @@ func _run() -> void:
 		started.append(id)
 		if id == "tailings_slump":
 			started_s = game.world.events.stage_time
-			# Freeze event updates on the landing callback so the physics server can sync the first collider.
+			# quirk: Godot's physics server syncs a new collider only on a later physics step, so world updates freeze on the landing callback.
 			game.world.set_physics_process(false))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
 	game.flow.press_start()
@@ -106,9 +106,7 @@ func _run() -> void:
 	t.check("tailings_slump telegraphs through real Game loop", announced.has("tailings_slump"), str(announced))
 	t.check("tailings_slump lands through real Game loop", started.has("tailings_slump"), str(started))
 	t.check("slump lead precedes landing", started_s - announced_s >= float(authored.telegraph.lead_s), str(started_s - announced_s))
-	# Since KE8 (1f09c265) the director books park landings on the live music bar grid, whose origin is the
-	# audio clock's next bar, not stage time zero. The downbeat is judged on the grid as booked at the
-	# announcement: at Engine.time_scale 10 the audio clock does not speed up, so the grid read later drifts.
+	# quirk: Godot's audio clock does not speed up with Engine.time_scale, so the downbeat is judged on the grid booked at the announcement.
 	t.check("landing read the music bar grid", landing_grid.has("bar_s") and landing_grid.has("bar_origin_s"), str(landing_grid))
 	var grid_bar := float(landing_grid.get("bar_s", Director.PARK_BAR_S))
 	var grid_phase := fposmod(started_s - float(landing_grid.get("bar_origin_s", 0.0)), grid_bar)

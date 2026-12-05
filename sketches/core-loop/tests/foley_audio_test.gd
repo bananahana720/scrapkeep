@@ -63,9 +63,7 @@ func _run() -> void:
 	if want.has("Foley_cave_in_debris"):
 		t.check("the land sound starts land_lead before the landing", absf(at_land - 0.3) <= 1.5 / 90.0, "%.3f s before" % at_land)
 	host.free()
-	# A freed player's playback leaves the AudioServer only after its mix thread runs and the
-	# main loop collects it; quitting first leaks the stream. Step frames until no playback
-	# holds a foley stream (the cache's own reference and this loop's are all that remain).
+	# quirk: Godot frees a freed player's playback only after the audio mix thread runs and the main loop collects it, so quitting first leaks the stream.
 	for frame in 20000:
 		var held := false
 		for id in IDS:

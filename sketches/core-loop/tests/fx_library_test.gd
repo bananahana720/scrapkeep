@@ -1,9 +1,6 @@
 extends SceneTree
 
-# W12 VX-FX: the one effect table. Headless, the dummy rendering server simulates no
-# particles (a one-shot drops `emitting` on its first processed frame and never emits
-# `finished`; probe 2026-10-09), so this test pins configuration and the synchronous
-# `emitting` flag right after restart(), and recycling is round-robin, never on `finished`.
+# quirk: Godot's headless dummy renderer simulates no particles, so a one-shot drops emitting on its first processed frame and never emits finished.
 const T := preload("res://tests/support/t.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
