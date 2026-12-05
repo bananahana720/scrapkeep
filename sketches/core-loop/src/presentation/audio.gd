@@ -9,6 +9,7 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const VoiceSynth := preload("res://src/presentation/voice_synth.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
@@ -1770,6 +1771,22 @@ func distance_db(at: Vector3) -> float:
 		return 0.0
 	var far := (at.distance_to(ball.shown_position()) - HEARD_NEAR_M) / (HEARD_FAR_M - HEARD_NEAR_M)
 	return HEARD_FAR_DB * clampf(far, 0.0, 1.0)
+
+
+func foley_one_shot(id: String, parent: Node, at: Vector3) -> bool:
+	return FoleyAudio.one_shot(id, parent, at)
+
+
+func foley_player(id: String, host: Node3D) -> AudioStreamPlayer3D:
+	return FoleyAudio.player(id, host)
+
+
+func bank_3d(id: String, db := 0.0, loop := false) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = SfxBank.loop_stream(id) if loop else SfxBank.stream(id)
+	p.bus = "SFX"
+	p.volume_db = SfxBank.trim_db(id) + db
+	return p
 
 
 const WARDEN_FIGHT := "warden"
