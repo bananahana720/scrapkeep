@@ -274,6 +274,7 @@ func _check_thermobaric_dunk() -> void:
 		"e1 knocks %d -> %d e2 knocks %d -> %d" % [heated_knocks1, e1.knocks, heated_knocks2, e2.knocks])
 
 	# Advance past pin impact timeout so pins detonate once without emitting recursive slams.
+	var blast: float = float(Synergies.cross_system_row("thermobaric_dunk").get("detonate_damage", 28.0)) * _combat.heft()
 	var hp1_before: float = e1.hp
 	var hp2_before: float = e2.hp
 	_combat._clock += 2.0
@@ -285,8 +286,9 @@ func _check_thermobaric_dunk() -> void:
 		e2.hp < hp2_before and is_equal_approx(e2.hp, hp2_after) and _slams_seen == 1,
 		"hp2 %.1f->%.1f->%.1f slams=%d" % [hp2_before, hp2_after, e2.hp, _slams_seen])
 	_t.check("thermobaric_detonation_hp_once",
-		hp1_after < hp1_before and is_equal_approx(e1.hp, hp1_after) and is_equal_approx(e2.hp, hp2_after),
-		"hp1 %.1f->%.1f->%.1f hp2 %.1f->%.1f->%.1f" % [hp1_before, hp1_after, e1.hp, hp2_before, hp2_after, e2.hp])
+		hp1_before - hp1_after > blast * 1.5 and hp2_before - hp2_after > blast * 1.5
+			and is_equal_approx(e1.hp, hp1_after) and is_equal_approx(e2.hp, hp2_after),
+		"blast=%.1f hp1 %.1f->%.1f->%.1f hp2 %.1f->%.1f->%.1f" % [blast, hp1_before, hp1_after, e1.hp, hp2_before, hp2_after, e2.hp])
 
 
 func _check_gravity_ledger() -> void:
