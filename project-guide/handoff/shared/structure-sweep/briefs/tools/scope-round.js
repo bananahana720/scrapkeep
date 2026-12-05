@@ -6,6 +6,9 @@ export const meta = {
 }
 
 const TIP = args.tip
+if (!/^[0-9a-f]{40}$/.test(String(TIP))) throw new Error(`scope-round: tip must be the full SHA of the gate tip, got ${TIP}`)
+if (!Array.isArray(args.units) || args.units.length === 0 || args.units.some((u) => !u.id || !u.title || !u.prompt)) throw new Error('scope-round: units must be a non-empty list of {id, title, prompt}')
+if (String(args.inflight ?? '').length < 40) throw new Error('scope-round: inflight must say in full which units are in flight and the files each owns')
 const UNITS = args.units
 const REPO = '/Users/hanabanana/projects/scrapkeep/artifacts/local/wt-entropy/probe'
 const SCRATCH = '/private/tmp/claude-501/-Users-hanabanana-projects-scrapkeep/79707b26-2e8f-437b-9fb1-2b0abf19b2b0/scratchpad/'
