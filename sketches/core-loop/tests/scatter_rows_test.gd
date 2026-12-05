@@ -5,22 +5,9 @@ const T := preload("res://tests/support/t.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-# The sanctioned clock: the wall clock unless a bot run sets SimClock.ticks; this test never sets it.
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-
-# Ground scatter (wave 12): each map's scatter table validates, a row's placements are a pure
-# function of its seed, the kit meshes are closed and small, every instance stays at pebble-to-
-# boulder scale and clear of the spawn, the beacon and the vault, a stage's scatter stays inside the
-# vertex budget, and the ground collider is still the 2 m grid with nothing from the scatter or the
-# relief in the physics world.
-#
-# Park scatter chunks (wave 13 KB5, PARK.md sections 3 and 9): a park's scatter is built in 160 m
-# chunks aligned to park_terrain.gd's collider tiles, one MultiMesh per kind per chunk, on worker
-# threads with the main thread attaching chunks inside an 8 ms budget; every piece stands on
-# height(); the visible vertices from any camera stay under the budget; and the old maps' scatter
-# transforms stay byte-identical to the base.
 
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -31,20 +18,11 @@ const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
-# Every old-map scatter transform (kind, seed, instance buffer, maps sorted) is pinned in OLD_MAPS_PIN through
-# tests/support/pin_hash.gd. A change there moves an old map's scatter. Until 16 Nov 2026 this was a SHA-256 of the
-# exact buffers, which needed one value per maths library (a57519e6 on the cloud lanes, 5bdc8fba on Andrew's Arch PC,
-# a third on the Mac); the pin rounds the floats so one pin holds on all of them. Record with PIN_RECORD=1.
 const OLD_MAPS_PIN := "res://tests/fixtures/pins/scatter_old_maps.pin"
-# The rows that pin covers: Dig 4, Dig Deep 4, Spillway 4 (a missing batch must not pass).
 const OLD_MAPS_ROWS := 12
 const PARK_TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test"}]}
 const FRAME_CAP_USEC := 8000
-# The wait for a threaded build is a wall-clock deadline, not a frame count: on a loaded box the workers starve
-# while frames come fast and empty, so a frame cap runs out before the build does. A real hang still fails, after 120 s.
 const BUILD_WAIT_MSEC := 120000
-# The P-ADDON probe's unmerged scatter: Proton Scatter chunks of 15 m, one node per row per chunk
-# (artifacts/local/alpha/push/w12/probes/addon/REPORT.md:71), the shape that read draws 2.06 times.
 const PROBE_CHUNK_M := 15.0
 const CAMERA_LIFT := 2.0
 
@@ -56,7 +34,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# The park section runs first, so the process's resource cache holds none of what the build reads.
 	await _park_chunks()
 	_plain_slopes()
 	await _lane_scatter()
@@ -90,7 +67,6 @@ func _run() -> void:
 	t.check("relief stays at or under 0.14 m and travels with scatter rows", relief_errors.is_empty(), ", ".join(relief_errors))
 	t.check("the scatter table covers at least the Spillway and both Dig maps", seeds.has("scatter_spillway_rock") and seeds.has("scatter_dig_rock") and seeds.has("scatter_dig_deep_rock"))
 
-	# The kit meshes: under the triangle cap, closed, every face wound outward (Godot: clockwise from outside).
 	for kit_name: String in ScatterRows.KIT:
 		var mesh := Scatter.kit_mesh(kit_name)
 		var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -114,7 +90,6 @@ func _run() -> void:
 		t.check("kit %s is closed, no culled face" % kit_name, open == 0, "%d edges not shared by two faces" % open)
 		t.check("kit %s faces wind outward" % kit_name, inward == 0, "%d faces point inward" % inward)
 
-	# Determinism, scale and keep-clear on a synthetic slope: same seed, same transforms.
 	var ground := func(x: float, z: float, clearance: float) -> Vector3: return Vector3(x, 0.05 * x + clearance, z)
 	var fake = Terrain.MAPS["dig"].new()
 	fake.play_rect = Rect2(-40.0, -40.0, 80.0, 80.0)
@@ -140,8 +115,6 @@ func _run() -> void:
 	var aabb0: AABB = Scatter._source(moved["mesh"])["aabb"]
 	t.check("a different seed moves the placements", Scatter.transforms(moved, fake, ground, aabb0) != Scatter.transforms((fake.scatter["kit"] as Array)[0], fake, ground, aabb0))
 
-	# The built stages: scatter present, no collider under it, the collider is still the 2 m grid,
-	# and a stage's scatter stays inside the vertex budget.
 	var parent := Node3D.new()
 	root.add_child(parent)
 	var terrain := Terrain.new()
@@ -181,16 +154,11 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Every old map with scatter rows, built alone through terrain.gd as the game builds it; each batch's
-# kind, seed and submitted instance buffer, maps sorted, rows in table order.
 func _old_maps() -> Array:
 	var pinned := []
 	var ids: Array = Terrain.MAPS.keys()
 	ids.sort()
 	var hashed := 0
-	# SCATTER_DUMP=<file> writes every row's output as text (map, row seed, mesh aabb, instance count,
-	# then one line per instance: 12 buffer floats at full precision, in buffer order) so two machines'
-	# runs can be diffed with tools/scatter_dump_diff.py.
 	var dump_path := OS.get_environment("SCATTER_DUMP")
 	var dump := PackedStringArray()
 	for map_id: String in ids:
@@ -229,10 +197,6 @@ func _old_maps() -> Array:
 	return pinned
 
 
-# The park fixture (park_test, KB4's bake): its stage built through terrain.gd, then its scatter
-# built in chunks by terrain.gd's own hook (KB5b), on worker threads, pumped frame by frame as the
-# game would. The fixture's kit is PARK_KIT plus a second rock row (same mesh and slot, other density
-# and size) so the per-kind merge is observable: unmerged, a chunk holds two rock batches.
 const BIG_ROCK := {"kind": "rock", "density": 0.3, "scale": Vector2(0.9, 1.5), "slope": 0.8, "bury": 0.35, "seed": "scatter_park_rock_big", "mesh": "kit:rubble", "slot": "stone"}
 const STRUT := "res://assets/models/dig_mechanical/strut_bent.glb"
 
@@ -267,8 +231,6 @@ func _park_chunks() -> void:
 	var terrain = Terrain.new(PARK_TABLE)
 	var map = terrain.map_for(1)
 	map.scatter["kit"] = fixture_kit
-	# Cold run: this section runs first, so the process holds none of what the build reads; the strut glb
-	# is also requested with the cache bypassed, so it is cold on every run.
 	var stone_path := String(PaletteMaterials.SLOT_TABLE.row("stone").get("path", ""))
 	t.check("the cold run: neither the strut glb nor the stone material is in the resource cache yet", not ResourceLoader.has_cached(STRUT) and not ResourceLoader.has_cached(stone_path), "strut %s, stone %s" % [ResourceLoader.has_cached(STRUT), ResourceLoader.has_cached(stone_path)])
 	terrain.build(holder)
@@ -297,9 +259,6 @@ func _park_chunks() -> void:
 	t.eq("every chunk was built off the main thread", chunks.worker_chunks, ParkTerrain.TILE_COUNT)
 	t.eq("the stage root holds all 100 chunks", chunks.get_child_count(), ParkTerrain.TILE_COUNT)
 	t.check("start() is metered", chunks.start_usec > 0 and chunks.slowest_usec >= chunks.start_usec, "%d usec" % chunks.start_usec)
-	# The glb source is requested on the loader thread with the cache bypassed, so the main thread never
-	# loads it and the build is cold whatever the process has cached (KB5's receipt ran warm). Headless (the
-	# dummy rasterizer, whose mesh RID owner is not thread-safe) the sources load on the main thread instead.
 	if not AppShell.headless():
 		t.eq("the glb mesh sources load on the loader thread, not the main thread", chunks.get("threaded_loads"), 1)
 		t.check("the slot materials that are resources load on the loader thread", int(chunks.get("threaded_materials")) >= 1, str(chunks.get("threaded_materials")))
@@ -315,13 +274,9 @@ func _park_chunks() -> void:
 			if glb_kinds.has(view.get_meta("kind")) and view.multimesh.mesh != null:
 				glb_views += 1
 		t.check("headless, the glb sources still load (main thread) and their kinds are scattered", not glb_kinds.is_empty() and glb_views > 0, "%d batches of %s" % [glb_views, glb_kinds])
-	# start_work_usec is the groups loop and launch, timed on the wall clock apart from start_usec; a heavily
-	# preempted main thread can still read it high, so it is the first (guarded) build's figure alone.
 	t.check("start()'s own work (groups loop and launch, not its wall-clock) is under 8 ms", chunks.start_work_usec > 0 and chunks.start_work_usec < FRAME_CAP_USEC, "%.2f ms work, %.2f ms wall-clock" % [chunks.start_work_usec / 1000.0, chunks.start_usec / 1000.0])
 	t.check("no main-thread scatter chunk step over 8 ms during the build (start() excluded)", chunks.slowest_chunk_usec > 0 and chunks.slowest_chunk_usec < FRAME_CAP_USEC, "%.2f ms" % slowest_ms)
 
-	# One MultiMesh per kind per chunk; no node for a kind a chunk has none of; each chunk sits in
-	# its collider tile; every piece stands on height().
 	var per_chunk_errors := []
 	var off_height := 0
 	var off_tile := 0
@@ -345,7 +300,6 @@ func _park_chunks() -> void:
 				per_chunk_errors.append("%s/%s is empty" % [chunk.name, batch.name])
 			batches += 1
 			instances += multi.instance_count
-			# grounds: the ground point under each piece (its transform origin is sunk by the bury share).
 			var grounds: Array = batch.get_meta("grounds", [])
 			if grounds.size() != multi.instance_count:
 				per_chunk_errors.append("%s/%s has %d ground points for %d pieces" % [chunk.name, batch.name, grounds.size(), multi.instance_count])
@@ -361,7 +315,6 @@ func _park_chunks() -> void:
 	t.check("one MultiMesh per kind per chunk, none empty", batches > 0 and per_chunk_errors.is_empty(), ", ".join(per_chunk_errors.slice(0, 8)))
 	t.check("every chunk's pieces lie inside its 160 m collider tile", instances > 0 and off_tile == 0, "%d of %d outside" % [off_tile, instances])
 	t.check("every piece stands on height()", instances > 0 and off_height == 0, "%d of %d off" % [off_height, instances])
-	# The merge: each chunk's rock batch holds the pieces of every rock row, and only one rock batch stands.
 	var merge_errors := []
 	var merged_chunks := 0
 	var rock_source: Dictionary = Scatter._source(rock_rows[0]["mesh"])
@@ -383,8 +336,6 @@ func _park_chunks() -> void:
 	t.check("each chunk's rock rows merge into one batch holding every row's pieces", merge_errors.is_empty() and merged_chunks > 0, "%d chunks merged two rows; %s" % [merged_chunks, ", ".join(merge_errors.slice(0, 6))])
 	t.check("the park scatter adds no collider", chunks.find_children("*", "CollisionObject3D", true, false).is_empty())
 
-	# The same chunks built at once on the main thread give the same buffers: placement does not
-	# depend on which worker ran a chunk or in what order.
 	var spare := Node3D.new()
 	var again: Node3D = api.build_chunked(spare, map, ground, false)
 	var differ := 0
@@ -396,8 +347,6 @@ func _park_chunks() -> void:
 	t.check("a threaded build and a main-thread build place the same pieces", differ == 0 and again.get_child_count() == chunks.get_child_count(), "%d batches differ" % differ)
 	spare.free()
 
-	# Visible vertices: the fixture's spawn and beacon, and every chunk's centre, corners and edge
-	# midpoints inside the play rect, a camera height above the ground.
 	var cameras: Array[Vector2] = [map.spawn, map.beacon]
 	for j in ParkTerrain.TILES_PER_SIDE * 2 + 1:
 		for i in ParkTerrain.TILES_PER_SIDE * 2 + 1:
@@ -417,7 +366,6 @@ func _park_chunks() -> void:
 	print("scatter_rows_test: park visible scatter verts worst %d at %s over %d cameras; %d instances" % [worst_verts, worst_at, cameras.size(), instances])
 	t.check("visible scatter vertices at most %d at the fixture's worst camera" % ScatterRows.VERTEX_BUDGET, worst_verts > 0 and worst_verts <= ScatterRows.VERTEX_BUDGET, "worst %d at %s" % [worst_verts, worst_at])
 
-	# Draws: the merged MultiMesh count against the probe's unmerged shape (reported; KB6 gates 1.3x).
 	var probe := probe_cells.size()
 	print("scatter_rows_test: park draws %d MultiMeshes (worst camera %d visible) vs %d probe-shape scatter nodes, ratio %.4f"
 		% [batches, worst_draws, probe, float(batches) / maxf(1.0, float(probe))])
@@ -425,11 +373,6 @@ func _park_chunks() -> void:
 	holder.free()
 
 
-# "Ride lips only" (Andrew, 2026-10-17 06:16Z) and "Edges are ground" (22:29Z): on every park map the stage table
-# uses, a stamped plain slope (ParkMap.plain_slope, the placeholder gate's isPlainSlope) or mesa edge (ParkMap.mesa_edge)
-# is not in keep_out and gets scatter inside its footprint, while every other built footprint but the ground stays
-# clear; a plain slope left bare has a built piece over it. Placed on flat ground, so each row's whole footprint is in
-# reach; on the real stamp the slope rule still keeps pieces off the steep faces.
 func _plain_slopes() -> void:
 	var flat := func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, 0.0, z)
 	var maps := {}
@@ -455,8 +398,6 @@ func _plain_slopes() -> void:
 				plain.append(row)
 				if kept.has(row["id"]):
 					problems.append("%s/%s is a plain slope kept out" % [map_id, row["id"]])
-			# 2026-10-18 (w17 fix): a scatter-dressed row (recipe "scatter", #114's cinder_cone) is dressed by
-			# the scatter, so park_map.gd keeps it out of keep_out; it is neither plain nor built here.
 			elif row["element"] != "ground" and row["recipe"] != ParkRecipes.SCATTER_DRESSED:
 				built.append(row)
 				if not kept.has(row["id"]):
@@ -464,7 +405,6 @@ func _plain_slopes() -> void:
 		plain_total += plain.size()
 		if plain.is_empty():
 			continue
-		# The chunks under the plain slopes' centres, every kit row.
 		var cells := {}
 		for row: Dictionary in plain:
 			var at: Vector2 = ParkMap.v2(row["at"])
@@ -483,11 +423,7 @@ func _plain_slopes() -> void:
 						if Scatter._kept_out([kept[b["id"]]], p):
 							on_built += 1
 		print("scatter_rows_test: %s has scatter on %d of %d stamped plain slopes and mesa edges" % [map_id, on_plain.size(), plain.size()])
-		# A plain slope with no scatter is one a built piece stands on (a half-pipe in a drop, an anchor field on a
-		# bank), so its centre is kept out by that piece.
 		for row: Dictionary in plain:
-			# The scatter dresses the play rect only, so a mesa edge standing wholly outside it (the dam's canyon walls
-			# east, west and south) carries none.
 			var box := ParkStamps.bounds(ParkStamps.frame(row))
 			if not Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersects(map.play_rect):
 				continue
@@ -503,18 +439,11 @@ func _plain_slopes() -> void:
 		and not lip.any(func(r: Dictionary) -> bool: return ParkMap.mesa_edge(r, fixture.play_rect)), "%d edges" % edges)
 
 
-# Ruling 5, 2026-10-19 (issue #149) and the #241 ruling, option (c): a kit row that can stand more than
-# Scatter.LANE_BAND_M above the ground keeps every piece whose centre is in the park's lane mask (park_map.gd build_lane_mask,
-# the graph's LINE nodes), sunk so its highest box corner is at most the band above the ground under that corner. Pieces
-# outside the mask, flat rows and off-line scatter are unchanged. Run over every chunk that holds a mask cell, with and
-# without the mask (passed as the production path does, the `lane` argument), on flat ground and on a tilted, rolling one; then a threaded build is compared with a
-# main-thread one on a real park.
 func _lane_scatter() -> void:
 	var grounds := {
 		"flat": func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, 0.0, z),
 		"rolling": func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, 0.45 * x + 0.8 * sin(z * 0.7) + 0.5 * cos(x * 1.3), z),
 	}
-	# The park kit has no flat kind (every kind can pass the band), so a pebble row at a tenth of a metre stands in.
 	var flat_row := {"kind": "pebble", "density": 3.0, "scale": Vector2(0.04, 0.1), "slope": 0.8, "bury": 0.3, "seed": "scatter_lane_flat", "mesh": "kit:pebble", "slot": "stone"}
 	var rows: Array = ScatterRows.PARK_KIT.duplicate()
 	rows.append(flat_row)
@@ -537,7 +466,6 @@ func _lane_scatter() -> void:
 		if not map.ok:
 			problems.append("%s fails its schema" % map_id)
 			continue
-		# The mask is made as scatter.gd's chunked build makes it (park_map.gd lane_mask_for).
 		var graph = ParkGraph.read(ParkMap.graph_path_for(map.path))
 		var mask: Dictionary = ParkMap.build_lane_mask(graph, map.park, map_id)
 		if mask.is_empty():
@@ -553,7 +481,6 @@ func _lane_scatter() -> void:
 				var x: float = -float(mask["half"]) + float(mask["step"]) * (n % side)
 				var z: float = -float(mask["half"]) + float(mask["step"]) * (n / side)
 				var home := Vector2i(clampi(floori((x + ParkTerrain.HALF) / ParkTerrain.TILE_M), 0, ParkTerrain.TILES_PER_SIDE - 1), clampi(floori((z + ParkTerrain.HALF) / ParkTerrain.TILE_M), 0, ParkTerrain.TILES_PER_SIDE - 1))
-				# The chunk and its 8 neighbours: a piece's origin can sit across a chunk edge from its draw.
 				for dx in range(-1, 2):
 					for dz in range(-1, 2):
 						var nb := home + Vector2i(dx, dz)
@@ -597,7 +524,6 @@ func _lane_scatter() -> void:
 						for k in 8:
 							var corner: Vector3 = kept[i] * aabb.get_endpoint(k)
 							worst = maxf(worst, corner.y - (ground.call(corner.x, corner.z, 0.0) as Vector3).y)
-						# Sunk straight down: the same spot, the same lean, the same size.
 						if not (kept[i].basis.is_equal_approx(free[i].basis) and is_equal_approx(kept[i].origin.x, free[i].origin.x) and is_equal_approx(kept[i].origin.z, free[i].origin.z) and kept[i].origin.y <= free[i].origin.y + 1e-5):
 							changed += 1
 						g_checked += 1
@@ -614,7 +540,6 @@ func _lane_scatter() -> void:
 			report.append("%s: %d tall pieces sunk, %d over the band before the sink" % [ground_name, g_checked, g_over])
 			park_checked += g_checked
 			park_over += g_over
-		# All the park's tall pieces on flat ground, for the share the line sinks.
 		var tall_all := 0
 		for row: Dictionary in rows:
 			var aabb2: AABB = Scatter._source(row["mesh"])["aabb"]
@@ -640,7 +565,6 @@ func _lane_scatter() -> void:
 	await _lane_threads()
 
 
-# A routed grind chord, a routed kicker's ends: park_dam's `canal_lips` and `shelf_lip` sit in the mask.
 func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 	var rows := {}
 	for row: Dictionary in map.park["park_rows"]:
@@ -658,7 +582,6 @@ func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 						if Scatter._in_lane(mask, graph.px[end], graph.pz[end]):
 							marked += 1
 	t.check("a routed kicker's ground ends are in the mask (dam shelf_lip)", ends > 0 and marked == ends, "%d of %d" % [marked, ends])
-	# LINE alone may already cover those points, so the ride edges and chords must add cells of their own.
 	var bare: Dictionary = map.park.duplicate(false)
 	bare["routes"] = []
 	var line_only := ParkMap.build_lane_mask(graph, bare, "park_dam")
@@ -670,8 +593,6 @@ func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 	t.check("routed ride edges and chords add cells beyond LINE (dam, routes emptied)", all_cells > line_cells, "%d vs %d" % [all_cells, line_cells])
 
 
-# A square routed row adds nothing beyond LINE and the ride edges: park_sinkhole's cinder_cone, taken out of the park
-# data, leaves the mask as it was.
 func _lane_square_row(map, graph, mask: Dictionary) -> void:
 	var trimmed: Dictionary = map.park.duplicate(false)
 	trimmed["park_rows"] = (map.park["park_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] != "cinder_cone")
@@ -679,7 +600,6 @@ func _lane_square_row(map, graph, mask: Dictionary) -> void:
 	t.check("a square routed row adds no cells to the mask (sinkhole cinder_cone)", (map.park["park_rows"] as Array).size() == trimmed["park_rows"].size() + 1 and without["cells"] == mask["cells"])
 
 
-# A threaded and a main-thread chunked build of one real park (its mask is not empty) give the same buffers.
 func _lane_threads() -> void:
 	var map = ParkMap.new("res://src/world/park/park_sinkhole.json")
 	var flat := func(x: float, z: float, _r: float) -> Vector3: return Vector3(x, 0.0, z)

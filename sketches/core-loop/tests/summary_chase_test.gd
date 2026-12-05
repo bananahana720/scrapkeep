@@ -9,14 +9,6 @@ const Screens := preload("res://src/ui/screens.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The summary says what to chase next (BACKLOG W1-72, gameplay critique finding 10).
-#   (a) the plate's reading: the shift board's next rung, its words and what it opens, and the world's
-#       secret count from the codex; a stamped rung moves it on; a full board leaves the secrets;
-#       a world with no secret rows and a full board shows no plate.
-#   (b) the game's path: a lost run's summary tapes the plate up left of the comic page, opposite the
-#       "next shift" note; once the shift closes it names the rung after the one the run stamped (a
-#       first run's Clocked In), its pips match the codex, and the column and the row still fit.
-
 const DIR := "user://summary_chase_test/"
 const PATH := DIR + "run.json"
 

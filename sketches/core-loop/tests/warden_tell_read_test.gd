@@ -1,33 +1,11 @@
 extends SceneTree
 
-# The Warden pulse's body wind-up must read by the tell floor. hero_assets.gd starts each
-# kind's charge clip (WardenDress.BODY_CHARGE) with its WardenDress.BODY_BLENDS cross-fade from idle;
-# a cross-fade as long as the whole tell holds the pose back, so the stacks or lens are
-# still half way when the player must already be moving. At TELL_FLOOR seconds before the
-# strike (PULSE_TELEGRAPH - TELL_FLOOR, DECISIONS section 5) the body's displacement from
-# idle, blended as the game blends it, must reach READ_SHARE of the clip's own ramp played
-# with no blend. Two positive controls must miss, so the checks are shown to fire: the
-# reactor blended over the whole tell, and a hard cut from idle. Displacement is the sum
-# over every Node3D and bone of position distance plus rotation angle from the idle pose at the same moment (an
-# idle-only run), so the idle's own drift under the cross-fade is not counted as wind-up.
-# It runs from several idle phases, since the charge can start anywhere in the idle loop.
-# The cross-fade must not pop either: no step of the blended charge moves the body more than
-# POP_SHARE times the largest step of the unblended clip or of the idle.
-
 const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
-# The Warden recipes key at 30 fps (tools/blender/warden_reactor.py FPS).
 const STEP := 1.0 / 30.0
-# Idle phases the charge starts from: quarters of the 4.0 s idle loop (reactor.md section 5).
 const IDLE_PHASES := [0.0, 1.0, 2.0, 3.0]
-# The gate: the game's blend keeps at least 90% of the unblended clip's read. Chosen, not
-# measured; the old 2.0 s blends sat near 0.7 of it on stage 20da407b (reactor 0.69, mind
-# 0.70 from idle phase 1.0).
 const READ_SHARE := 0.9
-# A step counts as a pop above this multiple of the largest step the authored clips make on
-# their own. Chosen: on 20da407b the 0.5 s blends peak at 1.13 x (reactor) and 1.36 x (mind),
-# while a hard cut from idle measures 1.9 x to 8 x.
 const POP_SHARE := 1.5
 
 var failures := 0
@@ -64,15 +42,12 @@ func _initialize() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# Displacement from idle at `read_at`, as a share of the unblended clip's displacement at the strike.
 func _share(path: String, clip: String, blend: float, read_at: float, phase: float) -> float:
 	var at_read := _dist(_run(path, clip, blend, phase, read_at).back(), _run(path, "idle", 0.0, phase, read_at).back())
 	var peak := _dist(_run(path, clip, 0.0, phase, Warden.PULSE_TELEGRAPH).back(), _run(path, "idle", 0.0, phase, Warden.PULSE_TELEGRAPH).back())
 	return at_read / peak if peak > 1e-6 else 0.0
 
 
-# The largest pose change in one step over the tell. `skip_first` drops the unblended clip's
-# own cut from idle on its first frame, which the game never shows (it always blends).
 func _max_step(path: String, clip: String, blend: float, phase: float, skip_first := false) -> float:
 	var poses := _run(path, clip, blend, phase, Warden.PULSE_TELEGRAPH)
 	var most := 0.0
@@ -81,7 +56,6 @@ func _max_step(path: String, clip: String, blend: float, phase: float, skip_firs
 	return most
 
 
-# Poses from the charge start (index 0, idle at `phase`) to `until` seconds, one per STEP.
 func _run(path: String, clip: String, blend: float, phase: float, until: float) -> Array:
 	var scene := (load(path) as PackedScene).instantiate()
 	root.add_child(scene)

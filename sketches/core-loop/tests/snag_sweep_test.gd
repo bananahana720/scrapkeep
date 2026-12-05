@@ -5,16 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Probe := preload("res://tools/qa/snag_probe.gd")
 
-# The planted control for tools/qa/snag_sweep.gd (map standard 8c). A fixture floor high over the
-# map carries a 0.3 m lip box. The probe must report a snag at the lip, none on the same lanes once
-# the lip is gone, none along a flat wall (a graze slides off), and none for the lip when the loss
-# tolerance is set too loose to see it. Without the control a zero from the sweep means nothing.
-# The same lip on a moving body is classed moving, on an actor (it takes damage) is no snag, and a
-# low piece held 10 m over the floor gets no ride lanes (the Slag Bowl's crossbars, wave 37), one
-# held 1.8 m over it, lower than the ball is tall, keeps them.
-#
-# Evidence limit: one fixture on a flat floor, calm world, not a run.
-
 const FLOOR_Y := 500.0
 const FLOOR_AT := Vector3(0.0, FLOOR_Y, 0.0)
 const FLOOR_SIZE := Vector3(120.0, 1.0, 120.0)
@@ -77,7 +67,6 @@ func _row(hit: String, at: Array, cls: String, before := 13.0, after := 3.0, pie
 	return {"hit": hit, "at": at, "class": cls, "speed_before": before, "speed_after": after, "visible": false, "piece": piece}
 
 
-# Class and place joining on rows made by hand, each with a case that must come out the other way.
 func _check_classes_and_places() -> void:
 	var piece := "/root/a/Stage2/ParkRows/Park_x/Collider"
 	t.eq("class: the piece's own collider", Probe.classify(piece, piece), "piece")
@@ -107,8 +96,6 @@ func _check_classes_and_places() -> void:
 			chain = p
 	t.check("places: snags 1.5 m and 1.9 m apart chain into one row with count, worst loss and drawn", not chain.is_empty() and chain.worst_loss == 0.85 and chain.drawn, str(places))
 	t.check("places: the worst place is listed first", places[0].worst_loss >= places[places.size() - 1].worst_loss)
-	# Rideable slope filter for open-ground control lanes: a 0.3 m seam step over 2 m (8.5 deg) stays in,
-	# while a 60 deg canyon cliff is skipped.
 	var seam_step := func(x: float, _z: float) -> float: return 0.3 if x >= 20.0 else 0.0
 	var steep_cliff := func(x: float, _z: float) -> float: return maxf(0.0, (x - 20.0) * 1.732)
 	var seam_deg := Probe.max_ground_slope_deg(seam_step, Vector2.ZERO, Vector2(1, 0), Probe.CONTROL_LEN)
@@ -163,8 +150,6 @@ func _run() -> void:
 			t.check("the snag is at the lip, on the lip's collider, and is drawn", absf(r.at[2] - FLOOR_AT.z) < 3.0 and String(r.hit).ends_with("Lip") and r.visible, str(r))
 			break
 
-	# The loose-tolerance case is only a control if the probe saw the lip: a blind probe also finds
-	# nothing at loss 0.99, so the lip's contacts are counted and must be there.
 	probe.loss = 0.99
 	probe.contacts_seen = 0
 	var loose: Array = await _snags(probe, found["Lip"], lip_lanes)
@@ -193,7 +178,6 @@ func _run() -> void:
 	var without: Array = await _snags(probe, found["Lip"], lip_lanes)
 	t.check("same lanes, lip removed: no snag", _count(without) == 0 and _skipped(without) == 0, "%d snags, %d skipped" % [_count(without), _skipped(without)])
 
-	# The same lip on a moving body (a lift's plate) is listed as moving, not as a catch: its phase test judges it.
 	var moving := _box(fixture, "MovingLip", LIP_SIZE, FLOOR_AT + Vector3(0, LIP_SIZE.y * 0.5, 0), AnimatableBody3D.new())
 	await physics_frame
 	await physics_frame
@@ -205,7 +189,6 @@ func _run() -> void:
 	t.check("a lip on a moving body: a snag, classed moving and nothing else", _count(on_moving) >= 1 and classes.keys() == [Probe.MOVING], "%d snags, classes %s" % [_count(on_moving), classes.keys()])
 	moving.queue_free()
 
-	# The same lip on an actor (anything that takes damage: an enemy, a boss piece) is not the map.
 	var script := GDScript.new()
 	script.source_code = "extends StaticBody3D\nfunc take_damage(_amount, _source = null):\n\tpass\n"
 	script.reload()
@@ -220,7 +203,6 @@ func _run() -> void:
 	t.check("the actor lip's facing contacts were met and left out", probe.actors_seen > 0, "%d contacts" % probe.actors_seen)
 	actor.queue_free()
 
-	# A low piece held up over the floor (a crossbar on a mast) gets no ride lanes: they would roll under it.
 	var crossbar := _box(fixture, "Crossbar", LIP_SIZE, FLOOR_AT + Vector3(0, 10.0, -30.0))
 	await physics_frame
 	var bar := {}
@@ -228,7 +210,6 @@ func _run() -> void:
 		if String(p.path).get_file() == "Crossbar":
 			bar = p
 	t.check("a low piece 10 m over the floor is a piece with no lanes", not bar.is_empty() and probe.lanes(bar).is_empty(), str(bar))
-	# One hung lower than the ball is tall still gets its lanes: the ball can wedge under it.
 	var lowbar := _box(fixture, "LowBar", LIP_SIZE, FLOOR_AT + Vector3(0, 1.8 + LIP_SIZE.y * 0.5, 30.0))
 	await physics_frame
 	var low := {}
@@ -240,8 +221,6 @@ func _run() -> void:
 	lowbar.free()
 	fixture.get_node("Wall").free()
 
-	# Ride-lane run-out: catches an exit-edge lip and a 2 m exit blocker, but does not blame a slab
-	# for a tall building standing 9 m clear across open ground.
 	var slab_body := _box(fixture, "RideSlab", Vector3(20.0, 0.06, 20.0), FLOOR_AT + Vector3(0, 0.03, 0))
 	await physics_frame
 	await physics_frame
@@ -280,8 +259,6 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	# Real park_dam open-ground control lanes: gentle tile-seam lanes are kept (and catch a planted
-	# 0.3 m seam lip), while canyon fins and spires are not misclassified as flat tile seams.
 	var gb: AABB = probe.ground_bounds(game)
 	var dam_all := []
 	for p in probe.pieces(game):
@@ -317,7 +294,6 @@ func _run() -> void:
 		var entry: Vector2 = mid - seam_lane.dir * 0.6
 		var base_y: float = maxf(float(terrain.height(mid.x, mid.y)), float(terrain.height(entry.x, entry.y)))
 		var seam_size := Vector3(1.2, 0.5, 12.0) if seam_lane.dir.x > 0.5 else Vector3(12.0, 0.5, 1.2)
-		# Embed 0.2 m below ground so the exposed step at the entry face is a full 0.3 m lip.
 		var planted_seam := _box(game, "PlantedControlSeam", seam_size, Vector3(mid.x, base_y + 0.05, mid.y))
 		await physics_frame
 		await physics_frame

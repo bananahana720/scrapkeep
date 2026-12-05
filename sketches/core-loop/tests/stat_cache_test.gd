@@ -9,26 +9,15 @@ const Synergies := preload("res://src/build/synergies.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 
-# SI5 stat cache (W13-INTEGRATION-3 SI5). Parts declare the stat categories they touch
-# (stat_touches); the build's cache refolds only those categories on pickup and respec.
-# 1. Every part's stat_touches is complete: adding the part, alone or beside any other
-#    part, moves no sheet category it does not declare.
-# 2. 1,000 random builds driven by pickups, respecs and restores: after every step the
-#    cached sheet equals a full BuildSheet.from_parts recompute, field for field.
-# 3. A real driven run: the build's sheet comes from the cache, and the cache refolds on
-#    no physics frame other than a run start, a pickup or a respec.
-
 const CACHE_PATH := "res://src/build/stat_cache.gd"
 const BUILDS := 1000
 const STEPS_PER_BUILD := 14
 const MAX_HELD := 12
 const RUN_TICKS := 600
-# The driven run's scripted beats, by test tick.
 const PICKUP_TICKS := {60: "hot_rivets", 140: "long_spool", 220: "frost_vane", 300: "rivet_plating"}
 const RESPEC_TICK := 380
 const RETRY_TICK := 460
 const QUIET_RETRY_TICK := 520
-# After the four pickups, before the respec: the live sheet is read here.
 const LIVE_CHECK_TICK := 340
 
 var _game
@@ -36,9 +25,7 @@ var _build
 var _failures := 0
 var _ticks := 0
 var _cache_script
-# Physics frame to the reasons a refold may happen on it.
 var _allowed := {}
-# Physics frame to the categories the build's cache refolded on it.
 var _refolds := {}
 var _pickup_frames: Array = []
 var _quiet_frame := -1
@@ -98,8 +85,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# ---- 3. The driven run ----
-
 func _allow(reason: String) -> void:
 	var frame := Engine.get_physics_frames()
 	_allowed[frame] = _allowed.get(frame, []) + [reason]
@@ -125,17 +110,13 @@ func _drive_tick() -> void:
 		_live_held = run.parts.duplicate()
 		_live_diffs = _sheet_diffs(_build.sheet, BuildSheet.from_parts(_live_held), ["max_hp_bonus"])
 	elif _ticks == RESPEC_TICK:
-		# Respec through the shop's sell path: the part leaves run.parts and the build recomputes.
 		_allow("respec")
 		_respec_frame = Engine.get_physics_frames()
 		_build.shop._remove_part("long_spool")
 	elif _ticks == RETRY_TICK:
-		# A retry restores the stage-start part list: a respec back to it.
 		_allow("respec")
 		_game.flow.retry_stage()
 	elif _ticks == QUIET_RETRY_TICK:
-		# Nothing was gained since the last retry, so this one restores the same list:
-		# stage entry recomputes, and the cache refolds nothing.
 		_quiet_frame = Engine.get_physics_frames()
 		_game.flow.retry_stage()
 
@@ -173,9 +154,6 @@ func _check_driven_run() -> void:
 			% [LIVE_CHECK_TICK, _live_held, _live_diffs])
 
 
-# ---- 1. Declared touches are complete ----
-
-# The sheet value each category owns. Independent of stat_cache.gd on purpose.
 static func _category_values(sheet) -> Dictionary:
 	return {
 		"mods": sheet.mods, "cooldown": sheet.cooldown_scale, "patterns": sheet.patterns,
@@ -195,7 +173,6 @@ static func _moved(before, after) -> Array:
 	return out
 
 
-# Read at run time so the test reports a missing declaration instead of failing to parse.
 static func _categories() -> Array:
 	return (load("res://src/build/part_def.gd") as Script).get_script_constant_map().get("STAT_CATEGORIES", [])
 
@@ -251,13 +228,11 @@ func _check_declared_touches() -> void:
 					undeclared.append("t%d %s alone moves %s" % [tier, part_id, c])
 			if tier == 1:
 				continue
-			# Beside every other part: synergies are what a pair adds.
 			for other in partners:
 				pairs += 1
 				var with_other := _ingredients(part_id) + [other]
 				var moved := _moved(BuildSheet.from_parts(with_other), BuildSheet.from_parts(with_other + [part_id]))
 				var allowed: Array = _touches(d).duplicate()
-				# A synergy row the pair brings live folds its own mods, patterns and elements.
 				if "synergy" in moved:
 					allowed += ["mods", "patterns", "elements"]
 				for c in moved:
@@ -268,8 +243,6 @@ func _check_declared_touches() -> void:
 		"%d part defs at tiers 0 and 1, %d pairs; undeclared %s (first 8 of %d); unknown categories %s"
 			% [checked, pairs, undeclared.slice(0, 8), undeclared.size(), unknown])
 
-
-# ---- 2. Random builds ----
 
 static func _sheet_fields(sheet) -> Array:
 	var out: Array = []
@@ -284,7 +257,6 @@ static func _sheet_diffs(got, want, skip: Array = []) -> Array:
 	for field in _sheet_fields(want):
 		if field in skip:
 			continue
-		# var_to_str keeps key order and exact float text, so it is stricter than ==.
 		if var_to_str(got.get(field)) != var_to_str(want.get(field)):
 			out.append(field)
 	return out
@@ -295,7 +267,6 @@ func _check_random_builds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261015
 	var pool := _all_ids()
-	# Evolution ingredients, drawn often enough that live Evolved parts come and go.
 	var ingredients: Array = []
 	for key in Synergies.EVOLUTIONS:
 		ingredients += Synergies.EVOLUTIONS[key]
@@ -353,9 +324,6 @@ func _check_random_builds() -> void:
 			% [folds, full, 100.0 * folds / maxf(full, 1.0), overreach.slice(0, 4), overreach.size(), restale])
 
 
-# The categories a change from before to after may refold: everything the added or
-# removed parts declare, every held Evolved part's (its gate reads its ingredients), and
-# the row-fed categories when synergy refolds.
 func _allowed_dirty(before: Array, after: Array) -> Array:
 	var changed: Array = []
 	var left := after.duplicate()

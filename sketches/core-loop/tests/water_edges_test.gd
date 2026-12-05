@@ -1,7 +1,5 @@
 extends SceneTree
 
-# G05 limits: replacement ceiling 180 V / 120 T / 2 D, opaque, and no growth past the five boxes
-# the asset replaces (four 14 x 90 x 0.5 sheets at x -103/-47/37/93, and the 276 x 0.4 x 28 tailrace).
 const CEILING_V := 180
 const CEILING_T := 120
 const CEILING_D := 2

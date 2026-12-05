@@ -1,8 +1,5 @@
 extends SceneTree
 
-# See-through shapes thin out once read (W1-12, PF-27): a synergy ring round the ball is whole
-# while it is news and settles faint for the rest of the run.
-
 const T := preload("res://tests/support/t.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 
@@ -18,7 +15,6 @@ func _initialize() -> void:
 	t.check("then it settles faint and stays", is_equal_approx(settled, Vfx.RING_ALPHA * Vfx.RING_REST) and is_equal_approx(later, settled)
 			and settled > 0.0 and settled < news * 0.5,
 		"alpha %.2f after %.1f s and %.2f ten minutes on" % [settled, Vfx.RING_READ + Vfx.RING_SETTLE, later])
-	# The trail: whole at the ball, gone well short of the lens, on the 8 m arm and the 4.2 m mount.
 	var rows: Array = []
 	var trail_ok := true
 	for ball_m in [8.0, 4.2]:

@@ -1,16 +1,9 @@
 extends SceneTree
 
-# CUE-FORMS: every music cue a park event row names (telegraph and land, through aliases)
-# resolves to a MusicRows record with a family, a voice and at least one note, and every
-# trim_sound and sound on those records names a level in SfxBank's own TRIM_DB.
-
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const PARK_DIR := "res://src/world/park"
 const FIXTURE := "res://tests/fixtures/park_cue_forms_pending.json"
-# A floor, not an exact count (coordinator, 2026-10-13): each stage merge adds park files and rows,
-# and a fixture row can duplicate a merged one. Measured at 27da2e5: 26 park rows plus 11 fixture
-# rows (37), 19 distinct cue ids.
 const MIN_ROWS := 37
 const MIN_DISTINCT := 19
 

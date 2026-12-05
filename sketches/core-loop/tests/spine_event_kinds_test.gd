@@ -8,10 +8,6 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const HIGHER_LAYER := "res://src/(game\\.gd|(boot|presentation|combat|build|boss|world|movement|ui|dev|experimental)/)"
 
-# Every GameEvents signal has exactly one well-formed event_kinds row, and every row
-# names a real signal, so nothing a module publishes can reach the HUD, VFX or audio
-# without a colour, shape, sound and wording.
-
 
 func _initialize() -> void:
 	var failures := 0
@@ -56,8 +52,6 @@ func _initialize() -> void:
 	for rule in rules:
 		if not contracts.contains(rule):
 			missing_rules.append(rule.left(40))
-	# A priority-3 fact needs a carrier: words on the HUD or the objective, or its own weighted
-	# beat (wave 36: Brindle's rout is carried by its climax beat, not a toast).
 	var toasts_without_words: Array[String] = []
 	for kind in names:
 		if EventKinds.priority(kind) >= 3 and EventKinds.row(kind).get("hud", "") == "" and EventKinds.row(kind).get("objective", "") == "" \

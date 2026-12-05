@@ -1,10 +1,5 @@
 extends SceneTree
 
-# The Splitter pod's body (splitter_pod.gd): seated on the piece glb's own scene so its
-# pop_in plays once when born (bud or death-split) and then scurry loops; its fuse wind-up
-# reads the same committed warn progress as the ring and the seam glow; and none of it moves
-# gameplay geometry or timing. Seating needs the headless idle opt-in (EnemyMotion.active()).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -68,7 +63,6 @@ func _shapes(enemy) -> Array:
 
 func _run() -> void:
 	await _boot()
-	# Headless without the opt-in copies meshes, as before.
 	var plain = _pod(30.0)
 	t.check("headless without the idle copies meshes, no rig", plain.get_node_or_null("SpecialRig") == null
 		and plain.find_children("*", "Skeleton3D", true, false).is_empty()
@@ -76,7 +70,6 @@ func _run() -> void:
 	plain.free()
 
 	EnemyMotion.headless_idle = true
-	# (a) Born: pop_in from age 0, then scurry once it ends.
 	var pod = _pod(30.0)
 	pod.set_physics_process(false)
 	var rig = pod.get_node_or_null("SpecialRig")
@@ -98,7 +91,6 @@ func _run() -> void:
 	t.eq("scurry loops", rig.player.get_animation("scurry").loop_mode, Animation.LOOP_LINEAR)
 	pod.free()
 
-	# A death-split pod is born the same way (Splitter.Pop spawns the same kind).
 	_clear()
 	game.player.reset_to(ball)
 	var mama = game.combat.spawn_enemy("splitter", game.ctx.terrain.drop_point(ball.x + 2.5, ball.z, 1.2))
@@ -110,7 +102,6 @@ func _run() -> void:
 	t.check("every split pod is born on pop_in", popped)
 	_clear()
 
-	# (b) The wind-up is the committed telegraph's progress, sampled live through a real fuse.
 	game.player.reset_to(ball)
 	pod = _pod(8.0)
 	var shapes := _shapes(pod)
@@ -151,7 +142,6 @@ func _run() -> void:
 	t.check("the collider is unmoved on every WARN frame", shapes_ok and not shapes.is_empty())
 	_clear()
 
-	# The husk after the blast snaps through the release and settles, not straight to rest.
 	var husk = _pod(30.0)
 	husk.set_physics_process(false)
 	husk.spent = true
@@ -164,7 +154,6 @@ func _run() -> void:
 	husk.free()
 	_clear()
 
-	# Reduced motion: no wind-up pose (as windup_poses.gd), the scurry loop stilled.
 	Comfort.reduced_motion = true
 	t.check("reduced motion has no wind-up pose", WindupPoses.windup(Pod.WIND_POSE, 0.9, 0.3, 0.0) == Basis.IDENTITY)
 	var calm = _pod(30.0)
@@ -177,7 +166,6 @@ func _run() -> void:
 	Comfort.reduced_motion = false
 	EnemyMotion.headless_idle = false
 
-	# (c) Gameplay numbers are the committed ones.
 	var live = _pod(30.0)
 	t.eq("fuse seconds", Pod.FUSE, 1.0)
 	t.eq("warn seconds are the fuse", live.warn_seconds, Pod.FUSE)

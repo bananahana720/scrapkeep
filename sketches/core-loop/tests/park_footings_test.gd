@@ -1,15 +1,10 @@
 extends SceneTree
 
-# The footing module decides from the ground, not from a row id: a piece of any listed recipe gets a
-# footing where the ground under a sole falls away by more than OFF_GROUND_M, and none where the sole
-# sits on the ground or hangs less than the entry's own gap. This is the check a new row of a listed recipe relies on.
 const T := preload("res://tests/support/t.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TILE_LENGTH_M := 120.0
 const PROBE_M := 0.05
-# The recipes the table holds today. The loop below covers whatever the table lists; this count makes an
-# entry that goes missing fail, and a new recipe a deliberate edit here.
 const RECIPE_COUNT := 3
 
 var t := T.new("park_footings_test")
@@ -25,7 +20,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# A sole an authored line passes stays bare, and the module asks with a reach that covers its base and a ball.
 func _check_yield() -> void:
 	for recipe: String in Footings.TABLE:
 		var entry: Dictionary = Footings.TABLE[recipe]

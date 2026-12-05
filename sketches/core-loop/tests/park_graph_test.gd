@@ -1,22 +1,5 @@
 extends SceneTree
 
-# Rule: the stage graph (design-v3/PARK.md 2.11, K-UNITS KB8) is the stage's one measured space.
-# The committed graph of park_test is fresh and a rebuild reproduces it byte for byte; a park or
-# bake.json edit without a rerun goes stale; the runtime loader answers nearest, path_m, flags,
-# d_landmark and d_spawn from graph.bin; every fixture route is connected through its via rows
-# on the committed graph (canal climbs onto the bench by bench_ramp), and a planted wall across
-# main breaks main; a planted route that crosses a full-width trench
-# only by a kicker onto a raised deck and climbs back out by a thermal is connected, and the same
-# route without the kicker is not; the spawn's d_landmark lies in the farthest quarter of open
-# nodes, and a spawn planted 100 m from the beacon fails. The beacon sits on an objective-fit
-# node (tool.beacon_check, design-v3/PARK.md 2.11, SR15): every ground node of a flat disc
-# round the beacon is open and within BEACON_FLAT_M of the beacon's height, the disc radius
-# derived from the engage ring (reach_m). The fixture beacon passes and a beacon planted under
-# the cliff rooms, and one planted on the bench's sheer edge, fail. stage_checks runs the
-# beacon rule before the spawn rule and names the first rule that failed; the spawn rule is not
-# run once the beacon fails. The fixture file is never edited: the
-# planted parks are written to user:// and baked there.
-
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
@@ -48,7 +31,6 @@ func _run() -> void:
 	var stale: Array = tool.freshness(PARK, BAKED, BAKED)
 	t.check("committed graph is fresh", stale.is_empty(), str(stale))
 
-	# Two runs give identical bytes: a rebuild here matches the committed (CLI) run.
 	var again: Dictionary = tool.run(PARK, BAKED, SCRATCH + "/again")
 	t.check("rebuild succeeds", again["ok"], str(again["errors"]))
 	for name in ["graph.bin", "graph.json"]:
@@ -72,7 +54,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The park file or bake.json changing without a rerun makes the graph stale, naming the hash.
 func _stale(tool: GDScript) -> void:
 	var text := FileAccess.get_file_as_string(PARK)
 	var edited := text.replace('"at": [240, -120]', '"at": [244, -120]')
@@ -89,14 +70,12 @@ func _stale(tool: GDScript) -> void:
 	stale = tool.freshness(PARK, SCRATCH + "/bake_edit", BAKED)
 	t.check("bake.json edit without a rerun is stale", str(stale).contains("bake_sha256"), str(stale))
 
-	# A rerun on the edited park is fresh again.
 	var rerun: Dictionary = tool.run(SCRATCH + "/edited.json", BAKED, SCRATCH + "/rerun")
 	t.check("rerun on the edited park succeeds", rerun["ok"], str(rerun["errors"]))
 	stale = tool.freshness(SCRATCH + "/edited.json", BAKED, SCRATCH + "/rerun")
 	t.check("after the rerun it is fresh", stale.is_empty(), str(stale))
 
 
-# The loader answers from graph.bin alone, and its answers agree with each other.
 func _loader(graph, park: Dictionary) -> void:
 	t.check("graph has the 201 by 201 ground lattice and more", graph.node_count() > 201 * 201, str(graph.node_count()))
 	t.check("graph has edges", graph.edge_count() > 8 * 201 * 190, str(graph.edge_count()))
@@ -114,13 +93,11 @@ func _loader(graph, park: Dictionary) -> void:
 	t.check("the spawn-to-beacon path is longer than the straight line", whole >= spawn_at.distance_to(beacon) - 8.0, "%.1f m" % whole)
 	t.check("the beacon is a warden node", graph.flags(b) & loader_flag(graph, "WARDEN") != 0)
 	t.check("the spawn is a line node", graph.flags(s) & loader_flag(graph, "LINE") != 0)
-	# The tube is a hole: its nodes are not open; the canal lip row is hohokam: guarded.
 	var tube: int = graph.nearest(Vector2(100, 300))
 	t.check("a tube node is not open", graph.flags(tube) & loader_flag(graph, "OPEN") == 0, str(graph.flags(tube)))
 	var canal: int = graph.nearest(Vector2(150, -200))
 	t.check("a canal lip node is guarded", graph.flags(canal) & loader_flag(graph, "GUARDED") != 0, str(graph.flags(canal)))
 	t.check("a guarded node is never door_ok", graph.flags(canal) & loader_flag(graph, "DOOR_OK") == 0)
-	# The raised ledge is a deck of its own at its y.
 	var ledge: int = graph.nearest(Vector3(-200, 20, 200))
 	t.near("the service ledge deck stands at its y", graph.position(ledge).y, 20.0, 0.001)
 
@@ -129,10 +106,6 @@ func loader_flag(graph, name: String) -> int:
 	return int(graph.get_script().get(name))
 
 
-# The fixture as committed: the bench is a 6 m plateau with a sheer edge (park_stamps.gd: one
-# grid step of slope), and bench_ramp falls 6 m from the bench's west edge (x 199) to x 160, so
-# canal climbs from the tube onto the bench and every fixture route is connected through its via
-# rows on the committed graph.
 func _routes(tool: GDScript, graph, park: Dictionary) -> void:
 	var checked: Array = tool.route_steps(graph, park).keys()
 	checked.sort()
@@ -151,7 +124,6 @@ func _spawn(tool: GDScript, graph, park: Dictionary) -> void:
 	t.check("a spawn planted 100 m from the beacon fails", not near["ok"], str(near))
 
 
-# SR15: the beacon rule, and the order beacon then spawn.
 func _beacon(tool: GDScript, graph, park: Dictionary) -> void:
 	var fixture: Dictionary = tool.beacon_check(graph, park)
 	t.check("the fixture beacon passes beacon_ok", fixture.get("ok", false), str(fixture))
@@ -161,19 +133,16 @@ func _beacon(tool: GDScript, graph, park: Dictionary) -> void:
 	print("[beacon_ok] radius %.1f m, %d nodes, rise %.2f m (flat at most %.1f m)" % [
 		float(fixture.get("radius_m", -1.0)), int(fixture.get("nodes", 0)), float(fixture.get("rise_m", -1.0)), float(tool.BEACON_FLAT_M)])
 
-	# Planted: the beacon under the cliff rooms (a deck 40 m up roofs a strip of the ground below it).
 	var ledge := park.duplicate(true)
 	ledge["landmark"]["beacon"] = [-250, 100]
 	var under: Dictionary = tool.beacon_check(graph, ledge)
 	t.check("a beacon planted under the cliff-rooms ledge fails beacon_ok", not under.get("ok", true), str(under))
 
-	# Planted: the beacon on the bench's sheer edge (a 6 m step inside the disc).
 	var edge := park.duplicate(true)
 	edge["landmark"]["beacon"] = [199, -120]
 	var step: Dictionary = tool.beacon_check(graph, edge)
 	t.check("a beacon planted on the bench edge fails beacon_ok", not step.get("ok", true), str(step))
 
-	# The order: beacon first, spawn second, and the first failure is named.
 	var good: Dictionary = tool.stage_checks(graph, park)
 	t.eq("on the fixture both rules run in order, beacon then spawn", good.get("checked"), ["beacon_ok", "spawn"])
 	t.check("on the fixture no rule failed", good.get("ok", false) and good.get("first_failed") == "", str(good))
@@ -188,7 +157,6 @@ func _beacon(tool: GDScript, graph, park: Dictionary) -> void:
 	t.eq("a bad spawn alone is named second", later.get("first_failed"), "spawn")
 	t.eq("both rules ran when the beacon passed", later.get("checked"), ["beacon_ok", "spawn"])
 
-	# The tool's own output (graph.json and the printed report) carries the same order.
 	var built_stub := {"ride_edges": 0, "line_path": PackedInt32Array()}
 	var good_rule: Dictionary = tool.ruling(graph, park, built_stub)
 	t.eq("the ruling names no failed rule on the fixture", good_rule.get("first_failed"), "")
@@ -206,7 +174,6 @@ func _beacon(tool: GDScript, graph, park: Dictionary) -> void:
 	t.check("the report of the fixture prints the stage rules passed", good_report.contains("stage rules: beacon_ok, spawn passed"), good_report.substr(0, 400))
 
 
-# A full-width wall row across z -115, between run_wash and lip, baked in scratch.
 func _wall(tool: GDScript, bake: GDScript, park: Dictionary) -> void:
 	var planted := park.duplicate(true)
 	planted["park_rows"].append(_row("planted_wall", "ground", [0, -115], null, [1700, 200, 10], 90, "plateau", []))
@@ -221,10 +188,6 @@ func _wall(tool: GDScript, bake: GDScript, park: Dictionary) -> void:
 	t.check("the routes beyond the wall stay connected", not broken.has("ledge") and not broken.has("pool_rim"), str(breaks))
 
 
-# A full-width trench (channel, z 120 to 180, floor 30 m down) that no ground edge climbs out
-# of. Rim A to rim B: the kicker on rim A lands on a deck floating over the trench (y 20, more
-# than 11.4 m from either rim), the deck drops to the trench floor, and a thermal by the north
-# wall climbs back to rim B. Without the kicker, rim A never reaches the deck.
 func _ride(tool: GDScript, bake: GDScript, park: Dictionary) -> void:
 	var planted := park.duplicate(true)
 	var rows: Array = planted["park_rows"]
@@ -251,7 +214,6 @@ func _ride(tool: GDScript, bake: GDScript, park: Dictionary) -> void:
 	for route in without["routes"]:
 		if route["id"] == "gap_ride":
 			route["via"] = ["gap_deck", "trench"]
-	# The kicker row has no stamp, so the bake is the same; only the graph changes.
 	var bake_data: Dictionary = tool.load_bake(SCRATCH + "/ride")
 	var built: Dictionary = tool.build(without, bake_data, {"sight": false})
 	if not t.check("the route without the kicker builds", built["errors"].is_empty(), str(built["errors"])):
@@ -259,7 +221,6 @@ func _ride(tool: GDScript, bake: GDScript, park: Dictionary) -> void:
 	var gone: Dictionary = tool.route_steps(built["graph"], without)
 	t.check("without the kicker the route breaks at the deck", str(gone.get("gap_ride", [])).contains("gap_deck"), str(gone.get("gap_ride")))
 
-	# And the climb out is the thermal's: without it the trench floor never reaches rim B.
 	var grounded := planted.duplicate(true)
 	var kept_rows := []
 	for row in grounded["contraption_rows"]:

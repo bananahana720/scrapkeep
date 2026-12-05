@@ -8,48 +8,19 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 
-# Wall grip and carving (ENEMY-PRIORITY.md 3a; Andrew's "Speed holds" and "Commit", 2026-10-17)
-# on the real rigid ball in a half-pipe channel: a flat floor, a 5 m transition to a vertical
-# wall 12 m tall on each side, run along z. Each run launches the ball across and along the
-# channel and samples every tick it spends on the vertical wall.
-#   carve       grip on at 27 m/s: while at grip speed the wall counts as ground, the ball
-#               reports carving, and a jump there pushes straight off the face.
-#   off         the same launch with --grip=off: the wall is never ground (today's ball).
-#   slow        grip on at 15 m/s, under the fast tier: never grips, so never ground past 63 deg.
-#   land        grip on, dropped in the air beside the wall moving along it: the touch grips
-#               (Tally). Sable's vault, like a falling slam, keeps the faces met in the air.
-#   holds       a carve keeps its speed (Speed holds): on the gripped wall the ball bleeds rolling
-#               energy no faster than rolling on the floor (floor_run), so a carve line is never
-#               slower for its wall time. Before the fix the wall's contact scrubbed it into slip.
-#   bank        a stick press mid-climb starts no speed-bank roll (the bank reads the wall as air):
-#               drive alone adds a few m/s there; the roll start added 17.5 before the fix.
-#   hull        a boss hull (an AnimatableBody3D in the enemy group) is never a wall: Kest
-#               rode Brindle's and stalled the fight before the fix.
-#   head_on     grip on, straight into the wall: it bounces as before (pipe vault ruling).
-#   peel        every wall tick after the grip clock ran out is airborne (the 0.25 s peel).
-#   speed       grip never adds speed: the carve's top speed is no higher than the same
-#               launch with grip off, nor than the launch (the soft cap reads speed alone).
-# Plus the rule table itself: the overhang threshold and the press's size and direction.
-
 const FLOOR_HALF := 4.0
 const ARC_R := 5.0
 const WALL_H := 12.0
 const LENGTH := 400.0
 const START := Vector3(0.0, 1.05, -150.0)
 const RUN_TICKS := 150
-# The vertical wall's inner face is at x = FLOOR_HALF + ARC_R; the ball's centre sits one
-# radius off it, so a centre past this x and above the arc is a ball on the wall.
 const ON_WALL_X := FLOOR_HALF + ARC_R - Tuning.RADIUS - 0.25
 const ON_WALL_Y := ARC_R + 0.5
 const CARVE_GROUNDED_SHARE := 0.8
-# In the air beside the right wall, 9 m up its vertical face, for the landing runs.
 const WALL_AIR := Vector3(FLOOR_HALF + ARC_R - Tuning.RADIUS - 0.4, ARC_R + 9.0, -150.0)
-# A boss hull stand-in: an AnimatableBody3D in the enemy group on the world layer, as
-# boss_target.gd builds Brindle's, with its face at HULL_X.
 const HULL_X := 60.0
 const HULL_AIR := Vector3(HULL_X - Tuning.RADIUS - 0.4, 40.0, -150.0)
 
-# The hull takes the ball's contact like any enemy body.
 class Hull:
 	extends AnimatableBody3D
 
@@ -166,7 +137,6 @@ func _sample() -> void:
 	var state = _player.state
 	var at: Vector3 = _player.ball_position()
 	var on_wall := at.x > ON_WALL_X and at.y > ON_WALL_Y
-	# A rolling ball's energy per unit mass, its spin included: 1/2 v^2 + 1/5 v^2 + g y.
 	var energy: float = 0.7 * state.velocity.length_squared() + _tuning.f("gravity") * at.y
 	var holding: bool = state.grounded and (state.contact_normal.y < 0.1 if _run["name"] == "land" else _ticks > 5)
 	if _run["name"] in ["land", "floor_run"] and holding:

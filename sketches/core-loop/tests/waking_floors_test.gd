@@ -5,15 +5,6 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Waking's floor rule (src/boss/waking_floors.gd) on its own, no Game: one floor per
-# phase, all live at start; chunks 1..floors drop one floor each, highest first; the
-# last chunk is defeat and drops nothing; a repeated or lower count never raises a floor;
-# over 200 seeded chunk sequences the live set only shrinks and the ball's floor height
-# never rises; the floor count follows the phase names it is given.
-#
-# Evidence limit: the rule only. No map lays these overlays yet, and the fight's wiring
-# (waking.gd) is not exercised.
-
 const SEQUENCES := 200
 const STEPS := 12
 const GROUND := 0.0
@@ -137,8 +128,6 @@ func _heights(f) -> Array:
 	return out
 
 
-# What a map's terrain.height gives under the ball: the ground raised to the highest live
-# overlay.
 func _ball_height(f) -> float:
 	var h := GROUND
 	for o in f.overlays():

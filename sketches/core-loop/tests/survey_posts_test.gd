@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Posts := preload("res://src/world/survey_posts.gd")
 
-# Survey posts (BACKLOG W1-103, src/world/survey_posts.gd).
-# (a) rows(): on a long flat line a kept slot is a row of five posts, one a beat, alternating sides; the same seed
-#     gives the same rows and another seed other rows; no row within CLEAR_M of a site, on a ramp's gap or on ground
-#     steeper than SLOPE;
-# (b) on the real dam and flume, with their real ground, over 40 run seeds: most runs have a row, and the longest
-#     stretch of the floor line with no site and no row is printed before and after (the pull request's measure);
-# (c) in the real game the flag off builds nothing; on, the stage's rows stand on its ground; a ball through all
-#     five knocks them flat and scrap lands ahead; a slow ball knocks nothing.
-
 const SEEDS := 40
 const RUN_SEED := 7
 
@@ -70,7 +61,6 @@ func _pure() -> void:
 	_t.check("no row stands on a steep run", none, "0.8 m a metre")
 
 
-# The longest stretch of the floor line, in seconds at 20 m/s, with no site within 60 m and no row on it.
 func _longest(points: PackedVector2Array, sites: Array, rows: Array) -> float:
 	var marks := [0.0]
 	var along := 0.0
@@ -91,8 +81,6 @@ func _longest(points: PackedVector2Array, sites: Array, rows: Array) -> float:
 	return maxf(longest, along - free_from) / 20.0
 
 
-# Over SEEDS run seeds on the stage now loaded, with its real ground: every run's rows, and what they do to the
-# floor line's longest empty stretch. Prints the measure for the pull request.
 func _measure(stage: int) -> void:
 	var map = _game.ctx.terrain.map_for(stage)
 	var id: String = map.park.map
@@ -100,8 +88,6 @@ func _measure(stage: int) -> void:
 	if not _t.check("%s has a floor line" % id, not trail.is_empty(), id):
 		return
 	var clear: Array = Posts.keep_clear(map)
-	# The measure counts what scripts/poi-census.mjs counts as a site: the beacon and the activity, rescue and
-	# survival rows, which are keep_clear()'s plain rings of CLEAR_M.
 	var sites: Array = clear.filter(func(c: Dictionary) -> bool: return not c.has("half") and c["r"] == Posts.CLEAR_M).map(func(c: Dictionary) -> Vector2: return c["at"])
 	var ground := func(x: float, z: float) -> float: return _game.ctx.terrain.height(x, z)
 	var before := _longest(trail["points"], sites, [])
@@ -142,7 +128,6 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	# A run seed of the test's own (a test run's is the clock's), picked so both stages keep a slot.
 	_game.run.run_seed = RUN_SEED
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(4)
@@ -168,18 +153,15 @@ func _run() -> void:
 	var stake: Array = row["posts"][0].find_children("*", "MeshInstance3D", true, false)
 	_t.check("each post wears the survey stake's model", not stake.is_empty() and stake[0].mesh is ArrayMesh and stake[0].mesh.get_aabb().size.y > 3.0
 		and stake[0].material_override.vertex_color_use_as_albedo, "%d views" % stake.size())
-	# A ball falling straight down beside a post knocks nothing either.
 	_game.player.reset_to(row["posts"][0].global_position + Vector3.UP * 2.5, Vector3.ZERO)
 	_game.player.set_velocity_now(Vector3.DOWN * 12.0)
 	await physics_frame
 	_t.eq("a falling ball knocks nothing", row["hit"], 0)
-	# A slow ball knocks nothing.
 	var first: Vector3 = row["posts"][0].global_position
 	_game.player.reset_to(first + Vector3.UP * 1.0, Vector3.ZERO)
 	_game.player.set_velocity_now(Vector3.ZERO)
 	await _frames(3)
 	_t.eq("a ball at rest knocks nothing", row["hit"], 0)
-	# Through all five at speed.
 	var scrap_before: int = _game.ctx.build.scrap.count()
 	for i in Posts.POSTS:
 		var at: Vector3 = row["posts"][i].global_position
@@ -189,7 +171,6 @@ func _run() -> void:
 		await _frames(2)
 	_t.eq("a ball through all five knocks all five", row["hit"], Posts.POSTS)
 	_t.check("the set throws scrap ahead", posts.sets_paid == 1 and _game.ctx.build.scrap.count() >= scrap_before + Posts.SET_SCRAP - 2, "%d pieces against %d" % [_game.ctx.build.scrap.count(), scrap_before])
-	# The fall is an idle-time tween: step drawn frames until it has run (or a generous count has passed).
 	var flat := false
 	for i in 3000:
 		await process_frame

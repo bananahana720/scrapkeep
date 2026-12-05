@@ -4,12 +4,6 @@ const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The world slows for a close-up and comes back (game.slow_motion, ruling cf), and the sound
-# marks both ends (audio.gd slowed): a falling sweep as it slows, the music and the ambience
-# held under it, a rising sweep as the speed returns. The real Game on the park table; the
-# sounds are read from the director's cue log and the mix from its bus levels, not from
-# speakers.
-
 var t := T.new("slow_motion_sound_test")
 var _game
 var _audio
@@ -57,8 +51,6 @@ func _run() -> void:
 	_game.slow_motion(1.0)
 	t.eq("full speed again sounds nothing", _heard(), ["slow_dip", "slow_rise"])
 
-	# A pause lifts the slow motion and gives it back (flourish_cues.gd): the lift is silent,
-	# and the fall sounds again as play resumes inside the window.
 	_audio.cue_log.clear()
 	_game.slow_motion(0.3)
 	paused = true

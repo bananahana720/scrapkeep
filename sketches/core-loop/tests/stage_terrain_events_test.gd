@@ -5,24 +5,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const TerrainEvent := preload("res://src/world/terrain_event.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
-# The terrain-changing events (DESIGN-V2 section 9): each is announced before anything
-# changes, its telegraph runs the full lead, a ball inside the new geometry's footprint
-# holds the change until it leaves, and the change lands as one swap of a pre-built
-# collider on the same tick the event starts. Riding the new feature pays a milestone.
-#
-# Part one holds the pure model to its schedule. Part two runs both events on the real
-# gorge: the cave-in held over a ball in the tunnel, the impact landing on open ground,
-# then a ride round the crater wall, with the physics world probed where the collider
-# should now stand.
-#
-# Evidence limit: calm and headless; the stinger's beat and the telegraph's look are
-# presentation's and Andrew's to judge.
-
 const SWAP_BUDGET_USEC := 2000
 const SIM_SCALE := 2.0
 
-# 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -206,8 +191,6 @@ func _check_cave(seal: Node3D, home: Vector3) -> void:
 		"the ball sat in the tunnel under the rubble's footprint; the change held %.2f s with the seal still parked (%s)"
 			% [_cave.held, _parked_while_held])
 	var swap: Dictionary = _game.world.swap_log[0] if not _game.world.swap_log.is_empty() else {}
-	# 1.5 m off the mound's axis: its polar mesh leaves a 0.4 m eye at the centre (too
-	# small for the ball), which a ray would slip through.
 	var centre := _mid("w1") + Vector2(1.5, 0.0)
 	var ground: float = _game.ctx.terrain.height(centre.x, centre.y)
 	var hit := _probe(centre)
@@ -236,7 +219,6 @@ func _check_impact() -> void:
 			% [hit, want, _game.ctx.terrain.height(Gorge.IMPACT.x, Gorge.IMPACT.y), int(swap["usec"])])
 
 
-# Holds a tangential line round the crater wall, as a player carving the bowl would.
 func _ride_crater(place: bool) -> void:
 	var r := 11.0
 	var ball: Vector3 = _game.player.ball_position()

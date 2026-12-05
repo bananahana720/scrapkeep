@@ -1,25 +1,4 @@
 extends SceneTree
-# Placeholder burndown: the anchors family (tools/blender/park/anchors.py), the harpoon anchor posts an anchor field row
-# with an anchors kit recipe (park_recipes.gd ANCHOR_KITS) draws through one MultiMesh instead of grey boxes.
-# (a) Each of the 15 recipe GLBs (5 families x 3 variants) exists and loads.
-# (b) Its render mesh is one mesh with one surface and at most 1,000 triangles (the instanced-post cap; 700 before the 19 Oct ruling on #149, 400 before the soft-toy pass)
-#     and carries vertex colour (not near-white) and normals, which the soft-toy bake and smooth shading write.
-# (c) The render mesh's AABB stays inside the authoring contract: x and z in [-4.05, 4.05], y in [-1.05, 9.05].
-# (d) It carries the <id>-col collision mesh (ledges.py convention; never drawn).
-# (e) A kit row places through place_row: the same posts and box colliders as greybox:anchor_field and one Posts view
-#     (one draw) holding the row's variant mesh in the enamel slot, every post drawn once over its collider, stretched
-#     along Y only by tall / 10 with authored y -1 on the collider's bottom, and square to its collider (quarter turns in
-#     the row's space, on a row with a yaw of 30 degrees).
-# (f) A kit row does not stand in, and its preload list is its three variants.
-# (g) Fitted colliders (anchors/anchor_fit.json, #241, hull option (a)): a row whose (variant, size[1]) is in the table has
-#     posts x bands shapes. A band the drawn mesh enters is one ConvexPolygonShape3D, shared by every post, hull of the mesh
-#     inside the band (its points within the band's h, +-0.01; its XZ extent inside the table box's plus HULL_IN_BOX_M);
-#     a band the mesh never enters keeps its table box, turned and swapped. Every shape's basis is anchor_turn(row, k) (odd
-#     turns present) and its origin is the post foot.
-#     (h) no fitted box leaves the old 8 m footprint; (i) an unlisted pair keeps one 8 m box per post and a greybox row
-#     is untouched; (j) the table's GLB sha256s match the GLBs on disk (a GLB rebuild without a table rebuild fails);
-#     (k) a radius 1 sphere cast along a corner diagonal of a fitted post stops within 0.5 m of the drawn mesh.
-# Evidence limit: file shape, bounds and placement data only; no look (no render), no frame cost.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
@@ -28,7 +7,6 @@ const DIR := "res://assets/models/park/"
 const FAMILIES := ["hoodoo", "basalt", "timber", "saguaro", "cairn"]
 const VARIANTS := ["a", "b", "c"]
 const MAX_TRIS := 1000
-# How far a hull's XZ extent may exceed its table box (measured over every listed row, printed by (g); the box was fit to the mesh).
 const HULL_IN_BOX_M := 0.06
 const XZ_LIMIT := 4.05
 const Y_MIN := -1.05
@@ -79,7 +57,7 @@ func _place(recipe: String) -> void:
 	scene.free()
 	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != "enamel":
 		bad.append("Posts view, mesh or material")
-	# The headless renderer keeps no MultiMesh instance data, so the transforms come from the one function that fills them.
+	# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the transforms come from ParkRecipes.anchor_draws, the function that fills them.
 	var draws := ParkRecipes.anchor_draws(row, ParkRecipes.anchor_posts(row), flat, node.transform, true)
 	if view != null and view.multimesh.instance_count != draws.size():
 		bad.append("Posts holds %d, want %d" % [view.multimesh.instance_count, draws.size()])
@@ -95,7 +73,6 @@ func _place(recipe: String) -> void:
 			bad.append("post %d base %.3f" % [k, xf.origin.y])
 		if not shapes_at.has(Vector2(snappedf(local.origin.x, 0.01), snappedf(local.origin.z, 0.01))):
 			bad.append("post %d has no collider under it" % k)
-		# Square to its collider, which turns with the row: a quarter turn in the node's space.
 		var turn := fposmod(atan2(local.basis.x.z, local.basis.x.x), PI * 0.5)
 		if minf(turn, PI * 0.5 - turn) > 0.001:
 			bad.append("post %d turn %.3f" % [k, turn])
@@ -122,7 +99,6 @@ func _tris(mesh: Mesh) -> int:
 	return n
 
 
-# The node's transform relative to the scene root (the scene is not in the tree, so no global_transform).
 func _local_to_root(node: Node3D, scene: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var n: Node = node
@@ -273,7 +249,6 @@ func _fitted() -> void:
 	print("hull XZ overshoot of the table box, worst over bands of the rows exercised: %.4f m" % _worst_over)
 	_t.check("(g) fitted rows exercised (%d rows, %d posts)" % [rows, posts_fitted], rows >= 8)
 	_t.check("(g) the hull cap is applied: %d exercised bands hold exactly %d points" % [_at_cap, ParkRecipes.ANCHOR_HULL_CAP], _at_cap > 0)
-	# (i) control: an unlisted height keeps one 8 m box per post; greybox is the same path as before.
 	var control := _fit_row("anchor_hoodoo", 13.0, false)
 	var parent2 := Node3D.new()
 	var kit_node: Node3D = ParkRecipes.place_row(control, parent2, flat)
@@ -302,9 +277,6 @@ func _stale() -> void:
 		_t.check("(j) %s matches the table's sha256" % id, FileAccess.get_sha256(path) == String(glbs[id]), "GLB rebuilt without rebuilding anchor_fit.json")
 
 
-# (k) A radius 1 sphere at h 2 is cast at a placed fitted hoodoo post along each corner diagonal of its table boxes (from 10 m out,
-# the rolling-ball case the probe in park_anchor_corner_probe_test.gd forces). It must stop, and its surface must end within
-# 0.5 m of the drawn mesh (the box head stopped 1.5 to 2.5 m short of it at such corners).
 func _probe() -> void:
 	var row := _fit_row("anchor_hoodoo", 10.0, true)
 	var boxes := ParkRecipes.anchor_fit_boxes(row)
@@ -341,7 +313,6 @@ func _probe() -> void:
 					var aim := foot + corner
 					var query := PhysicsShapeQueryParameters3D.new()
 					query.shape = ball
-					# From 10 m out, clear of the field's next post (20 m pitch); a start inside another post is skipped.
 					query.transform = Transform3D(Basis.IDENTITY, Vector3(aim.x, 2.0, aim.z) + out * 10.0)
 					query.motion = -out * 11.0
 					if not space.intersect_shape(query, 1).is_empty():

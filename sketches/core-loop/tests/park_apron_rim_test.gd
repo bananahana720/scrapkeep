@@ -1,13 +1,4 @@
 extends SceneTree
-# The dam's mesa rim (tools/park_bake.gd APRON_RIMS; 4080 park stills, acb55972: the square's 100 to 150 m edge stood
-# as one straight wall over a flat 0 m apron). Read from the committed bake:
-# (a) one metre outside the square the apron meets the square's edge height (no wall);
-# (b) the lip wanders: where the rim first falls below half its edge height, sampled every 20 m round the square,
-#     spreads over at least LIP_SPREAD_M (standard deviation), so the edge is no straight line;
-# (c) the apron is back near the 0 m floor at the region's edge, where Terrain3D's flat background takes over;
-# (d) a park without a rim row bakes its apron byte for byte as before (the flume's, pinned at stage acb55972;
-#     re-pinned for the w20 flume canyon walls, whose rows run on past the square into the apron).
-# Evidence limit: bake data only; the look is in the stills.
 
 const T := preload("res://tests/support/t.gd")
 const Bake := preload("res://tools/park_bake.gd")
@@ -35,7 +26,6 @@ func _read(path: String, n: int) -> PackedFloat32Array:
 	return out
 
 
-# The full 2048 x 2048 apron (inside the square left at 0) from the ring the bake writes.
 func _apron(map: String) -> PackedFloat32Array:
 	var ring := _read("res://assets/park/%s/apron.bin" % map, APRON_SIDE * APRON_SIDE - (HALF * 2 + 1) * (HALF * 2 + 1))
 	var full := PackedFloat32Array()
@@ -62,7 +52,6 @@ func _run() -> void:
 	var lips := []
 	var outer := 0.0
 	for s in range(-HALF, HALF + 1, 20):
-		# Each side: the square's edge point, the outward step, and the apron points along the outward line.
 		for side in 4:
 			var edge := Vector2i(s, -HALF) if side == 0 else (Vector2i(s, HALF) if side == 1 else (Vector2i(-HALF, s) if side == 2 else Vector2i(HALF, s)))
 			var step := Vector2i(0, -1) if side == 0 else (Vector2i(0, 1) if side == 1 else (Vector2i(-1, 0) if side == 2 else Vector2i(1, 0)))

@@ -7,25 +7,13 @@ const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const StageTable := preload("res://src/core/stage_table.gd")
 
-# A run across two worlds on the six-stage double: each world's last stage clears into
-# that world's boss, the next world's first stage follows, and the run ends won after
-# the last world's boss. Scenario A builds both boss rows; scenario B marks world two's
-# row unbuilt, so its stages run with no arena. Scenario C runs three one-stage worlds
-# with the real modules: Brindle (the scene's boss.gd) ends world one, and worlds two and
-# three run waking.gd and mind.gd (picked from the Waking's and the Mind's rows), which
-# extend the stub, its posture Warden broken chunk by chunk. Each stage is cleared by calling flow's own
-# finish step, so the test pins the flow's routing, not the beacon, which spine_run_test
-# covers.
-
 const TICK_LIMIT := 60 * 60
 
-# The game with the six-stage table in place of the default one.
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
 		return TwoWorld
 
 
-# Three worlds of one stage each, on the three existing maps, with worlds.gd's own rows.
 class ThreeWorld extends RefCounted:
 	const BOSS := "brindle"
 	const COUNT := 3
@@ -78,15 +66,12 @@ var _ended := false
 var _won := false
 var _last_stage := -1
 var _replays: Array[int] = []
-# Scenario C: the module script behind each arena, and the chunks each stub Warden lost.
 var _modules: Array[String] = []
 var _chunks: Array[int] = []
 var _boss_kills := 0
 
 
 func _initialize() -> void:
-	# The flow is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
-	# (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out so each Warden falls inside the cap.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_boot()
 
@@ -157,7 +142,6 @@ func _start() -> void:
 		_won = won)
 	if _scenario == 2:
 		_game.ctx.calm = true
-		# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 		_game.flow.victory_lap = false
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
@@ -172,15 +156,11 @@ func _start() -> void:
 		var unbuilt: Dictionary = Worlds.boss_of(2).duplicate()
 		unbuilt["built"] = false
 		_game.flow.boss_row_override[2] = unbuilt
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	_game.flow.victory_lap = false
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 
 
-# One posture strike per tick on the stub's Warden: a smash fills its bar to a stagger,
-# the next tick's smash lands on the open core and takes a chunk. Brindle, the scene
-# module, is routed by his own defeat step.
 func _fight(module) -> void:
 	if module == _game.boss:
 		module._defeat("ram", _game.ctx.player.ball_position())

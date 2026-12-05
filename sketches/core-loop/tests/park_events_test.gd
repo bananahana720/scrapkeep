@@ -8,7 +8,6 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const H := 0.05
 const BAR := 240.0 / 172.0
 const FAR := Vector3(1000.0, 1.0, 1000.0)
-# The flood hold cap as the card pins it (the director's PARK_FLOOD_HOLD_CAP_S, W1-148), in seconds and in steps.
 const HOLD_CAP_S := 2.0
 const CAP_STEPS := int(HOLD_CAP_S / H + 0.5)
 const LABELS := ["both trigger kinds", "lead floors and one bar", "clearance and grounded water", "overlap 10000 steps and break quiet"]
@@ -86,7 +85,6 @@ func _triggers() -> void:
 			if f.kind == "started":
 				seen[f.id] = true
 	_check(LABELS[0], seen.has("clock") and seen.has("phase") and not early, str(seen))
-	# Stagger is a pulse, not a remembered state: every occurrence can trigger again.
 	phase.once = false
 	phase.live_s = 1.0
 	phase.cooldown_s = 0.0
@@ -101,7 +99,6 @@ func _triggers() -> void:
 
 
 func _leads() -> void:
-	# These expectations come from PARK rule 1, not Director or ParkSchema helpers.
 	var cases := [["lightning", "natural", 3.0], ["collapse", "natural", 5.0],
 		["fleet_landing", "fleet", 8.0], ["machine_eruption", "ancient", 8.0], ["boiler_burst", "industrial", 5.0]]
 	var good := true
@@ -162,7 +159,6 @@ func _clearance() -> void:
 	var bad := false
 	var started := false
 	for i in 300:
-		# Site ends at x=10: x=21 is still inside its independently known 12 m margin.
 		var ball := Vector3(21, 1, 0) if i < 180 else FAR
 		for f in _step(d, H, ball):
 			if f.kind == "started":
@@ -173,7 +169,6 @@ func _clearance() -> void:
 	bad = false
 	started = false
 	for i in 300:
-		# Currently clear at x=50, but its next 2 s crosses the footprint.
 		for f in _step(d, H, Vector3(50, 1, 0), Vector3(-30, 0, 0) if i < 180 else Vector3.ZERO):
 			if f.kind == "started":
 				bad = bad or i < 180
@@ -199,8 +194,6 @@ func _clearance() -> void:
 	_check(LABELS[2], not bad and started and water_checks.under == 0 and water_checks.safe > 0 and water_checks.depth, "clearance, projected travel, mid-fill grounding and 1.2 m water cap")
 
 
-# These fixtures use hand-computed yaw-30 coordinates: cos=√3/2, sin=1/2.
-# The centre is [17,-23], local X is width, and local Z is length along the facing.
 func _site_world(local: Vector2, yaw := 30.0) -> Vector2:
 	if yaw == 0.0:
 		return Vector2(17, -23) + local
@@ -237,7 +230,6 @@ func _site_footprints() -> void:
 	_check("site footprint agrees with placed collider", half.is_equal_approx(collider_half) and half.is_equal_approx(Vector2(10, 50)),
 		"helper=%s collider=%s hand expected=[10,50]" % [half, collider_half])
 	var bad := []
-	# Each edge has a point 0.1 m inside and outside; repeat with a 2 m margin.
 	for margin in [0.0, 2.0]:
 		for edge in [[Vector2(9.9 + margin, 0), true], [Vector2(10.1 + margin, 0), false],
 			[Vector2(-9.9 - margin, 0), true], [Vector2(-10.1 - margin, 0), false],
@@ -277,7 +269,6 @@ func _site_clearance() -> void:
 		_check("site-derived %s lands after clearance" % fixture[0], released.filter(func(f): return f.kind == "started").size() == 1
 			and released.filter(func(f): return f.kind == "world" and f.get("phase") == "land").size() == 1 and hooks.land == 1,
 			"clearance returned at 9 s; one start, landing fact and callback required")
-	# Flood landing itself must wait for a grounded ball covered only by the long Z side.
 	var water := _row("site_water", "flash_flood", "natural", 5.0)
 	water.hold_clear_m = 0.0
 	water.effect = {"depth_m": 1.2, "fill_s": 10.0, "material": "water"}
@@ -323,7 +314,6 @@ func _site_clearance() -> void:
 func _site_corridors() -> void:
 	for spec in [["fleet_landing", "fleet"], ["machine_eruption", "ancient"]]:
 		for yaw in [0.0, 30.0]:
-			# The long side ends at local Z=50; the corridor ends at Z=58.
 			for fixture in [["held", 57.0, false, 0], ["clear", 59.0, false, 1], ["alternate", 57.0, true, 1]]:
 				var row := _row("site_corridor", spec[0], spec[1])
 				row.live_s = 0.0
@@ -393,13 +383,10 @@ func _toe_vents_wake() -> void:
 	_check("toe_vents_wake telegraphs and lands off all seven corridors", clear and observed.values().all(func(value): return value == 1), str(observed))
 
 
-# The ball rolls in one tick before the ground event has finished filling, then again once it has.
-# Rates and fill times are swept because the fault was a rounding remainder that only some pairs leave.
 func _full_water_at_entry() -> void:
 	for kind in ["flash_flood", "collapse"]:
 		for hz in [60.0, 90.0, 120.0]:
 			for fill_s in [4.0, 6.0]:
-				# Every real collapse row has no live time; every real flood row has one.
 				for live_s in [20.0, 0.0]:
 					var row := _row("boundary", kind)
 					row.effect = {"fill_s": fill_s, "material": "water"} if kind == "flash_flood" else {"fill_s": fill_s}
@@ -445,7 +432,6 @@ func _water_lifetime() -> void:
 			if action == "step":
 				if not starts.is_empty():
 					var elapsed: float = ctx.clock_s - starts[0].time_s
-					# The hold is spent CAP s after the ball sits down at 1 s; a rise step before that is unsafe.
 					hooks.unsafe += int(ctx.grounded and ctx.ball == Vector3(0, 1, 0) and ctx.rise_s < 10.0 and elapsed < 1.0 + HOLD_CAP_S - 2.0 * H)
 					if elapsed < 1.0 - 0.000001:
 						hooks.last_rise = ctx.rise_s
@@ -466,16 +452,12 @@ func _water_lifetime() -> void:
 		if ends.size() == 1:
 			ok = ok and ends[0].time_s >= expected - 0.000001 and ends[0].time_s <= expected + H + 0.000001
 		if release_s < float(row.live_s):
-			# The ball sat down at 1 s; the rise waited the cap, then went on around it.
 			var expected_rise: float = hooks.last_rise + release_s - 1.0 - HOLD_CAP_S + H
 			ok = ok and hooks.last_rise >= 0.0 and absf(hooks.resume_rise - expected_rise) < 2.0 * H
 		_check("water lifetime release %.0f s" % release_s, ok,
 			"starts=%s ends=%s expected=%.3f unsafe_hooks=%d end_hooks=%d fill_before=%.3f fill_after=%.3f" % [starts.map(func(f): return f.time_s), ends.map(func(f): return f.time_s), expected, hooks.unsafe, hooks.end, hooks.last_rise, hooks.resume_rise])
 
 
-# W1-148: the wait for a grounded ball is capped (PARK_FLOOD_HOLD_CAP_S of live time), then the water rises around
-# it, so a ball parked in the basin from the landing is stepped and taxed. The wait itself keeps its reason: a
-# ball that arrives as the water lands is not swapped under inside the cap.
 func _flood_hold_cap() -> void:
 	_check("hold cap: the director names the cap", float((_director([]).get_script() as Script).get_script_constant_map().get("PARK_FLOOD_HOLD_CAP_S", -1.0)) == HOLD_CAP_S, "PARK_FLOOD_HOLD_CAP_S")
 	var row := _row("hold_cap", "flood_fill", "natural", 5.0)
@@ -512,7 +494,6 @@ func _flood_hold_cap() -> void:
 	_flood_expired_keeps_stepping()
 
 
-# A flood whose rise outlasts its live time minus the cap must still never end under a ball standing in its water.
 func _flood_no_end_under_ball() -> void:
 	var row := _row("no_end", "flood_fill", "natural", 5.0)
 	row.hold_clear_m = 0.0
@@ -537,8 +518,6 @@ func _flood_no_end_under_ball() -> void:
 		"landed %.2f s; ended under the ball %d times, after it left %d times" % [landed_at, ended_under, ended_after])
 
 
-# PF-2: a flood whose live time runs out with a ball parked in its water still sweeps, taxes and rises (the
-# step hook keeps firing and the rise finishes) while it waits for the ball, and ends once after the ball leaves.
 func _flood_expired_keeps_stepping() -> void:
 	var row := _row("expired_stall", "flood_fill", "natural", 5.0)
 	row.hold_clear_m = 0.0
@@ -617,7 +596,6 @@ func _overlap() -> void:
 				violations += 1
 	_check(LABELS[3], violations == 0 and starts > 100 and counts.values().all(func(n): return n > 0),
 		"10000 seeded steps; starts=%d families=%s violations=%d" % [starts, counts, violations])
-	# A pending landing must also obey the break quiet window.
 	d = _director([_row("pending")])
 	var resumed := false
 	violations = 0
@@ -660,8 +638,6 @@ func _held_announcements() -> void:
 
 func _corridors() -> void:
 	for spec in [["fleet_landing", "fleet"], ["machine_eruption", "ancient"]]:
-		# The 40 x 8 footprint ends at z=4. Its 8 m corridor reaches z=12.
-		# At yaw 90 the long side instead reaches world z=20, plus the 8 m corridor.
 		for fixture in [["margin held", 0, 10.0, false, false], ["clear", 0, 13.0, false, true],
 			["alternate", 0, 10.0, true, true], ["yaw held", 90, 20.0, false, false],
 			["yaw clear", 90, 29.0, false, true], ["yaw alternate", 90, 20.0, true, true]]:
@@ -829,8 +805,6 @@ func _ending_safety() -> void:
 				ended = true
 				early = early or i < 200
 	_check("restoration waits for clearance", ended and not early, "duration ends at 6.05 s, ball inside clearance until 10 s")
-	# The only bypass is a live opening. It may not expire while a second row
-	# still closes the original edge, even though removing either alone is safe.
 	var opening := _row("open", "lightning", "natural", 3.0)
 	opening.route_change.opens = ["bypass"]
 	opening.live_s = 10.0

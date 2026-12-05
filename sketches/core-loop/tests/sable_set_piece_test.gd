@@ -1,7 +1,4 @@
-# 2026-10-11 (PC-SABLE): Pin 39 checks after adding the peak motif cue assertion.
 extends SceneTree
-# PC-SABLE: real physics flights, hook rays, timed stake life and Warden resolutions.
-# Expected check count is pinned below; an empty or truncated run fails.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -104,7 +101,6 @@ func _run() -> void:
 	var stake = _stakes.nodes.front()
 	var collision_free: bool = (stake.collision_layer & _player.body().collision_mask) == 0 and stake.collision_mask == 0
 	_t.check("stake cannot collide with the ball", collision_free)
-	# Restart the lifetime at the landing boundary, then query real physics at 5.9/6.1.
 	_stakes.arm()
 	_stakes.step(5.9)
 	await physics_frame
@@ -129,7 +125,6 @@ func _run() -> void:
 	var before: float = enemy.hp
 	var mult := 1.6
 	var result: Array = _ult._sable_landing(enemy.global_position, 1.3, mult)
-	# The chaser is a soaked Spillway crew (design-v3/SPILLWAY-ROSTER.md): the arc landing reads its wet multiplier.
 	var soaked := DamageFamilies.mult(String(DamageFamilies.ARMOUR_OF.get("chaser", "")), "arc", "")
 	_t.near("landing damage is heft times paid chain", before - enemy.hp, 60.0 * 1.3 * mult * soaked, 0.01)
 	_t.eq("landing reports hits", int(result[0]), 1)
@@ -167,7 +162,6 @@ func _run() -> void:
 	var plant_preview: Dictionary = _combat.discharge_preview(_player.kit.mount_banked)
 	_t.near("Outpost plant discharge uses bank", _combat.last_burst.get("damage", -1), plant_preview["damage"], 0.01)
 	_stakes.set_physics_process(false)
-	# Force each turret to have a target, so a zero-fire run cannot pass the budget.
 	enemy.global_position = _stakes.nodes.front().global_position + Vector3(1.0, 0.0, 1.0)
 	_stakes.sentry_log.clear()
 	_stakes._sentry_clock = 0.0

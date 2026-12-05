@@ -1,8 +1,5 @@
 extends SceneTree
 
-# W1-123. Check the real, placed level, including both sides of the piers and the shared
-# foundations at the tile seams. --plant removes the foundations from the physics world, and
-# --plant-lines makes the footings ignore the authored lines, so the line check goes red.
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
@@ -15,30 +12,19 @@ const REACHES := ["flume_weir_reach", "flume_hollow_reach", "flume_head_reach"]
 const PARK_FILE := "res://src/world/park/park_flume.json"
 const LINES := "res://assets/park/park_flume/lines.json"
 const LINE_STEP_M := 2.0
-# How far past the outermost feet a step still counts as under the span: a foot's concrete flares out
-# to about a metre, and the ball is wider than that again.
 const SPAN_MARGIN_M := 6.0
 const TILE_BODY_PREFIX := "flume_reach_120_body_tile"
-# The trestle's feet are read from the placed steel itself: the vertices within FOOT_BAND_M of the mesh's
-# lowest point, grouped when they lie within FOOT_JOIN_M of each other.
 const FOOT_BAND_M := 0.3
 const FOOT_JOIN_M := 1.0
-# A footing's top meets a hanging leg when its highest face lies within LEG_MEET_TOL_M of the foot's
-# height, looking only at faces within LEG_MEET_RADIUS_M of the foot.
 const LEG_MEET_TOL_M := 0.25
 const LEG_MEET_RADIUS_M := 1.0
-# A footing yields to an authored line (Footings.fit's ridden callable): the soles a line passes near stay
-# bare. This is the most a bare sole's footing could have reached: the corner distance of the table's widest base
-# plus a ball's radius plus the clearance. Only a sole with no concrete near it and a line this close is exempt.
 const BARE_REACH_M := 3.0
 const BARE_TOLERANCE_M := 0.5
-# The soles left bare because a line passes, as [world x, z]: a later map card can move these lines or legs.
 const EXPECTED_BARE := [
 	Vector2(-160.5, -477.6), Vector2(-151.8, -465.8), Vector2(-148.9, -472.6),
 	Vector2(-23.4, 167.6), Vector2(-17.1, 163.8), Vector2(121.0, 351.9), Vector2(121.5, 352.5),
 	Vector2(196.7, 445.1), Vector2(210.5, 450.4),
 ]
-# The rivet step that sat just outside the old swept margin.
 const RIVET_STEP := Vector2(-15.3, 162.6)
 const STEP_TOLERANCE_M := 0.3
 const TEST_LAYER := 1 << 30
@@ -48,12 +34,8 @@ var t := T.new("park_flume_piers_test")
 var ground: Callable
 var space: PhysicsDirectSpaceState3D
 var park_data: Dictionary
-# One entry per placed tile of every reach: {"node", "feet" (local), "stations" ([left, right] local),
-# "to_local", "half_x", "z0", "z1"}.
 var spans: Array = []
-# The authored lines as resolved points, by line name.
 var line_points := {}
-# Soles with no footing because a line passes: [Vector2 x z, recipe, reach id].
 var bare: Array = []
 
 
@@ -62,7 +44,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# Planted fault: footings ignore the lines, so the line check must go red with the shut steps.
 	Footings.plant_ignore_lines = "--plant-lines" in OS.get_cmdline_user_args()
 	park_data = JSON.parse_string(FileAccess.get_file_as_string(PARK_FILE))
 	var park := Node3D.new()
@@ -87,7 +68,6 @@ func _run() -> void:
 			footings.append(solid)
 		reaches.append(reach)
 		_read_tiles(reach)
-	# Sweep the authored lines with the footings off first, then on: a line that was open must stay open.
 	for solid in footings:
 		solid.disabled = true
 	await physics_frame
@@ -107,7 +87,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The trestle's feet, read from each placed tile's own mesh: the lowest vertices, grouped into feet.
 func _read_tiles(reach: Node3D) -> void:
 	for node in reach.get_children():
 		var mesh_node := node as MeshInstance3D
@@ -197,11 +176,11 @@ func _check_reach(reach: Node3D) -> void:
 					open_segments += 1
 				previous = centre
 			else:
-				previous = Vector3.INF  # the hillside meets the steel here
+				previous = Vector3.INF
 			for sole: Vector3 in [left, right]:
 				var floor_y := _floor(sole)
 				if sole.y - floor_y <= Footings.OFF_GROUND_M:
-					continue  # the existing leg has already entered the hillside
+					continue
 				var top := -INF
 				for i in faces.size():
 					var corner := view_frame * faces[i]
@@ -210,7 +189,7 @@ func _check_reach(reach: Node3D) -> void:
 				var at := Vector2(sole.x, sole.z)
 				if top == -INF and _line_near(at, BARE_REACH_M):
 					_note_bare(at, reach)
-					continue  # the footing yielded to a line
+					continue
 				open_feet += 1
 				var across := (sole - centre) * Vector3(1.0, 0.0, 1.0)
 				across = across.normalized()
@@ -249,7 +228,6 @@ func _note_bare(at: Vector2, reach: Node3D) -> void:
 	bare.append([at, recipe, id])
 
 
-# The bare soles are pinned, so a new one (or one that gets its footing back) is a deliberate edit.
 func _check_bare() -> void:
 	var listed := bare.map(func(entry: Array) -> String: return "(%.1f, %.1f) %s on %s" % [entry[0].x, entry[0].y, entry[1], entry[2]])
 	print("%d soles left bare because a line passes: %s" % [bare.size(), listed])
@@ -270,10 +248,6 @@ func _hits(reach: Node3D, from: Vector3, to: Vector3) -> bool:
 	return space.intersect_ray(ray).get("collider") == reach.get_node("Collider")
 
 
-# Every step of every authored ride line that lies under a trough span across the full width between the
-# legs, as a ball resting on the ground: {"under": all such steps, "open": those open with the footings off}.
-# A step is [from, to, line name]. Legs to and from named waypoints are walked too. The lines come from the
-# park's own file, so a moved line is covered.
 func _line_steps() -> Dictionary:
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LINES))
 	var routes := {}
@@ -338,8 +312,6 @@ func _blocked(sphere: SphereShape3D, from: Vector3, to: Vector3) -> bool:
 	return space.cast_motion(query)[0] < 1.0
 
 
-# Under a span: between the legs' outer feet across, and between the first and last bent along, plus
-# SPAN_MARGIN_M each way for the concrete that spreads past a foot.
 func _under_span(at: Vector3) -> bool:
 	for span: Dictionary in spans:
 		var local: Vector3 = span["to_local"] * at

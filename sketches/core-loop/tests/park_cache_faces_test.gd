@@ -1,29 +1,5 @@
 extends SceneTree
 
-# Every park cracked_cache opens onto ground a ball can reach, and no cliff can drop a ball into it:
-#   face  the ground out from its open face rises no more than RISE_M within NEAR_M, so a cliff never
-#         stands across its mouth (a long slope up the run-up is fine).
-#   back  the ground behind its back wall rises no more than RISE_M within BACK_M, so a ball rolling
-#         off a ledge above never lands inside the open-topped room, where its walls box it in.
-# The flume's bend_cache failed both (24 Oct): it took the rule's north face into a 15 m cliff 4 m
-# away, and then, faced south, still stood at that cliff's foot, so explorer bots that rolled off
-# the top landed in the room at y 30. Its row now faces south (activity_rows "face", park_map.gd)
-# and stands at [42, -96], beyond the reach of a ball launched off the cliff top at speed.
-#
-# Secret spots (secrets.gd FINDS, DOOR and ROOMS) are checked spot by spot from the table, not only the
-# ones this run drew, and on top of the two checks above:
-#   mouth the ground out to RUN_M in front of the face never lies more than CLIMB_M below the room's
-#         floor, so a ball rolled at the face neither falls into a slot on the way nor climbs to it.
-#         Two dam spots failed it (26 Oct): the radio's service_ledge face looked across a 24 m slot,
-#         so a roll at it fell in 0 of 6 times and only a jump broke it; the turbine seep's powerhouse
-#         face stood atop an 18 degree ramp, 5.3 m over 16 m, and a boosted roll up it reached the face
-#         under cruise and broke it 0 of 18 times. The seep now stands mid-deck (120, 530) facing north.
-#   back  as above, but also behind both side walls (the first-win rooms keep the centreline).
-#
-# Planted: the bend_cache back at its old spot fails both checks; the radio's old service_ledge spot
-# and the seep's old powerhouse spot fail the mouth check; the radio's first slot_fin_far draft, square
-# north beside the fin, fails the side-wall back check.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -35,13 +11,9 @@ const RISE_M := 4.0
 const BACK_M := 20.0
 const RUN_M := 16.0
 const CLIMB_M := 2.0
-# The bend_cache's old room: the site [42, -142] moved CACHE_LANE_OFFSET out along its south face.
 const OLD_BEND := Vector2(42.0, -136.0)
-# The dam radio's old service_ledge spot (#492), facing north across the slot.
 const OLD_LEDGE := {"at": [-184, 488], "face": [0, -1]}
-# The turbine seep's old powerhouse spot (#413), facing north down the deck's ramp.
 const OLD_POWERHOUSE := {"at": [120, 488], "face": [0, -1]}
-# The radio's first slot_fin_far draft, its east wall under the fin's crest.
 const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
 
 var _t := T.new("park_cache_faces_test")
@@ -72,7 +44,6 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		for s in game.world.activities.sites:
-			# The park's own cracked_cache rows and the field finds; other caches draw their spots per run.
 			if not is_instance_valid(s) or s.id != "cracked_cache" or not (s.has_meta("find") or _authored(m, s)):
 				continue
 			caches += 1
@@ -115,9 +86,6 @@ func _rise(game, at: Vector2, face: Vector2) -> float:
 	return top
 
 
-# The rise behind the back wall, from the room's floor at its face: on the centreline, and with
-# `sides` behind both side walls too (a ridge running past one side drops a ball onto that wall as
-# surely as one behind; the radio's first slot_fin_far draft stood 6 m off the fin's 20 m crest).
 func _back_rise(game, at: Vector2, face: Vector2, sides := false) -> float:
 	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var wall := at - face * (Activities.WALL_DEPTH + 0.5)
@@ -130,8 +98,6 @@ func _back_rise(game, at: Vector2, face: Vector2, sides := false) -> float:
 	return top
 
 
-# Every secret spot on this park from the tables: each find's spots, the timed door and the first-win
-# rooms (a room has no face of its own, so it takes the cache rule's).
 func _secret_spots(game, map_id: String) -> int:
 	var rows := []
 	for id in Secrets.FINDS:
@@ -142,8 +108,6 @@ func _secret_spots(game, map_id: String) -> int:
 	if Secrets.DOOR["map"] == map_id:
 		rows.append({"name": "timed door", "at": Secrets.DOOR["at"], "face": Secrets.DOOR["face"]})
 	var rule_face: Vector2 = Activities.RULES["cracked_cache"]["face"]
-	# The first-win rooms keep the centreline back check: the islands' highdraft_lookout has 5-9 m rock
-	# teeth beside its west wall (7.4 m on that lane, 26 Oct), a world 3 look owed after world 1.
 	for id in Secrets.ROOMS:
 		if Secrets.ROOMS[id]["map"] == map_id:
 			rows.append({"name": id, "at": Secrets.ROOMS[id]["at"], "face": [rule_face.x, rule_face.y], "room": true})
@@ -162,7 +126,6 @@ func _secret_spots(game, map_id: String) -> int:
 	return rows.size()
 
 
-# Where the room's face stands: the spot moved CACHE_LANE_OFFSET out along its face (activities.gd).
 func _front(row: Dictionary) -> Vector2:
 	return Vector2(float(row["at"][0]), float(row["at"][1])) + _face(row) * Activities.CACHE_LANE_OFFSET
 
@@ -171,7 +134,6 @@ func _face(row: Dictionary) -> Vector2:
 	return Vector2(float(row["face"][0]), float(row["face"][1])).normalized()
 
 
-# How far the run-up lies below the room's floor at its lowest, on three lanes across the face.
 func _drop(game, at: Vector2, face: Vector2) -> float:
 	var y0: float = game.ctx.terrain.height(at.x, at.y)
 	var side := Vector2(-face.y, face.x)

@@ -1,36 +1,14 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The dam's canyon walls (park_dam.json canyon_wall_*, mesa_rim ground rows, unit 10 "park edge"). On 0e2bc2f0 the ground
-# ran flat to the play square's edge and a ball held outward was snapped 39 m back to the play rect at +-799 m
-# (flow.gd _rescue_if_fallen) with nothing to read; four rolls, one or two snaps each. The walls stand inside the square:
-# a 32 m mesa stamp whose face rises over 9.6 m from its foot, then a flat top out to the edge, which the apron rim carries
-# on. Anchor fields stop 12 m short of each foot, so no post stands on a face.
-#
-# The real Game on the park table (stage 1, park_dam, calm, no Warden), the real ball and its scripted stick, set in the
-# camera's frame each tick as a person's keys are. Two opposite corners (north-east, south-west) carry all four walls,
-# and a corner, two faces meeting, is where a ball could wedge. Each starts at a rest LEAD_M inside both feet and runs:
-#   press   the stick held diagonally into the corner for PRESS_S: the ball reaches both faces (a control that the walls
-#           are really there) and is held: its centre never gets HOLD_M past a foot and it is never snapped back.
-#   escape  from where press left it, straight back and along each wall (away from the other) for ESCAPE_S: the ball
-#           leaves by LEAVE_M at least, so the corner holds no wedge.
-#   launch  from the rest, the ball sent square at each of the two walls at LAUNCH_MPS, past a cracked build's top speed:
-#           SETTLE_S later it rolls on the basin floor inside the feet, never snapped back.
-# Every wall's crest stands at least RISE_MIN_M over its foot along its length (read from the ground, no play). The
-# 25 Oct fin-foot spot (98, 103, 137) is park_dam_fin_foot_probe_test's, which stays green. Each spot costs a far
-# teleport (the cloud's 4 vCPU box runs this scene several times slower than real time), so the shots are short and few.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
 const FOOT := {"east": 765.0, "west": -765.0, "north": -775.0, "south": 765.0}
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
-# How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
-# first runs). On the base, with no wall, the press carries it 3.6 m past in the north-east (the base fails 8 of 28).
 const HOLD_M := 2.0
 const CORNERS := [["north", "east"], ["south", "west"]]
 const LEAD_M := 12.0
@@ -39,12 +17,9 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius (the face starts mid cell).
 const FACE_SLACK_M := Tuning.RADIUS + 0.5
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
-# The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it (the south
-# edge stood at z 700, 65 m short of the foot, until the w20 line-rider fix).
 const RECT_GAP_M := 10.0
 
 var t := T.new("park_dam_rim_roll_test")
@@ -123,7 +98,6 @@ func _corner(sides: Array) -> void:
 				"%.1f m over the ground" % (end.y - floor_y))
 
 
-# A point `inset` metres inside the feet of `sides` (negative: past the foot, toward the edge), `s` along the first side.
 func _point(sides: Array, s: float, inset: float) -> Vector2:
 	var p := Vector2.ZERO
 	for side: String in ["east", "west", "north", "south"]:
@@ -150,7 +124,6 @@ func _outward(side: String) -> Vector3:
 	return Vector3.BACK
 
 
-# Whether `at` lies past (outward of) any of `sides`' feet by more than `slack` metres.
 func _past(sides: Array, at: Vector3, slack: float) -> bool:
 	for side: String in sides:
 		if _beyond(side, at) > slack:

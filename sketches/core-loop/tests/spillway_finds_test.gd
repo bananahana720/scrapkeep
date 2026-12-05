@@ -1,11 +1,5 @@
 extends SceneTree
 
-# World 1 unit 15 (secrets.gd FINDS): two field finds per Spillway park on every profile. Each
-# draws one of its spots from the run seed, stands in a dead-end zone off every line, away from
-# the authored activities and the zone's far end (where rib caches wait), and carries its family's
-# tell: a seeping, dripping cracked face or a radio playing through the wall. Breaking the face
-# files the find's codex row on disk, and the camp counts it.
-
 const Activities := preload("res://src/world/activities.gd")
 const CampMenu := preload("res://src/ui/camp_menu.gd")
 const Codex := preload("res://src/core/codex.gd")
@@ -23,7 +17,6 @@ const T := preload("res://tests/support/t.gd")
 const ACTIVITY_CLEAR_M := 60.0
 const CONTRAPTION_CLEAR_M := 40.0
 const FAR_END_CLEAR_M := 10.0
-# The room's 12 x 8 m shell, checked on the real terrain: corners and centre within this rise.
 const FLAT_RISE_M := 1.5
 const MARKERS := ["todo", "tbd", "fixme", "lorem", "placeholder", "coming soon"]
 
@@ -163,8 +156,6 @@ func _peak(buf: PackedFloat32Array) -> float:
 	return top
 
 
-# The real Game on the park table, fresh profile: each Spillway stage builds its two finds with their
-# tells; breaking one files its codex row on disk and the camp's count moves.
 func _game() -> void:
 	var game = Game.new()
 	game.test_mode = true
@@ -213,7 +204,6 @@ func _game() -> void:
 			else:
 				_t.check("%s seeps down its face" % id, s.wall.get_node_or_null("FindSeep0") != null and s.wall.get_node_or_null("FindGlint") != null)
 			_t.check("%s shows no beacon" % id, not s.view.lit() and not s.view.word.visible)
-			# W1-22: the find draws its models (find_kit.glb, cracked_cache.glb), no Godot primitive.
 			var plain := []
 			for view: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
 				if view.mesh is PrimitiveMesh and not s.view.is_ancestor_of(view):
@@ -245,8 +235,6 @@ func _has_markers(game) -> bool:
 	return game.get("hud") != null and game.hud.get("edge_markers") != null
 
 
-# Two runs that differ only in their run seed can stand a find on different spots; the same run
-# seed always stands it on the same one.
 func _run_seed_moves(game, map_id: String) -> void:
 	var picks := {}
 	for run_seed in range(1, 33):
@@ -256,8 +244,6 @@ func _run_seed_moves(game, map_id: String) -> void:
 	_t.check("%s finds move with the run seed" % map_id, picks.size() == 4, str(picks.keys()))
 
 
-# Every spot, not only the ones this run drew: the shell's ground (it stands CACHE_LANE_OFFSET out
-# along its face, the back wall WALL_DEPTH behind) rises no more than FLAT_RISE_M.
 func _every_spot_flat(game, map_id: String) -> void:
 	for id in Secrets.FINDS:
 		if Secrets.FINDS[id]["map"] != map_id:

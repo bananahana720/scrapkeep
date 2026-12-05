@@ -4,12 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# The arena is not a stage: entering it (and each arena retry) publishes
-# stage_content_cleared so stage modules stand down, in_stage() goes false, and a ball
-# that leaves the arena is rescued with its horizontal speed. Not calm, so the stage
-# modules are live when the fight starts. A boss module without floor_y() and
-# rescue_point() falls back to the arena-entry checkpoint.
-
 const RESCUE_WINDOW := 90
 const DROP_VELOCITY := Vector3(12.0, 0.0, 5.0)
 
@@ -29,8 +23,6 @@ class BareBoss:
 		ctx.player.body().global_position = at
 
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

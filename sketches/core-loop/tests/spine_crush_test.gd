@@ -4,13 +4,9 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# Crush pass-through: a heavy ball rolls straight through fodder it outweighs and
-# keeps its speed; a light ball meeting the same chaser rams it and bounces as before.
-
 const DRIVE_FROM := Vector2(-110.0, -120.0)
 const AHEAD := 14.0
 const SPEED := 20.0
-# Heft 3.0 at 1 + mass/450 (300 was, at the old 1/150).
 const HEAVY_MASS := 900
 const KEEP := 0.95
 const WINDOW := 150

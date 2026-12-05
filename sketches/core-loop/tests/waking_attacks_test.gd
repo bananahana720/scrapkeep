@@ -4,13 +4,6 @@ const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const BossAttacks := preload("res://src/combat/boss_attacks.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Waking's attack families as pure rules (waking_attacks.gd): which floor exposes which
-# family, each family's shape and timing, the warning gap inside one attack, and the escape
-# guarantee over a seeded sweep of balls, headings and phases on the 36 m floor.
-#
-# Evidence limit: rules only. The fight, the floor rule and the bank are in
-# waking_attack_fight_test.gd.
-
 const RADIUS := 36.0
 const CRUISE := 14.0
 const SWEEP := 400
@@ -52,7 +45,6 @@ func _initialize() -> void:
 		var tip: Vector3 = d["from"] + d["dir"] * (float(d["ahead"]) + float(d["half"]))
 		_t.check("spray %s stays on the floor" % d["id"], _flat(tip - center).length() <= RADIUS + 0.01, str(tip))
 
-	# Every delay is a whole number of gaps, so no two of one attack's warnings start closer.
 	var off_grid := 0
 	var no_escape := 0
 	var paths := {}

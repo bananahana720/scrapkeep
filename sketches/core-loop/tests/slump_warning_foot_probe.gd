@@ -24,7 +24,6 @@ func _warning(state: Dictionary) -> void:
 	var park: Dictionary = game.world.event_families.natural._original_map.park
 	var row: Dictionary = park.event_rows.filter(func(r): return r.id == "tailings_slump")[0]
 	var width := float(Kinds.world_row(row.telegraph.form).crack_width_m)
-	# The fixture's independent face is 374..376; KD3 owns its bench centre and width.
 	var foot := 374.0
 	if park.park_rows.any(func(r): return r.id == "pit_bench_2"):
 		var bench: Dictionary = park.park_rows.filter(func(r): return r.id == "pit_bench_2")[0]

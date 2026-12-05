@@ -1,16 +1,5 @@
 extends SceneTree
 
-# The flume's surge course (activities.gd surge_run, surge_course.gd) and its sluice (the park's sluice_surge event row).
-# (a) the flume park carries the course row and the sluice row and validates, and the schema names a
-#     sluice that opens on anything but its activity, a trigger naming no activity row, and a course with no route;
-# (b) the sluice's two forms have WORLD_ROWS records in the water colour, never the hazard one, and the land fact maps;
-# (c) the director never opens the sluice unasked; notify_activity announces it on the bar after its lead, it lands
-#     with sluice_landed and goes live, and finish_activity ends it early, or before it lands when the course ends first;
-# (d) the course runs down flume_upper's grind rows from the head nearest the ring, six gates on their own rows' tops
-#     (the weir reach's deck above the gap reach's);
-# (e) a ball on the ground under the deck takes no gate and gets no push; on the deck it takes the gate, and the front
-#     only ever pushes it on.
-
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
@@ -23,7 +12,6 @@ const H := 1.0 / 60.0
 const FAR := Vector3(1000.0, 1.0, 1000.0)
 const BAR_S := 240.0 / 172.0
 const RING := Vector2(-427.0, -563.0)
-# The weir reach's top (its y 104.4 plus its 5 m height); the gap reach's top stands well below it.
 const UPPER_Y := 109.4
 const EXPECTED_CHECKS := 20
 
@@ -65,7 +53,6 @@ func _row(rows: Array, id: String) -> Dictionary:
 	return {}
 
 
-# The park with its course and sluice rows swapped for these (a planted variant).
 func _with(park: Dictionary, course: Dictionary, sluice: Dictionary) -> Dictionary:
 	var out := park.duplicate(true)
 	out.activity_rows = out.activity_rows.filter(func(r): return r.id != course.id)
@@ -130,7 +117,6 @@ func _director(park: Dictionary) -> void:
 	_check("(c) lands on the bar with sluice_landed", not landed.is_empty() and landed[0].fact == "sluice_landed"
 		and minf(phase, BAR_S - phase) < H * 1.5, "bar phase %.3f" % phase)
 	_check("(c) finish_activity ends it before live_s", ended.size() == 1 and ended[0].time_s < 1200 * H + H, str(ended))
-	# The course is over (fallback started it and it ended) while the sluice is still announced: it ends, never lands.
 	var early = Director.new(7, {}, map, 14.0, func(_x, _z): return 0.0)
 	var cut := _run(early, 1800, 60, 120).filter(func(f): return f.id == "head_gate_sluice")
 	_check("(c) a sluice still announced ends with its course and never lands",

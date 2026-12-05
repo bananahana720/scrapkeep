@@ -4,22 +4,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
-# Every height of the gorge is reachable by every class (DESIGN-V2 section 8; I3 test
-# 1). Each class drops onto the rim deck (sky), rolls off the lip into the canal
-# (undercroft), rides the geyser up to the crown dish (sky again, from below), and
-# rolls out of the dish's notch onto the west shelf (shelf). The world's own layer
-# facts are the record: a class passes when it heard layer_undercroft, layer_sky and
-# layer_shelf in one run, all by rolling and riding, with no teleport after the drop.
-#
-# Evidence limit: one scripted line per class in calm; it shows the heights connect
-# for every kit, not that each class's best route is its best.
-
 const SIM_SCALE := 3.0
 const PHASE_LIMIT := 25.0
 const CLASSES := [0, 1, 2]
 
-# 2026-10-04: the authored gorge route remains on a test double after the alpha repoint.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -66,7 +54,6 @@ func _physics_process(delta: float) -> bool:
 				quit(0 if _failures == 0 else 1)
 				return true
 			_class = _todo.pop_front()
-			# A fresh run as this class, then straight to stage 2 as a launch would bring it.
 			_game.flow._begin_run(_game.flow.classes[_class])
 			_game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
 			_heard.clear()

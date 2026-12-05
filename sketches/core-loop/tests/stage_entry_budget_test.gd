@@ -1,47 +1,6 @@
 # smoke: solo timeout=300s (verdict reads wall time: per-handler main-thread ms on stage entry)
 extends SceneTree
 
-# SWAP-HITCH (KB6, measured 2026-10-15 at f0d5cecb): entering a park stage froze the main thread
-# for about 2 s, on the launch into stage 2 and on every retry, because the stage_entered
-# handlers redid per-map work synchronously. This test plays the park table headless through the
-# real flow and reads the main-thread time activities and the set dressing record for their own
-# stage_entered handler (last_entry_usec) on the first entry, a retry of stage 1, the exit into
-# stage 2 and a retry of stage 2.
-#
-# What is checked is the per-map work this unit moved, not the 33 ms frame, which stage entry
-# still misses. At f0d5cecb activities spent 230 to 930 ms an entry (graph read about 50 ms,
-# trade-pocket candidates about 180 ms, pocket-draw layout about 710 ms past stage 1) and the set
-# dressing 250 to 600 ms rebuilding the stage it already had. Now a worker started on the previous
-# entry hands activities that data, so its handler is left with the site nodes: about 6 ms a retry then (11 to 19 ms since the field finds, see RETRY_MS),
-# and up to about 95 ms on a first entry that builds a trade interior, whose first-use materials
-# were outside that unit (see SWAP-HITCH-2 below). Budgets: activities RETRY_MS on a retry
-# and FIRST_MS on the exit into stage 2, the set dressing DRESSING_MS on a stage it already dressed.
-# World's whole handler and the entry frame stay measured by tools/perf_bench.gd, not here.
-#
-# ENTRY-FRAMES (see the measured basis at FRAME_MS below): each module's handler is timed alone above,
-# but a quick exit can put the set dressing's deferred build (DRESS-ENTRY) and ParkProps' node slices
-# (3 ms a frame) in the same frames. From the entry until both are done, this test reads what the two
-# nodes record of their own _process (last_process_usec and last_process_frame, as last_entry_usec above),
-# pairs the readings by frame, and holds the main-thread time they spend together in a frame under FRAME_MS.
-# It watches the exit into stage 2 and a quick exit (the planted slow plan, with ParkProps asked to build
-# again), and checks that a props slice and the dressing's deferred build really ran in the timed frames
-# and whether they shared one.
-#
-# Also checked: the worker's results equal the synchronous computation on the live map, and the
-# audio and activities share one graph per map.
-#
-# SWAP-HITCH-2 (perf_bench p2, measured at 7dbdebae): the launch into stage 2 still spent 809 ms in
-# the natural family's setup (natural.gd, the flood and collapse surfaces; 1,054 ms on stage 1's
-# map), 275 to 285 ms in the set dressing's first build of the new stage, and 65 to 67 ms in the
-# director's map and graph read; the trade devices' plate texture added about 55 ms to the first
-# entry that builds a trade pocket, so FIRST_MS drops from 150 to 50 once activities makes it at
-# setup. Workers started once stage 2's ground is built now plan all three, so this test also checks that
-# stage 2's natural plan, dressing plan and director map came from a worker, that activities'
-# pocket layout came from its worker (not from _enter_stage), that the set dressing builds the new
-# stage within NEW_DRESSING_MS, and that every worker result and the stage 2 retry equal a fresh
-# synchronous build: the natural surfaces, the dressing's instance buffers, and the trade and drawn
-# site specs drawn again from a fresh graph and the run's memory as it stood before the exit.
-
 const T := preload("res://tests/support/t.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const Game := preload("res://src/game.gd")
@@ -51,38 +10,19 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
-# No park ships a vignette file yet, so stage 2 (park_flume) borrows park_props_test's park_dam file, which
-# ParkProps places on park_flume's map, and so has nodes to build in the frames after the entry.
 const PROPS_FIXTURE := "res://tests/fixtures/park_props/park_dam.json"
-# ... with its spots copied to this many vignettes (park_props_test's _check_synthetic does the same), so the
-# build takes many frames at the slice budget on any CPU and a build without it takes exactly one.
 const SYNTHETIC_VIGNETTES := 60
 const SLICE_FRAMES_MIN := 2
 const NATURAL_PATH := "res://src/world/events/natural.gd"
 const DIRECTOR_PATH := "res://src/world/director.gd"
 
-# 2026-10-24 re-pin (stage 62cb1248): was 20 ms on a basis of about 6 ms a retry. The field finds (bf5710ed) and the
-# Spillway secrets add cracked_cache and find steps on every park stage, so a retry now costs 11 to 19 ms solo on an
-# idle 4-core cloud box (9 samples); 1.5x the worst rounded up is 30 ms, judged on the median of RETRY_SAMPLES retries.
 const RETRY_MS := 30.0
 const RETRY_SAMPLES := 3
 const FIRST_MS := 50.0
 const DRESSING_MS := 4.0
 const NEW_DRESSING_MS := 15.0
-# DRESS-ENTRY: a plan still drawing at the entry is built by _process when its worker is done.
 const DRESSING_FRAMES_MAX := 240
-# ENTRY-FRAMES (measured 2026-10-20 at 03f19df8 plus this unit, 4 vCPU cloud box, headless, with the 60-vignette
-# fixture: 470 instances, 659 views): the most main-thread ms the set dressing's _process and ParkProps' _process
-# spend together in one frame after the entry frame (frames 1..N; frame 0 is reported, not gated). A ParkProps
-# slice runs 3 ms (BUILD_SLICE_USEC) plus the job that crosses it, 3.3 to 4.7 ms; the dressing's deferred build
-# adds about 1.9 ms. Worst gated frames in good runs: verifier receipts at load 2 to 4 were 4.5 to 5.2 ms at the
-# exit and 4.7 to 5.8 ms in the quick exit; loaded runs reached 8.2 ms at the exit and 6.3 ms in the quick exit
-# (the build and first slice sharing a frame). Planted (a temporary park_props.gd patch slicing without a
-# budget): the whole build took 65.8 to 127.6 ms in 1 slice frame, so both the frame check and the slice-frame
-# count failed every time. The count is CPU-independent: a budgeted build spans many frames on any CPU, a whole
-# one is 1. 12 ms clears these gated peaks and sits 4.7 ms under the 16.7 ms frame.
 const FRAME_MS := 12.0
-# The held plan of the quick exit is let go after this many frames whatever ParkProps is doing.
 const GATE_FRAMES_MAX := 600
 const GATE_SPIN_MAX := 20000000
 const FRAMES_WATCH_MAX := 3000
@@ -93,17 +33,12 @@ const TIMED := ["activities", "set_dressing"]
 
 var _game
 var _t := T.new("stage_entry_budget_test")
-# The run's trade and pocket memory just before the exit into stage 2, for the fresh site draw.
 var _before_exit := {}
-# '<node id>_<frame>' of every _process reading already added to a frame's sum.
 var _seen := {}
-# The enlarged vignette file under user://, one folder per process (worktrees share user://).
 var _big_file := ""
-# ParkProps' far reads made for stage 2 before the exit (its next-stage plan's pre-reads).
 var _pre_exit_reads := 0
 
 
-# park_dam.json with its spots copied to SYNTHETIC_VIGNETTES vignettes, written under user:// (ParkProps reads any path).
 func _write_big_fixture() -> String:
 	var file := ParkProps.load_json(PROPS_FIXTURE)
 	var source: Array = file["spots"]
@@ -120,8 +55,6 @@ func _write_big_fixture() -> String:
 	return path
 
 
-# The run fields TradePockets.stage_site and PocketDraw.stage_sites read, so a fresh draw can use
-# the run's memory as it stood before the exit without touching the live run.
 class RunCopy:
 	extends RefCounted
 	var stage := 1
@@ -165,34 +98,23 @@ func _run() -> void:
 	_t.check("retry of stage 1: activities within %.0f ms" % RETRY_MS, retry_1.get("activities", INF) <= RETRY_MS, _ms(retry_1, "activities"))
 	_t.check("retry of stage 1: set dressing within %.0f ms" % DRESSING_MS, retry_1.get("set_dressing", INF) <= DRESSING_MS, _ms(retry_1, "set_dressing"))
 	await _ticks(SETTLE_TICKS)
-	# The retry rebuilds stage 1's park props a slice a frame, and the slices read stage 1's far meshes. In play they are
-	# done long before the exit; here the last ones could land after reads_before below and count as stage 2's.
 	var props_frames := 0
 	while not _game.presentation.park_props.is_built() and props_frames < WAIT_TICKS_MAX:
 		await process_frame
 		props_frames += 1
 	_t.check("stage 1's park props were built before stage 2's plan", _game.presentation.park_props.is_built(), "%d frames" % props_frames)
 
-	# The next stage builds before the exit, as in play (world.gd starts it when the Warden wakes).
-	# Under SimClock.ticks (set above) prepare() builds it whole inside the call (terrain.gd
-	# _worker_builds), so the wait loop below ends at once; the entry handlers timed here run after it.
 	var terrain = _game.ctx.terrain
-	# Stage 1's own ParkProps build slices its far reads over frames by wall time (32 reads); on a loaded box it runs
-	# past the settle ticks and its reads landed in stage 2's count below (7 to 37 against 5, w18 gate). In play the
-	# stage is long built before the Warden wakes, so wait for it.
 	var stage_props = _game.presentation.park_props
 	var built_wait := 0
 	while not stage_props.is_built() and built_wait < WAIT_TICKS_MAX:
 		await process_frame
 		built_wait += 1
 	_t.check("stage 1's park props finished building before stage 2's plan", stage_props.is_built(), "%d frames" % built_wait)
-	# A slow frame just before the build (a spin of 0.1 s or more), so the frames after it step physics several times
-	# before any _process (the 4080's case in row 26b): the wait below must still see both plans started.
 	var spun := 0
 	for i in CATCH_UP_SPIN:
 		spun += i
 	await physics_frame
-	# Stage 2's reads all count from here: none may start before it.
 	_t.check("stage 2 was not prepared before its far reads are counted", not terrain.is_ready(2))
 	var reads_before: int = ParkProps.far_reads
 	terrain.prepare(2)
@@ -200,12 +122,6 @@ func _run() -> void:
 	while not terrain.is_ready(2) and waited < WAIT_TICKS_MAX:
 		await physics_frame
 		waited += 1
-	# natural.gd and set_dressing.gd start stage 2's worker plans from _process once its ground is ready; in play the
-	# Warden fight runs many frames before the exit. A slow frame makes the next one step physics several times before
-	# any _process (the 4080, scrapkeep#235 row 26b), so the ticks below can end with neither plan started and the
-	# exit planning on the main thread. Wait for the frames play always has.
-	# ParkProps plans stage 2 the same way, then reads its far meshes back one a frame (scrapkeep#235 row 26c), which the
-	# Warden fight also has frames for.
 	var props = _game.presentation.park_props
 	var frames_waited := 0
 	while not (_plans_started() and props.next_read(2)) and frames_waited < WAIT_TICKS_MAX:
@@ -252,7 +168,6 @@ func _run() -> void:
 	_check_sites_fresh()
 	await _ticks(SETTLE_TICKS)
 
-	# Audio's parameter sampler reads the same graph instance activities entered with.
 	var audio = _game.presentation.audio
 	audio.sample_run_parameters()
 	var graph = _game.world.activities._graph
@@ -267,17 +182,9 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# ENTRY-FRAMES: from the frame of a stage entry until the set dressing is built and ParkProps has no work
-# left (bounded), read what the two nodes record of their own _process (last_process_usec, stamped with
-# last_process_frame). process_frame emits before the nodes' _process, so each wake sees the frame before:
-# the readings are keyed by their frame stamp and paired by it into one sum per frame. Frame 0 is the
-# entry itself: the two handlers' last_entry_usec and the first stamp's _process readings. Returns the
-# frames' ms, and per frame whether each did its build work (the dressing's wait flag dropped; ParkProps'
-# views grew).
 func _watch_frames(gate := {}) -> Dictionary:
 	var dressing = _game.presentation.set_dressing
 	var props = _game.presentation.park_props
-	# Readings up to now belong to frames before the entry; only newer stamps are the entry's and after.
 	for node in [dressing, props]:
 		_seen["%d_%d" % [node.get_instance_id(), node.last_process_frame]] = true
 	var by_frame := {}
@@ -297,9 +204,6 @@ func _watch_frames(gate := {}) -> Dictionary:
 		_read_frame(by_frame, dressing, props, dress_at, slice_at, steps_at, was_waiting, views_was)
 		was_waiting = dressing._dress_when_planned
 		views_was = props.views.size()
-		# The quick-exit control: the planted plan is held until ParkProps' worker is done (or already taken),
-		# then let go at once, so the deferred build and the first slice land in one frame, the worst the two
-		# can do. A missed condition is let go after GATE_FRAMES_MAX frames.
 		if not gate.is_empty() and not gate.open:
 			var how := ""
 			if props._task < 0:
@@ -327,7 +231,6 @@ func _watch_frames(gate := {}) -> Dictionary:
 	_read_frame(by_frame, dressing, props, dress_at, slice_at, steps_at, was_waiting, views_was)
 	var stamps := by_frame.keys()
 	stamps.sort()
-	# Frame 0 is the entry frame: the handlers and the nodes' own _process, which share the engine frame.
 	var first_process: float = by_frame[stamps[0]] if not stamps.is_empty() else 0.0
 	var entry_parts := {"dressing_entry": dressing.last_entry_usec / 1000.0, "props_entry": props.last_entry_usec / 1000.0, "process": first_process}
 	var ms: Array[float] = [(dressing.last_entry_usec + props.last_entry_usec) / 1000.0 + first_process]
@@ -345,8 +248,6 @@ func _watch_frames(gate := {}) -> Dictionary:
 		"children": dressing.get_child_count(), "instances": props.instances.size(), "far_reads": ParkProps.far_reads - reads_was}
 
 
-# One wake's readings: both nodes' last _process, summed under the frame they ran in. A frame only one of them
-# stamped counts that one alone; state changes since the last wake belong to the frame the stamps name.
 func _read_frame(by_frame: Dictionary, dressing, props, dress_at: Dictionary, slice_at: Dictionary, steps_at: Dictionary, was_waiting: bool, views_was: int) -> void:
 	for node in [dressing, props]:
 		var stamp: int = node.last_process_frame
@@ -362,8 +263,6 @@ func _read_frame(by_frame: Dictionary, dressing, props, dress_at: Dictionary, sl
 		slice_at[props.last_process_frame] = true
 
 
-# ENTRY-FRAMES: the frames after an entry stay under FRAME_MS together, and the check could fire: a props
-# slice ran in the timed frames, and in a quick exit the dressing's deferred build did too.
 func _check_frames(label: String, watch: Dictionary, quick: bool) -> void:
 	var ms: Array = watch.ms
 	var worst := 0.0
@@ -374,10 +273,6 @@ func _check_frames(label: String, watch: Dictionary, quick: bool) -> void:
 	var overlap_same := 0
 	var overlap_adjacent := 0
 	for i in ms.size():
-		# Frame 0 is the entry frame, which this file leaves to tools/perf_bench.gd (see the header). set_dressing's
-		# handler keeps its own NEW_DRESSING_MS check. ParkProps' entry (freeing the previous stage's views: 7.1 to
-		# 9.3 ms with the 60-vignette fixture, up to 15.7 ms under load) and the frame's first _process are
-		# reported here, not budgeted.
 		if i > 0:
 			if ms[i] > worst:
 				worst = ms[i]
@@ -414,7 +309,6 @@ func _check_frames(label: String, watch: Dictionary, quick: bool) -> void:
 			"same %d, adjacent %d" % [overlap_same, overlap_adjacent])
 
 
-# The enlarged vignette file is valid on park_flume's map, so a smaller build later means a real change.
 func _check_big_fixture() -> void:
 	var file := ParkProps.load_json(_big_file)
 	var kit := ParkProps.load_json(String(file.get("kit", "")))
@@ -422,12 +316,8 @@ func _check_big_fixture() -> void:
 	_t.check("the enlarged vignette file has %d spots and no file errors on park_flume's map" % SYNTHETIC_VIGNETTES, file.get("spots", []).size() == SYNTHETIC_VIGNETTES and errors.is_empty(), str(errors))
 
 
-# The timed build equals the others: ParkProps rebuilt whole by finish() has the same instance and view counts,
-# and the dressing has the batch and child counts of a fresh synchronous plan (the instance buffers are
-# compared to a fresh plan by _check_dressing_fresh).
 func _check_watch_builds_same(watch: Dictionary) -> void:
 	var props = _game.presentation.park_props
-	# A far merge reads its LOD2 meshes back from the renderer, which stalls a real GPU: once per mesh, never once per prop.
 	var far_paths := {}
 	var far_props := 0
 	for inst: Dictionary in props.instances:
@@ -455,8 +345,6 @@ func _check_watch_builds_same(watch: Dictionary) -> void:
 		"timed %d batches %d children, fresh plan %d" % [watch.batches, watch.children, want])
 
 
-# ParkProps copies a vignette's far props into its merged mesh a few members a step, with whole-array transforms
-# (scrapkeep#235 row 26b). Each merged mesh must equal, byte for byte, the one the single per-vertex loop made before.
 func _check_far_merge_exact(props) -> void:
 	var compared := 0
 	var unequal := []
@@ -493,7 +381,6 @@ func _check_far_merge_exact(props) -> void:
 		"%d compared, unequal %s" % [compared, str(unequal)])
 
 
-# The far merge as one loop over every member and vertex (park_props.gd before scrapkeep#235 row 26b).
 static func _far_reference(members: Array, kit: Dictionary) -> Array:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -529,10 +416,6 @@ static func _far_reference(members: Array, kit: Dictionary) -> Array:
 	return built
 
 
-# The planted control (lesson 34): the stage entered the moment its plan starts on a worker (the
-# plan takes about 360 ms there). A handler that waits on the worker spends that in the entry and
-# fails the budget; one that defers leaves the stage bare for the entry, then builds the same
-# buffers in a later frame.
 func _check_slow_plan_control() -> void:
 	var dressing = _game.presentation.set_dressing
 	var terrain = _game.ctx.terrain
@@ -543,13 +426,7 @@ func _check_slow_plan_control() -> void:
 	var seed_two: int = String(_game.ctx.stages.of(2).map).hash()
 	var flags: Dictionary = dressing._flags()
 	var out := {}
-	# Held open by _watch_frames once the entry has returned (armed), so a handler that waits on the plan waits
-	# the plan only and fails the entry budget; the dressing's build can be made to share a frame with ParkProps' slices.
-	# The pool runs one low-priority task at a time (4 threads, 0.3 of them), so a held low-priority plan would
-	# starve ParkProps' worker; this one holds a normal-priority thread. In play the two workers run one after the other.
 	var gate := {"open": false, "armed": false, "how": "", "sem": Semaphore.new()}
-	# The built stage 2 stays up, so "bare" below is the deferral's own clear; a plan already in
-	# flight (the next stage's) is collected first, not dropped.
 	dressing._built_for = []
 	if not dressing._prep.is_empty():
 		WorkerThreadPool.wait_for_task_completion(dressing._prep.task)
@@ -565,7 +442,6 @@ func _check_slow_plan_control() -> void:
 	var bare: bool = dressing.get_child_count() == 0
 	_t.check("planted slow plan: the entry stays within %.0f ms and leaves the stage bare" % NEW_DRESSING_MS,
 		entry_ms <= NEW_DRESSING_MS and bare and dressing.entry_deferred, "%.1f ms, %d children, deferred %s" % [entry_ms, dressing.get_child_count(), dressing.entry_deferred])
-	# A quick exit also starts ParkProps again, so its slices land in the frames the deferred build does.
 	var props = _game.presentation.park_props
 	props._built_for = []
 	props._stage_entered(2, false)
@@ -576,9 +452,6 @@ func _check_slow_plan_control() -> void:
 	_check_dressing_fresh("planted slow plan")
 
 
-# A retry's handler times as the median of RETRY_SAMPLES retries, settled between: a retry costs 11 to 19 ms
-# idle against RETRY_MS, and one sample on a loaded cloud box read 22 to 35 ms (w18 gate, passes solo). Noisy
-# measures are medians of 3 (project rule). The last retry leaves the stage as the checks after it read it.
 func _retry_median(label: String) -> Dictionary:
 	var samples := {}
 	for i in RETRY_SAMPLES:
@@ -599,7 +472,6 @@ func _retry_median(label: String) -> Dictionary:
 	return out
 
 
-# Each handler's recorded time of the last stage entry, in ms; a handler that records none is absent.
 func _times() -> Dictionary:
 	var out := {}
 	var modules := {"activities": _game.world.activities, "set_dressing": _game.presentation.set_dressing}
@@ -610,7 +482,6 @@ func _times() -> Dictionary:
 	return out
 
 
-# The worker's pool and layout for the stage just entered match a fresh synchronous computation.
 func _check_prepared() -> void:
 	var activities = _game.world.activities
 	var map = _game.ctx.terrain.map()
@@ -627,12 +498,9 @@ func _check_prepared() -> void:
 	var got: Dictionary = data.get("layout", {})
 	_t.check("worker layout equals the synchronous layout", not want.anchors.is_empty() and var_to_bytes(got) == var_to_bytes(want),
 		"%d anchors, want %d" % [got.get("anchors", []).size(), want.anchors.size()])
-	# _enter_stage computes the layout itself when the worker gave none, so only this flag, set when
-	# the worker's own layout was non-empty, tells the worker's from the main thread's.
 	_t.check("stage 2's pocket layout came from the worker, not from _enter_stage", data.get("worker_layout", false), str(data.keys()))
 
 
-# Stage 2's natural plan, dressing plan and director map were each made on a worker before the entry.
 func _plans_started() -> bool:
 	var plans = load(NATURAL_PATH).get("_plans")
 	var key: int = load(NATURAL_PATH).call("_root_key", _game.ctx.terrain, 2)
@@ -654,10 +522,6 @@ func _check_stage_two_workers() -> void:
 	_t.check("the director's graph is the shared one", _game.world.director.has_method("_graph") and _game.world.director.call("_graph") == _game.world.activities._graph)
 
 
-# SWAP-HITCH-3: freeing stage 1's root also frees its contraptions' cache helper (an Activities
-# without setup). At 95053a4b that helper's _exit_tree released the game-wide caches, so the stage
-# 2 retry planned its natural surfaces again on the main thread (427 to 455 ms). The caches stay
-# until the Game's own Activities leaves the tree.
 func _check_caches_survive_exit(helper_id: int) -> void:
 	_t.check("stage 1 had a contraption cache helper, freed with its stage", helper_id != 0 and not is_instance_id_valid(helper_id),
 		"helper %s" % ("none" if helper_id == 0 else "still live" if is_instance_id_valid(helper_id) else "freed"))
@@ -670,7 +534,6 @@ func _check_caches_survive_exit(helper_id: int) -> void:
 	_t.check("after stage 1 is freed, the dressing's shared rock mesh is still held", _game.presentation.set_dressing.get_script().get("_broken_rock") != null)
 
 
-# The natural handler's installed surfaces equal a fresh plan of the live stage 2 ground.
 func _check_natural_fresh(label: String) -> void:
 	var natural = load(NATURAL_PATH)
 	var handler = _game.world.event_families.get("natural")
@@ -684,7 +547,6 @@ func _check_natural_fresh(label: String) -> void:
 		var want: Dictionary = fresh[id]
 		var got: Dictionary = handler._prepared.get(id, {})
 		rows += 1
-		# A span collapse stands on its span (prepare_overlay moves it), so only its crack foot compares.
 		var moved: bool = got.get("geometry", {}).get("span", false)
 		if got.is_empty() or (not moved and not got.at.is_equal_approx(want.at)) or got.geometry.get("crack_foot_x", 0.0) != want.geometry.get("crack_foot_x", 0.0):
 			mismatches.append(id + " placement")
@@ -705,7 +567,6 @@ func _check_natural_fresh(label: String) -> void:
 		"%d rows, %d surfaces, mismatched %s" % [rows, surfaces, ", ".join(mismatches)])
 
 
-# The set dressing's instance buffers equal a fresh synchronous plan of stage 2.
 func _check_dressing_fresh(label: String) -> void:
 	var dressing = _game.presentation.set_dressing
 	if not _t.check(label + ": the set dressing has plan()", dressing.has_method("plan") and dressing.has_method("_flags")):
@@ -729,8 +590,6 @@ func _check_dressing_fresh(label: String) -> void:
 		"%d of %d batches compared, mismatched %s" % [compared, dressing.batches.size(), ", ".join(mismatches)])
 
 
-# The retry's trade and drawn sites equal specs drawn again from a fresh graph, pool and layout and
-# the run's memory as it stood before the exit into stage 2.
 func _check_sites_fresh() -> void:
 	var activities = _game.world.activities
 	var map = _game.ctx.terrain.map()

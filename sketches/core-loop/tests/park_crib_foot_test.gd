@@ -1,24 +1,11 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The flume's crib piers and walls stand on the ground they cover (wave 37, PF-31). A crib was set on the ground at its
-# centre, so over ground that falls away under its footprint its bottom floated: the siphon turn coping 2.4 m over the
-# ground at its low end, four piers 0.6 to 1.6 m. A ball rolls in under such an edge and wedges against it (the park
-# table bot on seed 4479 sat stuck under the coping with the wall's underside pressing down on it). The foot fit
-# (park_recipes.gd foot_fit) stretches each crib down to the lowest ground under its footprint about its own top.
-#
-# For every crib row the flume places: around its footprint, 1 m inside the edge every 2 m, the collider's flat bottom is
-# at most GAP_M over the ground (no gap a ball fits under); its collider top is where the GLB's authored top puts it;
-# and its plan footprint is the authored one. A row that is not a crib keeps its plain place (no foot_stretch).
-# Control: a planted box hung 1 m over the ground beside the coping reads as a gap, so a pass is the cribs' and not a
-# blind measure. The places, sizes and the ground are read from the running game.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A ball of radius 1 cannot enter a gap this low; a lower edge is a bevel it rolls past.
 const GAP_M := 0.25
 const INSET_M := 1.0
 const STEP_M := 2.0
@@ -107,7 +94,6 @@ func _scene(recipe: String) -> Node:
 	return scene
 
 
-# The collider's faces in its node's frame (the body sits at the row node's origin).
 func _faces(body: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for s: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
@@ -123,8 +109,6 @@ func _aabb(faces: PackedVector3Array) -> AABB:
 	return box
 
 
-# The highest clearance under a flat-bottomed collider round its footprint (box in the frame xf), INSET_M inside the
-# edge every STEP_M: the collider's bottom less the ground there. A crib's collider is a box, so its bottom is flat.
 func _worst_gap(xf: Transform3D, box: AABB, terrain) -> Dictionary:
 	var worst := {"gap": -INF, "at": Vector3.ZERO, "read": 0}
 	var bottom: float = (xf * box.position).y
@@ -149,8 +133,6 @@ func _worst_gap(xf: Transform3D, box: AABB, terrain) -> Dictionary:
 	return worst
 
 
-# foot_fit on a 10 m tall box over planted ground: flat ground leaves it alone, ground 5 m lower under one corner
-# stretches it 1.5x about its top, and ground 30 m lower is capped at FOOT_STRETCH_MAX.
 func _check_foot_fit_math() -> void:
 	var faces := PackedVector3Array()
 	for v in [Vector3(-3, 0, -3), Vector3(3, 0, -3), Vector3(3, 10, 3), Vector3(-3, 10, 3)]:

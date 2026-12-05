@@ -1,12 +1,6 @@
 # smoke: solo timeout=240s (two bot children of 450 ticks each, side by side)
 extends SceneTree
 
-# SR13 2026-10-14: a stage's six beats (arrive, loot, find, hold, fight, leave) each have one
-# owning module and a logged tick count per attempt. This test pins the table, the classifier's
-# truth table, a scripted stage's tick counts to the frame, a stage with beats skipped, a retry,
-# determinism of two identical scripts, and the audit the balance report prints against its
-# thresholds. The 50-seed bot sweep is a tool run, not this file (tools/bot_run.gd, tools/balance_report.gd).
-
 const T := preload("res://tests/support/t.gd")
 const StageBeats := preload("res://src/world/stage_beats.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -15,7 +9,6 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 
-# The number of checks this file makes. A run that makes any other number fails.
 const EXPECTED := 114
 const TAIL := 20
 
@@ -82,7 +75,6 @@ func _classifier(t) -> void:
 		t.eq("classify: " + c[0], StageBeats.classify(c[1]), c[2])
 
 
-# Builds a recorder on a fresh bus with a flow stub that holds a Warden node.
 func _rig() -> Dictionary:
 	var events := GameEvents.new()
 	var flow := FlowStub.new()
@@ -98,7 +90,6 @@ func _steps(rig: Dictionary, n: int) -> void:
 		rig["rec"].step()
 
 
-# The whole scripted stage. Tick counts: arrive 10, find 5 + 5, loot 20, hold 7, fight 4, leave 5.
 func _play_full(rig: Dictionary, stage: int) -> void:
 	var ev = rig["events"]
 	ev.stage_entered.emit(stage, false)
@@ -268,9 +259,6 @@ func row_for_text() -> Dictionary:
 	return {"ticks": {"arrive": 90, "loot": 180, "find": 45, "hold": 0, "fight": 0, "leave": 9}}
 
 
-# balance_report's beats section on a fixture of two runs: one clean over two stages, one whose
-# stage 1 skipped the fight beat and whose stage 2 never reached its exit. The section prints the
-# acceptance lines against their thresholds (every stage exits, no beat skipped, 50 runs logged).
 func _report(t) -> void:
 	var dir := OS.get_user_data_dir().path_join("stage-beats-report-%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -284,13 +272,10 @@ func _report(t) -> void:
 			"outcome": "stages_done", "stage_reached": 3, "ticks": 2000, "game_seconds": 22.2, "wall_seconds": 30.0, "stages": [],
 			"boss": null, "reaction_s": 0.2, "beats": beats}))
 	file.close()
-	# OS.execute captures the child's output, so the report's own error line (below) stays out of this log.
 	var captured := []
 	var code := OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--fixed-fps", "90", "--path", ProjectSettings.globalize_path("res://"),
 		"--script", "res://tools/balance_report.gd", "--", "--in=" + dir, "--label=beats", "--out-dir=" + dir]), captured, true)
 	var result := {"code": code, "timed_out": false}
-	# The report loads tests/build_power_curve_test.gd for its heft band, which the repository does not hold at this
-	# base, so its log carries that error whatever the fixture; the exit code is the clean-run reading here.
 	t.check("balance_report exited 0 on the fixture", result["code"] == 0 and not result["timed_out"], "exit %s" % result["code"])
 	var path := dir.path_join("balance-beats.md")
 	var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
@@ -312,8 +297,6 @@ func _beat_row(stage: int, ticks: Array, skipped: Array, exited: bool) -> Dictio
 	return {"stage": stage, "attempts": 1, "ticks": by, "first": {}, "total": total, "skipped": skipped, "exit": exited}
 
 
-# bot_run's beats column: two children of the same seed on the park table, 450 ticks each, log the
-# same stage beats to the frame. The 50-seed sweep with its acceptance lines is the tool run.
 func _bot_column(t) -> void:
 	var base := OS.get_user_data_dir().path_join("stage-beats-%d" % OS.get_process_id())
 	var jobs := []
@@ -324,9 +307,7 @@ func _bot_column(t) -> void:
 	var logs := []
 	for i in 2:
 		var result: Dictionary = results[i]
-		# A run cut by --ticks frees its game mid-stage, and the engine sometimes logs a renderer
-		# teardown line at exit (a leaked texture RID, a null texture parameter). Neither touches the log
-		# this test reads, and bot_run is unchanged on that path, so those two lines do not count.
+		# quirk: Godot sometimes logs a leaked texture RID or a null texture parameter at exit when a run cut by --ticks frees its game mid-stage, so those two lines are not counted.
 		var errors: Array = ChildRuns.summary(result)["errors"].filter(func(line: String) -> bool:
 			return not (line.contains("leaked at exit") or line.contains("Parameter \"t\" is null")))
 		t.check("bot child %d ran clean" % i, result["code"] == 0 and not result["timed_out"] and errors.is_empty(),
@@ -347,8 +328,6 @@ func _bot_column(t) -> void:
 	t.check("the same seed logs the same beat timings to the frame", logs.size() == 2 and StageBeats.same_timings(logs[0], logs[1]) and logs[0].size() == 1, "")
 
 
-# W49-MAPS: World 3's story beats are data keyed by landmark kind, each skippable and non-blocking,
-# and every card a beat names exists in LoreRows. 14 checks.
 func _world_three(t) -> void:
 	for beat in StageBeats.WORLD_THREE_BEATS:
 		var owner_path := String(beat["owner"])

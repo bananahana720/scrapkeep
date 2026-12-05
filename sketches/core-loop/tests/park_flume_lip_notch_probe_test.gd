@@ -1,27 +1,6 @@
 extends SceneTree
 # smoke: timeout=240s
 
-# Forced-contact probe for the Flume's drum lip and the drum-to-gate climb (red team on 49bf68c7, skipper seed 2865
-# remembered_cannon on the park table: after the Warden broke the bot sat 25 s at (271, 0, 480-495), rolled back into the
-# drum at (245, -13, 465) and did not climb out again before the stall cap; completionist seed 14 on 52e5366e met the same
-# spot). With drum_lip_kicker's lip at x 270.07 that spot was a V groove 1.93 m wide between the lip's top and the
-# terrace's 82 degree west face (x 270.5 to 272): a resting ball sat at (271.07, 0.37) touching both faces with grounded
-# false, so jump and boost never fired, and a stick held at the terrace kept it there (16 s probe on 49bf68c7). The kicker
-# now ends on the terrace edge (x 272), so the groove is gone. This test pins that a player's ball there is not wedged.
-#
-# The real Game on the park table (stage 2, park_flume, calm, no Warden), the real ball and its scripted stick, set in the
-# camera's frame each tick as a person's keys are.
-#   groove  downward rays across the old groove, x 270 to 274 at three z: the ground never dips below the ramp at x 270
-#           (on 49bf68c7 it fell from 0.42 to -10.5 at x 270.5).
-#   rest    the ball dropped where the groove was, no input: it lands grounded inside REST_S, within LANDED_NEAR_M of the
-#           drop, so jump is live there.
-#   east    from that landing, a stick held due east rolls onto the terrace inside SHOT_S;
-#   jump    a jump pressed on that landing leaves the ground.
-#   climb   from rest on the drum floor (BASIN), a person's line: to DRUM_WEST on the drum floor west of the kicker, up
-#           its centre line holding shift, a jump near the lip, then east: on the terrace at the gate's level inside CLIMB_S.
-#   sight   the north arch's crossbar is visible along the service grade from the stalled run's camera and ball.
-#   roll    the ball rolls out along the service grade, takes an offer and launches east without jumping or boosting.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
@@ -44,7 +23,6 @@ const SHOT_S := 4.0
 const CLIMB_S := 20.0
 const JUMP_RISE_M := 1.0
 const CENTRE_LEAD_M := 6.0
-# Frames 0168, 0172 and 0180 of the wave 44 played run. The old terrain or kicker cuts all six rays.
 const DRUM_SIGHTLINES := [
 	[Vector3(252.8, -9.6, 459.4), Vector3(262.3, -13.0, 461.2)],
 	[Vector3(268.7, -11.0, 462.7), Vector3(269.1, -13.0, 460.7)],
@@ -155,7 +133,6 @@ func _stick(want: Vector3) -> Vector2:
 	return Vector2(want.dot(right), want.dot(forward)).normalized()
 
 
-# The ball dropped where the groove was, with no input, until it lands: {"s" (-1 when it never does), "at"}.
 func _land() -> Dictionary:
 	game.player.reset_to(REST)
 	source.hold = {}

@@ -1,11 +1,5 @@
 extends SceneTree
 
-# fin_chute lies wholly inside twin_fins, where fin_rim_collapse drops the ground 8 m. Its row hides on that collapse,
-# so its ground sheet (isle_ride_fin_chute) parks down with the fins and never hangs over the dropped ground (ghost
-# solid, #183). This boots the real islands stage, applies and reverts the collapse's swap, and checks the placed
-# Park_fin_chute node leaves and comes home with Park_twin_fins. fin_nose_kicker, the seated lip at the fins' north
-# edge, also stands on the collapsing ground, so it hides on the same event with its collider.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")

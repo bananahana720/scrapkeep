@@ -1,11 +1,5 @@
 extends SceneTree
 
-# The seed invariants from the invariants pass (2026-11-08): a stage's plan, fabricators and
-# offers come from (session seed, run seed, stage), so how much of the shared stream the stage
-# before it spent, a retry, or a Continue does not change them; the shelf does not move with the
-# shop's stock count; a part kept while more arrive never sells back for more than it cost; and
-# the boost never recharges faster than its physics-safe floor.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -50,7 +44,6 @@ func _run() -> void:
 	game.ctx.calm = true
 	await _enter(1, false)
 	var first: Dictionary = await _enter(2, false)
-	# A heavy stage 1 (many kills and drops) spends more of the shared stream before stage 2.
 	await _enter(1, false)
 	for i in 97:
 		game.ctx.rng.randi()
@@ -59,8 +52,6 @@ func _run() -> void:
 	t.check("stage 2's fabricators do not move with stage 1's draws", heavy["fabs"] == first["fabs"] and not first["fabs"].is_empty(),
 		"%s vs %s" % [heavy["fabs"], first["fabs"]])
 	t.eq("stage 2's gate stream does not move with stage 1's draws", heavy["gate"], first["gate"])
-	# A fabricator used mid-stage draws from the shared stream; the real retry (R, or T on the
-	# death screen) goes through Flow.retry_stage, not enter_stage.
 	for i in 13:
 		game.ctx.rng.randi()
 	game.flow.retry_stage()
@@ -70,7 +61,6 @@ func _run() -> void:
 	t.check("a retry replays the plan, fabricators and gates", retried["stage_seed"] == first["stage_seed"]
 		and retried["fabs"] == first["fabs"] and retried["gate"] == first["gate"], "%s vs %s" % [retried, first])
 	t.eq("the stage reseed keeps the session seed device luck reads", game.ctx.rng.seed, Game.SEED)
-	# A headless test names no run seed: its stages do not follow the clock-made run id.
 	t.eq("a test run with no run seed keeps one route", game.flow.run_key(), 0)
 	game.ctx.run.run_seed_override = 5
 	t.eq("a run seed set on purpose draws its own stages", game.flow.run_key(), game.ctx.run.run_seed)
@@ -90,7 +80,6 @@ func _shop() -> void:
 	shop.stocks = 0
 	shop._stock_stage(here)
 	var fresh: Array = shop.shelf.map(func(entry): return entry["part_id"])
-	# A Continue makes a new shop whose stock count starts again; bay hops add stocks.
 	shop.stocks = 5
 	shop._stock_stage(here)
 	var later: Array = shop.shelf.map(func(entry): return entry["part_id"])
@@ -121,8 +110,6 @@ func _boost_floor() -> void:
 	tuning.boost_cooldown_scale = kept
 
 
-# A fixed route names the run seed but leaves the clock-made run id the tally ledger keys on, and
-# a route of 0 gives the next run its own seed again.
 func _route() -> void:
 	var RunState := preload("res://src/core/run_state.gd")
 	var a := RunState.new(null, 1)

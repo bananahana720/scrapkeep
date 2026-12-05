@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Brake and slam share Ctrl (balance-loop L11). A brake held from the ground must not
-# become a slam when a bump lifts the ball: the slam would plant it, an unforeseen
-# stop. With real physics the ball rolls over a kicker ramp at speed with Ctrl held
-# from the ground: it leaves the ground and must not slam. A second run releases Ctrl
-# in the air and presses it again: that fresh press slams.
-
 const SPEED := 22.0
 const RAMP_AT := 10.0
 const RAMP_LENGTH := 8.0
@@ -76,7 +70,6 @@ func _start_run(repress: bool) -> void:
 	_wait = 0
 
 
-# A ramp rising along the heading, its low lip on the ground RAMP_AT metres ahead.
 func _place_ramp(start: Vector3, h: Vector3) -> void:
 	if is_instance_valid(_ramp):
 		_ramp.queue_free()

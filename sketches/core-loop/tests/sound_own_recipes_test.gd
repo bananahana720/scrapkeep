@@ -9,30 +9,9 @@ const Twins := preload("res://src/presentation/sound_twins.gd")
 const TwinsTest := preload("res://tests/sound_twins_test.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# The world 1 done read's row "sound-own-recipes" (scripts/world1-bands.rows.json): every world 1 sound
-# plays a sound of its own. The world 1 facts come from sound_twins_test.gd's own derivation (universe,
-# emit_index, world1), so this file types no list. Each fact's NAMED cue is the one its row asks for: a
-# table row's sound_next when it has one, else the cue the fact is heard as. A named cue with no sound of
-# its own does not go silent: Rows.heard plays the row's shared `sound` in its place, and a cue named
-# with no row behind it (a roster tag, a call site) bakes SfxBank's fallback blip. Each CUE line names
-# which, so the list is a work list. A named cue plays its own sound when:
-#   a music cue (a park row's music_cue)   MusicRows.CUES composes it
-#   any other cue                           SfxBank.plays_own (its recipe, or its recorded file)
-# Symbolic ids are judged once per value they resolve to: the class ones per class motif, faction_arrival
-# per Roster.FACTIONS faction (and class motif, for the Mind's quote). hold_by_kind is not judged here:
-# it resolves to the holding unit's hold or tag, which the roster facts ("roster:<unit>.hold" and
-# ".tag", from sound_twins_test's universe) already name for every world 1 unit.
-# Prints one CUE line per world 1 named cue, a PLANT line and a SUMMARY line;
-# scripts/gate/sound-recipes-receipt.mjs runs this test and turns the output into the receipt.
-
 const PLANT_ID := "plant_recipe_removed"
-# The world 1 named cues counted today. A change that adds or drops world 1 cues updates this on purpose.
-# Wave 44: 182 -> 197, the three motif cues (gauge, line skill, ultimate peak) are judged once per class motif, 3 -> 18.
-# Wave 46 A1: 197 -> 202, own cues for kindness_offered, sluice_warning, sluice_open, quick_sync and shift_over.
-# Wave 46 E3-04: 202 -> 219, own cues for 14 pilot cadence facts, 2 Nixie tube rail relay clacks, and site_flip.
 const CUES_PINNED := 219
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
-# Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle"]
 
 var _t := T.new("sound_own_recipes_test")
@@ -49,7 +28,6 @@ func _initialize() -> void:
 		var c: Dictionary = cues[cue]
 		print("CUE %s" % JSON.stringify({"cue": cue, "own": c.own, "how": c.how, "plays": c.plays, "facts": c.facts.size(), "fact": c.facts[0]}))
 	_t.eq("the world 1 named cue count is the pinned one", cues.size(), CUES_PINNED)
-	# The plant: one world 1 fact whose cue has a recipe now names an id with no recipe (its recipe removed).
 	var victim := ""
 	for fact in _sorted(named.keys()):
 		var cue := String(named[fact].cue)
@@ -78,8 +56,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# {fact: {cue, music, fallback}} for every world 1 fact: the cue its row names (sound_next first), resolved,
-# and what Rows.heard plays when that cue has no sound of its own ("" when no row stands behind it).
 static func named_cues(facts: Dictionary, w1: Dictionary) -> Dictionary:
 	var tables: Dictionary = (load("res://src/core/event_kinds.gd") as GDScript).get_script_constant_map()
 	var out := {}
@@ -102,8 +78,6 @@ static func named_cues(facts: Dictionary, w1: Dictionary) -> Dictionary:
 	return out
 
 
-# The contexts a named id is judged in: none for a concrete id; each class motif for a class symbol;
-# each faction, and each class motif under it, for faction_arrival.
 static func _contexts(wanted: String) -> Array:
 	var motifs: Array = ClassDef.all().map(func(d): return String(d.motif))
 	if wanted in CLASS_SYMBOLS:
@@ -117,7 +91,6 @@ static func _contexts(wanted: String) -> Array:
 	return [{}]
 
 
-# {cue: {own, how, plays, facts}} over the named cues.
 static func judge(named: Dictionary) -> Dictionary:
 	var out := {}
 	for fact in named:

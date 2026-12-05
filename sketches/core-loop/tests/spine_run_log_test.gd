@@ -6,13 +6,8 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# The run log: a scripted three-stage run writes one well-formed line with three stage
-# records, and a death in a later run appends a second line carrying the death.
-
 const TICK_LIMIT := 90 * 40
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

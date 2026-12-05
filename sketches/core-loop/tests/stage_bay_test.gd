@@ -6,25 +6,11 @@ const BayLap := preload("res://src/world/bay_lap.gd")
 const Bay := preload("res://src/world/bay.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 
-# Moss's bay through the real flow (DESIGN-V2 sections 12 and 15). The Warden's break
-# opens the gates and the workshop barge docks behind them. Rolling into the cradle
-# banks the ball's speed and throws it aboard; aboard, the difficulty clock and the
-# events hold still, abilities cost nothing inside the practice yard's lines and only
-# there, and the toys answer. The pad throws the ball back down in front of a gate with
-# its banked speed along the gates' facing, the gates never moved while it was away,
-# and it rolls through one into the launch.
-#
-# Evidence limit: calm and headless; the lounge, Moss's voice and the shop UI are other
-# units'. The shop seam is exercised only through its absence on this branch (build has
-# no shop yet), so enter() and leave() are covered by code review, not by this test.
-
 const APPROACH := 14.0
 const SPEED := 22.0
 const TOLERANCE := 0.15
 const SIM_SCALE := 2.0
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -58,8 +44,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# The lap: round the stadium's centreline at 18 m/s touches all four marks and comes
-# home under par; a run that turns back before the far mark never finishes.
 func _check_lap() -> void:
 	var lap := BayLap.new([Vector2(0.0, -13.0), Vector2(23.0, 0.0), Vector2(0.0, 13.0), Vector2(-23.0, 0.0)])
 	var path := _stadium(Bay.TRACK_L, Bay.TRACK_R - 1.0)
@@ -236,9 +220,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# World-one builds (the default) open one pick at the stage-1 visit and none after it: the
-# boarded bay opened it, a repeat of that stage opens no second, and stages 2 and 3 open none
-# because the tree stops at two depths.
 func _check_picks() -> void:
 	var tree = _game.player.tree
 	var after_visit: int = tree.allowed
@@ -277,7 +258,6 @@ func _place_on_deck(uv: Vector2, velocity: Vector3) -> void:
 	_game.player.body().global_position = at
 
 
-# Inside the yard a spent charge comes straight back; one step outside it does not.
 func _check_yard() -> void:
 	var abilities = _game.player.abilities
 	_place_on_deck(Vector2(5.0, 3.0), Vector3.ZERO)

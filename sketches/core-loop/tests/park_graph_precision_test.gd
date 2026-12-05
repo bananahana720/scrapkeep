@@ -52,7 +52,6 @@ func _graph() -> CountedGraph:
 	for a in g.node_count():
 		var layer := -1 if a == 0 else (a - 1) / 2
 		if layer + 1 < LAYERS:
-			# Higher-index parent is inserted first; predecessor ties must still prefer lower.
 			for b in [2 + 2 * (layer + 1), 1 + 2 * (layer + 1)]:
 				g.to.append(b)
 				g.length.append(1.0 if a == 0 else 0.1)

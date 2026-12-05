@@ -1,19 +1,5 @@
 extends SceneTree
 
-# W46-07 (transitions-audit T6, rulings cv and ct): Brindle's furnace smoke stands on the flume's east horizon where the
-# launch aims, so the next stage is in view before you leave. In the game: enter the flume and read the column the
-# Spillway park pass built (src/presentation/smoke_column.gd, placed by spillway_scenery.gd).
-#   (a) it stands at the park file's approach.smoke, its foot on the ground nearest it, and the flume's exit gate
-#       faces it (within AIM_DEG);
-#   (b) it is one code-built surface (no primitive mesh, prim_census), casts no shadow, and is drawn about the eye
-#       inside the chase camera's far plane: from the drop-in and from the bend overlook its farthest point lands
-#       inside the far plane, on the same ray from the eye as the real column;
-#   (c) seen from the bend overlook: on a GRID_M grid over the bend_overlook row, an eye EYE_M above the ground sees
-#       the column when it is drawn and a ray from the eye to the column's middle (sight_point) clears the ground,
-#       sampled every SAMPLE_M; the share of eyes that see it is at least SIGHT_SHARE.
-# Planted: the column hidden, the same measure falls under SIGHT_SHARE, so the measure can fail.
-# Evidence limit: the ground the ray reads is the stage's height(); past the 1.6 km square that is the square's edge.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -64,7 +50,6 @@ func _run() -> void:
 	var terrain = game.ctx.terrain
 	var height := func(x: float, z: float) -> float: return terrain.height(x, z)
 
-	# (a) where it stands and what aims at it.
 	var home: Vector3 = column.home
 	t.check("it stands at approach.smoke", Vector2(home.x, home.z).distance_to(smoke) < 0.01, str(home))
 	var map := ParkMap.new(PARK)
@@ -75,7 +60,6 @@ func _run() -> void:
 	var off_deg := rad_to_deg(aim.angle_to(to_smoke))
 	t.check("the exit gate faces the smoke (launch aims at it)", off_deg <= AIM_DEG, "%.2f degrees off" % off_deg)
 
-	# (b) what it is and how it is drawn.
 	var view: MeshInstance3D = column.view
 	t.check("one code-built surface, no primitive mesh", view.mesh is ArrayMesh and not view.mesh is PrimitiveMesh and view.mesh.get_surface_count() == 1)
 	t.check("it casts no shadow", view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
@@ -94,7 +78,6 @@ func _run() -> void:
 		t.check("the drawn column keeps the real one's ray from %s" % ("the drop-in" if eye == drop_in else OVERLOOK),
 			on_ray.normalized().dot(true_ray.normalized()) > 0.99999)
 
-	# (c) the sight share from the overlook, then the planted hidden column.
 	var eyes := _eyes(row, height)
 	var seen := _share(column, eyes, height)
 	print("[smoke] %s: %d eyes, share %.3f (base glow %.3f), threshold %.2f" % [OVERLOOK, eyes.size(), seen["share"], seen["glow"], SIGHT_SHARE])
@@ -116,7 +99,6 @@ func _row(park: Dictionary, id: String) -> Dictionary:
 	return {}
 
 
-# Eyes EYE_M over the ground on a GRID_M grid across the row's footprint (its length along its yaw, its width across).
 func _eyes(row: Dictionary, height: Callable) -> Array:
 	var f := ParkSites.frame(row)
 	var out := []
@@ -135,7 +117,6 @@ func _eyes(row: Dictionary, height: Callable) -> Array:
 	return out
 
 
-# {share, glow}: the eyes that see the drawn column's middle over the ground, and (information) its glowing foot.
 func _share(column, eyes: Array, height: Callable) -> Dictionary:
 	var seen := 0
 	var glow := 0

@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Gate for the park ground texture: every Terrain3D render node the park build makes carries the
-# `ground` slot's two textures (floor, strata) and the auto-shader setup, not the default
-# checkerboard. Headless Terrain3D draws nothing, so this asserts the resources, not pixels.
-
 const Terrain := preload("res://src/world/terrain.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
@@ -30,10 +26,8 @@ func _run() -> void:
 	terrain.build(w)
 	var row: Dictionary = MaterialSlots.row("ground")
 	var want := [PaletteMaterials.look_texture(row.textures.floor_map).resource_path, PaletteMaterials.look_texture(row.textures.strata_map).resource_path]
-	# The floor's tile size is the non-park floor's: sandstone.gdshader's own floor_metres default.
 	var shader_text := FileAccess.get_file_as_string("res://src/presentation/sandstone.gdshader")
 	var found := RegEx.create_from_string("uniform float floor_metres = ([0-9.]+);").search(shader_text)
-	# Read by name so the test still runs, and fails on its checks, where the constant is missing.
 	var floor_metres := float((load("res://src/world/park/park_terrain.gd") as Script).get_script_constant_map().get("GROUND_FLOOR_METRES", 0.0))
 	t.check("park_terrain.gd declares GROUND_FLOOR_METRES", floor_metres > 0.0)
 	t.check("sandstone.gdshader declares floor_metres", found != null)
@@ -51,7 +45,6 @@ func _run() -> void:
 		t.check("each render node has its own asset list", nodes[0].assets != null and nodes[0].assets != nodes[1].assets)
 	quit(t.verdict())
 
-# Terrain3D's tile is 1 / (uv_scale * 0.5) at control 0 (see park_terrain.gd ground_assets).
 func _check_node(node: Node, want: Array, metres: Array, label: String) -> void:
 	var assets: Object = node.assets
 	t.check(label + " has assets", assets != null)

@@ -6,14 +6,6 @@ const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# ST5-1: the prologue on a fresh profile.
-#   - every row is a speaker and at most LINE_WORD_CAP words;
-#   - the first Start shows line one over pilot select with the cards hidden, the interact
-#     key (E) advances through all three lines, and after the last the cards show;
-#   - the profile records it, so the second Start (and a fresh read of the store) shows none;
-#   - on another fresh profile, fire skips what is left at once;
-#   - a record heard while the prologue is up waits for its cards to close (PF-19).
-
 var _t := preload("res://tests/support/t.gd").new("screens_prologue_test")
 var _game
 

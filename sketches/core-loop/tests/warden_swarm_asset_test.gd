@@ -1,16 +1,4 @@
 extends SceneTree
-# KF6, wave 13 (design-v3/wardens/swarm.md sections 1.1, 5 and 8): the swarm remnant's own body.
-# warden_swarm.glb is the hive (warden_base) and warden_swarm_kit_drones.glb the drone dressing
-# (warden_kit), both built by tools/blender/warden_swarm.py. Checks, all on the imported scenes:
-# - every section 5 clip by name, its length within 0.05 s, on the body and on the drone kit (the
-#   drones move in the same clips, so KF8 plays one name on both players);
-# - the collider rule on the rest-pose mesh: below 2 m above the base nothing passes the 2.8 m
-#   collider radius (warden.gd RADIUS), above it nothing passes 1 m beyond it;
-# - the queen: WeakPoint sits at warden_kit.gd's swarm point_offset plus warden.gd HALF_HEIGHT
-#   (the body's base is the collider's floor, as hero_assets.gd places the clamp base), and the
-#   queen's lit core is there;
-# - the budget rows from the folded assets/registry.json and assets/asset_budgets.json;
-# - no light node. A missing GLB fails loud.
 
 const Warden := preload("res://src/combat/warden.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
@@ -20,8 +8,6 @@ const BODY := "res://assets/models/warden_swarm.glb"
 const KIT := "res://assets/models/warden_swarm_kit_drones.glb"
 const REGISTRY := "res://assets/registry.json"
 const BUDGETS := "res://assets/asset_budgets.json"
-# Section 5: pulse is the 2.0 s charge then the 0.4 s pulse in one clip; active loops at 4.0 s
-# (the sheet gives no length); brood_dark is 1.0 s and holds its last pose.
 const CLIPS := {"idle": 4.0, "pulse": 2.4, "active": 4.0, "hoist_ride": 2.0, "snip": 2.0,
 	"stagger_open": 4.0, "chunk_shed": 1.0, "brood_dark": 1.0, "break": 3.0}
 const LOOPS := ["idle", "active"]
@@ -85,7 +71,6 @@ func counts(node: Node) -> Dictionary:
 	return result
 
 
-# Rest-pose vertices of every surface in the scene root's frame, with the surface's material name.
 func rest_points(scene: Node3D) -> Array:
 	var out: Array = []
 	for mi: MeshInstance3D in meshes(scene):
@@ -116,8 +101,6 @@ func check_clips(label: String, scene: Node3D) -> void:
 				"%d tracks" % player.get_animation(clip).get_track_count())
 
 
-# Section 3.2: each of the four chunks sheds a ring, and the falling ring is the visible cause of
-# the pool's rise. chunk_shed carries the fall on every shed ring bone, so KF8 enables chunk n's.
 func check_shed_rings(scene: Node3D) -> void:
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
 	if players.size() != 1 or not (players[0] as AnimationPlayer).has_animation("chunk_shed"):
@@ -200,8 +183,6 @@ func _run() -> void:
 	check_collider("body", body)
 	check_collider("kit", kit)
 
-	# The queen at the kit's point offset: warden_kit.gd's swarm offset from the Warden's centre,
-	# lifted by HALF_HEIGHT because the body's origin is the collider's floor.
 	var probe := WardenKit.new()
 	probe.family = Roster.SWARM
 	var want: Vector3 = probe.point_offset() + Vector3.UP * Warden.HALF_HEIGHT
@@ -217,8 +198,6 @@ func _run() -> void:
 			lit_near += 1
 	check("queen core lit at the point", lit_near > 0, "%d lit vertices within %.1f m" % [lit_near, QUEEN_CORE_RADIUS])
 
-	# The hive's named parts: 19 shuttered cells (queen, 6, 12), three grip cells, the suspension
-	# point on top.
 	var skeletons := body.find_children("*", "Skeleton3D", true, false)
 	check("body one skeleton", skeletons.size() == 1, "%d" % skeletons.size())
 	if skeletons.size() == 1:

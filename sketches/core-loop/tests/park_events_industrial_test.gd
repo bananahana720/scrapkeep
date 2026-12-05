@@ -140,7 +140,6 @@ func _route_checks(w: World, row: Dictionary) -> void:
 	t.eq("%s director opens routes after land" % row.id, opened, row.route_change.opens.size())
 	t.eq("%s director closes routes after land" % row.id, closed, row.route_change.closes.size())
 
-# Check the actual live fill triangles, independently of Hazard.contains().
 func _painted(hazard, point: Vector3) -> bool:
 	var painter = hazard.painter()
 	var fill = painter._layers.get("fill") if painter != null else null

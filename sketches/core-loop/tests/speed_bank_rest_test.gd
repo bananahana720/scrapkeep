@@ -8,10 +8,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ9-FIX: a roll start banks only from a free rest. The ball must already have been
-# grounded at rest before the stick press, and a stop the brake held is a placed ball whose
-# next roll starts clean. The free stop is the positive control: it must still bank, inside
-# speed_bank_test's 1.2 to 1.3 band, within the same 0.3 s.
 const PILOT := "tally"
 const START := Vector3(0.0, 1.03, 0.0)
 const SETTLE_TICKS := 12
@@ -61,7 +57,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# brake_ticks < 0 presses the stick on the second tick after the reset, before any grounded rest.
 func _case(label: String, brake_ticks: int, free_ticks: int) -> Dictionary:
 	_source.hold = {"brake_held": true} if brake_ticks > 0 else {}
 	_source.press = {}

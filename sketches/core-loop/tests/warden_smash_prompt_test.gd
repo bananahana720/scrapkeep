@@ -6,14 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Codex review w18 (feel #1): on a Warden line the haul prompt read SMASH while Ctrl did nothing
-# until the Warden staggered. Through a real Game and a real Warden line: before the stagger the
-# haul is not ready, the HUD's view of the ball says so, and a Ctrl press is refused out loud
-# (verb_failed "unstaggered") with the line still latched; the SMASH prompt is drawn within a few
-# ticks of the stagger opening (the stand wait ran while the line stood, and the early press does
-# not restart it); inside the stagger the same press commits the smash. A Ctrl on a stake line
-# is refused with its own reason, "stake".
-
 var _t := T.new("warden_smash_prompt_test")
 var _game
 var _player

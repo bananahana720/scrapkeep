@@ -5,20 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 
-# Waking a told-on-wake maker trick says so (world 1 design pass, 9 Nov: "Finishing a part set
-# shows nothing"; the former three-part sets are maker tricks since systems audit pass D). The
-# second distinct piece of a maker, gained in play, raises one "Set complete" banner with the
-# trick's name and its one line, edged in the trick's colour.
-# 1. One piece raises nothing; the second raises build.set_completed once, with the trick's row.
-# 2. The banner shows that name, line, kicker and colour.
-# 3. A third piece, and selling a piece and taking it back, raise nothing: once per run.
-# 4. A recompute with no gain (a resume or a retry restoring a held trick) raises nothing.
-# 5. In cards mode the first showing ever is the card and the next run's is the small banner,
-#    with its line and the set's colour; an ordinary repeat discovery still shows nothing.
-# 6. The set's banner goes ahead of first-find cards still waiting.
-# smoke: timeout=180s
-
-# Two Mind-glass pieces wake Live Wire (focus_lens stays out: with live_line it evolves), then a third.
 const WIRE := ["live_line", "galvanic_rounds"]
 const FOURTH := "chain_arc"
 const SET := "live_wire"
@@ -56,7 +42,6 @@ func _check() -> void:
 	var build = _game.ctx.build
 	var banner = _game.presentation.banner
 	var row: Dictionary = Synergies.ROWS[SET]
-	# A fresh profile, so the first showing is the first ever.
 	DirAccess.make_dir_recursive_absolute(DIR)
 	DirAccess.remove_absolute(DIR + UiProfile.FILE)
 	banner.profile = UiProfile.new(DIR)
@@ -71,16 +56,12 @@ func _check() -> void:
 	run.add_part(WIRE[1], "test")
 	_t.check("the second piece raises the trick once, with its row", _raised == [[SET, row["name"], row["text"], row["color"]]],
 		"raised %s" % [_raised])
-	# One find card is up (the first part's, the piece that finished the set) and the rest wait. In the
-	# screen's one line (screen_busy.gd, wave 36 ruling) the set goes first among the waiting cards and
-	# never takes the card on screen off: its banner and chime land next, not two cards later.
 	var busy = _game.ctx.screen_busy
 	var line: Array = busy.waiting()
 	var finds_after: bool = line.size() > 1 and line.slice(1).all(func(key: String): return key.begins_with("part:") or key.begins_with("find:"))
 	_t.check("the set goes ahead of the waiting part cards", busy.showing().ends_with(WIRE[0]) and not line.is_empty() and line[0] == "set:" + SET and finds_after
 		and banner._queue[0][6] == "set:" + SET,
 		"on screen %s, line %s, banner queue %s" % [busy.showing(), line, banner._queue.map(func(item): return item[6])])
-	# The find card up ends (its turn is over); the set is next.
 	_game.presentation.ceremony.view.card = {}
 	_game.presentation.ceremony._release_slot()
 	banner.dismiss(false)
@@ -101,18 +82,14 @@ func _check() -> void:
 	build.shop._remove_part(WIRE[1])
 	run.add_part(WIRE[1], "test")
 	_t.check("a third piece and a re-bought piece raise nothing more", _raised.size() == 1, "raised %d" % _raised.size())
-	# A resume or retry: the woken list starts again and the held parts recompute with no gain.
 	build._woken.clear()
 	build.recompute()
 	_t.check("a recompute with no gain raises nothing", _raised.size() == 1, "raised %d" % _raised.size())
-	# The next run completes the set again: the small banner, not nothing.
 	banner.dismiss(true)
 	var shown_mid: int = banner.shown
 	_game.presentation._on_set_completed(SET, row["name"], row["text"], row["color"])
 	_t.check("a later run's completion shows the small banner", banner.showing() and banner.last_style == "banner"
 		and banner.last_title == row["name"] and banner.shown == shown_mid + 1, "style '%s', shown %d to %d" % [banner.last_style, shown_mid, banner.shown])
-	# A banner straight after a card kept the card's trim and lost its whole line (seen in the
-	# 9 Nov captures); the icon wears the set's colour like the edge.
 	var icon_pixel: Color = banner._icon.texture.get_image().get_pixel(32, 32)
 	_t.check("the small banner keeps its line and wears the set's colour", banner._body.visible and banner._body.text == row["text"]
 		and banner._body.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and banner._body.max_lines_visible == -1

@@ -6,13 +6,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A scripted full run through the real flow: title, class, then for each stage the
-# beacon, a reward gate and the launch, ending on the summary. The ball is placed at
-# the beacon and aimed at a gate rather than steered across the map, and ctx.calm
-# keeps enemies and the flood out, so the speed checks measure the seams alone. All six
-# stages run in one pass; the first boss also takes the death, retry and victory checks,
-# the other two are defeated on a settle delay.
-
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
@@ -66,7 +59,6 @@ func _physics_process(_delta: float) -> bool:
 
 func _start() -> void:
 	_started = true
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	_game.flow.victory_lap = false
 	var events = _game.events
 	events.flow_changed.connect(func(s: String): _states.append(s))
@@ -87,8 +79,6 @@ func _start() -> void:
 	_game.flow.choose_class(_class_index())
 
 
-# The class to run as: 0 by default; char_full_run_test passes "--class=N" to cover the
-# others through this same scripted run.
 static func _class_index() -> int:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--class="):
@@ -191,8 +181,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	_t.check(label, ok, detail)
 
 
-# Only a loss counts against momentum: a gain, such as the launch rail easing a slow
-# ball up to cruise, is a gift.
 static func _kept(before: float, after: float) -> bool:
 	return before > 0.1 and (before - after) / before <= TOLERANCE
 

@@ -1,21 +1,5 @@
 extends SceneTree
 
-# W1-70 (critique finding 9): an authored activity row may list alternatives, and each run draws one per site
-# from its seed, so run five does not meet run one's sites. An alternative brings its own activity and pack and
-# keeps the row's place, site, pay and pocket role (PARK.md 2.12), so every map check on the row holds for each.
-#   dam    domes_camp   three chasers | a trapper camp (chaser, mag_trapper, chaser)
-#          bench_altar  ambush altar | a hauler bounty on the rim bench
-#   flume  siphon_camp  three lobbers | a winch camp (lobber, winch_drone, lobber)
-#          bench_bounty hauler bounty | an ambush altar on the south bench (chaser, lobber, lobber)
-# Checks:
-#   (a) both parks validate; the four rows carry their alts on the map's sites.
-#   (b) the draw: one seed always draws the same site; over 24 seeds every row shows each of its options; an
-#       alt keeps the row's place, row id and pay and takes its own kind and pack.
-#   (c) in the game: entering the flume builds, at each row's place, the kind and pack its seed draws, and a
-#       retry builds the same.
-# Planted: an alt that turns a camp into an altar, an alt that moves the place or sets its own pay, and alts on a
-# cache each fail (a).
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -78,7 +62,6 @@ func _run() -> void:
 		if "park" in m and String(m.park.get("map", "")) == "park_flume":
 			stage = i + 1
 	var map = game.ctx.terrain.maps[stage - 1]
-	# A run seed that draws both flume rows' alternatives, so the live check sees the alts built.
 	var want := {}
 	for k in 64:
 		game.ctx.run.run_seed = 1000 + k
@@ -125,7 +108,6 @@ func _site(map, row_id: String) -> Dictionary:
 	return {}
 
 
-# True when the park fails its schema once `alt` is listed on the row.
 func _breaks(park: Dictionary, row_id: String, alt: Dictionary) -> bool:
 	var planted: Dictionary = park.duplicate(true)
 	for r in planted["activity_rows"]:

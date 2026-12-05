@@ -5,21 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Holds := preload("res://src/combat/holds.gd")
 
-# The slice's packs and holds on a live slice game (EN):
-# - 50 simulated seconds spawn only the six slice kinds (the stage's
-#   Warden aside); no event starts, no vault and no miniboss appear;
-# - the elite is the third arrival and comes once; with a ball that never fights the cap is
-#   then full, so the field is cleared at 30 s and a fourth pack must follow, which is not
-#   the elite;
-# - a ball driven at 20 m/s through a live mag pit leaves no slower than the same line with
-#   no pit, within 0.1 m/s: the pit bends the path and never bleeds the ball;
-# - a ball caught by the winch drone and then driven past 19 m/s snaps free with a forward
-#   kick, and strain() read above 0.9 on the tick before.
-# Every wait is counted in physics frames; none reads the wall clock.
-
-# A headless run is paced by the wall clock at the physics rate, so the simulated span is
-# kept short. The spawning part runs at SPAWN_RATE; the director schedules in seconds and
-# every wait counts physics ticks.
 const SEED := 11
 const SPAWN_RATE := 120
 const SIM_SECONDS := 50.0
@@ -126,9 +111,6 @@ func _clear_enemies() -> void:
 			enemy.queue_free()
 
 
-# The ball is driven through the pit twice along the same line from the same speed: once
-# with the pit live and once with it gone. Rolling at 20 m/s the ball sheds a little speed
-# on its own (it is over cruise), so the pit must cost it nothing beyond that.
 func _mag_pit() -> void:
 	_clear_enemies()
 	await physics_frame
@@ -200,8 +182,6 @@ func _winch() -> void:
 	player.reset_to(ball)
 	var drone = ctx.spawner.spawn_enemy("winch_drone", ctx.terrain.drop_point(ball.x + 9.0, ball.z + 3.0, 1.8))
 	drone._rest = 0.3
-	# The spawn apron slopes, and a ball left alone rolls out of the 2.2 m lane during the
-	# wind-up. The catch under test is of a ball that stays in the lane, so it is held still.
 	var waited := 0
 	while is_instance_valid(drone) and not holds.held(drone) and waited < 1500:
 		player.set_velocity_now(Vector3.ZERO)

@@ -5,29 +5,11 @@ const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-# KF3 (wardens/swarm.md sections 3 and 4): the swarm's two mountings through its driver,
-# src/combat/warden_swarm.gd, in a stepped headless fight on the alpha table, counted in
-# physics frames. The driver is loaded by path so this file compiles before it exists.
-#
-# headframe (stage 3): the hive dwells 4 s low and 4 s high and moves 30 m in 2 s each way;
-# the pulse fires at the end of each dwell and a charge starts only in a dwell; a stagger
-# drops the hive to the collar within 1.0 s and the cycle resumes from the low dwell when the
-# stagger ends; a ball latched through the rise leaves the stop with at least 12 m/s upward
-# and the hoist_ride fact fires; the snip (the swarm's shrug on the pulse) changes a latched
-# ball's velocity by the pulse lift and nothing else.
-# sinkhole (stage 4, brood): each chunk lost raises the pool floor 5 m behind a pool_swell
-# telegraph; no step rises while the ball is grounded on the pool, except the 6 s lift
-# fallback, which leaves planar speed within 1 percent; the lamp guard's last kill by a
-# cruise ram pays 25 posture as a rack scatter does; brood_dark still fires.
-# A park-style spawn (spec "harpoon_anchor": true, family swarm) loads the driver itself.
-
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
 const DWELL := 4.0
 const MOVE := 2.0
 const RISE := 30.0
 const BRAKE_LIMIT := 1.0
-# Frames a dwell may run long: it waits on its pulse, which the warden's float clocks can
-# land up to three ticks after the window (warden_swarm.gd charge_allowed).
 const DWELL_SLACK := 3
 const THROW_MIN := 12.0
 const POOL_STEP := 5.0
@@ -36,8 +18,6 @@ const POOL_RISE := 3.0
 const HOLD_FALLBACK := 6.0
 const RACK_POSTURE := 25.0
 const LIFT := 10.0
-# The smash's hit-stop slows game time for a few frames, so a swell counted in frames right
-# after a real smash runs a little long; telegraph_timing_swarm_test holds it to one tick.
 const SLOW_TOLERANCE := 0.1
 
 var _game
@@ -111,8 +91,6 @@ func _start(stage: int) -> bool:
 	return true
 
 
-# The hoist checks run with no posture build-up and no guard on the floor, so a drone's hit
-# never moves the ball or the bar (the guard's own rule is warden_guard_posture_test's).
 func _quiet() -> void:
 	_warden._posture.posture = 0.0
 	_warden._guard_wait = 999.0
@@ -134,7 +112,6 @@ func _end() -> void:
 	await _frames(2)
 
 
-# The park's way in: the Warden is an anchor and its kind's driver moves it.
 func _attach() -> Object:
 	var script = _driver_script()
 	if script == null:
@@ -192,7 +169,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# A park Warden of the swarm kind loads the driver; one that does not opt in, or another kind, does not.
 func _park_spawn() -> void:
 	if not await _start(3):
 		_report("stage 3 fields a Warden", false, "no Warden")
@@ -231,7 +207,6 @@ func _headframe() -> void:
 	await _end()
 
 
-# Two full cycles: dwell and move lengths by run of frames, the travel, and where each charge and pulse falls.
 func _hoist_cycle(driver) -> void:
 	var stand := _ground(_warden.home + _out * 14.0)
 	var classes: Array = []
@@ -283,7 +258,6 @@ func _near_any(value: float, marks: Array, ticks: float) -> bool:
 	return false
 
 
-# [class, frames] runs.
 func _runs(classes: Array) -> Array:
 	var runs := []
 	for c in classes:
@@ -293,8 +267,6 @@ func _runs(classes: Array) -> Array:
 	return runs
 
 
-# Stagger at the high dwell: the hive lands within 1.0 s, stays at the collar for the stagger,
-# and the low dwell after it lasts DWELL before the next rise.
 func _brake_drop(driver) -> void:
 	var stand := _ground(_warden.home + _out * 14.0)
 	var guard := 0
@@ -331,8 +303,6 @@ func _brake_drop(driver) -> void:
 		"rose %d frames after the stagger ended (dwell %d)" % [low, _ticks(DWELL)])
 
 
-# Latch in the low dwell on a grip cell off the body, hold the key through the rise: the stop
-# throws the ball upward and the hoist_ride fact fires.
 func _ride(_driver) -> void:
 	var script = _driver_script()
 	_warden.set_mount_driver(script.new())
@@ -378,8 +348,6 @@ func _held() -> bool:
 	return kit.hooked and kit.on_body and kit.anchor_body == _warden
 
 
-# At the high dwell a swinging ball latched on the grip cell is snipped on the pulse; its
-# velocity changes by the pulse lift (if the reach ring held it) and nothing else.
 func _snip(driver) -> void:
 	var guard := 0
 	while not (_offset() > RISE - 0.01 and float(driver.clock) < 2.0 * DWELL + MOVE - 2.5) and guard < _ticks(14.0):
@@ -410,7 +378,6 @@ func _snip(driver) -> void:
 	var lift := LIFT if lifted else 0.0
 	var rise := v_drop.y - v_prev.y
 	var planar := Vector2(v_drop.x - v_prev.x, v_drop.z - v_prev.z).length()
-	# One tick of gravity is the only other change.
 	var gravity_tick: float = absf(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * _tick() * 4.0
 	_report("headframe: the snip changes a latched ball's velocity by the pulse lift only",
 		dropped and _warden.shrugs == shrugs + 1 and planar < 0.2 and absf(rise - lift) <= gravity_tick + 0.5,
@@ -431,7 +398,6 @@ func _sinkhole() -> void:
 		return
 	_pick_side()
 	await _lamp_guard()
-	# The test pool lies beside the nest at ground level so the ball can stand on its floor.
 	var centre := _ground(_warden.home + _out * 50.0)
 	var floor_y: float = _game.ctx.terrain.height(centre.x, centre.z)
 	driver.set_pool(Vector3(centre.x, floor_y, centre.z), floor_y, 30.0)
@@ -441,7 +407,6 @@ func _sinkhole() -> void:
 	await _end()
 
 
-# The lamp guard: the cruise ram that kills the last lamp pays 25 posture once; brood_dark fires.
 func _lamp_guard() -> void:
 	_warden._posture.posture = 0.0
 	_warden._step_guard(_warden.GUARD_RESPAWN)
@@ -475,7 +440,6 @@ func _lamp_guard() -> void:
 	_clear_enemies()
 
 
-# Lose one chunk with the ball off the pool: the swell telegraphs for 2 s, then the floor rises 5 m over 3 s.
 func _lose_chunk() -> bool:
 	var chunks: int = _warden.chunks_left()
 	var top: Vector3 = _warden.global_position + Vector3.UP * _warden.HALF_HEIGHT
@@ -517,8 +481,6 @@ func _pool_step(driver, floor_y: float, _centre: Vector3) -> void:
 	await _frames(_ticks(4.5))
 
 
-# Lose a chunk and stand the ball on the pool: the floor holds under it; after 6 s the fallback
-# lifts the ball straight up with planar speed kept, and the floor rises under the airborne ball.
 func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
 	var lost := await _lose_chunk()
 	var stand := Vector3(centre.x, float(driver.pool_floor) + 1.0, centre.z)

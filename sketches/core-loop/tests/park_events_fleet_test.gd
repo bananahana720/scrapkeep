@@ -1,10 +1,5 @@
 extends SceneTree
 
-# KE3: each fleet_landing row runs telegraph -> land -> end through fleet.gd with the
-# handler's greybox vessel on the ground, and its dormant home wakes at land.
-# Fixture: six rows from the stage JSON (two repo stages, four scratch stages), with
-# their home rows and sites copied from the same stage file.
-
 const T := preload("res://tests/support/t.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const GameDirector := preload("res://src/world/director.gd")
@@ -31,7 +26,6 @@ class Map extends RefCounted:
 class Terrain extends RefCounted:
 	var park := {}
 
-	# A slope, so a mark that is not projected onto the ground misses it.
 	func height(x: float, z: float) -> float:
 		return 12.0 + 0.05 * x - 0.03 * z
 
@@ -124,7 +118,6 @@ func _run(entry: Dictionary) -> Dictionary:
 	var done := false
 	var after_land := 0
 	for step in 4000:
-		# No pilot lines: the test's ball is parked far away, so corridor clearance is not under test.
 		var ctx := {"clock_tier": 4, "grounded": true, "bar_s": BAR, "bar_origin_s": 0.0, "pilot_lines": []}
 		for fact in events.advance(H, FAR, Vector3.ZERO, ctx):
 			if fact.kind == "announced" and not out.announced:
@@ -153,8 +146,6 @@ func _run(entry: Dictionary) -> Dictionary:
 			after_land += 1
 		if done or after_land > 60:
 			break
-	# A fleet landing has live_s 0, so the step path never ends it: it persists until
-	# teardown, as the lifecycle test in park_events_test does with end_all().
 	for fact in events.end_all():
 		if fact.kind == "ended" and fact.id == row.id:
 			out.ended = true

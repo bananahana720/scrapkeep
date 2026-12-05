@@ -6,34 +6,11 @@ const BuildSheet := preload("res://src/build/build_sheet.gd")
 const Parts := preload("res://src/build/parts.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SG14 slot growth sweep (W13-INTEGRATION-3.md SG14; comps/gunfire/weapons-and-inscriptions.md:93).
-# The arm is tools/build_sweep.gd --arm=slot_growth. Its rows are one per milestone (worlds one to
-# three), read from UpgradeTree.depth_cap, and its numbers come from the same BuildSheet.power()
-# estimate the stack arm uses on a fixed dummy.
-#
-# (a) slot count matches the depth cap at each milestone, never decreases, and reaches
-#     UpgradeTree.DEPTHS at the last milestone.
-# (b) at every milestone with a pair available, the best paired set is no weaker than the best
-#     set with that trick asleep, and beats it by at most 40%. The floor was 15% while tag pairs
-#     made synergies; since systems audit pass D a trick wakes on two pieces of one maker and is
-#     a rule change the power estimate mostly cannot see (Storm Lattice's chain jumps are the one
-#     it counts), so a floor above zero measured nothing the player meets. Re-setting a floor is
-#     the world 1 economy pass's call (docs/systems-audit/).
-# (c) the best set at the last milestone is at most 6x the best set at the first.
-# (d) every trick does something the player meets: two pieces of its maker, folded with the trick
-#     awake and again with it asleep (a table that leaves it out), give different builds (a
-#     transformer, pattern level, element trigger, dial or mod only the awake one has). This keeps
-#     the old 15% floor's intent, "a pair pays", at no extra wall-clock time; whether a trick is
-#     worth taking is a world 1 economy sim arm. A planted row with no effect must fail it.
-# Each band is written here, not read from the tool, so the test cannot pass by reading the tool's
-# own constants. Planted rows must make each gate fire, or the zero above proves nothing.
-
 const MARGIN_MIN := 0.0
 const MARGIN_MAX := 0.40
 const RATIO_MAX := 6.0
 const NULL_MAX := 0.05
 const EPS := 1e-6
-# Six checks: schedule, margins, last-vs-first, pair availability, controls, every trick acts. Any other count fails.
 const EXPECTED_REPORTS := 6
 
 var _t := T.new("slot_growth_sweep_test")
@@ -42,7 +19,6 @@ var _t := T.new("slot_growth_sweep_test")
 func _initialize() -> void:
 	var tool: Script = load("res://tools/build_sweep.gd")
 	if not tool.has_method("slot_growth_arm") or not tool.has_method("slot_growth_problems"):
-		# Red until the arm exists: every check reports, so the count still holds.
 		for label in ["schedule (a)", "pair margins (b)", "last vs first (c)", "pair availability", "controls fire", "every trick acts (d)"]:
 			_t.check(label, false, "tools/build_sweep.gd has no slot_growth_arm yet")
 	else:
@@ -121,9 +97,6 @@ func _check_controls(tool: Script) -> void:
 	var caught_band: Array = tool.call("slot_growth_problems", out_of_band)
 	var caught_ratio: Array = tool.call("slot_growth_problems", over_ratio)
 	var clean_problems: Array = tool.call("slot_growth_problems", clean)
-	# Planted null: a named pair whose partner adds no power on its own must not show a positive
-	# margin (a false gain would inflate the band check). One-sided on purpose: a neutral partner
-	# can measure below zero, because the paired greedy spends the slot the substitute fills.
 	var nul: Dictionary = tool.call("slot_growth_null", UpgradeTree.DEPTHS)
 	var null_ok := String(nul["row"]) != "" and float(nul["margin"]) <= NULL_MAX + EPS
 	_t.check("controls fire", caught_dec.size() > 0 and caught_band.size() > 0 and caught_ratio.size() > 0
@@ -138,7 +111,6 @@ func _row(world: int, slots: int, pair_ok: bool, margin: float, best: float) -> 
 		"named_pairs": Synergies.ROWS.size()}
 
 
-# A stage table that keeps every trick but one.
 class Without:
 	var skip := ""
 
@@ -149,12 +121,10 @@ class Without:
 		return trick_id != skip
 
 
-# What the build hands the game: everything a trick's row can fold in.
 static func _build_of(sheet) -> String:
 	return var_to_str([sheet.transformers, sheet.patterns, sheet.triggers, sheet.dials, sheet.mods])
 
 
-# Two distinct class-neutral pieces of the trick's maker: its callout pair when it has one.
 static func _pieces(trick_id: String) -> Array:
 	var call := Synergies.callout(trick_id)
 	if not call.is_empty():
@@ -178,7 +148,6 @@ func _check_tricks_act() -> void:
 		if not trick_id in awake.synergies or trick_id in asleep.synergies or _build_of(awake) == _build_of(asleep):
 			idle.append("%s %s" % [trick_id, pieces])
 	Synergies.set_table(saved)
-	# Planted: a trick row with no effect, folded onto a real asleep build, changes nothing.
 	var planted = BuildSheet.from_parts(_pieces("wrecking_ball"))
 	var before := _build_of(planted)
 	planted.fold_row({"name": "Planted", "maker": "fleet_surplus", "tags": ["speed"], "text": ""})

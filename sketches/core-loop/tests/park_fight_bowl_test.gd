@@ -1,32 +1,5 @@
 extends SceneTree
 
-# Owner map point 8a (10 Nov 2026; map-audit section G): a fight floor sits lower than its rim.
-# For each world 1 fight site the test measures the ground at the site's ring radius, in BOWL_DIRS
-# evenly spaced directions, minus the ground at the centre. The stage's pass reading is the MEDIAN
-# rim-minus-centre, at least BOWL_MIN_M; the minimum is printed beside it.
-#
-# Fight sites, as the game decides them:
-#  - the dam and flume yard locks (lock_rows.row(map_id), stage_locks.gd lock_arms() and _lock()): the
-#    first time the ball is grounded on level ground within `within_m` of the beacon, or on any ground
-#    within its inner share, the yard shuts, centred `ahead_m` (capped at
-#    half the radius) from the ball toward the beacon, `radius_m` round. So the centre follows the
-#    ball, not a fixed point. Reading used here: every ground LINE node of the stage graph whose
-#    flat distance to the beacon is within SITE_BAND_M of `within_m`, run on toward the beacon over
-#    sloped ground to the first level point or the inner share (PF-46), stands in for the ball crossing
-#    the circle, and its centre is that node moved ahead_m toward the beacon. The stage reading is the
-#    WORST site's median (so one good approach cannot hide a flat one), and the minimum over all sites
-#    of the minimum.
-#    The ground is the baked ground.bin height (bilinear, as park_landmark_sight_test.gd reads it).
-#  - the Slag Bowl (src/boss/arena.gd): surface_height(r) is radial, so the rim is read at BANK_R,
-#    where the bank tops out, minus the floor at 0.
-#
-# Output, one line per stage and measure: `MAPCHECK <stage> <measure> <value> pass>=<line> PASS|FAIL|OWED`.
-# OWED lists the stages under the line today with the measured value. The test fails if an OWED stage
-# now meets the line (prune it) and fails if a stage not listed is under it.
-#
-# Planted: the same measuring function given a flat height function reads 0 and fails; the Slag Bowl
-# shape with its bank scaled to 0 reads 0 and fails.
-
 const T := preload("res://tests/support/t.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -44,8 +17,6 @@ const SITE_BAND_M := 4.0
 const HALF_M := 800.0
 const BAKE_SIDE := 801
 
-# Stages under their line today. {"<stage>": {"value": measured median m, "why": "..."}}. Pruned by the
-# test itself: an entry that now meets the line fails it.
 const OWED := {}
 
 var t := T.new("park_fight_bowl_test")
@@ -63,8 +34,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# {median, min, centre, rims}: the ground at `radius` round (cx, cz) in `dirs` directions minus the
-# ground at the centre. `height` is a Callable(x: float, z: float) -> float.
 static func rim_minus_centre(height: Callable, cx: float, cz: float, radius: float, dirs: int = BOWL_DIRS) -> Dictionary:
 	var centre: float = height.call(cx, cz)
 	var diffs: Array = []
@@ -91,11 +60,6 @@ static func ground_height(ground: PackedFloat32Array, x: float, z: float) -> flo
 	return lerpf(lerpf(h00, h10, u), lerpf(h01, h11, u), v)
 
 
-# The yard centres the lock can take on this stage, as stage_locks.gd lock_arms() and _lock() decide:
-# ground LINE nodes at the lock circle's edge stand in for a ball crossing it. Where the ground there
-# is level the yard shuts on the spot; where it is not, the ball runs on toward the beacon until it
-# meets level ground or the circle's inner share, any ground (PF-46: the dam's incline crosses the
-# edge mid-slope). Each centre is that point moved ahead_m toward the beacon.
 static func yard_sites(g, beacon: Vector2, lock: Dictionary, height: Callable) -> Array:
 	var within := float(lock["within_m"])
 	var inner := within * StageLocks.LOCK_ANY_SLOPE_SHARE
@@ -117,7 +81,6 @@ static func yard_sites(g, beacon: Vector2, lock: Dictionary, height: Callable) -
 	return out
 
 
-# The ground's steepest rise per metre at (x, z), over a 2 m step each way.
 static func grade(height: Callable, x: float, z: float) -> float:
 	var dx: float = (float(height.call(x + 2.0, z)) - float(height.call(x - 2.0, z))) / 4.0
 	var dz: float = (float(height.call(x, z + 2.0)) - float(height.call(x, z - 2.0))) / 4.0
@@ -155,7 +118,6 @@ func _slag_bowl() -> void:
 	_report("slag_bowl", "yard_rim_median_m", r["median"], r["min"])
 
 
-# Prints the MAPCHECK lines and applies the OWED rule.
 func _report(stage: String, measure: String, median: float, low: float) -> void:
 	var meets := median >= BOWL_MIN_M
 	var owed := OWED.has(stage)
@@ -177,7 +139,6 @@ func _planted() -> void:
 	var b := rim_minus_centre(no_bank, 0.0, 0.0, Arena.BANK_R)
 	print("PLANTED slag_bowl_bank_0 yard_rim_median_m %.2f pass>=%.1f %s" % [b["median"], BOWL_MIN_M, "PASS" if b["median"] >= BOWL_MIN_M else "FAIL"])
 	t.check("planted: the Slag Bowl with its bank at 0 fails the bowl assertion", b["median"] < BOWL_MIN_M, "%.2f vs %.1f" % [b["median"], BOWL_MIN_M])
-	# Positive control for the sampler itself: a 6 m bowl read from its centre gives 6 m.
 	var bowl := func(x: float, z: float) -> float: return 6.0 if Vector2(x, z).length() >= 25.0 else 0.0
 	var c := rim_minus_centre(bowl, 0.0, 0.0, 26.0)
 	t.near("control: a 6 m deep bowl reads 6 m", c["median"], 6.0)

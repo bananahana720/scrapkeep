@@ -8,9 +8,6 @@ const SpeedBank := preload("res://src/movement/speed_bank.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
-# SQ9: real rigid-ball inputs, one fixed start per fixture and pilot. Ctrl is the
-# shared brake/slide on this ball. The slide rolls off a 2 m ledge; the kicker is
-# an unpowered ramp, and the ride uses the world's velocity handoff.
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const RUNS := ["roll", "roll_reverse", "roll_side", "slide", "jump", "air_jump", "window", "early", "late", "drop", "kicker", "ride", "pad", "grapple", "knock", "brake_release_drop", "slide_stop_drop", "gentle_drop", "gentle_jump"]
 const EXPECTED_CHECKS := 133
@@ -19,13 +16,11 @@ const KEEP := 0.9
 const WINDOW_U := 0.875
 const EARLY_U := 0.3
 const LATE_S := 0.3
-# Ticks after the Space press the kept speed is read: the ball is in the air by then.
 const READ_TICKS := 15
 const SHAPE_SAMPLES := [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 const SHAPE_GAP := 0.08
 const START := Vector3(0.0, 1.03, 158.0)
 const RideRail := preload("res://src/world/ride_rail.gd")
-# Used only when the tuning has no bank row (the red run before SQ9): a 1 s decay.
 const FALLBACK_DECAY := 1.0
 
 var _world: Node3D
@@ -112,8 +107,6 @@ func _planar() -> float:
 
 func _start(pilot: String, run: String) -> void:
 	_player.fit_class(ClassDef.by_id(pilot))
-	# Short fixture hops return through the ground probe below the impact signal's
-	# 4 m/s threshold. Bank rows and thresholds retain their production values.
 	_tuning.set_value("jump_speed", 4.0 if run.begins_with("gentle_") else 13.0)
 	var cruise: float = _tuning.f("cruise")
 	var long_ledge := run in ["slide_stop_drop", "gentle_drop", "gentle_jump"]
@@ -230,7 +223,6 @@ func _step(delta: float) -> void:
 		if not grounded:
 			_run["airborne"] = true
 		elif _run["airborne"]:
-			# Sample one tick after the probe return so PlayerBall has consumed it.
 			_run["gentle_ground_ticks"] = _run.get("gentle_ground_ticks", 0) + 1
 			if _run["gentle_ground_ticks"] < 2:
 				return
@@ -246,7 +238,6 @@ func _step(delta: float) -> void:
 				_run["landed_t"] = 0.0
 		return
 	if run in ["ride", "pad", "grapple", "knock"] and not _run.has("ride_exit") and _player.ball_position().y >= 3.0:
-		# Interrupt a chosen jump so the external motion must cancel its landing eligibility.
 		var at: Vector3 = _player.ball_position()
 		var ride = RideRail.arc("cannon", at, at + Vector3(0, 0, -20), _tuning.f("cruise"),
 			_tuning.f("cruise"), 0.5, _tuning.f("gravity"))
@@ -324,7 +315,6 @@ func _finish() -> void:
 					% [run, _run["action_grounded"], peak, ratio, cruise, RATIO_BAND[0], RATIO_BAND[1], _run["decay"]])
 		_run = {}
 		return
-	# Never below the band's floor, so a ball with no bank cannot keep "90%" of cruise.
 	var burst: float = maxf(_peaks.get(pilot, 0.0), cruise * RATIO_BAND[0])
 	var kept: float = _run.get("kept", 0.0)
 	var share := kept / burst
@@ -339,8 +329,6 @@ func _finish() -> void:
 	_run = {}
 
 
-# Each trace on its own clock: u = t / decay, g = (speed - cruise) / (burst - cruise). Two
-# pilots whose g curves match differ only in scale.
 func _curve(pilot: String) -> Array:
 	var cruise: float = _tuning.f("cruise")
 	var peak: float = _peaks.get(pilot, cruise)

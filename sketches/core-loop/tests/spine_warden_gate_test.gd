@@ -6,8 +6,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
 
-# A spawner with no integrity_of(), so flow has to tell this stage's Warden by where
-# the kill happened (within 6 m of where it stood).
 class BareSpawner:
 	extends Node
 
@@ -22,10 +20,6 @@ class BareSpawner:
 
 	func kill(enemy: Node3D, at: Vector3) -> void:
 		ctx.run.record_kill(enemy.get_meta("kind"), at, 0)
-
-# The Warden is the stage's one MUST. Circling the ring charges nothing while it
-# stands; its damage is the charge the beacon shows; its death opens the gates
-# wherever the ball is. Uses a spawner double, so it tests the spine's side only.
 
 const DT := 1.0 / 90.0
 const CIRCLE_SECONDS := 120.0
@@ -129,7 +123,6 @@ func _run_checks() -> void:
 	_bare_spawner_checks()
 
 
-# B1: a spawner that records the kill late must not see a charge of 1.0 before it does.
 func _late_kill_checks(mast: Vector3) -> void:
 	var flow = _game.flow
 	flow.retry_stage()
@@ -152,7 +145,6 @@ func _late_kill_checks(mast: Vector3) -> void:
 			% [worst, published])
 
 
-# B2: only this stage's Warden unseals it.
 func _foreign_kill_checks(mast: Vector3) -> void:
 	var flow = _game.flow
 	flow.retry_stage()
@@ -165,8 +157,6 @@ func _foreign_kill_checks(mast: Vector3) -> void:
 		"another warden killed 89 m away left this stage sealed (%s), state %s" % [flow.sealed, flow.state_name()])
 
 
-# N1: without integrity_of, a warden kill 7 m from this stage's Warden is someone else's;
-# one at 3 m is this one.
 func _bare_spawner_checks() -> void:
 	var flow = _game.flow
 	var bare := BareSpawner.new()
@@ -184,7 +174,6 @@ func _bare_spawner_checks() -> void:
 	_game.ctx.spawner = _double
 
 
-# B2: a Warden that leaves without a kill opens the stage the normal way and is logged.
 func _vanish_checks() -> void:
 	var flow = _game.flow
 	var unsealed_before := _unsealed

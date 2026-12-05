@@ -1,40 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# Forced-contact probe for the fitted anchor posts (coordinator ruling 6331254683 on #241, item 1). "0 stops near a corner"
-# in a bot run proves nothing when the ball never touched a corner, so this test aims scripted balls at them.
-#
-# Setup per park (dam, pit, sinkhole, islands, crown; islands' posts return with clear_zones' spans_park): the park's own rows through
-# ParkRecipes.place_row on a flat ground at y 0 (the posts' turns and box splits do not depend on the ground), with
-# ParkRecipes.clear_zones as the Placer passes them. Targets: up to POSTS_PER_PARK fitted posts, over_limit rows first, then
-# the shortest sizes, then the rest, ride-line posts first within a row. "Fitted" is read from anchor_fit.json directly
-# (variant by ParkRecipes.anchor_variant, size equal to size[1]), so the same targets are picked on a base without the
-# wiring, where every post is the one 8 m box.
-#
-# Per target post, each vertical-edge corner of every collider box that covers the ball's centre height (BALL_R, a ball
-# rolling on the ground) is aimed at along the diagonal from the box centre, from AIM_START_M out, centre line through the
-# corner and shifted 1 m to either side (the corner region). One ball per shot: RigidBody3D, radius Tuning.RADIUS, the real
-# ball's mass, damping, friction 0.9 and bounce 0.25 (rigid_ball.gd setup), rolling without slip, layers as the ball's. All
-# shots of a speed run together in fixed physics steps (balls do not collide with each other); no wall clock.
-#   ride speed   SpeedTier.MULTIPLES[BLAZING] x the tuned cruise (tuning.gd cruise 14) = 26.6 m/s, the blazing tier that
-#                traversal_line.gd records as blazing_mps and the PARK.md section 8 peak band is read against.
-#   slow roll    SpeedTier.MULTIPLES[CRUISE] x cruise = 7.7 m/s, the floor of the cruise tier: the slowest speed at which
-#                RunLog.Traversal still arms a dead stop (MOVING_TIER), so the slowest roll whose stop the bot would count.
-# Per shot: the first tick the ball touches an anchor body is the contact. stop = RunLog.Traversal.step (the bot's own dead
-# stop rule) counts one within STOP_WINDOW_S of the contact; bounce = AnchorContacts' rule (the velocity along the nearest
-# box face's normal goes from below -1 m/s to above 0).
-#
-# The visible post is the drawn mesh, measured in engine: the placed "Posts" MultiMesh (anchor_draws' transform per post,
-# the variant's render mesh, stretched by tall / 10 and quarter-turned as drawn). air = the distance from the contact point
-# (the nearest point of the touched collider box to the ball's centre, so it is the ball's surface that meets the box) to the
-# nearest triangle of any drawn post within 12 m. Modeling's anchor_gap.py measures the same thing offline from the GLBs
-# (gap_*_m, gap_face_worst_*_m in anchor_fit.json); this one reads what the game places. An event is a stop or a bounce
-# with air above FAR_M (1.5 m, the ruling's line). On a ride line = AnchorContacts.on_lane at the contact point (the lane
-# mask is generous: its cell is 8 m wide).
-# Gate (head only, where anchor_fit_boxes exists): 0 events per park, on a ride line or off it (ruling 6332145318). The same file runs on the
-# base 5366a351 (copy it and traversal_line.gd into a base worktree), where it prints the numbers and gates nothing: there the
-# 8 m boxes should show the empty-air events Modeling measured (the positive control).
-
 const T := preload("res://tests/support/t.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -98,7 +64,6 @@ func _slow_speed() -> float:
 	return SpeedTier.MULTIPLES[SpeedTier.CRUISE] * _cruise
 
 
-# --- Point to triangle distance (Ericson, Real-Time Collision Detection 5.1.5), planted ---
 func _check_triangle() -> void:
 	var a := Vector3(0, 0, 0)
 	var b := Vector3(4, 0, 0)
@@ -139,9 +104,6 @@ static func _tri_dist(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
 	return (p - (a + ab * (vb * denom) + ac * (vc * denom))).length()
 
 
-# --- Targets ---
-
-# The fit entry ({"size", "over_limit", ...}) a kit row's variant has at its height, {} when unlisted.
 func _fit_entry(row: Dictionary) -> Dictionary:
 	var recipe := String(row.get("recipe", ""))
 	if not ParkRecipes.ANCHOR_KITS.has(recipe):
@@ -153,7 +115,6 @@ func _fit_entry(row: Dictionary) -> Dictionary:
 	return {}
 
 
-# Up to cap posts: ride-line ones spread first (at most half the cap, rounded up), the rest spread after.
 func _pick_posts(posts: PackedVector2Array, mask: Dictionary, cap: int) -> Array:
 	var lane: Array = []
 	var off: Array = []
@@ -215,7 +176,6 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		posted.append(entry)
 		for k: int in picked:
 			targets.append({"entry": entry, "k": k})
-	# A park with few fitted rows (pit) gets more posts per row until it has MIN_POSTS.
 	for bump in [10, 20, 40]:
 		if targets.size() >= MIN_POSTS:
 			break
@@ -252,9 +212,7 @@ func _make_floor(parent: Node3D) -> StaticBody3D:
 	return body
 
 
-# Every drawn post: {"xf" rigid world transform, "faces" the row's mesh stretched as drawn, "row"}. The transforms come from
-# ParkRecipes.anchor_draws, the call place_anchor_field draws its MultiMesh with (a headless MultiMesh keeps no transforms
-# to read back); the mesh is the placed Posts view's. Instance k is post k.
+# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the drawn posts come from ParkRecipes.anchor_draws, the call place_anchor_field fills its MultiMesh with.
 func _drawn_posts(posted: Array) -> Array:
 	var out: Array = []
 	var ground := func(_x: float, _z: float) -> float: return 0.0
@@ -278,7 +236,6 @@ func _drawn_posts(posted: Array) -> Array:
 	return out
 
 
-# AnchorContacts box records of every placed collider box, with the row's fit facts.
 func _collect_boxes(posted: Array) -> Array:
 	var out: Array = []
 	for entry: Dictionary in posted:
@@ -290,9 +247,6 @@ func _collect_boxes(posted: Array) -> Array:
 				rec["body"] = entry["body"].get_instance_id()
 				out.append(rec)
 			elif shape.shape is ConvexPolygonShape3D:
-				# A hull band (the drawn mesh's convex hull): its post-local bounding box stands in as the aim target (the
-				# old box's corners). The surface tests (contact normal, bounce rule) read the band as the recorder does, a
-				# vertical prism of its XZ hull ("surface"), so a glance off a hull face well inside the box still counts.
 				var box := AABB()
 				var pts := (shape.shape as ConvexPolygonShape3D).points
 				for n in pts.size():
@@ -306,7 +260,6 @@ func _collect_boxes(posted: Array) -> Array:
 	return out
 
 
-# The shortest air from a point to the drawn posts within QUERY_M (INF when none).
 func _air_gap(at: Vector3, drawn: Array) -> Dictionary:
 	var best := INF
 	var which := ""
@@ -400,10 +353,6 @@ func _any_hull(list: Array) -> bool:
 	return false
 
 
-# The contact point the engine reports for a ball at `at` (the touched shape's closest point), else the fallback.
-# The bounce rule can see a hull face: a point 0.5 m out from a prism edge's midpoint, where that point is still inside
-# the band's aim box (the hull is cut well inside it), reads 0.5 m and a level outward normal from the surface the bounce
-# rule uses, where the aim box alone reads it as inside (0 m, normal UP), so no sideways arrival could ever count.
 func _check_hull_faces_visible(park_name: String, boxes: Array) -> void:
 	var planted := 0
 	var good := 0
@@ -437,7 +386,6 @@ func _check_hull_faces_visible(park_name: String, boxes: Array) -> void:
 	_t.check("%s: the bounce rule reads each planted hull face at 0.5 m with its level outward normal (%d of %d)%s" % [park_name, good, planted, "" if first == "" else ", first miss " + first], good == planted)
 
 
-# The records the surface tests read: a hull band's prism in place of its aim box.
 func _surfaces(list: Array) -> Array:
 	var out: Array = []
 	for rec: Dictionary in list:
@@ -457,7 +405,6 @@ func _engine_contact(at: Vector3, fallback: Vector3) -> Vector3:
 	return info["point"] if not info.is_empty() else fallback
 
 
-# Fly every shot together: fixed physics steps until each has run STOP_WINDOW_S past its contact (or MAX_TICKS).
 func _fly(shots: Array, parent: Node3D, boxes: Array, drawn: Array, mask: Dictionary) -> void:
 	var bodies := {}
 	for b: Dictionary in boxes:
@@ -487,8 +434,6 @@ func _fly(shots: Array, parent: Node3D, boxes: Array, drawn: Array, mask: Dictio
 					touching = true
 			if touching and int(shot["contact"]) < 0:
 				shot["contact"] = tick
-				# The bot's dead stop rule starts at the contact: the roll that arrived (at least tier 1, the ball
-				# has been rolling at its speed) arms it, so a ball a hair under the tier floor still counts.
 				var arrived := Vector2(prev_v[i].x, prev_v[i].z).length()
 				traversals[i] = RunLog.Traversal.new(Engine.physics_ticks_per_second, _cruise)
 				traversals[i].step(maxi(SpeedTier.of(arrived, _cruise), SpeedTier.CRUISE), arrived, false, false, false)
@@ -521,8 +466,6 @@ func _fly(shots: Array, parent: Node3D, boxes: Array, drawn: Array, mask: Dictio
 		if ball != null:
 			ball.queue_free()
 
-
-# --- Report and gate ---
 
 func _is_event(shot: Dictionary) -> bool:
 	return int(shot["contact"]) >= 0 and (shot["stopped"] or shot["bounced"]) and float(shot["gap"]) > FAR_M

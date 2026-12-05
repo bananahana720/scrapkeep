@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 
-# The arena's own attempt (FIXWAVE spine [C] and minors), through the real flow, codex
-# and run log with a boss that publishes the live seam:
-#   - entering the arena clears with reason "arena", an arena retry with "arena_retry";
-#   - an arena discovery pays its burst again after R, while a stage-3 discovery made
-#     before the arena stays paid; T replaying stage 3 rewinds both;
-#   - the objective reads the boss's live plating and objective; the death screen says who
-#     scrapped you and the gap as the build met the fight, in the words RUN OVER uses;
-#   - arena deaths go in the run log's own arena record, not stage 3's deaths;
-#   - one held R retries once, from the death screen or from play;
-#   - the summary ignores keys for its first beat, then Space leaves it.
-
 
 class LiveBoss:
 	extends BossDouble
@@ -30,8 +19,6 @@ class LiveBoss:
 		return chase
 
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -97,8 +84,6 @@ func _physics_process(_delta: float) -> bool:
 			_s["memo"] = DeathCause.memo(run.run_seed, run.stage)
 			_s["arena_deaths"] = (_game.run_log._record.get("arena", {}).get("deaths", []) as Array).size()
 			_s["stage3_deaths"] = (_game.run_log._stages[3]["deaths"] as Array).size()
-			# R is still down from the moment of death: the frame on the death screen sees it, and the
-			# retry that follows (the store-less flow's stage retry) leaves it latched until release.
 			_game.step_restart_hold(0.1, true)
 			flow.retry_stage()
 			_s["after_r"] = flow.state_name()

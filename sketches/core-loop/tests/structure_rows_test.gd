@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Rule: each entered stage consumes its structure row, each world announces once,
-# and only built boss rows interrupt progression before the run ends won.
-# Drive flow's finish step and boss defeat seams, not traversal or combat acceptance.
-# Director event_mix/scrap_density omissions are reported as gaps, not failing rules.
-
 const Game := preload("res://src/game.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -32,15 +27,11 @@ var _gaps := {}
 
 
 func _initialize() -> void:
-	# Game.test_mode owns this process's subfolder and removes it on exit.
-	# Clear it before boot as well, so no prior profile can affect the run.
 	var path := "user://test-%d" % OS.get_process_id()
 	var dir := DirAccess.open(path)
 	if dir != null:
 		for file in dir.get_files():
 			_report("storage cleared", dir.remove(file) == OK, file)
-	# The flow is pinned with a smash-per-frame fight, not the fight's length: the PHASE_MIN_SECONDS hold
-	# (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out so each Warden falls inside TICK_LIMIT.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_boot()
 
@@ -98,7 +89,6 @@ func _start() -> void:
 		_game.flow.boss_row_override[2] = unbuilt
 		_report("unbuilt row selected", not _game.flow.boss_row(2)["built"], "world two built:false")
 	_game.ctx.calm = true
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	_game.flow.victory_lap = false
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -110,8 +100,6 @@ func _check_stage(stage: int) -> void:
 	_report(label + " flow row", _game.flow.stage_def() == row, "selected table row")
 	var audio = _game.presentation.audio
 	var music: Dictionary = row["music"]
-	# 2026-10-04 (fix round D): since C8b, audio._music_row returns music_rows' resolved pack
-	# {synth_theme, ace_manifest}, not the row's {theme, ace}; compare the row through it.
 	var pack: Dictionary = audio._music_row(stage)
 	var manifest: String = pack["ace_manifest"]
 	var pack_ace: String = manifest.get_base_dir().get_file() if manifest != "" else ""
@@ -141,8 +129,6 @@ func _fight() -> void:
 	if module == _game.boss:
 		module._defeat("ram", _game.player.ball_position())
 		return
-	# The built world-two row selects the real stub module. Break its posture body
-	# through its hit seam; the module emits the boss defeat, then flow advances.
 	var warden = module.warden
 	if not is_instance_valid(warden) or warden.is_dead():
 		return

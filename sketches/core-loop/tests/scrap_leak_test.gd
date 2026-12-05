@@ -1,8 +1,5 @@
 extends SceneTree
 
-# SCRAP-LEAK: scrap nobody collects must not grow the scene without bound. 800 kills drop
-# 12 pieces and 12 gears each with no collection; the live node count stays at the cap and
-# every unit of value is still collectable. The planted control lifts the caps and must go red.
 const Field := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 const KILLS := 800
@@ -22,7 +19,6 @@ func _fight(field, kills: int) -> void:
 		var at := Vector3(float(k % 40) * 5.0, 0.0, float(k / 40) * 5.0)
 		field.drop(at, PER_KILL, rng)
 		field.drop_cogs(at, PER_KILL)
-	# Warden-style line payouts take the same path.
 	field.drop_line(Vector3.ZERO, Vector3.FORWARD, 30.0, 40, rng)
 	field.drop_cogs_line(Vector3.ZERO, Vector3.FORWARD, 30.0, 40)
 
@@ -57,7 +53,6 @@ func _run() -> void:
 	var totals := _value_of(field)
 	t.eq("scrap value conserved", totals[0], want)
 	t.eq("cog value conserved", totals[1], want)
-	# Collecting everything pays every unit once: park the ball on each survivor in turn.
 	var paid := 0
 	var cogs_paid := 0
 	var guard := 0
