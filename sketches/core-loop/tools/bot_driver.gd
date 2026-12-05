@@ -3069,7 +3069,7 @@ func _ram_laps(target: Node3D, aim, delta: float) -> void:
 		_harpoon_hand(target, delta)
 	var ball: Vector3 = game.player.ball_position()
 	var at: Vector3 = target.global_position
-	if game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and _lethal_pulse_soon(target):
+	if game.flow != null and game.flow.has_method("state_name") and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and _lethal_pulse_soon(target):
 		if game.player.kit.hooked and game.player.kit.anchor_body == target:
 			source.press["harpoon_released"] = true
 		_harpoon_held = false
