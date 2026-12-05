@@ -1,6 +1,5 @@
 extends SceneTree
 
-const RunState := preload("res://src/core/run_state.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const StageBeats := preload("res://src/world/stage_beats.gd")
 
@@ -9,9 +8,6 @@ const BREAK_BAND := Vector2(10.0, 90.0)
 const SYNERGY_SHARE := 0.6
 const CLUSTER_METRES := 15.0
 const POLICIES := ["skipper", "completionist", "random"]
-const CURVE_TEST := "res://tests/build_power_curve_test.gd"
-const LOW_BUILD := "skipper"
-const HIGH_BUILD := "absurd"
 const TARGETS := [
 	{"what": "Skipper Warden I fight", "policy": "skipper", "stage": 1, "metric": "fight", "band": Vector2(20.0, 40.0)},
 	{"what": "Skipper Warden II fight", "policy": "skipper", "stage": 2, "metric": "fight", "band": Vector2(35.0, 60.0)},
@@ -125,12 +121,11 @@ func _build() -> bool:
 	if not entries is Array:
 		entries = []
 
-	var band := _heft_band()
 	_header(runs)
-	_targets(runs, band)
+	_targets(runs)
 	_runs_table(runs)
 	for stage in range(1, StageDefs.COUNT + 1):
-		_stage_section(runs, stage, band)
+		_stage_section(runs, stage)
 	_boss_section(runs)
 	_hands_section(runs)
 	_beats_section(runs)
@@ -139,7 +134,6 @@ func _build() -> bool:
 	_delivered_damage_section(runs)
 	_codex_section(runs, entries)
 	_flag_breaks(runs)
-	_flag_heft(runs, band)
 	_flag_deaths(runs)
 	_lines.append("## Flags (%d)" % _flags.size())
 	_lines.append("")
@@ -239,15 +233,13 @@ func _metric(run: Dictionary, metric: String, stage: int) -> float:
 	return -1.0
 
 
-func _targets(runs: Array[Dictionary], band: Dictionary) -> void:
+func _targets(runs: Array[Dictionary]) -> void:
 	_lines.append("## Tuning targets")
 	_lines.append("")
 	_lines.append("| Target | Band | Runs measured | Min / median / max | In band |")
 	_lines.append("| --- | --- | --- | --- | --- |")
 	for t in TARGETS:
 		var limits: Vector2 = t["band"]
-		if limits.y < 0.0:
-			limits.y = (band.get(int(t["stage"]), Vector2.ZERO) as Vector2).y
 		var values: Array = []
 		var inside := 0
 		for run in runs:
@@ -288,12 +280,11 @@ func _runs_table(runs: Array[Dictionary]) -> void:
 	_lines.append("")
 
 
-func _stage_section(runs: Array[Dictionary], stage: int, band: Dictionary) -> void:
+func _stage_section(runs: Array[Dictionary], stage: int) -> void:
 	var def := StageDefs.of(stage)
-	var limits: Vector2 = band.get(stage, Vector2.ZERO)
 	_lines.append("## Stage %d: %s (Warden plating %d, HP %d)" % [stage, def["name"], int(def["warden_plating"]), int(def["warden_hp"])])
 	_lines.append("")
-	_lines.append("Heft band at exit, from the power-curve table: %.2f to %.2f. Bands read min / median / max." % [limits.x, limits.y])
+	_lines.append("Bands read min / median / max.")
 	_lines.append("")
 	_lines.append("| Policy | Entered | Warden fight s (engaged and committed, to break) | Break s from entry | Heft at exit | Parts at exit | Bonus cores | HP lost % of max | Deaths | Events started (ambient too) | Events won |")
 	_lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -661,20 +652,6 @@ func _flag_breaks(runs: Array[Dictionary]) -> void:
 					% [who, stage, fight, int(BREAK_BAND.x), int(BREAK_BAND.y), entry])
 
 
-func _flag_heft(runs: Array[Dictionary], band: Dictionary) -> void:
-	for run in runs:
-		var b: Dictionary = run["bot"]
-		for row in (run["spine"] as Dictionary).get("stages", []):
-			if row.get("heft_at_exit") == null:
-				continue
-			var stage := int(row["stage"])
-			var limits: Vector2 = band.get(stage, Vector2(0.0, INF))
-			var heft := float(row["heft_at_exit"])
-			if heft < limits.x or heft > limits.y:
-				_flags.append("%s seed %d left stage %d at heft %.2f, outside the %.2f to %.2f band (%d parts)."
-					% [b.get("policy", "?"), int(b.get("seed", 0)), stage, heft, limits.x, limits.y, (row.get("part_ids_at_exit", []) as Array).size()])
-
-
 func _flag_deaths(runs: Array[Dictionary]) -> void:
 	for stage in range(1, StageDefs.COUNT + 1):
 		var points: Array = []
@@ -710,29 +687,6 @@ func _flag_deaths(runs: Array[Dictionary]) -> void:
 			centre /= members.size()
 			_flags.append("Death cluster on stage %d: %d deaths within %d m around (%.0f, %.0f, %.0f): %s."
 				% [stage, members.size(), int(CLUSTER_METRES), centre.x, centre.y, centre.z, ", ".join(who)])
-
-
-func _heft_band() -> Dictionary:
-	var script: GDScript = load(CURVE_TEST)
-	var builds: Array = script.get_script_constant_map().get("BUILDS", []) if script != null else []
-	var low := {}
-	var high := {}
-	for build in builds:
-		if build["name"] == LOW_BUILD:
-			low = build
-		elif build["name"] == HIGH_BUILD:
-			high = build
-	var band := {}
-	for stage in range(1, StageDefs.COUNT + 1):
-		var share := float(stage) / float(StageDefs.COUNT)
-		band[stage] = Vector2(_heft(low, share), _heft(high, share))
-	return band
-
-
-static func _heft(build: Dictionary, share: float) -> float:
-	if build.is_empty():
-		return 1.0
-	return 1.0 + float(build["mass"]) * share * RunState.HEFT_PER_MASS + (build["parts"] as Array).size() * share * RunState.HEFT_PER_PART
 
 
 static func _band(values: Array, digits: int) -> String:
