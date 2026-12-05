@@ -18,42 +18,17 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The Keeper screens in the Keeper's hand (LEGIBILITY.md section 14.3, ruling ek, unit E2-12):
-#   - every frame the pilot cards, the tree pick's cards, Moss's counter and its tiles, and the talk bubble
-#     build is a ScrapFrame in the Keeper's hand, and draws; a focus plate draws its edge alone;
-#   - what is drawn: a Keeper caller's plate and a start-pick card's tiles are read back from the frames
-#     the last draw put down (drawn_frames, drawn_marks), and the next-shift note from the plate the
-#     summary builds in a booted game;
-#   - colour law, on the colours those frames and gauges actually draw (hex or computed alike): no brass,
-#     purple or mint on any of them, a pilot's own colour included (Sable's cards wear her screen colour,
-#     class_def.gd SABLE_SCREEN), and every shop tier's frame is lawful on the Keeper's hand; planted
-#     brass, purple and mint are caught;
-#   - Brindle's call-in plate is the Fleet's hand, stamped, and every caller's name tag holds 4.5:1;
-#   - the Keeper screens' scripts name no purple, brass only for Brindle's Fleet call-in plate, mint only
-#     as world 3's comic tint, and build no flat plate or generic panel;
-#   - with motion on, a Keeper card plate leans and the tree pick's taken card pops; with less motion
-#     nothing leans, the taken card holds its size, and Moss's relent and restart come up whole and
-#     straight;
-#   - every word on the built cards is at the 15 px caption floor or over, and the Keeper's words hold
-#     4.5:1 on its fill.
-
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(340.0, 220.0))
 const KEEPER := UiTokens.Hand.KEEPER
-# The scripts that draw Keeper screens (screens.gd is read for its Keeper note alone: its run-over and
-# Foreman surfaces are the old works' hand).
 const KEEPER_FILES := ["class_card.gd", "class_kit.gd", "start_pick_card.gd", "workshop.gd", "tree_pick.gd", "tree_card.gd",
 	"shop_counter.gd", "shop_tile.gd", "moss_bubble.gd", "summary_rows.gd", "comic_page.gd", "caller_tile.gd"]
-# Mint a Keeper script may name, by file: world 3's comic panel tint, slate with a fifth of mint in it.
 const MINT_ALLOWED := {"comic_page.gd": 1}
-# Brass a Keeper script may name: Brindle's own call-in plate, which is the Fleet's hand.
 const BRASS_ALLOWED := {"caller_tile.gd": 1}
 
 var _t := T.new("keeper_screens_hand_test")
-# A booted game, for the surfaces that live in one: the summary's note and Moss's bubble.
 var _game
 
 
-# A run and a profile with the HARD ladder open, enough for a start-pick card to draw its tiles and gauges.
 class FakeRun extends RefCounted:
 	var class_def
 	var stage := 1
@@ -107,7 +82,6 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
-# Which ruled colour family a colour reads as: mint (press now), brass (the Fleet) or purple (the Kindness).
 func _family(c: Color) -> String:
 	if c.a <= 0.0:
 		return ""
@@ -130,8 +104,6 @@ func _near(a: Color, b: Color) -> bool:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.08
 
 
-# The faults in one frame: not a ScrapFrame, not in the hand it should be, or a part in a colour that
-# hand may not wear. No pilot's colour is let off.
 func _faults(box: StyleBox, where: String, which := KEEPER) -> Array:
 	if box is StyleBoxEmpty:
 		return []
@@ -147,14 +119,12 @@ func _faults(box: StyleBox, where: String, which := KEEPER) -> Array:
 	return out
 
 
-# Every stylebox a control and its children wear.
 func _boxes(control: Control, where: String) -> Array:
 	var out := []
 	for state in ["normal", "hover", "pressed", "focus", "disabled", "panel"]:
 		if control.has_theme_stylebox_override(state):
 			out.append([control.get_theme_stylebox(state), "%s %s" % [where, state]])
 	for child in control.get_children():
-		# The shared menu choice (choice_button.gd) keeps its own plate on every screen.
 		if child is Control and not (child is ChoiceButton):
 			out.append_array(_boxes(child, "%s/%s" % [where, child.name]))
 	return out
@@ -201,7 +171,6 @@ func _tree_cards() -> void:
 		for pair in _boxes(card, "%s tree card" % def.id):
 			faults.append_array(_faults(pair[0], pair[1]))
 		faults.append_array(_faults(card._slot, "%s tree slot" % def.id))
-		# The colour the lifted slot's edge, the glyph and the notches take.
 		if not ScrapFrame.lawful(KEEPER, card.color) or _family(card.color) != "":
 			faults.append("%s tree card's colour is %s" % [def.id, card.color.to_html(false)])
 		var ring: StyleBox = card.get_theme_stylebox("focus")
@@ -242,7 +211,6 @@ func _shop() -> void:
 	_t.eq("Moss's counter, its tiles and the talk bubble are the Keeper's and lawful", faults, [])
 
 
-# Each caller comes up on a tile and draws; a Keeper's plate is read back from the frames that draw put down.
 func _callers() -> void:
 	var pilots := ClassDef.all()
 	var ids: Array = CallerTile.CALLERS.keys()
@@ -275,7 +243,6 @@ func _callers() -> void:
 	_t.check("the pump crew's tag was the short one: charcoal on copper is under 4.5:1", UiTokens.contrast(Palette.CHARCOAL, Palette.COPPER) < 4.5)
 
 
-# A start-pick card with the ladder open draws three tile plates and the tier gauges; each is read back.
 func _start_picks() -> void:
 	for def in ClassDef.all():
 		var run := FakeRun.new()
@@ -299,7 +266,6 @@ func _start_picks() -> void:
 		card.queue_free()
 
 
-# The run summary's next-shift note, as a booted game's summary builds it.
 func _tip() -> void:
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()
@@ -372,7 +338,6 @@ func _motion() -> void:
 	Comfort.reduced_motion = false
 
 
-# The largest the taken card grows as the tree pick closes on it.
 func _taken_pop(still: bool) -> float:
 	var host := Node.new()
 	root.add_child(host)
@@ -386,7 +351,6 @@ func _taken_pop(still: bool) -> float:
 	var taken: Control = pick.cards()[0]
 	Comfort.reduced_motion = still
 	pick.close(0)
-	# Half a second of the engine's own frame time: the pop and the fade both end inside it.
 	var peak := 0.0
 	var waited := 0.0
 	while waited < 0.5:

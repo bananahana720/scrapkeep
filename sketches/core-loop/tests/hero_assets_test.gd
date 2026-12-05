@@ -1,18 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-0): the glass-hull check becomes a lattice check for Hoberman shells (Core
-# outer radius 0.95 to 0.985, no glass slot; Pod > Gyro and Pod > Dome > Pilot kept), run on
-# the neutral fixture shell; the three VD-01 glass shells keep the glass check until their P-D
-# units rebuild them on the lattice. The paint check adds ROSTER-LOOK section 6's enamels:
-# Rivet's charcoal steel and Tally's mulberry (sampled from concepts/codex/tally/hero.png).
-# 2026-10-10 (PD-0b): re-pin of 'gyro rolls'. A shell whose Gyro carries GyroInner (every
-# shell_base.hoberman() shell) turns its rings from the Core's turn (counter_tilt), not the
-# velocity, and counter_tilt reads global transforms, so it does nothing outside the tree.
-# For those shells the velocity check gives way to the gimbal case: the stub steers before it
-# is in the tree with no engine ERROR, then, in the tree with the Core turned by a known angle,
-# Gyro.rotation.x and GyroInner.rotation.y follow counter_tilt within 0.01 rad. It always runs
-# on the neutral shell, and on every pilot whose own shell has GyroInner. Shells without
-# GyroInner keep the velocity check. The heft-layer case: a layer's WeaponRing node rides the
-# base WeaponRing, so a module on it yaws with the aim.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -22,19 +8,13 @@ const Parts := preload("res://src/build/parts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Game := preload("res://src/game.gd")
 
-# V3 hero assets: every glb carries only section 9 slot names and hits its tri band,
-# each shell's rolling core fits the player collider, paint and enamel colours come from
-# the palette, the hook dresses a stub player per class (and follows class changes,
-# heading and the glide vane), and in a running game it dresses the player, the
-# accretion chunks and each reward gate while hiding, not deleting, the placeholders.
-
 const MODELS := "res://assets/models/"
 const SHELL_TRIS := Vector2i(3000, 6500)
 const PILOT_TRIS := Vector2i(400, 4800)
 const CHUNK_TRIS := {"small": Vector2i(60, 120), "medium": Vector2i(150, 300), "large": Vector2i(400, 800)}
-const GATE_TRIS := Vector2i(1500, 3700)  # 2026-10-18 polish: was 2500 (tools/blender/POLISH.md)
-const WARDEN_BASE_TRIS := Vector2i(4000, 14000)  # polished 18 Oct (POLISH.md)
-const WARDEN_KIT_TRIS := Vector2i(800, 4600)  # polished 18 Oct (POLISH.md)
+const GATE_TRIS := Vector2i(1500, 3700)
+const WARDEN_BASE_TRIS := Vector2i(4000, 14000)
+const WARDEN_KIT_TRIS := Vector2i(800, 4600)
 const ANCIENT_SLOTS := ["ancient_enamel", "ancient_light", "bare_metal", "rubber"]
 const ENAMEL_CAP := 0.45
 const NEUTRAL_SHELL := "res://assets/models/world_one/shell_neutral.glb"
@@ -50,8 +30,6 @@ class StubKit:
 	var gliding := false
 
 
-# The whole surface the hook reads from a player: class_def, class_color(), state,
-# kit, roll_node() under the rolling mesh, and juice_node().
 class StubPlayer:
 	extends Node3D
 	var class_def: Resource
@@ -79,7 +57,6 @@ class StubPlayer:
 		return class_def.color if class_def != null else ClassDef.SABLE_COLOR
 
 
-# Engine errors, read as a count before and after one step.
 class ErrorLog extends Logger:
 	var errors: Array[String] = []
 
@@ -97,9 +74,7 @@ var _game
 var _ticks := 0
 var _gate_ids: Array = []
 var _errors := ErrorLog.new()
-# Class ids whose own shell has Gyro > GyroInner; _check_stub fills it.
 var _gimbal_ids: Array[String] = []
-# [hook, stub, label] fitted outside the tree; _check_gimbals turns them once in it.
 var _gimbals: Array = []
 var _in_tree_done := false
 
@@ -149,8 +124,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# --- glb checks ----------------------------------------------------------------------
-
 static func tris(mesh: Mesh) -> int:
 	var n := 0
 	for i in mesh.get_surface_count():
@@ -194,7 +167,6 @@ static func _near_any(c: Color, set: Array) -> bool:
 	return false
 
 
-# Vertex colours of every surface with this slot.
 static func slot_colors(scene: Node, slot: String) -> Array:
 	var out := []
 	for mi in meshes(scene):
@@ -234,7 +206,6 @@ func _check_models() -> void:
 		if core.find_child("Hub_00", false, false) != null:
 			_report(shell + " lattice", _lattice_ok(core), "Hoberman Core, outer radius %.2f to %.3f, no glass slot" % [LATTICE_RADIUS.x, LATTICE_RADIUS.y])
 		else:
-			# A VD-01 glass shell, until its P-D unit rebuilds it on the lattice.
 			var glass_vertices := 0
 			var sphere_error := 0.0
 			for surface in core.mesh.get_surface_count():
@@ -298,7 +269,6 @@ func _check_models() -> void:
 		kit.free()
 
 
-# A Hoberman Core: outer radius inside LATTICE_RADIUS and no glass slot.
 static func _lattice_ok(core: MeshInstance3D) -> bool:
 	var far := 0.0
 	for i in core.mesh.get_surface_count():
@@ -309,8 +279,6 @@ static func _lattice_ok(core: MeshInstance3D) -> bool:
 	return far >= LATTICE_RADIUS.x and far <= LATTICE_RADIUS.y + 0.0001
 
 
-# PD-0's neutral Hoberman shell: the lattice check, slot names, paint colours and the node
-# tree every pilot shell keeps (Pod > Gyro, Pod > Dome > Pilot, Pod > WeaponRing).
 func _check_lattice(slots: Array, paint_set: Array) -> void:
 	var packed := load(NEUTRAL_SHELL) as PackedScene
 	_report("neutral shell", packed != null, NEUTRAL_SHELL)
@@ -332,7 +300,6 @@ func _check_lattice(slots: Array, paint_set: Array) -> void:
 	scene.free()
 
 
-# Section 11: ancient enamel never passes HSV value or saturation 45%.
 func _check_enamel(label: String, scene: Node) -> void:
 	var worst := 0.0
 	for c in slot_colors(scene, "ancient_enamel"):
@@ -340,8 +307,6 @@ func _check_enamel(label: String, scene: Node) -> void:
 		worst = maxf(worst, maxf(s.v, s.s))
 	_report(label + " enamel", worst <= ENAMEL_CAP + 0.005, "enamel HSV value and saturation peak %.3f, cap %.2f" % [worst, ENAMEL_CAP])
 
-
-# --- the hook on a stub player ---------------------------------------------------------
 
 func _check_stub() -> void:
 	var hook := HeroAssets.new()
@@ -363,7 +328,6 @@ func _check_stub() -> void:
 		_report("stub " + def.id + " accent", accent.is_equal_approx(def.color), "class_accent wears the class row colour")
 		if pod != null and pod.has_node("Gyro/GyroInner"):
 			_gimbal_ids.append(def.id)
-	# The vane check below is Kest's, so end the loop on Kest whatever order the roster ends in.
 	stub.class_def = ClassDef.by_id("demolitions_caster")
 	hook._process(0.016)
 	var resting_gyro: Node3D = hook.shell_of(stub)["pod"].get_node("Gyro")
@@ -373,7 +337,6 @@ func _check_stub() -> void:
 	stub.state.velocity = Vector3(10.0, 0.0, 0.0)
 	hook._process(1.0)
 	var pod: Node3D = hook.shell_of(stub)["pod"]
-	# A GyroInner shell's rings follow the Core, so _check_gimbals covers this class instead.
 	if not resting_gyro.has_node("GyroInner"):
 		_report("gyro rolls", not resting_gyro.basis.is_equal_approx(resting_basis), "real velocity moves the independent ring")
 	_report("pilot upright", pod.basis.y.is_equal_approx(Vector3.UP), "gyro leaves pilot upright")
@@ -395,12 +358,6 @@ static func _accent_color(pod: Node) -> Color:
 	return Color.BLACK
 
 
-# --- the Hoberman gimbal on a stub (PD-0b) ------------------------------------------------
-
-# Fits each GyroInner shell on a stub and steers it outside the tree before parenting it to
-# root: the neutral shell as Sable's, plus every pilot whose own shell has GyroInner. Keeping
-# hook and stub unparented during the check holds in both solo runs (where _initialize runs
-# before root enters the tree) and warm batches (where root is already in the tree).
 func _fit_gimbals() -> void:
 	var setups: Array = [["neutral", "pylon_engineer", {"pylon_engineer": NEUTRAL_SHELL}]]
 	for id in _gimbal_ids:
@@ -422,8 +379,6 @@ func _fit_gimbals() -> void:
 		_gimbals.append([hook, stub, setup[0]])
 
 
-# In the tree: turn each stub's Core by GIMBAL_TURN; Gyro.rotation.x and GyroInner.rotation.y
-# follow counter_tilt (the Core's turn against the upright Pod) within 0.01 rad.
 func _check_gimbals() -> void:
 	for g in _gimbals:
 		var hook: Node = g[0]
@@ -449,9 +404,6 @@ func _check_gimbals() -> void:
 	_gimbals.clear()
 
 
-# A heft layer whose Pod carries a WeaponRing node: its children ride the base WeaponRing, so
-# after steer_weapon_ring to a 30 degree yaw a module on it has the base ring's world yaw, and
-# it shows and hides with its class.
 func _check_layer_ring() -> void:
 	var layer := Node3D.new()
 	var lcore := Node3D.new()
@@ -502,8 +454,6 @@ func _check_layer_ring() -> void:
 	ball.free()
 	hook.free()
 
-
-# --- the hook in a running game --------------------------------------------------------
 
 func _check_game() -> void:
 	var hook = _game.presentation.hero_assets

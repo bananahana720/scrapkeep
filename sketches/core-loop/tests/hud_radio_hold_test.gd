@@ -6,10 +6,6 @@ const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The radio holds still through a boss fight (PF-19). On the real game with a Warden engaged:
-# a take found in the fight is filed but the dial does not move; a take found outside it moves the
-# dial and shows one "On air" toast.
-
 var _t := T.new("hud_radio_hold_test")
 var _game
 
@@ -38,7 +34,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Two takes that air on different stations, found one in a fight and one outside it.
 func _radio() -> void:
 	var deck = _game.radio_deck
 	var profile = _game.ctx.profile

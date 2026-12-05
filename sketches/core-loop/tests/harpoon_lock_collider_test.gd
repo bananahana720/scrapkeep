@@ -6,9 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 
-# The soft-lock only bites a body the ball can touch: a Brindle crane magnet
-# has no collider, so the line refuses it, while a normal enemy in the same cone still locks.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 

@@ -5,10 +5,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 
-# 2026-10-18 (w17 hook out): a harpoon bite on world geometry breaks any hold whose row lists
-# "hook", as a player break (reason "hook", the refund) with a SNAP_KICK along the line to the
-# anchor. A bite on an enemy does not, and the netcaster and anchor crew do not list it.
-
 var _checks := 0
 var _failures := 0
 
@@ -27,9 +23,7 @@ func _initialize() -> void:
 		if Roster.ROWS.has(kind):
 			_check("row " + kind, not "hook" in Roster.ROWS[kind]["breaks"], "%s breaks %s" % [kind, Roster.ROWS[kind]["breaks"]])
 
-	# A geometry bite: hook out, along the line, not along the velocity.
 	var rig := _rig()
-	# One physics frame, so the holds node has a physics delta to turn a kick into an accel.
 	await physics_frame
 	await physics_frame
 	var holds: Holds = rig["holds"]
@@ -46,7 +40,6 @@ func _initialize() -> void:
 	_check("kick along line", kick.is_equal_approx(Vector3(0, 0, -Holds.SNAP_KICK)), "kick %s (velocity is +x)" % [kick])
 	_check("refund", player.refunds == [Holds.BREAK_REFUND], "refunds %s" % [player.refunds])
 
-	# A post or world solid that is not an enemy still counts.
 	var post := Node3D.new()
 	root.add_child(post)
 	holds.catch(src, "mag_pit", ["jump", "hook"])
@@ -54,7 +47,6 @@ func _initialize() -> void:
 	rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
 	_check("post bite hooks out", not holds.holding(), "last_release %s" % [holds.last_release])
 
-	# A bite on an enemy does not.
 	var enemy := Node3D.new()
 	enemy.add_to_group("enemy")
 	root.add_child(enemy)
@@ -64,8 +56,6 @@ func _initialize() -> void:
 	_check("enemy bite does not", holds.holding(), "holding %s" % [holds.held_kinds()])
 	holds.clear()
 
-	# The real netcaster row and the real anchor crew row (roster_highdraft.gd) stay held, and
-	# a hook-listing row announces hold_broken(kind, "hook").
 	var broken: Array = []
 	rig["events"].hold_broken.connect(func(kind: String, method: String): broken.append([kind, method]))
 	var crew: Dictionary = RosterHighdraft.ROWS["anchor_crew"]
@@ -83,7 +73,6 @@ func _initialize() -> void:
 	rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
 	_check("hold_broken announces hook", broken == [["mag_pit", "hook"]], "broken %s" % [broken])
 
-	# Straight overhead has no planar line: falls back to the velocity direction.
 	player.accel = Vector3.ZERO
 	holds.catch(src, "mag_pit", ["hook"])
 	rig["events"].grapple_fired.emit(player.ball_position() + Vector3(0, 8, 0))

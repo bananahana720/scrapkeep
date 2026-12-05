@@ -13,11 +13,6 @@ const Game := preload("res://src/game.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 
-# The Highdraft's dress: the game builds the real kit models (islands, bridges, ramps, barges,
-# vents, air, net, anchors, props, sky) on the greybox the map and contraptions already built,
-# and keeps that greybox visible when a GLB is missing. Evidence limit: headless structure and
-# fit checks; no render, no light, no feel claim.
-
 const DIR := "res://assets/models/highdraft/"
 
 class ProbeTerrain extends "res://src/world/terrain.gd":
@@ -92,7 +87,6 @@ func _zone(label: String, map_script: GDScript) -> void:
 	var posts_before := _visible_post_meshes(stage_root)
 	var cyl_before := _visible_cylinders(contraptions)
 	var scenery := Scenery.build(stage_root, map, contraptions, terrain.ground_callable(1), null)
-	# Islands: five skins on the real stone, fitted to the collider.
 	var skins := scenery.find_children("IslandSkin_*", "MeshInstance3D", false, false)
 	_t.eq("%s five island skins" % label, skins.size(), 5)
 	var fit_ok := true
@@ -109,15 +103,11 @@ func _zone(label: String, map_script: GDScript) -> void:
 		var id := String(view.name).trim_prefix("IslandSkin_")
 		top_ok = top_ok and absf(best - (float(map._islands()[id]["top"]) + Scenery.ISLAND_LIFT)) < 0.01
 	_t.check("%s island skins hug the ground (none over 0.2 m above it) and top out at top+lift" % label, fit_ok and top_ok)
-	# Bridges and ramps: the GLB's own bay mesh.
 	var bridge := scenery.get_node("BridgeSkins") as MultiMeshInstance3D
 	_t.eq("%s bridge skins carry bridge_skin.glb" % label, _signature(bridge.multimesh.mesh), _glb_signature("bridge_skin.glb", "HardwareSkin"))
 	var ramp := scenery.get_node("ReturnRampSkins") as MultiMeshInstance3D
 	_t.eq("%s ramp skins carry return_ramp_skin.glb" % label, _signature(ramp.multimesh.mesh), _glb_signature("return_ramp_skin.glb", "HardwareSkin"))
 	_t.eq("%s two return ramps skinned" % label, ramp.multimesh.instance_count >= 2, true)
-	# Barges: the recipe views ride the tilting deck node, the greybox hides.
-	# 2026-10-09 swap-wave 12-F: re-pinned from barge_skin.glb's HardwareSkin to the barge recipe (base and shells,
-	# contraptions.gd _build_barge); the deck carries no mesh of its own and the box collider stays child 0.
 	var barge_ok: bool = contraptions.barges.size() == 2
 	for barge in contraptions.barges:
 		barge_ok = barge_ok and _deck_recipe(barge["deck"])
@@ -127,7 +117,6 @@ func _zone(label: String, map_script: GDScript) -> void:
 				barge_ok = barge_ok and not child.visible
 		barge_ok = barge_ok and (barge["body"] as Node).get_child(0) is CollisionShape3D
 	_t.check("%s barges wear the barge recipe on the deck node and hide the greybox" % label, barge_ok)
-	# Thermals: vent and air scenes, greybox cylinders hidden.
 	var thermal_ok: bool = contraptions.thermals.size() == 3
 	for spec in map.contraptions:
 		if spec["kind"] == "thermal":
@@ -138,7 +127,6 @@ func _zone(label: String, map_script: GDScript) -> void:
 			thermal_ok = thermal_ok and absf(air.scale.y - float(spec["height"]) / 40.0) < 0.001
 	var cylinders_visible := _visible_cylinders(contraptions)
 	_t.check("%s thermals wear vent and air models, thermal greybox hidden" % label, thermal_ok and cylinders_visible == cyl_before - 6, "%d cylinders visible" % cylinders_visible)
-	# Net deck: tiles carry net_tile.glb and none lie on an island, bridge or ramp.
 	var tile_sig := _glb_signature("net_tile.glb", "Weave")
 	var tiles := 0
 	var tiles_ok := true
@@ -149,14 +137,12 @@ func _zone(label: String, map_script: GDScript) -> void:
 			tiles += 1
 			tiles_ok = tiles_ok and float(map.sample(at.x, at.z)[0]) <= Highdraft.NET_H + 0.05
 	_t.check("%s net deck: %d net_tile.glb tiles, none on solid ground" % [label, tiles], tiles_ok and tiles > 500)
-	# Anchors: mast and eye per post, four collars each; the old shaft and cap hide.
 	var anchors := scenery.find_children("AnchorEye_*", "Node3D", false, false)
 	var collar_ok: bool = anchors.size() == map._posts().size()
 	for eye in anchors:
 		collar_ok = collar_ok and eye.get_child_count() >= 4 and String(eye.scene_file_path).ends_with("anchor_eye.glb")
 	_t.check("%s %d anchor eyes with four collars each" % [label, anchors.size()], collar_ok)
 	_t.eq("%s the posts' drawn shaft and cap hide (was %d visible)" % [label, posts_before], _visible_post_meshes(stage_root), 0)
-	# Props: kit meshes, none inside a keep-out, and sails.
 	var rows := Scenery._keepouts(map)
 	var props := scenery.get_node("Props")
 	var prop_count := 0
@@ -180,7 +166,6 @@ func _zone(label: String, map_script: GDScript) -> void:
 		fan_ok = fan_ok and SetDressing.blocked(rows, Vector2(fan.position.x, fan.position.z), 0.0) == "" \
 			and not players.is_empty() and (players[0] as AnimationPlayer).is_playing()
 	_t.check("%s %d yard fans spin, none in a keep-out" % [label, fans.size()], fan_ok)
-	# Sky: cloud deck under Y -20 and 250 m out, mesas and landmarks well past the play bounds.
 	var sky := scenery.get_node("Sky")
 	var cloud_ok := true
 	var clouds := sky.get_node("CloudDeck") as MultiMeshInstance3D
@@ -196,7 +181,6 @@ func _zone(label: String, map_script: GDScript) -> void:
 		var view := sky.get_node(landmark) as Node3D
 		far_ok = far_ok and Vector2(view.position.x, view.position.z).length() >= 400.0
 	_t.check("%s mesas and landmarks stand 400 m out, past the 300 m play bounds" % label, far_ok)
-	# Nothing here is a collider or a body.
 	_t.eq("%s the dress adds no collision object" % label, _count(scenery, "CollisionObject3D"), 0)
 	_t.eq("%s the dress adds no collision shape" % label, _count(scenery, "CollisionShape3D"), 0)
 	f["scene"].free()
@@ -233,8 +217,6 @@ func _fallback() -> void:
 	var scenery := Scenery.build(stage_root, map, contraptions, f["terrain"].ground_callable(1), null)
 	Scenery.dir = Scenery.DIR
 	_t.eq("fallback: no island skin without the GLB", scenery.find_children("IslandSkin_*", "MeshInstance3D", false, false).size(), 0)
-	# 2026-10-09 swap-wave 12-F: the barge's picture is the recipe contraptions builds, not the Highdraft kit, so a
-	# missing kit leaves it on the deck and only the kit's sail is absent.
 	var deck_ok := true
 	for barge in contraptions.barges:
 		deck_ok = deck_ok and _deck_recipe(barge["deck"])
@@ -265,10 +247,6 @@ func _hook_and_environment() -> void:
 	ctx.events.stage_entered.emit(1, true)
 	_t.eq("hook: a retry does not build it twice", stage_root.find_children(Scenery.NODE_NAME, "Node3D", false, false).size(), 1)
 	var env: Environment = terrain.environment
-	# 2026-10-09: re-pinned for the HDRI sky rows (VX-WIRE). World row 3 says sky "hdri", so
-	# apply_environment leaves the sky to the row (PaletteMaterials.hdri_sky); the painted sky is used only
-	# when the row says "own" (highdraft_scenery.gd apply_environment).
-	# 2026-10-17 (one day per run): the shared HDRI sky's material is the time-of-day sky shader.
 	_t.check("hook: the environment keeps the shared HDRI sky when the row says hdri", env.sky == before and env.sky.sky_material is ShaderMaterial)
 	_t.check("hook: the painted sky path for an own row still builds a panorama", Scenery._sky_material() is PanoramaSkyMaterial)
 	_t.check("hook: ambient shifts to the sky cream", env.ambient_light_color.is_equal_approx(Scenery.LOOK["ambient"]) and not ambient.is_equal_approx(env.ambient_light_color))
@@ -276,14 +254,10 @@ func _hook_and_environment() -> void:
 	_t.check("restore: the shared sky and ambient come back", env.sky == before and env.ambient_light_color.is_equal_approx(ambient))
 	var source := FileAccess.get_file_as_string("res://src/game.gd")
 	_t.check("game.gd hooks the Highdraft dress", source.contains("highdraft_scenery.gd\").hook(ctx)"))
-	# hook() binds ctx into a connection on ctx.events; dropping the bus ends that cycle so the
-	# terrain, its environment and the shared HDRI sky are freed before the engine exits.
 	ctx.events = null
 	scene.free()
 
 
-# The real game: entering stage 5 builds the dress through the hook, on the world's own
-# contraptions, and leaving for another world's stage hands the shared sky back.
 func _game_integration() -> void:
 	var game := Game.new()
 	game.test_mode = true
@@ -304,15 +278,12 @@ func _game_integration() -> void:
 	var scenery := stage_root.get_node_or_null(Scenery.NODE_NAME)
 	_t.check("game: stage 5 entry builds the Highdraft dress", scenery != null)
 	var contraptions = game.world.contraptions.get(5)
-	# 2026-10-09 swap-wave 12-F: re-pinned from the HighdraftBargeSkin node to the barge recipe views.
 	var skinned := 0
 	if contraptions != null:
 		for barge in contraptions.barges:
 			if _deck_recipe(barge["deck"]):
 				skinned += 1
 	_t.eq("game: both barges wear the recipe", skinned, 2)
-	# 2026-10-09: re-pinned for the HDRI sky rows (VX-WIRE). Stages 5 and 1 (worlds 3 and 1) both
-	# say "hdri": the one cached PaletteMaterials.hdri_sky() is set on entry and stays across the move.
 	_t.check("game: the cached HDRI sky is up", env.sky == PaletteMaterials.hdri_sky())
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
@@ -336,8 +307,6 @@ func _anchor_reads() -> void:
 	updater.free()
 
 
-# The cloud deck image is baked on a worker started by hook(); its bytes, mipmaps included,
-# match the main-thread loop it replaced.
 func _cloud_deck() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = 7_310_032
@@ -373,8 +342,6 @@ func _run() -> void:
 	quit(code)
 
 
-# The barge recipe's meshes (base and shells, recipe_props.gd ROWS "barge"), each one visible on a deck that draws
-# no mesh of its own.
 func _deck_recipe(deck: MeshInstance3D) -> bool:
 	var probe := Node3D.new()
 	var want: Array = []

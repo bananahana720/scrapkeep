@@ -1,4 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: ba3deab added skill-bar controls; keep the controls page inside its 40-word limit.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -19,7 +18,6 @@ func _run() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	# Actives are on by default (24 Oct); this page's off checks run with --actives=off.
 	_t.check("actives on by default", game.tuning.option("actives") == "on")
 	game.tuning.set_option("actives", "off")
 	game.screens.toggle_help()
@@ -73,8 +71,6 @@ func _run() -> void:
 			_t.check(id + " fits screen", root.get_visible_rect().encloses(picture.get_global_rect()) and root.get_visible_rect().encloses(caption.get_global_rect()))
 			_t.eq(id + " leaves mouse to menu", picture.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	_t.eq("every picture is on a page", seen.size(), help.pictures.size())
-	# HELP-REFRESH (WHATS-LEFT): wall grip, jam fields, cast times, the radio dial, relay
-	# stakes, SPIL-9's next ram and actives each have a picture.
 	for id in ["grip", "jam", "cast", "radio", "stake", "halo"]:
 		_t.check("the refresh covers " + id, seen.has(id))
 	var radio_picture := MechanicsDiagram.new("radio")
@@ -89,7 +85,6 @@ func _run() -> void:
 	_t.check("rules replace pictures", help._rules.visible and not help._mechanics.visible and not help.diagram.visible and help.page_button.text == "Controls")
 	var rules_words: Dictionary = WordBudget.count(game.screens)
 	_t.check("rules page fits 40 words", rules_words.hud <= 40, "%d words: %s" % [rules_words.hud, rules_words.items])
-	# The verbs of HELP-REFRESH, each by a word the rendered page shows (SPIL-9 is the Pictures caption).
 	var drawn := PackedStringArray()
 	for item in rules_words.items:
 		drawn.append(String(item.text).to_lower())
@@ -97,11 +92,9 @@ func _run() -> void:
 	var rules_in_order := []
 	for rule in FieldNotes.FIELD_RULES:
 		rules_in_order.append(rule.id)
-	# Jam and cast are the picture pages' captions now (ruling cx); the rules keep what a picture cannot say.
 	_t.eq("rules cover grip, radio, mast and active", rules_in_order, ["grip", "radio", "stake", "active"])
 	for want in ["stay fast against a wall and you climb it", "radio", "relay mast", "hold e"]:
 		_t.check("rules page shows \"" + want + "\"", shown.contains(want))
-	# Actives off: no F line, and never the dev flag's name.
 	_t.check("actives off: no F line", not help.rules["active"].is_visible_in_tree() and not shown.contains("fire your active"), shown)
 	_t.check("rules page never names --actives", not shown.contains("--actives"), shown)
 	for id in help.rules:
@@ -110,7 +103,6 @@ func _run() -> void:
 		var line = help.rules[id]
 		_t.check(id + " rule is a visible single line on screen", line.is_visible_in_tree() and not line.text().contains("\n")
 			and root.get_visible_rect().encloses(line.get_global_rect()))
-	# With actives on, the F line shows, inside the same budget, still without the flag's name.
 	game.tuning.set_option("actives", "on")
 	help._show("rules")
 	await process_frame

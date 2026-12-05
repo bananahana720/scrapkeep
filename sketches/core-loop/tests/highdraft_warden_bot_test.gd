@@ -7,14 +7,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The 2026-10-05 soak's Highdraft stall: a skipper jumped to stage 5 (the choir mind Warden on
-# the beacon island) must break the Warden within BUDGET_SECONDS of game time. Seed 4 is the
-# soak's skipper repro, which ended on the net deck under the island until the watchdog; the
-# beacon island's ramps (map_highdraft.gd RAMPS) are its way back up. Without them it fails.
-#
-# Evidence limit: one seed and one class on the default table; it says nothing about the
-# other pilots, the completionist, or feel.
-
 const SEED := 4
 const JUMP_STAGE := 5
 const BUDGET_SECONDS := 200.0
@@ -65,8 +57,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# The spawn-order signs tools/bot_run.gd sets, so the bot's strafe and scrap sides do not
-# hang on object IDs and the run repeats.
 func _on_node_added(node: Node) -> void:
 	if _game == null or _game.build == null:
 		return

@@ -5,16 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Kite drones that dive onto one forecast must not be placed inside the ball. The solver's depenetration
-# of a drone teleported into the ball launched it from 44 to 97 m/s in a tick (16.5 m/s one-tick change
-# with one drone, 18.3 with two, on a stationary ball). The test runs with ctx.calm, so the dive's own
-# knock (hit_player's shove, 6.7 m/s at most) never reaches the ball: combat.gd _on_player_hit returns
-# before crowd_control when calm. Any one-tick change above BOUND is the dive pushing the ball physically.
-# Only a stationary ball is driven: a rolling ball was tried and cannot discriminate (at cruise or faster
-# it bats the unfixed drones away before they land).
-# The bound allows 3 m/s for friction, gravity and the ball's own ground contact over the landing window;
-# the fixed code measured 0.81 m/s.
-
 const BOUND := 3.0
 
 var game
@@ -67,12 +57,6 @@ func _speed() -> float:
 	return game.player.body().linear_velocity.length()
 
 
-# Drives `count` drones (0.2 m apart, same forecast) through one dive onto a ball rolling at `roll`
-# m/s along x. The roll is below cruise, so a ball that reaches a drone takes the dive and does not
-# bat it (a cruise-speed roll bats the unfixed drone away and never lands, which tests nothing here).
-# The speed is held until the dive goes live, then the ball rolls free through the landing.
-# Returns the largest one-tick speed change, the largest rise over the speed at the dive's start, the
-# closest approach of any drone to the ball (centre to centre), and whether the dive's hit landed.
 func _stack(count: int, roll: float) -> Dictionary:
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball, Vector3(roll, 0.0, 0.0))
@@ -132,7 +116,6 @@ func _run() -> void:
 			t.check(label, r.landed == count and r.hit and r.tick <= BOUND and r.rise <= BOUND and r.close >= 1.6,
 				"%d drone(s), ball at %.0f m/s: landed %d, worst one-tick change %.2f, rise %.2f (bound %.1f), closest drone centre %.2f m (>= 1.6), dive hit %s" % [count, roll, r.landed, r.tick, r.rise, BOUND, r.close, r.hit])
 
-	# The dive still damages a ball inside the ring.
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball)
 	game.player.immune_left = 0.0
@@ -147,7 +130,6 @@ func _run() -> void:
 		"dives %d, landed %s, last_player_hit source '%s'" % [drone.dives, drone._landed, hit.get("source", "")])
 	drone.free()
 
-	# A cruise-speed ball meeting a diving drone still bats it: the clamp leaves it touchable.
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball)
 	drone = _spawn(Vector3(9.0, 0.0, 3.0), 6.0)

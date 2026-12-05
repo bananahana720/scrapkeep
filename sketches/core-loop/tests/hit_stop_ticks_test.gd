@@ -3,14 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
-# A headless test's hit stop (Game.test_mode, no SimClock.ticks) slows floor(seconds * physics rate)
-# physics ticks and hands back the time scale that was in force before it. The count is exact
-# while a frame carries one physics tick (Godot reads the scale once per frame), so the test caps
-# a frame at one tick. A played game keeps the wall-time timer; this covers the tick path only.
-# FEEL_PLANT=zero_stop (a test-only switch; the game is untouched) asks every counted stop for zero
-# seconds, a hit-stop of zero ticks, so [slowed ticks] must fail: scripts/gate/core-feel-receipt.mjs
-# requires that.
-
 var _game
 var _failures := 0
 var _stage := 0
@@ -32,7 +24,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# Each tick's delta says whether it ran slowed: a stop leaves the step at HIT_STOP_SCALE of normal.
 func _physics_process(delta: float) -> bool:
 	_ticks += 1
 	if _stage >= 2 and _stage <= 4:
@@ -71,7 +62,6 @@ func _process(_delta: float) -> bool:
 				_finish_run(0.5)
 				_stage = 5
 		5:
-			# A run on the sim clock (SimClock.ticks) keeps the wall timer: no tick counter starts.
 			SimClock.ticks = true
 			Engine.time_scale = 1.5
 			_ticks = 0
@@ -108,8 +98,6 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# A stop is over once the game says so; a few ticks later the scale is back and counted. A stop
-# that never ends (600 ticks) is a failure, not a hang.
 func _ended() -> bool:
 	if _ticks > 600 and _game._hit_stopped:
 		_unended += 1

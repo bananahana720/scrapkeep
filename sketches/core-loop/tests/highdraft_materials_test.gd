@@ -25,7 +25,6 @@ func _initialize() -> void:
 
 
 func _coloured(mesh: Mesh, surface: int) -> bool:
-	# Greybox primitives have no vertex colours and are not kit pieces.
 	if not (mesh is ArrayMesh):
 		return false
 	return ((mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR) != 0

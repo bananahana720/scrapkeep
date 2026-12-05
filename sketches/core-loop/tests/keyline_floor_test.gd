@@ -1,16 +1,5 @@
 extends SceneTree
 
-# A warning edge keeps a lightness step on bright floors (watch "noon bowl lightness", #487). HAZARD
-# is L* 60.7, level with the pale noon floors, so the stroke alone reads by hue there; the step comes
-# from the charcoal keyline every line sits on (threat_grammar `_lined`). Two mixes bracket the
-# painter: an sRGB mix (GL Compatibility) and a linear one (Forward+, threat_mark.gdshaderinc blends
-# linear colour), CHARCOAL at UNDERLAY_ALPHA over a grey floor and the stroke at EDGE_ALPHA over
-# that, before light and grade. On the 3060 (#498 comment 6428905151) the 0.85 keyline read 18.8 to
-# 21.0 L* on the bowl's deck (floor L* 44 to 76) where this linear model gives 20.4 at L* 44, so the
-# card runs up to about 2 L* under the model: the model must clear the capture's 20 L* gate by
-# MARGIN from floor L* 44 up. Below that the step dips on mid-grey floors, and on the dark track
-# bands (L* 17 to 34) the stroke carries it. Rendered read: tools/keyline_floor_capture.gd --gate.
-
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const DefenceBars := preload("res://tests/support/defence_bars.gd")
@@ -18,11 +7,8 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BRIGHT_FROM := 44.0
-# tools/keyline_floor_capture.gd EDGE_STEP_MIN (grade_probe's GAP floor) plus the card's shortfall.
 const BRIGHT_STEP := 20.0
 const MARGIN := 5.0
-# The bowl's teal deck as the 3060 rendered it at noon beside the ring (floor L* 44.4, the median of
-# the floor annulus in keyline-0.png, #498 comment 6428905151): the weakest floor the gate met.
 const DECK_3060 := Color("5f6e5d")
 const EXPECTED_CHECKS := 13
 var _t := T.new("keyline_floor_test")
@@ -46,7 +32,6 @@ static func lstar(c: Color) -> float:
 	return DefenceBars._lab(c).x
 
 
-# The edge and its keyline as the painter builds them, for a ring and a lane.
 func _keylines() -> void:
 	var ring := {"type": Threat.Type.INSTANT, "tone": Palette.HAZARD, "centre": Vector3.ZERO, "reach": 4.0,
 		"progress": 0.5, "live": false, "form": "radial", "r_in": 0.0, "r_out": 7.0, "a0": 0.0, "a1": TAU}
@@ -76,8 +61,6 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 	return {}
 
 
-# The measured deck, mixed both ways. The deck is already graded, so this reads the keyline as if it
-# took the deck's light; the rendered gate is the capture.
 func _deck() -> void:
 	for mix in ["srgb", "linear"]:
 		var keyline := DECK_3060.lerp(Palette.CHARCOAL, Threat.UNDERLAY_ALPHA) if mix == "srgb" \
@@ -87,7 +70,6 @@ func _deck() -> void:
 			step >= BRIGHT_STEP + MARGIN, "%.1f" % step)
 
 
-# Grey floors from black to white, mixed in sRGB or in linear light.
 func _steps(mix: String) -> void:
 	var over := func(under: Color, top: Color, alpha: float) -> Color:
 		if mix == "srgb":

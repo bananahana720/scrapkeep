@@ -22,8 +22,6 @@ func _run() -> void:
 	var before := Probe.lighting(game)
 	game.flow.enter_stage(5, Vector3.ZERO, false)
 	_cycle(game, "Highdraft")
-	# 2026-10-13: KE7 merge 4cb6571, PARK.md:430,629 enters stage 6 at dusk.
-	# The Mind launches from the last Highdraft stage; retain that stage's complete lighting.
 	game.flow.enter_stage(game.ctx.stages.last_of(3), Vector3.ZERO, false)
 	var dusk := Probe.lighting(game)
 	_t.eq("HL03 Mind departure stage is dusk", dusk.ambient, Color("5d6b86"))

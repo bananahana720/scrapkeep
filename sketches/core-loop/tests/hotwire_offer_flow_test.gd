@@ -6,21 +6,6 @@ const Parts := preload("res://src/build/parts.gd")
 const PartOffers := preload("res://src/build/part_offers.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 
-# Unit HW1, after the fold (systems audit pass D): a hot-wired part is a rare part the first
-# Warden of each world puts up at the gates, and Spark Tread (BUILD-SYSTEMS.md, H2), on the real Game.
-#   - Warden I puts the part up as a striped rare gate beside the pair, once per world, with no
-#     Fit / Recycle screen (retired with its signals); Warden II adds nothing.
-#   - run.parts changes only when the striped gate is taken; it waits at the gates until then.
-#   - World one holds one hot-wired part; world two puts up a second.
-#   - A retry rewinds a Warden break taken after the checkpoint; a save that still holds an
-#     offer waiting on the old screen ("open") resumes with the part at the gates.
-#   - Spark Tread: one activation per eligible attack after a 3 s recovery (both targets of
-#     one attack share it), none inside the window, none at zero mass or below half cruise;
-#     the bonus lands as 75% of the attack's punch in the next physics step.
-#   - Wear: the same grounded cruise through build's wear path takes twice the mass fitted.
-# Evidence limit: the Warden break is the beacon_unsealed fact flow emits, not a real kill; the
-# struck facts are emitted on the bus at a dummy target; the ball speed is set on its state.
-
 
 class Dummy:
 	extends Node3D
@@ -34,7 +19,6 @@ class Dummy:
 		return amount
 
 var _failures := 0
-# Sim seconds since the first activation, summed from the physics delta.
 var _clock := 0.0
 var _done := {}
 var _game
@@ -86,18 +70,15 @@ func _offer_checks() -> void:
 	_check("the gates hold it beside the pair", offered == rolled + ["riveted_shell"] and striped == ["riveted_shell"]
 		and shell.size() == 1 and shell[0]["rarity"] == "rare" and run.parts == parts_before and run.cogs == cogs_before,
 		"gates %s, striped %s, parts unchanged %s, cogs %d" % [offered, striped, run.parts == parts_before, run.cogs])
-	# Gates already standing when the Warden breaks are put up again with it.
 	build._on_run_started("")
 	build._on_flow_changed("gates")
 	_game.events.beacon_unsealed.emit(1)
 	var reopened: Array = build.gates.offers.map(func(o): return o["part_id"])
 	_check("standing gates gain it", reopened.size() == 3 and reopened[-1] == "riveted_shell", "gates %s" % [reopened])
 	_check("the old screen is gone", not build.has_signal("hotwire_offered") and not build.has_method("hotwire_fit"), "build still has the Fit / Recycle hooks")
-	# Closed until the end: taking a gate launches the ball, which the tread checks must not see.
 	build.gates.close()
 
 
-# Rolling through the striped gate is the normal gate path: run.add_part(id, "gate").
 func _take_checks() -> void:
 	var build = _game.build
 	var run = _game.ctx.run
@@ -164,8 +145,6 @@ func _wear_checks() -> void:
 		"10 s grounded at cruise: wear %.0f unfitted, %.0f fitted" % [losses[0], losses[1]])
 
 
-# A Warden break after the checkpoint is rewound by a retry with the rest of the stage: the
-# part leaves the gates, and the next Warden I puts it up again.
 func _retry_checks() -> void:
 	_game.free()
 	var game := Game.new()
@@ -194,9 +173,6 @@ func _retry_checks() -> void:
 	_resume_checks.call_deferred()
 
 
-# A save carries the offer through Continue. resume_run emits run_started, which clears the
-# offer's fields; the saved ones come back. A save from before the fold that holds an offer
-# still waiting on the old Fit / Recycle screen ("open") resumes with the part at the gates.
 func _resume_checks() -> void:
 	var dir := "user://hotwire_offer_flow_test/"
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -216,7 +192,6 @@ func _resume_checks() -> void:
 	for i in 5:
 		await process_frame
 	first.events.beacon_unsealed.emit(1)
-	# Write the offer the way a save from before the fold held it: waiting on the screen.
 	first.build._hotwire_state = "open"
 	first.build._hotwire_save()
 	first.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
@@ -279,7 +254,6 @@ func _physics_process(delta: float) -> bool:
 			_phase = "window"
 			_ticks = 0
 		"window":
-			# 0.5 s and 2.8 s into the recovery: no new activation; 3.2 s: the next one.
 			for at in [0.5, 2.8]:
 				if _clock >= at and not _done.has(at):
 					_done[at] = true
@@ -290,9 +264,6 @@ func _physics_process(delta: float) -> bool:
 				_speed(1.0)
 				_game.events.enemy_struck.emit(_a, "ram", 10.0)
 				_check("fires after recovery", _game.build.tread_fires == 2, "fires %d at %.2f s" % [_game.build.tread_fires, _clock])
-				# A target the same attack kills is freed before the bonus resolves in the next physics step:
-				# the step must skip it (a freed object passed on is a script error, which fails the run) and
-				# still pay the live target.
 				var gone := Dummy.new()
 				_game.ctx.root.add_child(gone)
 				_game.events.enemy_struck.emit(gone, "ram", 10.0)
@@ -303,7 +274,6 @@ func _physics_process(delta: float) -> bool:
 			_check("the bonus skips a freed target and pays the live one", _a.taken.size() == 2, "a took %d" % _a.taken.size())
 			_phase = "gates"
 		"gates":
-			# Recovery spent again; a slow ball and then a massless one take nothing.
 			if _clock >= 3.2:
 				_speed(0.4)
 				_game.events.enemy_struck.emit(_a, "ram", 10.0)

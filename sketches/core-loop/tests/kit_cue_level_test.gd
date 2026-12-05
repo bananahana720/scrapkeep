@@ -10,15 +10,8 @@ const Music := preload("res://src/presentation/music_engine.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LIVE_KEY := 3
 const CHECKS_PER_PATH := 3
-# Six table rows: four mandatory paths and one override-coverage check each, plus
-# two controls, population, nonempty and final count checks. Extra paths add three.
-# 2026-10-12, PC-RIVET r4, coordinator ruling: 83 -> 95 base checks
-# (122 -> 134 measured total), both Rivet line branches and their admission.
 const EXPECTED_CHECKS := 99
 const CORE_KINDS := ["line_skill_fired", "special_used", "ultimate_peak", "ultimate_landed"]
-# Shared, non-kit exception: audio.gd:1027 -> on_beat at :966 schedules the generic
-# ultimate_peak cue at bank trim. A kit override never receives this offset. Since wave 44 that generic
-# cue is the row's own motif_stinger (it was the shared special_fire).
 const SHARED_DB_MODIFIERS := {"ultimate_peak|motif_stinger": 3.0, "ultimate_peak|motif_stinger_sable": 3.0,
 	"ultimate_peak|motif_stinger_rivet": 3.0, "ultimate_peak|motif_stinger_kest": 3.0, "ultimate_peak|motif_stinger_tarn": 3.0,
 	"ultimate_peak|motif_stinger_tally": 3.0, "ultimate_peak|motif_stinger_cannon": 3.0}
@@ -80,14 +73,10 @@ func _initialize() -> void:
 				"special_used":
 					_events.special_used.emit(def.special_id, Vector3.ZERO)
 				"ultimate_peak":
-					# Only the inherited generic beat cue has the existing exception.
-					# A pilot registering special_fire as its own override loses it.
 					_shared_peak = not _registered_sounds(def).has("special_fire")
 					_events.ultimate_peak.emit(def.ultimate_id, Vector3.ZERO)
 				"ultimate_landed":
 					_events.ultimate_landed.emit(def.ultimate_id, Vector3.ZERO, 1, 60.0)
-			# A line with no audio override on this revision may be silent. A registered
-			# ability id must sound, including Tarn's claw_drag and Sable's bank_shot.
 			var required: bool = kind != "line_skill_fired" or _line_override(def)
 			_path(def.id, kind, required)
 		if def.id == "tally":
@@ -105,7 +94,6 @@ func _initialize() -> void:
 	var expected := EXPECTED_CHECKS + CHECKS_PER_PATH * _extra_paths
 	_check("exact check count", _checks + 1 == expected, "%d expected, %d actual, %d extra paths" % [expected, _checks + 1, _extra_paths])
 	print("kit_cue_level_test counts: classes=%d cues=%d checks=%d expected=%d" % [classes.size(), _cue_count, _checks, expected])
-	# CONTRACTS.md: the run ends on "NAME: PASS" or "NAME: FAIL", which the smoke runner reads.
 	print("kit_cue_level_test: PASS (%d checks)" % _checks if _failures == 0 else "kit_cue_level_test: FAIL (%d of %d checks)" % [_failures, _checks])
 	_audio.free()
 	_events.free()
@@ -169,7 +157,6 @@ func _registered_sounds(def: Resource) -> Array:
 	return sounds
 
 
-# --- Rivet (PC-RIVET) begin ---
 func _rivet_lines(def: Resource) -> void:
 	for branch in {"body": "punch", "world": "arrive"}:
 		var field: String = "punch" if branch == "body" else "arrive"
@@ -186,11 +173,8 @@ func _rivet_lines(def: Resource) -> void:
 		_audio.sound_ready = true
 		var skipped: Array = _audio.cue_log.filter(func(row): return row[1] == sound and row[2] == "skip")
 		_check(def.id + " line " + branch + " respects admission", _observe("line_skill_fired").is_empty() and skipped.size() == 1, str(_audio.cue_log))
-# --- Rivet (PC-RIVET) end ---
 
 
-# Named pilot listeners also register kit events. New listeners are exercised with
-# typed neutral arguments and must produce a cue; an unsuitable fixture fails loud.
 func _kit_events(def: Resource) -> void:
 	for signal_info in _events.get_signal_list():
 		var kind := String(signal_info.name)
@@ -219,9 +203,6 @@ func _kit_events(def: Resource) -> void:
 		_path(def.id, kind, true)
 
 
-# Public pilot-prefixed audio entry points are registrations too: combat/ultimate
-# call these directly instead of using the event bus. Discover from Audio, not a
-# list of pilots. An unfamiliar entry fails until it has an executable fixture.
 func _kit_calls(def: Resource) -> void:
 	for method in _audio.get_method_list():
 		var name := String(method.name)
@@ -259,8 +240,6 @@ func _kit_calls(def: Resource) -> void:
 				_extra_paths += 1
 				_path(def.id, "special_used", true, name)
 			"cue":
-				# A pilot's own cue entry (kind, sound, grid), as Kest's kit calls it: its first
-				# listed sound plays now, its second on the beat grid.
 				var audio_script: Script = Audio
 				var sounds: Array = audio_script.get_script_constant_map().get(def.motif.to_upper() + "_SOUNDS", [])
 				for i in mini(2, sounds.size()):
@@ -304,8 +283,6 @@ func _path(class_id: String, kind: String, required: bool, label := "") -> void:
 	var pitch_errors: Array = []
 	for cue in cues:
 		_heard[cue.sound] = true
-		# Procedural pilot voices name their pitched stream <motif>:<notes>.
-		# They must carry the live key even before a kit gives them a bank recipe.
 		cue["procedural_keyed"] = cue.sound.begins_with(ClassDef.by_id(class_id).motif + ":")
 		var errors := _errors(cue)
 		level_errors.append_array(errors.level)
@@ -316,13 +293,8 @@ func _path(class_id: String, kind: String, required: bool, label := "") -> void:
 	_check(prefix + " live key", pitch_errors.is_empty(), str(pitch_errors))
 
 
-# _start already records the exact mixer arguments as [kind,sound,now,at,pitch,db].
-# Beat voices bypass _start; execute their queued action and inspect the real Voice
-# gain and PCM buffer before rendering can retire it. No production recording seam.
 func _observe(driven_kind: String) -> Array:
 	var cues: Array = []
-	# A pilot may queue its direct cues against Audio's clock, outside the band's
-	# actions. Advance that clock to the latest registered due time before observing.
 	if _audio.has_method("_step_cannon_cues"):
 		for row in _audio.get("_cannon_queue"):
 			_audio.clock = maxf(_audio.clock, float(row.due))

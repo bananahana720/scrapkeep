@@ -7,15 +7,6 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The w23 posture run's Highdraft gates stall: a skipper jumped to stage 5 on the alpha table
-# breaks the Warden, then must roll through a gate before the driver's stage limit. Seed 2 is the
-# repro: its ball leaves the beacon island after the break, and the arches stand on the island's
-# top, 13 m over the net deck. The way back is the beacon ramp (map_highdraft.gd RAMPS), climbed
-# by the bot's route; rolling straight at the arch presses the ball against the island's cliff.
-#
-# Evidence limit: one seed and one class on the alpha table; it says nothing about the other
-# pilots, the completionist, or feel.
-
 const SEED := 2
 const JUMP_STAGE := 5
 const WALL_BUDGET := 240.0
@@ -67,8 +58,6 @@ func _physics_process(delta: float) -> bool:
 	return false
 
 
-# The spawn-order signs tools/bot_run.gd sets, so the bot's strafe and scrap sides do not
-# hang on object IDs and the run repeats.
 func _on_node_added(node: Node) -> void:
 	if _game == null or _game.build == null:
 		return

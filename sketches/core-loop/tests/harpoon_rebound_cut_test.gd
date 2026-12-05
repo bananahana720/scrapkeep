@@ -125,7 +125,6 @@ func _rebound_through() -> void:
 	await _sim(0.2)
 
 
-# A stomp on a third body sets the velocity outright, so a line held on another body lets go.
 func _stomp_through() -> void:
 	_pilot("sable")
 	var a := _spawn("chaser", _point(0, -30, 1.5))
