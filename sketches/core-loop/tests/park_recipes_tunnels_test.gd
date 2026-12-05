@@ -1,25 +1,10 @@
 extends SceneTree
-# 2026-10-10 (w13 KC4): the tunnels family builds four recipe ids as GLBs placed through park_recipes.gd
-# (design-v3/PARK.md section 4: lava_tube_run, adit_mouth, shaft_drop, spillway_tunnel; park_large; hole true at the mouths).
-# Convention (tools/blender/park/tunnels.py header): +Y up, ride +Z along the fall line, origin at the entry lip on the ground.
-# (a) Every GLB exists with its two detail shells; the base holds the drawn mesh <id>, the collision mesh <id>-col and a
-#     socket_exit node at the exit lip; no light nodes.
-# (b) Budgets per segment: render mesh, -col mesh and shells stay under the per-segment targets that keep a 36-segment chain of
-#     lava_tube_run inside park_large times 36 (printed per segment).
-# (c) Mouths: no face above the ball's band on the entry lip stands steeply against the incoming ball (n.z under -0.75) (roof lips bevel back 3 m, TRAVERSAL.md:110).
-# (d) Placement: park_recipes.place makes one trimesh body from the -col mesh and draws the base plus both shells.
-# (e) A headless roll from a ground apron: the row's ride fact publishes once, the ball leaves through the exit, and its speed never
-#     stays under 2 m/s for more than 0.5 s (the dead-stop rule, PARK.md section 8).
-# (f) A chain: lava_tube_run, its two 30 degree bends and straights placed end to end by socket_exit have matching end rings and
-#     one ball rolls the whole chain without a dead stop.
-# Evidence limit: headless Godot physics with the 4.7.2 trimesh; no feel, look or render claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# id -> {fact, size [length, interior height, interior width], exit [x, y, z, yaw_deg]}
 const RECIPES := {
 	"lava_tube_run": {"fact": "ride_chute", "size": [48.0, 12.0, 16.0], "exit": [0.0, -5.045, 48.0, 0.0]},
 	"lava_tube_run_bend_p30": {"fact": "ride_chute", "size": [48.0, 12.0, 16.0], "exit": [12.28, -5.045, 45.84, 30.0]},
@@ -36,17 +21,13 @@ const SHELL_TRI_CAP := 1500
 const FILE_TRI_CAP := 16000
 const CHAIN_LEN := 36
 const SPACING := 500.0
-# The ball arrives at cruise speed (14 m/s, PARK.md section 8); the drift at 4 degrees is the slowest recipe.
 const START_SPEED := 14.0
 const ROLL_FRAMES := 900
-# The exit counts when the ball crosses the exit plane within this distance of the exit lip's floor centre.
 const EXIT_REACH := 8.0
 const DEAD_SPEED := 2.0
 const DEAD_SECONDS := 0.5
 const EPS := 0.05
-# A face whose normal is within 41 degrees of -Z stands against a ball coming along +Z; the 3 m bevel keeps lips at 45 degrees (n.z -0.71).
 const MOUTH_STEEP := 0.75
-# A shaft has no roof at its mouth: its entry lip is the ground edge, so it needs no bevelled faces to show.
 const NO_ROOF := ["shaft_drop"]
 
 var _t := T.new("park_recipes_tunnels_test")
@@ -151,8 +132,6 @@ func _check_budgets() -> void:
 		_t.check("(b) %d lava_tube_run segments fit park_large x %d" % [CHAIN_LEN, CHAIN_LEN], total * CHAIN_LEN <= FILE_TRI_CAP * CHAIN_LEN)
 
 
-# Faces of the -col mesh whose centroid is above the ball's band and within 3.2 m of the entry plane must not stand steeply
-# against a ball coming along +Z: a roof facing the ball in flight is a wall.
 func _check_mouths() -> void:
 	for id: String in RECIPES:
 		var scene := _scene(GLB_DIR + id + ".glb")
@@ -184,8 +163,6 @@ func _check_mouths() -> void:
 			(seen > 0 or id in NO_ROOF) and bad == 0, "%d steep" % bad)
 
 
-# The test names where a GLB's entry-lip origin goes; a row's at is its footprint's centre (PARK.md:77), so the row's at is
-# that point moved by the loader's own conversion (park_recipes.gd ride_frame), turned by the row's yaw.
 func _centre(row: Dictionary) -> Dictionary:
 	var o: Vector3 = ParkRecipes.ride_frame(row)["origin"]
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -221,9 +198,6 @@ func _check_placement() -> void:
 	parent.free()
 
 
-# shaft_drop: a ball leaving the entry lip at cruise speed lands on the pit floor before it meets any wall. The sphere is
-# swept along its flight; the first surface it touches must be walkable ground (normal.y >= WALKABLE), because a face
-# meeting a ball in flight is a wall (TRAVERSAL.md; KC-INT R5).
 const WALKABLE := 0.7
 
 func _check_shaft_landing() -> void:
@@ -282,7 +256,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	return ball
 
 
-# The apron the ball rolls in on: a world-layer slab whose top is the ground at y 0, ending at the entry lip (z 0).
 func _apron(parent: Node3D, x: float, yaw := 0.0) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 0
@@ -318,7 +291,6 @@ func _step_watch(w: Dictionary) -> void:
 		w["armed"] = true
 	if not w["armed"]:
 		return
-	# Through the exit: past the exit plane, inside the tube's width and within a ball's reach of the exit lip's height.
 	var heading: Vector3 = w["heading"]
 	var from_exit: Vector3 = ball.position - (w["goal"] as Vector3)
 	var along: float = from_exit.dot(heading)
@@ -367,8 +339,6 @@ func _check_rolls() -> void:
 	parent.free()
 
 
-# Matching end rings: the points of A's -col mesh in the end plane (through socket_exit, normal along its heading) equal the
-# points of B's -col mesh at its own z 0, once B is placed at A's exit.
 func _ring(scene: Node, xf: Transform3D, plane_origin: Vector3, plane_normal: Vector3) -> Array:
 	var out := {}
 	for m: MeshInstance3D in _meshes(scene):

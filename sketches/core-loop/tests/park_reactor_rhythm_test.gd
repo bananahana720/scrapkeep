@@ -121,8 +121,6 @@ func _cycles(heft: float, label: String) -> Dictionary:
 	result.seconds = game.run.stage_time - started
 	t.check(label + " sheet rams came from aligned solver contacts", not solved.is_empty() and contacts.all(func(row): return row[1].distance_to(core_at) <= Warden.FAMILY_POINT_RADIUS + Tuning.RADIUS + 0.01), str(contacts))
 	t.near(label + " cycles have no live-sheet regeneration", live_drain, 0.0)
-	# The stage's own cycle: the flume's Warden pulses on 5.1 s since wave 37, the dam's on 6 s (ChallengeDials.PULSE_CYCLE_W1).
-	# W1-67: the cycle tightens by the stage's ratchet per quarter lost, never under the tell plus the sheet's run.
 	var cycle: float = Warden.pulse_cycle(game.run.stage)
 	var tick := 1.0 / Engine.physics_ticks_per_second + 0.0001
 	var tightest: float = minf(cycle, Warden.pulse_telegraph(game.run.stage) + Reactor.SHEET_SECONDS)

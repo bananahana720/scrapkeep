@@ -6,10 +6,6 @@ const Tuning = preload("res://src/movement/tuning.gd")
 const T = preload("res://tests/support/t.gd")
 var t = T.new("park_reactor_ride_clamp_test")
 
-# The mounted spillway sheet's ride lifts a ball onto the core, not over it: a ball that enters
-# the sheet's foot closing at 55 m/s peaks within the reactor's named RIDE_TOP_MARGIN of the
-# core's height (unit BS1; the uncapped ride flung a fast ball 140 m and more above the dam).
-# The cap is the dam ride's alone: an unmounted reactor sheet (other stages) keeps its uncapped lift.
 const CLOSING := 55.0
 const GRAVITY := 9.8
 
@@ -77,8 +73,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# An unmounted reactor's sheet (no park landmark, the stage 2 and alpha reactors) lifts the ball
-# along its own profile with no cap: one ride tick's acceleration matches the uncapped climb.
 func _unmounted_ride_uncapped(margin: float) -> void:
 	var m := Mount.new()
 	m.spec = {}

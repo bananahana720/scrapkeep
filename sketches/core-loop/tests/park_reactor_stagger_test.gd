@@ -5,9 +5,6 @@ const Run = preload("res://src/core/run_state.gd")
 const T = preload("res://tests/support/t.gd")
 var t = T.new("park_reactor_stagger_test")
 
-# The dam Warden breaks only to a sheet ram (owner ruling; unit BS1). A non-sheet hit that fills
-# the posture bar opens a stagger and shatters nothing, with the sheet dry or live; the positive
-# control is a sheet ram from the same bar, which shatters.
 const PLATING := 40.0
 const START := 90.0
 
@@ -62,7 +59,6 @@ func _checks() -> void:
 			and posture.chunks == posture.CHUNKS and posture.shatter_frame < 0 and float(result.get("dealt", 0.0)) == 0.0,
 			"result %s, chunks %d, shatter frame %d" % [result, posture.chunks, posture.shatter_frame])
 		mount.target.rigid.touching.clear()
-	# Positive control: the same bar and a ram inside a live sheet the ball entered this cycle.
 	var mount := Mount.new()
 	var driver = mount.mount_driver
 	driver.gates_opened = 3

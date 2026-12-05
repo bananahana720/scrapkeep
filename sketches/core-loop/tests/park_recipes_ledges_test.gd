@@ -1,16 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC6): the ledges family (design-v3/PARK.md section 4): cliff_dwelling_row, mesa_rim_ledge, viga_pivot.
-# (a) Each recipe ships its base GLB, a <id>-col trimesh node and the two detail shells park_recipes.gd names (_detail1,
-# _detail2); the base with its -col mesh stays inside the landform budget (8,000 triangles) and each shell inside detail (1,500).
-# (b) Convention: +Y up, the ride along +Z from the entry lip at the origin, centred on x; the -col mesh spans z 0 to the
-# recipe's length and its walkable top (the shelf) is a ledge at least 8 m deep in x.
-# (c) The harpoon targets: a ray dropped on each projecting beam of viga_pivot and of the first dwelling room hits a collider
-# at the beam's top.
-# (d) A headless roll: a ball rolling at 16 m/s (the 14 m/s cruise plus a margin) from the ground onto each recipe, placed through park_recipes.gd with its
-# row's ride_ledge fact, publishes ride_ledge, crosses the whole line, stays on the shelf, and never spends more than 0.5 s
-# under 2 m/s on the line (PARK.md section 8 dead-stop rule). Two more rolls: mesa_rim_ledge along its banked open edge (lane x 7.5)
-# and viga_pivot with a full jump (tuning jump_speed) at z 15, which must clear the beams without a dead stop.
-# Evidence limit: headless physics on the placed recipe with a bare rigid ball; no look, feel or harpoon-swing claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -23,12 +11,10 @@ const SHELL_TRIS := 1500
 const DEAD_SPEED := 2.0
 const DEAD_SECONDS := 0.5
 const START_SPEED := 16.0
-const SENSOR_STRICT := true   # KC-INT: the loader places the lip-origin GLB through its centred footprint, so the sensor covers the line
+const SENSOR_STRICT := true
 const LIP_SLACK := 1.0
-const CLIP_FLOOR := 10.0   # the plain rolls bottom out at 11.5 to 12.2 m/s (the ramp climb); the bank and jump rolls must not fall below 10
-# The bank roll drops the x check: the banked lip bends the line inward (a 22 degree slope), which is the verb; falling off (y < -0.5 on the line) and the speed floor still bind.
+const CLIP_FLOOR := 10.0
 const ROLL_FRAMES := 900
-# id: [length (z), height (y), width (x), lane x of the roll]
 const RECIPES := {
 	"cliff_dwelling_row": [60.0, 11.0, 14.0, 2.0],
 	"mesa_rim_ledge": [60.0, 7.0, 18.0, 0.0],
@@ -109,8 +95,6 @@ func _check_files(id: String) -> void:
 	base.free()
 
 
-# The test names where a GLB's entry-lip origin goes; a row's at is its footprint's centre (PARK.md:77), so the row's at is
-# that point moved by the loader's own conversion (park_recipes.gd ride_frame), turned by the row's yaw.
 func _centre(row: Dictionary) -> Dictionary:
 	var o: Vector3 = ParkRecipes.ride_frame(row)["origin"]
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -140,7 +124,6 @@ func _ground(parent: Node3D) -> void:
 func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	var ball := RigidBody3D.new()
 	ball.can_sleep = false
-	# A free ball has no drive, so it carries no damping and little friction: the roll measures the line, not the ground it starts on.
 	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	ball.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	ball.linear_damp = 0.0
@@ -159,7 +142,7 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	ball.add_child(shape)
 	ball.position = at
 	ball.linear_velocity = velocity
-	ball.angular_velocity = Vector3.UP.cross(velocity) / Tuning.RADIUS   # already rolling, so the ground costs no speed
+	ball.angular_velocity = Vector3.UP.cross(velocity) / Tuning.RADIUS
 	parent.add_child(ball)
 	return ball
 
@@ -179,7 +162,6 @@ func _check_beams() -> void:
 	await physics_frame
 	await physics_frame
 	var world := parent.get_world_3d().direct_space_state
-	# viga_pivot: four beams across the lane at y 8.6 (underside 5.8 m over the shelf, clear of a full jump), tips out over the lip; cliff_dwelling_row: room 0's lower beams.
 	for z in [11.5, 16.0, 20.5, 25.0]:
 		var hit := _ray_down(world, Vector3(4.0, 0.0, z))
 		_t.check("(c) viga_pivot beam at z %.1f takes a ray at its top" % z, not hit.is_empty() and absf(hit["position"].y - 8.88) < 0.15,
@@ -188,7 +170,6 @@ func _check_beams() -> void:
 		var hit := _ray_down(world, Vector3(200.0 - 2.8, 0.0, z))
 		_t.check("(c) cliff_dwelling_row room beam at z %.1f takes a ray at its top" % z, not hit.is_empty() and absf(hit["position"].y - 5.22) < 0.15,
 			str(hit.get("position")))
-	# The clear lane: rays down across x at a mid-shelf z hit the shelf at y 2.5 along an unbroken run of at least 8 m.
 	var mesa := _row("mesa_rim_ledge", 400.0)
 	ParkRecipes.place(mesa, parent)
 	await physics_frame
@@ -223,7 +204,6 @@ func _check_rolls() -> void:
 		runs.append({"id": id, "ball": ball, "x": i * 400.0, "length": float(s[0]), "lane": float(s[3]), "slow": 0.0, "worst": 0.0, "min": INF,
 			"off": false, "on_shelf": 0})
 		i += 1
-	# The control: viga_pivot with a 5 m wall across the lane at z 20. The dead-stop detector must read it as a stop, or it measures nothing.
 	var blocked := _row("viga_pivot", i * 400.0)
 	ParkRecipes.place(blocked, parent)
 	var wall := StaticBody3D.new()
@@ -239,7 +219,6 @@ func _check_rolls() -> void:
 	runs.append({"id": "viga_pivot (control: walled lane)", "ball": _ball(parent, Vector3(i * 400.0 + 1.0, 1.0, -45.0), Vector3(0, 0, START_SPEED)),
 		"x": i * 400.0, "length": 36.0, "lane": 1.0, "slow": 0.0, "worst": 0.0, "min": INF, "off": false, "on_shelf": 0})
 	i += 1
-	# Extra rolls: the banked lip's open edge, and a full jump under the beams.
 	var jump_speed: float = Tuning.new().f("jump_speed")
 	for e: Array in [["mesa_rim_ledge (bank lane x 7.5)", "mesa_rim_ledge", 7.5, -1.0], ["viga_pivot (full jump at z 15)", "viga_pivot", 1.0, 15.0]]:
 		var es: Array = RECIPES[e[1]]
@@ -282,8 +261,6 @@ func _check_rolls() -> void:
 		_t.check("(d) a roll along %s publishes ride_ledge" % id, near.any(func(e): return e[0] == "ride_ledge"), str(near.map(func(e): return e[0])))
 		var first := near.filter(func(e): return e[0] == "ride_ledge")
 		if RECIPES.has(id) and not first.is_empty():
-			# The fact must fire on the line (z from the entry lip), not on the approach: the sensor is centred on the row's at and the
-			# loader runs the lip-origin GLB through that footprint (park_recipes.gd ride_frame, KC-INT).
 			var first_z: float = first[0][1].z
 			var on_line := first_z >= -LIP_SLACK
 			if SENSOR_STRICT:
@@ -291,7 +268,6 @@ func _check_rolls() -> void:
 			elif not on_line:
 				print("LEDGES_SENSOR_GAP ", id, " ride_ledge first fires at row-local z ", first_z, " (before the entry lip; loader-side, see report)")
 		if r.has("jump_z"):
-			# A clip that only slows the ball (the old beam height cost it 12 m/s) is still a wall in flight, so the floor is tighter than the dead-stop rule.
 			_t.check("(d) %s: nothing clips the ball (slowest %.1f m/s, floor %.0f)" % [id, r["min"], CLIP_FLOOR], r["min"] >= CLIP_FLOOR)
 		if r.get("jump_z", -1.0) > 0.0:
 			_t.check("(d) %s: the jump happened (peak %.2f m, ball top %.2f m over the shelf) and cleared the beams" % [id, r["peak"], r["peak"] + Tuning.RADIUS - SHELF_Y],

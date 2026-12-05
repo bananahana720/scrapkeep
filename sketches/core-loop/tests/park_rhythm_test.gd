@@ -1,21 +1,5 @@
 extends SceneTree
 
-# Owner map point 3 (10 Nov 2026; map-audit section G): a stage's fights come in a rhythm, heavy then quiet then heavy,
-# never one long press. Per world 1 park, the floor line (assets/park/<map>/lines.json "floor", drop-in to landmark) is
-# walked every STEP_M and each step is heavy when it stands within HEAVY_M flat of a fight site
-# (ParkMap.fight_sites(): crew homes, event sites, the Warden's engage ring and the yard lock's ring), else quiet.
-# Read at CRUISE_MPS, a quiet strip shorter than MIN_QUIET_S between two heavy runs folds into them; then the strip must
-# switch between heavy and quiet at least MIN_SWITCHES times, and its longest heavy run must last at most MAX_HEAVY_S.
-# Start values, set before calibration. The director's timer packs are not sites (see park_breath_test.gd).
-#
-# Output: `MAPCHECK <stage> <measure> <value> pass<op><line> PASS|FAIL|OWED` for rhythm_switches and longest_heavy_s,
-# and the strip itself as a `[rhythm]` line (each heavy H or quiet q run with its seconds). OWED lists the
-# measures under the line today; the test fails if an OWED entry now meets its line (prune it) and if an unlisted one
-# is under it.
-#
-# Planted: a 1,000 m straight line whose only fights stand in its last 300 m reads one switch and fails; a line that is
-# heavy all along fails the longest-run line; two fights 60 m of quiet apart (3 s) read as one heavy run.
-
 const T := preload("res://tests/support/t.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -30,7 +14,6 @@ const MIN_QUIET_S := 5.0
 const MIN_SWITCHES := 3
 const MAX_HEAVY_S := 45.0
 
-# {"<stage> <measure>": {"value": measured, "why": "..."}}
 const OWED := {}
 
 var t := T.new("park_rhythm_test")
@@ -47,7 +30,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The floor line's points, or [] when the file has none or a waypoint names no place.
 static func floor_line(map) -> PackedVector2Array:
 	var path := ParkMap.LINES_PATH % map.title
 	var out := PackedVector2Array()
@@ -61,8 +43,6 @@ static func floor_line(map) -> PackedVector2Array:
 	return out
 
 
-# {"switches", "longest_heavy_s", "length_m", "strip", "raw"} for `line` against `sites`; raw is the strip before
-# the short quiet strips fold.
 static func rhythm(sites: Array, line: PackedVector2Array) -> Dictionary:
 	var heavy := []
 	for i in range(1, line.size()):
@@ -71,7 +51,6 @@ static func rhythm(sites: Array, line: PackedVector2Array) -> Dictionary:
 		for s in steps:
 			heavy.append(FightReach.nearest(sites, line[i - 1] + leg * (float(s) / steps)) <= HEAVY_M)
 	var raw := _runs(heavy)
-	# A quiet strip shorter than MIN_QUIET_S between two heavy runs is no breath: it folds into them. The line's ends stay.
 	var k := 0
 	while k < heavy.size():
 		var j := k
@@ -92,7 +71,6 @@ static func rhythm(sites: Array, line: PackedVector2Array) -> Dictionary:
 	return {"switches": switches, "longest_heavy_s": longest * STEP_M / CRUISE_MPS, "length_m": heavy.size() * STEP_M, "strip": _runs(heavy), "raw": raw}
 
 
-# Each heavy (H) or quiet (q) run with its seconds at cruise, as one line.
 static func _runs(heavy: Array) -> String:
 	var out := []
 	var k := 0

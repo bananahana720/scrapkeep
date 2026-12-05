@@ -11,12 +11,6 @@ const T = preload("res://tests/support/t.gd")
 var t = T.new("park_reactor_sheet_heft_test")
 var game
 
-# How many landed sheet rams break the dam Warden at a given heft (unit WT-PARK-BOT). The pilot
-# is put on the sheet's foot rolling at cruise toward the relic at every pulse, as
-# park_reactor_rhythm_test.gd does, so every cycle lands one ram and the count is the rule's.
-# A heft-1.0 ball needs ceil(3 x 2.2) = 7, the posture bands' "at least twice grown" and no
-# more; a grown ball that wore one unit of mass but still holds the grown class needs 3.
-
 class Body extends RefCounted:
 	var touching: Array = []
 	func get_colliding_bodies() -> Array: return touching
@@ -33,8 +27,6 @@ class Mount extends RefCounted:
 
 func _initialize() -> void: _run.call_deferred()
 
-# One sheet pays one ram: the ball's contacts on successive frames of one live sheet (the double
-# count seen in the fight test's traces) add no second ram's gain; the next cycle's sheet pays again.
 func _one_sheet_one_ram() -> void:
 	var mount := Mount.new()
 	var driver = mount.mount_driver

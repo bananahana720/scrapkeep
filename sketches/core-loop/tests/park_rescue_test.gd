@@ -6,18 +6,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 
-# The park table rescues Rivet and Kest (KD7 makes it the launch default): park_dam and park_pit
-# pass the schema with their rescue_rows, stage 1 (park_dam) stands Rivet's cage and stage 3
-# (park_pit) Kest's, each at its row's site with its pilot seated. Each cage stands on flat ground
-# with a flat line in along its face, and Sable rolling in on that line at cruise speed, pressing
-# E once the cage is in reach, frees it without mounting a face; that fires its quest and unlocks
-# its pilot. Every wait is counted in physics frames; none reads the wall clock.
-
 const HOLD_FRAMES := 60
 const ROLL_IN := 15.0
 const CRUISE := 14.0
-# Ground within FLAT_RING of the cage stays within FLAT_RISE of its foot; the roll-in line climbs
-# no more than LINE_GRADE per metre.
 const FLAT_RING := 4.0
 const FLAT_RISE := 0.5
 const LINE_GRADE := 0.1
@@ -70,9 +61,6 @@ func _line_grade(at: Vector2, face: Vector2) -> float:
 	return worst
 
 
-# Rolls Sable in from ROLL_IN out along the cage's face at cruise speed, coasting, and presses and
-# holds E the first frame the cage is in reach, the camera looking down the line as a player rolling
-# in would. Returns whether she ever mounted a face.
 func _roll_in(cage, face: Vector2) -> bool:
 	var dir := Vector3(-face.x, 0.0, -face.y)
 	var start: Vector3 = cage.global_position - dir * ROLL_IN

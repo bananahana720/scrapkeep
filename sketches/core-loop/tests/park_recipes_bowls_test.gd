@@ -1,18 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC3): the bowls and terraces family builds bench_coping, tailings_lip and pit_haul_ramp (design-v3/PARK.md
-# section 4, row "Bowls and terraces").
-# (a) Files: each recipe has its base GLB (render mesh plus a "<id>-col" mesh) and two detail shells, named the way
-# park_recipes.gd loads them, and each id has a registry row in the right class.
-# (b) Budgets: after import, the base is within the landform class (or its registry exception) and each shell within the
-# detail class, counted the way asset_registry_test counts (every surface of every mesh, the -col mesh included).
-# (c) Placement: park_recipes.place gives one Collider body holding the -col trimesh, draws no -col mesh, and ranges the
-# base and the shells from the landform class.
-# (d) Convention: +Y up, ride direction +Z, origin at the entry lip on the ground and centred across x, the surface falls
-# toward +Z by at least the recipe's depth, and the coping lip is a 1.5 m radius fillet measured on the collider by ray casts.
-# (e) The roll: a ball rolling at the entry along each recipe publishes the row's ride fact, reaches the far end, and its
-# speed never stays under 2 m/s for more than 0.5 s on the line (PARK.md section 8). A wall in front of a ball is the
-# control: the same detector must report a dead stop there, or the detector decided nothing.
-# Evidence limit: headless physics with a rigid sphere on the recipe trimeshes; no look, feel or Terrain3D stamp claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -29,8 +15,6 @@ const DEAD_SECONDS := 0.5
 const MAX_SECONDS := 14.0
 const COPING_R := 1.5
 
-# id: element and fact of the stage row that uses it (design-v3/park/stages/3-park_pit.md), the row size [length, height,
-# width], the least drop of the centre line from the lip to the far end, and whether it carries a coping lip fillet.
 const RECIPES := {
 	"bench_coping": {"element": "bowl", "fact": "ride_bowl", "size": [34.0, 8.0, 24.0], "drop": 7.5, "lip": true},
 	"tailings_lip": {"element": "terrace", "fact": "ride_bowl", "size": [40.0, 9.0, 28.0], "drop": 8.0, "lip": true},
@@ -59,8 +43,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The test names where a GLB's entry-lip origin goes; a row's at is its footprint's centre (PARK.md:77), so the row's at is
-# that point moved by the loader's own conversion (park_recipes.gd ride_frame), turned by the row's yaw.
 func _centre(row: Dictionary) -> Dictionary:
 	var o: Vector3 = ParkRecipes.ride_frame(row)["origin"]
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -112,8 +94,6 @@ func _check_files(entries: Dictionary) -> void:
 				and row.get("path", "") == _glb(recipe, part), str(row))
 
 
-# Triangles, vertices and draws as asset_registry_test counts them: every surface of every mesh, the undrawn -col
-# collision mesh counting toward triangles and vertices but not draws (KC-INT).
 func _measure(scene: Node) -> Dictionary:
 	var tris := 0
 	var verts := 0
@@ -179,7 +159,6 @@ func _check_place() -> void:
 	parent.free()
 
 
-# The -col faces in the GLB's own frame (origin on the entry lip), not the node's centred one.
 func _faces(node: Node3D) -> PackedVector3Array:
 	var recipe := String(node.get_meta("park_recipe"))
 	var lip: Vector3 = ParkRecipes.ride_frame(_row("f", recipe, Vector2.ZERO))["origin"]
@@ -204,7 +183,6 @@ func _ray_y(space: PhysicsDirectSpaceState3D, x: float, z: float, top := 30.0) -
 	return hit["position"].y if not hit.is_empty() else NAN
 
 
-# Circumradius of three points in the (z, y) plane; INF when they are in line.
 func _radius(a: Vector2, b: Vector2, c: Vector2) -> float:
 	var area2 := absf((b - a).cross(c - a))
 	if area2 < 0.000001:
@@ -241,7 +219,6 @@ func _check_convention() -> void:
 			"x %.2f..%.2f" % [box.position.x, box.end.x])
 		_t.check("(d) %s: starts before the lip and ends past it along +Z" % recipe, box.position.z <= -3.0 and box.end.z >= float(size[0]) - 8.0,
 			"z %.2f..%.2f" % [box.position.z, box.end.z])
-		# The far end of the centre line: a bowed or ragged crest leaves the box end past it at the edges.
 		var line_end := box.end.z
 		while is_nan(_ray_y(space, x0, line_end)) and line_end > 0.0:
 			line_end -= 0.25
@@ -266,7 +243,6 @@ func _check_convention() -> void:
 			z += 0.25
 		_t.check("(d) %s: no wall on the centre line, slope at most 45 degrees (steepest %.2f)" % [recipe, steepest], steepest <= 1.0 + 0.001 and worst_step <= 0.25 + 0.001)
 		if spec["lip"]:
-			# Coping lip: the convex stretch next to the entry is a fillet of about 1.5 m radius.
 			var best := INF
 			var zc := -1.0
 			while zc <= 4.0:
@@ -328,7 +304,6 @@ func _check_roll() -> void:
 	var publish := func(kind: String, at: Vector3) -> void: _facts.append([kind, at])
 	var lanes: Array = []
 	var i := 0
-	# The three stage rows, then the ramp again as a bank row of the bowls family (ride_bowl, the family fact).
 	var cases: Array = []
 	for recipe: String in RECIPES:
 		cases.append([recipe, RECIPES[recipe]["element"], RECIPES[recipe]["fact"]])
@@ -348,7 +323,6 @@ func _check_roll() -> void:
 		lanes.append({"name": "%s as %s" % [recipe, case[1]], "glb": glb, "x": x, "fact": case[2], "node": node, "end_z": end_z, "control": false,
 			"ball": _ball(parent, Vector3(x, Tuning.RADIUS + 0.05, START_Z), ENTRY_SPEED)})
 		i += 1
-	# The control: a 6 m wall of greybox ledge across the line, 30 m ahead of the ball.
 	var cx := (i + 1) * LANE
 	_ground(parent, cx, 60.0)
 	var wall := {"id": "wall", "element": "ledge", "at": [cx, 6.0], "y": null, "size": [4.0, 6.0, 30.0], "yaw_deg": 0.0,

@@ -6,11 +6,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Each park stage plays stingers cut from its own ACE pack (tools/ace/cut_stingers.py). The
-# synth row is the fallback when a stage has no file for a cue.
-
 var _t := T.new("park_stinger_test")
-# The Highdraft's Mind cues are never cut from its pack, so every pilot hears its own motif quoted.
 const MIND_CUES := ["riser_mind_quote", "drop_mind_wrong"]
 
 
@@ -28,7 +24,6 @@ func _initialize() -> void:
 		for cue in cues:
 			var row := MusicRows.cue(cue, {"stage": zone, "theme": 0, "ancient": "reactor", "motif": "sable"})
 			if zone.begins_with("3") and cue in MIND_CUES:
-				# No file: the engine's pilot-aware Mind quote plays (tools/ace/highdraft_stingers.py).
 				_t.check("%s %s has no cut file" % [zone, cue], not SfxBank.file_exists(SfxBank.stinger_id(zone, cue)))
 				_t.check("%s %s plays the synth Mind quote" % [zone, cue], not row.get("stinger", false))
 				continue
@@ -74,12 +69,10 @@ func _fallback_checks() -> void:
 		missing_stage["stage"] = "9-9"
 		_t.eq("a stage with no files falls back to the synth row for %s" % cue, MusicRows.cue(cue, missing_stage), plain)
 		_t.check("%s synth fallback has notes" % cue, plain.has("notes") and not plain.has("stinger"))
-	# A real stage with no file for this cue: stage 1-1's park never lands drop_impact.
 	var no_file := options.duplicate()
 	no_file["stage"] = "1-1"
 	_t.check("1-1 has no drop_impact file", not SfxBank.file_exists(SfxBank.stinger_id("1-1", "drop_impact")))
 	_t.eq("1-1 drop_impact is the synth row", MusicRows.cue("drop_impact", no_file), MusicRows.cue("drop_impact", options))
-	# #83 gave the Highdraft its own boiler, so drop_boiler's synth row is no longer drop_industrial's.
 	var boiler := MusicRows.cue("drop_boiler", options)
 	_t.check("drop_boiler without a stage is its own boiler_burst synth row",
 		boiler.get("sound") == "boiler_burst" and boiler != MusicRows.cue("drop_industrial", options))
@@ -125,9 +118,6 @@ func _riser_landing_checks() -> void:
 		_t.eq("lead %d: the rendered riser length is the action length" % lead, buf.size(), int(file.length))
 
 
-# A cell whose warm task is still queued or rendering when its beat comes renders on the spot: at the
-# Warden's engage the next stage's preparation held a park cue's warm for 1 s on the cloud, and the
-# beat waited on it (scrapkeep#241, the 4080 stage 1 spikes).
 func _unfinished_warm_checks() -> void:
 	var options := {"stage": "1-1", "theme": 0, "ancient": "reactor", "motif": "sable"}
 	var e = MusicEngine.new()
@@ -142,7 +132,6 @@ func _unfinished_warm_checks() -> void:
 	var plain = MusicEngine.new()
 	plain.band_muted = true
 	var want: PackedFloat32Array = plain.park_cue_samples(cell, 0)
-	# The held warm finishes only when released below, so a render that waited on it would never return.
 	var gate := Semaphore.new()
 	var held := WorkerThreadPool.add_task(func(): gate.wait(), true, "park_stinger_test held warm")
 	e._park_pcm.clear()
@@ -156,8 +145,6 @@ func _unfinished_warm_checks() -> void:
 	MusicEngine.settle_stingers()
 
 
-# A cell booked ahead whose worker is still rendering at its beat waits for it like a late cell (the crown's
-# spire telegraph held a frame 300 ms on the cloud, scrapkeep#241), then plays from where it would be by now.
 func _late_cell_checks() -> void:
 	var options := {"stage": "1-1", "theme": 0, "ancient": "reactor", "motif": "sable"}
 	var e = MusicEngine.new()
@@ -202,8 +189,6 @@ func _late_cell_checks() -> void:
 		str(log))
 
 
-# A stage's riser files are decoded on a worker at entry (audio._warm_park_risers): the dam's first
-# fleet call read its riser's length on the announcing frame, 27-30 ms frames on the 4080.
 func _riser_warm_checks() -> void:
 	var id := SfxBank.stinger_id("1-2", "riser_fleet")
 	_t.check("the flume's fleet riser is not decoded before the warm", not SfxBank._cache_has(SfxBank._samples, id))

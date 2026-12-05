@@ -6,7 +6,6 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const T := preload("res://tests/support/t.gd")
 const PURPOSES := ["fight", "rest", "route", "landmark", "reward", "hub"]
-# The eight places the map audit found without a purpose. Each witness is an authored park row.
 const WITNESSES := {
 	"park_dam": {"slickrock_domes": "slickrock_domes", "top_shelf_deck": "top_shelf", "corkscrew_slot": "corkscrew_slot", "east_rim_bench": "east_rim"},
 	"park_flume": {"main_canal": "canal_fields", "weir_deck": "weir_mesa", "bench_run_wash": "bench_run", "lower_gorge": "lower_gorge"},

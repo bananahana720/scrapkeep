@@ -1,18 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC5): the flooded-cavern family of design-v3/PARK.md section 4: cenote_pool, flooded_shaft, cavern_shell.
-# Written red first (before tools/blender/park/caverns.py and the GLBs exist), then built to pass.
-# (a) Files: each recipe has its base GLB and the two detail shells park_recipes.paths names.
-# (b) The base scene: one "<recipe>-col" mesh, at most two drawn meshes, a "Water" mesh, no light, Anchor.NN nodes
-# with no gap over the harpoon's 45 m rope range (tuning.gd rope range) along the line.
-# (c) Placed through park_recipes.place: no greybox stand-in, every collider shape a trimesh, the row's ride sensor on.
-# (d) Pool depth: rays from each water vertex down to the placed collider give a depth of at most 1.2 m (PARK.md:294) and
-# at least 0.4 m, and the water sheet is flat. Positive control: a 3 m pit fails the same measure.
-# (e) A headless roll (a RigidBody3D with the game ball's damping, friction, bounce and 0.3 m/s^2 rolling resistance) along
-# each recipe from a 14 m/s approach publishes ride_drop, reaches the far end, and never drops under 2 m/s for more than
-# 0.5 s (the dead-stop rule, PARK.md section 8). Pool drop: a ball landing in the pool at 10 m/s planar leaves it by its
-# own speed. Positive control: a 4 m box pit holds the ball under 2 m/s for over 0.5 s and the detector says so.
-# Evidence limit: headless Jolt physics on a RigidBody3D that copies the ball's settings, not rigid_ball.gd's own
-# integrator; no look, feel or sound claim. The look comes from the blind pairs under artifacts/local/alpha/push/w13.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -20,8 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Row size is [length along +z, height, width] (park_schema.gd); the recipe's nominal size matches the stage rows
-# (west_cenote 70 x 20 x 60; west_gallery_1 190 x 16 x 30; the flooded shaft has no row yet, so its nominal is set here).
 const RECIPES := {
 	"cenote_pool": {"size": [70.0, 20.0, 60.0], "anchors": 6},
 	"flooded_shaft": {"size": [80.0, 24.0, 16.0], "anchors": 5},
@@ -76,8 +60,6 @@ func _row(id: String, at: Vector2) -> Dictionary:
 		"ride_fact": "ride_drop", "recipe": id, "budget": "park_large"}
 
 
-# --- (a) ---------------------------------------------------------------------------------------------------------
-
 func _check_files(id: String) -> void:
 	var p := ParkRecipes.paths(id, "park_large")
 	_t.check("(a) %s base GLB exists" % id, ResourceLoader.exists(p["base"]), p["base"])
@@ -86,8 +68,6 @@ func _check_files(id: String) -> void:
 	_t.check("(a) %s is a caverns row of park_recipes" % id, ParkRecipes.ROWS.get(id, {}).get("family", "") == "caverns"
 		and ParkRecipes.ROWS[id]["budget"] == "park_large")
 
-
-# --- (b) ---------------------------------------------------------------------------------------------------------
 
 func _load_scene(path: String) -> Node:
 	if not ResourceLoader.exists(path):
@@ -132,13 +112,10 @@ func _scene_z(n: Node3D, top: Node) -> float:
 	return xf.origin.z
 
 
-# --- (c) ---------------------------------------------------------------------------------------------------------
-
 func _place_all(world: Node3D) -> Dictionary:
 	var out := {}
 	var i := 0
 	for id in RECIPES:
-		# The row's at is the footprint's centre (PARK.md:77), so the entry lip lands at z 0 and the ride runs z 0 .. L.
 		var half: float = float(RECIPES[id]["size"][0]) * 0.5
 		out[id] = ParkRecipes.place(_row(id, Vector2(i * SPACING, half)), world, Callable(), func(kind: String, at: Vector3) -> void: _facts.append([kind, at]))
 		i += 1
@@ -163,9 +140,6 @@ func _check_placed(id: String, node: Node3D) -> void:
 	_t.check("(c) %s has a ride sensor" % id, node.find_child("Ride", true, false) != null)
 
 
-# The harpoon bites what a world-layer ray hits (augments.gd _hook_ray, intersect_ray on WORLD_MASK); the placed node
-# copies no Anchor empty, so each anchor must stand in the -col soup. A ray from the lane, 5 m under and 6 m before an
-# anchor eye, must stop within 1 m of the eye, not run on to the roof.
 const BITE_TOLERANCE_M := 1.0
 
 func _check_bites(id: String, node: Node3D) -> void:
@@ -198,9 +172,6 @@ func _check_bites(id: String, node: Node3D) -> void:
 		count > 0 and missed.is_empty(), str(missed))
 
 
-# --- (d) ---------------------------------------------------------------------------------------------------------
-
-# Down-rays from just above each water vertex to the collider below: [depths], and the water's y spread.
 func _pool_depths(node: Node3D, water: MeshInstance3D) -> Dictionary:
 	var space := root.get_world_3d().direct_space_state
 	var arrays := water.mesh.surface_get_arrays(0)
@@ -235,7 +206,6 @@ func _check_pool(id: String, node: Node3D) -> void:
 	_t.check("(d) %s pool is at least 0.4 m deep" % id, deepest >= POOL_MIN_M, "deepest %.3f m" % deepest)
 
 
-# A pit or ramp as a trimesh body from triangles (the controls below).
 func _trimesh_body(parent: Node3D, tris: PackedVector3Array) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = 0
@@ -250,12 +220,10 @@ func _trimesh_body(parent: Node3D, tris: PackedVector3Array) -> StaticBody3D:
 	return body
 
 
-# Godot's front face is clockwise, so a quad given counter-clockwise from its visible side is emitted reversed.
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> PackedVector3Array:
 	return PackedVector3Array([a, c, b, a, d, c])
 
 
-# A pit floor at y=-depth between z0 and z1 with vertical walls up to y=0, floor wide in x.
 func _pit(parent: Node3D, at: Vector3, depth: float, z0: float, z1: float, half: float) -> StaticBody3D:
 	var f := PackedVector3Array()
 	f.append_array(_quad(Vector3(-half, -depth, z0), Vector3(-half, -depth, z1), Vector3(half, -depth, z1), Vector3(half, -depth, z0)))
@@ -269,7 +237,6 @@ func _pit(parent: Node3D, at: Vector3, depth: float, z0: float, z1: float, half:
 
 
 func _check_controls(world: Node3D) -> void:
-	# Depth control: a 3 m pit with water at its rim reads 3 m, so the 1.2 m check can fail.
 	var pit := _pit(world, Vector3(-5000, 0, 0), 3.0, 0.0, 20.0, 8.0)
 	var water := MeshInstance3D.new()
 	var st := SurfaceTool.new()
@@ -284,7 +251,6 @@ func _check_controls(world: Node3D) -> void:
 	var deepest: float = deep["depths"].max() if not deep["depths"].is_empty() else -1.0
 	_t.check("(d) control: the depth measure reads a 3 m pit as 3 m", absf(deepest - 3.0) < 0.05, "%.3f" % deepest)
 	_t.check("(d) control: a 3 m pit fails the 1.2 m limit", deepest > POOL_MAX_M)
-	# Dead-stop control: a ball dropped into a 4 m box pit at 6 m/s stays under 2 m/s planar for over 0.5 s.
 	var pit2 := _pit(world, Vector3(-6000, 0, 0), 4.0, 0.0, 6.0, 8.0)
 	var ball := _ball(world, pit2.position + Vector3(0, 1.2, 2.0), Vector3(0, 0, 6))
 	var tracker := {"run": 0, "worst": 0, "frames": 0}
@@ -296,8 +262,6 @@ func _check_controls(world: Node3D) -> void:
 	_t.check("(e) control: the detector flags a ball held in a 4 m pit", worst > DEAD_SECONDS, "worst %.2f s" % worst)
 	ball.queue_free()
 
-
-# --- (e) ---------------------------------------------------------------------------------------------------------
 
 func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	var ball := RigidBody3D.new()
@@ -326,19 +290,16 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	ball.add_child(shape)
 	ball.position = at
 	ball.linear_velocity = velocity
-	# Thrown rolling: a ball given only linear speed spends 2/7 of it spinning up on the floor.
 	ball.angular_velocity = Vector3(velocity.z, 0, -velocity.x) / Tuning.RADIUS
 	parent.add_child(ball)
 	return ball
 
 
-# The game ball pays rolling_resistance (0.3 m/s^2) while grounded and nothing else on the ground (rigid_ball.gd).
 func _resist(ball: RigidBody3D) -> void:
 	if ball.get_colliding_bodies().size() > 0 and ball.linear_velocity.length() > 0.1:
 		ball.apply_central_force(-ball.linear_velocity.normalized() * ROLLING_RESISTANCE * ball.mass)
 
 
-# tracker: run = consecutive frames under DEAD_SPEED, worst = the longest run, frames = frames tracked.
 func _track(ball: RigidBody3D, tracker: Dictionary, active: bool) -> void:
 	if not active:
 		return
@@ -364,9 +325,6 @@ func _check_rolls(world: Node3D, placed: Dictionary) -> void:
 			i += 1
 			continue
 		var x0 := node.position.x
-		# An approach plank on the ground before the lip, so the ball arrives rolling at y 0.
-		# The ride sensor is centred on the row's at (z L/2), so it spans z 0 .. L, the piece itself; the plank starts the ball
-		# before z 0, outside the sensor, so the fact comes from the sensor's own entry at the lip, not from the spawn.
 		var lead := maxf(APPROACH_M, length * 0.5 + SENSOR_LEAD_M)
 		var plank := PackedVector3Array()
 		plank.append_array(_quad(Vector3(-width * 0.5, 0, -lead), Vector3(-width * 0.5, 0, 0.01), Vector3(width * 0.5, 0, 0.01), Vector3(width * 0.5, 0, -lead)))
@@ -413,7 +371,6 @@ func _check_rolls(world: Node3D, placed: Dictionary) -> void:
 	await _check_pool_drop(world, placed)
 
 
-# A ball landing in each pool at 10 m/s planar leaves the pool's far edge by its own speed, with no extra push.
 func _check_pool_drop(world: Node3D, placed: Dictionary) -> void:
 	var drops := {}
 	for id in RECIPES:

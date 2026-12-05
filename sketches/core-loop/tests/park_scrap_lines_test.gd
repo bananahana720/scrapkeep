@@ -1,23 +1,5 @@
 extends SceneTree
 
-# Owner map point 10b (map-audit section G, unit 5): scrap lies on the skill lines. Read from the park file, its
-# lines.json, the bake and the baked stage graph only; no scene boots. Per world 1 park (the dam and the flume):
-#
-#   on_lines (pass >= SHARE_MIN): the share of the scrap trail's pieces that stand within REACH_M of plan distance of
-#     a skill mark. A mark is
-#       a ride end   either end of a ride edge of the graph (a kicker, a launcher, a cable, a lift, a rail: the
-#                    take-off and the landing are where the skill is);
-#       a drop       a ground edge of the graph walkable one way only (a ledge) whose ends differ by DROP_M or more,
-#                    read as the segment between its ends.
-#   The pieces are the ones the game lays (scrap_field.gd trail_spots over park_map.gd scrap_trail), on the park's
-#   baked ground with its holes (park_props.gd world_for); the game reads terrain.height, which adds event overlays.
-#
-# Output, one line per stage: `MAPCHECK <stage> scrap_on_lines <value> pass>=<line> PASS|FAIL`, plus `report INFO`
-# lines naming the marks the pieces stand by, so a lines.json edit can be aimed.
-#
-# Planted: all scrap on flat ground. The same measure over the dam's trail, with the graph's heights flattened to
-# one value and its ride edges taken away, reads 0 and fails.
-
 const T := preload("res://tests/support/t.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -72,8 +54,6 @@ func _node_heights(g) -> PackedFloat32Array:
 	return ys
 
 
-# The skill marks of a graph over a height array (one value a node): [{"a": Vector2, "b": Vector2, "ride": row id or
-# ""}]. A ride end is a zero-length mark; with_rides false leaves the rides out.
 static func marks(g, ys: PackedFloat32Array, with_rides: bool) -> Array:
 	var out := []
 	var seen := {}
@@ -104,8 +84,6 @@ static func _walks(g, a: int, b: int) -> bool:
 	return false
 
 
-# {share, near, by_ride, rides}: the pieces within REACH_M of a mark, those of them by a ride end, and the ride rows
-# they stand by.
 static func measure(pieces: Array[Vector3], marks_list: Array) -> Dictionary:
 	var near := 0
 	var by_ride := 0

@@ -1,13 +1,9 @@
 # smoke: solo timeout=360s (paired 1,000-stage graph sweeps)
 extends SceneTree
 
-# SQ15: closures remove real navigation edges and place KC0 greybox solids from the same
-# socket record. The paired lab varies landform dimensions and fixed connector masks, using
-# SQ13's node membership and zone crossings. No authored park file is changed.
 const T := preload("res://tests/support/t.gd")
 const MODULE := "res://src/world/park/sockets.gd"
 const Recipes := preload("res://src/world/park/park_recipes.gd")
-# 2026-10-12: round 2 fixtures raise EXPECTED_CHECKS from 41 to 89.
 const EXPECTED_CHECKS := 89
 var t := T.new("park_sockets_test")
 
@@ -284,8 +280,6 @@ func _route_zone_control(sockets: GDScript) -> void:
 func _shortest_control(sockets: GDScript) -> void:
 	var layout: Dictionary = sockets.template(17)
 	var graph = layout["graph"]
-	# The authored waymark line follows the upper lane. The canonical shortest path
-	# drops to the unflagged lower lane first; either lane costs the same total distance.
 	for node in graph.node_count():
 		if graph.pz[node] == 0:
 			graph.node_flags[node] &= ~sockets.Graph.LINE

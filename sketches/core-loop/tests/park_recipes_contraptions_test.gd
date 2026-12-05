@@ -1,16 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC9): the six contraption skins (design-v3/PARK.md section 4, contraption_rows `recipe`; unit notes: GLBs under
-# assets/models/park/contraptions/, recipes under tools/blender/park/contraptions/).
-# (a) Files: each recipe id ships <id>.glb, <id>_detail1.glb and <id>_detail2.glb (the trebuchet also its arm); each loads, holds
-#     meshes and no light, no -col mesh (a contraption keeps its primitive collider), and wears the enamel slot only.
-# (b) Budget: every GLB is inside its class in assets/asset_budgets.json (triangles, vertices, draws). Base class by size.
-# (c) Convention: +Y up, +Z the aim, origin at the contraption's code anchor; the gauge face stays clear of the needle, the lift
-#     deck top is the collider top, the barge floor is y 1.0, the geyser collar stays inside the ring, and the trebuchet frame
-#     stays out of the arm's swing.
-# (d) The draw path: a contraption row with a recipe draws its GLB views (tagged with meta contraption_recipe), a row without
-#     draws the primitive it draws today, a recipe whose GLB is missing falls back to the primitive; colliders, positions and
-#     animation are the same either way over 4.5 s (behaviour unchanged).
-# Evidence limit: headless geometry and node checks; no look, feel or ride claim (the ride facts are untouched).
 
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -21,7 +9,6 @@ const META := "contraption_recipe"
 const META_ID := "contraption_id"
 const BUDGETS := "res://assets/asset_budgets.json"
 const EPS := 0.06
-# recipe id -> [base class, extra base GLBs]
 const RECIPES := {
 	"gauge": ["detail", []],
 	"geyser_vent": ["detail", []],
@@ -76,7 +63,6 @@ func _xf(node: Node3D, top: Node) -> Transform3D:
 	return xf
 
 
-# Every vertex of every mesh in the scene, in the scene's space.
 func _points(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for m: MeshInstance3D in _meshes(scene):
@@ -146,8 +132,6 @@ func _pts(file: String) -> PackedVector3Array:
 
 
 func _check_convention() -> void:
-	# Gauge: stands on the ground under the post; the face centre is (0, 3.4, 0); nothing inside the needle's reach
-	# (radius 1.0 round the face centre) rises past z 0.09, where the code needle starts at 0.095.
 	var gauge := _box("gauge")
 	_t.check("(c) gauge stands on y 0, 4.5 to 4.9 tall, centred in x", absf(gauge.position.y) < EPS and gauge.end.y > 4.5
 		and gauge.end.y < 4.9 and absf(gauge.get_center().x) < 0.1, str(gauge))
@@ -158,8 +142,6 @@ func _check_convention() -> void:
 		if Vector2(p.x, p.y - 3.4).length() < 1.0 and p.z > 0.09:
 			clear = false
 	_t.check("(c) gauge face leaves the needle's reach clear", any and clear)
-	# Geyser: the origin is the mouth, the ground at y -1; the collar stays inside the ring's inner radius 2.9 and under the
-	# ring's tube, and the steam column's base (radius 1.6) is not capped.
 	var geyser := _pts("geyser_vent")
 	var rmax := 0.0
 	var hmax := -INF
@@ -173,11 +155,9 @@ func _check_convention() -> void:
 			capped = true
 	_t.check("(c) geyser vent: ground at y -1, collar inside the ring, column mouth open", not geyser.is_empty()
 		and absf(hmin + 1.0) < EPS and rmax <= 2.9 and hmax <= 3.0 and not capped, "r %s, y %s..%s, capped %s" % [rmax, hmin, hmax, capped])
-	# Lift: the origin is the plate's centre; the deck top is the collider top (y +0.5) and nothing rises past it; radius 4.5.
 	var lift := _box("lift_platform")
 	_t.check("(c) lift deck top is the collider top, radius 4.5", absf(lift.end.y - 0.5) < 0.02 and absf(lift.size.x - 9.0) < 0.3
 		and absf(lift.size.z - 9.0) < 0.3 and absf(lift.get_center().x) < 0.1, str(lift))
-	# Barge: the origin is the collider's centre; the floor is flat at y 1.0 under the ball and the hull hangs to -3.6.
 	var barge := _pts("barge")
 	var floor_ok := false
 	var low := INF
@@ -190,12 +170,9 @@ func _check_convention() -> void:
 	var barge_box := _aabb(barge) if not barge.is_empty() else AABB()
 	_t.check("(c) barge floor at y 1.0, hull to -3.6, wall under 2.2, 14 to 16 m square", floor_ok and absf(low + 3.6) < 0.2 and high <= 2.2
 		and barge_box.size.x >= 14.0 and barge_box.size.x <= 16.0 and barge_box.size.z >= 14.0 and barge_box.size.z <= 16.0, str(barge_box))
-	# Cannon: the origin is the mouth (ground at y -1); pad on the ground, barrel up and forward, symmetric in x.
 	var cannon := _box("cannon")
 	_t.check("(c) cannon: ground at y -1, barrel rises past y 4, centred in x, muzzle forward of the pad", absf(cannon.position.y + 1.0) < EPS
 		and cannon.end.y > 4.0 and absf(cannon.get_center().x) < 0.2 and cannon.end.z > -4.0 and cannon.position.z < -6.0, str(cannon))
-	# Trebuchet: the frame is the pair of posts at z -6, x +-3, ground at y -1, tops at y 11; the arm is centred on its pivot,
-	# the throwing end at -z, 20 m long. Nothing of the frame stands in the arm's swing round the pivot (0, 10.5, -6).
 	var frame := _box("trebuchet")
 	_t.check("(c) trebuchet frame: ground at y -1, top at 11, 6 to 8 m wide", absf(frame.position.y + 1.0) < EPS and absf(frame.end.y - 11.0) < 0.4
 		and frame.size.x >= 6.0 and frame.size.x <= 8.0, str(frame))
@@ -217,8 +194,6 @@ func _check_convention() -> void:
 			_t.check("(c) %s%s stays inside the base's bounds grown by 0.3" % [recipe, suffix], shell.size != Vector3.ZERO
 				and base.grow(0.3).encloses(shell), "%s vs %s" % [shell, base])
 
-
-# ---- the draw path ----
 
 func _ground(x: float, z: float, lift := 0.0) -> Vector3:
 	return Vector3(x, 5.0 + lift, z)
@@ -293,7 +268,6 @@ func _check_draw_path() -> void:
 		_t.check("(d) %s draws no recipe view" % id, c.find_children("*", "MeshInstance3D", true, false).filter(
 			func(v): return v.has_meta(META_ID) and v.get_meta(META_ID) == id).is_empty())
 	_t.check("(d) the twin without recipes draws no recipe view at all", _tagged(twin).is_empty())
-	# The GLB's +Z is the launcher's aim: a cannon aimed along +x stands with its pad (the GLB's -z side) to the west of the mouth.
 	var east := _views(c, "cannon_east", "cannon")
 	var box := AABB()
 	for k in east.size():
@@ -302,13 +276,11 @@ func _check_draw_path() -> void:
 		box = b if k == 0 else box.merge(b)
 	_t.check("(d) a cannon aimed along +x lies west of its mouth, centred on the aim line", not east.is_empty() and box.get_center().x < 900.0 - 3.0
 		and absf(box.get_center().z) < 1.0, str(box))
-	# The primitive stays for the row without a recipe and goes for the row with one.
 	_t.check("(d) cannon_plain keeps its cylinder barrel", _primitive_count(c, "cannon_plain", "CylinderMesh") == 1)
 	_t.check("(d) cannon_skin drops the cylinder barrel", _primitive_count(c, "cannon_skin", "CylinderMesh") == 0)
 	_t.check("(d) trebuchet_plain keeps its box posts and arm", _primitive_count(c, "trebuchet_plain", "BoxMesh") == 3)
 	_t.check("(d) trebuchet_skin drops the box posts and arm", _primitive_count(c, "trebuchet_skin", "BoxMesh") == 0)
 	_t.check("(d) the trebuchet arm is still posed by the code", c.launchers[3]["arm"] != null and c.launchers[2]["arm"] != null)
-	# Behaviour unchanged: same colliders, same positions, same animation over 4.5 s.
 	var same_bodies := true
 	for list in ["barges", "lifts"]:
 		for i in c.get(list).size():
@@ -339,7 +311,6 @@ func _check_draw_path() -> void:
 				poses_match = poses_match and arm_a.basis.is_equal_approx(arm_b.basis)
 	_t.check("(d) 4.5 s of steps give the same facts", facts_match)
 	_t.check("(d) 4.5 s of steps give the same barge, lift and arm poses", poses_match)
-	# A recipe whose GLB is missing draws the primitive.
 	var missing = _specs(false)
 	for spec: Dictionary in missing:
 		if spec["id"] == "cannon_skin":

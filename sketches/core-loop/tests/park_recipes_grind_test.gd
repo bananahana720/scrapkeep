@@ -1,17 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC2): the grind-line family of the park recipes (design-v3/PARK.md section 4): canal_lip, flume_span,
-# penstock_run and pipeline_rail, each a GLB under assets/models/park/ built by tools/blender/park/grind.py.
-# (a) Files: each recipe has a base GLB with a "<id>-col" mesh and a rail line, and two detail shells; no light node.
-# (b) The rail line is data the GLB carries: nodes "<id>-rail_00", "<id>-rail_01", ... (empties) in ride order. They run
-# down +Z from the entry (z 0) for at least 90 percent of the recipe length, and each lies on the collider's rideable top.
-# (c) Placed through park_recipes.gd, the -col mesh is the one trimesh on the node's body and is never drawn.
-# (d) The harpoon bites the piece: a ray from the beam side through Augments.grapple_target (the harpoon's own rule, walkable
-# ground refused) takes a steep face of the collider; the same ray aimed straight down at the walkable top is refused.
-# (e) The ride: RideRail.line segments chained along the rail line from the bite's nearest rail point to its end carry the ball
-# end to end, never under the speed floor, and the ride fact ride_grapple_line is a WORLD_ROWS row.
-# (f) A headless roll: a ball set rolling along each piece's rideable top publishes ride_grapple_line through the row's
-# sensor, advances down the line, and never holds under 2 m/s for more than 0.5 s (PARK.md section 8, the dead-stop rule).
-# Evidence limit: headless physics on the baked collider and the rail maths; no render, no player input, no feel claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -79,7 +66,6 @@ func _path(id: String, part: String) -> String:
 	return ParkRecipes.paths(id, "landform")[part] if part == "base" else ParkRecipes.paths(id, "landform")["shells"][int(part)]
 
 
-# (a) the three GLBs exist, the base carries a -col mesh and the rail empties, and nothing is a light.
 func _check_files(id: String) -> bool:
 	var ok := true
 	for part in ["base", "0", "1"]:
@@ -107,7 +93,6 @@ func _scene(path: String) -> Node:
 	return (load(path) as PackedScene).instantiate()
 
 
-# The rail line: the GLB's "<id>-rail_NN" nodes in numeric order, as points in the recipe's own space.
 func _rail_points(id: String) -> PackedVector3Array:
 	var scene := _scene(_path(id, "base"))
 	var named := {}
@@ -122,7 +107,6 @@ func _rail_points(id: String) -> PackedVector3Array:
 	return out
 
 
-# (b) the rail line.
 func _check_rail(id: String) -> PackedVector3Array:
 	var pts := _rail_points(id)
 	var length := float(RECIPES[id]["size"][0])
@@ -156,13 +140,11 @@ func _place(id: String, parent: Node3D, slot: int) -> Node3D:
 	return ParkRecipes.place(_row(id, slot), parent, Callable(), publish)
 
 
-# The GLB's origin in the world: its entry lip, half a length behind the row's centred at (park_recipes.gd ride_frame).
 func _origin(node: Node3D) -> Vector3:
 	var recipe := String(node.get_meta("park_recipe"))
 	return node.global_transform * (ParkRecipes.ride_frame(_row(recipe, 0))["origin"] as Vector3)
 
 
-# (c) placed through park_recipes.gd.
 func _check_placed(id: String, node: Node3D) -> void:
 	if not _t.check("(c) %s: places as a GLB recipe" % id, node != null and node.find_children("Greybox", "MeshInstance3D", true, false).is_empty()):
 		return
@@ -185,7 +167,6 @@ func _ray_down(point: Vector3) -> Dictionary:
 	return _space().intersect_ray(q)
 
 
-# (b) continued: every rail point lies on a walkable top of the collider.
 func _check_rail_on_top(id: String, pts: PackedVector3Array, node: Node3D) -> void:
 	if node == null or pts.size() < 3:
 		return
@@ -203,7 +184,6 @@ func _check_rail_on_top(id: String, pts: PackedVector3Array, node: Node3D) -> vo
 	_t.check("(b) %s: the rail top is walkable ground, so the roll can use it" % id, steep == 0, "%d steep points" % steep)
 
 
-# The beam side of the piece, aimed across it at half its height.
 func _side_shot(id: String, node: Node3D, rail: PackedVector3Array) -> Dictionary:
 	var mid := rail[rail.size() / 2]
 	var height: float = RECIPES[id]["size"][1]
@@ -211,7 +191,6 @@ func _side_shot(id: String, node: Node3D, rail: PackedVector3Array) -> Dictionar
 	return {"from": from, "forward": Vector3.RIGHT}
 
 
-# (d) the bite and (e) the ride.
 func _check_bite_and_ride(id: String, rail: PackedVector3Array, node: Node3D) -> void:
 	if node == null or rail.size() < 3:
 		return
@@ -227,12 +206,10 @@ func _check_bite_and_ride(id: String, rail: PackedVector3Array, node: Node3D) ->
 	var local := point - _origin(node)
 	_t.check("(d) %s: the bite lands on the piece's own footprint" % id, absf(local.x) <= RECIPES[id]["size"][2] and local.z >= 0.0 and local.z <= RECIPES[id]["size"][0],
 		str(local))
-	# The control: the same rule aimed straight down at the walkable top refuses it.
 	var top := _origin(node) + rail[rail.size() / 2]
 	var down := Augments.grapple_target(_space(), top + Vector3.UP * 5.0, Vector3.DOWN, top + Vector3.UP * 5.0, REACH, 0.0,
 		Augments.WORLD_MASK | Augments.ENEMY_MASK, false)
 	_t.check("(d) %s: aimed straight down at the walkable top the harpoon is refused" % id, down.get("state", Augments.AIM_NONE) == Augments.AIM_NONE, str(down))
-	# The ride: from the rail point nearest the bite to the rail's end.
 	var entry := 0
 	var best := INF
 	for k in rail.size():
@@ -277,7 +254,6 @@ func _check_bite_and_ride(id: String, rail: PackedVector3Array, node: Node3D) ->
 		ride_time > 0.5 and absf(ride_time - _flat(rail, entry) / RIDE_FLOOR) < 0.1 * float(legs), "%.2f s" % ride_time)
 
 
-# The rail's height at depth z, interpolated between its points.
 func _rail_y(rail: PackedVector3Array, z: float) -> float:
 	for k in range(1, rail.size()):
 		if z <= rail[k].z:
@@ -285,7 +261,6 @@ func _rail_y(rail: PackedVector3Array, z: float) -> float:
 	return rail[rail.size() - 1].y
 
 
-# Planar length of the rail from point `from` to its end.
 func _flat(rail: PackedVector3Array, from: int) -> float:
 	var out := 0.0
 	for k in range(from + 1, rail.size()):
@@ -313,7 +288,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	return ball
 
 
-# (f) a roll along each piece's rideable top.
 func _check_roll(ids: Array, rails: Dictionary, placed: Dictionary) -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
