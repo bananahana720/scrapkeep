@@ -22,6 +22,7 @@ import {
   coveredFiles,
   findJar,
   parseTlc,
+  produce,
   syncCommit,
   timedOut,
 } from "./model-receipts.mjs";
@@ -758,5 +759,38 @@ test("every .tla spec has an executable make-*-configs.sh generator", () => {
     const full = path.join(modelsDir, generator);
     const mode = statSync(full).mode;
     assert.ok((mode & 0o111) !== 0, `${generator} must exist and be executable for ${spec}`);
+  }
+});
+
+test("produce refuses a coverage page that names no covered source file above its Sync history heading", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "model-receipts-empty-covered-"));
+  try {
+    const coverage = path.join(
+      tmp,
+      ".agents",
+      "skills",
+      "scrapkeep-verify-formal",
+      "references",
+      "coverage.md",
+    );
+    mkdirSync(path.dirname(coverage), { recursive: true });
+    writeFileSync(
+      coverage,
+      "No source path here.\n\n## Sync history\n\n- `sketches/core-loop/src/core/flow.gd` synced at `abc1234`\n",
+    );
+    assert.throws(
+      () =>
+        produce("run-always-ends", {
+          root: tmp,
+          head: "h",
+          java: "/nonexistent",
+          jar: "x",
+          workers: 1,
+          minutes: 1,
+        }),
+      /references\/coverage\.md names no sketches\/core-loop\/src\/ file/,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

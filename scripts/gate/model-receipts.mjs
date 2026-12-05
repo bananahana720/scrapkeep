@@ -530,12 +530,17 @@ export function produce(id, { root, head, java, jar, workers, minutes, log = () 
   const row = ROWS[id];
   const models = join(root, SKILL, "models");
   const page = readFileSync(join(root, SKILL, row.coverage), "utf8");
+  const covered = coveredFiles(page);
+  if (covered.length === 0)
+    throw new Error(
+      `model-receipts: ${SKILL}/${row.coverage} names no ${SRC}/ file above its ## Sync history heading`,
+    );
   const sync = syncCommit(page);
   const files =
     sync === null
       ? []
       : nulSeparated(
-          git(["diff", "--name-only", "-z", sync, "--", ...coveredFiles(page)], {
+          git(["diff", "--name-only", "-z", sync, "--", ...covered], {
             cwd: root,
             trim: false,
           }),
