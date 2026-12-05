@@ -15,6 +15,7 @@ const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
 const Device := preload("res://src/world/device.gd")
+const T := preload("res://tests/support/t.gd")
 
 class ErrorLog extends Logger:
 	var errors := 0
@@ -32,7 +33,7 @@ class ErrorLog extends Logger:
 
 var game
 var error_log := ErrorLog.new()
-var failures: Array[String] = []
+var _t := T.new()
 var totals := {"white": 0, "greybox": 0, "striped": 0, "solid_box": 0}
 var offenders := {}
 var scanned_stages := 0
@@ -40,14 +41,9 @@ var scanned_bosses := 0
 
 
 func _initialize() -> void:
+	_t.suite = get_script().resource_path.get_file().get_basename()
 	OS.add_logger(error_log)
 	_run.call_deferred()
-
-
-func _require(ok: bool, reason: String) -> void:
-	if not ok:
-		failures.append(reason)
-		print("material assertion: " + reason)
 
 
 func _mesh(view: GeometryInstance3D) -> Mesh:
@@ -163,7 +159,7 @@ func _walk(node: Node, label: String, counts: Dictionary) -> void:
 func _scan(label: String) -> void:
 	var counts := {"white": 0, "greybox": 0, "striped": 0, "solid_box": 0, "meshes": 0, "surfaces": 0}
 	_walk(game, label, counts)
-	_require(counts.meshes > 0 and counts.surfaces > 0, label + " needs visible meshes and surfaces")
+	_t.check(label + " needs visible meshes and surfaces", counts.meshes > 0 and counts.surfaces > 0)
 	for category in totals:
 		totals[category] += counts[category]
 	print("material stage %s: white=%d greybox=%d striped=%d solid_box=%d meshes=%d surfaces=%d" %
@@ -178,49 +174,49 @@ func _detector_checks() -> void:
 		st.add_vertex(at)
 	var mesh := st.commit()
 	var white := StandardMaterial3D.new()
-	_require(_reasons(mesh, 0, white) == ["white"], "vertex colours ignored by a white material must count")
+	_t.check("vertex colours ignored by a white material must count", _reasons(mesh, 0, white) == ["white"])
 	white.vertex_color_use_as_albedo = true
-	_require(_reasons(mesh, 0, white).is_empty(), "enabled vertex colours must not count as white")
+	_t.check("enabled vertex colours must not count as white", _reasons(mesh, 0, white).is_empty())
 	white.vertex_color_use_as_albedo = false
 	white.albedo_texture = PaletteMaterials.checker_texture(Palette.RUST, Palette.COPPER, 2, 4)
-	_require(_reasons(mesh, 0, white).is_empty(), "textured white material must not count")
+	_t.check("textured white material must not count", _reasons(mesh, 0, white).is_empty())
 	white.albedo_texture = null
 	white.albedo_color = Palette.RUST
-	_require(_reasons(mesh, 0, white).is_empty(), "tinted material must not count as white")
-	_require(_reasons(mesh, 0, null).is_empty(), "missing material must not crash")
+	_t.check("tinted material must not count as white", _reasons(mesh, 0, white).is_empty())
+	_t.check("missing material must not crash", _reasons(mesh, 0, null).is_empty())
 	var box := BoxMesh.new()
-	_require(_reasons(box, 0, StandardMaterial3D.new()).is_empty(), "uncoloured mesh must not count as white")
+	_t.check("uncoloured mesh must not count as white", _reasons(box, 0, StandardMaterial3D.new()).is_empty())
 	var checker := PaletteMaterials.striped(Palette.RUST, Palette.CHARCOAL)
-	_require(_reasons(box, 0, checker) == ["striped"], "striped material must carry its marker")
-	_require(_reasons(box, 0, checker.duplicate()) == ["striped"], "duplicated striped marker must survive")
-	_require(_reasons(box, 0, PaletteMaterials.solid(Palette.HAZARD)) == ["solid_box"], "a flat HAZARD prop must count")
+	_t.check("striped material must carry its marker", _reasons(box, 0, checker) == ["striped"])
+	_t.check("duplicated striped marker must survive", _reasons(box, 0, checker.duplicate()) == ["striped"])
+	_t.check("a flat HAZARD prop must count", _reasons(box, 0, PaletteMaterials.solid(Palette.HAZARD)) == ["solid_box"])
 	var view := MeshInstance3D.new()
 	mesh.surface_set_material(0, checker)
 	view.mesh = mesh
 	view.set_surface_override_material(0, PaletteMaterials.solid(Palette.COPPER))
-	_require(_material(view, mesh, 0) == view.get_surface_override_material(0), "surface override must win")
+	_t.check("surface override must win", _material(view, mesh, 0) == view.get_surface_override_material(0))
 	view.material_override = white
-	_require(_material(view, mesh, 0) == white, "node override must win")
+	_t.check("node override must win", _material(view, mesh, 0) == white)
 	var painter := Threat.Painter.new()
 	painter.add_child(view)
-	_require(_excluded(view), "threat painter meshes must be excluded")
+	_t.check("threat painter meshes must be excluded", _excluded(view))
 	painter.visible = false
-	_require(not _visible(view), "hidden ancestor must hide its meshes")
+	_t.check("hidden ancestor must hide its meshes", not _visible(view))
 	view.mesh = null
 	painter.free()
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.mesh = mesh
 	batch.multimesh.instance_count = 2
-	_require(_mesh(batch) == mesh, "batched meshes must be scanned")
+	_t.check("batched meshes must be scanned", _mesh(batch) == mesh)
 	batch.multimesh.visible_instance_count = 0
-	_require(_mesh(batch) == null, "empty batches must not count")
+	_t.check("empty batches must not count", _mesh(batch) == null)
 	batch.free()
 	var device := Device.new()
 	var ring := device.ground_ring(10.0, Palette.HAZARD)
-	_require(_excluded(ring.get_child(0)), "interaction ring dashes must not count as props")
+	_t.check("interaction ring dashes must not count as props", _excluded(ring.get_child(0)))
 	var cap := device.box(Vector3.ONE, Vector3.ZERO, checker)
-	_require(not _excluded(cap), "striped device bodies must still count")
+	_t.check("striped device bodies must still count", not _excluded(cap))
 	device.free()
 
 
@@ -234,7 +230,7 @@ func _run() -> void:
 		if game.flow != null:
 			break
 		await physics_frame
-	_require(game.flow != null, "game did not initialize within 600 physics frames")
+	_t.check("game did not initialize within 600 physics frames", game.flow != null)
 	if game.flow != null:
 		game.process_mode = Node.PROCESS_MODE_DISABLED
 		game.ctx.calm = true
@@ -244,18 +240,18 @@ func _run() -> void:
 			game.flow.enter_stage(int(row.stage), Vector3.ZERO, false)
 			await process_frame
 			var stage_root: Node3D = game.ctx.terrain.geometry_root(int(row.stage))
-			_require(stage_root != null and stage_root.visible, "entered stage %d must be visible" % row.stage)
+			_t.check("entered stage %d must be visible" % row.stage, stage_root != null and stage_root.visible)
 			_scan("%d/%s" % [row.stage, game.ctx.terrain.map().get_script().resource_path.get_file().get_basename()])
 			scanned_stages += 1
 			if Alpha.is_world_last(int(row.stage)):
 				game.flow.enter_boss(Vector3.ZERO)
 				await process_frame
 				var boss_id: String = Worlds.row(int(row.world)).boss
-				_require(game.ctx.boss != null and game.ctx.boss.active(), "boss %s must have an active arena" % boss_id)
+				_t.check("boss %s must have an active arena" % boss_id, game.ctx.boss != null and game.ctx.boss.active())
 				_scan("boss/" + boss_id)
 				scanned_bosses += 1
-	_require(scanned_stages == Alpha.DEFS.size(), "every alpha stage must be scanned")
-	_require(scanned_bosses == Worlds.BOSSES.size(), "every boss arena must be scanned")
+	_t.check("every alpha stage must be scanned", scanned_stages == Alpha.DEFS.size())
+	_t.check("every boss arena must be scanned", scanned_bosses == Worlds.BOSSES.size())
 	for category in totals:
 		print("material category %s: surfaces=%d" % [category, totals[category]])
 	var names: Array = offenders.keys()
@@ -264,12 +260,11 @@ func _run() -> void:
 		print("material largest: %s surfaces=%d" % [name, offenders[name]])
 	print("material total: white=%d MAX_WHITE_SURFACES=%d greybox=%d MAX_GREYBOX_SURFACES=%d" %
 		[totals.white, MAX_WHITE_SURFACES, totals.greybox, MAX_GREYBOX_SURFACES])
-	_require(totals.white <= MAX_WHITE_SURFACES, "white surfaces %d exceed MAX_WHITE_SURFACES %d" % [totals.white, MAX_WHITE_SURFACES])
-	_require(totals.greybox <= MAX_GREYBOX_SURFACES, "greybox surfaces %d exceed MAX_GREYBOX_SURFACES %d" % [totals.greybox, MAX_GREYBOX_SURFACES])
+	_t.check("white surfaces %d exceed MAX_WHITE_SURFACES %d" % [totals.white, MAX_WHITE_SURFACES], totals.white <= MAX_WHITE_SURFACES)
+	_t.check("greybox surfaces %d exceed MAX_GREYBOX_SURFACES %d" % [totals.greybox, MAX_GREYBOX_SURFACES], totals.greybox <= MAX_GREYBOX_SURFACES)
 	game.free()
 	for text in error_log.dress_warnings:
-		_require(false, "dress warning: %s" % text)
-	_require(error_log.errors == 0, "%d engine or script errors" % error_log.errors)
+		_t.check("dress warning: %s" % text, false)
+	_t.check("%d engine or script errors" % error_log.errors, error_log.errors == 0)
 	OS.remove_logger(error_log)
-	print("dress_material_test: %s" % ("PASS" if failures.is_empty() else "FAIL"))
-	quit(0 if failures.is_empty() else 1)
+	quit(_t.verdict())

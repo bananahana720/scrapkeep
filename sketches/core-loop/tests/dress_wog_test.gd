@@ -15,7 +15,7 @@ func _boot() -> void:
 		if game.flow != null:
 			break
 		await physics_frame
-	_require(game.flow != null, "game initializes")
+	_t.check("game initializes", game.flow != null)
 	if game.flow != null:
 		game.process_mode = Node.PROCESS_MODE_DISABLED
 		game.ctx.calm = true
@@ -31,29 +31,28 @@ func _run() -> void:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await process_frame
 			var stage_root: Node3D = game.ctx.terrain.geometry_root(stage)
-			_require(stage_root != null and stage_root.visible, "Stage%d is built and visible" % stage)
+			_t.check("Stage%d is built and visible" % stage, stage_root != null and stage_root.visible)
 			var counts := _counts(stage_root, stage)
-			_require(counts.meshes > 0 and counts.greybox == 0 and counts.white == 0,
-				"Stage%d has no material offenders: %s" % [stage, counts])
+			_t.check("Stage%d has no material offenders: %s" % [stage, counts],
+				counts.meshes > 0 and counts.greybox == 0 and counts.white == 0)
 			_snapshot(stage_root, "Stage%d" % stage, physics)
 			_signals(stage_root, stage)
 			if stage == 2:
 				game.world.contraptions[2].reset()
 				counts = _counts(stage_root, stage)
-				_require(counts.greybox == 0 and counts.white == 0, "reset cache walls stay dressed")
+				_t.check("reset cache walls stay dressed", counts.greybox == 0 and counts.white == 0)
 		if OS.get_environment("WOG_RECORD_BASELINE") == "1":
 			var file := FileAccess.open(PHYSICS_BASELINE, FileAccess.WRITE)
 			file.store_string(JSON.stringify(physics, "\t") + "\n")
 		else:
 			var expected = JSON.parse_string(FileAccess.get_file_as_string(PHYSICS_BASELINE))
-			_require(expected is Array and not expected.is_empty(), "original physics fixture exists")
-			_require(JSON.parse_string(JSON.stringify(physics)) == expected, "ordered bodies, shapes, layers and transforms match base 7a7b13b")
+			_t.check("original physics fixture exists", expected is Array and not expected.is_empty())
+			_t.check("ordered bodies, shapes, layers and transforms match base 7a7b13b", JSON.parse_string(JSON.stringify(physics)) == expected)
 		print("wog physics: %d ordered collision nodes match base 7a7b13b" % physics.size())
-	_require(error_log.errors == 0, "no engine or script errors")
+	_t.check("no engine or script errors", error_log.errors == 0)
 	game.free()
 	OS.remove_logger(error_log)
-	print("dress_wog_test: " + ("PASS" if failures.is_empty() else "FAIL"))
-	quit(0 if failures.is_empty() else 1)
+	quit(_t.verdict())
 
 
 func _counts(stage_root: Node3D, stage: int) -> Dictionary:
@@ -65,14 +64,14 @@ func _counts(stage_root: Node3D, stage: int) -> Dictionary:
 
 func _finish(view: MeshInstance3D, role: String, color: Color, second: Color, emission := 0.0) -> void:
 	var mat := view.material_override as ShaderMaterial
-	_require(mat != null, "%s has a dressed material" % role)
+	_t.check("%s has a dressed material" % role, mat != null)
 	if mat == null:
 		return
-	_require(mat.get_shader_parameter("base_color") == color, "%s keeps authored colour %s" % [role, color.to_html()])
+	_t.check("%s keeps authored colour %s" % [role, color.to_html()], mat.get_shader_parameter("base_color") == color)
 	if mat.shader.resource_path == Scenery.prop_shader_path:
-		_require(mat.get_shader_parameter("secondary_color") == second, role + " keeps its second colour")
-		_require(is_equal_approx(float(mat.get_shader_parameter("emission_energy")), emission), role + " keeps its emission")
-		_require(mat.shader.get_shader_uniform_list().size() == 5, "Godot parses signal finish uniforms")
+		_t.check(role + " keeps its second colour", mat.get_shader_parameter("secondary_color") == second)
+		_t.check(role + " keeps its emission", is_equal_approx(float(mat.get_shader_parameter("emission_energy")), emission))
+		_t.check("Godot parses signal finish uniforms", mat.shader.get_shader_uniform_list().size() == 5)
 
 
 func _signals(stage_root: Node3D, stage: int) -> void:
@@ -88,12 +87,12 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		if stage != 2:
 			continue
 		if view.mesh is BoxMesh and view.mesh.size == Vector3(18, 1, 10):
-			_require(view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Palette.VERDIGRIS,
-				"spawn pad is plain verdigris deck")
+			_t.check("spawn pad is plain verdigris deck",
+				view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Palette.VERDIGRIS)
 			pads += 1
 		if view.mesh is BoxMesh and view.mesh.size == Vector3(0.18, 0.06, 8.0):
-			_require(view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Reach.ANCIENT,
-				"spawn deck carries the world's ancient-blue seam")
+			_t.check("spawn deck carries the world's ancient-blue seam",
+				view.material_override is StandardMaterial3D and (view.material_override as StandardMaterial3D).albedo_color == Reach.ANCIENT)
 		if view.mesh is BoxMesh and is_equal_approx(view.mesh.size.x, 0.35) or view.mesh is SphereMesh and is_equal_approx(view.mesh.radius, 3.2):
 			_finish(view, "ancient seam or landmark beacon", Palette.ANCIENT, Palette.CHARCOAL, 2.4)
 			ancient += 1
@@ -103,13 +102,13 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.9) and view.get_parent() is StaticBody3D:
 			_finish(view, "grapple mast", Palette.COPPER, Palette.CHARCOAL)
 			shafts += 1
-	_require(pylons == (4 if stage == 1 else 2), "all pylon faces checked")
+	_t.check("all pylon faces checked", pylons == (4 if stage == 1 else 2))
 	print("wog signal Stage%d: %d pylon faces verdigris #365754" % [stage, pylons])
 	if stage == 1:
 		return
-	_require(ancient == 13 and caps == Reach.POSTS.size() and shafts == caps and pads == 1, "all ancient lenses, copper masts, grapple caps and spawn pad checked")
+	_t.check("all ancient lenses, copper masts, grapple caps and spawn pad checked", ancient == 13 and caps == Reach.POSTS.size() and shafts == caps and pads == 1)
 	var lamps := stage_root.find_children("*", "OmniLight3D", true, false)
-	_require(lamps.size() == 1 and lamps[0].light_color == Palette.ANCIENT and is_equal_approx(lamps[0].light_energy, 3.0), "landmark's blue light retains its hue and energy")
+	_t.check("landmark's blue light retains its hue and energy", lamps.size() == 1 and lamps[0].light_color == Palette.ANCIENT and is_equal_approx(lamps[0].light_energy, 3.0))
 	var devices = game.world.contraptions[2]
 	var grates := 0
 	var safety := 0
@@ -125,7 +124,7 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 			_finish(view, "thermal grate", Palette.COPPER, Palette.CHARCOAL)
 			grates += 1
 		elif view.mesh is ArrayMesh and std_mat != null and std_mat.resource_name == "craft_thermal_grate":
-			_require(std_mat.albedo_color == Palette.COPPER and not view.has_meta("spillway_finish"), "thermal grate keeps copper finish")
+			_t.check("thermal grate keeps copper finish", std_mat.albedo_color == Palette.COPPER and not view.has_meta("spillway_finish"))
 			grates += 1
 		elif role == "safety":
 			_finish(view, "valve stem", Palette.AMBER, Palette.CHARCOAL)
@@ -136,40 +135,40 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 		var is_plume := (view.mesh is CylinderMesh and is_equal_approx(view.mesh.height, 40.0)) \
 			or (view.mesh is ArrayMesh and is_equal_approx(view.mesh.get_aabb().size.y, 40.0) and std_mat != null and std_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
 		if is_plume:
-			_require(view.material_override.albedo_color == Color(Palette.SAND, 0.12), "thermal plume remains translucent bone, harmless")
-			_require(view.material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "thermal plume stays transparent")
+			_t.check("thermal plume remains translucent bone, harmless", view.material_override.albedo_color == Color(Palette.SAND, 0.12))
+			_t.check("thermal plume stays transparent", view.material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
 			plumes += 1
 		if view.mesh is TorusMesh and role == "lens":
 			_finish(view, "cable hook", Palette.AMBER, Palette.CHARCOAL, 1.2)
 			hooks += 1
 		elif view.mesh is ArrayMesh and view.get_node_or_null("GrappleShackle") != null and std_mat != null:
-			_require(std_mat.albedo_color == Palette.AMBER and std_mat.emission_enabled and is_equal_approx(std_mat.emission_energy_multiplier, 1.2), "cable hook keeps amber emit=1.2")
+			_t.check("cable hook keeps amber emit=1.2", std_mat.albedo_color == Palette.AMBER and std_mat.emission_enabled and is_equal_approx(std_mat.emission_energy_multiplier, 1.2))
 			hooks += 1
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.18):
 			_finish(view, "cable span", Palette.CHARCOAL, Palette.CHARCOAL)
 			cable_spans += 1
 		elif view.mesh is ArrayMesh and std_mat != null and std_mat.albedo_color == Palette.CHARCOAL and not std_mat.emission_enabled and view.mesh.get_aabb().size.y > 5.0:
-			_require(std_mat.albedo_color == Palette.CHARCOAL and not view.has_meta("spillway_finish"), "cable span keeps charcoal finish")
+			_t.check("cable span keeps charcoal finish", std_mat.albedo_color == Palette.CHARCOAL and not view.has_meta("spillway_finish"))
 			cable_spans += 1
 		if view.mesh is TorusMesh and is_equal_approx(view.mesh.outer_radius, 1.9):
 			_finish(view, "valve wheel", Palette.RUST, Palette.CHARCOAL)
 			wheels += 1
 		var mat := view.material_override as ShaderMaterial
 		if mat != null:
-			_require(mat.get_shader_parameter("base_color") != Palette.HAZARD, "harmless Reach devices do not acquire hostile red")
+			_t.check("harmless Reach devices do not acquire hostile red", mat.get_shader_parameter("base_color") != Palette.HAZARD)
 	var door: StaticBody3D = devices.valves[0].door
 	var door_view := door.get_child(1) as MeshInstance3D
-	_require(door_view.name == "ValveDoor" and not door_view.mesh is PrimitiveMesh and not door_view.has_meta("spillway_finish"),
-		"cache door is the riveted valve door model, left to its own finish")
+	_t.check("cache door is the riveted valve door model, left to its own finish",
+		door_view.name == "ValveDoor" and not door_view.mesh is PrimitiveMesh and not door_view.has_meta("spillway_finish"))
 	var wall: StaticBody3D = devices.walls[0].body
 	var wall_views := wall.find_children("CacheWall*", "MeshInstance3D", false, false)
-	_require(wall_views.size() == 2 and wall_views.all(func(v): return not v.has_meta("spillway_finish")),
-		"breakable wall wears the fracture panel on both faces")
+	_t.check("breakable wall wears the fracture panel on both faces",
+		wall_views.size() == 2 and wall_views.all(func(v): return not v.has_meta("spillway_finish")))
 	print("wog device counts: grates=%d safety=%d cracks=%d plumes=%d" % [grates, safety, dark_cracks, plumes])
-	_require(grates == 2 and safety == 0 and dark_cracks == 0 and plumes == 2 and hooks == 1 and cable_spans == 1 and wheels == 0, "all Reach contraption signals checked")
+	_t.check("all Reach contraption signals checked", grates == 2 and safety == 0 and dark_cracks == 0 and plumes == 2 and hooks == 1 and cable_spans == 1 and wheels == 0)
 	var valve_views: Array = (devices.valves[0]["wheel"] as Node3D).find_children("valve_wheel_*", "MeshInstance3D", false, false)
-	_require(valve_views.size() == 2 and valve_views.all(func(v): return v.material_override == null and not v.has_meta("spillway_finish")),
-		"the valve wheel is the recipe's two base views, left to their slot materials")
+	_t.check("the valve wheel is the recipe's two base views, left to their slot materials",
+		valve_views.size() == 2 and valve_views.all(func(v): return v.material_override == null and not v.has_meta("spillway_finish")))
 	print("wog signal Stage2: spawn/valve amber #e5a044 + charcoal; 14 grapple caps and cable hook amber emit=1.2; 13 ancient lenses blue #3d8bff emit=2.4")
 	print("wog signal contraptions: 2 copper/charcoal grates; copper shutter; sandstone/verdigris wall; 3 charcoal cracks; 2 bone plumes alpha=0.12; no hostile red")
 

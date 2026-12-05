@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_one/enemy_catch_trap.glb"
 const BASE_CONSTS := {"CUP_RADIUS": 2.6, "LEAD": 0.8, "HOLD": 1.4, "STOP": 14.0, "CENTRE": 10.0, "HP": 35.0}
 const BASE_SOURCE := [
@@ -19,7 +20,7 @@ const BASE_GAMEPLAY_HASHES := {
 	"_live": "1cf301eefcb62d666c420af47e93fbaa83d54ce8f7ae93fd88e1f0829a6893c8",
 	"_on_end": "0ee422774dc49e296a739bba2f110bbb13bec44a826ec673afdfcc15b662f8a6",
 }
-var failures := 0
+var _t := T.new("enemy_catch_trap_asset_test")
 var game
 var fixture_root: Node3D
 
@@ -53,12 +54,6 @@ func _spawn(at: Vector3) -> Node3D:
 	enemy.position = at
 	enemy.setup(FixtureTarget.new(), FixtureGround.new(), fixture_root, Callable(), 1.0, {"kind": "catch_trap"})
 	return enemy
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _mat_of(mi: MeshInstance3D, s: int) -> Material:
@@ -113,30 +108,30 @@ func _triangles(mi: MeshInstance3D) -> Array:
 func _check_base(enemy: Node3D) -> void:
 	var shapes := enemy.find_children("*", "CollisionShape3D", true, false)
 	var cap := (shapes[0] as CollisionShape3D).shape as CapsuleShape3D if not shapes.is_empty() else null
-	_check(shapes.size() == 1 and cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2)
-		and (shapes[0] as Node3D).transform == Transform3D.IDENTITY, "base collider: one capsule r 0.8 h 2.2 at origin")
-	_check(enemy.find_children("*", "CollisionObject3D", true, false).is_empty(), "dressing adds no collision object")
-	_check(enemy.collision_layer == 4 and enemy.collision_mask == 1 and is_equal_approx(enemy.floor_max_angle, deg_to_rad(60.0)), "base collision layers and floor angle")
+	_t.check("base collider: one capsule r 0.8 h 2.2 at origin", shapes.size() == 1 and cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2)
+		and (shapes[0] as Node3D).transform == Transform3D.IDENTITY)
+	_t.check("dressing adds no collision object", enemy.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("base collision layers and floor angle", enemy.collision_layer == 4 and enemy.collision_mask == 1 and is_equal_approx(enemy.floor_max_angle, deg_to_rad(60.0)))
 	var values := {"radius": 0.8, "half_height": 1.1, "weight": 1.0, "hp": 35.0, "max_hp": 35.0, "scrap_value": 4,
 		"warn_seconds": 1.0, "live_seconds": 2.0, "rest_seconds": 4.0, "attack_range": 24.0,
 		"walk_speed": 3.8, "keep_near": 9.0, "keep_far": 21.6, "first_rest": 1.5, "plating": 0.0}
 	for key in values:
-		_check(is_equal_approx(float(enemy.get(key)), float(values[key])), "base runtime %s = %s" % [key, values[key]])
-	_check(enemy.interruptible, "base interruptible")
+		_t.check("base runtime %s = %s" % [key, values[key]], is_equal_approx(float(enemy.get(key)), float(values[key])))
+	_t.check("base interruptible", enemy.interruptible)
 	var consts: Dictionary = enemy.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
-		_check(consts.has(key) and is_equal_approx(float(consts[key]), float(BASE_CONSTS[key])), "base constant %s = %s" % [key, BASE_CONSTS[key]])
+		_t.check("base constant %s = %s" % [key, BASE_CONSTS[key]], consts.has(key) and is_equal_approx(float(consts[key]), float(BASE_CONSTS[key])))
 	var source := FileAccess.get_file_as_string("res://src/combat/catch_trap.gd")
 	for literal: String in BASE_SOURCE:
-		_check(source.contains(literal), "base source literal: %s" % literal)
+		_t.check("base source literal: %s" % literal, source.contains(literal))
 	for method in BASE_GAMEPLAY_HASHES:
 		var start := source.find("func " + method + "(")
 		var body := source.substr(start).get_slice("\n\n\n", 0).strip_edges() if start >= 0 else ""
-		_check(body.sha256_text() == BASE_GAMEPLAY_HASHES[method], "base gameplay method unchanged: %s" % method)
+		_t.check("base gameplay method unchanged: %s" % method, body.sha256_text() == BASE_GAMEPLAY_HASHES[method])
 	var parent_source := FileAccess.get_file_as_string("res://src/combat/counter.gd")
 	for literal: String in ["var walk_speed := 3.8", "var keep_near := 9.0", "var keep_far := 24.0", "var first_rest := 1.5",
 		"keep_far = minf(keep_far, attack_range * 0.9)", "const CREW_RADIUS := 0.8", "const CREW_HALF := 1.1"]:
-		_check(parent_source.contains(literal), "base inherited source literal: %s" % literal)
+		_t.check("base inherited source literal: %s" % literal, parent_source.contains(literal))
 
 
 func _check_paint(enemy: Node3D, scene: Node3D) -> void:
@@ -147,30 +142,30 @@ func _check_paint(enemy: Node3D, scene: Node3D) -> void:
 		var mesh := (node as MeshInstance3D).mesh
 		for i in mesh.get_surface_count():
 			var slot := mesh.surface_get_material(i).resource_name
-			_check(slot == "fleet_paint" or slot == "paint", "glb uses approved slot %s" % slot)
+			_t.check("glb uses approved slot %s" % slot, slot == "fleet_paint" or slot == "paint")
 			if slot == "fleet_paint":
 				named = i
 				body_name = node.name
 				found += 1
-	_check(found == 1, "glb names exactly one fleet_paint surface")
+	_t.check("glb names exactly one fleet_paint surface", found == 1)
 	var body := enemy.find_child(body_name, true, false) as MeshInstance3D
-	_check(body != null, "live body corresponds to the glb body node")
+	_t.check("live body corresponds to the glb body node", body != null)
 	if body == null:
 		return
 	for node in enemy.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
 			var mat := _mat_of(mi, s)
-			_check((mat == enemy._material) == (mi == body and s == named), "flash binding %s surface %d matches glb body slot %d" % [mi.name, s, named])
+			_t.check("flash binding %s surface %d matches glb body slot %d" % [mi.name, s, named], (mat == enemy._material) == (mi == body and s == named))
 			if mi != body or s != named:
-				_check(mat is BaseMaterial3D and mat.vertex_color_use_as_albedo and is_equal_approx(mat.roughness, 0.8)
-					and not mat.emission_enabled, "vertex paint roughness 0.8, no resting emission")
-	_check(enemy._base_color.is_equal_approx(Palette.RUST) and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "resting crew is Fleet oxide")
+				_t.check("vertex paint roughness 0.8, no resting emission", mat is BaseMaterial3D and mat.vertex_color_use_as_albedo and is_equal_approx(mat.roughness, 0.8)
+					and not mat.emission_enabled)
+	_t.check("resting crew is Fleet oxide", enemy._base_color.is_equal_approx(Palette.RUST) and enemy._material.albedo_color.is_equal_approx(Palette.RUST))
 	enemy.flash()
 	enemy._update_flash(0.0)
-	_check(enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Color(1, 1, 0.85), 1.0)), "existing body flash responds")
+	_t.check("existing body flash responds", enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Color(1, 1, 0.85), 1.0)))
 	enemy._update_flash(1.0)
-	_check(not enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "body flash recovers")
+	_t.check("body flash recovers", not enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST))
 
 
 func _check_footprint(enemy: Node3D) -> void:
@@ -186,8 +181,8 @@ func _check_footprint(enemy: Node3D) -> void:
 			lo = lo.min(p)
 			hi = hi.max(p)
 	print("bounds: %s .. %s; radial footprint %.4f m" % [lo, hi, reach])
-	_check(reach <= 0.801, "carried assembly inside collider footprint r 0.8")
-	_check(lo.y >= -1.101 and hi.y <= 2.001, "carried assembly within base vertical envelope")
+	_t.check("carried assembly inside collider footprint r 0.8", reach <= 0.801)
+	_t.check("carried assembly within base vertical envelope", lo.y >= -1.101 and hi.y <= 2.001)
 
 
 func _clip(poly: Array, normal: Vector3, limit: float) -> Array:
@@ -218,7 +213,7 @@ func _check_cup(cup: MeshInstance3D) -> void:
 		if absf(p.y + 0.4) < 0.001:
 			base = maxf(base, Vector2(p.x, p.z).length())
 	print("cup: outer mouth r %.4f m, outer base r %.4f m (source maxima 1.2 / 0.7)" % [top, base])
-	_check(top > 0.47 and top <= 1.201 and base > 0.29 and base <= 0.701, "visual cup no larger than source radii 1.2 / 0.7")
+	_t.check("visual cup no larger than source radii 1.2 / 0.7", top > 0.47 and top <= 1.201 and base > 0.29 and base <= 0.701)
 	var tris := _triangles(cup)
 	var open := true
 	var floor_hits := 0
@@ -233,12 +228,12 @@ func _check_cup(cup: MeshInstance3D) -> void:
 			if absf(nearest + 0.28) < 0.002:
 				floor_hits += 1
 	print("cup open probe: %d / 25 rays first meet recessed floor y -0.28" % floor_hits)
-	_check(open, "cup open: 25 mouth rays first hit the recessed floor")
+	_t.check("cup open: 25 mouth rays first hit the recessed floor", open)
 	var lip_hit := false
 	for t in tris:
 		var hit = Geometry3D.ray_intersects_triangle(Vector3(-0.45, 0.7, 0), Vector3.DOWN, t[0], t[1], t[2])
 		lip_hit = lip_hit or (hit != null and absf(hit.y - 0.4) < 0.002)
-	_check(lip_hit, "open probe control: solid lip exists at y 0.4")
+	_t.check("open probe control: solid lip exists at y 0.4", lip_hit)
 	var occupied := 0
 	var apothem := cos(PI / 16.0)
 	var slope := (0.42 - 0.24) / 0.68 * apothem
@@ -255,7 +250,7 @@ func _check_cup(cup: MeshInstance3D) -> void:
 			if area > 0.000001:
 				occupied += 1
 	print("cup interior: %d triangles intersect the inset empty well" % occupied)
-	_check(occupied == 0, "cup interior empty: no triangle crosses the well")
+	_t.check("cup interior empty: no triangle crosses the well", occupied == 0)
 	var release_n := 0
 	var release_lo := INF
 	var release_hi := -INF
@@ -264,7 +259,7 @@ func _check_cup(cup: MeshInstance3D) -> void:
 			release_n += 1
 			release_lo = minf(release_lo, p.y)
 			release_hi = maxf(release_hi, p.y)
-	_check(release_n >= 16 and release_lo <= -0.189 and release_hi >= 0.309, "release mechanism: external paddle, pivot and latch span y -0.19..0.31")
+	_t.check("release mechanism: external paddle, pivot and latch span y -0.19..0.31", release_n >= 16 and release_lo <= -0.189 and release_hi >= 0.309)
 	var visible := 0
 	for y in [-0.10, 0.10, 0.27]:
 		var nearest := -INF
@@ -274,27 +269,27 @@ func _check_cup(cup: MeshInstance3D) -> void:
 				nearest = maxf(nearest, hit.x)
 		if nearest >= 0.47:
 			visible += 1
-	_check(visible == 3, "release mechanism visible from side at three heights")
+	_t.check("release mechanism visible from side at three heights", visible == 3)
 
 
 func _check_deployment(enemy: Node3D, cup: MeshInstance3D) -> void:
-	_check(not cup.top_level and cup.position.is_equal_approx(Vector3(0, 1.6, -0.3)), "carried cup keeps the base attachment")
+	_t.check("carried cup keeps the base attachment", not cup.top_level and cup.position.is_equal_approx(Vector3(0, 1.6, -0.3)))
 	var material := _mat_of(cup, 0)
 	var mesh := cup.mesh
 	var ring: Node3D = enemy._commit(Vector3.FORWARD)
-	_check(ring != null and is_equal_approx(ring.radius, 2.6), "committed gameplay ring remains r 2.6")
-	_check(cup.top_level and cup.global_position.is_equal_approx(ring.center + Vector3.UP * 0.4), "deployed cup keeps the committed ring transform")
-	_check(cup.mesh == mesh and _mat_of(cup, 0) == material, "deployed cup retains the entire shared release assembly")
+	_t.check("committed gameplay ring remains r 2.6", ring != null and is_equal_approx(ring.radius, 2.6))
+	_t.check("deployed cup keeps the committed ring transform", cup.top_level and cup.global_position.is_equal_approx(ring.center + Vector3.UP * 0.4))
+	_t.check("deployed cup retains the entire shared release assembly", cup.mesh == mesh and _mat_of(cup, 0) == material)
 	var m := _measure(enemy)
-	_check(m.tris <= 3600 and m.draws <= 3 and not m.alpha, "deployed full assembly stays within budget and opaque")
+	_t.check("deployed full assembly stays within budget and opaque", m.tris <= 3600 and m.draws <= 3 and not m.alpha)
 	enemy._on_end()
-	_check(not cup.top_level and cup.position.is_equal_approx(Vector3(0, 1.6, -0.3)), "recovered cup returns to base attachment")
+	_t.check("recovered cup returns to base attachment", not cup.top_level and cup.position.is_equal_approx(Vector3(0, 1.6, -0.3)))
 	enemy._clear_telegraph()
 	var other: Node3D = _spawn(Vector3(3, 30, 0))
 	other.set_physics_process(false)
 	var other_cup := other.get("_cup") as MeshInstance3D
-	_check(other_cup != null and other_cup.mesh == cup.mesh and _mat_of(other_cup, 0) == material
-		and other._material != enemy._material, "cache shares cup mesh/paint but body flash belongs to each enemy")
+	_t.check("cache shares cup mesh/paint but body flash belongs to each enemy", other_cup != null and other_cup.mesh == cup.mesh and _mat_of(other_cup, 0) == material
+		and other._material != enemy._material)
 
 
 func _run() -> void:
@@ -306,24 +301,23 @@ func _run() -> void:
 	_check_base(enemy)
 	var m := _measure(enemy)
 	print("live assembly: %d T / %d D" % [m.tris, m.draws])
-	_check(m.tris > 0 and m.tris <= 3600, "live triangle ceiling 3600 (polished; was 1200)")
-	_check(m.draws > 0 and m.draws <= 3, "live draw ceiling 3")
-	_check(not m.alpha, "live assembly opaque including vertex alpha")
+	_t.check("live triangle ceiling 3600 (polished; was 1200)", m.tris > 0 and m.tris <= 3600)
+	_t.check("live draw ceiling 3", m.draws > 0 and m.draws <= 3)
+	_t.check("live assembly opaque including vertex alpha", not m.alpha)
 	var packed := load(GLB) as PackedScene
-	_check(packed != null, "glb loads")
+	_t.check("glb loads", packed != null)
 	if packed != null:
 		var scene := packed.instantiate() as Node3D
 		root.add_child(scene)
 		var asset := _measure(scene)
-		_check(asset.tris > 0 and asset.tris <= 3600 and asset.draws <= 3 and not asset.alpha, "glb triangle/draw/alpha limits")
+		_t.check("glb triangle/draw/alpha limits", asset.tris > 0 and asset.tris <= 3600 and asset.draws <= 3 and not asset.alpha)
 		_check_paint(enemy, scene)
 		scene.free()
-	_check(enemy.find_children("*", "Light3D", true, false).is_empty(), "no added lights")
+	_t.check("no added lights", enemy.find_children("*", "Light3D", true, false).is_empty())
 	_check_footprint(enemy)
 	var cup := enemy.get("_cup") as MeshInstance3D
-	_check(cup != null and cup.name == "CatchCup", "live cup is the glb CatchCup mesh")
+	_t.check("live cup is the glb CatchCup mesh", cup != null and cup.name == "CatchCup")
 	if cup != null and cup.name == "CatchCup":
 		_check_cup(cup)
 		_check_deployment(enemy, cup)
-	print("enemy_catch_trap_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())

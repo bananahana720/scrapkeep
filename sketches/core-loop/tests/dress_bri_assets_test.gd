@@ -1,5 +1,6 @@
 extends SceneTree
 
+const T := preload("res://tests/support/t.gd")
 const DIRECTORY := "res://assets/models/bosses/"
 const KIT_NAMES := ["CraneMasts", "CranePort", "CraneStarboard", "MagnetSocketPort", "MagnetSocketStarboard", "CableSpans", "CablePort", "CableStarboard", "CapSocket0", "CapSocket1", "CapSocket2", "AdmiralSeat"]
 const SHIP_CLIPS := {"idle_roll": 1.2, "crane_warn": 1.4, "crane_sweep": 1.2, "magnet_hold_drip": 0.2, "enter_furnace": 0.6, "slag_warn": 9.0, "drone_deploy": 1.0, "enter_scuttle": 0.8, "charge_warn": 1.4, "wall_stun": 3.0, "eject": 2.5}
@@ -17,17 +18,11 @@ const CLIP_CONTROLS := {
 }
 const FAMILIES := ["M0_workshop_steel", "M1_ancient_enamel", "M2_dark_joint", "M3_glass", "M4_signal_surface"]
 const CAP_SPOTS := [Vector3(0, 5.4, -4.5), Vector3(-2.6, 5.4, 0.8), Vector3(2.6, 5.4, 0.8)]
-var failures: Array[String] = []
+var _t := T.new("dress_bri_assets_test")
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures.append(label)
-		print("BRI violation: " + label)
 
 
 func _find(scene: Node, named: String) -> Node:
@@ -38,29 +33,29 @@ func _find(scene: Node, named: String) -> Node:
 
 func _read_glb(path: String) -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(path)
-	_check(bytes.size() >= 28, "GLB exists and is nonempty: " + path)
+	_t.check("GLB exists and is nonempty: " + path, bytes.size() >= 28)
 	if bytes.size() < 28:
 		return {}
-	_check(bytes.decode_u32(0) == 0x46546c67 and bytes.decode_u32(4) == 2, "GLB v2 header")
-	_check(bytes.decode_u32(8) == bytes.size(), "GLB declared byte size")
+	_t.check("GLB v2 header", bytes.decode_u32(0) == 0x46546c67 and bytes.decode_u32(4) == 2)
+	_t.check("GLB declared byte size", bytes.decode_u32(8) == bytes.size())
 	var length := bytes.decode_u32(12)
 	var parsed = JSON.parse_string(bytes.slice(20, 20 + length).get_string_from_utf8())
-	_check(parsed is Dictionary, "GLB JSON parses")
+	_t.check("GLB JSON parses", parsed is Dictionary)
 	return parsed if parsed is Dictionary else {}
 
 
 func _load_glb(path: String) -> Node3D:
 	if path.begins_with("res://"):
 		var imported := load(path) as PackedScene
-		_check(imported != null, "Godot PackedScene import: " + path)
+		_t.check("Godot PackedScene import: " + path, imported != null)
 	var state := GLTFState.new()
 	var document := GLTFDocument.new()
 	var error := document.append_from_file(path, state)
-	_check(error == OK, "GLTFDocument loads: " + path)
+	_t.check("GLTFDocument loads: " + path, error == OK)
 	if error != OK:
 		return null
 	var scene := document.generate_scene(state)
-	_check(scene != null, "GLTFDocument generates scene: " + path)
+	_t.check("GLTFDocument generates scene: " + path, scene != null)
 	if scene != null:
 		root.add_child(scene)
 	return scene
@@ -81,7 +76,7 @@ func _counts(scene: Node, scooter: bool) -> Dictionary:
 	var rows := {"body": Vector3i.ZERO, "kit": Vector3i.ZERO}
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (node as MeshInstance3D).mesh
-		_check(mesh != null, "mesh assigned: " + String(node.name))
+		_t.check("mesh assigned: " + String(node.name), mesh != null)
 		if mesh == null:
 			continue
 		var allocation := "kit" if _kit(node, scooter) else "body"
@@ -92,9 +87,9 @@ func _counts(scene: Node, scooter: bool) -> Dictionary:
 			var triangles := int((indices.size() if indices != null and indices.size() > 0 else vertices.size()) / 3)
 			rows[allocation] += Vector3i(triangles, vertices.size(), 1)
 			var material := mesh.surface_get_material(surface)
-			_check(material != null and material.resource_name in FAMILIES, "shared material family: " + String(node.name))
-	_check(scene.find_children("*", "CollisionObject3D", true, false).is_empty(), "assets have no gameplay colliders")
-	_check(scene.find_children("*", "Skeleton3D", true, false).is_empty(), "rigid parts, no deformation skeleton")
+			_t.check("shared material family: " + String(node.name), material != null and material.resource_name in FAMILIES)
+	_t.check("assets have no gameplay colliders", scene.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("rigid parts, no deformation skeleton", scene.find_children("*", "Skeleton3D", true, false).is_empty())
 	return rows
 
 
@@ -120,33 +115,33 @@ func _raw_visit(data: Dictionary, index: int, kit: bool, rows: Dictionary) -> vo
 
 func _nodes(scene: Node, required: Array) -> void:
 	for named in required:
-		_check(_find(scene, named) is Node3D, "required node " + named)
+		_t.check("required node " + named, _find(scene, named) is Node3D)
 
 
 func _animations(scene: Node, data: Dictionary, required: Dictionary) -> AnimationPlayer:
 	var player := _find(scene, "AnimationPlayer") as AnimationPlayer
-	_check(player != null, "AnimationPlayer exists")
+	_t.check("AnimationPlayer exists", player != null)
 	if player == null:
 		return null
 	var exported: Array = []
-	_check(data.get("skins", []).is_empty(), "GLB has no deformation skin")
-	_check(data.get("images", []).is_empty(), "untextured vertex colours satisfy 2048 px texture cap")
+	_t.check("GLB has no deformation skin", data.get("skins", []).is_empty())
+	_t.check("untextured vertex colours satisfy 2048 px texture cap", data.get("images", []).is_empty())
 	for animation in data.get("animations", []):
 		exported.append(animation.get("name", ""))
-		_check(not animation.channels.is_empty(), "nonempty GLB animation " + animation.name)
+		_t.check("nonempty GLB animation " + animation.name, not animation.channels.is_empty())
 		var controls: Array = []
 		for channel in animation.channels:
 			var named: String = data.nodes[channel.target.node].name
 			controls.append(named)
-			_check(not (named.ends_with("Root") or named.begins_with("CapSocket") or named.begins_with("MagnetSocket") or named.begins_with("CranePivot") or named.begins_with("DroneSocket") or named == "EjectSocket" or named in ["CablePort", "CableStarboard"]), "code-owned transform unanimated: " + named)
+			_t.check("code-owned transform unanimated: " + named, not (named.ends_with("Root") or named.begins_with("CapSocket") or named.begins_with("MagnetSocket") or named.begins_with("CranePivot") or named.begins_with("DroneSocket") or named == "EjectSocket" or named in ["CablePort", "CableStarboard"]))
 		for named in CLIP_CONTROLS.get(animation.name, []):
-			_check(named in controls, "required animated control " + animation.name + "/" + named)
+			_t.check("required animated control " + animation.name + "/" + named, named in controls)
 	for clip in required:
-		_check(clip in exported, "required exported clip " + clip)
-		_check(player.has_animation(clip), "required imported clip " + clip)
+		_t.check("required exported clip " + clip, clip in exported)
+		_t.check("required imported clip " + clip, player.has_animation(clip))
 		if player.has_animation(clip):
 			var animation := player.get_animation(clip)
-			_check(absf(animation.length - required[clip]) < 0.002, "clip duration " + clip)
+			_t.check("clip duration " + clip, absf(animation.length - required[clip]) < 0.002)
 	return player
 
 
@@ -168,7 +163,7 @@ func _bounds(scene: Node3D, meshes: Array) -> AABB:
 
 
 func _near(a: Vector3, b: Vector3, label: String) -> void:
-	_check(a.distance_to(b) < 0.003, label + " expected=" + str(b) + " actual=" + str(a))
+	_t.check(label + " expected=" + str(b) + " actual=" + str(a), a.distance_to(b) < 0.003)
 
 
 func _rib_exposed(hull: MeshInstance3D, side: float) -> bool:
@@ -201,7 +196,7 @@ func _sample(scene: Node3D, player: AnimationPlayer, clip: String, seconds: floa
 	var authored_root := _find(scene, "BrindleRoot") as Node3D
 	if authored_root == null:
 		authored_root = _find(scene, "ScooterRoot") as Node3D
-	_check(authored_root != null and authored_root.transform.is_equal_approx(Transform3D.IDENTITY), "root motion disabled: " + clip)
+	_t.check("root motion disabled: " + clip, authored_root != null and authored_root.transform.is_equal_approx(Transform3D.IDENTITY))
 
 
 func _run() -> void:
@@ -215,7 +210,7 @@ func _run() -> void:
 	var ship := _load_glb(ship_path)
 	var scooter := _load_glb(scooter_path)
 	if ship == null or scooter == null:
-		_finish()
+		quit(_t.verdict())
 		return
 	var named: Array = ["BrindleRoot", "Hull", "DeckDressing", "CraneMasts", "BowRam", "CockpitShield", "AdmiralSeat", "Admiral", "ScooterSeat", "CranePort", "CraneStarboard", "CraneElbowPort", "CraneElbowStarboard", "CranePivotPort", "CranePivotStarboard", "MagnetPort", "MagnetStarboard", "MagnetSocketPort", "MagnetSocketStarboard", "CablePort", "CableStarboard", "CableSpans", "SlagThroat", "HatchL", "HatchR", "DroneSocketL", "DroneSocketR", "EjectSocket"]
 	for k in range(4):
@@ -232,15 +227,15 @@ func _run() -> void:
 	var raw := _raw_counts(ship_json, false)
 	var raw_scooter := _raw_counts(scooter_json, true)
 	for allocation in ["body", "kit"]:
-		_check(counts[allocation].x == raw[allocation].x and counts[allocation].z == raw[allocation].z and counts[allocation].y <= raw[allocation].y, "import preserves triangles/draws and may weld vertices: " + allocation)
-	_check(scooter_counts.kit.x == raw_scooter.kit.x and scooter_counts.kit.z == raw_scooter.kit.z and scooter_counts.kit.y <= raw_scooter.kit.y, "scooter import preserves triangles/draws and may weld vertices")
+		_t.check("import preserves triangles/draws and may weld vertices: " + allocation, counts[allocation].x == raw[allocation].x and counts[allocation].z == raw[allocation].z and counts[allocation].y <= raw[allocation].y)
+	_t.check("scooter import preserves triangles/draws and may weld vertices", scooter_counts.kit.x == raw_scooter.kit.x and scooter_counts.kit.z == raw_scooter.kit.z and scooter_counts.kit.y <= raw_scooter.kit.y)
 	var body: Vector3i = counts.body
 	var kit: Vector3i = counts.kit + scooter_counts.kit
-	_check(body.x <= 14500 and body.y <= 11500 and body.z <= 32, "polished warden_base cap 14500/11500/32")
-	_check(kit.x <= 5000 and kit.y <= 5000 and kit.z <= 18, "polished combined warden_kit cap 5000/5000/18")
-	_check(raw.body.x <= 14500 and raw.body.y <= 11500 and raw.body.z <= 32, "exported warden_base cap")
+	_t.check("polished warden_base cap 14500/11500/32", body.x <= 14500 and body.y <= 11500 and body.z <= 32)
+	_t.check("polished combined warden_kit cap 5000/5000/18", kit.x <= 5000 and kit.y <= 5000 and kit.z <= 18)
+	_t.check("exported warden_base cap", raw.body.x <= 14500 and raw.body.y <= 11500 and raw.body.z <= 32)
 	var raw_kit: Vector3i = raw.kit + raw_scooter.kit
-	_check(raw_kit.x <= 5000 and raw_kit.y <= 5000 and raw_kit.z <= 18, "exported combined warden_kit cap")
+	_t.check("exported combined warden_kit cap", raw_kit.x <= 5000 and raw_kit.y <= 5000 and raw_kit.z <= 18)
 	print("BRI budget: body %s; ship kit %s; scooter %s; combined kit %s (tris, verts, draws)" % [body, counts.kit, scooter_counts.kit, kit])
 	var hull := _find(ship, "Hull") as MeshInstance3D
 	if hull != null:
@@ -289,7 +284,7 @@ func _run() -> void:
 			_near(socket.global_position - ship.global_position, CAP_SPOTS[k], "cap socket %d" % k)
 	var player := _animations(ship, ship_json, SHIP_CLIPS)
 	var scooter_player := _animations(scooter, scooter_json, SCOOTER_CLIPS)
-	if failures.is_empty() and player != null and scooter_player != null:
+	if _t.failures == 0 and player != null and scooter_player != null:
 		var rest := {}
 		for node in ship.find_children("*", "Node3D", true, false):
 			rest[node] = node.transform
@@ -297,19 +292,19 @@ func _run() -> void:
 		for k in range(3):
 			_near((_find(ship, "Cap%d" % k) as Node3D).position, Vector3(0, 0.25, 0), "cap lifted exactly 0.25 m")
 		for tag in ["Port", "Starboard"]:
-			_check((_find(ship, "Crane" + tag) as Node3D).scale.x < 0.002, "crane removed during Furnace")
-		_check((_find(ship, "CraneMasts") as Node3D).scale.x < 0.002, "crane masts removed during Furnace")
-		_check((_find(ship, "CableSpans") as Node3D).scale.x < 0.002, "static crane cables removed during Furnace")
-		_check((_find(ship, "CableSpans") as Node3D).position.is_zero_approx() and (_find(ship, "CableSpans") as Node3D).rotation.is_zero_approx(), "static cable span only changes visibility")
+			_t.check("crane removed during Furnace", (_find(ship, "Crane" + tag) as Node3D).scale.x < 0.002)
+		_t.check("crane masts removed during Furnace", (_find(ship, "CraneMasts") as Node3D).scale.x < 0.002)
+		_t.check("static crane cables removed during Furnace", (_find(ship, "CableSpans") as Node3D).scale.x < 0.002)
+		_t.check("static cable span only changes visibility", (_find(ship, "CableSpans") as Node3D).position.is_zero_approx() and (_find(ship, "CableSpans") as Node3D).rotation.is_zero_approx())
 		_sample(ship, player, "enter_scuttle", 0.8, rest)
 		for k in range(4):
-			_check((_find(ship, "Armour%d" % k) as Node3D).scale.x < 0.002, "four panels shed")
-		_check(_rib_exposed(hull, -1) and _rib_exposed(hull, 1), "Scuttle exposes structural ribs instead of a solid wall")
+			_t.check("four panels shed", (_find(ship, "Armour%d" % k) as Node3D).scale.x < 0.002)
+		_t.check("Scuttle exposes structural ribs instead of a solid wall", _rib_exposed(hull, -1) and _rib_exposed(hull, 1))
 		_sample(ship, player, "drone_deploy", 0.9, rest)
 		_near((_find(ship, "HatchR") as Node3D).basis.y, Vector3.RIGHT, "starboard hatch opens about +Z hinge")
 		_near((_find(ship, "HatchL") as Node3D).basis.y, Vector3.LEFT, "port hatch opens about +Z hinge")
 		_sample(ship, player, "wall_stun", 3, rest)
-		_check(_bounds(ship, [shield]).get_center().z > 6.3, "shield holds open aft of its stern hinge for 3 s")
+		_t.check("shield holds open aft of its stern hinge for 3 s", _bounds(ship, [shield]).get_center().z > 6.3)
 		for clip in SHIP_CLIPS:
 			_sample(ship, player, clip, float(SHIP_CLIPS[clip]) * 0.5, rest)
 		var scooter_rest := {}
@@ -319,9 +314,4 @@ func _run() -> void:
 			_sample(scooter, scooter_player, clip, float(SCOOTER_CLIPS[clip]) * 0.5, scooter_rest)
 	ship.free()
 	scooter.free()
-	_finish()
-
-
-func _finish() -> void:
-	print("dress_bri_assets_test: %s" % ("PASS" if failures.is_empty() else "FAIL"))
-	quit(0 if failures.is_empty() else 1)
+	quit(_t.verdict())

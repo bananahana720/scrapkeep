@@ -2,6 +2,7 @@ extends SceneTree
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
 
 const CEILING_T := 3400
 const CEILING_D := 5
@@ -19,7 +20,7 @@ const BASE_CONSTS := {
 	"LUNGE_WIDTH": 2.8, "RECOVER": TelegraphRecord.RECOVERY, "REST": 0.8, "DAMAGE": 9.0, "SHOVE": 6.0, "INTERRUPT": 10.0,
 	"HP": 60.0, "SCRAP": 3,
 }
-var failures := 0
+var _t := T.new("enemy_chaser_asset_test")
 var game
 
 
@@ -28,12 +29,6 @@ func _initialize() -> void:
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _measure(node: Node) -> Dictionary:
@@ -68,9 +63,9 @@ func _measure(node: Node) -> Dictionary:
 
 
 func _run() -> void:
-	_check(TelegraphRecord.RECOVERY == DESIGN_RECOVERY, "shared pack recovery matches LEGIBILITY 0.75 s design pin")
+	_t.check("shared pack recovery matches LEGIBILITY 0.75 s design pin", TelegraphRecord.RECOVERY == DESIGN_RECOVERY)
 	var packed := load("res://assets/models/world_one/enemy_chaser.glb") as PackedScene
-	_check(packed != null, "enemy_chaser.glb loads")
+	_t.check("enemy_chaser.glb loads", packed != null)
 	if packed == null:
 		quit(1)
 		return
@@ -85,55 +80,54 @@ func _run() -> void:
 		slots.sort()
 		var want: Array = PART_SURFACES.get(String(node.name), []).duplicate()
 		want.sort()
-		_check(slots == want and not want.is_empty(), "%s surface names %s" % [node.name, slots])
+		_t.check("%s surface names %s" % [node.name, slots], slots == want and not want.is_empty())
 	names.sort()
 	var expected: Array = PART_SURFACES.keys()
 	expected.sort()
-	_check(names == expected, "body, fin and claws node names pinned: %s" % [names])
+	_t.check("body, fin and claws node names pinned: %s" % [names], names == expected)
 	var m := _measure(scene)
-	_check(absf(float(m["tris"] - BASE_TRIANGLES)) <= BASE_TRIANGLES * 0.10,
-		"triangles %d within 10%% of %d before splitting" % [m["tris"], BASE_TRIANGLES])
+	_t.check("triangles %d within 10%% of %d before splitting" % [m["tris"], BASE_TRIANGLES],
+		absf(float(m["tris"] - BASE_TRIANGLES)) <= BASE_TRIANGLES * 0.10)
 	print("asset: %d T, %d D, radius %.3f, half-height %.3f" % [m["tris"], m["draws"], m["r"], m["y"]])
-	_check(m["tris"] <= CEILING_T and m["tris"] > 0, "asset triangles %d <= %d" % [m["tris"], CEILING_T])
-	_check(m["draws"] <= CEILING_D, "asset draws %d <= %d" % [m["draws"], CEILING_D])
-	_check(not m["alpha"], "asset has no alpha surface")
-	_check(m["r"] <= CORE_RADIUS + 0.001, "asset radius %.3f <= %.1f m core" % [m["r"], CORE_RADIUS])
-	_check(m["y"] <= CORE_HALF_HEIGHT + 0.001, "asset half-height %.3f <= %.1f m core" % [m["y"], CORE_HALF_HEIGHT])
+	_t.check("asset triangles %d <= %d" % [m["tris"], CEILING_T], m["tris"] <= CEILING_T and m["tris"] > 0)
+	_t.check("asset draws %d <= %d" % [m["draws"], CEILING_D], m["draws"] <= CEILING_D)
+	_t.check("asset has no alpha surface", not m["alpha"])
+	_t.check("asset radius %.3f <= %.1f m core" % [m["r"], CORE_RADIUS], m["r"] <= CORE_RADIUS + 0.001)
+	_t.check("asset half-height %.3f <= %.1f m core" % [m["y"], CORE_HALF_HEIGHT], m["y"] <= CORE_HALF_HEIGHT + 0.001)
 	scene.free()
 
 	game.ctx.calm = true
 	var chaser: Node3D = game.ctx.spawner.spawn_enemy("chaser", Vector3(0, 30, 0))
 	await process_frame
-	_check(chaser != null, "a chaser spawns")
+	_t.check("a chaser spawns", chaser != null)
 	if chaser == null:
 		quit(1)
 		return
 	var shapes := chaser.find_children("*", "CollisionShape3D", true, false)
-	_check(shapes.size() == 1, "one collision shape on the chaser (%d)" % shapes.size())
+	_t.check("one collision shape on the chaser (%d)" % shapes.size(), shapes.size() == 1)
 	var capsule := (shapes[0] as CollisionShape3D).shape as CapsuleShape3D if shapes.size() > 0 else null
-	_check(capsule != null and is_equal_approx(capsule.radius, 1.0) and is_equal_approx(capsule.height, 3.0),
-		"collider is the base capsule, radius 1.0 height 3.0")
-	_check(chaser.find_children("*", "Area3D", true, false).is_empty() and chaser.find_children("*", "CollisionObject3D", true, false).is_empty(),
-		"the dressing adds no collision object")
-	_check(chaser.radius == 1.0 and chaser.half_height == 1.5, "radius 1 and half-height 1.5 unchanged")
+	_t.check("collider is the base capsule, radius 1.0 height 3.0",
+		capsule != null and is_equal_approx(capsule.radius, 1.0) and is_equal_approx(capsule.height, 3.0))
+	_t.check("the dressing adds no collision object",
+		chaser.find_children("*", "Area3D", true, false).is_empty() and chaser.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("radius 1 and half-height 1.5 unchanged", chaser.radius == 1.0 and chaser.half_height == 1.5)
 	var consts: Dictionary = (chaser.get_script() as Script).get_script_constant_map()
 	var same := true
 	for key in BASE_CONSTS:
 		if not consts.has(key) or not is_equal_approx(float(consts[key]), float(BASE_CONSTS[key])):
 			same = false
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
-	_check(same, "lunge lane (11 x 2.8), timing and damage constants equal base")
+	_t.check("lunge lane (11 x 2.8), timing and damage constants equal base", same)
 
 	var live := _measure(chaser)
 	print("live assembly: %d T, %d D, radius %.3f, half-height %.3f" % [live["tris"], live["draws"], live["r"], live["y"]])
-	_check(chaser.find_child("ChaserBody", true, false) != null, "the live Chaser carries its ChaserBody dressing")
-	_check(live["tris"] <= CEILING_T and live["draws"] <= CEILING_D, "live assembly %d T / %d D within %d / 5" % [live["tris"], live["draws"], CEILING_T])
-	_check(not live["alpha"], "live assembly has no alpha")
-	_check(live["r"] <= CORE_RADIUS + 0.001 and live["y"] <= CORE_HALF_HEIGHT + 0.001, "live assembly inside the 2 x 3 m core at rest")
+	_t.check("the live Chaser carries its ChaserBody dressing", chaser.find_child("ChaserBody", true, false) != null)
+	_t.check("live assembly %d T / %d D within %d / 5" % [live["tris"], live["draws"], CEILING_T], live["tris"] <= CEILING_T and live["draws"] <= CEILING_D)
+	_t.check("live assembly has no alpha", not live["alpha"])
+	_t.check("live assembly inside the 2 x 3 m core at rest", live["r"] <= CORE_RADIUS + 0.001 and live["y"] <= CORE_HALF_HEIGHT + 0.001)
 	var handles_ok: bool = chaser._pose_parts.size() == PART_SURFACES.size()
 	for part_name in PART_SURFACES:
 		var part: Dictionary = chaser._pose_parts.get(part_name, {})
 		handles_ok = handles_ok and not part.is_empty() and part.node.name == part_name and chaser.reaction_pivot.is_ancestor_of(part.node)
-	_check(handles_ok, "live body, fin and claws retain imported names below ReactionPivot")
-	print("enemy_chaser_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	_t.check("live body, fin and claws retain imported names below ReactionPivot", handles_ok)
+	quit(_t.verdict())
