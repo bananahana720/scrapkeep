@@ -142,7 +142,7 @@ func _read(stage_root: Node) -> Dictionary:
 	var scenery := stage_root.get_node_or_null("SpillwayScenery")
 	if scenery != null:
 		for child in scenery.get_children():
-			# Engine-named nodes ("@Node3D@12") differ per build.
+			# quirk: Godot gives unnamed nodes generated names that differ from build to build, so those nodes are skipped.
 			if not child.is_queued_for_deletion() and not String(child.name).begins_with("@"):
 				fx.append(String(child.name))
 	return {"batches": batches, "holders": holders, "shells": shells, "fx": fx}

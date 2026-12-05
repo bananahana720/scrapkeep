@@ -324,9 +324,7 @@ func _bot_column(t) -> void:
 	var logs := []
 	for i in 2:
 		var result: Dictionary = results[i]
-		# A run cut by --ticks frees its game mid-stage, and the engine sometimes logs a renderer
-		# teardown line at exit (a leaked texture RID, a null texture parameter). Neither touches the log
-		# this test reads, and bot_run is unchanged on that path, so those two lines do not count.
+		# quirk: Godot sometimes logs a leaked texture RID or a null texture parameter at exit when a run cut by --ticks frees its game mid-stage, so those two lines are not counted.
 		var errors: Array = ChildRuns.summary(result)["errors"].filter(func(line: String) -> bool:
 			return not (line.contains("leaked at exit") or line.contains("Parameter \"t\" is null")))
 		t.check("bot child %d ran clean" % i, result["code"] == 0 and not result["timed_out"] and errors.is_empty(),

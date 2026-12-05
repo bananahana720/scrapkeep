@@ -22,7 +22,7 @@ const T := preload("res://tests/support/t.gd")
 #   and pad B leave the counter, P opens no pause menu over it and nothing quits;
 # - the run summary: Esc goes to the camp, as K does, and never quits (w23 cautious watch 4); under
 #   the summary's input latch it does nothing.
-# Real pointer capture on a desktop is a hands-on check (alpha-status/sitting-watch-list.md).
+# quirk: headless Godot cannot capture the mouse, so PointerGame keeps the capture flag game.gd asks for and reads it back.
 
 class PointerGame extends "res://src/game.gd":
 	var captured := false

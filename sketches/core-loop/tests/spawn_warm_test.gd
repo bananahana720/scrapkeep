@@ -118,8 +118,7 @@ func _draws(body: Node) -> Array:
 	return out
 
 
-# A path with the engine's counter taken off every unnamed node ("@MeshInstance3D@64" is
-# "@MeshInstance3D"): the counter is the session's, so two builds of one kit never share it.
+# quirk: Godot gives unnamed nodes generated names that differ from build to build, so the counter is taken off each path.
 static func _steady(path: String) -> String:
 	var parts := path.split("/")
 	for i in parts.size():
