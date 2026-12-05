@@ -19,6 +19,7 @@ import {
   evaluateEarGate,
   extractJsonObject,
   parseArgs,
+  regenerateRemoteStemHashes,
   remoteGuarded,
   runCommand,
   runPipeline,
@@ -380,6 +381,30 @@ test("stage 3 runs on the PC under the remote lock with a remote limit inside th
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("the stem-hash rebuild runs its ssh and scp through the caller's runner, the rebuild under the remote lock", () => {
+  const opts = parseArgs([
+    "--pack",
+    "roam_dig",
+    "--remote-root",
+    "/r",
+    "--ssh-host",
+    "nohost.invalid",
+  ]);
+  const calls = [];
+  const exec = (cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "ssh" && calls.length > 1) throw new Error("stopped before the hash write");
+    return "";
+  };
+  assert.throws(() => regenerateRemoteStemHashes(opts, {}, exec), /stopped before the hash write/);
+  assert.deepEqual(
+    calls.map((c) => c.cmd),
+    ["ssh", "scp", "ssh"],
+  );
+  const guarded = `flock -n -E 75 "/r/artifacts/local/lyria-work/.remote.lock" timeout -k 30 540 bash -c 'set -euo pipefail\n`;
+  assert.equal(calls.at(-1).args[1].slice(0, guarded.length), guarded);
 });
 
 test("runCommand stops a hung child at its limit and reports non-zero exit or signal", () => {

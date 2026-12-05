@@ -1072,12 +1072,12 @@ export function buildUpdatedManifest(existingManifest, packSpec, stage1, stage3)
   return next;
 }
 
-function regenerateRemoteStemHashes(opts, env) {
+export function regenerateRemoteStemHashes(opts, env, exec) {
   const remoteStageManifests = `${opts.remoteRoot}/artifacts/local/lyria-work/_manifests`;
-  runCommand("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteStageManifests)}`], { env });
+  exec("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteStageManifests)}`], { env });
   for (const packId of opts.packs) {
     const localManifest = path.join(MUSIC_ACE_DIR, packId, "manifest.json");
-    runCommand(
+    exec(
       "scp",
       ["-q", localManifest, `${opts.sshHost}:${remoteStageManifests}/${packId}.manifest.json`],
       { env },
@@ -1099,7 +1099,7 @@ function regenerateRemoteStemHashes(opts, env) {
     'cp "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256" artifacts/local/music_ace_staged/STEMS.sha256',
     'cat "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256"',
   ].join("\n");
-  const freshHashes = runCommand(
+  const freshHashes = exec(
     "ssh",
     [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)],
     { env },
@@ -1390,7 +1390,7 @@ export function runPipeline(opts, deps = {}) {
 
   let totalStemHashes = null;
   if (!opts.dryRun && !opts.analyzeOnly && results.length > 0) {
-    totalStemHashes = regenerateRemoteStemHashes(opts, env);
+    totalStemHashes = regenerateRemoteStemHashes(opts, env, exec);
   }
   return { results, totalStemHashes };
 }
